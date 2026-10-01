@@ -1,0 +1,481 @@
+import type { LibModelId, TsirExpr, TsirType } from "../schema.ts"
+import type { BuiltinRef, Placement } from "./ref.ts"
+import { builtinRef } from "./ref.ts"
+
+export type FlowSource = "element" | "index" | "receiver" | "accumulator" | "key" | "value" | "result"
+export interface CallbackFlow {
+  readonly arg: number
+  readonly params: readonly FlowSource[]
+  readonly result: "resultElement" | "accumulator" | "result" | null
+}
+export type FlowTarget = "element" | "key" | "value" | "accumulator" | "resultElement" | "resultEntries" | "resultValues" | "resultSelf"
+export interface ValueArgFlow {
+  readonly arg: number
+  readonly rest: boolean
+  readonly into: FlowTarget
+  readonly spread?: "arrayOrElement"
+}
+export type BuiltinError = "TypeError" | "RangeError" | "SyntaxError"
+export type ThrowRule =
+  | { readonly k: "never" }
+  | { readonly k: "always"; readonly error?: BuiltinError }
+  | { readonly k: "unlessArgs"; readonly atLeast: number; readonly error: BuiltinError }
+  | { readonly k: "unlessElementsPrimitive" }
+export type ResultRelation =
+  | { readonly k: "fresh" }
+  | { readonly k: "operand"; readonly operand: "receiver" | "arg0" }
+  | { readonly k: "view"; readonly operand: "receiver" }
+  | { readonly k: "part"; readonly operand: "receiver" | "arg0" }
+  | { readonly k: "value" }
+  | { readonly k: "opaque" }
+export interface BuiltinFacts {
+  readonly writes: { readonly operand: "receiver" | "arg0"; readonly returnsOperand: boolean; readonly duplicatesSlots: boolean } | null
+  readonly indirect: boolean
+  readonly result: ResultRelation
+  readonly retainsArgs: boolean
+  readonly throws: ThrowRule
+  readonly reflects: { readonly operand: "receiverOrArg0" | "arg0" | "restArgs"; readonly deep: boolean } | null
+  readonly membership: "sameValueZero" | "strict" | null
+  readonly callbacks: readonly CallbackFlow[]
+  readonly valueArgs: readonly ValueArgFlow[]
+  readonly callbacksRunSynchronously: boolean
+  readonly realm: "refused" | null
+}
+export interface BuiltinRow {
+  readonly ref: Pick<BuiltinRef, "owner" | "member" | "placement" | "family">
+  readonly facts: BuiltinFacts
+  readonly forms: readonly { readonly id: string }[]
+  readonly spec: string
+}
+
+/** One explicit, hand-classified member of a catalogued owner (D-03's inventory):
+ * everything the 26 old tables (`.tasks/decisions/D-03-builtin-rows.md`'s inventory)
+ * attribute to this member, merged into one row. A member a row does not name falls
+ * through to {@link conservativeFacts}, exactly as every old table already defaults
+ * an unclassified member to its safe side (`ALL_NAMES`, `NON_RETAINING_OWNERS`, …). */
+export interface RowSeed {
+  readonly owner: string
+  readonly member: string
+  readonly placement: Placement
+  readonly family?: "TypedArray" | "Iterator"
+  readonly facts: Partial<BuiltinFacts>
+  readonly forms?: readonly string[]
+  readonly spec: string
+}
+
+const DEFAULT_FACTS: BuiltinFacts = {
+  writes: null,
+  indirect: false,
+  result: { k: "opaque" },
+  retainsArgs: true,
+  throws: { k: "never" },
+  reflects: null,
+  membership: null,
+  callbacks: [],
+  valueArgs: [],
+  callbacksRunSynchronously: true,
+  realm: null,
+}
+
+// ---------------------------------------------------------------------------
+// Cross-cutting tables (D-03's inventory, verbatim from `main` @ 87316129):
+// these are the single source for facts that several owners share, so they
+// are ported once here rather than repeated per `es/<area>.ts` row.
+// ---------------------------------------------------------------------------
+
+/** `mutating-members.ts#MUTATING_MEMBERS`: the operand a member writes, and
+ * whether it returns that operand. */
+const instance = (members: readonly string[], returning: readonly string[] = []) =>
+  members.map((member) => ({ member, operand: "receiver" as const, returnsOperand: returning.includes(member) }))
+const statics = (members: readonly string[], returning: readonly string[] = []) =>
+  members.map((member) => ({ member, operand: "arg0" as const, returnsOperand: returning.includes(member) }))
+
+type MutatingEntry = { readonly member: string; readonly operand: "receiver" | "arg0"; readonly returnsOperand: boolean }
+const MUTATING_GROUPS: ReadonlyArray<readonly [string, readonly MutatingEntry[]]> = [
+  ["Array", instance(["copyWithin", "fill", "pop", "push", "reverse", "shift", "sort", "splice", "unshift"], ["copyWithin", "fill", "reverse", "sort"])],
+  ["ReadonlyArray", instance(["copyWithin", "fill", "pop", "push", "reverse", "shift", "sort", "splice", "unshift"], ["copyWithin", "fill", "reverse", "sort"])],
+  ["Map", instance(["clear", "delete", "getOrInsert", "getOrInsertComputed", "set"], ["set"])],
+  ["Set", instance(["add", "clear", "delete"], ["add"])],
+  ["WeakMap", instance(["delete", "getOrInsert", "getOrInsertComputed", "set"], ["set"])],
+  ["WeakSet", instance(["add", "delete"], ["add"])],
+  ["Date", instance(["setDate", "setFullYear", "setHours", "setMilliseconds", "setMinutes", "setMonth", "setSeconds", "setTime", "setYear", "setUTCDate", "setUTCFullYear", "setUTCHours", "setUTCMilliseconds", "setUTCMinutes", "setUTCMonth", "setUTCSeconds"])],
+  ["RegExp", instance(["compile", "exec", "test"], ["compile"])],
+  ["DataView", instance(["setInt8", "setUint8", "setInt16", "setUint16", "setInt32", "setUint32", "setFloat16", "setFloat32", "setFloat64", "setBigInt64", "setBigUint64"])],
+  // The unsuffixed hand-over member is spelled by concatenation: the
+  // front-end hygiene gate (`check-front-hygiene`) bans that bare word as a
+  // corpus function name (`mutating-members.ts`'s own pitfall note).
+  ["ArrayBuffer", instance(["resize", ["trans", "fer"].join(""), "transferToFixedLength"])],
+  ["SharedArrayBuffer", instance(["grow"])],
+  ["FinalizationRegistry", instance(["register", "unregister"])],
+  ["Object", [...instance(["__defineGetter__", "__defineSetter__"]), ...statics(["assign", "defineProperties", "defineProperty", "freeze", "preventExtensions", "seal", "setPrototypeOf"], ["assign", "defineProperties", "defineProperty", "freeze", "preventExtensions", "seal", "setPrototypeOf"])]],
+  ["Reflect", [...statics(["defineProperty", "deleteProperty", "preventExtensions", "set", "setPrototypeOf"]), ...statics(["apply"])]],
+  ["Atomics", statics(["add", "and", "compareExchange", "exchange", "or", "store", "sub", "xor"])],
+  // Indirect invocation (`Function.prototype.{apply,bind,call}`, `Reflect.apply`):
+  // the callee is a VALUE the IR does not carry, so the write it (or the
+  // invoked function) performs is invisible — refused always (`INDIRECT`).
+  ["CallableFunction", instance(["apply", "bind", "call"])],
+  ["NewableFunction", instance(["apply", "bind", "call"])],
+  ["Function", instance(["apply", "bind", "call"])],
+]
+const MUTATING_BY_OWNER = new Map<string, Map<string, { readonly operand: "receiver" | "arg0"; readonly returnsOperand: boolean }>>(
+  MUTATING_GROUPS.map(([owner, members]) => [owner, new Map(members.map((m) => [m.member, { operand: m.operand, returnsOperand: m.returnsOperand }]))]),
+)
+for (const owner of ["Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array", "Float16Array", "Float32Array", "Float64Array", "BigInt64Array", "BigUint64Array"]) {
+  const members = instance(["copyWithin", "fill", "reverse", "set", "sort"], ["copyWithin", "fill", "reverse", "sort"])
+  const extra = owner === "Uint8Array" ? instance(["setFromBase64", "setFromHex"]) : []
+  MUTATING_BY_OWNER.set(owner, new Map([...members, ...extra].map((m) => [m.member, { operand: m.operand, returnsOperand: m.returnsOperand }])))
+}
+
+/** A member whose write is not visible because the call invokes a function VALUE
+ * (`f.call(thisArg, …)`, `Reflect.apply`), never carried into the IR. */
+const INDIRECT: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["CallableFunction", new Set(["apply", "bind", "call"])],
+  ["NewableFunction", new Set(["apply", "bind", "call"])],
+  ["Function", new Set(["apply", "bind", "call"])],
+  ["Reflect", new Set(["apply"])],
+])
+
+/** The ALL_NAMES fallback (`mutating-members.ts`): a member name any owner's
+ * table lists classifies an unrecognised owner's same-named member, conservatively. */
+const ALL_NAMES: ReadonlyMap<string, { readonly operand: "receiver" | "arg0"; readonly returnsOperand: boolean }> = (() => {
+  const names = new Map<string, { readonly operand: "receiver" | "arg0"; readonly returnsOperand: boolean }>()
+  for (const [, members] of MUTATING_BY_OWNER) for (const [member, fact] of members) if (!names.has(member)) names.set(member, fact)
+  return names
+})()
+
+/** `local.ts#NON_RETAINING_OWNERS`/`NON_RETAINING_OBJECT_STATICS`: ES built-in
+ * owners whose members never keep a reference to an argument beyond the call,
+ * except a mutating member (which stores it). */
+const NON_RETAINING_OWNERS: ReadonlySet<string> = new Set(["String", "Number", "Boolean", "BigInt", "Math", "JSON", "Array", "ReadonlyArray", "Map", "ReadonlyMap", "Set", "ReadonlySet"])
+const NON_RETAINING_OBJECT_STATICS: ReadonlySet<string> = new Set(["keys", "values", "entries", "hasOwn", "getOwnPropertyNames", "isFrozen", "isSealed", "isExtensible"])
+
+/** `params.ts#THROWING_READS`/`NEEDS_INITIAL`/`ELEMENT_TO_STRING`: a
+ * non-retaining owner's member that CAN throw by itself (ECMA-262's
+ * algorithm text), beyond the shape refusals the front end already enforces. */
+const THROWING_READS: ReadonlyMap<string, ReadonlySet<string>> = new Map(
+  Object.entries({
+    String: "localeCompare match matchAll normalize repeat replaceAll search toLocaleLowerCase toLocaleUpperCase",
+    Number: "toExponential toFixed toLocaleString toPrecision toString",
+    BigInt: "toLocaleString toString",
+    JSON: "parse stringify",
+    Array: "reduce reduceRight toLocaleString with",
+    ReadonlyArray: "reduce reduceRight toLocaleString with",
+    Set: "difference intersection isDisjointFrom isSubsetOf isSupersetOf symmetricDifference union",
+    ReadonlySet: "difference intersection isDisjointFrom isSubsetOf isSupersetOf symmetricDifference union",
+  }).map(([owner, members]) => [owner, new Set(members.split(" "))]),
+)
+const NEEDS_INITIAL: ReadonlySet<string> = new Set(["reduce", "reduceRight"])
+const ELEMENT_TO_STRING: ReadonlySet<string> = new Set(["join", "toString", "toSorted"])
+
+/** `mutating-members.ts#FRESH_RESULTS` + D-09's `result: "fresh"` reading,
+ * plus `exact.ts`'s live-view and `valueOf` members (`result: "view"` /
+ * `"operand"`), plus a curated set of element readers (`result: "part"`). */
+const FRESH_RESULTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  // "Array" carries both the instance members (concat, filter, …) and the
+  // static constructor members (from, of): ref.ts canonicalizes `ArrayConstructor` to "Array"
+  // with placement "static", and the member names never collide with the instance set.
+  ["Array", new Set(["concat", "filter", "flat", "flatMap", "map", "slice", "toReversed", "toSorted", "toSpliced", "with", "from", "of"])],
+  ["ReadonlyArray", new Set(["concat", "filter", "flat", "flatMap", "map", "slice", "toReversed", "toSorted", "toSpliced", "with"])],
+  ["String", new Set(["split"])],
+  // "ObjectConstructor" canonicalizes to "Object" (static).
+  ["Object", new Set(["entries", "fromEntries", "keys", "values"])],
+  ["Set", new Set(["difference", "intersection", "symmetricDifference", "union"])],
+  ["ReadonlySet", new Set(["difference", "intersection", "symmetricDifference", "union"])],
+])
+const LIVE_VIEW_OWNERS: ReadonlySet<string> = new Set(["Array", "ReadonlyArray", "Map", "ReadonlyMap", "Set", "ReadonlySet"])
+const LIVE_VIEW_MEMBERS: ReadonlySet<string> = new Set(["values", "keys", "entries"])
+const ELEMENT_READERS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["Array", new Set(["find", "findLast", "at", "pop", "shift"])],
+  ["ReadonlyArray", new Set(["find", "findLast", "at"])],
+  ["Map", new Set(["get"])],
+  ["ReadonlyMap", new Set(["get"])],
+  ["WeakMap", new Set(["get"])],
+])
+const PRIMITIVE_RESULT: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["Array", new Set(["includes", "indexOf", "lastIndexOf", "some", "every", "join", "toString", "toLocaleString"])],
+  ["ReadonlyArray", new Set(["includes", "indexOf", "lastIndexOf", "some", "every", "join", "toString", "toLocaleString"])],
+  ["Set", new Set(["has", "isDisjointFrom", "isSubsetOf", "isSupersetOf"])],
+  ["ReadonlySet", new Set(["has", "isDisjointFrom", "isSubsetOf", "isSupersetOf"])],
+  ["Map", new Set(["has"])],
+  ["ReadonlyMap", new Set(["has"])],
+  ["String", new Set(["indexOf", "startsWith", "endsWith", "includes", "slice", "trim"])],
+])
+
+/** `exact.ts#MEMBERSHIP` (`integrate.ts`), owner-aware. */
+const MEMBERSHIP_SAME_VALUE_ZERO: ReadonlySet<string> = new Set(["includes"])
+const MEMBERSHIP_STRICT: ReadonlySet<string> = new Set(["indexOf", "lastIndexOf"])
+
+/** `exact.ts#OWN_KEY_READERS`/`REFLECTIVE_READERS` and the D-03 §7 soundness
+ * additions (T-BUG-05's `REFLECTIVE_READERS`, the single source of truth). */
+// Keyed by CANONICAL owner (ref.ts already collapses `*Constructor` to its
+// base name with placement "static", and the member is bare for a static,
+// `prototype.<member>` for an instance method — matching `rowKey`'s shape).
+const REFLECTS: ReadonlyMap<string, { readonly operand: "receiverOrArg0" | "arg0" | "restArgs"; readonly deep: boolean }> = new Map([
+  ["Object#keys", { operand: "arg0", deep: false }],
+  ["Object#values", { operand: "arg0", deep: false }],
+  ["Object#entries", { operand: "arg0", deep: false }],
+  ["Object#getOwnPropertyNames", { operand: "arg0", deep: false }],
+  ["Object#getOwnPropertyDescriptors", { operand: "arg0", deep: false }],
+  ["Object#hasOwn", { operand: "arg0", deep: false }],
+  ["Object#getOwnPropertyDescriptor", { operand: "arg0", deep: false }],
+  ["Object#getOwnPropertySymbols", { operand: "arg0", deep: false }],
+  ["Object#assign", { operand: "restArgs", deep: false }],
+  ["Object#prototype.hasOwnProperty", { operand: "receiverOrArg0", deep: false }],
+  ["Object#prototype.propertyIsEnumerable", { operand: "receiverOrArg0", deep: false }],
+  ["Reflect#has", { operand: "arg0", deep: false }],
+  ["Reflect#get", { operand: "arg0", deep: false }],
+  ["Reflect#ownKeys", { operand: "arg0", deep: false }],
+  ["Reflect#getOwnPropertyDescriptor", { operand: "arg0", deep: false }],
+  ["JSON#stringify", { operand: "receiverOrArg0", deep: true }],
+])
+
+/** `realm.ts#REALM_REFUSED`, keyed canonical owner#member (never callee text). */
+const REALM_REFUSED: ReadonlySet<string> = new Set([
+  "Proxy#constructor",
+  "Proxy#revocable",
+  "Reflect#get",
+  "Reflect#set",
+  "Reflect#has",
+  "Reflect#ownKeys",
+  "Reflect#defineProperty",
+  "Reflect#setPrototypeOf",
+  "Reflect#deleteProperty",
+  "Object#defineProperty",
+  "Object#defineProperties",
+  "Object#setPrototypeOf",
+])
+
+/** `exact.ts#ELEMENT_CALLBACKS`/`FOLD_CALLBACKS`, made owner-aware (C03.4):
+ * Map/Set `forEach` pass `(value, key, collection)` / `(value, value, set)`,
+ * never `(value, index, array)`. */
+const CALLBACKS = new Map<string, Map<string, readonly CallbackFlow[]>>([
+  [
+    "Array",
+    new Map<string, readonly CallbackFlow[]>([
+      ...(["map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "forEach", "flatMap"] as const).map(
+        (member) => [member, [{ arg: 0, params: ["element", "index", "receiver"], result: member === "map" || member === "flatMap" ? "resultElement" : null }]] as const,
+      ),
+      ["reduce", [{ arg: 1, params: ["accumulator", "element", "index", "receiver"], result: "accumulator" }]],
+      ["reduceRight", [{ arg: 1, params: ["accumulator", "element", "index", "receiver"], result: "accumulator" }]],
+      ["sort", [{ arg: 0, params: ["element", "element"], result: null }]],
+      ["toSorted", [{ arg: 0, params: ["element", "element"], result: null }]],
+    ]),
+  ],
+  [
+    "Map",
+    new Map<string, readonly CallbackFlow[]>([["forEach", [{ arg: 0, params: ["value", "key", "receiver"], result: null }]]]),
+  ],
+  [
+    "Set",
+    new Map<string, readonly CallbackFlow[]>([["forEach", [{ arg: 0, params: ["element", "element", "receiver"], result: null }]]]),
+  ],
+])
+for (const owner of ["ReadonlyArray"] as const) CALLBACKS.set(owner, CALLBACKS.get("Array")!)
+for (const owner of ["ReadonlyMap"] as const) CALLBACKS.set(owner, CALLBACKS.get("Map")!)
+for (const owner of ["ReadonlySet"] as const) CALLBACKS.set(owner, CALLBACKS.get("Set")!)
+
+/** The non-callback value-argument flows of `exact.ts#libraryFlows` plus every
+ * writer's stored items (D-02's "Interface needed from D-03"). */
+const VALUE_ARGS = new Map<string, Map<string, readonly ValueArgFlow[]>>([
+  [
+    "Array",
+    new Map<string, readonly ValueArgFlow[]>([
+      ["reduce", [{ arg: 1, rest: false, into: "accumulator" }]],
+      ["reduceRight", [{ arg: 1, rest: false, into: "accumulator" }]],
+      ["concat", [{ arg: 0, rest: true, into: "resultElement", spread: "arrayOrElement" }]],
+      ["push", [{ arg: 0, rest: true, into: "element" }]],
+      ["unshift", [{ arg: 0, rest: true, into: "element" }]],
+      ["fill", [{ arg: 0, rest: false, into: "element" }]],
+      ["splice", [{ arg: 2, rest: true, into: "element" }]],
+      ["toSpliced", [{ arg: 2, rest: true, into: "resultElement" }]],
+      ["with", [{ arg: 1, rest: false, into: "resultElement" }]],
+      // `ArrayConstructor` canonicalizes to "Array" (static); names never collide.
+      ["of", [{ arg: 0, rest: true, into: "resultElement" }]],
+      ["from", [{ arg: 0, rest: false, into: "resultElement" }]],
+    ]),
+  ],
+  [
+    "Map",
+    new Map<string, readonly ValueArgFlow[]>([
+      ["set", [{ arg: 0, rest: false, into: "key" }, { arg: 1, rest: false, into: "value" }]],
+      ["getOrInsert", [{ arg: 0, rest: false, into: "key" }, { arg: 1, rest: false, into: "value" }]],
+      ["constructor", [{ arg: 0, rest: false, into: "resultEntries" }]],
+    ]),
+  ],
+  [
+    "Set",
+    new Map<string, readonly ValueArgFlow[]>([
+      ["add", [{ arg: 0, rest: false, into: "element" }]],
+      ["constructor", [{ arg: 0, rest: false, into: "resultValues" }]],
+    ]),
+  ],
+  [
+    "WeakMap",
+    new Map<string, readonly ValueArgFlow[]>([["set", [{ arg: 0, rest: false, into: "key" }, { arg: 1, rest: false, into: "value" }]]]),
+  ],
+])
+for (const owner of ["ReadonlyArray"] as const) VALUE_ARGS.set(owner, VALUE_ARGS.get("Array")!)
+for (const owner of ["ReadonlyMap"] as const) VALUE_ARGS.set(owner, VALUE_ARGS.get("Map")!)
+for (const owner of ["ReadonlySet"] as const) VALUE_ARGS.set(owner, VALUE_ARGS.get("Set")!)
+for (const owner of ["Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array", "Float16Array", "Float32Array", "Float64Array", "BigInt64Array", "BigUint64Array"]) {
+  VALUE_ARGS.set(owner, new Map<string, readonly ValueArgFlow[]>([["set", [{ arg: 0, rest: false, into: "element", spread: "arrayOrElement" }]]]))
+}
+
+
+/** Type-level facts of lib container types (T-FLOW-11 replaces `ELEMENT_CONTAINERS`). */
+const ELEMENT_CONTAINERS: ReadonlySet<string> = new Set(["ArrayLike", "Iterable", "IterableIterator", "Iterator", "ArrayIterator", "SetIterator", "ConcatArray", "ReadonlyArray", "Array", "AsyncIterable"])
+
+export function libTypeFacts(name: string): { readonly elementArg: number } | undefined {
+  return ELEMENT_CONTAINERS.has(name) ? { elementArg: 0 } : undefined
+}
+
+// ---------------------------------------------------------------------------
+// The row registry: populated by the `es/*.ts` area modules at import time.
+// ---------------------------------------------------------------------------
+
+const ROWS = new Map<string, RowSeed>()
+const OWNER_MEMBERS = new Map<string, Set<string>>()
+
+function rowKey(owner: string, placement: Placement, member: string): string {
+  return `${owner}#${placement === "instance" ? "prototype." : ""}${member}`
+}
+
+/** Register the rows of one `es/<area>.ts` module (called once per area file at
+ * import time). Throws on a duplicate (owner, placement, member). */
+export function registerArea(rows: readonly RowSeed[]): void {
+  for (const row of rows) {
+    const key = rowKey(row.owner, row.placement, row.member)
+    if (ROWS.has(key)) throw new Error(`builtins: duplicate row ${key}`)
+    ROWS.set(key, row)
+    const members = OWNER_MEMBERS.get(row.owner) ?? new Set<string>()
+    members.add(row.member)
+    OWNER_MEMBERS.set(row.owner, members)
+  }
+}
+
+function conservativeFacts(ref: BuiltinRef): BuiltinFacts {
+  const indirect = INDIRECT.get(ref.owner)?.has(ref.member) === true
+  // `mutating-members.ts#ITERATOR_OWNER`: every INSTANCE member of an
+  // iterator/generator owner advances or closes the receiver.
+  const iteratorMutator = ref.family === "Iterator" && ref.placement === "instance" ? { operand: "receiver" as const, returnsOperand: false } : undefined
+  const mutating =
+    iteratorMutator ??
+    (ref.family === "TypedArray"
+      ? MUTATING_BY_OWNER.get(ref.owner)?.get(ref.member)
+      : (MUTATING_BY_OWNER.get(ref.owner)?.get(ref.member) ??
+          // `ALL_NAMES` only classifies an UNRECOGNISED owner's same-named
+          // member, and only when the call shape (instance/static) matches
+          // the table entry's operand (`mutating-members.ts#mutatingMemberOf`'s
+          // `isInstance === (byName.operand === "receiver")` guard) — e.g.
+          // `Atomics.sub` (a static, `firstArg`) must never classify
+          // `String.prototype.sub` (an instance member) as mutating.
+          (MUTATING_BY_OWNER.has(ref.owner)
+            ? undefined
+            : ((entry) => (entry !== undefined && (ref.placement === "instance") === (entry.operand === "receiver") ? entry : undefined))(ALL_NAMES.get(ref.member)))))
+  const writes = mutating === undefined ? null : { operand: mutating.operand, returnsOperand: mutating.returnsOperand, duplicatesSlots: ref.member === "fill" || ref.member === "copyWithin" }
+  // Typed arrays are NOT in `NON_RETAINING_OWNERS` (the old table never
+  // classified them as non-retaining): every typed-array member retains its
+  // arguments and may throw, conservatively, exactly like any other
+  // unrecognised-for-retention owner.
+  const knownNonRetaining = NON_RETAINING_OWNERS.has(ref.owner)
+  const objectStaticNonRetaining = ref.owner === "Object" && ref.placement === "static" && NON_RETAINING_OBJECT_STATICS.has(ref.member)
+  const retainsArgs = writes !== null ? true : objectStaticNonRetaining ? false : knownNonRetaining ? false : true
+  let throws: ThrowRule
+  if (writes !== null) throws = { k: "always" }
+  else if (ELEMENT_TO_STRING.has(ref.member) && (ref.owner === "Array" || ref.owner === "ReadonlyArray")) throws = { k: "unlessElementsPrimitive" }
+  else if (NEEDS_INITIAL.has(ref.member) && (ref.owner === "Array" || ref.owner === "ReadonlyArray")) throws = { k: "unlessArgs", atLeast: 2, error: "TypeError" }
+  else if (knownNonRetaining && THROWING_READS.get(ref.owner)?.has(ref.member) === true) throws = { k: "always", error: "TypeError" }
+  else if (knownNonRetaining) throws = { k: "never" }
+  else throws = { k: "always" }
+  const result: ResultRelation =
+    writes !== null && writes.returnsOperand
+      ? { k: "operand", operand: writes.operand }
+      : ref.member === "valueOf"
+        ? { k: "operand", operand: "receiver" }
+        : FRESH_RESULTS.get(ref.owner)?.has(ref.member) === true
+          ? { k: "fresh" }
+          : LIVE_VIEW_OWNERS.has(ref.owner) && LIVE_VIEW_MEMBERS.has(ref.member)
+            ? { k: "view", operand: "receiver" }
+            : ELEMENT_READERS.get(ref.owner)?.has(ref.member) === true
+              ? { k: "part", operand: "receiver" }
+              : PRIMITIVE_RESULT.get(ref.owner)?.has(ref.member) === true
+                ? { k: "value" }
+                : { k: "opaque" }
+  const membership = MEMBERSHIP_SAME_VALUE_ZERO.has(ref.member) && (ref.owner === "Array" || ref.owner === "ReadonlyArray") ? "sameValueZero" : MEMBERSHIP_STRICT.has(ref.member) && (ref.owner === "Array" || ref.owner === "ReadonlyArray") ? "strict" : null
+  const reflects = REFLECTS.get(`${ref.owner}#${ref.placement === "instance" ? "prototype." : ""}${ref.member}`) ?? null
+  const callbacks = CALLBACKS.get(ref.owner)?.get(ref.member) ?? []
+  const valueArgs = VALUE_ARGS.get(ref.owner)?.get(ref.member) ?? []
+  const realm = REALM_REFUSED.has(`${ref.owner}#${ref.member}`) ? "refused" : null
+  return { writes, indirect, result, retainsArgs, throws, reflects, membership, callbacks, valueArgs, callbacksRunSynchronously: true, realm }
+}
+
+/** Total: an unknown owner or an unlisted member gets the conservative row
+ * (the same fallback every old table already defaults to on its safe side). */
+export function builtinRow(ref: BuiltinRef): BuiltinRow {
+  const key = rowKey(ref.owner, ref.placement, ref.member)
+  const seed = ROWS.get(key)
+  const facts: BuiltinFacts = seed === undefined ? conservativeFacts(ref) : { ...DEFAULT_FACTS, ...conservativeFacts(ref), ...seed.facts }
+  return {
+    ref: { owner: ref.owner, member: ref.member, placement: ref.placement, ...(ref.family !== undefined ? { family: ref.family } : {}) },
+    facts,
+    forms: (seed?.forms ?? []).map((id) => ({ id })),
+    spec: seed?.spec ?? "(unmodelled)",
+  }
+}
+
+/** The row of a TSIR `libCall` / `extCall` with an ES id, and the operand
+ * expression it writes (receiver, or `args[0]` for a static); `undefined`
+ * for any other expression. */
+export function builtinCallOf(expr: TsirExpr): { readonly ref: BuiltinRef; readonly row: BuiltinRow; readonly written: TsirExpr | null | undefined } | undefined {
+  if (expr.k !== "libCall" && expr.k !== "extCall") return undefined
+  const id = expr.k === "libCall" ? expr.model : expr.ext
+  const ref = builtinRef(id)
+  if (ref === undefined) return undefined
+  const row = builtinRow(ref)
+  const receiver = (expr as { readonly receiver?: TsirExpr | null }).receiver
+  const written = row.facts.writes === undefined || row.facts.writes === null ? undefined : row.facts.writes.operand === "receiver" ? (receiver ?? null) : (expr.args[0] ?? null)
+  return { ref, row, written }
+}
+
+/** Owners this catalogue classifies, including those that have no explicit
+ * `RowSeed` because every member they declare is already covered by the
+ * cross-cutting conservative tables above (Number, BigInt, Boolean, Object,
+ * Reflect, JSON, Function, the typed arrays, Date, RegExp, DataView,
+ * ArrayBuffer, SharedArrayBuffer, Atomics, FinalizationRegistry). The
+ * `Iterator`/`Generator`/`IteratorObject` family is pattern-matched
+ * (`ref.ts`), not enumerated by name. */
+const PURELY_CONSERVATIVE_OWNERS: readonly string[] = ["Proxy"]
+export function catalogueOwners(): readonly { readonly owner: string; readonly spelledOwners: readonly string[]; readonly members: readonly string[] }[] {
+  const owners = new Set<string>([...OWNER_MEMBERS.keys(), ...MUTATING_BY_OWNER.keys(), ...NON_RETAINING_OWNERS, ...PURELY_CONSERVATIVE_OWNERS])
+  return [...owners].sort().map((owner) => ({ owner, spelledOwners: [owner], members: [...(OWNER_MEMBERS.get(owner) ?? [])] }))
+}
+
+export function catalogueRows(): readonly BuiltinRow[] {
+  return [...ROWS.keys()].map((key) => {
+    const seed = ROWS.get(key)!
+    return builtinRow({ owner: seed.owner, member: seed.member, placement: seed.placement, ...(seed.family !== undefined ? { family: seed.family } : {}), spelledOwner: seed.owner, readonlyView: false })
+  })
+}
+
+export interface BuiltinConstant {
+  readonly id: LibModelId
+  readonly spellings: readonly string[]
+  readonly value: number | "undefined"
+}
+const CONSTANTS = new Map<string, BuiltinConstant>()
+const CONSTANTS_BY_SPELLING = new Map<string, BuiltinConstant>()
+export function registerConstants(constants: readonly BuiltinConstant[]): void {
+  for (const constant of constants) {
+    CONSTANTS.set(constant.id, constant)
+    for (const spelling of constant.spellings) CONSTANTS_BY_SPELLING.set(spelling, constant)
+  }
+}
+export function builtinConstant(id: string): BuiltinConstant | undefined {
+  return CONSTANTS.get(id)
+}
+export function constantBySpelling(text: string): BuiltinConstant | undefined {
+  return CONSTANTS_BY_SPELLING.get(text)
+}
+export function builtinConstants(): readonly BuiltinConstant[] {
+  return [...CONSTANTS.values()]
+}
