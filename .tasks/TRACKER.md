@@ -30,6 +30,7 @@ Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 129.5 agent-days (S = ½, 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-BUG-04](epics/BUG/tasks/T-BUG-04-id-keyed-use-closure.md) | Callee and use closures keyed by declaration id: a local lambda named like a module declaration no longer changes its caller's error type or refusal | soundness | S | translate | — |
+| [T-BUG-06](epics/BUG/tasks/T-BUG-06-externals-register-complete.md) | The externals register lists every opaque call the lowering emits | soundness | S | front | — |
 | [T-VAL-01](epics/VAL/tasks/T-VAL-01-delete-drt-sentinel-workarounds.md) | Delete the DRT sentinel workarounds now that the wire is canonical | soundness | S | drt | — |
 | [T-PIPE-01](epics/PIPE/tasks/T-PIPE-01-lean-toolchain-module.md) | The Lean toolchain module in packages/cli/src/lean: one lake discovery, the LeanToolchain port and the toolchain version check | soundness | M | evidence | — |
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
@@ -38,9 +39,7 @@ Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 129.5 agent-days (S = ½, 
 
 > `.plan` tasks that `.tasks` work depends on and that are not done.
 
-| .plan task | Status | Owner | Waiting |
-|---|---|---|---|
-| T-P2-56 | `claimed` | claude-impl-p256 | T-BUG-06, T-FLOW-01, T-BLT-03, T-CHK-01, T-CHK-02, T-CHK-07, T-OUT-01 |
+_None._
 
 ## 4. Fulfils ledger
 

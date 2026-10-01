@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 78 |
-| `claimed` | 1 |
+| `todo` | 82 |
+| `claimed` | 0 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 194 |
+| `done` | 195 |
 | `dropped` | 3 |
-| **total** | **276** |
+| **total** | **280** |
 
-Sizes: S = 104, M = 134, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 107, M = 135, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -119,6 +119,9 @@ Sizes: S = 104, M = 134, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-65](phases/P0-front-end/tasks/T-P0-65-instance-id-schema.md) | A generic instantiated at a declared type gets a declaration id the TSIR schema rejects: `ts-lean extract --out` crashes | front | S |  | — |  | `todo` | — |
 | [T-P0-66](phases/P0-front-end/tasks/T-P0-66-this-parameter-lowering.md) | A function expression's `this` parameter is lowered as a real lambda parameter: refuse it (or drop it) instead of emitting Lean that does not elaborate | front | S |  | — |  | `todo` | — |
 | [T-P0-67](phases/P0-front-end/tasks/T-P0-67-tuple-element-flags.md) | The type mapper reads TypeScript's ElementFlags with the wrong bits: every fixed tuple type is refused as "rest or variadic" (TSL-E115) | front | S |  | — |  | `todo` | — |
+| [T-P0-68](phases/P0-front-end/tasks/T-P0-68-function-expando-properties.md) | A property of a function value (`f.v`, a TypeScript expando assignment) is read by extracted code and the emitted Lean does not elaborate; a top-level write to it is not module state for T-P2-56 | front | S |  | — |  | `todo` | — |
+| [T-P0-69](phases/P0-front-end/tasks/T-P0-69-module-state-precision.md) | Module-state rule precision (T-P2-56): five qadi lookup constants are refused TSL-E244 because a refused Effect initializer's reach writes something — make the write/reach analysis precise enough to keep them, soundly | front | M |  | T-P2-56 |  | `todo` | — |
+| [T-P0-70](phases/P0-front-end/tasks/T-P0-70-class-partial-method-refusal.md) | A class whose later method is refused leaves its earlier methods in the program with no outcome, its type with no outcome, and the refusal unlocated | front | S |  | — |  | `todo` | — |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library
@@ -222,7 +225,7 @@ Sizes: S = 104, M = 134, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-53](phases/P2-translator/tasks/T-P2-53-array-to-sorted.md) | `Array#toSorted` (comparator and comparator-less) lowers to the facade like `sort`; an imported alias element type reaches the comparator-less rows | translate | S |  | T-P2-29 |  | `todo` | — |
 | [T-P2-54](phases/P2-translator/tasks/T-P2-54-refused-owner-lean-errors.md) | Two emissions that do not elaborate instead of a refusal: a method of a class refused TSL-E107 is extracted against the missing `Record_<Class>`, and a `switch` on a data-class union's `_tag` projects the narrowed field from the union (`e.n` on `Union_X`) | translate | M |  | T-P2-50 |  | `todo` | — |
 | [T-P2-55](phases/P2-translator/tasks/T-P2-55-cross-module-value-reference.md) | A reference to another module's constant is emitted unqualified (and its module not imported): `Unknown identifier`, or silently the wrong constant | translate | S | ★ | T-P2-50 |  | `done` | claude-impl-p255 |
-| [T-P2-56](phases/P2-translator/tasks/T-P2-56-module-statements-ambient-consts.md) | A module-level statement that is not a declaration (`W.A = 5`, `Object.defineProperty(G, …)`) is refused on its own while the constants it changes and every reader stay extracted, and a `declare const k = "q"` is extracted as a program constant (SILENT: Lean reads the initial / ambient value, Node the changed one or throws) | front | M | ★ | T-P2-50 |  | `claimed` | claude-impl-p256 |
+| [T-P2-56](phases/P2-translator/tasks/T-P2-56-module-statements-ambient-consts.md) | A module-level statement that is not a declaration (`W.A = 5`, `Object.defineProperty(G, …)`) is refused on its own while the constants it changes and every reader stay extracted, and a `declare const k = "q"` is extracted as a program constant (SILENT: Lean reads the initial / ambient value, Node the changed one or throws) | front | M | ★ | T-P2-50 |  | `done` | claude-impl-p256 |
 | [T-P2-57](phases/P2-translator/tasks/T-P2-57-unconverted-record-flows-ill-typed.md) | Extracted declarations whose record flows the translator does not convert emit ill-typed Lean (callback type arguments, function values, variant injection, a non-null assertion's field read) | translate | M |  | T-P3-14 |  | `todo` | — |
 | [T-P2-58](phases/P2-translator/tasks/T-P2-58-verify-workspace-stale-lake-manifest.md) | `verify --project` reuses a workspace whose `lake-manifest.json` pins another checkout of this repository: the build fails, or runs against another `TsLean` | evidence | S |  | — |  | `todo` | — |
 | [T-P2-59](phases/P2-translator/tasks/T-P2-59-map-constructor-argument.md) | `new Map(entries)` with an argument is extracted, and its row `TsLean.JsMap.empty` is applied to the argument: the emitted Lean does not elaborate | translate | S |  | — |  | `todo` | — |
@@ -295,6 +298,7 @@ Sizes: S = 104, M = 134, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-PS-20](phases/PS-smt/tasks/T-PS-20-report-counterexample-inputs.md) | `ts-lean analyze` report lists each confirmed counterexample: the inputs and the real result | smt | S | ★ | T-PS-12 |  | `done` | claude-impl-ps20 |
 | [T-PS-21](phases/PS-smt/tasks/T-PS-21-bench-bounded-label.md) | `analyze --bench` labels an entry BOUNDED only when every query of it is bounded | smt | S |  | — |  | `done` | claude-impl-ps21 |
 | [T-PS-22](phases/PS-smt/tasks/T-PS-22-sigkill-spec-dir-test-race.md) | specs-wiring SIGKILL test kills before owner.json is written under a loaded `pnpm check` | smt | S |  | — |  | `done` | claude-impl-ps18 |
+| [T-PS-23](phases/PS-smt/tasks/T-PS-23-specs-sigkill-test-race.md) | specs-wiring SIGKILL test races the spec directory's owner.json under load (reads an empty file): wait for the owner file, not the directory | smt | S |  | — |  | `todo` | — |
 | [T-PS-EXIT](phases/PS-smt/tasks/T-PS-EXIT-ps-exit.md) | PS exit: SMT gates, ADR-EL-015 Accepted | smt | S |  | T-PS-06, T-PS-08, T-PS-09, T-PS-10, T-PS-11, T-PS-12, T-P4-07, T-P2-EXIT |  | `todo` | — |
 
 ## P5 — Library adapters (Effect, Promise, JSON, Schema)
