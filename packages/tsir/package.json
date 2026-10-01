@@ -8,5 +8,8 @@
   },
   "dependencies": {
     "effect": "4.0.0-rc.117"
+  },
+  "devDependencies": {
+    "fast-check": "4.10.2"
   }
 }

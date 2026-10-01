@@ -100,6 +100,10 @@ importers:
       effect:
         specifier: 4.0.0-rc.117
         version: 4.0.0-rc.117
+    devDependencies:
+      fast-check:
+        specifier: 4.10.2
+        version: 4.10.2
 
 packages:
 
