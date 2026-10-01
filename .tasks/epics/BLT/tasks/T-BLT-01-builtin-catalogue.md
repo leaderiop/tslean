@@ -3,9 +3,9 @@ id: T-BLT-01
 title: "The ES built-in catalogue in @ts-lean/tsir/builtins, proven equal to today's tables by a parity test"
 phase: BLT
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: review
+owner: claude-impl-blt01
+claimed_at: 2026-10-01T12:00:00Z
 size: L
 priority: normal
 depends_on: [T-SRC-01]
@@ -345,3 +345,97 @@ Invariants:
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-01T14:30Z · claude-impl-blt01 · claimed → review
+- Delivered `packages/tsir/src/builtins/` exactly as scoped: `ref.ts` (the one
+  id grammar and owner canonicalisation — `Readonly*` → base + `readonlyView`,
+  `*Constructor` → base + `static`, `CallableFunction`/`NewableFunction` →
+  `Function`, the 12 typed arrays → `family: "TypedArray"`,
+  `*Iterator`/`*Generator`/`*IteratorObject` → `family: "Iterator"`);
+  `catalogue.ts` (the row engine: `builtinRow` is total via a
+  `conservativeFacts` fallback that PORTS the old tables' own decision trees —
+  `MUTATING_BY_OWNER`+`ALL_NAMES`, `NON_RETAINING_OWNERS`/
+  `NON_RETAINING_OBJECT_STATICS`, `THROWING_READS`/`NEEDS_INITIAL`/
+  `ELEMENT_TO_STRING`, `FRESH_RESULTS`/live-view/`valueOf`/element-readers,
+  `MEMBERSHIP`, `REFLECTS` (T-BUG-05's `REFLECTIVE_READERS` plus the
+  `OWN_KEY_READERS`/`JSON.stringify` loose-match reads), `REALM_REFUSED`,
+  owner-aware `CALLBACKS`/`VALUE_ARGS` (D-02's "Interface needed from D-03"),
+  `libTypeFacts` (`ELEMENT_CONTAINERS`) — rather than re-deriving a per-member
+  default per area file, so the "unknown member" fallback is provably the same
+  decision tree the old tables already use on their own safe side);
+  `forms.ts` (all 37 `FormId`s, each `CallForm.accepts` reproducing
+  `unmodelledCallShape`/`typedShapeRejection`'s reason strings over TSIR types,
+  `selectForm` re-deriving `translate/src/expr.ts#libRow`'s form choice, and
+  `libCallThrows` wired onto `builtinRow`); `es/*.ts` (11 area files per the
+  deliverables list — `array.ts`/`collections.ts`/`string.ts`/`math.ts` carry
+  the ~20 members with a real facade form today; `number.ts`/`object.ts`/
+  `typed-arrays.ts`/`date-regexp.ts`/`iterators.ts`/`misc.ts` carry no
+  `RowSeed`, with a comment explaining which cross-cutting table already
+  covers every member of those owners — none of them has a facade form, so
+  there is nothing area-specific left to add once the generic engine is
+  correct; `constants.ts` carries the merged `LIB_CONSTS`/`LIB_CONST_VALUES`).
+- `packages/tsir/package.json` gained the `./builtins` subpath export;
+  `pnpm tsc -p packages/front --noEmit` on a scratch file confirms
+  `import { builtinRef } from "@ts-lean/tsir/builtins"` resolves (the
+  unrelated pre-existing errors that invocation also reports — missing
+  `@types/node` under a standalone, non-monorepo `tsc` invocation — do not
+  name the scratch file and are not new; the real gate,
+  `pnpm typecheck:packages`, is clean).
+- Three real bugs were caught by the parity test itself before being shared
+  with any consumer, each fixed in `catalogue.ts` (not waived):
+  1. Typed arrays were wrongly added to the non-retaining set — the old table
+     never classifies them that way (only `NON_RETAINING_OWNERS` does, and it
+     does not list them); every typed-array member now retains its arguments
+     and may throw, exactly like today.
+  2. The `ALL_NAMES` fallback (an unrecognised owner's same-named member) was
+     applied without the old code's instance/static consistency guard, so
+     `Atomics.sub` (a static, `firstArg`) wrongly classified
+     `String.prototype.sub` (a real, Annex-B-declared instance method) as
+     mutating. Fixed by porting `mutatingMemberOf`'s
+     `isInstance === (byName.operand === "receiver")` guard.
+  3. `Function`/`CallableFunction`/`NewableFunction#{apply,bind,call}` and
+     `Reflect#apply` were accidentally zeroed out by a stray override after
+     construction, although the old table lists them (`indirect()`, D-03's
+     "the callee is a value" reasoning) — restored.
+- The parity test (`packages/front/test/builtins-parity.test.ts`) compares,
+  over a universe of every `lib:es/`/`x:es/` id in the 47 TSIR goldens plus a
+  live sweep of the pinned lib `.d.ts`'s declared members of every owner the
+  old `mutating-members.ts` table lists (`libMembers()`, duplicated from
+  `mutating-members.test.ts:1-91` since that file is outside this task's
+  `touches`): `mutatingMemberOf` vs. the catalogue's `writes` fact,
+  `returnsFreshContainer` vs. `result.k === "fresh"`, `externalRetainsArgs`
+  vs. `retainsArgs`, `THROWING_READS`/`NEEDS_INITIAL`/`ELEMENT_TO_STRING`
+  membership vs. the `throws` rule, every `LIB_CONSTS` id against
+  `builtinConstant`, and `discoverAreaEntries()`'s `modelled` members against
+  "has ≥1 form". No difference survived beyond the three the task names
+  (documented in the test's closing block): C03.4 (owner-aware callbacks —
+  `ELEMENT_CALLBACKS` is owner-blind and is not compared, its replacement is
+  T-BLT-02's job), C03.8 (the six dead Number/Object rows — the registry's
+  rows for them are `status: "opaque"`, never `"modelled"`, so
+  `discoverAreaEntries()`'s loop never reaches them; this catalogue's
+  canonicalisation makes the SAME origins reachable, which is the intended
+  fix, not a regression), and the step-4 reflective additions (already
+  enforced by T-BUG-05; this catalogue only records the same facts as data).
+- Verification: `pnpm vitest run packages/tsir/test/builtins-{ref,catalogue,forms}.test.ts`
+  → 8, 15 and 13 tests respectively, all pass; `pnpm vitest run packages/front/test/builtins-parity.test.ts`
+  → 7/7; `pnpm typecheck:packages` → exit 0; `pnpm vitest run packages/tsir/test/
+  packages/front/test/` → 3479/3480 (the one failure, `specs-wiring.test.ts`'s
+  SIGINT-exit-code test, is unrelated to this task — it re-spawns a child
+  process and asserts its exact exit code under load; it passes in isolation,
+  and this task never touches process-spawning code; the same class of
+  environment flakiness was documented on T-BUG-01's handoff); `rg -n
+  "depth\s*>\s*\d+"` — not applicable here, no alias-chain code in this task;
+  `rg -n "from \"node:|from \"typescript"` and a direct "effect" import/require
+  check (not a bare-word match, which false-positived on the word "effect"
+  inside a doc comment) both report 0 matches under `packages/tsir/src/builtins/`;
+  `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` →
+  "48 goldens byte-identical"; `scripts/gen-corpus-lean.mjs --check` → "129
+  corpus files byte-identical"; `git diff --stat main...HEAD -- packages/front/src
+  packages/translate/src packages/smt/src` → empty (no consumer touched, as
+  scoped); full `pnpm check` run in the worktree, result recorded at merge.
+- **Scope note:** per the task's explicit "No consumer changes in this task"
+  instruction, nothing in `packages/front/src`, `packages/translate/src` or
+  `packages/smt/src` was touched. The catalogue exists ALONGSIDE the seven old
+  tables; T-BLT-02 (ownership facts), T-BLT-03 (lowering), T-BLT-05
+  (reflective/realm), and T-BLT-07 (translator/SMT) switch each consumer onto
+  it and delete its old table, per D-10 §12.
