@@ -18,10 +18,10 @@
 | [CLAIM](epics/CLAIM/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 % |
 | [CHK](epics/CHK/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 8 | 0 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 % |
-| [SRC](epics/SRC/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 0 % |
-| **all** | 75 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 79 | 3 % |
+| [SRC](epics/SRC/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 5 | 19 % |
+| **all** | 74 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 79 | 3 % |
 
-Sizes: S = 27, M = 33, L = 19 · remaining effort ≈ 136 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 27, M = 33, L = 19 · remaining effort ≈ 134.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -30,7 +30,6 @@ Sizes: S = 27, M = 33, L = 19 · remaining effort ≈ 136 agent-days (S = ½, M 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
-| [T-SRC-01](epics/SRC/tasks/T-SRC-01-declaration-lens.md) | The TSIR declaration lens: one alias resolver and type table for every package |  | M | front | — |
 
 ## 3. External waits
 
@@ -100,7 +99,7 @@ Sizes: S = 27, M = 33, L = 19 · remaining effort ≈ 136 agent-days (S = ½, M 
 | C03.12 | **Soundness (ASSUMED register).** `module.externals` leaves out opaque `extCall`s whose i… | T-BUG-06 (`todo`) | open |
 | C04.1 | Because of B3, three consumers each patch around the codec: DRT's `unambiguousJson`, `ana… | T-BUG-03 (`done`), T-VAL-01 (`todo`) | open |
 | C04.2 | "Is type T encodable, and how?" has three owners that disagree: the oracle's `codec()`; `… | T-VAL-03 (`todo`), T-VAL-04 (`todo`), T-VAL-05 (`todo`), T-VAL-06 (`todo`) | open |
-| C04.3 | Alias resolution is implemented five times (`compare.resolveType`, `reify.recordOf`, `enc… | T-VAL-04 (`todo`), T-SRC-01 (`todo`) | open |
+| C04.3 | Alias resolution is implemented five times (`compare.resolveType`, `reify.recordOf`, `enc… | T-VAL-04 (`todo`), T-SRC-01 (`done`) | open |
 | C04.4 | Converting a string to UTF-16 units is re-implemented five times. | T-VAL-02 (`todo`) | open |
 | C04.5 | `oracle.ts#numLiteral` duplicates `expr.ts#numLit`, and `oracle.ts#leanStr` is a second L… | T-VAL-05 (`todo`) | open |
 | C04.6 | The TS codec and the generated Lean oracle decoders agree only as far as real-Lean tests … | T-VAL-02 (`todo`), T-VAL-05 (`todo`) | open |
@@ -148,7 +147,7 @@ Sizes: S = 27, M = 33, L = 19 · remaining effort ≈ 136 agent-days (S = ½, M 
 | C10.6 | Packages and scripts deep-import `packages/translate/src/*`: `cli/corpus.ts`, `cli/comman… | T-OUT-02 (`todo`) | open |
 | C11.1 | Four ownership helpers decide differently which subexpressions pass a value through: `isA… | T-FLOW-10 (`todo`), T-SRC-03 (`todo`), T-SRC-04 (`todo`) | open |
 | C11.2 | The set of primitive type kinds is declared four times. | T-SRC-02 (`todo`) | open |
-| C11.3 | TSIR alias, record and field lookups are duplicated: `exact.ts` (`unaliased`, `recordOf`,… | T-SRC-01 (`todo`), T-SRC-02 (`todo`) | open |
+| C11.3 | TSIR alias, record and field lookups are duplicated: `exact.ts` (`unaliased`, `recordOf`,… | T-SRC-01 (`done`), T-SRC-02 (`todo`) | open |
 | C11.4 | The helpers disagree, so programs are refused more often than needed. Example: `const t =… | T-SRC-04 (`todo`) | open |
 
 ## 6. Waves
@@ -321,7 +320,7 @@ T-VAL-01 → T-VAL-02 → T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T
 
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [T-SRC-01](epics/SRC/tasks/T-SRC-01-declaration-lens.md) | The TSIR declaration lens: one alias resolver and type table for every package | `todo` | — | M |  | W0 | — | D-09, D-04, D-10 | C11.3, C04.3 | — |
+| [T-SRC-01](epics/SRC/tasks/T-SRC-01-declaration-lens.md) | The TSIR declaration lens: one alias resolver and type table for every package | `done` | claude-impl-src01 | M |  | W0 | — | D-09, D-04, D-10 | C11.3, C04.3 | — |
 | [T-SRC-02](epics/SRC/tasks/T-SRC-02-front-reads-lens.md) | Front ownership passes read the declaration lens: one primitive-kind set, one record and field lookup | `todo` | — | S |  | W3 | T-SRC-01, T-FLOW-01 | D-09, D-10 | C11.2, C11.3 | — |
 | [T-SRC-03](epics/SRC/tasks/T-SRC-03-value-sources-module.md) | value-sources.ts: one module decides which children become an expression's value | `todo` | — | M |  | W4 | T-SRC-02 | D-09, D-10 | C11.1 | — |
 | [T-SRC-04](epics/SRC/tasks/T-SRC-04-freshness-through-sources.md) | Freshness and unique ownership through value sources; every newly admitted shape agrees with Node | `todo` | — | L | soundness | W15 | T-SRC-03, T-BLT-02, T-BLT-08, T-FLOW-11, T-P2-55 | D-09, D-10, D-11 | C11.1, C11.4 | — |
