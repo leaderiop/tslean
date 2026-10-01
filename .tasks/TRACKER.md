@@ -29,6 +29,8 @@ Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 129.5 agent-days (S = ½, 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
+| [T-VAL-01](epics/VAL/tasks/T-VAL-01-delete-drt-sentinel-workarounds.md) | Delete the DRT sentinel workarounds now that the wire is canonical | soundness | S | drt | — |
+| [T-PIPE-01](epics/PIPE/tasks/T-PIPE-01-lean-toolchain-module.md) | The Lean toolchain module in packages/cli/src/lean: one lake discovery, the LeanToolchain port and the toolchain version check | soundness | M | evidence | — |
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
 
 ## 3. External waits
@@ -39,7 +41,6 @@ Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 129.5 agent-days (S = ½, 
 |---|---|---|---|
 | T-P2-55 | `claimed` | claude-impl-p255 | T-BUG-04, T-FLOW-05, T-FLOW-06, T-REF-01, T-BLT-07, T-BLT-08, T-VAL-05, T-NAME-01, T-RUN-06, T-PIPE-04, T-CLAIM-02, T-CHK-06, T-OUT-01, T-OUT-02, T-OUT-03, T-SRC-04 |
 | T-P2-56 | `claimed` | claude-impl-p256 | T-BUG-06, T-FLOW-01, T-BLT-03, T-CHK-01, T-CHK-02, T-CHK-07, T-OUT-01 |
-| T-P4-07 | `claimed` | claude-impl-p407 | T-VAL-01, T-VAL-02, T-VAL-04, T-VAL-06, T-RUN-01, T-RUN-03, T-RUN-06, T-RUN-EXIT, T-PIPE-01, T-PIPE-06, T-CLAIM-04 |
 
 ## 4. Fulfils ledger
 
