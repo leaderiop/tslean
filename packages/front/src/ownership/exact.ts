@@ -127,6 +127,29 @@ export interface ExactnessOptions {
  * value they are given: the first argument, or the receiver a `libCall` keeps. */
 const OWN_KEY_READERS: ReadonlySet<string> = new Set(["keys", "values", "entries", "getOwnPropertyNames", "getOwnPropertyDescriptors"])
 
+/** Every other reflective read D-03 lists (T-BUG-05, closes C03.9): keyed by
+ * the resolved origin id with its `lib:`/`x:` prefix stripped, never by
+ * callee text (ADR-EL-005). `operand` says which argument is reflected:
+ * `receiverOrFirst` for a prototype method (the `libCall`/`extCall`
+ * receiver), `first` for a static taking the value as its first argument.
+ * `structuredClone` has no stable origin id today — `resolveOrigin` yields
+ * none for it (same reason `new Map`/`new Set` need `isEsGlobalAt`: a bare
+ * global identifier has no owner symbol for `esOrigin` to key from) — and
+ * a call to it is refused earlier anyway (TSL-E213, an ambient identifier
+ * outside the program), so no row is added for it (probed, not guessed). */
+const REFLECTIVE_READERS: ReadonlyMap<string, { readonly operand: "receiverOrFirst" | "first"; readonly deep: boolean }> = new Map([
+  ["es/ObjectConstructor#hasOwn", { operand: "first", deep: false }],
+  ["es/ObjectConstructor#getOwnPropertyDescriptor", { operand: "first", deep: false }],
+  ["es/ObjectConstructor#getOwnPropertyDescriptors", { operand: "first", deep: false }],
+  ["es/ObjectConstructor#getOwnPropertySymbols", { operand: "first", deep: false }],
+  ["es/Object#prototype.hasOwnProperty", { operand: "receiverOrFirst", deep: false }],
+  ["es/Object#prototype.propertyIsEnumerable", { operand: "receiverOrFirst", deep: false }],
+  ["es/Reflect#has", { operand: "first", deep: false }],
+  ["es/Reflect#get", { operand: "first", deep: false }],
+  ["es/Reflect#ownKeys", { operand: "first", deep: false }],
+  ["es/Reflect#getOwnPropertyDescriptor", { operand: "first", deep: false }],
+])
+
 /** One reflective read: the value read, and whether the read descends into
  * nested values (`JSON.stringify` serializes every nested own key). */
 interface ReflectiveRead {
@@ -134,15 +157,30 @@ interface ReflectiveRead {
   readonly deep: boolean
 }
 
-/** The reflective reads a call performs. `Object.keys(p)` lowers to a
- * registered libCall (receiver preserved); `JSON.stringify`, `Object.values`
- * and `Object.assign` surface as ext calls — the ext id is what the analysis
- * can see. The owner test is loose on purpose (`…Object…`, `…JSON…`): a false
+/** The reflective reads a call performs. `Object.keys(p)` lowers to an
+ * `extCall` (`x:es/ObjectConstructor#keys`, receiver preserved), not a
+ * registered `libCall`: the registry's `Object`-owned rows never match the
+ * resolved `ObjectConstructor` owner (D-03 "Dead data found"). `JSON.stringify`,
+ * `Object.values` and `Object.assign` are also ext calls — the ext id is what
+ * the analysis can see. The owner test is loose on purpose (`…Object…`,
+ * `…JSON…`): a false
  * match refuses more, never less. `Object.assign(target, …sources)` copies each
- * SOURCE's own enumerable keys (T-P3-08); its target is a write (TSL-E313). */
+ * SOURCE's own enumerable keys (T-P3-08); its target is a write (TSL-E313).
+ * `REFLECTIVE_READERS` is consulted first, by exact origin id (T-BUG-05):
+ * most of its entries are realm operations the early `lowerCall` check in
+ * `lower/expr.ts` already refuses with TSL-E310 before extraction ever sees
+ * them here, kept for when that is not so (an id outside `REALM_REFUSED`, or
+ * a future caller of `reflectiveReads` that does not route through
+ * `lowerCall`). */
 function reflectiveReads(expr: TsirExpr): readonly ReflectiveRead[] {
   if (expr.k !== "libCall" && expr.k !== "extCall") return []
   const id = expr.k === "libCall" ? expr.model : expr.ext
+  const bareId = id.startsWith("lib:") ? id.slice(4) : id.startsWith("x:") ? id.slice(2) : id
+  const exact = REFLECTIVE_READERS.get(bareId)
+  if (exact !== undefined) {
+    const value = exact.operand === "receiverOrFirst" ? reflectedValue(expr) : expr.args[0]
+    return value === undefined ? [] : [{ value, deep: exact.deep }]
+  }
   // The v0 ids separate the owner from the member with either `#`
   // (`x:es/ObjectConstructor#keys`, `x:es/JSON#stringify`) or a dotted
   // prototype path — take the segment after whichever comes last.

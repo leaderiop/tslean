@@ -24,6 +24,7 @@ import { lowerGeneratorFunction } from "./gen.ts"
 import { libraryCallFlowRefusal } from "./call-flows.ts"
 import { exactLiteralText, staticPropertyKey } from "./literal-text.ts"
 import { lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
+import { realmOperationRefusal } from "../ownership/realm.ts"
 import { bindLocal, findEmbeddedDiagnostic, freshAssumption, localOf, localSourceName, moduleDeclId, refuseDefaultParameter, refuseExpr, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
 
 /** The result of lowering one expression: a typed TSIR expression, or the
@@ -411,6 +412,24 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   if (adapted !== undefined) return isDiagnostic(adapted) ? adapted : (libraryCallFlowRefusal(ctx, node, qualifiedText(callee) ?? "an adapter call") ?? adapted)
 
   const origin = resolveOrigin(ctx.checker, ctx.program, callee)
+
+  // Realm operations refuse before anything else touches the call (T-BUG-05,
+  // T-P3-12, spec 007 §10): TSL-E310 wins over whatever later refusal would
+  // otherwise fire first (`Reflect.get`: an `any` result or TSL-E101;
+  // `Reflect.set`: TSL-E313, a receiver-mutation refusal; `new Proxy`:
+  // TSL-E214, from its handler-object argument). Recognised by resolved
+  // origin only (ADR-EL-005), never callee text. A bare global identifier
+  // (`new Proxy(...)`, not `Proxy.revocable`) resolves to no origin through
+  // `resolveOrigin`, the same reason `new Map`/`new Set` use `isEsGlobalAt`.
+  if (origin?.k === "lib") {
+    const realmMessage = realmOperationRefusal(origin.name)
+    if (realmMessage !== undefined) return refuseExpr(ctx, "TSL-E310", node, realmMessage)
+  }
+  if (node.kind === SyntaxKind.NewExpression && qualifiedText(callee) === "Proxy" && isEsGlobalAt(ctx.checker, callee)) {
+    const realmMessage = realmOperationRefusal("es/Proxy#constructor")
+    if (realmMessage !== undefined) return refuseExpr(ctx, "TSL-E310", node, realmMessage)
+  }
+
   const model = origin === undefined ? undefined : ctx.registry.lookup(origin)
 
   // Block-owner entries (e.g. Effect.gen) take a generator function; the

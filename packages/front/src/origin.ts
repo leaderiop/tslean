@@ -71,7 +71,7 @@ function propertyAccessOf(node: Node): PropertyAccess | undefined {
   return isPropertyAccess(node.parent) && node.parent.name === node ? node.parent : undefined
 }
 
-function isEsLibraryPath(value: string): boolean {
+export function isEsLibraryPath(value: string): boolean {
   const path = canonical(value)
   if (path.startsWith("bundled:///libs/lib.")) return true
   return /\/(?:@typescript\/typescript-[^/]+|typescript)\/lib\/lib\.[^/]+\.d\.ts$/.test(path)

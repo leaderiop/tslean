@@ -3,6 +3,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
+import { execFileSync } from "node:child_process"
+
 import { SCHEMA_VERSION } from "@ts-lean/tsir"
 import type { TsirProgram } from "@ts-lean/tsir"
 import { SyntaxKind } from "../src/tsapi.ts"
@@ -12,10 +14,11 @@ import {
   REALM_ASSUMPTIONS,
   accessorRefusal,
   attachRealmAssumptions,
-  reflectedOperationRefusal,
+  realmOperationRefusal,
   realmAssumptions,
 } from "../src/ownership/realm.ts"
 import { withProject } from "../src/project.ts"
+import { extractProgram } from "../src/extract.ts"
 
 const tempDirs: string[] = []
 afterEach(() => {
@@ -156,17 +159,57 @@ describe("realm assumptions", () => {
     expect(program.modules[0]?.assumptions).toHaveLength(6)
   })
 
-  it("refuses reflected realm operations with TSL-E310", () => {
-    for (const callee of ["Proxy", "Reflect.set", "Object.defineProperty", "Object.setPrototypeOf", "__proto__"]) {
-      expect(reflectedOperationRefusal(callee)).toContain("TSL-E310")
+  it("refuses reflected realm operations with TSL-E310, keyed by origin id (ADR-EL-005)", () => {
+    for (const id of ["es/Proxy#constructor", "es/Reflect#set", "es/ObjectConstructor#defineProperty", "es/ObjectConstructor#setPrototypeOf"]) {
+      expect(realmOperationRefusal(id)).toContain("TSL-E310")
     }
-    expect(reflectedOperationRefusal("Math.floor")).toBeUndefined()
-    expect(reflectedOperationRefusal("console.log")).toBeUndefined()
+    expect(realmOperationRefusal("es/Math#floor")).toBeUndefined()
+    expect(realmOperationRefusal("console.log")).toBeUndefined()
   })
 
   it("refuses accessor and valueOf members on user data types", () => {
     const refusal = accessorRefusal("Config", "timeout")
     expect(refusal).toContain("TSL-E310")
     expect(refusal).toContain("Config.timeout")
+  })
+})
+
+function repositoryRoot(): string {
+  return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+}
+
+const REALM_TSCONFIG = "packages/front/test/fixtures/ownership-realm/tsconfig.json"
+
+describe("realm refusals at the extraction interface (TSL-E310, T-BUG-05/T-P3-12)", () => {
+  it("refuses Reflect.get/set/has/ownKeys, Object.defineProperty/setPrototypeOf and new Proxy with TSL-E310", async () => {
+    const { program } = await extractProgram(REALM_TSCONFIG, { repoRoot: repositoryRoot() })
+    for (const name of ["reflectGet", "reflectSet", "reflectHasExact", "reflectOwnKeys", "defineProp", "setProto", "makeProxy"]) {
+      const extracted = program.modules.flatMap((m) => m.functions).find((f) => f.name === name)
+      expect(extracted, `${name} must not extract`).toBeUndefined()
+    }
+    const codes = program.diagnostics.filter((d) => d.span.file === "packages/front/test/fixtures/ownership-realm/input.ts").map((d) => d.code)
+    expect(codes.filter((c) => c === "TSL-E310").length).toBeGreaterThanOrEqual(7)
+  })
+
+  it("refuses a getter interface and a valueOf interface, and every function that mentions them, with TSL-E310", async () => {
+    const { program } = await extractProgram(REALM_TSCONFIG, { repoRoot: repositoryRoot() })
+    for (const name of ["getB", "useValueOf"]) {
+      const extracted = program.modules.flatMap((m) => m.functions).find((f) => f.name === name)
+      expect(extracted, `${name} must not extract`).toBeUndefined()
+      const diagnostic = program.diagnostics.find((d) => d.code === "TSL-E310" && d.span.file === "packages/front/test/fixtures/ownership-realm/input.ts")
+      expect(diagnostic, `${name} must be refused with TSL-E310`).toBeDefined()
+    }
+  })
+
+  it("does not refuse a user object shadowing the name Reflect (ADR-EL-005: origin, never text)", async () => {
+    const { program } = await extractProgram(REALM_TSCONFIG, { repoRoot: repositoryRoot() })
+    const extracted = program.modules.flatMap((m) => m.functions).find((f) => f.name === "shadowReflectHas")
+    expect(extracted, "shadowReflectHas must extract (it is user code, not the real Reflect)").toBeDefined()
+  })
+
+  it("does not refuse a lib type's own getter used as a field type (Map.prototype.size)", async () => {
+    const { program } = await extractProgram(REALM_TSCONFIG, { repoRoot: repositoryRoot() })
+    const extracted = program.modules.flatMap((m) => m.functions).find((f) => f.name === "mapSize")
+    expect(extracted, "mapSize must extract: Map is a modelled built-in").toBeDefined()
   })
 })

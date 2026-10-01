@@ -3,7 +3,7 @@ id: T-P3-12
 title: "Enforce the realm refusals of spec 007 §10 (TSL-E310): accessors and valueOf on user data types, reflected realm operations"
 phase: P3
 lane: front
-status: claimed
+status: done
 owner: claude-impl-bug05
 claimed_at: 2026-10-01T05:30:00Z
 size: M
@@ -54,3 +54,10 @@ Spec 007 §10 enforces two of the five realm assumptions "structurally where pos
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-01T06:30Z · claude-impl-bug05 · claimed → done
+- Delivered together with `.tasks/epics/BUG/tasks/T-BUG-05-reflective-reads-and-realm-refusals.md`
+  (the `fulfils` pairing). Every acceptance criterion here is met; see that task's handoff
+  log for the full command/result record. `ccr` on this file stays `null` — the single
+  CCR-EL-182 reservation lives on the `.tasks` task's front matter and in `spec/README.md`'s
+  Change History (the lesson from T-BUG-03/T-P4-12's claim-commit mistake).

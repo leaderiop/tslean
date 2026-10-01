@@ -20,6 +20,8 @@ import type { TypeNode } from "./tsapi.ts"
 import { SymbolFlags, SyntaxKind, TypeFlags } from "./tsapi.ts"
 import { cookQuotedLiteral, exactLiteralText } from "./lower/literal-text.ts"
 import { dataClassOf, dataClassOfType, mapEffectType, registerDataClassRecord, serviceTable } from "./adapters/effect.ts"
+import { isEsLibraryPath } from "./origin.ts"
+import { accessorRefusal } from "./ownership/realm.ts"
 
 /** A checker type. The unstable API's `Type` interface. */
 export type CheckerType = Parameters<Checker["isArrayType"]>[0]
@@ -407,6 +409,25 @@ export function exactPropertyName(ctx: TypeMapContext | undefined, prop: { reado
     found = exact
   }
   return found !== undefined && checkerImage(found) === prop.name ? found : undefined
+}
+
+/** Is `prop` a realm member (spec 007 §10, T-BUG-05/T-P3-12): a `get`/`set`
+ * accessor, or named `valueOf`, `toString` or the well-known
+ * `[Symbol.toPrimitive]` (late-bound as `__@toPrimitive@<n>` by the
+ * checker)? Read from the symbol's own flags/name, never from source text.
+ * A member declared only in the ES lib (`Map.prototype.size`; the realm.ts
+ * header) is excluded — modelled built-ins are not user data types; a member
+ * with no declaration (synthetic) is treated as user code, the conservative
+ * (over-refusing, never under-refusing) side of ADR-EL-012. */
+function isRealmMember(prop: { readonly name: string; readonly flags: number; readonly declarations?: readonly { readonly path: string }[] }): boolean {
+  const isAccessorOrNamed =
+    (prop.flags & (SymbolFlags.GetAccessor | SymbolFlags.SetAccessor)) !== 0 ||
+    prop.name === "valueOf" ||
+    prop.name === "toString" ||
+    prop.name.startsWith("__@toPrimitive@")
+  if (!isAccessorOrNamed) return false
+  const declarations = prop.declarations ?? []
+  return declarations.length === 0 || declarations.some((d) => !isEsLibraryPath(d.path))
 }
 
 /** The refusal of a property whose exact name is unknown (`exactPropertyName`). */
@@ -1431,6 +1452,9 @@ function mapObject(
   const fields: TsirField[] = []
   try {
     for (const prop of properties) {
+      if (isRealmMember(prop)) {
+        return refuse("TSL-E310", at, ctx.sourceFile, accessorRefusal(ctx.checker.typeToString(type), prop.name), ctx.repoRoot)
+      }
       const fieldName = exactPropertyName(ctx, prop)
       if (fieldName === undefined) return inexactNameRefusal(ctx, at, "")
       const propType = ctx.checker.getTypeOfSymbol(prop)
@@ -1758,6 +1782,10 @@ export function collectTypeDecls(
       // A data class's instance type also carries the Error/Pipeable members
       // of its base; only the declared data fields are the record (§6).
       if (data !== undefined && !data.fields.has(prop.name)) continue
+      if (isRealmMember(prop)) {
+        failure = refuse("TSL-E310", entry.declaration, ctx.sourceFile, accessorRefusal(entry.name, prop.name), ctx.repoRoot)
+        break
+      }
       const fieldName = exactPropertyName(ctx, prop)
       if (fieldName === undefined) {
         failure = inexactNameRefusal(ctx, entry.declaration, `${label} ${entry.name} is refused: `)

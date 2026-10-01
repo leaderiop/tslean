@@ -255,6 +255,15 @@ export const CODES = {
     title: "Post-state on the throw path cannot be carried to a rebinding owner",
     hint: "Rebind on both paths: return the updated value together with the failure.",
   },
+  // Spec 007 §10, realm assumption enforcement (T-BUG-05/T-P3-12, CCR-EL-182):
+  // a reflected realm operation (Reflect.*, Object.defineProperty/
+  // setPrototypeOf, Proxy), or a user data type with an accessor/valueOf
+  // member (ownership/realm.ts's REALM_REFUSED and accessorRefusal).
+  "TSL-E310": {
+    block: "ownership",
+    title: "A data type requires an accessor or `valueOf` observable by the model",
+    hint: "Use a plain field of the exact record shape.",
+  },
   // The Effect adapter block (T-P5-02, CCR-EL-156; EL-COMP-011 §9–§10).
   "TSL-E400": {
     block: "adapters",

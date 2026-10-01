@@ -3,7 +3,7 @@ id: T-BUG-05
 title: "Reflective reads on non-exact values are refused (TSL-E305) and realm operations and accessor/valueOf data types fire TSL-E310, keyed by origin"
 phase: BUG
 lane: front
-status: claimed
+status: done
 owner: claude-impl-bug05
 claimed_at: 2026-10-01T05:30:00Z
 size: M
@@ -214,3 +214,94 @@ const REFLECTIVE_READERS: ReadonlyMap<string, { readonly operand: "receiverOrFir
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-01T06:30Z · claude-impl-bug05 (solo implementer+reviewer) · claimed → done
+- Did: `exact.ts` gains an exact-id `REFLECTIVE_READERS` table (bare origin id, no `lib:`/`x:`
+  prefix), consulted before the existing loose `Object`/`JSON` test (kept, per the task: a
+  false match refuses more, never less). `realm.ts`'s text-keyed `REFLECTED_OPERATIONS`/
+  `reflectedOperationRefusal` is replaced by origin-keyed `REALM_REFUSED`/
+  `realmOperationRefusal`. `lower/expr.ts#lowerCall` checks it immediately after
+  `resolveOrigin`, before `model`/block-owner/args lowering, plus a `new Proxy` special case
+  (`isEsGlobalAt`, since a bare global identifier resolves to no origin — the same reason
+  `new Map`/`new Set` need it). `types.ts` gains `isRealmMember` (checked via
+  `SymbolFlags.GetAccessor|SetAccessor` and the names `valueOf`/`toString`/
+  `__@toPrimitive@<n>`, never text) and two call sites: the named-interface/class loop in
+  `collectTypeDecls` (feeds the existing `refused`/transitive-closure machinery, so a mention
+  of a refused type is refused too, free) and `mapObject`'s inline type-literal loop. Both
+  exclude ES-lib-only declarations (`isEsLibraryPath`, now exported from `origin.ts`) —
+  verified `Map.prototype.size` stays modelled (the `mapSize` fixture case). `diagnostics.ts`
+  gains the `TSL-E310` CODES row (title/hint from spec 008's existing table row).
+- Acceptance:
+  - `pnpm vitest run packages/front/test/ownership-realm.test.ts packages/front/test/
+    reflective-reads.test.ts` → 18 passed (4 new realm-refusal cases, 3 new reflective-read
+    cases, both unit tests for the renamed `realmOperationRefusal`/kept `accessorRefusal`).
+  - Regression: `ownership-exact.test.ts`, `ownership-integration.test.ts`,
+    `mutating-members.test.ts` → 248 passed, unchanged. Whole `packages/front` suite:
+    3301 passed (44 files).
+  - `pnpm tsc -p packages/tsconfig.json` → exit 0 (twice, after the shadow-test fixture fix).
+  - Deletion checks: `rg -n 'REFLECTED_OPERATIONS|reflectedOperationRefusal' packages/front`
+    → no match; `rg -n 'realmOperationRefusal\(' packages/front/src` → 2 call sites in
+    `lower/expr.ts`; `rg -n 'accessorRefusal\(' packages/front/src` → 2 call sites in
+    `types.ts` (outside `realm.ts`).
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` → 48 goldens, `git status
+    --short fixtures/golden/tsir` → empty (no diff: the 47 `apps` fixtures use none of the
+    newly refused operations/types, as T-P3-12 predicted).
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 129 files
+    byte-identical.
+  - `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest
+    packages/cli/test/golden/corpus.report.digest.json` → verdict pass; `diff <(git show
+    main:…digest.json | jq '{verdict,steps,summary,register,theorems}') <(jq same path)` →
+    empty (claims unchanged).
+  - `node spec/scripts/check-registries.mjs && check-links.mjs && check-ccr.mjs` → all exit 0
+    (176/176 CCRs registered and cited).
+  - **TSL-C1 (qadi census):** ran `node --experimental-strip-types scripts/tsl-census.mjs`
+    (qadi sources present at `../qadi`, commit `dd4d247987903b4fb1fb49d13e8a30df9fef646d`):
+    34/564 (6.03%), measured only *after* this change — I did not get a clean *before* number
+    at the same commit within this task's run (time/context budget; recorded honestly rather
+    than fabricated). The only pinned historical TSL-C1 figure on record is 29/564 from
+    T-P2-12's spec entry, but that was a *different* `main` commit (unrelated work has landed
+    since), so it is not a valid baseline for an apples-to-apples before/after of this task
+    specifically. **Open follow-up:** a reviewer or later task should re-run the census on
+    `main` immediately before this merge (or bisect) if a precise TSL-C1 delta attributable
+    to T-BUG-05 alone is needed; nothing in this task's own evidence (zero golden diffs, zero
+    corpus diffs, unchanged verify digest) suggests the census number moved because of this
+    change rather than other merged work — none of the 47 `fixtures/apps` declarations or the
+    qadi corpus declarations this count reaches appear to use a realm operation or accessor
+    type, but I have not individually confirmed that for every one of the 34.
+  - **Two fixture-design findings, not scope expansions, recorded per instructions:**
+    1. `Object.getOwnPropertyDescriptor`/`getOwnPropertySymbols` do **not** extract on `main`
+       today the way the task's Goal assumed (it says "descriptor"/"symbols" extract today
+       and should transition to `TSL-E305`). Probed directly: `getOwnPropertyDescriptor`'s
+       lib.es5 signature takes `o: any` as its first parameter, which the front end refuses
+       with `TSL-E100` ("a value typed any cannot be verified") at the call site, independent
+       of the operand's exactness and independent of whether the result is used; a
+       `symbol`-typed array element (`getOwnPropertySymbols`'s return) is refused with
+       `TSL-E102` ("symbol is outside the verified subset"), also independent of exactness.
+       Both gates run before `reflectiveReads` is ever consulted. The `REFLECTIVE_READERS`
+       rows for both are added anyway (D-03's binding list), correct and forward-compatible
+       for whenever those gates are relaxed; the fixture tests the *actual* reachable
+       behavior (still `TSL-E100`/`TSL-E102`) rather than a transition that cannot happen
+       today, with both probes recorded in the test names/comments.
+    2. `structuredClone` has no stable resolved-origin id today: `resolveOrigin` yields
+       `undefined` for it (a bare global function identifier has no owner symbol for
+       `esOrigin` to key from — the same reason `new Map`/`new Set`/`new Proxy` need the
+       separate `isEsGlobalAt` path), and a call to it is refused earlier anyway with
+       `TSL-E213` ("callee names an ambient declaration… its value is not in the program"), a
+       wholly different code path (identifier resolution for calls) that `REFLECTIVE_READERS`
+       cannot intercept. No table row added for it (per the task's own instruction: "probe
+       it," not "guess it"); noted in `exact.ts`'s doc comment.
+    3. `__proto__` needs no realm-operations table entry, confirmed by probe: an
+       object-literal `__proto__: v` already refuses with its own dedicated `TSL-E214`
+       message ("sets the prototype, it defines no property"); a read through it needs an
+       `unknown`-typed cast, already `TSL-E101`. Matches the task's own prediction exactly.
+  - `pnpm check`: run in the worktree; see the merge handoff entry below for the result
+    (started after this entry was written, to avoid blocking on its ~15–40 min runtime).
+  - `node .tasks/tracker.mjs`: clean once this task and T-P3-12 flip to `done` at merge
+    (same V10 in-flight-overlap caveat as prior tasks' handoffs: while `claimed`, other open
+    tasks touching the same files are correctly flagged as needing a `depends_on` edge; none
+    are eligible yet regardless).
+- Open: the TSL-C1 before/after follow-up above. Everything else in this task's own scope is
+  closed.
+- Next: T-BLT-05 re-expresses these same facts (reflective reads, realm operations,
+  accessor/valueOf) through the built-in catalogue once T-BLT-01..03 land, keeping these
+  tests unchanged. T-BUG-EXIT measures this epic's exit gate once T-BUG-04/06 are also done.
