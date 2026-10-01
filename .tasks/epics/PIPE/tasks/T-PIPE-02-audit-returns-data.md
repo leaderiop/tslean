@@ -23,7 +23,7 @@ kpis: []
 adrs: []
 evidence: []
 ccr: null
-decision: [D-07, D-10]
+decision: [D-07, D-10, D-12]
 findings: [C07.3, C07.4, C08.2]
 fulfils: []
 relates: []
@@ -156,7 +156,7 @@ export function introspect(tc: LeanToolchain, workspace: string, request: Intros
    - **red-workspace:** a `lakefile.toml` with `moreLeanArgs`, a quoted `"leanOptions"` key, a `require.x = …` dotted key, an unlocatable `[[require]]`, and a `lakefile.lean` beside it.
 
    Also run the audit with a missing library name and in a directory without a lakefile.
-3. **Move `kernel-audit.ts` and `introspect.ts`** under `packages/cli/src/lean/` with `git mv`. Fix the imports in `verify.ts` and `check-lean-axioms.mjs`, and export them from `lean/index.ts`. Build green.
+3. **Move `kernel-audit.ts` and `introspect.ts`** under `packages/cli/src/lean/` with `git mv`. Fix the imports in `verify.ts` and `check-lean-axioms.mjs` so they go through `lean/index.ts` (L3), and export them from it. Build green.
 4. **Write `lakefile.ts`** by moving `FORBIDDEN_LAKEFILE_KEYS`, `tomlKeyPaths` and `requireTables` verbatim (as TS). Then:
    - `readLakefile` implements the `libraryConfig`, `repositoryPackage` and `moduleSources` `srcDir` rules exactly: the top-level name is taken from the text before the first `[`.
    - `auditPackages(workspace, seen?)` is `checkPackages` with `fail(msg)` replaced by returning `{ kind, file, detail }`. Each finding's `formatAuditFinding` text equals the old `fail` argument.
@@ -209,6 +209,7 @@ export function introspect(tc: LeanToolchain, workspace: string, request: Intros
 - [ ] `node .tasks/tracker.mjs` exits 0.
 
 ## Pitfalls
+- **The module is a leaf with one door (D-12, gate rules L2–L4 since T-PIPE-01).** Everything added to `packages/cli/src/lean/` imports only `node:` built-ins and files inside it. Every importer outside it (cli commands, `pipeline/**`, scripts, tests of other packages) goes through `packages/cli/src/lean/index.ts`. `node scripts/check-lean-seam.mjs` fails otherwise.
 - **Two outputs, one stream each.** Introspection markers arrive as `logInfo` diagnostics; audit markers arrive as `IO.println` lines. Each parser must read the stream its program writes to. Diagnostic order is preserved within `diagnostics`, and the report's theorem order depends on it (digest).
 - **Relative paths.** `where()` in `checkPackages` uses `path.relative(".", …)` against the process cwd, and `auditLibrary`'s paths are relative to `workspace`. The two agree only because the shell passes `process.cwd()`. Test a workspace different from the cwd.
 - **The kernel audit is the soundness line (T-P2-45).** Move `KERNEL_AUDIT_LEAN` and the lexer verbatim. Any "improvement" here needs its own task and a red-gate test.

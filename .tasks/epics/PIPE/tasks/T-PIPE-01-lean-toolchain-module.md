@@ -38,7 +38,7 @@ kpis: []
 adrs: []
 evidence: []
 ccr: null
-decision: [D-07, D-10]
+decision: [D-07, D-10, D-12]
 findings: [C07.2, C07.10]
 fulfils: []
 relates: []
@@ -76,13 +76,14 @@ After this task:
 ## Decision
 - **D-07 Decision 1**, the discovery / port / version-check bullets. It is implemented at the D-10 §4 fallback location `packages/cli/src/lean/`, with the interfaces unchanged.
 - **D-10 §4:**
-  - T-PIPE-01 does not wait for H-13.
   - It converts every cli and script spelling (`scripts/check-steps/5x/75/76/80-lake-*`, `check-lean-axioms`, `run-check`, `dpg1-pack`, `gen-lean-tokens`, `tsl-census-e2e`, `drt-mutation`, `spec/scripts/extraction-dashboard.ts`).
   - Check step 82 forbids new spellings.
+- **D-12** (H-13 resolved, rejected): the module stays at `packages/cli/src/lean/` for good, and it is born a dependency-free leaf with one door. The seam gate enforces D-12's L1 (rules (a) and (b)), L2, L3 and L4 from this task on; T-PIPE-05 adds L5, and T-PIPE-06 empties the exemptions.
 - **D-07 §Verification**, the seam check rules. The `extractProgram` rule lands in T-PIPE-04 as a structural test. The "tests import cli" rule lands in T-PIPE-05.
 
 ## Read first
-- `.tasks/decisions/D-07-cli-pipeline-and-toolchain.md`: Decision 1, the Interface sketch (`@ts-lean/lean` block), Error modes, Open risks.
+- `.tasks/decisions/D-07-cli-pipeline-and-toolchain.md`: Decision 1, the Interface sketch (the toolchain block; its location is `packages/cli/src/lean/` per D-12), Error modes, Open risks.
+- `.tasks/decisions/D-12-h13-lean-toolchain-placement.md`: rules L1–L5.
 - `.tasks/decisions/D-10-reconciliation-and-task-graph.md` §4 and §8.
 - `packages/cli/src/commands/verify.ts`:
   - `:206-213` `LAKE`, `runTool`;
@@ -189,7 +190,10 @@ export function checkToolchainVersion(tc: LeanToolchain, workspace: string): voi
    - legacy `src/**` (P7);
    - `packages/drt/test/run.test.ts` (T-PIPE-05);
    - `packages/translate/test/{backward,oracle,permission-provenance,recursive,shapes,spread-merge}.test.ts`, `packages/translate/test/support/lean-probe.ts` and `packages/front/test/adapter-effect.test.ts` (T-PIPE-06).
-2. **(b)** No process spawned under the literal command name `lake` or `lean` (`spawn*`, `exec*` or `execFile*` whose first argument is the string `"lake"`/`"lean"`) outside `packages/cli/src/lean/`, with the same exemptions.
+2. **(b)** No process spawned under the literal command name `lake` or `lean` (`spawn*`, `exec*` or `execFile*` whose first argument is the string `"lake"`/`"lean"`) outside `packages/cli/src/lean/`, with the same exemptions. Together, (a) and (b) are D-12's **L1**.
+3. **(L2, a leaf)** Every `import`/`export … from` in `packages/cli/src/lean/**` names a `node:` built-in or a relative path that stays inside `packages/cli/src/lean/`. The module never imports another `cli` module, another workspace package, or `scripts/`.
+4. **(L3, one door)** A file outside `packages/cli/src/lean/` that imports the module does so only through `packages/cli/src/lean/index.ts`. The module's own tests (`packages/cli/test/lean-*.test.ts`, `packages/cli/test/fixtures/lean/**`) count as inside.
+5. **(L4, who may import)** Only `packages/cli/src/**`, `packages/*/test/**`, `scripts/**`, `spec/scripts/**` and `tests/**` may import the module. A file under another package's `src/` that imports it fails (ADR-EL-002: the translator does not invoke Lean).
 
 ## Instructions
 1. **Claim.** Confirm T-P4-07 is `done` (it creates `scripts/drt-mutation.mjs`), then claim and reserve one CCR.
@@ -236,9 +240,10 @@ export function checkToolchainVersion(tc: LeanToolchain, workspace: string): voi
    - `run-check.mjs` resolves lazily inside the legacy `EffectLean` build branch (`:210`), so a machine without Lean still runs the static pre-steps.
 9. **Check step 50.** Before building, call `checkToolchainVersion(processToolchain(resolveLake()), process.cwd())`. On a throw, print the hint and return 2.
 10. **`axiom-audit.test.ts`.** `LAKE` becomes `resolveLake().path`. Nothing else changes; its behaviour is T-PIPE-02's.
-11. **The seam gate.** Write `scripts/check-lean-seam.mjs` (rules (a) and (b), plus the exemption constant) and `scripts/check-steps/82-lean-seam.mjs` (`title`, `run()` returning the script's status).
+11. **The seam gate.** Write `scripts/check-lean-seam.mjs` (rules (a), (b), L2, L3 and L4, plus the exemption constant) and `scripts/check-steps/82-lean-seam.mjs` (`title`, `run()` returning the script's status).
     - Run `rg -n '\.elan/bin' --glob '*.{ts,mts,mjs,js,cjs}' .`: every hit is in `packages/cli/src/lean/` or in `EXEMPT_UNTIL`.
-    - Prove the gate red first by adding a temporary `.elan/bin/lake` string to a scratch file under `scripts/`, then removing it.
+    - Prove the gate red first by adding a temporary `.elan/bin/lake` string to a scratch file under `scripts/`, then removing it. Prove L2, L3 and L4 red the same way (see Acceptance).
+    - Every script converted in step 8 imports `packages/cli/src/lean/index.ts`, never a file behind it (L3).
 12. **Spec, DoD and docs.** Edit spec 013, add the DoD row and the `docs/cli.md` section, and add the CCR entry to `spec/README.md`. Run `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` and `node spec/scripts/check-dod-table.mjs`.
 13. **Finish.** Run `pnpm check` in the worktree, then `node .tasks/tracker.mjs`.
 
@@ -266,6 +271,7 @@ export function checkToolchainVersion(tc: LeanToolchain, workspace: string): voi
 - [ ] `TSL_LAKE=/nonexistent pnpm ts-lean drt --profile pr --out /tmp/drt; echo $?` → `2`, with the hint.
 - [ ] `node scripts/check-lean-seam.mjs` → exit 0.
 - [ ] With a scratch `scripts/tmp-seam.mjs` containing `".elan/bin/lake"`, `node scripts/check-lean-seam.mjs` → exit 1 naming it. Delete the scratch file afterwards.
+- [ ] L2 red: a scratch `import "../../../tsir/src/index.ts"` in `packages/cli/src/lean/version.ts` → exit 1. L3 red: a scratch `scripts/tmp-seam.mjs` importing `../packages/cli/src/lean/discovery.ts` → exit 1. L4 red: a scratch import of the module in `packages/translate/src/index.ts` → exit 1. Revert each scratch change.
 - [ ] Deletion check: `rg -n 'const LAKE|lakePath|\.elan/bin' packages/cli/src scripts spec/scripts --glob '*.{ts,mjs}' --glob '!packages/cli/src/lean/**'` → no match.
 - [ ] `node spec/scripts/check-dod-table.mjs` → exit 0 (row 82 present).
 - [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0.
@@ -290,7 +296,7 @@ export function checkToolchainVersion(tc: LeanToolchain, workspace: string): voi
 - `recordedToolchain`, `recordingToolchain` and scenarios → T-PIPE-03.
 - `prepareWorkspace` (T-P2-58) and the pipeline → T-PIPE-04.
 - drt's tests, and the "tests import cli" rule → T-PIPE-05.
-- translate and front test helpers (`lean-probe.ts`), and the package promotion → T-PIPE-06.
+- translate and front test helpers (`lean-probe.ts`), and emptying `EXEMPT_UNTIL` → T-PIPE-06. There is no package promotion: H-13 was rejected (D-12).
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

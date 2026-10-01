@@ -16,7 +16,7 @@ kpis: []
 adrs: []
 evidence: []
 ccr: null
-decision: [D-01, D-10, D-11]
+decision: [D-01, D-10, D-11, D-12]
 findings: []
 fulfils: []
 relates: []
@@ -64,7 +64,7 @@ V5 makes this task depend (transitively) on every finding-closing task. The walk
      - `packages/front/src/{ownership,lower}/**`, `tsapi.ts`, `types.ts`, `value-sources.ts`;
      - `packages/translate/src/**`;
      - `packages/drt/src/**`, `packages/smt/src/**`;
-     - `packages/cli/src/**` (including `pipeline/`, `lean/` or `@ts-lean/lean`, and `claims.ts`).
+     - `packages/cli/src/**` (including `pipeline/`, the `lean/` leaf module, and `claims.ts`).
 
      For each deepened module: its interface today; the deletion test (would deleting it concentrate complexity?); its test surface (which tests cross its interface); and any leak across its seam. It uses the original review's vocabulary: module, interface, depth, seam, adapter, leverage, locality.
   6. **Residuals.**
@@ -112,7 +112,7 @@ None. This is a process task; its interface is the report.
 ## Pitfalls
 - **A `done` status is not a proof.** The original findings were all shapes that passed review, so each needs a code-level check.
 - **Do not add new findings to this programme's register for genuinely new candidates** (§6(b)), or the programme never terminates. Only a regression, or an incomplete closure of an existing finding, reopens work.
-- **H-13 may still be unresolved.** Then T-PIPE-06 took its re-scoped form (D-10 §4). C07.2's proof must match whichever form landed.
+- **H-13 was resolved by D-12 (rejected).** C07.2's proof is the leaf-module form: rules L1–L5 hold (`node scripts/check-lean-seam.mjs`), and no `.elan/bin` spelling exists outside `packages/cli/src/lean/`. Also record whether D-12's revisit trigger has fired.
 
 ## Out of scope
 - Fixing residuals: each gets a task in its epic (a) or goes to the next review (b).

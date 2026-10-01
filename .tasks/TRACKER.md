@@ -10,7 +10,7 @@
 | [BUG](epics/BUG/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 67 % |
 | [FLOW](epics/FLOW/README.md) | 12 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 12 | 0 % |
 | [REF](epics/REF/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
-| [BLT](epics/BLT/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 10 | 18 % |
+| [BLT](epics/BLT/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 10 | 20 % |
 | [VAL](epics/VAL/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 % |
 | [NAME](epics/NAME/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
 | [RUN](epics/RUN/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 % |
@@ -21,7 +21,7 @@
 | [SRC](epics/SRC/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 5 | 19 % |
 | **all** | 73 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 79 | 6 % |
 
-Sizes: S = 27, M = 33, L = 19 · remaining effort ≈ 130.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 129.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -118,7 +118,7 @@ Sizes: S = 27, M = 33, L = 19 · remaining effort ≈ 130.5 agent-days (S = ½, 
 | C06.6 | The encoder and `reify` share a wire contract that no module owns. `__result` is spelled … | T-RUN-05 (`todo`) | open |
 | C06.7 | The DRT oracle protocol has no post-state channel. The Lean oracle answers only a declara… | T-RUN-06 (`todo`) | open |
 | C07.1 | Pipeline steps (extract, translate, build, audit) are wired separately in each command. N… | T-PIPE-04 (`todo`) | open |
-| C07.2 | The `lake` path is hard-coded as `~/.elan/bin/lake`: 22 spellings across 21 files. There … | T-PIPE-01 (`todo`), T-PIPE-03 (`todo`), T-PIPE-06 (`todo`) | open |
+| C07.2 | The Lean toolchain path is hard-coded: 24 `…/.elan/bin/lake` spellings in 24 files, plus … | T-PIPE-01 (`todo`), T-PIPE-03 (`todo`), T-PIPE-06 (`todo`) | open |
 | C07.3 | `verify` spawns `node scripts/check-lean-axioms.mjs` and regex-parses its stdout, althoug… | T-PIPE-02 (`todo`) | open |
 | C07.4 | The lakefile is parsed in three places. | T-PIPE-02 (`todo`) | open |
 | C07.5 | Corpus conventions (`fixtures`, `apps/`, goldens paths) are restated in four places. | T-PIPE-04 (`todo`) | open |
@@ -154,8 +154,8 @@ Sizes: S = 27, M = 33, L = 19 · remaining effort ≈ 130.5 agent-days (S = ½, 
 
 > wave(t) = 0 without `.tasks` dependencies, else 1 + the highest wave among them. `.plan` dependencies appear under External waits.
 
-- **W0** — T-TRK-01, T-BUG-01, T-BUG-02, T-BUG-04, T-BUG-05, T-PIPE-01, T-SRC-01
-- **W1** — T-BUG-03, T-BUG-06, T-REF-01, T-BLT-01, T-PIPE-02
+- **W0** — T-TRK-01, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04, T-BUG-05 ✓, T-PIPE-01, T-SRC-01 ✓
+- **W1** — T-BUG-03 ✓, T-BUG-06, T-REF-01, T-BLT-01 ✓, T-PIPE-02
 - **W2** — T-BUG-EXIT, T-FLOW-01, T-REF-EXIT, T-VAL-01, T-PIPE-03, T-CLAIM-01
 - **W3** — T-FLOW-02, T-BLT-04, T-VAL-02, T-CHK-01, T-SRC-02
 - **W4** — T-FLOW-03, T-VAL-03, T-CHK-02, T-SRC-03
@@ -186,8 +186,8 @@ T-VAL-01 → T-VAL-02 → T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T
 
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs | `todo` | — | M |  | W0 | — | D-01, D-10, D-11 | T1, T2 | — |
-| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W18 | T-TRK-01, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT | D-01, D-10, D-11 | — | — |
+| [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs | `todo` | — | M |  | W0 | — | D-01, D-10, D-11, D-12 | T1, T2 | — |
+| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W18 | T-TRK-01, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT | D-01, D-10, D-11, D-12 | — | — |
 
 ### [BUG — Confirmed bugs](epics/BUG/README.md)
 
@@ -275,13 +275,13 @@ T-VAL-01 → T-VAL-02 → T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T
 
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [T-PIPE-01](epics/PIPE/tasks/T-PIPE-01-lean-toolchain-module.md) | The Lean toolchain module in packages/cli/src/lean: one lake discovery, the LeanToolchain port and the toolchain version check | `todo` | — | M | soundness | W0 | T-P4-07 | D-07, D-10 | C07.2, C07.10 | — |
-| [T-PIPE-02](epics/PIPE/tasks/T-PIPE-02-audit-returns-data.md) | The Lean audit returns data: auditLibrary, readLakefile and introspect in the toolchain module; check-lean-axioms.mjs is a shell | `todo` | — | L |  | W1 | T-PIPE-01 | D-07, D-10 | C07.3, C07.4, C08.2 | — |
-| [T-PIPE-03](epics/PIPE/tasks/T-PIPE-03-lean-scenarios.md) | Recorded Lean scenarios behind the port, re-checked against the real toolchain by a gate | `todo` | — | M |  | W2 | T-PIPE-02 | D-07, D-10 | C07.2 | — |
-| [T-PIPE-04](epics/PIPE/tasks/T-PIPE-04-verify-pipeline.md) | One verify pipeline: type-valid extraction is the only extraction, and the corpus and project targets share every step | `todo` | — | L | soundness | W9 | T-PIPE-03, T-OUT-02, T-VAL-04, T-P2-55 | D-07, D-10 | C07.1, C07.5, C07.6, C07.8 | T-P2-58 |
-| [T-PIPE-05](epics/PIPE/tasks/T-PIPE-05-drt-through-pipeline.md) | DRT through the pipeline: corpusFunctions and buildOracle move to pipeline/drt-corpus.ts, and drt tests stop importing cli | `todo` | — | S |  | W10 | T-PIPE-04, T-RUN-01 | D-07, D-10 | C07.7 | — |
-| [T-PIPE-06](epics/PIPE/tasks/T-PIPE-06-promote-lean-package.md) | Promote the toolchain module to @ts-lean/lean (ADR-EL-002 amendment) and route every package's tests through it | `todo` | — | M |  | W16 | T-CLAIM-05, T-OUT-03, T-CHK-07, T-FLOW-07, T-RUN-04, T-P4-07, T-RUN-05 | D-07, D-10 | C07.2 | — |
-| [T-PIPE-EXIT](epics/PIPE/tasks/T-PIPE-EXIT-pipe-exit.md) | Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W17 | T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06 | D-07, D-10 | — | — |
+| [T-PIPE-01](epics/PIPE/tasks/T-PIPE-01-lean-toolchain-module.md) | The Lean toolchain module in packages/cli/src/lean: one lake discovery, the LeanToolchain port and the toolchain version check | `todo` | — | M | soundness | W0 | T-P4-07 | D-07, D-10, D-12 | C07.2, C07.10 | — |
+| [T-PIPE-02](epics/PIPE/tasks/T-PIPE-02-audit-returns-data.md) | The Lean audit returns data: auditLibrary, readLakefile and introspect in the toolchain module; check-lean-axioms.mjs is a shell | `todo` | — | L |  | W1 | T-PIPE-01 | D-07, D-10, D-12 | C07.3, C07.4, C08.2 | — |
+| [T-PIPE-03](epics/PIPE/tasks/T-PIPE-03-lean-scenarios.md) | Recorded Lean scenarios behind the port, re-checked against the real toolchain by a gate | `todo` | — | M |  | W2 | T-PIPE-02 | D-07, D-10, D-12 | C07.2 | — |
+| [T-PIPE-04](epics/PIPE/tasks/T-PIPE-04-verify-pipeline.md) | One verify pipeline: type-valid extraction is the only extraction, and the corpus and project targets share every step | `todo` | — | L | soundness | W9 | T-PIPE-03, T-OUT-02, T-VAL-04, T-P2-55 | D-07, D-10, D-12 | C07.1, C07.5, C07.6, C07.8 | T-P2-58 |
+| [T-PIPE-05](epics/PIPE/tasks/T-PIPE-05-drt-through-pipeline.md) | DRT through the pipeline: corpusFunctions and buildOracle move to pipeline/drt-corpus.ts, and drt tests stop importing cli | `todo` | — | S |  | W10 | T-PIPE-04, T-RUN-01 | D-07, D-10, D-12 | C07.7 | — |
+| [T-PIPE-06](epics/PIPE/tasks/T-PIPE-06-converge-lean-consumers.md) | Every Lean consumer goes through the `cli/src/lean` leaf module; check step 82 enforces L1–L5 | `todo` | — | S |  | W16 | T-CLAIM-05, T-OUT-03, T-CHK-07, T-FLOW-07, T-RUN-04, T-P4-07, T-RUN-05 | D-07, D-10, D-12 | C07.2 | — |
+| [T-PIPE-EXIT](epics/PIPE/tasks/T-PIPE-EXIT-pipe-exit.md) | Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W17 | T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06 | D-07, D-10, D-12 | — | — |
 
 ### [CLAIM — One claim-level judgement](epics/CLAIM/README.md)
 
@@ -328,7 +328,7 @@ T-VAL-01 → T-VAL-02 → T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T
 
 ## 9. Warnings
 
-- T-PIPE-06 waits on human gate H-13
+_None._
 
 ## 10. Regenerated artifacts
 
@@ -336,9 +336,9 @@ T-VAL-01 → T-VAL-02 → T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T
 
 | Artifact | Generator | Gate | Open tasks listing it |
 |---|---|---|---|
-| `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 | T-BUG-05, T-BUG-06, T-FLOW-04, T-FLOW-11, T-BLT-03, T-BLT-05, T-BLT-06, T-CHK-06, T-SRC-04 |
+| `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 | T-BUG-06, T-FLOW-04, T-FLOW-11, T-BLT-03, T-BLT-05, T-BLT-06, T-CHK-06, T-SRC-04 |
 | `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-FLOW-05, T-FLOW-06, T-BLT-08, T-VAL-05, T-CHK-06, T-SRC-04 |
 | `lean/TsLeanCorpus.lean` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | — |
-| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-BUG-05, T-BUG-06, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-11, T-BLT-03, T-BLT-05, T-BLT-06, T-BLT-08, T-VAL-05, T-CLAIM-02, T-CHK-06, T-SRC-04 |
+| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-BUG-06, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-11, T-BLT-03, T-BLT-05, T-BLT-06, T-BLT-08, T-VAL-05, T-CLAIM-02, T-CHK-06, T-SRC-04 |
 | `.plan/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 | T-TRK-01 |
 | `.tasks/TRACKER.md` | `node .tasks/tracker.mjs --write` | node .tasks/tracker.mjs | T-TRK-01 |

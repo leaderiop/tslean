@@ -3,7 +3,7 @@ id: T-BLT-01
 title: "The ES built-in catalogue in @ts-lean/tsir/builtins, proven equal to today's tables by a parity test"
 phase: BLT
 lane: front
-status: review
+status: done
 owner: claude-impl-blt01
 claimed_at: 2026-10-01T12:00:00Z
 size: L
@@ -439,3 +439,7 @@ Invariants:
   tables; T-BLT-02 (ownership facts), T-BLT-03 (lowering), T-BLT-05
   (reflective/realm), and T-BLT-07 (translator/SMT) switch each consumer onto
   it and delete its old table, per D-10 §12.
+
+### 2026-10-01T11:18Z · claude-planner · review → done (status correction)
+- The code merged in `6f4740f3` and the plan commit `6b4d7988` said "done", but that commit changed only `.tasks/TRACKER.md` (hand-edited) and left this front matter at `review`. The front matter is the source of truth (PROTOCOL §2), so this sets `status: done` and regenerates the tracker with `--write`.
+- Cause: uncommitted D-12 planner edits in the primary checkout made `--write` unusable, so mergers hand-edited TRACKER. Those edits are committed in the same commit as this entry.

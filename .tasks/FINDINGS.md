@@ -103,7 +103,7 @@
 | Id | Finding | Evidence | Epic |
 |---|---|---|---|
 | C07.1 | Pipeline steps (extract, translate, build, audit) are wired separately in each command. Nothing stops a command from skipping type-valid extraction, and B2 is exactly that. | `cli/src/commands/{extract,verify,analyze,drt}.ts` | PIPE |
-| C07.2 | The `lake` path is hard-coded as `~/.elan/bin/lake`: 22 spellings across 21 files. There is no toolchain seam, so verify's behaviour can only be tested by spawning lake. | `verify.ts:208`; `drt.ts:189`; D-07 count | PIPE |
+| C07.2 | The Lean toolchain path is hard-coded: 24 `…/.elan/bin/lake` spellings in 24 files, plus 2 `…/.elan/bin/lean` (D-12). There is no toolchain seam, so verify's behaviour can only be tested by spawning lake. | `verify.ts:208`; `drt.ts:189`; D-07 count, corrected by D-12 | PIPE |
 | C07.3 | `verify` spawns `node scripts/check-lean-axioms.mjs` and regex-parses its stdout, although the audit's core (`kernelAuditProgram`, `parseKernelAudit`) is TypeScript in the same package. | `verify.ts:856-935,896`; `cli/src/kernel-audit.ts` | PIPE |
 | C07.4 | The lakefile is parsed in three places. | `verify.ts:235` `lakeSrcDir`, `:1001` `repositoryPackage`; `scripts/check-lean-axioms.mjs:60` | PIPE |
 | C07.5 | Corpus conventions (`fixtures`, `apps/`, goldens paths) are restated in four places. | `verify.ts:45-54`; `analyze.ts:529,547`; `drt.ts:205,221`; `corpus.ts:323` | PIPE |

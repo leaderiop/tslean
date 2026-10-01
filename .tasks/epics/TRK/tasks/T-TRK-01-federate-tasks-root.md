@@ -15,7 +15,6 @@ touches:
   - "tests/check-plan.test.ts"
   - ".plan/PROTOCOL.md"
   - ".plan/DISPATCH.md"
-  - ".plan/DECISIONS-NEEDED.md"
   - ".plan/phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md"
   - ".plan/phases/P3-ownership/tasks/T-P3-EXIT-p3-exit.md"
   - ".plan/phases/P4-drt/tasks/T-P4-EXIT-p4-exit.md"
@@ -29,7 +28,7 @@ kpis: []
 adrs: []
 evidence: []
 ccr: null
-decision: [D-01, D-10, D-11]
+decision: [D-01, D-10, D-11, D-12]
 findings: [T1, T2]
 fulfils: []
 relates: [T-P2-EXIT, T-P3-EXIT, T-P4-EXIT, T-PS-EXIT, T-P5-03c]
@@ -41,7 +40,6 @@ relates: [T-P2-EXIT, T-P3-EXIT, T-P4-EXIT, T-PS-EXIT, T-P5-03c]
 After this task:
 - `scripts/check-plan.mjs` loads both task roots into one graph and enforces rules V1–V10 (D-01 §2), so `pnpm check` gates `.tasks`, and `.plan/TRACKER.md` shows active `.tasks` claims.
 - The `.plan` exits T-P2, T-P3, T-P4 and T-PS-EXIT wait on the epics that restore their ADRs, and T-P5-03c waits on T-RUN-01.
-- Human gate H-13 (D-10 §4) is recorded.
 - PROTOCOL gains §14, plus the two append-only additions of D-10 §10.
 - `.tasks/tracker.mjs` is deleted.
 
@@ -51,7 +49,7 @@ After this task:
   - `scripts/check-plan.mjs:68` loads `.plan/phases` only;
   - a `.plan` task cannot depend on a `.tasks` task: `validatePlan` reports "missing dependency" (`:228`).
 - **T2.** An ADR must not be accepted while the code violates it. The `.plan` phase exits accept ADRs (T-P3-EXIT: ADR-EL-012, T-P4-EXIT: ADR-EL-014, T-PS-EXIT: ADR-EL-015), but nothing orders them after the epics that bring the code into line (D-01 §3 "Phase-exit edges").
-- **The fix.** D-01 Option B, federation: one module owns "the plan", and `.tasks` is a second root of it. D-01 §2 step 2 names this task, and D-10 §4/§10 add the H-13 row and the append-only paths.
+- **The fix.** D-01 Option B, federation: one module owns "the plan", and `.tasks` is a second root of it. D-01 §2 step 2 names this task, and D-10 §10 adds the append-only paths. (D-10 §4 also gave this task the H-13 row; H-13 was resolved on 2026-10-01 and recorded by D-12, so that deliverable is gone.)
 
 ## Findings addressed
 - **T1, fully:** one loader, one graph, one validator and two rendered trackers. `pnpm check` gates both roots, and the stand-alone script is deleted.
@@ -69,7 +67,7 @@ After this task:
   | T-P2-EXIT | T-BUG-04 |
 
   Also T-P5-03c waits for T-RUN-01 (the runner task). D-10 §12 maps D-06's RUN-01 onto T-RUN-01.
-- **D-10 §4:** the H-13 row text (question, tasks = T-PIPE-06, recommendation). **D-10 §2 and §10:** add `packages/tsir/src/index.ts` (export block) and `spec/process/definitions-of-done.md` (new merge-gate rows) to PROTOCOL §8's append-only list. `.plan/GLOSSARY.md` is appended by the epic exits (D-01 §6), so it goes on the list too.
+- **D-12** supersedes D-10 §4's H-13 row deliverable: the gate is already recorded as resolved (rejected) in `.plan/DECISIONS-NEEDED.md`, and the loader must read it as resolved. **D-10 §2 and §10:** add `packages/tsir/src/index.ts` (export block) and `spec/process/definitions-of-done.md` (new merge-gate rows) to PROTOCOL §8's append-only list. `.plan/GLOSSARY.md` is appended by the epic exits (D-01 §6), so it goes on the list too.
 - **Replace, don't layer.** The rules move from `.tasks/tracker.mjs` into `check-plan.mjs`, and the stand-alone file is deleted in the same change (D-01 "Open risks": tracker bootstrap drift).
 
 ## Read first
@@ -125,7 +123,6 @@ After this task:
   - T-P4-EXIT += T-VAL-EXIT;
   - T-PS-EXIT += T-RUN-EXIT, T-CLAIM-EXIT, T-BUG-01, T-BUG-02;
   - T-P5-03c += T-RUN-01.
-- **`.plan/DECISIONS-NEEDED.md`:** the H-13 row, marked **Open**, with D-10 §4's question, task (T-PIPE-06) and recommendation, and the rejection alternative (`scripts/lib/resolve-lake.mjs`) stated in the row.
 - **`.plan/PROTOCOL.md`:**
   - A new **§14 "Federated task roots"**, summarising D-01 §1:
     - ids and the four fields;
@@ -174,7 +171,7 @@ export function checkPlan(opts?: { root?: string; write?: boolean }): { errors: 
 4. **Add the V1–V10 fixture cases and the tracker cases** listed under Deliverables.
 5. **Real repository, before the edges.** `node scripts/check-plan.mjs` → exit 0 over the real repository, with the same warnings `node .tasks/tracker.mjs` gives plus the existing `.plan` warnings. `diff <(node scripts/check-plan.mjs --write >/dev/null; cat .tasks/TRACKER.md) <(git show HEAD:.tasks/TRACKER.md)` → empty.
 6. **Edges.** Add the cross-root `depends_on` entries to the five `.plan` task files. Run `node scripts/check-plan.mjs` → exit 0 (no cycle, all resolve). `git diff .plan/TRACKER.md` after `--write` must show changes only in those five rows' Depends-on cells.
-7. **Process documents.** Write PROTOCOL §14 and the §2/§5/§8 edits, the DISPATCH edits, the H-13 row and the `.tasks/README.md` edits.
+7. **Process documents.** Write PROTOCOL §14 and the §2/§5/§8 edits, the DISPATCH edits and the `.tasks/README.md` edits.
 8. **Delete the stand-alone tracker.** Delete `.tasks/tracker.mjs` and the round-trip test case, in the same commit. `rg -n 'tracker\.mjs' .tasks .plan scripts tests` → no match, except in D-01/D-10, which are historical decision text and stay unedited.
 9. **Gates.** `pnpm check` in the worktree, including step 10 plan-lint. Then `node scripts/check-plan.mjs --check-trackers` on the branch after `--write` → exit 0.
 
@@ -194,7 +191,7 @@ export function checkPlan(opts?: { root?: string; write?: boolean }): { errors: 
   - a `.plan` task edited to depend on T-TRK-EXIT while T-TRK-EXIT (transitively) depends on it;
   - the same CCR set in a `.plan` and a `.tasks` task.
 - [ ] `grep -n 'T-FLOW-EXIT' .plan/phases/P3-ownership/tasks/T-P3-EXIT-p3-exit.md`, and likewise for the other four edges → each present.
-- [ ] `grep -n 'H-13' .plan/DECISIONS-NEEDED.md` → the row exists and is marked Open.
+- [ ] The federated loader reads H-13 as resolved: `node scripts/check-plan.mjs` prints no "waits on human gate H-13" warning, since T-PIPE-06 carries no gate after D-12, and a fixture task with `human_gate: H-13` is eligible in the rendered "Eligible now" section of a test tracker.
 - [ ] `grep -n '^## 14' .plan/PROTOCOL.md` → present, and `grep -n 'packages/tsir/src/index.ts' .plan/PROTOCOL.md` → present in §8.
 - [ ] Regenerated artifacts (D-11): `grep -n 'Regenerated artifacts' .plan/PROTOCOL.md` → present in §8, and §9 names reviewer duty R4. `node -e 'import("./scripts/check-plan.mjs").then(m => console.log(m.REGENERATED.map((e) => e.glob).join("\n")))'` prints exactly the six globs of D-11, and a test asserts that each glob and generator appears in PROTOCOL §8's text.
 - [ ] Deletion check: `test ! -e .tasks/tracker.mjs && ! rg -n 'tracker\.mjs' .tasks/README.md .plan scripts tests` → exit 0.
@@ -212,7 +209,7 @@ export function checkPlan(opts?: { root?: string; write?: boolean }): { errors: 
 - **Append-only list drift.** `APPEND_ONLY` in code and PROTOCOL §8 must say the same thing. Export the constant, and add a test asserting that each entry appears in PROTOCOL §8's text. The same holds for `REGENERATED` (D-11): never widen it here; the class is closed and a new glob needs a superseding decision.
 
 ## Out of scope
-- Accepting any ADR, or resolving H-13: human-only.
+- Accepting any ADR: human-only. H-13 is already resolved (D-12); this task only reads its state.
 - Filing tasks: this task only adds the edges D-01 §3 lists.
 - Changing the DoD merge-gate numbering or adding a new check step: step 10 already runs `check-plan.mjs` (D-01 §2: "No new check-step").
 

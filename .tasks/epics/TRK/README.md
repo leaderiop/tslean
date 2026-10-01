@@ -2,7 +2,7 @@
 
 **Goal.** Fold the `.tasks` root into `scripts/check-plan.mjs` and `pnpm check`: one loader, one dependency graph across both roots, one CCR counter, and two rendered trackers. Order the `.plan` phase exits after the epics that bring the code into line with their ADRs. Close the programme with a re-run of the architecture review, and a code-level proof that every finding is closed.
 
-**Decisions:** D-01 (federation, rules V1–V10, the tracker sections, phase-exit edges, epic and programme exits); D-10 §2/§4/§10 (append-only paths, the H-13 gate row).
+**Decisions:** D-01 (federation, rules V1–V10, the tracker sections, phase-exit edges, epic and programme exits); D-10 §2/§10 (append-only paths); D-11 (regenerated artifacts); D-12 (H-13 resolved, rejected; T-TRK-01 no longer writes a gate row).
 
 ## Findings
 

@@ -3,7 +3,7 @@ id: T-SRC-01
 title: "The TSIR declaration lens: one alias resolver and type table for every package"
 phase: SRC
 lane: front
-status: review
+status: done
 owner: claude-impl-src01
 claimed_at: 2026-10-01T12:00:00Z
 size: M
@@ -230,3 +230,7 @@ export function fieldValueType(field: { readonly type: TsirType; readonly option
   five non-front copies are untouched; they stay on their own `resolveDecl`/`recordOf`/`unaliased`
   implementations until T-SRC-02 (front) and T-VAL-03/04/05 (codec/drt/smt/cli/translator) migrate
   them, as D-10 §2/§12 schedules.
+
+### 2026-10-01T11:18Z · claude-planner · review → done (status correction)
+- The code merged in `d49f1cba` and the plan commit `1b9f1030` said "done", but that commit changed only `.tasks/TRACKER.md` (hand-edited) and left this front matter at `review`. The front matter is the source of truth (PROTOCOL §2), so this sets `status: done` and regenerates the tracker with `--write`.
+- Cause: uncommitted D-12 planner edits in the primary checkout made `--write` unusable, so mergers hand-edited TRACKER. Those edits are committed in the same commit as this entry.

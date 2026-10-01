@@ -27,7 +27,7 @@ kpis: []
 adrs: [ADR-EL-006, ADR-EL-013]
 evidence: []
 ccr: null
-decision: [D-07, D-10]
+decision: [D-07, D-10, D-12]
 findings: [C07.1, C07.5, C07.6, C07.8]
 fulfils: [T-P2-58]
 relates: [T-BUG-02]
@@ -260,6 +260,7 @@ export function prepareWorkspace(dir: string, spec: WorkspaceSpec): WorkspacePro
 - [ ] `node .tasks/tracker.mjs` exits 0.
 
 ## Pitfalls
+- **The module is a leaf with one door (D-12, gate rules L2–L4 since T-PIPE-01).** Everything added to `packages/cli/src/lean/` imports only `node:` built-ins and files inside it. Every importer outside it (cli commands, `pipeline/**`, scripts, tests of other packages) goes through `packages/cli/src/lean/index.ts`. `node scripts/check-lean-seam.mjs` fails otherwise.
 - **Stale state caused the last two pipeline bugs.** T-P2-12's reviewer found a stale verify report read from a cache; T-P2-58 is a stale manifest. Add no cache. Lake's build cache stays the only one (D-07 rejected Option B).
 - **ADR-EL-013.** Regeneration never overwrites hand-written files. `prepareWorkspace` touches only a workspace carrying the generated header; a foreign workspace is refused, never modified (D-07 Open risks). The `tsir/` and `<Root>/` ownership rules of `staleTsirFiles`/`writeLeanTree` stay as they are.
 - **The report must not change.** Every detail string is part of the digest and of the BDD steps (`features/step-definitions/VerifySteps.ts` checks step statuses and skip semantics). Move text; do not reword it.

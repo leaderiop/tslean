@@ -21,7 +21,7 @@ kpis: []
 adrs: [ADR-EL-002]
 evidence: []
 ccr: null
-decision: [D-07, D-10]
+decision: [D-07, D-10, D-12]
 findings: [C07.7]
 fulfils: []
 relates: [T-RUN-03]
@@ -80,7 +80,7 @@ C07.7. `drt/test/run.test.ts:7-8` imports `corpusFunctions` from `packages/cli/s
 - **`packages/drt/test/run.test.ts`:** keeps only what needs no corpus or real oracle, i.e. the fake-oracle section and its helpers. The `../../cli/src/**` imports, `LAKE` and `ORACLE` are gone.
 - **`packages/cli/test/drt.test.ts`:** imports from `pipeline/drt-corpus.ts`.
 - **`scripts/check-lean-seam.mjs`:**
-  - rule (c): no file under `packages/*/test/**` outside `packages/cli/` imports a path containing `packages/cli/src` or `cli/src/`;
+  - rule (c): no file under `packages/*/test/**` outside `packages/cli/` imports a path containing `packages/cli/src` or `cli/src/`, with exactly one exemption: `packages/cli/src/lean/index.ts` (D-12 **L5**; L2 guarantees that import pulls in nothing of the `cli` composition);
   - `packages/drt/test/run.test.ts` is removed from `EXEMPT_UNTIL`.
 
 ## Interface
@@ -102,7 +102,7 @@ export function buildOracle(tc: LeanToolchain, root: string): OracleCommand | St
 4. **Create `packages/cli/test/drt-gate.test.ts`** with the three sections moved from `packages/drt/test/run.test.ts`: `describe` names, `it` names and assertions unchanged. The shared helpers (`PROXY`, `proxied`, `pick`, `baseOptions`, the target constants) move with them.
 5. **Strip `packages/drt/test/run.test.ts`** to the fake-oracle section and its helpers.
 6. **Point `packages/cli/test/drt.test.ts`** at `pipeline/drt-corpus.ts`.
-7. **Extend `scripts/check-lean-seam.mjs`** with rule (c) and drop the exemption. Prove the rule red with a scratch import, then remove the scratch file.
+7. **Extend `scripts/check-lean-seam.mjs`** with rule (c) and its single L5 exemption, and drop the `run.test.ts` exemption. Prove the rule red with a scratch import of another `cli/src` file, prove the L5 exemption green with a scratch import of only `cli/src/lean/index.ts`, then remove the scratch file.
 8. **Run the gates.** `pnpm check`, then `node .tasks/tracker.mjs`.
 
 ## Tests replaced (deleted / moved)
@@ -119,8 +119,8 @@ export function buildOracle(tc: LeanToolchain, root: string): OracleCommand | St
   - check step 80-drt-pr (merge-gate 36).
 
 ## Acceptance criteria
-- [ ] `rg -n "cli/src" packages/drt packages/front packages/translate packages/smt packages/tsir --glob '*.ts'` → no match.
-- [ ] `node scripts/check-lean-seam.mjs` → exit 0. A scratch `packages/drt/test/tmp.test.ts` importing `../../cli/src/pipeline/drt-corpus.ts` → exit 1 naming it. Delete the scratch file afterwards.
+- [ ] `rg -n "cli/src" packages/drt packages/front packages/translate packages/smt packages/tsir --glob '*.ts' | rg -v "cli/src/lean/index\.ts"` → no match (the one allowed import is L5's).
+- [ ] `node scripts/check-lean-seam.mjs` → exit 0. A scratch `packages/drt/test/tmp.test.ts` importing `../../cli/src/pipeline/drt-corpus.ts` → exit 1 naming it. The same scratch file importing only `../../cli/src/lean/index.ts` → exit 0 (L5). Delete the scratch file afterwards.
 - [ ] `pnpm vitest run packages/cli/test/drt-gate.test.ts packages/cli/test/drt.test.ts packages/drt/test/run.test.ts` → all pass, with the same test count as before the move (record both counts).
 - [ ] `diff -r /tmp/pr-before /tmp/pr-after` → no difference (DRT reports byte-identical for the default seed).
 - [ ] Deletion check: `rg -n "export function corpusFunctions|lake build tsl-oracle" packages/cli/src/commands` → no match.

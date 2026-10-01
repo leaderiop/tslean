@@ -12,7 +12,7 @@
 ├── FINDINGS.md              the finding register (T1–T2, B1–B4, C01.1 … C11.n); every finding is closed by ≥1 task
 ├── TRACKER.md               generated view: never edit by hand
 ├── tracker.mjs              validator + generator (rules V1–V10 of D-01); deleted by T-TRK-01
-├── decisions/D-NN-*.md      binding design records (D-01 … D-11)
+├── decisions/D-NN-*.md      binding design records (D-01 … D-12)
 ├── epics/<EPIC>/README.md   the epic: goal, findings, decisions, task graph, exit gate
 ├── epics/<EPIC>/tasks/T-<EPIC>-NN-<slug>.md
 ├── reports/                 <EPIC>-exit.md written by each T-<EPIC>-EXIT; FINAL.md by T-TRK-EXIT
@@ -31,7 +31,7 @@
 | [VAL](epics/VAL/README.md) | A round-trip-safe tsl-value/0 codec that alone decides encodability | C04.* | D-04 |
 | [NAME](epics/NAME/README.md) | One owner for the Lean spelling of any reference, with no global state | C05.* | D-05 |
 | [RUN](epics/RUN/README.md) | One real-TS runner; SMT replay through a port, on the real TS **and** the Lean oracle | C06.* | D-06 |
-| [PIPE](epics/PIPE/README.md) | One pipeline module under every CLI command; the Lean toolchain behind a seam with two adapters | C07.* | D-07 |
+| [PIPE](epics/PIPE/README.md) | One pipeline module under every CLI command; the Lean toolchain behind a seam with two adapters, in the dependency-free leaf module `packages/cli/src/lean/` (H-13 rejected: no seventh package) | C07.* | D-07, D-12 |
 | [CLAIM](epics/CLAIM/README.md) | One claim-level judgement; TESTED and ASSUMED producers; the combined per-property report | C08.* | D-08 |
 | [CHK](epics/CHK/README.md) | `tsapi.ts` becomes the checker adapter ADR-EL-003 describes; a detached-mapping mode for the type mapper | C09.* | D-09 |
 | [OUT](epics/OUT/README.md) | The translator returns per-declaration outcomes behind one `translate()` interface | C10.* | D-05 |

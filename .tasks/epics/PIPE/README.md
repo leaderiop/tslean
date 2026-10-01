@@ -6,19 +6,19 @@
 - a recorded adapter whose recordings a `pnpm check` step re-derives from the real toolchain;
 - the audit and introspection operations on top, which return data instead of console text.
 
-The toolchain module lives at `packages/cli/src/lean/` now (D-10 §4). Promoting it to the package `@ts-lean/lean` waits on human gate **H-13** (T-PIPE-06) and is re-scoped, not dropped, if H-13 is rejected.
+The toolchain module lives at `packages/cli/src/lean/` for good. Human gate **H-13** (a seventh package, `@ts-lean/lean`) was **resolved on 2026-10-01: rejected** ([D-12](../../decisions/D-12-h13-lean-toolchain-placement.md)). The module is a dependency-free leaf with one door (`index.ts`). Every Lean consumer (cli, tests of any package, scripts) goes through it, and check step 82 enforces D-12's rules L1–L5.
 
-**Decisions:** [D-07](../../decisions/D-07-cli-pipeline-and-toolchain.md) (Option A, at the fallback location A′), as reconciled by [D-10](../../decisions/D-10-reconciliation-and-task-graph.md):
-- §4: H-13 and the fallback location;
+**Decisions:** [D-07](../../decisions/D-07-cli-pipeline-and-toolchain.md) (Option A's interfaces, at location A′), as reconciled by [D-10](../../decisions/D-10-reconciliation-and-task-graph.md) and settled by [D-12](../../decisions/D-12-h13-lean-toolchain-placement.md) (H-13 rejected: no package; leaf rules L1–L5):
+- §4: the fallback location, which D-12 makes permanent (it supersedes §4's "if H-13 is rejected" fallback, `scripts/lib/resolve-lake.mjs`);
 - §8: file orders, the single `ALLOWED_AXIOMS`, PIPE-04 after OUT-02;
-- §12: id map. D-07's PIPE-01 became T-BUG-02; D-07's PIPE-02 became T-PIPE-01 plus T-PIPE-06; D-07's PIPE-03…06 became T-PIPE-02…05.
+- §12: id map. D-07's PIPE-01 became T-BUG-02; D-07's PIPE-02 became T-PIPE-01 plus T-PIPE-06 (after D-12: converging the remaining consumers, not a package move); D-07's PIPE-03…06 became T-PIPE-02…05.
 
 ## Findings
 
 | Finding | Summary | Closed by |
 |---|---|---|
 | C07.1 | Pipeline steps are wired per command; nothing stops a command skipping type-valid extraction (B2) | T-PIPE-04 (B2 itself: T-BUG-02) |
-| C07.2 | 22 hard-coded `~/.elan/bin/lake` spellings; no toolchain seam; verify testable only by spawning lake | T-PIPE-01 (discovery, port, seam gate), T-PIPE-03 (recorded adapter), T-PIPE-06 (the other packages' test helpers) |
+| C07.2 | 24 hard-coded `~/.elan/bin/lake` spellings (+2 `lean`); no toolchain seam; verify testable only by spawning lake | T-PIPE-01 (discovery, port, seam gate L1–L4), T-PIPE-03 (recorded adapter), T-PIPE-05 (L5), T-PIPE-06 (the other packages' test helpers, empty exemptions) |
 | C07.3 | `verify` spawns `check-lean-axioms.mjs` and regex-parses its stdout | T-PIPE-02 |
 | C07.4 | The lakefile is parsed in three places | T-PIPE-02 |
 | C07.5 | Corpus conventions are restated per command | T-PIPE-04 |
@@ -54,8 +54,7 @@ flowchart TD
   OUT03["T-OUT-03"] --> PIPE06
   CHK07["T-CHK-07"] --> PIPE06
   FLOW07["T-FLOW-07"] --> PIPE06
-  RUN04 --> PIPE06["T-PIPE-06<br/>@ts-lean/lean (H-13)"]
-  H13{{"H-13"}} -.gate.-> PIPE06
+  RUN04 --> PIPE06["T-PIPE-06<br/>converge Lean consumers (L1–L5)"]
   PIPE06 --> EXIT["T-PIPE-EXIT"]
   PIPE05 --> EXIT
   RUN01["T-RUN-01"] --> PIPE05
@@ -70,12 +69,12 @@ The order for each shared file is fixed by D-10 §8, and the tracker enforces it
 | File | Order |
 |---|---|
 | `cli/src/commands/verify.ts` | PIPE-01 → PIPE-02 → NAME-01 → OUT-02 → PIPE-04 → CLAIM-02 |
-| `cli/src/commands/analyze.ts` | BUG-02 → BUG-03 → VAL-02 → VAL-04 → PIPE-04 → RUN-02 → RUN-03 → RUN-04 → CLAIM-03 → RUN-05 → PIPE-06 |
+| `cli/src/commands/analyze.ts` | BUG-02 → BUG-03 → VAL-02 → VAL-04 → PIPE-04 → RUN-02 → RUN-03 → RUN-04 → CLAIM-03 → RUN-05 |
 | `drt/test/run.test.ts` | … → RUN-01 → PIPE-05 (edge added by the planner) |
-| `scripts/drt-mutation.mjs` | T-P4-07 (.plan) → PIPE-06 (direct edge, V10) |
+| `scripts/drt-mutation.mjs` | T-P4-07 (.plan) → PIPE-01 (converted to the module there) |
 | `cli/src/commands/drt.ts` | PIPE-01 → VAL-04 → OUT-02 → PIPE-04 → PIPE-05 → CLAIM-04 |
 | `cli/src/corpus.ts` | T-P2-55 → NAME-01 → OUT-01 → OUT-02 → PIPE-04 |
-| `cli/src/lean/**` | PIPE-01 → PIPE-02 → PIPE-03 → PIPE-04 → PIPE-06 |
+| `cli/src/lean/**` | PIPE-01 → PIPE-02 → PIPE-03 → PIPE-04 → PIPE-06 (`index.ts` only) |
 | spec 013 | PIPE-01 → PIPE-02 → CLAIM-02 → CLAIM-05 |
 
 Rules every PIPE task keeps:
@@ -91,13 +90,13 @@ Rules every PIPE task keeps:
 | T-PIPE-02 | EL-COMP-013 §1.2 step 4 and §1.3 step 4 name the Lean audit (`auditLibrary`, run by `scripts/check-lean-axioms.mjs`) | 1 |
 | T-PIPE-03 | DoD merge-gate row for check step 81 | 1 |
 | T-PIPE-04 | none normative. EL-COMP-013 §1.3 already says the workspace is regenerated; the manifest rule is an implementation fix of T-P2-58. | — |
-| T-PIPE-06 | ADR-EL-002 amendment (seven packages) and ARCHITECTURE §2/§3, only with H-13 approved. Its own CCR cites the gate resolution. | 1 |
+| T-PIPE-06 | none normative. The `.plan/ARCHITECTURE.md` §3 row (the Lean module rule and D-12's revisit trigger) is a planning document. No ADR changes (H-13 rejected, D-12). | — |
 
-## Human gate H-13
+## Human gate H-13: resolved 2026-10-01, rejected (D-12)
 
-- **Where it is recorded.** T-TRK-01 writes the H-13 row in `.plan/DECISIONS-NEEDED.md`. The row text is in T-PIPE-06.
-- **What waits on it.** Only T-PIPE-06. Every other PIPE task runs at `packages/cli/src/lean/`.
-- **If it is rejected.** T-PIPE-06 takes its "rejected" branch: discovery moves to `scripts/lib/resolve-lake.mjs` for the other packages' test helpers. C07.2 closes either way.
+- **Where it is recorded.** `.plan/DECISIONS-NEEDED.md`: the H-13 row and its resolution-log entry (the owner delegated the decision). The full investigation and evidence are in [D-12](../../decisions/D-12-h13-lean-toolchain-placement.md).
+- **What it means for PIPE.** No task waits on a human. `packages/cli/src/lean/` is permanent. T-PIPE-01 makes it a leaf with one door (L2–L4), T-PIPE-05 adds the single test-import exemption (L5), and T-PIPE-06 converges the last private adapters and empties the exemption list (L1).
+- **Revisit trigger (D-12).** Promote the module to a package only if a second package needs Lean in shipped code, or `@ts-lean/*` is published. L2 makes that a mechanical move.
 
 ## Exit gate (T-PIPE-EXIT)
 

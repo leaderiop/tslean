@@ -56,7 +56,7 @@ D-01 §6: each epic exit shows with commands that the judgement really has one o
 ## Instructions
 1. **Confirm every task is done.** `node .tasks/tracker.mjs` (after T-TRK-01, `node scripts/check-plan.mjs`) shows T-CLAIM-01…05 `done` and C08.* closed; T-PS-07 is `done` in `.plan`, and T-PS-09 and T-P6-03a/b/c are unblocked.
 2. **Run and record each check:**
-   - **One list:** `rg -n '"Quot.sound"' packages/*/src` → exactly one TypeScript definition, in the toolchain module (`packages/cli/src/lean/kernel-audit.ts`, or `packages/lean/src/kernel-audit.ts` after T-PIPE-06).
+   - **One list:** `rg -n '"Quot.sound"' packages/*/src` → exactly one TypeScript definition, in the toolchain module (`packages/cli/src/lean/kernel-audit.ts`; it stays there, since H-13 was rejected by D-12).
    - **Producers:** `rg -nE '"(PROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/smt/src packages/drt/src` → nothing.
    - **One producer of level words:** `rg -nE '(level|verdict|status):\s*"(PROVEN|UNPROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/cli/src --glob '!claims.ts'` → nothing.
    - **Deletion check:**

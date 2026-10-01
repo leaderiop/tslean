@@ -17,7 +17,7 @@ kpis: []
 adrs: []
 evidence: []
 ccr: null
-decision: [D-07, D-10]
+decision: [D-07, D-10, D-12]
 findings: []
 fulfils: []
 relates: [T-P2-58]
@@ -26,7 +26,7 @@ relates: [T-P2-58]
 # T-PIPE-EXIT — Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms
 
 ## Goal
-Every PIPE task is `done`. `.tasks/reports/PIPE-exit.md` records the measurement of D-07 §Verification, as re-homed by D-10 §4. It also records the deletion check, the test-replacement check, and the state of H-13 and of the T-P2-58 fulfilment. The epic's domain terms are appended to `.plan/GLOSSARY.md`.
+Every PIPE task is `done`. `.tasks/reports/PIPE-exit.md` records the measurement of D-07 §Verification, as re-homed by D-10 §4. It also records the deletion check, the test-replacement check, D-12's rules L1–L5 as measured, and the state of the T-P2-58 fulfilment. The epic's domain terms are appended to `.plan/GLOSSARY.md`.
 
 ## Why
 D-01 §6 requires each epic exit to show, with commands, that the deepening happened (the shallow code is gone and the tests sit at the new interfaces), rather than taking it on trust from the task handoffs.
@@ -35,7 +35,7 @@ D-01 §6 requires each epic exit to show, with commands, that the deepening happ
 - None directly. The exit re-verifies that C07.1–C07.8, C07.10 and the PIPE half of C08.2 are closed. Every finding's closing task must be `done` (`.tasks/TRACKER.md` §5).
 
 ## Decision
-- D-01 §6 (epic closing tasks) and D-07 §Verification. D-10 §4 (the H-13 outcome) and §12 (id map).
+- D-01 §6 (epic closing tasks) and D-07 §Verification. D-10 §12 (id map). D-12 (H-13 rejected; rules L1–L5 and their Verification section).
 
 ## Read first
 - `.tasks/decisions/D-07-cli-pipeline-and-toolchain.md` §Verification, and `.tasks/epics/PIPE/README.md` "Exit gate".
@@ -54,7 +54,8 @@ D-01 §6 requires each epic exit to show, with commands, that the deepening happ
 1. **Confirm the tasks are done.** `node .tasks/tracker.mjs` (after T-TRK-01: `node scripts/check-plan.mjs`) shows T-PIPE-01…06 `done` and C07.* closed. T-P2-58 is `done` in `.plan`.
 2. **Run the exit checks** and paste each result:
    - **Seam gate:** `node scripts/check-lean-seam.mjs` → exit 0. `EXEMPT_UNTIL` holds only `src/**`.
-   - **Toolchain spellings:** `rg -n '\.elan/bin' --glob '*.{ts,mts,mjs,js,cjs}' packages scripts spec/scripts` → only the toolchain module's `discovery` file, or `scripts/lib/resolve-lake.mjs` if H-13 was rejected. That makes 22 → 0 elsewhere.
+   - **Toolchain spellings (L1):** `rg -n '\.elan/bin/(lake|lean)' packages scripts spec/scripts tests -g '!packages/cli/src/lean/**'` → no match. That takes 24 `lake` + 2 `lean` spellings to 0 outside the module.
+   - **Leaf rules (L2–L5):** `rg -n "^import .* from ['\"]" packages/cli/src/lean | rg -v "from ['\"](node:|\./)"` → no match (L2). `node scripts/check-lean-seam.mjs` passes, and T-PIPE-06's handoff records the red proofs of L1–L5. Re-run any one of them (a scratch violation → exit 1), then revert it.
    - **Single extraction:** `rg -n "extractProgram" packages/cli/src` → only `pipeline/extract.ts`. The structural test in `pipeline.test.ts` passes.
    - **Probes:**
      - `TSL_LAKE=/nonexistent pnpm ts-lean verify --report /tmp/x.json` → exit 2, naming the path;
@@ -72,7 +73,7 @@ D-01 §6 requires each epic exit to show, with commands, that the deepening happ
      - `packages/drt/test/run.test.ts` imports nothing from `cli`;
      - `pipeline.test.ts`, `lean-scenarios.test.ts`, `lean-audit.test.ts` and `lean-toolchain.test.ts` exist and pass;
      - the axiom-audit red gates still run on real Lean.
-   - **H-13:** its resolution (approved or rejected) and the branch T-PIPE-06 took.
+   - **H-13:** record "resolved 2026-10-01, rejected (D-12)" and whether D-12's revisit trigger has fired (a second package needing Lean in shipped code, or a publish plan). If it has, file the promotion as a new task under a new gate.
 3. **Append the glossary rows.**
 4. **Write the report and finish.** Write `.tasks/reports/PIPE-exit.md`, run `pnpm check`, and run `node .tasks/tracker.mjs`.
 

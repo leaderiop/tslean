@@ -21,7 +21,7 @@ kpis: []
 adrs: []
 evidence: []
 ccr: null
-decision: [D-07, D-10]
+decision: [D-07, D-10, D-12]
 findings: [C07.2]
 fulfils: []
 relates: []
@@ -174,6 +174,7 @@ export const DRIVERS: Readonly<Record<string, (tc: LeanToolchain, dir: string, a
 - [ ] `node .tasks/tracker.mjs` exits 0.
 
 ## Pitfalls
+- **The module is a leaf with one door (D-12, gate rules L2–L4 since T-PIPE-01).** Everything added to `packages/cli/src/lean/` imports only `node:` built-ins and files inside it. Every importer outside it (cli commands, `pipeline/**`, scripts, tests of other packages) goes through `packages/cli/src/lean/index.ts`. `node scripts/check-lean-seam.mjs` fails otherwise.
 - **Parallel builds reorder output.** Lake builds in parallel, so the order of diagnostics across modules and the progress lines are not stable. Normalize for comparison, and keep stored results replaying in the stored order, so tests stay deterministic.
 - **Build caches.** Recording and checking materialize into fresh temp dirs, so the scratch library builds cold while the repository's libraries are cached. Nothing in a normalized result may depend on cache state; build job counts and "Replayed" lines are dropped.
 - **Snapshots are not trust.** Never trust a recording that was not produced by `recordingToolchain` on the real toolchain; do not hand-edit results. The gate exists to make hand edits fail.

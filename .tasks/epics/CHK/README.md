@@ -86,7 +86,7 @@ flowchart TD
     FLOW06[T-FLOW-06 library flow facts]
     BLT07[T-BLT-07 emit by form]
     BLT08[T-BLT-08 constructor forms]
-    PIPE06[T-PIPE-06 @ts-lean/lean]
+    PIPE06[T-PIPE-06 converge Lean consumers]
   end
   CHK05 --> FLOW08
   CHK06 --> FLOW11
