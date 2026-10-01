@@ -1,0 +1,118 @@
+import type { TsirModule, TsirType, TsirTypeDecl, TypeId } from "./schema.ts"
+
+export type RecordDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
+export type UnionDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
+export type EnumDecl = Extract<TsirTypeDecl, { readonly k: "enum" }>
+
+/** A declaration source: a map by id, or anything with `resolve(id)` (tsir's `ValueTypeContext` fits). */
+export type DeclTable = ReadonlyMap<string, TsirTypeDecl> | { readonly resolve: (id: string) => TsirTypeDecl | undefined }
+
+export type Resolved =
+  | { readonly k: "type"; readonly ty: Exclude<TsirType, { readonly k: "ref" }> }
+  | { readonly k: "decl"; readonly ty: Extract<TsirType, { readonly k: "ref" }>; readonly decl: RecordDecl | UnionDecl | EnumDecl }
+  | { readonly k: "unresolved"; readonly reason: "unknown-id" | "alias-cycle"; readonly detail: string }
+
+export interface TypeTable {
+  /** Follows alias chains of any length; never returns an alias. An alias whose target is structural
+   *  resolves to `{ k: "type" }`; one ending at a record/union/enum resolves to `{ k: "decl" }` whose
+   *  `ty` is the ref naming THAT declaration (not the first alias). */
+  resolve(ty: TsirType): Resolved
+  /** The raw declaration of an id (aliases included), or undefined. */
+  decl(id: TypeId | string): TsirTypeDecl | undefined
+}
+
+const lookup = (decls: DeclTable, id: string): TsirTypeDecl | undefined =>
+  "resolve" in decls ? decls.resolve(id) : decls.get(id)
+
+/** Normalise a `Map`, a `{ resolve }` object or a plain iterable of declarations
+ * (indexed by `id`) to one lookup function. */
+const toDeclTable = (decls: DeclTable | Iterable<TsirTypeDecl>): DeclTable => {
+  if (decls instanceof Map) return decls
+  if (typeof (decls as { readonly resolve?: unknown }).resolve === "function") return decls as DeclTable
+  const byId = new Map<string, TsirTypeDecl>()
+  for (const decl of decls as Iterable<TsirTypeDecl>) byId.set(decl.id, decl)
+  return byId
+}
+
+const resolveType = (decls: DeclTable, ty: TsirType): Resolved => {
+  if (ty.k !== "ref") return { k: "type", ty: ty as Exclude<TsirType, { readonly k: "ref" }> }
+  const seen = new Set<string>()
+  let current = ty
+  let chain = ty.decl as string
+  for (;;) {
+    if (seen.has(current.decl)) return { k: "unresolved", reason: "alias-cycle", detail: chain }
+    seen.add(current.decl)
+    const decl = lookup(decls, current.decl)
+    if (decl === undefined) return { k: "unresolved", reason: "unknown-id", detail: current.decl }
+    if (decl.k !== "alias") return { k: "decl", ty: current, decl }
+    if (decl.target.k !== "ref") return { k: "type", ty: decl.target as Exclude<TsirType, { readonly k: "ref" }> }
+    chain += ` -> ${decl.target.decl}`
+    current = decl.target
+  }
+}
+
+export function typeTable(decls: DeclTable | Iterable<TsirTypeDecl>): TypeTable {
+  const table = toDeclTable(decls)
+  return {
+    resolve: (ty) => resolveType(table, ty),
+    decl: (id) => lookup(table, id),
+  }
+}
+
+/** Union of every module's `types`. The same id declared twice with different content is a front-end
+ *  bug: throws `Error("tsir decls: type id <id> is declared twice with different content")`. */
+export function programTypeTable(modules: ReadonlyArray<TsirModule>): TypeTable {
+  const byId = new Map<string, TsirTypeDecl>()
+  for (const module of modules) {
+    for (const decl of module.types) {
+      const existing = byId.get(decl.id)
+      if (existing !== undefined && JSON.stringify(existing) !== JSON.stringify(decl)) {
+        throw new Error(`tsir decls: type id ${decl.id} is declared twice with different content`)
+      }
+      byId.set(decl.id, decl)
+    }
+  }
+  return typeTable(byId)
+}
+
+export const PRIMITIVE_KINDS: ReadonlySet<TsirType["k"]> = new Set(["num", "bigint", "str", "bool", "undef", "null", "void", "lit"])
+
+/** `throughOption` (default false): an option of a primitive is primitive too (exact.ts's reading). */
+export function isPrimitiveType(type: TsirType | undefined, options?: { readonly throughOption?: boolean }): boolean {
+  if (type === undefined) return false
+  if (PRIMITIVE_KINDS.has(type.k)) return true
+  return (options?.throughOption ?? false) && type.k === "option" && isPrimitiveType(type.some, options)
+}
+
+/** The non-alias declaration a type names through any alias chain; undefined for a structural type,
+ *  an unknown id or an alias-only cycle. (= typeTable(decls).resolve, projected.) */
+export function resolveDecl(type: TsirType, decls: DeclTable): TsirTypeDecl | undefined {
+  const resolved = resolveType(decls, type)
+  return resolved.k === "decl" ? resolved.decl : undefined
+}
+
+/** A type with alias refs resolved: the structural target, or the ref of the final declaration.
+ *  An unresolved ref is returned unchanged. */
+export function unaliased(type: TsirType, decls: DeclTable): TsirType {
+  const resolved = resolveType(decls, type)
+  return resolved.k === "unresolved" ? type : resolved.ty
+}
+
+export function recordOf(type: TsirType | undefined, decls: DeclTable): RecordDecl | undefined {
+  if (type === undefined) return undefined
+  const decl = resolveDecl(type, decls)
+  return decl?.k === "record" ? decl : undefined
+}
+
+/** A record, or a union's variant records (in variant order); [] otherwise. */
+export function recordsOf(type: TsirType, decls: DeclTable): readonly RecordDecl[] {
+  const decl = resolveDecl(type, decls)
+  if (decl?.k === "record") return [decl]
+  if (decl?.k === "union") return decl.variants.flatMap((v) => recordsOf({ k: "ref", decl: v.record }, decls))
+  return []
+}
+
+/** A record field as the value it holds: an optional field that is not already an option is `option(type, undef)`. */
+export function fieldValueType(field: { readonly type: TsirType; readonly optional: boolean }): TsirType {
+  return field.optional && field.type.k !== "option" ? { k: "option", some: field.type, none: "undef" } : field.type
+}

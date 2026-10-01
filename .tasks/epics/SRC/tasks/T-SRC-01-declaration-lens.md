@@ -3,9 +3,9 @@ id: T-SRC-01
 title: "The TSIR declaration lens: one alias resolver and type table for every package"
 phase: SRC
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: review
+owner: claude-impl-src01
+claimed_at: 2026-10-01T12:00:00Z
 size: M
 priority: normal
 depends_on: []
@@ -189,3 +189,44 @@ export function fieldValueType(field: { readonly type: TsirType; readonly option
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-01T12:30Z · claude-impl-src01 · claimed → review
+- Delivered `packages/tsir/src/decls.ts`: `typeTable`/`programTypeTable`/`Resolved`/`TypeTable`
+  (D-10 §1, D-04's table half) implemented on one alias-chain walk with a `seen: Set<string>`
+  (no depth cut-off — the old `depth > 16` bug D-09/D-10 flagged is gone), plus the lens
+  projections (`PRIMITIVE_KINDS`, `isPrimitiveType`, `resolveDecl`, `unaliased`, `recordOf`,
+  `recordsOf`, `fieldValueType`), matching the D-10 interface sketch verbatim.
+- `DeclTable` accepts a `Map`, a `{ resolve(id) }` object (tsir's own `ValueTypeContext` shape —
+  confirmed by reading `value.ts:54-55`) and a plain iterable of declarations.
+- Exported via one appended line in `index.ts`; `rg` confirms no name clash with any other
+  `packages/tsir/src` module (the 15 interface names resolve only to `decls.ts`).
+- `fast-check@4.10.2` added to `tsir`'s `devDependencies` (the version `drt`/`translate` already
+  pin); `pnpm install` resolved it from the local store (no network needed, already cached by the
+  sibling packages' same pin); `pnpm install --offline --frozen-lockfile` → exit 0 afterwards.
+- `packages/tsir/test/decls.test.ts`: 21 tests — the full table list the task specifies (chains of
+  length 1/2/40, an alias to a structural type, an alias to a union through `recordsOf`, a
+  self-alias and an A→B→A cycle both reported as `alias-cycle` with the chain named, an
+  unknown-id, `recordOf(undefined)`, `fieldValueType`'s three cases, `isPrimitiveType` with/without
+  `throughOption`, `programTypeTable` across two modules with a cross-module alias and with a
+  duplicate-id-different-content throw, and `DeclTable` given as each of the three accepted
+  shapes) plus 3 `fast-check` property tests at seed `0x5ec01`, `numRuns: 500` (acyclic chains
+  resolve to their end and `unaliased` is idempotent; a graph with a reachable cycle always
+  terminates at `alias-cycle`; `resolveDecl` never returns an alias). All 21 pass.
+- Found one off-by-one while writing the A→B→A test: the cycle `detail` string was appending the
+  revisiting id a second time (`"A -> B -> A -> A"` instead of `"A -> B -> A"`) because the walk
+  appended to `chain` both when extending through an alias and again at the point of returning the
+  cycle result — fixed by returning the already-correct `chain` directly instead of appending once
+  more. Caught by the test itself before this was ever shared with a consumer.
+- Verification: `pnpm vitest run packages/tsir/test/decls.test.ts` → 21/21; full
+  `pnpm vitest run packages/tsir/test/` → 136/136 (6 files), unchanged outside the new file;
+  `pnpm typecheck:packages` → exit 0; `rg -n "depth\s*>\s*\d+" packages/tsir/src/decls.ts` → no
+  match; `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → "48 goldens
+  byte-identical" (no consumer migrated here, so no golden could change); `git status --short`
+  lists exactly the five `touches` paths plus this task file. `pnpm check` run in full; result
+  recorded at merge.
+- **Scope note:** per the task's explicit "Do not migrate any consumer here" instruction, the
+  seven existing copies in `front/src/ownership/exact.ts`, `front/src/lower/call-flows.ts`,
+  `front/src/effects.ts`, `front/src/ownership/local.ts`, `front/src/ownership/params.ts` and the
+  five non-front copies are untouched; they stay on their own `resolveDecl`/`recordOf`/`unaliased`
+  implementations until T-SRC-02 (front) and T-VAL-03/04/05 (codec/drt/smt/cli/translator) migrate
+  them, as D-10 §2/§12 schedules.
