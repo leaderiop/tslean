@@ -3,7 +3,7 @@ id: T-P4-07
 title: "DRT harness mutation check (seeded translator bugs)"
 phase: P4
 lane: drt
-status: claimed
+status: in-progress
 owner: claude-impl-p407
 claimed_at: 2026-09-30T18:13:30Z
 size: M
@@ -16,6 +16,13 @@ touches:
   - "packages/drt/src/arbitrary.ts"
   - "packages/drt/src/run.ts"
   - "packages/drt/test/arbitrary.test.ts"
+  - "packages/drt/test/mutation.test.ts"
+  - "scripts/drt-mutation.d.mts"
+  - ".reports/tsl/drt/**"
+  - "spec/components/009-drt-encoding.md"
+  - "spec/README.md"
+  - ".plan/phases/P2-translator/tasks/T-P2-60-bracket-index-semantics.md"
+  - ".plan/phases/P4-drt/tasks/T-P4-13-outside-drift-gate.md"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: [EV-04, EV-11]
@@ -24,7 +31,7 @@ ccr: CCR-EL-180
 
 # T-P4-07 — DRT harness mutation check (seeded translator bugs)
 
-> **Status:** `claimed` · **Size:** M · **Lane:** drt · **Priority:** normal
+> **Status:** `in-progress` · **Size:** M · **Lane:** drt · **Priority:** normal
 > **Depends on:** [T-P4-05](T-P4-05-drt-gate.md)
 > **Unblocks:** [T-P4-EXIT](T-P4-EXIT-p4-exit.md), [T-PS-EXIT](../../PS-smt/tasks/T-PS-EXIT-ps-exit.md), [T-P4-09](T-P4-09-p409-normative.md)
 

@@ -5,7 +5,9 @@ import { describe, expect, it } from "vitest"
 
 import { decodeTsirModule, decodeValue, encodeValue, fromJson, toJson } from "@ts-lean/tsir"
 import type { TsirModule, TsirType, TsirTypeDecl, TypeId, ValueTypeContext } from "@ts-lean/tsir"
-import { arbitraryFor, encodingInhabits, heapShapedFor, inhabits, SPECIAL_NUMBERS } from "../src/index.ts"
+import { arbitraryFor, argumentsArbitrary, correlate, encodingInhabits, heapShapedFor, inhabits, SPECIAL_NUMBERS } from "../src/index.ts"
+import { caseArbitrary, functionSeed, literalPools, makeCase } from "../src/run.ts"
+import type { DrtFunction } from "../src/run.ts"
 
 // Recorded per PROTOCOL §11.5: every run uses this fixed seed and logs it
 // with its case count, so any failure is reproducible.
@@ -430,5 +432,172 @@ describe("depth-bound refusals and the encoding checker's edges (T-P4-10 review)
     expect(inhabits([[], [[]]], ref("t:r#Tree"), g)).toBe(true)
     expect(encodingInhabits({ k: "arr", items: [{ k: "arr", items: [] }] }, ref("t:r#Tree"), g)).toBe(true)
     expect(inhabits([], { k: "array", elem: ref("t:r#X"), readonly: false }, g)).toBe(true)
+  })
+})
+
+/* T-P4-07: generator power. A boundary flip (`<` emitted as `<=`) is only
+ * observable on a case whose operands are EQUAL; two independently drawn
+ * numbers almost never are. The PR profile (200 cases per function) must
+ * still see it: correlated values (ties) and directed literal pools. */
+describe("generator power: correlated values and directed pools (T-P4-07)", () => {
+  const { modules, ctx: corpusCtx } = corpus()
+  const pools = new Map(modules.map((m) => [m.path as string, literalPools(m)] as const))
+  const drtFn = (key: string): DrtFunction => {
+    const mod = modules.find((m) => m.functions.some((f) => f.id === key))!
+    const f = mod.functions.find((g) => g.id === key)!
+    return { key, module: mod.path, params: f.params.map((p) => p.type) } as unknown as DrtFunction
+  }
+
+  interface PNode { readonly tag: string; readonly op: string; readonly bound: number; readonly children: readonly PNode[] }
+  /** `evalTree` of fixtures/apps/predicate-tree.ts with its `<` and `>=`
+   * replaceable: the reviewer-seeded corpus mutation (T-P4-05). */
+  const evalTree = (n: PNode, x: number, lt: (a: number, b: number) => boolean, ge: (a: number, b: number) => boolean): boolean => {
+    if (n.tag === "true") return true
+    if (n.tag === "false") return false
+    if (n.tag === "compare") {
+      if (n.op === "Eq") return n.bound === x
+      if (n.op === "Neq") return n.bound !== x
+      if (n.op === "Gte") return ge(x, n.bound)
+      return lt(x, n.bound)
+    }
+    const results = n.children.map((c) => evalTree(c, x, lt, ge))
+    if (n.tag === "and") return results.every((r) => r)
+    if (n.tag === "or") return results.some((r) => r)
+    if (n.tag === "negate") return !results.some((r) => r)
+    return false
+  }
+  const lt = (a: number, b: number): boolean => a < b
+  const le = (a: number, b: number): boolean => a <= b
+  const ge = (a: number, b: number): boolean => a >= b
+  const gt = (a: number, b: number): boolean => a > b
+  const KEY = "v:apps/predicate-tree.ts#evalTree"
+  const PR_CASES = 200
+  const DEFAULT_SEED = 0x5eed4050
+  /** The cases of one seed that tell `<` from `<=` and `>=` from `>`. */
+  const kills = (seed: number): { readonly lt: number; readonly ge: number } => {
+    const fn = drtFn(KEY)
+    const samples = fc.sample(caseArbitrary(fn, corpusCtx, pools.get(fn.module)), { seed, numRuns: PR_CASES }) as [PNode, number][]
+    let ltKills = 0
+    let geKills = 0
+    for (const [n, x] of samples) {
+      const original = evalTree(n, x, lt, ge)
+      if (original !== evalTree(n, x, le, ge)) ltKills += 1
+      if (original !== evalTree(n, x, lt, gt)) geKills += 1
+    }
+    return { lt: ltKills, ge: geKills }
+  }
+
+  it(`the PR profile's ${PR_CASES} evalTree cases distinguish both boundary flips (< vs <=, >= vs >) for the default seed`, () => {
+    const hits = kills(functionSeed(DEFAULT_SEED, KEY))
+    expect(hits.lt).toBeGreaterThan(0)
+    expect(hits.ge).toBeGreaterThan(0)
+  })
+
+  it(`...and for nearly every other seed (not a lucky default: 16 seeds, ${PR_CASES} cases each)`, () => {
+    const seeds = Array.from({ length: 16 }, (_, i) => (i + 1) * 7919)
+    const per = seeds.map(kills)
+    const lts = per.filter((k) => k.lt > 0).length
+    const ges = per.filter((k) => k.ge > 0).length
+    console.log(`[drt] evalTree boundary flips: < vs <= found by ${lts}/16 seeds, >= vs > by ${ges}/16`)
+    expect(lts).toBeGreaterThanOrEqual(16)
+    expect(ges).toBeGreaterThanOrEqual(15)
+  })
+
+  it(`every correlated sample of every corpus function's arguments is well-typed (seed ${SEED})`, () => {
+    const failures: string[] = []
+    let checked = 0
+    for (const m of modules) {
+      for (const f of m.functions) {
+        if (f.params.length === 0) continue
+        const params = f.params.map((p) => p.type)
+        let arb: fc.Arbitrary<unknown[]>
+        try {
+          arb = argumentsArbitrary(params, corpusCtx, { literals: pools.get(m.path)!, paramPools: pools.get(m.path)!.params?.[f.id] ?? [] })
+        } catch (error) {
+          expect(String(error), f.id).toMatch(/outside DRT generation|bigint values/)
+          continue
+        }
+        // The harness's own check (`makeCase`): every argument inhabits its
+        // type and its encoding decodes strictly; the wire form is the
+        // run's (sentinel-spelled strings in `{utf16}`, T-P4-12).
+        const fn = { ...drtFn(f.id), params } as DrtFunction
+        fc.sample(arb, { numRuns: 60, seed: SEED }).forEach((args, i) => {
+          if (makeCase(fn, args, i, corpusCtx).illTyped) failures.push(`${f.id}: ${JSON.stringify(args)}`)
+          checked += 1
+        })
+      }
+    }
+    console.log(`[drt] correlated corpus arguments seed=${SEED} samples=${checked}`)
+    expect(failures).toEqual([])
+    expect(checked).toBeGreaterThan(1000)
+  })
+
+  it("ties make numbers across parameters equal and adjacent, and leave some cases independent", () => {
+    const pairs = fc.sample(argumentsArbitrary([numTy, numTy], ctx), { numRuns: 2000, seed: SEED }) as [number, number][]
+    const equal = pairs.filter(([a, b]) => Object.is(a, b) || a === b).length / pairs.length
+    const adjacent = pairs.filter(([a, b]) => Math.abs(a - b) === 1).length / pairs.length
+    console.log(`[drt] ties seed=${SEED}: equal ${equal}, adjacent ${adjacent}`)
+    expect(equal).toBeGreaterThan(0.3)
+    expect(adjacent).toBeGreaterThan(0.1)
+    // Without ties two doubles essentially never coincide: the baseline.
+    const independent = fc.sample(fc.tuple(arbitraryFor(numTy, ctx), arbitraryFor(numTy, ctx)), { numRuns: 2000, seed: SEED })
+    expect(independent.filter(([a, b]) => a === b).length / 2000).toBeLessThan(0.1)
+    expect(pairs.filter(([a, b]) => a !== b && Math.abs(a - b) !== 1).length / pairs.length).toBeGreaterThan(0.08)
+  })
+
+  it("a broadcast tie reaches a value deep in a structure: every element of a list can equal the other argument", () => {
+    const ty: TsirType = { k: "array", elem: numTy, readonly: true }
+    const cases = fc.sample(argumentsArbitrary([ty, numTy], ctx), { numRuns: 1000, seed: SEED }) as [number[], number][]
+    expect(cases.some(([xs, x]) => xs.length >= 3 && xs.every((e) => e === x))).toBe(true)
+  })
+
+  it("ties never write a union's tag, a literal-typed field, a map key or a set member", () => {
+    const tagged = fc.sample(argumentsArbitrary([{ k: "ref", decl: shapeDecl.id as TypeId }, { k: "ref", decl: shapeDecl.id as TypeId }], ctx), { numRuns: 500, seed: SEED })
+    for (const args of tagged) for (const a of args) expect(inhabits(a, { k: "ref", decl: shapeDecl.id as TypeId }, ctx)).toBe(true)
+    const lit: TsirType = { k: "tuple", elems: [{ k: "lit", value: 3 }, numTy], readonly: true }
+    const withLit = fc.sample(argumentsArbitrary([lit, numTy], ctx), { numRuns: 500, seed: SEED }) as [[number, number], number][]
+    expect(withLit.every(([[three]]) => three === 3)).toBe(true)
+    const mapTy: TsirType = { k: "map", key: numTy, value: numTy }
+    const maps = fc.sample(argumentsArbitrary([mapTy, numTy], ctx), { numRuns: 300, seed: SEED })
+    for (const args of maps) expect(inhabits(args[0], mapTy, ctx)).toBe(true)
+  })
+
+  it("correlate works on a copy: the generated value fast-check keeps for shrinking is never mutated", () => {
+    const args = [[1, 2, 3], 7] as unknown[]
+    const before = JSON.stringify(args)
+    const out = correlate(args, [{ k: "array", elem: numTy, readonly: true }, numTy], ctx, [{ group: 0, target: 0, source: 0, delta: 0, all: true }])
+    expect(JSON.stringify(args)).toBe(before)
+    expect(out).not.toBe(args)
+    expect(new Set((out[0] as number[]).concat(out[1] as number)).size).toBe(1)
+  })
+
+  it("directed pools: the literals a field or a parameter is compared against, a number with its neighbours, and one non-matching string", () => {
+    const tree = pools.get("apps/predicate-tree.ts")!
+    expect(tree.fields?.tag?.strings).toEqual(["", "and", "compare", "false", "negate", "or", "true"])
+    expect(tree.fields?.op?.strings).toEqual(["", "Eq", "Gte", "Neq"])
+    const solo = pools.get("apps/combining-algorithms.ts")!.params?.["v:apps/combining-algorithms.ts#soloDecision"]
+    expect(solo?.[0]?.strings).toContain("admin")
+    const guard = pools.get("apps/number-guard-erasure.ts")!
+    const nums = Object.values(guard.params ?? {}).flatMap((ps) => ps.flatMap((p) => p?.numbers ?? []))
+    expect(nums).toEqual(expect.arrayContaining([-1, 0, 1]))
+  })
+
+  it("a field with a directed pool takes a pool literal in most cases (tag === \"compare\" is no longer rare)", () => {
+    const fn = drtFn(KEY)
+    const samples = fc.sample(caseArbitrary(fn, corpusCtx, pools.get(fn.module)), { seed: SEED, numRuns: 1000 }) as [PNode, number][]
+    expect(samples.filter(([n]) => n.tag === "compare").length / 1000).toBeGreaterThan(0.06)
+  })
+
+  it("strings mix high-BMP and astral characters, so UTF-16 and code-point order disagree within a case (EV-11)", () => {
+    const cp = (s: string): number[] => Array.from(s, (c) => c.codePointAt(0)!)
+    const cpLess = (a: string, b: string): boolean => {
+      const x = cp(a)
+      const y = cp(b)
+      for (let i = 0; i < Math.min(x.length, y.length); i += 1) if (x[i] !== y[i]) return x[i]! < y[i]!
+      return x.length < y.length
+    }
+    const lists = fc.sample(argumentsArbitrary([{ k: "array", elem: strTy, readonly: true }], ctx), { numRuns: 200, seed: SEED }) as [string[]][]
+    const disagree = lists.filter(([xs]) => xs.some((a) => xs.some((b) => (a < b) !== cpLess(a, b))))
+    expect(disagree.length).toBeGreaterThan(0)
   })
 })
