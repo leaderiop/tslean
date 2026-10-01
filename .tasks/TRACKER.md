@@ -7,7 +7,7 @@
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
-| [BUG](epics/BUG/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 7 | 33 % |
+| [BUG](epics/BUG/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 67 % |
 | [FLOW](epics/FLOW/README.md) | 12 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 12 | 0 % |
 | [REF](epics/REF/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
 | [BLT](epics/BLT/README.md) | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 10 | 0 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 8 | 0 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 % |
 | [SRC](epics/SRC/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 0 % |
-| **all** | 76 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 79 | 1 % |
+| **all** | 75 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 79 | 3 % |
 
-Sizes: S = 27, M = 33, L = 19 · remaining effort ≈ 137.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 27, M = 33, L = 19 · remaining effort ≈ 136 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -56,7 +56,7 @@ Sizes: S = 27, M = 33, L = 19 · remaining effort ≈ 137.5 agent-days (S = ½, 
 | T-P2-57 | `todo` | T-FLOW-06 | `todo` |
 | T-P2-58 | `todo` | T-PIPE-04 | `todo` |
 | T-P2-59 | `todo` | T-BLT-08 | `todo` |
-| T-P3-12 | `claimed` | T-BUG-05 | `claimed` |
+| T-P3-12 | `done` | T-BUG-05 | `done` |
 | T-P4-12 | `done` | T-BUG-03 | `done` |
 | T-PS-07 | `todo` | T-CLAIM-05 | `todo` |
 
@@ -94,8 +94,8 @@ Sizes: S = 27, M = 33, L = 19 · remaining effort ≈ 137.5 agent-days (S = ½, 
 | C03.6 | The front end's shape checks (`unmodelledCallShape`, `typedShapeRejection`) and the trans… | T-BLT-03 (`todo`), T-BLT-06 (`todo`), T-BLT-07 (`todo`), T-RUN-05 (`todo`) | open |
 | C03.7 | Adding one built-in touches two packages, the Lean library and the grids, across several … | T-BLT-09 (`todo`) | open |
 | C03.8 | Dead registry data: `LibraryModelEntry.arity` is never read, and six rows (`lib:es/Number… | T-BLT-03 (`todo`) | open |
-| C03.9 | **Soundness (R-Exact, ADR-EL-012).** `Object.hasOwn(p, "x")` and `Reflect.has(p, "x")` on… | T-BUG-05 (`todo`), T-BLT-05 (`todo`) | open |
-| C03.10 | **Soundness (realm assumptions, spec 007 §10).** TSL-E310 is never enforced. `reflectedOp… | T-BUG-05 (`todo`), T-BLT-05 (`todo`) | open |
+| C03.9 | **Soundness (R-Exact, ADR-EL-012).** `Object.hasOwn(p, "x")` and `Reflect.has(p, "x")` on… | T-BUG-05 (`done`), T-BLT-05 (`todo`) | open |
+| C03.10 | **Soundness (realm assumptions, spec 007 §10).** TSL-E310 is never enforced. `reflectedOp… | T-BUG-05 (`done`), T-BLT-05 (`todo`) | open |
 | C03.11 | `new Set(s)` with a set argument and `new Set("ab")` with a string argument extract and e… | T-BLT-08 (`todo`) | open |
 | C03.12 | **Soundness (ASSUMED register).** `module.externals` leaves out opaque `extCall`s whose i… | T-BUG-06 (`todo`) | open |
 | C04.1 | Because of B3, three consumers each patch around the codec: DRT's `unambiguousJson`, `ana… | T-BUG-03 (`done`), T-VAL-01 (`todo`) | open |
@@ -198,7 +198,7 @@ T-VAL-01 → T-VAL-02 → T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T
 | [T-BUG-02](epics/BUG/tasks/T-BUG-02-analyze-type-valid.md) | `ts-lean analyze` extracts type-valid input only (ADR-EL-006) and derives the project root like every other command | `done` | claude-impl-bug02 | S | soundness | W0 | — | D-01, D-07, D-10 | B2, C07.9 | — |
 | [T-BUG-03](epics/BUG/tasks/T-BUG-03-canonical-sentinel-strings.md) | Canonical tsl-value/0: strings spelled NaN, +Inf or -Inf encode as {utf16} in TS and Lean and round-trip | `done` | claude-impl-bug03 | S | soundness | W1 | T-BUG-02 | D-01, D-04, D-10 | B3, C04.1 | T-P4-12 |
 | [T-BUG-04](epics/BUG/tasks/T-BUG-04-id-keyed-use-closure.md) | Callee and use closures keyed by declaration id: a local lambda named like a module declaration no longer changes its caller's error type or refusal | `todo` | — | S | soundness | W0 | T-P2-55 | D-01, D-05, D-10 | B4 | — |
-| [T-BUG-05](epics/BUG/tasks/T-BUG-05-reflective-reads-and-realm-refusals.md) | Reflective reads on non-exact values are refused (TSL-E305) and realm operations and accessor/valueOf data types fire TSL-E310, keyed by origin | `claimed` | claude-impl-bug05 | M | soundness | W0 | — | D-01, D-03, D-10, D-11 | C03.9, C03.10 | T-P3-12 |
+| [T-BUG-05](epics/BUG/tasks/T-BUG-05-reflective-reads-and-realm-refusals.md) | Reflective reads on non-exact values are refused (TSL-E305) and realm operations and accessor/valueOf data types fire TSL-E310, keyed by origin | `done` | claude-impl-bug05 | M | soundness | W0 | — | D-01, D-03, D-10, D-11 | C03.9, C03.10 | T-P3-12 |
 | [T-BUG-06](epics/BUG/tasks/T-BUG-06-externals-register-complete.md) | The externals register lists every opaque call the lowering emits | `todo` | — | S | soundness | W1 | T-BUG-05, T-P2-56 | D-01, D-03, D-10, D-11 | C03.12 | — |
 | [T-BUG-EXIT](epics/BUG/tasks/T-BUG-EXIT-bug-exit.md) | Close BUG: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W2 | T-BUG-01, T-BUG-02, T-BUG-03, T-BUG-04, T-BUG-05, T-BUG-06 | D-01, D-10 | — | — |
 
