@@ -3,7 +3,7 @@ id: T-FLOW-14
 title: "One ProgramFlowContext builder, exported from tsir and read by the SMT encoder"
 phase: FLOW
 lane: front
-status: claimed
+status: in-progress
 owner: claude-impl-flow14
 claimed_at: 2026-10-04T14:30:33Z
 size: S

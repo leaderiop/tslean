@@ -1,5 +1,5 @@
-import { NO_LIBRARY_FACTS, functionFlows, programTypeTable } from "@ts-lean/tsir"
-import type { DeclFlows, FlowSite, ProgramFlowContext, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TypeTable } from "@ts-lean/tsir"
+import { NO_LIBRARY_FACTS, functionFlows, programFlowContext, programTypeTable } from "@ts-lean/tsir"
+import type { DeclFlows, FlowSite, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TypeTable } from "@ts-lean/tsir"
 import { localCopySymbol, localSymbol, recordCtorSymbol, recordSortSymbol, selectorSymbol } from "./names.ts"
 
 /** The SMT-LIB encoding of one TSIR function, bounded to depth `N`
@@ -446,19 +446,6 @@ class Encoder {
     return sortFor(type, this.records, this.types)
   }
 
-  /** The module as a flow context (the same signatures and variant tags `programFlows` builds for a program). */
-  private flowContext(): ProgramFlowContext {
-    const signatures = new Map<string, readonly TsirType[]>()
-    for (const fn of this.tsir.functions) signatures.set(fn.id, fn.params.map((p) => p.type))
-    for (const constant of this.tsir.constants) {
-      const resolved = this.types.resolve(constant.type)
-      if (resolved.k === "type" && resolved.ty.k === "fn") signatures.set(constant.id, resolved.ty.params)
-    }
-    const tags = new Map<string, string>()
-    for (const decl of this.tsir.types) if (decl.k === "union") for (const variant of decl.variants) tags.set(variant.record, decl.tagField)
-    return { types: this.types, signature: (callee) => signatures.get(callee), variantTag: (record) => tags.get(record) }
-  }
-
   /** Sort agreement at EVERY flow site of the body (T-FLOW-09, D-02): a value whose sort differs from the sort it
    * lands at is unsupported, whatever the position (`let`, `assign`, `return`, a record slot, an array item, a
    * logic or conditional operand, a call argument, a lambda result, a thrown value, a cast). A site with no sort
@@ -467,7 +454,7 @@ class Encoder {
   private checkFlowSorts(fn: TsirFunction): void {
     let flows: DeclFlows
     try {
-      flows = functionFlows(fn, this.flowContext(), NO_LIBRARY_FACTS)
+      flows = functionFlows(fn, programFlowContext([this.tsir], this.types), NO_LIBRARY_FACTS)
     } catch (error) {
       // An enumeration that cannot type the body: nothing is known about its flows, so no verdict (bound-exceeded).
       this.reportUnsupported(`flow enumeration failed: ${error instanceof Error ? error.message : String(error)}`)

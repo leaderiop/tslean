@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 
-import { FIELD_ROLES, FIELD_SHAPES, NO_LIBRARY_FACTS, constantFlows, decodeTsirModule, exprParts, fieldShape, flowRules, functionFlows, programFlows, stmtParts, typeTable } from "../src/index.ts"
+import { FIELD_ROLES, FIELD_SHAPES, NO_LIBRARY_FACTS, constantFlows, decodeTsirModule, exprParts, fieldShape, flowRules, functionFlows, programFlowContext, programFlows, stmtParts, typeTable } from "../src/index.ts"
 import type { DeclFlows, FlowRule, FlowSite, LibraryFlowFacts, ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirProgram, TsirStmt, TsirType, TsirTypeDecl } from "../src/index.ts"
 import { BOOL, BOOM, NUM, blockHosts, fieldPositions, lit, local, meta, roleFieldPaths, span } from "./support/positions.ts"
 
@@ -659,6 +659,28 @@ describe("declarations and the program", () => {
     expect([...all.keys()].sort()).toEqual(["v:input.ts#H", "v:input.ts#K", "v:input.ts#probe", "v:other.ts#caller", "v:other.ts#viaConstant"])
     expect(only(all.get("v:other.ts#caller") as DeclFlows, a)).toMatchObject({ rule: "parameter", to: STR })
     expect((all.get("v:other.ts#viaConstant") as DeclFlows).sites[0]).toMatchObject({ rule: "parameter", to: STR })
+  })
+
+  it("programFlowContext is the one builder: signatures of functions and fn-typed constants across modules, and variant tag fields", () => {
+    const g = fn({ params: [typed("x", STR), typed("y", BOOL)], body: [] })
+    const other = { ...fn({ params: [typed("z", NUM)], body: [] }), id: "v:other.ts#h" as never }
+    const handler: TsirConst = { id: "v:input.ts#H" as never, name: "H", exported: true, type: fnType([STR], NUM), value: lambdaOf(fnType([STR], NUM), leaf()), span }
+    const plain: TsirConst = { id: "v:input.ts#K" as never, name: "K", exported: true, type: NUM, value: leaf(), span }
+    const union: TsirTypeDecl = { k: "union", id: "t:u" as never, name: "u", tagField: "_tag", variants: [{ tag: "a", record: "t:va" as never }] }
+    const program = programOf([RECORD_R, union], [g], [handler, plain], [other])
+    const context = programFlowContext(program.modules)
+    expect(context.signature("v:input.ts#probe")).toEqual([STR, BOOL])
+    expect(context.signature("v:other.ts#h")).toEqual([NUM])
+    expect(context.signature("v:input.ts#H")).toEqual([STR])
+    expect(context.signature("v:input.ts#K")).toBeUndefined()
+    expect(context.signature("v:nowhere.ts#f")).toBeUndefined()
+    expect(context.variantTag?.("t:va")).toBe("_tag")
+    expect(context.variantTag?.("t:r")).toBeUndefined()
+    // a single module (the SMT encoder's view) sees no cross-module signature, and an explicit table is used as given
+    const single = programFlowContext([program.modules[0] as never], context.types)
+    expect(single.types).toBe(context.types)
+    expect(single.signature("v:input.ts#probe")).toEqual([STR, BOOL])
+    expect(programFlowContext([program.modules[0] as never]).signature("v:other.ts#h")).toBeUndefined()
   })
 
   it("is deterministic: the same declaration enumerates to equal site lists", () => {

@@ -1,6 +1,6 @@
 import { fieldValueType, programTypeTable, recordsOf } from "./decls.ts"
 import type { TypeTable } from "./decls.ts"
-import type { ArrayItem, ExprField, ExternalId, LibModelId, ObjectSource, Place, SourceSpan, SwitchCase, TsirConst, TsirExpr, TsirFunction, TsirProgram, TsirStmt, TsirType } from "./schema.ts"
+import type { ArrayItem, ExprField, ExternalId, LibModelId, ObjectSource, Place, SourceSpan, SwitchCase, TsirConst, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirStmt, TsirType } from "./schema.ts"
 
 /** Field roles of TSIR (T-FLOW-02, D-02 Decision 2): the one place that says,
  * for EVERY field of EVERY node kind, whether the field is
@@ -676,10 +676,13 @@ export function constantFlows(constant: TsirConst, context: ProgramFlowContext, 
   return build(context, library, [], ctx, (e) => e.value(constant.value, "value", ctx, [{ k: "site", to: constant.type, rule: "declared", checkOnly: false }]))
 }
 
-export function programFlows(program: TsirProgram, library: LibraryFlowFacts): ReadonlyMap<string, DeclFlows> {
-  const types = programTypeTable(program.modules)
+/** The one place a `ProgramFlowContext` is built (D-02 Decision 3): same-program signatures by `v:` id (functions,
+ *  and constants whose type resolves to a `fn`), and the discriminant field of every union variant record. Exactness,
+ *  the translator and the SMT encoder all enumerate in this context, so they cannot disagree on a site's target.
+ *  `types` defaults to the table of `modules`; a caller that already holds that table may pass it. */
+export function programFlowContext(modules: ReadonlyArray<TsirModule>, types: TypeTable = programTypeTable(modules)): ProgramFlowContext {
   const signatures = new Map<string, readonly TsirType[]>()
-  for (const module of program.modules) {
+  for (const module of modules) {
     for (const fn of module.functions) signatures.set(fn.id, fn.params.map((p) => p.type))
     for (const constant of module.constants) {
       const resolved = types.resolve(constant.type)
@@ -687,10 +690,14 @@ export function programFlows(program: TsirProgram, library: LibraryFlowFacts): R
     }
   }
   const tags = new Map<string, string>()
-  for (const module of program.modules) {
+  for (const module of modules) {
     for (const decl of module.types) if (decl.k === "union") for (const variant of decl.variants) tags.set(variant.record, decl.tagField)
   }
-  const context: ProgramFlowContext = { types, signature: (callee) => signatures.get(callee), variantTag: (record) => tags.get(record) }
+  return { types, signature: (callee) => signatures.get(callee), variantTag: (record) => tags.get(record) }
+}
+
+export function programFlows(program: TsirProgram, library: LibraryFlowFacts): ReadonlyMap<string, DeclFlows> {
+  const context = programFlowContext(program.modules)
   const out = new Map<string, DeclFlows>()
   for (const module of program.modules) {
     for (const fn of module.functions) out.set(fn.id, functionFlows(fn, context, library))
