@@ -3,7 +3,7 @@ id: T-RUN-08
 title: "Decide and implement what a runner fault with no owning call becomes (an unhandled rejection after a call returned must not turn the next call into `runner: died`)"
 phase: RUN
 lane: drt
-status: claimed
+status: review
 owner: impl-RUN08
 claimed_at: 2026-10-04T23:03Z
 size: M
@@ -86,14 +86,14 @@ The cause (`packages/drt/src/tsrunner.ts`, `worker.on("error")` at about `:281`,
 - **Kept unchanged (regression guards):** every T-RUN-01 table row (30+), `run.test.ts`, `analyze-bigint.test.ts`, the DRT reports.
 
 ## Acceptance criteria
-- [ ] Amendment A1 exists in D-06, names the chosen option, the invariant and the measurements; `node .tasks/tracker.mjs` accepts the decision reference.
-- [ ] The reproduction row fails on the pre-change runner (count of `died` iterations recorded) and passes 200 of 200 after, under per-module and per-call isolation; run it three times.
-- [ ] `pnpm exec vitest run packages/drt` exits 0, including the property test with the exact expectation (1000 generated sequences, no uncaught exception).
-- [ ] Mutation expectations, recorded with KILLED or SURVIVED and a reason for any survivor: (M1) attribute the fault to the head call again (queue position instead of the policy's rule) KILLED by the reproduction row; (M2) drop the fault surfacing KILLED by the faults assertion; (M3) drop the sequence check on an in-band fault KILLED by the rejection-during-next-call row; (M4) treat `process.exit` as a no-owner fault KILLED by the `died` rows; (M5) lose a reply when the fault arrives first KILLED by the reproduction row.
-- [ ] `ts-lean drt --profile pr` output is byte-identical to the committed `.reports/tsl/drt/pr.json` (`cmp`), and `.reports/tsl/drt/nightly.json` likewise if run.
-- [ ] If Amendment A1 changes normative text in `spec/components/009-drt-encoding.md` or `010-*`: a CCR reserved in the claim commit (`ccr:`) and `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0; otherwise `ccr: null` stays and the handoff says why none is needed.
+- [x] Amendment A1 exists in D-06, names the chosen option, the invariant and the measurements; `node .tasks/tracker.mjs` accepts the decision reference.
+- [x] The reproduction row fails on the pre-change runner (count of `died` iterations recorded) and passes 200 of 200 after, under per-module and per-call isolation; run it three times.
+- [x] `pnpm exec vitest run packages/drt` exits 0, including the property test with the exact expectation (1000 generated sequences, no uncaught exception).
+- [x] Mutation expectations, recorded with KILLED or SURVIVED and a reason for any survivor: (M1) attribute the fault to the head call again (queue position instead of the policy's rule) KILLED by the reproduction row; (M2) drop the fault surfacing KILLED by the faults assertion; (M3) drop the sequence check on an in-band fault KILLED by the rejection-during-next-call row; (M4) treat `process.exit` as a no-owner fault KILLED by the `died` rows; (M5) lose a reply when the fault arrives first KILLED by the reproduction row.
+- [x] `ts-lean drt --profile pr` output is byte-identical to the committed `.reports/tsl/drt/pr.json` (`cmp`), and `.reports/tsl/drt/nightly.json` likewise if run.
+- [x] If Amendment A1 changes normative text in `spec/components/009-drt-encoding.md` or `010-*`: a CCR reserved in the claim commit (`ccr:`) and `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0; otherwise `ccr: null` stays and the handoff says why none is needed.
 - [ ] `pnpm check` exits 0
-- [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`)
+- [x] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`)
 
 ## Pitfalls
 - **No double execution.** Any retry (option B) must never re-run a call whose side effects may have happened; the module state is the user's.
@@ -109,3 +109,22 @@ The cause (`packages/drt/src/tsrunner.ts`, `worker.on("error")` at about `:281`,
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T23:00Z · impl-RUN08 · claimed → review
+- Did: D-06 Amendment A1 (option C, in-band faults, surfaced as `TsRunner.faults()`; plus optional per-call `TsCall.timeoutMs`). `tsrunner.ts`: worker installs `unhandledRejection`/`uncaughtException` handlers that post `{ fault }` on the reply channel (cap 64, 500 chars), yields one `setImmediate` before each reply (so a rejection of a call precedes its own reply, deterministic in both isolations), parent records `{ message, afterCall }` (cap 1000), never settles or kills on it; `process.exit`/OOM/termination stay `died`. Tests: reproduction rows x200 under both isolations, 14 variant rows (timer throw, rejection during the next call, two leaky in a row, leaky last then close, rejection of a call that times out, afterCall after a timeout, exit-after-leaky, exit in call, external terminate, rejection at load, flood and unprintable reason, emitUncaught), the asyncCrash row rewritten (timeout + fault), the lateReject "returned or runner" test deleted, `lateThrow` row folded. Property test: leaky rows added with exact expectation; timing made deterministic (150 ms budget only for rows that never complete via per-call `timeoutMs`, 120 s for the rest and for loading), run as 4 concurrent streams of 250 (same 1000 sequences count).
+- Reproduction (old runner, 200 runs of `[count, leaky, count, count]`): per-module 0/200 correct (176 `1,9,died,1`, 19 `died,9,died,1`, 4 `died,died,1,2`, 1 `1,died,1,2`); per-call 169/200 (31 with `died`). New runner: 200/200 per-module (`1,9,2,3`, module counter) and 200/200 per-call (`1,9,1,1`); the committed test runs the loop in every full run (3 runs of tsrunner.test.ts green).
+- Acceptance:
+  - `pnpm exec vitest run packages/drt packages/smt/test/reify.test.ts packages/cli/test/analyze-bigint.test.ts` exit 0, 206 passed (9 files)
+  - property test alone: exit 0, 30 s wall at load ~34 (was ~121 s); 20 consecutive runs with 8 busy loops, machine load average 107 at the end: 20/20 exit 0, 30-35 s each
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node .tasks/tracker.mjs` exit 0; `node scripts/check-plan.mjs` exit 0
+  - `node --experimental-strip-types packages/cli/src/main.ts drt --profile pr --out .tmp/drt-pr` exit 0, pr.json `cmp` identical; then `--profile nightly --out .tmp/drt-n` exit 0 (1000070 cases, 128 s), nightly.json and divergences.json `cmp` identical to `.reports/tsl/drt/` (the pr run's divergences.json differs only in `"profile"`, the committed one is nightly's, as before)
+  - full `pnpm check`: not run (diff touches no scripts/**, vitest.config.*, package.json, lockfile, lakefile, lean-toolchain, schema.ts); no CCR (no spec text changes; `ccr: null`); no new spawning test file (tsrunner tests already in SPAWNING_TESTS)
+- Tree: see commit. Base 557f9bb6.
+- Baseline-only: not applicable (reviewer's full run).
+- Probes (mutations of tsrunner.ts, run against the 22 fault/exit/died rows of tsrunner.test.ts): M1 fault attributed to the head call as `died`: KILLED (13 failed). M2 drop fault surfacing: KILLED (12). M3 afterCall always -1: KILLED (7). M4 ignore the worker `exit` event (exit treated as no-owner): KILLED (7). M5 remove the yield before the reply: KILLED (6; per-call faults lost). M6 no handlers in the worker: KILLED (14). M7 timed-out call not counted as settled: KILLED (1). M8 a fault message pops the head call (loses its reply): KILLED by hanging (the suite never finished; I stopped it by pid after 13 min, so this is a detection by non-termination, not by an assertion). M9 no cap in the worker: KILLED (1). Not mutated: the cap of 1000 in the parent (log growth bound, no test floods 1000), and the per-call `timeoutMs` default (covered by the property test and the timeout rows only indirectly): survivors, accepted.
+- Regenerated artifacts: unchanged (DRT pr/nightly cmp-identical).
+- Flakes: none observed.
+- Evidence: this entry; D-06 Amendment A1.
+- Deviations: (1) `faults()` attributes nothing: the task's option C says a fault posted while call N+1 runs is "attributed by sequence number"; A1 instead never attributes (undecidable), it positions the fault (`afterCall`). Stated in A1 with the reason. (2) A call that never settles while an unrelated exception is raised is now `timeout` instead of `died` (A1 item 5; the test `asyncCrash` was rewritten). (3) Added optional `TsCall.timeoutMs` (coordinator's extra requirement: deterministic property test), recorded in A1. (4) Property test: 4 concurrent streams x 250 instead of 1 x 1000 (same count, faster).
+- Open: consumers do not read `faults()`; DRT/replay reporting of it belongs to T-RUN-03 (suggest it cites A1; nothing filed). In per-call isolation a timer fault after the reply is unobservable by design. Test doubles of `TsRunner` need `faults()` (none exist in packages on main or on the T-RUN-02 branch). Not filed: a controllable-clock option for the runner (not needed after `timeoutMs`).
+- Next: T-RUN-02's consumers (smt ReplayTarget, cli replay-target.ts, drt run.ts captureNode) compile and pass unchanged against this runner (typecheck + drt tests on this branch; the replay-target adapter itself was merged after my branch point and was not run against it: reviewer should rebase and run `packages/cli/test/replay-target.test.ts`).

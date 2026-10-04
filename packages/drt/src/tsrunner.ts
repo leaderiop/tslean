@@ -15,6 +15,14 @@ import type { JsErrorInfo } from "./compare.ts"
  * array holes), a thrown `Error`'s constructor/name/message, and the engine's
  * call-stack `RangeError`.
  *
+ * A fault that belongs to no call (D-06 Amendment A1): the worker installs
+ * `unhandledRejection` and `uncaughtException` handlers and posts each as a
+ * `{ fault }` message on the SAME channel as the replies. Replies and faults
+ * are therefore totally ordered, a fault never settles a call and never kills
+ * the worker, and it is surfaced out of band by `TsRunner.faults()`. Only a
+ * death the handlers cannot see (`process.exit`, out of memory, a native
+ * crash) is still `runner: died`, for the call that was running.
+ *
  * Timer discipline: the call timer measures the head of the queue only (a
  * pipelined call waits for the calls before it, so its clock starts when it
  * becomes the head), the load timer measures the import, and a generation
@@ -27,6 +35,8 @@ export interface TsCall {
   readonly kind: "function" | "constant"
   readonly async: boolean
   readonly args: readonly unknown[]
+  /** This call's budget in place of `TsRunnerOptions.timeoutMs` (measured the same way, from the moment it is the head). */
+  readonly timeoutMs?: number
 }
 
 /** A fact the structured clone erased. `path` is `$` (the returned value),
@@ -60,16 +70,29 @@ export interface TsRunnerOptions {
   readonly loadTimeoutMs?: number
 }
 
+/** A fault the user's module raised that belongs to no call: an unhandled rejection or an uncaught exception
+ * (for example a timer that throws after the call that armed it returned). `afterCall` is the id (0-based, in
+ * the order calls were issued to this runner) of the last call whose reply preceded the fault, -1 if none did;
+ * the fault was raised between that reply and the next one. */
+export interface TsFault {
+  readonly message: string
+  readonly afterCall: number
+}
+
 export interface TsRunner {
   /** One outcome per call, in order. Never rejects, never throws; resolves within loadTimeoutMs + n·timeoutMs. */
   run(calls: readonly TsCall[]): Promise<TsOutcome[]>
   /** Workers replaced after a fault (a timeout, a death). */
   readonly restarts: number
+  /** Faults that belong to no call, in arrival order (bounded: the first 1000). A call's outcome never depends on them.
+   * In `per-call` isolation the worker ends with its call, so a fault raised after the reply is not observable. */
+  faults(): readonly TsFault[]
   /** Pending calls resolve to `runner: died`; a `run` after `close` does the same without starting a worker. */
   close(): void
 }
 
 export const DEFAULT_LOAD_TIMEOUT_MS = 60000
+const MAX_FAULT_LOG = 1000
 
 /** The worker: imports the module once, then runs calls in arrival order. It
  * classifies what only it can see before the structured clone erases it. */
@@ -118,6 +141,16 @@ function errorInfo(e) {
   try { const p = Object.getPrototypeOf(e); ctor = (p && p.constructor && p.constructor.name) || "Error" } catch {}
   return { ctor, name: String(e.name), message: String(e.message) }
 }
+// A fault that belongs to no call is reported in band (D-06 A1): it travels on the same channel as the replies, so its position among them is fixed.
+const MAX_FAULTS = 64
+let faultsSent = 0
+function reportFault(failure) {
+  if (faultsSent >= MAX_FAULTS) return
+  faultsSent += 1
+  try { parentPort.postMessage({ fault: describe(failure).slice(0, 500) }) } catch {}
+}
+process.on("unhandledRejection", reportFault)
+process.on("uncaughtException", reportFault)
 let mod
 let loadError = null
 const queue = []
@@ -155,6 +188,8 @@ async function drain() {
         reply = { id: call.id, runner: "uncloneable", message: "the value cannot be inspected: " + describe(hostile) }
       }
     }
+    // One macrotask before the reply: a rejection raised by this call's synchronous or microtask part is reported (as a fault) before its reply, so the position of the fault among the replies does not depend on thread scheduling.
+    await new Promise((resolve) => setImmediate(resolve))
     try {
       parentPort.postMessage(reply)
     } catch (failure) {
@@ -172,6 +207,7 @@ import(workerData.moduleUrl).then(
 
 interface WorkerReply {
   readonly id?: number
+  readonly fault?: string
   readonly ready?: boolean
   readonly runner?: "load" | "not-callable" | "uncloneable"
   readonly message?: string
@@ -205,6 +241,8 @@ function outcomeOf(reply: WorkerReply): TsOutcome {
 
 class Runner implements TsRunner {
   restarts = 0
+  private readonly faultLog: TsFault[] = []
+  private lastReplied = -1
   private worker: Worker | null = null
   private ready = false
   private generation = 0
@@ -223,6 +261,10 @@ class Runner implements TsRunner {
     this.timeoutMs = options.timeoutMs
     this.loadTimeoutMs = options.loadTimeoutMs ?? DEFAULT_LOAD_TIMEOUT_MS
     this.perCall = options.isolation === "per-call"
+  }
+
+  faults(): readonly TsFault[] {
+    return [...this.faultLog]
   }
 
   /** Run `f` for the worker of generation `gen`; anything it throws is a death of that worker, never an uncaught exception. */
@@ -270,8 +312,14 @@ class Runner implements TsRunner {
           this.armTimer()
           return
         }
+        if (reply.fault !== undefined) {
+          // In band, so ordered with the replies: it belongs to no call and settles none.
+          if (this.faultLog.length < MAX_FAULT_LOG) this.faultLog.push({ message: reply.fault, afterCall: this.lastReplied })
+          return
+        }
         const head = this.queue[0]
         if (head === undefined || head.id !== reply.id) return
+        this.lastReplied = head.id
         this.queue.shift()
         head.done(outcomeOf(reply))
         if (this.perCall) this.recycle()
@@ -324,11 +372,12 @@ class Runner implements TsRunner {
     this.clearTimer()
     if (this.queue.length === 0) return
     const gen = this.generation
+    const budget = this.queue[0]!.call.timeoutMs ?? this.timeoutMs
     this.timer = setTimeout(() => {
       this.guarded(gen, () => {
-        if (gen === this.generation) this.fault({ k: "timeout", ms: this.timeoutMs })
+        if (gen === this.generation) this.fault({ k: "timeout", ms: budget })
       })
-    }, this.timeoutMs)
+    }, budget)
   }
 
   private stop(): void {
@@ -358,6 +407,7 @@ class Runner implements TsRunner {
       return
     }
     const head = this.queue.shift()
+    if (head !== undefined) this.lastReplied = head.id
     this.restarts += 1
     this.stop()
     head?.done(outcome)

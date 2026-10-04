@@ -76,6 +76,14 @@ export function dateResult(): Date { return new Date(0) }
 export function regexpResult(): RegExp { return /a+/g }
 export function nullProto(): unknown { const o = Object.create(null); o.x = 1; return o }
 export function emitUncaught(): number { process.emit("uncaughtException" as never, new Error("fake") as never); return 1 }
+export function leaky(): number { Promise.reject(new Error("rej")); return 9 }
+export function leakyTimer(): number { setTimeout(() => { throw new Error("t") }, 0); return 9 }
+export function leakyIn(ms: number): number { setTimeout(() => { void Promise.reject(new Error("mid")) }, ms); return 1 }
+export async function slow(ms: number): Promise<number> { await new Promise<void>((r) => setTimeout(r, ms)); return ms }
+export function leakyThenNever(): Promise<number> { void Promise.reject(new Error("own")); return new Promise<number>(() => {}) }
+export function leakyThenExit(): number { void Promise.reject(new Error("before exit")); setTimeout(() => process.exit(4), 30); return 1 }
+export function floodRejections(): number { for (let i = 0; i < 200; i += 1) void Promise.reject(new Error("flood " + i)); return 1 }
+export function leakyHostile(): number { void Promise.reject({ toString(): string { throw new Error("no") } }); return 1 }
 export const answer = 42
 export const notCallable = 7
 let calls = 0
@@ -90,6 +98,7 @@ appendFileSync(new URL("./marks-on-load.log", import.meta.url), "loaded\\n")
 export function ping(): number { return 1 }
 `,
   },
+  { name: "rejects-on-load.ts", source: "void Promise.reject(new Error('at load'))\nexport function f(): number { return 1 }\n" },
   { name: "syntax-error.ts", source: "export function f(: number { return 1 }\n" },
   { name: "throws-on-load.ts", source: "throw new Error('top-level')\nexport function f(): number { return 1 }\n" },
   { name: "exits-on-load.ts", source: "process.exit(3)\nexport function f(): number { return 1 }\n" },

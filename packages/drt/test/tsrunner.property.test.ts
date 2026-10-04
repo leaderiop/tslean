@@ -51,7 +51,7 @@ const BEHAVIOURS_TABLE: readonly Behaviour[] = [
   { call: call("countCall"), kinds: ["returned"] },
   { call: call("hang"), kinds: ["timeout"] },
   { call: call("exit"), kinds: ["runner"] },
-  // Exotic rows (review round 1). The late-fault rows (exitLater, lateThrow, lateReject) kill the worker after the call returned, so a later call of a random sequence may legitimately see `died`; they have their own deterministic tests, as have the rows whose cost depends on machine load (deepArray, asyncStack, the huge values).
+  // Exotic rows (review round 1). Rows whose cost depends on machine load (deepArray, asyncStack, the huge values) have their own deterministic tests. exitLater kills the worker with process.exit, a real death (D-06 A1), so it is the one late fault that may legitimately cost a call that is running at that moment: it is tested deterministically.
   { call: call("nameGetterThrows"), kinds: ["runner"] },
   { call: call("messageGetterThrows"), kinds: ["runner"] },
   { call: call("throwProxy"), kinds: ["runner"] },
@@ -73,6 +73,14 @@ const BEHAVIOURS_TABLE: readonly Behaviour[] = [
   { call: call("regexpResult"), kinds: ["returned"] },
   { call: call("nullProto"), kinds: ["returned"] },
   { call: call("emitUncaught"), kinds: ["returned"] },
+  // D-06 A1 (C06.8): a fault that belongs to no call never changes the outcome of any call, the leaky one or its neighbours. The expectation is exact: "returned", not "returned or runner".
+  { call: call("leaky"), kinds: ["returned"] },
+  { call: call("leakyTimer"), kinds: ["returned"] },
+  { call: call("lateReject"), kinds: ["returned"] },
+  { call: call("lateThrow"), kinds: ["returned"] },
+  { call: call("leakyHostile"), kinds: ["returned"] },
+  { call: call("leakyIn", 20), kinds: ["returned"] },
+  { call: { exportName: "slow", kind: "function", async: true, args: [40] }, kinds: ["returned"] },
 ]
 
 describe("openTsRunner: totality", () => {
@@ -82,15 +90,16 @@ describe("openTsRunner: totality", () => {
     proc.on("uncaughtException", onUncaught)
     proc.on("unhandledRejection", onUncaught)
     try {
-      await fc.assert(
+      // Timing is not part of any expectation. A row that must time out never completes, so a short per-call budget (150 ms) is always enough for it; every other call gets a budget (120 s) no loaded machine exhausts, and the load timeout is as generous. Four independent streams of 250 sequences run concurrently to keep the wall time down.
+      const stream = (seed: number): Promise<void> => fc.assert(
         fc.asyncProperty(
           fc.array(fc.nat({ max: BEHAVIOURS_TABLE.length - 1 }), { minLength: 1, maxLength: 4 }),
           fc.constantFrom<"per-call" | "per-module">("per-call", "per-module"),
           async (picks, isolation) => {
             const chosen = picks.map((i) => BEHAVIOURS_TABLE[i]!)
-            const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 150, isolation, loadTimeoutMs: 5000 })
+            const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 120000, isolation, loadTimeoutMs: 120000 })
             try {
-              const outs = await runner.run(chosen.map((b) => b.call))
+              const outs = await runner.run(chosen.map((b) => (b.kinds.includes("timeout") ? { ...b.call, timeoutMs: 150 } : b.call)))
               expect(outs).toHaveLength(chosen.length)
               outs.forEach((out, i) => expect(chosen[i]!.kinds, `call ${i} (${chosen[i]!.call.exportName}) gave ${out.k}`).toContain(out.k))
             } finally {
@@ -98,8 +107,9 @@ describe("openTsRunner: totality", () => {
             }
           },
         ),
-        { numRuns: 1000, seed: 20261004 },
+        { numRuns: 250, seed },
       )
+      await Promise.all([20261004, 20261005, 20261006, 20261007].map(stream))
     } finally {
       proc.off("uncaughtException", onUncaught)
       proc.off("unhandledRejection", onUncaught)

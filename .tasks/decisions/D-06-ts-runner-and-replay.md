@@ -387,3 +387,45 @@ Tasks the RUN epic must contain, in order. Every task keeps `pnpm check` green.
   - The cli adapter is the single mapping and is type-checked.
   - An adapter test covers every `TsOutcome` and `Verdict` variant, with a `satisfies never` exhaustiveness check.
 - **Sequencing.** T-P4-07 and T-PS-17 are claimed and touch `run.ts`, `reify.ts` and the smt tests. RUN-01 cannot be claimed until both are `done`; the RUN task files list them in `depends_on` as external `.plan` ids.
+
+## Amendment A1 (T-RUN-08, 2026-10-05): a fault that belongs to no call
+
+D-06 Decisions 1 to 3 stand unchanged: the outcome union keeps its five tags, `run` is total and ordered. A1 fills the case Decision 2 left silent. Status stays `decided`. It is a clarification plus one additive method on `TsRunner`, so it is not a superseding record (PROTOCOL section 10, D-01): no consumer's `switch` over `TsOutcome` changes.
+
+### Evidence (C06.8)
+`leaky = () => { Promise.reject(new Error("rej")); return 9 }`, batch `[countCall, leaky, countCall, countCall]`, 200 runs each, on the runner as T-RUN-01 left it:
+
+| isolation | correct | wrong |
+|---|---|---|
+| per-module | 0 of 200 | 176 gave `1,9,died,1`; 19 `died,9,died,1`; 4 `died,died,1,2`; 1 `1,died,1,2` |
+| per-call | 169 of 200 | 21 gave `1,died,1,1`; 7 `died,9,1,1`; 3 `died,died,1,1` |
+
+(The T-RUN-01 reviewer saw 59 of 60 and 1 of 60: the rate depends on load and on the isolation. Per-module on this machine lost on every run.) The cause: the worker thread dies on the unhandled rejection, the parent sees it on the `error` event, a different channel from the replies, and `fault()` gives it to whichever call is at the head of the queue by arrival time. The neighbour's finished reply can be in flight and is dropped with the worker. A per-call "started" acknowledgement does not help: the neighbour had started and finished.
+
+### Decision: option C (in-band faults), surfaced as option A's event
+1. **The worker survives a fault with no owner.** `unhandledRejection` and `uncaughtException` handlers inside the worker post `{ fault: <message> }` on the same `message` channel as the replies and the worker keeps running. A rejection or a timer throw changes no state the runner owns, and module state is the user's (per-module isolation already means "calls share state").
+2. **A fault is never a call outcome.** It does not settle the head call, does not become `died`, does not restart the worker. It is appended to `TsRunner.faults(): readonly { message, afterCall }[]`, where `afterCall` is the id of the last call settled before the fault (-1 if none). Because replies and faults share one ordered channel, the position of a fault among the replies is deterministic; the parent never compares an `error` event with a message by arrival time.
+3. **One macrotask before each reply.** The worker yields one `setImmediate` before posting a reply. Node reports a rejection after the microtask queue drains, so a rejection raised by a call (synchronously or in its microtasks) is posted before that call's reply, in both isolations. This is what makes per-call deterministic: the parent recycles the worker at the reply, and without the yield the fault would race the termination. Cost: one macrotask per call.
+4. **What stays `runner: died`:** a death the handlers cannot see, for the call running at that moment: `process.exit` (in a call, at top level, or from a later timer that fires while a call runs), out of memory, a native crash, and the worker being terminated. This is the only exception to the invariant below, and it is the honest one: the call really was running when the worker died. A death with an empty queue stays a silent replacement.
+5. **A call that never settles is a `timeout`, whatever else is going on.** An async call whose promise never resolves while an unrelated timer throws used to be reported `died`; it is now `timeout` (and the exception is a fault). It is the call's own behaviour that decides this outcome.
+6. **Bounds.** The worker posts at most 64 faults, each message at most 500 characters; the parent keeps the first 1000. `run` still resolves within `loadTimeoutMs + n * timeoutMs`; nothing waits for a fault. In `per-call` isolation the worker ends with its call, so a fault raised after the reply (a timer) is not observable; it cannot affect any call and the module state it could have corrupted is discarded.
+
+### Invariant
+For any batch, the outcome of call i depends only on call i's own behaviour (and, under `per-module`, on the state earlier calls left in the module, which is the module's contract), except when the worker dies while call i runs (then `runner: died` for i). A fault with no owner is reported once, out of band, and never as a call outcome.
+
+### Why the other options lose
+- **(B) retry of unstarted calls:** does not repair the measured loss (a completed reply in flight), needs a started acknowledgement per call, and re-running anything risks doubling the user's side effects. Rejected.
+- **(A) with a separate channel (the `error` event) and an ownership proof:** two channels cannot be ordered without a sequence number carried on the reply channel; once the fault itself travels on that channel (C), ownership is decided by position and the separate proof is unnecessary. Rejected as stated, kept as the surfacing (`faults()`).
+- **Attribute the fault to the call that was running (or to the call that created it):** not decidable. An uncaught exception raised while an async call awaits may come from that call, from an earlier call's timer, or from a library; the runner cannot tell. Any attribution would make an innocent call's outcome depend on a neighbour. The faults list names the position (`afterCall`) so a consumer can still correlate.
+
+### Soundness
+A no-owner fault can no longer turn a real result into `died`, so it can neither hide a real divergence behind a harness error nor, in replay, drop a counterexample that the real TypeScript confirms. It cannot fabricate a verdict: it creates no `returned` or `threw` value and no `timeout` the call did not earn. The one change toward a verdict is item 5: a call that never resolves was `died` (DRT `harness`, replay `unconfirmed`) when an unrelated exception was raised during it, and is `timeout` now; DRT's `timeout` against a Lean answer is a divergence (`compare.ts`, `timeout/ok`), which is correct because the call really did not finish; replay treats `timeout` as `failed`, unconfirmed.
+
+### Consumers
+`captureNode` (`runner` to `harness`) and the replay adapter (`runner`/`timeout` to `failed`) need no change: they see fewer `died` outcomes and a new method they may ignore. DRT and replay do not read `faults()` in this change (T-RUN-03 owns what replay reports with it). Test doubles of `TsRunner` need a `faults()` method.
+
+### Per-call budget (added with the property-test fix)
+`TsCall` gains an optional `timeoutMs`: this call's budget in place of `TsRunnerOptions.timeoutMs`, measured the same way (from the moment it is the head). Additive; no consumer changes. It exists so a test (or a consumer that knows a call is cheap) need not tie a short global budget to wall-clock neighbours: the runner property test gives only the rows that must time out (they never complete) a 150 ms budget and everything else 120 s, so its outcomes no longer depend on machine load. Before, a 150 ms global budget plus a 5 s load budget made sequence 759 of seed 20261004 fail at load 30 to 43 in the full gate.
+
+### Property test
+The runner property test gains the leaky behaviours and expects `returned` for them and for every neighbour; the previous "returned or runner" allowance for the late-rejection row is deleted.
