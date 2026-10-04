@@ -3,9 +3,9 @@ id: T-BLT-13
 title: "Bracket indexing `xs[i]` / `s[i]` gets its own semantics (negative, fractional, NaN, out-of-range are `undefined`), no longer `.at()`'s"
 phase: BLT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-BLT-13
+claimed_at: 2026-10-04T21:03Z
 size: M
 priority: critical-path
 depends_on: [T-BLT-10]
