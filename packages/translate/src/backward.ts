@@ -1,6 +1,8 @@
 import type { LocalId, TsirExpr, TsirFunction, TsirStmt } from "@ts-lean/tsir"
+import { idName } from "@ts-lean/tsir"
+import { localName, scopeNames } from "./lean-names.ts"
+import { mangleIdent } from "./names.ts"
 import { withEmissionNames } from "./scoped-names.ts"
-import { leanName, localName } from "./types.ts"
 
 /** Backward-function emission (T-P3-05, spec 007 §4 R-UniqueParam).
  *
@@ -69,7 +71,7 @@ export interface BackwardEmission {
 }
 
 function scalarType(type: { readonly k: string; readonly decl?: string }): string {
-  if (type.k === "ref") return type.decl!.replace(/^t:[^#]*#/, "")
+  if (type.k === "ref") return idName(type.decl!)
   const scalar: Record<string, string> = {
     num: "TsLean.JsNum",
     bigint: "Int",
@@ -87,7 +89,7 @@ function scalarType(type: { readonly k: string; readonly decl?: string }): strin
  * the text after the last `#` of `l:x#2` is `2`, which `l:y#2` shares
  * (reviewer, T-P0-58). */
 function paramName(id: LocalId, fallback: string): string {
-  return leanName(localName(String(id)) || fallback)
+  return mangleIdent(localName(String(id)) || fallback)
 }
 
 function throwUnionDecl(fn: TsirFunction): readonly string[] {
@@ -98,7 +100,7 @@ function throwUnionDecl(fn: TsirFunction): readonly string[] {
 
 function errorTypeName(fn: TsirFunction): string {
   if (fn.throws === null) return "Empty"
-  if (fn.throws.k === "ref") return fn.throws.decl.replace(/^t:[^#]*#/, "")
+  if (fn.throws.k === "ref") return idName(fn.throws.decl)
   return `Thrown_${fn.name.replaceAll(/[^a-zA-Z0-9_]/g, "_")}`
 }
 
@@ -107,7 +109,7 @@ function errorTypeName(fn: TsirFunction): string {
 export function emitBackwardFunction(source: TsirFunction, mutated: readonly LocalId[]): BackwardEmission {
   // Parameters are bound first, so they keep their ids and `mutated` still
   // names them; a shadowing local gets a name apart (T-P0-58).
-  const fn = withEmissionNames(source)
+  const fn = withEmissionNames(source, scopeNames({}).isVocabulary)
   const mutatedSet = new Set(mutated)
   const params = fn.params.map((p) => ({ name: paramName(p.id, p.name), type: scalarType(p.type as { k: string; decl?: string }), id: p.id }))
   const mutatedParams = params.filter((p) => mutatedSet.has(p.id))

@@ -1,11 +1,13 @@
 import type { TsirFunction, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { emitProgram, errorTypeName } from "./funs.ts"
 import type { ProgramEmission } from "./funs.ts"
-import { referencedTypes } from "./program.ts"
-import { currentLeanRoot, moduleNamespace, namespacePrefix } from "./layout.ts"
-import { declName, leanName, leanType } from "./types.ts"
+import { indexProgram, referencedTypes } from "./program.ts"
+import { idModule } from "@ts-lean/tsir"
+import { leanType } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
-import { declLeanName } from "./fresh-names.ts"
+import { mangleIdent } from "./names.ts"
+import { leanNames } from "./lean-names.ts"
+import type { LeanNames } from "./lean-names.ts"
 import { docCommentText, lineCommentText } from "./print.ts"
 
 /* ------------------------------------------------------------------ *
@@ -84,20 +86,19 @@ function leanStr(s: string): string {
   return `${out}"`
 }
 
-/** The module path of a TSIR type/value id (`t:apps/x.ts#N` → `apps/x.ts`). */
-const modulePathOf = (id: string): string => id.slice(id.indexOf(":") + 1, id.indexOf("#"))
-
-/** The oracle namespace of a module: `<Root>.Oracle.<PascalPath>`
- * (`TsLeanCorpus.Oracle.<PascalPath>` by default). */
-export const oracleNamespace = (modulePath: string): string => `${currentLeanRoot()}.Oracle.${moduleNamespace(modulePath)}`
-
-/** The Lean module that holds a module's oracle: `<Root>.<PascalPath>.Oracle`. */
-export const oracleModule = (modulePath: string): string => `${namespacePrefix(modulePath)}.Oracle`
+/** The module path of a TSIR type id (`t:apps/x.ts#N` → `apps/x.ts`). */
+const ownerPath = (id: string): string => {
+  const path = idModule(id)
+  if (path === undefined) throw new Error(`ts-lean internal error: ${id} is not a declaration id`)
+  return path
+}
 
 /** Every declaration of the program, by id (cross-module references). */
 type ProgramDecls = ReadonlyMap<string, TsirTypeDecl>
 
 interface CodecContext {
+  /** The names every Lean spelling of the oracle comes from. */
+  readonly names: LeanNames
   readonly module: TsirModule
   readonly decls: ProgramDecls
   /** Aliases being expanded (an alias cycle through containers only is refused). */
@@ -107,19 +108,20 @@ interface CodecContext {
 }
 
 /** The fully qualified Lean name of a type declaration. */
-function qualifiedDecl(decl: TsirTypeDecl): string {
-  return `${namespacePrefix(modulePathOf(decl.id))}.${declName(decl.id, decl.k)}`
+function qualifiedDecl(decl: TsirTypeDecl, names: LeanNames): string {
+  return names.ref(decl.id, decl.k)
 }
 
 /** Lean type text of a TSIR type, every declaration name qualified. */
-function qualifiedType(type: TsirType, decls: ProgramDecls): string {
+function qualifiedType(type: TsirType, decls: ProgramDecls, names: LeanNames): string {
   return leanType(type, {
     decls,
+    names,
     err: "TsLean.TslValue",
     refLean: (id) => {
       const decl = decls.get(id)
       if (decl === undefined) throw new Refused(`type ${id} has no declaration`)
-      return qualifiedDecl(decl)
+      return qualifiedDecl(decl, names)
     },
   })
 }
@@ -127,8 +129,8 @@ function qualifiedType(type: TsirType, decls: ProgramDecls): string {
 /** The codec name of a record/union declaration, qualified by its module's
  * oracle namespace — also inside that namespace, like every reference the
  * translator emits (T-P2-55). */
-function codecName(decl: TsirTypeDecl, dir: "enc" | "dec"): string {
-  return `${oracleNamespace(modulePathOf(decl.id))}.${dir}_${declName(decl.id, decl.k)}`
+function codecName(decl: TsirTypeDecl, dir: "enc" | "dec", names: LeanNames): string {
+  return `${names.oracleNamespace(ownerPath(decl.id))}.${dir}_${names.site(decl.id, decl.k)}`
 }
 
 const O = "TsLean.Oracle"
@@ -216,7 +218,7 @@ function codec(type: TsirType, ctx: CodecContext): { readonly enc: string; reado
         case "union": {
           const why = ctx.refused.get(decl.id)
           if (why !== undefined) throw new Refused(`type ${decl.name} has no codec: ${why}`)
-          return { enc: codecName(decl, "enc"), dec: codecName(decl, "dec") }
+          return { enc: codecName(decl, "enc", ctx.names), dec: codecName(decl, "dec", ctx.names) }
         }
         case "enum":
           return { enc: `${O}.encStr`, dec: `(${O}.decEnum [${decl.members.map(leanStr).join(", ")}])` }
@@ -237,7 +239,7 @@ function codec(type: TsirType, ctx: CodecContext): { readonly enc: string; reado
 /** A tuple is an array on the JS side and a nested product in Lean. */
 function tupleCodec(type: Extract<TsirType, { k: "tuple" }>, ctx: CodecContext): { readonly enc: string; readonly dec: string } {
   const n = type.elems.length
-  const lean = qualifiedType(type, ctx.decls)
+  const lean = qualifiedType(type, ctx.decls, ctx.names)
   if (n === 0) {
     return {
       enc: `(fun (_ : Unit) => TsLean.TslValue.arr [])`,
@@ -257,9 +259,9 @@ function tupleCodec(type: Extract<TsirType, { k: "tuple" }>, ctx: CodecContext):
 /** The codec definitions of one record or union declaration (throws
  * `Refused` when a field or variant has no codec). */
 function declCodec(decl: Extract<TsirTypeDecl, { k: "record" | "union" }>, ctx: CodecContext): readonly string[] {
-  const lean = qualifiedDecl(decl)
-  const enc = `enc_${declName(decl.id, decl.k)}`
-  const dec = `dec_${declName(decl.id, decl.k)}`
+  const lean = qualifiedDecl(decl, ctx.names)
+  const enc = `enc_${ctx.names.site(decl.id, decl.k)}`
+  const dec = `dec_${ctx.names.site(decl.id, decl.k)}`
   if (decl.k === "record") {
     const fields = decl.fields.map((f, i) => {
       // `name?: T` and `name?: T | undefined` are both one `Option T` field
@@ -269,7 +271,7 @@ function declCodec(decl: Extract<TsirTypeDecl, { k: "record" | "union" }>, ctx: 
         if (f.type.none !== "undef") throw new Refused(`field ${f.name} is an option whose none is ${f.type.none}`)
         carried = f.type.some
       }
-      return { f, c: codec(carried, ctx), local: `f${i}`, name: leanStr(f.name), proj: leanName(f.name) }
+      return { f, c: codec(carried, ctx), local: `f${i}`, name: leanStr(f.name), proj: mangleIdent(f.name) }
     })
     const encParts = fields.map(({ f, c, name, proj }) =>
       f.optional ? `${O}.optEnc ${name} ${c.enc} x.${proj}` : `[(${name}, ${c.enc} x.${proj})]`)
@@ -289,7 +291,7 @@ function declCodec(decl: Extract<TsirTypeDecl, { k: "record" | "union" }>, ctx: 
     if (record === undefined) throw new Refused(`variant ${v.tag} of ${decl.name} has no record declaration`)
     const why = ctx.refused.get(record.id)
     if (why !== undefined) throw new Refused(`variant ${v.tag} of ${decl.name} has no codec: ${why}`)
-    return { tag: leanStr(v.tag), ctor: leanName(v.tag), enc: codecName(record, "enc"), dec: codecName(record, "dec") }
+    return { tag: leanStr(v.tag), ctor: mangleIdent(v.tag), enc: codecName(record, "enc", ctx.names), dec: codecName(record, "dec", ctx.names) }
   })
   return [
     `  /-- \`${docCommentText(decl.name)}\` → \`{variant: [tag, rec]}\` (§4; the tag is the constructor). -/`,
@@ -310,7 +312,7 @@ const hasCodec = (d: TsirTypeDecl): d is CodecDecl => d.k === "record" || d.k ==
  * why: a field or variant with no tsl-value/0 encoding, closed over the
  * declarations that mention a refused one (a fixpoint, so a reference to a
  * refused declaration in another module is refused too). */
-export function refusedDeclarations(modules: readonly TsirModule[]): ReadonlyMap<string, string> {
+export function refusedDeclarations(modules: readonly TsirModule[], names: LeanNames): ReadonlyMap<string, string> {
   const decls = programDecls(modules)
   const refused = new Map<string, string>()
   for (let changed = true; changed; ) {
@@ -319,7 +321,7 @@ export function refusedDeclarations(modules: readonly TsirModule[]): ReadonlyMap
       for (const decl of mod.types) {
         if (!hasCodec(decl) || refused.has(decl.id)) continue
         try {
-          declCodec(decl, { module: mod, decls, aliases: [], refused })
+          declCodec(decl, { names, module: mod, decls, aliases: [], refused })
         } catch (error) {
           if (!(error instanceof Refused)) throw error
           refused.set(decl.id, error.message)
@@ -356,7 +358,7 @@ function programDecls(modules: readonly TsirModule[]): ProgramDecls {
 /** The thrown type an oracle reports, from the emitter's error type. */
 function thrownOf(fn: TsirFunction, mod: TsirModule, throwers: ReadonlySet<string>, view: ProgramEmission): TsirType | "opaque" | null {
   const decls: TypeDecls = new Map(mod.types.map((d) => [d.id as string, d]))
-  const err = errorTypeName(fn, decls, throwers, view.index.facts.types)
+  const err = errorTypeName(fn, decls, throwers, view.index.facts.types, view.lean)
   if (err === null) return null
   if (err === "TsLean.TslValue") return "opaque"
   return fn.throws
@@ -369,7 +371,6 @@ interface RenderedEntry {
 }
 
 function renderEntries(mod: TsirModule, ctx: CodecContext, view: ProgramEmission): readonly RenderedEntry[] {
-  const prefix = namespacePrefix(mod.path)
   const out: RenderedEntry[] = []
   const items = [
     ...mod.functions.map((fn) => ({ kind: "function" as const, id: fn.id as string, fn })),
@@ -397,7 +398,7 @@ function renderEntries(mod: TsirModule, ctx: CodecContext, view: ProgramEmission
           lines: [
             `/-- \`${docCommentText(item.id)}\` (a module constant). -/`,
             `def ${name} : ${O}.Entry`,
-            `  | [] => .ok (${r.enc} ${prefix}.${declLeanName(c.name)})`,
+            `  | [] => .ok (${r.enc} ${ctx.names.ref(c.id as string)})`,
             `  | args => ${O}.arity 0 args`,
           ],
         })
@@ -419,7 +420,7 @@ function renderEntries(mod: TsirModule, ctx: CodecContext, view: ProgramEmission
       const result = codec(fn.result, ctx)
       const encErr = thrown === null ? `${O}.encEmpty` : thrown === "opaque" ? `${O}.encRaw` : codec(thrown, ctx).enc
       const args = params.map((_, i) => `a${i}`)
-      const call = `${prefix}.${declLeanName(fn.name)}${thrown === null ? " (ε := Empty)" : ""}${params.map((_, i) => ` x${i}`).join("")}`
+      const call = `${ctx.names.ref(fn.id as string)}${thrown === null ? " (ε := Empty)" : ""}${params.map((_, i) => ` x${i}`).join("")}`
       out.push({
         entry: base,
         lines: [
@@ -459,21 +460,22 @@ function foreignCodecOwners(type: TsirType, ctx: CodecContext, out: Set<string>,
     if (decl === undefined || seen.has(id)) continue
     seen.add(id)
     if (decl.k === "alias") foreignCodecOwners(decl.target, ctx, out, seen)
-    else if (hasCodec(decl) && modulePathOf(id) !== ctx.module.path) out.add(modulePathOf(id))
+    else if (hasCodec(decl) && ownerPath(id) !== ctx.module.path) out.add(ownerPath(id))
   }
 }
 
 /** The Lean decoder term (`TsLean.Oracle.Dec α`) the oracle of `mod` uses for
  * an argument of `type`: exposed so the decoders can be compared with
  * `ValueCodec.inhabits` (T-P4-11) without generating a whole module. */
-export function argumentDecoder(type: TsirType, mod: TsirModule, modules: readonly TsirModule[]): string {
-  return codec(type, { module: mod, decls: programDecls(modules), aliases: [], refused: refusedDeclarations(modules) }).dec
+export function argumentDecoder(type: TsirType, mod: TsirModule, modules: readonly TsirModule[], root: string): string {
+  const names = leanNames(indexProgram(modules), root)
+  return codec(type, { names, module: mod, decls: programDecls(modules), aliases: [], refused: refusedDeclarations(modules, names) }).dec
 }
 
 /** The oracle of one module: its codecs and dispatch entries. */
 function renderModule(mod: TsirModule, modules: readonly TsirModule[], refused: ReadonlyMap<string, string>, view: ProgramEmission): ModuleOracle {
-  const ctx: CodecContext = { module: mod, decls: programDecls(modules), aliases: [], refused }
-  const ns = oracleNamespace(mod.path)
+  const ctx: CodecContext = { names: view.lean, module: mod, decls: programDecls(modules), aliases: [], refused }
+  const ns = view.lean.oracleNamespace(mod.path)
   const codecs = declCodecLines(mod, ctx)
   const entries = renderEntries(mod, ctx, view)
   const foreign = new Set<string>()
@@ -489,8 +491,8 @@ function renderModule(mod: TsirModule, modules: readonly TsirModule[], refused: 
   }
   const imports = [
     "import TsLean.Oracle",
-    `import ${namespacePrefix(mod.path)}`,
-    ...[...foreign].sort().map((m) => `import ${oracleModule(m)}`),
+    `import ${view.lean.module(mod.path).lean}`,
+    ...[...foreign].sort().map((m) => `import ${view.lean.oracleModule(m)}`),
   ]
   const body = [
     `/-! DRT oracle for \`${mod.path}\` (T-P4-02, EL-COMP-009 §7). Generated by`,
@@ -509,12 +511,12 @@ function renderModule(mod: TsirModule, modules: readonly TsirModule[], refused: 
     "",
     `end ${ns}`,
   ].join("\n")
-  return { module: oracleModule(mod.path), imports, body, entries: entries.map((e) => e.entry), foreign: [...foreign].sort() }
+  return { module: view.lean.oracleModule(mod.path), imports, body, entries: entries.map((e) => e.entry), foreign: [...foreign].sort() }
 }
 
 /** The `tsl-oracle` root: every module table, the lookup and `main`. */
-export function renderOracleRoot(oracles: readonly ModuleOracle[], modulePaths: readonly string[]): { readonly imports: readonly string[]; readonly body: string } {
-  const tables = modulePaths.map((p) => `${oracleNamespace(p)}.table`)
+export function renderOracleRoot(oracles: readonly ModuleOracle[], modulePaths: readonly string[], names: LeanNames): { readonly imports: readonly string[]; readonly body: string } {
+  const tables = modulePaths.map((p) => `${names.oracleNamespace(p)}.table`)
   return {
     imports: ["import TsLean.Oracle", ...oracles.map((o) => `import ${o.module}`)],
     body: [
@@ -522,7 +524,7 @@ export function renderOracleRoot(oracles: readonly ModuleOracle[], modulePaths: 
       "`{\"fn\": \"v:<module>#<name>\", \"args\": [tsl-value, …]}` lines on stdin with one",
       "outcome line each on stdout. Generated by `scripts/gen-corpus-lean.mjs`; do not edit. -/",
       "",
-      `namespace ${currentLeanRoot()}.Oracle`,
+      `namespace ${names.oracleRoot}`,
       "",
       "/-- Every module's dispatch table. -/",
       `def table : List (String × TsLean.Oracle.Entry) :=${tables.length === 0 ? " []" : ""}`,
@@ -531,10 +533,10 @@ export function renderOracleRoot(oracles: readonly ModuleOracle[], modulePaths: 
       "/-- The entry for a TSIR declaration id. -/",
       "def lookup (fn : String) : Option TsLean.Oracle.Entry := table.lookup fn",
       "",
-      `end ${currentLeanRoot()}.Oracle`,
+      `end ${names.oracleRoot}`,
       "",
       "/-- Serve oracle requests until end of input. -/",
-      `def main : IO Unit := TsLean.Oracle.serve ${currentLeanRoot()}.Oracle.lookup`,
+      `def main : IO Unit := TsLean.Oracle.serve ${names.oracleRoot}.lookup`,
     ].join("\n"),
   }
 }
@@ -544,8 +546,9 @@ export function renderOracleRoot(oracles: readonly ModuleOracle[], modulePaths: 
  * @deprecated transitional (T-REF-01): the program is indexed, emitted and
  * linked for this one call; `translateModules(modules).oracle` renders every
  * module from one emission. Deleted by T-OUT-02. */
-export function renderModuleOracle(mod: TsirModule, modules: readonly TsirModule[], refused: ReadonlyMap<string, string> = refusedDeclarations(modules)): ModuleOracle {
-  return renderModule(mod, modules, refused, emitProgram(modules))
+export function renderModuleOracle(mod: TsirModule, modules: readonly TsirModule[], root: string, refused?: ReadonlyMap<string, string>): ModuleOracle {
+  const view = emitProgram(modules, root)
+  return renderModule(mod, modules, refused ?? refusedDeclarations(modules, view.lean), view)
 }
 
 /** The oracle Lean files of a translated program, keyed by their path
@@ -565,7 +568,7 @@ export function renderProgramOracle(view: ProgramEmission): ProgramOracle {
   const files: Record<string, string> = {}
   const oracles: ModuleOracle[] = []
   const paths: string[] = []
-  const refused = refusedDeclarations(ordered)
+  const refused = refusedDeclarations(ordered, view.lean)
   // A module gets an oracle when it has something to dispatch, or when
   // another oracle imports its record/union codecs (closed transitively).
   const byPath = new Map(ordered.map((m) => [m.path as string, m]))
@@ -583,10 +586,10 @@ export function renderProgramOracle(view: ProgramEmission): ProgramOracle {
     if (oracle === undefined) continue
     oracles.push(oracle)
     paths.push(mod.path)
-    const rel = `${moduleNamespace(mod.path).split(".").join("/")}/Oracle.lean`
+    const rel = view.lean.oracleFile(mod.path)
     files[rel] = `${oracle.imports.join("\n")}\n\n${oracle.body}\n`
   }
-  const root = renderOracleRoot(oracles, paths)
+  const root = renderOracleRoot(oracles, paths, view.lean)
   files["Oracle.lean"] = `${root.imports.join("\n")}\n\n${root.body}\n`
   return { files, table: oracles.flatMap((o) => o.entries) }
 }
@@ -596,14 +599,14 @@ export function renderProgramOracle(view: ProgramEmission): ProgramOracle {
  * @deprecated transitional (T-REF-01): `translateModules(modules).oracle` is
  * the same files from the translation's own emission; this indexes, emits and
  * links the program for the call. Deleted by T-OUT-02. */
-export function oracleFiles(modules: readonly TsirModule[]): ProgramOracle {
-  return renderProgramOracle(emitProgram(modules))
+export function oracleFiles(modules: readonly TsirModule[], root: string): ProgramOracle {
+  return renderProgramOracle(emitProgram(modules, root))
 }
 
 /** The DRT dispatch table of a program (every function and constant, with
  * the reason when it has no oracle).
  *
  * @deprecated transitional (T-REF-01): deleted by T-OUT-02. */
-export function oracleTable(modules: readonly TsirModule[]): readonly OracleEntry[] {
-  return oracleFiles(modules).table
+export function oracleTable(modules: readonly TsirModule[], root: string): readonly OracleEntry[] {
+  return oracleFiles(modules, root).table
 }

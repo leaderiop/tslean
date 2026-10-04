@@ -31,7 +31,8 @@ import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { leanCorpusFiles, readTsirGoldens } from "../packages/cli/src/corpus.ts"
 
-const CORPUS_DIR = "lean/TsLeanCorpus"
+const CORPUS_ROOT = "TsLeanCorpus"
+const CORPUS_DIR = `lean/${CORPUS_ROOT}`
 const GOLDEN_DIR = "fixtures/golden/tsir"
 
 /** Translate the golden modules (one Lean file per app module — lake maps a
@@ -47,7 +48,7 @@ export function buildCorpus({ reverse = false } = {}) {
   } catch (e) {
     throw new Error(`gen-corpus-lean: ${e instanceof Error ? e.message : String(e)}`)
   }
-  const generated = leanCorpusFiles(golden.manifest, golden.modules, { reverse })
+  const generated = leanCorpusFiles(golden.manifest, golden.modules, { reverse, root: CORPUS_ROOT })
   const files = {}
   for (const [rel, content] of Object.entries(generated)) {
     files[rel === "TsLeanCorpus.lean" ? rel : rel.slice("TsLeanCorpus/".length)] = content

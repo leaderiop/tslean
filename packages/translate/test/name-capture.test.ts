@@ -7,7 +7,7 @@ import { decodeTsirProgram } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
 import { emitTypeDecls } from "../src/emit.ts"
 import { emitFunctions, errorTypeName, throwingFunctions } from "../src/funs.ts"
-import { EMITTER_VOCABULARY, declLeanName, declarationNames, isEmitterVocabulary, reservingFresh, sourceLeanNames } from "../src/fresh-names.ts"
+import { DEFAULT_LEAN_ROOT, EMITTER_VOCABULARY, declLeanName, declarationNames, isEmitterVocabulary, reservingFresh, sourceLeanNames } from "../src/lean-names.ts"
 import { namespacePrefix } from "../src/layout.ts"
 import { withEmissionNames } from "../src/scoped-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
@@ -266,19 +266,19 @@ function checkModule(mod: TsirModule, problems: string[], label: string): Checke
   // members are indented; each `def` starts one).
   const chunks = text.split(/\n(?=\s*def )/)
   const typeNames = new Set(emitTypeDecls(mod, decls).join("\n").match(/(?<=^|\n)\s*(?:structure|abbrev|inductive|opaque|def) ([^\s]+)/g)?.map((m) => m.trim().split(/\s+/)[1]!.split(".")[0]!) ?? [])
-  const moduleNames = declarationNames(null, mod)
+  const moduleNames = declarationNames(null, mod, DEFAULT_LEAN_ROOT)
   for (const chunk of chunks) {
     const head = /^\s*def ([^\s]+)/.exec(chunk)
     if (head === null) continue
     const name = head[1]!
-    const fn = mod.functions.find((f) => declLeanName(f.name) === name)
-    const constant = mod.constants.find((c) => declLeanName(c.name) === name)
-    const source = fn !== undefined ? sourceLeanNames(withEmissionNames(fn)) : constant !== undefined ? sourceLeanNames(constant.value) : new Set<string>()
+    const fn = mod.functions.find((f) => declLeanName(f.name, DEFAULT_LEAN_ROOT) === name)
+    const constant = mod.constants.find((c) => declLeanName(c.name, DEFAULT_LEAN_ROOT) === name)
+    const source = fn !== undefined ? sourceLeanNames(withEmissionNames(fn, (n) => isEmitterVocabulary(n, DEFAULT_LEAN_ROOT)), DEFAULT_LEAN_ROOT) : constant !== undefined ? sourceLeanNames(constant.value, DEFAULT_LEAN_ROOT) : new Set<string>()
     // Every LOCAL name the renaming kept: never vocabulary.
-    const renamed = fn !== undefined ? withEmissionNames(fn) : constant?.value
+    const renamed = fn !== undefined ? withEmissionNames(fn, (n) => isEmitterVocabulary(n, DEFAULT_LEAN_ROOT)) : constant?.value
     for (const id of JSON.stringify(renamed ?? null).match(/"l:[^"]*"/g) ?? []) {
       const local = id.slice(3, -1)
-      if (isEmitterVocabulary(local)) problems.push(`${label} ${name}: local \`${local}\` is emitter vocabulary`)
+      if (isEmitterVocabulary(local, DEFAULT_LEAN_ROOT)) problems.push(`${label} ${name}: local \`${local}\` is emitter vocabulary`)
     }
     const invented = generated.get(fn !== undefined ? `f:${fn.name}` : `c:${constant?.name ?? ""}`) ?? new Set<string>()
     for (const g of invented) {
@@ -338,7 +338,7 @@ describe("validator: invented names never meet source names (T-P2-40)", () => {
   it("the supply skips a name of the declaration, every name a declaration name extends, and the vocabulary", () => {
     const supply = (reserved: readonly string[]): ((b: string) => string) => {
       let counter = 0
-      return reservingFresh((b) => `${b}_${++counter}`, new Set(reserved))
+      return reservingFresh((b) => `${b}_${++counter}`, new Set(reserved), DEFAULT_LEAN_ROOT)
     }
     expect(supply(["add_1"])("add")).toBe("add_2")
     // `loop_1_st` names nothing invented, but `loop_1` would derive it.

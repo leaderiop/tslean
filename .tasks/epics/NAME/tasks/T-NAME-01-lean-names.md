@@ -3,7 +3,7 @@ id: T-NAME-01
 title: "LeanNames: one owner of every Lean spelling, no global root, and the id grammar in @ts-lean/tsir"
 phase: NAME
 lane: translate
-status: claimed
+status: in-progress
 owner: claude-impl-name01
 claimed_at: 2026-10-04T13:03Z
 size: L

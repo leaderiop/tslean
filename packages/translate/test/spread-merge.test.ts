@@ -7,6 +7,7 @@ import { emitTypeDecls } from "../src/emit.ts"
 import { collectShapes, renderShapesFile } from "../src/shapes.ts"
 import { emitExpr } from "../src/expr.ts"
 import { print } from "../src/print.ts"
+import { scopeNames } from "../src/lean-names.ts"
 
 /** `spreadMerge` (CCR-EL-142): several sources, later wins per key, an optional
  * key of a spread source falls through when absent, an explicit property
@@ -119,7 +120,7 @@ describe("spreadMerge emission (T-P0-25, CCR-EL-142)", () => {
     const defs = CASES.map(([, expr], i) => `def case${i} : TsLeanCorpus.Input.Record_R := ${emit(expr)}`)
     const guards = CASES.map(([name, , expected], i) => `#guard case${i} == ${expected} -- ${name}`)
     // Every record is an abbrev of a canonical shape (T-P2-09-F4): declare them inline.
-    const shapes = renderShapesFile(collectShapes([m])).split("\n").filter((l) => !l.startsWith("import ")).join("\n")
+    const shapes = renderShapesFile(collectShapes([m], scopeNames({})), scopeNames({})).split("\n").filter((l) => !l.startsWith("import ")).join("\n")
     const lean = `import TsLean\nimport TsLean.Value\nopen TsLean\n${shapes}\nnamespace TsLeanCorpus.Input\n${lines.join("\n")}\nend TsLeanCorpus.Input\n\n${defs.join("\n")}\n\n${guards.join("\n")}\n`
     const dir = mkdtempSync(join(tmpdir(), "spread-merge-"))
     const file = join(dir, "SpreadMergeProbe.lean")

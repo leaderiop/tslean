@@ -6,7 +6,7 @@ import { extractProgram } from "../../front/src/extract.ts"
 import { errorTypeName, throwingFunctions } from "../src/funs.ts"
 import { namespacePrefix } from "../src/layout.ts"
 import { isWellFormedUtf16, jsStringTerm } from "../src/print.ts"
-import { declName } from "../src/types.ts"
+import { declName } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P2-48: the checker API reports a lone surrogate in a literal type's value

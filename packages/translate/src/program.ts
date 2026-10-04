@@ -2,7 +2,7 @@ import type { TsirConst, TsirFunction, TsirModule, TsirType, TsirTypeDecl } from
 import type { ProgramFacts } from "./expr.ts"
 import type { TypeDecls } from "./types.ts"
 import type { TranslatorCode } from "./refusal.ts"
-import { moduleOfId } from "./types.ts"
+import { idModule, idName } from "@ts-lean/tsir"
 
 /** The program reference graph (T-REF-01, D-05 Decision 3).
  *
@@ -173,7 +173,7 @@ function walkIds(value: unknown, modulePath: string, visit: (id: string, edge: E
 
 /** Every id string (`v:`, `t:`, `l:`, `x:`) under `value`: the names a
  * declaration spells, which the fresh-name supply keeps clear of
- * (`fresh-names.ts` maps them to Lean spellings). Not the same question as
+ * (`lean-names.ts` maps them to Lean spellings). Not the same question as
  * {@link ProgramIndex.references}, which is module-level declarations only. */
 export function mentionedIds(value: unknown, out: Set<string> = new Set()): Set<string> {
   if (typeof value === "string") {
@@ -253,9 +253,9 @@ function importCycles(nodes: readonly string[], edges: ReadonlyMap<string, Reado
 /** A declaration id as a diagnostic names it: `name` in its own module,
  * `name of <module>` otherwise. */
 const displayDecl = (id: string, from: string): string => {
-  const path = moduleOfId(id)
-  const name = id.slice(id.indexOf("#") + 1)
-  return path === null || path === from ? name : `${name} of ${path}`
+  const path = idModule(id)
+  const name = idName(id)
+  return path === undefined || path === from ? name : `${name} of ${path}`
 }
 
 /* ------------------------------------------------------------------ *
@@ -386,8 +386,8 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
 function owners(path: string, ids: Iterable<string>): string[] {
   const found = new Set<string>()
   for (const id of ids) {
-    const owner = moduleOfId(id)
-    if (owner !== null && owner !== path) found.add(owner)
+    const owner = idModule(id)
+    if (owner !== undefined && owner !== path) found.add(owner)
   }
   return [...found].sort()
 }
@@ -419,8 +419,8 @@ function linkProgram(
     const out = new Set<string>()
     for (const t of m.types) {
       for (const r of references(t.id as string)) {
-        const path = moduleOfId(r.target)
-        if (path !== null && path !== m.path) out.add(path)
+        const path = idModule(r.target)
+        if (path !== undefined && path !== m.path) out.add(path)
       }
     }
     typeEdges.set(m.path, out)
@@ -466,8 +466,8 @@ function linkProgram(
       const from = owner.get(id)!
       if (refusals.has(id) || !members.has(from)) continue
       const across = mentions.get(id)!.filter((u) => {
-        const path = moduleOfId(u)
-        return path !== null && path !== from && members.has(path)
+        const path = idModule(u)
+        return path !== undefined && path !== from && members.has(path)
       })
       if (across.length > 0) refusals.set(id, { code: "TSL-E511", detail: `mentions ${displayDecl(across[0]!, from)}: ${described}`, because: across[0]! })
     }

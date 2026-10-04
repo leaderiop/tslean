@@ -1,15 +1,18 @@
 import type { LeanDoc } from "./leandoc.ts"
 import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.ts"
 import { jsStringTerm, leanStringLiteral, print } from "./print.ts"
-import { externalSignature, externalNamespace } from "./externals.ts"
+import { externalSignature } from "./externals.ts"
 import { emitStmts, unreachableEnd } from "./stmt.ts"
-import { isNilType, isOptionType, leanName, leanType, localName, moduleOfId } from "./types.ts"
+import { isNilType, isOptionType, leanType } from "./types.ts"
+import { localName, scopeNames } from "./lean-names.ts"
+import type { LeanNames } from "./lean-names.ts"
+import { mangleIdent } from "./names.ts"
 import type { TypeDecls } from "./types.ts"
 import { asFnName, ctorName, tagFnName, unionOf, variantOf } from "./unions.ts"
 import { shapeOfRecord } from "./shapes.ts"
 import { assertNever, refuse } from "./refusal.ts"
 import { assignedOuterLocals } from "./loops.ts"
-import { valueRef } from "./fresh-names.ts"
+import { idModule } from "@ts-lean/tsir"
 import type { ObjectSource, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
@@ -233,7 +236,7 @@ export interface Emission {
 
 export interface EmitContext {
   /** A name no other `fresh` result shares; inside a declaration it also
-   * avoids every name of the declaration (`fresh-names.ts`, T-P2-40). */
+   * avoids every name of the declaration (`lean-names.ts`, T-P2-40). */
   fresh: (base: string) => string
   /** Records the names each declaration's supply hands out, by `f:<name>` /
    * `c:<name>` (the name-capture validator); absent in production. */
@@ -268,7 +271,17 @@ export interface EmitContext {
   /** What the module can see of the rest of the program (T-P2-55): absent
    * when a module is emitted on its own. */
   readonly program?: ProgramFacts
+  /** The names of the translation (`lean-names.ts`): the one speller of every
+   * qualified reference, and the owner of a declaration's fresh supply.
+   * Production entry points always set it. A hand-built test context without
+   * it gets the names of the default root through {@link scopeNames}. */
+  readonly lean?: LeanNames
 }
+
+/** The names `ctx` emits under: its own, or the default root's for a hand-built context.
+ * @deprecated transitional (T-NAME-01): a context always carries `lean` once
+ * `DeclarationScope` (T-OUT-01) replaces `EmitContext`. */
+const namesOf = (ctx: EmitContext): LeanNames => scopeNames(ctx)
 
 /** The program-wide facts a module's emission consults for its references to
  * other modules' declarations (`program.ts` `ProgramIndex.facts`, T-P2-55, T-REF-01). */
@@ -284,7 +297,7 @@ export interface ProgramFacts {
 }
 
 /** Lean type text under the enclosing function's error type. */
-export const tyOf = (type: TsirType, ctx: EmitContext): string => leanType(type, { decls: ctx.decls, program: ctx.program?.types, err: ctx.errName ?? "ε" })
+export const tyOf = (type: TsirType, ctx: EmitContext): string => leanType(type, { decls: ctx.decls, program: ctx.program?.types, names: namesOf(ctx), err: ctx.errName ?? "ε" })
 
 const pure = (doc: LeanDoc): Emission => ({ bindings: [], doc })
 const render = (doc: LeanDoc): string => print(doc)
@@ -385,14 +398,14 @@ function coerceValue(term: string, from: TsirType, to: TsirType, ctx: EmitContex
   const union = unionOf(to, decls)
   const variant = variantOf(from, decls)
   if (union !== undefined && variant !== undefined && variant.union.id === union.id) {
-    return `(${ctorName(union, variant.tag)} ${term})`
+    return `(${ctorName(namesOf(ctx), union, variant.tag)} ${term})`
   }
   if (from.k === "ref" && to.k === "ref" && from.decl !== to.decl) {
     const source = recordDecl(from, ctx)
     const target = recordDecl(to, ctx)
     if (source !== undefined && target !== undefined) {
-      const fromShape = shapeOfRecord(source, decls ?? new Map())
-      const toShape = shapeOfRecord(target, decls ?? new Map())
+      const fromShape = shapeOfRecord(source, decls ?? new Map(), namesOf(ctx))
+      const toShape = shapeOfRecord(target, decls ?? new Map(), namesOf(ctx))
       if (fromShape !== undefined && toShape !== undefined && fromShape.name === toShape.name) return undefined
       const parts: string[] = []
       for (const slot of target.fields) {
@@ -462,12 +475,12 @@ function narrow(id: string, useType: TsirType, ctx: EmitContext): Emission | nul
   const variant = declared === undefined ? undefined : variantOf(useType, ctx.decls)
   const declaredUnion = declared === undefined ? undefined : unionOf(declared, ctx.decls)
   if (variant !== undefined && declaredUnion !== undefined && variant.union.id === declaredUnion.id) {
-    const bound = bindMonadic(`${name}_${variant.tag}`, `(${asFnName(declaredUnion, variant.tag)} ${valueRef(id)}).getDM (${NARROW_FAIL})`, ctx)
+    const bound = bindMonadic(`${name}_${variant.tag}`, `(${asFnName(namesOf(ctx), declaredUnion, variant.tag)} ${namesOf(ctx).ref(id)}).getDM (${NARROW_FAIL})`, ctx)
     return { bindings: [bound.binding], doc: ident(bound.name) }
   }
   if (declared === undefined || !isOptionType(declared)) return null
   if (isOptionType(useType) || isNilType(useType)) return null
-  const bound = bindMonadic(`${name}_some`, `${valueRef(id)}.getDM (${NARROW_FAIL})`, ctx)
+  const bound = bindMonadic(`${name}_some`, `${namesOf(ctx).ref(id)}.getDM (${NARROW_FAIL})`, ctx)
   return { bindings: [bound.binding], doc: ident(bound.name) }
 }
 
@@ -507,9 +520,9 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       // every other function of no parameter is (T-P2-38).
       const ref = String(expr.ref)
       if (expr.type.k === "fn" && expr.type.params.length === 0 && moduleFunctionSig(ref, ctx)?.params.length === 0) {
-        return pure(raw(`(fun () => ${valueRef(ref)})`))
+        return pure(raw(`(fun () => ${namesOf(ctx).ref(ref)})`))
       }
-      return narrow(ref, expr.type, ctx) ?? pure(raw(valueRef(ref)))
+      return narrow(ref, expr.type, ctx) ?? pure(raw(namesOf(ctx).ref(ref)))
     }
     case "num": {
       const fn = NUM_OP_TABLE[expr.op]
@@ -549,7 +562,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       // the Lean option itself instead of unwrapping it first.
       const rawSide = (side: TsirExpr): Emission =>
         side.k === "var" && leanIsOption(side, ctx) && (lNil !== undefined || rNil !== undefined)
-          ? pure(raw(valueRef(String(side.ref))))
+          ? pure(raw(namesOf(ctx).ref(String(side.ref))))
           : emitExpr(side, ctx)
       const l = rawSide(expr.l)
       const r = rawSide(expr.r)
@@ -675,7 +688,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       const tagged = expr.optionalChain ? undefined : unionOf(expr.obj.type, ctx.decls)
       if (tagged !== undefined && expr.name === tagged.tagField) {
         const objTag = emitExpr(expr.obj, ctx)
-        return { bindings: objTag.bindings, doc: raw(`(${tagFnName(tagged)} ${arg(objTag.doc)})`) }
+        return { bindings: objTag.bindings, doc: raw(`(${tagFnName(namesOf(ctx), tagged)} ${arg(objTag.doc)})`) }
       }
       const narrowedTag = expr.optionalChain ? undefined : variantOf(expr.obj.type, ctx.decls)
       if (narrowedTag !== undefined && expr.name === narrowedTag.union.tagField) {
@@ -724,7 +737,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       // argument it is applied to `()` (a module function of no parameter is
       // a `def` with no binder, called as it is; T-P2-38).
       const unit = expr.args.length === 0 && String(expr.callee).startsWith("l:") ? ["()"] : []
-      const bound = bindMonadic(name, [valueRef(String(expr.callee)), ...argDocs.map(arg), ...unit].join(" "), ctx)
+      const bound = bindMonadic(name, [namesOf(ctx).ref(String(expr.callee)), ...argDocs.map(arg), ...unit].join(" "), ctx)
       return { bindings: [...bindings, bound.binding], doc: ident(bound.name) }
     }
     case "libCall": {
@@ -774,7 +787,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       const receiver = expr.receiver === undefined ? null : emitExpr(expr.receiver, ctx)
       const sig = externalSignature(expr.ext, expr.args.map((a) => a.type), expr.type, expr.receiver?.type)
       const { bindings, argDocs } = emitArgs(expr.args, ctx)
-      const applied = [`${externalNamespace()}.${sig.name}`, ...(receiver === null ? [] : [arg(receiver.doc)]), ...argDocs.map(arg)].join(" ")
+      const applied = [`${namesOf(ctx).external}.${sig.name}`, ...(receiver === null ? [] : [arg(receiver.doc)]), ...argDocs.map(arg)].join(" ")
       const bound = bindMonadic(sig.name.replace(/_[0-9a-f]{8}$/, "").replace(/^ext_/, ""), applied, ctx)
       return { bindings: [...(receiver?.bindings ?? []), ...bindings, bound.binding], doc: ident(bound.name) }
     }
@@ -843,7 +856,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       // `A → … → TsLean.JsResult ε R`, the shape the signature-keyed
       // externals (`externalSignature`) and `TsLean.Array.*M` expect.
       const names = expr.params.map((p) => localName(String(p.id)) || p.name)
-      const params = expr.params.map((p, i) => `(${leanName(names[i]!)} : ${tyOf(p.type, ctx)})`)
+      const params = expr.params.map((p, i) => `(${mangleIdent(names[i]!)} : ${tyOf(p.type, ctx)})`)
       const locals = new Map(ctx.locals ?? [])
       expr.params.forEach((p) => locals.set(String(p.id), p.type))
       const result = expr.type.k === "fn" ? expr.type.result : undefined
@@ -854,7 +867,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
         // parameter is not); the front-end refuses it today (TSL-E230).
         const body = expr.body as readonly TsirStmt[]
         const reassigned = new Set(assignedOuterLocals(body))
-        lines.push(...names.filter((n) => reassigned.has(n)).map((n) => `let mut ${leanName(n)} := ${leanName(n)}`))
+        lines.push(...names.filter((n) => reassigned.has(n)).map((n) => `let mut ${mangleIdent(n)} := ${mangleIdent(n)}`))
         lines.push(...emitStmts(body, inner).lines, ...unreachableEnd(body, result))
       } else {
         const body = expr.body as TsirExpr
@@ -871,7 +884,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
         const union = unionOf(expr.arg.type, ctx.decls)
         if (union !== undefined) {
           const subject = emitExpr(expr.arg, ctx)
-          return { bindings: subject.bindings, doc: paren(binop("==", raw(`(${tagFnName(union)} ${arg(subject.doc)})`), literal)) }
+          return { bindings: subject.bindings, doc: paren(binop("==", raw(`(${tagFnName(namesOf(ctx), union)} ${arg(subject.doc)})`), literal)) }
         }
         // Already narrowed to a variant: the answer is static.
         const narrowed = variantOf(expr.arg.type, ctx.decls)
@@ -1176,7 +1189,7 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
 
 /** A field name as a structure-field / projection identifier. */
 function projName(name: string): string {
-  return leanName(name)
+  return mangleIdent(name)
 }
 
 /** The value written into a record field: an optional field takes `some v`
@@ -1302,11 +1315,11 @@ function isOptionFieldOf(type: TsirType, name: string, ctx: EmitContext): boolea
 /** The signature of the module function a `v:` id names — of this module
  * (`fnSigs`, by name) or of another (`program`, by id) — or `undefined` for a
  * local (`l:f`) or a constant. Every reference to it is emitted qualified
- * (`valueRef`); the generator imports its module (`moduleDependencies`). */
+ * (`LeanNames.ref`); the generator imports its module (`moduleDependencies`). */
 function moduleFunctionSig(id: string, ctx: EmitContext): { readonly params: readonly TsirType[]; readonly result: TsirType } | undefined {
   if (!id.startsWith("v:")) return undefined
-  const path = moduleOfId(id)
-  const own = path === null || ctx.modulePath === undefined || path === ctx.modulePath
+  const path = idModule(id)
+  const own = path === undefined || ctx.modulePath === undefined || path === ctx.modulePath
   return (own ? ctx.fnSigs?.get(localName(id)) : undefined) ?? ctx.program?.functions.get(id)
 }
 

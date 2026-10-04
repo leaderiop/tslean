@@ -7,7 +7,8 @@ import { extractProgram } from "../../front/src/extract.ts"
 import { errorTypeName, throwingFunctions } from "../src/funs.ts"
 import { namespacePrefix } from "../src/layout.ts"
 import { docCommentText, isWellFormedUtf16, jsStringTerm, leanStringLiteral } from "../src/print.ts"
-import { declName, leanName } from "../src/types.ts"
+import { declName } from "../src/lean-names.ts"
+import { mangleIdent } from "../src/names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 const codec = valueCodec(typeTable([]))
@@ -38,7 +39,7 @@ function term(v: unknown, slot: Slot): string {
       const x = v as { readonly kind: string; readonly a?: number; readonly b?: number }
       const record = declName(`t:${REL}#Shape${x.kind === "plain" ? "Plain" : x.kind}`, "record")
       const field = x.kind === "plain" ? `b := ${num(x.b!)}` : `a := ${num(x.a!)}`
-      return `(${declName(`t:${REL}#Shape`, "union")}.${leanName(x.kind)} ({ ${field} } : ${record}))`
+      return `(${declName(`t:${REL}#Shape`, "union")}.${mangleIdent(x.kind)} ({ ${field} } : ${record}))`
     }
   }
 }

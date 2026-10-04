@@ -3,7 +3,9 @@ import { leanDo, paren, raw } from "./leandoc.ts"
 import { print } from "./print.ts"
 import type { Emission, EmitContext } from "./expr.ts"
 import { coerceTo, emitExpr, emitIndex, indentBlock, iterableList, testDoc, tyOf } from "./expr.ts"
-import { isNilType, isOptionType, leanName, localName } from "./types.ts"
+import { isNilType, isOptionType } from "./types.ts"
+import { localName } from "./lean-names.ts"
+import { mangleIdent } from "./names.ts"
 import { assignedOuterLocals, declaredName } from "./loops.ts"
 import { assertNever, refuse } from "./refusal.ts"
 import type { Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
@@ -102,9 +104,9 @@ function block(lines: readonly string[], by = 2): readonly string[] {
 export function placeText(place: Place, ctx: EmitContext): string {
   switch (place.k) {
     case "local":
-      return leanName(localName(String(place.local)))
+      return mangleIdent(localName(String(place.local)))
     case "field":
-      return `${placeText(place.base, ctx)}.${leanName(place.name)}`
+      return `${placeText(place.base, ctx)}.${mangleIdent(place.name)}`
     case "index":
       // The front-end refuses an interior index write (TSL-E314); a TSIR that
       // carries one anyway has no facade operation to emit.
@@ -116,7 +118,7 @@ export function placeText(place: Place, ctx: EmitContext): string {
 
 /** The root local of a place. */
 function placeRoot(place: Place): string {
-  return place.k === "local" ? leanName(localName(String(place.local))) : placeRoot(place.base)
+  return place.k === "local" ? mangleIdent(localName(String(place.local))) : placeRoot(place.base)
 }
 
 /** `a.b.c := v` as a whole-value update of the root local:
@@ -125,7 +127,7 @@ function assignPlace(place: Place, value: string, ctx: EmitContext): string {
   if (place.k === "local") return `${placeText(place, ctx)} := ${value}`
   if (place.k === "index") return placeText(place, ctx)
   const update = (p: Place, v: string): string =>
-    p.k === "field" ? update(p.base, `{ ${placeText(p.base, ctx)} with ${leanName(p.name)} := ${v} }`) : v
+    p.k === "field" ? update(p.base, `{ ${placeText(p.base, ctx)} with ${mangleIdent(p.name)} := ${v} }`) : v
   return `${placeRoot(place)} := ${update(place, value)}`
 }
 
@@ -297,7 +299,7 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, flow: Flow): readonly string
   switch (stmt.k) {
     case "let": {
       const name = localName(String(stmt.id)) || stmt.name
-      const lean = leanName(name)
+      const lean = mangleIdent(name)
       const keyword = stmt.mutable ? "let mut" : "let"
       if (stmt.init === null) {
         if (!isOptionType(stmt.type) && !isNilType(stmt.type)) {
@@ -567,8 +569,8 @@ function emitLoop(stmt: Extract<TsirStmt, { readonly k: "loop" }>, ctx: EmitCont
   const initLets = stmt.init.filter((s): s is Extract<TsirStmt, { readonly k: "let" }> => s.k === "let")
   const initOther = stmt.init.filter((s) => s.k !== "let")
   lines.push(...emitIn(initOther, ctx, flow).lines)
-  const initNames = initLets.map((s) => leanName(declaredName(String(s.id), s.name)))
-  const carriedOuter = assignedOuterLocals([stmt]).map(leanName)
+  const initNames = initLets.map((s) => mangleIdent(declaredName(String(s.id), s.name)))
+  const carriedOuter = assignedOuterLocals([stmt]).map(mangleIdent)
   const stateVars = [...carriedOuter, ...initNames.filter((n) => !carriedOuter.includes(n))]
   let state0 = tuple(carriedOuter)
   if (initLets.length > 0) {
@@ -636,7 +638,7 @@ function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: EmitCo
   if (ctx.locals !== undefined && elem !== undefined) ctx.locals.set(String(stmt.binding), elem)
   // `for (let x of xs) { x = … }`: the binding is a mutable local of the
   // iteration (a Lean `for` binder is not).
-  const copy = assignedOuterLocals(stmt.body).includes(name) ? [`let mut ${leanName(name)} := ${leanName(name)}`] : []
+  const copy = assignedOuterLocals(stmt.body).includes(name) ? [`let mut ${mangleIdent(name)} := ${mangleIdent(name)}`] : []
   const id = flow.counter.next++
   if (stmt.label === null || !labelledJumpFromNestedLoop(stmt.body, stmt.label, false)) {
     // Lean's `for` over the list: its `break`/`continue` are the loop's own.
@@ -644,14 +646,14 @@ function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: EmitCo
     const iter = iterable.text
     return [
       ...iterable.bindings,
-      `for ${leanName(name)} in ${/^[\w.«»']+$/.test(iter) || iter.startsWith("(") ? iter : `(${iter})`} do`,
+      `for ${mangleIdent(name)} in ${/^[\w.«»']+$/.test(iter) || iter.startsWith("(") ? iter : `(${iter})`} do`,
       ...block([...copy, ...emitBlock(stmt.body, ctx, { ...flow, targets: [...flow.targets, target] }).lines]),
     ]
   }
   // A labelled jump from a nested loop leaves this loop: `Loop.run` over the
   // rest of the list, so the jump is an outcome like any other.
   const base = ctx.fresh("loop")
-  const carriedOuter = assignedOuterLocals([stmt]).map(leanName)
+  const carriedOuter = assignedOuterLocals([stmt]).map(mangleIdent)
   const rest = `${base}_rest`
   const stateVars = [...carriedOuter, `${base}_xs`]
   const state = tuple([...carriedOuter, rest])
@@ -660,7 +662,7 @@ function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: EmitCo
   const frame = newFrame("loop", target, state, tail)
   const inner: Flow = { ...flow, frame, targets: [...flow.targets, target] }
   const iteration = [
-    `let ${leanName(name)} :: ${rest} := ${base}_xs | return (TsLean.Loop.Step.done .normal ${tuple([...carriedOuter, `${base}_xs`])})`,
+    `let ${mangleIdent(name)} :: ${rest} := ${base}_xs | return (TsLean.Loop.Step.done .normal ${tuple([...carriedOuter, `${base}_xs`])})`,
     ...copy,
     ...emitBlock(stmt.body, ctx, inner).lines,
     ...(completesNormally(stmt.body) ? tail("pure") : []),
@@ -696,7 +698,7 @@ function emitTry(stmt: Extract<TsirStmt, { readonly k: "try" }>, ctx: EmitContex
   // `catch { … }` binds nothing: a named binder (`e`) would shadow a user
   // local of that name in the handler (`catch { return e.code }` returned the
   // THROWN value's field; reviewer finding, T-P2-32).
-  const binding = stmt.catchBinding === null ? "_" : leanName(localName(String(stmt.catchBinding)))
+  const binding = stmt.catchBinding === null ? "_" : mangleIdent(localName(String(stmt.catchBinding)))
   // `TsLean.tryCatch (do body) (fun e => do handler)`, wrapped in
   // `TsLean.tryFinally … (do finalizer)` when there is a finalizer.
   const caught: readonly string[] = handlerLines === null

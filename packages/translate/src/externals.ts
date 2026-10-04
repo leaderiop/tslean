@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import type { TsirExternal, TsirModule, TsirType } from "@ts-lean/tsir"
 import { mangleIdent } from "./names.ts"
 import { withHeader } from "./guard.ts"
-import { currentLeanRoot } from "./layout.ts"
+import type { LeanNames } from "./lean-names.ts"
 import { docCommentText } from "./print.ts"
 import { indexProgram } from "./program.ts"
 
@@ -92,10 +92,6 @@ export interface ExternalSignature {
   readonly id: string
 }
 
-/** The namespace External.lean declares its constants in
- * (`TsLeanCorpus.External` under the default root). */
-export const externalNamespace = (): string => `${currentLeanRoot()}.External`
-
 function generalisedType(type: TsirType, vars: Map<string, string>): string {
   const scalar: Record<string, string> = {
     num: "TsLean.JsNum", bigint: "Int", str: "TsLean.JsString", bool: "Bool", undef: "Unit", null: "Unit", void: "Unit",
@@ -167,7 +163,7 @@ export function collectExternalSignatures(modules: readonly TsirModule[]): reado
 /** The `<Root>/External.lean` file (`lean/TsLeanCorpus/External.lean`): one `opaque` per signature
  * (never `axiom`: an opaque constant elaborates against the `Inhabited
  * (JsResult ε α)` instance, so the axiom gate stays clean). */
-export function renderExternalsFile(signatures: readonly ExternalSignature[]): string {
+export function renderExternalsFile(signatures: readonly ExternalSignature[], names: LeanNames): string {
   const lines = [
     "import TsLean",
     "",
@@ -184,12 +180,12 @@ export function renderExternalsFile(signatures: readonly ExternalSignature[]): s
     "Types local to a module are generalised to the variables `α0 α1 …`.",
     "-/",
     "",
-    `namespace ${externalNamespace()}`,
+    `namespace ${names.external}`,
     "",
   ]
   for (const sig of signatures) {
     lines.push(`/-- \`${docCommentText(sig.id)}\` -/`, sig.decl, "")
   }
-  lines.push(`end ${externalNamespace()}`)
+  lines.push(`end ${names.external}`)
   return `${lines.join("\n")}\n`
 }

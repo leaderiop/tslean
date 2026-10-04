@@ -7,6 +7,7 @@ import { emitTypeDecls } from "../../src/emit.ts"
 import { emitFunctions } from "../../src/funs.ts"
 import { namespacePrefix } from "../../src/layout.ts"
 import { collectShapes, renderShapesFile } from "../../src/shapes.ts"
+import { scopeNames } from "../../src/lean-names.ts"
 
 /** Shared harness of the tests that type-check emitted Lean with the real
  * compiler and `#guard`-evaluate it (the pattern of `recursive.test.ts`). */
@@ -42,4 +43,4 @@ export function moduleText(m: TsirModule): string[] {
 const EXTERNALS = readFileSync(join(REPO, "lean/TsLeanCorpus/External.lean"), "utf8").split("\n").filter((l) => !l.startsWith("import ")).join("\n")
 
 export const HEADER = (modules: readonly TsirModule[]): string =>
-  `import TsLean\nimport TsLean.Value\nopen TsLean\n${renderShapesFile(collectShapes(modules)).split("\n").filter((l) => !l.startsWith("import ")).join("\n")}\n${EXTERNALS}`
+  `import TsLean\nimport TsLean.Value\nopen TsLean\n${renderShapesFile(collectShapes(modules, scopeNames({})), scopeNames({})).split("\n").filter((l) => !l.startsWith("import ")).join("\n")}\n${EXTERNALS}`

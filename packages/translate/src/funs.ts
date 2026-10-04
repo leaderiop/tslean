@@ -1,17 +1,19 @@
 import type { LeanDoc } from "./leandoc.ts"
 import { leanDo, raw } from "./leandoc.ts"
-import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
+import type { TsirConst, TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
+import { idModule, idName } from "@ts-lean/tsir"
 import { emitStmts, unreachableEnd } from "./stmt.ts"
 import type { EmitContext, ProgramFacts } from "./expr.ts"
 import { emitExpr, tyOf } from "./expr.ts"
 import { print } from "./print.ts"
-import { leanName, leanType, localName, moduleOfId } from "./types.ts"
+import { mangleIdent } from "./names.ts"
+import { leanType } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
 import { indexOfFacts, indexProgram, programTypes } from "./program.ts"
 import type { DeclRefusal, EmitGroup, Linked, ProgramIndex } from "./program.ts"
 import { assignedOuterLocals } from "./loops.ts"
-import { exprWithEmissionNames, withEmissionNames } from "./scoped-names.ts"
-import { declLeanName, declarationNames, generatedFor, reservingFresh } from "./fresh-names.ts"
+import { leanNames, scopeNames } from "./lean-names.ts"
+import type { LeanNames } from "./lean-names.ts"
 import { refuse, refusalLine, TranslatorRefusal } from "./refusal.ts"
 import type { TranslatorCode } from "./refusal.ts"
 
@@ -39,9 +41,9 @@ export interface FunctionEmission {
  * function never throws: it is emitted generic in `{ε : Type}`, so it
  * composes with every caller's error type (an `Empty` fixed at the
  * definition would not unify with a throwing caller's `ε`). */
-export function errorTypeName(fn: TsirFunction, decls?: TypeDecls, throwers?: ReadonlySet<string>, program?: TypeDecls): string | null {
+export function errorTypeName(fn: TsirFunction, decls?: TypeDecls, throwers?: ReadonlySet<string>, program?: TypeDecls, names?: LeanNames): string | null {
   if (fn.throws === null) return throwers?.has(fn.name) === true ? "TsLean.TslValue" : null
-  if (fn.throws.k === "ref") return leanType(fn.throws, { decls, program })
+  if (fn.throws.k === "ref") return leanType(fn.throws, { decls, program, names })
   return "TsLean.TslValue"
 }
 
@@ -61,7 +63,7 @@ export function throwingFunctions(module: TsirModule, program?: ProgramFacts): R
   return throwerNames(module, program ?? indexProgram([module]).facts)
 }
 
-const nameOf = (id: string): string => id.slice(id.indexOf("#") + 1)
+const nameOf = (id: string): string => idName(id)
 
 /** Which functions of the module call (or read) which of the SAME module, by
  * name (a callee of another module is not an edge, T-P2-55).
@@ -96,7 +98,9 @@ export function resetEmissionLog(): void {
 export function emitFunction(source: TsirFunction, module: TsirModule, recursive: boolean, ctx: EmitContext): FunctionEmission {
   // Every local is emitted under a name no visible binding shares (T-P0-58).
   emissionLog.push(source.id as string)
-  const fn = withEmissionNames(source)
+  const names = scopeNames(ctx, module)
+  const declared = names.forDeclaration(source.id as string)
+  const fn = declared.source as TsirFunction
   // The effect summary is the ownership contract the translator consumes
   // (T-P3-08, spec 007 §4): a write into a parameter's value is an update the
   // caller observes in JavaScript, which a forward `def` returning only the
@@ -113,22 +117,21 @@ export function emitFunction(source: TsirFunction, module: TsirModule, recursive
   }
   // A parameter the body reassigns (`n = n - 1`) is a JS local: it becomes a
   // `let mut` copy (a Lean parameter is immutable).
-  const paramNames = new Set(fn.params.map((p) => localName(String(p.id)) || p.name))
+  const paramNames = new Set(fn.params.map((p) => declared.local(String(p.id)) || p.name))
   const reassigned = assignedOuterLocals(fn.body).filter((name) => paramNames.has(name))
   const locals = new Map<string, TsirType>()
-  const errorType = errorTypeName(fn, ctx.decls, ctx.throwers, programTypes(ctx))
-  // Invented names avoid every name of the declaration (T-P2-40).
-  const fresh = reservingFresh(ctx.fresh, declarationNames(fn, module), generatedFor(ctx.generated, `f:${fn.name}`))
+  const errorType = errorTypeName(fn, ctx.decls, ctx.throwers, programTypes(ctx), names)
+  // Invented names avoid every name of the declaration (T-P2-40): `declared.fresh`.
   const thrownType = fn.throws?.k === "ref" && errorType !== "TsLean.TslValue" ? fn.throws : undefined
-  const inner: EmitContext = { ...ctx, fresh, locals, resultType: fn.result, errName: errorType ?? "ε", ...(thrownType === undefined ? {} : { thrownType }) }
+  const inner: EmitContext = { ...ctx, lean: names, fresh: declared.fresh, locals, resultType: fn.result, errName: errorType ?? "ε", ...(thrownType === undefined ? {} : { thrownType }) }
   const params = fn.params.map((p) => {
-    const name = localName(String(p.id)) || p.name
+    const name = declared.local(String(p.id)) || p.name
     locals.set(String(p.id), p.type)
-    return { name, text: `(${leanName(name)} : ${tyOf(p.type, inner)})` }
+    return { name, text: `(${mangleIdent(name)} : ${tyOf(p.type, inner)})` }
   })
   const binder = errorType === null ? "{ε : Type} " : ""
   const resultType = tyOf(fn.result, inner)
-  const signature = `def ${declLeanName(fn.name)} ${binder}${params.map((p) => p.text).join(" ")}${params.length === 0 ? "" : " "}: TsLean.JsResult ${errorType ?? "ε"} ${resultType} :=`
+  const signature = `def ${names.site(fn.id as string)} ${binder}${params.map((p) => p.text).join(" ")}${params.length === 0 ? "" : " "}: TsLean.JsResult ${errorType ?? "ε"} ${resultType} :=`
   const lines: string[] = [signature.replace(/ +:/, " :")]
   if (fn.body.length === 0) {
     lines.push("  pure ()")
@@ -136,7 +139,7 @@ export function emitFunction(source: TsirFunction, module: TsirModule, recursive
     lines.push("  do")
     const body = emitStmts(fn.body, inner)
     const closing = unreachableEnd(fn.body, fn.result)
-    const copies = reassigned.map((n) => `let mut ${leanName(n)} := ${leanName(n)}`)
+    const copies = reassigned.map((n) => `let mut ${mangleIdent(n)} := ${mangleIdent(n)}`)
     for (const line of body.lines.length === 0 ? ["pure ()"] : [...copies, ...body.lines, ...closing]) lines.push(`    ${line}`)
   }
   if (recursive) lines.push("partial_fixpoint")
@@ -211,16 +214,15 @@ export function localRefusals(emission: ModuleEmission): ReadonlyMap<string, Dec
  * program, or of the module alone). The translator's entry points
  * (`emit.ts`, `oracle.ts`) all emit through it, so they agree on every
  * refusal. */
-export function moduleContext(module: TsirModule, program: ProgramFacts = indexProgram([module]).facts): EmitContext {
-  let counter = 0
+export function moduleContext(module: TsirModule, lean: LeanNames, program: ProgramFacts = indexProgram([module]).facts): EmitContext {
   // The module's own type declarations, then every other one of the program:
   // a reference to another module's union or record (its constructor, its
   // narrowing, its fields) is emitted from its declaration.
   const own = module.types.map((d) => [d.id as string, d] as const)
-  const others = [...program.types].filter(([id]) => moduleOfId(id) !== module.path)
+  const others = [...program.types].filter(([id]) => idModule(id) !== module.path)
   const decls: TypeDecls = new Map([...own, ...others])
   const fnSigs = new Map(module.functions.map((f) => [f.name, { params: f.params.map((p) => p.type), result: f.result }]))
-  return { fresh: (base: string) => `${base}_${++counter}`, decls, fnSigs, modulePath: module.path, program }
+  return { fresh: lean.moduleFresh(module.path), decls, fnSigs, modulePath: module.path, program, lean }
 }
 
 /** Assemble a module's function block (constants, then defs callee-first,
@@ -263,20 +265,24 @@ export interface ProgramEmission {
   /** By module path. */
   readonly emissions: ReadonlyMap<string, ModuleEmission>
   readonly linked: Linked
+  /** The names every file of the translation is spelled with. */
+  readonly lean: LeanNames
 }
 
-/** Index `modules` as one program, emit every declaration once, link. */
-export function emitProgram(modules: readonly TsirModule[]): ProgramEmission {
+/** Index `modules` as one program, emit every declaration once, link; all of
+ * it spelled under the root namespace `root`. */
+export function emitProgram(modules: readonly TsirModule[], root: string, shared?: { readonly index: ProgramIndex; readonly lean: LeanNames }): ProgramEmission {
   resetEmissionLog()
-  const index = indexProgram(modules)
+  const index = shared?.index ?? indexProgram(modules)
+  const lean = shared?.lean ?? leanNames(index, root)
   const emissions = new Map<string, ModuleEmission>()
   const local = new Map<string, DeclRefusal>()
   for (const module of modules) {
-    const emission = emitDeclarations(module, moduleContext(module, index.facts), index)
+    const emission = emitDeclarations(module, moduleContext(module, lean, index.facts), index)
     emissions.set(module.path, emission)
     for (const [id, refusal] of localRefusals(emission)) local.set(id, refusal)
   }
-  return { index, emissions, linked: index.link(local) }
+  return { index, emissions, linked: index.link(local), lean }
 }
 
 /** The translator's refusals of a program, by declaration id, and the import
@@ -284,7 +290,8 @@ export function emitProgram(modules: readonly TsirModule[]): ProgramEmission {
  *
  * @deprecated transitional (T-REF-01): a view of {@link emitProgram}; deleted by T-OUT-01. */
 export function programFacts(modules: readonly TsirModule[]): ProgramFacts & { readonly refusals: ReadonlyMap<string, DeclRefusal>; readonly cycles: readonly (readonly string[])[] } {
-  const { index, linked } = emitProgram(modules)
+  // The facts and refusals do not depend on the root: the hand-built default emits the same as any.
+  const { index, linked } = emitProgram(modules, scopeNames({}).root)
   const refusals = new Map<string, DeclRefusal>()
   for (const m of index.modules) for (const [id, refusal] of refusalsOf(m, linked)) refusals.set(id, refusal)
   return Object.assign(index.facts, { refusals, cycles: linked.typeOnlyCycles })
@@ -321,13 +328,14 @@ export function emitFunctions(module: TsirModule, baseCtx: EmitContext): readonl
 
 /** A module constant: `def NAME : T := <pure term>`; a fallible initialiser
  * (one that needs bindings) is refused. */
-function emitConstant(constant: TsirModule["constants"][number], ctx: EmitContext, module?: TsirModule): readonly string[] {
+function emitConstant(constant: TsirModule["constants"][number], ctx: EmitContext, module: TsirModule): readonly string[] {
   emissionLog.push(constant.id as string)
-  const value = exprWithEmissionNames(constant.value)
-  const fresh = reservingFresh(ctx.fresh, declarationNames(value, module), generatedFor(ctx.generated, `c:${constant.name}`))
-  const emitted = emitExpr(value, { ...ctx, fresh, locals: new Map() })
+  const names = scopeNames(ctx, module)
+  const declared = names.forDeclaration(constant.id as string)
+  const value = (declared.source as TsirConst).value
+  const emitted = emitExpr(value, { ...ctx, lean: names, fresh: declared.fresh, locals: new Map() })
   if (emitted.bindings.length > 0) refuse("TSL-E502", "has a fallible initialiser (not a pure term)")
-  return [`def ${declLeanName(constant.name)} : ${tyOf(constant.type, ctx)} := ${print(emitted.doc)}`]
+  return [`def ${names.site(constant.id as string)} : ${tyOf(constant.type, { ...ctx, lean: names })} := ${print(emitted.doc)}`]
 }
 
 /** Module constants (their `def`s or refusal lines). */

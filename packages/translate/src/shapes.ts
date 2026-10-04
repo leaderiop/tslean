@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { leanName, leanType } from "./types.ts"
+import { mangleIdent } from "./names.ts"
+import { leanType } from "./types.ts"
+import type { LeanNames } from "./lean-names.ts"
 import type { TypeDecls } from "./types.ts"
-import { currentLeanRoot } from "./layout.ts"
 
 /* ------------------------------------------------------------------ *
  * Structural record identity (T-P2-09-F4).
@@ -32,10 +33,6 @@ import { currentLeanRoot } from "./layout.ts"
  * where identity is per declaration.
  * ------------------------------------------------------------------ */
 
-/** The namespace `Shapes.lean` declares its structures in
- * (`TsLeanCorpus.Shapes` under the default root). */
-export const shapesNamespace = (): string => `${currentLeanRoot()}.Shapes`
-
 export interface RecordShape {
   /** `Shape_<fields>_<8-hex sha256 of the key>` (unqualified). */
   readonly name: string
@@ -50,9 +47,10 @@ type RecordDecl = Extract<TsirTypeDecl, { k: "record" }>
 
 class NotCanonical extends Error {}
 
-function canonicalType(type: TsirType, decls: TypeDecls, stack: readonly string[], sink: Map<string, RecordShape>): string {
+function canonicalType(type: TsirType, decls: TypeDecls, names: LeanNames, stack: readonly string[], sink: Map<string, RecordShape>): string {
   return leanType(type, {
     decls,
+    names,
     err: "TsLean.TslValue",
     refLean: (id) => {
       const decl = decls.get(id)
@@ -66,10 +64,10 @@ function canonicalType(type: TsirType, decls: TypeDecls, stack: readonly string[
           throw new NotCanonical()
         case "alias":
           if (stack.includes(id)) throw new NotCanonical()
-          return canonicalType(decl.target, decls, [...stack, id], sink)
+          return canonicalType(decl.target, decls, names, [...stack, id], sink)
         case "record": {
           if (stack.includes(id)) throw new NotCanonical()
-          const shape = shapeOfRecord(decl, decls, [...stack, id], sink)
+          const shape = shapeOfRecord(decl, decls, names, [...stack, id], sink)
           if (shape === undefined) throw new NotCanonical()
           return shape.qualified
         }
@@ -109,20 +107,21 @@ export function derivable(type: TsirType, decls: TypeDecls, seen: ReadonlySet<st
 export function shapeOfRecord(
   decl: RecordDecl,
   decls: TypeDecls,
+  names: LeanNames,
   stack: readonly string[] = [decl.id],
   sink: Map<string, RecordShape> = new Map(),
 ): RecordShape | undefined {
   try {
     const fields = [...decl.fields].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     const rendered = fields.map((f) => {
-      const base = canonicalType(f.type, decls, stack, sink)
+      const base = canonicalType(f.type, decls, names, stack, sink)
       return { name: f.name, type: f.optional && f.type.k !== "option" ? `(Option ${base})` : base }
     })
     const key = rendered.map((f) => `${JSON.stringify(f.name)}:${f.type}`).join(";")
     const hash = createHash("sha256").update(key).digest("hex").slice(0, 8)
     const stem = fields.map((f) => f.name.replaceAll(/[^a-zA-Z0-9]/g, "")).join("_").slice(0, 40)
     const name = stem === "" ? `Shape_empty_${hash}` : `Shape_${stem}_${hash}`
-    const lines = [`structure ${name} where`, ...rendered.map((f) => `  ${leanName(f.name)} : ${f.type}`)]
+    const lines = [`structure ${name} where`, ...rendered.map((f) => `  ${mangleIdent(f.name)} : ${f.type}`)]
     if (fields.length === 0) lines.push("  unit : Unit := ()")
     if (fields.every((f) => derivable(f.type, decls))) lines.push("  deriving Repr, BEq")
     const existing = sink.get(name)
@@ -135,8 +134,8 @@ export function shapeOfRecord(
       }
       return existing
     }
-    const deps = [...key.matchAll(new RegExp(`${shapesNamespace().replaceAll(".", "\\.")}\\.(Shape_[A-Za-z0-9_]+)`, "g"))].map((m) => m[1]!)
-    const shape: RecordShape = { name, qualified: `${shapesNamespace()}.${name}`, lines, deps: [...new Set(deps)].sort() }
+    const deps = [...key.matchAll(new RegExp(`${names.shapes.replaceAll(".", "\\.")}\\.(Shape_[A-Za-z0-9_]+)`, "g"))].map((m) => m[1]!)
+    const shape: RecordShape = { name, qualified: `${names.shapes}.${name}`, lines, deps: [...new Set(deps)].sort() }
     sink.set(name, shape)
     return shape
   } catch (error) {
@@ -146,11 +145,11 @@ export function shapeOfRecord(
 }
 
 /** Every shape the given modules declare, dependencies first, then by name. */
-export function collectShapes(modules: readonly TsirModule[]): readonly RecordShape[] {
+export function collectShapes(modules: readonly TsirModule[], names: LeanNames): readonly RecordShape[] {
   const sink = new Map<string, RecordShape>()
   for (const mod of modules) {
     const decls: TypeDecls = new Map(mod.types.map((d) => [d.id as string, d]))
-    for (const decl of mod.types) if (decl.k === "record") shapeOfRecord(decl, decls, [decl.id], sink)
+    for (const decl of mod.types) if (decl.k === "record") shapeOfRecord(decl, decls, names, [decl.id], sink)
   }
   const ordered: RecordShape[] = []
   const done = new Set<string>()
@@ -166,7 +165,7 @@ export function collectShapes(modules: readonly TsirModule[]): readonly RecordSh
 }
 
 /** The `<Root>/Shapes.lean` file (`lean/TsLeanCorpus/Shapes.lean`). */
-export function renderShapesFile(shapes: readonly RecordShape[]): string {
+export function renderShapesFile(shapes: readonly RecordShape[], names: LeanNames): string {
   const lines = [
     "import TsLean",
     "import TsLean.Value",
@@ -184,10 +183,10 @@ export function renderShapesFile(shapes: readonly RecordShape[]): string {
     "",
     "open TsLean",
     "",
-    `namespace ${shapesNamespace()}`,
+    `namespace ${names.shapes}`,
     "",
   ]
   for (const shape of shapes) lines.push(...shape.lines, "")
-  lines.push(`end ${shapesNamespace()}`)
+  lines.push(`end ${names.shapes}`)
   return `${lines.join("\n")}\n`
 }

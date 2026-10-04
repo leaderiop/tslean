@@ -1,5 +1,6 @@
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { declName, declRef, leanName } from "./types.ts"
+import type { LeanNames } from "./lean-names.ts"
+import { mangleIdent } from "./names.ts"
 import { docCommentText, jsStringTerm } from "./print.ts"
 import type { TypeDecls } from "./types.ts"
 
@@ -43,44 +44,44 @@ export function variantOf(
 }
 
 /** The name the union's `inductive` DECLARES (inside its module's namespace). */
-const unionName = (union: UnionDecl): string => declName(union.id, "union")
-/** A REFERENCE to the union: qualified by its module (`declRef`, T-P2-55). */
-const unionRef = (union: UnionDecl): string => declRef(union.id, "union")
+const unionName = (names: LeanNames, union: UnionDecl): string => names.site(union.id, "union")
+/** A REFERENCE to the union: qualified by its module (`LeanNames.ref`, T-P2-55). */
+const unionRef = (names: LeanNames, union: UnionDecl): string => names.ref(union.id, "union")
 
 const tsTagSuffix = "tsTag"
-const asSuffix = (tag: string): string => leanName(`tsAs_${tag}`)
+const asSuffix = (tag: string): string => mangleIdent(`tsAs_${tag}`)
 
 /** The constructor of variant `tag`: `<Root>.<M>.Union_X.V` (a reference). */
-export const ctorName = (union: UnionDecl, tag: string): string => `${unionRef(union)}.${leanName(tag)}`
+export const ctorName = (names: LeanNames, union: UnionDecl, tag: string): string => `${unionRef(names, union)}.${mangleIdent(tag)}`
 /** The tag function of the union (a reference). */
-export const tagFnName = (union: UnionDecl): string => `${unionRef(union)}.${tsTagSuffix}`
+export const tagFnName = (names: LeanNames, union: UnionDecl): string => `${unionRef(names, union)}.${tsTagSuffix}`
 /** The narrowing function to variant `tag` (a reference). */
-export const asFnName = (union: UnionDecl, tag: string): string => `${unionRef(union)}.${asSuffix(tag)}`
+export const asFnName = (names: LeanNames, union: UnionDecl, tag: string): string => `${unionRef(names, union)}.${asSuffix(tag)}`
 
 const jsString = jsStringTerm
 
 /** The `inductive` declaration lines (no `mutual` wrapper). `indent` prefixes
  * every line, so the same text serves inside a `mutual` block. */
-export function unionInductiveLines(union: UnionDecl, indent = ""): readonly string[] {
+export function unionInductiveLines(names: LeanNames, union: UnionDecl, indent = ""): readonly string[] {
   return [
     `${indent}/-- \`${docCommentText(union.name)}\`: tagged union (tag \`${docCommentText(union.tagField)}\`), one constructor per variant (T-P0-29). -/`,
-    `${indent}inductive ${unionName(union)} where`,
-    ...union.variants.map((v) => `${indent}  | ${leanName(v.tag)} (v : ${declRef(v.record, "record")})`),
+    `${indent}inductive ${unionName(names, union)} where`,
+    ...union.variants.map((v) => `${indent}  | ${mangleIdent(v.tag)} (v : ${names.ref(v.record, "record")})`),
   ]
 }
 
 /** The helper definitions that follow the inductive (or its `mutual` block):
  * declared under the union's own name, every type they mention qualified. */
-export function unionHelperLines(union: UnionDecl): readonly string[] {
-  const name = unionRef(union)
+export function unionHelperLines(names: LeanNames, union: UnionDecl): readonly string[] {
+  const name = unionRef(names, union)
   const lines: string[] = [
-    `def ${unionName(union)}.${tsTagSuffix} : ${name} → TsLean.JsString`,
-    ...union.variants.map((v) => `  | .${leanName(v.tag)} _ => ${jsString(v.tag)}`),
+    `def ${unionName(names, union)}.${tsTagSuffix} : ${name} → TsLean.JsString`,
+    ...union.variants.map((v) => `  | .${mangleIdent(v.tag)} _ => ${jsString(v.tag)}`),
   ]
   for (const v of union.variants) {
     lines.push(
-      `def ${unionName(union)}.${asSuffix(v.tag)} : ${name} → Option ${declRef(v.record, "record")}`,
-      `  | .${leanName(v.tag)} v => some v`,
+      `def ${unionName(names, union)}.${asSuffix(v.tag)} : ${name} → Option ${names.ref(v.record, "record")}`,
+      `  | .${mangleIdent(v.tag)} v => some v`,
       ...(union.variants.length > 1 ? ["  | _ => none"] : []),
     )
   }

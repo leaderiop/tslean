@@ -10,7 +10,7 @@ import { errorTypeName, throwingFunctions } from "../src/funs.ts"
 import { namespacePrefix } from "../src/layout.ts"
 import { LEAN_IDENT_TOKENS } from "../src/lean-tokens.ts"
 import { isPlainLeanIdent, mangleIdent } from "../src/names.ts"
-import { declLeanName } from "../src/fresh-names.ts"
+import { DEFAULT_LEAN_ROOT, declLeanName } from "../src/lean-names.ts"
 import { jsStringTerm } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
@@ -54,7 +54,7 @@ function rows(names: readonly string[]): { readonly source: string; readonly cal
       `export function l${i}(n: number): number { const ${name} = n * 3; return ${name} - 1 }`,
       `export function c${i}(n: number): number { return ${name}(n) + 1 }`,
     )
-    calls.push({ fn: name, lean: declLeanName(name), arg: 5 }, { fn: `p${i}`, lean: `p${i}`, arg: 5 }, { fn: `l${i}`, lean: `l${i}`, arg: 5 }, { fn: `c${i}`, lean: `c${i}`, arg: 5 })
+    calls.push({ fn: name, lean: declLeanName(name, DEFAULT_LEAN_ROOT), arg: 5 }, { fn: `p${i}`, lean: `p${i}`, arg: 5 }, { fn: `l${i}`, lean: `l${i}`, arg: 5 }, { fn: `c${i}`, lean: `c${i}`, arg: 5 })
   })
   return { source: `${lines.join("\n")}\n`, calls }
 }
@@ -120,7 +120,7 @@ describe("every name Lean does not read as one plain identifier is quoted (T-P2-
     const DIR = "packages/translate/test/fixtures/lean-reserved-names"
     const mod = await extractDir(REPO, DIR)
     const generic = genericNames(mod)
-    const g = (fn: string): string => `${declLeanName(fn)}${generic.has(fn) ? " (ε := Empty)" : ""}`
+    const g = (fn: string): string => `${declLeanName(fn, DEFAULT_LEAN_ROOT)}${generic.has(fn) ? " (ε := Empty)" : ""}`
     const exports = (await import(pathToFileURL(join(REPO, DIR, "input.ts")).href)) as Record<string, (x: never) => unknown>
     const guards = [
       ...[0, 7, -3].map((n) => `#guard (match (do let k ← ${g("makeKnobs")} ${num(n)}; ${g("sumKnobs")} k).run with | some (.ok v) => decide (v = ${num(exports.sumKnobs!(exports.makeKnobs!(n as never) as never) as number)}) | _ => false)`),

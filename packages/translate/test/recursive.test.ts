@@ -10,6 +10,7 @@ import { emitFunctions } from "../src/funs.ts"
 import { namespacePrefix } from "../src/layout.ts"
 import { print } from "../src/print.ts"
 import { collectShapes, renderShapesFile } from "../src/shapes.ts"
+import { scopeNames } from "../src/lean-names.ts"
 
 /** Recursive and mutually recursive named types, and discriminated unions as
  * genuine inductives (T-P0-29). The text tests pin the declaration forms; the
@@ -112,7 +113,7 @@ describe("recursive type groups are emitted as one group (T-P0-29)", () => {
 
   it("a record that mentions a union is nominal (never a shared Shape_); a record without one is still shared", () => {
     const m = mod(P, [condLeaf, condNot, condRules, weighted, cond])
-    const shapes = collectShapes([m]).map((s) => s.lines.join("\n"))
+    const shapes = collectShapes([m], scopeNames({})).map((s) => s.lines.join("\n"))
     expect(shapes.some((s) => s.includes("Union_Cond") || s.includes("TslValue"))).toBe(false)
     expect(shapes).toHaveLength(1) // only CondLeaf { ok } is canonical
     expect(typeText(m)).toContain("abbrev Record_CondLeaf := TsLeanCorpus.Shapes.Shape_ok_")
@@ -262,7 +263,7 @@ function moduleText(m: TsirModule): string[] {
 
 const EXTERNALS = readFileSync(join(REPO, "lean/TsLeanCorpus/External.lean"), "utf8").split("\n").filter((l) => !l.startsWith("import ")).join("\n")
 const HEADER = (modules: readonly TsirModule[]) =>
-  `import TsLean\nimport TsLean.Value\nopen TsLean\n${renderShapesFile(collectShapes(modules)).split("\n").filter((l) => !l.startsWith("import ")).join("\n")}\n${EXTERNALS}`
+  `import TsLean\nimport TsLean.Value\nopen TsLean\n${renderShapesFile(collectShapes(modules, scopeNames({})), scopeNames({})).split("\n").filter((l) => !l.startsWith("import ")).join("\n")}\n${EXTERNALS}`
 
 const S = 'def s (x : String) : JsString := JsString.ofUtf16 x\ndef okOf {α : Type} (r : Option (Except (JsFault TslValue) α)) : Option α :=\n  match r with\n  | some (Except.ok v) => some v\n  | _ => none'
 

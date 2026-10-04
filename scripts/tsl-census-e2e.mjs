@@ -46,6 +46,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath, pathToFileURL } from "node:url"
+import { idModule } from "../packages/tsir/src/index.ts"
 import { resolveLake } from "../packages/cli/src/lean/index.ts"
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
@@ -282,11 +283,10 @@ export function e2eCensus({ outcomes, report, tsirModules, leanModules, header }
     leanFailed: count(xs, (d) => d.lean === "lean-failed"),
     leanBlocked: count(xs, (d) => d.lean === "lean-blocked"),
   })
-  const moduleOfDecl = (id) => id.slice(id.indexOf(":") + 1, id.indexOf("#"))
   const modules = leanModules
     .filter((m) => m.module !== null)
     .map((m) => {
-      const own = declarations.filter((d) => moduleOfDecl(d.decl) === m.module)
+      const own = declarations.filter((d) => idModule(d.decl) === m.module)
       const ms = moduleStatus.get(m.lean)
       return {
         source: m.module,
@@ -359,7 +359,7 @@ function leanImports(file, root) {
  * (the real one; a test substitutes a failing run).
  */
 export async function measureE2e({ tsconfig, cacheDir, namespace, header, runCli = cliRun }) {
-  const { leanModuleSuffix } = await import(pathToFileURL(path.join(REPO_ROOT, "packages/cli/src/corpus.ts")).href)
+  const { moduleIdentity } = await import(pathToFileURL(path.join(REPO_ROOT, "packages/translate/src/index.ts")).href)
   fs.mkdirSync(cacheDir, { recursive: true })
   const log = []
   const extract = runCli(["extract", "--project", tsconfig, "--json", "--out", path.join(cacheDir, "extract")])
@@ -382,7 +382,7 @@ export async function measureE2e({ tsconfig, cacheDir, namespace, header, runCli
   const manifest = JSON.parse(fs.readFileSync(path.join(tsirDir, "manifest.json"), "utf8"))
   const tsirModules = manifest.modules.map((m) => JSON.parse(fs.readFileSync(path.join(tsirDir, `${m.replaceAll("/", "__").replace(/\.ts$/, "")}.tsir.json`), "utf8")))
   const leanModules = [null, null, ...manifest.modules].map((m, i) => {
-    const lean = m === null ? `${namespace}.${i === 0 ? "External" : "Shapes"}` : `${namespace}.${leanModuleSuffix(m)}`
+    const lean = m === null ? `${namespace}.${i === 0 ? "External" : "Shapes"}` : moduleIdentity(m, namespace).lean
     const file = path.join(workspace, `${lean.split(".").join("/")}.lean`)
     const built = run(lakeBin, ["build", "--no-build", lean], workspace).status === 0
     return { module: m, lean, built, imports: fs.existsSync(file) ? leanImports(file, namespace) : [] }

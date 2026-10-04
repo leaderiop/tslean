@@ -1,6 +1,6 @@
 import type { Place, TsirStmt } from "@ts-lean/tsir"
 import { assertNever } from "./refusal.ts"
-import { localName } from "./types.ts"
+import { localName } from "./lean-names.ts"
 
 /** Scope analysis over TSIR statement lists (ADR-EL-010).
  *

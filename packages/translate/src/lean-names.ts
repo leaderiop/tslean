@@ -1,0 +1,528 @@
+import type { TsirConst, TsirFunction, TsirModule, TsirTypeDecl } from "@ts-lean/tsir"
+import { idModule, idName } from "@ts-lean/tsir"
+import { mangleIdent } from "./names.ts"
+import { indexProgram, mentionedIds } from "./program.ts"
+import type { ProgramIndex } from "./program.ts"
+import { exprWithEmissionNames, withEmissionNames } from "./scoped-names.ts"
+
+/** LeanNames: the ONE owner of every Lean spelling the translator produces
+ * (T-NAME-01, D-05 Decision 4).
+ *
+ *  - the Lean module and file identity of a TS module ({@link moduleIdentity});
+ *  - the layout check of those names (`TSL-E510`, {@link LeanNames.layoutProblems});
+ *  - the module, External, Shapes and Oracle namespaces;
+ *  - the declaration-site name and the fully qualified reference of a value or
+ *    a type ({@link LeanNames.site}, {@link LeanNames.ref});
+ *  - a declaration's scoped locals and its reserving fresh supply, in the one
+ *    order that keeps them sound ({@link LeanNames.forDeclaration}).
+ *
+ * The root namespace is a field of the {@link LeanNames} a translation owns:
+ * no module-level mutable state exists here, so two translations under two
+ * roots cannot see one another and an asynchronous caller cannot leak a root
+ * (C05.2). The id grammar is `@ts-lean/tsir`'s (`idModule`, `idName`).
+ *
+ * The names the translator INVENTS are kept apart from the names of the source
+ * (T-P2-40).
+ *
+ * The emitter binds names of its own in the emitted `do` blocks: the ANF
+ * temporaries of `bindMonadic` (`add_3`, `mapM_7`, `x_some_4`, `g_2_8`), the
+ * loop names (`loop_12` and the names derived from it, `loop_12_s0`,
+ * `loop_12_st`, `loop_12_ctl`, `loop_12_rest`, `loop_12_xs`), a `try` outcome
+ * (`try_5`), a dispatch binder (`ret_6`), the payloads of an optional-number
+ * comparison (`eqx_1`, `eqy_2`) and a spread's term-level `let` (`spread_3`).
+ * Every one of them is a `fresh` result `g`, or `g` followed by `_` and a
+ * suffix. A source local spelled the same way was captured: `const add_1 =
+ * 100; const b = a + 1; return add_1 + b` emitted `let add_1 ← add a 1` and
+ * returned 4 (Node: 102), silently.
+ *
+ * The supply of a declaration is total by construction. {@link reservingFresh}
+ * refuses (skips) a candidate `g` when
+ *
+ *  1. `g` is a name of the declaration's source — any Lean name that an id
+ *     anywhere in the declaration spells (its locals, parameters, lambda
+ *     parameters, catch and loop bindings, callees, constants read), a
+ *     function, constant or type declaration of the module — or a name of the
+ *     emitter's own vocabulary ({@link LeanNames.isVocabulary}); or
+ *  2. some such name is `g_…` (starts with `g` followed by `_`), so no name
+ *     derived from `g` by appending `_<suffix>` can be one either.
+ *
+ * So no invented name, nor any name derived from one, equals a name the
+ * source can mention, whatever that name is; and two invented names differ
+ * (the counter gives each candidate its own trailing `_<digits>`, and a derived
+ * suffix is never all digits). The counter is only skipped on a collision, so
+ * a declaration without one emits exactly what it emitted before.
+ *
+ * The other direction — a source local spelled like a name the emitted Lean
+ * uses UNQUALIFIED (`none`, `some`, `pure`, `throwJs`, the error-type binder
+ * `ε`, the type and namespace heads) — is `scoped-names.ts`'s: such a local is
+ * named apart (`«none#0»`), because `const none = …; return undefined` would
+ * otherwise return the local (`return none`). */
+
+// ---------------------------------------------------------------------------
+// The root namespace and the module layout (pure functions of `(path, root)`)
+// ---------------------------------------------------------------------------
+
+/** The root namespace of the generated Lean when none is chosen: the
+ * repository corpus (`lean/TsLeanCorpus/**`). */
+export const DEFAULT_LEAN_ROOT = "TsLeanCorpus"
+
+/** Root names a generated tree must not take: the TsLean library every
+ * generated file imports and opens, the Lean toolchain's own roots, the
+ * keywords that are capitalised, and the names the emitted Lean uses
+ * unqualified (`Option`, `List`, …: a namespace of that name would change
+ * what they resolve to inside the generated modules). */
+const RESERVED_LEAN_ROOTS: ReadonlySet<string> = new Set([
+  "TsLean", "Init", "Std", "Lean", "Lake", "Type", "Prop", "Sort",
+  "Option", "List", "Bool", "Unit", "Int", "Nat", "String", "Array", "IO", "Except", "ExceptT", "Id",
+])
+
+/** Why `root` cannot be the root namespace of a generated tree, or `null`.
+ * It is one Lean identifier component (the root module `<Root>.lean` and the
+ * directory `<Root>/` hold the tree), capitalised like every module name the
+ * translator derives. */
+export function leanRootProblem(root: string): string | null {
+  if (!/^[A-Z][A-Za-z0-9_]*$/.test(root)) return `the root namespace must be one capitalised Lean identifier ([A-Z][A-Za-z0-9_]*), got ${JSON.stringify(root)}`
+  if (RESERVED_LEAN_ROOTS.has(root)) return `the root namespace ${root} is reserved (the TsLean library, a Lean toolchain root, a keyword, or a name the generated Lean uses unqualified)`
+  return null
+}
+
+function pascalCase(s: string): string {
+  return s
+    .split(/[-_.]/)
+    .map((w) => (w === "" ? "" : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join("")
+}
+
+/** A module's repository-relative path as its PascalCase Lean module suffix.
+ * `apps/ledger-service.ts` → `Apps.LedgerService`. */
+export function moduleNamespace(modulePath: string): string {
+  return modulePath
+    .replace(/\.ts$/, "")
+    .split("/")
+    .map((seg) => pascalCase(seg))
+    .join(".")
+}
+
+/** The Lean namespace prefix for a module: `<Root>.<PascalPath>`.
+ *
+ * `root` defaults to {@link DEFAULT_LEAN_ROOT} for the `layout.ts` shim only
+ * (@deprecated transitional (T-NAME-01): tests; T-OUT-01 migrates them and the
+ * default goes). No production caller omits it. */
+export function namespacePrefix(modulePath: string, root: string = DEFAULT_LEAN_ROOT): string {
+  return `${root}.${moduleNamespace(modulePath)}`
+}
+
+/** Two modules with the same basename produce distinct namespaces because the
+ * full path is encoded (e.g. `apps/a/util.ts` and `lib/b/util.ts` have
+ * different PascalPaths). This helper exposes the collision check for tests. */
+export function checkModuleCollision(a: string, b: string): void {
+  if (a !== b && moduleNamespace(a) === moduleNamespace(b)) {
+    throw new Error(`module namespace collision: "${a}" and "${b}"`)
+  }
+}
+
+/** The Lean module and file of a TS module under `root`: `<Root>.<M>` and
+ * `<Root>/<M>.lean` (`apps/ledger-service.ts` → `TsLeanCorpus.Apps.LedgerService`,
+ * `TsLeanCorpus/Apps/LedgerService.lean`). Pure: no index is needed.
+ *
+ * @deprecated transitional (T-NAME-01): the package export; T-OUT-02 switches
+ * its consumers to `Translation.modules` and deletes it. */
+export function moduleIdentity(path: string, root: string): { readonly lean: string; readonly file: string } {
+  const suffix = moduleNamespace(path)
+  return { lean: `${root}.${suffix}`, file: `${root}/${suffix.split(".").join("/")}.lean` }
+}
+
+// ---------------------------------------------------------------------------
+// The vocabulary the emitted Lean uses unqualified
+// ---------------------------------------------------------------------------
+
+/** The identifiers the emitted Lean uses unqualified, or as the head of a
+ * qualified name (`TsLean.JsNum.add`): a local of that spelling would capture
+ * them. `name-capture.test.ts` checks that every free identifier of the
+ * emitted corpus and fixtures is a source name, an invented name, a closed
+ * binder or one of these. `true`/`false` are JavaScript reserved words (no
+ * local spells them), and a Lean keyword is guillemet-escaped by
+ * `mangleIdent`, which makes it an ordinary identifier.
+ *
+ * The root namespace is part of the vocabulary too, but it is the root of the
+ * translation ({@link LeanNames.root}); `TsLeanCorpus` here is the default
+ * one, and it is vocabulary under another root only as a name the corpus
+ * text may hold. */
+export const EMITTER_VOCABULARY: ReadonlySet<string> = new Set([
+  // Lean core terms and types the emission writes unqualified (`pure v`,
+  // `some v`, `none`, `(Option T)`, `(List T)`, `Bool`, `Unit`, `(n : Int)`,
+  // `Option.map`, `List.map`).
+  "pure", "some", "none", "Option", "List", "Bool", "Unit", "Int",
+  // The library and corpus namespaces (`TsLean.JsNum.add`; every reference
+  // to a module declaration, `TsLeanCorpus.Apps.M.f`, T-P2-55) and the
+  // library's `throwJs`.
+  "TsLean", "TsLeanCorpus", "throwJs",
+  // The head of the Lean core names written with their namespace
+  // (`_root_.Option.map`, `_root_.List.map`, `_root_.Int.repr`; T-P2-55
+  // review): a local `_root_` would make them projections of itself.
+  "_root_",
+  // The error type of a generic `def` (`{ε : Type}`), named in lambda and
+  // loop types and in `TsLean.Loop.run (ε := ε)`.
+  "ε",
+])
+
+/** The declaration names of a module: `Record_`, `Enum_`, `Alias_` and
+ * `Union_` (and the shape abbreviations, `Shape_`) are type names, and the
+ * union helpers live under them (`Union_X.tsTag`). */
+const TYPE_NAME = /^(?:Record|Enum|Alias|Union|Shape)_/
+
+/** {@link EMITTER_VOCABULARY} for a translation under `root`: the default
+ * root's own spelling is vocabulary only under the default root, and `root` is
+ * vocabulary under every root (a cross-module callee is `<Root>.M.f`, so a
+ * local spelled like the root would capture it; T-P2-43). */
+function inVocabulary(name: string, root: string): boolean {
+  return name === root || (name !== DEFAULT_LEAN_ROOT && EMITTER_VOCABULARY.has(name))
+}
+
+/** Is `name` (a source spelling) one the emitted Lean uses unqualified,
+ * under `root`? */
+export function isEmitterVocabulary(name: string, root: string): boolean {
+  return inVocabulary(name, root) || TYPE_NAME.test(name)
+}
+
+// ---------------------------------------------------------------------------
+// Spellings of a source name
+// ---------------------------------------------------------------------------
+
+/** The Lean name of a module function or constant. A declaration spelled
+ * like the emitter's vocabulary (`export const none = …`, `function some`)
+ * would shadow it in its module's namespace — Lean prefers the namespace's
+ * `none` to the root one, so `return undefined`, emitted `return none`,
+ * returned the constant (measured, T-P2-40) — so it is named with a trailing
+ * `'`, which no JavaScript identifier contains and no invented name carries. */
+export function declLeanName(name: string, root: string): string {
+  return isEmitterVocabulary(name, root) ? mangleIdent(`${name}'`) : mangleIdent(name)
+}
+
+/** The name of a type declaration: `Record_<Name>`, `Enum_<Name>`,
+ * `Alias_<Name>` or `Union_<Name>`, keyed on the declaration kind. `<Name>`
+ * keeps `[A-Za-z0-9_]` and spells every other UTF-16 unit `ᵤXXXX` (its hex;
+ * `ᵤ` is a Lean identifier character, so the name stays plain and composes,
+ * `enc_<name>`, `<name>.mk`). The spelling is injective (`ᵤ` itself is
+ * escaped): synthesized names differing only in a lone surrogate, U+FFFD or
+ * punctuation (`Shape\uD801`, `Shape\uDC01`, `Shape�`; `a-b`, `a_b`)
+ * are distinct Lean names, where `_` for each merged them (T-P2-48). */
+export function declName(id: string, kind: TsirTypeDecl["k"] = "record"): string {
+  const fragment = idName(id).replaceAll(/[^a-zA-Z0-9_]/g, (c) => `ᵤ${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`)
+  const prefix = { record: "Record", enum: "Enum", alias: "Alias", union: "Union" }[kind]
+  return `${prefix}_${fragment}`
+}
+
+/** The local-variable name of a TSIR local/decl id (`l:x`, `v:m.ts#f`). A
+ * local's name is its id without `l:`: `l:x#2` is `x#2` (emitted `«x#2»`),
+ * the name `scoped-names.ts` kept for a binding that a visible binding of `x`
+ * would otherwise shadow (T-P0-58). It is NOT {@link idName}, which is the
+ * source name (`x`). */
+export function localName(id: string): string {
+  const text = String(id)
+  return text.startsWith("l:") ? text.slice(2) : idName(text)
+}
+
+/** The name a TSIR reference SPELLS in its module: a module declaration
+ * (`v:`) by {@link declLeanName}, a local by its (already scoped) name. */
+function refLeanName(id: string, root: string): string {
+  return id.startsWith("v:") ? declLeanName(localName(id), root) : mangleIdent(localName(id))
+}
+
+// ---------------------------------------------------------------------------
+// The reserving fresh supply
+// ---------------------------------------------------------------------------
+
+/** Every Lean name an id under `value` spells: the `l:` and `v:` ids anywhere
+ * in a TSIR declaration (`program.ts` `mentionedIds`, the one walk), a
+ * superset of the names its body can mention; an over-approximation only
+ * skips a counter value. */
+export function sourceLeanNames(value: unknown, root: string, out: Set<string> = new Set()): Set<string> {
+  for (const id of mentionedIds(value)) {
+    if (id.startsWith("l:") || id.startsWith("v:")) {
+      out.add(localName(id))
+      out.add(refLeanName(id, root))
+    }
+  }
+  return out
+}
+
+/** The names a declaration of `module` must not invent: its own source names
+ * and the module's function, constant and type declaration names. */
+export function declarationNames(declaration: unknown, module: TsirModule | undefined, root: string): ReadonlySet<string> {
+  const out = sourceLeanNames(declaration, root)
+  for (const fn of module?.functions ?? []) out.add(declLeanName(fn.name, root))
+  for (const c of module?.constants ?? []) out.add(declLeanName(c.name, root))
+  for (const t of module?.types ?? []) out.add(declName(t.id, t.k))
+  return out
+}
+
+/** A `fresh` that never returns a name {@link declarationNames} (or the
+ * vocabulary) holds, nor one a held name extends with `_…` (see the module
+ * comment). `generated`, when given, records each name handed out. */
+export function reservingFresh(fresh: (base: string) => string, reserved: ReadonlySet<string>, root: string, generated?: Set<string>): (base: string) => string {
+  const prefixes = new Set<string>()
+  for (const name of reserved) {
+    for (let i = name.indexOf("_"); i > 0; i = name.indexOf("_", i + 1)) prefixes.add(name.slice(0, i))
+  }
+  // The vocabulary SET only: the type-name pattern would hold for every
+  // candidate of a base like `Record_X` (a function of that name), and the
+  // module's own type names are in `reserved` already.
+  const collides = (name: string): boolean => reserved.has(name) || prefixes.has(name) || inVocabulary(name, root)
+  return (base: string): string => {
+    let name = fresh(base)
+    while (collides(name)) name = fresh(base)
+    generated?.add(name)
+    return name
+  }
+}
+
+/** The record of the names handed out to declaration `key` (`f:<name>`,
+ * `c:<name>`), when the context keeps one. */
+export function generatedFor(generated: Map<string, Set<string>> | undefined, key: string): Set<string> | undefined {
+  if (generated === undefined) return undefined
+  const own = generated.get(key) ?? new Set<string>()
+  generated.set(key, own)
+  return own
+}
+
+// ---------------------------------------------------------------------------
+// The name environment of a translation
+// ---------------------------------------------------------------------------
+
+/** A layout the Lean names cannot hold (`TSL-E510`). */
+export interface LayoutProblem {
+  readonly code: "TSL-E510"
+  readonly module: string
+  readonly message: string
+}
+
+/** The names a declaration's emission uses, handed out by
+ * {@link LeanNames.forDeclaration}. */
+export interface DeclarationNames {
+  /** The declaration with its locals renamed for emission (`scoped-names.ts`). */
+  readonly source: TsirFunction | TsirConst
+  /** The emitted name of a local id (`l:x#2` → `x#2`, emitted `«x#2»`; T-P0-58). */
+  local(id: string): string
+  /** The reserving supply (T-P2-40): never a name of the source, nor one derived from it. */
+  fresh(base: string): string
+  /** The names handed out so far. */
+  readonly invented: ReadonlySet<string>
+}
+
+/** How a {@link LeanNames} supplies and records what it hands out. Production
+ * takes none of it: each module owns a counter and `forDeclaration` enforces
+ * the emission order. A hand-built test context (`scopeNames` in `expr.ts`)
+ * brings its own supply and record and calls declarations in any order. */
+export interface LeanNamesOptions {
+  /** The fresh counter of a module (default: one counter per module, from 1). */
+  readonly supply?: (modulePath: string) => (base: string) => string
+  /** Records the invented names of each declaration, by `f:<name>` / `c:<name>`. */
+  readonly generated?: Map<string, Set<string>>
+  /** Whether `forDeclaration` enforces the emission order (default: true). */
+  readonly checkOrder?: boolean
+}
+
+export interface LeanNames {
+  readonly root: string
+  /** TSL-E510: module-name components that are not Lean identifiers or are keywords; reserved layout modules
+   *  (<Root>.External/Shapes/Oracle, <Root>.<M>.Oracle); two modules mapping to one Lean module (case-insensitive);
+   *  a component spelled like the root or `TsLean` (T-P2-55). One per module involved, sorted by path. */
+  layoutProblems(): readonly LayoutProblem[]
+  module(path: string): { readonly lean: string; readonly file: string }
+  /** `<Root>.<M>.Oracle` */
+  oracleModule(path: string): string
+  /** `<Root>.Oracle.<M>` */
+  oracleNamespace(path: string): string
+  /** The file of a module's oracle, relative to the root directory: `<M>/Oracle.lean`. */
+  oracleFile(path: string): string
+  readonly oracleRoot: string
+  readonly external: string
+  readonly shapes: string
+  /** EMITTER_VOCABULARY ∪ {root} ∪ type-name heads. */
+  isVocabulary(name: string): boolean
+  /** The declaration-site (unqualified) name of a `v:`/`t:` declaration. `kind` names a type declaration's kind
+   *  when the caller knows it (default: the program's, else a record). */
+  site(id: string, kind?: TsirTypeDecl["k"]): string
+  /** The fully qualified reference to a `v:`/`t:` declaration (a value, a callee or a type); a local is its name. */
+  ref(id: string, kind?: TsirTypeDecl["k"]): string
+  /** The fresh supply of a module: one counter, shared by its declarations. */
+  moduleFresh(path: string): (base: string) => string
+  /** Once per declaration, in emission order (constants in source order, then functions in emit order,
+   *  per module); throws an internal error otherwise. */
+  forDeclaration(id: string): DeclarationNames
+}
+
+const bug = (message: string): never => {
+  throw new Error(`ts-lean internal error: ${message}`)
+}
+
+/** The name environment of `index`'s program under `root`. Throws when `root`
+ * cannot be a root namespace ({@link leanRootProblem}). */
+export function leanNames(index: ProgramIndex, root: string, options: LeanNamesOptions = {}): LeanNames {
+  const problem = leanRootProblem(root)
+  if (problem !== null) throw new Error(problem)
+  const checkOrder = options.checkOrder ?? true
+  const supplies = new Map<string, (base: string) => string>()
+  const moduleFresh = (path: string): ((base: string) => string) => {
+    let supply = supplies.get(path)
+    if (supply === undefined) {
+      if (options.supply !== undefined) supply = options.supply(path)
+      else {
+        let counter = 0
+        supply = (base: string): string => `${base}_${++counter}`
+      }
+      supplies.set(path, supply)
+    }
+    return supply
+  }
+
+  const modules = new Map(index.modules.map((m) => [m.path as string, m]))
+  const typeKind = (id: string, kind: TsirTypeDecl["k"] | undefined): TsirTypeDecl["k"] => {
+    if (kind !== undefined) return kind
+    const declared = index.declaration(id)
+    return declared?.kind === "type" ? declared.node.k : "record"
+  }
+
+  const site = (id: string, kind?: TsirTypeDecl["k"]): string => {
+    if (id.startsWith("t:")) return declName(id, typeKind(id, kind))
+    return refLeanName(id, root)
+  }
+  const ref = (id: string, kind?: TsirTypeDecl["k"]): string => {
+    const path = idModule(id)
+    if (id.startsWith("v:") && path !== undefined) return `${namespacePrefix(path, root)}.${refLeanName(id, root)}`
+    if (id.startsWith("t:")) return path === undefined ? declName(id, typeKind(id, kind)) : `${namespacePrefix(path, root)}.${declName(id, typeKind(id, kind))}`
+    return refLeanName(id, root)
+  }
+
+  const layoutProblems = (): readonly LayoutProblem[] => {
+    const problems: LayoutProblem[] = []
+    const owners = new Map<string, string>()
+    for (const path of [...modules.keys()].sort()) {
+      const suffix = moduleNamespace(path)
+      const segments = suffix.split(".")
+      const refuse = (why: string): void => {
+        problems.push({ code: "TSL-E510", module: path, message: `module ${path} maps to the Lean module <Root>.${suffix}, ${why}` })
+      }
+      const bad = segments.find((seg) => !/^[A-Za-z][A-Za-z0-9]*$/.test(seg) || seg === "Type" || seg === "Prop" || seg === "Sort")
+      if (bad !== undefined) {
+        refuse(`and ${JSON.stringify(bad)} is not a Lean module name component (a letter, then letters and digits; not a keyword): rename the file`)
+        continue
+      }
+      const heading = segments.find((seg) => seg === root || seg === "TsLean")
+      if (heading !== undefined) {
+        refuse(`whose component ${heading} is spelled like ${heading === root ? "the root namespace" : "the TsLean library"}: a qualified name ${heading}.… (every reference the generated Lean makes) would resolve inside it: rename the file`)
+        continue
+      }
+      const lower = segments.map((seg) => seg.toLowerCase())
+      if ((lower.length === 1 && (lower[0] === "external" || lower[0] === "shapes")) || lower[0] === "oracle" || lower[lower.length - 1] === "oracle") {
+        refuse("which the generated layout reserves (<Root>.External, <Root>.Shapes, <Root>.Oracle, <Root>.<M>.Oracle): rename the file")
+        continue
+      }
+      const key = lower.join(".")
+      const owner = owners.get(key)
+      if (owner !== undefined) {
+        refuse(`as does module ${owner} (Lean module and file names are compared without case): rename one of them`)
+        continue
+      }
+      owners.set(key, path)
+    }
+    return problems
+  }
+
+  // The emission order of each module (constants in source order, then
+  // functions callee-first), the cursor into it, and what was handed out.
+  const orders = new Map<string, { readonly expected: readonly string[]; next: number }>()
+  const handed = new Set<string>()
+  const orderOf = (path: string): { readonly expected: readonly string[]; next: number } => {
+    let order = orders.get(path)
+    if (order === undefined) {
+      const module = modules.get(path)!
+      order = { expected: [...module.constants.map((c) => c.id as string), ...index.emitOrder(path).flatMap((group) => group.members)], next: 0 }
+      orders.set(path, order)
+    }
+    return order
+  }
+
+  const forDeclaration = (id: string): DeclarationNames => {
+    const declared = index.declaration(id)
+    if (declared === undefined || declared.kind === "type") return bug(`forDeclaration(${id}): not a function or constant of the program`)
+    if (checkOrder) {
+      if (handed.has(id)) bug(`forDeclaration(${id}) called twice`)
+      const order = orderOf(declared.module)
+      const expected = order.expected[order.next]
+      if (expected !== id) bug(`forDeclaration(${id}) out of emission order (constants in source order, then functions callee-first): ${expected ?? "nothing"} is next in ${declared.module}`)
+      order.next += 1
+      handed.add(id)
+    }
+    const module = modules.get(declared.module)
+    const vocabulary = (name: string): boolean => isEmitterVocabulary(name, root)
+    let source: TsirFunction | TsirConst
+    let reserved: ReadonlySet<string>
+    let key: string
+    if (declared.kind === "function") {
+      const fn = withEmissionNames(declared.node, vocabulary)
+      source = fn
+      reserved = declarationNames(fn, module, root)
+      key = `f:${fn.name}`
+    } else {
+      const value = exprWithEmissionNames(declared.node.value, vocabulary)
+      source = { ...declared.node, value }
+      reserved = declarationNames(value, module, root)
+      key = `c:${declared.node.name}`
+    }
+    const invented = new Set<string>()
+    const record = generatedFor(options.generated, key)
+    const reserving = reservingFresh(moduleFresh(declared.module), reserved, root, invented)
+    return {
+      source,
+      local: localName,
+      fresh: (base: string): string => {
+        const name = reserving(base)
+        record?.add(name)
+        return name
+      },
+      invented,
+    }
+  }
+
+  return {
+    root,
+    layoutProblems,
+    module: (path) => moduleIdentity(path, root),
+    oracleModule: (path) => `${namespacePrefix(path, root)}.Oracle`,
+    oracleNamespace: (path) => `${root}.Oracle.${moduleNamespace(path)}`,
+    oracleFile: (path) => `${moduleNamespace(path).split(".").join("/")}/Oracle.lean`,
+    oracleRoot: `${root}.Oracle`,
+    external: `${root}.External`,
+    shapes: `${root}.Shapes`,
+    isVocabulary: (name) => isEmitterVocabulary(name, root),
+    site,
+    ref,
+    moduleFresh,
+    forDeclaration,
+  }
+}
+
+/** The names a hand-built emission context uses.
+ *
+ * Production entry points always set the context's `lean` (`emitProgram`).
+ * A hand-built test context does not: it gets the names of the default root
+ * over `module` alone, drawing fresh names from the context's own supply,
+ * recording into its `generated` map, and calling declarations in any order.
+ *
+ * @deprecated transitional (T-NAME-01): deleted by T-OUT-01 when
+ * `DeclarationScope` makes `lean` required. This is the only place the default
+ * root is applied outside test helpers (and the `layout.ts` shim). */
+export function scopeNames(
+  ctx: { readonly lean?: LeanNames | undefined; readonly fresh?: ((base: string) => string) | undefined; readonly generated?: Map<string, Set<string>> | undefined },
+  module?: TsirModule,
+): LeanNames {
+  if (ctx.lean !== undefined) return ctx.lean
+  const fresh = ctx.fresh
+  return leanNames(indexProgram(module === undefined ? [] : [module]), DEFAULT_LEAN_ROOT, {
+    ...(fresh === undefined ? {} : { supply: () => fresh }),
+    ...(ctx.generated === undefined ? {} : { generated: ctx.generated }),
+    checkOrder: false,
+  })
+}

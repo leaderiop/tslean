@@ -7,6 +7,7 @@ import { emitTypeDecls } from "../src/emit.ts"
 import { app, ident, lit, paren } from "../src/leandoc.ts"
 import { print } from "../src/print.ts"
 import { collectShapes, renderShapesFile } from "../src/shapes.ts"
+import { scopeNames } from "../src/lean-names.ts"
 
 /** Well-formedness of the emitted Lean (T-P2-09-F3): the shapes that broke
  * `lake build TsLeanCorpus` — comma binder lists, `«»`-quoted qualified
@@ -184,7 +185,7 @@ describe("declarations and ordering", () => {
     const lines = emitTypeDecls(m, new Map(m.types.map((d) => [d.id as string, d]))).join("\n")
     // T-P2-09-F4: a record is an abbrev of its canonical shape (fields sorted by name).
     expect(lines).toContain("abbrev Record_Account := TsLeanCorpus.Shapes.Shape_account_balance_note_7cb07334")
-    expect(renderShapesFile(collectShapes([m]))).toContain("structure Shape_account_balance_note_7cb07334 where\n  account : TsLean.JsString\n  balance : TsLean.JsNum\n  note : (Option TsLean.JsString)\n  deriving Repr, BEq")
+    expect(renderShapesFile(collectShapes([m], scopeNames({})), scopeNames({}))).toContain("structure Shape_account_balance_note_7cb07334 where\n  account : TsLean.JsString\n  balance : TsLean.JsNum\n  note : (Option TsLean.JsString)\n  deriving Repr, BEq")
     expect(lines).toContain("abbrev Enum_Kind := TsLean.JsString")
   })
 

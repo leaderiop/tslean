@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url"
 import { resolveLake } from "../src/lean/index.ts"
 import { afterAll, describe, expect, it } from "vitest"
 import type { TsirModule, TsirTypeDecl } from "@ts-lean/tsir"
-import { ProjectRefused, leanCorpusFiles, leanLayoutProblems } from "../src/corpus.ts"
+import { ProjectRefused, leanCorpusFiles } from "../src/corpus.ts"
 
 /* T-P2-55: `ts-lean verify --project` on projects whose modules refer to one
  * another. Before, a reference to another module's constant was emitted as
@@ -220,7 +220,15 @@ describe("ts-lean verify --project: references across modules (T-P2-55)", () => 
   }, 900000)
 
   it("refuses a module whose Lean module name has a component spelled like the root namespace or TsLean (TSL-E510)", () => {
-    expect(leanLayoutProblems(["lib/tsLean/jsNum.ts", "tsLeanProject/x.ts", "apps/ok.ts"], "TsLeanProject").map((d) => `${d.span.file}: ${d.code}: ${d.message}`)).toEqual([
+    const empty = (path: string): TsirModule => ({ path, types: [], functions: [], constants: [], externals: [], assumptions: [] }) as unknown as TsirModule
+    let refused: unknown
+    try {
+      leanCorpusFiles({ refused: [], typeSpans: [] }, ["lib/tsLean/jsNum.ts", "tsLeanProject/x.ts", "apps/ok.ts"].map(empty), { prefix: "", root: "TsLeanProject" })
+    } catch (error) {
+      refused = error
+    }
+    expect(refused).toBeInstanceOf(ProjectRefused)
+    expect((refused as ProjectRefused).diagnostics.map((d) => `${d.span.file}: ${d.code}: ${d.message}`)).toEqual([
       "lib/tsLean/jsNum.ts: TSL-E510: module lib/tsLean/jsNum.ts maps to the Lean module <Root>.Lib.TsLean.JsNum, whose component TsLean is spelled like the TsLean library: a qualified name TsLean.… (every reference the generated Lean makes) would resolve inside it: rename the file",
       "tsLeanProject/x.ts: TSL-E510: module tsLeanProject/x.ts maps to the Lean module <Root>.TsLeanProject.X, whose component TsLeanProject is spelled like the root namespace: a qualified name TsLeanProject.… (every reference the generated Lean makes) would resolve inside it: rename the file",
     ])
@@ -233,7 +241,7 @@ describe("ts-lean verify --project: references across modules (T-P2-55)", () => 
     const modules = [mod("apps/ca.ts", [record("apps/ca.ts", "P", "t:apps/cb.ts#Q")]), mod("apps/cb.ts", [record("apps/cb.ts", "Q", "t:apps/ca.ts#P")])]
     let refused: unknown
     try {
-      leanCorpusFiles({ refused: [], typeSpans: [] }, modules)
+      leanCorpusFiles({ refused: [], typeSpans: [] }, modules, { root: "TsLeanCorpus" })
     } catch (error) {
       refused = error
     }

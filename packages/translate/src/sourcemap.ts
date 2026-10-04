@@ -1,8 +1,6 @@
 import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
-import { toCanonicalJson } from "@ts-lean/tsir"
-import { namespacePrefix } from "./layout.ts"
-import { declName, leanName } from "./types.ts"
-import { declLeanName } from "./fresh-names.ts"
+import { idName, toCanonicalJson } from "@ts-lean/tsir"
+import type { LeanNames } from "./lean-names.ts"
 
 /** Source maps: Lean declaration <-> TypeScript span (T-P2-08, EL-COMP-004).
  *
@@ -72,6 +70,8 @@ export interface TypeStatementSpan {
 
 export interface SourceMapInput {
   readonly module: TsirModule
+  /** The names the module's Lean text is spelled with (`TranslatedModules.lean`). */
+  readonly lean: LeanNames
   /** The module's generated Lean text (the text `leanLine`s refer to). */
   readonly leanText: string
   /** Front-end refusals for THIS module (`v:`/`t:` decl ids). */
@@ -103,8 +103,7 @@ const REFUSAL_COMMENT = /^\s*--\s*(TSL-E5\w*):\s*(.*)$/
  * declaration is neither placed in the Lean text nor reported refused: a map
  * that silently loses a declaration is the failure this task exists to stop. */
 export function buildSourceMap(input: SourceMapInput): ModuleSourceMap {
-  const { module: mod, leanText } = input
-  const prefix = namespacePrefix(mod.path)
+  const { module: mod, leanText, lean: names } = input
   const lines = leanText.split("\n")
   const typeSpanById = new Map((input.typeSpans ?? []).map((t) => [t.decl, t.span]))
 
@@ -142,8 +141,8 @@ export function buildSourceMap(input: SourceMapInput): ModuleSourceMap {
       refused.push({ tsirId: fn.id as string, reporter: "translator", codes: [hit.code], ts: fn.span, message: hit.message, leanLine: hit.line })
       continue
     }
-    const name = declLeanName(fn.name)
-    push({ lean: `${prefix}.${name}`, kind: "function", tsirId: fn.id as string, leanLine: findDeclLine(lines, name, `function ${fn.id}`), ts: fn.span, spanSource: "tsir" })
+    const name = names.site(fn.id as string)
+    push({ lean: names.ref(fn.id as string), kind: "function", tsirId: fn.id as string, leanLine: findDeclLine(lines, name, `function ${fn.id}`), ts: fn.span, spanSource: "tsir" })
   }
   for (const constant of mod.constants) {
     const hit = refusedConstants.get(constant.id as string)
@@ -151,13 +150,13 @@ export function buildSourceMap(input: SourceMapInput): ModuleSourceMap {
       refused.push({ tsirId: constant.id as string, reporter: "translator", codes: [hit.code], ts: constant.span, message: hit.message, leanLine: hit.line })
       continue
     }
-    const name = declLeanName(constant.name)
-    push({ lean: `${prefix}.${name}`, kind: "constant", tsirId: constant.id as string, leanLine: findDeclLine(lines, name, `constant ${constant.id}`), ts: constant.span, spanSource: "tsir" })
+    const name = names.site(constant.id as string)
+    push({ lean: names.ref(constant.id as string), kind: "constant", tsirId: constant.id as string, leanLine: findDeclLine(lines, name, `constant ${constant.id}`), ts: constant.span, spanSource: "tsir" })
   }
   for (const decl of mod.types) {
-    const name = declName(decl.id as string, decl.k)
+    const name = names.site(decl.id as string, decl.k)
     const ts = typeSpanById.get(decl.id as string) ?? null
-    push({ lean: `${prefix}.${name}`, kind: "type", tsirId: decl.id as string, leanLine: findDeclLine(lines, name, `type ${decl.id}`), ts, spanSource: ts === null ? null : "statement" })
+    push({ lean: names.ref(decl.id as string, decl.k), kind: "type", tsirId: decl.id as string, leanLine: findDeclLine(lines, name, `type ${decl.id}`), ts, spanSource: ts === null ? null : "statement" })
   }
   entries.sort((a, b) => (a.lean < b.lean ? -1 : a.lean > b.lean ? 1 : 0))
 
@@ -256,6 +255,8 @@ export function positionOf(text: string, offset: number): { line: number; column
 }
 
 export interface RoundTripEnv {
+  /** The names the map was built with. */
+  readonly names: LeanNames
   /** TS source text of a repo-relative file under the corpus root, or `undefined`. */
   readonly readSource: (file: string) => string | undefined
   /** The Lean text the map was built from. */
@@ -273,7 +274,7 @@ export interface RoundTripEnv {
 export function verifySourceMap(map: ModuleSourceMap, env: RoundTripEnv): string[] {
   const problems: string[] = []
   const lean = env.leanText.split("\n")
-  const prefix = namespacePrefix(map.module)
+  const prefix = env.names.module(map.module).lean
   const names = new Set<string>()
   for (const entry of map.entries) {
     if (names.has(entry.lean)) problems.push(`${entry.lean}: duplicate entry`)
@@ -303,7 +304,7 @@ export function verifySourceMap(map: ModuleSourceMap, env: RoundTripEnv): string
     if (at.line !== ts.line || at.column !== ts.column) {
       problems.push(`${entry.lean}: span says ${ts.line}:${ts.column} but offset ${ts.start} is ${at.line}:${at.column}`)
     }
-    const tsName = entry.tsirId.replace(/^[a-z]:[^#]*#/, "").replace(/<.*$/, "")
+    const tsName = idName(entry.tsirId).replace(/<.*$/, "")
     // A function bound as `const f = (..) => ..` has the ARROW's span (TSIR
     // records the function node), so the identifier sits before the span on
     // its first line: accept the span's text extended back to that line start.

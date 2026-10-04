@@ -7,6 +7,7 @@ import { errorTypeName, throwingFunctions } from "../src/funs.ts"
 import { namespacePrefix } from "../src/layout.ts"
 import { withEmissionNames } from "../src/scoped-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { scopeNames } from "../src/lean-names.ts"
 
 /** T-P0-58: a binding that shadows an outer one of the same name — in a bare
  * block, nested blocks, `if`/`else` branches, loop bodies and heads, `switch`
@@ -143,28 +144,28 @@ describe("emitted names of TSIR locals (T-P0-58)", () => {
   const ids = (value: unknown): string[] => JSON.stringify(value).match(/"l:[^"]*"/g)?.map((m) => m.slice(1, -1)) ?? []
 
   it("a shadowing binding keeps its unique id, so its Lean name differs from the visible one", () => {
-    const out = withEmissionNames(fn([letS("l:x", v("l:a")), letS("l:x#2", v("l:x")), ret(v("l:x#2")), ret(v("l:x"))]))
+    const out = withEmissionNames(fn([letS("l:x", v("l:a")), letS("l:x#2", v("l:x")), ret(v("l:x#2")), ret(v("l:x"))]), scopeNames({}).isVocabulary)
     expect(ids(out.body)).toEqual(["l:x", "l:a", "l:x#2", "l:x", "l:x#2", "l:x"])
   })
 
   it("a binding in a sibling scope takes the source name back: the emitted Lean is unchanged", () => {
-    const out = withEmissionNames(fn([iff([letS("l:t", v("l:a")), ret(v("l:t"))], [letS("l:t#2", v("l:a")), ret(v("l:t#2"))])]))
+    const out = withEmissionNames(fn([iff([letS("l:t", v("l:a")), ret(v("l:t"))], [letS("l:t#2", v("l:a")), ret(v("l:t#2"))])]), scopeNames({}).isVocabulary)
     expect(ids(out.body)).toEqual(["l:a", "l:t", "l:a", "l:t", "l:t", "l:a", "l:t"])
   })
 
   it("a later-issued id visible over an earlier one gets a name no source spells", () => {
     // `l:x#2` bound first (outer), `l:x` nested inside it: `l:x` is taken.
-    const out = withEmissionNames(fn([letS("l:x#2", v("l:a")), iff([letS("l:x", v("l:x#2")), ret(v("l:x"))])]))
+    const out = withEmissionNames(fn([letS("l:x#2", v("l:a")), iff([letS("l:x", v("l:x#2")), ret(v("l:x"))])]), scopeNames({}).isVocabulary)
     expect(ids(out.body)).toEqual(["l:x", "l:a", "l:a", "l:x#0", "l:x", "l:x#0"])
   })
 
   it("a repeated id of an earlier spelling (tsir/0.1: one id per name) keeps its meaning: the inner binding shadows, named apart", () => {
     // `let l:x = a; let l:x = a; return l:x`: the second binding shadows the
     // first for the rest of the list, as the tsir/0.1 document states.
-    const out = withEmissionNames(fn([letS("l:x", v("l:a")), letS("l:x", v("l:x")), ret(v("l:x"))]))
+    const out = withEmissionNames(fn([letS("l:x", v("l:a")), letS("l:x", v("l:x")), ret(v("l:x"))]), scopeNames({}).isVocabulary)
     expect(ids(out.body)).toEqual(["l:x", "l:a", "l:x#0", "l:x", "l:x#0"])
     // In a nested scope the outer binding is visible again after it.
-    const nested = withEmissionNames(fn([letS("l:x", v("l:a")), iff([letS("l:x", v("l:x")), ret(v("l:x"))]), ret(v("l:x"))]))
+    const nested = withEmissionNames(fn([letS("l:x", v("l:a")), iff([letS("l:x", v("l:x")), ret(v("l:x"))]), ret(v("l:x"))]), scopeNames({}).isVocabulary)
     expect(ids(nested.body)).toEqual(["l:x", "l:a", "l:a", "l:x#0", "l:x", "l:x#0", "l:x"])
   })
 
@@ -172,7 +173,7 @@ describe("emitted names of TSIR locals (T-P0-58)", () => {
     // tsir/0.1 `nestedBare`: `let l:s = 0; let l:s = 10; let l:s = 100; …`.
     // Both earlier Lean bindings are still in scope, so the third needs a
     // third name (it was `s` again: "mutable variable `s` cannot be shadowed").
-    const out = withEmissionNames(fn([letS("l:x", v("l:a")), letS("l:x", v("l:x")), letS("l:x", v("l:x")), ret(v("l:x"))]))
+    const out = withEmissionNames(fn([letS("l:x", v("l:a")), letS("l:x", v("l:x")), letS("l:x", v("l:x")), ret(v("l:x"))]), scopeNames({}).isVocabulary)
     expect(ids(out.body)).toEqual(["l:x", "l:a", "l:x#0", "l:x", "l:x#00", "l:x#0", "l:x#00"])
   })
 })

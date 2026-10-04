@@ -6,7 +6,7 @@ import { extractProgram } from "../../front/src/extract.ts"
 import { extractProgram as extractKeeping } from "../../front/src/lower/module.ts"
 import { namespacePrefix } from "../src/layout.ts"
 import { docCommentText, isWellFormedUtf16, jsStringTerm, lineCommentText } from "../src/print.ts"
-import { leanName } from "../src/types.ts"
+import { mangleIdent } from "../src/names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P2-50: an object-literal key is the key JavaScript uses. A computed key
@@ -66,14 +66,14 @@ describe("object-literal keys, element-access keys and literal node texts are Ja
       for (const n of [0, 1, 2]) guard(`${fn}(${n})`, `(${inputNs}.${fn} (ε := Empty) ${num(n)})`, input[fn]!(n))
     }
     // The data classes: Node on the real classes, Lean on the union's
-    // constructors (the tag is the constructor; `leanName` spells it).
+    // constructors (the tag is the constructor; `mangleIdent` spells it).
     const effectNs = namespacePrefix(EFFECT)
     for (const [cls, tag] of [[effect.Plain, "Boom"], [effect.Bommed, "\uFEFFBoom"]] as const) {
       for (const n of [0, 3]) {
         const instance = new cls({ n })
         expect(instance._tag).toBe(tag)
         for (const fn of ["boomTag", "isBommed", "boomCode"]) {
-          guard(`${fn}(new ${tag === "Boom" ? "Plain" : "Bommed"}({ n: ${n} }))`, `(${effectNs}.${fn} (ε := Empty) (.${leanName(tag)} ⟨${num(n)}⟩))`, (effect[fn] as (e: unknown) => unknown)(instance))
+          guard(`${fn}(new ${tag === "Boom" ? "Plain" : "Bommed"}({ n: ${n} }))`, `(${effectNs}.${fn} (ε := Empty) (.${mangleIdent(tag)} ⟨${num(n)}⟩))`, (effect[fn] as (e: unknown) => unknown)(instance))
         }
       }
     }

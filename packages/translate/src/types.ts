@@ -1,6 +1,6 @@
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { mangleIdent } from "./names.ts"
-import { namespacePrefix } from "./layout.ts"
+import type { LeanNames } from "./lean-names.ts"
+import { scopeNames } from "./lean-names.ts"
 
 /** TSIR type → Lean type text (T-P2-03 mapping, T-P2-09-F3).
  *
@@ -17,7 +17,7 @@ import { namespacePrefix } from "./layout.ts"
  *        no parameter → `Unit → TsLean.JsResult ε R` (a thunk: its body runs
  *        at each call, never where it is created)
  *   ref → the declared record/enum/alias/union name, qualified by its
- *         module (`<Root>.<M>.Record_X`, `<Root>.<M>.Enum_X`…; `declRef`)
+ *         module (`<Root>.<M>.Record_X`, `<Root>.<M>.Enum_X`…; `LeanNames.ref`)
  *   lib / opaque → `TsLean.TslValue` (uninterpreted in v0; a residual class)
  */
 
@@ -32,46 +32,12 @@ export interface TypeContext {
   readonly program?: TypeDecls | undefined
   /** Error-type variable in scope for `fn` types (`ε`); absent: `TsLean.TslValue`. */
   readonly err?: string
+  /** The names of the translation (`lean-names.ts`): spells a `ref`. Absent: a
+   * hand-built context under the default root (`scopeNames`, transitional). */
+  readonly names?: LeanNames | undefined
   /** Override the Lean text of a `ref` (used to name a record by its
-   * canonical shape, `shapes.ts`). Absent: `declName` by declaration kind. */
+   * canonical shape, `shapes.ts`). Absent: `LeanNames.ref` by declaration kind. */
   readonly refLean?: (declId: string) => string
-}
-
-/** The Lean name of a type declaration: `Record_<Name>`, `Enum_<Name>`,
- * `Alias_<Name>` or `Union_<Name>`, keyed on the declaration kind. `<Name>`
- * keeps `[A-Za-z0-9_]` and spells every other UTF-16 unit `ᵤXXXX` (its hex;
- * `ᵤ` is a Lean identifier character, so the name stays plain and composes,
- * `enc_<name>`, `<name>.mk`). The spelling is injective (`ᵤ` itself is
- * escaped): synthesized names differing only in a lone surrogate, U+FFFD or
- * punctuation (`Shape\uD801`, `Shape\uDC01`, `Shape\uFFFD`; `a-b`, `a_b`)
- * are distinct Lean names, where `_` for each merged them (T-P2-48). */
-export function declName(id: string, kind: TsirTypeDecl["k"] = "record"): string {
-  const fragment = id.replace(/^t:[^#]*#/, "").replaceAll(/[^a-zA-Z0-9_]/g, (c) => `ᵤ${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`)
-  const prefix = { record: "Record", enum: "Enum", alias: "Alias", union: "Union" }[kind]
-  return `${prefix}_${fragment}`
-}
-
-/** The module path of a TSIR type or value declaration id (`t:apps/x.ts#N`,
- * `v:apps/x.ts#f` → `apps/x.ts`), or `null` for any other id. */
-export function moduleOfId(id: string): string | null {
-  const m = /^[tv]:([^#]*)#/.exec(id)
-  return m === null ? null : m[1]!
-}
-
-/** THE spelling of a reference to a type declaration (T-P2-55): its name
- * qualified by its owning module's namespace, `<Root>.<Module>.Record_X`.
- * A bare `Record_X` is resolved by Lean from the namespace it is written in
- * (and its ancestors, and `open TsLean`), so it names whichever declaration of
- * that spelling is in scope there — another module's, or a nested module's —
- * and, unresolved in a signature, it would become an auto-bound implicit. The
- * fully qualified name denotes the one declaration the TSIR id names: the only
- * candidates Lean tries before it are under a namespace component spelled like
- * the root, which the layout refuses (`TSL-E510`) and the emitter keeps apart
- * (`fresh-names.ts`). A declaration SITE (`structure Record_X`) keeps
- * {@link declName}. */
-export function declRef(id: string, kind: TsirTypeDecl["k"] = "record"): string {
-  const path = moduleOfId(id)
-  return path === null ? declName(id, kind) : `${namespacePrefix(path)}.${declName(id, kind)}`
 }
 
 const SCALARS: Readonly<Record<string, string>> = {
@@ -95,7 +61,7 @@ export function leanType(type: TsirType, ctx: TypeContext = {}): string {
     case "ref": {
       if (ctx.refLean !== undefined) return ctx.refLean(type.decl)
       const decl = ctx.decls?.get(type.decl) ?? ctx.program?.get(type.decl)
-      return declRef(type.decl, decl?.k ?? "record")
+      return (ctx.names ?? scopeNames({})).ref(type.decl, decl?.k)
     }
     case "array":
       return `(List ${leanType(type.elem, ctx)})`
@@ -131,21 +97,4 @@ export function isOptionType(type: TsirType): boolean {
 /** Types whose value is the unit (`undefined`/`null`/`void`). */
 export function isNilType(type: TsirType): boolean {
   return type.k === "undef" || type.k === "null" || type.k === "void"
-}
-
-/** Escape a TS name into a Lean identifier (guillemets for keywords). */
-export function leanName(name: string): string {
-  return mangleIdent(name)
-}
-
-/** The local-variable name of a TSIR local/decl id (`l:x`, `v:m.ts#f`). A
- * local's name is its id without `l:`: `l:x#2` is `x#2` (emitted `«x#2»`),
- * the name `scoped-names.ts` kept for a binding that a visible binding of `x`
- * would otherwise shadow (T-P0-58). */
-export function localName(id: string): string {
-  if (String(id).startsWith("l:")) return String(id).slice(2)
-  return String(id)
-    .replace(/^l:/, "")
-    .replace(/^v:[^#]*#/, "")
-    .replace(/^.*[/#]/, "")
 }

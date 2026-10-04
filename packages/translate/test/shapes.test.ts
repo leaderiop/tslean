@@ -10,6 +10,7 @@ import { emitExpr } from "../src/expr.ts"
 import { emitFunctions } from "../src/funs.ts"
 import { namespacePrefix } from "../src/layout.ts"
 import { print } from "../src/print.ts"
+import { scopeNames } from "../src/lean-names.ts"
 
 /** Structural record identity (T-P2-09-F4): a record declared twice with the
  * same shape (two modules, or two names in one module) is ONE Lean type, so a
@@ -99,7 +100,7 @@ open TsLeanCorpus.App.B in
 
 function leanFile(nominal: boolean): string {
   const { a, b } = program()
-  const shapes = collectShapes([a, b])
+  const shapes = collectShapes([a, b], scopeNames({}))
   let body = [...moduleText(a), ...moduleText(b)].join("\n")
   if (nominal) {
     // The pre-F4 design: one `structure` per declaration.
@@ -109,7 +110,7 @@ function leanFile(nominal: boolean): string {
       )
     }
   }
-  const header = renderShapesFile(nominal ? [] : shapes).split("\n").filter((l) => !l.startsWith("import ")).join("\n")
+  const header = renderShapesFile(nominal ? [] : shapes, scopeNames({})).split("\n").filter((l) => !l.startsWith("import ")).join("\n")
   return `import TsLean\nimport TsLean.Value\nopen TsLean\n${header}\n${body}\n${CHECKS}`
 }
 
@@ -141,12 +142,12 @@ describe("canonical record shapes", () => {
     const { a, b } = program()
     const shapeOf = (m: TsirModule, name: string) => {
       const decls = new Map(m.types.map((d) => [d.id as string, d]))
-      return shapeOfRecord(decls.get(`t:${m.path}#${name}`) as never, decls)!.qualified
+      return shapeOfRecord(decls.get(`t:${m.path}#${name}`) as never, decls, scopeNames({}))!.qualified
     }
     const label = shapeOf(a, "Label")
     expect(shapeOf(b, "Tag")).toBe(label)
     expect(shapeOf(b, "Twin")).toBe(label)
-    expect(collectShapes([a, b])).toHaveLength(1)
+    expect(collectShapes([a, b], scopeNames({}))).toHaveLength(1)
     const decls = emitTypeDecls(b, new Map(b.types.map((d) => [d.id as string, d]))).join("\n")
     expect(decls).toContain(`abbrev Record_Tag := ${label}`)
     expect(decls).toContain(`abbrev Record_Twin := ${label}`)
@@ -154,13 +155,13 @@ describe("canonical record shapes", () => {
 
   it("different shapes stay different types", () => {
     const one = mod("m.ts", [record("m.ts", "A", [["x", NUM]]), record("m.ts", "B", [["x", STR]]), record("m.ts", "C", [["y", NUM]])], [])
-    expect(collectShapes([one])).toHaveLength(3)
+    expect(collectShapes([one], scopeNames({}))).toHaveLength(3)
   })
 
   it("a shape mentioning another record names it by ITS shape (dependencies first)", () => {
     const inner = record("m.ts", "Inner", [["v", NUM]])
     const outer = record("m.ts", "Outer", [["in", { k: "ref", decl: "t:m.ts#Inner" } as TsirType]])
-    const shapes = collectShapes([mod("m.ts", [outer, inner], [])])
+    const shapes = collectShapes([mod("m.ts", [outer, inner], [])], scopeNames({}))
     expect(shapes.map((s) => s.deps.length)).toEqual([0, 1])
     expect(shapes[1]!.lines.join("\n")).toContain(shapes[0]!.qualified)
   })
@@ -168,7 +169,7 @@ describe("canonical record shapes", () => {
   it("a recursive record has no canonical shape and stays a nominal structure", () => {
     const node = record("m.ts", "Node", [["next", { k: "option", some: { k: "ref", decl: "t:m.ts#Node" }, none: "undef" } as TsirType]])
     const m = mod("m.ts", [node], [])
-    expect(collectShapes([m])).toHaveLength(0)
+    expect(collectShapes([m], scopeNames({}))).toHaveLength(0)
     expect(emitTypeDecls(m, new Map([[node.id as string, node]])).join("\n")).toContain("structure Record_Node where")
   })
 

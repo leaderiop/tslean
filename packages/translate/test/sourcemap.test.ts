@@ -6,13 +6,13 @@ import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
 import {
   buildSourceMap,
   leanToTs,
-  moduleNamespace,
   positionOf,
   renderSourceMap,
   summarize,
   tsToLean,
   verifySourceMap,
 } from "../src/index.ts"
+import { moduleNamespace, scopeNames } from "../src/lean-names.ts"
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const GOLDEN = resolve(REPO, "fixtures/golden/tsir")
@@ -55,11 +55,12 @@ const LEAN = [
 const typeSpan = span("export interface Point", "}")
 const input = {
   module: mini,
+  lean: scopeNames({}),
   leanText: LEAN,
   typeSpans: [{ decl: "t:apps/mini.ts#Point", span: typeSpan }],
   frontRefused: [{ decl: "v:apps/mini.ts#nope", codes: ["TSL-E101"], span: fnSpan }],
 }
-const env = { leanText: LEAN, readSource: (f: string) => (f === "apps/mini.ts" ? SOURCE : undefined) }
+const env = { names: scopeNames({}), leanText: LEAN, readSource: (f: string) => (f === "apps/mini.ts" ? SOURCE : undefined) }
 
 describe("buildSourceMap", () => {
   const map = buildSourceMap(input)
@@ -160,7 +161,7 @@ describe("corpus source maps (47 modules)", () => {
     const problems: string[] = []
     for (const m of modules) {
       const { leanText, committed } = load(m)
-      problems.push(...verifySourceMap(JSON.parse(committed), { leanText, readSource }).map((p) => `${m.path}: ${p}`))
+      problems.push(...verifySourceMap(JSON.parse(committed), { names: scopeNames({}), leanText, readSource }).map((p) => `${m.path}: ${p}`))
     }
     expect(problems).toEqual([])
   })
@@ -193,7 +194,7 @@ describe("corpus source maps (47 modules)", () => {
         contentHash: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
       })
       const rebuilt = renderSourceMap(
-        buildSourceMap({ module: program.modules[0]!, leanText, frontRefused: manifest.refused.filter(ofModule(m.path)), typeSpans: manifest.typeSpans.filter(ofModule(m.path)) }),
+        buildSourceMap({ module: program.modules[0]!, lean: scopeNames({}), leanText, frontRefused: manifest.refused.filter(ofModule(m.path)), typeSpans: manifest.typeSpans.filter(ofModule(m.path)) }),
       )
       expect(rebuilt).toBe(committed)
     }

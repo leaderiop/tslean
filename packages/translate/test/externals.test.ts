@@ -4,6 +4,7 @@ import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { emitExpr } from "../src/expr.ts"
 import { collectExternalSignatures, externalSignature, renderExternalsFile } from "../src/externals.ts"
 import { print } from "../src/print.ts"
+import { scopeNames } from "../src/lean-names.ts"
 
 /** T-P2-09-F2: signature-keyed opaque externals shared by the emitter and
  * the External.lean generator. */
@@ -113,7 +114,7 @@ describe("External.lean", () => {
     expect(sigs.map((s) => s.id).sort()).toEqual(["x:es/Array#prototype.push", "x:es/ReadonlyArray#prototype.find"])
     const names = sigs.map((s) => s.name)
     expect(names).toEqual([...names].sort())
-    const file = renderExternalsFile(sigs)
+    const file = renderExternalsFile(sigs, scopeNames({}))
     expect(file).toContain("namespace TsLeanCorpus.External")
     expect(file).not.toMatch(/^axiom\b/m)
     for (const s of sigs) expect(file).toContain(s.decl)

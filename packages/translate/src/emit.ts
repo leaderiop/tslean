@@ -5,12 +5,14 @@ import { raw } from "./leandoc.ts"
 import { docCommentText, lineCommentText } from "./print.ts"
 import type { TsirModule, TsirProgram, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { assembleModule, emitProgram } from "./funs.ts"
-import { importsOf } from "./program.ts"
+import { importsOf, indexProgram } from "./program.ts"
 import { renderProgramOracle } from "./oracle.ts"
 import type { ProgramOracle } from "./oracle.ts"
-import { declName, leanName, leanType } from "./types.ts"
+import { leanType } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
-import { moduleFiles, namespacePrefix } from "./layout.ts"
+import { mangleIdent } from "./names.ts"
+import { DEFAULT_LEAN_ROOT, leanNames, scopeNames } from "./lean-names.ts"
+import type { LeanNames } from "./lean-names.ts"
 import { derivable, shapeOfRecord } from "./shapes.ts"
 import { declEdges, declarationGroups, isRecursive } from "@ts-lean/tsir"
 import { unionHelperLines, unionInductiveLines } from "./unions.ts"
@@ -36,8 +38,34 @@ function header(comment: string): readonly string[] {
   return [`-- ${lineCommentText(comment)}`]
 }
 
-export function translateProgram(program: TsirProgram): readonly TranslatedFile[] {
-  return translateModules(program.modules).modules.flatMap((t) => t.files)
+/** `root` defaults to {@link DEFAULT_LEAN_ROOT}: the entry of the tests and the loop-example generator.
+ *
+ * @deprecated transitional (T-NAME-01): the production entry is {@link translateModules}, which takes the root
+ * (required). Deleted by T-OUT-01. */
+export function translateProgram(program: TsirProgram, root: string = DEFAULT_LEAN_ROOT): readonly TranslatedFile[] {
+  return translateModules(program.modules, { root }).modules.flatMap((t) => t.files)
+}
+
+/** The three generated files of a module, relative to the output root (Aeneas pattern, ADR-EL-013):
+ * what `ModuleTranslation.files` carries. The corpus merges them into the one `<Root>/<M>.lean`
+ * (`LeanNames.module(path).file`). */
+function moduleFiles(modulePath: string): { readonly types: string; readonly funs: string; readonly externals: string } {
+  const dir = modulePath.replace(/\.ts$/, "")
+  return { types: `${dir}/Types.lean`, funs: `${dir}/Funs.lean`, externals: `${dir}/FunsExternal_Template.lean` }
+}
+
+/** What a translation options object holds. */
+export interface TranslateOptions {
+  /** The root namespace of the generated Lean (`<Root>.<M>`, `<Root>.External`, …): required. */
+  readonly root: string
+}
+
+/** A refusal of the project as a whole: its Lean layout cannot hold the modules (`TSL-E510`, `LeanNames.layoutProblems`),
+ * or type declarations alone import one another in a cycle (`TSL-E511`, `Linked.typeOnlyCycles`). One per module involved. */
+export interface ProjectRefusal {
+  readonly code: "TSL-E510" | "TSL-E511"
+  readonly module: string
+  readonly message: string
 }
 
 /** One module's translation: its three files and the other modules its Lean
@@ -54,6 +82,11 @@ export interface TranslatedModules {
   /** The program's import cycles no declaration refusal breaks (type
    * declarations only): the caller refuses the project (`TSL-E511`). */
   readonly cycles: readonly (readonly string[])[]
+  /** The refusals of the project as a whole, `TSL-E510` (the layout) or, when the layout holds, `TSL-E511` (a type-only
+   * import cycle), one per module involved. A project the layout refuses is not translated: `modules` is empty. */
+  readonly projectRefusals: readonly ProjectRefusal[]
+  /** The names every file of this translation is spelled with: the External, Shapes and source-map renderers read them. */
+  readonly lean: LeanNames
   /** The DRT oracle files and dispatch table, rendered from THIS translation's
    * emission and refusals (no declaration is emitted again), on first read. */
   readonly oracle: ProgramOracle
@@ -66,17 +99,24 @@ export interface TranslatedModules {
  * id), and each module is assembled from that: a refused declaration is its
  * refusal line, every other declaration names only declarations that are
  * emitted, in modules the file imports. */
-export function translateModules(modules: readonly TsirModule[]): TranslatedModules {
-  const emitted = emitProgram(modules)
+export function translateModules(modules: readonly TsirModule[], options: TranslateOptions): TranslatedModules {
+  const programIndex = indexProgram(modules)
+  const lean = leanNames(programIndex, options.root)
+  const layoutRefusals = lean.layoutProblems()
+  if (layoutRefusals.length > 0) {
+    // The layout cannot hold these modules: nothing is translated for it.
+    return { modules: [], cycles: [], projectRefusals: layoutRefusals, lean, oracle: { files: {}, table: [] } }
+  }
+  const emitted = emitProgram(modules, options.root, { index: programIndex, lean })
   const { index, linked } = emitted
   const out: ModuleTranslation[] = []
   for (const mod of modules) {
-    const prefix = namespacePrefix(mod.path)
+    const prefix = lean.module(mod.path).lean
     const layout = moduleFiles(mod.path)
     const decls: TypeDecls = new Map(mod.types.map((d) => [d.id as string, d]))
     const body: string[] = [
       ...header(`generated from ${mod.path} — do not edit`),
-      ...emitTypeDecls(mod, decls, index.facts.types),
+      ...emitTypeDecls(mod, decls, index.facts.types, lean),
     ]
     const funs: string[] = [...header(`generated from ${mod.path} — do not edit`), ...assembleModule(emitted.emissions.get(mod.path)!, linked.refusal)]
     const externals: string[] = [
@@ -97,6 +137,12 @@ export function translateModules(modules: readonly TsirModule[]): TranslatedModu
   return {
     modules: out,
     cycles: linked.typeOnlyCycles,
+    projectRefusals: linked.typeOnlyCycles.flatMap((cycle) => cycle.map((path): ProjectRefusal => ({
+      code: "TSL-E511",
+      module: path,
+      message: `module ${path} is on an import cycle through type declarations (${[...cycle, cycle[0]].join(" → ")}); a Lean import cannot be cyclic: declare the types the modules share in one of them`,
+    }))),
+    lean,
     get oracle(): ProgramOracle {
       oracle ??= renderProgramOracle(emitted)
       return oracle
@@ -120,23 +166,23 @@ export function translateModules(modules: readonly TsirModule[]): TranslatedModu
  * nested occurrences through `List`/`Option`/`×` (measured, T-P0-29
  * frontier report); `deriving` cannot see through a recursive family and is
  * never requested for one. */
-export function emitTypeDecls(mod: TsirModule, decls: TypeDecls, program?: TypeDecls): readonly string[] {
+export function emitTypeDecls(mod: TsirModule, decls: TypeDecls, program?: TypeDecls, names: LeanNames = scopeNames({}, mod)): readonly string[] {
   const lines: string[] = []
   const emitted = new Set<string>()
   const byId = new Map(mod.types.map((d) => [d.id as string, d]))
   const graph = new Map(mod.types.map((d) => [d.id, d]))
   const groups = declarationGroups(graph)
-  // Every type a declaration mentions is a qualified reference (`declRef`,
+  // Every type a declaration mentions is a qualified reference (`LeanNames.ref`,
   // T-P2-55); `program` names the kind of another module's declaration.
-  const tctx = { decls, program, err: "TsLean.TslValue" }
+  const tctx = { decls, program, names, err: "TsLean.TslValue" }
   const depsOf = (decl: TsirTypeDecl): string[] => declEdges(decl).map((edge) => edge.id)
 
   const structureLines = (decl: Extract<TsirTypeDecl, { k: "record" }>, indent: string, derive: boolean): string[] => {
-    const out = [`${indent}structure ${declName(decl.id, "record")} where`]
+    const out = [`${indent}structure ${names.site(decl.id, "record")} where`]
     for (const field of decl.fields) {
       const base = leanType(field.type, tctx)
       const type = field.optional && field.type.k !== "option" ? `(Option ${base})` : base
-      out.push(`${indent}  ${leanName(field.name)} : ${type}`)
+      out.push(`${indent}  ${mangleIdent(field.name)} : ${type}`)
     }
     if (decl.fields.length === 0) out.push(`${indent}  unit : Unit := ()`)
     if (derive && decl.fields.every((f) => derivable(f.type, decls))) out.push(`${indent}  deriving Repr, BEq`)
@@ -146,10 +192,10 @@ export function emitTypeDecls(mod: TsirModule, decls: TypeDecls, program?: TypeD
   const emitDecl = (decl: TsirTypeDecl): void => {
     switch (decl.k) {
       case "record": {
-        const shape = shapeOfRecord(decl, decls)
+        const shape = shapeOfRecord(decl, decls, names)
         if (shape !== undefined) {
           lines.push(`/-- \`${docCommentText(decl.name)}\`: the canonical shape \`${shape.name}\` (structural identity, T-P2-09-F4). -/`)
-          lines.push(`abbrev ${declName(decl.id, "record")} := ${shape.qualified}`)
+          lines.push(`abbrev ${names.site(decl.id, "record")} := ${shape.qualified}`)
           break
         }
         lines.push(...structureLines(decl, "", true))
@@ -157,13 +203,13 @@ export function emitTypeDecls(mod: TsirModule, decls: TypeDecls, program?: TypeD
       }
       case "enum":
         lines.push(`/-- \`${docCommentText(decl.name)}\`: a union of string literals (${decl.members.map(docCommentText).join(" | ")}). -/`)
-        lines.push(`abbrev ${declName(decl.id, "enum")} := TsLean.JsString`)
+        lines.push(`abbrev ${names.site(decl.id, "enum")} := TsLean.JsString`)
         break
       case "alias":
-        lines.push(`abbrev ${declName(decl.id, "alias")} := ${leanType(decl.target, tctx)}`)
+        lines.push(`abbrev ${names.site(decl.id, "alias")} := ${leanType(decl.target, tctx)}`)
         break
       case "union":
-        lines.push(...unionInductiveLines(decl), ...unionHelperLines(decl))
+        lines.push(...unionInductiveLines(names, decl), ...unionHelperLines(names, decl))
         break
       default:
         assertNever(decl, "TSIR type declaration")
@@ -205,7 +251,7 @@ export function emitTypeDecls(mod: TsirModule, decls: TypeDecls, program?: TypeD
     for (const a of aliases.values()) {
       if (!cyclic.has(a.id as string)) continue
       lines.push(`-- TSL-E503: type alias ${lineCommentText(a.name)} is recursive through aliases and containers only; that denotes no inductive family and is not emitted`)
-      lines.push(`opaque ${declName(a.id, "alias")} : Type`)
+      lines.push(`opaque ${names.site(a.id, "alias")} : Type`)
     }
     emitGroup(ordered.filter((d) => !cyclic.has(d.id as string)), new Map([...aliases].filter(([id]) => !cyclic.has(id))))
   }
@@ -220,14 +266,14 @@ export function emitTypeDecls(mod: TsirModule, decls: TypeDecls, program?: TypeD
       lines.push("mutual")
       for (const member of nonAliases) {
         if (member.k === "record") lines.push(...structureLines(member, "  ", false))
-        else if (member.k === "union") lines.push(...unionInductiveLines(member, "  "))
+        else if (member.k === "union") lines.push(...unionInductiveLines(names, member, "  "))
         else throw new Error(`ts-lean internal error: ${member.k} ${member.id} inside a recursive type group`)
       }
       lines.push("end")
-      for (const member of nonAliases) if (member.k === "union") lines.push(...unionHelperLines(member))
+      for (const member of nonAliases) if (member.k === "union") lines.push(...unionHelperLines(names, member))
     }
     for (const a of aliases.values()) {
-      if (ordered.includes(a)) lines.push(`abbrev ${declName(a.id, "alias")} := ${leanType(a.target, tctx)}`)
+      if (ordered.includes(a)) lines.push(`abbrev ${names.site(a.id, "alias")} := ${leanType(a.target, tctx)}`)
     }
   }
   for (const decl of mod.types) visit(decl)

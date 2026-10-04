@@ -17,6 +17,7 @@ import { lean, moduleText } from "./support/lean-probe.ts"
 import { arbitraryFor } from "../../drt/src/arbitrary.ts"
 import { runTs } from "../../drt/src/tsrunner.ts"
 import type { TsRunOutcome } from "../../drt/src/tsrunner.ts"
+import { DEFAULT_LEAN_ROOT, scopeNames } from "../src/lean-names.ts"
 
 /* T-P4-02: the Lean DRT oracle.
  *
@@ -259,7 +260,7 @@ describe("oracle generation (T-P4-02)", () => {
   const modules = corpusModules()
 
   it("dispatches every corpus function and constant, keyed by TSIR declaration id", () => {
-    const table = oracleTable(modules)
+    const table = oracleTable(modules, DEFAULT_LEAN_ROOT)
     const expected = modules.flatMap((m) => [...m.functions.map((f) => f.id as string), ...m.constants.map((c) => c.id as string)]).sort()
     expect(table.map((e) => e.key).sort()).toEqual(expected)
     // No corpus function needs a refusal today; a refusal would carry its reason.
@@ -268,12 +269,12 @@ describe("oracle generation (T-P4-02)", () => {
     expect(byKey.get("v:apps/number-guard-erasure.ts#clampDepth")).toMatchObject({ reachesExternal: true, throws: "opaque" })
     expect(byKey.get("v:apps/decision-fold.ts#evalNode")).toMatchObject({ reachesExternal: false, throws: null })
     // The `ε`-generic definitions run at `ε := Empty`: no thrown outcome can be fabricated.
-    expect(oracleFiles(modules).files["Apps/DecisionFold/Oracle.lean"]).toContain("evalNode (ε := Empty) x0 x1 x2 x3")
+    expect(oracleFiles(modules, DEFAULT_LEAN_ROOT).files["Apps/DecisionFold/Oracle.lean"]).toContain("evalNode (ε := Empty) x0 x1 x2 x3")
   })
 
   it("is byte-deterministic and independent of module order", () => {
-    const a = oracleFiles(modules).files
-    const b = oracleFiles([...modules].reverse()).files
+    const a = oracleFiles(modules, DEFAULT_LEAN_ROOT).files
+    const b = oracleFiles([...modules].reverse(), DEFAULT_LEAN_ROOT).files
     expect(JSON.stringify(b)).toBe(JSON.stringify(a))
     expect(Object.keys(a)).toContain("Oracle.lean")
   })
@@ -294,13 +295,13 @@ describe("oracle generation (T-P4-02)", () => {
         f("fine", [{ k: "tuple", elems: [{ k: "num" }, { k: "str" }], readonly: true }], { k: "set", elem: { k: "str" } }),
       ],
     } as unknown as TsirModule
-    const reasons = Object.fromEntries(oracleTable([mod]).map((e) => [e.name, e.refused]))
+    const reasons = Object.fromEntries(oracleTable([mod], DEFAULT_LEAN_ROOT).map((e) => [e.name, e.refused]))
     expect(reasons.takesNull).toMatch(/null/)
     expect(reasons.takesBigint).toMatch(/bigint/)
     expect(reasons.returnsFn).toMatch(/function value/)
     expect(reasons.nullable).toMatch(/none is null/)
     expect(reasons.fine).toBeNull()
-    const text = renderModuleOracle(mod, [mod]).body
+    const text = renderModuleOracle(mod, [mod], DEFAULT_LEAN_ROOT).body
     expect(text).toContain('.error "no oracle for v:apps/probe.ts#takesNull')
   })
 })
@@ -340,7 +341,7 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
     const codec = contextOf(modules)
     const decls = new Map<string, TsirTypeDecl>(modules.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
     const rand = mulberry32(SEED)
-    const table = oracleTable(modules).filter((e) => e.exported && e.refused === null)
+    const table = oracleTable(modules, DEFAULT_LEAN_ROOT).filter((e) => e.exported && e.refused === null)
     const verdicts: { key: string; verdict: Verdict; args: unknown; node: Outcome; lean: Outcome }[] = []
     const illTyped: string[] = []
     for (const mod of modules) {
@@ -424,10 +425,10 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
   beforeAll(async () => {
     const { program } = await extractProgram("packages/translate/test/fixtures/oracle/tsconfig.json", { repoRoot: REPO })
     const mod = program.modules.find((m) => m.path === FIXTURE)!
-    const oracleText = renderModuleOracle(mod, [mod])
+    const oracleText = renderModuleOracle(mod, [mod], DEFAULT_LEAN_ROOT)
     table = oracleText.entries
     codec = contextOf([mod])
-    const root = renderOracleRoot([oracleText], [mod.path])
+    const root = renderOracleRoot([oracleText], [mod.path], scopeNames({}))
     const noImports = (t: string) => t.split("\n").filter((l) => !l.startsWith("import ")).join("\n")
     // A throwaway Lake package that requires this repository: the fixture
     // compiles to a NATIVE executable against the repository's own TsLean build.
@@ -436,7 +437,7 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
     writeFileSync(join(dir, "lakefile.toml"), `name = "probe"\n\n[[require]]\nname = "effect-lean"\npath = ${JSON.stringify(REPO)}\n\n[[lean_exe]]\nname = "probe"\nroot = "Probe"\n`)
     writeFileSync(join(dir, "Probe.lean"), [
       "import TsLean", "import TsLean.Value", "import TsLean.Oracle", "open TsLean",
-      noImports(renderShapesFile(collectShapes([mod]))), ...moduleText(mod), oracleText.body, root.body, "",
+      noImports(renderShapesFile(collectShapes([mod], scopeNames({})), scopeNames({}))), ...moduleText(mod), oracleText.body, root.body, "",
     ].join("\n"))
     const build = spawnSync(LAKE, ["build", "probe"], { cwd: dir, encoding: "utf8", timeout: 900000 })
     expect(build.status, `${build.stdout}${build.stderr}`).toBe(0)
@@ -633,7 +634,7 @@ describe("oracle Set/Map key decoders agree with ValueCodec.inhabits (T-P4-11)",
     expect(expected.filter((x) => !x).length).toBe(20)
     const program = ["import TsLean.Oracle", "open TsLean", ""]
     cases.forEach(([t, v], k) => {
-      program.push(`#eval IO.println s!"KEYCASE ${k} {match TslValue.fromJsonString ${JSON.stringify(JSON.stringify(toJson(v)))} with | none => "noparse" | some v => match ${argumentDecoder(t, mod, modules)} v with | .ok _ => "ok" | .error (.malformed _) => "malformed" | .error (.outside _) => "outside"}"`)
+      program.push(`#eval IO.println s!"KEYCASE ${k} {match TslValue.fromJsonString ${JSON.stringify(JSON.stringify(toJson(v)))} with | none => "noparse" | some v => match ${argumentDecoder(t, mod, modules, DEFAULT_LEAN_ROOT)} v with | .ok _ => "ok" | .error (.malformed _) => "malformed" | .error (.outside _) => "outside"}"`)
     })
     const r = await lean(`${program.join("\n")}\n`)
     expect(r.status, r.output).toBe(0)

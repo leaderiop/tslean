@@ -4,6 +4,7 @@ import { moduleDependencies, translateModules } from "../src/emit.ts"
 import { callGraph, errorTypeName, mutualGroups, programFacts, throwingFunctions } from "../src/funs.ts"
 import { namespacePrefix } from "../src/layout.ts"
 import { HEADER, lean } from "./support/lean-probe.ts"
+import { DEFAULT_LEAN_ROOT } from "../src/lean-names.ts"
 
 /** T-BUG-04 (B4): a callee that is a LOCAL (`l:k`, a parameter or a lambda
  * bound in the body) is never a module declaration, whatever the module
@@ -53,7 +54,7 @@ const bindsLocalF = (path: string): TsirModule["functions"][number] =>
   ])
 
 const funsText = (modules: readonly TsirModule[], path: string): string =>
-  translateModules(modules).modules.find((t) => t.module.path === path)!.files[1]!.content
+  translateModules(modules, { root: DEFAULT_LEAN_ROOT }).modules.find((t) => t.module.path === path)!.files[1]!.content
 const defLine = (text: string, name: string): string | undefined => text.split("\n").find((l) => new RegExp(`^\\s*(partial )?def ${name}\\b`).test(l))
 
 describe("a local callee never stands for a module declaration (T-BUG-04, B4)", () => {
@@ -128,7 +129,7 @@ describe("a local callee never stands for a module declaration (T-BUG-04, B4)", 
     expect(mutualGroups(b)).toEqual([["g"]])
     expect(funsText([a, b], "b.ts")).not.toContain("partial_fixpoint")
     expect(moduleDependencies(b)).toEqual([])
-    expect(translateModules([a, b]).modules.find((t) => t.module.path === "b.ts")!.dependencies).toEqual([])
+    expect(translateModules([a, b], { root: DEFAULT_LEAN_ROOT }).modules.find((t) => t.module.path === "b.ts")!.dependencies).toEqual([])
   })
 
   it("elaborates in the real Lean compiler, and user answers what Node answers", { timeout: 600000 }, async () => {
@@ -136,7 +137,7 @@ describe("a local callee never stands for a module declaration (T-BUG-04, B4)", 
     const userK = fn("p.ts", "userK", [["k", FN_TYPE]], [ret(call("l:k", [lit(1)]))])
     const userF = fn("p.ts", "userF", [["f", THUNK_TYPE]], [ret(call("l:f", []))])
     const modules = [mod("p.ts", [refusedK("p.ts"), userK, throwingF("p.ts"), userF])]
-    const text = translateModules(modules).modules.find((t) => t.module.path === "p.ts")!.files.map((f) => f.content).join("\n")
+    const text = translateModules(modules, { root: DEFAULT_LEAN_ROOT }).modules.find((t) => t.module.path === "p.ts")!.files.map((f) => f.content).join("\n")
     const p = namespacePrefix("p.ts")
     // Node: userK(x => x + 1) = 2, userF(() => 7) = 7.
     const node = { userK: ((k: (x: number) => number) => k(1))((x) => x + 1), userF: ((f: () => number) => f())(() => 7) }

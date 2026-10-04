@@ -4,8 +4,8 @@ import { dirname, join, resolve } from "node:path"
 import type { ModuleSourceMap, SourceMapEntry } from "@ts-lean/translate"
 import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, toCanonicalJson } from "@ts-lean/tsir"
-import { leanRootProblem } from "@ts-lean/translate"
-import { ProjectRefused, compareTree, extractTypeValid, formatDiagnostic, leanCorpusFiles, leanModuleSuffix, readTsirGoldens, staleTsirFiles, tsirGoldenFiles, writeLeanTree } from "../corpus.ts"
+import { leanRootProblem, moduleIdentity } from "@ts-lean/translate"
+import { ProjectRefused, compareTree, extractTypeValid, formatDiagnostic, leanCorpusFiles, readTsirGoldens, staleTsirFiles, tsirGoldenFiles, writeLeanTree } from "../corpus.ts"
 import type { GoldenManifest } from "../corpus.ts"
 import { ALLOWED_AXIOMS, LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, auditLibrary, checkToolchainVersion, formatAuditFinding, introspect, processToolchain, readLakefile, resolveLake, toolchainHint } from "../lean/index.ts"
 import type { Introspection, IntrospectedTheorem, LeanRun, LeanToolchain } from "../lean/index.ts"
@@ -239,7 +239,7 @@ function indexMaps(maps: readonly ModuleSourceMap[], root: string): SourceIndex 
   const byLean = new Map<string, SourceMapEntry>()
   const byId = new Map<string, SourceMapEntry>()
   for (const m of maps) {
-    byModule.set(`${root}.${leanModuleSuffix(m.module)}`, m)
+    byModule.set(moduleIdentity(m.module, root).lean, m)
     for (const e of m.entries) {
       byLean.set(e.lean, e)
       byId.set(e.tsirId, e)
@@ -1174,7 +1174,7 @@ async function verifyCorpus(args: VerifyArgs, root: string, tc: LeanToolchain): 
   let maps: ModuleSourceMap[] = []
   try {
     golden = readTsirGoldens(resolve(root, CORPUS.goldens))
-    const files = leanCorpusFiles(golden.manifest, golden.modules)
+    const files = leanCorpusFiles(golden.manifest, golden.modules, { root: CORPUS_LAYOUT.leanRoot })
     maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
     const diff = compareTree(resolve(root, CORPUS.leanRoot), files, ["TsLeanCorpus"])
     const failures = [

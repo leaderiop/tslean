@@ -8,6 +8,7 @@ import type { TsirModule, ValueCodec } from "@ts-lean/tsir"
 import { literalPools, mergeReports, runDrt } from "@ts-lean/drt"
 import type { DrtFunction, DrtReport } from "@ts-lean/drt"
 import type { LiteralPools } from "@ts-lean/drt"
+import { DEFAULT_LEAN_ROOT } from "@ts-lean/translate"
 import { oracleTable } from "../../../translate/src/oracle.ts"
 import { readTsirGoldens } from "../corpus.ts"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersion, processToolchain, resolveLake, toolchainHint } from "../lean/index.ts"
@@ -151,7 +152,8 @@ Exit codes:
 export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: string): { functions: DrtFunction[]; codec: ValueCodec; literals: Map<string, LiteralPools> } {
   const codec = valueCodec(programTypeTable(modules))
   const byId = new Map(modules.flatMap((m) => m.functions.map((f) => [f.id as string, f] as const)))
-  const functions = oracleTable(modules).map((e): DrtFunction => {
+  // The table is the same under every root: the oracle this command runs is the corpus's.
+  const functions = oracleTable(modules, DEFAULT_LEAN_ROOT).map((e): DrtFunction => {
     const fn = byId.get(e.key)
     const mutated = new Set<string>(fn?.effects.mutatesParams ?? [])
     return {

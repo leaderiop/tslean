@@ -18,22 +18,24 @@
 import { readFileSync, readdirSync, existsSync } from "node:fs"
 import { resolve } from "node:path"
 import { summarize, verifySourceMap } from "../packages/translate/src/sourcemap.ts"
-import { declName, leanName } from "../packages/translate/src/types.ts"
-import { namespacePrefix } from "../packages/translate/src/layout.ts"
-import { decodeTsirModule } from "../packages/tsir/src/index.ts"
+import { leanNames } from "../packages/translate/src/lean-names.ts"
+import { indexProgram } from "../packages/translate/src/program.ts"
+import { decodeTsirModule, idModule } from "../packages/tsir/src/index.ts"
 
 const GOLDEN_DIR = "fixtures/golden/tsir"
-const CORPUS_DIR = "lean/TsLeanCorpus"
-const pascal = (segment) => segment.split(/[-_.]/).map((w) => (w === "" ? "" : w[0].toUpperCase() + w.slice(1))).join("")
-const leanBase = (modulePath) => modulePath.replace(/\.ts$/, "").split("/").map(pascal).join("/")
+const LEAN_DIR = "lean"
+const CORPUS_ROOT = "TsLeanCorpus"
+const CORPUS_DIR = `${LEAN_DIR}/${CORPUS_ROOT}`
 
 export function checkCorpusSourceMaps() {
   const problems = []
   const manifest = JSON.parse(readFileSync(resolve(GOLDEN_DIR, "manifest.json"), "utf8"))
   const maps = []
   const seenMapFiles = new Set()
-  for (const name of readdirSync(resolve(GOLDEN_DIR)).filter((f) => f.endsWith(".tsir.json")).sort()) {
-    const mod = JSON.parse(readFileSync(resolve(GOLDEN_DIR, name), "utf8"))
+  const goldens = readdirSync(resolve(GOLDEN_DIR)).filter((f) => f.endsWith(".tsir.json")).sort().map((name) => [name, JSON.parse(readFileSync(resolve(GOLDEN_DIR, name), "utf8"))])
+  // The spelling of every Lean name is `LeanNames`'s (T-NAME-01); T-OUT-02 replaces this deep import with outcomes.
+  const names = leanNames(indexProgram(goldens.map(([, mod]) => mod).filter((mod) => mod.path.startsWith("apps/"))), CORPUS_ROOT)
+  for (const [name, mod] of goldens) {
     // Validate against the version the manifest states (EL-COMP-005 §8): an
     // unknown version or key is refused. The raw JSON is what is compared
     // below (the decoded value orders keys by schema, not canonically).
@@ -43,7 +45,7 @@ export function checkCorpusSourceMaps() {
       throw new Error(`check-corpus-sourcemaps: ${GOLDEN_DIR}/${name}: ${e instanceof Error ? e.message : String(e)}`)
     }
     if (!mod.path.startsWith("apps/")) continue
-    const base = `${CORPUS_DIR}/${leanBase(mod.path)}`
+    const base = `${LEAN_DIR}/${names.module(mod.path).file.replace(/\.lean$/, "")}`
     const mapPath = `${base}.sourcemap.json`
     seenMapFiles.add(mapPath)
     if (!existsSync(resolve(mapPath))) {
@@ -60,16 +62,15 @@ export function checkCorpusSourceMaps() {
         return undefined
       }
     }
-    for (const p of verifySourceMap(map, { leanText, readSource })) problems.push(`${mod.path}: ${p}`)
+    for (const p of verifySourceMap(map, { names, leanText, readSource })) problems.push(`${mod.path}: ${p}`)
 
     // Oracle: every TSIR declaration is accounted for.
-    const prefix = namespacePrefix(mod.path)
     const mapped = new Set(map.entries.map((e) => e.tsirId))
     const refusedIds = new Set(map.refused.map((r) => r.tsirId))
     const need = [
-      ...mod.functions.map((f) => [f.id, `${prefix}.${leanName(f.name)}`]),
-      ...mod.constants.map((c) => [c.id, `${prefix}.${leanName(c.name)}`]),
-      ...mod.types.map((t) => [t.id, `${prefix}.${declName(t.id, t.k)}`]),
+      ...mod.functions.map((f) => [f.id, names.ref(f.id)]),
+      ...mod.constants.map((c) => [c.id, names.ref(c.id)]),
+      ...mod.types.map((t) => [t.id, names.ref(t.id, t.k)]),
     ]
     for (const [id, lean] of need) {
       if (!mapped.has(id) && !refusedIds.has(id)) problems.push(`${mod.path}: ${id} is neither mapped nor reported refused`)
@@ -83,7 +84,7 @@ export function checkCorpusSourceMaps() {
       const entry = map.entries.find((e) => e.tsirId === f.id)
       if (entry !== undefined && JSON.stringify(entry.ts) !== JSON.stringify(f.span)) problems.push(`${mod.path}: ${f.id} span differs from its TSIR span`)
     }
-    for (const r of manifest.refused.filter((row) => row.decl.slice(row.decl.indexOf(":") + 1, row.decl.indexOf("#")) === mod.path)) {
+    for (const r of manifest.refused.filter((row) => idModule(row.decl) === mod.path)) {
       if (!map.refused.some((m) => m.reporter === "front" && m.tsirId === r.decl)) problems.push(`${mod.path}: front refusal ${r.decl} is missing from the map`)
     }
   }

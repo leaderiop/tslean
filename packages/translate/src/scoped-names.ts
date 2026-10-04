@@ -1,6 +1,6 @@
 import type { ExprField, LocalId, ObjectSource, Place, TsirExpr, TsirFunction, TsirParam, TsirStmt } from "@ts-lean/tsir"
 import { assertNever } from "./refusal.ts"
-import { isEmitterVocabulary } from "./fresh-names.ts"
+import { idName } from "@ts-lean/tsir"
 
 /** Lean names of TSIR locals (T-P0-58, EL-COMP-005 §5.1).
  *
@@ -20,7 +20,7 @@ import { isEmitterVocabulary } from "./fresh-names.ts"
  *    `localName` of it is never another binding's name).
  *
  * A source name that the emitted Lean uses unqualified (`none`, `some`,
- * `pure`, `throwJs`, `ε`, a `Record_…` type head; `fresh-names.ts`) is never
+ * `pure`, `throwJs`, `ε`, a `Record_…` type head; `lean-names.ts`) is never
  * kept either: the binding is named by its unique id, `«none#0»` for a first
  * binding (`l:none`; the front-end issues `#2` upward, never `#0`). Kept, it
  * captured the emission's own uses: `const none = …; return undefined`
@@ -42,12 +42,16 @@ import { isEmitterVocabulary } from "./fresh-names.ts"
 
 type Env = ReadonlyMap<string, string>
 
+/** Is a source spelling one the emitted Lean uses unqualified
+ * (`LeanNames.isVocabulary`: the root namespace is part of it)? */
+export type IsVocabulary = (name: string) => boolean
+
 /** A function whose local ids are its emitted names. */
-export function withEmissionNames(fn: TsirFunction): TsirFunction {
+export function withEmissionNames(fn: TsirFunction, isVocabulary: IsVocabulary): TsirFunction {
   let env: Env = new Map()
   const params: TsirParam[] = []
   for (const p of fn.params) {
-    const [next, id] = bind(env, p.id)
+    const [next, id] = bind(env, p.id, isVocabulary)
     env = next
     params.push({ ...p, id })
   }
@@ -55,7 +59,7 @@ export function withEmissionNames(fn: TsirFunction): TsirFunction {
   return {
     ...fn,
     params,
-    body: stmts(fn.body, env)[0],
+    body: walks(isVocabulary).stmts(fn.body, env)[0],
     // The effect summary and the ownership facts name parameters (and, for
     // ownership, top-level locals); a parameter keeps its id (it is bound
     // first), and the other ids are not read by the emission.
@@ -64,21 +68,19 @@ export function withEmissionNames(fn: TsirFunction): TsirFunction {
 }
 
 /** A constant initialiser whose lambda parameters are named for emission. */
-export function exprWithEmissionNames(e: TsirExpr): TsirExpr {
-  return expr(e, new Map())
+export function exprWithEmissionNames(e: TsirExpr, isVocabulary: IsVocabulary): TsirExpr {
+  return walks(isVocabulary).expr(e, new Map())
 }
 
 /** The source spelling of an id: `l:x#2` → `x`. */
-function sourceName(id: string): string {
-  return id.replace(/^l:/, "").replace(/#\d+$/, "")
-}
+const sourceName = (id: string): string => idName(id)
 
 /** Bind `id` in `env`: its emitted id is the source name when that is free
  * among the visible bindings, else the unique id itself. */
-function bind(env: Env, id: string): [Env, LocalId] {
+function bind(env: Env, id: string, isVocabulary: IsVocabulary): [Env, LocalId] {
   const taken = new Set(env.values())
   const base = `l:${sourceName(id)}`
-  const vocabulary = isEmitterVocabulary(sourceName(id))
+  const vocabulary = isVocabulary(sourceName(id))
   let emitted = !taken.has(base) && !vocabulary ? base : id
   // `l:x` itself taken by a binding of another id (`l:x#2`, bound before it in
   // the walk), or the id itself visible (an earlier spelling's repeated id), or
@@ -98,165 +100,169 @@ function bind(env: Env, id: string): [Env, LocalId] {
   return [next, emitted as LocalId]
 }
 
-/** A statement list; returns it renamed and the environment after it (only a
- * loop's `init` list hands its bindings on). */
-function stmts(list: readonly TsirStmt[], env: Env): [TsirStmt[], Env] {
-  const out: TsirStmt[] = []
-  let current = env
-  for (const s of list) {
-    const [renamed, next] = stmt(s, current)
-    out.push(renamed)
-    current = next
+/** The renaming walks, for the vocabulary `v`. */
+function walks(v: IsVocabulary): { readonly stmts: (list: readonly TsirStmt[], env: Env) => [TsirStmt[], Env]; readonly expr: (e: TsirExpr, env: Env) => TsirExpr } {
+  /** A statement list; returns it renamed and the environment after it (only a
+   * loop's `init` list hands its bindings on). */
+  function stmts(list: readonly TsirStmt[], env: Env): [TsirStmt[], Env] {
+    const out: TsirStmt[] = []
+    let current = env
+    for (const s of list) {
+      const [renamed, next] = stmt(s, current)
+      out.push(renamed)
+      current = next
+    }
+    return [out, current]
   }
-  return [out, current]
-}
 
-const block = (list: readonly TsirStmt[], env: Env): TsirStmt[] => stmts(list, env)[0]
+  const block = (list: readonly TsirStmt[], env: Env): TsirStmt[] => stmts(list, env)[0]
 
-function stmt(s: TsirStmt, env: Env): [TsirStmt, Env] {
-  switch (s.k) {
-    case "let": {
-      const init = s.init === null ? null : expr(s.init, env)
-      const [next, id] = bind(env, s.id)
-      return [{ ...s, id, init }, next]
-    }
-    case "assign":
-      return [{ ...s, target: place(s.target, env), value: expr(s.value, env) }, env]
-    case "expr":
-      return [{ ...s, expr: expr(s.expr, env) }, env]
-    case "if":
-      return [{ ...s, cond: expr(s.cond, env), then: block(s.then, env), else: block(s.else, env) }, env]
-    case "switch":
-      return [
-        {
-          ...s,
-          scrutinee: expr(s.scrutinee, env),
-          cases: s.cases.map((c) => ({ ...c, body: block(c.body, env) })),
-          default: s.default === null ? null : block(s.default, env),
-        },
-        env,
-      ]
-    case "forOf": {
-      const iterable = expr(s.iterable, env)
-      const [inner, binding] = bind(env, s.binding)
-      return [{ ...s, iterable, binding, body: block(s.body, inner) }, env]
-    }
-    case "loop": {
-      const [init, head] = stmts(s.init, env)
-      return [{ ...s, init, cond: s.cond === null ? null : expr(s.cond, head), update: block(s.update, head), body: block(s.body, head) }, env]
-    }
-    case "break":
-    case "continue":
-      return [s, env]
-    case "return":
-      return [{ ...s, value: s.value === null ? null : expr(s.value, env) }, env]
-    case "throw":
-      return [{ ...s, value: expr(s.value, env) }, env]
-    case "try": {
-      const body = block(s.body, env)
-      let catchBinding: LocalId | null = null
-      let handlerEnv = env
-      if (s.catchBinding !== null) [handlerEnv, catchBinding] = bind(env, s.catchBinding)
-      return [
-        { ...s, body, catchBinding, handler: s.handler === null ? null : block(s.handler, handlerEnv), finalizer: s.finalizer === null ? null : block(s.finalizer, env) },
-        env,
-      ]
-    }
-    case "genBlock":
-      return [{ ...s, body: block(s.body, env) }, env]
-    default:
-      return assertNever(s, "TSIR statement")
-  }
-}
-
-function place(p: Place, env: Env): Place {
-  switch (p.k) {
-    case "local":
-      return { k: "local", local: (env.get(p.local) ?? p.local) as LocalId }
-    case "field":
-      return { ...p, base: place(p.base, env) }
-    case "index":
-      return { ...p, base: place(p.base, env), index: expr(p.index, env) }
-    default:
-      return assertNever(p, "assignment place")
-  }
-}
-
-/** An expression: `var`/`call` references renamed, a lambda's parameters
- * bound over its body, every other kind rebuilt over its sub-expressions (a
- * total switch: a new kind is a compile error here until it is renamed). */
-function expr(e: TsirExpr, env: Env): TsirExpr {
-  const x = (sub: TsirExpr): TsirExpr => expr(sub, env)
-  const fields = (list: readonly ExprField[]): ExprField[] => list.map((f) => ({ ...f, value: x(f.value) }))
-  switch (e.k) {
-    case "lit":
-    case "libConst":
-      return e
-    case "var":
-      return { ...e, ref: (env.get(String(e.ref)) ?? e.ref) as typeof e.ref }
-    case "call":
-      return { ...e, callee: (env.get(String(e.callee)) ?? e.callee) as typeof e.callee, args: e.args.map(x) }
-    case "field":
-      return { ...e, obj: x(e.obj) }
-    case "index":
-      return { ...e, arr: x(e.arr), index: x(e.index) }
-    case "libCall":
-      return { ...e, receiver: e.receiver === null ? null : x(e.receiver), args: e.args.map(x) }
-    case "extCall":
-      return e.receiver === undefined ? { ...e, args: e.args.map(x) } : { ...e, receiver: x(e.receiver), args: e.args.map(x) }
-    case "num":
-      return { ...e, args: e.args.map(x) }
-    case "strConcat":
-      return { ...e, parts: e.parts.map(x) }
-    case "eq":
-      return { ...e, l: x(e.l), r: x(e.r) }
-    case "logic":
-      return { ...e, l: x(e.l), r: x(e.r) }
-    case "not":
-      return { ...e, arg: x(e.arg) }
-    case "cond":
-      return { ...e, test: x(e.test), then: x(e.then), else: x(e.else) }
-    case "object":
-      return { ...e, fields: fields(e.fields) }
-    case "spreadUpdate":
-      return { ...e, base: x(e.base), fields: fields(e.fields) }
-    case "spreadMerge": {
-      const sources = (list: readonly ObjectSource[]): ObjectSource[] =>
-        list.map((source): ObjectSource => {
-          switch (source.k) {
-            case "props":
-              return { ...source, fields: fields(source.fields) }
-            case "spread":
-              return { ...source, value: x(source.value) }
-            case "when":
-              return { ...source, test: x(source.test), then: sources(source.then), else: sources(source.else) }
-            default:
-              return assertNever(source, "object source")
-          }
-        })
-      return { ...e, sources: sources(e.sources) }
-    }
-    case "array":
-      return { ...e, items: e.items.map((item) => ({ ...item, value: x(item.value) })) }
-    case "lambda": {
-      const captures = e.captures.map((c) => (env.get(c) ?? c) as LocalId)
-      let inner = env
-      const params: TsirParam[] = []
-      for (const p of e.params) {
-        const [next, id] = bind(inner, p.id)
-        inner = next
-        params.push({ ...p, id })
+  function stmt(s: TsirStmt, env: Env): [TsirStmt, Env] {
+    switch (s.k) {
+      case "let": {
+        const init = s.init === null ? null : expr(s.init, env)
+        const [next, id] = bind(env, s.id, v)
+        return [{ ...s, id, init }, next]
       }
-      const body = Array.isArray(e.body) ? block(e.body as readonly TsirStmt[], inner) : expr(e.body as TsirExpr, inner)
-      return { ...e, params, captures, body }
+      case "assign":
+        return [{ ...s, target: place(s.target, env), value: expr(s.value, env) }, env]
+      case "expr":
+        return [{ ...s, expr: expr(s.expr, env) }, env]
+      case "if":
+        return [{ ...s, cond: expr(s.cond, env), then: block(s.then, env), else: block(s.else, env) }, env]
+      case "switch":
+        return [
+          {
+            ...s,
+            scrutinee: expr(s.scrutinee, env),
+            cases: s.cases.map((c) => ({ ...c, body: block(c.body, env) })),
+            default: s.default === null ? null : block(s.default, env),
+          },
+          env,
+        ]
+      case "forOf": {
+        const iterable = expr(s.iterable, env)
+        const [inner, binding] = bind(env, s.binding, v)
+        return [{ ...s, iterable, binding, body: block(s.body, inner) }, env]
+      }
+      case "loop": {
+        const [init, head] = stmts(s.init, env)
+        return [{ ...s, init, cond: s.cond === null ? null : expr(s.cond, head), update: block(s.update, head), body: block(s.body, head) }, env]
+      }
+      case "break":
+      case "continue":
+        return [s, env]
+      case "return":
+        return [{ ...s, value: s.value === null ? null : expr(s.value, env) }, env]
+      case "throw":
+        return [{ ...s, value: expr(s.value, env) }, env]
+      case "try": {
+        const body = block(s.body, env)
+        let catchBinding: LocalId | null = null
+        let handlerEnv = env
+        if (s.catchBinding !== null) [handlerEnv, catchBinding] = bind(env, s.catchBinding, v)
+        return [
+          { ...s, body, catchBinding, handler: s.handler === null ? null : block(s.handler, handlerEnv), finalizer: s.finalizer === null ? null : block(s.finalizer, env) },
+          env,
+        ]
+      }
+      case "genBlock":
+        return [{ ...s, body: block(s.body, env) }, env]
+      default:
+        return assertNever(s, "TSIR statement")
     }
-    case "typeTest":
-      return { ...e, arg: x(e.arg) }
-    case "assumeCast":
-      return { ...e, arg: x(e.arg) }
-    case "yieldStar":
-      return { ...e, arg: x(e.arg) }
-    default:
-      return assertNever(e, "TSIR expression")
   }
+
+  function place(p: Place, env: Env): Place {
+    switch (p.k) {
+      case "local":
+        return { k: "local", local: (env.get(p.local) ?? p.local) as LocalId }
+      case "field":
+        return { ...p, base: place(p.base, env) }
+      case "index":
+        return { ...p, base: place(p.base, env), index: expr(p.index, env) }
+      default:
+        return assertNever(p, "assignment place")
+    }
+  }
+
+  /** An expression: `var`/`call` references renamed, a lambda's parameters
+   * bound over its body, every other kind rebuilt over its sub-expressions (a
+   * total switch: a new kind is a compile error here until it is renamed). */
+  function expr(e: TsirExpr, env: Env): TsirExpr {
+    const x = (sub: TsirExpr): TsirExpr => expr(sub, env)
+    const fields = (list: readonly ExprField[]): ExprField[] => list.map((f) => ({ ...f, value: x(f.value) }))
+    switch (e.k) {
+      case "lit":
+      case "libConst":
+        return e
+      case "var":
+        return { ...e, ref: (env.get(String(e.ref)) ?? e.ref) as typeof e.ref }
+      case "call":
+        return { ...e, callee: (env.get(String(e.callee)) ?? e.callee) as typeof e.callee, args: e.args.map(x) }
+      case "field":
+        return { ...e, obj: x(e.obj) }
+      case "index":
+        return { ...e, arr: x(e.arr), index: x(e.index) }
+      case "libCall":
+        return { ...e, receiver: e.receiver === null ? null : x(e.receiver), args: e.args.map(x) }
+      case "extCall":
+        return e.receiver === undefined ? { ...e, args: e.args.map(x) } : { ...e, receiver: x(e.receiver), args: e.args.map(x) }
+      case "num":
+        return { ...e, args: e.args.map(x) }
+      case "strConcat":
+        return { ...e, parts: e.parts.map(x) }
+      case "eq":
+        return { ...e, l: x(e.l), r: x(e.r) }
+      case "logic":
+        return { ...e, l: x(e.l), r: x(e.r) }
+      case "not":
+        return { ...e, arg: x(e.arg) }
+      case "cond":
+        return { ...e, test: x(e.test), then: x(e.then), else: x(e.else) }
+      case "object":
+        return { ...e, fields: fields(e.fields) }
+      case "spreadUpdate":
+        return { ...e, base: x(e.base), fields: fields(e.fields) }
+      case "spreadMerge": {
+        const sources = (list: readonly ObjectSource[]): ObjectSource[] =>
+          list.map((source): ObjectSource => {
+            switch (source.k) {
+              case "props":
+                return { ...source, fields: fields(source.fields) }
+              case "spread":
+                return { ...source, value: x(source.value) }
+              case "when":
+                return { ...source, test: x(source.test), then: sources(source.then), else: sources(source.else) }
+              default:
+                return assertNever(source, "object source")
+            }
+          })
+        return { ...e, sources: sources(e.sources) }
+      }
+      case "array":
+        return { ...e, items: e.items.map((item) => ({ ...item, value: x(item.value) })) }
+      case "lambda": {
+        const captures = e.captures.map((c) => (env.get(c) ?? c) as LocalId)
+        let inner = env
+        const params: TsirParam[] = []
+        for (const p of e.params) {
+          const [next, id] = bind(inner, p.id, v)
+          inner = next
+          params.push({ ...p, id })
+        }
+        const body = Array.isArray(e.body) ? block(e.body as readonly TsirStmt[], inner) : expr(e.body as TsirExpr, inner)
+        return { ...e, params, captures, body }
+      }
+      case "typeTest":
+        return { ...e, arg: x(e.arg) }
+      case "assumeCast":
+        return { ...e, arg: x(e.arg) }
+      case "yieldStar":
+        return { ...e, arg: x(e.arg) }
+      default:
+        return assertNever(e, "TSIR expression")
+    }
+  }
+  return { stmts, expr }
 }

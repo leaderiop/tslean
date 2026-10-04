@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.28 |
+> | Revision | 1.29 |
 > | Effective Date | 2026-10-04 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.29 (2026-10-04): CCR-EL-193 — T-NAME-01 (C05.3) moves the producer of the Lean-layout half of `TSL-E510`, and of the type-only-cycle project refusal of `TSL-E511`, into the translator. The check lived in `packages/cli/src/corpus.ts` (`leanLayoutProblems`, with its own copy of the module-name spelling that `layout.ts` also held), and the translator read its root namespace from a module-global. `LeanNames.layoutProblems` (`packages/translate/src/lean-names.ts`), a function of the modules and the root namespace of one translation, is now the producer, and `translateModules(modules, { root })` returns it, with the `TSL-E511` cycles, as `projectRefusals`; the CLI (`leanCorpusFiles`) turns them into the located diagnostics, with the same codes, messages and spans, byte for byte. The other half of `TSL-E510`, two modules mapping to one TSIR document, stays with `tsirGoldenFiles` (it is about TSIR files, not Lean). No code is added, no message changes, and no behaviour changes: a wording change to the producers. |
 > | Change History | 1.28 (2026-10-04): CCR-EL-191 — T-CHK-10 (C09.8) decodes the binding kind of a `for…of` head. `TSL-E231` now also covers `for (var x of xs)`: the head was read with no binding-kind decode, so a `var` head whose variable is never read after the loop was extracted, and one that is read was refused only by accident as `TSL-E213`. It is refused as `var`, located at the loop. A `let` head whose body assigns the binding stays modelled (checked against Node on the Lean oracle). No new code. | 1.27 (2026-10-04): CCR-EL-189 — T-CHK-09 (C09.7) registers `TSL-E245`, the refusal of `using` and `await using` inside a function body. `lowerDeclarationList` tested the declaration-list flags with `flags & 2` (`Const`), and `await using` carries `Using | Const`, so `await using r = open()` in a body lowered as a `const`: the disposal and its `await` that Node runs at the end of the block were silently dropped (plain `using` was refused with the `var` text of `TSL-E231`, which names the wrong construct). Module level already refused both (`TSL-E242`). A body now refuses both forms, a `for (using x = …;;)` initialiser and a `for (using x of …)` / `for (await using x of …)` head, located at the statement, with `TSL-E245`; `TSL-E231` is `var` only again. |
 > | Change History | 1.26 (2026-10-01): CCR-EL-176 — T-P2-56 registers the module initialization block `TSL-E242`–`TSL-E244`. A top-level statement that is not a declaration was refused as the unlocated outcome `v:<file>#unknown-<kind>` `TSL-E230` while the constants it writes and their readers stayed extracted (`W.A = 5` through an alias: Lean `aliasTopVal 0 = 1`, Node 5), and `declare const kdi = "q"` was a program constant (Lean returned, Node throws `ReferenceError`). `TSL-E242` locates every module-level statement, namespace body, `export default <expr>`, top-level `using` and decorator the model does not run; `TSL-E243` refuses every ambient value; `TSL-E244` refuses the state that unmodelled code can write (EL-COMP-005 §2.1) and `TSL-E217` every declaration whose source names it. |
 > | Change History | 1.25 (2026-10-01): CCR-EL-179 — T-P2-55. The translator emitted a reference to a module declaration as its bare name and imported another module only for a call, so a constant read from another module was `Unknown identifier` — or, where the reading module declared a constant of the same name, silently THAT constant (`import { LIMIT as A_LIMIT }` next to `export const LIMIT = 3`: `def OTHER := LIMIT` was 3 where JavaScript gives 64, and `verify` passed every step; found by the T-P2-12 census and review). Every reference to a declaration is now qualified by its owning module and the module imports every module it names, and the modules of a project are translated as one program. Three rows follow: `TSL-E507` covers a declaration that uses a refused declaration of ANY module, or a declaration the translated program does not contain (before: the same module only; another module's refused declaration was named in the Lean text and failed the build); `TSL-E510` also refuses a Lean module name component spelled like the root namespace or `TsLean` (a qualified reference resolves inside the namespaces enclosing it first, so `lib/tsLean/jsNum.ts` declaring `add` would become the `TsLean.JsNum.add` of every module under `<Root>.Lib`); and `TSL-E511` registers the import cycle: TypeScript resolves cyclic imports, a Lean `import` cannot be cyclic, so every declaration that mentions a declaration of another module of the same cycle is refused (and its users, `TSL-E507`), or, for a cycle made by type declarations alone (which no declaration refusal breaks; the front end never produces one), the project is refused. |
@@ -343,12 +344,14 @@ Each code has a negative test in `packages/translate/test/`
 `TSL-E510` (T-P2-43, CCR-EL-170) is not a declaration refusal: it refuses a
 whole project whose modules the generated layout cannot hold, before
 anything is written, with one located diagnostic (`<module>:1:1`) per module
-involved. Producer: `packages/cli/src/corpus.ts` (`leanLayoutProblems` for
-the Lean tree, raised by `ts-lean translate` and `ts-lean verify --project`;
-`tsirGoldenFiles` for the TSIR documents, raised by `ts-lean extract --out`
-and `verify --project`). Negative tests: `packages/cli/test/verify.test.ts`
-("refuses modules the generated Lean layout cannot hold") and
-`packages/cli/test/extract.test.ts`.
+involved. Producers: `packages/translate/src/lean-names.ts`
+(`LeanNames.layoutProblems` for the Lean tree, returned by
+`translateModules` as `projectRefusals` and raised by `ts-lean translate` and
+`ts-lean verify --project` through `leanCorpusFiles`); `packages/cli/src/corpus.ts`
+(`tsirGoldenFiles` for the TSIR documents, raised by `ts-lean extract --out`
+and `verify --project`). Negative tests: `packages/translate/test/layout-problems.test.ts`,
+`packages/cli/test/verify.test.ts` ("refuses modules the generated Lean layout
+cannot hold") and `packages/cli/test/extract.test.ts`.
 
 | Code | Block | Meaning | Example | Fix hint |
 | --- | --- | --- | --- | --- |
@@ -366,8 +369,9 @@ that remain are acyclic. A cycle made by type declarations alone cannot be
 broken by a declaration refusal (the front end synthesizes the types a module
 uses in that module, so it never produces one): the project is refused, with
 one located diagnostic (`<module>:1:1`) per module of the cycle, nothing
-written. Producers: `packages/translate/src/funs.ts` (`programFacts`),
-`packages/cli/src/corpus.ts` (`leanCorpusFiles`, the project refusal).
+written. Producers: `packages/translate/src/program.ts` (`Linked`, the declaration refusals
+and the type-only cycles), `packages/translate/src/emit.ts` (`translateModules`, the project
+refusal as `projectRefusals`), raised by `packages/cli/src/corpus.ts` (`leanCorpusFiles`).
 Negative tests: `packages/translate/test/cross-module-ref.test.ts` and
 `packages/cli/test/cross-module-ref.test.ts`.
 

@@ -9,6 +9,7 @@ import { oracleFiles } from "../src/oracle.ts"
 import { ID_FIELDS, indexProgram, mentionedIds } from "../src/program.ts"
 import { buildSourceMap } from "../src/sourcemap.ts"
 import { REPO } from "./support/lean-probe.ts"
+import { DEFAULT_LEAN_ROOT } from "../src/lean-names.ts"
 
 /** T-REF-01: the program reference graph (`program.ts`), at its own seam
  * (`indexProgram` / `link` on hand-built modules) and at `translateModules`
@@ -409,7 +410,7 @@ describe("translateModules emits every declaration exactly once", () => {
   const apps = modules.filter((m) => m.path.startsWith("apps/"))
 
   it("one emission per declaration on the full golden corpus, and the oracle reads the same emission", () => {
-    const translation = translateModules(apps)
+    const translation = translateModules(apps, { root: DEFAULT_LEAN_ROOT })
     const declarations = apps.flatMap((m) => [...m.constants, ...m.functions].map((d) => d.id as string)).sort()
     expect(declarations.length).toBeGreaterThan(100)
     expect([...emissionLog].sort()).toEqual(declarations)
@@ -418,7 +419,7 @@ describe("translateModules emits every declaration exactly once", () => {
     expect(Object.keys(files).length).toBeGreaterThan(10)
     expect([...emissionLog].sort()).toEqual(declarations)
     // The transitional oracleFiles is the same files from its own (single) emission.
-    expect(oracleFiles(apps).files).toEqual(files)
+    expect(oracleFiles(apps, DEFAULT_LEAN_ROOT).files).toEqual(files)
     expect([...emissionLog].sort()).toEqual(declarations)
   })
 
@@ -426,7 +427,7 @@ describe("translateModules emits every declaration exactly once", () => {
     const k = refusedK("a.ts")
     const user = fn("b.ts", "user", [ret(call("v:a.ts#k", [lit(1)]))])
     resetEmissionLog()
-    translateModules([mod("a.ts", { functions: [k] }), mod("b.ts", { functions: [user] })])
+    translateModules([mod("a.ts", { functions: [k] }), mod("b.ts", { functions: [user] })], { root: DEFAULT_LEAN_ROOT })
     expect([...emissionLog].sort()).toEqual([k.id, user.id])
   })
 })
@@ -436,11 +437,11 @@ describe("T-P2-34: a refusal closes across modules and is counted", () => {
     const k = refusedK("a.ts")
     const user = fn("b.ts", "user", [ret(call("v:a.ts#k", [lit(1)]))])
     const modules = [mod("a.ts", { functions: [k] }), mod("b.ts", { functions: [user] })]
-    const translation = translateModules(modules)
+    const translation = translateModules(modules, { root: DEFAULT_LEAN_ROOT })
     const b = translation.modules.find((t) => t.module.path === "b.ts")!
     const text = b.files.map((f) => f.content).join("\n")
     expect(text).toContain("-- TSL-E507: function user: uses k of a.ts, which the translator refused (TSL-E500)")
-    const map = buildSourceMap({ module: b.module, leanText: text, frontRefused: [], typeSpans: [] })
+    const map = buildSourceMap({ module: b.module, lean: translation.lean, leanText: text, frontRefused: [], typeSpans: [] })
     expect(map.refused).toEqual([
       expect.objectContaining({ tsirId: user.id, reporter: "translator", codes: ["TSL-E507"], message: expect.stringContaining("uses k of a.ts") }),
     ])

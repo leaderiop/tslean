@@ -23,7 +23,7 @@ import { dirname, join } from "node:path"
 import { extractProgram } from "@ts-lean/front"
 import type { ExtractResult } from "@ts-lean/front"
 import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
-import { SCHEMA_VERSION, decodeTsirModule, toCanonicalJson } from "@ts-lean/tsir"
+import { SCHEMA_VERSION, decodeTsirModule, idModule, toCanonicalJson } from "@ts-lean/tsir"
 import {
   buildSourceMap,
   collectExternalSignatures,
@@ -31,9 +31,7 @@ import {
   renderExternalsFile,
   renderShapesFile,
   renderSourceMap,
-  DEFAULT_LEAN_ROOT,
   translateModules,
-  withLeanRoot,
 } from "@ts-lean/translate"
 
 export const GOLDEN_VERSION = "tsir-goldens/1"
@@ -111,8 +109,6 @@ export function goldenFileName(modulePath: string): string {
   return `${modulePath.replaceAll("/", "__").replace(/\.ts$/, "")}.tsir.json`
 }
 
-const moduleOfDecl = (decl: string): string => decl.slice(decl.indexOf(":") + 1, decl.indexOf("#"))
-
 /** The TSIR goldens of an extraction (T-P0-14): one canonical JSON per module
  * whose path starts with `prefix`, plus a manifest carrying the declaration
  * outcomes the TSIR does not (front-end refusals, type statement spans, error
@@ -121,7 +117,7 @@ export function tsirGoldenFiles(
   result: Pick<ExtractResult, "program" | "outcomes" | "realmReliances">,
   options: { readonly prefix: string; readonly source: string; readonly scope: string },
 ): { readonly files: Readonly<Record<string, string>>; readonly manifest: GoldenManifest } {
-  const inScope = (decl: string): boolean => moduleOfDecl(decl).startsWith(options.prefix)
+  const inScope = (decl: string): boolean => (idModule(decl) ?? "").startsWith(options.prefix)
   const files: Record<string, string> = {}
   const covered: string[] = []
   const owners = new Map<string, string>()
@@ -261,128 +257,63 @@ export function readTsirGoldens(dir: string): { readonly manifest: GoldenManifes
   return { manifest, modules }
 }
 
-const pascal = (segment: string): string =>
-  segment
-    .split(/[-_.]/)
-    .map((w) => (w === "" ? "" : w[0]!.toUpperCase() + w.slice(1)))
-    .join("")
-
-/** `apps/ledger-service.ts` → `Apps.LedgerService` (the Lean module suffix). */
-export const leanModuleSuffix = (modulePath: string): string =>
-  modulePath.replace(/\.ts$/, "").split("/").map(pascal).join(".")
-
-/** Why the generated layout cannot hold these modules (`TSL-E510`), one
- * located diagnostic per module involved: a Lean module name component that
- * is not a plain identifier (`2fa.ts`, `../x.ts`, `a+b.ts`) or is a keyword
- * (`type.ts`); a module that maps to a Lean module the layout reserves
- * (`<Root>.External`, `<Root>.Shapes`, the oracle root `<Root>.Oracle` and
- * the per-module oracles `<Root>.<M>.Oracle`); two modules that map to one
- * Lean module, compared without case (`a-b.ts` and `aB.ts` are both
- * `<Root>.AB`, and `Ab.lean`/`AB.lean` are one file on a case-insensitive
- * file system); a Lean module name component spelled like the root namespace
- * or `TsLean` (T-P2-55): every reference the translator emits is qualified,
- * `<Root>.<M>.x` or `TsLean.JsNum.add`, and Lean resolves such a name inside
- * the namespaces enclosing the reference FIRST, so a module
- * `<Root>.Lib.TsLean.JsNum` declaring `add` would silently become the
- * `TsLean.JsNum.add` every module under `<Root>.Lib` calls. The corpus
- * (`apps/…`) has none. */
-export function leanLayoutProblems(modulePaths: readonly string[], root: string = DEFAULT_LEAN_ROOT): readonly LocatedDiagnostic[] {
-  const problems: LocatedDiagnostic[] = []
-  const owners = new Map<string, string>()
-  for (const path of [...modulePaths].sort()) {
-    const suffix = leanModuleSuffix(path)
-    const segments = suffix.split(".")
-    const refuse = (why: string): void => {
-      problems.push({ code: LAYOUT_CODE, message: `module ${path} maps to the Lean module <Root>.${suffix}, ${why}`, span: moduleSpan(path) })
-    }
-    const bad = segments.find((seg) => !/^[A-Za-z][A-Za-z0-9]*$/.test(seg) || seg === "Type" || seg === "Prop" || seg === "Sort")
-    if (bad !== undefined) {
-      refuse(`and ${JSON.stringify(bad)} is not a Lean module name component (a letter, then letters and digits; not a keyword): rename the file`)
-      continue
-    }
-    const heading = segments.find((seg) => seg === root || seg === "TsLean")
-    if (heading !== undefined) {
-      refuse(`whose component ${heading} is spelled like ${heading === root ? "the root namespace" : "the TsLean library"}: a qualified name ${heading}.… (every reference the generated Lean makes) would resolve inside it: rename the file`)
-      continue
-    }
-    const lower = segments.map((seg) => seg.toLowerCase())
-    if ((lower.length === 1 && (lower[0] === "external" || lower[0] === "shapes")) || lower[0] === "oracle" || lower[lower.length - 1] === "oracle") {
-      refuse("which the generated layout reserves (<Root>.External, <Root>.Shapes, <Root>.Oracle, <Root>.<M>.Oracle): rename the file")
-      continue
-    }
-    const key = lower.join(".")
-    const owner = owners.get(key)
-    if (owner !== undefined) {
-      refuse(`as does module ${owner} (Lean module and file names are compared without case): rename one of them`)
-      continue
-    }
-    owners.set(key, path)
-  }
-  return problems
-}
-
 /** The Lean corpus of decoded modules (T-P2-09): paths are relative to the
  * Lean source root (`TsLeanCorpus.lean`, `TsLeanCorpus/<M>.lean`, …).
  * `reverse` is the determinism gate's order perturbation (T-P2-14); `root`
- * generates the same tree under another root namespace (`<root>.lean`,
- * `<root>/**`, every name `<root>.…`; default `TsLeanCorpus`, byte-identical
- * corpus). Throws {@link ProjectRefused} (`TSL-E510`) when the modules do
- * not fit the layout (`leanLayoutProblems`), or (`TSL-E511`) when their type
- * declarations alone import one another in a cycle. The modules are
- * translated as ONE program (`translateModules`, T-P2-55): each module
- * imports every module whose declarations its Lean text names. */
+ * generates the tree under a root namespace (`<root>.lean`, `<root>/**`,
+ * every name `<root>.…`; the corpus is `TsLeanCorpus`). Throws
+ * {@link ProjectRefused} (`TSL-E510`) when the modules do not fit the layout
+ * (`LeanNames.layoutProblems`), or (`TSL-E511`) when their type declarations
+ * alone import one another in a cycle: the translator's `projectRefusals`.
+ * The modules are translated as ONE program (`translateModules`, T-P2-55):
+ * each module imports every module whose declarations its Lean text names. */
 export function leanCorpusFiles(
   manifest: Pick<GoldenManifest, "refused" | "typeSpans">,
   decoded: readonly TsirModule[],
-  options: { readonly reverse?: boolean; readonly prefix?: string; readonly root?: string } = {},
+  options: { readonly reverse?: boolean; readonly prefix?: string; readonly root: string },
 ): Readonly<Record<string, string>> {
   const prefix = options.prefix ?? "apps/"
-  const root = options.root ?? DEFAULT_LEAN_ROOT
-  return withLeanRoot(root, () => {
-    const ordered = [...decoded].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
-    if (options.reverse === true) ordered.reverse()
-    const problems = leanLayoutProblems(ordered.filter((mod) => mod.path.startsWith(prefix)).map((mod) => mod.path), root)
-    if (problems.length > 0) throw new ProjectRefused("Lean layout refused", problems)
-    const files: Record<string, string> = {}
-    const modules: string[] = []
-    const covered = ordered.filter((mod) => mod.path.startsWith(prefix))
-    const translation = translateModules(covered)
-    if (translation.cycles.length > 0) {
-      throw new ProjectRefused("import cycle refused", translation.cycles.flatMap((cycle) => cycle.map((path) => ({
-        code: CYCLE_CODE,
-        message: `module ${path} is on an import cycle through type declarations (${[...cycle, cycle[0]].join(" → ")}); a Lean import cannot be cyclic: declare the types the modules share in one of them`,
-        span: moduleSpan(path),
-      }))))
-    }
-    for (const { module: mod, files: translated, dependencies } of translation.modules) {
-      const suffix = leanModuleSuffix(mod.path)
-      const depImports = dependencies.map((d) => `import ${root}.${leanModuleSuffix(d)}`)
-      const facadeImports = ["import TsLean", "import TsLean.Value", `import ${root}.External`, `import ${root}.Shapes`, ...depImports, "", "open TsLean", ""].join("\n")
-      const merged = `${facadeImports}\n${translated.map((file) => file.content).join("\n")}`
-      const rel = `${root}/${suffix.split(".").join("/")}`
-      files[`${rel}.lean`] = merged
-      // Type declarations carry no span in TSIR; the manifest's statement spans
-      // locate the named ones. Refused declarations come from the same manifest.
-      const ofModule = (row: { readonly decl: string }): boolean => moduleOfDecl(row.decl) === mod.path
-      files[`${rel}.sourcemap.json`] = renderSourceMap(
-        buildSourceMap({
-          module: mod,
-          leanText: merged,
-          frontRefused: manifest.refused.filter(ofModule),
-          typeSpans: manifest.typeSpans.filter(ofModule),
-        }),
-      )
-      modules.push(mod.path)
-    }
-    modules.sort()
-    files[`${root}/External.lean`] = renderExternalsFile(collectExternalSignatures(covered))
-    // One canonical structure per structural record shape (T-P2-09-F4).
-    files[`${root}/Shapes.lean`] = renderShapesFile(collectShapes(covered))
-    // The DRT oracles (T-P4-02): not imported by the library root.
-    for (const [rel, content] of Object.entries(translation.oracle.files)) files[`${root}/${rel}`] = content
-    const imports = [`import ${root}.External`, `import ${root}.Shapes`, ...modules.map((m) => `import ${root}.${leanModuleSuffix(m)}`)]
-    return { [`${root}.lean`]: `${imports.join("\n")}\n`, ...files }
-  })
+  const root = options.root
+  const ordered = [...decoded].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+  if (options.reverse === true) ordered.reverse()
+  const files: Record<string, string> = {}
+  const modules: string[] = []
+  const covered = ordered.filter((mod) => mod.path.startsWith(prefix))
+  const translation = translateModules(covered, { root })
+  if (translation.projectRefusals.length > 0) {
+    const layout = translation.projectRefusals.filter((r) => r.code === LAYOUT_CODE)
+    const refusals = layout.length > 0 ? layout : translation.projectRefusals
+    throw new ProjectRefused(layout.length > 0 ? "Lean layout refused" : "import cycle refused", refusals.map((r) => ({ code: r.code, message: r.message, span: moduleSpan(r.module) })))
+  }
+  const lean = translation.lean
+  for (const { module: mod, files: translated, dependencies } of translation.modules) {
+    const depImports = dependencies.map((d) => `import ${lean.module(d).lean}`)
+    const facadeImports = ["import TsLean", "import TsLean.Value", `import ${lean.external}`, `import ${lean.shapes}`, ...depImports, "", "open TsLean", ""].join("\n")
+    const merged = `${facadeImports}\n${translated.map((file) => file.content).join("\n")}`
+    const identity = lean.module(mod.path)
+    files[identity.file] = merged
+    // Type declarations carry no span in TSIR; the manifest's statement spans
+    // locate the named ones. Refused declarations come from the same manifest.
+    const ofModule = (row: { readonly decl: string }): boolean => idModule(row.decl) === mod.path
+    files[identity.file.replace(/\.lean$/, ".sourcemap.json")] = renderSourceMap(
+      buildSourceMap({
+        module: mod,
+        lean,
+        leanText: merged,
+        frontRefused: manifest.refused.filter(ofModule),
+        typeSpans: manifest.typeSpans.filter(ofModule),
+      }),
+    )
+    modules.push(mod.path)
+  }
+  modules.sort()
+  files[`${root}/External.lean`] = renderExternalsFile(collectExternalSignatures(covered), lean)
+  // One canonical structure per structural record shape (T-P2-09-F4).
+  files[`${root}/Shapes.lean`] = renderShapesFile(collectShapes(covered, lean), lean)
+  // The DRT oracles (T-P4-02): not imported by the library root.
+  for (const [rel, content] of Object.entries(translation.oracle.files)) files[`${root}/${rel}`] = content
+  const imports = [`import ${lean.external}`, `import ${lean.shapes}`, ...modules.map((m) => `import ${lean.module(m).lean}`)]
+  return { [`${root}.lean`]: `${imports.join("\n")}\n`, ...files }
 }
 
 /** Compare generated files with a directory: `stale`, `missing`, and (under
