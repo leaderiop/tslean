@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06]
+depends_on: [T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06, T-PIPE-07, T-PIPE-08]
 human_gate: null
 touches:
   - ".tasks/reports/PIPE-exit.md"
@@ -32,7 +32,7 @@ Every PIPE task is `done`. `.tasks/reports/PIPE-exit.md` records the measurement
 D-01 §6 requires each epic exit to show, with commands, that the deepening happened (the shallow code is gone and the tests sit at the new interfaces), rather than taking it on trust from the task handoffs.
 
 ## Findings addressed
-- None directly. The exit re-verifies that C07.1–C07.8, C07.10 and the PIPE half of C08.2 are closed. Every finding's closing task must be `done` (`.tasks/TRACKER.md` §5).
+- None directly. The exit re-verifies that C07.1–C07.8, C07.10–C07.12 and the PIPE half of C08.2 are closed. Every finding's closing task must be `done` (`.tasks/TRACKER.md` §5).
 
 ## Decision
 - D-01 §6 (epic closing tasks) and D-07 §Verification. D-10 §12 (id map). D-12 (H-13 rejected; rules L1–L5 and their Verification section).

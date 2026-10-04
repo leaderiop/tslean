@@ -26,9 +26,11 @@ The toolchain module lives at `packages/cli/src/lean/` for good. Human gate **H-
 | C07.7 | `corpusFunctions` lives in a CLI command, and drt's tests import it | T-PIPE-05 |
 | C07.8 | A reused `verify --project` workspace keeps a stale `lake-manifest.json` (T-P2-58) | T-PIPE-04 (`fulfils: [T-P2-58]`) |
 | C07.10 | The Lean toolchain version is never checked against `lean-toolchain` | T-PIPE-01 |
+| C07.11 | Scripts and package tests outside the front still call the untyped `extractProgram`, and no gate stops a new caller | T-PIPE-07 |
+| C07.12 | `relativeTo` and the second corpus build's failures are unpinned by any test (T-PIPE-04 mutation survivors) | T-PIPE-08 |
 | C08.2 | `ALLOWED_AXIOMS` is re-declared in `verify.ts` | T-PIPE-02 moves the one list into the toolchain module; T-CLAIM-02 deletes `verify.ts`'s use |
 
-C07.9 (the tsconfig-root regex) is closed by T-BUG-02.
+C07.9 (the tsconfig-root regex) is closed by T-BUG-02. C07.11 and C07.12 were filed on 2026-10-04 (PROTOCOL §6.5) from the T-PIPE-04 reviewer's residuals R1 and R2.
 
 ## Task graph
 
@@ -56,6 +58,13 @@ flowchart TD
   FLOW07["T-FLOW-07"] --> PIPE06
   RUN04 --> PIPE06["T-PIPE-06<br/>converge Lean consumers (L1–L5)"]
   PIPE06 --> EXIT["T-PIPE-EXIT"]
+  PIPE04 --> PIPE07["T-PIPE-07<br/>untyped extractProgram callers + gate 85"]
+  PIPE06 --> PIPE07
+  TRK03[".tasks T-TRK-03"] --> PIPE07
+  OUT05[".tasks T-OUT-05"] --> PIPE07
+  PIPE04 --> PIPE08["T-PIPE-08<br/>pin verify.ts mutation survivors"]
+  PIPE07 --> EXIT
+  PIPE08 --> EXIT
   PIPE05 --> EXIT
   RUN01["T-RUN-01"] --> PIPE05
   RUN05["T-RUN-05"] --> PIPE06
@@ -76,6 +85,8 @@ The order for each shared file is fixed by D-10 §8, and the tracker enforces it
 | `cli/src/corpus.ts` | T-P2-55 → NAME-01 → OUT-01 → OUT-02 → PIPE-04 |
 | `cli/src/lean/**` | PIPE-01 → PIPE-02 → PIPE-03 → PIPE-04 → PIPE-06 (`index.ts` only) |
 | spec 013 | PIPE-01 → PIPE-02 → CLAIM-02 → CLAIM-05 |
+
+- **T-PIPE-07 and T-PIPE-08** (filed 2026-10-04 under PROTOCOL §6.5 from the T-PIPE-04 reviewer's residuals R1 and R2). T-PIPE-07 touches the translate tests, `packages/front/src/extract.ts` and the generator scripts, so it follows T-PIPE-06 and T-TRK-03 (`oracle.test.ts`, `gen-loop-examples.mjs`) and T-OUT-05 (`front/src/extract.ts`); it adds check step 85 and reaches the translate tests only through the front's door (rule (c), D-12 L4/L5). T-PIPE-08 adds tests to `pipeline.test.ts` only and can run as soon as T-PIPE-04 is done.
 
 Rules every PIPE task keeps:
 - **The corpus report is byte-identical.** `packages/cli/test/golden/corpus.report.digest.json` stays byte-identical through PIPE-01…05, so no PIPE task lists it. It is a regenerated artifact (D-11): the tasks that change the corpus or the report format (CLAIM-02, VAL-05, and the FLOW/BLT/BUG/CHK/SRC tasks that change goldens or the Lean corpus) list it and regenerate it.
@@ -105,7 +116,7 @@ These are D-07 §Verification, as re-homed by D-10:
   - no `.elan/bin` in any tracked code file outside the toolchain module (legacy `src/` exempt until P7);
   - no process spawned under the literal name `lake` or `lean` outside it;
   - no `packages/*/test` file importing `packages/cli/src`.
-- **Single extraction.** `extractProgram` is imported under `packages/cli/src` only by `pipeline/extract.ts`, enforced by a structural test.
+- **Single extraction.** `extractProgram` is imported under `packages/cli/src` only by `pipeline/extract.ts`, enforced by a structural test. Outside the front, every caller extracts type-valid or is in the allowlist of `scripts/check-extract-callers.mjs` (check step 85, T-PIPE-07).
 - **Probes:**
   - `TSL_LAKE=/nonexistent ts-lean verify` exits 2 and names the path;
   - a `lake` whose `lean --version` differs from `lean-toolchain` makes `verify` exit 2 with a mismatch message;
