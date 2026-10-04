@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 % |
+| [TRK](epics/TRK/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 7 | 1 | 0 | 0 | 0 | 0 | 7 | 0 | 15 | 51 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 11 | 33 % |
 | [OUT](epics/OUT/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 0 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 50 | 4 | 0 | 0 | 0 | 0 | 35 | 0 | 89 | 36 % |
+| **all** | 49 | 5 | 0 | 0 | 0 | 0 | 35 | 0 | 89 | 36 % |
 
 Sizes: S = 36, M = 33, L = 20 · remaining effort ≈ 94 agent-days (S = ½, M = 1½, L = 4).
 
@@ -30,7 +30,6 @@ Sizes: S = 36, M = 33, L = 20 · remaining effort ≈ 94 agent-days (S = ½, M =
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
-| [T-TRK-02](epics/TRK/tasks/T-TRK-02-faster-runnable-check.md) | Make `pnpm check` runnable to the end and parallel: vitest projects, a strict known-failures ratchet, pooled steps, a load cap |  | L | process | — |
 
 ## 3. External waits
 
@@ -61,8 +60,8 @@ _None._
 |---|---|---|---|
 | T1 | The `.tasks` root is validated by a stand-alone script outside `pnpm check`; `.plan` agen… | T-TRK-01 (`todo`) | open |
 | T2 | Phase exits would accept ADRs (EL-012, EL-014, EL-015) while the code violates them; noth… | T-TRK-01 (`todo`) | open |
-| T3 | `pnpm check` cannot run to the end: 3 tests of `tests/differential/evaluate-decision.diff… | T-TRK-02 (`todo`) | open |
-| T4 | `pnpm check` is slow and oversubscribes the machine: vitest is more than 80% of the chain… | T-TRK-02 (`todo`), T-TRK-03 (`todo`) | open |
+| T3 | `pnpm check` cannot run to the end: 3 tests of `tests/differential/evaluate-decision.diff… | T-TRK-02 (`claimed`) | open |
+| T4 | `pnpm check` is slow and oversubscribes the machine: vitest is more than 80% of the chain… | T-TRK-02 (`claimed`), T-TRK-03 (`todo`) | open |
 | B1 | `ts-lean analyze` crashes (exit 1, no report) on `f(x: number, u: bigint)` with an `ensur… | T-BUG-01 (`done`) | closed |
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
 | B3 | tsl-value/0 does not round-trip strings spelled `"NaN"`, `"+Inf"` or `"-Inf"`: `toJson` w… | T-BUG-03 (`done`) | closed |
@@ -187,7 +186,7 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs | `todo` | — | M |  | W0 | — | D-01, D-10, D-11, D-12 | T1, T2 | — |
-| [T-TRK-02](epics/TRK/tasks/T-TRK-02-faster-runnable-check.md) | Make `pnpm check` runnable to the end and parallel: vitest projects, a strict known-failures ratchet, pooled steps, a load cap | `todo` | — | L |  | W0 | — | D-01 | T3, T4 | — |
+| [T-TRK-02](epics/TRK/tasks/T-TRK-02-faster-runnable-check.md) | Make `pnpm check` runnable to the end and parallel: vitest projects, a strict known-failures ratchet, pooled steps, a load cap | `claimed` | claude-impl-trk02 | L |  | W0 | — | D-01 | T3, T4 | — |
 | [T-TRK-03](epics/TRK/tasks/T-TRK-03-check-test-side-waste.md) | Remove the test-side waste of `pnpm check`: duplicate corpus gate, fixed oracle waits, sequential kill-timeout children | `todo` | — | M |  | W17 | T-PIPE-06, T-TRK-02 | D-01, D-11 | T4 | — |
 | [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W18 | T-TRK-01, T-TRK-02, T-TRK-03, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT | D-01, D-10, D-11, D-12 | — | — |
 

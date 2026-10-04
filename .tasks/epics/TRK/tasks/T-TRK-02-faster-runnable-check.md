@@ -3,9 +3,9 @@ id: T-TRK-02
 title: "Make `pnpm check` runnable to the end and parallel: vitest projects, a strict known-failures ratchet, pooled steps, a load cap"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-trk02
+claimed_at: 2026-10-04T15:26Z
 size: L
 priority: normal
 depends_on: []
