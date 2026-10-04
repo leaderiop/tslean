@@ -60,8 +60,11 @@ export function isFreshTemporary(expr: TsirExpr): boolean {
       return isFreshTemporary(expr.then) && isFreshTemporary(expr.else)
     case "libCall":
     case "extCall": {
-      // `new Map(…)` / `new Set(…)` and the members returning a new container allocate.
-      if (builtinCallOf(expr)?.row.facts.result.k === "fresh") return true
+      const call = builtinCallOf(expr)
+      // `new Map(…)` / `new Set(…)` (a modelled constructor, a `libCall`) and the members returning a new
+      // container allocate. An opaque constructor call (`extCall`) is not proven fresh here: admitting it is
+      // T-SRC-04's acceptance widening, not this task's.
+      if (call?.row.facts.result.k === "fresh" && (expr.k === "libCall" || call.ref.placement !== "constructor")) return true
       return chainsFresh(expr)
     }
     default:

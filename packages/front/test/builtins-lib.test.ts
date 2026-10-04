@@ -7,7 +7,7 @@ import { libMembers, libOwners, libSignatures, NON_THROWING } from "./support/li
  * member of EVERY catalogued owner, per SPELLED owner (`Array` and `ReadonlyArray`, `Object` and
  * `ObjectConstructor`, … are walked separately, so an alias whose facts differ from its canonical
  * owner is a failure here, never a silent merge: D-03 "Open risks"). The lib is the ground truth, the
- * catalogue the interface. It replaces the lib part of `mutating-members.test.ts` (T-P0-47) and the
+ * catalogue the interface. It replaces the lib part of the old mutating-member table test (T-P0-47) and the
  * classification part of `ownership-params.test.ts` (T-P0-41).
  *
  * Adding a member to a catalogued owner (a TypeScript upgrade, or a new row) fails (a) until it is
@@ -121,6 +121,11 @@ describe("every lib member of every catalogued owner is classified (a)", () => {
   })
 })
 
+/** Members the TypeScript lib does not declare (ECMA-262 Annex B), kept as writer rows: code reaches them through `any`, and
+ * the syntactic module-state scan (`lower/module-init.ts`) matches member NAMES from the rows. */
+const NOT_DECLARED = ["x:es/Date#prototype.setYear", "x:es/Object#prototype.__defineGetter__", "x:es/Object#prototype.__defineSetter__"]
+const NOT_DECLARED_ROWS: ReadonlySet<string> = new Set(NOT_DECLARED.map((id) => id.replace(/^x:es\//, "")))
+
 describe("every catalogued member exists in the lib (b)", () => {
   // member -> spelled owners that do not declare it, recorded, never a failure
   const absentOn = new Map<string, string[]>()
@@ -143,9 +148,15 @@ describe("every catalogued member exists in the lib (b)", () => {
 
   it("lists no member the lib does not declare (a typo would hide a fact)", () => {
     const typos = catalogueRows()
-      .filter((row) => row.ref.family !== "Iterator" && declaredBy(row).length === 0)
+      .filter((row) => row.ref.family !== "Iterator" && !NOT_DECLARED_ROWS.has(rowName(row)) && declaredBy(row).length === 0)
       .map(rowName)
     expect(typos).toEqual([])
+  })
+
+  it("lists an Annex B member the lib does not declare only as a writer row of the explicit list", () => {
+    const rows = catalogueRows().filter((row) => row.ref.family !== "Iterator" && declaredBy(row).length === 0)
+    expect(rows.map(rowName).sort()).toEqual([...NOT_DECLARED_ROWS].sort())
+    for (const row of rows) expect(row.facts.writes, rowName(row)).not.toBeNull()
   })
 
   it("lists no constant the lib does not declare", () => {
@@ -344,7 +355,7 @@ interface PinnedWriters {
   readonly returning: string
 }
 const TYPED_ARRAYS = ["Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array", "Float16Array", "Float32Array", "Float64Array", "BigInt64Array", "BigUint64Array"]
-/** The old `MUTATING_MEMBERS` table (`mutating-members.ts`, deleted by T-BLT-02), as data. The unsuffixed
+/** The old front mutating-member table (deleted by T-BLT-02), as data. The unsuffixed
  * ArrayBuffer hand-over member is spelled by concatenation: `check-front-hygiene` bans the bare word. */
 const HAND_OVER = ["trans", "fer"].join("")
 const PINNED_WRITERS: readonly PinnedWriters[] = [
@@ -431,16 +442,13 @@ for (const owner of ["Int8Array", "Uint8ClampedArray", "Int16Array", "Uint16Arra
   ;(READ_ONLY as Record<string, ReadonlySet<string>>)[owner] = TYPED_ARRAY_READ_ONLY
 }
 
-/** Members the TypeScript lib does not declare (ECMA-262 Annex B), kept in the
 READ_ONLY["ReadonlyMap"] = READ_ONLY["Map"]!
 READ_ONLY["ReadonlySet"] = READ_ONLY["Set"]!
 READ_ONLY["Object"] = words("constructor hasOwnProperty isPrototypeOf propertyIsEnumerable toLocaleString toString valueOf")
 
-/** Members the TypeScript lib does not declare (ECMA-262 Annex B), kept pinned for code that reaches them through `any`. */
-const NOT_DECLARED = ["x:es/Date#prototype.setYear", "x:es/Object#prototype.__defineGetter__", "x:es/Object#prototype.__defineSetter__"]
 
-describe("pinned: the mutating-members table still writes, with the same operand and returnsOperand (d)", () => {
-  it("lists every old MUTATING_MEMBERS entry as a catalogue writer", () => {
+describe("pinned: the old mutating-member table still writes, with the same operand and returnsOperand (d)", () => {
+  it("lists every entry of the old mutating-member table as a catalogue writer", () => {
     const wrong: string[] = []
     for (const { id, pin, returnsOperand } of pinnedIds()) {
       const row = builtinRow(builtinRef(id)!)
@@ -615,7 +623,7 @@ describe("pinned: the other fact kinds of the old tables (d)", () => {
     for (const id of ["lib:es/ArrayConstructor#of", "lib:es/ArrayConstructor#isArray", "lib:es/StringConstructor#raw"]) expect(row(id).facts.throws.k, id).toBe("never")
   })
 
-  it("the Object statics that only read are non-retaining and cannot throw on an object operand (`NON_RETAINING_OBJECT_STATICS`)", () => {
+  it("the Object statics that only read are non-retaining and cannot throw on an object operand (the old non-retaining Object statics)", () => {
     for (const member of ["keys", "values", "entries", "hasOwn", "getOwnPropertyNames", "isFrozen", "isSealed", "isExtensible"]) {
       for (const spelled of ["Object", "ObjectConstructor"]) {
         const facts = row(`lib:es/${spelled}#${member}`).facts

@@ -1,8 +1,8 @@
 import { catalogueRows } from "@ts-lean/tsir/builtins"
 
 /** Test support: every catalogue row that writes an operand (`facts.writes`), as the shape the
- * ownership and receiver-mutation tests iterate. It replaces the old `MUTATING_MEMBERS` table
- * (`mutating-members.ts`, deleted by T-BLT-02): the catalogue is the only source of what a built-in
+ * ownership and receiver-mutation tests iterate. It replaces the old front mutating-member table
+ * (deleted by T-BLT-02): the catalogue is the only source of what a built-in
  * writes, so a member added there is tested here without a second list. */
 export interface Writer {
   /** The canonical owner (`Array`, `Map`, `Object`, `Uint8Array`, …). */

@@ -139,11 +139,36 @@ const INDIRECT: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["Reflect", new Set(["apply"])],
 ])
 
-/** The ALL_NAMES fallback (`mutating-members.ts`): a member name any owner's
- * table lists classifies an unrecognised owner's same-named member, conservatively. */
-const ALL_NAMES: ReadonlyMap<string, { readonly operand: "receiver" | "arg0"; readonly returnsOperand: boolean }> = (() => {
-  const names = new Map<string, { readonly operand: "receiver" | "arg0"; readonly returnsOperand: boolean }>()
-  for (const [, members] of MUTATING_BY_OWNER) for (const [member, fact] of members) if (!names.has(member)) names.set(member, fact)
+/** The by-name fallback of an UNRECOGNISED owner (an alias, a lib type the catalogue has not been
+ * taught): a member name any owner's table lists classifies the same-named member of the owner,
+ * conservatively, and never as harmless (the old `mutating-members.ts#ALL_NAMES`, first entry wins).
+ * The entry carries its `indirect` flag: `Foo#prototype.call` invokes a function value whatever `Foo`
+ * is. The ORDER is the old table's (Array, typed arrays, Map, …, Object, Reflect, the function
+ * owners, `Reflect.apply`, Atomics): where two owners list a name with different operands (`set`:
+ * `%TypedArray%` returns nothing, `Map` returns the map; `apply`: `Function` writes its receiver,
+ * `Reflect` its first argument) the first one decides, as it always did. */
+type NameEntry = { readonly operand: "receiver" | "arg0"; readonly returnsOperand: boolean; readonly indirect: boolean }
+const TYPED_ARRAY_OWNERS = ["Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array", "Float16Array", "Float32Array", "Float64Array", "BigInt64Array", "BigUint64Array"]
+const NAME_FALLBACK_ORDER: ReadonlyArray<{ readonly owner: string; readonly members?: (member: string) => boolean }> = [
+  { owner: "Array" },
+  { owner: "ReadonlyArray" },
+  ...TYPED_ARRAY_OWNERS.map((owner) => ({ owner })),
+  ...["Map", "Set", "WeakMap", "WeakSet", "Date", "RegExp", "DataView", "ArrayBuffer", "SharedArrayBuffer", "FinalizationRegistry", "Object"].map((owner) => ({ owner })),
+  { owner: "Reflect", members: (member) => member !== "apply" },
+  { owner: "CallableFunction" },
+  { owner: "NewableFunction" },
+  { owner: "Function" },
+  { owner: "Reflect", members: (member) => member === "apply" },
+  { owner: "Atomics" },
+]
+const ALL_NAMES: ReadonlyMap<string, NameEntry> = (() => {
+  const names = new Map<string, NameEntry>()
+  for (const { owner, members: wanted } of NAME_FALLBACK_ORDER) {
+    for (const [member, fact] of MUTATING_BY_OWNER.get(owner) ?? []) {
+      if (wanted !== undefined && !wanted(member)) continue
+      if (!names.has(member)) names.set(member, { operand: fact.operand, returnsOperand: fact.returnsOperand, indirect: INDIRECT.get(owner)?.has(member) === true })
+    }
+  }
   return names
 })()
 
@@ -358,11 +383,10 @@ export function registerArea(rows: readonly RowSeed[]): void {
 }
 
 function conservativeFacts(ref: BuiltinRef): BuiltinFacts {
-  const indirect = INDIRECT.get(ref.owner)?.has(ref.member) === true
   // `mutating-members.ts#ITERATOR_OWNER`: every INSTANCE member of an
   // iterator/generator owner advances or closes the receiver.
   const iteratorMutator = ref.family === "Iterator" && ref.placement === "instance" ? { operand: "receiver" as const, returnsOperand: false } : undefined
-  const mutating =
+  const mutating: { readonly operand: "receiver" | "arg0"; readonly returnsOperand: boolean; readonly indirect?: boolean } | undefined =
     iteratorMutator ??
     (ref.family === "TypedArray"
       ? MUTATING_BY_OWNER.get(ref.owner)?.get(ref.member)
@@ -377,6 +401,8 @@ function conservativeFacts(ref: BuiltinRef): BuiltinFacts {
             ? undefined
             : ((entry) => (entry !== undefined && (ref.placement === "instance") === (entry.operand === "receiver") ? entry : undefined))(ALL_NAMES.get(ref.member)))))
   const writes = mutating === undefined ? null : { operand: mutating.operand, returnsOperand: mutating.returnsOperand, duplicatesSlots: ref.member === "fill" || ref.member === "copyWithin" }
+  // A member invoking a function VALUE (`f.call(…)`): the owner's own entry, or the by-name entry of an unrecognised owner.
+  const indirect = INDIRECT.get(ref.owner)?.has(ref.member) === true || mutating?.indirect === true
   // Typed arrays are NOT in `NON_RETAINING_OWNERS` (the old table never
   // classified them as non-retaining): every typed-array member retains its
   // arguments and may throw, conservatively, exactly like any other

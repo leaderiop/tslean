@@ -5,9 +5,9 @@ import { builtinConstant, builtinRef, builtinRow } from "@ts-lean/tsir/builtins"
 import { LIB_CONSTS } from "../src/lower/expr.ts"
 import { discoverAreaEntries } from "../src/registry/index.ts"
 
-// What stays of the T-BLT-01 parity test: the old fact tables (`MUTATING_MEMBERS`, `FRESH_RESULTS`,
-// `NON_RETAINING_*`, `THROWING_READS`, `NEEDS_INITIAL`, `ELEMENT_TO_STRING`, `MEMBERSHIP`, the callback
-// sets) are deleted (T-BLT-02), so the comparisons against them are gone: every ownership consumer reads
+// What stays of the T-BLT-01 parity test: the old front fact tables (the mutating-member table, the
+// fresh-result, retention, throwing-read, membership and callback sets) are deleted (T-BLT-02), so the
+// comparisons against them are gone: every ownership consumer reads
 // the catalogue, and `builtins-lib.test.ts` pins the old tables' content as data. Left here are the two
 // comparisons against the registry and the lowering's constants, which T-BLT-03 / T-BLT-09 still own.
 

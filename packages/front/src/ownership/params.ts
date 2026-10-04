@@ -237,7 +237,7 @@ function stringifiesWithoutUserCode(type: TsirType | undefined): boolean {
  * form's named error for an ES `libCall`, `libCallThrows`); a package model
  * (`pkg:…` `libCall`) throws exactly when its registry entry records `throws`
  * (T-P0-18), and every library call is a throw site when no registry is
- * supplied or the model is unknown; every other external (a package export,
+ * supplied or the registry does not know the model; every other external (a package export,
  * a global, a mutating built-in, `Function#call`) is a throw site, as
  * `refineThrowEffects` and the thrown-type analysis assume. The model's
  * conservative extern (its `JsResult` channel) is not what decides: a path the
@@ -246,9 +246,11 @@ export function externalMayThrow(expr: Extract<TsirExpr, { k: "extCall" | "libCa
   if (expr.k === "libCall") {
     const { registry } = sites
     if (registry === undefined) return true
-    if (builtinRef(expr.model) !== undefined) return libCallThrows(expr, sites.types) !== null
     const entry = registry.get(expr.model)
-    return entry === undefined || entry.throws !== undefined
+    // A model the registry does not know is a throw site (the `new Map()` / `new Set(xs)` constructors have
+    // no entry): admitting them by their call form would loosen TSL-E307, which is not this task's.
+    if (entry === undefined) return true
+    return builtinRef(expr.model) !== undefined ? libCallThrows(expr, sites.types) !== null : entry.throws !== undefined
   }
   const call = builtinCallOf(expr)
   if (call === undefined) return true

@@ -17,6 +17,7 @@ const rows: RowSeed[] = []
 registerArea(
   classified(rows, [
     { owner: "Object", placement: "instance", spec: "ECMA-262 §20.1.3 Properties of the Object Prototype Object", names: "constructor hasOwnProperty isPrototypeOf propertyIsEnumerable toLocaleString toString" },
+    { owner: "Object", placement: "instance", spec: "ECMA-262 §B.2.2.2 Object.prototype.__defineGetter__ and §B.2.2.3 __defineSetter__ (Annex B; the TypeScript lib does not declare them, the module-state scan matches them by name)", names: "__defineGetter__ __defineSetter__" },
     { owner: "Object", placement: "instance", spec: "ECMA-262 §20.1.3.7 Object.prototype.valueOf", names: "valueOf", facts: VALUE_OF_OPERAND },
     {
       owner: "Object",

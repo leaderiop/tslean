@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url"
 /** Test support: the members the pinned TypeScript lib declares, per SPELLED
  * owner (`Array` and `ReadonlyArray`, `Object` and `ObjectConstructor`, … stay
  * separate: canonicalisation is `@ts-lean/tsir/builtins`' job, never the
- * reader's). The reader moved here from `mutating-members.test.ts` (T-P0-47);
+ * reader's). The reader moved here from the old mutating-member table test (T-P0-47);
  * its extraction rules are unchanged.
  *
  * The lib declarations sit next to the platform executable; `typescript` does

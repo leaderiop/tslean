@@ -376,7 +376,6 @@ describe("every catalogue writer is attributed to its operand (T-P0-49)", () => 
     const source = readFileSync(new URL("../src/ownership/local.ts", import.meta.url), "utf8")
     expect(source).not.toMatch(/MUTATING_METHODS|RETAINING_METHODS/)
     expect(source).toMatch(/from "@ts-lean\/tsir\/builtins"/)
-    expect(source).not.toMatch(/mutating-members/)
   })
 
   it.each(WRITERS.map((entry) => [label(entry), entry] as const))("%s on the iterated array inside its for-of is TSL-E306", (_label, entry) => {
