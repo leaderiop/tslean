@@ -16,6 +16,16 @@ export const indexed: { [k: string]: number } = {}
 export const optionalHolder: { a?: number } = {}
 export const anyValue: any = 1
 
+// T-CHK-03: a type's own and alias symbols, a lossy string literal, an intersection.
+export interface Box {
+  n: number
+}
+export type Tag = "x" | "y"
+export const boxed: Box = { n: 1 }
+export const taggedUnion: Tag = "x" as Tag
+export const loneSurrogate = "\uD801"
+export const intersected: { a: number } & { b: string } = { a: 1, b: "s" }
+
 export function restFn(...xs: number[]): void {
   void xs
 }

@@ -147,21 +147,39 @@ describe("detached type mapping (T-CHK-02, D-09 Option 1)", () => {
     })
   })
 
-  it("(c) a rollback forgets the refused enums a collection recorded", () => {
+  it("(c) a rollback forgets what a collection recorded: refused enums, declared ids and named aliases", () => {
     fixture((f) => {
       const ctx = f.context(false)
       const empty = state(ctx)
-      const { type, at } = f.fieldOf("UsesMode", "mode")
-      const uncollected = mapType(f.context(false), type, at, 0)
+      const uncollectedCtx = f.context(false)
+      const probes = {
+        refusedEnum: f.fieldOf("UsesMode", "mode"),
+        declaredId: f.declared("Plain"),
+        namedAlias: f.fieldOf("UsesShape", "shape"),
+      }
+      const uncollected = Object.fromEntries(
+        Object.entries(probes).map(([name, { type, at }]) => [name, mapType(uncollectedCtx, type, at, 0)]),
+      )
       const checkpoint = checkpointTypeMap(ctx)
       collectTypeDecls(ctx, [f.sourceFile])
       expect(state(ctx)).not.toBe(empty)
-      // Collected: a field of the refused enum re-refuses with TSL-E114.
-      expect(mapType(ctx, type, at, 0)).toHaveProperty("code", "TSL-E114")
+      // Collected: a field of the refused enum re-refuses with TSL-E114; `Plain` is a ref to its declaration;
+      // the alias union is registered under the alias name.
+      expect(mapType(ctx, probes.refusedEnum.type, probes.refusedEnum.at, 0)).toHaveProperty("code", "TSL-E114")
+      const collectedPlain = mapType(ctx, probes.declaredId.type, probes.declaredId.at, 0)
+      expect(collectedPlain).toEqual({ k: "ref", decl: expect.stringMatching(/#Plain$/) })
+      expect(uncollected.declaredId).not.toEqual(collectedPlain)
+      const collectedShape = mapType(ctx, probes.namedAlias.type, probes.namedAlias.at, 0)
+      expect(collectedShape).toEqual({ k: "ref", decl: expect.stringMatching(/#Shape$/) })
+      expect(uncollected.namedAlias).not.toEqual(collectedShape)
       rollbackTypeMap(ctx, checkpoint)
       expect(state(ctx)).toBe(empty)
-      // Rolled back: `refusedEnums` is empty again, so the field maps exactly as in a context that never collected.
-      expect(mapType(ctx, type, at, 0)).toEqual(uncollected)
+      // Rolled back, each cache is empty again, so every probe maps exactly as in a context that never collected:
+      // `refusedEnums` (the enum field no longer re-refuses), `ids` (`Plain` is no longer a ref by name) and
+      // `namedAliases` (the alias union is no longer mapped under its alias name).
+      for (const [name, { type, at }] of Object.entries(probes)) {
+        expect(mapType(ctx, type, at, 0), name).toEqual(uncollected[name])
+      }
     })
   })
 
@@ -189,6 +207,48 @@ describe("detached type mapping (T-CHK-02, D-09 Option 1)", () => {
       expect(state(ctx)).toBe(before)
       expect(mapType(ctx, type, at, 0)).toEqual(first)
       expect(state(ctx)).toBe(before)
+    })
+  })
+
+  it("(d) a throw inside a mapping still unwinds the expansions it opened", () => {
+    fixture((f) => {
+      const ctx = f.context(true)
+      const { type, at } = f.parameter("h")
+      const throwing = new Map<number, TsirType>()
+      throwing.get = () => {
+        throw new Error("binding lookup failed")
+      }
+      ctx.typeBindings = throwing
+      expect(() => mapType(ctx, type, at, 0)).toThrow("binding lookup failed")
+      // Were the open expansions left behind, the same type would now refuse as recursive (TSL-E118).
+      const bound = new Map<number, TsirType>()
+      bound.get = () => ({ k: "num" })
+      ctx.typeBindings = bound
+      expect(isDiagnostic(mapType(ctx, type, at, 0) as Diagnostic)).toBe(false)
+    })
+  })
+
+  it("(d) a rollback taken mid-expansion restores the set of expansions in flight", () => {
+    fixture((f) => {
+      const ctx = f.context(true)
+      const { type, at } = f.parameter("c")
+      const checkpoint = checkpointTypeMap(ctx)
+      let lookups = 0
+      const hooked = new Map<number, TsirType>()
+      hooked.get = () => {
+        lookups += 1
+        // The first lookup happens inside the open expansion of `Chain<T>`; rolling back to the checkpoint taken
+        // before the mapping forgets that expansion, exactly as it forgets every other cache entry.
+        if (lookups === 1) rollbackTypeMap(ctx, checkpoint)
+        return { k: "num" }
+      }
+      ctx.typeBindings = hooked
+      const mapped = mapType(ctx, type, at, 0)
+      expect(isDiagnostic(mapped as Diagnostic)).toBe(true)
+      expect((mapped as Diagnostic).code).toBe("TSL-E118")
+      // Forgotten: `rest` expands `Chain<T>` a second time (a second lookup of `T`) before its re-entry is caught.
+      // Were the in-flight set not restored, `rest` would refuse at once and `T` would be looked up only once.
+      expect(lookups).toBe(2)
     })
   })
 

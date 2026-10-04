@@ -3,7 +3,7 @@ id: T-CHK-03
 title: "The type mapper through the adapter, with flags decoded by enum"
 phase: CHK
 lane: front
-status: claimed
+status: in-progress
 owner: claude-impl-chk03
 claimed_at: 2026-10-04T08:25Z
 size: M

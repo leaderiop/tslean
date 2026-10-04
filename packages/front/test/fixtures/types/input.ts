@@ -55,6 +55,24 @@ export type Never2 = never
 
 export type NoRest = [string, ...number[]]
 
+// T-CHK-03: a fixed tuple parameter and a tuple with optional and rest
+// members, mapped through the adapter's decoded element kinds.
+export function firstOf(p: [number, string]): number {
+  return p[0]
+}
+export function lastOf(p: [number, string?, ...boolean[]]): number {
+  return p[0]
+}
+
+// T-CHK-03: `Record<string, number>` is a mapped type with no target; the
+// mapper reads the `mapped` type fact.
+export interface Counts {
+  readonly counts: Record<string, number>
+}
+export function useCounts(m: Record<string, number>): number {
+  return m["a"] ?? 0
+}
+
 export const RuleEffect = Schema.Literals(["Permit", "Deny"])
 export type RuleEffect = typeof RuleEffect.Type
 

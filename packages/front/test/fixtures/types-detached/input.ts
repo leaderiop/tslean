@@ -23,8 +23,23 @@ export interface Chain<T> {
 }
 export declare const chain: Chain<number>
 
+// `expanding`, observed mid-flight: a generic function whose parameter is the
+// recursive type with an uninstantiated type parameter, so mapping it asks the
+// context's type bindings (a seam a test can hook) while the expansion is open.
+export declare function walk<T>(c: Chain<T>): void
+// ... and the same without a recursion: a generic function over a nested object type.
+export declare function holder<T>(h: { readonly inner: { readonly value: T } }): void
+
 // `aliases` / `namedAliases`: a non-generic alias, registered at collection.
 export type Pair = { readonly a: number; readonly b: string }
+
+// `namedAliases` / `ids`: a non-generic tagged-union alias. Collected, the union
+// is registered under its alias name; in a context that never collected, a type
+// named through the alias maps as an unnamed union under a synthesized name.
+export type Shape = { readonly kind: "circle"; readonly r: number } | { readonly kind: "square"; readonly w: number }
+export interface UsesShape {
+  readonly shape: Shape
+}
 
 // `Array.from`'s callback parameter is an inline object type the program never
 // declares: mapping it synthesizes a record that must not reach the module.

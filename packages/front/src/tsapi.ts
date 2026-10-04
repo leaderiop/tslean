@@ -27,6 +27,8 @@
  *   declarationPaths              origin.ts isEsDeclaration/resolveOrigin (path of a declaration, no node resolution)
  *   parentSymbol                  origin.ts esOrigin (the owner of a library member)
  *   typeAt / typesAt              lower/stmt.ts, lower/gen.ts, lower/module.ts typeAt/returnTypeAt, trust.ts, lower/module-init.ts
+ *   typeSymbol / aliasSymbol / stringLiteralText / literalTypeIds / intersectionParts   the type mapper (types.ts, T-CHK-03): a type's own and alias symbols,
+ *                                 the lossy checker text of a string literal and the ids of its fresh/regular twins (exact string recovery)
  *   typeOfSymbol / contextualType / nonNullable / typeText / aliasDeclaration / isAssignable / properties /
  *   unionParts / typeArguments / tupleElements / indexInfos / referenceName / literalValue / typeFacts / typeId
  *                                 the type mapper (types.ts, T-CHK-03), lower/expr.ts (T-CHK-04), adapters/effect.ts and mono.ts (T-CHK-05)
@@ -150,6 +152,8 @@ export interface CheckerAdapter {
   literalValue(type: TypeRef): string | number | bigint | boolean | undefined
   /** The members of a union type, or `[type]` when it is not a union. */
   unionParts(type: TypeRef): readonly TypeRef[]
+  /** The members of an intersection type, or `[type]` when it is not an intersection. */
+  intersectionParts(type: TypeRef): readonly TypeRef[]
   properties(type: TypeRef): readonly SymbolRef[]
   /** Panic-contained: a non-reference handle gives `undefined`. */
   typeArguments(type: TypeRef): readonly TypeRef[] | undefined
@@ -158,6 +162,14 @@ export interface CheckerAdapter {
   /** The target symbol's name (Array, Map, …), falling back to the own symbol (mapped aliases). */
   referenceName(type: TypeRef): string | undefined
   aliasDeclaration(type: TypeRef): Node | undefined
+  /** The type's own symbol (a type parameter's, an interface's, an anonymous object's), when it has one. */
+  typeSymbol(type: TypeRef): SymbolRef | undefined
+  /** The symbol of the type alias the type was named through, when it carries one. */
+  aliasSymbol(type: TypeRef): SymbolRef | undefined
+  /** The checker's own text of a string literal type, lossy: a lone surrogate arrives as U+FFFD (what `literalValue` hides as a typed miss). `undefined` for any other type. */
+  stringLiteralText(type: TypeRef): string | undefined
+  /** The ids of a literal type and of its fresh and regular twins (a literal expression has the fresh type, a declared member the regular one); `[typeId]` for a type with no twins. */
+  literalTypeIds(type: TypeRef): readonly number[]
   /** `undefined` = the checker panicked. */
   isAssignable(source: TypeRef, target: TypeRef): boolean | undefined
   // signatures
@@ -188,9 +200,11 @@ interface TypeView {
   isLiteralType(): boolean
   isUnionType(): boolean
   getTypes(): readonly Type[] | undefined
-  getSymbol(): { readonly name: string } | undefined
-  getAliasSymbol(): { readonly declarations?: readonly { resolve(): Node | undefined }[] } | undefined
+  getSymbol(): TsSymbol | undefined
+  getAliasSymbol(): (TsSymbol & { readonly declarations?: readonly { resolve(): Node | undefined }[] }) | undefined
   getTarget?(): TypeView | undefined
+  getFreshType?(): { readonly id: number } | undefined
+  getRegularType?(): { readonly id: number } | undefined
 }
 const view = (type: Type): TypeView => type as unknown as TypeView
 
@@ -411,6 +425,7 @@ export function checkerAdapter(checker: Checker): CheckerAdapter {
       return undefined
     },
     unionParts: (type) => contain(() => (view(type).isUnionType() ? view(type).getTypes() ?? [] : [type]), [type]),
+    intersectionParts: (type) => contain(() => (has(view(type).flags, TypeFlags.Intersection) ? view(type).getTypes() ?? [] : [type]), [type]),
     properties: (type) => contain(() => checker.getPropertiesOfType(type), []),
     typeArguments: (type) => {
       // Reference-only: a non-reference handle panics the native checker, so the
@@ -452,6 +467,21 @@ export function checkerAdapter(checker: Checker): CheckerAdapter {
       }, undefined),
     aliasDeclaration: (type) =>
       contain(() => view(type).getAliasSymbol()?.declarations?.[0]?.resolve(), undefined),
+    typeSymbol: (type) => contain(() => view(type).getSymbol(), undefined),
+    aliasSymbol: (type) => contain(() => view(type).getAliasSymbol(), undefined),
+    stringLiteralText: (type) => {
+      if (!contain(() => view(type).isLiteralType(), false)) return undefined
+      const value = view(type).value
+      return typeof value === "string" ? value : undefined
+    },
+    literalTypeIds: (type) =>
+      contain(() => {
+        const ids = [type.id]
+        for (const twin of [view(type).getRegularType?.(), view(type).getFreshType?.()]) {
+          if (twin !== undefined && !ids.includes(twin.id)) ids.push(twin.id)
+        }
+        return ids
+      }, [type.id]),
     isAssignable: (source, target) => contain<boolean | undefined>(() => checker.isTypeAssignableTo(source, target), undefined),
 
     callSignatures: (type) => contain(() => checker.getSignaturesOfType(type, SignatureKind.Call), []),

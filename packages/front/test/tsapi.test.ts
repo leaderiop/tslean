@@ -183,6 +183,45 @@ describe("checker adapter", () => {
     })
   })
 
+  it("typeSymbol and aliasSymbol name a type's own symbol and the alias it was named through", () => {
+    withFixture(({ adapter, typeOf }) => {
+      expect(adapter.symbolName(adapter.typeSymbol(typeOf("boxed"))!)).toBe("Box")
+      expect(adapter.typeSymbol(typeOf("strBinding"))).toBeUndefined()
+      expect(adapter.symbolName(adapter.aliasSymbol(typeOf("taggedUnion"))!)).toBe("Tag")
+      expect(adapter.aliasSymbol(typeOf("boxed"))).toBeUndefined()
+    })
+  })
+
+  it("stringLiteralText reports the checker's text of a string literal, lossy where literalValue is a typed miss", () => {
+    withFixture(({ adapter, typeOf }) => {
+      expect(adapter.stringLiteralText(typeOf("stringLiteral"))).toBe("a")
+      expect(adapter.stringLiteralText(typeOf("numberLiteral"))).toBeUndefined()
+      expect(adapter.stringLiteralText(typeOf("strBinding"))).toBeUndefined()
+      // A lone surrogate arrives as U+FFFD: the text is reported, the exact value is not.
+      expect(adapter.stringLiteralText(typeOf("loneSurrogate"))).toContain("\uFFFD")
+      expect(adapter.literalValue(typeOf("loneSurrogate"))).toBeUndefined()
+    })
+  })
+
+  it("literalTypeIds names a literal type and its twins, and only the type itself otherwise", () => {
+    withFixture(({ adapter, typeOf }) => {
+      const literal = typeOf("stringLiteral")
+      expect(adapter.literalTypeIds(literal)).toContain(adapter.typeId(literal))
+      const plain = typeOf("strBinding")
+      expect(adapter.literalTypeIds(plain)).toEqual([adapter.typeId(plain)])
+    })
+  })
+
+  it("intersectionParts lists an intersection's members and is [type] for any other type", () => {
+    withFixture(({ adapter, typeOf }) => {
+      const intersected = typeOf("intersected")
+      expect(adapter.typeFacts(intersected).has("intersection")).toBe(true)
+      expect(adapter.intersectionParts(intersected)).toHaveLength(2)
+      const boxed = typeOf("boxed")
+      expect(adapter.intersectionParts(boxed).map((part) => adapter.typeId(part))).toEqual([adapter.typeId(boxed)])
+    })
+  })
+
   it("isAssignable answers the checker's relation", () => {
     withFixture(({ adapter, typeOf }) => {
       expect(adapter.isAssignable(typeOf("stringLiteral"), typeOf("strBinding"))).toBe(true)

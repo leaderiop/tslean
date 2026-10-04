@@ -1,6 +1,6 @@
 import type { TsirType, DeclId } from "@ts-lean/tsir"
 import type { DiagnosticCode } from "./diagnostics.ts"
-import { rawChecker } from "./tsapi.ts"
+import { checkerAdapter, rawChecker } from "./tsapi.ts"
 import type { Checker, CheckerAdapter, Node, SourceFile } from "./tsapi.ts"
 import type { CheckerType } from "./types.ts"
 import { exactPropertyName } from "./types.ts"
@@ -279,7 +279,7 @@ function unionConstituents(type: CheckerType): readonly (CheckerType | undefined
 function propertiesOf(checker: Checker, type: CheckerType): readonly { name: string; type: CheckerType | undefined }[] | undefined {
   try {
     const symbols = checker.getPropertiesOfType(type)
-    const names = symbols.map((symbol) => exactPropertyName(undefined, symbol))
+    const names = symbols.map((symbol) => exactPropertyName(checkerAdapter(checker), undefined, symbol))
     if (names.some((name) => name === undefined)) return undefined
     return symbols.map((symbol, i) => {
       const name = names[i]!

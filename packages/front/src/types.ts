@@ -3,7 +3,6 @@ import type { Diagnostic } from "@ts-lean/tsir"
 import { declEdges, declarationGroups } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type {
-  Checker,
   CheckerAdapter,
   IntersectionTypeNode,
   ClassDeclaration,
@@ -11,22 +10,27 @@ import type {
   InterfaceDeclaration,
   Node,
   PropertySignatureDeclaration,
+  SignatureRef,
   SourceFile,
+  SymbolRef,
   TupleTypeNode,
   TypeAliasDeclaration,
   TypeLiteralNode,
+  TypeRef,
   UnionTypeNode,
+  VariableStatement,
 } from "./tsapi.ts"
 import type { TypeNode } from "./tsapi.ts"
-import { SymbolFlags, SyntaxKind, TypeFlags, rawChecker } from "./tsapi.ts"
+import { SyntaxKind } from "./tsapi.ts"
 import { findEmbeddedDiagnostic } from "./lower/context.ts"
 import { cookQuotedLiteral, exactLiteralText } from "./lower/literal-text.ts"
 import { dataClassOf, dataClassOfType, mapEffectType, registerDataClassRecord, serviceTable } from "./adapters/effect.ts"
 import { isEsLibraryPath } from "./origin.ts"
 import { accessorRefusal } from "./ownership/realm.ts"
 
-/** A checker type. The unstable API's `Type` interface. */
-export type CheckerType = Parameters<Checker["isArrayType"]>[0]
+/** A checker type: the adapter's `TypeRef` (kept under its old name for the
+ * unmigrated `lower/expr.ts`, `call-flows.ts`, `effect.ts` and `mono.ts`). */
+export type CheckerType = TypeRef
 
 /** Everything the mapper needs per run: the checker adapter, the file whose
  * types are being mapped (diagnostic spans), the repository root (spans), and
@@ -135,10 +139,6 @@ function caches(ctx: TypeMapContext): TypeMapCaches {
   if (found === undefined) throw new Error("TypeMapContext not created by createTypeMapContext")
   return found
 }
-
-/** The raw checker of the context's adapter: the transitional bridge (removed
- * with this file's `bridge` ratchet entry by T-CHK-03). */
-const chk = (ctx: TypeMapContext): Checker => rawChecker(ctx.adapter)
 
 /** The only constructor of a `TypeMapContext`: it attaches the private caches. */
 export function createTypeMapContext(input: {
@@ -344,8 +344,6 @@ function typeDiagnostic(
 const isDiagnostic = (value: TsirType | Diagnostic): value is Diagnostic =>
   (value as Diagnostic).code !== undefined
 
-const hasFlag = (type: CheckerType, flag: number): boolean => (type.flags & flag) !== 0
-
 /** The absent values (`undefined`, `null`) a mapped type can hold as a VALUE
  * (`void` is `undefined`). */
 function absentKinds(type: TsirType): ReadonlySet<"undef" | "null"> {
@@ -368,9 +366,6 @@ function absentKinds(type: TsirType): ReadonlySet<"undef" | "null"> {
   }
 }
 
-/** The members of a union type, or the type itself. */
-const unionParts = (type: CheckerType): readonly CheckerType[] => (type.isUnionType() ? type.getTypes() : [type])
-
 const capitalize = (s: string): string => (s === "" ? s : s.charAt(0).toUpperCase() + s.slice(1))
 
 /** Deterministic synthesized declaration name (SUB-R-154 discipline: the same
@@ -386,6 +381,12 @@ export function declIdFor(ctx: TypeMapContext, sourceFile: SourceFile, name: str
   return `t:${file}#${name}`
 }
 
+/** A checker property as the mapper reads it: its name and its optionality. */
+const propertyShape = (adapter: CheckerAdapter, prop: SymbolRef): { readonly name: string; readonly optional: boolean } => ({
+  name: adapter.symbolName(prop),
+  optional: adapter.symbolFacts(prop).has("optional"),
+})
+
 /** Maps one property as a record field. Optional properties carry
  * `| undefined` in their declared type even under exactOptionalPropertyTypes
  * (the checker adds it); v0 keeps optional-ness on the field flag alone, so
@@ -393,19 +394,19 @@ export function declIdFor(ctx: TypeMapContext, sourceFile: SourceFile, name: str
  * is a record ref stays wrapped in an option so absence stays observable. */
 function mapPropertyField(
   ctx: TypeMapContext,
-  prop: { readonly name: string; readonly flags: number },
+  prop: { readonly name: string; readonly optional: boolean },
   propType: CheckerType,
   at: Node,
   depth: number,
 ): TsirType | Diagnostic {
-  const optional = (prop.flags & SymbolFlags.Optional) !== 0
+  const optional = prop.optional
   // `x?: T | null` is absent-or-null-or-T: a `null` value and a missing key are
   // different (`o.x === undefined` is false for `null`), but the field flag
   // plus the option's single `none` cannot tell them apart (TSL-E123).
-  if (optional && unionParts(propType).some((part) => hasFlag(part, TypeFlags.Null))) {
+  if (optional && ctx.adapter.unionParts(propType).some((part) => ctx.adapter.typeFacts(part).has("null"))) {
     return typeDiagnostic(ctx, "TSL-E123", at, `optional field \`${prop.name}\` also admits null`)
   }
-  const declared = optional ? (chk(ctx).getNonNullableType(propType) ?? propType) : propType
+  const declared = optional ? (ctx.adapter.nonNullable(propType) ?? propType) : propType
   const mapped = mapType(ctx, declared, at, depth)
   if (isDiagnostic(mapped)) return mapped
   return optional && mapped.k === "ref" ? { k: "option", some: mapped, none: "undef" } : mapped
@@ -442,25 +443,17 @@ export function checkerImage(s: string): string {
   return out
 }
 
-/** A string literal type's handle: its reported value and its fresh/regular
- * twins (a literal EXPRESSION has the fresh type, a declared member or tag
- * the regular one; both denote the same value). */
-interface LiteralHandle {
-  readonly id: number
-  readonly value?: unknown
-  getFreshType?: () => { readonly id: number } | undefined
-  getRegularType?: () => { readonly id: number } | undefined
-}
-
-/** Per checker: string literal type id → the exact value of the source
- * literals of that type, `null` when two literals of one type disagree. */
-const exactLiteralIndexes = new WeakMap<object, Map<number, string | null>>()
+/** Per adapter (one per checker): string literal type id → the exact value of
+ * the source literals of that type, `null` when two literals of one type
+ * disagree. A literal EXPRESSION has the fresh type, a declared member or tag
+ * the regular one; both denote the same value (`literalTypeIds`). */
+const exactLiteralIndexes = new WeakMap<CheckerAdapter, Map<number, string | null>>()
 
 /** Whether a string-literal node is an expression (its checker type is its
  * own literal type), not a name, a module specifier or a literal type's
  * inner node — there the checker answers the type of what the node names. */
-function isLiteralExpression(node: Node): boolean {
-  const parent = (node as unknown as { readonly parent?: Node }).parent
+function isLiteralExpression(adapter: CheckerAdapter, node: Node): boolean {
+  const parent = adapter.parentOf(node)
   if (parent === undefined) return false
   if (parent.kind === SyntaxKind.LiteralType || parent.kind === SyntaxKind.ExternalModuleReference) return false
   const view = parent as unknown as { readonly name?: Node; readonly propertyName?: Node; readonly moduleSpecifier?: Node }
@@ -476,7 +469,8 @@ function isLiteralExpression(node: Node): boolean {
  * distinct types); only the API's report of the value is lossy. Built once
  * per checker, on the first inexact literal met. */
 function exactLiteralIndex(ctx: TypeMapContext): Map<number, string | null> {
-  const cached = exactLiteralIndexes.get(chk(ctx))
+  const adapter = ctx.adapter
+  const cached = exactLiteralIndexes.get(adapter)
   if (cached !== undefined) return cached
   const index = new Map<number, string | null>()
   const record = (id: number | undefined, exact: string): void => {
@@ -499,7 +493,7 @@ function exactLiteralIndex(ctx: TypeMapContext): Map<number, string | null> {
         }
         return
       }
-      if ((node.kind === SyntaxKind.StringLiteral || node.kind === SyntaxKind.NoSubstitutionTemplateLiteral) && isLiteralExpression(node)) {
+      if ((node.kind === SyntaxKind.StringLiteral || node.kind === SyntaxKind.NoSubstitutionTemplateLiteral) && isLiteralExpression(adapter, node)) {
         const exact = exactLiteralText(sf, node)
         if (!checkerTextIsExact(checkerImage(exact))) {
           nodes.push(node)
@@ -510,19 +504,16 @@ function exactLiteralIndex(ctx: TypeMapContext): Map<number, string | null> {
     }
     sf.forEachChild(visit)
     if (nodes.length === 0) continue
-    const types = chk(ctx).getTypeAtLocation(nodes)
+    const types = adapter.typesAt(nodes)
     for (const [i, type] of types.entries()) {
       const exact = values[i]!
-      const handle = type as unknown as LiteralHandle | undefined
       // Only a string literal type whose reported value IS the image of the
       // node's cooked text is that node's literal.
-      if (handle === undefined || !type!.isLiteralType() || handle.value !== checkerImage(exact)) continue
-      record(handle.id, exact)
-      record(handle.getRegularType?.()?.id, exact)
-      record(handle.getFreshType?.()?.id, exact)
+      if (type === undefined || adapter.stringLiteralText(type) !== checkerImage(exact)) continue
+      for (const id of adapter.literalTypeIds(type)) record(id, exact)
     }
   }
-  exactLiteralIndexes.set(chk(ctx), index)
+  exactLiteralIndexes.set(adapter, index)
   return index
 }
 
@@ -531,11 +522,10 @@ function exactLiteralIndex(ctx: TypeMapContext): Map<number, string | null> {
  * (`exactLiteralIndex`); `undefined` when no source literal determines it
  * (T-P2-48). Not a string literal type → `undefined`. */
 export function exactStringLiteralOf(ctx: TypeMapContext, type: CheckerType): string | undefined {
-  if (!type.isLiteralType()) return undefined
-  const value = (type as unknown as LiteralHandle).value
-  if (typeof value !== "string") return undefined
+  const value = ctx.adapter.stringLiteralText(type)
+  if (value === undefined) return undefined
   if (checkerTextIsExact(value)) return value
-  const exact = exactLiteralIndex(ctx).get((type as unknown as LiteralHandle).id)
+  const exact = exactLiteralIndex(ctx).get(ctx.adapter.typeId(type))
   return exact === null || exact === undefined || checkerImage(exact) !== value ? undefined : exact
 }
 
@@ -545,27 +535,29 @@ export function exactStringLiteralOf(ctx: TypeMapContext, type: CheckerType): st
  * type — only with a mapping context), which must agree and have the
  * checker's name as image; `undefined` otherwise — a mapped type's property
  * has no declaration (T-P2-48). */
-export function exactPropertyName(ctx: TypeMapContext | undefined, prop: { readonly name: string }): string | undefined {
-  if (checkerTextIsExact(prop.name)) return prop.name
-  const handles = (prop as unknown as { readonly declarations?: readonly { resolve?: () => Node | undefined }[] }).declarations ?? []
+export function exactPropertyName(adapter: CheckerAdapter, ctx: TypeMapContext | undefined, prop: SymbolRef): string | undefined {
+  const propName = adapter.symbolName(prop)
+  if (checkerTextIsExact(propName)) return propName
+  const declarations = adapter.declarationsOf(prop)
+  // A declaration handle that does not resolve leaves the name undetermined.
+  if (declarations.length !== adapter.declarationPaths(prop).length) return undefined
   let found: string | undefined
-  for (const handle of handles) {
-    const declaration = handle.resolve?.()
-    const name = (declaration as unknown as { readonly name?: Node } | undefined)?.name
-    if (declaration === undefined || name === undefined) return undefined
-    const sf = (declaration as unknown as { getSourceFile?: () => SourceFile | undefined }).getSourceFile?.()
+  for (const declaration of declarations) {
+    const name = (declaration as unknown as { readonly name?: Node }).name
+    if (name === undefined) return undefined
+    const sf = adapter.sourceFileOf(declaration)
     let exact: string | undefined
     if (name.kind === SyntaxKind.StringLiteral || name.kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
       exact = sf === undefined ? undefined : exactLiteralText(sf, name)
     } else if (name.kind === SyntaxKind.ComputedPropertyName && ctx !== undefined) {
       const expression = (name as unknown as { readonly expression: Node }).expression
-      const type = chk(ctx).getTypeAtLocation([expression])[0]
+      const type = adapter.typeAt(expression)
       exact = type === undefined ? undefined : exactStringLiteralOf(ctx, type)
     }
     if (exact === undefined || (found !== undefined && found !== exact)) return undefined
     found = exact
   }
-  return found !== undefined && checkerImage(found) === prop.name ? found : undefined
+  return found !== undefined && checkerImage(found) === propName ? found : undefined
 }
 
 /** Is `prop` a realm member (spec 007 §10, T-BUG-05/T-P3-12): a `get`/`set`
@@ -576,15 +568,18 @@ export function exactPropertyName(ctx: TypeMapContext | undefined, prop: { reado
  * header) is excluded — modelled built-ins are not user data types; a member
  * with no declaration (synthetic) is treated as user code, the conservative
  * (over-refusing, never under-refusing) side of ADR-EL-012. */
-function isRealmMember(prop: { readonly name: string; readonly flags: number; readonly declarations?: readonly { readonly path: string }[] }): boolean {
+function isRealmMember(adapter: CheckerAdapter, prop: SymbolRef): boolean {
+  const facts = adapter.symbolFacts(prop)
+  const name = adapter.symbolName(prop)
   const isAccessorOrNamed =
-    (prop.flags & (SymbolFlags.GetAccessor | SymbolFlags.SetAccessor)) !== 0 ||
-    prop.name === "valueOf" ||
-    prop.name === "toString" ||
-    prop.name.startsWith("__@toPrimitive@")
+    facts.has("getAccessor") ||
+    facts.has("setAccessor") ||
+    name === "valueOf" ||
+    name === "toString" ||
+    name.startsWith("__@toPrimitive@")
   if (!isAccessorOrNamed) return false
-  const declarations = prop.declarations ?? []
-  return declarations.length === 0 || declarations.some((d) => !isEsLibraryPath(d.path))
+  const paths = adapter.declarationPaths(prop)
+  return paths.length === 0 || paths.some((path) => !isEsLibraryPath(path))
 }
 
 /** The refusal of a property whose exact name is unknown (`exactPropertyName`). */
@@ -595,18 +590,13 @@ function inexactNameRefusal(ctx: TypeMapContext, at: Node, where: string): Diagn
 /** A string literal type whose exact value is unknown: its checker value is
  * inexact and no source literal of the type determines it. */
 function inexactStringLiteral(ctx: TypeMapContext, type: CheckerType): boolean {
-  if (!type.isLiteralType()) return false
-  const value = (type as unknown as { readonly value?: unknown }).value
-  return typeof value === "string" && exactStringLiteralOf(ctx, type) === undefined
+  return ctx.adapter.stringLiteralText(type) !== undefined && exactStringLiteralOf(ctx, type) === undefined
 }
 
 function literalValue(ctx: TypeMapContext, type: CheckerType): string | number | boolean | undefined {
-  if (type.isLiteralType()) {
-    const value = (type as unknown as { readonly value?: unknown }).value
-    if (typeof value === "string") return exactStringLiteralOf(ctx, type)
-    if (typeof value === "number" || typeof value === "boolean") return value
-  }
-  return undefined
+  if (ctx.adapter.stringLiteralText(type) !== undefined) return exactStringLiteralOf(ctx, type)
+  const value = ctx.adapter.literalValue(type)
+  return typeof value === "number" || typeof value === "boolean" ? value : undefined
 }
 
 function literalParts(ctx: TypeMapContext, parts: readonly CheckerType[]): readonly (string | number | boolean)[] | undefined {
@@ -619,49 +609,9 @@ function literalParts(ctx: TypeMapContext, parts: readonly CheckerType[]): reado
   return values
 }
 
-const isObjectFlagged = (parts: readonly CheckerType[]): boolean =>
-  parts.every((p) => hasFlag(p, TypeFlags.Object))
-
+/** The type arguments of a reference type: the adapter's panic-contained query. */
 export function typeArgumentsOf(ctx: TypeMapContext, type: CheckerType): readonly CheckerType[] | undefined {
-  // Type-argument access lives on the checker, not the type handle. It is
-  // reference-only: non-reference handles panic the native checker, so the
-  // object flag gates the call and any residual native panic degrades to a
-  // refusal (undefined) instead of taking the run down.
-  if (!hasFlag(type, TypeFlags.Object)) return undefined
-  const withArgs = chk(ctx) as unknown as {
-    readonly getTypeArguments?: (type: CheckerType) => readonly CheckerType[] | undefined
-  }
-  let args: readonly CheckerType[] | undefined
-  try {
-    args = withArgs.getTypeArguments?.(type)
-  } catch {
-    return undefined
-  }
-  if (args === undefined || args.some((a) => a === undefined)) return undefined
-  return args
-}
-
-function signaturesOf(ctx: TypeMapContext, type: CheckerType, kind: number): readonly unknown[] {
-  const withSignatures = chk(ctx) as unknown as {
-    readonly getSignaturesOfType?: (t: CheckerType, k: number) => readonly unknown[]
-  }
-  return withSignatures.getSignaturesOfType?.(type, kind) ?? []
-}
-
-function indexInfosOf(
-  ctx: TypeMapContext,
-  type: CheckerType,
-): readonly { readonly isString: boolean; readonly value: CheckerType }[] {
-  const withIndex = chk(ctx) as unknown as {
-    readonly getIndexInfosOfType?: (t: CheckerType) => readonly {
-      readonly keyType: CheckerType
-      readonly valueType: CheckerType
-    }[]
-  }
-  return (withIndex.getIndexInfosOfType?.(type) ?? []).map((info) => ({
-    isString: !hasFlag(info.keyType, TypeFlags.Number),
-    value: info.valueType,
-  }))
+  return ctx.adapter.typeArguments(type)
 }
 
 const isMapKey = (t: TsirType): boolean =>
@@ -729,42 +679,7 @@ function nonPositiveDeclarations(decls: ReadonlyMap<string, TsirTypeDecl>): Read
   return found
 }
 
-/** The TS 7 type handle's lazy-relation surface: relations are handle
- * methods and materialized data fields, not plain properties — reading
- * `target`/`symbol` as properties yields undefined on this checker. */
-interface TypeHandle {
-  readonly id: number
-  readonly elementFlags?: readonly number[]
-  readonly readonly?: boolean
-  getSymbol?: () => { readonly name: string } | undefined
-  getAliasSymbol?: () => {
-    readonly name: string
-    readonly declarations?: readonly Node[]
-  } | undefined
-  readonly objectFlags?: number
-  getTarget?: () => CheckerType | undefined
-}
-
-/** The one narrowed handle view; the only place `Type` is cast. */
-const typeHandle = (type: CheckerType): TypeHandle => type as unknown as TypeHandle
-
-/** The type-alias declaration a type handle resolves through: branded alias
- * handles carry it on the alias symbol, plain instantiated references on
- * their own symbol. */
-
-/** ObjectFlags bit for mapped types (TS 7 enum value; not re-exported). */
-const OBJECT_FLAG_MAPPED = 1 << 5
-
-function referenceNameOf(type: CheckerType): string | undefined {
-  // Instantiated aliases of generic builtins (e.g. `Record<string, number>`)
-  // are themselves mapped types: their target relation is undefined and the
-  // builtin name lives on the type's own symbol.
-  const target = typeHandle(type).getTarget?.()
-  if (target !== undefined) return typeHandle(target).getSymbol?.()?.name
-  return typeHandle(type).getSymbol?.()?.name
-}
-
-function propertyNameOf(name: Node): string {
+function propertyNameOf(adapter: CheckerAdapter, name: Node): string {
   // Remote handles serve data fields through a proxy get-trap: direct
   // access works while `in` checks report the property absent. Some
   // acquisition paths hand back handles whose `text` is not served at all
@@ -777,13 +692,12 @@ function propertyNameOf(name: Node): string {
   const computed = name.kind === SyntaxKind.ComputedPropertyName ? (name as unknown as { readonly expression: Node }).expression : undefined
   const quoted = computed ?? name
   if (quoted.kind === SyntaxKind.StringLiteral || quoted.kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
-    const sf = (quoted as unknown as { getSourceFile?: () => SourceFile | undefined }).getSourceFile?.()
+    const sf = adapter.sourceFileOf(quoted)
     if (sf !== undefined) return exactLiteralText(sf, quoted)
   }
   const text = (name as { text?: unknown }).text
   if (typeof text === "string") return text
-  const raw = (name as { getText?: () => string }).getText?.() ?? ""
-  return typeof raw === "string" ? raw.trim() : ""
+  return adapter.nodeText(name).trim()
 }
 
 /** Maps a branded (or, at collect time, any) alias reference by decomposing
@@ -792,7 +706,7 @@ function propertyNameOf(name: Node): string {
  * (TSL-E115), type-literal nodes map as anonymous records, type queries
  * resolve through their property symbol, and type references dispatch on the
  * referenced name with syntactic type arguments — the branded handle itself
- * hides predicates, properties and relations on this checker. Returns
+ * hides predicates, properties and relations. Returns
  * undefined when the target cannot be decomposed, letting the caller fall
  * through. */
 
@@ -803,7 +717,7 @@ function typeArgumentsOfNodes(
 ): readonly CheckerType[] | undefined {
   const members: CheckerType[] = []
   for (const memberNode of nodes) {
-    const memberType = chk(ctx).getTypeAtLocation([memberNode])[0]
+    const memberType = ctx.adapter.typeAt(memberNode)
     if (memberType === undefined) return undefined
     members.push(memberType)
   }
@@ -822,12 +736,12 @@ function mapAliasTargetNode(
     const unionNode = targetNode as UnionTypeNode
     const members = typeArgumentsOfNodes(ctx, (targetNode as UnionTypeNode | IntersectionTypeNode).types)
     if (members === undefined) return undefined
-    if (targetNode.kind === SyntaxKind.UnionType && members.some((member) => member.isUnionType())) {
+    if (targetNode.kind === SyntaxKind.UnionType && members.some((member) => ctx.adapter.typeFacts(member).has("union"))) {
       // A member naming another union alias (`QadiError = EvaluationError |
       // InvalidBoundedPermits`): `A | (B | C)` is `A | B | C`. The member
       // nodes no longer align with the parts, so the schema-text fallback
       // (which reads a member's node) is not offered (T-P5-02).
-      const flat = members.flatMap((member) => (member.isUnionType() ? member.getTypes() : [member]))
+      const flat = members.flatMap((member) => ctx.adapter.unionParts(member))
       return mapUnion(ctx, flat, at, depth, nameHint)
     }
     return targetNode.kind === SyntaxKind.UnionType
@@ -859,15 +773,15 @@ function mapAliasTargetNode(
       // A computed name is not its own text: its checker property carries the
       // name (the checker path below maps it, T-P2-48).
       if (signature.name.kind === SyntaxKind.ComputedPropertyName) return undefined
-      const memberName = propertyNameOf(signature.name)
+      const memberName = propertyNameOf(ctx.adapter, signature.name)
       const optional = signature.postfixToken?.kind === SyntaxKind.QuestionToken
-      const propShape = { name: memberName, flags: optional ? SymbolFlags.Optional : 0 }
+      const propShape = { name: memberName, optional }
       // Decompose nestable member type nodes syntactically; only leaves fall
       // back to the checker handle.
       let mapped: TsirType | Diagnostic | undefined =
         mapAliasTargetNode(ctx, signature.type, at, depth + 1, memberName)
       if (mapped === undefined) {
-        const memberType = chk(ctx).getTypeAtLocation([signature.type])[0]
+        const memberType = ctx.adapter.typeAt(signature.type)
         if (memberType === undefined) return undefined
         mapped = mapPropertyField(ctx, propShape, memberType, at, depth + 1)
       }
@@ -898,8 +812,8 @@ function mapAliasTargetNode(
         if (record !== undefined && !isDiagnostic(record)) return record
       }
     }
-    const symbol = exprName === undefined ? undefined : chk(ctx).getSymbolAtLocation(exprName)
-    const resolved = symbol === undefined ? undefined : chk(ctx).getTypeOfSymbol(symbol)
+    const symbol = exprName === undefined ? undefined : ctx.adapter.symbolAt(exprName)
+    const resolved = symbol === undefined ? undefined : ctx.adapter.typeOfSymbol(symbol)
     if (resolved === undefined) return undefined
     return mapType(ctx, resolved, at, depth, nameHint)
   }
@@ -909,7 +823,8 @@ function mapAliasTargetNode(
       typeArguments?: readonly Node[]
     }
     const typeName = reference.typeName
-    const refName = typeName === undefined ? undefined : chk(ctx).getSymbolAtLocation(typeName)?.name
+    const refSymbol = typeName === undefined ? undefined : ctx.adapter.symbolAt(typeName)
+    const refName = refSymbol === undefined ? undefined : ctx.adapter.symbolName(refSymbol)
     if (refName !== undefined && caches(ctx).refusedEnums.has(refName)) {
       return typeDiagnostic(ctx, "TSL-E114", at, `enum ${refName}`)
     }
@@ -949,15 +864,15 @@ function mapAliasTargetNode(
       const key = mapType(ctx, members[0]!, at, depth + 1)
       if (isDiagnostic(key)) return key
       if (!isMapKey(key)) {
-        return typeDiagnostic(ctx, "TSL-E113", at, `${refName} key type ${chk(ctx).typeToString(members[0]!)}`)
+        return typeDiagnostic(ctx, "TSL-E113", at, `${refName} key type ${ctx.adapter.typeText(members[0]!)}`)
       }
       const value = mapType(ctx, members[1]!, at, depth + 1)
       if (isDiagnostic(value)) return value
       return { k: "map", key, value }
     }
   }
-  const resolved = chk(ctx).getTypeAtLocation([targetNode])[0]
-  if (resolved === undefined || (sourceId !== undefined && resolved.id === sourceId)) {
+  const resolved = ctx.adapter.typeAt(targetNode)
+  if (resolved === undefined || (sourceId !== undefined && ctx.adapter.typeId(resolved) === sourceId)) {
     return undefined
   }
   return mapType(ctx, resolved, at, depth, nameHint)
@@ -982,13 +897,16 @@ export function mapType(
   const adapted = mapEffectType(ctx, type, at, depth)
   if (adapted !== undefined) return adapted
 
+  const adapter = ctx.adapter
+  const facts = adapter.typeFacts(type)
+
   // Named declarations resolve to refs before anything else. The declaration
   // symbol name — not type-object identity — is the stable cache key: the
   // TS 7 checker hands out a distinct Type object per acquisition path, so
   // identity-keyed caches miss across call sites. Refused-enum member
   // literals re-refuse through the same name key.
-  const typeName = typeHandle(type).getSymbol?.()?.name
-  const dbgRef = propertyNameOf(at)
+  const typeSymbol = adapter.typeSymbol(type)
+  const typeName = typeSymbol === undefined ? undefined : adapter.symbolName(typeSymbol)
   if (typeName !== undefined) {
     const declaredId = caches(ctx).ids.get(typeName)
     if (declaredId !== undefined) return { k: "ref", decl: declaredId }
@@ -1005,111 +923,110 @@ export function mapType(
   // the alias declaration carries the alias name as plain text, keying the
   // expansion map collectTypeDecls filled in (the branded type handle hides
   // every relation, and node-handle symbols go stale after collection).
-  let referenceName = propertyNameOf(at)
+  let referenceName = propertyNameOf(ctx.adapter, at)
   if (referenceName === "") {
     // Some acquisition paths hand back handles whose `text` is not served
     // (schema-wrapped types): the source text is the stable fallback for
     // the alias-name lookup only (T-P1-17).
-    const raw = (at as unknown as { getText?: () => string }).getText?.() ?? ""
-    if (typeof raw === "string") referenceName = raw.trim()
+    referenceName = adapter.nodeText(at).trim()
   }
   if (referenceName !== "") {
     const aliased = caches(ctx).aliases.get(referenceName)
     if (aliased !== undefined) return aliased
   }
 
-  if (hasFlag(type, TypeFlags.Any)) return typeDiagnostic(ctx, "TSL-E100", at, "`any`")
-  if (hasFlag(type, TypeFlags.Unknown)) return typeDiagnostic(ctx, "TSL-E101", at, "`unknown`")
-  if (hasFlag(type, TypeFlags.String)) return { k: "str" }
-  if (hasFlag(type, TypeFlags.Number)) return { k: "num" }
-  if (hasFlag(type, TypeFlags.BigInt)) return { k: "bigint" }
-  if (hasFlag(type, TypeFlags.Void)) return { k: "void" }
-  if (hasFlag(type, TypeFlags.Undefined)) return { k: "undef" }
-  if (hasFlag(type, TypeFlags.Null)) return { k: "null" }
-  if (hasFlag(type, TypeFlags.Never)) {
+  // The checker gives an error type the `any` bit too: both refuse as `any`.
+  if (facts.has("any") || facts.has("error")) return typeDiagnostic(ctx, "TSL-E100", at, "`any`")
+  if (facts.has("unknown")) return typeDiagnostic(ctx, "TSL-E101", at, "`unknown`")
+  if (facts.has("string")) return { k: "str" }
+  if (facts.has("number")) return { k: "num" }
+  if (facts.has("bigint")) return { k: "bigint" }
+  if (facts.has("void")) return { k: "void" }
+  if (facts.has("undefined")) return { k: "undef" }
+  if (facts.has("null")) return { k: "null" }
+  if (facts.has("never")) {
     return typeDiagnostic(ctx, "TSL-E116", at, "`never` is unresolvable in v0")
   }
-  if (hasFlag(type, TypeFlags.ESSymbol)) return typeDiagnostic(ctx, "TSL-E102", at, "`symbol`")
-  if (hasFlag(type, TypeFlags.TemplateLiteral)) {
+  if (facts.has("esSymbol")) return typeDiagnostic(ctx, "TSL-E102", at, "`symbol`")
+  if (facts.has("templateLiteral")) {
     return typeDiagnostic(ctx, "TSL-E110", at, "template literal type")
   }
-  if (hasFlag(type, TypeFlags.StringMapping)) {
+  if (facts.has("stringMapping")) {
     return typeDiagnostic(ctx, "TSL-E110", at, "string-mapped type")
   }
-  if (hasFlag(type, TypeFlags.IndexedAccess)) {
+  if (facts.has("indexedAccess")) {
     return typeDiagnostic(ctx, "TSL-E116", at, "unresolved indexed-access type")
   }
-  if (hasFlag(type, TypeFlags.Conditional)) {
+  if (facts.has("conditional")) {
     return typeDiagnostic(ctx, "TSL-E105", at, "unresolved conditional type")
   }
-  if (hasFlag(type, TypeFlags.Substitution) || hasFlag(type, TypeFlags.TypeParameter)) {
-    const symbolId = (type as unknown as { getSymbol?: () => { id?: number } | undefined }).getSymbol?.()?.id
+  if (facts.has("substitution") || facts.has("typeParameter")) {
+    const symbolId = typeSymbol === undefined ? undefined : adapter.symbolId(typeSymbol)
     const bound = symbolId === undefined ? undefined : ctx.typeBindings?.get(symbolId)
     if (bound !== undefined) return bound
     return typeDiagnostic(ctx, "TSL-E111", at, "unresolved substitution or type parameter")
   }
 
-  if (type.isLiteralType()) {
+  if (facts.has("literal")) {
     const value = literalValue(ctx, type)
     return value === undefined
-      ? typeDiagnostic(ctx, "TSL-E100", at, typeof (type as unknown as { readonly value?: unknown }).value === "string" ? "unknown literal value: the checker reports U+FFFD, which it also reports for a lone surrogate, and no literal of the source spells this type, so its exact UTF-16 code units are unknown" : "unknown literal value")
+      ? typeDiagnostic(ctx, "TSL-E100", at, adapter.stringLiteralText(type) !== undefined ? "unknown literal value: the checker reports U+FFFD, which it also reports for a lone surrogate, and no literal of the source spells this type, so its exact UTF-16 code units are unknown" : "unknown literal value")
       : { k: "lit", value }
   }
 
-  if (hasFlag(type, TypeFlags.Enum)) {
+  // The `Enum` flag itself: an enum type with neither literal members nor a
+  // union of them (those are literals or unions, and map below).
+  if (facts.has("enum") && !facts.has("union") && !facts.has("literal")) {
     // Collected string enums resolve through the symbol cache above; an
     // enum reaching this point was never collected (non-string or foreign).
     return typeDiagnostic(ctx, "TSL-E114", at, "enum is not a collectable string enum")
   }
 
-  if (type.isUnionType()) {
+  if (facts.has("union")) {
     // A union that IS a collected alias resolves by declaration reference
     // (T-P0-29): already registered (finished, or in flight further up the
     // stack: a recursive or mutually recursive occurrence) → `ref`; not yet
     // met → mapped under the alias name, which pre-registers it before its
     // member fields map. The checker prints and names the alias, so nothing
     // type-derived reaches the output.
-    const aliasName = typeHandle(type).getAliasSymbol?.()?.name
+    const aliasSymbol = adapter.aliasSymbol(type)
+    const aliasName = aliasSymbol === undefined ? undefined : adapter.symbolName(aliasSymbol)
     if (aliasName !== undefined) {
       const declaredId = caches(ctx).ids.get(aliasName)
       if (declaredId !== undefined) return { k: "ref", decl: declaredId }
       if (caches(ctx).namedAliases.has(aliasName) === true) {
-        return mapUnion(ctx, type.getTypes(), at, depth, aliasName)
+        return mapUnion(ctx, adapter.unionParts(type), at, depth, aliasName)
       }
     }
-    return mapUnion(ctx, type.getTypes(), at, depth, nameHint)
+    return mapUnion(ctx, adapter.unionParts(type), at, depth, nameHint)
   }
-  if (type.isIntersectionType()) {
-    return mapIntersection(ctx, type.getTypes(), at, depth)
+  if (facts.has("intersection")) {
+    return mapIntersection(ctx, adapter.intersectionParts(type), at, depth)
   }
 
 
   // Mapped instantiations are transparent wrappers around their first type
   // argument (schema-instance shapes travel this path); the unresolved
   // empty case refuses below in mapObject.
-  if (((typeHandle(type).objectFlags ?? 0) & OBJECT_FLAG_MAPPED) !== 0) {
+  if (facts.has("mapped")) {
     const args = typeArgumentsOf(ctx, type)
     if (args !== undefined && args.length > 0) {
       return mapType(ctx, args[0]!, at, depth)
     }
   }
 
-  if (chk(ctx).isArrayType(type)) {
+  if (facts.has("array")) {
     const args = typeArgumentsOf(ctx, type)
     if (args === undefined || args.length !== 1) {
       return typeDiagnostic(ctx, "TSL-E112", at, "array without exactly one element type")
     }
     const elem = mapType(ctx, args[0]!, at, depth + 1)
     if (isDiagnostic(elem)) return elem
-    const arrayTarget = typeHandle(type).getTarget?.()
-    const readonlyFlag =
-      (arrayTarget !== undefined && typeHandle(arrayTarget).readonly === true) ||
-      typeHandle(arrayTarget as never).getSymbol?.()?.name === "ReadonlyArray"
-    return { k: "array", elem, readonly: readonlyFlag }
+    return { k: "array", elem, readonly: adapter.referenceName(type) === "ReadonlyArray" }
   }
 
-  if (chk(ctx).isTupleType(type)) {
-      return mapTuple(ctx, type, at, depth)
+  if (facts.has("tuple")) {
+    return mapTuple(ctx, type, at, depth)
   }
 
   return mapObject(ctx, type, at, depth)
@@ -1126,8 +1043,9 @@ function mapUnion(
   const rest: CheckerType[] = []
   let none: "undef" | "null" | "both" | undefined
   for (const part of parts) {
-    if (hasFlag(part, TypeFlags.Undefined)) none = none === "null" ? "both" : "undef"
-    else if (hasFlag(part, TypeFlags.Null)) none = none === "undef" ? "both" : "null"
+    const partFacts = ctx.adapter.typeFacts(part)
+    if (partFacts.has("undefined")) none = none === "null" ? "both" : "undef"
+    else if (partFacts.has("null")) none = none === "undef" ? "both" : "null"
     else rest.push(part)
   }
   if (rest.length === 0) {
@@ -1146,7 +1064,7 @@ function mapUnion(
       ctx,
       "TSL-E123",
       at,
-      `${parts.map((p) => chk(ctx).typeToString(p)).join(" | ")}`,
+      `${parts.map((p) => ctx.adapter.typeText(p)).join(" | ")}`,
     )
   }
   if (none !== undefined && rest.length === 1) {
@@ -1164,7 +1082,7 @@ function mapUnion(
         ctx,
         "TSL-E123",
         at,
-        `${parts.map((p) => chk(ctx).typeToString(p)).join(" | ")}: \`${chk(ctx).typeToString(rest[0]!)}\` itself admits ${[...inside].map((k) => (k === "undef" ? "undefined" : "null")).join(" and ")} beneath the \`${none === "undef" ? "undefined" : "null"}\` absent value (an instantiated type parameter or \`void\`)`,
+        `${parts.map((p) => ctx.adapter.typeText(p)).join(" | ")}: \`${ctx.adapter.typeText(rest[0]!)}\` itself admits ${[...inside].map((k) => (k === "undef" ? "undefined" : "null")).join(" and ")} beneath the \`${none === "undef" ? "undefined" : "null"}\` absent value (an instantiated type parameter or \`void\`)`,
       )
     }
     return { k: "option", some, none }
@@ -1197,10 +1115,10 @@ function mapUnion(
     return typeDiagnostic(ctx, "TSL-E103", at, "non-string literal union has no enum form in v0")
   }
 
-  if (isObjectFlagged(rest)) {
+  if (rest.every((p) => ctx.adapter.typeFacts(p).has("object"))) {
     return mapDiscriminatedUnion(ctx, rest, at, depth, nameHint, memberNodes)
   }
-  const hasObject = rest.some((p) => hasFlag(p, TypeFlags.Object))
+  const hasObject = rest.some((p) => ctx.adapter.typeFacts(p).has("object"))
   if (rest.some((p) => inexactStringLiteral(ctx, p))) return typeDiagnostic(ctx, "TSL-E103", at, "a member's string literal holds U+FFFD, which the checker also reports for a lone surrogate, and no literal of the source spells it, so its exact UTF-16 code units are unknown")
   const hasLiteral = rest.some((p) => literalValue(ctx, p) !== undefined)
   if (hasObject && hasLiteral) {
@@ -1210,7 +1128,7 @@ function mapUnion(
     ctx,
     "TSL-E103",
     at,
-    rest.map((p) => chk(ctx).typeToString(p)).join(" | "),
+    rest.map((p) => ctx.adapter.typeText(p)).join(" | "),
   )
 }
 
@@ -1237,11 +1155,11 @@ function mapDiscriminatedUnion(
     // output.
     const tagValues: string[] = []
     for (const member of members) {
-      const props = chk(ctx).getPropertiesOfType(member)
-      const tagSymbol = props.find((p) => p.name === tagField)
+      const props = ctx.adapter.properties(member)
+      const tagSymbol = props.find((p) => ctx.adapter.symbolName(p) === tagField)
       let tagValue: string | undefined
       if (tagSymbol !== undefined) {
-        const tagType = chk(ctx).getTypeOfSymbol(tagSymbol)
+        const tagType = ctx.adapter.typeOfSymbol(tagSymbol)
         const literal = tagType === undefined ? undefined : literalValue(ctx, tagType)
         tagValue = typeof literal === "string" ? literal : undefined
       }
@@ -1249,7 +1167,7 @@ function mapDiscriminatedUnion(
         // Schema-wrapper members hide the tag from the property table: read
         // it from the declaration text (T-P1-17).
         const memberNode: Node | undefined = memberNodes?.[members.indexOf(member)]
-        const memberName = memberNode === undefined ? undefined : (memberNode as unknown as { getText?: () => string }).getText?.()?.trim()
+        const memberName = memberNode === undefined ? undefined : ctx.adapter.nodeText(memberNode).trim()
         const shape = memberName === undefined ? undefined : schemaMemberShape(ctx, member, tagField, at, depth + 1, memberName)
         tagValue = shape?.tag
       }
@@ -1282,16 +1200,16 @@ function mapDiscriminatedUnion(
     for (const [memberIndex, member] of members.entries()) {
       let fields: TsirField[] = []
       let memberTag: string | undefined
-      const checkerProps = chk(ctx).getPropertiesOfType(member)
-      const checkerTagSymbol = checkerProps.find((p) => p.name === tagField)
+      const checkerProps = ctx.adapter.properties(member)
+      const checkerTagSymbol = checkerProps.find((p) => ctx.adapter.symbolName(p) === tagField)
       if (checkerTagSymbol !== undefined) {
-        const tagType = chk(ctx).getTypeOfSymbol(checkerTagSymbol)
+        const tagType = ctx.adapter.typeOfSymbol(checkerTagSymbol)
         const tagValue = tagType === undefined ? undefined : literalValue(ctx, tagType)
         if (typeof tagValue === "string") memberTag = tagValue
       }
       if (memberTag === undefined) {
         const memberNode: Node | undefined = memberNodes?.[members.indexOf(member)]
-        const memberName = memberNode === undefined ? undefined : (memberNode as unknown as { getText?: () => string }).getText?.()?.trim()
+        const memberName = memberNode === undefined ? undefined : ctx.adapter.nodeText(memberNode).trim()
         const schemaShape = memberName === undefined ? undefined : schemaMemberShape(ctx, member, tagField, at, depth + 1, memberName)
         if (schemaShape !== undefined) {
           memberTag = schemaShape.tag
@@ -1307,9 +1225,9 @@ function mapDiscriminatedUnion(
         // only (EL-COMP-011 §6; the Error/Pipeable members are not data).
         const data = dataClassOfType(ctx.adapter, member)
         for (const prop of checkerProps) {
-          if (prop.name === tagField) continue
-          if (data !== undefined && !data.fields.has(prop.name)) continue
-          const fieldName = exactPropertyName(ctx, prop)
+          if (ctx.adapter.symbolName(prop) === tagField) continue
+          if (data !== undefined && !data.fields.has(ctx.adapter.symbolName(prop))) continue
+          const fieldName = exactPropertyName(ctx.adapter, ctx, prop)
           if (fieldName === undefined) {
             // Through the transaction below: the union's pre-registered name
             // must not survive its refusal.
@@ -1317,22 +1235,22 @@ function mapDiscriminatedUnion(
             memberFailure = inexactNameRefusal(ctx, at, `union ${name}: `)
             break
           }
-          const propType = chk(ctx).getTypeOfSymbol(prop)
+          const propType = ctx.adapter.typeOfSymbol(prop)
           if (propType === undefined) {
             usable = false
             break
           }
-          if (nameHint !== undefined && chk(ctx).typeToString(propType) === nameHint) {
-            fields.push({ name: fieldName, type: { k: "ref", decl: id }, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
+          if (nameHint !== undefined && ctx.adapter.typeText(propType) === nameHint) {
+            fields.push({ name: fieldName, type: { k: "ref", decl: id }, optional: ctx.adapter.symbolFacts(prop).has("optional") })
             continue
           }
-          const mapped = mapPropertyField(ctx, prop, propType, at, depth + 1)
+          const mapped = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1)
           if (isDiagnostic(mapped)) {
             usable = false
             memberFailure = { ...mapped, message: `union ${name} is refused, member ${memberTag}, field ${fieldName}: ${mapped.message}` }
             break
           }
-          fields.push({ name: fieldName, type: mapped, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
+          fields.push({ name: fieldName, type: mapped, optional: ctx.adapter.symbolFacts(prop).has("optional") })
         }
       }
       if (!usable) break
@@ -1367,9 +1285,10 @@ function mapDiscriminatedUnion(
     rollbackTypeMap(ctx, preRegistration)
     if (memberFailure !== undefined) return memberFailure
   }
-  const inexactTag = members.some((m) => chk(ctx).getPropertiesOfType(m).some((p) => {
-    if (p.name !== "_tag" && p.name !== "kind" && p.name !== "type") return false
-    const t = chk(ctx).getTypeOfSymbol(p)
+  const inexactTag = members.some((m) => ctx.adapter.properties(m).some((p) => {
+    const tagName = ctx.adapter.symbolName(p)
+    if (tagName !== "_tag" && tagName !== "kind" && tagName !== "type") return false
+    const t = ctx.adapter.typeOfSymbol(p)
     return t !== undefined && inexactStringLiteral(ctx, t)
   }))
   return typeDiagnostic(
@@ -1386,7 +1305,7 @@ function mapIntersection(
   at: Node,
   depth: number,
 ): TsirType | Diagnostic {
-  if (members.some((m) => !hasFlag(m, TypeFlags.Object))) {
+  if (members.some((m) => !ctx.adapter.typeFacts(m).has("object"))) {
     return typeDiagnostic(ctx, "TSL-E108", at, "intersection with a non-object member")
   }
   // The checker refuses synthesized intersection handles ("empty type
@@ -1394,15 +1313,15 @@ function mapIntersection(
   // only when optional in every member, and conflicting member types refuse.
   const merged = new Map<string, TsirField>()
   for (const member of members) {
-    for (const prop of chk(ctx).getPropertiesOfType(member)) {
-      const fieldName = exactPropertyName(ctx, prop)
+    for (const prop of ctx.adapter.properties(member)) {
+      const fieldName = exactPropertyName(ctx.adapter, ctx, prop)
       if (fieldName === undefined) return inexactNameRefusal(ctx, at, "")
-      const propType = chk(ctx).getTypeOfSymbol(prop)
+      const propType = ctx.adapter.typeOfSymbol(prop)
       if (propType === undefined) {
         return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${fieldName}`)
       }
-      const mapped = mapPropertyField(ctx, prop, propType, at, depth + 1)
-      const optional = (prop.flags & SymbolFlags.Optional) !== 0
+      const mapped = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1)
+      const optional = ctx.adapter.symbolFacts(prop).has("optional")
       const existing = merged.get(fieldName)
       if (existing === undefined) {
         if (isDiagnostic(mapped)) return mapped
@@ -1436,20 +1355,21 @@ function mapTuple(
   if (args === undefined || args.length === 0) {
     return typeDiagnostic(ctx, "TSL-E115", at, "tuple without element types")
   }
-  // Tuple element flags are materialized data on the type handle; on a
-  // reference they live on the target, so try both before defaulting.
-  const tupleHandle = typeHandle(type)
-  const tupleTarget = tupleHandle.getTarget?.()
-  const elementFlags =
-    tupleHandle.elementFlags ??
-    (tupleTarget === undefined ? undefined : typeHandle(tupleTarget).elementFlags)
+  // The adapter decodes the element kinds (required, optional, rest, variadic).
+  // Fixed tuples stay refused until T-CHK-06 audits the translator for them.
+  const kinds = ctx.adapter.tupleElements(type)
+  if (kinds !== undefined) {
+    return typeDiagnostic(
+      ctx,
+      "TSL-E115",
+      at,
+      `tuple types are admitted by T-CHK-06 (members: ${kinds.map((element) => element.kind).join(", ")})`,
+    )
+  }
+  // Kinds that cannot be decoded (`undefined`): today's element-wise mapping,
+  // exactly as when the flags were not materialised.
   const elems: TsirType[] = []
   for (let i = 0; i < args.length; i += 1) {
-    const flag = elementFlags?.[i] ?? 0
-    // rest (bit 0) and variadic (bit 1) tuple members are outside v0.
-    if ((flag & 0b11) !== 0) {
-      return typeDiagnostic(ctx, "TSL-E115", at, "tuple with rest or variadic member")
-    }
     const mapped = mapType(ctx, args[i]!, at, depth + 1)
     if (isDiagnostic(mapped)) return mapped
     elems.push(mapped)
@@ -1470,7 +1390,7 @@ function libTypeFor(
   // `typeof Schema.Struct({...}).Type` — falls through to the record
   // construction in mapObject instead.
   if (properties.length > 0 || indexCount > 0) return undefined
-  const targetName = referenceNameOf(type)
+  const targetName = ctx.adapter.referenceName(type)
   if (targetName === undefined) return undefined
   const args = typeArgumentsOf(ctx, type) ?? []
   const mappedArgs: TsirType[] = []
@@ -1488,7 +1408,7 @@ function mapObject(
   at: Node,
   depth: number,
 ): TsirType | Diagnostic {
-  const refName = referenceNameOf(type)
+  const refName = ctx.adapter.referenceName(type)
   if (refName === "Map" || refName === "ReadonlyMap") {
     const args = typeArgumentsOf(ctx, type)
     if (args === undefined || args.length !== 2) {
@@ -1497,7 +1417,7 @@ function mapObject(
     const key = mapType(ctx, args[0]!, at, depth + 1)
     if (isDiagnostic(key)) return key
     if (!isMapKey(key)) {
-      return typeDiagnostic(ctx, "TSL-E113", at, `map key type ${chk(ctx).typeToString(args[0]!)}`)
+      return typeDiagnostic(ctx, "TSL-E113", at, `map key type ${ctx.adapter.typeText(args[0]!)}`)
     }
     const value = mapType(ctx, args[1]!, at, depth + 1)
     if (isDiagnostic(value)) return value
@@ -1520,7 +1440,7 @@ function mapObject(
     const key = mapType(ctx, args[0]!, at, depth + 1)
     if (isDiagnostic(key)) return key
     if (!isMapKey(key)) {
-      return typeDiagnostic(ctx, "TSL-E113", at, `Record key type ${chk(ctx).typeToString(args[0]!)}`)
+      return typeDiagnostic(ctx, "TSL-E113", at, `Record key type ${ctx.adapter.typeText(args[0]!)}`)
     }
     const value = mapType(ctx, args[1]!, at, depth + 1)
     if (isDiagnostic(value)) return value
@@ -1528,30 +1448,27 @@ function mapObject(
   }
 
   // An unresolved mapped-type reference carries no properties and no
-  // supported generic shape (its ObjectFlags.Mapped bit is set): refuse.
-  if (
-    ((typeHandle(type).objectFlags ?? 0) & OBJECT_FLAG_MAPPED) !== 0 &&
-    chk(ctx).getPropertiesOfType(type).length === 0
-  ) {
+  // supported generic shape (the `mapped` type fact is set): refuse.
+  if (ctx.adapter.typeFacts(type).has("mapped") && ctx.adapter.properties(type).length === 0) {
     return typeDiagnostic(ctx, "TSL-E106", at, "unresolved mapped type")
   }
-  const callSignatures = signaturesOf(ctx, type, 0)
+  const callSignatures = ctx.adapter.callSignatures(type)
   if (callSignatures.length > 0) {
     return mapSignature(ctx, callSignatures[0]!, at, depth)
   }
-  const constructSignatures = signaturesOf(ctx, type, 1)
+  const constructSignatures = ctx.adapter.constructSignatures(type)
   if (constructSignatures.length > 0) {
     return typeDiagnostic(ctx, "TSL-E107", at, "constructor signatures are outside v0")
   }
 
-  let indexInfos = indexInfosOf(ctx, type)
-  let properties = chk(ctx).getPropertiesOfType(type)
+  let indexInfos = ctx.adapter.indexInfos(type)
+  let properties = ctx.adapter.properties(type)
   // An imported tagged data class instance (EL-COMP-011 §6, T-P5-02): only its
   // declared data fields are the record (its own module registered the class
   // by name; here it maps like the equivalent anonymous record).
   const dataClass = dataClassOfType(ctx.adapter, type)
   if (dataClass !== undefined) {
-    properties = properties.filter((p) => dataClass.fields.has(p.name))
+    properties = properties.filter((p) => dataClass.fields.has(ctx.adapter.symbolName(p)))
     indexInfos = []
   }
 
@@ -1560,10 +1477,10 @@ function mapObject(
   // (non-nullable) view carries them and is a different object, so the
   // single rescue pass cannot loop.
   if (properties.length === 0 && indexInfos.length === 0) {
-    const widened = chk(ctx).getNonNullableType(type)
-    if (widened !== undefined && typeHandle(widened).id !== typeHandle(type).id) {
-      const widenedProps = chk(ctx).getPropertiesOfType(widened)
-      if (widenedProps.length > 0 || indexInfosOf(ctx, widened).length > 0) {
+    const widened = ctx.adapter.nonNullable(type)
+    if (widened !== undefined && ctx.adapter.typeId(widened) !== ctx.adapter.typeId(type)) {
+      const widenedProps = ctx.adapter.properties(widened)
+      if (widenedProps.length > 0 || ctx.adapter.indexInfos(widened).length > 0) {
         return mapType(ctx, widened, at, depth)
       }
     }
@@ -1577,7 +1494,7 @@ function mapObject(
       return typeDiagnostic(ctx, "TSL-E104", at, "index signature mixed with properties")
     }
     const info = indexInfos[0]!
-    if (!info.isString) {
+    if (info.key !== "string") {
       return typeDiagnostic(ctx, "TSL-E104", at, "numeric index signature")
     }
     const value = mapType(ctx, info.value, at, depth + 1)
@@ -1591,31 +1508,31 @@ function mapObject(
   // would only stop at the depth bound, exponentially late, so it refuses at
   // the first re-entry (T-P0-29).
   const expanding = caches(ctx).expanding
-  const handleId = typeHandle(type).id
+  const handleId = ctx.adapter.typeId(type)
   if (expanding.has(handleId)) {
     return typeDiagnostic(
       ctx,
       "TSL-E118",
       at,
-      `recursive type ${chk(ctx).typeToString(type)} has no non-generic declaration to refer to`,
+      `recursive type ${ctx.adapter.typeText(type)} has no non-generic declaration to refer to`,
     )
   }
   expanding.add(handleId)
   const fields: TsirField[] = []
   try {
     for (const prop of properties) {
-      if (isRealmMember(prop)) {
-        return refuse("TSL-E310", at, ctx.sourceFile, accessorRefusal(chk(ctx).typeToString(type), prop.name), ctx.repoRoot)
+      if (isRealmMember(ctx.adapter, prop)) {
+        return refuse("TSL-E310", at, ctx.sourceFile, accessorRefusal(ctx.adapter.typeText(type), ctx.adapter.symbolName(prop)), ctx.repoRoot)
       }
-      const fieldName = exactPropertyName(ctx, prop)
+      const fieldName = exactPropertyName(ctx.adapter, ctx, prop)
       if (fieldName === undefined) return inexactNameRefusal(ctx, at, "")
-      const propType = chk(ctx).getTypeOfSymbol(prop)
+      const propType = ctx.adapter.typeOfSymbol(prop)
       if (propType === undefined) {
         return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${fieldName}`)
       }
-      const mapped = mapPropertyField(ctx, prop, propType, at, depth + 1)
+      const mapped = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1)
       if (isDiagnostic(mapped)) return mapped
-      fields.push({ name: fieldName, type: mapped, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
+      fields.push({ name: fieldName, type: mapped, optional: ctx.adapter.symbolFacts(prop).has("optional") })
     }
   } finally {
     expanding.delete(handleId)
@@ -1735,28 +1652,22 @@ function variantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): Typ
 
 function mapSignature(
   ctx: TypeMapContext,
-  signature: unknown,
+  signature: SignatureRef,
   at: Node,
   depth: number,
 ): TsirType | Diagnostic {
-  const sig = signature as {
-    readonly getParameters?: () => readonly {
-      readonly name: string
-      readonly flags: number
-    }[]
-  }
-  const params = sig.getParameters?.() ?? []
+  const shape = ctx.adapter.signatureShape(signature)
   const parameterTypes: TsirType[] = []
-  for (const parameter of params) {
-    const type = chk(ctx).getTypeOfSymbol(parameter as never)
+  for (const parameter of shape.parameters) {
+    const type = ctx.adapter.typeOfSymbol(parameter)
     if (type === undefined) {
-      return typeDiagnostic(ctx, "TSL-E116", at, `no type found for parameter ${parameter.name}`)
+      return typeDiagnostic(ctx, "TSL-E116", at, `no type found for parameter ${ctx.adapter.symbolName(parameter)}`)
     }
     const mapped = mapType(ctx, type, at, depth + 1)
     if (isDiagnostic(mapped)) return mapped
     parameterTypes.push(mapped)
   }
-  const returnType = chk(ctx).getReturnTypeOfSignature(signature as never)
+  const returnType = shape.returnType
   if (returnType === undefined) {
     return typeDiagnostic(ctx, "TSL-E116", at, "signature without a return type")
   }
@@ -1797,9 +1708,10 @@ export function collectTypeDecls(
       if (declaration === undefined) continue
       const nameNode = declaration.name
       if (nameNode === undefined) continue
-      const name = chk(ctx).getSymbolAtLocation(nameNode)?.name
+      const nameSymbol = ctx.adapter.symbolAt(nameNode)
+      const name = nameSymbol === undefined ? undefined : ctx.adapter.symbolName(nameSymbol)
       if (name === undefined) continue
-      const type = chk(ctx).getTypeAtLocation([nameNode])[0]
+      const type = ctx.adapter.typeAt(nameNode)
       if (type === undefined) continue
       gathered.push({
         kind,
@@ -1828,7 +1740,7 @@ export function collectTypeDecls(
         // `Role<"admin">` resolve to the default-constraint shape.
         continue
       }
-      if (indexInfosOf(ctx, entry.type).length > 0) {
+      if (ctx.adapter.indexInfos(entry.type).length > 0) {
         const refusal = typeDiagnostic(ctx, "TSL-E104", entry.declaration, "numeric index signature")
         caches(ctx).aliases.set(entry.name, refusal)
         // T-P0-28: the refusal is a located diagnostic of the module, not
@@ -1862,14 +1774,14 @@ export function collectTypeDecls(
     const memberNames: string[] = []
     let stringOnly = true
     for (const member of enumDecl.members) {
-      const memberName = propertyNameOf(member.name)
+      const memberName = propertyNameOf(ctx.adapter, member.name)
       memberNames.push(memberName)
       const initializer = (member as { initializer?: Node }).initializer
       if (initializer === undefined) {
         stringOnly = false
         break
       }
-      const initType = chk(ctx).getTypeAtLocation([initializer])[0]
+      const initType = ctx.adapter.typeAt(initializer)
       const value = initType === undefined ? undefined : literalValue(ctx, initType)
       if (typeof value !== "string") stringOnly = false
     }
@@ -1930,29 +1842,29 @@ export function collectTypeDecls(
     const fields: TsirField[] = []
     let failure: Diagnostic | undefined
     const label = data === undefined ? "interface" : "class"
-    for (const prop of chk(ctx).getPropertiesOfType(entry.type)) {
+    for (const prop of ctx.adapter.properties(entry.type)) {
       // A data class's instance type also carries the Error/Pipeable members
       // of its base; only the declared data fields are the record (§6).
-      if (data !== undefined && !data.fields.has(prop.name)) continue
-      if (isRealmMember(prop)) {
-        failure = refuse("TSL-E310", entry.declaration, ctx.sourceFile, accessorRefusal(entry.name, prop.name), ctx.repoRoot)
+      if (data !== undefined && !data.fields.has(ctx.adapter.symbolName(prop))) continue
+      if (isRealmMember(ctx.adapter, prop)) {
+        failure = refuse("TSL-E310", entry.declaration, ctx.sourceFile, accessorRefusal(entry.name, ctx.adapter.symbolName(prop)), ctx.repoRoot)
         break
       }
-      const fieldName = exactPropertyName(ctx, prop)
+      const fieldName = exactPropertyName(ctx.adapter, ctx, prop)
       if (fieldName === undefined) {
         failure = inexactNameRefusal(ctx, entry.declaration, `${label} ${entry.name} is refused: `)
         break
       }
-      const propType = chk(ctx).getTypeOfSymbol(prop)
+      const propType = ctx.adapter.typeOfSymbol(prop)
       const mapped =
         propType === undefined
           ? typeDiagnostic(ctx, "TSL-E116", entry.declaration, `no type found for property ${fieldName}`)
-          : mapPropertyField(ctx, prop, propType, entry.declaration, 1)
+          : mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, entry.declaration, 1)
       if (isDiagnostic(mapped)) {
         failure = { ...mapped, message: `${label} ${entry.name} is refused, field ${fieldName}: ${mapped.message}` }
         break
       }
-      fields.push({ name: fieldName, type: mapped, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
+      fields.push({ name: fieldName, type: mapped, optional: ctx.adapter.symbolFacts(prop).has("optional") })
     }
     if (failure === undefined && data !== undefined && fields.length !== data.fields.size) {
       failure = typeDiagnostic(ctx, "TSL-E116", entry.declaration, `class ${entry.name}: a declared data field has no property on the instance type`)
@@ -2150,7 +2062,8 @@ function schemaMemberShape(
   depth: number,
   memberName?: string,
 ): { tag: string; fields: TsirField[] } | undefined {
-  const symbolName = memberName ?? typeHandle(member).getSymbol?.()?.name
+  const memberSymbol = ctx.adapter.typeSymbol(member)
+  const symbolName = memberName ?? (memberSymbol === undefined ? undefined : ctx.adapter.symbolName(memberSymbol))
   if (symbolName === undefined || symbolName === "") return undefined
   const constText = schemaConstTextOf(ctx, symbolName)
   if (constText === undefined) return undefined
@@ -2321,15 +2234,13 @@ function mapSchemaTypeText(
 
 function schemaConstTextOf(ctx: TypeMapContext, head: string): string | undefined {
   for (const statement of ctx.sourceFile.statements ?? []) {
-    const view = statement as unknown as {
-      declarationList?: { declarations: readonly { name?: Node; initializer?: Node }[] }
-    }
-    for (const declaration of view.declarationList?.declarations ?? []) {
+    if (statement.kind !== SyntaxKind.VariableStatement) continue
+    for (const declaration of (statement as VariableStatement).declarationList.declarations) {
       const nameNode: Node | undefined = declaration.name
-      if (nameNode === undefined || propertyNameOf(nameNode) !== head) continue
+      if (nameNode === undefined || propertyNameOf(ctx.adapter, nameNode) !== head) continue
       const initializer: Node | undefined = declaration.initializer
       if (initializer === undefined) return undefined
-      return (initializer as unknown as { getText?: () => string }).getText?.() ?? undefined
+      return ctx.adapter.nodeText(initializer)
     }
   }
   return undefined

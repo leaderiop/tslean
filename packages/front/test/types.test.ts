@@ -17,6 +17,8 @@ interface Fixture {
   readonly ctx: TypeMapContext
   readonly mapDeclared: (name: string) => TsirType | Diagnostic
   readonly mapFieldType: (typeName: string, fieldName: string) => TsirType | Diagnostic
+  readonly fieldType: (typeName: string, fieldName: string) => CheckerType
+  readonly mapParameterType: (functionName: string, index: number) => TsirType | Diagnostic
   readonly decls: ReadonlyMap<string, TsirTypeDecl>
   readonly diagnostics: readonly Diagnostic[]
 }
@@ -99,6 +101,23 @@ function typesFixture<A>(use: (fixture: Fixture) => A, maxDepth?: number): A {
           const propType = adapter.typeOfSymbol(prop)
           if (propType === undefined) throw new Error(`no type for field ${fieldName}`)
           return mapType(ctx, propType, node, 0)
+        },
+        fieldType: (typeName, fieldName) => {
+          const node = findDeclarationNode(typeName)
+          const type = node === undefined ? undefined : typeOf(node)
+          const prop = type === undefined ? undefined : adapter.properties(type).find((p) => adapter.symbolName(p) === fieldName)
+          const propType = prop === undefined ? undefined : adapter.typeOfSymbol(prop)
+          if (propType === undefined) throw new Error(`field type not found: ${typeName}.${fieldName}`)
+          return propType
+        },
+        mapParameterType: (functionName, index) => {
+          const node = findDeclarationNode(functionName)
+          const type = node === undefined ? undefined : typeOf(node)
+          const signature = type === undefined ? undefined : adapter.callSignatures(type)[0]
+          const parameter = signature === undefined ? undefined : adapter.signatureShape(signature).parameters[index]
+          const parameterType = parameter === undefined ? undefined : adapter.typeOfSymbol(parameter)
+          if (node === undefined || parameterType === undefined) throw new Error(`parameter not found: ${functionName}#${index}`)
+          return mapType(ctx, parameterType, node, 0)
         },
         decls: declarations(ctx),
         diagnostics: declarationDiagnostics(ctx),
@@ -233,6 +252,39 @@ describe("mapType collections", () => {
         elem: { k: "str" },
         readonly: true,
       })
+    })
+  })
+})
+
+describe("mapType through the checker adapter (T-CHK-03)", () => {
+  it("a fixed tuple is refused, naming T-CHK-06 and its member kinds (until T-CHK-06)", () => {
+    typesFixture(({ mapParameterType }) => {
+      // `(p: [number, string]) => p[0]`: both members are decoded as required.
+      const refusal = expectDiag(mapParameterType("firstOf", 0), "TSL-E115")
+      expect(refusal.message).toContain("tuple types are admitted by T-CHK-06")
+      expect(refusal.message).toContain("members: required, required")
+    })
+  })
+
+  it("a tuple with optional and rest members is refused with its decoded kinds", () => {
+    typesFixture(({ mapParameterType }) => {
+      const refusal = expectDiag(mapParameterType("lastOf", 0), "TSL-E115")
+      expect(refusal.message).toContain("members: required, optional, rest")
+    })
+  })
+
+  it("Record<string, number> maps through the mapped-type fact", () => {
+    typesFixture(({ ctx, fieldType, mapDeclared, mapFieldType, mapParameterType }) => {
+      // The instantiated alias is a mapped type: the `mapped` fact (was `objectFlags & (1 << 5)`).
+      expect(ctx.adapter.typeFacts(fieldType("Counts", "counts")).has("mapped")).toBe(true)
+      // Today's TSIR, measured on 86d45f84 before the migration: the alias
+      // declaration maps from its syntax; a checker-typed Record (a field, a
+      // parameter) carries no properties and no generic shape, so it is the
+      // unresolved-mapped-type refusal.
+      expect(asType(mapDeclared("Lookup"))).toEqual({ k: "map", key: { k: "str" }, value: { k: "num" } })
+      for (const refused of [mapFieldType("Counts", "counts"), mapParameterType("useCounts", 0)]) {
+        expect(expectDiag(refused, "TSL-E106").message).toContain("unresolved mapped type")
+      }
     })
   })
 })
