@@ -40,15 +40,20 @@ const CONTAINERS: Record<string, readonly unknown[]> = {
   chainObj: [undefined, { xs: [10, 20, 30] }],
   chainStr: [undefined, { s: "abc" }],
 }
-const OPTIONAL_ARG = new Set(["chainArr", "chainObj", "chainStr", "nestedChain"])
+const OPTIONAL_ARG = new Set(["chainArr", "chainObj", "chainStr", "nestedChain", "pureIdxChain", "pureContainerChain"])
 /** The result is `T | undefined` in Lean. */
-const OPTIONAL_RESULT = new Set(["chainArr", "chainObj", "chainStr", "nestedChain"])
+const OPTIONAL_RESULT = new Set(["chainArr", "chainObj", "chainStr", "nestedChain", "pureIdxChain", "pureContainerChain"])
 
 const combos = (n: number): boolean[][] =>
   Array.from({ length: 2 ** n }, (_, m) => Array.from({ length: n }, (_, k) => ((m >> (n - 1 - k)) & 1) === 1))
 
 const ROWS: Row[] = [
   ...Object.entries(CONTAINERS).flatMap(([fn, cs]) => cs.flatMap((container) => combos(2).map((fail) => ({ fn, container, idx: [1], fail })))),
+  // One operand observable: the other one's bindings must not be lost.
+  ...combos(1).map((fail) => ({ fn: "pureIdx", container: [10, 20, 30], idx: [], fail })),
+  ...[undefined, [10, 20, 30]].flatMap((container) => combos(1).map((fail) => ({ fn: "pureIdxChain", container, idx: [], fail }))),
+  ...combos(1).map((fail) => ({ fn: "pureContainer", container: [10, 20, 30], idx: [1], fail })),
+  ...[undefined, [10, 20, 30]].flatMap((container) => combos(1).map((fail) => ({ fn: "pureContainerChain", container, idx: [1], fail }))),
   // `f(a)[g(b)][h(c)]`: all eight failure subsets, in range.
   ...combos(3).map((fail) => ({ fn: "nested3", container: [[1, 2], [3, 4]], idx: [1, 0], fail })),
   // `f(a)?.[g(b)]?.[h(c)]`: absent receiver, present with both links, present with an absent middle link (index 5).
@@ -71,11 +76,15 @@ function term(v: unknown): string {
 /** The operand whose error a LEFT-TO-RIGHT read reports (`undefined`: none throws). A chain stops at an absent link, so
  * the operands after it do not run. This is the independent statement of the expected order; Node is checked against it. */
 function reported(row: Row): string | undefined {
-  const [a, b, c] = row.fail as [boolean, boolean, boolean | undefined]
   const first = (...fs: readonly (boolean | undefined)[]): string | undefined => {
     const k = fs.indexOf(true)
     return k < 0 ? undefined : "ABC"[k]
   }
+  const [a, b, c] = row.fail as [boolean, boolean, boolean | undefined]
+  if (row.fn === "pureIdx") return first(a)
+  if (row.fn === "pureIdxChain") return first(a)
+  if (row.fn === "pureContainer") return a ? "B" : undefined
+  if (row.fn === "pureContainerChain") return a && row.container !== undefined ? "B" : undefined
   if (row.fn === "chainArr" || row.fn === "chainObj" || row.fn === "chainStr") return first(a, row.container === undefined ? undefined : b)
   if (row.fn === "nestedChain") {
     const rows = row.container as number[][] | undefined
@@ -99,6 +108,7 @@ async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: 
 function argsOf(row: Row): unknown[] {
   const [first, second] = row.idx
   const flags = row.fail
+  if (row.fn === "pureIdx" || row.fn === "pureIdxChain") return [row.container, ...flags]
   return row.fn === "nested3" || row.fn === "nestedChain" ? [row.container, first, second, ...flags] : [row.container, first, ...flags]
 }
 

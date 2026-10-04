@@ -79,3 +79,21 @@ export function nested3(rows: number[][], i: number, j: number, failA: boolean, 
 export function nestedChain(rows: number[][] | undefined, i: number, j: number, failA: boolean, failB: boolean, failC: boolean): number | undefined {
   return optRowsOrThrow(rows, failA, "A")?.[idxOrThrow(i, failB, "B")]?.[idxOrThrow(j, failC, "C")]
 }
+
+/** A pure index: only the container operand is observable (its binding must survive in the chained and unchained forms). */
+export function pureIdx(a: number[], failA: boolean): number {
+  return arrOrThrow(a, failA, "A")[1]
+}
+
+export function pureIdxChain(a: number[] | undefined, failA: boolean): number | undefined {
+  return optArrOrThrow(a, failA, "A")?.[1]
+}
+
+/** A pure container: only the index operand is observable (its binding must survive, and run only on a present receiver). */
+export function pureContainer(a: number[], i: number, failB: boolean): number {
+  return a[idxOrThrow(i, failB, "B")]
+}
+
+export function pureContainerChain(a: number[] | undefined, i: number, failB: boolean): number | undefined {
+  return a?.[idxOrThrow(i, failB, "B")]
+}
