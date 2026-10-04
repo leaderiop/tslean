@@ -3,9 +3,9 @@ id: T-VAL-03
 title: "ValueCodec: one owner of encodability, with exact encode, decode and inhabits through the declaration lens"
 phase: VAL
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-val03
+claimed_at: 2026-10-04T06:32Z
 size: M
 priority: critical-path
 depends_on: [T-VAL-02, T-SRC-01]
