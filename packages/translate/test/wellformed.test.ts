@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { emitExpr, emitExprDo } from "../src/expr.ts"
-import { emitFunction, emitFunctions, mutualGroups, throwingFunctions } from "../src/funs.ts"
-import { emitTypeDecls, moduleDependencies } from "../src/emit.ts"
+import { emitFunction, emitFunctions } from "../src/funs.ts"
+import { emitTypeDecls } from "../src/emit.ts"
 import { app, ident, lit, paren } from "../src/leandoc.ts"
 import { print } from "../src/print.ts"
 import { collectShapes, renderShapesFile } from "../src/shapes.ts"
@@ -188,30 +188,19 @@ describe("declarations and ordering", () => {
     expect(lines).toContain("abbrev Enum_Kind := TsLean.JsString")
   })
 
-  it("orders definitions callee-first", () => {
-    const m = mod([
-      fn("caller", [{ k: "return", value: e({ k: "call", callee: "v:input.ts#callee", args: [] }) }]),
-      fn("callee", [{ k: "return", value: e({ k: "lit", value: 1 }) }]),
-    ])
-    expect(mutualGroups(m)).toEqual([["callee"], ["caller"]])
-  })
-
   it("closes the throw effect over the call graph so error types unify", () => {
     const m = mod([
       fn("outer", [{ k: "return", value: e({ k: "call", callee: "v:input.ts#inner", args: [] }) }]),
       fn("inner", [{ k: "return", value: e({ k: "lit", value: 1 }) }], { throws: { k: "opaque", origin: { k: "lib", name: "es/Error" } } }),
     ])
-    expect([...throwingFunctions(m)].sort()).toEqual(["inner", "outer"])
-    const text = emitFunctions(m, { ...ctx(), throwers: throwingFunctions(m) }).join("\n")
+    const text = emitFunctions(m, ctx()).join("\n")
     expect(text).toContain("def outer (x : TsLean.JsNum)")
     expect(text).toContain("TsLean.JsResult TsLean.TslValue TsLean.JsNum")
   })
 
-  it("qualifies cross-module callees and reports the module dependency", () => {
-    const m = mod([fn("f", [{ k: "return", value: e({ k: "call", callee: "v:apps/other-mod.ts#g", args: [] }) }])])
+  it("qualifies cross-module callees", () => {
     const text = emitExprDo(e({ k: "call", callee: "v:apps/other-mod.ts#g", args: [] }), { ...ctx(), modulePath: "input.ts" })
     expect(text).toContain("let g_1 ← TsLeanCorpus.Apps.OtherMod.g")
-    expect(moduleDependencies(m)).toEqual(["apps/other-mod.ts"])
   })
 
   it("coerces a plain value returned at an option type to some, and undefined to none", () => {

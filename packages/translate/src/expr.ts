@@ -10,7 +10,6 @@ import { shapeOfRecord } from "./shapes.ts"
 import { assertNever, refuse } from "./refusal.ts"
 import { assignedOuterLocals } from "./loops.ts"
 import { valueRef } from "./fresh-names.ts"
-import type { DeclRefusal } from "./funs.ts"
 import type { ObjectSource, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
@@ -272,7 +271,7 @@ export interface EmitContext {
 }
 
 /** The program-wide facts a module's emission consults for its references to
- * other modules' declarations (`funs.ts` `programFacts`, T-P2-55). */
+ * other modules' declarations (`program.ts` `ProgramIndex.facts`, T-P2-55, T-REF-01). */
 export interface ProgramFacts {
   /** Every type declaration of the program, by `t:` id. */
   readonly types: TypeDecls
@@ -282,9 +281,6 @@ export interface ProgramFacts {
   readonly functions: ReadonlyMap<string, { readonly params: readonly TsirType[]; readonly result: TsirType }>
   /** The functions (by `v:` id) that throw, closed over calls across modules. */
   readonly throwers: ReadonlySet<string>
-  /** Every declaration (by `v:` id) the translator refuses, closed over uses
-   * across modules and over import cycles; absent while it is computed. */
-  readonly refusals?: ReadonlyMap<string, DeclRefusal>
 }
 
 /** Lean type text under the enclosing function's error type. */
@@ -367,7 +363,7 @@ export function coerceTo(e: Emission, from: TsirType, to: TsirType | undefined, 
 const effectiveFieldType = (f: { readonly type: TsirType; readonly optional: boolean }): TsirType =>
   f.optional && f.type.k !== "option" ? { k: "option", some: f.type, none: "undef" } : f.type
 
-const typeKey = (t: TsirType): string => JSON.stringify(t, (key, value) => (key === "readonly" ? undefined : value))
+const typeKey = (t: TsirType): string => JSON.stringify(t, (name, field) => (name === "readonly" ? undefined : field))
 
 /** The Lean term converting the value `term` (already an argument-position
  * term) from `from` to `to`, or undefined when no conversion applies (the

@@ -35,7 +35,6 @@ import {
   translateModules,
   withLeanRoot,
 } from "@ts-lean/translate"
-import { oracleFiles } from "../../translate/src/oracle.ts"
 
 export const GOLDEN_VERSION = "tsir-goldens/1"
 
@@ -380,7 +379,7 @@ export function leanCorpusFiles(
     // One canonical structure per structural record shape (T-P2-09-F4).
     files[`${root}/Shapes.lean`] = renderShapesFile(collectShapes(covered))
     // The DRT oracles (T-P4-02): not imported by the library root.
-    for (const [rel, content] of Object.entries(oracleFiles(covered).files)) files[`${root}/${rel}`] = content
+    for (const [rel, content] of Object.entries(translation.oracle.files)) files[`${root}/${rel}`] = content
     const imports = [`import ${root}.External`, `import ${root}.Shapes`, ...modules.map((m) => `import ${root}.${leanModuleSuffix(m)}`)]
     return { [`${root}.lean`]: `${imports.join("\n")}\n`, ...files }
   })

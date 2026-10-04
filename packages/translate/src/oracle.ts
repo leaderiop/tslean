@@ -1,6 +1,7 @@
 import type { TsirFunction, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { errorTypeName, programFacts, throwingFunctions } from "./funs.ts"
-import type { DeclRefusal } from "./funs.ts"
+import { emitProgram, errorTypeName } from "./funs.ts"
+import type { ProgramEmission } from "./funs.ts"
+import { referencedTypes } from "./program.ts"
 import { currentLeanRoot, moduleNamespace, namespacePrefix } from "./layout.ts"
 import { declName, leanName, leanType } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
@@ -348,65 +349,14 @@ function declCodecLines(mod: TsirModule, ctx: CodecContext): readonly string[] {
   return defs.length === 0 ? notes : [...notes, "mutual", ...defs, "end"]
 }
 
-/** Every callee a function body references, with `extCall` presence. */
-function scanBody(value: unknown, calls: Set<string>): boolean {
-  if (value === null || typeof value !== "object") return false
-  if (Array.isArray(value)) {
-    let ext = false
-    for (const item of value) ext = scanBody(item, calls) || ext
-    return ext
-  }
-  const view = value as Record<string, unknown>
-  let ext = view.k === "extCall"
-  if (view.k === "call" && typeof view.callee === "string" && view.callee.startsWith("v:")) calls.add(view.callee)
-  for (const child of Object.values(view)) ext = scanBody(child, calls) || ext
-  return ext
-}
-
-/** The functions whose call closure (across modules) reaches an `extCall`. */
-export function externalReach(modules: readonly TsirModule[]): ReadonlySet<string> {
-  const direct = new Map<string, boolean>()
-  const edges = new Map<string, Set<string>>()
-  for (const mod of modules) {
-    for (const fn of mod.functions) {
-      const calls = new Set<string>()
-      direct.set(fn.id, scanBody(fn.body, calls))
-      edges.set(fn.id, calls)
-    }
-  }
-  const reach = new Set([...direct].filter(([, ext]) => ext).map(([id]) => id))
-  for (let changed = true; changed; ) {
-    changed = false
-    for (const [id, callees] of edges) {
-      if (!reach.has(id) && [...callees].some((c) => reach.has(c))) {
-        reach.add(id)
-        changed = true
-      }
-    }
-  }
-  return reach
-}
-
-/** The declarations of a module the translator refused (no `def` to run):
- * the program's refusals (`programFacts`), which `emitFunctions` emits as
- * refusal lines, so the oracle never dispatches to a declaration that is not
- * in the Lean text. */
-function translatorRefusals(mod: TsirModule, facts: Facts): ReadonlyMap<string, DeclRefusal> {
-  const ids = new Set([...mod.functions, ...mod.constants].map((d) => d.id as string))
-  return new Map([...facts.refusals].filter(([id]) => ids.has(id)))
-}
-
-/** The program facts the oracle agrees with the emission on. */
-type Facts = ReturnType<typeof programFacts>
-
 function programDecls(modules: readonly TsirModule[]): ProgramDecls {
   return new Map(modules.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
 }
 
 /** The thrown type an oracle reports, from the emitter's error type. */
-function thrownOf(fn: TsirFunction, mod: TsirModule, facts: Facts): TsirType | "opaque" | null {
+function thrownOf(fn: TsirFunction, mod: TsirModule, throwers: ReadonlySet<string>, view: ProgramEmission): TsirType | "opaque" | null {
   const decls: TypeDecls = new Map(mod.types.map((d) => [d.id as string, d]))
-  const err = errorTypeName(fn, decls, throwingFunctions(mod, facts), facts.types)
+  const err = errorTypeName(fn, decls, throwers, view.index.facts.types)
   if (err === null) return null
   if (err === "TsLean.TslValue") return "opaque"
   return fn.throws
@@ -418,16 +368,16 @@ interface RenderedEntry {
   readonly lines: readonly string[]
 }
 
-function renderEntries(mod: TsirModule, ctx: CodecContext, reach: ReadonlySet<string>, facts: Facts): readonly RenderedEntry[] {
+function renderEntries(mod: TsirModule, ctx: CodecContext, view: ProgramEmission): readonly RenderedEntry[] {
   const prefix = namespacePrefix(mod.path)
   const out: RenderedEntry[] = []
   const items = [
     ...mod.functions.map((fn) => ({ kind: "function" as const, id: fn.id as string, fn })),
     ...mod.constants.map((c) => ({ kind: "constant" as const, id: c.id as string, c })),
   ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-  const refusals = translatorRefusals(mod, facts)
+  const throwers = new Set(mod.functions.filter((f) => view.index.throws(f.id as string)).map((f) => f.name))
   const translatorRefused = (id: string): void => {
-    const refusal = refusals.get(id)
+    const refusal = view.linked.refusal(id)
     if (refusal !== undefined) throw new Refused(`the translator refused it (${refusal.code}: ${refusal.detail})`)
   }
   items.forEach((item, index) => {
@@ -458,10 +408,10 @@ function renderEntries(mod: TsirModule, ctx: CodecContext, reach: ReadonlySet<st
       return
     }
     const fn = item.fn
-    const thrown = thrownOf(fn, mod, facts)
+    const thrown = thrownOf(fn, mod, throwers, view)
     const base: OracleEntry = {
       key: item.id, module: mod.path, name: fn.name, kind: "function", exported: fn.exported,
-      params: fn.params.map((p) => p.type), result: fn.result, throws: thrown, reachesExternal: reach.has(fn.id), refused: null,
+      params: fn.params.map((p) => p.type), result: fn.result, throws: thrown, reachesExternal: view.index.reachesExternal(fn.id as string), refused: null,
     }
     try {
       translatorRefused(item.id)
@@ -477,7 +427,7 @@ function renderEntries(mod: TsirModule, ctx: CodecContext, reach: ReadonlySet<st
           `def ${name} : ${O}.Entry`,
           `  | [${args.join(", ")}] => ${O}.runDecoded do`,
           ...params.map((p, i) => `      let x${i} ← ${p.dec} a${i}`),
-          `      pure (${O}.observe ${result.enc} ${encErr} ${reach.has(fn.id) ? "true" : "false"} (${call}))`,
+          `      pure (${O}.observe ${result.enc} ${encErr} ${view.index.reachesExternal(fn.id as string) ? "true" : "false"} (${call}))`,
           `  | args => ${O}.arity ${params.length} args`,
         ],
       })
@@ -504,17 +454,13 @@ export interface ModuleOracle {
 /** Record/union declarations owned by other modules that a type mentions
  * (their codecs live in the owners' oracles), through aliases. */
 function foreignCodecOwners(type: TsirType, ctx: CodecContext, out: Set<string>, seen: Set<string> = new Set()): void {
-  JSON.stringify(type, (_k, v: unknown) => {
-    if (v !== null && typeof v === "object" && (v as { k?: unknown }).k === "ref") {
-      const id = String((v as { decl: unknown }).decl)
-      const decl = ctx.decls.get(id)
-      if (decl === undefined || seen.has(id)) return v
-      seen.add(id)
-      if (decl.k === "alias") foreignCodecOwners(decl.target, ctx, out, seen)
-      else if (hasCodec(decl) && modulePathOf(id) !== ctx.module.path) out.add(modulePathOf(id))
-    }
-    return v
-  })
+  for (const id of referencedTypes(type)) {
+    const decl = ctx.decls.get(id)
+    if (decl === undefined || seen.has(id)) continue
+    seen.add(id)
+    if (decl.k === "alias") foreignCodecOwners(decl.target, ctx, out, seen)
+    else if (hasCodec(decl) && modulePathOf(id) !== ctx.module.path) out.add(modulePathOf(id))
+  }
 }
 
 /** The Lean decoder term (`TsLean.Oracle.Dec α`) the oracle of `mod` uses for
@@ -525,12 +471,11 @@ export function argumentDecoder(type: TsirType, mod: TsirModule, modules: readon
 }
 
 /** The oracle of one module: its codecs and dispatch entries. */
-export function renderModuleOracle(mod: TsirModule, modules: readonly TsirModule[], refused: ReadonlyMap<string, string> = refusedDeclarations(modules), facts: Facts = programFacts(modules)): ModuleOracle {
+function renderModule(mod: TsirModule, modules: readonly TsirModule[], refused: ReadonlyMap<string, string>, view: ProgramEmission): ModuleOracle {
   const ctx: CodecContext = { module: mod, decls: programDecls(modules), aliases: [], refused }
-  const reach = externalReach(modules)
   const ns = oracleNamespace(mod.path)
   const codecs = declCodecLines(mod, ctx)
-  const entries = renderEntries(mod, ctx, reach, facts)
+  const entries = renderEntries(mod, ctx, view)
   const foreign = new Set<string>()
   for (const e of entries) {
     if (e.entry.refused !== null) continue
@@ -594,17 +539,33 @@ export function renderOracleRoot(oracles: readonly ModuleOracle[], modulePaths: 
   }
 }
 
-/** The oracle Lean files for a set of translated modules, keyed by their
- * path relative to `lean/TsLeanCorpus` (`<Module>/Oracle.lean`, `Oracle.lean`),
- * plus the dispatch table the DRT harness uses. Deterministic: modules and
- * entries are ordered by path/id. */
-export function oracleFiles(modules: readonly TsirModule[]): { readonly files: Readonly<Record<string, string>>; readonly table: readonly OracleEntry[] } {
-  const ordered = [...modules].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+/** The oracle of one module: its codecs and dispatch entries.
+ *
+ * @deprecated transitional (T-REF-01): the program is indexed, emitted and
+ * linked for this one call; `translateModules(modules).oracle` renders every
+ * module from one emission. Deleted by T-OUT-02. */
+export function renderModuleOracle(mod: TsirModule, modules: readonly TsirModule[], refused: ReadonlyMap<string, string> = refusedDeclarations(modules)): ModuleOracle {
+  return renderModule(mod, modules, refused, emitProgram(modules))
+}
+
+/** The oracle Lean files of a translated program, keyed by their path
+ * relative to `lean/TsLeanCorpus` (`<Module>/Oracle.lean`, `Oracle.lean`),
+ * plus the dispatch table the DRT harness uses. */
+export interface ProgramOracle {
+  readonly files: Readonly<Record<string, string>>
+  readonly table: readonly OracleEntry[]
+}
+
+/** The oracle of a program that has been emitted and linked (`emitProgram`):
+ * the refusals, throwers and external reach are the translation's own, so
+ * nothing is emitted again. Deterministic: modules and entries are ordered by
+ * path/id. */
+export function renderProgramOracle(view: ProgramEmission): ProgramOracle {
+  const ordered = view.index.modules
   const files: Record<string, string> = {}
   const oracles: ModuleOracle[] = []
   const paths: string[] = []
   const refused = refusedDeclarations(ordered)
-  const facts = programFacts(ordered)
   // A module gets an oracle when it has something to dispatch, or when
   // another oracle imports its record/union codecs (closed transitively).
   const byPath = new Map(ordered.map((m) => [m.path as string, m]))
@@ -613,7 +574,7 @@ export function oracleFiles(modules: readonly TsirModule[]): { readonly files: R
   while (pending.length > 0) {
     const path = pending.pop()!
     if (rendered.has(path)) continue
-    const oracle = renderModuleOracle(byPath.get(path)!, ordered, refused, facts)
+    const oracle = renderModule(byPath.get(path)!, ordered, refused, view)
     rendered.set(path, oracle)
     pending.push(...oracle.foreign.filter((f) => byPath.has(f)))
   }
@@ -630,8 +591,19 @@ export function oracleFiles(modules: readonly TsirModule[]): { readonly files: R
   return { files, table: oracles.flatMap((o) => o.entries) }
 }
 
+/** The oracle Lean files for a set of modules.
+ *
+ * @deprecated transitional (T-REF-01): `translateModules(modules).oracle` is
+ * the same files from the translation's own emission; this indexes, emits and
+ * links the program for the call. Deleted by T-OUT-02. */
+export function oracleFiles(modules: readonly TsirModule[]): ProgramOracle {
+  return renderProgramOracle(emitProgram(modules))
+}
+
 /** The DRT dispatch table of a program (every function and constant, with
- * the reason when it has no oracle). */
+ * the reason when it has no oracle).
+ *
+ * @deprecated transitional (T-REF-01): deleted by T-OUT-02. */
 export function oracleTable(modules: readonly TsirModule[]): readonly OracleEntry[] {
   return oracleFiles(modules).table
 }

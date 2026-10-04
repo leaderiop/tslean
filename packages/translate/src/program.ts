@@ -1,0 +1,527 @@
+import type { TsirConst, TsirFunction, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { ProgramFacts } from "./expr.ts"
+import type { TypeDecls } from "./types.ts"
+import type { TranslatorCode } from "./refusal.ts"
+import { moduleOfId } from "./types.ts"
+
+/** The program reference graph (T-REF-01, D-05 Decision 3).
+ *
+ * ONE index of the whole program, keyed by declaration id, built once per
+ * translation. It answers every "who references what" question the
+ * translator asks: the references of a declaration with their edge kinds, the
+ * emit order of a module's functions, the functions that throw, the functions
+ * that reach an external, each module's external uses, and (once the
+ * emission's own refusals are known, {@link ProgramIndex.link}) the
+ * program-wide refusals and the imports of every module.
+ *
+ * This file holds the ONLY enumeration of the ids a TSIR value mentions
+ * ({@link walkIds}); every question above is a view of it. No function here
+ * matches a declaration by its bare name: a reference is a declaration id, and
+ * a callee spelled `l:…` is a local function value, an edge to nothing.
+ *
+ * A single-module translation is a one-module program (D-05 Decision 2). */
+
+/** How a declaration refers to another:
+ *  - `call`: a `call` node's callee;
+ *  - `value`: a module declaration read as a value (a `var` whose ref is `v:…`:
+ *    a constant, or a function passed on or stored);
+ *  - `type`: a `ref` type;
+ *  - `object`: an `object` expression's declaration;
+ *  - `variant`: a union variant's record;
+ *  - `external`: an `extCall`'s external. */
+export type EdgeKind = "call" | "value" | "type" | "object" | "variant" | "external"
+export interface Reference {
+  readonly target: string
+  readonly edge: EdgeKind
+}
+/** A strongly connected component of a module's functions (ids). */
+export interface EmitGroup {
+  readonly members: readonly string[]
+  readonly recursive: boolean
+}
+
+/** A declaration the translator refused: the registered code and why. */
+export interface DeclRefusal {
+  readonly code: TranslatorCode
+  readonly detail: string
+}
+
+/** One `extCall` of a module's functions or constants. */
+export interface ExternalUse {
+  readonly ext: string
+  readonly args: readonly TsirType[]
+  readonly type: TsirType
+  readonly receiver?: TsirType
+}
+
+export type IndexedDeclaration =
+  | { readonly kind: "function"; readonly id: string; readonly module: string; readonly node: TsirFunction }
+  | { readonly kind: "constant"; readonly id: string; readonly module: string; readonly node: TsirConst }
+  | { readonly kind: "type"; readonly id: string; readonly module: string; readonly node: TsirTypeDecl }
+
+export interface ProgramIndex {
+  /** Sorted by path: every answer below is independent of the order the modules came in. */
+  readonly modules: readonly TsirModule[]
+  declaration(id: string): IndexedDeclaration | undefined
+  /** Total: every module-level id (`v:`/`t:`/`x:`) the declaration's emitted parts name (a function's parameters,
+   * result, thrown type and body; a constant's type and value; a type declaration's fields, target or variants),
+   * never its own id. */
+  references(id: string): readonly Reference[]
+  /** Callee-first strongly connected components of the module's functions over call and value edges, ties in
+   * source order; `recursive` when the group has more than one member or a self edge. */
+  emitOrder(module: string): readonly EmitGroup[]
+  /** Declared throws, closed over call and value edges across modules. */
+  throws(fn: string): boolean
+  /** An `extCall` reachable over call and value edges, across modules. */
+  reachesExternal(fn: string): boolean
+  /** Every `extCall` of the module's functions and constants. */
+  externalUses(module: string): readonly ExternalUse[]
+  /** The emitter-facing view (types, constant types, signatures, throwers by id): the shape `EmitContext.program`
+   * reads until `DeclarationScope` replaces it (T-OUT-01). */
+  readonly facts: ProgramFacts
+  /** Close the emission's local refusals: `TSL-E507` over references (a use of a refused or missing declaration) and
+   * `TSL-E511` over import cycles, one fixpoint BY ID visited in id order. */
+  link(local: ReadonlyMap<string, DeclRefusal>, options?: LinkOptions): Linked
+}
+
+export interface LinkOptions {
+  /** Whether the index holds the whole program (the default). A reference to a declaration it does not hold is then
+   * a `TSL-E507`. `false` for the index of a FRAGMENT (a module emitted on its own, under a context that carries no
+   * program): what it names outside is assumed to be emitted elsewhere, not refused. */
+  readonly closed?: boolean
+}
+
+export interface Linked {
+  /** The refusal of a declaration; `because` is the id that caused an `TSL-E507` or `TSL-E511`. */
+  refusal(id: string): (DeclRefusal & { readonly because?: string }) | undefined
+  /** The owners of the references of the module's EMITTED declarations and types, sorted. */
+  imports(module: string): readonly string[]
+  /** Project-level `TSL-E511`: import cycles made by type declarations alone, which no declaration refusal breaks. */
+  readonly typeOnlyCycles: readonly (readonly string[])[]
+}
+
+/* ------------------------------------------------------------------ *
+ * The one walk
+ * ------------------------------------------------------------------ */
+
+/** Every key of a TSIR node that holds an id, and the edge it makes. `kinds`
+ * restricts the key to the nodes of those `k`s; a key with no `edge` holds a
+ * local or an own id (a binder, a capture, an ownership fact), which is
+ * mentioned but refers to no declaration. The guard in `program.test.ts`
+ * fails when the TSIR schema holds an id under a key that is not listed. */
+export const ID_FIELDS: Readonly<Record<string, { readonly kinds?: readonly string[]; readonly edge?: (node: Readonly<Record<string, unknown>>) => EdgeKind }>> = {
+  ref: { kinds: ["var"], edge: () => "value" },
+  callee: { kinds: ["call"], edge: () => "call" },
+  decl: { kinds: ["ref", "object"], edge: (node) => (node.k === "object" ? "object" : "type") },
+  record: { edge: () => "variant" },
+  ext: { kinds: ["extCall"], edge: () => "external" },
+  id: {},
+  binding: {},
+  catchBinding: {},
+  local: {},
+  captures: {},
+  mutatesParams: {},
+  ownedLocals: {},
+  borrowedLocals: {},
+  escapingLocals: {},
+}
+
+const TARGET_PREFIX: Readonly<Record<EdgeKind, string>> = { call: "v:", value: "v:", type: "t:", object: "t:", variant: "t:", external: "x:" }
+const ID_PREFIX = /^[vltx]:/
+
+/** Visit every id a TSIR value mentions, in the pre-order the serializer
+ * walks it (every object under `value`, tagged nodes and untagged records
+ * alike, so no child is skipped: the T-P0-38 hazard of kind-filtered walks).
+ * Only the keys of {@link ID_FIELDS} are read: a string literal spelled like
+ * an id (`"t:x#y"`) is a value, not a reference.
+ *
+ * `edge` is set when the id is a reference to a declaration (`call` and
+ * `value` to a `v:` id, `type`/`object`/`variant` to a `t:`, `external` to an
+ * `x:`). A call whose callee has no prefix occurs in hand-written TSIR only:
+ * it is a declaration of the module, and is normalised to `v:<module>#<name>`
+ * HERE, in exactly this one place. */
+function walkIds(value: unknown, modulePath: string, visit: (id: string, edge: EdgeKind | undefined, node: Readonly<Record<string, unknown>>) => void): void {
+  const see = (node: Readonly<Record<string, unknown>>, key: string, field: unknown, spec: (typeof ID_FIELDS)[string]): void => {
+    if (typeof field !== "string") {
+      if (Array.isArray(field)) for (const item of field) if (typeof item === "string" && ID_PREFIX.test(item)) visit(item, undefined, node)
+      return
+    }
+    const edge = spec.edge?.(node)
+    if (edge !== undefined) {
+      if (field.startsWith(TARGET_PREFIX[edge])) {
+        visit(field, edge, node)
+        return
+      }
+      if (edge === "call" && !ID_PREFIX.test(field)) {
+        visit(`v:${modulePath}#${field}`, "call", node)
+        return
+      }
+    }
+    if (ID_PREFIX.test(field)) visit(field, undefined, node)
+  }
+  JSON.stringify(value, (_key, v: unknown) => {
+    if (v === null || typeof v !== "object" || Array.isArray(v)) return v
+    const node = v as Readonly<Record<string, unknown>>
+    for (const key of Object.keys(node)) {
+      const spec = ID_FIELDS[key]
+      if (spec === undefined || (spec.kinds !== undefined && !spec.kinds.includes(String(node.k)))) continue
+      see(node, key, node[key], spec)
+    }
+    return v
+  })
+}
+
+/** Every id string (`v:`, `t:`, `l:`, `x:`) under `value`: the names a
+ * declaration spells, which the fresh-name supply keeps clear of
+ * (`fresh-names.ts` maps them to Lean spellings). Not the same question as
+ * {@link ProgramIndex.references}, which is module-level declarations only. */
+export function mentionedIds(value: unknown, out: Set<string> = new Set()): Set<string> {
+  if (typeof value === "string") {
+    if (ID_PREFIX.test(value)) out.add(value)
+    return out
+  }
+  walkIds(value, "", (id) => out.add(id))
+  return out
+}
+
+/** The type declarations (`t:`) a TSIR type mentions, in the order it
+ * mentions them. */
+export function referencedTypes(type: unknown): readonly string[] {
+  const out = new Set<string>()
+  walkIds(type, "", (id, edge) => {
+    if (edge === "type") out.add(id)
+  })
+  return [...out]
+}
+
+/* ------------------------------------------------------------------ *
+ * Graph algorithms
+ * ------------------------------------------------------------------ */
+
+const byId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
+/** Tarjan: the strongly connected components of the graph, callees before
+ * callers, each component's members in visit order. `nodes` are visited in the
+ * given order and `successors` in the order they are returned. */
+function components(nodes: readonly string[], successors: (node: string) => Iterable<string>): string[][] {
+  const known = new Set(nodes)
+  const index = new Map<string, number>()
+  const low = new Map<string, number>()
+  const onStack = new Set<string>()
+  const stack: string[] = []
+  const out: string[][] = []
+  let counter = 0
+  const visit = (v: string): void => {
+    index.set(v, counter)
+    low.set(v, counter)
+    counter++
+    stack.push(v)
+    onStack.add(v)
+    for (const w of successors(v)) {
+      if (!known.has(w)) continue
+      if (!index.has(w)) {
+        visit(w)
+        low.set(v, Math.min(low.get(v)!, low.get(w)!))
+      } else if (onStack.has(w)) {
+        low.set(v, Math.min(low.get(v)!, index.get(w)!))
+      }
+    }
+    if (low.get(v) === index.get(v)) {
+      const group: string[] = []
+      let w: string
+      do {
+        w = stack.pop()!
+        onStack.delete(w)
+        group.push(w)
+      } while (w !== v)
+      out.push(group)
+    }
+  }
+  for (const node of nodes) if (!index.has(node)) visit(node)
+  return out
+}
+
+/** The strongly connected components with more than one node, each sorted, in
+ * a deterministic order. */
+function importCycles(nodes: readonly string[], edges: ReadonlyMap<string, ReadonlySet<string>>): readonly (readonly string[])[] {
+  return components([...nodes].sort(), (v) => [...(edges.get(v) ?? [])].sort())
+    .filter((group) => group.length > 1)
+    .map((group) => group.sort())
+    .sort((a, b) => byId(a[0]!, b[0]!))
+}
+
+/** A declaration id as a diagnostic names it: `name` in its own module,
+ * `name of <module>` otherwise. */
+const displayDecl = (id: string, from: string): string => {
+  const path = moduleOfId(id)
+  const name = id.slice(id.indexOf("#") + 1)
+  return path === null || path === from ? name : `${name} of ${path}`
+}
+
+/* ------------------------------------------------------------------ *
+ * The index
+ * ------------------------------------------------------------------ */
+
+type Declaration = TsirFunction | TsirConst
+
+/** What a module constant or function names of the program: the parts the
+ * translator emits. */
+const emittedParts = (decl: Declaration): unknown => ("body" in decl ? [decl.params, decl.result, decl.throws, decl.body] : [decl.type, decl.value])
+/** What a type declaration names of the program. */
+const typeParts = (decl: TsirTypeDecl): unknown => (decl.k === "record" ? decl.fields : decl.k === "alias" ? decl.target : decl.k === "union" ? decl.variants : [])
+
+/** Index `modules` as ONE program. */
+export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
+  const sorted = [...modules].sort((a, b) => byId(a.path, b.path))
+  const declarations = new Map<string, IndexedDeclaration>()
+  for (const m of sorted) {
+    for (const node of m.types) declarations.set(node.id, { kind: "type", id: node.id, module: m.path, node })
+    for (const node of m.constants) declarations.set(node.id, { kind: "constant", id: node.id, module: m.path, node })
+    for (const node of m.functions) declarations.set(node.id, { kind: "function", id: node.id, module: m.path, node })
+  }
+  const moduleOf = new Map(sorted.map((m) => [m.path as string, m] as const))
+
+  // Raw references, own id included (a self edge is recursion); memoised.
+  const rawMemo = new Map<string, readonly Reference[]>()
+  const raw = (id: string): readonly Reference[] => {
+    const cached = rawMemo.get(id)
+    if (cached !== undefined) return cached
+    const decl = declarations.get(id)
+    const seen = new Set<string>()
+    const out: Reference[] = []
+    if (decl !== undefined) {
+      walkIds(decl.kind === "type" ? typeParts(decl.node) : emittedParts(decl.node), decl.module, (target, edge) => {
+        if (edge === undefined) return
+        const key = `${edge}\u0000${target}`
+        if (seen.has(key)) return
+        seen.add(key)
+        out.push({ target, edge })
+      })
+    }
+    rawMemo.set(id, out)
+    return out
+  }
+  const references = (id: string): readonly Reference[] => raw(id).filter((r) => r.target !== id)
+  const callsAndReads = (id: string): readonly string[] => raw(id).filter((r) => r.edge === "call" || r.edge === "value").map((r) => r.target)
+
+  // Throwers: declared throws, closed over call and value edges across modules.
+  const functionIds = sorted.flatMap((m) => m.functions.map((f) => f.id as string))
+  const throwers = new Set(sorted.flatMap((m) => m.functions.filter((f) => f.throws !== null).map((f) => f.id as string)))
+  // External reach: an extCall in the function, closed the same way.
+  const reach = new Set(functionIds.filter((id) => raw(id).some((r) => r.edge === "external")))
+  const close = (set: Set<string>): void => {
+    for (let changed = true; changed; ) {
+      changed = false
+      for (const id of functionIds) {
+        if (!set.has(id) && callsAndReads(id).some((c) => set.has(c))) {
+          set.add(id)
+          changed = true
+        }
+      }
+    }
+  }
+  close(throwers)
+  close(reach)
+
+  const facts: ProgramFacts = {
+    types: new Map(sorted.flatMap((m) => m.types.map((d) => [d.id as string, d] as const))),
+    constants: new Map(sorted.flatMap((m) => m.constants.map((c) => [c.id as string, c.type] as const))),
+    functions: new Map(sorted.flatMap((m) => m.functions.map((f) => [f.id as string, { params: f.params.map((p) => p.type), result: f.result }] as const))),
+    throwers,
+  }
+
+  const orderMemo = new Map<string, readonly EmitGroup[]>()
+  const emitOrder = (path: string): readonly EmitGroup[] => {
+    const cached = orderMemo.get(path)
+    if (cached !== undefined) return cached
+    const m = moduleOf.get(path)
+    const ids = m === undefined ? [] : m.functions.map((f) => f.id as string)
+    // Tarjan emits components callee-first already.
+    const groups = components(ids, (id) => callsAndReads(id)).map((group): EmitGroup => {
+      const members = group.length > 1 ? [...group].sort() : [group[0]!]
+      // A group is ordered by source position when it has one member only; a mutual block is ordered by id.
+      return { members, recursive: group.length > 1 || callsAndReads(group[0]!).includes(group[0]!) }
+    })
+    orderMemo.set(path, groups)
+    return groups
+  }
+
+  const usesMemo = new Map<string, readonly ExternalUse[]>()
+  const externalUses = (path: string): readonly ExternalUse[] => {
+    const cached = usesMemo.get(path)
+    if (cached !== undefined) return cached
+    const m = moduleOf.get(path)
+    const out: ExternalUse[] = []
+    if (m !== undefined) {
+      // Functions first, then constants; the whole node (specs included), not only the emitted parts.
+      walkIds([m.functions, m.constants], m.path, (_id, edge, node) => {
+        if (edge !== "external") return
+        const args = (node.args as readonly { readonly type: TsirType }[]).map((a) => a.type)
+        const receiver = node.receiver as { readonly type: TsirType } | undefined
+        out.push({ ext: String(node.ext), args, type: node.type as TsirType, ...(receiver === undefined ? {} : { receiver: receiver.type }) })
+      })
+    }
+    usesMemo.set(path, out)
+    return out
+  }
+
+  const link = (local: ReadonlyMap<string, DeclRefusal>, options: LinkOptions = {}): Linked => linkProgram(sorted, declarations, references, local, options.closed ?? true)
+
+  const index: ProgramIndex = {
+    modules: sorted,
+    declaration: (id) => declarations.get(id),
+    references,
+    emitOrder,
+    throws: (fn) => throwers.has(fn),
+    reachesExternal: (fn) => reach.has(fn),
+    externalUses,
+    facts,
+    link,
+  }
+  indexes.set(facts, index)
+  return index
+}
+
+/** The emitted declarations' references that name another module, by owner. */
+function owners(path: string, ids: Iterable<string>): string[] {
+  const found = new Set<string>()
+  for (const id of ids) {
+    const owner = moduleOfId(id)
+    if (owner !== null && owner !== path) found.add(owner)
+  }
+  return [...found].sort()
+}
+
+/** `TSL-E507` over references, to a fixpoint BY ID visited in id order
+ * (whatever order the modules came in: the determinism gate translates the
+ * modules reversed, and which refused declaration a refusal names must not
+ * depend on it), then `TSL-E511` over import cycles, then `TSL-E507` again. */
+function linkProgram(
+  modules: readonly TsirModule[],
+  declarations: ReadonlyMap<string, IndexedDeclaration>,
+  references: (id: string) => readonly Reference[],
+  local: ReadonlyMap<string, DeclRefusal>,
+  closed: boolean,
+): Linked {
+  const refusals = new Map<string, DeclRefusal & { readonly because?: string }>(local)
+  // The module-level declarations (constants and functions) with what each mentions.
+  const mentions = new Map<string, readonly string[]>()
+  const owner = new Map<string, string>()
+  for (const m of modules) {
+    for (const d of [...m.constants, ...m.functions]) {
+      mentions.set(d.id as string, [...new Set(references(d.id as string).filter((r) => r.edge !== "external").map((r) => r.target))].sort())
+      owner.set(d.id as string, m.path)
+    }
+  }
+  const types = new Set([...declarations.values()].filter((d) => d.kind === "type").map((d) => d.id))
+  const typeEdges = new Map<string, Set<string>>()
+  for (const m of modules) {
+    const out = new Set<string>()
+    for (const t of m.types) {
+      for (const r of references(t.id as string)) {
+        const path = moduleOfId(r.target)
+        if (path !== null && path !== m.path) out.add(path)
+      }
+    }
+    typeEdges.set(m.path, out)
+  }
+
+  const ids = [...mentions.keys()].sort(byId)
+  const closeOverUses = (): void => {
+    for (let changed = true; changed; ) {
+      changed = false
+      for (const id of ids) {
+        if (refusals.has(id)) continue
+        const from = owner.get(id)!
+        const mentioned = mentions.get(id)!
+        const used = mentioned.filter((u) => u.startsWith("v:"))
+        const missing = closed ? used.find((u) => !owner.has(u)) ?? mentioned.filter((u) => u.startsWith("t:") && !types.has(u))[0] : undefined
+        const refused = used.find((u) => refusals.has(u))
+        if (missing !== undefined) {
+          refusals.set(id, { code: "TSL-E507", detail: `uses ${missing.startsWith("t:") ? "the type " : ""}${displayDecl(missing, from)}, which is not a declaration of the translated program`, because: missing })
+          changed = true
+        } else if (refused !== undefined) {
+          refusals.set(id, { code: "TSL-E507", detail: `uses ${displayDecl(refused, from)}, which the translator refused (${refusals.get(refused)!.code})`, because: refused })
+          changed = true
+        }
+      }
+    }
+  }
+  const moduleGraph = (): Map<string, Set<string>> => {
+    const edges = new Map<string, Set<string>>(modules.map((m) => [m.path, new Set(typeEdges.get(m.path))]))
+    for (const [id, mentioned] of mentions) {
+      if (refusals.has(id)) continue
+      const from = owner.get(id)!
+      for (const path of owners(from, mentioned)) if (edges.has(path)) edges.get(from)!.add(path)
+    }
+    return edges
+  }
+  const paths = modules.map((m) => m.path as string)
+
+  closeOverUses()
+  for (const cycle of importCycles(paths, moduleGraph())) {
+    const members = new Set(cycle)
+    const described = `modules ${cycle.join(", ")} import one another, and a Lean import cannot be cyclic`
+    for (const id of ids) {
+      const from = owner.get(id)!
+      if (refusals.has(id) || !members.has(from)) continue
+      const across = mentions.get(id)!.filter((u) => {
+        const path = moduleOfId(u)
+        return path !== null && path !== from && members.has(path)
+      })
+      if (across.length > 0) refusals.set(id, { code: "TSL-E511", detail: `mentions ${displayDecl(across[0]!, from)}: ${described}`, because: across[0]! })
+    }
+  }
+  closeOverUses()
+  const typeOnlyCycles = importCycles(paths, moduleGraph())
+
+  const moduleOfPath = new Map(modules.map((m) => [m.path as string, m] as const))
+  return {
+    refusal: (id) => refusals.get(id),
+    imports: (path) => {
+      const m = moduleOfPath.get(path)
+      if (m === undefined) return []
+      const ids = new Set<string>()
+      for (const t of m.types) for (const r of references(t.id as string)) ids.add(r.target)
+      for (const d of [...m.constants, ...m.functions]) {
+        if (refusals.has(d.id as string)) continue
+        for (const r of references(d.id as string)) ids.add(r.target)
+      }
+      return owners(path, ids)
+    },
+    typeOnlyCycles,
+  }
+}
+
+/** The imports of `module` when nothing is refused but `refused`: the owners of
+ * every declaration its types, constants and functions mention. For the
+ * transitional `moduleDependencies` view, which has no program to link. */
+export function importsOf(module: TsirModule, refused: (id: string) => boolean = () => false): readonly string[] {
+  const index = indexProgram([module])
+  const ids = new Set<string>()
+  for (const t of module.types) for (const r of index.references(t.id as string)) ids.add(r.target)
+  for (const d of [...module.constants, ...module.functions]) {
+    if (refused(d.id as string)) continue
+    for (const r of index.references(d.id as string)) ids.add(r.target)
+  }
+  return owners(module.path, ids)
+}
+
+/* ------------------------------------------------------------------ *
+ * Facts back to their index
+ * ------------------------------------------------------------------ */
+
+const indexes = new WeakMap<ProgramFacts, ProgramIndex>()
+
+/** The index an emission under `facts` links against: the one `indexProgram`
+ * handed the facts out of, a whole program (`whole`); or, when the context
+ * carries no program (a test's hand-built context), the module alone, a
+ * fragment of a program whose other declarations are not in question. */
+export function indexOfFacts(module: TsirModule, facts?: ProgramFacts): { readonly index: ProgramIndex; readonly whole: boolean } {
+  const index = facts === undefined ? undefined : indexes.get(facts)
+  return index === undefined ? { index: indexProgram([module]), whole: false } : { index, whole: true }
+}
+
+/** The type declarations of the program an emission context sees. A context a
+ * test builds by hand carries no program: its module is the whole program. */
+export const programTypes = (ctx: { readonly program?: ProgramFacts }): TypeDecls | undefined => ctx.program?.types

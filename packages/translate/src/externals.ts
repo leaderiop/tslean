@@ -4,6 +4,7 @@ import { mangleIdent } from "./names.ts"
 import { withHeader } from "./guard.ts"
 import { currentLeanRoot } from "./layout.ts"
 import { docCommentText } from "./print.ts"
+import { indexProgram } from "./program.ts"
 
 /** Render a TSIR type as the Lean type syntax used by external templates.
  * v0 surface: JsNum, String, Bool, record references, arrays. The full type
@@ -147,34 +148,15 @@ export function externalSignature(
   return { name, id, decl: `opaque ${name} ${binders.join(" ")} ${signature}`.replace(/\s+:\s+TsLean\.JsResult/, " : TsLean.JsResult") }
 }
 
-/** Every `extCall` reachable from the module's functions and constants. */
-function collectExtCalls(
-  value: unknown,
-  out: { ext: string; args: TsirType[]; type: TsirType; receiver?: TsirType }[],
-): void {
-  if (value === null || typeof value !== "object") return
-  if (Array.isArray(value)) {
-    for (const item of value) collectExtCalls(item, out)
-    return
-  }
-  const view = value as Record<string, unknown>
-  if (view.k === "extCall") {
-    const args = (view.args as readonly { type: TsirType }[]).map((a) => a.type)
-    const receiver = view.receiver as { type: TsirType } | undefined
-    out.push({ ext: String(view.ext), args, type: view.type as TsirType, ...(receiver === undefined ? {} : { receiver: receiver.type }) })
-  }
-  for (const child of Object.values(view)) collectExtCalls(child, out)
-}
-
 /** The distinct external signatures the given modules call, sorted by name
- * (deterministic; one declaration per signature-keyed name). */
+ * (deterministic; one declaration per signature-keyed name). The calls are
+ * the program index's (`externalUses`: every `extCall` of each module's
+ * functions and constants). */
 export function collectExternalSignatures(modules: readonly TsirModule[]): readonly ExternalSignature[] {
+  const index = indexProgram(modules)
   const found = new Map<string, ExternalSignature>()
   for (const module of modules) {
-    const calls: { ext: string; args: TsirType[]; type: TsirType; receiver?: TsirType }[] = []
-    collectExtCalls(module.functions, calls)
-    collectExtCalls(module.constants, calls)
-    for (const call of calls) {
+    for (const call of index.externalUses(module.path)) {
       const sig = externalSignature(call.ext, call.args, call.type, call.receiver)
       if (!found.has(sig.name)) found.set(sig.name, sig)
     }

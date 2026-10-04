@@ -17,6 +17,7 @@ touches:
   - "packages/translate/src/oracle.ts"
   - "packages/translate/src/externals.ts"
   - "packages/translate/src/fresh-names.ts"
+  - "packages/translate/src/expr.ts"
   - "packages/translate/src/index.ts"
   - "packages/translate/test/program.test.ts"
   - "packages/translate/test/funs.test.ts"

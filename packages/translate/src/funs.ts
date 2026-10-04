@@ -1,12 +1,14 @@
 import type { LeanDoc } from "./leandoc.ts"
 import { leanDo, raw } from "./leandoc.ts"
-import type { TsirFunction, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
 import { emitStmts, unreachableEnd } from "./stmt.ts"
 import type { EmitContext, ProgramFacts } from "./expr.ts"
 import { emitExpr, tyOf } from "./expr.ts"
 import { print } from "./print.ts"
 import { leanName, leanType, localName, moduleOfId } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
+import { indexOfFacts, indexProgram, programTypes } from "./program.ts"
+import type { DeclRefusal, EmitGroup, Linked, ProgramIndex } from "./program.ts"
 import { assignedOuterLocals } from "./loops.ts"
 import { exprWithEmissionNames, withEmissionNames } from "./scoped-names.ts"
 import { declLeanName, declarationNames, generatedFor, reservingFresh } from "./fresh-names.ts"
@@ -43,117 +45,57 @@ export function errorTypeName(fn: TsirFunction, decls?: TypeDecls, throwers?: Re
   return "TsLean.TslValue"
 }
 
+/** The names of `module`'s functions that throw, from the program's throwers (by id). */
+const throwerNames = (module: TsirModule, facts: ProgramFacts): ReadonlySet<string> => new Set(module.functions.filter((f) => facts.throwers.has(f.id as string)).map((f) => f.name))
+
 /** The functions that throw, closed over the call graph. The front-end's
  * effect summary is intraprocedural (a caller of a throwing function can
- * still have `throws: null`), so the emitter closes it: a function
- * that calls a thrower throws too, or its `JsResult ε` would not unify.
- * With the program's facts the closure crosses modules (a caller of another
- * module's thrower throws too, T-P2-55); the result is the module's own
- * function names either way. */
+ * still have `throws: null`), so the translator closes it: a function
+ * that calls (or reads) a thrower throws too, or its `JsResult ε` would not
+ * unify. The closure is the program's (`ProgramIndex.throws`): with the facts
+ * of a program it crosses modules (T-P2-55); without, `module` is the
+ * program. The result is the module's own function names either way.
+ *
+ * @deprecated transitional (T-REF-01): a view of `indexProgram(…).throws`; deleted by T-OUT-01. */
 export function throwingFunctions(module: TsirModule, program?: ProgramFacts): ReadonlySet<string> {
-  if (program !== undefined) return new Set(module.functions.filter((f) => program.throwers.has(f.id as string)).map((f) => f.name))
-  const graph = callGraph(module)
-  const throwers = new Set(module.functions.filter((f) => f.throws !== null).map((f) => f.name))
-  for (let changed = true; changed; ) {
-    changed = false
-    for (const [name, callees] of graph) {
-      if (!throwers.has(name) && callees.some((c) => throwers.has(c))) {
-        throwers.add(name)
-        changed = true
-      }
-    }
-  }
-  return throwers
+  return throwerNames(module, program ?? indexProgram([module]).facts)
 }
 
-function throwUnionDecl(_fn: TsirFunction): readonly string[] {
-  // No per-function `Thrown_*` inductives: one shared error type per
-  // function class keeps calls between corpus functions well-typed.
-  return []
-}
+const nameOf = (id: string): string => id.slice(id.indexOf("#") + 1)
 
-/** Every module declaration `value` calls or reads, by id (`v:<module>#name`):
- * a `call` callee, and a module function read as a VALUE (`const g = seven`,
- * `run(five)`, emitted `(fun () => seven)` or `seven`), which Lean needs defined
- * first too (reviewer, T-P2-38). A local callee (`l:f`) is a function value
- * bound in the body, never a module declaration (T-P0-54); a bare callee (no
- * `v:`/`l:` prefix, hand-written TSIR only) is a declaration of the module. */
-function collectCalleeIds(value: unknown, modulePath: string, out: string[]): void {
-  if (value === null || typeof value !== "object") return
-  if (Array.isArray(value)) {
-    for (const item of value) collectCalleeIds(item, modulePath, out)
-    return
-  }
-  const view = value as Record<string, unknown>
-  const ref = view.k === "call" ? String(view.callee) : view.k === "var" && String(view.ref).startsWith("v:") ? String(view.ref) : undefined
-  if (ref !== undefined && !ref.startsWith("l:")) out.push(ref.startsWith("v:") ? ref : `v:${modulePath}#${ref}`)
-  for (const child of Object.values(view)) collectCalleeIds(child, modulePath, out)
-}
-
-/** Recursion detection: which functions of the module call (or read) which
- * of the SAME module, by name. A callee of another module is not an edge,
- * even when this module declares a function of the same name (T-P2-55: the
- * name alone conflated `import { twice as aTwice }` with a local `twice`). */
+/** Which functions of the module call (or read) which of the SAME module, by
+ * name (a callee of another module is not an edge, T-P2-55).
+ *
+ * @deprecated transitional (T-REF-01): a view of `indexProgram(…).references`; deleted by T-OUT-01. */
 export function callGraph(module: TsirModule): ReadonlyMap<string, readonly string[]> {
-  const graph = new Map<string, string[]>()
+  const index = indexProgram([module])
   const own = `v:${module.path}#`
-  for (const fn of module.functions) {
-    const ids: string[] = []
-    collectCalleeIds(fn.body, module.path, ids)
-    graph.set(fn.name, ids.filter((id) => id.startsWith(own)).map((id) => id.slice(own.length)))
-  }
-  return graph
+  return new Map(module.functions.map((f) => [f.name, index.references(f.id as string).filter((r) => (r.edge === "call" || r.edge === "value") && r.target.startsWith(own)).map((r) => nameOf(r.target))]))
 }
 
 /** The functions grouped into strongly-connected components of the call
  * graph, callees before callers (Lean needs a definition before its uses);
  * ties keep source order, so the order is deterministic. A group with more
- * than one member is a `mutual` block; a singleton may still self-recurse. */
+ * than one member is a `mutual` block; a singleton may still self-recurse.
+ *
+ * @deprecated transitional (T-REF-01): a view of `indexProgram(…).emitOrder`; deleted by T-OUT-01. */
 export function mutualGroups(module: TsirModule): readonly (readonly string[])[] {
-  const graph = callGraph(module)
-  const names = module.functions.map((f) => f.name)
-  const known = new Set(names)
-  const index = new Map<string, number>()
-  const low = new Map<string, number>()
-  const onStack = new Set<string>()
-  const stack: string[] = []
-  const groups: string[][] = []
-  let counter = 0
-  const visit = (v: string): void => {
-    index.set(v, counter)
-    low.set(v, counter)
-    counter++
-    stack.push(v)
-    onStack.add(v)
-    for (const w of graph.get(v) ?? []) {
-      if (!known.has(w)) continue
-      if (!index.has(w)) {
-        visit(w)
-        low.set(v, Math.min(low.get(v)!, low.get(w)!))
-      } else if (onStack.has(w)) {
-        low.set(v, Math.min(low.get(v)!, index.get(w)!))
-      }
-    }
-    if (low.get(v) === index.get(v)) {
-      const group: string[] = []
-      let w: string
-      do {
-        w = stack.pop()!
-        onStack.delete(w)
-        group.push(w)
-      } while (w !== v)
-      groups.push(group.sort((a, b) => names.indexOf(a) - names.indexOf(b)))
-    }
-  }
-  for (const name of names) if (!index.has(name)) visit(name)
-  // Tarjan emits components callee-first already.
-  return groups.map((g) => (g.length > 1 ? [...g].sort() : g))
+  return indexProgram([module]).emitOrder(module.path).map((group) => group.members.map(nameOf))
+}
+
+/** Every declaration the emitter attempted, in order, since the last
+ * {@link resetEmissionLog}: the single-emission counter. Test-only: exported
+ * from this module, never from the package. */
+export const emissionLog: string[] = []
+export function resetEmissionLog(): void {
+  emissionLog.length = 0
 }
 
 /** Emit one function. Recursive functions (self or mutual) carry the
  * `partial_fixpoint` clause after the body and no termination evidence. */
 export function emitFunction(source: TsirFunction, module: TsirModule, recursive: boolean, ctx: EmitContext): FunctionEmission {
   // Every local is emitted under a name no visible binding shares (T-P0-58).
+  emissionLog.push(source.id as string)
   const fn = withEmissionNames(source)
   // The effect summary is the ownership contract the translator consumes
   // (T-P3-08, spec 007 §4): a write into a parameter's value is an update the
@@ -174,7 +116,7 @@ export function emitFunction(source: TsirFunction, module: TsirModule, recursive
   const paramNames = new Set(fn.params.map((p) => localName(String(p.id)) || p.name))
   const reassigned = assignedOuterLocals(fn.body).filter((name) => paramNames.has(name))
   const locals = new Map<string, TsirType>()
-  const errorType = errorTypeName(fn, ctx.decls, ctx.throwers, ctx.program?.types)
+  const errorType = errorTypeName(fn, ctx.decls, ctx.throwers, programTypes(ctx))
   // Invented names avoid every name of the declaration (T-P2-40).
   const fresh = reservingFresh(ctx.fresh, declarationNames(fn, module), generatedFor(ctx.generated, `f:${fn.name}`))
   const thrownType = fn.throws?.k === "ref" && errorType !== "TsLean.TslValue" ? fn.throws : undefined
@@ -187,7 +129,7 @@ export function emitFunction(source: TsirFunction, module: TsirModule, recursive
   const binder = errorType === null ? "{ε : Type} " : ""
   const resultType = tyOf(fn.result, inner)
   const signature = `def ${declLeanName(fn.name)} ${binder}${params.map((p) => p.text).join(" ")}${params.length === 0 ? "" : " "}: TsLean.JsResult ${errorType ?? "ε"} ${resultType} :=`
-  const lines: string[] = [...throwUnionDecl(fn), signature.replace(/ +:/, " :")]
+  const lines: string[] = [signature.replace(/ +:/, " :")]
   if (fn.body.length === 0) {
     lines.push("  pure ()")
   } else {
@@ -212,20 +154,7 @@ export function isPureBody(fn: TsirFunction): boolean {
   return fn.throws === null && fn.effects.throws === false && fn.effects.libEffects.length === 0
 }
 
-/** A declaration the translator refused: the registered code and why. */
-export interface DeclRefusal {
-  readonly code: TranslatorCode
-  readonly detail: string
-}
-
-/** The emitted lines of every constant and function of the module, or its
- * refusal. A declaration that USES a refused one (a call, a constant read) is
- * refused too (`TSL-E507`), transitively: its `def` would name a declaration
- * that is not emitted. */
-interface ModuleEmission {
-  readonly constants: ReadonlyMap<string, readonly string[] | DeclRefusal>
-  readonly functions: ReadonlyMap<string, readonly string[] | DeclRefusal>
-}
+export type { DeclRefusal } from "./program.ts"
 
 const isRefusal = (x: readonly string[] | DeclRefusal): x is DeclRefusal => !Array.isArray(x)
 
@@ -238,326 +167,83 @@ function attempt(emit: () => readonly string[]): readonly string[] | DeclRefusal
   }
 }
 
-function emitModule(module: TsirModule, baseCtx: EmitContext): { readonly emission: ModuleEmission; readonly ctx: EmitContext } {
-  const program = baseCtx.program
-  const ctx: EmitContext = { ...baseCtx, throwers: throwingFunctions(module, program), constants: new Map(module.constants.map((c) => [c.id as string, c.type])) }
-  // A refusal decided for the whole program (a use of another module's refused
-  // declaration, an import cycle; `programFacts`) replaces the emission. Every
-  // declaration is still attempted, in the same order, so the names the
-  // module's supply hands out do not depend on the other modules.
-  const decided = (id: string, emitted: readonly string[] | DeclRefusal): readonly string[] | DeclRefusal => program?.refusals?.get(id) ?? emitted
+/** The emitted lines of every constant and function of one module, or the
+ * refusal the emission itself made (by declaration id). Each declaration is
+ * attempted exactly ONCE, whatever the other declarations do: a refusal that
+ * depends on another declaration (`TSL-E507`, `TSL-E511`) is not decided here
+ * but by {@link ProgramIndex.link}, which replaces the text. */
+export interface ModuleEmission {
+  readonly module: TsirModule
+  readonly order: readonly EmitGroup[]
+  readonly constants: ReadonlyMap<string, readonly string[] | DeclRefusal>
+  readonly functions: ReadonlyMap<string, readonly string[] | DeclRefusal>
+}
+
+/** Attempt every declaration of `module` once: its constants in source order,
+ * then its functions in emit order (callees first). The order is observable:
+ * the module's fresh counter hands out `add_3`, `loop_12`, … in it. */
+export function emitDeclarations(module: TsirModule, baseCtx: EmitContext, index: ProgramIndex): ModuleEmission {
+  const program = baseCtx.program ?? index.facts
+  const ctx: EmitContext = { ...baseCtx, program, throwers: throwerNames(module, program), constants: new Map(module.constants.map((c) => [c.id as string, c.type])) }
   const constants = new Map<string, readonly string[] | DeclRefusal>()
-  for (const constant of module.constants) constants.set(constant.name, decided(constant.id as string, attempt(() => emitConstant(constant, ctx, module))))
+  for (const constant of module.constants) constants.set(constant.id as string, attempt(() => emitConstant(constant, ctx, module)))
   const functions = new Map<string, readonly string[] | DeclRefusal>()
-  const byName = new Map(module.functions.map((f) => [f.name, f]))
-  for (const group of mutualGroups(module)) {
-    const recursive = group.length > 1 || bodyCallsSelf(byName.get(group[0]!), module)
-    for (const name of group) {
-      const fn = byName.get(name)!
-      functions.set(name, decided(fn.id as string, attempt(() => emitFunction(fn, module, recursive, ctx).lines)))
+  const byId = new Map(module.functions.map((f) => [f.id as string, f]))
+  const order = index.emitOrder(module.path)
+  for (const group of order) {
+    for (const id of group.members) {
+      const fn = byId.get(id)!
+      functions.set(id, attempt(() => emitFunction(fn, module, group.recursive, ctx).lines))
     }
   }
-  // Close over uses: a declaration that uses a refused one is refused. Uses are
-  // keyed by declaration ID (`collectCalleeIds`): a local callee (`l:k`) is never
-  // an edge, whatever the module declares under that bare name (T-BUG-04, B4).
-  const own = `v:${module.path}#`
-  const slots = new Map<string, { readonly name: string; readonly table: Map<string, readonly string[] | DeclRefusal> }>()
-  const uses = new Map<string, readonly string[]>()
-  const collect = (id: string, name: string, table: Map<string, readonly string[] | DeclRefusal>, value: unknown): void => {
-    const ids: string[] = []
-    collectCalleeIds(value, module.path, ids)
-    slots.set(id, { name, table })
-    uses.set(id, [...new Set(ids.filter((u) => u.startsWith(own)))].sort())
-  }
-  for (const constant of module.constants) collect(constant.id as string, constant.name, constants, constant.value)
-  for (const fn of module.functions) collect(fn.id as string, fn.name, functions, fn.body)
-  const refusedOf = (id: string): DeclRefusal | undefined => {
-    const slot = slots.get(id)
-    const emitted = slot?.table.get(slot.name)
-    return emitted !== undefined && isRefusal(emitted) ? emitted : undefined
-  }
-  for (let changed = true; changed; ) {
-    changed = false
-    for (const [id, used] of uses) {
-      const { name, table } = slots.get(id)!
-      const emitted = table.get(name)
-      if (emitted === undefined || isRefusal(emitted)) continue
-      const culprit = used.find((u) => u !== id && refusedOf(u) !== undefined)
-      if (culprit === undefined) continue
-      const cause = refusedOf(culprit)!
-      table.set(name, { code: "TSL-E507", detail: `uses ${slots.get(culprit)!.name}, which the translator refused (${cause.code})` })
-      changed = true
-    }
-  }
-  return { emission: { constants, functions }, ctx }
+  return { module, order, constants, functions }
+}
+
+/** The refusals an emission made itself, by declaration id: the input of {@link ProgramIndex.link}. */
+export function localRefusals(emission: ModuleEmission): ReadonlyMap<string, DeclRefusal> {
+  const out = new Map<string, DeclRefusal>()
+  for (const table of [emission.constants, emission.functions]) for (const [id, emitted] of table) if (isRefusal(emitted)) out.set(id, emitted)
+  return out
 }
 
 /** The emission context of `module`: its own counter, type declarations and
- * function signatures, and (when given) what it can see of the program. The
- * translator's entry points (`emit.ts`, `oracle.ts`, {@link programFacts})
- * all emit through it, so they agree on every refusal. */
-export function moduleContext(module: TsirModule, program?: ProgramFacts): EmitContext {
+ * function signatures, and what it can see of the program (the facts of a
+ * program, or of the module alone). The translator's entry points
+ * (`emit.ts`, `oracle.ts`) all emit through it, so they agree on every
+ * refusal. */
+export function moduleContext(module: TsirModule, program: ProgramFacts = indexProgram([module]).facts): EmitContext {
   let counter = 0
   // The module's own type declarations, then every other one of the program:
   // a reference to another module's union or record (its constructor, its
   // narrowing, its fields) is emitted from its declaration.
   const own = module.types.map((d) => [d.id as string, d] as const)
-  const others = program === undefined ? [] : [...program.types].filter(([id]) => moduleOfId(id) !== module.path)
+  const others = [...program.types].filter(([id]) => moduleOfId(id) !== module.path)
   const decls: TypeDecls = new Map([...own, ...others])
   const fnSigs = new Map(module.functions.map((f) => [f.name, { params: f.params.map((p) => p.type), result: f.result }]))
-  return { fresh: (base: string) => `${base}_${++counter}`, decls, fnSigs, modulePath: module.path, ...(program === undefined ? {} : { program }) }
-}
-
-/** Every declaration id (`v:`/`t:`, any module) `value` — TSIR — refers to:
- * a `var` reference, a `call` callee, a `ref` type, an `object`'s
- * declaration, a union variant's record. Only those fields: a string
- * literal spelled like an id (`"t:x#y"`) is a value, not a reference. */
-export function referencedIds(value: unknown, out: Set<string> = new Set()): Set<string> {
-  // Every object under `value` — tagged nodes and untagged records alike
-  // (`{ name, value }` fields, `{ tag, record }` variants) — is visited by the
-  // serializer, so no child is skipped (the T-P0-38 hazard of kind-filtered walks).
-  JSON.stringify(value, (_key, v: unknown) => {
-    if (v === null || typeof v !== "object" || Array.isArray(v)) return v
-    const node = v as Record<string, unknown>
-    const add = (id: unknown): void => {
-      if (typeof id === "string" && (id.startsWith("v:") || id.startsWith("t:"))) out.add(id)
-    }
-    if (node.k === "var") add(node.ref)
-    if (node.k === "call") add(node.callee)
-    if (node.k === "ref" || node.k === "object") add(node.decl)
-    if (typeof node.tag === "string" && typeof node.record === "string") add(node.record)
-    return v
-  })
-  return out
-}
-
-/** What a module constant or function mentions of the program: the parts the
- * translator emits (a function's parameter types, result, thrown type and
- * body; a constant's type and value), never its own id, span or specs. */
-function declarationReferences(decl: TsirModule["functions"][number] | TsirModule["constants"][number]): ReadonlySet<string> {
-  const out = new Set<string>()
-  if ("body" in decl) {
-    for (const p of decl.params) referencedIds(p.type, out)
-    referencedIds(decl.result, out)
-    referencedIds(decl.throws, out)
-    referencedIds(decl.body, out)
-  } else {
-    referencedIds(decl.type, out)
-    referencedIds(decl.value, out)
-  }
-  out.delete(decl.id as string)
-  return out
-}
-
-/** What a type declaration mentions of the program (its fields, target,
- * variants), never its own id. */
-function typeReferences(decl: TsirTypeDecl): ReadonlySet<string> {
-  const out = referencedIds(decl.k === "record" ? decl.fields : decl.k === "alias" ? decl.target : decl.k === "union" ? decl.variants : [])
-  out.delete(decl.id as string)
-  return out
-}
-
-/** The strongly connected components of a directed graph with more than one
- * node (Tarjan), each sorted, in a deterministic order. */
-function cyclicComponents(nodes: readonly string[], edges: ReadonlyMap<string, ReadonlySet<string>>): readonly (readonly string[])[] {
-  const index = new Map<string, number>()
-  const low = new Map<string, number>()
-  const onStack = new Set<string>()
-  const stack: string[] = []
-  const out: string[][] = []
-  let counter = 0
-  const visit = (v: string): void => {
-    index.set(v, counter)
-    low.set(v, counter)
-    counter++
-    stack.push(v)
-    onStack.add(v)
-    for (const w of [...(edges.get(v) ?? [])].sort()) {
-      if (!index.has(w)) {
-        visit(w)
-        low.set(v, Math.min(low.get(v)!, low.get(w)!))
-      } else if (onStack.has(w)) low.set(v, Math.min(low.get(v)!, index.get(w)!))
-    }
-    if (low.get(v) === index.get(v)) {
-      const group: string[] = []
-      let w: string
-      do {
-        w = stack.pop()!
-        onStack.delete(w)
-        group.push(w)
-      } while (w !== v)
-      if (group.length > 1) out.push(group.sort())
-    }
-  }
-  for (const v of [...nodes].sort()) if (!index.has(v)) visit(v)
-  return out.sort((a, b) => (a[0]! < b[0]! ? -1 : a[0]! > b[0]! ? 1 : 0))
-}
-
-/** A declaration id as a diagnostic names it: `name` in its own module,
- * `name` of `<module>` otherwise. */
-const displayDecl = (id: string, from: string): string => {
-  const path = moduleOfId(id)
-  const name = id.slice(id.indexOf("#") + 1)
-  return path === null || path === from ? name : `${name} of ${path}`
-}
-
-/** The facts of the whole program the emission of each module consults
- * (T-P2-55): every type declaration, constant type and function signature by
- * id, the throwing functions closed over calls ACROSS modules, and the
- * program-wide refusals —
- *
- *  - every refusal a module's own emission makes (`moduleRefusals`);
- *  - `TSL-E507`, to a fixpoint over the whole program: a declaration that uses
- *    another module's refused declaration, or a declaration the translated
- *    program does not contain, would name a Lean constant that is not there;
- *  - `TSL-E511`: every module constant and function that mentions a
- *    declaration of ANOTHER module of the same import cycle. TypeScript
- *    resolves cyclic imports; a Lean `import` cannot be cyclic, and each
- *    module is one Lean module importing the modules it mentions
- *    (`moduleDependencies`). Every reference between the modules of a cycle is
- *    refused (none is preferred over another), then `TSL-E507` closes over
- *    them again.
- *
- * `cycles` lists the import cycles the refusals cannot break, the ones made
- * by type declarations alone (no declaration refusal exists for a type; the
- * front-end synthesizes each module's types in the module, so it never
- * produces one): the caller refuses the project (`TSL-E511`). */
-export function programFacts(modules: readonly TsirModule[]): ProgramFacts & { readonly refusals: ReadonlyMap<string, DeclRefusal>; readonly cycles: readonly (readonly string[])[] } {
-  const types: TypeDecls = new Map(modules.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
-  const constants = new Map(modules.flatMap((m) => m.constants.map((c) => [c.id as string, c.type] as const)))
-  const functions = new Map(modules.flatMap((m) => m.functions.map((f) => [f.id as string, { params: f.params.map((p) => p.type), result: f.result }] as const)))
-  // Throwers, closed over calls across modules (by id).
-  const callees = new Map<string, readonly string[]>()
-  for (const m of modules) {
-    for (const f of m.functions) {
-      const ids: string[] = []
-      collectCalleeIds(f.body, m.path, ids)
-      callees.set(f.id as string, ids)
-    }
-  }
-  const throwers = new Set(modules.flatMap((m) => m.functions.filter((f) => f.throws !== null).map((f) => f.id as string)))
-  for (let changed = true; changed; ) {
-    changed = false
-    for (const [id, ids] of callees) {
-      if (!throwers.has(id) && ids.some((c) => throwers.has(c))) {
-        throwers.add(id)
-        changed = true
-      }
-    }
-  }
-  const base: ProgramFacts = { types, constants, functions, throwers }
-
-  // Each module's own refusals, under the program's facts.
-  const refusals = new Map<string, DeclRefusal>()
-  const refs = new Map<string, ReadonlySet<string>>()
-  const owner = new Map<string, string>()
-  for (const m of modules) {
-    for (const [id, r] of moduleRefusals(m, moduleContext(m, base))) refusals.set(id, r)
-    for (const d of [...m.constants, ...m.functions]) {
-      refs.set(d.id as string, declarationReferences(d))
-      owner.set(d.id as string, m.path)
-    }
-  }
-  const typeEdges = new Map<string, Set<string>>()
-  for (const m of modules) {
-    const out = new Set<string>()
-    for (const t of m.types) for (const id of typeReferences(t)) {
-      const path = moduleOfId(id)
-      if (path !== null && path !== m.path) out.add(path)
-    }
-    typeEdges.set(m.path, out)
-  }
-
-  // Visited in id order, whatever order the modules came in: which refused
-  // declaration a refusal names does not depend on it (the determinism gate
-  // translates the modules reversed).
-  const byId = [...refs].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-  const closeOverUses = (): void => {
-    for (let changed = true; changed; ) {
-      changed = false
-      for (const [id, mentioned] of byId) {
-        if (refusals.has(id)) continue
-        const from = owner.get(id)!
-        const used = [...mentioned].filter((u) => u.startsWith("v:") && u !== id).sort()
-        const missing = used.find((u) => !owner.has(u)) ?? [...mentioned].filter((u) => u.startsWith("t:") && !types.has(u)).sort()[0]
-        const refused = used.find((u) => refusals.has(u))
-        if (missing !== undefined) {
-          refusals.set(id, { code: "TSL-E507", detail: `uses ${missing.startsWith("t:") ? "the type " : ""}${displayDecl(missing, from)}, which is not a declaration of the translated program` })
-          changed = true
-        } else if (refused !== undefined) {
-          refusals.set(id, { code: "TSL-E507", detail: `uses ${displayDecl(refused, from)}, which the translator refused (${refusals.get(refused)!.code})` })
-          changed = true
-        }
-      }
-    }
-  }
-  const moduleGraph = (): Map<string, Set<string>> => {
-    const edges = new Map<string, Set<string>>(modules.map((m) => [m.path, new Set(typeEdges.get(m.path))]))
-    for (const [id, mentioned] of refs) {
-      if (refusals.has(id)) continue
-      const from = owner.get(id)!
-      for (const u of mentioned) {
-        const path = moduleOfId(u)
-        if (path !== null && path !== from && edges.has(path)) edges.get(from)!.add(path)
-      }
-    }
-    return edges
-  }
-
-  closeOverUses()
-  for (const cycle of cyclicComponents(modules.map((m) => m.path), moduleGraph())) {
-    const members = new Set(cycle)
-    const described = `modules ${cycle.join(", ")} import one another, and a Lean import cannot be cyclic`
-    for (const [id, mentioned] of byId) {
-      const from = owner.get(id)!
-      if (refusals.has(id) || !members.has(from)) continue
-      const across = [...mentioned].filter((u) => {
-        const path = moduleOfId(u)
-        return path !== null && path !== from && members.has(path)
-      }).sort()
-      if (across.length > 0) refusals.set(id, { code: "TSL-E511", detail: `mentions ${displayDecl(across[0]!, from)}: ${described}` })
-    }
-  }
-  closeOverUses()
-  const cycles = cyclicComponents(modules.map((m) => m.path), moduleGraph())
-  return { ...base, refusals, cycles }
-}
-
-/** The translator's refusals of a module, keyed by TSIR declaration id (the
- * oracle and the census consume them; the emitted text carries them as
- * refusal lines). */
-export function moduleRefusals(module: TsirModule, baseCtx: EmitContext): ReadonlyMap<string, DeclRefusal> {
-  const { emission } = emitModule(module, baseCtx)
-  const out = new Map<string, DeclRefusal>()
-  for (const constant of module.constants) {
-    const c = emission.constants.get(constant.name)
-    if (c !== undefined && isRefusal(c)) out.set(constant.id as string, c)
-  }
-  for (const fn of module.functions) {
-    const f = emission.functions.get(fn.name)
-    if (f !== undefined && isRefusal(f)) out.set(fn.id as string, f)
-  }
-  return out
+  return { fresh: (base: string) => `${base}_${++counter}`, decls, fnSigs, modulePath: module.path, program }
 }
 
 /** Assemble a module's function block (constants, then defs callee-first,
  * mutual blocks grouped and ordered by id; a refused declaration is its
- * refusal line). */
-export function emitFunctions(module: TsirModule, baseCtx: EmitContext): readonly string[] {
-  const { emission } = emitModule(module, baseCtx)
+ * refusal line). `refusal` is the program's: a linked refusal replaces what
+ * the emission produced. */
+export function assembleModule(emission: ModuleEmission, refusal: (id: string) => DeclRefusal | undefined): readonly string[] {
+  const { module } = emission
   const lines: string[] = []
   for (const constant of module.constants) {
-    const c = emission.constants.get(constant.name)!
+    const id = constant.id as string
+    const c = refusal(id) ?? emission.constants.get(id)!
     lines.push(...(isRefusal(c) ? [refusalLine(c.code, "constant", constant.name, c.detail)] : c))
   }
-  for (const group of mutualGroups(module)) {
+  const names = new Map(module.functions.map((f) => [f.id as string, f.name]))
+  for (const group of emission.order) {
     const kept: (readonly string[])[] = []
-    for (const name of group) {
-      const out = emission.functions.get(name)!
-      if (isRefusal(out)) lines.push(refusalLine(out.code, "function", name, out.detail))
+    for (const id of group.members) {
+      const out = refusal(id) ?? emission.functions.get(id)!
+      if (isRefusal(out)) lines.push(refusalLine(out.code, "function", names.get(id)!, out.detail))
       else kept.push(out)
     }
-    if (group.length > 1 && kept.length > 0) {
+    if (group.members.length > 1 && kept.length > 0) {
       lines.push("mutual")
       for (const out of kept) for (const line of out) lines.push(`  ${line}`)
       lines.push("end")
@@ -568,9 +254,75 @@ export function emitFunctions(module: TsirModule, baseCtx: EmitContext): readonl
   return lines
 }
 
+/** The whole program, emitted ONCE: every declaration attempted a single
+ * time, then the refusals closed over the program (`link`). Everything that
+ * needs the translator's answer — the Lean text, the source map, the oracle,
+ * the census — reads this. */
+export interface ProgramEmission {
+  readonly index: ProgramIndex
+  /** By module path. */
+  readonly emissions: ReadonlyMap<string, ModuleEmission>
+  readonly linked: Linked
+}
+
+/** Index `modules` as one program, emit every declaration once, link. */
+export function emitProgram(modules: readonly TsirModule[]): ProgramEmission {
+  resetEmissionLog()
+  const index = indexProgram(modules)
+  const emissions = new Map<string, ModuleEmission>()
+  const local = new Map<string, DeclRefusal>()
+  for (const module of modules) {
+    const emission = emitDeclarations(module, moduleContext(module, index.facts), index)
+    emissions.set(module.path, emission)
+    for (const [id, refusal] of localRefusals(emission)) local.set(id, refusal)
+  }
+  return { index, emissions, linked: index.link(local) }
+}
+
+/** The translator's refusals of a program, by declaration id, and the import
+ * cycles they cannot break, with the facts the emission consulted.
+ *
+ * @deprecated transitional (T-REF-01): a view of {@link emitProgram}; deleted by T-OUT-01. */
+export function programFacts(modules: readonly TsirModule[]): ProgramFacts & { readonly refusals: ReadonlyMap<string, DeclRefusal>; readonly cycles: readonly (readonly string[])[] } {
+  const { index, linked } = emitProgram(modules)
+  const refusals = new Map<string, DeclRefusal>()
+  for (const m of index.modules) for (const [id, refusal] of refusalsOf(m, linked)) refusals.set(id, refusal)
+  return Object.assign(index.facts, { refusals, cycles: linked.typeOnlyCycles })
+}
+
+/** The translator's refusals of a module, keyed by TSIR declaration id.
+ *
+ * @deprecated transitional (T-REF-01): a view of {@link emitDeclarations} and `link`; deleted by T-OUT-01. */
+export function moduleRefusals(module: TsirModule, baseCtx: EmitContext): ReadonlyMap<string, DeclRefusal> {
+  const { index, whole } = indexOfFacts(module, baseCtx.program)
+  const emission = emitDeclarations(module, baseCtx, index)
+  return refusalsOf(module, index.link(localRefusals(emission), { closed: whole }))
+}
+
+/** The refusals of `module`'s declarations, as plain `{ code, detail }`. */
+function refusalsOf(module: TsirModule, linked: Linked): ReadonlyMap<string, DeclRefusal> {
+  const out = new Map<string, DeclRefusal>()
+  for (const d of [...module.constants, ...module.functions]) {
+    const refusal = linked.refusal(d.id as string)
+    if (refusal !== undefined) out.set(d.id as string, { code: refusal.code, detail: refusal.detail })
+  }
+  return out
+}
+
+/** Assemble a module's function block, emitted under `baseCtx`: the module
+ * is a program of its own unless the context carries the facts of a larger
+ * one. */
+export function emitFunctions(module: TsirModule, baseCtx: EmitContext): readonly string[] {
+  const { index, whole } = indexOfFacts(module, baseCtx.program)
+  const emission = emitDeclarations(module, baseCtx, index)
+  const linked = index.link(localRefusals(emission), { closed: whole })
+  return assembleModule(emission, linked.refusal)
+}
+
 /** A module constant: `def NAME : T := <pure term>`; a fallible initialiser
  * (one that needs bindings) is refused. */
 function emitConstant(constant: TsirModule["constants"][number], ctx: EmitContext, module?: TsirModule): readonly string[] {
+  emissionLog.push(constant.id as string)
   const value = exprWithEmissionNames(constant.value)
   const fresh = reservingFresh(ctx.fresh, declarationNames(value, module), generatedFor(ctx.generated, `c:${constant.name}`))
   const emitted = emitExpr(value, { ...ctx, fresh, locals: new Map() })
@@ -584,12 +336,6 @@ export function emitConstants(module: TsirModule, ctx: EmitContext): readonly st
     const c = attempt(() => emitConstant(constant, ctx, module))
     return isRefusal(c) ? refusalLine(c.code, "constant", constant.name, c.detail) : c.join("\n")
   })
-}
-
-function bodyCallsSelf(fn: TsirFunction | undefined, module: TsirModule): boolean {
-  if (fn === undefined) return false
-  const graph = callGraph(module)
-  return (graph.get(fn.name) ?? []).includes(fn.name)
 }
 
 /** The module's function block as one LeanDoc. */

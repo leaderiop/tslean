@@ -1,6 +1,7 @@
 import type { TsirModule } from "@ts-lean/tsir"
 import { currentLeanRoot, namespacePrefix } from "./layout.ts"
 import { declName, leanName, localName, moduleOfId } from "./types.ts"
+import { mentionedIds } from "./program.ts"
 
 /** Names the translator invents, kept apart from the names of the source
  * (T-P2-40).
@@ -115,24 +116,17 @@ export function valueRef(id: string): string {
   return id.startsWith("v:") && path !== null ? `${namespacePrefix(path)}.${refLeanName(id)}` : refLeanName(id)
 }
 
-/** Every Lean name an id under `value` spells: the `l:` and `v:` strings
- * anywhere in a TSIR declaration (a superset of the names its body can
- * mention; an over-approximation only skips a counter value). */
+/** Every Lean name an id under `value` spells: the `l:` and `v:` ids anywhere
+ * in a TSIR declaration (`program.ts` `mentionedIds`, the one walk), a
+ * superset of the names its body can mention; an over-approximation only
+ * skips a counter value. */
 export function sourceLeanNames(value: unknown, out: Set<string> = new Set()): Set<string> {
-  if (typeof value === "string") {
-    if (value.startsWith("l:") || value.startsWith("v:")) {
-      const name = localName(value)
-      out.add(name)
-      out.add(refLeanName(value))
+  for (const id of mentionedIds(value)) {
+    if (id.startsWith("l:") || id.startsWith("v:")) {
+      out.add(localName(id))
+      out.add(refLeanName(id))
     }
-    return out
   }
-  if (value === null || typeof value !== "object") return out
-  if (Array.isArray(value)) {
-    for (const item of value) sourceLeanNames(item, out)
-    return out
-  }
-  for (const child of Object.values(value as Record<string, unknown>)) sourceLeanNames(child, out)
   return out
 }
 

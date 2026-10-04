@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import { SCHEMA_VERSION } from "@ts-lean/tsir"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { emitFunction, emitFunctions, errorTypeName, isPureBody, moduleRefusals, mutualGroups } from "../src/funs.ts"
+import { emitFunction, emitFunctions, errorTypeName, isPureBody, moduleRefusals } from "../src/funs.ts"
 import { TranslatorRefusal } from "../src/refusal.ts"
 import { translateProgram } from "../src/emit.ts"
 
@@ -127,9 +127,6 @@ describe("recursion", () => {
       fn("even", [{ k: "return", value: call("odd", numOp("sub", X, lit(1))) }]),
       fn("odd", [{ k: "return", value: call("even", numOp("sub", X, lit(1))) }]),
     ])
-    const groups = mutualGroups(m)
-    expect(groups).toHaveLength(1)
-    expect(groups[0]).toEqual(["even", "odd"])
     const lines = emitFunctions(m, ctx()).join("\n")
     expect(lines).toContain("mutual")
     expect(lines).toContain("end")
@@ -137,7 +134,6 @@ describe("recursion", () => {
 
   it("keeps non-recursive functions out of mutual blocks", () => {
     const m = module([fn("a", [{ k: "return", value: lit(1) }]), fn("b", [{ k: "return", value: call("a", lit(0)) }])])
-    expect(mutualGroups(m)).toEqual([["a"], ["b"]])
     expect(emitFunctions(m, ctx()).join("\n")).not.toContain("mutual")
   })
 })
