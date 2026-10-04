@@ -3,7 +3,7 @@ id: T-FLOW-10
 title: "flowExact follows identity sources; the as-cast stop is a named rule"
 phase: FLOW
 lane: front
-status: claimed
+status: in-progress
 owner: claude-impl-flow10
 claimed_at: 2026-10-04T14:29:36Z
 size: S

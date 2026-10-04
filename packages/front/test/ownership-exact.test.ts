@@ -609,6 +609,52 @@ describe("widening flows the translator converts (T-P3-14)", () => {
     expect(widenings([{ k: "let", id: "l:n", name: "n", type: DST, mutable: false, init: cast }])).toEqual(["widening of l:f_r to Dst reads `note`, which the value's declared type does not have: an excess own key of the value would supply it (spec 007 R-Exact)"])
   })
 
+  // T-FLOW-10: `flowExact` asks `identitySources(expr, { acrossRetyping: false })` which leaves a value is.
+  const literal = { k: "object", decl: "t:input.ts#Src", fields: [{ name: "a", value: lit(1) }], type: SRC, span: meta.span } as unknown as TsirExpr
+  const castOf = (arg: TsirExpr, to: TsirType = SRC) => ({ k: "assumeCast", arg, to, assumption: "a:cast.1", type: to, span: meta.span }) as unknown as TsirExpr
+  const choose = (then: TsirExpr, other: TsirExpr) => ({ k: "cond", test: lit(1), then, else: other, type: SRC, span: meta.span }) as unknown as TsirExpr
+  const either = (op: "or" | "and" | "nullish", l: TsirExpr, r: TsirExpr) => ({ k: "logic", op, l, r, type: SRC, span: meta.span }) as unknown as TsirExpr
+  const intoDst = (value: TsirExpr) => widenings([{ k: "let", id: "l:n", name: "n", type: DST, mutable: false, init: value }])
+
+  it("an as-cast literal is not exact at the cast type", () => {
+    // `({ a: 1, note: "x" } as Src)` widened to `Dst`: the cast hides the excess key. Judged at its own static
+    // type, never through the cast (R-Exact stops at a retyped source; T-P3-14 fix 1).
+    const cast = castOf(literal)
+    expect(intoDst(literal)).toEqual([])
+    expect(intoDst(cast)).toHaveLength(1)
+    expect(intoDst(cast)[0]).toContain("reads `note`")
+    // The stop holds at every depth of the pass-through positions.
+    expect(intoDst(choose(literal, cast))).toHaveLength(1)
+    expect(intoDst(either("or", cast, literal))).toHaveLength(1)
+    expect(intoDst(castOf(choose(literal, literal)))).toHaveLength(1)
+  })
+
+  it("a conditional or logical choice between exact values stays exact; one non-exact arm or operand refuses", () => {
+    expect(intoDst(choose(literal, literal))).toEqual([])
+    expect(intoDst(choose(choose(literal, literal), literal))).toEqual([])
+    for (const op of ["or", "and", "nullish"] as const) {
+      expect(intoDst(either(op, literal, literal))).toEqual([])
+      expect(intoDst(either(op, literal, probe))).toHaveLength(1)
+      expect(intoDst(either(op, probe, literal))).toHaveLength(1)
+    }
+    expect(intoDst(choose(literal, probe))).toHaveLength(1)
+    expect(intoDst(choose(probe, literal))).toHaveLength(1)
+    // The test of a conditional is read, not the value: an inexact test does not refuse.
+    expect(intoDst({ ...choose(literal, literal), test: probe } as TsirExpr)).toEqual([])
+  })
+
+  it("a returns-operand call is not followed: `Object.assign(literal, x)` is the literal with x's keys (the identity-source exclusion)", () => {
+    // `identitySources` follows a returns-operand mutator (`retyped: false`), but exactness does not: the operand is
+    // mutated in place, so its literal key set no longer describes the result.
+    const assign = (target: TsirExpr, source: TsirExpr) => ({ k: "extCall", ext: "x:es/ObjectConstructor#assign", args: [target, source], type: SRC, span: meta.span }) as unknown as TsirExpr
+    expect(intoDst(assign(literal, probe))).toHaveLength(1)
+    expect(intoDst(choose(literal, assign(literal, probe)))).toHaveLength(1)
+    expect(intoDst(either("or", assign(literal, probe), literal))).toHaveLength(1)
+    expect(intoDst(castOf(assign(literal, probe)))).toHaveLength(1)
+    const valueOf = { k: "libCall", model: "lib:es/Object#prototype.valueOf", receiver: literal, args: [], type: SRC, span: meta.span } as unknown as TsirExpr
+    expect(intoDst(valueOf)).toHaveLength(1)
+  })
+
   it("a thrown value flows into the function's thrown type, inside a lambda too", () => {
     expect(widenings([{ k: "throw", value: probe }])).toHaveLength(1)
     const lambda = { k: "lambda", params: [], body: [{ k: "throw", value: probe }], captures: [], type: { k: "fn", params: [], result: { k: "num" }, throws: null }, span: meta.span }

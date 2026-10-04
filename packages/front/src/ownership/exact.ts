@@ -1,6 +1,7 @@
 import { fieldValueType, isPrimitiveType, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type LibraryFlowFacts, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { isFreshTemporary } from "../lower/receiver-mutation.ts"
 import { mutatingCallOf } from "../mutating-members.ts"
+import { identitySources, valueShape } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
 
 /** Exactness analysis for reflective operations (T-P3-04, spec 007 §6).
@@ -317,6 +318,18 @@ function slotType(type: TsirType | undefined, name: string, decls: ReadonlyMap<s
  * declared type is not visible here, so a widening cannot be excluded. */
 function flowExact(expr: TsirExpr, target: TsirType | undefined, ctx: Exactness): boolean {
   if (ctx.deep && isPrimitiveType(typeOf(expr), { throughOption: true })) return true
+  // Which operands this value IS (a conditional's arms, a logical expression's operands) is the value-sources
+  // module's answer; the exactness policy below is this function's.
+  //   - R-Exact stops at a retyped source (`assumeCast`): `identitySources` with `acrossRetyping: false` returns the
+  //     cast itself as the leaf, which the kind switch refuses. The value is judged at its own static type, never
+  //     through the cast (T-P3-14 fix 1: `({ a: 1, b: 2 } as { a: number })` carries `b`).
+  //   - R-Exact does not follow a call that returns one of its operands (`Object.assign(lit, x)`, `xs.sort()`,
+  //     `o.valueOf()`): `identitySources` does (`retyped: false`), but the mutator changes the operand's key set, so
+  //     the operand's literal no longer describes the result. Such a value stays an unknown origin.
+  if (!followsOperandCall(expr)) {
+    const leaves = identitySources(expr, { acrossRetyping: false })
+    if (leaves.length !== 1 || leaves[0] !== expr) return leaves.every((leaf) => flowExact(leaf, target, ctx))
+  }
   switch (expr.k) {
     case "object": {
       // TypeScript checks the literal's own keys for excess against the
@@ -339,10 +352,6 @@ function flowExact(expr: TsirExpr, target: TsirType | undefined, ctx: Exactness)
     }
     case "spreadMerge":
       return spreadInto(expr, target, ctx) && sourcesExact(expr.sources, landing(target, expr.type), ctx)
-    case "cond":
-      return flowExact(expr.then, target, ctx) && flowExact(expr.else, target, ctx)
-    case "logic":
-      return flowExact(expr.l, target, ctx) && flowExact(expr.r, target, ctx)
     case "var": {
       const ref = String(expr.ref)
       return ref.startsWith("l:") && ctx.locals.has(ref as LocalId) && (target === undefined || sameType(typeOf(expr), target))
@@ -352,6 +361,14 @@ function flowExact(expr: TsirExpr, target: TsirType | undefined, ctx: Exactness)
     default:
       return false
   }
+}
+
+/** Whether the pass-through positions of `expr` reach a library or external call that returns one of its operands.
+ * A cast on the way counts too: the cast is refused as a leaf either way, so the answer for it is the same. */
+function followsOperandCall(expr: TsirExpr): boolean {
+  const identical = valueShape(expr).sources.flatMap((source) => (source.k === "is" ? [source] : []))
+  if (identical.length === 0) return false
+  return expr.k === "libCall" || expr.k === "extCall" || identical.some((source) => followsOperandCall(source.of))
 }
 
 /** A spread construction flowing into `target` keeps its own type's key set
