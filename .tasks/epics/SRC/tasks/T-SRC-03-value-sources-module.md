@@ -3,7 +3,7 @@ id: T-SRC-03
 title: "value-sources.ts: one module decides which children become an expression's value"
 phase: SRC
 lane: front
-status: claimed
+status: review
 owner: claude-impl-src03
 claimed_at: 2026-10-04T06:32Z
 size: M
@@ -224,3 +224,32 @@ export function identitySources(expr: TsirExpr, options: { readonly acrossRetypi
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T06:50Z · claude-impl-src03 · claimed → review
+- Did:
+  - `packages/front/src/value-sources.ts` (new): `valueShape` (exhaustive `switch` over the 22 kinds, `never` default), `valueRoots`, `isFreshStorage`, `isUniquelyOwned`, `identitySources`, and the one private fact reader `resultRelation` (`fresh | operand | view | other`). `mutating-members.ts` is imported as the namespace `builtins`, so the three fact names appear only inside `resultRelation`.
+  - `effects.ts`: `valueFlow`, `Flow`, `EMPTY`, `join`, `operandFlows` deleted. `flowOf` projects `valueRoots` onto `{ same, part ∪ view, holds = held }` (see the conservative clause below).
+  - `ownership/local.ts`: `contentsOf` (now `valueContents`), `liveViewRoot` (now `liveViewedLocal`, the root of the `view` source), `resultSharesReceiverSlots` (now `sharesReceiverSlots`: a `view` source, or an `is` source that is the receiver and not a returns-operand mutator), `LIVE_VIEW_*` (moved to `value-sources.ts` as `VIEW_OWNERS`/`VIEW_MEMBERS`) deleted. `holdsSharedValue` keeps its export and signature.
+  - `packages/front/test/value-sources.test.ts` (new, 75 tests): a table typed `{ [K in TsirExpr["k"]]: readonly Case[] }` (all 22 kinds, 41 cases), every library relation, the two named 55baac12 cases, transitive-fold checks, `isFreshStorage`/`isUniquelyOwned`, `identitySources`.
+- Parity probe (throwaway, deleted; copy of the OLD `valueFlow`/`contentsOf` vs the NEW code): all 1439 expressions of the 48 TSIR goldens plus 20 537 synthetic expressions (the `positions.ts` `exprCases` and `moreExprPositions` wrappers, two levels deep, over local/module/lambda/library-call leaves, plus explicit non-primitive `cond` test, `index` key and `when` test cases). Result: the consumer projections (WITH the clauses below) equal the old answers on every one: 0 divergences. The RAW projections (no clauses) diverge only where the table predicts, and only by narrowing:
+  1. `contentsOf` counted a non-primitive `cond` test and `index` key as contents; the relation does not make them sources.
+  2. `contentsOf` marked a returned-operand result (`xs.sort()`, `o.valueOf()`, `Object.assign(a, b)`) and a live view (`xs.values()`, `m.entries()`) `unknown`; the relation does not set `opaque`. One golden expression hits this: `[...new Set([...a, ...b])].sort()` in `apps/visible-fields`.
+  3. `valueFlow` read a returned-operand result as `part` of every operand; the relation keeps the operand's class (`same`, or `held` for a fresh operand). Same golden expression.
+  No divergence was WIDER than the old answer.
+- Conservative clauses kept, each named and commented `kept conservative until T-SRC-04 (probe first)` (T-SRC-04's goal already removes them):
+  - `local.ts#keptConservativeContents`: clause 1 (operand children that are not sources of the value) and clause 2 (`unknown` for a returned-operand or live-view call).
+  - `effects.ts#flowOf`: clause 3 (an `is`-chain terminal that is a returned-operand call is read as `part` of the roots of every operand).
+- One deviation from the table, to keep `holdsSharedValue`/`valueFlow` parity: a `spreadMerge` `when` test is a `held` operand (the table says "field, source and item values"; the first sentence, "every direct non-primitive operand from `exprParts`", includes it, and both OLD helpers counted it). `value-sources.test.ts` pins it (`held(l:t)`); T-SRC-04 may narrow it with probes.
+- Acceptance:
+  - exhaustive: `pnpm typecheck:packages` → exit 0. Added `| ({ readonly k: "dummyKind" } & ExprMeta)` to the `TsirExpr` union in `schema.ts` (reverted): `value-sources.ts(175)` fails with "not assignable to parameter of type 'never'" (the `default: assertNever(expr)`), and the test's `table` fails with "Property 'dummyKind' is missing".
+  - `pnpm vitest run packages/front/test/value-sources.test.ts` → 75 passed; 22 kinds present, both 55baac12 cases ("a kept live view shares its receiver's storage", "a fresh literal holding a shared value is not uniquely owned") present.
+  - deleted: `rg -n "function (valueFlow|contentsOf|liveViewRoot|resultSharesReceiverSlots)\b|LIVE_VIEW_(OWNERS|MEMBERS)" packages/front/src` → no match (exit 1). The sets in `value-sources.ts` are named `VIEW_OWNERS`/`VIEW_MEMBERS` for this reason.
+  - one reader: `rg -n "returnsFreshContainer|mutatingMemberOf|parseBuiltinMember" packages/front/src/value-sources.ts` → lines 57 and 58, both inside `resultRelation`.
+  - `gen-tsir-goldens.mjs --check` → "48 goldens byte-identical"; `gen-corpus-lean.mjs --check` → "129 corpus files byte-identical"; census: baseline from this branch before any edit vs after, qadi at `../qadi` → `cmp` exit 0; `.reports/tsl/census/qadi.json` restored with `git checkout --`.
+  - the regression files `effects-trust`, `ownership-local`, `ownership-params`, `receiver-mutation`, `walk-guard` (+ the new file) → 6 files, 2469 passed, none edited.
+  - `pnpm check` in the worktree: only failure is the known baseline `tests/differential/evaluate-decision.differential.test.ts` (3 tests, `../qadi` has effect@4.0.0): 188 files passed, 4814 tests passed, 3 failed. The chain stops at vitest, so the later `scripts/check-steps/49-82` ran individually: all OK after fixing one gate failure `pnpm check` would have hit later: `70-front-hygiene` rejected the helper name `allOf` ("corpus-specific function name"), renamed `everyRoot`; re-run `check-front-hygiene.mjs` → "front hygiene: ok".
+  - `node .tasks/tracker.mjs` → valid (82 tasks); TRACKER is regenerated on `main` at merge.
+- Evidence: commits on `tsl/T-SRC-03-value-sources-module`; logs under the session scratchpad (`src03-*.log`, `zz-probe-src03.test.ts.txt` is the probe).
+- Deviations: (1) the `when`-test `held` operand above. (2) `isFreshStorage` uses only the `is` sources ("every `is` source is fresh", the Interface comment), not "every source is `is`" (Instruction 1): a returned-operand call keeps `part` sources for its other operands (`[…].sort(cmp)`), which must not make the operand less fresh, and `isFreshTemporary`/`chainsFresh` already ignores the arguments. (3) `identitySources` returns the cast node itself as the leaf when it stops at a retyped source. (4) Renamed functions: `valueContents`, `liveViewedLocal`, `sharesReceiverSlots` (the deleted names are acceptance-checked). (5) The claim waited ~25 min behind a lock held since 08:08:59 by another agent's command; I never removed any lock.
+- Open: none new. T-SRC-04 (already planned) removes the three conservative clauses and the `when` held operand, each with a probe; T-FLOW-10 uses `identitySources`; T-BLT-02 replaces the body of `resultRelation`.
+- Next: reviewer: regenerate `.tasks/TRACKER.md` on `main` at merge; re-run goldens → corpus → digest generators after rebasing (expected no change).
