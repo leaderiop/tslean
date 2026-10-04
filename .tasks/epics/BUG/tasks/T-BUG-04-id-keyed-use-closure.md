@@ -3,7 +3,7 @@ id: T-BUG-04
 title: "Callee and use closures keyed by declaration id: a local lambda named like a module declaration no longer changes its caller's error type or refusal"
 phase: BUG
 lane: translate
-status: review
+status: done
 owner: claude-impl-bug04
 claimed_at: 2026-10-04T01:23Z
 size: S
@@ -152,3 +152,9 @@ Each probe comes in a same-module and a two-module form.
   - `pnpm check` → exit 1 ONLY from baseline `tests/differential/evaluate-decision.differential.test.ts` (3 tests, `fiber.succeedWith is not a function`: sibling ../qadi resolves effect@4.0.0), known failure on main, environment issue, unrelated; all other gates and 4592 tests pass.
   - `node .tasks/tracker.mjs` → run on main by reviewer at merge (see below).
 - Open: none. Reviewer: regenerate `.tasks/TRACKER.md` on main at merge. No spec/ change, so no CCR.
+
+### 2026-10-04 · claude-rev-bug04 · review → done
+- Verdict: approved. Diff matches Deliverables: `declUses` deleted; the TSL-E507 closure in `emitModule` reads `collectCalleeIds` (l: never an edge, bare callee resolved to `v:<module>#name`), maps id to slot by `c.id`/`fn.id`, visited in sorted id order. `emit.ts` untouched is correct (no name key into module declarations).
+- Closure audit: `throwingFunctions` (program path by id; no-program fallback via id-keyed `callGraph`), `programFacts` throwers and `closeOverUses` (`referencedIds`, `v:`/`t:` only), `callGraph`/`mutualGroups`/recursion, `moduleDependencies`, `oracle.ts` reach (`v:` only) are all id-keyed. Remaining `localName(` hits are emitted/parameter names or `moduleFunctionSig`, which looks up `fnSigs` by the name of an own-module `v:` id (names are unique within a module): correct.
+- Regression strength: reverted `funs.ts` to the pre-fix parent, so case 1 and the real-Lean case fail; mutated `collectCalleeIds` to treat `l:x` as `v:<module>#x`, so cases 1, 3, 5, 6 and real-Lean fail. Cases 2 and 4 cannot fail on name-keyed-by-own-module code (inherent: the closure never crossed modules); they pin the two-module form. Accepted as a documented deviation.
+- Commands (in worktree): name-collision.test.ts 7 passed; `pnpm vitest run packages/translate` 46 files / 357 passed (also after rebase); rg declUses and rg localName(view|ref|callee) no match; gen-corpus-lean --check exit 0 (129 byte-identical, also after rebase); `pnpm check`: 180/181 files, 4592/4595 tests, ONLY failure the baseline evaluate-decision.differential.test.ts (3 tests).

@@ -7,7 +7,7 @@
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
-| [BUG](epics/BUG/README.md) | 1 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 7 | 78 % |
+| [BUG](epics/BUG/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 7 | 89 % |
 | [FLOW](epics/FLOW/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 12 | 0 % |
 | [REF](epics/REF/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
 | [BLT](epics/BLT/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 10 | 20 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 8 | 0 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 % |
 | [SRC](epics/SRC/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 5 | 19 % |
-| **all** | 66 | 4 | 0 | 0 | 0 | 0 | 9 | 0 | 79 | 8 % |
+| **all** | 66 | 3 | 0 | 0 | 0 | 0 | 10 | 0 | 79 | 8 % |
 
-Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 127 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 126.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -29,7 +29,9 @@ Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 127 agent-days (S = ½, M 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
+| [T-REF-01](epics/REF/tasks/T-REF-01-program-reference-graph.md) | The program reference graph: built once per translation, keyed by id, closed across modules; every declaration emitted once | soundness | L | translate | T-P2-34 |
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
+| [T-BUG-EXIT](epics/BUG/tasks/T-BUG-EXIT-bug-exit.md) | Close BUG: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms |  | S | process | — |
 
 ## 3. External waits
 
@@ -63,7 +65,7 @@ _None._
 | B1 | `ts-lean analyze` crashes (exit 1, no report) on `f(x: number, u: bigint)` with an `ensur… | T-BUG-01 (`done`) | closed |
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
 | B3 | tsl-value/0 does not round-trip strings spelled `"NaN"`, `"+Inf"` or `"-Inf"`: `toJson` w… | T-BUG-03 (`done`) | closed |
-| B4 | The translator matches callees by bare name. A local lambda sharing a module declaration'… | T-BUG-04 (`claimed`) | open |
+| B4 | The translator matches callees by bare name. A local lambda sharing a module declaration'… | T-BUG-04 (`done`) | closed |
 | C01.1 | Flow positions (where a value of type S meets a declared type T) are enumerated by five h… | T-FLOW-03 (`todo`), T-FLOW-04 (`todo`), T-FLOW-05 (`todo`), T-FLOW-09 (`todo`) | open |
 | C01.2 | `wideningFlows` and `lambdaResults` copy by hand the translator's `resultType`/`thrownTyp… | T-FLOW-03 (`todo`), T-FLOW-04 (`todo`) | open |
 | C01.3 | `tsir-walk.ts` makes traversal total, but classifies fields only as `child` or `data`. No… | T-FLOW-01 (`claimed`), T-FLOW-02 (`todo`) | open |
@@ -147,7 +149,7 @@ _None._
 
 > wave(t) = 0 without `.tasks` dependencies, else 1 + the highest wave among them. `.plan` dependencies appear under External waits.
 
-- **W0** — T-TRK-01, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04, T-BUG-05 ✓, T-PIPE-01 ✓, T-SRC-01 ✓
+- **W0** — T-TRK-01, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-PIPE-01 ✓, T-SRC-01 ✓
 - **W1** — T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01, T-BLT-01 ✓, T-PIPE-02
 - **W2** — T-BUG-EXIT, T-FLOW-01, T-REF-EXIT, T-VAL-01 ✓, T-PIPE-03, T-CLAIM-01
 - **W3** — T-FLOW-02, T-BLT-04, T-VAL-02, T-CHK-01, T-SRC-02
@@ -189,7 +191,7 @@ T-VAL-02 → T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → 
 | [T-BUG-01](epics/BUG/tasks/T-BUG-01-runts-total-outcome.md) | `runTs` always resolves: a post-state value outside the model no longer crashes `ts-lean analyze` | `done` | claude-impl-bug01 | S | soundness | W0 | — | D-01, D-06, D-10 | B1 | — |
 | [T-BUG-02](epics/BUG/tasks/T-BUG-02-analyze-type-valid.md) | `ts-lean analyze` extracts type-valid input only (ADR-EL-006) and derives the project root like every other command | `done` | claude-impl-bug02 | S | soundness | W0 | — | D-01, D-07, D-10 | B2, C07.9 | — |
 | [T-BUG-03](epics/BUG/tasks/T-BUG-03-canonical-sentinel-strings.md) | Canonical tsl-value/0: strings spelled NaN, +Inf or -Inf encode as {utf16} in TS and Lean and round-trip | `done` | claude-impl-bug03 | S | soundness | W1 | T-BUG-02 | D-01, D-04, D-10 | B3, C04.1 | T-P4-12 |
-| [T-BUG-04](epics/BUG/tasks/T-BUG-04-id-keyed-use-closure.md) | Callee and use closures keyed by declaration id: a local lambda named like a module declaration no longer changes its caller's error type or refusal | `claimed` | claude-impl-bug04 | S | soundness | W0 | T-P2-55 | D-01, D-05, D-10 | B4 | — |
+| [T-BUG-04](epics/BUG/tasks/T-BUG-04-id-keyed-use-closure.md) | Callee and use closures keyed by declaration id: a local lambda named like a module declaration no longer changes its caller's error type or refusal | `done` | claude-impl-bug04 | S | soundness | W0 | T-P2-55 | D-01, D-05, D-10 | B4 | — |
 | [T-BUG-05](epics/BUG/tasks/T-BUG-05-reflective-reads-and-realm-refusals.md) | Reflective reads on non-exact values are refused (TSL-E305) and realm operations and accessor/valueOf data types fire TSL-E310, keyed by origin | `done` | claude-impl-bug05 | M | soundness | W0 | — | D-01, D-03, D-10, D-11 | C03.9, C03.10 | T-P3-12 |
 | [T-BUG-06](epics/BUG/tasks/T-BUG-06-externals-register-complete.md) | The externals register lists every opaque call the lowering emits | `done` | claude-impl-bug06 | S | soundness | W1 | T-BUG-05, T-P2-56 | D-01, D-03, D-10, D-11 | C03.12 | — |
 | [T-BUG-EXIT](epics/BUG/tasks/T-BUG-EXIT-bug-exit.md) | Close BUG: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W2 | T-BUG-01, T-BUG-02, T-BUG-03, T-BUG-04, T-BUG-05, T-BUG-06 | D-01, D-10 | — | — |
