@@ -3,9 +3,9 @@ id: T-OUT-01
 title: "translate(): one interface returning per-declaration outcomes; DeclarationScope replaces EmitContext"
 phase: OUT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-out01
+claimed_at: 2026-10-04T15:18:07Z
 size: L
 priority: normal
 depends_on: [T-NAME-01, T-FLOW-01, T-P2-55, T-P2-56, T-FLOW-04]
