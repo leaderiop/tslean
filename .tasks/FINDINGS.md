@@ -12,6 +12,8 @@
 |---|---|---|---|
 | T1 | The `.tasks` root is validated by a stand-alone script outside `pnpm check`; `.plan` agents cannot see `.tasks` claims, and no `.plan` task can depend on a `.tasks` task (cross-root edges are illegal in `check-plan.mjs`). | D-01 §2; `scripts/check-plan.mjs:68` loads `.plan/phases` only | TRK |
 | T2 | Phase exits would accept ADRs (EL-012, EL-014, EL-015) while the code violates them; nothing orders those exits after the epics that restore compliance. | D-01 §3 "Phase-exit edges" | TRK |
+| T3 | `pnpm check` cannot run to the end: 3 tests of `tests/differential/evaluate-decision.differential.test.ts` fail on `main` (the sibling `../qadi` resolves `effect@4.0.0`, this repo `rc.117`), and `run-check` exits at the vitest step, so check-steps 49–82 never run. 23 of 23 reviews read ran them by hand; PROTOCOL §7 and §9.4 are waived silently. The owner decided not to touch `../qadi`. | `scripts/run-check.mjs:224`; PERF-process §0.2 | TRK |
+| T4 | `pnpm check` is slow and oversubscribes the machine: vitest is more than 80% of the chain (952 s serial, `fileParallelism: false`), with duplicated gates (`verify --gate` twice, `TsLean` audited twice), fixed 20 s oracle waits, sequential 5 s kill-timeouts, no load cap, and vitest temp dirs left in the shared temp dir (31 GB once, one ENOSPC). | `vitest.config.ts:11`; `packages/cli/test/verify.test.ts:66-76`; `packages/translate/test/oracle.test.ts:322,366,451`; `scripts/gen-loop-examples.mjs:154-190`; PERF-vitest, PERF-steps | TRK |
 
 ## Confirmed bugs
 

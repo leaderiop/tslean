@@ -2,7 +2,7 @@
 
 **Goal.** Fold the `.tasks` root into `scripts/check-plan.mjs` and `pnpm check`: one loader, one dependency graph across both roots, one CCR counter, and two rendered trackers. Order the `.plan` phase exits after the epics that bring the code into line with their ADRs. Close the programme with a re-run of the architecture review, and a code-level proof that every finding is closed.
 
-**Decisions:** D-01 (federation, rules V1–V10, the tracker sections, phase-exit edges, epic and programme exits); D-10 §2/§10 (append-only paths); D-11 (regenerated artifacts); D-12 (H-13 resolved, rejected; T-TRK-01 no longer writes a gate row).
+**Decisions:** D-01 (federation, rules V1–V10, the tracker sections, phase-exit edges, epic and programme exits); D-10 §2/§10 (append-only paths); D-11 (regenerated artifacts); D-12 (H-13 resolved, rejected; T-TRK-01 no longer writes a gate row). T-TRK-02 also cites D-11 (it keeps the digest gate in `verify.test.ts`).
 
 ## Findings
 
@@ -10,6 +10,8 @@
 |---|---|---|
 | T1 | `.tasks` is validated outside `pnpm check`: `.plan` agents cannot see `.tasks` claims, and cross-root edges are illegal | T-TRK-01 |
 | T2 | `.plan` phase exits would accept ADR-EL-012/014/015 while the code violates them | T-TRK-01 |
+| T3 | `pnpm check` cannot run to the end: 3 known environment failures abort it before check-steps 49–82 | T-TRK-02 |
+| T4 | `pnpm check` is slow (vitest serial, duplicated gates, fixed waits) and has no load cap or temp cleanup | T-TRK-02 |
 
 T-TRK-EXIT closes no finding itself. It proves all of them closed (V5: its dependency closure contains every finding-closing task).
 
@@ -26,6 +28,7 @@ flowchart LR
   R01[T-RUN-01] --> P53c
   T01 --> BLT09[T-BLT-09]
   T01 --> TX[T-TRK-EXIT]
+  P06[T-PIPE-06] --> T02[T-TRK-02<br/>faster, runnable pnpm check] --> TX
   BUGX[T-BUG-EXIT] & FX & REFX[T-REF-EXIT] & BLTX[T-BLT-EXIT] & VX & NX[T-NAME-EXIT] & RX & PX[T-PIPE-EXIT] & CX & CHKX[T-CHK-EXIT] & OX[T-OUT-EXIT] & SX[T-SRC-EXIT] --> TX
 ```
 
@@ -35,7 +38,8 @@ flowchart LR
 
 - **T-TRK-01** is wave 0. It touches only plan tooling and `.plan` process files, and overlaps no other `.tasks` task except T-BLT-09, which waits for it because both edit `.plan/PROTOCOL.md` (D-10 §7).
 - **Before T-TRK-01 merges,** tracking runs through `node .tasks/tracker.mjs` (outside `pnpm check`). **After it merges,** tracking is `node scripts/check-plan.mjs [--write] [--check-trackers]`, gated by check step 10.
-- **T-TRK-EXIT is the last task of the programme.** It depends on T-TRK-01 and on all twelve epic exits.
+- **T-TRK-02** (faster, runnable `pnpm check`) is filed after the first wave and is implemented after it. Its only dependency is T-PIPE-06, whose closure holds every open task that touches `verify.test.ts`, `oracle.test.ts` or `gen-loop-examples.mjs` (V8). It touches no file of T-TRK-01 (`check-plan.mjs`, `.plan/PROTOCOL.md`, `.tasks/README.md`), so it does not wait for it. Nothing else waits for it.
+- **T-TRK-EXIT is the last task of the programme.** It depends on T-TRK-01, T-TRK-02 and on all twelve epic exits.
 
 ## Expected CCRs
 
