@@ -28,11 +28,11 @@
  * tested. */
 import type { Diagnostic, LibModelId, SourceSpan, TsirExpr, TsirField, TsirType, TypeId } from "@ts-lean/tsir"
 import { SymbolFlags, SyntaxKind, TypeFlags } from "../tsapi.ts"
-import type { Checker, Node, SourceFile } from "../tsapi.ts"
+import { rawChecker } from "../tsapi.ts"
+import type { Checker, CheckerAdapter, Node, SourceFile } from "../tsapi.ts"
 import { refuse, type DiagnosticCode } from "../diagnostics.ts"
-import { unalias } from "../origin.ts"
 import { spanOf } from "../span.ts"
-import { declIdFor, mapType, typeArgumentsOf, type CheckerType, type TypeMapContext } from "../types.ts"
+import { adapterOf, declIdFor, mapType, typeArgumentsOf, type CheckerType, type TypeMapContext } from "../types.ts"
 import type { LowerContext } from "../lower/context.ts"
 import { localOf, refuseExpr, valueDeclId } from "../lower/context.ts"
 import { lowerExpr, type Lowered } from "../lower/expr.ts"
@@ -96,13 +96,13 @@ function effectNameOfSymbol(symbol: { readonly name: string; readonly declaratio
  * access) refers to, through import aliases. The NAME is the export's (the
  * symbol before unaliasing): `Effect.catch` is declared `catch_` and exported
  * `as catch`, `Effect.void` likewise (§1: origin plus EXPORT name). */
-function effectNameAt(checker: Checker, node: Node): EffectName | undefined {
+function effectNameAt(adapter: CheckerAdapter, node: Node): EffectName | undefined {
   const target = node.kind === SyntaxKind.PropertyAccessExpression ? (node as unknown as { name: Node }).name : node
-  const symbol = checker.getSymbolAtLocation(target)
+  const symbol = adapter.symbolAt(target)
   if (symbol === undefined) return undefined
-  const declared = effectNameOfSymbol(unalias(checker, symbol) as never)
+  const declared = effectNameOfSymbol(adapter.canonicalSymbol(symbol) as never)
   if (declared === undefined) return undefined
-  return symbol.name.startsWith("__") ? declared : { module: declared.module, name: symbol.name }
+  return adapter.symbolName(symbol).startsWith("__") ? declared : { module: declared.module, name: adapter.symbolName(symbol) }
 }
 
 interface TypeView {
@@ -212,7 +212,8 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
 }
 
 /** The project's `Context.Service` ports, collected once per checker session. */
-export function serviceTable(checker: Checker, sourceFiles: readonly SourceFile[]): ServiceTable {
+export function serviceTable(adapter: CheckerAdapter, sourceFiles: readonly SourceFile[]): ServiceTable {
+  const checker = rawChecker(adapter)
   const cached = tables.get(checker)
   if (cached !== undefined) return cached
   const ports: ServicePort[] = []
@@ -222,11 +223,11 @@ export function serviceTable(checker: Checker, sourceFiles: readonly SourceFile[
       if (statement.kind === SyntaxKind.VariableStatement) {
         const list = n(statement)["declarationList"] as { declarations?: readonly Node[] } | undefined
         for (const declaration of list?.declarations ?? []) {
-          const port = constFormPort(checker, file, declaration)
+          const port = constFormPort(adapter, file, declaration)
           if (port !== undefined) ports.push(port)
         }
       } else if (statement.kind === SyntaxKind.ClassDeclaration) {
-        const port = classFormPort(checker, file, statement)
+        const port = classFormPort(adapter, file, statement)
         if (port !== undefined) ports.push(port)
       }
     }
@@ -247,12 +248,13 @@ export function serviceTable(checker: Checker, sourceFiles: readonly SourceFile[
 }
 
 /** `const Tag = Context.Service<Identifier, Shape = Identifier>("key")`. */
-function constFormPort(checker: Checker, file: SourceFile, declaration: Node): ServicePort | undefined {
+function constFormPort(adapter: CheckerAdapter, file: SourceFile, declaration: Node): ServicePort | undefined {
+  const checker = rawChecker(adapter)
   const init = n(declaration)["initializer"] as Node | undefined
   if (init === undefined || init.kind !== SyntaxKind.CallExpression) return undefined
   const call = n(init)
   const callee = call["expression"] as Node
-  const name = effectNameAt(checker, callee)
+  const name = effectNameAt(adapter, callee)
   if (name?.module !== "context" || name.name !== "Service") return undefined
   const args = (call["arguments"] as readonly Node[] | undefined) ?? []
   const key = stringLiteral(args[0])
@@ -281,14 +283,15 @@ function constFormPort(checker: Checker, file: SourceFile, declaration: Node): S
 
 /** `class Tag extends Context.Service<Tag, Shape>()("key") { static readonly
  * op = (…) => Tag.use(…) }`. */
-function classFormPort(checker: Checker, file: SourceFile, declaration: Node): ServicePort | undefined {
+function classFormPort(adapter: CheckerAdapter, file: SourceFile, declaration: Node): ServicePort | undefined {
+  const checker = rawChecker(adapter)
   const heritage = heritageExpression(declaration)
   if (heritage === undefined || heritage.expression.kind !== SyntaxKind.CallExpression) return undefined
   const outer = n(heritage.expression)
   const inner = outer["expression"] as Node
   if (inner.kind !== SyntaxKind.CallExpression) return undefined
   const innerCall = n(inner)
-  const name = effectNameAt(checker, innerCall["expression"] as Node)
+  const name = effectNameAt(adapter, innerCall["expression"] as Node)
   if (name?.module !== "context" || name.name !== "Service") return undefined
   const typeArgs = (innerCall["typeArguments"] as readonly Node[] | undefined) ?? []
   const key = stringLiteral(((outer["arguments"] as readonly Node[] | undefined) ?? [])[0])
@@ -344,11 +347,11 @@ function heritageExpression(declaration: Node): { readonly expression: Node; rea
 
 /** The port a tag reference names (an identifier bound to a const-form tag or
  * naming a class-form tag), or undefined. */
-export function portOfTagReference(checker: Checker, table: ServiceTable, node: Node): ServicePort | undefined {
+export function portOfTagReference(adapter: CheckerAdapter, table: ServiceTable, node: Node): ServicePort | undefined {
   if (table.ports.length === 0 || node.kind !== SyntaxKind.Identifier) return undefined
-  const symbol = checker.getSymbolAtLocation(node)
+  const symbol = adapter.symbolAt(node)
   if (symbol === undefined) return undefined
-  return table.byTagSymbol.get(unalias(checker, symbol).id)
+  return table.byTagSymbol.get(adapter.symbolId(adapter.canonicalSymbol(symbol)))
 }
 
 // --- tagged data classes (EL-COMP-011 §6) -----------------------------------
@@ -366,16 +369,17 @@ export interface DataClass {
 const dataClasses = new WeakMap<Node, DataClass | null>()
 
 /** A class declaration extending one of the tagged data constructors. */
-export function dataClassOf(checker: Checker, declaration: Node): DataClass | undefined {
+export function dataClassOf(adapter: CheckerAdapter, declaration: Node): DataClass | undefined {
   if (declaration.kind !== SyntaxKind.ClassDeclaration) return undefined
   const cached = dataClasses.get(declaration)
   if (cached !== undefined) return cached ?? undefined
-  const found = computeDataClass(checker, declaration)
+  const found = computeDataClass(adapter, declaration)
   dataClasses.set(declaration, found ?? null)
   return found
 }
 
-function computeDataClass(checker: Checker, declaration: Node): DataClass | undefined {
+function computeDataClass(adapter: CheckerAdapter, declaration: Node): DataClass | undefined {
+  const checker = rawChecker(adapter)
   const heritage = heritageExpression(declaration)
   if (heritage === undefined) return undefined
   const hasMembers = ((n(declaration)["members"] as readonly Node[] | undefined) ?? []).length > 0
@@ -392,7 +396,7 @@ function computeDataClass(checker: Checker, declaration: Node): DataClass | unde
     const args = (call["arguments"] as readonly Node[] | undefined) ?? []
     if (callee.kind === SyntaxKind.CallExpression) {
       // Schema.TaggedError<Self>()("Tag", { fields })
-      const name = effectNameAt(checker, n(callee)["expression"] as Node)
+      const name = effectNameAt(adapter, n(callee)["expression"] as Node)
       if (name?.module !== "schema" || name.name !== "TaggedError") return undefined
       const tag = stringLiteral(args[0])
       const object = args[1]
@@ -406,14 +410,14 @@ function computeDataClass(checker: Checker, declaration: Node): DataClass | unde
       }
       return { kind: "Schema.TaggedError", tag, fields: new Set(names), hasMembers }
     }
-    const name = effectNameAt(checker, callee)
+    const name = effectNameAt(adapter, callee)
     if (name?.module !== "data" || (name.name !== "TaggedError" && name.name !== "TaggedClass")) return undefined
     const tag = stringLiteral(args[0])
     const props = propsOf(heritage.typeArguments[0])
     if (tag === undefined || props === undefined || heritage.typeArguments.length > 1) return undefined
     return { kind: name.name === "TaggedError" ? "Data.TaggedError" : "Data.TaggedClass", tag, fields: new Set(["_tag", ...props]), hasMembers }
   }
-  const name = effectNameAt(checker, expression)
+  const name = effectNameAt(adapter, expression)
   if (name?.module !== "data" || name.name !== "Class" || heritage.typeArguments.length > 1) return undefined
   const props = propsOf(heritage.typeArguments[0])
   return props === undefined ? undefined : { kind: "Data.Class", tag: undefined, fields: new Set(props), hasMembers }
@@ -435,11 +439,11 @@ export function registerDataClassRecord(ctx: TypeMapContext, id: TypeId, data: D
 }
 
 /** The data class a checker type is an instance of (by its declaration). */
-export function dataClassOfType(checker: Checker, type: CheckerType): DataClass | undefined {
+export function dataClassOfType(adapter: CheckerAdapter, type: CheckerType): DataClass | undefined {
   const symbol = view(type).getSymbol?.() as unknown as { flags?: number; valueDeclaration?: { resolve?: () => Node | undefined }; declarations?: readonly { resolve?: () => Node | undefined }[] } | undefined
   if (symbol === undefined || ((symbol.flags ?? 0) & SymbolFlags.Class) === 0) return undefined
   const declaration = (symbol.valueDeclaration ?? symbol.declarations?.[0])?.resolve?.()
-  return declaration === undefined ? undefined : dataClassOf(checker, declaration)
+  return declaration === undefined ? undefined : dataClassOf(adapter, declaration)
 }
 
 // --- type mapping (EL-COMP-011 §2, §4, §10) ---------------------------------
@@ -487,7 +491,7 @@ export function servicesRecord(ctx: TypeMapContext, ports: readonly ServicePort[
  * otherwise every member of the union must be a recognized port. */
 function mapRequirements(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number): TsirType | Diagnostic {
   if (isNever(type)) return NEVER
-  const table = serviceTable(ctx.checker, ctx.sourceFiles)
+  const table = serviceTable(adapterOf(ctx), ctx.sourceFiles)
   const parts = view(type).isUnionType() ? view(type).getTypes() : [type]
   const ports: ServicePort[] = []
   for (const part of parts) {
@@ -538,7 +542,7 @@ export function mapEffectType(ctx: TypeMapContext, type: CheckerType, at: Node, 
   if (name === undefined) {
     // A class-form service tag used as a value TYPE (its instance type).
     if (identity !== undefined) {
-      const table = serviceTable(ctx.checker, ctx.sourceFiles)
+      const table = serviceTable(adapterOf(ctx), ctx.sourceFiles)
       if (table.ports.length > 0 && (table.byIdentity.get(identity) ?? []).some((p) => p.form === "class")) {
         return typeRefusal(ctx, "TSL-E403", at, `the service class ${ctx.checker.typeToString(type)} is a port, not a value type`)
       }
@@ -743,8 +747,8 @@ function portRead(ctx: LowerContext, port: ServicePort, at: Node): Lowered {
 /** A reference to a service tag: legal only as the operand of `yield*` (a port
  * read). Undefined when the identifier is not a tag. */
 export function lowerTagReference(ctx: LowerContext, node: Node): Lowered | undefined {
-  const table = serviceTable(ctx.checker, ctx.sourceFiles)
-  const port = portOfTagReference(ctx.checker, table, node)
+  const table = serviceTable(ctx.adapter, ctx.sourceFiles)
+  const port = portOfTagReference(ctx.adapter, table, node)
   if (port === undefined) return undefined
   const parent = node.parent as Node | undefined
   if (parent !== undefined && parent.kind === SyntaxKind.YieldExpression && n(parent)["asteriskToken"] !== undefined) {
@@ -763,16 +767,16 @@ export function lowerEffectCall(ctx: LowerContext, node: Node): Lowered | undefi
   const call = n(node)
   const callee = call["expression"] as Node
   const args = (call["arguments"] as readonly Node[] | undefined) ?? []
-  const table = serviceTable(ctx.checker, ctx.sourceFiles)
+  const table = serviceTable(ctx.adapter, ctx.sourceFiles)
   if (callee.kind === SyntaxKind.PropertyAccessExpression && table.ports.length > 0) {
     const receiver = n(callee)["expression"] as Node
     const member = textOf(n(callee)["name"] as Node) ?? ""
-    const port = portOfTagReference(ctx.checker, table, receiver)
+    const port = portOfTagReference(ctx.adapter, table, receiver)
     if (port !== undefined) return lowerTagMember(ctx, node, callee, port, member, args)
     const operation = lowerPortOperation(ctx, node, callee, receiver, args, table)
     if (operation !== undefined) return operation
   }
-  const name = effectNameAt(ctx.checker, callee)
+  const name = effectNameAt(ctx.adapter, callee)
   if (name === undefined || name.module === "schema") return undefined
   // `pipe` and the other members every Effect value inherits: on a Schema
   // value they are §6's (the type mapper's and its refusals), not the
@@ -1008,11 +1012,11 @@ export function refuseEffectMember(ctx: LowerContext, node: Node): Diagnostic | 
   const receiver = n(node)["expression"] as Node
   const member = textOf(n(node)["name"] as Node) ?? ""
   if (receiver.kind === SyntaxKind.Identifier && localOf(ctx, receiver) === undefined) {
-    const table = serviceTable(ctx.checker, ctx.sourceFiles)
-    if (portOfTagReference(ctx.checker, table, receiver) !== undefined) {
+    const table = serviceTable(ctx.adapter, ctx.sourceFiles)
+    if (portOfTagReference(ctx.adapter, table, receiver) !== undefined) {
       return refuseExpr(ctx, "TSL-E403", node, `the member ${member} of a service tag is read as a value`)
     }
-    const name = effectNameAt(ctx.checker, node)
+    const name = effectNameAt(ctx.adapter, node)
     if (name !== undefined && name.module !== "schema") {
       return refuseExpr(ctx, "TSL-E401", node, `the Effect value ${effectLabel(name)} is not a row of EL-COMP-011 §4`)
     }

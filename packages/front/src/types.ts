@@ -4,6 +4,7 @@ import { declEdges, declarationGroups } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type {
   Checker,
+  CheckerAdapter,
   IntersectionTypeNode,
   ClassDeclaration,
   EnumDeclaration,
@@ -17,7 +18,7 @@ import type {
   UnionTypeNode,
 } from "./tsapi.ts"
 import type { TypeNode } from "./tsapi.ts"
-import { SymbolFlags, SyntaxKind, TypeFlags } from "./tsapi.ts"
+import { SymbolFlags, SyntaxKind, TypeFlags, checkerAdapter } from "./tsapi.ts"
 import { cookQuotedLiteral, exactLiteralText } from "./lower/literal-text.ts"
 import { dataClassOf, dataClassOfType, mapEffectType, registerDataClassRecord, serviceTable } from "./adapters/effect.ts"
 import { isEsLibraryPath } from "./origin.ts"
@@ -32,6 +33,8 @@ export type CheckerType = Parameters<Checker["isArrayType"]>[0]
  * files (named declarations of imported files are collected too). */
 export interface TypeMapContext {
   readonly checker: Checker
+  /** The checker adapter, when the constructing site has one (T-CHK-01, transitional: `adapterOf` falls back to wrapping `checker`; T-CHK-02 makes it required). */
+  readonly adapter?: CheckerAdapter | undefined
   readonly sourceFile: SourceFile
   readonly sourceFiles: readonly SourceFile[]
   readonly repoRoot: string
@@ -67,6 +70,11 @@ export interface TypeMapContext {
    * classes, non-string enums, positivity, unresolvable aliases. */
   readonly diagnostics: Diagnostic[]
   readonly maxDepth?: number
+}
+
+/** TRANSITIONAL (T-CHK-01 → T-CHK-02): the context's adapter, else the memoised adapter over its raw checker. */
+export function adapterOf(ctx: TypeMapContext): CheckerAdapter {
+  return ctx.adapter ?? checkerAdapter(ctx.checker)
 }
 
 const TYPE_CODES = {
@@ -1149,7 +1157,7 @@ function mapDiscriminatedUnion(
       if (fields.length === 0) {
         // A tagged data class member contributes its declared data fields
         // only (EL-COMP-011 §6; the Error/Pipeable members are not data).
-        const data = dataClassOfType(ctx.checker, member)
+        const data = dataClassOfType(adapterOf(ctx), member)
         for (const prop of checkerProps) {
           if (prop.name === tagField) continue
           if (data !== undefined && !data.fields.has(prop.name)) continue
@@ -1397,7 +1405,7 @@ function mapObject(
   // An imported tagged data class instance (EL-COMP-011 §6, T-P5-02): only its
   // declared data fields are the record (its own module registered the class
   // by name; here it maps like the equivalent anonymous record).
-  const dataClass = dataClassOfType(ctx.checker, type)
+  const dataClass = dataClassOfType(adapterOf(ctx), type)
   if (dataClass !== undefined) {
     properties = properties.filter((p) => dataClass.fields.has(p.name))
     indexInfos = []
@@ -1693,7 +1701,7 @@ export function collectTypeDecls(
     // `Schema.TaggedError`; EL-COMP-011 §6) is the record of its declared data
     // fields, registered like an interface (T-P5-02).
     if (entry.kind === SyntaxKind.ClassDeclaration) {
-      const data = dataClassOf(ctx.checker, entry.declaration)
+      const data = dataClassOf(adapterOf(ctx), entry.declaration)
       if (data !== undefined && !data.hasMembers) ctx.ids.set(entry.name, entry.id)
     }
   }
@@ -1753,10 +1761,10 @@ export function collectTypeDecls(
   // Pass 4 — classes are refused outright (v0 subset), except the Effect
   // adapter's: tagged data classes (records, pass 5) and service classes
   // (ports, not value types; EL-COMP-011 §5/§6, T-P5-02).
-  const services = serviceTable(ctx.checker, ctx.sourceFiles)
+  const services = serviceTable(adapterOf(ctx), ctx.sourceFiles)
   for (const entry of gathered) {
     if (entry.kind === SyntaxKind.ClassDeclaration) {
-      if (dataClassOf(ctx.checker, entry.declaration) !== undefined || services.byDeclaration.has(entry.declaration)) continue
+      if (dataClassOf(adapterOf(ctx), entry.declaration) !== undefined || services.byDeclaration.has(entry.declaration)) continue
       ctx.diagnostics.push(
         typeDiagnostic(ctx, "TSL-E107", entry.declaration, `class ${entry.name} (classes are outside v0 records)`),
       )
@@ -1770,7 +1778,7 @@ export function collectTypeDecls(
   const refused = new Map<TypeId, Diagnostic>()
   const interfaces: Gathered[] = []
   for (const entry of gathered) {
-    const data = entry.kind === SyntaxKind.ClassDeclaration ? dataClassOf(ctx.checker, entry.declaration) : undefined
+    const data = entry.kind === SyntaxKind.ClassDeclaration ? dataClassOf(adapterOf(ctx), entry.declaration) : undefined
     if (entry.kind !== SyntaxKind.InterfaceDeclaration && (data === undefined || data.hasMembers)) continue
     if (isGenericDeclaration(entry.declaration)) continue
     if (ctx.aliases.has(entry.name)) continue

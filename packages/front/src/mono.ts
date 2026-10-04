@@ -1,6 +1,7 @@
 import type { TsirType, DeclId } from "@ts-lean/tsir"
 import type { DiagnosticCode } from "./diagnostics.ts"
-import type { Checker, Node, SourceFile } from "./tsapi.ts"
+import { rawChecker } from "./tsapi.ts"
+import type { Checker, CheckerAdapter, Node, SourceFile } from "./tsapi.ts"
 import type { CheckerType } from "./types.ts"
 import { exactPropertyName } from "./types.ts"
 import { SymbolFlags, SyntaxKind, TypeFlags } from "./tsapi.ts"
@@ -69,7 +70,7 @@ export interface MonoPlan {
 }
 
 export interface PlanMonomorphizationInputs {
-  readonly checker: Checker
+  readonly adapter: CheckerAdapter
   readonly sourceFiles: readonly SourceFile[]
   readonly cap: number
   /** Map a checker type to its TsirType (returns null when unresolvable —
@@ -413,7 +414,9 @@ export function planMonomorphizationSafe(inputs: PlanMonomorphizationInputs): Mo
 
 /** Plan the monomorphic instances for a whole project. */
 export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPlan {
-  const { checker, sourceFiles, cap, mapArg, relOf } = inputs
+  const { adapter, sourceFiles, cap, mapArg, relOf } = inputs
+  // TRANSITIONAL bridge (until T-CHK-05): the planner's internals still speak the raw checker.
+  const checker = rawChecker(adapter)
   const generics = collectGenerics(checker, sourceFiles, relOf)
   const genericsByNode = genericByNodeOf(generics)
 

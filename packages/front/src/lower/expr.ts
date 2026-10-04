@@ -14,7 +14,7 @@ import type {
 } from "@ts-lean/tsir"
 import { SymbolFlags, SyntaxKind, TypeFlags } from "../tsapi.ts"
 import type { Node, SourceFile } from "../tsapi.ts"
-import { isEsGlobalAt, resolveOrigin, unalias } from "../origin.ts"
+import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
 import { exactStringLiteralOf, mapType, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { assignedIdentifiers, lateCapturedWrite, type BindingRef } from "../ownership/captures.ts"
@@ -248,7 +248,7 @@ function libConstOf(ctx: LowerContext, qualified: string, node: Node): string | 
     if (root.kind !== SyntaxKind.PropertyAccessExpression || expression === undefined) break
     root = expression
   }
-  return isEsGlobalAt(ctx.checker, root) ? model : undefined
+  return isEsGlobalAt(ctx.adapter, root) ? model : undefined
 }
 
 /** Why a reference resolves to nothing the program holds: an ambient value
@@ -257,7 +257,7 @@ function libConstOf(ctx: LowerContext, qualified: string, node: Node): string | 
  * another `case`, or in its own initializer), or none of these. */
 function unresolvedDetail(ctx: LowerContext, node: Node, shorthand: Node | undefined, what: string): string {
   const at = shorthand === undefined ? ctx.checker.getSymbolAtLocation(node) : ctx.checker.getShorthandAssignmentValueSymbol(shorthand)
-  const symbol = at === undefined ? undefined : unalias(ctx.checker, at)
+  const symbol = at === undefined ? undefined : ctx.adapter.canonicalSymbol(at)
   const declarations = symbol?.declarations ?? []
   if (declarations.length > 0 && declarations.every((d) => d.path.endsWith(".d.ts"))) {
     return `${what} names an ambient declaration (a .d.ts value the host provides): its value is not in the program`
@@ -384,7 +384,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   const callee = view.expression
   // The library's own `Array`/`Object`, by symbol: a local or an import of
   // that name is an ordinary value, and its member an ordinary call (T-P0-54).
-  const globalRoot = callee.kind === SyntaxKind.PropertyAccessExpression && isEsGlobalAt(ctx.checker, (callee as unknown as { expression: Node }).expression)
+  const globalRoot = callee.kind === SyntaxKind.PropertyAccessExpression && isEsGlobalAt(ctx.adapter, (callee as unknown as { expression: Node }).expression)
   if (globalRoot) {
     const qualified = qualifiedText(callee)
     if (qualified === "Array.isArray") {
@@ -411,7 +411,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   const adapted = lowerEffectCall(ctx, node)
   if (adapted !== undefined) return isDiagnostic(adapted) ? adapted : (libraryCallFlowRefusal(ctx, node, qualifiedText(callee) ?? "an adapter call") ?? adapted)
 
-  const origin = resolveOrigin(ctx.checker, ctx.program, callee)
+  const origin = resolveOrigin(ctx.adapter, ctx.program, callee)
 
   // Realm operations refuse before anything else touches the call (T-BUG-05,
   // T-P3-12, spec 007 §10): TSL-E310 wins over whatever later refusal would
@@ -425,7 +425,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     const realmMessage = realmOperationRefusal(origin.name)
     if (realmMessage !== undefined) return refuseExpr(ctx, "TSL-E310", node, realmMessage)
   }
-  if (node.kind === SyntaxKind.NewExpression && qualifiedText(callee) === "Proxy" && isEsGlobalAt(ctx.checker, callee)) {
+  if (node.kind === SyntaxKind.NewExpression && qualifiedText(callee) === "Proxy" && isEsGlobalAt(ctx.adapter, callee)) {
     const realmMessage = realmOperationRefusal("es/Proxy#constructor")
     if (realmMessage !== undefined) return refuseExpr(ctx, "TSL-E310", node, realmMessage)
   }
@@ -462,7 +462,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
 
   if (node.kind === SyntaxKind.NewExpression) {
     const target = qualifiedText(callee)
-    if ((target === "Map" || target === "Set") && isEsGlobalAt(ctx.checker, callee)) {
+    if ((target === "Map" || target === "Set") && isEsGlobalAt(ctx.adapter, callee)) {
       const type = typeAt(ctx, node)
       return {
         k: "libCall",
@@ -1427,7 +1427,7 @@ function sourceFileOf(node: Node): SourceFile | undefined {
  * in the program: `undefined` for an ambient one (a `.d.ts` file, or under a
  * `declare` modifier) — the host provides its value, the program does not. */
 function valueDeclarationOf(ctx: LowerContext, initial: CheckerSymbol): Node | undefined {
-  const symbol = unalias(ctx.checker, initial)
+  const symbol = ctx.adapter.canonicalSymbol(initial)
   const handle = symbol.valueDeclaration
   if (handle === undefined || handle.path.endsWith(".d.ts")) return undefined
   const declaration = handle.resolve()
@@ -1729,7 +1729,7 @@ function consumedInPlace(ctx: LowerContext, node: Node): boolean {
   const call = parent as unknown as { expression: Node; arguments: readonly Node[] }
   if (call.expression === child) return true
   if (!call.arguments.includes(child)) return false
-  const origin = resolveOrigin(ctx.checker, ctx.program, call.expression)
+  const origin = resolveOrigin(ctx.adapter, ctx.program, call.expression)
   return origin !== undefined && origin.k === "lib" && origin.name.includes("Array#prototype.")
 }
 
