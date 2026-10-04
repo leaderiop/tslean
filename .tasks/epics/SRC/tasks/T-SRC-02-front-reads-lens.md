@@ -3,9 +3,9 @@ id: T-SRC-02
 title: "Front ownership passes read the declaration lens: one primitive-kind set, one record and field lookup"
 phase: SRC
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-src02
+claimed_at: 2026-10-04T03:46Z
 size: S
 priority: normal
 depends_on: [T-SRC-01, T-FLOW-01]
