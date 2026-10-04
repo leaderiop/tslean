@@ -34,6 +34,7 @@ D-02 **reopens a task-level choice, not an ADR**: T-P3-14 picked a black-box gua
 | C01.7 | `call-flows.ts` rebuilds assignability constructor by constructor; the spec 007 §6 residual is open | T-FLOW-11 |
 | C01.8 | `libraryCallFlowRefusal` is wired by hand at two sites | T-FLOW-08 |
 | C01.9 | Assignment into a record-typed field or index place is unchecked (suspected by D-02) | T-FLOW-04 (red, then green) |
+| C01.10 | The non-null assertion `x!` lowers to a comment, so `a[xs[0]!]` leaves an `Option` in an index position; the unwrap is total (`getDM`, model failure on `none`) | T-FLOW-05 (found by the T-BLT-10 reviewer) |
 | C03.1 (part) | `ELEMENT_CONTAINERS` is one of the built-in fact tables | T-FLOW-11 |
 | C11.1 (part) | `flowExact` keeps its own pass-through list | T-FLOW-10 |
 

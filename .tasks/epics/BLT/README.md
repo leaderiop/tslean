@@ -28,6 +28,8 @@ When BLT is done, adding a built-in means one catalogue row, one `FACADE` entry,
 | C03.12 | The externals register leaves out registered opaque calls | T-BUG-06 (BUG epic) |
 | C03.13 | `.length` under an optional chain (`xs[0]?.length`, `o?.a.length`) bypasses the built-in length rows and emits Lean that does not elaborate (Nat vs JsNum) | T-BLT-10 |
 | C03.14 | Method calls on an optional-chain receiver (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.get(k)`) are refused TSL-E500 by T-BLT-10 as a stop-gap; they must be lowered, preserving short-circuit | T-BLT-12 |
+| C03.15 | **Soundness.** Bracket indexing `xs[-1]` / `o?.a[-1]` is lowered through the `.at()` functions and returns the last element; JavaScript gives `undefined`. The `.at()` call has no row | T-BLT-13 (bracket: `getIndex` / `JsString.get`), T-BLT-14 (the `.at()` row) |
+| C03.16 | `Option (Option T)` from an index into an array of optionals (and element-reader rows) reaches Lean and does not elaborate; flatten or refuse | T-BLT-15 |
 
 ## Decisions
 - **D-03, the catalogue design (Option A′).**
@@ -82,7 +84,20 @@ flowchart TD
   FLOW04[T-FLOW-04 exactness reads sites] --> B10[T-BLT-10 optional-chain length]
   B10 --> EXIT
   OUT01[T-OUT-01 translate outcomes] --> B10
-  B10 --> FLOW05[T-FLOW-05 translator conversion point]
+  B10 --> B13[T-BLT-13 bracket index is not .at ★]
+  B13 --> FLOW05[T-FLOW-05 translator conversion point]
+  B13 --> B14[T-BLT-14 .at row]
+  B07 --> B14
+  B08 --> B14
+  B12 --> B14
+  OUT03 --> B14
+  B14 --> B15
+  B13 --> B15[T-BLT-15 no nested option]
+  B12 --> B15
+  FLOW05 --> B15
+  B13 --> EXIT
+  B14 --> EXIT
+  B15 --> EXIT
   B10 --> B12[T-BLT-12 optional-chain method calls]
   B08 --> B12
   OUT03[T-OUT-03 backward mode] --> B12
@@ -110,6 +125,7 @@ Grey nodes are other epics or `.plan` tasks. Edges into grey nodes show which la
   - the parity test, which each switching task shrinks.
 - **T-BLT-10** (optional-chain `.length`, `translate/src/expr.ts`) sits after FLOW-04 and OUT-01 and before FLOW-05, so it enters the translator column ahead of CHK-06 and BLT-07.
 - **T-BLT-12** (method calls on an optional-chain receiver, filed 2026-10-04 under PROTOCOL §6.5 from the T-BLT-10 implementer's report) replaces the `TSL-E500` refusal T-BLT-10 leaves in `translate/src/expr.ts`. It is not folded into T-BLT-07, whose acceptance is a byte-identical corpus and a behaviour-preserving port; it runs after T-BLT-08, on the merged `FACADE` rows.
+- **T-BLT-13, T-BLT-14, T-BLT-15** (bracket index vs `.at()`, and the nested option; filed 2026-10-04 under PROTOCOL §6.5 from the T-BLT-10 reviewer's report, three pre-existing problems identical on `main`). T-BLT-13 is `critical-path` (a silent wrong answer: `xs[-1]`), so it is ordered right after T-BLT-10 and before T-FLOW-05, ahead of the facade rows: it re-points `emitIndex` from `atIndex`/`atIdx` to the existing `getIndex`/`JsString.get` and needs no catalogue change. T-BLT-14 (the `.at()` call row) needs `FACADE` (T-BLT-07) and the forms (T-BLT-08). T-BLT-15 (flatten `Option (Option T)`) builds on T-BLT-12's chain helper and T-FLOW-05's conversion point. The reviewer's second problem (the non-null assertion `!` leaving an `Option` in an index position, C01.10) is already inside T-FLOW-05's non-null unwrap and is added to its deliverables and acceptance instead of a new task.
 - **Translator column (D-10 §6).** … CHK-06 → **BLT-07** → FLOW-06 → **BLT-08** → OUT-03. BLT-07 and BLT-08 need T-P2-55 merged, and BLT-07 needs T-PS-17 (`smt/src/encode.ts`).
 - **Parity until the end.** T-BLT-01's parity test runs until each table's switch deletes its section; T-BLT-09 deletes the file. Every switch keeps the goldens and corpus byte-identical, and the listed deltas are sound corrections: the C03.4 callbacks, the constructors refused and then modelled, and the reflective additions.
 - **Early start.** T-BLT-01 can start as soon as T-SRC-01 lands (wave 1). It changes no consumer, so it runs in parallel with the FLOW, CHK and SRC front work.

@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: critical-path
-depends_on: [T-FLOW-03, T-FLOW-04, T-OUT-01, T-BLT-10, T-P2-55]
+depends_on: [T-FLOW-03, T-FLOW-04, T-OUT-01, T-BLT-10, T-BLT-13, T-P2-55]
 human_gate: null
 touches:
   - "packages/cli/test/golden/corpus.report.digest.json"
@@ -28,9 +28,9 @@ adrs: []
 evidence: []
 ccr: null
 decision: [D-02, D-10, D-11]
-findings: [C01.1, C01.6]
+findings: [C01.1, C01.6, C01.10]
 fulfils: []
-relates: [T-P2-57]
+relates: [T-P2-57, T-BLT-13, T-BLT-15]
 ---
 
 # T-FLOW-05 — The translator converts or refuses at every flow site through one conversion point
@@ -55,6 +55,7 @@ Wherever no one called it, the translator emits ill-typed Lean, which T-P2-57 re
 "Everything else is left to Lean's own unification" (the `coerceTo` doc comment) is the failure mode. D-02 Decision 6 puts every conversion in one module, applied at every site of the one enumeration, and turns every missing conversion into a located refusal.
 
 ## Findings addressed
+- **C01.10** (new, filed 2026-10-04 under PROTOCOL §6.5 from the T-BLT-10 reviewer's report; pre-existing on `main`): the non-null assertion `x!` lowers to a comment, so `a[xs[0]!]` leaves an `Option` where a `JsNum` index is required and Lean reports a type error. **This gap is covered here, not by a new task:** the non-null unwrap at an `assumeCast` from `Option T` to `T` is already this task's conversion (Decision 6, the `assumeCast` non-null row below), and the leak is exactly the case where the `assumeCast` operand is an `index` read whose Lean value is an `Option` and whose recorded `type` is also an option, so the current `coerceTo(arg, arg.type, expr.type)` sees option-to-non-option only when the types differ and emits the comment alone. The deliverables, probes and acceptance below are extended for it; closed in full by this task.
 - **C01.1** (part): the translator's list (nine call sites) is deleted.
 - **C01.6** (part): the non-library shapes of T-P2-57 (`qTag`, `qNonNull`), plus the whole-local `assign` and `spreadMerge` `props` shapes from the T-P3-11 review, each either convert (and build and agree with Node) or are refused with a located code. The library shapes (`pMapTyped`, `pFnValue`, `qReduce`) are T-FLOW-06's, which fulfils T-P2-57.
 
@@ -105,6 +106,7 @@ Wherever no one called it, the translator emits ill-typed Lean, which T-P2-57 re
   - `fn` → `fn` eta: `fun p₁ … pₙ => do let r ← f (conv p₁) … ; pure (conv r)`, over the number of parameters the **value** declares (never the target's arity);
   - `assumeCast` non-null: `Option T` → `T` as `.getDM (TsLean.failModel TsLean.ModelError.unsupported)`, reusing `NARROW_FAIL`, with the assumption id comment kept;
   - the `keepsOption` `let` (an `index` initializer kept as `Option T`): an explicit identity case (named `declaredIndexKeepsOption`).
+  - **`x!` is total (C01.10).** The behaviour decided for `x!` on `none` is the one already specified: spec 016 lists `NonNullExpression` as `modelled` ("`assumeCast` with a recorded nonNull assumption", TSL-S4), the front records an ASSUMED `nonNull` id (`lowerNonNull`), and the translator's existing narrowing failure is `TsLean.failModel TsLean.ModelError.unsupported` (`NARROW_FAIL`). So `x!` lowers to the value it asserts, and on `none` it fails as a model failure (the ASSUMED fact is violated), never as `undefined` flowing on and never as an `Option` left in a position that needs `T`. No new diagnostic code and no refusal are introduced for the well-typed case. The conversion is chosen from the **Lean** shape of the operand, not the recorded type alone: when the operand's emitted Lean value is an `Option` (including an `index` read, `field` read, `libCall` element reader or optional-chain result) and the `assumeCast` result type is not an option, the unwrap is applied; the `index` operand case (`a[xs[0]!]`, `xs[i]!.f`, `xs[i]! + 1`) must be covered, and so must a `!` on an operand already of the target type (identity: no unwrap, `!` is a comment only). Where the operand's Lean shape cannot be decided from the TSIR type, the declaration is refused `TSL-E5NN` naming the site, never emitted with an `Option` in a `T` position.
 - **`packages/translate/src/expr.ts`:**
   - `emitExpr` becomes a thin wrapper: `const e = emitExprInner(expr, scope); const to = scope.flows.targetOf(expr); return to === undefined ? e : applyConversion(e, conversion(expr.type, to, site, scope))`;
   - `coerceTo` and `coerceValue` are **deleted** (moved into `convert.ts`);
@@ -163,6 +165,10 @@ export function applyConversion(e: Emission, c: Conversion): Emission
    | Probe | Expected |
    |---|---|
    | `qNonNull`: `(r: Rule \| undefined) => r!.condition` | converts (`getDM`); agrees with Node on a defined input |
+   | `idxNonNull`: `(a: number[], xs: number[]) => a[xs[0]!]` (C01.10) | converts (`getDM` unwrap on the index read, so the index is a `JsNum`); agrees with Node where `xs[0]` is defined, and with `xs = []` fails as a model failure in Lean (the ASSUMED nonNull violated), the Node outcome (`a[undefined]` is `undefined`) is recorded as the ASSUMED boundary |
+   | `idxNonNullField`: `(xs: {readonly a: number}[], i: number) => xs[i]!.a` and `xs[i]! + 1` | converts; agrees on in-range `i` |
+   | `idxNonNullChain`: `(o: {readonly a: number[]} \| undefined, xs: number[]) => o?.a[xs[0]!]` | converts or is refused TSL-E5NN; never an `Option` in the index (record the outcome) |
+   | `bangIdentity`: `(x: number) => x!` | identity, no unwrap, only the assumption comment |
    | `qTag` with a non-exact `r` | refused TSL-E305 by exactness (T-FLOW-04) |
    | `qTag` with an exact local `ra` | converts (variant injection with `note := none`); agrees |
    | whole-local `assign`, exact variant | converts |
@@ -197,6 +203,7 @@ export function applyConversion(e: Emission, c: Conversion): Emission
 - [ ] Precondition — `T-FLOW-04` is `done` at claim time (enforced by `depends_on`; the handoff records it)
 - [ ] One conversion point — `rg -n "coerceTo|coerceValue" packages/translate/src` → no match; `rg -n "conversion\(" packages/translate/src` → only `convert.ts` and the single call in `emitExpr`
 - [ ] Catalogue and parity — `pnpm vitest run packages/translate/test/convert.test.ts` → all pass, parity rows included
+- [ ] Non-null assertion (C01.10) — `pnpm vitest run packages/translate/test/flow-conversions.test.ts` includes the four probes above and they pass; the pre-change control (`a[xs[0]!]` fails Lean elaboration with a type mismatch on `Option JsNum`) is recorded in the handoff; `rg -n "assumeCast " lean/TsLeanCorpus` shows no remaining comment-only `assumeCast` whose operand is an `Option`; mutation expectations (recorded KILLED or SURVIVED with a reason for any survivor): (N1) emit the operand unchanged under `assumeCast` (the main behaviour) KILLED by `idxNonNull`; (N2) unwrap when the operand is already `T` (`getDM` on a non-option) KILLED by `bangIdentity` (Lean elaboration); (N3) unwrap only when the recorded types differ (ignore the Lean shape) KILLED by `idxNonNull`; (N4) replace the unwrap's failure by `pure default` KILLED by the `xs = []` row.
 - [ ] Probes — `pnpm vitest run packages/translate/test/flow-conversions.test.ts` → all pass; each probe's actual outcome is listed in the handoff
 - [ ] Guard still green — `pnpm vitest run packages/translate/test/widening-flows.test.ts` → all pass (minus the deleted pin test)
 - [ ] External signatures unchanged — `git diff main -- lean/TsLeanCorpus | rg "FunsExternal_Template"` → no change (opaque sites are never converted; ADR-EL-013)
@@ -221,6 +228,7 @@ export function applyConversion(e: Emission, c: Conversion): Emission
 - Encoding thrown values from value forms (TSL-E509's remaining cases): T-VAL-05.
 - Deleting `widening-flows.test.ts` and adding the source guard: T-FLOW-07.
 - SMT sort checks at sites: T-FLOW-09.
+- The bracket negative-index semantics (T-BLT-13, which must land first) and the `Option (Option T)` from an index into an array of optionals (T-BLT-15, after this task). The `x!` rows here use arrays of non-optionals.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
