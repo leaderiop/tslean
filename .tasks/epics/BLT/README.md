@@ -27,6 +27,7 @@ When BLT is done, adding a built-in means one catalogue row, one `FACADE` entry,
 | C03.11 | `new Set(s)` and `new Set("ab")`, the unfiled siblings of T-P2-59 | T-BLT-08 |
 | C03.12 | The externals register leaves out registered opaque calls | T-BUG-06 (BUG epic) |
 | C03.13 | `.length` under an optional chain (`xs[0]?.length`, `o?.a.length`) bypasses the built-in length rows and emits Lean that does not elaborate (Nat vs JsNum) | T-BLT-10 |
+| C03.14 | Method calls on an optional-chain receiver (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.get(k)`) are refused TSL-E500 by T-BLT-10 as a stop-gap; they must be lowered, preserving short-circuit | T-BLT-12 |
 
 ## Decisions
 - **D-03, the catalogue design (Option A′).**
@@ -82,6 +83,10 @@ flowchart TD
   B10 --> EXIT
   OUT01[T-OUT-01 translate outcomes] --> B10
   B10 --> FLOW05[T-FLOW-05 translator conversion point]
+  B10 --> B12[T-BLT-12 optional-chain method calls]
+  B08 --> B12
+  OUT03[T-OUT-03 backward mode] --> B12
+  B12 --> EXIT
   B01 --> FLOW06
   B05 --> FLOW06
   B01 --> FLOW11[T-FLOW-11 total opaque relation]
@@ -104,6 +109,7 @@ Grey nodes are other epics or `.plan` tasks. Edges into grey nodes show which la
   - the goldens, ordered BUG-05 → BUG-06 → FLOW-04 → **BLT-03 → BLT-05 → BLT-06** → CHK-06 → FLOW-11 → SRC-04;
   - the parity test, which each switching task shrinks.
 - **T-BLT-10** (optional-chain `.length`, `translate/src/expr.ts`) sits after FLOW-04 and OUT-01 and before FLOW-05, so it enters the translator column ahead of CHK-06 and BLT-07.
+- **T-BLT-12** (method calls on an optional-chain receiver, filed 2026-10-04 under PROTOCOL §6.5 from the T-BLT-10 implementer's report) replaces the `TSL-E500` refusal T-BLT-10 leaves in `translate/src/expr.ts`. It is not folded into T-BLT-07, whose acceptance is a byte-identical corpus and a behaviour-preserving port; it runs after T-BLT-08, on the merged `FACADE` rows.
 - **Translator column (D-10 §6).** … CHK-06 → **BLT-07** → FLOW-06 → **BLT-08** → OUT-03. BLT-07 and BLT-08 need T-P2-55 merged, and BLT-07 needs T-PS-17 (`smt/src/encode.ts`).
 - **Parity until the end.** T-BLT-01's parity test runs until each table's switch deletes its section; T-BLT-09 deletes the file. Every switch keeps the goldens and corpus byte-identical, and the listed deltas are sound corrections: the C03.4 callbacks, the constructors refused and then modelled, and the reflective additions.
 - **Early start.** T-BLT-01 can start as soon as T-SRC-01 lands (wave 1). It changes no consumer, so it runs in parallel with the FLOW, CHK and SRC front work.

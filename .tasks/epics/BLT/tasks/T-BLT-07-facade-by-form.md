@@ -186,6 +186,7 @@ export function facadeNames(): readonly string[]     // sorted union of every ro
 - **Shared files.** T-P2-55 must be done, since it owned `translate/src/expr.ts`. `smt/src/encode.ts` is shared with FLOW-09 (before) and RUN-05 (after); keep this task's change to `ROUNDING` and its one use.
 
 ## Out of scope
+- Lowering method calls on an optional-chain receiver (`o?.a.map(f)`; refused TSL-E500 by T-BLT-10 until then): T-BLT-12, which builds on the `FACADE` rows this task creates.
 - New forms and their Lean facade (`JsMap.copy`, `ofEntries` from a TSIR array of tuples, `JsSet.copy`): T-BLT-08.
 - Making `libCall.form` a required TS field and deleting `libCallForm`'s fallback: T-BLT-08.
 - The production `LibraryFlowFacts` and library callback conversions: T-FLOW-06.

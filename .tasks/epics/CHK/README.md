@@ -24,6 +24,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | C09.6 | `collectExternals` never records an external's parameter types (`params` always `[]`); found by T-CHK-01 | T-CHK-08 |
 | C09.7 | `await using` in a function body lowers as `const`; found by T-CHK-01 | T-CHK-09 |
 | C09.8 | `for…of` heads: `var` refused only by accident (TSL-E213), a mutable `let` head extracted; found by T-CHK-09 | T-CHK-10 |
+| C09.9 | **Soundness.** Anonymous object types are keyed by field names only: `{a: number[]}` and `{a: string[]}` in one module share one record, the first wins and the declared Lean parameter type is wrong; found by T-BLT-10 | T-CHK-11 |
 
 ## Tasks
 
@@ -39,6 +40,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | [T-CHK-08](tasks/T-CHK-08-externals-record-parameters.md) | Externals record their checker-resolved parameter types, or the empty `params` are made normative (found by T-CHK-01) | S |
 | [T-CHK-09](tasks/T-CHK-09-refuse-await-using-in-bodies.md) ★ | Refuse `await using` in a function body instead of lowering it as `const` (found by T-CHK-01) | S |
 | [T-CHK-10](tasks/T-CHK-10-for-of-head-binding-kinds.md) | `for…of` heads decode their binding kind: `var` is TSL-E231, a mutable `let` head is proved or refused (found by T-CHK-09) | S |
+| [T-CHK-11](tasks/T-CHK-11-record-identity-by-structure.md) ★ | Record identity keyed by the full structural type (field names, types, `readonly`, optionality): distinct declarations with deterministic names, or a refusal; Node-vs-Lean regression tests (found by T-BLT-10; filed under PROTOCOL §6.5) | M |
 | [T-CHK-EXIT](tasks/T-CHK-EXIT-chk-exit.md) | Exit gate, deletion check, test replacement, glossary | S |
 
 ★ `priority: critical-path` (soundness-bearing).
@@ -88,7 +90,8 @@ flowchart TD
   CHK04 & BLT03[T-BLT-03] --> CHK08[T-CHK-08 externals params]
   CHK01 --> CHK09[T-CHK-09 refuse await using ★]
   CHK09 --> CHK10[T-CHK-10 for-of head binding kinds]
-  CHK01 & CHK02 & CHK03 & CHK04 & CHK05 & CHK06 & CHK07 & CHK08 & CHK09 & CHK10 --> EXIT
+  CHK06 --> CHK11[T-CHK-11 record identity by structure ★]
+  CHK01 & CHK02 & CHK03 & CHK04 & CHK05 & CHK06 & CHK07 & CHK08 & CHK09 & CHK10 & CHK11 --> EXIT
   subgraph ext_out[Other epics waiting on CHK]
     FLOW08[T-FLOW-08 lowerOpaqueCall]
     FLOW11[T-FLOW-11 total opaque relation]
