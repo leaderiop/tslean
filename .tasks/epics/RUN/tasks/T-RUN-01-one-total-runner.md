@@ -3,9 +3,9 @@ id: T-RUN-01
 title: "One total TS runner (openTsRunner): every call resolves to an outcome; runTs and tslToJs are deleted"
 phase: RUN
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-RUN01
+claimed_at: 2026-10-04T17:24Z
 size: L
 priority: critical-path
 depends_on: [T-BUG-01, T-VAL-04, T-OUT-01, T-P4-07, T-PS-17, T-FLOW-09]
