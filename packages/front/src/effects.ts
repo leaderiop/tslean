@@ -1,6 +1,7 @@
-import { isPrimitiveType, exprParts, walkStmts, type DeclId, type LocalId, type Place, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType } from "@ts-lean/tsir"
+import { exprParts, walkStmts, type DeclId, type LocalId, type Place, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt } from "@ts-lean/tsir"
 import { isFreshTemporary } from "./lower/receiver-mutation.ts"
-import { mutatingCallOf, returnsFreshContainer } from "./mutating-members.ts"
+import { mutatingCallOf } from "./mutating-members.ts"
+import { valueRoots, valueShape, type ValueRoots } from "./value-sources.ts"
 
 /** Refine every function's `EffectSummary.throws` to a fixpoint over the
  * module-local call graph (T-P0-10): a function throws if its body throws,
@@ -80,21 +81,21 @@ function walkBody(body: readonly TsirStmt[], state: { hasThrow: boolean; externa
 
 // --- parameter mutation (T-P0-40) --------------------------------------------
 
-/** Where the value of an expression can come from, as local roots: `same` —
- * the value IS the root's value (`b`, `c ? b : d`); `part` — the value is a part
- * reached from the root: a slot of its storage or a value it holds (`b.items`,
- * `b.items[0]`, `w.inner`); `holds` — the value is fresh storage that CONTAINS a
- * reference reached from the root (`{ inner: b }`, `[b]`, `{ ...b }`, a closure
- * capturing `b`). A write into the value's own storage mutates what it is; a
- * write deeper than that can also reach what it holds. */
-interface Flow {
+/** Where the value of an expression can come from, as parameter-analysis roots:
+ * the {@link valueRoots} of `value-sources.ts` projected onto the three classes
+ * this pass distinguishes. `same` — the value IS the root's value (`b`,
+ * `c ? b : d`); `part` — a part reached from the root: a slot of its storage or a
+ * value it holds (`b.items`, `w.inner`) or a live view of it; `holds` — fresh
+ * storage that CONTAINS a reference reached from the root (`{ inner: b }`, `[b]`,
+ * `{ ...b }`, a closure capturing `b`). A write into the value's own storage
+ * mutates what it is; a write deeper than that can also reach what it holds. */
+interface Reach {
   readonly same: ReadonlySet<LocalId>
   readonly part: ReadonlySet<LocalId>
   readonly holds: ReadonlySet<LocalId>
 }
 
 const NONE: ReadonlySet<LocalId> = new Set()
-const EMPTY: Flow = { same: NONE, part: NONE, holds: NONE }
 
 const union = (...sets: readonly ReadonlySet<LocalId>[]): Set<LocalId> => {
   const out = new Set<LocalId>()
@@ -102,60 +103,29 @@ const union = (...sets: readonly ReadonlySet<LocalId>[]): Set<LocalId> => {
   return out
 }
 
-/** Every root a flow mentions. */
-const rootsOf = (flow: Flow): Set<LocalId> => union(flow.same, flow.part, flow.holds)
+/** Every root a reach mentions. */
+const rootsOf = (reach: Reach): Set<LocalId> => union(reach.same, reach.part, reach.holds)
 
-/** The value flow of `expr` (see {@link Flow}). A primitive-typed value carries
- * no reference. A call result is unknown: it may be, or be part of, any of its
- * non-primitive operands (a callee may return its argument or a part of it),
- * except a built-in that allocates its result, which only holds them. */
-export function valueFlow(expr: TsirExpr): Flow {
-  if (isPrimitiveType((expr as { readonly type?: TsirType }).type)) return EMPTY
-  switch (expr.k) {
-    case "var": {
-      const ref = String(expr.ref)
-      return ref.startsWith("l:") ? { same: new Set([ref as LocalId]), part: NONE, holds: NONE } : EMPTY
-    }
-    case "field":
-    case "index":
-      return { same: NONE, part: rootsOf(valueFlow(expr.k === "field" ? expr.obj : expr.arr)), holds: NONE }
-    case "cond":
-      return join([valueFlow(expr.then), valueFlow(expr.else)])
-    case "logic":
-      return join([valueFlow(expr.l), valueFlow(expr.r)])
-    case "assumeCast":
-      return valueFlow(expr.arg)
-    case "object":
-    case "array":
-    case "spreadUpdate":
-    case "spreadMerge":
-      // Fresh storage holding the parts (a spread copy holds its source's field values).
-      return { same: NONE, part: NONE, holds: union(...operandFlows(expr).map(rootsOf)) }
-    case "lambda":
-      return { same: NONE, part: NONE, holds: new Set(expr.captures) }
-    case "libCall":
-    case "extCall": {
-      const reach = union(...operandFlows(expr).map(rootsOf))
-      const id = expr.k === "extCall" ? expr.ext : expr.model
-      if (id.endsWith("#constructor") || returnsFreshContainer(id)) return { same: NONE, part: NONE, holds: reach }
-      return { same: NONE, part: reach, holds: NONE }
-    }
-    default:
-      // A user call, a generator delegation, …: the value may be part of anything it reads.
-      return { same: NONE, part: union(...operandFlows(expr).map(rootsOf)), holds: NONE }
+const project = (roots: ValueRoots): Reach => ({ same: roots.same, part: union(roots.part, roots.view), holds: roots.held })
+
+/** The value flow of `expr` (see {@link Reach}).
+ *
+ * Kept conservative until T-SRC-04 (probe first): a built-in that returns one
+ * of its operands (`xs.sort()`, `o.valueOf()`) is `is` its operand in
+ * `value-sources.ts`, but this pass has always read such a result as a PART of
+ * every operand (a callee may hand back a part of what it was given), so a
+ * result reached through `cond`/`logic`/`assumeCast` is taken from the whole
+ * operand set, not class by class. */
+function flowOf(expr: TsirExpr): Reach {
+  const terminals: Reach[] = []
+  const visit = (node: TsirExpr): void => {
+    const identical = valueShape(node).sources.filter((source) => source.k === "is")
+    if (identical.length === 0) terminals.push(project(valueRoots(node)))
+    else if (node.k === "libCall" || node.k === "extCall") terminals.push({ same: NONE, part: rootsOf(project(valueRoots(node))), holds: NONE })
+    else for (const source of identical) visit(source.of)
   }
-}
-
-function join(flows: readonly Flow[]): Flow {
-  return { same: union(...flows.map((f) => f.same)), part: union(...flows.map((f) => f.part)), holds: union(...flows.map((f) => f.holds)) }
-}
-
-/** The flows of an expression's direct sub-expressions (statement blocks of a
- * lambda body excluded: their writes are visited by the total walk). */
-function operandFlows(expr: TsirExpr): Flow[] {
-  const out: Flow[] = []
-  for (const part of exprParts(expr)) if (!Array.isArray(part)) out.push(valueFlow(part as TsirExpr))
-  return out
+  visit(expr)
+  return { same: union(...terminals.map((t) => t.same)), part: union(...terminals.map((t) => t.part)), holds: union(...terminals.map((t) => t.holds)) }
 }
 
 function placeRootAndDepth(place: Place): { readonly root: LocalId; readonly depth: number } {
@@ -229,16 +199,16 @@ export function paramMutationFacts(statements: readonly TsirStmt[], paramIds: re
   /** The parameters reached from a local's value: what it is, and what it holds. */
   const reachParams = (root: LocalId): ReadonlySet<LocalId> => (params.has(root) ? new Set([root]) : union(is.get(root) ?? NONE, holds.get(root) ?? NONE))
   /** A flow in terms of parameters: what the value is part of, what it holds. */
-  const resolve = (flow: Flow): { readonly is: Set<LocalId>; readonly holds: Set<LocalId> } => ({
+  const resolve = (flow: Reach): { readonly is: Set<LocalId>; readonly holds: Set<LocalId> } => ({
     is: union(...[...flow.same].map(isParams), ...[...flow.part].map(reachParams)),
     holds: union(...[...flow.same].map((r) => (params.has(r) ? NONE : (holds.get(r) ?? NONE))), ...[...flow.holds].map(reachParams)),
   })
-  const bind = (local: LocalId, flow: Flow): void => {
+  const bind = (local: LocalId, flow: Reach): void => {
     const resolved = resolve(flow)
     add(is, local, resolved.is)
     add(holds, local, resolved.holds)
   }
-  const reachOf = (flow: Flow): Set<LocalId> => {
+  const reachOf = (flow: Reach): Set<LocalId> => {
     const resolved = resolve(flow)
     return union(resolved.is, resolved.holds)
   }
@@ -258,29 +228,29 @@ export function paramMutationFacts(statements: readonly TsirStmt[], paramIds: re
     changed = false
     walkStmts(statements, {
       stmt: (statement) => {
-        if (statement.k === "let" && statement.init !== null) bind(statement.id, valueFlow(statement.init))
+        if (statement.k === "let" && statement.init !== null) bind(statement.id, flowOf(statement.init))
         if (statement.k === "assign") {
           const { root, depth } = placeRootAndDepth(statement.target)
-          const value = valueFlow(statement.value)
+          const value = flowOf(statement.value)
           if (depth === 0) bind(root, value)
           else add(holds, root, reachOf(value))
         }
         // An element of the iterable is a part of it.
-        if (statement.k === "forOf") bind(statement.binding, { same: NONE, part: rootsOf(valueFlow(statement.iterable)), holds: NONE })
+        if (statement.k === "forOf") bind(statement.binding, { same: NONE, part: rootsOf(flowOf(statement.iterable)), holds: NONE })
         if (statement.k === "try" && statement.catchBinding !== null) add(is, statement.catchBinding, params)
       },
       expr: (expr) => {
         const call = mutatingCallOf(expr)
         if (call !== undefined && call.operand !== null) {
           // The written operand may now hold every other operand of the call.
-          const operand = rootsOf(valueFlow(call.operand))
+          const operand = rootsOf(flowOf(call.operand))
           const others = exprParts(expr).filter((part) => !Array.isArray(part) && part !== call.operand) as TsirExpr[]
-          const stored = union(...others.map((other) => reachOf(valueFlow(other))))
+          const stored = union(...others.map((other) => reachOf(flowOf(other))))
           for (const root of operand) add(holds, root, stored)
         }
         if (expr.k === "lambda") {
           const host = directCallbacks.get(expr)
-          const received = host === undefined ? params : union(...operandFlows(host).map(reachOf))
+          const received = host === undefined ? params : union(...exprParts(host).filter((part) => !Array.isArray(part)).map((part) => reachOf(flowOf(part as TsirExpr))))
           for (const param of expr.params) add(is, param.id, received)
         }
       },
@@ -307,10 +277,10 @@ export function paramMutationFacts(statements: readonly TsirStmt[], paramIds: re
     expr: (expr) => {
       const call = mutatingCallOf(expr)
       if (call !== undefined && call.member.indirect !== true && call.operand !== null && !isFreshTemporary(call.operand)) {
-        mark(expr, resolve(valueFlow(call.operand)).is)
+        mark(expr, resolve(flowOf(call.operand)).is)
       }
       if (expr.k === "call" && String(expr.callee).startsWith("v:")) {
-        edges.push({ callee: expr.callee as DeclId, site: expr, argParams: expr.args.map((arg) => new Set([...reachOf(valueFlow(arg))].filter((p) => params.has(p)))) })
+        edges.push({ callee: expr.callee as DeclId, site: expr, argParams: expr.args.map((arg) => new Set([...reachOf(flowOf(arg))].filter((p) => params.has(p)))) })
       }
     },
   })

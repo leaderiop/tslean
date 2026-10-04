@@ -8,7 +8,8 @@ import type {
   TsirStmt,
   TsirType,
 } from "@ts-lean/tsir"
-import { mutatingCallOf, mutatingMemberOf, parseBuiltinMember, returnsFreshContainer, type MutatingCall } from "../mutating-members.ts"
+import { mutatingCallOf, mutatingMemberOf, type MutatingCall } from "../mutating-members.ts"
+import { valueRoots, valueShape } from "../value-sources.ts"
 import { isFreshTemporary } from "../lower/receiver-mutation.ts"
 import { PRIMITIVE_KINDS, exprParts, placeExprs, stmtParts, walkExpr, walkStmts, type TsirPart, type TsirVisitor } from "@ts-lean/tsir"
 
@@ -141,29 +142,21 @@ const SLOT_DUPLICATING: ReadonlySet<string> = new Set(["fill", "copyWithin"])
 
 const isFunctionValue = (expr: TsirExpr): boolean => (expr as { readonly type?: TsirType }).type?.k === "fn"
 
-/** Collection owners whose iterator members return a LIVE view of the receiver's
- * storage, not a copy (reviewer of T-P0-44): a slot written after the view is
- * made is seen through it (`const it = xs.values(); xs[0] = 9; [...it]` is
- * `[9, …]`), and a loop over it is live iteration. */
-const LIVE_VIEW_OWNERS: ReadonlySet<string> = new Set(["Array", "ReadonlyArray", "Map", "ReadonlyMap", "Set", "ReadonlySet"])
-const LIVE_VIEW_MEMBERS: ReadonlySet<string> = new Set(["values", "keys", "entries"])
+/** Whether a kept result of this receiver call reaches the receiver's own slots:
+ * a live view (`xs.values()`), or `valueOf`, which returns an object receiver
+ * itself (a returns-operand mutator hands the operand over instead, which the
+ * caller handles as an alias). */
+function sharesReceiverSlots(expr: TsirExpr): boolean {
+  if (expr.k !== "extCall" && expr.k !== "libCall") return false
+  const identity = mutatingCallOf(expr)?.member.returnsOperand !== true
+  return valueShape(expr).sources.some((source) => source.k === "view" || (identity && source.k === "is" && source.of === expr.receiver))
+}
 
 /** The local whose storage a live-view call (`xs.values()`, `p.m.keys()`) looks
  * into, or `undefined`. */
-function liveViewRoot(expr: TsirExpr): LocalId | undefined {
-  if ((expr.k !== "extCall" && expr.k !== "libCall") || expr.receiver === undefined || expr.receiver === null) return undefined
-  const parsed = parseBuiltinMember(String(expr.k === "extCall" ? expr.ext : expr.model))
-  if (parsed === undefined || !parsed.instance || !LIVE_VIEW_OWNERS.has(parsed.owner) || !LIVE_VIEW_MEMBERS.has(parsed.member)) return undefined
-  return exprRoot(expr.receiver)
-}
-
-/** Whether a kept result of this receiver call reaches the receiver's own slots:
- * a live view, or `valueOf`, which returns an object receiver itself. */
-function resultSharesReceiverSlots(expr: TsirExpr): boolean {
-  if (liveViewRoot(expr) !== undefined) return true
-  if (expr.k !== "extCall" && expr.k !== "libCall") return false
-  const parsed = parseBuiltinMember(String(expr.k === "extCall" ? expr.ext : expr.model))
-  return parsed !== undefined && parsed.instance && parsed.member === "valueOf"
+function liveViewedLocal(expr: TsirExpr): LocalId | undefined {
+  const view = valueShape(expr).sources.find((source) => source.k === "view")
+  return view === undefined ? undefined : exprRoot(view.of)
 }
 
 /** ES built-in owners whose members never keep a reference to an argument,
@@ -268,38 +261,31 @@ function joinContents(all: readonly Contents[], unknown = false): Contents {
   return { locals, unknown: unknown || all.some((c) => c.unknown) }
 }
 
-/** The contents a value of `expr` brings into the storage it is stored in:
- * every local referenced (not through a primitive), the captures of a closure,
- * and "unknown" for anything whose origin the function cannot see. */
-function contentsOf(expr: TsirExpr): Contents {
-  if (isPrimitiveExpr(expr)) return NO_CONTENTS
-  const parts = (): Contents[] => exprParts(expr).filter((p) => !Array.isArray(p)).map((p) => contentsOf(p as TsirExpr))
-  switch (expr.k) {
-    case "var": {
-      const ref = String(expr.ref)
-      if (ref.startsWith("l:")) return { locals: new Set([ref as LocalId]), unknown: false }
-      // A module-level value: a function is not storage; anything else is shared.
-      return (expr as { readonly type?: { readonly k: string } }).type?.k === "fn" ? NO_CONTENTS : { locals: new Set(), unknown: true }
-    }
-    case "lit":
-      return NO_CONTENTS
-    case "libConst":
-      return { locals: new Set(), unknown: true }
-    case "lambda":
-      return { locals: new Set(expr.captures), unknown: false }
-    case "libCall":
-    case "extCall": {
-      const id = expr.k === "extCall" ? expr.ext : expr.model
-      // A built-in that allocates its result holds (a copy of) its operands' parts.
-      if (id.endsWith("#constructor") || returnsFreshContainer(id)) return joinContents(parts())
-      return joinContents(parts(), true)
-    }
-    case "call":
-    case "yieldStar":
-      return joinContents(parts(), true)
-    default:
-      return joinContents(parts())
-  }
+/** The contents a value of `expr` brings into the storage it is stored in: every
+ * local its value is, is part of, views or holds (`valueRoots` of
+ * `value-sources.ts`), the captures of a closure, and "unknown" for anything
+ * whose origin the function cannot see. */
+function valueContents(expr: TsirExpr): Contents {
+  const roots = valueRoots(expr)
+  return joinContents([{ locals: new Set([...roots.same, ...roots.part, ...roots.view, ...roots.held]), unknown: roots.opaque }, keptConservativeContents(expr)])
+}
+
+/** What the pre-T-SRC-03 `contentsOf` counted that the value-sources relation
+ * does not (kept conservative until T-SRC-04 (probe first); each clause only
+ * ever ADDS contents, so the answer is never narrower than before):
+ *  - an operand that is read but is not a source of the value: a `cond` test and
+ *    an `index` key (a non-primitive one holds a reference too);
+ *  - a result that is a returned operand (`xs.sort()`, `o.valueOf()`) or a live
+ *    view (`xs.values()`) is of unknown origin, like any built-in call that
+ *    allocates nothing.
+ * Nothing under a primitive, a `var`, a `lit`, a `libConst` or a closure counts. */
+function keptConservativeContents(expr: TsirExpr): Contents {
+  if (isPrimitiveExpr(expr) || expr.k === "var" || expr.k === "lit" || expr.k === "libConst" || expr.k === "lambda") return NO_CONTENTS
+  const shape = valueShape(expr)
+  const sourced = new Set<TsirExpr>(shape.sources.flatMap((source) => ("of" in source ? [source.of] : [])))
+  const children = exprParts(expr).filter((part): part is TsirExpr => !Array.isArray(part))
+  const retained = (expr.k === "libCall" || expr.k === "extCall") && shape.sources.some((source) => source.k === "is" || source.k === "view")
+  return joinContents(children.map((child) => (sourced.has(child) ? keptConservativeContents(child) : valueContents(child))), retained)
 }
 
 /** Whether a value of `expr` may hold, by reference, a value another name (or
@@ -307,7 +293,7 @@ function contentsOf(expr: TsirExpr): Contents {
  * module constant (T-P0-42 contents). R-UniqueParam asks it of a fresh literal
  * argument (reviewer of T-P0-44): `touch({ inner: a })` hands the callee `a`. */
 export function holdsSharedValue(expr: TsirExpr): boolean {
-  const held = contentsOf(expr)
+  const held = valueContents(expr)
   return held.locals.size > 0 || held.unknown
 }
 
@@ -597,7 +583,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
         const receiverRoot = exprRoot(expr.receiver)
         if (receiverRoot === undefined) scanExpr(expr.receiver, except)
         // A kept live view (`xs.values()`) or `xs.valueOf()` sees the receiver's own slots.
-        else if (!resultDiscarded && receiverRoot !== except && call?.member.returnsOperand !== true) escape(receiverRoot, expr, !resultSharesReceiverSlots(expr))
+        else if (!resultDiscarded && receiverRoot !== except && call?.member.returnsOperand !== true) escape(receiverRoot, expr, !sharesReceiverSlots(expr))
       }
       // A writer that returns its operand (`arr.sort()`, `m.set(k, v)`,
       // `mutating-members.ts` `returnsOperand`) hands the operand ITSELF to
@@ -704,7 +690,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
         if (isAllocation(statement.init)) {
           allocated.add(statement.id)
           allocatedInit.add(statement.id)
-          store(statement.id, contentsOf(statement.init), statement)
+          store(statement.id, valueContents(statement.init), statement)
         }
         // A binding of another name aliases its initializer: whatever
         // flows by reference into the init is now stored in this
@@ -719,11 +705,11 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
         const depth = placeDepth(statement.target)
         if (depth > 0) {
           deepMutations.push({ root, via: "assign", depth, anchor: statement })
-          store(root, contentsOf(statement.value), statement)
+          store(root, valueContents(statement.value), statement)
         } else {
           reassigned.add(root)
           if (isAllocation(statement.value)) {
-            store(root, contentsOf(statement.value), statement)
+            store(root, valueContents(statement.value), statement)
           } else {
             reboundElsewhere.add(root)
             rebinds.push({ root, anchor: statement })
@@ -753,7 +739,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
         // A live view of a local (`xs.values()`, `m.keys()`): the loop
         // consumes it, so it aliases the receiver's storage only while the
         // loop runs — live iteration over the receiver (reviewer of T-P0-44).
-        const viewed = liveViewRoot(statement.iterable)
+        const viewed = liveViewedLocal(statement.iterable)
         if (viewed !== undefined) {
           forOfs.push({ root: viewed, body: statement.body })
           escape(viewed, statement.iterable, true)
@@ -764,7 +750,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
         // elements may still be those of locals (`xs.slice()`, `m.values()`):
         // an escape of the binding is one of theirs.
         else scanExpr(statement.iterable, undefined)
-        const sources = [...contentsOf(statement.iterable).locals]
+        const sources = [...valueContents(statement.iterable).locals]
         if (sources.length > 0) elementSources.set(statement.binding, sources)
       }
       walk(statement.body)
@@ -815,7 +801,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
         // A fresh temporary (`[...new Set([...a, ...b])].sort()`) is written, not
         // what it was built from.
         if (call.member.indirect === true || call.operand === null || isFreshTemporary(call.operand)) return
-        for (const reached of contentsOf(call.operand).locals) {
+        for (const reached of valueContents(call.operand).locals) {
           deepMutations.push({ root: reached, via: "call", depth: 2, anchor: expr })
         }
         return
@@ -826,7 +812,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
       // The call may store any other operand into the operand's storage; a
       // writer that puts one value in several slots (`fill`) or copies slots
       // onto slots (`copyWithin`) makes the operand hold one value twice.
-      const stored = joinContents(exprParts(expr).filter((p) => !Array.isArray(p) && p !== call.operand).map((p) => contentsOf(p as TsirExpr)))
+      const stored = joinContents(exprParts(expr).filter((p) => !Array.isArray(p) && p !== call.operand).map((p) => valueContents(p as TsirExpr)))
       store(root, SLOT_DUPLICATING.has(call.member.member) ? { locals: stored.locals, unknown: true } : stored, expr)
     },
   })
@@ -842,7 +828,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
       if (expr.k !== "extCall" && expr.k !== "libCall") return
       const parts = exprParts(expr).filter((p): p is TsirExpr => !Array.isArray(p))
       const values = parts.filter((p) => p.k !== "lambda" && !isFunctionValue(p))
-      const sources = [...joinContents(values.map(contentsOf)).locals]
+      const sources = [...joinContents(values.map(valueContents)).locals]
       if (sources.length === 0) return
       for (const p of parts) {
         if (p.k === "lambda") for (const param of p.params) elementSources.set(param.id, sources)
