@@ -1,4 +1,4 @@
-import { exprParts, walkStmts, type DeclId, type LocalId, type Place, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt } from "@ts-lean/tsir"
+import { isPrimitiveType, exprParts, walkStmts, type DeclId, type LocalId, type Place, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { isFreshTemporary } from "./lower/receiver-mutation.ts"
 import { mutatingCallOf, returnsFreshContainer } from "./mutating-members.ts"
 
@@ -93,7 +93,6 @@ interface Flow {
   readonly holds: ReadonlySet<LocalId>
 }
 
-const PRIMITIVE_RESULT: ReadonlySet<string> = new Set(["num", "bigint", "str", "bool", "undef", "null", "void", "lit"])
 const NONE: ReadonlySet<LocalId> = new Set()
 const EMPTY: Flow = { same: NONE, part: NONE, holds: NONE }
 
@@ -111,8 +110,7 @@ const rootsOf = (flow: Flow): Set<LocalId> => union(flow.same, flow.part, flow.h
  * non-primitive operands (a callee may return its argument or a part of it),
  * except a built-in that allocates its result, which only holds them. */
 export function valueFlow(expr: TsirExpr): Flow {
-  const type = (expr as { readonly type?: { readonly k: string } }).type
-  if (type !== undefined && PRIMITIVE_RESULT.has(type.k)) return EMPTY
+  if (isPrimitiveType((expr as { readonly type?: TsirType }).type)) return EMPTY
   switch (expr.k) {
     case "var": {
       const ref = String(expr.ref)

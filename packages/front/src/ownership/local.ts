@@ -10,7 +10,7 @@ import type {
 } from "@ts-lean/tsir"
 import { mutatingCallOf, mutatingMemberOf, parseBuiltinMember, returnsFreshContainer, type MutatingCall } from "../mutating-members.ts"
 import { isFreshTemporary } from "../lower/receiver-mutation.ts"
-import { exprParts, placeExprs, stmtParts, walkExpr, walkStmts, type TsirPart, type TsirVisitor } from "@ts-lean/tsir"
+import { PRIMITIVE_KINDS, exprParts, placeExprs, stmtParts, walkExpr, walkStmts, type TsirPart, type TsirVisitor } from "@ts-lean/tsir"
 
 /** The ownership codes this analysis emits. They are registered
  * normatively in EL-COMP-008 (revision 1.6); the front-end `CODES` table
@@ -123,20 +123,9 @@ export interface LocalMutationAnalysis {
   readonly violations: readonly LocalMutationViolation[]
 }
 
-const PRIMITIVE_TYPES: ReadonlySet<string> = new Set([
-  "num",
-  "bigint",
-  "str",
-  "bool",
-  "undef",
-  "null",
-  "void",
-  "lit",
-])
-
 const isPrimitiveExpr = (expr: TsirExpr): boolean => {
   const type = (expr as { readonly type?: TsirType }).type
-  return type !== undefined && PRIMITIVE_TYPES.has(type.k)
+  return type !== undefined && PRIMITIVE_KINDS.has(type.k)
 }
 
 const isAllocation = (expr: TsirExpr): boolean => {

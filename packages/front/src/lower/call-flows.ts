@@ -1,4 +1,4 @@
-import type { Diagnostic, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { fieldValueType, recordsOf, type Diagnostic, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { TypeFlags, type Node } from "../tsapi.ts"
 import { mapType, type CheckerType, type TypeMapContext } from "../types.ts"
 import { describeType, nonRecordFlow } from "../ownership/exact.ts"
@@ -201,27 +201,9 @@ function elementFlow(ctx: LowerContext, supplied: TsirType, element: CheckerType
   return undefined
 }
 
-const resolveDecl = (type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, depth = 0): TsirTypeDecl | undefined => {
-  if (type.k !== "ref" || depth > 16) return undefined
-  const decl = decls.get(type.decl)
-  return decl?.k === "alias" ? resolveDecl(decl.target, decls, depth + 1) : decl
-}
-
-/** A record field as the value it holds: an optional field is an option. */
-const fieldValue = (f: { readonly type: TsirType; readonly optional: boolean }): TsirType =>
-  f.optional && f.type.k !== "option" ? { k: "option", some: f.type, none: "undef" } : f.type
-
 /** A canonical array index (`"0"`, `"12"`): the keys `ArrayLike`'s and a
  * numeric index signature's values are read from. */
 const isIndexKey = (name: string): boolean => /^(0|[1-9][0-9]*)$/.test(name)
-
-/** The records a record type or a union of records stands for. */
-function recordsOf(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>): readonly Extract<TsirTypeDecl, { readonly k: "record" }>[] {
-  const decl = resolveDecl(type, decls)
-  if (decl?.k === "record") return [decl]
-  if (decl?.k === "union") return decl.variants.flatMap((v) => recordsOf({ k: "ref", decl: v.record } as TsirType, decls))
-  return []
-}
 
 /** The elements an argument supplies to an iterable-like or array-like
  * parameter: an array's, a Set's or a tuple's elements, a string's characters
@@ -242,7 +224,7 @@ function suppliedElements(arg: TsirType, decls: ReadonlyMap<string, TsirTypeDecl
       return [{ k: "tuple", elems: [arg.key, arg.value], readonly: false }]
     case "ref": {
       const records = recordsOf(arg, decls)
-      return records.length === 0 ? undefined : records.flatMap((r) => r.fields.filter((f) => isIndexKey(f.name)).map(fieldValue))
+      return records.length === 0 ? undefined : records.flatMap((r) => r.fields.filter((f) => isIndexKey(f.name)).map(fieldValueType))
     }
     default:
       return undefined
@@ -255,7 +237,7 @@ function suppliedElements(arg: TsirType, decls: ReadonlyMap<string, TsirTypeDecl
 function indexedValues(arg: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, isString: boolean): readonly (readonly [string, TsirType])[] {
   if (arg.k === "array") return [["[]", arg.elem]]
   if (arg.k === "tuple") return arg.elems.map((e) => ["[]", e] as const)
-  return recordsOf(arg, decls).flatMap((r) => r.fields.filter((f) => isString || isIndexKey(f.name)).map((f) => [f.name, fieldValue(f)] as const))
+  return recordsOf(arg, decls).flatMap((r) => r.fields.filter((f) => isString || isIndexKey(f.name)).map((f) => [f.name, fieldValueType(f)] as const))
 }
 
 /** The index signatures of a checker type (`{ [s: string]: T }`). */

@@ -1,4 +1,4 @@
-import { exprParts, stmtParts, walkExpr, walkStmts, toCanonicalJson, type TsirPart, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { exprParts, fieldValueType, isPrimitiveType, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type TsirPart, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { isFreshTemporary } from "../lower/receiver-mutation.ts"
 import { mutatingCallOf } from "../mutating-members.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
@@ -244,16 +244,6 @@ interface Members<T> {
   readonly has: (value: T) => boolean
 }
 
-const PRIMITIVE_KINDS: ReadonlySet<string> = new Set(["num", "bigint", "str", "bool", "undef", "null", "void", "lit"])
-
-/** A value of this type has no own keys to reflect over: a primitive, or an
- * optional primitive. */
-function isPrimitiveType(type: TsirType | undefined): boolean {
-  if (type === undefined) return false
-  if (PRIMITIVE_KINDS.has(type.k)) return true
-  return type.k === "option" && isPrimitiveType(type.some)
-}
-
 const typeOf = (expr: TsirExpr): TsirType | undefined => (expr as { readonly type?: TsirType }).type
 
 /** Same static type (canonical encoding). A value that is not a fresh literal
@@ -285,7 +275,7 @@ interface Exactness {
  * { ...noted }` keeps `note`; review of T-P3-14). */
 function keysWithin(from: TsirType | undefined, to: TsirType | undefined, decls: ReadonlyMap<string, TsirTypeDecl>, deep: boolean, depth = 0): boolean {
   if (from === undefined || to === undefined) return false
-  if (typeKey(from) === typeKey(to) || (isPrimitiveType(from) && isPrimitiveType(to))) return true
+  if (typeKey(from) === typeKey(to) || (isPrimitiveType(from, { throughOption: true }) && isPrimitiveType(to, { throughOption: true }))) return true
   if (depth > 16) return false
   if (to.k === "option") return keysWithin(from.k === "option" ? from.some : from, to.some, decls, deep, depth + 1)
   if (from.k === "array" && to.k === "array") return !deep || keysWithin(from.elem, to.elem, decls, deep, depth + 1)
@@ -325,7 +315,7 @@ function slotType(type: TsirType | undefined, name: string, decls: ReadonlyMap<s
  * deeply exact literal. A nested local or call is refused: the field's
  * declared type is not visible here, so a widening cannot be excluded. */
 function flowExact(expr: TsirExpr, target: TsirType | undefined, ctx: Exactness): boolean {
-  if (ctx.deep && isPrimitiveType(typeOf(expr))) return true
+  if (ctx.deep && isPrimitiveType(typeOf(expr), { throughOption: true })) return true
   switch (expr.k) {
     case "object": {
       // TypeScript checks the literal's own keys for excess against the
@@ -372,7 +362,7 @@ function spreadInto(expr: TsirExpr, target: TsirType | undefined, ctx: Exactness
 /** A nested value (a field or element of a literal) flowing into its slot's
  * declared type `slot` (undefined: unknown, only its own type is safe). */
 function nestedExact(expr: TsirExpr, slot: TsirType | undefined, ctx: Exactness): boolean {
-  if (isPrimitiveType(typeOf(expr))) return true
+  if (isPrimitiveType(typeOf(expr), { throughOption: true })) return true
   if (expr.k === "var" || expr.k === "call") return false
   return flowExact(expr, slot ?? typeOf(expr), ctx)
 }
@@ -470,17 +460,6 @@ function exactResultFunctions(functions: readonly TsirFunction[], deep: boolean,
   return fns
 }
 
-/** The record declaration a type names, through aliases; undefined for any
- * other type (a union, a library type, a primitive, an inline shape the front
- * end did not map to a record). */
-function recordOf(type: TsirType | undefined, decls: ReadonlyMap<string, TsirTypeDecl>, depth = 0): Extract<TsirTypeDecl, { k: "record" }> | undefined {
-  if (type === undefined || type.k !== "ref" || depth > 16) return undefined
-  const decl = decls.get(type.decl)
-  if (decl?.k === "record") return decl
-  if (decl?.k === "alias") return recordOf(decl.target, decls, depth + 1)
-  return undefined
-}
-
 /** One spread source as the R-Exact check sees it: its value, whether nothing
  * precedes it in the literal, and the names every path sets explicitly AFTER
  * it (an explicit field after the spread overrides whatever the spread put
@@ -559,10 +538,6 @@ function realmSixGap(site: SpreadSite, decls: ReadonlyMap<string, TsirTypeDecl>)
   }
   return undefined
 }
-
-/** A record field as the value it holds: an optional field is an option. */
-const fieldValueType = (f: { readonly type: TsirType; readonly optional: boolean }): TsirType =>
-  f.optional && f.type.k !== "option" ? { k: "option", some: f.type, none: "undef" } : f.type
 
 /** Canonical type key without `readonly` (a readonly and a mutable array are
  * the same Lean type, and the translator converts neither). */
@@ -684,14 +659,6 @@ function wideningFlows(
     returnValues(statements, returns)
     if (result !== undefined) for (const value of returns) out.push({ value, to: result })
   } else walkExpr(body as TsirExpr, visitor)
-}
-
-/** A type with its alias references resolved (a ref naming an alias is its
- * target). */
-function unaliased(type: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, depth = 0): TsirType {
-  if (type.k !== "ref" || depth > 16) return type
-  const decl = decls.get(type.decl)
-  return decl?.k === "alias" ? unaliased(decl.target, decls, depth + 1) : type
 }
 
 const NIL_KINDS: ReadonlySet<string> = new Set(["undef", "null", "void"])

@@ -1,4 +1,4 @@
-import { exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts, type DeclId, type LocalId, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType } from "@ts-lean/tsir"
+import { PRIMITIVE_KINDS, exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts, type DeclId, type LocalId, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { paramMutationFacts } from "../effects.ts"
 import { parseBuiltinMember } from "../mutating-members.ts"
 import type { LibraryRegistry } from "../registry/index.ts"
@@ -275,13 +275,11 @@ const NEEDS_INITIAL: ReadonlySet<string> = new Set(["reduce", "reduceRight"])
  * Owners: `Array`, `ReadonlyArray`. */
 export const ELEMENT_TO_STRING: ReadonlySet<string> = new Set(["join", "toString", "toSorted"])
 
-const PRIMITIVE_TYPE_KINDS: ReadonlySet<string> = new Set(["num", "bigint", "str", "bool", "undef", "null", "void", "lit"])
-
 /** Whether ToString of a value of this type runs no user code: a primitive, an
  * option of one, an array or tuple of such (an array's `toString` is `join`). */
 function stringifiesWithoutUserCode(type: TsirType | undefined): boolean {
   if (type === undefined) return false
-  if (PRIMITIVE_TYPE_KINDS.has(type.k)) return true
+  if (PRIMITIVE_KINDS.has(type.k)) return true
   if (type.k === "option") return stringifiesWithoutUserCode(type.some)
   if (type.k === "array") return stringifiesWithoutUserCode(type.elem)
   if (type.k === "tuple") return type.elems.every(stringifiesWithoutUserCode)
