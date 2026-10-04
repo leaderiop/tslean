@@ -3,9 +3,9 @@ id: T-CLAIM-01
 title: "claims.ts: the one judgement from evidence to claim level, with moduleHash for freshness"
 phase: CLAIM
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-claim01
+claimed_at: 2026-10-04T04:52Z
 size: M
 priority: critical-path
 depends_on: [T-PIPE-02]
