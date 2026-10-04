@@ -3,9 +3,9 @@ id: T-BLT-16
 title: "Pin left-to-right evaluation of the two operands of an index read: `f(a)[g(b)]` with two failing or side-effecting operands, Node vs Lean"
 phase: BLT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-BLT-16
+claimed_at: 2026-10-04T23:24:00Z
 size: S
 priority: normal
 depends_on: [T-BLT-13]
