@@ -6,7 +6,8 @@
  */
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import path from "node:path"
 import { defineSteps } from "@effect-cucumber/vitest"
 import * as Effect from "effect/Effect"
@@ -16,10 +17,10 @@ import { World, patch, readState } from "./SharedWorld.ts"
 const PAYMENT_FIXTURE = "fixtures/apps/payment-service.ts"
 const PAYMENT_PROOF = "proof/Proof/PaymentIdempotency.lean"
 
-const checkPayment = (): { gate: string; invariants: Array<{ name: string; status: string; axioms: string[] }> } => {
+const checkPayment = (fixture: string = PAYMENT_FIXTURE): { gate: string; invariants: Array<{ name: string; status: string; axioms: string[] }> } => {
   const run = spawnSync(
     "node",
-    ["--experimental-strip-types", "src/cli.ts", "check", PAYMENT_FIXTURE, "--proof", PAYMENT_PROOF],
+    ["--experimental-strip-types", "src/cli.ts", "check", fixture, "--proof", PAYMENT_PROOF],
     { encoding: "utf8" },
   )
   return JSON.parse(run.stdout) as { gate: string; invariants: Array<{ name: string; status: string; axioms: string[] }> }
@@ -59,18 +60,28 @@ const CHARGE_BEFORE_LOOKUP = `  Effect.gen(function* () {
  * — semantics-preserving, no proof-visible change. */
 const RENAMED_LOCAL = ORIGINAL_PROCESS_PAYMENT.replaceAll("existing", "existingReceipt")
 
-/** Runs `run` against the fixture rewritten by `mutate`, always restoring
- * the original file afterward (S04/S05's shared mutate → check → restore
- * shape — the same discipline as scripts/mutation-demo.mjs, inline here so
- * the scenario is a live witness, not a script invoked at arm's length). */
-function withMutatedFixture<A>(mutate: (original: string) => string, run: () => A): A {
+/** Runs `run` against a COPY of the payment fixture rewritten by `mutate`, in a fresh scratch directory under
+ * the OS temp root that is removed afterwards, whether `run` returns or throws (S04/S05's shared mutate ->
+ * check shape; the live-witness counterpart of scripts/mutation-demo.mjs). The repository fixture is only
+ * ever read: `packages/translate/test/sourcemap.test.ts` reads the same file as its TypeScript source, so an
+ * in-place rewrite (even restored in `finally`) is a race with every concurrent reader, and a crash between
+ * mutate and restore would leave the working tree corrupted (T-TRK-07).
+ *
+ * `mutatedPath` is outside the repository. The CLI's `check` extracts a single file (it resolves the `effect`
+ * package from the working directory, not from the file), so the copy alone suffices for it; the scratch
+ * directory also carries a `node_modules` symlink to the repository's, so a module that imports the copy
+ * (S04's witness script) resolves `effect` exactly as the original does. */
+export function withMutatedFixture<A>(mutate: (original: string) => string, run: (mutatedPath: string) => A): A {
   const original = readFileSync(PAYMENT_FIXTURE, "utf8")
   assert.ok(original.includes(ORIGINAL_PROCESS_PAYMENT), "processPayment's known-good text was not found verbatim — aborting without touching the file")
+  const scratch = mkdtempSync(path.join(tmpdir(), "tsl-bdd-payment-"))
   try {
-    writeFileSync(PAYMENT_FIXTURE, mutate(original))
-    return run()
+    symlinkSync(path.resolve("node_modules"), path.join(scratch, "node_modules"), "dir")
+    const mutatedPath = path.join(scratch, path.basename(PAYMENT_FIXTURE))
+    writeFileSync(mutatedPath, mutate(original))
+    return run(mutatedPath)
   } finally {
-    writeFileSync(PAYMENT_FIXTURE, original)
+    rmSync(scratch, { recursive: true, force: true })
   }
 }
 
@@ -201,10 +212,10 @@ export const paymentSteps = defineSteps<World>(({ Given, When, Then }) => {
     const paymentId = "P-witness"
     const { afterGate, chargesForId } = withMutatedFixture(
       (original) => original.replace(ORIGINAL_PROCESS_PAYMENT, CHARGE_BEFORE_LOOKUP),
-      () => {
-        const after = checkPayment()
+      (mutatedPath) => {
+        const after = checkPayment(mutatedPath)
         const witnessScript = [
-          `import { processPayment, initialPaymentState } from ${JSON.stringify(path.resolve(PAYMENT_FIXTURE))}`,
+          `import { processPayment, initialPaymentState } from ${JSON.stringify(mutatedPath)}`,
           `import { Effect } from "effect"`,
           `const id = ${JSON.stringify(paymentId)}`,
           `const r1 = Effect.runSync(processPayment(initialPaymentState, id))`,
@@ -251,7 +262,7 @@ export const paymentSteps = defineSteps<World>(({ Given, When, Then }) => {
   When("a developer renames a local variable and re-extracts", function*() {
     const after = withMutatedFixture(
       (original) => original.replace(ORIGINAL_PROCESS_PAYMENT, RENAMED_LOCAL),
-      () => checkPayment(),
+      (mutatedPath) => checkPayment(mutatedPath),
     )
     yield* patch({ paymentRefactor: { beforeGate: "pass", afterGate: after.gate, invariants: after.invariants.map((i) => ({ name: i.name, status: i.status })) } })
   })

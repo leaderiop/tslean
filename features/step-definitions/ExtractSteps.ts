@@ -1,19 +1,23 @@
 /**
  * Step vocabulary for the `ts-lean extract` CLI contract (REQ-EL-011,
  * BDD-S37..S40). Steps invoke the real CLI as a child process on a fresh
- * temp project per scenario; the temp project lives INSIDE the repository
- * tree (never committed, always removed in the same step) so that the
- * `effect` package resolves exactly as it does for the corpus fixtures and
+ * temp project per scenario. The temp project lives under the OS temp root
+ * (never inside the worktree, T-TRK-07; always removed in the same step) and
+ * carries a `node_modules` symlink to the repository's, so the `effect`
+ * package resolves to the same real path it has for the corpus fixtures and
  * the origin resolver sees the real package layout.
  */
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import path from "node:path"
 import { defineSteps } from "@effect-cucumber/vitest"
 import { World } from "./SharedWorld.ts"
 
 const REPO_ROOT = decodeURIComponent(new URL("../..", import.meta.url).pathname.replace(/\/$/, ""))
+/** The link TARGET (read-only side of the symlink); the link itself is created under the temp root. */
+const REPO_NODE_MODULES = path.join(REPO_ROOT, "node_modules")
 
 interface ExtractRun {
   readonly status: number
@@ -25,7 +29,8 @@ interface ExtractRun {
 let lastRun: ExtractRun | undefined
 
 function makeTempProject(files: Record<string, string>): string {
-  const dir = mkdtempSync(path.join(REPO_ROOT, ".tmp-bdd-extract-"))
+  const dir = mkdtempSync(path.join(tmpdir(), "tsl-bdd-extract-"))
+  symlinkSync(REPO_NODE_MODULES, path.join(dir, "node_modules"), "dir")
   for (const [name, content] of Object.entries(files)) {
     const p = path.join(dir, name)
     writeFileSync(p, content)

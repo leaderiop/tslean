@@ -1,23 +1,30 @@
 import { createHash } from "node:crypto"
-import { readdirSync, readFileSync, statSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs"
+import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
+import { withMutatedFixture } from "../features/step-definitions/PaymentSteps.ts"
 import { specsFixture } from "../packages/front/test/support/specs-fixture.ts"
 
 /**
- * T-TRK-04. No test writes, even transiently, inside the trees that whole-tree walkers read
- * (packages/**, scripts/**, tests/**): a walker such as front-hygiene's "the committed tree passes"
- * would otherwise list a scratch file and find it gone (ENOENT) or read a half-written one.
+ * T-TRK-04 / T-TRK-07. No test writes, even transiently, inside the trees that other tests or whole-tree
+ * walkers read (packages/**, scripts/**, tests/**, and the BDD trees fixtures/** and features/**): a walker such
+ * as front-hygiene's "the committed tree passes" would otherwise list a scratch file and find it gone (ENOENT),
+ * and `sourcemap.test.ts` reads fixtures/apps/payment-service.ts as its TypeScript source, so a step that
+ * rewrote that file in place (S04/S05 did) made it see mutated text (`span says 76:34 but offset 2596 is 76:13`).
  *
- *  1. Dynamic (load-bearing): the walked trees are byte-identical before, inside and after
- *     `specsFixture` (the helper that used to write `__specs_<fn>.ts` and rewrite the fixture
- *     tsconfig in place), including when its callback throws.
- *  2. Static tripwire (over-approximation): no write-class call in a test-side file names a
- *     repository-relative path. The allow-list below is empty and stays empty.
+ *  1. Dynamic (load-bearing): the walked trees are byte-identical before, inside and after `specsFixture`
+ *     (the helper that used to write `__specs_<fn>.ts` and rewrite the fixture tsconfig in place), and
+ *     fixtures/** and features/** are byte-identical before, inside and after `withMutatedFixture` (S04/S05's
+ *     mutate -> check path), including when the callback throws.
+ *  2. Static tripwire (over-approximation): no write-class call in a test-side file (tests/, packages/<pkg>/test,
+ *     features/) names a repository-relative path. The allow-list below is empty and stays empty.
  */
 
 const REPO = decodeURIComponent(new URL("..", import.meta.url).pathname.replace(/\/$/, ""))
 const WALKED = ["packages", "scripts", "tests"] as const
+/** The BDD trees: scenario step definitions (features/) and the fixtures they and unit tests read (fixtures/). */
+const BDD_TREES = ["fixtures", "features"] as const
 const SKIPPED_DIRS = new Set(["node_modules", ".lake", "dist", ".git"])
 
 function* filesBelow(dir: string): Generator<string> {
@@ -29,10 +36,10 @@ function* filesBelow(dir: string): Generator<string> {
   }
 }
 
-/** Sorted `path size sha256` lines for every file under the walked trees. */
-function snapshot(): readonly string[] {
+/** Sorted `path size sha256` lines for every file under the given top-level trees. */
+function snapshot(tops: readonly string[] = WALKED): readonly string[] {
   const lines: string[] = []
-  for (const top of WALKED) {
+  for (const top of tops) {
     for (const file of filesBelow(path.join(REPO, top))) {
       const bytes = readFileSync(file)
       const digest = createHash("sha256").update(bytes).digest("hex")
@@ -67,10 +74,71 @@ describe("the walked trees are never written by specsFixture (dynamic)", () => {
   })
 })
 
+describe("fixtures/** and features/** are never written by the S04/S05 mutate -> check path (dynamic)", () => {
+  const PAYMENT_FIXTURE = "fixtures/apps/payment-service.ts"
+  const probe = (original: string): string => `${original}\n// T-TRK-07 purity probe\n`
+
+  it("the snapshot is not vacuous: it lists the payment fixture and a step definition", () => {
+    const listed = snapshot(BDD_TREES).map((line) => line.split(" ")[0])
+    expect(listed).toContain(PAYMENT_FIXTURE)
+    expect(listed).toContain("features/step-definitions/PaymentSteps.ts")
+    expect(listed.some((file) => file!.startsWith("fixtures/golden/"))).toBe(true)
+  })
+
+  it("identical before, inside and after a call; the mutated file lives outside the repository", () => {
+    const before = snapshot(BDD_TREES)
+    let inside: readonly string[] = []
+    let mutatedPath = ""
+    let mutatedText = ""
+    let mutatedReal = ""
+    const result = withMutatedFixture(probe, (p) => {
+      inside = snapshot(BDD_TREES)
+      mutatedPath = p
+      mutatedReal = realpathSync(p)
+      mutatedText = readFileSync(p, "utf8")
+      return "ran"
+    })
+    expect(result).toBe("ran")
+    expect(mutatedText).toBe(probe(readFileSync(path.join(REPO, PAYMENT_FIXTURE), "utf8")))
+    expect(path.isAbsolute(mutatedPath)).toBe(true)
+    // Outside every tracked tree: under the OS temp root (agents point TMPDIR at <worktree>/.tmp, which is untracked and unwalked).
+    expect(mutatedReal.startsWith(realpathSync(tmpdir()) + path.sep)).toBe(true)
+    for (const tree of [...WALKED, ...BDD_TREES]) expect(path.relative(path.join(REPO, tree), mutatedPath).startsWith("..")).toBe(true)
+    expect(inside).toEqual(before)
+    expect(snapshot(BDD_TREES)).toEqual(before)
+    expect(existsSync(path.dirname(mutatedPath))).toBe(false)
+  })
+
+  it("identical inside and after a call whose callback throws, and the scratch copy is removed", () => {
+    const before = snapshot(BDD_TREES)
+    let inside: readonly string[] = []
+    let mutatedPath = ""
+    expect(() =>
+      withMutatedFixture(probe, (p) => {
+        inside = snapshot(BDD_TREES)
+        mutatedPath = p
+        throw new Error("boom")
+      }),
+    ).toThrow("boom")
+    expect(inside).toEqual(before)
+    expect(snapshot(BDD_TREES)).toEqual(before)
+    expect(mutatedPath).not.toBe("")
+    expect(existsSync(path.dirname(mutatedPath))).toBe(false)
+  })
+
+  it("each call gets a fresh scratch directory", () => {
+    const seen = new Set<string>()
+    for (let i = 0; i < 3; i++) withMutatedFixture(probe, (p) => void seen.add(path.dirname(p)))
+    expect(seen.size).toBe(3)
+  })
+})
+
 // Built from pieces so that this file does not match its own rule.
-const REPO_PREFIXES = WALKED.map((dir) => `${dir}/`)
-const WRITE_CALLS = ["writeFileSync", "writeFile", "mkdirSync", "mkdir", "rmSync", "rm", "unlinkSync", "renameSync", "copyFileSync", "cpSync", "appendFileSync", "createWriteStream"]
-const WRITE_CALL = new RegExp(`\\b(?:${WRITE_CALLS.join("|")})\\(\\s*(?:(?:join|resolve)\\()?\\s*([^,)\\n]*)`, "g")
+const REPO_PREFIXES = [...WALKED, ...BDD_TREES].map((dir) => `${dir}/`)
+/** Identifiers that hold the repository root: a scratch dir made under one of them is inside the worktree. */
+const REPO_ROOT_NAMES = ["REPO_ROOT", "REPO"]
+const WRITE_CALLS = ["writeFileSync", "writeFile", "mkdirSync", "mkdir", "mkdtempSync", "mkdtemp", "rmSync", "rm", "unlinkSync", "renameSync", "copyFileSync", "cpSync", "symlinkSync", "appendFileSync", "createWriteStream"]
+const WRITE_CALL = new RegExp(`\\b(?:${WRITE_CALLS.join("|")})\\(\\s*(?:(?:\\w+\\.)?(?:join|resolve)\\()?\\s*([^,)\\n]*)`, "g")
 
 /** Allow-list of `<file>:<line>` for a write the tripwire flags but that is safe. Empty on purpose. */
 const ALLOWED: readonly string[] = []
@@ -86,13 +154,14 @@ function repositoryRelativeWrites(source: string): readonly { line: number; text
     const first = match[1]!.trim()
     const literal = /^[\"'`]/.test(first) && REPO_PREFIXES.some((prefix) => first.slice(1).startsWith(prefix))
     const viaConstant = [...constants].some((name) => first === name || first.startsWith(`\`\${${name}}`) || first.startsWith(`${name} +`))
-    if (literal || viaConstant) hits.push({ line: source.slice(0, match.index).split("\n").length, text: match[0] })
+    const viaRoot = REPO_ROOT_NAMES.some((name) => first === name || first.startsWith(`\`\${${name}}`) || first.startsWith(`${name} +`))
+    if (literal || viaConstant || viaRoot) hits.push({ line: source.slice(0, match.index).split("\n").length, text: match[0] })
   }
   return hits
 }
 
 function* testSideFiles(): Generator<string> {
-  const roots = [path.join(REPO, "tests")]
+  const roots = [path.join(REPO, "tests"), path.join(REPO, "features")]
   for (const pkg of readdirSync(path.join(REPO, "packages"), { withFileTypes: true })) if (pkg.isDirectory()) roots.push(path.join(REPO, "packages", pkg.name, "test"))
   for (const root of roots) {
     try {
@@ -113,6 +182,26 @@ describe("no test-side file writes a repository-relative path (static tripwire)"
     expect(repositoryRelativeWrites(`writeFileSync("${REPO_PREFIXES[1]}x.mjs", "")`)).toHaveLength(1)
     expect(repositoryRelativeWrites(`rmSync(join("${REPO_PREFIXES[2]}a", "b"))`)).toHaveLength(1)
     expect(repositoryRelativeWrites(`const d = mkdtempSync(join(tmpdir(), "x-"))\nwriteFileSync(join(d, "a.ts"), "")`)).toHaveLength(0)
+  })
+
+  it("the detector covers the BDD trees: fixtures/ and features/ literals, constants, and a scratch dir under the repository root", () => {
+    expect(REPO_PREFIXES).toContain("fixtures/")
+    expect(REPO_PREFIXES).toContain("features/")
+    const bddFixture = `${BDD_TREES[0]}/apps/payment-service.ts`
+    expect(repositoryRelativeWrites(`writeFileSync("${bddFixture}", text)`)).toHaveLength(1)
+    expect(repositoryRelativeWrites(`const PAYMENT_FIXTURE = "${bddFixture}"\nwriteFileSync(PAYMENT_FIXTURE, text)`)).toHaveLength(1)
+    expect(repositoryRelativeWrites(`rmSync("${BDD_TREES[1]}/step-definitions/X.ts")`)).toHaveLength(1)
+    const root = REPO_ROOT_NAMES.join("").slice(0, "REPO_ROOT".length)
+    expect(repositoryRelativeWrites(`const dir = mkdtempSync(path.join(${root}, ".tmp-bdd-extract-"))`)).toHaveLength(1)
+    expect(repositoryRelativeWrites(`writeFileSync(path.join(${root}, "x.ts"), "")`)).toHaveLength(1)
+  })
+
+  it("the tripwire walks features/ (step definitions) as well as tests/ and packages/*/test", () => {
+    const walked = [...testSideFiles()].map((file) => path.relative(REPO, file))
+    expect(walked).toContain("features/step-definitions/PaymentSteps.ts")
+    expect(walked).toContain("features/step-definitions/ExtractSteps.ts")
+    expect(walked).toContain("tests/test-tree-purity.test.ts")
+    expect(walked.some((file) => /^packages\/[^/]+\/test\//.test(file))).toBe(true)
   })
 
   it("holds for every test-side .ts file", () => {
