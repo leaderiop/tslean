@@ -14,6 +14,24 @@ describe("builtins/catalogue — totality and invariants", () => {
     expect(row.facts.writes).toEqual({ operand: "receiver", returnsOperand: false, duplicatesSlots: false })
   })
 
+  it("an unknown owner is classified by member NAME in the old table order, and keeps the entry's `indirect` flag (M20, M24)", () => {
+    const unknown = (member: string, placement: "instance" | "static") =>
+      builtinRow({ owner: "Foo", member, placement, spelledOwner: "Foo", readonlyView: false }).facts
+    // Function.prototype.call/apply invoke a function VALUE whatever the owner is called: still indirect.
+    for (const member of ["call", "apply"]) {
+      const facts = unknown(member, "instance")
+      expect(facts.writes, member).not.toBeNull()
+      expect(facts.indirect, member).toBe(true)
+    }
+    // `apply`: the `Function` entry (the receiver) decides before `Reflect.apply` (the first argument).
+    expect(unknown("apply", "instance").writes?.operand).toBe("receiver")
+    expect(unknown("apply", "static").writes).toBeNull()
+    // `set`: `%TypedArray%` (returns nothing) decides before `Map` (returns the map).
+    expect(unknown("set", "instance").writes).toEqual({ operand: "receiver", returnsOperand: false, duplicatesSlots: false })
+    // A known owner is not by-name classified: Map#set returns the map.
+    expect(builtinRow(ref("x:es/Map#prototype.set")).facts.writes?.returnsOperand).toBe(true)
+  })
+
   it("no row has both writes: null and result.k === operand, except `valueOf` (the receiver itself, D-09 `is`)", () => {
     for (const row of catalogueRows()) {
       if (row.facts.writes !== null || row.facts.result.k !== "operand") continue

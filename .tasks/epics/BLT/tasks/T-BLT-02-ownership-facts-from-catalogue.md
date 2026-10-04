@@ -3,7 +3,7 @@ id: T-BLT-02
 title: "Ownership facts from the catalogue: mutating-members.ts and the local fact tables are deleted"
 phase: BLT
 lane: front
-status: in-progress
+status: review
 owner: claude-impl-blt02
 claimed_at: 2026-10-04T15:52Z
 size: L
@@ -261,3 +261,18 @@ Invariant preserved: a member of an owner the catalogue does not know is judged 
 - Deviations: (1) `valueOf` operand: accepted. (2) `CallbackFlow.spread` optional field: accepted (tsir-internal, pinned by `builtins-parity`/exact tests once F3-M13 lands). (3) files outside `touches`: accepted, no in-flight overlap seen. (4) `ownership-exact.test.ts` / `ownership-params.test.ts` edits: accepted, see Verified. (5) `.lake` artifacts: rejected (F1).
 - Open: none new (T-BLT-11 stays filed).
 - Next: implementer fixes F1-F4 (F1 needs a history rewrite of that one commit or a fresh squash onto main; do not delete anything outside the worktree), adds the tests of F2/F3, re-runs the cheap gate set, sets status review. The re-review repeats the diff read, the finding tests and mutants M13, M15, M18, M20, M24, then one full gate on the rebased tree. The old-vs-new differential harness is in the reviewer session scratchpad and need not be re-run unless `catalogue.ts` changes again.
+
+### 2026-10-04T21:10Z · claude-impl-blt02 · in-progress → review
+- Did: fixed review round 1 (F1-F4). F1: rewrote the UNMERGED branch (`git filter-branch --index-filter 'git rm -r --cached --ignore-unmatch .lake/.lake'` over `8aa40d7d..HEAD`, then `git rebase 00af75db`); the 930 `.lake/.lake/**` files are in no commit; no `.gitignore` change needed (nothing re-adds them; I staged by path). A backup ref `backup-blt02-pre-rewrite` (local, outside the merge) holds the old history. F2: `builtins-catalogue.test.ts` pins the by-name fallback of an unknown owner: `Foo#prototype.call|apply` write and stay `indirect`; instance `apply` writes the receiver (Function before Reflect), static `Foo#apply` writes nothing; instance `Foo#set` returns nothing while `Map#set` returns the map. F3: `library-callback-facts.test.ts` (flatMap calling type result is the callback's `Rec[]`, not `Rec`), `receiver-mutation.test.ts` (`libCall` constructor fresh, `extCall` constructor not), new `module-init-names.test.ts` (`MUTATING_NAMES`/`FRESH_NAMES`, now exported from `module-init.ts`, equal the literal old lists: 83 and 21 names, dumped from the old `mutating-members.ts` of main). F4: `node .tasks/tracker.mjs --write`; task status review; `touches` gains the new test file.
+- Acceptance:
+  - `git ls-tree -r HEAD --name-only | grep -c '^\.lake/\.lake'` -> 0; `git diff --stat main...HEAD` -> about 35 files.
+  - cheap gate set: see the report of the commit (typecheck:packages, check-front-hygiene, tracker.mjs, check-plan, gen-tsir-goldens --check, gen-corpus-lean --check, vitest of the affected files) all exit 0.
+- Tree: see `git rev-parse HEAD^{tree}` of the commit after this one; base: main 00af75db.
+- Baseline-only: no
+- Probes: 5 mutants run: M13 (drop `flow.spread !== undefined ||`) killed by the new flatMap test; M15 (`isFreshTemporary` condition -> `true`) killed; M18 (drop `Date` writers from `MUTATING_NAMES`) killed (2 tests); M24 (drop `|| mutating?.indirect === true`) killed; M20 variants: moving `Reflect.apply` ahead of `Function` (Reflect entry unfiltered) killed, `Map` ahead of `Array` (set order) killed. Survivor: M20 as literally stated (delete the `Reflect` `member === "apply"` line of `NAME_FALLBACK_ORDER`) is an EQUIVALENT mutant: `Function` (earlier in the order) already supplies `apply` as an instance receiver entry, and the `Reflect.apply` entry (a static, `arg0`) can never pass the placement guard of an unknown owner; I left the line (it documents the old table order) rather than change catalogue.ts.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: commit SHA of this branch's HEAD
+- Deviations: (1) `MUTATING_NAMES`/`FRESH_NAMES` exported from `module-init.ts` (test seam; reviewer suggested it). (2) M20 literal deletion is equivalent, see Probes.
+- Open: none new
+- Next: reviewer: re-run the finding tests and mutants M13, M15, M18, M20, M24, then one full gate on the rebased tree.

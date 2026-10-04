@@ -88,7 +88,7 @@ const ROWS = catalogueRows()
 /** Members that write an operand (the `writes` fact). Iterator and generator members advance or close
  * their receiver; their protocol names are listed (every other member of those owners returns a new
  * iterator, which is not a write the program can observe by name). */
-const MUTATING_NAMES: ReadonlySet<string> = new Set([
+export const MUTATING_NAMES: ReadonlySet<string> = new Set([
   ...ROWS.filter((row) => row.facts.writes !== null && row.ref.family !== "Iterator").map((row) => row.ref.member),
   "next",
   "return",
@@ -97,7 +97,7 @@ const MUTATING_NAMES: ReadonlySet<string> = new Set([
 
 /** Built-in members whose result is a container nothing else references
  * (the catalogue's `result: fresh`, by name). */
-const FRESH_NAMES: ReadonlySet<string> = new Set(ROWS.filter((row) => row.facts.result.k === "fresh" && row.ref.placement !== "constructor").map((row) => row.ref.member))
+export const FRESH_NAMES: ReadonlySet<string> = new Set(ROWS.filter((row) => row.facts.result.k === "fresh" && row.ref.placement !== "constructor").map((row) => row.ref.member))
 
 /** Built-in members that read an element of their receiver. */
 const ELEMENT_READS: ReadonlySet<string> = new Set(["get", "at", "find", "findLast"])

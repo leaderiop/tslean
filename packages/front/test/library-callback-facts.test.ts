@@ -21,6 +21,7 @@ const SOURCE = [
   "export const arrayMap = (xs: ReadonlyArray<Rec>): ReadonlyArray<number> => xs.map((x: Rec, i: number) => x.n + i)",
   "export const arrayEach = (xs: ReadonlyArray<Rec>): void => xs.forEach((x: Rec, i: number) => x.n + i)",
   "export const arrayFold = (xs: ReadonlyArray<Rec>, seed: Rec): Rec => xs.reduce((acc: Rec, x: Rec) => (x.n > acc.n ? x : acc), seed)",
+  "export const arrayFlatMap = (xs: ReadonlyArray<Rec>): ReadonlyArray<Rec> => xs.flatMap((x: Rec): ReadonlyArray<Rec> => [x])",
   "export const mapEach = (m: ReadonlyMap<string, Rec>): void => m.forEach((v: Rec, k: string) => v.n + k.length)",
   "export const setEach = (s: ReadonlySet<Rec>): void => s.forEach((v: Rec, w: Rec) => v.n + w.n)",
 ].join("\n")
@@ -73,6 +74,16 @@ describe("library callback parameters come from the catalogue row, per owner (C0
     const types = callingTypes(fold!)
     expect(callbackOf(types)?.params.map((p) => p.k)).toEqual(["ref", "ref", "num", "array"])
     expect(types?.[1]).toEqual(fold!.type)
+  })
+
+  it("Array#flatMap's callback result is the flattened array, not an element of the result (M13)", async () => {
+    const program = await lowered()
+    const [call] = libraryCalls(program, "arrayFlatMap")
+    const callback = callbackOf(callingTypes(call!))
+    expect(callback?.params.map((p) => p.k)).toEqual(["ref", "num", "array"])
+    // The calling type's result is the callback's own `Rec[]`; an element of the call result is `Rec`.
+    expect(callback?.result.k).toBe("array")
+    expect(callback?.result).not.toEqual(REC(program))
   })
 
   it("Map#forEach passes (value, key, map): the value is the map's value type and the key its key type, not (element, number, array)", async () => {

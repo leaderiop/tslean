@@ -281,6 +281,15 @@ describe("T-P0-47 the check over TSIR: every catalogue writer x operand kind", (
     expect(findReceiverMutations(reverse(pop(freshArray)))).toHaveLength(1)
   })
 
+  it("a modelled constructor (libCall) is a fresh temporary; an opaque extCall constructor is not proven fresh (T-BLT-11 widens)", () => {
+    const ctor = (k: "libCall" | "extCall"): TsirExpr =>
+      (k === "libCall"
+        ? { k, model: "lib:es/Map#constructor", args: [], ...meta }
+        : { k, ext: "x:es/Map#constructor", args: [], ...meta }) as unknown as TsirExpr
+    expect(isFreshTemporary(ctor("libCall"))).toBe(true)
+    expect(isFreshTemporary(ctor("extCall"))).toBe(false)
+  })
+
   it("does not flag reads of a local or parameter, or a package external", () => {
     for (const id of ["x:es/ReadonlyArray#prototype.slice", "x:es/Map#prototype.get", "x:es/ReadonlySet#prototype.has", "x:es/ObjectConstructor#keys", "x:effect/Ref#set", "lib:es/Math#max"]) {
       const expr: TsirExpr = { k: "extCall", ext: id as never, receiver: varOf("l:out"), args: [varOf("l:p")], ...meta }
