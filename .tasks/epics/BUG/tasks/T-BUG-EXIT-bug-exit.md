@@ -3,7 +3,7 @@ id: T-BUG-EXIT
 title: "Close BUG: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: BUG
 lane: process
-status: review
+status: done
 owner: claude-impl-bugexit
 claimed_at: 2026-10-04T02:58Z
 size: S
@@ -134,3 +134,10 @@ None. This is a process task; its interface is the report.
 - Deviations: (1) the acceptance line "Findings … C03.9, C03.10 … show `closed`" is not met: the tracker keeps C03.9 and C03.10 `open` because T-BLT-05 (`todo`) also lists them (D-10 §3 gives it the catalogue half). Same shape as the C04.1 pitfall; recorded in report section 6, no new task needed since T-BLT-05 owns the remainder. (2) C04.1 now shows `closed` since T-VAL-01 is already `done`. (3) The red run at `87316129` of `name-collision.test.ts` fails all 7 cases (harness API drift), so for B4 the report relies on T-BUG-04's own red run.
 - Open: none.
 - Next: reviewer re-runs the acceptance commands, then merges and regenerates `.tasks/TRACKER.md` on main. Remove the scratch worktrees `../tsl-bug-exit-red`, `../tsl-bug-exit-cb`, `../tsl-bug-exit-ca` (detached, not mine to leave around; I leave them for the reviewer's evidence).
+
+### 2026-10-04T06:20Z · claude-reviewer-bugexit · review → done
+- Verdict: APPROVED.
+- Re-ran: five deletion `rg` checks (all exit 1, empty); the 7 named vitest files → 7 files / 44 tests passed; B1 `analyze` → exit 0, `f` REFUTED, `defaulted: ["u"]`; B2 ill-typed → exit 2, TSL-E001, no report file; `grep '^status: done$'` on T-P4-12 / T-P3-12 → 2 matches; `git diff main...HEAD -- .plan/GLOSSARY.md` → 4 additions, 0 removals; touches respected (3 files). `pnpm check` in the worktree → exit 1 with ONLY the known baseline `tests/differential/evaluate-decision.differential.test.ts` (3 tests; 182/183 files, 4628/4631). `scripts/check-steps/49..82` run individually → all ok.
+- Unmeetable line judged: "C03.9, C03.10 show `closed`". tracker.mjs line ~571 marks a finding closed only when EVERY closing task is `done`; T-BLT-05 (`todo`, W10, depends on T-BLT-03) lists both and cannot be done by this task (out of scope: "Any code change"; dropping the finding from T-BLT-05 would contradict D-10 §3 and its "full, with T-BUG-05" text). So the wording cannot be met; report section 6 and the implementer handoff record it faithfully. Accepted.
+- Report accuracy: numbers match (34/560 before/after recorded; the 564 in T-BUG-05's handoff is explained); handoff of T-BUG-05 confirms no clean "before".
+- Merged ff-only after rebase onto current main (docs-only conflicts: none).
