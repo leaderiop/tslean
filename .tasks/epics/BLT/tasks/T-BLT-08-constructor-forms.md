@@ -165,6 +165,7 @@ def JsSet.copy (s : JsSet) : JsSet := s
    - Switch `translate/src/expr.ts` to `expr.form`.
    - Leave `libCallForm` for `smt/src/encode.ts` only. **T-RUN-05** owns its removal (add `form: "Math.floor"` to `precision.test.ts`'s hand-built nodes, switch `encode.ts` to `expr.form`, delete `libCallForm`); note in the handoff anything it needs beyond that.
 7. **Spec** (one CCR, reserved at claim). Run `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs`.
+   - **`ForOfStatement` row (found by T-CHK-10).** Spec 016 says `forOf` over "arrays and strings", but the front extracts a string head and the translator refuses it (TSL-E500, "`for…of` over a `str` value has no emission (arrays and sets only)"; `packages/translate/src/stmt.ts#emitForOf`). You already edit this file: make the row true. State "arrays and sets; a string head is refused TSL-E500" (the code-unit vs code-point decision is EL-COMP-012, as for `new Set("ab")` above), or, only if you also implement it with a Node-vs-Lean row, keep "strings". Record which in the handoff.
 8. **Final checks.**
    - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check`;
    - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`;

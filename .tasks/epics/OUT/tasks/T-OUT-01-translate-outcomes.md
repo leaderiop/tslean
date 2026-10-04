@@ -197,6 +197,7 @@ Error modes:
    - one emission per declaration (the counter) on the golden corpus;
    - the three T-BUG-04 collision probes and T-P2-55's two-module cases, restated through `translate()`: E507 detail, thrower ε, no spurious `partial_fixpoint`, qualification, imports by reference kind, E511.
 8. Record in the handoff the before/after wall time of `gen-corpus-lean.mjs` (one emission instead of three; D-05 expects it to drop), the `expect(` counts per file, and the `rg -n "fresh: \("` count (target 0).
+9. **Unowned importers of the translator internals (T-CHK-10).** `tests/differential/for-of-head.differential.test.ts` imports `packages/translate/test/support/lean-probe.ts` (`HEADER`, `REPO`, `lean`, `moduleText`) and `packages/translate/src/{funs,layout}.ts` (`errorTypeName`, `throwingFunctions`, `namespacePrefix`) by relative path, because this task owns `packages/translate/test/**`. When you move or narrow those helpers, `rg -n "translate/(src|test)" tests/` and keep the exports it needs or migrate that test to `translate()` and the new support module in the same change; do not let it rot silently (`pnpm check` would fail it, but name it in the handoff).
 
 ## Tests replaced (deleted / moved)
 - **New at the interface:**

@@ -181,6 +181,7 @@ export function leanCorpusFiles(...args: Parameters<typeof leanCorpusTranslation
 7. **Spec 004 and ARCHITECTURE §2.**
    - Reserve the CCR at claim.
    - Run `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs`.
+8. **Importers outside `touches` (T-CHK-10).** `rg -n "translate/(src|test)" tests/ scripts/` once more after T-OUT-01: `tests/differential/for-of-head.differential.test.ts` reaches into the translator's `src` and `test/support` by relative path. If T-OUT-01 migrated it, confirm; if not, migrate it to the translator interface here (or file the leftover), and say which in the handoff.
 
 ## Tests replaced (deleted / moved)
 - **New at the interface:**
