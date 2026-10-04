@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
-import { MUTATING_MEMBERS, type MutatingMember } from "../src/mutating-members.ts"
+import { WRITERS, writerOf, type Writer } from "./support/writers.ts"
 import { analyzeLocalMutation } from "../src/ownership/local.ts"
 import { extractProgram } from "../src/extract.ts"
 import type { Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
@@ -345,22 +345,22 @@ describe("escape into a primitive-typed call (T-P0-39)", () => {
   })
 })
 
-/** T-P0-49: the analysis reads the ONE mutating-member table
- * (`mutating-members.ts`): every member of it, instance or static, is
+/** T-P0-49: the analysis reads the ONE writes fact of the catalogue
+ * (`@ts-lean/tsir/builtins`, T-BLT-02): every writer row, instance or static, is
  * attributed to the operand it writes (the receiver, or a static's first
  * argument), for the live-iteration rule (E306), the escape rule (E300) and the
  * pending-parameter marks. The old last-segment name set (13 names, owner-blind)
  * missed `getOrInsert*`, the typed-array / Date / DataView / buffer writers and
  * every static, and treated a receiver-mutating call as no mutation at all. */
-describe("every mutating-table member is attributed to its operand (T-P0-49)", () => {
+describe("every catalogue writer is attributed to its operand (T-P0-49)", () => {
   const ARR: TsirType = { k: "array", elem: { k: "num" }, readonly: false }
   const varOf = (id: string): TsirExpr => ({ k: "var", ref: id as never, type: ARR, span })
   const XS = "l:f_xs"
   const OTHER = "l:f_other"
   const arrayLet = (id: string): TsirStmt => ({ k: "let", id: id as never, name: id, type: ARR, mutable: false, init: { k: "array", items: [], type: ARR, span } })
-  const idOf = (entry: MutatingMember): string => `x:es/${entry.owner}#${entry.operand === "receiver" ? "prototype." : ""}${entry.member}`
+  const idOf = (entry: Writer): string => entry.id
   /** A call of `entry` whose written operand is `operand`, as an ext call or a library call. */
-  const callOn = (entry: MutatingMember, operand: TsirExpr, kind: "extCall" | "libCall" = "extCall"): TsirExpr => {
+  const callOn = (entry: Writer, operand: TsirExpr, kind: "extCall" | "libCall" = "extCall"): TsirExpr => {
     const id = idOf(entry)
     const args = entry.operand === "firstArg" ? [operand, lit(1)] : [lit(1)]
     if (kind === "libCall") return { k: "libCall", model: id.replace(/^x:/, "lib:") as never, receiver: entry.operand === "receiver" ? operand : null, args, ...meta }
@@ -369,16 +369,17 @@ describe("every mutating-table member is attributed to its operand (T-P0-49)", (
   const forOfXs = (inner: readonly TsirStmt[]): TsirStmt => ({ k: "forOf", binding: "l:f_y" as never, iterable: varOf(XS), body: inner, label: null })
   const codesOf = (body: readonly TsirStmt[], params: ReadonlyArray<{ name: string }> = []): readonly string[] =>
     analyzeLocalMutation(syntheticProgram([{ name: "f", params, body }])).violations.map((v) => v.code)
-  const direct = MUTATING_MEMBERS.filter((entry) => entry.indirect !== true)
-  const label = (entry: MutatingMember): string => idOf(entry)
+  const direct = WRITERS.filter((entry) => !entry.indirect)
+  const label = (entry: Writer): string => idOf(entry)
 
   it("the local analysis keeps no member list of its own", () => {
     const source = readFileSync(new URL("../src/ownership/local.ts", import.meta.url), "utf8")
     expect(source).not.toMatch(/MUTATING_METHODS|RETAINING_METHODS/)
-    expect(source).toMatch(/from "\.\.\/mutating-members\.ts"/)
+    expect(source).toMatch(/from "@ts-lean\/tsir\/builtins"/)
+    expect(source).not.toMatch(/mutating-members/)
   })
 
-  it.each(MUTATING_MEMBERS.map((entry) => [label(entry), entry] as const))("%s on the iterated array inside its for-of is TSL-E306", (_label, entry) => {
+  it.each(WRITERS.map((entry) => [label(entry), entry] as const))("%s on the iterated array inside its for-of is TSL-E306", (_label, entry) => {
     expect(codesOf([arrayLet(XS), forOfXs([{ k: "expr", expr: callOn(entry, varOf(XS)) }])])).toContain("TSL-E306")
     expect(codesOf([arrayLet(XS), forOfXs([{ k: "expr", expr: callOn(entry, varOf(XS), "libCall") }])])).toContain("TSL-E306")
   })
@@ -388,7 +389,7 @@ describe("every mutating-table member is attributed to its operand (T-P0-49)", (
   })
 
   it("an indirect invocation cannot be attributed: TSL-E306 whatever it is called on", () => {
-    for (const entry of MUTATING_MEMBERS.filter((e) => e.indirect === true)) {
+    for (const entry of WRITERS.filter((e) => e.indirect)) {
       expect(codesOf([arrayLet(XS), arrayLet(OTHER), forOfXs([{ k: "expr", expr: callOn(entry, varOf(OTHER)) }])]), label(entry)).toContain("TSL-E306")
     }
   })
@@ -424,23 +425,23 @@ describe("every mutating-table member is attributed to its operand (T-P0-49)", (
   })
 
   it("control: a writer whose result is not its operand (`push` returns a length) aliases nothing", () => {
-    const push = callOn(MUTATING_MEMBERS.find((e) => e.owner === "Array" && e.member === "push")!, varOf(XS))
+    const push = callOn(writerOf("Array", "push"), varOf(XS))
     const bindN: TsirStmt = { k: "let", id: "l:f_n" as never, name: "n", type: { k: "num" }, mutable: false, init: push }
     expect(codesOf([arrayLet(XS), bindN, writeXs, { k: "return", value: varOf(XS) }])).toEqual([])
   })
 
   it("a value written after its escape by several sites is one finding", () => {
-    const push = callOn(MUTATING_MEMBERS.find((e) => e.owner === "Array" && e.member === "push")!, varOf(XS))
+    const push = callOn(writerOf("Array", "push"), varOf(XS))
     expect(codesOf([arrayLet(XS), escapeXs, { k: "expr", expr: push }, writeXs, { k: "expr", expr: push }])).toEqual(["TSL-E300"])
   })
 
   it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("a mutating call in statement position %s writes its operand (TSL-E300 after escape)", (_name, mk) => {
-    const push = callOn(MUTATING_MEMBERS.find((e) => e.member === "push")!, varOf(XS))
+    const push = callOn(writerOf("Array", "push"), varOf(XS))
     expect(codesOf([arrayLet(XS), escapeXs, mk(push)])).toContain("TSL-E300")
   })
 
   it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("a mutating call in expression position %s writes its operand (TSL-E300 after escape)", (_name, mk) => {
-    const assign = callOn(MUTATING_MEMBERS.find((e) => e.owner === "Reflect" && e.member === "set")!, varOf(XS))
+    const assign = callOn(writerOf("Reflect", "set"), varOf(XS))
     expect(codesOf([arrayLet(XS), escapeXs, { k: "expr", expr: mk(assign) }])).toContain("TSL-E300")
   })
 })

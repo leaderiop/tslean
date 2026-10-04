@@ -1,8 +1,9 @@
 import { PRIMITIVE_KINDS, exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts, type DeclId, type LocalId, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { paramMutationFacts } from "../effects.ts"
-import { parseBuiltinMember } from "../mutating-members.ts"
+import { builtinCallOf, builtinRef, libCallThrows, type TypeResolver } from "@ts-lean/tsir/builtins"
+import { programTypeResolver } from "../throws.ts"
 import type { LibraryRegistry } from "../registry/index.ts"
-import { argumentOwnershipOracle, externalRetainsArgs, holdsSharedValue, type ArgumentOwnership } from "./local.ts"
+import { argumentOwnershipOracle, holdsSharedValue, type ArgumentOwnership } from "./local.ts"
 
 /** Owned-parameter mutation: call-site uniqueness and the throw-path rule
  * (T-P3-05, spec 007 §4 R-UniqueParam and §8 R-ThrowPath).
@@ -205,75 +206,15 @@ function mutationSites(
   return sites
 }
 
-/** Members of the non-retaining ES owners (`externalRetainsArgs` in
- * `ownership/local.ts`) whose algorithm can throw on well-typed operands under
- * the realm assumptions of spec 007 §10 (T-P0-41). ECMA-262, 2025 edition:
- *  - `String.prototype` (§22.1.3): `localeCompare` / `toLocaleLowerCase` /
- *    `toLocaleUpperCase` (RangeError: an invalid locale), `match` / `matchAll` /
- *    `search` (a string pattern is compiled: SyntaxError), `matchAll` /
- *    `replaceAll` (TypeError: a non-global RegExp), `normalize` (RangeError: an
- *    unknown form), `repeat` (RangeError: a negative or infinite count);
- *    `String.fromCodePoint` (RangeError: not a code point).
- *  - `Number.prototype` (§21.1.3): `toExponential` / `toFixed` / `toPrecision` /
- *    `toString` (RangeError: digits or radix out of range), `toLocaleString`.
- *  - `BigInt.prototype` (§21.2.3): `toString` (radix), `toLocaleString`;
- *    `BigInt.asIntN` / `asUintN` (RangeError: ToIndex of the bit count).
- *  - `JSON` (§25.5): `parse` (SyntaxError), `stringify` (TypeError: a cycle or
- *    a BigInt).
- *  - `Array.prototype` (§23.1.3): `reduce` / `reduceRight` (TypeError on an
- *    empty array without an initial value: see {@link NEEDS_INITIAL}), `with`
- *    (RangeError: index out of range), `toLocaleString` (the elements'
- *    `toLocaleString` takes locales); `Array.fromAsync` (asynchronous: outside
- *    the synchronous model); `Array.from` (§23.1.2.1: an array-like source
- *    constructs `new Array(len)`, a RangeError for `{ length: 2 ** 32 }`,
- *    ArrayCreate §10.4.2.2; reviewer amendment).
- *  - `Array.prototype` `join` / `toString` / `toSorted` without a comparator:
- *    see {@link ELEMENT_TO_STRING} (a throw site unless every element is
- *    primitive).
- *  - `Set.prototype` set methods (§24.2.4): `difference` `intersection`
- *    `isDisjointFrom` `isSubsetOf` `isSupersetOf` `symmetricDifference` `union`
- *    read `size` / `has` / `keys` of a set-like argument (GetSetRecord:
- *    TypeError / RangeError for a user record that satisfies `ReadonlySetLike`).
- *  - `new` and `prototype` of every constructor interface.
- * A RangeError that only an allocation beyond the engine's size limits can
- * raise (`padStart(1e10)`, `concat`, `join`) is outside the model exactly as it
- * is for string concatenation and array literals, which are not throw sites
- * anywhere. `ownership-params.test.ts` checks every member of every
- * non-retaining owner of the TypeScript lib is classified. */
-export const THROWING_READS: ReadonlyMap<string, ReadonlySet<string>> = new Map(
-  Object.entries({
-    String: "localeCompare match matchAll normalize repeat replaceAll search toLocaleLowerCase toLocaleUpperCase",
-    StringConstructor: "fromCodePoint new prototype",
-    Number: "toExponential toFixed toLocaleString toPrecision toString",
-    NumberConstructor: "new prototype",
-    BooleanConstructor: "new prototype",
-    BigInt: "toLocaleString toString",
-    BigIntConstructor: "asIntN asUintN prototype",
-    JSON: "parse stringify",
-    Array: "reduce reduceRight toLocaleString with",
-    ReadonlyArray: "reduce reduceRight toLocaleString with",
-    ArrayConstructor: "from fromAsync new prototype",
-    MapConstructor: "new prototype",
-    Set: "difference intersection isDisjointFrom isSubsetOf isSupersetOf symmetricDifference union",
-    ReadonlySet: "difference intersection isDisjointFrom isSubsetOf isSupersetOf symmetricDifference union",
-    SetConstructor: "new prototype",
-  }).map(([owner, members]) => [owner, new Set(members.split(" "))]),
-)
-
-/** `reduce` / `reduceRight` throw only without an initial value. */
-const NEEDS_INITIAL: ReadonlySet<string> = new Set(["reduce", "reduceRight"])
-
-/** `Array.prototype` members that convert EVERY element with ToString
- * (reviewer amendment to T-P0-41): `join` (§23.1.3.18, step 7.c.i ToString of
- * each element), `toString` (§23.1.3.36: `join`), `toSorted` with the default
- * comparator (§23.1.3.34 → SortCompare §23.1.3.30.2 steps 5–6: ToString of
- * both values). ToString of an object runs ToPrimitive, i.e. the object's own
- * `toString` / `valueOf`, and the front-end admits a record whose `toString`
- * field is a function that throws (`{ n: 1, toString: () => { throw "x" } }`,
- * extracted; any object assignable to the element type may carry one), so
- * such a call is a throw site unless every element is (recursively) primitive.
- * Owners: `Array`, `ReadonlyArray`. */
-export const ELEMENT_TO_STRING: ReadonlySet<string> = new Set(["join", "toString", "toSorted"])
+/** `Array.prototype` `join` / `toString` / `toSorted` (the catalogue's `unlessElementsPrimitive`
+ * rule) convert EVERY element with ToString (reviewer amendment to T-P0-41): `join` (§23.1.3.18, step
+ * 7.c.i ToString of each element), `toString` (§23.1.3.36: `join`), `toSorted` with the default
+ * comparator (§23.1.3.34 → SortCompare §23.1.3.30.2 steps 5–6: ToString of both values). ToString of an
+ * object runs ToPrimitive, i.e. the object's own `toString` / `valueOf`, and the front-end admits a
+ * record whose `toString` field is a function that throws (`{ n: 1, toString: () => { throw "x" } }`,
+ * extracted; any object assignable to the element type may carry one), so such a call is a throw site
+ * unless every element is (recursively) primitive. A comparator argument (`toSorted(compare)`) does not
+ * stringify: the comparator is a function operand (`isThrowingCall`). */
 
 /** Whether ToString of a value of this type runs no user code: a primitive, an
  * option of one, an array or tuple of such (an array's `toString` is `join`). */
@@ -290,39 +231,54 @@ function stringifiesWithoutUserCode(type: TsirType | undefined): boolean {
  *
  * JavaScript keeps a partial mutation when an external throws after it, so a
  * call that CAN throw after the first mutation is a throw site of R-ThrowPath.
- * Decision (recorded in the T-P0-41 handoff): an `x:es/` member of a known
- * non-retaining owner (`externalRetainsArgs`, the retention table of
- * `ownership/local.ts`) does not throw unless {@link THROWING_READS} says it
- * does; a library model (`libCall`) throws exactly when its registry entry
- * records `throws` (T-P0-18), and every call is a throw site when no registry
- * is supplied or the model is unknown; every other external (a package export,
+ * Decision (recorded in the T-P0-41 handoff, T-BLT-02): an ES built-in call
+ * (`x:es/…`, or a `lib:es/…` model) throws as its catalogue row says
+ * (`@ts-lean/tsir/builtins`: the `throws` rule of an `extCall`'s row, the selected
+ * form's named error for an ES `libCall`, `libCallThrows`); a package model
+ * (`pkg:…` `libCall`) throws exactly when its registry entry records `throws`
+ * (T-P0-18), and every library call is a throw site when no registry is
+ * supplied or the model is unknown; every other external (a package export,
  * a global, a mutating built-in, `Function#call`) is a throw site, as
  * `refineThrowEffects` and the thrown-type analysis assume. The model's
  * conservative extern (its `JsResult` channel) is not what decides: a path the
  * model has and JavaScript never takes carries no JavaScript mutation to lose. */
-function externalMayThrow(expr: Extract<TsirExpr, { k: "extCall" | "libCall" }>, registry: LibraryRegistry | undefined): boolean {
+export function externalMayThrow(expr: Extract<TsirExpr, { k: "extCall" | "libCall" }>, sites: Pick<ThrowSites, "registry" | "types">): boolean {
   if (expr.k === "libCall") {
+    const { registry } = sites
     if (registry === undefined) return true
+    if (builtinRef(expr.model) !== undefined) return libCallThrows(expr, sites.types) !== null
     const entry = registry.get(expr.model)
     return entry === undefined || entry.throws !== undefined
   }
-  if (externalRetainsArgs(expr.ext)) return true
-  const parsed = parseBuiltinMember(expr.ext)
-  if (parsed === undefined) return true
-  if ((parsed.owner === "Array" || parsed.owner === "ReadonlyArray") && ELEMENT_TO_STRING.has(parsed.member)) {
-    // `toSorted(compare)` does not stringify: the comparator is a function operand (`isThrowingCall`).
-    if (parsed.member === "toSorted" && expr.args.length > 0) return false
-    const receiver = (expr.receiver as { readonly type?: TsirType } | undefined)?.type
-    return !(receiver !== undefined && (receiver.k === "array" || receiver.k === "tuple") && stringifiesWithoutUserCode(receiver))
+  const call = builtinCallOf(expr)
+  if (call === undefined) return true
+  const rule = call.row.facts.throws
+  switch (rule.k) {
+    case "never":
+      return false
+    case "always":
+      return true
+    case "unlessArgs":
+      return expr.args.length < rule.atLeast
+    case "unlessElementsPrimitive": {
+      // A comparator argument (`toSorted(compare)`) does not stringify: it is a function operand (`isThrowingCall`).
+      if (call.row.facts.callbacks.some((callback) => expr.args.length > callback.arg)) return false
+      const receiver = (expr.receiver as { readonly type?: TsirType } | undefined)?.type
+      return !(receiver !== undefined && (receiver.k === "array" || receiver.k === "tuple") && stringifiesWithoutUserCode(receiver))
+    }
+    default: {
+      const unreachable: never = rule
+      throw new Error(`ts-lean internal error: unhandled throw rule ${JSON.stringify(unreachable)}`)
+    }
   }
-  if (THROWING_READS.get(parsed.owner)?.has(parsed.member) !== true) return false
-  return !NEEDS_INITIAL.has(parsed.member) || expr.args.length < 2
 }
 
 /** Which calls can throw, given the same-program throwing declarations. */
 interface ThrowSites {
   readonly callees: ReadonlySet<string>
   readonly registry: LibraryRegistry | undefined
+  /** Resolves alias refs for the catalogue's call-form selection. */
+  readonly types: TypeResolver
 }
 
 /** A call that can throw by itself: a same-program function that throws (by
@@ -338,7 +294,7 @@ function isThrowingCall(expr: TsirExpr, sites: ThrowSites): boolean {
     return !callee.startsWith("v:") || sites.callees.has(callee)
   }
   if (expr.k !== "extCall" && expr.k !== "libCall") return false
-  if (externalMayThrow(expr, sites.registry)) return true
+  if (externalMayThrow(expr, sites)) return true
   return exprParts(expr).some((part) => !Array.isArray(part) && functionValueMayThrow(part as TsirExpr, sites))
 }
 
@@ -509,7 +465,7 @@ export function analyzeParamOwnership(
   for (const fn of functions) {
     if (fn.throws !== null || fn.effects.throws) throwingCallees.add(fn.id)
   }
-  const throwSites: ThrowSites = { callees: throwingCallees, registry: options.registry }
+  const throwSites: ThrowSites = { callees: throwingCallees, registry: options.registry, types: programTypeResolver(program) }
   for (let changed = true; changed; ) {
     changed = false
     for (const fn of functions) {

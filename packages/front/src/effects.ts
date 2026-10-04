@@ -1,7 +1,6 @@
 import { exprParts, walkStmts, type DeclId, type LocalId, type Place, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt } from "@ts-lean/tsir"
 import { isFreshTemporary } from "./lower/receiver-mutation.ts"
-import { mutatingCallOf } from "./mutating-members.ts"
-import { valueRoots, valueShape, type ValueRoots } from "./value-sources.ts"
+import { valueRoots, valueShape, writeCallOf, type ValueRoots } from "./value-sources.ts"
 
 /** Refine every function's `EffectSummary.throws` to a fixpoint over the
  * module-local call graph (T-P0-10): a function throws if its body throws,
@@ -161,8 +160,8 @@ export interface ParamMutationFacts {
  * which a callee may mutate them.
  *
  * A parameter is mutated by (1) an assignment into a place whose root is the
- * parameter or a local that aliases it, (2) a call of the mutating-member table
- * (`mutating-members.ts`: `b.items.push(x)`, `Object.assign(b, …)`) whose
+ * parameter or a local that aliases it, (2) a call of a built-in that writes an operand
+ * (the catalogue's `writes` fact: `b.items.push(x)`, `Object.assign(b, …)`) whose
  * written operand is, or is part of, the parameter's storage, and (3), resolved
  * by {@link refineMutationEffects}, passing a reference to it to a same-program
  * callee that mutates the matching parameter. Aliases are tracked
@@ -240,7 +239,7 @@ export function paramMutationFacts(statements: readonly TsirStmt[], paramIds: re
         if (statement.k === "try" && statement.catchBinding !== null) add(is, statement.catchBinding, params)
       },
       expr: (expr) => {
-        const call = mutatingCallOf(expr)
+        const call = writeCallOf(expr)
         if (call !== undefined && call.operand !== null) {
           // The written operand may now hold every other operand of the call.
           const operand = rootsOf(flowOf(call.operand))
@@ -275,8 +274,8 @@ export function paramMutationFacts(statements: readonly TsirStmt[], paramIds: re
       mark(statement, depth === 1 ? isParams(root) : reachParams(root))
     },
     expr: (expr) => {
-      const call = mutatingCallOf(expr)
-      if (call !== undefined && call.member.indirect !== true && call.operand !== null && !isFreshTemporary(call.operand)) {
+      const call = writeCallOf(expr)
+      if (call !== undefined && call.indirect !== true && call.operand !== null && !isFreshTemporary(call.operand)) {
         mark(expr, resolve(flowOf(call.operand)).is)
       }
       if (expr.k === "call" && String(expr.callee).startsWith("v:")) {

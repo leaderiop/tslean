@@ -1,4 +1,5 @@
-import { walkStmts, type DeclId, type TsirFunction, type TsirProgram, type TsirType } from "@ts-lean/tsir"
+import { programTypeTable, unaliased, walkStmts, type DeclId, type TsirFunction, type TsirProgram, type TsirType } from "@ts-lean/tsir"
+import { builtinRef, libCallThrows, type TypeResolver } from "@ts-lean/tsir/builtins"
 import type { DiagnosticCode } from "./diagnostics.ts"
 import type { LibraryRegistry } from "./registry/index.ts"
 
@@ -48,6 +49,13 @@ function mergeThrown(target: TsirType[], addition: readonly TsirType[]): boolean
   return changed
 }
 
+/** Resolves the alias refs of the program's types, for the catalogue's call-form selection
+ * (`libCallThrows`). */
+export function programTypeResolver(program: TsirProgram): TypeResolver {
+  const decls = programTypeTable(program.modules)
+  return { resolve: (type) => unaliased(type, { resolve: (id) => decls.decl(id) }) }
+}
+
 /** Direct facts collected from one function's lowered body. */
 interface DirectFacts {
   readonly thrown: TsirType[]
@@ -65,7 +73,7 @@ interface DirectFacts {
  * the function calls the lambda (a `map`/`reduce` callback), so a `throw`,
  * call, external or `try` in them belongs to the function (T-P0-30); a lambda
  * that is never called over-approximates. */
-function collectDirect(fn: TsirFunction, registry: LibraryRegistry): DirectFacts {
+function collectDirect(fn: TsirFunction, registry: LibraryRegistry, types: TypeResolver): DirectFacts {
   const thrown: TsirType[] = []
   const callees: string[] = []
   let callsExternal = false
@@ -82,8 +90,11 @@ function collectDirect(fn: TsirFunction, registry: LibraryRegistry): DirectFacts
       if (expr.k === "extCall") callsExternal = true
       if (expr.k === "libCall") {
         libThrows.push(expr.model)
-        const entry = registry.get(expr.model)
-        if (entry?.throws !== undefined) mergeThrown(thrown, [{ k: "opaque", origin: { k: "lib", name: `es/${entry.throws}` } }])
+        // An ES built-in's thrown error is its selected form's (the catalogue, `libCallThrows`; `"unknown"`
+        // when no form is selected); a package model's is its registry entry's (T-P0-18).
+        const named = builtinRef(expr.model) !== undefined ? libCallThrows(expr, types) : (registry.get(expr.model)?.throws ?? null)
+        if (named === "unknown") mergeThrown(thrown, [UNKNOWN_THROWN])
+        else if (named !== null) mergeThrown(thrown, [{ k: "opaque", origin: { k: "lib", name: `es/${named}` } }])
       }
     },
   })
@@ -103,8 +114,9 @@ export function analyzeThrownTypes(
   const hasTryByFn = new Map<DeclId, boolean>()
   const violations: ThrownViolation[] = []
 
+  const types = programTypeResolver(program)
   for (const fn of functions) {
-    const direct = collectDirect(fn, registry)
+    const direct = collectDirect(fn, registry, types)
     thrownByFn.set(fn.id, direct.thrown)
     calleesByFn.set(fn.id, direct.callees)
     externalByFn.set(fn.id, direct.callsExternal)

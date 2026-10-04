@@ -8,8 +8,8 @@ import type {
   TsirStmt,
   TsirType,
 } from "@ts-lean/tsir"
-import { mutatingCallOf, mutatingMemberOf, type MutatingCall } from "../mutating-members.ts"
-import { valueRoots, valueShape } from "../value-sources.ts"
+import { builtinCallOf } from "@ts-lean/tsir/builtins"
+import { valueRoots, valueShape, writeCallOf, type WriteCall } from "../value-sources.ts"
 import { isFreshTemporary } from "../lower/receiver-mutation.ts"
 import { PRIMITIVE_KINDS, exprParts, placeExprs, stmtParts, walkExpr, walkStmts, type TsirPart, type TsirVisitor } from "@ts-lean/tsir"
 
@@ -80,7 +80,7 @@ type OwnershipCode = "TSL-E300" | "TSL-E306"
  * examined the same way; only a primitive READ (`out.length`) is exempt.
  *
  * Mutating built-in calls (`arr.push(x)`, `map.set(k, v)`, `Object.assign(t, s)`)
- * are recognised from the ONE table of `mutating-members.ts` (T-P0-49), which
+ * are recognised from the catalogue's `writes` fact (`@ts-lean/tsir/builtins`; T-P0-49, T-BLT-02), which
  * names the operand each member writes: the receiver the `extCall` / `libCall`
  * carries (T-P0-23), or a static's first argument. The call is a deep mutation
  * of the operand's root local, exactly like `root.f = v`: a parameter or loop
@@ -131,14 +131,9 @@ const isPrimitiveExpr = (expr: TsirExpr): boolean => {
 
 const isAllocation = (expr: TsirExpr): boolean => {
   if (expr.k === "array" || expr.k === "object" || expr.k === "spreadUpdate" || expr.k === "spreadMerge") return true
-  if (expr.k === "libCall") return expr.model.endsWith("#constructor")
+  if (expr.k === "libCall") return builtinCallOf(expr)?.ref.placement === "constructor"
   return false
 }
-
-/** Writers that can leave one value in several slots of their operand
- * (T-P0-44): `fill(v)` stores `v` everywhere, `copyWithin` copies slots onto
- * slots. Names of members of the table in `mutating-members.ts`. */
-const SLOT_DUPLICATING: ReadonlySet<string> = new Set(["fill", "copyWithin"])
 
 const isFunctionValue = (expr: TsirExpr): boolean => (expr as { readonly type?: TsirType }).type?.k === "fn"
 
@@ -148,7 +143,7 @@ const isFunctionValue = (expr: TsirExpr): boolean => (expr as { readonly type?: 
  * caller handles as an alias). */
 function sharesReceiverSlots(expr: TsirExpr): boolean {
   if (expr.k !== "extCall" && expr.k !== "libCall") return false
-  const identity = mutatingCallOf(expr)?.member.returnsOperand !== true
+  const identity = writeCallOf(expr)?.returnsOperand !== true
   return valueShape(expr).sources.some((source) => source.k === "view" || (identity && source.k === "is" && source.of === expr.receiver))
 }
 
@@ -159,55 +154,16 @@ function liveViewedLocal(expr: TsirExpr): LocalId | undefined {
   return view === undefined ? undefined : exprRoot(view.of)
 }
 
-/** ES built-in owners whose members never keep a reference to an argument,
- * except the members of the mutating-member table (`mutating-members.ts`). Callbacks they take run
- * synchronously; their bodies are walked like any other code. */
-const NON_RETAINING_OWNERS: ReadonlySet<string> = new Set([
-  "String",
-  "Number",
-  "Boolean",
-  "BigInt",
-  "Math",
-  "JSON",
-  "Array",
-  "ReadonlyArray",
-  "Map",
-  "ReadonlyMap",
-  "Set",
-  "ReadonlySet",
-])
-
-/** `Object` statics that only read (`assign`, `defineProperty`,
- * `setPrototypeOf` store their arguments and are not listed). */
-const NON_RETAINING_OBJECT_STATICS: ReadonlySet<string> = new Set([
-  "keys",
-  "values",
-  "entries",
-  "hasOwn",
-  "getOwnPropertyNames",
-  "isFrozen",
-  "isSealed",
-  "isExtensible",
-])
-
 /** Whether an external / library callee (`x:es/Array#prototype.push`,
- * `lib:es/Math#max`) may keep a reference to any of its arguments. Anything
- * that is not a known non-retaining ES built-in (a package export, a global,
- * a `Function#call`, `Reflect.*`) is an uncontracted hand-off. */
-export function externalRetainsArgs(id: string): boolean {
-  const match = /^es\/([A-Za-z]+)#(?:prototype\.)?(.+)$/.exec(id.replace(/^(?:x|lib):/, ""))
-  if (match === null) return true
-  // Static members hang off the constructor interface (`NumberConstructor#isFinite`,
-  // `ObjectConstructor#keys`); `Math` / `JSON` are the namespace objects.
-  const owner = (match[1] as string).replace(/Constructor$/, "")
-  const member = match[2] as string
-  // A member that writes an operand (`push`, `set`, `add`, `fill`, `splice`,
-  // `getOrInsert`, …) may store any of its arguments into it: the table does
-  // not record which arguments a writer keeps, so every one of them is kept.
-  // (That over-approximates `sort`'s comparator and `delete`'s key: loud.)
-  if (mutatingMemberOf(id) !== undefined) return true
-  if (owner === "Object") return !NON_RETAINING_OBJECT_STATICS.has(member)
-  return !NON_RETAINING_OWNERS.has(owner)
+ * `lib:es/Math#max`) may keep a reference to any of its arguments: the catalogue
+ * row's `retainsArgs` fact. A member that writes an operand (`push`, `set`, `add`,
+ * `fill`, `splice`, `getOrInsert`, …) may store any of its arguments into it and
+ * retains every one of them (that over-approximates `sort`'s comparator and
+ * `delete`'s key: loud). Anything that is not an ES built-in (a package export, an
+ * `x:effect/…` model) is an uncontracted hand-off: it retains. */
+function callRetainsArgs(expr: Extract<TsirExpr, { readonly k: "extCall" | "libCall" }>): boolean {
+  const call = builtinCallOf(expr)
+  return call === undefined || call.row.facts.retainsArgs
 }
 
 /** Whether argument `index` of a call to the user function `callee` is kept
@@ -578,19 +534,19 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
       // `xs.slice()`, `m.values()`): the receiver's interior escapes when the
       // call returns (T-P0-44). Any other receiver expression (a call result, a
       // lambda-bearing chain) is scanned like an argument.
-      const call = mutatingCallOf(expr)
+      const call = writeCallOf(expr)
       if (expr.receiver !== undefined) {
         const receiverRoot = exprRoot(expr.receiver)
         if (receiverRoot === undefined) scanExpr(expr.receiver, except)
         // A kept live view (`xs.values()`) or `xs.valueOf()` sees the receiver's own slots.
-        else if (!resultDiscarded && receiverRoot !== except && call?.member.returnsOperand !== true) escape(receiverRoot, expr, !sharesReceiverSlots(expr))
+        else if (!resultDiscarded && receiverRoot !== except && call?.returnsOperand !== true) escape(receiverRoot, expr, !sharesReceiverSlots(expr))
       }
       // A writer that returns its operand (`arr.sort()`, `m.set(k, v)`,
-      // `mutating-members.ts` `returnsOperand`) hands the operand ITSELF to
+      // the catalogue's `returnsOperand`) hands the operand ITSELF to
       // whoever holds the result: `const y = arr.sort()` aliases `arr` (T-P0-49),
       // from the moment the call returns (after its own write).
       // Only a result the statement discards creates no alias.
-      if (!resultDiscarded && call?.member.returnsOperand === true && call.operand !== null) scanExpr(call.operand, except, false, expr)
+      if (!resultDiscarded && call?.returnsOperand === true && call.operand !== null) scanExpr(call.operand, except, false, expr)
       for (const arg of expr.args) scanExpr(arg, except)
       return
     }
@@ -630,7 +586,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
       retained = (index) => unknownCallee || retains(callee as DeclId, index)
       keepsArgs = unknownCallee
     } else {
-      keepsArgs = externalRetainsArgs(String(expr.k === "extCall" ? expr.ext : expr.model))
+      keepsArgs = callRetainsArgs(expr)
       retained = () => keepsArgs
     }
     const receiver = expr.k === "call" ? undefined : expr.receiver
@@ -791,7 +747,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
   // after the scan, so every `for...of` binding is known.
   walkStmts(fn.body, {
     expr: (expr) => {
-      const call = mutatingCallOf(expr)
+      const call = writeCallOf(expr)
       if (call === undefined) return
       const root = mutatedLocalOf(call)
       if (root === undefined) {
@@ -800,7 +756,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
         // written below its own slots (the indirect invocation is R-External).
         // A fresh temporary (`[...new Set([...a, ...b])].sort()`) is written, not
         // what it was built from.
-        if (call.member.indirect === true || call.operand === null || isFreshTemporary(call.operand)) return
+        if (call.indirect === true || call.operand === null || isFreshTemporary(call.operand)) return
         for (const reached of valueContents(call.operand).locals) {
           deepMutations.push({ root: reached, via: "call", depth: 2, anchor: expr })
         }
@@ -813,7 +769,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
       // writer that puts one value in several slots (`fill`) or copies slots
       // onto slots (`copyWithin`) makes the operand hold one value twice.
       const stored = joinContents(exprParts(expr).filter((p) => !Array.isArray(p) && p !== call.operand).map((p) => valueContents(p as TsirExpr)))
-      store(root, SLOT_DUPLICATING.has(call.member.member) ? { locals: stored.locals, unknown: true } : stored, expr)
+      store(root, call.duplicatesSlots ? { locals: stored.locals, unknown: true } : stored, expr)
     },
   })
   for (const local of reboundElsewhere) allocated.delete(local)
@@ -910,13 +866,13 @@ function moduleRoot(expr: TsirExpr): string | undefined {
 }
 
 /** The local a mutating-table call writes (T-P0-49): the root of its operand
- * (the receiver, or a static's first argument, `mutating-members.ts`), or
+ * (the receiver, or a static's first argument, per the catalogue's `writes` fact), or
  * `undefined` when the write cannot be attributed to a local: no operand (a
  * receiver the lowering did not keep), an operand with no local root (a call
  * result), or an indirect invocation (`f.call(xs, …)`: the invoked function
  * is not in the IR, so what it writes is unknown). */
-function mutatedLocalOf(call: MutatingCall): LocalId | undefined {
-  if (call.member.indirect === true || call.operand === null) return undefined
+function mutatedLocalOf(call: WriteCall): LocalId | undefined {
+  if (call.indirect === true || call.operand === null) return undefined
   return exprRoot(call.operand)
 }
 
@@ -933,12 +889,12 @@ function hasMutatingCall(body: readonly TsirStmt[], loopRoot: LocalId): boolean 
   walkStmts(body, {
     expr: (expr) => {
       if (found) return
-      const call = mutatingCallOf(expr)
+      const call = writeCallOf(expr)
       if (call === undefined) return
       // A fresh temporary (`[...xs].sort()`) is a copy nothing else holds: it
       // is not the iterated array (T-P3-08: this refused `sortedCopyInLoop`
       // once the pass ran in extraction). An indirect invocation stays refused.
-      if (call.member.indirect !== true && call.operand !== null && isFreshTemporary(call.operand)) return
+      if (call.indirect !== true && call.operand !== null && isFreshTemporary(call.operand)) return
       const root = mutatedLocalOf(call)
       if (root === undefined || root === loopRoot) found = true
     },
@@ -1162,7 +1118,7 @@ export function analyzeLocalMutation(program: TsirProgram): LocalMutationAnalysi
   const moduleWrites = (decl: DeclId, visit: (visitor: TsirVisitor) => void): void => {
     visit({
       expr: (expr) => {
-        const call = mutatingCallOf(expr)
+        const call = writeCallOf(expr)
         if (call === undefined || call.operand === null) return
         const root = moduleRoot(call.operand)
         if (root === undefined) return

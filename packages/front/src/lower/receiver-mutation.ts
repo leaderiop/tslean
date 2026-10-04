@@ -1,6 +1,7 @@
 import { walkExpr, walkStmts, type Diagnostic, type Place, type TsirExpr, type TsirStmt } from "@ts-lean/tsir"
 import { CODES } from "../diagnostics.ts"
-import { mutatingCallOf, mutatingMemberOf, parseBuiltinMember, returnsFreshContainer, type MutatingMember } from "../mutating-members.ts"
+import { builtinCallOf } from "@ts-lean/tsir/builtins"
+import { writeCallOf, type WriteCall } from "../value-sources.ts"
 import { localSourceName } from "./context.ts"
 
 /** Receiver mutation is never silently dropped (T-P0-47, TSL-E313).
@@ -15,7 +16,7 @@ import { localSourceName } from "./context.ts"
  * T-P3-08; until then the enclosing declaration is REFUSED.
  *
  * The rule is the sound minimum. A call to a receiver-mutating built-in
- * (`mutating-members.ts`, verified against ECMA-262) is accepted only when the
+ * (the catalogue's `writes` fact, verified against ECMA-262) is accepted only when the
  * mutated operand is a FRESH TEMPORARY: an expression that allocates the value
  * the call mutates, so no name, parameter, field or other expression can
  * observe the update: an array literal (spread included), an object literal, a
@@ -36,7 +37,7 @@ import { localSourceName } from "./context.ts"
 
 export interface ReceiverMutation {
   readonly call: TsirExpr
-  readonly member: MutatingMember
+  readonly write: WriteCall
   /** The mutated operand's expression, or `null` when the call carries none
    * (an instance member whose receiver the lowering did not keep). */
   readonly operand: TsirExpr | null
@@ -57,15 +58,11 @@ export function isFreshTemporary(expr: TsirExpr): boolean {
       return isFreshTemporary(expr.arg)
     case "cond":
       return isFreshTemporary(expr.then) && isFreshTemporary(expr.else)
-    case "libCall": {
-      // `new Map(…)` / `new Set(…)` allocate.
-      if (expr.model.endsWith("#constructor")) return true
-      if (returnsFreshContainer(expr.model)) return true
-      return chainsFresh(expr.model, expr.receiver ?? undefined, expr.args)
-    }
+    case "libCall":
     case "extCall": {
-      if (returnsFreshContainer(expr.ext)) return true
-      return chainsFresh(expr.ext, expr.receiver, expr.args)
+      // `new Map(…)` / `new Set(…)` and the members returning a new container allocate.
+      if (builtinCallOf(expr)?.row.facts.result.k === "fresh") return true
+      return chainsFresh(expr)
     }
     default:
       return false
@@ -74,11 +71,10 @@ export function isFreshTemporary(expr: TsirExpr): boolean {
 
 /** A mutator that returns its operand keeps a fresh operand fresh
  * (`[...xs].sort()` is the array it sorted). */
-function chainsFresh(id: string, receiver: TsirExpr | undefined, args: readonly TsirExpr[]): boolean {
-  const member = mutatingMemberOf(id)
-  if (member === undefined || !member.returnsOperand) return false
-  const operand = member.operand === "receiver" ? receiver : args[0]
-  return operand !== undefined && isFreshTemporary(operand)
+function chainsFresh(expr: TsirExpr): boolean {
+  const write = writeCallOf(expr)
+  if (write === undefined || !write.returnsOperand) return false
+  return write.operand !== null && isFreshTemporary(write.operand)
 }
 
 function describe(expr: TsirExpr, params: ReadonlySet<string>): string {
@@ -113,14 +109,14 @@ export function findReceiverMutations(
 ): ReceiverMutation[] {
   const found: ReceiverMutation[] = []
   const visit = (expr: TsirExpr): void => {
-    const call = mutatingCallOf(expr)
-    if (call === undefined) return
-    const { member, operand } = call
+    const write = writeCallOf(expr)
+    if (write === undefined) return
+    const { operand } = write
     // An indirect invocation is refused whatever it is called on: the invoked function is not in the IR.
-    if (member.indirect !== true && operand !== null && isFreshTemporary(operand)) return
+    if (write.indirect !== true && operand !== null && isFreshTemporary(operand)) return
     found.push({
       call: expr,
-      member,
+      write,
       operand,
       what: operand === null ? "a receiver the lowering did not keep" : describe(operand, params),
     })
@@ -139,12 +135,12 @@ export function refuseReceiverMutation(
   const [first, ...rest] = findReceiverMutations(root, params)
   if (first === undefined) return undefined
   const registered = CODES["TSL-E313"]
-  const target = first.member.operand === "receiver" ? "its receiver" : "its first argument"
+  const target = first.write.target === "receiver" ? "its receiver" : "its first argument"
   const more = rest.length === 0 ? "" : ` (and ${rest.length} more in this declaration)`
-  const parsed = parseBuiltinMember(first.call.k === "extCall" ? first.call.ext : first.call.k === "libCall" ? first.call.model : "")
-  const label = parsed === undefined ? first.member.member : `${parsed.owner}${parsed.instance ? "#" : "."}${parsed.member}`
+  const { ref } = first.write
+  const label = `${ref.spelledOwner}${ref.placement === "instance" ? "#" : "."}${ref.member}`
   const detail =
-    first.member.indirect === true
+    first.write.indirect === true
       ? `\`${label}\` invokes a function value the IR does not carry, so a receiver-mutating callee (\`xs.push.call(xs, 1)\`) or a callee that writes its arguments would vanish; the value semantics cannot carry that update${more}`
       : `\`${label}\` mutates ${target}, ${first.what}; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call${more}`
   return {

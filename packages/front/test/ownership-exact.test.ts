@@ -1246,8 +1246,8 @@ describe("interimLibraryFlowFacts: today's library rules as parameter types (T-F
   const array = (elem: TsirType): TsirType => ({ k: "array", elem, readonly: true })
   const fn = (params: TsirType[], result: TsirType): TsirType => ({ k: "fn", params, result, throws: null })
   const v = (id: string, type: TsirType): TsirExpr => ({ k: "var", ref: id, type, span: meta.span }) as unknown as TsirExpr
-  const call = (member: string, receiver: TsirExpr | null, args: readonly TsirExpr[], type: TsirType, kind: "libCall" | "extCall" = "libCall") =>
-    ({ k: kind, ...(kind === "libCall" ? { model: `lib:es/ReadonlyArray#prototype.${member}` } : { ext: `x:es/ReadonlyArray#prototype.${member}` }), receiver, args, type, span: meta.span }) as unknown as Extract<TsirExpr, { k: "libCall" | "extCall" }>
+  const call = (member: string, receiver: TsirExpr | null, args: readonly TsirExpr[], type: TsirType, kind: "libCall" | "extCall" = "libCall", owner = "ReadonlyArray") =>
+    ({ k: kind, ...(kind === "libCall" ? { model: `lib:es/${owner}#prototype.${member}` } : { ext: `x:es/${owner}#prototype.${member}` }), receiver, args, type, span: meta.span }) as unknown as Extract<TsirExpr, { k: "libCall" | "extCall" }>
   const typesOf = (c: Extract<TsirExpr, { k: "libCall" | "extCall" }>) => interimLibraryFlowFacts.parameterTypes(c)
   const self = array(Len)
 
@@ -1296,8 +1296,11 @@ describe("interimLibraryFlowFacts: today's library rules as parameter types (T-F
     const callback = v("l:cb", fn([Len], NUMBER))
     const map: TsirType = { k: "map", key: STR, value: Len }
     const set: TsirType = { k: "set", elem: Len }
-    expect(typesOf(call("forEach", v("l:m", map), [callback], { k: "void" }, "extCall"))?.[0]).toEqual(fn([Len, STR, map], NUMBER))
-    expect(typesOf(call("forEach", v("l:s", set), [callback], { k: "void" }, "extCall"))?.[0]).toEqual(fn([Len, Len, set], NUMBER))
+    expect(typesOf(call("forEach", v("l:m", map), [callback], { k: "void" }, "extCall", "Map"))?.[0]).toEqual(fn([Len, STR, map], NUMBER))
+    expect(typesOf(call("forEach", v("l:s", set), [callback], { k: "void" }, "extCall", "Set"))?.[0]).toEqual(fn([Len, Len, set], NUMBER))
+    // The owner decides (C03.4): the same ids read as an Array `forEach` over a Map or Set receiver relate nothing.
+    expect(typesOf(call("forEach", v("l:m", map), [callback], { k: "void" }, "extCall"))?.[0]).toBeUndefined()
+    expect(typesOf(call("forEach", v("l:s", set), [callback], { k: "void" }, "extCall"))?.[0]).toBeUndefined()
   })
 
   it("a tuple receiver with different element types has no callback type (opaque); equal ones do", () => {
@@ -1308,7 +1311,7 @@ describe("interimLibraryFlowFacts: today's library rules as parameter types (T-F
     expect(typesOf(call("forEach", v("l:t", same), [callback], { k: "void" }))?.[0]).toEqual(fn([Len, NUMBER, same], NUMBER))
   })
 
-  it("every other member, argument and receiver is opaque; the member is read from the id alone (owner-blind, C03.4)", () => {
+  it("every other member, argument and receiver is opaque; the catalogue row of the id decides, per owner (C03.4)", () => {
     const callback = v("l:cb", fn([Len], NUMBER))
     expect(typesOf(call("includes", v("l:xs", self), [v("l:z", Len)], { k: "bool" }))).toEqual([undefined])
     expect(typesOf(call("map", v("l:xs", self), [v("l:notFn", Len)], array(Len)))).toEqual([undefined])

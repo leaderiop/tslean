@@ -1,4 +1,5 @@
 import { walkExpr, walkStmts, type TsirVisitor, type DeclId, type TsirExpr, type TsirProgram, type TsirType } from "@ts-lean/tsir"
+import { builtinCallOf } from "@ts-lean/tsir/builtins"
 import type { LibraryRegistry } from "../registry/index.ts"
 import { analyzeExactness, type ExactnessAssumption, type ExactnessViolation, type RealmReliance } from "./exact.ts"
 import { checkIdentityKey, isPrimitiveIdentityType, type IdentityOptions } from "./identity.ts"
@@ -97,8 +98,6 @@ export function attachOwnershipFacts(program: TsirProgram): void {
   }
 }
 
-const MEMBERSHIP = /^(?:x|lib):es\/(?:Array|ReadonlyArray)#prototype\.(?:includes|indexOf|lastIndexOf)$/
-
 /** The collection half of R-Identity (spec 007 §5, `TSL-E304`). */
 export function identityKeyViolations(program: TsirProgram): readonly OwnershipRefusal[] {
   const enums = new Set<string>()
@@ -121,13 +120,14 @@ export function identityKeyViolations(program: TsirProgram): readonly OwnershipR
       expr: (expr) => {
         keyed((expr as { readonly type?: TsirType }).type)
         if (expr.k === "lambda") for (const param of expr.params) keyed(param.type)
-        const id = expr.k === "extCall" ? expr.ext : expr.k === "libCall" ? expr.model : undefined
-        if (id === undefined || !MEMBERSHIP.test(id)) return
+        // A membership search (`includes` / `indexOf` / `lastIndexOf`) compares by identity.
+        const call = builtinCallOf(expr)
+        if (call === undefined || call.row.facts.membership === null) return
         const searched = (expr as { readonly args: readonly TsirExpr[] }).args[0]
         const type = (searched as { readonly type?: TsirType } | undefined)?.type
         if (type === undefined) return
         const verdict = checkIdentityKey(type, opts)
-        if (!verdict.ok) reasons.add(`${id.slice(id.lastIndexOf(".") + 1)}: ${verdict.reason}`)
+        if (!verdict.ok) reasons.add(`${call.ref.member}: ${verdict.reason}`)
       },
     })
     for (const reason of [...reasons].sort()) out.push({ decl, code: "TSL-E304", message: `${reason} (spec 007 R-Identity)` })

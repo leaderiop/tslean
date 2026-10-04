@@ -3,7 +3,7 @@ import { SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeFact, TypeRef, VariableStatement } from "../tsapi.ts"
 import { isEsDeclaration, resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
-import { MUTATING_MEMBERS } from "../mutating-members.ts"
+import { catalogueRows } from "@ts-lean/tsir/builtins"
 import type { DiagnosticCode } from "../diagnostics.ts"
 
 /**
@@ -24,8 +24,8 @@ import type { DiagnosticCode } from "../diagnostics.ts"
  * code of every declaration it names (a function it calls, a constant whose
  * value it uses, a class it constructs, a module it imports as a namespace or
  * dynamically). If the code of the reach writes anything (a property or element
- * assignment, `++`/`--`, `delete`, a mutating built-in member of the table in
- * `mutating-members.ts`, also through a computed key, a write to a
+ * assignment, `++`/`--`, `delete`, a built-in member that writes an operand (the catalogue's `writes`
+ * fact), also through a computed key, a write to a
  * module-level binding) other than one level into an object it just allocated
  * in a local `const` (or `this` in a constructor whose base allocates) — never
  * a `new` that can return an existing object (`Proxy`, `Object`, a
@@ -81,17 +81,23 @@ interface Summary {
   readonly modules: Set<string>
 }
 
+/** The member NAMES of the catalogue's rows (`@ts-lean/tsir/builtins`): this analysis runs on the
+ * syntax, before a call has an origin, so a member is judged by name alone, for every owner. */
+const ROWS = catalogueRows()
+
+/** Members that write an operand (the `writes` fact). Iterator and generator members advance or close
+ * their receiver; their protocol names are listed (every other member of those owners returns a new
+ * iterator, which is not a write the program can observe by name). */
 const MUTATING_NAMES: ReadonlySet<string> = new Set([
-  ...MUTATING_MEMBERS.map((m) => m.member),
-  // Iterator and generator members advance or close their receiver.
+  ...ROWS.filter((row) => row.facts.writes !== null && row.ref.family !== "Iterator").map((row) => row.ref.member),
   "next",
   "return",
   "throw",
 ])
 
 /** Built-in members whose result is a container nothing else references
- * (the `FRESH_RESULTS` of `mutating-members.ts`, by name). */
-const FRESH_RESULTS: ReadonlySet<string> = new Set(["concat", "filter", "flat", "flatMap", "map", "slice", "toReversed", "toSorted", "toSpliced", "with", "split", "from", "of", "entries", "fromEntries", "keys", "values", "difference", "intersection", "symmetricDifference", "union"])
+ * (the catalogue's `result: fresh`, by name). */
+const FRESH_NAMES: ReadonlySet<string> = new Set(ROWS.filter((row) => row.facts.result.k === "fresh" && row.ref.placement !== "constructor").map((row) => row.ref.member))
 
 /** Built-in members that read an element of their receiver. */
 const ELEMENT_READS: ReadonlySet<string> = new Set(["get", "at", "find", "findLast"])
@@ -513,7 +519,7 @@ class ModuleInitAnalysis {
         const callee = strip((bare as unknown as { readonly expression: Node }).expression)
         if (callee.kind !== SyntaxKind.PropertyAccessExpression) return false
         const member = textOf((callee as unknown as { readonly name: Node }).name) ?? ""
-        if (FRESH_RESULTS.has(member) && this.isBuiltin(callee)) return true
+        if (FRESH_NAMES.has(member) && this.isBuiltin(callee)) return true
         if (ELEMENT_READS.has(member) && this.isBuiltin(callee)) return this.freshContents(strip((callee as unknown as { readonly expression: Node }).expression), visiting)
         return false
       }

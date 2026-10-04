@@ -35,23 +35,40 @@ describe("thrown-type unions (T-P0-18)", () => {
     expect(externalCaller?.throws).toEqual({ k: "opaque", origin: { k: "lib", name: "unknown" } })
   })
 
-  it("a registry entry's built-in throw surfaces as a named opaque error", () => {
-    // The mechanism, on a synthetic entry: no registered entry carries a `throws`
-    // today (`reduce` used to, until only its initial-value form became a
-    // libCall: that form never throws, T-P0-30).
-    const registry = new LibraryRegistry([
-      { id: "lib:es/Probe#throwsTypeError", kind: "fn", arity: 0, status: "modelled", throws: "TypeError" },
-    ])
-    const span = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
-    const call = { k: "libCall", model: "lib:es/Probe#throwsTypeError", receiver: null, args: [], type: { k: "num" }, span }
+  const span = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
+  /** A program whose one function returns `call`. */
+  const probeProgram = (call: unknown) => {
     const fn = {
       id: "v:input.ts#probe", name: "probe", exported: true, typeParams: [], params: [], result: { k: "num" }, throws: null,
       effects: { throws: false, mutatesParams: [], mutatesCaptures: false, async: false, libEffects: [] },
       ownership: null, body: [{ k: "return", value: call }], span, specs: null,
     }
-    const program = { modules: [{ path: "input.ts", functions: [fn], types: [], constants: [], externals: [], assumptions: [] }] }
-    const analysis = analyzeThrownTypes(program as never, registry)
-    expect(analysis.thrownByFn.get("v:input.ts#probe" as never)).toEqual([{ k: "opaque", origin: { k: "lib", name: "es/TypeError" } }])
+    return { modules: [{ path: "input.ts", functions: [fn], types: [], constants: [], externals: [], assumptions: [] }] }
+  }
+  const thrownBy = (program: unknown, registry: LibraryRegistry) => analyzeThrownTypes(program as never, registry).thrownByFn.get("v:input.ts#probe" as never)
+
+  it("a package model's registry-entry throw surfaces as a named opaque error (the adapter-row path)", () => {
+    // The mechanism, on a synthetic entry of a package model: no ES built-in throws through the registry
+    // (the catalogue's call form decides, below), and no registered entry carries a `throws` today.
+    const registry = new LibraryRegistry([
+      { id: "pkg:probe/mod#throwsTypeError", kind: "fn", arity: 0, status: "modelled", throws: "TypeError" },
+    ])
+    const call = { k: "libCall", model: "pkg:probe/mod#throwsTypeError", receiver: null, args: [], type: { k: "num" }, span }
+    expect(thrownBy(probeProgram(call), registry)).toEqual([{ k: "opaque", origin: { k: "lib", name: "es/TypeError" } }])
+  })
+
+  it("an ES libCall with a modelled form never throws; one no form models contributes the unknown thrown type", () => {
+    const registry = new LibraryRegistry([])
+    const array = { k: "array", elem: { k: "num" }, readonly: false }
+    const receiver = { k: "var", ref: "l:probe_xs", type: array, span }
+    const flat = { k: "libCall", model: "lib:es/Array#prototype.flat", receiver, args: [], type: array, span }
+    expect(thrownBy(probeProgram(flat), registry)).toEqual([])
+    // `flat` over a receiver that is not an array value: the facade form rejects it, no form is selected.
+    const odd = { k: "libCall", model: "lib:es/Array#prototype.flat", receiver: { ...receiver, type: { k: "num" } }, args: [], type: array, span }
+    expect(thrownBy(probeProgram(odd), registry)).toEqual([{ k: "opaque", origin: { k: "lib", name: "unknown" } }])
+    // An ES model the registry (a stale probe entry) says throws is NOT consulted: the catalogue decides.
+    const stale = new LibraryRegistry([{ id: "lib:es/Array#prototype.flat", kind: "method", arity: 0, status: "modelled", throws: "TypeError" }])
+    expect(thrownBy(probeProgram(flat), stale)).toEqual([])
   })
 
   it("reduce with an initial value never throws; without one it is the opaque external (unknown thrown type)", async () => {

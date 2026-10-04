@@ -1,7 +1,7 @@
 import { fieldValueType, isPrimitiveType, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type LibraryFlowFacts, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { builtinCallOf } from "@ts-lean/tsir/builtins"
 import { isFreshTemporary } from "../lower/receiver-mutation.ts"
-import { mutatingCallOf } from "../mutating-members.ts"
-import { identitySources, valueShape } from "../value-sources.ts"
+import { identitySources, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
 
 /** Exactness analysis for reflective operations (T-P3-04, spec 007 §6).
@@ -393,8 +393,8 @@ function sourcesExact(sources: ReadonlyArray<ObjectSource>, result: TsirType, ct
   })
 }
 
-/** Whether the function writes into an object in place: a call of the
- * mutating-member table on anything but a fresh temporary (`Object.assign(o,
+/** Whether the function writes into an object in place: a call of a
+ * built-in that writes an operand on anything but a fresh temporary (`Object.assign(o,
  * x)` adds x's keys to o and to every alias of o), or a call to a
  * same-program function that mutates a parameter; for the deep reading also a
  * field / index assignment (`o.f = p` nests a non-exact value; a declared key
@@ -408,7 +408,7 @@ function writesObjects(fn: TsirFunction, mutators: ReadonlySet<string>, deep: bo
       if (deep && statement.k === "assign" && statement.target.k !== "local") writes = true
     },
     expr: (expr) => {
-      const call = mutatingCallOf(expr)
+      const call = writeCallOf(expr)
       if (call !== undefined && !(call.operand !== null && isFreshTemporary(call.operand))) writes = true
       if (expr.k === "call" && mutators.has(String(expr.callee))) writes = true
     },
@@ -817,63 +817,88 @@ export function describeType(type: TsirType, decls: ReadonlyMap<string, TsirType
 }
 
 // --- Interim library flow facts (T-FLOW-04; deleted by T-FLOW-06) ---------------
-// The library rules of T-P3-15, unchanged, as the parameter types the model
-// calls its callbacks and operands at. T-BLT-02 re-keys them on the catalogue's
-// callback facts (C03.4: they are owner-blind, the member name alone decides),
-// T-FLOW-06 replaces them with the catalogue-backed provider.
-
-/** The array methods whose callback receives `(element, index, array)`, and
- * those whose callback receives `(accumulator, element, index, array)`. */
-const ELEMENT_CALLBACK_MEMBERS: ReadonlySet<string> = new Set(["map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "forEach", "flatMap"])
-const FOLD_CALLBACK_MEMBERS: ReadonlySet<string> = new Set(["reduce", "reduceRight"])
+// The library rules of T-P3-15 as the parameter types the model calls its callbacks
+// and operands at. Since T-BLT-02 they are the catalogue row's `callbacks` and
+// `valueArgs` facts, read per canonical OWNER (C03.4: an `Array`, a `Map` and a `Set`
+// `forEach` pass different parameters; the rules used to be keyed by the member name
+// alone). T-FLOW-06 moves this reader into `@ts-lean/tsir`'s `builtins/flow-facts.ts`.
 
 type FnType = Extract<TsirType, { readonly k: "fn" }>
 
-/** The calling types of a library call's arguments (T-P3-15): an array method's
- * callback receives the receiver's elements (`sort`: two of them), a fold's
- * accumulator is the call's result, its seed and the callback's result flow
- * into it, `map`'s callback result is an element of the result, `concat`'s
- * arguments are arrays of the result; a `Map` / `Set` `forEach` callback
- * receives its values and keys. A callback is typed by its `fn` calling type
- * (the callback may be a lambda or any function value); its result is the
- * callback's own declared one wherever the member relates it to nothing. Every
- * other argument and member is `undefined`: opaque, related at lowering against
- * the resolved signature (`lower/call-flows.ts`). */
+/** What a receiver of an owner gives the callback parameters: its element (an array's, a tuple's
+ * when they all agree, a Set's, a Map's value) and its key (a Map's key, a Set's element). An owner
+ * whose receiver is not of the matching TSIR kind (a typed array, an iterator) has none: its
+ * callbacks stay opaque, related at lowering against the resolved signature (`lower/call-flows.ts`). */
+function receiverParts(owner: string, self: TsirType): { readonly element: TsirType | undefined; readonly value: TsirType | undefined; readonly key: TsirType | undefined } | undefined {
+  if (owner === "Array" && (self.k === "array" || self.k === "tuple")) {
+    // A tuple whose elements differ has no single element type: its callback stays opaque.
+    const element = self.k === "array" ? self.elem : self.elems.every((e) => typeKey(e) === typeKey(self.elems[0] as TsirType)) ? self.elems[0] : undefined
+    return { element, value: undefined, key: undefined }
+  }
+  if (owner === "Map" && self.k === "map") return { element: self.value, value: self.value, key: self.key }
+  if (owner === "Set" && self.k === "set") return { element: self.elem, value: undefined, key: self.elem }
+  return undefined
+}
+
+/** The calling types of a library call's arguments (T-P3-15), from the catalogue row of the
+ * call: a callback receives what its `callbacks` fact names (`element`, `key`, `value`, `index`
+ * (a number), `receiver`, `accumulator` (the call's result)); `map`'s callback result is an element
+ * of the result, a fold's accumulator is the call's result, and its seed (`valueArgs` into
+ * `accumulator`) flows into it; `concat`'s arguments (`valueArgs` into `resultElement` with a
+ * `spread`) are arrays of the result. A callback is typed by its `fn` calling type (the callback
+ * may be a lambda or any function value); its result is the callback's own declared one wherever
+ * the member relates it to nothing (and for `flatMap`, whose callback result is flattened into
+ * the result: not an element). Every other argument and member is `undefined`: opaque, related at
+ * lowering against the resolved signature (`lower/call-flows.ts`). */
 function interimParameterTypes(call: Extract<TsirExpr, { k: "libCall" | "extCall" }>): readonly (TsirType | undefined)[] | undefined {
-  const id = call.k === "libCall" ? call.model : call.ext
-  const member = id.slice(Math.max(id.lastIndexOf("#"), id.lastIndexOf(".")) + 1)
+  const builtin = builtinCallOf(call)
   const receiver = (call as { readonly receiver?: TsirExpr | null }).receiver ?? null
-  if (receiver === null) return undefined
+  if (builtin === undefined || receiver === null) return undefined
   const self = typeOf(receiver)
   if (self === undefined) return undefined
   const out: (TsirType | undefined)[] = call.args.map(() => undefined)
+  const parts = receiverParts(builtin.ref.owner, self)
+  if (parts === undefined) return out
   const result = call.type
-  const callback = (() => {
-    const t = call.args[0] === undefined ? undefined : typeOf(call.args[0])
-    return t?.k === "fn" ? t : undefined
-  })()
-  const calling = (params: readonly TsirType[], result: TsirType): FnType | undefined =>
-    callback === undefined ? undefined : { k: "fn", params, result, throws: callback.throws }
-  if (self.k === "array" || self.k === "tuple") {
-    // A tuple whose elements differ has no single element type: its callback stays opaque.
-    const element = self.k === "array" ? self.elem : self.elems.every((e) => typeKey(e) === typeKey(self.elems[0] as TsirType)) ? self.elems[0] : undefined
-    if (element !== undefined && callback !== undefined) {
-      if (ELEMENT_CALLBACK_MEMBERS.has(member)) out[0] = calling([element, { k: "num" }, self], member === "map" && result.k === "array" ? result.elem : callback.result)
-      if (member === "sort" || member === "toSorted") out[0] = calling([element, element], callback.result)
-      if (FOLD_CALLBACK_MEMBERS.has(member)) out[0] = calling([result, element, { k: "num" }, self], result)
+  const { callbacks, valueArgs } = builtin.row.facts
+  for (const flow of callbacks) {
+    const arg = call.args[flow.arg]
+    const callback = arg === undefined ? undefined : typeOf(arg)
+    if (callback?.k !== "fn") continue
+    const params: TsirType[] = []
+    for (const source of flow.params) {
+      const type =
+        source === "element" ? parts.element
+        : source === "value" ? parts.value
+        : source === "key" ? parts.key
+        : source === "index" ? ({ k: "num" } as TsirType)
+        : source === "receiver" ? self
+        : result // "accumulator" and "result": the call's result
+      if (type === undefined) break
+      params.push(type)
     }
-    if (FOLD_CALLBACK_MEMBERS.has(member) && call.args[1] !== undefined) out[1] = result
-    if (member === "concat") {
+    if (params.length !== flow.params.length) continue
+    const calling: FnType = {
+      k: "fn",
+      params,
+      result: flow.spread !== undefined || flow.result === null ? callback.result : flow.result === "resultElement" ? (result.k === "array" ? result.elem : callback.result) : result,
+      throws: callback.throws,
+    }
+    out[flow.arg] = calling
+  }
+  for (const flow of valueArgs) {
+    if (flow.into === "accumulator") {
+      if (call.args[flow.arg] !== undefined) out[flow.arg] = result
+    } else if (flow.into === "resultElement" && flow.spread !== undefined) {
       // `concat` flattens an array argument one level and appends any other.
       const item = result.k === "array" ? result.elem : undefined
       call.args.forEach((arg, i) => {
+        if (i < flow.arg || (!flow.rest && i > flow.arg)) return
         const t = typeOf(arg)
         out[i] = t === undefined ? undefined : t.k === "array" || t.k === "tuple" ? result : item
       })
     }
   }
-  if (self.k === "map" && member === "forEach" && callback !== undefined) out[0] = calling([self.value, self.key, self], callback.result)
-  if (self.k === "set" && member === "forEach" && callback !== undefined) out[0] = calling([self.elem, self.elem, self], callback.result)
   return out
 }
 

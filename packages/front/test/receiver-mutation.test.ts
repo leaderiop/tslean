@@ -2,7 +2,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import { walkStmts, type TsirExpr, type TsirStmt } from "@ts-lean/tsir"
-import { MUTATING_MEMBERS, mutatingMemberOf } from "../src/mutating-members.ts"
+import { builtinCallOf } from "@ts-lean/tsir/builtins"
+import { WRITERS, writerOf, type Writer } from "./support/writers.ts"
 import { findReceiverMutations, isFreshTemporary, refuseReceiverMutation } from "../src/lower/receiver-mutation.ts"
 import { extractProgram } from "../src/extract.ts"
 import { extractCached } from "./support/extract-cache.ts"
@@ -164,9 +165,9 @@ describe("T-P0-47 the corpus", async () => {
       const visit = (e: TsirExpr): void => {
         if (e.k !== "extCall" && e.k !== "libCall") return
         const id = e.k === "extCall" ? e.ext : e.model
-        const member = mutatingMemberOf(id)
-        if (member === undefined) return
-        const operand = member.operand === "receiver" ? e.receiver : e.args[0]
+        const written = builtinCallOf(e)
+        if (written === undefined || written.row.facts.writes === null) return
+        const operand = written.row.facts.writes.operand === "receiver" ? e.receiver : e.args[0]
         census.push(`${decl} ${id} ${operand === undefined || operand === null ? "none" : isFreshTemporary(operand) ? "fresh" : "SHARED"}`)
       }
       if (Array.isArray(body)) walkStmts(body as readonly TsirStmt[], { expr: visit })
@@ -190,16 +191,13 @@ describe("T-P0-47 the corpus", async () => {
   })
 })
 
-// --- synthetic TSIR: every table member x operand kind x position -----------------
+// --- synthetic TSIR: every catalogue writer x operand kind x position -----------------
 
-const idOf = (member: (typeof MUTATING_MEMBERS)[number]): string => {
-  // Iterator owners are matched by pattern, not listed; the table entries are concrete owners.
-  return member.operand === "receiver" ? `x:es/${member.owner}#prototype.${member.member}` : `x:es/${member.owner}#${member.member}`
-}
+const idOf = (member: Writer): string => member.id
 
 const varOf = (ref: string): TsirExpr => ({ k: "var", ref: ref as never, ...meta })
 const freshArray: TsirExpr = { k: "array", items: [{ k: "spread", value: varOf("l:src") }], ...meta }
-const call = (id: string, operand: TsirExpr, member: (typeof MUTATING_MEMBERS)[number]): TsirExpr =>
+const call = (id: string, operand: TsirExpr, member: Writer): TsirExpr =>
   member.operand === "receiver"
     ? { k: "extCall", ext: id as never, receiver: operand, args: [lit(1)], ...meta }
     : { k: "extCall", ext: id as never, args: [operand, lit(1)], ...meta }
@@ -226,9 +224,9 @@ const FRESH_OPERANDS: ReadonlyArray<readonly [string, TsirExpr]> = [
   ["conditional of literals", { k: "cond", test: lit(1), then: freshArray, else: freshArray, ...meta }],
 ]
 
-describe("T-P0-47 the check over TSIR: every table member x operand kind", () => {
+describe("T-P0-47 the check over TSIR: every catalogue writer x operand kind", () => {
   it("refuses each mutating member on each shared operand, naming the operand", () => {
-    for (const member of MUTATING_MEMBERS) {
+    for (const member of WRITERS) {
       for (const [kind, operand, what] of SHARED_OPERANDS) {
         const found = findReceiverMutations([{ k: "expr", expr: call(idOf(member), operand, member) }], PARAMS)
         expect(found, `${member.owner}.${member.member} on ${kind}`).toHaveLength(1)
@@ -265,7 +263,7 @@ describe("T-P0-47 the check over TSIR: every table member x operand kind", () =>
   })
 
   it("accepts each mutating member on each fresh temporary", () => {
-    for (const member of MUTATING_MEMBERS.filter((m) => m.indirect !== true)) {
+    for (const member of WRITERS.filter((m) => !m.indirect)) {
       for (const [kind, operand] of FRESH_OPERANDS) {
         expect(findReceiverMutations([{ k: "expr", expr: call(idOf(member), operand, member) }], PARAMS), `${member.owner}.${member.member} on ${kind}`).toEqual([])
       }
@@ -291,7 +289,7 @@ describe("T-P0-47 the check over TSIR: every table member x operand kind", () =>
   })
 
   it("finds the call in every statement and expression child position of the total walker", () => {
-    const shared = call("x:es/Array#prototype.push", varOf("l:out"), MUTATING_MEMBERS.find((m) => m.member === "push")!)
+    const shared = call("x:es/Array#prototype.push", varOf("l:out"), writerOf("Array", "push"))
     for (const [name, place] of stmtPositions) {
       expect(findReceiverMutations([place(shared)]), `statement position ${name}`).toHaveLength(1)
     }
@@ -301,8 +299,8 @@ describe("T-P0-47 the check over TSIR: every table member x operand kind", () =>
   })
 
   it("reports the first offending call's span and counts the others", () => {
-    const a: TsirExpr = { ...call("x:es/Array#prototype.push", varOf("l:out"), MUTATING_MEMBERS.find((m) => m.member === "push")!), span: { file: "input.ts", start: 1, end: 2, line: 3, column: 4 } }
-    const b: TsirExpr = { ...call("x:es/Map#prototype.set", varOf("l:m"), MUTATING_MEMBERS.find((m) => m.member === "set" && m.owner === "Map")!), span: { file: "input.ts", start: 5, end: 6, line: 7, column: 8 } }
+    const a: TsirExpr = { ...call("x:es/Array#prototype.push", varOf("l:out"), writerOf("Array", "push")), span: { file: "input.ts", start: 1, end: 2, line: 3, column: 4 } }
+    const b: TsirExpr = { ...call("x:es/Map#prototype.set", varOf("l:m"), writerOf("Map", "set")), span: { file: "input.ts", start: 5, end: 6, line: 7, column: 8 } }
     const diagnostic = refuseReceiverMutation([{ k: "expr", expr: a }, { k: "expr", expr: b }])
     expect(diagnostic?.span.line).toBe(3)
     expect(diagnostic?.message).toContain("and 1 more")
