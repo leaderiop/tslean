@@ -3,7 +3,7 @@ id: T-NAME-EXIT
 title: "Close NAME: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: NAME
 lane: process
-status: review
+status: done
 owner: claude-impl-nameexit
 claimed_at: 2026-10-04T15:18Z
 size: S
@@ -124,3 +124,15 @@ D-01 §6 requires an epic exit before the finding coverage in `.tasks/TRACKER.md
 - Deviations: the acceptance ticks cover `pnpm check` as "exits 0 except the known environment baseline" (the baseline is unrelated and untouched). The task asked to commit the tracker; PROTOCOL §2 says TRACKER is edited on `main`: I regenerated it on the branch as the task instructs, and the merger should regenerate it again.
 - Open: **filed T-OUT-05** for four unowned id hand parses (`front/src/extract.ts`, `lower/module-init.ts`, `lower/context.ts` `localSourceName`, `translate/src/externals.ts:21`; the last escapes T-NAME-01's deletion patterns). Note for the T-OUT-01 implementer: its acceptance `rg -e "root: string = DEFAULT_LEAN_ROOT"` will hit `emit.ts` `translateProgram` unless that root is made required. C05.3 stays `open` (T-OUT-02, T-OUT-05), C05.6 on T-OUT-03.
 - Next: reviewer re-runs the section 1 commands, regenerates the tracker on `main`, and merges.
+
+### 2026-10-04T18:40Z · claude-rev-nameexit · review → done
+- Verdict: approved.
+- Re-ran (worktree = `main` packages/scripts, rebased onto `12f6082e`, which differs only in plan files):
+  - Deletion checks: global root, spellers (outside `lean-names.ts`), id regexes plus `indexOf("#")` in `translate/src` and `cli/src/corpus.ts`, `layout.ts` without `function`/`=>` → all exit 1 (no match). `DEFAULT_LEAN_ROOT` hits are exactly the report's table.
+  - `gen-corpus-lean.mjs --check` → 129 byte-identical; `check-determinism.mjs --lean` → 129 (47 maps) byte-identical; `check-corpus-sourcemaps.mjs` → 47 modules round-trip.
+  - 9-file vitest list → 84 passed (real-Lean-vs-Node cross-module probes included, none skipped); `name-collision`/`verify`/`extract` → 32 passed.
+  - `expect(`: `packages/translate/test` 953 (5c58afec) → 1016; `names.test.ts` 51 → 46, each lost assertion accounted for (moduleFiles layout, the `withLeanRoot` global and its restore/synchronous guards) and rewritten at the `LeanNames` interface; guard `git diff … | rg` → no match.
+  - `pnpm check` → only the 3 baseline `evaluate-decision.differential` failures (204/205 files, 6825 tests); `scripts/check-steps` 10-14, 49-53, 60, 70-82 run individually → all 25 exit 0 (75: lake build + axiom audit).
+  - T-OUT-05 verified: front matter and sections follow `TASK.md`; `depends_on` tasks exist and each names a touched file; the five sites (`extract.ts:168,174`, `module-init.ts:1027`, `context.ts:212`, `externals.ts:21`) still parse by hand; its acceptance `rg` returns exactly those five hits and no others; `gen-tsir-goldens.mjs` is in T-OUT-02's text and `reify.ts` (`isResultRef`, bare-name fallback) in T-RUN-05's; `stmt.ts scoped()` keeping `ctx.locals` is D-05 (`locals` "block scoping stays inside stmt.ts"). GLOSSARY diff: 3 added rows, none changed.
+- Finding for the T-OUT-01 owner (not edited here): T-OUT-01's text does NOT record the conflict between its acceptance `rg -e "root: string = DEFAULT_LEAN_ROOT" -e scopeNames` and `emit.ts:45` (`translateProgram(program, root = DEFAULT_LEAN_ROOT)`, kept transitional by its line 103). The root must become required there.
+- Tracker: regenerated on merge; `node .tasks/tracker.mjs` exit 0.

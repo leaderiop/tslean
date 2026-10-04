@@ -12,16 +12,16 @@
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 11 | 26 % |
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 56 % |
-| [NAME](epics/NAME/README.md) | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 2 | 89 % |
+| [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 % |
 | [PIPE](epics/PIPE/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 7 | 56 % |
 | [CLAIM](epics/CLAIM/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 6 | 21 % |
 | [CHK](epics/CHK/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 11 | 33 % |
-| [OUT](epics/OUT/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 0 % |
+| [OUT](epics/OUT/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 48 | 5 | 0 | 0 | 0 | 0 | 36 | 0 | 89 | 37 % |
+| **all** | 49 | 4 | 0 | 0 | 0 | 0 | 37 | 0 | 90 | 37 % |
 
-Sizes: S = 36, M = 33, L = 20 · remaining effort ≈ 93.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 37, M = 33, L = 20 · remaining effort ≈ 93.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -102,7 +102,7 @@ _None._
 | C04.7 | Latent codec defects confirmed by probe, none of which changes a corpus result today: a M… | T-VAL-03 (`done`) | closed |
 | C05.1 | A `var` reference to another module's declaration is printed unqualified through `refLean… | T-NAME-01 (`done`) | closed |
 | C05.2 | `layout.ts` holds a module-global `leanRoot` that `namespacePrefix`, `isEmitterVocabulary… | T-NAME-01 (`done`) | closed |
-| C05.3 | Callers re-spell qualified names by hand (`oracle.ts:448,470`; `sourcemap.ts:145,154`). `… | T-NAME-01 (`done`), T-OUT-02 (`todo`) | open |
+| C05.3 | Callers re-spell qualified names by hand (`oracle.ts:448,470`; `sourcemap.ts:145,154`). `… | T-NAME-01 (`done`), T-OUT-02 (`todo`), T-OUT-05 (`todo`) | open |
 | C05.4 | Callers must keep a naming call order (`withEmissionNames` → `declarationNames` on the re… | T-NAME-01 (`done`) | closed |
 | C05.5 | `types.leanName` is a pure pass-through to `mangleIdent`, and `declName` has its own `ᵤXX… | T-NAME-01 (`done`) | closed |
 | C05.6 | `backward.ts` is a dormant second emitter with a third naming scheme (unmangled `def ${fn… | T-OUT-03 (`todo`) | open |
@@ -160,14 +160,14 @@ _None._
 - **W4** — T-FLOW-03 ✓, T-VAL-03 ✓, T-CHK-02 ✓, T-CHK-09 ✓, T-SRC-03 ✓
 - **W5** — T-FLOW-12 ✓, T-VAL-04 ✓, T-CHK-03 ✓, T-CHK-10 ✓
 - **W6** — T-FLOW-04 ✓, T-FLOW-09 ✓, T-NAME-01 ✓, T-CHK-04
-- **W7** — T-FLOW-10 ✓, T-FLOW-14 ✓, T-NAME-EXIT, T-CHK-05, T-OUT-01
+- **W7** — T-FLOW-10 ✓, T-FLOW-14 ✓, T-NAME-EXIT ✓, T-CHK-05, T-OUT-01
 - **W8** — T-FLOW-08, T-BLT-02, T-BLT-10, T-RUN-01, T-CHK-07, T-OUT-02, T-OUT-04
 - **W9** — T-FLOW-05, T-BLT-03, T-PIPE-04
 - **W10** — T-FLOW-07, T-BLT-05, T-VAL-05, T-RUN-02, T-PIPE-05, T-CHK-08
 - **W11** — T-BLT-06, T-RUN-03, T-CLAIM-02
 - **W12** — T-RUN-04, T-CLAIM-04, T-CHK-06
 - **W13** — T-FLOW-06, T-FLOW-11, T-BLT-07, T-VAL-06, T-CLAIM-03, T-CHK-EXIT
-- **W14** — T-FLOW-13, T-BLT-08, T-VAL-EXIT, T-CLAIM-05
+- **W14** — T-FLOW-13, T-BLT-08, T-VAL-EXIT, T-CLAIM-05, T-OUT-05
 - **W15** — T-FLOW-EXIT, T-BLT-09, T-RUN-05, T-CLAIM-EXIT, T-OUT-03, T-SRC-04
 - **W16** — T-BLT-EXIT, T-RUN-06, T-PIPE-06, T-OUT-EXIT, T-SRC-EXIT
 - **W17** — T-TRK-03, T-RUN-EXIT, T-PIPE-EXIT
@@ -262,7 +262,7 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-NAME-01](epics/NAME/tasks/T-NAME-01-lean-names.md) | LeanNames: one owner of every Lean spelling, no global root, and the id grammar in @ts-lean/tsir | `done` | claude-impl-name01 | L |  | W6 | T-REF-01, T-PIPE-02, T-P2-55, T-VAL-04 | D-05, D-10 | C05.1, C05.2, C05.3, C05.4, C05.5 | — |
-| [T-NAME-EXIT](epics/NAME/tasks/T-NAME-EXIT-name-exit.md) | Close NAME: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | claude-impl-nameexit | S |  | W7 | T-NAME-01 | D-05, D-10 | — | — |
+| [T-NAME-EXIT](epics/NAME/tasks/T-NAME-EXIT-name-exit.md) | Close NAME: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `done` | claude-impl-nameexit | S |  | W7 | T-NAME-01 | D-05, D-10 | — | — |
 
 ### [RUN — One real-TS runner; replay on TS and the Lean oracle](epics/RUN/README.md)
 
@@ -323,7 +323,8 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | [T-OUT-02](epics/OUT/tasks/T-OUT-02-consumers-read-outcomes.md) | Consumers read outcomes: source maps, corpus, drt, verify and scripts stop re-parsing Lean or deep-importing the translator | `todo` | — | M |  | W8 | T-OUT-01, T-VAL-04, T-P2-55 | D-05, D-10 | C10.1, C10.2, C10.6, C05.3 | — |
 | [T-OUT-03](epics/OUT/tasks/T-OUT-03-backward-mode.md) ★ | Backward functions as a mode of the main emitter; the dormant backward.ts is deleted | `todo` | — | L |  | W15 | T-OUT-01, T-BLT-08, T-P2-55 | D-05, D-10 | C05.6 | — |
 | [T-OUT-04](epics/OUT/tasks/T-OUT-04-spec-008-linking-producers.md) | Spec 008: name the real producers of TSL-E507 and TSL-E511 (the program reference graph), not the deleted per-module closure | `todo` | — | S |  | W8 | T-OUT-01 | D-05 | C10.3 | — |
-| [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W16 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04 | D-05, D-10 | — | — |
+| [T-OUT-05](epics/OUT/tasks/T-OUT-05-id-grammar-in-front-and-externals.md) | The last hand parses of a TSIR id (front end, externals) read idModule and idName | `todo` | — | S |  | W14 | T-NAME-01, T-FLOW-08, T-FLOW-11, T-CHK-05, T-CHK-07, T-CHK-08 | D-05, D-10 | C05.3 | — |
+| [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W16 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05 | D-05, D-10 | — | — |
 
 ### [SRC — Value sources](epics/SRC/README.md)
 
