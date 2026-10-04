@@ -11,7 +11,7 @@
 | [FLOW](epics/FLOW/README.md) | 10 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 12 | 3 % |
 | [REF](epics/REF/README.md) | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 2 | 89 % |
 | [BLT](epics/BLT/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 10 | 20 % |
-| [VAL](epics/VAL/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 7 | 4 % |
+| [VAL](epics/VAL/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 7 | 15 % |
 | [NAME](epics/NAME/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
 | [RUN](epics/RUN/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 % |
 | [PIPE](epics/PIPE/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 7 | 44 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 7 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 8 | 0 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 % |
 | [SRC](epics/SRC/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 5 | 19 % |
-| **all** | 57 | 8 | 0 | 0 | 0 | 0 | 14 | 0 | 79 | 15 % |
+| **all** | 57 | 7 | 0 | 0 | 0 | 0 | 15 | 0 | 79 | 16 % |
 
-Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 117.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 116 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -29,6 +29,7 @@ Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 117.5 agent-days (S = ½, 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
+| [T-VAL-03](epics/VAL/tasks/T-VAL-03-value-codec.md) | ValueCodec: one owner of encodability, with exact encode, decode and inhabits through the declaration lens | soundness | M | drt | — |
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
 
 ## 3. External waits
@@ -93,9 +94,9 @@ _None._
 | C04.1 | Because of B3, three consumers each patch around the codec: DRT's `unambiguousJson`, `ana… | T-BUG-03 (`done`), T-VAL-01 (`done`) | closed |
 | C04.2 | "Is type T encodable, and how?" has three owners that disagree: the oracle's `codec()`; `… | T-VAL-03 (`todo`), T-VAL-04 (`todo`), T-VAL-05 (`todo`), T-VAL-06 (`todo`) | open |
 | C04.3 | Alias resolution is implemented five times (`compare.resolveType`, `reify.recordOf`, `enc… | T-VAL-04 (`todo`), T-SRC-01 (`done`) | open |
-| C04.4 | Converting a string to UTF-16 units is re-implemented five times. | T-VAL-02 (`claimed`) | open |
+| C04.4 | Converting a string to UTF-16 units is re-implemented five times. | T-VAL-02 (`done`) | closed |
 | C04.5 | `oracle.ts#numLiteral` duplicates `expr.ts#numLit`, and `oracle.ts#leanStr` is a second L… | T-VAL-05 (`todo`) | open |
-| C04.6 | The TS codec and the generated Lean oracle decoders agree only as far as real-Lean tests … | T-VAL-02 (`claimed`), T-VAL-05 (`todo`) | open |
+| C04.6 | The TS codec and the generated Lean oracle decoders agree only as far as real-Lean tests … | T-VAL-02 (`done`), T-VAL-05 (`todo`) | open |
 | C04.7 | Latent codec defects confirmed by probe, none of which changes a corpus result today: a M… | T-VAL-03 (`todo`) | open |
 | C05.1 | A `var` reference to another module's declaration is printed unqualified through `refLean… | T-NAME-01 (`todo`) | open |
 | C05.2 | `layout.ts` holds a module-global `leanRoot` that `namespacePrefix`, `isEmitterVocabulary… | T-NAME-01 (`todo`) | open |
@@ -150,7 +151,7 @@ _None._
 - **W0** — T-TRK-01, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-PIPE-01 ✓, T-SRC-01 ✓
 - **W1** — T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01 ✓, T-BLT-01 ✓, T-PIPE-02 ✓
 - **W2** — T-BUG-EXIT ✓, T-FLOW-01 ✓, T-REF-EXIT, T-VAL-01 ✓, T-PIPE-03, T-CLAIM-01
-- **W3** — T-FLOW-02, T-BLT-04, T-VAL-02, T-CHK-01, T-SRC-02
+- **W3** — T-FLOW-02, T-BLT-04, T-VAL-02 ✓, T-CHK-01, T-SRC-02
 - **W4** — T-FLOW-03, T-VAL-03, T-CHK-02, T-SRC-03
 - **W5** — T-FLOW-04, T-VAL-04, T-CHK-03
 - **W6** — T-FLOW-09, T-FLOW-10, T-NAME-01, T-CHK-04
@@ -169,9 +170,9 @@ _None._
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **40 agent-days** (★ in the tables).
+> Longest open chain by size weight: **38.5 agent-days** (★ in the tables).
 
-T-VAL-02 → T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-08 → T-OUT-03 → T-RUN-06 → T-RUN-EXIT → T-TRK-EXIT
+T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-08 → T-OUT-03 → T-RUN-06 → T-RUN-EXIT → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -238,7 +239,7 @@ T-VAL-02 → T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → 
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-VAL-01](epics/VAL/tasks/T-VAL-01-delete-drt-sentinel-workarounds.md) | Delete the DRT sentinel workarounds now that the wire is canonical | `done` | claude-impl-val01 | S | soundness | W2 | T-BUG-03, T-P4-07 | D-04, D-10 | C04.1 | — |
-| [T-VAL-02](epics/VAL/tasks/T-VAL-02-one-string-strict-decoders.md) ★ | One in-memory string, strict decoders and the wire laws, in TS and Lean | `claimed` | claude-impl-val02 | M | soundness | W3 | T-VAL-01, T-SRC-01, T-P4-07, T-PS-17 | D-04, D-10 | C04.4, C04.6 | — |
+| [T-VAL-02](epics/VAL/tasks/T-VAL-02-one-string-strict-decoders.md) | One in-memory string, strict decoders and the wire laws, in TS and Lean | `done` | claude-impl-val02 | M | soundness | W3 | T-VAL-01, T-SRC-01, T-P4-07, T-PS-17 | D-04, D-10 | C04.4, C04.6 | — |
 | [T-VAL-03](epics/VAL/tasks/T-VAL-03-value-codec.md) ★ | ValueCodec: one owner of encodability, with exact encode, decode and inhabits through the declaration lens | `todo` | — | M | soundness | W4 | T-VAL-02, T-SRC-01 | D-04, D-10 | C04.2, C04.7 | — |
 | [T-VAL-04](epics/VAL/tasks/T-VAL-04-consumers-through-codec.md) ★ | Every consumer encodes and decodes through ValueCodec; ValueTypeContext and the alias walks are deleted | `todo` | — | L |  | W5 | T-VAL-03, T-BUG-01, T-PIPE-01, T-P4-07, T-PS-17 | D-04, D-09, D-10 | C04.2, C04.3 | — |
 | [T-VAL-05](epics/VAL/tasks/T-VAL-05-lean-codecs-from-forms.md) ★ | Lean codecs rendered from value forms; thrown values of every encodable type go through them | `todo` | — | L |  | W9 | T-VAL-04, T-FLOW-05, T-RUN-01, T-P2-55 | D-04, D-10, D-11 | C04.2, C04.5, C04.6 | — |
