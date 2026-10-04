@@ -3,9 +3,9 @@ id: T-PIPE-01
 title: "The Lean toolchain module in packages/cli/src/lean: one lake discovery, the LeanToolchain port and the toolchain version check"
 phase: PIPE
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-pipe01
+claimed_at: 2026-10-04T01:22Z
 size: M
 priority: critical-path
 depends_on: [T-P4-07]
@@ -37,7 +37,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-184
 decision: [D-07, D-10, D-12]
 findings: [C07.2, C07.10]
 fulfils: []
