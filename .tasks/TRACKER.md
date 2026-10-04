@@ -10,7 +10,7 @@
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 15 | 54 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 11 | 26 % |
+| [BLT](epics/BLT/README.md) | 9 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 12 | 26 % |
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 56 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 11 | 33 % |
 | [OUT](epics/OUT/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 50 | 4 | 0 | 0 | 0 | 0 | 37 | 0 | 91 | 37 % |
+| **all** | 51 | 4 | 0 | 0 | 0 | 0 | 37 | 0 | 92 | 37 % |
 
-Sizes: S = 38, M = 33, L = 20 · remaining effort ≈ 94 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 39, M = 33, L = 20 · remaining effort ≈ 94.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -80,7 +80,7 @@ _None._
 | C02.3 | Throwers and TSL-E507 refusal reach are closed per module, so a call to another module's … | T-REF-01 (`done`) | closed |
 | C02.4 | `externalReach` misses functions passed as values. | T-REF-01 (`done`) | closed |
 | C02.5 | Each declaration is emitted up to three times (module emission, `oracle.ts#translatorRefu… | T-REF-01 (`done`), T-OUT-01 (`claimed`) | open |
-| C03.1 | Facts about built-ins sit in about 19 tables across front-end lowering, four ownership pa… | T-FLOW-11 (`todo`), T-BLT-01 (`done`), T-BLT-02 (`claimed`), T-BLT-03 (`todo`), T-BLT-04 (`done`), T-BLT-07 (`todo`) | open |
+| C03.1 | Facts about built-ins sit in about 19 tables across front-end lowering, four ownership pa… | T-FLOW-11 (`todo`), T-BLT-01 (`done`), T-BLT-02 (`claimed`), T-BLT-03 (`todo`), T-BLT-04 (`done`), T-BLT-07 (`todo`), T-BLT-11 (`todo`) | open |
 | C03.2 | At least six places parse model id strings by hand: regexes such as `(?:Readonly)?Array#p… | T-BLT-01 (`done`), T-BLT-05 (`todo`), T-BLT-07 (`todo`), T-BLT-09 (`todo`) | open |
 | C03.3 | Owner aliases (Array/ReadonlyArray, Set/ReadonlySet, Map/ReadonlyMap, Object/ObjectConstr… | T-BLT-01 (`done`) | closed |
 | C03.4 | `ELEMENT_CALLBACKS` and `FOLD_CALLBACKS` match on the member name only and ignore the own… | T-BLT-02 (`claimed`) | open |
@@ -169,8 +169,8 @@ _None._
 - **W13** — T-FLOW-06, T-FLOW-11, T-BLT-07, T-VAL-06, T-CLAIM-03, T-CHK-EXIT
 - **W14** — T-FLOW-13, T-BLT-08, T-VAL-EXIT, T-CLAIM-05, T-OUT-05
 - **W15** — T-FLOW-EXIT, T-BLT-09, T-RUN-05, T-CLAIM-EXIT, T-OUT-03, T-OUT-06, T-SRC-04
-- **W16** — T-BLT-EXIT, T-RUN-06, T-PIPE-06, T-OUT-EXIT, T-SRC-EXIT
-- **W17** — T-TRK-03, T-RUN-EXIT, T-PIPE-EXIT
+- **W16** — T-BLT-11, T-RUN-06, T-PIPE-06, T-OUT-EXIT, T-SRC-EXIT
+- **W17** — T-TRK-03, T-BLT-EXIT, T-RUN-EXIT, T-PIPE-EXIT
 - **W18** — T-TRK-EXIT
 
 ## 7. Critical path
@@ -243,7 +243,8 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | [T-BLT-08](epics/BLT/tasks/T-BLT-08-constructor-forms.md) ★ | Constructor forms: new Map(m), new Map(entries) and new Set(s) are translated and agree with Node; other arguments are refused | `todo` | — | M |  | W14 | T-BLT-07, T-CHK-06, T-FLOW-06, T-P2-55 | D-03, D-10, D-11 | C03.5, C03.11 | T-P2-59 |
 | [T-BLT-09](epics/BLT/tasks/T-BLT-09-close-the-catalogue.md) | Close the catalogue: parity test deleted, an id-literal gate, a form-to-spec check, and the process documents updated | `todo` | — | S |  | W15 | T-BLT-08, T-TRK-01 | D-03, D-10 | C03.2, C03.7 | — |
 | [T-BLT-10](epics/BLT/tasks/T-BLT-10-optional-chain-length.md) | Lower `.length` under an optional chain through the built-in length rows | `todo` | — | S |  | W8 | T-FLOW-04, T-OUT-01 | D-03 | C03.13 | — |
-| [T-BLT-EXIT](epics/BLT/tasks/T-BLT-EXIT-blt-exit.md) | Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W16 | T-BLT-01, T-BLT-02, T-BLT-03, T-BLT-04, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-BLT-09, T-BLT-10 | D-03, D-09, D-10 | — | — |
+| [T-BLT-11](epics/BLT/tasks/T-BLT-11-constructor-throw-and-freshness-widening.md) | Admit modelled-form constructors: `new Map()`/`new Set(xs)` are no throw site, an opaque `new X()` is a fresh temporary | `todo` | — | S |  | W16 | T-BLT-02, T-SRC-04 | D-03 | C03.1 | — |
+| [T-BLT-EXIT](epics/BLT/tasks/T-BLT-EXIT-blt-exit.md) | Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W17 | T-BLT-01, T-BLT-02, T-BLT-03, T-BLT-04, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-BLT-09, T-BLT-10, T-BLT-11 | D-03, D-09, D-10 | — | — |
 
 ### [VAL — Round-trip-safe tsl-value/0 codec](epics/VAL/README.md)
 
