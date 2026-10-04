@@ -5,7 +5,7 @@ import { blockHosts, exprPositions, span, stmtPositions, syntheticProgram } from
 import { translate } from "../src/translation.ts"
 
 /** T-P3-14: the R-Exact widening check (front `exact.ts`, which reads `programFlows` since T-FLOW-04) and
- * the translator's record conversions (`expr.ts#coerceTo` → `coerceValue`)
+ * the translator's record conversions (`convert.ts#conversion`, applied once per flow site)
  * are two hand-kept lists of the same flow positions. A conversion rebuilds a
  * record field by field and gives a target field the source's declaration
  * lacks its absent value (`note := none`), while JavaScript reads the value's
@@ -20,7 +20,7 @@ import { translate } from "../src/translation.ts"
  * INHERITED context — the function's result or thrown type — can convert).
  * The program is translated with the front-end check bypassed; wherever the
  * output rebuilds the probe with `note := none`, `analyzeExactness` must
- * report a widening finding (TSL-E305) for that declaration. A new `coerceTo`
+ * report a widening finding (TSL-E305) for that declaration. A new conversion
  * site the front-end does not visit fails here. */
 
 const SRC_ID = "t:input.ts#Src"
@@ -76,6 +76,13 @@ function retype(node: TsirExpr, to: TsirType): TsirExpr {
       return { ...n, type: ref(BOX_ID) } as unknown as TsirExpr
     case "assumeCast":
       return { ...n, to, type: to } as unknown as TsirExpr
+    case "cond": {
+      // Both branches are values of the conditional's type: a table filler (`lit`) beside the probe is another copy
+      // of the probe (T-FLOW-05: a filler of another type has no conversion to `to` and refuses the declaration).
+      const then = n.then as { readonly k: string }
+      const other = n.else as { readonly k: string }
+      return { ...n, then: then.k === "lit" ? { ...other } : then, else: other.k === "lit" ? { ...then } : other, type: to } as unknown as TsirExpr
+    }
     case "call":
       // The tables call a local function value (`l:f`); a same-program callee
       // is a separate position below.
@@ -86,7 +93,8 @@ function retype(node: TsirExpr, to: TsirType): TsirExpr {
 }
 
 function retypeStmt(statement: TsirStmt, to: TsirType): TsirStmt {
-  if (statement.k === "let") return { ...statement, type: to, mutable: true }
+  // A function value (the lambda positions) is declared at its own type; every other initialiser lands at `to`.
+  if (statement.k === "let") return { ...statement, type: statement.init !== null && statement.init.type.k === "fn" ? statement.init.type : to, mutable: true }
   return statement
 }
 
@@ -216,27 +224,17 @@ describe("every record conversion the translator emits is a flow the R-Exact wid
   it("the sweep is not vacuous: each known conversion site is reached and rebuilds the probe", () => {
     const record = SHAPES[0]!
     const typed = sweep("typed", record).converted
-    // The coerceTo sites of expr.ts / stmt.ts as of T-P3-14.
+    // The conversion sites: the nine `coerceTo` calls of T-P3-14, and (since T-FLOW-05 made `convert.ts` apply the
+    // target of EVERY flow site) the whole-local assignment and the `spreadMerge` props field, which the old calls
+    // left to Lean's unification. The sweep above requires the front-end to refuse each one.
     // (A conversion inside a discarded expression statement is not emitted,
     // so an expression position is reached under a `let`.)
-    const known = ["let.init", "return", "throw", "call.same-program", "let.init/cond", "let.init/cond.then", "let.init/object", "let.init/lambda", "let.init/lambda.stmt-body", "let.init/assumeCast", "const:cond"]
+    const known = ["let.init", "return", "throw", "call.same-program", "let.init/cond", "let.init/cond.then", "let.init/object", "let.init/lambda", "let.init/lambda.stmt-body", "let.init/assumeCast", "const:cond", "assign.value", "let.init/spreadMerge.props"]
     for (const site of known) expect(typed).toContain(site)
     // An inherited context converts too: a return inside a lambda whose type
     // is not a function type takes the enclosing function's result.
     expect(sweep("bare", record).converted).toContain("let.init/lambda.stmt-body")
     for (const shape of SHAPES) expect(sweep("typed", shape).converted).toContain("let.init")
-  })
-
-  it("the whole-local assignment and a spreadMerge `props` field are not conversions today (T-P3-11 review)", () => {
-    // Both emit the value as it is (ill-typed Lean, a loud build failure). The
-    // sweep above covers them: should either become a conversion, it must be
-    // a flow the front-end refuses.
-    const typed = sweep("typed", SHAPES[0]!).converted
-    expect(typed).not.toContain("assign.value")
-    // (T-FLOW-04: with `Box` declaring the `a` the tables' `props` builder also writes, the translator DOES convert
-    // the `props` field `n` — the old program was ill-typed, so the translation threw and nothing was reached. It is
-    // a flow site now, and the sweep above requires the front-end to refuse it.)
-    expect(typed).toContain("let.init/spreadMerge.props")
   })
 })
 

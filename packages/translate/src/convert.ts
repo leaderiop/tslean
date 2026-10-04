@@ -1,0 +1,372 @@
+import { fieldValueType, unaliased } from "@ts-lean/tsir"
+import type { DeclFlows, FlowRule, FlowSite, TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { ident, paren, raw } from "./leandoc.ts"
+import { mangleIdent } from "./names.ts"
+import { jsStringTerm, print } from "./print.ts"
+import { TranslatorRefusal } from "./refusal.ts"
+import { shapeOfRecord } from "./shapes.ts"
+import { isNilType, isOptionType, leanType } from "./types.ts"
+import type { DeclarationScope } from "./scope.ts"
+import type { Emission } from "./expr.ts"
+import { ctorName, unionOf, variantOf } from "./unions.ts"
+
+/** The one place a conversion is emitted (D-02 Decision 6, T-FLOW-05).
+ *
+ * Every value of the program lands at a declared type through the flow sites `programFlows` enumerates (T-FLOW-03);
+ * `emitExpr` asks `conversion(expr.type, target, site, scope)` ONCE per expression and applies the answer. Nothing
+ * else in the translator converts a value, and nothing is left to Lean's own unification: a value whose type is
+ * neither the target's nor convertible to it is a located refusal (`TSL-E512`), never an ill-typed term.
+ *
+ * The catalogue:
+ *  - identity: the same canonical type, or two types with one Lean spelling (`readonly`, a literal type and its
+ *    carrier, an enum and `JsString`, two declarations of one record shape, an alias and its target);
+ *  - record → record of another declaration: rebuilt field by field. A slot the source lacks is `none`, and only when
+ *    the target slot is optional; those slots are `absent`, the paths where a value's EXCESS own key would be read as
+ *    `none` (front `missingOnWidening` reports the same first path, so exactness refuses them unless the value is exact);
+ *  - record → union: the variant constructor, when the source is the variant's own record; or, for a separately
+ *    declared record, the variant its discriminant names, rebuilt into the variant's record, then injected;
+ *  - option → option (`Option.map`), a value → option (`some`), `undefined` / `null` → option (`none`);
+ *  - array → array, element-wise (`List.map`);
+ *  - `fn` → `fn`: parameters converted contravariantly, the result covariantly, over the parameters the VALUE
+ *    declares (a 1-parameter callback at a 3-parameter calling type is never expanded to 3);
+ *  - the non-null unwrap at an `assumeCast`, `Option T` → `T`, under its ASSUMED `nonNull` id.
+ *
+ * The same module owns the optional-slot wrap (an optional slot's flow site has the target `Option T`, so a value
+ * lands in it by the `some` rule above) and the one named case that is NOT a conversion: a `let` initialised from an
+ * index read keeps the `Option` the read returns ({@link declaredIndexKeepsOption}). */
+
+/** A narrowing that the front-end proved (`x !== undefined`) but Lean's `Option` does not know: unreachable at
+ * runtime, a model failure if wrong. */
+export const NARROW_FAIL = "TsLean.failModel TsLean.ModelError.unsupported"
+
+export type Conversion =
+  | { readonly k: "identity" }
+  /** `apply` takes an argument-position term. `absent`: the field paths filled with `none`. */
+  | { readonly k: "term"; readonly apply: (term: string) => string; readonly absent: readonly string[] }
+  /** The non-null unwrap: the value is `Option T`; it is bound through `getDM` (a model failure on `none`), then `then` converts the payload. */
+  | { readonly k: "unwrap"; readonly then: Conversion; readonly absent: readonly string[] }
+
+/** What a flow site is, for the conversion and its refusal. */
+export interface ConversionSite {
+  readonly rule: FlowRule
+  readonly path: string
+  /** The assumption id of the `assumeCast` whose operand this is, when it is a non-null assertion (`a:nonNull.N`):
+   * the only place an `Option T` becomes a `T`. */
+  readonly nonNull?: string
+  /** The target is the Lean type of the place the value lands in, so a function value is adapted to its arity
+   * (`etaFunction`). Default: the value's own arity. */
+  readonly calling?: boolean
+}
+
+/** A `let` whose initialiser is an index read of a non-optional element keeps the `Option` the read returns
+ * (`const x = a[i]; if (x === undefined) …` compares the option itself): the local is `Option T`, and later uses
+ * narrow it. This is not a conversion of the element to its declared type but the one place the declared type is
+ * deliberately NOT applied, so it is named here and the `let` asks for it ({@link keptIndexConversion}). */
+export function declaredIndexKeepsOption(init: TsirExpr): boolean {
+  return init.k === "index" && !isOptionType(init.type) && !isNilType(init.type)
+}
+
+// ---------------------------------------------------------------------------
+// Sites
+// ---------------------------------------------------------------------------
+
+const siteIndex = new WeakMap<DeclFlows, ReadonlyMap<TsirExpr, FlowSite>>()
+
+/** The flow site that converts `expr` (its non-`checkOnly` site), or undefined when it is at no site. */
+export function siteOf(flows: DeclFlows, expr: TsirExpr): FlowSite | undefined {
+  let index = siteIndex.get(flows)
+  if (index === undefined) {
+    const built = new Map<TsirExpr, FlowSite>()
+    for (const site of flows.sites) if (!site.checkOnly && !built.has(site.value)) built.set(site.value, site)
+    index = built
+    siteIndex.set(flows, built)
+  }
+  return index.get(expr)
+}
+
+// ---------------------------------------------------------------------------
+// The catalogue
+// ---------------------------------------------------------------------------
+
+type RecordDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
+
+interface Rebuild {
+  readonly apply: (term: string) => string
+  readonly absent: readonly string[]
+}
+
+/** `undefined`: there is no conversion. `"identity"`: the value is already a value of the target. */
+type Planned = "identity" | Rebuild | undefined
+
+const MAX_DEPTH = 16
+
+const typeKey = (t: TsirType): string => JSON.stringify(t, (name, field) => (name === "readonly" ? undefined : field))
+
+const tyOf = (type: TsirType, scope: DeclarationScope): string => leanType(type, { decls: scope.program.facts.types, names: scope.lean, err: scope.errName })
+
+/** The Lean type a TSIR type is, up to everything Lean treats as one type: an enum is `JsString`, an alias is its
+ * target, a record is its canonical shape, a literal type is its carrier. `undefined` when it has none (an option
+ * that holds both `null` and `undefined`, which the front-end refuses). */
+function leanKey(type: TsirType, scope: DeclarationScope, stack: readonly string[] = []): string | undefined {
+  const decls = scope.program.facts.types
+  try {
+    return leanType(type, {
+      decls,
+      names: scope.lean,
+      err: scope.errName,
+      refLean: (id) => {
+        const decl = decls.get(id)
+        if (decl === undefined) return scope.lean.ref(id, undefined)
+        if (decl.k === "enum") return "TsLean.JsString"
+        if (decl.k === "alias") {
+          if (stack.includes(id)) return scope.lean.ref(id, "alias")
+          return leanKey(decl.target, scope, [...stack, id]) ?? scope.lean.ref(id, "alias")
+        }
+        if (decl.k === "record") return shapeOfRecord(decl, decls, scope.lean)?.qualified ?? scope.lean.ref(id, "record")
+        return scope.lean.ref(id, decl.k)
+      },
+    })
+  } catch {
+    return undefined
+  }
+}
+
+/** The tag of a record: its own discriminant field when that is a string literal, else the tag it has as the variant
+ * record of some union (a variant record does not hold its tag field). The same rule as front `missingOnWidening`. */
+function tagOfRecord(record: RecordDecl, tagField: string, decls: ReadonlyMap<string, TsirTypeDecl>): string | undefined {
+  const own = record.fields.find((f) => f.name === tagField)?.type
+  if (own?.k === "lit" && typeof own.value === "string") return own.value
+  for (const decl of decls.values()) {
+    const variant = decl.k === "union" ? decl.variants.find((v) => v.record === record.id) : undefined
+    if (variant !== undefined) return variant.tag
+  }
+  return undefined
+}
+
+const projName = (name: string): string => mangleIdent(name)
+
+/** Rebuild `source` as `target` field by field; the rebuilt value is the same value at the target type (TypeScript
+ * records are structural and immutable). Fields the target lacks are dropped (the v0 static record type carries no
+ * extra keys). `into` is the type text of the target. */
+function rebuildRecord(source: RecordDecl, target: RecordDecl, into: string, scope: DeclarationScope, depth: number, calling: boolean): Planned {
+  const parts: string[] = []
+  const absent: string[] = []
+  for (const slot of target.fields) {
+    const own = source.fields.find((f) => f.name === slot.name)
+    const wanted = fieldValueType(slot)
+    if (own === undefined) {
+      // A variant record holds no tag field (its union's constructor carries it): rebuilt as a record that does, the
+      // slot is the variant's own tag, known statically.
+      const variant = variantOf({ k: "ref", decl: source.id } as TsirType, scope.program.facts.types)
+      if (variant !== undefined && variant.union.tagField === slot.name && (slot.type.k === "str" || (slot.type.k === "lit" && slot.type.value === variant.tag))) {
+        parts.push(`${projName(slot.name)} := ${jsStringTerm(variant.tag)}`)
+        continue
+      }
+      // A required slot the source lacks cannot be filled; an optional one is `none`.
+      if (wanted.k !== "option") return undefined
+      parts.push(`${projName(slot.name)} := none`)
+      absent.push(slot.name)
+      continue
+    }
+    const read = `x.${projName(slot.name)}`
+    const inner = plan(fieldValueType(own), wanted, scope, depth + 1, calling)
+    if (inner === undefined) return undefined
+    if (inner === "identity") {
+      parts.push(`${projName(slot.name)} := ${read}`)
+      continue
+    }
+    parts.push(`${projName(slot.name)} := ${inner.apply(read)}`)
+    absent.push(...inner.absent.map((p) => `${slot.name}.${p}`))
+  }
+  return { apply: (term) => `(let x := ${term}; ({ ${parts.join(", ")} } : ${into}))`, absent }
+}
+
+/** The conversion of a value of `from` to `to`, without the non-null unwrap. */
+function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: number, calling: boolean): Planned {
+  if (depth > MAX_DEPTH) return undefined
+  if (typeKey(from) === typeKey(to)) return "identity"
+  const decls = scope.program.facts.types
+  const src = unaliased(from, decls)
+  const dst = unaliased(to, decls)
+  if (typeKey(src) === typeKey(dst)) return "identity"
+  const sameLean = leanKey(src, scope)
+  if (sameLean !== undefined && sameLean === leanKey(dst, scope)) return "identity"
+
+  if (dst.k === "option") {
+    if (isNilType(src)) return { apply: () => "none", absent: [] }
+    if (src.k === "option") {
+      const inner = plan(src.some, dst.some, scope, depth + 1, calling)
+      if (inner === undefined || inner === "identity") return inner
+      return { apply: (term) => `(_root_.Option.map (fun x => ${inner.apply("x")}) ${term})`, absent: inner.absent }
+    }
+    const inner = plan(src, dst.some, scope, depth + 1, calling)
+    if (inner === undefined) return undefined
+    return inner === "identity" ? { apply: (term) => `(some ${term})`, absent: [] } : { apply: (term) => `(some ${inner.apply(term)})`, absent: inner.absent }
+  }
+
+  if (dst.k === "ref" && src.k === "ref") {
+    const target = decls.get(dst.decl)
+    const source = decls.get(src.decl)
+    if (target === undefined || source === undefined) return undefined
+    if (target.k === "record") {
+      return source.k === "record" ? rebuildRecord(source, target, tyOf(to, scope), scope, depth, calling) : undefined
+    }
+    if (target.k === "union") {
+      // The variant record of THIS union: only the constructor.
+      const own = variantOf(src, decls)
+      if (own !== undefined && own.union.id === target.id) {
+        return { apply: (term) => `(${ctorName(scope.lean, target, own.tag)} ${term})`, absent: [] }
+      }
+      if (source.k !== "record") return undefined
+      // A record of ANOTHER declaration: the variant its discriminant names, rebuilt into the variant's record.
+      const tag = tagOfRecord(source, target.tagField, decls)
+      const variant = tag === undefined ? undefined : target.variants.find((v) => v.tag === tag)
+      const into = variant === undefined ? undefined : decls.get(variant.record)
+      if (variant === undefined || into === undefined || into.k !== "record") return undefined
+      const rebuilt = rebuildRecord(source, into, tyOf({ k: "ref", decl: variant.record } as TsirType, scope), scope, depth, calling)
+      if (rebuilt === undefined) return undefined
+      const ctor = ctorName(scope.lean, target, variant.tag)
+      return rebuilt === "identity"
+        ? { apply: (term) => `(${ctor} ${term})`, absent: [] }
+        : { apply: (term) => `(${ctor} ${rebuilt.apply(term)})`, absent: rebuilt.absent }
+    }
+    return undefined
+  }
+
+  if (dst.k === "array" && src.k === "array") {
+    const inner = plan(src.elem, dst.elem, scope, depth + 1, calling)
+    if (inner === undefined || inner === "identity") return inner
+    return { apply: (term) => `(_root_.List.map (fun x => ${inner.apply("x")}) ${term})`, absent: inner.absent.map((p) => `[].${p}`) }
+  }
+
+  if (dst.k === "fn" && src.k === "fn") return etaFunction(src, dst, scope, depth, calling)
+
+  return undefined
+}
+
+/** `fn` → `fn`: `fun p₁ … pₙ => do let r ← f (conv p₁) … ; pure (conv r)` over the `n` parameters the VALUE
+ * declares. A parameter is converted from the target's parameter type (what the caller passes) to the value's
+ * (contravariant); the result from the value's to the target's (covariant). A value that declares more parameters
+ * than the calling type has none to convert.
+ *
+ * With `calling` the target is the Lean type of the place the function lands in (a same-program callee's
+ * parameter, a declared local, a result): the function is adapted to the target's arity too, the parameters beyond
+ * the value's own being passed and dropped (JavaScript ignores the extra arguments of a call). Without it the arity
+ * is the value's (a library row picks the callback shape by the callback's own arity, T-FLOW-06). */
+function etaFunction(src: Extract<TsirType, { readonly k: "fn" }>, dst: Extract<TsirType, { readonly k: "fn" }>, scope: DeclarationScope, depth: number, calling: boolean): Planned {
+  const n = src.params.length
+  if (n > dst.params.length) return undefined
+  const arity = calling ? dst.params.length : n
+  const params: Planned[] = []
+  const absent: string[] = []
+  for (let i = 0; i < n; i++) {
+    const p = plan(dst.params[i] as TsirType, src.params[i] as TsirType, scope, depth + 1, calling)
+    if (p === undefined) return undefined
+    params.push(p)
+    if (p !== "identity") absent.push(...p.absent.map((path) => `(param ${i + 1}).${path}`))
+  }
+  const result = plan(src.result, dst.result, scope, depth + 1, calling)
+  if (result === undefined) return undefined
+  if (result !== "identity") absent.push(...result.absent.map((path) => `(result).${path}`))
+  if (result === "identity" && arity === n && params.every((p) => p === "identity")) return "identity"
+  return {
+    apply: (term) => {
+      // Fresh names are drawn when the term is built, once, so a plan that is discarded takes none.
+      const names = Array.from({ length: arity }, () => scope.names.fresh("p"))
+      const passed = names.slice(0, n).map((name, i) => (params[i] === "identity" ? name : (params[i] as Rebuild).apply(name)))
+      const args = n === 0 ? "()" : passed.join(" ")
+      const binder = arity === 0 ? "()" : names.join(" ")
+      const call = `${term} ${args}`
+      if (result === "identity") return `(fun ${binder} => ${call})`
+      const r = scope.names.fresh("r")
+      return `(fun ${binder} => do let ${r} ← ${call}; pure ${result.apply(r)})`
+    },
+    absent,
+  }
+}
+
+/** A short description of a type for a refusal. */
+function describe(type: TsirType, scope: DeclarationScope): string {
+  switch (type.k) {
+    case "ref": {
+      const name = scope.program.facts.types.get(type.decl)?.name
+      return name ?? type.decl
+    }
+    case "array":
+      return `${describe(type.elem, scope)}[]`
+    case "tuple":
+      return `[${type.elems.map((e) => describe(e, scope)).join(", ")}]`
+    case "option":
+      return `${describe(type.some, scope)} | ${type.none === "null" ? "null" : "undefined"}`
+    case "fn":
+      return `(${type.params.map((p) => describe(p, scope)).join(", ")}) => ${describe(type.result, scope)}`
+    case "lit":
+      return JSON.stringify(type.value)
+    case "map":
+      return `Map<${describe(type.key, scope)}, ${describe(type.value, scope)}>`
+    case "set":
+      return `Set<${describe(type.elem, scope)}>`
+    case "lib":
+      return type.model
+    case "opaque":
+      return "an opaque type"
+    default:
+      return type.k
+  }
+}
+
+/** The conversion of a value of type `from` that lands at `to` (a flow site), or the refusal naming the site's rule
+ * and path when there is none. Invariant: a `term` whose `absent` is non-empty exists only where front
+ * `missingOnWidening(from, to)` reports the same first path. */
+export function conversion(from: TsirType, to: TsirType, site: ConversionSite, scope: DeclarationScope): Conversion | TranslatorRefusal {
+  const calling = site.calling === true
+  const planned = plan(from, to, scope, 0, calling)
+  if (planned === "identity") return { k: "identity" }
+  if (planned !== undefined) return { k: "term", apply: planned.apply, absent: planned.absent }
+  const decls = scope.program.facts.types
+  const src = unaliased(from, decls)
+  if (site.nonNull !== undefined && src.k === "option" && !isNilType(unaliased(to, decls)) && !isOptionType(unaliased(to, decls))) {
+    const payload = plan(src.some, to, scope, 0, calling)
+    if (payload === "identity") return { k: "unwrap", then: { k: "identity" }, absent: [] }
+    if (payload !== undefined) return { k: "unwrap", then: { k: "term", apply: payload.apply, absent: payload.absent }, absent: payload.absent }
+  }
+  return new TranslatorRefusal("TSL-E512", `${site.rule} at ${site.path}: ${describe(from, scope)} → ${describe(to, scope)} has no conversion`)
+}
+
+/** Apply a conversion to an emitted value. An unwrap binds the payload through `getDM` (a model failure on `none`). */
+export function applyConversion(e: Emission, c: Conversion, scope: DeclarationScope): Emission {
+  switch (c.k) {
+    case "identity":
+      return e
+    case "term":
+      return { bindings: e.bindings, doc: raw(c.apply(print(paren(e.doc)))) }
+    case "unwrap": {
+      const name = scope.names.fresh("nonNull")
+      const bound: Emission = { bindings: [...e.bindings, `let ${name} ← ${print(paren(e.doc))}.getDM (${NARROW_FAIL})`], doc: ident(name) }
+      return applyConversion(bound, c.then, scope)
+    }
+  }
+}
+
+/** The `Option` an index read keeps for a `let` ({@link declaredIndexKeepsOption}), at the declared type: the
+ * element converts under the option exactly like any other value (identity when the declared type is the
+ * element's own). */
+export function keptIndexConversion(kept: Emission, element: TsirType, declared: TsirType, site: ConversionSite, scope: DeclarationScope): Emission {
+  const c = conversion({ k: "option", some: element, none: "undef" }, { k: "option", some: declared, none: "undef" }, site, scope)
+  if (c instanceof TranslatorRefusal) throw c
+  return applyConversion(kept, c, scope)
+}
+
+/** A required field of a spread source, read (`spread.f`) into the merged record's slot: the one value of a merge
+ * that is not an expression of the TSIR (so it has no flow site), converted by the same catalogue. It lands in an
+ * optional slot as `some …`; a read that would rebuild a record with a field filled by `none` is refused, because the
+ * spread's key set is checked at the spread, not at the field, and nothing observes the excess key there. */
+export function spreadReadAt(read: string, source: { readonly name: string; readonly type: TsirType; readonly optional: boolean }, slot: { readonly name: string; readonly type: TsirType; readonly optional: boolean }, scope: DeclarationScope): string {
+  const c = conversion(fieldValueType({ type: source.type, optional: false }), fieldValueType(slot), { rule: "slot", path: `sources.spread.${slot.name}` }, scope)
+  if (c instanceof TranslatorRefusal) throw c
+  if (c.k === "identity") return read
+  if (c.k !== "term" || c.absent.length > 0) {
+    throw new TranslatorRefusal("TSL-E512", `slot at sources.spread.${slot.name}: the spread's field converts through a position nothing checks for an excess key (${c.k === "term" ? c.absent.join(", ") : c.k})`)
+  }
+  return c.apply(read)
+}

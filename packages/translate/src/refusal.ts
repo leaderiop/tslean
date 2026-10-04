@@ -25,6 +25,7 @@ export const TRANSLATOR_CODES = {
   "TSL-E508": "A local is declared without an initialiser and its type has no `undefined`.",
   "TSL-E509": "A thrown value has no exact `TslValue` encoding under the opaque error carrier.",
   "TSL-E511": "The declaration mentions a declaration of another module on the same import cycle; a Lean import cannot be cyclic.",
+  "TSL-E512": "A value flows into a declared type the translation cannot convert to.",
 } as const
 
 export type TranslatorCode = keyof typeof TRANSLATOR_CODES

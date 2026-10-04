@@ -3,8 +3,9 @@ import { leanDo, paren, raw } from "./leandoc.ts"
 import { print } from "./print.ts"
 import type { Emission } from "./expr.ts"
 import type { DeclarationScope } from "./scope.ts"
-import { coerceTo, declsOf, emitExpr, emitIndex, indentBlock, iterableList, testDoc, tyOf } from "./expr.ts"
+import { declsOf, emitExpr, emitIndex, indentBlock, iterableList, testDoc, tyOf } from "./expr.ts"
 import { isNilType, isOptionType } from "./types.ts"
+import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
 import { mangleIdent } from "./names.ts"
 import { assignedOuterLocals, declaredName } from "./loops.ts"
 import { assertNever, refuse } from "./refusal.ts"
@@ -309,8 +310,8 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow): readonly s
       }
       // The initialiser is emitted BEFORE the local enters scope (`let x = x + 1` shadows).
       // `const x = a[i]` keeps the option `getIndex` / `get` returns; later uses narrow it.
-      const keepsOption = stmt.init.k === "index" && !isOptionType(stmt.init.type) && !isNilType(stmt.init.type)
-      const e = keepsOption ? emitIndex(stmt.init as Extract<TsirExpr, { readonly k: "index" }>, ctx, false) : coerceTo(emitExpr(stmt.init, ctx), stmt.init.type, stmt.type, ctx)
+      const keepsOption = declaredIndexKeepsOption(stmt.init)
+      const e = keepsOption ? emitKeptIndex(stmt.init as Extract<TsirExpr, { readonly k: "index" }>, stmt.type, ctx) : emitExpr(stmt.init, ctx)
       ctx.locals.set(String(stmt.id), keepsOption ? { k: "option", some: stmt.type, none: "undef" } : stmt.type)
       return [...e.bindings, `${keyword} ${lean} := ${renderDoc(e.doc)}`]
     }
@@ -346,7 +347,7 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow): readonly s
       return jumpLines({ k: "cont", target: targetOf("continue", stmt.label, flow) }, flow)
     case "return": {
       if (stmt.value === null) return jumpLines({ k: "ret", value: "()", arg: "()" }, flow)
-      const e = coerceTo(emitExpr(stmt.value, ctx), stmt.value.type, ctx.resultType, ctx)
+      const e = emitExpr(stmt.value, ctx)
       return [...e.bindings, ...jumpLines({ k: "ret", value: renderDoc(e.doc), arg: renderDoc(paren(e.doc)) }, flow)]
     }
     case "throw": {
@@ -360,6 +361,13 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow): readonly s
     default:
       return assertNever(stmt, "TSIR statement")
   }
+}
+
+/** The `Option` an index read keeps for `const x = a[i]` (`declaredIndexKeepsOption`), at the declared element type. */
+function emitKeptIndex(init: Extract<TsirExpr, { readonly k: "index" }>, declared: TsirType, ctx: DeclarationScope): Emission {
+  const kept = emitIndex(init, ctx, false)
+  const site = siteOf(ctx.flows, init)
+  return keptIndexConversion(kept, init.type, declared, { rule: site?.rule ?? "declared", path: site?.path ?? "init" }, ctx)
 }
 
 /** The thrown value at the function's error type (T-P2-39, ADR-EL-007).
@@ -383,7 +391,8 @@ function thrownValue(e: Emission, type: TsirType, ctx: DeclarationScope): Emissi
     if (enc === null) return e
     return { bindings: e.bindings, doc: raw(`(${enc} ${renderDoc(paren(e.doc))})`) }
   }
-  return ctx.thrownType === null ? e : coerceTo(e, type, ctx.thrownType, ctx)
+  // Under a declared record or union the value was converted at its flow site (`emitExpr`).
+  return e
 }
 
 const ORACLE = "TsLean.Oracle"

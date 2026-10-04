@@ -43,7 +43,7 @@ def depthKey {ε : Type} (depth : (Option TsLean.JsNum)) : TsLean.JsResult ε Ts
         pure ({ depth := none } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_DepthOption)
       else do
         let depth_some_1 ← depth.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-        pure (let x := ({ depth := depth_some_1 } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_RecordDepth); ({ depth := x.depth } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_DepthOption))
+        pure (let x := ({ depth := depth_some_1 } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_RecordDepth); ({ depth := (some x.depth) } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_DepthOption))
     return cond_2
 def fieldsKey {ε : Type} (fields : (Option (List TsLean.JsString))) : TsLean.JsResult ε TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_FieldOptions :=
   do
@@ -51,7 +51,7 @@ def fieldsKey {ε : Type} (fields : (Option (List TsLean.JsString))) : TsLean.Js
         pure ({ fields := none } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_FieldOptions)
       else do
         let fields_some_3 ← fields.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-        pure (let x := ({ fields := fields_some_3 } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_RecordFields); ({ fields := x.fields } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_FieldOptions))
+        pure (let x := ({ fields := fields_some_3 } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_RecordFields); ({ fields := (some x.fields) } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_FieldOptions))
     return cond_4
 def hasRelationship {ε : Type} (relation : TsLean.JsString) (options : (Option TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_MergedDepthFields)) : TsLean.JsResult ε TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_RelationshipPolicy :=
   do

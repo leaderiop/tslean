@@ -86,7 +86,7 @@ describe("binders and names", () => {
             k: "return",
             value: e({ k: "logic", op: "and", l: e({ k: "num", op: "ge", args: [e({ k: "var", ref: "l:x" }), e({ k: "lit", value: 2 })] }, BOOL), r: e({ k: "lit", value: true }, BOOL) }, BOOL),
           },
-        ]),
+        ], { result: BOOL }),
       ],
     )
     const text = translateOne({ module: m }).declarationText
@@ -146,10 +146,10 @@ describe("terms", () => {
     const value = e({
       k: "array",
       items: [
-        { k: "spread", value: e({ k: "var", ref: "l:xs" }) },
+        { k: "spread", value: e({ k: "var", ref: "l:xs" }, { k: "array", elem: NUM, readonly: false }) },
         { k: "item", value: e({ k: "lit", value: 1 }) },
       ],
-    })
+    }, { k: "array", elem: NUM, readonly: false })
     expect(body(value, { params: { xs: { k: "array", elem: NUM, readonly: false } } })).toBe("return (xs ++ (TsLean.List.ofArray [(TsLean.JsNum.int 1)]))")
   })
 
@@ -162,7 +162,7 @@ describe("terms", () => {
         { k: "if", cond: e({ k: "var", ref: "l:a" }, BOOL), then: [{ k: "return", value: e({ k: "lit", value: true }, BOOL) }], else: [] },
         { k: "return", value: e({ k: "lit", value: false }, BOOL) },
       ],
-    })
+    }, { k: "fn", params: [NUM], result: BOOL, throws: null })
     expect(body(value)).toBe(
       ["return (fun (a : TsLean.JsNum) => do", "    if a then", "      return true", "    return false)"].join("\n"),
     )

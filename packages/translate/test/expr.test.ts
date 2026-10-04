@@ -9,8 +9,8 @@ const NUM: TsirType = { k: "num" }
 const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
 const meta = { type: NUM, span: SPAN }
 
-function expr(e: Record<string, unknown>): TsirExpr {
-  return { ...meta, ...e } as unknown as TsirExpr
+function expr(e: Record<string, unknown>, type: TsirType = NUM): TsirExpr {
+  return { ...meta, type, ...e } as unknown as TsirExpr
 }
 
 const X = expr({ k: "var", ref: "l:x" })
@@ -134,12 +134,13 @@ describe("emission shapes", () => {
   })
 
   it("emits a spread update as a record update", () => {
+    const CFG: TsirType = { k: "ref", decl: "t:input.ts#Cfg" }
     const e = expr({
       k: "spreadUpdate",
-      base: X,
-      fields: [{ name: "done", value: lit(true) }],
-    })
-    const t = text(e)
+      base: expr({ k: "var", ref: "l:x", type: CFG }),
+      fields: [{ name: "done", value: expr({ k: "lit", value: true, type: { k: "bool" } }) }],
+    }, CFG)
+    const t = translated(e, { params: { x: CFG }, types: [{ k: "record", id: "t:input.ts#Cfg", name: "Cfg", fields: [{ name: "done", type: { k: "bool" }, optional: false }], exact: false }] as never })
     // Lean structure update: valid without any facade function.
     expect(t).toContain("{ x with done := true }")
   })

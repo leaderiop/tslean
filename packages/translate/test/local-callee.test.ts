@@ -18,7 +18,8 @@ describe("a local callee does not take a module function's signature (T-P0-54)",
   })
 
   it("passes the argument as it is to the local lambda of the same name", () => {
-    const { bodyLines } = translateOne({ expr: call("l:f") }, { functions: [f] })
+    // `l:f` is a parameter holding a function value of a number (a flow site reads its calling type).
+    const { bodyLines } = translateOne({ expr: call("l:f") }, { functions: [f], params: { f: { k: "fn", params: [NUM], result: NUM, throws: null } } })
     expect(bodyLines.slice(0, 1)).toEqual(["let f_1 ← f (TsLean.JsNum.int 1)"])
   })
 })

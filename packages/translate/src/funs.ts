@@ -1,4 +1,5 @@
-import type { TsirConst, TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
+import { constantFlows, functionFlows, NO_LIBRARY_FACTS } from "@ts-lean/tsir"
+import type { ProgramFlowContext, TsirConst, TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
 import { emitStmts, unreachableEnd } from "./stmt.ts"
 import { emitExpr, tyOf } from "./expr.ts"
 import { print } from "./print.ts"
@@ -66,7 +67,7 @@ function errorTypeText(kind: ErrorType, program: ProgramIndex, lean: LeanNames):
 
 /** Emit one function. Recursive functions (self or mutual) carry the
  * `partial_fixpoint` clause after the body and no termination evidence. */
-export function emitFunction(source: TsirFunction, recursive: boolean, program: ProgramIndex, lean: LeanNames): FunctionEmission {
+export function emitFunction(source: TsirFunction, recursive: boolean, program: ProgramIndex, lean: LeanNames, flowContext: ProgramFlowContext): FunctionEmission {
   // Every local is emitted under a name no visible binding shares (T-P0-58).
   const names = lean.forDeclaration(source.id as string)
   const fn = names.source as TsirFunction
@@ -100,6 +101,7 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
     thrownType: typeof kind === "object" ? kind.declared : null,
     resultType: fn.result,
     locals,
+    flows: functionFlows(fn, flowContext, NO_LIBRARY_FACTS),
   }
   const params = fn.params.map((p) => {
     const name = names.local(String(p.id)) || p.name
@@ -131,12 +133,13 @@ export function isPureBody(fn: TsirFunction): boolean {
 
 /** A module constant: `def NAME : T := <pure term>`; a fallible initialiser
  * (one that needs bindings) is refused. */
-export function emitConstant(constant: TsirModule["constants"][number], program: ProgramIndex, lean: LeanNames): ConstantEmission {
+export function emitConstant(constant: TsirModule["constants"][number], program: ProgramIndex, lean: LeanNames, flowContext: ProgramFlowContext): ConstantEmission {
   const names = lean.forDeclaration(constant.id as string)
-  const value = (names.source as TsirConst).value
+  const source = names.source as TsirConst
+  const value = source.value
   // A constant has no enclosing function to `return` from: its scope's result is `void` (what a lambda inheriting it
   // coerces to is nothing), exactly the "no result type" an unset field used to mean.
-  const scope: DeclarationScope = { program, lean, names, errName: "ε", thrownType: null, resultType: { k: "void" }, locals: new Map() }
+  const scope: DeclarationScope = { program, lean, names, errName: "ε", thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(source, flowContext, NO_LIBRARY_FACTS) }
   const emitted = emitExpr(value, scope)
   if (emitted.bindings.length > 0) refuse("TSL-E502", "has a fallible initialiser (not a pure term)")
   return { lines: [`def ${lean.site(constant.id as string)} : ${tyOf(constant.type, scope)} := ${print(emitted.doc)}`], invented: [...names.invented] }

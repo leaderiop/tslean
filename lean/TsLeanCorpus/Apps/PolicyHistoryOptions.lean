@@ -29,7 +29,7 @@ def fieldsKey {ε : Type} (fields : (Option (List TsLean.JsString))) : TsLean.Js
         pure ({ fields := none } : TsLeanCorpus.Apps.PolicyHistoryOptions.Record_FieldOptions)
       else do
         let fields_some_1 ← fields.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-        pure (let x := ({ fields := fields_some_1 } : TsLeanCorpus.Apps.PolicyHistoryOptions.Record_RecordFields); ({ fields := x.fields } : TsLeanCorpus.Apps.PolicyHistoryOptions.Record_FieldOptions))
+        pure (let x := ({ fields := fields_some_1 } : TsLeanCorpus.Apps.PolicyHistoryOptions.Record_RecordFields); ({ fields := (some x.fields) } : TsLeanCorpus.Apps.PolicyHistoryOptions.Record_FieldOptions))
     return cond_2
 def hasActed {ε : Type} (event : TsLean.JsString) (options : (Option TsLeanCorpus.Apps.PolicyHistoryOptions.Record_HistoryOptions)) : TsLean.JsResult ε TsLeanCorpus.Apps.PolicyHistoryOptions.Record_HistoryPolicy :=
   do

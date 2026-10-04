@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.30 |
+> | Revision | 1.31 |
 > | Effective Date | 2026-10-04 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.31 (2026-10-05): CCR-EL-196 — T-FLOW-05 (C01.1, C01.6, C01.10; D-02 Decision 6) registers `TSL-E512`. The translator converted a value to a declared type at nine hand-picked sites (`coerceTo`) and left every other site "to Lean's own unification", which emitted ill-typed Lean wherever a record, a variant, an option or a function value crossed one (a whole-local assignment, a `spreadMerge` property, a logic operand, an array item, an optional slot, a variant record of a separate declaration into its union, a non-null assertion over an option). `convert.ts` is now the one place a conversion is emitted, applied once per flow site that `programFlows` enumerates; a value whose type has no conversion to its site's target refuses the declaration with `TSL-E512`, located at the declaration and naming the site's rule and path. The non-null assertion `x!` lowers to the value it asserts (`none` is a model failure, never an `Option` left where a `T` is required). |
 > | Change History | 1.30 (2026-10-04): CCR-EL-195 — T-OUT-04 (C10.3, documentation half; D-05 Decisions 3 and 5) names the real producers of `TSL-E507` and `TSL-E511`. The translator block said that `funs.ts` "closes `TSL-E507` over the module" and, through the transitional whole-program view of T-P2-55, over the whole program, and that `translateModules` in `emit.ts` returns the `TSL-E511` project refusal; none of these exists after T-REF-01 and T-OUT-01. Both refusals are one fixpoint by declaration id over the program reference graph, `ProgramIndex.link` in `packages/translate/src/program.ts` (`Linked`), reached through the one entry `translate()` in `packages/translate/src/translation.ts`, which also places the refusal line and returns the project refusals as `Translation.projectRefusals`. Prose only: no code, row, example or behaviour changes. |
 > | Change History | 1.29 (2026-10-04): CCR-EL-193 — T-NAME-01 (C05.3) moves the producer of the Lean-layout half of `TSL-E510`, and of the type-only-cycle project refusal of `TSL-E511`, into the translator. The check lived in `packages/cli/src/corpus.ts` (`leanLayoutProblems`, with its own copy of the module-name spelling that `layout.ts` also held), and the translator read its root namespace from a module-global. `LeanNames.layoutProblems` (`packages/translate/src/lean-names.ts`), a function of the modules and the root namespace of one translation, is now the producer, and `translateModules(modules, { root })` returns it, with the `TSL-E511` cycles, as `projectRefusals`; the CLI (`leanCorpusFiles`) turns them into the located diagnostics, with the same codes, messages and spans, byte for byte. The other half of `TSL-E510`, two modules mapping to one TSIR document, stays with `tsirGoldenFiles` (it is about TSIR files, not Lean). No code is added, no message changes, and no behaviour changes: a wording change to the producers. |
 > | Change History | 1.28 (2026-10-04): CCR-EL-191 — T-CHK-10 (C09.8) decodes the binding kind of a `for…of` head. `TSL-E231` now also covers `for (var x of xs)`: the head was read with no binding-kind decode, so a `var` head whose variable is never read after the loop was extracted, and one that is read was refused only by accident as `TSL-E213`. It is refused as `var`, located at the loop. A `let` head whose body assigns the binding stays modelled (checked against Node on the Lean oracle). No new code. | 1.27 (2026-10-04): CCR-EL-189 — T-CHK-09 (C09.7) registers `TSL-E245`, the refusal of `using` and `await using` inside a function body. `lowerDeclarationList` tested the declaration-list flags with `flags & 2` (`Const`), and `await using` carries `Using | Const`, so `await using r = open()` in a body lowered as a `const`: the disposal and its `await` that Node runs at the end of the block were silently dropped (plain `using` was refused with the `var` text of `TSL-E231`, which names the wrong construct). Module level already refused both (`TSL-E242`). A body now refuses both forms, a `for (using x = …;;)` initialiser and a `for (using x of …)` / `for (await using x of …)` head, located at the statement, with `TSL-E245`; `TSL-E231` is `var` only again. |
@@ -389,5 +390,31 @@ Negative tests: `packages/translate/test/cross-module-ref.test.ts` and
 | --- | --- | --- | --- | --- |
 | `TSL-E511` | translate | The declaration mentions a declaration of another module of the same import cycle (a Lean import cannot be cyclic); or, as a project refusal, the modules' type declarations alone import one another. | `a.ts`'s `f` calls `b.ts`'s `g`, and `b.ts`'s `g` calls `a.ts`'s `f` (both refused, and `b.ts`'s `readK`, which reads `a.ts`'s `K`) | Move the declarations the modules share into one of them (or into a third module both import), so the imports form no cycle. |
 
-`TSL-E512`–`TSL-E599` are reserved for the translator lane and MUST NOT be
+`TSL-E512` (T-FLOW-05, CCR-EL-196) refuses a value that flows into a declared
+type the translation cannot convert to. Every value lands at a declared type
+through a flow site (EL-COMP-005 §6.1, `programFlows`); `emitExpr` converts it
+to the site's target through `packages/translate/src/convert.ts`, the only
+module that emits a conversion: identity, a record rebuilt field by field, a
+variant injected into its union (the variant record of the union itself, or a
+separately declared record rebuilt as the variant its discriminant names), an
+option (`some`, `none`, `Option.map`), an array element-wise, a function value
+adapted over the parameters it declares (parameters contravariant, the result
+covariant), and the non-null unwrap of an `assumeCast` whose assumption is
+`nonNull` (a model failure on `none`). Any other pair of types has no
+conversion, and the declaration is refused rather than left to Lean's own
+unification, which elaborated some of those pairs and rejected others. The
+message names the site's rule and path and the two types, so the refusal is
+located at the value. A conversion that fills a field with `none` (the source's
+declaration lacks an optional field of the target) exists only where the
+front-end's `missingOnWidening` reports the same first path; R-Exact (`TSL-E305`)
+refuses those unless the value is exact. Producers: `packages/translate/src/convert.ts`
+(`conversion`), applied by `emitExpr` in `packages/translate/src/expr.ts`.
+Negative tests: `packages/translate/test/convert.test.ts` and
+`packages/translate/test/flow-conversions.test.ts`.
+
+| Code | Block | Meaning | Example | Fix hint |
+| --- | --- | --- | --- | --- |
+| `TSL-E512` | translate | A value flows into a declared type the translation cannot convert to: its type is neither the site's target type nor one the conversion catalogue (record, variant injection, option, array, function value, non-null unwrap) can turn into it. | `const x: Tuple = pair` with `pair` and `Tuple` tuples of different record types; an `assumeCast` (`as`) from `T \| undefined` to `T` (only the non-null assertion `x!` unwraps) | Give the value the declared type (build it where it is declared), or change the declared type. |
+
+`TSL-E513`–`TSL-E599` are reserved for the translator lane and MUST NOT be
 emitted until registered here.

@@ -1,0 +1,212 @@
+import { pathToFileURL } from "node:url"
+import { join } from "node:path"
+import { describe, expect, it } from "vitest"
+import type { TsirModule } from "@ts-lean/tsir"
+import { extractProgram } from "../../front/src/extract.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
+import { translate } from "../src/translation.ts"
+import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+
+const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
+
+/** T-FLOW-05 (D-02 Decision 6): every flow site converts, or the declaration is refused. Each probe is extracted by
+ * the front-end (exactness ENFORCING: a non-exact widening is refused `TSL-E305` before the translator sees it),
+ * translated, and run in the real Lean compiler against a fresh Node run of the same TypeScript.
+ *
+ * `noUncheckedIndexedAccess` is on, so `xs[i]` is `number | undefined` (an `Option`) and `xs[i]!` is the non-null
+ * unwrap of C01.10. Before the change `a[xs[0]!]` emitted `getIndex a (getIndex xs 0)`: an `Option JsNum` where a
+ * `JsNum` index is required, and Lean reported a type mismatch (the control the handoff records). */
+
+const DIR = "packages/translate/test/fixtures/flow-conversions"
+const REL = `${DIR}/input.ts`
+
+type Fn = (...args: unknown[]) => unknown
+
+function num(v: number): string {
+  if (Number.isNaN(v)) return "TsLean.JsNum.nan"
+  if (!Number.isInteger(v)) return "TsLean.JsNum.frac"
+  return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
+}
+function str(s: string): string {
+  return `(TsLean.JsString.ofUnits #[${Array.from({ length: s.length }, (_, k) => s.charCodeAt(k)).join(", ")}])`
+}
+function term(v: unknown): string {
+  if (v === undefined) return "none"
+  if (typeof v === "number") return num(v)
+  if (typeof v === "string") return str(v)
+  if (Array.isArray(v)) return `[${v.map(term).join(", ")}]`
+  if (typeof v === "object" && v !== null) return `{ ${Object.entries(v).map(([k, f]) => `${k} := ${term(f)}`).join(", ")} }`
+  throw new Error(`no Lean term for ${String(v)}`)
+}
+
+/** Which parameters are `T | undefined` (an `Option` in Lean), and whether the result is. */
+const OPTIONAL_PARAMS: Readonly<Record<string, readonly number[]>> = {
+  qNonNull: [0],
+  idxNonNullChain: [0],
+  bangRecordDrop: [0],
+  logicOperand: [0],
+}
+const OPTIONAL_RESULT = new Set(["idxNonNull", "idxNonNullChain"])
+
+interface Row {
+  readonly fn: string
+  readonly args: readonly unknown[]
+  /** `"error"`: Lean must NOT produce `.ok` (the ASSUMED fact is violated, a model failure). Node's outcome is
+   * recorded in `node`: a throw, or the value the assumption excludes. */
+  readonly lean?: "error"
+  readonly node?: "throws" | "undefined" | "NaN"
+}
+
+const RULE = { condition: "c", effect: "e" }
+const NOTED = { condition: "c", effect: "e", note: "n" }
+
+const ROWS: readonly Row[] = [
+  // qNonNull
+  { fn: "qNonNull", args: [RULE] },
+  { fn: "qNonNull", args: [undefined], lean: "error", node: "throws" },
+  // idxNonNull: `a[xs[0]!]` (C01.10): the index is a JsNum, never an Option.
+  { fn: "idxNonNull", args: [[10, 20, 30], [1]] },
+  { fn: "idxNonNull", args: [[10, 20, 30], [0]] },
+  { fn: "idxNonNull", args: [[10, 20, 30], [5]] },
+  { fn: "idxNonNull", args: [[10, 20, 30], [-1]] },
+  // `xs = []`: the assertion is violated. Node reads `a[undefined]` (`undefined`); Lean fails as a model failure.
+  { fn: "idxNonNull", args: [[10, 20, 30], []], lean: "error", node: "undefined" },
+  // idxNonNullField / idxNonNullPlus: `xs[i]!.a`, `xs[i]! + 1`.
+  { fn: "idxNonNullField", args: [[{ a: 1 }, { a: 2 }], 0] },
+  { fn: "idxNonNullField", args: [[{ a: 1 }, { a: 2 }], 1] },
+  { fn: "idxNonNullField", args: [[{ a: 1 }, { a: 2 }], 5], lean: "error", node: "throws" },
+  { fn: "idxNonNullPlus", args: [[1, 2, 3], 0] },
+  { fn: "idxNonNullPlus", args: [[1, 2, 3], 2] },
+  { fn: "idxNonNullPlus", args: [[1, 2, 3], 3], lean: "error", node: "NaN" },
+  // idxNonNullChain: `o?.a[xs[0]!]`: the chain short-circuits before the assertion is evaluated.
+  { fn: "idxNonNullChain", args: [{ a: [5, 6] }, [1]] },
+  { fn: "idxNonNullChain", args: [{ a: [5, 6] }, [9]] },
+  { fn: "idxNonNullChain", args: [undefined, [1]] },
+  { fn: "idxNonNullChain", args: [undefined, []] },
+  { fn: "idxNonNullChain", args: [{ a: [5, 6] }, []], lean: "error", node: "undefined" },
+  // bangIdentity: `x!` on a number is a comment only.
+  { fn: "bangIdentity", args: [3] },
+  { fn: "bangIdentity", args: [-7] },
+  // the unwrap and a record rebuild (the payload loses `note`)
+  { fn: "bangRecordDrop", args: [NOTED] },
+  { fn: "bangRecordDrop", args: [undefined], lean: "error", node: "throws" },
+  // variant injection from a separately declared record (exact local), and the whole-local assignment
+  { fn: "qTagExact", args: [1] },
+  { fn: "qTagExact", args: [0] },
+  { fn: "assignExact", args: [1] },
+  { fn: "assignExact", args: [0] },
+  // spreadMerge `props`, logic operand, array item, optional slot
+  { fn: "mergeDrop", args: [NOTED, 5] },
+  { fn: "logicOperand", args: [NOTED, { condition: "b", effect: "e" }] },
+  { fn: "logicOperand", args: [undefined, { condition: "b", effect: "e" }] },
+  { fn: "arrayItem", args: [NOTED] },
+  { fn: "optionalSlot", args: ["s"] },
+  { fn: "optionalSlot", args: [""] },
+  // a function value at a calling type of a differing record type, 1 and 2 parameters
+  { fn: "etaOne", args: [1] },
+  { fn: "etaOne", args: [-1] },
+  { fn: "etaTwo", args: [1] },
+  { fn: "etaTwo", args: [0] },
+  { fn: "etaShort", args: [1] },
+  { fn: "etaShort", args: [-1] },
+]
+
+function run(row: Fn, args: readonly unknown[]): { readonly threw: true } | { readonly value: unknown } {
+  try {
+    return { value: row(...args) }
+  } catch {
+    return { threw: true }
+  }
+}
+
+function guardFor(row: Row, f: Fn): string {
+  const optionals = OPTIONAL_PARAMS[row.fn] ?? []
+  const args = row.args.map((a, i) => (optionals.includes(i) ? (a === undefined ? "none" : `(some ${term(a)})`) : term(a))).join(" ")
+  const call = `(${row.fn} (ε := Empty) ${args})`
+  const outcome = run(f, row.args)
+  const shown = JSON.stringify(row.args, (_k, v) => (v === undefined ? "undefined" : v))
+  if (row.lean === "error") {
+    // Node's outcome is the ASSUMED boundary: it is recorded, and it must be the one the row says.
+    if (row.node === "throws") expect(outcome).toEqual({ threw: true })
+    else if (row.node === "undefined") expect(outcome).toEqual({ value: undefined })
+    else expect(Number.isNaN((outcome as { value: number }).value)).toBe(true)
+    return `-- ${row.fn}(${shown}) — Node: ${row.node} (the ASSUMED nonNull fact is violated)\n#guard (match ${call}.run with | some (.ok _) => false | _ => true)`
+  }
+  if ("threw" in outcome) throw new Error(`${row.fn}(${shown}) throws in Node but the row expects a value`)
+  const expected = OPTIONAL_RESULT.has(row.fn) ? (outcome.value === undefined ? "none" : `(some ${term(outcome.value)})`) : term(outcome.value)
+  return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(outcome.value) ?? "undefined"}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${expected}) | _ => false)`
+}
+
+async function extracted(): Promise<{ readonly mod: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string; readonly codes?: readonly string[] }[] }> {
+  const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  return { mod: program.modules.find((m) => m.path === REL) as TsirModule, outcomes: outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`)) }
+}
+
+/** The probes the front-end refuses, with the code (R-Exact: the conversion would read `none` where Node reads an
+ * excess own key of a value that is not provably exact). */
+const REFUSED_BY_EXACTNESS = [
+  "qTagNonExact", // a parameter into a union whose variant has an optional `note`
+  "assignNonExact", // the same through a whole-local assignment
+  "bangRecord", // `r!` (a parameter) into a record with an optional `note`
+  "logicOperandAbsent", // `a ?? b` at a record with an optional `note`
+  "arrayItemAbsent", // an item of an array literal (a nested value: a local is not provably deep-exact)
+  "mergeExact", // a spreadMerge `props` field (nested: the same)
+  "mergeNonExact", // a spreadMerge `props` field, a parameter
+]
+
+describe("every flow site converts or is refused (T-FLOW-05)", () => {
+  it("the non-exact widenings are refused by exactness (TSL-E305), never converted", async () => {
+    const { outcomes } = await extracted()
+    for (const name of REFUSED_BY_EXACTNESS) {
+      const o = outcomes.find((x) => x.decl === `v:${REL}#${name}`)
+      expect({ name, status: o?.status, codes: o?.codes }).toEqual({ name, status: "refused", codes: ["TSL-E305"] })
+    }
+  })
+
+  it("a cast from an option to its payload has no conversion: the declaration is refused TSL-E512 (only `!` unwraps)", async () => {
+    const { mod, outcomes } = await extracted()
+    expect(outcomes.find((x) => x.decl === `v:${REL}#castOption`)?.status).toBe("extracted")
+    const outcome = translate([mod]).declarations.get(`v:${REL}#castOption`)
+    expect(outcome).toMatchObject({ status: "refused", code: "TSL-E512" })
+    expect((outcome as { detail: string }).detail).toBe("self at body[0].value.arg: num | undefined → num has no conversion")
+    expect(moduleText(mod).join("\n")).toContain("-- TSL-E512: function castOption: self at body[0].value.arg: num | undefined → num has no conversion")
+  })
+
+  it("every converting probe is extracted and agrees with Node in the real Lean compiler", { timeout: 900000 }, async () => {
+    const { mod, outcomes } = await extracted()
+    const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
+    const names = [...new Set(ROWS.map((r) => r.fn))]
+    for (const name of names) expect({ name, status: outcomes.find((o) => o.decl === `v:${REL}#${name}`)?.status }).toEqual({ name, status: "extracted" })
+    const translation = translate([mod])
+    for (const name of names) expect({ name, status: translation.declarations.get(`v:${REL}#${name}`)?.status }).toEqual({ name, status: "emitted" })
+    const guards = ROWS.map((row) => guardFor(row, exports[row.fn] as Fn))
+    const emitted = moduleText(mod).join("\n")
+    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+
+    // The non-null unwrap binds the payload (`getDM`: a model failure on `none`) and indexes with it; `!` on a
+    // number is the comment alone.
+    expect(emitted).toMatch(/let nonNull_\d+ ← \(TsLean\.Array\.getIndex xs \(TsLean\.JsNum\.int 0\)\)\.getDM \(TsLean\.failModel TsLean\.ModelError\.unsupported\)\n\s+-- assumeCast a:nonNull\.\d+\n\s+return TsLean\.Array\.getIndex a nonNull_\d+/)
+    expect(emitted).toMatch(/def bangIdentity [^\n]*\n\s+do\n\s+-- assumeCast a:nonNull\.\d+\n\s+return x\n/)
+    // The variant injection rebuilds the separately declared record as the variant's record and injects it.
+    expect(emitted).toMatch(/let u := \(\S+\.Union_Tag\.A \(let x := ra; \(\{ note := none \} : \S+\.Record_TagA\)\)\)/)
+    // The whole-local assignment converts like a `let` does.
+    expect(emitted).toMatch(/u := \(\S+\.Union_Tag\.A \(let x := ra; \(\{ note := none \} : \S+\.Record_TagA\)\)\)/)
+    // The optional slot is wrapped once, by the conversion at its site.
+    expect(emitted).toContain("({ inner := (some x.inner) }")
+    expect(emitted).not.toContain("(some (some")
+    // A function value is adapted over the parameters it declares.
+    expect(emitted).toMatch(/applyOne \(fun p_\d+ => f \(let x := p_\d+; /)
+    expect(emitted).toMatch(/applyThree \(fun p_\d+ p_\d+ p_\d+ => f \(let x := p_\d+; \(\{ condition := x\.condition, effect := x\.effect \} : \S+\.Record_Rule\)\)\) r/)
+    expect(emitted).toMatch(/applyTwo \(fun p_\d+ p_\d+ => f \(let x := p_\d+; \(\{ condition := x\.condition, effect := x\.effect \} : \S+\.Record_Rule\)\) p_\d+\)/)
+  })
+
+  it("control: a guard that asserts the Node outcome for `xs = []` as a value is rejected by the same probe", { timeout: 900000 }, async () => {
+    // Lean must NOT produce `.ok` for the violated assertion; this guard claims it does, so the probe rejects it.
+    const { mod } = await extracted()
+    const wrong = "#guard (match (idxNonNull (ε := Empty) [(TsLean.JsNum.int 10)] []).run with | some (.ok v) => decide (v = none) | _ => false)"
+    const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`)
+    expect(result.status).not.toBe(0)
+  })
+})

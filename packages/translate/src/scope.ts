@@ -1,4 +1,4 @@
-import type { TsirType } from "@ts-lean/tsir"
+import type { DeclFlows, TsirType } from "@ts-lean/tsir"
 import type { DeclarationNames, LeanNames } from "./lean-names.ts"
 import type { ProgramIndex } from "./program.ts"
 
@@ -28,4 +28,8 @@ export interface DeclarationScope {
    * narrowing. Scoped: `stmt.ts` restores it when a block ends, so it holds exactly the bindings visible at the
    * point of emission, whose ids are pairwise distinct (T-P2-37). A module declaration (`v:`) is never in it. */
   readonly locals: Map<string, TsirType>
+  /** The flow sites of the declaration (T-FLOW-03): where each value lands and at which declared type. `emitExpr`
+   * converts a value to the target of its site, once (`convert.ts`). Built over the declaration's emission source
+   * (`names.source`), whose nodes are the ones emitted. */
+  readonly flows: DeclFlows
 }

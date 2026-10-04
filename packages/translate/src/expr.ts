@@ -7,9 +7,10 @@ import { isNilType, isOptionType, leanType } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { mangleIdent } from "./names.ts"
 import type { TypeDecls } from "./types.ts"
-import { asFnName, ctorName, tagFnName, unionOf, variantOf } from "./unions.ts"
-import { shapeOfRecord } from "./shapes.ts"
-import { assertNever, refuse } from "./refusal.ts"
+import { asFnName, tagFnName, unionOf, variantOf } from "./unions.ts"
+import { applyConversion, conversion, NARROW_FAIL, siteOf, spreadReadAt } from "./convert.ts"
+import type { ConversionSite } from "./convert.ts"
+import { assertNever, refuse, TranslatorRefusal } from "./refusal.ts"
 import { assignedOuterLocals } from "./loops.ts"
 import type { ObjectSource, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 
@@ -299,89 +300,6 @@ function undefinedDoc(type: TsirType): LeanDoc {
   return isOptionType(type) ? ident("none") : raw("()")
 }
 
-/** Coerce an emitted value of TSIR type `from` to the expected type `to`:
- * into an `Option` (`undefined` is `none`, a present value is `some v`), and,
- * with the declarations at hand, a VARIANT record into its union (the
- * constructor: TypeScript's `{ _tag: "A", … }` IS a member of the union, Lean's
- * inductive needs the constructor applied; T-P0-29), also under `Option` and
- * element-wise under `List`. Everything else is left to Lean's own
- * unification. */
-export function coerceTo(e: Emission, from: TsirType, to: TsirType | undefined, ctx?: DeclarationScope): Emission {
-  if (to === undefined) return e
-  const wrapped = ctx === undefined ? undefined : coerceValue(arg(e.doc), from, to, ctx)
-  if (wrapped !== undefined) return { bindings: e.bindings, doc: raw(wrapped) }
-  if (!isOptionType(to) || isOptionType(from)) return e
-  if (isNilType(from)) return { bindings: e.bindings, doc: ident("none") }
-  return { bindings: e.bindings, doc: raw(`(some ${arg(e.doc)})`) }
-}
-
-/** A record field as the Lean type it has: an optional field is an `Option`. */
-const effectiveFieldType = (f: { readonly type: TsirType; readonly optional: boolean }): TsirType =>
-  f.optional && f.type.k !== "option" ? { k: "option", some: f.type, none: "undef" } : f.type
-
-const typeKey = (t: TsirType): string => JSON.stringify(t, (name, field) => (name === "readonly" ? undefined : field))
-
-/** The Lean term converting the value `term` (already an argument-position
- * term) from `from` to `to`, or undefined when no conversion applies (the
- * two are the same Lean type, or Lean's own unification decides):
- *
- *  - a VARIANT record into its union: the constructor (`{ _tag: "A", … }` IS a
- *    member of the union in TypeScript; the inductive needs it applied);
- *  - one record into another of a different declaration (`{ condition, effect }`
- *    assigned to `Rule`, a record with a required field assigned to one whose
- *    field is optional): rebuilt field by field — TypeScript records are
- *    structural and immutable, so the rebuilt value is the same value at the
- *    target type; fields the target lacks are dropped (the v0 static record
- *    type carries no extra keys), and a field the target has and the source
- *    lacks is only legal when the target's is optional (`none`);
- *  - under `Option` and, element-wise, under `List`. */
-function coerceValue(term: string, from: TsirType, to: TsirType, ctx: DeclarationScope): string | undefined {
-  const decls = declsOf(ctx)
-  if (typeKey(from) === typeKey(to)) return undefined
-  const union = unionOf(to, decls)
-  const variant = variantOf(from, decls)
-  if (union !== undefined && variant !== undefined && variant.union.id === union.id) {
-    return `(${ctorName(ctx.lean, union, variant.tag)} ${term})`
-  }
-  if (from.k === "ref" && to.k === "ref" && from.decl !== to.decl) {
-    const source = recordDecl(from, ctx)
-    const target = recordDecl(to, ctx)
-    if (source !== undefined && target !== undefined) {
-      const fromShape = shapeOfRecord(source, decls, ctx.lean)
-      const toShape = shapeOfRecord(target, decls, ctx.lean)
-      if (fromShape !== undefined && toShape !== undefined && fromShape.name === toShape.name) return undefined
-      const parts: string[] = []
-      for (const slot of target.fields) {
-        const own = source.fields.find((f) => f.name === slot.name)
-        const wanted = effectiveFieldType(slot)
-        if (own === undefined) {
-          if (wanted.k !== "option") return undefined
-          parts.push(`${projName(slot.name)} := none`)
-          continue
-        }
-        const read = `x.${projName(slot.name)}`
-        const have = effectiveFieldType(own)
-        parts.push(`${projName(slot.name)} := ${typeKey(have) === typeKey(wanted) ? read : coerceValue(read, have, wanted, ctx) ?? read}`)
-      }
-      return `(let x := ${term}; ({ ${parts.join(", ")} } : ${tyOf(to, ctx)}))`
-    }
-  }
-  if (to.k === "array" && from.k === "array") {
-    const element = coerceValue("x", from.elem, to.elem, ctx)
-    return element === undefined ? undefined : `(_root_.List.map (fun x => ${element}) ${term})`
-  }
-  if (to.k === "option" && isNilType(from)) return "none"
-  if (to.k === "option" && from.k !== "option") {
-    const inner = coerceValue(term, from, to.some, ctx)
-    return inner === undefined ? undefined : `(some ${inner})`
-  }
-  if (to.k === "option" && from.k === "option") {
-    const inner = coerceValue("x", from.some, to.some, ctx)
-    return inner === undefined ? undefined : `(_root_.Option.map (fun x => ${inner}) ${term})`
-  }
-  return undefined
-}
-
 /** Does the Lean value of `expr` have an `Option` type? A local declared
  * optional stays optional at its narrowed uses until it is unwrapped. */
 function leanIsOption(expr: TsirExpr, ctx: DeclarationScope): boolean {
@@ -390,10 +308,6 @@ function leanIsOption(expr: TsirExpr, ctx: DeclarationScope): boolean {
   const declared = localType(String(expr.ref), ctx)
   return declared !== undefined && isOptionType(declared)
 }
-
-/** A narrowing that the front-end proved (`x !== undefined`) but Lean's
- * `Option` does not know: unreachable at runtime, a model failure if wrong. */
-const NARROW_FAIL = "TsLean.failModel TsLean.ModelError.unsupported"
 
 function recordDecl(type: TsirType, ctx: DeclarationScope): Extract<TsirTypeDecl, { readonly k: "record" }> | undefined {
   if (type.k !== "ref") return undefined
@@ -437,7 +351,30 @@ function conditionalBinding(bound: { readonly binding: string }, test: string, t
   ]
 }
 
-export function emitExpr(expr: TsirExpr, ctx: DeclarationScope): Emission {
+/** What a consumer that reads a value in a shape of its own says about the conversion of its operand. */
+export interface ConversionOverride {
+  /** The type the consumer takes the operand at, instead of its site's target: `a ?? b` and `a || b` take their left
+   * operand as the `Option` they unwrap themselves, at the payload type of the result. */
+  readonly to?: TsirType
+  /** The operand of a non-null assertion (the assumption id `a:nonNull.N`): the one site where `Option T` becomes `T`. */
+  readonly nonNull?: string
+}
+
+/** The value of `expr` at the type of the flow site it lands in (`convert.ts`: the one place a conversion is
+ * emitted). A value at no site, and an opaque thrown value (encoded by `thrownValue`, not converted), are emitted as
+ * they are. */
+export function emitExpr(expr: TsirExpr, ctx: DeclarationScope, override: ConversionOverride = {}): Emission {
+  const emitted = emitExprInner(expr, ctx)
+  const site = siteOf(ctx.flows, expr)
+  if (site === undefined || (site.rule === "thrown" && ctx.errName === "TsLean.TslValue")) return emitted
+  // `calling`: the target is the Lean type of the place the value lands in, so a function value is adapted to its arity.
+  const at: ConversionSite = { rule: site.rule, path: site.path, calling: true, ...(override.nonNull === undefined ? {} : { nonNull: override.nonNull }) }
+  const converted = conversion(expr.type, override.to ?? site.to, at, ctx)
+  if (converted instanceof TranslatorRefusal) throw converted
+  return applyConversion(emitted, converted, ctx)
+}
+
+function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
   switch (expr.k) {
     case "lit": {
       if (expr.value === null) return pure(expr.type.k === "num" ? ident("TsLean.JsNum.nan") : raw("()"))
@@ -583,8 +520,22 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope): Emission {
       return { bindings: inner.bindings, doc: raw(`(!${arg(testDoc(inner.doc, expr.arg.type, ctx))})`) }
     }
     case "logic": {
-      const l = emitExpr(expr.l, ctx)
-      const r = emitExpr(expr.r, ctx)
+      // `a ?? b` and `a || b` over an optional `a` unwrap it themselves: `a` lands at the `Option` of the result.
+      const consumesOption = (expr.op === "nullish" || expr.op === "or") && expr.l.type.k === "option" && expr.type.k !== "option"
+      // Operands of `||` / `&&` over values that are not booleans must be values of the result's type, or the
+      // expression has no single Lean carrier (`0 || ""`): that refusal is `TSL-E500`, not a missing conversion.
+      const valueOperands = expr.op !== "nullish" && !(isBoolType(expr.l.type) && isBoolType(expr.r.type))
+      let l: Emission
+      let r: Emission
+      try {
+        l = emitExpr(expr.l, ctx, consumesOption ? { to: { k: "option", some: expr.type, none: (expr.l.type as Extract<TsirType, { readonly k: "option" }>).none } } : {})
+        r = emitExpr(expr.r, ctx)
+      } catch (error) {
+        if (valueOperands && error instanceof TranslatorRefusal && error.code === "TSL-E512") {
+          return refuse("TSL-E500", `\`${expr.op === "and" ? "&&" : "||"}\` over a \`${expr.l.type.k}\` and a \`${expr.r.type.k}\` value with a \`${expr.type.k}\` result has no single Lean carrier`)
+        }
+        throw error
+      }
       if (expr.op === "nullish") {
         if (r.bindings.length === 0) {
           return { bindings: l.bindings, doc: paren(app(ident("TsLean.Logic.nullish"), paren(l.doc), lambda([], r.doc))) }
@@ -614,10 +565,9 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope): Emission {
     case "cond": {
       const tested = emitExpr(expr.test, ctx)
       const t: Emission = { bindings: tested.bindings, doc: testDoc(tested.doc, expr.test.type, ctx) }
-      // Each branch is a value of the conditional's type (a variant of the
-      // union, a record assigned to a differently declared record).
-      const a = coerceTo(emitExpr(expr.then, ctx), expr.then.type, expr.type, ctx)
-      const b = coerceTo(emitExpr(expr.else, ctx), expr.else.type, expr.type, ctx)
+      // Each branch is a value of the conditional's type: its flow site converts it (`emitExpr`).
+      const a = emitExpr(expr.then, ctx)
+      const b = emitExpr(expr.else, ctx)
       if (a.bindings.length === 0 && b.bindings.length === 0) {
         return { bindings: t.bindings, doc: paren(leanIf(t.doc, a.doc, b.doc)) }
       }
@@ -680,8 +630,7 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const name = ctx.lean.local(String(expr.callee))
       // A local callee (`l:f`, a lambda bound in the body) is never a module
       // function, even when one has the same spelling (T-P0-54).
-      const sig = moduleFunctionSig(String(expr.callee), ctx)
-      const { bindings, argDocs } = emitArgs(expr.args, ctx, sig?.params)
+      const { bindings, argDocs } = emitArgs(expr.args, ctx)
       // A local callee is a function VALUE (a lambda, a parameter): with no
       // argument it is applied to `()` (a module function of no parameter is
       // a `def` with no binder, called as it is; T-P2-38).
@@ -753,10 +702,8 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const declared = recordDecl({ k: "ref", decl: expr.decl }, ctx)?.fields
       const emissions = expr.fields.map((f) => ({
         name: f.name,
-        type: f.value.type,
-        // An optional slot is wrapped by `fieldValue`; coercing it here too
-        // would `some` it twice.
-        emitted: coerceTo(emitExpr(f.value, ctx), f.value.type, declared?.find((slot) => slot.name === f.name && !slot.optional)?.type, ctx),
+        // The slot's flow site converts the value, an optional slot's to `Option T` (`some v`): written as it is.
+        emitted: emitExpr(f.value, ctx),
       }))
       const bindings = emissions.flatMap((f) => f.emitted.bindings)
       const given = new Map(emissions.map((f) => [f.name, f]))
@@ -769,17 +716,16 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope): Emission {
           if (slot.optional) assigns.push(`${projName(slot.name)} := none`)
           continue
         }
-        assigns.push(`${projName(slot.name)} := ${fieldValue(f.emitted.doc, f.type, slot.optional)}`)
+        assigns.push(`${projName(slot.name)} := ${arg(f.emitted.doc)}`)
       }
       const body = assigns.length === 0 ? "{ }" : `{ ${assigns.join(", ")} }`
       return { bindings, doc: raw(`(${body} : ${tyOf({ k: "ref", decl: expr.decl }, ctx)})`) }
     }
     case "spreadUpdate": {
       const base = emitExpr(expr.base, ctx)
-      const emissions = expr.fields.map((f) => ({ name: f.name, type: f.value.type, emitted: emitExpr(f.value, ctx) }))
+      const emissions = expr.fields.map((f) => ({ name: f.name, emitted: emitExpr(f.value, ctx) }))
       const bindings = [...base.bindings, ...emissions.flatMap((f) => f.emitted.bindings)]
-      const optionalFields = new Set(recordDecl(expr.type, ctx)?.fields.filter((f) => f.optional).map((f) => f.name) ?? [])
-      const withFields = emissions.map((f) => `${projName(f.name)} := ${fieldValue(f.emitted.doc, f.type, optionalFields.has(f.name))}`).join(", ")
+      const withFields = emissions.map((f) => `${projName(f.name)} := ${arg(f.emitted.doc)}`).join(", ")
       // Lean structure update `{ base with f := v }`: every unlisted field of the base is kept.
       return { bindings, doc: raw(`({ ${arg(base.doc)} with ${withFields} } : ${tyOf(expr.type, ctx)})`) }
     }
@@ -794,7 +740,8 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope): Emission {
         run = []
       }
       for (const item of expr.items) {
-        const e = emitExpr(item.value, ctx)
+        // `[...set]` takes the set's values itself (below): the set is not converted to the array type.
+        const e = emitExpr(item.value, ctx, item.k === "spread" && item.value.type.k === "set" ? { to: item.value.type } : {})
         bindings.push(...e.bindings)
         if (item.k === "spread") {
           if (run.length > 0) flush()
@@ -829,7 +776,7 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope): Emission {
         lines.push(...emitStmts(body, inner).lines, ...unreachableEnd(body, result))
       } else {
         const body = expr.body as TsirExpr
-        const e = coerceTo(emitExpr(body, inner), body.type, result, inner)
+        const e = emitExpr(body, inner)
         lines.push(...e.bindings, `pure ${arg(e.doc)}`)
       }
       if (lines.length === 0) lines.push("pure ()")
@@ -877,10 +824,12 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope): Emission {
     case "assumeCast": {
       // The cast is an ASSUMED input-domain fact: emit the value unchanged
       // and carry the assumption id as a comment marker on the binding.
-      // The value keeps its meaning at the cast's type: a variant record cast
-      // to its union takes the union's constructor (T-P2-39: `throw { _tag:
-      // "A", … } as AB` threw the bare record at the union's error type).
-      const a = coerceTo(emitExpr(expr.arg, ctx), expr.arg.type, expr.type, ctx)
+      // The value keeps its meaning at the cast's type: its flow site converts it
+      // (a variant record cast to its union takes the union's constructor,
+      // T-P2-39), and a non-null assertion unwraps the `Option` it asserts away
+      // (`a[xs[0]!]` indexes with a `JsNum`; `none` is a model failure, the
+      // ASSUMED fact violated; T-FLOW-05).
+      const a = emitExpr(expr.arg, ctx, String(expr.assumption).startsWith("a:nonNull.") ? { nonNull: String(expr.assumption) } : {})
       return { bindings: [...a.bindings, `-- assumeCast ${expr.assumption}`], doc: a.doc }
     }
     default:
@@ -921,14 +870,14 @@ function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>,
       for (const item of items) {
         if (item.k === "props") {
           const f = item.fields.get(slot.name)
-          if (f !== undefined) acc = fieldValue(f.doc, f.type, slot.optional)
+          if (f !== undefined) acc = arg(f.doc)
           continue
         }
         const source = item.decl.fields.find((f) => f.name === slot.name)
         if (source === undefined) continue
         const read = `${item.name}.${projName(slot.name)}`
         if (!source.optional) {
-          acc = fieldValue(raw(read), source.type, slot.optional)
+          acc = spreadReadAt(read, source, slot, ctx)
         } else if (slot.optional) {
           // Both sides are options of the same type: nothing earlier means the
           // source's option is the value.
@@ -1065,12 +1014,13 @@ export function testDoc(doc: LeanDoc, type: TsirType, ctx: DeclarationScope): Le
  * (a model failure if not, never a wrong value). Any other shape (`0 || ""`,
  * a union result) has no single carrier and is refused. */
 function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emission, r: Emission, ctx: DeclarationScope): Emission {
-  const want = tyOf(expr.type, ctx)
-  const sameL = tyOf(expr.l.type, ctx) === want
-  const sameR = tyOf(expr.r.type, ctx) === want
-  const optionL = expr.op === "or" && expr.l.type.k === "option" && tyOf(expr.l.type.some, ctx) === want
-  if (!sameR || !(sameL || optionL)) {
-    return refuse("TSL-E500", `\`${expr.op === "and" ? "&&" : "||"}\` over a \`${expr.l.type.k}\` and a \`${expr.r.type.k}\` value with a \`${expr.type.k}\` result has no single Lean carrier`)
+  // Both operands were converted to the result's type at their flow sites (`emitExpr`): a pair with no single
+  // carrier never gets here. An optional `a` of `a || b` lands at `Option` of the result and is unwrapped below.
+  const optionL = expr.op === "or" && expr.l.type.k === "option" && expr.type.k !== "option"
+  // `a && b` yields `a` itself when it is falsy: the left operand is no flow site, so it must already be a value of
+  // the result's Lean type.
+  if (expr.op === "and" && tyOf(expr.l.type, ctx) !== tyOf(expr.type, ctx)) {
+    return refuse("TSL-E500", `\`&&\` over a \`${expr.l.type.k}\` and a \`${expr.r.type.k}\` value with a \`${expr.type.k}\` result has no single Lean carrier`)
   }
   const left = ctx.names.fresh(`${expr.op}_l`)
   const test = truthiness(left, expr.l.type, ctx)
@@ -1177,14 +1127,6 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
 /** A field name as a structure-field / projection identifier. */
 function projName(name: string): string {
   return mangleIdent(name)
-}
-
-/** The value written into a record field: an optional field takes `some v`
- * unless the value is already optional/nil. */
-function fieldValue(doc: LeanDoc, type: TsirType, optional: boolean): string {
-  if (!optional) return arg(doc)
-  if (isNilType(type)) return "none"
-  return isOptionType(type) ? arg(doc) : `(some ${arg(doc)})`
 }
 
 /** `number` or a number-literal type. */
@@ -1319,15 +1261,14 @@ function moduleFunctionSig(id: string, ctx: DeclarationScope): { readonly params
 function emitArgs(
   args: readonly TsirExpr[],
   ctx: DeclarationScope,
-  paramTypes?: readonly TsirType[],
 ): { readonly bindings: readonly string[]; readonly argDocs: readonly LeanDoc[] } {
   // Left-to-right binding order is the JS evaluation order (task
   // instruction 1): each argument's bindings land before the next
   // argument's, even when the final term could reorder them.
   const bindings: string[] = []
   const argDocs: LeanDoc[] = []
-  args.forEach((a, i) => {
-    const emitted = coerceTo(emitExpr(a, ctx), a.type, paramTypes?.[i], ctx)
+  args.forEach((a) => {
+    const emitted = emitExpr(a, ctx)
     bindings.push(...emitted.bindings)
     argDocs.push(emitted.doc)
   })

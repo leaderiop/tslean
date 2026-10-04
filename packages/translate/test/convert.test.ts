@@ -1,0 +1,240 @@
+import { describe, expect, it } from "vitest"
+import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { missingOnWidening } from "../../front/src/ownership/exact.ts"
+import { applyConversion, conversion, declaredIndexKeepsOption } from "../src/convert.ts"
+import type { Conversion, ConversionSite } from "../src/convert.ts"
+import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
+import { ident } from "../src/leandoc.ts"
+import { print } from "../src/print.ts"
+import { indexProgram } from "../src/program.ts"
+import { TranslatorRefusal } from "../src/refusal.ts"
+import type { DeclarationScope } from "../src/scope.ts"
+import { functionOf, moduleOf } from "./support/translate-one.ts"
+
+/** T-FLOW-05 (D-02 Decision 6): the conversion catalogue of `convert.ts`, one row per (rule, from, to), with the Lean
+ * term the conversion applies to a value `v` (or the refusal), and, for every row that fills a field with `none`, the
+ * parity with the front-end's `missingOnWidening`: the two disagreeing about which conversions read an absent field is
+ * a soundness bug (the translator would rebuild a record exactly where exactness does not refuse the excess key). */
+
+const NUM: TsirType = { k: "num" }
+const STR: TsirType = { k: "str" }
+const BOOL: TsirType = { k: "bool" }
+const ref = (decl: string): TsirType => ({ k: "ref", decl }) as TsirType
+const lit = (value: string): TsirType => ({ k: "lit", value })
+const array = (elem: TsirType, readonly = false): TsirType => ({ k: "array", elem, readonly })
+const option = (some: TsirType): TsirType => ({ k: "option", some, none: "undef" })
+const fn = (params: TsirType[], result: TsirType): TsirType => ({ k: "fn", params, result, throws: null })
+const NIL: TsirType = { k: "undef" }
+
+const id = (name: string): string => `t:input.ts#${name}`
+const rec = (name: string, fields: ReadonlyArray<readonly [string, TsirType, boolean?]>): TsirTypeDecl =>
+  ({ k: "record", id: id(name), name, fields: fields.map(([n, type, optional]) => ({ name: n, type, optional: optional === true })), exact: false }) as unknown as TsirTypeDecl
+const R = (name: string): TsirType => ref(id(name))
+
+const TYPES: readonly TsirTypeDecl[] = [
+  rec("Src", [["a", NUM]]),
+  rec("Dst", [["a", NUM], ["note", STR, true]]),
+  rec("SrcTwin", [["a", NUM]]),
+  rec("Strict", [["a", NUM], ["b", NUM]]),
+  rec("HoldSrc", [["inner", R("Src")]]),
+  rec("HoldDst", [["inner", R("Dst")]]),
+  { k: "alias", id: id("AliasDst"), name: "AliasDst", target: R("Dst") },
+  { k: "enum", id: id("Color"), name: "Color", members: ["red", "green"] },
+  // A union and its variant records (a variant record holds no tag field), and separately declared records.
+  rec("VarA", [["note", STR, true]]),
+  rec("VarB", [["other", NUM, true]]),
+  { k: "union", id: id("Tag"), name: "Tag", tagField: "_tag", variants: [{ tag: "A", record: id("VarA") }, { tag: "B", record: id("VarB") }] },
+  rec("RA", [["_tag", lit("A")]]),
+  rec("RB", [["_tag", lit("B")], ["other", NUM]]),
+  rec("RC", [["_tag", lit("C")]]),
+  rec("RPlain", [["_tag", STR]]),
+  rec("RWithTag", [["_tag", lit("A")], ["note", STR, true]]),
+  rec("OtherVarA", [["note", STR]]),
+  { k: "union", id: id("OtherTag"), name: "OtherTag", tagField: "_tag", variants: [{ tag: "A", record: id("OtherVarA") }] },
+] as unknown as TsirTypeDecl[]
+const DECLS = new Map<string, TsirTypeDecl>(TYPES.map((d) => [d.id as string, d]))
+
+const PROBE = "v:input.ts#probe"
+
+/** A scope the conversion reads: the program's types and the names of the probe declaration. No emission happens. */
+function scope(): DeclarationScope {
+  const module = moduleOf("input.ts", { types: TYPES, functions: [functionOf("input.ts", "probe", { result: NUM, body: [] })] })
+  const program = indexProgram([module])
+  const lean = leanNames(program, DEFAULT_LEAN_ROOT)
+  const names = lean.forDeclaration(PROBE)
+  return { program, lean, names, errName: "ε", thrownType: null, resultType: NUM, locals: new Map(), flows: { sites: [], opaque: [], targetOf: () => undefined } }
+}
+
+const SITE: ConversionSite = { rule: "declared", path: "body[0].init" }
+
+interface Row {
+  readonly name: string
+  readonly from: TsirType
+  readonly to: TsirType
+  readonly site?: ConversionSite
+}
+
+function convert(row: Row, s: DeclarationScope): Conversion | TranslatorRefusal {
+  return conversion(row.from, row.to, row.site ?? SITE, s)
+}
+
+/** The Lean text of the conversion applied to a value `v`: its bindings, then the term. */
+function applied(c: Conversion, s: DeclarationScope): string {
+  const e = applyConversion({ bindings: [], doc: ident("v") }, c, s)
+  return [...e.bindings, print(e.doc)].join("\n")
+}
+
+const NOTE_NONE = "note := none"
+
+describe("the conversion catalogue (convert.ts#conversion)", () => {
+  const TERMS: ReadonlyArray<Row & { readonly lean: string; readonly absent: readonly string[] }> = [
+    // records of different declarations
+    { name: "record → record, an optional slot the source lacks is none", from: R("Src"), to: R("Dst"), lean: `(let x := v; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst))`, absent: ["note"] },
+    { name: "record → record, a slot the target lacks is dropped", from: R("Dst"), to: R("Src"), lean: "(let x := v; ({ a := x.a } : TsLeanCorpus.Input.Record_Src))", absent: [] },
+    { name: "nested record field", from: R("HoldSrc"), to: R("HoldDst"), lean: `(let x := v; ({ inner := (let x := x.inner; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst)) } : TsLeanCorpus.Input.Record_HoldDst))`, absent: ["inner.note"] },
+    { name: "alias on the target resolves", from: R("Src"), to: R("AliasDst"), lean: `(let x := v; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Alias_AliasDst))`, absent: ["note"] },
+    // variant injection
+    { name: "the variant record of the union itself is only wrapped in its constructor", from: R("VarA"), to: R("Tag"), lean: "(TsLeanCorpus.Input.Union_Tag.A v)", absent: [] },
+    { name: "a separately declared record is rebuilt as the variant its discriminant names (note absent)", from: R("RA"), to: R("Tag"), lean: `(TsLeanCorpus.Input.Union_Tag.A (let x := v; ({ ${NOTE_NONE} } : TsLeanCorpus.Input.Record_VarA)))`, absent: ["note"] },
+    { name: "a separately declared record, every variant field present", from: R("RB"), to: R("Tag"), lean: "(TsLeanCorpus.Input.Union_Tag.B (let x := v; ({ other := (some x.other) } : TsLeanCorpus.Input.Record_VarB)))", absent: [] },
+    { name: "the variant record of ANOTHER union is rebuilt as the variant of the same tag", from: R("OtherVarA"), to: R("Tag"), lean: `(TsLeanCorpus.Input.Union_Tag.A (let x := v; ({ note := (some x.note) } : TsLeanCorpus.Input.Record_VarA)))`, absent: [] },
+    { name: "a variant record into a record that holds the tag: the tag is the variant's own", from: R("VarA"), to: R("RWithTag"), lean: `(let x := v; ({ _tag := (TsLean.JsString.ofUtf16 "A"), note := x.note } : TsLeanCorpus.Input.Record_RWithTag))`, absent: [] },
+    // options
+    { name: "a value into an option is some", from: NUM, to: option(NUM), lean: "(some v)", absent: [] },
+    { name: "undefined into an option is none", from: NIL, to: option(R("Dst")), lean: "none", absent: [] },
+    { name: "a record into an option of another declaration is some of the rebuilt record", from: R("Src"), to: option(R("Dst")), lean: `(some (let x := v; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst)))`, absent: ["note"] },
+    { name: "option → option of another declaration maps the payload", from: option(R("Src")), to: option(R("Dst")), lean: `(_root_.Option.map (fun x => (let x := x; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst))) v)`, absent: ["note"] },
+    { name: "an optional slot (target Option T) takes some", from: STR, to: option(STR), lean: "(some v)", absent: [] },
+    // arrays
+    { name: "array → array element-wise", from: array(R("Src")), to: array(R("Dst")), lean: `(_root_.List.map (fun x => (let x := x; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst))) v)`, absent: ["[].note"] },
+    { name: "array of variants into an array of the union", from: array(R("VarA")), to: array(R("Tag")), lean: "(_root_.List.map (fun x => (TsLeanCorpus.Input.Union_Tag.A x)) v)", absent: [] },
+    // functions
+    { name: "fn: a 1-parameter value at a 1-parameter calling type, parameter contravariant", from: fn([R("Dst")], NUM), to: fn([R("Src")], NUM), lean: `(fun p_1 => v (let x := p_1; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst)))`, absent: ["(param 1).note"] },
+    { name: "fn: the result is covariant", from: fn([], R("Src")), to: fn([], R("Dst")), lean: `(fun () => do let r_1 ← v (); pure (let x := r_1; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst)))`, absent: ["(result).note"] },
+    { name: "fn: two parameters, the second converts", from: fn([NUM, R("Dst")], NUM), to: fn([NUM, R("Src")], NUM), lean: `(fun p_1 p_2 => v p_1 (let x := p_2; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst)))`, absent: ["(param 2).note"] },
+    { name: "fn: a 1-parameter value at a 3-parameter calling type is converted over ONE parameter (never expanded to 3)", from: fn([R("Dst")], NUM), to: fn([R("Src"), NUM, array(R("Src"))], NUM), lean: `(fun p_1 => v (let x := p_1; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst)))`, absent: ["(param 1).note"] },
+    { name: "fn: three parameters, the third is an array", from: fn([NUM, NUM, array(R("Dst"))], NUM), to: fn([NUM, NUM, array(R("Src"))], NUM), lean: `(fun p_1 p_2 p_3 => v p_1 p_2 (_root_.List.map (fun x => (let x := x; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst))) p_3))`, absent: ["(param 3).[].note"] },
+  ]
+
+  it.each(TERMS)("$name", (row) => {
+    const s = scope()
+    const c = convert(row, s)
+    expect(c).not.toBeInstanceOf(TranslatorRefusal)
+    expect(c).toMatchObject({ k: "term", absent: row.absent })
+    expect(applied(c as Conversion, s)).toBe(row.lean)
+    // Parity with the front: the first absent path is the one `missingOnWidening` reports, and a conversion that
+    // fills no field reads no absent one.
+    expect(missingOnWidening(row.from, row.to, DECLS)?.path).toBe(row.absent[0])
+  })
+
+  describe("a function value at the Lean type of the place it lands in (site.calling): adapted to the target's arity", () => {
+    const CALLING: ConversionSite = { ...SITE, calling: true }
+    it("a 1-parameter value at a 3-parameter calling type: the extra parameters are bound and dropped", () => {
+      const s = scope()
+      const c = conversion(fn([R("Dst")], NUM), fn([R("Src"), NUM, array(R("Src"))], NUM), CALLING, s)
+      expect(c).toMatchObject({ k: "term", absent: ["(param 1).note"] })
+      expect(applied(c as Conversion, s)).toBe(`(fun p_1 p_2 p_3 => v (let x := p_1; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst)))`)
+    })
+
+    it("a value that converts nothing is still adapted when its arity is shorter", () => {
+      const s = scope()
+      const c = conversion(fn([NUM], NUM), fn([NUM, NUM], NUM), CALLING, s)
+      expect(applied(c as Conversion, s)).toBe("(fun p_1 p_2 => v p_1)")
+    })
+
+    it("a thunk (no parameter) at a 2-parameter calling type is applied to unit", () => {
+      const s = scope()
+      const c = conversion(fn([], NUM), fn([NUM, NUM], NUM), CALLING, s)
+      expect(applied(c as Conversion, s)).toBe("(fun p_1 p_2 => v ())")
+    })
+
+    it("equal arities are the identity, as without the flag", () => {
+      expect(conversion(fn([NUM], NUM), fn([NUM], NUM), CALLING, scope())).toEqual({ k: "identity" })
+    })
+
+    it("a value with more parameters than the calling type is still refused", () => {
+      expect(conversion(fn([NUM, NUM], NUM), fn([NUM], NUM), CALLING, scope())).toBeInstanceOf(TranslatorRefusal)
+    })
+  })
+
+  const IDENTITIES: readonly Row[] = [
+    { name: "the same type", from: R("Src"), to: R("Src") },
+    { name: "readonly and mutable arrays", from: array(NUM, true), to: array(NUM) },
+    { name: "a literal and its carrier", from: lit("x"), to: STR },
+    { name: "an enum and a string", from: R("Color"), to: STR },
+    { name: "two declarations of one record shape", from: R("Src"), to: R("SrcTwin") },
+    { name: "an alias and its target", from: R("AliasDst"), to: R("Dst") },
+    { name: "a union into itself", from: R("Tag"), to: R("Tag") },
+    { name: "option → option of the same payload", from: option(R("Src")), to: option(R("Src")) },
+    { name: "fn → fn of the same types", from: fn([R("Src")], NUM), to: fn([R("Src")], NUM) },
+    { name: "fn: a value of fewer parameters than its calling type, nothing to convert", from: fn([NUM], NUM), to: fn([NUM, NUM, NUM], NUM) },
+  ]
+
+  it.each(IDENTITIES)("identity: $name", (row) => {
+    const s = scope()
+    expect(convert(row, s)).toEqual({ k: "identity" })
+    expect(missingOnWidening(row.from, row.to, DECLS)).toBeUndefined()
+  })
+
+  const REFUSALS: readonly (Row & { readonly detail: RegExp })[] = [
+    { name: "a string into a record", from: STR, to: R("Src"), detail: /^declared at body\[0\]\.init: str → Src has no conversion$/ },
+    { name: "a record into a number", from: R("Src"), to: NUM, detail: /Src → num has no conversion/ },
+    { name: "a record whose discriminant names no variant", from: R("RC"), to: R("Tag"), detail: /RC → Tag has no conversion/ },
+    { name: "a record with a non-literal discriminant", from: R("RPlain"), to: R("Tag"), detail: /RPlain → Tag has no conversion/ },
+    { name: "a union into another union", from: R("Tag"), to: R("OtherTag"), detail: /Tag → OtherTag has no conversion/ },
+    { name: "a required slot the source lacks", from: R("Src"), to: R("Strict"), detail: /Src → Strict has no conversion/ },
+    { name: "a tuple of records into a tuple of other records", from: { k: "tuple", elems: [R("Src")], readonly: false }, to: { k: "tuple", elems: [R("Dst")], readonly: false }, detail: /\[Src\] → \[Dst\] has no conversion/ },
+    { name: "a function value that declares more parameters than its calling type", from: fn([NUM, NUM], NUM), to: fn([NUM], NUM), detail: /\(num, num\) => num → \(num\) => num has no conversion/ },
+    { name: "an option into its payload where no assertion unwraps it", from: option(R("Src")), to: R("Src"), detail: /Src \| undefined → Src has no conversion/ },
+    { name: "an `as` cast does not unwrap an option (only the non-null assertion does)", from: option(NUM), to: NUM, site: { rule: "self", path: "body[0].value.arg" }, detail: /self at body\[0\]\.value\.arg: num \| undefined → num has no conversion/ },
+    { name: "a boolean into a number", from: BOOL, to: NUM, detail: /bool → num has no conversion/ },
+  ]
+
+  it.each(REFUSALS)("refuses: $name (TSL-E512)", (row) => {
+    const refusal = convert(row, scope())
+    expect(refusal).toBeInstanceOf(TranslatorRefusal)
+    const { code, detail } = refusal as TranslatorRefusal
+    expect(code).toBe("TSL-E512")
+    expect(detail).toMatch(row.detail)
+    // (The front may refuse more than the translator converts, never the other way: a refusal row has no term to pair.)
+  })
+
+  describe("the non-null unwrap at an assumeCast (C01.10)", () => {
+    const NON_NULL: ConversionSite = { rule: "self", path: "body[0].value.arg", nonNull: "a:nonNull.1" }
+
+    it("Option T → T binds the payload through getDM (a model failure on none)", () => {
+      const s = scope()
+      const c = conversion(option(NUM), NUM, NON_NULL, s)
+      expect(c).toMatchObject({ k: "unwrap", absent: [] })
+      expect(applied(c as Conversion, s)).toBe("let nonNull_1 ← v.getDM (TsLean.failModel TsLean.ModelError.unsupported)\nnonNull_1")
+    })
+
+    it("converts the payload after the unwrap, and parity holds", () => {
+      const s = scope()
+      const c = conversion(option(R("Src")), R("Dst"), NON_NULL, s)
+      expect(c).toMatchObject({ k: "unwrap", absent: ["note"] })
+      expect(applied(c as Conversion, s)).toBe(`let nonNull_1 ← v.getDM (TsLean.failModel TsLean.ModelError.unsupported)\n(let x := nonNull_1; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst))`)
+      expect(missingOnWidening(option(R("Src")), R("Dst"), DECLS)?.path).toBe("note")
+    })
+
+    it("a value that is already a T is the identity: `x!` on a non-option is a comment only", () => {
+      expect(conversion(NUM, NUM, NON_NULL, scope())).toEqual({ k: "identity" })
+    })
+
+    it("an option stays an option: `x!` at an optional target is not unwrapped", () => {
+      expect(conversion(option(NUM), option(NUM), NON_NULL, scope())).toEqual({ k: "identity" })
+    })
+
+    it("an unwrap whose payload has no conversion is refused", () => {
+      expect(conversion(option(STR), NUM, NON_NULL, scope())).toBeInstanceOf(TranslatorRefusal)
+    })
+  })
+
+  it("an index read initialising a `let` keeps its Option (the named identity case)", () => {
+    const index = { k: "index", arr: { k: "var", ref: "l:xs", type: array(NUM) }, index: { k: "lit", value: 0, type: NUM }, type: NUM } as never
+    const optional = { k: "index", arr: { k: "var", ref: "l:xs", type: array(NUM) }, index: { k: "lit", value: 0, type: NUM }, type: option(NUM) } as never
+    expect(declaredIndexKeepsOption(index)).toBe(true)
+    expect(declaredIndexKeepsOption(optional)).toBe(false)
+    expect(declaredIndexKeepsOption({ k: "lit", value: 0, type: NUM } as never)).toBe(false)
+  })
+})

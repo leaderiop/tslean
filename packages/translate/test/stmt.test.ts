@@ -4,6 +4,7 @@ import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
 import { assignedOuterLocals } from "../src/loops.ts"
 import { indexProgram } from "../src/program.ts"
+import type { OneOptions } from "./support/translate-one.ts"
 import { functionOf, translateOne } from "./support/translate-one.ts"
 
 const NUM: TsirType = { k: "num" }
@@ -29,14 +30,23 @@ function stmt(s: Record<string, unknown>): TsirStmt {
 /** The module functions the statements below call (`v:input.ts#f`, `#g`). */
 const SIBLINGS = ["f", "g"].map((name) => functionOf("input.ts", name, { result: NUM, body: [{ k: "return", value: { k: "lit", value: 0, type: NUM, span: SPAN } } as never] }))
 
-/** The body of the probe function the statements are wrapped in (locals they use but never declare stay unbound). */
-function lines(stmts: readonly TsirStmt[]): readonly string[] {
-  return translateOne({ stmts }, { functions: SIBLINGS }).bodyLines
+/** What surrounds the statements. A local a statement WRITES must be declared (a flow site needs the type of the
+ * place, T-FLOW-05): by `declare` (number locals `let mut <name> := 0` ahead of the statements) or by `params`. A
+ * `return` of a number needs `result` (the default is `void`). */
+type Frame = Pick<OneOptions, "params" | "types" | "result"> & { readonly declare?: readonly string[] }
+const declaring = (frame: Frame): readonly TsirStmt[] => (frame.declare ?? []).map((name) => stmt({ k: "let", id: `l:${name}`, name, type: NUM, mutable: true, init: lit(0) }))
+const RETURNS_NUM: Frame = { result: NUM }
+
+/** The body of the probe function the statements are wrapped in (without the lines of the `declare`d locals). */
+function lines(stmts: readonly TsirStmt[], frame: Frame = {}): readonly string[] {
+  const { declare: _declare, ...options } = frame
+  return translateOne({ stmts: [...declaring(frame), ...stmts] }, { functions: SIBLINGS, ...options }).bodyLines.slice((frame.declare ?? []).length)
 }
 
 /** The registered code a statement list is refused with. */
-function refusal(stmts: readonly TsirStmt[]): string {
-  const { outcome } = translateOne({ stmts }, { functions: SIBLINGS })
+function refusal(stmts: readonly TsirStmt[], frame: Frame = {}): string {
+  const { declare: _declare, ...options } = frame
+  const { outcome } = translateOne({ stmts: [...declaring(frame), ...stmts] }, { functions: SIBLINGS, ...options })
   return outcome.status === "refused" ? `${outcome.code}: ${outcome.detail}` : "emitted"
 }
 
@@ -56,12 +66,19 @@ describe("statement emission", () => {
   })
 
   it("emits assignment to locals and field places", () => {
+    const cfg = { k: "ref", decl: "t:input.ts#Cfg" } as TsirType
     const out = lines([
+      stmt({ k: "let", id: "l:cfg", name: "cfg", type: cfg, mutable: true, init: expr({ k: "var", ref: "l:src", type: cfg }) }),
       stmt({ k: "assign", target: { k: "local", local: "l:total" }, value: lit(0) }),
-      stmt({ k: "assign", target: { k: "field", base: { k: "local", local: "l:cfg" }, name: "done" }, value: expr({ k: "lit", value: true }) }),
-    ])
-    expect(out[0]).toContain("total := ")
-    expect(out[1]).toBe("cfg := { cfg with done := true }")
+      stmt({ k: "assign", target: { k: "field", base: { k: "local", local: "l:cfg" }, name: "done" }, value: expr({ k: "lit", value: true, type: { k: "bool" } }) }),
+    ], {
+      declare: ["total"],
+      params: { src: cfg },
+      types: [{ k: "record", id: "t:input.ts#Cfg", name: "Cfg", fields: [{ name: "done", type: { k: "bool" }, optional: false }], exact: false }] as never,
+    })
+    expect(out[0]).toBe("let mut cfg := src")
+    expect(out[1]).toContain("total := ")
+    expect(out[2]).toBe("cfg := { cfg with done := true }")
   })
 
   it("emits if with then/else blocks", () => {
@@ -72,7 +89,7 @@ describe("statement emission", () => {
         then: [stmt({ k: "return", value: lit(1) })],
         else: [stmt({ k: "return", value: lit(2) })],
       }),
-    ])
+    ], RETURNS_NUM)
     expect(out).toContain("if x then")
     expect(out).toContain("else")
     expect(out.some((l) => l.includes("return"))).toBe(true)
@@ -101,10 +118,10 @@ describe("statement emission", () => {
     const call = stmt({ k: "expr", expr: expr({ k: "call", callee: "v:input.ts#f", args: [] }) })
     const tryOf = (body: readonly TsirStmt[], finalizer: readonly TsirStmt[] | null = null) =>
       stmt({ k: "try", body, catchBinding: null, handler: [call], finalizer })
-    const returned = lines([tryOf([stmt({ k: "return", value: lit(1) })])])
+    const returned = lines([tryOf([stmt({ k: "return", value: lit(1) })])], RETURNS_NUM)
     expect(returned[0]).toMatch(/^let try_\d+ ← TsLean\.tryCatch$/)
     expect(returned).toContain("        return (TsLean.Loop.Ctl.ret (TsLean.JsNum.int 1))")
-    expect(returned.join("\n")).toMatch(/\n\| \.ret (ret_\d+) =>\n {4}return \1\n\| _ => pure \(\)$/)
+    expect(returned.join("\n")).toMatch(/\n\| \.ret (ret_\d+) =>\n {4}return \1\n\| _ => pure \(\)\nTsLean\.failModel TsLean\.ModelError\.unsupported$/)
     const finalized = lines([tryOf([call], [call])])
     expect(finalized[0]).toBe("TsLean.tryFinally")
     expect(finalized).toContain("  (TsLean.tryCatch")
@@ -114,8 +131,8 @@ describe("statement emission", () => {
     const call = stmt({ k: "expr", expr: expr({ k: "call", callee: "v:input.ts#f", args: [] }) })
     const tryOf = (body: readonly TsirStmt[], finalizer: readonly TsirStmt[] | null = null) =>
       stmt({ k: "try", body, catchBinding: null, handler: [call], finalizer })
-    expect(refusal([tryOf([stmt({ k: "assign", target: { k: "local", local: "l:total" }, value: lit(0) })])])).toMatch(/^TSL-E505: .*`total`/)
-    expect(refusal([tryOf([call], [stmt({ k: "return", value: lit(9) })])])).toMatch(/^TSL-E504: `return` inside a `finally` block/)
+    expect(refusal([tryOf([stmt({ k: "assign", target: { k: "local", local: "l:total" }, value: lit(0) })])], { declare: ["total"] })).toMatch(/^TSL-E505: .*`total`/)
+    expect(refusal([tryOf([call], [stmt({ k: "return", value: lit(9) })])], RETURNS_NUM)).toMatch(/^TSL-E504: `return` inside a `finally` block/)
     const inLoop = stmt({ k: "forOf", binding: "l:i", iterable: expr({ k: "var", ref: "l:xs", type: { k: "array", elem: NUM, readonly: true } }), label: null, body: [tryOf([call], [stmt({ k: "break", label: null })])] })
     expect(refusal([inLoop])).toMatch(/^TSL-E504: `break` out of a `finally` block/)
     // A local declared inside the try is its own.
@@ -147,14 +164,14 @@ describe("statement emission", () => {
         ],
         default: [stmt({ k: "return", value: lit(0) })],
       }),
-    ])
+    ], RETURNS_NUM)
     expect(out.filter((l) => l.includes("if ") || l.includes("else if ")).length).toBe(2)
   })
 
   it("refuses constructs it has no emission for, with a registered code (never a comment in place)", () => {
     expect(refusal([stmt({ k: "genBlock", lib: "lib:effect/Effect#gen", body: [] })])).toMatch(/^TSL-E500: a generator block/)
     expect(refusal([stmt({ k: "let", id: "l:n", name: "n", type: NUM, mutable: true, init: null })])).toMatch(/^TSL-E508: `let n`/)
-    expect(refusal([stmt({ k: "assign", target: { k: "index", base: { k: "local", local: "l:xs" }, index: lit(0) }, value: lit(1) })])).toMatch(/^TSL-E500: an assignment to an array element/)
+    expect(refusal([stmt({ k: "assign", target: { k: "index", base: { k: "local", local: "l:xs" }, index: lit(0) }, value: lit(1) })], { params: { xs: { k: "array", elem: NUM, readonly: false } } })).toMatch(/^TSL-E500: an assignment to an array element/)
     expect(refusal([stmt({ k: "expr", expr: expr({ k: "yieldStar", arg: X }) })])).toMatch(/^TSL-E500: `yield\*`/)
     expect(refusal([stmt({ k: "expr", expr: expr({ k: "typeTest", op: "isArray", arg: X, value: null, type: { k: "bool" } }) })])).toMatch(/^TSL-E500: the type test `isArray`/)
     expect(refusal([stmt({ k: "expr", expr: expr({ k: "libCall", model: "lib:es/Array#prototype.nope", receiver: X, args: [] }) })])).toMatch(/^TSL-E500: the library call/)
@@ -196,7 +213,7 @@ describe("loops (T-P2-32)", () => {
   })
 
   it("a while loop is a Loop.run over its carried locals, rebound after it (never a comment)", () => {
-    const out = lines([loop]).join("\n")
+    const out = lines([loop], { declare: ["total", "x"] }).join("\n")
     expect(out).not.toContain("--")
     expect(out).toContain("let (_, loop_1_st) ← TsLean.Loop.run (ε := ε) (ρ := Unit) (fun (loop_1 : type_of% (total, x)) => do")
     expect(out).toMatch(/let mut total := loop_1\.1\n\s+let mut x := loop_1\.2\n/)
@@ -207,11 +224,11 @@ describe("loops (T-P2-32)", () => {
   })
 
   it("do…while tests after the body; a for initialiser's locals are the loop's own", () => {
-    const doWhile = lines([stmt({ ...(loop as object), kind: "doWhile", update: [] })]).join("\n")
+    const doWhile = lines([stmt({ ...(loop as object), kind: "doWhile", update: [] })], { declare: ["total", "x"] }).join("\n")
     expect(doWhile).not.toMatch(/if !/)
     // (without the update, `x` is not carried: only `total` is assigned)
     expect(doWhile).toMatch(/total := add_\d+\n\s+let lt_\d+ ← TsLean\.JsNum\.lt x \(TsLean\.JsNum\.int 3\)\n\s+pure \(if lt_\d+ then TsLean\.Loop\.Step\.next total else TsLean\.Loop\.Step\.done \.normal total\)/)
-    const forLoop = lines([stmt({ ...(loop as object), kind: "for", init: [stmt({ k: "let", id: "l:i", name: "i", type: NUM, mutable: true, init: lit(0) })] })]).join("\n")
+    const forLoop = lines([stmt({ ...(loop as object), kind: "for", init: [stmt({ k: "let", id: "l:i", name: "i", type: NUM, mutable: true, init: lit(0) })] })], { declare: ["total", "x"] }).join("\n")
     expect(forLoop).toMatch(/^let loop_1_s0 ← \(do\n\s+let mut i := \(TsLean\.JsNum\.int 0\)\n\s+pure \(total, x, i\)/)
     // `i` is not rebound after the loop (JS scopes it to the loop).
     expect(forLoop).not.toMatch(/\ni := /)

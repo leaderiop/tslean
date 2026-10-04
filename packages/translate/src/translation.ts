@@ -1,4 +1,5 @@
-import type { TsirModule } from "@ts-lean/tsir"
+import { programFlowContext } from "@ts-lean/tsir"
+import type { ProgramFlowContext, TsirModule } from "@ts-lean/tsir"
 import { collectExternalSignatures, renderExternalsFile } from "./externals.ts"
 import { emitConstant, emitFunction } from "./funs.ts"
 import type { ConstantEmission, ErrorType, FunctionEmission } from "./funs.ts"
@@ -123,6 +124,10 @@ export interface Assembled {
   readonly blocks: ReadonlyMap<string, ModuleBlocks>
 }
 
+/** A call of a function the program does not contain is the declaration's `TSL-E507` refusal (`ProgramIndex.link`),
+ * not a defect of the enumeration: such a callee has no parameter sites. */
+const withMissingCallees = (context: ProgramFlowContext): ProgramFlowContext => ({ ...context, signature: (callee) => context.signature(callee) ?? [] })
+
 type Attempt<T> = { readonly emitted: T } | { readonly refusal: DeclRefusal }
 
 function attempt<T>(emit: () => T): Attempt<T> {
@@ -145,11 +150,11 @@ interface ModuleEmission {
 /** Attempt every declaration of `module` once: its constants in source order, then its functions in emit order
  * (callees first). The order is observable: the module's fresh counter hands out `add_3`, `loop_12`, … in it, and
  * `LeanNames.forDeclaration` refuses any other. */
-function emitModule(module: TsirModule, program: ProgramIndex, lean: LeanNames): ModuleEmission {
+function emitModule(module: TsirModule, program: ProgramIndex, lean: LeanNames, flowContext: ProgramFlowContext): ModuleEmission {
   const constants = new Map<string, Attempt<ConstantEmission>>()
   for (const constant of module.constants) {
     emissionLog.push(constant.id as string)
-    constants.set(constant.id as string, attempt(() => emitConstant(constant, program, lean)))
+    constants.set(constant.id as string, attempt(() => emitConstant(constant, program, lean, flowContext)))
   }
   const functions = new Map<string, Attempt<FunctionEmission>>()
   const byId = new Map(module.functions.map((f) => [f.id as string, f]))
@@ -157,7 +162,7 @@ function emitModule(module: TsirModule, program: ProgramIndex, lean: LeanNames):
   for (const group of order) {
     for (const id of group.members) {
       emissionLog.push(id)
-      functions.set(id, attempt(() => emitFunction(byId.get(id)!, group.recursive, program, lean)))
+      functions.set(id, attempt(() => emitFunction(byId.get(id)!, group.recursive, program, lean, flowContext)))
     }
   }
   return { module, order, constants, functions }
@@ -218,8 +223,10 @@ export function assemble(modules: readonly TsirModule[], root: string): Assemble
   resetEmissionLog()
   const emissions = new Map<string, ModuleEmission>()
   const local = new Map<string, DeclRefusal>()
+  // The context every declaration's flows are enumerated in (D-02 Decision 3): built once per translation.
+  const flowContext = withMissingCallees(programFlowContext(program.modules))
   for (const module of program.modules) {
-    const emission = emitModule(module, program, lean)
+    const emission = emitModule(module, program, lean, flowContext)
     emissions.set(module.path, emission)
     for (const table of [emission.constants, emission.functions]) {
       for (const [id, tried] of table) if ("refusal" in tried) local.set(id, tried.refusal)
