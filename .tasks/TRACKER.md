@@ -14,14 +14,14 @@
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 56 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 7 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 9 | 21 % |
-| [PIPE](epics/PIPE/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 9 | 68 % |
+| [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 9 | 71 % |
 | [CLAIM](epics/CLAIM/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 6 | 21 % |
 | [CHK](epics/CHK/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 12 | 31 % |
 | [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 8 | 50 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 52 | 5 | 0 | 0 | 0 | 0 | 49 | 0 | 106 | 48 % |
+| **all** | 52 | 4 | 0 | 0 | 0 | 0 | 50 | 0 | 106 | 49 % |
 
-Sizes: S = 46, M = 39, L = 21 · remaining effort ≈ 85.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 46, M = 39, L = 21 · remaining effort ≈ 85 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -130,7 +130,7 @@ _None._
 | C07.4 | The lakefile is parsed in three places. | T-PIPE-02 (`done`) | closed |
 | C07.5 | Corpus conventions (`fixtures`, `apps/`, goldens paths) are restated in four places. | T-PIPE-04 (`done`) | closed |
 | C07.6 | `verifyCorpus` and `verifyProject` duplicate the extract and translate step bodies and th… | T-PIPE-04 (`done`) | closed |
-| C07.7 | `corpusFunctions` lives in a CLI command, yet drt's `run.test.ts` imports it. | T-PIPE-05 (`claimed`) | open |
+| C07.7 | `corpusFunctions` lives in a CLI command, yet drt's `run.test.ts` imports it. | T-PIPE-05 (`done`) | closed |
 | C07.8 | `verify --project` reuses a workspace whose `lake-manifest.json` pins another checkout, s… | T-PIPE-04 (`done`) | closed |
 | C07.9 | `analyze` derives the project root from the tsconfig path with a regex, so a tsconfig not… | T-BUG-02 (`done`) | closed |
 | C07.10 | **Soundness (PROVEN evidence).** The kernel audit trusts "the running `lean`'s `lib/lean`… | T-PIPE-01 (`done`) | closed |
@@ -177,7 +177,7 @@ _None._
 - **W7** — T-FLOW-10 ✓, T-FLOW-14 ✓, T-NAME-EXIT ✓, T-CHK-05, T-OUT-01 ✓
 - **W8** — T-FLOW-08, T-BLT-02 ✓, T-BLT-10 ✓, T-RUN-01 ✓, T-CHK-07, T-OUT-02 ✓, T-OUT-04 ✓
 - **W9** — T-BLT-03, T-BLT-13 ✓, T-RUN-08, T-PIPE-04 ✓
-- **W10** — T-FLOW-05, T-BLT-05, T-BLT-16, T-RUN-02, T-PIPE-05, T-PIPE-08 ✓, T-CHK-08
+- **W10** — T-FLOW-05, T-BLT-05, T-BLT-16, T-RUN-02, T-PIPE-05 ✓, T-PIPE-08 ✓, T-CHK-08
 - **W11** — T-FLOW-07, T-BLT-06, T-VAL-05
 - **W12** — T-RUN-03, T-CLAIM-02, T-CHK-06
 - **W13** — T-FLOW-06, T-FLOW-11, T-BLT-07, T-RUN-04, T-CLAIM-04, T-CHK-11
@@ -313,7 +313,7 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | [T-PIPE-02](epics/PIPE/tasks/T-PIPE-02-audit-returns-data.md) | The Lean audit returns data: auditLibrary, readLakefile and introspect in the toolchain module; check-lean-axioms.mjs is a shell | `done` | claude-impl-pipe02 | L |  | W1 | T-PIPE-01 | D-07, D-10, D-12 | C07.3, C07.4, C08.2 | — |
 | [T-PIPE-03](epics/PIPE/tasks/T-PIPE-03-lean-scenarios.md) | Recorded Lean scenarios behind the port, re-checked against the real toolchain by a gate | `done` | claude-impl-pipe03 | M |  | W2 | T-PIPE-02 | D-07, D-10, D-12 | C07.2 | — |
 | [T-PIPE-04](epics/PIPE/tasks/T-PIPE-04-verify-pipeline.md) | One verify pipeline: type-valid extraction is the only extraction, and the corpus and project targets share every step | `done` | impl-T-PIPE-04 | L | soundness | W9 | T-PIPE-03, T-OUT-02, T-VAL-04, T-P2-55 | D-07, D-10, D-12 | C07.1, C07.5, C07.6, C07.8 | T-P2-58 |
-| [T-PIPE-05](epics/PIPE/tasks/T-PIPE-05-drt-through-pipeline.md) | DRT through the pipeline: corpusFunctions and buildOracle move to pipeline/drt-corpus.ts, and drt tests stop importing cli | `claimed` | impl-T-PIPE-05 | S |  | W10 | T-PIPE-04, T-RUN-01 | D-07, D-10, D-12 | C07.7 | — |
+| [T-PIPE-05](epics/PIPE/tasks/T-PIPE-05-drt-through-pipeline.md) | DRT through the pipeline: corpusFunctions and buildOracle move to pipeline/drt-corpus.ts, and drt tests stop importing cli | `done` | impl-T-PIPE-05 | S |  | W10 | T-PIPE-04, T-RUN-01 | D-07, D-10, D-12 | C07.7 | — |
 | [T-PIPE-06](epics/PIPE/tasks/T-PIPE-06-converge-lean-consumers.md) ★ | Every Lean consumer goes through the `cli/src/lean` leaf module; check step 82 enforces L1–L5 | `todo` | — | S |  | W16 | T-CLAIM-05, T-OUT-03, T-CHK-07, T-FLOW-07, T-RUN-04, T-P4-07, T-RUN-05 | D-07, D-10, D-12 | C07.2 | — |
 | [T-PIPE-07](epics/PIPE/tasks/T-PIPE-07-untyped-extraction-callers.md) ★ | Type-valid extraction is the only extraction outside the front: scripts and package tests leave the untyped extractProgram, and a gate fails on a new caller | `todo` | — | L |  | W18 | T-PIPE-04, T-PIPE-06, T-TRK-03, T-TRK-06, T-OUT-05 | D-07, D-10, D-12 | C07.11 | — |
 | [T-PIPE-08](epics/PIPE/tasks/T-PIPE-08-pin-verify-pipeline-mutation-survivors.md) | Pin the two verify-pipeline mutation survivors: absolute paths are made relative, and a failing second corpus build fails the step | `done` | impl-T-PIPE-08 | S |  | W10 | T-PIPE-04 | D-07 | C07.12 | — |
