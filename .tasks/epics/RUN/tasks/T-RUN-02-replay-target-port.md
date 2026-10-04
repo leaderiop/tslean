@@ -3,7 +3,7 @@ id: T-RUN-02
 title: "smt's ReplayTarget port: smt no longer depends on drt, and the confirmation rules live on the port"
 phase: RUN
 lane: smt
-status: review
+status: done
 owner: impl-RUN02
 claimed_at: 2026-10-04T22:20Z
 size: M
@@ -256,3 +256,22 @@ export function openReplayTarget(options: { readonly timeoutMs: number }): Repla
   - (b) The `smt-analyze/2` report has no field for the new `outside` evidence status beyond the row reason; T-RUN-03 / CLAIM own the report format.
   - (c) The pitfall "in-process target shares module state" is handled by a cache-buster, which leaks one module record per replay in a test process (bounded by the test count); not worth a task.
 - Next: T-RUN-03 replaces `LEAN_NOT_YET` in `packages/cli/src/replay-target.ts` and turns `openReplayTarget` into the probe-based adapter; `ReplayRun.lean` and `request` are already on the port and ignored by `reify.ts`. TRACKER needs regenerating on main (status review).
+
+### 2026-10-05T01:30Z · reviewer-RUN02 · review → done
+- Verdict: APPROVED (soundness review). Merged ff-only onto main after one rebased full run.
+- Soundness findings (none blocking):
+  - Confirmation only on `threw` (real throw) or on a `returned` value that violates ensures / is a non-safe integer; `outside` and `failed` return `unconfirmed` before any evaluation (reify.ts replayOnce), and `replayedVerdict` maps every non-REFUTED evidence to `unconfirmed` (never BOUNDED, never "no counterexample"; `aggregateVerdict` keeps unconfirmed above BOUNDED).
+  - stack -> outside: the in-process test target and the production worker use the same `Maximum call stack size exceeded` RangeError test; both map to `outside`.
+  - Erased facts: `returned` + erased (result or `$arg<i>`) -> `outside`; `threw` + erased -> `threw` (deviation 4/5). Sound: a throw is the program's own behaviour on inputs the requires admit; the clone-erased facts only matter for judging a value, and a throw is judged by nothing. D-06 line 271 lists erased only under `returned`; the task text said "result or argsAfter -> outside" for both; the reviewer rules the narrower rule sound and keeps it.
+  - Deviation 5/6 (no `timeout` status; one `failed` kind): fine, no consumer read `timeout` (analyze.test.ts row updated).
+  - `outside` has no dedicated report field, only the row `reason` prefix `outside the model: ...` and no `result`. Acceptable for `smt-analyze/2`: `verdict`/`reason` carry the unconfirmed fact and T-RUN-03 (`smt-analyze/3`) and T-CLAIM-03 own the report format. Suggest T-RUN-03 pins the two reason prefixes in its row tests.
+  - Wall-time item: Verify step 8 only, not an Acceptance checkbox (the checkbox says "wall time before/after recorded", which is met). Reviewer measurement, same machine, load ~20: main 168 tests 9.4 s and 8.1 s; branch 195 tests 8.3 s and 7.8 s (-0.3 to -1.1 s while 27 tests were added). No amendment needed; the gain is structural.
+- Acceptance (reviewer re-run, real exit codes):
+  - `rg -n '@ts-lean/drt' packages/smt` exit 1 (none); package.json node check exit 0; `rg -n "worker_threads|@ts-lean/drt|drt/src" packages/smt/test` exit 1 (none); lockfile `packages/smt` importer has no drt; no tsconfig references or exports mention drt in smt.
+  - `pnpm vitest run packages/smt` exit 0, 15 files, 195 passed; replay-rules + cli replay-target exit 0, 37 passed; analyze-bigint + smt-differential + analyze exit 0, 130 passed.
+  - `pnpm ts-lean analyze --bench` on branch vs a clean main worktree (632a33ff): both exit 0, `cmp` identical (exit 0); 4 of 4 seeded bugs REFUTED (spec).
+  - `check-registries`, `check-links`, `check-ccr` exit 0; `pnpm typecheck:packages` exit 0; `check-front-hygiene` exit 0; `check-plan` exit 0; `node .tasks/tracker.mjs` only "TRACKER stale" before the status flip (regenerated at merge).
+- Mutations: 31 run (reply text swaps, failed/outside/stack treated as thrown, threw not confirming, status swaps, fraction loop stops early, re-solve stops on non-ok, requires check dropped, modulePath dropped, adapter: erased ignored, stack/timeout/runner remapped, threw message, isolation, timeoutMs, close loop, closed guard, Lean side, analyze: close removed, per-module target, bench target, outside counted as REFUTED), 30 killed, 1 survivor: `fn` replaced by the module's last function in the ReplayRequest (equivalent for the single-function modules the smt tests use; the scripted target matches by name, so a two-function row would kill it; not worth a task). Adding a TsOutcome kind in a scratch copy fails `pnpm typecheck:packages` at both the `never` check and the test's `Record<TsOutcome["k"], ...>` table (reverted). First batch had a harness mistake (zsh did not word-split the test list, so unrun mutants showed rc=1); all `reify.ts` mutants were re-run with real test files.
+- Full gate, once, on the rebased tree (clean rebase onto 632a33ff): `pnpm check` exit 1 at the vitest step only: 6984 tests, 3 KNOWN-FAILURE (evaluate-decision.differential) plus 1 unexpected: `packages/drt/test/tsrunner.property.test.ts` "call 0 (exit) gave timeout: expected ['runner'] to include 'timeout'" after 759 sequences, at load average ~30 (115 s test). Rule 10: re-run alone once -> exit 0, 1 passed (121 s, load ~20). The diff touches no drt file. All 86 other steps `ok`. Baseline-only: yes, with that one load flake noted. Suggest a coordinator look at the property test's timeout margin under load (not filed).
+- Open: none from the reviewer beyond the notes above (T-RUN-08 owns the no-owner fault; a runner `died` is `failed`, never REFUTED).
+
