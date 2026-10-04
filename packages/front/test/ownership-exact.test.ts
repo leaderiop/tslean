@@ -1204,6 +1204,13 @@ describe("interimLibraryFlowFacts: today's library rules as parameter types (T-F
     expect(typesOf(call(member, v("l:xs", self), [callback], Len))).toEqual([fn([Len, Len, NUMBER, self], Len)])
   })
 
+  it.each(["reduce", "reduceRight"])("%s: the callback's result flows into the accumulator even when it declares another type (reviewer: kills the fold-result mutant)", (member) => {
+    // `h: (acc: Len, x: Len) => number[]` is accepted by TypeScript (an array has `length`), so the callback's own
+    // result site is fine; only the calling type's result `Len` relates it to the accumulator.
+    const callback = v("l:cb", fn([Len, Len], array(NUMBER)))
+    expect(typesOf(call(member, v("l:xs", self), [callback], Len))).toEqual([fn([Len, Len, NUMBER, self], Len)])
+  })
+
   it("concat: an array argument is the result, any other the result's element", () => {
     const result = array(Len)
     expect(typesOf(call("concat", v("l:xs", self), [v("l:ys", array(Len)), v("l:z", Len), v("l:t", { k: "tuple", elems: [Len], readonly: true })], result))).toEqual([result, Len, result])
