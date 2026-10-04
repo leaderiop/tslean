@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import * as fc from "fast-check"
 import { encodeValue, fromJson, toJson } from "@ts-lean/tsir"
 import type { TslValue, TsirType, TsirTypeDecl, TypeId, ValueTypeContext } from "@ts-lean/tsir"
-import { classify, compareDetailed, compareValues, parseLeanLine, resolveShared, undeclaredFields, verdictLabel } from "../src/compare.ts"
+import { classify, compareValues, parseLeanLine, resolveShared, undeclaredFields, verdictLabel } from "../src/compare.ts"
 import type { CompareSignature, LeanAnswer, NodeCapture } from "../src/compare.ts"
 import { caseArbitrary, functionSeed, generateCases } from "../src/run.ts"
 import type { DrtFunction } from "../src/run.ts"
@@ -319,90 +319,55 @@ describe("classify: four buckets, never a hidden mismatch", () => {
   })
 })
 
-describe("the sentinel spellings \"NaN\"/\"+Inf\"/\"-Inf\" (T-P4-12): typed reading, never agreement by spelling", () => {
-  const nanNode: TslValue = { k: "nan" }
-  const nanStringNode: TslValue = { k: "str", value: "NaN" }
-  const leanJson = (json: string) => parseLeanLine(`{"ok":${json}}`) as Extract<LeanAnswer, { k: "ok" }>
-
-  it("at a string-typed position the Lean spelling is the string; at a number-typed one the number", () => {
-    expect(compareValues(nanStringNode, leanJson('"NaN"').value, STR, ctx)).toBeNull()
-    expect(compareValues(nanNode, leanJson('"NaN"').value, STR, ctx)).not.toBeNull()
-    expect(compareValues(nanNode, leanJson('"NaN"').value, NUM, ctx)).toBeNull()
-    expect(compareValues(nanStringNode, leanJson('"NaN"').value, NUM, ctx)).not.toBeNull()
-    expect(compareValues({ k: "str", value: "+Inf" }, leanJson('"+Inf"').value, { k: "ref", decl: "t:m#E" as TypeId }, ctx)).toBeNull()
-    // Through `T | undefined` (the nightly profile's find: `findReceipt(): string | undefined`).
-    const optStr: TsirType = { k: "option", some: STR, none: "undef" }
-    expect(compareValues({ k: "str", value: "+Inf" }, leanJson('"+Inf"').value, optStr, ctx)).toBeNull()
-    expect(compareValues({ k: "posInf" }, leanJson('"+Inf"').value, optStr, ctx)).not.toBeNull()
-    expect(compareValues({ k: "undef" }, leanJson('{"undef":true}').value, optStr, ctx)).toBeNull()
-    expect(compareValues({ k: "rec", fields: [["a", { k: "int", digits: "1" }], ["opt", { k: "str", value: "NaN" }], ["u", { k: "undef" }]] }, leanJson('{"rec":[["a",{"int":"1"}],["opt","NaN"],["u",{"undef":true}]]}').value, R, ctx)).toBeNull()
-    // Inside containers and records, by the element / field type.
-    expect(compareValues({ k: "arr", items: [nanStringNode, { k: "str", value: "-Inf" }] }, leanJson('{"arr":["NaN","-Inf"]}').value, { k: "array", elem: STR, readonly: true }, ctx)).toBeNull()
-    expect(compareValues({ k: "map", entries: [[nanStringNode, nanNode]] }, leanJson('{"map":[["NaN","NaN"]]}').value, { k: "map", key: STR, value: NUM }, ctx)).toBeNull()
-    expect(compareValues({ k: "map", entries: [[nanStringNode, nanStringNode]] }, leanJson('{"map":[["NaN","NaN"]]}').value, { k: "map", key: STR, value: NUM }, ctx)).not.toBeNull()
-  })
-
-  it("at a position with no type guidance a matching spelling is ambiguous: a harness failure, never agreement", () => {
-    const sig: CompareSignature = { result: NUM, throws: "opaque" }
-    for (const node of [nanNode, nanStringNode]) {
-      const v = classify({ k: "throw", value: node, violations: [] }, { k: "throw", value: parseLeanLine('{"throw":"NaN"}').k === "throw" ? (parseLeanLine('{"throw":"NaN"}') as Extract<LeanAnswer, { k: "throw" }>).value : node }, sig, ctx)
-      expect(v.bucket).toBe("harness")
-      if (v.bucket === "harness") expect(v.detail).toContain("T-P4-12")
-    }
-    // A non-matching value is a plain divergence.
-    expect(label({ k: "throw", value: v({ int: "1" }), violations: [] }, { k: "throw", value: v("NaN") }, sig)).toBe("divergence:throw/throw")
-    expect(label({ k: "throw", value: { k: "str", value: "+Inf" }, violations: [] }, { k: "throw", value: v("NaN") }, sig)).toBe("divergence:throw/throw")
-  })
-
-  it("seeded: random strings drawn with the sentinel spellings never agree with a number at a string position", () => {
-    fc.assert(fc.property(fc.constantFrom("NaN", "+Inf", "-Inf", "x"), fc.constantFrom<TslValue>({ k: "nan" }, { k: "posInf" }, { k: "negInf" }), (s, num) => {
-      const lean = fromJson(s)
-      return compareValues(num, lean, STR, ctx) !== null && compareValues({ k: "str", value: s }, lean, STR, ctx) === null
-    }), { seed: 4012, numRuns: 50 })
-  })
-})
-
-describe("the canonical {utf16} spelling of a sentinel-spelled string (T-BUG-03)", () => {
-  // The canonical Lean wire (spec 009 §1/§3 rev 1.3): a sentinel-spelled
-  // string answers as `{"utf16":[...]}`, never the bare sentinel string, so
-  // it reads unambiguously as the string at every position — no retyping
-  // needed.
-  const leanUtf16 = (json: string) => (parseLeanLine(`{"ok":${json}}`) as Extract<LeanAnswer, { k: "ok" }>).value
+describe("the canonical wire: sentinel-spelled strings and the sentinel numbers (T-BUG-03, T-VAL-01)", () => {
+  // The canonical Lean wire (spec 009 §3): a sentinel-spelled string answers
+  // as `{"utf16":[...]}`, a bare "NaN" is only ever the number, so every
+  // answer reads the same at every position — no type is needed.
+  const leanJson = (json: string) => (parseLeanLine(`{"ok":${json}}`) as Extract<LeanAnswer, { k: "ok" }>).value
   const nanString: TslValue = { k: "str", value: "NaN" }
-  const nanUtf16 = leanUtf16('{"utf16":[78,97,78]}')
+  const nanUtf16 = leanJson('{"utf16":[78,97,78]}')
 
-  it("compares equal to a Node string, never ambiguous, at STR, at null, and nested in a record/array/map key", () => {
-    for (const ty of [STR, null]) {
-      const d = compareDetailed(nanString, nanUtf16, ty, ctx)
-      expect(d.detail, `ty=${JSON.stringify(ty)}`).toBeNull()
-      expect(d.ambiguous, `ty=${JSON.stringify(ty)}`).toBe(false)
-    }
-    const recTy: TsirType = R
+  it("a {utf16} answer equals a Node string at STR, at null, and nested in a record/array/map key", () => {
+    for (const ty of [STR, null]) expect(compareValues(nanString, nanUtf16, ty, ctx), `ty=${JSON.stringify(ty)}`).toBeNull()
     const recNode: TslValue = { k: "rec", fields: [["a", { k: "int", digits: "1" }], ["opt", nanString], ["u", { k: "undef" }]] }
-    const recLean = leanUtf16('{"rec":[["a",{"int":"1"}],["opt",{"utf16":[78,97,78]}],["u",{"undef":true}]]}')
-    const recD = compareDetailed(recNode, recLean, recTy, ctx)
-    expect(recD.detail).toBeNull()
-    expect(recD.ambiguous).toBe(false)
-
-    const arrTy: TsirType = { k: "array", elem: STR, readonly: true }
+    const recLean = leanJson('{"rec":[["a",{"int":"1"}],["opt",{"utf16":[78,97,78]}],["u",{"undef":true}]]}')
+    expect(compareValues(recNode, recLean, R, ctx)).toBeNull()
     const arrNode: TslValue = { k: "arr", items: [nanString, { k: "str", value: "-Inf" }] }
-    const arrLean = leanUtf16('{"arr":[{"utf16":[78,97,78]},{"utf16":[45,73,110,102]}]}')
-    const arrD = compareDetailed(arrNode, arrLean, arrTy, ctx)
-    expect(arrD.detail).toBeNull()
-    expect(arrD.ambiguous).toBe(false)
-
-    const mapTy: TsirType = { k: "map", key: STR, value: NUM }
+    const arrLean = leanJson('{"arr":[{"utf16":[78,97,78]},{"utf16":[45,73,110,102]}]}')
+    expect(compareValues(arrNode, arrLean, { k: "array", elem: STR, readonly: true }, ctx)).toBeNull()
     const mapNode: TslValue = { k: "map", entries: [[nanString, { k: "int", digits: "1" }]] }
-    const mapLean = leanUtf16('{"map":[[{"utf16":[78,97,78]},{"int":"1"}]]}')
-    const mapD = compareDetailed(mapNode, mapLean, mapTy, ctx)
-    expect(mapD.detail).toBeNull()
-    expect(mapD.ambiguous).toBe(false)
+    const mapLean = leanJson('{"map":[[{"utf16":[78,97,78]},{"int":"1"}]]}')
+    expect(compareValues(mapNode, mapLean, { k: "map", key: STR, value: NUM }, ctx)).toBeNull()
   })
 
-  it("a Node NaN number against the same Lean {utf16} answer is a mismatch, not agreement", () => {
-    const detail = compareValues({ k: "nan" }, nanUtf16, NUM, ctx)
-    expect(detail).not.toBeNull()
-    expect(detail).toContain("number on one side only")
+  it("a bare \"NaN\" answer is the number: against a Node string it is a divergence at every type, null included", () => {
+    const bare = leanJson('"NaN"')
+    for (const ty of [STR, NUM, null, { k: "ref", decl: "t:m#E" as TypeId } as TsirType]) {
+      expect(compareValues(nanString, bare, ty, ctx), `ty=${JSON.stringify(ty)}`).toContain("number on one side only")
+    }
+    expect(compareValues({ k: "nan" }, bare, null, ctx)).toBeNull()
+  })
+
+  it("a Node NaN number against a Lean {utf16} answer is a mismatch, not agreement", () => {
+    expect(compareValues({ k: "nan" }, nanUtf16, NUM, ctx)).toContain("number on one side only")
+  })
+
+  it("at an opaque thrown position a string/number sentinel mix-up is a divergence, never a harness failure", () => {
+    const sig: CompareSignature = { result: NUM, throws: "opaque" }
+    const lean = { k: "throw", value: leanJson('"NaN"') } as Extract<LeanAnswer, { k: "throw" }>
+    const v1 = classify({ k: "throw", value: nanString, violations: [] }, lean, sig, ctx)
+    expect(v1.bucket).toBe("divergence")
+    const v2 = classify({ k: "throw", value: { k: "nan" }, violations: [] }, lean, sig, ctx)
+    expect(v2).toEqual({ bucket: "agree", outcome: "throw" })
+    const v3 = classify({ k: "throw", value: nanString, violations: [] }, { k: "throw", value: nanUtf16 }, sig, ctx)
+    expect(v3).toEqual({ bucket: "agree", outcome: "throw" })
+  })
+
+  it("seeded: a random sentinel-spelled string agrees with its {utf16} form and never with the number", () => {
+    fc.assert(fc.property(fc.constantFrom("NaN", "+Inf", "-Inf", "x"), fc.constantFrom<TslValue>({ k: "nan" }, { k: "posInf" }, { k: "negInf" }), (s, num) => {
+      const lean = fromJson({ utf16: Array.from(s, (c) => c.charCodeAt(0)) })
+      return compareValues(num, lean, null, ctx) !== null && compareValues({ k: "str", value: s }, lean, null, ctx) === null
+    }), { seed: 4012, numRuns: 50 })
   })
 })
 

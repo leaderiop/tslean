@@ -7,7 +7,7 @@ import { decodeValue, encodeValue, fromJson, toJson } from "@ts-lean/tsir"
 import type { TslValue, TsirModule, TsirType, ValueTypeContext } from "@ts-lean/tsir"
 import { argumentsArbitrary, encodingInhabits, inhabits } from "./arbitrary.ts"
 import type { LeafPool, LiteralPools } from "./arbitrary.ts"
-import { classify, parseLeanLine, retype, undeclaredFields, verdictLabel } from "./compare.ts"
+import { classify, parseLeanLine, undeclaredFields, verdictLabel } from "./compare.ts"
 import type { CompareSignature, DivergenceKind, JsErrorInfo, LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
 
 /* T-P4-05 — the DRT run: generate → Node (the real TypeScript) → Lean (the
@@ -600,29 +600,6 @@ export interface DrtCase {
   readonly illTyped: boolean
 }
 
-const SENTINEL_SPELLINGS: ReadonlySet<string> = new Set(["NaN", "+Inf", "-Inf"])
-
-/** A tsl-value/0 JSON form no decoder can misread: a string spelled like a
- * number sentinel ("NaN", "+Inf", "-Inf") is written in its `{utf16}` form,
- * which both decoders read as that exact string (EL-COMP-009 §3), instead
- * of the plain form they read as the number (T-P4-12; the same workaround
- * as the analyze report's). Every other value is its canonical `toJson`. */
-export function unambiguousJson(v: TslValue): unknown {
-  const walk = (x: TslValue): TslValue => {
-    switch (x.k) {
-      case "str": return SENTINEL_SPELLINGS.has(x.value) ? { k: "utf16", units: Array.from({ length: x.value.length }, (_, i) => x.value.charCodeAt(i)) } : x
-      case "arr": return { k: "arr", items: x.items.map(walk) }
-      case "set": return { k: "set", values: x.values.map(walk) }
-      case "rec": return { k: "rec", fields: x.fields.map(([n, y]) => [n, walk(y)] as const) }
-      case "map": return { k: "map", entries: x.entries.map(([a, b]) => [walk(a), walk(b)] as const) }
-      case "variant": return { k: "variant", tag: x.tag, value: walk(x.value) }
-      case "shared": return { k: "shared", slots: x.slots.map(walk), root: walk(x.root) }
-      default: return x
-    }
-  }
-  return toJson(walk(v))
-}
-
 /** Classify one case: a sample that does not inhabit its declared types is
  * a generator defect (harness), never compared silently. */
 export function classifyCase(c: DrtCase, node: NodeCapture, lean: LeanAnswer, sig: CompareSignature, ctx: ValueTypeContext): Verdict {
@@ -640,15 +617,14 @@ export function makeCase(fn: DrtFunction, raw: readonly unknown[], index: number
     illTyped = true
     args = fn.params.map(() => ({ k: "undef" }))
   }
-  return { index, args, request: JSON.stringify({ fn: fn.key, args: args.map(unambiguousJson) }), illTyped }
+  return { index, args, request: JSON.stringify({ fn: fn.key, args: args.map(toJson) }), illTyped }
 }
 
 /** The Node call of a case: the arguments decoded from the same tsl-value
  * the oracle's request line serializes. The typed values are decoded
- * directly, not re-read from the JSON line: that line spells the string
- * "NaN" like the number NaN (T-P4-12), which the oracle resolves by the
- * parameter types (EL-COMP-009 §7.3) and `argsFromJson` resolves the same
- * way. */
+ * directly; the request line and the typed values agree without a type,
+ * because the canonical encoding gives the string "NaN" and the number NaN
+ * distinct spellings (EL-COMP-009 §3). */
 function nodeCall(fn: DrtFunction, c: DrtCase, ctx: ValueTypeContext): NodeCall {
   return {
     exportName: fn.name,
@@ -658,10 +634,9 @@ function nodeCall(fn: DrtFunction, c: DrtCase, ctx: ValueTypeContext): NodeCall 
   }
 }
 
-/** Arguments read back from their JSON form (a reported input, a replay),
- * resolved by the parameter types exactly like the oracle decodes them. */
-export function argsFromJson(json: readonly unknown[], params: readonly TsirType[], ctx: ValueTypeContext): TslValue[] {
-  return json.map((j, i) => retype(fromJson(j), params[i] ?? null, ctx))
+/** Arguments read back from their JSON form (a reported input, a replay). */
+export function argsFromJson(json: readonly unknown[]): TslValue[] {
+  return json.map((j) => fromJson(j))
 }
 
 /** A kind-exact serialization (the internal form: the string "NaN" and the
@@ -790,7 +765,6 @@ export const BLIND_SPOTS: readonly string[] = [
   "record field order: both encoders emit declaration order (EL-COMP-009 §4), so a JavaScript object whose own-key order differs from the declaration is not detected",
   "post-state of a parameter the effect summary declares mutated: the oracle protocol answers no post-state (EL-COMP-009 §7), so such a declaration is not run and is a harness failure (the translator refuses it today, TSL-E501); a mutation of any argument of a declaration that is run IS detected",
   "fraction magnitudes: the Lean model erases them ({\"frac\": \"\"} agrees with every TS fraction, EL-COMP-009 §7.4)",
-  "strings spelled like the number sentinels (\"NaN\", \"+Inf\", \"-Inf\"): canonical tsl-value/0 spells them like the numbers (T-P4-12); inputs are sent in their {utf16} form, a Lean answer at a string-typed position is read as the string, and at a position with no type guidance the ambiguity is a harness failure, never agreement",
   "the sign of zero: -0 and 0 compare equal (EL-COMP-009 §2); sign-observing operations are refused by the translator",
   "an optional record field that is absent and one holding undefined compare equal (EL-COMP-009 §7.4)",
   "outcomes outside the model (Lean fail/none/timeout/crash, Node call-stack RangeError) are counted, not compared",
@@ -902,7 +876,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
           break
         }
         case "harness":
-          if (harness.length < 20) harness.push({ key: fn.key, caseIndex: c.index, input: c.args.map(unambiguousJson), detail: verdict.detail })
+          if (harness.length < 20) harness.push({ key: fn.key, caseIndex: c.index, input: c.args.map(toJson), detail: verdict.detail })
           else harness.push({ key: fn.key, caseIndex: c.index, input: [], detail: "(further harness errors elided)" })
           break
       }
@@ -945,8 +919,8 @@ export async function runSingle(fn: DrtFunction, c: DrtCase, opts: Pick<DrtOptio
 
 const describeNode = (n: NodeCapture): string => {
   switch (n.k) {
-    case "ok": return `ok ${JSON.stringify(unambiguousJson(n.value))}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
-    case "throw": return `throw ${JSON.stringify(unambiguousJson(n.value))}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
+    case "ok": return `ok ${JSON.stringify(toJson(n.value))}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
+    case "throw": return `throw ${JSON.stringify(toJson(n.value))}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
     case "error": return `threw ${n.error.ctor}: ${JSON.stringify(n.error.message)}`
     case "stack": return "RangeError: call stack exhausted"
     case "timeout": return `timeout after ${n.ms} ms`
@@ -973,7 +947,7 @@ const describeLean = (a: LeanAnswer): string => {
 async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase, detail: string, count: number, opts: DrtOptions): Promise<DivergenceRecord> {
   const seed = functionSeed(opts.seed, fn.key)
   const replay = `pnpm ts-lean drt --profile ${opts.profile} --seed ${opts.seed} --cases ${opts.casesPerFunction} --only ${fn.key}`
-  const base = { key: fn.key, kind, functionSeed: seed, caseIndex: first.index, occurrences: count, input: first.args.map(unambiguousJson), detail, replay }
+  const base = { key: fn.key, kind, functionSeed: seed, caseIndex: first.index, occurrences: count, input: first.args.map(toJson), detail, replay }
   const fresh = () => ({ oracle: new OracleProcess(opts.oracle, opts.timeoutMs), worker: new ModuleWorker(fn.modulePath, opts.timeoutMs, true) })
   const sameKind = (v: Verdict): boolean => v.bucket === "divergence" && v.kind === kind
   const confirmer = fresh()
@@ -1030,7 +1004,7 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
         ...base,
         status: "confirmed",
         minimal: {
-          input: minimalCase.args.map(unambiguousJson),
+          input: minimalCase.args.map(toJson),
           detail: confirmed.verdict.bucket === "divergence" ? confirmed.verdict.detail : "",
           node: describeNode(confirmed.node),
           lean: describeLean(confirmed.lean),

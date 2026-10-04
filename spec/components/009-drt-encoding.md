@@ -5,11 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.4 |
+> | Revision | 1.5 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.4 (2026-10-01): §8.7 — generator power (directed literal pools, correlated values, small integers, composite and high-BMP strings) and the harness mutation check (`scripts/drt-mutation.mjs`, `tsl-drt-mutation/0`); §8.5 — a confirmation that times out or crashes is re-run with six times the budget; established by CCR-EL-180 (T-P4-07). 1.3 (2026-10-01): §1, §3 — a string spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"` canonically encodes as `{utf16}`, never the plain JSON string, so it no longer shares its bare JSON with the matching number sentinel; a version policy paragraph distinguishes a canonical-form move (same name) from a decode-meaning change (`tsl-value/1`); §8.4 restricts the harness's typed re-reading to pre-1.3 artifacts. Established by CCR-EL-181 (T-BUG-03/T-P4-12). 1.2 (2026-09-30): §8 — the comparator and the DRT gate (the four buckets, value comparison rules, the Node-side observations, the sentinel-spelling reading, retry, confirmation and shrinking, the report and the gate verdict) are established by CCR-EL-174 (T-P4-05). 1.1 (2026-09-29): §7 — the Lean oracle protocol (request line, the five outcome shapes, the codec obligations and what the model cannot represent) is established by CCR-EL-153 (T-P4-02). 1.0 (2026-09-27): The `tsl-value/0` value forms, the number/string/comparison alignment with EL-COMP-006 and EL-COMP-014, the shared-reference envelope, and the comparator signed-zero rule are established by CCR-EL-109. |
+> | Change History | 1.5 (2026-10-04): §8.4 rewritten and the §8.1 harness row for an answer whose meaning the encoding leaves open deleted — the DRT harness no longer works around the sentinel spellings: the canonical encoding (§3) separates strings from numbers, so every JSON value has one reading and the comparator reads Lean answers without a type; there is no harness bucket for encoding ambiguity; the blind-spot entry about sentinel spellings is removed; established by CCR-EL-183 (T-VAL-01). 1.4 (2026-10-01): §8.7 — generator power (directed literal pools, correlated values, small integers, composite and high-BMP strings) and the harness mutation check (`scripts/drt-mutation.mjs`, `tsl-drt-mutation/0`); §8.5 — a confirmation that times out or crashes is re-run with six times the budget; established by CCR-EL-180 (T-P4-07). 1.3 (2026-10-01): §1, §3 — a string spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"` canonically encodes as `{utf16}`, never the plain JSON string, so it no longer shares its bare JSON with the matching number sentinel; a version policy paragraph distinguishes a canonical-form move (same name) from a decode-meaning change (`tsl-value/1`); §8.4 restricts the harness's typed re-reading to pre-1.3 artifacts. Established by CCR-EL-181 (T-BUG-03/T-P4-12). 1.2 (2026-09-30): §8 — the comparator and the DRT gate (the four buckets, value comparison rules, the Node-side observations, the sentinel-spelling reading, retry, confirmation and shrinking, the report and the gate verdict) are established by CCR-EL-174 (T-P4-05). 1.1 (2026-09-29): §7 — the Lean oracle protocol (request line, the five outcome shapes, the codec obligations and what the model cannot represent) is established by CCR-EL-153 (T-P4-02). 1.0 (2026-09-27): The `tsl-value/0` value forms, the number/string/comparison alignment with EL-COMP-006 and EL-COMP-014, the shared-reference envelope, and the comparator signed-zero rule are established by CCR-EL-109. |
 
 This document is the normative contract for the JSON encoding that carries
 captured TypeScript values between the differential-testing (DRT) TS runner,
@@ -212,7 +212,7 @@ never counted.
 | `agree` | both sides completed the same way (`ok`/`ok`, `throw`/`throw`) with values equal under §8.2, and Node showed nothing §8.3 lists | counted |
 | `outside` | the Lean answer is `fail`, `none`, no answer within the timeout (`div?`) or a dead process (`crash`), whatever Node did; or Lean answered and Node exhausted its call stack (`RangeError: Maximum call stack size exceeded`, §7.4) | counted, never a pass |
 | `divergence` | any other outcome pair: `ok`/`throw` either way; unequal values; a JavaScript `Error` object thrown by Node (the model has no Error value, so it equals no Lean value); a Node call that does not finish while Lean answers; a Node result or thrown value with no `tsl-value/0` form at its declared type; equal values with a §8.3 observation | fails |
-| `harness` | the oracle answered `error`, or a line that is not one of the §7.2 shapes; the Node runner could not run the call (module load, missing export); the sample does not inhabit its declared types; an answer whose meaning the encoding leaves open (§8.4); a declaration that declares a mutated parameter (§8.3) | fails |
+| `harness` | the oracle answered `error`, or a line that is not one of the §7.2 shapes; the Node runner could not run the call (module load, missing export); the sample does not inhabit its declared types; a declaration that declares a mutated parameter (§8.3) | fails |
 
 ### 8.2 Value comparison
 
@@ -247,19 +247,13 @@ module.
 
 ### 8.4 The sentinel spellings
 
-As of rev 1.3 both encoders write a string spelled `"NaN"`, `"+Inf"` or
-`"-Inf"` canonically as `{ "utf16": … }` (§3), so a Lean answer never shares
-its bare JSON with the matching number sentinel. The harness's typed
-re-reading below remains in force only for artifacts an encoder wrote
-**before** rev 1.3 (the bare sentinel spelling is still a valid, if no
-longer canonical, encoding of that string — §3's version policy): the
-harness sends such a pre-1.3 string input in its `{utf16}` form (which every
-decoder reads as the exact string, §3); it reads a pre-1.3 Lean sentinel at
-a string-typed position as the string and at a number-typed position as the
-number (the oracle codecs are type-directed, §7.3); and at a position with
-no type guidance a pre-1.3 Lean sentinel that matches the Node value under
-either reading is a `harness` failure, never agreement. Node values are
-encoded from their JavaScript types, never re-read from JSON.
+The canonical encoding (§3) spells a string whose units are `NaN`, `+Inf`
+or `-Inf` as `{ "utf16": … }`, so every JSON value has one reading. The
+harness sends inputs as `toJson` writes them and the comparator reads Lean
+answers without a type: a bare `"NaN"` is only ever the number, and a Node
+string `"NaN"` against it is a `divergence` at every position, an opaque
+thrown value included. There is no harness bucket for encoding ambiguity.
+Node values are encoded from their JavaScript types, never re-read from JSON.
 
 ### 8.5 Timeouts, confirmation and shrinking
 

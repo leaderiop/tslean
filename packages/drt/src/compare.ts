@@ -27,7 +27,12 @@ import type { TslValue, TsirType, TsirTypeDecl, ValueTypeContext } from "@ts-lea
  * REQUIRED field or an undeclared one; map entries and set members are
  * compared in insertion order (JavaScript iteration order is observable);
  * record fields are compared by name (both encoders emit declaration order,
- * EL-COMP-009 §4). */
+ * EL-COMP-009 §4).
+ *
+ * The canonical encoding separates strings from numbers (EL-COMP-009 §3: a
+ * string spelled "NaN", "+Inf" or "-Inf" is written `{utf16}`), so no JSON
+ * value has two readings and the comparator reads Lean answers without a
+ * type. */
 
 /* ---------------- the two sides ---------------- */
 
@@ -189,67 +194,6 @@ function sameNumber(node: TslValue, lean: TslValue): boolean {
 
 interface Guide {
   readonly ctx: ValueTypeContext
-  /** Set to the mismatch text when the first difference found is an
-   * ambiguity of the encoding, not a known difference (T-P4-12). */
-  ambiguous: string | null
-}
-
-/* The tsl-value/0 spellings of the IEEE sentinels ("NaN", "+Inf", "-Inf")
- * are also plain JSON strings (T-P4-12): the JSON alone cannot tell the
- * string "NaN" from the number NaN. The comparator never decides agreement
- * on that spelling: at a string-typed position the Lean side's sentinel is
- * read as the string (the oracle's codecs are type-directed, EL-COMP-009
- * §7.3, so a Lean string is printed as a JSON string there); at a
- * number-typed position it is the number; at a position with no type
- * guidance (an opaque thrown value, a library value) a Lean sentinel that
- * matches the Node value under EITHER reading is ambiguous — never agreement
- * (the case is a harness failure until T-P4-12 gives the encoding distinct
- * spellings). The Node side's value kinds are authoritative: its encoder
- * reads JavaScript `typeof`, not JSON. */
-
-const SENTINEL_TEXT: Readonly<Record<string, string>> = { nan: "NaN", posInf: "+Inf", negInf: "-Inf" }
-const sentinelText = (v: TslValue): string | undefined => SENTINEL_TEXT[v.k]
-
-/** Is the (resolved) type string-valued? */
-function stringTyped(ty: TsirType | null, decl: TsirTypeDecl | undefined): boolean {
-  if (ty === null) return false
-  if (ty.k === "str") return true
-  if (ty.k === "lit") return typeof ty.value === "string"
-  return decl?.k === "enum"
-}
-
-/** Read a value decoded from JSON the way the type-directed oracle codecs
- * do (EL-COMP-009 §7.3): a sentinel spelling at a string-typed position is
- * that string. Positions without type guidance are left as they are. Used
- * for Lean answers and for inputs read back from JSON (replays). */
-export function retype(v: TslValue, declared: TsirType | null, ctx: ValueTypeContext): TslValue {
-  const { ty, decl } = resolveType(declared, { ctx, ambiguous: null })
-  if (ty === null || structural(ty)) return v
-  // `T | undefined`: a present value is read at `T` (found by the nightly
-  // profile: a `string | undefined` result answering "+Inf").
-  if (ty.k === "option") return v.k === "undef" ? v : retype(v, ty.some, ctx)
-  const text = sentinelText(v)
-  if (text !== undefined) return stringTyped(ty, decl) ? { k: "str", value: text } : v
-  switch (v.k) {
-    case "arr":
-      if (ty.k === "array") return { k: "arr", items: v.items.map((x) => retype(x, ty.elem, ctx)) }
-      if (ty.k === "tuple") return { k: "arr", items: v.items.map((x, i) => retype(x, ty.elems[i] ?? null, ctx)) }
-      return v
-    case "set":
-      return ty.k === "set" ? { k: "set", values: v.values.map((x) => retype(x, ty.elem, ctx)) } : v
-    case "map":
-      return ty.k === "map" ? { k: "map", entries: v.entries.map(([a, b]) => [retype(a, ty.key, ctx), retype(b, ty.value, ctx)] as const) } : v
-    case "rec": {
-      if (decl?.k !== "record") return v
-      return { k: "rec", fields: v.fields.map(([n, x]) => [n, retype(x, decl.fields.find((f) => f.name === n)?.type ?? null, ctx)] as const) }
-    }
-    case "variant": {
-      const variant = decl?.k === "union" ? decl.variants.find((c) => c.tag === v.tag) : undefined
-      return variant === undefined ? v : { k: "variant", tag: v.tag, value: retype(v.value, { k: "ref", decl: variant.record }, ctx) }
-    }
-    default:
-      return v
-  }
 }
 
 /** Follow aliases (bounded: an alias cycle has no value). */
@@ -280,15 +224,7 @@ function recordFields(fields: readonly (readonly [string, TslValue])[]): Map<str
 /** Compare the Node value with the Lean value at the declared type `ty`
  * (`null`: structurally, no optional-field equivalence). */
 export function compareValues(node: TslValue, lean: TslValue, ty: TsirType | null, ctx: ValueTypeContext): ValueMismatch {
-  return compareDetailed(node, lean, ty, ctx).detail
-}
-
-/** `compareValues`, telling a known difference from an ambiguity of the
- * encoding (the sentinel spellings at an unguided position, T-P4-12). */
-export function compareDetailed(node: TslValue, lean: TslValue, ty: TsirType | null, ctx: ValueTypeContext): { readonly detail: ValueMismatch; readonly ambiguous: boolean } {
-  const g: Guide = { ctx, ambiguous: null }
-  const detail = cmp(resolveShared(node), retype(resolveShared(lean), ty, ctx), ty, g, "$")
-  return { detail, ambiguous: detail !== null && detail === g.ambiguous }
+  return cmp(resolveShared(node), resolveShared(lean), ty, { ctx }, "$")
 }
 
 function cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guide, path: string): ValueMismatch {
@@ -296,11 +232,6 @@ function cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guide
   // `T | undefined`: both `undefined`, or both a `T` (one-sided is a kind mismatch below).
   if (ty !== null && ty.k === "option") return cmp(node, lean, node.k === "undef" && lean.k === "undef" ? null : ty.some, g, path)
   const guided = !structural(ty)
-  const leanSentinel = sentinelText(lean)
-  if (!guided && leanSentinel !== undefined && (sentinelText(node) === leanSentinel || (node.k === "str" && node.value === leanSentinel))) {
-    g.ambiguous = `${path}: ambiguous tsl-value/0 encoding: the Lean answer ${JSON.stringify(leanSentinel)} at a position with no type guidance may be the number or the string (T-P4-12); Node has ${show(node)}`
-    return g.ambiguous
-  }
   if (isNumber(node) || isNumber(lean)) {
     if (!isNumber(node) || !isNumber(lean)) return `${path}: ${show(node)} vs ${show(lean)} (number on one side only)`
     return sameNumber(node, lean) ? null : `${path}: number ${show(node)} vs ${show(lean)}`
@@ -475,9 +406,8 @@ export function classify(node: NodeCapture, lean: LeanAnswer, sig: CompareSignat
   if (node.k === "ok" && lean.k === "throw") return { bucket: "divergence", kind: "ok/throw", detail: `Node returned ${show(node.value)}; Lean threw ${show(lean.value)}` }
   if (node.k === "throw" && lean.k === "ok") return { bucket: "divergence", kind: "throw/ok", detail: `Node threw ${show(node.value)}; Lean returned ${show(lean.value)}` }
   const ty = node.k === "ok" ? sig.result : sig.throws === "opaque" || sig.throws === null ? null : sig.throws
-  const compared = compareDetailed(node.value, lean.value, ty, ctx)
-  if (compared.ambiguous) return { bucket: "harness", detail: compared.detail! }
-  if (compared.detail !== null) return { bucket: "divergence", kind: node.k === "ok" ? "ok/ok" : "throw/throw", detail: compared.detail }
+  const compared = compareValues(node.value, lean.value, ty, ctx)
+  if (compared !== null) return { bucket: "divergence", kind: node.k === "ok" ? "ok/ok" : "throw/throw", detail: compared }
   // 4. Equal values, but Node did something the model has no counterpart for
   //    (an undeclared field, a class instance, an unmodelled argument mutation).
   if (node.violations.length > 0) return { bucket: "divergence", kind: "shape", detail: node.violations.join("; ") }
@@ -506,7 +436,7 @@ export function undeclaredFields(x: unknown, ty: TsirType | null, ctx: ValueType
   const out: string[] = []
   const walk = (v: unknown, t: TsirType | null, at: string, depth: number): void => {
     if (depth > 64 || v === null || typeof v !== "object") return
-    const { ty: r, decl } = resolveType(t, { ctx, ambiguous: null })
+    const { ty: r, decl } = resolveType(t, { ctx })
     if (r === null || structural(r)) return
     if (r.k === "option") return walk(v, r.some, at, depth + 1)
     if (Array.isArray(v)) {

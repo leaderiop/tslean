@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirType, TsirTypeDecl, TypeId, ValueTypeContext } from "@ts-lean/tsir"
 import { corpusFunctions } from "../../cli/src/commands/drt.ts"
 import { readTsirGoldens } from "../../cli/src/corpus.ts"
+import { compareValues } from "../src/compare.ts"
 import { ModuleWorker, OracleProcess, argsFromJson, makeCase, mergeReports, runDrt, runSingle } from "../src/run.ts"
 import type { DrtFunction, DrtOptions, DrtReport } from "../src/run.ts"
 
@@ -126,7 +127,7 @@ afterAll(() => {
  * a fresh worker: it must diverge with the same kind. */
 async function rerunMinimal(report: DrtReport, fn: DrtFunction, oracle: DrtOptions["oracle"]): Promise<string> {
   const d = report.divergences.find((x) => x.key === fn.key)!
-  const input = argsFromJson(d.minimal!.input, fn.params, corpus.ctx)
+  const input = argsFromJson(d.minimal!.input)
   const c = { index: 0, args: input, request: JSON.stringify({ fn: fn.key, args: d.minimal!.input }), illTyped: false }
   const fresh = { oracle: new OracleProcess(oracle, 5000), worker: new ModuleWorker(fn.modulePath, 5000, true) }
   try {
@@ -232,7 +233,7 @@ describe("strings spelled like number sentinels (T-P4-12)", () => {
   const PARSE = "v:apps/field-path-shape.ts#parseFieldPath"
   const ANON = "v:apps/decisions-fail-closed.ts#resolverAnonymous"
 
-  it("a string input spelled \"NaN\"/\"+Inf\"/\"-Inf\" reaches the oracle as the string ({utf16}) and is compared", async () => {
+  it("a string input spelled \"NaN\"/\"+Inf\"/\"-Inf\" reaches the oracle as the string ({utf16}), reads back as that string at every type, and is compared", async () => {
     const report = await runDrt(baseOptions(pick(PARSE, ANON), { command: ORACLE, args: [], cwd: REPO }, 200))
     expect(report.verdict).toBe("pass")
     expect(report.totals.harness + report.totals.divergences + report.totals.outOfModel).toBe(0)
@@ -240,6 +241,9 @@ describe("strings spelled like number sentinels (T-P4-12)", () => {
     for (const s of ["NaN", "+Inf", "-Inf"]) {
       const c = makeCase(anon!, [s], 0, corpus.ctx)
       expect(c.request).toContain('{"utf16":[')
+      // fromJson keeps the {utf16} in-memory kind until T-VAL-02; at every type (null included) it is the string, never a number.
+      const [back] = argsFromJson(JSON.parse(c.request).args)
+      for (const ty of [null, { k: "str" } as const, { k: "num" } as const]) expect(compareValues({ k: "str", value: s }, back!, ty, corpus.ctx), s).toBeNull()
       const fresh = { oracle: new OracleProcess({ command: ORACLE, args: [], cwd: REPO }, 5000), worker: new ModuleWorker(anon!.modulePath, 5000, false) }
       try {
         const r = await runSingle(anon!, c, { oracle: { command: ORACLE, args: [], cwd: REPO }, timeoutMs: 5000, ctx: corpus.ctx }, fresh)
@@ -254,7 +258,7 @@ describe("strings spelled like number sentinels (T-P4-12)", () => {
     expect(pool).toEqual(expect.arrayContaining(["NaN", "+Inf", "-Inf"]))
   }, 120000)
 
-  it("a Lean string answer spelled \"NaN\"/\"+Inf\" is read as the string at a string-typed position, and agrees with Node's string", async () => {
+  it("a Lean string answer spelled \"NaN\"/\"+Inf\" is the {utf16} string, and agrees with Node's string", async () => {
     const [fn] = pick(PARSE)
     const fresh = { oracle: new OracleProcess({ command: ORACLE, args: [], cwd: REPO }, 5000), worker: new ModuleWorker(fn!.modulePath, 5000, false) }
     try {
@@ -339,8 +343,8 @@ const models = {
     return n > 0 ? { throw: { rec: [["code", v]] } } : { ok: zero }
   },
   counter: () => ({ ok: { int: "1" } }),
-  nanString: () => ({ ok: "NaN" }),
-  throwNanString: () => ({ throw: "NaN" }),
+  nanString: () => ({ ok: { utf16: [78, 97, 78] } }),
+  throwNanString: () => ({ throw: { utf16: [78, 97, 78] } }),
   throwNan: () => ({ throw: "NaN" }),
 }
 let buf = ""
@@ -452,16 +456,15 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     expect(report.divergences[0]).toMatchObject({ kind: "timeout/ok", status: "confirmed" })
   }, 300000)
 
-  it("the sentinel spelling (T-P4-12): agreement at a string-typed result; at an untyped thrown value it is ambiguous — a harness failure, never agreement", async () => {
+  it("the canonical wire (T-VAL-01): a sentinel-spelled string and the number agree with their own spelling, at typed and opaque positions alike", async () => {
     const typed = await run([fn("nanString", [NUM], { k: "str" })], 10)
     expect(typed.verdict).toBe("pass")
     expect(typed.functions[0]!.ok).toBe(10)
+    // throwNanString throws the string "NaN" and the fake model answers {utf16}; throwNan throws the number and the model answers the bare "NaN".
     for (const name of ["throwNanString", "throwNan"]) {
       const report = await run([fn(name, [NUM], NUM, { throws: "opaque" })], 5)
-      expect(report.verdict, name).toBe("fail")
-      expect(report.totals.agree, name).toBe(0)
-      expect(report.totals.harness, name).toBe(5)
-      expect(report.harness[0]!.detail, name).toContain("ambiguous tsl-value/0 encoding")
+      expect(report.verdict, name).toBe("pass")
+      expect(report.totals.agree, name).toBe(5)
     }
   }, 120000)
 

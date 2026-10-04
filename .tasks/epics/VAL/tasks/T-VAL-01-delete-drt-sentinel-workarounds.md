@@ -3,7 +3,7 @@ id: T-VAL-01
 title: "Delete the DRT sentinel workarounds now that the wire is canonical"
 phase: VAL
 lane: drt
-status: claimed
+status: review
 owner: claude-impl-val01
 claimed_at: 2026-10-04T01:09:11Z
 size: S
@@ -21,7 +21,7 @@ touches:
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
-ccr: null
+ccr: CCR-EL-183
 decision: [D-04, D-10]
 findings: [C04.1]
 fulfils: []
@@ -187,3 +187,11 @@ export function classify(node: NodeCapture, lean: LeanAnswer, sig: CompareSignat
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T04:00Z · claude-impl-val01 · claimed → review
+- Did: deleted `unambiguousJson`/`SENTINEL_SPELLINGS` (`drt/src/run.ts`; request line and reported inputs use `toJson`), `argsFromJson(json)` takes only the JSON, sentinel `blindSpots` entry removed; deleted `retype`, `SENTINEL_TEXT`/`sentinelText`/`stringTyped`, `Guide.ambiguous`, the unguided-sentinel branch of `cmp`, `compareDetailed` and the harness line in `classify` (`drt/src/compare.ts`); rewrote the sentinel describe blocks of `compare.test.ts`/`run.test.ts` for the canonical wire and updated the fake oracle to answer `{utf16}`; spec 009 rev 1.5 (§8.4 rewritten, §8.1 ambiguity row removed), spec/README 1.185, CCR-EL-183; regenerated `.reports/tsl/drt/pr.json` and `nightly.json`.
+- Acceptance: `rg` deletion pattern over `packages/drt/src` → no match · `pnpm vitest run packages/drt/test/compare.test.ts packages/drt/test/run.test.ts` → 54/54 pass · `lake build tsl-oracle` ok; `ts-lean drt --profile pr --jobs 4` → PASS, 16603 cases, 0 divergences, 0 harness; `git diff .reports/tsl/drt/pr.json` = only the removed blindSpots entry · `--profile nightly --jobs 8` → PASS, 1 000 070 cases (agree 878556, outside 121514), 0 divergences, 0 flaky, 0 harness; `nightly.json` diff = only that entry; `git diff --exit-code .reports/tsl/drt/divergences.json` → exit 0 · spec checks (registries, links, ccr: 181/181) exit 0 · `pnpm check`: only failure is `tests/differential/evaluate-decision.differential.test.ts` (3 tests, `fiber.succeedWith is not a function`: the sibling `../qadi` resolves effect@4.0.0 against the repo's rc.117); it fails identically on a clean `main`, 4585 other tests pass.
+- Evidence: `.reports/tsl/drt/{pr,nightly}.json`; branch tsl/T-VAL-01-sentinels.
+- Deviations: `argsFromJson` returns the `{utf16}` in-memory kind (`fromJson` keeps it until T-VAL-02); the test asserts the string reading through `compareValues` at null/str/num instead of `{k:"str"}` equality. CCR reserved in the branch (claim commit predates it).
+- Open: none. The qadi effect-version mismatch is an environment issue (reviewers: it fails on `main` too).
+- Next: T-VAL-02 owns the `{utf16}` kind and `unitsOf`; `resolveType`/`resolveShared` untouched.
