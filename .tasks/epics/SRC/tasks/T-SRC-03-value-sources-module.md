@@ -3,9 +3,9 @@ id: T-SRC-03
 title: "value-sources.ts: one module decides which children become an expression's value"
 phase: SRC
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-src03
+claimed_at: 2026-10-04T06:32Z
 size: M
 priority: normal
 depends_on: [T-SRC-02]
