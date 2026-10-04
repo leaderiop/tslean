@@ -3,7 +3,7 @@ id: T-BLT-02
 title: "Ownership facts from the catalogue: mutating-members.ts and the local fact tables are deleted"
 phase: BLT
 lane: front
-status: review
+status: in-progress
 owner: claude-impl-blt02
 claimed_at: 2026-10-04T15:52Z
 size: L
@@ -276,3 +276,15 @@ Invariant preserved: a member of an owner the catalogue does not know is judged 
 - Deviations: (1) `MUTATING_NAMES`/`FRESH_NAMES` exported from `module-init.ts` (test seam; reviewer suggested it). (2) M20 literal deletion is equivalent, see Probes.
 - Open: none new
 - Next: reviewer: re-run the finding tests and mutants M13, M15, M18, M20, M24, then one full gate on the rebased tree.
+
+### 2026-10-04T20:00Z · claude-rev2-blt02 · review → in-progress (changes requested, one trivial finding)
+- Did: round-2 review of 52913b45 (base main 00af75db, no rebase needed). Verdict: CHANGES REQUESTED for one acceptance-literal failure; everything else passes.
+  - [ ] G1 (blocking, acceptance): the deletion check `rg -n "mutating-members|MUTATING_MEMBERS|FRESH_RESULTS|… |MEMBERSHIP|…" packages/front/src packages/front/test` must find no match; it exits 0 with two hits, both in the doc comment of the NEW `packages/front/test/module-init-names.test.ts` (lines 5-6: `MUTATING_MEMBERS`, `FRESH_RESULTS`). Reword the comment (e.g. "the old mutating-member table", "the old fresh-result table") so the `rg` exits 1. Nothing else changes; the reviewer will then only re-run the `rg`, the cheap gates, rebase, and the one full gate.
+- Verified (all pass, cwd worktree):
+  - F1: `git diff --stat main...HEAD` 34 files; `git ls-files .lake | wc -l` 2; `git log --stat main..HEAD | grep -c '\.lake/'` 0. `git merge-base main HEAD` = main = 00af75db (already based on current main).
+  - `gen-tsir-goldens --check` exit 0 (48); `gen-corpus-lean --check` exit 0 (129); `test ! -e` both files exit 0; `rg … '#constructor'/'#prototype\.'` exit 1; `git diff main...HEAD -- packages/front/test/value-sources.test.ts` empty; `pnpm vitest run packages/front packages/tsir` 70 files, 5384 passed (load avg 41-45, no timeouts); `pnpm typecheck:packages` 0; `check-front-hygiene` 0; `.tasks/tracker.mjs` 0 (before this entry); `check-plan` 0.
+  - Name-set literals: dumped main's `mutating-members.ts` via a throwaway vitest (`MUTATING_MEMBERS` members + next/return/throw): 76 distinct names, set-equal to `OLD_MUTATING` in `module-init-names.test.ts` both ways; the old `FRESH_RESULTS` union (Array/ReadonlyArray 10, split, from/of, 4 Object statics, 4 Set ops) = 21 names = `OLD_FRESH`. Note: the handoff's "83" is the row count, not the name count; the test pins 76 + 21, which is right.
+- Probes (against library-callback-facts, receiver-mutation, module-init-names, builtins-catalogue, ownership-local): M13 (drop `flow.spread !== undefined ||`) killed; M15 (`isFreshTemporary` condition -> true) killed; M18 (drop owner `Date` from MUTATING_NAMES) killed (2 tests); M24 (drop `|| mutating?.indirect === true`) killed; M20c (Reflect entry unfiltered) killed; M20d (Reflect.apply ahead of the function owners) killed. M20a (delete the `Reflect` `member === "apply"` line) and M20b (swap it with `Function`) SURVIVE and are EQUIVALENT: `CallableFunction`, `NewableFunction` and `Function` all list `apply` (catalogue.ts :120-122) and precede it, `names.has` is first-wins, and the `Reflect.apply` entry is a static that an unknown owner's instance fallback never uses. Implementer's claim confirmed. (An earlier try of M18 on `row.ref.family` was a no-op, family is never "Date"; redone on `owner`.) 6 effective mutants, 6 killed (+2 equivalent).
+- Baseline-only: not run (bounced on G1; no full gate on a tree being bounced, §9.2.5).
+- Regenerated artifacts: unchanged. Flakes: none.
+- Next: implementer rewords the comment (G1), re-runs the `rg`, sets status review. Backup ref `backup-blt02-pre-rewrite` is deleted at merge.
