@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 5 | 44 % |
+| [TRK](epics/TRK/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 5 | 50 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 15 | 54 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 11 | 33 % |
 | [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 8 | 50 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 48 | 4 | 0 | 0 | 0 | 0 | 42 | 0 | 94 | 46 % |
+| **all** | 48 | 3 | 0 | 0 | 0 | 0 | 43 | 0 | 94 | 46 % |
 
-Sizes: S = 41, M = 33, L = 20 · remaining effort ≈ 81.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 41, M = 33, L = 20 · remaining effort ≈ 81 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -63,7 +63,7 @@ _None._
 | T2 | Phase exits would accept ADRs (EL-012, EL-014, EL-015) while the code violates them; noth… | T-TRK-01 (`todo`) | open |
 | T3 | `pnpm check` cannot run to the end: 3 tests of `tests/differential/evaluate-decision.diff… | T-TRK-02 (`done`) | closed |
 | T4 | `pnpm check` is slow and oversubscribes the machine: vitest is more than 80% of the chain… | T-TRK-02 (`done`), T-TRK-03 (`todo`) | open |
-| T5 | Full `pnpm check` is flaky because a test writes inside the tree another test walks: `pac… | T-TRK-04 (`claimed`) | open |
+| T5 | Full `pnpm check` is flaky because a test writes inside the tree another test walks: `pac… | T-TRK-04 (`done`) | closed |
 | B1 | `ts-lean analyze` crashes (exit 1, no report) on `f(x: number, u: bigint)` with an `ensur… | T-BUG-01 (`done`) | closed |
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
 | B3 | tsl-value/0 does not round-trip strings spelled `"NaN"`, `"+Inf"` or `"-Inf"`: `toJson` w… | T-BUG-03 (`done`) | closed |
@@ -155,7 +155,7 @@ _None._
 
 > wave(t) = 0 without `.tasks` dependencies, else 1 + the highest wave among them. `.plan` dependencies appear under External waits.
 
-- **W0** — T-TRK-01, T-TRK-02 ✓, T-TRK-04, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-PIPE-01 ✓, T-SRC-01 ✓
+- **W0** — T-TRK-01, T-TRK-02 ✓, T-TRK-04 ✓, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-PIPE-01 ✓, T-SRC-01 ✓
 - **W1** — T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01 ✓, T-BLT-01 ✓, T-PIPE-02 ✓
 - **W2** — T-BUG-EXIT ✓, T-FLOW-01 ✓, T-REF-EXIT ✓, T-VAL-01 ✓, T-PIPE-03 ✓, T-CLAIM-01 ✓
 - **W3** — T-FLOW-02 ✓, T-BLT-04 ✓, T-VAL-02 ✓, T-CHK-01 ✓, T-SRC-02 ✓
@@ -191,7 +191,7 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs | `todo` | — | M |  | W0 | — | D-01, D-10, D-11, D-12 | T1, T2 | — |
 | [T-TRK-02](epics/TRK/tasks/T-TRK-02-faster-runnable-check.md) | Make `pnpm check` runnable to the end and parallel: vitest projects, a strict known-failures ratchet, pooled steps, a load cap | `done` | claude-impl-trk02 | L |  | W0 | — | D-01 | T3, T4 | — |
 | [T-TRK-03](epics/TRK/tasks/T-TRK-03-check-test-side-waste.md) | Remove the test-side waste of `pnpm check`: duplicate corpus gate, fixed oracle waits, sequential kill-timeout children | `todo` | — | M |  | W17 | T-PIPE-06, T-TRK-02 | D-01, D-11 | T4 | — |
-| [T-TRK-04](epics/TRK/tasks/T-TRK-04-test-tree-purity.md) | Stop tests writing into the tree other tests walk: move the specs.test.ts scratch files out of `packages/` and pin it | `claimed` | impl-T-TRK-04 | S |  | W0 | — | D-01 | T5 | — |
+| [T-TRK-04](epics/TRK/tasks/T-TRK-04-test-tree-purity.md) | Stop tests writing into the tree other tests walk: move the specs.test.ts scratch files out of `packages/` and pin it | `done` | impl-T-TRK-04 | S |  | W0 | — | D-01 | T5 | — |
 | [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W19 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT | D-01, D-10, D-11, D-12 | — | — |
 
 ### [BUG — Confirmed bugs](epics/BUG/README.md)
