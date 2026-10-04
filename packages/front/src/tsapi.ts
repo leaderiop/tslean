@@ -428,7 +428,10 @@ export function checkerAdapter(checker: Checker): CheckerAdapter {
       // Element flags are materialized data on the handle; on a reference they live on the target.
       const own = view(type).elementFlags
       const flags = own ?? contain(() => view(type).getTarget?.()?.elementFlags, undefined)
-      return (args as readonly Type[]).map((t, i) => ({ kind: tupleKind(flags?.[i] ?? ElementFlags.Required), type: t }))
+      // Flags that cannot be read are a typed miss, never "all required": a rest or
+      // optional element must not be reported as a fixed one (T-P0-67).
+      if (flags === undefined || (args as readonly Type[]).some((_, i) => typeof flags[i] !== "number")) return undefined
+      return (args as readonly Type[]).map((t, i) => ({ kind: tupleKind(flags[i] as number), type: t }))
     },
     indexInfos: (type) =>
       contain(
