@@ -219,6 +219,7 @@ Error modes:
 - [ ] Whole translator and cli suites: `pnpm vitest run packages/translate/test packages/cli/test` → pass. The total `rg -c "expect\(" packages/translate/test | awk -F: '{s+=$2} END {print s}'` is ≥ the baseline, and any lower per-file count is explained in the handoff.
 - [ ] No hand-built scope: `rg -n "fresh: \(" packages/translate/test` → no match.
 - [ ] `EmitContext` gone: `rg -n "EmitContext|resultName|scopeNames" packages/translate/src packages/translate/test` → no match.
+- [ ] REF's fragment-link leftovers gone (T-REF-EXIT): `indexOfFacts` (the hand-built-context path of `program.ts`, called only by the transitional `moduleRefusals`/`programFacts` in `funs.ts`) and the `closed` option of `ProgramIndex.link`/`linkProgram` (a whole program is always closed once no context is hand-built): `rg -n "indexOfFacts|closed:|closed: boolean" packages/translate/src` → no match.
 - [ ] Three-file layout gone: `rg -n "moduleFiles|Types\.lean|Funs\.lean|FunsExternal_Template" packages/translate/src packages/cli/src` → no match (spec/doc mentions are T-OUT-02's).
 - [ ] `layout.ts` gone: `test ! -e packages/translate/src/layout.ts` → exit 0.
 - [ ] Corpus assembly left the CLI: `rg -n "open TsLean|import TsLean\.Value|contentHash|renderExternalsFile|renderShapesFile|translateModules|translateProgram" packages/cli/src/corpus.ts` → no match.

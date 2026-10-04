@@ -98,7 +98,7 @@ Checked end to end by `T-OUT-EXIT`: `rg -n "@deprecated transitional" packages/t
 
 | Item | Owner |
 |---|---|
-| `ProgramFacts` (`expr.ts`) and `EmitContext.program`: the hand-built-context fragment path (`indexOfFacts`, `ProgramIndex.link(local, { closed: false })`) | T-OUT-01 (deletes `EmitContext`, `moduleContext`, `ProgramFacts`; tests no longer build contexts). The task does not name `indexOfFacts` or the `closed` option. They have no caller once `EmitContext.program` is gone, so T-OUT-EXIT's `rg` for transitional exports will not catch them; the reviewer of T-OUT-01 should check `rg -n "indexOfFacts|closed:" packages/translate/src` |
+| `ProgramFacts` (`expr.ts`) and `EmitContext.program`: the hand-built-context fragment path (`indexOfFacts`, `ProgramIndex.link(local, { closed: false })`) | T-OUT-01 (deletes `EmitContext`, `moduleContext`, `ProgramFacts`; tests no longer build contexts). The task text did not name `indexOfFacts` or the `closed` option, and T-OUT-EXIT's `rg` for transitional exports would not catch them; the T-REF-EXIT reviewer added an Acceptance bullet to T-OUT-01 (`rg -n "indexOfFacts|closed:|closed: boolean" packages/translate/src` → no match), so they are owned |
 | `emissionLog` / `resetEmissionLog`, an unbounded module-level array in `funs.ts` (reviewer's note) | T-OUT-01 Deliverables: "An internal emission counter, moved from T-REF-01 to `translation.ts`" |
 | The transitional `callGraph` omits a function's self edge (unread; `emitOrder.recursive` carries it) | deleted with `callGraph` by T-OUT-01 |
 | Spec 008 prose still names `funs.ts`/`programFacts` as the producer of TSL-E507 and TSL-E511 (`spec/components/008-tsl-diagnostics.md:324-326` and `:359`) | **No task owned it.** Filed as `T-OUT-04` (below) |
