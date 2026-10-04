@@ -16,12 +16,12 @@
 | [RUN](epics/RUN/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 % |
 | [PIPE](epics/PIPE/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 7 | 44 % |
 | [CLAIM](epics/CLAIM/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 % |
-| [CHK](epics/CHK/README.md) | 7 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 8 | 0 % |
+| [CHK](epics/CHK/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 10 | 9 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 % |
 | [SRC](epics/SRC/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 5 | 25 % |
-| **all** | 57 | 5 | 0 | 0 | 0 | 0 | 17 | 0 | 79 | 17 % |
+| **all** | 59 | 4 | 0 | 0 | 0 | 0 | 18 | 0 | 81 | 18 % |
 
-Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 114 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 30, M = 32, L = 19 · remaining effort ≈ 113.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -30,7 +30,9 @@ Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 114 agent-days (S = ½, M 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-VAL-03](epics/VAL/tasks/T-VAL-03-value-codec.md) | ValueCodec: one owner of encodability, with exact encode, decode and inhabits through the declaration lens | soundness | M | drt | — |
+| [T-CHK-09](epics/CHK/tasks/T-CHK-09-refuse-await-using-in-bodies.md) | Refuse `await using` inside a function body instead of lowering it as `const` | soundness | S | front | — |
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
+| [T-CHK-02](epics/CHK/tasks/T-CHK-02-detached-type-mapping.md) | Detached type mapping owned by types.ts; withScratch is deleted |  | M | front | — |
 | [T-SRC-03](epics/SRC/tasks/T-SRC-03-value-sources-module.md) | value-sources.ts: one module decides which children become an expression's value |  | M | front | — |
 
 ## 3. External waits
@@ -129,11 +131,13 @@ _None._
 | C08.5 | No component produces ASSUMED, although the front end records an assumption register in T… | T-CLAIM-02 (`todo`), T-CLAIM-05 (`todo`) | open |
 | C08.6 | No report combines PROVEN, BOUNDED, TESTED, REFUTED and ASSUMED per property; the rule "n… | T-CLAIM-05 (`todo`) | open |
 | C08.7 | Evidence documents (`tsl-report/0`, `smt-analyze/2`, the DRT report) do not record which … | T-CLAIM-01 (`claimed`), T-CLAIM-02 (`todo`), T-CLAIM-03 (`todo`), T-CLAIM-04 (`todo`) | open |
-| C09.1 | `tsapi.ts` only re-exports. About 113 checker calls are spread over 11 front files: `type… | T-CHK-01 (`claimed`), T-CHK-03 (`todo`), T-CHK-04 (`todo`), T-CHK-05 (`todo`), T-CHK-07 (`todo`) | open |
+| C09.1 | `tsapi.ts` only re-exports. About 113 checker calls are spread over 11 front files: `type… | T-CHK-01 (`done`), T-CHK-03 (`todo`), T-CHK-04 (`todo`), T-CHK-05 (`todo`), T-CHK-07 (`todo`) | open |
 | C09.2 | Checker API shapes are adapted outside the adapter: `as unknown as` casts (`call-flows.ts… | T-CHK-03 (`todo`), T-CHK-04 (`todo`), T-CHK-06 (`todo`) | open |
 | C09.3 | `call-flows.ts#withScratch` snapshots and rolls back the type mapper's private caches fro… | T-CHK-02 (`todo`) | open |
 | C09.4 | No test imports `call-flows.ts`. It runs only through full extraction of `fixtures/owners… | T-CHK-04 (`todo`) | open |
 | C09.5 | Checker panic containment (`try { … } catch { return undefined }`) is re-implemented arou… | T-CHK-03 (`todo`), T-CHK-04 (`todo`) | open |
+| C09.6 | `collectExternals` never records an external's parameter types: it reads `getText` off `p… | T-CHK-08 (`todo`) | open |
+| C09.7 | `lower/stmt.ts#lowerDeclarationList` lowers `await using x = …` inside a function body as… | T-CHK-09 (`todo`) | open |
 | C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`todo`), T-OUT-02 (`todo`) | open |
 | C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`todo`) | open |
 | C10.3 | `oracle.ts#translatorRefusals` re-runs the whole emission with a copied context to learn … | T-REF-01 (`done`), T-OUT-01 (`todo`) | open |
@@ -152,14 +156,14 @@ _None._
 - **W0** — T-TRK-01, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-PIPE-01 ✓, T-SRC-01 ✓
 - **W1** — T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01 ✓, T-BLT-01 ✓, T-PIPE-02 ✓
 - **W2** — T-BUG-EXIT ✓, T-FLOW-01 ✓, T-REF-EXIT, T-VAL-01 ✓, T-PIPE-03, T-CLAIM-01
-- **W3** — T-FLOW-02, T-BLT-04 ✓, T-VAL-02 ✓, T-CHK-01, T-SRC-02 ✓
-- **W4** — T-FLOW-03, T-VAL-03, T-CHK-02, T-SRC-03
+- **W3** — T-FLOW-02, T-BLT-04 ✓, T-VAL-02 ✓, T-CHK-01 ✓, T-SRC-02 ✓
+- **W4** — T-FLOW-03, T-VAL-03, T-CHK-02, T-CHK-09, T-SRC-03
 - **W5** — T-FLOW-04, T-VAL-04, T-CHK-03
 - **W6** — T-FLOW-09, T-FLOW-10, T-NAME-01, T-CHK-04
 - **W7** — T-BLT-02, T-NAME-EXIT, T-CHK-05, T-OUT-01
 - **W8** — T-FLOW-05, T-FLOW-08, T-RUN-01, T-CHK-07, T-OUT-02
 - **W9** — T-FLOW-07, T-BLT-03, T-VAL-05, T-PIPE-04
-- **W10** — T-BLT-05, T-RUN-02, T-PIPE-05, T-CLAIM-02
+- **W10** — T-BLT-05, T-RUN-02, T-PIPE-05, T-CLAIM-02, T-CHK-08
 - **W11** — T-BLT-06, T-RUN-03
 - **W12** — T-RUN-04, T-CLAIM-04, T-CHK-06
 - **W13** — T-FLOW-06, T-FLOW-11, T-BLT-07, T-VAL-06, T-CLAIM-03, T-CHK-EXIT
@@ -293,14 +297,16 @@ T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → T-VAL-05 → 
 
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [T-CHK-01](epics/CHK/tasks/T-CHK-01-checker-adapter.md) | The checker adapter: branded handles and the full named-query surface; small users migrated; hygiene ratchet | `claimed` | claude-impl-chk01 | M |  | W3 | T-FLOW-01, T-P2-56 | D-09, D-10 | C09.1 | — |
+| [T-CHK-01](epics/CHK/tasks/T-CHK-01-checker-adapter.md) | The checker adapter: branded handles and the full named-query surface; small users migrated; hygiene ratchet | `done` | claude-impl-chk01 | M |  | W3 | T-FLOW-01, T-P2-56 | D-09, D-10 | C09.1 | — |
 | [T-CHK-02](epics/CHK/tasks/T-CHK-02-detached-type-mapping.md) | Detached type mapping owned by types.ts; withScratch is deleted | `todo` | — | M |  | W4 | T-CHK-01, T-SRC-02, T-P2-56, T-PS-18, T-PS-22 | D-09, D-10 | C09.3 | — |
 | [T-CHK-03](epics/CHK/tasks/T-CHK-03-type-mapper-through-adapter.md) | The type mapper through the adapter, with flags decoded by enum | `todo` | — | M |  | W5 | T-CHK-02 | D-09, D-10 | C09.1, C09.2, C09.5 | — |
 | [T-CHK-04](epics/CHK/tasks/T-CHK-04-lowering-through-adapter.md) | Lowering and call-flows through the adapter; call-flows tested through its own interface | `todo` | — | L |  | W6 | T-CHK-03, T-BUG-05 | D-09, D-10 | C09.1, C09.2, C09.4, C09.5 | — |
 | [T-CHK-05](epics/CHK/tasks/T-CHK-05-effect-adapter-and-mono.md) | The Effect library adapter and mono through the checker adapter | `todo` | — | M |  | W7 | T-CHK-04 | D-09, D-10 | C09.1 | — |
 | [T-CHK-06](epics/CHK/tasks/T-CHK-06-admit-fixed-tuples.md) ★ | Admit fixed tuples: optional, rest and variadic members refused by kind, and every tuple the translator now sees modelled or refused | `todo` | — | L | soundness | W12 | T-CHK-03, T-BLT-06, T-VAL-05, T-FLOW-05, T-P2-55 | D-09, D-10, D-11 | C09.2 | T-P0-67 |
 | [T-CHK-07](epics/CHK/tasks/T-CHK-07-close-the-seam.md) | Close the seam: checker types stop being exported, the ratchet goes, a hygiene self-test, census wall time within 10 % | `todo` | — | S |  | W8 | T-CHK-05, T-P2-56 | D-09, D-10 | C09.1 | — |
-| [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W13 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07 | D-09, D-10 | — | — |
+| [T-CHK-08](epics/CHK/tasks/T-CHK-08-externals-record-parameters.md) | Externals record their checker-resolved parameter types, or the empty params are made normative | `todo` | — | S |  | W10 | T-CHK-04, T-BLT-03 | D-09, D-10 | C09.6 | — |
+| [T-CHK-09](epics/CHK/tasks/T-CHK-09-refuse-await-using-in-bodies.md) | Refuse `await using` inside a function body instead of lowering it as `const` | `todo` | — | S | soundness | W4 | T-CHK-01 | D-09, D-10 | C09.7 | — |
+| [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W13 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09 | D-09, D-10 | — | — |
 
 ### [OUT — Per-declaration translator outcomes](epics/OUT/README.md)
 
