@@ -1,6 +1,6 @@
 import type { Diagnostic, LocalId, Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind } from "../tsapi.ts"
-import type { Node, VariableDeclaration, VariableDeclarationList } from "../tsapi.ts"
+import type { BindingKind, Node, VariableDeclaration, VariableDeclarationList } from "../tsapi.ts"
 import type { DiagnosticCode } from "../diagnostics.ts"
 import { mapType } from "../types.ts"
 import { spanOf } from "../span.ts"
@@ -232,8 +232,9 @@ function lowerVariableStatement(ctx: LowerContext, node: Node): LoweredStatement
 function lowerDeclarationList(ctx: LowerContext, list: Node, node: Node): LoweredStatements {
   const view = list as VariableDeclarationList
   const binding = bindingKind(list)
-  // `await using` also carries the `Const` bit of the declaration-list flags.
-  const isConst = binding === "const" || binding === "awaitUsing"
+  const disposal = refuseDisposal(ctx, binding, node)
+  if (disposal !== undefined) return disposal
+  const isConst = binding === "const"
   const isLet = binding === "let"
   if (!isConst && !isLet) {
     return refuseStmt(ctx, "TSL-E231", node, "`var` hoists across blocks — use `let`, or `const` when never reassigned")
@@ -261,6 +262,16 @@ function lowerDeclarationList(ctx: LowerContext, list: Node, node: Node): Lowere
     out.push({ k: "let", id, name, type, mutable, init })
   }
   return out
+}
+
+/** `using` and `await using` dispose their value (and `await` the disposal) when
+ * the block ends; the model does not run that, so a body that declares one is
+ * refused, never lowered as a `const` that skips the disposal (C09.7). Module
+ * level refuses the same forms with TSL-E242. */
+function refuseDisposal(ctx: LowerContext, binding: BindingKind, node: Node): Diagnostic | undefined {
+  if (binding !== "using" && binding !== "awaitUsing") return undefined
+  const keyword = binding === "using" ? "using" : "await using"
+  return refuseStmt(ctx, "TSL-E245", node, `\`${keyword}\` disposes its value when the block ends, and the model does not run that — use a \`const\`, and call the disposal yourself`)
 }
 
 /** A VariableStatement's children start with an optional export/declare
@@ -570,6 +581,8 @@ function lowerForOf(ctx: LowerContext, node: Node): LoweredStatements {
   if (declarations === undefined || declarations.length !== 1) {
     return refuseStmt(ctx, "TSL-E230", node, "for…of needs exactly one `const <name>` binding")
   }
+  const disposal = refuseDisposal(ctx, bindingKind(view.initializer), node)
+  if (disposal !== undefined) return disposal
   const nameNode = (declarations[0] as unknown as { name: Node }).name
   if (nameNode.kind !== SyntaxKind.Identifier) {
     return refuseStmt(ctx, "TSL-E230", node, "destructuring for…of bindings are outside the verified subset — bind the element, then pick fields")

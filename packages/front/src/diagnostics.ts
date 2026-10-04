@@ -199,6 +199,11 @@ export const CODES = {
     title: "yield outside a registered generator block",
     hint: "Generator bodies are adapter-owned (P5); use a plain function returning values.",
   },
+  "TSL-E245": {
+    block: "stmt",
+    title: "`using` / `await using` in a function body",
+    hint: "Use a `const` and call the disposal yourself: `using` disposes its value (and `await using` awaits the disposal) when the block ends, and the model does not run that.",
+  },
   "TSL-E251": {
     block: "expr",
     title: "Generator function is not owned by a registered block entry",

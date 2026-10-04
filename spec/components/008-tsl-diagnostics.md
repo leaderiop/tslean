@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.26 |
-> | Effective Date | 2026-10-01 |
+> | Revision | 1.27 |
+> | Effective Date | 2026-10-04 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.27 (2026-10-04): CCR-EL-189 — T-CHK-09 (C09.7) registers `TSL-E245`, the refusal of `using` and `await using` inside a function body. `lowerDeclarationList` tested the declaration-list flags with `flags & 2` (`Const`), and `await using` carries `Using | Const`, so `await using r = open()` in a body lowered as a `const`: the disposal and its `await` that Node runs at the end of the block were silently dropped (plain `using` was refused with the `var` text of `TSL-E231`, which names the wrong construct). Module level already refused both (`TSL-E242`). A body now refuses both forms, a `for (using x = …;;)` initialiser and a `for (using x of …)` / `for (await using x of …)` head, located at the statement, with `TSL-E245`; `TSL-E231` is `var` only again. |
 > | Change History | 1.26 (2026-10-01): CCR-EL-176 — T-P2-56 registers the module initialization block `TSL-E242`–`TSL-E244`. A top-level statement that is not a declaration was refused as the unlocated outcome `v:<file>#unknown-<kind>` `TSL-E230` while the constants it writes and their readers stayed extracted (`W.A = 5` through an alias: Lean `aliasTopVal 0 = 1`, Node 5), and `declare const kdi = "q"` was a program constant (Lean returned, Node throws `ReferenceError`). `TSL-E242` locates every module-level statement, namespace body, `export default <expr>`, top-level `using` and decorator the model does not run; `TSL-E243` refuses every ambient value; `TSL-E244` refuses the state that unmodelled code can write (EL-COMP-005 §2.1) and `TSL-E217` every declaration whose source names it. |
 > | Change History | 1.25 (2026-10-01): CCR-EL-179 — T-P2-55. The translator emitted a reference to a module declaration as its bare name and imported another module only for a call, so a constant read from another module was `Unknown identifier` — or, where the reading module declared a constant of the same name, silently THAT constant (`import { LIMIT as A_LIMIT }` next to `export const LIMIT = 3`: `def OTHER := LIMIT` was 3 where JavaScript gives 64, and `verify` passed every step; found by the T-P2-12 census and review). Every reference to a declaration is now qualified by its owning module and the module imports every module it names, and the modules of a project are translated as one program. Three rows follow: `TSL-E507` covers a declaration that uses a refused declaration of ANY module, or a declaration the translated program does not contain (before: the same module only; another module's refused declaration was named in the Lean text and failed the build); `TSL-E510` also refuses a Lean module name component spelled like the root namespace or `TsLean` (a qualified reference resolves inside the namespaces enclosing it first, so `lib/tsLean/jsNum.ts` declaring `add` would become the `TsLean.JsNum.add` of every module under `<Root>.Lib`); and `TSL-E511` registers the import cycle: TypeScript resolves cyclic imports, a Lean `import` cannot be cyclic, so every declaration that mentions a declaration of another module of the same cycle is refused (and its users, `TSL-E507`), or, for a cycle made by type declarations alone (which no declaration refusal breaks; the front end never produces one), the project is refused. |
 > | Change History | 1.24 (2026-10-01): CCR-EL-182 — T-BUG-05/T-P3-12 produces `TSL-E310` (EL-COMP-007 §10 rev 1.8), registered by T-P3-01 but not yet produced: a reflected realm operation or a user data type with an accessor/`valueOf`/`toString`/`[Symbol.toPrimitive]` member, both recognised by resolved origin only (ADR-EL-005). See EL-COMP-007 revision 1.8's Change History for the full account. |
@@ -190,6 +191,15 @@ Registered by T-P2-56 (CCR-EL-176). `TSL-E242` and `TSL-E243` are produced by `p
 `packages/translate/test/module-statements.test.ts` (every row located, and the readers agreeing with Node where they
 survive) and `packages/front/test/receiver-mutation.test.ts` (`shared`). Before T-P2-56 a non-declaration statement was the
 unlocated outcome `v:<file>#unknown-<kind>` `TSL-E230`, and a `declare` value with an initializer was a program constant.
+
+## Disposal block (`TSL-E245`)
+
+| Code | Block | Meaning | Example | Fix hint |
+| --- | --- | --- | --- | --- |
+| `TSL-E245` | stmt | `using` / `await using` inside a function body: the value is disposed (and the disposal awaited) when the block ends, and the model does not run that. Refused, located at the statement (the `for` head for a loop binding). Module level is `TSL-E242`. | `await using r = open()` in a function body; `using r = open()`; `for (await using x of xs)` | Use a `const` and call the disposal yourself. |
+
+Registered by T-CHK-09 (CCR-EL-189). Produced by `packages/front/src/lower/stmt.ts` (`refuseDisposal`, from `lowerDeclarationList` and
+`lowerForOf`); the negative tests are `packages/front/test/await-using-refusal.test.ts` (at `extractProgram`).
 
 ## Nullish union block (`TSL-E123`)
 
