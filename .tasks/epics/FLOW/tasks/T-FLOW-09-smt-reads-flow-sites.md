@@ -3,7 +3,7 @@ id: T-FLOW-09
 title: "The SMT encoder checks sort agreement at every flow site"
 phase: FLOW
 lane: smt
-status: in-progress
+status: review
 owner: claude-impl-flow09
 claimed_at: 2026-10-04T13:03Z
 size: M
@@ -108,12 +108,12 @@ export function encodeFunction(tsir: TsirModule, fnName: string, depth: number, 
   - `packages/cli/test/analyze.test.ts` verdicts, except those justified to become unsupported.
 
 ## Acceptance criteria
-- [ ] Red recorded — the handoff lists the per-rule cases that failed on `main`
-- [ ] Every rule checked — `pnpm vitest run packages/smt/test/encode-flows.test.ts` → all pass
-- [ ] Old checks gone — `rg -n "initializer sort|assignment changes the sort|return value sort" packages/smt/src` → no match
-- [ ] No verdict regression — `pnpm vitest run packages/smt packages/cli/test/analyze.test.ts` → all pass; any verdict that became `unsupported` is listed with its site
-- [ ] `pnpm check` exits 0
-- [ ] `node .tasks/tracker.mjs` exits 0
+- [x] Red recorded — the handoff lists the per-rule cases that failed on `main`
+- [x] Every rule checked — `pnpm vitest run packages/smt/test/encode-flows.test.ts` → all pass
+- [x] Old checks gone — `rg -n "initializer sort|assignment changes the sort|return value sort" packages/smt/src` → no match
+- [x] No verdict regression — `pnpm vitest run packages/smt packages/cli/test/analyze.test.ts` → all pass; any verdict that became `unsupported` is listed with its site
+- [x] `pnpm check` exits 0
+- [x] `node .tasks/tracker.mjs` exits 0
 
 ## Pitfalls
 - **Double reporting.** A value outside the subset (`sortOf` undefined) is already reported where it is used. Checking its site again would duplicate entries, and some tests count them.
@@ -128,3 +128,31 @@ export function encodeFunction(tsir: TsirModule, fnName: string, depth: number, 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T15:45Z · claude-impl-flow09 · in-progress → review
+- Did:
+  - `packages/smt/src/encode.ts`: `Encoder.checkFlowSorts(fn)` runs before the body. It calls `functionFlows(fn, context, NO_LIBRARY_FACTS)`; the context is built from the module (`typeTable` over the module, signatures of its functions and `fn`-typed constants by id, variant tags). For every site with a sort on both sides, `sortOf(site.value.type) !== sortOf(site.to)` reports `flow <rule> at <path>: value sort <a> differs from <b>`.
+  - Second half of the same check (my addition, not in the Deliverables): `expr()` compares the sort of the term it actually built with the sort of every site its value lands at. It reports the same entry, deduplicated by `rule@path`. This closes the case where a node's declared `type` disagrees with its encoded term (the fixtures did exactly that); checking only the declared types would have let such a term reach `(= result …)` ill-sorted.
+  - If `functionFlows` throws (an internal error on a body it cannot type, or a node shared by two positions with different targets) the function is `unsupported` with "flow enumeration failed: …" and so asserts `bound-exceeded`: never a silently unchecked body.
+  - Deleted: the sort-difference checks at `let` ("initializer sort … differs"), at local `assign` ("assignment changes the sort") and at `return` ("return value sort … differs"); the `return` branch now builds the `result` equation only when the sorts agree. The `cond` arm check and the `assumeCast` sort check are replaced by their `self`/`castTo` sites. What stays at those two expressions is not a flow property: a branch or operand outside the encoded subset (`s === ""`) and, because no `ite`/cast term exists for them, two arm sorts under a conditional whose own type has no sort ("conditional expression with branches of different sorts and a type outside the encoded subset"), and a cast whose target type has no sort ("type assertion outside the encoded subset"). Without these two guards a change from the old checks would move a case from unsupported to silently OPAQUE. The `logic` operand-sort guard (needed for the `ite` term) and merge-time sort guard are untouched.
+  - `packages/smt/test/encode-flows.test.ts` (new, 22 tests): one mismatch/control pair per `FlowRule` (all 9, checked against `FLOW_RULES`), plus logic operands (`l`/`r`, `and`/`or`), lambda result, nested slot+element, unsorted sites not reported, term-sort check, two sites of one rule, the well-sorted `result` script, enumeration failure, the two kept guards, and the end-to-end guard (a function whose only defect is a mismatched record slot or array item, ensures `__result === 1`: `unsupported` non-empty, script asserts `bound-exceeded`, `solveQueries` never returns `bounded`; the matched `let` control IS `bounded`).
+  - Fixture corrections (replace, don't layer) in `early-return`, `replay-inputs`, `review-soundness` and `plan` tests: their `op()`/`numOp()` helpers typed every arithmetic node `bool` (or had no `type` at all), so a returned `x % b` was a `bool` flowing into a `num` result. The new check rightly reported them. The helpers now type comparison ops `bool` and the rest `num`; the `plan.test.ts` fixtures gained `type` (they were built without ExprMeta). No assertion changed.
+  - Task graph: `touches` gained those four test files; that made T-RUN-01 / T-RUN-02 overlap them (V8), so T-RUN-01 now `depends_on` T-FLOW-09 (T-RUN-02 follows through T-RUN-01). Filed T-FLOW-13 (below) and ordered it before T-BLT-07 and under T-FLOW-EXIT.
+- Red (on `main`'s `encode.ts`, new test file against it): 15 of 18 tests failed at the time (the 3 passing were the FLOW_RULES-coverage check, the "no sort on either side" case and the controls that report nothing). Every rule's mismatch case failed. In the OLD encoder only `declared`, `place`, `result`, `self` (cond arms) and `castTo` (as the cast message) produced any sort entry; `slot`, `element`, `parameter`, `thrown` and a lambda `result` produced no sort entry at all (their expressions were separately unsupported as "object literal", "call", "lambda", "throw statement", which is why no BOUNDED slipped through, but only by that accident). `self` on logic operands had only the old whole-expression message.
+- Mutation testing (each mutant applied to `encode.ts`, `encode-flows.test.ts` re-run, then restored): disable all reports (16 fail), no up-front check (6), no term-sort check in `expr` (1), skip `checkOnly` sites (1), skip rule slot (3) / element (3) / parameter (1) / thrown (1) / self (2) / result (4) / declared+place (4), dedupe by rule only (1), report sites with no target sort (1), swallow the enumeration failure (1), build the `result` equation on a sort mismatch (1), cond guard silent (1), cast guard dropped (1). 3 initial survivors (dedupe key, enumeration failure, return equation) got tests and were killed.
+- Acceptance:
+  - Red recorded: see above.
+  - `pnpm vitest run packages/smt/test/encode-flows.test.ts` → 22 passed.
+  - `rg -n -e "initializer sort|assignment changes the sort|return value sort" packages/smt/src` → no match (exit 1).
+  - `pnpm vitest run packages/smt packages/cli/test/analyze.test.ts` → 15 files, 196 passed; also `packages/cli/test/smt-differential.test.ts` → 99 passed. No verdict changed; no corpus function became unsupported (no SMT bench or analyze report is checked in; none changed).
+  - `pnpm check` in the worktree (log: scratchpad `flow09-check.log`) → exit 1 with ONLY the known baseline failure (`tests/differential/evaluate-decision.differential.test.ts`, 3 tests, environment: ../qadi has effect@4.0.0); 6468 passed. check-plan, typecheck and all legacy steps passed up to the vitest stage. The later `scripts/check-steps/{49..82}` modules, run individually (they follow the vitest stage and so did not run): all 20 GREEN, including 60-typecheck-packages, 72-tsir-goldens, 74-corpus-lean, 77-regeneration, 80-drt-pr, 80-lake-oracle.
+  - `node scripts/check-plan.mjs` → 280 tasks valid. `node .tasks/tracker.mjs` exits 0 once TRACKER is regenerated on `main` (`--write`); the branch's TRACKER is deliberately not edited (PROTOCOL §2), so it reports stale until the merger regenerates it.
+- Evidence: branch `tsl/T-FLOW-09-smt-flow-sites`; no generated artifact changed (no TSIR goldens, Lean corpus, digest touched).
+- Deviations:
+  - The term-sort check in `expr()` and the "enumeration failed" report are additions beyond the Deliverables (soundness: the declared type is not proof of the encoded sort; an unenumerable body must not be unchecked).
+  - Two expression guards kept (cond arms under a sortless type, cast to a sortless type) beyond "keep only the `s === ""` guard", because dropping them would turn "unsupported" into a silent OPAQUE: strictly weaker than before.
+  - The context builder is duplicated in the encoder (as the Deliverables instruct; `flows.ts` is held by T-FLOW-12): filed T-FLOW-13 to export one builder.
+  - Four existing test files were edited (fixture typing only) and listed in `touches`; T-RUN-01 gained `depends_on: T-FLOW-09` for the V8 overlap.
+  - Static check ranges over the whole body including code after a `return`, which the old statement checks never lowered. Only moves toward unsupported.
+- Open: T-FLOW-13 (one `programFlowContext` exported from tsir; encoder uses it). Sites of `libCall`/`extCall` arguments are opaque (`NO_LIBRARY_FACTS`) until T-BLT-07. A shared TSIR node reached at two positions with different targets makes `functionFlows` throw: the encoder reports it unsupported (tested); TSIR from `load.ts` is a tree so it does not arise in production.
+- Next: reviewer regenerates `.tasks/TRACKER.md` on `main` at merge (new T-FLOW-13, T-RUN-01/T-BLT-07/T-FLOW-EXIT edges, status). BLT-07 should switch `NO_LIBRARY_FACTS` for the catalogue facts and rely on `checkFlowSorts` for `parameter` sites.

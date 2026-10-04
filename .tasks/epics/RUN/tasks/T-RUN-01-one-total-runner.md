@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: critical-path
-depends_on: [T-BUG-01, T-VAL-04, T-OUT-01, T-P4-07, T-PS-17]
+depends_on: [T-BUG-01, T-VAL-04, T-OUT-01, T-P4-07, T-PS-17, T-FLOW-09]
 human_gate: null
 touches:
   - "packages/drt/test/run.test.ts"
