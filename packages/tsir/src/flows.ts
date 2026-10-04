@@ -279,7 +279,7 @@ const EXPR_EXPR_FIELDS: ReadonlySet<string> = new Set(["obj", "arr", "index", "a
 
 /** What a child field holds. A field this function does not know THROWS (never defaults to "expr"): a new
  * container field must be placed here, and the per-field sweep in `flows.test.ts` fails until it is. */
-function shapeOf(table: RoleTable, field: string, value: unknown): Shape {
+function containerShapeOf(table: RoleTable, field: string, value: unknown): Shape {
   const unknown = (): never => internal(`flow enumeration does not know the container shape of ${table}.${field}`)
   const array = Array.isArray(value)
   switch (table) {
@@ -403,7 +403,7 @@ class Enumeration {
       const rules = flowRules(role)
       const pend = (index: number | undefined): readonly Pending[] =>
         this.emitting ? rules.flatMap((rule) => this.pending(rule, table, kind, field, entry, ctx, owner, index, facts)) : []
-      switch (shapeOf(table, field, value)) {
+      switch (containerShapeOf(table, field, value)) {
         case "expr":
           this.value(value as TsirExpr, at, ctx, pend(undefined))
           break
