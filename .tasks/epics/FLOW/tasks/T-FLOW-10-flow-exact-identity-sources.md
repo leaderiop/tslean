@@ -3,7 +3,7 @@ id: T-FLOW-10
 title: "flowExact follows identity sources; the as-cast stop is a named rule"
 phase: FLOW
 lane: front
-status: in-progress
+status: review
 owner: claude-impl-flow10
 claimed_at: 2026-10-04T14:29:36Z
 size: S
@@ -109,3 +109,11 @@ No new interface. `analyzeExactness`'s results are byte-identical.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T16:40Z · claude-impl-flow10 · in-progress → review
+- Did: `packages/front/src/ownership/exact.ts`: `flowExact`'s `cond`/`logic` cases are gone; one step before the kind switch asks `identitySources(expr, { acrossRetyping: false })` and the value is exact iff every leaf is `flowExact` at the same target (otherwise the kind switch runs on `expr`). The as-cast stop is a commented, named rule (the cast is returned as the leaf and refused). New `followsOperandCall` keeps a value out of the identity walk when a pass-through position reaches a `libCall`/`extCall` that returns an operand. `exactLocalsOf` has no own pass-through recursion (it calls `flowExact`), so nothing moved there. `packages/front/test/ownership-exact.test.ts`: three new tests in the T-P3-14 describe: "an as-cast literal is not exact at the cast type" (also under cond/logic/nested cast), the cond/logic exact-choice test (or/and/nullish; test of a cond is not a source), and the returns-operand exclusion test. Nothing deleted, all other tests unchanged.
+- Acceptance: `rg -n 'case "cond":|case "logic":' packages/front/src/ownership/exact.ts` → no match; `pnpm vitest run packages/front/test/ownership-exact.test.ts -t "an as-cast literal is not exact at the cast type"` → 1 passed; whole file → 515 passed (+ value-sources.test.ts: 590 passed together); `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → 48 goldens byte-identical (no regeneration needed: goldens, Lean corpus and digest unchanged); census `scripts/tsl-census.mjs` qadi.json cmp vs a clean main worktree → identical (qadi.json restored); `pnpm check` → only failure tests/differential/evaluate-decision.differential.test.ts (3 tests, known baseline, ../qadi effect@4.0.0), 201 files / 6794 tests passed; since it aborts the chain, every scripts/check-steps module 49..82 was run individually → all 20 exit 0 (log in scratchpad); `node .tasks/tracker.mjs` → validates, reports only "TRACKER.md is stale" because the claim/status flips are regenerated on main at merge (TRACKER is edited only on main).
+- Evidence: commit 8626d43b (plus this handoff commit). Mutation tests (each reverted): (M1) `acrossRetyping: true` → the named as-cast test and the exclusion test fail; (M2) drop the `followsOperandCall` guard → the `Object.assign(literal, x)` test fails (without it `Object.assign({a:1}, x)` would be judged exact: unsound); (M3) `every` → `some` → the cond/logic test and the named test fail; (M4) dropping a retyped check inside `followsOperandCall` survives and is equivalent (a cast leaf is refused either way), so that clause was removed.
+- Deviations: (1) `identitySources` follows returns-operand mutators and `valueOf` (`retyped: false`), which `flowExact` never did. Exactness keeps them out (the in-place mutation changes the operand's key set: `Object.assign(lit, x)`), by `followsOperandCall`, commented and tested. No acceptance change, so no Node witness needed. A sound precision gain for non-mutating `valueOf`, or `xs.sort()` on an exact array, was not taken. (2) A conditional or logical expression whose own type is primitive now has no identity sources (`valueShape` is empty for primitives), so in shallow mode it is a refused leaf where the old code recursed into its arms; strictly more conservative, only for primitive-typed values that never flow as records, and the census, goldens and fixture sweep are identical.
+- Open: none filed (no new work found). Optional: a sound `valueOf`/non-mutating-operand precision rule could be a later T-BLT-02 row property.
+- Next: T-BLT-02 edits `exact.ts` next (D-10 §7): `flowExact` is now small and local; `followsOperandCall` can read the catalogue row's `result` relation once `resultRelation` in value-sources.ts does.
