@@ -3,7 +3,7 @@ id: T-PIPE-08
 title: "Pin the two verify-pipeline mutation survivors: absolute paths are made relative, and a failing second corpus build fails the step"
 phase: PIPE
 lane: evidence
-status: review
+status: done
 owner: impl-T-PIPE-08
 claimed_at: 2026-10-04T21:01Z
 size: S
@@ -120,3 +120,10 @@ No change. The tests call `runVerifyPipeline(target, { toolchain })` and read `V
 - Deviations: (1) the relative-path group uses a hand-built `VerifyTarget` over `corpusTarget`'s shape (fixed front steps, listed directories) instead of a real `projectTarget`, because a nested `REPO/.ws` workspace cannot be made inside the real repository; the real `projectTarget` list is pinned separately by a test. Accepted. (2) the tracker check at `review` is stale on the branch by rule. Accepted.
 - Open: none. No defect found in `verify.ts`.
 - Next: reviewer: re-run the mutations M1-M9 (script idea: replace one line in `pipeline/verify.ts`, run the file, `git checkout` it).
+
+### 2026-10-04T23:25Z · reviewer-T-PIPE-08 · review → done
+- Verdict: APPROVED. Diff touches only `packages/cli/test/pipeline.test.ts` and this task file; no source change. Assertions are exact strings (`toEqual` on messages and details), not `contains`; the only negative `not.toContain(`${d}/`)` checks are backed by exact remainders.
+- Commands: `pnpm vitest run packages/cli/test/pipeline.test.ts` exit 0 (58 passed); with `TSL_LAKE=/nonexistent` exit 0 (58); `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs` 0; `node .tasks/tracker.mjs` exit 1 stale on branch (expected, regenerated at merge). Rebased onto main 64164190; `pnpm check` once on the rebased tree: exit 0, exactly the 3 known `evaluate-decision.differential` failures (3 failed | 6882 passed), all other steps ok, load ~25 at start. Baseline-only: yes.
+- Mutations (independent, applied to `pipeline/verify.ts`, reverted each time): M1-M9 all KILLED. Own extra: X1 detail not relativized, X2 only first path listed, X3 introspection cwd = first build's cwd, X4 second build run in first cwd, X5 strip `dir` without slash, X6 each build given all targets: all KILLED. Run 15 killed, 0 survivors (a first X3 attempt used an invalid expression and was redone).
+- `projectTarget` directory list pinned by the test "projectTarget lists the workspace, the project and the repository to strip" (`[workspace, p, REPO]`, verified).
+- Findings: none blocking.
