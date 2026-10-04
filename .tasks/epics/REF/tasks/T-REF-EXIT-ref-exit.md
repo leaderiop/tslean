@@ -3,9 +3,9 @@ id: T-REF-EXIT
 title: "Close REF: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: REF
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-refexit
+claimed_at: 2026-10-04T05:21Z
 size: S
 priority: normal
 depends_on: [T-REF-01]
