@@ -72,7 +72,7 @@
         "diagnostics": [],
         "lines": [
           "TSL_AUDIT {\"decl\":\"ScratchProofs.false_claim\",\"detail\":\"while replaying declaration 'ScratchProofs.false_claim': | (kernel) declaration type mismatch, 'ScratchProofs.false_claim' has type | True | but it is expected to have type | False\",\"kind\":\"replay\",\"module\":\"ScratchProofs\"}",
-          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"ScratchProofs\",\"TsLean\",\"TsLean.Array\",\"TsLean.Fixpoint\",\"TsLean.Lib.Effect\",\"TsLean.List\",\"TsLean.Logic\",\"TsLean.Loop\",\"TsLean.Map\",\"TsLean.Math\",\"TsLean.Num\",\"TsLean.Object\",\"TsLean.Oracle\",\"TsLean.Result\",\"TsLean.Set\",\"TsLean.Spec\",\"TsLean.String\",\"TsLean.Value\",\"TsLeanCorpus.Apps.NumberGuardErasure\",\"TsLeanCorpus.External\",\"TsLeanCorpus.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":3194,\"skipped\":41}"
+          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"ScratchProofs\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
         ]
       }
     }

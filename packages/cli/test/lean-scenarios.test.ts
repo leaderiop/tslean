@@ -177,6 +177,18 @@ describe("normalizeRun", () => {
     expect(normalizeRun(once, { dir, repo })).toEqual(once)
   })
 
+  it("keeps only the scenario's own modules in the audit summary: a new repository module changes nothing, a missing own module does", () => {
+    const summary = (names: readonly string[]) => run({ lines: [`TSL_AUDIT_SUMMARY ${JSON.stringify({ declarations: 5, moduleNames: names, modules: names.length, replayMs: 3, replayed: 4, skipped: 1 })}`] })
+    const own = (f: string): boolean => f === "ScratchProofs.lean"
+    const norm = (names: readonly string[]) => normalizeRun(summary(names), { dir, repo, ownFile: own })
+    const base = norm(["ScratchProofs", "TsLean", "TsLean.Num"])
+    expect(norm(["ScratchProofs", "TsLean", "TsLean.NewModule", "TsLean.Num", "TsLeanCorpus.New"])).toEqual(base)
+    expect(base.lines[0]).toContain('"moduleNames":["ScratchProofs"]')
+    expect(norm(["TsLean", "TsLean.Num"])).not.toEqual(base)
+    // Without a notion of ownership the line is only counter-normalized.
+    expect(normalizeRun(summary(["TsLean"]), { dir, repo }).lines[0]).toContain('"moduleNames":["TsLean"]')
+  })
+
   it("drops the warnings of files the scenario does not own, never an error", () => {
     const n = normalizeRun(run({ diagnostics: [diag("lean/TsLean/Fixpoint.lean", 89, "deprecated", "warning"), diag("lean/TsLean/Fixpoint.lean", 90, "broken", "error"), diag("Own.lean", 1, "w", "warning"), diag("<audit>/KernelAudit.lean", 1, "i", "info")] }), {
       dir,

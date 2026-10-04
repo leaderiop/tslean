@@ -71,7 +71,7 @@
         "exit": 0,
         "diagnostics": [],
         "lines": [
-          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"ScratchProofs\",\"TsLean\",\"TsLean.Array\",\"TsLean.Fixpoint\",\"TsLean.Lib.Effect\",\"TsLean.List\",\"TsLean.Logic\",\"TsLean.Loop\",\"TsLean.Map\",\"TsLean.Math\",\"TsLean.Num\",\"TsLean.Object\",\"TsLean.Oracle\",\"TsLean.Result\",\"TsLean.Set\",\"TsLean.Spec\",\"TsLean.String\",\"TsLean.Value\",\"TsLeanCorpus.Apps.NumberGuardErasure\",\"TsLeanCorpus.External\",\"TsLeanCorpus.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":3193,\"skipped\":41}"
+          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"ScratchProofs\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
         ]
       }
     }

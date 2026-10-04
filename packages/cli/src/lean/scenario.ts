@@ -214,7 +214,7 @@ function spellings(path: string): string[] {
   return [...forms].filter((p) => p !== "").sort((a, b) => b.length - a.length)
 }
 
-/** `dir` / `repo` (and their symlink-resolved spellings) → `.` / `{{repo}}`, the toolchain's directory → `{{sysroot}}`, and the counters of the environment's size (`replayMs`, `declarations`, `modules`, `checked`) → 0, in `text`: they change whenever any module of the repository does, not when the answer does. */
+/** `dir` / `repo` (and their symlink-resolved spellings) → `.` / `{{repo}}`, the toolchain's directory → `{{sysroot}}`, and the counters of the environment's size (`replayMs`, `declarations`, `modules`, `checked`, `replayed`, `skipped`) → 0, in `text`: they change whenever any module of the repository does, not when the answer does. */
 export function normalizeText(text: string, options: { readonly dir: string; readonly repo: string }): string {
   let out = text
   // The longer of the two first: the scenario directory may sit inside the repository.
@@ -222,12 +222,29 @@ export function normalizeText(text: string, options: { readonly dir: string; rea
   targets.sort((a, b) => b[0].length - a[0].length)
   for (const [from, to] of targets) out = out.split(`${from}/`).join(to === SCENARIO_DIR ? "./" : `${to}/`).split(from).join(to)
   // The toolchain's own directory (`~/.elan/toolchains/leanprover--lean4---v4.34.0`) is the machine's, not the answer's.
-  return out.replace(/[^\s'"]*\/toolchains\/[\w.-]+/g, "{{sysroot}}").replace(/"(replayMs|declarations|modules|checked)":\d+/g, '"$1":0')
+  return out.replace(/[^\s'"]*\/toolchains\/[\w.-]+/g, "{{sysroot}}").replace(/"(replayMs|declarations|modules|checked|replayed|skipped)":\d+/g, '"$1":0')
 }
 
 /** Lake's progress (`✔ [3/7] Built X`, `✖ [4/7] Building Y`, `⚠ …`, `trace: …`) and its summary line. The job counts and the set of jobs
  * depend on the cache, not on the answer. */
 const NOISE = /^(?:[✔✖⚠] \[\d+\/\d+\] |trace: |Build completed successfully)/u
+
+/** The kernel audit's `TSL_AUDIT_SUMMARY` line lists every module outside the toolchain the library imports, the repository's
+ * (`TsLean.*`, `TsLeanCorpus.*`) included: a new repository module would change every recording. Keep the modules the scenario
+ * owns (their `<A/B>.lean` exists in the workspace); a missing scenario module still differs. Without \`own\`, unchanged. */
+function ownModulesOnly(line: string, own: ((file: string) => boolean) | undefined): string {
+  const marker = "TSL_AUDIT_SUMMARY "
+  const at = line.indexOf(marker)
+  if (own === undefined || at < 0) return line
+  try {
+    const summary = JSON.parse(line.slice(at + marker.length)) as Record<string, unknown>
+    if (!Array.isArray(summary.moduleNames)) return line
+    const kept = summary.moduleNames.filter((m): m is string => typeof m === "string" && own(`${m.split(".").join("/")}.lean`))
+    return `${line.slice(0, at + marker.length)}${JSON.stringify({ ...summary, moduleNames: kept })}`
+  } catch {
+    return line
+  }
+}
 
 const compareDiagnostics = (a: LeanDiagnostic, b: LeanDiagnostic): number =>
   a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || a.column - b.column || (a.severity < b.severity ? -1 : a.severity > b.severity ? 1 : a.message < b.message ? -1 : a.message > b.message ? 1 : 0)
@@ -244,6 +261,6 @@ export function normalizeRun(run: LeanRun, options: { readonly dir: string; read
   const kept = run.diagnostics.filter((d) => own === undefined || d.severity === "error" || d.file.startsWith("<") || !d.file.endsWith(".lean") || own(d.file))
   const diagnostics = kept.map((d) => ({ ...d, file: normalizeText(d.file, options), message: normalizeText(d.message, options) }))
   if (options.sortDiagnostics !== false) diagnostics.sort(compareDiagnostics)
-  const lines = run.lines.filter((l) => !NOISE.test(l)).map((l) => normalizeText(l, options))
+  const lines = run.lines.filter((l) => !NOISE.test(l)).map((l) => normalizeText(ownModulesOnly(l, own), options))
   return { exit: run.exit, diagnostics, lines }
 }
