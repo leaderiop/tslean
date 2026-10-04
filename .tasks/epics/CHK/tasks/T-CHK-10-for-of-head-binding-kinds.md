@@ -3,9 +3,9 @@ id: T-CHK-10
 title: "Decode the binding kind of a `for…of` head: `var` is TSL-E231, a mutable `let` head is modelled or refused"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-chk10
+claimed_at: 2026-10-04T07:16:51Z
 size: S
 priority: critical-path
 depends_on: [T-CHK-09]
@@ -14,10 +14,13 @@ touches:
   - "packages/front/src/lower/stmt.ts"
   - "packages/front/test/for-of-head.test.ts"
   - "packages/front/test/fixtures/for-of-head/**"
+  - "packages/front/src/diagnostics.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-191
 decision: [D-09]
 findings: [C09.8]
 fulfils: []
