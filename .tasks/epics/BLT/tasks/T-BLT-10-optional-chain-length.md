@@ -3,7 +3,7 @@ id: T-BLT-10
 title: "Lower `.length` under an optional chain through the built-in length rows"
 phase: BLT
 lane: translate
-status: review
+status: done
 owner: impl-T-BLT-10
 claimed_at: 2026-10-04T20:04Z
 size: S
@@ -172,3 +172,12 @@ No interface change. `emitExpr`'s `field` case keeps its signature; only the emi
 - Tree: not computed. Baseline-only: not run (full `pnpm check` is the reviewer's final run).
 - Regenerated artifacts: unchanged. Flakes: none.
 - Open: none. Next: reviewer's final run.
+
+### 2026-10-05T00:40Z · rev-T-BLT-10 · review → done
+- Did: round-2 review of 6f252f6b (on main 3fc3fe6f). Findings 1 to 4 closed: `lazyIdx(none, 3)` = `some (.ok none)` with `lazyIdx(some, 3)` and the plain `eagerIdx` controls required NOT `.ok`; rows for `o?.s[i]`, `o?.p.q`, `o?.p?.q`, `o?.m.size`, `o?.st.size`; audit sentence corrected; extCall-narrowing note recorded; message now names `a?.f(…)`. The `lean: "error"` row kind emits a guard that is `false` on `.ok` (so it fails if Lean elaborates and runs it), Node values are computed fresh from the imported fixture, and the eager mutant (M8) is killed, so the `none` row cannot pass vacuously.
+- Acceptance (reviewer, exit codes captured):
+  - `vitest run optional-length.test.ts` exit 0, 3 passed
+  - `pnpm typecheck:packages` 0; `check-front-hygiene` 0; `check-plan` 0; `gen-corpus-lean --check` 0; `gen-tsir-goldens --check` 0; `tracker.mjs` exit 1 only for stale TRACKER (regenerated at merge) plus the pre-existing T-PIPE-04/T-P2-58 warning
+  - `pnpm check` exit 0 (8m13s), exactly 3 KNOWN-FAILURE test lines (evaluate-decision differential), all steps passed
+- Probes: 12 mutants re-run independently, 12 killed, 0 survivors (M8 eager index, M11 bind to map, M12 string to array index fn now killed). Round 1: qadi.json cmp identical and whole-qadi-core translation byte-identical to clean main.
+- Baseline-only: yes. Flakes: none (load average 25 to 31). Deviations: none. Open: T-BLT-12/13/14/15 already filed.
