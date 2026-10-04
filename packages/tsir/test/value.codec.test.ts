@@ -286,7 +286,13 @@ describe("encodeAt never throws", () => {
       return [0, -0][Symbol.iterator]() as SetIterator<unknown>
     }
   }
+  class DupMap extends Map<unknown, unknown> {
+    override [Symbol.iterator](): MapIterator<[unknown, unknown]> {
+      return [[0, 1], [-0, 2]][Symbol.iterator]() as MapIterator<[unknown, unknown]>
+    }
+  }
   const cases: readonly (readonly [string, unknown, TsirType, string, RegExp])[] = [
+    ["a duplicate map key after SameValueZero", new DupMap(), mapOf(num, num), "$[1].key", /duplicate map key/],
     ["a bigint", 1n, { k: "bigint" }, "$", /bigint/],
     ["a bigint inside a field", { n: 1n }, ref("t:m#BadField"), "$", /bigint/],
     ["a function", () => 1, { k: "fn", params: [], result: num, throws: null }, "$", /function/],
@@ -435,5 +441,85 @@ describe("inhabits (ported from drt encodingInhabits, T-P4-10/11)", () => {
     expect(codec.inhabits(i(6), lit(5))).not.toBeNull()
     expect(codec.inhabits(i("9007199254740993"), lit(2 ** 53))).not.toBeNull()
     expect(codec.inhabits({ k: "negZero" }, lit(1))).not.toBeNull()
+  })
+})
+
+// --- review of T-VAL-03: order, variants, tuple length, fractional literals, `outside` ------------------
+
+describe("entry order is part of the encoding", () => {
+  it("a 3-entry Map and a 3-element Set keep insertion order through encode and decode", () => {
+    const m = new Map([["c", 3], ["a", 1], ["b", 2]])
+    const wire = codec.encode(m, mapOf(str, num))
+    expect(wire).toEqual({ k: "map", entries: [[s("c"), i(3)], [s("a"), i(1)], [s("b"), i(2)]] })
+    expect([...(codec.decode(wire, mapOf(str, num)) as Map<string, number>)]).toEqual([["c", 3], ["a", 1], ["b", 2]])
+    const st = new Set([3, 1, 2])
+    const sw = codec.encode(st, setOf(num))
+    expect(sw).toEqual({ k: "set", values: [i(3), i(1), i(2)] })
+    expect([...(codec.decode(sw, setOf(num)) as Set<number>)]).toEqual([3, 1, 2])
+  })
+})
+
+describe("union variants with different record shapes", () => {
+  it("the second variant is encoded and decoded through its own record, not the first", () => {
+    const b = { kind: "b" }
+    expect(codec.encode(b, U)).toEqual({ k: "variant", tag: "b", value: recV(["kind", s("b")]) })
+    expect(codec.decode({ k: "variant", tag: "b", value: recV(["kind", s("b")], ["y", s("q")]) }, U)).toStrictEqual({ kind: "b", y: "q" })
+    // VA requires x: a `b` value must not be checked against it, and vice versa.
+    expect(codec.inhabits({ k: "variant", tag: "b", value: recV(["kind", s("b")], ["x", i(1)]) }, U)).toMatch(/no field x is declared/)
+    expect(codec.inhabits({ k: "variant", tag: "a", value: recV(["kind", s("a")]) }, U)).toMatch(/missing required field x/)
+    expect(codec.encodeAt({ kind: "b", x: 1 }, U)).toEqual({ ok: true, value: { k: "variant", tag: "b", value: recV(["kind", s("b")]) } })
+    expect(codec.encodeAt({ kind: "a", y: "q" }, U).ok).toBe(false)
+  })
+})
+
+describe("tuple length and fractional literals in inhabits", () => {
+  const t2 = tup(num, num)
+  it("a tuple needs exactly its length", () => {
+    expect(codec.inhabits(arrV(i(1), i(2)), t2)).toBeNull()
+    expect(codec.inhabits(arrV(i(1)), t2)).toMatch(/tuple of 2, got 1/)
+    expect(codec.inhabits(arrV(i(1), i(2), i(3)), t2)).toMatch(/tuple of 2, got 3/)
+    expect(codec.inhabits(i(1), t2)).toMatch(/tuple of 2/)
+    expect(codec.inhabits(arrV(), tup())).toBeNull()
+    expect(codec.inhabits(arrV(i(1)), tup())).not.toBeNull()
+  })
+
+  it("a fractional literal admits fractions only", () => {
+    for (const v of [i(0), i(1), { k: "negZero" }, { k: "nan" }, { k: "posInf" }, { k: "negInf" }, s("0.5"), { k: "bool", value: true }] as TslValue[]) {
+      expect(codec.inhabits(v, lit(0.5)), v.k).not.toBeNull()
+    }
+    expect(codec.inhabits(frac("9.75"), lit(0.5))).toBeNull()
+    expect(codec.inhabits(frac("0.5"), lit(1))).not.toBeNull() // an integral literal never admits a fraction
+  })
+})
+
+describe("outside: the oracle's second answer (two fractions cannot be told apart)", () => {
+  const OUT = "outside: nonIntegral"
+  const two = { k: "set", values: [frac("0.5"), frac("0.25")] } as const
+  it("is reported exactly for two frac keys, while inhabits stays null (drt :403)", () => {
+    expect(codec.inhabits(two, setOf(num))).toBeNull()
+    expect(codec.outside(two, setOf(num))).toBe(OUT)
+    expect(codec.outside({ k: "map", entries: [[frac("0.5"), i(1)], [frac("1.5"), i(2)]] }, mapOf(num, num))).toBe(OUT)
+    expect(codec.outside({ k: "set", values: [frac("0.5"), i(1)] }, setOf(num))).toBeNull()
+    expect(codec.outside({ k: "set", values: [frac("0.5")] }, setOf(num))).toBeNull()
+    expect(codec.outside({ k: "set", values: [i(1), i(2)] }, setOf(num))).toBeNull()
+    expect(codec.outside(i(1), num)).toBeNull()
+  })
+
+  it("is found under wrappers, records and envelopes", () => {
+    const nested = recV(["b", i(1)], ["a", s("x")])
+    expect(codec.outside(nested, R)).toBeNull()
+    expect(codec.outside(arrV(two, { k: "set", values: [] }), arr(setOf(num)))).toBe(OUT)
+    expect(codec.outside({ k: "shared", slots: [], root: two }, setOf(num))).toBe(OUT)
+    expect(codec.outside({ k: "variant", tag: "a", value: recV(["kind", s("a")], ["x", i(1)]) }, U)).toBeNull()
+  })
+
+  it("follows Lean's loop order: an earlier duplicate or inadmissible key is malformed, not outside", () => {
+    expect(codec.outside({ k: "set", values: [i(1), i(1), frac("0.5"), frac("0.25")] }, setOf(num))).toBeNull()
+    expect(codec.inhabits({ k: "set", values: [i(1), i(1), frac("0.5"), frac("0.25")] }, setOf(num))).toMatch(/distinct keys/)
+    expect(codec.outside({ k: "set", values: [s("zz"), frac("0.5"), frac("0.25")] }, setOf(num))).toBeNull()
+    // The pair is reached while key 0 is still being compared, before key 1 (a string) is checked for admission.
+    const mixed: TslValue = { k: "set", values: [frac("0.5"), s("a"), frac("0.25")] }
+    expect(codec.outside(mixed, setOf(num))).toBe(OUT)
+    expect(codec.inhabits(mixed, setOf(num))).toMatch(/key of kind num/)
   })
 })

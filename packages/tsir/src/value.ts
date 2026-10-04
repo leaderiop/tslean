@@ -530,6 +530,11 @@ export interface ValueCodec {
   decode(v: TslValue, ty: TsirType): unknown
   /** Exactly the Lean decoders' acceptance: `null` = inhabits, else the first mismatch (with its path). */
   inhabits(v: TslValue, ty: TsirType): string | null
+  /** The second channel of the Lean decoders: `"outside: nonIntegral"` when decoding `v` at `ty` reaches
+   * `checkDistinct`'s `.outside` answer (two `frac` keys in one map/set, which the model cannot tell apart)
+   * before any malformed encoding; otherwise `null`. Such a `v` still has `inhabits(v, ty) === null`
+   * (the oracle declines to answer; it is not an ill-typed sample). */
+  outside(v: TslValue, ty: TsirType): string | null
 }
 
 /** The refusal texts. They are byte-equal to the translator oracle's `Refused`
@@ -610,7 +615,7 @@ const EMPTY_TYPES: ReadonlySet<TsirType> = new Set()
 
 type DeclOutcome = { readonly refused: string } | { readonly ok: true }
 interface DeclDep { readonly id: string; readonly wrap: (why: string) => string }
-interface Mismatch { readonly path: string; readonly reason: string }
+interface Mismatch { readonly path: string; readonly reason: string; readonly outside?: true }
 
 export function valueCodec(types: TypeTable): ValueCodec {
   const formMemo = new WeakMap<object, FormOutcome>()
@@ -1005,12 +1010,25 @@ export function valueCodec(types: TypeTable): ValueCodec {
     return null
   }
 
+  /** Detect mode (`outside`): stop at the first `.outside` of `checkDistinct`; otherwise it is ignored. */
+  let detectOutside = false
+
+  /** `checkDistinct` (Oracle.lean), in its loop order. */
   const checkKeys = (keys: readonly TslValue[], kf: KeyForm, path: string): Mismatch | null => {
     for (let i = 0; i < keys.length; i += 1) {
-      if (!keyAdmits(kf, keys[i]!)) return mm(`${path}[${i}]`, `a key of kind ${kf.k}, got ${show(keys[i]!)}`)
+      const k = keys[i]!
+      if (!keyAdmits(kf, k)) return mm(`${path}[${i}]`, `a key of kind ${kf.k}, got ${show(k)}`)
+      for (let j = i + 1; j < keys.length; j += 1) {
+        const other = keys[j]!
+        if (k.k === "frac" && other.k === "frac") {
+          if (detectOutside) return { path: `${path}[${j}]`, reason: "outside: nonIntegral", outside: true }
+          continue
+        }
+        const id = keyIdentity(k)
+        if (id !== undefined && id === keyIdentity(other)) return mm(`${path}[${j}]`, "distinct keys (SameValueZero), got a key twice")
+      }
     }
-    const dup = duplicateKey(keys)
-    return dup === undefined ? null : mm(`${path}[${dup}]`, "distinct keys (SameValueZero), got a key twice")
+    return null
   }
 
   const check = (v: TslValue, ty: TsirType, path: string, opts: ReadonlySet<TsirType>): Mismatch | null => {
@@ -1185,6 +1203,15 @@ export function valueCodec(types: TypeTable): ValueCodec {
     inhabits(v, ty) {
       const out = checked(v, ty)
       return "path" in out ? `${out.path}: ${out.reason}` : null
+    },
+    outside(v, ty) {
+      detectOutside = true
+      try {
+        const out = checked(v, ty)
+        return "path" in out && out.outside === true ? "outside: nonIntegral" : null
+      } finally {
+        detectOutside = false
+      }
     },
   }
 }

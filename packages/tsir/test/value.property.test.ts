@@ -149,7 +149,7 @@ const spec: fc.Arbitrary<Spec> = fc.letrec<{ s: Spec }>((tie) => {
       fc.tuple(keySpec, tie("s")).map(([k, v]): Spec => ({ t: "map", k, v })),
       keySpec.map((k): Spec => ({ t: "set", k })),
       fc.array(field, { maxLength: 3 }).map((fields): Spec => ({ t: "rec", fields })),
-      fc.array(fc.array(field, { maxLength: 2 }), { minLength: 1, maxLength: 3 }).map((variants): Spec => ({ t: "uni", variants })),
+      fc.array(fc.array(field, { maxLength: 2 }), { minLength: 2, maxLength: 3 }).map((variants): Spec => ({ t: "uni", variants })),
       fc.tuple(fc.integer({ min: 0, max: 3 }), tie("s")).map(([n, s]): Spec => ({ t: "alias", n, s })),
     ),
   }
@@ -300,6 +300,14 @@ const valueFor = (ty: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, depth:
   }
 }
 
+/** Map/Set as order-sensitive entry arrays (vitest's `toStrictEqual` on Map/Set ignores order). */
+const ordered = (x: unknown): unknown =>
+  x instanceof Map ? { map: [...x].map(([k, v]) => [ordered(k), ordered(v)]) }
+    : x instanceof Set ? { set: [...x].map(ordered) }
+    : Array.isArray(x) ? x.map(ordered)
+    : typeof x === "object" && x !== null ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ordered(v)]))
+    : x
+
 const typedValue: fc.Arbitrary<{ readonly ty: TsirType; readonly decls: Map<string, TsirTypeDecl>; readonly x: unknown }> =
   spec.chain((sp) => {
     const b: Built = { decls: new Map(), n: 0 }
@@ -316,10 +324,12 @@ describe("P3: the typed codec round-trips every inhabitant", () => {
         const wire = codec.encode(x, ty)
         expect(codec.inhabits(wire, ty)).toBeNull()
         expect(codec.decode(wire, ty)).toStrictEqual(x)
+        expect(ordered(codec.decode(wire, ty))).toStrictEqual(ordered(x)) // Map/Set entry order too
         // ... and through the actual JSON text, lone surrogates and sentinel spellings included.
         const reread = fromJson(JSON.parse(JSON.stringify(toJson(wire))))
         expect(codec.inhabits(reread, ty)).toBeNull()
         expect(codec.decode(reread, ty)).toStrictEqual(x)
+        expect(ordered(codec.decode(reread, ty))).toStrictEqual(ordered(x))
         expect(codec.encodeAt(x, ty)).toEqual({ ok: true, value: wire })
       }),
       { numRuns: P3_RUNS },
