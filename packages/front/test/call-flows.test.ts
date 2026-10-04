@@ -136,12 +136,10 @@ describe("libraryCallFlowRefusal (T-P3-15)", () => {
       })
     })
 
-    it("a panic on the assignability of a constituent keeps it a candidate (the call is still refused)", async () => {
+    it("a panic on the assignability of a constituent fails loudly (a wrongly kept candidate would lose the refusal)", async () => {
       await callFlowsFixture(({ ctx, callOf }) => {
-        // Only `Len`'s assignability panics: `string` is not assignable, so it stays out; were the
-        // panic read as "not assignable" the walk would fall back to every constituent and accept.
         panicking(ctx, "isTypeAssignableTo", (_source, target) => ctx.adapter.typeText(target as never) === "Len")
-        expect(libraryCallFlowRefusal(ctx, callOf("unionParam"), "Array.of")?.code).toBe("TSL-E305")
+        expect(() => libraryCallFlowRefusal(ctx, callOf("unionParam"), "Array.of")).toThrow(/checker panicked/)
       })
     })
 

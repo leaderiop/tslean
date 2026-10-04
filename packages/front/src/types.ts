@@ -611,7 +611,7 @@ function literalParts(ctx: TypeMapContext, parts: readonly CheckerType[]): reado
 
 /** The type arguments of a reference type: the adapter's panic-contained query. */
 export function typeArgumentsOf(ctx: TypeMapContext, type: CheckerType): readonly CheckerType[] | undefined {
-  return ctx.adapter.typeArguments(type)
+  return certain(() => ctx.adapter.typeArguments(type))
 }
 
 const isMapKey = (t: TsirType): boolean =>
@@ -813,7 +813,7 @@ function mapAliasTargetNode(
       }
     }
     const symbol = exprName === undefined ? undefined : ctx.adapter.symbolAt(exprName)
-    const resolved = symbol === undefined ? undefined : ctx.adapter.typeOfSymbol(symbol)
+    const resolved = symbol === undefined ? undefined : certain(() => ctx.adapter.typeOfSymbol(symbol))
     if (resolved === undefined) return undefined
     return mapType(ctx, resolved, at, depth, nameHint)
   }
@@ -1159,7 +1159,7 @@ function mapDiscriminatedUnion(
       const tagSymbol = props.find((p) => ctx.adapter.symbolName(p) === tagField)
       let tagValue: string | undefined
       if (tagSymbol !== undefined) {
-        const tagType = ctx.adapter.typeOfSymbol(tagSymbol)
+        const tagType = certain(() => ctx.adapter.typeOfSymbol(tagSymbol))
         const literal = tagType === undefined ? undefined : literalValue(ctx, tagType)
         tagValue = typeof literal === "string" ? literal : undefined
       }
@@ -1203,7 +1203,7 @@ function mapDiscriminatedUnion(
       const checkerProps = certain(() => ctx.adapter.properties(member))
       const checkerTagSymbol = checkerProps.find((p) => ctx.adapter.symbolName(p) === tagField)
       if (checkerTagSymbol !== undefined) {
-        const tagType = ctx.adapter.typeOfSymbol(checkerTagSymbol)
+        const tagType = certain(() => ctx.adapter.typeOfSymbol(checkerTagSymbol))
         const tagValue = tagType === undefined ? undefined : literalValue(ctx, tagType)
         if (typeof tagValue === "string") memberTag = tagValue
       }
@@ -1235,7 +1235,7 @@ function mapDiscriminatedUnion(
             memberFailure = inexactNameRefusal(ctx, at, `union ${name}: `)
             break
           }
-          const propType = ctx.adapter.typeOfSymbol(prop)
+          const propType = certain(() => ctx.adapter.typeOfSymbol(prop))
           if (propType === undefined) {
             usable = false
             break
@@ -1288,7 +1288,7 @@ function mapDiscriminatedUnion(
   const inexactTag = members.some((m) => certain(() => ctx.adapter.properties(m)).some((p) => {
     const tagName = ctx.adapter.symbolName(p)
     if (tagName !== "_tag" && tagName !== "kind" && tagName !== "type") return false
-    const t = ctx.adapter.typeOfSymbol(p)
+    const t = certain(() => ctx.adapter.typeOfSymbol(p))
     return t !== undefined && inexactStringLiteral(ctx, t)
   }))
   return typeDiagnostic(
@@ -1316,7 +1316,7 @@ function mapIntersection(
     for (const prop of certain(() => ctx.adapter.properties(member))) {
       const fieldName = exactPropertyName(ctx.adapter, ctx, prop)
       if (fieldName === undefined) return inexactNameRefusal(ctx, at, "")
-      const propType = ctx.adapter.typeOfSymbol(prop)
+      const propType = certain(() => ctx.adapter.typeOfSymbol(prop))
       if (propType === undefined) {
         return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${fieldName}`)
       }
@@ -1357,7 +1357,7 @@ function mapTuple(
   }
   // The adapter decodes the element kinds (required, optional, rest, variadic).
   // Fixed tuples stay refused until T-CHK-06 audits the translator for them.
-  const kinds = ctx.adapter.tupleElements(type)
+  const kinds = certain(() => ctx.adapter.tupleElements(type))
   if (kinds !== undefined) {
     return typeDiagnostic(
       ctx,
@@ -1526,7 +1526,7 @@ function mapObject(
       }
       const fieldName = exactPropertyName(ctx.adapter, ctx, prop)
       if (fieldName === undefined) return inexactNameRefusal(ctx, at, "")
-      const propType = ctx.adapter.typeOfSymbol(prop)
+      const propType = certain(() => ctx.adapter.typeOfSymbol(prop))
       if (propType === undefined) {
         return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${fieldName}`)
       }
@@ -1659,7 +1659,7 @@ function mapSignature(
   const shape = ctx.adapter.signatureShape(signature)
   const parameterTypes: TsirType[] = []
   for (const parameter of certain(() => shape.parameters)) {
-    const type = ctx.adapter.typeOfSymbol(parameter)
+    const type = certain(() => ctx.adapter.typeOfSymbol(parameter))
     if (type === undefined) {
       return typeDiagnostic(ctx, "TSL-E116", at, `no type found for parameter ${ctx.adapter.symbolName(parameter)}`)
     }
@@ -1667,7 +1667,7 @@ function mapSignature(
     if (isDiagnostic(mapped)) return mapped
     parameterTypes.push(mapped)
   }
-  const returnType = shape.returnType
+  const returnType = certain(() => shape.returnType)
   if (returnType === undefined) {
     return typeDiagnostic(ctx, "TSL-E116", at, "signature without a return type")
   }
@@ -1855,7 +1855,7 @@ export function collectTypeDecls(
         failure = inexactNameRefusal(ctx, entry.declaration, `${label} ${entry.name} is refused: `)
         break
       }
-      const propType = ctx.adapter.typeOfSymbol(prop)
+      const propType = certain(() => ctx.adapter.typeOfSymbol(prop))
       const mapped =
         propType === undefined
           ? typeDiagnostic(ctx, "TSL-E116", entry.declaration, `no type found for property ${fieldName}`)

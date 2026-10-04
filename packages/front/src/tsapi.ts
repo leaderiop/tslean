@@ -248,6 +248,9 @@ export function certain<A>(query: () => A): A {
 
 const has = (flags: number, bit: number): boolean => (flags & bit) !== 0
 
+/** An object type that is a type reference (`Array<T>`, a tuple, a generic instantiation): the only handles `getTypeArguments` answers. */
+const isReference = (type: Type): boolean => has(view(type).flags, TypeFlags.Object) && has(view(type).objectFlags ?? 0, ObjectFlags.Reference)
+
 /** A fact set whose `tuple`/`array` members cost a native round trip: they are
  * decided when first asked for (or when the set is enumerated), not on every
  * `typeFacts` call. */
@@ -447,14 +450,15 @@ export function checkerAdapter(checker: Checker): CheckerAdapter {
     properties: (type) => contain(() => checker.getPropertiesOfType(type), []),
     typeArguments: (type) => {
       // Reference-only: a non-reference handle panics the native checker, so the
-      // object flag gates the call and any residual panic is a miss.
-      if (!has(view(type).flags, TypeFlags.Object)) return undefined
+      // reference flag gates the call (a documented miss, never a panic). A panic on a
+      // genuine reference is a contained one: callers that need the answer use `certain`.
+      if (!isReference(type)) return undefined
       const args = contain<readonly (Type | undefined)[] | undefined>(() => checker.getTypeArguments(type as never), undefined)
       if (args === undefined || args.some((a) => a === undefined)) return undefined
       return args as readonly Type[]
     },
     tupleElements: (type) => {
-      if (!has(view(type).flags, TypeFlags.Object)) return undefined
+      if (!isReference(type)) return undefined
       if (!contain(() => checker.isTupleType(type), false)) return undefined
       const args = contain<readonly (Type | undefined)[] | undefined>(() => checker.getTypeArguments(type as never), undefined)
       if (args === undefined || args.some((a) => a === undefined)) return undefined

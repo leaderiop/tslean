@@ -55,9 +55,10 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     expect(base.outcomes.arrayOf).toBe("refused:TSL-E305")
     expect(base.outcomes.fromCallback).toBe("refused:TSL-E305")
     expect(base.outcomes.replaceCallback).toBe("refused:TSL-E305")
+    for (const name of ["fill", "mapSet", "fromString", "mapFromMap", "values", "unionParam"]) expect(base.outcomes[name], name).toBe("refused:TSL-E305")
   })
 
-  it.each(["getSymbolAtLocation", "getShorthandAssignmentValueSymbol", "getPropertiesOfType", "getSignaturesOfType", "getTypeAtLocation", "getParameterType", "getResolvedSignature", "getContextualType", "getIndexInfosOfType"])(
+  it.each(["getSymbolAtLocation", "getShorthandAssignmentValueSymbol", "getPropertiesOfType", "getSignaturesOfType", "getTypeAtLocation", "getParameterType", "getResolvedSignature", "getContextualType", "getIndexInfosOfType", "getTypeArguments", "getTypeOfSymbol", "isTypeAssignableTo", "getReturnTypeOfSignature"])(
     "%s",
     async (method) => {
       const base = await run(undefined, -1)

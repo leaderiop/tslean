@@ -49,8 +49,8 @@ function flowInto(ctx: LowerContext, scratch: DetachedMapper, arg: CheckerType, 
   }
   if (ctx.adapter.typeFacts(param).has("union")) {
     const parts = certain(() => ctx.adapter.unionParts(param))
-    // A checker panic (`undefined`) counts the constituent as a candidate.
-    const candidates = parts.filter((part) => ctx.adapter.isAssignable(arg, part) !== false)
+    // A panic is loud: a candidate wrongly kept would lose the refusal (any candidate without a flow ends the walk).
+    const candidates = parts.filter((part) => certain(() => ctx.adapter.isAssignable(arg, part)) !== false)
     let first: { readonly to: TsirType; readonly path: string; readonly kind: string } | undefined
     for (const part of candidates.length > 0 ? candidates : parts) {
       const found = flowInto(ctx, scratch, arg, argMapped, part, at, depth + 1)
@@ -61,7 +61,7 @@ function flowInto(ctx: LowerContext, scratch: DetachedMapper, arg: CheckerType, 
   }
   const name = ctx.adapter.referenceName(param)
   if (name !== undefined && ELEMENT_CONTAINERS.has(name)) {
-    const element = ctx.adapter.typeArguments(param)?.[0]
+    const element = certain(() => ctx.adapter.typeArguments(param))?.[0]
     const elements = suppliedElements(argMapped, declarations(ctx.types))
     if (element === undefined || elements === undefined) return undefined
     for (const e of elements) {
@@ -122,7 +122,7 @@ function elementFlow(ctx: LowerContext, scratch: DetachedMapper, supplied: TsirT
     const found = nonRecordFlow(supplied, into, declarations(ctx.types))
     return found === undefined ? undefined : { to: into, ...found }
   }
-  const parts = ctx.adapter.typeFacts(element).has("tuple") ? ctx.adapter.typeArguments(element) : undefined
+  const parts = ctx.adapter.typeFacts(element).has("tuple") ? certain(() => ctx.adapter.typeArguments(element)) : undefined
   const items = supplied.k === "tuple" ? supplied.elems : supplied.k === "array" && parts !== undefined ? parts.map(() => supplied.elem) : undefined
   if (parts === undefined || items === undefined) return undefined
   for (let i = 0; i < Math.min(parts.length, items.length); i++) {

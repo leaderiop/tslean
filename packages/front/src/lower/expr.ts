@@ -279,7 +279,7 @@ function unresolvedDetail(ctx: LowerContext, node: Node, shorthand: Node | undef
 function declaredTypeOf(ctx: LowerContext, node: Node): TsirType | undefined {
   const symbol = ctx.adapter.symbolAt(node)
   if (symbol === undefined) return undefined
-  const declared = ctx.adapter.typeOfSymbol(symbol)
+  const declared = certain(() => ctx.adapter.typeOfSymbol(symbol))
   if (declared === undefined) return undefined
   const mapped = mapType(ctx.types, declared, node, 0) as TsirType | Diagnostic
   return isTypeDiagnostic(mapped) ? undefined : mapped

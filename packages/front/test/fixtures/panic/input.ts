@@ -23,3 +23,9 @@ export interface Len { readonly length: number }
 export const arrayOf = (xs: ReadonlyArray<number>): ReadonlyArray<Len> => Array.of<Len>(xs)
 export const fromCallback = (xss: ReadonlyArray<ReadonlyArray<number>>): number => Array.from(xss, (l: Len) => ({ ...l })).length
 export const replaceCallback = (s: string): string => s.replace("a", (m: Len) => `${({ ...m }).length}`)
+export const fill = (xs: ReadonlyArray<number>): ReadonlyArray<Len> => [{ length: 1 }].fill(xs)
+export const mapSet = (xs: ReadonlyArray<number>): ReadonlyMap<string, Len> => new Map<string, Len>().set("a", xs)
+export const fromString = (s: string): ReadonlyArray<Len> => Array.from<Len>(s)
+export const mapFromMap = (m: ReadonlyMap<string, ReadonlyArray<number>>): ReadonlyMap<string, Len> => new Map<string, Len>(m)
+export const values = (xs: ReadonlyArray<number>): ReadonlyArray<Len> => Object.values<Len>({ field: xs })
+export const unionParam = (xs: ReadonlyArray<number>): ReadonlyArray<Len | string> => Array.of<Len | string>(xs)
