@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 6 | 53 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 15 | 54 % |
+| [FLOW](epics/FLOW/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 15 | 54 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 16 | 42 % |
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 56 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 12 | 31 % |
 | [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 8 | 50 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 52 | 2 | 0 | 0 | 0 | 0 | 49 | 0 | 103 | 49 % |
+| **all** | 51 | 3 | 0 | 0 | 0 | 0 | 49 | 0 | 103 | 49 % |
 
 Sizes: S = 44, M = 38, L = 21 · remaining effort ≈ 83 agent-days (S = ½, M = 1½, L = 4).
 
@@ -29,7 +29,6 @@ Sizes: S = 44, M = 38, L = 21 · remaining effort ≈ 83 agent-days (S = ½, M =
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-FLOW-05](epics/FLOW/tasks/T-FLOW-05-translator-conversion-point.md) | The translator converts or refuses at every flow site through one conversion point | soundness | L | translate | — |
 | [T-RUN-02](epics/RUN/tasks/T-RUN-02-replay-target-port.md) | smt's ReplayTarget port: smt no longer depends on drt, and the confirmation rules live on the port | soundness | M | smt | — |
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
 | [T-RUN-07](epics/RUN/tasks/T-RUN-07-regenerate-drt-mutation-report.md) | Regenerate the committed DRT mutation report (stale since T-OUT-01) |  | S | drt | — |
@@ -71,16 +70,16 @@ _None._
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
 | B3 | tsl-value/0 does not round-trip strings spelled `"NaN"`, `"+Inf"` or `"-Inf"`: `toJson` w… | T-BUG-03 (`done`) | closed |
 | B4 | The translator matches callees by bare name. A local lambda sharing a module declaration'… | T-BUG-04 (`done`) | closed |
-| C01.1 | Flow positions (where a value of type S meets a declared type T) are enumerated by five h… | T-FLOW-03 (`done`), T-FLOW-04 (`done`), T-FLOW-05 (`todo`), T-FLOW-09 (`done`), T-FLOW-12 (`done`), T-FLOW-13 (`todo`), T-FLOW-14 (`done`) | open |
+| C01.1 | Flow positions (where a value of type S meets a declared type T) are enumerated by five h… | T-FLOW-03 (`done`), T-FLOW-04 (`done`), T-FLOW-05 (`claimed`), T-FLOW-09 (`done`), T-FLOW-12 (`done`), T-FLOW-13 (`todo`), T-FLOW-14 (`done`) | open |
 | C01.2 | `wideningFlows` and `lambdaResults` copy by hand the translator's `resultType`/`thrownTyp… | T-FLOW-03 (`done`), T-FLOW-04 (`done`) | closed |
 | C01.3 | `tsir-walk.ts` makes traversal total, but classifies fields only as `child` or `data`. No… | T-FLOW-01 (`done`), T-FLOW-02 (`done`) | closed |
 | C01.4 | Argument-to-parameter flows are checked in two places depending on the callee: same-progr… | T-FLOW-04 (`done`), T-FLOW-06 (`todo`) | open |
 | C01.5 | The lists are tied together only by `translate/test/widening-flows.test.ts`. It is a cros… | T-FLOW-07 (`todo`) | open |
-| C01.6 | Record flows the translator neither converts nor refuses emit ill-typed Lean: callback ty… | T-FLOW-05 (`todo`), T-FLOW-06 (`todo`) | open |
+| C01.6 | Record flows the translator neither converts nor refuses emit ill-typed Lean: callback ty… | T-FLOW-05 (`claimed`), T-FLOW-06 (`todo`) | open |
 | C01.7 | `call-flows.ts` rebuilds TS assignability one type constructor at a time (`flowInto`, `si… | T-FLOW-11 (`todo`) | open |
 | C01.8 | `libraryCallFlowRefusal` is wired into `lowerCall` by hand at two sites, so a new library… | T-FLOW-08 (`todo`) | open |
 | C01.9 | Suspected, not yet reproduced: `structuralFlows` checks assignment only to a whole local,… | T-FLOW-04 (`done`) | closed |
-| C01.10 | **Miscompile (non-elaboration).** The non-null assertion `x!` lowers to `assumeCast` whos… | T-FLOW-05 (`todo`) | open |
+| C01.10 | **Miscompile (non-elaboration).** The non-null assertion `x!` lowers to `assumeCast` whos… | T-FLOW-05 (`claimed`) | open |
 | C02.1 | "Who references which declaration" is recomputed by six untyped JSON walkers, each with i… | T-REF-01 (`done`) | closed |
 | C02.2 | `moduleDependencies` counts only `call` nodes, so a module read only through a `var` refe… | T-REF-01 (`done`) | closed |
 | C02.3 | Throwers and TSL-E507 refusal reach are closed per module, so a call to another module's … | T-REF-01 (`done`) | closed |
@@ -226,7 +225,7 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | [T-FLOW-02](epics/FLOW/tasks/T-FLOW-02-field-roles.md) | FIELD_ROLES: every field of every TSIR node kind is data, operand or a flow rule, checked by the compiler | `done` | claude-impl-flow02 | M |  | W3 | T-FLOW-01 | D-02, D-10 | C01.3 | — |
 | [T-FLOW-03](epics/FLOW/tasks/T-FLOW-03-program-flows.md) | programFlows: the one enumeration of flow sites and their targets, specified in spec 005 | `done` | claude-impl-flow03 | M |  | W4 | T-FLOW-02, T-SRC-01 | D-02, D-10 | C01.1, C01.2 | — |
 | [T-FLOW-04](epics/FLOW/tasks/T-FLOW-04-exactness-reads-sites.md) | Exactness checks every flow site; the four hand-kept lists are deleted | `done` | claude-impl-flow04 | L | soundness | W6 | T-FLOW-03, T-SRC-02, T-FLOW-12 | D-02, D-10, D-11 | C01.1, C01.2, C01.4, C01.9 | — |
-| [T-FLOW-05](epics/FLOW/tasks/T-FLOW-05-translator-conversion-point.md) | The translator converts or refuses at every flow site through one conversion point | `todo` | — | L | soundness | W10 | T-FLOW-03, T-FLOW-04, T-OUT-01, T-BLT-10, T-BLT-13, T-P2-55 | D-02, D-10, D-11 | C01.1, C01.6, C01.10 | — |
+| [T-FLOW-05](epics/FLOW/tasks/T-FLOW-05-translator-conversion-point.md) | The translator converts or refuses at every flow site through one conversion point | `claimed` | impl-T-FLOW-05 | L | soundness | W10 | T-FLOW-03, T-FLOW-04, T-OUT-01, T-BLT-10, T-BLT-13, T-P2-55 | D-02, D-10, D-11 | C01.1, C01.6, C01.10 | — |
 | [T-FLOW-06](epics/FLOW/tasks/T-FLOW-06-library-flow-facts.md) ★ | Library flow facts from the built-in catalogue: library callbacks are converted and checked on both sides | `todo` | — | M |  | W13 | T-FLOW-04, T-FLOW-05, T-BLT-01, T-BLT-05, T-CHK-06, T-P2-55 | D-02, D-03, D-10, D-11 | C01.4, C01.6 | T-P2-57 |
 | [T-FLOW-07](epics/FLOW/tasks/T-FLOW-07-conversion-point-guard.md) | Replace the black-box widening guard with the conversion-point guard and recorded mutation checks | `todo` | — | S |  | W11 | T-FLOW-04, T-FLOW-05 | D-02, D-10 | C01.5 | — |
 | [T-FLOW-08](epics/FLOW/tasks/T-FLOW-08-lower-opaque-call.md) ★ | lowerOpaqueCall: the one constructor of opaque call nodes always runs the resolved-signature relation | `todo` | — | S |  | W8 | T-CHK-05 | D-02, D-10 | C01.8 | — |

@@ -3,9 +3,9 @@ id: T-FLOW-05
 title: "The translator converts or refuses at every flow site through one conversion point"
 phase: FLOW
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-FLOW-05
+claimed_at: 2026-10-04T22:20Z
 size: L
 priority: critical-path
 depends_on: [T-FLOW-03, T-FLOW-04, T-OUT-01, T-BLT-10, T-BLT-13, T-P2-55]
@@ -26,7 +26,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-196
 decision: [D-02, D-10, D-11]
 findings: [C01.1, C01.6, C01.10]
 fulfils: []
