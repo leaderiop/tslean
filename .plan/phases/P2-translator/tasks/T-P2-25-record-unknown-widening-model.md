@@ -33,6 +33,8 @@ ccr: null
 
 `apps/record-unknown-widening.ts` (`Resource = Readonly<Record<string, unknown>>`, `Stamped { id; attributes: Readonly<Record<string, unknown>> }`, `stamp`, `resourceIdentity`) is refused entirely with TSL-E106 (`fixtures/golden/tsir/manifest.json`); the generated module is empty, so T-P2-11l could port none of its four legacy theorems (`resourceIdentity_id`, `stamp_id`, `stamp_attributes`, `stamp_concrete_id`). Decide and record (ADR note or human gate if it touches the value model) whether an open record over `unknown` maps to a `TslValue`-valued dictionary (e.g. `JsMap`/`TslValue.object`, with `unknown` a `TslValue` and NO type-based facts about it), or stays refused by design with a sharper code than E106; then extract it and port the four theorems over the emitted definitions, or mark the module a permanent refusal in the report and P2 exit.
 
+**Also owned here (found by T-CHK-03's reviewer, PROTOCOL §6.5):** a checker-typed `Record<string, V>` (an interface field or a parameter; the same on `main` before T-CHK-03) is `TSL-E106` "unresolved mapped type", because the instantiated mapped type carries no properties and `mapObject` does not map it; only the alias declaration `type R = Record<string, V>` maps (from syntax, to `{k: "map"}`). Make the checker-typed positions map to the same TSIR `map` for every mappable `V` (not only `unknown`), with a `types.test.ts` case on a field and a parameter (T-CHK-03 pins the current refusals in "Record<string, number> maps through the mapped-type fact"; update that case).
+
 ## Facts to build on
 
 - The legacy theorems are identity/projection facts (`resourceIdentity self = self`, `(stamp id a).id = id`, `(stamp id a).attributes = a`); they are provable by `rfl` once the types exist.

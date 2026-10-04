@@ -3,7 +3,7 @@ id: T-CHK-03
 title: "The type mapper through the adapter, with flags decoded by enum"
 phase: CHK
 lane: front
-status: review
+status: in-progress
 owner: claude-impl-chk03
 claimed_at: 2026-10-04T08:25Z
 size: M
@@ -154,3 +154,19 @@ No new interface. `types.ts`'s exports keep their names. Their handle parameter 
   - `spec/components/008-tsl-diagnostics.md` E115 wording is stale; T-CHK-06 owns it (it touches that file). No spec change here, no CCR.
   - Task touches amended (tsapi.ts, mono.ts, their tests and three fixtures).
 - Open: none new. Next: T-CHK-04/05 can drop their `rawChecker` use; reviewer re-run generators after rebase.
+
+### 2026-10-04T15:20Z · claude-rev-chk03 · review → in-progress (changes requested)
+- Verdict: **changes requested**, one soundness finding (R1) plus test gaps (R2). Everything else passes.
+- Verified (reviewer, worktree of this branch; baseline = clean worktree at claim commit `bfe801c8`, node_modules copied):
+  - `rg -n -e` forms (checker/flag enums/`1 << n`/`0b11`; `as unknown as` views) on `types.ts` -> no match; `try {` only at `withDetachedMapper` (`finally`) and `mapObject` (`finally`); `rg -n -e packages/front/src/types.ts scripts/check-front-hygiene.mjs` -> no match; `node scripts/check-front-hygiene.mjs` -> ok.
+  - `gen-tsir-goldens --check` -> 48 byte-identical; `gen-corpus-lean --check` -> 129 identical; census (`tsl-census.mjs` on baseline then branch, sequential) `cmp` -> **identical**; qadi.json restored.
+  - The six-file vitest set -> 111 passed. `pnpm check` -> only the 3 known baseline failures (evaluate-decision.differential); the implementer's 4 load timeouts did **not** recur here (they pass). `scripts/check-steps` 60/70-79 run individually -> exit 0. `node .tasks/tracker.mjs` is stale at `status: review` (expected; regenerate with `--write` at the final commit).
+  - Mutation checks, all fail as they should: removing each of the seven `rollback` restores (decls, ids, aliases, namedAliases, refusedEnums, expanding, diagnostics) and the `expanding` finally-delete -> `types-detached` fails; removing the fresh/regular twins, and `stringLiteralText` -> `checker-string-fidelity` fails. So the rollback guard asked for by T-CHK-02's reviewer is in place.
+  - Differential probe (~110 types: missing imports, any/unknown/never/object/symbol/unique symbol, numeric/string/const/computed/mixed/empty/declare enums and enum members, template literal and intrinsic string mapping types, `this`, generics, conditional, circular aliases, tuples of every kind, Record/Partial/Pick/Omit, index signatures, lone surrogate) mapped on baseline and branch: **identical** except (a) tuple messages (expected: "tuple types are admitted by T-CHK-06 (members: ...)"), (b) `[...T]` (generic variadic-only): TSL-E111 on baseline -> TSL-E115 now (refusal to refusal; the same class as the Rest-only delta, `8 & 0b11 == 0`; please list it in the handoff), (c) **R1 below**.
+  - Record observation (item 5) confirmed on the baseline: a checker-typed `Record<string, number>` (interface field or parameter) is TSL-E106 "unresolved mapped type" on `bfe801c8` too; only the alias declaration maps. The task text asks for "today's TSIR", so it does not require the map. Ownership: no named task owned it (T-P2-25 covers `Record<string, unknown>` in one golden); the reviewer amended T-P2-25's Goal to own checker-typed `Record<string, V>` positions (see that file).
+  - Item 6: T-CHK-06 owns spec 008 (it touches it, Instruction 7) and replaces the undecodable fallback; once it admits fixed tuples, E115's "rest/optional members only" wording is accurate again, so the interim wording needs no separate task.
+- Findings (checklist for the implementer):
+  - [ ] **R1 (soundness, silent acceptance of a type that was refused):** `type Intr = intrinsic` (also `type I2<S extends string> = intrinsic`, parameters and returns typed by them) was TSL-E100 on baseline and now maps to `{"k":"ref","decl":"...#Record"}`, an empty record. Cause: `decodeTypeFacts` emits `any`/`error` only for `intrinsicName` `"any"`/`"error"`, but the old test was the whole `Any` bit; a type carrying the `Any` bit with another intrinsic name (`intrinsic`, `unresolved`) has no fact, falls through every branch of `mapType` and lands in `mapObject`, which maps a property-less type to an empty record. Fix in `tsapi.ts`: every `Any`-bit type gets `any` or `error` (the `Any` bit with an unknown intrinsic name is `error`), keeping `mapType`'s `any || error` refusal (or an explicit last-resort refusal). Probe that proved it: `export type Intr = intrinsic` in a fixture, mapped on baseline (E100) and branch (ref Record).
+  - [ ] **R2 (tests):** the fact-based flag semantics are unpinned. Mutations that survive the six-file suite: dropping `|| facts.has("error")`, and dropping either `!facts.has("union")` or `!facts.has("literal")` from the enum guard. Add: a missing-import parameter type and `intrinsic` -> TSL-E100 (`types.test.ts` + fixture), a union enum and an enum member -> not TSL-E114 as a bare enum (the existing refs/E114 on `Num.A` etc.), and a `tsapi.test.ts` case that an `Any`-bit type with a non-`any` intrinsic name decodes to `error`. Confirm each new case fails when the corresponding line is mutated.
+  - [ ] **R3 (handoff):** list the `[...T]` E111 -> E115 delta next to the Rest-only one.
+- Next: implementer fixes R1-R3, re-runs generators/census/`pnpm check`, sets `status: review`; reviewer re-verifies, rebases onto main and merges.
