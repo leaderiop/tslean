@@ -3,11 +3,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { expect } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { emitTypeDecls } from "../../src/emit.ts"
-import { emitFunctions } from "../../src/funs.ts"
-import { namespacePrefix } from "../../src/layout.ts"
-import { collectShapes, renderShapesFile } from "../../src/shapes.ts"
-import { scopeNames } from "../../src/lean-names.ts"
+import { translate } from "../../src/translation.ts"
 
 /** Shared harness of the tests that type-check emitted Lean with the real
  * compiler and `#guard`-evaluate it (the pattern of `recursive.test.ts`). */
@@ -31,16 +27,19 @@ export async function lean(text: string): Promise<{ readonly status: number | nu
   }
 }
 
-/** The emitted types and functions of one module, namespace-wrapped. */
+/** The emitted Lean of one module (a program of its own, `translate()`): its namespace blocks, without the
+ * import header (`HEADER` supplies it). */
 export function moduleText(m: TsirModule): string[] {
-  const decls = new Map(m.types.map((d) => [d.id as string, d]))
-  let counter = 0
-  const ctx = { fresh: (b: string) => `${b}_${++counter}`, decls, modulePath: m.path, fnSigs: new Map(m.functions.map((f) => [f.name, { params: f.params.map((p) => p.type), result: f.result }])) }
-  const prefix = namespacePrefix(m.path)
-  return [`namespace ${prefix}`, ...emitTypeDecls(m, decls), ...emitFunctions(m, ctx), `end ${prefix}`]
+  const translation = translate([m])
+  if (translation.projectRefusals.length > 0) throw new Error(`moduleText: ${translation.projectRefusals.map((r) => r.message).join("; ")}`)
+  const lines = translation.files[translation.modules.get(m.path)!.file]!.split("\n")
+  return lines.slice(lines.findIndex((l) => l.startsWith("namespace "))).filter((l, i, all) => i < all.length - 1 || l !== "")
 }
 
 const EXTERNALS = readFileSync(join(REPO, "lean/TsLeanCorpus/External.lean"), "utf8").split("\n").filter((l) => !l.startsWith("import ")).join("\n")
 
-export const HEADER = (modules: readonly TsirModule[]): string =>
-  `import TsLean\nimport TsLean.Value\nopen TsLean\n${renderShapesFile(collectShapes(modules, scopeNames({})), scopeNames({})).split("\n").filter((l) => !l.startsWith("import ")).join("\n")}\n${EXTERNALS}`
+export const HEADER = (modules: readonly TsirModule[]): string => {
+  const translation = translate(modules)
+  const shapes = translation.files[`${translation.root}/Shapes.lean`] ?? ""
+  return `import TsLean\nimport TsLean.Value\nopen TsLean\n${shapes.split("\n").filter((l) => !l.startsWith("import ")).join("\n")}\n${EXTERNALS}`
+}
