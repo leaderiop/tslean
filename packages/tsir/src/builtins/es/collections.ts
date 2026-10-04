@@ -1,16 +1,55 @@
 import { registerArea } from "../catalogue.ts"
-import type { RowSeed } from "../catalogue.ts"
+import type { BuiltinFacts, RowSeed } from "../catalogue.ts"
+import { classified, GROUP_BY_CALLBACK, THROWS_ALWAYS } from "./members.ts"
+
+/** `getOrInsert(key, value)` stores both arguments (TC39 proposal-upsert). Map's twin is ported in
+ * `catalogue.ts`'s `VALUE_ARGS`; WeakMap's was missing (a stored key and value with no flow). */
+const GET_OR_INSERT = { valueArgs: [{ arg: 0, rest: false, into: "key" }, { arg: 1, rest: false, into: "value" }] } as const satisfies Partial<BuiltinFacts>
+/** `getOrInsertComputed(key, callbackfn)` stores `key`, then `callbackfn(key)`'s result as the value
+ * and returns it: the key flows into the callback's only parameter and the callback's result is the
+ * call's result. (The "stored as the entry's value" edge has no `FlowTarget` for a callback result;
+ * the writer retains its arguments, so the callback is retained conservatively.) */
+const GET_OR_INSERT_COMPUTED = {
+  valueArgs: [{ arg: 0, rest: false, into: "key" }],
+  callbacks: [{ arg: 1, params: ["key"], result: "result" }],
+} as const satisfies Partial<BuiltinFacts>
 
 const rows: RowSeed[] = [
   { owner: "Set", member: "has", placement: "instance", facts: {}, forms: ["Set.has"], spec: "ECMA-262 §24.2.3.7" },
   { owner: "ReadonlySet", member: "has", placement: "instance", facts: {}, forms: ["Set.has"], spec: "ECMA-262 §24.2.3.7" },
+  // The row-level `throws` is the old `THROWING_READS`' (`MapConstructor` / `SetConstructor` `new`: a
+  // non-iterable argument is a TypeError). A `libCall` is judged by its selected FORM (`libCallThrows`),
+  // and the modelled forms (`new Map()`, `new Set()`, `new Set(array)`) cannot throw.
   // Today's constructor behaviour: the no-argument form (`new Map()`); the copy
   // and entries-iterable forms are declared in the `FormId` union (T-BLT-08's
   // scope) but have no `CallForm` yet.
-  { owner: "Map", member: "constructor", placement: "constructor", facts: {}, forms: ["Map.new"], spec: "ECMA-262 §24.1.1.1" },
+  { owner: "Map", member: "constructor", placement: "constructor", facts: THROWS_ALWAYS, forms: ["Map.new"], spec: "ECMA-262 §24.1.1.1" },
   // `new Set()` (no argument) and `new Set(xs)` (an array argument); the copy
   // form (`new Set(anotherSet)`) is T-BLT-08's scope.
-  { owner: "Set", member: "constructor", placement: "constructor", facts: {}, forms: ["Set.new", "Set.new:array"], spec: "ECMA-262 §24.2.1.1" },
+  { owner: "Set", member: "constructor", placement: "constructor", facts: THROWS_ALWAYS, forms: ["Set.new", "Set.new:array"], spec: "ECMA-262 §24.2.1.1" },
 ]
 
-registerArea(rows)
+// Every other member the pinned lib declares on Map/ReadonlyMap/MapConstructor,
+// Set/ReadonlySet/SetConstructor, WeakMap and WeakSet (and their constructors).
+// `getOrInsert` / `getOrInsertComputed`: TC39 proposal-upsert.
+registerArea(
+  classified(rows, [
+    { owner: "Map", placement: "instance", spec: "ECMA-262 §24.1.3 Properties of the Map Prototype Object", names: "clear delete entries forEach get has keys set size values" },
+    { owner: "Map", placement: "instance", spec: "TC39 proposal-upsert (Map.prototype.getOrInsert)", names: "getOrInsert" },
+    { owner: "Map", placement: "instance", spec: "TC39 proposal-upsert (Map.prototype.getOrInsertComputed)", names: "getOrInsertComputed", facts: GET_OR_INSERT_COMPUTED },
+    { owner: "Map", placement: "static", spec: "ECMA-262 §24.1.2 Properties of the Map Constructor", names: "groupBy", facts: GROUP_BY_CALLBACK },
+    {
+      owner: "Set",
+      placement: "instance",
+      spec: "ECMA-262 §24.2.4 Properties of the Set Prototype Object",
+      names: "add clear delete difference entries forEach has intersection isDisjointFrom isSubsetOf isSupersetOf keys size symmetricDifference union values",
+    },
+    { owner: "WeakMap", placement: "instance", spec: "ECMA-262 §24.3.3 Properties of the WeakMap Prototype Object", names: "delete get has set" },
+    { owner: "WeakMap", placement: "instance", spec: "TC39 proposal-upsert (WeakMap.prototype.getOrInsert)", names: "getOrInsert", facts: GET_OR_INSERT },
+    { owner: "WeakMap", placement: "instance", spec: "TC39 proposal-upsert (WeakMap.prototype.getOrInsertComputed)", names: "getOrInsertComputed", facts: GET_OR_INSERT_COMPUTED },
+    { owner: "WeakMap", placement: "constructor", spec: "ECMA-262 §24.3.1 The WeakMap Constructor", names: "constructor" },
+    { owner: "WeakSet", placement: "instance", spec: "ECMA-262 §24.4.3.1 WeakSet.prototype.add", names: "add", facts: { valueArgs: [{ arg: 0, rest: false, into: "element" }] } },
+    { owner: "WeakSet", placement: "instance", spec: "ECMA-262 §24.4.3 Properties of the WeakSet Prototype Object", names: "delete has" },
+    { owner: "WeakSet", placement: "constructor", spec: "ECMA-262 §24.4.1 The WeakSet Constructor", names: "constructor" },
+  ]),
+)

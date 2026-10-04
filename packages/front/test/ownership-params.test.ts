@@ -1,12 +1,9 @@
-import { readdirSync, readFileSync } from "node:fs"
-import { createRequire } from "node:module"
-import path from "node:path"
-import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { DeclId, TsirProgram } from "@ts-lean/tsir"
 import type { TsirExpr, TsirStmt } from "@ts-lean/tsir"
-import { analyzeParamOwnership, ELEMENT_TO_STRING, THROWING_READS, type ParamOwnershipOptions } from "../src/ownership/params.ts"
-import { externalRetainsArgs } from "../src/ownership/local.ts"
+import { catalogueRows, type BuiltinRow } from "@ts-lean/tsir/builtins"
+import { analyzeParamOwnership, type ParamOwnershipOptions } from "../src/ownership/params.ts"
+import { NON_THROWING } from "./support/lib-members.ts"
 import { libraryRegistry, type LibraryRegistry } from "../src/registry/index.ts"
 import { extractProgram } from "../src/extract.ts"
 import { blockHosts, exprPositions, stmtPositions, syntheticProgram } from "../../tsir/test/support/positions.ts"
@@ -506,30 +503,6 @@ describe("throw-path rule over every mutation site (T-P0-40)", () => {
   })
 })
 
-/** T-P0-41: every member of every non-retaining ES owner in the TypeScript lib
- * is classified: a throw site (`THROWING_READS`), not one (below), or a
- * retaining member (`externalRetainsArgs`: a throw site anyway). A member a new
- * lib version adds fails here until somebody reads its algorithm. */
-const NON_THROWING: Readonly<Record<string, ReadonlySet<string>>> = Object.fromEntries(
-  Object.entries({
-    String: "anchor at big blink bold charAt charCodeAt codePointAt concat endsWith fixed fontcolor fontsize includes indexOf isWellFormed italics lastIndexOf length link padEnd padStart replace slice small split startsWith strike sub substr substring sup toLowerCase toString toUpperCase toWellFormed trim trimEnd trimLeft trimRight trimStart valueOf",
-    StringConstructor: "fromCharCode raw",
-    Number: "valueOf",
-    NumberConstructor: "EPSILON MAX_SAFE_INTEGER MAX_VALUE MIN_SAFE_INTEGER MIN_VALUE NEGATIVE_INFINITY NaN POSITIVE_INFINITY isFinite isInteger isNaN isSafeInteger parseFloat parseInt",
-    Boolean: "valueOf",
-    BigInt: "valueOf",
-    Math: "E LN10 LN2 LOG10E LOG2E PI SQRT1_2 SQRT2 abs acos acosh asin asinh atan atan2 atanh cbrt ceil clz32 cos cosh exp expm1 f16round floor fround hypot imul log log10 log1p log2 max min pow random round sign sin sinh sqrt tan tanh trunc",
-    Array: "at concat entries every filter find findIndex findLast findLastIndex flat flatMap forEach includes indexOf keys lastIndexOf length map slice some toReversed toSpliced values",
-    ReadonlyArray: "at concat entries every filter find findIndex findLast findLastIndex flat flatMap forEach includes indexOf keys lastIndexOf length map slice some toReversed toSpliced values",
-    ArrayConstructor: "isArray of",
-    Map: "entries forEach get has keys size values",
-    ReadonlyMap: "entries forEach get has keys size values",
-    MapConstructor: "groupBy",
-    Set: "entries forEach has keys size values",
-    ReadonlySet: "entries forEach has keys size values",
-  }).map(([owner, members]) => [owner, new Set(members.split(" "))]),
-)
-
 /** T-P0-41: the throw sites of R-ThrowPath are every call that can throw in
  * JavaScript after the first mutation: externals (unless a built-in read that
  * cannot throw on well-typed operands), library models whose registry entry
@@ -564,11 +537,30 @@ describe("throw sites: externals, library models, function values (T-P0-41)", ()
 
   const idOf = (owner: string, member: string): string =>
     /Constructor$|^Math$|^JSON$/.test(owner) ? `x:es/${owner}#${member}` : `x:es/${owner}#prototype.${member}`
-  const throwing = [...THROWING_READS].flatMap(([owner, members]) => [...members].map((member) => [owner, member] as const))
+  // The members the catalogue says throw by themselves: a read (it writes nothing, keeps no argument)
+  // whose throw rule is `always` or `unlessArgs` (`join` / `toString` / `toSorted` are the element
+  // stringification test below). Their classification against the TypeScript lib is
+  // `builtins-lib.test.ts`'s job; here each one must be a throw site after the first mutation. The
+  // analysis still reads the old tables (T-BLT-02 switches it), which spell a static or a constructor
+  // by its `*Constructor` interface (`new` for a constructor) and the namespace objects bare.
+  const NAMESPACE = new Set(["Math", "JSON", "Reflect", "Atomics"])
+  const catalogueId = (row: BuiltinRow): string => {
+    const { owner, member, placement } = row.ref
+    if (placement === "instance") return `x:es/${owner}#prototype.${member}`
+    if (NAMESPACE.has(owner)) return `x:es/${owner}#${member}`
+    return `x:es/${owner}Constructor#${placement === "constructor" ? "new" : member}`
+  }
+  const throwing = catalogueRows()
+    .filter((row) => row.facts.writes === null && !row.facts.retainsArgs && (row.facts.throws.k === "always" || row.facts.throws.k === "unlessArgs"))
+    .map((row) => [row.ref.owner, row.ref.member, catalogueId(row)] as const)
 
-  it.each(throwing)("%s#%s after the first mutation is TSL-E307; before it, accepted", (owner, member) => {
-    expect(codes([store, expr(ext(idOf(owner, member), 50))])).toEqual(["TSL-E307"])
-    expect(codes([expr(ext(idOf(owner, member), 5)), store])).toEqual([])
+  it("the catalogue names the throwing reads of the non-retaining owners", () => {
+    expect(throwing.length).toBeGreaterThan(30)
+  })
+
+  it.each(throwing)("%s#%s after the first mutation is TSL-E307; before it, accepted", (_owner, _member, id) => {
+    expect(codes([store, expr(ext(id, 50))])).toEqual(["TSL-E307"])
+    expect(codes([expr(ext(id, 5)), store])).toEqual([])
   })
 
   it.each(Object.entries(NON_THROWING).flatMap(([owner, members]) => [...members].map((member) => [owner, member] as const)))("control: %s#%s after the first mutation is not a throw site", (owner, member) => {
@@ -642,7 +634,13 @@ describe("throw sites: externals, library models, function values (T-P0-41)", ()
   // on every element, i.e. an object element's own `toString` (a record may carry
   // a throwing function-valued `toString`): a throw site unless every element is
   // primitive. `Array.from` of an array-like `{ length: 2 ** 32 }` is a RangeError.
-  it.each(["Array", "ReadonlyArray"].flatMap((owner) => [...ELEMENT_TO_STRING].map((member) => [owner, member] as const)))(
+  it.each(
+    ["Array", "ReadonlyArray"].flatMap((owner) =>
+      catalogueRows()
+        .filter((row) => row.ref.owner === "Array" && row.ref.placement === "instance" && row.facts.throws.k === "unlessElementsPrimitive")
+        .map((row) => [owner, row.ref.member] as const),
+    ),
+  )(
     "%s#%s stringifies its elements: a throw site unless every element is primitive",
     (owner, member) => {
       const record = { k: "ref", decl: "t:input.ts#R" } as const
@@ -678,40 +676,6 @@ describe("throw sites: externals, library models, function values (T-P0-41)", ()
     }
     for (const name of ["repeatAfterMut", "fnValueAfterMut", "callbackValueAfterMut", "callbackRegion"]) expect(codesOf(name), name).toEqual(["TSL-E307"])
     for (const name of ["extAfterMut", "repeatBeforeMut", "pureReadsAfterMut", "safeCallbackAfterMut"]) expect(codesOf(name), name).toEqual([])
-  })
-})
-
-describe("throw classification vs the TypeScript lib (T-P0-41)", () => {
-  const typescriptRoot = path.dirname(createRequire(import.meta.url).resolve("typescript/package.json"))
-  it("classifies every member of every non-retaining owner", async () => {
-    const { default: getExePath } = (await import(pathToFileURL(path.join(typescriptRoot, "lib/getExePath.js")).href)) as { default: () => string }
-    const libDir = path.dirname(getExePath())
-    const owners = new Map<string, Set<string>>()
-    for (const file of readdirSync(libDir).filter((f) => /^lib\..*\.d\.ts$/.test(f))) {
-      const text = readFileSync(path.join(libDir, file), "utf8")
-      for (const block of text.matchAll(/^(?:declare )?interface ([A-Za-z0-9_$]+)(?:<[^{]*?>)?(?: extends [^{]*)? \{\n([\s\S]*?)^\}/gm)) {
-        for (const member of block[2]!.matchAll(/^    (?:readonly )?(?:\/\*[^*]*\*\/ )?([A-Za-z_$][\w$]*)\??\s*[(<:]/gm)) {
-          const set = owners.get(block[1]!) ?? new Set<string>()
-          set.add(member[1]!)
-          owners.set(block[1]!, set)
-        }
-      }
-    }
-    const classifiedOwners = ["String", "StringConstructor", "Number", "NumberConstructor", "Boolean", "BooleanConstructor", "BigInt", "BigIntConstructor", "Math", "JSON", "Array", "ReadonlyArray", "ArrayConstructor", "Map", "ReadonlyMap", "MapConstructor", "Set", "ReadonlySet", "SetConstructor"]
-    const unclassified: string[] = []
-    for (const owner of classifiedOwners) {
-      const members = owners.get(owner)
-      expect(members, owner).toBeDefined()
-      for (const member of members ?? []) {
-        const id = /Constructor$|^Math$|^JSON$/.test(owner) ? `x:es/${owner}#${member}` : `x:es/${owner}#prototype.${member}`
-        const inThrowing = THROWING_READS.get(owner)?.has(member) === true || ((owner === "Array" || owner === "ReadonlyArray") && ELEMENT_TO_STRING.has(member))
-        const inSafe = NON_THROWING[owner]?.has(member) === true
-        if (inThrowing && inSafe) unclassified.push(`${owner}#${member} (both)`)
-        else if (!inThrowing && !inSafe && !externalRetainsArgs(id)) unclassified.push(`${owner}#${member}`)
-        if (inSafe && externalRetainsArgs(id)) unclassified.push(`${owner}#${member} (retaining but listed non-throwing)`)
-      }
-    }
-    expect(unclassified).toEqual([])
   })
 })
 

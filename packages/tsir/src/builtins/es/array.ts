@@ -1,11 +1,12 @@
 import { registerArea } from "../catalogue.ts"
-import type { RowSeed } from "../catalogue.ts"
+import type { BuiltinFacts, RowSeed } from "../catalogue.ts"
+import { classified, FROM_CALLBACK, REDUCE_CALLBACK, THROWS_ALWAYS } from "./members.ts"
 
-const instance = (owner: "Array" | "ReadonlyArray", member: string, forms: readonly string[], spec: string): RowSeed => ({
+const instance = (owner: "Array" | "ReadonlyArray", member: string, forms: readonly string[], spec: string, facts: Partial<BuiltinFacts> = {}): RowSeed => ({
   owner,
   member,
   placement: "instance",
-  facts: {},
+  facts,
   forms,
   spec,
 })
@@ -18,7 +19,10 @@ for (const owner of ["Array", "ReadonlyArray"] as const) {
     instance(owner, "find", ["Array.find", "Array.find:idx"], "ECMA-262 §23.1.3.10"),
     instance(owner, "some", ["Array.some", "Array.some:idx"], "ECMA-262 §23.1.3.31"),
     instance(owner, "every", ["Array.every", "Array.every:idx"], "ECMA-262 §23.1.3.7"),
-    instance(owner, "reduce", ["Array.reduce", "Array.reduce:idx"], "ECMA-262 §23.1.3.24"),
+    // The fold's callback is argument 0 and its seed argument 1. BLT-01's cross-cutting table put the
+    // callback at argument 1, the seed's position (builtins-lib.test.ts's "no position is both a
+    // callback and a value flow" caught it); this row restates it as `exact.ts#libraryFlows` reads it.
+    instance(owner, "reduce", ["Array.reduce", "Array.reduce:idx"], "ECMA-262 §23.1.3.24", REDUCE_CALLBACK),
     instance(owner, "flat", ["Array.flat"], "ECMA-262 §23.1.3.12"),
     instance(owner, "slice", ["Array.slice"], "ECMA-262 §23.1.3.27"),
     instance(owner, "concat", ["Array.concat"], "ECMA-262 §23.1.3.2"),
@@ -29,4 +33,32 @@ for (const owner of ["Array", "ReadonlyArray"] as const) {
 rows.push(instance("Array", "sort", ["Array.sort:default", "Array.sort:cmp"], "ECMA-262 §23.1.3.30"))
 rows.push({ owner: "Array", member: "isArray", placement: "static", facts: {}, forms: ["Array.isArray"], spec: "ECMA-262 §23.1.2.2" })
 
-registerArea(rows)
+// Every other member the pinned lib declares on `Array` / `ReadonlyArray` /
+// `ArrayConstructor` (the canonical owner `Array` merges the three spellings;
+// `ReadonlyArray` lacks the mutators, as the lib test records per spelling).
+// `Array.of` is a pure factory (the non-retaining classification of its
+// owner holds); `Array.from` / `fromAsync` / the constructor can throw (a `RangeError` for an array-like of length 2 ** 32, an invalid
+// `new Array(n)`), exactly as the old `THROWING_READS` classified `ArrayConstructor`.
+registerArea(
+  classified(rows, [
+    { owner: "Array", placement: "instance", spec: "ECMA-262 §23.1.3.25 Array.prototype.reduceRight", names: "reduceRight", facts: REDUCE_CALLBACK },
+    {
+      owner: "Array",
+      placement: "instance",
+      spec: "ECMA-262 §23.1.3 Properties of the Array Prototype Object",
+      names:
+        "at copyWithin entries fill findIndex findLast findLastIndex flatMap forEach join keys lastIndexOf pop push reverse shift splice toLocaleString toReversed toSorted toSpliced toString unshift values with",
+    },
+    { owner: "Array", placement: "instance", spec: "ECMA-262 §23.1.3 Properties of the Array Prototype Object", names: "length" },
+    { owner: "Array", placement: "static", spec: "ECMA-262 §23.1.2 Properties of the Array Constructor", names: "of" },
+    { owner: "Array", placement: "static", spec: "ECMA-262 §23.1.2.1 Array.from", names: "from", facts: { ...THROWS_ALWAYS, ...FROM_CALLBACK } },
+    {
+      owner: "Array",
+      placement: "static",
+      spec: "TC39 proposal-array-from-async (Array.fromAsync, ES2026): the callback runs after the call returns",
+      names: "fromAsync",
+      facts: { ...THROWS_ALWAYS, ...FROM_CALLBACK, callbacksRunSynchronously: false },
+    },
+    { owner: "Array", placement: "constructor", spec: "ECMA-262 §23.1.1 The Array Constructor", names: "constructor", facts: THROWS_ALWAYS },
+  ]),
+)

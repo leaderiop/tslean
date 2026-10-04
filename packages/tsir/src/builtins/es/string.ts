@@ -1,6 +1,30 @@
 import { registerArea } from "../catalogue.ts"
 import type { RowSeed } from "../catalogue.ts"
+import { classified, THROWS_ALWAYS, VALUE_OF_VIEW } from "./members.ts"
 
 const rows: RowSeed[] = [{ owner: "String", member: "split", placement: "instance", facts: {}, forms: ["String.split"], spec: "ECMA-262 §22.1.3.22" }]
 
-registerArea(rows)
+registerArea(
+  classified(rows, [
+    {
+      owner: "String",
+      placement: "instance",
+      spec: "ECMA-262 §22.1.3 Properties of the String Prototype Object",
+      names:
+        "at charAt charCodeAt codePointAt concat endsWith includes indexOf isWellFormed lastIndexOf localeCompare match matchAll normalize padEnd padStart repeat replace replaceAll search slice split startsWith substring toLocaleLowerCase toLocaleUpperCase toLowerCase toString toUpperCase toWellFormed trim trimEnd trimStart",
+    },
+    { owner: "String", placement: "instance", spec: "ECMA-262 §22.1.3 String.prototype.valueOf", names: "valueOf", facts: VALUE_OF_VIEW },
+    { owner: "String", placement: "instance", spec: "ECMA-262 §22.1.4 Properties of String Instances", names: "length" },
+    {
+      owner: "String",
+      placement: "instance",
+      spec: "ECMA-262 §B.2.2 Additional Properties of the String.prototype Object",
+      names: "anchor big blink bold fixed fontcolor fontsize italics link small strike sub substr sup trimLeft trimRight",
+    },
+    { owner: "String", placement: "static", spec: "ECMA-262 §22.1.2 Properties of the String Constructor", names: "fromCharCode raw" },
+    // `String.fromCodePoint` throws a RangeError for a non-integral or out-of-range code point, and the
+    // constructor can throw (ToString of a Symbol): the old `THROWING_READS` lists both for `StringConstructor`.
+    { owner: "String", placement: "static", spec: "ECMA-262 §22.1.2.2 String.fromCodePoint (RangeError)", names: "fromCodePoint", facts: THROWS_ALWAYS },
+    { owner: "String", placement: "constructor", spec: "ECMA-262 §22.1.1 The String Constructor", names: "constructor", facts: THROWS_ALWAYS },
+  ]),
+)

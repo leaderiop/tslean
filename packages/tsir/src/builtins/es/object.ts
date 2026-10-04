@@ -1,5 +1,6 @@
 import { registerArea } from "../catalogue.ts"
 import type { RowSeed } from "../catalogue.ts"
+import { classified, GROUP_BY_CALLBACK, VALUE_OF_VIEW } from "./members.ts"
 
 // `Object`, `Reflect`, `JSON`, `Function`: no member of these owners has a
 // translator facade row today, so no `FormId` applies to any of them. Every
@@ -7,7 +8,47 @@ import type { RowSeed } from "../catalogue.ts"
 // reads (`Object.keys`/`hasOwn`/…, `Reflect.get`/`has`/…, `JSON.stringify`),
 // the realm-refused operations (`Object.defineProperty`, `Reflect.get`, …),
 // the indirect `Function`/`CallableFunction`/`NewableFunction` invocations —
-// is already ported into `catalogue.ts`'s cross-cutting tables (the single
-// source each fact belongs to, since several of them name BOTH an `Object`
-// static and a `Reflect` function side by side).
-registerArea([] satisfies readonly RowSeed[])
+// is ported into `catalogue.ts`'s cross-cutting tables (the single source each
+// fact belongs to, since several of them name BOTH an `Object` static and a
+// `Reflect` function side by side). Each lib member is nevertheless listed
+// here, so adding one to the lib fails `builtins-lib.test.ts` until classified.
+const rows: RowSeed[] = []
+
+registerArea(
+  classified(rows, [
+    { owner: "Object", placement: "instance", spec: "ECMA-262 §20.1.3 Properties of the Object Prototype Object", names: "constructor hasOwnProperty isPrototypeOf propertyIsEnumerable toLocaleString toString" },
+    { owner: "Object", placement: "instance", spec: "ECMA-262 §20.1.3.7 Object.prototype.valueOf", names: "valueOf", facts: VALUE_OF_VIEW },
+    {
+      owner: "Object",
+      placement: "static",
+      spec: "ECMA-262 §20.1.2 Properties of the Object Constructor",
+      names:
+        "assign create defineProperties defineProperty freeze fromEntries getOwnPropertyDescriptor getOwnPropertyDescriptors getOwnPropertySymbols getPrototypeOf is preventExtensions seal setPrototypeOf",
+    },
+    // The statics that only read their operand (`local.ts#NON_RETAINING_OBJECT_STATICS`) keep nothing, and
+    // ToObject (ECMA-262 §7.1.18) can only throw for `null` / `undefined`, which a well-typed object
+    // operand is not: the old `externalMayThrow` classifies them as non-throwing reads, as does this row.
+    // (`conservativeFacts` carried the non-retaining half only, leaving them `always`.)
+    {
+      owner: "Object",
+      placement: "static",
+      spec: "ECMA-262 §20.1.2 Properties of the Object Constructor (entries, getOwnPropertyNames, hasOwn, isExtensible, isFrozen, isSealed, keys, values)",
+      names: "entries getOwnPropertyNames hasOwn isExtensible isFrozen isSealed keys values",
+      facts: { throws: { k: "never" } },
+    },
+    { owner: "Object", placement: "static", spec: "ECMA-262 §20.1.2.11 Object.groupBy", names: "groupBy", facts: GROUP_BY_CALLBACK },
+    { owner: "Object", placement: "constructor", spec: "ECMA-262 §20.1.1 The Object Constructor", names: "constructor" },
+    {
+      owner: "Reflect",
+      placement: "static",
+      spec: "ECMA-262 §28.1 The Reflect Object",
+      names: "apply construct defineProperty deleteProperty get getOwnPropertyDescriptor getPrototypeOf has isExtensible ownKeys preventExtensions setPrototypeOf",
+    },
+    { owner: "Reflect", placement: "static", spec: "ECMA-262 §28.1.12 Reflect.set (stores the value, index 2)", names: "set", facts: { valueArgs: [{ arg: 2, rest: false, into: "value" }] } },
+    { owner: "JSON", placement: "static", spec: "ECMA-262 §25.5 The JSON Object", names: "parse stringify" },
+    { owner: "Function", placement: "instance", spec: "ECMA-262 §20.2.3 Properties of the Function Prototype Object", names: "apply bind call toString" },
+    { owner: "Function", placement: "instance", spec: "ECMA-262 §20.2.4 Properties of Function Instances", names: "length name prototype" },
+    { owner: "Function", placement: "instance", spec: "ECMA-262 §10.2.4 AddRestrictedFunctionProperties (Function.prototype.caller / arguments)", names: "arguments caller" },
+    { owner: "Function", placement: "constructor", spec: "ECMA-262 §20.2.1 The Function Constructor", names: "constructor" },
+  ]),
+)

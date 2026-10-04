@@ -1,5 +1,6 @@
 import { registerArea } from "../catalogue.ts"
 import type { RowSeed } from "../catalogue.ts"
+import { classified } from "./members.ts"
 
 const fn = (member: string, form: string, spec: string): RowSeed => ({ owner: "Math", member, placement: "static", facts: {}, forms: [form], spec })
 
@@ -15,4 +16,16 @@ const rows: RowSeed[] = [
   fn("pow", "Math.pow", "ECMA-262 §21.3.2.25"),
 ]
 
-registerArea(rows)
+// `Math.PI` / `Math.E` are rows of `constants.ts`; the other value properties
+// and every other function property follow.
+registerArea(
+  classified(rows, [
+    { owner: "Math", placement: "static", spec: "ECMA-262 §21.3.1 Value Properties of the Math Object", names: "LN10 LN2 LOG10E LOG2E SQRT1_2 SQRT2" },
+    {
+      owner: "Math",
+      placement: "static",
+      spec: "ECMA-262 §21.3.2 Function Properties of the Math Object",
+      names: "acos acosh asin asinh atan atan2 atanh cbrt clz32 cos cosh exp expm1 f16round fround hypot imul log log10 log1p log2 random sin sinh sqrt tan tanh",
+    },
+  ]),
+)
