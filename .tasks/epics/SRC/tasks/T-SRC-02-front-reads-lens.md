@@ -3,7 +3,7 @@ id: T-SRC-02
 title: "Front ownership passes read the declaration lens: one primitive-kind set, one record and field lookup"
 phase: SRC
 lane: front
-status: in-progress
+status: review
 owner: claude-impl-src02
 claimed_at: 2026-10-04T03:46Z
 size: S
@@ -130,3 +130,18 @@ The `decls` arguments stay what the callers pass today (`ReadonlyMap<string, Tsi
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T04:30Z · claude-impl-src02 · in-progress → review
+- Did: `effects.ts`, `ownership/local.ts`, `ownership/params.ts` drop their local primitive sets and read `PRIMITIVE_KINDS`/`isPrimitiveType` from `@ts-lean/tsir` (`valueFlow` now calls `isPrimitiveType`, same eight kinds, no `option` step). `ownership/exact.ts` deletes `PRIMITIVE_KINDS`, `isPrimitiveType`, `recordOf`, `fieldValueType`, `unaliased`; call sites use the lens, with `isPrimitiveType(t, { throughOption: true })` at the three sites that went through `option` before; `recordOf` lost its unused depth argument. `lower/call-flows.ts` deletes `resolveDecl`, `fieldValue`, `recordsOf` and calls the lens's `recordsOf`/`fieldValueType`. 5 source files, +14/-80; no test file touched.
+- Acceptance:
+  - one primitive set: `rg -lU 'new Set(<[^>]*>)?\(\[\s*"num",\s*"bigint",\s*"str",\s*"bool"' packages/front/src` → no file; `rg -n "PRIMITIVE_(RESULT|TYPES|TYPE_KINDS)\b" packages/front/src` → no match.
+  - lookup copies gone: `rg -n -e '^(export )?(function|const) (unaliased|recordOf|recordsOf|resolveDecl|fieldValue|fieldValueType)\b' packages/front/src` → no match (exit 1).
+  - `gen-tsir-goldens.mjs --check` → "48 goldens byte-identical"; `gen-corpus-lean.mjs --check` → "129 corpus files byte-identical".
+  - census: baseline from a `main` worktree (@ a6e72b5d, qadi at `../qadi`) vs the branch, `cmp` → exit 0 (identical); `.reports/tsl/census/qadi.json` restored with `git checkout --`. No >16-link alias chain found, so no golden/corpus/digest delta and no `touches` addition.
+  - the five regression files (`ownership-exact`, `ownership-local`, `ownership-params`, `effects-trust`, `receiver-mutation`) → 5 files, 2607 tests passed, none edited.
+  - `pnpm check` in the worktree: every step before vitest green (STATIC_PRE, legacy chain, lake builds); the `pnpm check` chain stopped at vitest. Full `pnpm vitest run` under heavy machine load: 8 failures in 5 files. 3 are the known baseline `tests/differential/evaluate-decision.differential.test.ts` (`fiber.succeedWith is not a function`, `../qadi` has effect@4.0.0). The other 5 (`cli/cross-module-ref` x2, `translate/null-undef`, `translate/sourcemap`, `tests/tsl-census-e2e`) are load flakes: the 4 files re-run alone → 4 passed, 31 tests passed. Then every `scripts/check-steps/*` module outside the static band (49–82) run individually → all OK, bad: 0.
+  - `node .tasks/tracker.mjs` → valid, one pre-existing warning (T-REF-01 / T-P2-34 overlap); its only error is "TRACKER.md is stale", which is the status flip: TRACKER is regenerated on `main` at merge (PROTOCOL §2), not on the branch.
+- Evidence: commit cf01068f on `tsl/T-SRC-02-front-reads-lens`; logs under the session scratchpad (`src02-*.log`).
+- Deviations: (1) the task's acceptance `rg -nE '…'` is invalid in ripgrep (`-E` takes an encoding); used `rg -n -e`. (2) `effects.ts#valueFlow` uses `isPrimitiveType(type)` rather than `PRIMITIVE_KINDS.has(type.k)`, because the lens set is typed over `TsirType["k"]`; the semantics are identical. (3) The claim command raced a long lock wait; the claim commit a6e72b5d carries `claimed_at: 2026-10-04T03:46Z`, which is the time the command started waiting for the lock.
+- Open: none.
+- Next: T-FLOW-04 (rewrites `exact.ts`) and T-CHK-02 (`call-flows.ts`) may now proceed from the lens; the reviewer should regenerate `.tasks/TRACKER.md` on `main` at merge.
