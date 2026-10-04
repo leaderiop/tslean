@@ -3,9 +3,9 @@ id: T-BLT-02
 title: "Ownership facts from the catalogue: mutating-members.ts and the local fact tables are deleted"
 phase: BLT
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-blt02
+claimed_at: 2026-10-04T15:52Z
 size: L
 priority: normal
 depends_on: [T-BLT-01, T-BLT-04, T-FLOW-10, T-SRC-03]
