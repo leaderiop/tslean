@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -697,6 +698,28 @@ describe("structure: type-valid extraction is the only extraction, and the corpu
     expect(found.filter((i) => /\bextractTypeValid\b/.test(i.names)).map((i) => i.from)).toEqual(["../packages/cli/src/pipeline/extract.ts"])
     expect(found.filter((i) => /\bextractProgram\b/.test(i.names))).toEqual([])
     expect(script).toMatch(/await extractTypeValid\(/)
+  })
+
+  it("scripts/gen-tsir-goldens.mjs refuses an ill-typed corpus: exit 1, the located diagnostic, no golden written (a well-typed one writes them)", () => {
+    const run = (cwd: string) => {
+      const r = spawnSync(process.execPath, ["--experimental-strip-types", join(REPO, "scripts/gen-tsir-goldens.mjs")], { cwd, encoding: "utf8" })
+      return { code: r.status, stdout: r.stdout, stderr: r.stderr }
+    }
+    const corpus = (body: string): string => {
+      const dir = temp("tsl-gen-goldens-")
+      write(dir, { "fixtures/tsconfig.json": TSCONFIG, "fixtures/apps/x.ts": body })
+      return dir
+    }
+    const bad = corpus('export const broken: number = "not a number"\n')
+    const refused = run(bad)
+    expect(refused.code, refused.stderr).toBe(1)
+    expect(refused.stderr).toMatch(/gen-tsir-goldens: project refused: 1 error diagnostic/)
+    expect(refused.stderr).toMatch(/fixtures\/apps\/x\.ts:1:\d+: TSL-E001/)
+    expect(exists(join(bad, "fixtures/golden"))).toBe(false)
+    const good = corpus("export function double(n: number): number {\n  return n * 2\n}\n")
+    const written = run(good)
+    expect(written.code, written.stderr).toBe(0)
+    expect(exists(join(good, "fixtures/golden/tsir"))).toBe(true)
   })
 
   it("the corpus' paths and prefix are written in pipeline/layout.ts only (cli sources and the two generators)", () => {
