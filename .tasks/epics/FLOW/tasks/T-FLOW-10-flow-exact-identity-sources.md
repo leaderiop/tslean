@@ -3,7 +3,7 @@ id: T-FLOW-10
 title: "flowExact follows identity sources; the as-cast stop is a named rule"
 phase: FLOW
 lane: front
-status: in-progress
+status: review
 owner: claude-impl-flow10
 claimed_at: 2026-10-04T14:29:36Z
 size: S
@@ -129,3 +129,11 @@ No new interface. `analyzeExactness`'s results are byte-identical.
 - CHECKLIST to approve:
   1. Add a test (red against the mutation above) in the T-P3-14/T-FLOW-10 describe: a cond and each logic op whose arms are an array literal and a record literal (and one with a nested object whose slot type is not the target's, or a spread leaf) flowing into a record target is refused when the same value without the wrapper is refused, and accepted exactly when the leaf alone is accepted at that target. Confirm it fails with `undefined` in place of `target`.
   2. Re-run the 3 mutations that are currently killed plus the new one; re-run `ownership-exact.test.ts` and `gen-tsir-goldens.mjs --check`; then re-request review (full `pnpm check` after rebase at that time).
+
+### 2026-10-04T17:30Z · claude-impl-flow10 · in-progress → review
+- Did: addressed the review (46ef977e). Added `every leaf of a conditional or logical choice is judged at the SAME target as the choice itself` to the T-P3-14 / T-FLOW-10 describe in `ownership-exact.test.ts`: a property over all leaf pairs (record literal, array literal, spread update, parameter) under cond, or, and, nullish, a nested cond and a logic nested in a cond; the wrapped value must be exact iff both leaves are exact alone. It goes through a function's return (`exactResults`), the one place a non-`undefined` target reaches `flowExact` (the widening and reflection sites pass `undefined`; locals and results pass their declared type); the premise `[true, false, true, false]` for the four leaves alone is asserted so a dropped target changes a verdict. No source change.
+- Acceptance: mutations on `exact.ts` (each reverted, source cmp-clean): target→`undefined` (reviewer's mutation) killed by the new test; `acrossRetyping: true` killed (named as-cast test); `every`→`some` killed (3 tests); drop `followsOperandCall` killed (Object.assign test). `ownership-exact.test.ts` + `value-sources.test.ts` → 591 passed; `gen-tsir-goldens.mjs --check` → 48 goldens byte-identical; `pnpm check` (log flow10-check2.log) → only tests/differential/evaluate-decision.differential.test.ts (3 failed), 201 files / 6795 tests passed; check-steps 49..82 run individually → 20/20 exit 0.
+- Evidence: commit 7582715e.
+- Deviations: the reviewer asked for a test on the "refused iff leaf alone is refused" verdicts of the let/widening path; that path judges the choice at target `undefined`, so the target-sensitive verdict is pinned through the return path instead (the only path where it differs).
+- Open: none.
+- Next: unchanged from the previous entry.
