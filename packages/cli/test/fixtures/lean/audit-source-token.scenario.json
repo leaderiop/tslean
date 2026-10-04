@@ -1,0 +1,79 @@
+{
+  "format": "tsl-lean-scenario/0",
+  "name": "audit-source-token",
+  "description": "A comment-free proof that builds and sets a forbidden option (`set_option debug.byAsSorry false in`): the kernel accepts the theorem, so the environment audit is clean of axioms, and the source scan gives a `source-option` finding at the option's line. (The `sorry` token and the kernel replay are the other scenarios'.)",
+  "driver": "lean-steps",
+  "args": {
+    "targets": [
+      "ScratchProofs"
+    ],
+    "proofs": "ScratchProofs",
+    "corpusNames": [
+      "TsLeanCorpus.Apps.NumberGuardErasure.clampDepth"
+    ],
+    "root": "TsLeanCorpus",
+    "audits": [
+      {
+        "workspace": ".",
+        "lib": "ScratchProofs"
+      }
+    ]
+  },
+  "toolchain": "leanprover/lean4:4.34.0\n",
+  "files": {
+    "ScratchProofs.lean": "import TsLean\nimport TsLeanCorpus.Apps.NumberGuardErasure\n\nnamespace ScratchProofs\nopen TsLean TsLeanCorpus.Apps.NumberGuardErasure\n\nset_option debug.byAsSorry false in\ntheorem int_add_comm_ok (a b : Int) : a + b = b + a := Int.add_comm a b\n\nend ScratchProofs\n",
+    "lakefile.toml": "name = \"scratch\"\n\n[[require]]\nname = \"effect-lean\"\npath = \"{{repo}}\"\n\n[[lean_lib]]\nname = \"ScratchProofs\"\nsrcDir = \".\"\n",
+    "lean-toolchain": "leanprover/lean4:4.34.0\n"
+  },
+  "calls": [
+    {
+      "op": "build",
+      "workspace": ".",
+      "targets": [
+        "ScratchProofs"
+      ],
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "info: scratch: no previous manifest, creating one from scratch",
+          "info: toolchain not updated; already up-to-date"
+        ]
+      }
+    },
+    {
+      "op": "elaborate",
+      "workspace": ".",
+      "program": {
+        "name": "introspection",
+        "file": "Introspect.lean",
+        "sha256": "e5d410aaff999c377e938c9977c82754596cb7be88530b40444a93138e914899"
+      },
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
+          "TSL_THEOREM {\"about\":[],\"axioms\":[\"propext\"],\"hypotheses\":[],\"line\":8,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.int_add_comm_ok\",\"statement\":\"∀ (a b : Int), a + b = b + a\"}",
+          "TSL_DECL {\"deps\":[\"TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"fault\":true,\"lean\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\",\"opaques\":[\"TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"present\":true}"
+        ]
+      }
+    },
+    {
+      "op": "elaborate",
+      "workspace": ".",
+      "program": {
+        "name": "audit",
+        "file": "KernelAudit.lean",
+        "sha256": "205e28c9e5debfee6484d23e3c15f5d98361a334643ef8a99f65ad619591ab04"
+      },
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"ScratchProofs\",\"TsLean\",\"TsLean.Array\",\"TsLean.Fixpoint\",\"TsLean.Lib.Effect\",\"TsLean.List\",\"TsLean.Logic\",\"TsLean.Loop\",\"TsLean.Map\",\"TsLean.Math\",\"TsLean.Num\",\"TsLean.Object\",\"TsLean.Oracle\",\"TsLean.Result\",\"TsLean.Set\",\"TsLean.Spec\",\"TsLean.String\",\"TsLean.Value\",\"TsLeanCorpus.Apps.NumberGuardErasure\",\"TsLeanCorpus.External\",\"TsLeanCorpus.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":3193,\"skipped\":41}"
+        ]
+      }
+    }
+  ]
+}

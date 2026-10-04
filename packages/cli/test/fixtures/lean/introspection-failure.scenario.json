@@ -1,0 +1,62 @@
+{
+  "format": "tsl-lean-scenario/0",
+  "name": "introspection-failure",
+  "description": "The build passes but the introspection program exits non-zero. The introspection program starts `import TsLeanCorpus` (the generated library it asks about), so a workspace that does not require the repository cannot elaborate it: lean reports `unknown module prefix 'TsLeanCorpus'`. The smallest reproduction is a one-library package with no `[[require]]`; a missing corpus NAME is not one (it yields `present: false`).",
+  "driver": "lean-steps",
+  "args": {
+    "targets": [
+      "ScratchProofs"
+    ],
+    "proofs": "ScratchProofs",
+    "corpusNames": [
+      "TsLeanCorpus.Apps.NumberGuardErasure.clampDepth"
+    ],
+    "root": "TsLeanCorpus",
+    "audits": []
+  },
+  "toolchain": "leanprover/lean4:4.34.0\n",
+  "files": {
+    "ScratchProofs.lean": "theorem trivial_ok : True := trivial\n",
+    "lakefile.toml": "name = \"scratch\"\n\n[[lean_lib]]\nname = \"ScratchProofs\"\nsrcDir = \".\"\n",
+    "lean-toolchain": "leanprover/lean4:4.34.0\n"
+  },
+  "calls": [
+    {
+      "op": "build",
+      "workspace": ".",
+      "targets": [
+        "ScratchProofs"
+      ],
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "info: scratch: no previous manifest, creating one from scratch",
+          "info: toolchain not updated; already up-to-date"
+        ]
+      }
+    },
+    {
+      "op": "elaborate",
+      "workspace": ".",
+      "program": {
+        "name": "introspection",
+        "file": "Introspect.lean",
+        "sha256": "e5d410aaff999c377e938c9977c82754596cb7be88530b40444a93138e914899"
+      },
+      "result": {
+        "exit": 1,
+        "diagnostics": [
+          {
+            "file": "<introspection>/Introspect.lean",
+            "line": 1,
+            "column": 0,
+            "severity": "error",
+            "message": "unknown module prefix 'TsLeanCorpus'\n\nNo directory 'TsLeanCorpus' or file 'TsLeanCorpus.olean' in the search path entries:\n./.lake/build/lib/lean\n{{sysroot}}/lib/lean\n{{sysroot}}/lib/lean"
+          }
+        ],
+        "lines": []
+      }
+    }
+  ]
+}

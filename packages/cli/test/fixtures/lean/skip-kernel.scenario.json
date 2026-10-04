@@ -1,0 +1,80 @@
+{
+  "format": "tsl-lean-scenario/0",
+  "name": "skip-kernel",
+  "description": "A declaration the kernel never checked (`debug.skipKernelTC` around an `addDecl` of `False` in a `run_cmd`) builds. The audit gives a `replay` finding naming ScratchProofs.false_claim (the kernel replay rejects it) and a `source-option` finding; the introspection reports `kernel.ok === false`.",
+  "driver": "lean-steps",
+  "args": {
+    "targets": [
+      "ScratchProofs"
+    ],
+    "proofs": "ScratchProofs",
+    "corpusNames": [
+      "TsLeanCorpus.Apps.NumberGuardErasure.clampDepth"
+    ],
+    "root": "TsLeanCorpus",
+    "audits": [
+      {
+        "workspace": ".",
+        "lib": "ScratchProofs"
+      }
+    ]
+  },
+  "toolchain": "leanprover/lean4:4.34.0\n",
+  "files": {
+    "ScratchProofs.lean": "import TsLean\nimport TsLeanCorpus.Apps.NumberGuardErasure\nimport Lean\n\nnamespace ScratchProofs\nopen TsLean TsLeanCorpus.Apps.NumberGuardErasure\n\nopen Lean Elab Command in\nset_option debug.skipKernelTC true in\nrun_cmd liftCoreM do\n  addDecl (.thmDecl { name := `ScratchProofs.false_claim, levelParams := [], type := mkConst ``False, value := mkConst ``True.intro })\n\ntheorem clampDepth_nan_42 : clampDepth JsNum.nan = pure (JsNum.int 42) := false_claim.elim\n\nend ScratchProofs\n",
+    "lakefile.toml": "name = \"scratch\"\n\n[[require]]\nname = \"effect-lean\"\npath = \"{{repo}}\"\n\n[[lean_lib]]\nname = \"ScratchProofs\"\nsrcDir = \".\"\n",
+    "lean-toolchain": "leanprover/lean4:4.34.0\n"
+  },
+  "calls": [
+    {
+      "op": "build",
+      "workspace": ".",
+      "targets": [
+        "ScratchProofs"
+      ],
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "info: scratch: no previous manifest, creating one from scratch",
+          "info: toolchain not updated; already up-to-date"
+        ]
+      }
+    },
+    {
+      "op": "elaborate",
+      "workspace": ".",
+      "program": {
+        "name": "introspection",
+        "file": "Introspect.lean",
+        "sha256": "e5d410aaff999c377e938c9977c82754596cb7be88530b40444a93138e914899"
+      },
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "TSL_KERNEL {\"checked\":0,\"error\":\"while replaying declaration 'ScratchProofs.false_claim':\\n(kernel) declaration type mismatch, 'ScratchProofs.false_claim' has type\\n  True\\nbut it is expected to have type\\n  False\",\"ok\":false}",
+          "TSL_THEOREM {\"about\":[\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\"],\"axioms\":[],\"hypotheses\":[],\"line\":13,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.clampDepth_nan_42\",\"statement\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth TsLean.JsNum.nan = pure (TsLean.JsNum.int 42)\"}",
+          "TSL_DECL {\"deps\":[\"TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"fault\":true,\"lean\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\",\"opaques\":[\"TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"present\":true}"
+        ]
+      }
+    },
+    {
+      "op": "elaborate",
+      "workspace": ".",
+      "program": {
+        "name": "audit",
+        "file": "KernelAudit.lean",
+        "sha256": "205e28c9e5debfee6484d23e3c15f5d98361a334643ef8a99f65ad619591ab04"
+      },
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "TSL_AUDIT {\"decl\":\"ScratchProofs.false_claim\",\"detail\":\"while replaying declaration 'ScratchProofs.false_claim': | (kernel) declaration type mismatch, 'ScratchProofs.false_claim' has type | True | but it is expected to have type | False\",\"kind\":\"replay\",\"module\":\"ScratchProofs\"}",
+          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"ScratchProofs\",\"TsLean\",\"TsLean.Array\",\"TsLean.Fixpoint\",\"TsLean.Lib.Effect\",\"TsLean.List\",\"TsLean.Logic\",\"TsLean.Loop\",\"TsLean.Map\",\"TsLean.Math\",\"TsLean.Num\",\"TsLean.Object\",\"TsLean.Oracle\",\"TsLean.Result\",\"TsLean.Set\",\"TsLean.Spec\",\"TsLean.String\",\"TsLean.Value\",\"TsLeanCorpus.Apps.NumberGuardErasure\",\"TsLeanCorpus.External\",\"TsLeanCorpus.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":3194,\"skipped\":41}"
+        ]
+      }
+    }
+  ]
+}

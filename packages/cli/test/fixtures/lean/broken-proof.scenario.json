@@ -1,0 +1,56 @@
+{
+  "format": "tsl-lean-scenario/0",
+  "name": "broken-proof",
+  "description": "A proof about a corpus declaration that does not check: `clampDepth NaN` is `0`, and `rfl` is not a proof of `1`. The build fails with an error located in ScratchProofs.lean; nothing downstream (introspection, audit) runs.",
+  "driver": "lean-steps",
+  "args": {
+    "targets": [
+      "ScratchProofs"
+    ],
+    "proofs": "ScratchProofs",
+    "corpusNames": [
+      "TsLeanCorpus.Apps.NumberGuardErasure.clampDepth"
+    ],
+    "root": "TsLeanCorpus",
+    "audits": [
+      {
+        "workspace": ".",
+        "lib": "ScratchProofs"
+      }
+    ]
+  },
+  "toolchain": "leanprover/lean4:4.34.0\n",
+  "files": {
+    "ScratchProofs.lean": "import TsLean\nimport TsLeanCorpus.Apps.NumberGuardErasure\n\nnamespace ScratchProofs\nopen TsLean TsLeanCorpus.Apps.NumberGuardErasure\n\n/-- Deliberately wrong: `clampDepth NaN` is `0`, and the proof is not one. -/\ntheorem clampDepth_nan_is_one : clampDepth JsNum.nan = pure (JsNum.int 1) := by\n  rfl\n\nend ScratchProofs\n",
+    "lakefile.toml": "name = \"scratch\"\n\n[[require]]\nname = \"effect-lean\"\npath = \"{{repo}}\"\n\n[[lean_lib]]\nname = \"ScratchProofs\"\nsrcDir = \".\"\n",
+    "lean-toolchain": "leanprover/lean4:4.34.0\n"
+  },
+  "calls": [
+    {
+      "op": "build",
+      "workspace": ".",
+      "targets": [
+        "ScratchProofs"
+      ],
+      "result": {
+        "exit": 1,
+        "diagnostics": [
+          {
+            "file": "ScratchProofs.lean",
+            "line": 9,
+            "column": 2,
+            "severity": "error",
+            "message": "Tactic `rfl` failed: The left-hand side\n  clampDepth JsNum.nan\nis not definitionally equal to the right-hand side\n  pure (JsNum.int 1)\n\n⊢ clampDepth JsNum.nan = pure (JsNum.int 1)"
+          }
+        ],
+        "lines": [
+          "Some required targets logged failures:",
+          "- ScratchProofs",
+          "info: scratch: no previous manifest, creating one from scratch",
+          "info: toolchain not updated; already up-to-date",
+          "error: build failed"
+        ]
+      }
+    }
+  ]
+}

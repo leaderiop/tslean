@@ -35,7 +35,7 @@ export interface LeanRun {
 }
 
 export interface LeanToolchain {
-  /** `process:<lake path>` (T-PIPE-03 adds `recorded:<scenario>`). */
+  /** `process:<lake path>` | `recorded:<scenario>` | `recording:…` | `checking:…`. */
   readonly id: string
   /** `lake build <targets…>` in `workspace`. A failing build is data (exit ≠ 0), never an exception. */
   build(workspace: string, targets: readonly string[]): LeanRun

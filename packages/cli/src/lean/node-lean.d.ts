@@ -22,3 +22,8 @@ declare module "node:child_process" {
     readonly signal?: string | null
   }
 }
+
+declare module "node:fs" {
+  export function mkdirSync(path: string, options?: { readonly recursive?: boolean }): unknown
+  export function realpathSync(path: string): string
+}

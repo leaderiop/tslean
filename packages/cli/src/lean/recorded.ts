@@ -1,0 +1,165 @@
+import { statSync } from "node:fs"
+import { join, resolve } from "node:path"
+import { REPO_TOKEN, SCENARIO_DIR, UnrecordedLeanCall, normalizeRun, sha256 } from "./scenario.ts"
+import type { LeanScenario, RecordedCall } from "./scenario.ts"
+import type { LeanProgram, LeanRun, LeanToolchain } from "./toolchain.ts"
+
+/** The second and third adapters of the `LeanToolchain` port (T-PIPE-03,
+ * D-07 Decision 6):
+ *
+ * - `recordedToolchain` replays a scenario, in order, and refuses any call it
+ *   does not hold. It never runs a process and never fabricates an answer.
+ * - `recordingToolchain` wraps a real toolchain and records what it answers.
+ * - `checkingToolchain` wraps a real toolchain and compares each answer with
+ *   the scenario's: the recording is trusted only because this finds no
+ *   difference (`scripts/lean-scenarios.mjs --check`, check step 81). */
+
+/** The repository this module is in (`packages/cli/src/lean/` is four levels below it). */
+const defaultRepo = (): string => resolve(new URL(".", import.meta.url).pathname, "../../../..")
+
+/** `workspace` in the recorded form: `.` for the scenario directory, `{{repo}}` for the repository. */
+function recordedWorkspace(workspace: string, dir: string, repo: string): string {
+  const w = resolve(workspace)
+  if (w === resolve(dir)) return SCENARIO_DIR
+  if (w === resolve(repo)) return REPO_TOKEN
+  throw new Error(`a scenario records calls in its own directory (${dir}) or in the repository (${repo}) only, not in ${workspace}`)
+}
+
+const programKey = (p: LeanProgram): { readonly name: string; readonly file: string; readonly sha256: string } => ({ name: p.name, file: p.file, sha256: sha256(p.text) })
+
+/** The call as it is asked, without a result. */
+type Asked = { readonly op: "build"; readonly workspace: string; readonly targets: readonly string[] } | { readonly op: "elaborate"; readonly workspace: string; readonly program: ReturnType<typeof programKey> } | { readonly op: "version"; readonly workspace: string }
+
+const sameAsked = (a: Asked, c: RecordedCall): boolean => {
+  if (a.op !== c.op || a.workspace !== c.workspace) return false
+  if (a.op === "build" && c.op === "build") return a.targets.length === c.targets.length && a.targets.every((t, i) => t === c.targets[i])
+  if (a.op === "elaborate" && c.op === "elaborate") return a.program.name === c.program.name && a.program.file === c.program.file && a.program.sha256 === c.program.sha256
+  return true
+}
+
+/** Replays `s.calls` in order; any call whose op, workspace, targets or program
+ * sha256 differs, or any call past the end, throws `UnrecordedLeanCall`. Never
+ * runs a process, never fabricates. `dir` is the directory the scenario was
+ * materialized in; `options.repo` defaults to this repository. */
+export function recordedToolchain(s: LeanScenario, dir: string, options: { readonly repo?: string } = {}): LeanToolchain {
+  const repo = options.repo ?? defaultRepo()
+  let next = 0
+  const take = (asked: Asked): RecordedCall => {
+    const index = next
+    const call = s.calls[index] ?? null
+    if (call === null || !sameAsked(asked, call)) throw new UnrecordedLeanCall(s.name, index, call, asked)
+    next += 1
+    return call
+  }
+  return {
+    id: `recorded:${s.name}`,
+    build(workspace, targets) {
+      const call = take({ op: "build", workspace: recordedWorkspace(workspace, dir, repo), targets })
+      return (call as Extract<RecordedCall, { op: "build" }>).result
+    },
+    elaborate(workspace, program) {
+      const call = take({ op: "elaborate", workspace: recordedWorkspace(workspace, dir, repo), program: programKey(program) })
+      return (call as Extract<RecordedCall, { op: "elaborate" }>).result
+    },
+    version(workspace) {
+      const call = take({ op: "version", workspace: recordedWorkspace(workspace, dir, repo) })
+      return (call as Extract<RecordedCall, { op: "version" }>).result
+    },
+  }
+}
+
+interface Tap {
+  /** Runs `inner`'s operation and hands the call, as recorded, to `seen`. */
+  readonly toolchain: LeanToolchain
+}
+
+/** Wraps `inner` so that every call is passed, in the recorded form, to `seen`. */
+function tap(inner: LeanToolchain, id: string, dir: string, repo: string, seen: (call: RecordedCall) => void): Tap {
+  const run = (r: LeanRun, op: "build" | "elaborate", workspace: string): LeanRun =>
+    normalizeRun(r, { dir, repo, sortDiagnostics: op === "build", ownFile: (file) => statSync(join(workspace, file), { throwIfNoEntry: false }) !== undefined })
+  return {
+    toolchain: {
+      id,
+      build(workspace, targets) {
+        const w = recordedWorkspace(workspace, dir, repo)
+        const result = inner.build(workspace, targets)
+        seen({ op: "build", workspace: w, targets: [...targets], result: run(result, "build", workspace) })
+        return result
+      },
+      elaborate(workspace, program) {
+        const w = recordedWorkspace(workspace, dir, repo)
+        const result = inner.elaborate(workspace, program)
+        seen({ op: "elaborate", workspace: w, program: programKey(program), result: run(result, "elaborate", workspace) })
+        return result
+      },
+      version(workspace) {
+        const w = recordedWorkspace(workspace, dir, repo)
+        const result = inner.version(workspace)
+        seen({ op: "version", workspace: w, result })
+        return result
+      },
+    },
+  }
+}
+
+/** Delegates to `inner` and records every call (results normalized, calls in the order made). */
+export function recordingToolchain(inner: LeanToolchain, dir: string, options: { readonly repo: string }): LeanToolchain & { readonly calls: readonly RecordedCall[] } {
+  const calls: RecordedCall[] = []
+  const t = tap(inner, `recording:${inner.id}`, dir, options.repo, (c) => calls.push(c))
+  return { ...t.toolchain, calls }
+}
+
+/** The first field at which two JSON values differ, as `path: recorded X, real Y`; `null` when equal. */
+export function firstDifference(recorded: unknown, real: unknown, path = ""): string | null {
+  if (recorded === real) return null
+  const shown = (v: unknown): string => {
+    const text = JSON.stringify(v)
+    return text === undefined ? "undefined" : text.length > 200 ? `${text.slice(0, 200)}…` : text
+  }
+  if (Array.isArray(recorded) && Array.isArray(real)) {
+    const n = Math.max(recorded.length, real.length)
+    for (let i = 0; i < n; i += 1) {
+      if (i >= recorded.length) return `${path}[${i}]: recorded nothing, real ${shown(real[i])}`
+      if (i >= real.length) return `${path}[${i}]: recorded ${shown(recorded[i])}, real nothing`
+      const d = firstDifference(recorded[i], real[i], `${path}[${i}]`)
+      if (d !== null) return d
+    }
+    return null
+  }
+  if (typeof recorded === "object" && recorded !== null && typeof real === "object" && real !== null && !Array.isArray(recorded) && !Array.isArray(real)) {
+    const a = recorded as Record<string, unknown>
+    const b = real as Record<string, unknown>
+    for (const k of [...new Set([...Object.keys(a), ...Object.keys(b)])]) {
+      const d = firstDifference(a[k], b[k], path === "" ? k : `${path}.${k}`)
+      if (d !== null) return d
+    }
+    return null
+  }
+  return `${path === "" ? "value" : path}: recorded ${shown(recorded)}, real ${shown(real)}`
+}
+
+/** Delegates to `inner` and compares each call with `s.calls[i]` (same op, arguments and program; normalized result equal);
+ * collects every difference. `differences()` lists them: one per call (the first differing field), plus one when the driver
+ * made fewer calls than the scenario holds. */
+export function checkingToolchain(inner: LeanToolchain, s: LeanScenario, dir: string, options: { readonly repo: string }): LeanToolchain & { differences(): readonly string[] } {
+  const found: string[] = []
+  let index = 0
+  const t = tap(inner, `checking:${inner.id}`, dir, options.repo, (actual) => {
+    const i = index
+    index += 1
+    const recorded = s.calls[i]
+    if (recorded === undefined) {
+      found.push(`${s.name}: call #${i} (${actual.op}): the scenario records no such call`)
+      return
+    }
+    const d = firstDifference(recorded, actual)
+    if (d !== null) found.push(`${s.name}: call #${i} (${actual.op}): ${d}`)
+  })
+  return {
+    ...t.toolchain,
+    differences() {
+      const missing = index < s.calls.length ? [`${s.name}: the driver made ${index} call(s), the scenario records ${s.calls.length}`] : []
+      return [...found, ...missing]
+    },
+  }
+}

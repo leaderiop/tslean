@@ -3,7 +3,7 @@ id: T-PIPE-03
 title: "Recorded Lean scenarios behind the port, re-checked against the real toolchain by a gate"
 phase: PIPE
 lane: evidence
-status: claimed
+status: in-progress
 owner: claude-impl-pipe03
 claimed_at: 2026-10-04T04:52Z
 size: M

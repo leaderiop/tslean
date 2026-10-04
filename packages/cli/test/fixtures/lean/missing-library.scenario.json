@@ -1,0 +1,46 @@
+{
+  "format": "tsl-lean-scenario/0",
+  "name": "missing-library",
+  "description": "`lake build` of a target the lakefile does not declare: lake answers with its own error (no `.lean` file is involved), exit non-zero, and no diagnostic is located in a `.lean` file. Nothing downstream runs.",
+  "driver": "lean-steps",
+  "args": {
+    "targets": [
+      "NoSuchLibrary"
+    ],
+    "proofs": "ScratchProofs",
+    "corpusNames": [
+      "TsLeanCorpus.Apps.NumberGuardErasure.clampDepth"
+    ],
+    "root": "TsLeanCorpus",
+    "audits": [
+      {
+        "workspace": ".",
+        "lib": "ScratchProofs"
+      }
+    ]
+  },
+  "toolchain": "leanprover/lean4:4.34.0\n",
+  "files": {
+    "ScratchProofs.lean": "import TsLean\nimport TsLeanCorpus.Apps.NumberGuardErasure\n\nnamespace ScratchProofs\nopen TsLean TsLeanCorpus.Apps.NumberGuardErasure\n\ntheorem int_add_comm_ok (a b : Int) : a + b = b + a := Int.add_comm a b\n\nend ScratchProofs\n",
+    "lakefile.toml": "name = \"scratch\"\n\n[[require]]\nname = \"effect-lean\"\npath = \"{{repo}}\"\n\n[[lean_lib]]\nname = \"ScratchProofs\"\nsrcDir = \".\"\n",
+    "lean-toolchain": "leanprover/lean4:4.34.0\n"
+  },
+  "calls": [
+    {
+      "op": "build",
+      "workspace": ".",
+      "targets": [
+        "NoSuchLibrary"
+      ],
+      "result": {
+        "exit": 1,
+        "diagnostics": [],
+        "lines": [
+          "info: scratch: no previous manifest, creating one from scratch",
+          "info: toolchain not updated; already up-to-date",
+          "error: unknown target `NoSuchLibrary`"
+        ]
+      }
+    }
+  ]
+}
