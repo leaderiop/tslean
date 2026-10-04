@@ -17,8 +17,8 @@ import type {
   TsirTypeDecl,
 } from "@ts-lean/tsir"
 import { walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
-import { SyntaxKind } from "../tsapi.ts"
-import type { Node, SourceFile } from "../tsapi.ts"
+import { SyntaxKind, bindingKind } from "../tsapi.ts"
+import type { Node, SourceFile, VariableStatement } from "../tsapi.ts"
 import { CODES, type DiagnosticCode } from "../diagnostics.ts"
 import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
@@ -42,21 +42,20 @@ function refuseStmt(ctx: LowerContext, code: DiagnosticCode, node: Node, detail:
 }
 
 function typeAt(ctx: LowerContext, node: Node): TsirType | Diagnostic {
-  const type = ctx.checker.getTypeAtLocation([node])[0]
+  const type = ctx.adapter.typeAt(node)
   if (type === undefined) throw new Error(`lower: no checker type at SyntaxKind ${node.kind}`)
-  return mapType(ctx.types, type as CheckerType, node, 0)
+  return mapType(ctx.types, type, node, 0)
 }
 
 /** The inferred return type of a function-like node (its one call signature). */
 function returnTypeAt(ctx: LowerContext, node: Node): TsirType | Diagnostic {
-  const type = ctx.checker.getTypeAtLocation([node])[0]
+  const type = ctx.adapter.typeAt(node)
   if (type === undefined) throw new Error(`lower: no checker type at SyntaxKind ${node.kind}`)
-  const checker = ctx.checker as unknown as { readonly getSignaturesOfType?: (t: unknown, kind: number) => readonly unknown[] }
-  const signatures = checker.getSignaturesOfType?.(type, 0) ?? []
+  const signatures = ctx.adapter.callSignatures(type)
   if (signatures.length !== 1) return refuseExpr(ctx, "TSL-E230", node, "a function without exactly one call signature")
-  const result = ctx.checker.getReturnTypeOfSignature(signatures[0] as never)
+  const result = ctx.adapter.signatureShape(signatures[0]!).returnType
   if (result === undefined) return refuseExpr(ctx, "TSL-E230", node, "a function whose return type does not resolve")
-  return mapType(ctx.types, result as CheckerType, node, 0)
+  return mapType(ctx.types, result, node, 0)
 }
 
 function span(ctx: LowerContext, node: Node) {
@@ -197,7 +196,7 @@ export function buildProgram(
   const planSourceFiles =
     onlyModule === undefined ? sorted : sorted.filter((f) => relPath(repoRoot, f) === onlyModule)
   const mono = planMonomorphizationSafe({
-    checker: project.checker,
+    adapter: project.adapter,
     sourceFiles: planSourceFiles,
     cap: DEFAULT_INSTANCE_CAP,
     mapArg: (file, type, at) => {
@@ -237,7 +236,7 @@ export function buildProgram(
     const moduleDiagnostics: Diagnostic[] = []
     const moduleAssumptions: Assumption[] = []
     const context = makeLowerContext({
-      checker: project.checker,
+      adapter: project.adapter,
       program: project.program,
       sf: file,
       sourceFiles: project.sourceFiles,
@@ -395,7 +394,7 @@ function closeOverRefusedDependencies(
  * the number of refusals. */
 export function refuseUnmodelledModuleState(program: TsirProgram, project: LoadedProject, outcomes: DeclarationOutcome[], repoRoot: string): number {
   const lowered = new Set(program.modules.map((m) => m.path))
-  const refusals = moduleInitRefusals({ checker: project.checker, program: project.program, sourceFiles: project.sourceFiles, repoRoot, lowered, outcomes }, presentDeclarations(program))
+  const refusals = moduleInitRefusals({ adapter: project.adapter, program: project.program, sourceFiles: project.sourceFiles, repoRoot, lowered, outcomes }, presentDeclarations(program))
   refuseAfterLowering(program, outcomes, refusals)
   return refusals.length
 }
@@ -467,6 +466,7 @@ function typeContext(
 ): TypeMapContext {
   return {
     checker: project.checker,
+    adapter: project.adapter,
     sourceFile: file,
     sourceFiles: project.sourceFiles,
     repoRoot,
@@ -528,17 +528,13 @@ function moduleLevelNames(file: Node): string[] {
   const names: string[] = []
   for (const statement of topLevelStatements(file)) {
     const kind = statement.kind
-    const view = statement as unknown as {
-      name?: Node
-      declarationList?: { declarations: readonly { name: Node }[] }
-    }
     if (kind === SyntaxKind.FunctionDeclaration) {
-      const name = (view.name as unknown as { text?: string } | undefined)?.text
+      const name = ((statement as unknown as { name?: Node }).name as unknown as { text?: string } | undefined)?.text
       if (name !== undefined) names.push(name)
       continue
     }
     if (kind === SyntaxKind.VariableStatement) {
-      for (const declaration of view.declarationList?.declarations ?? []) {
+      for (const declaration of (statement as VariableStatement).declarationList.declarations) {
         const name = (declaration.name as unknown as { text?: string }).text
         if (name !== undefined) names.push(name)
       }
@@ -747,7 +743,7 @@ function statementForm(statement: Node): string {
 function lowerAmbient(ctx: LowerContext, statement: Node, rel: string): DeclarationOutcome[] {
   switch (statement.kind) {
     case SyntaxKind.VariableStatement: {
-      const list = (statement as unknown as { declarationList: { declarations: readonly Node[] } }).declarationList
+      const list = (statement as VariableStatement).declarationList
       return list.declarations.map((declaration) => {
         const name = identifierText((declaration as unknown as { name: Node }).name) ?? "anonymous"
         const diagnostic = refuseStmt(ctx, "TSL-E243", statement, `\`declare\` ${name}: an ambient declaration has no value in the program (the host provides it, or nothing does)`)
@@ -908,10 +904,10 @@ function lowerFunctionLike(
   const bySymbol = new Map<number, TsirType>()
   for (const parameter of (node as unknown as { typeParameters?: readonly { name: Node }[] }).typeParameters ?? []) {
     const parameterName = identifierText(parameter.name)
-    const symbol = ctx.checker.getSymbolAtLocation(parameter.name)
+    const symbol = ctx.adapter.symbolAt(parameter.name)
     const type = parameterName === undefined ? undefined : byName.get(parameterName)
     if (symbol === undefined || type === undefined) bug(`type parameter ${parameterName ?? "<anonymous>"} of the instance ${name} has no symbol or no binding`)
-    bySymbol.set(symbol.id, type)
+    bySymbol.set(ctx.adapter.symbolId(symbol), type)
   }
   const previous = ctx.types.typeBindings
   ctx.types.typeBindings = bySymbol
@@ -1047,9 +1043,10 @@ function lowerModuleConst(
   externals: TsirExternal[],
 ): DeclarationOutcome[] {
   const outcomes: DeclarationOutcome[] = []
-  const list = (statement as unknown as { declarationList: { declarations: readonly Node[]; flags: number } }).declarationList
-  const isLet = (list.flags & 1) !== 0
-  const isConstKeyword = (list.flags & 2) !== 0
+  const list = (statement as VariableStatement).declarationList
+  const binding = bindingKind(list)
+  const isLet = binding === "let"
+  const isConstKeyword = binding === "const"
   for (const declaration of list.declarations) {
     const nameNode = (declaration as unknown as { name: Node }).name
     const name = identifierText(nameNode)
@@ -1065,7 +1062,7 @@ function lowerModuleConst(
     // `using` / `await using` (flags `Using` = 4; `await using` also carries
     // the `Const` bit): the value is disposed when the module body ends —
     // code the model does not run (T-P2-56; it lowered as a constant).
-    if ((list.flags & 4) !== 0) {
+    if (binding === "using" || binding === "awaitUsing") {
       outcomes.push({
         decl: id,
         status: "refused",
@@ -1085,7 +1082,7 @@ function lowerModuleConst(
     const initializer = (declaration as unknown as { initializer?: Node }).initializer
     // A const-form Context.Service declaration is a port of the services
     // record (EL-COMP-011 §5): no value IR (T-P5-02).
-    if (serviceTable(ctx.checker, ctx.sourceFiles).byDeclaration.has(declaration)) {
+    if (serviceTable(ctx.adapter, ctx.sourceFiles).byDeclaration.has(declaration)) {
       outcomes.push({ decl: id, status: "typeOnly", codes: [] })
       continue
     }
@@ -1212,7 +1209,7 @@ function lowerClass(
     const diagnostic = refuseStmt(ctx, "TSL-E242", decorator, `a decorator of class ${name} runs when the module loads and may replace the class or its member; the model does not run it`)
     return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
   }
-  const data = dataClassOf(ctx.checker, statement)
+  const data = dataClassOf(ctx.adapter, statement)
   if (data !== undefined) {
     if (data.hasMembers) {
       const diagnostic = refuseStmt(ctx, "TSL-E401", statement, `the ${data.kind} class ${name} declares members; v0 maps a data class whose body is empty`)
@@ -1220,7 +1217,7 @@ function lowerClass(
     }
     return [{ decl: typeId, status: "typeOnly", codes: [] }]
   }
-  const port = serviceTable(ctx.checker, ctx.sourceFiles).byDeclaration.get(statement)
+  const port = serviceTable(ctx.adapter, ctx.sourceFiles).byDeclaration.get(statement)
   if (port !== undefined) return lowerServiceClass(ctx, statement, name, typeId, rel, port, functions, externals)
   if ((view.heritageClauses?.length ?? 0) > 0) {
     const diagnostic = refuseStmt(ctx, "TSL-E121", statement, `class ${name} has heritage — v0 supports only standalone record classes`)
@@ -1395,32 +1392,26 @@ function collectExternals(ctx: LowerContext, node: Node, lowered: unknown): Tsir
         current.forEachChild((child) => walk(child))
         return
       }
-      const origin = resolveOrigin(ctx.checker, ctx.program, calleeNode)
+      const origin = resolveOrigin(ctx.adapter, ctx.program, calleeNode)
       if (origin !== undefined && (origin.k === "package" || origin.k === "lib")) {
         const name = origin.k === "package" ? `${origin.pkg}/${origin.module}#${origin.export}` : origin.name
         const id: ExternalId = `x:${name}` as ExternalId
         if (emitted.has(id) && !seen.has(id)) {
           seen.add(id)
-          const signature = ctx.checker.getResolvedSignature(current)
+          const signature = ctx.adapter.resolvedSignature(current)
+          // T-CHK-01 PRESERVES the recorded parameter list as it was: empty.
+          // The code it replaces read `getText` off the symbol's declaration
+          // HANDLE (a `NodeHandle` has none), so no parameter was ever
+          // recorded; recording them is a change of the TSIR externals, not
+          // of this migration (see the T-CHK-01 handoff, Open).
           const params: TsirType[] = []
-          if (signature !== undefined) {
-            for (const parameter of signature.getParameters()) {
-              const declaration = parameter.declarations?.[0] as unknown as { getText?: unknown } | undefined
-              if (declaration !== undefined && typeof declaration.getText === "function") {
-                const paramType = typeAt(ctx, declaration as unknown as Node)
-                // An external's unresolvable parameter type stays OPAQUE —
-                // that is exactly what the opaque variant exists for.
-                params.push("code" in paramType ? { k: "opaque", origin } : paramType)
-              }
-            }
-          }
-          const returnType = signature === undefined ? undefined : ctx.checker.getReturnTypeOfSignature(signature)
+          const returnType = signature === undefined ? undefined : ctx.adapter.signatureShape(signature).returnType
           let result: TsirType
           if (returnType === undefined) {
             const direct = typeAt(ctx, current)
             result = "code" in direct ? { k: "opaque", origin } : direct
           } else {
-            const mapped = mapType(ctx.types, returnType as CheckerType, current, 0)
+            const mapped = mapType(ctx.types, returnType, current, 0)
             result = "code" in mapped ? { k: "opaque", origin } : mapped
           }
           externals.push({ id, origin, params, result, throws: null })

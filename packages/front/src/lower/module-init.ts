@@ -1,11 +1,10 @@
 import type { DeclId, SourceSpan, TsirProgram } from "@ts-lean/tsir"
-import { SymbolFlags, SyntaxKind, TypeFlags } from "../tsapi.ts"
-import type { Checker, Node, Program, SourceFile } from "../tsapi.ts"
-import { isEsDeclaration, resolveOrigin, unalias } from "../origin.ts"
+import { SyntaxKind, bindingKind } from "../tsapi.ts"
+import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeFact, TypeRef, VariableStatement } from "../tsapi.ts"
+import { isEsDeclaration, resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { MUTATING_MEMBERS } from "../mutating-members.ts"
 import type { DiagnosticCode } from "../diagnostics.ts"
-import type { CheckerType } from "../types.ts"
 
 /**
  * Module state that code the model does not run can change (T-P2-56, EL-COMP-005 §2.1).
@@ -109,7 +108,7 @@ const CONTAINER_READS: ReadonlySet<string> = new Set([
 /** The receivers whose static members write their first argument. */
 const STATIC_OWNERS: ReadonlySet<string> = new Set(["Object", "Reflect", "Atomics"])
 
-const PRIMITIVE = TypeFlags.StringLike | TypeFlags.NumberLike | TypeFlags.BigIntLike | TypeFlags.BooleanLike | TypeFlags.EnumLike | TypeFlags.ESSymbolLike | TypeFlags.Undefined | TypeFlags.Null | TypeFlags.Void | TypeFlags.Never
+const PRIMITIVE: readonly TypeFact[] = ["stringLike", "numberLike", "bigintLike", "booleanLike", "enumLike", "esSymbolLike", "undefined", "null", "void", "never"]
 
 function children(node: Node): Node[] {
   const out: Node[] = []
@@ -213,7 +212,7 @@ function relPath(repoRoot: string, fileName: string): string {
 }
 
 export interface ModuleInitInputs {
-  readonly checker: Checker
+  readonly adapter: CheckerAdapter
   readonly program: Program
   readonly sourceFiles: readonly SourceFile[]
   readonly repoRoot: string
@@ -232,7 +231,7 @@ export function moduleInitRefusals(inputs: ModuleInitInputs, present: ReadonlySe
 }
 
 class ModuleInitAnalysis {
-  private readonly checker: Checker
+  private readonly adapter: CheckerAdapter
   private readonly program: Program
   private readonly repoRoot: string
   private readonly files = new Map<string, SourceFile>()
@@ -243,7 +242,7 @@ class ModuleInitAnalysis {
   private readonly lowered: ReadonlySet<string>
 
   constructor(inputs: ModuleInitInputs) {
-    this.checker = inputs.checker
+    this.adapter = inputs.adapter
     this.program = inputs.program
     this.repoRoot = inputs.repoRoot
     this.lowered = inputs.lowered
@@ -255,7 +254,7 @@ class ModuleInitAnalysis {
       for (const statement of children(file)) {
         if (statement.kind === 1 /* EndOfFileToken */) continue
         if (statement.kind === SyntaxKind.VariableStatement) {
-          const list = (statement as unknown as { readonly declarationList: { readonly declarations: readonly Node[] } }).declarationList
+          const list = (statement as VariableStatement).declarationList
           for (const declaration of list.declarations) {
             units.push(this.unit(file, rel, statement, declaration, textOf((declaration as unknown as { name: Node }).name) ?? "<binding>"))
           }
@@ -352,7 +351,7 @@ class ModuleInitAnalysis {
         this.reference(node, out)
         break
       case SyntaxKind.ShorthandPropertyAssignment: {
-        const symbol = this.checker.getShorthandAssignmentValueSymbol(node)
+        const symbol = this.adapter.shorthandValueSymbol(node)
         if (symbol !== undefined) this.symbolReference(symbol, out)
         break
       }
@@ -363,7 +362,7 @@ class ModuleInitAnalysis {
         const base = strip(view.expression)
         if (base.kind === SyntaxKind.Identifier && this.isNamespace(base)) {
           // `ns.name`: the one export it names.
-          const symbol = this.checker.getSymbolAtLocation(view.name)
+          const symbol = this.adapter.symbolAt(view.name)
           if (symbol !== undefined) this.symbolReference(symbol, out)
           else this.reference(base, out)
           return
@@ -551,13 +550,13 @@ class ModuleInitAnalysis {
     let scope: Node | undefined = declaration.parent
     while (scope !== undefined && !isFunctionLike(scope) && scope.kind !== SyntaxKind.SourceFile) scope = scope.parent
     if (scope === undefined) return false
-    const symbol = this.checker.getSymbolAtLocation(container)
+    const symbol = this.adapter.symbolAt(container)
     let ok = true
     const visit = (node: Node): void => {
       if (!ok) return
       if (node.kind === SyntaxKind.Identifier && textOf(node) === name && !same(node, (declaration as unknown as { readonly name: Node }).name)) {
-        const at = this.checker.getSymbolAtLocation(node)
-        if (at !== undefined && symbol !== undefined && at.id === symbol.id && !this.containerUse(node, visiting)) ok = false
+        const at = this.adapter.symbolAt(node)
+        if (at !== undefined && symbol !== undefined && this.adapter.symbolId(at) === this.adapter.symbolId(symbol) && !this.containerUse(node, visiting)) ok = false
         return
       }
       for (const child of children(node)) visit(child)
@@ -655,19 +654,17 @@ class ModuleInitAnalysis {
   private builtinAllocator(identifier: Node): boolean {
     const name = textOf(identifier) ?? ""
     if (name === "Proxy" || name === "Object" || name === "Function") return false
-    const symbol = this.checker.getSymbolAtLocation(identifier)
-    return symbol !== undefined && isEsDeclaration((symbol.flags & SymbolFlags.Alias) !== 0 ? unalias(this.checker, symbol) : symbol)
+    const symbol = this.adapter.symbolAt(identifier)
+    return symbol !== undefined && isEsDeclaration(this.adapter, this.adapter.canonicalSymbol(symbol))
   }
 
   /** The program class declaration an identifier names, if any. */
   private classDeclarationOf(identifier: Node): Node | undefined {
-    const symbol = this.checker.getSymbolAtLocation(identifier)
+    const symbol = this.adapter.symbolAt(identifier)
     if (symbol === undefined) return undefined
-    const target = (symbol.flags & SymbolFlags.Alias) !== 0 ? unalias(this.checker, symbol) : symbol
-    for (const handle of target.declarations) {
-      if (this.files.get(handle.path.toLowerCase()) === undefined) continue
-      const declaration = handle.resolve()
-      if (declaration !== undefined && (declaration.kind === SyntaxKind.ClassDeclaration || declaration.kind === SyntaxKind.ClassExpression)) return declaration
+    const target = this.adapter.canonicalSymbol(symbol)
+    for (const declaration of this.adapter.declarationsOf(target, (path) => this.files.has(path.toLowerCase()))) {
+      if ((declaration.kind === SyntaxKind.ClassDeclaration || declaration.kind === SyntaxKind.ClassExpression)) return declaration
     }
     return undefined
   }
@@ -709,11 +706,13 @@ class ModuleInitAnalysis {
    * a mutating one (`XS[PUSH](4)`), or `constructor` of a function (the
    * Function constructor). Numeric and symbol keys name elements. */
   private computedKey(access: Node, key: Node, out: Summary): void {
-    const keyType = this.checker.getTypeAtLocation([key])[0] as CheckerType | undefined
-    const parts = keyType === undefined ? [] : keyType.isUnionType() ? keyType.getTypes() : [keyType]
-    if (keyType !== undefined && parts.every((p) => (p.flags & (TypeFlags.NumberLike | TypeFlags.ESSymbolLike)) !== 0)) return
-    const literals = parts.length > 0 && parts.every((p) => p.isLiteralType() && typeof (p as unknown as { readonly value?: unknown }).value === "string")
-      ? parts.map((p) => (p as unknown as { readonly value: string }).value)
+    const keyType = this.adapter.typesAt([key])[0]
+    const parts = keyType === undefined ? [] : this.adapter.unionParts(keyType)
+    if (keyType !== undefined && parts.every((p) => this.hasFact(p, "numberLike") || this.hasFact(p, "esSymbolLike"))) return
+    // A string literal whose exact value is unknown (U+FFFD) is no literal here: it takes the conservative any-string path.
+    const values = parts.map((p) => this.adapter.literalValue(p))
+    const literals = parts.length > 0 && values.every((v) => typeof v === "string")
+      ? values as string[]
       : undefined
     if (literals !== undefined) {
       if (literals.some((name) => MUTATING_NAMES.has(name))) out.writes = true
@@ -722,9 +721,8 @@ class ModuleInitAnalysis {
     }
     // Any string: the base's own members, or its prototype's.
     const base = strip((access as unknown as { readonly expression: Node }).expression)
-    const baseType = this.checker.getTypeAtLocation([base])[0] as CheckerType | undefined
-    const checker = this.checker as unknown as { readonly getSignaturesOfType?: (t: unknown, kind: number) => readonly unknown[] }
-    const callable = baseType === undefined || (baseType.flags & (TypeFlags.Any | TypeFlags.Unknown)) !== 0 || (checker.getSignaturesOfType?.(baseType, 0) ?? []).length > 0 || (checker.getSignaturesOfType?.(baseType, 1) ?? []).length > 0
+    const baseType = this.adapter.typesAt([base])[0]
+    const callable = baseType === undefined || this.hasFact(baseType, "any") || this.hasFact(baseType, "error") || this.hasFact(baseType, "unknown") || this.adapter.callSignatures(baseType).length > 0 || this.adapter.constructSignatures(baseType).length > 0
     if (callable) out.universal = true
     else if (invokedThrough(access)) out.writes = true
   }
@@ -735,13 +733,23 @@ class ModuleInitAnalysis {
     if (declaration === undefined || declaration.kind !== SyntaxKind.VariableDeclaration) return undefined
     const list = declaration.parent
     if (list === undefined || list.kind !== SyntaxKind.VariableDeclarationList) return undefined
-    const flags = (list as unknown as { readonly flags: number }).flags
-    return (flags & 7) === 2 ? declaration : undefined
+    return bindingKind(list) === "const" ? declaration : undefined
+  }
+
+  private hasFact(type: TypeRef, fact: TypeFact): boolean {
+    return this.adapter.typeFacts(type).has(fact)
+  }
+
+  /** Whether a type (every member of a union) is a primitive the model copies by value. */
+  private isPrimitive(type: TypeRef): boolean {
+    if (this.hasFact(type, "union")) return this.adapter.unionParts(type).every((part) => this.isPrimitive(part))
+    const facts = this.adapter.typeFacts(type)
+    return PRIMITIVE.some((fact) => facts.has(fact))
   }
 
   /** A member of a built-in (declared by the TypeScript lib, not the program or a package). */
   private isBuiltin(access: Node): boolean {
-    return resolveOrigin(this.checker, this.program, access)?.k === "lib"
+    return resolveOrigin(this.adapter, this.program, access)?.k === "lib"
   }
 
   private isLocal(identifier: Node): boolean {
@@ -751,9 +759,9 @@ class ModuleInitAnalysis {
   /** The declaration of a binding declared inside a function or a block
    * (never a module-level one), or `undefined`. */
   private localDeclaration(identifier: Node): Node | undefined {
-    const symbol = this.checker.getSymbolAtLocation(identifier)
-    if (symbol === undefined || (symbol.flags & SymbolFlags.Alias) !== 0) return undefined
-    const declaration = (symbol.valueDeclaration ?? symbol.declarations[0])?.resolve()
+    const symbol = this.adapter.symbolAt(identifier)
+    if (symbol === undefined || this.adapter.symbolFacts(symbol).has("alias")) return undefined
+    const declaration = this.adapter.primaryDeclaration(symbol)
     if (declaration === undefined) return undefined
     for (let at = declaration.parent; at !== undefined; at = at.parent) {
       if (at.kind === SyntaxKind.SourceFile) return undefined
@@ -764,17 +772,17 @@ class ModuleInitAnalysis {
   }
 
   private isGlobal(identifier: Node): boolean {
-    const symbol = this.checker.getSymbolAtLocation(identifier)
+    const symbol = this.adapter.symbolAt(identifier)
     if (symbol === undefined) return true
-    const declarations = unalias(this.checker, symbol).declarations
-    return declarations.length === 0 || declarations.every((d) => d.path.endsWith(".d.ts"))
+    const paths = this.adapter.declarationPaths(this.adapter.canonicalSymbol(symbol))
+    return paths.length === 0 || paths.every((path) => path.endsWith(".d.ts"))
   }
 
   private isNamespace(identifier: Node): boolean {
-    const symbol = this.checker.getSymbolAtLocation(identifier)
-    if (symbol === undefined || (symbol.flags & SymbolFlags.Alias) === 0) return false
-    const target = unalias(this.checker, symbol)
-    return (target.flags & SymbolFlags.ValueModule) !== 0 && target.declarations.some((d) => d.resolve()?.kind === SyntaxKind.SourceFile)
+    const symbol = this.adapter.symbolAt(identifier)
+    if (symbol === undefined || !this.adapter.symbolFacts(symbol).has("alias")) return false
+    const target = this.adapter.canonicalSymbol(symbol)
+    return this.adapter.symbolFacts(target).has("valueModule") && this.adapter.declarationsOf(target).some((d) => d.kind === SyntaxKind.SourceFile)
   }
 
   private reference(identifier: Node, out: Summary): void {
@@ -795,22 +803,21 @@ class ModuleInitAnalysis {
       if (!(name === "eval" && inertEvalCall(identifier))) out.universal = true
       return
     }
-    const symbol = this.checker.getSymbolAtLocation(identifier)
+    const symbol = this.adapter.symbolAt(identifier)
     if (symbol !== undefined) this.symbolReference(symbol, out)
   }
 
   private moduleReference(identifier: Node, out: Summary): void {
-    const symbol = this.checker.getSymbolAtLocation(identifier)
+    const symbol = this.adapter.symbolAt(identifier)
     if (symbol !== undefined) this.symbolReference(symbol, out)
   }
 
-  private symbolReference(initial: Parameters<Checker["getAliasedSymbol"]>[0], out: Summary): void {
-    const symbol = (initial.flags & SymbolFlags.Alias) !== 0 ? unalias(this.checker, initial) : initial
-    for (const handle of symbol.declarations) {
-      const file = this.files.get(handle.path.toLowerCase())
+  private symbolReference(initial: SymbolRef, out: Summary): void {
+    const symbol = this.adapter.canonicalSymbol(initial)
+    for (const declaration of this.adapter.declarationsOf(symbol, (path) => this.files.has(path.toLowerCase()))) {
+      const declarationFile = this.adapter.sourceFileOf(declaration)
+      const file = declarationFile === undefined ? undefined : this.files.get(declarationFile.fileName.toLowerCase())
       if (file === undefined) continue
-      const declaration = handle.resolve()
-      if (declaration === undefined) continue
       if (declaration.kind === SyntaxKind.SourceFile) {
         out.modules.add(relPath(this.repoRoot, file.fileName))
         continue
@@ -826,7 +833,7 @@ class ModuleInitAnalysis {
       out.universal = true
       return
     }
-    const symbol = this.checker.getSymbolAtLocation(specifier)
+    const symbol = this.adapter.symbolAt(specifier)
     if (symbol === undefined) return // a package or a built-in module
     this.symbolReference(symbol, out)
   }
@@ -855,9 +862,9 @@ class ModuleInitAnalysis {
       if (unit.statement.kind === SyntaxKind.ExportDeclaration) {
         // `export * from "./m"` / `export { x } from "./m"`: the module it re-exports.
         const specifier = (unit.statement as unknown as { readonly moduleSpecifier?: Node }).moduleSpecifier
-        const symbol = specifier === undefined ? undefined : this.checker.getSymbolAtLocation(specifier)
-        const target = symbol?.declarations[0]
-        const file = target === undefined ? undefined : this.files.get(target.path.toLowerCase())
+        const symbol = specifier === undefined ? undefined : this.adapter.symbolAt(specifier)
+        const target = symbol === undefined ? undefined : this.adapter.declarationPaths(symbol)[0]
+        const file = target === undefined ? undefined : this.files.get(target.toLowerCase())
         if (file !== undefined) this.moduleUnits(relPath(this.repoRoot, file.fileName), seenModules, out)
       }
     }
@@ -895,15 +902,14 @@ class ModuleInitAnalysis {
     switch (statement.kind) {
       case SyntaxKind.VariableStatement: {
         const init = (unit.node as unknown as { readonly initializer?: Node }).initializer
-        const flags = (statement as unknown as { readonly declarationList: { readonly flags: number } }).declarationList.flags
-        if ((flags & 7) !== 2) return true // a `let`/`var`/`using` binding can be rebound
+        if (bindingKind((statement as VariableStatement).declarationList) !== "const") return true // a `let`/`var`/`using` binding can be rebound
         if (init !== undefined) {
           const bare = strip(init)
           if (bare.kind === SyntaxKind.ArrowFunction || bare.kind === SyntaxKind.FunctionExpression) return false
         }
         const name = (unit.node as unknown as { readonly name: Node }).name
-        const type = this.checker.getTypeAtLocation([name])[0]
-        return type === undefined || !isPrimitive(type as CheckerType)
+        const type = this.adapter.typesAt([name])[0]
+        return type === undefined || !this.isPrimitive(type)
       }
       case SyntaxKind.ClassDeclaration:
       case SyntaxKind.ModuleDeclaration:
@@ -933,8 +939,9 @@ class ModuleInitAnalysis {
         if (statement.kind === SyntaxKind.ImportDeclaration || statement.kind === SyntaxKind.ExportDeclaration) specifier = (statement as unknown as { readonly moduleSpecifier?: Node }).moduleSpecifier
         else if (statement.kind === SyntaxKind.ImportEqualsDeclaration) specifier = (statement as unknown as { readonly moduleReference?: { readonly expression?: Node } }).moduleReference?.expression
         if (specifier === undefined) continue
-        const target = this.checker.getSymbolAtLocation(specifier)?.declarations[0]
-        const file = target === undefined ? undefined : this.files.get(target.path.toLowerCase())
+        const symbolAt = this.adapter.symbolAt(specifier)
+        const target = symbolAt === undefined ? undefined : this.adapter.declarationPaths(symbolAt)[0]
+        const file = target === undefined ? undefined : this.files.get(target.toLowerCase())
         if (file !== undefined) targets.push(relPath(this.repoRoot, file.fileName))
       }
       edges.set(rel, targets)
@@ -1154,10 +1161,6 @@ function inertEvalCall(callee: Node): boolean {
   return /^[^=()[\]`{};]*$/.test(text) && !/\+\+|--|\b(?:delete|import|new|eval|Function)\b/.test(text)
 }
 
-function isPrimitive(type: CheckerType): boolean {
-  if (type.isUnionType()) return type.getTypes().every(isPrimitive)
-  return (type.flags & PRIMITIVE) !== 0
-}
 
 /** Program declaration ids the pass may refuse: every function and constant. */
 export function presentDeclarations(program: TsirProgram): Set<string> {
