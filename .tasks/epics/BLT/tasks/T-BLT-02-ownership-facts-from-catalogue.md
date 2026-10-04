@@ -3,7 +3,7 @@ id: T-BLT-02
 title: "Ownership facts from the catalogue: mutating-members.ts and the local fact tables are deleted"
 phase: BLT
 lane: front
-status: in-progress
+status: done
 owner: claude-impl-blt02
 claimed_at: 2026-10-04T15:52Z
 size: L
@@ -288,3 +288,16 @@ Invariant preserved: a member of an owner the catalogue does not know is judged 
 - Baseline-only: not run (bounced on G1; no full gate on a tree being bounced, §9.2.5).
 - Regenerated artifacts: unchanged. Flakes: none.
 - Next: implementer rewords the comment (G1), re-runs the `rg`, sets status review. Backup ref `backup-blt02-pre-rewrite` is deleted at merge.
+
+### 2026-10-04T20:40Z · claude-rev3-blt02 · review → done (approved)
+- Did: round-3 review of 7f19bb7e (base main 00af75db, unchanged, no rebase needed). `git show 7f19bb7e`: one file, comment-only (2 lines of a doc comment in `packages/front/test/module-init-names.test.ts`). G1 closed.
+- Acceptance (cwd worktree, TMPDIR=$PWD/.tmp):
+  - G1 deletion `rg -n "mutating-members|MUTATING_MEMBERS|...|mutatingMemberOf" packages/front/src packages/front/test` -> exit 1 (no match); `rg 'endsWith\("#constructor"\)|#prototype\\.' ...` -> exit 1.
+  - `pnpm typecheck:packages` 0; `check-front-hygiene` 0; `check-plan` 0; `.tasks/tracker.mjs` 0; `gen-tsir-goldens --check` 0; `gen-corpus-lean --check` 0.
+  - `pnpm vitest run packages/front packages/tsir`: 70 files, 5384 passed (load avg 42-45).
+  - Full `pnpm check` once on the final tree: 2 files failed / 4 tests: the 3 known `evaluate-decision.differential` tests, plus `packages/cli/test/extract.test.ts` "extracts a trivial project" (5000 ms timeout at load average ~45); re-run alone: 9 passed (8.6 s, load 30). Then check steps 49-82 run individually (20 modules): all exit 0.
+- Tree: d8818806fbe3bd0bc11f0637357a8709c9b4359d. Base: main 00af75db.
+- Baseline-only: yes (the one extra failure is a load timeout that passes alone, PROTOCOL §11 rule 10).
+- Probes: round 2's 6 effective mutants killed + 2 equivalent (M20a/b); no code change since (comment only).
+- Regenerated artifacts: unchanged. Flakes: extract.test.ts timeout under load.
+- Open: none. Next: T-BLT-03 and T-BLT-11 follow per the epic graph; backup ref `backup-blt02-pre-rewrite` deleted at merge.
