@@ -3,7 +3,7 @@ id: T-CHK-09
 title: "Refuse `await using` inside a function body instead of lowering it as `const`"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: claude-impl-chk09
 claimed_at: 2026-10-04T06:34Z
 size: S
@@ -88,3 +88,11 @@ relates: [T-CHK-01, T-P2-56]
 - Deviations: (1) Spec 016 `VariableStatement` row NOT edited: T-BLT-08 also touches that file and the plan has no order between the tasks (V8); the row's text still holds, T-BLT-08 or the CHK exit may add the refusal. (2) `.tasks/TRACKER.md` regenerated on the branch so the validator passes (it also lists the filed T-CHK-10); the reviewer regenerates after rebasing. (3) New code instead of reusing an existing one, see Did.
 - Open: filed finding C09.8 and **T-CHK-10** (for-of head binding kinds: `for (var x of xs)` is refused only by accident with TSL-E213; a mutable `for (let x of xs)` head is extracted though the IR `forOf` binding has no mutability), depends on T-CHK-09; added to the CHK README, FINDINGS.md and T-CHK-EXIT depends_on.
 - Next: reviewer re-runs the acceptance commands, rebases, regenerates TRACKER; T-CHK-10 becomes eligible after merge.
+
+### 2026-10-04T09:30Z · claude-reviewer-chk09 · review → done
+- Verdict: approved. Reviewed against Deliverables, Out of scope and Pitfalls; no files outside `touches`.
+- Completeness probes at `extractProgram` (throwaway fixture, removed): `using`/`await using` in a nested `if` block, `while`, `do…while`, labelled `for`, `try` block, `finally` block, a `switch` case block and a bare case clause, an arrow body (sync and async), a multi-declarator list (one diagnostic), a destructuring `using { id } = …`, a `for` initialiser, and `for (using|await using … of …)` heads: every one refused with a located TSL-E245 and the function absent from the program. `const`, `let` (including a mutated `let` for-of head) and `for (const …)` still extract, no TSL-E231. Class methods/static blocks, nested function declarations and `for…in` are refused earlier by their own codes (TSL-E121/E232/E233), so no path reaches a body with a disposal. Module level stays TSL-E242.
+- Spec 016: the `VariableStatement` row says "modelled | `let` with initializer; compound assignment desugars…" and never claims `using`/`await using`, so it is not stale; adding the refusal there is optional (T-BLT-08 owns the file). Accepted as a deviation.
+- T-CHK-10 / C09.8 verified true by probe: `for (var x of xs) { … } return x` is TSL-E213 (accident); `for (var x of xs)` with no later read EXTRACTS (so `var` is accepted silently, worse than the filing says); a mutated `let` head extracts. Well-formed, depends_on T-CHK-09, in the CHK README, FINDINGS and T-CHK-EXIT depends_on; tracker valid. Note for its claimer: its `touches` lacks spec 008/README, add them and reserve the CCR at claim if a new code is registered.
+- Commands: `pnpm vitest run packages/front/test/await-using-refusal.test.ts` 8 passed. `rg awaitUsing stmt.ts` only the refusal. `gen-tsir-goldens --check` 48 byte-identical; `gen-corpus-lean --check` 129 byte-identical. Census with and without the stmt.ts change: `cmp` identical. `check-registries`/`check-links`/`check-ccr` exit 0 (187 registered/cited). `check-plan` 280 valid. After rebase onto 5b2d0338 (spec/README.md conflict kept both, bumped to 1.191, CCR-EL-189 kept): full `pnpm check` only fails the 3 baseline tests of evaluate-decision.differential.test.ts (5140 passed); all 25 scripts/check-steps/*.mjs exit 0 individually.
+- Merge: fast-forward onto main, TRACKER regenerated.
