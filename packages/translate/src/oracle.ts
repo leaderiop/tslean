@@ -31,7 +31,7 @@ import { docCommentText, lineCommentText } from "./print.ts"
  * Lean type could not know which order to emit.
  *
  * A function the oracle cannot faithfully serve is not dropped silently: its
- * table entry answers `{"error": "no oracle: <reason>"}`, and `oracleTable`
+ * table entry answers `{"error": "no oracle: <reason>"}`, and `translate().oracle`
  * reports the reason (a type with no tsl-value/0 encoding — `null`,
  * `bigint`, function values — or a constant the translator refused).
  * ------------------------------------------------------------------ */
@@ -587,13 +587,4 @@ export function renderProgramOracle(view: OracleView): ProgramOracle {
   const root = renderOracleRoot(oracles, paths, view.lean)
   files["Oracle.lean"] = `${root.imports.join("\n")}\n\n${root.body}\n`
   return { files, table: oracles.flatMap((o) => o.entries) }
-}
-
-/** The DRT dispatch table of a program (every function and constant, with
- * the reason when it has no oracle): `translate(modules).oracle`.
- *
- * @deprecated transitional (T-OUT-01): `cli/src/commands/drt.ts` deep-imports it; T-OUT-02 switches it to
- * `translate()` and deletes this. The table is the same under every root. */
-export function oracleTable(modules: readonly TsirModule[], root?: string): readonly OracleEntry[] {
-  return translate(modules, root === undefined ? {} : { root }).oracle
 }

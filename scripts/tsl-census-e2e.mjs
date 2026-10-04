@@ -359,7 +359,7 @@ function leanImports(file, root) {
  * (the real one; a test substitutes a failing run).
  */
 export async function measureE2e({ tsconfig, cacheDir, namespace, header, runCli = cliRun }) {
-  const { moduleIdentity } = await import(pathToFileURL(path.join(REPO_ROOT, "packages/translate/src/index.ts")).href)
+  const { translate } = await import(pathToFileURL(path.join(REPO_ROOT, "packages/translate/src/index.ts")).href)
   fs.mkdirSync(cacheDir, { recursive: true })
   const log = []
   const extract = runCli(["extract", "--project", tsconfig, "--json", "--out", path.join(cacheDir, "extract")])
@@ -381,8 +381,10 @@ export async function measureE2e({ tsconfig, cacheDir, namespace, header, runCli
   const tsirDir = path.join(workspace, "tsir")
   const manifest = JSON.parse(fs.readFileSync(path.join(tsirDir, "manifest.json"), "utf8"))
   const tsirModules = manifest.modules.map((m) => JSON.parse(fs.readFileSync(path.join(tsirDir, `${m.replaceAll("/", "__").replace(/\.ts$/, "")}.tsir.json`), "utf8")))
-  const leanModules = [null, null, ...manifest.modules].map((m, i) => {
-    const lean = m === null ? `${namespace}.${i === 0 ? "External" : "Shapes"}` : moduleIdentity(m, namespace).lean
+  // Every Lean module name is the translation's: the modules' (`modules`) and the two shared ones every module file imports.
+  const translation = translate(tsirModules, { root: namespace })
+  const shared = translation.modules.size === 0 ? [] : translation.modules.values().next().value.imports.slice(2, 4)
+  const leanModules = [...shared.map((lean) => ({ m: null, lean })), ...manifest.modules.map((m) => ({ m, lean: translation.modules.get(m).lean }))].map(({ m, lean }) => {
     const file = path.join(workspace, `${lean.split(".").join("/")}.lean`)
     const built = run(lakeBin, ["build", "--no-build", lean], workspace).status === 0
     return { module: m, lean, built, imports: fs.existsSync(file) ? leanImports(file, namespace) : [] }

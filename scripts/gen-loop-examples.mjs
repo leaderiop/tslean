@@ -3,7 +3,7 @@
 // the EMITTED text, not on a hand-written copy.
 //
 // Default mode: extract `packages/translate/test/fixtures/loops/input.ts`
-// with the front end, translate it with `translateProgram` (the corpus
+// with the front end, translate it with `translate()` (the corpus
 // generator's path, `gen-corpus-lean.mjs`), and write
 // `lean/TsLean/Examples/EmittedLoops.lean`. The file carries the record
 // shapes and externals the module needs (the corpus keeps those in
@@ -28,11 +28,7 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { extractProgram } from "../packages/front/src/extract.ts"
-import { translateProgram } from "../packages/translate/src/emit.ts"
-import { collectExternalSignatures, renderExternalsFile } from "../packages/translate/src/externals.ts"
-import { collectShapes, renderShapesFile } from "../packages/translate/src/shapes.ts"
-import { leanNames } from "../packages/translate/src/lean-names.ts"
-import { indexProgram } from "../packages/translate/src/program.ts"
+import { translate } from "../packages/translate/src/index.ts"
 
 const REL = "packages/translate/test/fixtures/loops/input.ts"
 const TSCONFIG = "packages/translate/test/fixtures/loops/tsconfig.json"
@@ -48,16 +44,25 @@ const withoutImports = (text) =>
     .join("\n")
     .trim()
 
+/** The module file's text after its header (the import lines, the blank line and `open TsLean`), trimmed. */
+const afterHeader = (text) => {
+  const lines = text.split("\n")
+  const open = lines.indexOf("open TsLean")
+  if (open < 0) throw new Error("gen-loop-examples: the module file has no `open TsLean` line")
+  return lines.slice(open + 1).join("\n").trim()
+}
+
 export async function buildEmittedLoops() {
   const { program, outcomes } = await extractProgram(TSCONFIG, { repoRoot: resolve(".") })
   const refused = outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")
   if (refused.length > 0) throw new Error(`gen-loop-examples: refused declarations: ${refused.map((o) => o.decl).join(", ")}`)
   const mod = program.modules.find((m) => m.path === REL)
   if (mod === undefined) throw new Error(`gen-loop-examples: ${REL} not extracted`)
-  const names = leanNames(indexProgram([mod]), ROOT)
-  const translated = translateProgram({ ...program, modules: [mod] }, ROOT)
-    .map((file) => file.content.trim())
-  const signatures = collectExternalSignatures([mod])
+  const translation = translate([mod], { root: ROOT })
+  if (translation.projectRefusals.length > 0) throw new Error(`gen-loop-examples: refused: ${translation.projectRefusals.map((r) => r.message).join("; ")}`)
+  const translated = afterHeader(translation.files[translation.modules.get(REL).file])
+  const externals = translation.files[`${ROOT}/External.lean`]
+  const shapes = translation.files[`${ROOT}/Shapes.lean`]
   const parts = [
     "import TsLean",
     "import TsLean.Value",
@@ -74,10 +79,11 @@ export async function buildEmittedLoops() {
     "",
     "open TsLean",
     "",
-    withoutImports(renderShapesFile(collectShapes([mod], names), names)),
+    withoutImports(shapes),
     "",
-    ...(signatures.length > 0 ? [withoutImports(renderExternalsFile(signatures, names)), ""] : []),
-    ...translated.flatMap((t) => [t, ""]),
+    ...(/^opaque /m.test(externals) ? [withoutImports(externals), ""] : []),
+    translated,
+    "",
     `end ${NAMESPACE}`,
     "",
   ]

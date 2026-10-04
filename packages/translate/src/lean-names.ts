@@ -121,8 +121,7 @@ export function checkModuleCollision(a: string, b: string): void {
  * `<Root>/<M>.lean` (`apps/ledger-service.ts` → `TsLeanCorpus.Apps.LedgerService`,
  * `TsLeanCorpus/Apps/LedgerService.lean`). Pure: no index is needed.
  *
- * @deprecated transitional (T-NAME-01): the package export; T-OUT-02 switches
- * its consumers to `Translation.modules` and deletes it. */
+ * Internal to the translator: a consumer reads `Translation.modules`. */
 export function moduleIdentity(path: string, root: string): { readonly lean: string; readonly file: string } {
   const suffix = moduleNamespace(path)
   return { lean: `${root}.${suffix}`, file: `${root}/${suffix.split(".").join("/")}.lean` }

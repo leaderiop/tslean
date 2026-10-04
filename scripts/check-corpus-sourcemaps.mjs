@@ -17,9 +17,7 @@
 
 import { readFileSync, readdirSync, existsSync } from "node:fs"
 import { resolve } from "node:path"
-import { summarize, verifySourceMap } from "../packages/translate/src/sourcemap.ts"
-import { leanNames } from "../packages/translate/src/lean-names.ts"
-import { indexProgram } from "../packages/translate/src/program.ts"
+import { summarize, translate, verifySourceMap } from "../packages/translate/src/index.ts"
 import { decodeTsirModule, idModule } from "../packages/tsir/src/index.ts"
 
 const GOLDEN_DIR = "fixtures/golden/tsir"
@@ -33,8 +31,9 @@ export function checkCorpusSourceMaps() {
   const maps = []
   const seenMapFiles = new Set()
   const goldens = readdirSync(resolve(GOLDEN_DIR)).filter((f) => f.endsWith(".tsir.json")).sort().map((name) => [name, JSON.parse(readFileSync(resolve(GOLDEN_DIR, name), "utf8"))])
-  // The spelling of every Lean name is `LeanNames`'s (T-NAME-01); T-OUT-02 replaces this deep import with outcomes.
-  const names = leanNames(indexProgram(goldens.map(([, mod]) => mod).filter((mod) => mod.path.startsWith("apps/"))), CORPUS_ROOT)
+  // Every Lean name, file and line is the translation's (`modules`, `declarations`): this script spells none.
+  const translation = translate(goldens.map(([, mod]) => mod).filter((mod) => mod.path.startsWith("apps/")), { root: CORPUS_ROOT })
+  if (translation.projectRefusals.length > 0) throw new Error(`check-corpus-sourcemaps: the golden modules are refused: ${translation.projectRefusals.map((r) => r.message).join("; ")}`)
   for (const [name, mod] of goldens) {
     // Validate against the version the manifest states (EL-COMP-005 §8): an
     // unknown version or key is refused. The raw JSON is what is compared
@@ -45,7 +44,8 @@ export function checkCorpusSourceMaps() {
       throw new Error(`check-corpus-sourcemaps: ${GOLDEN_DIR}/${name}: ${e instanceof Error ? e.message : String(e)}`)
     }
     if (!mod.path.startsWith("apps/")) continue
-    const base = `${LEAN_DIR}/${names.module(mod.path).file.replace(/\.lean$/, "")}`
+    const identity = translation.modules.get(mod.path)
+    const base = `${LEAN_DIR}/${identity.file.replace(/\.lean$/, "")}`
     const mapPath = `${base}.sourcemap.json`
     seenMapFiles.add(mapPath)
     if (!existsSync(resolve(mapPath))) {
@@ -62,20 +62,20 @@ export function checkCorpusSourceMaps() {
         return undefined
       }
     }
-    for (const p of verifySourceMap(map, { names, leanText, readSource })) problems.push(`${mod.path}: ${p}`)
+    for (const p of verifySourceMap(map, { prefix: identity.lean, leanFile: leanText, readSource })) problems.push(`${mod.path}: ${p}`)
 
     // Oracle: every TSIR declaration is accounted for.
     const mapped = new Set(map.entries.map((e) => e.tsirId))
     const refusedIds = new Set(map.refused.map((r) => r.tsirId))
-    const need = [
-      ...mod.functions.map((f) => [f.id, names.ref(f.id)]),
-      ...mod.constants.map((c) => [c.id, names.ref(c.id)]),
-      ...mod.types.map((t) => [t.id, names.ref(t.id, t.k)]),
-    ]
+    const leanOf = (id) => {
+      const outcome = translation.declarations.get(id)
+      return outcome?.status === "emitted" ? outcome.lean : null
+    }
+    const need = [...mod.functions, ...mod.constants, ...mod.types].map((d) => [d.id, leanOf(d.id)])
     for (const [id, lean] of need) {
       if (!mapped.has(id) && !refusedIds.has(id)) problems.push(`${mod.path}: ${id} is neither mapped nor reported refused`)
       const entry = map.entries.find((e) => e.tsirId === id)
-      if (entry !== undefined && entry.lean !== lean) problems.push(`${mod.path}: ${id} maps to ${entry.lean}, expected ${lean}`)
+      if (entry !== undefined && lean !== null && entry.lean !== lean) problems.push(`${mod.path}: ${id} maps to ${entry.lean}, expected ${lean}`)
     }
     for (const e of map.entries) {
       if (!need.some(([id]) => id === e.tsirId)) problems.push(`${mod.path}: map entry ${e.tsirId} is not a TSIR declaration`)

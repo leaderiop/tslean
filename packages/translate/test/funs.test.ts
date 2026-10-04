@@ -141,6 +141,38 @@ describe("recursion", () => {
     expect(outcomeOf(m, "odd")).toMatchObject({ recursive: true })
   })
 
+  it("pins a function-level mutual block byte for byte: `mutual`, members indented two spaces, `end`", () => {
+    const m = module([
+      fn("even", [{ k: "return", value: call("odd", numOp("sub", X, lit(1))) }]),
+      fn("odd", [{ k: "return", value: call("even", numOp("sub", X, lit(1))) }]),
+    ])
+    const { text, translation } = translateOne({ module: m })
+    expect(text.slice(text.indexOf("mutual\n"), text.indexOf("end TsLeanCorpus.Input\n\nnamespace TsLeanCorpus.Input\n-- extern"))).toBe(
+      [
+        "mutual",
+        "  def even {ε : Type} (even_x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=",
+        "    do",
+        "      let sub_1 ← TsLean.JsNum.sub x (TsLean.JsNum.int 1)",
+        "      let odd_2 ← TsLeanCorpus.Input.odd sub_1",
+        "      return odd_2",
+        "  partial_fixpoint",
+        "  def odd {ε : Type} (odd_x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=",
+        "    do",
+        "      let sub_3 ← TsLean.JsNum.sub x (TsLean.JsNum.int 1)",
+        "      let even_4 ← TsLeanCorpus.Input.even sub_3",
+        "      return even_4",
+        "  partial_fixpoint",
+        "end",
+        "",
+      ].join("\n"),
+    )
+    // The members' lines are the indented `def`s inside the block.
+    const lines = text.split("\n")
+    expect(lines[translation.declarations.get("v:input.ts#even")!.leanLine - 1]).toMatch(/^ {2}def even /)
+    expect(lines[translation.declarations.get("v:input.ts#odd")!.leanLine - 1]).toMatch(/^ {2}def odd /)
+    expect(lines[translation.declarations.get("v:input.ts#even")!.leanLine - 2]).toBe("mutual")
+  })
+
   it("keeps non-recursive functions out of mutual blocks", () => {
     const m = module([fn("a", [{ k: "return", value: lit(1) }]), fn("b", [{ k: "return", value: call("a", lit(0)) }])])
     expect(translateOne({ module: m }).text).not.toContain("mutual")

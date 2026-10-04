@@ -50,7 +50,7 @@ effect-lean/                       (renamed ts-lean at P7, human gate H-3)
 ├── lean/
 │   ├── EffectLean/ …              LEGACY library (deleted in P7)
 │   ├── TsLean.lean, TsLean/       NEW library: Result, Num, String, Array, Map, Set, Math, Spec, Lib/Effect… (P1, P5)
-│   └── TsLeanCorpus/<Module>/     GENERATED from fixtures/apps (Types.lean, Funs.lean, FunsExternal_Template.lean) (P2)
+│   └── TsLeanCorpus.lean, TsLeanCorpus/   GENERATED from fixtures/apps (P2): <Root>.lean, <Root>/<M>.lean (+ .sourcemap.json), External.lean, Shapes.lean, Oracle.lean, <M>/Oracle.lean
 ├── proof/
 │   ├── Proof/ …                   LEGACY proofs (ported, then deleted in P7)
 │   └── TsLeanProofs/              NEW hand-written proofs over TsLeanCorpus (P2, P5)

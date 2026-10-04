@@ -1,8 +1,6 @@
-import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
+import type { SourceSpan } from "@ts-lean/tsir"
 import { idName, toCanonicalJson } from "@ts-lean/tsir"
-import { leanNames } from "./lean-names.ts"
-import type { LeanNames } from "./lean-names.ts"
-import { indexProgram } from "./program.ts"
+import type { Translation } from "./translation.ts"
 
 /** Source maps: Lean declaration <-> TypeScript span (T-P2-08, EL-COMP-004).
  *
@@ -70,16 +68,21 @@ export interface TypeStatementSpan {
   readonly span: SourceSpan
 }
 
-export interface SourceMapInput {
-  readonly module: TsirModule
-  /** The root namespace the module's Lean text is spelled under (`Translation.root`). */
-  readonly root: string
-  /** The module's generated Lean text (the text `leanLine`s refer to). */
-  readonly leanText: string
-  /** Front-end refusals for THIS module (`v:`/`t:` decl ids). */
-  readonly frontRefused?: ReadonlyArray<FrontRefusal>
-  /** Statement spans of the module's type-only declarations. */
-  readonly typeSpans?: ReadonlyArray<TypeStatementSpan>
+/** The TSIR span of a function or constant declaration. */
+export interface DeclSpan {
+  readonly decl: string
+  readonly span: SourceSpan
+}
+
+/** What the translation does not hold about a module: the TS spans (outcomes carry Lean facts only), and what only the
+ * front end knows, the refusals it reported and the statement spans of its named types. */
+export interface FrontFacts {
+  /** The `span` of each function and constant of this module, as its TSIR declares it. */
+  readonly declSpans: ReadonlyArray<DeclSpan>
+  /** Manifest rows of this module (front-end refusals). */
+  readonly refused: ReadonlyArray<FrontRefusal>
+  /** Statement spans of the module's named type declarations. */
+  readonly typeSpans: ReadonlyArray<TypeStatementSpan>
 }
 
 function bug(message: string): never {
@@ -88,92 +91,31 @@ function bug(message: string): never {
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
-/** 1-based line of the (single) top-level `def|structure|abbrev|opaque NAME`. */
-function findDeclLine(lines: ReadonlyArray<string>, name: string, what: string): number {
-  const pattern = new RegExp(`^\\s*(?:def|structure|abbrev|opaque|inductive)\\s+${escapeRegExp(name)}(?![\\w'.«»])`)
-  const hits: number[] = []
-  lines.forEach((line, index) => {
-    if (pattern.test(line)) hits.push(index + 1)
-  })
-  if (hits.length !== 1) bug(`source map: ${what} \`${name}\` is declared ${hits.length} times in the Lean text (expected exactly once)`)
-  return hits[0]!
-}
-
-const REFUSAL_COMMENT = /^\s*--\s*(TSL-E5\w*):\s*(.*)$/
-
-/** Build the source map of one module. Throws (internal error) when a TSIR
- * declaration is neither placed in the Lean text nor reported refused: a map
- * that silently loses a declaration is the failure this task exists to stop. */
-export function buildSourceMap(input: SourceMapInput): ModuleSourceMap {
-  const { module: mod, leanText } = input
-  const names = leanNames(indexProgram([mod]), input.root)
-  const lines = leanText.split("\n")
-  const typeSpanById = new Map((input.typeSpans ?? []).map((t) => [t.decl, t.span]))
-
-  // Translator refusal comments, by Lean line.
-  const comments: { line: number; code: string; message: string }[] = []
-  lines.forEach((text, index) => {
-    const m = REFUSAL_COMMENT.exec(text)
-    if (m !== null) comments.push({ line: index + 1, code: m[1]!, message: m[2]! })
-  })
-  // A refused declaration is its refusal line in place of the `def`
-  // (`refusal.ts`: `-- <code>: constant|function <name>: <detail>`).
-  const refusedConstants = new Map<string, { line: number; code: string; message: string }>()
-  for (const c of mod.constants) {
-    const hit = comments.find((k) => k.message.startsWith(`constant ${c.name}: `))
-    if (hit !== undefined) refusedConstants.set(c.id as string, hit)
-  }
-  const refusedFunctions = new Map<string, { line: number; code: string; message: string }>()
-  for (const fn of mod.functions) {
-    const hit = comments.find((k) => k.message.startsWith(`function ${fn.name}: `))
-    if (hit !== undefined) refusedFunctions.set(fn.id as string, hit)
-  }
-
+/** The tsl-map/1 map of one module of `t`, from its outcomes: an emitted declaration is an entry at its `leanLine`
+ * with its `lean` name, a refused one is a translator refusal at its `leanLine` with its code and detail; the spans
+ * (TSIR for a function or constant, the statement for a type) and the front end's refusals come from `front`. Nothing
+ * is read back from the Lean text. Throws (internal error) when `module` is not a module of `t` (a refused project has
+ * none), when a function or constant has no span in `front`, or when two declarations map to one Lean name. */
+export function buildSourceMap(t: Translation, module: string, front: FrontFacts): ModuleSourceMap {
+  if (!t.modules.has(module)) bug(`source map: module ${module} is not a module of the translation`)
+  const typeSpanById = new Map(front.typeSpans.map((s) => [s.decl, s.span]))
+  const declSpanById = new Map(front.declSpans.map((s) => [s.decl, s.span]))
   const entries: SourceMapEntry[] = []
   const refused: RefusedEntry[] = []
   const seen = new Set<string>()
-  const push = (entry: SourceMapEntry): void => {
-    if (seen.has(entry.lean)) bug(`source map: two declarations map to the Lean name \`${entry.lean}\``)
-    seen.add(entry.lean)
-    entries.push(entry)
-  }
-
-  for (const fn of mod.functions) {
-    const hit = refusedFunctions.get(fn.id as string)
-    if (hit !== undefined) {
-      refused.push({ tsirId: fn.id as string, reporter: "translator", codes: [hit.code], ts: fn.span, message: hit.message, leanLine: hit.line })
+  for (const outcome of t.declarations.values()) {
+    if (outcome.module !== module) continue
+    const ts = outcome.kind === "type" ? (typeSpanById.get(outcome.id) ?? null) : (declSpanById.get(outcome.id) ?? bug(`source map: ${outcome.kind} ${outcome.id} has no TSIR span in the front facts`))
+    if (outcome.status === "refused") {
+      refused.push({ tsirId: outcome.id, reporter: "translator", codes: [outcome.code], ts, message: outcome.detail, leanLine: outcome.leanLine })
       continue
     }
-    const name = names.site(fn.id as string)
-    push({ lean: names.ref(fn.id as string), kind: "function", tsirId: fn.id as string, leanLine: findDeclLine(lines, name, `function ${fn.id}`), ts: fn.span, spanSource: "tsir" })
-  }
-  for (const constant of mod.constants) {
-    const hit = refusedConstants.get(constant.id as string)
-    if (hit !== undefined) {
-      refused.push({ tsirId: constant.id as string, reporter: "translator", codes: [hit.code], ts: constant.span, message: hit.message, leanLine: hit.line })
-      continue
-    }
-    const name = names.site(constant.id as string)
-    push({ lean: names.ref(constant.id as string), kind: "constant", tsirId: constant.id as string, leanLine: findDeclLine(lines, name, `constant ${constant.id}`), ts: constant.span, spanSource: "tsir" })
-  }
-  for (const decl of mod.types) {
-    const name = names.site(decl.id as string, decl.k)
-    const ts = typeSpanById.get(decl.id as string) ?? null
-    push({ lean: names.ref(decl.id as string, decl.k), kind: "type", tsirId: decl.id as string, leanLine: findDeclLine(lines, name, `type ${decl.id}`), ts, spanSource: ts === null ? null : "statement" })
+    if (seen.has(outcome.lean)) bug(`source map: two declarations map to the Lean name \`${outcome.lean}\``)
+    seen.add(outcome.lean)
+    entries.push({ lean: outcome.lean, kind: outcome.kind, tsirId: outcome.id, leanLine: outcome.leanLine, ts, spanSource: ts === null ? null : outcome.kind === "type" ? "statement" : "tsir" })
   }
   entries.sort((a, b) => (a.lean < b.lean ? -1 : a.lean > b.lean ? 1 : 0))
-
-  // Other translator refusal comments (inside a function body): attribute to
-  // the nearest preceding declaration.
-  const accounted = new Set([...refusedConstants.values(), ...refusedFunctions.values()].map((c) => c.line))
-  const byLine = [...entries].sort((a, b) => a.leanLine - b.leanLine)
-  for (const comment of comments) {
-    if (accounted.has(comment.line)) continue
-    let owner: SourceMapEntry | undefined
-    for (const entry of byLine) if (entry.leanLine < comment.line) owner = entry
-    refused.push({ tsirId: owner?.tsirId ?? null, reporter: "translator", codes: [comment.code], ts: owner?.ts ?? null, message: comment.message, leanLine: comment.line })
-  }
-  for (const f of input.frontRefused ?? []) {
+  for (const f of front.refused) {
     refused.push({ tsirId: f.decl, reporter: "front", codes: [...f.codes], ts: f.span ?? null })
   }
   refused.sort((a, b) => {
@@ -181,7 +123,7 @@ export function buildSourceMap(input: SourceMapInput): ModuleSourceMap {
     const right = `${b.tsirId ?? ""}\u0000${b.reporter}\u0000${b.leanLine ?? 0}`
     return left < right ? -1 : left > right ? 1 : 0
   })
-  return { version: SOURCE_MAP_VERSION, module: mod.path, entries, refused }
+  return { version: SOURCE_MAP_VERSION, module, entries, refused }
 }
 
 /** Canonical JSON of a map (the bytes committed as `<Module>.sourcemap.json`). */
@@ -258,12 +200,12 @@ export function positionOf(text: string, offset: number): { line: number; column
 }
 
 export interface RoundTripEnv {
-  /** The names the map was built with. */
-  readonly names: LeanNames
+  /** The Lean module name of the map's module (`ModuleOutcome.lean`): the namespace its entries live under. */
+  readonly prefix: string
   /** TS source text of a repo-relative file under the corpus root, or `undefined`. */
   readonly readSource: (file: string) => string | undefined
   /** The Lean text the map was built from. */
-  readonly leanText: string
+  readonly leanFile: string
 }
 
 /** Verify a map against the real Lean text and the real TS sources.
@@ -272,12 +214,13 @@ export interface RoundTripEnv {
  *  - every span lies inside its source file, its line/column agree with the
  *    UTF-16 offsets, and its text names the declaration's TS identifier;
  *  - forward and reverse lookups agree for every spanned entry;
+ *  - every translator refusal's Lean line holds its code;
  *  - every refused entry has a code, and a span unless it is a translator
  *    refusal outside any declaration. */
 export function verifySourceMap(map: ModuleSourceMap, env: RoundTripEnv): string[] {
   const problems: string[] = []
-  const lean = env.leanText.split("\n")
-  const prefix = env.names.module(map.module).lean
+  const lean = env.leanFile.split("\n")
+  const prefix = env.prefix
   const names = new Set<string>()
   for (const entry of map.entries) {
     if (names.has(entry.lean)) problems.push(`${entry.lean}: duplicate entry`)
@@ -322,6 +265,9 @@ export function verifySourceMap(map: ModuleSourceMap, env: RoundTripEnv): string
     }
   }
   for (const r of map.refused) {
+    if (r.reporter === "translator" && r.leanLine !== undefined && r.codes.length > 0 && !(lean[r.leanLine - 1] ?? "").includes(r.codes[0]!)) {
+      problems.push(`refused ${r.tsirId ?? "<none>"}: Lean line ${r.leanLine} does not hold ${r.codes[0]}`)
+    }
     if (r.codes.length === 0) problems.push(`refused ${r.tsirId ?? "<none>"}: no code`)
     if (r.ts === null && r.tsirId !== null) problems.push(`refused ${r.tsirId}: no TS span`)
     if (r.ts !== null) {

@@ -3,7 +3,7 @@ id: T-OUT-02
 title: "Consumers read outcomes: source maps, corpus, drt, verify and scripts stop re-parsing Lean or deep-importing the translator"
 phase: OUT
 lane: translate
-status: claimed
+status: in-progress
 owner: impl-OUT02
 claimed_at: 2026-10-04T17:24Z
 size: M
@@ -13,6 +13,11 @@ human_gate: null
 touches:
   - "packages/translate/src/sourcemap.ts"
   - "packages/translate/src/index.ts"
+  - "packages/translate/src/emit.ts"
+  - "packages/translate/src/lean-names.ts"
+  - "packages/cli/test/verify.test.ts"
+  - "packages/translate/test/program.test.ts"
+  - "packages/translate/test/funs.test.ts"
   - "packages/translate/test/sourcemap.test.ts"
   - "packages/cli/src/corpus.ts"
   - "packages/cli/src/commands/drt.ts"

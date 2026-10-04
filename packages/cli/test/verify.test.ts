@@ -575,6 +575,7 @@ describe("tsl-report/0 assembly and validation (T-P2-10)", () => {
       realmReliances: [{ decl: `v:${path}#g`, assumption: "a:realm.6", id: "a:realm.6.g.1", span: span(path, 70, 75) }],
     },
     modules: [mod],
+    leanModules: new Map([[path, "TsLeanCorpus.Apps.Probe"]]),
     maps: [{
       version: "tsl-map/1" as const, module: path, refused: [],
       entries: [

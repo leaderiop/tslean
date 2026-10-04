@@ -4,8 +4,8 @@ import { dirname, join, resolve } from "node:path"
 import type { ModuleSourceMap, SourceMapEntry } from "@ts-lean/translate"
 import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, idModule, toCanonicalJson } from "@ts-lean/tsir"
-import { leanRootProblem, moduleIdentity } from "@ts-lean/translate"
-import { ProjectRefused, compareTree, extractTypeValid, formatDiagnostic, leanCorpusFiles, readTsirGoldens, staleTsirFiles, tsirGoldenFiles, writeLeanTree } from "../corpus.ts"
+import { leanRootProblem } from "@ts-lean/translate"
+import { ProjectRefused, compareTree, extractTypeValid, formatDiagnostic, leanCorpusTranslation, readTsirGoldens, staleTsirFiles, tsirGoldenFiles, writeLeanTree } from "../corpus.ts"
 import type { GoldenManifest } from "../corpus.ts"
 import { ALLOWED_AXIOMS, LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, auditLibrary, checkToolchainVersion, formatAuditFinding, introspect, processToolchain, readLakefile, resolveLake, toolchainHint } from "../lean/index.ts"
 import type { Introspection, IntrospectedTheorem, LeanRun, LeanToolchain } from "../lean/index.ts"
@@ -234,12 +234,12 @@ interface SourceIndex {
   readonly byId: ReadonlyMap<string, SourceMapEntry>
 }
 
-function indexMaps(maps: readonly ModuleSourceMap[], root: string): SourceIndex {
+function indexMaps(maps: readonly ModuleSourceMap[], leanModules: ReadonlyMap<string, string>): SourceIndex {
   const byModule = new Map<string, ModuleSourceMap>()
   const byLean = new Map<string, SourceMapEntry>()
   const byId = new Map<string, SourceMapEntry>()
   for (const m of maps) {
-    byModule.set(moduleIdentity(m.module, root).lean, m)
+    byModule.set(leanModules.get(m.module)!, m)
     for (const e of m.entries) {
       byLean.set(e.lean, e)
       byId.set(e.tsirId, e)
@@ -386,13 +386,15 @@ export interface BuildContext {
   readonly manifest: GoldenManifest
   readonly modules: readonly TsirModule[]
   readonly maps: readonly ModuleSourceMap[]
+  /** The Lean module name of each TS module (`Translation.modules`), by TS module path. */
+  readonly leanModules: ReadonlyMap<string, string>
   readonly intro: Introspection | null
 }
 
 export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]): unknown {
   const layout = ctx.layout ?? CORPUS_LAYOUT
   const EXTERNAL_PREFIX = externalPrefix(layout.leanRoot)
-  const index = indexMaps(ctx.maps, layout.leanRoot)
+  const index = indexMaps(ctx.maps, ctx.leanModules)
   const buildPassed = steps.find((s) => s.step === "build")?.status === "pass" && ctx.intro !== null
   const declInfo = new Map((ctx.intro?.decls ?? []).map((d) => [d.lean, d]))
   const register = new Map<string, RegisterEntry>()
@@ -1063,6 +1065,7 @@ async function verifyProject(args: VerifyArgs, root: string, tsconfig: string, t
   let manifest = EMPTY_MANIFEST
   let modules: readonly TsirModule[] = []
   let maps: ModuleSourceMap[] = []
+  let leanModules: ReadonlyMap<string, string> = new Map()
 
   // 1. extract: the project type-checks and extracts; its TSIR and manifest
   // go to <workspace>/tsir (what `ts-lean extract --out` writes).
@@ -1089,7 +1092,8 @@ async function verifyProject(args: VerifyArgs, root: string, tsconfig: string, t
   else {
     try {
       const golden = readTsirGoldens(tsirDir)
-      const files = leanCorpusFiles(golden.manifest, golden.modules, { prefix: "", root: leanRoot })
+      const { files, translation } = leanCorpusTranslation(golden.manifest, golden.modules, { prefix: "", root: leanRoot })
+      leanModules = new Map([...translation.modules].map(([path, m]) => [path, m.lean]))
       maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
       const removed = writeLeanTree(workspace, files, leanRoot).removed
       manifest = golden.manifest
@@ -1103,7 +1107,7 @@ async function verifyProject(args: VerifyArgs, root: string, tsconfig: string, t
       else steps.push(step("translate", "fail", `TSIR refused: ${error instanceof Error ? error.message : String(error)}`))
     }
   }
-  const index = indexMaps(maps, leanRoot)
+  const index = indexMaps(maps, leanModules)
 
   // 3–5. build, audit, theorems in the generated workspace.
   let intro: Introspection | null = null
@@ -1140,7 +1144,7 @@ async function verifyProject(args: VerifyArgs, root: string, tsconfig: string, t
     steps.push(...checked.steps)
     intro = checked.intro
   }
-  const { code } = finish(args, steps, { root, lakeRoot: workspace, proofs, layout, manifest, modules, maps, intro }, dirs)
+  const { code } = finish(args, steps, { root, lakeRoot: workspace, proofs, layout, manifest, modules, maps, leanModules, intro }, dirs)
   return refused ? 2 : code
 }
 
@@ -1173,9 +1177,11 @@ async function verifyCorpus(args: VerifyArgs, root: string, tc: LeanToolchain): 
   // the committed Lean corpus.
   let golden: { manifest: GoldenManifest; modules: readonly TsirModule[] } | null = null
   let maps: ModuleSourceMap[] = []
+  let leanModules: ReadonlyMap<string, string> = new Map()
   try {
     golden = readTsirGoldens(resolve(root, CORPUS.goldens))
-    const files = leanCorpusFiles(golden.manifest, golden.modules, { root: CORPUS_LAYOUT.leanRoot })
+    const { files, translation } = leanCorpusTranslation(golden.manifest, golden.modules, { root: CORPUS_LAYOUT.leanRoot })
+    leanModules = new Map([...translation.modules].map(([path, m]) => [path, m.lean]))
     maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
     const diff = compareTree(resolve(root, CORPUS.leanRoot), files, ["TsLeanCorpus"])
     const failures = [
@@ -1189,7 +1195,7 @@ async function verifyCorpus(args: VerifyArgs, root: string, tc: LeanToolchain): 
   } catch (error) {
     steps.push(step("translate", "fail", `TSIR refused: ${error instanceof Error ? error.message : String(error)}`))
   }
-  const index = indexMaps(maps, CORPUS_LAYOUT.leanRoot)
+  const index = indexMaps(maps, leanModules)
 
   // 3–5. build, audit, theorems.
   let intro: Introspection | null = null
@@ -1213,7 +1219,7 @@ async function verifyCorpus(args: VerifyArgs, root: string, tc: LeanToolchain): 
     steps.push(...checked.steps)
     intro = checked.intro
   }
-  const { code, report } = finish(args, steps, { root, lakeRoot, proofs: args.proofs, layout: CORPUS_LAYOUT, manifest: golden?.manifest ?? EMPTY_MANIFEST, modules: golden?.modules ?? [], maps, intro }, [lakeRoot, root])
+  const { code, report } = finish(args, steps, { root, lakeRoot, proofs: args.proofs, layout: CORPUS_LAYOUT, manifest: golden?.manifest ?? EMPTY_MANIFEST, modules: golden?.modules ?? [], maps, leanModules, intro }, [lakeRoot, root])
   if (report === null) return 1
   if (extractFailed && golden === null) return 2
   return code

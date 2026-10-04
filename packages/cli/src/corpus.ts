@@ -25,6 +25,7 @@ import type { ExtractResult } from "@ts-lean/front"
 import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, decodeTsirModule, idModule, toCanonicalJson } from "@ts-lean/tsir"
 import { buildSourceMap, renderSourceMap, translate } from "@ts-lean/translate"
+import type { Translation } from "@ts-lean/translate"
 
 export const GOLDEN_VERSION = "tsir-goldens/1"
 
@@ -258,12 +259,15 @@ export function readTsirGoldens(dir: string): { readonly manifest: GoldenManifes
  * (`LeanNames.layoutProblems`), or (`TSL-E511`) when their type declarations
  * alone import one another in a cycle: the translator's `projectRefusals`.
  * The modules are translated as ONE program (`translate()`, T-P2-55):
- * each module imports every module whose declarations its Lean text names. */
-export function leanCorpusFiles(
+ * each module imports every module whose declarations its Lean text names.
+ * The source maps are built from the translation's per-declaration outcomes
+ * (`buildSourceMap`); {@link leanCorpusTranslation} also returns the
+ * `Translation`, for a caller that reads module identities or outcomes. */
+export function leanCorpusTranslation(
   manifest: Pick<GoldenManifest, "refused" | "typeSpans">,
   decoded: readonly TsirModule[],
   options: { readonly reverse?: boolean; readonly prefix?: string; readonly root: string },
-): Readonly<Record<string, string>> {
+): { readonly files: Readonly<Record<string, string>>; readonly translation: Translation } {
   const prefix = options.prefix ?? "apps/"
   const root = options.root
   const ordered = [...decoded].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
@@ -278,20 +282,24 @@ export function leanCorpusFiles(
   const files: Record<string, string> = { ...translation.files }
   for (const mod of covered) {
     const identity = translation.modules.get(mod.path)!
-    // Type declarations carry no span in TSIR; the manifest's statement spans
-    // locate the named ones. Refused declarations come from the same manifest.
+    // Functions and constants carry their span in TSIR; type declarations carry
+    // none, the manifest's statement spans locate the named ones. Refused
+    // declarations come from the same manifest.
     const ofModule = (row: { readonly decl: string }): boolean => idModule(row.decl) === mod.path
     files[identity.file.replace(/\.lean$/, ".sourcemap.json")] = renderSourceMap(
-      buildSourceMap({
-        module: mod,
-        root: translation.root,
-        leanText: translation.files[identity.file]!,
-        frontRefused: manifest.refused.filter(ofModule),
+      buildSourceMap(translation, mod.path, {
+        declSpans: [...mod.functions, ...mod.constants].map((d) => ({ decl: d.id as string, span: d.span })),
+        refused: manifest.refused.filter(ofModule),
         typeSpans: manifest.typeSpans.filter(ofModule),
       }),
     )
   }
-  return files
+  return { files, translation }
+}
+
+/** {@link leanCorpusTranslation}'s files. */
+export function leanCorpusFiles(...args: Parameters<typeof leanCorpusTranslation>): Readonly<Record<string, string>> {
+  return leanCorpusTranslation(...args).files
 }
 
 /** Compare generated files with a directory: `stale`, `missing`, and (under

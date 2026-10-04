@@ -1,97 +1,88 @@
-import { readdirSync, readFileSync } from "node:fs"
-import { resolve } from "node:path"
+import { readFileSync } from "node:fs"
+import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import { SCHEMA_VERSION, decodeTsirProgram } from "@ts-lean/tsir"
-import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
-import {
-  buildSourceMap,
-  leanToTs,
-  positionOf,
-  renderSourceMap,
-  summarize,
-  tsToLean,
-  verifySourceMap,
-} from "../src/sourcemap.ts"
-import { DEFAULT_LEAN_ROOT, leanNames, moduleNamespace } from "../src/lean-names.ts"
-import { indexProgram } from "../src/program.ts"
+import type { SourceSpan, TsirModule, TsirType } from "@ts-lean/tsir"
+import { idModule } from "@ts-lean/tsir"
+import { readTsirGoldens } from "../../cli/src/corpus.ts"
+import { buildSourceMap, leanToTs, renderSourceMap, summarize, translate, tsToLean, verifySourceMap } from "../src/index.ts"
+import type { Translation } from "../src/index.ts"
+import { positionOf } from "../src/sourcemap.ts"
+import { functionOf, moduleOf } from "./support/translate-one.ts"
 
-const NAMES = leanNames(indexProgram([]), DEFAULT_LEAN_ROOT)
+/** Source maps are built from the translator's per-declaration outcomes (D-05, T-OUT-02): the Lean line, the Lean name,
+ * the TSIR span and the refusal code are read from `Translation.declarations`, never recovered from the Lean text. */
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const GOLDEN = resolve(REPO, "fixtures/golden/tsir")
 const CORPUS = resolve(REPO, "lean/TsLeanCorpus")
 
 // A tiny TS source and a module over it, spans computed from the text.
-const SOURCE = ["export interface Point {}", "export const limit = 3", "", "export function twice(x: number): number {", "  return x * 2", "}", ""].join("\n")
+const SOURCE = ["export interface Point {}", "export const limit = 3", "", "export function twice(x: number): number {", "  return x * 2", "}", "", "export function broken(): number {", "  return 1", "}", ""].join("\n")
 const span = (needle: string, endNeedle: string): SourceSpan => {
   const start = SOURCE.indexOf(needle)
   const end = SOURCE.indexOf(endNeedle, start) + endNeedle.length
   return { file: "apps/mini.ts", start, end, ...positionOf(SOURCE, start) }
 }
 const fnSpan = span("export function twice", "}")
+const brokenSpan = span("export function broken", "}")
 const constSpan = span("export const limit", "3")
-const mini = {
-  path: "apps/mini.ts",
-  types: [{ k: "record", id: "t:apps/mini.ts#Point", name: "Point", fields: [], exact: true }],
-  functions: [
-    { id: "v:apps/mini.ts#twice", name: "twice", span: fnSpan, params: [], result: { k: "num" }, throws: null, body: [] },
-    { id: "v:apps/mini.ts#gone", name: "gone", span: fnSpan, params: [], result: { k: "num" }, throws: null, body: [] },
-  ],
-  constants: [
-    { id: "v:apps/mini.ts#limit", name: "limit", span: constSpan, type: { k: "num" }, value: { k: "lit", value: 3, type: { k: "num" } } },
-    { id: "v:apps/mini.ts#bad", name: "bad", span: constSpan, type: { k: "num" }, value: { k: "lit", value: 3, type: { k: "num" } } },
-  ],
-  externals: [],
-  assumptions: [],
-} as unknown as TsirModule
-const ns = `TsLeanCorpus.${moduleNamespace("apps/mini.ts")}`
-const LEAN = [
-  `namespace ${ns}`,
-  "structure Record_Point where",
-  "  unit : Unit := ()",
-  "def limit : TsLean.JsNum := 3",
-  "-- TSL-E502: constant bad: has a fallible initialiser (not a pure term)",
-  "-- TSL-E507: function gone: uses bad, which the translator refused (TSL-E502)",
-  "def twice {ε : Type} (x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=",
-  "  do",
-  "    -- TSL-E500: a refusal line inside a body (a foreign emitter's)",
-  "    pure x",
-  `end ${ns}`,
-].join("\n")
 const typeSpan = span("export interface Point", "}")
-const input = {
-  module: mini,
-  root: DEFAULT_LEAN_ROOT,
-  leanText: LEAN,
-  typeSpans: [{ decl: "t:apps/mini.ts#Point", span: typeSpan }],
-  frontRefused: [{ decl: "v:apps/mini.ts#nope", codes: ["TSL-E101"], span: fnSpan }],
+const NUM: TsirType = { k: "num" }
+const SP = { file: "apps/mini.ts", start: 0, end: 0, line: 1, column: 1 }
+const lit = (value: number) => ({ k: "lit", value, type: NUM, span: SP })
+const ret = (value: unknown) => ({ k: "return", value }) as never
+/** `twice` is emitted; `broken` calls a library function the translator has no model of, so it is refused. */
+const mini: TsirModule = {
+  ...moduleOf("apps/mini.ts", {
+    types: [{ k: "record", id: "t:apps/mini.ts#Point", name: "Point", fields: [], exact: true }] as never,
+    functions: [
+      { ...functionOf("apps/mini.ts", "twice", { params: { x: NUM }, result: NUM, body: [ret({ k: "num", op: "mul", args: [{ k: "var", ref: "l:x", type: NUM, span: SP }, lit(2)], type: NUM, span: SP })] }), span: fnSpan },
+      { ...functionOf("apps/mini.ts", "broken", { result: NUM, body: [ret({ k: "libCall", model: "lib:es/Math#nope", receiver: null, args: [], type: NUM, span: SP })] }), span: brokenSpan },
+    ],
+    constants: [{ id: "v:apps/mini.ts#limit", name: "limit", exported: true, type: NUM, value: lit(3), span: constSpan }] as never,
+  }),
 }
-const env = { names: NAMES, leanText: LEAN, readSource: (f: string) => (f === "apps/mini.ts" ? SOURCE : undefined) }
+const translation: Translation = translate([mini])
+const FRONT = { declSpans: [{ decl: "v:apps/mini.ts#twice", span: fnSpan }, { decl: "v:apps/mini.ts#broken", span: brokenSpan }, { decl: "v:apps/mini.ts#limit", span: constSpan }], refused: [{ decl: "v:apps/mini.ts#nope", codes: ["TSL-E101"], span: fnSpan }], typeSpans: [{ decl: "t:apps/mini.ts#Point", span: typeSpan }] }
+const ns = `TsLeanCorpus.Apps.Mini`
+const leanText = translation.files[translation.modules.get("apps/mini.ts")!.file]!
+const env = { prefix: translation.modules.get("apps/mini.ts")!.lean, leanFile: leanText, readSource: (f: string) => (f === "apps/mini.ts" ? SOURCE : undefined) }
 
 describe("buildSourceMap", () => {
-  const map = buildSourceMap(input)
+  const map = buildSourceMap(translation, "apps/mini.ts", FRONT)
 
-  it("maps functions and constants by their TSIR span, sorted by Lean name", () => {
+  it("maps emitted declarations from their outcomes: Lean name, Lean line, TSIR span; sorted by Lean name", () => {
     expect(map.entries.map((e) => e.lean)).toEqual([`${ns}.Record_Point`, `${ns}.limit`, `${ns}.twice`])
+    for (const entry of map.entries) {
+      const outcome = translation.declarations.get(entry.tsirId)!
+      expect(outcome).toMatchObject({ status: "emitted", lean: entry.lean, leanLine: entry.leanLine })
+    }
     expect(leanToTs(map, `${ns}.twice`)).toBe(fnSpan)
-    expect(map.entries.find((e) => e.lean === `${ns}.twice`)?.leanLine).toBe(7)
+    expect(leanToTs(map, `${ns}.limit`)).toBe(constSpan)
+    expect(leanText.split("\n")[map.entries.find((e) => e.lean === `${ns}.twice`)!.leanLine - 1]).toMatch(/^def twice /)
   })
 
-  it("reports refusals: the front end's, and the translator's (constant, function and in-body)", () => {
+  it("a type takes the front end's statement span, a function or constant the TSIR span", () => {
+    expect(map.entries.map((e) => [e.kind, e.spanSource])).toEqual([["type", "statement"], ["constant", "tsir"], ["function", "tsir"]])
+    expect(map.entries.find((e) => e.kind === "type")!.ts).toBe(typeSpan)
+  })
+
+  it("reports the translator's refusals from the refused outcomes (code, detail, line, span) and the front end's from the manifest rows", () => {
     expect(map.refused.map((r) => [r.reporter, r.tsirId, r.codes[0]])).toEqual([
-      ["translator", "v:apps/mini.ts#bad", "TSL-E502"],
-      ["translator", "v:apps/mini.ts#gone", "TSL-E507"],
+      ["translator", "v:apps/mini.ts#broken", expect.stringMatching(/^TSL-E5/)],
       ["front", "v:apps/mini.ts#nope", "TSL-E101"],
-      ["translator", "v:apps/mini.ts#twice", "TSL-E500"],
     ])
-    // a refused constant or function is NOT a Lean declaration, so it is not an entry
-    expect(map.entries.some((e) => e.tsirId.endsWith("#bad") || e.tsirId.endsWith("#gone"))).toBe(false)
-    expect(map.refused.find((r) => r.tsirId === "v:apps/mini.ts#gone")).toMatchObject({ leanLine: 6, ts: fnSpan })
-    expect(map.refused.find((r) => r.leanLine === 9)?.ts).toBe(fnSpan)
+    const outcome = translation.declarations.get("v:apps/mini.ts#broken")!
+    expect(outcome.status).toBe("refused")
+    const refusal = map.refused.find((r) => r.tsirId === "v:apps/mini.ts#broken")!
+    expect(refusal).toMatchObject({ leanLine: outcome.leanLine, message: (outcome as { detail: string }).detail, ts: brokenSpan })
+    // a refused function is not a Lean declaration, so it is not an entry
+    expect(map.entries.some((e) => e.tsirId.endsWith("#broken"))).toBe(false)
+    expect(leanText.split("\n")[refusal.leanLine! - 1]).toContain(refusal.codes[0])
   })
 
   it("a type without a statement span maps with ts null, not silently absent", () => {
-    const bare = buildSourceMap({ ...input, typeSpans: [] })
+    const bare = buildSourceMap(translation, "apps/mini.ts", { ...FRONT, typeSpans: [] })
     const entry = bare.entries.find((e) => e.kind === "type")
     expect(entry?.ts).toBeNull()
     expect(entry?.spanSource).toBeNull()
@@ -99,13 +90,17 @@ describe("buildSourceMap", () => {
   })
 
   it("is deterministic and canonical", () => {
-    const again = renderSourceMap(buildSourceMap({ ...input, module: { ...mini, functions: [...mini.functions].reverse() } }))
+    const again = renderSourceMap(buildSourceMap(translate([mini]), "apps/mini.ts", { declSpans: [...FRONT.declSpans], refused: [...FRONT.refused], typeSpans: [...FRONT.typeSpans] }))
     expect(again).toBe(renderSourceMap(map))
     expect(again.endsWith("}\n")).toBe(true)
   })
 
-  it("an internal error, not a silent omission, when a declaration is not in the Lean text", () => {
-    expect(() => buildSourceMap({ ...input, leanText: LEAN.replace("def twice", "def thrice") })).toThrow(/ts-lean internal error.*twice/)
+  it("an internal error, not a span-less entry, when a function has no span in the front facts", () => {
+    expect(() => buildSourceMap(translation, "apps/mini.ts", { ...FRONT, declSpans: FRONT.declSpans.filter((d) => !d.decl.endsWith("#twice")) })).toThrow(/ts-lean internal error.*twice/)
+  })
+
+  it("an internal error, not an empty map, for a module the translation does not hold", () => {
+    expect(() => buildSourceMap(translation, "apps/other.ts", FRONT)).toThrow(/ts-lean internal error.*apps\/other\.ts/)
   })
 
   it("reverse lookup: a TS offset finds the innermost Lean declaration", () => {
@@ -115,17 +110,48 @@ describe("buildSourceMap", () => {
   })
 })
 
+describe("no refusal comment inside an emitted declaration", () => {
+  // The in-body comment attribution was deleted with the text parsing: a `-- TSL-E5` line is a refused declaration's
+  // own line, nowhere else.
+  const refusalLines = (t: Translation, path: string): number[] =>
+    t.files[t.modules.get(path)!.file]!.split("\n").flatMap((line, i) => (/^\s*-- TSL-E5\w*:/.test(line) ? [i + 1] : []))
+  const refusedLines = (t: Translation, path: string): number[] =>
+    [...t.declarations.values()].filter((d) => d.module === path && d.status === "refused").map((d) => d.leanLine).sort((a, b) => a - b)
+
+  it("the refusal comments of a module are exactly the lines of its refused outcomes", () => {
+    expect(refusalLines(translation, "apps/mini.ts")).toEqual(refusedLines(translation, "apps/mini.ts"))
+    expect(refusedLines(translation, "apps/mini.ts")).toHaveLength(1)
+  })
+
+  it("the corpus has none: every emitted declaration's lines are free of them", () => {
+    const corpus = translate(readTsirGoldens(GOLDEN).modules.filter((m) => m.path.startsWith("apps/")))
+    for (const path of corpus.modules.keys()) {
+      expect(refusalLines(corpus, path), path).toEqual([])
+      expect(refusedLines(corpus, path), path).toEqual([])
+    }
+  })
+})
+
 describe("verifySourceMap", () => {
-  const good = buildSourceMap(input)
+  const good = buildSourceMap(translation, "apps/mini.ts", FRONT)
   it("accepts a faithful map", () => expect(verifySourceMap(good, env)).toEqual([]))
 
-  it("rejects a moved span, a wrong line/column, a wrong Lean line and a missing source", () => {
+  it("rejects an entry whose line does not hold its name, and a refusal whose line does not hold its code", () => {
+    const twice = good.entries.find((e) => e.lean.endsWith(".twice"))!
+    const moved = { ...good, entries: good.entries.map((x) => (x === twice ? { ...x, leanLine: 2 } : x)) }
+    expect(verifySourceMap(moved, env).join("\n")).toMatch(/Lean line 2 does not declare/)
+    const broken = good.refused.find((r) => r.reporter === "translator")!
+    const elsewhere = { ...good, refused: good.refused.map((x) => (x === broken ? { ...x, leanLine: twice.leanLine } : x)) }
+    expect(verifySourceMap(elsewhere, env).join("\n")).toMatch(new RegExp(`Lean line ${twice.leanLine} does not hold ${broken.codes[0]}`))
+    expect(verifySourceMap({ ...good, refused: good.refused.map((x) => (x === broken ? { ...x, codes: ["TSL-E599"] } : x)) }, env).join("\n")).toMatch(/does not hold TSL-E599/)
+  })
+
+  it("rejects a moved span, a wrong line/column and a missing source", () => {
     const shift = (e: (typeof good.entries)[number], patch: object) => ({ ...good, entries: good.entries.map((x) => (x === e ? { ...x, ...patch } : x)) })
     const twice = good.entries.find((e) => e.lean.endsWith(".twice"))!
     expect(verifySourceMap(shift(twice, { ts: { ...fnSpan, start: fnSpan.start + 1 } }), env).join("\n")).toMatch(/span says .* but offset/)
     expect(verifySourceMap(shift(twice, { ts: { ...fnSpan, end: SOURCE.length + 5 } }), env).join("\n")).toMatch(/outside apps\/mini.ts/)
     expect(verifySourceMap(shift(twice, { ts: constSpan }), env).join("\n")).toMatch(/does not mention `twice`/)
-    expect(verifySourceMap(shift(twice, { leanLine: 2 }), env).join("\n")).toMatch(/Lean line 2 does not declare/)
     expect(verifySourceMap(good, { ...env, readSource: () => undefined }).join("\n")).toMatch(/source apps\/mini.ts not found/)
   })
 
@@ -145,29 +171,29 @@ describe("positionOf", () => {
   })
 })
 
-// The whole-corpus round trip. The committed maps are checked against an
-// oracle that does not use the builder: the TSIR goldens and the manifest.
+// The whole-corpus round trip. The maps are built from the outcomes of the translated goldens and compared with the
+// committed ones; the second half of the account is an oracle that does not use the builder: the TSIR goldens and the
+// manifest.
 describe("corpus source maps (47 modules)", () => {
-  const manifest = JSON.parse(readFileSync(resolve(GOLDEN, "manifest.json"), "utf8"))
-  const pascal = (s: string) => s.split(/[-_.]/).map((w) => (w === "" ? "" : w[0]!.toUpperCase() + w.slice(1))).join("")
-  const modules = readdirSync(GOLDEN)
-    .filter((f) => f.endsWith(".tsir.json"))
-    .map((f) => JSON.parse(readFileSync(resolve(GOLDEN, f), "utf8")))
-    .filter((m) => m.path.startsWith("apps/"))
-  const load = (m: { path: string }) => {
-    const base = resolve(CORPUS, m.path.replace(/\.ts$/, "").split("/").map(pascal).join("/"))
-    return { leanText: readFileSync(`${base}.lean`, "utf8"), committed: readFileSync(`${base}.sourcemap.json`, "utf8") }
+  const golden = readTsirGoldens(GOLDEN)
+  const modules = golden.modules.filter((m) => m.path.startsWith("apps/"))
+  const corpus = translate(modules, { root: "TsLeanCorpus" })
+  const ofModule = (path: string) => (row: { decl: string }) => idModule(row.decl) === path
+  const built = (path: string) => buildSourceMap(corpus, path, { declSpans: [...modules.find((m) => m.path === path)!.functions, ...modules.find((m) => m.path === path)!.constants].map((d) => ({ decl: d.id as string, span: d.span })), refused: golden.manifest.refused.filter(ofModule(path)), typeSpans: golden.manifest.typeSpans.filter(ofModule(path)) })
+  const committedOf = (path: string) => {
+    const identity = corpus.modules.get(path)!
+    return { identity, leanText: readFileSync(join(REPO, "lean", identity.file), "utf8"), committed: readFileSync(join(REPO, "lean", identity.file.replace(/\.lean$/, ".sourcemap.json")), "utf8") }
   }
-  const ofModule = (path: string) => (row: { decl: string }) => row.decl.slice(row.decl.indexOf(":") + 1, row.decl.indexOf("#")) === path
 
   it("covers all 47 modules", () => expect(modules).toHaveLength(47))
 
-  it("every module's map verifies against the Lean text and the TS source", () => {
+  it("every module's map verifies against the committed Lean text and the TS source", () => {
     const readSource = (f: string) => readFileSync(resolve(REPO, "fixtures", f), "utf8")
     const problems: string[] = []
     for (const m of modules) {
-      const { leanText, committed } = load(m)
-      problems.push(...verifySourceMap(JSON.parse(committed), { names: NAMES, leanText, readSource }).map((p) => `${m.path}: ${p}`))
+      const { identity, leanText, committed } = committedOf(m.path)
+      problems.push(...verifySourceMap(JSON.parse(committed), { prefix: identity.lean, leanFile: leanText, readSource }).map((p) => `${m.path}: ${p}`))
+      problems.push(...verifySourceMap(built(m.path), { prefix: identity.lean, leanFile: leanText, readSource }).map((p) => `${m.path}: ${p}`))
     }
     expect(problems).toEqual([])
   })
@@ -175,10 +201,10 @@ describe("corpus source maps (47 modules)", () => {
   it("every TSIR declaration is mapped or reported refused; every manifest refusal is reported", () => {
     const missing: string[] = []
     for (const m of modules) {
-      const map = JSON.parse(load(m).committed) as ReturnType<typeof buildSourceMap>
+      const map = built(m.path)
       const known = new Set([...map.entries.map((e) => e.tsirId), ...map.refused.map((r) => r.tsirId)])
       for (const d of [...m.functions, ...m.constants, ...m.types]) if (!known.has(d.id)) missing.push(d.id)
-      for (const r of manifest.refused.filter(ofModule(m.path))) {
+      for (const r of golden.manifest.refused.filter(ofModule(m.path))) {
         if (!map.refused.some((x) => x.reporter === "front" && x.tsirId === r.decl && x.ts !== null)) missing.push(`refusal ${r.decl}`)
       }
       for (const e of [...m.functions, ...m.constants]) {
@@ -188,22 +214,8 @@ describe("corpus source maps (47 modules)", () => {
     expect(missing).toEqual([])
   })
 
-  it("the committed maps are what the builder produces from the committed Lean (byte-identical)", () => {
-    for (const m of modules) {
-      const { leanText, committed } = load(m)
-      const program = decodeTsirProgram({
-        schemaVersion: SCHEMA_VERSION,
-        project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" },
-        dependencies: {},
-        modules: [m],
-        diagnostics: [],
-        contentHash: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-      })
-      const rebuilt = renderSourceMap(
-        buildSourceMap({ module: program.modules[0]!, root: DEFAULT_LEAN_ROOT, leanText, frontRefused: manifest.refused.filter(ofModule(m.path)), typeSpans: manifest.typeSpans.filter(ofModule(m.path)) }),
-      )
-      expect(rebuilt).toBe(committed)
-    }
+  it("the outcome-built maps are the committed maps, byte for byte", () => {
+    for (const m of modules) expect(renderSourceMap(built(m.path)), m.path).toBe(committedOf(m.path).committed)
   })
 
   // T-P5-02 (Effect adapter): +4 functions (the tagged data classes'
@@ -214,7 +226,6 @@ describe("corpus source maps (47 modules)", () => {
   // `name`, so visit (was TSL-E303) and permissionProvenance (was TSL-E217)
   // extract: +2 functions, 2 fewer front refusals.
   it("totals: 96 functions, 6 constants, 146 types (68 spanned), 75 front refusals, no translator refusals", () => {
-    const maps = modules.map((m) => JSON.parse(load(m).committed))
-    expect(summarize(maps)).toEqual({ functions: 96, constants: 6, types: 146, typesWithSpan: 68, typesWithoutSpan: 78, refusedFront: 75, refusedTranslator: 0 })
+    expect(summarize(modules.map((m) => built(m.path)))).toEqual({ functions: 96, constants: 6, types: 146, typesWithSpan: 68, typesWithoutSpan: 78, refusedFront: 75, refusedTranslator: 0 })
   })
 })

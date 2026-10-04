@@ -5,7 +5,7 @@ import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir
 import { readTsirGoldens } from "../../cli/src/corpus.ts"
 import { emissionLog, resetEmissionLog, translate } from "../src/translation.ts"
 import { ID_FIELDS, indexProgram, mentionedIds } from "../src/program.ts"
-import { buildSourceMap } from "../src/sourcemap.ts"
+import { buildSourceMap } from "../src/index.ts"
 import { REPO } from "./support/lean-probe.ts"
 import { DEFAULT_LEAN_ROOT } from "../src/lean-names.ts"
 
@@ -436,7 +436,7 @@ describe("T-P2-34: a refusal closes across modules and is counted", () => {
     const b = modules.find((m) => m.path === "b.ts")!
     const text = translation.files[translation.modules.get("b.ts")!.file]!
     expect(text).toContain("-- TSL-E507: function user: uses k of a.ts, which the translator refused (TSL-E500)")
-    const map = buildSourceMap({ module: b, root: translation.root, leanText: text, frontRefused: [], typeSpans: [] })
+    const map = buildSourceMap(translation, b.path, { declSpans: b.functions.map((f) => ({ decl: f.id as string, span: f.span })), refused: [], typeSpans: [] })
     expect(map.refused).toEqual([
       expect.objectContaining({ tsirId: user.id, reporter: "translator", codes: ["TSL-E507"], message: expect.stringContaining("uses k of a.ts") }),
     ])

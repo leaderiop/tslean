@@ -15,6 +15,7 @@ import { readdirSync, writeFileSync, mkdirSync, readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { extractProgram } from "../packages/front/src/index.ts"
 import { goldenFileName, tsirGoldenFiles } from "../packages/cli/src/corpus.ts"
+import { idModule } from "../packages/tsir/src/index.ts"
 
 export { goldenFileName }
 
@@ -97,14 +98,14 @@ export async function printParity() {
   const { manifest } = await buildGoldens()
   const perModule = new Map()
   for (const r of manifest.refused) {
-    const mod = r.decl.slice(r.decl.indexOf(":") + 1, r.decl.indexOf("#"))
+    const mod = idModule(r.decl)
     const arr = perModule.get(mod) ?? []
     arr.push(...r.codes)
     perModule.set(mod, arr)
   }
   const byCode = new Map()
   for (const r of manifest.refused) {
-    const mod = r.decl.slice(r.decl.indexOf(":") + 1, r.decl.indexOf("#"))
+    const mod = idModule(r.decl)
     byCode.set(mod, [...(byCode.get(mod) ?? []), ...r.codes])
   }
   const rows = []
