@@ -313,7 +313,7 @@ T-VAL-04 → T-NAME-01 → T-OUT-01 → T-BLT-10 → T-FLOW-05 → T-VAL-05 → 
 
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [T-OUT-01](epics/OUT/tasks/T-OUT-01-translate-outcomes.md) ★ | translate(): one interface returning per-declaration outcomes; DeclarationScope replaces EmitContext | `todo` | — | L |  | W7 | T-NAME-01, T-FLOW-01, T-P2-55, T-P2-56 | D-05, D-10 | C10.1, C10.3, C10.4, C10.5, C02.5 | — |
+| [T-OUT-01](epics/OUT/tasks/T-OUT-01-translate-outcomes.md) ★ | translate(): one interface returning per-declaration outcomes; DeclarationScope replaces EmitContext | `todo` | — | L |  | W7 | T-NAME-01, T-FLOW-01, T-P2-55, T-P2-56, T-FLOW-04 | D-05, D-10 | C10.1, C10.3, C10.4, C10.5, C02.5 | — |
 | [T-OUT-02](epics/OUT/tasks/T-OUT-02-consumers-read-outcomes.md) | Consumers read outcomes: source maps, corpus, drt, verify and scripts stop re-parsing Lean or deep-importing the translator | `todo` | — | M |  | W8 | T-OUT-01, T-VAL-04, T-P2-55 | D-05, D-10 | C10.1, C10.2, C10.6, C05.3 | — |
 | [T-OUT-03](epics/OUT/tasks/T-OUT-03-backward-mode.md) ★ | Backward functions as a mode of the main emitter; the dormant backward.ts is deleted | `todo` | — | L |  | W15 | T-OUT-01, T-BLT-08, T-P2-55 | D-05, D-10 | C05.6 | — |
 | [T-OUT-04](epics/OUT/tasks/T-OUT-04-spec-008-linking-producers.md) | Spec 008: name the real producers of TSL-E507 and TSL-E511 (the program reference graph), not the deleted per-module closure | `todo` | — | S |  | W8 | T-OUT-01 | D-05 | C10.3 | — |

@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: normal
-depends_on: [T-NAME-01, T-FLOW-01, T-P2-55, T-P2-56]
+depends_on: [T-NAME-01, T-FLOW-01, T-P2-55, T-P2-56, T-FLOW-04]
 human_gate: null
 touches:
   - "packages/translate/src/**"
