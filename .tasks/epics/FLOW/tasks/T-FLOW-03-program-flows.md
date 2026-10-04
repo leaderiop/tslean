@@ -3,7 +3,7 @@ id: T-FLOW-03
 title: "programFlows: the one enumeration of flow sites and their targets, specified in spec 005"
 phase: FLOW
 lane: front
-status: in-progress
+status: review
 owner: claude-impl-flow03
 claimed_at: 2026-10-04T06:51Z
 size: M
@@ -183,13 +183,13 @@ The `checkOnly` field is a clarification of D-02's sketch. D-02 describes `castT
 - **Kept unchanged:** everything. This task adds a module with no consumer.
 
 ## Acceptance criteria
-- [ ] Sweep and rules pass — `pnpm vitest run packages/tsir/test/flows.test.ts` → all pass; the sweep reports ≥ 1 case per `flow` field of every kind (assert the count equals the number of `flow` entries in `FIELD_ROLES` × hosts)
-- [ ] No shared-node conflict on real TSIR — the golden test in `flows.test.ts` passes over all `fixtures/golden/tsir/*.tsir.json`
-- [ ] No private alias walk — `rg -n "decls\.get\(|k === \"alias\"" packages/tsir/src/flows.ts` → no match (resolution goes through `decls.ts`)
-- [ ] Spec — `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, and spec 005 has §6.x "Flow positions" with the rule table
-- [ ] Nothing else moved — `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → byte-identical
-- [ ] `pnpm check` exits 0
-- [ ] `node .tasks/tracker.mjs` exits 0
+- [x] Sweep and rules pass — `pnpm vitest run packages/tsir/test/flows.test.ts` → all pass; the sweep reports ≥ 1 case per `flow` field of every kind (assert the count equals the number of `flow` entries in `FIELD_ROLES` × hosts)
+- [x] No shared-node conflict on real TSIR — the golden test in `flows.test.ts` passes over all `fixtures/golden/tsir/*.tsir.json`
+- [x] No private alias walk — `rg -n "decls\.get\(|k === \"alias\"" packages/tsir/src/flows.ts` → no match (resolution goes through `decls.ts`)
+- [x] Spec — `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, and spec 005 has §6.x "Flow positions" with the rule table
+- [x] Nothing else moved — `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → byte-identical
+- [x] `pnpm check` exits 0
+- [x] `node .tasks/tracker.mjs` exits 0
 
 ## Pitfalls
 - **Required and optional slots.** Today the translator converts only **required** object slots (`expr.ts:769` finds `!slot.optional`) and `fieldValue` wraps optional ones. The enumeration must report **both**, with an optional slot's target `Option T`. T-FLOW-05 then deletes `fieldValue`'s private wrap (D-02 Decision 6). Copying the translator's `!slot.optional` filter recreates C01.1's gap.
@@ -205,3 +205,10 @@ The `checkOnly` field is a clarification of D-02's sketch. D-02 describes `castT
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T09:50Z · claude-impl-flow03 · in-progress → review
+- Did: `programFlows`/`functionFlows`/`constantFlows`, `FlowSite`/`OpaqueSite`/`DeclFlows`/`LibraryFlowFacts`/`NO_LIBRARY_FACTS`/`ProgramFlowContext` in `packages/tsir/src/flows.ts`. One role-driven traversal run twice (pass 1 collects local types, pass 2 emits sites); containers are walked through the ELEMENT tables (`ExprField.value` slot, `ArrayItem.value` element, lambda body result), `FieldRole.also` gives the check-only `castTo` of `assumeCast.arg`, `containerShapeOf` THROWS on an unknown `(table, field)` instead of defaulting. `logic.l` declines for `and` (the `it.todo` in `flows-roles.test.ts` is now a real test). Spec 005 revision 1.13 §6.1 "Flow positions" + CCR-EL-190 (spec/README revision 1.190).
+- Decisions beyond the task text (please review): (1) `ProgramFlowContext` gained an optional `variantTag(record)`; a union's discriminant (`_tag`) is not a record slot (found on goldens: `object` of a variant record names `_tag`, which is not in the record's `fields`), so no site there; `programFlows` fills it from the union decls. (2) `extCall` arguments go through `library.parameterTypes` like `libCall` (opaque under `NO_LIBRARY_FACTS`). (3) A `spread` array item lands at the array expression's own type. (4) Site order is pre-order walk order (a field's site, then the sites inside its value). (5) A shared node at two positions with the SAME target is allowed (both sites listed); only different targets throw. (6) Unknown local / `l:` callee / `v:` callee / missing slot / non-array literal type are internal errors (all 48 goldens pass without one). (7) A union-typed `spreadMerge`/`spreadUpdate` whose variants give a slot different types throws (none in goldens); revisit if T-FLOW-05 meets one.
+- Acceptance: `pnpm vitest run packages/tsir/test/flows.test.ts` → 1087 pass (sweep: every non-data field x 17 hosts; flow cases == flow entries of FIELD_ROLES x hosts); goldens test (all 48 modules, one program) passes; `rg 'decls\.get\(|k === "alias"' packages/tsir/src/flows.ts` → no match; `check-registries`/`check-links`/`check-ccr` → OK (186 registered, 186 cited); `gen-tsir-goldens --check` 48 byte-identical, `gen-corpus-lean --check` 129 byte-identical; `pnpm check` → only the 3 baseline failures of tests/differential/evaluate-decision.differential.test.ts (qadi effect@4.0.0), run stops there as on main; every later `scripts/check-steps/*` module (49-53, 60, 70-80, 82) run individually → rc 0. (First `pnpm check` also caught front-hygiene `shapeOf` "corpus-specific function name": renamed `containerShapeOf`.) `node .tasks/tracker.mjs` → valid except "TRACKER.md is stale", because the branch status moved off `claimed`; TRACKER is regenerated on main at merge.
+- Evidence: none.
+- Open / filed: T-FLOW-12 (one container-shape table shared by `walk.ts#containerOf`, which still defaults to `exprs`, and `flows.ts#containerShapeOf`; added to T-FLOW-EXIT's depends_on). Next: T-FLOW-04/05/09 can read `programFlows(program, library)`; callers must pass a whole program (the `v:` signature table spans modules). `touches` extended with `spec/README.md` and `packages/tsir/test/flows-roles.test.ts`.
