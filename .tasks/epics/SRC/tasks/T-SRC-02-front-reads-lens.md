@@ -3,7 +3,7 @@ id: T-SRC-02
 title: "Front ownership passes read the declaration lens: one primitive-kind set, one record and field lookup"
 phase: SRC
 lane: front
-status: review
+status: done
 owner: claude-impl-src02
 claimed_at: 2026-10-04T03:46Z
 size: S
@@ -145,3 +145,10 @@ The `decls` arguments stay what the callers pass today (`ReadonlyMap<string, Tsi
 - Deviations: (1) the task's acceptance `rg -nE '…'` is invalid in ripgrep (`-E` takes an encoding); used `rg -n -e`. (2) `effects.ts#valueFlow` uses `isPrimitiveType(type)` rather than `PRIMITIVE_KINDS.has(type.k)`, because the lens set is typed over `TsirType["k"]`; the semantics are identical. (3) The claim command raced a long lock wait; the claim commit a6e72b5d carries `claimed_at: 2026-10-04T03:46Z`, which is the time the command started waiting for the lock.
 - Open: none.
 - Next: T-FLOW-04 (rewrites `exact.ts`) and T-CHK-02 (`call-flows.ts`) may now proceed from the lens; the reviewer should regenerate `.tasks/TRACKER.md` on `main` at merge.
+
+### 2026-10-04T05:10Z · claude-review-src02 · review → done
+- Verdict: approved. Behaviour preserved.
+- Checked against `packages/tsir/src/decls.ts`: the lens `PRIMITIVE_KINDS` is the same eight kinds as all four deleted sets (num, bigint, str, bool, undef, null, void, lit). The three `isPrimitiveType` sites in `exact.ts` (`keysWithin`, `flowExact`, `nestedExact`) are the only old callers and all pass `{ throughOption: true }`, matching the old recursion through `option`. `effects.ts`, `local.ts`, `params.ts` read the non-option set, as before. `recordOf`/`recordsOf`/`resolveDecl`/`fieldValueType` are semantically identical to the deleted copies apart from the `depth > 16` cut-off (now any chain length) and alias cycles (old: gave up; new: unresolved, so `undefined`/`[]`). One theoretical difference: `unaliased` on an alias chain ending at an unknown id returned the dangling ref before and returns the original type now; only a dangling TSIR could show it, none exists in the corpus.
+- Deviation judged: `rg -nE` is invalid in ripgrep; `rg -n -e` is the same pattern. The deletion checks also cover `effects.ts`, `local.ts` and `params.ts` (a broader sweep for `"bigint", "str"` and `"undef", "null", "void"` finds only `NIL_KINDS` in exact.ts, which is a different set). Accepted.
+- Commands: `gen-tsir-goldens --check` → 48 goldens byte-identical; `gen-corpus-lean --check` → 129 corpus files byte-identical; census on `main`@a6e72b5d vs branch, qadi at `../qadi` → `cmp` exit 0; five regression files → 2607 passed; `pnpm check` (after rebase onto main, twice) → only the known 3 `evaluate-decision.differential` failures (4715 passed), no flakes in a clean run; `scripts/check-steps/49-82` run individually → all OK; deletion rg checks → no match.
+- Merged ff-only after rebase onto current main.
