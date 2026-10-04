@@ -3,7 +3,7 @@ id: T-CHK-02
 title: "Detached type mapping owned by types.ts; withScratch is deleted"
 phase: CHK
 lane: front
-status: claimed
+status: in-progress
 owner: claude-impl-chk02
 claimed_at: 2026-10-04T06:34Z
 size: M
@@ -26,6 +26,8 @@ touches:
   - "packages/front/test/specs.test.ts"
   - "packages/front/test/adapter-effect.test.ts"
   - "packages/front/test/write.test.ts"
+  - "packages/front/test/record-field-accounting.test.ts"
+  - "packages/front/test/project.test.ts"
   - "scripts/check-front-hygiene.mjs"
 kpis: []
 adrs: []

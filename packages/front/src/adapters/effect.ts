@@ -32,7 +32,7 @@ import { rawChecker } from "../tsapi.ts"
 import type { Checker, CheckerAdapter, Node, SourceFile } from "../tsapi.ts"
 import { refuse, type DiagnosticCode } from "../diagnostics.ts"
 import { spanOf } from "../span.ts"
-import { adapterOf, declIdFor, mapType, typeArgumentsOf, type CheckerType, type TypeMapContext } from "../types.ts"
+import { declIdFor, declarations, mapType, registerDeclaration, typeArgumentsOf, type CheckerType, type TypeMapContext } from "../types.ts"
 import type { LowerContext } from "../lower/context.ts"
 import { localOf, refuseExpr, valueDeclId } from "../lower/context.ts"
 import { lowerExpr, type Lowered } from "../lower/expr.ts"
@@ -424,16 +424,16 @@ function computeDataClass(adapter: CheckerAdapter, declaration: Node): DataClass
 }
 
 /** The record declarations the type mapper produced for data classes, per
- * checker session and program-wide (a data class is also mapped in the
+ * checker-adapter session and program-wide (a data class is also mapped in the
  * modules that import it), so a lowered member read can be checked by the
  * record its receiver has. */
-const dataClassRecords = new WeakMap<Checker, Map<string, DataClass>>()
+const dataClassRecords = new WeakMap<CheckerAdapter, Map<string, DataClass>>()
 
 export function registerDataClassRecord(ctx: TypeMapContext, id: TypeId, data: DataClass): void {
-  let map = dataClassRecords.get(ctx.checker)
+  let map = dataClassRecords.get(ctx.adapter)
   if (map === undefined) {
     map = new Map()
-    dataClassRecords.set(ctx.checker, map)
+    dataClassRecords.set(ctx.adapter, map)
   }
   map.set(id, data)
 }
@@ -483,7 +483,7 @@ export function servicesRecord(ctx: TypeMapContext, ports: readonly ServicePort[
   }
   const name = `Services${keys.map((k) => capitalize(sanitize(k))).join("")}`
   const id: TypeId = declIdFor(ctx, ctx.sourceFile, name)
-  if (!ctx.decls.has(id)) ctx.decls.set(id, { k: "record", id, name, fields, exact: true })
+  registerDeclaration(ctx, { k: "record", id, name, fields, exact: true })
   return { k: "ref", decl: id }
 }
 
@@ -491,18 +491,18 @@ export function servicesRecord(ctx: TypeMapContext, ports: readonly ServicePort[
  * otherwise every member of the union must be a recognized port. */
 function mapRequirements(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number): TsirType | Diagnostic {
   if (isNever(type)) return NEVER
-  const table = serviceTable(adapterOf(ctx), ctx.sourceFiles)
+  const table = serviceTable(ctx.adapter, ctx.sourceFiles)
   const parts = view(type).isUnionType() ? view(type).getTypes() : [type]
   const ports: ServicePort[] = []
   for (const part of parts) {
     const identity = identityOfType(part)
     const found = identity === undefined ? undefined : table.byIdentity.get(identity)
     if (found === undefined || found.length === 0) {
-      return typeRefusal(ctx, "TSL-E403", at, `the requirement ${ctx.checker.typeToString(part)} is not a Context.Service port of the project`)
+      return typeRefusal(ctx, "TSL-E403", at, `the requirement ${rawChecker(ctx.adapter).typeToString(part)} is not a Context.Service port of the project`)
     }
     const keys = new Set(found.map((p) => p.key))
     if (keys.size > 1) {
-      return typeRefusal(ctx, "TSL-E403", at, `the requirement ${ctx.checker.typeToString(part)} names several ports (${[...keys].sort().join(", ")}): the key, not the type, is the runtime identity`)
+      return typeRefusal(ctx, "TSL-E403", at, `the requirement ${rawChecker(ctx.adapter).typeToString(part)} names several ports (${[...keys].sort().join(", ")}): the key, not the type, is the runtime identity`)
     }
     ports.push(found[0]!)
   }
@@ -538,13 +538,13 @@ function factsOf(checker: Checker, type: CheckerType): TypeFacts {
 /** The adapter's type mapping, consulted first by `mapType`: undefined when
  * the type is not the adapter's (the ordinary mapping applies). */
 export function mapEffectType(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number): TsirType | Diagnostic | undefined {
-  const { name, identity } = factsOf(ctx.checker, type)
+  const { name, identity } = factsOf(rawChecker(ctx.adapter), type)
   if (name === undefined) {
     // A class-form service tag used as a value TYPE (its instance type).
     if (identity !== undefined) {
-      const table = serviceTable(adapterOf(ctx), ctx.sourceFiles)
+      const table = serviceTable(ctx.adapter, ctx.sourceFiles)
       if (table.ports.length > 0 && (table.byIdentity.get(identity) ?? []).some((p) => p.form === "class")) {
-        return typeRefusal(ctx, "TSL-E403", at, `the service class ${ctx.checker.typeToString(type)} is a port, not a value type`)
+        return typeRefusal(ctx, "TSL-E403", at, `the service class ${rawChecker(ctx.adapter).typeToString(type)} is a port, not a value type`)
       }
     }
     return undefined
@@ -583,7 +583,7 @@ export function mapEffectType(ctx: TypeMapContext, type: CheckerType, at: Node, 
     return typeRefusal(ctx, "TSL-E403", at, `the Context type ${name.name} is a port or a context, not a value type`)
   }
   if (RUNTIME_MODULES.has(name.module)) {
-    return typeRefusal(ctx, "TSL-E401", at, `the Effect type ${name.module}.${name.name} (${ctx.checker.typeToString(type)})`)
+    return typeRefusal(ctx, "TSL-E401", at, `the Effect type ${name.module}.${name.name} (${rawChecker(ctx.adapter).typeToString(type)})`)
   }
   return undefined
 }
@@ -645,7 +645,7 @@ export function embedsError(ctx: TypeMapContext, sub: TsirType, sup: TsirType): 
   const members = (type: TsirType): readonly string[] | undefined => {
     if (type.k === "lit" && typeof type.value === "string") return [type.value]
     if (type.k !== "ref") return undefined
-    const decl = ctx.decls.get(type.decl)
+    const decl = declarations(ctx).get(type.decl)
     return decl?.k === "enum" ? decl.members : undefined
   }
   const subMembers = members(sub)
@@ -656,23 +656,23 @@ export function embedsError(ctx: TypeMapContext, sub: TsirType, sup: TsirType): 
   }
   if (sub.k === "lit" && typeof sub.value === "number") return sup.k === "num"
   if (sup.k !== "ref" || sub.k !== "ref") return false
-  const union = ctx.decls.get(sup.decl)
+  const union = declarations(ctx).get(sup.decl)
   if (union?.k !== "union") return false
   const variantOf = (record: TypeId): boolean => {
     if (union.variants.some((v) => v.record === record)) return true
-    const decl = ctx.decls.get(record)
+    const decl = declarations(ctx).get(record)
     if (decl?.k !== "record") return false
     const tag = decl.fields.find((f) => f.name === union.tagField)
     const tagType = tag?.type
     if (tagType === undefined || tagType.k !== "lit" || typeof tagType.value !== "string") return false
     const tagValue = tagType.value
     const variant = union.variants.find((v) => v.tag === tagValue)
-    const own = variant === undefined ? undefined : ctx.decls.get(variant.record)
+    const own = variant === undefined ? undefined : declarations(ctx).get(variant.record)
     if (own?.k !== "record") return false
     const rest = decl.fields.filter((f) => f.name !== union.tagField)
     return rest.length === own.fields.length && own.fields.every((f) => rest.some((g) => g.name === f.name && g.optional === f.optional && sameType(g.type, f.type)))
   }
-  const subDecl = ctx.decls.get(sub.decl)
+  const subDecl = declarations(ctx).get(sub.decl)
   if (subDecl?.k === "union") return subDecl.tagField === union.tagField && subDecl.variants.every((v) => union.variants.some((w) => w.tag === v.tag))
   return variantOf(sub.decl)
 }
@@ -681,8 +681,8 @@ export function embedsError(ctx: TypeMapContext, sub: TsirType, sup: TsirType): 
 export function embedsRequirements(ctx: TypeMapContext, sub: TsirType, sup: TsirType): boolean {
   if (isNeverType(sub) || sameType(sub, sup)) return true
   if (sub.k !== "ref" || sup.k !== "ref") return false
-  const a = ctx.decls.get(sub.decl)
-  const b = ctx.decls.get(sup.decl)
+  const a = declarations(ctx).get(sub.decl)
+  const b = declarations(ctx).get(sup.decl)
   if (a?.k !== "record" || b?.k !== "record") return false
   return a.fields.every((f) => b.fields.some((g) => g.name === f.name && sameType(g.type, f.type)))
 }
@@ -925,7 +925,7 @@ function lowerRow(ctx: LowerContext, node: Node, name: string, args: readonly No
         if (name === "catchTag") {
           const tag = stringLiteral(args[1])!
           const e = protectedEffect[1]
-          const union = e.k === "ref" ? ctx.types.decls.get(e.decl) : undefined
+          const union = e.k === "ref" ? declarations(ctx.types).get(e.decl) : undefined
           if (union?.k !== "union" || union.tagField !== "_tag" || !union.variants.some((v) => v.tag === tag)) {
             return refuseExpr(ctx, "TSL-E405", args[1]!, `Effect.catchTag("${tag}") on an error type that is not a _tag union with a "${tag}" variant (the runtime matches the _tag field only)`)
           }
@@ -1029,7 +1029,7 @@ export function refuseEffectMember(ctx: LowerContext, node: Node): Diagnostic | 
  * modelled, so the read refuses instead of naming a field the record lacks. */
 export function refuseDataClassMember(ctx: LowerContext, node: Node, obj: TsirExpr, member: string): Diagnostic | undefined {
   if (obj.type.k !== "ref") return undefined
-  const data = dataClassRecords.get(ctx.checker)?.get(obj.type.decl)
+  const data = dataClassRecords.get(ctx.adapter)?.get(obj.type.decl)
   if (data === undefined || data.fields.has(member)) return undefined
   return refuseExpr(ctx, "TSL-E401", node, `the member ${member} of a ${data.kind} instance is not one of its declared data fields (the Error and Pipeable members are not modelled)`)
 }

@@ -14,8 +14,8 @@ function repositoryRoot(): string {
 function buildMinimalProgram(): ReturnType<typeof decodeTsirProgram> {
   return withProject(
     { repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/types/tsconfig.json" },
-    ({ checker, sourceFiles }) => {
-      void checker
+    ({ adapter, sourceFiles }) => {
+      void adapter
       void sourceFiles
       // Build a minimal program shape by hand — the point is to test the
       // serializer's canonical output, not the extractor.

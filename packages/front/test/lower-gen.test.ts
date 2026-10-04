@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirStmt } from "@ts-lean/tsir"
-import { SyntaxKind, checkerAdapter } from "../src/tsapi.ts"
+import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
-import { collectTypeDecls } from "../src/types.ts"
-import { bindLocal, valueDeclId, type LowerContext } from "../src/lower/context.ts"
+import { collectTypeDecls, createTypeMapContext } from "../src/types.ts"
+import { bindLocal, makeLowerContext, valueDeclId, type LowerContext } from "../src/lower/context.ts"
 import { lowerExpr } from "../src/lower/expr.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
@@ -25,37 +25,23 @@ async function genFixture<A>(
   use: (fixture: GenFixture) => A,
 ): Promise<A> {
   const registry = await libraryRegistry
-  return withProject({ repoRoot: repositoryRoot(), tsconfig }, ({ checker, program, sourceFiles }) => {
+  return withProject({ repoRoot: repositoryRoot(), tsconfig }, ({ adapter, program, sourceFiles }) => {
     const sourceFile = sourceFiles.find((file) => file.fileName.endsWith(markerFile))
     if (sourceFile === undefined) throw new Error(`fixture ${markerFile} not found`)
-    const typesCtx = {
-      checker,
-      sourceFile,
-      sourceFiles,
-      repoRoot: repositoryRoot(),
-      decls: new Map(),
-      ids: new Map(),
-      aliases: new Map(),
-      refusedEnums: new Set<string>(),
-      diagnostics: [],
-    }
+    const typesCtx = createTypeMapContext({ adapter, sourceFile, sourceFiles, repoRoot: repositoryRoot() })
     collectTypeDecls(typesCtx, sourceFiles)
-    const ctx: LowerContext = {
-      checker,
-      adapter: checkerAdapter(checker),
+    const ctx = makeLowerContext({
+      adapter,
       program,
       sf: sourceFile,
       sourceFiles,
       repoRoot: repositoryRoot(),
-      locals: new Map(),
       declIds: new Set(),
       diagnostics: [],
       assumptions: [],
       registry: registry as never,
       types: typesCtx,
-      assumeCounter: { n: 0 },
-      genDepth: { value: 0 },
-    }
+    })
     const lowerConstInitializer = (name: string): TsirExpr => {
       let hit: Node | undefined
       sourceFile.forEachChild(function visit(node: Node) {
@@ -92,20 +78,10 @@ describe("lowerExpr generator blocks", () => {
     const registry = await libraryRegistry
     await withProject(
       { repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/gen/tsconfig.json" },
-      ({ checker, program, sourceFiles }) => {
+      ({ adapter, program, sourceFiles }) => {
         const sourceFile = sourceFiles.find((file) => file.fileName.endsWith("/fixtures/gen/input.ts"))
         if (sourceFile === undefined) throw new Error("fixture input.ts not found")
-        const typesCtx = {
-          checker,
-          sourceFile,
-          sourceFiles,
-          repoRoot: repositoryRoot(),
-          decls: new Map(),
-          ids: new Map(),
-          aliases: new Map(),
-          refusedEnums: new Set<string>(),
-          diagnostics: [],
-        }
+        const typesCtx = createTypeMapContext({ adapter, sourceFile, sourceFiles, repoRoot: repositoryRoot() })
         collectTypeDecls(typesCtx, sourceFiles)
         // Module-level function declarations become value declaration ids so
         // calls inside the generator body resolve (makeReceipt, lookupBalance…).
@@ -139,22 +115,18 @@ describe("lowerExpr generator blocks", () => {
         })
         // The enclosing arrow's parameters bind before the generator body
         // lowers (the generator references them as captures).
-        const ctx: LowerContext = {
-          checker,
-          adapter: checkerAdapter(checker),
+        const ctx = makeLowerContext({
+          adapter,
           program,
           sf: sourceFile,
           sourceFiles,
           repoRoot: repositoryRoot(),
-          locals: new Map(),
           declIds,
           diagnostics: [],
           assumptions: [],
           registry: registry as never,
           types: typesCtx,
-          assumeCounter: { n: 0 },
-        genDepth: { value: 0 },
-        }
+        })
         bindParameters(ctx, sourceFile, ["accounts", "from", "to", "amount"])
         let initializer: Node | undefined
         sourceFile.forEachChild(function visit(node: Node) {
@@ -218,20 +190,10 @@ describe("lowerExpr generator blocks", () => {
     const registry = await libraryRegistry
     await withProject(
       { repoRoot: repositoryRoot(), tsconfig: "fixtures/tsconfig.json" },
-      ({ checker, program, sourceFiles }) => {
+      ({ adapter, program, sourceFiles }) => {
         const sourceFile = sourceFiles.find((file) => file.fileName.endsWith("ledger-service.ts"))
         if (sourceFile === undefined) throw new Error("ledger-service.ts not found")
-        const typesCtx = {
-          checker,
-          sourceFile,
-          sourceFiles,
-          repoRoot: repositoryRoot(),
-          decls: new Map(),
-          ids: new Map(),
-          aliases: new Map(),
-          refusedEnums: new Set<string>(),
-          diagnostics: [],
-        }
+        const typesCtx = createTypeMapContext({ adapter, sourceFile, sourceFiles, repoRoot: repositoryRoot() })
         collectTypeDecls(typesCtx, sourceFiles)
         // Module-level function declarations become value declaration ids so
         // calls inside the generator body resolve (makeReceipt, lookupBalance…).
@@ -265,22 +227,18 @@ describe("lowerExpr generator blocks", () => {
         })
         // The enclosing arrow's parameters bind before the generator body
         // lowers (the generator references them as captures).
-        const ctx: LowerContext = {
-          checker,
-          adapter: checkerAdapter(checker),
+        const ctx = makeLowerContext({
+          adapter,
           program,
           sf: sourceFile,
           sourceFiles,
           repoRoot: repositoryRoot(),
-          locals: new Map(),
           declIds,
           diagnostics: [],
           assumptions: [],
           registry: registry as never,
           types: typesCtx,
-          assumeCounter: { n: 0 },
-        genDepth: { value: 0 },
-        }
+        })
         bindParameters(ctx, sourceFile, ["accounts", "from", "to", "amount"])
         const genBodies: TsirStmt[][] = []
         sourceFile.forEachChild(function visit(node: Node) {

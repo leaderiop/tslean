@@ -24,7 +24,7 @@ import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { libraryRegistry, type LibraryRegistry } from "../registry/index.ts"
 import { withProject, type LoadedProject } from "../project.ts"
-import { collectTypeDecls, mapType, type CheckerType, type TypeMapContext } from "../types.ts"
+import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarations, mapType, rollbackTypeMap, type CheckerType, type TypeMapContext } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe } from "../mono.ts"
 import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseDefaultParameter, refuseExpr, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
 import { assertWellScoped } from "../tsir-scope.ts"
@@ -464,18 +464,7 @@ function typeContext(
   file: SourceFile,
   repoRoot: string,
 ): TypeMapContext {
-  return {
-    checker: project.checker,
-    adapter: project.adapter,
-    sourceFile: file,
-    sourceFiles: project.sourceFiles,
-    repoRoot,
-    decls: new Map(),
-    ids: new Map(),
-    aliases: new Map(),
-    refusedEnums: new Set<string>(),
-    diagnostics: [],
-  }
+  return createTypeMapContext({ adapter: project.adapter, sourceFile: file, sourceFiles: project.sourceFiles, repoRoot })
 }
 
 function sameSpan(a: SourceSpan, b: SourceSpan): boolean {
@@ -490,7 +479,7 @@ function surfaceTypeRefusals(
   moduleDiagnostics: Diagnostic[],
   outcomes: DeclarationOutcome[],
 ): void {
-  for (const diagnostic of ctx.types.diagnostics) {
+  for (const diagnostic of declarationDiagnostics(ctx.types)) {
     const known = moduleDiagnostics.some(
       (d) => d.code === diagnostic.code && d.message === diagnostic.message && sameSpan(d.span, diagnostic.span),
     )
@@ -507,9 +496,9 @@ function surfaceTypeRefusals(
 
 /** The module's type declarations: the collected named ones plus every
  * anonymous record and union lowering synthesized on the way (one shared
- * table, `ctx.types.decls`). */
+ * table, `declarations(ctx.types)`). */
 function typeDeclarations(ctx: LowerContext): readonly TsirTypeDecl[] {
-  return [...ctx.types.decls.values()]
+  return [...declarations(ctx.types).values()]
 }
 
 // --- module-level declaration walk ------------------------------------------
@@ -589,19 +578,13 @@ function containFailure(
 ): DeclarationOutcome[] {
   const marks = { functions: functions.length, constants: constants.length, externals: externals.length, assumptions: ctx.assumptions.length, genDepth: ctx.genDepth.value, assumeCounter: ctx.assumeCounter.n, diagnostics: ctx.diagnostics.length }
   // The type mapper registers declarations lazily and in transactions that
-  // restore only on a refusal, not on a throw: without this snapshot a failed
+  // restore only on a refusal, not on a throw: without this checkpoint a failed
   // declaration left its types (and, mid-transaction, an id with no
   // declaration) to every later declaration of the module (reviewer, T-P0-52).
-  const types = {
-    decls: new Map(ctx.types.decls),
-    ids: new Map(ctx.types.ids),
-    aliases: new Map(ctx.types.aliases),
-    refusedEnums: new Set(ctx.types.refusedEnums),
-    namedAliases: ctx.types.namedAliases === undefined ? undefined : new Set(ctx.types.namedAliases),
-    expanding: ctx.types.expanding === undefined ? undefined : new Set(ctx.types.expanding),
-    typeBindings: ctx.types.typeBindings,
-    diagnostics: ctx.types.diagnostics.length,
-  }
+  // The mapper owns what "its state" is (T-CHK-02); `typeBindings` is the
+  // context's own field and is restored here.
+  const typeMap = checkpointTypeMap(ctx.types)
+  const typeBindings = ctx.types.typeBindings
   try {
     return lower()
   } catch (error) {
@@ -612,23 +595,8 @@ function containFailure(
     ctx.genDepth.value = marks.genDepth
     ctx.assumeCounter.n = marks.assumeCounter
     ctx.diagnostics.length = marks.diagnostics
-    const restore = <K, V>(target: Map<K, V>, saved: ReadonlyMap<K, V>): void => {
-      target.clear()
-      for (const [k, v] of saved) target.set(k, v)
-    }
-    const restoreSet = <V>(target: Set<V> | undefined, saved: ReadonlySet<V> | undefined): void => {
-      if (target === undefined) return
-      target.clear()
-      for (const v of saved ?? []) target.add(v)
-    }
-    restore(ctx.types.decls, types.decls)
-    restore(ctx.types.ids, types.ids)
-    restore(ctx.types.aliases, types.aliases)
-    restoreSet(ctx.types.refusedEnums, types.refusedEnums)
-    restoreSet(ctx.types.namedAliases, types.namedAliases)
-    restoreSet(ctx.types.expanding, types.expanding)
-    ctx.types.typeBindings = types.typeBindings
-    ctx.types.diagnostics.length = types.diagnostics
+    rollbackTypeMap(ctx.types, typeMap)
+    ctx.types.typeBindings = typeBindings
     ctx.locals.clear()
     resetLabelState(ctx)
     const message = error instanceof Error ? error.message : String(error)

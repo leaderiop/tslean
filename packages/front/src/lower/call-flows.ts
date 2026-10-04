@@ -1,8 +1,8 @@
 import { fieldValueType, recordsOf, type Diagnostic, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { TypeFlags, type Node } from "../tsapi.ts"
-import { mapType, type CheckerType, type TypeMapContext } from "../types.ts"
+import { declarations, withDetachedMapper, type CheckerType, type DetachedMapper } from "../types.ts"
 import { describeType, nonRecordFlow } from "../ownership/exact.ts"
-import { findEmbeddedDiagnostic, refuseExpr, type LowerContext } from "./context.ts"
+import { refuseExpr, type LowerContext } from "./context.ts"
 
 /** Non-record values passed to a library or external call (T-P3-15, spec 007
  * §6 *Non-record values*).
@@ -44,43 +44,16 @@ interface TypeView {
 }
 const view = (type: CheckerType): TypeView => type as unknown as TypeView
 
-/** Map a checker type without leaving anything behind in the shared mapper
- * caches: a parameter type of a library signature may be an inline object
- * type the program never mentions, and its synthesized record must not reach
- * the module's declarations. */
-function scratchMap(types: TypeMapContext, type: CheckerType, at: Node): TsirType | undefined {
-  const mapped = mapType(types, type, at, 0)
-  if ("code" in mapped) return undefined
-  return findEmbeddedDiagnostic(mapped) === undefined ? mapped : undefined
-}
-
-function withScratch<A>(types: TypeMapContext, use: () => A): A {
-  const decls = new Set(types.decls.keys())
-  const ids = new Set(types.ids.keys())
-  const aliases = new Set(types.aliases.keys())
-  const named = types.namedAliases === undefined ? undefined : new Set(types.namedAliases)
-  const diagnostics = types.diagnostics.length
-  try {
-    return use()
-  } finally {
-    for (const key of [...types.decls.keys()]) if (!decls.has(key)) types.decls.delete(key)
-    for (const key of [...types.ids.keys()]) if (!ids.has(key)) types.ids.delete(key)
-    for (const key of [...types.aliases.keys()]) if (!aliases.has(key)) types.aliases.delete(key)
-    if (named !== undefined && types.namedAliases !== undefined) for (const key of [...types.namedAliases]) if (!named.has(key)) types.namedAliases.delete(key)
-    types.diagnostics.length = diagnostics
-  }
-}
-
 /** The non-record flow of an argument of checker type `arg` (mapped:
  * `argMapped`) into a parameter of checker type `param`, if any. */
-function flowInto(ctx: LowerContext, arg: CheckerType, argMapped: TsirType, param: CheckerType, at: Node, depth = 0): { readonly to: TsirType; readonly path: string; readonly kind: string } | undefined {
+function flowInto(ctx: LowerContext, scratch: DetachedMapper, arg: CheckerType, argMapped: TsirType, param: CheckerType, at: Node, depth = 0): { readonly to: TsirType; readonly path: string; readonly kind: string } | undefined {
   if (depth > 8) return undefined
-  const mapped = scratchMap(ctx.types, param, at)
+  const mapped = scratch.map(param, at)
   if (mapped !== undefined) {
-    const found = nonRecordFlow(argMapped, mapped, ctx.types.decls)
+    const found = nonRecordFlow(argMapped, mapped, declarations(ctx.types))
     // An index signature the mapper takes as a `Map` (`{ [s: string]: T }`)
     // receives a record argument's fields, which a Map-to-Map relation skips.
-    return found === undefined ? indexFlow(ctx, argMapped, param, at) : { to: mapped, ...found }
+    return found === undefined ? indexFlow(ctx, scratch, argMapped, param, at) : { to: mapped, ...found }
   }
   const p = view(param)
   if (p.isUnionType()) {
@@ -94,7 +67,7 @@ function flowInto(ctx: LowerContext, arg: CheckerType, argMapped: TsirType, para
     })
     let first: { readonly to: TsirType; readonly path: string; readonly kind: string } | undefined
     for (const part of candidates.length > 0 ? candidates : parts) {
-      const found = flowInto(ctx, arg, argMapped, part, at, depth + 1)
+      const found = flowInto(ctx, scratch, arg, argMapped, part, at, depth + 1)
       if (found === undefined) return undefined
       first ??= found
     }
@@ -109,15 +82,15 @@ function flowInto(ctx: LowerContext, arg: CheckerType, argMapped: TsirType, para
     } catch {
       element = undefined
     }
-    const elements = suppliedElements(argMapped, ctx.types.decls)
+    const elements = suppliedElements(argMapped, declarations(ctx.types))
     if (element === undefined || elements === undefined) return undefined
     for (const e of elements) {
-      const found = elementFlow(ctx, e, element, at)
+      const found = elementFlow(ctx, scratch, e, element, at)
       if (found !== undefined) return { ...found, path: found.path === "" ? "[]" : `[].${found.path}` }
     }
     return undefined
   }
-  return signatureFlow(ctx, argMapped, param, at) ?? indexFlow(ctx, argMapped, param, at)
+  return signatureFlow(ctx, scratch, argMapped, param, at) ?? indexFlow(ctx, scratch, argMapped, param, at)
 }
 
 /** A function type the mapper does not take as a whole (`String#replace`'s
@@ -125,7 +98,7 @@ function flowInto(ctx: LowerContext, arg: CheckerType, argMapped: TsirType, para
  * parameter the callee passes related to the function argument's own
  * parameter (contravariantly), and the argument's result to the signature's
  * result. A part the mapper does not take is skipped. */
-function signatureFlow(ctx: LowerContext, argMapped: TsirType, param: CheckerType, at: Node): { readonly to: TsirType; readonly path: string; readonly kind: string } | undefined {
+function signatureFlow(ctx: LowerContext, scratch: DetachedMapper, argMapped: TsirType, param: CheckerType, at: Node): { readonly to: TsirType; readonly path: string; readonly kind: string } | undefined {
   if (argMapped.k !== "fn") return undefined
   const checker = ctx.checker as unknown as { readonly getSignaturesOfType?: (t: CheckerType, kind: number) => readonly unknown[] }
   let signatures: readonly unknown[]
@@ -142,9 +115,9 @@ function signatureFlow(ctx: LowerContext, argMapped: TsirType, param: CheckerTyp
       } catch {
         passed = undefined
       }
-      const from = passed === undefined ? undefined : scratchMap(ctx.types, passed, at)
+      const from = passed === undefined ? undefined : scratch.map(passed, at)
       if (from === undefined) continue
-      const found = nonRecordFlow(from, argMapped.params[i] as TsirType, ctx.types.decls)
+      const found = nonRecordFlow(from, argMapped.params[i] as TsirType, declarations(ctx.types))
       if (found !== undefined) return { to: argMapped.params[i] as TsirType, path: found.path === "" ? `(param ${i + 1})` : `(param ${i + 1}).${found.path}`, kind: found.kind }
     }
     let returned: CheckerType | undefined
@@ -153,8 +126,8 @@ function signatureFlow(ctx: LowerContext, argMapped: TsirType, param: CheckerTyp
     } catch {
       returned = undefined
     }
-    const into = returned === undefined ? undefined : scratchMap(ctx.types, returned, at)
-    const found = into === undefined ? undefined : nonRecordFlow(argMapped.result, into, ctx.types.decls)
+    const into = returned === undefined ? undefined : scratch.map(returned, at)
+    const found = into === undefined ? undefined : nonRecordFlow(argMapped.result, into, declarations(ctx.types))
     if (found !== undefined && into !== undefined) return { to: into, path: found.path === "" ? "(result)" : `(result).${found.path}`, kind: found.kind }
   }
   return undefined
@@ -162,14 +135,14 @@ function signatureFlow(ctx: LowerContext, argMapped: TsirType, param: CheckerTyp
 
 /** An index-signature object type (`Object.values<T>`'s `{ [s: string]: T }`):
  * the argument's property values against the index's value type. */
-function indexFlow(ctx: LowerContext, argMapped: TsirType, param: CheckerType, at: Node): { readonly to: TsirType; readonly path: string; readonly kind: string } | undefined {
+function indexFlow(ctx: LowerContext, scratch: DetachedMapper, argMapped: TsirType, param: CheckerType, at: Node): { readonly to: TsirType; readonly path: string; readonly kind: string } | undefined {
   for (const info of indexInfos(ctx, param)) {
-    const values = indexedValues(argMapped, ctx.types.decls, info.isString)
+    const values = indexedValues(argMapped, declarations(ctx.types), info.isString)
     if (values.length === 0) continue
-    const into = scratchMap(ctx.types, info.value, at)
+    const into = scratch.map(info.value, at)
     if (into === undefined) continue
     for (const [label, value] of values) {
-      const found = nonRecordFlow(value, into, ctx.types.decls)
+      const found = nonRecordFlow(value, into, declarations(ctx.types))
       if (found !== undefined) return { to: into, path: found.path === "" ? label : `${label}.${found.path}`, kind: found.kind }
     }
   }
@@ -179,11 +152,11 @@ function indexFlow(ctx: LowerContext, argMapped: TsirType, param: CheckerType, a
 /** A supplied element (TSIR) against an element type of the callee: mapped
  * and related, or, for a tuple type the mapper does not take (the `Map`
  * constructor's `Iterable<readonly [K, V]>`), element by element. */
-function elementFlow(ctx: LowerContext, supplied: TsirType, element: CheckerType, at: Node, depth = 0): { readonly to: TsirType; readonly path: string; readonly kind: string } | undefined {
+function elementFlow(ctx: LowerContext, scratch: DetachedMapper, supplied: TsirType, element: CheckerType, at: Node, depth = 0): { readonly to: TsirType; readonly path: string; readonly kind: string } | undefined {
   if (depth > 8) return undefined
-  const into = scratchMap(ctx.types, element, at)
+  const into = scratch.map(element, at)
   if (into !== undefined) {
-    const found = nonRecordFlow(supplied, into, ctx.types.decls)
+    const found = nonRecordFlow(supplied, into, declarations(ctx.types))
     return found === undefined ? undefined : { to: into, ...found }
   }
   let parts: readonly CheckerType[] | undefined
@@ -195,7 +168,7 @@ function elementFlow(ctx: LowerContext, supplied: TsirType, element: CheckerType
   const items = supplied.k === "tuple" ? supplied.elems : supplied.k === "array" && parts !== undefined ? parts.map(() => supplied.elem) : undefined
   if (parts === undefined || items === undefined) return undefined
   for (let i = 0; i < Math.min(parts.length, items.length); i++) {
-    const found = elementFlow(ctx, items[i] as TsirType, parts[i] as CheckerType, at, depth + 1)
+    const found = elementFlow(ctx, scratch, items[i] as TsirType, parts[i] as CheckerType, at, depth + 1)
     if (found !== undefined) return { ...found, path: found.path === "" ? "[]" : `[].${found.path}` }
   }
   return undefined
@@ -266,7 +239,7 @@ export function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: st
   } catch {
     signature = undefined
   }
-  const finding = withScratch(ctx.types, () => {
+  const finding = withDetachedMapper(ctx.types, (scratch) => {
     for (let i = 0; i < args.length; i++) {
       const at = args[i] as Node
       let argType: CheckerType | undefined
@@ -278,12 +251,12 @@ export function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: st
         continue
       }
       if (argType === undefined || paramType === undefined) continue
-      const argMapped = scratchMap(ctx.types, argType, at)
+      const argMapped = scratch.map(argType, at)
       if (argMapped === undefined) continue
-      const found = flowInto(ctx, argType, argMapped, paramType, at)
+      const found = flowInto(ctx, scratch, argType, argMapped, paramType, at)
       if (found !== undefined) {
         const where = found.path === "" ? "" : ` at \`${found.path}\``
-        return { at, message: `structural flow of argument ${i + 1} of ${callee} (${describeType(argMapped, ctx.types.decls)}) into its parameter type ${describeType(found.to, ctx.types.decls)}${where}: the value there is ${found.kind}, not an object record, so the record's declared fields are not its own enumerable data properties (a spread copies none of them) (spec 007 R-Exact, T-P3-15)` }
+        return { at, message: `structural flow of argument ${i + 1} of ${callee} (${describeType(argMapped, declarations(ctx.types))}) into its parameter type ${describeType(found.to, declarations(ctx.types))}${where}: the value there is ${found.kind}, not an object record, so the record's declared fields are not its own enumerable data properties (a spread copies none of them) (spec 007 R-Exact, T-P3-15)` }
       }
     }
     return undefined

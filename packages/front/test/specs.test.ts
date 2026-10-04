@@ -1,11 +1,11 @@
 import { readFileSync, writeFileSync, rmSync } from "node:fs"
 import type { TsirType } from "@ts-lean/tsir"
 import { describe, expect, it } from "vitest"
-import { SyntaxKind, checkerAdapter } from "../src/tsapi.ts"
+import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
 import { collectSpecAnnotations, materializeSpecFile, lowerSpecExpression } from "../src/specs.ts"
-import { collectTypeDecls } from "../src/types.ts"
-import { bindLocal, withLocalScope, type LowerContext } from "../src/lower/context.ts"
+import { collectTypeDecls, createTypeMapContext } from "../src/types.ts"
+import { bindLocal, makeLowerContext, withLocalScope, type LowerContext } from "../src/lower/context.ts"
 import { lowerExpr } from "../src/lower/expr.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
@@ -50,39 +50,25 @@ async function specsFixture<A>(
   try {
     return await withProject(
       { repoRoot: repositoryRoot(), tsconfig: tsconfigPath },
-      ({ checker, sourceFiles }) => {
+      ({ adapter, sourceFiles }) => {
         const syntheticSource = sourceFiles.find((file) =>
           file.fileName.endsWith(synthetic.fileName),
         )
         if (syntheticSource === undefined) throw new Error("synthetic spec file not loaded")
-        const typesCtx = {
-          checker,
-          sourceFile: syntheticSource,
-          sourceFiles,
-          repoRoot: repositoryRoot(),
-          decls: new Map(),
-          ids: new Map(),
-          aliases: new Map(),
-          refusedEnums: new Set<string>(),
-          diagnostics: [],
-        }
+        const typesCtx = createTypeMapContext({ adapter, sourceFile: syntheticSource, sourceFiles, repoRoot: repositoryRoot() })
         collectTypeDecls(typesCtx, sourceFiles)
-        const ctx: LowerContext = {
-          checker,
-          adapter: checkerAdapter(checker),
+        const ctx = makeLowerContext({
+          adapter,
           program: undefined as never,
           sf: syntheticSource,
           sourceFiles,
           repoRoot: repositoryRoot(),
-          locals: new Map(),
           declIds: new Set(),
           diagnostics: [],
           assumptions: [],
           registry: registry as never,
           types: typesCtx,
-          assumeCounter: { n: 0 },
-          genDepth: { value: 0 },
-        }
+        })
         const lowerSynthetic = (kind: "requires" | "ensures"): LoweredSynthetic => {
           const wrapperName = synthetic.functions.find((fn) => fn.includes(`_${kind}_`))
           if (wrapperName === undefined) throw new Error(`wrapper for ${kind} not found`)

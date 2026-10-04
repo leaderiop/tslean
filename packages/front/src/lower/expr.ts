@@ -15,7 +15,7 @@ import type {
 import { SymbolFlags, SyntaxKind, TypeFlags } from "../tsapi.ts"
 import type { Node, SourceFile } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
-import { exactStringLiteralOf, mapType, type CheckerType } from "../types.ts"
+import { declarations, exactStringLiteralOf, mapType, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { assignedIdentifiers, lateCapturedWrite, type BindingRef } from "../ownership/captures.ts"
 import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/identity.ts"
@@ -368,7 +368,7 @@ function declaredHolder(ctx: LowerContext, type: TsirType): Exclude<TsirTypeDecl
   let current = type
   while (current.k === "ref" && !seen.has(current.decl)) {
     seen.add(current.decl)
-    const decl = ctx.types.decls.get(current.decl)
+    const decl = declarations(ctx.types).get(current.decl)
     if (decl === undefined) return undefined
     if (decl.k !== "alias") return decl
     current = decl.target
@@ -657,7 +657,7 @@ function mayHoldUndefined(ctx: LowerContext, type: TsirType, seen: ReadonlySet<s
     case "option":
       return type.none !== "null"
     case "ref": {
-      const decl = ctx.types.decls.get(type.decl)
+      const decl = declarations(ctx.types).get(type.decl)
       if (decl === undefined || seen.has(type.decl)) return true
       return decl.k === "alias" ? mayHoldUndefined(ctx, decl.target, new Set([...seen, type.decl])) : false
     }
@@ -738,7 +738,7 @@ function typedShapeRejection(ctx: LowerContext, model: string, receiver: TsirExp
  * declarations are compared by reference in JavaScript, which the functional
  * translation cannot reproduce (spec 007 §5). */
 function primitiveDeclaration(ctx: LowerContext, id: string, seen: ReadonlySet<string> = new Set()): boolean {
-  const decl = ctx.types.decls.get(id as TypeId)
+  const decl = declarations(ctx.types).get(id as TypeId)
   if (decl === undefined || seen.has(id)) return false
   if (decl.k === "enum") return true
   if (decl.k !== "alias") return false
@@ -1142,9 +1142,9 @@ function plainObject(ctx: LowerContext, node: Node, fields: readonly ExprField[]
   // optional field it names would read absent) — T-P2-50. The one exception
   // is the tag of a union the record is a variant of: the variant record
   // leaves it out, the union's constructor carries it.
-  const record = ctx.types.decls.get(decl)
+  const record = declarations(ctx.types).get(decl)
   const tagFields = new Set<string>()
-  for (const other of ctx.types.decls.values()) {
+  for (const other of declarations(ctx.types).values()) {
     if (other.k === "union" && other.variants.some((v) => v.record === decl)) tagFields.add(other.tagField)
   }
   const stray = record?.k === "record" ? fields.find((f) => !tagFields.has(f.name) && !record.fields.some((slot) => slot.name === f.name)) : undefined
@@ -1159,7 +1159,7 @@ function plainObject(ctx: LowerContext, node: Node, fields: readonly ExprField[]
  * can hold an explicit `undefined`, which overrides an earlier source in
  * JavaScript, and the `Option` carrier cannot tell it from an absent key. */
 function checkMergeSource(ctx: LowerContext, node: Node, value: TsirExpr): Diagnostic | undefined {
-  const decl = value.type.k === "ref" ? ctx.types.decls.get(value.type.decl) : undefined
+  const decl = value.type.k === "ref" ? declarations(ctx.types).get(value.type.decl) : undefined
   if (decl === undefined || decl.k !== "record") {
     return refuseExpr(ctx, "TSL-E216", node, "object spread of a value that is not a record")
   }
@@ -1235,7 +1235,7 @@ function typeNodeMayBeUndefined(ctx: LowerContext, node: Node): boolean {
  * Only a spread of a known record type with none of them is provably safe. */
 function spreadMayOverride(ctx: LowerContext, type: TsirType, names: readonly string[]): boolean {
   if (type.k !== "ref") return true
-  const record = ctx.types.decls.get(type.decl)
+  const record = declarations(ctx.types).get(type.decl)
   if (record === undefined || record.k !== "record") return true
   const keys = new Set(record.fields.map((f) => f.name))
   return names.some((n) => keys.has(n))
@@ -1247,7 +1247,7 @@ function spreadMayOverride(ctx: LowerContext, type: TsirType, names: readonly st
 function contextualRecordFor(ctx: LowerContext, node: Node, names: readonly string[]): TypeId | undefined {
   const mapped = contextualType(ctx, node)
   if (mapped === undefined || mapped.k !== "ref") return undefined
-  const record = ctx.types.decls.get(mapped.decl)
+  const record = declarations(ctx.types).get(mapped.decl)
   if (record === undefined || record.k !== "record") return undefined
   const declared = new Set(record.fields.map((f) => f.name))
   if (names.some((n) => !declared.has(n))) return undefined

@@ -1,10 +1,10 @@
 import { writeFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import type { ArrayItem, Assumption, Diagnostic, TsirExpr, TsirType } from "@ts-lean/tsir"
-import { SyntaxKind, checkerAdapter } from "../src/tsapi.ts"
+import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
-import { collectTypeDecls } from "../src/types.ts"
-import { beginDeclaration, bindLocal, withLocalScope, type LowerContext } from "../src/lower/context.ts"
+import { collectTypeDecls, createTypeMapContext } from "../src/types.ts"
+import { beginDeclaration, bindLocal, makeLowerContext, withLocalScope, type LowerContext } from "../src/lower/context.ts"
 import { lowerExpr } from "../src/lower/expr.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
@@ -28,38 +28,24 @@ async function exprFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
   const registry = await libraryRegistry
   return withProject(
     { repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/expr/tsconfig.json" },
-    ({ checker, program, sourceFiles }) => {
+    ({ adapter, program, sourceFiles }) => {
       const sourceFile = sourceFiles.find((file) => file.fileName.endsWith("/fixtures/expr/input.ts"))
       if (sourceFile === undefined) throw new Error("fixture input.ts not found")
-      const typesCtx = {
-        checker,
-        sourceFile,
-        sourceFiles,
-        repoRoot: repositoryRoot(),
-        decls: new Map(),
-        ids: new Map(),
-        aliases: new Map(),
-        refusedEnums: new Set<string>(),
-        diagnostics: [],
-      }
+      const typesCtx = createTypeMapContext({ adapter, sourceFile, sourceFiles, repoRoot: repositoryRoot() })
       collectTypeDecls(typesCtx, sourceFiles)
       const declIds = new Set<`v:${string}#${string}`>()
-      const ctx: LowerContext = {
-        checker,
-        adapter: checkerAdapter(checker),
+      const ctx = makeLowerContext({
+        adapter,
         program,
         sf: sourceFile,
         sourceFiles,
         repoRoot: repositoryRoot(),
-        locals: new Map(),
         declIds,
         diagnostics: [],
         assumptions: [],
         registry,
         types: typesCtx,
-        assumeCounter: { n: 0 },
-        genDepth: { value: 0 },
-      }
+      })
       const findNode = (text: string, kind: SyntaxKind): Node => {
         let hit: Node | undefined
         sourceFile.forEachChild(function visit(node: Node) {

@@ -145,12 +145,13 @@ describe("TypeScript project loader", () => {
       types: [],
     })
 
-    const flags = withProject(project, ({ checker, sourceFiles }) => {
+    const facts = withProject(project, ({ adapter, sourceFiles }) => {
       const value = findIdentifier(sourceFiles[0]!, "value")
-      return checker.getTypeAtLocation(value)?.flags
+      const type = adapter.typeAt(value)
+      return type === undefined ? undefined : adapter.typeFacts(type)
     })
 
-    expect(flags).toBeTypeOf("number")
+    expect(facts?.has("numberLike")).toBe(true)
     expect(close).toHaveBeenCalledOnce()
   })
 

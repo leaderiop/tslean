@@ -18,7 +18,8 @@ import type {
   UnionTypeNode,
 } from "./tsapi.ts"
 import type { TypeNode } from "./tsapi.ts"
-import { SymbolFlags, SyntaxKind, TypeFlags, checkerAdapter } from "./tsapi.ts"
+import { SymbolFlags, SyntaxKind, TypeFlags, rawChecker } from "./tsapi.ts"
+import { findEmbeddedDiagnostic } from "./lower/context.ts"
 import { cookQuotedLiteral, exactLiteralText } from "./lower/literal-text.ts"
 import { dataClassOf, dataClassOfType, mapEffectType, registerDataClassRecord, serviceTable } from "./adapters/effect.ts"
 import { isEsLibraryPath } from "./origin.ts"
@@ -27,25 +28,19 @@ import { accessorRefusal } from "./ownership/realm.ts"
 /** A checker type. The unstable API's `Type` interface. */
 export type CheckerType = Parameters<Checker["isArrayType"]>[0]
 
-/** Everything the mapper needs per run: the live checker, the file whose
- * types are being mapped (diagnostic spans), the repository root (spans), the
- * declaration cache shared with `collectTypeDecls`, and the project's source
- * files (named declarations of imported files are collected too). */
+/** Everything the mapper needs per run: the checker adapter, the file whose
+ * types are being mapped (diagnostic spans), the repository root (spans), and
+ * the project's source files (named declarations of imported files are
+ * collected too). The mapper's caches (declarations, ids, aliases, ...) are
+ * NOT part of this interface: they live in a private `TypeMapCaches` that only
+ * `createTypeMapContext` attaches, are read through `declarations(ctx)` and
+ * `declarationDiagnostics(ctx)`, and are rolled back only through the mapper's
+ * own checkpoint (T-CHK-02, D-09). */
 export interface TypeMapContext {
-  readonly checker: Checker
-  /** The checker adapter, when the constructing site has one (T-CHK-01, transitional: `adapterOf` falls back to wrapping `checker`; T-CHK-02 makes it required). */
-  readonly adapter?: CheckerAdapter | undefined
+  readonly adapter: CheckerAdapter
   readonly sourceFile: SourceFile
   readonly sourceFiles: readonly SourceFile[]
   readonly repoRoot: string
-  /** Declaration cache: declaration symbol name → decl id (recursive
-   * types ref their own decl id instead of re-expanding) and decl id →
-   * decl. */
-  readonly decls: Map<string, TsirTypeDecl>
-  readonly ids: Map<string, TypeId>
-  /** Enum names refused at collection (non-string members): mapping a
-   * value of the enum type re-refuses with TSL-E114 at the field site. */
-  readonly refusedEnums: Set<string>
   /** The instantiated declaration's type parameters, by the checker's symbol
    * id → concrete mapped type, set while lowering one monomorphized instance
    * (T-P0-19). Keyed by symbol, never by name (T-P0-54): a generic lambda in
@@ -53,28 +48,182 @@ export interface TypeMapContext {
    * must not replace. Mutable: lowerFunctionLike swaps it for the duration of
    * an instance body and restores it afterwards. */
   typeBindings?: ReadonlyMap<number, TsirType> | undefined
+  readonly maxDepth?: number
+}
+
+/** The mapper's seven caches. One class owns them so that a checkpoint and a
+ * rollback cover ALL of them, and a new cache is added in one place. */
+class TypeMapCaches {
+  /** Declaration cache: decl id → decl. */
+  readonly decls = new Map<string, TsirTypeDecl>()
+  /** Declaration symbol name → decl id (recursive types ref their own decl id
+   * instead of re-expanding). */
+  readonly ids = new Map<string, TypeId>()
   /** Alias expansions pre-computed at collect time, keyed by the alias
    * declaration's name: reference-site mapping reads this cache instead of
    * re-walking handle relations (unreliable across acquisition paths). */
-  readonly aliases: Map<string, TsirType | Diagnostic>
+  readonly aliases = new Map<string, TsirType | Diagnostic>()
   /** Names of the module's own non-generic type aliases, registered by
    * `collectTypeDecls` before any body maps (T-P0-29). A union type whose
    * alias symbol is in this set maps under that NAME, so a mutually
    * recursive union/interface group closes by declaration reference
    * whichever member is met first. */
-  namedAliases?: Set<string>
+  readonly namedAliases = new Set<string>()
+  /** Enum names refused at collection (non-string members): mapping a
+   * value of the enum type re-refuses with TSL-E114 at the field site. */
+  readonly refusedEnums = new Set<string>()
   /** Checker type ids of the object types being expanded in place right now
    * (recursion guard of `mapObject`). */
-  expanding?: Set<number>
+  readonly expanding = new Set<number>()
   /** Declaration-level refusals collected during `collectTypeDecls`:
    * classes, non-string enums, positivity, unresolvable aliases. */
-  readonly diagnostics: Diagnostic[]
-  readonly maxDepth?: number
+  readonly diagnostics: Diagnostic[] = []
+
+  checkpoint(): TypeMapCheckpoint {
+    const decls = new Map(this.decls)
+    const ids = new Map(this.ids)
+    const aliases = new Map(this.aliases)
+    const namedAliases = new Set(this.namedAliases)
+    const refusedEnums = new Set(this.refusedEnums)
+    const expanding = new Set(this.expanding)
+    const snapshot: CheckpointData = { owner: this, atDecls: decls, atIds: ids, atAliases: aliases, atNamedAliases: namedAliases, atRefusedEnums: refusedEnums, atExpanding: expanding, atDiagnostics: this.diagnostics.length }
+    return snapshot as unknown as TypeMapCheckpoint
+  }
+
+  /** Restore every cache IN PLACE (clear, then refill): a `Map` handed out by
+   * `declarations(ctx)` stays the live one. */
+  rollback(checkpoint: TypeMapCheckpoint): void {
+    const cp = checkpoint as unknown as CheckpointData
+    if (cp.owner !== this) throw new Error("TypeMapCheckpoint belongs to another TypeMapContext")
+    const restoreMap = <K, V>(target: Map<K, V>, saved: ReadonlyMap<K, V>): void => {
+      target.clear()
+      for (const [key, value] of saved) target.set(key, value)
+    }
+    const restoreSet = <V>(target: Set<V>, saved: ReadonlySet<V>): void => {
+      target.clear()
+      for (const value of saved) target.add(value)
+    }
+    restoreMap(this.decls, cp.atDecls)
+    restoreMap(this.ids, cp.atIds)
+    restoreMap(this.aliases, cp.atAliases)
+    restoreSet(this.namedAliases, cp.atNamedAliases)
+    restoreSet(this.refusedEnums, cp.atRefusedEnums)
+    restoreSet(this.expanding, cp.atExpanding)
+    this.diagnostics.length = cp.atDiagnostics
+  }
 }
 
-/** TRANSITIONAL (T-CHK-01 → T-CHK-02): the context's adapter, else the memoised adapter over its raw checker. */
-export function adapterOf(ctx: TypeMapContext): CheckerAdapter {
-  return ctx.adapter ?? checkerAdapter(ctx.checker)
+interface CheckpointData {
+  readonly owner: TypeMapCaches
+  readonly atDecls: ReadonlyMap<string, TsirTypeDecl>
+  readonly atIds: ReadonlyMap<string, TypeId>
+  readonly atAliases: ReadonlyMap<string, TsirType | Diagnostic>
+  readonly atNamedAliases: ReadonlySet<string>
+  readonly atRefusedEnums: ReadonlySet<string>
+  readonly atExpanding: ReadonlySet<number>
+  readonly atDiagnostics: number
+}
+
+declare const checkpointBrand: unique symbol
+/** An opaque token of the mapper's state, from `checkpointTypeMap`. */
+export type TypeMapCheckpoint = { readonly [checkpointBrand]: true }
+
+const cachesOf = new WeakMap<TypeMapContext, TypeMapCaches>()
+
+function caches(ctx: TypeMapContext): TypeMapCaches {
+  const found = cachesOf.get(ctx)
+  if (found === undefined) throw new Error("TypeMapContext not created by createTypeMapContext")
+  return found
+}
+
+/** The raw checker of the context's adapter: the transitional bridge (removed
+ * with this file's `bridge` ratchet entry by T-CHK-03). */
+const chk = (ctx: TypeMapContext): Checker => rawChecker(ctx.adapter)
+
+/** The only constructor of a `TypeMapContext`: it attaches the private caches. */
+export function createTypeMapContext(input: {
+  readonly adapter: CheckerAdapter
+  readonly sourceFile: SourceFile
+  readonly sourceFiles: readonly SourceFile[]
+  readonly repoRoot: string
+  readonly typeBindings?: ReadonlyMap<number, TsirType>
+  readonly maxDepth?: number
+}): TypeMapContext {
+  const ctx: TypeMapContext = {
+    adapter: input.adapter,
+    sourceFile: input.sourceFile,
+    sourceFiles: input.sourceFiles,
+    repoRoot: input.repoRoot,
+    ...(input.typeBindings === undefined ? {} : { typeBindings: input.typeBindings }),
+    ...(input.maxDepth === undefined ? {} : { maxDepth: input.maxDepth }),
+  }
+  cachesOf.set(ctx, new TypeMapCaches())
+  return ctx
+}
+
+/** The declarations the mapper has registered so far: the live table, read-only. */
+export function declarations(ctx: TypeMapContext): ReadonlyMap<string, TsirTypeDecl> {
+  return caches(ctx).decls
+}
+
+/** The declaration-level refusals `collectTypeDecls` recorded, read-only. */
+export function declarationDiagnostics(ctx: TypeMapContext): readonly Diagnostic[] {
+  return caches(ctx).diagnostics
+}
+
+/** The one writer outside the mapper (the Effect library adapter's data-class
+ * records): registers a declaration, idempotent by id; a rollback undoes it. */
+export function registerDeclaration(ctx: TypeMapContext, decl: TsirTypeDecl): void {
+  caches(ctx).decls.set(decl.id, decl)
+}
+
+/** The mapper's whole cache state, as an opaque token. */
+export function checkpointTypeMap(ctx: TypeMapContext): TypeMapCheckpoint {
+  return caches(ctx).checkpoint()
+}
+
+/** Restore the state `checkpointTypeMap` took, in place, in EVERY cache. */
+export function rollbackTypeMap(ctx: TypeMapContext, checkpoint: TypeMapCheckpoint): void {
+  caches(ctx).rollback(checkpoint)
+}
+
+const usableMapping = (mapped: TsirType | Diagnostic): TsirType | undefined =>
+  "code" in mapped ? undefined : findEmbeddedDiagnostic(mapped) === undefined ? mapped : undefined
+
+/** Map `type` and leave nothing behind: EVERY mapper cache (decls, ids,
+ * aliases, namedAliases, refusedEnums, expanding, declaration diagnostics) is
+ * rolled back. Undefined when the mapping is a diagnostic or embeds one. A
+ * result that refers to declarations the mapping registered is only
+ * resolvable until the rollback; a caller that must relate it to those
+ * declarations maps inside `withDetachedMapper`. */
+export function mapTypeDetached(ctx: TypeMapContext, type: CheckerType, at: Node): TsirType | undefined {
+  return withDetachedMapper(ctx, (mapper) => mapper.map(type, at))
+}
+
+/** A scratch session over one mapper: the mappings made through it (and the
+ * declarations they register) stay visible through `declarations(ctx)` until
+ * `withDetachedMapper` returns, then every cache is rolled back. For a caller
+ * that relates several mapped types to each other and to their declarations
+ * (`call-flows.ts`). */
+export interface DetachedMapper {
+  /** `mapTypeDetached` without the per-call rollback: the session's one rollback undoes it. */
+  map(type: CheckerType, at: Node): TsirType | undefined
+}
+
+export function withDetachedMapper<A>(ctx: TypeMapContext, use: (mapper: DetachedMapper) => A): A {
+  const checkpoint = checkpointTypeMap(ctx)
+  let open = true
+  try {
+    return use({
+      map(type, at) {
+        if (!open) throw new Error("DetachedMapper used after its session ended")
+        return usableMapping(mapType(ctx, type, at, 0))
+      },
+    })
+  } finally {
+    open = false
+    rollbackTypeMap(ctx, checkpoint)
+  }
 }
 
 const TYPE_CODES = {
@@ -256,7 +405,7 @@ function mapPropertyField(
   if (optional && unionParts(propType).some((part) => hasFlag(part, TypeFlags.Null))) {
     return typeDiagnostic(ctx, "TSL-E123", at, `optional field \`${prop.name}\` also admits null`)
   }
-  const declared = optional ? (ctx.checker.getNonNullableType(propType) ?? propType) : propType
+  const declared = optional ? (chk(ctx).getNonNullableType(propType) ?? propType) : propType
   const mapped = mapType(ctx, declared, at, depth)
   if (isDiagnostic(mapped)) return mapped
   return optional && mapped.k === "ref" ? { k: "option", some: mapped, none: "undef" } : mapped
@@ -327,7 +476,7 @@ function isLiteralExpression(node: Node): boolean {
  * distinct types); only the API's report of the value is lossy. Built once
  * per checker, on the first inexact literal met. */
 function exactLiteralIndex(ctx: TypeMapContext): Map<number, string | null> {
-  const cached = exactLiteralIndexes.get(ctx.checker)
+  const cached = exactLiteralIndexes.get(chk(ctx))
   if (cached !== undefined) return cached
   const index = new Map<number, string | null>()
   const record = (id: number | undefined, exact: string): void => {
@@ -361,7 +510,7 @@ function exactLiteralIndex(ctx: TypeMapContext): Map<number, string | null> {
     }
     sf.forEachChild(visit)
     if (nodes.length === 0) continue
-    const types = ctx.checker.getTypeAtLocation(nodes)
+    const types = chk(ctx).getTypeAtLocation(nodes)
     for (const [i, type] of types.entries()) {
       const exact = values[i]!
       const handle = type as unknown as LiteralHandle | undefined
@@ -373,7 +522,7 @@ function exactLiteralIndex(ctx: TypeMapContext): Map<number, string | null> {
       record(handle.getFreshType?.()?.id, exact)
     }
   }
-  exactLiteralIndexes.set(ctx.checker, index)
+  exactLiteralIndexes.set(chk(ctx), index)
   return index
 }
 
@@ -410,7 +559,7 @@ export function exactPropertyName(ctx: TypeMapContext | undefined, prop: { reado
       exact = sf === undefined ? undefined : exactLiteralText(sf, name)
     } else if (name.kind === SyntaxKind.ComputedPropertyName && ctx !== undefined) {
       const expression = (name as unknown as { readonly expression: Node }).expression
-      const type = ctx.checker.getTypeAtLocation([expression])[0]
+      const type = chk(ctx).getTypeAtLocation([expression])[0]
       exact = type === undefined ? undefined : exactStringLiteralOf(ctx, type)
     }
     if (exact === undefined || (found !== undefined && found !== exact)) return undefined
@@ -479,7 +628,7 @@ export function typeArgumentsOf(ctx: TypeMapContext, type: CheckerType): readonl
   // object flag gates the call and any residual native panic degrades to a
   // refusal (undefined) instead of taking the run down.
   if (!hasFlag(type, TypeFlags.Object)) return undefined
-  const withArgs = ctx.checker as unknown as {
+  const withArgs = chk(ctx) as unknown as {
     readonly getTypeArguments?: (type: CheckerType) => readonly CheckerType[] | undefined
   }
   let args: readonly CheckerType[] | undefined
@@ -493,7 +642,7 @@ export function typeArgumentsOf(ctx: TypeMapContext, type: CheckerType): readonl
 }
 
 function signaturesOf(ctx: TypeMapContext, type: CheckerType, kind: number): readonly unknown[] {
-  const withSignatures = ctx.checker as unknown as {
+  const withSignatures = chk(ctx) as unknown as {
     readonly getSignaturesOfType?: (t: CheckerType, k: number) => readonly unknown[]
   }
   return withSignatures.getSignaturesOfType?.(type, kind) ?? []
@@ -503,7 +652,7 @@ function indexInfosOf(
   ctx: TypeMapContext,
   type: CheckerType,
 ): readonly { readonly isString: boolean; readonly value: CheckerType }[] {
-  const withIndex = ctx.checker as unknown as {
+  const withIndex = chk(ctx) as unknown as {
     readonly getIndexInfosOfType?: (t: CheckerType) => readonly {
       readonly keyType: CheckerType
       readonly valueType: CheckerType
@@ -654,7 +803,7 @@ function typeArgumentsOfNodes(
 ): readonly CheckerType[] | undefined {
   const members: CheckerType[] = []
   for (const memberNode of nodes) {
-    const memberType = ctx.checker.getTypeAtLocation([memberNode])[0]
+    const memberType = chk(ctx).getTypeAtLocation([memberNode])[0]
     if (memberType === undefined) return undefined
     members.push(memberType)
   }
@@ -718,7 +867,7 @@ function mapAliasTargetNode(
       let mapped: TsirType | Diagnostic | undefined =
         mapAliasTargetNode(ctx, signature.type, at, depth + 1, memberName)
       if (mapped === undefined) {
-        const memberType = ctx.checker.getTypeAtLocation([signature.type])[0]
+        const memberType = chk(ctx).getTypeAtLocation([signature.type])[0]
         if (memberType === undefined) return undefined
         mapped = mapPropertyField(ctx, propShape, memberType, at, depth + 1)
       }
@@ -727,7 +876,7 @@ function mapAliasTargetNode(
     }
     const name = synthesizedName("Record", fields.map((f) => f.name).sort())
     const id = declIdFor(ctx, ctx.sourceFile, name)
-    ctx.decls.set(id, { k: "record", id, name, fields, exact: true })
+    caches(ctx).decls.set(id, { k: "record", id, name, fields, exact: true })
     return { k: "ref", decl: id }
   }
   if (targetNode.kind === SyntaxKind.TypeQuery) {
@@ -749,8 +898,8 @@ function mapAliasTargetNode(
         if (record !== undefined && !isDiagnostic(record)) return record
       }
     }
-    const symbol = exprName === undefined ? undefined : ctx.checker.getSymbolAtLocation(exprName)
-    const resolved = symbol === undefined ? undefined : ctx.checker.getTypeOfSymbol(symbol)
+    const symbol = exprName === undefined ? undefined : chk(ctx).getSymbolAtLocation(exprName)
+    const resolved = symbol === undefined ? undefined : chk(ctx).getTypeOfSymbol(symbol)
     if (resolved === undefined) return undefined
     return mapType(ctx, resolved, at, depth, nameHint)
   }
@@ -760,12 +909,12 @@ function mapAliasTargetNode(
       typeArguments?: readonly Node[]
     }
     const typeName = reference.typeName
-    const refName = typeName === undefined ? undefined : ctx.checker.getSymbolAtLocation(typeName)?.name
-    if (refName !== undefined && ctx.refusedEnums.has(refName)) {
+    const refName = typeName === undefined ? undefined : chk(ctx).getSymbolAtLocation(typeName)?.name
+    if (refName !== undefined && caches(ctx).refusedEnums.has(refName)) {
       return typeDiagnostic(ctx, "TSL-E114", at, `enum ${refName}`)
     }
-    if (refName !== undefined && ctx.ids.has(refName)) {
-      return { k: "ref", decl: ctx.ids.get(refName)! }
+    if (refName !== undefined && caches(ctx).ids.has(refName)) {
+      return { k: "ref", decl: caches(ctx).ids.get(refName)! }
     }
     if (
       refName === "Map" || refName === "ReadonlyMap" || refName === "Set" ||
@@ -800,14 +949,14 @@ function mapAliasTargetNode(
       const key = mapType(ctx, members[0]!, at, depth + 1)
       if (isDiagnostic(key)) return key
       if (!isMapKey(key)) {
-        return typeDiagnostic(ctx, "TSL-E113", at, `${refName} key type ${ctx.checker.typeToString(members[0]!)}`)
+        return typeDiagnostic(ctx, "TSL-E113", at, `${refName} key type ${chk(ctx).typeToString(members[0]!)}`)
       }
       const value = mapType(ctx, members[1]!, at, depth + 1)
       if (isDiagnostic(value)) return value
       return { k: "map", key, value }
     }
   }
-  const resolved = ctx.checker.getTypeAtLocation([targetNode])[0]
+  const resolved = chk(ctx).getTypeAtLocation([targetNode])[0]
   if (resolved === undefined || (sourceId !== undefined && resolved.id === sourceId)) {
     return undefined
   }
@@ -841,13 +990,13 @@ export function mapType(
   const typeName = typeHandle(type).getSymbol?.()?.name
   const dbgRef = propertyNameOf(at)
   if (typeName !== undefined) {
-    const declaredId = ctx.ids.get(typeName)
+    const declaredId = caches(ctx).ids.get(typeName)
     if (declaredId !== undefined) return { k: "ref", decl: declaredId }
     // A record refused at collection time (T-P0-28) re-refuses at every
     // reference site with its own code.
-    const refusedRecord = ctx.aliases.get(typeName)
+    const refusedRecord = caches(ctx).aliases.get(typeName)
     if (refusedRecord !== undefined && isDiagnostic(refusedRecord)) return refusedRecord
-    if (ctx.refusedEnums.has(typeName)) {
+    if (caches(ctx).refusedEnums.has(typeName)) {
       return typeDiagnostic(ctx, "TSL-E114", at, `enum ${typeName}`)
     }
   }
@@ -865,7 +1014,7 @@ export function mapType(
     if (typeof raw === "string") referenceName = raw.trim()
   }
   if (referenceName !== "") {
-    const aliased = ctx.aliases.get(referenceName)
+    const aliased = caches(ctx).aliases.get(referenceName)
     if (aliased !== undefined) return aliased
   }
 
@@ -922,9 +1071,9 @@ export function mapType(
     // type-derived reaches the output.
     const aliasName = typeHandle(type).getAliasSymbol?.()?.name
     if (aliasName !== undefined) {
-      const declaredId = ctx.ids.get(aliasName)
+      const declaredId = caches(ctx).ids.get(aliasName)
       if (declaredId !== undefined) return { k: "ref", decl: declaredId }
-      if (ctx.namedAliases?.has(aliasName) === true) {
+      if (caches(ctx).namedAliases.has(aliasName) === true) {
         return mapUnion(ctx, type.getTypes(), at, depth, aliasName)
       }
     }
@@ -945,7 +1094,7 @@ export function mapType(
     }
   }
 
-  if (ctx.checker.isArrayType(type)) {
+  if (chk(ctx).isArrayType(type)) {
     const args = typeArgumentsOf(ctx, type)
     if (args === undefined || args.length !== 1) {
       return typeDiagnostic(ctx, "TSL-E112", at, "array without exactly one element type")
@@ -959,7 +1108,7 @@ export function mapType(
     return { k: "array", elem, readonly: readonlyFlag }
   }
 
-  if (ctx.checker.isTupleType(type)) {
+  if (chk(ctx).isTupleType(type)) {
       return mapTuple(ctx, type, at, depth)
   }
 
@@ -997,7 +1146,7 @@ function mapUnion(
       ctx,
       "TSL-E123",
       at,
-      `${parts.map((p) => ctx.checker.typeToString(p)).join(" | ")}`,
+      `${parts.map((p) => chk(ctx).typeToString(p)).join(" | ")}`,
     )
   }
   if (none !== undefined && rest.length === 1) {
@@ -1015,7 +1164,7 @@ function mapUnion(
         ctx,
         "TSL-E123",
         at,
-        `${parts.map((p) => ctx.checker.typeToString(p)).join(" | ")}: \`${ctx.checker.typeToString(rest[0]!)}\` itself admits ${[...inside].map((k) => (k === "undef" ? "undefined" : "null")).join(" and ")} beneath the \`${none === "undef" ? "undefined" : "null"}\` absent value (an instantiated type parameter or \`void\`)`,
+        `${parts.map((p) => chk(ctx).typeToString(p)).join(" | ")}: \`${chk(ctx).typeToString(rest[0]!)}\` itself admits ${[...inside].map((k) => (k === "undef" ? "undefined" : "null")).join(" and ")} beneath the \`${none === "undef" ? "undefined" : "null"}\` absent value (an instantiated type parameter or \`void\`)`,
       )
     }
     return { k: "option", some, none }
@@ -1040,8 +1189,8 @@ function mapUnion(
       // self-ref name.
       const name = synthesizedName("Enum", [...literals].sort())
       const id = declIdFor(ctx, ctx.sourceFile, name)
-      if (!ctx.decls.has(id)) {
-        ctx.decls.set(id, { k: "enum", id, name, members: [...literals].sort() })
+      if (!caches(ctx).decls.has(id)) {
+        caches(ctx).decls.set(id, { k: "enum", id, name, members: [...literals].sort() })
       }
       return { k: "ref", decl: id }
     }
@@ -1061,7 +1210,7 @@ function mapUnion(
     ctx,
     "TSL-E103",
     at,
-    rest.map((p) => ctx.checker.typeToString(p)).join(" | "),
+    rest.map((p) => chk(ctx).typeToString(p)).join(" | "),
   )
 }
 
@@ -1088,11 +1237,11 @@ function mapDiscriminatedUnion(
     // output.
     const tagValues: string[] = []
     for (const member of members) {
-      const props = ctx.checker.getPropertiesOfType(member)
+      const props = chk(ctx).getPropertiesOfType(member)
       const tagSymbol = props.find((p) => p.name === tagField)
       let tagValue: string | undefined
       if (tagSymbol !== undefined) {
-        const tagType = ctx.checker.getTypeOfSymbol(tagSymbol)
+        const tagType = chk(ctx).getTypeOfSymbol(tagSymbol)
         const literal = tagType === undefined ? undefined : literalValue(ctx, tagType)
         tagValue = typeof literal === "string" ? literal : undefined
       }
@@ -1117,9 +1266,8 @@ function mapDiscriminatedUnion(
     // Transaction (T-P0-29): members of a mutually recursive group register
     // and may finish while this union is in flight, holding refs to it. If
     // the union then fails to map, none of that may survive.
-    const savedIds = new Map(ctx.ids)
-    const savedDeclIds = new Set(ctx.decls.keys())
-    ctx.ids.set(name, id)
+    const preRegistration = checkpointTypeMap(ctx)
+    caches(ctx).ids.set(name, id)
 
     // Pass 2 — fields, with the self ref already registered. A member whose
     // checker property table hides its fields (schema wrappers) falls back
@@ -1134,10 +1282,10 @@ function mapDiscriminatedUnion(
     for (const [memberIndex, member] of members.entries()) {
       let fields: TsirField[] = []
       let memberTag: string | undefined
-      const checkerProps = ctx.checker.getPropertiesOfType(member)
+      const checkerProps = chk(ctx).getPropertiesOfType(member)
       const checkerTagSymbol = checkerProps.find((p) => p.name === tagField)
       if (checkerTagSymbol !== undefined) {
-        const tagType = ctx.checker.getTypeOfSymbol(checkerTagSymbol)
+        const tagType = chk(ctx).getTypeOfSymbol(checkerTagSymbol)
         const tagValue = tagType === undefined ? undefined : literalValue(ctx, tagType)
         if (typeof tagValue === "string") memberTag = tagValue
       }
@@ -1157,7 +1305,7 @@ function mapDiscriminatedUnion(
       if (fields.length === 0) {
         // A tagged data class member contributes its declared data fields
         // only (EL-COMP-011 §6; the Error/Pipeable members are not data).
-        const data = dataClassOfType(adapterOf(ctx), member)
+        const data = dataClassOfType(ctx.adapter, member)
         for (const prop of checkerProps) {
           if (prop.name === tagField) continue
           if (data !== undefined && !data.fields.has(prop.name)) continue
@@ -1169,12 +1317,12 @@ function mapDiscriminatedUnion(
             memberFailure = inexactNameRefusal(ctx, at, `union ${name}: `)
             break
           }
-          const propType = ctx.checker.getTypeOfSymbol(prop)
+          const propType = chk(ctx).getTypeOfSymbol(prop)
           if (propType === undefined) {
             usable = false
             break
           }
-          if (nameHint !== undefined && ctx.checker.typeToString(propType) === nameHint) {
+          if (nameHint !== undefined && chk(ctx).typeToString(propType) === nameHint) {
             fields.push({ name: fieldName, type: { k: "ref", decl: id }, optional: (prop.flags & SymbolFlags.Optional) !== 0 })
             continue
           }
@@ -1205,27 +1353,23 @@ function mapDiscriminatedUnion(
       if (nameHint === undefined) {
         const named = namedUnionOf(ctx, tagField, variants, memberDecls)
         if (named !== undefined) {
-          ctx.ids.clear()
-          for (const [key, value] of savedIds) ctx.ids.set(key, value)
-          for (const key of [...ctx.decls.keys()]) if (!savedDeclIds.has(key)) ctx.decls.delete(key)
+          rollbackTypeMap(ctx, preRegistration)
           return { k: "ref", decl: named }
         }
       }
-      for (const decl of memberDecls) ctx.decls.set(decl.id, decl)
-      ctx.decls.set(id, { k: "union", id, name, tagField, variants })
+      for (const decl of memberDecls) caches(ctx).decls.set(decl.id, decl)
+      caches(ctx).decls.set(id, { k: "union", id, name, tagField, variants })
       return { k: "ref", decl: id }
     }
     // Not mappable after all: undo the pre-registration and everything
     // registered while it was in flight, so a later tag field attempt (or a
     // later reference) starts clean.
-    ctx.ids.clear()
-    for (const [key, value] of savedIds) ctx.ids.set(key, value)
-    for (const key of [...ctx.decls.keys()]) if (!savedDeclIds.has(key)) ctx.decls.delete(key)
+    rollbackTypeMap(ctx, preRegistration)
     if (memberFailure !== undefined) return memberFailure
   }
-  const inexactTag = members.some((m) => ctx.checker.getPropertiesOfType(m).some((p) => {
+  const inexactTag = members.some((m) => chk(ctx).getPropertiesOfType(m).some((p) => {
     if (p.name !== "_tag" && p.name !== "kind" && p.name !== "type") return false
-    const t = ctx.checker.getTypeOfSymbol(p)
+    const t = chk(ctx).getTypeOfSymbol(p)
     return t !== undefined && inexactStringLiteral(ctx, t)
   }))
   return typeDiagnostic(
@@ -1250,10 +1394,10 @@ function mapIntersection(
   // only when optional in every member, and conflicting member types refuse.
   const merged = new Map<string, TsirField>()
   for (const member of members) {
-    for (const prop of ctx.checker.getPropertiesOfType(member)) {
+    for (const prop of chk(ctx).getPropertiesOfType(member)) {
       const fieldName = exactPropertyName(ctx, prop)
       if (fieldName === undefined) return inexactNameRefusal(ctx, at, "")
-      const propType = ctx.checker.getTypeOfSymbol(prop)
+      const propType = chk(ctx).getTypeOfSymbol(prop)
       if (propType === undefined) {
         return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${fieldName}`)
       }
@@ -1278,7 +1422,7 @@ function mapIntersection(
   const fields = [...merged.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
   const name = synthesizedName("Merged", fields.map((f) => f.name))
   const id = declIdFor(ctx, ctx.sourceFile, name)
-  ctx.decls.set(id, { k: "record", id, name, fields, exact: true })
+  caches(ctx).decls.set(id, { k: "record", id, name, fields, exact: true })
   return { k: "ref", decl: id }
 }
 
@@ -1353,7 +1497,7 @@ function mapObject(
     const key = mapType(ctx, args[0]!, at, depth + 1)
     if (isDiagnostic(key)) return key
     if (!isMapKey(key)) {
-      return typeDiagnostic(ctx, "TSL-E113", at, `map key type ${ctx.checker.typeToString(args[0]!)}`)
+      return typeDiagnostic(ctx, "TSL-E113", at, `map key type ${chk(ctx).typeToString(args[0]!)}`)
     }
     const value = mapType(ctx, args[1]!, at, depth + 1)
     if (isDiagnostic(value)) return value
@@ -1376,7 +1520,7 @@ function mapObject(
     const key = mapType(ctx, args[0]!, at, depth + 1)
     if (isDiagnostic(key)) return key
     if (!isMapKey(key)) {
-      return typeDiagnostic(ctx, "TSL-E113", at, `Record key type ${ctx.checker.typeToString(args[0]!)}`)
+      return typeDiagnostic(ctx, "TSL-E113", at, `Record key type ${chk(ctx).typeToString(args[0]!)}`)
     }
     const value = mapType(ctx, args[1]!, at, depth + 1)
     if (isDiagnostic(value)) return value
@@ -1387,7 +1531,7 @@ function mapObject(
   // supported generic shape (its ObjectFlags.Mapped bit is set): refuse.
   if (
     ((typeHandle(type).objectFlags ?? 0) & OBJECT_FLAG_MAPPED) !== 0 &&
-    ctx.checker.getPropertiesOfType(type).length === 0
+    chk(ctx).getPropertiesOfType(type).length === 0
   ) {
     return typeDiagnostic(ctx, "TSL-E106", at, "unresolved mapped type")
   }
@@ -1401,11 +1545,11 @@ function mapObject(
   }
 
   let indexInfos = indexInfosOf(ctx, type)
-  let properties = ctx.checker.getPropertiesOfType(type)
+  let properties = chk(ctx).getPropertiesOfType(type)
   // An imported tagged data class instance (EL-COMP-011 §6, T-P5-02): only its
   // declared data fields are the record (its own module registered the class
   // by name; here it maps like the equivalent anonymous record).
-  const dataClass = dataClassOfType(adapterOf(ctx), type)
+  const dataClass = dataClassOfType(ctx.adapter, type)
   if (dataClass !== undefined) {
     properties = properties.filter((p) => dataClass.fields.has(p.name))
     indexInfos = []
@@ -1416,9 +1560,9 @@ function mapObject(
   // (non-nullable) view carries them and is a different object, so the
   // single rescue pass cannot loop.
   if (properties.length === 0 && indexInfos.length === 0) {
-    const widened = ctx.checker.getNonNullableType(type)
+    const widened = chk(ctx).getNonNullableType(type)
     if (widened !== undefined && typeHandle(widened).id !== typeHandle(type).id) {
-      const widenedProps = ctx.checker.getPropertiesOfType(widened)
+      const widenedProps = chk(ctx).getPropertiesOfType(widened)
       if (widenedProps.length > 0 || indexInfosOf(ctx, widened).length > 0) {
         return mapType(ctx, widened, at, depth)
       }
@@ -1446,14 +1590,14 @@ function mapObject(
   // declarations resolve to a `ref` before reaching here). Expanding it
   // would only stop at the depth bound, exponentially late, so it refuses at
   // the first re-entry (T-P0-29).
-  const expanding = (ctx.expanding ??= new Set<number>())
+  const expanding = caches(ctx).expanding
   const handleId = typeHandle(type).id
   if (expanding.has(handleId)) {
     return typeDiagnostic(
       ctx,
       "TSL-E118",
       at,
-      `recursive type ${ctx.checker.typeToString(type)} has no non-generic declaration to refer to`,
+      `recursive type ${chk(ctx).typeToString(type)} has no non-generic declaration to refer to`,
     )
   }
   expanding.add(handleId)
@@ -1461,11 +1605,11 @@ function mapObject(
   try {
     for (const prop of properties) {
       if (isRealmMember(prop)) {
-        return refuse("TSL-E310", at, ctx.sourceFile, accessorRefusal(ctx.checker.typeToString(type), prop.name), ctx.repoRoot)
+        return refuse("TSL-E310", at, ctx.sourceFile, accessorRefusal(chk(ctx).typeToString(type), prop.name), ctx.repoRoot)
       }
       const fieldName = exactPropertyName(ctx, prop)
       if (fieldName === undefined) return inexactNameRefusal(ctx, at, "")
-      const propType = ctx.checker.getTypeOfSymbol(prop)
+      const propType = chk(ctx).getTypeOfSymbol(prop)
       if (propType === undefined) {
         return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${fieldName}`)
       }
@@ -1501,7 +1645,7 @@ function mapObject(
   const names = fields.map((f) => f.name).sort()
   const name = synthesizedName("Record", names)
   const id = declIdFor(ctx, ctx.sourceFile, name)
-  ctx.decls.set(id, { k: "record", id, name, fields, exact: true })
+  caches(ctx).decls.set(id, { k: "record", id, name, fields, exact: true })
   if (dataClass !== undefined) registerDataClassRecord(ctx, id, dataClass)
   return { k: "ref", decl: id }
 }
@@ -1521,7 +1665,7 @@ function namedUnionOf(
   variants: readonly TsirVariant[],
   memberDecls: readonly TsirTypeDecl[],
 ): TypeId | undefined {
-  const named = new Set(ctx.ids.values())
+  const named = new Set(caches(ctx).ids.values())
   const matches: TypeId[] = []
   const wanted = new Map<string, readonly TsirField[]>()
   for (const [i, variant] of variants.entries()) {
@@ -1529,14 +1673,14 @@ function namedUnionOf(
     if (record === undefined || record.k !== "record") return undefined
     wanted.set(variant.tag, record.fields)
   }
-  for (const decl of ctx.decls.values()) {
+  for (const decl of caches(ctx).decls.values()) {
     if (decl.k !== "union" || !named.has(decl.id) || decl.tagField !== tagField || decl.variants.length < variants.length) continue
     // Every wanted variant is one of the named union's (a union NARROWED by
     // control flow, `Policy` minus the tags already tested, is still a
     // `Policy` value: same Lean type, fewer possible constructors).
     const covered = [...wanted].every(([tag, fields]) => {
       const own = decl.variants.find((v) => v.tag === tag)
-      const record = own === undefined ? undefined : ctx.decls.get(own.record)
+      const record = own === undefined ? undefined : caches(ctx).decls.get(own.record)
       if (record === undefined || record.k !== "record" || record.fields.length !== fields.length) return false
       return record.fields.every((f) => {
         const given = fields.find((g) => g.name === f.name)
@@ -1552,9 +1696,9 @@ function namedUnionOf(
  * optionality, types), or undefined when none or several do. */
 function namedRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeId | undefined {
   if (fields.length === 0) return undefined
-  const named = new Set(ctx.ids.values())
+  const named = new Set(caches(ctx).ids.values())
   const matches: TypeId[] = []
-  for (const decl of ctx.decls.values()) {
+  for (const decl of caches(ctx).decls.values()) {
     if (decl.k !== "record" || !named.has(decl.id) || decl.fields.length !== fields.length) continue
     const same = decl.fields.every((own) => {
       const given = fields.find((f) => f.name === own.name)
@@ -1570,13 +1714,13 @@ function namedRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeI
  * variant, and the remaining fields must be the variant record's own (same
  * names, optionality and types). Undefined when no union claims them. */
 function variantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeId | undefined {
-  for (const decl of ctx.decls.values()) {
+  for (const decl of caches(ctx).decls.values()) {
     if (decl.k !== "union") continue
     const tagged = fields.find((f) => f.name === decl.tagField)
     if (tagged === undefined || tagged.type.k !== "lit" || typeof tagged.type.value !== "string") continue
     const wantedTag = tagged.type.value
     const variant = decl.variants.find((v) => v.tag === wantedTag)
-    const record = variant === undefined ? undefined : ctx.decls.get(variant.record)
+    const record = variant === undefined ? undefined : caches(ctx).decls.get(variant.record)
     if (record === undefined || record.k !== "record") continue
     const rest = fields.filter((f) => f.name !== decl.tagField)
     if (rest.length !== record.fields.length) continue
@@ -1604,7 +1748,7 @@ function mapSignature(
   const params = sig.getParameters?.() ?? []
   const parameterTypes: TsirType[] = []
   for (const parameter of params) {
-    const type = ctx.checker.getTypeOfSymbol(parameter as never)
+    const type = chk(ctx).getTypeOfSymbol(parameter as never)
     if (type === undefined) {
       return typeDiagnostic(ctx, "TSL-E116", at, `no type found for parameter ${parameter.name}`)
     }
@@ -1612,7 +1756,7 @@ function mapSignature(
     if (isDiagnostic(mapped)) return mapped
     parameterTypes.push(mapped)
   }
-  const returnType = ctx.checker.getReturnTypeOfSignature(signature as never)
+  const returnType = chk(ctx).getReturnTypeOfSignature(signature as never)
   if (returnType === undefined) {
     return typeDiagnostic(ctx, "TSL-E116", at, "signature without a return type")
   }
@@ -1653,9 +1797,9 @@ export function collectTypeDecls(
       if (declaration === undefined) continue
       const nameNode = declaration.name
       if (nameNode === undefined) continue
-      const name = ctx.checker.getSymbolAtLocation(nameNode)?.name
+      const name = chk(ctx).getSymbolAtLocation(nameNode)?.name
       if (name === undefined) continue
-      const type = ctx.checker.getTypeAtLocation([nameNode])[0]
+      const type = chk(ctx).getTypeAtLocation([nameNode])[0]
       if (type === undefined) continue
       gathered.push({
         kind,
@@ -1672,7 +1816,7 @@ export function collectTypeDecls(
   // any mapping, so references from other declarations and alias targets
   // resolve to refs regardless of processing order. Index-signature
   // interfaces cache their refusal instead, and classes are refused.
-  const namedAliases = (ctx.namedAliases ??= new Set<string>())
+  const namedAliases = caches(ctx).namedAliases
   for (const entry of gathered) {
     if (entry.kind === SyntaxKind.TypeAliasDeclaration && !isGenericDeclaration(entry.declaration)) {
       namedAliases.add(entry.name)
@@ -1686,23 +1830,23 @@ export function collectTypeDecls(
       }
       if (indexInfosOf(ctx, entry.type).length > 0) {
         const refusal = typeDiagnostic(ctx, "TSL-E104", entry.declaration, "numeric index signature")
-        ctx.aliases.set(entry.name, refusal)
+        caches(ctx).aliases.set(entry.name, refusal)
         // T-P0-28: the refusal is a located diagnostic of the module, not
         // only a cache entry.
-        ctx.diagnostics.push(refusal)
+        caches(ctx).diagnostics.push(refusal)
       } else {
-        ctx.ids.set(entry.name, entry.id)
+        caches(ctx).ids.set(entry.name, entry.id)
       }
     }
     if (entry.kind === SyntaxKind.EnumDeclaration) {
-      ctx.ids.set(entry.name, entry.id)
+      caches(ctx).ids.set(entry.name, entry.id)
     }
     // A tagged data class (`Data.TaggedError`/`TaggedClass`/`Class`,
     // `Schema.TaggedError`; EL-COMP-011 §6) is the record of its declared data
     // fields, registered like an interface (T-P5-02).
     if (entry.kind === SyntaxKind.ClassDeclaration) {
-      const data = dataClassOf(adapterOf(ctx), entry.declaration)
-      if (data !== undefined && !data.hasMembers) ctx.ids.set(entry.name, entry.id)
+      const data = dataClassOf(ctx.adapter, entry.declaration)
+      if (data !== undefined && !data.hasMembers) caches(ctx).ids.set(entry.name, entry.id)
     }
   }
 
@@ -1725,16 +1869,16 @@ export function collectTypeDecls(
         stringOnly = false
         break
       }
-      const initType = ctx.checker.getTypeAtLocation([initializer])[0]
+      const initType = chk(ctx).getTypeAtLocation([initializer])[0]
       const value = initType === undefined ? undefined : literalValue(ctx, initType)
       if (typeof value !== "string") stringOnly = false
     }
     if (stringOnly) {
-      ctx.decls.set(entry.id, { k: "enum", id: entry.id, name: entry.name, members: memberNames })
+      caches(ctx).decls.set(entry.id, { k: "enum", id: entry.id, name: entry.name, members: memberNames })
     } else {
-      ctx.refusedEnums.add(entry.name)
-      for (const memberName of memberNames) ctx.refusedEnums.add(memberName)
-      ctx.diagnostics.push(
+      caches(ctx).refusedEnums.add(entry.name)
+      for (const memberName of memberNames) caches(ctx).refusedEnums.add(memberName)
+      caches(ctx).diagnostics.push(
         typeDiagnostic(ctx, "TSL-E114", enumDecl, `enum ${entry.name}`),
       )
     }
@@ -1752,20 +1896,20 @@ export function collectTypeDecls(
     const mapped = mapAliasTargetNode(ctx, targetNode, entry.declaration, 1, entry.name)
     if (mapped === undefined) continue
     if (isDiagnostic(mapped)) {
-      ctx.diagnostics.push(mapped)
+      caches(ctx).diagnostics.push(mapped)
       continue
     }
-    ctx.aliases.set(entry.name, mapped)
+    caches(ctx).aliases.set(entry.name, mapped)
   }
 
   // Pass 4 — classes are refused outright (v0 subset), except the Effect
   // adapter's: tagged data classes (records, pass 5) and service classes
   // (ports, not value types; EL-COMP-011 §5/§6, T-P5-02).
-  const services = serviceTable(adapterOf(ctx), ctx.sourceFiles)
+  const services = serviceTable(ctx.adapter, ctx.sourceFiles)
   for (const entry of gathered) {
     if (entry.kind === SyntaxKind.ClassDeclaration) {
-      if (dataClassOf(adapterOf(ctx), entry.declaration) !== undefined || services.byDeclaration.has(entry.declaration)) continue
-      ctx.diagnostics.push(
+      if (dataClassOf(ctx.adapter, entry.declaration) !== undefined || services.byDeclaration.has(entry.declaration)) continue
+      caches(ctx).diagnostics.push(
         typeDiagnostic(ctx, "TSL-E107", entry.declaration, `class ${entry.name} (classes are outside v0 records)`),
       )
     }
@@ -1778,15 +1922,15 @@ export function collectTypeDecls(
   const refused = new Map<TypeId, Diagnostic>()
   const interfaces: Gathered[] = []
   for (const entry of gathered) {
-    const data = entry.kind === SyntaxKind.ClassDeclaration ? dataClassOf(adapterOf(ctx), entry.declaration) : undefined
+    const data = entry.kind === SyntaxKind.ClassDeclaration ? dataClassOf(ctx.adapter, entry.declaration) : undefined
     if (entry.kind !== SyntaxKind.InterfaceDeclaration && (data === undefined || data.hasMembers)) continue
     if (isGenericDeclaration(entry.declaration)) continue
-    if (ctx.aliases.has(entry.name)) continue
+    if (caches(ctx).aliases.has(entry.name)) continue
     interfaces.push(entry)
     const fields: TsirField[] = []
     let failure: Diagnostic | undefined
     const label = data === undefined ? "interface" : "class"
-    for (const prop of ctx.checker.getPropertiesOfType(entry.type)) {
+    for (const prop of chk(ctx).getPropertiesOfType(entry.type)) {
       // A data class's instance type also carries the Error/Pipeable members
       // of its base; only the declared data fields are the record (§6).
       if (data !== undefined && !data.fields.has(prop.name)) continue
@@ -1799,7 +1943,7 @@ export function collectTypeDecls(
         failure = inexactNameRefusal(ctx, entry.declaration, `${label} ${entry.name} is refused: `)
         break
       }
-      const propType = ctx.checker.getTypeOfSymbol(prop)
+      const propType = chk(ctx).getTypeOfSymbol(prop)
       const mapped =
         propType === undefined
           ? typeDiagnostic(ctx, "TSL-E116", entry.declaration, `no type found for property ${fieldName}`)
@@ -1815,10 +1959,10 @@ export function collectTypeDecls(
     }
     if (failure !== undefined) {
       refused.set(entry.id, failure)
-      ctx.diagnostics.push(failure)
+      caches(ctx).diagnostics.push(failure)
       continue
     }
-    ctx.decls.set(entry.id, { k: "record", id: entry.id, name: entry.name, fields, exact: true })
+    caches(ctx).decls.set(entry.id, { k: "record", id: entry.id, name: entry.name, fields, exact: true })
     if (data !== undefined) registerDataClassRecord(ctx, entry.id, data)
   }
 
@@ -1828,17 +1972,17 @@ export function collectTypeDecls(
   // synthesized member of a union group reports at the union's alias).
   const anchorOf = new Map<string, Gathered>()
   for (const entry of gathered) anchorOf.set(entry.id, entry)
-  const groups = declarationGroups(ctx.decls)
-  for (const [rawId, reason] of nonPositiveDeclarations(ctx.decls)) {
+  const groups = declarationGroups(caches(ctx).decls)
+  for (const [rawId, reason] of nonPositiveDeclarations(caches(ctx).decls)) {
     const id = rawId as TypeId
     if (refused.has(id)) continue
-    const decl = ctx.decls.get(id)!
+    const decl = caches(ctx).decls.get(id)!
     const group = groups.get(id) ?? [id]
     const anchor = anchorOf.get(id) ?? group.map((member) => anchorOf.get(member)).find((entry) => entry !== undefined)
     if (anchor === undefined) continue
     const diagnostic = typeDiagnostic(ctx, "TSL-E109", anchor.declaration, `${decl.name} ${reason}`)
     refused.set(id, diagnostic)
-    ctx.diagnostics.push(diagnostic)
+    caches(ctx).diagnostics.push(diagnostic)
   }
 
   // Transitive refusal (T-P0-28): anything that mentions a refused type is
@@ -1853,11 +1997,11 @@ export function collectTypeDecls(
       code: root.code,
     }
     refused.set(id, derived)
-    ctx.diagnostics.push(derived)
+    caches(ctx).diagnostics.push(derived)
   }
   for (let changed = true; changed;) {
     changed = false
-    for (const decl of [...ctx.decls.values()]) {
+    for (const decl of [...caches(ctx).decls.values()]) {
       if (refused.has(decl.id)) continue
       const dependency = declRefs(decl).find((ref) => refused.has(ref))
       if (dependency === undefined) continue
@@ -1874,33 +2018,33 @@ export function collectTypeDecls(
     }
     for (const entry of gathered) {
       if (entry.kind !== SyntaxKind.TypeAliasDeclaration) continue
-      const target = ctx.aliases.get(entry.name)
+      const target = caches(ctx).aliases.get(entry.name)
       if (target === undefined || isDiagnostic(target)) continue
       if (refused.has(entry.id)) {
         // The alias IS a refused union declaration (same id): it carries that
         // refusal, no second diagnostic.
-        ctx.aliases.set(entry.name, refused.get(entry.id)!)
+        caches(ctx).aliases.set(entry.name, refused.get(entry.id)!)
         continue
       }
       const dependency = typeRefs(target).find((ref) => refused.has(ref))
       if (dependency === undefined) continue
       refuseDependent(entry.id, entry.declaration, `type alias ${entry.name}`, dependency)
-      ctx.aliases.set(entry.name, refused.get(entry.id)!)
+      caches(ctx).aliases.set(entry.name, refused.get(entry.id)!)
       changed = true
     }
   }
   // Publish the refusals: the declaration leaves the decl table and the
   // name resolves to the refusal at every later reference site.
-  for (const [name, id] of [...ctx.ids]) if (refused.has(id)) ctx.ids.delete(name)
+  for (const [name, id] of [...caches(ctx).ids]) if (refused.has(id)) caches(ctx).ids.delete(name)
   for (const [id, diagnostic] of refused) {
-    ctx.decls.delete(id)
+    caches(ctx).decls.delete(id)
     const entry = nameOf.get(id)
     if (entry !== undefined) {
-      ctx.ids.delete(entry.name)
-      ctx.aliases.set(entry.name, diagnostic)
+      caches(ctx).ids.delete(entry.name)
+      caches(ctx).aliases.set(entry.name, diagnostic)
     }
   }
-  return ctx.decls
+  return caches(ctx).decls
 }
 
 // --- Schema.Union-derived alias targets (T-P1-15) ---------------------------
@@ -2152,7 +2296,7 @@ function mapSchemaTypeText(
     }
     const name = synthesizedName("Record", fields.map((f) => f.name).sort())
     const id = declIdFor(ctx, ctx.sourceFile, name)
-    ctx.decls.set(id, { k: "record", id, name, fields, exact: true })
+    caches(ctx).decls.set(id, { k: "record", id, name, fields, exact: true })
     return { k: "ref", decl: id }
   }
   if (trimmed.startsWith("Schema.Struct(")) {
@@ -2169,7 +2313,7 @@ function mapSchemaTypeText(
     }
     const name = synthesizedName("Record", fields.map((f) => f.name).sort())
     const id = declIdFor(ctx, ctx.sourceFile, name)
-    ctx.decls.set(id, { k: "record", id, name, fields, exact: true })
+    caches(ctx).decls.set(id, { k: "record", id, name, fields, exact: true })
     return { k: "ref", decl: id }
   }
   return undefined
@@ -2228,7 +2372,7 @@ function mapSchemaUnionMembers(
             memberList.length = 0
             break
           }
-          const unionDecl = ctx.decls.get((nested as { k: "ref"; decl: string }).decl)
+          const unionDecl = caches(ctx).decls.get((nested as { k: "ref"; decl: string }).decl)
           const tagOfNested = unionDecl !== undefined && unionDecl.k === "union" ? unionDecl.tagField : "_tag"
           void tagOfNested
           // A nested union member keeps its OWN union: the outer union
@@ -2278,7 +2422,7 @@ function mapSchemaUnionMembers(
   }
   const name = nameHint ?? synthesizedName("Union", tagValues)
   const id = declIdFor(ctx, ctx.sourceFile, name)
-  ctx.ids.set(name, id)
+  caches(ctx).ids.set(name, id)
   const variants: TsirVariant[] = []
   const tags: string[] = []
   const memberDecls: TsirTypeDecl[] = []
@@ -2299,7 +2443,7 @@ function mapSchemaUnionMembers(
       fields.push({ name: prop.name, type: mapped, optional: false })
     }
     if (!usable) {
-      ctx.ids.delete(name)
+      caches(ctx).ids.delete(name)
       const tagValue = tagValues[index] ?? "?"
       return typeDiagnostic(ctx, "TSL-E103", at, `Schema.Union member ${tagValue} has a property outside the schema subset`)
     }
@@ -2310,8 +2454,8 @@ function mapSchemaUnionMembers(
     tags.push(tagValue)
     memberDecls.push({ k: "record", id: recordId, name: recordName, fields, exact: true })
   }
-  for (const decl of memberDecls) ctx.decls.set(decl.id, decl)
-  ctx.decls.set(id, { k: "union", id, name, tagField, variants })
+  for (const decl of memberDecls) caches(ctx).decls.set(decl.id, decl)
+  caches(ctx).decls.set(id, { k: "union", id, name, tagField, variants })
   return { k: "ref", decl: id }
 }
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 import type { Diagnostic, TsirStmt } from "@ts-lean/tsir"
-import { checkerAdapter } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
-import { beginDeclaration, bindLocal, type LowerContext } from "../src/lower/context.ts"
+import { createTypeMapContext } from "../src/types.ts"
+import { beginDeclaration, bindLocal, makeLowerContext, type LowerContext } from "../src/lower/context.ts"
 import { lowerFunctionBody } from "../src/lower/stmt.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
@@ -22,36 +22,22 @@ async function stmtFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
   const registry = await libraryRegistry
   return withProject(
     { repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/stmt/tsconfig.json" },
-    ({ checker, program, sourceFiles }) => {
+    ({ adapter, program, sourceFiles }) => {
       const sourceFile = sourceFiles.find((file) => file.fileName.endsWith("/fixtures/stmt/input.ts"))
       if (sourceFile === undefined) throw new Error("fixture input.ts not found")
-      const typesCtx = {
-        checker,
-        sourceFile,
-        sourceFiles,
-        repoRoot: repositoryRoot(),
-        decls: new Map(),
-        ids: new Map(),
-        aliases: new Map(),
-        refusedEnums: new Set<string>(),
-        diagnostics: [],
-      }
-      const ctx: LowerContext = {
-        checker,
-        adapter: checkerAdapter(checker),
+      const typesCtx = createTypeMapContext({ adapter, sourceFile, sourceFiles, repoRoot: repositoryRoot() })
+      const ctx = makeLowerContext({
+        adapter,
         program,
         sf: sourceFile,
         sourceFiles,
         repoRoot: repositoryRoot(),
-        locals: new Map(),
         declIds: new Set(),
         diagnostics: [],
         assumptions: [],
         registry,
         types: typesCtx,
-        assumeCounter: { n: 0 },
-        genDepth: { value: 0 },
-      }
+      })
       const lowerBodyOf = (fnName: string): readonly TsirStmt[] | Diagnostic => {
         // Each fixture function is its own declaration: its parameters do not
         // outlive it, and its local ids are numbered afresh (T-P0-58).

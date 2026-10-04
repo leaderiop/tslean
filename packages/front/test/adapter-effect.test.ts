@@ -9,7 +9,7 @@ import type { Node } from "../src/tsapi.ts"
 import { extractProgram } from "../src/lower/module.ts"
 import { bindLocal, makeLowerContext } from "../src/lower/context.ts"
 import { lowerExpr } from "../src/lower/expr.ts"
-import { collectTypeDecls, type TypeMapContext } from "../src/types.ts"
+import { collectTypeDecls, createTypeMapContext, registerDeclaration, type TypeMapContext } from "../src/types.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
 import { NEVER, embedsError, embedsRequirements } from "../src/adapters/effect.ts"
@@ -131,9 +131,9 @@ describe("T-P5-02 admitted rows lower to the EL-COMP-011 §10 encoding", () => {
     const root = repositoryRoot()
     await withProject({ repoRoot: root, tsconfig: TSCONFIG }, (project) => {
       const sf = project.sourceFiles.find((f) => f.fileName.endsWith("/effect-adapter/rows.ts"))!
-      const types: TypeMapContext = { checker: project.checker, sourceFile: sf, sourceFiles: project.sourceFiles, repoRoot: root, decls: new Map(), ids: new Map(), aliases: new Map(), refusedEnums: new Set(), diagnostics: [] }
+      const types = createTypeMapContext({ adapter: project.adapter, sourceFile: sf, sourceFiles: project.sourceFiles, repoRoot: root })
       collectTypeDecls(types, [sf])
-      const ctx = makeLowerContext({ checker: project.checker, program: project.program, sf, sourceFiles: project.sourceFiles, repoRoot: root, declIds: new Set(), diagnostics: [], assumptions: [], registry, types, keepEffectComputations: true })
+      const ctx = makeLowerContext({ adapter: project.adapter, program: project.program, sf, sourceFiles: project.sourceFiles, repoRoot: root, declIds: new Set(), diagnostics: [], assumptions: [], registry, types, keepEffectComputations: true })
       let all: Node | undefined
       sf.forEachChild(function visit(node: Node) {
         if (all === undefined && node.kind === SyntaxKind.CallExpression && node.getText() === "Effect.all([a, b])") all = node
@@ -389,20 +389,25 @@ describe("T-P5-02 the 15 Effect fixtures", () => {
 })
 
 describe("T-P5-02 channel embedding (composition widening, EL-COMP-011 §4)", () => {
-  const ctx = {
-    decls: new Map<string, TsirTypeDecl>([
-      ["t:m#E", { k: "union", id: "t:m#E", name: "E", tagField: "_tag", variants: [{ tag: "A", record: "t:m#EA" }, { tag: "B", record: "t:m#EB" }] }],
-      ["t:m#EA", { k: "record", id: "t:m#EA", name: "EA", exact: true, fields: [{ name: "n", type: { k: "num" }, optional: false }] }],
-      ["t:m#EB", { k: "record", id: "t:m#EB", name: "EB", exact: true, fields: [] }],
-      ["t:m#A", { k: "record", id: "t:m#A", name: "A", exact: true, fields: [{ name: "_tag", type: { k: "lit", value: "A" }, optional: false }, { name: "n", type: { k: "num" }, optional: false }] }],
-      ["t:m#Z", { k: "record", id: "t:m#Z", name: "Z", exact: true, fields: [{ name: "_tag", type: { k: "lit", value: "Z" }, optional: false }] }],
-      ["t:m#Lits", { k: "enum", id: "t:m#Lits", name: "Lits", members: ["x", "y"] }],
-      ["t:m#R2", { k: "record", id: "t:m#R2", name: "R2", exact: true, fields: [{ name: "a", type: { k: "ref", decl: "t:m#EA" }, optional: false }, { name: "b", type: { k: "ref", decl: "t:m#EB" }, optional: false }] }],
-      ["t:m#R1", { k: "record", id: "t:m#R1", name: "R1", exact: true, fields: [{ name: "a", type: { k: "ref", decl: "t:m#EA" }, optional: false }] }],
-    ]),
-  } as unknown as TypeMapContext
+  const declsOf: readonly TsirTypeDecl[] = [
+    { k: "union", id: "t:m#E", name: "E", tagField: "_tag", variants: [{ tag: "A", record: "t:m#EA" }, { tag: "B", record: "t:m#EB" }] },
+    { k: "record", id: "t:m#EA", name: "EA", exact: true, fields: [{ name: "n", type: { k: "num" }, optional: false }] },
+    { k: "record", id: "t:m#EB", name: "EB", exact: true, fields: [] },
+    { k: "record", id: "t:m#A", name: "A", exact: true, fields: [{ name: "_tag", type: { k: "lit", value: "A" }, optional: false }, { name: "n", type: { k: "num" }, optional: false }] },
+    { k: "record", id: "t:m#Z", name: "Z", exact: true, fields: [{ name: "_tag", type: { k: "lit", value: "Z" }, optional: false }] },
+    { k: "enum", id: "t:m#Lits", name: "Lits", members: ["x", "y"] },
+    { k: "record", id: "t:m#R2", name: "R2", exact: true, fields: [{ name: "a", type: { k: "ref", decl: "t:m#EA" }, optional: false }, { name: "b", type: { k: "ref", decl: "t:m#EB" }, optional: false }] },
+    { k: "record", id: "t:m#R1", name: "R1", exact: true, fields: [{ name: "a", type: { k: "ref", decl: "t:m#EA" }, optional: false }] },
+  ]
+  /** A real context over the types fixture's project, with the declarations registered through the mapper's own writer. */
+  const withCtx = <A>(use: (ctx: TypeMapContext) => A): A =>
+    withProject({ repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/types/tsconfig.json" }, ({ adapter, sourceFiles }) => {
+      const ctx = createTypeMapContext({ adapter, sourceFile: sourceFiles[0]!, sourceFiles, repoRoot: repositoryRoot() })
+      for (const decl of declsOf) registerDeclaration(ctx, decl)
+      return use(ctx)
+    })
   const ref = (decl: string): TsirType => ({ k: "ref", decl: decl as `t:${string}#${string}` })
-  it("embeds never, the same type, literals into enums and strings, and variants into their union", () => {
+  it("embeds never, the same type, literals into enums and strings, and variants into their union", () => withCtx((ctx) => {
     expect(embedsError(ctx, NEVER, ref("t:m#E"))).toBe(true)
     expect(embedsError(ctx, ref("t:m#E"), ref("t:m#E"))).toBe(true)
     expect(embedsError(ctx, { k: "lit", value: "x" }, ref("t:m#Lits"))).toBe(true)
@@ -412,12 +417,12 @@ describe("T-P5-02 channel embedding (composition widening, EL-COMP-011 §4)", ()
     expect(embedsError(ctx, ref("t:m#A"), ref("t:m#E"))).toBe(true)
     expect(embedsError(ctx, ref("t:m#Z"), ref("t:m#E"))).toBe(false)
     expect(embedsError(ctx, { k: "str" }, ref("t:m#E"))).toBe(false)
-  })
-  it("embeds a requirement record into one with more ports", () => {
+  }))
+  it("embeds a requirement record into one with more ports", () => withCtx((ctx) => {
     expect(embedsRequirements(ctx, NEVER, ref("t:m#R2"))).toBe(true)
     expect(embedsRequirements(ctx, ref("t:m#R1"), ref("t:m#R2"))).toBe(true)
     expect(embedsRequirements(ctx, ref("t:m#R2"), ref("t:m#R1"))).toBe(false)
-  })
+  }))
 })
 
 /** The pinned runtime's behaviour the encoding and the model rely on

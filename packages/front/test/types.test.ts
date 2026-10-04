@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest"
 
 import type { Diagnostic, TslValue } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
-import type { Checker } from "../src/tsapi.ts"
+import type { Node } from "../src/tsapi.ts"
 import type { CheckerType, TypeMapContext } from "../src/types.ts"
 import { SyntaxKind } from "../src/tsapi.ts"
-import { collectTypeDecls, mapType } from "../src/types.ts"
+import { collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarations, mapType } from "../src/types.ts"
 import { withProject } from "../src/project.ts"
 
 function repositoryRoot(): string {
@@ -24,34 +24,29 @@ interface Fixture {
 function typesFixture<A>(use: (fixture: Fixture) => A, maxDepth?: number): A {
   return withProject(
     { repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/types/tsconfig.json" },
-    ({ checker, sourceFiles }) => {
+    ({ adapter, sourceFiles }) => {
       const sourceFile = sourceFiles.find((file) =>
         file.fileName.endsWith("/fixtures/types/input.ts"),
       )
       if (sourceFile === undefined) throw new Error("fixture input.ts not found")
-      const ctx: TypeMapContext = {
-        checker,
+      const ctx = createTypeMapContext({
+        adapter,
         sourceFile,
         sourceFiles,
         repoRoot: repositoryRoot(),
-        decls: new Map<string, TsirTypeDecl>(),
-        ids: new Map<string, TypeId>(),
-        refusedEnums: new Set<string>(),
-        aliases: new Map<string, TsirType | Diagnostic>(),
-        diagnostics: [],
         ...(maxDepth === undefined ? {} : { maxDepth }),
-      }
+      })
       collectTypeDecls(ctx, sourceFiles)
 
       // Declaration names win over reference identifiers: for
       // `const Obligation = …` + `type Obligation = typeof Obligation.Type`
       // the mapping target is the type-alias declaration.
       const findDeclarationNode = (name: string) => {
-        let declarationHit: Parameters<Checker["getTypeAtLocation"]>[0][number] | undefined
-        let referenceHit: Parameters<Checker["getTypeAtLocation"]>[0][number] | undefined
+        let declarationHit: Node | undefined
+        let referenceHit: Node | undefined
         sourceFile.forEachChild(function visit(node) {
-          const symbol = checker.getSymbolAtLocation(node)
-          if (symbol?.name === name) {
+          const symbol = adapter.symbolAt(node)
+          if (symbol !== undefined && adapter.symbolName(symbol) === name) {
             const declarationKinds = [
               SyntaxKind.InterfaceDeclaration,
               SyntaxKind.EnumDeclaration,
@@ -63,7 +58,7 @@ function typesFixture<A>(use: (fixture: Fixture) => A, maxDepth?: number): A {
             // declarations; declarations[0] is the value side, so "any
             // declaration is collectable" — not the first one — decides.
             const hasCollectableDecl =
-              symbol.declarations?.some((d) => declarationKinds.includes(d.kind as never)) ?? false
+              adapter.declarationsOf(symbol).some((d) => declarationKinds.includes(d.kind as never))
             // The node must BE the name identifier of a collectable
             // declaration statement. For a merged value+type symbol (const
             // Obligation + type Obligation) both identifiers share the
@@ -82,8 +77,8 @@ function typesFixture<A>(use: (fixture: Fixture) => A, maxDepth?: number): A {
         })
         return declarationHit ?? referenceHit
       }
-      const typeOf = (node: Parameters<Checker["getTypeAtLocation"]>[0][number]): CheckerType | undefined =>
-        checker.getTypeAtLocation([node])[0]
+      const typeOf = (node: Node): CheckerType | undefined =>
+        adapter.typeAt(node)
 
       return use({
         ctx,
@@ -99,14 +94,14 @@ function typesFixture<A>(use: (fixture: Fixture) => A, maxDepth?: number): A {
           if (node === undefined) throw new Error(`fixture type not found: ${typeName}`)
           const type = typeOf(node)
           if (type === undefined) throw new Error(`no type for ${typeName}`)
-          const prop = checker.getPropertiesOfType(type).find((p) => p.name === fieldName)
+          const prop = adapter.properties(type).find((p) => adapter.symbolName(p) === fieldName)
           if (prop === undefined) throw new Error(`field not found: ${fieldName}`)
-          const propType = checker.getTypeOfSymbol(prop)
+          const propType = adapter.typeOfSymbol(prop)
           if (propType === undefined) throw new Error(`no type for field ${fieldName}`)
           return mapType(ctx, propType, node, 0)
         },
-        decls: ctx.decls,
-        diagnostics: ctx.diagnostics,
+        decls: declarations(ctx),
+        diagnostics: declarationDiagnostics(ctx),
       })
     },
   )

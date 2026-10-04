@@ -11,7 +11,7 @@ import type { Node, SourceFile } from "./tsapi.ts"
 import { lowerExpr } from "./lower/expr.ts"
 import { bindLocal, bug, makeLowerContext, withLocalScope, type LowerContext } from "./lower/context.ts"
 import { withProject } from "./project.ts"
-import { collectTypeDecls, type TypeMapContext } from "./types.ts"
+import { collectTypeDecls, createTypeMapContext } from "./types.ts"
 import type { LibraryRegistry } from "./registry/index.ts"
 import type { ExtractResult } from "./extract.ts"
 
@@ -607,17 +607,7 @@ export async function attachSpecAnnotations(
               "A spec is a Boolean TypeScript expression over `__result` and the function's parameters.",
             ))
           }
-          const types: TypeMapContext = {
-            checker: project.checker,
-            sourceFile: sf,
-            sourceFiles: project.sourceFiles,
-            repoRoot: root,
-            decls: new Map(),
-            ids: new Map(),
-            aliases: new Map(),
-            refusedEnums: new Set<string>(),
-            diagnostics: [],
-          }
+          const types = createTypeMapContext({ adapter: project.adapter, sourceFile: sf, sourceFiles: project.sourceFiles, repoRoot: root })
           collectTypeDecls(types, [sf])
           for (const w of wrappers) {
             if (broken.has(w)) continue
@@ -625,7 +615,7 @@ export async function attachSpecAnnotations(
             if (node === undefined) throw new Error(`spec wrapper ${w.name} not found`)
             const assumptions: Assumption[] = []
             const ctx = makeLowerContext({
-              checker: project.checker,
+              adapter: project.adapter,
               program: project.program,
               sf,
               sourceFiles: project.sourceFiles,

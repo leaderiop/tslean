@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirTypeDecl } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
-import { SymbolFlags, SyntaxKind } from "../src/tsapi.ts"
+import { SyntaxKind } from "../src/tsapi.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -19,7 +19,7 @@ interface TsInterface {
 /** The interfaces of a project, with their property tables read straight off
  * the checker (the ground truth the golden records are compared against). */
 function interfacesOf(repoRoot: string, tsconfig: string, prefix: string): TsInterface[] {
-  return withProject({ repoRoot, tsconfig }, ({ checker, sourceFiles }) => {
+  return withProject({ repoRoot, tsconfig }, ({ adapter, sourceFiles }) => {
     const found: TsInterface[] = []
     for (const file of sourceFiles) {
       if (file.isDeclarationFile) continue
@@ -30,15 +30,15 @@ function interfacesOf(repoRoot: string, tsconfig: string, prefix: string): TsInt
         if (statement.kind !== SyntaxKind.InterfaceDeclaration) continue
         const nameNode = (statement as unknown as { name?: never }).name
         if (nameNode === undefined) continue
-        const symbol = checker.getSymbolAtLocation(nameNode)
-        const type = checker.getTypeAtLocation([nameNode])[0]
+        const symbol = adapter.symbolAt(nameNode)
+        const type = adapter.typeAt(nameNode)
         if (symbol === undefined || type === undefined) continue
         found.push({
           file: rooted,
-          name: symbol.name,
-          fields: checker
-            .getPropertiesOfType(type)
-            .map((p) => ({ name: p.name, optional: (p.flags & SymbolFlags.Optional) !== 0 })),
+          name: adapter.symbolName(symbol),
+          fields: adapter
+            .properties(type)
+            .map((p) => ({ name: adapter.symbolName(p), optional: adapter.symbolFacts(p).has("optional") })),
         })
       }
     }
