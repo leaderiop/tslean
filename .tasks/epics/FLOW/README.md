@@ -82,6 +82,7 @@ Later tasks that depend on FLOW:
 | T-SRC-02, T-CHK-01, T-OUT-01, T-RUN-05, T-BLT-04 | T-FLOW-01 | the walker in tsir |
 | T-BLT-06 | T-FLOW-03 | the `form` field must be classified in `FIELD_ROLES` |
 | T-VAL-05, T-CHK-06 | T-FLOW-05 | translator column |
+| T-BLT-10 | T-FLOW-05 | `translate/src/expr.ts` order (T-BLT-10 first) |
 | T-BLT-02 | T-FLOW-10 | `exact.ts` order |
 | T-BLT-03 | T-FLOW-08 | the lowering must use `lowerOpaqueCall` |
 | T-BLT-07 | T-FLOW-09 | `encode.ts` order |
