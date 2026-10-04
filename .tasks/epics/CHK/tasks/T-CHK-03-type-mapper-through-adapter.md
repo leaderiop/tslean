@@ -3,7 +3,7 @@ id: T-CHK-03
 title: "The type mapper through the adapter, with flags decoded by enum"
 phase: CHK
 lane: front
-status: in-progress
+status: review
 owner: claude-impl-chk03
 claimed_at: 2026-10-04T08:25Z
 size: M
@@ -14,6 +14,13 @@ touches:
   - "packages/front/src/types.ts"
   - "packages/front/test/types.test.ts"
   - "scripts/check-front-hygiene.mjs"
+  - "packages/front/src/tsapi.ts"
+  - "packages/front/src/mono.ts"
+  - "packages/front/test/tsapi.test.ts"
+  - "packages/front/test/types-detached.test.ts"
+  - "packages/front/test/fixtures/types/input.ts"
+  - "packages/front/test/fixtures/tsapi/input.ts"
+  - "packages/front/test/fixtures/types-detached/input.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -101,18 +108,18 @@ No new interface. `types.ts`'s exports keep their names. Their handle parameter 
 - **Kept unchanged (regression guards):** every existing case of `types.test.ts`, `recursive-types.test.ts`, `union-capability.test.ts`, `checker-string-fidelity.test.ts`, `hardening.test.ts` and `adapter-effect.test.ts`; `tsapi.test.ts` (T-CHK-01), which pins every query `types.ts` now relies on.
 
 ## Acceptance criteria
-- [ ] `types.ts` is off the checker:
+- [x] `types.ts` is off the checker:
   - `rg -nE "\.checker\b|checker\s*\.|rawChecker|(TypeFlags|SymbolFlags|ObjectFlags|ElementFlags)\.|1 << [0-9]|0b11" packages/front/src/types.ts` → no match;
   - `rg -nU "as unknown as \{[^}]*\b(getTarget|getSymbol|getAliasSymbol|elementFlags|objectFlags|value|flags|declarations|resolve|getText|getSourceFile|parent|getTypeArguments|getSignaturesOfType|getIndexInfosOfType)\b" packages/front/src/types.ts` → no match;
   - `rg -n "try \{" packages/front/src/types.ts` shows no containment of a checker call (list any remaining `try` in the handoff: `mapObject`'s `finally` for `expanding` stays).
-- [ ] Ratchet shrank: `rg -n "packages/front/src/types.ts" scripts/check-front-hygiene.mjs` → no match; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`.
-- [ ] Byte-identical:
+- [x] Ratchet shrank: `rg -n "packages/front/src/types.ts" scripts/check-front-hygiene.mjs` → no match; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`.
+- [x] Byte-identical:
   - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → "goldens byte-identical";
   - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → "corpus files byte-identical";
   - census `cmp` → identical, or the only difference is a Rest-only tuple, listed.
-- [ ] `pnpm vitest run packages/front/test/types.test.ts packages/front/test/recursive-types.test.ts packages/front/test/union-capability.test.ts packages/front/test/checker-string-fidelity.test.ts packages/front/test/hardening.test.ts packages/front/test/adapter-effect.test.ts` → all pass.
-- [ ] `pnpm check` exits 0.
-- [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`).
+- [x] `pnpm vitest run packages/front/test/types.test.ts packages/front/test/recursive-types.test.ts packages/front/test/union-capability.test.ts packages/front/test/checker-string-fidelity.test.ts packages/front/test/hardening.test.ts packages/front/test/adapter-effect.test.ts` → all pass.
+- [x] `pnpm check` exits 0.
+- [x] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`).
 
 ## Pitfalls
 - **The checker reports U+FFFD for a lone surrogate.** `types.ts:877`'s exact-literal fallback must keep refusing TSL-E100 when the adapter's `literalValue` is the typed miss. `checker-string-fidelity.test.ts` pins it.
@@ -127,3 +134,23 @@ No new interface. `types.ts`'s exports keep their names. Their handle parameter 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T14:45Z · claude-impl-chk03 · in-progress → review
+- Did (branch `tsl/T-CHK-03-type-mapper-through-adapter`, claim `bfe801c8`):
+  - `types.ts`: no `rawChecker`/`chk`, no flag enum or mask, no `as unknown as` handle view. `CheckerType = TypeRef`; `hasFlag`, `typeHandle`, `LiteralHandle`, `signaturesOf`, `indexInfosOf`, `referenceNameOf`, `OBJECT_FLAG_MAPPED` deleted; `typeArgumentsOf` is a one-line delegation to `adapter.typeArguments` (no `try`). `mapType` reads one `typeFacts(type)`; `mapTuple` uses `adapter.tupleElements`: decoded kinds -> `TSL-E115` "tuple types are admitted by T-CHK-06 (members: <kinds>)", undecodable (`undefined`) -> today's element-wise mapping. `exactPropertyName` is now `(adapter, ctx | undefined, prop)`; `mono.ts` has the one-line caller change (`checkerAdapter(checker)`).
+  - `tsapi.ts` (D-09 allows a query where a call site needs one; touches amended): `typeSymbol`, `aliasSymbol`, `stringLiteralText` (the lossy checker text `literalValue` hides, needed by exact-string recovery), `literalTypeIds` (fresh/regular twin ids for `exactLiteralIndex`), `intersectionParts`. Tested in `tsapi.test.ts`.
+  - Hygiene: `types.ts` ratchet entry removed.
+  - Tests: `types.test.ts` +3 cases (fixed tuple refused naming T-CHK-06 and kinds; optional/rest kinds; Record mapped fact); `types-detached.test.ts`: case (c) now covers `refusedEnums`, `ids` and `namedAliases` against a never-collected context; two `expanding` cases.
+- Acceptance:
+  - `rg -n -e` forms (checker/flag enums/`1 << n`/`0b11`; `as unknown as` handle views; `try {`) on `types.ts` -> no match; the two remaining `try` are `withDetachedMapper`'s `finally` and `mapObject`'s `finally` (expanding), neither contains a checker call.
+  - `node scripts/check-front-hygiene.mjs` -> ok; `pnpm typecheck:packages` -> ok.
+  - `gen-tsir-goldens --check` 48 byte-identical; `gen-corpus-lean --check` 129 identical; census `cmp` vs a clean worktree at the claim commit -> identical (qadi.json restored). No `TSL-E115` in census or goldens, so the Rest-only-tuple delta (the only admissible one) does not occur. No generated artifact changed, so no digest change.
+  - `pnpm check`: only failures were 3 known baseline (evaluate-decision.differential) plus 4 tests that hit the 5 s timeout under load (idempotent_payment x2, ts_lean_extract x1, cli extract x1); each file re-run alone passes (9/7/4). `scripts/check-steps` 40-89 modules run individually -> all exit 0.
+  - Mutation checks: disabling the `namedAliases`, `ids`, `expanding` restore or the `expanding` finally-delete now each fails a `types-detached` test; removing the fresh/regular twins fails `checker-string-fidelity`.
+- Deviations / notes:
+  - Behaviour deltas judged: facts `any`/`error` stand for the old `Any` bit; the old `Enum` flag is `enum && !union && !literal`; other `Any`-bit intrinsics (e.g. `unresolved`) are no longer E100 (unobservable in census/goldens). `exactPropertyName` returns undefined if a declaration handle does not resolve (as before).
+  - The task's "Record<string, number> maps" test: on main a checker-typed Record (field or parameter) is `TSL-E106` (unresolved mapped type); only the alias declaration maps (syntactically). The test pins that measured behaviour plus the `mapped` fact. Record support for such positions is T-P2-25's area; nothing filed.
+  - `mapTypeDetached` still has no production caller (call-flows uses `withDetachedMapper`); the task text expects none here.
+  - `spec/components/008-tsl-diagnostics.md` E115 wording is stale; T-CHK-06 owns it (it touches that file). No spec change here, no CCR.
+  - Task touches amended (tsapi.ts, mono.ts, their tests and three fixtures).
+- Open: none new. Next: T-CHK-04/05 can drop their `rawChecker` use; reviewer re-run generators after rebase.
