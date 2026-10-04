@@ -78,6 +78,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/shapes.test.ts",
   "packages/translate/test/spread-merge.test.ts",
   "packages/translate/test/throw-values.test.ts",
+  "packages/translate/test/translation.test.ts",
   "packages/translate/test/truthiness.test.ts",
   "packages/translate/test/zero-arg-call.test.ts",
   "tests/check-fixture-types.test.ts",
@@ -132,7 +133,8 @@ export default defineConfig({
         maxWorkers: serial ? 1 : workersOf[definition.name],
         // Files that start the CLI, lake or lean run beside 3 other workers on a shared machine: the 5 s default
         // timed out two `extract.test.ts` tests at load 25-35 (first full run of T-TRK-02 round 2). A real hang is still bounded.
-        ...(definition.name === "spawning" ? { testTimeout: 30_000, hookTimeout: 30_000 } : {}),
+        // The unit project got the same bound in round 3: widening-flows.test.ts timed out three tests at load 42-50 (28.8 s alone vs 21.8 s on main).
+        ...(definition.name !== "gherkin" ? { testTimeout: 30_000, hookTimeout: 30_000 } : {}),
         // Projects with different maxWorkers must not share a group; groups run one after the other.
         // spawning and unit share group 0 (one pool of the same size) unless their worker counts differ.
         sequence: { groupOrder: definition.name === "gherkin" ? 2 : definition.name === "unit" && spawnWorkers !== unitWorkers ? 1 : 0 },

@@ -191,6 +191,15 @@ describe("hook and module errors cannot pass the ratchet (finding F1)", () => {
       import { afterAll, describe, expect, it } from "vitest"
       afterAll(() => { throw new Error("hook boom") })
       describe("suite", () => { it("listed failing", () => { expect(1).toBe(2) }) })`,
+    "an unhandled rejection after the tests finished, next to a listed failing test": `
+      import { describe, expect, it } from "vitest"
+      describe("suite", () => {
+        it("listed failing", () => {
+          setTimeout(() => { throw new Error("hook boom") }, 20)
+          expect(1).toBe(2)
+        })
+        it("healthy", async () => { await new Promise((resolve) => setTimeout(resolve, 100)) })
+      })`,
   }
   const control = `
     import { describe, expect, it } from "vitest"

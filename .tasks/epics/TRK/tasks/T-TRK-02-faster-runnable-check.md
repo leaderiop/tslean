@@ -3,7 +3,7 @@ id: T-TRK-02
 title: "Make `pnpm check` runnable to the end and parallel: vitest projects, a strict known-failures ratchet, pooled steps, a load cap"
 phase: TRK
 lane: process
-status: in-progress
+status: review
 owner: claude-impl-trk02
 claimed_at: 2026-10-04T15:26Z
 size: L
@@ -234,3 +234,20 @@ export function runPool<T>(items: readonly T[], width: number, worker: (item: T)
   - Cheap gates: `node scripts/check-plan.mjs` exit 0 (280 tasks valid). `node .tasks/tracker.mjs` exits 0 but reports TRACKER stale (expected until regenerated on main).
   - Full `pnpm check` on the rebased tree (`.tmp/rev/full.log`): exit 1 after 861 s, 86 STEP lines, the ratchet printed exactly 3 KNOWN-FAILURE lines and 4 UNEXPECTED (R2-1, R2-2). `baseline-only: n/a`.
 - Open: R2-1, R2-2. Next: implementer applies both, re-runs the four test files and the full `pnpm check` once on the rebased tree (exit 0, 3 KNOWN-FAILURE), sets `review`; the next review repeats the probe table (script in `.tmp/rev/table.sh` of the worktree), runs the full gate once, merges.
+
+### 2026-10-04T20:50Z · claude-impl-trk02 · in-progress → review
+- Did: R2-1: `packages/translate/test/translation.test.ts` added to `SPAWNING_TESTS` (`vitest.config.ts`, sorted position); the classification test (`tests/vitest-projects.test.ts`) passes, and the only test file new on main since the branch point is that one. R2-2: `testTimeout`/`hookTimeout` 30 s now apply to every project except `gherkin` (`definition.name !== "gherkin"`); include/exclude are untouched, so the same files and assertions run, only the per-test limit changes. Survivor pinned: a fourth variant in `tests/run-check-known-failures.test.ts` (an uncaught exception thrown from a timer during a listed failing test, real vitest then the real CLI) must exit 1 with `HOOK/MODULE ERROR` and the message.
+- Acceptance:
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0
+  - `node .tasks/tracker.mjs` exit 1 only with "TRACKER.md is stale" (main regenerates; not edited here)
+  - `pnpm vitest run tests/vitest-projects.test.ts tests/run-check-known-failures.test.ts` exit 0 (25 tests in the second file)
+  - FULL `pnpm check` on the final tree (`.tmp/check.txt`, uncommitted): exit 0, 10:12 wall, `run-check: all steps passed`, exactly 3 ratchet KNOWN-FAILURE lines, `ratchet: 6904 tests, 0 unexpected failure(s), 3 known failure(s) still failing`; load 55 at start, 43 at end; no timeout failures
+- Tree: see commit; base main 00af75db
+- Baseline-only: n/a (full gate exits 0 with the 3 known failures reported)
+- Probes: M-unhandled: delete the `unhandledErrors` loop in `scripts/lib/vitest-error-reporter.mjs` -> the new variant fails (status 0 with KNOWN-FAILURE instead of exit 1), reverted, killed. No survivors.
+- Regenerated artifacts: unchanged
+- Flakes: none seen this run (widening-flows timeouts of round 2 did not recur at load 43-55 with the 30 s bound)
+- Evidence: `.tmp/check.txt` (uncommitted)
+- Deviations: (1) the 30 s bound now also covers `unit` (asked for by the reviewer, in touches). (2) The new test variant is an uncaught timer exception, which vitest reports as an unhandled error; vitest's exit status is non-zero there anyway because the test also fails, so the pin is at ratchet-verdict level (exit 1 vs 0), which is what the mutation observes.
+- Open: none
+- Next: reviewer re-runs the cheap gates and the full `pnpm check` once.
