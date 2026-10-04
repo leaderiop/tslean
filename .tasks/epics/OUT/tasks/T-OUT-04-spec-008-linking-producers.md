@@ -3,7 +3,7 @@ id: T-OUT-04
 title: "Spec 008: name the real producers of TSL-E507 and TSL-E511 (the program reference graph), not the deleted per-module closure"
 phase: OUT
 lane: process
-status: review
+status: done
 owner: claude-impl-out04
 claimed_at: 2026-10-04T18:33Z
 size: S
@@ -98,3 +98,4 @@ After T-OUT-01 `programFacts` does not exist, so the normative producer pointer 
 - Deviations accepted: the `TSL-E510` and `TSL-E511` sentences reworded (same stale-producer class); the E511 line had already been rewritten by T-NAME-01. Remaining `translateModules` hits in spec are Change History entries (history, correct as written); `.plan` hits are historical task text, out of scope.
 - §7 waiver of the implementer's `pnpm check` accepted (only spec/** and the task file); the reviewer's full run covers it.
 - Spec checks: check-registries 0, check-links 0, check-ccr 0 (192/192).
+- Merge: rebased over T-TRK-02 and T-OUT-02 (README conflict: kept both entries, mine renumbered 1.197, CCR-EL-195, 008 stays 1.30). Full `pnpm check` on the pre-T-OUT-02 rebase: exit 0, 3 KNOWN-FAILURE lines (evaluate-decision differential), baseline-only: yes. After the final rebase (spec-only delta): spec checks 0 (193/193), typecheck:packages 0, front-hygiene 0, vitest spec-gate + cross-module-ref x2 22 passed. Task status done.

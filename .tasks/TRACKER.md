@@ -17,11 +17,11 @@
 | [PIPE](epics/PIPE/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 7 | 56 % |
 | [CLAIM](epics/CLAIM/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 6 | 21 % |
 | [CHK](epics/CHK/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 11 | 33 % |
-| [OUT](epics/OUT/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 8 | 46 % |
+| [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 8 | 50 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 49 | 4 | 0 | 0 | 0 | 0 | 41 | 0 | 94 | 45 % |
+| **all** | 49 | 3 | 0 | 0 | 0 | 0 | 42 | 0 | 94 | 46 % |
 
-Sizes: S = 41, M = 33, L = 20 · remaining effort ≈ 82 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 41, M = 33, L = 20 · remaining effort ≈ 81.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -143,7 +143,7 @@ _None._
 | C09.8 | `lower/stmt.ts#lowerForOf` reads the `for…of` head's declaration list without decoding it… | T-CHK-10 (`done`) | closed |
 | C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`done`), T-OUT-02 (`done`), T-OUT-06 (`todo`), T-OUT-07 (`todo`) | open |
 | C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`done`) | closed |
-| C10.3 | `oracle.ts#translatorRefusals` re-runs the whole emission with a copied context to learn … | T-REF-01 (`done`), T-OUT-01 (`done`), T-OUT-04 (`claimed`) | open |
+| C10.3 | `oracle.ts#translatorRefusals` re-runs the whole emission with a copied context to learn … | T-REF-01 (`done`), T-OUT-01 (`done`), T-OUT-04 (`done`) | closed |
 | C10.4 | `EmitContext` has 13 fields, 12 of them optional, and is built by hand in 9 places. Leavi… | T-OUT-01 (`done`) | closed |
 | C10.5 | Translator unit tests pass `{fresh}` only and assert substrings; about 20 test files spaw… | T-OUT-01 (`done`) | closed |
 | C10.6 | Packages and scripts deep-import `packages/translate/src/*`: `cli/corpus.ts`, `cli/comman… | T-OUT-02 (`done`) | closed |
@@ -164,7 +164,7 @@ _None._
 - **W5** — T-FLOW-12 ✓, T-VAL-04 ✓, T-CHK-03 ✓, T-CHK-10 ✓
 - **W6** — T-FLOW-04 ✓, T-FLOW-09 ✓, T-NAME-01 ✓, T-CHK-04
 - **W7** — T-FLOW-10 ✓, T-FLOW-14 ✓, T-NAME-EXIT ✓, T-CHK-05, T-OUT-01 ✓
-- **W8** — T-FLOW-08, T-BLT-02 ✓, T-BLT-10, T-RUN-01, T-CHK-07, T-OUT-02 ✓, T-OUT-04
+- **W8** — T-FLOW-08, T-BLT-02 ✓, T-BLT-10, T-RUN-01, T-CHK-07, T-OUT-02 ✓, T-OUT-04 ✓
 - **W9** — T-FLOW-05, T-BLT-03, T-PIPE-04
 - **W10** — T-FLOW-07, T-BLT-05, T-VAL-05, T-RUN-02, T-PIPE-05, T-CHK-08
 - **W11** — T-BLT-06, T-RUN-03, T-CLAIM-02
@@ -328,7 +328,7 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | [T-OUT-01](epics/OUT/tasks/T-OUT-01-translate-outcomes.md) | translate(): one interface returning per-declaration outcomes; DeclarationScope replaces EmitContext | `done` | claude-impl-out01 | L |  | W7 | T-NAME-01, T-FLOW-01, T-P2-55, T-P2-56, T-FLOW-04 | D-05, D-10 | C10.1, C10.3, C10.4, C10.5, C02.5 | — |
 | [T-OUT-02](epics/OUT/tasks/T-OUT-02-consumers-read-outcomes.md) | Consumers read outcomes: source maps, corpus, drt, verify and scripts stop re-parsing Lean or deep-importing the translator | `done` | impl-OUT02 | M |  | W8 | T-OUT-01, T-VAL-04, T-P2-55 | D-05, D-10 | C10.1, C10.2, C10.6, C05.3 | — |
 | [T-OUT-03](epics/OUT/tasks/T-OUT-03-backward-mode.md) ★ | Backward functions as a mode of the main emitter; the dormant backward.ts is deleted | `todo` | — | L |  | W15 | T-OUT-01, T-BLT-08, T-P2-55 | D-05, D-10 | C05.6 | — |
-| [T-OUT-04](epics/OUT/tasks/T-OUT-04-spec-008-linking-producers.md) | Spec 008: name the real producers of TSL-E507 and TSL-E511 (the program reference graph), not the deleted per-module closure | `claimed` | claude-impl-out04 | S |  | W8 | T-OUT-01 | D-05 | C10.3 | — |
+| [T-OUT-04](epics/OUT/tasks/T-OUT-04-spec-008-linking-producers.md) | Spec 008: name the real producers of TSL-E507 and TSL-E511 (the program reference graph), not the deleted per-module closure | `done` | claude-impl-out04 | S |  | W8 | T-OUT-01 | D-05 | C10.3 | — |
 | [T-OUT-05](epics/OUT/tasks/T-OUT-05-id-grammar-in-front-and-externals.md) | The last hand parses of a TSIR id (front end, externals) read idModule and idName | `todo` | — | S |  | W14 | T-NAME-01, T-FLOW-08, T-FLOW-11, T-CHK-05, T-CHK-07, T-CHK-08 | D-05, D-10 | C05.3 | — |
 | [T-OUT-06](epics/OUT/tasks/T-OUT-06-delete-dead-translator-modules.md) | Delete the translator code that has no production caller after OUT-01: guard.ts, the extern-template renderers, load.ts | `todo` | — | S |  | W15 | T-OUT-01, T-OUT-05 | D-05 | C10.1 | — |
 | [T-OUT-07](epics/OUT/tasks/T-OUT-07-delete-assemble-wrapper.md) ★ | Delete translation.ts's transitional assemble() wrapper and module blocks (no caller after OUT-02) | `todo` | — | S |  | W17 | T-OUT-02, T-OUT-03, T-FLOW-05, T-FLOW-06, T-VAL-05, T-RUN-06 | D-05 | C10.1 | — |
