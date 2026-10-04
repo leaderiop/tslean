@@ -6,5 +6,6 @@ export * from "./value.ts"
 export * from "./version.ts"
 export * from "./walk.ts"
 export * from "./flows.ts"
+export * from "./ids.ts"
 
 export const VERSION = "0.0.0" as const
