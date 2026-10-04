@@ -15,6 +15,7 @@
 | T5 | Full `pnpm check` is flaky: `specs.test.ts` writes scratch files inside the tree that `front-hygiene.test.ts` walks | T-TRK-04 |
 | T6 | `main` red: `tests/check-translate-imports.test.ts` (T-OUT-02) spawns a process but is missing from `SPAWNING_TESTS` (rule (d)); two merges crossed | T-TRK-05 |
 | T7 | The `gherkin` vitest project keeps the 5000 ms default timeout; `features/idempotent_payment.steps.test.ts` (and `ts_lean_extract`) time out under load in full `pnpm check` runs and pass alone | T-TRK-06 |
+| T8 | A BDD step (`PaymentSteps.ts` S04/S05) rewrites `fixtures/apps/payment-service.ts` in place while `sourcemap.test.ts` reads it; T-TRK-04's purity pin does not cover `features/**` or `fixtures/` | T-TRK-07 |
 
 T-TRK-EXIT closes no finding itself. It proves all of them closed (V5: its dependency closure contains every finding-closing task).
 
@@ -36,12 +37,14 @@ flowchart LR
   T04[T-TRK-04<br/>test-tree purity: no test writes into a walked tree]
   T05[T-TRK-05<br/>hotfix: classify check-translate-imports as spawning]
   T06[T-TRK-06<br/>gherkin project timeouts: characterize, bound, pin]
+  T07[T-TRK-07<br/>BDD steps mutate a copy; purity pin covers features and fixtures]
   T02 --> TX
   T03 --> TX
   T04 --> TX
   T05 --> T06
   T05 --> TX
   T06 --> TX
+  T07 --> TX
   BUGX[T-BUG-EXIT] & FX & REFX[T-REF-EXIT] & BLTX[T-BLT-EXIT] & VX & NX[T-NAME-EXIT] & RX & PX[T-PIPE-EXIT] & CX & CHKX[T-CHK-EXIT] & OX[T-OUT-EXIT] & SX[T-SRC-EXIT] --> TX
 ```
 
@@ -56,7 +59,8 @@ flowchart LR
 - **T-TRK-04** (test-tree purity, finding T5: move the `specs.test.ts` scratch files out of the walked tree and pin that no test writes into `packages/**`, `scripts/**` or `tests/**`) was filed 2026-10-04 under PROTOCOL §6.5 from the T-TRK-02 round-3 review. It has no dependency: it touches `packages/front/test/specs.test.ts` and one new `tests/` file, which no other open `.tasks` task lists.
 - **T-TRK-05** (hotfix, finding T6: add `tests/check-translate-imports.test.ts` to `SPAWNING_TESTS`) was filed 2026-10-04 under PROTOCOL §6.5 because `main` was red after T-OUT-02 merged. It has no dependency and touches only `vitest.config.ts`.
 - **T-TRK-06** (finding T7: the `gherkin` vitest project keeps the 5000 ms default; characterize the slow steps, bound or remove the slowness, pin every project's timeouts) was filed 2026-10-05 under PROTOCOL §6.5 from the T-BLT-13 reviewer's full-check report and T-CHK-03's handoff. It touches `vitest.config.ts` and `tests/vitest-projects.test.ts`, so it is ordered after T-TRK-05 (V8).
-- **T-TRK-EXIT is the last task of the programme.** It depends on T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06 and on all twelve epic exits.
+- **T-TRK-07** (finding T8: BDD steps mutate a copy of a repo fixture under a temp dir; extend T-TRK-04's purity pin to `features/**` and `fixtures/`) was filed 2026-10-05 under PROTOCOL §6.5 from the T-TRK-06 reviewer's reproduced cross-project race. It was not folded into T-CLAIM-02 (which does not touch `PaymentSteps.ts` and has an unrelated goal). It touches `PaymentSteps.ts`, `ExtractSteps.ts` and `tests/test-tree-purity.test.ts`, which no other open task touches, so it has no dependency.
+- **T-TRK-EXIT is the last task of the programme.** It depends on T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07 and on all twelve epic exits.
 
 ## Expected CCRs
 
