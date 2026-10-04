@@ -1,4 +1,5 @@
-import type { DeclId, TsirExpr, TsirProgram, TsirStmt, TsirType } from "../../src/index.ts"
+import type { DeclId, FieldRole, Place, RoleTable, TsirExpr, TsirProgram, TsirStmt, TsirType } from "../../src/index.ts"
+import { childFields, FIELD_ROLES } from "../../src/index.ts"
 
 /** Shared TSIR position tables (T-P0-33, T-P0-38): every child position of every
  * statement and expression kind, as builders that place ONE probe expression
@@ -20,48 +21,125 @@ export const local = (name: string) => `l:${name}` as never
 /** The call under test: reaching it makes the caller throw "boom". */
 export const callThrower: TsirExpr = { k: "call", callee: THROWER, args: [], ...meta }
 
-export type Wrap<K extends string> = { readonly [P in K]: (child: TsirExpr) => TsirExpr | null }
-export const exprCases: Wrap<TsirExpr["k"]> = {
-  lit: () => null,
-  libConst: () => null,
-  var: () => null,
-  field: (c) => ({ k: "field", obj: c, name: "n", optionalChain: false, ...meta }),
-  index: (c) => ({ k: "index", arr: c, index: lit(0), ...meta }),
-  call: (c) => ({ k: "call", callee: local("f"), args: [c], ...meta }),
-  libCall: (c) => ({ k: "libCall", model: "lib:es/Probe#m" as never, receiver: c, args: [], ...meta }),
-  extCall: (c) => ({ k: "extCall", ext: "x:e" as never, receiver: c, args: [], ...meta }),
-  num: (c) => ({ k: "num", op: "add", args: [lit(1), c], ...meta }),
-  strConcat: (c) => ({ k: "strConcat", parts: [c], ...meta }),
-  eq: (c) => ({ k: "eq", strict: true, negate: false, l: lit(1), r: c, ...meta }),
-  logic: (c) => ({ k: "logic", op: "and", l: lit(1), r: c, ...meta }),
-  not: (c) => ({ k: "not", arg: c, ...meta }),
-  cond: (c) => ({ k: "cond", test: lit(1), then: lit(2), else: c, ...meta }),
-  object: (c) => ({ k: "object", decl: "t:r" as never, fields: [{ name: "n", value: c }], ...meta }),
-  spreadUpdate: (c) => ({ k: "spreadUpdate", base: lit(0), fields: [{ name: "n", value: c }], ...meta }),
-  spreadMerge: (c) => ({ k: "spreadMerge", sources: [{ k: "when", test: lit(1), then: [], else: [{ k: "props", fields: [{ name: "n", value: c }] }] }], ...meta }),
-  array: (c) => ({ k: "array", items: [{ k: "spread", value: c }], ...meta }),
-  lambda: (c) => ({ k: "lambda", params: [], body: c, captures: [], ...meta }),
-  typeTest: (c) => ({ k: "typeTest", op: "isUndef", arg: c, value: null, ...meta }),
-  assumeCast: (c) => ({ k: "assumeCast", arg: c, to: NUM, assumption: "a:1" as never, ...meta }),
-  yieldStar: (c) => ({ k: "yieldStar", arg: c, ...meta }),
+const MODEL = "lib:es/Probe#m" as never
+const place0: Place = { k: "local", local: local("v") }
+/** A place with the probe as the index of its innermost index step: `v[c]`. */
+const placeWith = (c: TsirExpr): Place => ({ k: "index", base: place0, index: c })
+const assignTo = (target: Place): TsirStmt => ({ k: "assign", target, value: lit(99) })
+const inObject = (c: TsirExpr): TsirExpr => ({ k: "object", decl: "t:r" as never, fields: [{ name: "n", value: c }], ...meta })
+const inCase = (s: TsirStmt): TsirStmt => ({ k: "switch", scrutinee: lit(1), cases: [{ match: { k: "literal", values: [1] }, body: [s], fallsThrough: false }], default: null })
+
+/** What a field builder places the probe into: an expression, or a statement
+ * (a statement field, or a place, which only a statement can hold). */
+export type FieldBuild = (probe: TsirExpr) => TsirExpr | TsirStmt
+
+/** ONE hand-written builder per non-`data` field of `FIELD_ROLES`, keyed
+ * "<table>.<kind>.<field>" ("<table>.<field>" for the two untagged records).
+ * `flows-roles.test.ts` requires this key set to EQUAL the set of non-`data`
+ * fields, so a new field fails there until a builder exists. Sibling
+ * expressions carry distinct literals so the traversal-order snapshot in
+ * `walk.test.ts` sees any reordering. */
+export const FIELD_BUILDERS: Readonly<Record<string, FieldBuild>> = {
+  "stmt.let.init": (c) => ({ k: "let", id: local("v"), name: "v", type: NUM, mutable: false, init: c }),
+  "stmt.assign.target": (c) => assignTo(placeWith(c)),
+  "stmt.assign.value": (c) => ({ k: "assign", target: place0, value: c }),
+  "stmt.expr.expr": (c) => exprStmt(c),
+  "stmt.if.cond": (c) => ({ k: "if", cond: c, then: [exprStmt(lit(2))], else: [exprStmt(lit(3))] }),
+  "stmt.if.then": (c) => ({ k: "if", cond: lit(1), then: [exprStmt(c)], else: [exprStmt(lit(3))] }),
+  "stmt.if.else": (c) => ({ k: "if", cond: lit(1), then: [exprStmt(lit(2))], else: [exprStmt(c)] }),
+  "stmt.switch.scrutinee": (c) => ({ k: "switch", scrutinee: c, cases: [], default: null }),
+  "stmt.switch.cases": (c) => inCase(exprStmt(c)),
+  "stmt.switch.default": (c) => ({ k: "switch", scrutinee: lit(1), cases: [{ match: { k: "literal", values: [1] }, body: [exprStmt(lit(2))], fallsThrough: false }], default: [exprStmt(c)] }),
+  "stmt.forOf.iterable": (c) => ({ k: "forOf", binding: local("y"), iterable: c, body: [exprStmt(lit(2))], label: null }),
+  "stmt.forOf.body": (c) => ({ k: "forOf", binding: local("y"), iterable: lit(1), body: [exprStmt(c)], label: null }),
+  "stmt.loop.init": (c) => ({ k: "loop", kind: "for", init: [exprStmt(c)], cond: lit(2), update: [exprStmt(lit(3))], body: [exprStmt(lit(4))], label: null }),
+  "stmt.loop.cond": (c) => ({ k: "loop", kind: "for", init: [exprStmt(lit(1))], cond: c, update: [exprStmt(lit(3))], body: [exprStmt(lit(4))], label: null }),
+  "stmt.loop.update": (c) => ({ k: "loop", kind: "for", init: [exprStmt(lit(1))], cond: lit(2), update: [exprStmt(c)], body: [exprStmt(lit(4))], label: null }),
+  "stmt.loop.body": (c) => ({ k: "loop", kind: "for", init: [exprStmt(lit(1))], cond: lit(2), update: [exprStmt(lit(3))], body: [exprStmt(c)], label: null }),
+  "stmt.return.value": (c) => ret(c),
+  "stmt.throw.value": (c) => ({ k: "throw", value: c }),
+  "stmt.try.body": (c) => ({ k: "try", body: [exprStmt(c)], catchBinding: local("e"), handler: [exprStmt(lit(2))], finalizer: [exprStmt(lit(3))] }),
+  "stmt.try.handler": (c) => ({ k: "try", body: [exprStmt(lit(1))], catchBinding: local("e"), handler: [exprStmt(c)], finalizer: [exprStmt(lit(3))] }),
+  "stmt.try.finalizer": (c) => ({ k: "try", body: [exprStmt(lit(1))], catchBinding: local("e"), handler: [exprStmt(lit(2))], finalizer: [exprStmt(c)] }),
+  "stmt.genBlock.body": (c) => ({ k: "genBlock", lib: "lib:es/Probe#gen" as never, body: [exprStmt(c)] }),
+
+  "expr.field.obj": (c) => ({ k: "field", obj: c, name: "n", optionalChain: false, ...meta }),
+  "expr.index.arr": (c) => ({ k: "index", arr: c, index: lit(2), ...meta }),
+  "expr.index.index": (c) => ({ k: "index", arr: lit(1), index: c, ...meta }),
+  "expr.call.args": (c) => ({ k: "call", callee: local("f"), args: [lit(1), c], ...meta }),
+  "expr.libCall.receiver": (c) => ({ k: "libCall", model: MODEL, receiver: c, args: [lit(2)], ...meta }),
+  "expr.libCall.args": (c) => ({ k: "libCall", model: MODEL, receiver: lit(1), args: [lit(2), c], ...meta }),
+  "expr.extCall.receiver": (c) => ({ k: "extCall", ext: "x:e" as never, receiver: c, args: [lit(2)], ...meta }),
+  "expr.extCall.args": (c) => ({ k: "extCall", ext: "x:e" as never, receiver: lit(1), args: [lit(2), c], ...meta }),
+  "expr.num.args": (c) => ({ k: "num", op: "add", args: [lit(1), c], ...meta }),
+  "expr.strConcat.parts": (c) => ({ k: "strConcat", parts: [lit(1), c], ...meta }),
+  "expr.eq.l": (c) => ({ k: "eq", strict: true, negate: false, l: c, r: lit(2), ...meta }),
+  "expr.eq.r": (c) => ({ k: "eq", strict: true, negate: false, l: lit(1), r: c, ...meta }),
+  "expr.logic.l": (c) => ({ k: "logic", op: "or", l: c, r: lit(2), ...meta }),
+  "expr.logic.r": (c) => ({ k: "logic", op: "and", l: lit(1), r: c, ...meta }),
+  "expr.not.arg": (c) => ({ k: "not", arg: c, ...meta }),
+  "expr.cond.test": (c) => ({ k: "cond", test: c, then: lit(2), else: lit(3), ...meta }),
+  "expr.cond.then": (c) => ({ k: "cond", test: lit(1), then: c, else: lit(3), ...meta }),
+  "expr.cond.else": (c) => ({ k: "cond", test: lit(1), then: lit(2), else: c, ...meta }),
+  "expr.object.fields": (c) => inObject(c),
+  "expr.spreadUpdate.base": (c) => ({ k: "spreadUpdate", base: c, fields: [{ name: "n", value: lit(2) }], ...meta }),
+  "expr.spreadUpdate.fields": (c) => ({ k: "spreadUpdate", base: lit(1), fields: [{ name: "n", value: c }], ...meta }),
+  "expr.spreadMerge.sources": (c) => ({ k: "spreadMerge", sources: [{ k: "spread", value: lit(1) }, { k: "spread", value: c }], ...meta }),
+  "expr.array.items": (c) => ({ k: "array", items: [{ k: "item", value: lit(1) }, { k: "item", value: c }], ...meta }),
+  "expr.lambda.body": (c) => ({ k: "lambda", params: [], body: c, captures: [], ...meta }),
+  "expr.typeTest.arg": (c) => ({ k: "typeTest", op: "isUndef", arg: c, value: null, ...meta }),
+  "expr.assumeCast.arg": (c) => ({ k: "assumeCast", arg: c, to: NUM, assumption: "a:1" as never, ...meta }),
+  "expr.yieldStar.arg": (c) => ({ k: "yieldStar", arg: c, ...meta }),
+
+  "place.field.base": (c) => assignTo({ k: "field", base: placeWith(c), name: "n" }),
+  "place.index.base": (c) => assignTo({ k: "index", base: placeWith(c), index: lit(2) }),
+  "place.index.index": (c) => assignTo({ k: "index", base: { k: "index", base: place0, index: lit(1) }, index: c }),
+
+  "source.props.fields": (c) => ({ k: "spreadMerge", sources: [{ k: "props", fields: [{ name: "a", value: lit(1) }, { name: "b", value: c }] }], ...meta }),
+  "source.spread.value": (c) => ({ k: "spreadMerge", sources: [{ k: "spread", value: c }], ...meta }),
+  "source.when.test": (c) => ({ k: "spreadMerge", sources: [{ k: "when", test: c, then: [{ k: "spread", value: lit(2) }], else: [{ k: "spread", value: lit(3) }] }], ...meta }),
+  "source.when.then": (c) => ({ k: "spreadMerge", sources: [{ k: "when", test: lit(1), then: [{ k: "spread", value: c }], else: [{ k: "spread", value: lit(3) }] }], ...meta }),
+  "source.when.else": (c) => ({ k: "spreadMerge", sources: [{ k: "when", test: lit(1), then: [{ k: "spread", value: lit(2) }], else: [{ k: "spread", value: c }] }], ...meta }),
+
+  "item.item.value": (c) => ({ k: "array", items: [{ k: "item", value: c }], ...meta }),
+  "item.spread.value": (c) => ({ k: "array", items: [{ k: "spread", value: c }], ...meta }),
+  "exprField.value": (c) => inObject(c),
+  "switchCase.body": (c) => inCase(exprStmt(c)),
 }
-// Extra child positions of kinds that hold several.
-export const moreExprPositions: ReadonlyArray<readonly [string, (c: TsirExpr) => TsirExpr]> = [
-  ["index.index", (c) => ({ k: "index", arr: lit(0), index: c, ...meta })],
-  ["libCall.args", (c) => ({ k: "libCall", model: "lib:es/Probe#m" as never, receiver: null, args: [c], ...meta })],
-  ["extCall.args", (c) => ({ k: "extCall", ext: "x:e" as never, args: [c], ...meta })],
-  ["eq.l", (c) => ({ k: "eq", strict: true, negate: false, l: c, r: lit(1), ...meta })],
-  ["logic.l", (c) => ({ k: "logic", op: "or", l: c, r: lit(1), ...meta })],
-  ["cond.test", (c) => ({ k: "cond", test: c, then: lit(1), else: lit(2), ...meta })],
-  ["cond.then", (c) => ({ k: "cond", test: lit(1), then: c, else: lit(2), ...meta })],
-  ["spreadUpdate.base", (c) => ({ k: "spreadUpdate", base: c, fields: [], ...meta })],
-  ["spreadMerge.spread", (c) => ({ k: "spreadMerge", sources: [{ k: "spread", value: c }], ...meta })],
-  ["spreadMerge.when.test", (c) => ({ k: "spreadMerge", sources: [{ k: "when", test: c, then: [], else: [] }], ...meta })],
-  ["spreadMerge.when.then", (c) => ({ k: "spreadMerge", sources: [{ k: "when", test: lit(1), then: [{ k: "spread", value: c }], else: [] }], ...meta })],
-  ["spreadMerge.props", (c) => ({ k: "spreadMerge", sources: [{ k: "props", fields: [{ name: "n", value: c }] }], ...meta })],
-  ["array.item", (c) => ({ k: "array", items: [{ k: "item", value: c }], ...meta })],
-  ["lambda.stmt-body", (c) => ({ k: "lambda", params: [], body: [{ k: "return", value: c }], captures: [], ...meta })],
+
+/** One probe placement per non-`data` field of every kind, derived from
+ * `FIELD_ROLES`: `path` is "<table>.<kind>.<field>". A field without a builder
+ * is absent here and fails `flows-roles.test.ts`. */
+export interface FieldPosition {
+  readonly path: string
+  readonly build: FieldBuild
+  readonly role: FieldRole
+  /** "stmt" when the builder returns a statement (statement fields, places, switch cases), "expr" otherwise. */
+  readonly result: "expr" | "stmt"
+}
+const STATEMENT_TABLES = new Set<string>(["stmt", "place", "switchCase"])
+export const fieldPositions: readonly FieldPosition[] = (Object.keys(FIELD_ROLES) as RoleTable[]).flatMap((table) => {
+  const kinds: ReadonlyArray<string | undefined> = table === "exprField" || table === "switchCase" ? [undefined] : Object.keys(FIELD_ROLES[table])
+  return kinds.flatMap((kind) =>
+    childFields(table, kind).flatMap(([field, role]) => {
+      const path = kind === undefined ? `${table}.${field}` : `${table}.${kind}.${field}`
+      const build = FIELD_BUILDERS[path]
+      return build === undefined ? [] : [{ path, build, role, result: STATEMENT_TABLES.has(table) ? ("stmt" as const) : ("expr" as const) }]
+    }),
+  )
+})
+
+/** The non-`data` field paths of `FIELD_ROLES`, computed independently of `fieldPositions`. */
+export const roleFieldPaths: readonly string[] = (Object.keys(FIELD_ROLES) as RoleTable[]).flatMap((table) => {
+  const kinds: ReadonlyArray<string | undefined> = table === "exprField" || table === "switchCase" ? [undefined] : Object.keys(FIELD_ROLES[table])
+  return kinds.flatMap((kind) => childFields(table, kind).map(([field]) => (kind === undefined ? `${table}.${field}` : `${table}.${kind}.${field}`)))
+})
+
+/** A second position of a field that holds two shapes: a lambda's statement body. */
+const extraExprPositions: ReadonlyArray<readonly [string, (c: TsirExpr) => TsirExpr]> = [
+  ["expr.lambda.body[block]", (c) => ({ k: "lambda", params: [], body: [ret(c)], captures: [], ...meta })],
 ]
+
 
 
 const ret = (value: TsirExpr | null): TsirStmt => ({ k: "return", value })
@@ -80,6 +158,7 @@ export const blockHosts: ReadonlyArray<readonly [string, (inner: TsirStmt) => Ts
   ["loop.body", (s) => ({ k: "loop", kind: "doWhile", init: [], cond: null, update: [], body: [s], label: null })],
   ["try.body", (s) => ({ k: "try", body: [s], catchBinding: null, handler: null, finalizer: [] })],
   ["try.handler", (s) => ({ k: "try", body: [], catchBinding: null, handler: [s], finalizer: null })],
+  ["try.handler.binding", (s) => ({ k: "try", body: [], catchBinding: local("e"), handler: [s], finalizer: null })],
   ["try.finalizer", (s) => ({ k: "try", body: [], catchBinding: null, handler: null, finalizer: [s] })],
   ["genBlock.body", (s) => ({ k: "genBlock", lib: "lib:es/Probe#gen" as never, body: [s] })],
   ["lambda.stmt-body", (s) => exprStmt({ k: "lambda", params: [], body: [s], captures: [], type: { k: "fn", params: [], result: NUM, throws: null }, span })],
@@ -90,6 +169,8 @@ export const stmtPositions: ReadonlyArray<readonly [string, (c: TsirExpr) => Tsi
   ["let.init", (c) => ({ k: "let", id: local("v"), name: "v", type: NUM, mutable: false, init: c })],
   ["assign.value", (c) => ({ k: "assign", target: { k: "local", local: local("v") }, value: c })],
   ["assign.target.index", (c) => ({ k: "assign", target: { k: "index", base: { k: "local", local: local("v") }, index: c }, value: lit(1) })],
+  ["assign.target.field.base", (c) => ({ k: "assign", target: { k: "field", base: { k: "index", base: { k: "local", local: local("v") }, index: c }, name: "n" }, value: lit(1) })],
+  ["assign.target.index.base", (c) => ({ k: "assign", target: { k: "index", base: { k: "index", base: { k: "local", local: local("v") }, index: c }, index: lit(2) }, value: lit(1) })],
   ["expr", (c) => exprStmt(c)],
   ["if.cond", (c) => ({ k: "if", cond: c, then: [], else: [] })],
   ["switch.scrutinee", (c) => ({ k: "switch", scrutinee: c, cases: [], default: null })],
@@ -109,10 +190,12 @@ export const stmtKindCovered: { readonly [K in TsirStmt["k"]]: "leaf" | "positio
   loop: "positions", break: "leaf", continue: "leaf", return: "positions", throw: "positions", try: "positions", genBlock: "positions",
 }
 
-/** Expression kinds in their first child position AND in the extra ones. */
+/** Every expression position: the probe placed in every non-`data` field of
+ * every kind that holds it inside an expression (derived from `FIELD_ROLES`
+ * through `fieldPositions`), plus the lambda statement body. */
 export const exprPositions: ReadonlyArray<readonly [string, (c: TsirExpr) => TsirExpr]> = [
-  ...Object.entries(exprCases).flatMap(([k, mk]) => (mk(lit(0)) === null ? [] : [[k, (c: TsirExpr) => mk(c)!] as const])),
-  ...moreExprPositions,
+  ...fieldPositions.flatMap(({ path, build, result }) => (result === "stmt" ? [] : [[path, (c: TsirExpr) => build(c) as TsirExpr] as const])),
+  ...extraExprPositions,
 ]
 
 export type { DeclId, TsirType }
