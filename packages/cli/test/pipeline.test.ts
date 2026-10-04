@@ -5,13 +5,14 @@ import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { reportOf, runVerify, validateReport } from "../src/commands/verify.ts"
 import type { ReportFailure, ReportStep } from "../src/commands/verify.ts"
-import { LeanToolchainMissing, UnrecordedLeanCall, decodeScenario, encodeScenario, materializeScenario, prepareWorkspace, recordedToolchain } from "../src/lean/index.ts"
-import type { LeanToolchain, WorkspaceSpec } from "../src/lean/index.ts"
+import { LeanToolchainError, LeanToolchainMissing, UnrecordedLeanCall, decodeScenario, encodeScenario, materializeScenario, prepareWorkspace, recordedToolchain } from "../src/lean/index.ts"
+import type { LeanRun, LeanToolchain, WorkspaceSpec } from "../src/lean/index.ts"
 import { CORPUS, PROJECT_LEAN_ROOT, projectLayout } from "../src/pipeline/layout.ts"
 import { runSteps, skipped, step } from "../src/pipeline/steps.ts"
 import type { StepOutcome } from "../src/pipeline/steps.ts"
 import { corpusTarget, projectTarget } from "../src/pipeline/target.ts"
-import { runVerifyPipeline } from "../src/pipeline/verify.ts"
+import type { VerifyTarget } from "../src/pipeline/target.ts"
+import { EMPTY_MANIFEST, runVerifyPipeline } from "../src/pipeline/verify.ts"
 import { DRIVERS } from "./fixtures/lean/drivers.ts"
 import type { VerifyPipelineResult } from "./fixtures/lean/drivers.ts"
 
@@ -459,6 +460,206 @@ describe("runVerifyPipeline on the real extraction and translation (no Lean)", (
     expect(other.translateNeedsExtract).toBe(false)
     expect(other.layout).toBe(CORPUS.layout)
     expect(other.prepare()).toBeNull()
+  })
+})
+
+/* T-PIPE-08: two behaviours of runVerifyPipeline that no test failed for
+ * (the T-PIPE-04 reviewer's survivors M1 and M6). An in-memory toolchain, no
+ * Lean; the extraction and translation steps are fixed values (the seam is the
+ * VerifyTarget interface). */
+
+/** A passing extract and translate over nothing: the three Lean steps run on `base`'s builds, audits and paths. */
+const withFixedFront = (base: VerifyTarget, over: Partial<VerifyTarget>): VerifyTarget => ({
+  ...base,
+  translateNeedsExtract: false,
+  extract: async () => step("extract", "pass", "fixed", [], { tsirDir: "/unused" }),
+  translate: () => step("translate", "pass", "fixed", [], { manifest: EMPTY_MANIFEST, modules: [], maps: [], leanModules: new Map() }),
+  ...over,
+})
+
+const run = (exit: number, messages: readonly string[] = [], lines: readonly string[] = []): LeanRun => ({
+  exit,
+  diagnostics: messages.map((message, i) => ({ severity: "error" as const, file: `Foo${i}.lean`, line: 3, column: 1, message })),
+  lines,
+})
+
+describe("runVerifyPipeline: no absolute directory in any step detail or failure message (T-PIPE-08, mutants M1-M4)", () => {
+  /** build passes; introspection fails and the audit's tool throws, each naming `paths`. */
+  const pathy = (dirs: { readonly ws: string; readonly project: string; readonly repo: string }, auditDir: string): { readonly target: VerifyTarget; readonly toolchain: LeanToolchain } => {
+    const named = (what: string): string => `${dirs.ws}/Foo.lean:3:1 ${what} ${dirs.project}/src/a.ts ${dirs.repo}/lean/B.lean W-other/x`
+    const base = corpusTarget(dirs.repo, { lakeRoot: dirs.repo, proofs: "Lib" })
+    const target = withFixedFront(base, {
+      workspace: dirs.ws,
+      builds: [{ cwd: dirs.ws, targets: ["Root"] }],
+      audits: [{ cwd: auditDir, lib: "Lib" }],
+      proofs: null,
+      pathsToRelativize: [dirs.ws, dirs.project, dirs.repo],
+    })
+    const toolchain: LeanToolchain = {
+      ...NO_LEAN,
+      id: "memory",
+      build: () => run(0),
+      elaborate: (_cwd, program) => {
+        if (program.name === "audit") throw new LeanToolchainError(named("audit tool"), ["lake", "env", "lean"])
+        return run(1, [], [named("introspection")])
+      },
+    }
+    return { target, toolchain }
+  }
+  const auditDirectory = (): string => {
+    const dir = temp("tsl-pipeline-audit-")
+    write(dir, { "lakefile.toml": 'name = "audit"\n\n[[lean_lib]]\nname = "Lib"\n', "Lib.lean": "def x := 1\n" })
+    return dir
+  }
+  const failing = (dirs: { readonly ws: string; readonly project: string; readonly repo: string }): LeanToolchain => ({
+    ...NO_LEAN,
+    build: () => run(1, [`${dirs.ws}/Foo.lean:3:1: error: unknown ${dirs.project}/src/a.ts and ${dirs.repo}/lean/B.lean (W-other/x)`]),
+  })
+
+  it("a failing build's message is made relative to the workspace, the project and the repository; a longer directory name is kept", async () => {
+    const dirs = { ws: temp("tsl-pipeline-ws-"), project: temp("tsl-pipeline-proj-"), repo: temp("tsl-pipeline-repo-") }
+    const { target } = pathy(dirs, auditDirectory())
+    const evidence = await runVerifyPipeline(target, { toolchain: failing(dirs) })
+    const build = evidence.steps[2]!
+    expect(build.status).toBe("fail")
+    expect(build.failures.map((f) => f.message)).toEqual(["Foo.lean:3:1: error: unknown src/a.ts and lean/B.lean (W-other/x)"])
+    expect(build.detail).toBe("lake build Root: 1 error(s)")
+    for (const s of evidence.steps) for (const d of Object.values(dirs)) expect(JSON.stringify([s.detail, s.failures]), `${s.step} ${d}`).not.toContain(`${d}/`)
+  })
+
+  it("a build failure with no diagnostics (the output tail) is relativized too", async () => {
+    const dirs = { ws: temp("tsl-pipeline-ws-"), project: temp("tsl-pipeline-proj-"), repo: temp("tsl-pipeline-repo-") }
+    const { target } = pathy(dirs, auditDirectory())
+    const tc: LeanToolchain = { ...NO_LEAN, build: () => run(1, [], [`error: no ${dirs.ws}/lakefile.toml`, `see ${dirs.repo}/x`]) }
+    const evidence = await runVerifyPipeline(target, { toolchain: tc })
+    expect(evidence.steps[2]!.failures.map((f) => f.message)).toEqual(["error: no lakefile.toml | see x"])
+  })
+
+  it("the theorems detail and the audit failure are relativized as well", async () => {
+    const dirs = { ws: temp("tsl-pipeline-ws-"), project: temp("tsl-pipeline-proj-"), repo: temp("tsl-pipeline-repo-") }
+    const { target, toolchain } = pathy(dirs, auditDirectory())
+    const evidence = await runVerifyPipeline(target, { toolchain })
+    expect(evidence.steps.map((s) => [s.step, s.status])).toEqual([["extract", "pass"], ["translate", "pass"], ["build", "pass"], ["audit", "fail"], ["theorems", "fail"]])
+    expect(evidence.steps[3]!.failures.map((f) => f.message)).toEqual(["Foo.lean:3:1 audit tool src/a.ts lean/B.lean W-other/x (lake env lean)"])
+    expect(evidence.steps[4]!.detail).toBe("introspection failed: Foo.lean:3:1 introspection src/a.ts lean/B.lean W-other/x")
+    for (const s of evidence.steps) for (const d of Object.values(dirs)) expect(JSON.stringify([s.detail, s.failures]), `${s.step} ${d}`).not.toContain(`${d}/`)
+  })
+
+  it("a workspace inside the repository is stripped as the workspace: the deeper directory first", async () => {
+    const repo = temp("tsl-pipeline-repo-")
+    const ws = join(repo, ".ws")
+    const dirs = { ws, project: temp("tsl-pipeline-proj-"), repo }
+    const { target, toolchain } = pathy(dirs, auditDirectory())
+    const evidence = await runVerifyPipeline(target, { toolchain: failing(dirs) })
+    // `repo/.ws/Foo.lean` loses `repo/.ws/` as one prefix, not `repo/` first (that would leave `.ws/Foo.lean`).
+    expect(evidence.steps[2]!.failures.map((f) => f.message)).toEqual(["Foo.lean:3:1: error: unknown src/a.ts and lean/B.lean (W-other/x)"])
+    const ok = await runVerifyPipeline(target, { toolchain })
+    expect(ok.steps[4]!.detail).toBe("introspection failed: Foo.lean:3:1 introspection src/a.ts lean/B.lean W-other/x")
+    // The order does not depend on how the target lists the directories.
+    const reversed = await runVerifyPipeline({ ...target, pathsToRelativize: [repo, dirs.project, ws] }, { toolchain: failing(dirs) })
+    expect(reversed.steps[2]!.failures.map((f) => f.message)).toEqual(["Foo.lean:3:1: error: unknown src/a.ts and lean/B.lean (W-other/x)"])
+  })
+
+  it("only `<dir>/` is removed: a directory that merely starts with the same characters is kept", async () => {
+    const parent = temp("tsl-pipeline-ws-")
+    const dirs = { ws: join(parent, "w"), project: join(parent, "p"), repo: join(parent, "r") }
+    const { target } = pathy(dirs, auditDirectory())
+    const tc: LeanToolchain = { ...NO_LEAN, build: () => run(1, [`${dirs.ws}-other/x ${dirs.ws}/y ${dirs.ws}`]) }
+    const evidence = await runVerifyPipeline(target, { toolchain: tc })
+    expect(evidence.steps[2]!.failures.map((f) => f.message)).toEqual([`${dirs.ws}-other/x y ${dirs.ws}`])
+  })
+
+  it("a directory listed twice is stripped once (pinned on an input where a second pass would strip again)", async () => {
+    const dir = temp("tsl-pipeline-dup-")
+    const cut = 4
+    // `A + dir/ + B` where `A + B` is `dir/`: removing the inner `dir/` leaves a new `dir/`, which a second pass would remove.
+    const text = `${dir.slice(0, cut)}${dir}/${`${dir}/`.slice(cut)}`
+    const base = corpusTarget(dir, { lakeRoot: dir, proofs: "Lib" })
+    const target = withFixedFront(base, { builds: [{ cwd: dir, targets: ["Root"] }], pathsToRelativize: [dir, dir] })
+    const evidence = await runVerifyPipeline(target, { toolchain: { ...NO_LEAN, build: () => run(1, [text]) } })
+    expect(evidence.steps[2]!.failures.map((f) => f.message)).toEqual([`${dir}/`])
+  })
+
+  it("projectTarget lists the workspace, the project and the repository to strip", () => {
+    const p = temp("tsl-pipeline-project-")
+    write(p, { "tsconfig.json": TSCONFIG })
+    const workspace = join(temp(), "ws")
+    const t = projectTarget(REPO, join(p, "tsconfig.json"), { workspace, namespace: PROJECT_LEAN_ROOT, proofs: null })
+    if ("problem" in t) throw new Error(t.problem)
+    expect(t.pathsToRelativize).toEqual([workspace, p, REPO])
+  })
+})
+
+describe("runVerifyPipeline: every build of the target counts (T-PIPE-08, mutants M5-M9)", () => {
+  /** A corpus target whose Lake root is another directory: two builds. */
+  const twoBuilds = () => {
+    const root = temp("tsl-pipeline-corpus-")
+    const lakeRoot = temp("tsl-pipeline-lake-")
+    const target = withFixedFront(corpusTarget(root, { lakeRoot, proofs: "Proofs" }), {})
+    expect(target.builds).toEqual([{ cwd: root, targets: ["TsLeanCorpus"] }, { cwd: lakeRoot, targets: ["Proofs"] }])
+    return { root, lakeRoot, target }
+  }
+  /** Records every call; `build` answers per call index, Lean is otherwise unavailable. */
+  const recording = (answers: readonly LeanRun[]) => {
+    const calls: string[] = []
+    const toolchain: LeanToolchain = {
+      ...NO_LEAN,
+      id: "memory",
+      build: (cwd, targets) => {
+        calls.push(`build ${cwd} ${targets.join(",")}`)
+        const r = answers[calls.filter((c) => c.startsWith("build ")).length - 1]
+        if (r === undefined) throw new Error("an unexpected build")
+        return r
+      },
+      elaborate: (cwd, program) => {
+        calls.push(`elaborate ${cwd} ${program.name}`)
+        return run(1, [], ["stop"])
+      },
+    }
+    return { calls, toolchain }
+  }
+  const messages = (steps: readonly StepOutcome<unknown>[]): readonly string[] => steps[2]!.failures.map((f) => f.message)
+  const statuses = (steps: readonly StepOutcome<unknown>[]): readonly string[] => steps.map((s) => `${s.step}:${s.status}`)
+
+  it("the first build passes and the second fails: the build step fails with the second's failures, and nothing after it runs", async () => {
+    const { root, lakeRoot, target } = twoBuilds()
+    const { calls, toolchain } = recording([run(0), run(1, ["proof library broke"])])
+    const evidence = await runVerifyPipeline(target, { toolchain })
+    expect(statuses(evidence.steps)).toEqual(["extract:pass", "translate:pass", "build:fail", "audit:skipped", "theorems:skipped"])
+    expect(messages(evidence.steps)).toEqual(["proof library broke"])
+    expect(evidence.steps[2]!.detail).toBe("lake build TsLeanCorpus Proofs: 1 error(s)")
+    expect(evidence.introspection).toBeNull()
+    expect(calls).toEqual([`build ${root} TsLeanCorpus`, `build ${lakeRoot} Proofs`])
+    expect(calls.some((c) => c.startsWith("elaborate"))).toBe(false)
+  })
+
+  it("the first build fails and the second passes: the build step fails with the first's failures; the second still ran", async () => {
+    const { root, lakeRoot, target } = twoBuilds()
+    const { calls, toolchain } = recording([run(1, ["corpus broke"]), run(0)])
+    const evidence = await runVerifyPipeline(target, { toolchain })
+    expect(statuses(evidence.steps).slice(2)).toEqual(["build:fail", "audit:skipped", "theorems:skipped"])
+    expect(messages(evidence.steps)).toEqual(["corpus broke"])
+    expect(calls).toEqual([`build ${root} TsLeanCorpus`, `build ${lakeRoot} Proofs`])
+  })
+
+  it("both fail: the failures of both, the first's then the second's", async () => {
+    const { target } = twoBuilds()
+    const { calls, toolchain } = recording([run(1, ["corpus broke", "corpus broke again"]), run(1, ["proof library broke"])])
+    const evidence = await runVerifyPipeline(target, { toolchain })
+    expect(statuses(evidence.steps).slice(2)).toEqual(["build:fail", "audit:skipped", "theorems:skipped"])
+    expect(messages(evidence.steps)).toEqual(["corpus broke", "corpus broke again", "proof library broke"])
+    expect(evidence.steps[2]!.detail).toBe("lake build TsLeanCorpus Proofs: 3 error(s)")
+    expect(calls).toHaveLength(2)
+  })
+
+  it("both pass: both were built in order, in their directories; the step passes and introspection runs in the Lake root", async () => {
+    const { root, lakeRoot, target } = twoBuilds()
+    const { calls, toolchain } = recording([run(0), run(0)])
+    const evidence = await runVerifyPipeline(target, { toolchain })
+    expect(evidence.steps[2]!.status).toBe("pass")
+    expect(evidence.steps[2]!.detail).toBe("lake build TsLeanCorpus Proofs: ok")
+    expect(evidence.steps[2]!.failures).toEqual([])
+    expect(calls.slice(0, 3)).toEqual([`build ${root} TsLeanCorpus`, `build ${lakeRoot} Proofs`, `elaborate ${lakeRoot} introspection`])
   })
 })
 

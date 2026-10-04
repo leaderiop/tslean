@@ -3,7 +3,7 @@ id: T-PIPE-08
 title: "Pin the two verify-pipeline mutation survivors: absolute paths are made relative, and a failing second corpus build fails the step"
 phase: PIPE
 lane: evidence
-status: claimed
+status: review
 owner: impl-T-PIPE-08
 claimed_at: 2026-10-04T21:01Z
 size: S
@@ -100,3 +100,23 @@ No change. The tests call `runVerifyPipeline(target, { toolchain })` and read `V
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T23:15Z · impl-T-PIPE-08 · claimed → review
+- Did: `packages/cli/test/pipeline.test.ts` only: +11 tests (47 → 58) in two new describes before "projectTarget: usage problems". Group 1 (7 tests): no `W/`, `P/`, `REPO/` in any step detail or failure message (build diagnostics, build output tail, the audit failure via a throwing tool, the theorems detail via a failed introspection), exact remainders; workspace nested in the repository (`REPO/.ws`) in both orders of `pathsToRelativize`; `W-other/x` kept; a directory listed twice is stripped once; `projectTarget.pathsToRelativize` is `[workspace, projectDir, REPO]`. Group 2 (4 tests): `corpusTarget` with `lakeRoot !== root` and a recording in-memory toolchain: pass+fail, fail+pass, fail+fail (both, in order), pass+pass (calls in order with cwd and targets, introspection in the Lake root). `extract`/`translate` are fixed passing values (the seam is `VerifyTarget`); builds, audits and `pathsToRelativize` are the real `corpusTarget`'s. No source change.
+- Acceptance:
+  - `pnpm vitest run packages/cli/test/pipeline.test.ts` → exit 0, 58 passed (47 before)
+  - `TSL_LAKE=/nonexistent pnpm vitest run packages/cli/test/pipeline.test.ts` → exit 0, 58 passed
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → exit 0
+  - `node scripts/check-plan.mjs` → exit 0
+  - `node .tasks/tracker.mjs` → exit 0 with the task at `claimed` (the claim state); exit 1 "TRACKER.md is stale" once the branch sets `review`, because TRACKER is edited only on main (§5); the merge regenerates it
+  - `git diff --stat main...HEAD`: only the test file and the task file. Full `pnpm check` not run: no touch of scripts/**, vitest config, package.json, lockfile, lakefile, lean-toolchain or schema.ts. No generator output can change.
+- Tree: see commit; base 03ea460f (the claim commit).
+- Baseline-only: not applicable (full run is the reviewer's, §9).
+- Probes (each applied to `pipeline/verify.ts`, test file run, reverted; every run exit 1): M1 KILLED (6 tests, e.g. "a failing build's message is made relative…"); M2 KILLED (same 6); M3 KILLED ("a workspace inside the repository is stripped as the workspace: the deeper directory first"); M4 KILLED ("a directory listed twice is stripped once"; not a true equivalent: `split/join` can splice a new `dir/` out of `A + dir/ + B`, so a repeated pass strips more; unrealistic input, pinned deliberately as what the code does); M5 KILLED (4 tests of the second group); M6 KILLED ("the first build passes and the second fails…", "both fail…"); M7 KILLED ("both fail…"); M8 KILLED ("both fail…", "the first build fails and the second passes…"); M9 KILLED (the pass+fail test asserts no `elaborate` call; also 11 other tests via NO_LEAN). Survivors: none.
+- Regenerated artifacts: unchanged (none touched).
+- Flakes: none.
+- Evidence: this commit.
+- Deviations: (1) the relative-path group uses a hand-built `VerifyTarget` over `corpusTarget`'s shape (fixed front steps, listed directories) instead of a real `projectTarget`, because a nested `REPO/.ws` workspace cannot be made inside the real repository; the real `projectTarget` list is pinned separately by a test. Accepted. (2) the tracker check at `review` is stale on the branch by rule. Accepted.
+- Open: none. No defect found in `verify.ts`.
+- Next: reviewer: re-run the mutations M1-M9 (script idea: replace one line in `pipeline/verify.ts`, run the file, `git checkout` it).
