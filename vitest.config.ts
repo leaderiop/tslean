@@ -83,6 +83,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/zero-arg-call.test.ts",
   "tests/check-fixture-types.test.ts",
   "tests/check-slots.test.ts",
+  "tests/check-translate-imports.test.ts",
   "tests/contract-command.test.ts",
   "tests/differential/for-of-head.differential.test.ts",
   "tests/run-check-known-failures.test.ts",
