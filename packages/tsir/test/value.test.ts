@@ -10,32 +10,42 @@ import {
   encodeValue,
   hasLoneSurrogate,
   fromJson,
+  isCanonical,
+  resolveShared,
   toJson,
+  TslValueError,
 } from "../src/value.ts"
+import type { TslValue } from "../src/value.ts"
 import {
   CASES,
   GOLDEN_DOCUMENT,
   GOLDEN_PATH,
   LEAN_MIRROR_DOCUMENT,
   LEAN_MIRROR_PATH,
+  REJECTS,
   renderLeanMirror,
 } from "./value-cases.ts"
 
 describe("tsl-value/0 golden corpus", () => {
-  it("decodes every canonical encoding and re-encodes it identically", () => {
+  it("decodes every canonical encoding and re-encodes it identically (P1, P2)", () => {
     for (const c of CASES) {
+      expect(isCanonical(c.json), c.name).toBe(true)
       const decoded = fromJson(c.json)
-      if (c.leanEncode === undefined) {
-        expect(toJson(decoded), c.name).toEqual(c.json)
-        expect(decoded, c.name).toEqual(c.value)
-        if (c.encodedFrom !== undefined) expect(toJson(c.encodedFrom), c.name).toEqual(c.json)
-      } else {
-        // `{shared}` decodes to its resolved root; re-encoding is stable
-        // (second-order identity) rather than reproducing the envelope.
-        const reencoded = toJson(decoded)
-        expect(reencoded, c.name).not.toEqual(c.json)
-        expect(toJson(fromJson(reencoded)), c.name).toEqual(reencoded)
-      }
+      expect(decoded, c.name).toEqual(c.value)
+      expect(toJson(decoded), c.name).toEqual(c.json)
+      expect(toJson(c.value), c.name).toEqual(c.json)
+    }
+  })
+
+  it("resolves the {shared} envelope to the root the Lean decoder returns", () => {
+    const shared = CASES.find((c) => c.name === "shared_slots")!
+    expect(toJson(resolveShared(fromJson(shared.json)))).toEqual(JSON.parse(shared.leanEncode!))
+  })
+
+  it("rejects every entry of the shared reject list with a TslValueError", () => {
+    for (const r of REJECTS) {
+      expect(() => fromJson(r), JSON.stringify(r)).toThrow(TslValueError)
+      expect(isCanonical(r), JSON.stringify(r)).toBe(false)
     }
   })
 
@@ -68,15 +78,13 @@ describe("tsl-value/0 number encoding", () => {
 })
 
 describe("tsl-value/0 string encoding", () => {
-  it("detects lone surrogates and switches to the utf16 unit-array form", () => {
+  it("detects lone surrogates; the string stays one `str`, only the wire form is {utf16}", () => {
     const lone = "a\uD800b"
     expect(hasLoneSurrogate(lone)).toBe(true)
     const encoded = encodeString(lone)
-    expect(encoded.k).toBe("utf16")
-    if (encoded.k !== "utf16") throw new Error("unreachable")
-    expect(encoded.units).toEqual([97, 0xd800, 98])
-    const roundTrip = fromJson(toJson(encoded))
-    expect(roundTrip.k).toBe("utf16")
+    expect(encoded).toEqual({ k: "str", value: lone })
+    expect(toJson(encoded)).toEqual({ utf16: [97, 0xd800, 98] })
+    expect(fromJson(toJson(encoded))).toEqual(encoded)
   })
 
   it("keeps ordinary strings in the plain JSON string form", () => {
@@ -130,7 +138,7 @@ describe("tsl-value/0 structure", () => {
     expect(() => fromJson([1])).toThrow(/not a tsl-value/)
     expect(() => fromJson({ int: "1", negZero: true })).toThrow(/exactly one key/)
     expect(() => fromJson({ bogus: true })).toThrow(/unknown tag/)
-    expect(() => fromJson({ int: "12a" })).toThrow(/digits/)
+    expect(() => fromJson({ int: "12a" })).toThrow(/canonical digits/)
     expect(() => fromJson({ utf16: [70000] })).toThrow(/0xFFFF/)
   })
 
@@ -139,4 +147,49 @@ describe("tsl-value/0 structure", () => {
       fromJson({ shared: { slots: [{ rec: [["v", { ref: 1 }]] }], root: { ref: 0 } } }),
     ).toThrow(/forward or out-of-range/)
   })
+
+  it("keeps {ref}s unsubstituted in a decoded envelope", () => {
+    const env = fromJson({ shared: { slots: [{ int: "9" }], root: { arr: [{ ref: 0 }] } } })
+    expect(env).toEqual({
+      k: "shared",
+      slots: [{ k: "int", digits: "9" }],
+      root: { k: "arr", items: [{ k: "ref", slot: 0 }] },
+    })
+    expect(resolveShared(env)).toEqual({ k: "arr", items: [{ k: "int", digits: "9" }] })
+    expect(decodeValue(env, null)).toEqual([9])
+  })
+})
+
+// D-04 "Stricter decoders reject a committed artifact": every tsl-value the
+// repository commits must decode under the strict `fromJson`.
+describe("committed tsl-value artifacts decode strictly", () => {
+  const REPORTS = new URL("../../../.reports/tsl/drt/", import.meta.url)
+  /** Every array stored under an `input` key, anywhere in a report. */
+  const inputs = (node: unknown, out: unknown[] = []): unknown[] => {
+    if (Array.isArray(node)) node.forEach((x) => inputs(x, out))
+    else if (typeof node === "object" && node !== null) {
+      for (const [k, v] of Object.entries(node)) {
+        if (k === "input" && Array.isArray(v)) out.push(...v)
+        else inputs(v, out)
+      }
+    }
+    return out
+  }
+
+  it("decodes every golden case", () => {
+    const golden = JSON.parse(readFileSync(GOLDEN_PATH, "utf8")) as { cases: { name: string; json: unknown }[] }
+    expect(golden.cases.length).toBeGreaterThan(0)
+    for (const c of golden.cases) expect(() => fromJson(c.json), c.name).not.toThrow()
+  })
+
+  for (const name of ["pr", "nightly", "divergences"]) {
+    it(`decodes every input of .reports/tsl/drt/${name}.json`, () => {
+      const report: unknown = JSON.parse(readFileSync(new URL(`${name}.json`, REPORTS), "utf8"))
+      for (const raw of inputs(report)) {
+        let v: TslValue | undefined
+        expect(() => { v = fromJson(raw) }, JSON.stringify(raw)).not.toThrow()
+        expect(v).toBeDefined()
+      }
+    })
+  }
 })

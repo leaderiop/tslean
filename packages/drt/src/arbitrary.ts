@@ -789,23 +789,10 @@ function inhabitsVia(x: unknown, ty: TsirType, ctx: ValueTypeContext, aliases: R
 
 const NUMBER_KINDS: ReadonlySet<TslValue["k"]> = new Set(["int", "negZero", "frac", "nan", "posInf", "negInf"])
 
-/** The UTF-16 code units of a string encoding (`{str}` or `{utf16}`), the
- * way `decStr` sees it (`JsString` is its unit sequence). */
-function stringUnits(v: TslValue): readonly number[] | undefined {
-  if (v.k === "utf16") return v.units
-  if (v.k !== "str") return undefined
-  const units: number[] = []
-  for (let i = 0; i < v.value.length; i += 1) units.push(v.value.charCodeAt(i))
-  return units
-}
-
-/** `decEnum`/`decLitStr`: a plain or `{utf16}` string whose units are one
- * of the members'. */
+/** `decEnum`/`decLitStr`: a string whose units are one of the members'
+ * (a `str` is its unit sequence, `{utf16}` being only a wire form). */
 function stringMember(v: TslValue, members: readonly string[]): boolean {
-  const units = stringUnits(v)
-  if (units === undefined) return false
-  const text = String.fromCharCode(...units)
-  return members.includes(text)
+  return v.k === "str" && members.includes(v.value)
 }
 
 /** `checkDistinct` (lean/TsLean/Oracle.lean): map/set keys arrived distinct
@@ -821,8 +808,7 @@ function distinctKeys(keys: readonly TslValue[]): boolean {
     if (k.k === "negZero") return "n:0"
     if (NUMBER_KINDS.has(k.k)) return `n:${k.k}`
     if (k.k === "bool") return `b:${k.value}`
-    const units = stringUnits(k)
-    return units === undefined ? undefined : `s:${units.join(",")}`
+    return k.k === "str" ? `s:${k.value}` : undefined
   }
   const seen = new Set<string>()
   for (const key of keys) {
@@ -862,7 +848,7 @@ function encodingInhabitsVia(v: TslValue, ty: TsirType, ctx: ValueTypeContext, a
   if (v.k === "shared") return encodingInhabitsVia(v.root, ty, ctx, aliases)
   switch (ty.k) {
     case "num": return NUMBER_KINDS.has(v.k)
-    case "str": return v.k === "str" || v.k === "utf16"
+    case "str": return v.k === "str"
     case "bool": return v.k === "bool"
     case "undef": case "void": return v.k === "undef"
     case "null": case "bigint": case "fn": case "lib": case "opaque": return false

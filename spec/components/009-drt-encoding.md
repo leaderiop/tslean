@@ -5,11 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.5 |
+> | Revision | 1.6 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.5 (2026-10-04): §8.4 rewritten and the §8.1 harness row for an answer whose meaning the encoding leaves open deleted — the DRT harness no longer works around the sentinel spellings: the canonical encoding (§3) separates strings from numbers, so every JSON value has one reading and the comparator reads Lean answers without a type; there is no harness bucket for encoding ambiguity; the blind-spot entry about sentinel spellings is removed; established by CCR-EL-183 (T-VAL-01). 1.4 (2026-10-01): §8.7 — generator power (directed literal pools, correlated values, small integers, composite and high-BMP strings) and the harness mutation check (`scripts/drt-mutation.mjs`, `tsl-drt-mutation/0`); §8.5 — a confirmation that times out or crashes is re-run with six times the budget; established by CCR-EL-180 (T-P4-07). 1.3 (2026-10-01): §1, §3 — a string spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"` canonically encodes as `{utf16}`, never the plain JSON string, so it no longer shares its bare JSON with the matching number sentinel; a version policy paragraph distinguishes a canonical-form move (same name) from a decode-meaning change (`tsl-value/1`); §8.4 restricts the harness's typed re-reading to pre-1.3 artifacts. Established by CCR-EL-181 (T-BUG-03/T-P4-12). 1.2 (2026-09-30): §8 — the comparator and the DRT gate (the four buckets, value comparison rules, the Node-side observations, the sentinel-spelling reading, retry, confirmation and shrinking, the report and the gate verdict) are established by CCR-EL-174 (T-P4-05). 1.1 (2026-09-29): §7 — the Lean oracle protocol (request line, the five outcome shapes, the codec obligations and what the model cannot represent) is established by CCR-EL-153 (T-P4-02). 1.0 (2026-09-27): The `tsl-value/0` value forms, the number/string/comparison alignment with EL-COMP-006 and EL-COMP-014, the shared-reference envelope, and the comparator signed-zero rule are established by CCR-EL-109. |
+> | Change History | 1.6 (2026-10-04): §1, §3, §5, §6 — a string is one in-memory value (any UTF-16 unit sequence) and `{utf16}` is only its wire form; both decoders are strict and agree on a shared reject list; the two wire laws and the one ref substitution are stated normatively; the golden corpus pins both decoders with a `rejects` list mirrored into Lean; established by CCR-EL-186 (T-VAL-02). 1.5 (2026-10-04): §8.4 rewritten and the §8.1 harness row for an answer whose meaning the encoding leaves open deleted — the DRT harness no longer works around the sentinel spellings: the canonical encoding (§3) separates strings from numbers, so every JSON value has one reading and the comparator reads Lean answers without a type; there is no harness bucket for encoding ambiguity; the blind-spot entry about sentinel spellings is removed; established by CCR-EL-183 (T-VAL-01). 1.4 (2026-10-01): §8.7 — generator power (directed literal pools, correlated values, small integers, composite and high-BMP strings) and the harness mutation check (`scripts/drt-mutation.mjs`, `tsl-drt-mutation/0`); §8.5 — a confirmation that times out or crashes is re-run with six times the budget; established by CCR-EL-180 (T-P4-07). 1.3 (2026-10-01): §1, §3 — a string spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"` canonically encodes as `{utf16}`, never the plain JSON string, so it no longer shares its bare JSON with the matching number sentinel; a version policy paragraph distinguishes a canonical-form move (same name) from a decode-meaning change (`tsl-value/1`); §8.4 restricts the harness's typed re-reading to pre-1.3 artifacts. Established by CCR-EL-181 (T-BUG-03/T-P4-12). 1.2 (2026-09-30): §8 — the comparator and the DRT gate (the four buckets, value comparison rules, the Node-side observations, the sentinel-spelling reading, retry, confirmation and shrinking, the report and the gate verdict) are established by CCR-EL-174 (T-P4-05). 1.1 (2026-09-29): §7 — the Lean oracle protocol (request line, the five outcome shapes, the codec obligations and what the model cannot represent) is established by CCR-EL-153 (T-P4-02). 1.0 (2026-09-27): The `tsl-value/0` value forms, the number/string/comparison alignment with EL-COMP-006 and EL-COMP-014, the shared-reference envelope, and the comparator signed-zero rule are established by CCR-EL-109. |
 
 This document is the normative contract for the JSON encoding that carries
 captured TypeScript values between the differential-testing (DRT) TS runner,
@@ -27,14 +27,14 @@ A canonical encoding is exactly one of:
 
 | Encoding | Meaning |
 | --- | --- |
-| `{ "int": "<digits>" }` | an integral number, exact base-10 digits with optional leading `-` |
-| `{ "negZero": true }` | negative zero |
+| `{ "int": "<digits>" }` | an integral number, exact base-10 digits `-?(0\|[1-9][0-9]*)` (§6); never `-0` |
+| `{ "negZero": true }` | negative zero (the payload is exactly `true`) |
 | `{ "frac": "<decimal>" }` | a finite non-integral number, shortest decimal |
 | `"NaN"`, `"+Inf"`, `"-Inf"` | the IEEE sentinels |
 | `true`, `false` | booleans |
-| `{ "undef": true }` | `undefined` |
+| `{ "undef": true }` | `undefined` (the payload is exactly `true`) |
 | a JSON string | a string with no lone surrogate, not spelled `"NaN"`, `"+Inf"` or `"-Inf"` |
-| `{ "utf16": [units…] }` | a string containing a lone surrogate, or spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"` (§3 rev 1.3), as UTF-16 code units |
+| `{ "utf16": [units…] }` | a string containing a lone surrogate, or spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"` (§3 rev 1.3), as UTF-16 code units — a wire form of a string, not a separate value (§3) |
 | `{ "arr": [v…] }` | an array / list |
 | `{ "rec": [[k, v]…] }` | a record, fields in declaration order; `k` is a JSON string |
 | `{ "map": [[k, v]…] }` | a `Map`, insertion-ordered entries |
@@ -83,6 +83,17 @@ as the number. The unit values MUST be integers in `[0, 0xFFFF]`. Decoding
 the plain form yields a scalar-value string view; decoding the `{utf16}`
 form yields the exact code-unit sequence (EL-COMP-014 §1).
 
+**One in-memory string (rev 1.6).** A decoded string is one value, whatever
+wire form carried it: any UTF-16 code-unit sequence, lone surrogates included
+(ADR-EL-009). `{utf16}` is only the canonical *wire* form of a string that
+needs it; it is not a second kind of value, so `{"utf16": [97]}` and `"a"`
+decode to the same string, and no reader unifies two string kinds. The
+reference implementations hold it as a JS `string` (TS) and a `JsString`
+(Lean), and each has one place where a string becomes units (`utf16Units` in
+`packages/tsir/src/value.ts`). The encoder chooses the wire form: `{utf16}`
+exactly when the string has a lone surrogate or is spelled like a sentinel,
+the plain JSON string otherwise.
+
 **Version policy.** A revision that only moves which of two already-valid
 encodings is canonical — as this one does — keeps the name `tsl-value/0`:
 every artifact either encoder has ever written for a sentinel-spelled string
@@ -106,18 +117,56 @@ only). Keys that decode to `-0` fold to `int 0` in the Lean key vocabulary
 
 A `{ "shared": … }` envelope resolves identity: `slots` are decoded and
 resolved left to right, and a `{ "ref": n }` names the `n`-th resolved slot.
-A slot MAY reference earlier slots only; a forward or out-of-range reference
-MUST fail the decode on both sides. After resolution the root carries the
-values with references substituted; the comparator compares the resolved root.
+A slot MAY reference earlier slots only (the root any slot); a forward or
+out-of-range reference MUST fail the decode on both sides. An envelope holds
+exactly the keys `slots` and `root` and does not nest inside another
+envelope. After resolution the root carries the values with references
+substituted; the comparator compares the resolved root.
+
+The TS decoder (`fromJson`) validates references but returns the envelope
+**unsubstituted**; `resolveShared` (`@ts-lean/tsir`) is the one substitution.
+The Lean decoder returns the resolved root directly (its documented
+behaviour), so a Lean encoder never emits an envelope.
 
 ## 6. Round-trip and validation obligations
 
-Both decoders MUST reject malformed encodings (wrong payload shapes,
-out-of-range units, unknown tags, multi-key tagged objects, invalid
-references) instead of guessing. The golden corpus MUST keep both decoders
-aligned: every case decodes and re-encodes to the same canonical form on each
-side, and the committed Lean mirror `lean/TsLean/Tests/Value.lean` is checked
-against the corpus by `pnpm check` (vitest freshness plus `lake build`).
+**Strict decoding.** Both decoders MUST reject malformed encodings instead of
+guessing. In addition to the shape rules of §1, §3 and §5, the canonical
+rules are:
+
+- `int` digits match `-?(0|[1-9][0-9]*)` — no leading zeros, no `+`, no bare
+  `-`, no empty body — and are never `-0`: negative zero is `{"negZero": true}`
+  only (§2);
+- the `{negZero}` and `{undef}` payloads are exactly `true`;
+- the `{frac}` payload is a string (`""` from Lean, the shortest decimal from
+  TS);
+- `{utf16}` is an array of integers in `[0, 0xFFFF]`;
+- a tagged object holds exactly one key; a `{rec}` key is a string; a
+  `{variant}` payload is `[tag, v]` with a string tag.
+
+**Laws.** For every value `v` and every canonical document `j`:
+
+- **P1** `fromJson(toJson(v)) ≡ v` (structurally, `{shared}` envelopes kept);
+- **P2** `toJson(fromJson(j))` is byte-equal to `j`.
+
+A document is *canonical* when it decodes and re-encodes to itself
+(`isCanonical`): a `{utf16}` spelling of an ordinary string, or a plain string
+holding a lone surrogate, decodes but is not canonical. Both laws are pinned
+by fast-check property tests (`packages/tsir/test/value.property.test.ts`).
+
+**Reject list.** The golden corpus carries a `rejects` list of documents that
+both decoders MUST refuse (TS: a `TslValueError`; Lean: `none`); the Lean
+mirror holds one `#guard … isNone` per entry. The list includes
+`{"int":"007"}`, `{"int":"-0"}`, `{"int":"+1"}`, `{"int":""}`,
+`{"negZero":1}`, `{"undef":false}`, `{"utf16":[70000]}`, `{"utf16":[1.5]}`,
+`{"int":"1","x":2}`, `null`, `[1]`, `3`, `{"ref":-1}`, a forward `{shared}`
+reference and `{"rec":[["a"]]}`.
+
+The golden corpus MUST keep both decoders aligned: every case decodes and
+re-encodes to the same canonical form on each side, and the committed Lean
+mirror `lean/TsLean/Tests/Value.lean` is checked against the corpus by
+`pnpm check` (vitest freshness plus `lake build`). Every committed tsl-value
+artifact decodes under the strict `fromJson`.
 
 ## 7. The Lean oracle protocol
 

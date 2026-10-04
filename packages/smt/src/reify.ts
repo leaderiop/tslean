@@ -828,7 +828,6 @@ export function tslToJs(v: TslValue): unknown {
     case "bool": return v.value
     case "undef": return undefined
     case "str": return v.value
-    case "utf16": return String.fromCharCode(...v.units)
     case "arr": return v.items.map(tslToJs)
     case "rec": return Object.fromEntries(v.fields.map(([k, x]) => [k, tslToJs(x)]))
     case "map": return new Map(v.entries.map(([k, x]) => [tslToJs(k), tslToJs(x)]))

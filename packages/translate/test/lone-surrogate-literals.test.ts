@@ -140,6 +140,6 @@ describe("string literals keep their exact UTF-16 code units (T-P2-47)", () => {
     const s = "\uD800\u{1F600}x"
     const json = toJson({ k: "str", value: s })
     expect(json).toEqual({ utf16: [0xd800, 0xd83d, 0xde00, 0x78] })
-    expect(fromJson(json)).toEqual({ k: "utf16", units: [0xd800, 0xd83d, 0xde00, 0x78] })
+    expect(fromJson(json)).toEqual({ k: "str", value: s })
   })
 })

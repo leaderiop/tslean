@@ -1,5 +1,5 @@
 import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TslValue, ValueTypeContext } from "@ts-lean/tsir"
-import { encodeValue, hasLoneSurrogate, toJson } from "@ts-lean/tsir"
+import { encodeValue, toJson } from "@ts-lean/tsir"
 import { solveQueries } from "@ts-lean/smt"
 import { replayCounterexample, type ReplayEvidence } from "@ts-lean/smt/reify.ts"
 import { dirname, resolve } from "node:path"
@@ -260,13 +260,8 @@ export function formatTsl(v: TslValue): string {
     case "negInf": return "-Infinity"
     case "bool": return String(v.value)
     case "undef": return "undefined"
+    // JSON.stringify writes a lone surrogate as a well-formed `\udXXX` escape.
     case "str": return JSON.stringify(v.value)
-    case "utf16": {
-      // A string the report spells in units only to keep it apart from a
-      // number sentinel prints as the string; a lone surrogate as escapes.
-      const text = String.fromCharCode(...v.units)
-      return hasLoneSurrogate(text) ? `"${v.units.map((u) => `\\u${u.toString(16).padStart(4, "0")}`).join("")}"` : JSON.stringify(text)
-    }
     case "arr": return `[${v.items.map(formatTsl).join(", ")}]`
     case "rec": return v.fields.length === 0 ? "{}" : `{${v.fields.map(([k, x]) => `${k}: ${formatTsl(x)}`).join(", ")}}`
     case "map": return `Map {${v.entries.map(([k, x]) => `${formatTsl(k)} => ${formatTsl(x)}`).join(", ")}}`

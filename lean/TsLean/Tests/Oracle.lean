@@ -62,7 +62,7 @@ def lookup : String → Option Entry
 
 /-! ## Carrier codecs -/
 
-#guard (decStr (.utf16 [0xD800])).toOption == some (JsString.ofUnits #[0xD800])
+#guard (decStr (.str (JsString.ofUnits #[0xD800]))).toOption == some (JsString.ofUnits #[0xD800])
 #guard (Outcome.toJson (.ok (encStr (JsString.ofUnits #[0xD800])))).compress == "{\"ok\":{\"utf16\":[55296]}}"
 #guard ((decEnum ["Allow", "Deny"]) (.str (JsString.ofString "Allow"))).toOption == some (JsString.ofString "Allow")
 #guard ((decEnum ["Allow", "Deny"]) (.str (JsString.ofString "Maybe"))).toOption == none

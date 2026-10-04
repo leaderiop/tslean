@@ -1,4 +1,4 @@
-import { fromJson } from "@ts-lean/tsir"
+import { fromJson, resolveShared } from "@ts-lean/tsir"
 import type { TslValue, TsirType, TsirTypeDecl, ValueTypeContext } from "@ts-lean/tsir"
 
 /* T-P4-05 — the DRT comparator and classification (ADR-EL-014,
@@ -120,49 +120,11 @@ export function parseLeanLine(line: string): LeanAnswer {
   }
 }
 
-/** Substitute every `{ref}` of a `{shared}` envelope (EL-COMP-009 §5) in
- * every container kind; the comparator compares the resolved root. A `{ref}`
- * outside an envelope, or a forward one, throws. */
-export function resolveShared(v: TslValue): TslValue {
-  const walk = (x: TslValue, slots: readonly TslValue[] | null): TslValue => {
-    switch (x.k) {
-      case "ref": {
-        const hit = slots?.[x.slot]
-        if (hit === undefined) throw new Error(`tsl-value: {ref ${x.slot}} is unresolved (outside an envelope or forward)`)
-        return hit
-      }
-      case "shared": {
-        const resolved: TslValue[] = []
-        for (const slot of x.slots) resolved.push(walk(slot, resolved))
-        return walk(x.root, resolved)
-      }
-      case "arr": return { k: "arr", items: x.items.map((i) => walk(i, slots)) }
-      case "set": return { k: "set", values: x.values.map((i) => walk(i, slots)) }
-      case "rec": return { k: "rec", fields: x.fields.map(([n, f]) => [n, walk(f, slots)] as const) }
-      case "map": return { k: "map", entries: x.entries.map(([a, b]) => [walk(a, slots), walk(b, slots)] as const) }
-      case "variant": return { k: "variant", tag: x.tag, value: walk(x.value, slots) }
-      default: return x
-    }
-  }
-  return walk(v, null)
-}
-
 /* ---------------- the value comparison ---------------- */
 
 /** Where two values first differ, or `null` when they are equal under the
  * EL-COMP-009 equivalences. `path` is a JSON-pointer-like location. */
 export type ValueMismatch = string | null
-
-const UNITS_CACHE = new Map<string, readonly number[]>()
-function unitsOf(v: TslValue): readonly number[] | undefined {
-  if (v.k === "utf16") return v.units
-  if (v.k !== "str") return undefined
-  const cached = UNITS_CACHE.get(v.value)
-  if (cached !== undefined) return cached
-  const units = Array.from({ length: v.value.length }, (_, i) => v.value.charCodeAt(i))
-  if (UNITS_CACHE.size < 4096) UNITS_CACHE.set(v.value, units)
-  return units
-}
 
 const isNumber = (v: TslValue): boolean =>
   v.k === "int" || v.k === "negZero" || v.k === "frac" || v.k === "nan" || v.k === "posInf" || v.k === "negInf"
@@ -236,15 +198,16 @@ function cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guide
     if (!isNumber(node) || !isNumber(lean)) return `${path}: ${show(node)} vs ${show(lean)} (number on one side only)`
     return sameNumber(node, lean) ? null : `${path}: number ${show(node)} vs ${show(lean)}`
   }
-  const nodeUnits = unitsOf(node)
-  const leanUnits = unitsOf(lean)
-  if (nodeUnits !== undefined || leanUnits !== undefined) {
-    if (nodeUnits === undefined || leanUnits === undefined) return `${path}: ${show(node)} vs ${show(lean)} (string on one side only)`
-    if (nodeUnits.length !== leanUnits.length) return `${path}: string length ${nodeUnits.length} vs ${leanUnits.length} (${show(node)} vs ${show(lean)})`
-    for (let i = 0; i < nodeUnits.length; i += 1) {
-      if (nodeUnits[i] !== leanUnits[i]) return `${path}: string differs at code unit ${i} (0x${nodeUnits[i]!.toString(16)} vs 0x${leanUnits[i]!.toString(16)})`
-    }
-    return null
+  if (node.k === "str" || lean.k === "str") {
+    if (node.k !== "str" || lean.k !== "str") return `${path}: ${show(node)} vs ${show(lean)} (string on one side only)`
+    if (node.value === lean.value) return null
+    // The message only: the first differing code unit (a length difference is a difference at the shorter length).
+    const a = node.value
+    const b = lean.value
+    if (a.length !== b.length) return `${path}: string length ${a.length} vs ${b.length} (${show(node)} vs ${show(lean)})`
+    let i = 0
+    while (a[i] === b[i]) i += 1
+    return `${path}: string differs at code unit ${i} (0x${a.charCodeAt(i).toString(16)} vs 0x${b.charCodeAt(i).toString(16)})`
   }
   if (node.k !== lean.k) return `${path}: ${node.k} vs ${lean.k} (${show(node)} vs ${show(lean)})`
   switch (node.k) {

@@ -396,8 +396,8 @@ describe("depth-bound refusals and the encoding checker's edges (T-P4-10 review)
   const s = (value: string) => ({ k: "str", value }) as const
   it("follows the oracle decoders on literals, strings, keys and envelopes", () => {
     expect(encodingInhabits({ k: "negZero" }, { k: "lit", value: 0 }, g)).toBe(true)
-    expect(encodingInhabits({ k: "utf16", units: [97] }, E, g)).toBe(true)
-    expect(encodingInhabits({ k: "utf16", units: [120] }, { k: "lit", value: "x" }, g)).toBe(true)
+    expect(encodingInhabits(s("a"), E, g)).toBe(true)
+    expect(encodingInhabits(s("x"), { k: "lit", value: "x" }, g)).toBe(true)
     expect(encodingInhabits({ k: "shared", slots: [], root: s("a") }, E, g)).toBe(true)
     const numSet: TsirType = { k: "set", elem: { k: "num" } }
     expect(encodingInhabits({ k: "set", values: [i(1), i(2)] }, numSet, g)).toBe(true)
@@ -408,7 +408,7 @@ describe("depth-bound refusals and the encoding checker's edges (T-P4-10 review)
     // Two fractions: the oracle answers `outside`, not malformed.
     expect(encodingInhabits({ k: "set", values: [{ k: "frac", decimal: "0.5" }, { k: "frac", decimal: "0.25" }] }, numSet, g)).toBe(true)
     const strMap: TsirType = { k: "map", key: { k: "str" }, value: { k: "num" } }
-    expect(encodingInhabits({ k: "map", entries: [[s("a"), i(1)], [{ k: "utf16", units: [97] }, i(2)]] }, strMap, g)).toBe(false)
+    expect(encodingInhabits({ k: "map", entries: [[s("a"), i(1)], [s("a"), i(2)]] }, strMap, g)).toBe(false)
   })
 
   it("agrees with the oracle's key decoders on enum/literal keys (T-P4-11); stricter only on fractional literals", () => {

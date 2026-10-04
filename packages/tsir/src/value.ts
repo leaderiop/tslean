@@ -15,6 +15,7 @@ export const TSL_VALUE_FORMAT = "tsl-value/0"
  * - `{ undef: true }`      `undefined`
  * - a JSON string          a string with no lone surrogate
  * - `{ utf16: [units] }`   a string containing a lone surrogate, as UTF-16 units
+ *                          (a wire form only: in memory it is a plain `str`)
  * - `{ arr: [v, …] }`      an array / list
  * - `{ rec: [[k, v], …] }` an exact record, fields in declaration order
  * - `{ map: [[k, v], …] }` a Map, insertion-ordered entries
@@ -27,6 +28,24 @@ export const TSL_VALUE_FORMAT = "tsl-value/0"
  * (acyclic; a slot may reference earlier slots). JSON numbers occur only for
  * UTF-16 code units and slot indices — never for modeled values — so no
  * encoding depends on float precision. `null` is not a modeled value.
+ *
+ * Canonical rule (spec 009 §6). `int` digits are `-?(0|[1-9][0-9]*)` and never
+ * `-0` (negative zero is `{negZero: true}` only); `{negZero}` and `{undef}`
+ * payloads are exactly `true`; `{frac}` carries a string; `{utf16}` units are
+ * integers in [0, 0xFFFF]; every object has exactly one tag key. `fromJson`
+ * rejects anything else with a `TslValueError` rather than guessing, and the
+ * Lean decoder rejects the same list (the golden corpus pins both).
+ *
+ * One in-memory string: `{ k: "str" }` holds ANY UTF-16 unit sequence (a JS
+ * string already does, lone surrogates included, ADR-EL-009). `toJson` picks
+ * the wire form: `{utf16}` for a lone surrogate or a sentinel spelling, the
+ * plain JSON string otherwise; `fromJson` accepts both and returns `str`.
+ *
+ * Laws (property-tested in `value.property.test.ts`):
+ *  P1  fromJson(toJson(v)) ≡ v                  (structural; envelopes kept)
+ *  P2  toJson(fromJson(j)) is byte-equal to j   for every `isCanonical(j)`
+ * `fromJson` validates `{ref}`s without substituting them; `resolveShared` is
+ * the one substitution.
  */
 
 /** The decoded in-memory form; `toJson`/`fromJson` convert to the JSON shape
@@ -41,7 +60,6 @@ export type TslValue =
   | { readonly k: "bool"; readonly value: boolean }
   | { readonly k: "undef" }
   | { readonly k: "str"; readonly value: string }
-  | { readonly k: "utf16"; readonly units: ReadonlyArray<number> }
   | { readonly k: "arr"; readonly items: ReadonlyArray<TslValue> }
   | { readonly k: "rec"; readonly fields: ReadonlyArray<readonly [string, TslValue]> }
   | { readonly k: "map"; readonly entries: ReadonlyArray<readonly [TslValue, TslValue]> }
@@ -91,21 +109,9 @@ export function encodeNumber(x: number): TslValue {
   return { k: "frac", decimal: String(x) }
 }
 
-/** Encode a JS string: plain form unless it carries a lone surrogate. */
+/** Encode a JS string: always `str` — any UTF-16 unit sequence is one value;
+ * the wire form (`{utf16}` or plain) is `toJson`'s decision. */
 export function encodeString(s: string): TslValue {
-  if (hasLoneSurrogate(s)) {
-    const units: number[] = []
-    for (const ch of s) {
-      const cp = ch.codePointAt(0) ?? 0
-      if (cp > 0xffff) {
-        units.push(((cp - 0x10000) >> 10) + 0xd800)
-        units.push(((cp - 0x10000) & 0x3ff) + 0xdc00)
-      } else {
-        units.push(cp)
-      }
-    }
-    return { k: "utf16", units }
-  }
   return { k: "str", value: s }
 }
 
@@ -207,98 +213,157 @@ export function encodeShared(slots: ReadonlyArray<unknown>, root: unknown, ty: T
   return { k: "shared", slots: encodedSlots.map(substitute), root: rootValue }
 }
 
-/** Decode the JSON shape back to `TslValue`, validating every tag. */
+/** Malformed wire (spec 009 §6): carries the JSON path of the offending node. */
+export class TslValueError extends Error {
+  readonly path: string
+  constructor(message: string, path: string) {
+    super(`tsl-value: ${message} (at ${path})`)
+    this.name = "TslValueError"
+    this.path = path
+  }
+}
+
+const CANONICAL_INT = /^-?(0|[1-9][0-9]*)$/
+
+/** The one place a string becomes UTF-16 units (code units, never code
+ * points: a string iterator would pair surrogates, T-P2-47). */
+const utf16Units = (s: string): number[] => Array.from({ length: s.length }, (_, i) => s.charCodeAt(i))
+
+const isUnit = (u: unknown): u is number => typeof u === "number" && Number.isInteger(u) && u >= 0 && u <= 0xffff
+
+const isSlot = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0
+
+/** Decode the JSON shape back to `TslValue`, validating every tag and
+ * payload strictly (spec 009 §6). `{ref}`s inside a `{shared}` envelope are
+ * checked (each must name an earlier slot) but NOT substituted — see
+ * `resolveShared`. A `{ref}` outside an envelope decodes as a `ref` value. */
 export function fromJson(raw: unknown): TslValue {
+  return decode(raw, "$", undefined)
+}
+
+/** `scope`: the number of slots a `{ref}` here may name; `undefined` outside any envelope. */
+function decode(raw: unknown, path: string, scope: number | undefined): TslValue {
   if (raw === "NaN") return { k: "nan" }
   if (raw === "+Inf") return { k: "posInf" }
   if (raw === "-Inf") return { k: "negInf" }
   if (typeof raw === "string") return { k: "str", value: raw }
   if (typeof raw === "boolean") return { k: "bool", value: raw }
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    throw new Error("tsl-value: bare JSON array/null is not a tsl-value")
+    throw new TslValueError("bare JSON number/array/null is not a tsl-value", path)
   }
   const obj = raw as Record<string, unknown>
   const keys = Object.keys(obj)
   const tag = keys.length === 1 ? keys[0] : undefined
-  if (tag === undefined) throw new Error("tsl-value: a tagged encoding must have exactly one key")
+  if (tag === undefined) throw new TslValueError("a tagged encoding must have exactly one key", path)
   const payload = obj[tag]
+  const at = `${path}.${tag}`
+  const sub = (x: unknown, i: number | string, s: number | undefined = scope): TslValue => decode(x, `${at}[${i}]`, s)
   switch (tag) {
     case "int": {
-      if (typeof payload !== "string" || !/^-?\d+$/.test(payload)) throw new Error("tsl-value: {int} payload must be digit digits")
+      if (typeof payload !== "string" || !CANONICAL_INT.test(payload) || payload === "-0") {
+        throw new TslValueError("{int} payload must be canonical digits -?(0|[1-9][0-9]*), never -0", at)
+      }
       return { k: "int", digits: payload }
     }
     case "negZero":
+      if (payload !== true) throw new TslValueError("{negZero} payload must be true", at)
       return { k: "negZero" }
     case "frac": {
-      if (typeof payload !== "string") throw new Error("tsl-value: {frac} payload must be a decimal string")
+      if (typeof payload !== "string") throw new TslValueError("{frac} payload must be a decimal string", at)
       return { k: "frac", decimal: payload }
     }
     case "undef":
+      if (payload !== true) throw new TslValueError("{undef} payload must be true", at)
       return { k: "undef" }
     case "utf16": {
-      if (!Array.isArray(payload)) throw new Error("tsl-value: {utf16} payload must be a unit array")
-      const units = payload.map((u) => {
-        if (typeof u !== "number" || !Number.isInteger(u) || u < 0 || u > 0xffff) throw new Error("tsl-value: {utf16} units must be integers in [0, 0xFFFF]")
-        return u
-      })
-      return { k: "utf16", units }
+      if (!Array.isArray(payload)) throw new TslValueError("{utf16} payload must be a unit array", at)
+      let value = ""
+      // Unit by unit: String.fromCodePoint / for…of would pair surrogates (T-P2-47).
+      for (const u of payload) {
+        if (!isUnit(u)) throw new TslValueError("{utf16} units must be integers in [0, 0xFFFF]", at)
+        value += String.fromCharCode(u)
+      }
+      return { k: "str", value }
     }
     case "arr":
     case "set": {
-      if (!Array.isArray(payload)) throw new Error(`tsl-value: {${tag}} payload must be an array`)
-      const items = payload.map(fromJson)
+      if (!Array.isArray(payload)) throw new TslValueError(`{${tag}} payload must be an array`, at)
+      const items = payload.map((x, i) => sub(x, i))
       return tag === "arr" ? { k: "arr", items } : { k: "set", values: items }
     }
     case "rec":
     case "map": {
-      if (!Array.isArray(payload)) throw new Error(`tsl-value: {${tag}} payload must be a pair array`)
-      const entries = payload.map((pair): readonly [unknown, unknown] => {
-        if (!Array.isArray(pair) || pair.length !== 2) throw new Error(`tsl-value: {${tag}} entries must be [k, v] pairs`)
+      if (!Array.isArray(payload)) throw new TslValueError(`{${tag}} payload must be a pair array`, at)
+      const entries = payload.map((pair, i): readonly [unknown, unknown] => {
+        if (!Array.isArray(pair) || pair.length !== 2) throw new TslValueError(`{${tag}} entries must be [k, v] pairs`, `${at}[${i}]`)
         return [pair[0], pair[1]]
       })
       if (tag === "rec") {
-        return { k: "rec", fields: entries.map(([k, v]) => {
-          if (typeof k !== "string") throw new Error("tsl-value: {rec} keys must be strings")
-          return [k, fromJson(v)] as const
+        return { k: "rec", fields: entries.map(([k, v], i) => {
+          if (typeof k !== "string") throw new TslValueError("{rec} keys must be strings", `${at}[${i}]`)
+          return [k, sub(v, i)] as const
         }) }
       }
-      return { k: "map", entries: entries.map(([k, v]) => [fromJson(k), fromJson(v)] as const) }
+      return { k: "map", entries: entries.map(([k, v], i) => [sub(k, i), sub(v, i)] as const) }
     }
     case "variant": {
       if (!Array.isArray(payload) || payload.length !== 2 || typeof payload[0] !== "string") {
-        throw new Error("tsl-value: {variant} payload must be [tag, value]")
+        throw new TslValueError("{variant} payload must be [tag, value]", at)
       }
-      return { k: "variant", tag: payload[0], value: fromJson(payload[1]) }
+      return { k: "variant", tag: payload[0], value: sub(payload[1], 1) }
     }
     case "ref": {
-      if (typeof payload !== "number" || !Number.isInteger(payload) || payload < 0) throw new Error("tsl-value: {ref} must be a non-negative slot index")
+      if (!isSlot(payload)) throw new TslValueError("{ref} must be a non-negative slot index", at)
+      if (scope !== undefined && payload >= scope) throw new TslValueError("forward or out-of-range {ref}", at)
       return { k: "ref", slot: payload }
     }
     case "shared": {
-      if (typeof payload !== "object" || payload === null) throw new Error("tsl-value: {shared} payload must be {slots, root}")
-      const env = payload as { slots?: unknown; root?: unknown }
-      if (!Array.isArray(env.slots)) throw new Error("tsl-value: {shared} slots must be an array")
-      const slots = env.slots.map(fromJson)
-      const root = fromJson(env.root)
-      // Resolve refs eagerly so forward/out-of-range references fail loudly.
-      const resolved: TslValue[] = []
-      const at = (v: TslValue): TslValue => {
-        if (v.k === "ref") {
-          if (v.slot >= resolved.length) throw new Error("tsl-value: forward or out-of-range {ref}")
-          const hit: TslValue | undefined = resolved[v.slot]
-          if (hit === undefined) throw new Error("tsl-value: forward or out-of-range {ref}")
-          return hit
-        }
-        if (v.k === "arr") return { k: "arr", items: v.items.map(at) }
-        if (v.k === "rec") return { k: "rec", fields: v.fields.map(([k, x]) => [k, at(x)] as const) }
-        return v
+      if (scope !== undefined) throw new TslValueError("{shared} envelopes do not nest", at)
+      if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+        throw new TslValueError("{shared} payload must be {slots, root}", at)
       }
-      for (const slot of slots) resolved.push(at(slot))
-      return { k: "shared", slots: resolved, root: at(root) }
+      const env = payload as { slots?: unknown; root?: unknown }
+      const envKeys = Object.keys(env).sort()
+      if (envKeys.length !== 2 || envKeys[0] !== "root" || envKeys[1] !== "slots") {
+        throw new TslValueError("{shared} payload must be exactly {slots, root}", at)
+      }
+      if (!Array.isArray(env.slots)) throw new TslValueError("{shared} slots must be an array", at)
+      // Slot i may reference slots 0..i-1; the root may reference any slot.
+      const slots = env.slots.map((x, i) => decode(x, `${at}.slots[${i}]`, i))
+      const root = decode(env.root, `${at}.root`, slots.length)
+      return { k: "shared", slots, root }
     }
     default:
-      throw new Error(`tsl-value: unknown tag ${tag}`)
+      throw new TslValueError(`unknown tag ${tag}`, path)
   }
+}
+
+/** Substitute every `{ref}` of a `{shared}` envelope (spec 009 §5) in every
+ * container kind and return the resolved root, flattened: the one ref
+ * substitution (the comparator and the Lean decoder both compare the resolved
+ * root). A `{ref}` outside an envelope, or a forward one, throws. */
+export function resolveShared(v: TslValue): TslValue {
+  const walk = (x: TslValue, slots: readonly TslValue[] | null): TslValue => {
+    switch (x.k) {
+      case "ref": {
+        const hit = slots?.[x.slot]
+        if (hit === undefined) throw new TslValueError(`{ref ${x.slot}} is unresolved (outside an envelope or forward)`, "$")
+        return hit
+      }
+      case "shared": {
+        const resolved: TslValue[] = []
+        for (const slot of x.slots) resolved.push(walk(slot, resolved))
+        return walk(x.root, resolved)
+      }
+      case "arr": return { k: "arr", items: x.items.map((i) => walk(i, slots)) }
+      case "set": return { k: "set", values: x.values.map((i) => walk(i, slots)) }
+      case "rec": return { k: "rec", fields: x.fields.map(([n, f]) => [n, walk(f, slots)] as const) }
+      case "map": return { k: "map", entries: x.entries.map(([a, b]) => [walk(a, slots), walk(b, slots)] as const) }
+      case "variant": return { k: "variant", tag: x.tag, value: walk(x.value, slots) }
+      default: return x
+    }
+  }
+  return walk(v, null)
 }
 
 /** A string whose units spell exactly one of the IEEE sentinels shares its
@@ -307,14 +372,12 @@ export function fromJson(raw: unknown): TslValue {
  * T-P4-12). */
 const SENTINEL_SPELLINGS: ReadonlySet<string> = new Set(["NaN", "+Inf", "-Inf"])
 
-/** Serialize a `TslValue` back to the canonical JSON shape (§1–§5). This is
- * the exact inverse of `fromJson` for values without `{shared}` envelopes; a
- * resolved envelope re-encodes its root flattened, which is what the
- * comparator compares. A string carrying a lone surrogate, or spelled
- * exactly like a number sentinel ("NaN", "+Inf", "-Inf"), serializes to the
- * `{utf16}` unit-array form (§3); every other string is the plain JSON
- * string. Revision 1.3 (spec 009): a revision that only moves which of two
- * already-valid encodings is canonical keeps the name tsl-value/0. */
+/** Serialize a `TslValue` to the canonical JSON shape (§1–§5). The wire laws
+ * (see the header): `fromJson(toJson(v)) ≡ v`, and `toJson(fromJson(j))` is
+ * byte-equal to `j` for every canonical `j`. A string carrying a lone
+ * surrogate, or spelled exactly like a number sentinel ("NaN", "+Inf",
+ * "-Inf"), serializes to the `{utf16}` unit-array form (§3); every other
+ * string is the plain JSON string. */
 export function toJson(v: TslValue): unknown {
   switch (v.k) {
     case "int": return { int: v.digits }
@@ -327,12 +390,8 @@ export function toJson(v: TslValue): unknown {
     case "undef": return { undef: true }
     case "str":
       return hasLoneSurrogate(v.value) || SENTINEL_SPELLINGS.has(v.value)
-        // Code UNITS, not code points: a string iterator yields a surrogate
-        // pair as one astral code point (> 0xFFFF), which `{utf16}` cannot
-        // hold (T-P2-47; the T-P4-02 residual).
-        ? { utf16: Array.from({ length: v.value.length }, (_, i) => v.value.charCodeAt(i)) }
+        ? { utf16: utf16Units(v.value) }
         : v.value
-    case "utf16": return { utf16: [...v.units] }
     case "arr": return { arr: v.items.map(toJson) }
     case "rec": return { rec: v.fields.map(([k, x]) => [k, toJson(x)]) }
     case "map": return { map: v.entries.map(([k, x]) => [toJson(k), toJson(x)]) }
@@ -340,6 +399,18 @@ export function toJson(v: TslValue): unknown {
     case "variant": return { variant: [v.tag, toJson(v.value)] }
     case "ref": return { ref: v.slot }
     case "shared": return { shared: { slots: v.slots.map(toJson), root: toJson(v.root) } }
+  }
+}
+
+/** Whether `raw` is a canonical tsl-value: it decodes strictly and
+ * re-encodes to the same JSON (so a `{utf16}` spelling of a plain string is
+ * not canonical, and neither is a plain string with a lone surrogate). */
+export function isCanonical(raw: unknown): boolean {
+  try {
+    return JSON.stringify(toJson(fromJson(raw))) === JSON.stringify(raw)
+  } catch (e) {
+    if (e instanceof TslValueError) return false
+    throw e
   }
 }
 
@@ -367,20 +438,6 @@ export function decodeValue(v: TslValue, ty: TsirType | null, ctx?: ValueTypeCon
     case "bool": return v.value
     case "undef": return undefined
     case "str": return v.value
-    case "utf16": {
-      let s = ""
-      for (let i = 0; i < v.units.length; i += 1) {
-        const u: number = v.units[i] ?? 0
-        const next: number | undefined = v.units[i + 1]
-        if (u >= 0xd800 && u <= 0xdbff && next !== undefined && next >= 0xdc00 && next <= 0xdfff) {
-          s += String.fromCharCode(u, next)
-          i += 1
-          continue
-        }
-        s += String.fromCharCode(u)
-      }
-      return s
-    }
     case "arr": {
       const elem = ty?.k === "array" ? ty.elem : null
       return v.items.map((x) => decodeValue(x, elem, ctx))
@@ -414,17 +471,7 @@ export function decodeValue(v: TslValue, ty: TsirType | null, ctx?: ValueTypeCon
     }
     case "ref":
       throw new Error("tsl-value: {ref} outside a {shared} envelope")
-    case "shared": {
-      const resolved: unknown[] = []
-      const at = (x: TslValue): unknown => {
-        if (x.k === "ref") {
-          if (x.slot >= resolved.length) throw new Error("tsl-value: forward or out-of-range {ref}")
-          return resolved[x.slot]
-        }
-        return decodeValue(x, ty, ctx)
-      }
-      for (const slot of v.slots) resolved.push(at(slot))
-      return at(v.root)
-    }
+    case "shared":
+      return decodeValue(resolveShared(v), ty, ctx)
   }
 }

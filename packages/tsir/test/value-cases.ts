@@ -15,10 +15,6 @@ export interface GoldenCase {
   readonly json: unknown
   readonly leanTerm: string
   readonly leanEncode?: string
-  /** A second in-memory value that must encode to the same `json` (T-BUG-03):
-   * the pre-decode `str` form of a sentinel-spelled string, whose `value` is
-   * the post-decode `utf16` form the `{utf16}` JSON produces. */
-  readonly encodedFrom?: TslValue
 }
 
 export const CASES: readonly GoldenCase[] = [
@@ -71,58 +67,51 @@ export const CASES: readonly GoldenCase[] = [
   },
   {
     name: "utf16_lone_surrogate",
-    value: { k: "utf16", units: [0xd800, 65] },
+    value: { k: "str", value: "\ud800A" },
     json: { utf16: [0xd800, 65] },
-    leanTerm: "(TslValue.utf16 [55296, 65])",
+    leanTerm: "(TslValue.str (JsString.ofUnits #[55296, 65]))",
   },
   // T-BUG-03/T-P4-12: a string spelled exactly like a number sentinel shares
   // its bare JSON with that sentinel, so it canonically encodes as {utf16}.
-  // `value` is the post-decode utf16 form; `encodedFrom` is the pre-decode
-  // `str` form that must encode to the same `json` — and `leanTerm` is the
-  // Lean `.str` form too, so the Lean mirror's encoder guard exercises the
-  // new `toJsonWith` arm (not just the already-correct decoder).
+  // `value` is the one in-memory string (`str`); `leanTerm` is the Lean `.str`
+  // form, so the Lean mirror's encoder guard exercises the `toJsonWith` arm
+  // (not just the decoder).
   {
     name: "str_spelled_nan",
-    value: { k: "utf16", units: [78, 97, 78] },
+    value: { k: "str", value: "NaN" },
     json: { utf16: [78, 97, 78] },
     leanTerm: '(TslValue.str (JsString.ofString "NaN"))',
-    encodedFrom: { k: "str", value: "NaN" },
   },
   {
     name: "str_spelled_pos_inf",
-    value: { k: "utf16", units: [43, 73, 110, 102] },
+    value: { k: "str", value: "+Inf" },
     json: { utf16: [43, 73, 110, 102] },
     leanTerm: '(TslValue.str (JsString.ofString "+Inf"))',
-    encodedFrom: { k: "str", value: "+Inf" },
   },
   {
     name: "str_spelled_neg_inf",
-    value: { k: "utf16", units: [45, 73, 110, 102] },
+    value: { k: "str", value: "-Inf" },
     json: { utf16: [45, 73, 110, 102] },
     leanTerm: '(TslValue.str (JsString.ofString "-Inf"))',
-    encodedFrom: { k: "str", value: "-Inf" },
   },
   {
     name: "str_spelled_nan_in_rec",
-    value: { k: "rec", fields: [["s", { k: "utf16", units: [78, 97, 78] }] as const] },
+    value: { k: "rec", fields: [["s", { k: "str", value: "NaN" }] as const] },
     json: { rec: [["s", { utf16: [78, 97, 78] }]] },
     leanTerm: '(TslValue.recV [("s", TslValue.str (JsString.ofString "NaN"))])',
-    encodedFrom: { k: "rec", fields: [["s", { k: "str", value: "NaN" }] as const] },
   },
   {
     // The string and then the real NaN sentinel: the two must not be confused.
     name: "str_spelled_inf_in_arr",
-    value: { k: "arr", items: [{ k: "utf16", units: [43, 73, 110, 102] }, { k: "nan" }] },
+    value: { k: "arr", items: [{ k: "str", value: "+Inf" }, { k: "nan" }] },
     json: { arr: [{ utf16: [43, 73, 110, 102] }, "NaN"] },
     leanTerm: "(TslValue.arr [TslValue.str (JsString.ofString \"+Inf\"), TslValue.nan])",
-    encodedFrom: { k: "arr", items: [{ k: "str", value: "+Inf" }, { k: "nan" }] },
   },
   {
     name: "str_spelled_nan_map_key",
-    value: { k: "map", entries: [[{ k: "utf16", units: [78, 97, 78] }, { k: "int", digits: "1" }] as const] },
+    value: { k: "map", entries: [[{ k: "str", value: "NaN" }, { k: "int", digits: "1" }] as const] },
     json: { map: [[{ utf16: [78, 97, 78] }, { int: "1" }]] },
     leanTerm: '(TslValue.mapV [(JsKey.str (JsString.ofString "NaN"), TslValue.int 1)])',
-    encodedFrom: { k: "map", entries: [[{ k: "str", value: "NaN" }, { k: "int", digits: "1" }] as const] },
   },
   {
     name: "arr_nested",
@@ -173,7 +162,13 @@ export const CASES: readonly GoldenCase[] = [
   },
   {
     name: "shared_slots",
-    value: { k: "int", digits: "0" },
+    // The TS decoder keeps the envelope (refs validated, not substituted);
+    // the Lean decoder returns the resolved root (see `leanEncode`).
+    value: {
+      k: "shared",
+      slots: [{ k: "int", digits: "9" }, { k: "rec", fields: [["v", { k: "ref", slot: 0 }] as const] }],
+      root: { k: "arr", items: [{ k: "ref", slot: 0 }, { k: "ref", slot: 1 }] },
+    },
     json: {
       shared: {
         slots: [{ int: "9" }, { rec: [["v", { ref: 0 }]] }],
@@ -185,6 +180,45 @@ export const CASES: readonly GoldenCase[] = [
     // flattened array, not the envelope.
     leanEncode: '{"arr":[{"int":"9"},{"rec":[["v",{"int":"9"}]]}]}',
   },
+]
+
+/** The shared reject list (spec 009 §6): every entry must make the TS
+ * `fromJson` throw `TslValueError` and the Lean `fromJsonString` return
+ * `none`; the Lean mirror carries one `#guard … isNone` per entry. */
+export const REJECTS: readonly unknown[] = [
+  { int: "007" },
+  { int: "-0" },
+  { int: "+1" },
+  { int: "" },
+  { int: "-" },
+  { int: "-01" },
+  { int: 1 },
+  { negZero: 1 },
+  { negZero: false },
+  { undef: false },
+  { undef: 1 },
+  { frac: 1 },
+  { utf16: [70000] },
+  { utf16: [-1] },
+  { utf16: [1.5] },
+  { utf16: "ab" },
+  { int: "1", x: 2 },
+  {},
+  { bogus: true },
+  null,
+  [1],
+  3,
+  { ref: -1 },
+  { ref: 1.5 },
+  { shared: { slots: [{ ref: 0 }], root: { int: "1" } } },
+  { shared: { slots: [{ ref: 1 }, { int: "1" }], root: { ref: 0 } } },
+  { shared: { slots: [], root: { ref: 0 } } },
+  { shared: { slots: [], root: { int: "1" }, x: 1 } },
+  { shared: { slots: [{ shared: { slots: [], root: { int: "1" } } }], root: { ref: 0 } } },
+  { rec: [["a"]] },
+  { rec: [[1, { int: "1" }]] },
+  { variant: ["a"] },
+  { arr: { int: "1" } },
 ]
 
 export const GOLDEN_PATH = new URL("./value.golden.json", import.meta.url)
@@ -201,7 +235,6 @@ export function renderLeanMirror(cases: readonly GoldenCase[]): string {
     "/-!",
     "Value: Lean mirror of `packages/tsir/test/value.golden.json` (EL-COMP-009).",
     "",
-    "Auto-generated by `packages/tsir/test/value.test.ts` (run vitest with",
     "Auto-generated by the explicit script `packages/tsir/test/update-value-golden.mjs`; do not edit.",
     "Each case gets two guards: decoding the canonical JSON and re-encoding",
     "it compresses to the expected string, and encoding the decoded term",
@@ -225,13 +258,17 @@ export function renderLeanMirror(cases: readonly GoldenCase[]): string {
       `#guard (TslValue.toJson ${c.leanTerm}).compress = "${leanEscape(expected)}"`,
     )
   }
+  lines.push("", "-- rejects: the shared reject list, every entry fails to decode")
+  for (const r of REJECTS) {
+    lines.push(`#guard (TslValue.fromJsonString "${leanEscape(JSON.stringify(r))}").isNone`)
+  }
   lines.push("", "end TsLean.Tests.Value", "")
   return lines.join("\n")
 }
 
 export const GOLDEN_DOCUMENT =
   JSON.stringify(
-    { format: TSL_VALUE_FORMAT, cases: CASES.map((c) => ({ name: c.name, json: c.json })) },
+    { format: TSL_VALUE_FORMAT, cases: CASES.map((c) => ({ name: c.name, json: c.json })), rejects: REJECTS },
     null,
     2,
   ) + "\n"

@@ -6,7 +6,7 @@ import TsLean.Map
 The Lean side of `tsl-value/0` (EL-COMP-009): decode the canonical JSON
 encoding into `TslValue` and encode it back. `TslValue` is the decoder's view
 of a captured DRT value — numbers in the `JsNum` vocabulary (§2), strings in
-plain or UTF-16-unit form (§3), records in declaration order, union variants
+one UTF-16-unit sequence (§3; `{utf16}` is only a wire form), records in declaration order, union variants
 by tag, maps/sets as ordered lists (§4), shared references resolved inside a
 `{shared}` envelope (§5). The JSON shapes are fixed by
 `packages/tsir/src/value.ts`; the golden corpus in
@@ -32,7 +32,6 @@ inductive TslValue where
   | bool (value : Bool)
   | undef
   | str (value : JsString)
-  | utf16 (units : List UInt16)
   | arr (items : List TslValue)
   | recV (fields : List (String × TslValue))
   | mapV (entries : List (JsKey × TslValue))
@@ -84,6 +83,11 @@ T-P4-12). -/
 def isSentinelSpelling (s : String) : Bool :=
   s = "NaN" || s = "+Inf" || s = "-Inf"
 
+/-- The `{utf16}` wire form of a string: its UTF-16 units (§3). -/
+def utf16Json (s : JsString) : Lean.Json :=
+  Lean.Json.mkObj [("utf16",
+    .arr (s.units.map (fun u => .num (Lean.JsonNumber.fromInt (u.toNat : Int)))))]
+
 /-- Encode to the canonical JSON shape (§1–§5).
 
 A Lean `frac` emits `{"frac":""}` — the magnitude is erased on this side by
@@ -107,12 +111,8 @@ def toJsonWith : Nat → TslValue → Lean.Json
     | .str s =>
         match JsString.toString? s with
         | some plain =>
-            if isSentinelSpelling plain then toJsonWith fuel (.utf16 s.units.toList)
-            else .str plain
-        | none => toJsonWith fuel (.utf16 s.units.toList)
-    | .utf16 units =>
-        Lean.Json.mkObj [("utf16",
-          .arr (units.toArray.map (fun u => .num (Lean.JsonNumber.fromInt (u.toNat : Int)))))]
+            if isSentinelSpelling plain then utf16Json s else .str plain
+        | none => utf16Json s
     | .arr items => Lean.Json.mkObj [("arr", .arr ((items.map (fun x => toJsonWith fuel x)).toArray))]
     | .recV fields =>
         Lean.Json.mkObj [("rec",
@@ -140,7 +140,6 @@ def keyFromValue (v : TslValue) : Option JsKey :=
   | .negInf => some (.num .negInf)
   | .bool b => some (.bool b)
   | .str s => some (.str s)
-  | .utf16 units => some (.str (JsString.ofUnits units.toArray))
   | _ => none
 
 /-- Reference-environment lookup: slot `n` names the `n`-th resolved slot. -/
@@ -195,22 +194,27 @@ def decodeTagged (decode : List TslValue → Lean.Json → Option TslValue)
     (env : List TslValue) (tag : String) (payload : Lean.Json) : Option TslValue :=
   match tag with
   | "int" => do
+      -- Canonical digits only (spec 009 §6): `-?(0|[1-9][0-9]*)`, never `-0`.
       let digits ← payload.getStr?.toOption
       let negative := digits.startsWith "-"
       let body := if negative then (digits.drop 1).toString else digits
       -- `String.all` is pattern-based on this toolchain (ForwardPattern typeclass),
       -- so the digit check goes through a plain fold.
       let allDigits := body.foldl (fun acc c => acc && c.isDigit) true
-      if body.isEmpty || !allDigits then none else
+      let noLeadingZero := body.length == 1 || !body.startsWith "0"
+      if body.isEmpty || !allDigits || !noLeadingZero || (negative && body == "0") then none else
         let magnitude := body.foldl (fun acc c => acc * 10 + (c.toNat - '0'.toNat)) 0
         some (.int (if negative then -(magnitude : Int) else (magnitude : Int)))
-  | "negZero" => some .negZero
-  | "frac" => some .frac
-  | "undef" => some .undef
+  | "negZero" => if payload == .bool true then some .negZero else none
+  | "frac" => do
+      -- The magnitude is erased on this side (§2), but the payload must still be a string.
+      let _ ← payload.getStr?.toOption
+      some .frac
+  | "undef" => if payload == .bool true then some .undef else none
   | "utf16" => do
       let arr ← payload.getArr?.toOption
       let units ← arr.toList.mapM jsonToUInt16
-      some (.utf16 units)
+      some (.str (JsString.ofUnits units.toArray))
   | "arr" => do
       let arr ← payload.getArr?.toOption
       let items ← arr.toList.mapM (decode env)
@@ -251,6 +255,15 @@ def decodeTagged (decode : List TslValue → Lean.Json → Option TslValue)
       if n.exponent == 0 ∧ 0 ≤ n.mantissa then some (.ref n.mantissa.toNat) else none
   | _ => none
 
+/-- Whether a `{shared}` envelope occurs anywhere inside `j` (envelopes do not
+nest: spec 009 §5/§6). -/
+partial def hasSharedTag : Lean.Json → Bool
+  | .obj t =>
+    let kvs := t.toList
+    (kvs.length == 1 && kvs.head!.1 == "shared") || kvs.any (fun p => hasSharedTag p.2)
+  | .arr a => a.any hasSharedTag
+  | _ => false
+
 /-- Resolve the `{shared}` slots left to right — a slot may reference earlier
 slots only; a forward or out-of-range ref fails the decode (§5) — then the
 root. -/
@@ -288,9 +301,13 @@ def decodeJson (decode : List TslValue → Lean.Json → Option TslValue)
       let (tag, payload) := taggedPairs.head!
       match tag with
       | "shared" => do
+        -- Exactly `{slots, root}`, and no envelope inside (§6).
+        let keys := (match payload with | .obj t => t.toList.map (fun (p : String × Lean.Json) => p.1) | _ => [])
+        if keys.length != 2 || !keys.contains "slots" || !keys.contains "root" then none else
         let slotsJson ← (payload.getObjVal? "slots").toOption
         let slotsArr ← slotsJson.getArr?.toOption
         let root := (payload.getObjVal? "root").toOption.getD Lean.Json.null
+        if hasSharedTag slotsJson || hasSharedTag root then none else
         decodeSlotsLoop fuel decode env slotsArr.toList root
       | other => decodeTagged decode env other payload
 

@@ -606,7 +606,7 @@ describe("oracle Set/Map key decoders agree with encodingInhabits (T-P4-11)", ()
     const map3: TsirType = { k: "map", key: { k: "lit", value: 3 }, value: { k: "str" } }
     const str = (value: string): TslValue => ({ k: "str", value })
     const int = (n: number): TslValue => ({ k: "int", digits: String(n) })
-    const units = (value: string): TslValue => ({ k: "utf16", units: [...value].map((c) => c.charCodeAt(0)) })
+    const units = (value: string): TslValue => ({ k: "str", value })
     const cases: readonly (readonly [TsirType, TslValue])[] = [
       // Well-typed.
       [setE, { k: "set", values: [] }], [setE, { k: "set", values: [str(a)] }], [setE, { k: "set", values: [str(a), str(b)] }],

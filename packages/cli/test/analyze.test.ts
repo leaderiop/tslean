@@ -545,8 +545,8 @@ describe("counterexample inputs in the report (T-PS-20)", () => {
       result: { actual: { rec: [["tag", { utf16: [45, 73, 110, 102] }], ["xs", { arr: [{ utf16: [78, 97, 78] }, "ok", "NaN"] }]] } },
     })
     expect(decodeValue(fromJson({ rec: [["tag", { utf16: [45, 73, 110, 102] }]] }), null)).toEqual({ tag: "-Inf" })
-    expect(formatTsl({ k: "utf16", units: [78, 97, 78] })).toBe('"NaN"')
-    expect(formatTsl({ k: "utf16", units: [0xd800] })).toBe('"\\ud800"')
+    expect(formatTsl({ k: "str", value: "NaN" })).toBe('"NaN"')
+    expect(formatTsl({ k: "str", value: "\ud800" })).toBe('"\\ud800"')
   })
 
   it("names the bench scratch directory as <bench>, so a runner error does not change the report between runs", () => {

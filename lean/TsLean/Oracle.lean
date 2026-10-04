@@ -82,10 +82,10 @@ def decNum : Dec JsNum
 for lone surrogates (§3). -/
 def encStr (s : JsString) : TslValue := .str s
 
-/-- Captured string (plain or UTF-16 units) → `JsString`. -/
+/-- Captured string → `JsString` (`{utf16}` is only a wire form: the decoder
+already returns a plain `.str`). -/
 def decStr : Dec JsString
   | .str s => .ok s
-  | .utf16 units => .ok (JsString.ofUnits units.toArray)
   | v => malformed "a string" v
 
 def encBool (b : Bool) : TslValue := .bool b
