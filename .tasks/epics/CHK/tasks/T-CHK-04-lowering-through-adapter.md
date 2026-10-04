@@ -3,9 +3,9 @@ id: T-CHK-04
 title: "Lowering and call-flows through the adapter; call-flows tested through its own interface"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-chk04
+claimed_at: 2026-10-04T13:56Z
 size: L
 priority: normal
 depends_on: [T-CHK-03, T-BUG-05]
