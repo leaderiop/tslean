@@ -3,7 +3,7 @@ id: T-CHK-04
 title: "Lowering and call-flows through the adapter; call-flows tested through its own interface"
 phase: CHK
 lane: front
-status: review
+status: in-progress
 owner: claude-impl-chk04
 claimed_at: 2026-10-04T13:56Z
 size: L
@@ -159,3 +159,32 @@ No new production interface. `libraryCallFlowRefusal(ctx: LowerContext, node: No
   - `lowerOpaqueCall`/the relation are T-FLOW-08/T-FLOW-11. The T-FLOW-13 safety-net (the stale `exact.ts#structuralFlows` pointer in the `call-flows.ts` header) is left to it (it lives on T-FLOW-04's branch, depends on this task, and `structuralFlows` still exists on main).
   - Nothing new filed: every leftover (externals' params T-CHK-08, effect.ts/mono.ts T-CHK-05, `lower/context.ts` bridge T-CHK-07) already has an owner.
 - Open: none. Next: T-CHK-05 (effect.ts, mono.ts); T-FLOW-08/11 can rewrite `call-flows.ts` against `call-flows.test.ts`.
+
+### 2026-10-04T17:25Z · claude-rev-chk04 · review → in-progress (changes requested)
+- Reviewed: rebased the branch onto current main (`48ad247c`; HEAD now `6d94086b`, content unchanged); every acceptance command re-run (the `rg` forms with `-e`).
+- Verified OK:
+  - `rg -n -e` checker/flag-enum/mask regex on `expr.ts` + `call-flows.ts` -> no match; `try \{` in `call-flows.ts` -> none; ratchet grep -> none; `node scripts/check-front-hygiene.mjs` -> ok (both entries legitimately removed, the files really are clean); `touches` amendment for `fixtures/expr/input.ts` is legitimate.
+  - `call-flows.test.ts` passes (20) **unchanged on a clean main worktree**, so it pins the old behaviour; `call-flows` + `lower-expr` + `ownership-exact` + `hardening` -> 571 passed.
+  - `gen-tsir-goldens --check` 48 identical; `gen-corpus-lean --check` 129 identical; census `cmp` vs a clean main worktree -> IDENTICAL (qadi.json restored in both).
+  - `pnpm check` on the rebased branch -> only the 3 known `evaluate-decision.differential` failures (6812 passed, 202/203 files); check-steps 10-14, 60, 70-74, 79 run individually -> rc 0.
+  - Stale pointer: the implementer's note is wrong. `structuralFlows` was DELETED by T-FLOW-04 (merged, `9e6ed830`); the `call-flows.ts` header comment (line 11, `exact.ts#structuralFlows`) is the only remaining reference and is exactly what T-FLOW-13 owns (depends on T-FLOW-04, -08, -11, T-CHK-04; still `todo`). T-FLOW-13 is correct as it stands; no change needed here, but this entry corrects the handoff.
+- **Findings (changes requested):**
+  1. **Soundness regression: a contained panic is now an accepted wrong lowering where the old code failed loudly.** Fault-injection sweep (a JS throw injected once, at the k-th call of each native checker method, over a 40-declaration fixture, `extractProgram`, old = clean main worktree, new = this branch; harness and fixtures kept at `<reviewer scratchpad>/fault/zz-fault*.ts`, `fixtures/zz-fault`): the old code turned every such panic into a refusal (`TSL-E241`); the new code does that too except at two sites that now read `undefined`/`[]` as "nothing there":
+     - `bindingOf` (`expr.ts`, `symbolAt` / `shorthandValueSymbol`): one `getSymbolAtLocation` panic at the late-write check makes `let n = 0; const g = () => n; n = 5; return g()` go from refused `TSL-E302` to **extracted** (2 injection points); another makes `collectCaptures` drop a capture (`"captures":["l:n"]` -> `[]` for `xs.map((x) => x + n)`, a lambda that reads `n` with no capture recorded).
+     - `checkMergeSource` (`expr.ts`, `properties`): one `getPropertiesOfType` panic turns the `TSL-E216` refusal of `({ ...o, ...p })` with `o.a?: number | undefined` (and the alias form) into **extracted** (2 points); old: `TSL-E241`.
+     - Same shape, benign here (conservative): `callSignatures` panic -> `callbackShape` undefined -> opaque `extCall`; `typeAt` panic in `typeNodeMayBeUndefined` -> "may be undefined". These are fine. (`unionParts` falls back to `[type]` on a panic, which `typeNodeMayBeUndefined` reads as "no member is undefined": same hole class, not reachable by patching the checker object, so not exercised; reason by reading `tsapi.ts:428`.)
+     - The pre-existing `call-flows.ts` silent `continue` on a `typeAt`/`parameterType` panic (refused `TSL-E305` -> extracted) is identical old vs new (the old `catch` did it too); not a regression, but note it for T-FLOW-11.
+     - Required: every consumer of a query that can return `undefined`/`[]` on a panic must refuse or take the conservative path, never accept. The adapter cannot tell "no symbol" from "panic", so pick one: (a) the adapter counts contained panics (a monotonic `panicCount()`), and the lowering refuses a declaration whose lowering saw one (also closes the call-flows case); or (b) per site: `bindingOf` treats an identifier whose `symbolAt` is `undefined` as a failure (throw like `typeAt`, or a refusal), `checkMergeSource` refuses when `properties(type)` is empty for a record type that has declared fields. Add a fault-injection test per site (patch the project's `checker.getSymbolAtLocation` / `getPropertiesOfType` to throw once from `onLoaded` and assert the declaration is NOT `extracted`).
+  2. **Mutation survivors (the task's own mutations must be killed):**
+     - `isAssignable(arg, part) !== false` -> `=== true` in `call-flows.ts`: survives the whole of `packages/front`, `translate`, `smt` (4489 tests pass). Needs a test where `isAssignable` is `undefined` (a panic on the union-part assignability) and the union still refuses/accepts as the old `catch { return true }` did, e.g. by patching `checker.isTypeAssignableTo` to throw in a `call-flows.test.ts` case on a `Len | string` parameter.
+     - `bindingKind(declaration.parent) !== "const"` -> `=== "const"` in `constInitializerOf`: also survives all 4489 tests (the mutation changes real outcomes: imported `const` keys such as `[NsVal.K]` become `TSL-E214`). Needs a test that a computed key from a `const` (and from an imported `const`) is accepted and from a `let`/`var` is refused, at `lowerExpr`/`extractProgram`.
+     - Killed as required: dropping the `typeArguments` containment (`!` instead of `?.`) -> `call-flows.test.ts` fails; forcing `signatureShape.rest` false -> `lower-expr.test.ts` fails.
+  3. **Undisclosed behaviour change (c), sound but unpinned:** an optional key typed by an enum (`a?: E`, `enum E { A = 0, B = 1 }`) in `({ ...o, ...p })` went from refused `TSL-E216` (old `.types` was absent on the enum union, so "may be undefined") to extracted (`unionParts` returns the members). It is correct (no member is `undefined`) but it changes an outcome that the byte-identical goldens/corpus/census do not cover. Add a `lower-expr` case pinning it (and say so in the handoff). Probed and identical old vs new: boolean, string/number literal unions, aliases of unions with/without `undefined`, intersections, generics, `unknown`/`any`/`never`/`null`, conditional alias, tuples, `keyof`, `typeof`.
+  4. (b) `valueDeclarationOf`/`bindingOf` via `primaryDeclaration`: probed namespace-member consts, merged `interface`+`const`, class+namespace merge, enums (numeric, auto, string), `declare const`, `declare namespace`, `let`/`var`, function call, namespace import members, and params/locals: program JSON (messages included) is identical old vs new; no finding. (`bindingOf` itself was already `valueDeclaration ?? declarations[0]` in the old code.)
+- Checklist for the next round:
+  - [ ] close the two panic holes (`bindingOf` captures/late-write, `checkMergeSource`), with a fault-injection test each that fails if the site accepts;
+  - [ ] a test that kills `isAssignable !== false` -> `=== true`;
+  - [ ] a test that kills the `bindingKind` const flip;
+  - [ ] a `lower-expr` case pinning the enum optional key (and note the change in the handoff);
+  - [ ] correct the handoff: `structuralFlows` is deleted on main, T-FLOW-13 owns the comment;
+  - [ ] re-run: goldens/corpus `--check`, census `cmp`, `pnpm check`; then back to `review`.
