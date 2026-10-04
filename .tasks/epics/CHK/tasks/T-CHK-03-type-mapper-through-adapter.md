@@ -3,7 +3,7 @@ id: T-CHK-03
 title: "The type mapper through the adapter, with flags decoded by enum"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: claude-impl-chk03
 claimed_at: 2026-10-04T08:25Z
 size: M
@@ -177,3 +177,12 @@ No new interface. `types.ts`'s exports keep their names. Their handle parameter 
 - R3: deltas against baseline, both refusal to refusal and both outside the census and goldens: a Rest-only tuple (silent one-element tuple -> TSL-E115) and `[...T]` (generic variadic-only tuple: TSL-E111 -> TSL-E115).
 - Acknowledged: the reviewer amended `.plan/phases/P2-translator/tasks/T-P2-25-record-unknown-widening-model.md` Goal so T-P2-25 owns checker-typed `Record<string, V>` positions; not my change.
 - Re-run: goldens `--check` 48 identical, corpus `--check` 129 identical, census `cmp` vs a clean worktree at `bfe801c8` identical (qadi.json restored, worktree removed); `pnpm typecheck:packages`, front hygiene ok; `pnpm check` -> only the 3 known baseline failures (evaluate-decision.differential), 198/199 files, 6444 passed; `scripts/check-steps` 4x-8x run individually -> all exit 0.
+
+### 2026-10-04T16:10Z · claude-rev-chk03 · review → done (approved, round 2)
+- R1-R3 verified fixed: every Any-bit type decodes to `any` or `error`; `type Intr = intrinsic` is TSL-E100 again.
+- Re-verified by the reviewer (baseline = clean worktree at current main):
+  - Differential probe, ~120 types plus literal-enum shapes (string/numeric/const/computed/mixed/empty enums, enum members, `typeof Enum.A`, `Str.A | Str.B`, `Record<Str, _>`, `Map<Num, _>`): **identical** to baseline except the tuple messages and `[...T]` TSL-E111 -> E115 (listed in the implementer's handoff). The removed `!facts.has("literal")` guard is dead: `mapType` returns for `literal` earlier.
+  - Mutations all fail: the seven rollback restores and the `expanding` finally-delete (`types-detached`), fresh/regular twins and `stringLiteralText` (`checker-string-fidelity`), reverting the Any-bit decode (both the original and the `any`-only form), dropping `|| error`, dropping `!union` from the enum guard, disabling the literal branch.
+  - Census `cmp` vs baseline: identical (qadi.json restored). Goldens 48 identical, corpus 129 identical, hygiene ok, acceptance `rg -n -e` forms no match.
+  - `pnpm check` on the tree rebased at 5c58afec-era main: only the 3 known `evaluate-decision.differential` failures (6457 passed); the load timeouts did not recur; check-steps 60/70-79 individually exit 0. The final rebase onto 16869ec7 (T-FLOW-12: `packages/tsir/src/flows.ts`, `walk.ts`) was re-verified with typecheck, hygiene, goldens/corpus `--check` and `vitest run packages/front packages/tsir` (5158 passed).
+- Ownership: checker-typed `Record<string, V>` -> T-P2-25 (Goal amended); spec 008 E115 wording -> T-CHK-06.
