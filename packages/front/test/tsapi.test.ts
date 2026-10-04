@@ -211,6 +211,15 @@ describe("checker adapter", () => {
     })
   })
 
+  it("symbolFacts reports accessors", () => {
+    withFixture(({ adapter, typeOf }) => {
+      const [accessor] = adapter.properties(typeOf("accessors"))
+      expect(adapter.symbolFacts(accessor!).has("getAccessor")).toBe(true)
+      expect(adapter.symbolFacts(accessor!).has("setAccessor")).toBe(true)
+      expect(adapter.symbolFacts(accessor!).has("method")).toBe(false)
+    })
+  })
+
   it("referenceName names the target, falling back to the own symbol for a mapped alias", () => {
     withFixture(({ adapter, typeOf }) => {
       expect(adapter.referenceName(typeOf("arrayValue"))).toBe("Array")

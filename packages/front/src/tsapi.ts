@@ -112,7 +112,7 @@ export type TypeFact =
 export type TypeFacts = ReadonlySet<TypeFact>
 export type SymbolFact =
   | "alias" | "function" | "method" | "property" | "variable" | "class" | "interface" | "typeAlias"
-  | "enum" | "enumMember" | "module" | "valueModule" | "optional"
+  | "enum" | "enumMember" | "module" | "valueModule" | "getAccessor" | "setAccessor" | "optional"
 export type SymbolFacts = ReadonlySet<SymbolFact>
 /** The binding keyword of a variable declaration list, decoded from AST `NodeFlags`. */
 export type BindingKind = "var" | "let" | "const" | "using" | "awaitUsing"
@@ -324,6 +324,8 @@ function decodeSymbolFacts(symbol: TsSymbol): SymbolFacts {
   if (has(f, SymbolFlags.EnumMember)) out.add("enumMember")
   if (has(f, SymbolFlags.Module)) out.add("module")
   if (has(f, SymbolFlags.ValueModule)) out.add("valueModule")
+  if (has(f, SymbolFlags.GetAccessor)) out.add("getAccessor")
+  if (has(f, SymbolFlags.SetAccessor)) out.add("setAccessor")
   if (has(f, SymbolFlags.Optional)) out.add("optional")
   return out
 }

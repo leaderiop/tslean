@@ -30,3 +30,11 @@ export const constBinding = 3
 export const callResult = restFn(1, 2)
 
 export let strBinding: string = "s"
+export const accessors = {
+  get readWrite(): number {
+    return 1
+  },
+  set readWrite(value: number) {
+    void value
+  },
+}
