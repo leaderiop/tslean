@@ -3,7 +3,7 @@ id: T-PIPE-02
 title: "The Lean audit returns data: auditLibrary, readLakefile and introspect in the toolchain module; check-lean-axioms.mjs is a shell"
 phase: PIPE
 lane: evidence
-status: review
+status: done
 owner: claude-impl-pipe02
 claimed_at: 2026-10-04T02:47Z
 size: L
@@ -246,3 +246,19 @@ export function introspect(tc: LeanToolchain, workspace: string, request: Intros
   - A `LeanToolchainError` from `auditLibrary` inside `verify` step 4 becomes a failure message instead of an exit; the shell prints it as `check-lean-axioms: <message>` and exits 1 (as the old spawn-error path did).
 - Open: `readLakefile` keeps `libraryConfig`'s rule verbatim, so a `[[lean_lib]]` without `srcDir` followed by a `[[lean_exe]]` that has one reads the exe's `srcDir` (a block runs to the next `[[lean_lib]]`). Harmless today (the audit also scans every srcDir for module sources, and the repository's lakefile is consistent) but a latent quirk; changing it is a behaviour change for its own task and test, not done here (the soundness line is moved verbatim). The `simplify` false positive of the hygiene gate on prose could be scoped in a gate task; not created.
 - Next: reviewer: at merge regenerate TRACKER (`node .tasks/tracker.mjs --write`) and rebase the README/EL-COMP-013/EL-INV revisions if other CCRs landed. T-PIPE-03 can wrap `auditLibrary`/`introspect` calls (they go through `LeanToolchain.elaborate` only: program names `audit`/`introspection`, files `KernelAudit.lean`/`Introspect.lean`); T-CLAIM-01/02 import `ALLOWED_AXIOMS` from `../lean/index.ts`.
+
+### 2026-10-04T06:55Z · claude-review-pipe02 · review → done
+- Did: independent review, rebased onto main 6145ef94 (clean; only task/plan files changed under the branch since the last full check), fast-forward merge.
+- Acceptance (all re-run in the worktree):
+  - Byte-for-byte shell: recaptured from main's unmodified script (with main's `kernel-audit.ts`) and from the branch, same cwd, 15 cases x (out, err, code): TsLean, TsLean.Examples, TsLeanCorpus, TsLeanCorpus.Oracle, TsLeanProofs, red-kernel (sorry, local axiom, unsafe def, skipKernelTC, native_decide, run_cmd), red-clean, red-opts, red-workspace (moreLeanArgs, quoted leanOptions, `require.x`, unlocatable `[[require]]`, lakefile.lean; incomplete path with the `<audit>` tail), red-dep (dep source finding), red-dep-missing, missing library, no lakefile, no argument, lowercase argument. `diff -r` of the `sed -E 's/ in [0-9]+ ms/ in N ms/'`-normalized sets → identical.
+  - `pnpm vitest run packages/cli/test/lean-audit.test.ts packages/cli/test/axiom-audit.test.ts` → 76 passed.
+  - `pnpm ts-lean verify --gate … && diff digest golden` → exit 0, no diff (586 PROVEN).
+  - Deletion check, one list (single `"Quot.sound"` in `lean/kernel-audit.ts:48`), one reader → as the implementer recorded.
+  - spec checkers (registries, links, ccr), `check-plan`, `check-lean-seam` → exit 0.
+  - `pnpm check`: stops at vitest with exactly the baseline failure; a full `pnpm vitest run` (JSON reporter) → 4685 tests, 4682 passed, only the 3 `evaluate-decision.differential` tests fail (`fiber.succeedWith`, environment). Every `scripts/check-steps/[4-9]*.mjs` run individually → exit 0 (19 modules).
+- Soundness: `kernel-audit.ts` differs from main only in two comments and the `ALLOWED_AXIOMS` doc line; the lexer and scan tables carry the same regex/string literals as the old script; the kernel replay, `ALLOWED_AXIOMS` and the PROVEN rule in `verify.ts` (`new Set(ALLOWED_AXIOMS)`) are unchanged in meaning. Every red gate and lexer case in `axiom-audit.test.ts` is kept and still red.
+- Judgements: (1) the `simplify` escape in `source-scan.ts` is accepted: runtime text is byte-identical, a test pins it, and the gate's word-in-prose false positive is a gate smell (a frozen corpus-function list matched against comments), not this task's scope; (2) `workspaceProblem` reading `lakefile.toml` is an ownership-header check of a generated workspace, not a parse of lakefile content; the task's C07.4 names three regex readers, all replaced: accepted; (3) the `incomplete` message is now the whole `formatAuditFinding` text in verify (first line only before) and matches the shell's stderr: accepted, better; (4) `LeanAuditFinding` as the union of three named interfaces plus `incomplete` is structurally the Interface section's; (5) the `statSync` overload in `node-lean.d.ts` is one line, forced by the global ambient stubs: accepted; (6) the `readLakefile` `srcDir` quirk (a `[[lean_lib]]` without `srcDir` read from a following `[[lean_exe]]`) is the instructions' "exactly the old rule", so not a change request. Both open items are worth a future task if the hygiene gate or Lake parsing is touched.
+- Evidence: merged as the fast-forward of tsl/T-PIPE-02-audit-returns-data.
+- Deviations: none.
+- Open: none new.
+- Next: T-PIPE-03 wraps `auditLibrary`/`introspect`; T-CLAIM-01/02 import `ALLOWED_AXIOMS` from `../lean/index.ts`.
