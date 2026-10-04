@@ -3,9 +3,9 @@ id: T-FLOW-09
 title: "The SMT encoder checks sort agreement at every flow site"
 phase: FLOW
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-flow09
+claimed_at: 2026-10-04T13:03Z
 size: M
 priority: critical-path
 depends_on: [T-FLOW-03, T-VAL-04, T-PS-17]
