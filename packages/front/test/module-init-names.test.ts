@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest"
 import { FRESH_NAMES, MUTATING_NAMES } from "../src/lower/module-init.ts"
 
 /** T-BLT-02: the module-init name sets are derived from the catalogue (`catalogueRows()`); they are
- * pinned here against the literal lists of the tables they replaced (`MUTATING_MEMBERS` names plus the
- * iterator protocol, and the old `FRESH_RESULTS`), so dropping a family of rows (every `Date` writer,
+ * pinned here against the literal lists of the tables they replaced (the old mutating-member table's names plus the
+ * iterator protocol, and the old fresh-result table), so dropping a family of rows (every `Date` writer,
  * the Annex B definers) fails here. */
 const OLD_MUTATING: readonly string[] = [
   "__defineGetter__",
