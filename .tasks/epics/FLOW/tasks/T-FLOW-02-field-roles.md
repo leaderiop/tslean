@@ -3,7 +3,7 @@ id: T-FLOW-02
 title: "FIELD_ROLES: every field of every TSIR node kind is data, operand or a flow rule, checked by the compiler"
 phase: FLOW
 lane: front
-status: claimed
+status: review
 owner: claude-impl-flow02
 claimed_at: 2026-10-04T03:46Z
 size: M
@@ -228,3 +228,11 @@ A field that holds a nested container (`object.fields`, `spreadMerge.sources`, `
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T07:35Z · claude-impl-flow02 · claimed → review
+- Did: new `packages/tsir/src/flows.ts` (FlowRule, FieldRole, FIELD_ROLES as const satisfies a mapped type, OPERAND_REASONS with 45 entries, FLOW_RULES, flowRules, childFields; types-only imports, so no cycle with walk.ts); `walk.ts` now derives stmtParts/exprParts/placeExprs from FIELD_ROLES in literal key order and the seven `*_FIELDS` tables are deleted (assertNever kept); `index.ts` one appended export line; `positions.ts` gets FIELD_BUILDERS (one per non-data field), fieldPositions, roleFieldPaths, exprPositions derived from them (exprCases and moreExprPositions removed), plus stmt/blockHosts additions assign.target.field.base, assign.target.index.base, try.handler.binding; new `flows-roles.test.ts`; `walk.test.ts` rewritten over FIELD_ROLES with a 141-entry traversal-order snapshot.
+- Acceptance: flows-roles + walk tests -> pass (`pnpm vitest run packages/tsir` 327 passed, 1 todo); snapshot recorded from the switch-based walker in commit 53058aca and unchanged in the walker-switch commit 92d33ec9 (walk.test.ts not in its diff); compile-time totality: deleting `assumeCast.to` -> `flows.ts(100,5): TS2741 Property 'to' is missing ... Roles<{k:"assumeCast"...}>`; adding `dummy: number` to the `cond` type -> `flows.ts(93,5): TS2741 Property 'dummy' is missing ... Roles<{k:"cond"; dummy...}>`; both reverted; `rg` for the old `*_FIELDS` names in packages -> no match; `pnpm vitest run packages/front packages/translate/test/widening-flows.test.ts` -> 3453 tests (main: 3331), all pass after fixing the spreadMerge.props probe field name (one first run had flakes under load); gen-tsir-goldens --check -> 48 byte-identical; gen-corpus-lean --check -> 129 byte-identical; `node .tasks/tracker.mjs` -> valid, only the expected active-overlap warning (T-REF-01/T-P2-34, not mine); `pnpm check` -> sole failure tests/differential/evaluate-decision.differential.test.ts (3 tests, baseline), 184/185 files, 4899 passed; check-steps 49-82 run individually -> all OK (70-front-hygiene initially flagged the name `shapeOf` in walk.ts, renamed `containerOf`, then OK).
+- Evidence: branch tsl/T-FLOW-02-field-roles; no golden, corpus or digest changes.
+- Deviations: (1) FieldRole has an optional `also?: FlowRule`: `assumeCast.arg` is `{ flow: "self", also: "castTo" }`, because all nine rules must appear in the table and a one-rule role cannot name the second check-only site. (2) Container fields (`object.fields`, `spreadUpdate.fields`, `array.items`, `spreadMerge.sources`, `source.props.fields`) are `operand` with a reason, following the Pitfall (only element records carry flows) over the task table's flow column; sites are `exprField.value` (slot) and `item.*.value` (element). (3) `loop.init`/`loop.update` are statement blocks in the schema, covered via blockHosts. (4) exprPositions keeps the legacy position names (`cond`, `cond.then`, `spreadMerge.props`, ...) via LEGACY_NAMES because widening-flows.test.ts selects by name and must stay unchanged; the spreadMerge.props probe field is named `n` for the same reason. Also the Member<U,K> helper makes `break`/`continue` genuinely total. No spec/ change, no CCR.
+- Open: none; no ownership sweep failed on the new positions, so no gaps surfaced. The `logic.l` and-decline stays an `it.todo` for T-FLOW-03.
+- Next: T-FLOW-03 enumerates sites from FIELD_ROLES; T-BLT-06 must classify `libCall.form` as data (the compiler forces it). Reviewer: re-run the regenerators after rebase (nothing expected to change).

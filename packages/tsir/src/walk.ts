@@ -52,7 +52,7 @@ type Shape = "block" | "exprs" | "place" | "exprField" | "source" | "item" | "sw
 
 type RoleTables = "stmt" | "expr" | "place" | "source" | "item" | "exprField" | "switchCase"
 
-function shapeOf(table: RoleTables, field: string, value: unknown): Shape {
+function containerOf(table: RoleTables, field: string, value: unknown): Shape {
   switch (table) {
     case "stmt":
       return field === "target" ? "place" : field === "cases" ? "switchCase" : Array.isArray(value) ? "block" : "exprs"
@@ -85,7 +85,7 @@ function shapeOf(table: RoleTables, field: string, value: unknown): Shape {
 
 function pushField(table: RoleTables, field: string, value: unknown, out: TsirPart[]): void {
   if (value === null || value === undefined) return
-  switch (shapeOf(table, field, value)) {
+  switch (containerOf(table, field, value)) {
     case "block":
       out.push(value as readonly TsirStmt[])
       return
