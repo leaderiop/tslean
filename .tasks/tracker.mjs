@@ -390,7 +390,9 @@ export function validate(state) {
     if (ACTIVE.has(task.status)) continue
     for (const inFlight of activePlan) {
       const overlaps = touchOverlaps(task, inFlight)
-      if (overlaps.length > 0 && !(task.depends_on ?? []).includes(inFlight.id)) {
+      // A .plan task claimed through `fulfils` is delivered by its (active) .tasks fulfiller: waiting for the fulfiller waits for it.
+      const waitsForFulfiller = activeOwn.some((fulfiller) => (fulfiller.fulfils ?? []).includes(inFlight.id) && closure(task.id).has(fulfiller.id))
+      if (overlaps.length > 0 && !(task.depends_on ?? []).includes(inFlight.id) && !waitsForFulfiller) {
         errors.push(`${task.file}: touches ${overlaps.join(", ")} of in-flight ${inFlight.id} (${inFlight.owner}); add it to depends_on (D-01 V10)`)
       }
     }

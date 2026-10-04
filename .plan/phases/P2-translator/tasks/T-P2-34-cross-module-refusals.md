@@ -14,8 +14,7 @@ touches:
   - "packages/translate/src/funs.ts"
   - "packages/translate/src/emit.ts"
   - "packages/translate/src/oracle.ts"
-  - "scripts/gen-corpus-lean.mjs"
-  - "packages/translate/test/**"
+  - "packages/translate/test/program.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
