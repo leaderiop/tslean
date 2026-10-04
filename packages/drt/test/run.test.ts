@@ -557,7 +557,7 @@ describe("captureNode: a bigint the call left behind (T-RUN-01, deviation 5)", (
 
   it("names a bigint in a Map key, a Map value and a Set member by their path text", () => {
     const m = withParams([{ k: "map", key: num, value: num }])
-    const v = lines(m, [new Map([[1, 2]])], { k: "returned", value: 1, argsAfter: [new Map([[1n, 2], [3, 4n]])], erased: [] })
+    const v = lines(m, [new Map([[1, 2]])], { k: "returned", value: 1, argsAfter: [new Map<unknown, unknown>([[1n, 2], [3, 4n]])], erased: [] })
     expect(v.slice(0, 2)).toEqual(["$arg0<key #0>: a bigint value", "$arg0<value #1>: a bigint value"])
     const s = withParams([{ k: "set", elem: num }])
     const w = lines(s, [new Set([1])], { k: "returned", value: 1, argsAfter: [new Set([1, 2n])], erased: [] })
