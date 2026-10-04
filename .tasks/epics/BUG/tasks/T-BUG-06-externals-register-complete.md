@@ -3,9 +3,9 @@ id: T-BUG-06
 title: "The externals register lists every opaque call the lowering emits"
 phase: BUG
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-bug06
+claimed_at: 2026-10-04T01:22Z
 size: S
 priority: critical-path
 depends_on: [T-BUG-05, T-P2-56]
@@ -20,7 +20,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []
-ccr: null
+ccr: CCR-EL-185
 decision: [D-01, D-03, D-10, D-11]
 findings: [C03.12]
 fulfils: []
