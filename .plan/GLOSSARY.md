@@ -9,6 +9,7 @@
 | **ASSUMED** | "We trust this without proving it, and we say so" | A trust point recorded in the report's assumption register (type assertion, external contract, realm assumption, number-model premise) |
 | **Backward function** | "Give the toy back after painting it" | Translating mutation of a *uniquely owned* parameter as a function that returns the updated value, which the caller rebinds (Aeneas' `&mut` technique) |
 | **BOUNDED(N)** | "The detective found no bug up to size N" | SMT result: no counterexample with all loop/recursion/collection bounds ≤ N |
+| **Canonical sentinel spelling** | "A word that looks like a number marker is written in the safe way" | In tsl-value/0 the strings `"NaN"`, `"+Inf"` and `"-Inf"` travel as `{utf16}`; the bare JSON strings `"NaN"`, `"+Inf"`, `"-Inf"` are the number sentinels, so a string never decodes as a number (spec 009 §3, CCR-EL-181) |
 | **Carrier** | The "box" every translated function's result lives in | `JsResult ε α := ExceptT (JsFault ε) Option α` |
 | **CCR-EL-NNN** | A dated line in the change diary | Change control record in `spec/README.md`'s Document History (harness CC-P1) |
 | **Census** | Counting how much real code we can handle | Per-declaration extraction statistics over a real codebase (qadi core; the generality corpus) |
@@ -17,6 +18,7 @@
 | **ELIR** | The old intermediate language | Legacy IR in `src/elir.ts` (deleted at P7) |
 | **Exactness** | "No hidden extra fields" | A value whose runtime keys equal its static type's keys. Required before reflective operations (ADR-EL-012) |
 | **External** | Code we don't translate | An opaque callee: a generated `FunsExternal_Template.lean` entry plus a hand-written `FunsExternal.lean` (never overwritten) |
+| **Externals register** | "The list of calls we trust without translating" | `module.externals` in TSIR: exactly the opaque `extCall` ids a module calls, each an ASSUMED trust point (spec 005 §2, CCR-EL-185) |
 | **Facade (`TsLean.Spec`)** | One stable door to Lean's proof machinery | Wrapper tactics and spec lemmas so user proofs survive Lean API churn (R-1) |
 | **fail vs throw** | "The program threw" vs "we left the safe zone" | `throw` = a JS exception, modelled faithfully and catchable. `fail` = the model can't represent the result (e.g. unsafe integer); proving `≠ fail` is an obligation |
 | **Front-end** | The part that reads TypeScript | `@ts-lean/front`: TS 7 checker → TSIR |
@@ -29,6 +31,8 @@
 | **Parity** | "The new one can do at least what the old one did" | Every legacy-accepted fixture is accepted by the new pipeline or has a justified refusal |
 | **PROVEN** | The teacher checked every case | A Lean kernel-checked theorem using only standard axioms |
 | **Realm assumption** | "Nobody has secretly changed the rules" | e.g. built-ins aren't monkey-patched; no Proxies; no getters on data types; stated in every report |
+| **Realm-refused operation** | "A built-in that would break the rules we assume" | A built-in whose presence breaks the realm assumptions (`Proxy`, `Reflect.get/set/has/ownKeys`, `Object.defineProperty/setPrototypeOf`), refused with TSL-E310 by resolved origin, never by callee text |
+| **Reflective read** | "Asking a value which fields it really has" | An operation that observes a value's own keys (`Object.keys`, `Object.hasOwn`, `Reflect.has`, …); it requires exactness, else TSL-E305 (spec 007 §6) |
 | **REFUTED** | "We found a real bug" | A counterexample confirmed by replay on the real TS |
 | **Strangler fig** | Build the new house next to the old one, then move in | Migration where legacy and new pipelines coexist until cutover (P7) |
 | **TESTED(K, seed)** | "A million run-and-compare tests matched" | DRT evidence level |

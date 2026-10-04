@@ -3,7 +3,7 @@ id: T-BUG-EXIT
 title: "Close BUG: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: BUG
 lane: process
-status: claimed
+status: review
 owner: claude-impl-bugexit
 claimed_at: 2026-10-04T02:58Z
 size: S
@@ -120,3 +120,17 @@ None. This is a process task; its interface is the report.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T05:45Z · claude-impl-bugexit · claimed → review
+- Did: wrote `.tasks/reports/BUG-exit.md` (sections 1-6) and appended four rows to `.plan/GLOSSARY.md` (Canonical sentinel spelling, Externals register, Realm-refused operation, Reflective read; additions only). Red side re-created at `87316129` (`../tsl-bug-exit-red`, tests and fixtures copied in) and a fresh before/after census at `f36dfcce` / `d1bd4ff1` against the same `../qadi`. No code and no spec/ change, so no CCR.
+- Acceptance:
+  - report sections 1-6, every command with exit code, five deletion checks all empty (rg exit 1) → met.
+  - `pnpm vitest run` over the 7 named test files → 44 passed (7 files), exit 0. Same files at `87316129` → 22 failed / 22 passed.
+  - `grep -E '^status: done$' …T-P4-12-*.md …T-P3-12-*.md` → 2 matches.
+  - `git diff main -- .plan/GLOSSARY.md` → 4 additions, 0 removals.
+  - `pnpm check` in the worktree → exit 1, ONLY the known baseline `tests/differential/evaluate-decision.differential.test.ts` (3 tests; 182/183 files, 4628/4631 tests passed; ../qadi has effect@4.0.0). Every `scripts/check-steps/*` module from 49 to 82 then run individually → all ok (log: scratchpad `steps-bugexit.log`).
+  - `node .tasks/tracker.mjs` → exit 0.
+- Evidence: `.tasks/reports/BUG-exit.md`; census 34/560 before and after T-BUG-05 (identical refusal ranking, no TSL-E305/E310 entries).
+- Deviations: (1) the acceptance line "Findings … C03.9, C03.10 … show `closed`" is not met: the tracker keeps C03.9 and C03.10 `open` because T-BLT-05 (`todo`) also lists them (D-10 §3 gives it the catalogue half). Same shape as the C04.1 pitfall; recorded in report section 6, no new task needed since T-BLT-05 owns the remainder. (2) C04.1 now shows `closed` since T-VAL-01 is already `done`. (3) The red run at `87316129` of `name-collision.test.ts` fails all 7 cases (harness API drift), so for B4 the report relies on T-BUG-04's own red run.
+- Open: none.
+- Next: reviewer re-runs the acceptance commands, then merges and regenerates `.tasks/TRACKER.md` on main. Remove the scratch worktrees `../tsl-bug-exit-red`, `../tsl-bug-exit-cb`, `../tsl-bug-exit-ca` (detached, not mine to leave around; I leave them for the reviewer's evidence).
