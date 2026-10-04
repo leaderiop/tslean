@@ -14,14 +14,14 @@
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 56 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 % |
-| [PIPE](epics/PIPE/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 7 | 56 % |
+| [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 88 % |
 | [CLAIM](epics/CLAIM/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 6 | 21 % |
 | [CHK](epics/CHK/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 12 | 31 % |
 | [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 8 | 50 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 52 | 4 | 0 | 0 | 0 | 0 | 44 | 0 | 100 | 44 % |
+| **all** | 52 | 3 | 0 | 0 | 0 | 0 | 45 | 0 | 100 | 47 % |
 
-Sizes: S = 42, M = 38, L = 20 · remaining effort ≈ 88.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 42, M = 38, L = 20 · remaining effort ≈ 84.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -46,7 +46,7 @@ _None._
 | T-P0-67 | `todo` | T-CHK-06 | `todo` |
 | T-P2-34 | `done` | T-REF-01 | `done` |
 | T-P2-57 | `todo` | T-FLOW-06 | `todo` |
-| T-P2-58 | `claimed` | T-PIPE-04 | `claimed` |
+| T-P2-58 | `done` | T-PIPE-04 | `done` |
 | T-P2-59 | `todo` | T-BLT-08 | `todo` |
 | T-P3-12 | `done` | T-BUG-05 | `done` |
 | T-P4-12 | `done` | T-BUG-03 | `done` |
@@ -119,14 +119,14 @@ _None._
 | C06.5 | A stack overflow in the real TS confirms a counterexample; it should count as out of mode… | T-RUN-02 (`todo`) | open |
 | C06.6 | The encoder and `reify` share a wire contract that no module owns. `__result` is spelled … | T-RUN-05 (`todo`) | open |
 | C06.7 | The DRT oracle protocol has no post-state channel. The Lean oracle answers only a declara… | T-RUN-06 (`todo`) | open |
-| C07.1 | Pipeline steps (extract, translate, build, audit) are wired separately in each command. N… | T-PIPE-04 (`claimed`) | open |
+| C07.1 | Pipeline steps (extract, translate, build, audit) are wired separately in each command. N… | T-PIPE-04 (`done`) | closed |
 | C07.2 | The Lean toolchain path is hard-coded: 24 `…/.elan/bin/lake` spellings in 24 files, plus … | T-PIPE-01 (`done`), T-PIPE-03 (`done`), T-PIPE-06 (`todo`) | open |
 | C07.3 | `verify` spawns `node scripts/check-lean-axioms.mjs` and regex-parses its stdout, althoug… | T-PIPE-02 (`done`) | closed |
 | C07.4 | The lakefile is parsed in three places. | T-PIPE-02 (`done`) | closed |
-| C07.5 | Corpus conventions (`fixtures`, `apps/`, goldens paths) are restated in four places. | T-PIPE-04 (`claimed`) | open |
-| C07.6 | `verifyCorpus` and `verifyProject` duplicate the extract and translate step bodies and th… | T-PIPE-04 (`claimed`) | open |
+| C07.5 | Corpus conventions (`fixtures`, `apps/`, goldens paths) are restated in four places. | T-PIPE-04 (`done`) | closed |
+| C07.6 | `verifyCorpus` and `verifyProject` duplicate the extract and translate step bodies and th… | T-PIPE-04 (`done`) | closed |
 | C07.7 | `corpusFunctions` lives in a CLI command, yet drt's `run.test.ts` imports it. | T-PIPE-05 (`todo`) | open |
-| C07.8 | `verify --project` reuses a workspace whose `lake-manifest.json` pins another checkout, s… | T-PIPE-04 (`claimed`) | open |
+| C07.8 | `verify --project` reuses a workspace whose `lake-manifest.json` pins another checkout, s… | T-PIPE-04 (`done`) | closed |
 | C07.9 | `analyze` derives the project root from the tsconfig path with a regex, so a tsconfig not… | T-BUG-02 (`done`) | closed |
 | C07.10 | **Soundness (PROVEN evidence).** The kernel audit trusts "the running `lean`'s `lib/lean`… | T-PIPE-01 (`done`) | closed |
 | C08.1 | The PROVEN rule (kernel replay passes and every axiom is allowed) is written four times. | T-CLAIM-01 (`done`), T-CLAIM-02 (`todo`) | open |
@@ -169,7 +169,7 @@ _None._
 - **W6** — T-FLOW-04 ✓, T-FLOW-09 ✓, T-NAME-01 ✓, T-CHK-04
 - **W7** — T-FLOW-10 ✓, T-FLOW-14 ✓, T-NAME-EXIT ✓, T-CHK-05, T-OUT-01 ✓
 - **W8** — T-FLOW-08, T-BLT-02 ✓, T-BLT-10, T-RUN-01, T-CHK-07, T-OUT-02 ✓, T-OUT-04 ✓
-- **W9** — T-BLT-03, T-BLT-13, T-PIPE-04
+- **W9** — T-BLT-03, T-BLT-13, T-PIPE-04 ✓
 - **W10** — T-FLOW-05, T-BLT-05, T-RUN-02, T-PIPE-05, T-CHK-08
 - **W11** — T-FLOW-07, T-BLT-06, T-VAL-05
 - **W12** — T-RUN-03, T-CLAIM-02, T-CHK-06
@@ -299,7 +299,7 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | [T-PIPE-01](epics/PIPE/tasks/T-PIPE-01-lean-toolchain-module.md) | The Lean toolchain module in packages/cli/src/lean: one lake discovery, the LeanToolchain port and the toolchain version check | `done` | claude-impl-pipe01 | M | soundness | W0 | T-P4-07 | D-07, D-10, D-12 | C07.2, C07.10 | — |
 | [T-PIPE-02](epics/PIPE/tasks/T-PIPE-02-audit-returns-data.md) | The Lean audit returns data: auditLibrary, readLakefile and introspect in the toolchain module; check-lean-axioms.mjs is a shell | `done` | claude-impl-pipe02 | L |  | W1 | T-PIPE-01 | D-07, D-10, D-12 | C07.3, C07.4, C08.2 | — |
 | [T-PIPE-03](epics/PIPE/tasks/T-PIPE-03-lean-scenarios.md) | Recorded Lean scenarios behind the port, re-checked against the real toolchain by a gate | `done` | claude-impl-pipe03 | M |  | W2 | T-PIPE-02 | D-07, D-10, D-12 | C07.2 | — |
-| [T-PIPE-04](epics/PIPE/tasks/T-PIPE-04-verify-pipeline.md) | One verify pipeline: type-valid extraction is the only extraction, and the corpus and project targets share every step | `claimed` | impl-T-PIPE-04 | L | soundness | W9 | T-PIPE-03, T-OUT-02, T-VAL-04, T-P2-55 | D-07, D-10, D-12 | C07.1, C07.5, C07.6, C07.8 | T-P2-58 |
+| [T-PIPE-04](epics/PIPE/tasks/T-PIPE-04-verify-pipeline.md) | One verify pipeline: type-valid extraction is the only extraction, and the corpus and project targets share every step | `done` | impl-T-PIPE-04 | L | soundness | W9 | T-PIPE-03, T-OUT-02, T-VAL-04, T-P2-55 | D-07, D-10, D-12 | C07.1, C07.5, C07.6, C07.8 | T-P2-58 |
 | [T-PIPE-05](epics/PIPE/tasks/T-PIPE-05-drt-through-pipeline.md) | DRT through the pipeline: corpusFunctions and buildOracle move to pipeline/drt-corpus.ts, and drt tests stop importing cli | `todo` | — | S |  | W10 | T-PIPE-04, T-RUN-01 | D-07, D-10, D-12 | C07.7 | — |
 | [T-PIPE-06](epics/PIPE/tasks/T-PIPE-06-converge-lean-consumers.md) | Every Lean consumer goes through the `cli/src/lean` leaf module; check step 82 enforces L1–L5 | `todo` | — | S |  | W16 | T-CLAIM-05, T-OUT-03, T-CHK-07, T-FLOW-07, T-RUN-04, T-P4-07, T-RUN-05 | D-07, D-10, D-12 | C07.2 | — |
 | [T-PIPE-EXIT](epics/PIPE/tasks/T-PIPE-EXIT-pipe-exit.md) | Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W17 | T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06 | D-07, D-10, D-12 | — | — |
@@ -357,7 +357,7 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 
 ## 9. Warnings
 
-- active overlap: T-PIPE-04 and T-P2-58: packages/cli/src/commands/verify.ts, packages/cli/test/verify.test.ts
+_None._
 
 ## 10. Regenerated artifacts
 
