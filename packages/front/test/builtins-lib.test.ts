@@ -492,7 +492,7 @@ describe("pinned: the mutating-members table still writes, with the same operand
   })
 })
 
-/** The throwing reads of the non-retaining owners (the old `THROWING_READS`, T-P0-41), by SPELLED owner,
+/** The throwing reads of the non-retaining owners (the old throwing-reads table, T-P0-41), by SPELLED owner,
  * including `new` of every constructor interface (a `prototype` property is no call target). */
 const PINNED_THROWING: Readonly<Record<string, ReadonlySet<string>>> = Object.fromEntries(
   Object.entries({
@@ -514,7 +514,7 @@ const PINNED_THROWING: Readonly<Record<string, ReadonlySet<string>>> = Object.fr
   }).map(([owner, members]) => [owner, words(members)]),
 )
 /** `join` / `toString` / `toSorted()` run ToString on every element (an object element's own `toString`). */
-const PINNED_ELEMENT_TO_STRING = words("join toString toSorted")
+const PINNED_STRINGIFYING = words("join toString toSorted")
 /** The owners whose every lib member the T-P0-41 classification test decided. */
 const THROW_CLASSIFIED = [
   "String", "StringConstructor", "Number", "NumberConstructor", "Boolean", "BooleanConstructor", "BigInt", "BigIntConstructor", "Math", "JSON",
@@ -523,7 +523,7 @@ const THROW_CLASSIFIED = [
 
 describe("pinned: throw classification of every member of the non-retaining owners (d)", () => {
   const throwingOf = (e: Entry): boolean =>
-    PINNED_THROWING[e.spelled]?.has(e.libMember) === true || ((e.spelled === "Array" || e.spelled === "ReadonlyArray") && PINNED_ELEMENT_TO_STRING.has(e.libMember))
+    PINNED_THROWING[e.spelled]?.has(e.libMember) === true || ((e.spelled === "Array" || e.spelled === "ReadonlyArray") && PINNED_STRINGIFYING.has(e.libMember))
 
   it("decides every member as a throw site, a non-throwing read, or a retaining member (a throw site anyway)", () => {
     const universe = entries.filter((e) => THROW_CLASSIFIED.includes(e.spelled))
@@ -541,7 +541,7 @@ describe("pinned: throw classification of every member of the non-retaining owne
     expect(problems).toEqual([])
   })
 
-  it("every old THROWING_READS member still throws", () => {
+  it("every member of the old throwing-reads table still throws", () => {
     const missing: string[] = []
     for (const [spelled, members] of Object.entries(PINNED_THROWING)) {
       for (const member of members) {
