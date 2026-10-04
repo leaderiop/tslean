@@ -1,3 +1,5 @@
+import { fieldValueType } from "./decls.ts"
+import type { TypeTable } from "./decls.ts"
 import type { TsirType, TsirTypeDecl, TypeId } from "./schema.js"
 
 /** The format identifier committed in golden files (EL-COMP-009, tsl-value/0). */
@@ -216,10 +218,13 @@ export function encodeShared(slots: ReadonlyArray<unknown>, root: unknown, ty: T
 /** Malformed wire (spec 009 §6): carries the JSON path of the offending node. */
 export class TslValueError extends Error {
   readonly path: string
+  /** The message without the `tsl-value:` prefix and the path suffix. */
+  readonly reason: string
   constructor(message: string, path: string) {
     super(`tsl-value: ${message} (at ${path})`)
     this.name = "TslValueError"
     this.path = path
+    this.reason = message
   }
 }
 
@@ -475,3 +480,713 @@ export function decodeValue(v: TslValue, ty: TsirType | null, ctx?: ValueTypeCon
       return decodeValue(resolveShared(v), ty, ctx)
   }
 }
+
+/* ======================================================================
+ * The typed codec (T-VAL-03, D-04 Decision 4, D-10 §1)
+ *
+ * `valueCodec(types)` is the one answer to "does this TSIR type have a
+ * tsl-value/0 form, and which". `form` decides; `encode`/`encodeAt`/
+ * `decode`/`inhabits` are type-directed walks through the declaration lens
+ * (`decls.ts`) that agree with it, and `inhabits` is exactly what the Lean
+ * decoders (`lean/TsLean/Oracle.lean`) accept.
+ * ====================================================================== */
+
+/** Which primitive keys a `Map`/`Set` key type admits (`TsLean.Oracle.KeyKind`). */
+export type KeyForm =
+  | { readonly k: "num" | "str" | "bool" | "any" }
+  | { readonly k: "strIn"; readonly members: readonly string[] }
+  | { readonly k: "numIn"; readonly members: readonly number[] }
+  | { readonly k: "boolIn"; readonly members: readonly boolean[] }
+
+export type ValueForm =
+  | { readonly k: "num" } | { readonly k: "str" } | { readonly k: "bool" } | { readonly k: "undef" }
+  | { readonly k: "numLit"; readonly value: number } | { readonly k: "strIn"; readonly members: readonly string[] }
+  | { readonly k: "boolLit"; readonly value: boolean }
+  | { readonly k: "list"; readonly elem: ValueForm } | { readonly k: "tuple"; readonly elems: readonly ValueForm[] }
+  | { readonly k: "option"; readonly some: ValueForm }
+  | { readonly k: "map"; readonly key: KeyForm; readonly value: ValueForm } | { readonly k: "set"; readonly key: KeyForm }
+  | { readonly k: "record"; readonly decl: TypeId } | { readonly k: "union"; readonly decl: TypeId } // by id: recursion stays finite
+  | { readonly k: "raw" } // lib / opaque
+
+export type FormOutcome = { readonly form: ValueForm } | { readonly refused: string }
+
+export type EncodeResult =
+  | { readonly ok: true; readonly value: TslValue }
+  | { readonly ok: false; readonly path: string; readonly reason: string }
+
+export interface ValueCodec {
+  readonly types: TypeTable
+  /** The only place that decides whether `ty` has a tsl-value/0 form (and why not). Memoised. */
+  form(ty: TsirType): FormOutcome
+  recordForm(id: TypeId): FormOutcome & { readonly fields?: readonly { readonly name: string; readonly optional: boolean; readonly form: ValueForm }[] }
+  unionForm(id: TypeId): FormOutcome & { readonly tagField?: string; readonly variants?: readonly { readonly tag: string; readonly record: TypeId }[] }
+  /** Exact on inhabitants; throws `TslValueError(path)` when `x` has no encoding at `ty`. */
+  encode(x: unknown, ty: TsirType): TslValue
+  /** `encode` that never throws (the probe, DRT capture — D-06). */
+  encodeAt(x: unknown, ty: TsirType): EncodeResult
+  /** Structural; for raw positions only (opaque thrown values, lib values, untyped report fields). */
+  encodeUntyped(x: unknown): TslValue
+  /** Exact inverse of `encode` on inhabitants; throws `TslValueError` when `v` does not inhabit `ty`. */
+  decode(v: TslValue, ty: TsirType): unknown
+  /** Exactly the Lean decoders' acceptance: `null` = inhabits, else the first mismatch (with its path). */
+  inhabits(v: TslValue, ty: TsirType): string | null
+}
+
+/** The refusal texts. They are byte-equal to the translator oracle's `Refused`
+ * messages (`packages/translate/src/oracle.ts`), which T-VAL-05 makes reuse them. */
+export const FORM_REFUSALS = {
+  null: "`null` is not a tsl-value/0 value (EL-COMP-009 §1)",
+  bigint: "`bigint` has no tsl-value/0 encoding (EL-COMP-009 §1)",
+  fn: "a function value cannot cross the oracle boundary",
+  option: (none: string): string => `an option whose none is ${none} has no tsl-value/0 encoding (null is not a value, EL-COMP-009 §1)`,
+  noDeclaration: (id: string): string => `type ${id} has no declaration`,
+  aliasRecursion: (name: string): string => `type alias ${name} is recursive through aliases only`,
+  noCodec: (name: string, why: string): string => `type ${name} has no codec: ${why}`,
+} as const
+
+const NUMBER_KINDS: ReadonlySet<TslValue["k"]> = new Set(["int", "negZero", "frac", "nan", "posInf", "negInf"])
+const isNumberValue = (v: TslValue): boolean => NUMBER_KINDS.has(v.k)
+const isPrimitiveKey = (v: TslValue): boolean => isNumberValue(v) || v.k === "str" || v.k === "bool"
+
+/** `decLitNum`: `m` is the literal's model image. An integral literal is an exact `int`
+ * (a `negZero` folds to `int 0`); a fractional one admits every `frac` (the model has one). */
+function numberMatches(v: TslValue, m: number): boolean {
+  if (Number.isNaN(m)) return v.k === "nan"
+  if (m === Infinity) return v.k === "posInf"
+  if (m === -Infinity) return v.k === "negInf"
+  if (Number.isInteger(m)) return v.k === "int" ? v.digits === BigInt(m).toString() : v.k === "negZero" && m === 0
+  return v.k === "frac"
+}
+
+/** `keyAdmits` (Oracle.lean). */
+function keyAdmits(kf: KeyForm, v: TslValue): boolean {
+  switch (kf.k) {
+    case "any": return isPrimitiveKey(v)
+    case "num": return isNumberValue(v)
+    case "str": return v.k === "str"
+    case "bool": return v.k === "bool"
+    case "strIn": return v.k === "str" && kf.members.includes(v.value)
+    case "numIn": return kf.members.some((m) => numberMatches(v, m))
+    case "boolIn": return v.k === "bool" && kf.members.includes(v.value)
+  }
+}
+
+/** The SameValueZero identity of a key (ECMA-262 §7.2.11), or `undefined` for a `frac`
+ * (two fractions cannot be told apart by the model: the oracle answers `outside`, so they
+ * count as distinct) and for a non-primitive. Integers compare exactly, not as doubles. */
+function keyIdentity(k: TslValue): string | undefined {
+  switch (k.k) {
+    case "int": return `n:${BigInt(k.digits)}`
+    case "negZero": return "n:0"
+    case "nan": case "posInf": case "negInf": return `n:${k.k}`
+    case "bool": return `b:${k.value}`
+    case "str": return `s:${k.value}` // code-unit equality; never normalised
+    default: return undefined
+  }
+}
+
+/** The first key identity that occurs twice, or `undefined`. */
+function duplicateKey(keys: readonly TslValue[]): number | undefined {
+  const seen = new Set<string>()
+  for (let i = 0; i < keys.length; i += 1) {
+    const id = keyIdentity(keys[i]!)
+    if (id === undefined) continue
+    if (seen.has(id)) return i
+    seen.add(id)
+  }
+  return undefined
+}
+
+function decodePrimitive(v: TslValue): unknown {
+  if (isNumberValue(v)) return decodeNumber(v)
+  if (v.k === "str" || v.k === "bool") return v.value
+  throw new TslValueError(`not a primitive key (${v.k})`, "$")
+}
+
+const describeJs = (x: unknown): string =>
+  x === null ? "null" : Array.isArray(x) ? "an array" : x instanceof Map ? "a Map" : x instanceof Set ? "a Set" : `a ${typeof x}`
+
+const EMPTY_TYPES: ReadonlySet<TsirType> = new Set()
+
+type DeclOutcome = { readonly refused: string } | { readonly ok: true }
+interface DeclDep { readonly id: string; readonly wrap: (why: string) => string }
+interface Mismatch { readonly path: string; readonly reason: string }
+
+export function valueCodec(types: TypeTable): ValueCodec {
+  const formMemo = new WeakMap<object, FormOutcome>()
+  const declMemo = new Map<string, DeclOutcome>()
+  const recordMemo = new Map<string, ReturnType<ValueCodec["recordForm"]>>()
+  const unionMemo = new Map<string, ReturnType<ValueCodec["unionForm"]>>()
+  const keyMemo = new WeakMap<object, KeyForm>()
+
+  /* ---------------- form ---------------- */
+
+  const unresolvedText = (r: { readonly reason: "unknown-id" | "alias-cycle"; readonly detail: string }): string => {
+    if (r.reason === "unknown-id") return FORM_REFUSALS.noDeclaration(r.detail)
+    const last = r.detail.split(" -> ").pop() ?? r.detail
+    return FORM_REFUSALS.aliasRecursion(types.decl(last)?.name ?? last)
+  }
+
+  /** `deps` non-null = scanning a declaration group: an unsettled record/union is assumed
+   * well-formed and recorded as a dependency (`settle` closes refusals over them). */
+  const build = (ty: TsirType, aliases: ReadonlySet<string>, deps: string[] | null): FormOutcome => {
+    switch (ty.k) {
+      case "num": return { form: { k: "num" } }
+      case "str": return { form: { k: "str" } }
+      case "bool": return { form: { k: "bool" } }
+      case "undef": case "void": return { form: { k: "undef" } }
+      case "null": return { refused: FORM_REFUSALS.null }
+      case "bigint": return { refused: FORM_REFUSALS.bigint }
+      case "fn": return { refused: FORM_REFUSALS.fn }
+      case "lib": case "opaque": return { form: { k: "raw" } }
+      case "lit":
+        if (typeof ty.value === "string") return { form: { k: "strIn", members: [ty.value] } }
+        if (typeof ty.value === "number") return { form: { k: "numLit", value: ty.value } }
+        return { form: { k: "boolLit", value: ty.value } }
+      case "array": {
+        const inner = build(ty.elem, aliases, deps)
+        return "refused" in inner ? inner : { form: { k: "list", elem: inner.form } }
+      }
+      case "tuple": {
+        const elems: ValueForm[] = []
+        for (const e of ty.elems) {
+          const inner = build(e, aliases, deps)
+          if ("refused" in inner) return inner
+          elems.push(inner.form)
+        }
+        return { form: { k: "tuple", elems } }
+      }
+      case "option": {
+        if (ty.none !== "undef") return { refused: FORM_REFUSALS.option(ty.none) }
+        const inner = build(ty.some, aliases, deps)
+        return "refused" in inner ? inner : { form: { k: "option", some: inner.form } }
+      }
+      case "map": {
+        const value = build(ty.value, aliases, deps)
+        return "refused" in value ? value : { form: { k: "map", key: keyFormOf(ty.key), value: value.form } }
+      }
+      case "set": return { form: { k: "set", key: keyFormOf(ty.elem) } }
+      case "ref": return buildRef(ty, aliases, deps)
+    }
+  }
+
+  const buildRef = (ty: Extract<TsirType, { k: "ref" }>, aliases: ReadonlySet<string>, deps: string[] | null): FormOutcome => {
+    const r = types.resolve(ty)
+    if (r.k === "unresolved") return { refused: unresolvedText(r) }
+    if (r.k === "decl") {
+      const decl = r.decl
+      if (decl.k === "enum") return { form: { k: "strIn", members: decl.members } }
+      return declRef(decl, deps)
+    }
+    // An alias of a structural type: expand it, once per path (the oracle's rule).
+    const chain: string[] = []
+    for (let cur: TsirType = ty; cur.k === "ref"; ) {
+      const d = types.decl(cur.decl)
+      if (d?.k !== "alias") break
+      if (aliases.has(d.id)) return { refused: FORM_REFUSALS.aliasRecursion(d.name) }
+      chain.push(d.id)
+      cur = d.target
+    }
+    return build(r.ty, new Set([...aliases, ...chain]), deps)
+  }
+
+  const declRef = (decl: Extract<TsirTypeDecl, { k: "record" | "union" }>, deps: string[] | null): FormOutcome => {
+    if (!declMemo.has(decl.id)) {
+      if (deps !== null) {
+        deps.push(decl.id)
+        return { form: { k: decl.k, decl: decl.id } }
+      }
+      settle(decl.id)
+    }
+    const state = declMemo.get(decl.id)!
+    return "refused" in state ? { refused: FORM_REFUSALS.noCodec(decl.name, state.refused) } : { form: { k: decl.k, decl: decl.id } }
+  }
+
+  /** The reason `decl` has no form of its own, and the declarations it depends on. */
+  const scanDecl = (decl: Extract<TsirTypeDecl, { k: "record" | "union" }>): { readonly intrinsic: string | null; readonly deps: DeclDep[] } => {
+    const deps: DeclDep[] = []
+    if (decl.k === "record") {
+      for (const f of decl.fields) {
+        let carried = f.type
+        if (f.optional && f.type.k === "option") {
+          if (f.type.none !== "undef") return { intrinsic: `field ${f.name} is an option whose none is ${f.type.none}`, deps }
+          carried = f.type.some
+        }
+        const local: string[] = []
+        const out = build(carried, EMPTY_ALIASES, local)
+        if ("refused" in out) return { intrinsic: `field ${f.name}: ${out.refused}`, deps }
+        for (const id of local) {
+          const name = types.decl(id)?.name ?? id
+          deps.push({ id, wrap: (why) => `field ${f.name}: ${FORM_REFUSALS.noCodec(name, why)}` })
+        }
+      }
+      return { intrinsic: null, deps }
+    }
+    for (const v of decl.variants) {
+      const record = types.decl(v.record)
+      if (record?.k !== "record") return { intrinsic: `variant ${v.tag} of ${decl.name} has no record declaration`, deps }
+      const state = declMemo.get(record.id)
+      if (state !== undefined) {
+        if ("refused" in state) return { intrinsic: `variant ${v.tag} of ${decl.name} has no codec: ${state.refused}`, deps }
+      } else deps.push({ id: record.id, wrap: (why) => `variant ${v.tag} of ${decl.name} has no codec: ${why}` })
+    }
+    return { intrinsic: null, deps }
+  }
+
+  /** Settle `id` and every unsettled declaration reachable from it: intrinsic refusals first,
+   * then closed over the references (a declaration that mentions a refused one is refused). */
+  const settle = (id: string): void => {
+    const reach = new Map<string, { readonly intrinsic: string | null; readonly deps: DeclDep[] }>()
+    const queue = [id]
+    for (let d = queue.pop(); d !== undefined; d = queue.pop()) {
+      if (reach.has(d) || declMemo.has(d)) continue
+      const decl = types.decl(d)
+      if (decl === undefined || (decl.k !== "record" && decl.k !== "union")) {
+        reach.set(d, { intrinsic: decl === undefined ? FORM_REFUSALS.noDeclaration(d) : `type ${decl.name} is not a record or union`, deps: [] })
+        continue
+      }
+      const info = scanDecl(decl)
+      reach.set(d, info)
+      for (const dep of info.deps) queue.push(dep.id)
+    }
+    const refused = new Map<string, string>()
+    for (const [d, info] of reach) if (info.intrinsic !== null) refused.set(d, info.intrinsic)
+    for (let changed = true; changed; ) {
+      changed = false
+      for (const [d, info] of reach) {
+        if (refused.has(d)) continue
+        for (const dep of info.deps) {
+          const why = refused.get(dep.id) ?? (() => { const s = declMemo.get(dep.id); return s !== undefined && "refused" in s ? s.refused : undefined })()
+          if (why !== undefined) {
+            refused.set(d, dep.wrap(why))
+            changed = true
+            break
+          }
+        }
+      }
+    }
+    for (const d of reach.keys()) {
+      const why = refused.get(d)
+      declMemo.set(d, why === undefined ? { ok: true } : { refused: why })
+    }
+  }
+
+  const form = (ty: TsirType): FormOutcome => {
+    const hit = formMemo.get(ty)
+    if (hit !== undefined) return hit
+    const out = build(ty, EMPTY_ALIASES, null)
+    formMemo.set(ty, out)
+    return out
+  }
+
+  const keyFormOf = (ty: TsirType): KeyForm => {
+    const hit = keyMemo.get(ty)
+    if (hit !== undefined) return hit
+    const r = types.resolve(ty)
+    let kf: KeyForm = { k: "any" }
+    if (r.k === "type") {
+      const t = r.ty
+      if (t.k === "num" || t.k === "str" || t.k === "bool") kf = { k: t.k }
+      else if (t.k === "lit") {
+        kf = typeof t.value === "string" ? { k: "strIn", members: [t.value] }
+          : typeof t.value === "number" ? { k: "numIn", members: [t.value] }
+          : { k: "boolIn", members: [t.value] }
+      }
+    } else if (r.k === "decl" && r.decl.k === "enum") kf = { k: "strIn", members: r.decl.members }
+    keyMemo.set(ty, kf)
+    return kf
+  }
+
+  const recordForm: ValueCodec["recordForm"] = (id) => {
+    const hit = recordMemo.get(id)
+    if (hit !== undefined) return hit
+    const decl = types.decl(id)
+    let out: ReturnType<ValueCodec["recordForm"]>
+    if (decl === undefined) out = { refused: FORM_REFUSALS.noDeclaration(id) }
+    else if (decl.k !== "record") out = { refused: `type ${decl.name} is not a record` }
+    else {
+      settle(id)
+      const state = declMemo.get(id)!
+      if ("refused" in state) out = { refused: state.refused }
+      else {
+        out = {
+          form: { k: "record", decl: id },
+          fields: decl.fields.map((f) => {
+            const fo = form(f.type)
+            return { name: f.name, optional: f.optional, form: "form" in fo ? fo.form : { k: "raw" } }
+          }),
+        }
+      }
+    }
+    recordMemo.set(id, out)
+    return out
+  }
+
+  const unionForm: ValueCodec["unionForm"] = (id) => {
+    const hit = unionMemo.get(id)
+    if (hit !== undefined) return hit
+    const decl = types.decl(id)
+    let out: ReturnType<ValueCodec["unionForm"]>
+    if (decl === undefined) out = { refused: FORM_REFUSALS.noDeclaration(id) }
+    else if (decl.k !== "union") out = { refused: `type ${decl.name} is not a union` }
+    else {
+      settle(id)
+      const state = declMemo.get(id)!
+      out = "refused" in state
+        ? { refused: state.refused }
+        : { form: { k: "union", decl: id }, tagField: decl.tagField, variants: decl.variants.map((v) => ({ tag: v.tag, record: v.record })) }
+    }
+    unionMemo.set(id, out)
+    return out
+  }
+
+  /** The record declaration of a union variant (checked well-formed by `unionForm`). */
+  const variantRecord = (record: TypeId): Extract<TsirTypeDecl, { k: "record" }> | undefined => {
+    const d = types.decl(record)
+    return d?.k === "record" ? d : undefined
+  }
+
+  /* ---------------- encode ---------------- */
+
+  const fail = (reason: string, path: string): never => {
+    throw new TslValueError(reason, path)
+  }
+
+  const encodeKeyAt = (x: unknown, kf: KeyForm, path: string): TslValue => {
+    if (typeof x !== "string" && typeof x !== "boolean" && typeof x !== "number") {
+      return fail(`a map/set key must be a primitive (number, string or boolean), got ${describeJs(x)}`, path)
+    }
+    const key = encodeKey(x)
+    if (!keyAdmits(kf, key)) return fail(`key ${JSON.stringify(x)} is outside the key type`, path)
+    return key
+  }
+
+  const encodeUntypedAt = (x: unknown, path: string, stack: ReadonlySet<object>): TslValue => {
+    if (x === undefined) return { k: "undef" }
+    if (typeof x === "number") return encodeNumber(x)
+    if (typeof x === "string") return encodeString(x)
+    if (typeof x === "boolean") return { k: "bool", value: x }
+    if (x === null) return fail(FORM_REFUSALS.null, path)
+    if (typeof x === "bigint") return fail(FORM_REFUSALS.bigint, path)
+    if (typeof x === "function") return fail(FORM_REFUSALS.fn, path)
+    if (typeof x !== "object") return fail(`a ${typeof x} is outside the model`, path)
+    if (stack.has(x)) return fail("a cyclic value has no tsl-value/0 encoding", path)
+    const inner = new Set(stack).add(x)
+    if (Array.isArray(x)) return { k: "arr", items: x.map((e, i) => encodeUntypedAt(e, `${path}[${i}]`, inner)) }
+    if (x instanceof Map) {
+      return { k: "map", entries: [...x].map(([k, v], i) => [encodeUntypedAt(k, `${path}[${i}].key`, inner), encodeUntypedAt(v, `${path}[${i}].value`, inner)] as const) }
+    }
+    if (x instanceof Set) return { k: "set", values: [...x].map((e, i) => encodeUntypedAt(e, `${path}[${i}]`, inner)) }
+    return { k: "rec", fields: Object.entries(x).map(([k, v]) => [k, encodeUntypedAt(v, `${path}.${k}`, inner)] as const) }
+  }
+
+  const encodeRecordAt = (x: unknown, decl: Extract<TsirTypeDecl, { k: "record" }>, path: string): TslValue => {
+    const info = recordForm(decl.id)
+    if ("refused" in info) return fail(FORM_REFUSALS.noCodec(decl.name, info.refused), path)
+    if (x === null || typeof x !== "object" || Array.isArray(x)) return fail(`expected a ${decl.name} record, got ${describeJs(x)}`, path)
+    const o = x as Record<string, unknown>
+    const pairs: (readonly [string, TslValue])[] = []
+    for (const f of decl.fields) {
+      if (!(f.name in o)) {
+        if (!f.optional) return fail(`record ${decl.name} is missing required field ${f.name}`, path)
+        continue // an absent optional field stays absent — undefined ≠ missing (§2)
+      }
+      pairs.push([f.name, encodeAtPath(o[f.name], fieldValueType(f), `${path}.${f.name}`, EMPTY_TYPES)])
+    }
+    return { k: "rec", fields: pairs }
+  }
+
+  const encodeAtPath = (x: unknown, ty: TsirType, path: string, opts: ReadonlySet<TsirType>): TslValue => {
+    switch (ty.k) {
+      case "num":
+        if (typeof x !== "number") return fail(`expected a number, got ${describeJs(x)}`, path)
+        return encodeNumber(x)
+      case "str":
+        if (typeof x !== "string") return fail(`expected a string, got ${describeJs(x)}`, path)
+        return encodeString(x)
+      case "bool":
+        if (typeof x !== "boolean") return fail(`expected a boolean, got ${describeJs(x)}`, path)
+        return { k: "bool", value: x }
+      case "undef": case "void":
+        if (x !== undefined) return fail(`expected undefined, got ${describeJs(x)}`, path)
+        return { k: "undef" }
+      case "null": return fail(FORM_REFUSALS.null, path)
+      case "bigint": return fail(FORM_REFUSALS.bigint, path)
+      case "fn": return fail(FORM_REFUSALS.fn, path)
+      case "lit":
+        if (x !== ty.value) return fail(`expected the literal ${JSON.stringify(ty.value)}, got ${describeJs(x)}`, path)
+        return typeof ty.value === "string" ? encodeString(ty.value) : typeof ty.value === "number" ? encodeNumber(x as number) : { k: "bool", value: ty.value }
+      case "array": {
+        if (!Array.isArray(x)) return fail(`expected an array, got ${describeJs(x)}`, path)
+        return { k: "arr", items: Array.from(x, (e, i) => encodeAtPath(e, ty.elem, `${path}[${i}]`, EMPTY_TYPES)) }
+      }
+      case "tuple": {
+        if (!Array.isArray(x)) return fail(`expected a tuple, got ${describeJs(x)}`, path)
+        if (x.length !== ty.elems.length) return fail(`expected a tuple of ${ty.elems.length}, got ${x.length} elements`, path)
+        return { k: "arr", items: ty.elems.map((t, i) => encodeAtPath(x[i], t, `${path}[${i}]`, EMPTY_TYPES)) }
+      }
+      case "option": {
+        if (ty.none !== "undef") return fail(FORM_REFUSALS.option(ty.none), path)
+        if (x === undefined) return { k: "undef" }
+        // `option` consumes no component: meeting the same option again is an alias cycle.
+        if (opts.has(ty)) return fail(FORM_REFUSALS.aliasRecursion("<option cycle>"), path)
+        return encodeAtPath(x, ty.some, path, new Set(opts).add(ty))
+      }
+      case "map": {
+        if (!(x instanceof Map)) return fail(`expected a Map, got ${describeJs(x)}`, path)
+        const kf = keyFormOf(ty.key)
+        const entries = [...x].map(([k, v], i) => [
+          encodeKeyAt(k, kf, `${path}[${i}].key`),
+          encodeAtPath(v, ty.value, `${path}[${i}].value`, EMPTY_TYPES),
+        ] as const)
+        const dup = duplicateKey(entries.map(([k]) => k))
+        if (dup !== undefined) return fail("duplicate map key (SameValueZero)", `${path}[${dup}].key`)
+        return { k: "map", entries }
+      }
+      case "set": {
+        if (!(x instanceof Set)) return fail(`expected a Set, got ${describeJs(x)}`, path)
+        const kf = keyFormOf(ty.elem)
+        const values = [...x].map((e, i) => encodeKeyAt(e, kf, `${path}[${i}]`))
+        const dup = duplicateKey(values)
+        if (dup !== undefined) return fail("duplicate set key (SameValueZero)", `${path}[${dup}]`)
+        return { k: "set", values }
+      }
+      case "lib": case "opaque": return encodeUntypedAt(x, path, new Set())
+      case "ref": {
+        const r = types.resolve(ty)
+        if (r.k === "unresolved") return fail(unresolvedText(r), path)
+        if (r.k === "type") return encodeAtPath(x, r.ty, path, opts)
+        const decl = r.decl
+        switch (decl.k) {
+          case "enum":
+            if (typeof x !== "string" || !decl.members.includes(x)) return fail(`expected a member of ${decl.name}, got ${typeof x === "string" ? JSON.stringify(x) : describeJs(x)}`, path)
+            return encodeString(x)
+          case "record": return encodeRecordAt(x, decl, path)
+          case "union": {
+            const info = unionForm(decl.id)
+            if ("refused" in info) return fail(FORM_REFUSALS.noCodec(decl.name, info.refused), path)
+            if (x === null || typeof x !== "object" || Array.isArray(x)) return fail(`expected a ${decl.name} value, got ${describeJs(x)}`, path)
+            const tag = (x as Record<string, unknown>)[decl.tagField]
+            if (typeof tag !== "string") return fail(`union ${decl.name} value is missing its string tag field ${decl.tagField}`, `${path}.${decl.tagField}`)
+            const variant = decl.variants.find((v) => v.tag === tag)
+            const record = variant === undefined ? undefined : variantRecord(variant.record)
+            if (variant === undefined || record === undefined) return fail(`unknown tag ${JSON.stringify(tag)} of union ${decl.name}`, `${path}.${decl.tagField}`)
+            return { k: "variant", tag, value: encodeRecordAt(x, record, path) }
+          }
+        }
+      }
+    }
+  }
+
+  /* ---------------- inhabits (the Lean decoders) ---------------- */
+
+  const mm = (path: string, reason: string): Mismatch => ({ path, reason })
+  const show = (v: TslValue): string => v.k
+
+  const checkRecord = (v: TslValue, decl: Extract<TsirTypeDecl, { k: "record" }>, path: string): Mismatch | null => {
+    const info = recordForm(decl.id)
+    if ("refused" in info) return mm(path, FORM_REFUSALS.noCodec(decl.name, info.refused))
+    if (v.k !== "rec") return mm(path, `expected a ${decl.name} record, got ${show(v)}`)
+    const names = v.fields.map(([n]) => n)
+    for (const n of names) {
+      if (!decl.fields.some((f) => f.name === n)) return mm(`${path}.${n}`, `no field ${n} is declared`)
+      if (names.filter((m) => m === n).length !== 1) return mm(`${path}.${n}`, `field ${n} appears twice`)
+    }
+    for (const f of decl.fields) {
+      const hit = v.fields.find(([n]) => n === f.name)
+      if (hit === undefined) {
+        if (!f.optional) return mm(`${path}.${f.name}`, `missing required field ${f.name}`)
+        continue
+      }
+      if (f.optional && hit[1].k === "undef") continue
+      const bad = check(hit[1], f.type, `${path}.${f.name}`, EMPTY_TYPES)
+      if (bad !== null) return bad
+    }
+    return null
+  }
+
+  const checkKeys = (keys: readonly TslValue[], kf: KeyForm, path: string): Mismatch | null => {
+    for (let i = 0; i < keys.length; i += 1) {
+      if (!keyAdmits(kf, keys[i]!)) return mm(`${path}[${i}]`, `a key of kind ${kf.k}, got ${show(keys[i]!)}`)
+    }
+    const dup = duplicateKey(keys)
+    return dup === undefined ? null : mm(`${path}[${dup}]`, "distinct keys (SameValueZero), got a key twice")
+  }
+
+  const check = (v: TslValue, ty: TsirType, path: string, opts: ReadonlySet<TsirType>): Mismatch | null => {
+    switch (ty.k) {
+      case "num": return isNumberValue(v) ? null : mm(path, `expected a number encoding, got ${show(v)}`)
+      case "str": return v.k === "str" ? null : mm(path, `expected a string, got ${show(v)}`)
+      case "bool": return v.k === "bool" ? null : mm(path, `expected a boolean, got ${show(v)}`)
+      case "undef": case "void": return v.k === "undef" ? null : mm(path, `expected undefined, got ${show(v)}`)
+      case "null": return mm(path, FORM_REFUSALS.null)
+      case "bigint": return mm(path, FORM_REFUSALS.bigint)
+      case "fn": return mm(path, FORM_REFUSALS.fn)
+      case "lib": case "opaque": return null // decRaw
+      case "lit":
+        if (typeof ty.value === "string") return v.k === "str" && v.value === ty.value ? null : mm(path, `expected the literal ${JSON.stringify(ty.value)}, got ${show(v)}`)
+        if (typeof ty.value === "number") return numberMatches(v, ty.value) ? null : mm(path, `expected the number literal ${ty.value}, got ${show(v)}`)
+        return v.k === "bool" && v.value === ty.value ? null : mm(path, `expected the literal ${ty.value}, got ${show(v)}`)
+      case "array": {
+        if (v.k !== "arr") return mm(path, `expected an array, got ${show(v)}`)
+        for (let i = 0; i < v.items.length; i += 1) {
+          const bad = check(v.items[i]!, ty.elem, `${path}[${i}]`, EMPTY_TYPES)
+          if (bad !== null) return bad
+        }
+        return null
+      }
+      case "tuple": {
+        if (v.k !== "arr") return mm(path, `expected a tuple of ${ty.elems.length}, got ${show(v)}`)
+        if (v.items.length !== ty.elems.length) return mm(path, `expected a tuple of ${ty.elems.length}, got ${v.items.length} elements`)
+        for (let i = 0; i < ty.elems.length; i += 1) {
+          const bad = check(v.items[i]!, ty.elems[i]!, `${path}[${i}]`, EMPTY_TYPES)
+          if (bad !== null) return bad
+        }
+        return null
+      }
+      case "option":
+        if (ty.none !== "undef") return mm(path, FORM_REFUSALS.option(ty.none))
+        if (v.k === "undef") return null
+        if (opts.has(ty)) return mm(path, FORM_REFUSALS.aliasRecursion("<option cycle>"))
+        return check(v, ty.some, path, new Set(opts).add(ty))
+      case "map": {
+        if (v.k !== "map") return mm(path, `expected a Map, got ${show(v)}`)
+        const badKey = checkKeys(v.entries.map(([k]) => k), keyFormOf(ty.key), path)
+        if (badKey !== null) return badKey
+        for (let i = 0; i < v.entries.length; i += 1) {
+          const bad = check(v.entries[i]![1], ty.value, `${path}[${i}].value`, EMPTY_TYPES)
+          if (bad !== null) return bad
+        }
+        return null
+      }
+      case "set":
+        return v.k === "set" ? checkKeys(v.values, keyFormOf(ty.elem), path) : mm(path, `expected a Set, got ${show(v)}`)
+      case "ref": {
+        const r = types.resolve(ty)
+        if (r.k === "unresolved") return mm(path, unresolvedText(r))
+        if (r.k === "type") return check(v, r.ty, path, opts)
+        const decl = r.decl
+        switch (decl.k) {
+          case "enum": return v.k === "str" && decl.members.includes(v.value) ? null : mm(path, `expected a member of ${decl.name}, got ${show(v)}`)
+          case "record": return checkRecord(v, decl, path)
+          case "union": {
+            const info = unionForm(decl.id)
+            if ("refused" in info) return mm(path, FORM_REFUSALS.noCodec(decl.name, info.refused))
+            if (v.k !== "variant") return mm(path, `expected a variant of ${decl.name}, got ${show(v)}`)
+            const variant = decl.variants.find((c) => c.tag === v.tag)
+            const record = variant === undefined ? undefined : variantRecord(variant.record)
+            if (record === undefined) return mm(path, `unknown tag ${JSON.stringify(v.tag)} of union ${decl.name}`)
+            return checkRecord(v.value, record, path)
+          }
+        }
+      }
+    }
+  }
+
+  /** `{shared}` is checked as its resolved root (the decoders see the substituted tree). */
+  const checked = (v: TslValue, ty: TsirType): { readonly root: TslValue } | Mismatch => {
+    let root = v
+    if (v.k === "shared") {
+      try {
+        root = resolveShared(v)
+      } catch (e) {
+        if (e instanceof TslValueError) return mm(e.path, e.reason)
+        throw e
+      }
+    }
+    return check(root, ty, "$", EMPTY_TYPES) ?? { root }
+  }
+
+  /* ---------------- decode ---------------- */
+
+  const decodeUntypedValue = (v: TslValue): unknown => {
+    switch (v.k) {
+      case "int": case "negZero": case "frac": case "nan": case "posInf": case "negInf": return decodeNumber(v)
+      case "bool": case "str": return v.value
+      case "undef": return undefined
+      case "arr": return v.items.map(decodeUntypedValue)
+      case "rec": return Object.fromEntries(v.fields.map(([k, x]) => [k, decodeUntypedValue(x)]))
+      case "map": return new Map(v.entries.map(([k, x]) => [decodeUntypedValue(k), decodeUntypedValue(x)]))
+      case "set": return new Set(v.values.map(decodeUntypedValue))
+      case "variant": return { tag: v.tag, value: decodeUntypedValue(v.value) }
+      case "ref": throw new TslValueError("{ref} outside a {shared} envelope", "$")
+      case "shared": return decodeUntypedValue(resolveShared(v))
+    }
+  }
+
+  const decodeRecord = (v: TslValue, decl: Extract<TsirTypeDecl, { k: "record" }>): Record<string, unknown> => {
+    const out: Record<string, unknown> = {}
+    if (v.k !== "rec") return out
+    for (const f of decl.fields) {
+      const hit = v.fields.find(([n]) => n === f.name)
+      if (hit !== undefined) out[f.name] = decodeChecked(hit[1], fieldValueType(f))
+    }
+    return out
+  }
+
+  /** `v` is known to inhabit `ty` (`check` passed). */
+  const decodeChecked = (v: TslValue, ty: TsirType): unknown => {
+    switch (ty.k) {
+      case "num": case "lit":
+        return isNumberValue(v) ? decodeNumber(v) : (v as { value?: unknown }).value
+      case "str": case "bool": return (v as { value: unknown }).value
+      case "undef": case "void": return undefined
+      case "array": case "tuple": {
+        const items = (v as Extract<TslValue, { k: "arr" }>).items
+        return items.map((x, i) => decodeChecked(x, ty.k === "array" ? ty.elem : ty.elems[i]!))
+      }
+      case "option": return v.k === "undef" ? undefined : decodeChecked(v, ty.some)
+      case "map": return new Map((v as Extract<TslValue, { k: "map" }>).entries.map(([k, x]) => [decodePrimitive(k), decodeChecked(x, ty.value)]))
+      case "set": return new Set((v as Extract<TslValue, { k: "set" }>).values.map(decodePrimitive))
+      case "lib": case "opaque": return decodeUntypedValue(v)
+      case "null": case "bigint": case "fn": throw new TslValueError("unreachable: a refused type cannot be inhabited", "$")
+      case "ref": {
+        const r = types.resolve(ty)
+        if (r.k === "type") return decodeChecked(v, r.ty)
+        if (r.k === "unresolved") throw new TslValueError(unresolvedText(r), "$")
+        const decl = r.decl
+        switch (decl.k) {
+          case "enum": return (v as { value: unknown }).value
+          case "record": return decodeRecord(v, decl)
+          case "union": {
+            const variant = v as Extract<TslValue, { k: "variant" }>
+            const record = variantRecord(decl.variants.find((c) => c.tag === variant.tag)!.record)!
+            return { ...decodeRecord(variant.value, record), [decl.tagField]: variant.tag }
+          }
+        }
+      }
+    }
+  }
+
+  /* ---------------- the interface ---------------- */
+
+  const encode = (x: unknown, ty: TsirType): TslValue => encodeAtPath(x, ty, "$", EMPTY_TYPES)
+
+  return {
+    types,
+    form,
+    recordForm,
+    unionForm,
+    encode,
+    encodeAt(x, ty) {
+      try {
+        return { ok: true, value: encode(x, ty) }
+      } catch (e) {
+        if (e instanceof TslValueError) return { ok: false, path: e.path, reason: e.reason }
+        return { ok: false, path: "$", reason: e instanceof Error ? e.message : String(e) }
+      }
+    },
+    encodeUntyped: (x) => encodeUntypedAt(x, "$", new Set()),
+    decode(v, ty) {
+      const out = checked(v, ty)
+      if ("path" in out) throw new TslValueError(out.reason, out.path)
+      return decodeChecked(out.root, ty)
+    },
+    inhabits(v, ty) {
+      const out = checked(v, ty)
+      return "path" in out ? `${out.path}: ${out.reason}` : null
+    },
+  }
+}
+
+const EMPTY_ALIASES: ReadonlySet<string> = new Set()
