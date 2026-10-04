@@ -12,14 +12,14 @@
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 11 | 26 % |
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 56 % |
-| [NAME](epics/NAME/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 2 | 89 % |
+| [NAME](epics/NAME/README.md) | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 2 | 89 % |
 | [RUN](epics/RUN/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 % |
 | [PIPE](epics/PIPE/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 7 | 56 % |
 | [CLAIM](epics/CLAIM/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 6 | 21 % |
 | [CHK](epics/CHK/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 11 | 33 % |
 | [OUT](epics/OUT/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 0 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 49 | 3 | 0 | 0 | 0 | 0 | 35 | 0 | 87 | 38 % |
+| **all** | 48 | 4 | 0 | 0 | 0 | 0 | 35 | 0 | 87 | 38 % |
 
 Sizes: S = 36, M = 32, L = 19 · remaining effort ≈ 88.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -30,7 +30,6 @@ Sizes: S = 36, M = 32, L = 19 · remaining effort ≈ 88.5 agent-days (S = ½, M
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
-| [T-NAME-EXIT](epics/NAME/tasks/T-NAME-EXIT-name-exit.md) | Close NAME: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms |  | S | process | — |
 
 ## 3. External waits
 
@@ -259,7 +258,7 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-NAME-01](epics/NAME/tasks/T-NAME-01-lean-names.md) | LeanNames: one owner of every Lean spelling, no global root, and the id grammar in @ts-lean/tsir | `done` | claude-impl-name01 | L |  | W6 | T-REF-01, T-PIPE-02, T-P2-55, T-VAL-04 | D-05, D-10 | C05.1, C05.2, C05.3, C05.4, C05.5 | — |
-| [T-NAME-EXIT](epics/NAME/tasks/T-NAME-EXIT-name-exit.md) | Close NAME: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W7 | T-NAME-01 | D-05, D-10 | — | — |
+| [T-NAME-EXIT](epics/NAME/tasks/T-NAME-EXIT-name-exit.md) | Close NAME: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | claude-impl-nameexit | S |  | W7 | T-NAME-01 | D-05, D-10 | — | — |
 
 ### [RUN — One real-TS runner; replay on TS and the Lean oracle](epics/RUN/README.md)
 

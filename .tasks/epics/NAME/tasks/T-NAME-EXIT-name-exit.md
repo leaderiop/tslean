@@ -3,9 +3,9 @@ id: T-NAME-EXIT
 title: "Close NAME: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: NAME
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-nameexit
+claimed_at: 2026-10-04T15:18Z
 size: S
 priority: normal
 depends_on: [T-NAME-01]
