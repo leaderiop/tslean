@@ -3,9 +3,9 @@ id: T-FLOW-04
 title: "Exactness checks every flow site; the four hand-kept lists are deleted"
 phase: FLOW
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-flow04
+claimed_at: 2026-10-04T08:32Z
 size: L
 priority: critical-path
 depends_on: [T-FLOW-03, T-SRC-02]
@@ -20,7 +20,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-192
 decision: [D-02, D-10, D-11]
 findings: [C01.1, C01.2, C01.4, C01.9]
 fulfils: []
