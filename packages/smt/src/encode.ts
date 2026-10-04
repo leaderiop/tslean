@@ -1,5 +1,5 @@
-import { programTypeTable } from "@ts-lean/tsir"
-import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TypeTable } from "@ts-lean/tsir"
+import { NO_LIBRARY_FACTS, functionFlows, programTypeTable } from "@ts-lean/tsir"
+import type { DeclFlows, FlowSite, ProgramFlowContext, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TypeTable } from "@ts-lean/tsir"
 import { localCopySymbol, localSymbol, recordCtorSymbol, recordSortSymbol, selectorSymbol } from "./names.ts"
 
 /** The SMT-LIB encoding of one TSIR function, bounded to depth `N`
@@ -377,7 +377,12 @@ class Encoder {
   private readonly havocFns = new Set<string>()
   private readonly records: ReadonlyMap<string, RecordDecl>
   private readonly types: TypeTable
+  private readonly tsir: TsirModule
   private readonly depth: number
+  /** Every flow site of the function body by its value node (T-FLOW-09), for the encoded-sort check in `expr`. */
+  private readonly sitesOf = new Map<TsirExpr, readonly FlowSite[]>()
+  /** `rule@path` of the sites already reported: one entry per site, whichever check finds it first. */
+  private readonly reportedSites = new Set<string>()
   private resultSort = ""
   private counter = 0
   /** Number inputs, and those already read (see `expr`, case "var"). */
@@ -389,6 +394,7 @@ class Encoder {
   constructor(tsir: TsirModule, depth: number) {
     this.records = recordDeclsOf(tsir)
     this.types = programTypeTable([tsir])
+    this.tsir = tsir
     this.depth = depth
   }
 
@@ -399,6 +405,7 @@ class Encoder {
     this.declarations.push(`(declare-const result ${this.resultSort === "" ? JS_NUM : this.resultSort})`)
     this.declarations.push("(declare-const bound-exceeded Bool)")
     this.assertions.push("(assert (not bound-exceeded))")
+    this.checkFlowSorts(fn)
     this.execBlock(fn.body, { g: "true", env })
 
     const requires: string[] = []
@@ -437,6 +444,51 @@ class Encoder {
 
   private sortOf(type: TsirType): string | undefined {
     return sortFor(type, this.records, this.types)
+  }
+
+  /** The module as a flow context (the same signatures and variant tags `programFlows` builds for a program). */
+  private flowContext(): ProgramFlowContext {
+    const signatures = new Map<string, readonly TsirType[]>()
+    for (const fn of this.tsir.functions) signatures.set(fn.id, fn.params.map((p) => p.type))
+    for (const constant of this.tsir.constants) {
+      const resolved = this.types.resolve(constant.type)
+      if (resolved.k === "type" && resolved.ty.k === "fn") signatures.set(constant.id, resolved.ty.params)
+    }
+    const tags = new Map<string, string>()
+    for (const decl of this.tsir.types) if (decl.k === "union") for (const variant of decl.variants) tags.set(variant.record, decl.tagField)
+    return { types: this.types, signature: (callee) => signatures.get(callee), variantTag: (record) => tags.get(record) }
+  }
+
+  /** Sort agreement at EVERY flow site of the body (T-FLOW-09, D-02): a value whose sort differs from the sort it
+   * lands at is unsupported, whatever the position (`let`, `assign`, `return`, a record slot, an array item, a
+   * logic or conditional operand, a call argument, a lambda result, a thrown value, a cast). A site with no sort
+   * on either side is outside the encoded subset and is reported where its value is used, not here. Library
+   * calls stay opaque (`NO_LIBRARY_FACTS`): their arguments are opaque sites, not `parameter` sites. */
+  private checkFlowSorts(fn: TsirFunction): void {
+    let flows: DeclFlows
+    try {
+      flows = functionFlows(fn, this.flowContext(), NO_LIBRARY_FACTS)
+    } catch (error) {
+      // An enumeration that cannot type the body: nothing is known about its flows, so no verdict (bound-exceeded).
+      this.reportUnsupported(`flow enumeration failed: ${error instanceof Error ? error.message : String(error)}`)
+      return
+    }
+    const byValue = new Map<TsirExpr, FlowSite[]>()
+    for (const site of flows.sites) {
+      byValue.set(site.value, [...(byValue.get(site.value) ?? []), site])
+      this.checkSiteSort(site, this.sortOf(site.value.type))
+    }
+    for (const [value, sites] of byValue) this.sitesOf.set(value, sites)
+  }
+
+  /** Report a site whose value sort (`from`: the type's sort, or the term's actual sort) differs from its target's. */
+  private checkSiteSort(site: FlowSite, from: string | undefined): void {
+    const to = this.sortOf(site.to)
+    if (from === undefined || from === "" || to === undefined || from === to) return
+    const key = `${site.rule}@${site.path}`
+    if (this.reportedSites.has(key)) return
+    this.reportedSites.add(key)
+    this.reportUnsupported(`flow ${site.rule} at ${site.path}: value sort ${from} differs from ${to}`)
   }
 
   private declareParam(id: string, type: TsirType): Val {
@@ -603,9 +655,6 @@ class Encoder {
           value = declared === undefined ? OPAQUE : { t: this.fresh({ local: statement.id }, declared), s: declared }
         } else {
           value = this.expr(statement.init, path)
-          if (declared !== undefined && value.s !== "" && value.s !== declared) {
-            this.reportUnsupported(`let ${statement.name}: initializer sort ${value.s} differs from ${declared}`)
-          }
           if (value.s !== "") value = { t: this.define({ local: statement.id }, value.t, value.s), s: value.s }
         }
         const env = new Map(path.env)
@@ -620,10 +669,6 @@ class Encoder {
           return none
         }
         const value = this.expr(statement.value, path)
-        const old = path.env.get(statement.target.local)
-        if (old !== undefined && old.s !== "" && value.s !== "" && old.s !== value.s) {
-          this.reportUnsupported(`assignment changes the sort of ${statement.target.local}`)
-        }
         const env = new Map(path.env)
         env.set(statement.target.local, value.s === "" ? OPAQUE : { t: this.define({ local: statement.target.local }, value.t, value.s), s: value.s })
         return { ...none, normal: { g: path.g, env } }
@@ -636,11 +681,10 @@ class Encoder {
           const value = this.expr(statement.value, path)
           if (value.s === "" || this.resultSort === "") {
             this.reportUnsupported("return of a value outside the encoded subset")
-          } else if (value.s !== this.resultSort) {
-            this.reportUnsupported(`return value sort ${value.s} differs from the result sort ${this.resultSort}`)
-          } else {
+          } else if (value.s === this.resultSort) {
             this.assertions.push(`(assert (=> ${path.g} (= result ${value.t})))`)
           }
+          // A different sort is a flow entry (the `result` site, checked on the encoded term in `expr`): no equation is built.
         }
         return ended
       }
@@ -995,6 +1039,13 @@ class Encoder {
    * a short-circuit or conditional operand narrows accordingly, so escapes
    * and model failures are recorded only where the operand is evaluated. */
   private expr(expr: TsirExpr, path: Path): Val {
+    const val = this.exprValue(expr, path)
+    // The encoded term's own sort at every site its value lands at (the type's sort was checked up front).
+    for (const site of this.sitesOf.get(expr) ?? []) this.checkSiteSort(site, val.s)
+    return val
+  }
+
+  private exprValue(expr: TsirExpr, path: Path): Val {
     switch (expr.k) {
       case "lit": {
         const lit = this.literal(expr.value)
@@ -1136,8 +1187,14 @@ class Encoder {
         const test = this.guard(this.truthy(this.expr(expr.test, path), "conditional test"))
         const then = this.expr(expr.then, { g: this.guard(and(path.g, test)), env: path.env })
         const otherwise = this.expr(expr.else, { g: this.guard(and(path.g, not(test))), env: path.env })
-        if (then.s === "" || otherwise.s === "" || then.s !== otherwise.s) {
-          this.reportUnsupported("conditional expression with branches of different or unencoded types")
+        if (then.s === "" || otherwise.s === "") {
+          this.reportUnsupported("conditional expression with an unencoded branch")
+          return OPAQUE
+        }
+        if (then.s !== otherwise.s) {
+          // The arms are `self` sites against the conditional's type: arms of one sort each, against a type with a sort,
+          // are flow entries. Only when that type has no sort is there no site to say it, and no single `ite` term.
+          if (this.sortOf(expr.type) === undefined) this.reportUnsupported("conditional expression with branches of different sorts and a type outside the encoded subset")
           return OPAQUE
         }
         return { t: `(ite ${test} ${then.t} ${otherwise.t})`, s: then.s }
@@ -1145,10 +1202,12 @@ class Encoder {
       case "assumeCast": {
         const arg = this.expr(expr.arg, path)
         const to = this.sortOf(expr.to)
-        if (arg.s === "" || to === undefined || arg.s !== to) {
-          this.reportUnsupported("type assertion between sorts the model does not relate")
+        if (arg.s === "" || to === undefined) {
+          this.reportUnsupported("type assertion outside the encoded subset")
           return OPAQUE
         }
+        // The operand against the cast's type and against its asserted type are `self` / `castTo` sites (flow entries).
+        if (arg.s !== to) return OPAQUE
         return arg
       }
       case "call":

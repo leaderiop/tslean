@@ -3,7 +3,7 @@ id: T-FLOW-09
 title: "The SMT encoder checks sort agreement at every flow site"
 phase: FLOW
 lane: smt
-status: claimed
+status: in-progress
 owner: claude-impl-flow09
 claimed_at: 2026-10-04T13:03Z
 size: M
@@ -13,6 +13,10 @@ human_gate: null
 touches:
   - "packages/smt/src/encode.ts"
   - "packages/smt/test/encode-flows.test.ts"
+  - "packages/smt/test/early-return.test.ts"
+  - "packages/smt/test/plan.test.ts"
+  - "packages/smt/test/replay-inputs.test.ts"
+  - "packages/smt/test/review-soundness.test.ts"
 kpis: []
 adrs: []
 evidence: []

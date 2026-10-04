@@ -5,8 +5,8 @@ import { solveQueries } from "../src/solve.ts"
 
 const NUM = { k: "num" } as TsirType
 
-/** Hand-authored TSIR (the encoder's inputs are structural; ExprMeta is
- * omitted, matching the encode.test.ts fixture style). */
+/** Hand-authored TSIR (the encoder's inputs are structural; `type` is kept
+ * because flow sites read it, `span` is omitted). */
 function numModule(
   fn: {
     readonly name: string
@@ -47,11 +47,12 @@ function numModule(
   } as unknown as TsirModule
 }
 
-const X = { k: "var", ref: "l:x" } as unknown as TsirExpr
-const RESULT = { k: "var", ref: "__result" } as unknown as TsirExpr
-const lit = (n: number) => ({ k: "lit", value: n }) as unknown as TsirExpr
+const BOOL = { k: "bool" } as TsirType
+const X = { k: "var", ref: "l:x", type: NUM } as unknown as TsirExpr
+const RESULT = { k: "var", ref: "__result", type: NUM } as unknown as TsirExpr
+const lit = (n: number) => ({ k: "lit", value: n, type: NUM }) as unknown as TsirExpr
 const numOp = (op: string, ...args: readonly TsirExpr[]) =>
-  ({ k: "num", op, args }) as unknown as TsirExpr
+  ({ k: "num", op, args, type: ["lt", "le", "gt", "ge", "eq", "ne"].includes(op) ? BOOL : NUM }) as unknown as TsirExpr
 const requiresXPositive = [numOp("gt", X, lit(0))]
 
 /** double(x) = x + x, requires x > 0, ensures result === x + x. */
@@ -155,7 +156,7 @@ describe("solveQueries", () => {
   it("reports bounded when no execution leaves the safe integers", async () => {
     const pick = numModule({
       name: "pick",
-      body: [{ k: "return", value: { k: "cond", test: numOp("eq", X, lit(0)), then: lit(1), else: lit(2) } }],
+      body: [{ k: "return", value: { k: "cond", test: numOp("eq", X, lit(0)), then: lit(1), else: lit(2), type: NUM } }],
     })
     const [noFail] = await solveQueries(pick, "pick", 2)
     expect(noFail).toMatchObject({ name: "no-fail", kind: "bounded", depth: 2 })

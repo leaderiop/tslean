@@ -23,7 +23,7 @@ const n = (value: number): TsirExpr =>
   (value < 0
     ? { k: "num", op: "neg", args: [{ k: "lit", value: -value, type: NUM, span: SP }], type: NUM, span: SP }
     : { k: "lit", value, type: NUM, span: SP }) as unknown as TsirExpr
-const op = (o: string, ...args: TsirExpr[]): TsirExpr => ({ k: "num", op: o, args, type: BOOL, span: SP }) as unknown as TsirExpr
+const op = (o: string, ...args: TsirExpr[]): TsirExpr => ({ k: "num", op: o, args, type: ["lt", "le", "gt", "ge", "eq", "ne"].includes(o) ? BOOL : NUM, span: SP }) as unknown as TsirExpr
 const or = (l: TsirExpr, r: TsirExpr): TsirExpr => ({ k: "logic", op: "or", l, r, type: BOOL, span: SP }) as unknown as TsirExpr
 const R = { k: "var", ref: "__result", type: NUM, span: SP } as unknown as TsirExpr
 const ret = (value: TsirExpr): TsirStmt => ({ k: "return", value }) as TsirStmt
