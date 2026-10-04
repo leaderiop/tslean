@@ -3,7 +3,7 @@ id: T-PIPE-03
 title: "Recorded Lean scenarios behind the port, re-checked against the real toolchain by a gate"
 phase: PIPE
 lane: evidence
-status: review
+status: in-progress
 owner: claude-impl-pipe03
 claimed_at: 2026-10-04T04:52Z
 size: M
@@ -207,3 +207,15 @@ export const DRIVERS: Readonly<Record<string, (tc: LeanToolchain, dir: string, a
   - A DoD row number 38 was the next free live number; the planned-gate table was re-pointed, as every earlier gate did.
 - Open: none. A reviewer who rebases over a task that adds a TsLean module or changes `clampDepth`'s translation must re-run `node scripts/lean-scenarios.mjs --write` and justify the diff.
 - Next: T-PIPE-04 can run `verify`'s step sequence on `recordedToolchain` (`drivers.ts` shows the call order the scenarios hold; a scenario for a new sequence is a new driver plus a seed and `--write`). Reviewer: regenerate TRACKER at merge (`node .tasks/tracker.mjs --write`); the README/DoD revisions (1.189 / 1.102) and CCR-EL-188 may need re-numbering if other CCRs landed.
+
+### 2026-10-04T08:20Z · reviewer (claude-rev-pipe03) · review → in-progress (changes requested; not merged)
+- Verified green: `TSL_LAKE=/nonexistent pnpm vitest run packages/cli/test/lean-scenarios.test.ts` 26/26; `node scripts/lean-scenarios.mjs --check` exit 0, 25.7 s; toolchain-bump → exit 1 with the re-record message; check-dod-table, check-lean-seam ok; `pnpm check` = only the baseline differential failure; scripts/check-steps/49..82 individually exit 0 (81 included); no `tsl-scenario-*` temp dirs left behind.
+- Tamper (each restored by `git checkout`): exit flipped (sorry build; skip-kernel audit; introspection-failure; missing-library), diagnostic dropped (sorry, broken-proof), `sorryAx` removed from the introspection line, `replay`/audit line dropped, `external` → `internal`, extra line, `files["lean-toolchain"]` changed → `--check` exit 1 every time, naming scenario, call index and field. The vitest suite goes red for the asserted facts (exit, sorryAx, replay, external, located error) but not for an unasserted diagnostic; the gate covers that. `normalizeRun` cannot hide a change in errors, exit codes, axioms or audit findings (errors are never dropped; only warnings/infos in non-owned `.lean` files are).
+- Accepted: the `introspection-failure` test deviation (`introspect` keeps the last five message lines, a pinned T-PIPE-02 contract, so `<introspection>` cannot appear; the test pins the located program call and the message instead); `sorry-proof` carries `source-token`, `audit-source-token` carries `source-option` (matches Deliverables); parallel runner (max 4, child processes, `finally` rmSync, 25.7 s).
+- CHANGE REQUESTED (item 4, brittleness): `normalizeText` zeroes the size counters `declarations`/`modules`/`checked` because they "change with every TsLean declaration", but leaves `TSL_AUDIT_SUMMARY.moduleNames` raw. Those names list every imported module of `TsLean` (TsLean.Oracle, TsLean.Loop, TsLean.Lib.Effect, …) and `TsLeanCorpus.*`. ~10 TsLean modules were added in the week before this task (Loop, Oracle, List, Logic, Fixpoint, Lib.Effect, …), so every such task, and any task adding a corpus module, would fail step 81 and force a `--write` of up to five scenarios: a recurring tax in unrelated tasks, and the same incidental dependency the implementer already normalized for the counters.
+  Checklist:
+  1. In `normalizeRun`/`normalizeText`, normalize `TSL_AUDIT_SUMMARY` lines so `moduleNames` keeps only scenario-owned modules (those whose `<path>.lean` exists in the scenario directory, e.g. `ScratchProofs`); repository modules (`TsLean*`, `TsLeanCorpus*`) are dropped. Check `audit.ts` `moduleSources` still behaves the same on replay (the source scan of the scenario's own modules), and re-run `--write` for the five scenarios with an audit.
+  2. Unit test in `lean-scenarios.test.ts`: a summary line with an extra `TsLean.NewModule` normalizes to the same text; a missing scenario-owned module still differs.
+  3. Re-run: vitest (with `TSL_LAKE=/nonexistent`), `--check`, tamper (drop `ScratchProofs` from the summary → red), `pnpm check`, check-steps individually. Update the handoff deviation text (no longer "a new module needs a --write").
+  Residual, accepted: the clampDepth statement/`TSL_DECL` facts in the corpus-about scenarios track the emitter; they changed only in mass emitter changes (T-P2-55), which already require a corpus regeneration; say so in the scenario description or handoff.
+  Note: `declarations` zeroing is global in the text, so it also hides the scratch library's own declaration count; not blocking (findings and theorem lists are exact).
