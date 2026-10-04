@@ -3,7 +3,7 @@ id: T-RUN-02
 title: "smt's ReplayTarget port: smt no longer depends on drt, and the confirmation rules live on the port"
 phase: RUN
 lane: smt
-status: in-progress
+status: review
 owner: impl-RUN02
 claimed_at: 2026-10-04T22:20Z
 size: M
@@ -210,3 +210,49 @@ export function openReplayTarget(options: { readonly timeoutMs: number }): Repla
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T01:00Z · impl-RUN02 · claimed → review
+- Did:
+  - **Port.** `packages/smt/src/replay-target.ts` (new): `ReplayRequest`, `TsReplay`, `LeanReplay`, `ReplayRun`, `ReplayTarget`; `index.ts` exports them (`export type *`).
+  - **Rules.** `reify.ts`: `replayCounterexample(..., { target, refine?, timeoutMs? })` with `target` required; `replayOnce` awaits `target.replay` and applies the rules (`threw` confirms; `returned` judged as before; `outside` -> unconfirmed, status `outside`, reason `outside the model: <reason>`; `failed` -> unconfirmed, status `error`, reason `replay failed: <reason>`). The drt import, `REPLAY_TIMEOUT_MS` and the `timeout` status are gone; `ReplayEvidence.replay.status` is `ok | thrown | outside | error`.
+  - **Dependency.** `@ts-lean/drt` removed from `packages/smt/package.json`; `pnpm install --offline` refreshed `pnpm-lock.yaml`.
+  - **Test adapters.** `packages/smt/test/support/{scripted-target,in-process-target}.ts`. In-process: fresh copy of the module per replay (query-string cache-buster), live returned object, `RangeError` "Maximum call stack size exceeded" -> `outside`, load failure -> `failed` ("cannot load module ..."), Lean side `skipped: "in-process target"`. Scripted: rows `(fn, args) -> TsReplay` (a row may be a function of the request and its index), records every request, throws on an unscripted request.
+  - **smt tests.** `replay-rules.test.ts` (new, 24 rows through the scripted target); `reify`, `replay-inputs`, `early-return`, `precision`, `names` and `fraction-order` (deviation 1) pass `{ target: inProcessTarget() }`; `reify.test.ts` gained the stack -> outside row and a fresh-module-state row. No smt test spawns a worker.
+  - **Production adapter.** `packages/cli/src/replay-target.ts`: `tsReplayOf` (the exhaustive `TsOutcome -> TsReplay` switch with a `never` check), `erasedReason`, `openReplayTarget({ timeoutMs })`: one `openTsRunner` per module path (per-call isolation), reused, all closed by `close()`; a replay after `close()` is `failed` and starts no worker; Lean side `skipped: "lean replay lands in T-RUN-03"`.
+  - **analyze.** `runAnalyze(args, openTarget = production)` opens one target after extraction, passes it to the module loop and the bench, and closes it in `finally`; the real call budget is the constant `REPLAY_CALL_TIMEOUT_MS = 5000` (same value the replay used before). The second parameter is a test seam (deviation 3).
+  - **cli tests.** `replay-target.test.ts` (new, 12 tests: a `satisfies Record<TsOutcome["k"], ...>` table of 16 mapping rows, plus live rows for throw/stack/instance/hang/missing module/state isolation/two modules/close in flight/close then replay); `analyze.test.ts` gained "opens ONE replay target per run" and an `outside` row for `replayedVerdict`, and its `timeout`-status row became an `error`-status row; `smt-differential.test.ts` passes the production adapter (opened in the module scope, closed in `afterAll`). `vitest.config.ts`: `replay-target.test.ts` added to SPAWNING_TESTS (rule (d)).
+  - **Spec.** `spec/components/010-smt-analyzer.md` rev 1.5 (§7: the port; the confirmation rules for `threw`, `returned`, `outside`, `failed`; unconfirmed reasons) and `spec/README.md` rev 1.198, CCR-EL-197 (reserved in the claim commit).
+- Acceptance:
+  - `rg -n '@ts-lean/drt' packages/smt` exit 1 (no match); `node -e 'process.exit(require("./packages/smt/package.json").dependencies["@ts-lean/drt"] ? 1 : 0)'` exit 0
+  - `rg -n "worker_threads|@ts-lean/drt|drt/src" packages/smt/test` exit 1 (no match); `pnpm vitest run packages/smt` exit 0, 15 files, 195 passed
+  - wall time of `pnpm vitest run packages/smt` (see Deviation 2): before 7.4 s (168 tests, 20.5 s user CPU, load ~10); after 7.7 s at the same load for 189 tests, and 15.5-20.6 s wall at load 31 for 195 tests (22.6 s user CPU). Not a measurable speedup: the baseline smt suite replays about 20 times in 7 s (the old 179 s figure in the T-RUN-01 handoff included `translate/test/oracle.test.ts`). The gain is structural (no worker, no drt import, rules testable without processes).
+  - `pnpm vitest run packages/smt/test/replay-rules.test.ts packages/cli/test/replay-target.test.ts` exit 0, 2 files, 37 passed (24 + 13 at the time; final run of the pair: 12 cli + 24 smt)
+  - `pnpm vitest run packages/cli/test/analyze-bigint.test.ts packages/cli/test/smt-differential.test.ts packages/cli/test/analyze.test.ts packages/cli/test/replay-target.test.ts tests/vitest-projects.test.ts` exit 0, 5 files, 145 passed (before the later test additions; the final `pnpm check` ran everything)
+  - `pnpm ts-lean analyze --bench --out .tmp/a1.json` exit 0; `cmp .tmp/a0.json .tmp/a1.json` identical (baseline `a0.json` taken on the claim tree before any edit); the bench confirms 4 of 4 seeded bugs through the production adapter
+  - `node spec/scripts/check-registries.mjs` exit 0, `check-links.mjs` exit 0, `check-ccr.mjs` exit 0
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (280 tasks); `node .tasks/tracker.mjs`: validation clean, exit 1 only for "TRACKER.md is stale" (status moved to review; TRACKER is regenerated on main)
+  - `pnpm check` (the diff touches `vitest.config.ts`) exit 0, "run-check: all steps passed", exactly 3 KNOWN-FAILURE lines (`evaluate-decision.differential`, three tests); load average 21-32 during the run
+- Tree: code commit 98ce7e81 (base claim commit 1c3360d4 on main 22bc45b8); this handoff and the status flip are in the next commit.
+- Baseline-only: yes (the 3 known failures are the only ones); the reviewer still owes the one rebased full run.
+- Probes: 28 mutants run with the new tests as killers, 26 killed, 2 survivors argued equivalent.
+  - reify.ts: failed-reason prefix, outside confirms, outside status, outside reason, threw disabled, `resolve(modulePath)` dropped, failed confirms, args dropped, refine budget 0: all killed. Two survived at first (outside/failed returning `kind: "confirmed"` while keeping verdict `unconfirmed`: only the fraction-decoding loop observes `kind`); killed after adding the "fraction decodings continue past an attempt that does not confirm" rows.
+  - cli adapter: stack -> threw, erased threshold `> 1`, erased ignored, timeout -> outside, runner -> threw, closed guard dropped, `closed = true` dropped, `per-module` isolation, `runner.close()` loop dropped (survived until the close-in-flight test asserted the reason "the runner was closed"), thrown value text, timeout option: all killed.
+  - analyze: `target.close()` removed in `finally`: killed by the ONE-target test.
+  - in-process target: stack mapping dropped, cache-buster dropped: killed.
+  - Survivors (equivalent): (1) reusing one runner per module path versus a fresh runner per call (per-call isolation recycles the worker after every call, so the cache is not observable through the port); (2) `const target = openTarget(); void 0` (a no-op mutant of mine).
+- Regenerated artifacts: unchanged. The diff touches no drt, translate, front, tsir or Lean source, no generator input, so DRT pr/nightly, the census and the corpus digest cannot change; they were not re-run (the full `pnpm check` includes the staleness gates and passed).
+- Flakes: none.
+- Evidence: `.tmp/a0.json`, `.tmp/a1.json`, `.tmp/check.log` (not committed); commit 98ce7e81.
+- Deviations:
+  1. `packages/smt/test/fraction-order.test.ts` also calls `replayCounterexample`; it needed the same one-line change and was added to `touches`, with `spec/README.md` (the CCR row) and `vitest.config.ts` (SPAWNING_TESTS).
+  2. The "smt wall time has dropped" criterion is not met as a measurement (see Acceptance). The baseline suite was already 7 s; I report the numbers, not a claimed gain.
+  3. `runAnalyze` gained an optional second parameter `openTarget` (default: the production adapter). The task asked for "opens one target per run"; the seam is what lets a test prove "one target, module loop and bench, closed" without a process-level mock.
+  4. `openReplayTarget` takes `{ timeoutMs }` only (the Interface section), not `{ functions, timeoutMs}` (the Deliverables line). `functions` belongs to D-06's probe-based adapter in T-RUN-03.
+  5. `threw` maps to `threw` even when the call left erased facts on its arguments (D-06's mapping lists erased facts only under `returned`; a throw confirms by the spec rule). Erased facts on a `returned` run (result or `$arg<i>`) are `outside`.
+  6. A runner `timeout` is no longer a distinct evidence status: `TsReplay` has one `failed` kind, so the row reads `replay failed: timed out after 5000 ms` with status `error` (it read `replay timed out - cannot confirm`, status `timeout`). No corpus or bench row reaches it; `analyze.test.ts` was adjusted. A runner failure keeps its exact text (`replay failed: <runner message>`).
+  7. The real-call budget is now a named constant in `analyze.ts` (5000 ms, the old `REPLAY_TIMEOUT_MS`), not smt's.
+- Open (needs filing by the coordinator, PROTOCOL 6.5):
+  - (a) D-06 policy question carried from T-RUN-01, still open and now visible on the port: a fault that belongs to no call (an unhandled rejection or timer throw after a call returned) is reported as `runner: died` on the next head call, so the port sees `failed` (unconfirmed, never REFUTED). Needs a D-06 amendment before a code change.
+  - (b) The `smt-analyze/2` report has no field for the new `outside` evidence status beyond the row reason; T-RUN-03 / CLAIM own the report format.
+  - (c) The pitfall "in-process target shares module state" is handled by a cache-buster, which leaks one module record per replay in a test process (bounded by the test count); not worth a task.
+- Next: T-RUN-03 replaces `LEAN_NOT_YET` in `packages/cli/src/replay-target.ts` and turns `openReplayTarget` into the probe-based adapter; `ReplayRun.lean` and `request` are already on the port and ignored by `reify.ts`. TRACKER needs regenerating on main (status review).
