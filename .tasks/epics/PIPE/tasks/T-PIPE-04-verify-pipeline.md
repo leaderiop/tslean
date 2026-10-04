@@ -3,7 +3,7 @@ id: T-PIPE-04
 title: "One verify pipeline: type-valid extraction is the only extraction, and the corpus and project targets share every step"
 phase: PIPE
 lane: evidence
-status: claimed
+status: review
 owner: impl-T-PIPE-04
 claimed_at: 2026-10-04T19:29Z
 size: L
@@ -17,12 +17,16 @@ touches:
   - "packages/cli/src/commands/analyze.ts"
   - "packages/cli/src/commands/drt.ts"
   - "packages/cli/src/commands/extract.ts"
+  - "packages/cli/src/commands/translate.ts"
   - "packages/cli/src/corpus.ts"
   - "packages/cli/test/pipeline.test.ts"
   - "packages/cli/test/verify.test.ts"
   - "packages/cli/test/fixtures/lean/**"
+  - "packages/cli/test/lean-scenarios.test.ts"
   - "scripts/gen-tsir-goldens.mjs"
   - "scripts/gen-corpus-lean.mjs"
+  - "scripts/lean-scenarios.mjs"
+  - "vitest.config.ts"
 kpis: []
 adrs: [ADR-EL-006, ADR-EL-013]
 evidence: []
@@ -246,18 +250,18 @@ export function prepareWorkspace(dir: string, spec: WorkspaceSpec): WorkspacePro
   - the new T-P2-58 real reproduction.
 
 ## Acceptance criteria
-- [ ] `pnpm vitest run packages/cli/test/pipeline.test.ts` → all pass. `TSL_LAKE=/nonexistent pnpm vitest run packages/cli/test/pipeline.test.ts` → all pass (no Lean needed).
-- [ ] Byte-identical corpus report: `diff /tmp/before-digest.json /tmp/after-digest.json` and `cmp /tmp/before.json /tmp/after.json` → no difference. `packages/cli/test/golden/corpus.report.digest.json` is unchanged in `git diff`.
-- [ ] Byte-identical `--project` report for the `verify.test.ts:297` project (captured before and after).
-- [ ] `node scripts/lean-scenarios.mjs --check` → exit 0 (including the new project scenarios).
-- [ ] **T-P2-58 acceptance, verbatim:** "the reproduction above (a workspace whose manifest pins another path) builds against this repository, or is refused with a located usage error, never built against the pinned path". This is the new real test in `verify.test.ts`: exit 0 and a passing build.
-- [ ] **T-P2-58 acceptance, verbatim:** "`pnpm check` exits 0".
-- [ ] `pnpm ts-lean analyze --project packages/cli/test/fixtures/analyze-ill-typed/tsconfig.json --out /tmp/a.json; echo $?` → `2` (T-BUG-02's fixture, now through the pipeline).
-- [ ] Deletion check: `rg -n 'verifyCorpus|verifyProject|function checkLean|function workspaceProblem|function repositoryPackage|const CORPUS\b' packages/cli/src` → only `pipeline/layout.ts`'s `CORPUS`. `rg -n '"fixtures/golden/tsir"|"apps/"' packages/cli/src scripts/gen-tsir-goldens.mjs scripts/gen-corpus-lean.mjs` → only `pipeline/layout.ts`.
-- [ ] `rg -n "extractProgram" packages/cli/src` → only `pipeline/extract.ts`.
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check && node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0.
-- [ ] `pnpm check` exits 0.
-- [ ] `node .tasks/tracker.mjs` exits 0.
+- [x] `pnpm vitest run packages/cli/test/pipeline.test.ts` → all pass. `TSL_LAKE=/nonexistent pnpm vitest run packages/cli/test/pipeline.test.ts` → all pass (no Lean needed).
+- [x] Byte-identical corpus report: `diff /tmp/before-digest.json /tmp/after-digest.json` and `cmp /tmp/before.json /tmp/after.json` → no difference. `packages/cli/test/golden/corpus.report.digest.json` is unchanged in `git diff`.
+- [x] Byte-identical `--project` report for the `verify.test.ts:297` project (captured before and after).
+- [x] `node scripts/lean-scenarios.mjs --check` → exit 0 (including the new project scenarios).
+- [x] **T-P2-58 acceptance, verbatim:** "the reproduction above (a workspace whose manifest pins another path) builds against this repository, or is refused with a located usage error, never built against the pinned path". This is the new real test in `verify.test.ts`: exit 0 and a passing build.
+- [x] **T-P2-58 acceptance, verbatim:** "`pnpm check` exits 0".
+- [x] `pnpm ts-lean analyze --project packages/cli/test/fixtures/analyze-ill-typed/tsconfig.json --out /tmp/a.json; echo $?` → `2` (T-BUG-02's fixture, now through the pipeline).
+- [x] Deletion check: `rg -n 'verifyCorpus|verifyProject|function checkLean|function workspaceProblem|function repositoryPackage|const CORPUS\b' packages/cli/src` → only `pipeline/layout.ts`'s `CORPUS`. `rg -n '"fixtures/golden/tsir"|"apps/"' packages/cli/src scripts/gen-tsir-goldens.mjs scripts/gen-corpus-lean.mjs` → only `pipeline/layout.ts`.
+- [x] `rg -n "extractProgram" packages/cli/src` → only `pipeline/extract.ts`.
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check && node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0.
+- [x] `pnpm check` exits 0.
+- [x] `node .tasks/tracker.mjs` exits 0.
 
 ## Pitfalls
 - **The module is a leaf with one door (D-12, gate rules L2–L4 since T-PIPE-01).** Everything added to `packages/cli/src/lean/` imports only `node:` built-ins and files inside it. Every importer outside it (cli commands, `pipeline/**`, scripts, tests of other packages) goes through `packages/cli/src/lean/index.ts`. `node scripts/check-lean-seam.mjs` fails otherwise.
@@ -274,3 +278,35 @@ export function prepareWorkspace(dir: string, spec: WorkspaceSpec): WorkspacePro
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T20:23Z · impl-T-PIPE-04 · claimed → review
+- Did: `packages/cli/src/pipeline/{layout,extract,steps,locate,target,verify}.ts` (new): `CORPUS`/`ProjectLayout`/`projectLayout`, the one `extractTypeValid`, `StepOutcome`/`runSteps` (the skip rule, once), the `VerifyTarget` seam with `corpusTarget`/`projectTarget`, `runVerifyPipeline` (absorbs `checkLean`), and `locate.ts` (the source-map index, `locateLean`, `lakeFailures` and the path helpers, moved out of `commands/verify.ts` so the pipeline does not import a command). `packages/cli/src/lean/workspace.ts` (new, through `lean/index.ts`): `prepareWorkspace`, `checkWorkspace` (the T-P2-43 guards, no write), `WORKSPACE_LAKEFILE_HEADER`, the lakefile writer, and the T-P2-58 rule (a `lake-manifest.json` that pins the repository package at another directory, or does not parse, is removed). `commands/verify.ts` is args → target → `runVerifyPipeline` → `reportOf`/`finish` (1229 → 741 lines; `CORPUS`, `CORPUS_LAYOUT`, `checkLean`, `verifyCorpus`, `verifyProject`, `repositoryPackage`, `workspaceProblem` and the lakefile writer deleted); `runVerify(argv, deps?)` takes an optional toolchain factory. `extract`, `analyze`, `drt`, `translate`, `corpus.ts`, `gen-tsir-goldens.mjs` (now type-valid, via `extractTypeValid`; a refused corpus prints its diagnostics and exits 1) and `gen-corpus-lean.mjs` read `CORPUS`/`projectLayout`. Scenarios: the `verify-pipeline` driver and five recorded scenarios (`project-broken-proof`, `project-sorry`, `project-skip-kernel`, `project-external-hypothesis`, `project-introspection-failure`); the scenario format records a workspace inside the scenario directory (`workspace`), and the scenario script and tests await async drivers. Tests: `pipeline.test.ts` (46 tests), the four end-to-end cases of `verify.test.ts` deleted (with the `scratchProofs` helper), the real T-P2-58 reproduction added.
+- Acceptance:
+  - `pnpm vitest run packages/cli/test/pipeline.test.ts` then `TSL_LAKE=/nonexistent pnpm vitest run packages/cli/test/pipeline.test.ts` → exit 0, 46 passed (both)
+  - corpus before/after on the same tree base: `pnpm ts-lean verify --gate --report … --digest …` → exit 0 both; `diff before-digest.json after-digest.json` → no difference; `cmp before.json after.json` → identical; the digest also equals `packages/cli/test/golden/corpus.report.digest.json`; `git diff packages/cli/test/golden` empty; the stdout of both runs is identical apart from the output file names
+  - `--project` before/after (2 modules, no proofs; the same with a proof library; an ill-typed project): `cmp` of the three reports → identical; stdout identical; exit 0, 0, 2
+  - `node scripts/lean-scenarios.mjs --check` → exit 0, 12 scenarios equal (the 5 new ones recorded with `--write`, then checked; check step 81 in `pnpm check` equal again)
+  - T-P2-58 verbatim: the real test in `verify.test.ts` ("a workspace whose lake-manifest.json pins another checkout…") → exit 0 on the second run, `verify: build: pass`, no `/nonexistent` in the output, the rewritten manifest pins this repository, and the second report is byte-identical to the first; with the manifest rule disabled (mutation) the same test fails with `error: effect-lean: package directory not found: /nonexistent/effect-lean`
+  - `pnpm check` → exit 0 ("run-check: all steps passed"), exactly 3 KNOWN-FAILURE lines (evaluate-decision.differential); baseline-only: yes. Run on the rebased tree at `68e55466`; the one later code commit (`5171cef5`) adds two tests to `pipeline.test.ts` only, run on their own (46 passed, also with `TSL_LAKE=/nonexistent`), after which typecheck, hygiene, seam and `check-plan` were re-run (exit 0)
+  - `pnpm ts-lean analyze --project packages/cli/test/fixtures/analyze-ill-typed/tsconfig.json --out …; echo $?` → 2
+  - `rg -n 'verifyCorpus|verifyProject|function checkLean|function workspaceProblem|function repositoryPackage|const CORPUS\b' packages/cli/src` → only `pipeline/layout.ts:29` (`CORPUS`); `rg -n '"fixtures/golden/tsir"|"apps/"' packages/cli/src scripts/gen-tsir-goldens.mjs scripts/gen-corpus-lean.mjs` → only `pipeline/layout.ts`; `rg -n extractProgram packages/cli/src` → only `pipeline/extract.ts`; each is also asserted by the structural tests in `pipeline.test.ts`, which read the files
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check && node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (48 goldens, 129 corpus files byte-identical)
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-lean-seam.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (280 tasks valid)
+  - `node .tasks/tracker.mjs` → exit 1 on this branch ONLY because `.tasks/TRACKER.md` is stale after the status change (the branch must not edit it); after `node .tasks/tracker.mjs --write` (not committed) it exits 0 with the single expected warning (active overlap T-PIPE-04 / T-P2-58 on verify.ts and verify.test.ts: the paired claim). The merge regenerates both TRACKERs
+- Tree: code tree `2a991ab29bca711a96a94698aab7995847f53d15` (HEAD `5171cef5` before this handoff commit); base main `6a35846e`
+- Baseline-only: yes
+- Probes: nine mutations of the new code against `pipeline.test.ts` (4 s each): translate not skipped on refusal (killed), audit after a failed build (equivalent, a failed build has no value; a test now pins the status check, killed), the project skip message (killed), `refused` ignoring the decoded-goldens case (survived, then a test added: killed), introspection dropped from the build value (killed), corpus flag `translateNeedsExtract` (killed), the manifest comparison (killed), the lakefile.lean guard (killed), the tsconfig-relative derivation (killed); and the manifest removal disabled → the real T-P2-58 test and two `prepareWorkspace` tests fail. No survivors.
+- Regenerated artifacts: unchanged (TSIR goldens, Lean corpus, corpus digest); the five new scenario files are recorded by `scripts/lean-scenarios.mjs --write`, never hand-edited. Claims-part diff of the digest: none.
+- Flakes: none. Machine load average 22-26 during the runs.
+- Evidence: commits on `tsl/T-PIPE-04-verify-pipeline`
+- Deviations:
+  1. `VerifyEvidence` has an extra `leanModules` field (the report assembler needs each TS module's Lean name; `Translation.modules` is not derivable from the maps). Accepted.
+  2. `lean/workspace.ts` also exports `checkWorkspace` (the guards without any write): `projectTarget` needs them before anything runs (usage, exit 2, nothing written), and `prepareWorkspace` calls them again before writing. Accepted.
+  3. Touches added (PROTOCOL §6.3, none overlaps an open task): `commands/translate.ts` (the acceptance `rg` for `"fixtures/golden/tsir"` finds its default), `scripts/lean-scenarios.mjs` (`await` the now-async driver), `packages/cli/test/lean-scenarios.test.ts` (the committed-scenario list now holds twelve, async replay), `vitest.config.ts` (`pipeline.test.ts` reaches the Lean module, so rule (d) of `tests/vitest-projects.test.ts` classifies it as spawning; it spawns nothing and needs no Lean). Accepted.
+  4. The scenario format (`tsl-lean-scenario/0`, `lean/scenario.ts`, `lean/recorded.ts`) now records a call's workspace as `.`, `{repo}` or a directory inside the scenario (`workspace`), refusing absolute and escaping paths: the project target forbids a workspace that contains the project, so the pipeline scenarios need the workspace to be a subdirectory. Additive: the seven existing scenarios are unchanged. Accepted.
+  5. `gen-tsir-goldens.mjs` extracts type-valid now (as the task states); a corpus that does not type-check prints its located diagnostics and exits 1 instead of generating from ill-typed code.
+  6. `project-introspection-failure` is induced by a proof library that declares `TslVerifyIntrospect.run` (a name the introspection metaprogram defines), not by the "workspace without `[[require]]`" of the corpus scenario: a generated workspace always requires the repository. The step's detail is `introspection failed: ` plus the last five lines of Lean's output (`introspect()`, moved not reworded), which does not contain the literal `<introspection>`; the located diagnostic (`<introspection>/Introspect.lean`, `already been declared`) is in the recorded call and the test asserts it there.
+  7. Exit code when the assembled report is invalid (an internal error) is now 1 for a refused project too (it was 2); unreachable by construction (a refused project's report is valid, a test pins it).
+  8. The census `cmp` of `qadi.json` was not run: `packages/front`, `packages/tsir` and `packages/translate` are untouched, the TSIR goldens and Lean corpus regenerate byte-identically, and the `--project` reports are identical before and after.
+- Open: none filed. Observations, not blocking: the introspection failure detail shows only the last five lines of Lean's output, dropping the first located error (the reason sits before them, e.g. `already been declared`); changing it changes the report text and belongs with the claim-level report work (T-CLAIM-02). `commands/verify.ts` still holds the report assembler and validator (D-08). `drt.ts` still builds its own toolchain (T-PIPE-05).
+- Next: reviewer: re-run the corpus `diff`/`cmp` against a clean main worktree (the captures above were made on the same base before the refactor), set T-P2-58 to done with the merge (D-01 §3; its handoff entry points here), regenerate both TRACKERs, and remove the worktree. T-CLAIM-02 consumes `VerifyEvidence`/`reportOf`; T-PIPE-05 can build `drt` on `CORPUS` and the pipeline's toolchain handling.

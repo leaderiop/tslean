@@ -3,7 +3,7 @@ id: T-P2-58
 title: "`verify --project` reuses a workspace whose `lake-manifest.json` pins another checkout of this repository: the build fails, or runs against another `TsLean`"
 phase: P2
 lane: evidence
-status: claimed
+status: review
 owner: impl-T-PIPE-04
 claimed_at: 2026-10-04T19:29Z
 size: S
@@ -47,9 +47,24 @@ Loud here because the old checkout was deleted. If it still existed, the Lean tr
 
 ## Acceptance criteria
 
-- [ ] the reproduction above (a workspace whose manifest pins another path) builds against this repository, or is refused with a located usage error, never built against the pinned path
-- [ ] `pnpm check` exits 0
+- [x] the reproduction above (a workspace whose manifest pins another path) builds against this repository, or is refused with a located usage error, never built against the pinned path
+- [x] `pnpm check` exits 0
 
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-10-04T20:23Z · impl-T-PIPE-04 · claimed → review
+- Did: delivered by T-PIPE-04 (`.tasks/epics/PIPE/tasks/T-PIPE-04-verify-pipeline.md`, `fulfils: [T-P2-58]`, paired claim and merge, D-01 §3): `prepareWorkspace` (`packages/cli/src/lean/workspace.ts`) removes a `lake-manifest.json` that pins the repository package at a directory other than this repository (resolved against the workspace, symlink spellings equal) or does not parse, before the lakefile is written; Lake regenerates it. A foreign workspace (a `lakefile.lean`, another `lakefile.toml` or `lean-toolchain`) is still refused with a usage error, never modified. The deliverable's separate-repository-path test is the real reproduction in `packages/cli/test/verify.test.ts` ("a workspace whose lake-manifest.json pins another checkout…"), which rewrites the manifest's repository `dir` to `/nonexistent/effect-lean` and runs again.
+- Acceptance:
+  - the reproduction (manifest pinning another path) → `verify --project` exit 0, `verify: build: pass`, built against this repository (the rewritten manifest pins it); with the rule disabled the test fails with `package directory not found: /nonexistent/effect-lean`
+  - `pnpm check` → exit 0 (T-PIPE-04's handoff has the run and the 3 KNOWN-FAILURE lines)
+- Tree: see T-PIPE-04's entry
+- Baseline-only: yes
+- Probes: see T-PIPE-04's entry (manifest rule disabled: the real test and two `prepareWorkspace` tests fail)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: branch `tsl/T-PIPE-04-verify-pipeline`
+- Deviations: none (the deliverable `touches` of this task, `verify.ts` and `verify.test.ts`, are covered by T-PIPE-04's; the rule lives in `lean/workspace.ts` as D-07 Decision 5 says)
+- Open: none
+- Next: set `done` in the T-PIPE-04 merge commit
