@@ -38,6 +38,7 @@ Consumers read outcomes instead of re-parsing Lean or deep-importing translator 
 | [T-OUT-01](tasks/T-OUT-01-translate-outcomes.md) | L | | `translate()`, outcomes, assembly in the translator, `DeclarationScope`, every test through `translate()` or `translate-one.ts`; corpus byte-identical |
 | [T-OUT-02](tasks/T-OUT-02-consumers-read-outcomes.md) | M | | Source maps from outcomes; cli, drt, verify, scripts and census on `translate()`; exports pruned to D-05's interface; deep-import gate (check step 84); spec 004 and ARCHITECTURE §2 |
 | [T-OUT-03](tasks/T-OUT-03-backward-mode.md) | L | | Backward mode (result and post-state on both channels, caller write-back, `TsLean.Backward.settle`/`lift`); `backward.ts` deleted; TSL-E501 narrowed |
+| [T-OUT-04](tasks/T-OUT-04-spec-008-linking-producers.md) | S | | Spec 008 prose names the real TSL-E507/E511 producers (`program.ts` `link`, `translate()`), not the deleted `programFacts` (found by T-REF-EXIT) |
 | [T-OUT-EXIT](tasks/T-OUT-EXIT-out-exit.md) | S | | Exit gate over REF+NAME+OUT, residuals gone, DRT post-state gap owned (T-RUN-06), glossary |
 
 ```mermaid

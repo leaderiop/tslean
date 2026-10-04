@@ -3,7 +3,7 @@ id: T-REF-EXIT
 title: "Close REF: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: REF
 lane: process
-status: claimed
+status: review
 owner: claude-impl-refexit
 claimed_at: 2026-10-04T05:21Z
 size: S
@@ -109,3 +109,10 @@ D-01 §6 (epic exits) and D-01 V5: an epic is closed only when the evidence that
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T08:20Z · claude-impl-refexit · claimed → review
+- Did: measured the REF half of D-05's Verification on a worktree of main (`f577afca`); wrote `.tasks/reports/REF-exit.md` (gate table, deletion check, test replacement, findings closure, T-P2-34 record, residuals); appended the glossary rows Linking, Program index / reference graph, Single emission; regenerated `.tasks/TRACKER.md`.
+- Acceptance: corpus `gen-corpus-lean.mjs --check` → 129 files byte-identical, exit 0; `check-determinism.mjs --lean` → 129 files byte-identical; `lake build TsLeanCorpus` → exit 0 (69 jobs); `program.test.ts` + 3 guard files → 4 files, 60 passed; guards alone → 3 files, 26 passed; `-t "one emission per declaration"` → 2 passed; deletion-check rg → as expected (program.ts:162 only for the walk check); `expect(` 891 (74c640d0) → 953; guard files untouched since 74c640d0; `rg -n "Program index|Linking|Single emission" .plan/GLOSSARY.md` → 3 matches; T-P2-34 `status: done`; `rg -c "^\| " .tasks/reports/REF-exit.md` → 38; `node .tasks/tracker.mjs` → exit 0; `pnpm check` → exit 1 only from baseline `evaluate-decision.differential` (3 tests); check-steps 49..82 individually all OK.
+- Findings: (1) C02.2 was green before REF (T-P2-55 fixed it), so its test is a guard, not red to green; the REF README row 6 overstates it. (2) Verified the `@deprecated transitional` views all have an owner in T-OUT-01 or T-OUT-02 text (table in the report). `oracleFiles`/`renderModuleOracle` notes say T-OUT-02 while T-OUT-01 deletes `oracleFiles`; either removes them. (3) Spec 008 prose (`:324-326`, `:359`) still names `programFacts` as the TSL-E507/E511 producer and no task owned rewording it: filed **T-OUT-04** (OUT epic, `depends_on: [T-OUT-01]`, CCR reserved at its claim) and added it to `T-OUT-EXIT.depends_on` and the OUT README table (the tracker rejects an unreferenced epic task; REF-EXIT must not wait on OUT). (4) T-OUT-01 should check `rg -n "indexOfFacts|closed:" packages/translate/src` (not named in its text).
+- Deviations: touched files beyond `touches` (report, glossary): `.tasks/TRACKER.md` (regenerated, per Instruction 6), `.tasks/epics/OUT/tasks/T-OUT-04-spec-008-linking-producers.md` (new), `.tasks/epics/OUT/tasks/T-OUT-EXIT-out-exit.md` (front-matter `depends_on` only), `.tasks/epics/OUT/README.md` (one table row). No CCR (no spec change). The findings-coverage row for C02.5 and C10.3 stays `open` by design.
+- Open: C02.5 and C10.3 close with T-OUT-01. Next: reviewer re-runs the section 1 commands; T-NAME-01 may be claimed (no translator commit landed after T-REF-01).

@@ -9,7 +9,7 @@
 | [TRK](epics/TRK/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 10 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 12 | 3 % |
-| [REF](epics/REF/README.md) | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 2 | 89 % |
+| [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 2 | 89 % |
 | [BLT](epics/BLT/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 10 | 27 % |
 | [VAL](epics/VAL/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 7 | 15 % |
 | [NAME](epics/NAME/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
@@ -17,11 +17,11 @@
 | [PIPE](epics/PIPE/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 7 | 44 % |
 | [CLAIM](epics/CLAIM/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 % |
 | [CHK](epics/CHK/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 10 | 9 % |
-| [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 % |
+| [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 0 % |
 | [SRC](epics/SRC/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 5 | 25 % |
-| **all** | 57 | 6 | 0 | 0 | 0 | 0 | 18 | 0 | 81 | 18 % |
+| **all** | 58 | 5 | 0 | 0 | 0 | 1 | 18 | 0 | 82 | 18 % |
 
-Sizes: S = 30, M = 32, L = 19 · remaining effort ≈ 113.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 31, M = 32, L = 19 · remaining effort ≈ 114 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -77,7 +77,7 @@ _None._
 | C01.9 | Suspected, not yet reproduced: `structuralFlows` checks assignment only to a whole local,… | T-FLOW-04 (`todo`) | open |
 | C02.1 | "Who references which declaration" is recomputed by six untyped JSON walkers, each with i… | T-REF-01 (`done`) | closed |
 | C02.2 | `moduleDependencies` counts only `call` nodes, so a module read only through a `var` refe… | T-REF-01 (`done`) | closed |
-| C02.3 | Throwers and TSL-E507 refusal reach are closed per module, so a call to another module's … | T-REF-01 (`done`) | closed |
+| C02.3 | Throwers and TSL-E507 refusal reach are closed per module, so a call to another module's … | T-REF-01 (`done`), T-OUT-04 (`todo`) | open |
 | C02.4 | `externalReach` misses functions passed as values. | T-REF-01 (`done`) | closed |
 | C02.5 | Each declaration is emitted up to three times (module emission, `oracle.ts#translatorRefu… | T-REF-01 (`done`), T-OUT-01 (`todo`) | open |
 | C03.1 | Facts about built-ins sit in about 19 tables across front-end lowering, four ownership pa… | T-FLOW-11 (`todo`), T-BLT-01 (`done`), T-BLT-02 (`todo`), T-BLT-03 (`todo`), T-BLT-04 (`done`), T-BLT-07 (`todo`) | open |
@@ -159,7 +159,7 @@ _None._
 - **W5** — T-FLOW-04, T-VAL-04, T-CHK-03
 - **W6** — T-FLOW-09, T-FLOW-10, T-NAME-01, T-CHK-04
 - **W7** — T-BLT-02, T-NAME-EXIT, T-CHK-05, T-OUT-01
-- **W8** — T-FLOW-05, T-FLOW-08, T-RUN-01, T-CHK-07, T-OUT-02
+- **W8** — T-FLOW-05, T-FLOW-08, T-RUN-01, T-CHK-07, T-OUT-02, T-OUT-04
 - **W9** — T-FLOW-07, T-BLT-03, T-VAL-05, T-PIPE-04
 - **W10** — T-BLT-05, T-RUN-02, T-PIPE-05, T-CLAIM-02, T-CHK-08
 - **W11** — T-BLT-06, T-RUN-03
@@ -220,7 +220,7 @@ T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → T-VAL-05 → 
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-REF-01](epics/REF/tasks/T-REF-01-program-reference-graph.md) | The program reference graph: built once per translation, keyed by id, closed across modules; every declaration emitted once | `done` | claude-impl-ref01 | L | soundness | W1 | T-BUG-04, T-P2-55 | D-05, D-10 | C02.1, C02.2, C02.3, C02.4, C02.5, C10.3 | T-P2-34 |
-| [T-REF-EXIT](epics/REF/tasks/T-REF-EXIT-ref-exit.md) | Close REF: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | claude-impl-refexit | S |  | W2 | T-REF-01 | D-05, D-10 | — | — |
+| [T-REF-EXIT](epics/REF/tasks/T-REF-EXIT-ref-exit.md) | Close REF: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `review` | claude-impl-refexit | S |  | W2 | T-REF-01 | D-05, D-10 | — | — |
 
 ### [BLT — One row per built-in](epics/BLT/README.md)
 
@@ -313,7 +313,8 @@ T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → T-VAL-05 → 
 | [T-OUT-01](epics/OUT/tasks/T-OUT-01-translate-outcomes.md) ★ | translate(): one interface returning per-declaration outcomes; DeclarationScope replaces EmitContext | `todo` | — | L |  | W7 | T-NAME-01, T-FLOW-01, T-P2-55, T-P2-56 | D-05, D-10 | C10.1, C10.3, C10.4, C10.5, C02.5 | — |
 | [T-OUT-02](epics/OUT/tasks/T-OUT-02-consumers-read-outcomes.md) | Consumers read outcomes: source maps, corpus, drt, verify and scripts stop re-parsing Lean or deep-importing the translator | `todo` | — | M |  | W8 | T-OUT-01, T-VAL-04, T-P2-55 | D-05, D-10 | C10.1, C10.2, C10.6, C05.3 | — |
 | [T-OUT-03](epics/OUT/tasks/T-OUT-03-backward-mode.md) ★ | Backward functions as a mode of the main emitter; the dormant backward.ts is deleted | `todo` | — | L |  | W15 | T-OUT-01, T-BLT-08, T-P2-55 | D-05, D-10 | C05.6 | — |
-| [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W16 | T-OUT-01, T-OUT-02, T-OUT-03 | D-05, D-10 | — | — |
+| [T-OUT-04](epics/OUT/tasks/T-OUT-04-spec-008-linking-producers.md) | Spec 008: name the real producers of TSL-E507 and TSL-E511 (the program reference graph), not the deleted per-module closure | `todo` | — | S |  | W8 | T-OUT-01 | D-05 | C02.3 | — |
+| [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W16 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04 | D-05, D-10 | — | — |
 
 ### [SRC — Value sources](epics/SRC/README.md)
 
