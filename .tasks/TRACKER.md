@@ -16,10 +16,10 @@
 | [RUN](epics/RUN/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 % |
 | [PIPE](epics/PIPE/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 7 | 44 % |
 | [CLAIM](epics/CLAIM/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 % |
-| [CHK](epics/CHK/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 10 | 9 % |
+| [CHK](epics/CHK/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 10 | 9 % |
 | [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 0 % |
 | [SRC](epics/SRC/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 5 | 25 % |
-| **all** | 58 | 5 | 0 | 0 | 0 | 0 | 19 | 0 | 82 | 19 % |
+| **all** | 57 | 6 | 0 | 0 | 0 | 0 | 19 | 0 | 82 | 19 % |
 
 Sizes: S = 31, M = 32, L = 19 · remaining effort ≈ 113.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -31,7 +31,6 @@ Sizes: S = 31, M = 32, L = 19 · remaining effort ≈ 113.5 agent-days (S = ½, 
 |---|---|---|---|---|---|
 | [T-CHK-09](epics/CHK/tasks/T-CHK-09-refuse-await-using-in-bodies.md) | Refuse `await using` inside a function body instead of lowering it as `const` | soundness | S | front | — |
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
-| [T-CHK-02](epics/CHK/tasks/T-CHK-02-detached-type-mapping.md) | Detached type mapping owned by types.ts; withScratch is deleted |  | M | front | — |
 
 ## 3. External waits
 
@@ -131,7 +130,7 @@ _None._
 | C08.7 | Evidence documents (`tsl-report/0`, `smt-analyze/2`, the DRT report) do not record which … | T-CLAIM-01 (`claimed`), T-CLAIM-02 (`todo`), T-CLAIM-03 (`todo`), T-CLAIM-04 (`todo`) | open |
 | C09.1 | `tsapi.ts` only re-exports. About 113 checker calls are spread over 11 front files: `type… | T-CHK-01 (`done`), T-CHK-03 (`todo`), T-CHK-04 (`todo`), T-CHK-05 (`todo`), T-CHK-07 (`todo`) | open |
 | C09.2 | Checker API shapes are adapted outside the adapter: `as unknown as` casts (`call-flows.ts… | T-CHK-03 (`todo`), T-CHK-04 (`todo`), T-CHK-06 (`todo`) | open |
-| C09.3 | `call-flows.ts#withScratch` snapshots and rolls back the type mapper's private caches fro… | T-CHK-02 (`todo`) | open |
+| C09.3 | `call-flows.ts#withScratch` snapshots and rolls back the type mapper's private caches fro… | T-CHK-02 (`claimed`) | open |
 | C09.4 | No test imports `call-flows.ts`. It runs only through full extraction of `fixtures/owners… | T-CHK-04 (`todo`) | open |
 | C09.5 | Checker panic containment (`try { … } catch { return undefined }`) is re-implemented arou… | T-CHK-03 (`todo`), T-CHK-04 (`todo`) | open |
 | C09.6 | `collectExternals` never records an external's parameter types: it reads `getText` off `p… | T-CHK-08 (`todo`) | open |
@@ -296,7 +295,7 @@ T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → T-VAL-05 → 
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-CHK-01](epics/CHK/tasks/T-CHK-01-checker-adapter.md) | The checker adapter: branded handles and the full named-query surface; small users migrated; hygiene ratchet | `done` | claude-impl-chk01 | M |  | W3 | T-FLOW-01, T-P2-56 | D-09, D-10 | C09.1 | — |
-| [T-CHK-02](epics/CHK/tasks/T-CHK-02-detached-type-mapping.md) | Detached type mapping owned by types.ts; withScratch is deleted | `todo` | — | M |  | W4 | T-CHK-01, T-SRC-02, T-P2-56, T-PS-18, T-PS-22 | D-09, D-10 | C09.3 | — |
+| [T-CHK-02](epics/CHK/tasks/T-CHK-02-detached-type-mapping.md) | Detached type mapping owned by types.ts; withScratch is deleted | `claimed` | claude-impl-chk02 | M |  | W4 | T-CHK-01, T-SRC-02, T-P2-56, T-PS-18, T-PS-22 | D-09, D-10 | C09.3 | — |
 | [T-CHK-03](epics/CHK/tasks/T-CHK-03-type-mapper-through-adapter.md) | The type mapper through the adapter, with flags decoded by enum | `todo` | — | M |  | W5 | T-CHK-02 | D-09, D-10 | C09.1, C09.2, C09.5 | — |
 | [T-CHK-04](epics/CHK/tasks/T-CHK-04-lowering-through-adapter.md) | Lowering and call-flows through the adapter; call-flows tested through its own interface | `todo` | — | L |  | W6 | T-CHK-03, T-BUG-05 | D-09, D-10 | C09.1, C09.2, C09.4, C09.5 | — |
 | [T-CHK-05](epics/CHK/tasks/T-CHK-05-effect-adapter-and-mono.md) | The Effect library adapter and mono through the checker adapter | `todo` | — | M |  | W7 | T-CHK-04 | D-09, D-10 | C09.1 | — |

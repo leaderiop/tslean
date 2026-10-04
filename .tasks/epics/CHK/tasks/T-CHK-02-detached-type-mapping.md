@@ -3,9 +3,9 @@ id: T-CHK-02
 title: "Detached type mapping owned by types.ts; withScratch is deleted"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-chk02
+claimed_at: 2026-10-04T06:34Z
 size: M
 priority: normal
 depends_on: [T-CHK-01, T-SRC-02, T-P2-56, T-PS-18, T-PS-22]
