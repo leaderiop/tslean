@@ -70,11 +70,6 @@ export type TslValue =
   | { readonly k: "ref"; readonly slot: number }
   | { readonly k: "shared"; readonly slots: ReadonlyArray<TslValue>; readonly root: TslValue }
 
-/** Resolves a `TypeId` to its declaration, for record/union guidance. */
-export interface ValueTypeContext {
-  resolve(id: TypeId): TsirTypeDecl | undefined
-}
-
 const isLoneHigh = (s: string, i: number): boolean => {
   const u = s.charCodeAt(i)
   if (!(u >= 0xd800 && u <= 0xdbff)) return false
@@ -109,110 +104,6 @@ export function encodeNumber(x: number): TslValue {
   if (Object.is(x, -0)) return { k: "negZero" }
   if (Number.isInteger(x)) return { k: "int", digits: BigInt(x).toString() }
   return { k: "frac", decimal: String(x) }
-}
-
-/** Encode a JS string: always `str` — any UTF-16 unit sequence is one value;
- * the wire form (`{utf16}` or plain) is `toJson`'s decision. */
-export function encodeString(s: string): TslValue {
-  return { k: "str", value: s }
-}
-
-/** Encode map/set keys (primitives only — ADR-EL-012's identity rule). */
-export function encodeKey(x: unknown): TslValue {
-  if (typeof x === "string") return encodeString(x)
-  if (typeof x === "boolean") return { k: "bool", value: x }
-  if (typeof x === "number") return encodeNumber(x)
-  throw new Error(`tsl-value: map/set key must be a primitive, got ${typeof x}`)
-}
-
-const resolveDecl = (ty: TsirType | null, ctx: ValueTypeContext | undefined): TsirTypeDecl | undefined => {
-  if (ty === null || ctx === undefined || ty.k !== "ref") return undefined
-  return ctx.resolve(ty.decl)
-}
-
-const encodeFromArray = (xs: ReadonlyArray<unknown>, ty: TsirType | null, ctx: ValueTypeContext | undefined): TslValue => {
-  const elem = ty?.k === "array" ? ty.elem : ty?.k === "set" ? ty.elem : null
-  if (ty?.k === "set") {
-    return { k: "set", values: xs.map((x) => encodeValue(x, elem, ctx)) }
-  }
-  return { k: "arr", items: xs.map((x) => encodeValue(x, elem, ctx)) }
-}
-
-const encodeFromObject = (x: Record<string, unknown>, ty: TsirType | null, ctx: ValueTypeContext | undefined): TslValue => {
-  const decl = resolveDecl(ty, ctx)
-  if (decl?.k === "union") {
-    const tag = x[decl.tagField]
-    if (typeof tag !== "string") throw new Error(`tsl-value: union value missing string tag field ${decl.tagField}`)
-    const variant = decl.variants.find((v) => v.tag === tag)
-    const emptyRecord: TslValue = { k: "rec", fields: [] }
-    const inner = variant === undefined
-      ? emptyRecord
-      : encodeFromObject(x, { k: "ref", decl: variant.record }, ctx)
-    return { k: "variant", tag, value: inner }
-  }
-  if (decl?.k === "enum") {
-    if (typeof x !== "string" || !decl.members.includes(x)) throw new Error("tsl-value: enum value outside its declared members")
-    return { k: "str", value: x }
-  }
-  const fields = decl?.k === "record" ? decl.fields : undefined
-  if (fields === undefined) {
-    // No declared field order available: encode own enumerable entries.
-    return { k: "rec", fields: Object.entries(x).map(([k, v]) => [k, encodeValue(v, null, ctx)]) }
-  }
-  const pairs: (readonly [string, TslValue])[] = []
-  for (const field of fields) {
-    if (!(field.name in x)) {
-      if (!field.optional) throw new Error(`tsl-value: record missing declared field ${field.name}`)
-      continue // absent optional field stays absent — undefined ≠ missing (§2)
-    }
-    pairs.push([field.name, encodeValue(x[field.name], field.type, ctx)])
-  }
-  return { k: "rec", fields: pairs }
-}
-
-/** Type-guided encoder: `ty` refines records (field order, absent vs
- * undefined optionals), unions (tag dispatch), and enums; `null` encodes
- * structurally. */
-export function encodeValue(x: unknown, ty: TsirType | null, ctx?: ValueTypeContext): TslValue {
-  if (x === undefined) return { k: "undef" }
-  if (ty?.k === "undef") return { k: "undef" }
-  if (ty?.k === "num") {
-    if (typeof x !== "number") throw new Error("tsl-value: num-typed value is not a number")
-    return encodeNumber(x)
-  }
-  if (ty?.k === "str") {
-    if (typeof x !== "string") throw new Error("tsl-value: str-typed value is not a string")
-    return encodeString(x)
-  }
-  if (ty?.k === "bool") {
-    if (typeof x !== "boolean") throw new Error("tsl-value: bool-typed value is not a boolean")
-    return { k: "bool", value: x }
-  }
-  if (typeof x === "number") return encodeNumber(x)
-  if (typeof x === "string") return encodeString(x)
-  if (typeof x === "boolean") return { k: "bool", value: x }
-  if (Array.isArray(x)) return encodeFromArray(x, ty, ctx)
-  if (typeof x === "object" && x !== null) return encodeFromObject(x as Record<string, unknown>, ty, ctx)
-  throw new Error(`tsl-value: value of type ${typeof x} is outside the model`)
-}
-
-/** Shared-reference envelope (acyclic; slots may reference earlier slots
- * only — the decoder rejects forward and out-of-range refs). */
-export function encodeShared(slots: ReadonlyArray<unknown>, root: unknown, ty: TsirType | null, ctx?: ValueTypeContext): TslValue {
-  const encodedSlots: TslValue[] = []
-  const slotIndex = new Map<unknown, number>()
-  for (const slot of slots) {
-    slotIndex.set(slot, encodedSlots.length)
-    encodedSlots.push(encodeValue(slot, ty, ctx))
-  }
-  const substitute = (v: TslValue): TslValue => {
-    if (v.k === "arr") return { k: "arr", items: v.items.map(substitute) }
-    if (v.k === "rec") return { k: "rec", fields: v.fields.map(([k, x]) => [k, substitute(x)] as const) }
-    return v
-  }
-  const rootRef = slotIndex.get(root)
-  const rootValue = rootRef === undefined ? substitute(encodeValue(root, ty, ctx)) : ({ k: "ref", slot: rootRef } as TslValue)
-  return { k: "shared", slots: encodedSlots.map(substitute), root: rootValue }
 }
 
 /** Malformed wire (spec 009 §6): carries the JSON path of the offending node. */
@@ -430,54 +321,6 @@ export function decodeNumber(v: TslValue): number {
     case "int": return Number(v.digits)
     case "frac": return Number(v.decimal)
     default: throw new Error("tsl-value: not a number encoding")
-  }
-}
-
-/** Decode `TslValue` back to a plain JS value. With a record type, absent
- * optional fields stay absent; unions rebuild the tag field; maps/sets
- * rebuild as `Map`/`Set`. */
-export function decodeValue(v: TslValue, ty: TsirType | null, ctx?: ValueTypeContext): unknown {
-  switch (v.k) {
-    case "int": case "negZero": case "frac": case "nan": case "posInf": case "negInf":
-      return decodeNumber(v)
-    case "bool": return v.value
-    case "undef": return undefined
-    case "str": return v.value
-    case "arr": {
-      const elem = ty?.k === "array" ? ty.elem : null
-      return v.items.map((x) => decodeValue(x, elem, ctx))
-    }
-    case "rec": {
-      const decl = resolveDecl(ty, ctx)
-      const out: Record<string, unknown> = {}
-      for (const [k, x] of v.fields) {
-        const field = decl?.k === "record" ? decl.fields.find((f) => f.name === k) : undefined
-        out[k] = decodeValue(x, field?.type ?? null, ctx)
-      }
-      return out
-    }
-    case "map": {
-      const keyTy = ty?.k === "map" ? ty.key : null
-      const valueTy = ty?.k === "map" ? ty.value : null
-      return new Map(v.entries.map(([k, x]) => [decodeValue(k, keyTy, ctx), decodeValue(x, valueTy, ctx)]))
-    }
-    case "set": {
-      const elem = ty?.k === "set" ? ty.elem : null
-      return new Set(v.values.map((x) => decodeValue(x, elem, ctx)))
-    }
-    case "variant": {
-      const decl = resolveDecl(ty, ctx)
-      if (decl?.k === "union") {
-        const variant = decl.variants.find((c) => c.tag === v.tag)
-        const record = decodeValue(v.value, { k: "ref", decl: variant?.record ?? (`t:unknown#${v.tag}` as TypeId) }, ctx) as Record<string, unknown>
-        return { ...record, [decl.tagField]: v.tag }
-      }
-      return { tag: v.tag, value: decodeValue(v.value, null, ctx) }
-    }
-    case "ref":
-      throw new Error("tsl-value: {ref} outside a {shared} envelope")
-    case "shared":
-      return decodeValue(resolveShared(v), ty, ctx)
   }
 }
 
@@ -857,11 +700,11 @@ export function valueCodec(types: TypeTable): ValueCodec {
     throw new TslValueError(reason, path)
   }
 
-  const encodeKeyAt = (x: unknown, kf: KeyForm, path: string): TslValue => {
+  const keyAt = (x: unknown, kf: KeyForm, path: string): TslValue => {
     if (typeof x !== "string" && typeof x !== "boolean" && typeof x !== "number") {
       return fail(`a map/set key must be a primitive (number, string or boolean), got ${describeJs(x)}`, path)
     }
-    const key = encodeKey(x)
+    const key: TslValue = typeof x === "string" ? { k: "str", value: x } : typeof x === "boolean" ? { k: "bool", value: x } : encodeNumber(x)
     if (!keyAdmits(kf, key)) return fail(`key ${JSON.stringify(x)} is outside the key type`, path)
     return key
   }
@@ -869,7 +712,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
   const encodeUntypedAt = (x: unknown, path: string, stack: ReadonlySet<object>): TslValue => {
     if (x === undefined) return { k: "undef" }
     if (typeof x === "number") return encodeNumber(x)
-    if (typeof x === "string") return encodeString(x)
+    if (typeof x === "string") return { k: "str", value: x }
     if (typeof x === "boolean") return { k: "bool", value: x }
     if (x === null) return fail(FORM_REFUSALS.null, path)
     if (typeof x === "bigint") return fail(FORM_REFUSALS.bigint, path)
@@ -908,7 +751,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
         return encodeNumber(x)
       case "str":
         if (typeof x !== "string") return fail(`expected a string, got ${describeJs(x)}`, path)
-        return encodeString(x)
+        return { k: "str", value: x }
       case "bool":
         if (typeof x !== "boolean") return fail(`expected a boolean, got ${describeJs(x)}`, path)
         return { k: "bool", value: x }
@@ -920,7 +763,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
       case "fn": return fail(FORM_REFUSALS.fn, path)
       case "lit":
         if (x !== ty.value) return fail(`expected the literal ${JSON.stringify(ty.value)}, got ${describeJs(x)}`, path)
-        return typeof ty.value === "string" ? encodeString(ty.value) : typeof ty.value === "number" ? encodeNumber(x as number) : { k: "bool", value: ty.value }
+        return typeof ty.value === "string" ? { k: "str", value: ty.value } : typeof ty.value === "number" ? encodeNumber(x as number) : { k: "bool", value: ty.value }
       case "array": {
         if (!Array.isArray(x)) return fail(`expected an array, got ${describeJs(x)}`, path)
         return { k: "arr", items: Array.from(x, (e, i) => encodeAtPath(e, ty.elem, `${path}[${i}]`, EMPTY_TYPES)) }
@@ -941,7 +784,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
         if (!(x instanceof Map)) return fail(`expected a Map, got ${describeJs(x)}`, path)
         const kf = keyFormOf(ty.key)
         const entries = [...x].map(([k, v], i) => [
-          encodeKeyAt(k, kf, `${path}[${i}].key`),
+          keyAt(k, kf, `${path}[${i}].key`),
           encodeAtPath(v, ty.value, `${path}[${i}].value`, EMPTY_TYPES),
         ] as const)
         const dup = duplicateKey(entries.map(([k]) => k))
@@ -951,7 +794,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
       case "set": {
         if (!(x instanceof Set)) return fail(`expected a Set, got ${describeJs(x)}`, path)
         const kf = keyFormOf(ty.elem)
-        const values = [...x].map((e, i) => encodeKeyAt(e, kf, `${path}[${i}]`))
+        const values = [...x].map((e, i) => keyAt(e, kf, `${path}[${i}]`))
         const dup = duplicateKey(values)
         if (dup !== undefined) return fail("duplicate set key (SameValueZero)", `${path}[${dup}]`)
         return { k: "set", values }
@@ -965,7 +808,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
         switch (decl.k) {
           case "enum":
             if (typeof x !== "string" || !decl.members.includes(x)) return fail(`expected a member of ${decl.name}, got ${typeof x === "string" ? JSON.stringify(x) : describeJs(x)}`, path)
-            return encodeString(x)
+            return { k: "str", value: x }
           case "record": return encodeRecordAt(x, decl, path)
           case "union": {
             const info = unionForm(decl.id)

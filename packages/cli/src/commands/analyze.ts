@@ -1,5 +1,5 @@
-import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TslValue, ValueTypeContext } from "@ts-lean/tsir"
-import { encodeValue, toJson } from "@ts-lean/tsir"
+import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TslValue, ValueCodec } from "@ts-lean/tsir"
+import { programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
 import { solveQueries } from "@ts-lean/smt"
 import { replayCounterexample, type ReplayEvidence } from "@ts-lean/smt/reify.ts"
 import { dirname, resolve } from "node:path"
@@ -220,13 +220,15 @@ interface FunctionRow {
  * order, `-0` as `{negZero}`, NaN and the infinities as the sentinel
  * strings, a string spelled like one of those sentinels as `{utf16}` per
  * spec 009 §1/§3 rev 1.3); structural when the type does not guide it. */
-export function showValue(value: unknown, type: TsirType | null, ctx?: ValueTypeContext): ShownValue {
-  for (const guide of type === null ? [null] : [type, null]) {
-    try {
-      return { tsl: encodeValue(value, guide, ctx) }
-    } catch {
-      // try the structural encoding, then give up on tsl-value/0
-    }
+export function showValue(value: unknown, type: TsirType | null, codec: ValueCodec): ShownValue {
+  if (type !== null) {
+    const typed = codec.encodeAt(value, type)
+    if (typed.ok) return { tsl: typed.value }
+  }
+  try {
+    return { tsl: codec.encodeUntyped(value) }
+  } catch {
+    // no tsl-value/0 form at all
   }
   return { unencodable: typeof value === "bigint" ? `${value}n` : String(value) }
 }
@@ -291,10 +293,21 @@ export function counterexampleLine(row: { readonly module: string; readonly fn: 
   return parts.join("  ")
 }
 
+const moduleCodecs = new WeakMap<TsirModule, ValueCodec>()
+/** One codec per module (the lens over that module's declarations), built on first use. */
+function moduleCodec(mod: TsirModule): ValueCodec {
+  let codec = moduleCodecs.get(mod)
+  if (codec === undefined) {
+    codec = valueCodec(programTypeTable([mod]))
+    moduleCodecs.set(mod, codec)
+  }
+  return codec
+}
+
 /** The verdict of a replayed counterexample, with the replayed inputs and
  * outcome (T-PS-20). REFUTED comes only from a replay that confirmed. */
 export function replayedVerdict(evidence: ReplayEvidence, fn: TsirFunction, mod: TsirModule): QueryVerdict {
-  const ctx: ValueTypeContext = { resolve: (id) => mod.types.find((d) => d.id === id) }
+  const codec = moduleCodec(mod)
   const reason = evidence.reason ?? (evidence.verdict === "REFUTED" ? "replay-confirmed on real TypeScript" : undefined)
   // Replay records no inputs when they did not decode (`args` is then empty
   // for a function that has parameters).
@@ -306,12 +319,12 @@ export function replayedVerdict(evidence: ReplayEvidence, fn: TsirFunction, mod:
       : replay.status === "ok"
         ? {
             kind: "returned",
-            actual: showValue(replay.detail, fn.result, ctx),
-            ...(evidence.expected === undefined ? {} : { expected: showValue(evidence.expected.value, fn.result, ctx) }),
+            actual: showValue(replay.detail, fn.result, codec),
+            ...(evidence.expected === undefined ? {} : { expected: showValue(evidence.expected.value, fn.result, codec) }),
           }
         : undefined
   const counterexample: Counterexample = {
-    ...(decoded ? { input: fn.params.map((p, i) => [p.name, showValue(evidence.args[i], p.type, ctx)] as const) } : {}),
+    ...(decoded ? { input: fn.params.map((p, i) => [p.name, showValue(evidence.args[i], p.type, codec)] as const) } : {}),
     ...(evidence.defaulted === undefined || evidence.defaulted.length === 0 ? {} : { defaulted: evidence.defaulted }),
     ...(result === undefined ? {} : { result }),
   }

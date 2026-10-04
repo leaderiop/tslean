@@ -3,11 +3,13 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import type { TsirType, TsirTypeDecl, TypeId, ValueTypeContext } from "@ts-lean/tsir"
+import { typeTable, valueCodec } from "@ts-lean/tsir"
+import type { TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import { corpusFunctions } from "../../cli/src/commands/drt.ts"
 import { readTsirGoldens } from "../../cli/src/corpus.ts"
 import { compareValues } from "../src/compare.ts"
-import { ModuleWorker, OracleProcess, argsFromJson, makeCase, mergeReports, runDrt, runSingle } from "../src/run.ts"
+import type { LeanAnswer, NodeCapture } from "../src/compare.ts"
+import { ModuleWorker, OracleProcess, argsFromJson, classifyCase, makeCase, mergeReports, runDrt, runSingle } from "../src/run.ts"
 import type { DrtFunction, DrtOptions, DrtReport } from "../src/run.ts"
 
 /* T-P4-05: the DRT gate end to end.
@@ -105,7 +107,7 @@ function proxied(mutation: string, target: string): DrtOptions["oracle"] {
 }
 
 const baseOptions = (functions: DrtFunction[], oracle: DrtOptions["oracle"], cases = 30, timeoutMs = 5000): DrtOptions => ({
-  functions, ctx: corpus.ctx, literals: corpus.literals, oracle, seed: SEED, casesPerFunction: cases, timeoutMs, profile: "test", maxShrinks: 60,
+  functions, codec: corpus.codec, literals: corpus.literals, oracle, seed: SEED, casesPerFunction: cases, timeoutMs, profile: "test", maxShrinks: 60,
 })
 
 const RULE_COUNT = "v:apps/rule-policy-mutual.ts#ruleCount"
@@ -128,10 +130,10 @@ afterAll(() => {
 async function rerunMinimal(report: DrtReport, fn: DrtFunction, oracle: DrtOptions["oracle"]): Promise<string> {
   const d = report.divergences.find((x) => x.key === fn.key)!
   const input = argsFromJson(d.minimal!.input)
-  const c = { index: 0, args: input, request: JSON.stringify({ fn: fn.key, args: d.minimal!.input }), illTyped: false }
+  const c = { index: 0, args: input, request: JSON.stringify({ fn: fn.key, args: d.minimal!.input }), illTyped: false, illTypedReason: null, outside: null }
   const fresh = { oracle: new OracleProcess(oracle, 5000), worker: new ModuleWorker(fn.modulePath, 5000, true) }
   try {
-    const r = await runSingle(fn, c, { oracle, timeoutMs: 5000, ctx: corpus.ctx }, fresh)
+    const r = await runSingle(fn, c, { oracle, timeoutMs: 5000, codec: corpus.codec }, fresh)
     return r.verdict.bucket === "divergence" ? r.verdict.kind : r.verdict.bucket
   } finally {
     fresh.oracle.close()
@@ -239,14 +241,14 @@ describe("strings spelled like number sentinels (T-P4-12)", () => {
     expect(report.totals.harness + report.totals.divergences + report.totals.outOfModel).toBe(0)
     const [anon] = pick(ANON)
     for (const s of ["NaN", "+Inf", "-Inf"]) {
-      const c = makeCase(anon!, [s], 0, corpus.ctx)
+      const c = makeCase(anon!, [s], 0, corpus.codec)
       expect(c.request).toContain('{"utf16":[')
       // fromJson keeps the {utf16} in-memory kind until T-VAL-02; at every type (null included) it is the string, never a number.
       const [back] = argsFromJson(JSON.parse(c.request).args)
-      for (const ty of [null, { k: "str" } as const, { k: "num" } as const]) expect(compareValues({ k: "str", value: s }, back!, ty, corpus.ctx), s).toBeNull()
+      for (const ty of [null, { k: "str" } as const, { k: "num" } as const]) expect(compareValues({ k: "str", value: s }, back!, ty, corpus.codec.types), s).toBeNull()
       const fresh = { oracle: new OracleProcess({ command: ORACLE, args: [], cwd: REPO }, 5000), worker: new ModuleWorker(anon!.modulePath, 5000, false) }
       try {
-        const r = await runSingle(anon!, c, { oracle: { command: ORACLE, args: [], cwd: REPO }, timeoutMs: 5000, ctx: corpus.ctx }, fresh)
+        const r = await runSingle(anon!, c, { oracle: { command: ORACLE, args: [], cwd: REPO }, timeoutMs: 5000, codec: corpus.codec }, fresh)
         expect(r.verdict, s).toEqual({ bucket: "agree", outcome: "ok" })
       } finally {
         fresh.oracle.close()
@@ -263,15 +265,15 @@ describe("strings spelled like number sentinels (T-P4-12)", () => {
     const fresh = { oracle: new OracleProcess({ command: ORACLE, args: [], cwd: REPO }, 5000), worker: new ModuleWorker(fn!.modulePath, 5000, false) }
     try {
       for (const input of ["a.NaN", "+Inf.-Inf", "NaN.b"]) {
-        const r = await runSingle(fn!, makeCase(fn!, [input], 0, corpus.ctx), { oracle: { command: ORACLE, args: [], cwd: REPO }, timeoutMs: 5000, ctx: corpus.ctx }, fresh)
+        const r = await runSingle(fn!, makeCase(fn!, [input], 0, corpus.codec), { oracle: { command: ORACLE, args: [], cwd: REPO }, timeoutMs: 5000, codec: corpus.codec }, fresh)
         expect(r.verdict, input).toEqual({ bucket: "agree", outcome: "ok" })
       }
       // The same answer compared with a NUMBER NaN on the Node side is never agreement.
-      const c = makeCase(fn!, ["a.NaN"], 0, corpus.ctx)
-      const r = await runSingle(fn!, c, { oracle: { command: ORACLE, args: [], cwd: REPO }, timeoutMs: 5000, ctx: corpus.ctx }, fresh)
+      const c = makeCase(fn!, ["a.NaN"], 0, corpus.codec)
+      const r = await runSingle(fn!, c, { oracle: { command: ORACLE, args: [], cwd: REPO }, timeoutMs: 5000, codec: corpus.codec }, fresh)
       const forged = { k: "ok", value: { k: "arr", items: [{ k: "str", value: "a" }, { k: "nan" }] }, violations: [] } as const
       const { classify } = await import("../src/compare.ts")
-      expect(classify(forged, r.lean, { result: fn!.result, throws: fn!.throws }, corpus.ctx).bucket).toBe("divergence")
+      expect(classify(forged, r.lean, { result: fn!.result, throws: fn!.throws }, corpus.codec.types).bucket).toBe("divergence")
     } finally {
       fresh.oracle.close()
       fresh.worker.close()
@@ -368,7 +370,7 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     { k: "record", id: P, name: "P", exact: true, fields: [{ name: "a", type: { k: "num" }, optional: false }] } as unknown as TsirTypeDecl,
     { k: "record", id: THROWN, name: "Thrown", exact: true, fields: [{ name: "code", type: { k: "num" }, optional: false }] } as unknown as TsirTypeDecl,
   ]
-  const ctx: ValueTypeContext = { resolve: (id) => decls.find((d) => d.id === id) }
+  const codec = valueCodec(typeTable(decls))
   const NUM: TsirType = { k: "num" }
   let fixtureDir: string
   let modulePath: string
@@ -388,7 +390,7 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
   afterAll(() => rmSync(fixtureDir, { recursive: true, force: true }))
 
   const run = (functions: DrtFunction[], cases = 40, timeoutMs = 2000) =>
-    runDrt({ functions, ctx, oracle, seed: SEED, casesPerFunction: cases, timeoutMs, profile: "test", maxShrinks: 40 })
+    runDrt({ functions, codec, oracle, seed: SEED, casesPerFunction: cases, timeoutMs, profile: "test", maxShrinks: 40 })
 
   it("the granted equivalences agree: -0, fraction magnitudes, lone surrogates, thrown records", async () => {
     const report = await run([
@@ -446,7 +448,7 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     expect(report.harness[0]!.detail).toContain("post-state")
     expect(report.notRun.map((n) => n.key)).toEqual(["v:fx.ts#mutateArg"])
     // A process shard reports it once (shard 0), so merged shards equal one process.
-    const shards = await Promise.all([0, 1].map((index) => runDrt({ functions: [fn("mutateArg", [{ k: "array", elem: NUM, readonly: false }], NUM, { mutatesParams: [0] })], ctx, oracle, seed: SEED, casesPerFunction: 5, timeoutMs: 2000, profile: "test", shard: { index, count: 2 } })))
+    const shards = await Promise.all([0, 1].map((index) => runDrt({ functions: [fn("mutateArg", [{ k: "array", elem: NUM, readonly: false }], NUM, { mutatesParams: [0] })], codec, oracle, seed: SEED, casesPerFunction: 5, timeoutMs: 2000, profile: "test", shard: { index, count: 2 } })))
     expect(JSON.stringify(mergeReports(shards))).toBe(JSON.stringify(report))
   }, 120000)
 
@@ -486,7 +488,34 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
   }, 120000)
 
   it("makeCase flags an ill-typed sample (a harness defect), never compares it silently", () => {
-    const c = makeCase(fn("echo", [{ k: "str" }], { k: "str" }), [42], 0, ctx)
+    const c = makeCase(fn("echo", [{ k: "str" }], { k: "str" }), [42], 0, codec)
     expect(c.illTyped).toBe(true)
+  })
+
+  it("makeCase records why a sample is ill-typed, and which inputs the codec says the oracle declines", () => {
+    const bad = makeCase(fn("echo", [{ k: "str" }], { k: "str" }), [42], 0, codec)
+    expect(bad.illTypedReason).toMatch(/argument 0 does not encode at its type/)
+    const setNum: TsirType = { k: "set", elem: NUM }
+    const fractions = makeCase(fn("size", [setNum], NUM), [new Set([0.5, 0.25])], 0, codec)
+    expect(fractions).toMatchObject({ illTyped: false, illTypedReason: null, outside: "outside: nonIntegral" })
+    const fine = makeCase(fn("size", [setNum], NUM), [new Set([1, 2])], 0, codec)
+    expect(fine).toMatchObject({ illTyped: false, outside: null })
+  })
+
+  it("classifyCase: the oracle declines exactly the inputs the codec calls outside (input:nonIntegral), else harness", () => {
+    const setNum: TsirType = { k: "set", elem: NUM }
+    const f = fn("size", [setNum], NUM)
+    const declined: LeanAnswer = { k: "fail", reason: "input:nonIntegral" }
+    const answered: LeanAnswer = { k: "ok", value: { k: "int", digits: "2" } }
+    const node: NodeCapture = { k: "ok", value: { k: "int", digits: "2" }, violations: [] }
+    const sig = { result: NUM, throws: null } as const
+    const outside = makeCase(f, [new Set([0.5, 0.25])], 0, codec)
+    const inside = makeCase(f, [new Set([1, 2])], 0, codec)
+    expect(classifyCase(outside, node, declined, sig, codec)).toEqual({ bucket: "outside", reason: "fail:input:nonIntegral" })
+    expect(classifyCase(outside, node, answered, sig, codec)).toMatchObject({ bucket: "harness", detail: expect.stringContaining("outside: nonIntegral") })
+    expect(classifyCase(inside, node, declined, sig, codec)).toMatchObject({ bucket: "harness", detail: expect.stringContaining("declined the input") })
+    expect(classifyCase(inside, node, answered, sig, codec).bucket).toBe("agree")
+    const ill = makeCase(f, ["x"], 0, codec)
+    expect(classifyCase(ill, node, answered, sig, codec)).toMatchObject({ bucket: "harness", detail: expect.stringContaining("generator defect: argument 0") })
   })
 })

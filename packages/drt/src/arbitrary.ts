@@ -1,6 +1,5 @@
 import * as fc from "fast-check"
-import { decodeNumber } from "@ts-lean/tsir"
-import type { TslValue, TsirType, TsirTypeDecl, TypeId, ValueTypeContext } from "@ts-lean/tsir"
+import type { TsirType, TsirTypeDecl, TypeId, TypeTable } from "@ts-lean/tsir"
 
 /** Arbitrary-derivation options. `maxDepth` bounds how deeply `{ref}` types
  * are expanded (P4-03: recursive types via `fc.letrec` with a depth bound);
@@ -130,13 +129,13 @@ function stringArb(): fc.Arbitrary<string> {
  * tie the whole recursion graph in one knot. */
 function collectDecls(
   ty: TsirType,
-  ctx: ValueTypeContext,
+  types: TypeTable,
   into: Map<TypeId, TsirTypeDecl>,
 ): void {
   const visit = (t: TsirType): void => {
     if (t.k === "ref") {
       if (into.has(t.decl)) return
-      const decl = ctx.resolve(t.decl)
+      const decl = types.decl(t.decl)
       if (decl === undefined) throw new Error(`tsl-value: unresolved declaration ${t.decl}`)
       into.set(t.decl, decl)
       visitDecl(decl)
@@ -158,13 +157,20 @@ function collectDecls(
       t.args.forEach(visit)
     }
   }
+  // The declaration graph (aliases are nodes of the letrec knot, not resolved away): dispatch on the kind.
   const visitDecl = (decl: TsirTypeDecl): void => {
-    if (decl.k === "record") {
-      decl.fields.forEach((field) => visit(field.type))
-    } else if (decl.k === "union") {
-      decl.variants.forEach((variant) => visit({ k: "ref", decl: variant.record }))
-    } else if (decl.k === "alias") {
-      visit(decl.target)
+    switch (decl.k) {
+      case "record":
+        decl.fields.forEach((field) => visit(field.type))
+        return
+      case "union":
+        decl.variants.forEach((variant) => visit({ k: "ref", decl: variant.record }))
+        return
+      case "alias":
+        visit(decl.target)
+        return
+      case "enum":
+        return
     }
   }
   visit(ty)
@@ -433,22 +439,31 @@ function buildTypeAt(ty: TsirType, level: number, b: Builder, pool?: LeafPool): 
 }
 
 function buildDeclAt(decl: TsirTypeDecl, level: number, b: Builder): fc.Arbitrary<unknown> {
-  if (decl.k === "alias") {
-    return buildTypeAt(decl.target, level, b)
+  // A letrec node per declaration, aliases included: dispatch on the kind.
+  switch (decl.k) {
+    case "alias":
+      return buildTypeAt(decl.target, level, b)
+    case "enum":
+      return fc.constantFrom(...decl.members)
+    case "union":
+      return buildUnionAt(decl, level, b)
+    case "record":
+      return buildRecordAt(decl, level, b)
   }
-  if (decl.k === "enum") {
-    return fc.constantFrom(...decl.members)
-  }
-  if (decl.k === "union") {
-    // A variant whose record has no finite value is never generated.
-    const tagged = decl.variants
-      .filter((variant) => b.ranks.has(variant.record))
-      .map((variant) =>
-        b.tie(refKey(variant.record, level)).map(
-          (inner) => ({ [decl.tagField]: variant.tag, ...(inner as Record<string, unknown>) }),
-        ))
-    return fc.oneof(...tagged)
-  }
+}
+
+function buildUnionAt(decl: Extract<TsirTypeDecl, { readonly k: "union" }>, level: number, b: Builder): fc.Arbitrary<unknown> {
+  // A variant whose record has no finite value is never generated.
+  const tagged = decl.variants
+    .filter((variant) => b.ranks.has(variant.record))
+    .map((variant) =>
+      b.tie(refKey(variant.record, level)).map(
+        (inner) => ({ [decl.tagField]: variant.tag, ...(inner as Record<string, unknown>) }),
+      ))
+  return fc.oneof(...tagged)
+}
+
+function buildRecordAt(decl: Extract<TsirTypeDecl, { readonly k: "record" }>, level: number, b: Builder): fc.Arbitrary<unknown> {
   const model: Record<string, fc.Arbitrary<unknown>> = {}
   const required: string[] = []
   for (const field of decl.fields) {
@@ -486,13 +501,13 @@ function buildDeclAt(decl: TsirTypeDecl, level: number, b: Builder): fc.Arbitrar
  * required fields only). For identity aliasing use `heapShapedFor`. */
 export function arbitraryFor(
   ty: TsirType,
-  ctx: ValueTypeContext,
+  types: TypeTable,
   options: ArbitraryOptions = {},
 ): fc.Arbitrary<unknown> {
   const maxDepth = options.maxDepth ?? DEFAULT_MAX_DEPTH
   const maxLength = options.maxLength ?? DEFAULT_MAX_LENGTH
   const decls = new Map<TypeId, TsirTypeDecl>()
-  collectDecls(ty, ctx, decls)
+  collectDecls(ty, types, decls)
   const ranks = finiteRanks(decls)
   if (typeRank(ty, ranks) === undefined) throw noFiniteValue(ty, decls)
   return fc
@@ -568,7 +583,7 @@ interface Slot {
  * a deterministic pre-order. Not positions: literal types, map keys and set
  * members (overwriting them could merge entries), the tag field of a union
  * member, and absent optional parts. */
-function slotsOf(args: unknown[], params: readonly TsirType[], ctx: ValueTypeContext, fields: LiteralPools["fields"]): Slot[] {
+function slotsOf(args: unknown[], params: readonly TsirType[], types: TypeTable, fields: LiteralPools["fields"]): Slot[] {
   const out: Slot[] = []
   const visit = (x: unknown, ty: TsirType, get: () => unknown, set: (v: unknown) => void, depth: number, field?: string): void => {
     if (depth > 64 || x === undefined || x === null) return
@@ -599,14 +614,15 @@ function slotsOf(args: unknown[], params: readonly TsirType[], ctx: ValueTypeCon
         if (x instanceof Set) out.push({ key: JSON.stringify(ty), leaf: false, pinned: false, get, set })
         return
       case "ref": {
-        const decl = ctx.resolve(ty.decl)
-        if (decl === undefined) return
-        if (decl.k === "enum") {
-          out.push({ key: `enum:${decl.id}`, leaf: true, pinned: false, get, set })
+        const resolved = types.resolve(ty)
+        if (resolved.k === "unresolved") return
+        if (resolved.k === "type") {
+          visit(x, resolved.ty, get, set, depth + 1)
           return
         }
-        if (decl.k === "alias") {
-          visit(x, decl.target, get, set, depth + 1)
+        const decl = resolved.decl
+        if (decl.k === "enum") {
+          out.push({ key: `enum:${decl.id}`, leaf: true, pinned: false, get, set })
           return
         }
         if (typeof x !== "object" || Array.isArray(x)) return
@@ -615,7 +631,7 @@ function slotsOf(args: unknown[], params: readonly TsirType[], ctx: ValueTypeCon
         let fields: readonly { readonly name: string; readonly type: TsirType }[]
         if (decl.k === "union") {
           const variant = decl.variants.find((v) => v.tag === o[decl.tagField])
-          const record = variant === undefined ? undefined : ctx.resolve(variant.record)
+          const record = variant === undefined ? undefined : types.decl(variant.record)
           if (record === undefined || record.k !== "record") return
           fields = record.fields.filter((f) => f.name !== decl.tagField)
         } else fields = decl.fields
@@ -639,12 +655,12 @@ function slotsOf(args: unknown[], params: readonly TsirType[], ctx: ValueTypeCon
  * unpinned position of a leaf group for a broadcast; a number is shifted by
  * `delta`. The result inhabits the same types: a position only receives a
  * value of its own type. */
-export function correlate(args: readonly unknown[], params: readonly TsirType[], ctx: ValueTypeContext, ties: readonly Tie[], literals?: LiteralPools): unknown[] {
+export function correlate(args: readonly unknown[], params: readonly TsirType[], types: TypeTable, ties: readonly Tie[], literals?: LiteralPools): unknown[] {
   if (ties.length === 0) return [...args]
   const value = structuredClone(args) as unknown[]
   for (const tie of ties) {
     const groups = new Map<string, Slot[]>()
-    for (const slot of slotsOf(value, params, ctx, literals?.fields)) groups.set(slot.key, [...(groups.get(slot.key) ?? []), slot])
+    for (const slot of slotsOf(value, params, types, literals?.fields)) groups.set(slot.key, [...(groups.get(slot.key) ?? []), slot])
     const choices = [...groups.values()].filter((g) => g.length >= 2 && g.some((s) => !s.pinned)).flatMap((g) => Array.from({ length: GROUP_WEIGHT[g[0]!.key] ?? (g[0]!.leaf ? 2 : 1) }, () => g))
     if (choices.length === 0) break
     const group = choices[tie.group % choices.length]!
@@ -673,19 +689,19 @@ export function correlate(args: readonly unknown[], params: readonly TsirType[],
  * ties toward none. */
 export function argumentsArbitrary(
   params: readonly TsirType[],
-  ctx: ValueTypeContext,
+  types: TypeTable,
   options: ArbitraryOptions & { readonly paramPools?: readonly (LeafPool | null)[] } = {},
 ): fc.Arbitrary<unknown[]> {
   const { paramPools, ...base } = options
   const each = params.map((p, i) => {
     const pool = paramPools?.[i]
-    return arbitraryFor(p, ctx, pool === null || pool === undefined ? base : { ...base, pool })
+    return arbitraryFor(p, types, pool === null || pool === undefined ? base : { ...base, pool })
   })
   const ties = fc.oneof(
     { weight: 100 - TIE_WEIGHT, arbitrary: fc.constant<Tie[]>([]) },
     { weight: TIE_WEIGHT, arbitrary: fc.array(tieArb, { minLength: 1, maxLength: MAX_TIES }) },
   )
-  return fc.tuple(fc.tuple(...each), ties).map(([args, t]) => correlate(args as unknown[], params, ctx, t, base.literals))
+  return fc.tuple(fc.tuple(...each), ties).map(([args, t]) => correlate(args as unknown[], params, types, t, base.literals))
 }
 
 /** Heap-shaped generator for array-of-records types: the second element of
@@ -693,10 +709,10 @@ export function argumentsArbitrary(
  * which is what exercises P3's escape and identity refusals. */
 export function heapShapedFor(
   elemTy: TsirType,
-  ctx: ValueTypeContext,
+  types: TypeTable,
   options: ArbitraryOptions = {},
 ): fc.Arbitrary<unknown> {
-  const inner = arbitraryFor(elemTy, ctx, options)
+  const inner = arbitraryFor(elemTy, types, options)
   return inner.map((value) => {
     if (Array.isArray(value) && value.length >= 2 && typeof value[0] === "object" && value[0] !== null) {
       const shared = value[0] as object
@@ -724,170 +740,4 @@ export function withSmtInputs<T>(
   // stateful cursor inside a map would break fast-check's determinism).
   const smt = fc.nat(smtInputs.length - 1).map((i) => smtInputs[i]!)
   return fc.oneof({ weight: share, arbitrary: smt }, { weight: 100 - share, arbitrary: random })
-}
-
-/** Does the JS value `x` inhabit the TSIR type, in the TypeScript meaning
- * (T-P4-10; moved here from the T-P4-02 oracle test)? Records need every
- * required field present and well-typed (an optional one may be absent or
- * `undefined`), unions a declared tag and that variant's record, enums a
- * declared member. Function, library-model and opaque types are never
- * generated, so nothing inhabits them here. */
-export function inhabits(x: unknown, ty: TsirType, ctx: ValueTypeContext): boolean {
-  return inhabitsVia(x, ty, ctx, NO_ALIASES)
-}
-
-const NO_ALIASES: ReadonlySet<string> = new Set()
-
-/** `aliases`: the aliases expanded since the last structural step. Meeting
- * one again means an alias-only cycle (`type A = B; type B = A`), which no
- * value inhabits (the translator and `arbitraryFor` refuse such a type). A
- * step into a component of the value (element, field, entry) resets it, so
- * recursion through a container still terminates on the value; `option`
- * consumes nothing and keeps it. */
-function inhabitsVia(x: unknown, ty: TsirType, ctx: ValueTypeContext, aliases: ReadonlySet<string>): boolean {
-  const inhabits = (y: unknown, t: TsirType, c: ValueTypeContext): boolean => inhabitsVia(y, t, c, NO_ALIASES)
-  switch (ty.k) {
-    case "num": return typeof x === "number"
-    case "str": return typeof x === "string"
-    case "bool": return typeof x === "boolean"
-    case "undef": case "void": return x === undefined
-    case "null": return x === null
-    case "bigint": return typeof x === "bigint"
-    case "lit": return Object.is(x, ty.value) || x === ty.value
-    case "array": return Array.isArray(x) && x.every((e) => inhabits(e, ty.elem, ctx))
-    case "tuple": return Array.isArray(x) && x.length === ty.elems.length && ty.elems.every((t, i) => inhabits(x[i], t, ctx))
-    case "option":
-      if (x === undefined) return ty.none !== "null"
-      if (x === null) return ty.none !== "undef"
-      // No component consumed: an alias cycle through `T | undefined` is still a cycle.
-      return inhabitsVia(x, ty.some, ctx, aliases)
-    case "set": return x instanceof Set && [...x].every((e) => inhabits(e, ty.elem, ctx))
-    case "map": return x instanceof Map && [...x].every(([k, v]) => inhabits(k, ty.key, ctx) && inhabits(v, ty.value, ctx))
-    case "ref": {
-      const decl = ctx.resolve(ty.decl)
-      if (decl === undefined) return false
-      switch (decl.k) {
-        case "enum": return typeof x === "string" && decl.members.includes(x)
-        case "alias": return !aliases.has(decl.id) && inhabitsVia(x, decl.target, ctx, new Set([...aliases, decl.id]))
-        case "record": {
-          if (x === null || typeof x !== "object" || Array.isArray(x)) return false
-          const o = x as Record<string, unknown>
-          return decl.fields.every((f) =>
-            (f.optional && (!(f.name in o) || o[f.name] === undefined)) || (f.name in o && inhabits(o[f.name], f.type, ctx)))
-        }
-        case "union": {
-          if (x === null || typeof x !== "object") return false
-          const variant = decl.variants.find((c) => c.tag === (x as Record<string, unknown>)[decl.tagField])
-          return variant !== undefined && inhabits(x, { k: "ref", decl: variant.record }, ctx)
-        }
-      }
-      return false
-    }
-    case "fn": case "lib": case "opaque": return false
-  }
-}
-
-const NUMBER_KINDS: ReadonlySet<TslValue["k"]> = new Set(["int", "negZero", "frac", "nan", "posInf", "negInf"])
-
-/** `decEnum`/`decLitStr`: a string whose units are one of the members'
- * (a `str` is its unit sequence, `{utf16}` being only a wire form). */
-function stringMember(v: TslValue, members: readonly string[]): boolean {
-  return v.k === "str" && members.includes(v.value)
-}
-
-/** `checkDistinct` (lean/TsLean/Oracle.lean): map/set keys arrived distinct
- * under SameValueZero (ECMA-262 §7.2.11; `-0` is `0`, NaN is NaN, a string
- * is its units); an equal pair is malformed. Two `frac` keys cannot be told
- * apart by the model: the oracle answers `outside` (not malformed), so they
- * count as distinct here. */
-function distinctKeys(keys: readonly TslValue[]): boolean {
-  const id = (k: TslValue): string | undefined => {
-    if (k.k === "frac") return undefined
-    // Integers compare exactly (the model's `JsNum.int`), not as doubles.
-    if (k.k === "int") return `n:${BigInt(k.digits).toString()}`
-    if (k.k === "negZero") return "n:0"
-    if (NUMBER_KINDS.has(k.k)) return `n:${k.k}`
-    if (k.k === "bool") return `b:${k.value}`
-    return k.k === "str" ? `s:${k.value}` : undefined
-  }
-  const seen = new Set<string>()
-  for (const key of keys) {
-    const k = id(key)
-    if (k === undefined) continue
-    if (seen.has(k)) return false
-    seen.add(k)
-  }
-  return true
-}
-
-/** Does the tsl-value/0 encoding `v` decode, strictly, as a value of `ty`
- * (T-P4-10)? It follows the Lean oracle's decoders (EL-COMP-009 §1–§5,
- * `lean/TsLean/Oracle.lean` and the per-declaration codecs of
- * `packages/translate/src/oracle.ts`): numbers are number encodings (`-0`
- * inhabits the literal `0`), strings plain or `{utf16}` (an enum member or
- * string literal in either form), a record `{rec}` carries declared fields
- * only, each once, every required one present and an optional one possibly
- * `{undef}`; a union is `{variant}` with a declared tag; map/set keys are
- * distinct under SameValueZero; `undefined` is `{undef}`; a `{shared}`
- * envelope is its resolved root (`fromJson` resolves the slots). `null`
- * has no encoding, so a type whose none is `null` accepts only its `some`
- * side (the oracle refuses such a function outright).
- *
- * A map key / set element must inhabit its declared type, as the oracle's
- * key decoders check (`KeyKind.strIn`/`numIn`/`boolIn` for enum and literal
- * key types, T-P4-11). Deliberately STRICTER than the oracle only where its
- * decoder is lossy by design: a fractional number literal needs that exact
- * fraction (the model has one `frac`, so `decLitNum` admits any). An
- * alias-only cycle is inhabited by nothing. */
-export function encodingInhabits(v: TslValue, ty: TsirType, ctx: ValueTypeContext): boolean {
-  return encodingInhabitsVia(v, ty, ctx, NO_ALIASES)
-}
-
-function encodingInhabitsVia(v: TslValue, ty: TsirType, ctx: ValueTypeContext, aliases: ReadonlySet<string>): boolean {
-  const encodingInhabits = (w: TslValue, t: TsirType, c: ValueTypeContext): boolean => encodingInhabitsVia(w, t, c, NO_ALIASES)
-  if (v.k === "shared") return encodingInhabitsVia(v.root, ty, ctx, aliases)
-  switch (ty.k) {
-    case "num": return NUMBER_KINDS.has(v.k)
-    case "str": return v.k === "str"
-    case "bool": return v.k === "bool"
-    case "undef": case "void": return v.k === "undef"
-    case "null": case "bigint": case "fn": case "lib": case "opaque": return false
-    case "lit":
-      if (typeof ty.value === "number") return NUMBER_KINDS.has(v.k) && decodeNumber(v) === ty.value
-      if (typeof ty.value === "boolean") return v.k === "bool" && v.value === ty.value
-      return stringMember(v, [ty.value])
-    case "array": return v.k === "arr" && v.items.every((e) => encodingInhabits(e, ty.elem, ctx))
-    case "tuple": return v.k === "arr" && v.items.length === ty.elems.length && ty.elems.every((t, i) => encodingInhabits(v.items[i]!, t, ctx))
-    case "option":
-      if (v.k === "undef") return ty.none !== "null"
-      return encodingInhabitsVia(v, ty.some, ctx, aliases)
-    case "set": return v.k === "set" && distinctKeys(v.values) && v.values.every((e) => encodingInhabits(e, ty.elem, ctx))
-    case "map": return v.k === "map" && distinctKeys(v.entries.map(([k]) => k)) && v.entries.every(([k, x]) => encodingInhabits(k, ty.key, ctx) && encodingInhabits(x, ty.value, ctx))
-    case "ref": {
-      const decl = ctx.resolve(ty.decl)
-      if (decl === undefined) return false
-      switch (decl.k) {
-        case "enum": return stringMember(v, decl.members)
-        case "alias": return !aliases.has(decl.id) && encodingInhabitsVia(v, decl.target, ctx, new Set([...aliases, decl.id]))
-        case "union": {
-          if (v.k !== "variant") return false
-          const variant = decl.variants.find((c) => c.tag === v.tag)
-          return variant !== undefined && encodingInhabits(v.value, { k: "ref", decl: variant.record }, ctx)
-        }
-        case "record": {
-          if (v.k !== "rec") return false
-          const names = v.fields.map(([name]) => name)
-          if (new Set(names).size !== names.length) return false
-          if (!names.every((name) => decl.fields.some((f) => f.name === name))) return false
-          return decl.fields.every((f) => {
-            const hit = v.fields.find(([name]) => name === f.name)
-            if (hit === undefined) return f.optional
-            if (f.optional && hit[1].k === "undef") return true
-            return encodingInhabits(hit[1], f.type, ctx)
-          })
-        }
-      }
-      return false
-    }
-  }
 }

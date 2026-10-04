@@ -3,9 +3,9 @@ import { join, resolve } from "node:path"
 import * as fc from "fast-check"
 import { describe, expect, it } from "vitest"
 
-import { decodeTsirModule, decodeValue, encodeValue, fromJson, toJson } from "@ts-lean/tsir"
-import type { TsirModule, TsirType, TsirTypeDecl, TypeId, ValueTypeContext } from "@ts-lean/tsir"
-import { arbitraryFor, argumentsArbitrary, correlate, encodingInhabits, heapShapedFor, inhabits, SPECIAL_NUMBERS } from "../src/index.ts"
+import { decodeTsirModule, fromJson, programTypeTable, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
+import type { TsirModule, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec } from "@ts-lean/tsir"
+import { arbitraryFor, argumentsArbitrary, correlate, heapShapedFor, SPECIAL_NUMBERS } from "../src/index.ts"
 import { caseArbitrary, functionSeed, literalPools, makeCase } from "../src/run.ts"
 import type { DrtFunction } from "../src/run.ts"
 
@@ -69,16 +69,8 @@ const userDecl = {
   exact: true,
 } as const
 
-const ctx: ValueTypeContext = {
-  resolve: (id) => {
-    if (id === listDecl.id) return listDecl
-    if (id === circleDecl.id) return circleDecl
-    if (id === squareDecl.id) return squareDecl
-    if (id === shapeDecl.id) return shapeDecl
-    if (id === userDecl.id) return userDecl
-    return undefined
-  },
-}
+const types: TypeTable = typeTable([listDecl, circleDecl, squareDecl, shapeDecl, userDecl])
+const codec = valueCodec(types)
 
 function chainDepth(value: unknown): number {
   let depth = 0
@@ -94,19 +86,19 @@ function chainDepth(value: unknown): number {
 describe("arbitraryFor number weighting", () => {
   it("samples at least 10% special and boundary numbers", () => {
     console.log(`[drt] number weighting seed=${SEED} cases=${RUNS}`)
-    const samples = fc.sample(arbitraryFor(numTy, ctx), { numRuns: RUNS, seed: SEED })
+    const samples = fc.sample(arbitraryFor(numTy, types), { numRuns: RUNS, seed: SEED })
     const specials = samples.filter((x): x is number => typeof x === "number" && isSpecial(x))
     expect(specials.length / RUNS).toBeGreaterThanOrEqual(0.1)
   })
 
   it("fires the negative-zero, NaN and infinity corners", () => {
-    const samples = fc.sample(arbitraryFor(numTy, ctx), { numRuns: RUNS, seed: SEED })
+    const samples = fc.sample(arbitraryFor(numTy, types), { numRuns: RUNS, seed: SEED })
     expect(samples.some((x) => Object.is(x, -0))).toBe(true)
     expect(samples.some((x) => typeof x === "number" && Number.isNaN(x))).toBe(true)
     expect(samples.includes(Infinity) || samples.includes(-Infinity)).toBe(true)
-    const negZeroEncoded = encodeValue(-0, numTy, ctx)
+    const negZeroEncoded = codec.encode(-0, numTy)
     expect(negZeroEncoded).toEqual({ k: "negZero" })
-    const nanEncoded = encodeValue(NaN, numTy, ctx)
+    const nanEncoded = codec.encode(NaN, numTy)
     expect(nanEncoded).toEqual({ k: "nan" })
   })
 })
@@ -115,7 +107,7 @@ describe("arbitraryFor recursive types", () => {
   it("respects the declared depth bound via fc.letrec", () => {
     const cases = 300
     console.log(`[drt] recursion depth seed=${SEED} cases=${cases}`)
-    const samples = fc.sample(arbitraryFor({ k: "ref", decl: listDecl.id }, ctx, { maxDepth: 3 }), {
+    const samples = fc.sample(arbitraryFor({ k: "ref", decl: listDecl.id }, types, { maxDepth: 3 }), {
       numRuns: cases,
       seed: SEED,
     })
@@ -129,7 +121,7 @@ describe("arbitraryFor optional record fields", () => {
   it("generates both absent keys and undefined values", () => {
     const cases = 300
     const samples = fc.sample(
-      arbitraryFor({ k: "ref", decl: userDecl.id }, ctx, { maxDepth: 2 }),
+      arbitraryFor({ k: "ref", decl: userDecl.id }, types, { maxDepth: 2 }),
       { numRuns: cases, seed: SEED },
     )
     const records = samples.filter(
@@ -145,7 +137,7 @@ describe("arbitraryFor optional record fields", () => {
 describe("arbitraryFor discriminated unions", () => {
   it("fires every variant tag", () => {
     const samples = fc.sample(
-      arbitraryFor({ k: "ref", decl: shapeDecl.id }, ctx, { maxDepth: 2 }),
+      arbitraryFor({ k: "ref", decl: shapeDecl.id }, types, { maxDepth: 2 }),
       { numRuns: 200, seed: SEED },
     )
     const tags = samples.map((v) => (v as { kind: string }).kind)
@@ -171,13 +163,13 @@ describe("arbitraryFor round-trip oracle", () => {
 
   for (const [label, ty] of matrix) {
     it(`round-trips generated ${label} values through tsl-value/0`, () => {
-      const arb = arbitraryFor(ty, ctx)
+      const arb = arbitraryFor(ty, types)
       const samples = fc.sample(arb, { numRuns: 100, seed: SEED })
       for (const value of samples) {
-        const encodedFirst = toJson(encodeValue(value, ty, ctx))
+        const encodedFirst = toJson(codec.encode(value, ty))
         const text = JSON.stringify(encodedFirst)
-        const decoded = decodeValue(fromJson(JSON.parse(text)), ty, ctx)
-        const encodedSecond = toJson(encodeValue(decoded, ty, ctx))
+        const decoded = codec.decode(fromJson(JSON.parse(text)), ty)
+        const encodedSecond = toJson(codec.encode(decoded, ty))
         expect(JSON.stringify(encodedSecond)).toBe(text)
       }
     })
@@ -187,7 +179,7 @@ describe("arbitraryFor round-trip oracle", () => {
 describe("heap-shaped generation", () => {
   it("aliases array elements so identity handling is exercised", () => {
     const elemTy: TsirType = { k: "ref", decl: userDecl.id }
-    const samples = fc.sample(heapShapedFor({ k: "array", elem: elemTy, readonly: false }, ctx), {
+    const samples = fc.sample(heapShapedFor({ k: "array", elem: elemTy, readonly: false }, types), {
       numRuns: 200,
       seed: SEED,
     })
@@ -202,20 +194,20 @@ describe("heap-shaped generation", () => {
 
 describe("arbitraryFor refusals", () => {
   it("refuses function, library-model, opaque and bigint types", () => {
-    expect(() => arbitraryFor({ k: "fn", params: [], result: numTy, throws: null }, ctx)).toThrow(
+    expect(() => arbitraryFor({ k: "fn", params: [], result: numTy, throws: null }, types)).toThrow(
       /outside DRT generation/,
     )
     expect(() =>
-      arbitraryFor({ k: "lib", model: "Effect" as never, args: [] }, ctx),
+      arbitraryFor({ k: "lib", model: "Effect" as never, args: [] }, types),
     ).toThrow(/outside DRT generation/)
-    expect(() => arbitraryFor({ k: "opaque", origin: "unknown" as never }, ctx)).toThrow(
+    expect(() => arbitraryFor({ k: "opaque", origin: "unknown" as never }, types)).toThrow(
       /outside DRT generation/,
     )
-    expect(() => arbitraryFor({ k: "bigint" }, ctx)).toThrow(/bigint/)
+    expect(() => arbitraryFor({ k: "bigint" }, types)).toThrow(/bigint/)
   })
 
   it("refuses unresolved declarations", () => {
-    expect(() => arbitraryFor({ k: "ref", decl: "t:demo#Missing" }, ctx)).toThrow(/unresolved/)
+    expect(() => arbitraryFor({ k: "ref", decl: "t:demo#Missing" }, types)).toThrow(/unresolved/)
   })
 })
 
@@ -225,34 +217,35 @@ describe("arbitraryFor refusals", () => {
  * the strict JSON decoder (`fromJson`), inhabit `ty` as an ENCODING (what
  * the Lean oracle's decoders accept), and decode back to a JS value that
  * still inhabits `ty`. Returns the failures (empty when all hold). */
-function illTyped(samples: readonly unknown[], ty: TsirType, context: ValueTypeContext): string[] {
+function illTyped(samples: readonly unknown[], ty: TsirType, c: ValueCodec): string[] {
   const bad: string[] = []
   for (const x of samples) {
-    const shown = (): string => { try { return JSON.stringify(toJson(encodeValue(x, ty, context))) } catch { return String(x) } }
-    if (!inhabits(x, ty, context)) { bad.push(`value ${shown()}`); continue }
-    const wire = fromJson(JSON.parse(JSON.stringify(toJson(encodeValue(x, ty, context)))))
-    if (!encodingInhabits(wire, ty, context)) { bad.push(`encoding ${shown()}`); continue }
-    if (!inhabits(decodeValue(wire, ty, context), ty, context)) bad.push(`decoded ${shown()}`)
+    const encoded = c.encodeAt(x, ty)
+    if (!encoded.ok) { bad.push(`value ${String(x)}: ${encoded.path}: ${encoded.reason}`); continue }
+    const shown = (): string => JSON.stringify(toJson(encoded.value))
+    const wire = fromJson(JSON.parse(shown()))
+    const mismatch = c.inhabits(wire, ty)
+    if (mismatch !== null) { bad.push(`encoding ${shown()}: ${mismatch}`); continue }
+    const decoded = c.encodeAt(c.decode(wire, ty), ty)
+    if (!decoded.ok) bad.push(`decoded ${shown()}: ${decoded.path}: ${decoded.reason}`)
   }
   return bad
 }
 
 const REPO = resolve(import.meta.dirname, "../../..")
 
-function corpus(): { readonly modules: readonly TsirModule[]; readonly ctx: ValueTypeContext } {
+function corpus(): { readonly modules: readonly TsirModule[]; readonly codec: ValueCodec } {
   const dir = join(REPO, "fixtures/golden/tsir")
   const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as { schemaVersion: string; modules: string[] }
   // The strict decoder (EL-COMP-005 §8): an unknown key or version is refused.
   const modules = manifest.modules.map((path) =>
     decodeTsirModule(manifest.schemaVersion, JSON.parse(readFileSync(join(dir, `${path.replace(/\//g, "__").replace(/\.ts$/, "")}.tsir.json`), "utf8"))))
-  const decls = new Map<string, TsirTypeDecl>(modules.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
-  return { modules, ctx: { resolve: (id: TypeId) => decls.get(id) } }
+  return { modules, codec: valueCodec(programTypeTable(modules)) }
 }
 
 /** A hand-built declaration graph for the depth-bound corners. */
-function graph(decls: readonly TsirTypeDecl[]): ValueTypeContext {
-  const byId = new Map<string, TsirTypeDecl>(decls.map((d) => [d.id as string, d]))
-  return { resolve: (id) => byId.get(id) }
+function graph(decls: readonly TsirTypeDecl[]): TypeTable {
+  return typeTable(decls)
 }
 const ref = (decl: string): TsirType => ({ k: "ref", decl: decl as TypeId })
 const rec = (id: string, fields: readonly (readonly [string, TsirType, boolean])[]): TsirTypeDecl =>
@@ -296,7 +289,7 @@ describe("arbitraryFor at the depth bound (T-P4-10)", () => {
     it(`every sample of ${label} is well-typed at depths 0..3 (seed ${SEED})`, () => {
       for (const maxDepth of [0, 1, 2, 3]) {
         const samples = fc.sample(arbitraryFor(ty, g, { maxDepth }), { numRuns: 300, seed: SEED })
-        expect(illTyped(samples, ty, g), `maxDepth ${maxDepth}`).toEqual([])
+        expect(illTyped(samples, ty, valueCodec(g)), `maxDepth ${maxDepth}`).toEqual([])
       }
     })
   }
@@ -336,7 +329,7 @@ describe("arbitraryFor at the depth bound (T-P4-10)", () => {
 
 describe("arbitraryFor over the corpus (T-P4-10)", () => {
   it(`every sample of every corpus parameter type decodes strictly and inhabits its type (seed ${SEED})`, () => {
-    const { modules, ctx: corpusCtx } = corpus()
+    const { modules, codec: corpusCodec } = corpus()
     const params = modules.flatMap((m) => m.functions.flatMap((f) => f.params.map((p, i) => ({ where: `${f.id}#${i}`, type: p.type }))))
     let checked = 0
     const refused: string[] = []
@@ -344,7 +337,7 @@ describe("arbitraryFor over the corpus (T-P4-10)", () => {
     for (const { where, type } of params) {
       let arb: fc.Arbitrary<unknown>
       try {
-        arb = arbitraryFor(type, corpusCtx)
+        arb = arbitraryFor(type, corpusCodec.types)
       } catch (error) {
         // Only the kinds DRT never generates (functions, library models,
         // opaque, bigint) may refuse; a corpus type with no finite value
@@ -354,7 +347,7 @@ describe("arbitraryFor over the corpus (T-P4-10)", () => {
         continue
       }
       const samples = fc.sample(arb, { numRuns: 40, seed: SEED })
-      for (const bad of illTyped(samples, type, corpusCtx)) failures.push(`${where}: ${bad}`)
+      for (const bad of illTyped(samples, type, corpusCodec)) failures.push(`${where}: ${bad}`)
       checked += samples.length
     }
     console.log(`[drt] corpus params seed=${SEED} params=${params.length} samples=${checked} refused=${refused.length}`)
@@ -389,50 +382,6 @@ describe("depth-bound refusals and the encoding checker's edges (T-P4-10 review)
     const qs = fc.sample(arbitraryFor(ref("t:r#Q"), g, { maxDepth: 0 }), { numRuns: 50, seed: SEED }) as { parent: Record<string, unknown> }[]
     expect(qs.every((q) => !("child" in q.parent) && typeof q.parent.v === "number")).toBe(true)
   })
-
-  // Each verdict was checked against the Lean decoders (`TsLean.Oracle`).
-  const E = ref("t:r#E")
-  const i = (n: number) => ({ k: "int", digits: String(n) }) as const
-  const s = (value: string) => ({ k: "str", value }) as const
-  it("follows the oracle decoders on literals, strings, keys and envelopes", () => {
-    expect(encodingInhabits({ k: "negZero" }, { k: "lit", value: 0 }, g)).toBe(true)
-    expect(encodingInhabits(s("a"), E, g)).toBe(true)
-    expect(encodingInhabits(s("x"), { k: "lit", value: "x" }, g)).toBe(true)
-    expect(encodingInhabits({ k: "shared", slots: [], root: s("a") }, E, g)).toBe(true)
-    const numSet: TsirType = { k: "set", elem: { k: "num" } }
-    expect(encodingInhabits({ k: "set", values: [i(1), i(2)] }, numSet, g)).toBe(true)
-    expect(encodingInhabits({ k: "set", values: [i(1), i(1)] }, numSet, g)).toBe(false)
-    expect(encodingInhabits({ k: "set", values: [i(0), { k: "negZero" }] }, numSet, g)).toBe(false)
-    expect(encodingInhabits({ k: "set", values: [{ k: "nan" }, { k: "nan" }] }, numSet, g)).toBe(false)
-    expect(encodingInhabits({ k: "set", values: [i(2 ** 53), { k: "int", digits: "9007199254740993" }] }, numSet, g)).toBe(true)
-    // Two fractions: the oracle answers `outside`, not malformed.
-    expect(encodingInhabits({ k: "set", values: [{ k: "frac", decimal: "0.5" }, { k: "frac", decimal: "0.25" }] }, numSet, g)).toBe(true)
-    const strMap: TsirType = { k: "map", key: { k: "str" }, value: { k: "num" } }
-    expect(encodingInhabits({ k: "map", entries: [[s("a"), i(1)], [s("a"), i(2)]] }, strMap, g)).toBe(false)
-  })
-
-  it("agrees with the oracle's key decoders on enum/literal keys (T-P4-11); stricter only on fractional literals", () => {
-    // `decSet (.strIn …)` / `decMap (.strIn …)` refuse a non-member key, as this does.
-    expect(encodingInhabits({ k: "set", values: [s("zz")] }, { k: "set", elem: E }, g)).toBe(false)
-    expect(encodingInhabits({ k: "map", entries: [[s("zz"), i(1)]] }, { k: "map", key: E, value: { k: "num" } }, g)).toBe(false)
-    expect(encodingInhabits({ k: "set", values: [s("a")] }, { k: "set", elem: E }, g)).toBe(true)
-    // Lossy by design (the model has one `frac`): the oracle admits any fraction here.
-    expect(encodingInhabits({ k: "frac", decimal: "0.25" }, { k: "lit", value: 0.5 }, g)).toBe(false)
-  })
-
-  it("terminates on an alias-only cycle: nothing inhabits it (T-P4-11)", () => {
-    for (const t of [ref("t:r#X"), ref("t:r#OptA"), { k: "array", elem: ref("t:r#X"), readonly: false } as TsirType]) {
-      expect(inhabits(1, t, g)).toBe(false)
-      expect(encodingInhabits(i(1), t, g)).toBe(false)
-      expect(encodingInhabits({ k: "shared", slots: [], root: i(1) }, t, g)).toBe(false)
-    }
-    // `undefined` inhabits the option cycle without entering it; recursion through a container still terminates.
-    expect(inhabits(undefined, ref("t:r#OptA"), g)).toBe(true)
-    expect(encodingInhabits({ k: "undef" }, ref("t:r#OptA"), g)).toBe(true)
-    expect(inhabits([[], [[]]], ref("t:r#Tree"), g)).toBe(true)
-    expect(encodingInhabits({ k: "arr", items: [{ k: "arr", items: [] }] }, ref("t:r#Tree"), g)).toBe(true)
-    expect(inhabits([], { k: "array", elem: ref("t:r#X"), readonly: false }, g)).toBe(true)
-  })
 })
 
 /* T-P4-07: generator power. A boundary flip (`<` emitted as `<=`) is only
@@ -440,7 +389,7 @@ describe("depth-bound refusals and the encoding checker's edges (T-P4-10 review)
  * numbers almost never are. The PR profile (200 cases per function) must
  * still see it: correlated values (ties) and directed literal pools. */
 describe("generator power: correlated values and directed pools (T-P4-07)", () => {
-  const { modules, ctx: corpusCtx } = corpus()
+  const { modules, codec: corpusCodec } = corpus()
   const pools = new Map(modules.map((m) => [m.path as string, literalPools(m)] as const))
   const drtFn = (key: string): DrtFunction => {
     const mod = modules.find((m) => m.functions.some((f) => f.id === key))!
@@ -476,7 +425,7 @@ describe("generator power: correlated values and directed pools (T-P4-07)", () =
   /** The cases of one seed that tell `<` from `<=` and `>=` from `>`. */
   const kills = (seed: number): { readonly lt: number; readonly ge: number } => {
     const fn = drtFn(KEY)
-    const samples = fc.sample(caseArbitrary(fn, corpusCtx, pools.get(fn.module)), { seed, numRuns: PR_CASES }) as [PNode, number][]
+    const samples = fc.sample(caseArbitrary(fn, corpusCodec, pools.get(fn.module)), { seed, numRuns: PR_CASES }) as [PNode, number][]
     let ltKills = 0
     let geKills = 0
     for (const [n, x] of samples) {
@@ -512,7 +461,7 @@ describe("generator power: correlated values and directed pools (T-P4-07)", () =
         const params = f.params.map((p) => p.type)
         let arb: fc.Arbitrary<unknown[]>
         try {
-          arb = argumentsArbitrary(params, corpusCtx, { literals: pools.get(m.path)!, paramPools: pools.get(m.path)!.params?.[f.id] ?? [] })
+          arb = argumentsArbitrary(params, corpusCodec.types, { literals: pools.get(m.path)!, paramPools: pools.get(m.path)!.params?.[f.id] ?? [] })
         } catch (error) {
           expect(String(error), f.id).toMatch(/outside DRT generation|bigint values/)
           continue
@@ -522,7 +471,7 @@ describe("generator power: correlated values and directed pools (T-P4-07)", () =
         // run's (sentinel-spelled strings in `{utf16}`, T-P4-12).
         const fn = { ...drtFn(f.id), params } as DrtFunction
         fc.sample(arb, { numRuns: 60, seed: SEED }).forEach((args, i) => {
-          if (makeCase(fn, args, i, corpusCtx).illTyped) failures.push(`${f.id}: ${JSON.stringify(args)}`)
+          if (makeCase(fn, args, i, corpusCodec).illTyped) failures.push(`${f.id}: ${JSON.stringify(args)}`)
           checked += 1
         })
       }
@@ -533,39 +482,39 @@ describe("generator power: correlated values and directed pools (T-P4-07)", () =
   })
 
   it("ties make numbers across parameters equal and adjacent, and leave some cases independent", () => {
-    const pairs = fc.sample(argumentsArbitrary([numTy, numTy], ctx), { numRuns: 2000, seed: SEED }) as [number, number][]
+    const pairs = fc.sample(argumentsArbitrary([numTy, numTy], types), { numRuns: 2000, seed: SEED }) as [number, number][]
     const equal = pairs.filter(([a, b]) => Object.is(a, b) || a === b).length / pairs.length
     const adjacent = pairs.filter(([a, b]) => Math.abs(a - b) === 1).length / pairs.length
     console.log(`[drt] ties seed=${SEED}: equal ${equal}, adjacent ${adjacent}`)
     expect(equal).toBeGreaterThan(0.3)
     expect(adjacent).toBeGreaterThan(0.1)
     // Without ties two doubles essentially never coincide: the baseline.
-    const independent = fc.sample(fc.tuple(arbitraryFor(numTy, ctx), arbitraryFor(numTy, ctx)), { numRuns: 2000, seed: SEED })
+    const independent = fc.sample(fc.tuple(arbitraryFor(numTy, types), arbitraryFor(numTy, types)), { numRuns: 2000, seed: SEED })
     expect(independent.filter(([a, b]) => a === b).length / 2000).toBeLessThan(0.1)
     expect(pairs.filter(([a, b]) => a !== b && Math.abs(a - b) !== 1).length / pairs.length).toBeGreaterThan(0.08)
   })
 
   it("a broadcast tie reaches a value deep in a structure: every element of a list can equal the other argument", () => {
     const ty: TsirType = { k: "array", elem: numTy, readonly: true }
-    const cases = fc.sample(argumentsArbitrary([ty, numTy], ctx), { numRuns: 1000, seed: SEED }) as [number[], number][]
+    const cases = fc.sample(argumentsArbitrary([ty, numTy], types), { numRuns: 1000, seed: SEED }) as [number[], number][]
     expect(cases.some(([xs, x]) => xs.length >= 3 && xs.every((e) => e === x))).toBe(true)
   })
 
   it("ties never write a union's tag, a literal-typed field, a map key or a set member", () => {
-    const tagged = fc.sample(argumentsArbitrary([{ k: "ref", decl: shapeDecl.id as TypeId }, { k: "ref", decl: shapeDecl.id as TypeId }], ctx), { numRuns: 500, seed: SEED })
-    for (const args of tagged) for (const a of args) expect(inhabits(a, { k: "ref", decl: shapeDecl.id as TypeId }, ctx)).toBe(true)
+    const tagged = fc.sample(argumentsArbitrary([{ k: "ref", decl: shapeDecl.id as TypeId }, { k: "ref", decl: shapeDecl.id as TypeId }], types), { numRuns: 500, seed: SEED })
+    for (const args of tagged) for (const a of args) expect(codec.encodeAt(a, { k: "ref", decl: shapeDecl.id as TypeId }).ok).toBe(true)
     const lit: TsirType = { k: "tuple", elems: [{ k: "lit", value: 3 }, numTy], readonly: true }
-    const withLit = fc.sample(argumentsArbitrary([lit, numTy], ctx), { numRuns: 500, seed: SEED }) as [[number, number], number][]
+    const withLit = fc.sample(argumentsArbitrary([lit, numTy], types), { numRuns: 500, seed: SEED }) as [[number, number], number][]
     expect(withLit.every(([[three]]) => three === 3)).toBe(true)
     const mapTy: TsirType = { k: "map", key: numTy, value: numTy }
-    const maps = fc.sample(argumentsArbitrary([mapTy, numTy], ctx), { numRuns: 300, seed: SEED })
-    for (const args of maps) expect(inhabits(args[0], mapTy, ctx)).toBe(true)
+    const maps = fc.sample(argumentsArbitrary([mapTy, numTy], types), { numRuns: 300, seed: SEED })
+    for (const args of maps) expect(codec.encodeAt(args[0], mapTy).ok).toBe(true)
   })
 
   it("correlate works on a copy: the generated value fast-check keeps for shrinking is never mutated", () => {
     const args = [[1, 2, 3], 7] as unknown[]
     const before = JSON.stringify(args)
-    const out = correlate(args, [{ k: "array", elem: numTy, readonly: true }, numTy], ctx, [{ group: 0, target: 0, source: 0, delta: 0, all: true }])
+    const out = correlate(args, [{ k: "array", elem: numTy, readonly: true }, numTy], types, [{ group: 0, target: 0, source: 0, delta: 0, all: true }])
     expect(JSON.stringify(args)).toBe(before)
     expect(out).not.toBe(args)
     expect(new Set((out[0] as number[]).concat(out[1] as number)).size).toBe(1)
@@ -584,7 +533,7 @@ describe("generator power: correlated values and directed pools (T-P4-07)", () =
 
   it("a field with a directed pool takes a pool literal in most cases (tag === \"compare\" is no longer rare)", () => {
     const fn = drtFn(KEY)
-    const samples = fc.sample(caseArbitrary(fn, corpusCtx, pools.get(fn.module)), { seed: SEED, numRuns: 1000 }) as [PNode, number][]
+    const samples = fc.sample(caseArbitrary(fn, corpusCodec, pools.get(fn.module)), { seed: SEED, numRuns: 1000 }) as [PNode, number][]
     expect(samples.filter(([n]) => n.tag === "compare").length / 1000).toBeGreaterThan(0.06)
   })
 
@@ -596,7 +545,7 @@ describe("generator power: correlated values and directed pools (T-P4-07)", () =
       for (let i = 0; i < Math.min(x.length, y.length); i += 1) if (x[i] !== y[i]) return x[i]! < y[i]!
       return x.length < y.length
     }
-    const lists = fc.sample(argumentsArbitrary([{ k: "array", elem: strTy, readonly: true }], ctx), { numRuns: 200, seed: SEED }) as [string[]][]
+    const lists = fc.sample(argumentsArbitrary([{ k: "array", elem: strTy, readonly: true }], types), { numRuns: 200, seed: SEED }) as [string[]][]
     const disagree = lists.filter(([xs]) => xs.some((a) => xs.some((b) => (a < b) !== cpLess(a, b))))
     expect(disagree.length).toBeGreaterThan(0)
   })

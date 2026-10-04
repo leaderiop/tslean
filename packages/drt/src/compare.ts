@@ -1,5 +1,5 @@
 import { fromJson, resolveShared } from "@ts-lean/tsir"
-import type { TslValue, TsirType, TsirTypeDecl, ValueTypeContext } from "@ts-lean/tsir"
+import type { TslValue, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
 
 /* T-P4-05 — the DRT comparator and classification (ADR-EL-014,
  * EL-COMP-009 §7, §8).
@@ -155,19 +155,17 @@ function sameNumber(node: TslValue, lean: TslValue): boolean {
 }
 
 interface Guide {
-  readonly ctx: ValueTypeContext
+  readonly types: TypeTable
 }
 
-/** Follow aliases (bounded: an alias cycle has no value). */
-function resolveType(ty: TsirType | null, g: Guide): { readonly ty: TsirType | null; readonly decl: TsirTypeDecl | undefined } {
-  let cur = ty
-  for (let hops = 0; hops < 64 && cur !== null && cur.k === "ref"; hops += 1) {
-    const decl = g.ctx.resolve(cur.decl)
-    if (decl === undefined) return { ty: cur, decl: undefined }
-    if (decl.k !== "alias") return { ty: cur, decl }
-    cur = decl.target
-  }
-  return { ty: cur, decl: undefined }
+/** The declaration lens, projected for the comparator: a structural type, or the declaration a ref names
+ * through any alias chain. An unresolvable ref (unknown id, alias cycle) guides nothing. */
+function resolveGuide(ty: TsirType | null, g: Guide): { readonly ty: TsirType | null; readonly decl: TsirTypeDecl | undefined } {
+  if (ty === null) return { ty, decl: undefined }
+  const r = g.types.resolve(ty)
+  if (r.k === "type") return { ty: r.ty, decl: undefined }
+  if (r.k === "decl") return { ty: r.ty, decl: r.decl }
+  return { ty, decl: undefined }
 }
 
 /** A type the comparator cannot use for guidance compares structurally. */
@@ -185,12 +183,12 @@ function recordFields(fields: readonly (readonly [string, TslValue])[]): Map<str
 
 /** Compare the Node value with the Lean value at the declared type `ty`
  * (`null`: structurally, no optional-field equivalence). */
-export function compareValues(node: TslValue, lean: TslValue, ty: TsirType | null, ctx: ValueTypeContext): ValueMismatch {
-  return cmp(resolveShared(node), resolveShared(lean), ty, { ctx }, "$")
+export function compareValues(node: TslValue, lean: TslValue, ty: TsirType | null, types: TypeTable): ValueMismatch {
+  return cmp(resolveShared(node), resolveShared(lean), ty, { types }, "$")
 }
 
 function cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guide, path: string): ValueMismatch {
-  const { ty, decl } = resolveType(declared, g)
+  const { ty, decl } = resolveGuide(declared, g)
   // `T | undefined`: both `undefined`, or both a `T` (one-sided is a kind mismatch below).
   if (ty !== null && ty.k === "option") return cmp(node, lean, node.k === "undef" && lean.k === "undef" ? null : ty.some, g, path)
   const guided = !structural(ty)
@@ -349,7 +347,7 @@ const errorText = (e: JsErrorInfo): string =>
   `${e.ctor}${e.name !== e.ctor ? ` (name ${JSON.stringify(e.name)})` : ""}: ${JSON.stringify(e.message)}`
 
 /** Put one case in exactly one bucket (EL-COMP-009 §8). */
-export function classify(node: NodeCapture, lean: LeanAnswer, sig: CompareSignature, ctx: ValueTypeContext): Verdict {
+export function classify(node: NodeCapture, lean: LeanAnswer, sig: CompareSignature, types: TypeTable): Verdict {
   // 1. Nothing comparable ran: a harness defect, never a pass.
   if (lean.k === "garbled") return { bucket: "harness", detail: `oracle protocol violation (${lean.problem}): ${lean.line.slice(0, 200)}` }
   if (lean.k === "error") return { bucket: "harness", detail: `oracle request error: ${lean.message}` }
@@ -369,7 +367,7 @@ export function classify(node: NodeCapture, lean: LeanAnswer, sig: CompareSignat
   if (node.k === "ok" && lean.k === "throw") return { bucket: "divergence", kind: "ok/throw", detail: `Node returned ${show(node.value)}; Lean threw ${show(lean.value)}` }
   if (node.k === "throw" && lean.k === "ok") return { bucket: "divergence", kind: "throw/ok", detail: `Node threw ${show(node.value)}; Lean returned ${show(lean.value)}` }
   const ty = node.k === "ok" ? sig.result : sig.throws === "opaque" || sig.throws === null ? null : sig.throws
-  const compared = compareValues(node.value, lean.value, ty, ctx)
+  const compared = compareValues(node.value, lean.value, ty, types)
   if (compared !== null) return { bucket: "divergence", kind: node.k === "ok" ? "ok/ok" : "throw/throw", detail: compared }
   // 4. Equal values, but Node did something the model has no counterpart for
   //    (an undeclared field, a class instance, an unmodelled argument mutation).
@@ -395,11 +393,11 @@ export function verdictLabel(v: Verdict): string {
  * object with an extra own property is observably different even when every
  * declared field agrees. The type-guided encoder drops such fields, so this
  * walk runs on the raw value. */
-export function undeclaredFields(x: unknown, ty: TsirType | null, ctx: ValueTypeContext, path = "$"): string[] {
+export function undeclaredFields(x: unknown, ty: TsirType | null, types: TypeTable, path = "$"): string[] {
   const out: string[] = []
   const walk = (v: unknown, t: TsirType | null, at: string, depth: number): void => {
     if (depth > 64 || v === null || typeof v !== "object") return
-    const { ty: r, decl } = resolveType(t, { ctx })
+    const { ty: r, decl } = resolveGuide(t, { types })
     if (r === null || structural(r)) return
     if (r.k === "option") return walk(v, r.some, at, depth + 1)
     if (Array.isArray(v)) {
@@ -424,7 +422,7 @@ export function undeclaredFields(x: unknown, ty: TsirType | null, ctx: ValueType
     } else if (decl?.k === "union") {
       const tag = o[decl.tagField]
       const variant = typeof tag === "string" ? decl.variants.find((c) => c.tag === tag) : undefined
-      const rec = variant === undefined ? undefined : ctx.resolve(variant.record)
+      const rec = variant === undefined ? undefined : types.decl(variant.record)
       if (rec?.k !== "record") return
       fields = rec.fields
       allowed = new Set([decl.tagField, ...rec.fields.map((f) => f.name)])

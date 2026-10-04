@@ -3,7 +3,8 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 
-import type { TslValue, TsirType, ValueTypeContext } from "@ts-lean/tsir"
+import { typeTable, valueCodec } from "@ts-lean/tsir"
+import type { TslValue, TsirType } from "@ts-lean/tsir"
 import { decodeArgs, runTs } from "../src/tsrunner.ts"
 import { FIXTURES } from "./tsrunner.fixtures.ts"
 
@@ -23,9 +24,7 @@ const counterDecl = {
   exact: true,
 } as const
 
-const counterCtx: ValueTypeContext = {
-  resolve: (id) => (id === counterDecl.id ? counterDecl : undefined),
-}
+const counterCodec = valueCodec(typeTable([counterDecl]))
 
 describe("runTs results", () => {
   it("reports a module that does not load as a runner error, never as a thrown outcome (T-PS-11)", async () => {
@@ -137,7 +136,7 @@ describe("runTs argument post-state", () => {
       args: [{ count: 1 }],
       argTypes: [counterTy],
       resultType: { k: "num" },
-      ctx: counterCtx,
+      codec: counterCodec,
     })
     expect(outcome.status).toBe("ok")
     if (outcome.status !== "ok") return
@@ -227,7 +226,7 @@ describe("runTs errors and replay seam", () => {
       { k: "int", digits: "21" },
       { k: "str", value: "replayed" },
     ]
-    const decoded = decodeArgs(args, [{ k: "num" }, { k: "str" }])
+    const decoded = decodeArgs(args, [{ k: "num" }, { k: "str" }], counterCodec)
     expect(decoded).toEqual([21, "replayed"])
     const outcome = await runTs({
       modulePath: fixturePath("math.ts"),
@@ -242,7 +241,7 @@ describe("runTs errors and replay seam", () => {
 
   it("keeps the golden corpus decodable through the same seam", () => {
     const negZero: TslValue = { k: "negZero" }
-    expect(decodeArgs([negZero], [{ k: "num" }])[0]).toBe(-0)
+    expect(decodeArgs([negZero], [{ k: "num" }], counterCodec)[0]).toBe(-0)
   })
 })
 

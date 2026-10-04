@@ -19,8 +19,16 @@ import {
   type QueryVerdict,
   type SolvedQuery,
 } from "../src/commands/analyze.ts"
-import { decodeValue, fromJson, type TsirFunction, type TsirModule } from "@ts-lean/tsir"
+import { decodeNumber, fromJson, typeTable, valueCodec, type TsirFunction, type TsirModule, type TslValue } from "@ts-lean/tsir"
 import type { ReplayEvidence } from "@ts-lean/smt/reify.ts"
+
+const codec = valueCodec(typeTable([]))
+/** The untyped reading of a tsl-value/0 report value: numbers as numbers, strings as strings. */
+const readBack = (v: TslValue): unknown =>
+  v.k === "str" ? v.value
+    : v.k === "arr" ? v.items.map(readBack)
+      : v.k === "rec" ? Object.fromEntries(v.fields.map(([k, x]) => [k, readBack(x)]))
+        : decodeNumber(v)
 
 const CLI = join(import.meta.dirname, "../src/main.ts")
 const NODE = process.execPath
@@ -531,7 +539,7 @@ describe("counterexample inputs in the report (T-PS-20)", () => {
     // Every value reads back with the untyped tsl-value/0 decoder alone: the
     // numbers as numbers, the string as the string.
     const input = counterexampleJson(v.counterexample!).input!
-    const back = Object.fromEntries(Object.entries(input).map(([k, x]) => [k, decodeValue(fromJson(x), null)]))
+    const back = Object.fromEntries(Object.entries(input).map(([k, x]) => [k, readBack(fromJson(x))]))
     expect(back).toEqual({ a: Number.NaN, b: Number.POSITIVE_INFINITY, c: -0, s: "NaN" })
     expect(Object.is(back["c"], -0)).toBe(true)
   })
@@ -539,12 +547,12 @@ describe("counterexample inputs in the report (T-PS-20)", () => {
   it("keeps a sentinel-spelled string a string in untyped and nested positions", () => {
     // A num-typed result that is really a string (the type does not guide
     // it), and strings inside a record and an array.
-    expect(counterexampleJson({ result: { kind: "returned", actual: showValue("+Inf", { k: "num" }) } })).toEqual({ result: { actual: { utf16: [43, 73, 110, 102] } } })
-    const nested = showValue({ tag: "-Inf", xs: ["NaN", "ok", Number.NaN] }, null)
+    expect(counterexampleJson({ result: { kind: "returned", actual: showValue("+Inf", { k: "num" }, codec) } })).toEqual({ result: { actual: { utf16: [43, 73, 110, 102] } } })
+    const nested = showValue({ tag: "-Inf", xs: ["NaN", "ok", Number.NaN] }, null, codec)
     expect(counterexampleJson({ result: { kind: "returned", actual: nested } })).toEqual({
       result: { actual: { rec: [["tag", { utf16: [45, 73, 110, 102] }], ["xs", { arr: [{ utf16: [78, 97, 78] }, "ok", "NaN"] }]] } },
     })
-    expect(decodeValue(fromJson({ rec: [["tag", { utf16: [45, 73, 110, 102] }]] }), null)).toEqual({ tag: "-Inf" })
+    expect(readBack(fromJson({ rec: [["tag", { utf16: [45, 73, 110, 102] }]] }))).toEqual({ tag: "-Inf" })
     expect(formatTsl({ k: "str", value: "NaN" })).toBe('"NaN"')
     expect(formatTsl({ k: "str", value: "\ud800" })).toBe('"\\ud800"')
   })

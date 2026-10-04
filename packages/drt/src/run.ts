@@ -3,9 +3,9 @@ import type { DrtChild, DrtSpawn } from "node:child_process"
 import { Worker } from "node:worker_threads"
 import { pathToFileURL } from "node:url"
 import * as fc from "fast-check"
-import { decodeValue, encodeValue, fromJson, toJson } from "@ts-lean/tsir"
-import type { TslValue, TsirModule, TsirType, ValueTypeContext } from "@ts-lean/tsir"
-import { argumentsArbitrary, encodingInhabits, inhabits } from "./arbitrary.ts"
+import { fromJson, toJson } from "@ts-lean/tsir"
+import type { TslValue, TsirModule, TsirType, ValueCodec } from "@ts-lean/tsir"
+import { argumentsArbitrary } from "./arbitrary.ts"
 import type { LeafPool, LiteralPools } from "./arbitrary.ts"
 import { classify, parseLeanLine, undeclaredFields, verdictLabel } from "./compare.ts"
 import type { CompareSignature, DivergenceKind, JsErrorInfo, LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
@@ -71,7 +71,8 @@ export interface OracleCommand {
 
 export interface DrtOptions {
   readonly functions: readonly DrtFunction[]
-  readonly ctx: ValueTypeContext
+  /** The one encoder, decoder and inhabitation judge of the run, built from the program's type table. */
+  readonly codec: ValueCodec
   readonly oracle: OracleCommand
   readonly seed: number
   /** Cases per function with parameters (a constant or a nullary function
@@ -227,10 +228,10 @@ export function functionSeed(seed: number, key: string): number {
  * T-P4-03 deriver with the module's literal pools, the function's
  * parameter-directed pools and correlated values (`argumentsArbitrary`,
  * T-P4-07). */
-export function caseArbitrary(fn: DrtFunction, ctx: ValueTypeContext, literals: LiteralPools | undefined): fc.Arbitrary<unknown[]> {
-  if (literals === undefined) return argumentsArbitrary(fn.params, ctx)
+export function caseArbitrary(fn: DrtFunction, codec: ValueCodec, literals: LiteralPools | undefined): fc.Arbitrary<unknown[]> {
+  if (literals === undefined) return argumentsArbitrary(fn.params, codec.types)
   const paramPools = literals.params?.[fn.key]
-  return argumentsArbitrary(fn.params, ctx, paramPools === undefined ? { literals } : { literals, paramPools })
+  return argumentsArbitrary(fn.params, codec.types, paramPools === undefined ? { literals } : { literals, paramPools })
 }
 
 /* ---------------- the Lean side: a pipelined oracle process ---------------- */
@@ -598,26 +599,49 @@ export interface DrtCase {
   readonly request: string
   /** The sample itself was ill-typed (a generator defect: harness). */
   readonly illTyped: boolean
+  /** Why: the first argument whose typed encoding failed or whose encoding the codec's `inhabits` rejects. */
+  readonly illTypedReason: string | null
+  /** The codec's `outside` answer for the arguments (`"outside: nonIntegral"`: two fractional keys in one
+   * map/set), which the Lean oracle declines with `fail input:nonIntegral`; `null` for every other case. */
+  readonly outside: string | null
 }
+
+/** What the oracle answers to an input the model cannot tell apart (`Oracle.lean`, `.outside` -> `input:<reason>`). */
+const ORACLE_OUTSIDE_INPUT = "input:nonIntegral"
 
 /** Classify one case: a sample that does not inhabit its declared types is
- * a generator defect (harness), never compared silently. */
-export function classifyCase(c: DrtCase, node: NodeCapture, lean: LeanAnswer, sig: CompareSignature, ctx: ValueTypeContext): Verdict {
-  if (c.illTyped) return { bucket: "harness", detail: "the generated sample does not inhabit its declared parameter types (generator defect)" }
-  return classify(node, lean, sig, ctx)
+ * a generator defect (harness), never compared silently. The oracle and the
+ * codec must agree on which inputs are outside the model (`ValueCodec.outside`
+ * against `fail input:nonIntegral`): a disagreement is a harness defect. */
+export function classifyCase(c: DrtCase, node: NodeCapture, lean: LeanAnswer, sig: CompareSignature, codec: ValueCodec): Verdict {
+  if (c.illTyped) return { bucket: "harness", detail: `the generated sample does not inhabit its declared parameter types (generator defect${c.illTypedReason === null ? "" : `: ${c.illTypedReason}`})` }
+  const declined = lean.k === "fail" && lean.reason === ORACLE_OUTSIDE_INPUT
+  const answered = lean.k === "ok" || lean.k === "throw" || lean.k === "none" || lean.k === "fail"
+  if (c.outside !== null && answered && !declined) return { bucket: "harness", detail: `the codec says the input is ${c.outside}, but the oracle answered ${lean.k}${lean.k === "fail" ? ` ${lean.reason}` : ""}` }
+  if (c.outside === null && declined) return { bucket: "harness", detail: "the oracle declined the input as outside the model (input:nonIntegral), but the codec says it is inside" }
+  return classify(node, lean, sig, codec.types)
 }
 
-export function makeCase(fn: DrtFunction, raw: readonly unknown[], index: number, ctx: ValueTypeContext): DrtCase {
-  let illTyped = !fn.params.every((p, i) => inhabits(raw[i], p, ctx))
+export function makeCase(fn: DrtFunction, raw: readonly unknown[], index: number, codec: ValueCodec): DrtCase {
+  let illTypedReason: string | null = null
+  let outside: string | null = null
   let args: TslValue[] = []
-  try {
-    args = fn.params.map((p, i) => encodeValue(raw[i], p, ctx))
-    if (!args.every((a, i) => encodingInhabits(a, fn.params[i]!, ctx))) illTyped = true
-  } catch {
-    illTyped = true
-    args = fn.params.map(() => ({ k: "undef" }))
+  for (let i = 0; i < fn.params.length && illTypedReason === null; i += 1) {
+    const encoded = codec.encodeAt(raw[i], fn.params[i]!)
+    if (!encoded.ok) {
+      illTypedReason = `argument ${i} does not encode at its type: ${encoded.path}: ${encoded.reason}`
+      break
+    }
+    const mismatch = codec.inhabits(encoded.value, fn.params[i]!)
+    if (mismatch !== null) {
+      illTypedReason = `argument ${i} is not accepted by the oracle's decoders: ${mismatch}`
+      break
+    }
+    outside ??= codec.outside(encoded.value, fn.params[i]!)
+    args.push(encoded.value)
   }
-  return { index, args, request: JSON.stringify({ fn: fn.key, args: args.map(toJson) }), illTyped }
+  if (illTypedReason !== null) args = fn.params.map(() => ({ k: "undef" }))
+  return { index, args, request: JSON.stringify({ fn: fn.key, args: args.map(toJson) }), illTyped: illTypedReason !== null, illTypedReason, outside: illTypedReason === null ? outside : null }
 }
 
 /** The Node call of a case: the arguments decoded from the same tsl-value
@@ -625,12 +649,13 @@ export function makeCase(fn: DrtFunction, raw: readonly unknown[], index: number
  * directly; the request line and the typed values agree without a type,
  * because the canonical encoding gives the string "NaN" and the number NaN
  * distinct spellings (EL-COMP-009 §3). */
-function nodeCall(fn: DrtFunction, c: DrtCase, ctx: ValueTypeContext): NodeCall {
+function nodeCall(fn: DrtFunction, c: DrtCase, codec: ValueCodec): NodeCall {
   return {
     exportName: fn.name,
     constant: fn.kind === "constant",
     async: fn.async,
-    args: c.args.map((a, i) => decodeValue(a, fn.params[i] ?? null, ctx)),
+    // An ill-typed case is a harness verdict whatever Node does; its placeholder arguments are not decoded.
+    args: c.illTyped ? c.args.map(() => undefined) : c.args.map((a, i) => codec.decode(a, fn.params[i]!)),
   }
 }
 
@@ -645,7 +670,7 @@ const canonical = (v: TslValue): string => JSON.stringify(v)
 
 /** Encode what the worker saw into a `NodeCapture` (type-guided), with the
  * Node-side observations the model has no counterpart for as violations. */
-export function captureNode(fn: DrtFunction, c: DrtCase, raw: RawNodeResult, ctx: ValueTypeContext): NodeCapture {
+export function captureNode(fn: DrtFunction, c: DrtCase, raw: RawNodeResult, codec: ValueCodec): NodeCapture {
   if (raw.k === "timeout") return { k: "timeout", ms: raw.ms }
   if (raw.k === "died") return { k: "harness", message: raw.message }
   const r = raw.reply
@@ -656,25 +681,31 @@ export function captureNode(fn: DrtFunction, c: DrtCase, raw: RawNodeResult, ctx
   const violations = [...(r.exotic ?? [])]
   const thrown = r.ok !== true
   const ty = thrown ? (fn.throws === "opaque" || fn.throws === null ? null : fn.throws) : fn.result
+  // Typed where the declaration guides; structural exactly where it does not (an opaque or non-throwing
+  // `throws`, `ty === null`): forcing a type there would reject a correct translation.
   let value: TslValue
-  try {
-    value = encodeValue(r.value, ty, ctx)
-  } catch (failure) {
-    return { k: "unencodable", what: thrown ? "thrown" : "result", message: failure instanceof Error ? failure.message : String(failure) }
+  if (ty === null) {
+    try {
+      value = codec.encodeUntyped(r.value)
+    } catch (failure) {
+      return { k: "unencodable", what: thrown ? "thrown" : "result", message: failure instanceof Error ? failure.message : String(failure) }
+    }
+  } else {
+    const encoded = codec.encodeAt(r.value, ty)
+    if (!encoded.ok) return { k: "unencodable", what: thrown ? "thrown" : "result", message: `${encoded.path}: ${encoded.reason}` }
+    value = encoded.value
   }
-  violations.push(...undeclaredFields(r.value, ty, ctx, thrown ? "$<thrown>" : "$"))
+  violations.push(...undeclaredFields(r.value, ty, codec.types, thrown ? "$<thrown>" : "$"))
   // Post-state (ADR-EL-014): every argument must be unchanged (a declaration
   // that declares a mutated parameter is never run: the oracle protocol
   // answers no post-state to compare it with).
   fn.params.forEach((p, i) => {
     const after = r.args?.[i]
     let changed: string | null = null
-    try {
-      if (canonical(encodeValue(after, p, ctx)) !== canonical(c.args[i]!)) changed = "its encoding changed"
-    } catch (failure) {
-      changed = `it no longer encodes (${failure instanceof Error ? failure.message : String(failure)})`
-    }
-    const extra = undeclaredFields(after, p, ctx, `$arg${i}`)
+    const encoded = codec.encodeAt(after, p)
+    if (!encoded.ok) changed = `it no longer encodes (${encoded.path}: ${encoded.reason})`
+    else if (canonical(encoded.value) !== canonical(c.args[i]!)) changed = "its encoding changed"
+    const extra = undeclaredFields(after, p, codec.types, `$arg${i}`)
     if (changed !== null) violations.push(`$arg${i}: argument mutated by the call (${changed}); the model has no post-state for it`)
     violations.push(...extra)
   })
@@ -800,10 +831,10 @@ export const casesFor = (fn: DrtFunction, perFunction: number): number => (fn.ki
 
 /** Generate a function's cases: sample `i` is fast-check's run `i` under the
  * function seed, so `path: String(i)` replays it (shrinking). */
-export function generateCases(fn: DrtFunction, seed: number, n: number, ctx: ValueTypeContext, literals: LiteralPools | undefined): DrtCase[] {
-  if (fn.params.length === 0) return Array.from({ length: n }, (_, i) => makeCase(fn, [], i, ctx))
-  const samples = fc.sample(caseArbitrary(fn, ctx, literals), { seed, numRuns: n })
-  return samples.map((raw, i) => makeCase(fn, raw, i, ctx))
+export function generateCases(fn: DrtFunction, seed: number, n: number, codec: ValueCodec, literals: LiteralPools | undefined): DrtCase[] {
+  if (fn.params.length === 0) return Array.from({ length: n }, (_, i) => makeCase(fn, [], i, codec))
+  const samples = fc.sample(caseArbitrary(fn, codec, literals), { seed, numRuns: n })
+  return samples.map((raw, i) => makeCase(fn, raw, i, codec))
 }
 
 const CHUNK = 2000
@@ -818,7 +849,7 @@ const WINDOW = 4
 async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolateModules: ReadonlySet<string>): Promise<FunctionRun> {
   const seed = functionSeed(opts.seed, fn.key)
   const n = casesFor(fn, opts.casesPerFunction)
-  const cases = generateCases(fn, seed, n, opts.ctx, opts.literals?.get(fn.module))
+  const cases = generateCases(fn, seed, n, opts.codec, opts.literals?.get(fn.module))
   const worker = laneWorker(lane, fn, opts.timeoutMs, isolateModules)
   const sig = signatureOf(fn)
   const outside = new Map<string, number>()
@@ -833,14 +864,14 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     const probe = syncProbe(fn.key, start)
     const [answers, nodes] = await Promise.all([
       lane.oracle.ask([...chunk.map((c) => c.request), probe.request]),
-      worker.run(chunk.map((c) => nodeCall(fn, c, opts.ctx))),
+      worker.run(chunk.map((c) => nodeCall(fn, c, opts.codec))),
     ])
     const leans = answers.slice(0, chunk.length)
     // Answers carry no request id: the self-identifying probe after the
     // chunk proves every answer before it was paired with its own request.
     const inStep = probe.matches(answers[chunk.length]!)
     const verdicts: Verdict[] = chunk.map((c, i) => inStep
-      ? classifyCase(c, captureNode(fn, c, nodes[i]!, opts.ctx), leans[i]!, sig, opts.ctx)
+      ? classifyCase(c, captureNode(fn, c, nodes[i]!, opts.codec), leans[i]!, sig, opts.codec)
       : { bucket: "harness", detail: "the oracle's answers are out of step with its requests (the synchronization probe after the chunk got another answer, EL-COMP-009 §7.1)" })
     // A timeout or a crash on either side may be the machine, not the
     // program: such a case is re-run once on fresh processes with a
@@ -909,11 +940,11 @@ export function syncProbe(key: string, start: number): { readonly request: strin
 }
 
 /** Run one case on fresh processes (confirmation / shrinking). */
-export async function runSingle(fn: DrtFunction, c: DrtCase, opts: Pick<DrtOptions, "oracle" | "timeoutMs" | "ctx">, fresh: { oracle: OracleProcess; worker: ModuleWorker }): Promise<{ verdict: Verdict; node: NodeCapture; lean: LeanAnswer }> {
-  const [leans, nodes] = await Promise.all([fresh.oracle.ask([c.request]), fresh.worker.run([nodeCall(fn, c, opts.ctx)])])
-  const node = captureNode(fn, c, nodes[0]!, opts.ctx)
+export async function runSingle(fn: DrtFunction, c: DrtCase, opts: Pick<DrtOptions, "oracle" | "timeoutMs" | "codec">, fresh: { oracle: OracleProcess; worker: ModuleWorker }): Promise<{ verdict: Verdict; node: NodeCapture; lean: LeanAnswer }> {
+  const [leans, nodes] = await Promise.all([fresh.oracle.ask([c.request]), fresh.worker.run([nodeCall(fn, c, opts.codec)])])
+  const node = captureNode(fn, c, nodes[0]!, opts.codec)
   const lean = leans[0]!
-  const verdict = classifyCase(c, node, lean, signatureOf(fn), opts.ctx)
+  const verdict = classifyCase(c, node, lean, signatureOf(fn), opts.codec)
   return { verdict, node, lean }
 }
 
@@ -979,10 +1010,10 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
   const shrinker = { oracle: new OracleProcess(opts.oracle, opts.timeoutMs), worker: new ModuleWorker(fn.modulePath, opts.timeoutMs, fn.mutatesCaptures) }
   const last: { v: { verdict: Verdict; node: NodeCapture; lean: LeanAnswer } | null } = { v: null }
   try {
-    const arb = fc.limitShrink(caseArbitrary(fn, opts.ctx, opts.literals?.get(fn.module)), opts.maxShrinks ?? 200)
+    const arb = fc.limitShrink(caseArbitrary(fn, opts.codec, opts.literals?.get(fn.module)), opts.maxShrinks ?? 200)
     const details = await fc.check(
       fc.asyncProperty(arb, async (raw) => {
-        const c = makeCase(fn, raw, first.index, opts.ctx)
+        const c = makeCase(fn, raw, first.index, opts.codec)
         const r = await runSingle(fn, c, opts, shrinker)
         if (sameKind(r.verdict)) {
           last.v = r
@@ -993,7 +1024,7 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
       { seed, path: String(first.index), numRuns: first.index + 1 },
     )
     if (!details.failed || details.counterexample === null) return { ...base, status: "confirmed", minimal: null }
-    const minimalCase = makeCase(fn, details.counterexample[0] as unknown[], first.index, opts.ctx)
+    const minimalCase = makeCase(fn, details.counterexample[0] as unknown[], first.index, opts.codec)
     // The reported minimum is re-run once more on fresh processes.
     const finalRun = fresh()
     try {
@@ -1060,7 +1091,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
       if (opts.shard === undefined || opts.shard.index === 0) postState.push({ key: fn.key, caseIndex: -1, input: [], detail: `not run: ${reason}` })
     } else {
       try {
-        if (fn.params.length > 0) caseArbitrary(fn, opts.ctx, opts.literals?.get(fn.module))
+        if (fn.params.length > 0) caseArbitrary(fn, opts.codec, opts.literals?.get(fn.module))
         runnable.push(fn)
       } catch (failure) {
         notRun.push({ key: fn.key, reason: `no generator: ${failure instanceof Error ? failure.message : String(failure)}` })

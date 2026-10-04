@@ -3,18 +3,16 @@ import { describe, expect, it } from "vitest"
 
 import {
   decodeNumber,
-  decodeValue,
-  encodeKey,
   encodeNumber,
-  encodeString,
-  encodeValue,
   hasLoneSurrogate,
   fromJson,
   isCanonical,
   resolveShared,
   toJson,
   TslValueError,
+  valueCodec,
 } from "../src/value.ts"
+import { typeTable } from "../src/decls.ts"
 import type { TslValue } from "../src/value.ts"
 import {
   CASES,
@@ -77,23 +75,25 @@ describe("tsl-value/0 number encoding", () => {
   })
 })
 
+const codec = valueCodec(typeTable([]))
+
 describe("tsl-value/0 string encoding", () => {
   it("detects lone surrogates; the string stays one `str`, only the wire form is {utf16}", () => {
     const lone = "a\uD800b"
     expect(hasLoneSurrogate(lone)).toBe(true)
-    const encoded = encodeString(lone)
+    const encoded = codec.encode(lone, { k: "str" })
     expect(encoded).toEqual({ k: "str", value: lone })
     expect(toJson(encoded)).toEqual({ utf16: [97, 0xd800, 98] })
     expect(fromJson(toJson(encoded))).toEqual(encoded)
   })
 
   it("keeps ordinary strings in the plain JSON string form", () => {
-    expect(encodeString("héllo → 😀")).toEqual({ k: "str", value: "héllo → 😀" })
+    expect(codec.encode("héllo → 😀", { k: "str" })).toEqual({ k: "str", value: "héllo → 😀" })
   })
 
   it("round-trips strings spelled like the number sentinels (T-P4-12)", () => {
     for (const s of ["NaN", "+Inf", "-Inf"]) {
-      const roundTripped = decodeValue(fromJson(toJson(encodeValue(s, { k: "str" }))), null)
+      const roundTripped = codec.decode(fromJson(toJson(codec.encode(s, { k: "str" }))), { k: "str" })
       expect(roundTripped, s).toBe(s)
     }
     // The number sentinels still decode as numbers, not strings.
@@ -115,21 +115,25 @@ describe("tsl-value/0 structure", () => {
       ],
       exact: true,
     } as const
-    const ctx = { resolve: (id: string) => (id === decl.id ? decl : undefined) }
+    const recordCodec = valueCodec(typeTable([decl]))
     const ty = { k: "ref", decl: decl.id } as const
-    const full = encodeValue({ a: 1, b: 2 }, ty, ctx)
+    const full = recordCodec.encode({ a: 1, b: 2 }, ty)
     expect(full).toEqual({
       k: "rec",
       fields: [["a", { k: "int", digits: "1" }], ["b", { k: "int", digits: "2" }]],
     })
-    const absent = encodeValue({ a: 1 }, ty, ctx)
+    const absent = recordCodec.encode({ a: 1 }, ty)
     expect(absent).toEqual({ k: "rec", fields: [["a", { k: "int", digits: "1" }]] })
   })
 
   it("encodes map and set keys as primitive values in insertion order", () => {
-    expect(encodeKey(-0)).toEqual({ k: "negZero" })
-    expect(encodeKey("k")).toEqual({ k: "str", value: "k" })
-    expect(encodeKey(true)).toEqual({ k: "bool", value: true })
+    const set = (x: unknown, elem: "num" | "str" | "bool") => codec.encode(new Set([x]), { k: "set", elem: { k: elem } })
+    // A JS Set/Map normalises a -0 key to +0 before the codec sees it; the wire still carries negZero keys (decode side).
+    expect(set(-0, "num")).toEqual({ k: "set", values: [{ k: "int", digits: "0" }] })
+    expect(codec.decode({ k: "set", values: [{ k: "negZero" }] }, { k: "set", elem: { k: "num" } })).toEqual(new Set([0]))
+    expect(set("k", "str")).toEqual({ k: "set", values: [{ k: "str", value: "k" }] })
+    expect(set(true, "bool")).toEqual({ k: "set", values: [{ k: "bool", value: true }] })
+    expect(toJson(set("a\uD800", "str"))).toEqual({ set: [{ utf16: [97, 0xd800] }] })
   })
 
   it("rejects unmodeled JSON shapes", () => {
@@ -156,7 +160,7 @@ describe("tsl-value/0 structure", () => {
       root: { k: "arr", items: [{ k: "ref", slot: 0 }] },
     })
     expect(resolveShared(env)).toEqual({ k: "arr", items: [{ k: "int", digits: "9" }] })
-    expect(decodeValue(env, null)).toEqual([9])
+    expect(codec.decode(env, { k: "array", elem: { k: "num" }, readonly: false })).toEqual([9])
   })
 })
 

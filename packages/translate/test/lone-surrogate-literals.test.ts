@@ -2,13 +2,15 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { encodeValue, fromJson, toJson } from "@ts-lean/tsir"
+import { fromJson, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
 import { errorTypeName, throwingFunctions } from "../src/funs.ts"
 import { namespacePrefix } from "../src/layout.ts"
 import { docCommentText, isWellFormedUtf16, jsStringTerm, leanStringLiteral } from "../src/print.ts"
 import { declName, leanName } from "../src/types.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+
+const codec = valueCodec(typeTable([]))
 
 /** T-P2-47: a string literal is emitted as the exact UTF-16 code units
  * JavaScript gives it. Before, every literal was a Lean string literal, where
@@ -93,10 +95,10 @@ describe("string literals keep their exact UTF-16 code units (T-P2-47)", () => {
       const c = call(row.fn, row.args.map((a, i) => term(row.slots[i] === "set" ? [...(a as Set<string>)] : a, row.slots[i]!)))
       return `-- ${row.fn}(${row.args.map(show).join(", ")}) — Node: ${show(node)}\n#guard (match ${c}.run with | some (.ok v) => decide (v = ${term(node, row.result)}) | _ => false)`
     })
-    // The thrown value against the DRT's capture of Node's throw (`encodeValue`
+    // The thrown value against the DRT's capture of Node's throw (`encodeUntyped`
     // with no type guidance, then its canonical JSON): `{"utf16":[55296,120]}`.
     let captured: unknown
-    try { exports.throwLone!(1) } catch (e) { captured = toJson(encodeValue(e, null)) }
+    try { exports.throwLone!(1) } catch (e) { captured = toJson(codec.encodeUntyped(e)) }
     expect(captured).toEqual({ utf16: [0xd800, 0x78] })
     guards.push(`-- throwLone(1) — Node throws ${JSON.stringify(captured)}\n#guard (match (throwLone (TsLean.JsNum.int 1)).run with | some (.error (.thrown v)) => (TsLean.TslValue.toJson v).compress == ${leanStringLiteral(JSON.stringify(captured))} | _ => false)`)
     guards.push(`#guard (match (throwLone (TsLean.JsNum.int 0)).run with | some (.ok v) => decide (v = ${num(exports.throwLone!(0) as number)}) | _ => false)`)

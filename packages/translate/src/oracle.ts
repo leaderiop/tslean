@@ -465,7 +465,7 @@ function foreignCodecOwners(type: TsirType, ctx: CodecContext, out: Set<string>,
 
 /** The Lean decoder term (`TsLean.Oracle.Dec α`) the oracle of `mod` uses for
  * an argument of `type`: exposed so the decoders can be compared with
- * `encodingInhabits` (T-P4-11) without generating a whole module. */
+ * `ValueCodec.inhabits` (T-P4-11) without generating a whole module. */
 export function argumentDecoder(type: TsirType, mod: TsirModule, modules: readonly TsirModule[]): string {
   return codec(type, { module: mod, decls: programDecls(modules), aliases: [], refused: refusedDeclarations(modules) }).dec
 }

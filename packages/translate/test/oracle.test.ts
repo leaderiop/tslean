@@ -7,14 +7,14 @@ import { createInterface } from "node:readline"
 import { pathToFileURL } from "node:url"
 import * as fc from "fast-check"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import type { TsirModule, TsirType, TsirTypeDecl, TslValue, TypeId, ValueTypeContext } from "@ts-lean/tsir"
-import { SCHEMA_VERSION, decodeTsirProgram, decodeValue, encodeValue, fromJson, toJson } from "@ts-lean/tsir"
+import type { TsirModule, TsirType, TsirTypeDecl, TslValue, ValueCodec } from "@ts-lean/tsir"
+import { SCHEMA_VERSION, decodeTsirProgram, fromJson, programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
 import { argumentDecoder, oracleFiles, oracleTable, renderModuleOracle, renderOracleRoot } from "../src/oracle.ts"
 import type { OracleEntry } from "../src/oracle.ts"
 import { collectShapes, renderShapesFile } from "../src/shapes.ts"
 import { lean, moduleText } from "./support/lean-probe.ts"
-import { arbitraryFor, encodingInhabits, inhabits } from "../../drt/src/arbitrary.ts"
+import { arbitraryFor } from "../../drt/src/arbitrary.ts"
 import { runTs } from "../../drt/src/tsrunner.ts"
 import type { TsRunOutcome } from "../../drt/src/tsrunner.ts"
 
@@ -122,24 +122,23 @@ function leanOutcome(line: string | null): Outcome {
   return { k: "error", message: String(j.error) }
 }
 
-function contextOf(modules: readonly TsirModule[]): ValueTypeContext {
-  const decls = new Map<string, TsirTypeDecl>(modules.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
-  return { resolve: (id: TypeId) => decls.get(id) }
+function contextOf(modules: readonly TsirModule[]): ValueCodec {
+  return valueCodec(programTypeTable(modules))
 }
 
-function nodeOutcome(exports: Record<string, unknown>, entry: OracleEntry, args: readonly TslValue[], ctx: ValueTypeContext): Outcome {
+function nodeOutcome(exports: Record<string, unknown>, entry: OracleEntry, args: readonly TslValue[], codec: ValueCodec): Outcome {
   const target = exports[entry.name]
   let value: unknown
   try {
     value = entry.kind === "constant"
       ? target
-      : (target as (...xs: unknown[]) => unknown)(...args.map((a, i) => decodeValue(a, entry.params[i] ?? null, ctx)))
+      : (target as (...xs: unknown[]) => unknown)(...args.map((a, i) => codec.decode(a, entry.params[i]!)))
   } catch (error) {
     if (error instanceof RangeError && /call stack/.test(error.message)) return { k: "nodeStack" }
     const thrownType = entry.throws !== null && entry.throws !== "opaque" ? entry.throws : null
-    return { k: "throw", v: toJson(encodeValue(error, thrownType, ctx)) }
+    return { k: "throw", v: toJson(thrownType === null ? codec.encodeUntyped(error) : codec.encode(error, thrownType)) }
   }
-  return { k: "ok", v: toJson(encodeValue(value, entry.result, ctx)) }
+  return { k: "ok", v: toJson(codec.encode(value, entry.result)) }
 }
 
 /** The comparison's equivalences (EL-COMP-009 §2, §7.4): `-0` is `int 0` in
@@ -338,7 +337,7 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
 
   it(`agrees with Node on every exported corpus function (seed ${SEED}, ${CASES_PER_FUNCTION} cases each)`, async () => {
     console.log(`oracle DRT seed: ${SEED}`)
-    const ctx = contextOf(modules)
+    const codec = contextOf(modules)
     const decls = new Map<string, TsirTypeDecl>(modules.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
     const rand = mulberry32(SEED)
     const table = oracleTable(modules).filter((e) => e.exported && e.refused === null)
@@ -353,15 +352,16 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
         const cases = entry.kind === "constant" ? 1 : CASES_PER_FUNCTION
         const derived = entry.params.length === 0
           ? []
-          : fc.sample(fc.tuple(...entry.params.map((p) => arbitraryFor(p, ctx))), { seed: SEED, numRuns: cases / 2 })
+          : fc.sample(fc.tuple(...entry.params.map((p) => arbitraryFor(p, codec.types))), { seed: SEED, numRuns: cases / 2 })
         for (let c = 0; c < cases; c += 1) {
           const raw = c < derived.length ? derived[c]! : entry.params.map((p) => gen(p, 3))
           // T-P4-10: every generated sample inhabits its declared types (the
           // deriver yields a ref's smallest values at its depth bound). A
           // sample that did not would be a generator bug; it is recorded,
           // asserted empty below, and still compared, never skipped.
-          if (!entry.params.every((p, i) => inhabits(raw[i], p, ctx))) illTyped.push(`${entry.key} ${c < derived.length ? "derived" : "pool"} #${c}`)
-          const values = entry.params.map((p, i) => encodeValue(raw[i], p, ctx))
+          const encoded = entry.params.map((p, i) => codec.encodeAt(raw[i], p))
+          if (!encoded.every((e) => e.ok)) illTyped.push(`${entry.key} ${c < derived.length ? "derived" : "pool"} #${c}`)
+          const values = encoded.map((e, i) => (e.ok ? e.value : codec.encodeUntyped(raw[i])))
           const args = values.map(toJson)
           const line = await oracle.ask({ fn: entry.key, args }, 20000)
           // EL-COMP-009 §7: a timed-out request leaves the process busy (or
@@ -373,7 +373,7 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
             oracle = new Oracle(join(REPO, ".lake/build/bin/tsl-oracle"), [], REPO)
           }
           const lean = leanOutcome(line)
-          const node = nodeOutcome(exports, entry, values.map((v) => fromJson(toJson(v))), ctx)
+          const node = nodeOutcome(exports, entry, values.map((v) => fromJson(toJson(v))), codec)
           verdicts.push({ key: entry.key, verdict: classify(node, lean), args, node, lean })
         }
       }
@@ -419,14 +419,14 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
   let oracle: Oracle
   let exports: Record<string, unknown>
   let table: readonly OracleEntry[]
-  let ctx: ValueTypeContext
+  let codec: ValueCodec
 
   beforeAll(async () => {
     const { program } = await extractProgram("packages/translate/test/fixtures/oracle/tsconfig.json", { repoRoot: REPO })
     const mod = program.modules.find((m) => m.path === FIXTURE)!
     const oracleText = renderModuleOracle(mod, [mod])
     table = oracleText.entries
-    ctx = contextOf([mod])
+    codec = contextOf([mod])
     const root = renderOracleRoot([oracleText], [mod.path])
     const noImports = (t: string) => t.split("\n").filter((l) => !l.startsWith("import ")).join("\n")
     // A throwaway Lake package that requires this repository: the fixture
@@ -467,15 +467,15 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
   const compare = async (name: string, args: readonly unknown[]) => {
     const { entry, lean, values } = await run(name, args)
     const node = viaRunner(await runTs({
-      modulePath: join(REPO, FIXTURE), exportName: entry.name, args: values.map((v, i) => decodeValue(v, entry.params[i] ?? null, ctx)),
-      argTypes: entry.params, resultType: entry.result, thrownType: entry.throws === null || entry.throws === "opaque" ? null : entry.throws, ctx, timeoutMs: 3000,
+      modulePath: join(REPO, FIXTURE), exportName: entry.name, args: values.map((v, i) => codec.decode(v, entry.params[i]!)),
+      argTypes: entry.params, resultType: entry.result, thrownType: entry.throws === null || entry.throws === "opaque" ? null : entry.throws, codec, timeoutMs: 3000,
     }))
     return { lean, node, verdict: classify(node, lean) }
   }
   /** Node in-process: an engine stack overflow is visible as a RangeError. */
   const compareInProcess = async (name: string, args: readonly unknown[]) => {
     const { entry, lean, values } = await run(name, args)
-    const node = nodeOutcome(exports, entry, values, ctx)
+    const node = nodeOutcome(exports, entry, values, codec)
     return { lean, node, verdict: classify(node, lean) }
   }
 
@@ -590,7 +590,7 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
   }, 300000)
 })
 
-describe("oracle Set/Map key decoders agree with encodingInhabits (T-P4-11)", () => {
+describe("oracle Set/Map key decoders agree with ValueCodec.inhabits (T-P4-11)", () => {
   it("20 well-typed and 20 ill-typed set/map encodings get the same verdict from both", async () => {
     const modules = corpusModules()
     const mod = modules.find((m) => m.types.some((d) => d.k === "enum" && d.members.length >= 2))!
@@ -627,8 +627,8 @@ describe("oracle Set/Map key decoders agree with encodingInhabits (T-P4-11)", ()
       [map3, { k: "map", entries: [[int(2), str("v")]] }], [map3, { k: "map", entries: [[int(3), str("v")], [{ k: "negZero" }, str("w")]] }],
       [setE, { k: "arr", items: [str(a)] }], [{ k: "set", elem: num }, { k: "set", values: [int(0), { k: "negZero" }] }],
     ]
-    const ctx = contextOf(modules)
-    const expected = cases.map(([t, v]) => encodingInhabits(v, t, ctx))
+    const codec = contextOf(modules)
+    const expected = cases.map(([t, v]) => codec.inhabits(v, t) === null)
     expect(expected.filter((x) => x).length).toBe(20)
     expect(expected.filter((x) => !x).length).toBe(20)
     const program = ["import TsLean.Oracle", "open TsLean", ""]
@@ -638,7 +638,7 @@ describe("oracle Set/Map key decoders agree with encodingInhabits (T-P4-11)", ()
     const r = await lean(`${program.join("\n")}\n`)
     expect(r.status, r.output).toBe(0)
     const verdicts = new Map([...r.output.matchAll(/KEYCASE (\d+) (\w+)/g)].map((m) => [Number(m[1]), m[2]!]))
-    const disagreements = cases.flatMap(([t, v], k) => (verdicts.get(k) === "ok") === expected[k] ? [] : [`${k}: ${JSON.stringify(t)} ${JSON.stringify(toJson(v))} oracle=${verdicts.get(k)} encodingInhabits=${expected[k]}`])
+    const disagreements = cases.flatMap(([t, v], k) => (verdicts.get(k) === "ok") === expected[k] ? [] : [`${k}: ${JSON.stringify(t)} ${JSON.stringify(toJson(v))} oracle=${verdicts.get(k)} inhabits=${expected[k]}`])
     expect(verdicts.size).toBe(40)
     expect(disagreements).toEqual([])
   }, 600000)

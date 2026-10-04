@@ -181,7 +181,7 @@ describe("form: every TsirType kind", () => {
   })
 })
 
-// --- the D-04 probe regressions (red through encodeValue / decodeValue today) ----------------------
+// --- the D-04 probe regressions (red through the pre-codec encoder and decoder) ----------------------
 
 describe("probe regressions (D-04 Question 3)", () => {
   it("a Map encodes as {map}, not {rec: []}", () => {

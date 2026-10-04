@@ -3,7 +3,8 @@ import type { DrtSpawn } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import type { TsirModule, TsirTypeDecl, TypeId, ValueTypeContext } from "@ts-lean/tsir"
+import { programTypeTable, valueCodec } from "@ts-lean/tsir"
+import type { TsirModule, ValueCodec } from "@ts-lean/tsir"
 import { literalPools, mergeReports, runDrt } from "@ts-lean/drt"
 import type { DrtFunction, DrtReport } from "@ts-lean/drt"
 import type { LiteralPools } from "@ts-lean/drt"
@@ -147,9 +148,8 @@ Exit codes:
 
 /** The corpus as the DRT run sees it: every function/constant with its
  * oracle entry, effect summary and TypeScript file. */
-export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: string): { functions: DrtFunction[]; ctx: ValueTypeContext; literals: Map<string, LiteralPools> } {
-  const decls = new Map<string, TsirTypeDecl>(modules.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
-  const ctx: ValueTypeContext = { resolve: (id: TypeId) => decls.get(id) }
+export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: string): { functions: DrtFunction[]; codec: ValueCodec; literals: Map<string, LiteralPools> } {
+  const codec = valueCodec(programTypeTable(modules))
   const byId = new Map(modules.flatMap((m) => m.functions.map((f) => [f.id as string, f] as const)))
   const functions = oracleTable(modules).map((e): DrtFunction => {
     const fn = byId.get(e.key)
@@ -171,7 +171,7 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
     }
   })
   const literals = new Map(modules.map((m) => [m.path as string, literalPools(m)] as const))
-  return { functions, ctx, literals }
+  return { functions, codec, literals }
 }
 
 /** Cases per function with parameters: `--cases`, else the profile's (PR:
@@ -242,7 +242,7 @@ export async function runDrtCommand(argv: readonly string[]): Promise<number> {
   const casesPerFunction = profileCases(args.profile, args.cases, corpus.functions)
   const options = {
     functions,
-    ctx: corpus.ctx,
+    codec: corpus.codec,
     literals: corpus.literals,
     oracle: { command: oracle, args: [], cwd: root },
     seed: args.seed,

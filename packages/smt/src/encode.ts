@@ -1,4 +1,5 @@
-import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
+import { programTypeTable } from "@ts-lean/tsir"
+import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TypeTable } from "@ts-lean/tsir"
 import { localCopySymbol, localSymbol, recordCtorSymbol, recordSortSymbol, selectorSymbol } from "./names.ts"
 
 /** The SMT-LIB encoding of one TSIR function, bounded to depth `N`
@@ -184,10 +185,14 @@ export interface RecordDecl {
 export function sortFor(
   type: TsirType,
   records: ReadonlyMap<string, RecordDecl>,
-  aliases: ReadonlyMap<string, TsirType> = new Map(),
-  seen: ReadonlySet<string> = new Set(),
+  types: TypeTable,
 ): string | undefined {
-  switch (type.k) {
+  const resolved = types.resolve(type)
+  // An unknown id or an alias cycle is unsupported, not an error.
+  if (resolved.k === "unresolved") return undefined
+  if (resolved.k === "decl") return records.get(resolved.ty.decl)?.sort
+  const ty = resolved.ty
+  switch (ty.k) {
     case "num":
       return JS_NUM
     case "str":
@@ -195,29 +200,16 @@ export function sortFor(
     case "bool":
       return BOOL
     case "lit":
-      if (typeof type.value === "number") return JS_NUM
-      if (typeof type.value === "string") return STR
+      if (typeof ty.value === "number") return JS_NUM
+      if (typeof ty.value === "string") return STR
       return BOOL
     case "array": {
-      const elem = sortFor(type.elem, records, aliases, seen)
+      const elem = sortFor(ty.elem, records, types)
       return elem === undefined ? undefined : `(Seq ${elem})`
-    }
-    case "ref": {
-      const record = records.get(type.decl)
-      if (record !== undefined) return record.sort
-      const target = aliases.get(type.decl)
-      if (target === undefined || seen.has(type.decl)) return undefined
-      return sortFor(target, records, aliases, new Set([...seen, type.decl]))
     }
     default:
       return undefined
   }
-}
-
-function aliasesOf(tsir: TsirModule): ReadonlyMap<string, TsirType> {
-  const map = new Map<string, TsirType>()
-  for (const decl of tsir.types) if (decl.k === "alias") map.set(decl.id, decl.target)
-  return map
 }
 
 /** The encodable record declarations of a module, in dependency order. A
@@ -225,7 +217,7 @@ function aliasesOf(tsir: TsirModule): ReadonlyMap<string, TsirType> {
  * recursive shape is left out; values of that type are unsupported. */
 export function recordDeclsOf(tsir: TsirModule): ReadonlyMap<string, RecordDecl> {
   const map = new Map<string, RecordDecl>()
-  const aliases = aliasesOf(tsir)
+  const types = programTypeTable([tsir])
   let progress = true
   while (progress) {
     progress = false
@@ -234,7 +226,7 @@ export function recordDeclsOf(tsir: TsirModule): ReadonlyMap<string, RecordDecl>
       if (decl.fields.some((field) => field.optional)) continue
       const fields: { name: string; sort: string }[] = []
       for (const field of decl.fields) {
-        const sort = sortFor(field.type, map, aliases)
+        const sort = sortFor(field.type, map, types)
         if (sort === undefined) break
         fields.push({ name: field.name, sort })
       }
@@ -384,7 +376,7 @@ class Encoder {
   private readonly memo = new Map<string, string>()
   private readonly havocFns = new Set<string>()
   private readonly records: ReadonlyMap<string, RecordDecl>
-  private readonly aliases: ReadonlyMap<string, TsirType>
+  private readonly types: TypeTable
   private readonly depth: number
   private resultSort = ""
   private counter = 0
@@ -396,7 +388,7 @@ class Encoder {
 
   constructor(tsir: TsirModule, depth: number) {
     this.records = recordDeclsOf(tsir)
-    this.aliases = aliasesOf(tsir)
+    this.types = programTypeTable([tsir])
     this.depth = depth
   }
 
@@ -444,7 +436,7 @@ class Encoder {
   // --- declarations ---------------------------------------------------------
 
   private sortOf(type: TsirType): string | undefined {
-    return sortFor(type, this.records, this.aliases)
+    return sortFor(type, this.records, this.types)
   }
 
   private declareParam(id: string, type: TsirType): Val {

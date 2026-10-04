@@ -2,11 +2,13 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { encodeValue, toJson } from "@ts-lean/tsir"
+import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
 import { errorTypeName, throwingFunctions } from "../src/funs.ts"
 import { namespacePrefix } from "../src/layout.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+
+const codec = valueCodec(typeTable([]))
 
 /** T-P2-39: a value thrown under the opaque error carrier `TsLean.TslValue`
  * is its `tsl-value/0` encoding (`throw 7` emitted `throwJs (JsNum.int 7)`,
@@ -14,7 +16,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
  * its union is the declared error type takes the union's constructor; a value
  * with no encoding in the library is refused (`TSL-E509`). Real Lean against
  * FRESH Node runs: a returned value is compared with Node's, a thrown one with
- * the JSON the DRT's own encoder (`encodeValue`, the harness that captures a
+ * the JSON the DRT's own encoder (`encodeUntyped`, the harness that captures a
  * JavaScript throw) gives Node's thrown value. */
 
 const DIR = "packages/translate/test/fixtures/throw-values"
@@ -63,9 +65,9 @@ describe("thrown values under the opaque error carrier (T-P2-39)", () => {
         guards.push(`-- ${row.fn}(${row.args.join(", ")}) — Node returns ${value}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${num(value)}) | _ => false)`)
       } catch (error) {
         thrown++
-        // The DRT captures a thrown value with `encodeValue` (no type guidance
+        // The DRT captures a thrown value with `encodeUntyped` (no type guidance
         // for an opaque throw, `packages/drt/src/tsrunner.ts`).
-        const json = JSON.stringify(toJson(encodeValue(error, null)))
+        const json = JSON.stringify(toJson(codec.encodeUntyped(error)))
         guards.push(`-- ${row.fn}(${row.args.join(", ")}) — Node throws ${json}\n#guard (match ${call}.run with | some (.error (.thrown v)) => (TsLean.TslValue.toJson v).compress == ${JSON.stringify(json)} | _ => false)`)
       }
     }

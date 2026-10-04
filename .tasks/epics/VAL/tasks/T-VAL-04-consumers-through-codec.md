@@ -3,7 +3,7 @@ id: T-VAL-04
 title: "Every consumer encodes and decodes through ValueCodec; ValueTypeContext and the alias walks are deleted"
 phase: VAL
 lane: drt
-status: claimed
+status: in-progress
 owner: claude-impl-val04
 claimed_at: 2026-10-04T07:54Z
 size: L
@@ -31,6 +31,8 @@ touches:
   - "packages/cli/test/drt.test.ts"
   - "packages/smt/src/reify.ts"
   - "packages/smt/src/encode.ts"
+  - "packages/tsir/src/decls.ts"
+  - "packages/translate/src/oracle.ts"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014, ADR-EL-004]
 evidence: []

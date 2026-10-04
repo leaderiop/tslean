@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import * as fc from "fast-check"
-import { encodeValue, fromJson, resolveShared, toJson } from "@ts-lean/tsir"
-import type { TslValue, TsirType, TsirTypeDecl, TypeId, ValueTypeContext } from "@ts-lean/tsir"
+import { fromJson, resolveShared, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
+import type { TslValue, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import { classify, compareValues, parseLeanLine, undeclaredFields, verdictLabel } from "../src/compare.ts"
 import type { CompareSignature, LeanAnswer, NodeCapture } from "../src/compare.ts"
 import { caseArbitrary, functionSeed, generateCases } from "../src/run.ts"
@@ -24,15 +24,15 @@ const decls: TsirTypeDecl[] = [
   { k: "union", id: "t:m#T" as TypeId, name: "T", tagField: "tag", variants: [{ tag: "leaf", record: "t:m#Leaf" }, { tag: "node", record: "t:m#Node" }] } as unknown as TsirTypeDecl,
   { k: "enum", id: "t:m#E" as TypeId, name: "E", members: ["x", "y"] } as unknown as TsirTypeDecl,
 ]
-const byId = new Map(decls.map((d) => [d.id as string, d] as const))
-const ctx: ValueTypeContext = { resolve: (id: TypeId) => byId.get(id) }
+const types = typeTable(decls)
+const codec = valueCodec(types)
 const R: TsirType = { k: "ref", decl: "t:m#R" as TypeId }
 const T: TsirType = { k: "ref", decl: "t:m#T" as TypeId }
 const NUM: TsirType = { k: "num" }
 const STR: TsirType = { k: "str" }
 
 const v = (json: unknown): TslValue => fromJson(json)
-const eq = (node: unknown, lean: unknown, ty: TsirType | null = null) => compareValues(v(node), v(lean), ty, ctx)
+const eq = (node: unknown, lean: unknown, ty: TsirType | null = null) => compareValues(v(node), v(lean), ty, types)
 
 describe("compareValues: the EL-COMP-009 equivalences (and only those)", () => {
   it("-0 equals int 0 (§2), and only zero", () => {
@@ -203,8 +203,8 @@ describe("seeded comparator mutants (every one must be detected)", () => {
           continue
         }
         applied += 1
-        if (compareValues(v(value), parsed, ty, ctx) === null) missed.push(`${name} (lean side) on ${JSON.stringify(value)}`)
-        if (compareValues(parsed, v(value), ty, ctx) === null) missed.push(`${name} (node side) on ${JSON.stringify(value)}`)
+        if (compareValues(v(value), parsed, ty, types) === null) missed.push(`${name} (lean side) on ${JSON.stringify(value)}`)
+        if (compareValues(parsed, v(value), ty, types) === null) missed.push(`${name} (node side) on ${JSON.stringify(value)}`)
       }
     }
     expect(missed).toEqual([])
@@ -216,21 +216,21 @@ describe("seeded comparator mutants (every one must be detected)", () => {
     // the canonical tsl-value/0 forms are equal after folding exactly the
     // §2/§7.4 equivalences that can arise between two TS-side encodings
     // (-0 = 0, and the one optional field `R.opt` absent = undefined).
-    const types: TsirType[] = [NUM, STR, R, T, { k: "map", key: STR, value: NUM }, { k: "set", elem: NUM }, { k: "array", elem: { k: "option", some: STR, none: "undef" }, readonly: true }]
+    const tys: TsirType[] = [NUM, STR, R, T, { k: "map", key: STR, value: NUM }, { k: "set", elem: NUM }, { k: "array", elem: { k: "option", some: STR, none: "undef" }, readonly: true }]
     const canon = (j: unknown): string => JSON.stringify(j, (_k, x: unknown) => {
       if (isObj(x) && "negZero" in x) return { int: "0" }
       if (isObj(x) && "rec" in x) return { rec: (x.rec as [string, unknown][]).filter(([k, y]) => !(k === "opt" && isObj(y) && "undef" in y)) }
       return x
     })
     let equalPairs = 0
-    for (const ty of types) {
-      const one = caseArbitrary({ params: [ty] } as unknown as DrtFunction, ctx, { strings: ["a"], numbers: [0, -0, 1] })
+    for (const ty of tys) {
+      const one = caseArbitrary({ params: [ty] } as unknown as DrtFunction, codec, { strings: ["a"], numbers: [0, -0, 1] })
       fc.assert(fc.property(fc.tuple(one, one), ([[a], [b]]) => {
-        const ea = encodeValue(a, ty, ctx)
-        const eb = encodeValue(b, ty, ctx)
+        const ea = codec.encode(a, ty)
+        const eb = codec.encode(b, ty)
         const same = canon(toJson(ea)) === canon(toJson(eb))
         if (same) equalPairs += 1
-        return (compareValues(ea, eb, ty, ctx) === null) === same && (compareValues(eb, ea, ty, ctx) === null) === same
+        return (compareValues(ea, eb, ty, types) === null) === same && (compareValues(eb, ea, ty, types) === null) === same
       }), { seed: 20260930, numRuns: 400 })
     }
     // The literal pools make equal pairs common, so both directions are exercised.
@@ -261,7 +261,7 @@ describe("parseLeanLine: exactly the five §7.2 shapes", () => {
 const SIG: CompareSignature = { result: NUM, throws: "opaque" }
 const okNode = (json: unknown, violations: string[] = []): NodeCapture => ({ k: "ok", value: v(json), violations })
 const okLean = (json: unknown): LeanAnswer => ({ k: "ok", value: v(json) })
-const label = (node: NodeCapture, lean: LeanAnswer, sig = SIG) => verdictLabel(classify(node, lean, sig, ctx))
+const label = (node: NodeCapture, lean: LeanAnswer, sig = SIG) => verdictLabel(classify(node, lean, sig, types))
 
 describe("classify: four buckets, never a hidden mismatch", () => {
   it("agreement", () => {
@@ -328,57 +328,57 @@ describe("the canonical wire: sentinel-spelled strings and the sentinel numbers 
   const nanUtf16 = leanJson('{"utf16":[78,97,78]}')
 
   it("a {utf16} answer equals a Node string at STR, at null, and nested in a record/array/map key", () => {
-    for (const ty of [STR, null]) expect(compareValues(nanString, nanUtf16, ty, ctx), `ty=${JSON.stringify(ty)}`).toBeNull()
+    for (const ty of [STR, null]) expect(compareValues(nanString, nanUtf16, ty, types), `ty=${JSON.stringify(ty)}`).toBeNull()
     const recNode: TslValue = { k: "rec", fields: [["a", { k: "int", digits: "1" }], ["opt", nanString], ["u", { k: "undef" }]] }
     const recLean = leanJson('{"rec":[["a",{"int":"1"}],["opt",{"utf16":[78,97,78]}],["u",{"undef":true}]]}')
-    expect(compareValues(recNode, recLean, R, ctx)).toBeNull()
+    expect(compareValues(recNode, recLean, R, types)).toBeNull()
     const arrNode: TslValue = { k: "arr", items: [nanString, { k: "str", value: "-Inf" }] }
     const arrLean = leanJson('{"arr":[{"utf16":[78,97,78]},{"utf16":[45,73,110,102]}]}')
-    expect(compareValues(arrNode, arrLean, { k: "array", elem: STR, readonly: true }, ctx)).toBeNull()
+    expect(compareValues(arrNode, arrLean, { k: "array", elem: STR, readonly: true }, types)).toBeNull()
     const mapNode: TslValue = { k: "map", entries: [[nanString, { k: "int", digits: "1" }]] }
     const mapLean = leanJson('{"map":[[{"utf16":[78,97,78]},{"int":"1"}]]}')
-    expect(compareValues(mapNode, mapLean, { k: "map", key: STR, value: NUM }, ctx)).toBeNull()
+    expect(compareValues(mapNode, mapLean, { k: "map", key: STR, value: NUM }, types)).toBeNull()
   })
 
   it("a bare \"NaN\" answer is the number: against a Node string it is a divergence at every type, null included", () => {
     const bare = leanJson('"NaN"')
     for (const ty of [STR, NUM, null, { k: "ref", decl: "t:m#E" as TypeId } as TsirType]) {
-      expect(compareValues(nanString, bare, ty, ctx), `ty=${JSON.stringify(ty)}`).toContain("number on one side only")
+      expect(compareValues(nanString, bare, ty, types), `ty=${JSON.stringify(ty)}`).toContain("number on one side only")
     }
-    expect(compareValues({ k: "nan" }, bare, null, ctx)).toBeNull()
+    expect(compareValues({ k: "nan" }, bare, null, types)).toBeNull()
   })
 
   it("a Node NaN number against a Lean {utf16} answer is a mismatch, not agreement", () => {
-    expect(compareValues({ k: "nan" }, nanUtf16, NUM, ctx)).toContain("number on one side only")
+    expect(compareValues({ k: "nan" }, nanUtf16, NUM, types)).toContain("number on one side only")
   })
 
   it("at an opaque thrown position a string/number sentinel mix-up is a divergence, never a harness failure", () => {
     const sig: CompareSignature = { result: NUM, throws: "opaque" }
     const lean = { k: "throw", value: leanJson('"NaN"') } as Extract<LeanAnswer, { k: "throw" }>
-    const v1 = classify({ k: "throw", value: nanString, violations: [] }, lean, sig, ctx)
+    const v1 = classify({ k: "throw", value: nanString, violations: [] }, lean, sig, types)
     expect(v1.bucket).toBe("divergence")
-    const v2 = classify({ k: "throw", value: { k: "nan" }, violations: [] }, lean, sig, ctx)
+    const v2 = classify({ k: "throw", value: { k: "nan" }, violations: [] }, lean, sig, types)
     expect(v2).toEqual({ bucket: "agree", outcome: "throw" })
-    const v3 = classify({ k: "throw", value: nanString, violations: [] }, { k: "throw", value: nanUtf16 }, sig, ctx)
+    const v3 = classify({ k: "throw", value: nanString, violations: [] }, { k: "throw", value: nanUtf16 }, sig, types)
     expect(v3).toEqual({ bucket: "agree", outcome: "throw" })
   })
 
   it("seeded: a random sentinel-spelled string agrees with its {utf16} form and never with the number", () => {
     fc.assert(fc.property(fc.constantFrom("NaN", "+Inf", "-Inf", "x"), fc.constantFrom<TslValue>({ k: "nan" }, { k: "posInf" }, { k: "negInf" }), (s, num) => {
       const lean = fromJson({ utf16: Array.from(s, (c) => c.charCodeAt(0)) })
-      return compareValues(num, lean, null, ctx) !== null && compareValues({ k: "str", value: s }, lean, null, ctx) === null
+      return compareValues(num, lean, null, types) !== null && compareValues({ k: "str", value: s }, lean, null, types) === null
     }), { seed: 4012, numRuns: 50 })
   })
 })
 
 describe("undeclaredFields: exact records on the raw Node value", () => {
   it("finds extra own fields through arrays, unions and options", () => {
-    expect(undeclaredFields({ a: 1, u: undefined }, R, ctx)).toEqual([])
-    expect(undeclaredFields({ a: 1, u: undefined, b: 2 }, R, ctx)).toEqual(["$.b: undeclared field on the Node value"])
+    expect(undeclaredFields({ a: 1, u: undefined }, R, types)).toEqual([])
+    expect(undeclaredFields({ a: 1, u: undefined, b: 2 }, R, types)).toEqual(["$.b: undeclared field on the Node value"])
     const tree = { tag: "node", kids: [{ tag: "leaf", v: 1, extra: 0 }] }
-    expect(undeclaredFields(tree, T, ctx)).toEqual(["$.kids[0].extra: undeclared field on the Node value"])
-    expect(undeclaredFields([{ a: 1, u: 1, z: 1 }], { k: "array", elem: R, readonly: true }, ctx)).toEqual(["$[0].z: undeclared field on the Node value"])
-    expect(undeclaredFields(undefined, { k: "option", some: R, none: "undef" }, ctx)).toEqual([])
+    expect(undeclaredFields(tree, T, types)).toEqual(["$.kids[0].extra: undeclared field on the Node value"])
+    expect(undeclaredFields([{ a: 1, u: 1, z: 1 }], { k: "array", elem: R, readonly: true }, types)).toEqual(["$[0].z: undeclared field on the Node value"])
+    expect(undeclaredFields(undefined, { k: "option", some: R, none: "undef" }, types)).toEqual([])
   })
 })
 
@@ -395,18 +395,18 @@ describe("seeded generation", () => {
   })
 
   it("cases are byte-identical across runs", () => {
-    const a = generateCases(fn, 77, 50, ctx, undefined).map((c) => c.request)
-    const b = generateCases(fn, 77, 50, ctx, undefined).map((c) => c.request)
+    const a = generateCases(fn, 77, 50, codec, undefined).map((c) => c.request)
+    const b = generateCases(fn, 77, 50, codec, undefined).map((c) => c.request)
     expect(b).toEqual(a)
     expect(new Set(a).size).toBeGreaterThan(10)
   })
 
   it("fast-check's replay path `i` regenerates exactly case i (what the shrinker starts from)", async () => {
-    const cases = generateCases(fn, 99, 40, ctx, undefined)
+    const cases = generateCases(fn, 99, 40, codec, undefined)
     for (const i of [0, 1, 7, 39]) {
       let seen: string | null = null
-      await fc.check(fc.asyncProperty(caseArbitrary(fn, ctx, undefined), async (raw) => {
-        if (seen === null) seen = JSON.stringify(raw.map((x, j) => toJson(encodeValue(x, fn.params[j]!, ctx))))
+      await fc.check(fc.asyncProperty(caseArbitrary(fn, codec, undefined), async (raw) => {
+        if (seen === null) seen = JSON.stringify(raw.map((x, j) => toJson(codec.encode(x, fn.params[j]!))))
         return false
       }), { seed: 99, path: String(i), numRuns: i + 1, endOnFailure: true })
       expect(seen, `case ${i}`).toBe(JSON.stringify(JSON.parse(cases[i]!.request).args))

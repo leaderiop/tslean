@@ -4,7 +4,7 @@ export type RecordDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
 export type UnionDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
 export type EnumDecl = Extract<TsirTypeDecl, { readonly k: "enum" }>
 
-/** A declaration source: a map by id, or anything with `resolve(id)` (tsir's `ValueTypeContext` fits). */
+/** A declaration source: a map by id, or anything with `resolve(id)`. */
 export type DeclTable = ReadonlyMap<string, TsirTypeDecl> | { readonly resolve: (id: string) => TsirTypeDecl | undefined }
 
 export type Resolved =
@@ -34,7 +34,7 @@ const toDeclTable = (decls: DeclTable | Iterable<TsirTypeDecl>): DeclTable => {
   return byId
 }
 
-const resolveType = (decls: DeclTable, ty: TsirType): Resolved => {
+const followAliases = (decls: DeclTable, ty: TsirType): Resolved => {
   if (ty.k !== "ref") return { k: "type", ty: ty as Exclude<TsirType, { readonly k: "ref" }> }
   const seen = new Set<string>()
   let current = ty
@@ -54,7 +54,7 @@ const resolveType = (decls: DeclTable, ty: TsirType): Resolved => {
 export function typeTable(decls: DeclTable | Iterable<TsirTypeDecl>): TypeTable {
   const table = toDeclTable(decls)
   return {
-    resolve: (ty) => resolveType(table, ty),
+    resolve: (ty) => followAliases(table, ty),
     decl: (id) => lookup(table, id),
   }
 }
@@ -87,14 +87,14 @@ export function isPrimitiveType(type: TsirType | undefined, options?: { readonly
 /** The non-alias declaration a type names through any alias chain; undefined for a structural type,
  *  an unknown id or an alias-only cycle. (= typeTable(decls).resolve, projected.) */
 export function resolveDecl(type: TsirType, decls: DeclTable): TsirTypeDecl | undefined {
-  const resolved = resolveType(decls, type)
+  const resolved = followAliases(decls, type)
   return resolved.k === "decl" ? resolved.decl : undefined
 }
 
 /** A type with alias refs resolved: the structural target, or the ref of the final declaration.
  *  An unresolved ref is returned unchanged. */
 export function unaliased(type: TsirType, decls: DeclTable): TsirType {
-  const resolved = resolveType(decls, type)
+  const resolved = followAliases(decls, type)
   return resolved.k === "unresolved" ? type : resolved.ty
 }
 

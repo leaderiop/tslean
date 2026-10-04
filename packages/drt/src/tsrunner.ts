@@ -1,8 +1,8 @@
 import { Worker } from "node:worker_threads"
 import { isAbsolute, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
-import { decodeValue, encodeValue } from "@ts-lean/tsir"
-import type { TslValue, TsirType, ValueTypeContext } from "@ts-lean/tsir"
+import { typeTable, valueCodec } from "@ts-lean/tsir"
+import type { TslValue, TsirType, ValueCodec } from "@ts-lean/tsir"
 
 /** A differential-testing call request: import the real TypeScript module
  * (Node type stripping), invoke `exportName` with `args`, and capture the
@@ -22,7 +22,8 @@ export interface TsRunRequest {
   readonly argTypes?: readonly (TsirType | null)[]
   readonly resultType?: TsirType | null
   readonly thrownType?: TsirType | null
-  readonly ctx?: ValueTypeContext
+  /** The codec that encodes at the types above; absent, only untyped (`null`) positions can be encoded. */
+  readonly codec?: ValueCodec
   /** Per-call timeout (default 5000 ms): a call exceeding it terminates the
    * worker and reports `timeout`. */
   readonly timeoutMs?: number
@@ -108,13 +109,22 @@ interface RawMessage {
   readonly message?: string
 }
 
-function encodeThrown(thrown: unknown, thrownType: TsirType | null | undefined, ctx?: ValueTypeContext): TslValue {
+const NO_TYPES: ValueCodec = valueCodec(typeTable([]))
+
+/** Encode at the declared type through the codec, or structurally (`encodeUntyped`) at a raw position;
+ * a value with no encoding at its type throws `TslValueError`. */
+function encodeAtOrRaw(codec: ValueCodec | undefined, x: unknown, ty: TsirType | null | undefined): TslValue {
+  const c = codec ?? NO_TYPES
+  return ty === null || ty === undefined ? c.encodeUntyped(x) : c.encode(x, ty)
+}
+
+function encodeThrown(thrown: unknown, thrownType: TsirType | null | undefined, codec?: ValueCodec): TslValue {
   if (thrown instanceof Error) {
     // Error objects carry no enumerable model state; the message is the
     // observable content (EL-COMP-009 §5 strings).
     return { k: "str", value: thrown.message }
   }
-  return encodeValue(thrown, thrownType ?? null, ctx)
+  return encodeAtOrRaw(codec, thrown, thrownType)
 }
 
 /** Call the real module export in a fresh worker thread and capture the
@@ -158,7 +168,7 @@ export async function runTs(request: TsRunRequest): Promise<TsRunOutcome> {
       // whole outcome (T-BUG-01).
       const postArgs: (TslValue | OutsideModel)[] = request.args.map((_, i) => {
         try {
-          return encodeValue(raw.args?.[i], request.argTypes?.[i] ?? null, request.ctx)
+          return encodeAtOrRaw(request.codec, raw.args?.[i], request.argTypes?.[i])
         } catch (error) {
           return { k: "outside", reason: error instanceof Error ? error.message : String(error) }
         }
@@ -167,7 +177,7 @@ export async function runTs(request: TsRunRequest): Promise<TsRunOutcome> {
         try {
           finish({
             status: "ok",
-            result: encodeValue(raw.value, request.resultType ?? null, request.ctx),
+            result: encodeAtOrRaw(request.codec, raw.value, request.resultType),
             postArgs,
           })
         } catch (error) {
@@ -181,7 +191,7 @@ export async function runTs(request: TsRunRequest): Promise<TsRunOutcome> {
       try {
         finish({
           status: "thrown",
-          thrown: encodeThrown(raw.value, request.thrownType, request.ctx),
+          thrown: encodeThrown(raw.value, request.thrownType, request.codec),
           postArgs,
         })
       } catch (error) {
@@ -208,7 +218,11 @@ export async function runTs(request: TsRunRequest): Promise<TsRunOutcome> {
 export function decodeArgs(
   args: readonly TslValue[],
   types: readonly (TsirType | null)[],
-  ctx?: ValueTypeContext,
+  codec: ValueCodec,
 ): unknown[] {
-  return args.map((arg, i) => decodeValue(arg, types[i] ?? null, ctx))
+  return args.map((arg, i) => {
+    const ty = types[i] ?? null
+    if (ty === null) throw new Error(`tsl-value: argument ${i} has no declared type to decode at`)
+    return codec.decode(arg, ty)
+  })
 }

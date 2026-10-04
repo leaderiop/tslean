@@ -9,7 +9,8 @@
 // replay results, so an auditor can re-derive the verdict.
 
 import type { TsirExpr, TsirFunction, TsirModule, TsirParam, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import type { TslValue } from "@ts-lean/tsir"
+import type { DeclTable, TslValue } from "@ts-lean/tsir"
+import { programTypeTable, recordOf } from "@ts-lean/tsir"
 import { runTs } from "@ts-lean/drt"
 import { resolve } from "node:path"
 import { recordDeclsOf, selectorOf, smtName } from "./encode.ts"
@@ -104,34 +105,16 @@ interface DecodeState {
   readonly fractions: Map<string, number>
   readonly set: FractionDecoding
   /** The module's type declarations, for record inputs (T-PS-15). */
-  readonly types: TypeContext
+  readonly types: DeclTable
 }
 
 type RecordTypeDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
 
-/** The record and alias declarations a model value's type may name. */
-interface TypeContext {
-  readonly records: ReadonlyMap<string, RecordTypeDecl>
-  readonly aliases: ReadonlyMap<string, TsirType>
-}
-
-function typeContextOf(tsir: TsirModule | undefined): TypeContext {
-  const records = new Map<string, RecordTypeDecl>()
-  const aliases = new Map<string, TsirType>()
-  for (const decl of tsir?.types ?? []) {
-    if (decl.k === "record") records.set(decl.id, decl)
-    else if (decl.k === "alias") aliases.set(decl.id, decl.target)
-  }
-  return { records, aliases }
-}
-
-/** The record declaration a `ref` type denotes, through aliases. */
-function recordOf(type: TsirType, types: TypeContext, seen: ReadonlySet<string> = new Set()): RecordTypeDecl | undefined {
-  if (type.k !== "ref" || seen.has(type.decl)) return undefined
-  const record = types.records.get(type.decl)
-  if (record !== undefined) return record
-  const target = types.aliases.get(type.decl)
-  return target === undefined ? undefined : recordOf(target, types, new Set([...seen, type.decl]))
+/** The declarations of the module a model value's type may name, as the lens reads them
+ * (`recordOf` follows aliases; an alias cycle or an unknown id has no record). */
+function declsOf(tsir: TsirModule | undefined): DeclTable {
+  const types = programTypeTable(tsir === undefined ? [] : [tsir])
+  return { resolve: (id) => types.decl(id) }
 }
 
 /** The field values of a model record value `(<ctor> v1 … vn)` (the bare
@@ -353,7 +336,7 @@ export interface ReifiedInputs {
 }
 
 /** The deterministic default of an unconstrained parameter's type. */
-function defaultOf(type: TsirType, what: string, types: TypeContext): unknown {
+function defaultOf(type: TsirType, what: string, types: DeclTable): unknown {
   switch (type.k) {
     case "num": return 0
     case "bigint": return 0n
@@ -377,7 +360,7 @@ function defaultOf(type: TsirType, what: string, types: TypeContext): unknown {
  * with a value its type cannot hold is an encoder bug — never defaulted. */
 export function reifyInputs(model: string, fn: TsirFunction, fractionSet: FractionDecoding = "model", tsir?: TsirModule): ReifiedInputs {
   const byName = entriesBySymbol(model)
-  const state: DecodeState = { fractions: new Map(), set: fractionSet, types: typeContextOf(tsir) }
+  const state: DecodeState = { fractions: new Map(), set: fractionSet, types: declsOf(tsir) }
   const defaulted: string[] = []
   const fractions: string[] = []
   const args = fn.params.map((param) => {
@@ -388,7 +371,7 @@ export function reifyInputs(model: string, fn: TsirFunction, fractionSet: Fracti
       return defaultOf(param.type, what, state.types)
     }
     const before = state.fractions.size
-    const value = decodeValue(entry.value, param.type, what, state)
+    const value = decodeModelValue(entry.value, param.type, what, state)
     if (state.fractions.size > before || (typeof value === "number" && !Number.isInteger(value) && Number.isFinite(value))) {
       fractions.push(`${param.name}=${JSON.stringify(value)}`)
     }
@@ -403,7 +386,7 @@ export function reifyArgs(model: string, fn: TsirFunction, tsir?: TsirModule): r
   return reifyInputs(model, fn, "model", tsir).args
 }
 
-function decodeValue(value: string, type: TsirType, what: string, state: DecodeState): unknown {
+function decodeModelValue(value: string, type: TsirType, what: string, state: DecodeState): unknown {
   switch (type.k) {
     case "num": return decodeNum(value, what, state)
     case "bigint": {
@@ -423,7 +406,7 @@ function decodeValue(value: string, type: TsirType, what: string, state: DecodeS
       return decoded
     }
     case "array":
-      return sequenceItems(value, what).map((item) => decodeValue(item, type.elem, what, state))
+      return sequenceItems(value, what).map((item) => decodeModelValue(item, type.elem, what, state))
     default: {
       // A record input (T-PS-15): the datatype value `(<ctor> v1 … vn)`,
       // `<ctor>` the record's `recordCtorSymbol` (names.ts),
@@ -431,7 +414,7 @@ function decodeValue(value: string, type: TsirType, what: string, state: DecodeS
       const record = recordOf(type, state.types)
       if (record === undefined) throw new EncoderBug(`${what}: model sort for ${type.k} is not decodable`)
       const items = recordItems(value, record, what)
-      return Object.fromEntries(record.fields.map((field, i) => [field.name, decodeValue(items[i]!, field.type, `${what}.${field.name}`, state)]))
+      return Object.fromEntries(record.fields.map((field, i) => [field.name, decodeModelValue(items[i]!, field.type, `${what}.${field.name}`, state)]))
     }
   }
 }
@@ -710,7 +693,7 @@ async function replayModel(
  * free, so the next model differs in what the query reads. */
 export function inputClass(model: string, fn: TsirFunction, tsir: TsirModule): string | undefined {
   const entries = entriesBySymbol(model)
-  const types = typeContextOf(tsir)
+  const types = declsOf(tsir)
   const decls = recordDeclsOf(tsir)
   const parts: string[] = []
   const visit = (term: string, value: string, type: TsirType, what: string): void => {
