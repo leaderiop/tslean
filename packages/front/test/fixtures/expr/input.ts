@@ -113,6 +113,8 @@ export const findFirst = (xs: ReadonlyArray<number>, f: (n: number) => boolean) 
 export const everyWithIndex = (xs: ReadonlyArray<string>, ys: ReadonlyArray<string>) => xs.every((x, i) => x === ys[i])
 // T-P2-30: a callback reading the array argument stays the opaque external.
 export const everyWithArray = (xs: ReadonlyArray<string>) => xs.every((x, i, arr) => x === arr[i])
+// T-CHK-04: a rest parameter reads the arguments the facade form does not pass.
+export const everyWithRest = (xs: ReadonlyArray<string>) => xs.every((...seen: string[]) => seen.length > 0)
 export const staticIsFinite = (x: number) => Number.isFinite(x)
 export const chainedFind = (xs: ReadonlyArray<number>, f: (n: number) => boolean) => xs.slice(1).find(f)
 

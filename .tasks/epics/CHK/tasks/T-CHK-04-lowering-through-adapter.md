@@ -3,7 +3,7 @@ id: T-CHK-04
 title: "Lowering and call-flows through the adapter; call-flows tested through its own interface"
 phase: CHK
 lane: front
-status: claimed
+status: in-progress
 owner: claude-impl-chk04
 claimed_at: 2026-10-04T13:56Z
 size: L
@@ -16,6 +16,7 @@ touches:
   - "packages/front/test/call-flows.test.ts"
   - "packages/front/test/fixtures/call-flows/**"
   - "packages/front/test/lower-expr.test.ts"
+  - "packages/front/test/fixtures/expr/input.ts"
   - "scripts/check-front-hygiene.mjs"
 kpis: []
 adrs: []

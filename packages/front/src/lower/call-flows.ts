@@ -1,5 +1,5 @@
 import { fieldValueType, recordsOf, type Diagnostic, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
-import { TypeFlags, type Node } from "../tsapi.ts"
+import type { Node } from "../tsapi.ts"
 import { declarations, withDetachedMapper, type CheckerType, type DetachedMapper } from "../types.ts"
 import { describeType, nonRecordFlow } from "../ownership/exact.ts"
 import { refuseExpr, type LowerContext } from "./context.ts"
@@ -36,14 +36,6 @@ import { refuseExpr, type LowerContext } from "./context.ts"
  * argument supplies. */
 const ELEMENT_CONTAINERS: ReadonlySet<string> = new Set(["ArrayLike", "Iterable", "IterableIterator", "Iterator", "ArrayIterator", "SetIterator", "ConcatArray", "ReadonlyArray", "Array", "AsyncIterable"])
 
-interface TypeView {
-  isUnionType(): boolean
-  getTypes(): readonly CheckerType[]
-  getSymbol?: () => { readonly name: string } | undefined
-  getTarget?: () => CheckerType | undefined
-}
-const view = (type: CheckerType): TypeView => type as unknown as TypeView
-
 /** The non-record flow of an argument of checker type `arg` (mapped:
  * `argMapped`) into a parameter of checker type `param`, if any. */
 function flowInto(ctx: LowerContext, scratch: DetachedMapper, arg: CheckerType, argMapped: TsirType, param: CheckerType, at: Node, depth = 0): { readonly to: TsirType; readonly path: string; readonly kind: string } | undefined {
@@ -55,16 +47,10 @@ function flowInto(ctx: LowerContext, scratch: DetachedMapper, arg: CheckerType, 
     // receives a record argument's fields, which a Map-to-Map relation skips.
     return found === undefined ? indexFlow(ctx, scratch, argMapped, param, at) : { to: mapped, ...found }
   }
-  const p = view(param)
-  if (p.isUnionType()) {
-    const parts = p.getTypes()
-    const candidates = parts.filter((part) => {
-      try {
-        return ctx.checker.isTypeAssignableTo(arg, part)
-      } catch {
-        return true
-      }
-    })
+  if (ctx.adapter.typeFacts(param).has("union")) {
+    const parts = ctx.adapter.unionParts(param)
+    // A checker panic (`undefined`) counts the constituent as a candidate.
+    const candidates = parts.filter((part) => ctx.adapter.isAssignable(arg, part) !== false)
     let first: { readonly to: TsirType; readonly path: string; readonly kind: string } | undefined
     for (const part of candidates.length > 0 ? candidates : parts) {
       const found = flowInto(ctx, scratch, arg, argMapped, part, at, depth + 1)
@@ -73,15 +59,9 @@ function flowInto(ctx: LowerContext, scratch: DetachedMapper, arg: CheckerType, 
     }
     return first
   }
-  const target = p.getTarget?.()
-  const name = (target === undefined ? p : view(target)).getSymbol?.()?.name
+  const name = ctx.adapter.referenceName(param)
   if (name !== undefined && ELEMENT_CONTAINERS.has(name)) {
-    let element: CheckerType | undefined
-    try {
-      element = ctx.checker.getTypeArguments(param as never)[0]
-    } catch {
-      element = undefined
-    }
+    const element = ctx.adapter.typeArguments(param)?.[0]
     const elements = suppliedElements(argMapped, declarations(ctx.types))
     if (element === undefined || elements === undefined) return undefined
     for (const e of elements) {
@@ -100,32 +80,15 @@ function flowInto(ctx: LowerContext, scratch: DetachedMapper, arg: CheckerType, 
  * result. A part the mapper does not take is skipped. */
 function signatureFlow(ctx: LowerContext, scratch: DetachedMapper, argMapped: TsirType, param: CheckerType, at: Node): { readonly to: TsirType; readonly path: string; readonly kind: string } | undefined {
   if (argMapped.k !== "fn") return undefined
-  const checker = ctx.checker as unknown as { readonly getSignaturesOfType?: (t: CheckerType, kind: number) => readonly unknown[] }
-  let signatures: readonly unknown[]
-  try {
-    signatures = checker.getSignaturesOfType?.(param, 0) ?? []
-  } catch {
-    return undefined
-  }
-  for (const signature of signatures) {
+  for (const signature of ctx.adapter.callSignatures(param)) {
     for (let i = 0; i < argMapped.params.length; i++) {
-      let passed: CheckerType | undefined
-      try {
-        passed = ctx.checker.getParameterType(signature as never, i)
-      } catch {
-        passed = undefined
-      }
+      const passed = ctx.adapter.parameterType(signature, i)
       const from = passed === undefined ? undefined : scratch.map(passed, at)
       if (from === undefined) continue
       const found = nonRecordFlow(from, argMapped.params[i] as TsirType, declarations(ctx.types))
       if (found !== undefined) return { to: argMapped.params[i] as TsirType, path: found.path === "" ? `(param ${i + 1})` : `(param ${i + 1}).${found.path}`, kind: found.kind }
     }
-    let returned: CheckerType | undefined
-    try {
-      returned = ctx.checker.getReturnTypeOfSignature(signature as never)
-    } catch {
-      returned = undefined
-    }
+    const returned = ctx.adapter.signatureShape(signature).returnType
     const into = returned === undefined ? undefined : scratch.map(returned, at)
     const found = into === undefined ? undefined : nonRecordFlow(argMapped.result, into, declarations(ctx.types))
     if (found !== undefined && into !== undefined) return { to: into, path: found.path === "" ? "(result)" : `(result).${found.path}`, kind: found.kind }
@@ -159,12 +122,7 @@ function elementFlow(ctx: LowerContext, scratch: DetachedMapper, supplied: TsirT
     const found = nonRecordFlow(supplied, into, declarations(ctx.types))
     return found === undefined ? undefined : { to: into, ...found }
   }
-  let parts: readonly CheckerType[] | undefined
-  try {
-    parts = ctx.checker.isTupleType(element) ? ctx.checker.getTypeArguments(element as never) : undefined
-  } catch {
-    parts = undefined
-  }
+  const parts = ctx.adapter.typeFacts(element).has("tuple") ? ctx.adapter.typeArguments(element) : undefined
   const items = supplied.k === "tuple" ? supplied.elems : supplied.k === "array" && parts !== undefined ? parts.map(() => supplied.elem) : undefined
   if (parts === undefined || items === undefined) return undefined
   for (let i = 0; i < Math.min(parts.length, items.length); i++) {
@@ -215,16 +173,7 @@ function indexedValues(arg: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, 
 
 /** The index signatures of a checker type (`{ [s: string]: T }`). */
 function indexInfos(ctx: LowerContext, type: CheckerType): readonly { readonly isString: boolean; readonly value: CheckerType }[] {
-  const checker = ctx.checker as unknown as {
-    readonly getIndexInfosOfType?: (t: CheckerType) => readonly { readonly keyType: CheckerType; readonly valueType: CheckerType }[]
-  }
-  let infos: readonly { readonly keyType: CheckerType; readonly valueType: CheckerType }[]
-  try {
-    infos = checker.getIndexInfosOfType?.(type) ?? []
-  } catch {
-    return []
-  }
-  return infos.map((info) => ({ isString: (info.keyType.flags & TypeFlags.Number) === 0, value: info.valueType }))
+  return ctx.adapter.indexInfos(type).map((info) => ({ isString: info.key === "string", value: info.value }))
 }
 
 /** A located `TSL-E305` when a library, external or adapter call (or a `new`
@@ -233,23 +182,12 @@ function indexInfos(ctx: LowerContext, type: CheckerType): readonly { readonly i
 export function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string): Diagnostic | undefined {
   const args = (node as unknown as { readonly arguments?: readonly Node[] }).arguments ?? []
   if (args.length === 0) return undefined
-  let signature: ReturnType<LowerContext["checker"]["getResolvedSignature"]>
-  try {
-    signature = ctx.checker.getResolvedSignature(node)
-  } catch {
-    signature = undefined
-  }
+  const signature = ctx.adapter.resolvedSignature(node)
   const finding = withDetachedMapper(ctx.types, (scratch) => {
     for (let i = 0; i < args.length; i++) {
       const at = args[i] as Node
-      let argType: CheckerType | undefined
-      let paramType: CheckerType | undefined
-      try {
-        argType = ctx.checker.getTypeAtLocation([at])[0]
-        paramType = signature === undefined ? ctx.checker.getContextualType(at as never) : ctx.checker.getParameterType(signature, i)
-      } catch {
-        continue
-      }
+      const argType = ctx.adapter.typeAt(at)
+      const paramType = signature === undefined ? ctx.adapter.contextualType(at) : ctx.adapter.parameterType(signature, i)
       if (argType === undefined || paramType === undefined) continue
       const argMapped = scratch.map(argType, at)
       if (argMapped === undefined) continue

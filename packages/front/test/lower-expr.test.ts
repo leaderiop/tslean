@@ -341,6 +341,17 @@ describe("lowerExpr collections, fields, lambdas, casts", () => {
     })
   })
 
+  it("a callback with a rest parameter is detected from the signature shape (T-CHK-04)", async () => {
+    await exprFixture(({ lowerByName }) => {
+      // One declared parameter would be the facade form; the rest parameter (read from
+      // the signature, not from bit 0 of its flags) keeps the opaque external.
+      const rest = asExpr(lowerByName("everyWithRest")) as unknown as { k: string; ext: string; receiver?: TsirExpr; args: TsirExpr[] }
+      expect(rest.k).toBe("extCall")
+      expect(rest.ext).toBe("x:es/ReadonlyArray#prototype.every")
+      expect(rest.receiver).toMatchObject({ k: "var", ref: "l:xs" })
+    })
+  })
+
   it("lowers Math.max / Math.min / Math.floor member calls to receiver-less libCalls (T-P2-18)", async () => {
     await exprFixture(({ lowerByName }) => {
       const max = asExpr(lowerByName("mathMax")) as unknown as { k: string; model: string; receiver: unknown; args: TsirExpr[] }

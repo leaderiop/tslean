@@ -35,8 +35,6 @@ const ADAPTER_DIRECTORY = "packages/front/src/tsapi/"
  * shrink. T-CHK-07 deletes it.
  */
 export const CHECKER_RATCHET = [
-  { file: "packages/front/src/lower/expr.ts", rules: ["checker", "api-view", "flag-enum", "flag-mask"], until: "T-CHK-04" },
-  { file: "packages/front/src/lower/call-flows.ts", rules: ["checker", "api-view", "flag-enum"], until: "T-CHK-04" },
   { file: "packages/front/src/adapters/effect.ts", rules: ["checker", "api-view", "flag-enum", "bridge"], until: "T-CHK-05" },
   { file: "packages/front/src/mono.ts", rules: ["checker", "api-view", "flag-enum", "bridge"], until: "T-CHK-05" },
   { file: "packages/front/src/lower/context.ts", rules: ["checker", "bridge"], until: "T-CHK-07" },

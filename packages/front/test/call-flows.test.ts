@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest"
+import { SyntaxKind } from "../src/tsapi.ts"
+import type { Node } from "../src/tsapi.ts"
+import { collectTypeDecls, createTypeMapContext } from "../src/types.ts"
+import { makeLowerContext, type LowerContext } from "../src/lower/context.ts"
+import { libraryCallFlowRefusal } from "../src/lower/call-flows.ts"
+import { libraryRegistry } from "../src/registry/index.ts"
+import { withProject } from "../src/project.ts"
+
+function repositoryRoot(): string {
+  return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+}
+
+interface Fixture {
+  readonly ctx: LowerContext
+  /** The first call or `new` below the declaration `name` of input.ts. */
+  readonly callOf: (name: string) => Node
+}
+
+async function callFlowsFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
+  const registry = await libraryRegistry
+  return withProject(
+    { repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/call-flows/tsconfig.json" },
+    ({ adapter, program, sourceFiles }) => {
+      const sourceFile = sourceFiles.find((file) => file.fileName.endsWith("/fixtures/call-flows/input.ts"))
+      if (sourceFile === undefined) throw new Error("fixture input.ts not found")
+      const types = createTypeMapContext({ adapter, sourceFile, sourceFiles, repoRoot: repositoryRoot() })
+      collectTypeDecls(types, sourceFiles)
+      const ctx = makeLowerContext({
+        adapter,
+        program,
+        sf: sourceFile,
+        sourceFiles,
+        repoRoot: repositoryRoot(),
+        declIds: new Set<`v:${string}#${string}`>(),
+        diagnostics: [],
+        assumptions: [],
+        registry,
+        types,
+      })
+      const callOf = (name: string): Node => {
+        let declaration: Node | undefined
+        sourceFile.forEachChild(function visit(node: Node) {
+          if (declaration !== undefined) return
+          if (node.kind === SyntaxKind.VariableDeclaration && (node as unknown as { name: { text?: string } }).name.text === name) declaration = node
+          else node.forEachChild(visit)
+        })
+        if (declaration === undefined) throw new Error(`declaration ${name} not found`)
+        let call: Node | undefined
+        declaration.forEachChild(function visit(node: Node) {
+          if (call !== undefined) return
+          if (node.kind === SyntaxKind.CallExpression || node.kind === SyntaxKind.NewExpression) call = node
+          else node.forEachChild(visit)
+        })
+        if (call === undefined) throw new Error(`no call in ${name}`)
+        return call
+      }
+      return use({ ctx, callOf })
+    },
+  )
+}
+
+describe("libraryCallFlowRefusal (T-P3-15)", () => {
+  it.each([
+    ["fromCallback", "Array.from", "xss", "argument 1 of Array.from (number[][]) into its parameter type Len at `[]`: the value there is an array"],
+    ["arrayOf", "Array.of", "xs", "argument 1 of Array.of (number[]) into its parameter type Len: the value there is an array"],
+    ["fill", "fill", "xs", "argument 1 of fill (number[]) into its parameter type Len: the value there is an array"],
+    ["mapSet", "set", "xs", "argument 2 of set (number[]) into its parameter type Len: the value there is an array"],
+    ["fromString", "Array.from", "s", "argument 1 of Array.from (string) into its parameter type Len at `[]`: the value there is a string"],
+    ["fromMapCallback", "Array.from", "m", "argument 1 of Array.from (Map<string, number>) into its parameter type Len at `[]`: the value there is an array"],
+    ["mapFromMap", "Map", "m", "argument 1 of Map (Map<string, number[]>) into its parameter type Len at `[].[]`: the value there is an array"],
+    ["values", "Object.values", "{ field: xs }", "argument 1 of Object.values (RecordField) into its parameter type Len at `field`: the value there is an array"],
+    ["replaceCallback", "replace", "(m: Len) => `${({ ...m }).length}`", "argument 2 of replace ((Len) => string) into its parameter type Len at `(param 1)`: the value there is a string"],
+  ])("%s is refused with TSL-E305, located at the argument", async (name, callee, argument, flow) => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      const found = libraryCallFlowRefusal(ctx, callOf(name), callee)
+      expect(found, name).toBeDefined()
+      expect(found?.code).toBe("TSL-E305")
+      expect(found?.message).toContain(`structural flow of ${flow}, not an object record`)
+      // Located at the argument, not at the call.
+      expect(found === undefined ? undefined : ctx.sf.text.slice(found.span.start, found.span.end)).toBe(argument)
+      // The refusal is recorded in the context's sink, once.
+      expect(ctx.diagnostics.filter((d) => d.code === "TSL-E305")).toHaveLength(1)
+    })
+  })
+
+  it.each([
+    ["okFromCallback", "Array.from"],
+    ["okArrayOf", "Array.of"],
+    ["okFill", "fill"],
+    ["okMapSet", "set"],
+    ["okFromString", "Array.from"],
+    ["okFromMapCallback", "Array.from"],
+    ["okMapFromMap", "Map"],
+    ["okValues", "Object.values"],
+    ["okReplaceCallback", "replace"],
+  ])("%s, the same callee with record-typed arguments, is accepted", async (name, callee) => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      expect(libraryCallFlowRefusal(ctx, callOf(name), callee), name).toBeUndefined()
+      expect(ctx.diagnostics).toEqual([])
+    })
+  })
+
+  it("a call with no arguments is accepted", async () => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      expect(libraryCallFlowRefusal(ctx, callOf("noArguments"), "Map")).toBeUndefined()
+      expect(libraryCallFlowRefusal(ctx, callOf("noArgumentCall"), "Math.random")).toBeUndefined()
+    })
+  })
+
+  it("a parameter type that names an element container but is no type reference returns a result, not a throw", async () => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      // `typeArguments` of the user `Iterator` meets a non-reference handle (a native panic the
+      // adapter contains): the element is unknown, so there is no flow to refuse.
+      const call = callOf("nonReferenceContainer")
+      expect(() => libraryCallFlowRefusal(ctx, call, "takesIterator")).not.toThrow()
+      expect(libraryCallFlowRefusal(ctx, call, "takesIterator")).toBeUndefined()
+      expect(ctx.diagnostics).toEqual([])
+    })
+  })
+})
