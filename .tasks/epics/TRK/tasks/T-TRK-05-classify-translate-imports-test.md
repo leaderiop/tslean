@@ -3,7 +3,7 @@ id: T-TRK-05
 title: "Hotfix: classify tests/check-translate-imports.test.ts as a spawning test (main is red on vitest-projects rule (d))"
 phase: TRK
 lane: process
-status: review
+status: done
 owner: impl-T-TRK-05
 claimed_at: 2026-10-04T20:00Z
 size: S
@@ -66,3 +66,10 @@ T-OUT-02 (commit 736ece6c) added `tests/check-translate-imports.test.ts`, which 
   - Cheap gate: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node .tasks/tracker.mjs` → 0; `node scripts/check-plan.mjs` → 0.
 - Evidence: filing (finding T6, epic README, T-TRK-EXIT dependency, TRACKER) is in the claim commit d0a1c3ff on main.
 - Open: the diff touches `vitest.config.ts`, so PROTOCOL §7 requires the full `pnpm check`; NOT run by the implementer (hotfix instruction: the reviewer runs it once). Load average at test time 26/46/46. baseline-only: not yet assessed. Note for the process: a merge that adds a test file should re-run `tests/vitest-projects.test.ts` after rebasing (§9.5 interim guard).
+
+### 2026-10-04T22:10Z · rev-T-TRK-05 · review → done (approved)
+- Diff: exactly the one `SPAWNING_TESTS` line plus the task file; test file and rule (d) untouched. The file imports `execFileSync` and spawns the gate (lines 1, 65, 77): spawning is correct.
+- Independent RED/GREEN on `tests/vitest-projects.test.ts`: without the line exit 1 naming `tests/check-translate-imports.test.ts`; with it exit 0 (5 passed). Rule (d) lists no other violator.
+- `vitest list --filesOnly` per project vs main: gherkin identical; unit loses and spawning gains only `tests/check-translate-imports.test.ts` (unit 145, spawning 63 on the branch).
+- Full gate, once, on the tree rebased onto main `d0a1c3ff` (already up to date): `pnpm check` exit 0, 11 min 48 s wall, load 22 -> 23; 3 KNOWN-FAILURE lines (the INV-QD-018 evaluate-decision differential, ../qadi effect version), no timeout. Baseline-only: yes, nothing new.
+- Merged ff-only; main was unmoved since the check, so no re-run needed.
