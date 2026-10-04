@@ -3,9 +3,9 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
-import { errorTypeName, throwingFunctions } from "../src/funs.ts"
-import { namespacePrefix } from "../src/layout.ts"
+import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { translateOne } from "./support/translate-one.ts"
 
 /** T-P2-41: `&&`/`||`/`!` and the tests of `if`, `? :` and `while` on
  * numbers, strings and optional numbers use JavaScript `ToBoolean` (a number
@@ -80,9 +80,12 @@ async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: 
   const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
-  const decls = new Map(mod.types.map((d) => [d.id as string, d]))
-  const throwers = throwingFunctions(mod)
-  return { mod, generic: new Set(mod.functions.filter((f) => errorTypeName(f, decls, throwers) === null).map((f) => f.name)) }
+  const translation = translate([mod])
+  const generic = new Set(mod.functions.filter((f) => {
+    const o = translation.declarations.get(f.id as string)
+    return o?.status === "emitted" && o.errorType === "generic"
+  }).map((f) => f.name))
+  return { mod, generic }
 }
 
 describe("ToBoolean and ToString on non-boolean, non-string values (T-P2-41)", () => {
@@ -98,16 +101,16 @@ describe("ToBoolean and ToString on non-boolean, non-string values (T-P2-41)", (
     })
     const emitted = moduleText(mod).join("\n")
     expect(emitted).not.toMatch(/-- TSL-E5/)
-    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n`)
+    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${translate([mod]).modules.get(mod.path)!.lean}\n${guards.join("\n")}\n`)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
   })
 
-  it("`||` over values with no single carrier is refused TSL-E500, never emitted", async () => {
-    const { emitExpr } = await import("../src/expr.ts")
-    const SPAN = { file: "p.ts", start: 0, end: 0, line: 1, column: 1 }
+  it("`||` over values with no single carrier is refused TSL-E500, never emitted", () => {
+    const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
     const v = (ref: string, type: unknown): unknown => ({ k: "var", ref, type, span: SPAN })
     const mixed = { k: "logic", op: "or", l: v("l:a", { k: "num" }), r: v("l:b", { k: "str" }), type: { k: "opaque" }, span: SPAN }
-    expect(() => emitExpr(mixed as never, { fresh: (b: string) => `${b}_1` })).toThrow(/TSL-E500/)
+    const { outcome } = translateOne({ expr: mixed as never }, { params: { a: { k: "num" }, b: { k: "str" } } })
+    expect(outcome.status === "refused" ? `${outcome.code}: ${outcome.detail}` : "emitted").toMatch(/TSL-E500/)
   })
 })

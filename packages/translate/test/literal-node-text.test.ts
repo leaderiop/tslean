@@ -4,10 +4,12 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
 import { extractProgram as extractKeeping } from "../../front/src/lower/module.ts"
-import { namespacePrefix } from "../src/layout.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { docCommentText, isWellFormedUtf16, jsStringTerm, lineCommentText } from "../src/print.ts"
 import { mangleIdent } from "../src/names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+
+const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 /** T-P2-50: an object-literal key is the key JavaScript uses. A computed key
  * `[e]` is `e`'s VALUE (its literal type's, through `exactStringLiteralOf`),

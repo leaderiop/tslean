@@ -3,9 +3,11 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
-import { namespacePrefix } from "../src/layout.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { lineCommentText } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+
+const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 /** T-P2-56: no extracted declaration reads module state that code the model
  * does not run can change, and none reads a value the program does not define.

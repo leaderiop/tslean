@@ -3,11 +3,14 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
-import { errorTypeName, throwingFunctions } from "../src/funs.ts"
-import { namespacePrefix } from "../src/layout.ts"
+import { errorTypeOf } from "../src/funs.ts"
+import { indexProgram } from "../src/program.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { isWellFormedUtf16, jsStringTerm } from "../src/print.ts"
 import { declName } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+
+const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 /** T-P2-48: the checker API reports a lone surrogate in a literal type's value
  * or a property name as three U+FFFD, so `"\uD800"`, `"\uDC00"` and
@@ -90,9 +93,8 @@ async function fixture(): Promise<{
   const modules = [INPUT, SCHEMA, ESCAPES].map((path) => program.modules.find((m) => m.path === path) as TsirModule)
   const generic = new Set<string>()
   for (const mod of modules) {
-    const decls = new Map(mod.types.map((d) => [d.id as string, d]))
-    const throwers = throwingFunctions(mod)
-    for (const f of mod.functions) if (errorTypeName(f, decls, throwers) === null) generic.add(`${mod.path}#${f.name}`)
+    const index = indexProgram(modules)
+    for (const f of mod.functions) if (errorTypeOf(f, index.throws(f.id as string)) === "generic") generic.add(`${mod.path}#${f.name}`)
   }
   const refused = new Map(outcomes.filter((o) => o.status === "refused").map((o) => [o.decl.split(":")[1]!, o.codes]))
   return { modules, generic, refused, diagnostics: program.diagnostics as never }

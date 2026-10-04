@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { emitExpr, emitExprDo } from "../src/expr.ts"
-import { emitFunction, emitFunctions } from "../src/funs.ts"
-import { emitTypeDecls } from "../src/emit.ts"
 import { app, ident, lit, paren } from "../src/leandoc.ts"
 import { print } from "../src/print.ts"
-import { collectShapes, renderShapesFile } from "../src/shapes.ts"
-import { scopeNames } from "../src/lean-names.ts"
+import { translate } from "../src/translation.ts"
+import { translateOne } from "./support/translate-one.ts"
+import type { OneOptions } from "./support/translate-one.ts"
 
 /** Well-formedness of the emitted Lean (T-P2-09-F3): the shapes that broke
  * `lake build TsLeanCorpus` — comma binder lists, `«»`-quoted qualified
@@ -23,9 +21,9 @@ function e(k: Record<string, unknown>, type: TsirType = NUM): TsirExpr {
   return { type, span: SPAN, ...k } as unknown as TsirExpr
 }
 
-function ctx(decls?: Map<string, TsirTypeDecl>) {
-  let counter = 0
-  return { fresh: (base: string) => `${base}_${++counter}`, ...(decls === undefined ? {} : { decls }) }
+/** The body of the function an expression is wrapped in: its bindings, then `return <term>`. */
+function body(value: TsirExpr, options: OneOptions = {}): string {
+  return translateOne({ expr: value }, options).bodyLines.join("\n")
 }
 
 const account: TsirTypeDecl = {
@@ -65,7 +63,7 @@ function mod(functions: TsirModule["functions"], extra: Record<string, unknown> 
 describe("binders and names", () => {
   it("emits space-separated binders, never a comma list", () => {
     const m = mod([fn("f", [{ k: "return", value: e({ k: "lit", value: 1 }) }], { params: [["a", NUM], ["b", STR]] })])
-    const text = emitFunction(m.functions[0]!, m, false, ctx()).lines.join("\n")
+    const text = translateOne({ module: m }).declarationText
     expect(text).toContain("def f {ε : Type} (a : TsLean.JsNum) (b : TsLean.JsString) : TsLean.JsResult ε TsLean.JsNum :=")
     expect(text).not.toMatch(/\(a : [^)]*,/)
   })
@@ -91,7 +89,7 @@ describe("binders and names", () => {
         ]),
       ],
     )
-    const text = emitFunctions(m, ctx()).join("\n")
+    const text = translateOne({ module: m }).declarationText
     expect(text).not.toContain("«")
     expect(text).toContain("TsLean.JsNum.ge x (TsLean.JsNum.int 2)")
   })
@@ -99,8 +97,7 @@ describe("binders and names", () => {
 
 describe("terms", () => {
   it("emits string literals as an applied, parenthesized ofUtf16", () => {
-    const { doc } = emitExpr(e({ k: "lit", value: "Equal" }, STR), ctx())
-    expect(print(doc)).toBe('(TsLean.JsString.ofUtf16 "Equal")')
+    expect(body(e({ k: "lit", value: "Equal" }, STR))).toBe('return (TsLean.JsString.ofUtf16 "Equal")')
   })
 
   it("emits a record literal as a typed structure instance with spaced fields", () => {
@@ -108,24 +105,22 @@ describe("terms", () => {
       { k: "object", decl: "t:input.ts#Account", fields: [{ name: "account", value: e({ k: "var", ref: "l:a" }, STR) }, { name: "balance", value: e({ k: "lit", value: 1 }) }] },
       ACCOUNT,
     )
-    const { doc } = emitExpr(value, ctx(DECLS))
     // The optional `note` field, absent from the literal, is `none`.
-    expect(print(doc)).toBe("({ account := a, balance := (TsLean.JsNum.int 1), note := none } : TsLeanCorpus.Input.Record_Account)")
+    expect(body(value, { types: [account], params: { a: STR } })).toBe("return ({ account := a, balance := (TsLean.JsNum.int 1), note := none } : TsLeanCorpus.Input.Record_Account)")
   })
 
   it("wraps a value written into an optional field in `some`", () => {
     const value = e({ k: "spreadUpdate", base: e({ k: "var", ref: "l:acc" }, ACCOUNT), fields: [{ name: "note", value: e({ k: "lit", value: "n" }, STR) }] }, ACCOUNT)
-    const { doc } = emitExpr(value, ctx(DECLS))
-    expect(print(doc)).toBe('({ acc with note := (some (TsLean.JsString.ofUtf16 "n")) } : TsLeanCorpus.Input.Record_Account)')
+    expect(body(value, { types: [account], params: { acc: ACCOUNT } })).toBe('return ({ acc with note := (some (TsLean.JsString.ofUtf16 "n")) } : TsLeanCorpus.Input.Record_Account)')
   })
 
   it("unwraps an optional field read at its narrowed value type, and keeps it as an option otherwise (T-P0-25)", () => {
-    const narrowed = emitExpr(e({ k: "field", obj: e({ k: "var", ref: "l:acc" }, ACCOUNT), name: "note", optionalChain: false }, STR), ctx(DECLS))
-    expect(narrowed.bindings).toEqual(["let note_some_1 ← acc.note.getDM (TsLean.failModel TsLean.ModelError.unsupported)"])
-    expect(print(narrowed.doc)).toBe("note_some_1")
-    const kept = emitExpr(e({ k: "field", obj: e({ k: "var", ref: "l:acc" }, ACCOUNT), name: "note", optionalChain: false }, { k: "option", some: STR, none: "undef" }), ctx(DECLS))
-    expect(kept.bindings).toEqual([])
-    expect(print(kept.doc)).toBe("acc.note")
+    const narrowed = body(e({ k: "field", obj: e({ k: "var", ref: "l:acc" }, ACCOUNT), name: "note", optionalChain: false }, STR), { types: [account], params: { acc: ACCOUNT } })
+    expect(narrowed.split("\n").slice(0, -1)).toEqual(["let note_some_1 ← acc.note.getDM (TsLean.failModel TsLean.ModelError.unsupported)"])
+    expect(narrowed.split("\n").at(-1)).toBe("return note_some_1")
+    const kept = body(e({ k: "field", obj: e({ k: "var", ref: "l:acc" }, ACCOUNT), name: "note", optionalChain: false }, { k: "option", some: STR, none: "undef" }), { types: [account], params: { acc: ACCOUNT } })
+    expect(kept.split("\n").slice(0, -1)).toEqual([])
+    expect(kept.split("\n").at(-1)).toBe("return acc.note")
   })
 
   it("emits ?: with a fallible branch as a bound conditional (only the taken branch runs)", () => {
@@ -135,8 +130,8 @@ describe("terms", () => {
       then: e({ k: "call", callee: "v:input.ts#f", args: [] }),
       else: e({ k: "lit", value: 0 }),
     })
-    const text = emitExprDo(value, ctx())
-    expect(text).toBe(["let cond_2 ← if c then do", "    let f_1 ← TsLeanCorpus.Input.f", "    pure f_1", "  else do", "    pure (TsLean.JsNum.int 0)", "cond_2"].join("\n"))
+    const text = body(value, { params: { c: BOOL }, functions: [fn("f", [{ k: "return", value: e({ k: "lit", value: 1 }) }], { params: [] })] })
+    expect(text).toBe(["let cond_2 ← if c then do", "    let f_1 ← TsLeanCorpus.Input.f", "    pure f_1", "  else do", "    pure (TsLean.JsNum.int 0)", "return cond_2"].join("\n"))
   })
 
   it("lowers `x === undefined` on an option to isNone", () => {
@@ -144,7 +139,7 @@ describe("terms", () => {
       { k: "eq", strict: true, negate: false, l: e({ k: "var", ref: "l:o" }, { k: "option", some: NUM, none: "undef" }), r: e({ k: "libConst", model: "lib:es/undefined#value" }, { k: "undef" }) },
       BOOL,
     )
-    expect(print(emitExpr(value, ctx()).doc)).toBe("(o).isNone")
+    expect(body(value, { params: { o: { k: "option", some: NUM, none: "undef" } } })).toBe("return (o).isNone")
   })
 
   it("spreads in an array literal become list concatenation", () => {
@@ -155,7 +150,7 @@ describe("terms", () => {
         { k: "item", value: e({ k: "lit", value: 1 }) },
       ],
     })
-    expect(print(emitExpr(value, ctx()).doc)).toBe("(xs ++ (TsLean.List.ofArray [(TsLean.JsNum.int 1)]))")
+    expect(body(value, { params: { xs: { k: "array", elem: NUM, readonly: false } } })).toBe("return (xs ++ (TsLean.List.ofArray [(TsLean.JsNum.int 1)]))")
   })
 
   it("emits a statement-bodied lambda as a column-aligned do block", () => {
@@ -168,8 +163,8 @@ describe("terms", () => {
         { k: "return", value: e({ k: "lit", value: false }, BOOL) },
       ],
     })
-    expect(print(emitExpr(value, ctx()).doc)).toBe(
-      ["(fun (a : TsLean.JsNum) => do", "    if a then", "      return true", "    return false)"].join("\n"),
+    expect(body(value)).toBe(
+      ["return (fun (a : TsLean.JsNum) => do", "    if a then", "      return true", "    return false)"].join("\n"),
     )
   })
 })
@@ -182,10 +177,11 @@ describe("declarations and ordering", () => {
         { k: "enum", id: "t:input.ts#Kind", name: "Kind", members: ["A", "B"] },
       ],
     })
-    const lines = emitTypeDecls(m, new Map(m.types.map((d) => [d.id as string, d]))).join("\n")
+    const translation = translate([m])
+    const lines = translation.files[translation.modules.get("input.ts")!.file]!
     // T-P2-09-F4: a record is an abbrev of its canonical shape (fields sorted by name).
     expect(lines).toContain("abbrev Record_Account := TsLeanCorpus.Shapes.Shape_account_balance_note_7cb07334")
-    expect(renderShapesFile(collectShapes([m], scopeNames({})), scopeNames({}))).toContain("structure Shape_account_balance_note_7cb07334 where\n  account : TsLean.JsString\n  balance : TsLean.JsNum\n  note : (Option TsLean.JsString)\n  deriving Repr, BEq")
+    expect(translation.files["TsLeanCorpus/Shapes.lean"]).toContain("structure Shape_account_balance_note_7cb07334 where\n  account : TsLean.JsString\n  balance : TsLean.JsNum\n  note : (Option TsLean.JsString)\n  deriving Repr, BEq")
     expect(lines).toContain("abbrev Enum_Kind := TsLean.JsString")
   })
 
@@ -194,13 +190,14 @@ describe("declarations and ordering", () => {
       fn("outer", [{ k: "return", value: e({ k: "call", callee: "v:input.ts#inner", args: [] }) }]),
       fn("inner", [{ k: "return", value: e({ k: "lit", value: 1 }) }], { throws: { k: "opaque", origin: { k: "lib", name: "es/Error" } } }),
     ])
-    const text = emitFunctions(m, ctx()).join("\n")
+    const text = translateOne({ module: m }).text
     expect(text).toContain("def outer (x : TsLean.JsNum)")
     expect(text).toContain("TsLean.JsResult TsLean.TslValue TsLean.JsNum")
   })
 
   it("qualifies cross-module callees", () => {
-    const text = emitExprDo(e({ k: "call", callee: "v:apps/other-mod.ts#g", args: [] }), { ...ctx(), modulePath: "input.ts" })
+    const other = mod([fn("g", [{ k: "return", value: e({ k: "lit", value: 1 }) }], { params: [] })], {})
+    const text = body(e({ k: "call", callee: "v:apps/other-mod.ts#g", args: [] }), { modules: [{ ...other, path: "apps/other-mod.ts", functions: [{ ...other.functions[0]!, id: "v:apps/other-mod.ts#g" }] } as TsirModule] })
     expect(text).toContain("let g_1 ← TsLeanCorpus.Apps.OtherMod.g")
   })
 
@@ -212,7 +209,7 @@ describe("declarations and ordering", () => {
         { k: "return", value: e({ k: "lit", value: 1 }) },
       ], { result: opt }),
     ])
-    const text = emitFunction(m.functions[0]!, m, false, ctx()).lines.join("\n")
+    const text = translateOne({ module: m }).declarationText
     expect(text).toContain("return none")
     expect(text).toContain("return (some (TsLean.JsNum.int 1))")
   })

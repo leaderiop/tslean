@@ -4,8 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
-import { errorTypeName, throwingFunctions } from "../src/funs.ts"
-import { namespacePrefix } from "../src/layout.ts"
+import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 const codec = valueCodec(typeTable([]))
@@ -47,9 +46,12 @@ async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: 
   const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
-  const decls = new Map(mod.types.map((d) => [d.id as string, d]))
-  const throwers = throwingFunctions(mod)
-  return { mod, generic: new Set(mod.functions.filter((f) => errorTypeName(f, decls, throwers) === null).map((f) => f.name)) }
+  const translation = translate([mod])
+  const generic = new Set(mod.functions.filter((f) => {
+    const o = translation.declarations.get(f.id as string)
+    return o?.status === "emitted" && o.errorType === "generic"
+  }).map((f) => f.name))
+  return { mod, generic }
 }
 
 describe("thrown values under the opaque error carrier (T-P2-39)", () => {
@@ -77,7 +79,7 @@ describe("thrown values under the opaque error carrier (T-P2-39)", () => {
     expect(() => exports.variantThrower!(3)).toThrow()
     expect(exports.variantThrower!(0)).toBe(0)
     const emitted = moduleText(mod).join("\n")
-    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n${variant}\n`)
+    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${translate([mod]).modules.get(mod.path)!.lean}\n${guards.join("\n")}\n${variant}\n`)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
     expect(emitted).toContain("throwJs (TsLean.Oracle.encNum (TsLean.JsNum.int 7))")

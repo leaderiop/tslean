@@ -1,23 +1,23 @@
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { translateModules } from "../src/emit.ts"
+import { translate } from "../src/translation.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 
 /** T-NAME-01: the TSL-E510 layout check lives in the translator
  * (`LeanNames.layoutProblems`) and reaches the caller as `projectRefusals`.
  * The message text is user-visible and pinned (the CLI tests); each case here
- * runs through `translateModules(…, { root })`. */
+ * runs through `translate(…, { root })`. */
 
 const mod = (path: string): TsirModule => ({ path, types: [], functions: [], constants: [], externals: [], assumptions: [] }) as unknown as TsirModule
-const refusals = (paths: readonly string[], root: string = DEFAULT_LEAN_ROOT): string[] =>
-  translateModules(paths.map(mod), { root }).projectRefusals.map((r) => `${r.module}: ${r.code}: ${r.message}`)
+const refusals = (paths: readonly string[], root?: string): string[] =>
+  translate(paths.map(mod), root === undefined ? {} : { root }).projectRefusals.map((r) => `${r.module}: ${r.code}: ${r.message}`)
 
-describe("TSL-E510 through translateModules", () => {
+describe("TSL-E510 through translate()", () => {
   it("accepts the layout of ordinary modules, and refuses nothing", () => {
-    const translation = translateModules(["apps/a.ts", "lib/b-c.ts", "x/y/z.ts"].map(mod), { root: DEFAULT_LEAN_ROOT })
+    const translation = translate(["apps/a.ts", "lib/b-c.ts", "x/y/z.ts"].map(mod), { root: DEFAULT_LEAN_ROOT })
     expect(translation.projectRefusals).toEqual([])
-    expect(translation.modules.map((t) => t.module.path)).toEqual(["apps/a.ts", "lib/b-c.ts", "x/y/z.ts"])
+    expect([...translation.modules.keys()]).toEqual(["apps/a.ts", "lib/b-c.ts", "x/y/z.ts"])
   })
 
   it("refuses a module-name component that is not a Lean identifier", () => {
@@ -64,10 +64,11 @@ describe("TSL-E510 through translateModules", () => {
   })
 
   it("translates nothing for a project the layout refuses", () => {
-    const translation = translateModules(["apps/ok.ts", "apps/2fa.ts"].map(mod), { root: DEFAULT_LEAN_ROOT })
+    const translation = translate(["apps/ok.ts", "apps/2fa.ts"].map(mod), { root: DEFAULT_LEAN_ROOT })
     expect(translation.projectRefusals).toHaveLength(1)
-    expect(translation.modules).toEqual([])
-    expect(translation.cycles).toEqual([])
+    expect([...translation.modules]).toEqual([])
+    expect(translation.files).toEqual({})
+    expect([...translation.declarations]).toEqual([])
   })
 
   it("is the same list from the names alone, one per module involved, sorted by path", () => {
@@ -81,7 +82,7 @@ describe("TSL-E510 through translateModules", () => {
       ({ k: "record", id: `t:${path}#${name}`, name, fields: [{ name: "next", type: { k: "option", some: { k: "ref", decl: other }, none: "undef" }, optional: false }], exact: true })
     const withTypes = (path: string, types: unknown[]): TsirModule => ({ ...mod(path), types }) as unknown as TsirModule
     const modules = [withTypes("apps/ca.ts", [record("apps/ca.ts", "P", "t:apps/cb.ts#Q")]), withTypes("apps/cb.ts", [record("apps/cb.ts", "Q", "t:apps/ca.ts#P")])]
-    const translation = translateModules(modules, { root: DEFAULT_LEAN_ROOT })
+    const translation = translate(modules, { root: DEFAULT_LEAN_ROOT })
     expect(translation.projectRefusals.map((r) => [r.code, r.module])).toEqual([["TSL-E511", "apps/ca.ts"], ["TSL-E511", "apps/cb.ts"]])
     expect(translation.projectRefusals[0]!.message).toBe("module apps/ca.ts is on an import cycle through type declarations (apps/ca.ts → apps/cb.ts → apps/ca.ts); a Lean import cannot be cyclic: declare the types the modules share in one of them")
   })

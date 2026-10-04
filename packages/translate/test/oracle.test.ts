@@ -10,14 +10,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl, TslValue, ValueCodec } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, decodeTsirProgram, fromJson, programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
-import { argumentDecoder, oracleFiles, oracleTable, renderModuleOracle, renderOracleRoot } from "../src/oracle.ts"
+import { argumentDecoder } from "../src/oracle.ts"
+import { translate } from "../src/translation.ts"
 import type { OracleEntry } from "../src/oracle.ts"
-import { collectShapes, renderShapesFile } from "../src/shapes.ts"
 import { lean, moduleText } from "./support/lean-probe.ts"
 import { arbitraryFor } from "../../drt/src/arbitrary.ts"
 import { runTs } from "../../drt/src/tsrunner.ts"
 import type { TsRunOutcome } from "../../drt/src/tsrunner.ts"
-import { DEFAULT_LEAN_ROOT, scopeNames } from "../src/lean-names.ts"
+import { DEFAULT_LEAN_ROOT, moduleNamespace } from "../src/lean-names.ts"
 
 /* T-P4-02: the Lean DRT oracle.
  *
@@ -260,7 +260,7 @@ describe("oracle generation (T-P4-02)", () => {
   const modules = corpusModules()
 
   it("dispatches every corpus function and constant, keyed by TSIR declaration id", () => {
-    const table = oracleTable(modules, DEFAULT_LEAN_ROOT)
+    const table = translate(modules, { root: DEFAULT_LEAN_ROOT }).oracle
     const expected = modules.flatMap((m) => [...m.functions.map((f) => f.id as string), ...m.constants.map((c) => c.id as string)]).sort()
     expect(table.map((e) => e.key).sort()).toEqual(expected)
     // No corpus function needs a refusal today; a refusal would carry its reason.
@@ -269,14 +269,14 @@ describe("oracle generation (T-P4-02)", () => {
     expect(byKey.get("v:apps/number-guard-erasure.ts#clampDepth")).toMatchObject({ reachesExternal: true, throws: "opaque" })
     expect(byKey.get("v:apps/decision-fold.ts#evalNode")).toMatchObject({ reachesExternal: false, throws: null })
     // The `ε`-generic definitions run at `ε := Empty`: no thrown outcome can be fabricated.
-    expect(oracleFiles(modules, DEFAULT_LEAN_ROOT).files["Apps/DecisionFold/Oracle.lean"]).toContain("evalNode (ε := Empty) x0 x1 x2 x3")
+    expect(translate(modules, { root: DEFAULT_LEAN_ROOT }).files[`${DEFAULT_LEAN_ROOT}/Apps/DecisionFold/Oracle.lean`]).toContain("evalNode (ε := Empty) x0 x1 x2 x3")
   })
 
   it("is byte-deterministic and independent of module order", () => {
-    const a = oracleFiles(modules, DEFAULT_LEAN_ROOT).files
-    const b = oracleFiles([...modules].reverse(), DEFAULT_LEAN_ROOT).files
+    const a = translate(modules, { root: DEFAULT_LEAN_ROOT }).files
+    const b = translate([...modules].reverse(), { root: DEFAULT_LEAN_ROOT }).files
     expect(JSON.stringify(b)).toBe(JSON.stringify(a))
-    expect(Object.keys(a)).toContain("Oracle.lean")
+    expect(Object.keys(a)).toContain(`${DEFAULT_LEAN_ROOT}/Oracle.lean`)
   })
 
   it("refuses, with a reason, what has no tsl-value/0 encoding (never a silent drop)", () => {
@@ -295,13 +295,13 @@ describe("oracle generation (T-P4-02)", () => {
         f("fine", [{ k: "tuple", elems: [{ k: "num" }, { k: "str" }], readonly: true }], { k: "set", elem: { k: "str" } }),
       ],
     } as unknown as TsirModule
-    const reasons = Object.fromEntries(oracleTable([mod], DEFAULT_LEAN_ROOT).map((e) => [e.name, e.refused]))
+    const reasons = Object.fromEntries(translate([mod], { root: DEFAULT_LEAN_ROOT }).oracle.map((e) => [e.name, e.refused]))
     expect(reasons.takesNull).toMatch(/null/)
     expect(reasons.takesBigint).toMatch(/bigint/)
     expect(reasons.returnsFn).toMatch(/function value/)
     expect(reasons.nullable).toMatch(/none is null/)
     expect(reasons.fine).toBeNull()
-    const text = renderModuleOracle(mod, [mod], DEFAULT_LEAN_ROOT).body
+    const text = translate([mod], { root: DEFAULT_LEAN_ROOT }).files[`${DEFAULT_LEAN_ROOT}/Apps/Probe/Oracle.lean`]!
     expect(text).toContain('.error "no oracle for v:apps/probe.ts#takesNull')
   })
 })
@@ -341,7 +341,7 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
     const codec = contextOf(modules)
     const decls = new Map<string, TsirTypeDecl>(modules.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
     const rand = mulberry32(SEED)
-    const table = oracleTable(modules, DEFAULT_LEAN_ROOT).filter((e) => e.exported && e.refused === null)
+    const table = translate(modules, { root: DEFAULT_LEAN_ROOT }).oracle.filter((e) => e.exported && e.refused === null)
     const verdicts: { key: string; verdict: Verdict; args: unknown; node: Outcome; lean: Outcome }[] = []
     const illTyped: string[] = []
     for (const mod of modules) {
@@ -425,10 +425,10 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
   beforeAll(async () => {
     const { program } = await extractProgram("packages/translate/test/fixtures/oracle/tsconfig.json", { repoRoot: REPO })
     const mod = program.modules.find((m) => m.path === FIXTURE)!
-    const oracleText = renderModuleOracle(mod, [mod], DEFAULT_LEAN_ROOT)
-    table = oracleText.entries
+    const translation = translate([mod], { root: DEFAULT_LEAN_ROOT })
+    table = translation.oracle
     codec = contextOf([mod])
-    const root = renderOracleRoot([oracleText], [mod.path], scopeNames({}))
+    const file = (rel: string): string => translation.files[`${DEFAULT_LEAN_ROOT}/${rel}`]!
     const noImports = (t: string) => t.split("\n").filter((l) => !l.startsWith("import ")).join("\n")
     // A throwaway Lake package that requires this repository: the fixture
     // compiles to a NATIVE executable against the repository's own TsLean build.
@@ -437,7 +437,7 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
     writeFileSync(join(dir, "lakefile.toml"), `name = "probe"\n\n[[require]]\nname = "effect-lean"\npath = ${JSON.stringify(REPO)}\n\n[[lean_exe]]\nname = "probe"\nroot = "Probe"\n`)
     writeFileSync(join(dir, "Probe.lean"), [
       "import TsLean", "import TsLean.Value", "import TsLean.Oracle", "open TsLean",
-      noImports(renderShapesFile(collectShapes([mod], scopeNames({})), scopeNames({}))), ...moduleText(mod), oracleText.body, root.body, "",
+      noImports(file("Shapes.lean")), ...moduleText(mod), noImports(file(`${moduleNamespace(mod.path).split(".").join("/")}/Oracle.lean`)), noImports(file("Oracle.lean")), "",
     ].join("\n"))
     const build = spawnSync(LAKE, ["build", "probe"], { cwd: dir, encoding: "utf8", timeout: 900000 })
     expect(build.status, `${build.stdout}${build.stderr}`).toBe(0)

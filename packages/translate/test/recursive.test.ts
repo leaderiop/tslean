@@ -1,16 +1,12 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { emitTypeDecls } from "../src/emit.ts"
-import { emitExpr, LIB_CALL_MODELS } from "../src/expr.ts"
-import { emitFunctions } from "../src/funs.ts"
-import { namespacePrefix } from "../src/layout.ts"
-import { print } from "../src/print.ts"
-import { collectShapes, renderShapesFile } from "../src/shapes.ts"
-import { scopeNames } from "../src/lean-names.ts"
+import { LIB_CALL_MODELS } from "../src/expr.ts"
+import { translate } from "../src/index.ts"
+import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { translateOne } from "./support/translate-one.ts"
 
 /** Recursive and mutually recursive named types, and discriminated unions as
  * genuine inductives (T-P0-29). The text tests pin the declaration forms; the
@@ -21,7 +17,6 @@ import { scopeNames } from "../src/lean-names.ts"
 const NUM: TsirType = { k: "num" }
 const STR: TsirType = { k: "str" }
 const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
-const REPO = resolve(import.meta.dirname, "../../..")
 
 const ref = (path: string, name: string): TsirType => ({ k: "ref", decl: `t:${path}#${name}` }) as TsirType
 const record = (path: string, name: string, fields: readonly [string, TsirType][]): TsirTypeDecl =>
@@ -30,8 +25,13 @@ const union = (path: string, name: string, variants: readonly [string, string][]
   ({ k: "union", id: `t:${path}#${name}`, name, tagField: "_tag", variants: variants.map(([tag, rec]) => ({ tag, record: `t:${path}#${rec}` })) }) as TsirTypeDecl
 const mod = (path: string, types: readonly TsirTypeDecl[], functions: TsirModule["functions"] = []): TsirModule =>
   ({ path, types, functions, constants: [], externals: [], assumptions: [] }) as unknown as TsirModule
-const declsOf = (m: TsirModule) => new Map(m.types.map((d) => [d.id as string, d]))
-const typeText = (m: TsirModule): string => emitTypeDecls(m, declsOf(m)).join("\n")
+/** The module's type namespace block, as `translate()` wrote it into the module file (without the header comment). */
+const typeText = (m: TsirModule): string => {
+  const t = translate([m])
+  const lines = t.files[t.modules.get(m.path)!.file]!.split("\n")
+  const start = lines.findIndex((l) => l.startsWith("namespace ")) + 2
+  return lines.slice(start, lines.indexOf(`end ${t.modules.get(m.path)!.lean}`)).join("\n")
+}
 
 function e(k: Record<string, unknown>, type: TsirType = NUM): TsirExpr {
   return { type, span: SPAN, ...k } as unknown as TsirExpr
@@ -45,14 +45,8 @@ function fn(path: string, name: string, params: [string, TsirType][], result: Ts
     ownership: null, body, span: SPAN, specs: null,
   } as unknown as TsirModule["functions"][number]
 }
-const funText = (m: TsirModule): string => {
-  let counter = 0
-  const decls = declsOf(m)
-  return emitFunctions(m, {
-    fresh: (b: string) => `${b}_${++counter}`, decls, modulePath: m.path,
-    fnSigs: new Map(m.functions.map((f) => [f.name, { params: f.params.map((p) => p.type), result: f.result }])),
-  }).join("\n")
-}
+/** The module's file as `translate()` wrote it. */
+const funText = (m: TsirModule): string => translateOne({ module: m }).text
 
 const P = "m.ts"
 const NODE = ref(P, "Node")
@@ -113,9 +107,10 @@ describe("recursive type groups are emitted as one group (T-P0-29)", () => {
 
   it("a record that mentions a union is nominal (never a shared Shape_); a record without one is still shared", () => {
     const m = mod(P, [condLeaf, condNot, condRules, weighted, cond])
-    const shapes = collectShapes([m], scopeNames({})).map((s) => s.lines.join("\n"))
-    expect(shapes.some((s) => s.includes("Union_Cond") || s.includes("TslValue"))).toBe(false)
-    expect(shapes).toHaveLength(1) // only CondLeaf { ok } is canonical
+    const t = translate([m])
+    const shapes = t.files["TsLeanCorpus/Shapes.lean"]!
+    expect(shapes.includes("Union_Cond") || shapes.includes("TslValue")).toBe(false)
+    expect(shapes.match(/^structure Shape_/gm)).toHaveLength(1) // only CondLeaf { ok } is canonical
     expect(typeText(m)).toContain("abbrev Record_CondLeaf := TsLeanCorpus.Shapes.Shape_ok_")
   })
 
@@ -130,24 +125,21 @@ describe("recursive type groups are emitted as one group (T-P0-29)", () => {
 
 describe("unions in expressions (T-P0-29)", () => {
   const m = mod(P, [condLeaf, condNot, condRules, weighted, cond])
-  const decls = declsOf(m)
-  const ctx = () => {
-    let n = 0
-    return { fresh: (b: string) => `${b}_${++n}`, decls, locals: new Map<string, TsirType>([["l:c", COND]]) }
-  }
+  /** `expr` as the returned value of a function whose parameter `c` is a `Cond`. */
+  const probe = (expr: TsirExpr) => translateOne({ expr }, { path: P, types: m.types, params: { c: COND } })
 
   it("the tag of a union value is its tag function; a test compares it with the literal", () => {
     const test = e({ k: "typeTest", op: "tagEq", value: "Rules", arg: e({ k: "var", ref: "l:c" }, COND) }, { k: "bool" })
-    expect(print(emitExpr(test, ctx()).doc)).toBe('((TsLeanCorpus.M.Union_Cond.tsTag c) == (TsLean.JsString.ofUtf16 "Rules"))')
+    expect(probe(test).bodyLines).toEqual(['return ((TsLeanCorpus.M.Union_Cond.tsTag c) == (TsLean.JsString.ofUtf16 "Rules"))'])
     const tag = e({ k: "field", name: "_tag", optionalChain: false, obj: e({ k: "var", ref: "l:c" }, COND) }, STR)
-    expect(print(emitExpr(tag, ctx()).doc)).toBe("(TsLeanCorpus.M.Union_Cond.tsTag c)")
+    expect(probe(tag).bodyLines).toEqual(["return (TsLeanCorpus.M.Union_Cond.tsTag c)"])
   })
 
   it("a union local read at one of its variants is narrowed through the checked extractor", () => {
     const rulesOf = e({ k: "field", name: "rules", optionalChain: false, obj: e({ k: "var", ref: "l:c" }, ref(P, "CondRules")) }, { k: "array", elem: ref(P, "Weighted"), readonly: true })
-    const emitted = emitExpr(rulesOf, ctx())
-    expect(emitted.bindings).toEqual(["let c_Rules_1 ← (TsLeanCorpus.M.Union_Cond.tsAs_Rules c).getDM (TsLean.failModel TsLean.ModelError.unsupported)"])
-    expect(print(emitted.doc)).toBe("c_Rules_1.rules")
+    const emitted = probe(rulesOf).bodyLines
+    expect(emitted.slice(0, -1)).toEqual(["let c_Rules_1 ← (TsLeanCorpus.M.Union_Cond.tsAs_Rules c).getDM (TsLean.failModel TsLean.ModelError.unsupported)"])
+    expect(emitted.at(-1)).toBe("return c_Rules_1.rules")
   })
 
   it("a variant record returned where the union is expected is wrapped in its constructor, and so are array elements", () => {
@@ -178,7 +170,7 @@ describe("unions in expressions (T-P0-29)", () => {
 describe("bodies that cannot fall off their end (T-P0-29)", () => {
   const branchOnly = [{ k: "if", cond: e({ k: "lit", value: true }, { k: "bool" }), then: [{ k: "return", value: e({ k: "lit", value: 1 }) }], else: [] }]
   it("a value-returning body whose end is reachable closes with a model failure, never a wrong value", () => {
-    const text = funText(mod(P, [], [fn(P, "f", [], NUM, branchOnly)]))
+    const text = translateOne({ module: mod(P, [], [fn(P, "f", [], NUM, branchOnly)]) }).declarationText
     expect(text).toMatch(/\n {4}TsLean\.failModel TsLean\.ModelError\.unsupported\n?$/)
   })
   it("a body that always leaves through return, and a void or optional result, get no terminal", () => {
@@ -209,7 +201,7 @@ describe("array methods with a callback use the monadic facade (T-P0-29)", () =>
   it("flat is the pure receiver-only facade", () => {
     const nested = { k: "array", elem: listOfStr, readonly: true } as TsirType
     const flat = e({ k: "libCall", model: "lib:es/ReadonlyArray#prototype.flat", receiver: e({ k: "var", ref: "l:xs" }, nested), args: [] }, listOfStr)
-    expect(print(emitExpr(flat, { fresh: (b: string) => b }).doc)).toBe("(TsLean.Array.flat xs)")
+    expect(translateOne({ expr: flat }, { params: { xs: nested } }).bodyLines).toEqual(["return (TsLean.Array.flat xs)"])
   })
 })
 
@@ -233,37 +225,7 @@ describe("every library call of the corpus has a facade row (T-P0-29)", () => {
 
 // ---- the real compiler ------------------------------------------------------
 
-async function lean(text: string): Promise<{ readonly status: number | null; readonly output: string }> {
-  const dir = mkdtempSync(join(tmpdir(), "recursive-"))
-  const file = join(dir, "Probe.lean")
-  writeFileSync(file, text)
-  try {
-    const cp = (await import("node:child_process")) as unknown as {
-      spawnSync: (cmd: string, args: readonly string[], opts: { readonly encoding: "utf8"; readonly cwd: string; readonly timeout: number }) => { readonly status: number | null; readonly stdout: string; readonly stderr: string }
-    }
-    const lake = join(((process as unknown as { env?: { HOME?: string } }).env?.HOME) ?? "", ".elan/bin/lake")
-    const build = cp.spawnSync(lake, ["build", "TsLean"], { encoding: "utf8", cwd: REPO, timeout: 240000 })
-    expect(build.status).toBe(0)
-    const run = cp.spawnSync(lake, ["env", "lean", file], { encoding: "utf8", cwd: REPO, timeout: 200000 })
-    return { status: run.status, output: `${run.stdout}${run.stderr}` }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-}
-
 const golden = (name: string): TsirModule => JSON.parse(readFileSync(join(REPO, `fixtures/golden/tsir/apps__${name}.tsir.json`), "utf8")) as TsirModule
-
-function moduleText(m: TsirModule): string[] {
-  const decls = declsOf(m)
-  let counter = 0
-  const ctx = { fresh: (b: string) => `${b}_${++counter}`, decls, modulePath: m.path, fnSigs: new Map(m.functions.map((f) => [f.name, { params: f.params.map((p) => p.type), result: f.result }])) }
-  const prefix = namespacePrefix(m.path)
-  return [`namespace ${prefix}`, ...emitTypeDecls(m, decls), ...emitFunctions(m, ctx), `end ${prefix}`]
-}
-
-const EXTERNALS = readFileSync(join(REPO, "lean/TsLeanCorpus/External.lean"), "utf8").split("\n").filter((l) => !l.startsWith("import ")).join("\n")
-const HEADER = (modules: readonly TsirModule[]) =>
-  `import TsLean\nimport TsLean.Value\nopen TsLean\n${renderShapesFile(collectShapes(modules, scopeNames({})), scopeNames({})).split("\n").filter((l) => !l.startsWith("import ")).join("\n")}\n${EXTERNALS}`
 
 const S = 'def s (x : String) : JsString := JsString.ofUtf16 x\ndef okOf {α : Type} (r : Option (Except (JsFault TslValue) α)) : Option α :=\n  match r with\n  | some (Except.ok v) => some v\n  | _ => none'
 

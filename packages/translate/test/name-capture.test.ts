@@ -5,12 +5,14 @@ import { describe, expect, it } from "vitest"
 import type { TsirFunction, TsirModule, TsirProgram } from "@ts-lean/tsir"
 import { decodeTsirProgram } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
-import { emitTypeDecls } from "../src/emit.ts"
-import { emitFunctions, errorTypeName, throwingFunctions } from "../src/funs.ts"
-import { DEFAULT_LEAN_ROOT, EMITTER_VOCABULARY, declLeanName, declarationNames, isEmitterVocabulary, reservingFresh, sourceLeanNames } from "../src/lean-names.ts"
-import { namespacePrefix } from "../src/layout.ts"
+import { translate } from "../src/index.ts"
+import type { Translation } from "../src/index.ts"
+import { DEFAULT_LEAN_ROOT, EMITTER_VOCABULARY, declLeanName, declarationNames, isEmitterVocabulary, namespacePrefix as prefixOf, reservingFresh, sourceLeanNames } from "../src/lean-names.ts"
 import { withEmissionNames } from "../src/scoped-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { declarationLines } from "./support/translate-one.ts"
+
+const namespacePrefix = (path: string): string => prefixOf(path, DEFAULT_LEAN_ROOT)
 
 /** T-P2-40: a name the translator invents never equals a name of the source.
  *
@@ -129,10 +131,8 @@ async function fixture(): Promise<{ readonly program: TsirProgram; readonly gene
   const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   expect(outcomes.filter((o) => o.decl.startsWith("v:") && o.status !== "extracted")).toEqual([])
   const generic = new Set<string>()
-  for (const mod of program.modules) {
-    const decls = new Map(mod.types.map((d) => [d.id as string, d]))
-    const throwers = throwingFunctions(mod)
-    for (const f of mod.functions) if (errorTypeName(f, decls, throwers) === null) generic.add(`${mod.path}#${f.name}`)
+  for (const d of translate(program.modules).declarations.values()) {
+    if (d.status === "emitted" && d.kind === "function" && d.errorType === "generic") generic.add(`${d.module}#${d.id.slice(d.id.indexOf("#") + 1)}`)
   }
   return { program, generic }
 }
@@ -253,26 +253,28 @@ interface Checked {
   readonly invented: number
 }
 
-/** Emit `mod` with a recording supply and check the invariants on every
- * declaration; returns the counts. */
-function checkModule(mod: TsirModule, problems: string[], label: string): Checked {
-  const decls = new Map(mod.types.map((d) => [d.id as string, d]))
-  let counter = 0
-  const generated = new Map<string, Set<string>>()
-  const ctx = { fresh: (b: string) => `${b}_${++counter}`, generated, decls, modulePath: mod.path, fnSigs: new Map(mod.functions.map((f) => [f.name, { params: f.params.map((p) => p.type), result: f.result }])) }
-  const lines = emitFunctions(mod, ctx)
-  const text = lines.join("\n")
-  // Per declaration: split the emitted block at each `def` (a mutual block's
-  // members are indented; each `def` starts one).
-  const chunks = text.split(/\n(?=\s*def )/)
-  const typeNames = new Set(emitTypeDecls(mod, decls).join("\n").match(/(?<=^|\n)\s*(?:structure|abbrev|inductive|opaque|def) ([^\s]+)/g)?.map((m) => m.trim().split(/\s+/)[1]!.split(".")[0]!) ?? [])
+/** Check the invariants on every declaration of `mod`, which `translation` (a translation of a program holding it)
+ * emitted; returns the counts. A declaration's chunk is its lines in the module file (`leanLine` to the next
+ * declaration); the names its supply invented are its outcome's `invented`. */
+function checkModule(mod: TsirModule, translation: Translation, problems: string[], label: string): Checked {
+  const identity = translation.modules.get(mod.path)!
+  const text = translation.files[identity.file]!
+  const lines = text.split("\n")
+  const typeBlock = lines.slice(lines.findIndex((l) => l.startsWith("namespace ")) + 2, lines.indexOf(`end ${identity.lean}`)).join("\n")
+  const typeNames = new Set(typeBlock.match(/(?<=^|\n)\s*(?:structure|abbrev|inductive|opaque|def) ([^\s]+)/g)?.map((m) => m.trim().split(/\s+/)[1]!.split(".")[0]!) ?? [])
   const moduleNames = declarationNames(null, mod, DEFAULT_LEAN_ROOT)
-  for (const chunk of chunks) {
+  let declarations = 0
+  let inventedCount = 0
+  for (const outcome of translation.declarations.values()) {
+    if (outcome.module !== mod.path || outcome.kind === "type" || outcome.status !== "emitted") continue
+    declarations++
+    inventedCount += outcome.invented.length
+    const chunk = declarationLines(translation, outcome, text).join("\n")
     const head = /^\s*def ([^\s]+)/.exec(chunk)
     if (head === null) continue
     const name = head[1]!
-    const fn = mod.functions.find((f) => declLeanName(f.name, DEFAULT_LEAN_ROOT) === name)
-    const constant = mod.constants.find((c) => declLeanName(c.name, DEFAULT_LEAN_ROOT) === name)
+    const fn = outcome.kind === "function" ? mod.functions.find((f) => f.id === outcome.id) : undefined
+    const constant = outcome.kind === "constant" ? mod.constants.find((c) => c.id === outcome.id) : undefined
     const source = fn !== undefined ? sourceLeanNames(withEmissionNames(fn, (n) => isEmitterVocabulary(n, DEFAULT_LEAN_ROOT)), DEFAULT_LEAN_ROOT) : constant !== undefined ? sourceLeanNames(constant.value, DEFAULT_LEAN_ROOT) : new Set<string>()
     // Every LOCAL name the renaming kept: never vocabulary.
     const renamed = fn !== undefined ? withEmissionNames(fn, (n) => isEmitterVocabulary(n, DEFAULT_LEAN_ROOT)) : constant?.value
@@ -280,7 +282,7 @@ function checkModule(mod: TsirModule, problems: string[], label: string): Checke
       const local = id.slice(3, -1)
       if (isEmitterVocabulary(local, DEFAULT_LEAN_ROOT)) problems.push(`${label} ${name}: local \`${local}\` is emitter vocabulary`)
     }
-    const invented = generated.get(fn !== undefined ? `f:${fn.name}` : `c:${constant?.name ?? ""}`) ?? new Set<string>()
+    const invented = new Set(outcome.invented)
     for (const g of invented) {
       if (source.has(g) || moduleNames.has(g) || EMITTER_VOCABULARY.has(g)) problems.push(`${label} ${name}: invented \`${g}\` is a source/module/vocabulary name`)
       for (const s of [...source, ...moduleNames]) if (s.startsWith(`${g}_`)) problems.push(`${label} ${name}: source name \`${s}\` extends invented \`${g}\``)
@@ -298,7 +300,14 @@ function checkModule(mod: TsirModule, problems: string[], label: string): Checke
       problems.push(`${label} ${name}: free identifier \`${t.name}\` is not source, invented, closed or vocabulary`)
     }
   }
-  return { declarations: chunks.length, invented: [...generated.values()].reduce((n, g) => n + g.size, 0) }
+  return { declarations, invented: inventedCount }
+}
+
+/** `translation` holds `mod`, translated inside its program `modules`. */
+function translateWith(modules: readonly TsirModule[]): Translation {
+  const translation = translate(modules)
+  if (translation.projectRefusals.length > 0) throw new Error(translation.projectRefusals.map((r) => r.message).join("; "))
+  return translation
 }
 
 /** `fn` with the local `id` (every binding of its spelling) respelled `to`. */
@@ -356,23 +365,21 @@ describe("validator: invented names never meet source names (T-P2-40)", () => {
     let declarations = 0
     let invented = 0
     let respelled = 0
-    for (const mod of goldens()) {
-      const c = checkModule(mod, problems, mod.path)
+    const all = goldens()
+    const base = translateWith(all)
+    for (const mod of all) {
+      const c = checkModule(mod, base, problems, mod.path)
       declarations += c.declarations
       invented += c.invented
       // Adversarial: each function's first source local respelled as each
       // name the supply handed out in its module (bounded).
-      const decls = new Map(mod.types.map((d) => [d.id as string, d]))
-      let counter = 0
-      const generated = new Map<string, Set<string>>()
-      emitFunctions(mod, { fresh: (b: string) => `${b}_${++counter}`, generated, decls, modulePath: mod.path, fnSigs: new Map(mod.functions.map((f) => [f.name, { params: f.params.map((p) => p.type), result: f.result }])) })
-      const targets = [...new Set([...generated.values()].flatMap((g) => [...g]))].sort().slice(0, 12)
+      const targets = [...new Set([...base.declarations.values()].filter((d) => d.module === mod.path && d.status === "emitted").flatMap((d) => (d.status === "emitted" ? d.invented : [])))].sort().slice(0, 12)
       for (const fn of mod.functions) {
         const local = [...new Set(JSON.stringify(fn.body).match(/"l:[A-Za-z_$][\w$]*"/g) ?? [])].map((m) => m.slice(3, -1))[0]
         if (local === undefined) continue
         for (const to of targets) {
           const variant: TsirModule = { ...mod, functions: mod.functions.map((f) => (f === fn ? respell(f, local, to) : f)) }
-          checkModule(variant, problems, `${mod.path} [${fn.name}: ${local}→${to}]`)
+          checkModule(variant, translateWith(all.map((m) => (m === mod ? variant : m))), problems, `${mod.path} [${fn.name}: ${local}→${to}]`)
           respelled++
         }
       }
@@ -387,7 +394,8 @@ describe("validator: invented names never meet source names (T-P2-40)", () => {
     const problems: string[] = []
     for (const dir of FIXTURE_DIRS) {
       const { program } = await extractProgram(`packages/translate/test/fixtures/${dir}/tsconfig.json`, { repoRoot: REPO })
-      for (const mod of program.modules) checkModule(mod, problems, mod.path)
+      const translation = translateWith(program.modules)
+      for (const mod of program.modules) checkModule(mod, translation, problems, mod.path)
     }
     expect(problems).toEqual([])
   })

@@ -4,12 +4,15 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { fromJson, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
-import { errorTypeName, throwingFunctions } from "../src/funs.ts"
-import { namespacePrefix } from "../src/layout.ts"
+import { errorTypeOf } from "../src/funs.ts"
+import { indexProgram } from "../src/program.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { docCommentText, isWellFormedUtf16, jsStringTerm, leanStringLiteral } from "../src/print.ts"
 import { declName } from "../src/lean-names.ts"
 import { mangleIdent } from "../src/names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+
+const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 const codec = valueCodec(typeTable([]))
 
@@ -78,10 +81,9 @@ const ROWS: readonly Row[] = [
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string>; readonly refused: ReadonlyMap<string, readonly string[]> }> {
   const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
-  const decls = new Map(mod.types.map((d) => [d.id as string, d]))
-  const throwers = throwingFunctions(mod)
+  const index = indexProgram([mod])
   const refused = new Map(outcomes.filter((o) => o.decl.includes(`${REL}#`) && o.status === "refused").map((o) => [o.decl.split("#")[1]!, o.codes]))
-  return { mod, refused, generic: new Set(mod.functions.filter((f) => errorTypeName(f, decls, throwers) === null).map((f) => f.name)) }
+  return { mod, refused, generic: new Set(mod.functions.filter((f) => errorTypeOf(f, index.throws(f.id as string)) === "generic").map((f) => f.name)) }
 }
 
 const show = (v: unknown): string => JSON.stringify(v instanceof Set ? [...v] : v)

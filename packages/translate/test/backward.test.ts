@@ -3,10 +3,15 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirFunction } from "@ts-lean/tsir"
-import { emitBackwardCall, emitBackwardFunction } from "../src/backward.ts"
+import { emitBackwardCall, emitBackwardFunction as emitBackward } from "../src/backward.ts"
+import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
+import { indexProgram } from "../src/program.ts"
 
 /** The bump fixture: the smallest owned-parameter mutation — `n := n + 1`
  * translated as a backward function returning the updated parameter. */
+
+const names = leanNames(indexProgram([]), DEFAULT_LEAN_ROOT)
+const emitBackwardFunction = (fn: TsirFunction, mutated: readonly never[] | readonly string[]) => emitBackward(fn, mutated as never, names)
 
 const NUM = { k: "num" } as never
 const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
-import { namespacePrefix } from "../src/layout.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+
+const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 /** T-P2-22: the read-only array callback methods lower to the monadic facade in
  * EVERY function (the recursion gate of T-P0-29 is gone), so a function that

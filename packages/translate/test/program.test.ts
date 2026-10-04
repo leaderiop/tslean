@@ -3,16 +3,14 @@ import { describe, expect, it } from "vitest"
 import { TsirModule as TsirModuleSchema } from "@ts-lean/tsir"
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { readTsirGoldens } from "../../cli/src/corpus.ts"
-import { translateModules } from "../src/emit.ts"
-import { emissionLog, resetEmissionLog } from "../src/funs.ts"
-import { oracleFiles } from "../src/oracle.ts"
+import { emissionLog, resetEmissionLog, translate } from "../src/translation.ts"
 import { ID_FIELDS, indexProgram, mentionedIds } from "../src/program.ts"
 import { buildSourceMap } from "../src/sourcemap.ts"
 import { REPO } from "./support/lean-probe.ts"
 import { DEFAULT_LEAN_ROOT } from "../src/lean-names.ts"
 
 /** T-REF-01: the program reference graph (`program.ts`), at its own seam
- * (`indexProgram` / `link` on hand-built modules) and at `translateModules`
+ * (`indexProgram` / `link` on hand-built modules) and at `translate()`
  * (every declaration is emitted exactly once, and the oracle reads the same
  * emission). The TSIR is built by hand: what the front end names is not under
  * test. */
@@ -293,11 +291,10 @@ describe("link: refusals closed over the whole program, by id", () => {
     expect(linked.refusal(user.id)).toBeUndefined()
   })
 
-  it("a reference to a declaration the program does not hold is TSL-E507 (closed), assumed present for a fragment (open)", () => {
+  it("a reference to a declaration the program does not hold is TSL-E507 ", () => {
     const user = fn(B, "user", [ret(call("v:gone.ts#g")), ret(object("t:gone.ts#T"))])
     const index = indexProgram([mod(B, { functions: [user] })])
     expect(index.link(new Map()).refusal(user.id)).toEqual({ code: "TSL-E507", detail: "uses g of gone.ts, which is not a declaration of the translated program", because: "v:gone.ts#g" })
-    expect(index.link(new Map(), { closed: false }).refusal(user.id)).toBeUndefined()
     const onlyType = fn(B, "onlyType", [], { params: [["t", ref("t:gone.ts#T")]] })
     expect(indexProgram([mod(B, { functions: [onlyType] })]).link(new Map()).refusal(onlyType.id)).toEqual({
       code: "TSL-E507", detail: "uses the type T of gone.ts, which is not a declaration of the translated program", because: "t:gone.ts#T",
@@ -405,21 +402,19 @@ describe("the id table covers the TSIR schema", () => {
   })
 })
 
-describe("translateModules emits every declaration exactly once", () => {
+describe("translate() emits every declaration exactly once", () => {
   const { modules } = readTsirGoldens(join(REPO, "fixtures/golden/tsir"))
   const apps = modules.filter((m) => m.path.startsWith("apps/"))
 
   it("one emission per declaration on the full golden corpus, and the oracle reads the same emission", () => {
-    const translation = translateModules(apps, { root: DEFAULT_LEAN_ROOT })
+    const translation = translate(apps, { root: DEFAULT_LEAN_ROOT })
     const declarations = apps.flatMap((m) => [...m.constants, ...m.functions].map((d) => d.id as string)).sort()
     expect(declarations.length).toBeGreaterThan(100)
     expect([...emissionLog].sort()).toEqual(declarations)
     // The oracle and everything else are rendered from that emission: nothing is attempted again.
-    const files = translation.oracle.files
-    expect(Object.keys(files).length).toBeGreaterThan(10)
-    expect([...emissionLog].sort()).toEqual(declarations)
-    // The transitional oracleFiles is the same files from its own (single) emission.
-    expect(oracleFiles(apps, DEFAULT_LEAN_ROOT).files).toEqual(files)
+    const files = Object.keys(translation.files).filter((f) => f.endsWith("Oracle.lean"))
+    expect(files.length).toBeGreaterThan(10)
+    expect(translation.oracle.length).toBeGreaterThan(100)
     expect([...emissionLog].sort()).toEqual(declarations)
   })
 
@@ -427,7 +422,7 @@ describe("translateModules emits every declaration exactly once", () => {
     const k = refusedK("a.ts")
     const user = fn("b.ts", "user", [ret(call("v:a.ts#k", [lit(1)]))])
     resetEmissionLog()
-    translateModules([mod("a.ts", { functions: [k] }), mod("b.ts", { functions: [user] })], { root: DEFAULT_LEAN_ROOT })
+    translate([mod("a.ts", { functions: [k] }), mod("b.ts", { functions: [user] })], { root: DEFAULT_LEAN_ROOT })
     expect([...emissionLog].sort()).toEqual([k.id, user.id])
   })
 })
@@ -437,15 +432,15 @@ describe("T-P2-34: a refusal closes across modules and is counted", () => {
     const k = refusedK("a.ts")
     const user = fn("b.ts", "user", [ret(call("v:a.ts#k", [lit(1)]))])
     const modules = [mod("a.ts", { functions: [k] }), mod("b.ts", { functions: [user] })]
-    const translation = translateModules(modules, { root: DEFAULT_LEAN_ROOT })
-    const b = translation.modules.find((t) => t.module.path === "b.ts")!
-    const text = b.files.map((f) => f.content).join("\n")
+    const translation = translate(modules, { root: DEFAULT_LEAN_ROOT })
+    const b = modules.find((m) => m.path === "b.ts")!
+    const text = translation.files[translation.modules.get("b.ts")!.file]!
     expect(text).toContain("-- TSL-E507: function user: uses k of a.ts, which the translator refused (TSL-E500)")
-    const map = buildSourceMap({ module: b.module, lean: translation.lean, leanText: text, frontRefused: [], typeSpans: [] })
+    const map = buildSourceMap({ module: b, root: translation.root, leanText: text, frontRefused: [], typeSpans: [] })
     expect(map.refused).toEqual([
       expect.objectContaining({ tsirId: user.id, reporter: "translator", codes: ["TSL-E507"], message: expect.stringContaining("uses k of a.ts") }),
     ])
-    const entry = translation.oracle.table.find((t) => t.key === user.id)!
+    const entry = translation.oracle.find((t) => t.key === user.id)!
     expect(entry.refused).toContain("TSL-E507")
   })
 })

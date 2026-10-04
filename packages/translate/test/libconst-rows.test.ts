@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest"
 import type { TsirExpr } from "@ts-lean/tsir"
 import { LIB_CONSTS } from "../../front/src/lower/expr.ts"
-import { emitExpr, LIB_CONST_VALUES } from "../src/expr.ts"
-import { print } from "../src/print.ts"
+import { LIB_CONST_VALUES } from "../src/expr.ts"
 import { lean } from "./support/lean-probe.ts"
+import { translateOne } from "./support/translate-one.ts"
 
 const SPAN = { file: "probe.ts", start: 0, end: 0, line: 1, column: 1 }
 
@@ -28,9 +28,10 @@ describe("library constant rows (T-P0-54)", () => {
     const lines = ["import TsLean", "open TsLean"]
     for (const [qualified, model] of numeric) {
       const expr = { k: "libConst", model, type: { k: "num" }, span: SPAN } as unknown as TsirExpr
-      const emitted = emitExpr(expr, { fresh: (b: string) => b } as never)
-      expect(emitted.bindings, qualified).toEqual([])
-      const term = print(emitted.doc)
+      const emitted = translateOne({ expr })
+      // No binding: the probe's body is the one `return <term>`.
+      expect(emitted.bodyLines.length, qualified).toBe(1)
+      const term = emitted.bodyLines[0]!.replace(/^return /, "")
       const value = LIB_CONST_VALUES.get(model)!
       const expected = Number.isNaN(value) ? ".nan" : value === Infinity ? ".posInf" : value === -Infinity ? ".negInf" : Number.isInteger(value) ? `.int (${value})` : ".frac"
       lines.push(`#guard ((${term} : JsNum) == (${expected} : JsNum))`)

@@ -6,13 +6,16 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
-import { errorTypeName, throwingFunctions } from "../src/funs.ts"
-import { namespacePrefix } from "../src/layout.ts"
+import { errorTypeOf } from "../src/funs.ts"
+import { indexProgram } from "../src/program.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { LEAN_IDENT_TOKENS } from "../src/lean-tokens.ts"
 import { isPlainLeanIdent, mangleIdent } from "../src/names.ts"
-import { DEFAULT_LEAN_ROOT, declLeanName } from "../src/lean-names.ts"
+import { declLeanName } from "../src/lean-names.ts"
 import { jsStringTerm } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+
+const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 /** T-P2-46: every TypeScript name is emitted as a Lean identifier that parses
  * and names the same binding — guillemet-quoted exactly when Lean's tokenizer
@@ -68,9 +71,8 @@ async function extractDir(root: string, rel: string): Promise<TsirModule> {
 const TSCONFIG = JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [] }, files: ["input.ts"] })
 
 function genericNames(mod: TsirModule): ReadonlySet<string> {
-  const decls = new Map(mod.types.map((d) => [d.id as string, d]))
-  const throwers = throwingFunctions(mod)
-  return new Set(mod.functions.filter((f) => errorTypeName(f, decls, throwers) === null).map((f) => f.name))
+  const index = indexProgram([mod])
+  return new Set(mod.functions.filter((f) => errorTypeOf(f, index.throws(f.id as string)) === "generic").map((f) => f.name))
 }
 
 describe("every name Lean does not read as one plain identifier is quoted (T-P2-46)", () => {

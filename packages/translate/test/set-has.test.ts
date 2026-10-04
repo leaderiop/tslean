@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
-import { namespacePrefix } from "../src/layout.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+
+const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 /** T-P2-22: `Set.prototype.has` (also on `ReadonlySet`) is a `libCall` onto
  * `TsLean.JsSet.has` (`hasM` over numbers: two erased `frac` keys cannot be told

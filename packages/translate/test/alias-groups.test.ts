@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { emitTypeDecls } from "../src/emit.ts"
+import { translate } from "../src/index.ts"
 import { lean } from "./support/lean-probe.ts"
 
 /** An alias on a cycle of the declaration graph (T-P0-30). It used to throw
@@ -20,8 +20,11 @@ const record = (name: string, fields: readonly [string, TsirType][]): TsirTypeDe
 const alias = (name: string, target: TsirType): TsirTypeDecl => ({ k: "alias", id: id(name), name, target }) as TsirTypeDecl
 const mod = (types: readonly TsirTypeDecl[]): TsirModule => ({ path: P, types, functions: [], constants: [], externals: [], assumptions: [] }) as unknown as TsirModule
 const text = (types: readonly TsirTypeDecl[]): string => {
-  const m = mod(types)
-  return emitTypeDecls(m, new Map(m.types.map((d) => [d.id as string, d]))).join("\n")
+  // The module's type namespace block, as `translate()` wrote it (without the header comment).
+  const t = translate([mod(types)])
+  const identity = t.modules.get(P)!
+  const lines = t.files[identity.file]!.split("\n")
+  return lines.slice(lines.findIndex((l) => l.startsWith("namespace ")) + 2, lines.indexOf(`end ${identity.lean}`)).join("\n")
 }
 
 describe("aliases inside a recursive type group (T-P0-30)", () => {

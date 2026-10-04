@@ -81,8 +81,8 @@ describe("collision detection", () => {
 
 describe("module layout", () => {
   it("generates TsLeanCorpus.<PascalPath> namespace per module", () => {
-    expect(namespacePrefix("apps/ledger-service.ts")).toBe("TsLeanCorpus.Apps.LedgerService")
-    expect(namespacePrefix("lib/util.ts")).toBe("TsLeanCorpus.Lib.Util")
+    expect(namespacePrefix("apps/ledger-service.ts", DEFAULT_LEAN_ROOT)).toBe("TsLeanCorpus.Apps.LedgerService")
+    expect(namespacePrefix("lib/util.ts", DEFAULT_LEAN_ROOT)).toBe("TsLeanCorpus.Lib.Util")
   })
 
   it("names the Lean module and its file", () => {
@@ -91,12 +91,12 @@ describe("module layout", () => {
   })
 
   it("distinguishes two modules with the same basename", () => {
-    expect(namespacePrefix("apps/a/util.ts")).not.toBe(namespacePrefix("lib/b/util.ts"))
+    expect(namespacePrefix("apps/a/util.ts", DEFAULT_LEAN_ROOT)).not.toBe(namespacePrefix("lib/b/util.ts", DEFAULT_LEAN_ROOT))
     expect(() => checkModuleCollision("apps/a/util.ts", "lib/b/util.ts")).not.toThrow()
   })
 
   it("handles single-segment module paths", () => {
-    expect(namespacePrefix("input.ts")).toBe("TsLeanCorpus.Input")
+    expect(namespacePrefix("input.ts", DEFAULT_LEAN_ROOT)).toBe("TsLeanCorpus.Input")
   })
 })
 
@@ -124,7 +124,7 @@ describe("the root namespace of the generated Lean (T-P2-43)", () => {
     })
     // Built after `mine`, and used while it is alive: untouched by it.
     expect(corpus.module("lib/util.ts").lean).toBe("TsLeanCorpus.Lib.Util")
-    expect(namespacePrefix("lib/util.ts")).toBe("TsLeanCorpus.Lib.Util")
+    expect(namespacePrefix("lib/util.ts", DEFAULT_LEAN_ROOT)).toBe("TsLeanCorpus.Lib.Util")
   })
 
   it("a source name spelled like the root is named apart, as the default root is", () => {

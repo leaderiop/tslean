@@ -3,7 +3,7 @@ id: T-OUT-01
 title: "translate(): one interface returning per-declaration outcomes; DeclarationScope replaces EmitContext"
 phase: OUT
 lane: translate
-status: claimed
+status: in-progress
 owner: claude-impl-out01
 claimed_at: 2026-10-04T15:18:07Z
 size: L
@@ -14,6 +14,7 @@ touches:
   - "packages/translate/src/**"
   - "packages/translate/test/**"
   - "packages/cli/src/corpus.ts"
+  - "tests/differential/for-of-head.differential.test.ts"
 kpis: []
 adrs: [ADR-EL-002, ADR-EL-004, ADR-EL-013]
 evidence: []

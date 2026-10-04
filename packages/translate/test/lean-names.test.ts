@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
-import { translateModules } from "../src/emit.ts"
+import { translate } from "../src/translation.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
 import { mangleIdent } from "../src/names.ts"
 import { indexProgram } from "../src/program.ts"
@@ -135,21 +135,21 @@ describe("LeanNames spellings", () => {
     expect(names.ref("l:x#2")).toBe("«x#2»")
   })
 
-  it("translateModules spells every file under the root it is given, and under no other", () => {
+  it("translate() spells every file under the root it is given, and under no other", () => {
     const a = mod("lib/a.ts", { constants: [constant("lib/a.ts", "K", lit(3))], functions: [fn("lib/a.ts", "f", ["n"], [ret(num("add", variable("l:n"), variable("v:lib/a.ts#K")))])] })
     const b = mod("lib/b.ts", { functions: [fn("lib/b.ts", "g", ["n"], [ret(e({ k: "call", callee: "v:lib/a.ts#f", args: [variable("l:n")] }))])] })
-    const mine = translateModules([a, b], { root: "MyProj" })
+    const mine = translate([a, b], { root: "MyProj" })
     expect(mine.projectRefusals).toEqual([])
-    const text = mine.modules.flatMap((t) => t.files.map((f) => f.content)).join("\n")
+    const text = Object.values(mine.files).join("\n")
     expect(text).toContain("namespace MyProj.Lib.A")
     expect(text).toContain("MyProj.Lib.A.f")
     expect(text).toContain("MyProj.Lib.A.K")
     expect(text).not.toContain(DEFAULT_LEAN_ROOT)
     // Another translation, after it, is spelled under its own root.
-    const corpus = translateModules([a, b], { root: DEFAULT_LEAN_ROOT })
-    expect(corpus.modules.flatMap((t) => t.files.map((f) => f.content)).join("\n")).not.toContain("MyProj")
-    expect(Object.keys(mine.oracle.files).sort()).toEqual(Object.keys(corpus.oracle.files).sort())
-    expect(mine.oracle.files["Oracle.lean"]).toContain("namespace MyProj.Oracle")
+    const corpus = translate([a, b], { root: DEFAULT_LEAN_ROOT })
+    expect(Object.values(corpus.files).join("\n")).not.toContain("MyProj")
+    expect(Object.keys(mine.files).map((k) => k.replace(/^MyProj/, "R")).sort()).toEqual(Object.keys(corpus.files).map((k) => k.replace(/^TsLeanCorpus/, "R")).sort())
+    expect(mine.files["MyProj/Oracle.lean"]).toContain("namespace MyProj.Oracle")
   })
 })
 

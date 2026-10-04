@@ -1,16 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { emitTypeDecls } from "../src/emit.ts"
-import { collectShapes, renderShapesFile, shapeOfRecord } from "../src/shapes.ts"
-import { emitExpr } from "../src/expr.ts"
-import { emitFunctions } from "../src/funs.ts"
-import { namespacePrefix } from "../src/layout.ts"
-import { print } from "../src/print.ts"
-import { scopeNames } from "../src/lean-names.ts"
+import { translate } from "../src/index.ts"
+import { lean } from "./support/lean-probe.ts"
+import { translateOne } from "./support/translate-one.ts"
 
 /** Structural record identity (T-P2-09-F4): a record declared twice with the
  * same shape (two modules, or two names in one module) is ONE Lean type, so a
@@ -79,12 +72,37 @@ function program(): { readonly a: TsirModule; readonly b: TsirModule } {
   return { a, b }
 }
 
-function moduleText(m: TsirModule): string[] {
-  const decls = new Map(m.types.map((d) => [d.id as string, d]))
-  let counter = 0
-  const ctx = { fresh: (base: string) => `${base}_${++counter}`, decls, modulePath: m.path, fnSigs: new Map(m.functions.map((f) => [f.name, { params: f.params.map((p) => p.type), result: f.result }])) }
-  const prefix = namespacePrefix(m.path)
-  return [`namespace ${prefix}`, ...emitTypeDecls(m, decls), ...emitFunctions(m, ctx), `end ${prefix}`]
+/** The canonical shapes `translate()` wrote into `<Root>/Shapes.lean`, in file order: the structure name, its
+ * qualified name and its lines, plus the file text before the first shape. */
+function shapesOf(modules: readonly TsirModule[]): { readonly shapes: readonly { readonly name: string; readonly qualified: string; readonly lines: readonly string[]; readonly deps: readonly string[] }[]; readonly empty: string } {
+  const text = translate(modules).files["TsLeanCorpus/Shapes.lean"]!
+  const open = "namespace TsLeanCorpus.Shapes\n\n"
+  const body = text.slice(text.indexOf(open) + open.length, text.indexOf("\nend TsLeanCorpus.Shapes"))
+  const blocks = body.split("\n\n").filter((block) => block.trim() !== "").map((block) => ({ name: /^structure (\S+)/m.exec(block)![1]!, lines: block.split("\n") }))
+  // A dependency is another shape of the file that this one's lines mention by its qualified name.
+  const shapes = blocks.map((b) => ({
+    ...b,
+    qualified: `TsLeanCorpus.Shapes.${b.name}`,
+    deps: blocks.filter((o) => o.name !== b.name && b.lines.join("\n").includes(`TsLeanCorpus.Shapes.${o.name}`)).map((o) => o.name),
+  }))
+  return { shapes, empty: `${text.slice(0, text.indexOf(open) + open.length)}end TsLeanCorpus.Shapes\n` }
+}
+
+/** The namespace blocks of each module file of the program, after its imports. */
+function moduleBodies(modules: readonly TsirModule[]): string[] {
+  const translation = translate(modules)
+  return modules.flatMap((m) => {
+    const lines = translation.files[translation.modules.get(m.path)!.file]!.split("\n")
+    return lines.slice(lines.findIndex((l) => l.startsWith("namespace "))).filter((l, i, all) => i < all.length - 1 || l !== "")
+  })
+}
+
+/** The type namespace block of a module file (without the header comment). */
+function typeBlock(modules: readonly TsirModule[], path: string): string {
+  const translation = translate(modules)
+  const identity = translation.modules.get(path)!
+  const lines = translation.files[identity.file]!.split("\n")
+  return lines.slice(lines.findIndex((l) => l.startsWith("namespace ")) + 2, lines.indexOf(`end ${identity.lean}`)).join("\n")
 }
 
 const CHECKS = `
@@ -100,8 +118,8 @@ open TsLeanCorpus.App.B in
 
 function leanFile(nominal: boolean): string {
   const { a, b } = program()
-  const shapes = collectShapes([a, b], scopeNames({}))
-  let body = [...moduleText(a), ...moduleText(b)].join("\n")
+  const { shapes, empty } = shapesOf([a, b])
+  let body = moduleBodies([a, b]).join("\n")
   if (nominal) {
     // The pre-F4 design: one `structure` per declaration.
     for (const shape of shapes) {
@@ -110,58 +128,32 @@ function leanFile(nominal: boolean): string {
       )
     }
   }
-  const header = renderShapesFile(nominal ? [] : shapes, scopeNames({})).split("\n").filter((l) => !l.startsWith("import ")).join("\n")
+  const header = (nominal ? empty : translate([a, b]).files["TsLeanCorpus/Shapes.lean"]!).split("\n").filter((l) => !l.startsWith("import ")).join("\n")
   return `import TsLean\nimport TsLean.Value\nopen TsLean\n${header}\n${body}\n${CHECKS}`
-}
-
-async function lean(text: string): Promise<{ readonly status: number | null; readonly output: string }> {
-  const dir = mkdtempSync(join(tmpdir(), "shapes-"))
-  const file = join(dir, "Probe.lean")
-  writeFileSync(file, text)
-  try {
-    const cp = (await import("node:child_process")) as unknown as {
-      spawnSync: (
-        cmd: string,
-        args: readonly string[],
-        opts: { readonly encoding: "utf8"; readonly cwd: string; readonly timeout: number },
-      ) => { readonly status: number | null; readonly stdout: string; readonly stderr: string }
-    }
-    const lake = join(((process as unknown as { env?: { HOME?: string } }).env?.HOME) ?? "", ".elan/bin/lake")
-    const repo = join(import.meta.dirname, "../../..")
-    const build = cp.spawnSync(lake, ["build", "TsLean"], { encoding: "utf8", cwd: repo, timeout: 240000 })
-    expect(build.status).toBe(0)
-    const run = cp.spawnSync(lake, ["env", "lean", file], { encoding: "utf8", cwd: repo, timeout: 100000 })
-    return { status: run.status, output: `${run.stdout}${run.stderr}` }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
 }
 
 describe("canonical record shapes", () => {
   it("one shape for the same fields, whatever the module, name or field order", () => {
     const { a, b } = program()
-    const shapeOf = (m: TsirModule, name: string) => {
-      const decls = new Map(m.types.map((d) => [d.id as string, d]))
-      return shapeOfRecord(decls.get(`t:${m.path}#${name}`) as never, decls, scopeNames({}))!.qualified
-    }
+    const shapeOf = (m: TsirModule, name: string) => new RegExp(`abbrev Record_${name} := (\\S+)`).exec(typeBlock([a, b], m.path))![1]!
     const label = shapeOf(a, "Label")
     expect(shapeOf(b, "Tag")).toBe(label)
     expect(shapeOf(b, "Twin")).toBe(label)
-    expect(collectShapes([a, b], scopeNames({}))).toHaveLength(1)
-    const decls = emitTypeDecls(b, new Map(b.types.map((d) => [d.id as string, d]))).join("\n")
+    expect(shapesOf([a, b]).shapes).toHaveLength(1)
+    const decls = typeBlock([a, b], b.path)
     expect(decls).toContain(`abbrev Record_Tag := ${label}`)
     expect(decls).toContain(`abbrev Record_Twin := ${label}`)
   })
 
   it("different shapes stay different types", () => {
     const one = mod("m.ts", [record("m.ts", "A", [["x", NUM]]), record("m.ts", "B", [["x", STR]]), record("m.ts", "C", [["y", NUM]])], [])
-    expect(collectShapes([one], scopeNames({}))).toHaveLength(3)
+    expect(shapesOf([one]).shapes).toHaveLength(3)
   })
 
   it("a shape mentioning another record names it by ITS shape (dependencies first)", () => {
     const inner = record("m.ts", "Inner", [["v", NUM]])
     const outer = record("m.ts", "Outer", [["in", { k: "ref", decl: "t:m.ts#Inner" } as TsirType]])
-    const shapes = collectShapes([mod("m.ts", [outer, inner], [])], scopeNames({}))
+    const { shapes } = shapesOf([mod("m.ts", [outer, inner], [])])
     expect(shapes.map((s) => s.deps.length)).toEqual([0, 1])
     expect(shapes[1]!.lines.join("\n")).toContain(shapes[0]!.qualified)
   })
@@ -169,8 +161,8 @@ describe("canonical record shapes", () => {
   it("a recursive record has no canonical shape and stays a nominal structure", () => {
     const node = record("m.ts", "Node", [["next", { k: "option", some: { k: "ref", decl: "t:m.ts#Node" }, none: "undef" } as TsirType]])
     const m = mod("m.ts", [node], [])
-    expect(collectShapes([m], scopeNames({}))).toHaveLength(0)
-    expect(emitTypeDecls(m, new Map([[node.id as string, node]])).join("\n")).toContain("structure Record_Node where")
+    expect(shapesOf([m]).shapes).toHaveLength(0)
+    expect(typeBlock([m], "m.ts")).toContain("structure Record_Node where")
   })
 
   it("the real cross-module and same-module calls type-check in Lean", { timeout: 360000 }, async () => {
@@ -187,8 +179,7 @@ describe("canonical record shapes", () => {
 })
 
 describe("numeric literals", () => {
-  const ctx = { fresh: (b: string) => b }
-  const text = (value: number) => print(emitExpr(e({ k: "lit", value }), ctx).doc)
+  const text = (value: number) => translateOne({ expr: e({ k: "lit", value }) }).bodyLines[0]!.replace(/^return /, "")
 
   it("emits integers as JsNum.int with plain decimal digits", () => {
     expect(text(42)).toBe("(TsLean.JsNum.int 42)")

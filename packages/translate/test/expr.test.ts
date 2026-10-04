@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
-import { allNumOpsCovered, emitExpr, emitExprDo, isMonadic, NUM_OPS, NUM_OP_TABLE } from "../src/expr.ts"
-import { print } from "../src/print.ts"
+import { allNumOpsCovered, isMonadic, NUM_OPS, NUM_OP_TABLE } from "../src/expr.ts"
+import type { OneOptions } from "./support/translate-one.ts"
+import { functionOf, translateOne } from "./support/translate-one.ts"
 
 const NUM: TsirType = { k: "num" }
 const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
@@ -18,15 +19,14 @@ const XB = expr({ k: "var", ref: "l:x", type: { k: "bool" } })
 const lit = (value: number | string | boolean | null): TsirExpr => expr({ k: "lit", value })
 const numOp = (op: string, ...args: readonly TsirExpr[]): TsirExpr => expr({ k: "num", op, args })
 
-function ctx() {
-  let counter = 0
-  return { fresh: (base: string) => `${base}_${++counter}` }
-}
+/** The module functions the expressions below call (`v:input.ts#f`, `#g`). */
+const SIBLINGS = ["f", "g"].map((name) => functionOf("input.ts", name, { result: NUM, body: [{ k: "return", value: { k: "lit", value: 0, type: NUM, span: SPAN } } as never] }))
 
-function text(e: TsirExpr): string {
-  const { bindings, doc } = emitExpr(e, ctx())
-  return [...bindings.map((b) => `{ ${b} }`), print(doc)].join("\n")
+/** The probe function's body for `e`: its bindings, then `return <term>`. */
+function translated(e: TsirExpr, options: OneOptions = {}): string {
+  return translateOne({ expr: e }, { params: { x: NUM }, functions: SIBLINGS, ...options }).bodyLines.join("\n")
 }
+const text = translated
 
 describe("NumOp table", () => {
   it("maps every TSIR NumOp to a TsLean.Num function", () => {
@@ -46,7 +46,7 @@ describe("fallibility classification", () => {
   it("binds checked num ops, index, calls; keeps pure forms pure", () => {
     expect(isMonadic(numOp("add", X, X))).toBe(true)
     expect(isMonadic(expr({ k: "index", arr: X, index: lit(0) }))).toBe(true)
-    expect(isMonadic(expr({ k: "call", callee: "v:m#f", args: [] }))).toBe(true)
+    expect(isMonadic(expr({ k: "call", callee: "v:input.ts#f", args: [] }))).toBe(true)
     expect(isMonadic(expr({ k: "libCall", model: "lib:es/Array#push", receiver: X, args: [] }))).toBe(true)
     expect(isMonadic(expr({ k: "extCall", ext: "x:fs/read", args: [] }))).toBe(true)
     for (const pure of [
@@ -84,7 +84,7 @@ describe("evaluation order (ANF)", () => {
   })
 
   it("binds f then g for f() + g()", () => {
-    const e = numOp("add", expr({ k: "call", callee: "v:m#f", args: [] }), expr({ k: "call", callee: "v:m#g", args: [] }))
+    const e = numOp("add", expr({ k: "call", callee: "v:input.ts#f", args: [] }), expr({ k: "call", callee: "v:input.ts#g", args: [] }))
     const t = text(e)
     const fIdx = t.indexOf("let f_1 ←")
     const gIdx = t.indexOf("let g_2 ←")
@@ -93,12 +93,12 @@ describe("evaluation order (ANF)", () => {
   })
 
   it("keeps short-circuit: a && f() does not evaluate f in the ANF bindings", () => {
-    const e = expr({ k: "logic", op: "and", l: XB, r: expr({ k: "call", callee: "v:m#f", args: [], type: { k: "bool" } }), type: { k: "bool" } })
-    const doBody = emitExprDo(e, ctx())
+    const e = expr({ k: "logic", op: "and", l: XB, r: expr({ k: "call", callee: "v:input.ts#f", args: [], type: { k: "bool" } }), type: { k: "bool" } })
+    const doBody = translated(e, { params: { x: { k: "bool" } } })
     // The fallible right operand is bound INSIDE the branch that reaches it.
     expect(doBody).toMatch(/^let and_\d+ ← if x then do$/m)
     // A module function is referenced by its qualified name (T-P2-55).
-    expect(doBody).toMatch(/^ {4}let f_1 ← TsLeanCorpus\.M\.f$/m)
+    expect(doBody).toMatch(/^ {4}let f_1 ← TsLeanCorpus\.Input\.f$/m)
     expect(doBody).toMatch(/^ {2}else do$/m)
     expect(doBody).not.toMatch(/^let f_1 ←/m)
   })
@@ -121,18 +121,16 @@ describe("emission shapes", () => {
   it("emits optional chaining as Option.map over the projection", () => {
     const e = expr({ k: "field", obj: X, name: "next", optionalChain: true })
     const t = text(e)
-    expect(t).toBe("(_root_.Option.map (fun o => o.next) x)")
+    expect(t).toBe("return (_root_.Option.map (fun o => o.next) x)")
   })
 
   it("emits optional chaining over an optional field as Option.bind with the option FIRST (Lean core argument order)", () => {
     const rec: TsirType = { k: "ref", decl: "t:input.ts#R" }
     const obj = expr({ k: "var", ref: "l:o", type: { k: "option", none: "undef", some: rec } })
     const e = expr({ k: "field", obj, name: "next", optionalChain: true })
-    const decls = new Map([
-      ["t:input.ts#R", { k: "record", id: "t:input.ts#R", name: "R", exact: true, fields: [{ name: "next", type: NUM, optional: true }] }],
-    ])
-    const { doc } = emitExpr(e, { ...ctx(), decls } as never)
-    expect(print(doc)).toBe("(_root_.Option.bind o (fun o => o.next))")
+    const types = [{ k: "record", id: "t:input.ts#R", name: "R", exact: true, fields: [{ name: "next", type: NUM, optional: true }] }] as never
+    const out = translated(e, { types, params: { o: obj.type } })
+    expect(out).toBe("return (_root_.Option.bind o (fun o => o.next))")
   })
 
   it("emits a spread update as a record update", () => {
@@ -148,7 +146,7 @@ describe("emission shapes", () => {
 
   it("emits cond as if-then-else", () => {
     const e = expr({ k: "cond", test: XB, then: lit(1), else: lit(2) })
-    expect(text(e)).toBe("(if x then (TsLean.JsNum.int 1) else (TsLean.JsNum.int 2))")
+    expect(translated(e, { params: { x: { k: "bool" } } })).toBe("return (if x then (TsLean.JsNum.int 1) else (TsLean.JsNum.int 2))")
   })
 
   it("emits assumeCast as the value plus the assumption id comment", () => {
@@ -190,10 +188,10 @@ describe("emission shapes", () => {
 
 describe("do-block emission", () => {
   it("renders bindings then the value", () => {
-    const body = emitExprDo(numOp("add", expr({ k: "call", callee: "v:m#f", args: [] }), lit(1)), ctx())
+    const body = translated(numOp("add", expr({ k: "call", callee: "v:input.ts#f", args: [] }), lit(1)))
     const lines = body.split("\n")
     expect(lines[0]).toMatch(/let f_1 ←/)
     expect(lines.some((l) => l.includes("TsLean.JsNum.add"))).toBe(true)
-    expect(lines[lines.length - 1]).toMatch(/^add_\d+$/)
+    expect(lines[lines.length - 1]).toMatch(/^return add_\d+$/)
   })
 })

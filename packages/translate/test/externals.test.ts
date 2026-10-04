@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
-import { emitExpr } from "../src/expr.ts"
-import { collectExternalSignatures, externalSignature, renderExternalsFile } from "../src/externals.ts"
-import { print } from "../src/print.ts"
-import { scopeNames } from "../src/lean-names.ts"
+import { collectExternalSignatures, externalSignature } from "../src/externals.ts"
+import { translate } from "../src/translation.ts"
+import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 
 /** T-P2-09-F2: signature-keyed opaque externals shared by the emitter and
  * the External.lean generator. */
@@ -28,6 +27,10 @@ function lambda(p: TsirType): TsirExpr {
     span: SPAN,
   } as unknown as TsirExpr
 }
+
+/** The program the receiver/record types below are declared in. */
+const record = (path: string, name: string) => ({ k: "record", id: `t:${path}#${name}`, name, exact: true, fields: [{ name: "n", type: NUM, optional: false }] }) as never
+const RECORDS = [moduleOf("a.ts", { types: [record("a.ts", "Account")] }), moduleOf("b.ts", { types: [record("b.ts", "Other")] })]
 
 const find = (p: TsirType): TsirExpr =>
   ({ k: "extCall", ext: "x:es/ReadonlyArray#prototype.find", args: [lambda(p)], type: opt(p), span: SPAN }) as unknown as TsirExpr
@@ -53,11 +56,11 @@ describe("externalSignature", () => {
   })
 
   it("emits the fn-typed lambda argument in the shape the externals expect", () => {
-    const { bindings, doc } = emitExpr(find(STR), { fresh: (b) => `${b}_1` })
+    const { bodyLines } = translateOne({ expr: find(STR) })
     const sig = externalSignature("x:es/ReadonlyArray#prototype.find", [pred(STR)], opt(STR))
     // The emitter calls exactly the name the generator declares.
-    expect(bindings.join("\n")).toContain(`TsLeanCorpus.External.${sig.name} (fun (a : TsLean.JsString) => do`)
-    expect(print(doc)).toMatch(/^\w+_1$/)
+    expect(bodyLines.join("\n")).toContain(`TsLeanCorpus.External.${sig.name} (fun (a : TsLean.JsString) => do`)
+    expect(bodyLines[bodyLines.length - 1]).toMatch(/^return \w+_1$/)
   })
 })
 
@@ -76,16 +79,13 @@ describe("member-call receivers (T-P0-23)", () => {
   })
 
   it("emits the receiver as the first argument and evaluates it before the arguments", () => {
-    const { bindings } = emitExpr(findOn, { fresh: (b) => `${b}_1` })
+    const { bodyLines } = translateOne({ expr: findOn }, { modules: RECORDS, params: { xs: ARR_A } })
     const sig = externalSignature("x:es/ReadonlyArray#prototype.find", [pred(REC_A)], opt(REC_A), ARR_A)
-    expect(bindings.join("\n")).toContain(`TsLeanCorpus.External.${sig.name} xs (fun (a : `)
+    expect(bodyLines.join("\n")).toContain(`TsLeanCorpus.External.${sig.name} xs (fun (a : `)
   })
 
   it("declares the receiver-carrying signature in External.lean", () => {
-    const module = {
-      path: "input.ts", types: [], constants: [], externals: [], assumptions: [], diagnostics: [],
-      functions: [{ id: "v:input.ts#f", name: "f", params: [], result: NUM, body: [{ k: "return", value: findOn }] }],
-    } as unknown as TsirModule
+    const module = moduleOf("input.ts", { functions: [functionOf("input.ts", "f", { params: { xs: ARR_A }, result: opt(REC_A), body: [{ k: "return", value: findOn } as never] })] })
     const [sig] = collectExternalSignatures([module])
     expect(sig?.decl).toContain("(p0 : (List α0)) (p1 : (α0 → TsLean.JsResult ε Bool))")
   })
@@ -94,15 +94,14 @@ describe("member-call receivers (T-P0-23)", () => {
     const set: TsirType = { k: "set", elem: STR }
     const s = { k: "var", ref: "l:s", type: set, span: SPAN } as unknown as TsirExpr
     const arr = { k: "array", items: [{ k: "spread", value: s }], type: { k: "array", elem: STR, readonly: false }, span: SPAN } as unknown as TsirExpr
-    const { doc } = emitExpr(arr, { fresh: (b) => `${b}_1` })
-    expect(print(doc)).toBe("(_root_.List.filterMap (fun k => match k with | TsLean.JsKey.str x => some x | _ => none) (TsLean.JsSet.values s))")
+    const { bodyLines } = translateOne({ expr: arr }, { params: { s: set } })
+    expect(bodyLines.join("\n")).toBe("return " + "(_root_.List.filterMap (fun k => match k with | TsLean.JsKey.str x => some x | _ => none) (TsLean.JsSet.values s))")
   })
 })
 
 describe("External.lean", () => {
-  const mod = (fns: readonly unknown[]): TsirModule =>
-    ({ path: "input.ts", types: [], functions: fns, constants: [], externals: [], assumptions: [], diagnostics: [] }) as unknown as TsirModule
-  const fnWith = (call: TsirExpr): unknown => ({ id: "v:input.ts#f", name: "f", params: [], result: NUM, body: [{ k: "return", value: call }] })
+  const mod = (fns: readonly TsirModule["functions"][number][]): TsirModule => moduleOf("input.ts", { functions: fns })
+  const fnWith = (name: string, call: TsirExpr) => functionOf("input.ts", name, { result: NUM, body: [{ k: "return", value: call } as never] })
 
   it("declares one opaque per distinct signature, sorted, including calls nested in lambdas", () => {
     const nested = { k: "extCall", ext: "x:es/Array#prototype.push", args: [], type: NUM, span: SPAN } as unknown as TsirExpr
@@ -110,11 +109,12 @@ describe("External.lean", () => {
       ...find(REC_A),
       args: [{ ...lambda(REC_A), body: nested }],
     } as unknown as TsirExpr
-    const sigs = collectExternalSignatures([mod([fnWith(outer), fnWith(find(REC_B))])])
+    const program = [mod([fnWith("f", outer), fnWith("g", find(REC_B))]), ...RECORDS]
+    const sigs = collectExternalSignatures(program)
     expect(sigs.map((s) => s.id).sort()).toEqual(["x:es/Array#prototype.push", "x:es/ReadonlyArray#prototype.find"])
     const names = sigs.map((s) => s.name)
     expect(names).toEqual([...names].sort())
-    const file = renderExternalsFile(sigs, scopeNames({}))
+    const file = translate(program).files["TsLeanCorpus/External.lean"]!
     expect(file).toContain("namespace TsLeanCorpus.External")
     expect(file).not.toMatch(/^axiom\b/m)
     for (const s of sigs) expect(file).toContain(s.decl)

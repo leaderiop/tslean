@@ -2,12 +2,10 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { ObjectSource, TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { emitTypeDecls } from "../src/emit.ts"
-import { collectShapes, renderShapesFile } from "../src/shapes.ts"
-import { emitExpr } from "../src/expr.ts"
-import { print } from "../src/print.ts"
-import { scopeNames } from "../src/lean-names.ts"
+import type { ObjectSource, TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { translate } from "../src/translation.ts"
+import { moduleText } from "./support/lean-probe.ts"
+import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 
 /** `spreadMerge` (CCR-EL-142): several sources, later wins per key, an optional
  * key of a spread source falls through when absent, an explicit property
@@ -29,7 +27,6 @@ const TYPES = [
   record("Maybe", [{ name: "k", type: NUM, optional: true }]),
   record("Just", [{ name: "a", type: NUM, optional: false }]),
 ]
-const DECLS = new Map(TYPES.map((d) => [d.id as string, d]))
 
 const e = (fields: Record<string, unknown>, type: TsirType = NUM): TsirExpr => ({ type, span: SPAN, ...fields }) as unknown as TsirExpr
 const num = (n: number): TsirExpr => e({ k: "lit", value: n })
@@ -49,14 +46,15 @@ const when = (test: boolean, then: ObjectSource[], other: ObjectSource[]): Objec
 const merge = (...sources: ObjectSource[]): TsirExpr => e({ k: "spreadMerge", sources }, ref("R"))
 const undef = e({ k: "libConst", model: "lib:es/undefined#value" }, UNDEF)
 
-function ctx() {
-  let counter = 0
-  return { fresh: (base: string) => `${base}_${++counter}`, decls: DECLS }
+/** The probe function's body for `expr`: bindings, then `return <term>`. */
+function body(expr: TsirExpr): readonly string[] {
+  return translateOne({ expr }, { types: TYPES, functions: [functionOf("input.ts", "f", { result: NUM, body: [{ k: "return", value: num(0) } as never] })] }).bodyLines
 }
+/** The term of an expression that binds nothing. */
 function emit(expr: TsirExpr): string {
-  const emission = emitExpr(expr, ctx())
-  expect(emission.bindings).toEqual([])
-  return print(emission.doc)
+  const lines = body(expr)
+  expect(lines.length).toBe(1)
+  return lines[0]!.replace(/^return /, "")
 }
 
 const N = (n: number): string => `(TsLean.JsNum.int ${n})`
@@ -107,21 +105,21 @@ describe("spreadMerge emission (T-P0-25, CCR-EL-142)", () => {
 
   it("the test of a `when` is evaluated where the conditional sits and only the taken branch runs", () => {
     const call = e({ k: "call", callee: "v:input.ts#f", args: [] }, NUM)
-    const emission = emitExpr(merge(spread(full(1, 10)), when(true, [], [props(field("k", call))])), ctx())
-    const text = emission.bindings.join("\n")
+    const lines = body(merge(spread(full(1, 10)), when(true, [], [props(field("k", call))])))
+    const text = lines.slice(0, -1).join("\n")
     // The fallible call sits inside the else branch of a bound conditional.
     expect(text).toMatch(/let merge_\d+ ← if .* then do\n\s+pure .*\n\s+else do\n\s+let f_\d+ ← TsLeanCorpus\.Input\.f\n/)
-    expect(print(emission.doc)).toMatch(/^merge_\d+$/)
+    expect(lines[lines.length - 1]).toMatch(/^return merge_\d+$/)
   })
 
   it("every case builds in Lean and evaluates to what JavaScript builds", { timeout: 360000 }, async () => {
-    const m = { path: "input.ts", types: TYPES, functions: [], constants: [], externals: [], assumptions: [], diagnostics: [] } as unknown as TsirModule
-    const lines = emitTypeDecls(m, DECLS)
+    const m = moduleOf("input.ts", { types: TYPES })
+    const namespaces = moduleText(m)
     const defs = CASES.map(([, expr], i) => `def case${i} : TsLeanCorpus.Input.Record_R := ${emit(expr)}`)
     const guards = CASES.map(([name, , expected], i) => `#guard case${i} == ${expected} -- ${name}`)
     // Every record is an abbrev of a canonical shape (T-P2-09-F4): declare them inline.
-    const shapes = renderShapesFile(collectShapes([m], scopeNames({})), scopeNames({})).split("\n").filter((l) => !l.startsWith("import ")).join("\n")
-    const lean = `import TsLean\nimport TsLean.Value\nopen TsLean\n${shapes}\nnamespace TsLeanCorpus.Input\n${lines.join("\n")}\nend TsLeanCorpus.Input\n\n${defs.join("\n")}\n\n${guards.join("\n")}\n`
+    const shapes = translate([m]).files["TsLeanCorpus/Shapes.lean"]!.split("\n").filter((l) => !l.startsWith("import ")).join("\n")
+    const lean = `import TsLean\nimport TsLean.Value\nopen TsLean\n${shapes}\n${namespaces.join("\n")}\n\n${defs.join("\n")}\n\n${guards.join("\n")}\n`
     const dir = mkdtempSync(join(tmpdir(), "spread-merge-"))
     const file = join(dir, "SpreadMergeProbe.lean")
     writeFileSync(file, lean)

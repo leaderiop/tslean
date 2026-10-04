@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirFunction, TsirProgram, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { analyzeExactness } from "../../front/src/ownership/exact.ts"
 import { blockHosts, exprPositions, span, stmtPositions, syntheticProgram } from "../../tsir/test/support/positions.ts"
-import { translateProgram } from "../src/emit.ts"
+import { translate } from "../src/translation.ts"
 
 /** T-P3-14: the R-Exact widening check (front `exact.ts`, which reads `programFlows` since T-FLOW-04) and
  * the translator's record conversions (`expr.ts#coerceTo` → `coerceValue`)
@@ -158,13 +158,13 @@ const letVOf = (shape: Shape): TsirStmt => ({ ...LET_V, type: shape.to, init: { 
  * A translator exception or refusal emits no Lean for the position: nothing
  * to guard there. */
 function rebuilds(program: TsirProgram): boolean {
-  let files: ReturnType<typeof translateProgram>
+  let files: readonly string[]
   try {
-    files = translateProgram(program)
+    files = Object.values(translate(program.modules).files)
   } catch {
     return false
   }
-  return files.some((f) => f.content.includes(MARKER))
+  return files.some((content) => content.includes(MARKER))
 }
 
 const wideningRefused = (program: TsirProgram, decl: string): boolean =>

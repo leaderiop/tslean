@@ -1,11 +1,10 @@
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
-import { SCHEMA_VERSION } from "@ts-lean/tsir"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { emitFunction, emitFunctions, errorTypeName, isPureBody, moduleRefusals } from "../src/funs.ts"
-import { TranslatorRefusal } from "../src/refusal.ts"
-import { translateProgram } from "../src/emit.ts"
+import { isPureBody } from "../src/funs.ts"
+import { translate } from "../src/index.ts"
+import { declarationLines, translateOne } from "./support/translate-one.ts"
 
 const NUM: TsirType = { k: "num" }
 const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
@@ -56,28 +55,36 @@ function module(functions: TsirModule["functions"]): TsirModule {
   } as unknown as TsirModule
 }
 
-function ctx() {
-  let counter = 0
-  return { fresh: (base: string) => `${base}_${++counter}` }
+/** The Lean text of the declaration `name` of `m`, as `translate()` placed it in the module's file. */
+function declText(m: TsirModule, name: string): string {
+  const t = translateOne({ module: m })
+  return declarationLines(t.translation, t.translation.declarations.get(`v:input.ts#${name}`)!, t.text).join("\n")
 }
+
+const outcomeOf = (m: TsirModule, name: string) => translate([m]).declarations.get(`v:input.ts#${name}`)!
+/** The record type `AuthError` of `input.ts`, which a declared thrown type refers to. */
+const AUTH_ERROR = { k: "record", id: "t:input.ts#AuthError", name: "AuthError", exact: true, fields: [{ name: "code", type: NUM, optional: false }] }
+const withAuth = (m: TsirModule): TsirModule => ({ ...m, types: [AUTH_ERROR] }) as unknown as TsirModule
 
 describe("error type names", () => {
   it("is generic (null) for never-throwing functions", () => {
     const m = module([fn("pure", [{ k: "return", value: lit(1) }])])
-    expect(errorTypeName(m.functions[0]!)).toBeNull()
+    expect(outcomeOf(m, "pure")).toMatchObject({ status: "emitted", errorType: "generic" })
+    expect(declText(m, "pure")).toContain("{ε : Type}")
   })
 
   it("uses the thrown union decl when the thrown value is one type", () => {
-    const m = module([fn("fallible", [{ k: "return", value: lit(1) }], { throws: { k: "ref", decl: "t:input.ts#AuthError" } })])
-    expect(errorTypeName(m.functions[0]!)).toBe("TsLeanCorpus.Input.Record_AuthError")
+    const m = withAuth(module([fn("fallible", [{ k: "return", value: lit(1) }], { throws: { k: "ref", decl: "t:input.ts#AuthError" } })]))
+    expect(outcomeOf(m, "fallible")).toMatchObject({ status: "emitted", errorType: { declared: { k: "ref", decl: "t:input.ts#AuthError" } } })
+    expect(declText(m, "fallible")).toContain("TsLean.JsResult TsLeanCorpus.Input.Record_AuthError")
   })
 
   it("uses TslValue for opaque thrown values (one error type composes across calls)", () => {
     const m = module([fn("fallible", [{ k: "return", value: lit(1) }], { throws: { k: "opaque", origin: { k: "lib", name: "es/Error" } } })])
-    expect(errorTypeName(m.functions[0]!)).toBe("TsLean.TslValue")
-    const lines = emitFunction(m.functions[0]!, m, false, ctx()).lines
-    expect(lines.join("\n")).not.toContain("inductive")
-    expect(lines.join("\n")).toContain("TsLean.JsResult TsLean.TslValue")
+    expect(outcomeOf(m, "fallible")).toMatchObject({ status: "emitted", errorType: "opaque" })
+    const text = declText(m, "fallible")
+    expect(text).not.toContain("inductive")
+    expect(text).toContain("TsLean.JsResult TsLean.TslValue")
   })
 })
 
@@ -86,20 +93,19 @@ describe("pure-vs-monadic discipline", () => {
     const m = module([fn("pure", [{ k: "return", value: numOp("add", X, lit(1)) }])])
     const pure = m.functions[0]!
     expect(isPureBody(pure)).toBe(true)
-    const lines = emitFunction(pure, m, false, ctx()).lines
+    const text = declText(m, "pure")
     // A function spelled like the emitter's `pure` is named `pure'` (T-P2-40:
     // a `def pure` would capture every `pure v` of its module's namespace).
-    expect(lines.join("\n")).toContain("def pure' {ε : Type} (pure_x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=")
-    expect(lines.join("\n")).not.toContain("termination_by")
-    expect(lines.join("\n")).not.toContain("decreasing_by")
+    expect(text).toContain("def pure' {ε : Type} (pure_x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=")
+    expect(text).not.toContain("termination_by")
+    expect(text).not.toContain("decreasing_by")
   })
 
   it("throwing functions carry the union error type", () => {
-    const m = module([
+    const m = withAuth(module([
       fn("fallible", [{ k: "return", value: lit(1) }], { throws: { k: "ref", decl: "t:input.ts#AuthError" } }),
-    ])
-    const lines = emitFunction(m.functions[0]!, m, false, ctx()).lines
-    expect(lines.join("\n")).toContain("TsLean.JsResult TsLeanCorpus.Input.Record_AuthError")
+    ]))
+    expect(declText(m, "fallible")).toContain("TsLean.JsResult TsLeanCorpus.Input.Record_AuthError")
   })
 })
 
@@ -115,7 +121,8 @@ describe("recursion", () => {
         },
       ]),
     ])
-    const lines = emitFunctions(m, ctx()).join("\n")
+    const lines = declText(m, "count")
+    expect(outcomeOf(m, "count")).toMatchObject({ recursive: true })
     // `partial_fixpoint` is a clause AFTER the body, not a modifier before `def`.
     expect(lines).toMatch(/def count [^\n]*:=\n[\s\S]*\npartial_fixpoint$/)
     expect(lines).not.toContain("partial_fixpoint def")
@@ -127,37 +134,28 @@ describe("recursion", () => {
       fn("even", [{ k: "return", value: call("odd", numOp("sub", X, lit(1))) }]),
       fn("odd", [{ k: "return", value: call("even", numOp("sub", X, lit(1))) }]),
     ])
-    const lines = emitFunctions(m, ctx()).join("\n")
+    const lines = translateOne({ module: m }).text
     expect(lines).toContain("mutual")
     expect(lines).toContain("end")
+    expect(outcomeOf(m, "even")).toMatchObject({ recursive: true })
+    expect(outcomeOf(m, "odd")).toMatchObject({ recursive: true })
   })
 
   it("keeps non-recursive functions out of mutual blocks", () => {
     const m = module([fn("a", [{ k: "return", value: lit(1) }]), fn("b", [{ k: "return", value: call("a", lit(0)) }])])
-    expect(emitFunctions(m, ctx()).join("\n")).not.toContain("mutual")
+    expect(translateOne({ module: m }).text).not.toContain("mutual")
+    expect(outcomeOf(m, "b")).toMatchObject({ recursive: false })
   })
 })
 
-describe("translateProgram", () => {
-  it("assembles Types/Funs/FunsExternal_Template per module in namespaces", () => {
-    const fn = fnDouble()
-    const program = {
-      schemaVersion: SCHEMA_VERSION,
-      project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" },
-      dependencies: {},
-      modules: [module([fn])],
-      diagnostics: [],
-      contentHash: "x",
-    } as unknown as Parameters<typeof translateProgram>[0]
-    const files = translateProgram(program)
-    const paths = files.map((f) => f.path)
-    expect(paths).toContain("input/Types.lean")
-    expect(paths).toContain("input/Funs.lean")
-    expect(paths).toContain("input/FunsExternal_Template.lean")
-    const funs = files.find((f) => f.path === "input/Funs.lean")
-    expect(funs?.content).toContain("namespace TsLeanCorpus.Input")
-    expect(funs?.content).toContain("end TsLeanCorpus.Input")
-    expect(funs?.content).toContain("def double")
+describe("the module file", () => {
+  it("assembles the types, functions and extern blocks of a module in namespaces", () => {
+    const t = translate([module([fnDouble()])])
+    expect(Object.keys(t.files)).toContain("TsLeanCorpus/Input.lean")
+    const text = t.files["TsLeanCorpus/Input.lean"]!
+    expect(text.match(/^namespace TsLeanCorpus\.Input$/gm)).toHaveLength(3)
+    expect(text).toContain("end TsLeanCorpus.Input")
+    expect(text).toContain("def double")
   })
 })
 
@@ -217,16 +215,15 @@ describe("a parameter-mutating function is refused, not emitted forward (T-P3-08
 
   it("mutatesParams: the registered TSL-E501 refusal line and no def; its users are TSL-E507", () => {
     const touched = writes("touch", { mutatesParams: ["l:touch_x" as never] })
-    expect(() => emitFunction(touched, module([touched]), false, ctx() as never)).toThrow(TranslatorRefusal)
+    expect(outcomeOf(module([touched]), "touch")).toMatchObject({ status: "refused", code: "TSL-E501" })
     const user = fn("user", [{ k: "return", value: call("touch", X) }])
-    const lines = emitFunctions(module([touched, user]), ctx() as never)
-    expect(lines.some((l) => l.startsWith("def "))).toBe(false)
-    expect(lines.join("\n")).toMatch(/^-- TSL-E501: function touch: writes its parameter l:touch_x/m)
-    expect(lines.join("\n")).toMatch(/^-- TSL-E507: function user: uses touch, which the translator refused \(TSL-E501\)$/m)
-    expect(moduleRefusals(module([touched, user]), ctx() as never)).toEqual(new Map([
-      ["v:input.ts#touch", expect.objectContaining({ code: "TSL-E501" })],
-      ["v:input.ts#user", expect.objectContaining({ code: "TSL-E507" })],
-    ]))
+    const text = translateOne({ module: module([touched, user]) }).text
+    expect(text.split("\n").some((l) => l.startsWith("def "))).toBe(false)
+    expect(text).toMatch(/^-- TSL-E501: function touch: writes its parameter l:touch_x/m)
+    expect(text).toMatch(/^-- TSL-E507: function user: uses touch, which the translator refused \(TSL-E501\)$/m)
+    const both = translate([module([touched, user])]).declarations
+    expect(both.get("v:input.ts#touch")).toMatchObject({ status: "refused", code: "TSL-E501" })
+    expect(both.get("v:input.ts#user")).toMatchObject({ status: "refused", code: "TSL-E507" })
   })
 
   it("a reassigned parameter is a mutable copy (a Lean parameter is immutable)", () => {
@@ -234,21 +231,19 @@ describe("a parameter-mutating function is refused, not emitted forward (T-P3-08
       { k: "assign", target: { k: "local", local: "l:halve_x" }, value: numOp("sub", expr({ k: "var", ref: "l:halve_x" }), lit(1)) },
       { k: "return", value: expr({ k: "var", ref: "l:halve_x" }) },
     ])
-    const { lines } = emitFunction(halve, module([halve]), false, ctx() as never)
+    const lines = declText(module([halve]), "halve").split("\n")
     expect(lines[2]).toBe("    let mut halve_x := halve_x")
     // A parameter that is only read is not copied.
-    expect(emitFunction(fnDouble(), module([fnDouble()]), false, ctx() as never).lines.join("\n")).not.toContain("let mut")
+    expect(declText(module([fnDouble()]), "double")).not.toContain("let mut")
   })
 
   it("mutatesCaptures alone is not a refusal (the front-end sets it for any local reassignment)", () => {
     const counted = writes("counts", { mutatesCaptures: true })
-    const { lines } = emitFunction(counted, module([counted]), false, ctx() as never)
-    expect(lines[0]).toMatch(/^def counts/)
+    expect(declText(module([counted]), "counts")).toMatch(/^def counts/)
   })
 
   it("control: a function with no write is emitted", () => {
     const plain = fnDouble()
-    const { lines } = emitFunction(plain, module([plain]), false, ctx() as never)
-    expect(lines[0]).toMatch(/^def double/)
+    expect(declText(module([plain]), "double")).toMatch(/^def double/)
   })
 })

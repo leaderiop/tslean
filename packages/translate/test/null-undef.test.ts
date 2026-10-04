@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest"
-import type { TsirModule } from "@ts-lean/tsir"
+import type { TsirExpr, TsirModule } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
-import { namespacePrefix } from "../src/layout.ts"
-import { emitExpr } from "../src/expr.ts"
+import { translate } from "../src/translation.ts"
+import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
+import { indexProgram } from "../src/program.ts"
 import { leanType } from "../src/types.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { translateOne } from "./support/translate-one.ts"
 
 /** T-P0-37: `null` and `undefined` are different values (ECMA-262 §7.2.14:
  * `null === undefined` is false), and an `option`'s `none` stands for exactly
@@ -162,7 +164,7 @@ describe("null and undefined stay distinct in the real compiler (T-P0-37)", () =
 
   it("agrees with ECMAScript on every null/undefined comparison", { timeout: 400000 }, async () => {
     const { mod } = await load()
-    const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${S}\n${GUARDS}`)
+    const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${translate([mod]).modules.get(mod.path)!.lean}\n${S}\n${GUARDS}`)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
   })
@@ -174,7 +176,7 @@ describe("null and undefined stay distinct in the real compiler (T-P0-37)", () =
       "#guard (nullEqUndef (ε := Empty) none none).run = some (.ok true)",
       "#guard (typeofNullUndef (ε := Empty) none).run = some (.ok true)",
     ]) {
-      const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${S}\n${wrong}\n`)
+      const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${translate([mod]).modules.get(mod.path)!.lean}\n${S}\n${wrong}\n`)
       expect(result.status, wrong).not.toBe(0)
     }
   })
@@ -184,21 +186,18 @@ describe("an option that holds both null and undefined has no Lean carrier (T-P0
   const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
   const NUM = { k: "num" } as const
   const both = { k: "option", some: NUM, none: "both" } as const
-  const ctx = () => {
-    let counter = 0
-    return { fresh: (base: string) => `${base}_${++counter}` }
-  }
+  const names = leanNames(indexProgram([]), DEFAULT_LEAN_ROOT)
 
   it("leanType refuses it, and keeps the one-absent forms", () => {
-    expect(() => leanType(both)).toThrow(/none is both null and undefined/)
-    expect(leanType({ k: "option", some: NUM, none: "null" })).toBe("(Option TsLean.JsNum)")
-    expect(leanType({ k: "option", some: NUM, none: "undef" })).toBe("(Option TsLean.JsNum)")
+    expect(() => leanType(both, { names })).toThrow(/none is both null and undefined/)
+    expect(leanType({ k: "option", some: NUM, none: "null" }, { names })).toBe("(Option TsLean.JsNum)")
+    expect(leanType({ k: "option", some: NUM, none: "undef" }, { names })).toBe("(Option TsLean.JsNum)")
   })
 
   it("the comparison lowering refuses a nil test on it instead of answering for one of them", () => {
-    const x = { k: "var", ref: "l:x", type: both, span: SPAN } as unknown as Parameters<typeof emitExpr>[0]
-    const nil = { k: "lit", value: null, type: { k: "null" }, span: SPAN } as unknown as Parameters<typeof emitExpr>[0]
-    const eq = { k: "eq", strict: true, negate: false, l: x, r: nil, type: { k: "bool" }, span: SPAN } as unknown as Parameters<typeof emitExpr>[0]
-    expect(() => emitExpr(eq, { ...ctx(), locals: new Map([["x", both]]) } as never)).toThrow(/none is both null and undefined/)
+    const x = { k: "var", ref: "l:x", type: both, span: SPAN } as unknown as TsirExpr
+    const nil = { k: "lit", value: null, type: { k: "null" }, span: SPAN } as unknown as TsirExpr
+    const eq = { k: "eq", strict: true, negate: false, l: x, r: nil, type: { k: "bool" }, span: SPAN } as unknown as TsirExpr
+    expect(() => translateOne({ expr: eq }, { params: { x: both } })).toThrow(/none is both null and undefined/)
   })
 })

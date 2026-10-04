@@ -3,12 +3,35 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
-import { moduleDependencies, translateModules } from "../src/emit.ts"
-import { callGraph, errorTypeName, programFacts, throwingFunctions } from "../src/funs.ts"
-import { namespacePrefix } from "../src/layout.ts"
-import { oracleTable } from "../src/oracle.ts"
+import { idModule, idName } from "@ts-lean/tsir"
+import { translate } from "../src/translation.ts"
+import type { Translation } from "../src/translation.ts"
+import { indexProgram } from "../src/program.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
-import { DEFAULT_LEAN_ROOT } from "../src/lean-names.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
+
+const prefix = (path: string): string => namespacePrefix(path, DEFAULT_LEAN_ROOT)
+const translateAll = (modules: readonly TsirModule[]): Translation => translate(modules, { root: DEFAULT_LEAN_ROOT })
+/** The module's file without its import header. */
+const fileOf = (translation: Translation, path: string): string => translation.files[translation.modules.get(path)!.file]!
+/** The modules a module's Lean text imports: the Lean module names beyond TsLean, TsLean.Value, External and Shapes, as TS paths. */
+const importedPaths = (translation: Translation, path: string): readonly string[] => {
+  const byLean = new Map([...translation.modules.values()].map((m) => [m.lean, m.path]))
+  return translation.modules.get(path)!.imports.flatMap((i) => (byLean.has(i) ? [byLean.get(i)!] : []))
+}
+/** The modules a module's declarations mention, whatever the translator refuses (the reference graph alone). */
+const mentionedModules = (modules: readonly TsirModule[], path: string): readonly string[] => {
+  const index = indexProgram(modules)
+  const m = modules.find((x) => x.path === path)!
+  const owners = new Set<string>()
+  for (const d of [...m.types, ...m.constants, ...m.functions]) {
+    for (const r of index.references(d.id as string)) {
+      const owner = idModule(r.target)
+      if (owner !== undefined && owner !== path) owners.add(owner)
+    }
+  }
+  return [...owners].sort()
+}
 
 /** T-P2-55: every reference the translator emits to a declaration names it
  * by its owning module's namespace, and the module imports that module.
@@ -39,18 +62,17 @@ async function fixture(): Promise<readonly TsirModule[]> {
 
 /** The modules' Lean text in one file, each module after the ones it imports. */
 function programText(modules: readonly TsirModule[]): string {
-  const translation = translateModules(modules, { root: DEFAULT_LEAN_ROOT })
-  const byPath = new Map(translation.modules.map((t) => [t.module.path as string, t]))
+  const translation = translateAll(modules)
   const done = new Set<string>()
   const out: string[] = []
   const visit = (path: string): void => {
     if (done.has(path)) return
     done.add(path)
-    const t = byPath.get(path)!
-    for (const d of t.dependencies) visit(d)
-    out.push(...t.files.map((f) => f.content))
+    for (const d of importedPaths(translation, path)) visit(d)
+    const file = fileOf(translation, path)
+    out.push(file.slice(file.indexOf("namespace ")))
   }
-  for (const path of [...byPath.keys()].sort()) visit(path)
+  for (const path of [...translation.modules.keys()].sort()) visit(path)
   return `${HEADER(modules)}\n${out.join("\n")}`
 }
 
@@ -88,25 +110,25 @@ async function nodeAnswer(row: Row): Promise<number | "throws"> {
 describe("references across modules are qualified and imported (T-P2-55)", () => {
   it("every answer agrees with Node in the real Lean compiler, where the bare names answered 3 and 2n + 64", { timeout: 600000 }, async () => {
     const modules = await fixture()
-    const facts = programFacts(modules)
+    const translation = translateAll(modules)
     const guards: string[] = []
     for (const row of ROWS) {
       const node = await nodeAnswer(row)
       const mod = modules.find((m) => m.path === row.module)!
-      const qualified = `${namespacePrefix(row.module)}.${row.name}`
+      const qualified = `${prefix(row.module)}.${row.name}`
       const fn = mod.functions.find((f) => f.name === row.name)
       if (fn === undefined) {
         guards.push(`-- ${row.name} — Node: ${node}\n#guard ${qualified} == ${num(node as number)}`)
         continue
       }
-      const decls = new Map(mod.types.map((d) => [d.id as string, d]))
-      const generic = errorTypeName(fn, decls, throwingFunctions(mod, facts)) === null
+      const outcome = translation.declarations.get(fn.id as string)!
+      const generic = outcome.status === "emitted" && outcome.errorType === "generic"
       const call = `(${qualified}${generic ? " (ε := Empty)" : ""}${row.args.map((a) => ` ${num(a)}`).join("")})`
       const ok = node === "throws" ? "| some (.error _) => true" : `| some (.ok v) => decide (v = ${num(node)})`
       guards.push(`-- ${row.name}(${row.args.join(", ")}) — Node: ${node}\n#guard (match ${call}.run with ${ok} | _ => false)`)
     }
-    const a = namespacePrefix(A)
-    const b = namespacePrefix(B)
+    const a = prefix(A)
+    const b = prefix(B)
     // The kernel's view: OTHER IS a.ts's LIMIT, and not b.ts's.
     const kernel = [`example : ${b}.OTHER = ${a}.LIMIT := rfl`, `example : ${b}.OTHER ≠ ${b}.LIMIT := by decide`]
     const result = await lean(`${programText(modules)}\n${guards.join("\n")}\n${kernel.join("\n")}\n`)
@@ -117,9 +139,9 @@ describe("references across modules are qualified and imported (T-P2-55)", () =>
   it("control: the probe rejects the answers the bare names gave (OTHER = 3, inner 5 = 74)", { timeout: 600000 }, async () => {
     const modules = await fixture()
     for (const wrong of [
-      `#guard ${namespacePrefix(B)}.OTHER == ${num(3)}`,
-      `#guard (match (${namespacePrefix(INNER)}.inner (ε := Empty) ${num(5)}).run with | some (.ok v) => decide (v = ${num(74)}) | _ => false)`,
-      `example : ${namespacePrefix(B)}.OTHER = ${namespacePrefix(B)}.LIMIT := rfl`,
+      `#guard ${prefix(B)}.OTHER == ${num(3)}`,
+      `#guard (match (${prefix(INNER)}.inner (ε := Empty) ${num(5)}).run with | some (.ok v) => decide (v = ${num(74)}) | _ => false)`,
+      `example : ${prefix(B)}.OTHER = ${prefix(B)}.LIMIT := rfl`,
     ]) {
       const result = await lean(`${programText(modules)}\n${wrong}\n`)
       expect(result.status, wrong).not.toBe(0)
@@ -128,10 +150,10 @@ describe("references across modules are qualified and imported (T-P2-55)", () =>
 
   it("names every declaration of another module qualified, and imports every module it names, a constant read included", async () => {
     const modules = await fixture()
-    const translation = translateModules(modules, { root: DEFAULT_LEAN_ROOT })
-    const text = (path: string): string => translation.modules.find((t) => t.module.path === path)!.files.map((f) => f.content).join("\n")
-    const a = namespacePrefix(A)
-    const b = namespacePrefix(B)
+    const translation = translateAll(modules)
+    const text = (path: string): string => fileOf(translation, path)
+    const a = prefix(A)
+    const b = prefix(B)
     expect(text(B)).toContain(`def OTHER : TsLean.JsNum := ${a}.LIMIT`)
     expect(text(B)).toContain(`TsLean.JsNum.add n ${a}.LIMIT`)
     expect(text(B)).toContain(`${a}.twice n`)
@@ -140,66 +162,77 @@ describe("references across modules are qualified and imported (T-P2-55)", () =>
     expect(text(INNER)).toContain(`TsLean.JsNum.add twice_1 ${b}.LIMIT`)
     // No bare reference to a module declaration is left.
     expect(text(B).replace("def LIMIT ", "")).not.toMatch(/[ (]LIMIT\b/)
-    const deps = new Map(translation.modules.map((t) => [t.module.path, t.dependencies]))
-    expect(deps.get(B)).toEqual([A])
+    expect(importedPaths(translation, B)).toEqual([A])
     // `inner` only READS b.ts's constant: before, only calls were followed.
-    expect(deps.get(INNER)).toEqual([A, B])
+    expect(importedPaths(translation, INNER)).toEqual([A, B])
     // A string literal spelled like an id (`"v:c.ts#LIMIT"`) is not a reference.
-    expect(moduleDependencies(modules.find((m) => m.path === B)!)).toEqual([A])
+    expect(mentionedModules(modules, B)).toEqual([A])
   })
 
   it("another module's same-named function is not an edge of the call graph (no spurious recursion)", async () => {
     const modules = await fixture()
     const b = modules.find((m) => m.path === B)!
-    expect(callGraph(b).get("viaA")).toEqual([])
-    expect(callGraph(b).get("viaB")).toEqual(["twice"])
-    expect(translateModules(modules, { root: DEFAULT_LEAN_ROOT }).modules.find((t) => t.module.path === B)!.files[1]!.content).not.toContain("partial_fixpoint")
+    const index = indexProgram(modules)
+    const callees = (name: string): string[] =>
+      index.references(`v:${B}#${name}`).filter((r) => (r.edge === "call" || r.edge === "value") && r.target.startsWith(`v:${B}#`)).map((r) => idName(r.target))
+    expect(b.functions.map((f) => f.name)).toContain("viaA")
+    expect(callees("viaA")).toEqual([])
+    expect(callees("viaB")).toEqual(["twice"])
+    expect(fileOf(translateAll(modules), B)).not.toContain("partial_fixpoint")
   })
 
   it("closes throwers across modules: a caller of another module's thrower throws", async () => {
     const modules = await fixture()
-    const facts = programFacts(modules)
+    const translation = translateAll(modules)
     const b = modules.find((m) => m.path === B)!
-    expect([...throwingFunctions(b, facts)]).toEqual(["useChecked"])
-    expect([...facts.throwers].filter((id) => id.startsWith(`v:${DIR}/`)).sort()).toEqual([`v:${A}#checked`, `v:${B}#useChecked`])
+    expect(b.functions.filter((f) => { const o = translation.declarations.get(f.id as string)!; return o.status === "emitted" && o.errorType !== "generic" }).map((f) => f.name)).toEqual(["useChecked"])
+    expect([...indexProgram(modules).facts.throwers].filter((id) => id.startsWith(`v:${DIR}/`)).sort()).toEqual([`v:${A}#checked`, `v:${B}#useChecked`])
   })
 
   it("refuses a use of another module's refused declaration (TSL-E507), in the Lean text and the oracle", async () => {
     const modules = await fixture()
-    const facts = programFacts(modules)
-    expect(facts.refusals.get(`v:${A}#BAD`)?.code).toBe("TSL-E502")
-    expect(facts.refusals.get(`v:${B}#USES_BAD`)).toEqual({ code: "TSL-E507", detail: `uses BAD of ${A}, which the translator refused (TSL-E502)` })
-    const text = translateModules(modules, { root: DEFAULT_LEAN_ROOT }).modules.find((t) => t.module.path === B)!.files[1]!.content
+    const translation = translateAll(modules)
+    const refusal = (id: string): { code: string; detail: string } | undefined => {
+      const o = translation.declarations.get(id)
+      return o?.status === "refused" ? { code: o.code, detail: o.detail } : undefined
+    }
+    expect(refusal(`v:${A}#BAD`)?.code).toBe("TSL-E502")
+    expect(refusal(`v:${B}#USES_BAD`)).toEqual({ code: "TSL-E507", detail: `uses BAD of ${A}, which the translator refused (TSL-E502)` })
+    const text = fileOf(translation, B)
     expect(text).toContain(`-- TSL-E507: constant USES_BAD: uses BAD of ${A}, which the translator refused (TSL-E502)`)
     expect(text).not.toContain("def USES_BAD")
-    const entry = oracleTable(modules, DEFAULT_LEAN_ROOT).find((e) => e.key === `v:${B}#USES_BAD`)!
+    const entry = translation.oracle.find((e) => e.key === `v:${B}#USES_BAD`)!
     expect(entry.refused).toContain("TSL-E507")
   })
 
   it("refuses every reference between the modules of an import cycle (TSL-E511), and the users of those, and imports stay acyclic", async () => {
     const modules = await fixture()
-    const facts = programFacts(modules)
+    const translation = translateAll(modules)
+    const refusal = (id: string): { code: string; detail: string } | undefined => {
+      const o = translation.declarations.get(id)
+      return o?.status === "refused" ? { code: o.code, detail: o.detail } : undefined
+    }
     const cycle = `modules ${CYCLE_A}, ${CYCLE_B} import one another, and a Lean import cannot be cyclic`
-    expect(facts.refusals.get(`v:${CYCLE_A}#f`)).toEqual({ code: "TSL-E511", detail: `mentions g of ${CYCLE_B}: ${cycle}` })
-    expect(facts.refusals.get(`v:${CYCLE_B}#g`)).toEqual({ code: "TSL-E511", detail: `mentions f of ${CYCLE_A}: ${cycle}` })
-    expect(facts.refusals.get(`v:${CYCLE_B}#readK`)).toEqual({ code: "TSL-E511", detail: `mentions K of ${CYCLE_A}: ${cycle}` })
-    expect(facts.refusals.get(`v:${CYCLE_B}#viaG`)).toEqual({ code: "TSL-E507", detail: "uses g, which the translator refused (TSL-E511)" })
-    for (const kept of [`v:${CYCLE_A}#K`, `v:${CYCLE_A}#standalone`, `v:${CYCLE_B}#own`]) expect(facts.refusals.has(kept), kept).toBe(false)
-    const translation = translateModules(modules, { root: DEFAULT_LEAN_ROOT })
-    expect(translation.cycles).toEqual([])
-    const deps = new Map(translation.modules.map((t) => [t.module.path, t.dependencies]))
-    expect(deps.get(CYCLE_A)).toEqual([])
-    expect(deps.get(CYCLE_B)).toEqual([])
+    expect(refusal(`v:${CYCLE_A}#f`)).toEqual({ code: "TSL-E511", detail: `mentions g of ${CYCLE_B}: ${cycle}` })
+    expect(refusal(`v:${CYCLE_B}#g`)).toEqual({ code: "TSL-E511", detail: `mentions f of ${CYCLE_A}: ${cycle}` })
+    expect(refusal(`v:${CYCLE_B}#readK`)).toEqual({ code: "TSL-E511", detail: `mentions K of ${CYCLE_A}: ${cycle}` })
+    expect(refusal(`v:${CYCLE_B}#viaG`)).toEqual({ code: "TSL-E507", detail: "uses g, which the translator refused (TSL-E511)" })
+    for (const kept of [`v:${CYCLE_A}#K`, `v:${CYCLE_A}#standalone`, `v:${CYCLE_B}#own`]) expect(refusal(kept), kept).toBeUndefined()
+    expect(translation.projectRefusals).toEqual([])
+    expect(importedPaths(translation, CYCLE_A)).toEqual([])
+    expect(importedPaths(translation, CYCLE_B)).toEqual([])
     // Without the refusals, each mentions the other.
-    expect(moduleDependencies(modules.find((m) => m.path === CYCLE_A)!)).toEqual([CYCLE_B])
-    expect(moduleDependencies(modules.find((m) => m.path === CYCLE_B)!)).toEqual([CYCLE_A])
+    expect(mentionedModules(modules, CYCLE_A)).toEqual([CYCLE_B])
+    expect(mentionedModules(modules, CYCLE_B)).toEqual([CYCLE_A])
   })
 
   it("is independent of the order the modules come in", async () => {
     const modules = await fixture()
-    const forward = translateModules(modules, { root: DEFAULT_LEAN_ROOT }).modules.map((t) => [t.module.path, { files: t.files, dependencies: t.dependencies }] as const)
-    const backward = translateModules([...modules].reverse(), { root: DEFAULT_LEAN_ROOT }).modules.map((t) => [t.module.path, { files: t.files, dependencies: t.dependencies }] as const)
-    expect(new Map(backward)).toEqual(new Map(forward))
+    const forward = translateAll(modules)
+    const backward = translateAll([...modules].reverse())
+    expect(backward.files).toEqual(forward.files)
+    expect(backward.modules).toEqual(forward.modules)
+    expect(backward.declarations).toEqual(forward.declarations)
   })
 })
 
@@ -240,17 +273,17 @@ describe("type references across modules are qualified and imported (T-P2-55)", 
   const tb = mod(TB, [record(TB, "W1"), record(TB, "W2"), union(TB, [["W1", "W1"], ["W2", "W2"]])], [tagOf, mk])
 
   it("emits another module's union, its constructor and its tag function qualified, and imports the module", () => {
-    const translation = translateModules([ta, tb], { root: DEFAULT_LEAN_ROOT })
-    const text = translation.modules.find((t) => t.module.path === TB)!.files[1]!.content
+    const translation = translateAll([ta, tb])
+    const text = fileOf(translation, TB)
     expect(text).toContain("def tagOf {ε : Type} (u : TsLeanCorpus.Apps.Ta.Union_U) : TsLean.JsResult ε TsLean.JsString :=")
     expect(text).toContain("return (TsLeanCorpus.Apps.Ta.Union_U.tsTag u)")
     expect(text).toContain("return (TsLeanCorpus.Apps.Ta.Union_U.V2 ({ n := (TsLean.JsNum.int 1) } : TsLeanCorpus.Apps.Ta.Record_V2))")
-    expect(translation.modules.find((t) => t.module.path === TB)!.dependencies).toEqual([TA])
+    expect(importedPaths(translation, TB)).toEqual([TA])
   })
 
   it("elaborates to ta.ts's union, never tb.ts's `U`, in the real Lean compiler", { timeout: 400000 }, async () => {
-    const translation = translateModules([ta, tb], { root: DEFAULT_LEAN_ROOT })
-    const text = [ta, tb].map((m) => translation.modules.find((t) => t.module.path === m.path)!.files.map((f) => f.content).join("\n")).join("\n")
+    const translation = translateAll([ta, tb])
+    const text = [ta, tb].map((m) => { const file = fileOf(translation, m.path); return file.slice(file.indexOf("namespace ")) }).join("\n")
     const checks = [
       "example : (TsLeanCorpus.Apps.Tb.tagOf : TsLeanCorpus.Apps.Ta.Union_U → TsLean.JsResult Empty TsLean.JsString) = TsLeanCorpus.Apps.Tb.tagOf := rfl",
       `example : (TsLeanCorpus.Apps.Tb.tagOf (ε := Empty) (TsLeanCorpus.Apps.Ta.Union_U.V1 ⟨TsLean.JsNum.int 1⟩)).run = some (.ok (TsLean.JsString.ofUtf16 "V1")) := rfl`,
@@ -264,7 +297,7 @@ describe("type references across modules are qualified and imported (T-P2-55)", 
   it("an import cycle through type declarations alone cannot be broken by refusing a declaration: it is reported", () => {
     const ca = mod("apps/ca.ts", [{ k: "record", id: "t:apps/ca.ts#P", name: "P", fields: [{ name: "q", type: { k: "option", some: ref("apps/cb.ts", "Q"), none: "undef" }, optional: false }], exact: true } as TsirTypeDecl])
     const cb = mod("apps/cb.ts", [{ k: "record", id: "t:apps/cb.ts#Q", name: "Q", fields: [{ name: "p", type: { k: "option", some: ref("apps/ca.ts", "P"), none: "undef" }, optional: false }], exact: true } as TsirTypeDecl])
-    expect(translateModules([ca, cb], { root: DEFAULT_LEAN_ROOT }).cycles).toEqual([["apps/ca.ts", "apps/cb.ts"]])
+    expect(translateAll([ca, cb]).projectRefusals.map((r) => [r.code, r.module])).toEqual([["TSL-E511", "apps/ca.ts"], ["TSL-E511", "apps/cb.ts"]])
   })
 })
 
@@ -290,7 +323,7 @@ describe("Lean core names are never captured by a module named like their namesp
 
   it("writes every Lean core head `_root_.`-qualified", async () => {
     const modules = await coreFixture()
-    const text = translateModules(modules, { root: DEFAULT_LEAN_ROOT }).modules.find((t) => t.module.path === USE)!.files[1]!.content
+    const text = fileOf(translateAll(modules), USE)
     for (const head of ["Option.map", "Option.bind", "List.map", "List.filterMap", "Int.repr"]) {
       expect(text, head).toContain(`_root_.${head} `)
       expect(text.replaceAll(`_root_.${head} `, ""), head).not.toContain(`${head} `)
@@ -300,7 +333,7 @@ describe("Lean core names are never captured by a module named like their namesp
   it("agrees with Node in the real Lean compiler next to sibling modules Option, List and Int", { timeout: 600000 }, async () => {
     const modules = await coreFixture()
     const exports = (await import(pathToFileURL(join(REPO, USE)).href)) as Record<string, (...xs: unknown[]) => unknown>
-    const use = namespacePrefix(USE)
+    const use = prefix(USE)
     const rec = (x: number, y?: number): string => `(some ({ x := ${num(x)}, y := ${y === undefined ? "none" : `(some ${num(y)})`} } : ${use}.Record_P))`
     const rows: readonly [string, string, unknown][] = [
       [`${use}.getX (ε := Empty) ${rec(5)}`, "num", exports.getX!({ x: 5 })],

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
-import { namespacePrefix } from "../src/layout.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import * as js from "./fixtures/array-index-callbacks/input.ts"
+
+const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 /** T-P2-30: array callbacks that read the index (`(x, i) => ..`, `reduce`'s
  * `(acc, x, i) => ..`) lower to the index-passing facade rows

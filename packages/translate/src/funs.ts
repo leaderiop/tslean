@@ -134,7 +134,9 @@ export function isPureBody(fn: TsirFunction): boolean {
 export function emitConstant(constant: TsirModule["constants"][number], program: ProgramIndex, lean: LeanNames): ConstantEmission {
   const names = lean.forDeclaration(constant.id as string)
   const value = (names.source as TsirConst).value
-  const scope: DeclarationScope = { program, lean, names, errName: "ε", thrownType: null, resultType: constant.type, locals: new Map() }
+  // A constant has no enclosing function to `return` from: its scope's result is `void` (what a lambda inheriting it
+  // coerces to is nothing), exactly the "no result type" an unset field used to mean.
+  const scope: DeclarationScope = { program, lean, names, errName: "ε", thrownType: null, resultType: { k: "void" }, locals: new Map() }
   const emitted = emitExpr(value, scope)
   if (emitted.bindings.length > 0) refuse("TSL-E502", "has a fallible initialiser (not a pure term)")
   return { lines: [`def ${lean.site(constant.id as string)} : ${tyOf(constant.type, scope)} := ${print(emitted.doc)}`], invented: [...names.invented] }
