@@ -3,7 +3,7 @@ id: T-PIPE-01
 title: "The Lean toolchain module in packages/cli/src/lean: one lake discovery, the LeanToolchain port and the toolchain version check"
 phase: PIPE
 lane: evidence
-status: review
+status: done
 owner: claude-impl-pipe01
 claimed_at: 2026-10-04T01:22Z
 size: M
@@ -325,3 +325,9 @@ export function checkToolchainVersion(tc: LeanToolchain, workspace: string): voi
   - `packages/cli/src/lean/node-lean.d.ts` added (the workspace types Node via tiny stubs).
 - Open: none. The `tests/differential` failure is the environment baseline, untouched.
 - Next: reviewer re-runs the acceptance list; at merge regenerate TRACKER (`node .tasks/tracker.mjs --write`), rebase the CCR/revision numbers if T-VAL-01 or others landed (spec/README 1.185, EL-COMP-013 1.5, EL-PROC-02 1.101, DoD row 37 and the planned-gate re-pointing). T-PIPE-02 builds on `processToolchain.elaborate` (program name `audit`, file `KernelAudit.lean`).
+
+### 2026-10-04T05:00Z · claude-review-pipe01 · review → done
+- Verdict: approved. Deviations judged: `cross-module-ref.test.ts` in touches (it spelled the elan path, correct); gate treats module tests as inside for L1 and scans untracked files (consistent with the task text, needed for scratch proofs); diagnostics joining `#eval` output after a diagnostic (documented, verify consumes messages + lines, digest identical); drt checks the toolchain only when building the oracle (matches the task: "before lake build tsl-oracle"; `--oracle` needs no Lean). Note: the introspection failure detail is composed of diagnostic messages + lines exactly as the task prescribes, so the `<introspection>/Introspect.lean:l:c: error:` header is no longer in that detail (only on a failing introspection; digest unaffected).
+- C07.10: `checkToolchainVersion` uses `lake env lean --version` in the workspace, runs once per verify run, before the drt oracle build, and first in step 50; mismatch exits 2. No `.elan/bin` spelling or `const LAKE`/`lakePath` outside the module and the frozen `EXEMPT_UNTIL` (legacy src/, T-PIPE-05/06 test files).
+- Commands (worktree): lean-toolchain.test.ts 34 passed; verify --gate digest diff empty; TSL_LAKE=/nonexistent verify → 2, names path, no report; drt → 2 with hint; seam gate 0; red proofs scratch elan spelling / L2 / L3 / L4 each exit 1 (reverted); rg deletion check no match; check-dod-table, registries, links, ccr, check-plan 0. `pnpm check`: only the baseline tests/differential/evaluate-decision failure (3 tests; 180/181 files, 4619/4622 tests); all 24 check-step modules (10-82) run after it returned 0.
+- Rebase: spec/README.md conflict with CCR-EL-185 (T-BUG-06); kept both, this entry is 1.187 CCR-EL-184. After rebase re-ran dod-table, registries, links, ccr, seam, check-plan, lean-toolchain tests, step 60: green.
