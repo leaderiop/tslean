@@ -3,7 +3,7 @@ id: T-NAME-EXIT
 title: "Close NAME: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: NAME
 lane: process
-status: claimed
+status: in-progress
 owner: claude-impl-nameexit
 claimed_at: 2026-10-04T15:18Z
 size: S

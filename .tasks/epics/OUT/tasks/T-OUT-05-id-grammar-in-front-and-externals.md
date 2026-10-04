@@ -1,0 +1,94 @@
+---
+id: T-OUT-05
+title: "The last hand parses of a TSIR id (front end, externals) read idModule and idName"
+phase: OUT
+lane: translate
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-NAME-01, T-FLOW-08, T-FLOW-11, T-CHK-05, T-CHK-07, T-CHK-08]
+human_gate: null
+touches:
+  - "packages/translate/src/externals.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/lower/context.ts"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+decision: [D-05, D-10]
+findings: [C05.3]
+fulfils: []
+relates: [T-NAME-01, T-NAME-EXIT, T-OUT-02, T-RUN-05]
+---
+
+# T-OUT-05 — The last hand parses of a TSIR id (front end, externals) read idModule and idName
+
+## Goal
+After this task no file under `packages/` or `scripts/` parses a `v:`, `t:` or `l:` id with a regular expression, `slice` or `indexOf("#")`, except `packages/tsir/src/ids.ts` (and the schema's grammar check in `packages/tsir/src/schema.ts`). D-10 §2 says `ids.ts` is "the only parser of `v:`/`l:` ids"; four non-test sites still parse by hand.
+
+## Why
+Found by T-NAME-EXIT (2026-10-04). T-NAME-EXIT's deletion check only covers `packages/translate/src` and `packages/cli/src/corpus.ts`, and T-NAME-01's reviewer left the front-end sites "to their own epics". `rg` over `.tasks` and `.plan` found no task that names `extract.ts`, `module-init.ts` or `localSourceName` for this purpose. The remaining sites, on `main` at `dc82c65b`:
+
+| Site | Hand parse | Owner before this task |
+|---|---|---|
+| `packages/front/src/extract.ts:168` | `reliance.decl.slice(reliance.decl.indexOf("#") + 1)` (the name) | none |
+| `packages/front/src/extract.ts:174` | `id.slice(id.indexOf(":") + 1, id.indexOf("#")) === module.path` (the module) | none |
+| `packages/front/src/lower/module-init.ts:1027` | `decl.slice(decl.indexOf("#") + 1)` (the name, in a TSL-E217 message) | none |
+| `packages/front/src/lower/context.ts:212` | `localSourceName`: `replace(/^l:/, "").replace(/#\d+$/, "")`, a copy of `idName`'s `l:` branch | none |
+| `packages/translate/src/externals.ts:21` | `type.decl.replace(/^[^#]*#/, "")`; the regex is not one T-NAME-01's deletion pattern lists, so its gate missed it | none |
+
+Already owned, so not in this task: `scripts/gen-tsir-goldens.mjs:100,107` (T-OUT-02), `packages/smt/src/reify.ts` (`evalExpr`'s bare-name fallback with its `replace(/^l:/, "")` chain and `isResultRef`'s regex, deleted by T-RUN-05).
+
+Not parsing, so not in scope: the `startsWith("v:")` and `startsWith("l:")` kind tests (about 40 sites in `packages/front`, `translate` and `tsir`), and `packages/front/src/ownership/exact.ts:186,827`, which split an `x:` library-model id (`x:es/JSON#stringify`, a different grammar from `v:`/`l:`).
+
+## Findings addressed
+- C05.3: the id-regex half outside the translator, the CLI and the scripts. C05.3 is already `open` on T-OUT-02, so this adds no new open finding.
+
+## Decision
+- D-10 §2: `packages/tsir/src/ids.ts` is the only parser of `v:`/`l:` ids. D-05 Decision 4 and the NAME README put the id grammar in `@ts-lean/tsir`.
+
+## Read first
+- `packages/tsir/src/ids.ts` (`idModule`, `idName`) and `packages/tsir/test/ids.test.ts`.
+- `.tasks/reports/NAME-exit.md` section 6 (the survey this task closes).
+
+## Deliverables
+- `packages/front/src/extract.ts`: both sites use `idName` / `idModule` from `@ts-lean/tsir`.
+- `packages/front/src/lower/module-init.ts`: the TSL-E217 message uses `idName(decl)`.
+- `packages/front/src/lower/context.ts`: `localSourceName` becomes `idName` (re-export or one-line wrapper; its importers `expr.ts` and `receiver-mutation.ts` are not edited, to keep this task off their ordering chains).
+- `packages/translate/src/externals.ts`: `renderTsirType`'s `ref` case uses `idName(type.decl)`.
+- No new test file: the existing tests pin the output (messages, goldens, corpus).
+
+## Instructions
+1. Re-read the five sites on `main` (the line numbers above are from `dc82c65b`).
+2. Replace each parse with the `@ts-lean/tsir` function. For `localSourceName`, `idName("l:x#2") === "x"` as the old body gives.
+3. For `externals.ts`, check first that no `ref` type carries a `lib:`/`pkg:` id whose name differs: `idName`'s malformed-id fallback (`replace(/^.*[/#]/, "")`) must give the same text as `replace(/^[^#]*#/, "")` on every id in `fixtures/golden/tsir`. If it does not, stop and record it (PROTOCOL §10).
+4. Run the acceptance commands. The corpus and the TSIR goldens must stay byte-identical.
+
+## Tests replaced (deleted / moved)
+- **New at the interface:** none (behaviour-preserving).
+- **Deleted:** none.
+- **Kept unchanged (regression guards):** `packages/front/test` (extract, the TSL-E217 cases, `receiver-mutation`), `packages/translate/test/externals.test.ts`, `packages/tsir/test/ids.test.ts`.
+
+## Acceptance criteria
+- [ ] No hand parse of an id outside `ids.ts` and `schema.ts`: `rg -n -e "indexOf\(['\"]#" -e "\[\^#\]" -e "#\\\\d" packages scripts --glob '!**/test/**' --glob '!**/node_modules/**' --glob '!packages/tsir/src/ids.ts' --glob '!packages/tsir/src/schema.ts' --glob '!scripts/gen-tsir-goldens.mjs' --glob '!packages/smt/src/reify.ts'` → no match (the two globs name T-OUT-02's and T-RUN-05's sites, which those tasks close).
+- [ ] The `l:` copy is gone: `rg -n -e "replace\(/\^l:/" packages/front/src packages/translate/src` → no match.
+- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (byte-identical).
+- [ ] `pnpm vitest run packages/front/test packages/translate/test/externals.test.ts packages/tsir/test/ids.test.ts` → pass.
+- [ ] `pnpm check` exits 0
+- [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`)
+
+## Pitfalls
+- **`idName` of a local keeps the source name.** `localSourceName("l:x#2")` is `x`, as before. The emitted Lean local is a different thing (`scoped-names.ts`).
+- **Ordering.** The four files are shared with T-FLOW-08, T-FLOW-11, T-CHK-05, T-CHK-07 and T-CHK-08 (V8), hence the `depends_on`. Rebase onto whichever of them merged last and re-read the sites; the line numbers will have moved.
+- **Do not widen the `rg` allow-list.** The two excluded files are owned; any other hit is new work to file, not to exclude.
+
+## Out of scope
+- `scripts/gen-tsir-goldens.mjs`: T-OUT-02. `packages/smt/src/reify.ts`: T-RUN-05.
+- Replacing the `startsWith("v:"/"l:"/"t:")` kind tests with predicates in `ids.ts`: not required by D-10 §2, which names the parser, not the kind test. File a task if a reviewer wants one.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

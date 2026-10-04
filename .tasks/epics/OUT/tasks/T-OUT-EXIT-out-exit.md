@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04]
+depends_on: [T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05]
 human_gate: null
 touches:
   - ".tasks/reports/OUT-exit.md"
