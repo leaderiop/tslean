@@ -2,11 +2,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { analyzeExactness } from "../src/ownership/exact.ts"
+import { analyzeExactness, interimLibraryFlowFacts, missingOnWidening, nonRecordFlow } from "../src/ownership/exact.ts"
 import { extractProgram, type ExtractResult } from "../src/extract.ts"
 import { REALM_ASSUMPTIONS } from "../src/ownership/realm.ts"
-import { blockHosts, exprPositions, stmtPositions, syntheticProgram, meta, lit } from "../../tsir/test/support/positions.ts"
-import type { TsirExpr } from "@ts-lean/tsir"
+import { blockHosts, exprPositions, fieldPositions, stmtPositions, syntheticProgram, meta, lit } from "../../tsir/test/support/positions.ts"
+import { flowRules, type TsirExpr, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { Data, Schema } from "effect"
 
 function repositoryRoot(): string {
@@ -129,6 +129,55 @@ describe("exactness analysis (T-P3-04)", () => {
   })
 })
 
+/** Well-typed synthetic programs (T-FLOW-04). Exactness now reads `programFlows`, which THROWS on an ill-typed body
+ * (an unknown local, a record slot the type lacks): the position tables place one probe in every field with
+ * `num`-typed siblings, so a program that hosts them declares the locals and records they name. */
+const NUMBER: TsirType = { k: "num" }
+const NUMBERS: TsirType = { k: "array", elem: NUMBER, readonly: false }
+const refTo = (decl: string): TsirType => ({ k: "ref", decl } as never)
+const recordDecl = (id: string, fields: ReadonlyArray<readonly [string, TsirType]>): TsirTypeDecl =>
+  ({ k: "record", id, name: id.split(/[#:]/).pop(), fields: fields.map(([name, type]) => ({ name, type, optional: false })), exact: false }) as never
+
+/** `Rec` (the default parameter type of `syntheticProgram`) and `r` (the record the position builders write fields of). */
+const hostRecords = (slot: TsirType = NUMBER): readonly TsirTypeDecl[] => [
+  recordDecl("t:input.ts#Rec", [["a", NUMBER], ["f", NUMBER], ["n", NUMBER]]),
+  recordDecl("t:r", [["a", NUMBER], ["n", slot]]),
+]
+
+function withTypes(program: TsirProgram, types: readonly TsirTypeDecl[]): TsirProgram {
+  const [module] = program.modules
+  return { ...program, modules: [{ ...module!, types: [...module!.types, ...types] }] } as never
+}
+
+/** The position builders type every node `num`: an array literal gets `arrayType`, a spread construction
+ * `recordType`, a node in `overrides` its own type. The probe keeps its identity. */
+function retyped<T>(node: T, probe: unknown, types: { readonly array: TsirType; readonly record: TsirType; readonly overrides?: Readonly<Record<string, TsirType>> }): T {
+  if (node === probe || node === null || typeof node !== "object") return node
+  if (Array.isArray(node)) return node.map((x) => retyped(x, probe, types)) as never
+  const o = node as Record<string, unknown>
+  const out = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, retyped(v, probe, types)])) as Record<string, unknown>
+  if (o.k === "array" && "items" in o) out.type = types.array
+  if ((o.k === "spreadMerge" || o.k === "spreadUpdate") && "type" in o) out.type = types.record
+  const override = typeof o.k === "string" ? types.overrides?.[o.k] : undefined
+  if (override !== undefined && "type" in o) out.type = override
+  if (override !== undefined && o.k === "assumeCast") out.to = override
+  return out as never
+}
+
+/** The locals the position builders name: `l:v` (a place root) and `l:f` (a called function value). */
+const preludeFor = (vType: TsirType, fType: TsirType = { k: "fn", params: [NUMBER, NUMBER], result: NUMBER, throws: null }): readonly never[] =>
+  [
+    { k: "let", id: "l:v", name: "v", type: vType, mutable: true, init: null },
+    { k: "let", id: "l:f", name: "f", type: fType, mutable: false, init: null },
+  ] as never
+
+/** The type of `l:v` each statement position needs (its places index into it). */
+const V_TYPE_OF: Readonly<Record<string, TsirType>> = {
+  "assign.target.index": NUMBERS,
+  "assign.target.field.base": { k: "array", elem: refTo("t:r"), readonly: false },
+  "assign.target.index.base": { k: "array", elem: NUMBERS, readonly: false },
+}
+
 /** T-P0-38: the reflective read is found in EVERY TSIR position (the old walk
  * skipped `{ name, value }` field records and condition positions). */
 describe("exactness walk reaches every position (T-P0-38)", () => {
@@ -137,11 +186,11 @@ describe("exactness walk reaches every position (T-P0-38)", () => {
     k: "libCall", model: "lib:es/Object#keys" as never,
     receiver: { k: "var", ref: X as never, ...meta }, args: [], ...meta,
   }
-  const violationsOf = (body: Parameters<typeof syntheticProgram>[0][number]["body"]): readonly string[] =>
-    analyzeExactness(syntheticProgram([{ name: "f", params: [{ name: "x" }], body }])).violations.map((v) => v.code)
+  const violationsOf = (body: Parameters<typeof syntheticProgram>[0][number]["body"], vType: TsirType = NUMBER): readonly string[] =>
+    analyzeExactness(withTypes(syntheticProgram([{ name: "f", params: [{ name: "x" }], body: [...preludeFor(vType), ...retyped(body, keysOfX, { array: NUMBERS, record: refTo("t:r") })] }]), hostRecords())).violations.map((v) => v.code)
 
-  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("statement position %s", (_name, mk) => {
-    expect(violationsOf([mk(keysOfX)])).toEqual(["TSL-E305"])
+  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("statement position %s", (name, mk) => {
+    expect(violationsOf([mk(keysOfX)], V_TYPE_OF[name])).toEqual(["TSL-E305"])
   })
 
   it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("expression position %s (under an if condition)", (_name, mk) => {
@@ -169,8 +218,8 @@ describe("exactness walk reaches every position (T-P0-38)", () => {
   it("keeps an exact local exact in every position (no false refusal)", () => {
     const P = "l:f_p"
     const keysOfP: TsirExpr = { k: "libCall", model: "lib:es/Object#keys" as never, receiver: { k: "var", ref: P as never, ...meta }, args: [], ...meta }
-    const letP = { k: "let", id: P, name: "p", type: { k: "num" }, mutable: false, init: { k: "object", decl: "t:input.ts#Rec", fields: [{ name: "a", value: lit(1) }], ...meta } } as never
-    for (const [name, mk] of stmtPositions) expect(violationsOf([letP, mk(keysOfP)]), name).toEqual([])
+    const letP = { k: "let", id: P, name: "p", type: refTo("t:input.ts#Rec"), mutable: false, init: { k: "object", decl: "t:input.ts#Rec", fields: [{ name: "a", value: lit(1) }], ...meta, type: refTo("t:input.ts#Rec") } } as never
+    for (const [name, mk] of stmtPositions) expect(violationsOf([letP, mk(keysOfP)], V_TYPE_OF[name]), name).toEqual([])
   })
 
   it("source-level probes (the reviewer's four, plus the other positions) each report TSL-E305", async () => {
@@ -293,13 +342,13 @@ describe("exactness depth, widening and own-key readers (T-P3-08)", () => {
     // A record-typed reference (the synthetic `meta` type is `num`, a primitive has no keys).
     const varO = { k: "var", ref: O, ...meta, type: { k: "ref", decl: "t:input.ts#Rec" } } as unknown as TsirExpr
     const body = (reader: TsirExpr) => [
-      { k: "let", id: O, name: "o", type: { k: "num" }, mutable: true, init: { k: "object", decl: "t:input.ts#Rec", fields: [], ...meta } } as never,
+      { k: "let", id: O, name: "o", type: refTo("t:input.ts#Rec"), mutable: true, init: { k: "object", decl: "t:input.ts#Rec", fields: [], ...meta, type: refTo("t:input.ts#Rec") } } as never,
       { k: "assign", target: { k: "field", base: { k: "local", local: O }, name: "f" }, value: { k: "var", ref: "l:f_x", ...meta } } as never,
       { k: "expr", expr: reader } as never,
     ]
     const stringify = { k: "extCall", ext: "x:es/JSON#stringify", args: [varO], ...meta } as unknown as TsirExpr
     const keys = { k: "libCall", model: "lib:es/Object#keys", receiver: varO, args: [], ...meta } as unknown as TsirExpr
-    const codes = (reader: TsirExpr) => analyzeExactness(syntheticProgram([{ name: "f", params: [{ name: "x" }], body: body(reader) }])).violations.map((v) => v.code)
+    const codes = (reader: TsirExpr) => analyzeExactness(withTypes(syntheticProgram([{ name: "f", params: [{ name: "x" }], body: body(reader) }]), hostRecords())).violations.map((v) => v.code)
     expect(codes(stringify)).toEqual(["TSL-E305"])
     expect(codes(keys)).toEqual([])
   })
@@ -734,9 +783,10 @@ describe("a non-record value flowing into a declared record type (T-P3-15)", () 
     const arr = { k: "array", elem: { k: "num" }, readonly: true }
     expect(structural(arr, call("x:es/Map#prototype.forEach", { k: "map", key: { k: "str" }, value: arr }, [LEN]))).toHaveLength(1)
     expect(structural(arr, call("x:es/Set#prototype.forEach", { k: "set", elem: arr }, [LEN]))).toHaveLength(1)
-    expect(structural(arr, call("x:es/Array#prototype.sort", { k: "array", elem: arr, readonly: false }, [LEN, LEN]))).toHaveLength(2)
+    // One finding per callback value: the comparator's first parameter is the first the check reaches.
+    expect(structural(arr, call("x:es/Array#prototype.sort", { k: "array", elem: arr, readonly: false }, [LEN, LEN]))).toEqual([expect.stringContaining("at `(param 1)`: the value there is an array")])
     // The index parameter of an element callback is a number: a record there is a flow too.
-    expect(structural(arr, call("x:es/Array#prototype.forEach", { k: "array", elem: LEN, readonly: true }, [LEN, LEN]))).toEqual([expect.stringContaining("parameter 2 into Len: the value there is a number")])
+    expect(structural(arr, call("x:es/Array#prototype.forEach", { k: "array", elem: LEN, readonly: true }, [LEN, LEN]))).toEqual([expect.stringContaining("at `(param 2)`: the value there is a number")])
   })
 })
 
@@ -832,5 +882,346 @@ describe("a non-record value handed to a library or external call expecting a re
     expect(Array.of<{ readonly length: number }>([1, 2]).map(len)).toEqual([undefined])
     expect([{ length: 1 }].fill([1, 2]).map(len)).toEqual([undefined])
     expect([...new Map<string, { readonly length: number }>().set("a", [1, 2]).values()].map(len)).toEqual([undefined])
+  })
+})
+
+
+// ---------------------------------------------------------------------------
+// T-FLOW-04: R-Exact reads `programFlows`, so both predicates run at EVERY flow site
+// ---------------------------------------------------------------------------
+
+/** The fixture with the declarations TSL-E313/TSL-E314 refuse kept: a field or index `assign` place is reachable in
+ * TSIR only so (T-P3-05 will lift the refusal), and exactness must already be sound there (C01.9). */
+let kept: Promise<{ readonly program: Awaited<ReturnType<typeof extractProgram>>["program"]; readonly analysis: ReturnType<typeof analyzeExactness> }> | undefined
+const keptAnalysis = () =>
+  (kept ??= extractProgram(EXACT_TSCONFIG, { repoRoot: repositoryRoot(), reportOwnershipOnly: true, keepReceiverMutation: true }).then(({ program }) => ({ program, analysis: analyzeExactness(program) })))
+
+describe("R-Exact at every flow site: the source-level probes (T-FLOW-04, C01.9)", () => {
+  const messagesOf = async (name: string): Promise<readonly string[]> => {
+    const { program, analysis } = await keptAnalysis()
+    return analysis.violations.filter((v) => v.decl === fnId(program, name)).map((v) => v.message)
+  }
+
+  it.each([
+    ["fpFieldNonRecord", "structural flow of l:xs into Len: the value there is an array"],
+    ["fpIndexNonRecord", "structural flow of l:xs into Len: the value there is an array"],
+    ["fpNestedNonRecord", "structural flow of l:xs into Len: the value there is an array"],
+    // The base place is a narrowed option (`if (first !== undefined) first.f = xs`): looked through, not a crash.
+    ["fpOptionPlaceNonRecord", "structural flow of l:xs into Len: the value there is an array"],
+  ])("%s: a non-record value assigned to a field or element place is refused (%s)", async (name, why) => {
+    expect(await messagesOf(name)).toEqual([expect.stringContaining(why)])
+  })
+
+  it.each([
+    ["fpFieldWiden", "widening of l:r to NotedRule reads `note`"],
+    ["fpIndexWiden", "widening of l:r to NotedRule reads `note`"],
+    ["fpAssignWiden", "widening of l:r to NotedRule reads `note`"],
+    ["fpLogicWiden", "widening of l:r to NotedRule reads `note`"],
+    ["fpVariantInject", "widening of l:r to Tag reads `note`"],
+    ["fpItemWiden", "reads `[].note`"],
+    ["fpOptionalSlotWiden", "reads `inner.note`"],
+    ["fpMergePropsWiden", "reads `m.note`"],
+  ])("%s: a widening at the position is refused (%s)", async (name, why) => {
+    expect(await messagesOf(name)).toEqual([expect.stringContaining(why)])
+  })
+
+  it.each([
+    "fpFieldLiteralControl",
+    "fpIndexLiteralControl",
+    "fpFieldWidenControl",
+    "fpAssignExactControl",
+    "fpVariantControl",
+    "fpOptionPlaceControl",
+  ])("%s: an exact value at the same position stays accepted", async (name) => {
+    expect(await messagesOf(name)).toEqual([])
+  })
+
+  it("the production pipeline refuses the field and element places first (TSL-E314), so the probes above need the test-only option", async () => {
+    const result = await enforcedResult()
+    for (const name of ["fpFieldNonRecord", "fpIndexNonRecord", "fpNestedNonRecord", "fpFieldWiden", "fpIndexWiden", "fpOptionPlaceNonRecord"]) {
+      expect(result.outcomes.find((o) => o.decl === `v:packages/front/test/fixtures/ownership-exact/input.ts#${name}`)).toMatchObject({ status: "refused", codes: ["TSL-E314"] })
+    }
+    // The places reachable today are refused by exactness itself.
+    for (const name of ["fpAssignWiden", "fpLogicWiden", "fpVariantInject", "fpItemWiden", "fpOptionalSlotWiden", "fpMergePropsWiden"]) {
+      expect(result.outcomes.find((o) => o.decl === `v:packages/front/test/fixtures/ownership-exact/input.ts#${name}`)).toMatchObject({ status: "refused", codes: ["TSL-E305"] })
+    }
+    for (const name of ["fpAssignExactControl", "fpVariantControl"]) {
+      expect(result.outcomes.find((o) => o.decl === `v:packages/front/test/fixtures/ownership-exact/input.ts#${name}`)?.status).toBe("extracted")
+    }
+  })
+})
+
+/** The sweep: ONE non-exact probe in every `flow` field of `FIELD_ROLES` (through the T-FLOW-02 position tables), alone,
+ * under every block host. At each, a probe whose type widens (`Src` into `Dst`) and a non-record probe (an array into a
+ * record) are TSL-E305 findings; an exact local of the widening type is not. A new flow field has a position builder
+ * (`flows-roles.test.ts`) and so enters this sweep: it fails until exactness reads the new site. */
+describe("R-Exact at every flow site: the per-field sweep (T-FLOW-04, D-02 Decision 8a)", () => {
+  const SRC = refTo("t:input.ts#Src")
+  const DST = refTo("t:input.ts#Dst")
+  const STRING: TsirType = { k: "str" }
+  const types: readonly TsirTypeDecl[] = [
+    { k: "record", id: "t:input.ts#Src", name: "Src", fields: [{ name: "a", type: NUMBER, optional: false }], exact: false },
+    { k: "record", id: "t:input.ts#Dst", name: "Dst", fields: [{ name: "a", type: NUMBER, optional: false }, { name: "note", type: STRING, optional: true }], exact: false },
+    recordDecl("t:r", [["a", NUMBER], ["n", DST]]),
+  ] as never
+  const DSTS: TsirType = { k: "array", elem: DST, readonly: false }
+  const flowPaths = fieldPositions.filter((p) => flowRules(p.role).length > 0).map((p) => p.path)
+
+  const exprStmt = (expr: TsirExpr): TsirStmt => ({ k: "expr", expr })
+  const lambdaStmt = (type: TsirType, inner: TsirStmt): TsirStmt =>
+    exprStmt({ k: "lambda", params: [], body: [inner], captures: [], type, span: meta.span } as unknown as TsirExpr)
+  const hosts: ReadonlyArray<readonly [string, (inner: TsirStmt) => TsirStmt]> = [
+    ["function body", (s) => s],
+    ...blockHosts.filter(([name]) => name !== "lambda.stmt-body"),
+    ["fn-typed lambda block body", (s) => lambdaStmt({ k: "fn", params: [], result: DST, throws: null }, s)],
+    ["non-fn lambda block body", (s) => lambdaStmt(NUMBER, s)],
+  ]
+
+  const arrayPaths = new Set(["item.spread.value", "expr.libCall.args", "expr.extCall.args"])
+  const varOf = (ref: string, type: TsirType) => ({ k: "var", ref, type, span: meta.span }) as unknown as TsirExpr
+  const dsReceiver = varOf("l:ds", DSTS)
+  /** `concat`'s arguments: the interim facts type them at the result (an array) or its element. */
+  const customBuilders: Readonly<Record<string, (c: TsirExpr) => TsirStmt>> = {
+    "expr.libCall.args": (c) => exprStmt({ k: "libCall", model: "lib:es/ReadonlyArray#prototype.concat", receiver: dsReceiver, args: [c], type: DSTS, span: meta.span } as never),
+    "expr.extCall.args": (c) => exprStmt({ k: "extCall", ext: "x:es/ReadonlyArray#prototype.concat", receiver: dsReceiver, args: [c], type: DSTS, span: meta.span } as never),
+  }
+
+  /** `f(p: probeType)` with result and thrown type `Dst`, the probe at `path` under `host`. */
+  function program(path: string, host: (inner: TsirStmt) => TsirStmt, probe: TsirExpr, probeType: TsirType, extra: readonly unknown[] = []): TsirProgram {
+    const position = fieldPositions.find((p) => p.path === path)
+    if (position === undefined) throw new Error(`no builder for ${path}`)
+    const custom = customBuilders[path]
+    const built = custom !== undefined ? custom(probe) : retyped(position.build(probe), probe, { array: DSTS, record: refTo("t:r"), overrides: { let: DST, cond: DST, logic: DST, assumeCast: DST } })
+    const inner = (position.result === "stmt" || custom !== undefined ? built : exprStmt(built as TsirExpr)) as TsirStmt
+    const prelude = [
+      { k: "let", id: "l:v", name: "v", type: DST, mutable: true, init: null },
+      { k: "let", id: "l:ds", name: "ds", type: DSTS, mutable: false, init: null },
+      { k: "let", id: "l:f", name: "f", type: { k: "fn", params: [NUMBER, DST], result: NUMBER, throws: null }, mutable: false, init: null },
+      ...extra,
+    ]
+    const base = syntheticProgram([{ name: "f", params: [{ name: "p", type: probeType }], throws: true, body: [...prelude, host(inner)] as never }])
+    const [module] = base.modules
+    return { ...base, modules: [{ ...module!, types, functions: module!.functions.map((fn) => ({ ...fn, result: DST, throws: DST })) }] } as never
+  }
+
+  const probe = (type: TsirType): TsirExpr => varOf("l:f_p", type)
+  const findings = (analysis: ReturnType<typeof analyzeExactness>, what: string): readonly string[] =>
+    analysis.violations.filter((v) => v.message.includes(what)).map((v) => v.message)
+
+  for (const path of flowPaths) {
+    for (const [hostName, host] of hosts) {
+      it(`${path} under ${hostName}: a widening and a non-record value are refused, an exact local is not`, () => {
+        const widening = arrayPaths.has(path) ? ({ k: "array", elem: SRC, readonly: false } as TsirType) : SRC
+        const refusedWidening = findings(analyzeExactness(program(path, host, probe(widening), widening)), "l:f_p")
+        expect(refusedWidening, "widening").toEqual([expect.stringMatching(/^widening of l:f_p to .* reads `(\[\]\.)?note`/)])
+        const refusedNonRecord = findings(analyzeExactness(program(path, host, probe(NUMBERS), NUMBERS)), "l:f_p")
+        expect(refusedNonRecord, "non-record").toEqual([expect.stringMatching(/^structural flow of l:f_p into .*the value there is (an array|a number)/)])
+        // The control: a local bound to a fresh literal has exactly its type's keys, so no excess key is read there.
+        const literal = { k: "object", decl: "t:input.ts#Src", fields: [{ name: "a", value: lit(1) }], type: SRC, span: meta.span }
+        const exact = arrayPaths.has(path)
+          ? [{ k: "let", id: "l:f_q", name: "q", type: { k: "array", elem: SRC, readonly: false }, mutable: false, init: { k: "array", items: [{ k: "item", value: literal }], type: { k: "array", elem: SRC, readonly: false }, span: meta.span } }]
+          : [{ k: "let", id: "l:f_q", name: "q", type: SRC, mutable: false, init: literal }]
+        const control = arrayPaths.has(path) ? { k: "array", elem: SRC, readonly: false } as TsirType : SRC
+        const accepted = analyzeExactness(program(path, host, varOf("l:f_q", control), widening, exact))
+        expect(findings(accepted, "l:f_q"), "exact control").toEqual([])
+      })
+    }
+  }
+
+  it("covers every flow field of FIELD_ROLES, none of them an operand", () => {
+    expect(flowPaths).toHaveLength(16)
+    expect(flowPaths).not.toContain("expr.object.fields")
+    expect(flowPaths).toContain("exprField.value")
+    expect(flowPaths).toContain("stmt.assign.value")
+  })
+
+  it("a cast to ANOTHER type is checked twice: at its own type and at the cast type (castTo, check-only)", () => {
+    const cast = (to: TsirType, type: TsirType) => ({ k: "assumeCast", arg: probe(SRC), to, assumption: "a:cast.1", type, span: meta.span }) as unknown as TsirExpr
+    const run = (e: TsirExpr) => analyzeExactness(program("stmt.expr.expr", (s) => s, probe(SRC), SRC, [exprStmt(e)])).violations.map((v) => v.message)
+    // `(p as Dst)`: the operand lands at the cast's type Src (its own, no conversion), and at Dst.
+    expect(run(cast(DST, SRC))).toEqual([expect.stringContaining("widening of l:f_p to Dst reads `note`")])
+    expect(run(cast(SRC, SRC))).toEqual([])
+  })
+
+  it("the same message from two sites is reported once", () => {
+    const twice = [exprStmt({ k: "cond", test: lit(1), then: probe(SRC), else: probe(SRC), type: DST, span: meta.span } as never)]
+    const messages = analyzeExactness(program("stmt.expr.expr", (s) => s, probe(SRC), SRC, twice)).violations.map((v) => v.message)
+    expect(messages.filter((m) => m.startsWith("widening of l:f_p to Dst"))).toHaveLength(1)
+  })
+})
+
+describe("missingOnWidening: every conversion that fills a field with `none` (T-FLOW-04)", () => {
+  const STR: TsirType = { k: "str" }
+  const lit_ = (value: string): TsirType => ({ k: "lit", value })
+  const rec = (id: string, fields: ReadonlyArray<readonly [string, TsirType, boolean?]>): TsirTypeDecl =>
+    ({ k: "record", id, name: id, fields: fields.map(([name, type, optional]) => ({ name, type, optional: optional === true })), exact: false }) as never
+  const decls = new Map<string, TsirTypeDecl>(
+    (
+      [
+        rec("Src", [["a", NUMBER]]),
+        rec("Dst", [["a", NUMBER], ["note", STR, true]]),
+        rec("Strict", [["a", NUMBER], ["b", NUMBER]]),
+        rec("HoldSrc", [["inner", refTo("Src")]]),
+        rec("HoldDst", [["inner", refTo("Dst")]]),
+        { k: "alias", id: "AliasDst", name: "AliasDst", target: refTo("Dst") },
+        { k: "alias", id: "AliasOfAlias", name: "AliasOfAlias", target: refTo("AliasDst") },
+        // A union and its variant records (variant records do not hold the tag); a SEPARATELY declared record per tag.
+        rec("VarA", [["note", STR, true]]),
+        rec("VarB", [["other", NUMBER, true]]),
+        { k: "union", id: "Tag", name: "Tag", tagField: "_tag", variants: [{ tag: "A", record: "VarA" }, { tag: "B", record: "VarB" }] },
+        rec("RA", [["_tag", lit_("A")]]),
+        rec("RB", [["_tag", lit_("B")], ["other", NUMBER]]),
+        rec("RC", [["_tag", lit_("C")]]),
+        rec("RPlain", [["_tag", STR]]),
+        rec("OtherVarA", [["note", STR]]),
+        { k: "union", id: "OtherTag", name: "OtherTag", tagField: "_tag", variants: [{ tag: "A", record: "OtherVarA" }] },
+      ] as TsirTypeDecl[]
+    ).map((d) => [d.id as string, d] as const),
+  )
+  const SRC = refTo("Src")
+  const DST = refTo("Dst")
+  const fn = (params: TsirType[], result: TsirType): TsirType => ({ k: "fn", params, result, throws: null })
+  const array = (elem: TsirType): TsirType => ({ k: "array", elem, readonly: false })
+  const option = (some: TsirType): TsirType => ({ k: "option", some, none: "undef" })
+  const miss = (from: TsirType, to: TsirType) => missingOnWidening(from, to, decls)
+
+  it("records of different declarations: an absent optional field is the path, a present one is not", () => {
+    expect(miss(SRC, DST)).toEqual({ path: "note", nested: false })
+    expect(miss(DST, SRC)).toBeUndefined()
+    expect(miss(SRC, SRC)).toBeUndefined()
+    expect(miss(refTo("Strict"), SRC)).toBeUndefined()
+  })
+
+  it("nested fields, arrays element-wise and options", () => {
+    expect(miss(refTo("HoldSrc"), refTo("HoldDst"))).toEqual({ path: "inner.note", nested: true })
+    expect(miss(array(SRC), array(DST))).toEqual({ path: "[].note", nested: true })
+    expect(miss(SRC, option(DST))).toEqual({ path: "note", nested: false })
+    expect(miss(option(SRC), option(DST))).toEqual({ path: "note", nested: false })
+    // A narrowed option lands in its payload (`r!`).
+    expect(miss(option(SRC), DST)).toEqual({ path: "note", nested: false })
+    expect(miss({ k: "undef" }, option(DST))).toBeUndefined()
+  })
+
+  it("aliases are resolved on both sides, to any depth", () => {
+    expect(miss(SRC, refTo("AliasDst"))).toEqual({ path: "note", nested: false })
+    expect(miss(SRC, refTo("AliasOfAlias"))).toEqual({ path: "note", nested: false })
+    expect(miss(refTo("AliasDst"), DST)).toBeUndefined()
+  })
+
+  it("functions: parameters are contravariant, the result covariant", () => {
+    // The target's caller passes a `Src`; the value reads a `Dst` parameter: `note` is filled with none.
+    expect(miss(fn([DST], NUMBER), fn([SRC], NUMBER))).toEqual({ path: "(param 1).note", nested: true })
+    expect(miss(fn([SRC], NUMBER), fn([DST], NUMBER))).toBeUndefined()
+    // The value returns a `Src` where the target's caller reads a `Dst`.
+    expect(miss(fn([], SRC), fn([], DST))).toEqual({ path: "(result).note", nested: true })
+    expect(miss(fn([], DST), fn([], SRC))).toBeUndefined()
+    // Second parameter, under an array result.
+    expect(miss(fn([NUMBER, DST], array(DST)), fn([NUMBER, SRC], array(DST)))).toEqual({ path: "(param 2).note", nested: true })
+    expect(miss(fn([NUMBER], array(SRC)), fn([NUMBER], array(DST)))).toEqual({ path: "(result).[].note", nested: true })
+  })
+
+  it("union targets: a record of ANOTHER declaration is rebuilt as the variant its discriminant names", () => {
+    const tag = refTo("Tag")
+    // RA → variant A (`note?` absent in RA): a path. RB → variant B (`other` present): none.
+    expect(miss(refTo("RA"), tag)).toEqual({ path: "note", nested: false })
+    expect(miss(refTo("RB"), tag)).toBeUndefined()
+    // The variant record of THIS union is only wrapped in its constructor: nothing is rebuilt.
+    expect(miss(refTo("VarA"), tag)).toBeUndefined()
+    // A tag no variant has, a union into itself.
+    expect(miss(refTo("RC"), tag)).toBeUndefined()
+    expect(miss(tag, tag)).toBeUndefined()
+    // No literal discriminant: every variant is a candidate.
+    expect(miss(refTo("RPlain"), tag)).toEqual({ path: "note", nested: false })
+    // Under options and arrays.
+    expect(miss(refTo("RA"), option(tag))).toEqual({ path: "note", nested: false })
+    expect(miss(array(refTo("RA")), array(tag))).toEqual({ path: "[].note", nested: true })
+    // The variant of ANOTHER union: its tag is the constructor it has there.
+    expect(miss(refTo("OtherVarA"), tag)).toBeUndefined()
+    expect(miss(refTo("OtherTag"), tag)).toBeUndefined()
+  })
+
+  it("is bounded: a cyclic type terminates", () => {
+    const cyc = new Map(decls)
+    cyc.set("L", rec("L", [["next", refTo("L")]]))
+    cyc.set("M", rec("M", [["next", refTo("M")], ["extra", STR, true]]))
+    expect(() => missingOnWidening(refTo("L"), refTo("M"), cyc)).not.toThrow()
+  })
+
+  it("agrees with the non-record check on what a site is: a primitive into a record has no missing field, only the other predicate", () => {
+    expect(miss(NUMBER, DST)).toBeUndefined()
+    expect(nonRecordFlow(NUMBER, DST, decls)).toEqual({ path: "", kind: "a number" })
+  })
+})
+
+describe("interimLibraryFlowFacts: today's library rules as parameter types (T-FLOW-04; deleted by T-FLOW-06)", () => {
+  const STR: TsirType = { k: "str" }
+  const Len: TsirType = refTo("Len")
+  const array = (elem: TsirType): TsirType => ({ k: "array", elem, readonly: true })
+  const fn = (params: TsirType[], result: TsirType): TsirType => ({ k: "fn", params, result, throws: null })
+  const v = (id: string, type: TsirType): TsirExpr => ({ k: "var", ref: id, type, span: meta.span }) as unknown as TsirExpr
+  const call = (member: string, receiver: TsirExpr | null, args: readonly TsirExpr[], type: TsirType, kind: "libCall" | "extCall" = "libCall") =>
+    ({ k: kind, ...(kind === "libCall" ? { model: `lib:es/ReadonlyArray#prototype.${member}` } : { ext: `x:es/ReadonlyArray#prototype.${member}` }), receiver, args, type, span: meta.span }) as unknown as Extract<TsirExpr, { k: "libCall" | "extCall" }>
+  const typesOf = (c: Extract<TsirExpr, { k: "libCall" | "extCall" }>) => interimLibraryFlowFacts.parameterTypes(c)
+  const self = array(Len)
+
+  it.each(["map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "forEach", "flatMap"])("%s: the callback is called with (element, index, array)", (member) => {
+    const callback = v("l:cb", fn([Len], STR))
+    const result = member === "map" ? array(STR) : STR
+    const [first] = typesOf(call(member, v("l:xs", self), [callback], result)) ?? []
+    // `map`'s callback result lands in the result's element; any other keeps the callback's own result, so no result site arises.
+    expect(first).toEqual(fn([Len, NUMBER, self], STR))
+  })
+
+  it("map into a non-array result keeps the callback's own result", () => {
+    const callback = v("l:cb", fn([Len], NUMBER))
+    expect(typesOf(call("map", v("l:xs", self), [callback], NUMBER))?.[0]).toEqual(fn([Len, NUMBER, self], NUMBER))
+    expect(typesOf(call("map", v("l:xs", self), [callback], array(Len)))?.[0]).toEqual(fn([Len, NUMBER, self], Len))
+  })
+
+  it("sort and toSorted: the comparator is called with two elements", () => {
+    const callback = v("l:cmp", fn([Len, Len], NUMBER))
+    for (const member of ["sort", "toSorted"]) expect(typesOf(call(member, v("l:xs", self), [callback], self))?.[0]).toEqual(fn([Len, Len], NUMBER))
+  })
+
+  it.each(["reduce", "reduceRight"])("%s: the accumulator is the result, and so are the seed and the callback's result", (member) => {
+    const callback = v("l:cb", fn([Len, Len], Len))
+    const seed = v("l:seed", Len)
+    expect(typesOf(call(member, v("l:xs", self), [callback, seed], Len))).toEqual([fn([Len, Len, NUMBER, self], Len), Len])
+    // No seed argument, no seed site.
+    expect(typesOf(call(member, v("l:xs", self), [callback], Len))).toEqual([fn([Len, Len, NUMBER, self], Len)])
+  })
+
+  it("concat: an array argument is the result, any other the result's element", () => {
+    const result = array(Len)
+    expect(typesOf(call("concat", v("l:xs", self), [v("l:ys", array(Len)), v("l:z", Len), v("l:t", { k: "tuple", elems: [Len], readonly: true })], result))).toEqual([result, Len, result])
+    // A result that is no array gives a non-array argument no site.
+    expect(typesOf(call("concat", v("l:xs", self), [v("l:z", Len)], Len))).toEqual([undefined])
+  })
+
+  it("Map and Set forEach callbacks receive (value, key, map) and (element, element, set)", () => {
+    const callback = v("l:cb", fn([Len], NUMBER))
+    const map: TsirType = { k: "map", key: STR, value: Len }
+    const set: TsirType = { k: "set", elem: Len }
+    expect(typesOf(call("forEach", v("l:m", map), [callback], { k: "void" }, "extCall"))?.[0]).toEqual(fn([Len, STR, map], NUMBER))
+    expect(typesOf(call("forEach", v("l:s", set), [callback], { k: "void" }, "extCall"))?.[0]).toEqual(fn([Len, Len, set], NUMBER))
+  })
+
+  it("a tuple receiver with different element types has no callback type (opaque); equal ones do", () => {
+    const callback = v("l:cb", fn([Len], NUMBER))
+    const mixed: TsirType = { k: "tuple", elems: [Len, STR], readonly: true }
+    const same: TsirType = { k: "tuple", elems: [Len, Len], readonly: true }
+    expect(typesOf(call("forEach", v("l:t", mixed), [callback], { k: "void" }))?.[0]).toBeUndefined()
+    expect(typesOf(call("forEach", v("l:t", same), [callback], { k: "void" }))?.[0]).toEqual(fn([Len, NUMBER, same], NUMBER))
+  })
+
+  it("every other member, argument and receiver is opaque; the member is read from the id alone (owner-blind, C03.4)", () => {
+    const callback = v("l:cb", fn([Len], NUMBER))
+    expect(typesOf(call("includes", v("l:xs", self), [v("l:z", Len)], { k: "bool" }))).toEqual([undefined])
+    expect(typesOf(call("map", v("l:xs", self), [v("l:notFn", Len)], array(Len)))).toEqual([undefined])
+    expect(typesOf(call("map", v("l:xs", self), [callback, v("l:thisArg", Len)], array(Len)))?.[1]).toBeUndefined()
+    expect(typesOf(call("map", null, [callback], array(Len)))).toBeUndefined()
+    expect(typesOf(call("map", v("l:s", STR), [callback], array(Len)))).toEqual([undefined])
+    // A dotted id and an `x:` id give the same member.
+    expect(typesOf(call("map", v("l:xs", self), [callback], array(Len), "extCall"))?.[0]).toEqual(fn([Len, NUMBER, self], Len))
   })
 })

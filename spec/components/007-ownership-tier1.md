@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.8 |
+> | Revision | 1.9 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.9 (2026-10-04): CCR-EL-192 — T-FLOW-04 (C01.1, C01.2, C01.4, C01.9; D-02 Decision 5) makes §6 read the flow-position table of EL-COMP-005 §6.1 instead of two hand-kept enumerations. The *Widening* list (a `let`, a `return`, a lambda body, a required field, a same-program argument, a conditional arm, a cast, a thrown value) and the *Non-record values* list (a whole-local assignment, every literal field and item, a logical operand, a local function value, the flows inside array, `Map` and `Set` calls) are replaced by one rule: both predicates (`missingOnWidening`, `nonRecordFlow`) run at EVERY flow site, `checkOnly` ones included. The positions the lists skipped are now visited: an assignment to a field or element place (`box.f = xs`, `a[i] = r`; C01.9), a logical operand, an array item, an optional record slot, a `spreadMerge` props field, and an argument of a local function value or a modelled library call for the widening predicate. `missingOnWidening` also mirrors the variant injection from a separately declared record into a union (every absent optional field of the matching variant) and functions with variance. The *Non-record values* paragraph is kept for the opaque sites, related at lowering. No diagnostic code changes. |
 > | Change History | 1.8 (2026-10-01): CCR-EL-182 — T-BUG-05/T-P3-12 enforces two of the six §10 realm assumptions structurally: §6's reflective-read list grows from five entries to the full D-03 list (`hasOwn`, `hasOwnProperty`, `propertyIsEnumerable`, `getOwnPropertyDescriptor(s)`, `getOwnPropertySymbols`, `Reflect.has`/`get`/`ownKeys`/`getOwnPropertyDescriptor`, `structuredClone`), each refusing a non-exact operand with `TSL-E305`; §10 now names the reflected realm operations refused with `TSL-E310` whatever their operand (`Reflect.get`/`set`/`has`/`ownKeys`/`defineProperty`/`setPrototypeOf`/`deleteProperty`, `Object.defineProperty`/`defineProperties`/`setPrototypeOf`, `new Proxy`/`Proxy.revocable`) and the accessor/`valueOf`/`toString`/`[Symbol.toPrimitive]` rule for user data types, both recognised by resolved origin only (ADR-EL-005), never callee text — a user value shadowing a realm name is unaffected. `ownership/exact.ts`'s loose `Object`/`JSON` owner test is kept (a false match refuses more, never less) beside a new exact-id table; `ownership/realm.ts`'s `reflectedOperationRefusal(calleeText)` is replaced by `realmOperationRefusal(originId)` over an origin-keyed set; `lower/expr.ts#lowerCall` checks it immediately after resolving the callee's origin, before any other refusal, so `Reflect.get` reports `TSL-E310` rather than an `any`-result or TSL-E101 refusal, and `Reflect.set` reports it rather than TSL-E313; `types.ts` refuses a named interface/type-literal/class whose declared member is an accessor or named realm member (excluding ES-lib declarations: `Map.prototype.size` stays modelled), with the transitive type-mention closure the `refusedEnums` pattern already gives named declarations. `Object.getOwnPropertyDescriptor` and `getOwnPropertySymbols` keep their pre-existing, independent refusal codes (`TSL-E100`: the lib signature's first parameter is typed `any`; `TSL-E102`: `symbol` is outside v0) rather than becoming `TSL-E305`, since those gates run before the reflective-read check reaches them (probed, not guessed; handoff). `__proto__` needs no new rule: an object-literal `__proto__: v` already refuses with `TSL-E214`, and a read through it needs `unknown`, already `TSL-E101` (probed). `fixtures/golden/tsir/**` unchanged (48 goldens, 0 diff) and the Lean corpus unchanged (129 files byte-identical): no corpus declaration uses a realm operation or an accessor/valueOf type. |
 > | Change History | 1.7 (2026-09-30): CCR-EL-177 — T-P3-15 refuses the structural flow of a value whose runtime kind is not an object record into a declared record type. TypeScript lets an array, a string, a `Map`, a `Set`, a function or a number flow into a record type naming only properties it has (`const v: Len = xs` with `interface Len { readonly length: number }`); the T-P3-11 review's probes (`{ ...v }` after such a flow) were extracted and relied on realm assumption 6, although a spread copies none of those properties (`length` and `name` are own but non-enumerable, `size` and `toFixed` inherited; Node: `{ ...[1, 2] }.length` is `undefined`), and the translation had no conversion (ill-typed Lean). §6 now refuses such a flow with `TSL-E305` wherever a value lands in a declared type (the widening flows, a whole-local assignment, every field and item of a literal, a logical operand, a call of a local function value, and the flows inside an array, `Map` or `Set` method call), whatever the value's origin, also below a field, an element, an option, a `Map`/`Set` component or a function's parameter or result; condition 2 of the assumption-6 admission states that the spread value's runtime kind is then an object record, and §10 that assumption 6 excludes a non-record argument at the program's boundary. A test places an array probe at every place the translation converts a record (`packages/translate/test/widening-flows.test.ts`). No outcome of `fixtures/apps` changes. Review amendment: a non-record value handed to a library, external or adapter call (or a `new` on a library constructor) whose resolved signature expects a record compiled in Lean, because an external's Lean signature follows the call site (`Array.from(xss, (l: Len) => ({ ...l }))`, `Array.of<Len>(xs)`, `[{ length: 1 }].fill(xs)`, `new Map<string, Len>().set("a", xs)`); the lowering now relates each argument to the checker's instantiated parameter type and refuses it with `TSL-E305` at the argument, and §6 no longer claims such a flow fails to type-check. Second review amendment: a parameter type the mapper does not take whole is also taken apart by the elements a string (its characters), a `Map` (its entries) or an array-like record supplies to an iterable-like parameter, a tuple element type element by element, a function type by its call signature and an index-signature type by its value type (`Array.from<Len>(s)`, `Array.from(m, (l: Len) => l)`, `new Map<string, Len>(m)`, `Object.values<Len>({ a: xs })`, `s.replace("a", (m: Len) => …)` compiled and credited assumption 6); the §6 residual names what is still not related. |
 > | Change History | 1.6 (2026-09-30): CCR-EL-173 — T-P3-14 ties §6's widening flow list to the translation's record conversions. A test places one non-exact probe record in every TSIR position (the shared position tables, under every block host and statement position, at the record type with an extra optional field and with the tables' own types) and requires an R-Exact widening finding wherever the translation rebuilds it with the field absent. It found three conversions the list missed, now refused with `TSL-E305` like the others: the operand of an `as` cast or non-null assertion (`(r as Noted).note` with `r: Rule` was extracted and read `none` where JavaScript reads the excess own key), a thrown value converted to the function's thrown type (lambda bodies included), and a `return` in a lambda whose type is not a function type (it inherits the enclosing result). Reviewer amendment: an exact origin was wrong for a spread construction narrowed to a record without one of its own type's fields (`const r: Rule = { ...noted }` keeps `note`: TypeScript does not check a spread's keys for excess); the widening of such a value back to a record with `note` was extracted and read `none` where Node reads the copied key. Such a spread is now exact only at a type whose record names every field of its own type (nested values at the slot of the type the literal flows into), so the widening and reflection over it are refused with `TSL-E305`. |
@@ -306,21 +307,33 @@ one naming it, at its first reference. A report states, per declaration, that it
 every theorem about it) hold under realm assumption 6. The spread of an exact value, and a spread
 through a declared exact boundary (below), rely on nothing.
 
-*Widening.* A value flows into a declared type at a `let` initializer, a `return` (of a function
-or a lambda; a lambda whose type is not a function type returns into the enclosing result), a
-lambda's expression body, a required field of an object literal, an argument of a same-program
-function, each arm of a conditional, the operand of an `as` cast or a non-null assertion (into the
-asserted type), and a thrown value (into the function's thrown type, from a lambda's body too).
-This list is every place the translation converts a value to a declared type; a test sweeps one
-probe through every TSIR position and fails when the translation converts a record at a place the
-check does not visit (`packages/translate/test/widening-flows.test.ts`). Where the value's record type and the
-target's record type are different declarations, the translation rebuilds the record field by
-field and gives a target field the value's type does not declare its absent value; in JavaScript
-an excess own key of the value under that name is read instead (`const n: Noted = r` with
-`r: Rule` reads `r.note`). Such a widening (also below a field, an array element or an option) is
-refused with `TSL-E305` unless the value is exact (deeply exact when the missing field is below the
-value). This is independent of the realm assumptions, and it covers the admitted spread's result
-flowing into a wider shape (`const n: Noted = { ...r }`).
+*Flow sites (T-FLOW-04).* Both predicates below run at **every flow site** of the declaration,
+`checkOnly` sites included: every place a value lands in a place of declared type, enumerated once
+by `programFlows` and defined by the *Flow positions* table of EL-COMP-005 §6.1 (a `let`
+initializer, a `return`, a lambda body, a thrown value, an assignment to a local, a field or an
+element place, a required or optional record slot, an array item and spread item, each arm of a
+conditional, a logical operand, the operand of an `as` cast and the type it is cast to, an argument
+of a same-program function, of a local function value and of a library call whose parameter types
+the model knows). The exactness analysis keeps no list of positions of its own, so a position the
+translation converts at is a position this rule visits; `packages/translate/test/widening-flows.test.ts`
+still fails when the translation converts a record at a place a site does not reach, and a
+per-field sweep fails when a field of `FIELD_ROLES` lands a value that is not checked here. An
+argument of a callee TSIR cannot see into is an **opaque site**, related at lowering (below).
+
+*Widening.* Where the value's record type and the target's record type are different
+declarations, the translation rebuilds the record field by field and gives a target field the
+value's type does not declare its absent value; in JavaScript an excess own key of the value under
+that name is read instead (`const n: Noted = r` with `r: Rule` reads `r.note`). `missingOnWidening`
+mirrors every conversion that can fill a field so: records of different declarations; a record
+into a union whose variant record, the one its discriminant names, is a different declaration (the
+variant injection from a separately declared record: every absent optional field of the variant is
+a path); arrays element-wise; options (a value into an option, an option narrowed into its
+payload); and functions with variance (a parameter is converted from the target's parameter type
+to the value's, the result from the value's to the target's). Aliases are resolved on both sides.
+Such a widening (also below a field, an array element, an option, or a function's parameter or
+result) is refused with `TSL-E305` unless the value is exact (deeply exact when the missing field is
+below the value). This is independent of the realm assumptions, and it covers the admitted spread's
+result flowing into a wider shape (`const n: Noted = { ...r }`).
 
 *Non-record values (T-P3-15).* Structural typing lets a value whose runtime kind is not an
 object record — an array or tuple, a string, a number, a boolean, a bigint, an enum member, a
@@ -331,15 +344,13 @@ union of records) naming only properties it has: `const v: Len = xs` with
 are not own enumerable data properties of such a value, so a spread of it copies none of them
 (Node: `{ ...[1, 2] }.length`, `{ ..."ab" }.length` and `{ ...new Map([["a", 1]]) }.size` are
 `undefined`), and the translation has no conversion from it to the record. Such a flow is refused
-with `TSL-E305`, whatever the value's origin (a fresh literal too), wherever a value lands in a
-declared type: every widening flow above, a whole-local assignment, every field of an object
-literal (optional ones and the explicit fields of a spread construction too), every item and
-spread item of an array literal, the operand of `||` and `??` and the right operand of `&&`, an
-argument of a call to a local function value, every argument of a library, external or adapter
-call (below), and the flows inside an array, `Map` or `Set`
-method call (an element callback's `(element, index, array)`, a fold's accumulator, seed and
-callback result, `map`'s callback result, `concat`'s arguments, `sort`'s comparator, a `forEach`
-callback's `(value, key, collection)`). The check follows the static types below the value: record
+with `TSL-E305`, whatever the value's origin (a fresh literal too), at every flow site above,
+and at every argument of a library, external or adapter call whose parameter types are not known
+to the model (the opaque sites, below). The flows inside an array, `Map` or `Set` method call are
+sites whose parameter types the model knows (an element callback's `(element, index, array)`, a
+fold's accumulator, seed and callback result, `map`'s callback result, `concat`'s arguments,
+`sort`'s comparator, a `forEach` callback's `(value, key, collection)`). The check follows the
+static types below the value: record
 fields (each variant of a union), array and tuple elements, options (a nil into an option is not a
 flow), `Map` and `Set` components, a library type's arguments, and a function type's parameters
 (contravariantly) and result.
@@ -375,8 +386,7 @@ index signature, such as an iterator the mapper refuses) is not related; such a 
 is then an opaque value to the model, and the call is only as sound as the external's contract
 (§9).
 
-The test of the widening flows also places an array probe at every place the translation converts
-a record and requires this finding there.
+The test of the flow sites also places an array probe at every flow site and requires this finding there.
 
 *Declared exact boundary.* `//@ exact <param>` directly above an extracted function (the
 spec-annotation syntax, EL-COMP-008 `TSL-E260`–`TSL-E263`) declares that the argument's runtime

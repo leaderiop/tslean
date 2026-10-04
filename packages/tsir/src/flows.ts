@@ -347,7 +347,8 @@ const internal = (message: string): never => {
   throw new Error(`ts-lean internal error: ${message}`)
 }
 
-/** A local whose type TSIR cannot know (a for-of binding over a library iterable, a catch binding without a thrown type). */
+/** A local or place whose type TSIR cannot know (a for-of binding over a library iterable, a catch binding without a thrown
+ * type, a property of a library or opaque value). */
 const UNKNOWN_LOCAL: TsirType = { k: "opaque", origin: { k: "lib", name: "unknown" } }
 
 /** Canonical key of a type; `readonly` ignored when asked (the `castTo` comparison). */
@@ -619,14 +620,31 @@ class Enumeration {
     }
   }
 
+  /** The type of a place's base, an option looked through: TypeScript only lets a place be reached below an option
+   *  once it is narrowed (`if (o.opt !== undefined) o.opt.n = 1`), so the value at the base IS the payload
+   *  (T-FLOW-04; an option holds no record slot, and `slotOf` would throw). */
+  private baseType(place: Place): TsirType {
+    let type = this.placeType(place)
+    for (let shape = this.shape(type); shape.k === "option"; shape = this.shape(type)) type = shape.some
+    return type
+  }
+
   private placeType(place: Place): TsirType {
     switch (place.k) {
       case "local":
         return this.locals.get(place.local) ?? internal(`assignment to unknown local ${place.local}`)
-      case "field":
-        return this.slotOf(this.placeType(place.base), place.name) ?? internal(`assignment to the discriminant ${place.name}`)
+      case "field": {
+        const base = this.baseType(place.base)
+        const shape = this.shape(base)
+        // A property of a value that is no record has no declared slot here: an array's `length` is a number, any
+        // other (a library or opaque value's property, which the front refuses to assign today, TSL-E314) lands at a
+        // type TSIR cannot know. The site exists with an opaque target; nothing converts or checks at it.
+        if ((shape.k === "array" || shape.k === "tuple") && place.name === "length") return { k: "num" }
+        if (recordsOf(base, { resolve: (id) => this.context.types.decl(id) }).length === 0) return UNKNOWN_LOCAL
+        return this.slotOf(base, place.name) ?? internal(`assignment to the discriminant ${place.name}`)
+      }
       case "index": {
-        const base = this.shape(this.placeType(place.base))
+        const base = this.shape(this.baseType(place.base))
         if (base.k === "array") return base.elem
         if (base.k === "map") return base.value
         if (base.k === "tuple") {
@@ -635,7 +653,8 @@ class Enumeration {
           const first = base.elems[0]
           if (first !== undefined && base.elems.every((e) => typeKey(e, false) === typeKey(first, false))) return first
         }
-        return internal(`index place into ${JSON.stringify(base)}`)
+        // A string, a library or an opaque value has no element type TSIR knows; a tuple that cannot be indexed is a bug.
+        return base.k === "tuple" ? internal(`index place into ${JSON.stringify(base)}`) : UNKNOWN_LOCAL
       }
     }
   }

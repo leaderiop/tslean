@@ -544,3 +544,118 @@ export const extRecordMapFromMap = (m: ReadonlyMap<string, Rule>): ReadonlyMap<s
 /** A function parameter type the mapper does not take whole (`any` rest). */
 export const nrExtReplaceCallback = (s: string): string => s.replace("a", (m: Len) => `${({ ...m }).length}`)
 export const extStringReplace = (s: string): string => s.replace("a", (m: string) => `${m}!`)
+
+// --- T-FLOW-04: R-Exact at EVERY flow site (`programFlows`, spec 005 §6.1) ----
+// The places the three hand-kept lists skipped: a field or index place of an
+// assignment (C01.9), a logic operand, an array item, an optional literal slot,
+// a `spreadMerge` props field, a whole-local assignment and a variant injection.
+// Each probe has an exact-value control that stays accepted.
+
+export interface MutLen { f: Len }
+export interface MutNoted { n: NotedRule }
+export interface OptNotedHolder { readonly inner?: NotedRule }
+export interface KeyedNoted { readonly k: number; readonly m: NotedRule }
+export interface RA { readonly _tag: "A" }
+export type Tag = { readonly _tag: "A"; readonly note?: string } | { readonly _tag: "B" }
+
+/** C01.9: a non-record value assigned to a field place typed at a record. */
+export const fpFieldNonRecord = (xs: ReadonlyArray<number>): Len => {
+  const box: MutLen = { f: { length: 0 } }
+  box.f = xs
+  return { ...box.f }
+}
+/** And to an element place. */
+export const fpIndexNonRecord = (xs: ReadonlyArray<number>): number => {
+  const a: Len[] = [{ length: 0 }]
+  a[0] = xs
+  return a.length
+}
+/** And to a field below an element place. */
+export const fpNestedNonRecord = (xs: ReadonlyArray<number>): number => {
+  const a: MutLen[] = [{ f: { length: 0 } }]
+  const first = a[0]
+  if (first !== undefined) first.f = xs
+  return a.length
+}
+/** Controls: a fresh literal at the same places is exact and a record. */
+export const fpFieldLiteralControl = (): Len => {
+  const box: MutLen = { f: { length: 0 } }
+  box.f = { length: 1 }
+  return { ...box.f }
+}
+export const fpIndexLiteralControl = (): number => {
+  const a: Len[] = [{ length: 0 }]
+  a[0] = { length: 1 }
+  return a.length
+}
+
+/** A widening into a field place: the model rebuilds `r` with `note := none`. */
+export const fpFieldWiden = (r: Rule): string => {
+  const box: MutNoted = { n: { condition: "c", effect: "e" } }
+  box.n = r
+  return box.n.note ?? "none"
+}
+export const fpIndexWiden = (r: Rule): string => {
+  const a: NotedRule[] = [{ condition: "c", effect: "e" }]
+  a[0] = r
+  return a[0]?.note ?? "none"
+}
+export const fpFieldWidenControl = (): string => {
+  const box: MutNoted = { n: { condition: "c", effect: "e" } }
+  box.n = { condition: "d", effect: "f" }
+  return box.n.note ?? "none"
+}
+/** A whole-local assignment. */
+export const fpAssignWiden = (seed: NotedRule, r: Rule): string => {
+  let n: NotedRule = seed
+  n = r
+  return n.note ?? "none"
+}
+export const fpAssignExactControl = (seed: NotedRule): string => {
+  const lit: NotedRule = { condition: "c", effect: "e" }
+  let n: NotedRule = seed
+  n = lit
+  return n.note ?? "none"
+}
+/** A logic operand. */
+export const fpLogicWiden = (r: Rule, fallback: NotedRule): string => {
+  const n: NotedRule = fallback || r
+  return n.note ?? "none"
+}
+/** An array item. */
+export const fpItemWiden = (r: Rule): string => {
+  const xs: NotedRule[] = [r]
+  return xs[0]?.note ?? "none"
+}
+/** An optional literal slot. */
+export const fpOptionalSlotWiden = (r: Rule): string => {
+  const h: OptNotedHolder = { inner: r }
+  return h.inner?.note ?? "none"
+}
+/** A `spreadMerge` props field. */
+export const fpMergePropsWiden = (r: Rule, c: boolean): string => {
+  const h: KeyedNoted = { ...(c ? { k: 1 } : { k: 2 }), m: r }
+  return h.m.note ?? "none"
+}
+/** A variant injection from a separately declared record (T-P2-57 `qTag`). */
+export const fpVariantInject = (r: RA): string => {
+  const u: Tag = r
+  return u._tag === "A" ? (u.note ?? "none") : "b"
+}
+export const fpVariantControl = (): string => {
+  const ra: RA = { _tag: "A" }
+  const u: Tag = ra
+  return u._tag === "A" ? (u.note ?? "none") : "b"
+}
+
+/** A place below a narrowed option: the base `o.opt` is an option in TSIR, the value there its payload. */
+export interface OptPlaceInner { n: Len }
+export interface OptPlaceHolder { opt?: OptPlaceInner }
+export const fpOptionPlaceNonRecord = (o: OptPlaceHolder, xs: ReadonlyArray<number>): number => {
+  if (o.opt !== undefined) o.opt.n = xs
+  return 0
+}
+export const fpOptionPlaceControl = (o: OptPlaceHolder): number => {
+  if (o.opt !== undefined) o.opt.n = { length: 1 }
+  return 0
+}

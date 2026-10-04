@@ -374,6 +374,44 @@ describe("place typing (D-02 found the field and index gap by reading)", () => {
     expect(target({ k: "index", base: { k: "local", local: local("m") }, index: leaf(STR) }, leaf())).toMatchObject({ to: BOOL })
     expect(target({ k: "index", base: { k: "local", local: local("t") }, index: lit(1) }, leaf())).toMatchObject({ to: BOOL })
   })
+  it("a place below a NARROWED option lands at the payload's slot or element (T-FLOW-04: `if (o.opt !== undefined) o.opt.n = 1`)", () => {
+    const withOption = (place: import("../src/index.ts").Place, value: TsirExpr): FlowSite => {
+      const holderRecord: TsirTypeDecl = { k: "record", id: "t:h" as never, name: "h", fields: [{ name: "opt", type: rec("t:o"), optional: true }, { name: "xs", type: NUM_ARRAY, optional: true }], exact: true }
+      const flows = flowsOf(fn({ params: [typed("h", rec("t:h")), typed("maybe", optionOf(rec("t:o"))), typed("maybeArray", optionOf(NUM_ARRAY))], body: [{ k: "assign", target: place, value }] }), [OBJ, holderRecord])
+      return only(flows, value)
+    }
+    const h = { k: "local", local: local("h") } as const
+    // h.opt.f: the base `h.opt` is `o | undefined`, the slot is the payload's `f`.
+    expect(withOption({ k: "field", base: { k: "field", base: h, name: "opt" }, name: "f" }, leaf())).toMatchObject({ rule: "place", to: STR })
+    // A narrowed local option, an option of an array, and an option below an index place.
+    expect(withOption({ k: "field", base: { k: "local", local: local("maybe") }, name: "f" }, leaf())).toMatchObject({ to: STR })
+    expect(withOption({ k: "index", base: { k: "local", local: local("maybeArray") }, index: lit(0) }, leaf())).toMatchObject({ to: NUM })
+    expect(withOption({ k: "index", base: { k: "field", base: h, name: "xs" }, index: lit(0) }, leaf())).toMatchObject({ to: NUM })
+    // The assigned place itself keeps its option type: `h.opt = v` lands at `o | undefined`.
+    expect(withOption({ k: "field", base: h, name: "opt" }, leaf())).toMatchObject({ to: optionOf(rec("t:o")) })
+  })
+  it("a property of a value that is no record: an array's `length` is a number, anything else lands at an opaque type (a site nothing converts at)", () => {
+    const place = (name: string) => ({ k: "field", base: { k: "local", local: local("w") }, name }) as const
+    const at = (type: TsirType, name: string, decls: readonly TsirTypeDecl[] = [OBJ]): TsirType => {
+      const value = leaf()
+      const flows = flowsOf(fn({ params: [typed("w", type)], body: [{ k: "assign", target: place(name), value }] }), decls)
+      return only(flows, value).to
+    }
+    expect(at(NUM_ARRAY, "length")).toEqual(NUM)
+    expect(at({ k: "tuple", elems: [STR, BOOL], readonly: false }, "length")).toEqual(NUM)
+    expect(at(NUM_ARRAY, "other").k).toBe("opaque")
+    expect(at({ k: "lib", model: "lib:es/Date#Date" as never, args: [] }, "x").k).toBe("opaque")
+    expect(at({ k: "opaque", origin: { k: "lib", name: "unknown" } }, "x").k).toBe("opaque")
+    // A record that LACKS the field stays a bug, not an opaque target.
+    expect(() => at(rec("t:o"), "ghost")).toThrow(/internal error: record slot ghost not found/)
+    // An index place into a string or a library value is opaque too; into a tuple it must resolve.
+    const index = (type: TsirType): TsirType => {
+      const value = leaf()
+      return only(flowsOf(fn({ params: [typed("w", type)], body: [{ k: "assign", target: { k: "index", base: { k: "local", local: local("w") }, index: lit(0) }, value }] })), value).to
+    }
+    expect(index(STR).k).toBe("opaque")
+    expect(index({ k: "lib", model: "lib:es/Date#Date" as never, args: [] }).k).toBe("opaque")
+  })
   it("the index expression of a place is read, not a site", () => {
     const index = leaf()
     const flows = flowsOf(fn({ params: [typed("a", holder)], body: [{ k: "assign", target: { k: "index", base: { k: "local", local: local("a") }, index }, value: leaf() }] }), [OBJ])

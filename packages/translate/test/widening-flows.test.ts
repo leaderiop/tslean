@@ -4,7 +4,7 @@ import { analyzeExactness } from "../../front/src/ownership/exact.ts"
 import { blockHosts, exprPositions, span, stmtPositions, syntheticProgram } from "../../tsir/test/support/positions.ts"
 import { translateProgram } from "../src/emit.ts"
 
-/** T-P3-14: the R-Exact widening check (front `exact.ts#wideningFlows`) and
+/** T-P3-14: the R-Exact widening check (front `exact.ts`, which reads `programFlows` since T-FLOW-04) and
  * the translator's record conversions (`expr.ts#coerceTo` → `coerceValue`)
  * are two hand-kept lists of the same flow positions. A conversion rebuilds a
  * record field by field and gives a target field the source's declaration
@@ -126,7 +126,9 @@ function placements(variant: Variant, shape: Shape): ReadonlyArray<readonly [str
 /** The probe program: `host(probe: from, d: to, f: (to) => num)` returning
  * and throwing `to`, whose body is one placement (after `let v: to = d`, the
  * local the tables assign); `sink(p: to)`; and module constants. */
-function probeProgram(shape: Shape, body: readonly TsirStmt[], constant?: TsirExpr): TsirProgram {
+function probeProgram(shape: Shape, statements: readonly TsirStmt[], constant?: TsirExpr): TsirProgram {
+  // The tables call the local function value `l:f` (programFlows reads its type): bind it to the host's `f`.
+  const body = statements.length === 0 ? statements : [{ k: "let", id: "l:f", name: "f", type: { k: "fn", params: [shape.to], result: NUM, throws: null }, mutable: false, init: { k: "var", ref: "l:host_f", type: { k: "fn", params: [shape.to], result: NUM, throws: null }, span } } as unknown as TsirStmt, ...statements]
   const base = syntheticProgram([
     { name: "host", params: [{ name: "probe", type: shape.from }, { name: "d", type: shape.to }, { name: "f", type: { k: "fn", params: [shape.to], result: NUM, throws: null } as TsirType }], throws: true, body },
     { name: "sink", params: [{ name: "p", type: shape.to }], body: [{ k: "return", value: { k: "lit", value: 0, type: NUM, span } } as TsirStmt] },
@@ -138,7 +140,8 @@ function probeProgram(shape: Shape, body: readonly TsirStmt[], constant?: TsirEx
     record(DST_ID, [["a", NUM], ["note", STR, true]]),
     record(OUTER_ID, [["inner", ref(SRC_ID)]]),
     record(OUTER_DST_ID, [["inner", ref(DST_ID)]]),
-    record(BOX_ID, [["n", shape.to]]),
+    // `a`: the slot the tables' `props` builder also writes (programFlows rejects a field the record lacks).
+    record(BOX_ID, [["n", shape.to], ["a", NUM]]),
   ]
   const constants = constant === undefined ? [] : [
     { id: SOURCE_CONST, name: "SOURCE", exported: true, type: shape.from, value: { k: "lit", value: 0, type: shape.from, span }, span },
@@ -230,13 +233,16 @@ describe("every record conversion the translator emits is a flow the R-Exact wid
     // a flow the front-end refuses.
     const typed = sweep("typed", SHAPES[0]!).converted
     expect(typed).not.toContain("assign.value")
-    expect(typed).not.toContain("let.init/spreadMerge.props")
+    // (T-FLOW-04: with `Box` declaring the `a` the tables' `props` builder also writes, the translator DOES convert
+    // the `props` field `n` — the old program was ill-typed, so the translation threw and nothing was reached. It is
+    // a flow site now, and the sweep above requires the front-end to refuse it.)
+    expect(typed).toContain("let.init/spreadMerge.props")
   })
 })
 
 /** T-P3-15: a value whose runtime kind is not an object record (here an
  * array) in a place typed at a declared record is refused by the front-end's
- * structural-flow check (`exact.ts#structuralFlows`, spec 007 §6). The same
+ * structural-flow check (`exact.ts`, spec 007 §6). The same
  * probe placement as the sweep above, with the probe an array and the slot
  * the record `Dst`: wherever the translator converts a RECORD probe (every
  * conversion site), the non-record probe must be refused — and at the two
@@ -284,12 +290,25 @@ describe("a non-record value at every record conversion site is refused (T-P3-15
     // finding over the same placement holding `d`, a value of the slot's type.
     const findings = (program: TsirProgram): string[] =>
       analyzeExactness(program).violations.filter((v) => v.message.startsWith("structural flow of ")).map((v) => v.message.replaceAll(PROBE_LOCAL, "l:host_d"))
+    // The flow enumeration (T-FLOW-04) rejects an ill-typed body: the tables' places write the field `n` of a
+    // record the shape's types do not declare (`v[i].n = …`), which has no declared slot to relate. Those placements
+    // cannot be hosted at these types; every other one is checked.
+    const unhosted: string[] = []
     for (const shape of SHAPES) {
       for (const [name, place] of placements("typed", shape)) {
-        const probe = findings(probeProgram(shape, [letVOf(shape), place(probeVar(shape, PROBE_LOCAL))]))
-        const baseline = findings(probeProgram(shape, [letVOf(shape), place({ k: "var", ref: "l:host_d", type: shape.to, span } as unknown as TsirExpr)]))
+        let probe: string[]
+        let baseline: string[]
+        try {
+          probe = findings(probeProgram(shape, [letVOf(shape), place(probeVar(shape, PROBE_LOCAL))]))
+          baseline = findings(probeProgram(shape, [letVOf(shape), place({ k: "var", ref: "l:host_d", type: shape.to, span } as unknown as TsirExpr)]))
+        } catch (error) {
+          expect((error as Error).message, `${shape.name}:${name}`).toMatch(/internal error: (record slot n not found|index place)/)
+          unhosted.push(`${shape.name}:${name}`)
+          continue
+        }
         expect(probe.filter((m) => !baseline.includes(m)), `${shape.name}:${name}`).toEqual([])
       }
     }
+    expect(unhosted.every((n) => n.includes("assign.target")), unhosted.join(", ")).toBe(true)
   })
 })

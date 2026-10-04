@@ -3,12 +3,12 @@ id: T-FLOW-04
 title: "Exactness checks every flow site; the four hand-kept lists are deleted"
 phase: FLOW
 lane: front
-status: claimed
+status: in-progress
 owner: claude-impl-flow04
 claimed_at: 2026-10-04T08:32Z
 size: L
 priority: critical-path
-depends_on: [T-FLOW-03, T-SRC-02]
+depends_on: [T-FLOW-03, T-SRC-02, T-FLOW-12]
 human_gate: null
 touches:
   - "packages/cli/test/golden/corpus.report.digest.json"
@@ -17,6 +17,11 @@ touches:
   - "packages/front/test/fixtures/ownership-exact/**"
   - "fixtures/golden/tsir/**"
   - "spec/components/007-ownership-tier1.md"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/README.md"
+  - "packages/tsir/src/flows.ts"
+  - "packages/tsir/test/flows.test.ts"
+  - "packages/translate/test/widening-flows.test.ts"
 kpis: []
 adrs: []
 evidence: []
