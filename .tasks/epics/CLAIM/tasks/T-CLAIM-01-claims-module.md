@@ -3,7 +3,7 @@ id: T-CLAIM-01
 title: "claims.ts: the one judgement from evidence to claim level, with moduleHash for freshness"
 phase: CLAIM
 lane: evidence
-status: review
+status: done
 owner: claude-impl-claim01
 claimed_at: 2026-10-04T04:52Z
 size: M
@@ -269,3 +269,13 @@ export function claimInvariants(doc: unknown): readonly string[]
 - Deviations: (1) `pnpm check` does not exit 0 on the known qadi baseline only. (2) The front-hygiene gate (70) flagged the word "covers" in a `canonical.ts` comment as a corpus function name; reworded, gate green. (3) Design choices inside the sketch: `judgeSpec` sorts `spec` before `no-fail` itself (so the order is testable without processes); the REFUTED witness `rounds` defaults to 1 when the replay record omits it; `headline` with no claim returns the first non-claim, else `unknown("no evidence")`; `theoremBoundaries` follows deps transitively; `judgeFidelity` lets a REFUTED (drt, then oracle) win over untested reasons; an `smt-analyze/3` row without `query` is judged as a `spec` query.
 - Open: none. The `Witness.smt-replay-oracle` `ts`/`lean` are strings per the task's Interface (D-08's sketch had `unknown`).
 - Next: T-CLAIM-02/03/04 import from `claims.ts`; names of the views' fields are the contract (only T-CLAIM-05 may change them).
+
+### 2026-10-04 · reviewer (Sonnet 5.5) · review → done
+- Verdict: approved, merged ff-only.
+- Judges checked rule by rule against D-08: judgeTheorem (kernelChecked and all axioms allowed; same condition as verify.ts:508), judgeSpec, judgeFidelity, headline, theoremBoundaries, freshness. No path found where lower or absent evidence is reported higher: unconfirmed/unknown/harness/flaky/all-outside/not-run never become claims; REFUTED needs a confirmed replay (spec), a confirmed DRT divergence, or an oracle `diverge`; TESTED needs K>=1 with no flaky, harness or oracle divergence/harness.
+- Design choices accepted: spec sorted first inside judgeSpec (equals benchEntryVerdict's order); rounds default 1; headline with no claim = first non-claim else unknown("no evidence"); transitive boundaries; REFUTED wins in judgeFidelity; a no-query analyze row is judged as spec. `smt-replay-oracle` ts/lean as strings follows ReplayOutcome (D-06 types); accepted.
+- Parity: a 5000-case randomized differential of old benchEntryVerdict vs judgeSpec (level, depth, reason, REFUTED query) passed (temp test removed). Differences only where old had no reason (new supplies a default text).
+- Mutation tests: 20 mutations of claims.ts (kernelChecked, axiom membership, min->max, K<1, flaky/harness thresholds, contradiction rule, headline order, unconfirmed/unknown order, confirmed flip, freshness compare, outOfModel, transitive deps, oracle diverge/harness, rounds, flaky/confirmed status) each failed at least one test.
+- moduleHash: sha256 hex of toCanonicalJson(module), key-order stable; analyze.ts has no per-module hash today, so nothing to match.
+- Acceptance re-run in the worktree: claims+canonical tests 56 pass (<1 s); ALLOWED_AXIOMS imported once, used once; typecheck:packages 0; pnpm check (twice, after rebases onto T-VAL-02 and T-SRC-02): only the baseline evaluate-decision.differential failure; scripts/check-steps 49-82 run individually all exit 0. Main kept moving (code merges while the lock was held); the final two rebases were verified by typecheck:packages, vitest packages/cli + packages/tsir (526 pass) and step 70, not a third full check; the change is additive (new files plus one function in canonical.ts).
+- Non-blocking notes: NaN `agree` would pass `agree < 1` (producers must give integers); theoremBoundaries does not check the theorem is PROVEN (caller's duty, T-CLAIM-05).
