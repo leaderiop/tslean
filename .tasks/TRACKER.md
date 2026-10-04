@@ -14,12 +14,12 @@
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 56 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 % |
-| [PIPE](epics/PIPE/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 9 | 65 % |
+| [PIPE](epics/PIPE/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 4 | 0 | 9 | 65 % |
 | [CLAIM](epics/CLAIM/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 6 | 21 % |
 | [CHK](epics/CHK/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 12 | 31 % |
 | [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 8 | 50 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 54 | 3 | 0 | 0 | 0 | 0 | 45 | 0 | 102 | 45 % |
+| **all** | 53 | 4 | 0 | 0 | 0 | 0 | 45 | 0 | 102 | 45 % |
 
 Sizes: S = 43, M = 38, L = 21 · remaining effort ≈ 89 agent-days (S = ½, M = 1½, L = 4).
 
@@ -30,7 +30,6 @@ Sizes: S = 43, M = 38, L = 21 · remaining effort ≈ 89 agent-days (S = ½, M =
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
-| [T-PIPE-08](epics/PIPE/tasks/T-PIPE-08-pin-verify-pipeline-mutation-survivors.md) | Pin the two verify-pipeline mutation survivors: absolute paths are made relative, and a failing second corpus build fails the step |  | S | evidence | — |
 
 ## 3. External waits
 
@@ -131,7 +130,7 @@ _None._
 | C07.9 | `analyze` derives the project root from the tsconfig path with a regex, so a tsconfig not… | T-BUG-02 (`done`) | closed |
 | C07.10 | **Soundness (PROVEN evidence).** The kernel audit trusts "the running `lean`'s `lib/lean`… | T-PIPE-01 (`done`) | closed |
 | C07.11 | Type-valid extraction is not the only extraction. Outside `packages/cli/src` (which T-PIP… | T-PIPE-07 (`todo`) | open |
-| C07.12 | Two behaviours of `runVerifyPipeline` have no test: `relativeTo` (dropping it leaves abso… | T-PIPE-08 (`todo`) | open |
+| C07.12 | Two behaviours of `runVerifyPipeline` have no test: `relativeTo` (dropping it leaves abso… | T-PIPE-08 (`claimed`) | open |
 | C08.1 | The PROVEN rule (kernel replay passes and every axiom is allowed) is written four times. | T-CLAIM-01 (`done`), T-CLAIM-02 (`todo`) | open |
 | C08.2 | `ALLOWED_AXIOMS` is re-declared in `verify.ts` instead of imported from `kernel-audit.ts`… | T-PIPE-02 (`done`), T-CLAIM-02 (`todo`) | open |
 | C08.3 | The SMT verdict ladder is split over three modules: `solveOne` (query tiers), `replayOnce… | T-CLAIM-03 (`todo`) | open |
@@ -306,7 +305,7 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | [T-PIPE-05](epics/PIPE/tasks/T-PIPE-05-drt-through-pipeline.md) | DRT through the pipeline: corpusFunctions and buildOracle move to pipeline/drt-corpus.ts, and drt tests stop importing cli | `todo` | — | S |  | W10 | T-PIPE-04, T-RUN-01 | D-07, D-10, D-12 | C07.7 | — |
 | [T-PIPE-06](epics/PIPE/tasks/T-PIPE-06-converge-lean-consumers.md) ★ | Every Lean consumer goes through the `cli/src/lean` leaf module; check step 82 enforces L1–L5 | `todo` | — | S |  | W16 | T-CLAIM-05, T-OUT-03, T-CHK-07, T-FLOW-07, T-RUN-04, T-P4-07, T-RUN-05 | D-07, D-10, D-12 | C07.2 | — |
 | [T-PIPE-07](epics/PIPE/tasks/T-PIPE-07-untyped-extraction-callers.md) ★ | Type-valid extraction is the only extraction outside the front: scripts and package tests leave the untyped extractProgram, and a gate fails on a new caller | `todo` | — | L |  | W18 | T-PIPE-04, T-PIPE-06, T-TRK-03, T-OUT-05 | D-07, D-10, D-12 | C07.11 | — |
-| [T-PIPE-08](epics/PIPE/tasks/T-PIPE-08-pin-verify-pipeline-mutation-survivors.md) | Pin the two verify-pipeline mutation survivors: absolute paths are made relative, and a failing second corpus build fails the step | `todo` | — | S |  | W10 | T-PIPE-04 | D-07 | C07.12 | — |
+| [T-PIPE-08](epics/PIPE/tasks/T-PIPE-08-pin-verify-pipeline-mutation-survivors.md) | Pin the two verify-pipeline mutation survivors: absolute paths are made relative, and a failing second corpus build fails the step | `claimed` | impl-T-PIPE-08 | S |  | W10 | T-PIPE-04 | D-07 | C07.12 | — |
 | [T-PIPE-EXIT](epics/PIPE/tasks/T-PIPE-EXIT-pipe-exit.md) ★ | Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W19 | T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06, T-PIPE-07, T-PIPE-08 | D-07, D-10, D-12 | — | — |
 
 ### [CLAIM — One claim-level judgement](epics/CLAIM/README.md)

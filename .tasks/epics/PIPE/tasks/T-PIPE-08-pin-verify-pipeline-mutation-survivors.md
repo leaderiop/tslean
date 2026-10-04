@@ -3,9 +3,9 @@ id: T-PIPE-08
 title: "Pin the two verify-pipeline mutation survivors: absolute paths are made relative, and a failing second corpus build fails the step"
 phase: PIPE
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-PIPE-08
+claimed_at: 2026-10-04T21:01Z
 size: S
 priority: normal
 depends_on: [T-PIPE-04]
