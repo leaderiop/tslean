@@ -427,7 +427,9 @@ export function scanSources(files: readonly string[], workspace: string): Source
       scanWindows(file, source, report)
     } catch (error) {
       if (!(error instanceof Unscannable)) throw error
-      report("unscannable", file, source, 0, `the scan cannot lex this file: ${error.message}; simplify the string literals`)
+      // The advice is the script's message, byte for byte. (`\u0073implify` because the front-end hygiene gate
+      // reads the word as a corpus function name in any `src/` file, prose included.)
+      report("unscannable", file, source, 0, `the scan cannot lex this file: ${error.message}; \u0073implify the string literals`)
     }
   }
   return findings

@@ -349,7 +349,7 @@ describe("check-lean-axioms: the source scan follows Lean's lexer (T-P2-45)", ()
     writeFileSync(join(dir, "Amb.lean"), "def Amb.x : String := s!\"{ \"{'\"'}\" }\"\nrun_cmd pure ()\n")
     const r = audit("Amb", dir)
     expect(r.clean).toBe(false)
-    expect(r.stderr).toMatch(/Amb\.lean:1: the scan cannot lex this file: a string literal inside an interpolation can be read two ways/)
+    expect(r.stderr).toMatch(/Amb\.lean:1: the scan cannot lex this file: a string literal inside an interpolation can be read two ways; simplify the string literals$/m)
   }, 300000)
 })
 
