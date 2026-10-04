@@ -3,9 +3,9 @@ id: T-VAL-04
 title: "Every consumer encodes and decodes through ValueCodec; ValueTypeContext and the alias walks are deleted"
 phase: VAL
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-val04
+claimed_at: 2026-10-04T07:54Z
 size: L
 priority: normal
 depends_on: [T-VAL-03, T-BUG-01, T-PIPE-01, T-P4-07, T-PS-17]
