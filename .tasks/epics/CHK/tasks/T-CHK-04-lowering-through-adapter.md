@@ -3,7 +3,7 @@ id: T-CHK-04
 title: "Lowering and call-flows through the adapter; call-flows tested through its own interface"
 phase: CHK
 lane: front
-status: in-progress
+status: review
 owner: claude-impl-chk04
 claimed_at: 2026-10-04T13:56Z
 size: L
@@ -213,3 +213,10 @@ No new production interface. `libraryCallFlowRefusal(ctx: LowerContext, node: No
   - The implementer's `lower-panic.test.ts` covers nine methods and omits `getTypeArguments`, `getTypeOfSymbol`, `isTypeAssignableTo`, `getReturnTypeOfSignature`, which is why these rows were not seen. Add them to the sweep.
 - T-CHK-11 judged: well-formed (tracker reports only the stale `TRACKER.md`, which is regenerated on main), depends_on has the file-ordering edges, and its `touches` are the right files. Leaving `origin.ts`, `context.ts`, `module*.ts`, `stmt.ts`, `adapters/effect.ts`, `mono.ts` to it is acceptable: they are outside this task's `touches`, and on main today they are in the same state (the `origin.ts` wrong-binding hole was introduced by T-CHK-01, not by this task, and this task does not touch those files). The three sites above are NOT acceptable to defer: they are in `call-flows.ts`/`types.ts`, which this task rewrites (T-FLOW-08/11 rewrite `call-flows.ts` next and would inherit the hole; `call-flows.ts` is not in T-CHK-11's `touches`).
 - Checklist: [ ] sites 1-3 above with fault-injection cases; [ ] sweep widened to the four methods; [ ] `Reference` gate in the adapter (+ `tapi.test.ts` case); [ ] re-run goldens/corpus `--check`, census `cmp`, `pnpm check`; back to `review`.
+
+### 2026-10-04T19:00Z · claude-impl-chk04 · in-progress → review (review round 2)
+- (1) `isAssignable`: a panic is no longer a candidate; `call-flows.ts` asks through `certain` (a kept candidate wrongly ends the walk and loses the refusal). The `call-flows.test.ts` case is now "fails loudly". Note `!== false` vs `=== true` are equivalent once a panic throws; the loud case is what kills removing `certain`.
+- (2) `typeArguments` and `tupleElements` in `tsapi.ts` are gated on the Reference object flag (the only handles `getTypeArguments` answers), so the documented non-reference miss never reaches the checker and a panic on a genuine `Array<Len>`/`Iterable<Len>` is a contained panic; `certain` wraps `typeArguments` at both `call-flows.ts` sites, `types.ts#typeArgumentsOf` and `tupleElements` in `mapTuple`.
+- (3) `certain` around every `typeOfSymbol` in `types.ts` (and `expr.ts#declaredTypeOf`) and around `signatureShape(...).returnType` in `mapSignature`.
+- Sweep (`lower-panic.test.ts`) now covers 13 raw methods (added `getTypeArguments`, `getTypeOfSymbol`, `isTypeAssignableTo`, `getReturnTypeOfSignature`) over a wider fixture (added fill, mapSet, fromString, mapFromMap, values, unionParam, all asserted TSL-E305 at base). Mutations, each killed by the named case: no `certain` on `isAssignable` (call-flows case + isTypeAssignableTo sweep), on `typeArguments` in `flowInto` and in `elementFlow` (getTypeArguments sweep), on `typeArgumentsOf` (getTypeArguments), on `typeOfSymbol` (getTypeOfSymbol), on the `mapSignature` return type (getReturnTypeOfSignature).
+- Re-run on the final tree: typecheck ok; hygiene ok; `gen-tsir-goldens --check` 48 identical; `gen-corpus-lean --check` 129 identical; census `cmp` vs a clean worktree at `12f6082e` identical (qadi.json restored, worktree removed); `pnpm check` -> only the 3 known `evaluate-decision.differential` failures (6867 passed, 206/207 files; run because the branch touches `scripts/check-front-hygiene.mjs`). T-CHK-11 keeps origin.ts, context.ts, module*.ts, stmt.ts, adapters/effect.ts, mono.ts.
