@@ -3,7 +3,7 @@ id: T-BLT-13
 title: "Bracket indexing `xs[i]` / `s[i]` gets its own semantics (negative, fractional, NaN, out-of-range are `undefined`), no longer `.at()`'s"
 phase: BLT
 lane: translate
-status: claimed
+status: in-progress
 owner: impl-T-BLT-13
 claimed_at: 2026-10-04T21:03Z
 size: M
@@ -20,6 +20,13 @@ touches:
   - "lean/TsLean/Tests.lean"
   - "lean/TsLean/Tests/IndexSemantics.lean"
   - "lean/TsLean/Tests/GridArray.lean"
+  - "lean/TsLeanCorpus/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "proof/TsLeanProofs/FieldPathProject.lean"
+  - "proof/TsLeanProofs/FieldPathShape.lean"
+  - "proof/TsLeanProofs/SimplifyPolicy.lean"
+  - "scripts/drt-mutation.mjs"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []

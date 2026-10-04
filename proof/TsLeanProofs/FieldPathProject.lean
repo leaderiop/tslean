@@ -45,9 +45,9 @@ open TsLean TsLeanCorpus.Apps.FieldPathProject
 
 variable {ε : Type}
 
-theorem atIndex_zero {α : Type} (xs : List α) :
-    Array.atIndex xs (JsNum.int 0) = (pure xs[0]? : JsResult ε _) := by
-  cases xs <;> simp [Array.atIndex]
+theorem getIndex_zero {α : Type} (xs : List α) :
+    Array.getIndex xs (JsNum.int 0) = xs[0]? := by
+  cases xs <;> simp [Array.getIndex, Array.canonicalIndex?]
 
 /-! ## `grantsWhole` -/
 
@@ -99,7 +99,7 @@ theorem grantsWhole_eq (tails : List (List JsString)) :
     · intro t
       rcases t with _ | ⟨s, _ | ⟨s', t'⟩⟩
       · simp [isStarStarTail, JsNum.strictEq, Array.length, empty_ne_starstar]
-      · simp [isStarStarTail, JsNum.strictEq, Array.length, atIndex_zero]
+      · simp [isStarStarTail, JsNum.strictEq, Array.length, getIndex_zero, Option.getDM]
       · have : ¬ ((t'.length : Int) + 1 + 1 = 1) := by omega
         simp [isStarStarTail, JsNum.strictEq, Array.length, this, empty_ne_starstar]
   · simp

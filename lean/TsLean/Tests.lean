@@ -3,6 +3,7 @@ import TsLean.Tests.GridNum
 import TsLean.Tests.GridString
 import TsLean.Tests.Array
 import TsLean.Tests.GridArray
+import TsLean.Tests.IndexSemantics
 import TsLean.Tests.GridNumBoundary
 import TsLean.Tests.GridCollections
 import TsLean.Tests.Value

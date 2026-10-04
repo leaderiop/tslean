@@ -58,6 +58,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/checker-string-fidelity.test.ts",
   "packages/translate/test/cross-module-ref.test.ts",
   "packages/translate/test/frac-search.test.ts",
+  "packages/translate/test/index-semantics.test.ts",
   "packages/translate/test/lean-reserved-names.test.ts",
   "packages/translate/test/libcall-rows.test.ts",
   "packages/translate/test/libconst-rows.test.ts",

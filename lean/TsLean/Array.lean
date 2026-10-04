@@ -61,6 +61,38 @@ def atIndex (xs : List α) (i : JsNum) : JsResult ε (Option α) :=
   | .frac => failModel .nonIntegral
   | .posInf | .negInf => pure none
 
+/-- Bracket indexing with a negative integer is `undefined` (`xs[-1]` is a property
+lookup of the string `"-1"`, never the last element; contrast `atIndex`). -/
+theorem getIndex_neg (xs : List α) {k : Int} (h : k < 0) :
+    getIndex xs (.int k) = none := by
+  have : ¬ (0 ≤ k ∧ k < (xs.length : Int)) := fun hk => by omega
+  simp [getIndex, canonicalIndex?, this]
+
+/-- Bracket indexing with a non-integer (`NaN`, a fractional number, an infinity)
+is `undefined`; `atIndex` reads element 0 for `NaN`. -/
+theorem getIndex_nonInt (xs : List α) {i : JsNum}
+    (h : i = .nan ∨ i = .frac ∨ i = .posInf ∨ i = .negInf) :
+    getIndex xs i = none := by
+  rcases h with rfl | rfl | rfl | rfl <;> simp [getIndex, canonicalIndex?]
+
+/-- Bracket indexing at or past the length is `undefined`. -/
+theorem getIndex_ge (xs : List α) {k : Int} (h : (xs.length : Int) ≤ k) :
+    getIndex xs (.int k) = none := by
+  have : ¬ (0 ≤ k ∧ k < (xs.length : Int)) := fun hk => by omega
+  simp [getIndex, canonicalIndex?, this]
+
+/-- Where the bracket read and `.at()` coincide: a non-negative integer index.
+The translator may exploit this for nothing else (a negative index differs). -/
+theorem getIndex_eq_atIndex_nonneg (xs : List α) {k : Int} (h : 0 ≤ k) :
+    (atIndex xs (.int k) : JsResult ε (Option α)) = pure (getIndex xs (.int k)) := by
+  by_cases hk : k < (xs.length : Int)
+  · have hc : canonicalIndex? xs.length (.int k) = some k.toNat := by
+      simp [canonicalIndex?, h, hk]
+    simp [atIndex, getIndex, hc, h, hk, Int.not_lt.mpr h]
+  · have hc : canonicalIndex? xs.length (.int k) = none := by
+      simp [canonicalIndex?, hk]
+    simp [atIndex, getIndex, hc, Int.not_lt.mpr h, hk]
+
 /-- One clamped relative `slice` bound (§4): `ToIntegerOrInfinity` first —
 `nan` is `+0`, the infinities clamp — then a negative value counts from the
 end and the result saturates to `[0, len]`. -/

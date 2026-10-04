@@ -308,7 +308,7 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow): readonly s
         return [`let mut ${lean} : ${tyOf(stmt.type, ctx)} := ${isOptionType(stmt.type) ? "none" : "()"}`]
       }
       // The initialiser is emitted BEFORE the local enters scope (`let x = x + 1` shadows).
-      // `const x = a[i]` keeps the option `atIndex` returns; later uses narrow it.
+      // `const x = a[i]` keeps the option `getIndex` / `get` returns; later uses narrow it.
       const keepsOption = stmt.init.k === "index" && !isOptionType(stmt.init.type) && !isNilType(stmt.init.type)
       const e = keepsOption ? emitIndex(stmt.init as Extract<TsirExpr, { readonly k: "index" }>, ctx, false) : coerceTo(emitExpr(stmt.init, ctx), stmt.init.type, stmt.type, ctx)
       ctx.locals.set(String(stmt.id), keepsOption ? { k: "option", some: stmt.type, none: "undef" } : stmt.type)

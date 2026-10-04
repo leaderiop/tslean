@@ -187,10 +187,6 @@ export const EQUIVALENT = {
     "`a.level >= b.level ? b.level : a.level`: as `joinLabel` — the operators differ only on model-equal operands, where both branches yield the same number.",
   "apps/security-label.ts#covers:const-1:0":
     "`narrower.length === 0` becomes `narrower.length === -1`, which never holds (a length is >= 0); the guarded branch returns true, which is also what the `every` below returns for the empty `narrower` (vacuous), and a non-empty `narrower` never took the branch.",
-  "apps/simplify-policy.ts#simplify:const-1:1":
-    "`flattened[0]` becomes `flattened[-1]` only inside the `flattened.length === 1` branch; `TsLean.Array.atIndex` counts a negative index from the end (`.at()` semantics), so on a one-element list index -1 is index 0. (That `a[i]` lowers to `.at()` semantics, which JavaScript's `a[-1]` does not share, is a translator finding filed separately; no corpus index can be negative.)",
-  "apps/simplify-policy.ts#simplify:const-1:3":
-    "The `AnyOf` twin of `simplify:const-1:1`: `flattened[-1]` inside `flattened.length === 1` reads the only element under `atIndex`'s `.at()` semantics.",
 }
 
 /* ------------------------------------------------------------------------ */

@@ -25,7 +25,7 @@ recursive, unmemoized reformulation of qadi's `simplify`.
 * The children go through `TsLean.Array.mapM`/`TsLean.Array.flat` (the facade, T-P2-22):
   NO opaque external and NO hypothesis about externals is used in this file.
 * `flattened.length === 1 ? flattened[0] : ...` is `JsNum.strictEq (.int len) (.int 1)`
-  and `Array.atIndex … (.int 0)`; both are exact on an integer length, so no fault can
+  and `Array.getIndex … (.int 0)`; both are exact on an integer length, so no fault can
   occur: `simplify_total` proves `simplify` never faults on any input (the trailing
   `failModel .unsupported` after the 8-way tag dispatch is unreachable).
 * `fieldStrategy` (an enum) is the coarse `JsString`; all facts are stated on field values.
@@ -137,12 +137,12 @@ def collapse (mk : List Union_Policy → Union_Policy) : List Union_Policy → U
   | fl => mk fl
 
 /-- Closes the length-one collapse tail of the `AllOf`/`AnyOf` arms for a fixed flattened
-list `fl` (`strictEq (.int len) (.int 1)` then `atIndex fl 0`): exact on integer lengths, so
+list `fl` (`strictEq (.int len) (.int 1)` then `getIndex fl 0`): exact on integer lengths, so
 no fault, and the result is `collapse`. -/
 local macro "collapse_tail" fl:ident x:ident y:ident ys:ident : tactic =>
   `(tactic| (rcases $fl:ident with _ | ⟨$x, _ | ⟨$y, $ys⟩⟩
-             · simp [Array.length, Array.atIndex, JsNum.strictEq, collapse] <;> rfl
-             · simp [Array.length, Array.atIndex, JsNum.strictEq, collapse] <;> rfl
+             · simp [Array.length, Array.getIndex, Array.canonicalIndex?, JsNum.strictEq, collapse] <;> rfl
+             · simp [Array.length, Array.getIndex, Array.canonicalIndex?, JsNum.strictEq, collapse] <;> rfl
              · simp only [Array.length, JsNum.strictEq, pure_bind, List.length_cons, collapse]
                split
                · rename_i h
@@ -236,7 +236,7 @@ theorem flattenAnyOf_eq {ε : Type} (ps : List Union_Policy) (fs : JsString) :
 
 /-- `simplify` returns a value on EVERY `Union_Policy` (any fault type `ε`): the
 trailing `failModel .unsupported` after the 8-way tag dispatch is unreachable and no
-`Option.getDM`, `atIndex` or `strictEq` faults.  Strong induction on `sizeOf`, because
+`Option.getDM`, `getIndex` or `strictEq` faults.  Strong induction on `sizeOf`, because
 `partial_fixpoint` gives no termination proof.  (A cyclic JS object graph is not a
 Lean value; there the JS function does not terminate, which this theorem does not
 claim to cover.) -/

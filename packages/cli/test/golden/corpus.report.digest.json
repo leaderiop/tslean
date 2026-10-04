@@ -39,9 +39,9 @@
     "h:TsLeanProofs.NumberGuardErasure.Specs": "external-hypothesis"
   },
   "report": {
-    "bytes": 1088426,
+    "bytes": 1088425,
     "format": "tsl-report/0",
-    "sha256": "0e85631f25562a73fd4e2a8bfc19691bff26e4415b8902831a0d3489fef92ef5"
+    "sha256": "3f3d4daad190dc5c5cd74f436a4e152c54e4f732ec01e621ea54f4f834cfd62c"
   },
   "steps": {
     "audit": "pass",
@@ -166,8 +166,8 @@
     "TsLeanProofs.EvaluatorKernels.findM_pure": "PROVEN",
     "TsLeanProofs.EvaluatorKernels.naive_inversion_grants_unwired": "PROVEN",
     "TsLeanProofs.EvaluatorKernels.unwired_denies_both_polarities": "PROVEN",
-    "TsLeanProofs.FieldPathProject.atIndex_zero": "PROVEN",
     "TsLeanProofs.FieldPathProject.empty_ne_starstar": "PROVEN",
+    "TsLeanProofs.FieldPathProject.getIndex_zero": "PROVEN",
     "TsLeanProofs.FieldPathProject.grantsWhole_append": "PROVEN",
     "TsLeanProofs.FieldPathProject.grantsWhole_eq": "PROVEN",
     "TsLeanProofs.FieldPathProject.grantsWhole_false_example": "PROVEN",
@@ -176,7 +176,6 @@
     "TsLeanProofs.FieldPathProject.grantsWhole_of_starstar": "PROVEN",
     "TsLeanProofs.FieldPathProject.someM_pure": "PROVEN",
     "TsLeanProofs.FieldPathProject.star_ne_starstar": "PROVEN",
-    "TsLeanProofs.FieldPathShape.atIndex_last": "PROVEN",
     "TsLeanProofs.FieldPathShape.beq_dec": "PROVEN",
     "TsLeanProofs.FieldPathShape.compareFieldPaths_dstar_vs_leaf": "PROVEN",
     "TsLeanProofs.FieldPathShape.compareFieldPaths_of_shapes": "PROVEN",
@@ -193,6 +192,7 @@
     "TsLeanProofs.FieldPathShape.compareShapes_symm": "PROVEN",
     "TsLeanProofs.FieldPathShape.compareShapes_unfold": "PROVEN",
     "TsLeanProofs.FieldPathShape.everyIdxFromM_cb": "PROVEN",
+    "TsLeanProofs.FieldPathShape.getIndex_last": "PROVEN",
     "TsLeanProofs.FieldPathShape.isStrictPrefix_eq": "PROVEN",
     "TsLeanProofs.FieldPathShape.isStrictPrefix_not_both": "PROVEN",
     "TsLeanProofs.FieldPathShape.lt_asymm_of_ne": "PROVEN",

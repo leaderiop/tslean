@@ -393,6 +393,31 @@ def atIdx (s : JsString) (i : JsNum) : JsResult ε (Option JsString) :=
         pure (some (JsString.ofUnits #[s.units[k.toNat]!]))
       else pure none
 
+/-- `s[i]` with a negative integer is `undefined` (contrast `atIdx`). -/
+theorem get_neg (s : JsString) {k : Int} (h : k < 0) : get s (.int k) = none := by
+  have hb : ¬ (0 ≤ k ∧ k < Int.ofNat s.units.size) := fun hk => by omega
+  simp only [get, hb, ↓reduceIte]
+
+/-- `s[i]` with a non-integer (`NaN`, a fractional number, an infinity) is `undefined`. -/
+theorem get_nonInt (s : JsString) {i : JsNum}
+    (h : i = .nan ∨ i = .frac ∨ i = .posInf ∨ i = .negInf) : get s i = none := by
+  rcases h with rfl | rfl | rfl | rfl <;> simp [get]
+
+/-- `s[i]` at or past the length is `undefined`. -/
+theorem get_ge (s : JsString) {k : Int} (h : Int.ofNat s.units.size ≤ k) :
+    get s (.int k) = none := by
+  have hb : ¬ (0 ≤ k ∧ k < Int.ofNat s.units.size) := fun hk => by omega
+  simp only [get, hb, ↓reduceIte]
+
+/-- Where `s[i]` and `s.at(i)` coincide: a non-negative integer index. -/
+theorem get_eq_atIdx_nonneg (s : JsString) {k : Int} (h : 0 ≤ k) :
+    (atIdx s (.int k) : JsResult ε (Option JsString)) = pure (get s (.int k)) := by
+  have hn : ¬ k < 0 := Int.not_lt.mpr h
+  simp only [atIdx, get, toIntOrInf, hn, ↓reduceIte]
+  by_cases hb : 0 ≤ k ∧ k < Int.ofNat s.units.size
+  · simp only [hb.1, hb.2, and_self, ↓reduceIte]
+  · simp only [hb, ↓reduceIte]
+
 /-- `s.charAt(i)` (§4; ECMA-262 §22.1.3.3): the one-unit string at `i`, or
 the empty string when out of range (`nan` folds to index 0). -/
 def charAt (s : JsString) (i : JsNum) : JsResult ε JsString :=

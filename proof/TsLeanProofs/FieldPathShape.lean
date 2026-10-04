@@ -64,8 +64,7 @@ variable {ε : Type}
 `i`, against the other path `q`. -/
 private abbrev cb (q : List JsString) : JsString → JsNum → JsResult ε Bool :=
   fun (segment : JsString) (i : JsNum) => do
-    let idx ← TsLean.Array.atIndex q i
-    let idx_some ← idx.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    let idx_some ← (TsLean.Array.getIndex q i).getDM (TsLean.failModel TsLean.ModelError.unsupported)
     pure (segment == idx_some)
 
 theorem beq_dec (a b : JsString) : (a == b) = decide (a = b) := by
@@ -85,11 +84,10 @@ theorem everyIdxFromM_cb {q : List JsString} :
     simp only [List.length_cons] at hk
     have hlt : k < q.length := by omega
     have hd : q.drop k = q[k] :: q.drop (k + 1) := List.drop_eq_getElem_cons hlt
-    have hat : (TsLean.Array.atIndex q (JsNum.int (k : Int)) : JsResult ε (Option JsString))
-        = pure (some q[k]) := by
+    have hat : TsLean.Array.getIndex q (JsNum.int (k : Int)) = some q[k] := by
       have hk0 : (0 : Int) ≤ (k : Int) := Int.natCast_nonneg _
       have hkl : (k : Int) < (q.length : Int) := by exact_mod_cast hlt
-      simp [TsLean.Array.atIndex, Int.not_lt.2 hk0, hk0, hkl]
+      simp [TsLean.Array.getIndex, TsLean.Array.canonicalIndex?, hk0, hkl]
     have hcb : cb (ε := ε) q x (JsNum.int (k : Int)) = pure (x == q[k]) := by
       simp [cb, hat, Option.getDM]
     simp only [TsLean.Array.everyIdxFromM, hcb, pure_bind, hd, List.isPrefixOf_cons_cons]
@@ -325,7 +323,7 @@ theorem compareShapes_symm (a b : Record_SpecShape)
 theorem shapeOf_reach (spec : JsString) (s : Record_SpecShape)
     (h : shapeOf (ε := ε) spec = pure s) : s.reach = .int 1 ∨ s.reach = .posInf := by
   simp only [shapeOf, Spec.bind_eq_pure_iff] at h
-  obtain ⟨segs, -, k, -, o, -, t, -, h⟩ := h
+  obtain ⟨segs, -, k, -, t, -, h⟩ := h
   split at h
   · simp only [Spec.bind_eq_pure_iff] at h
     obtain ⟨_, -, _, -, h⟩ := h
@@ -355,14 +353,14 @@ theorem slice_dropLast {ε α : Type} (xs : List α) :
     List.drop_zero, e]
 
 /-- `xs[xs.length - 1]` of a non-empty split reads the last segment. -/
-theorem atIndex_last {ε : Type} (init : List JsString) (t : JsString) :
-    (TsLean.Array.atIndex (init ++ [t]) (JsNum.int ((init ++ [t]).length - 1 : Int))
-      : JsResult ε (Option JsString)) = pure (some t) := by
+theorem getIndex_last (init : List JsString) (t : JsString) :
+    TsLean.Array.getIndex (init ++ [t]) (JsNum.int ((init ++ [t]).length - 1 : Int))
+      = some t := by
   have h1 : ((init ++ [t]).length : Int) - 1 = (init.length : Int) := by simp
   have h0 : (0 : Int) ≤ (init.length : Int) := Int.natCast_nonneg _
   have h3 : (init.length : Int) < (init.length : Int) + 1 := by omega
   rw [h1]
-  simp [TsLean.Array.atIndex, Int.not_lt.2 h0, h0, h3]
+  simp [TsLean.Array.getIndex, TsLean.Array.canonicalIndex?, h0, h3]
 
 /-- Common prefix of the three `shapeOf` rows: for a split `init ++ [t]` whose
 length is a safe integer, `shapeOf` reaches the terminal `t` and dispatches on
@@ -382,7 +380,7 @@ theorem shapeOf_of_split (spec t : JsString) (init : List JsString)
     exact this
   unfold shapeOf
   rw [hp, pure_bind]
-  simp only [hsub, atIndex_last, pure_bind, Option.getDM_some, beq_dec]
+  simp only [hsub, getIndex_last, pure_bind, Option.getDM_some, beq_dec]
   by_cases h1 : t = JsString.ofUtf16 "*"
   · subst h1
     simp only [decide_true, ite_true, JsNum.neg_int, pure_bind, slice_dropLast,

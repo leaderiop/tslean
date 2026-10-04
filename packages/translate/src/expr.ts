@@ -214,10 +214,14 @@ function libRow(expr: Extract<TsirExpr, { readonly k: "libCall" }>): LibCallRow 
 export function isMonadic(expr: TsirExpr): boolean {
   switch (expr.k) {
     case "num":
-    case "index":
     case "call":
     case "extCall":
       return true
+    case "index":
+      // The read itself is pure (`getIndex` / `get`: an `Option`). It binds only through
+      // its operands, or through the narrowing of the option to the element type
+      // (`getDM`, which can fail) when the node's type is not itself optional.
+      return isMonadic(expr.arr) || isMonadic(expr.index) || !(isOptionType(expr.type) || isNilType(expr.type))
     case "libCall":
       return libRow(expr)?.monadic ?? true
     default:
@@ -1126,9 +1130,13 @@ function stringPart(term: string, type: TsirType, ctx: DeclarationScope, aliases
   }
 }
 
-/** `a[i]`: `atIndex` yields an option (out of range is `undefined`). With
- * `unwrap` the option is narrowed to the element type the front-end
- * assigned; without it the option is kept (`const x = a[i]; if (x ===
+/** `a[i]` / `s[i]` (T-BLT-13): the bracket read is a property lookup, so it is
+ * `TsLean.Array.getIndex` / `TsLean.JsString.get` (pure `Option`: a negative,
+ * fractional, `NaN`, infinite or out-of-range index is `undefined`), never the
+ * `.at()` models `atIndex` / `atIdx` (a negative index counts from the end there).
+ * The read is pure, so it binds nothing itself; the operands keep their own
+ * bindings. With `unwrap` the option is narrowed to the element type the
+ * front-end assigned; without it the option is kept (`const x = a[i]; if (x ===
  * undefined) …` compares the option itself). */
 export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx: DeclarationScope, unwrap: boolean): Emission {
   const arr = emitExpr(expr.arr, ctx)
@@ -1138,20 +1146,31 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
   // is an absent element, and the index is not evaluated (T-BLT-10).
   const chained = expr.arr.type.k === "option"
   const receiver = expr.arr.type.k === "option" ? expr.arr.type.some : expr.arr.type
-  const fn = receiver.k === "str" ? "TsLean.JsString.atIdx" : "TsLean.Array.atIndex"
-  const at = chained ? bindMonadic("idx", "", ctx) : bindMonadic("idx", `${fn} ${arg(arr.doc)} ${arg(idx.doc)}`, ctx)
-  const present = chained ? ctx.names.fresh("present") : ""
-  const read = chained
-    ? [
-        `${at.binding}match ${render(arr.doc)} with`,
-        `  | some ${present} => do`,
-        ...indentBlock([...idx.bindings, `${fn} ${present} ${arg(idx.doc)}`], 4),
-        "  | none => pure none",
-      ]
-    : [...idx.bindings, at.binding]
-  const bindings = [...arr.bindings, ...read]
-  if (!unwrap || isOptionType(expr.type) || isNilType(expr.type)) return { bindings, doc: ident(at.name) }
-  const some = bindMonadic("idx_some", `${at.name}.getDM (${NARROW_FAIL})`, ctx)
+  const fn = receiver.k === "str" ? "TsLean.JsString.get" : "TsLean.Array.getIndex"
+  let bindings: readonly string[]
+  let read: LeanDoc
+  if (!chained) {
+    bindings = [...arr.bindings, ...idx.bindings]
+    read = app(ident(fn), arr.doc, idx.doc)
+  } else if (idx.bindings.length === 0) {
+    const present = ctx.names.fresh("present")
+    bindings = arr.bindings
+    read = app(ident("Option.bind"), arr.doc, lambda([present], app(ident(fn), ident(present), idx.doc)))
+  } else {
+    // The index has bindings (it can fail): they run only on a present receiver.
+    const present = ctx.names.fresh("present")
+    const at = bindMonadic("idx", "", ctx)
+    bindings = [
+      ...arr.bindings,
+      `${at.binding}match ${render(arr.doc)} with`,
+      `  | some ${present} => do`,
+      ...indentBlock([...idx.bindings, `pure (${fn} ${present} ${arg(idx.doc)})`], 4),
+      "  | none => pure none",
+    ]
+    read = ident(at.name)
+  }
+  if (!unwrap || isOptionType(expr.type) || isNilType(expr.type)) return { bindings, doc: read }
+  const some = bindMonadic("idx_some", `${arg(read)}.getDM (${NARROW_FAIL})`, ctx)
   return { bindings: [...bindings, some.binding], doc: ident(some.name) }
 }
 
