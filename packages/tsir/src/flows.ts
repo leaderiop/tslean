@@ -191,6 +191,104 @@ export function childFields(table: RoleTable, kind?: string): ReadonlyArray<read
 }
 
 // ---------------------------------------------------------------------------
+// The container shapes (T-FLOW-12, D-02 Decision 2)
+// ---------------------------------------------------------------------------
+
+/** What a child (non-`data`) field holds. `bodyOrExpr` is the one field whose value decides (a lambda's body is
+ * a statement block or a single expression); `fieldShape` resolves it. */
+export type FieldShape = "expr" | "exprs" | "block" | "place" | "cases" | "exprFields" | "sources" | "items"
+type FieldShapeSpec = FieldShape | "bodyOrExpr"
+
+/** The non-`data` fields of one role entry `E`, each mapped to a shape. Derived from `typeof FIELD_ROLES`, so the
+ * shape table below has EXACTLY the child fields of the role table: a new container field (or a reclassified
+ * one) is a compile error here until it is given a shape, and a shape for a `data` field is an excess-property
+ * error. Neither traversal can default. */
+type ChildShapes<E> = { readonly [F in keyof E as E[F] extends "data" ? never : F]: FieldShapeSpec }
+type ShapeTable = {
+  readonly [T in RoleTable]: T extends "exprField" | "switchCase" ? ChildShapes<(typeof FIELD_ROLES)[T]> : { readonly [K in keyof (typeof FIELD_ROLES)[T]]: ChildShapes<(typeof FIELD_ROLES)[T][K]> }
+}
+
+/** The ONE place that says what each child field holds. `walk.ts` (the walker) and the enumeration below both
+ * dispatch through `fieldShape`; neither has a dispatch of its own. */
+export const FIELD_SHAPES = {
+  stmt: {
+    let: { init: "expr" },
+    assign: { target: "place", value: "expr" },
+    expr: { expr: "expr" },
+    if: { cond: "expr", then: "block", else: "block" },
+    switch: { scrutinee: "expr", cases: "cases", default: "block" },
+    forOf: { iterable: "expr", body: "block" },
+    loop: { init: "block", cond: "expr", update: "block", body: "block" },
+    break: {},
+    continue: {},
+    return: { value: "expr" },
+    throw: { value: "expr" },
+    try: { body: "block", handler: "block", finalizer: "block" },
+    genBlock: { body: "block" },
+  },
+  expr: {
+    lit: {},
+    libConst: {},
+    var: {},
+    field: { obj: "expr" },
+    index: { arr: "expr", index: "expr" },
+    call: { args: "exprs" },
+    libCall: { receiver: "expr", args: "exprs" },
+    extCall: { receiver: "expr", args: "exprs" },
+    num: { args: "exprs" },
+    strConcat: { parts: "exprs" },
+    eq: { l: "expr", r: "expr" },
+    logic: { l: "expr", r: "expr" },
+    not: { arg: "expr" },
+    cond: { test: "expr", then: "expr", else: "expr" },
+    object: { fields: "exprFields" },
+    spreadUpdate: { base: "expr", fields: "exprFields" },
+    spreadMerge: { sources: "sources" },
+    array: { items: "items" },
+    lambda: { body: "bodyOrExpr" },
+    typeTest: { arg: "expr" },
+    assumeCast: { arg: "expr" },
+    yieldStar: { arg: "expr" },
+  },
+  place: {
+    local: {},
+    field: { base: "place" },
+    index: { base: "place", index: "expr" },
+  },
+  source: {
+    props: { fields: "exprFields" },
+    spread: { value: "expr" },
+    when: { test: "expr", then: "sources", else: "sources" },
+  },
+  item: {
+    item: { value: "expr" },
+    spread: { value: "expr" },
+  },
+  exprField: { value: "expr" },
+  switchCase: { body: "block" },
+} as const satisfies ShapeTable
+
+/** What `field` of a node of `table` (and `kind`; `undefined` for the untagged `exprField` / `switchCase`
+ * records) holds. A table, kind or field the shape table does not know THROWS: no caller ever defaults a shape.
+ * A value that disagrees with the shape (a list where one expression is declared, a single node where a list is)
+ * throws too. */
+export function fieldShape(table: RoleTable, kind: string | undefined, field: string, value: unknown): FieldShape {
+  if (!Object.hasOwn(FIELD_SHAPES, table)) return internal(`unknown role table ${String(table)}`)
+  const entries = FIELD_SHAPES[table] as Readonly<Record<string, unknown>>
+  const entry = kind === undefined ? entries : entries[kind]
+  const spec =
+    typeof entry === "object" && entry !== null && Object.hasOwn(entry, field)
+      ? (entry as Readonly<Record<string, FieldShapeSpec | undefined>>)[field]
+      : undefined
+  if (spec === undefined || (kind === undefined) !== (table === "exprField" || table === "switchCase"))
+    return internal(`no container shape for ${table}${kind === undefined ? "" : `.${kind}`}.${field}`)
+  const shape: FieldShape = spec === "bodyOrExpr" ? (Array.isArray(value) ? "block" : "expr") : spec
+  const list = shape === "exprs" || shape === "block" || shape === "cases" || shape === "exprFields" || shape === "sources" || shape === "items"
+  if (list !== Array.isArray(value)) return internal(`${table}${kind === undefined ? "" : `.${kind}`}.${field} is declared "${shape}" but holds ${Array.isArray(value) ? "a list" : "a single node"}`)
+  return shape
+}
+
+// ---------------------------------------------------------------------------
 // The enumeration (T-FLOW-03, D-02 Decisions 3 and 4)
 // ---------------------------------------------------------------------------
 
@@ -271,43 +369,6 @@ function typeKey(type: unknown, ignoreReadonly: boolean): string {
 }
 
 type Entry = Readonly<Record<string, unknown>>
-type Shape = "expr" | "exprs" | "block" | "place" | "cases" | "exprFields" | "sources" | "items"
-
-const STMT_BLOCK_FIELDS: ReadonlySet<string> = new Set(["then", "else", "default", "body", "init", "update", "handler", "finalizer"])
-const STMT_EXPR_FIELDS: ReadonlySet<string> = new Set(["init", "cond", "value", "expr", "scrutinee", "iterable"])
-const EXPR_EXPR_FIELDS: ReadonlySet<string> = new Set(["obj", "arr", "index", "args", "receiver", "parts", "l", "r", "arg", "test", "then", "else", "base"])
-
-/** What a child field holds. A field this function does not know THROWS (never defaults to "expr"): a new
- * container field must be placed here, and the per-field sweep in `flows.test.ts` fails until it is. */
-function containerShapeOf(table: RoleTable, field: string, value: unknown): Shape {
-  const unknown = (): never => internal(`flow enumeration does not know the container shape of ${table}.${field}`)
-  const array = Array.isArray(value)
-  switch (table) {
-    case "stmt":
-      if (field === "target") return "place"
-      if (field === "cases") return "cases"
-      return array ? (STMT_BLOCK_FIELDS.has(field) ? "block" : unknown()) : STMT_EXPR_FIELDS.has(field) ? "expr" : unknown()
-    case "expr":
-      if (field === "fields") return "exprFields"
-      if (field === "sources") return "sources"
-      if (field === "items") return "items"
-      if (field === "body") return array ? "block" : "expr"
-      return EXPR_EXPR_FIELDS.has(field) ? (array ? "exprs" : "expr") : unknown()
-    case "place":
-      return field === "base" ? "place" : field === "index" ? "expr" : unknown()
-    case "source":
-      if (field === "fields") return "exprFields"
-      if (field === "then" || field === "else") return "sources"
-      return field === "value" || field === "test" ? "expr" : unknown()
-    case "item":
-    case "exprField":
-      return field === "value" ? "expr" : unknown()
-    case "switchCase":
-      return field === "body" ? "block" : unknown()
-    default:
-      return internal(`unknown role table ${String(table)}`)
-  }
-}
 
 interface Context {
   readonly result: TsirType | undefined
@@ -403,7 +464,7 @@ class Enumeration {
       const rules = flowRules(role)
       const pend = (index: number | undefined): readonly Pending[] =>
         this.emitting ? rules.flatMap((rule) => this.pending(rule, table, kind, field, entry, ctx, owner, index, facts)) : []
-      switch (containerShapeOf(table, field, value)) {
+      switch (fieldShape(table, kind, field, value)) {
         case "expr":
           this.value(value as TsirExpr, at, ctx, pend(undefined))
           break

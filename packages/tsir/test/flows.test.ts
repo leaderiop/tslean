@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 
-import { FIELD_ROLES, NO_LIBRARY_FACTS, constantFlows, decodeTsirModule, flowRules, functionFlows, programFlows, typeTable } from "../src/index.ts"
+import { FIELD_ROLES, FIELD_SHAPES, NO_LIBRARY_FACTS, constantFlows, decodeTsirModule, exprParts, fieldShape, flowRules, functionFlows, programFlows, stmtParts, typeTable } from "../src/index.ts"
 import type { DeclFlows, FlowRule, FlowSite, LibraryFlowFacts, ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirProgram, TsirStmt, TsirType, TsirTypeDecl } from "../src/index.ts"
 import { BOOL, BOOM, NUM, blockHosts, fieldPositions, lit, local, meta, roleFieldPaths, span } from "./support/positions.ts"
 
@@ -717,5 +717,70 @@ describe("real TSIR", () => {
       for (const site of flows.sites) if (!site.checkOnly) expect(flows.targetOf(site.value), `${id} ${site.path}`).toBeDefined()
       for (const o of flows.opaque) expect(flows.sites.some((s) => s.path === o.path), `${id} ${o.path}`).toBe(false)
     }
+  })
+})
+
+describe("the one container-shape table (T-FLOW-12)", () => {
+  type Table = Readonly<Record<string, unknown>>
+  /** Every (table, kind, field) of the role table that is not `data`. */
+  const childPaths = (): Array<readonly [table: string, kind: string | undefined, field: string]> => {
+    const out: Array<readonly [string, string | undefined, string]> = []
+    for (const [table, entries] of Object.entries(FIELD_ROLES as unknown as Table)) {
+      const untagged = table === "exprField" || table === "switchCase"
+      for (const [kind, fields] of untagged ? [[undefined, entries] as const] : Object.entries(entries as Table))
+        for (const [field, role] of Object.entries(fields as Table)) if (role !== "data") out.push([table, kind, field])
+    }
+    return out
+  }
+  const shapesOf = (table: string, kind: string | undefined): Table => (kind === undefined ? (FIELD_SHAPES as unknown as Table)[table] : ((FIELD_SHAPES as unknown as Table)[table] as Table)[kind]) as Table
+  const sample = (spec: unknown): unknown => (spec === "expr" || spec === "place" ? probe : spec === "bodyOrExpr" ? probe : [])
+
+  it("every non-data field of FIELD_ROLES has exactly one shape, and no shape names a data field", () => {
+    const fromRoles = childPaths().map(([t, k, f]) => `${t}.${k ?? "-"}.${f}`).sort()
+    const fromShapes: string[] = []
+    for (const [table, entries] of Object.entries(FIELD_SHAPES as unknown as Table)) {
+      const untagged = table === "exprField" || table === "switchCase"
+      for (const [kind, fields] of untagged ? [[undefined, entries] as const] : Object.entries(entries as Table))
+        for (const field of Object.keys(fields as Table)) fromShapes.push(`${table}.${kind ?? "-"}.${field}`)
+    }
+    expect(fromShapes.sort()).toEqual(fromRoles)
+    expect(fromRoles.length).toBeGreaterThan(60)
+  })
+
+  it("fieldShape answers every non-data field, and rejects a value that disagrees with it", () => {
+    for (const [table, kind, field] of childPaths()) {
+      const spec = shapesOf(table, kind)[field]
+      const value = sample(spec)
+      const shape = fieldShape(table as never, kind, field, value)
+      expect(shape, `${table}.${kind}.${field}`).toBe(spec === "bodyOrExpr" ? "expr" : spec)
+      // The opposite container (a list where one node is declared, a node where a list is) is refused (a lambda body is either).
+      if (spec !== "bodyOrExpr") expect(() => fieldShape(table as never, kind, field, Array.isArray(value) ? probe : []), `${table}.${kind}.${field} wrong value`).toThrow(/ts-lean internal error/)
+    }
+    expect(fieldShape("expr", "lambda", "body", [])).toBe("block")
+  })
+
+  it("fieldShape throws on an unknown table, kind or field, and on a data field", () => {
+    expect(() => fieldShape("nope" as never, "x", "y", probe)).toThrow(/unknown role table/)
+    expect(() => fieldShape("expr", "nope", "arg", probe)).toThrow(/no container shape/)
+    expect(() => fieldShape("expr", "not", "nope", probe)).toThrow(/no container shape/)
+    expect(() => fieldShape("expr", "not", "type", probe)).toThrow(/no container shape/)
+    expect(() => fieldShape("expr", "toString", "arg", probe)).toThrow(/no container shape/)
+    expect(() => fieldShape("expr", undefined, "arg", probe)).toThrow(/no container shape/)
+    expect(() => fieldShape("exprField", "x", "value", probe)).toThrow(/no container shape/)
+  })
+
+  it("a child field added to the role table without a shape throws in BOTH traversals, never defaults", () => {
+    const roles = FIELD_ROLES.expr.not as unknown as Record<string, unknown>
+    const notExpr: TsirExpr = { k: "not", arg: probe, ...meta }
+    const target: TsirExpr = { ...notExpr, ...({ extra: [probe] } as object) } as TsirExpr
+    roles.extra = "operand"
+    try {
+      expect(() => exprParts(target)).toThrow(/no container shape for expr\.not\.extra/)
+      expect(() => stmtParts({ k: "expr", expr: target })).not.toThrow() // the statement itself is unaffected: its child is not descended here
+      expect(() => flowsOf(fn({ body: [ret(target)] }))).toThrow(/no container shape for expr\.not\.extra/)
+    } finally {
+      delete roles.extra
+    }
+    expect(exprParts(notExpr)).toEqual([probe])
   })
 })

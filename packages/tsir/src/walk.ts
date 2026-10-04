@@ -1,4 +1,4 @@
-import { childFields, FIELD_ROLES } from "./flows.ts"
+import { childFields, FIELD_ROLES, fieldShape, type RoleTable } from "./flows.ts"
 import type { ArrayItem, ExprField, ObjectSource, Place, SwitchCase, TsirExpr, TsirStmt } from "./schema.ts"
 
 /** Total traversal of a TSIR body (T-P0-33, T-P0-38).
@@ -22,7 +22,10 @@ import type { ArrayItem, ExprField, ObjectSource, Place, SwitchCase, TsirExpr, T
  * (every non-`data` field, in the table's literal key order), so the walk and
  * the flow typing cannot disagree about which fields hold expressions. What
  * stays here is the runtime guard: `assertNever` refuses a kind the table does
- * not know (a foreign TSIR). `packages/tsir/test/walk.test.ts` pins the
+ * not know (a foreign TSIR). What each child field HOLDS (an expression, a list,
+ * a block, a place, ...) is `FIELD_SHAPES` in `flows.ts`, also derived from the
+ * role table at compile time and shared with the flow enumeration (T-FLOW-12):
+ * there is no dispatch and no default here. `packages/tsir/test/walk.test.ts` pins the
  * traversal order and `flows-roles.test.ts` the totality of the table.
  *
  * Order is JS evaluation order where it matters to nothing but readability:
@@ -45,71 +48,39 @@ function assertNever(value: never): never {
 
 type Fields = Readonly<Record<string, unknown>>
 
-/** Which record a container field holds. Everything else a child field holds is
- * a single expression, an array of expressions, or (stmt table, lambda body) a
- * statement block. */
-type Shape = "block" | "exprs" | "place" | "exprField" | "source" | "item" | "switchCase"
+type RoleTables = RoleTable
 
-type RoleTables = "stmt" | "expr" | "place" | "source" | "item" | "exprField" | "switchCase"
-
-function containerOf(table: RoleTables, field: string, value: unknown): Shape {
-  switch (table) {
-    case "stmt":
-      return field === "target" ? "place" : field === "cases" ? "switchCase" : Array.isArray(value) ? "block" : "exprs"
-    case "place":
-      return field === "base" ? "place" : "exprs"
-    case "source":
-      return field === "fields" ? "exprField" : field === "then" || field === "else" ? "source" : "exprs"
-    case "switchCase":
-      return "block"
-    case "item":
-    case "exprField":
-      return "exprs"
-    case "expr":
-      switch (field) {
-        case "fields":
-          return "exprField"
-        case "sources":
-          return "source"
-        case "items":
-          return "item"
-        case "body":
-          return Array.isArray(value) ? "block" : "exprs"
-        default:
-          return "exprs"
-      }
-    default:
-      return assertNever(table)
-  }
-}
-
-function pushField(table: RoleTables, field: string, value: unknown, out: TsirPart[]): void {
+function pushField(table: RoleTables, kind: string | undefined, field: string, value: unknown, out: TsirPart[]): void {
   if (value === null || value === undefined) return
-  switch (containerOf(table, field, value)) {
+  // The ONE shape dispatch lives in `flows.ts` (`fieldShape`): it throws on a field it does not know.
+  const shape = fieldShape(table, kind, field, value)
+  switch (shape) {
     case "block":
       out.push(value as readonly TsirStmt[])
       return
     case "exprs":
-      if (Array.isArray(value)) out.push(...(value as readonly TsirExpr[]))
-      else out.push(value as TsirExpr)
+      out.push(...(value as readonly TsirExpr[]))
+      return
+    case "expr":
+      out.push(value as TsirExpr)
       return
     case "place":
       collect("place", value as Place, out, (value as Place).k)
       return
-    case "exprField":
+    case "exprFields":
       for (const f of value as readonly ExprField[]) collect("exprField", f, out)
       return
-    case "source":
+    case "sources":
       for (const src of value as readonly ObjectSource[]) collect("source", src, out, src.k)
       return
-    case "item":
+    case "items":
       for (const item of value as readonly ArrayItem[]) collect("item", item, out, item.k)
       return
-    case "switchCase":
+    case "cases":
       for (const c of value as readonly SwitchCase[]) collect("switchCase", c, out)
       return
     default:
-      assertNever(table as never)
+      assertNever(shape)
   }
 }
 
@@ -117,7 +88,7 @@ function pushField(table: RoleTables, field: string, value: unknown, out: TsirPa
  * non-`data` field of its role entry, in the entry's literal key order. */
 function collect(table: RoleTables, entry: object, out: TsirPart[], kind?: string): void {
   if (kind !== undefined && !Object.hasOwn(FIELD_ROLES[table], kind)) return assertNever(entry as never)
-  for (const [field] of childFields(table, kind)) pushField(table, field, (entry as Fields)[field], out)
+  for (const [field] of childFields(table, kind)) pushField(table, kind, field, (entry as Fields)[field], out)
 }
 
 /** Expressions inside a place (`a[i].f = v`: `i`), base first. */

@@ -3,7 +3,7 @@ id: T-FLOW-12
 title: "One container-shape table, read by both the walker and the flow enumeration"
 phase: FLOW
 lane: front
-status: claimed
+status: in-progress
 owner: claude-impl-flow12
 claimed_at: 2026-10-04T08:32Z
 size: S
