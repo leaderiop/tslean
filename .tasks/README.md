@@ -39,17 +39,18 @@
 
 ## Working a task
 
-The claim, worktree, review and merge steps are exactly `.plan/PROTOCOL.md` §3–§9. Substitute the task path, and regenerate `.tasks/TRACKER.md` where the protocol regenerates `.plan/TRACKER.md`:
+The claim, worktree, review and merge steps are exactly `.plan/PROTOCOL.md` §3–§9 (lock and holder rules: §11 rules 8–9; review order and the single full run: §9; machine limits: §14). Substitute the task path, and regenerate `.tasks/TRACKER.md` where the protocol regenerates `.plan/TRACKER.md`:
 
 ```sh
-until mkdir .git/tsl-main.lock 2>/dev/null; do sleep 2; done
+until mkdir .git/tsl-main.lock 2>/dev/null; do sleep 2; done   # from the PRIMARY checkout, never from a worktree
+echo "<your-id> claim $(date +%s)" > .git/tsl-main.lock/owner   # record the holder
 git switch main
-grep -q '^status: todo$' .tasks/epics/<EPIC>/tasks/<id>-*.md || { rmdir .git/tsl-main.lock; exit 1; }
+grep -q '^status: todo$' .tasks/epics/<EPIC>/tasks/<id>-*.md || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; exit 1; }
 # edit ONLY the task file (status: claimed, owner, claimed_at, ccr if spec/ changes)
 # if the task has `fulfils: [T-…]`, set that .plan task to claimed with the SAME owner in the same commit
 node .tasks/tracker.mjs --write          # after T-TRK-01: node scripts/check-plan.mjs --write
 git commit -m "plan(claim): <id> <title> [<your-id>]" -- <task-file> [<fulfilled .plan task file> .plan/TRACKER.md] .tasks/TRACKER.md
-rmdir .git/tsl-main.lock
+rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock   # release only a lock you created; never remove another agent's
 git worktree add ../tsl-<id> -b tsl/<id>-<slug> main
 ```
 

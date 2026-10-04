@@ -87,13 +87,14 @@ Git on `main` is the lock. In the **primary checkout** (not a worktree):
 
 ```sh
 until mkdir .git/tsl-main.lock 2>/dev/null; do sleep 2; done   # atomic mutex for ANY mutation of main
+echo "<agent> claim $(date +%s)" > .git/tsl-main.lock/owner      # record the holder (§11 rule 8)
 git switch main
-grep -q '^status: todo$' <task-file> || { rmdir .git/tsl-main.lock; echo "not claimable"; exit 1; }
+grep -q '^status: todo$' <task-file> || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "not claimable"; exit 1; }
 # edit ONLY <task-file>: status: claimed, owner, claimed_at, and ccr: <next free CCR-EL-NNN> if it will touch spec/
 node scripts/check-plan.mjs --write      # regenerates TRACKER (by hand until T-M0-12 lands)
 git commit -m "plan(claim): <task-id> <title> [<your-id>]" -- <task-file> .plan/TRACKER.md
 git show HEAD~1:<task-file> | grep -q '^status: todo$' || echo "RACE: revert your claim and re-pick"
-rmdir .git/tsl-main.lock
+rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock   # release only a lock you created
 ```
 
 - Commit **explicit paths only** (`git commit -- <paths>`). Never `git add .plan/`, which would stage another agent's half-made edits (review B2).
@@ -125,7 +126,8 @@ rmdir .git/tsl-main.lock
 A task may move to `review` only when **all** of the following are true, **and** the handoff entry records the command and the result for each:
 
 - [ ] every **Acceptance criteria** checkbox in the task file is ticked, and each has a command/result line in the handoff entry;
-- [ ] `pnpm check` exits 0 on the branch (the full repo gate: legacy and new);
+- [ ] the cheap gate set is green on the branch and the handoff cites each command and result: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node .tasks/tracker.mjs`, `node scripts/check-plan.mjs`, the `--check` form of every generator whose output the task can change, and the vitest files the diff affects. The implementer is **not required** to run the full `pnpm check`; if the diff touches `scripts/**`, `vitest.config.*`, `package.json`, `pnpm-lock.yaml`, `lakefile.toml`, `lean-toolchain` or `packages/tsir/src/schema.ts`, the full run is required;
+- [ ] the **reviewer's full run** (§9) is green on the final rebased tree. "Green" today means: the only failing tests are the 3 known `evaluate-decision.differential` tests, and every `scripts/check-steps/*.mjs` module from 49 up passes when run individually (the full gate aborts before reaching them while the baseline failure exists). The handoff states `baseline-only: yes|no`;
 - [ ] `node scripts/check-plan.mjs` exits 0 (once T-M0-12 has landed);
 - [ ] if any file under `spec/` changed: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0, and a **CCR-EL row** was added (§8);
 - [ ] new user-visible behaviour has a test that fails if it regresses (repo DoD: "done when a test would fail if the behaviour regressed");
@@ -149,14 +151,17 @@ A task may move to `review` only when **all** of the following are true, **and**
 ## 9. Review and merge
 
 1. The implementer sets `status: review` and pushes nothing. The branch stays local; the reviewer uses the same machine or clone.
-2. A **different** agent reviews:
-   - re-runs **every** acceptance command from a clean checkout of the branch;
-   - reads the diff against *Deliverables*, *Out of scope* and *Pitfalls*;
-   - checks §7.
+2. A **different** agent reviews, in this order, so a bounce never wastes a full check:
+   1. reads the diff against *Deliverables*, *Out of scope* and *Pitfalls*, and checks §7;
+   2. re-runs **every** acceptance command from a clean checkout of the branch (never trusts the implementer's log);
+   3. runs independent probes: mutation of the implementation and of its new tests (record mutations run and survivors), throwaway probes at the task's public interface, and for generators a comparison against a clean `main` worktree;
+   4. runs the cheap gate set from §7 as a gate. A failure here is a bounce;
+   5. only when the outcome will be *approve*: rebases onto `main` and runs the full gate **once** on that tree. After a change request, the next review repeats steps 1 to 4 for the new diff, runs the finding-specific tests and mutations, and runs the full gate once on the final tree.
 3. Outcome, written as a handoff entry by the reviewer:
-   - **Approved:** rebase onto `main`, re-run `pnpm check`, merge with `git merge --ff-only` (or squash if the history is noisy; message `T-P0-04: <summary> (CCR-EL-NNN)`), set `status: done`, regenerate TRACKER, remove the worktree.
+   - **Approved:** merge with `git merge --ff-only` immediately after the full run in step 5 (or squash if the history is noisy; message `T-P0-04: <summary> (CCR-EL-NNN)`), set `status: done`, regenerate TRACKER, remove the worktree. If `main` moved between that run and the merge, the reviewer re-runs only what the new commits can affect (the generators' `--check`, typecheck, and the vitest files in the packages those commits touched) and states that in the handoff, or re-runs the full gate if the new commits touch the same package as the task.
    - **Changes requested:** set `status: in-progress`, list the findings as a checklist in the handoff log.
 4. `main` must stay green. If a merge breaks `pnpm check`, the merger reverts immediately and reopens the task.
+5. **Interim rule (until a sentinel exists):** one session runs a full check on `main` HEAD after every third merge, by hand, and reports or reverts a culprit per step 4. This is the guard for a defect that needs two merges to show.
 
 ## 10. Blocked, human gates, and escalation
 
@@ -173,6 +178,9 @@ A task may move to `review` only when **all** of the following are true, **and**
 5. No network-dependent tests; no timestamps or randomness in committed outputs (seeded randomness only, with the seed recorded).
 6. Never `git push`, `git reset --hard`, `git clean -fd`, `git branch -D` or force-push without explicit human instruction.
 7. Keep secrets out of the repo, logs and handoff entries.
+8. Never remove, edit or `rmdir` `.git/tsl-main.lock` by hand (release only a lock you created, with the snippet in §5), and never take it from inside a worktree (inside a worktree `.git` is a file; take it from the primary checkout). Hold it for the claim commit and for the final merge only, never while a check is running. Write the holder into it right after `mkdir`: `echo "<agent> <operation> $(date +%s)" > .git/tsl-main.lock/owner`. A lock older than 10 minutes whose holder has no live process is reported to the human owner, not removed.
+9. Never edit a file in the primary checkout except the claim commit. All task-file, handoff and status edits happen in the task's worktree.
+10. Never approve with an unexplained failing test. A failure outside the known baseline is re-run alone once; if it passes alone, say so in the handoff with the machine load average.
 
 ## 12. Handoff log format
 
@@ -181,7 +189,9 @@ Append at the bottom of the task file ([template](templates/HANDOFF-ENTRY.md)):
 ```markdown
 ### 2026-10-02T14:10Z · agent-7 · in-progress → review
 - Did: origin resolver + 9 tests; registry keys `pkg:effect/Effect#gen`.
-- Acceptance: `pnpm vitest run packages/front/test/origin.test.ts` → 9 passed; `pnpm check` → exit 0.
+- Acceptance:
+  - `pnpm vitest run packages/front/test/origin.test.ts` → exit 0, 9 passed
+  - `node scripts/check-plan.mjs` → exit 0
 - Evidence: .reports/tsl/origin-probe.json
 - Open: none. / Next: T-P0-05 can use `resolveOrigin()`.
 ```
@@ -189,3 +199,11 @@ Append at the bottom of the task file ([template](templates/HANDOFF-ENTRY.md)):
 ## 13. Phase exits
 
 Each phase ends with an **exit task** (`T-<phase>-EXIT`, the last id in the phase). It measures the phase's KPI gates ([KPI-GATES.md](KPI-GATES.md)), writes `reports/<phase>-exit.md` from the [template](templates/PHASE-EXIT-REPORT.md), flips the ADRs listed for that phase from **Proposed** to **Accepted**, and adds the CCR row. A **hard** row can be waived only by the human owner, with the reason recorded in the exit report and in DECISIONS-NEEDED's resolution log. A phase is **closed** only when its exit task is `done`. Work in the next phase may start earlier, as long as each task's own `depends_on` are done.
+
+## 14. Machine resources (binding)
+
+- At most **5** agents work tasks at the same time (implementing or reviewing). The orchestrator starts no sixth. Basis: a simulation of the remaining task graph shows more than 4 in flight does not shorten the programme (35.3 agent-days at 4 or more, 37.3 at 3, 55.0 at 2), while 9 agents produced the load of about 40 that caused the timeouts, the disk-full incident and the lock waits.
+- Run only one heavy command at a time in a worktree. During development run the affected tests; run the full gate only where §7 and §9 require it.
+- `export TMPDIR=$PWD/.tmp` in worktree shells, and remove the worktree after landing.
+- Before a long run check `df -h /System/Volumes/Data`; stop and report below 5 GiB free.
+- A new worktree may clone a warm `.lake` with `cp -Rc <primary>/.lake ./.lake` (APFS clone, about 0.25 s) instead of a cold Lake build (about 69 s wall, 300 CPU-seconds). Do not enable Lake's artifact cache.
