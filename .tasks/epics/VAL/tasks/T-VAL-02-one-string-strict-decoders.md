@@ -3,9 +3,9 @@ id: T-VAL-02
 title: "One in-memory string, strict decoders and the wire laws, in TS and Lean"
 phase: VAL
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-val02
+claimed_at: 2026-10-04T01:46Z
 size: M
 priority: critical-path
 depends_on: [T-VAL-01, T-SRC-01, T-P4-07, T-PS-17]
@@ -35,7 +35,7 @@ touches:
 kpis: [TSL-S3]
 adrs: [ADR-EL-014, ADR-EL-009]
 evidence: []
-ccr: null
+ccr: CCR-EL-186
 decision: [D-04, D-10]
 findings: [C04.4, C04.6]
 fulfils: []
