@@ -3,9 +3,9 @@ id: T-PIPE-02
 title: "The Lean audit returns data: auditLibrary, readLakefile and introspect in the toolchain module; check-lean-axioms.mjs is a shell"
 phase: PIPE
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-pipe02
+claimed_at: 2026-10-04T02:47Z
 size: L
 priority: normal
 depends_on: [T-PIPE-01]
@@ -22,7 +22,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-187
 decision: [D-07, D-10, D-12]
 findings: [C07.3, C07.4, C08.2]
 fulfils: []
