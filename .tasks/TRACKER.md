@@ -7,7 +7,7 @@
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
-| [BUG](epics/BUG/README.md) | 1 | 2 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 67 % |
+| [BUG](epics/BUG/README.md) | 1 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 7 | 78 % |
 | [FLOW](epics/FLOW/README.md) | 12 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 12 | 0 % |
 | [REF](epics/REF/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
 | [BLT](epics/BLT/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 10 | 20 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 8 | 0 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 % |
 | [SRC](epics/SRC/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 5 | 19 % |
-| **all** | 68 | 4 | 0 | 0 | 0 | 0 | 7 | 0 | 79 | 7 % |
+| **all** | 68 | 3 | 0 | 0 | 0 | 0 | 8 | 0 | 79 | 7 % |
 
-Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 129 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 128.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -30,6 +30,7 @@ Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 129 agent-days (S = ½, M 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
+| [T-FLOW-01](epics/FLOW/tasks/T-FLOW-01-walker-into-tsir.md) | Move the total TSIR walker and the position tables into @ts-lean/tsir |  | S | front | — |
 
 ## 3. External waits
 
@@ -89,7 +90,7 @@ _None._
 | C03.9 | **Soundness (R-Exact, ADR-EL-012).** `Object.hasOwn(p, "x")` and `Reflect.has(p, "x")` on… | T-BUG-05 (`done`), T-BLT-05 (`todo`) | open |
 | C03.10 | **Soundness (realm assumptions, spec 007 §10).** TSL-E310 is never enforced. `reflectedOp… | T-BUG-05 (`done`), T-BLT-05 (`todo`) | open |
 | C03.11 | `new Set(s)` with a set argument and `new Set("ab")` with a string argument extract and e… | T-BLT-08 (`todo`) | open |
-| C03.12 | **Soundness (ASSUMED register).** `module.externals` leaves out opaque `extCall`s whose i… | T-BUG-06 (`claimed`) | open |
+| C03.12 | **Soundness (ASSUMED register).** `module.externals` leaves out opaque `extCall`s whose i… | T-BUG-06 (`done`) | closed |
 | C04.1 | Because of B3, three consumers each patch around the codec: DRT's `unambiguousJson`, `ana… | T-BUG-03 (`done`), T-VAL-01 (`done`) | closed |
 | C04.2 | "Is type T encodable, and how?" has three owners that disagree: the oracle's `codec()`; `… | T-VAL-03 (`todo`), T-VAL-04 (`todo`), T-VAL-05 (`todo`), T-VAL-06 (`todo`) | open |
 | C04.3 | Alias resolution is implemented five times (`compare.resolveType`, `reify.recordOf`, `enc… | T-VAL-04 (`todo`), T-SRC-01 (`done`) | open |
@@ -148,7 +149,7 @@ _None._
 > wave(t) = 0 without `.tasks` dependencies, else 1 + the highest wave among them. `.plan` dependencies appear under External waits.
 
 - **W0** — T-TRK-01, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04, T-BUG-05 ✓, T-PIPE-01, T-SRC-01 ✓
-- **W1** — T-BUG-03 ✓, T-BUG-06, T-REF-01, T-BLT-01 ✓, T-PIPE-02
+- **W1** — T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01, T-BLT-01 ✓, T-PIPE-02
 - **W2** — T-BUG-EXIT, T-FLOW-01, T-REF-EXIT, T-VAL-01 ✓, T-PIPE-03, T-CLAIM-01
 - **W3** — T-FLOW-02, T-BLT-04, T-VAL-02, T-CHK-01, T-SRC-02
 - **W4** — T-FLOW-03, T-VAL-03, T-CHK-02, T-SRC-03
@@ -191,7 +192,7 @@ T-VAL-02 → T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → 
 | [T-BUG-03](epics/BUG/tasks/T-BUG-03-canonical-sentinel-strings.md) | Canonical tsl-value/0: strings spelled NaN, +Inf or -Inf encode as {utf16} in TS and Lean and round-trip | `done` | claude-impl-bug03 | S | soundness | W1 | T-BUG-02 | D-01, D-04, D-10 | B3, C04.1 | T-P4-12 |
 | [T-BUG-04](epics/BUG/tasks/T-BUG-04-id-keyed-use-closure.md) | Callee and use closures keyed by declaration id: a local lambda named like a module declaration no longer changes its caller's error type or refusal | `claimed` | claude-impl-bug04 | S | soundness | W0 | T-P2-55 | D-01, D-05, D-10 | B4 | — |
 | [T-BUG-05](epics/BUG/tasks/T-BUG-05-reflective-reads-and-realm-refusals.md) | Reflective reads on non-exact values are refused (TSL-E305) and realm operations and accessor/valueOf data types fire TSL-E310, keyed by origin | `done` | claude-impl-bug05 | M | soundness | W0 | — | D-01, D-03, D-10, D-11 | C03.9, C03.10 | T-P3-12 |
-| [T-BUG-06](epics/BUG/tasks/T-BUG-06-externals-register-complete.md) | The externals register lists every opaque call the lowering emits | `claimed` | claude-impl-bug06 | S | soundness | W1 | T-BUG-05, T-P2-56 | D-01, D-03, D-10, D-11 | C03.12 | — |
+| [T-BUG-06](epics/BUG/tasks/T-BUG-06-externals-register-complete.md) | The externals register lists every opaque call the lowering emits | `done` | claude-impl-bug06 | S | soundness | W1 | T-BUG-05, T-P2-56 | D-01, D-03, D-10, D-11 | C03.12 | — |
 | [T-BUG-EXIT](epics/BUG/tasks/T-BUG-EXIT-bug-exit.md) | Close BUG: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W2 | T-BUG-01, T-BUG-02, T-BUG-03, T-BUG-04, T-BUG-05, T-BUG-06 | D-01, D-10 | — | — |
 
 ### [FLOW — One home for flow positions](epics/FLOW/README.md)
@@ -329,9 +330,9 @@ _None._
 
 | Artifact | Generator | Gate | Open tasks listing it |
 |---|---|---|---|
-| `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 | T-BUG-06, T-FLOW-04, T-FLOW-11, T-BLT-03, T-BLT-05, T-BLT-06, T-CHK-06, T-SRC-04 |
+| `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 | T-FLOW-04, T-FLOW-11, T-BLT-03, T-BLT-05, T-BLT-06, T-CHK-06, T-SRC-04 |
 | `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-FLOW-05, T-FLOW-06, T-BLT-08, T-VAL-05, T-CHK-06, T-SRC-04 |
 | `lean/TsLeanCorpus.lean` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | — |
-| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-BUG-06, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-11, T-BLT-03, T-BLT-05, T-BLT-06, T-BLT-08, T-VAL-05, T-CLAIM-02, T-CHK-06, T-SRC-04 |
+| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-11, T-BLT-03, T-BLT-05, T-BLT-06, T-BLT-08, T-VAL-05, T-CLAIM-02, T-CHK-06, T-SRC-04 |
 | `.plan/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 | T-TRK-01 |
 | `.tasks/TRACKER.md` | `node .tasks/tracker.mjs --write` | node .tasks/tracker.mjs | T-TRK-01 |

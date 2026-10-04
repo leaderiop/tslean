@@ -3,7 +3,7 @@ id: T-BUG-06
 title: "The externals register lists every opaque call the lowering emits"
 phase: BUG
 lane: front
-status: review
+status: done
 owner: claude-impl-bug06
 claimed_at: 2026-10-04T01:22Z
 size: S
@@ -129,3 +129,9 @@ function collectExternals(ctx: LowerContext, node: Node, lowered: unknown): Tsir
 - Deviations: corpus golden unchanged and corpus-guard case not red (above). No change to touches beyond adding the new fixture dir under packages/front/test/fixtures/externals-register/.
 - Open: none.
 - Next: reviewer re-runs generators in order after rebasing and regenerates TRACKER on main.
+
+### 2026-10-04T05:00Z · claude-reviewer-bug06 · review → done
+- Verdict: approved, merged.
+- Reviewed: diff matches Deliverables and touches (extra fixture dir under packages/front/test/fixtures/externals-register/ accepted); no registry test reintroduced; `collectExternalIds` pruning kept; generic instances pass through `lowerFunctionLikeBound`, module constants pass `lowered`. Probe with a scratch fixture (generic instance with `xs.map(f, undefined)`, `s.slice`, `Number.isInteger`): register == emitted extCall ids. Corpus guard not red on main: legitimate (no committed golden module calls a registered opaque shape; the guard is an invariant guard and case 1 is red on main), and the new throw makes any gap loud at extraction.
+- Commands: externals-register.test.ts 2 passed; rg deletion check no match; gen-tsir-goldens/gen-corpus-lean regenerate with no diff, `--check` 0; check-assumptions 0; spec checks 0; `ts-lean verify --gate` 0, digest unchanged (claims diff empty); verify.test.ts passed; packages/front 3321 passed. `pnpm check` on the branch: only the baseline evaluate-decision failures plus two packages/cli/test/extract.test.ts 5000 ms timeouts caused by concurrent load; extract.test.ts passes alone (9 passed).
+- After rebase: README conflict resolved keeping both entries; revision bumped to 1.186 (CCR-EL-185 row is 1.186, above CCR-EL-183 at 1.185). Generators and spec checks re-run, unchanged.
