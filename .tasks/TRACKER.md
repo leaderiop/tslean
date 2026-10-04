@@ -10,7 +10,7 @@
 | [BUG](epics/BUG/README.md) | 0 | 1 | 0 | 0 | 0 | 0 | 6 | 0 | 7 | 89 % |
 | [FLOW](epics/FLOW/README.md) | 10 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 12 | 3 % |
 | [REF](epics/REF/README.md) | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
-| [BLT](epics/BLT/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 10 | 20 % |
+| [BLT](epics/BLT/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 10 | 20 % |
 | [VAL](epics/VAL/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 7 | 4 % |
 | [NAME](epics/NAME/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
 | [RUN](epics/RUN/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 7 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 8 | 0 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 % |
 | [SRC](epics/SRC/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 5 | 19 % |
-| **all** | 62 | 6 | 0 | 0 | 0 | 0 | 11 | 0 | 79 | 9 % |
+| **all** | 61 | 7 | 0 | 0 | 0 | 0 | 11 | 0 | 79 | 9 % |
 
 Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 126 agent-days (S = ½, M = 1½, L = 4).
 
@@ -30,7 +30,6 @@ Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 126 agent-days (S = ½, M 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
-| [T-BLT-04](epics/BLT/tasks/T-BLT-04-lib-classification-test.md) | Exhaustive lib classification: every member of every catalogued owner is classified against the pinned .d.ts |  | M | front | — |
 | [T-SRC-02](epics/SRC/tasks/T-SRC-02-front-reads-lens.md) | Front ownership passes read the declaration lens: one primitive-kind set, one record and field lookup |  | S | front | — |
 
 ## 3. External waits
@@ -80,7 +79,7 @@ _None._
 | C02.3 | Throwers and TSL-E507 refusal reach are closed per module, so a call to another module's … | T-REF-01 (`claimed`) | open |
 | C02.4 | `externalReach` misses functions passed as values. | T-REF-01 (`claimed`) | open |
 | C02.5 | Each declaration is emitted up to three times (module emission, `oracle.ts#translatorRefu… | T-REF-01 (`claimed`), T-OUT-01 (`todo`) | open |
-| C03.1 | Facts about built-ins sit in about 19 tables across front-end lowering, four ownership pa… | T-FLOW-11 (`todo`), T-BLT-01 (`done`), T-BLT-02 (`todo`), T-BLT-03 (`todo`), T-BLT-04 (`todo`), T-BLT-07 (`todo`) | open |
+| C03.1 | Facts about built-ins sit in about 19 tables across front-end lowering, four ownership pa… | T-FLOW-11 (`todo`), T-BLT-01 (`done`), T-BLT-02 (`todo`), T-BLT-03 (`todo`), T-BLT-04 (`claimed`), T-BLT-07 (`todo`) | open |
 | C03.2 | At least six places parse model id strings by hand: regexes such as `(?:Readonly)?Array#p… | T-BLT-01 (`done`), T-BLT-05 (`todo`), T-BLT-07 (`todo`), T-BLT-09 (`todo`) | open |
 | C03.3 | Owner aliases (Array/ReadonlyArray, Set/ReadonlySet, Map/ReadonlyMap, Object/ObjectConstr… | T-BLT-01 (`done`) | closed |
 | C03.4 | `ELEMENT_CALLBACKS` and `FOLD_CALLBACKS` match on the member name only and ignore the own… | T-BLT-02 (`todo`) | open |
@@ -227,7 +226,7 @@ T-VAL-02 → T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → 
 | [T-BLT-01](epics/BLT/tasks/T-BLT-01-builtin-catalogue.md) | The ES built-in catalogue in @ts-lean/tsir/builtins, proven equal to today's tables by a parity test | `done` | claude-impl-blt01 | L |  | W1 | T-SRC-01 | D-03, D-10 | C03.1, C03.2, C03.3 | — |
 | [T-BLT-02](epics/BLT/tasks/T-BLT-02-ownership-facts-from-catalogue.md) | Ownership facts from the catalogue: mutating-members.ts and the local fact tables are deleted | `todo` | — | L |  | W7 | T-BLT-01, T-BLT-04, T-FLOW-10, T-SRC-03 | D-03, D-09, D-10 | C03.1, C03.4 | — |
 | [T-BLT-03](epics/BLT/tasks/T-BLT-03-lowering-from-catalogue.md) | Lowering from the catalogue: forms selected once, constructors and constants are rows, the registry derives from the catalogue | `todo` | — | L |  | W9 | T-BLT-02, T-FLOW-08, T-BUG-06, T-P2-56 | D-03, D-10, D-11 | C03.1, C03.6, C03.8 | — |
-| [T-BLT-04](epics/BLT/tasks/T-BLT-04-lib-classification-test.md) | Exhaustive lib classification: every member of every catalogued owner is classified against the pinned .d.ts | `todo` | — | M |  | W3 | T-BLT-01, T-FLOW-01 | D-03, D-10 | C03.1 | — |
+| [T-BLT-04](epics/BLT/tasks/T-BLT-04-lib-classification-test.md) | Exhaustive lib classification: every member of every catalogued owner is classified against the pinned .d.ts | `claimed` | claude-impl-blt04 | M |  | W3 | T-BLT-01, T-FLOW-01 | D-03, D-10 | C03.1 | — |
 | [T-BLT-05](epics/BLT/tasks/T-BLT-05-reflective-and-realm-facts.md) | Reflective reads and realm refusals come from catalogue facts; the text-keyed tables are deleted | `todo` | — | M |  | W10 | T-BLT-03, T-BUG-05 | D-03, D-10, D-11 | C03.9, C03.10, C03.2 | — |
 | [T-BLT-06](epics/BLT/tasks/T-BLT-06-tsir-0-3-form.md) | tsir/0.3: libCall.form records the selected call form, and 0.2 documents read losslessly | `todo` | — | M |  | W11 | T-BLT-05, T-FLOW-03 | D-03, D-10, D-11 | C03.6 | — |
 | [T-BLT-07](epics/BLT/tasks/T-BLT-07-facade-by-form.md) | The translator and SMT emit by form: FACADE replaces the library tables | `todo` | — | M |  | W13 | T-BLT-06, T-CHK-06, T-FLOW-09, T-P2-55, T-PS-17 | D-03, D-10 | C03.1, C03.2, C03.6 | — |

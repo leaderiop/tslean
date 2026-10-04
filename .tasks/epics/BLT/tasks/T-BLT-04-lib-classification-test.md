@@ -3,9 +3,9 @@ id: T-BLT-04
 title: "Exhaustive lib classification: every member of every catalogued owner is classified against the pinned .d.ts"
 phase: BLT
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-blt04
+claimed_at: 2026-10-04T03:46Z
 size: M
 priority: normal
 depends_on: [T-BLT-01, T-FLOW-01]
