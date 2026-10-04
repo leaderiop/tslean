@@ -3,7 +3,7 @@ id: T-BLT-16
 title: "Pin left-to-right evaluation of the two operands of an index read: `f(a)[g(b)]` with two failing or side-effecting operands, Node vs Lean"
 phase: BLT
 lane: translate
-status: claimed
+status: review
 owner: impl-T-BLT-16
 claimed_at: 2026-10-04T23:24:00Z
 size: S
@@ -98,3 +98,31 @@ ECMAScript evaluates `a[b]` left to right: the container expression `a`, then th
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T00:00Z · impl-T-BLT-16 · claimed → review
+- Did: `packages/translate/test/fixtures/index-eval-order/{input.ts,tsconfig.json}` and `packages/translate/test/index-eval-order.test.ts` (Node-vs-Lean through `lean()`, 2 tests: all rows; a control that the wrong operand's error is rejected and the right one accepted). `index-eval-order.test.ts` added to `SPAWNING_TESTS` in `vitest.config.ts` (rule (d)). No `src` change: no ordering defect found; `emitIndex` is correct today.
+  Rows (every one compares WHICH error: Node's thrown value as the DRT's `encodeUntyped` JSON against `TslValue.toJson v`, or the returned value): `f(a)[g(b)]` array (`bothThrow`) and string (`bothThrowStr`), all four failure combinations; chained `f(a)?.[g(b)]`, `f(o)?.xs[g(b)]`, `f(o)?.s[g(b)]` with absent and present receiver (absent receiver + throwing index must return `undefined`); nested `f(a)[g(b)][h(c)]` (all 8 subsets); `f(a)?.[g(b)]?.[h(c)]` (absent receiver, present, present with an absent middle link: later operands skipped); one-operand-observable rows (`pureIdx`, `pureIdxChain`, `pureContainer`, `pureContainerChain`). The test also states the expected order independently (`reported(row)`) and checks Node against it, and asserts that A, B and C each get reported by some row.
+- Acceptance:
+  - `pnpm exec vitest run packages/translate/test/index-eval-order.test.ts` exit 0, 2 passed
+  - `pnpm exec vitest run packages/translate` exit 0, 53 files / 452 tests (run before the one-operand rows were added; the new file alone re-run after: exit 0)
+  - `git diff --stat main...HEAD`: only the 2 fixture files, the test, `vitest.config.ts` (+1 line) and this task file; nothing under `packages/*/src`, `fixtures/golden/`, `lean/TsLeanCorpus/`, `packages/cli/test/golden/`
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (280 tasks); `pnpm exec vitest run tests/vitest-projects.test.ts` exit 0, 7 passed
+  - `node .tasks/tracker.mjs` exit 1 on the branch ONLY because `.tasks/TRACKER.md` still says `claimed` (it is edited on `main` only, PROTOCOL §5); it exited 0 at claim time on `main`
+  - `pnpm check` (vitest.config.ts changed, full run required): exit 1, 3 KNOWN-FAILURE lines (the evaluate-decision.differential tests) plus ONE unexpected failure, `packages/drt/test/tsrunner.property.test.ts > openTsRunner: totality ... (1000 sequences)`: `call 0 (diamond) gave timeout: expected [ 'returned' ] to include 'timeout'`, a timing assertion. Load average during the run was 120 to 135 (other agents). Re-run alone, same load (about 124): same failure. See Flakes. Every other step green, including the generators' `--check` steps (goldens, corpus, digest unchanged).
+- Tree: `git rev-parse HEAD^{tree}` recorded by the reviewer; base e09260f7 (claim commit on main 53994234).
+- Baseline-only: no (one load-induced timeout in a file this task does not touch; see Flakes)
+- Probes (each applied to `packages/translate/src/expr.ts#emitIndex`, test run, reverted with `git checkout`; failing rows are Lean `#guard` errors in the probe, or a compile error where the mutation leaves an unbound name). Command for each: `pnpm exec vitest run packages/translate/test/index-eval-order.test.ts`, exit 1 for every mutant.
+  - O4: unchained `bindings = [...idx.bindings, ...arr.bindings]` KILLED (2 tests fail: the bothThrow/bothThrowStr rows with both operands failing, and the control `bothThrow ... true true` expecting "A")
+  - M2: chained `match` form, index bindings hoisted BEFORE the container's KILLED (chainArr/chainObj/chainStr/nestedChain both-fail rows report "B")
+  - M3: chained `match` form drops `arr.bindings` KILLED (compile error: container call result unbound)
+  - M4: chained form evaluates `idx.bindings` before the `match`, i.e. also when the receiver is absent KILLED (absent-receiver rows with a throwing index: Node `undefined`, Lean error)
+  - M5: swap applied only on the unwrapped (non-option result) path KILLED
+  - M6: chained form with a pure index drops `arr.bindings` (`bindings = []`) first SURVIVED (fixture's index always had a binding); added `pureIdxChain`, then KILLED. Not a listed mutation, found by my own extras.
+  - M7: unchained read drops `arr.bindings` KILLED (compile error)
+  Survivors after the final test: none.
+- Regenerated artifacts: unchanged (no generator input changed).
+- Flakes: `packages/drt/test/tsrunner.property.test.ts` fails with the diamond timeout assertion, in the full run and alone, with load average 120 to 135 (machine saturated by concurrent agents, PROTOCOL §14). Not re-passed alone because the load never dropped; the file and everything it imports are untouched by this branch. Reviewer: re-run it alone on a quiet machine.
+- Evidence: commit SHAs on branch `tsl/T-BLT-16-index-eval-order`.
+- Deviations: (1) The state variant (`log.push(1)` / `log.push(2)` on a shared array parameter) is not expressible: a built-in that mutates a non-fresh receiver is refused TSL-E313 (verified: all helpers that pushed to a parameter were refused). Per task Instructions step 4 the observable is the thrown string, compared by value (not "is an error"). Accepted. (2) The error values are strings (`throw "A"`) rather than `Error("A")`: strings encode exactly under `TslValue` (T-P2-39), which makes the comparison a value comparison; accepted. (3) Fixture uses `noUncheckedIndexedAccess: false` so `f(a)[g(b)][h(c)]` type-checks without `?.`; the checked form is covered by `index-semantics.test.ts` and by the `?.[]` rows. (4) `vitest.config.ts` +1 line in `SPAWNING_TESTS`, as the task's `touches` omit it; no other in-flight task rewrites that array entry (T-FLOW-05 appends its own).
+- Open: none. Not in scope and not investigated: argument/operator/object-literal evaluation order (task Pitfalls).
+- Next: when T-FLOW-05 (non-null unwrap in `emitIndex`) and T-BLT-15 (flatten) merge, rebase and re-run this test: it is their regression guard. Rebase conflicts to expect: the `SPAWNING_TESTS` array in `vitest.config.ts` (keep both lines).
