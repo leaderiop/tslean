@@ -3,9 +3,9 @@ id: T-NAME-01
 title: "LeanNames: one owner of every Lean spelling, no global root, and the id grammar in @ts-lean/tsir"
 phase: NAME
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-name01
+claimed_at: 2026-10-04T13:03Z
 size: L
 priority: normal
 depends_on: [T-REF-01, T-PIPE-02, T-P2-55, T-VAL-04]
@@ -49,7 +49,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-004, ADR-EL-013]
 evidence: []
-ccr: null
+ccr: CCR-EL-193
 decision: [D-05, D-10]
 findings: [C05.1, C05.2, C05.3, C05.4, C05.5]
 fulfils: []
