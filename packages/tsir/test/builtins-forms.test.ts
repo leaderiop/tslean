@@ -58,12 +58,34 @@ describe("builtins/forms — spec 014 §6.3 / 015 §2-4 call shapes", () => {
     expect(selectForm(includes, { receiver: strArray, args: [str], result: bool }, identity).k).toBe("unmodelled")
   })
 
+  it("Array.includes / indexOf over numbers accept a numeric literal argument, as the front's call-shape check does (T-BLT-02)", () => {
+    const lit3: TsirType = { k: "lit", value: 3 }
+    for (const id of ["lib:es/Array#prototype.includes", "lib:es/Array#prototype.indexOf"]) {
+      expect(selectForm(rowOf(id), { receiver: numArray, args: [lit3], result: id.endsWith("includes") ? bool : num }, identity).k, id).toBe("form")
+      expect(selectForm(rowOf(id), { receiver: numArray, args: [str], result: bool }, identity).k, id).toBe("unmodelled")
+    }
+  })
+
   it("Array.sort: comparator-less is modelled for string/number elements that may not be undefined", () => {
     const row = rowOf("lib:es/Array#prototype.sort")
     expect(selectForm(row, { receiver: numArray, args: [], result: numArray }, identity).k).toBe("form")
     expect(selectForm(row, { receiver: strArray, args: [], result: strArray }, identity).k).toBe("form")
     const boolArray: TsirType = { k: "array", elem: bool, readonly: false }
     expect(selectForm(row, { receiver: boolArray, args: [], result: boolArray }, identity).k).toBe("unmodelled")
+  })
+
+  it("Array.sort(cmp) over a record element is modelled when the resolver says the ref is a declaration, and refused when it is unknown", () => {
+    const row = rowOf("lib:es/Array#prototype.sort")
+    const record: TsirType = { k: "ref", decl: "t:a.ts#R" }
+    const recordArray: TsirType = { k: "array", elem: record, readonly: false }
+    const call: FormCall = { receiver: recordArray, args: [fn([record, record], num)], result: recordArray }
+    expect(selectForm(row, call, { resolve: (t) => t, declares: () => true }).k).toBe("form")
+    expect(selectForm(row, call, identity).k).toBe("unmodelled")
+    // An alias of `number | undefined` may hold undefined, a declaration never does.
+    const alias: TsirType = { k: "ref", decl: "t:a.ts#MaybeN" }
+    const maybe: TsirType = { k: "option", some: num, none: "undef" }
+    const aliased: FormCall = { receiver: { k: "array", elem: alias, readonly: false }, args: [], result: numArray }
+    expect(selectForm(row, aliased, { resolve: (t) => (t === alias ? maybe : t), declares: () => false }).k).toBe("unmodelled")
   })
 
   it("Array.sort: a comparator function is modelled, a non-function is not", () => {

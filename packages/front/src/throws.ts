@@ -53,7 +53,14 @@ function mergeThrown(target: TsirType[], addition: readonly TsirType[]): boolean
  * (`libCallThrows`). */
 export function programTypeResolver(program: TsirProgram): TypeResolver {
   const decls = programTypeTable(program.modules)
-  return { resolve: (type) => unaliased(type, { resolve: (id) => decls.decl(id) }) }
+  const table = { resolve: (id: string) => decls.decl(id) }
+  return {
+    resolve: (type) => unaliased(type, table),
+    declares: (type) => {
+      const resolved = unaliased(type, table)
+      return resolved.k === "ref" && (decls.decl(resolved.decl) ?? { k: "alias" }).k !== "alias"
+    },
+  }
 }
 
 /** Direct facts collected from one function's lowered body. */

@@ -540,15 +540,14 @@ describe("throw sites: externals, library models, function values (T-P0-41)", ()
   // The members the catalogue says throw by themselves: a read (it writes nothing, keeps no argument)
   // whose throw rule is `always` or `unlessArgs` (`join` / `toString` / `toSorted` are the element
   // stringification test below). Their classification against the TypeScript lib is
-  // `builtins-lib.test.ts`'s job; here each one must be a throw site after the first mutation. The
-  // analysis still reads the old tables (T-BLT-02 switches it), which spell a static or a constructor
-  // by its `*Constructor` interface (`new` for a constructor) and the namespace objects bare.
+  // `builtins-lib.test.ts`'s job; here each one must be a throw site after the first mutation. A static
+  // is spelled by its `*Constructor` interface (as the resolver names it) and the namespace objects bare.
   const NAMESPACE = new Set(["Math", "JSON", "Reflect", "Atomics"])
   const catalogueId = (row: BuiltinRow): string => {
     const { owner, member, placement } = row.ref
     if (placement === "instance") return `x:es/${owner}#prototype.${member}`
     if (NAMESPACE.has(owner)) return `x:es/${owner}#${member}`
-    return `x:es/${owner}Constructor#${placement === "constructor" ? "new" : member}`
+    return `x:es/${owner}Constructor#${member}`
   }
   const throwing = catalogueRows()
     .filter((row) => row.facts.writes === null && !row.facts.retainsArgs && (row.facts.throws.k === "always" || row.facts.throws.k === "unlessArgs"))

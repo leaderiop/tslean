@@ -55,7 +55,12 @@ export interface FormCall {
   readonly result: TsirType
 }
 export interface TypeResolver {
+  /** Follows alias refs to their target; a ref the table does not know, and a record, union or enum
+   * declaration, resolve to themselves. */
   readonly resolve: (type: TsirType) => TsirType
+  /** Whether a `ref` names a record, union or enum declaration (never `undefined`), as opposed to an alias or
+   * an unknown id. Absent: every unresolved ref is taken to be unknown, conservatively. */
+  readonly declares?: (type: TsirType) => boolean
 }
 export interface CallShapeFacts {
   readonly callbacks: ReadonlyMap<number, { readonly params: number; readonly rest: boolean } | "no-single-signature">
@@ -74,6 +79,7 @@ function mayHoldUndefined(type: TsirType, types: TypeResolver, seen: ReadonlySet
       return type.none !== "null"
     case "ref": {
       if (seen.has(type)) return true
+      if (types.declares?.(type) === true) return false
       const resolved = types.resolve(type)
       return resolved === type ? true : mayHoldUndefined(resolved, types, new Set([...seen, type]))
     }
@@ -202,7 +208,7 @@ const FORMS: Record<FormId, CallForm> = {
     accepts: (call) => {
       if (call.receiver === null || call.receiver.k !== "array") return "the receiver is not an array value"
       if (call.receiver.elem.k !== "num") return "an `includes` over an element type that is not number"
-      return call.args[0]?.k === "num" ? undefined : "an `includes` argument that is not a plain number"
+      return call.args[0] !== undefined && isNumType(call.args[0]) ? undefined : "an `includes` argument that is not a plain number"
     },
   },
   "Array.indexOf:num": {
@@ -211,7 +217,7 @@ const FORMS: Record<FormId, CallForm> = {
     accepts: (call) => {
       if (call.receiver === null || call.receiver.k !== "array") return "the receiver is not an array value"
       if (call.receiver.elem.k !== "num") return "an `indexOf` over an element type that is not number"
-      return call.args[0]?.k === "num" ? undefined : "an `indexOf` argument that is not a plain number"
+      return call.args[0] !== undefined && isNumType(call.args[0]) ? undefined : "an `indexOf` argument that is not a plain number"
     },
   },
   "Array.sort:default": {
