@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 5 | 44 % |
+| [TRK](epics/TRK/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 5 | 44 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 15 | 54 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -17,11 +17,11 @@
 | [PIPE](epics/PIPE/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 7 | 56 % |
 | [CLAIM](epics/CLAIM/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 6 | 21 % |
 | [CHK](epics/CHK/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 11 | 33 % |
-| [OUT](epics/OUT/README.md) | 4 | 2 | 0 | 0 | 0 | 0 | 1 | 0 | 7 | 35 % |
+| [OUT](epics/OUT/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 8 | 46 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 49 | 4 | 0 | 0 | 0 | 0 | 40 | 0 | 93 | 44 % |
+| **all** | 49 | 4 | 0 | 0 | 0 | 0 | 41 | 0 | 94 | 45 % |
 
-Sizes: S = 40, M = 33, L = 20 · remaining effort ≈ 83 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 41, M = 33, L = 20 · remaining effort ≈ 82 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -29,8 +29,8 @@ Sizes: S = 40, M = 33, L = 20 · remaining effort ≈ 83 agent-days (S = ½, M =
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
+| [T-PIPE-04](epics/PIPE/tasks/T-PIPE-04-verify-pipeline.md) | One verify pipeline: type-valid extraction is the only extraction, and the corpus and project targets share every step | soundness | L | evidence | T-P2-58 |
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
-| [T-TRK-04](epics/TRK/tasks/T-TRK-04-test-tree-purity.md) | Stop tests writing into the tree other tests walk: move the specs.test.ts scratch files out of `packages/` and pin it |  | S | process | — |
 | [T-BLT-10](epics/BLT/tasks/T-BLT-10-optional-chain-length.md) | Lower `.length` under an optional chain through the built-in length rows |  | S | translate | — |
 
 ## 3. External waits
@@ -64,7 +64,7 @@ _None._
 | T2 | Phase exits would accept ADRs (EL-012, EL-014, EL-015) while the code violates them; noth… | T-TRK-01 (`todo`) | open |
 | T3 | `pnpm check` cannot run to the end: 3 tests of `tests/differential/evaluate-decision.diff… | T-TRK-02 (`done`) | closed |
 | T4 | `pnpm check` is slow and oversubscribes the machine: vitest is more than 80% of the chain… | T-TRK-02 (`done`), T-TRK-03 (`todo`) | open |
-| T5 | Full `pnpm check` is flaky because a test writes inside the tree another test walks: `pac… | T-TRK-04 (`todo`) | open |
+| T5 | Full `pnpm check` is flaky because a test writes inside the tree another test walks: `pac… | T-TRK-04 (`claimed`) | open |
 | B1 | `ts-lean analyze` crashes (exit 1, no report) on `f(x: number, u: bigint)` with an `ensur… | T-BUG-01 (`done`) | closed |
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
 | B3 | tsl-value/0 does not round-trip strings spelled `"NaN"`, `"+Inf"` or `"-Inf"`: `toJson` w… | T-BUG-03 (`done`) | closed |
@@ -105,7 +105,7 @@ _None._
 | C04.7 | Latent codec defects confirmed by probe, none of which changes a corpus result today: a M… | T-VAL-03 (`done`) | closed |
 | C05.1 | A `var` reference to another module's declaration is printed unqualified through `refLean… | T-NAME-01 (`done`) | closed |
 | C05.2 | `layout.ts` holds a module-global `leanRoot` that `namespacePrefix`, `isEmitterVocabulary… | T-NAME-01 (`done`) | closed |
-| C05.3 | Callers re-spell qualified names by hand (`oracle.ts:448,470`; `sourcemap.ts:145,154`). `… | T-NAME-01 (`done`), T-OUT-02 (`claimed`), T-OUT-05 (`todo`) | open |
+| C05.3 | Callers re-spell qualified names by hand (`oracle.ts:448,470`; `sourcemap.ts:145,154`). `… | T-NAME-01 (`done`), T-OUT-02 (`done`), T-OUT-05 (`todo`) | open |
 | C05.4 | Callers must keep a naming call order (`withEmissionNames` → `declarationNames` on the re… | T-NAME-01 (`done`) | closed |
 | C05.5 | `types.leanName` is a pure pass-through to `mangleIdent`, and `declName` has its own `ᵤXX… | T-NAME-01 (`done`) | closed |
 | C05.6 | `backward.ts` is a dormant second emitter with a third naming scheme (unmangled `def ${fn… | T-OUT-03 (`todo`) | open |
@@ -141,12 +141,12 @@ _None._
 | C09.6 | `collectExternals` never records an external's parameter types: it reads `getText` off `p… | T-CHK-08 (`todo`) | open |
 | C09.7 | `lower/stmt.ts#lowerDeclarationList` lowers `await using x = …` inside a function body as… | T-CHK-09 (`done`) | closed |
 | C09.8 | `lower/stmt.ts#lowerForOf` reads the `for…of` head's declaration list without decoding it… | T-CHK-10 (`done`) | closed |
-| C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`done`), T-OUT-02 (`claimed`), T-OUT-06 (`todo`) | open |
-| C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`claimed`) | open |
+| C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`done`), T-OUT-02 (`done`), T-OUT-06 (`todo`), T-OUT-07 (`todo`) | open |
+| C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`done`) | closed |
 | C10.3 | `oracle.ts#translatorRefusals` re-runs the whole emission with a copied context to learn … | T-REF-01 (`done`), T-OUT-01 (`done`), T-OUT-04 (`claimed`) | open |
 | C10.4 | `EmitContext` has 13 fields, 12 of them optional, and is built by hand in 9 places. Leavi… | T-OUT-01 (`done`) | closed |
 | C10.5 | Translator unit tests pass `{fresh}` only and assert substrings; about 20 test files spaw… | T-OUT-01 (`done`) | closed |
-| C10.6 | Packages and scripts deep-import `packages/translate/src/*`: `cli/corpus.ts`, `cli/comman… | T-OUT-02 (`claimed`) | open |
+| C10.6 | Packages and scripts deep-import `packages/translate/src/*`: `cli/corpus.ts`, `cli/comman… | T-OUT-02 (`done`) | closed |
 | C11.1 | Four ownership helpers decide differently which subexpressions pass a value through: `isA… | T-FLOW-10 (`done`), T-SRC-03 (`done`), T-SRC-04 (`todo`) | open |
 | C11.2 | The set of primitive type kinds is declared four times. | T-SRC-02 (`done`) | closed |
 | C11.3 | TSIR alias, record and field lookups are duplicated: `exact.ts` (`unaliased`, `recordOf`,… | T-SRC-01 (`done`), T-SRC-02 (`done`) | closed |
@@ -164,7 +164,7 @@ _None._
 - **W5** — T-FLOW-12 ✓, T-VAL-04 ✓, T-CHK-03 ✓, T-CHK-10 ✓
 - **W6** — T-FLOW-04 ✓, T-FLOW-09 ✓, T-NAME-01 ✓, T-CHK-04
 - **W7** — T-FLOW-10 ✓, T-FLOW-14 ✓, T-NAME-EXIT ✓, T-CHK-05, T-OUT-01 ✓
-- **W8** — T-FLOW-08, T-BLT-02 ✓, T-BLT-10, T-RUN-01, T-CHK-07, T-OUT-02, T-OUT-04
+- **W8** — T-FLOW-08, T-BLT-02 ✓, T-BLT-10, T-RUN-01, T-CHK-07, T-OUT-02 ✓, T-OUT-04
 - **W9** — T-FLOW-05, T-BLT-03, T-PIPE-04
 - **W10** — T-FLOW-07, T-BLT-05, T-VAL-05, T-RUN-02, T-PIPE-05, T-CHK-08
 - **W11** — T-BLT-06, T-RUN-03, T-CLAIM-02
@@ -172,15 +172,16 @@ _None._
 - **W13** — T-FLOW-06, T-FLOW-11, T-BLT-07, T-VAL-06, T-CLAIM-03, T-CHK-EXIT
 - **W14** — T-FLOW-13, T-BLT-08, T-VAL-EXIT, T-CLAIM-05, T-OUT-05
 - **W15** — T-FLOW-EXIT, T-BLT-09, T-RUN-05, T-CLAIM-EXIT, T-OUT-03, T-OUT-06, T-SRC-04
-- **W16** — T-BLT-11, T-RUN-06, T-PIPE-06, T-OUT-EXIT, T-SRC-EXIT
-- **W17** — T-TRK-03, T-BLT-EXIT, T-RUN-EXIT, T-PIPE-EXIT
-- **W18** — T-TRK-EXIT
+- **W16** — T-BLT-11, T-RUN-06, T-PIPE-06, T-SRC-EXIT
+- **W17** — T-TRK-03, T-BLT-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-OUT-07
+- **W18** — T-OUT-EXIT
+- **W19** — T-TRK-EXIT
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **30 agent-days** (★ in the tables).
+> Longest open chain by size weight: **30.5 agent-days** (★ in the tables).
 
-T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T-CHK-06 → T-FLOW-06 → T-BLT-08 → T-OUT-03 → T-RUN-06 → T-RUN-EXIT → T-TRK-EXIT
+T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T-CHK-06 → T-FLOW-06 → T-BLT-08 → T-OUT-03 → T-RUN-06 → T-OUT-07 → T-OUT-EXIT → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -191,8 +192,8 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs | `todo` | — | M |  | W0 | — | D-01, D-10, D-11, D-12 | T1, T2 | — |
 | [T-TRK-02](epics/TRK/tasks/T-TRK-02-faster-runnable-check.md) | Make `pnpm check` runnable to the end and parallel: vitest projects, a strict known-failures ratchet, pooled steps, a load cap | `done` | claude-impl-trk02 | L |  | W0 | — | D-01 | T3, T4 | — |
 | [T-TRK-03](epics/TRK/tasks/T-TRK-03-check-test-side-waste.md) | Remove the test-side waste of `pnpm check`: duplicate corpus gate, fixed oracle waits, sequential kill-timeout children | `todo` | — | M |  | W17 | T-PIPE-06, T-TRK-02 | D-01, D-11 | T4 | — |
-| [T-TRK-04](epics/TRK/tasks/T-TRK-04-test-tree-purity.md) | Stop tests writing into the tree other tests walk: move the specs.test.ts scratch files out of `packages/` and pin it | `todo` | — | S |  | W0 | — | D-01 | T5 | — |
-| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W18 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT | D-01, D-10, D-11, D-12 | — | — |
+| [T-TRK-04](epics/TRK/tasks/T-TRK-04-test-tree-purity.md) | Stop tests writing into the tree other tests walk: move the specs.test.ts scratch files out of `packages/` and pin it | `claimed` | impl-T-TRK-04 | S |  | W0 | — | D-01 | T5 | — |
+| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W19 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT | D-01, D-10, D-11, D-12 | — | — |
 
 ### [BUG — Confirmed bugs](epics/BUG/README.md)
 
@@ -279,7 +280,7 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | [T-RUN-04](epics/RUN/tasks/T-RUN-04-replay-project-and-bench.md) | Lean replay for --project and --bench through the pipeline's oracle build | `todo` | — | M | soundness | W12 | T-RUN-03, T-PIPE-05 | D-06, D-07, D-10 | C06.3 | — |
 | [T-RUN-05](epics/RUN/tasks/T-RUN-05-encoder-replay-contract.md) | One owner of the encoder–replay wire contract: __result and parameters are bound by id only | `todo` | — | M |  | W15 | T-CLAIM-03, T-BLT-07, T-NAME-01, T-FLOW-01, T-PS-17, T-PS-18, T-PS-22, T-BLT-08 | D-06, D-10, D-03 | C06.6, C03.6 | — |
 | [T-RUN-06](epics/RUN/tasks/T-RUN-06-drt-post-state-channel.md) ★ | The DRT oracle protocol carries post-state: backward functions are run and compared on result and on every mutated argument, on both the return and the throw path | `todo` | — | L | soundness | W16 | T-OUT-03, T-CLAIM-04, T-RUN-04, T-VAL-06, T-P4-07, T-P2-55 | D-05, D-06, D-10 | C06.7 | — |
-| [T-RUN-EXIT](epics/RUN/tasks/T-RUN-EXIT-run-exit.md) ★ | Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W17 | T-RUN-01, T-RUN-02, T-RUN-03, T-RUN-04, T-RUN-05, T-RUN-06, T-P4-07 | D-06, D-07, D-08, D-10 | — | — |
+| [T-RUN-EXIT](epics/RUN/tasks/T-RUN-EXIT-run-exit.md) | Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W17 | T-RUN-01, T-RUN-02, T-RUN-03, T-RUN-04, T-RUN-05, T-RUN-06, T-P4-07 | D-06, D-07, D-08, D-10 | — | — |
 
 ### [PIPE — CLI pipeline and Lean toolchain seam](epics/PIPE/README.md)
 
@@ -325,12 +326,13 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-OUT-01](epics/OUT/tasks/T-OUT-01-translate-outcomes.md) | translate(): one interface returning per-declaration outcomes; DeclarationScope replaces EmitContext | `done` | claude-impl-out01 | L |  | W7 | T-NAME-01, T-FLOW-01, T-P2-55, T-P2-56, T-FLOW-04 | D-05, D-10 | C10.1, C10.3, C10.4, C10.5, C02.5 | — |
-| [T-OUT-02](epics/OUT/tasks/T-OUT-02-consumers-read-outcomes.md) | Consumers read outcomes: source maps, corpus, drt, verify and scripts stop re-parsing Lean or deep-importing the translator | `claimed` | impl-OUT02 | M |  | W8 | T-OUT-01, T-VAL-04, T-P2-55 | D-05, D-10 | C10.1, C10.2, C10.6, C05.3 | — |
+| [T-OUT-02](epics/OUT/tasks/T-OUT-02-consumers-read-outcomes.md) | Consumers read outcomes: source maps, corpus, drt, verify and scripts stop re-parsing Lean or deep-importing the translator | `done` | impl-OUT02 | M |  | W8 | T-OUT-01, T-VAL-04, T-P2-55 | D-05, D-10 | C10.1, C10.2, C10.6, C05.3 | — |
 | [T-OUT-03](epics/OUT/tasks/T-OUT-03-backward-mode.md) ★ | Backward functions as a mode of the main emitter; the dormant backward.ts is deleted | `todo` | — | L |  | W15 | T-OUT-01, T-BLT-08, T-P2-55 | D-05, D-10 | C05.6 | — |
 | [T-OUT-04](epics/OUT/tasks/T-OUT-04-spec-008-linking-producers.md) | Spec 008: name the real producers of TSL-E507 and TSL-E511 (the program reference graph), not the deleted per-module closure | `claimed` | claude-impl-out04 | S |  | W8 | T-OUT-01 | D-05 | C10.3 | — |
 | [T-OUT-05](epics/OUT/tasks/T-OUT-05-id-grammar-in-front-and-externals.md) | The last hand parses of a TSIR id (front end, externals) read idModule and idName | `todo` | — | S |  | W14 | T-NAME-01, T-FLOW-08, T-FLOW-11, T-CHK-05, T-CHK-07, T-CHK-08 | D-05, D-10 | C05.3 | — |
 | [T-OUT-06](epics/OUT/tasks/T-OUT-06-delete-dead-translator-modules.md) | Delete the translator code that has no production caller after OUT-01: guard.ts, the extern-template renderers, load.ts | `todo` | — | S |  | W15 | T-OUT-01, T-OUT-05 | D-05 | C10.1 | — |
-| [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W16 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06 | D-05, D-10 | — | — |
+| [T-OUT-07](epics/OUT/tasks/T-OUT-07-delete-assemble-wrapper.md) ★ | Delete translation.ts's transitional assemble() wrapper and module blocks (no caller after OUT-02) | `todo` | — | S |  | W17 | T-OUT-02, T-OUT-03, T-FLOW-05, T-FLOW-06, T-VAL-05, T-RUN-06 | D-05 | C10.1 | — |
+| [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) ★ | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W18 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06, T-OUT-07 | D-05, D-10 | — | — |
 
 ### [SRC — Value sources](epics/SRC/README.md)
 
