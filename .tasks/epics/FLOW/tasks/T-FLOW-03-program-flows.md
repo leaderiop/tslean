@@ -3,9 +3,9 @@ id: T-FLOW-03
 title: "programFlows: the one enumeration of flow sites and their targets, specified in spec 005"
 phase: FLOW
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-flow03
+claimed_at: 2026-10-04T06:51Z
 size: M
 priority: normal
 depends_on: [T-FLOW-02, T-SRC-01]
@@ -17,7 +17,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-190
 decision: [D-02, D-10]
 findings: [C01.1, C01.2]
 fulfils: []
