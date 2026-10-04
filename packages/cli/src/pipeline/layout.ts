@@ -29,7 +29,7 @@ export const PROJECT_LEAN_ROOT = "TsLeanProject"
 export const CORPUS = {
   sourceRoot: "fixtures",
   tsconfig: "fixtures/tsconfig.json",
-  /** The module-path prefix of the modules the corpus covers (`fixtures/apps`). */
+  /** The module-path prefix of the corpus' app modules (`fixtures/apps`). */
   scopePrefix: "apps/",
   source: "fixtures/tsconfig.json",
   scope: "fixtures/apps",
