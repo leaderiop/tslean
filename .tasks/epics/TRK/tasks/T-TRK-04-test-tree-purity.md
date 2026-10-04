@@ -3,9 +3,9 @@ id: T-TRK-04
 title: "Stop tests writing into the tree other tests walk: move the specs.test.ts scratch files out of `packages/` and pin it"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-TRK-04
+claimed_at: 2026-10-04T19:05Z
 size: S
 priority: normal
 depends_on: []
