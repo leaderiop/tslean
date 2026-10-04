@@ -28,9 +28,11 @@ The toolchain module lives at `packages/cli/src/lean/` for good. Human gate **H-
 | C07.10 | The Lean toolchain version is never checked against `lean-toolchain` | T-PIPE-01 |
 | C07.11 | Scripts and package tests outside the front still call the untyped `extractProgram`, and no gate stops a new caller | T-PIPE-07 |
 | C07.12 | `relativeTo` and the second corpus build's failures are unpinned by any test (T-PIPE-04 mutation survivors) | T-PIPE-08 |
+| C07.13 | T-PIPE-05's drt command exit code, profile arithmetic and seam rule (c) have surviving mutations; two stale comments | T-PIPE-09 |
+| C07.14 | The TSIR golden layout (`goldenFileName`) and reader are duplicated between `cli/src/corpus.ts` and the translate tests | T-PIPE-10 |
 | C08.2 | `ALLOWED_AXIOMS` is re-declared in `verify.ts` | T-PIPE-02 moves the one list into the toolchain module; T-CLAIM-02 deletes `verify.ts`'s use |
 
-C07.9 (the tsconfig-root regex) is closed by T-BUG-02. C07.11 and C07.12 were filed on 2026-10-04 (PROTOCOL §6.5) from the T-PIPE-04 reviewer's residuals R1 and R2.
+C07.13 and C07.14 were filed on 2026-10-05 (PROTOCOL §6.5) from the T-PIPE-05 reviewer's gaps (merged b8f19e7f). C07.9 (the tsconfig-root regex) is closed by T-BUG-02. C07.11 and C07.12 were filed on 2026-10-04 (PROTOCOL §6.5) from the T-PIPE-04 reviewer's residuals R1 and R2.
 
 ## Task graph
 
@@ -63,6 +65,11 @@ flowchart TD
   TRK03[".tasks T-TRK-03"] --> PIPE07
   OUT05[".tasks T-OUT-05"] --> PIPE07
   PIPE04 --> PIPE08["T-PIPE-08<br/>pin verify.ts mutation survivors"]
+  PIPE05 --> PIPE09["T-PIPE-09<br/>harden drt command and seam tests"]
+  PIPE09 --> PIPE06
+  PIPE05 --> PIPE10["T-PIPE-10<br/>fs-free golden reader in tsir"]
+  PIPE10 --> EXIT
+  PIPE09 --> EXIT
   PIPE07 --> EXIT
   PIPE08 --> EXIT
   PIPE05 --> EXIT
@@ -82,11 +89,15 @@ The order for each shared file is fixed by D-10 §8, and the tracker enforces it
 | `drt/test/run.test.ts` | … → RUN-01 → PIPE-05 (edge added by the planner) |
 | `scripts/drt-mutation.mjs` | T-P4-07 (.plan) → PIPE-01 (converted to the module there) |
 | `cli/src/commands/drt.ts` | PIPE-01 → VAL-04 → OUT-02 → PIPE-04 → PIPE-05 → CLAIM-04 |
+| `cli/test/drt-gate.test.ts` | PIPE-05 → RUN-03 → CLAIM-04 → RUN-06 (T-PIPE-05 moved the proxy and real-oracle DRT tests here; RUN-03 and RUN-06 list it since 2026-10-05) |
+| `scripts/check-lean-seam.mjs` | PIPE-01 → PIPE-05 → PIPE-09 → PIPE-06 |
 | `cli/src/corpus.ts` | T-P2-55 → NAME-01 → OUT-01 → OUT-02 → PIPE-04 |
 | `cli/src/lean/**` | PIPE-01 → PIPE-02 → PIPE-03 → PIPE-04 → PIPE-06 (`index.ts` only) |
 | spec 013 | PIPE-01 → PIPE-02 → CLAIM-02 → CLAIM-05 |
 
 - **T-PIPE-07 and T-PIPE-08** (filed 2026-10-04 under PROTOCOL §6.5 from the T-PIPE-04 reviewer's residuals R1 and R2). T-PIPE-07 touches the translate tests, `packages/front/src/extract.ts` and the generator scripts, so it follows T-PIPE-06 and T-TRK-03 (`oracle.test.ts`, `gen-loop-examples.mjs`) and T-OUT-05 (`front/src/extract.ts`); it adds check step 85 and reaches the translate tests only through the front's door (rule (c), D-12 L4/L5). T-PIPE-08 adds tests to `pipeline.test.ts` only and can run as soon as T-PIPE-04 is done.
+
+- **T-PIPE-09 and T-PIPE-10** (filed 2026-10-05 under PROTOCOL §6.5 from the T-PIPE-05 reviewer). T-PIPE-09 hardens the tests of `drt.ts`, `drt-corpus.ts` and seam rule (c) and refreshes two stale comments; it edits `check-lean-seam.mjs` at most to delete one dead branch, so T-PIPE-06 (which empties `EXEMPT_UNTIL`) follows it. T-PIPE-10 moves the golden layout and an fs-free decoder into `@ts-lean/tsir`, replacing `translate/test/support/goldens.ts`; neither depends on a later epic and both can run as soon as T-PIPE-05 is done.
 
 Rules every PIPE task keeps:
 - **The corpus report is byte-identical.** `packages/cli/test/golden/corpus.report.digest.json` stays byte-identical through PIPE-01…05, so no PIPE task lists it. It is a regenerated artifact (D-11): the tasks that change the corpus or the report format (CLAIM-02, VAL-05, and the FLOW/BLT/BUG/CHK/SRC tasks that change goldens or the Lean corpus) list it and regenerate it.

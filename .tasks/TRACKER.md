@@ -14,14 +14,14 @@
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 56 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 7 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 9 | 21 % |
-| [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 9 | 71 % |
+| [PIPE](epics/PIPE/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 11 | 67 % |
 | [CLAIM](epics/CLAIM/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 6 | 21 % |
 | [CHK](epics/CHK/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 12 | 31 % |
 | [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 8 | 50 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 52 | 4 | 0 | 0 | 0 | 0 | 50 | 0 | 106 | 49 % |
+| **all** | 54 | 4 | 0 | 0 | 0 | 0 | 50 | 0 | 108 | 48 % |
 
-Sizes: S = 46, M = 39, L = 21 · remaining effort ≈ 85 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 48, M = 39, L = 21 · remaining effort ≈ 86 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -32,6 +32,8 @@ Sizes: S = 46, M = 39, L = 21 · remaining effort ≈ 85 agent-days (S = ½, M =
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
 | [T-BLT-16](epics/BLT/tasks/T-BLT-16-index-evaluation-order-pin.md) | Pin left-to-right evaluation of the two operands of an index read: `f(a)[g(b)]` with two failing or side-effecting operands, Node vs Lean |  | S | translate | — |
 | [T-RUN-08](epics/RUN/tasks/T-RUN-08-no-owner-runner-fault.md) | Decide and implement what a runner fault with no owning call becomes (an unhandled rejection after a call returned must not turn the next call into `runner: died`) |  | M | drt | — |
+| [T-PIPE-09](epics/PIPE/tasks/T-PIPE-09-harden-drt-command-and-seam-tests.md) | Harden the tests T-PIPE-05 left with surviving mutations: the drt command's oracle-build exit code, the profile arithmetic, and seam rule (c); refresh two stale comments |  | S | evidence | — |
+| [T-PIPE-10](epics/PIPE/tasks/T-PIPE-10-fs-free-golden-reader-in-tsir.md) | One golden reader: an fs-free TSIR golden decoder in @ts-lean/tsir replaces the translate tests' private copy and the duplicated goldenFileName |  | S | evidence | — |
 
 ## 3. External waits
 
@@ -136,6 +138,8 @@ _None._
 | C07.10 | **Soundness (PROVEN evidence).** The kernel audit trusts "the running `lean`'s `lib/lean`… | T-PIPE-01 (`done`) | closed |
 | C07.11 | Type-valid extraction is not the only extraction. Outside `packages/cli/src` (which T-PIP… | T-PIPE-07 (`todo`) | open |
 | C07.12 | Two behaviours of `runVerifyPipeline` have no test: `relativeTo` (dropping it leaves abso… | T-PIPE-08 (`done`) | closed |
+| C07.13 | Mutations of T-PIPE-05's code survive every test: `runDrtCommand` returns 0 instead of 2 … | T-PIPE-09 (`todo`) | open |
+| C07.14 | The TSIR golden layout has two owners: `goldenFileName` is defined in `cli/src/corpus.ts`… | T-PIPE-10 (`todo`) | open |
 | C08.1 | The PROVEN rule (kernel replay passes and every axiom is allowed) is written four times. | T-CLAIM-01 (`done`), T-CLAIM-02 (`todo`) | open |
 | C08.2 | `ALLOWED_AXIOMS` is re-declared in `verify.ts` instead of imported from `kernel-audit.ts`… | T-PIPE-02 (`done`), T-CLAIM-02 (`todo`) | open |
 | C08.3 | The SMT verdict ladder is split over three modules: `solveOne` (query tiers), `replayOnce… | T-CLAIM-03 (`todo`) | open |
@@ -178,7 +182,7 @@ _None._
 - **W8** — T-FLOW-08, T-BLT-02 ✓, T-BLT-10 ✓, T-RUN-01 ✓, T-CHK-07, T-OUT-02 ✓, T-OUT-04 ✓
 - **W9** — T-BLT-03, T-BLT-13 ✓, T-RUN-08, T-PIPE-04 ✓
 - **W10** — T-FLOW-05, T-BLT-05, T-BLT-16, T-RUN-02, T-PIPE-05 ✓, T-PIPE-08 ✓, T-CHK-08
-- **W11** — T-FLOW-07, T-BLT-06, T-VAL-05
+- **W11** — T-FLOW-07, T-BLT-06, T-VAL-05, T-PIPE-09, T-PIPE-10
 - **W12** — T-RUN-03, T-CLAIM-02, T-CHK-06
 - **W13** — T-FLOW-06, T-FLOW-11, T-BLT-07, T-RUN-04, T-CLAIM-04, T-CHK-11
 - **W14** — T-FLOW-13, T-BLT-08, T-VAL-06, T-CLAIM-03, T-CHK-EXIT, T-OUT-05
@@ -314,10 +318,12 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | [T-PIPE-03](epics/PIPE/tasks/T-PIPE-03-lean-scenarios.md) | Recorded Lean scenarios behind the port, re-checked against the real toolchain by a gate | `done` | claude-impl-pipe03 | M |  | W2 | T-PIPE-02 | D-07, D-10, D-12 | C07.2 | — |
 | [T-PIPE-04](epics/PIPE/tasks/T-PIPE-04-verify-pipeline.md) | One verify pipeline: type-valid extraction is the only extraction, and the corpus and project targets share every step | `done` | impl-T-PIPE-04 | L | soundness | W9 | T-PIPE-03, T-OUT-02, T-VAL-04, T-P2-55 | D-07, D-10, D-12 | C07.1, C07.5, C07.6, C07.8 | T-P2-58 |
 | [T-PIPE-05](epics/PIPE/tasks/T-PIPE-05-drt-through-pipeline.md) | DRT through the pipeline: corpusFunctions and buildOracle move to pipeline/drt-corpus.ts, and drt tests stop importing cli | `done` | impl-T-PIPE-05 | S |  | W10 | T-PIPE-04, T-RUN-01 | D-07, D-10, D-12 | C07.7 | — |
-| [T-PIPE-06](epics/PIPE/tasks/T-PIPE-06-converge-lean-consumers.md) ★ | Every Lean consumer goes through the `cli/src/lean` leaf module; check step 82 enforces L1–L5 | `todo` | — | S |  | W16 | T-CLAIM-05, T-OUT-03, T-CHK-07, T-FLOW-07, T-RUN-04, T-P4-07, T-RUN-05 | D-07, D-10, D-12 | C07.2 | — |
+| [T-PIPE-06](epics/PIPE/tasks/T-PIPE-06-converge-lean-consumers.md) ★ | Every Lean consumer goes through the `cli/src/lean` leaf module; check step 82 enforces L1–L5 | `todo` | — | S |  | W16 | T-CLAIM-05, T-OUT-03, T-CHK-07, T-FLOW-07, T-RUN-04, T-P4-07, T-RUN-05, T-PIPE-09 | D-07, D-10, D-12 | C07.2 | — |
 | [T-PIPE-07](epics/PIPE/tasks/T-PIPE-07-untyped-extraction-callers.md) ★ | Type-valid extraction is the only extraction outside the front: scripts and package tests leave the untyped extractProgram, and a gate fails on a new caller | `todo` | — | L |  | W18 | T-PIPE-04, T-PIPE-06, T-TRK-03, T-TRK-06, T-OUT-05 | D-07, D-10, D-12 | C07.11 | — |
 | [T-PIPE-08](epics/PIPE/tasks/T-PIPE-08-pin-verify-pipeline-mutation-survivors.md) | Pin the two verify-pipeline mutation survivors: absolute paths are made relative, and a failing second corpus build fails the step | `done` | impl-T-PIPE-08 | S |  | W10 | T-PIPE-04 | D-07 | C07.12 | — |
-| [T-PIPE-EXIT](epics/PIPE/tasks/T-PIPE-EXIT-pipe-exit.md) ★ | Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W19 | T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06, T-PIPE-07, T-PIPE-08 | D-07, D-10, D-12 | — | — |
+| [T-PIPE-09](epics/PIPE/tasks/T-PIPE-09-harden-drt-command-and-seam-tests.md) | Harden the tests T-PIPE-05 left with surviving mutations: the drt command's oracle-build exit code, the profile arithmetic, and seam rule (c); refresh two stale comments | `todo` | — | S |  | W11 | T-PIPE-05 | D-07, D-12 | C07.13 | — |
+| [T-PIPE-10](epics/PIPE/tasks/T-PIPE-10-fs-free-golden-reader-in-tsir.md) | One golden reader: an fs-free TSIR golden decoder in @ts-lean/tsir replaces the translate tests' private copy and the duplicated goldenFileName | `todo` | — | S |  | W11 | T-PIPE-05 | D-07, D-12 | C07.14 | — |
+| [T-PIPE-EXIT](epics/PIPE/tasks/T-PIPE-EXIT-pipe-exit.md) ★ | Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W19 | T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06, T-PIPE-07, T-PIPE-08, T-PIPE-09, T-PIPE-10 | D-07, D-10, D-12 | — | — |
 
 ### [CLAIM — One claim-level judgement](epics/CLAIM/README.md)
 

@@ -12,6 +12,8 @@ depends_on: [T-CLAIM-01, T-RUN-04, T-PS-17]
 human_gate: null
 touches:
   - "packages/cli/src/commands/analyze.ts"
+  - "packages/cli/src/claims.ts"
+  - "packages/cli/test/claims.test.ts"
   - "packages/cli/test/analyze.test.ts"
   - "packages/smt/src/solve.ts"
   - "packages/smt/src/reify.ts"
@@ -79,6 +81,7 @@ relates: [T-PS-21, T-RUN-03]
   - `benchEntryVerdict` orders `spec` first, stops at the first `confirmed: true`, and returns `judgeSpec` of what it saw;
   - `summarizeQueries` counts judgements by level;
   - the TSL-E5 bench median counts `level === "REFUTED" && query === "spec"`;
+  - `replayStatus` (T-RUN-03's first-class replay status, `ok | thrown | outside | failed | timeout`) is read, not recomputed: `replayedRow` copies it and `queryEvidence` derives `confirmed` from it (`ok`/`thrown` only; `outside`, `failed` and `timeout` are never `confirmed`). `AnalyzeRowView` in `claims.ts` gains the optional `replayStatus`, and `claimInvariants` adds problems for: an unknown value, a REFUTED row whose status is not `ok`/`thrown`, and an `outside`/`failed`/`timeout` row whose level is not `unconfirmed`. No format change (the field and its CCR are T-RUN-03's); `claims.test.ts` gains one row per case;
   - before writing, `claimInvariants(report)` runs; any problem prints `ts-lean internal error: invalid smt-analyze/3: …` and exits 1 with nothing written;
   - `Verdict`, `aggregateVerdict`, `NO_QUERY_REASON` and the mapping in `queryVerdict`/`replayedVerdict` are deleted.
 - **Tests:** `packages/cli/test/analyze.test.ts` and `packages/smt/test/reify.test.ts` are retargeted (see Tests).
@@ -138,7 +141,7 @@ export async function benchEntryVerdict(solved: readonly SolvedQuery[], replay: 
 ## Pitfalls
 - **T-PS-21's bug class.** A function BOUNDED beside an unknown or unconfirmed query must not come back. The whole table is in `claims.test.ts`, and the bench-entry orchestration tests stay here.
 - **TSL-S8.** A REFUTED row without its replay record must be impossible. The self-check refuses to write it, and T-CLAIM-05's gate re-checks the written document.
-- **D-06 `stack → outside`.** It made a stack-overflow-only replay unconfirmed. Keep that rule where T-RUN-02 put it (on `TsReplay`); the claims mapping only reads `confirmed`.
+- **D-06 `stack → outside`.** It made a stack-overflow-only replay unconfirmed. Keep that rule where T-RUN-02 put it (on `TsReplay`); the claims mapping reads `confirmed` and validates `replayStatus` (above).
 - **Bench labels.** They are redacted (`redactBenchLabel`) and carry no depth. Keep them byte-identical.
 
 ## Out of scope

@@ -22,6 +22,7 @@ touches:
   - "packages/drt/src/probe.ts"
   - "packages/drt/test/compare.test.ts"
   - "packages/drt/test/run.test.ts"
+  - "packages/cli/test/drt-gate.test.ts"
   - "packages/cli/test/drt-post-state.test.ts"
   - "packages/cli/test/fixtures/drt-post-state/**"
   - ".reports/tsl/drt/pr.json"
@@ -92,6 +93,7 @@ Spec 009 §7–§8 are revised. Node-vs-Lean probes over the backward fixtures a
 - `spec/decisions/012-tier1-ownership.md` and `spec/decisions/014-differential-random-testing-gate.md`.
 - `.plan/phases/P4-drt/tasks/T-P4-05-*.md`, the handoff (review fix 1: "a declaration with a declared-mutated parameter is a harness failure").
 - `lean/TsLean/Oracle.lean:252–363` (`Outcome`, `observe`, `Outcome.toJson`, dispatch).
+- **Where the DRT proxy tests are now.** T-PIPE-05 (b8f19e7f) moved the real-oracle sections ("the real oracle behind a mutating proxy", the T-P4-12 sentinel strings, "determinism", the `rerunMinimal` tests) from `packages/drt/test/run.test.ts` to `packages/cli/test/drt-gate.test.ts`. `drt/test/run.test.ts` keeps the fake-oracle Node-side sections ("Node-side observations against a fake oracle", the bigint `captureNode` section). A test or instruction in this task that concerns the mutating proxy, the real oracle or the harness failure for a declared-mutated declaration is therefore in `drt-gate.test.ts` (that file is in `touches`); locate with `rg -n 'mutat' packages/cli/test/drt-gate.test.ts packages/drt/test/run.test.ts`. T-CLAIM-04 also edits `drt-gate.test.ts` and this task depends on it (V8).
 - `packages/translate/src/oracle.ts`, as T-VAL-05 and T-OUT-03 left it (`leanCodec`, `renderEntries`, the refused-entry path).
 - `packages/drt/src/compare.ts`:
   - `:37–75` (`LeanAnswer`, `NodeCapture`);

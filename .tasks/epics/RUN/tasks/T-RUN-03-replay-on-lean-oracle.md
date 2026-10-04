@@ -16,6 +16,7 @@ touches:
   - "packages/drt/src/index.ts"
   - "packages/drt/test/probe.test.ts"
   - "packages/drt/test/run.test.ts"
+  - "packages/cli/test/drt-gate.test.ts"
   - "packages/cli/src/replay-target.ts"
   - "packages/cli/test/replay-target.test.ts"
   - "packages/cli/src/commands/analyze.ts"
@@ -104,6 +105,7 @@ relates: [T-PS-07]
 - `packages/cli/src/commands/analyze.ts`: the args, `runAnalyze`, `rowJson`, the summary and stdout.
 - `packages/tsir/src/canonical.ts#moduleHash` (T-CLAIM-01).
 - `packages/cli/test/analyze-bigint.test.ts` (T-BUG-01); the fake/proxy oracle in `packages/cli/test/drt-gate.test.ts` (moved there by T-PIPE-05 from `drt/test/run.test.ts:141–230, :300–360`).
+  **The proxy tests moved.** Since T-PIPE-05 (b8f19e7f) the real-oracle sections (the mutating proxy, `rerunMinimal`, T-P4-12) live in `packages/cli/test/drt-gate.test.ts`; `packages/drt/test/run.test.ts` no longer imports `runSingle`. Find them with `rg -n 'runSingle|rerunMinimal' packages/*/test` before deleting or rewriting.
 - `spec/components/010-smt-analyzer.md` §7; `spec/components/009-drt-encoding.md` §7.
 
 ## Deliverables
@@ -146,6 +148,10 @@ relates: [T-PS-07]
   - **Keys added after `result` on every REFUTED/unconfirmed row.** They are not part of the view, but the view permits them:
     - `lean`: exactly the `ReplayOutcome.lean` union of T-CLAIM-01, which is D-06's `LeanReplay`: `{k:"agree"}`, `{k:"diverge", kind, ts, lean}`, `{k:"outside", reason}`, `{k:"harness", detail}` or `{k:"skipped", reason}`;
     - `findings`: `[{ k, args (tsl-value/0 JSON), request, kind, ts, lean, replay: "pnpm ts-lean drt --only <fn>" }]`, `k` ∈ `translation-divergence | harness`.
+  - **The replay's own status is first-class (item from the T-RUN-02 implementer; filed 2026-10-05).** T-RUN-02 gave `ReplayEvidence.replay.status` the value `"outside"` and left the row with only the `reason` text (`outside the model: …`, `replay failed: …`), so a consumer cannot tell a TS replay that went outside the model from one that failed, timed out or simply did not confirm without parsing prose. Every REFUTED/unconfirmed row therefore also carries, after `findings`:
+    - `replayStatus`: the closed set `"ok" | "thrown" | "outside" | "failed" | "timeout"`, the TS side of `ReplayEvidence.replay.status` (`ok`/`thrown` = the real call returned/threw; `outside` = stack overflow or erased facts, never confirms; `failed` = the port's `failed` (T-RUN-02's evidence value `"error"` is renamed `failed` in the report and in `ReplayEvidence`, one rename, pinned by `replay-rules.test.ts`); `timeout`). The `reason` text keeps its wording; `replayStatus` is the machine-readable form and the only thing a consumer may branch on. `replayStatus` is independent of `lean` (the Lean side's `outside`).
+    - A REFUTED row has `replayStatus` `ok` or `thrown`; `outside`, `failed` and `timeout` rows are `unconfirmed` (a violated pairing is a `claimInvariants` problem, T-CLAIM-03).
+    - `summary` gains `replayOutside`, `replayFailed`, `replayTimeout` (counts of rows by `replayStatus`), beside `translationDivergences` and `leanSkipped`.
   - **Keys added to `summary`:** `queries` (kept from `/2`), `translationDivergences`, and `leanSkipped` (a count per skip-reason class). `claimInvariants` ignores keys outside the view.
   - stdout prints one line per finding.
 - **Tests** (below), including the fixture `packages/cli/test/fixtures/analyze-lean-replay/`:
@@ -153,7 +159,7 @@ relates: [T-PS-07]
   - `src/m.ts`, with one function whose `ensures` is false at a known input and one correct function;
   - `fake-oracle.mjs`, a JSON-lines oracle that answers a scripted wrong `ok` for one function and delegates nothing else.
 - **`packages/cli/test/analyze-bigint.test.ts`:** extended **only** with the expected `lean` field: `skipped`, with a reason naming `u` and `bigint` (D-06 Consequences 1). Every other assertion stays byte-identical.
-- **`spec/components/010-smt-analyzer.md` §7:** replay through the port on both sides, the Decision 7 table, skip reasons, findings, the `smt-analyze/3` fields, and `stack → outside` (if T-RUN-02 did not already land it). **`spec/components/009-drt-encoding.md` §7:** the differential probe as the one "one input on both sides" operation, used by DRT confirmation and SMT replay. One CCR.
+- **`spec/components/010-smt-analyzer.md` §7:** replay through the port on both sides, the `replayStatus` field and its closed set (the same CCR as the rest of the `smt-analyze/3` revision; if T-RUN-02 already reserved one, cite it), the Decision 7 table, skip reasons, findings, the `smt-analyze/3` fields, and `stack → outside` (if T-RUN-02 did not already land it). **`spec/components/009-drt-encoding.md` §7:** the differential probe as the one "one input on both sides" operation, used by DRT confirmation and SMT replay. One CCR.
 - **`docs/cli.md`:** `analyze --oracle`, `--lean-replay`, the new report fields and the finding lines.
 
 ## Interface
@@ -213,7 +219,7 @@ export function openReplayTarget(options: {
   - `packages/cli/test/analyze-lean-replay.test.ts` (fake oracle, real oracle, disabled, unavailable);
   - the Decision 7 rows in `packages/smt/test/replay-rules.test.ts`;
   - the `Verdict`/`LeanSide` exhaustiveness in `packages/cli/test/replay-target.test.ts`.
-- **Deleted as waste:** the `runSingle`-specific tests, now covered by `probe.test.ts`. Their fake-oracle fixtures are reused.
+- **Deleted as waste:** the `runSingle`-specific tests, now covered by `probe.test.ts`. They live in `packages/cli/test/drt-gate.test.ts` (the `rerunMinimal` / T-P4-12 sections), not in `drt/test/run.test.ts` (T-PIPE-05 moved them; `drt-gate.test.ts` is in this task's `touches` for that reason). Their fake-oracle fixtures are reused. Ordering with T-CLAIM-04, the other task that touches `drt-gate.test.ts`: T-CLAIM-04 depends on this task, so this task edits the file first (V8).
 - **Kept unchanged (regression guards):**
   - the DRT `pr` gate and reports, byte-identical;
   - `packages/cli/test/analyze-bigint.test.ts` except the added `lean` field;
@@ -226,6 +232,7 @@ export function openReplayTarget(options: {
 - [ ] `pnpm ts-lean drt --profile pr --jobs 4 --out /tmp/drt1 && cmp /tmp/drt0/pr.json /tmp/drt1/pr.json` → identical
 - [ ] `pnpm vitest run packages/drt/test/probe.test.ts packages/smt/test/replay-rules.test.ts packages/cli/test/replay-target.test.ts packages/cli/test/analyze-lean-replay.test.ts packages/cli/test/analyze-bigint.test.ts packages/cli/test/analyze.test.ts` → green
 - [ ] `pnpm ts-lean analyze --out /tmp/a1.json` → `reportVersion` is `smt-analyze/3`; `modules` lists every analyzed module with its `tsirHash`; every REFUTED and unconfirmed row has a `lean` field (a jq check in the handoff: `jq '[.functions[] | select(.verdict=="REFUTED" or .verdict=="unconfirmed") | select(.lean == null)] | length'` → `0`)
+- [ ] `replayStatus`: a test in `analyze.test.ts` (and `replay-rules.test.ts` for the rename) drives one row of each status through the scripted target and asserts the report row's `replayStatus` and unchanged `reason` text; `jq '[.functions[] | select(.verdict=="REFUTED" or .verdict=="unconfirmed") | select(.replayStatus == null)] | length' /tmp/a1.json` → `0`; mutation: mapping `outside` to `failed` in `rowJson` is caught.
 - [ ] T-CLAIM-01's view parses a RUN-03 report. A test in `packages/cli/test/analyze.test.ts`:
   - types the parsed `/tmp/a1.json` (and a `--bench` report) as `AnalyzeReportView` (a compile-time check: the test file imports the type from `packages/cli/src/claims.ts`);
   - asserts `claimInvariants(report)` → `[]`;
