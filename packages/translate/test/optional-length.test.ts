@@ -20,18 +20,33 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
 
 const REL = "packages/translate/test/fixtures/optional-length/input.ts"
 
-/** The record each function's `{ … } | undefined` parameter wraps (the shape alias spelling). */
-const RECORD: Readonly<Record<string, { readonly alias: string; readonly field: string }>> = {
-  optLen: { alias: "Record_RecordA", field: "a" },
-  optStrLen: { alias: "Record_RecordS", field: "s" },
-  midLen: { alias: "Record_RecordItems", field: "items" },
+/** The record alias each function's object parameter has (the shape alias spelling). */
+const RECORD: Readonly<Record<string, string>> = {
+  optLen: "Record_RecordA",
+  optStrLen: "Record_RecordS",
+  midLen: "Record_RecordItems",
+  lazyIdx: "Record_RecordLa",
+  eagerIdx: "Record_RecordEa",
+  strIdx: "Record_RecordSs",
+  chainField: "Record_RecordPa",
+  chainOptField: "Record_RecordPb",
+  mapSize: "Record_RecordMm",
+  setSize: "Record_RecordSt",
 }
-/** Functions whose parameter is `T | undefined` (an `Option` in Lean). */
-const OPTIONAL = new Set(["optLen", "optStrLen", "maybeLen", "maybeIsUndefined", "midLen"])
+/** Functions whose first parameter is `T | undefined` (an `Option` in Lean). */
+const OPTIONAL = new Set(["optLen", "optStrLen", "maybeLen", "maybeIsUndefined", "midLen", "lazyIdx", "strIdx", "chainField", "chainOptField", "mapSize", "setSize"])
+/** Functions whose result is `T | undefined` (an `Option` in Lean). */
+const OPTIONAL_RESULT = new Set(["maybeLen", "lazyIdx", "strIdx", "chainField", "chainOptField", "mapSize", "setSize"])
+/** Record fields that are optional (`Option _`) in the Lean structure. */
+const OPTIONAL_FIELDS = new Set(["pb"])
 
 interface Row {
   readonly fn: string
   readonly arg: unknown
+  /** The second argument (a number), for the two-parameter functions. */
+  readonly x?: number
+  /** `"error"`: Lean must NOT produce `.ok` (the Node value is not compared). */
+  readonly lean?: "error"
 }
 
 const ROWS: readonly Row[] = [
@@ -57,6 +72,30 @@ const ROWS: readonly Row[] = [
   { fn: "midLen", arg: { items: [""] } },
   { fn: "midLen", arg: { items: [] } },
   { fn: "midLen", arg: undefined },
+  // Laziness: `o?.la[x + 0.5]` evaluates the index only when `o` is present. With
+  // `o = none` the index (`JsNum.add x JsNum.frac`, which fails `nonIntegral`)
+  // never runs, so the result is `some (.ok none)`. The same expression on a
+  // present receiver, and on a plain receiver (`o.ea[x + 0.5]`), does run and is
+  // NOT `.ok`: that keeps the `none` row from passing vacuously.
+  { fn: "lazyIdx", arg: undefined, x: 3 },
+  { fn: "lazyIdx", arg: { la: [1, 2, 3, 4] }, x: 3, lean: "error" },
+  { fn: "eagerIdx", arg: { ea: [1, 2, 3, 4] }, x: 3, lean: "error" },
+  // A string receiver goes through `JsString.atIdx`, not the array function.
+  { fn: "strIdx", arg: { ss: "hey" }, x: 1 },
+  { fn: "strIdx", arg: { ss: "hey" }, x: 5 },
+  { fn: "strIdx", arg: { ss: "" }, x: 0 },
+  { fn: "strIdx", arg: undefined, x: 0 },
+  // A chain continuation through a record field: map (`o?.pa.qa`) and bind when the field is optional (`o?.pb?.qb`).
+  { fn: "chainField", arg: { pa: { qa: 7 } } },
+  { fn: "chainField", arg: undefined },
+  { fn: "chainOptField", arg: { pb: { qb: 8 } } },
+  { fn: "chainOptField", arg: { pb: undefined } },
+  { fn: "chainOptField", arg: undefined },
+  // `.size` of a Map / Set under a chain.
+  { fn: "mapSize", arg: { mm: new Map() } },
+  { fn: "mapSize", arg: undefined },
+  { fn: "setSize", arg: { st: new Set() } },
+  { fn: "setSize", arg: undefined },
 ]
 
 function term(v: unknown): string {
@@ -65,26 +104,34 @@ function term(v: unknown): string {
   if (typeof v === "number") return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
   if (typeof v === "string") return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
   if (Array.isArray(v)) return `[${v.map(term).join(", ")}]`
+  if (v instanceof Map && v.size === 0) return "TsLean.JsMap.empty"
+  if (v instanceof Set && v.size === 0) return "TsLean.JsSet.empty"
+  if (typeof v === "object" && v !== null) {
+    const fields = Object.entries(v).map(([k, f]) => `${k} := ${OPTIONAL_FIELDS.has(k) && f !== undefined ? `(some ${term(f)})` : term(f)}`)
+    return `{ ${fields.join(", ")} }`
+  }
   throw new Error(`no Lean term for ${String(v)}`)
 }
 
 /** The Lean argument: the value, wrapped in `some` when the parameter is optional. */
 function argTerm(row: Row): string {
   if (row.arg === undefined) return "none"
-  const rec = RECORD[row.fn]
-  const inner = rec === undefined ? term(row.arg) : `({ ${rec.field} := ${term((row.arg as Record<string, unknown>)[rec.field])} } : ${rec.alias})`
+  const alias = RECORD[row.fn]
+  const inner = alias === undefined ? term(row.arg) : `(${term(row.arg)} : ${alias})`
   return OPTIONAL.has(row.fn) ? `(some ${inner})` : inner
 }
 
-/** The result as an `Option`-typed Lean term for `maybeLen`, a plain term otherwise. */
+/** The result as an `Option`-typed Lean term for the `T | undefined` functions, a plain term otherwise. */
 function resultTerm(fn: string, v: unknown): string {
-  if (fn === "maybeLen") return v === undefined ? "none" : `(some ${term(v)})`
+  if (OPTIONAL_RESULT.has(fn)) return v === undefined ? "none" : `(some ${term(v)})`
   return term(v)
 }
 
 function guardFor(row: Row, node: unknown): string {
-  const call = `(${row.fn} (ε := Empty) ${argTerm(row)})`
-  return `-- ${row.fn}(${JSON.stringify(row.arg)}) — Node: ${JSON.stringify(node) ?? "undefined"}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${resultTerm(row.fn, node)}) | _ => false)`
+  const call = `(${row.fn} (ε := Empty) ${argTerm(row)}${row.x === undefined ? "" : ` ${term(row.x)}`})`
+  const head = `-- ${row.fn}(${JSON.stringify(row.arg) ?? "undefined"}${row.x === undefined ? "" : `, ${row.x}`}) — Node: ${JSON.stringify(node) ?? "undefined"}`
+  if (row.lean === "error") return `${head} (Lean must not be .ok)\n#guard (match ${call}.run with | some (.ok _) => false | _ => true)`
+  return `${head}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${resultTerm(row.fn, node)}) | _ => false)`
 }
 
 async function fixture(): Promise<TsirModule> {
@@ -96,8 +143,8 @@ async function fixture(): Promise<TsirModule> {
 describe("`.length` under an optional chain, in the real Lean compiler against fresh Node runs (T-BLT-10)", () => {
   it("every row agrees with Node", { timeout: 600000 }, async () => {
     const mod = await fixture()
-    const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (x: unknown) => unknown>
-    const guards = ROWS.map((row) => guardFor(row, (exports[row.fn] as (x: unknown) => unknown)(row.arg)))
+    const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (x: unknown, y?: unknown) => unknown>
+    const guards = ROWS.map((row) => guardFor(row, (exports[row.fn] as (x: unknown, y?: unknown) => unknown)(row.arg, row.x)))
     const emitted = moduleText(mod).join("\n")
     const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n`)
     expect(result.output).not.toContain("error")

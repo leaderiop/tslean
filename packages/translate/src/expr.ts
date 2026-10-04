@@ -693,7 +693,7 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // takes the value. Applying it to the `Option` is a Lean type error at
       // best; refuse it here until the rows take an `Option` receiver (T-BLT-10 audit).
       if (expr.receiver !== null && expr.receiver.type.k === "option") {
-        return refuse("TSL-E500", `the library call \`${expr.model}\` on an optional-chain receiver (\`o?.a.f(…)\`) has no emission`)
+        return refuse("TSL-E500", `the library call \`${expr.model}\` on an optional-chain receiver (\`o?.a.f(…)\`, \`a?.f(…)\`) has no emission`)
       }
       const receiver = expr.receiver === null ? null : emitExpr(expr.receiver, ctx)
       const { bindings, argDocs } = emitArgs(expr.args, ctx)
@@ -736,7 +736,7 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // The receiver of a member call is the external's first argument and is
       // evaluated first (JS order): `xs.find(f)` is `ext_…find_<hash> xs f`.
       if (expr.receiver !== undefined && expr.receiver.type.k === "option") {
-        return refuse("TSL-E500", `the external call \`${expr.ext}\` on an optional-chain receiver (\`o?.a.f(…)\`) has no emission`)
+        return refuse("TSL-E500", `the external call \`${expr.ext}\` on an optional-chain receiver (\`o?.a.f(…)\`, \`a?.f(…)\`) has no emission`)
       }
       const receiver = expr.receiver === undefined ? null : emitExpr(expr.receiver, ctx)
       const sig = externalSignature(expr.ext, expr.args.map((a) => a.type), expr.type, expr.receiver?.type)
