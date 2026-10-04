@@ -3,7 +3,7 @@ import { lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:
 import { dirname, join, resolve } from "node:path"
 import type { ModuleSourceMap, SourceMapEntry } from "@ts-lean/translate"
 import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
-import { SCHEMA_VERSION, toCanonicalJson } from "@ts-lean/tsir"
+import { SCHEMA_VERSION, idModule, toCanonicalJson } from "@ts-lean/tsir"
 import { leanRootProblem, moduleIdentity } from "@ts-lean/translate"
 import { ProjectRefused, compareTree, extractTypeValid, formatDiagnostic, leanCorpusFiles, readTsirGoldens, staleTsirFiles, tsirGoldenFiles, writeLeanTree } from "../corpus.ts"
 import type { GoldenManifest } from "../corpus.ts"
@@ -348,8 +348,9 @@ interface DeclRow {
   theorems: { readonly name: string; readonly status: string }[]
 }
 
+/** The module path of a `v:`/`t:` declaration id: `idModule`, the one parser of the id grammar (D-10 §2). */
 function moduleOf(id: string): string {
-  return id.slice(id.indexOf(":") + 1, id.indexOf("#"))
+  return idModule(id) ?? ""
 }
 
 const spanContains = (outer: SourceSpan, inner: SourceSpan): boolean =>

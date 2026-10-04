@@ -21,6 +21,7 @@ touches:
   - "scripts/check-corpus-sourcemaps.mjs"
   - "scripts/gen-loop-examples.mjs"
   - "scripts/tsl-census-e2e.mjs"
+  - "scripts/gen-tsir-goldens.mjs"
   - "scripts/check-translate-imports.mjs"
   - "scripts/check-steps/84-translate-imports.mjs"
   - "tests/check-translate-imports.test.ts"
@@ -116,6 +117,7 @@ Spec 004 and `.plan/ARCHITECTURE.md` §2 describe what ships. The corpus, its so
 - **`packages/cli/src/commands/drt.ts`**: the corpus oracle table is `translate(covered, { root }).oracle`. Delete `import { oracleTable } from "../../../translate/src/oracle.ts"`.
 - **`packages/cli/src/commands/verify.ts`**: `indexMaps` keys modules by `translation.modules.get(path)!.lean` from `leanCorpusTranslation`. `moduleIdentity` is no longer used.
 - **`packages/cli/src/commands/translate.ts`**: unchanged behaviour, adjusted to the pruned exports if needed.
+- **`scripts/gen-tsir-goldens.mjs`** (T-NAME-01 review): `printParity` still parses declaration ids by hand (`r.decl.slice(r.decl.indexOf(":") + 1, r.decl.indexOf("#"))`, twice). Use `idModule` from `@ts-lean/tsir`, so that `ids.ts` is the only parser of `v:`/`t:`/`l:` ids across `scripts/` too. The output is unchanged (`node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check`).
 - **`scripts/check-corpus-sourcemaps.mjs`**:
   - First half: translate the golden modules with `translate()` (through the package entry), then check each committed map with `verifySourceMap` against the committed Lean text. Its Lean names come from `translation.declarations`/`translation.modules`, and the script spells nothing.
   - Second half: keep the independent oracle, which accounts for every TSIR declaration and every manifest refusal directly from the goldens.

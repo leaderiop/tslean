@@ -106,6 +106,12 @@ The exports that only tests used are removed here. The exports with consumers ou
     - `moduleIdentity` (`verify.ts`, census e2e).
   - Every other export is deleted, now that no test imports it: `translateModules`, `emitFunctions`, `emitTypeDecls`, `emitFunction`, `moduleRefusals`, `programFacts`, `moduleContext`, `mutualGroups`, `callGraph`, `throwingFunctions`, `errorTypeName`, `moduleDependencies`, `oracleFiles`, `EmitContext` and the rest of the `export *` surface.
 - **`packages/translate/src/layout.ts` is deleted**; the tests no longer need the shim.
+- **Leftovers T-NAME-01 deliberately kept, all deleted here (T-NAME-01 review).**
+  - The private three-path `moduleFiles` helper in `emit.ts` (it feeds `ModuleTranslation.files`; `funs.test.ts` pins those paths): delete it with the three-file layout and move the `funs.test.ts` path expectations to the assembled file.
+  - The `root = DEFAULT_LEAN_ROOT` default of `namespacePrefix` in `lean-names.ts` (the shim's tests were its only users): the root becomes required, or `namespacePrefix` becomes internal.
+  - The `ctx.names ?? scopeNames({})` fallback in `types.ts` `leanType` and the `names = scopeNames({}, mod)` default of `emitTypeDecls`: `names` becomes required (they are `scopeNames` uses, covered by the `scopeNames` acceptance below).
+  - `backward.ts`' `scopeNames({}).isVocabulary`: only if `backward.ts` still exists (T-OUT-03 deletes it).
+  - `localName` (exported by `lean-names.ts`, imported by `loops.ts`, `stmt.ts` and `backward.ts`): either `DeclarationScope` carries it, or it stays an internal of `lean-names.ts` with no importer outside the module. Decide and record it in the handoff.
 - **`packages/cli/src/corpus.ts`.**
   - `leanCorpusFiles` calls `translate(covered, { root })`.
   - A non-empty `projectRefusals` becomes `ProjectRefused` (TSL-E510/E511, same messages and spans).
@@ -223,6 +229,7 @@ Error modes:
 - [ ] REF's fragment-link leftovers gone (T-REF-EXIT): `indexOfFacts` (the hand-built-context path of `program.ts`, called only by the transitional `moduleRefusals`/`programFacts` in `funs.ts`) and the `closed` option of `ProgramIndex.link`/`linkProgram` (a whole program is always closed once no context is hand-built): `rg -n "indexOfFacts|closed:|closed: boolean" packages/translate/src` → no match.
 - [ ] Three-file layout gone: `rg -n "moduleFiles|Types\.lean|Funs\.lean|FunsExternal_Template" packages/translate/src packages/cli/src` → no match (spec/doc mentions are T-OUT-02's).
 - [ ] `layout.ts` gone: `test ! -e packages/translate/src/layout.ts` → exit 0.
+- [ ] No transitional root default left: `rg -n -e "root: string = DEFAULT_LEAN_ROOT" -e "scopeNames" packages/translate/src packages/translate/test` → no match.
 - [ ] Corpus assembly left the CLI: `rg -n "open TsLean|import TsLean\.Value|contentHash|renderExternalsFile|renderShapesFile|translateModules|translateProgram" packages/cli/src/corpus.ts` → no match.
 - [ ] Interface surface: `rg -n "^export \*" packages/translate/src/index.ts` → no match, and every named export is either in the D-05 interface or carries `@deprecated transitional` naming its consumer and T-OUT-02.
 - [ ] The corpus builds: check step 75 (`lake build TsLeanCorpus`) → exit 0.

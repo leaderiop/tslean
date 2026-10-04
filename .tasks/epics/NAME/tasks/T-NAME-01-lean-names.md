@@ -3,7 +3,7 @@ id: T-NAME-01
 title: "LeanNames: one owner of every Lean spelling, no global root, and the id grammar in @ts-lean/tsir"
 phase: NAME
 lane: translate
-status: review
+status: done
 owner: claude-impl-name01
 claimed_at: 2026-10-04T13:03Z
 size: L
@@ -46,6 +46,23 @@ touches:
   - "scripts/tsl-census-e2e.mjs"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
+  - "packages/translate/src/program.ts"
+  - "packages/cli/src/commands/drt.ts"
+  - "scripts/gen-corpus-lean.mjs"
+  - "scripts/gen-loop-examples.mjs"
+  - "packages/translate/test/cross-module-ref.test.ts"
+  - "packages/translate/test/externals.test.ts"
+  - "packages/translate/test/name-collision.test.ts"
+  - "packages/translate/test/oracle.test.ts"
+  - "packages/translate/test/program.test.ts"
+  - "packages/translate/test/recursive.test.ts"
+  - "packages/translate/test/shadowing.test.ts"
+  - "packages/translate/test/shapes.test.ts"
+  - "packages/translate/test/sourcemap.test.ts"
+  - "packages/translate/test/spread-merge.test.ts"
+  - "packages/translate/test/wellformed.test.ts"
+  - "packages/translate/test/support/lean-probe.ts"
+  - "packages/cli/test/cross-module-ref.test.ts"
 kpis: []
 adrs: [ADR-EL-004, ADR-EL-013]
 evidence: []
@@ -309,3 +326,22 @@ Invariants:
   - The parity half of `lean-names.test.ts` (step 3) was not written, since the old spellers go in the same change; instead the committed corpus's source maps are the independent oracle for every declaration's qualified name.
 - Open: no unowned work found. Residuals and their owners: the `layout.ts` shim, `scopeNames` and the private `moduleFiles` helper (T-OUT-01); `moduleIdentity`, `translateProgram`, `oracleTable`'s root argument and the scripts' deep imports (T-OUT-02). `localName` is a pure function of `lean-names.ts` that `loops.ts`, `stmt.ts` and `backward.ts` still import (D-05 keeps block scoping of `locals` in `stmt.ts`; `DeclarationNames.local` serves `funs.ts`/lambdas); T-OUT-01's `DeclarationScope` may carry it.
 - Next: after merge the reviewer re-runs the generators (TSIR goldens → Lean corpus → digest; none changes), regenerates `.tasks/TRACKER.md`, and resolves the `spec/README.md` / `008` Change History and revision on rebase (keep both entries; CCR-EL-193).
+
+### 2026-10-04T16:40Z · claude-reviewer-name01 · review → done
+- Verdict: **approved** (one in-scope fix and ownership lines added by the reviewer).
+- Old-vs-new comparison (old = main @ 5c58afec in a separate worktree, new = this branch; the same front-end TSIR fed to both):
+  - Goldens, `leanCorpusFiles` under 8 roots (`TsLeanCorpus`, `MyProj`, `Foo`, `A1`, `Oracle2`, `Corpus_x`, ...) x forward/reverse: 1548 files byte-identical; no `TsLeanCorpus` string appears in any non-default-root output.
+  - Synthetic projects x 14 roots x forward/reverse (196 cases): (p1) same basenames in `a/`, `b/`, `a/sub/` with cross-module `v:` constants, calls and types and a declaration named `none`; (p2) vocabulary and keyword names (`some`, `pure`, `Option`, `List`, `TsLean`, `throwJs`, `_root_`, `ε`, `Record_X`, `Union_Y`, `fun`, `def`, `end`, `match`, `$dollar`, `naïve`, `add_1` colliding with an invented name), locals spelled like the root and like emitter helpers, loops; (p3) ten TSL-E510 layouts (`2fa`, `type`, `a-b` vs `aB`, `oracle`, `external`, `a+b`, `myproj/x` under `MyProj`, `lib/tsLean/jsNum`, `m/oracle`); (p6) a module component spelled like the root; handbuilt TSL-E511 cycles (2-cycle, 3-cycle, self-cycle) alone and mixed with a TSL-E510 module; invalid roots (`bad`, `TsLean`, `Option`). All identical: Lean text, source maps, oracle files, `ProjectRefused` (what, codes, messages, spans, order) and root errors. The ONLY differences (20 cases, 160 lines, all in p2 and all containing `TsLeanCorpus`) are the documented one: a user name spelled `TsLeanCorpus` is emitter vocabulary only under the default root (`def TsLeanCorpus'` and `«TsLeanCorpus#0»` under `TsLeanCorpus`, plain under another root). That is sound (nothing the translator emits under another root names `TsLeanCorpus`) and is what the task's Pitfall requires.
+  - CLI `translate --namespace` old vs new on p1/p2/p3/p6 x 3 namespaces: stdout, stderr, exit codes and written trees identical (modulo the output path in the summary line and the same documented p2 difference); the refused projects (p3, p6/Foo) exit 2 with the same TSL-E510 text.
+  - `oracleTable(modules, root)` is identical under two roots and equal to main's `oracleTable(modules)` (so `drt.ts` passing `DEFAULT_LEAN_ROOT` is sound).
+- Hidden-default probe: with a temporary trap (reverted) that throws when `scopeNames` falls back to the default root, `leanCorpusFiles` over the goldens and all synthetic projects under non-default roots never reached it: no production path uses the default root. The remaining default uses are exactly: `scopeNames` (hand-built contexts, also reached through `types.ts` `leanType`'s `ctx.names ?? scopeNames({})` and `emitTypeDecls`' default, test/typeText only), `namespacePrefix`'s default, `translateProgram`'s default (loop-example generator and tests), `programFacts` (root-independent) and `drt.ts` (root-independent table). The last four were not all on the implementer's list (`leanType`/`emitTypeDecls` fallbacks and `namespacePrefix`'s default were): now owned by T-OUT-01 (see below).
+- Misuse of `forDeclaration`: the production callers (`emitFunction`/`emitConstant` through `emitProgram`) and every consumer (oracle, source maps, drt, verify, census, check steps) never hit the order guard; the guard is off only for hand-built contexts (`checkOrder: false`).
+- Commands (this worktree, rebased on main @ c1a5ef98 first, then re-run after the final rebase, see the merge entry):
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 129 files byte-identical; `scripts/gen-tsir-goldens.mjs --check` → 48 goldens byte-identical; `scripts/check-determinism.mjs --lean` → exit 0 (129 files, 47 source maps); `scripts/check-corpus-sourcemaps.mjs` → exit 0 (47 modules); `scripts/gen-loop-examples.mjs --check` → exit 0 and the output equal to main's; check step 75 (`lake build TsLeanCorpus` + axiom audit) → exit 0.
+  - The task's acceptance greps (with `-e` where alternation is used): global root, speller deletion, id-regex deletion, `layout.ts` has no `function`/`=>` → no match; `DEFAULT_LEAN_ROOT` hits as listed above; `expect(` count in `packages/translate/test` 1014 (main 953).
+  - New tests (33) and guards (58) pass; `pnpm check` on the rebased branch: vitest 204 files, 6494 passed, 3 failed, ONLY the baseline `tests/differential/evaluate-decision.differential.test.ts` (`fiber.succeedWith is not a function`, `../qadi` effect@4.0.0); `scripts/check-steps/14` and `49`-`82` run individually → all exit 0.
+- Findings and fixes by the reviewer:
+  - `packages/cli/src/commands/verify.ts` kept a hand parse of declaration ids (`moduleOf`, `id.slice(id.indexOf(":") + 1, id.indexOf("#"))`), outside the acceptance grep's paths. Replaced with `idModule` (`verify.test.ts`, `extract.test.ts` pass; `tsc -p packages/tsconfig.json` clean). Other hand parses of `v:`/`t:` ids found by an `rg` over all packages and scripts: `scripts/gen-tsir-goldens.mjs` `printParity` (now T-OUT-02's, added to its touches and Deliverables); `packages/front/src/{extract.ts,lower/module-init.ts}`, `packages/smt/src/reify.ts` (their own epics, Out of scope).
+  - Tests outside `touches` (translate tests and `support/lean-probe.ts`, `cli/test/cross-module-ref.test.ts`): diffed; every change is a root/names argument. In `cli/test/cross-module-ref.test.ts` the unit call of the deleted `leanLayoutProblems` goes through `leanCorpusFiles`/`ProjectRefused`; the expected strings are unchanged. No assertion changed or removed. Their paths, `program.ts`, `drt.ts` and the two generator scripts are now listed in this task's `touches` so the record is truthful.
+  - Ownership of the leftovers (nothing rots): the `layout.ts` shim, `scopeNames` and the private `moduleFiles` helper were already T-OUT-01's (acceptance greps); the `namespacePrefix` root default, the `leanType`/`emitTypeDecls` fallbacks, `backward.ts`' `scopeNames` use and `localName`'s importers are now listed in T-OUT-01 Deliverables with an acceptance grep; `moduleIdentity`, `translateProgram`, `oracleTable` and the scripts' deep imports are T-OUT-02's (already explicit).
+- Not blocking, noted: `check-corpus-sourcemaps.mjs`' second half now compares a map's names with `LeanNames.ref`, the same function the generator uses; the independent account is the committed corpus (`gen-corpus-lean.mjs --check`) until T-OUT-02 rewrites that half.
