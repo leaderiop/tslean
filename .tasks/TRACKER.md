@@ -17,9 +17,9 @@
 | [PIPE](epics/PIPE/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 7 | 56 % |
 | [CLAIM](epics/CLAIM/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 6 | 21 % |
 | [CHK](epics/CHK/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 11 | 33 % |
-| [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 7 | 35 % |
+| [OUT](epics/OUT/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 7 | 35 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 50 | 4 | 0 | 0 | 0 | 0 | 38 | 0 | 92 | 39 % |
+| **all** | 49 | 5 | 0 | 0 | 0 | 0 | 38 | 0 | 92 | 39 % |
 
 Sizes: S = 39, M = 33, L = 20 · remaining effort ≈ 90.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -31,7 +31,6 @@ Sizes: S = 39, M = 33, L = 20 · remaining effort ≈ 90.5 agent-days (S = ½, M
 |---|---|---|---|---|---|
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
 | [T-BLT-10](epics/BLT/tasks/T-BLT-10-optional-chain-length.md) | Lower `.length` under an optional chain through the built-in length rows |  | S | translate | — |
-| [T-OUT-02](epics/OUT/tasks/T-OUT-02-consumers-read-outcomes.md) | Consumers read outcomes: source maps, corpus, drt, verify and scripts stop re-parsing Lean or deep-importing the translator |  | M | translate | — |
 | [T-OUT-04](epics/OUT/tasks/T-OUT-04-spec-008-linking-producers.md) | Spec 008: name the real producers of TSL-E507 and TSL-E511 (the program reference graph), not the deleted per-module closure |  | S | process | — |
 
 ## 3. External waits
@@ -105,7 +104,7 @@ _None._
 | C04.7 | Latent codec defects confirmed by probe, none of which changes a corpus result today: a M… | T-VAL-03 (`done`) | closed |
 | C05.1 | A `var` reference to another module's declaration is printed unqualified through `refLean… | T-NAME-01 (`done`) | closed |
 | C05.2 | `layout.ts` holds a module-global `leanRoot` that `namespacePrefix`, `isEmitterVocabulary… | T-NAME-01 (`done`) | closed |
-| C05.3 | Callers re-spell qualified names by hand (`oracle.ts:448,470`; `sourcemap.ts:145,154`). `… | T-NAME-01 (`done`), T-OUT-02 (`todo`), T-OUT-05 (`todo`) | open |
+| C05.3 | Callers re-spell qualified names by hand (`oracle.ts:448,470`; `sourcemap.ts:145,154`). `… | T-NAME-01 (`done`), T-OUT-02 (`claimed`), T-OUT-05 (`todo`) | open |
 | C05.4 | Callers must keep a naming call order (`withEmissionNames` → `declarationNames` on the re… | T-NAME-01 (`done`) | closed |
 | C05.5 | `types.leanName` is a pure pass-through to `mangleIdent`, and `declName` has its own `ᵤXX… | T-NAME-01 (`done`) | closed |
 | C05.6 | `backward.ts` is a dormant second emitter with a third naming scheme (unmangled `def ${fn… | T-OUT-03 (`todo`) | open |
@@ -141,12 +140,12 @@ _None._
 | C09.6 | `collectExternals` never records an external's parameter types: it reads `getText` off `p… | T-CHK-08 (`todo`) | open |
 | C09.7 | `lower/stmt.ts#lowerDeclarationList` lowers `await using x = …` inside a function body as… | T-CHK-09 (`done`) | closed |
 | C09.8 | `lower/stmt.ts#lowerForOf` reads the `for…of` head's declaration list without decoding it… | T-CHK-10 (`done`) | closed |
-| C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`done`), T-OUT-02 (`todo`), T-OUT-06 (`todo`) | open |
-| C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`todo`) | open |
+| C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`done`), T-OUT-02 (`claimed`), T-OUT-06 (`todo`) | open |
+| C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`claimed`) | open |
 | C10.3 | `oracle.ts#translatorRefusals` re-runs the whole emission with a copied context to learn … | T-REF-01 (`done`), T-OUT-01 (`done`), T-OUT-04 (`todo`) | open |
 | C10.4 | `EmitContext` has 13 fields, 12 of them optional, and is built by hand in 9 places. Leavi… | T-OUT-01 (`done`) | closed |
 | C10.5 | Translator unit tests pass `{fresh}` only and assert substrings; about 20 test files spaw… | T-OUT-01 (`done`) | closed |
-| C10.6 | Packages and scripts deep-import `packages/translate/src/*`: `cli/corpus.ts`, `cli/comman… | T-OUT-02 (`todo`) | open |
+| C10.6 | Packages and scripts deep-import `packages/translate/src/*`: `cli/corpus.ts`, `cli/comman… | T-OUT-02 (`claimed`) | open |
 | C11.1 | Four ownership helpers decide differently which subexpressions pass a value through: `isA… | T-FLOW-10 (`done`), T-SRC-03 (`done`), T-SRC-04 (`todo`) | open |
 | C11.2 | The set of primitive type kinds is declared four times. | T-SRC-02 (`done`) | closed |
 | C11.3 | TSIR alias, record and field lookups are duplicated: `exact.ts` (`unaliased`, `recordOf`,… | T-SRC-01 (`done`), T-SRC-02 (`done`) | closed |
@@ -324,7 +323,7 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-OUT-01](epics/OUT/tasks/T-OUT-01-translate-outcomes.md) | translate(): one interface returning per-declaration outcomes; DeclarationScope replaces EmitContext | `done` | claude-impl-out01 | L |  | W7 | T-NAME-01, T-FLOW-01, T-P2-55, T-P2-56, T-FLOW-04 | D-05, D-10 | C10.1, C10.3, C10.4, C10.5, C02.5 | — |
-| [T-OUT-02](epics/OUT/tasks/T-OUT-02-consumers-read-outcomes.md) | Consumers read outcomes: source maps, corpus, drt, verify and scripts stop re-parsing Lean or deep-importing the translator | `todo` | — | M |  | W8 | T-OUT-01, T-VAL-04, T-P2-55 | D-05, D-10 | C10.1, C10.2, C10.6, C05.3 | — |
+| [T-OUT-02](epics/OUT/tasks/T-OUT-02-consumers-read-outcomes.md) | Consumers read outcomes: source maps, corpus, drt, verify and scripts stop re-parsing Lean or deep-importing the translator | `claimed` | impl-OUT02 | M |  | W8 | T-OUT-01, T-VAL-04, T-P2-55 | D-05, D-10 | C10.1, C10.2, C10.6, C05.3 | — |
 | [T-OUT-03](epics/OUT/tasks/T-OUT-03-backward-mode.md) ★ | Backward functions as a mode of the main emitter; the dormant backward.ts is deleted | `todo` | — | L |  | W15 | T-OUT-01, T-BLT-08, T-P2-55 | D-05, D-10 | C05.6 | — |
 | [T-OUT-04](epics/OUT/tasks/T-OUT-04-spec-008-linking-producers.md) | Spec 008: name the real producers of TSL-E507 and TSL-E511 (the program reference graph), not the deleted per-module closure | `todo` | — | S |  | W8 | T-OUT-01 | D-05 | C10.3 | — |
 | [T-OUT-05](epics/OUT/tasks/T-OUT-05-id-grammar-in-front-and-externals.md) | The last hand parses of a TSIR id (front end, externals) read idModule and idName | `todo` | — | S |  | W14 | T-NAME-01, T-FLOW-08, T-FLOW-11, T-CHK-05, T-CHK-07, T-CHK-08 | D-05, D-10 | C05.3 | — |

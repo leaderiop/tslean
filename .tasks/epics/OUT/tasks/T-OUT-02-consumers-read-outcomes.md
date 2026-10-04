@@ -3,9 +3,9 @@ id: T-OUT-02
 title: "Consumers read outcomes: source maps, corpus, drt, verify and scripts stop re-parsing Lean or deep-importing the translator"
 phase: OUT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-OUT02
+claimed_at: 2026-10-04T17:24Z
 size: M
 priority: normal
 depends_on: [T-OUT-01, T-VAL-04, T-P2-55]
@@ -32,7 +32,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-002, ADR-EL-013]
 evidence: []
-ccr: null
+ccr: CCR-EL-194
 decision: [D-05, D-10]
 findings: [C10.1, C10.2, C10.6, C05.3]
 fulfils: []
