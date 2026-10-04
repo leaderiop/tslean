@@ -197,7 +197,7 @@ type MutableRoots = { same: Set<LocalId>; part: Set<LocalId>; view: Set<LocalId>
 
 const emptyRoots = (): MutableRoots => ({ same: new Set(), part: new Set(), view: new Set(), held: new Set(), opaque: false })
 
-const allOf = (roots: ValueRoots): Set<LocalId> => new Set([...roots.same, ...roots.part, ...roots.view, ...roots.held])
+const everyRoot = (roots: ValueRoots): Set<LocalId> => new Set([...roots.same, ...roots.part, ...roots.view, ...roots.held])
 
 /** The roots of the value of `expr`, folding {@link valueShape} transitively. */
 export function valueRoots(expr: TsirExpr): ValueRoots {
@@ -224,19 +224,19 @@ export function valueRoots(expr: TsirExpr): ValueRoots {
       }
       case "part": {
         const child = valueRoots(source.of)
-        for (const root of allOf(child)) out.part.add(root)
+        for (const root of everyRoot(child)) out.part.add(root)
         if (child.opaque) out.opaque = true
         break
       }
       case "view": {
         const child = valueRoots(source.of)
-        for (const root of allOf(child)) out.view.add(root)
+        for (const root of everyRoot(child)) out.view.add(root)
         if (child.opaque) out.opaque = true
         break
       }
       case "held": {
         const child = valueRoots(source.of)
-        for (const root of allOf(child)) out.held.add(root)
+        for (const root of everyRoot(child)) out.held.add(root)
         if (child.opaque) out.opaque = true
         break
       }
