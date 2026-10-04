@@ -95,7 +95,7 @@ export const FIELD_BUILDERS: Readonly<Record<string, FieldBuild>> = {
   "place.index.base": (c) => assignTo({ k: "index", base: placeWith(c), index: lit(2) }),
   "place.index.index": (c) => assignTo({ k: "index", base: { k: "index", base: place0, index: lit(1) }, index: c }),
 
-  "source.props.fields": (c) => ({ k: "spreadMerge", sources: [{ k: "props", fields: [{ name: "a", value: lit(1) }, { name: "b", value: c }] }], ...meta }),
+  "source.props.fields": (c) => ({ k: "spreadMerge", sources: [{ k: "props", fields: [{ name: "a", value: lit(1) }, { name: "n", value: c }] }], ...meta }),
   "source.spread.value": (c) => ({ k: "spreadMerge", sources: [{ k: "spread", value: c }], ...meta }),
   "source.when.test": (c) => ({ k: "spreadMerge", sources: [{ k: "when", test: c, then: [{ k: "spread", value: lit(2) }], else: [{ k: "spread", value: lit(3) }] }], ...meta }),
   "source.when.then": (c) => ({ k: "spreadMerge", sources: [{ k: "when", test: lit(1), then: [{ k: "spread", value: c }], else: [{ k: "spread", value: lit(3) }] }], ...meta }),
