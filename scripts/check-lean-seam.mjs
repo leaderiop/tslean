@@ -15,6 +15,11 @@
  *   L4       who may import it: `packages/cli/src/**`, `packages/<p>/test/**`,
  *            `scripts/**`, `spec/scripts/**`, `tests/**`; never another
  *            package's `src/` (ADR-EL-002: the translator does not invoke Lean).
+ *   (c)      tests do not reach into the CLI (C07.7, ADR-EL-002): no file under
+ *            `packages/<p>/test/**` with `<p>` other than `cli` imports a path
+ *            containing `packages/cli/src` or `cli/src/`.
+ *   L5       the one exemption to (c): `packages/cli/src/lean/index.ts`, which
+ *            by L2 pulls in nothing of the CLI composition.
  *
  * Scans the tracked and untracked-but-not-ignored `.ts/.mts/.mjs/.js/.cjs`
  * files (markdown is documentation and is not scanned). Exit 1 lists each
@@ -36,7 +41,6 @@ const SOURCE = /\.(?:ts|mts|mjs|js|cjs)$/
  * T-PIPE-06. A `/`-terminated entry is a directory prefix. */
 export const EXEMPT_UNTIL = new Map([
   ["src/", "P7 (the legacy src/ is deleted at P7)"],
-  ["packages/drt/test/run.test.ts", "T-PIPE-05"],
   ["packages/translate/test/backward.test.ts", "T-PIPE-06"],
   ["packages/translate/test/oracle.test.ts", "T-PIPE-06"],
   ["packages/translate/test/permission-provenance.test.ts", "T-PIPE-06"],
@@ -53,6 +57,10 @@ const isInside = (file) => file.startsWith(`${MODULE_DIR}/`) || /^packages\/cli\
 /** This script spells the patterns it forbids. */
 const isSelf = (file) => file === "scripts/check-lean-seam.mjs"
 const mayImport = (file) => file.startsWith("packages/cli/src/") || /^packages\/[^/]+\/test\//.test(file) || file.startsWith("scripts/") || file.startsWith("spec/scripts/") || file.startsWith("tests/")
+
+/** A test of a package other than `cli` (rule (c)). */
+const isForeignTest = (file) => /^packages\/(?!cli\/)[^/]+\/test\//.test(file)
+const CLI_SOURCE = /packages\/cli\/src|cli\/src\//
 
 const ELAN_PATH = /\.elan["'`,\s/\\]{1,8}bin/
 const SPAWN_LAKE = /\b(?:spawn|spawnSync|exec|execSync|execFile|execFileSync|fork)\s*\(\s*["'`](?:lake|lean)(?=[\s"'`])/g
@@ -99,7 +107,14 @@ export function findViolations(root, files) {
         else if (!hitsModule) violations.push(`${file}:${line}: imports "${spec}", outside ${MODULE_DIR}/; the Lean module is a leaf (L2)`)
         continue
       }
-      if (!hitsModule) continue
+      if (!hitsModule) {
+        // Rule (c): the module's own door is the one allowed way in (L5); a path into any other cli source is not.
+        const resolved = target === null ? null : path.relative(root, target).split(path.sep).join("/")
+        if (isForeignTest(file) && (CLI_SOURCE.test(spec) || (resolved !== null && resolved.startsWith("packages/cli/src/")))) {
+          violations.push(`${file}:${line}: imports "${spec}"; a test outside packages/cli must not import packages/cli/src, except ${MODULE_DOOR} (rule (c), L5)`)
+        }
+        continue
+      }
       if (!inside && !mayImport(file)) violations.push(`${file}:${line}: imports the Lean module; only packages/cli/src, packages/*/test, scripts, spec/scripts and tests may (L4)`)
       if (!inside && path.relative(root, target).split(path.sep).join("/").replace(/\.ts$/, "") !== MODULE_DOOR.replace(/\.ts$/, "")) {
         violations.push(`${file}:${line}: imports "${spec}", behind the door; import ${MODULE_DOOR} (L3)`)

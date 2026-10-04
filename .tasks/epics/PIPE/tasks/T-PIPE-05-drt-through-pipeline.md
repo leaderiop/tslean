@@ -3,7 +3,7 @@ id: T-PIPE-05
 title: "DRT through the pipeline: corpusFunctions and buildOracle move to pipeline/drt-corpus.ts, and drt tests stop importing cli"
 phase: PIPE
 lane: evidence
-status: claimed
+status: review
 owner: impl-T-PIPE-05
 claimed_at: 2026-10-04T22:20Z
 size: S
@@ -17,6 +17,13 @@ touches:
   - "packages/cli/test/drt.test.ts"
   - "packages/drt/test/run.test.ts"
   - "scripts/check-lean-seam.mjs"
+  - "packages/cli/test/lean-toolchain.test.ts"
+  - "vitest.config.ts"
+  - "packages/translate/test/support/goldens.ts"
+  - "packages/translate/test/translation.test.ts"
+  - "packages/translate/test/program.test.ts"
+  - "packages/translate/test/sourcemap.test.ts"
+  - "packages/translate/test/support/node-oracle.d.ts"
 kpis: []
 adrs: [ADR-EL-002]
 evidence: []
@@ -137,3 +144,29 @@ export function buildOracle(tc: LeanToolchain, root: string): OracleCommand | St
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T00:50Z · impl-T-PIPE-05 · in-progress → review
+- Did: `packages/cli/src/pipeline/drt-corpus.ts` (new): `corpusFunctions`, `profileCases` (+ `PR_CASES`, `NIGHTLY_MIN_TOTAL`) moved out of `commands/drt.ts`; `buildOracle(tc, root)` (`checkToolchainVersion`, `tc.build(root, ["tsl-oracle"])`; returns the `OracleCommand`, or a failed `build` `StepOutcome` whose detail is the exact message the command printed before; a missing/mismatched/unusable toolchain is also a failed outcome, any other error propagates); helpers `isOracleCommand`, `toolchainProblem`. `commands/drt.ts` is args, sharding and printing: it builds the oracle once in the parent through `buildOracle` (children keep `--no-build --oracle`) and maps a failed outcome to `drt: <detail>`, exit 2. The three moved sections ("the real oracle behind a mutating proxy (T-P4-05)", "strings spelled like number sentinels (T-P4-12)", "determinism") with their helpers are now `packages/cli/test/drt-gate.test.ts`, verbatim apart from imports (`@ts-lean/drt`, `CORPUS`, `readTsirGoldens`) and `beforeAll` building through `buildOracle(processToolchain(resolveLake()), REPO)` (900 s budget kept); `packages/drt/test/run.test.ts` keeps the fake-oracle and `captureNode` sections and imports nothing from `packages/cli`. `drt.test.ts` imports from `pipeline/drt-corpus.ts` and gains 4 `buildOracle` tests (in-memory `LeanToolchain`). `scripts/check-lean-seam.mjs`: rule (c) with the single L5 exemption (`packages/cli/src/lean/index.ts`), `run.test.ts` removed from `EXEMPT_UNTIL`; 2 new tests in `lean-toolchain.test.ts` (rule (c) red on a relative and a bare specifier, L5 green, L3 still red behind the door, cli tests and own-package imports green). `vitest.config.ts`: `drt-gate.test.ts` added to `SPAWNING_TESTS` (rule (d)). Three translate tests (`translation`, `program`, `sourcemap`) imported `../../cli/src/corpus.ts`: they now use the new `packages/translate/test/support/goldens.ts` (a reader of the manifest rows they use plus strict `decodeTsirModule`), so the acceptance `rg` and rule (c) hold for the whole repo.
+- Acceptance:
+  - `rg -n "cli/src" packages/drt packages/front packages/translate packages/smt packages/tsir --glob '*.ts' | rg -v "cli/src/lean/index\.ts"` -> no match (rg exit 1)
+  - `node scripts/check-lean-seam.mjs` -> exit 0 (899 files, 9 frozen exemptions). Scratch `packages/drt/test/tmp.test.ts` importing `../../cli/src/pipeline/drt-corpus.ts` -> exit 1 naming `packages/drt/test/tmp.test.ts:1` (rule (c), L5); importing only `../../cli/src/lean/index.ts` -> exit 0; importing `../../cli/src/lean/discovery.ts` -> exit 1 (L3); scratch deleted (the same cases are pinned in `lean-toolchain.test.ts`)
+  - `pnpm vitest run packages/cli/test/drt-gate.test.ts packages/cli/test/drt.test.ts packages/drt/test/run.test.ts` -> exit 0, 42 passed. Before the move: `drt.test.ts` + `run.test.ts` = 38 (5 + 33); after: drt-gate 15 + drt 9 + run 18 = 42 = 38 moved/kept + 4 new `buildOracle` tests. The three sections moved, none duplicated
+  - `diff -r` of `pnpm ts-lean drt --profile pr --out` before (this branch's base) and after -> no difference; also with `--jobs 2` -> no difference; stdout (apart from the pnpm banner path and timings) and stderr identical
+  - `rg -n "export function corpusFunctions|lake build tsl-oracle" packages/cli/src/commands` -> no match (the `--oracle` help line now says "build the tsl-oracle target"; the failure message lives in `pipeline/drt-corpus.ts`)
+  - `TSL_LAKE=/nonexistent ts-lean drt` -> `drt: the Lean toolchain is missing: …`, exit 2
+  - `pnpm typecheck:packages` -> exit 0; `node scripts/check-front-hygiene.mjs` -> exit 0; `node scripts/check-plan.mjs` -> exit 0; `node .tasks/tracker.mjs` -> exit 1 on this branch only because TRACKER is stale after the status change (the branch does not edit it), exit 0 after `--write` (not committed)
+  - `pnpm check` -> exit 0 ("run-check: all steps passed"), exactly 3 KNOWN-FAILURE lines (evaluate-decision.differential); required because `vitest.config.ts` changed. Baseline-only: yes
+  - LAST: `pnpm ts-lean drt --profile pr` -> exit 0, then `--profile nightly --jobs 4` -> exit 0 (1000070 cases); `git status .reports` clean: the committed `pr.json`, `nightly.json`, `divergences.json` are byte-identical
+- Tree: see the final commit (`git rev-parse HEAD^{tree}`); base main `6bfff31b` (claim commit)
+- Baseline-only: yes
+- Probes: 8 mutations, all killed: `buildOracle` ignoring the build exit, skipping `checkToolchainVersion`, rethrow replaced by an outcome (swallowing defects), wrong executable path (all by `drt.test.ts`); seam rule (c) disabled, restricted to non-`cli` tests removed (a cli test would be flagged), (c) limited to resolved paths (a bare `@ts-lean/cli/src/…` specifier; first a survivor, a test was added, then killed). The moved gate tests are unchanged and exercise the mutating proxy as before.
+- Regenerated artifacts: unchanged (DRT reports pr/nightly/divergences cmp-identical; no goldens, corpus or digest touched)
+- Flakes: none
+- Evidence: commits on `tsl/T-PIPE-05-drt-corpus`
+- Deviations:
+  1. Touches added (PROTOCOL 6.3; none overlaps an open task's file except the translate tests below): `packages/cli/test/lean-toolchain.test.ts` (seam tests), `vitest.config.ts` (SPAWNING_TESTS, rule (d)), `packages/translate/test/{translation,program,sourcemap}.test.ts`, `packages/translate/test/support/goldens.ts` (new), `packages/translate/test/support/node-oracle.d.ts` (a comment spelled `cli/src/`, which the acceptance `rg` matches). Needed because three translate tests imported `cli/src/corpus.ts`, which rule (c) and the acceptance `rg` forbid. Accepted by the implementer, reviewer to rule.
+  2. `DEFAULT_SEED` stays in `commands/drt.ts` (argument policy); `PR_CASES`/`NIGHTLY_MIN_TOTAL` live in `drt-corpus.ts` (`profileCases` needs them) and `drt.ts` imports them. `corpusFunctions` keeps returning `codec` (the T-VAL-04 state), not `ctx`.
+  3. `buildOracle` also maps toolchain errors (missing, mismatch, could not run) to a failed outcome rather than throwing, so the command has one failure path; the printed messages are unchanged.
+  4. `goldens.ts` is a reduced reader (manifest rows `refused`/`typeSpans`, strict module decode, no orphan/manifest-schema check); the strict `readTsirGoldens` still guards the goldens in `gen-tsir-goldens.mjs --check` and the cli.
+- Open: GAPS needing filing on main (not filed by me): (a) open tasks whose text tells their translate tests to read goldens via `packages/cli/src/corpus.ts` (T-OUT-01 `:188`, T-OUT-02, T-REF-01 `:189`, T-NAME-01, and any later translate/front/smt test) will now fail check step 82 rule (c); they should use `packages/translate/test/support/goldens.ts` (or a shared reader if one is wanted, e.g. promoting a fs-free manifest/golden reader into `@ts-lean/tsir`). (b) T-RUN-03/T-RUN-04 call `buildOracle`; their read-first for `drt/test/run.test.ts` is stale (the real-oracle sections are in `cli/test/drt-gate.test.ts`).
+- Next: reviewer: re-run the acceptance commands, `diff` DRT pr/nightly against a clean main worktree, rule (d) check (remove `drt-gate.test.ts` from SPAWNING_TESTS -> `tests/vitest-projects.test.ts` fails), regenerate both TRACKERs at merge.

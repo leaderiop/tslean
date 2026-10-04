@@ -1,7 +1,12 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import { DEFAULT_SEED, NIGHTLY_MIN_TOTAL, PR_CASES, corpusFunctions, parseDrtArgs, profileCases } from "../src/commands/drt.ts"
+import { DEFAULT_SEED, parseDrtArgs } from "../src/commands/drt.ts"
 import { readTsirGoldens } from "../src/corpus.ts"
+import { LeanToolchainError } from "../src/lean/index.ts"
+import type { LeanRun, LeanToolchain } from "../src/lean/index.ts"
+import { NIGHTLY_MIN_TOTAL, PR_CASES, buildOracle, corpusFunctions, isOracleCommand, profileCases } from "../src/pipeline/drt-corpus.ts"
 
 /* T-P4-05: `ts-lean drt` argument parsing and the corpus it runs. The gate
  * itself is exercised by packages/drt/test/run.test.ts and check-step
@@ -52,4 +57,60 @@ describe("the corpus as the DRT run sees it", () => {
     expect(profileCases("pr", null, functions)).toBe(PR_CASES)
     expect(profileCases("nightly", 7, functions)).toBe(7)
   })
+})
+
+describe("buildOracle: the one way to build the oracle (T-PIPE-05)", () => {
+  const withRoot = <T>(use: (root: string) => T): T => {
+    const root = mkdtempSync(join(tmpdir(), "tsl-build-oracle-"))
+    try {
+      writeFileSync(join(root, "lean-toolchain"), "leanprover/lean4:4.34.0\n")
+      return use(root)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  }
+  const memory = (build: LeanRun | Error, version = "Lean (version 4.34.0, x86_64-apple-darwin, commit abc, Release)"): LeanToolchain & { readonly builds: string[][] } => {
+    const builds: string[][] = []
+    return {
+      id: "recorded:memory",
+      builds,
+      build: (_workspace, targets) => {
+        builds.push([...targets])
+        if (build instanceof Error) throw build
+        return build
+      },
+      elaborate: () => { throw new Error("not used") },
+      version: () => version,
+    }
+  }
+
+  it("a passing build is the executable under .lake/build/bin, built once, target tsl-oracle", () => withRoot((root) => {
+    const tc = memory({ exit: 0, diagnostics: [], lines: [] })
+    const r = buildOracle(tc, root)
+    expect(isOracleCommand(r)).toBe(true)
+    expect(r).toEqual({ command: join(root, ".lake/build/bin/tsl-oracle"), args: [], cwd: root })
+    expect(tc.builds).toEqual([["tsl-oracle"]])
+  }))
+
+  it("a failing build is a failed build outcome carrying the diagnostics and the output, and does not throw", () => withRoot((root) => {
+    const r = buildOracle(memory({ exit: 1, diagnostics: [{ severity: "error", file: "TsLean/A.lean", line: 3, column: 4, message: "unknown identifier" }], lines: ["error: build failed"] }), root)
+    expect(isOracleCommand(r)).toBe(false)
+    expect(r).toMatchObject({ step: "build", status: "fail", value: null })
+    expect((r as { detail: string }).detail).toBe("lake build tsl-oracle failed (exit 1):\nerror: TsLean/A.lean:3:4: unknown identifier\nerror: build failed")
+  }))
+
+  it("an unusable toolchain (wrong version, could not run) is a failed outcome too, and no build is attempted for a wrong version", () => withRoot((root) => {
+    const wrong = memory({ exit: 0, diagnostics: [], lines: [] }, "Lean (version 4.0.0, x, commit abc, Release)")
+    const mismatch = buildOracle(wrong, root)
+    expect(mismatch).toMatchObject({ step: "build", status: "fail" })
+    expect((mismatch as { detail: string }).detail).toContain("not the pinned version")
+    expect(wrong.builds).toEqual([])
+    const broken = buildOracle(memory(new LeanToolchainError("spawn failed", ["lake", "build"])), root)
+    expect(broken).toMatchObject({ step: "build", status: "fail" })
+    expect((broken as { detail: string }).detail).toContain("spawn failed")
+  }))
+
+  it("any other error is a defect and propagates", () => withRoot((root) => {
+    expect(() => buildOracle(memory(new TypeError("bug")), root)).toThrow("bug")
+  }))
 })

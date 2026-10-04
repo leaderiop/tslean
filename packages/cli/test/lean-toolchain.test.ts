@@ -353,4 +353,19 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
     expect(r.stderr).toContain("L4")
     expect(gate(tree({ "packages/translate/test/t.test.ts": `import "../../cli/src/lean/index.ts"\n` })).code).toBe(0)
   })
+  it("(c) a test outside packages/cli importing a cli source fails, naming file and line; L5 exempts the module's door only", () => {
+    const r = gate(tree({ "packages/drt/test/tmp.test.ts": `import { x } from "../../cli/src/pipeline/drt-corpus.ts"\n` }))
+    expect(r.code).toBe(1)
+    expect(r.stderr).toContain("packages/drt/test/tmp.test.ts:1")
+    expect(r.stderr).toContain("rule (c)")
+    expect(gate(tree({ "packages/front/test/tmp.test.ts": `export const m = import("../../cli/src/corpus.ts")\n` })).code).toBe(1)
+    // a bare specifier that spells the path is caught too (it does not resolve relative to the file).
+    expect(gate(tree({ "packages/smt/test/tmp.test.ts": `import "@ts-lean/cli/src/corpus.ts"\n` })).code).toBe(1)
+    expect(gate(tree({ "packages/drt/test/tmp.test.ts": `import "../../cli/src/lean/index.ts"\n` })).code).toBe(0)
+    // behind the door is still refused (L3), and a cli test may import its own sources.
+    expect(gate(tree({ "packages/drt/test/tmp.test.ts": `import "../../cli/src/lean/discovery.ts"\n` })).code).toBe(1)
+    expect(gate(tree({ "packages/cli/test/tmp.test.ts": `import "../src/pipeline/drt-corpus.ts"\n` })).code).toBe(0)
+    // a test of another package importing its own sources is not a cli import.
+    expect(gate(tree({ "packages/drt/test/tmp.test.ts": `import "../src/run.ts"\n` })).code).toBe(0)
+  })
 })

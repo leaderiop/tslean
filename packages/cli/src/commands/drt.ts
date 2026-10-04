@@ -3,15 +3,13 @@ import type { DrtSpawn } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { programTypeTable, valueCodec } from "@ts-lean/tsir"
-import type { TsirModule, ValueCodec } from "@ts-lean/tsir"
-import { literalPools, mergeReports, runDrt } from "@ts-lean/drt"
-import type { DrtFunction, DrtReport } from "@ts-lean/drt"
-import type { LiteralPools } from "@ts-lean/drt"
-import { DEFAULT_LEAN_ROOT, translate } from "@ts-lean/translate"
+import type { TsirModule } from "@ts-lean/tsir"
+import { mergeReports, runDrt } from "@ts-lean/drt"
+import type { DrtReport } from "@ts-lean/drt"
 import { readTsirGoldens } from "../corpus.ts"
+import { NIGHTLY_MIN_TOTAL, PR_CASES, buildOracle, corpusFunctions, isOracleCommand, profileCases, toolchainProblem } from "../pipeline/drt-corpus.ts"
 import { CORPUS } from "../pipeline/layout.ts"
-import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersion, processToolchain, resolveLake, toolchainHint } from "../lean/index.ts"
+import { processToolchain, resolveLake } from "../lean/index.ts"
 
 /** `ts-lean drt` (T-P4-05): the differential random testing gate
  * (ADR-EL-014, EL-COMP-009 §8). Every exported corpus function runs on
@@ -47,10 +45,6 @@ export interface DrtArgs {
 
 /** The default run seed (CONVENTIONS §2: fixed, logged in every report). */
 export const DEFAULT_SEED = 0x5eed4050
-/** PR profile: cases per function with parameters. */
-export const PR_CASES = 200
-/** Nightly profile: the case floor over the whole corpus (TSL-S3). */
-export const NIGHTLY_MIN_TOTAL = 1_000_000
 
 const parseInteger = (v: string | undefined): number | null => {
   if (v === undefined) return null
@@ -132,7 +126,7 @@ Options:
   --only <id>           run one declaration (v:<path>#<name>) or module (v:<path>); repeatable
   --jobs <n>            parallel processes (each with its oracle and workers); results do not depend on it
   --timeout <ms>        per-call timeout on each side (default 5000)
-  --oracle <exe>        oracle executable (default: lake build tsl-oracle, then .lake/build/bin/tsl-oracle)
+  --oracle <exe>        oracle executable (default: build the tsl-oracle target, then use .lake/build/bin/tsl-oracle)
   --no-build            do not run lake build first
   --out <dir>           report directory (default .reports/tsl/drt)
   --root <dir>          repository root (default .)
@@ -146,48 +140,6 @@ Exit codes:
   0  pass: 0 divergences, 0 flaky, 0 harness errors (nightly: the case floor met)
   1  fail
   2  usage error, unreadable TSIR, or the oracle does not build`
-
-/** The corpus as the DRT run sees it: every function/constant with its
- * oracle entry, effect summary and TypeScript file. */
-export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: string): { functions: DrtFunction[]; codec: ValueCodec; literals: Map<string, LiteralPools> } {
-  const codec = valueCodec(programTypeTable(modules))
-  const byId = new Map(modules.flatMap((m) => m.functions.map((f) => [f.id as string, f] as const)))
-  // The table is the same under every root: the oracle this command runs is the corpus's.
-  const functions = translate(modules, { root: DEFAULT_LEAN_ROOT }).oracle.map((e): DrtFunction => {
-    const fn = byId.get(e.key)
-    const mutated = new Set<string>(fn?.effects.mutatesParams ?? [])
-    return {
-      key: e.key,
-      module: e.module,
-      name: e.name,
-      kind: e.kind,
-      exported: e.exported,
-      params: e.params,
-      result: e.result,
-      throws: e.throws,
-      refused: e.refused,
-      modulePath: resolve(sourceRoot, e.module),
-      mutatesParams: (fn?.params ?? []).flatMap((p, i) => (mutated.has(p.id) ? [i] : [])),
-      mutatesCaptures: fn?.effects.mutatesCaptures ?? false,
-      async: fn?.effects.async ?? false,
-    }
-  })
-  const literals = new Map(modules.map((m) => [m.path as string, literalPools(m)] as const))
-  return { functions, codec, literals }
-}
-
-/** Cases per function with parameters: `--cases`, else the profile's (PR:
- * `PR_CASES`; nightly: the `NIGHTLY_MIN_TOTAL` floor spread over the WHOLE
- * corpus's runnable declarations, one case per constant or nullary one), so
- * a declaration's cases never depend on which others `--only` selects. */
-export function profileCases(profile: "pr" | "nightly", cases: number | null, corpus: readonly DrtFunction[]): number {
-  if (cases !== null) return cases
-  if (profile === "pr") return PR_CASES
-  const runnable = corpus.filter((f) => f.exported && f.refused === null && f.mutatesParams.length === 0)
-  const withParams = runnable.filter((f) => f.kind === "function" && f.params.length > 0).length
-  const nullary = runnable.length - withParams
-  return Math.ceil(Math.max(0, NIGHTLY_MIN_TOTAL - nullary) / Math.max(1, withParams))
-}
 
 export async function runDrtCommand(argv: readonly string[]): Promise<number> {
   const args = parseDrtArgs(argv)
@@ -211,24 +163,21 @@ export async function runDrtCommand(argv: readonly string[]): Promise<number> {
   let oracle = args.oracle === null ? null : resolve(args.oracle)
   if (oracle === null) {
     if (args.build) {
-      let build
+      let built
       try {
-        const tc = processToolchain(resolveLake())
-        checkToolchainVersion(tc, root)
-        build = tc.build(root, ["tsl-oracle"])
+        built = buildOracle(processToolchain(resolveLake()), root)
       } catch (error) {
-        if (error instanceof LeanToolchainMissing || error instanceof LeanToolchainMismatch) console.error(`drt: ${toolchainHint(error)}`)
-        else if (error instanceof LeanToolchainError) console.error(`drt: ${error.message}`)
-        else throw error
+        const problem = toolchainProblem(error)
+        if (problem === null) throw error
+        console.error(`drt: ${problem}`)
         return 2
       }
-      if (build.exit !== 0) {
-        const shown = [...build.diagnostics.map((d) => `${d.severity}: ${d.file}:${d.line}:${d.column}: ${d.message}`), ...build.lines]
-        console.error(`drt: lake build tsl-oracle failed (exit ${build.exit}):\n${shown.join("\n")}`)
+      if (!isOracleCommand(built)) {
+        console.error(`drt: ${built.detail}`)
         return 2
       }
-    }
-    oracle = join(root, ".lake/build/bin/tsl-oracle")
+      oracle = built.command
+    } else oracle = join(root, ".lake/build/bin/tsl-oracle")
   }
   const corpus = corpusFunctions(modules, join(root, CORPUS.sourceRoot))
   const functions = args.only.length === 0

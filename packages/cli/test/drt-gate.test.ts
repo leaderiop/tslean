@@ -1,0 +1,292 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { OracleProcess, argsFromJson, classify, compareValues, makeCase, mergeReports, openTsRunner, runDrt, runSingle } from "@ts-lean/drt"
+import type { DrtFunction, DrtOptions, DrtReport } from "@ts-lean/drt"
+import { readTsirGoldens } from "../src/corpus.ts"
+import { processToolchain, resolveLake } from "../src/lean/index.ts"
+import { CORPUS } from "../src/pipeline/layout.ts"
+import { buildOracle, corpusFunctions, isOracleCommand } from "../src/pipeline/drt-corpus.ts"
+
+/* T-P4-05, moved here by T-PIPE-05 (C07.7): the DRT gate's own soundness
+ * tests, which need the corpus and the real `tsl-oracle`. `packages/drt`
+ * tests must not import `packages/cli/src` (ADR-EL-002), so these live with
+ * the pipeline that builds both.
+ *
+ * 1. The real corpus `tsl-oracle` behind a MUTATING PROXY: each seeded
+ *    translator-style bug (a wrong integer, a flipped boolean, a dropped
+ *    element) must fail the gate with a confirmed, shrunk divergence whose
+ *    minimal input still diverges when re-run; timeouts and crashes are
+ *    outside the model (restarted, the rest still compared); protocol
+ *    violations, request errors and non-reproducible divergences fail the
+ *    gate as harness errors / flaky.
+ * 2. (stays in packages/drt/test/run.test.ts: the fake oracle.)
+ * 3. Determinism: the report is byte-identical across runs and lane counts. */
+
+const REPO = resolve(import.meta.dirname, "../../..")
+const ENV = (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>>; readonly execPath: string } }).process
+/** The built executable, set by `buildOracle` in `beforeAll`. */
+let ORACLE = ""
+const SEED = 0x5eed4051
+
+/** A proxy in front of the real oracle that perturbs the answers to one
+ * declaration (`target`), or misbehaves once (a marker file makes "once"
+ * survive the restarts). */
+const PROXY = `
+import { spawn } from "node:child_process"
+import { existsSync, writeFileSync } from "node:fs"
+const [real, mutation, target, marker] = process.argv.slice(2)
+const child = spawn(real, [], { stdio: ["pipe", "pipe", "inherit"] })
+const pending = []
+let inBuf = "", outBuf = "", hung = false
+const once = () => { if (existsSync(marker)) return false; writeFileSync(marker, "1"); return true }
+process.stdin.setEncoding("utf8")
+process.stdin.on("data", (chunk) => {
+  inBuf += chunk
+  let nl
+  while ((nl = inBuf.indexOf("\\n")) >= 0) { const line = inBuf.slice(0, nl); inBuf = inBuf.slice(nl + 1); onRequest(line) }
+})
+process.stdin.on("end", () => child.stdin.end())
+function onRequest(line) {
+  if (hung) return
+  const isTarget = JSON.parse(line).fn === target
+  if (isTarget && mutation === "hang-once" && once()) { hung = true; return }
+  if (isTarget && mutation === "crash-once" && once()) process.exit(3)
+  if (isTarget && mutation === "hang-always") { hung = true; return }
+  if (isTarget && mutation === "crash-always") process.exit(3)
+  pending.push(isTarget)
+  child.stdin.write(line + "\\n")
+}
+function mutate(line) {
+  switch (mutation) {
+    case "int+1": return line.startsWith('{"ok"') ? line.replace(/\\{"int":"(-?\\d+)"\\}/, (_m, d) => '{"int":"' + (BigInt(d) + 1n) + '"}') : line
+    case "flaky-int+1": return line.startsWith('{"ok"') && /\\{"int":/.test(line) && once() ? line.replace(/\\{"int":"(-?\\d+)"\\}/, (_m, d) => '{"int":"' + (BigInt(d) + 1n) + '"}') : line
+    case "bool": return line === '{"ok":true}' ? '{"ok":false}' : line === '{"ok":false}' ? '{"ok":true}' : line
+    case "drop-last": return line.replace(/,("[^"]*"|\\{"int":"-?\\d+"\\})\\]\\}\\}$/, "]}}")
+    case "fail": return '{"fail":"unsupported"}'
+    case "garbled": return "not json"
+    case "error": return '{"error":"injected"}'
+    default: return line
+  }
+}
+child.stdout.setEncoding("utf8")
+child.stdout.on("data", (chunk) => {
+  outBuf += chunk
+  let nl
+  while ((nl = outBuf.indexOf("\\n")) >= 0) {
+    const line = outBuf.slice(0, nl); outBuf = outBuf.slice(nl + 1)
+    const isTarget = pending.shift()
+    process.stdout.write((isTarget ? mutate(line) : line) + "\\n")
+    if (isTarget && mutation === "double") process.stdout.write(line + "\\n")
+  }
+})
+child.on("exit", (code) => process.exit(code ?? 1))
+`
+
+let dir: string
+const corpus = (() => {
+  const modules = readTsirGoldens(join(REPO, CORPUS.goldens)).modules.filter((m) => m.path.startsWith(CORPUS.scopePrefix))
+  return corpusFunctions(modules, join(REPO, CORPUS.sourceRoot))
+})()
+const pick = (...keys: string[]): DrtFunction[] => keys.map((k) => {
+  const f = corpus.functions.find((x) => x.key === k)
+  if (f === undefined) throw new Error(`no corpus function ${k}`)
+  return f
+})
+
+let markerCount = 0
+function proxied(mutation: string, target: string): DrtOptions["oracle"] {
+  markerCount += 1
+  return { command: ENV.execPath, args: [join(dir, "proxy.mjs"), ORACLE, mutation, target, join(dir, `marker-${markerCount}`)], cwd: REPO }
+}
+
+const baseOptions = (functions: DrtFunction[], oracle: DrtOptions["oracle"], cases = 30, timeoutMs = 5000): DrtOptions => ({
+  functions, codec: corpus.codec, literals: corpus.literals, oracle, seed: SEED, casesPerFunction: cases, timeoutMs, profile: "test", maxShrinks: 60,
+})
+
+const RULE_COUNT = "v:apps/rule-policy-mutual.ts#ruleCount"
+const EVAL_TREE = "v:apps/predicate-tree.ts#evalTree"
+const FLATTEN = "v:apps/role-permissions.ts#flattenPermissions"
+const LOOKUP = "v:apps/ledger-service.ts#lookupBalance"
+
+beforeAll(() => {
+  const built = buildOracle(processToolchain(resolveLake()), REPO)
+  if (!isOracleCommand(built)) throw new Error(built.detail)
+  ORACLE = built.command
+  dir = mkdtempSync(join(tmpdir(), "tsl-drt-gate-"))
+  writeFileSync(join(dir, "proxy.mjs"), PROXY)
+}, 900000)
+afterAll(() => {
+  if (dir !== undefined) rmSync(dir, { recursive: true, force: true })
+})
+
+/** Re-run a reported minimal input through the (still mutating) oracle and
+ * a fresh worker: it must diverge with the same kind. */
+async function rerunMinimal(report: DrtReport, fn: DrtFunction, oracle: DrtOptions["oracle"]): Promise<string> {
+  const d = report.divergences.find((x) => x.key === fn.key)!
+  const input = argsFromJson(d.minimal!.input)
+  const c = { index: 0, args: input, request: JSON.stringify({ fn: fn.key, args: d.minimal!.input }), illTyped: false, illTypedReason: null, outside: null }
+  const fresh = { oracle: new OracleProcess(oracle, 5000), runner: openTsRunner(fn.modulePath, { timeoutMs: 5000, isolation: "per-call" }) }
+  try {
+    const r = await runSingle(fn, c, { oracle, timeoutMs: 5000, codec: corpus.codec }, fresh)
+    return r.verdict.bucket === "divergence" ? r.verdict.kind : r.verdict.bucket
+  } finally {
+    fresh.oracle.close()
+    fresh.runner.close()
+  }
+}
+
+describe("the real oracle behind a mutating proxy (T-P4-05)", () => {
+  it("the unmutated proxy passes: agreement, no divergence", async () => {
+    const report = await runDrt(baseOptions(pick(RULE_COUNT, EVAL_TREE, FLATTEN), proxied("none", "")))
+    expect(report.verdict).toBe("pass")
+    expect(report.totals.divergences + report.totals.harness + report.totals.flaky).toBe(0)
+    expect(report.totals.agree).toBeGreaterThan(0)
+  }, 120000)
+
+  for (const [mutation, target, kind] of [["int+1", RULE_COUNT, "ok/ok"], ["bool", EVAL_TREE, "ok/ok"], ["drop-last", FLATTEN, "ok/ok"]] as const) {
+    it(`a seeded bug (${mutation} on ${target}) fails the gate with a confirmed, shrunk, reproducible divergence`, async () => {
+      const oracle = proxied(mutation, target)
+      const [fn] = pick(target)
+      const report = await runDrt(baseOptions([fn!], oracle))
+      expect(report.verdict).toBe("fail")
+      expect(report.totals.divergences).toBeGreaterThan(0)
+      const d = report.divergences.find((x) => x.key === target)!
+      expect(d).toMatchObject({ kind, status: "confirmed" })
+      expect(d.minimal).not.toBeNull()
+      // The shrunk input is no larger than the first failing one, and it still diverges.
+      expect(JSON.stringify(d.minimal!.input).length).toBeLessThanOrEqual(JSON.stringify(d.input).length)
+      expect(await rerunMinimal(report, fn!, oracle)).toBe(kind)
+      expect(d.replay).toContain(`--seed ${SEED}`)
+    }, 300000)
+  }
+
+  it("the seeded bug is found with any seed (not a lucky case)", async () => {
+    for (const seed of [1, 2, 3]) {
+      const report = await runDrt({ ...baseOptions(pick(RULE_COUNT), proxied("int+1", RULE_COUNT), 20), seed })
+      expect(report.verdict, `seed ${seed}`).toBe("fail")
+    }
+  }, 300000)
+
+  it("model failures are outside the model: counted, not passed, not failed", async () => {
+    const report = await runDrt(baseOptions(pick(LOOKUP), proxied("fail", LOOKUP)))
+    expect(report.verdict).toBe("pass")
+    expect(report.totals.agree).toBe(0)
+    expect(report.functions[0]).toMatchObject({ outOfModel: 30, outside: { "fail:unsupported": 30 }, outOfModelRatio: 1 })
+    expect(report.warnings.some((w) => w.includes(LOOKUP) && w.includes("100 %"))).toBe(true)
+  }, 120000)
+
+  it("a request that times out once (machine load) is re-run with a longer budget: no spurious div?", async () => {
+    const report = await runDrt(baseOptions(pick(EVAL_TREE, RULE_COUNT), proxied("hang-once", EVAL_TREE), 30, 1500))
+    expect(report.verdict).toBe("pass")
+    expect(report.totals.outside["div?"]).toBeUndefined()
+    expect(report.totals.agree + report.totals.outOfModel).toBe(report.totals.cases)
+  }, 120000)
+
+  it("a request that never answers is div? (outside); the process restarts and every other case is still compared", async () => {
+    const report = await runDrt(baseOptions(pick(EVAL_TREE, RULE_COUNT), proxied("hang-always", EVAL_TREE), 3, 300))
+    expect(report.verdict).toBe("pass")
+    const byKey = new Map(report.functions.map((f) => [f.key, f]))
+    expect(byKey.get(EVAL_TREE)).toMatchObject({ cases: 3, outOfModel: 3, outside: { "div?": 3 }, ok: 0 })
+    expect(byKey.get(RULE_COUNT)!.ok + byKey.get(RULE_COUNT)!.outOfModel).toBe(3)
+    expect(report.totals.divergences + report.totals.harness).toBe(0)
+  }, 120000)
+
+  it("a process that dies once is re-run; one that always dies is a crash (outside), and the rest is still compared", async () => {
+    const once = await runDrt(baseOptions(pick(EVAL_TREE), proxied("crash-once", EVAL_TREE)))
+    expect(once.verdict).toBe("pass")
+    expect(once.totals.outside.crash).toBeUndefined()
+    const always = await runDrt(baseOptions(pick(EVAL_TREE, RULE_COUNT), proxied("crash-always", EVAL_TREE), 4))
+    expect(always.verdict).toBe("pass")
+    expect(always.functions.find((f) => f.key === EVAL_TREE)).toMatchObject({ outOfModel: 4, outside: { crash: 4 } })
+    expect(always.functions.find((f) => f.key === RULE_COUNT)!.divergences).toBe(0)
+  }, 120000)
+
+  for (const mutation of ["garbled", "error"]) {
+    it(`an oracle ${mutation} answer is a harness failure, never a pass`, async () => {
+      const report = await runDrt(baseOptions(pick(EVAL_TREE), proxied(mutation, EVAL_TREE), 10))
+      expect(report.verdict).toBe("fail")
+      expect(report.totals.harness).toBe(10)
+      expect(report.totals.agree).toBe(0)
+    }, 120000)
+  }
+
+  it("an oracle that answers one request twice is out of step: every case of the chunk is a harness failure, never paired silently", async () => {
+    const report = await runDrt(baseOptions(pick(EVAL_TREE, RULE_COUNT), proxied("double", EVAL_TREE), 10))
+    expect(report.verdict).toBe("fail")
+    expect(report.totals.harness).toBeGreaterThanOrEqual(10)
+    expect(report.harness.some((h) => h.detail.includes("out of step"))).toBe(true)
+  }, 120000)
+
+  it("a divergence that does not reproduce on fresh processes is flaky, and fails the gate", async () => {
+    const report = await runDrt(baseOptions(pick(RULE_COUNT), proxied("flaky-int+1", RULE_COUNT)))
+    expect(report.verdict).toBe("fail")
+    expect(report.totals.flaky).toBe(1)
+    expect(report.divergences[0]).toMatchObject({ status: "flaky", minimal: null })
+  }, 120000)
+})
+
+describe("strings spelled like number sentinels (T-P4-12)", () => {
+  const PARSE = "v:apps/field-path-shape.ts#parseFieldPath"
+  const ANON = "v:apps/decisions-fail-closed.ts#resolverAnonymous"
+
+  it("a string input spelled \"NaN\"/\"+Inf\"/\"-Inf\" reaches the oracle as the string ({utf16}), reads back as that string at every type, and is compared", async () => {
+    const report = await runDrt(baseOptions(pick(PARSE, ANON), { command: ORACLE, args: [], cwd: REPO }, 200))
+    expect(report.verdict).toBe("pass")
+    expect(report.totals.harness + report.totals.divergences + report.totals.outOfModel).toBe(0)
+    const [anon] = pick(ANON)
+    for (const s of ["NaN", "+Inf", "-Inf"]) {
+      const c = makeCase(anon!, [s], 0, corpus.codec)
+      expect(c.request).toContain('{"utf16":[')
+      // fromJson keeps the {utf16} in-memory kind until T-VAL-02; at every type (null included) it is the string, never a number.
+      const [back] = argsFromJson(JSON.parse(c.request).args)
+      for (const ty of [null, { k: "str" } as const, { k: "num" } as const]) expect(compareValues({ k: "str", value: s }, back!, ty, corpus.codec.types), s).toBeNull()
+      const fresh = { oracle: new OracleProcess({ command: ORACLE, args: [], cwd: REPO }, 5000), runner: openTsRunner(anon!.modulePath, { timeoutMs: 5000, isolation: "per-module" }) }
+      try {
+        const r = await runSingle(anon!, c, { oracle: { command: ORACLE, args: [], cwd: REPO }, timeoutMs: 5000, codec: corpus.codec }, fresh)
+        expect(r.verdict, s).toEqual({ bucket: "agree", outcome: "ok" })
+      } finally {
+        fresh.oracle.close()
+        fresh.runner.close()
+      }
+    }
+    // The generated inputs included the spellings (the literal pool holds them).
+    const pool = corpus.literals.get("apps/field-path-shape.ts")!.strings!
+    expect(pool).toEqual(expect.arrayContaining(["NaN", "+Inf", "-Inf"]))
+  }, 120000)
+
+  it("a Lean string answer spelled \"NaN\"/\"+Inf\" is the {utf16} string, and agrees with Node's string", async () => {
+    const [fn] = pick(PARSE)
+    const fresh = { oracle: new OracleProcess({ command: ORACLE, args: [], cwd: REPO }, 5000), runner: openTsRunner(fn!.modulePath, { timeoutMs: 5000, isolation: "per-module" }) }
+    try {
+      for (const input of ["a.NaN", "+Inf.-Inf", "NaN.b"]) {
+        const r = await runSingle(fn!, makeCase(fn!, [input], 0, corpus.codec), { oracle: { command: ORACLE, args: [], cwd: REPO }, timeoutMs: 5000, codec: corpus.codec }, fresh)
+        expect(r.verdict, input).toEqual({ bucket: "agree", outcome: "ok" })
+      }
+      // The same answer compared with a NUMBER NaN on the Node side is never agreement.
+      const c = makeCase(fn!, ["a.NaN"], 0, corpus.codec)
+      const r = await runSingle(fn!, c, { oracle: { command: ORACLE, args: [], cwd: REPO }, timeoutMs: 5000, codec: corpus.codec }, fresh)
+      const forged = { k: "ok", value: { k: "arr", items: [{ k: "str", value: "a" }, { k: "nan" }] }, violations: [] } as const
+      expect(classify(forged, r.lean, { result: fn!.result, throws: fn!.throws }, corpus.codec.types).bucket).toBe("divergence")
+    } finally {
+      fresh.oracle.close()
+      fresh.runner.close()
+    }
+  }, 120000)
+})
+
+describe("determinism", () => {
+  it("the report is byte-identical across runs and lane counts", async () => {
+    const fns = pick(RULE_COUNT, EVAL_TREE, FLATTEN, LOOKUP, "v:apps/label-lattice.ts#joinLabel", "v:apps/payment-service.ts#withStoredReceipt")
+    const a = await runDrt({ ...baseOptions(fns, { command: ORACLE, args: [], cwd: REPO }, 40), jobs: 1 })
+    const b = await runDrt({ ...baseOptions(fns, { command: ORACLE, args: [], cwd: REPO }, 40), jobs: 3 })
+    expect(JSON.stringify(b)).toBe(JSON.stringify(a))
+    expect(a.verdict).toBe("pass")
+    expect(a.totals.cases).toBe(240)
+    // Process shards (`--jobs`): disjoint, covering, and merged into the same bytes.
+    const parts = await Promise.all([0, 1, 2].map((index) => runDrt({ ...baseOptions(fns, { command: ORACLE, args: [], cwd: REPO }, 40), shard: { index, count: 3 } })))
+    expect(parts.reduce((n, p) => n + p.functions.length, 0)).toBe(a.functions.length)
+    expect(JSON.stringify(mergeReports(parts))).toBe(JSON.stringify(a))
+  }, 300000)
+})

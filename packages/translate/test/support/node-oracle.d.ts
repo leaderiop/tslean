@@ -1,5 +1,5 @@
 // Minimal ambient declarations for the Node builtins `oracle.test.ts` uses
-// (the workspace pattern — `packages/cli/src/node-cli.d.ts`,
+// (the workspace pattern — the cli package's `node-cli.d.ts`,
 // `packages/drt/src/node-runtime.d.ts` — tiny stubs instead of @types/node).
 // These merge with the other stubs of the same modules.
 
