@@ -10,7 +10,7 @@
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 15 | 54 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 4 | 0 | 16 | 36 % |
+| [BLT](epics/BLT/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 16 | 42 % |
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 56 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 8 | 23 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 12 | 31 % |
 | [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 8 | 50 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 53 | 2 | 0 | 0 | 0 | 0 | 48 | 0 | 103 | 48 % |
+| **all** | 53 | 1 | 0 | 0 | 0 | 0 | 49 | 0 | 103 | 49 % |
 
-Sizes: S = 44, M = 38, L = 21 · remaining effort ≈ 84.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 44, M = 38, L = 21 · remaining effort ≈ 83 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -29,6 +29,7 @@ Sizes: S = 44, M = 38, L = 21 · remaining effort ≈ 84.5 agent-days (S = ½, M
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
+| [T-FLOW-05](epics/FLOW/tasks/T-FLOW-05-translator-conversion-point.md) | The translator converts or refuses at every flow site through one conversion point | soundness | L | translate | — |
 | [T-RUN-02](epics/RUN/tasks/T-RUN-02-replay-target-port.md) | smt's ReplayTarget port: smt no longer depends on drt, and the confirmation rules live on the port | soundness | M | smt | — |
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
 | [T-RUN-07](epics/RUN/tasks/T-RUN-07-regenerate-drt-mutation-report.md) | Regenerate the committed DRT mutation report (stale since T-OUT-01) |  | S | drt | — |
@@ -100,7 +101,7 @@ _None._
 | C03.12 | **Soundness (ASSUMED register).** `module.externals` leaves out opaque `extCall`s whose i… | T-BUG-06 (`done`) | closed |
 | C03.13 | `.length` under an optional chain bypasses the built-in length rows. `xs[0]?.length ?? 0`… | T-BLT-10 (`done`) | closed |
 | C03.14 | Method calls on an optional-chain receiver (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.ge… | T-BLT-12 (`todo`) | open |
-| C03.15 | **Soundness (silent wrong answer).** The bracket `index` node lowers to `TsLean.Array.atI… | T-BLT-13 (`claimed`), T-BLT-14 (`todo`) | open |
+| C03.15 | **Soundness (silent wrong answer).** The bracket `index` node lowers to `TsLean.Array.atI… | T-BLT-13 (`done`), T-BLT-14 (`todo`) | open |
 | C03.16 | Nested option. For `xs: (W \ | T-BLT-15 (`todo`) | open |
 | C04.1 | Because of B3, three consumers each patch around the codec: DRT's `unambiguousJson`, `ana… | T-BUG-03 (`done`), T-VAL-01 (`done`) | closed |
 | C04.2 | "Is type T encodable, and how?" has three owners that disagree: the oracle's `codec()`; `… | T-VAL-03 (`done`), T-VAL-04 (`done`), T-VAL-05 (`todo`), T-VAL-06 (`todo`) | open |
@@ -174,7 +175,7 @@ _None._
 - **W6** — T-FLOW-04 ✓, T-FLOW-09 ✓, T-NAME-01 ✓, T-CHK-04
 - **W7** — T-FLOW-10 ✓, T-FLOW-14 ✓, T-NAME-EXIT ✓, T-CHK-05, T-OUT-01 ✓
 - **W8** — T-FLOW-08, T-BLT-02 ✓, T-BLT-10 ✓, T-RUN-01 ✓, T-CHK-07, T-OUT-02 ✓, T-OUT-04 ✓
-- **W9** — T-BLT-03, T-BLT-13, T-RUN-07, T-PIPE-04 ✓
+- **W9** — T-BLT-03, T-BLT-13 ✓, T-RUN-07, T-PIPE-04 ✓
 - **W10** — T-FLOW-05, T-BLT-05, T-RUN-02, T-PIPE-05, T-PIPE-08 ✓, T-CHK-08
 - **W11** — T-FLOW-07, T-BLT-06, T-VAL-05
 - **W12** — T-RUN-03, T-CLAIM-02, T-CHK-06
@@ -261,7 +262,7 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | [T-BLT-10](epics/BLT/tasks/T-BLT-10-optional-chain-length.md) | Lower `.length` under an optional chain through the built-in length rows | `done` | impl-T-BLT-10 | S |  | W8 | T-FLOW-04, T-OUT-01 | D-03 | C03.13 | — |
 | [T-BLT-11](epics/BLT/tasks/T-BLT-11-constructor-throw-and-freshness-widening.md) | Admit modelled-form constructors: `new Map()`/`new Set(xs)` are no throw site, an opaque `new X()` is a fresh temporary | `todo` | — | S |  | W16 | T-BLT-02, T-SRC-04 | D-03 | C03.1 | — |
 | [T-BLT-12](epics/BLT/tasks/T-BLT-12-optional-chain-method-calls.md) | Lower method calls on an optional-chain receiver (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.get(k)`) instead of refusing them | `todo` | — | M |  | W16 | T-BLT-10, T-BLT-08, T-OUT-03 | D-03 | C03.14 | — |
-| [T-BLT-13](epics/BLT/tasks/T-BLT-13-bracket-index-is-not-at.md) | Bracket indexing `xs[i]` / `s[i]` gets its own semantics (negative, fractional, NaN, out-of-range are `undefined`), no longer `.at()`'s | `claimed` | impl-T-BLT-13 | M | soundness | W9 | T-BLT-10 | D-03 | C03.15 | — |
+| [T-BLT-13](epics/BLT/tasks/T-BLT-13-bracket-index-is-not-at.md) | Bracket indexing `xs[i]` / `s[i]` gets its own semantics (negative, fractional, NaN, out-of-range are `undefined`), no longer `.at()`'s | `done` | impl-T-BLT-13 | M | soundness | W9 | T-BLT-10 | D-03 | C03.15 | — |
 | [T-BLT-14](epics/BLT/tasks/T-BLT-14-at-call-row.md) | `xs.at(i)` and `s.at(i)` get their own lowering row: negative counts from the end, through `atIndex` / `atIdx` | `todo` | — | M |  | W17 | T-BLT-13, T-BLT-07, T-BLT-08, T-BLT-12, T-OUT-03 | D-03 | C03.15 | — |
 | [T-BLT-15](epics/BLT/tasks/T-BLT-15-nested-option-never-reaches-lean.md) | An `Option (Option T)` never reaches Lean: indexing an array of optionals and optional chains over it flatten (`undefined` is one value) or are refused | `todo` | — | M |  | W18 | T-BLT-13, T-BLT-14, T-BLT-12, T-FLOW-05 | D-03 | C03.16 | — |
 | [T-BLT-EXIT](epics/BLT/tasks/T-BLT-EXIT-blt-exit.md) | Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W19 | T-BLT-01, T-BLT-02, T-BLT-03, T-BLT-04, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-BLT-09, T-BLT-10, T-BLT-11, T-BLT-12, T-BLT-13, T-BLT-14, T-BLT-15 | D-03, D-09, D-10 | — | — |
