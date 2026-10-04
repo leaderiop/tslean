@@ -6,3 +6,22 @@ export { processToolchain, LeanToolchainError } from "./toolchain.ts"
 export type { LeanToolchain, LeanProgram, LeanRun, LeanDiagnostic } from "./toolchain.ts"
 export { parseLeanDiagnostics } from "./diagnostics.ts"
 export { toolchainVersion, checkToolchainVersion, LeanToolchainMismatch } from "./version.ts"
+export { auditLibrary, formatAuditFinding } from "./audit.ts"
+export type { LeanAudit, LeanAuditFinding } from "./audit.ts"
+export { readLakefile, auditPackages } from "./lakefile.ts"
+export type { Lakefile, WorkspaceFinding } from "./lakefile.ts"
+export { scanSources, sourceFiles, moduleSources } from "./source-scan.ts"
+export type { SourceFinding } from "./source-scan.ts"
+export { ALLOWED_AXIOMS, kernelAuditProgram, parseKernelAudit } from "./kernel-audit.ts"
+export type { AuditFinding, AuditSummary, KernelAudit } from "./kernel-audit.ts"
+export { introspect, introspectionProgram, parseIntrospection } from "./introspect.ts"
+export type {
+  Introspection,
+  IntrospectionFailure,
+  IntrospectionRequest,
+  IntrospectedDecl,
+  IntrospectedHypDef,
+  IntrospectedHypothesis,
+  IntrospectedKernel,
+  IntrospectedTheorem,
+} from "./introspect.ts"

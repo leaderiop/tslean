@@ -6,6 +6,7 @@
 declare module "node:fs" {
   export const constants: { readonly X_OK: number }
   export function accessSync(path: string, mode?: number): void
+  export function statSync(path: string, options: { readonly throwIfNoEntry: false }): { isFile(): boolean; isDirectory(): boolean } | undefined
 }
 
 declare module "node:path" {

@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
@@ -8,10 +7,8 @@ import { SCHEMA_VERSION, toCanonicalJson } from "@ts-lean/tsir"
 import { leanRootProblem } from "@ts-lean/translate"
 import { ProjectRefused, compareTree, extractTypeValid, formatDiagnostic, leanCorpusFiles, leanModuleSuffix, readTsirGoldens, staleTsirFiles, tsirGoldenFiles, writeLeanTree } from "../corpus.ts"
 import type { GoldenManifest } from "../corpus.ts"
-import { introspectionProgram, parseIntrospection } from "../introspect.ts"
-import type { Introspection, IntrospectedTheorem } from "../introspect.ts"
-import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersion, processToolchain, resolveLake, toolchainHint } from "../lean/index.ts"
-import type { LeanRun, LeanToolchain } from "../lean/index.ts"
+import { ALLOWED_AXIOMS, LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, auditLibrary, checkToolchainVersion, formatAuditFinding, introspect, processToolchain, readLakefile, resolveLake, toolchainHint } from "../lean/index.ts"
+import type { Introspection, IntrospectedTheorem, LeanRun, LeanToolchain } from "../lean/index.ts"
 
 /** `ts-lean verify` (T-P2-10): extract → translate → `lake build` → the
  * axiom audit → theorem status, written as a `tsl-report/0` document
@@ -37,7 +34,7 @@ import type { LeanRun, LeanToolchain } from "../lean/index.ts"
  * project was refused before anything could be checked. */
 
 export const REPORT_FORMAT = "tsl-report/0"
-const ALLOWED_AXIOMS: ReadonlySet<string> = new Set(["propext", "Classical.choice", "Quot.sound"])
+const ALLOWED: ReadonlySet<string> = new Set(ALLOWED_AXIOMS)
 /** The opaque externals of a generated library (`<Root>.External.`). */
 const externalPrefix = (root: string): string => `${root}.External.`
 
@@ -204,12 +201,7 @@ interface RegisterEntry {
   source: Location | null
 }
 
-/* ---------------- process helpers ---------------- */
-
-function runTool(command: string, args: readonly string[], cwd: string): { readonly status: number; readonly output: string } {
-  const r = spawnSync(command, args, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })
-  return { status: r.error !== undefined ? 1 : (r.status ?? 1), output: `${r.stdout ?? ""}${r.stderr ?? ""}${r.error !== undefined ? String(r.error) : ""}` }
-}
+/* ---------------- path helpers ---------------- */
 
 const toPosix = (p: string): string => p.split("\\").join("/")
 
@@ -229,15 +221,6 @@ const fileExists = (path: string): boolean => {
   } catch {
     return false
   }
-}
-
-function lakeSrcDir(lakeRoot: string, lib: string): string {
-  const lakefile = readFileSync(join(lakeRoot, "lakefile.toml"), "utf8")
-  for (const block of lakefile.split(/^\s*\[\[lean_lib\]\]\s*$/m).slice(1)) {
-    if (/^\s*name\s*=\s*"([^"]+)"\s*$/m.exec(block)?.[1] !== lib) continue
-    return /^\s*srcDir\s*=\s*"([^"]+)"\s*$/m.exec(block)?.[1] ?? "."
-  }
-  throw new Error(`library ${lib} is not declared in ${join(lakeRoot, "lakefile.toml")}`)
 }
 
 /* ---------------- source mapping of failures ---------------- */
@@ -508,10 +491,11 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
     for (const row of rows) if (row.module === dev.module) row.assumptions.push(id)
   }
   const hypDefs = new Map((ctx.intro?.hypotheses ?? []).map((h) => [h.constant, h]))
+  const proofs = ctx.proofs
   const proofDir = (() => {
-    if (ctx.proofs === null) return "."
+    if (proofs === null) return "."
     try {
-      return lakeSrcDir(ctx.lakeRoot, ctx.proofs)
+      return readLakefile(ctx.lakeRoot).libraries.find((l) => l.name === proofs)?.srcDir ?? "."
     } catch {
       return "."
     }
@@ -521,7 +505,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   // Theorems: only what exists in the built environment.
   const kernelChecked = ctx.intro?.kernel.ok === true
   const theorems = (ctx.intro?.theorems ?? []).map((t: IntrospectedTheorem) => {
-    const proven = kernelChecked && t.axioms.every((a) => ALLOWED_AXIOMS.has(a))
+    const proven = kernelChecked && t.axioms.every((a) => ALLOWED.has(a))
     const about = [...new Set(t.about.map((l) => entryOf(index, l)?.tsirId).filter((x): x is string => x !== undefined))].sort(byString)
     const externals = [...new Set([...t.about.filter((l) => l.startsWith(EXTERNAL_PREFIX)), ...t.hypotheses.flatMap((h) => h.externals)])].sort(byString)
     const reach = new Set<string>(about)
@@ -742,7 +726,7 @@ export function validateReport(report: unknown): string[] {
     oneOf(`${at}.status`, t.status, ["PROVEN", "UNPROVEN"])
     strArr(`${at}.axioms`, t.axioms)
     if (typeof t.kernelChecked !== "boolean") problems.push(`${at}.kernelChecked: not a boolean`)
-    if (t.status === "PROVEN" && Array.isArray(t.axioms) && t.axioms.some((a) => !ALLOWED_AXIOMS.has(String(a)))) problems.push(`${at}: PROVEN with a disallowed axiom`)
+    if (t.status === "PROVEN" && Array.isArray(t.axioms) && t.axioms.some((a) => !ALLOWED.has(String(a)))) problems.push(`${at}: PROVEN with a disallowed axiom`)
     if (t.status === "PROVEN" && t.kernelChecked !== true) problems.push(`${at}: PROVEN without the kernel replay`)
     strArr(`${at}.about`, t.about)
     strArr(`${at}.externals`, t.externals)
@@ -833,13 +817,11 @@ export function reportDigest(text: string): unknown {
 interface LeanCheck {
   /** `lake build` invocations: in which workspace, which libraries. */
   readonly builds: readonly { readonly cwd: string; readonly targets: readonly string[] }[]
-  /** `check-lean-axioms` invocations. */
+  /** The Lean audits (`auditLibrary`): in which workspace, which library. */
   readonly audits: readonly { readonly cwd: string; readonly lib: string }[]
   /** The workspace the introspection metaprogram runs in. */
   readonly lakeRoot: string
   readonly proofs: string | null
-  /** The repository (for `scripts/check-lean-axioms.mjs`). */
-  readonly root: string
   readonly layout: ProjectLayout
   readonly index: SourceIndex
   readonly maps: readonly ModuleSourceMap[]
@@ -869,36 +851,35 @@ function checkLean(c: LeanCheck): { readonly steps: readonly ReportStep[]; reado
   let intro: Introspection | null = null
   let introFailure: string | null = null
   if (buildPassed) {
-    const r = c.tc.elaborate(c.lakeRoot, { name: "introspection", file: "Introspect.lean", text: introspectionProgram(c.proofs, c.maps.flatMap((m) => m.entries.map((e) => e.lean)).sort(byString), layout.leanRoot) })
-    const text = [...r.diagnostics.map((d) => d.message), ...r.lines].join("\n")
-    if (r.exit === 0) intro = parseIntrospection(text)
-    else introFailure = text.trim().split("\n").slice(-5).join(" | ")
+    const r = introspect(c.tc, c.lakeRoot, { proofs: c.proofs, corpusNames: c.maps.flatMap((m) => m.entries.map((e) => e.lean)).sort(byString), root: layout.leanRoot })
+    if ("failure" in r) introFailure = r.failure
+    else intro = r
   }
 
-  // 4. audit: no forbidden token, no disallowed axiom (check-lean-axioms).
+  // 4. audit: no forbidden token, no disallowed axiom (the Lean audit).
   if (!buildPassed) steps.push(skipped("audit", "the build did not pass"))
   else {
-    const script = resolve(c.root, "scripts/check-lean-axioms.mjs")
     const failures: ReportFailure[] = []
     for (const a of c.audits) {
-      const r = runTool(process.execPath, [script, a.lib], a.cwd)
-      if (r.status === 0) continue
-      for (const line of r.output.split(/\r?\n/)) {
-        const tok = /^check-lean-axioms: (\S+\.lean):(\d+): (.*)$/.exec(line)
-        const ax = /^check-lean-axioms: (\S+) depends on disallowed axiom (\S+)$/.exec(line)
-        if (tok !== null) {
-          const lean = { file: toPosix(tok[1]!), line: Number(tok[2]), column: 1 }
-          const at = locateLean(index, a.cwd, lean, layout)
-          failures.push({ message: tok[3]!, lean, theorem: at.theorem, ts: at.ts })
-        } else if (ax !== null) {
-          const t = intro?.theorems.find((x) => x.name === ax[1])
-          const ts = (t?.about ?? []).map((l) => entryOf(index, l)).filter((e): e is SourceMapEntry => e !== undefined && e.ts !== null).map(located)
-          failures.push({ message: `${ax[1]} depends on disallowed axiom ${ax[2]}`, lean: null, theorem: ax[1]!, ts: [...new Map(ts.map((x) => [x.decl, x])).values()] })
-        } else if (line.startsWith("check-lean-axioms: ")) {
-          failures.push({ message: line.slice("check-lean-axioms: ".length), lean: null, theorem: null, ts: [] })
-        }
+      let audit: ReturnType<typeof auditLibrary>
+      try {
+        audit = auditLibrary(c.tc, a.cwd, a.lib)
+      } catch (error) {
+        if (!(error instanceof LeanToolchainError)) throw error
+        failures.push({ message: error.message, lean: null, theorem: null, ts: [] })
+        continue
       }
-      if (failures.length === 0) failures.push({ message: `check-lean-axioms ${a.lib} exited ${r.status}`, lean: null, theorem: null, ts: [] })
+      for (const f of audit.findings) {
+        if (f.kind === "source-token" || f.kind === "source-attribute" || f.kind === "source-option" || f.kind === "unscannable") {
+          const lean = { file: toPosix(f.file), line: f.line, column: 1 }
+          const at = locateLean(index, a.cwd, lean, layout)
+          failures.push({ message: f.detail, lean, theorem: at.theorem, ts: at.ts })
+        } else if (f.kind === "uses-axiom") {
+          const t = intro?.theorems.find((x) => x.name === f.decl)
+          const ts = (t?.about ?? []).map((l) => entryOf(index, l)).filter((e): e is SourceMapEntry => e !== undefined && e.ts !== null).map(located)
+          failures.push({ message: formatAuditFinding(f), lean: null, theorem: f.decl, ts: [...new Map(ts.map((x) => [x.decl, x])).values()] })
+        } else failures.push({ message: formatAuditFinding(f), lean: null, theorem: null, ts: [] })
+      }
     }
     steps.push(step("audit", failures.length === 0 ? "pass" : "fail", `check-lean-axioms ${c.audits.map((a) => a.lib).join(" ")}: ${failures.length === 0 ? "clean" : `${failures.length} finding(s)`}`, failures))
   }
@@ -908,11 +889,11 @@ function checkLean(c: LeanCheck): { readonly steps: readonly ReportStep[]; reado
   else if (intro === null) steps.push(step("theorems", "fail", `introspection failed: ${introFailure ?? "no output"}`))
   else {
     const kernelOk = intro.kernel.ok
-    const unproven = intro.theorems.filter((t) => !kernelOk || !t.axioms.every((a) => ALLOWED_AXIOMS.has(a)))
+    const unproven = intro.theorems.filter((t) => !kernelOk || !t.axioms.every((a) => ALLOWED.has(a)))
     const kernelFailure = intro.kernel.ok ? [] : [{ message: `kernel replay failed, so no theorem is PROVEN: ${intro.kernel.error ?? "no result"}`, lean: null, theorem: null, ts: [] }]
-    const failures = intro.theorems.filter((t) => !t.axioms.every((a) => ALLOWED_AXIOMS.has(a))).map((t) => {
+    const failures = intro.theorems.filter((t) => !t.axioms.every((a) => ALLOWED.has(a))).map((t) => {
       const ts = t.about.map((l) => entryOf(index, l)).filter((e): e is SourceMapEntry => e !== undefined && e.ts !== null).map(located)
-      return { message: `UNPROVEN: depends on ${t.axioms.filter((a) => !ALLOWED_AXIOMS.has(a)).join(", ")}`, lean: null, theorem: t.name, ts: [...new Map(ts.map((x) => [x.decl, x])).values()] }
+      return { message: `UNPROVEN: depends on ${t.axioms.filter((a) => !ALLOWED.has(a)).join(", ")}`, lean: null, theorem: t.name, ts: [...new Map(ts.map((x) => [x.decl, x])).values()] }
     })
     const missing = intro.decls.filter((d) => !d.present).map((d) => ({ message: `translated declaration ${d.lean} is not in the built environment`, lean: null, theorem: null, ts: [] }))
     const all = [...kernelFailure, ...failures, ...missing]
@@ -1010,16 +991,15 @@ function toolchain(root: string): LeanToolchain | number {
 
 /** The Lean libraries (and packages) the repository's lakefile declares. */
 function repositoryPackage(root: string): { readonly name: string; readonly libraries: readonly string[] } | string {
-  let text: string
+  let lakefile: ReturnType<typeof readLakefile>
   try {
-    text = readFileSync(join(root, "lakefile.toml"), "utf8")
+    lakefile = readLakefile(root)
   } catch {
     return `--root ${root} has no lakefile.toml (it must be this repository, which provides TsLean)`
   }
-  const name = /^\s*name\s*=\s*"([^"]+)"\s*$/m.exec(text.split(/^\s*\[/m)[0] ?? "")?.[1]
-  const libraries = text.split(/^\s*\[\[lean_lib\]\]\s*$/m).slice(1).map((block) => /^\s*name\s*=\s*"([^"]+)"\s*$/m.exec(block)?.[1]).filter((x): x is string => x !== undefined)
-  if (name === undefined || !libraries.includes("TsLean")) return `--root ${root}: its lakefile.toml does not declare the TsLean library`
-  return { name, libraries }
+  const libraries = lakefile.libraries.map((l) => l.name)
+  if (lakefile.name === null || !libraries.includes("TsLean")) return `--root ${root}: its lakefile.toml does not declare the TsLean library`
+  return { name: lakefile.name, libraries }
 }
 
 /** The first line of the lakefile `verify --project` generates. */
@@ -1151,7 +1131,6 @@ async function verifyProject(args: VerifyArgs, root: string, tsconfig: string, t
       audits: libs.map((lib) => ({ cwd: workspace, lib })),
       lakeRoot: workspace,
       proofs,
-      root,
       layout,
       index,
       maps,
@@ -1225,7 +1204,6 @@ async function verifyCorpus(args: VerifyArgs, root: string, tc: LeanToolchain): 
       audits: [{ cwd: root, lib: "TsLeanCorpus" }, { cwd: lakeRoot, lib: args.proofs }],
       lakeRoot,
       proofs: args.proofs,
-      root,
       layout: CORPUS_LAYOUT,
       index,
       maps,

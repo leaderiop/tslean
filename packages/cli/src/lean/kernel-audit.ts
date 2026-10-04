@@ -2,9 +2,9 @@
  * decided by what the KERNEL accepts, not by what the source text says.
  *
  * `KERNEL_AUDIT_LEAN` is the one implementation of the kernel replay, shared
- * by `scripts/check-lean-axioms.mjs` (every declaration of an audited
- * library) and `ts-lean verify` (`introspect.ts`: the theorems' dependency
- * closure). Its trusted base is the Lean toolchain: a module is trusted iff
+ * by the Lean audit (`audit.ts`; `scripts/check-lean-axioms.mjs` prints its
+ * findings: every declaration of an audited library) and `ts-lean verify`
+ * (`introspect.ts`: the theorems' dependency closure). Its trusted base is the Lean toolchain: a module is trusted iff
  * its `.olean` is under the running `lean`'s `lib/lean` and no module outside
  * it carries a toolchain module's name. Everything else is replayed with
  * `Lean.Kernel.Environment.replay` into an environment importing only the
@@ -44,7 +44,7 @@
  * and one `TSL_AUDIT_SUMMARY` line (module and declaration counts, replay
  * time, the names of the modules outside the toolchain). An empty finding list with exactly one summary is a clean audit. */
 
-/** The axioms a proof may depend on (CONVENTIONS §3). */
+/** The axioms a proof may depend on (CONVENTIONS §3): the one list (D-10 §8). */
 export const ALLOWED_AXIOMS: readonly string[] = ["propext", "Classical.choice", "Quot.sound"]
 
 /** Environment extensions a module of an audited library must not populate,

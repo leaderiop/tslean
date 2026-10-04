@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.5 |
+> | Revision | 1.6 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.6 (2026-10-04): CCR-EL-187 — T-PIPE-02: §1.2 step 4 and §1.3 step 4 name the Lean audit as one function, `auditLibrary` (`packages/cli/src/lean/audit.ts`), which returns typed findings (the kernel audit, the lakefile check and the lexer-faithful source scan); `ts-lean verify` reads them in process instead of running a script and parsing its console text, and `scripts/check-lean-axioms.mjs` runs the same audit and prints its findings. The verdict, the claim levels and the report shape are unchanged; an audit that did not complete now reports the last lines of what Lean printed in its failure message. |
 > | Change History | 1.5 (2026-10-04): CCR-EL-184 — T-PIPE-01: §1.2 exit 2 also covers a Lean toolchain that is missing or is not the version `lean-toolchain` pins (`ts-lean verify` and `ts-lean drt` print which places were tried, or the two versions, and write no report), and states how `lake` is found (`TSL_LAKE`, then `$ELAN_HOME`, then `~/.elan`, then `PATH`). The report itself is unchanged. |
 > | Change History | 1.4 (2026-09-30): CCR-EL-179 — T-P2-55: `ts-lean translate` (and `verify`) emits every reference to a declaration qualified by its owning module (`<Root>.<M>.x`: a constant, a callee, a function value, a type, a union's constructor or helper, an oracle codec) and each module imports every module whose declarations it names; before, a constant read from another module was the bare name and its module was not imported, so it failed the build — or, where the reading module declared a constant of the same name, elaborated to that one and `verify` passed on the wrong model. The modules are translated as one program; the references of an import cycle are refused (`TSL-E511`), and a module name component spelled like the root or `TsLean` is refused (`TSL-E510`). The corpus changed by qualification only (every statement unchanged under `pp.all`; the report and its digest are byte-identical). |
 > | Change History | 1.3 (2026-09-30): CCR-EL-175 — T-P2-30: the examples of an external hypothesis no longer name `ExtEvery`, `ExtSlice` (T-P2-30 interprets `ReadonlyArray#every` with an index callback and `slice`, and `FieldPathShape` drops both premises) or `SortSpec` (T-P2-29 dropped it); the closed-hypothesis example is `∀ a, clampDepth a = pure a`, which reaches the opaque `Number.isNaN`, instead of `samePath`, which no longer reaches an opaque. Examples only; the classification is unchanged. |
@@ -107,7 +108,9 @@ steps, always in this order, and record each as `pass`, `fail` or
 2. **translate** — the committed goldens, strictly decoded, translate to the
    committed Lean corpus, byte for byte.
 3. **build** — `lake build TsLeanCorpus <ProofLib>` succeeds.
-4. **audit** — `scripts/check-lean-axioms.mjs` passes on `TsLeanCorpus` and
+4. **audit** — the Lean audit (`auditLibrary`,
+   `packages/cli/src/lean/audit.ts`; `scripts/check-lean-axioms.mjs` runs the
+   same audit and prints its findings) passes on `TsLeanCorpus` and
    on the proof library: no `axiom`, `sorry`, `admit` or `native_decide`
    token, no declaration depending on an axiom outside `propext`,
    `Classical.choice`, `Quot.sound`, no declaration (of the library or of
@@ -167,7 +170,9 @@ each other without case:
    source directory, holding `<LeanLib>.lean`); `lake build <Root>
    [<LeanLib>]` succeeds. The workspace's `lean-toolchain` is the
    repository's.
-4. **audit** — `check-lean-axioms` on `<Root>` and the proof library, in
+4. **audit** — the Lean audit (`auditLibrary`,
+   `packages/cli/src/lean/audit.ts`; `scripts/check-lean-axioms.mjs` runs the
+   same audit and prints its findings) on `<Root>` and the proof library, in
    the workspace (the repository is audited through the `[[require]]`).
 5. **theorems** — as on the corpus (§3). Without a proof library there is
    no theorem and nothing is claimed; the step still requires every

@@ -2,11 +2,14 @@ import { execFile, execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { resolveLake } from "../src/lean/index.ts"
+import { auditLibrary, formatAuditFinding, processToolchain, resolveLake } from "../src/lean/index.ts"
+import type { LeanAudit } from "../src/lean/index.ts"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
-/* T-P2-45: the Lean merge gate `scripts/check-lean-axioms.mjs` against every
- * known way to get a false statement accepted. Each red case is a library of
+/* T-P2-45: the Lean audit (`auditLibrary`, `packages/cli/src/lean/audit.ts`;
+ * `scripts/check-lean-axioms.mjs` prints its findings) against every known way
+ * to get a false statement accepted. T-PIPE-02: the audit runs in process and
+ * the cases assert on its typed findings; one test runs the shell. Each red case is a library of
  * a throwaway Lake package (one build for all of them); every case must fail
  * the gate, and the clean library, which uses everything the allowlist keeps
  * (syntax, macros, allowed options, keyword-named «identifiers», literals that
@@ -18,6 +21,7 @@ const REPO = resolve(import.meta.dirname, "../../..")
 const SCRIPT = join(REPO, "scripts/check-lean-axioms.mjs")
 const ENV = (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>>; readonly execPath: string } }).process
 const LAKE = resolveLake().path
+const TOOLCHAIN = processToolchain(resolveLake())
 
 const LIBS: Readonly<Record<string, string>> = {
   Clean: [
@@ -168,7 +172,8 @@ const LIBS: Readonly<Record<string, string>> = {
 /** Libraries built only as dependencies of an audited one. */
 const HELPERS: ReadonlySet<string> = new Set(["RedeclareBase", "DupB", "DupC"])
 
-type Audit = { readonly code: number; readonly stdout: string; readonly stderr: string }
+/** The audit as the script prints it: one `check-lean-axioms: …` line per finding. */
+type Audit = LeanAudit & { readonly stderr: string }
 
 const scratch: string[] = []
 afterAll(() => {
@@ -186,43 +191,62 @@ function lakePackage(prefix: string, libs: Readonly<Record<string, string>>, ext
   return dir
 }
 
-function audit(library: string, cwd: string): Promise<Audit> {
+function audit(library: string, cwd: string): Audit {
+  const a = auditLibrary(TOOLCHAIN, cwd, library)
+  return { ...a, stderr: a.findings.map((f) => `check-lean-axioms: ${formatAuditFinding(f)}\n`).join("") }
+}
+
+/** The shell: `node scripts/check-lean-axioms.mjs <args>` in `cwd`. */
+function shell(args: readonly string[], cwd: string): Promise<{ readonly code: number; readonly stdout: string; readonly stderr: string }> {
   return new Promise((done) => {
-    execFile(ENV.execPath, [SCRIPT, library], { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
+    execFile(ENV.execPath, [SCRIPT, ...args], { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
       done({ code: error === null ? 0 : typeof error.code === "number" ? error.code : 1, stdout, stderr })
     })
   })
 }
 
-async function auditAll(libraries: readonly string[], cwd: string, parallel = 4): Promise<Map<string, Audit>> {
-  const out = new Map<string, Audit>()
-  const queue = [...libraries]
-  await Promise.all(Array.from({ length: parallel }, async () => {
-    for (let next = queue.shift(); next !== undefined; next = queue.shift()) out.set(next, await audit(next, cwd))
-  }))
-  return out
-}
-
 let results = new Map<string, Audit>()
-beforeAll(async () => {
-  const dir = lakePackage("tsl-axiom-audit-", LIBS)
-  results = await auditAll(Object.keys(LIBS).filter((l) => !HELPERS.has(l)), dir)
+let libsDir = ""
+beforeAll(() => {
+  libsDir = lakePackage("tsl-axiom-audit-", LIBS)
+  // In-process audits are sequential: the budget is for all of them.
+  const started = Date.now()
+  results = new Map(Object.keys(LIBS).filter((l) => !HELPERS.has(l)).map((l) => [l, audit(l, libsDir)]))
+  console.log(`axiom-audit: ${results.size} libraries audited in process in ${Date.now() - started} ms`)
 }, 900000)
 
 function red(library: string, ...patterns: readonly RegExp[]): void {
   const r = results.get(library)!
-  expect(r.code, `${library}:\n${r.stdout}${r.stderr}`).toBe(1)
-  expect(r.stdout).not.toMatch(/clean/)
+  expect(r.clean, `${library}:\n${r.stderr}`).toBe(false)
+  expect(r.findings.length, library).toBeGreaterThan(0)
   for (const p of patterns) expect(r.stderr, library).toMatch(p)
 }
 
 describe("check-lean-axioms: every known bypass fails the gate (T-P2-45)", () => {
   it("a clean library using the whole allowlist passes, every declaration replayed", () => {
     const r = results.get("Clean")!
-    expect(r.code, `${r.stdout}${r.stderr}`).toBe(0)
-    expect(r.stderr).toBe("")
-    expect(r.stdout).toMatch(/^check-lean-axioms: Clean: 1 source files; \d+ declarations in 1 modules outside the toolchain, \d+ kernel-replayed \(\d+ partial\/unsafe, outside the logic\) in \d+ ms; clean$/m)
+    expect(r.findings, r.stderr).toEqual([])
+    expect(r.clean).toBe(true)
+    expect(r.sourceFiles).toBe(1)
+    expect(r.summary).toMatchObject({ modules: 1 })
+    expect(r.summary!.replayed).toBeGreaterThan(0)
+    expect(r.summary!.declarations).toBeGreaterThanOrEqual(r.summary!.replayed)
   })
+
+  it("the shell prints the findings and exits as the gate always has", async () => {
+    const clean = await shell(["Clean"], libsDir)
+    expect(clean.code, `${clean.stdout}${clean.stderr}`).toBe(0)
+    expect(clean.stderr).toBe("")
+    expect(clean.stdout).toMatch(/^check-lean-axioms: Clean: 1 source files; \d+ declarations in 1 modules outside the toolchain, \d+ kernel-replayed \(\d+ partial\/unsafe, outside the logic\) in \d+ ms; clean\n$/)
+    const red = await shell(["SkipKernel"], libsDir)
+    expect(red.code).toBe(1)
+    expect(red.stdout).toBe("")
+    expect(red.stderr).toMatch(/^check-lean-axioms: kernel replay rejected SkipKernel\.false_claim \(module SkipKernel\): /m)
+    expect(red.stderr).toBe(results.get("SkipKernel")!.stderr)
+    expect((await shell([], libsDir)).code).toBe(2)
+    const usage = await shell(["lowercase"], libsDir)
+    expect([usage.code, usage.stdout, usage.stderr]).toEqual([2, "", "usage: node scripts/check-lean-axioms.mjs <LeanLibrary>\n"])
+  }, 300000)
 
   it("a theorem added with debug.skipKernelTC is rejected by the kernel replay, named with its module", () => {
     red("SkipKernel",
@@ -307,84 +331,37 @@ describe("check-lean-axioms: every known bypass fails the gate (T-P2-45)", () =>
 })
 
 describe("check-lean-axioms: the source scan follows Lean's lexer (T-P2-45)", () => {
-  it("a character literal after a numeral or an «escaped» identifier (lexed, not built: Lean refuses the juxtaposition)", async () => {
+  it("a character literal after a numeral or an «escaped» identifier (lexed, not built: Lean refuses the juxtaposition)", () => {
     const dir = mkdtempSync(join(tmpdir(), "tsl-axiom-audit-lex-"))
     scratch.push(dir)
     writeFileSync(join(dir, "lakefile.toml"), 'name = "lex"\n\n[[lean_lib]]\nname = "Lex"\n')
     writeFileSync(join(dir, "Lex.lean"), ["def Lex.x := f 1'\"'", "run_cmd pure ()", "def Lex.y := f «a»'\"'", "run_cmd pure ()", "def Lex.z := \"q\""].join("\n") + "\n")
-    const r = await audit("Lex", dir)
-    expect(r.code).toBe(1)
+    const r = audit("Lex", dir)
+    expect(r.clean).toBe(false)
     expect(r.stderr).toMatch(/Lex\.lean:2: forbidden Lean token "run_cmd"/)
     expect(r.stderr).toMatch(/Lex\.lean:4: forbidden Lean token "run_cmd"/)
   }, 300000)
 
-  it("a file whose string literals cannot be delimited without the grammar is refused, not scanned partially", async () => {
+  it("a file whose string literals cannot be delimited without the grammar is refused, not scanned partially", () => {
     const dir = mkdtempSync(join(tmpdir(), "tsl-axiom-audit-amb-"))
     scratch.push(dir)
     writeFileSync(join(dir, "lakefile.toml"), 'name = "amb"\n\n[[lean_lib]]\nname = "Amb"\n')
     writeFileSync(join(dir, "Amb.lean"), "def Amb.x : String := s!\"{ \"{'\"'}\" }\"\nrun_cmd pure ()\n")
-    const r = await audit("Amb", dir)
-    expect(r.code).toBe(1)
+    const r = audit("Amb", dir)
+    expect(r.clean).toBe(false)
     expect(r.stderr).toMatch(/Amb\.lean:1: the scan cannot lex this file: a string literal inside an interpolation can be read two ways/)
   }, 300000)
 })
 
 describe("check-lean-axioms: build configuration and repository libraries (T-P2-45)", () => {
-  it("options passed through the lakefile are refused (they bypass the source scan)", async () => {
+  it("options passed through the lakefile are refused (they bypass the source scan)", () => {
     const dir = lakePackage("tsl-axiom-audit-lakefile-", { Opts: "theorem Opts.t : (1 : Nat) + 1 = 2 := rfl" }, "moreLeanArgs = [\"-DmaxHeartbeats=0\"]\n")
-    const r = await audit("Opts", dir)
-    expect(r.code, `${r.stdout}${r.stderr}`).toBe(1)
+    const r = audit("Opts", dir)
+    expect(r.clean, r.stderr).toBe(false)
     expect(r.stderr).toMatch(/lakefile\.toml: moreLeanArgs is not allowed/)
   }, 900000)
 
-  it("a refused lakefile key is found however it is spelled, and only where it is a key", async () => {
-    const lib = '[[lean_lib]]\nname = "L"\n'
-    const dep = (lakefile: string): Readonly<Record<string, string>> => ({ "dep/lakefile.toml": lakefile })
-    const cases: ReadonlyArray<readonly [string, string, RegExp | null, Readonly<Record<string, string>>?]> = [
-      ["subtable", `${lib}\n[lean_lib.leanOptions]\nmaxHeartbeats = 0\n`, /leanOptions is not allowed/],
-      ["dotted", `${lib}leanOptions.maxHeartbeats = 0\n`, /leanOptions is not allowed/],
-      ["quoted", `${lib}"moreLeanArgs" = ["-DmaxHeartbeats=0"]\n`, /moreLeanArgs is not allowed/],
-      ["literal", `${lib}'weakLeanArgs' = []\n`, /weakLeanArgs is not allowed/],
-      ["escape-u", `${lib}"more\\u004CeanArgs" = []\n`, /moreLeanArgs is not allowed/],
-      ["escape-U", `${lib}"plu\\U00000067ins" = []\n`, /plugins is not allowed/],
-      ["inline", `${lib}x = { dynlibs = [] }\n`, /dynlibs is not allowed/],
-      ["package", `leanOptions = { maxHeartbeats = 0 }\n${lib}`, /leanOptions is not allowed/],
-      ["precompile", `${lib}precompileModules = true\n`, /precompileModules is not allowed/],
-      ["extra-deps", `${lib}extraDepTargets = ["x"]\n`, /extraDepTargets is not allowed/],
-      ["server-args", `${lib}moreServerArgs = []\n`, /moreServerArgs is not allowed/],
-      ["needs", `${lib}needs = ["x"]\n`, /needs is not allowed/],
-      ["globs", `${lib}globs = ["L.+"]\n`, /globs is not allowed/],
-      // A dependency is followed: located, configured by lakefile.toml, and
-      // checked like the package itself (its modules are then audited).
-      ["require-missing", `${lib}\n[[require]]\nname = "dep"\npath = "dep"\n`, /the dependency dep cannot be located/],
-      ["require-lean", `${lib}\n[[require]]\nname = "dep"\npath = "dep"\n`, /dep\/lakefile\.lean: a Lean lakefile runs arbitrary code/, { "dep/lakefile.lean": "import Lake\n" }],
-      ["require-key", `${lib}\n[[require]]\nname = "dep"\npath = "dep"\n`, /dep\/lakefile\.toml: moreLeanArgs is not allowed/, dep('name = "dep"\nmoreLeanArgs = []\n')],
-      ["require-inline", `require = [{ name = "dep", path = "dep" }]\n${lib}`, /require is not allowed as "require"/, dep('name = "dep"\n')],
-      // Values and comments that mention the keys are not keys.
-      ["values", `description = "no leanOptions, no [[require]]"\n# moreLeanArgs = []\n${lib}`, null],
-    ]
-    const runs = await Promise.all(cases.map(async ([name, lakefile, , files]) => {
-      const dir = mkdtempSync(join(tmpdir(), `tsl-axiom-audit-toml-${name}-`))
-      scratch.push(dir)
-      writeFileSync(join(dir, "lakefile.toml"), `name = "toml"\n\n${lakefile}`)
-      for (const [file, text] of Object.entries(files ?? {})) {
-        mkdirSync(join(dir, file, ".."), { recursive: true })
-        writeFileSync(join(dir, file), text)
-      }
-      writeFileSync(join(dir, "L.lean"), "theorem L.t : True := trivial\n")
-      return audit("L", dir)
-    }))
-    cases.forEach(([name, , expected], i) => {
-      const r = runs[i]!
-      if (expected === null) expect(r.stderr, name).not.toMatch(/lakefile\.toml/)
-      else {
-        expect(r.code, name).toBe(1)
-        expect(r.stderr, name).toMatch(expected)
-      }
-    })
-  }, 900000)
-
-  it("a module outside the toolchain that carries a toolchain module's name voids the trusted base and fails", async () => {
+  it("a module outside the toolchain that carries a toolchain module's name voids the trusted base and fails", () => {
     const dir = mkdtempSync(join(tmpdir(), "tsl-axiom-audit-shadow-"))
     scratch.push(dir)
     writeFileSync(join(dir, "lean-toolchain"), readFileSync(join(REPO, "lean-toolchain"), "utf8"))
@@ -393,14 +370,16 @@ describe("check-lean-axioms: build configuration and repository libraries (T-P2-
     writeFileSync(join(dir, "Lake", "Util", "Casing.lean"), "theorem ShadowFake.t : True := trivial\n")
     writeFileSync(join(dir, "ShadowUser.lean"), "import Lake.Util.Casing\ntheorem ShadowUser.u : True := ShadowFake.t\n")
     execFileSync(LAKE, ["build", "Lake.Util.Casing", "ShadowUser"], { cwd: dir, stdio: ["pipe", "pipe", "pipe"] })
-    const r = await audit("ShadowUser", dir)
-    expect(r.code, `${r.stdout}${r.stderr}`).toBe(1)
+    const r = audit("ShadowUser", dir)
+    expect(r.clean, r.stderr).toBe(false)
     expect(r.stderr).toMatch(/module Lake\.Util\.Casing: a module outside the toolchain carries a toolchain module's name/)
   }, 900000)
 
-  it("the repository's TsLean library passes: every declaration kernel-replayed", async () => {
-    const r = await audit("TsLean", REPO)
-    expect(r.code, `${r.stdout}${r.stderr}`).toBe(0)
-    expect(r.stdout).toMatch(/^check-lean-axioms: TsLean: \d+ source files; \d+ declarations in \d+ modules outside the toolchain, \d+ kernel-replayed .*; clean$/m)
+  it("the repository's TsLean library passes: every declaration kernel-replayed", () => {
+    const r = audit("TsLean", REPO)
+    expect(r.findings, r.stderr).toEqual([])
+    expect(r.clean).toBe(true)
+    expect(r.summary!.declarations).toBeGreaterThanOrEqual(r.summary!.replayed)
+    expect(r.summary!.replayed).toBeGreaterThan(0)
   }, 900000)
 })

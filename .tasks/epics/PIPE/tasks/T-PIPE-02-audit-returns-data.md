@@ -3,7 +3,7 @@ id: T-PIPE-02
 title: "The Lean audit returns data: auditLibrary, readLakefile and introspect in the toolchain module; check-lean-axioms.mjs is a shell"
 phase: PIPE
 lane: evidence
-status: claimed
+status: in-progress
 owner: claude-impl-pipe02
 claimed_at: 2026-10-04T02:47Z
 size: L
@@ -19,6 +19,7 @@ touches:
   - "packages/cli/test/axiom-audit.test.ts"
   - "packages/cli/test/lean-audit.test.ts"
   - "spec/components/013-tsl-report.md"
+  - "spec/invariants.md"
 kpis: []
 adrs: []
 evidence: []

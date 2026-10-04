@@ -1,0 +1,131 @@
+import { kernelAuditProgram, parseKernelAudit } from "./kernel-audit.ts"
+import type { AuditFinding, AuditSummary } from "./kernel-audit.ts"
+import { auditPackages, readLakefile } from "./lakefile.ts"
+import type { WorkspaceFinding } from "./lakefile.ts"
+import { moduleSources, scanSources, sourceFiles } from "./source-scan.ts"
+import type { SourceFinding } from "./source-scan.ts"
+import type { LeanDiagnostic, LeanRun, LeanToolchain } from "./toolchain.ts"
+
+/** The Lean audit as data (T-PIPE-02, D-07). `auditLibrary` is the whole of
+ * the merge gate `scripts/check-lean-axioms.mjs` (a shell that prints these
+ * findings) and of `ts-lean verify` step 4: the kernel audit (what the KERNEL
+ * accepts: `kernel-audit.ts`), the lakefile check (`lakefile.ts`) and the
+ * lexer-faithful source scan (`source-scan.ts`).
+ *
+ * `findings` is in the order the script has always printed them:
+ *
+ *   1. a missing library or no sources: one `incomplete` finding, nothing else;
+ *   2. the workspace findings (`auditPackages`, in recursion order);
+ *   3. kernel audit complete: its findings in audit order, the
+ *      `module-source-missing` findings, then the source-scan findings over the
+ *      sorted union of the library's files and its modules' sources;
+ *   4. kernel audit incomplete: the source-scan findings over the library's
+ *      own files, then one `incomplete` finding. */
+
+export type LeanAuditFinding =
+  | AuditFinding
+  | SourceFinding
+  | WorkspaceFinding
+  | { readonly kind: "incomplete"; readonly detail: string }
+
+export interface LeanAudit {
+  readonly library: string
+  /** No finding, and the kernel audit reported its summary. */
+  readonly clean: boolean
+  readonly findings: readonly LeanAuditFinding[]
+  readonly summary: AuditSummary | null
+  /** The number of source files the scan read. */
+  readonly sourceFiles: number
+}
+
+const named = (finding: AuditFinding): string => `${finding.decl}${finding.module === null ? "" : ` (module ${finding.module})`}`
+
+/** The text of a finding, byte for byte what `check-lean-axioms` prints after
+ * `check-lean-axioms: `. */
+export function formatAuditFinding(finding: LeanAuditFinding): string {
+  switch (finding.kind) {
+    case "uses-axiom":
+      return `${finding.decl} depends on disallowed axiom ${finding.detail}`
+    case "replay":
+      return `kernel replay rejected ${named(finding)}: ${finding.detail}`
+    case "axiom":
+    case "unsafe":
+    case "redeclare":
+    case "reserved":
+      return `${named(finding)}: ${finding.detail}`
+    case "shadow":
+    case "extension":
+      return `module ${finding.module}: ${finding.detail}`
+    case "source-token":
+    case "source-attribute":
+    case "source-option":
+    case "unscannable":
+      return `${finding.file}:${finding.line}: ${finding.detail}`
+    case "lakefile-key":
+    case "lakefile-lean":
+    case "lakefile-missing":
+    case "unlocatable-dependency":
+      return `${finding.file}: ${finding.detail}`
+    case "module-source-missing":
+    case "incomplete":
+      return finding.detail
+  }
+}
+
+const renderDiagnostic = (d: LeanDiagnostic): string => `${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`
+
+/** The last ten lines of a run's output, for an audit that did not complete. */
+const outputTail = (run: LeanRun): string => [...run.diagnostics.map(renderDiagnostic), ...run.lines].join("\n").trim().split("\n").slice(-10).join("\n")
+
+const incomplete = (detail: string): LeanAuditFinding => ({ kind: "incomplete", detail })
+
+/** Audit `library` of the Lake package at `workspace`, which must be built.
+ * Never throws for a Lean-side failure (that is a finding); throws
+ * `LeanToolchainError` only when lake cannot run. Paths in findings are
+ * relative to `workspace`. */
+export function auditLibrary(tc: LeanToolchain, workspace: string, library: string): LeanAudit {
+  const result = (findings: readonly LeanAuditFinding[], summary: AuditSummary | null, files: number): LeanAudit => ({
+    library,
+    clean: findings.length === 0 && summary !== null,
+    findings,
+    summary,
+    sourceFiles: files,
+  })
+  let libraryFiles: string[]
+  try {
+    const config = readLakefile(workspace).libraries.find((l) => l.name === library)
+    if (config === undefined) throw new Error(`library ${library} is not declared in lakefile.toml`)
+    libraryFiles = sourceFiles(config, workspace)
+    if (libraryFiles.length === 0) throw new Error(`no Lean sources found for ${library}`)
+  } catch (error) {
+    return result([incomplete(error instanceof Error ? error.message : String(error))], null, 0)
+  }
+
+  const packages = auditPackages(workspace)
+  const findings: LeanAuditFinding[] = [...packages.findings]
+  const run = tc.elaborate(workspace, { name: "audit", file: "KernelAudit.lean", text: kernelAuditProgram(library) })
+  let summary: AuditSummary | null = null
+  let kernelFindings: readonly AuditFinding[] = []
+  let failure: string | null = null
+  try {
+    const parsed = parseKernelAudit(run.lines.join("\n"))
+    summary = parsed.summary
+    kernelFindings = parsed.findings
+  } catch (error) {
+    failure = error instanceof Error ? error.message : String(error)
+  }
+  if (failure === null && (run.exit !== 0 || summary === null)) failure = `the kernel audit of ${library} did not complete (exit ${run.exit}):\n${outputTail(run)}`
+  if (failure !== null || summary === null) {
+    // No module list without the audit: the library's own files are still scanned.
+    findings.push(...scanSources(libraryFiles, workspace), incomplete(failure ?? `the kernel audit of ${library} did not complete`))
+    return result(findings, null, libraryFiles.length)
+  }
+  findings.push(...kernelFindings)
+  // The library's own files and every module outside the toolchain it
+  // imports (the environment says which; the scan reads their sources).
+  const modules = moduleSources(summary.moduleNames, packages.packages, workspace)
+  findings.push(...modules.findings)
+  const files = [...new Set([...libraryFiles, ...modules.files])].sort()
+  findings.push(...scanSources(files, workspace))
+  return result(findings, summary, files.length)
+}

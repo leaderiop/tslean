@@ -31,6 +31,7 @@
  * - `TSL_HYP`: where each external-hypothesis definition is declared. */
 
 import { KERNEL_AUDIT_LEAN } from "./kernel-audit.ts"
+import type { LeanToolchain } from "./toolchain.ts"
 
 const lit = (s: string): string => JSON.stringify(s)
 
@@ -282,4 +283,30 @@ export function parseIntrospection(output: string): Introspection {
   // Exactly one replay result, or none is claimed.
   const kernel: IntrospectedKernel = kernels.length === 1 ? kernels[0]! : { ok: false, checked: 0, error: `expected one kernel replay result, got ${kernels.length}` }
   return { kernel, theorems, decls, hypotheses }
+}
+
+/** The introspection did not run to completion: the last lines of what Lean printed. */
+export interface IntrospectionFailure {
+  readonly failure: string
+}
+
+export interface IntrospectionRequest {
+  /** The proof library (`null`: none). */
+  readonly proofs: string | null
+  /** The Lean names of the translated declarations. */
+  readonly corpusNames: readonly string[]
+  /** The generated library's root namespace. */
+  readonly root: string
+}
+
+/** Run the introspection metaprogram against the BUILT libraries of
+ * `workspace` (`{ name: "introspection", file: "Introspect.lean" }`). The
+ * markers are `logInfo` output, so they arrive as diagnostics messages (and,
+ * when Lean prints an info message with no header, as lines): both streams
+ * are read. A failing run is `{ failure }` (the last five output lines). */
+export function introspect(tc: LeanToolchain, workspace: string, request: IntrospectionRequest): Introspection | IntrospectionFailure {
+  const run = tc.elaborate(workspace, { name: "introspection", file: "Introspect.lean", text: introspectionProgram(request.proofs, request.corpusNames, request.root) })
+  const text = [...run.diagnostics.map((d) => d.message), ...run.lines].join("\n")
+  if (run.exit === 0) return parseIntrospection(text)
+  return { failure: text.trim().split("\n").slice(-5).join(" | ") }
 }
