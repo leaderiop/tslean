@@ -3,9 +3,9 @@ id: T-FLOW-01
 title: "Move the total TSIR walker and the position tables into @ts-lean/tsir"
 phase: FLOW
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-flow01
+claimed_at: 2026-10-04T02:30Z
 size: S
 priority: normal
 depends_on: [T-BUG-05, T-BUG-06, T-P2-56]
