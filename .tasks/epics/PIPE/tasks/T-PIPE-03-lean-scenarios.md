@@ -3,7 +3,7 @@ id: T-PIPE-03
 title: "Recorded Lean scenarios behind the port, re-checked against the real toolchain by a gate"
 phase: PIPE
 lane: evidence
-status: in-progress
+status: review
 owner: claude-impl-pipe03
 claimed_at: 2026-10-04T04:52Z
 size: M
@@ -186,3 +186,24 @@ export const DRIVERS: Readonly<Record<string, (tc: LeanToolchain, dir: string, a
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T05:43Z · claude-impl-pipe03 · claimed → review
+- Did: `packages/cli/src/lean/scenario.ts` (format `tsl-lean-scenario/0`: `LeanScenario`, `RecordedCall`, strict `decodeScenario`, canonical `encodeScenario`, `materializeScenario`, `normalizeRun`, `UnrecordedLeanCall`), `recorded.ts` (`recordedToolchain`, `recordingToolchain`, `checkingToolchain`, `firstDifference`), both exported from `lean/index.ts`; `packages/cli/test/fixtures/lean/drivers.ts` (`DRIVERS`, `lean-steps` = checkLean's order: build, introspect when it passed, auditLibrary per library); the seven scenarios `packages/cli/test/fixtures/lean/*.scenario.json` (recorded with `--write`, then `--check`ed); `scripts/lean-scenarios.mjs --check|--write [name…]`; `scripts/check-steps/81-lean-scenarios.mjs`; `packages/cli/test/lean-scenarios.test.ts` (26 tests, no Lean); DoD merge-gate 38 (revision 1.102) and spec/README 1.189, CCR-EL-188 (planned-gate reservations re-pointed 38--43 → 39--44).
+- Acceptance:
+  - `TSL_LAKE=/nonexistent pnpm vitest run packages/cli/test/lean-scenarios.test.ts` → 26 passed (also without the variable).
+  - `node scripts/lean-scenarios.mjs --check` → exit 0, 7 scenarios equal, 32.8 s to 35.8 s warm on a loaded machine (scenarios run in parallel processes, at most 4; 122 s when run serially, the elaborations that import the corpus take 10-15 s each, so the parallelism is what keeps it under 120 s).
+  - Tamper (one recorded diagnostic message of `sorry-proof.scenario.json` edited in place, restored byte for byte after) → exit 1: `sorry-proof: call #0 (build): result.diagnostics[0].message: recorded "declaration uses `sorry` TAMPERED", real "declaration uses `sorry`"`.
+  - Toolchain bump (`broken-proof.scenario.json` toolchain set to `leanprover/lean4:0.0.0`, restored) → exit 1: `recorded under "leanprover/lean4:0.0.0" but lean-toolchain is "leanprover/lean4:4.34.0"; re-record after a toolchain bump: node scripts/lean-scenarios.mjs --write`.
+  - `node spec/scripts/check-dod-table.mjs` → 38 rows, 25 step modules agree. `check-registries`, `check-links`, `check-ccr` → exit 0 (185 CCRs). `node scripts/check-plan.mjs` → 280 tasks valid. `node scripts/check-lean-seam.mjs` → ok. `pnpm typecheck:packages` → clean.
+  - `pnpm check` in the worktree: stops at `pnpm vitest run` with exactly the baseline failure (tests/differential/evaluate-decision.differential.test.ts, 3 tests; 185/186 files, 4708/4711 tests pass). Every `scripts/check-steps/[4-9]*.mjs` run individually afterwards (21 modules, 49 … 82, step 81 included) → exit 0. `git status` clean after the run.
+  - `node .tasks/tracker.mjs` → only "TRACKER.md is stale" (regenerated on main at merge), as for T-PIPE-01/02.
+- Evidence: branch tsl/T-PIPE-03-lean-scenarios.
+- Deviations:
+  - `normalizeRun` has two optional extras: `sortDiagnostics` (default true; recording and checking pass false for `elaborate`, because one `lean` process is deterministic and the introspection reads its messages in order, so sorting would reorder the theorem list on replay) and `ownFile` (warnings and infos in `.lean` files the scenario does not own are dropped: `lake build` replays the warnings of up-to-date dependency modules, `lean/TsLean/Fixpoint.lean:89:39 if_pos deprecated`, which would break the gate on any edit of TsLean). It also zeroes the environment-size counters `replayMs`, `declarations`, `modules`, `checked` in the audit and introspection lines (they change with every TsLean declaration) and spells the toolchain directory `{{sysroot}}` (`~/.elan/toolchains/…` appeared in lean's search-path error). Not normalized, so they do drift: the audit summary's `moduleNames` (a new module under TsLean needs a `--write`), and the corpus facts of `clampDepth` in `TSL_DECL` (deps, opaques).
+  - `--write` overwrites `calls` and refreshes `toolchain` and the workspace's own `lean-toolchain` file; `files` is otherwise the hand-written seed (the scratch directory is not re-snapshotted: lake writes a `lake-manifest.json` with absolute paths there).
+  - `recordedToolchain(s, dir, { repo? })`: `repo` defaults to the repository this module is in. The scripts run scenarios in parallel child processes (`--child` is internal).
+  - The `introspection-failure` test does not assert that the failure text holds `<introspection>`: `introspect` builds it from the last five lines of the diagnostics' messages (a T-PIPE-02 contract pinned by lean-audit.test.ts, kept unchanged), which drops the `<introspection>/Introspect.lean:1:0` header. The test asserts the text names `No directory 'TsLeanCorpus'` and that the recorded call is the `introspection` program located in `<introspection>/Introspect.lean`, exit non-zero, message `unknown module prefix 'TsLeanCorpus'`. The cause (in the scenario's description): a package with no `[[require]]` of the repository builds, and `import TsLeanCorpus`, the program's second line, cannot resolve.
+  - `audit-source-token` follows the Deliverables (a `source-option` finding from `set_option debug.byAsSorry false in` on a sound theorem); `sorry-proof` carries the `source-token`.
+  - A DoD row number 38 was the next free live number; the planned-gate table was re-pointed, as every earlier gate did.
+- Open: none. A reviewer who rebases over a task that adds a TsLean module or changes `clampDepth`'s translation must re-run `node scripts/lean-scenarios.mjs --write` and justify the diff.
+- Next: T-PIPE-04 can run `verify`'s step sequence on `recordedToolchain` (`drivers.ts` shows the call order the scenarios hold; a scenario for a new sequence is a new driver plus a seed and `--write`). Reviewer: regenerate TRACKER at merge (`node .tasks/tracker.mjs --write`); the README/DoD revisions (1.189 / 1.102) and CCR-EL-188 may need re-numbering if other CCRs landed.
