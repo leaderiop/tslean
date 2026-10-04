@@ -9,7 +9,7 @@
 | [TRK](epics/TRK/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 10 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 12 | 3 % |
-| [REF](epics/REF/README.md) | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
+| [REF](epics/REF/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 2 | 89 % |
 | [BLT](epics/BLT/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 10 | 20 % |
 | [VAL](epics/VAL/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 7 | 4 % |
 | [NAME](epics/NAME/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 7 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 8 | 0 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 % |
 | [SRC](epics/SRC/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 5 | 19 % |
-| **all** | 58 | 8 | 0 | 0 | 0 | 0 | 13 | 0 | 79 | 12 % |
+| **all** | 58 | 7 | 0 | 0 | 0 | 0 | 14 | 0 | 79 | 15 % |
 
-Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 121.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 117.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -30,6 +30,7 @@ Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 121.5 agent-days (S = ½, 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
+| [T-REF-EXIT](epics/REF/tasks/T-REF-EXIT-ref-exit.md) | Close REF: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms |  | S | process | — |
 
 ## 3. External waits
 
@@ -44,7 +45,7 @@ _None._
 | .plan task | .plan status | Fulfilled by | .tasks status |
 |---|---|---|---|
 | T-P0-67 | `todo` | T-CHK-06 | `todo` |
-| T-P2-34 | `claimed` | T-REF-01 | `claimed` |
+| T-P2-34 | `done` | T-REF-01 | `done` |
 | T-P2-57 | `todo` | T-FLOW-06 | `todo` |
 | T-P2-58 | `todo` | T-PIPE-04 | `todo` |
 | T-P2-59 | `todo` | T-BLT-08 | `todo` |
@@ -73,11 +74,11 @@ _None._
 | C01.7 | `call-flows.ts` rebuilds TS assignability one type constructor at a time (`flowInto`, `si… | T-FLOW-11 (`todo`) | open |
 | C01.8 | `libraryCallFlowRefusal` is wired into `lowerCall` by hand at two sites, so a new library… | T-FLOW-08 (`todo`) | open |
 | C01.9 | Suspected, not yet reproduced: `structuralFlows` checks assignment only to a whole local,… | T-FLOW-04 (`todo`) | open |
-| C02.1 | "Who references which declaration" is recomputed by six untyped JSON walkers, each with i… | T-REF-01 (`claimed`) | open |
-| C02.2 | `moduleDependencies` counts only `call` nodes, so a module read only through a `var` refe… | T-REF-01 (`claimed`) | open |
-| C02.3 | Throwers and TSL-E507 refusal reach are closed per module, so a call to another module's … | T-REF-01 (`claimed`) | open |
-| C02.4 | `externalReach` misses functions passed as values. | T-REF-01 (`claimed`) | open |
-| C02.5 | Each declaration is emitted up to three times (module emission, `oracle.ts#translatorRefu… | T-REF-01 (`claimed`), T-OUT-01 (`todo`) | open |
+| C02.1 | "Who references which declaration" is recomputed by six untyped JSON walkers, each with i… | T-REF-01 (`done`) | closed |
+| C02.2 | `moduleDependencies` counts only `call` nodes, so a module read only through a `var` refe… | T-REF-01 (`done`) | closed |
+| C02.3 | Throwers and TSL-E507 refusal reach are closed per module, so a call to another module's … | T-REF-01 (`done`) | closed |
+| C02.4 | `externalReach` misses functions passed as values. | T-REF-01 (`done`) | closed |
+| C02.5 | Each declaration is emitted up to three times (module emission, `oracle.ts#translatorRefu… | T-REF-01 (`done`), T-OUT-01 (`todo`) | open |
 | C03.1 | Facts about built-ins sit in about 19 tables across front-end lowering, four ownership pa… | T-FLOW-11 (`todo`), T-BLT-01 (`done`), T-BLT-02 (`todo`), T-BLT-03 (`todo`), T-BLT-04 (`claimed`), T-BLT-07 (`todo`) | open |
 | C03.2 | At least six places parse model id strings by hand: regexes such as `(?:Readonly)?Array#p… | T-BLT-01 (`done`), T-BLT-05 (`todo`), T-BLT-07 (`todo`), T-BLT-09 (`todo`) | open |
 | C03.3 | Owner aliases (Array/ReadonlyArray, Set/ReadonlySet, Map/ReadonlyMap, Object/ObjectConstr… | T-BLT-01 (`done`) | closed |
@@ -134,7 +135,7 @@ _None._
 | C09.5 | Checker panic containment (`try { … } catch { return undefined }`) is re-implemented arou… | T-CHK-03 (`todo`), T-CHK-04 (`todo`) | open |
 | C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`todo`), T-OUT-02 (`todo`) | open |
 | C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`todo`) | open |
-| C10.3 | `oracle.ts#translatorRefusals` re-runs the whole emission with a copied context to learn … | T-REF-01 (`claimed`), T-OUT-01 (`todo`) | open |
+| C10.3 | `oracle.ts#translatorRefusals` re-runs the whole emission with a copied context to learn … | T-REF-01 (`done`), T-OUT-01 (`todo`) | open |
 | C10.4 | `EmitContext` has 13 fields, 12 of them optional, and is built by hand in 9 places. Leavi… | T-OUT-01 (`todo`) | open |
 | C10.5 | Translator unit tests pass `{fresh}` only and assert substrings; about 20 test files spaw… | T-OUT-01 (`todo`) | open |
 | C10.6 | Packages and scripts deep-import `packages/translate/src/*`: `cli/corpus.ts`, `cli/comman… | T-OUT-02 (`todo`) | open |
@@ -148,7 +149,7 @@ _None._
 > wave(t) = 0 without `.tasks` dependencies, else 1 + the highest wave among them. `.plan` dependencies appear under External waits.
 
 - **W0** — T-TRK-01, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-PIPE-01 ✓, T-SRC-01 ✓
-- **W1** — T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01, T-BLT-01 ✓, T-PIPE-02 ✓
+- **W1** — T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01 ✓, T-BLT-01 ✓, T-PIPE-02 ✓
 - **W2** — T-BUG-EXIT ✓, T-FLOW-01 ✓, T-REF-EXIT, T-VAL-01 ✓, T-PIPE-03, T-CLAIM-01
 - **W3** — T-FLOW-02, T-BLT-04, T-VAL-02, T-CHK-01, T-SRC-02
 - **W4** — T-FLOW-03, T-VAL-03, T-CHK-02, T-SRC-03
@@ -215,7 +216,7 @@ T-VAL-02 → T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → 
 
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [T-REF-01](epics/REF/tasks/T-REF-01-program-reference-graph.md) | The program reference graph: built once per translation, keyed by id, closed across modules; every declaration emitted once | `claimed` | claude-impl-ref01 | L | soundness | W1 | T-BUG-04, T-P2-55 | D-05, D-10 | C02.1, C02.2, C02.3, C02.4, C02.5, C10.3 | T-P2-34 |
+| [T-REF-01](epics/REF/tasks/T-REF-01-program-reference-graph.md) | The program reference graph: built once per translation, keyed by id, closed across modules; every declaration emitted once | `done` | claude-impl-ref01 | L | soundness | W1 | T-BUG-04, T-P2-55 | D-05, D-10 | C02.1, C02.2, C02.3, C02.4, C02.5, C10.3 | T-P2-34 |
 | [T-REF-EXIT](epics/REF/tasks/T-REF-EXIT-ref-exit.md) | Close REF: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W2 | T-REF-01 | D-05, D-10 | — | — |
 
 ### [BLT — One row per built-in](epics/BLT/README.md)
@@ -321,7 +322,7 @@ T-VAL-02 → T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → 
 
 ## 9. Warnings
 
-- active overlap: T-REF-01 and T-P2-34: packages/translate/src/funs.ts, packages/translate/src/emit.ts, packages/translate/src/oracle.ts, packages/translate/test/program.test.ts
+_None._
 
 ## 10. Regenerated artifacts
 

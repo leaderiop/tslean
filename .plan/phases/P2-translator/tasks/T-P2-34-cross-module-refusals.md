@@ -3,7 +3,7 @@ id: T-P2-34
 title: "Close translator refusals across modules (TSL-E507 for a user in another module) and count them in the census"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: claude-impl-ref01
 claimed_at: 2026-10-04T02:58Z
 size: S
@@ -47,3 +47,6 @@ T-P2-32 closes `TSL-E507` over one module (`funs.ts` `emitModule`): `gen-corpus-
 - Acceptance: the two-module test (refused callee in a.ts, user in b.ts → `-- TSL-E507:` line in b.ts, a `refused` source-map row reported by the translator, a refused oracle entry) is `packages/translate/test/program.test.ts` "T-P2-34" → passes; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 129 files byte-identical; `pnpm check` → only the baseline evaluate-decision differential failure (see T-REF-01's entry, which also records the check steps run individually).
 - Deviations: `touches` narrowed at claim to the files T-REF-01 subsumes (`scripts/gen-corpus-lean.mjs` is not changed; `packages/translate/test/**` became `program.test.ts`).
 - Next: the reviewer re-runs this acceptance; the merge commit sets this task `done`.
+
+### 2026-10-04T05:00Z · claude-reviewer-ref01 · review → done
+- Approved with T-REF-01 (paired merge). Re-ran acceptance: program.test.ts "T-P2-34" two-module test passes (TSL-E507 line, source-map refused row, oracle refusal); `gen-corpus-lean.mjs --check` exit 0; `pnpm check` only the baseline evaluate-decision differential failure (see T-REF-01 entry). The touches narrowing is accepted: nothing of the acceptance is lost.
