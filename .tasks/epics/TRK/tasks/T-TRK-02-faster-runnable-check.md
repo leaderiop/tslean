@@ -3,7 +3,7 @@ id: T-TRK-02
 title: "Make `pnpm check` runnable to the end and parallel: vitest projects, a strict known-failures ratchet, pooled steps, a load cap"
 phase: TRK
 lane: process
-status: in-progress
+status: review
 owner: claude-impl-trk02
 claimed_at: 2026-10-04T15:26Z
 size: L
@@ -20,6 +20,7 @@ touches:
   - "scripts/lib/check-slots.mjs"
   - "scripts/lib/check-pool.mjs"
   - "scripts/lib/known-failures.mjs"
+  - "scripts/lib/vitest-error-reporter.mjs"
   - "tests/known-failures.json"
   - "tests/check-slots.test.ts"
   - "tests/check-pool.test.ts"
@@ -200,3 +201,19 @@ export function runPool<T>(items: readonly T[], width: number, worker: (item: T)
   - Not measured by me: the quiet-machine targets (load never below 23), step 14 clean time, the six `--prelude` checks with `.lake` moved away, `TSL_MIN_FREE_GB`, the check-pool exit-2 path (all taken from the implementer's logs; the code paths were read). The full `pnpm check` is still owed on the final tree. `baseline-only: n/a` (not run).
 - Evidence: scratchpad `rev/` (par1.json, orig.json, par2.json, probe logs).
 - Open: F1, F2. Next: implementer fixes, sets `review`; the next review repeats steps 1-4, the finding-specific probes, and runs the full gate once.
+
+### 2026-10-04T20:00Z · claude-impl-trk02 · in-progress → review
+- Did: F1: new `scripts/lib/vitest-error-reporter.mjs` (vitest reporter; writes every `TestModule.errors()`, `TestSuite.errors()` and unhandled error to `TSL_VITEST_ERRORS_FILE`, always, even when empty); `ratchetVitestArgs()` in `known-failures.mjs` is the one vitest command line (adds the reporter); `evaluateRatchet(..., hookErrors)` makes any recorded error a never-listable violation (`HOOK/MODULE ERROR in <where>`); a missing or malformed record fails closed. F2: partial modes (`--vitest-only`, `--ratchet-report`) print `PARTIAL RUN` and exit 3 on success, 0 only with `TSL_PARTIAL_OK=1`; failures keep exit 1; `--ratchet-report` takes `--errors <file>`. Non-blocking: `acquireSlot({ timeoutMs })` throws `SlotTimeoutError`, run-check passes `TSL_SLOT_WAIT_MIN` (default 120) and exits 6 naming the holders; the heavy phase exports `TSL_CHECK_SLOT_HELD=<pid>` and a nested heavy run exits 6 at once (guard is in run-check, not in the library, so the slot tests' child processes are unaffected); README documents rule (d) = relative imports only, the partial exit codes, `TSL_PARTIAL_OK`, `TSL_SLOT_WAIT_MIN`, the error reporter. Added to touches: `scripts/lib/vitest-error-reporter.mjs`. Extra (deviation 1): `testTimeout`/`hookTimeout` 30 s for the `spawning` project only. Test-only knob: `TSL_KNOWN_FAILURES_FILE`. Callers: no `--vitest-only` / `--ratchet-report` caller exists in this branch other than the ratchet test (updated to set `TSL_PARTIAL_OK=1`); agents' acceptance commands that use `--vitest-only` must set `TSL_PARTIAL_OK=1` (documented in the README).
+- Acceptance:
+  - F1 reproduction as a test: `tests/run-check-known-failures.test.ts` "hook and module errors cannot pass the ratchet": real vitest on a scratch project (suite `afterAll` throw + listed failing test; suite `beforeAll` throw; file-level `afterAll` throw), the ratchet's own command line, then the real CLI on the report + error record: exit 1 and `HOOK/MODULE ERROR ... hook boom`; control (listed failing test alone) exits 0 with `KNOWN-FAILURE`; missing record exits 1; 24 tests in that file, `node_modules/.bin/vitest run tests/run-check-known-failures.test.ts tests/check-slots.test.ts tests/vitest-projects.test.ts tests/check-pool.test.ts` exit 0, 50 passed (before the last config edit; the three files were rerun inside the full check).
+  - Mutations (each reverted, each killed): M1 drop `hookErrors.length === 0` from `ok` -> 3 tests fail (the reviewer's probe, the file-level variant, the pure-function test); M2 drop `--reporter=./scripts/lib/vitest-error-reporter.mjs` from `ratchetVitestArgs` -> 4 fail (control + 3 variants); M3 `partialCode` returns the code unchanged -> the exit-3 test fails; M4 disable the nested guard -> the nested-run test fails; M5 remove the timeout check in `acquireSlot` -> the wait-timeout test fails (3 s test timeout instead of a hang).
+  - Probe table through REAL vitest (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --vitest-only tests/differential/evaluate-decision.differential.test.ts`, the file temporarily extended, restored with `git checkout` after each; script `.tmp/table.sh`, load 17-26): extra failing test 1; beforeEach failure 1; beforeAll throw 1; suite afterAll throw next to the 3 listed failures 1 (this was exit 0 before; now `HOOK/MODULE ERROR`); file-level afterAll throw 1; missing import 1; top-level throw 1; unhandled error 1; listed id passing 1; listed id not run 1; one entry deleted 1; list emptied 1; `it.skip` + `it.todo` 0; unmodified baseline 0 with 3 KNOWN-FAILURE.
+  - F2: `--ratchet-report` without `TSL_PARTIAL_OK`: exit 3 + `PARTIAL RUN ... NOT \`pnpm check\` passing`; with it exit 0 (banner kept); a failing report exits 1 either way (tests in the same file).
+  - Slots: `tests/check-slots.test.ts` 14 passed (2 new: SlotTimeoutError names the holder and leaves no directory; `timeoutMs: 0` on a free slot succeeds); run-check with `TSL_SLOTS=1`, a held slot, `TSL_SLOT_WAIT_MIN=0.01` exits 6 in about 1 s, and with `TSL_CHECK_SLOT_HELD=<live pid>` exits 6 at once (both in the ratchet test file).
+  - Cheap gates: `node scripts/check-plan.mjs` exit 0; `node .tasks/tracker.mjs` "89 tasks, 90 findings, 12 decisions valid".
+  - FULL `pnpm check` on the final tree (log `.tmp/full-check.log`, uncommitted): exit 0 in 10:48 wall (load 17 at start, 60 at the end), `run-check: all steps passed`, 86 STEP lines, `STEP 82-lean-seam` present, exactly 3 `KNOWN-FAILURE` lines, `ratchet: 6878 tests, 0 unexpected failure(s), 3 known failure(s) still failing, 0 listed test(s) now passing, 0 listed test(s) missing: OK`.
+  - An EARLIER full run on the tree before the timeout edit failed (exit 1, `.tmp/full-check-run1-failed.log`): the ratchet correctly reported 2 UNEXPECTED FAILUREs, `packages/cli/test/extract.test.ts` "--out writes the tsir-goldens/1 manifest..." and "--out never overwrites...", both `Test timed out in 5000ms` at load 25-35 (4 workers, spawned CLI). That is the load flake the first review called UNEXPLAINED; now explained as the 5 s default `testTimeout` under load. Fix = deviation 1. It is not proven that no other test can time out at higher load; 30 s bounds a hang, it does not remove load sensitivity.
+- Evidence: `.tmp/` (full-check logs, `table.sh`, `table-out.txt`), uncommitted; this entry.
+- Deviations: (1) `testTimeout`/`hookTimeout` 30 s on the `spawning` project in `vitest.config.ts` (in touches), after the failed first full run above. (2) The nested guard fails fast (exit 6) rather than skipping acquisition. (3) The wait-timeout default of 120 min is a guess (a queue behind several checks of about 11 min each); override with `TSL_SLOT_WAIT_MIN`. (4) `--ratchet-report` without `--errors` is allowed and says that hook errors were not checked (it is a partial mode); only the full and `--vitest-only` paths enforce the record.
+- Open: none filed. Not re-measured: quiet-machine wall times (load never below 17).
+- Next: reviewer re-checks F1/F2 (probe table + the new tests) and the full `pnpm check` once.

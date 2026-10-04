@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { acquireSlot, ownerProvablyDead, reapSlot, reapStaleSlots, slotCapacity } from "../scripts/lib/check-slots.mjs"
+import { acquireSlot, ownerProvablyDead, reapSlot, reapStaleSlots, SlotTimeoutError, slotCapacity } from "../scripts/lib/check-slots.mjs"
 
 const SLOTS_MODULE = pathToFileURL(path.resolve("scripts/lib/check-slots.mjs")).href
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -207,5 +207,22 @@ describe("check slots: stale-owner reaping", () => {
     expect(live.name).toBe("slot-0")
     expect(reapStaleSlots(dir)).toEqual([])
     live.release()
+  })
+})
+
+describe("wait timeout", () => {
+  it("rejects with SlotTimeoutError naming the live holder instead of waiting forever, and leaves no directory of its own behind", async () => {
+    const live = await acquireSlot({ dir, slots: 1, owner: { label: "the holder" } })
+    const started = Date.now()
+    await expect(acquireSlot({ dir, slots: 1, timeoutMs: 400 })).rejects.toThrow(SlotTimeoutError)
+    await expect(acquireSlot({ dir, slots: 1, timeoutMs: 100 })).rejects.toThrow(/the holder/)
+    expect(Date.now() - started).toBeLessThan(10_000)
+    expect(readdirSync(dir).sort()).toEqual(["slot-0"])
+    live.release()
+  })
+  it("a free slot is taken at once even with timeoutMs 0", async () => {
+    const slot = await acquireSlot({ dir, slots: 1, timeoutMs: 0 })
+    expect(slot.name).toBe("slot-0")
+    slot.release()
   })
 })

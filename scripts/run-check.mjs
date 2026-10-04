@@ -44,8 +44,12 @@
  * the end of the run, green or red. Knobs: scripts/check-steps/README.md.
  *
  * Usage: node scripts/run-check.mjs
- *        node scripts/run-check.mjs --ratchet-report <vitest.json>   (judge a saved report only)
+ *        node scripts/run-check.mjs --ratchet-report <vitest.json> [--errors <file>]   (PARTIAL: judge a saved report only)
  *        node scripts/run-check.mjs --vitest-only [file...]          (PARTIAL: the vitest phase under the ratchet only)
+ *
+ * A PARTIAL run that succeeds exits 3, not 0, and prints a PARTIAL RUN banner: a green partial
+ * run must never be read as `pnpm check` passing. TSL_PARTIAL_OK=1 turns that exit into 0 (agents' acceptance
+ * commands use it); a failing partial run still exits non-zero.
  */
 import { spawn } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync } from "node:fs"
@@ -54,8 +58,8 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { resolveLake } from "../packages/cli/src/lean/index.ts"
 import { checkJobs, runPool } from "./lib/check-pool.mjs"
-import { acquireSlot, defaultSlotDir, slotCapacity } from "./lib/check-slots.mjs"
-import { evaluateRatchet, formatRatchet, loadKnownFailures } from "./lib/known-failures.mjs"
+import { acquireSlot, defaultSlotDir, slotCapacity, SlotTimeoutError } from "./lib/check-slots.mjs"
+import { evaluateRatchet, formatRatchet, loadKnownFailures, ratchetVitestArgs, readHookErrors } from "./lib/known-failures.mjs"
 
 
 // ---------------------------------------------------------------------------
@@ -201,7 +205,10 @@ async function discoverCheckSteps() {
 // Runner: timings, exit paths, per-worktree TMPDIR
 // ---------------------------------------------------------------------------
 
-const KNOWN_FAILURES_FILE = "tests/known-failures.json"
+const KNOWN_FAILURES_FILE = process.env.TSL_KNOWN_FAILURES_FILE ?? "tests/known-failures.json" // the override is for the ratchet tests
+/** Exit code of a PARTIAL run that succeeded: green output must not be mistaken for `pnpm check` passing. */
+const PARTIAL_EXIT = 3
+const partialOk = process.env.TSL_PARTIAL_OK === "1"
 const ROOT = process.cwd()
 const timings = []
 const cleanups = []
@@ -228,9 +235,16 @@ function finish(code) {
       console.error(`run-check: cleanup failed: ${error instanceof Error ? error.message : String(error)}`)
     }
   }
-  console.log(code === 0 ? "\nrun-check: all steps passed" : `\nrun-check: FAILED (exit ${code})`)
+  console.log(code === 0 ? "\nrun-check: all steps passed" : code === PARTIAL_EXIT ? partialBanner("the partial run passed") : `\nrun-check: FAILED (exit ${code})`)
   process.exit(code)
 }
+
+function partialBanner(what) {
+  return `\nrun-check: PARTIAL RUN: ${what}; this is NOT \`pnpm check\` passing. Exit ${PARTIAL_EXIT} (set TSL_PARTIAL_OK=1 to exit 0).`
+}
+
+/** Exit code of a partial run: its own verdict if it failed, else PARTIAL_EXIT unless TSL_PARTIAL_OK=1. */
+const partialCode = (code) => (code !== 0 || partialOk ? code : PARTIAL_EXIT)
 
 async function timed(name, work) {
   const started = Date.now()
@@ -356,17 +370,38 @@ async function enterHeavyPhase(runTmp, originalTmp, slotDir) {
       finish(5)
     }
   }
+  const held = Number(process.env.TSL_CHECK_SLOT_HELD)
+  if (Number.isInteger(held) && held >= 1 && held !== process.pid && pidAlive(held)) {
+    console.error(
+      `run-check: refusing to start a nested heavy phase: this process runs inside pid ${held}, which already holds a check slot.\n` +
+        `  Waiting for a second slot could deadlock (with TSL_SLOTS=1 it always would). Run the nested command without \`pnpm check\`, or after the outer one.`,
+    )
+    finish(6)
+  }
   const slots = slotCapacity()
+  const waitMin = Number(process.env.TSL_SLOT_WAIT_MIN ?? 120)
+  if (!Number.isFinite(waitMin) || waitMin < 0) {
+    console.error(`run-check: TSL_SLOT_WAIT_MIN must be a number >= 0, got "${process.env.TSL_SLOT_WAIT_MIN}"`)
+    finish(4)
+  }
   let slot
   await mustPass("slot-wait", async () => {
-    slot = await acquireSlot({
-      dir: slotDir,
-      slots,
-      owner: { label: `pnpm check in ${ROOT}`, task: path.basename(ROOT) },
-      log: (message) => console.error(`run-check: ${message}`),
-    })
+    try {
+      slot = await acquireSlot({
+        dir: slotDir,
+        slots,
+        timeoutMs: waitMin * 60_000,
+        owner: { label: `pnpm check in ${ROOT}`, task: path.basename(ROOT) },
+        log: (message) => console.error(`run-check: ${message}`),
+      })
+    } catch (error) {
+      if (!(error instanceof SlotTimeoutError)) throw error
+      console.error(`run-check: ${error.message}. Raise TSL_SLOT_WAIT_MIN (now ${waitMin}) or free a slot.`)
+      return 6
+    }
     return 0
   })
+  process.env.TSL_CHECK_SLOT_HELD = String(process.pid) // children inherit it: a nested heavy run fails fast (above)
   cleanups.push(() => slot.release())
   console.log(`run-check: heavy phase holds ${slot.name} of ${slots} in ${slotDir}`)
 }
@@ -392,10 +427,21 @@ function runVitestCaptured(args) {
 }
 
 /** Judge a parsed vitest report plus the vitest exit status. Returns 0 or 1 and prints the verdict. */
-function judgeVitest(report, vitestStatus, text = "") {
-  const verdict = evaluateRatchet(report, loadKnownFailures(KNOWN_FAILURES_FILE), ROOT)
+function judgeVitest(report, vitestStatus, text = "", errorsFile = null) {
+  let hookErrors = []
+  let ok = true
+  if (errorsFile === null) {
+    console.log("ratchet: no error record given: suite/file-level hook errors are NOT checked in this mode")
+  } else {
+    const record = readHookErrors(errorsFile)
+    if ("problem" in record) {
+      console.error(`ratchet: ${record.problem}`)
+      ok = false
+    } else hookErrors = record.errors
+  }
+  const verdict = evaluateRatchet(report, loadKnownFailures(KNOWN_FAILURES_FILE), ROOT, hookErrors)
   for (const line of formatRatchet(verdict, KNOWN_FAILURES_FILE)) console.log(line)
-  let ok = verdict.ok
+  ok = ok && verdict.ok
   const failedTests = verdict.known.length + verdict.unexpected.length
   if (/⎯ Unhandled (Errors?|Rejections?) ⎯/.test(text)) {
     console.error("ratchet: vitest reported unhandled errors: they fail the run even when every test passed")
@@ -418,7 +464,10 @@ function judgeVitest(report, vitestStatus, text = "") {
 
 async function runVitest(runTmp, extraArgs = []) {
   const reportPath = path.join(runTmp, "vitest-report.json")
-  const args = ["vitest", "run", "--reporter=default", "--reporter=json", `--outputFile.json=${reportPath}`, ...extraArgs]
+  const errorsPath = path.join(runTmp, "vitest-errors.json")
+  rmSync(errorsPath, { force: true })
+  process.env.TSL_VITEST_ERRORS_FILE = errorsPath // read by scripts/lib/vitest-error-reporter.mjs in the vitest process
+  const args = ratchetVitestArgs(reportPath, extraArgs)
   console.log(`> pnpm ${args.join(" ")}`)
   const { status, text } = await runVitestCaptured(args)
   let report
@@ -428,7 +477,7 @@ async function runVitest(runTmp, extraArgs = []) {
     console.error(`ratchet: no readable vitest JSON report at ${reportPath} (${error instanceof Error ? error.message : String(error)}); vitest exited ${status}`)
     return status === 0 ? 1 : status
   }
-  return judgeVitest(report, status, text)
+  return judgeVitest(report, status, text, errorsPath)
 }
 
 // ---------------------------------------------------------------------------
@@ -438,10 +487,16 @@ async function runVitest(runTmp, extraArgs = []) {
 const ratchetOnly = process.argv.indexOf("--ratchet-report")
 if (ratchetOnly !== -1) {
   // Judge a saved vitest JSON report against tests/known-failures.json and exit (used by the ratchet test).
+  // `--errors <file>` adds the error reporter's record (scripts/lib/vitest-error-reporter.mjs).
+  console.log("run-check: PARTIAL RUN (--ratchet-report): no gate runs; this judges one saved report")
   const reportFile = process.argv[ratchetOnly + 1]
+  const errorsAt = process.argv.indexOf("--errors")
+  const errorsFile = errorsAt === -1 ? null : (process.argv[errorsAt + 1] ?? null)
   const report = JSON.parse(readFileSync(reportFile, "utf8"))
   const vitestStatus = Number(process.env.TSL_RATCHET_VITEST_STATUS ?? (report.numFailedTests > 0 ? 1 : 0))
-  process.exit(judgeVitest(report, vitestStatus, process.env.TSL_RATCHET_VITEST_TEXT ?? ""))
+  const code = partialCode(judgeVitest(report, vitestStatus, process.env.TSL_RATCHET_VITEST_TEXT ?? "", errorsFile))
+  if (code === PARTIAL_EXIT) console.log(partialBanner("the saved report was judged OK"))
+  process.exit(code)
 }
 
 process.on("SIGINT", () => finish(130))
@@ -458,7 +513,7 @@ if (vitestOnly !== -1) {
   console.log("run-check: PARTIAL RUN (--vitest-only): no other gate runs; this is not `pnpm check`")
   await enterHeavyPhase(runTmp, originalTmp, slotDir)
   await mustPass("vitest", () => runVitest(runTmp, process.argv.slice(vitestOnly + 1)))
-  finish(0)
+  finish(partialCode(0))
 }
 
 const checkSteps = await discoverCheckSteps()

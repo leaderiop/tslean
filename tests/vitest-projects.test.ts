@@ -11,6 +11,8 @@ import { GHERKIN_INCLUDE, PROJECT_DEFINITIONS, SPAWNING_TESTS, TEST_INCLUDE } fr
  *  (d) a test file outside the list that reaches a child-process API, directly or
  *      through a relative import (a CLI/Lean runner helper such as
  *      packages/translate/test/support/lean-probe.ts), must be added to the list.
+ *      Only RELATIVE imports are followed: a spawner reached through a package alias is not
+ *      detected (README of scripts/check-steps says so).
  * Gherkin step files are their own serial project and exempt from (d).
  */
 

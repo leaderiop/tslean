@@ -31,6 +31,8 @@ All optional. Defaults are chosen for a shared 12-core machine.
 | `TSL_VITEST_SPAWN_WORKERS` | same as `TSL_VITEST_WORKERS` | Worker threads of the `spawning` project (files that start lake, lean, the CLI or tsl-oracle). A different value is allowed, but vitest then runs the two projects one after the other (spawning first), which is slower: measured 425 s with 2 against 285 s shared at load 9. |
 | `TSL_CHECK_JOBS` | `min(4, cores/3)` | Width of the in-process pools (the `check(...)` fixtures of `run-check`, the 47 fixtures of step 14). `1` restores the serial loop. |
 | `TSL_SLOTS` | `floor(cores/4)`, at least 1 | Capacity of the machine-wide semaphore taken for the heavy phase. `0` or a non-integer is rejected. |
+| `TSL_SLOT_WAIT_MIN` | `120` | Minutes the heavy phase waits for a slot before failing with exit 6 (the message names the holders). |
+| `TSL_PARTIAL_OK` | unset | `1` makes a successful partial run (`--vitest-only`, `--ratchet-report`) exit 0 instead of 3. Never needed for `pnpm check`. |
 | `TSL_SLOT_DIR` | `<os tmpdir>/tsl-check-slots` | Where the slot directories live. Each slot holds an `owner.json` (pid, host, start time, process start time, worktree, label). A slot whose owner is provably dead on this host (pid gone, or the pid now belongs to another process) is reaped; an owner on another host or with an unreadable record is never reaped. |
 | `TSL_MIN_FREE_GB` | `5` | The heavy phase refuses to start with less free space on the temp volume (and the worktree volume). The message names the `find` command that lists stale `tsl-*` directories; nothing outside the worktree is ever deleted by the script. |
 
@@ -44,12 +46,20 @@ All optional. Defaults are chosen for a shared 12-core machine.
 - a listed test that now passes (or is skipped) fails the check: remove it from the list;
 - a listed test that did not run (renamed, deleted) fails the check;
 - a file-level failure, unhandled errors, or a vitest crash fail the check;
+- a hook or collection error (`beforeAll`/`afterAll` that throws, in a suite or at file level) fails the check even when every test is listed or green: the JSON reporter does not record such errors when a test of the same file also fails, so `scripts/lib/vitest-error-reporter.mjs` writes them to a side file (`TSL_VITEST_ERRORS_FILE`) that the ratchet reads; a missing side file fails closed;
 - a listed test that still fails prints `KNOWN-FAILURE <id>` on every run and does not fail it.
 
 To add an entry, a human owner must accept the debt: give a real `reason`, an `owner`, and the task or decision that retires it. An entry never hides a different test of the same name (the file is part of the id). To judge a saved report only: `node scripts/run-check.mjs --ratchet-report <vitest.json>`.
 
 ## Vitest projects
 
-`vitest.config.ts` defines three projects: `gherkin` (`features/**/*.steps.test.ts`, serial files), `spawning` (the explicit `SPAWNING_TESTS` list) and `unit` (everything else, parallel files; it is named so that it sorts after `spawning`, which must start first). A new Lean-free test file needs no edit; a new test file that starts a child process (directly or through a relative import such as `packages/translate/test/support/lean-probe.ts`) must be added to `SPAWNING_TESTS`, and `tests/vitest-projects.test.ts` fails until it is. Do not use `vitest related` to choose files for `pnpm check`: it cannot see tests that run `packages/*/src` through a spawned CLI.
+`vitest.config.ts` defines three projects: `gherkin` (`features/**/*.steps.test.ts`, serial files), `spawning` (the explicit `SPAWNING_TESTS` list) and `unit` (everything else, parallel files; it is named so that it sorts after `spawning`, which must start first). A new Lean-free test file needs no edit; a new test file that starts a child process (directly or through a relative import such as `packages/translate/test/support/lean-probe.ts`) must be added to `SPAWNING_TESTS`, and `tests/vitest-projects.test.ts` fails until it is. Rule (d) of the classification test follows RELATIVE imports only (`./x`, `../x`): a test that reaches a spawner through a package alias or a workspace package name is not detected, so add such a file to `SPAWNING_TESTS` by hand. Do not use `vitest related` to choose files for `pnpm check`: it cannot see tests that run `packages/*/src` through a spawned CLI.
 
-Two partial modes exist for working on the gate itself; neither replaces `pnpm check`: `node scripts/run-check.mjs --ratchet-report <vitest.json>` judges a saved report, and `node scripts/run-check.mjs --vitest-only [file...]` runs only the vitest phase under the ratchet (optionally narrowed to some files) and prints `PARTIAL RUN`.
+Two partial modes exist for working on the gate itself; neither replaces `pnpm check`, and neither ever looks green:
+
+- `node scripts/run-check.mjs --ratchet-report <vitest.json> [--errors <file>]` judges a saved report (`--errors` adds the error reporter's side file; without it hook errors are not checked and the output says so);
+- `node scripts/run-check.mjs --vitest-only [file...]` runs only the vitest phase under the ratchet (optionally narrowed to some files). `pnpm check --vitest-only` forwards to it.
+
+Both print a `PARTIAL RUN` banner and, when the partial run succeeds, exit **3**, not 0. A failing partial run exits 1 (or the usual failure code). Scripts that deliberately use a partial run as an acceptance command (for example a task's "the ratchet still holds" line) set `TSL_PARTIAL_OK=1`, which turns exit 3 into 0; the banner is still printed. `pnpm check` itself has no such mode: exit 0 means the whole gate passed.
+
+Slot guards: the heavy phase exports `TSL_CHECK_SLOT_HELD=<pid>`; a `pnpm check` started inside it (any child process) refuses at once with exit 6 instead of waiting for a second slot, which with `TSL_SLOTS=1` would never come. A wait for a slot ends after `TSL_SLOT_WAIT_MIN` minutes (default 120) with exit 6, naming the holders.

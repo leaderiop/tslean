@@ -150,8 +150,10 @@ function occupants(dir) {
   }
 }
 
+export class SlotTimeoutError extends Error {}
+
 /**
- * Wait for a free slot and take it. Resolves to `{ name, release() }`; `release` is idempotent
+ * Wait for a free slot and take it (at most `opts.timeoutMs`, then throws SlotTimeoutError). Resolves to `{ name, release() }`; `release` is idempotent
  * and only ever removes the directory that carries this call's own token. The slot is also
  * released on process exit, SIGINT and SIGTERM.
  */
@@ -160,6 +162,9 @@ export async function acquireSlot(opts = {}) {
   const slots = opts.slots ?? slotCapacity()
   if (!Number.isInteger(slots) || slots < 1) throw new RangeError(`slot capacity must be an integer >= 1, got ${slots}`)
   const log = opts.log ?? (() => {})
+  const timeoutMs = opts.timeoutMs ?? null // null = wait forever; run-check passes a bound
+  if (timeoutMs !== null && (!Number.isFinite(timeoutMs) || timeoutMs < 0)) throw new RangeError(`slot wait timeout must be a number >= 0, got ${timeoutMs}`)
+  const waitStart = Date.now()
   mkdirSync(dir, { recursive: true })
 
   const token = randomBytes(8).toString("hex")
@@ -217,13 +222,19 @@ export async function acquireSlot(opts = {}) {
           if (!["EEXIST", "ENOTEMPTY", "EISDIR", "ENOTDIR"].includes(error.code)) throw error
         }
       }
+      const describeHolders = () =>
+        occupants(dir)
+          .map((name) => {
+            const other = readOwner(path.join(dir, name))
+            return other === null ? `${name}: unreadable owner` : `${name}: pid ${other.pid} ${other.label ?? other.cwd ?? ""}`.trim()
+          })
+          .join("; ")
+      if (timeoutMs !== null && Date.now() - waitStart >= timeoutMs) {
+        throw new SlotTimeoutError(`no check slot became free within ${Math.round(timeoutMs / 1000)} s (${slots} total; held by ${describeHolders()})`)
+      }
       if (Date.now() - lastLog > 30_000) {
         lastLog = Date.now()
-        const holders = occupants(dir).map((name) => {
-          const other = readOwner(path.join(dir, name))
-          return other === null ? `${name}: unreadable owner` : `${name}: pid ${other.pid} ${other.label ?? other.cwd ?? ""}`.trim()
-        })
-        log(`waiting for a check slot (${slots} total; held by ${holders.join("; ")})`)
+        log(`waiting for a check slot (${slots} total; held by ${describeHolders()})`)
       }
       await sleep(200 + Math.floor(Math.random() * 100))
     }

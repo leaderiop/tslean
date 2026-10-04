@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { evaluateRatchet, formatRatchet, testId, validateList } from "../scripts/lib/known-failures.mjs"
+import { evaluateRatchet, formatRatchet, ratchetVitestArgs, testId, validateList } from "../scripts/lib/known-failures.mjs"
+import { acquireSlot } from "../scripts/lib/check-slots.mjs"
 
 type Entry = { id: string; reason: string; owner: string; retiredBy: string }
 const ROOT = process.cwd()
@@ -39,10 +40,11 @@ const healthy = (): Array<[string, string]> => [[OTHER, "passed"], ["tests/some-
 const stillFailing = (): Array<[string, string]> => knownIds.map((id) => [id, "failed"])
 
 /** Run the real CLI entry (`run-check.mjs --ratchet-report`) on a saved report. */
-function cli(body: unknown, env: Record<string, string> = {}) {
+function cli(body: unknown, env: Record<string, string> = {}, extraArgs: string[] = []) {
   const file = path.join(scratch, `report-${Math.random().toString(36).slice(2)}.json`)
   writeFileSync(file, JSON.stringify(body))
-  const result = spawnSync(process.execPath, ["scripts/run-check.mjs", "--ratchet-report", file], { cwd: ROOT, encoding: "utf8", env: { ...process.env, ...env } })
+  // TSL_PARTIAL_OK=1 by default: this mode is a partial run, which exits 3 when green (tested below without it).
+  const result = spawnSync(process.execPath, ["scripts/run-check.mjs", "--ratchet-report", file, ...extraArgs], { cwd: ROOT, encoding: "utf8", env: { ...process.env, TSL_PARTIAL_OK: "1", ...env } })
   return { status: result.status, out: `${result.stdout}${result.stderr}` }
 }
 
@@ -146,4 +148,132 @@ describe("run-check.mjs --ratchet-report (the real entry point)", () => {
     expect(cli(report([...healthy(), ...stillFailing()]), { TSL_RATCHET_VITEST_STATUS: "0" }).status).toBe(1)
     expect(cli(report([...healthy(), ...stillFailing()]), { TSL_RATCHET_VITEST_TEXT: "⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯" }).status).toBe(1)
   })
+})
+
+describe("partial runs never look green (finding F2)", () => {
+  it("--ratchet-report exits 3 with a PARTIAL RUN banner when the report is fine, and TSL_PARTIAL_OK=1 turns that into 0", () => {
+    const body = report([...healthy(), ...stillFailing()])
+    const partial = cli(body, { TSL_PARTIAL_OK: "" })
+    expect(partial.status).toBe(3)
+    expect(partial.out).toContain("PARTIAL RUN")
+    expect(partial.out).toContain("NOT `pnpm check` passing")
+    const allowed = cli(body)
+    expect(allowed.status).toBe(0)
+    expect(allowed.out).toContain("PARTIAL RUN")
+  })
+  it("a failing partial run still exits 1, with or without TSL_PARTIAL_OK", () => {
+    const body = report([...healthy(), [OTHER, "failed"], ...stillFailing()])
+    expect(cli(body, { TSL_PARTIAL_OK: "" }).status).toBe(1)
+    expect(cli(body).status).toBe(1)
+  })
+})
+
+describe("hook and module errors cannot pass the ratchet (finding F1)", () => {
+  // Real vitest on a scratch project (no config: the probe files are not part of the repo's projects),
+  // using the ratchet's own command line, then the real CLI on the two files it wrote.
+  const probeRoot = path.join(ROOT, ".reports", "tmp")
+  mkdirSync(probeRoot, { recursive: true })
+  const variants: Record<string, string> = {
+    "afterAll throws in a suite next to a listed failing test (the reviewer's probe)": `
+      import { afterAll, describe, expect, it } from "vitest"
+      describe("suite", () => {
+        afterAll(() => { throw new Error("hook boom") })
+        it("listed failing", () => { expect(1).toBe(2) })
+        it("healthy", () => {})
+      })`,
+    "beforeAll throws in a suite": `
+      import { beforeAll, describe, expect, it } from "vitest"
+      describe("suite", () => {
+        beforeAll(() => { throw new Error("hook boom") })
+        it("listed failing", () => { expect(1).toBe(2) })
+      })`,
+    "afterAll throws at file level next to a listed failing test": `
+      import { afterAll, describe, expect, it } from "vitest"
+      afterAll(() => { throw new Error("hook boom") })
+      describe("suite", () => { it("listed failing", () => { expect(1).toBe(2) }) })`,
+  }
+  const control = `
+    import { describe, expect, it } from "vitest"
+    describe("suite", () => { it("listed failing", () => { expect(1).toBe(2) }) })`
+
+  function probe(source: string, env: Record<string, string> = {}) {
+    const dir = mkdtempSync(path.join(probeRoot, "ratchet-probe-"))
+    try {
+      writeFileSync(path.join(dir, "probe.test.ts"), source)
+      const reportPath = path.join(dir, "report.json")
+      const errorsPath = path.join(dir, "errors.json")
+      const vitest = spawnSync(path.join(ROOT, "node_modules/.bin/vitest"), [...ratchetVitestArgs(reportPath, ["--root", dir]).slice(1)], {
+        cwd: ROOT,
+        encoding: "utf8",
+        env: { ...process.env, TSL_VITEST_ERRORS_FILE: errorsPath, CI: "1" },
+      })
+      const id = `${path.relative(ROOT, path.join(dir, "probe.test.ts")).split(path.sep).join("/")} > suite > listed failing`
+      const list = path.join(dir, "known-failures.json")
+      writeFileSync(list, JSON.stringify([{ id, reason: "probe", owner: "test", retiredBy: "test" }]))
+      const judged = spawnSync(process.execPath, ["scripts/run-check.mjs", "--ratchet-report", reportPath, "--errors", errorsPath], {
+        cwd: ROOT,
+        encoding: "utf8",
+        env: { ...process.env, TSL_PARTIAL_OK: "1", TSL_KNOWN_FAILURES_FILE: list, ...env },
+      })
+      return { vitestStatus: vitest.status, status: judged.status, out: `${judged.stdout}${judged.stderr}`, errorsPath }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  it("control: the listed failing test alone is a KNOWN-FAILURE and the run is OK", () => {
+    const result = probe(control)
+    expect(result.vitestStatus).not.toBe(0)
+    expect(result.out).toContain("KNOWN-FAILURE ")
+    expect(result.status).toBe(0)
+  }, 60_000)
+
+  for (const [name, source] of Object.entries(variants)) {
+    it(`exits 1 naming the hook error: ${name}`, () => {
+      const result = probe(source)
+      expect(result.out).toContain("HOOK/MODULE ERROR")
+      expect(result.out).toContain("hook boom")
+      expect(result.status).toBe(1)
+    }, 60_000)
+  }
+
+  it("fails closed when the error record is missing (the reporter did not run)", () => {
+    const body = report([...healthy(), ...stillFailing()])
+    const result = cli(body, {}, ["--errors", path.join(scratch, "does-not-exist.json")])
+    expect(result.status).toBe(1)
+    expect(result.out).toContain("the vitest error reporter did not run")
+  })
+
+  it("the pure function reports a recorded error as a violation", () => {
+    const result = evaluateRatchet(report([...healthy(), ...stillFailing()]), listed, ROOT, [{ where: "x.test.ts > s", message: "boom" }])
+    expect(result.ok).toBe(false)
+    expect(formatRatchet(result).join("\n")).toContain("HOOK/MODULE ERROR in x.test.ts > s")
+  })
+})
+
+describe("the heavy phase cannot hang on the slot semaphore (non-blocking review items)", () => {
+  const heavy = (env: Record<string, string>) =>
+    spawnSync(process.execPath, ["scripts/run-check.mjs", "--vitest-only", "tests/does-not-exist-anywhere.test.ts"], { cwd: ROOT, encoding: "utf8", env: { ...process.env, TSL_PARTIAL_OK: "1", ...env }, timeout: 60_000 })
+
+  it("a nested run inside a process that holds a slot fails fast with exit 6 and a clear message", () => {
+    const dir = mkdtempSync(path.join(scratch, "slots-"))
+    const result = heavy({ TSL_SLOT_DIR: dir, TSL_SLOTS: "1", TSL_CHECK_SLOT_HELD: String(process.pid) })
+    expect(result.status).toBe(6)
+    expect(`${result.stdout}${result.stderr}`).toContain("refusing to start a nested heavy phase")
+  }, 90_000)
+
+  it("a full slot directory times out after TSL_SLOT_WAIT_MIN instead of waiting forever (exit 6, holders named)", async () => {
+    const dir = mkdtempSync(path.join(scratch, "slots-"))
+    const holder = await acquireSlot({ dir, slots: 1, owner: { label: "test holder" } })
+    try {
+      const started = Date.now()
+      const result = heavy({ TSL_SLOT_DIR: dir, TSL_SLOTS: "1", TSL_SLOT_WAIT_MIN: "0.01", TSL_CHECK_SLOT_HELD: "" })
+      expect(result.status).toBe(6)
+      expect(`${result.stdout}${result.stderr}`).toMatch(/no check slot became free within \d+ s/)
+      expect(`${result.stdout}${result.stderr}`).toContain("test holder")
+      expect(Date.now() - started).toBeLessThan(60_000)
+    } finally {
+      holder.release()
+    }
+  }, 90_000)
 })
