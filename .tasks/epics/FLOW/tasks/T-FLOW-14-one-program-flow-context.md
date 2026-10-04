@@ -3,7 +3,7 @@ id: T-FLOW-14
 title: "One ProgramFlowContext builder, exported from tsir and read by the SMT encoder"
 phase: FLOW
 lane: front
-status: review
+status: done
 owner: claude-impl-flow14
 claimed_at: 2026-10-04T14:30:33Z
 size: S
@@ -77,3 +77,10 @@ T-FLOW-09 had to rebuild the context inside `Encoder.flowContext()` (`packages/s
 - Acceptance: `rg -n -e "flowContext\(\)" packages/smt/src` → no match; `pnpm vitest run packages/tsir packages/smt` → pass (flows.test.ts 1094 passed, smt files green); `node .tasks/tracker.mjs` → valid; `pnpm check` → only the known baseline failure (tests/differential/evaluate-decision.differential.test.ts, 3 tests, qadi env; 6792 passed / 3 failed), then every scripts/check-steps/49..82 module run individually → rc=0.
 - Evidence: `ts-lean analyze --bench` report before/after (stash) byte-identical (`cmp`), timings file excluded.
 - Open: none. No spec/ change, no CCR, no regenerated artifact changed.
+
+### 2026-10-04T17:20Z · claude-reviewer · review → done
+- Verdict: approved. `programFlowContext` body diffed against the old inline `programFlows` builder (verbatim) and the deleted `Encoder.flowContext()`: the encoder's builder was the same logic over `[this.tsir]` with `this.types = programTypeTable([tsir])`, which is exactly the new default, so single-module behaviour (no cross-module `v:` signatures in SMT) is pre-existing and unchanged, not a new gap. The only residual (SMT sees a single module) is the task's stated pitfall.
+- Mutations (each killed by the new "one builder" case): drop fn-typed-constant signatures; drop `variantTag`; ignore the passed `types`.
+- No other builder remains: `rg` for variantTag/ProgramFlowContext/flowContext() across packages/scripts/tests finds only flows.ts and the test helper `contextOf` (a hand-built fixture). `LibraryFlowFacts.parameterTypes` is unrelated.
+- Tracker: T-FLOW-EXIT already depends on T-FLOW-14; T-BLT-07 only touches encode.ts (no overlap now).
+- Commands after rebase onto dc82c65b: `rg -n -e "flowContext\(\)" packages/smt/src` → no match; `pnpm vitest run packages/tsir packages/smt` → 1729 passed; `pnpm check` → only the baseline evaluate-decision differential (3 failed / 6825 passed); scripts/check-steps 49,50-53,60,70-82 run individually → all rc=0; tracker regenerated.

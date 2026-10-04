@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 7 | 2 | 0 | 0 | 0 | 0 | 6 | 0 | 15 | 49 % |
+| [FLOW](epics/FLOW/README.md) | 7 | 1 | 0 | 0 | 0 | 0 | 7 | 0 | 15 | 51 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 11 | 26 % |
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 56 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 11 | 33 % |
 | [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 0 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 50 | 3 | 0 | 0 | 0 | 0 | 34 | 0 | 87 | 37 % |
+| **all** | 50 | 2 | 0 | 0 | 0 | 0 | 35 | 0 | 87 | 38 % |
 
-Sizes: S = 36, M = 32, L = 19 · remaining effort ≈ 89 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 36, M = 32, L = 19 · remaining effort ≈ 88.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -66,7 +66,7 @@ _None._
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
 | B3 | tsl-value/0 does not round-trip strings spelled `"NaN"`, `"+Inf"` or `"-Inf"`: `toJson` w… | T-BUG-03 (`done`) | closed |
 | B4 | The translator matches callees by bare name. A local lambda sharing a module declaration'… | T-BUG-04 (`done`) | closed |
-| C01.1 | Flow positions (where a value of type S meets a declared type T) are enumerated by five h… | T-FLOW-03 (`done`), T-FLOW-04 (`done`), T-FLOW-05 (`todo`), T-FLOW-09 (`done`), T-FLOW-12 (`done`), T-FLOW-13 (`todo`), T-FLOW-14 (`claimed`) | open |
+| C01.1 | Flow positions (where a value of type S meets a declared type T) are enumerated by five h… | T-FLOW-03 (`done`), T-FLOW-04 (`done`), T-FLOW-05 (`todo`), T-FLOW-09 (`done`), T-FLOW-12 (`done`), T-FLOW-13 (`todo`), T-FLOW-14 (`done`) | open |
 | C01.2 | `wideningFlows` and `lambdaResults` copy by hand the translator's `resultType`/`thrownTyp… | T-FLOW-03 (`done`), T-FLOW-04 (`done`) | closed |
 | C01.3 | `tsir-walk.ts` makes traversal total, but classifies fields only as `child` or `data`. No… | T-FLOW-01 (`done`), T-FLOW-02 (`done`) | closed |
 | C01.4 | Argument-to-parameter flows are checked in two places depending on the callee: same-progr… | T-FLOW-04 (`done`), T-FLOW-06 (`todo`) | open |
@@ -160,7 +160,7 @@ _None._
 - **W4** — T-FLOW-03 ✓, T-VAL-03 ✓, T-CHK-02 ✓, T-CHK-09 ✓, T-SRC-03 ✓
 - **W5** — T-FLOW-12 ✓, T-VAL-04 ✓, T-CHK-03 ✓, T-CHK-10 ✓
 - **W6** — T-FLOW-04 ✓, T-FLOW-09 ✓, T-NAME-01 ✓, T-CHK-04
-- **W7** — T-FLOW-10, T-FLOW-14, T-NAME-EXIT, T-CHK-05, T-OUT-01
+- **W7** — T-FLOW-10, T-FLOW-14 ✓, T-NAME-EXIT, T-CHK-05, T-OUT-01
 - **W8** — T-FLOW-08, T-BLT-02, T-BLT-10, T-RUN-01, T-CHK-07, T-OUT-02, T-OUT-04
 - **W9** — T-FLOW-05, T-BLT-03, T-PIPE-04
 - **W10** — T-FLOW-07, T-BLT-05, T-VAL-05, T-RUN-02, T-PIPE-05, T-CHK-08
@@ -217,7 +217,7 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | [T-FLOW-11](epics/FLOW/tasks/T-FLOW-11-total-opaque-relation.md) | The opaque-site relation is total: every residual parameter is related, refused, or a located ASSUMED reliance | `todo` | — | M | soundness | W13 | T-FLOW-08, T-CHK-06, T-BLT-05, T-BLT-01 | D-02, D-09, D-10, D-11 | C01.7, C03.1 | — |
 | [T-FLOW-12](epics/FLOW/tasks/T-FLOW-12-one-container-shape-table.md) | One container-shape table, read by both the walker and the flow enumeration | `done` | claude-impl-flow12 | S |  | W5 | T-FLOW-03 | D-02 | C01.1 | — |
 | [T-FLOW-13](epics/FLOW/tasks/T-FLOW-13-stale-flow-list-pointer.md) | call-flows.ts stops pointing at the deleted exact.ts#structuralFlows | `todo` | — | S |  | W14 | T-FLOW-04, T-FLOW-08, T-FLOW-11, T-CHK-04 | D-02 | C01.1 | — |
-| [T-FLOW-14](epics/FLOW/tasks/T-FLOW-14-one-program-flow-context.md) | One ProgramFlowContext builder, exported from tsir and read by the SMT encoder | `claimed` | claude-impl-flow14 | S |  | W7 | T-FLOW-09, T-FLOW-12 | D-02 | C01.1 | — |
+| [T-FLOW-14](epics/FLOW/tasks/T-FLOW-14-one-program-flow-context.md) | One ProgramFlowContext builder, exported from tsir and read by the SMT encoder | `done` | claude-impl-flow14 | S |  | W7 | T-FLOW-09, T-FLOW-12 | D-02 | C01.1 | — |
 | [T-FLOW-EXIT](epics/FLOW/tasks/T-FLOW-EXIT-flow-exit.md) | Close FLOW: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W15 | T-FLOW-01, T-FLOW-02, T-FLOW-03, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-07, T-FLOW-08, T-FLOW-09, T-FLOW-10, T-FLOW-11, T-FLOW-12, T-FLOW-13, T-FLOW-14 | D-02, D-03, D-09, D-10 | — | — |
 
 ### [REF — Declaration reference graph](epics/REF/README.md)
