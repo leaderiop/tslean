@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 
-import type { TsirProgram } from "./schema.ts"
+import type { TsirModule, TsirProgram } from "./schema.ts"
 
 function sortJson(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortJson)
@@ -20,6 +20,13 @@ export function toCanonicalJson(value: unknown): string {
 export function contentHash(program: TsirProgram): string {
   const { contentHash: _ignored, ...hashInput } = program
   return createHash("sha256").update(toCanonicalJson(hashInput), "utf8").digest("hex")
+}
+
+/** sha256 (hex) of a module's canonical JSON: an evidence document names the
+ * modules it covers by this hash, so evidence about another TSIR is stale
+ * (D-08 §7). */
+export function moduleHash(module: TsirModule): string {
+  return createHash("sha256").update(toCanonicalJson(module), "utf8").digest("hex")
 }
 
 export function withContentHash(program: Omit<TsirProgram, "contentHash">): TsirProgram {
