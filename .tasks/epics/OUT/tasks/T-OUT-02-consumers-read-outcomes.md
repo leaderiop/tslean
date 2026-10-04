@@ -3,7 +3,7 @@ id: T-OUT-02
 title: "Consumers read outcomes: source maps, corpus, drt, verify and scripts stop re-parsing Lean or deep-importing the translator"
 phase: OUT
 lane: translate
-status: review
+status: done
 owner: impl-OUT02
 claimed_at: 2026-10-04T17:24Z
 size: M
@@ -264,3 +264,30 @@ export function leanCorpusFiles(...args: Parameters<typeof leanCorpusTranslation
   7. Gate also exempts its own self-test file (fixture strings), like check-lean-seam exempts itself; the transitional parity assertion (old vs new builder) was not kept: byte identity of the committed maps, via `gen-corpus-lean --check` and `sourcemap.test.ts`, covers it.
 - Open: T-OUT-07 filed (delete `assemble`/`Assembled`/`ModuleBlocks` in translation.ts, which only the deleted `translateProgram` used; optionally carry the span on outcomes); `T-OUT-EXIT` now depends on it. Its `depends_on` lists the tasks sharing `translation.ts`.
 - Next: T-PIPE-04 can build on `leanCorpusTranslation`; `drt.ts`/`verify.ts` no longer import translator internals.
+
+### 2026-10-04T21:30Z · reviewer-OUT02 · review → done
+- Did: independent review. Diff read against Deliverables/Out of scope/Pitfalls; every acceptance command re-run; probes below; rebased onto main (57cccf96; main's intervening commits touch front/tsir only) and ran the full gate once.
+- Acceptance (all re-run by the reviewer):
+  - `gen-corpus-lean.mjs --check` exit 0 (129 files); `check-corpus-sourcemaps.mjs` exit 0 (47 modules); `gen-loop-examples.mjs --check` exit 0; `gen-tsir-goldens.mjs --check` exit 0
+  - `pnpm vitest run packages/translate/test packages/cli/test tests/tsl-census-e2e.test.ts tests/check-translate-imports.test.ts` exit 0 (67 files, 816 tests; load average 35-45, 1070 s)
+  - the three `rg` acceptance greps: no match (the `pascal` grep hits only unrelated `pascalCase` in gen-lean-grids/run-check); `node scripts/check-translate-imports.mjs` exit 0
+  - `check-registries`, `check-links`, `check-ccr` exit 0; `check-plan` exit 0 (280 tasks); `node .tasks/tracker.mjs` exit 0 after `--write` (93 tasks); `pnpm typecheck:packages` exit 0; `check-front-hygiene`, `check-lean-seam` exit 0
+  - full `pnpm check` on the rebased tree: exit 1, baseline-only (6769 passed, 3 failed: the 3 `evaluate-decision.differential` tests); steps 10-14, 49-53, 60, 70-82, 84 run individually, all exit 0
+- Tree: e9d229932f15cd15e42046c158f575ae8e142df5 (before this entry); base 57cccf96.
+- Baseline-only: yes
+- Probes:
+  - 16 mutations of `sourcemap.ts` run against `sourcemap.test.ts` + `program.test.ts`: entry line +1, refusal line +1, wrong refusal code, verify without the refusal-line check, verify entry-line check disabled, verify line index off by one, wrong `spanSource` for a type, refused outcomes skipped, entries unsorted, missing function span tolerated, module check removed, module filter removed, front refusals dropped, refusal-code check weakened, detail dropped: 15 killed. Survivor: the "two declarations map to one Lean name" internal error in `buildSourceMap` (no test). Not blocking: such a collision is the name allocator's to prevent; noted.
+  - 4 mutations of the function-level `mutual` emission (`translation.ts`: trailing space, member indent 4, no indent, `end `): 4 killed by the new `funs.test.ts` pin.
+  - Gate probes (`violationsIn`): caught relative and repo-path deep imports, `import()`, `export … from`, `export *`, `import type`, `import x = require`, `require`, multi-line import, directory import `translate/src`, `translate/src/index/x`. Not caught (documented scope is import specifiers): a template-literal `import(\`…\`)`, a path built at run time (`import(pathToFileURL(path.join(ROOT, "packages/translate/src/x.ts")))`, which is the form `tsl-census-e2e.mjs` uses for the entry). A bare `@ts-lean/translate/src/x` is not a bypass: the package `exports` map exposes only `.`.
+  - Census: `qadi.json` `cmp` not run (needs `../qadi`, off limits). Substitute: the old `moduleIdentity(path, root).lean` from main equals `translate(goldens, { root }).modules.get(path).lean` for all 47 apps modules under 3 roots, and the shared names `imports.slice(2, 4)` are `<Root>.External`, `<Root>.Shapes`; `tsl-census-e2e.test.ts` passes. Edge: a project with zero modules now lists no shared modules in `measureE2e` (it listed External/Shapes before); vacuous measurement, left.
+  - DRT: `oracleTable(modules, "TsLeanCorpus")` from main and `translate(modules, { root }).oracle` are `JSON.stringify`-identical over the corpus (34478 chars), so DRT behaviour is unchanged; drt tests pass in the suite; the DRT PR step 80-drt-pr passes (exit 0). Nightly not run (no behaviour change).
+- Regenerated artifacts: unchanged (corpus, maps, EmittedLoops.lean, goldens byte-identical).
+- Flakes: none.
+- Evidence: this branch.
+- Deviations (decisions):
+  1. `FrontFacts.declSpans`: ACCEPTED. A function or constant with no span in the facts is an internal error (never a span-less entry), and the old path's kinds are covered: functions and constants take the TSIR span, types the statement span or `null` with `spanSource: null`, translator refusals take the span of their kind. Outcome-carried spans move to T-OUT-07 (a candidate there).
+  2. `oracle.ts` edit outside `touches`: ACCEPTED. Confirmed: adding it to `touches` makes the tracker fail V8 (unordered overlap with T-VAL-05 and T-OUT-03), and the acceptance `rg "@deprecated transitional"` cannot pass while `oracleTable` is there. The change is a 7-line deletion plus a comment; it rebases trivially for the two later tasks. `touches` left as is, so the tracker validates.
+  3. Refusal `message` loses the `function <name>: ` prefix: ACCEPTED (no corpus map has a translator refusal; spec 004 says so; the test pins code, detail and line).
+  4. Gate/step/DoD: step 84 does not collide (80 is doubled on main already, 83 free); merge-gate 39 is new, reservations 39-44 became 40-45 with no skip or duplicate (step 11 passes). The dropped transitional parity test is replaced by the byte-identity checks (`gen-corpus-lean --check` and the "outcome-built maps are the committed maps" test). T-OUT-07 is well-formed (tracker valid, depends_on covers the `translation.ts` sharers, T-OUT-EXIT depends on it).
+- Open: T-OUT-07. Hardening idea for the gate (not required): reject a template-literal `import()` and a quoted `packages/translate/src/` path inside `import(`. A test for the duplicate-Lean-name internal error.
+- Next: T-PIPE-04 can build on `leanCorpusTranslation`.
