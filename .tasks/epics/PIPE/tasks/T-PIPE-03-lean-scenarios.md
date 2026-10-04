@@ -3,9 +3,9 @@ id: T-PIPE-03
 title: "Recorded Lean scenarios behind the port, re-checked against the real toolchain by a gate"
 phase: PIPE
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-pipe03
+claimed_at: 2026-10-04T04:52Z
 size: M
 priority: normal
 depends_on: [T-PIPE-02]
@@ -20,7 +20,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-188
 decision: [D-07, D-10, D-12]
 findings: [C07.2]
 fulfils: []
