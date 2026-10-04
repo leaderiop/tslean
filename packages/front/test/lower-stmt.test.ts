@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Diagnostic, TsirStmt } from "@ts-lean/tsir"
+import { checkerAdapter } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
 import { beginDeclaration, bindLocal, type LowerContext } from "../src/lower/context.ts"
 import { lowerFunctionBody } from "../src/lower/stmt.ts"
@@ -37,6 +38,7 @@ async function stmtFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
       }
       const ctx: LowerContext = {
         checker,
+        adapter: checkerAdapter(checker),
         program,
         sf: sourceFile,
         sourceFiles,

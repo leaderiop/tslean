@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import type { ArrayItem, Assumption, Diagnostic, TsirExpr, TsirType } from "@ts-lean/tsir"
-import { SyntaxKind } from "../src/tsapi.ts"
+import { SyntaxKind, checkerAdapter } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
 import { collectTypeDecls } from "../src/types.ts"
 import { beginDeclaration, bindLocal, withLocalScope, type LowerContext } from "../src/lower/context.ts"
@@ -46,6 +46,7 @@ async function exprFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
       const declIds = new Set<`v:${string}#${string}`>()
       const ctx: LowerContext = {
         checker,
+        adapter: checkerAdapter(checker),
         program,
         sf: sourceFile,
         sourceFiles,

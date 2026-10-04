@@ -12,6 +12,39 @@ const FRONT_RULES = [
   ["identifier text comparison", /\.text\s*===|\.getText\s*\([^)]*\)\s*===/g],
 ]
 
+// The checker-adapter rules (ADR-EL-003, D-09 enforcement ii). `packages/front/src/tsapi.ts`
+// (and a `tsapi/` directory) is the one place a TypeScript import, a native
+// handle member, a flag enum or a raw checker may appear; every other file of
+// the front end goes through the `CheckerAdapter`.
+const CHECKER_RULES = [
+  ["ts-import", /from\s+["']typescript(?:\/[^"']*)?["']/g],
+  ["checker", /\.checker\b|\bchecker\s*\.\s*[A-Za-z_]/g],
+  ["api-view", /as\s+unknown\s+as\s*\{[^}]*\b(?:parent|getText|getSourceFile|declarations|valueDeclaration|getTarget|getSymbol|getAliasSymbol|elementFlags|objectFlags|value|hasRestParameter|flags|resolve|intrinsicName|getSignaturesOfType|getTypeArguments|getIndexInfosOfType)\b/g],
+  ["flag-enum", /\b(?:TypeFlags|SymbolFlags|ObjectFlags|ElementFlags|SignatureFlags|SignatureKind|NodeFlags)\s*\./g],
+  ["flag-mask", /\bflags\b[^;\n]*&\s*(?:0[bx][0-9a-fA-F_]+|\d+)\b|\b1\s*<<\s*\d+/g],
+  ["bridge", /\brawChecker\s*\(/g],
+]
+
+const ADAPTER_FILE = "packages/front/src/tsapi.ts"
+const ADAPTER_DIRECTORY = "packages/front/src/tsapi/"
+
+/**
+ * The migration ratchet: each not-yet-migrated `(file, rule)` pair is exempt
+ * until the task that migrates the file removes the entry. An entry whose pair
+ * has no match any more is STALE and fails the gate, so the list can only
+ * shrink. T-CHK-07 deletes it.
+ */
+export const CHECKER_RATCHET = [
+  { file: "packages/front/src/types.ts", rules: ["checker", "api-view", "flag-enum", "flag-mask"], until: "T-CHK-03" },
+  { file: "packages/front/src/lower/expr.ts", rules: ["checker", "api-view", "flag-enum", "flag-mask"], until: "T-CHK-04" },
+  { file: "packages/front/src/lower/call-flows.ts", rules: ["checker", "api-view", "flag-enum"], until: "T-CHK-04" },
+  { file: "packages/front/src/adapters/effect.ts", rules: ["checker", "api-view", "flag-enum", "bridge"], until: "T-CHK-05" },
+  { file: "packages/front/src/mono.ts", rules: ["checker", "api-view", "flag-enum", "bridge"], until: "T-CHK-05" },
+  { file: "packages/front/src/lower/module.ts", rules: ["checker"], until: "T-CHK-02" },
+  { file: "packages/front/src/specs.ts", rules: ["checker"], until: "T-CHK-02" },
+  { file: "packages/front/src/lower/context.ts", rules: ["checker", "bridge"], until: "T-CHK-07" },
+]
+
 // Frozen from the fixture corpus at the P0 boundary. These are application
 // entry points, not language/library constructs; mentioning one in production
 // packages is evidence that a corpus-specific recognizer has leaked into core.
@@ -60,8 +93,12 @@ function matches(file, source, rule, expression) {
   return failures
 }
 
-export function checkFrontHygiene(root = process.cwd()) {
+/** `options.rules` and `options.ratchet` replace the committed ones (the self-test injects its own). */
+export function checkFrontHygiene(root = process.cwd(), options = {}) {
+  const checkerRules = options.rules ?? CHECKER_RULES
+  const ratchet = options.ratchet ?? CHECKER_RATCHET
   const failures = []
+  const matched = new Set()
   const packages = path.resolve(root, SOURCE_ROOT)
   for (const file of filesBelow(packages)) {
     const relativeFile = path.relative(root, file).replaceAll("\\", "/")
@@ -70,11 +107,27 @@ export function checkFrontHygiene(root = process.cwd()) {
       for (const [rule, expression] of FRONT_RULES) {
         failures.push(...matches(relativeFile, source, rule, expression))
       }
+      if (relativeFile !== ADAPTER_FILE && !relativeFile.startsWith(ADAPTER_DIRECTORY)) {
+        for (const [rule, expression] of checkerRules) {
+          const found = matches(relativeFile, source, rule, expression)
+          if (found.length === 0) continue
+          const entry = ratchet.find((candidate) => candidate.file === relativeFile && candidate.rules.includes(rule))
+          if (entry === undefined) failures.push(...found)
+          else matched.add(`${relativeFile}\0${rule}`)
+        }
+      }
     }
     if (relativeFile.includes("/src/")) {
       for (const name of CORPUS_FUNCTION_NAMES) {
         const expression = new RegExp(`\\b${name}\\b`, "g")
         failures.push(...matches(relativeFile, source, "corpus-specific function name", expression))
+      }
+    }
+  }
+  for (const entry of ratchet) {
+    for (const rule of entry.rules) {
+      if (!matched.has(`${entry.file}\0${rule}`)) {
+        failures.push(`${entry.file}: stale ratchet entry (${rule}, until ${entry.until}): its migration is done: remove the entry`)
       }
     }
   }

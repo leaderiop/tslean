@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, rmSync } from "node:fs"
 import type { TsirType } from "@ts-lean/tsir"
 import { describe, expect, it } from "vitest"
-import { SyntaxKind } from "../src/tsapi.ts"
+import { SyntaxKind, checkerAdapter } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
 import { collectSpecAnnotations, materializeSpecFile, lowerSpecExpression } from "../src/specs.ts"
 import { collectTypeDecls } from "../src/types.ts"
@@ -69,6 +69,7 @@ async function specsFixture<A>(
         collectTypeDecls(typesCtx, sourceFiles)
         const ctx: LowerContext = {
           checker,
+          adapter: checkerAdapter(checker),
           program: undefined as never,
           sf: syntheticSource,
           sourceFiles,

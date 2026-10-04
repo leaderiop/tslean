@@ -41,13 +41,13 @@ function originFixture<A>(use: Parameters<typeof withProject<A>>[1]): A {
 
 describe("declaration origin resolver", () => {
   it("recognizes renamed package imports without treating a local look-alike as Effect", () => {
-    const origins = originFixture(({ checker, program, sourceFiles, errors }) => {
+    const origins = originFixture(({ adapter, program, sourceFiles, errors }) => {
       expect(errors).toEqual([])
       const sourceFile = sourceFiles.find(({ fileName }) => fileName.endsWith("/origin/input.ts"))!
       return {
-        renamed: resolveOrigin(checker, program, findNode(sourceFile, "E.gen", SyntaxKind.PropertyAccessExpression)),
-        effectArray: resolveOrigin(checker, program, findNode(sourceFile, "Arr.map", SyntaxKind.PropertyAccessExpression)),
-        local: resolveOrigin(checker, program, findNode(sourceFile, "LocalEffect.gen", SyntaxKind.PropertyAccessExpression)),
+        renamed: resolveOrigin(adapter, program, findNode(sourceFile, "E.gen", SyntaxKind.PropertyAccessExpression)),
+        effectArray: resolveOrigin(adapter, program, findNode(sourceFile, "Arr.map", SyntaxKind.PropertyAccessExpression)),
+        local: resolveOrigin(adapter, program, findNode(sourceFile, "LocalEffect.gen", SyntaxKind.PropertyAccessExpression)),
       }
     })
 
@@ -59,20 +59,20 @@ describe("declaration origin resolver", () => {
   })
 
   it("follows a two-hop re-export to the original package declaration", () => {
-    const origin = originFixture(({ checker, program, sourceFiles }) => {
+    const origin = originFixture(({ adapter, program, sourceFiles }) => {
       const sourceFile = sourceFiles.find(({ fileName }) => fileName.endsWith("/origin/input.ts"))!
       const reference = findNode(sourceFile, "twiceRenamedGen", SyntaxKind.Identifier)
-      return resolveOrigin(checker, program, reference)
+      return resolveOrigin(adapter, program, reference)
     })
 
     expect(origin).toEqual({ k: "package", pkg: "effect", module: "Effect", export: "gen" })
   })
 
   it("classifies ES instance and static members from their bundled declarations", () => {
-    const origins = originFixture(({ checker, program, sourceFiles }) => {
+    const origins = originFixture(({ adapter, program, sourceFiles }) => {
       const sourceFile = sourceFiles.find(({ fileName }) => fileName.endsWith("/origin/input.ts"))!
       const resolve = (text: string) =>
-        resolveOrigin(checker, program, findNode(sourceFile, text, SyntaxKind.PropertyAccessExpression))
+        resolveOrigin(adapter, program, findNode(sourceFile, text, SyntaxKind.PropertyAccessExpression))
       return [resolve("values.map"), resolve('" value ".trim'), resolve("Math.floor")]
     })
 

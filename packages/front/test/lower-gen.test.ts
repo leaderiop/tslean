@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirStmt } from "@ts-lean/tsir"
-import { SyntaxKind } from "../src/tsapi.ts"
+import { SyntaxKind, checkerAdapter } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
 import { collectTypeDecls } from "../src/types.ts"
 import { bindLocal, valueDeclId, type LowerContext } from "../src/lower/context.ts"
@@ -42,6 +42,7 @@ async function genFixture<A>(
     collectTypeDecls(typesCtx, sourceFiles)
     const ctx: LowerContext = {
       checker,
+      adapter: checkerAdapter(checker),
       program,
       sf: sourceFile,
       sourceFiles,
@@ -140,6 +141,7 @@ describe("lowerExpr generator blocks", () => {
         // lowers (the generator references them as captures).
         const ctx: LowerContext = {
           checker,
+          adapter: checkerAdapter(checker),
           program,
           sf: sourceFile,
           sourceFiles,
@@ -265,6 +267,7 @@ describe("lowerExpr generator blocks", () => {
         // lowers (the generator references them as captures).
         const ctx: LowerContext = {
           checker,
+          adapter: checkerAdapter(checker),
           program,
           sf: sourceFile,
           sourceFiles,

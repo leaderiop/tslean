@@ -1,0 +1,256 @@
+import { describe, expect, it } from "vitest"
+
+import { SyntaxKind, bindingKind, rawChecker } from "../src/tsapi.ts"
+import type { CheckerAdapter, Node, SourceFile, TypeRef } from "../src/tsapi.ts"
+import { withProject } from "../src/project.ts"
+
+/** The checker adapter's behaviour (ADR-EL-003, D-09), on a small real project. */
+
+function repositoryRoot(): string {
+  return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+}
+
+interface Fixture {
+  readonly adapter: CheckerAdapter
+  readonly input: SourceFile
+  /** The project's other source files. */
+  readonly sourceFiles: readonly SourceFile[]
+  /** The name node of the top-level variable declaration `name`. */
+  readonly nameOf: (name: string) => Node
+  /** The first node of `kind` whose source text is `text`. */
+  readonly find: (text: string, kind: SyntaxKind) => Node
+  /** The checker type of the top-level variable `name`. */
+  readonly typeOf: (name: string) => TypeRef
+}
+
+function withFixture<A>(use: (fixture: Fixture) => A): A {
+  return withProject({ repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/tsapi/tsconfig.json" }, ({ adapter, sourceFiles, errors }) => {
+    expect(errors).toEqual([])
+    const input = sourceFiles.find(({ fileName }) => fileName.endsWith("/tsapi/input.ts"))!
+    const find = (text: string, kind: SyntaxKind): Node => {
+      let result: Node | undefined
+      input.forEachChild(function visit(node) {
+        if (result !== undefined) return
+        if (node.kind === kind && node.getText(input) === text) {
+          result = node
+          return
+        }
+        node.forEachChild(visit)
+      })
+      if (result === undefined) throw new Error(`node not found: ${text}`)
+      return result
+    }
+    const nameOf = (name: string): Node => find(name, SyntaxKind.Identifier)
+    const typeOf = (name: string): TypeRef => {
+      const type = adapter.typeAt(nameOf(name))
+      if (type === undefined) throw new Error(`no type for ${name}`)
+      return type
+    }
+    return use({ adapter, input, sourceFiles, nameOf, find, typeOf })
+  })
+}
+
+describe("checker adapter", () => {
+  it("contains a native panic: typeArguments of a non-reference handle is a typed miss, never a throw", () => {
+    withFixture(({ adapter, typeOf }) => {
+      expect(adapter.typeArguments(typeOf("stringLiteral"))).toBeUndefined()
+      // An object type that is not a reference passes the object-flag gate: whatever the
+      // native checker does with it, the adapter does not throw.
+      const objectType = typeOf("optionalHolder")
+      expect(() => adapter.typeArguments(objectType)).not.toThrow()
+      const args = adapter.typeArguments(objectType)
+      expect(args === undefined || args.length === 0).toBe(true)
+    })
+  })
+
+  it("batches in order: typesAt and symbolsAt keep the position of a node without a type", () => {
+    withFixture(({ adapter, nameOf, find }) => {
+      const nodes = [nameOf("stringLiteral"), find("1", SyntaxKind.NumericLiteral), nameOf("numberLiteral")]
+      const types = adapter.typesAt(nodes)
+      expect(types).toHaveLength(3)
+      expect(types.map((t) => t === undefined ? undefined : adapter.typeText(t))).toEqual(
+        nodes.map((n) => {
+          const single = adapter.typeAt(n)
+          return single === undefined ? undefined : adapter.typeText(single)
+        }),
+      )
+      expect(types[0]).toBeDefined()
+      expect(types[2]).toBeDefined()
+      expect(adapter.typesAt([])).toEqual([])
+      // A keyword token has a type but no symbol: the batch keeps the hole in place.
+      const symbols = adapter.symbolsAt([nameOf("stringLiteral"), find("1", SyntaxKind.NumericLiteral), nameOf("numberLiteral")])
+      expect(symbols).toHaveLength(3)
+      expect(symbols[0]).toBeDefined()
+      expect(symbols[1]).toBeUndefined()
+      expect(symbols[2]).toBeDefined()
+      expect(adapter.symbolName(symbols[0]!)).toBe("stringLiteral")
+      expect(adapter.symbolName(symbols[2]!)).toBe("numberLiteral")
+    })
+  })
+
+  it("canonicalSymbol follows a two-file re-export chain and an import alias to the declaration's symbol", () => {
+    withFixture(({ adapter, sourceFiles, find }) => {
+      // The declaration's own symbol, read at the function's name in `reexport-b.ts`.
+      const origin = sourceFiles.find(({ fileName }) => fileName.endsWith("/tsapi/reexport-b.ts"))!
+      const declarationName = origin.statements.find((statement) => statement.kind === SyntaxKind.FunctionDeclaration) as unknown as { readonly name: Node }
+      const declaration = adapter.symbolId(adapter.symbolAt(declarationName.name)!)
+      const viaChain = adapter.symbolAt(find("renamed", SyntaxKind.Identifier))
+      const viaImport = adapter.symbolAt(find("direct", SyntaxKind.Identifier))
+      expect(viaChain).toBeDefined()
+      expect(viaImport).toBeDefined()
+      // The alias itself is not the declaration's symbol; its canonical form is.
+      expect(adapter.symbolFacts(viaChain!).has("alias")).toBe(true)
+      expect(adapter.symbolId(viaChain!)).not.toBe(declaration)
+      expect(adapter.symbolId(adapter.canonicalSymbol(viaChain!))).toBe(declaration)
+      expect(adapter.symbolId(adapter.canonicalSymbol(viaImport!))).toBe(declaration)
+      // A non-alias symbol is its own canonical form.
+      const plain = adapter.canonicalSymbol(adapter.canonicalSymbol(viaChain!))
+      expect(adapter.symbolId(plain)).toBe(declaration)
+    })
+  })
+
+  it("signatureShape reports rest parameters and parameter counts", () => {
+    withFixture(({ adapter, typeOf }) => {
+      const [rest] = adapter.callSignatures(typeOf("restFn"))
+      const [plain] = adapter.callSignatures(typeOf("plainFn"))
+      expect(rest).toBeDefined()
+      expect(plain).toBeDefined()
+      const restShape = adapter.signatureShape(rest!)
+      const plainShape = adapter.signatureShape(plain!)
+      expect(restShape.rest).toBe(true)
+      expect(restShape.parameters).toHaveLength(1)
+      expect(plainShape.rest).toBe(false)
+      expect(plainShape.parameters).toHaveLength(1)
+      expect(adapter.typeText(restShape.returnType!)).toBe("void")
+      expect(adapter.typeText(adapter.parameterType(plain!, 0)!)).toBe("number")
+      expect(adapter.constructSignatures(typeOf("restFn"))).toEqual([])
+    })
+  })
+
+  it("resolvedSignature reads the signature a call resolves to", () => {
+    withFixture(({ adapter, find }) => {
+      const call = find("restFn(1, 2)", SyntaxKind.CallExpression)
+      const signature = adapter.resolvedSignature(call)
+      expect(signature).toBeDefined()
+      expect(adapter.signatureShape(signature!).rest).toBe(true)
+    })
+  })
+
+  it("tupleElements decodes the element kinds by the enum, not by bits", () => {
+    withFixture(({ adapter, typeOf }) => {
+      const type = typeOf("tupleValue")
+      const elements = adapter.tupleElements(type)
+      expect(elements?.map((e) => e.kind)).toEqual(["required", "optional", "rest"])
+      expect(elements?.map((e) => adapter.typeText(e.type))).toEqual(["number", "string | undefined", "boolean"])
+      expect(adapter.tupleElements(typeOf("arrayValue"))).toBeUndefined()
+      expect(adapter.tupleElements(typeOf("stringLiteral"))).toBeUndefined()
+    })
+  })
+
+  it("typeFacts decode the type flags", () => {
+    withFixture(({ adapter, typeOf }) => {
+      expect(adapter.typeFacts(typeOf("recordValue")).has("mapped")).toBe(true)
+      expect(adapter.typeFacts(typeOf("recordValue")).has("object")).toBe(true)
+      const union = adapter.typeFacts(typeOf("unionValue"))
+      expect(union.has("union")).toBe(true)
+      expect(union.has("literal")).toBe(false)
+      expect(adapter.unionParts(typeOf("unionValue")).map((part) => adapter.typeFacts(part).has("literal"))).toEqual([true, true])
+      expect(adapter.typeFacts(typeOf("stringLiteral")).has("literal")).toBe(true)
+      expect(adapter.typeFacts(typeOf("stringLiteral")).has("stringLike")).toBe(true)
+      expect(adapter.typeFacts(typeOf("strBinding")).has("string")).toBe(true)
+      expect(adapter.typeFacts(typeOf("letBinding")).has("number")).toBe(true)
+      const tuple = adapter.typeFacts(typeOf("tupleValue"))
+      expect(tuple.has("tuple")).toBe(true)
+      expect(tuple.has("reference")).toBe(true)
+      expect(tuple.has("array")).toBe(false)
+      const array = adapter.typeFacts(typeOf("arrayValue"))
+      expect(array.has("array")).toBe(true)
+      expect(array.has("tuple")).toBe(false)
+      expect([...array]).toContain("array")
+      expect(adapter.typeFacts(typeOf("anyValue")).has("any")).toBe(true)
+      expect(adapter.typeFacts(typeOf("letBinding")).has("any")).toBe(false)
+    })
+  })
+
+  it("literalValue reads string, number, bigint and boolean literal types", () => {
+    withFixture(({ adapter, typeOf }) => {
+      expect(adapter.literalValue(typeOf("stringLiteral"))).toBe("a")
+      expect(adapter.literalValue(typeOf("numberLiteral"))).toBe(42)
+      expect(adapter.literalValue(typeOf("bigintLiteral"))).toBe(7n)
+      expect(adapter.literalValue(typeOf("booleanLiteral"))).toBe(true)
+      expect(adapter.literalValue(typeOf("strBinding"))).toBeUndefined()
+      expect(adapter.literalValue(typeOf("recordValue"))).toBeUndefined()
+    })
+  })
+
+  it("isAssignable answers the checker's relation", () => {
+    withFixture(({ adapter, typeOf }) => {
+      expect(adapter.isAssignable(typeOf("stringLiteral"), typeOf("strBinding"))).toBe(true)
+      expect(adapter.isAssignable(typeOf("letBinding"), typeOf("strBinding"))).toBe(false)
+    })
+  })
+
+  it("indexInfos reports the key kind of an index signature", () => {
+    withFixture(({ adapter, typeOf }) => {
+      const infos = adapter.indexInfos(typeOf("indexed"))
+      expect(infos.map((i) => i.key)).toEqual(["string"])
+      expect(adapter.typeText(infos[0]!.value)).toBe("number")
+      expect(adapter.indexInfos(typeOf("letBinding"))).toEqual([])
+    })
+  })
+
+  it("symbolFacts reports an optional property", () => {
+    withFixture(({ adapter, typeOf }) => {
+      const [a] = adapter.properties(typeOf("optionalHolder"))
+      expect(a).toBeDefined()
+      expect(adapter.symbolName(a!)).toBe("a")
+      const facts = adapter.symbolFacts(a!)
+      expect(facts.has("optional")).toBe(true)
+      expect(facts.has("property")).toBe(true)
+      expect(facts.has("alias")).toBe(false)
+    })
+  })
+
+  it("referenceName names the target, falling back to the own symbol for a mapped alias", () => {
+    withFixture(({ adapter, typeOf }) => {
+      expect(adapter.referenceName(typeOf("arrayValue"))).toBe("Array")
+      expect(adapter.referenceName(typeOf("recordValue"))).toBe("Record")
+      expect(adapter.typeArguments(typeOf("arrayValue"))?.map((t) => adapter.typeText(t))).toEqual(["number"])
+    })
+  })
+
+  it("bindingKind decodes the AST NodeFlags of a declaration list", () => {
+    withFixture(({ find }) => {
+      const kinds = (text: string): string => bindingKind(find(text, SyntaxKind.VariableDeclarationList))
+      expect(kinds("var varBinding = 1")).toBe("var")
+      expect(kinds("let letBinding = 2")).toBe("let")
+      expect(kinds("const constBinding = 3")).toBe("const")
+    })
+  })
+
+  it("declarationsOf, sourceFileOf, parentOf and nodeText agree on one declaration", () => {
+    withFixture(({ adapter, input, find, nameOf }) => {
+      const symbol = adapter.symbolAt(nameOf("constBinding"))!
+      const declaration = adapter.declarationsOf(symbol)[0]!
+      expect(declaration.kind).toBe(SyntaxKind.VariableDeclaration)
+      expect(adapter.nodeText(declaration)).toBe("constBinding = 3")
+      expect(adapter.sourceFileOf(declaration)?.fileName).toBe(input.fileName)
+      expect(adapter.primaryDeclaration(symbol)).toBeDefined()
+      expect(adapter.declarationPaths(symbol)).toHaveLength(1)
+      expect(adapter.declarationPaths(symbol)[0]!.toLowerCase()).toBe(input.fileName.toLowerCase())
+      const list = adapter.parentOf(declaration)!
+      expect(list.kind).toBe(SyntaxKind.VariableDeclarationList)
+      expect(adapter.parentOf(list)?.kind).toBe(SyntaxKind.VariableStatement)
+      expect(adapter.parentOf(adapter.sourceFileOf(declaration)!)).toBeUndefined()
+      // A path filter that rejects the declaration resolves nothing.
+      expect(adapter.declarationsOf(symbol, () => false)).toEqual([])
+      expect(find("constBinding", SyntaxKind.Identifier).kind).toBe(SyntaxKind.Identifier)
+    })
+  })
+
+  it("is memoised per checker and bridges back to it", () => {
+    withProject({ repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/tsapi/tsconfig.json" }, ({ adapter, checker }) => {
+      expect(rawChecker(adapter)).toBe(checker)
+    })
+  })
+})
