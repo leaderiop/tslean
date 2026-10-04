@@ -3,7 +3,7 @@ id: T-OUT-02
 title: "Consumers read outcomes: source maps, corpus, drt, verify and scripts stop re-parsing Lean or deep-importing the translator"
 phase: OUT
 lane: translate
-status: in-progress
+status: review
 owner: impl-OUT02
 claimed_at: 2026-10-04T17:24Z
 size: M
@@ -231,3 +231,36 @@ export function leanCorpusFiles(...args: Parameters<typeof leanCorpusTranslation
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T21:00Z · impl-OUT02 · in-progress → review
+- Did: `buildSourceMap(translation, module, front)` reads Lean name, line, code and detail from `DeclarationOutcome`s (`findDeclLine`, `REFUSAL_COMMENT`, the in-body attribution, `SourceMapInput`, the `leanText` parameter deleted); `verifySourceMap` gained "a translator refusal's line holds its code" and takes `{ prefix, leanFile, readSource }` (no `LeanNames`). `index.ts` exports exactly: `translate`, `DEFAULT_LEAN_ROOT`, `leanRootProblem`, `buildSourceMap`, `renderSourceMap`, `verifySourceMap`, `summarize`, `leanToTs`, `tsToLean`, the types `Translation`, `ModuleOutcome`, `DeclarationOutcome`, `ProjectRefusal`, `OracleEntry`, `TranslatorCode`, `TranslateOptions`, `ModuleSourceMap`, `SourceMapEntry`, `RefusedEntry`, `FrontFacts`, `DeclSpan`, `MapTotals`, plus `VERSION` (the package smoke constant). `emit.ts` (`translateProgram`) and `oracleTable` deleted. `corpus.ts`: `leanCorpusTranslation` (+ `leanCorpusFiles` = `.files`). `drt.ts` reads `translate(modules).oracle`; `verify.ts` keys `indexMaps` by `Translation.modules` (new `BuildContext.leanModules`). Scripts: `check-corpus-sourcemaps` (translate() + verify against committed maps, independent second half kept), `gen-loop-examples` (translate(), byte-identical), `tsl-census-e2e` (names from `translate().modules`), `gen-tsir-goldens` (`idModule`). New gate `scripts/check-translate-imports.mjs` + step 84 + `tests/check-translate-imports.test.ts` + DoD merge-gate 39 (reservations 39-44 -> 40-45). Spec 004 rev 1.3, spec/README rev 1.196, DoD rev 1.103 (CCR-EL-194), ARCHITECTURE §2 layout line. T-OUT-01 review item: `funs.test.ts` pins one function-level `mutual` block byte for byte (kills the `mutual ` trailing-space and member-indentation mutations). Step 8: `tests/differential/for-of-head.differential.test.ts` already imports the translator entry (T-OUT-01); it still imports `packages/translate/test/support/lean-probe.ts` (a test helper, not `src/`; T-PIPE-06 converts it), left.
+- Acceptance:
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` -> exit 0 (129 files byte-identical)
+  - `node --experimental-strip-types scripts/check-corpus-sourcemaps.mjs` -> exit 0 (47 modules)
+  - `node --experimental-strip-types scripts/gen-loop-examples.mjs --check` -> exit 0 (EmittedLoops.lean byte-identical)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` -> exit 0
+  - `pnpm vitest run packages/translate/test packages/cli/test tests/tsl-census-e2e.test.ts tests/check-translate-imports.test.ts` -> exit 0 (67 files, 815 tests, before the final doc/test-fixture tweaks; the changed tests re-run: sourcemap, program, funs, gate -> pass)
+  - `rg -n "findDeclLine|REFUSAL_COMMENT|leanText" packages/translate/src/sourcemap.ts` -> no match
+  - `node scripts/check-translate-imports.mjs` -> exit 0; with the old `import { oracleTable } from "../../../translate/src/oracle.ts"` temporarily put back in `drt.ts` -> exit 1 (`drt.ts:1: imports ...`), then restored. The `rg -P` deep-import pattern -> no match
+  - `rg -n "pascal|leanBase|leanModuleSuffix|moduleIdentity|namespacePrefix" packages/cli/src scripts` -> only unrelated `pascalCase` in `gen-lean-grids.mjs`/`run-check.mjs` (pre-existing, not Lean names of the translator)
+  - `rg -n "@deprecated transitional" packages/translate/src` -> no match
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` -> exit 0
+  - `pnpm typecheck:packages` -> exit 0; `node scripts/check-front-hygiene.mjs` -> exit 0; `node scripts/check-plan.mjs` -> exit 0; `node scripts/check-lean-seam.mjs` -> exit 0
+  - `node .tasks/tracker.mjs` -> exit 0 after `--write` (TRACKER.md is not committed on the branch, PROTOCOL §2; the reviewer regenerates it on main)
+  - `pnpm check` (scripts/** touched) -> exit 1, baseline-only: the 3 `evaluate-decision.differential` tests (6862 passed, 3 failed); steps 49-84 run individually -> all exit 0 (49-53, 60, 70-82, 84)
+- Tree: `git rev-parse HEAD^{tree}` recorded in the commit; base 00af75db (main at claim).
+- Baseline-only: yes
+- Probes: mutation of `mutual` trailing space / member indent is caught by the new pin (the slice start `indexOf("mutual\n")` fails); a violating import and a reintroduced drt.ts import are caught by the gate; hand-tampered line/code caught by `verifySourceMap` tests. Not run: broader mutation sweep.
+- Regenerated artifacts: unchanged (goldens, corpus, source maps, EmittedLoops.lean all `--check` byte-identical; no digest regeneration). Census `qadi.json` `cmp` not run: the diff does not touch the front end or `tsl-census.mjs`, only `tsl-census-e2e.mjs`'s module-name source (needs ../qadi, off limits).
+- Flakes: none. Load average was 18-30 (other agents); the first vitest run timed out at 580 s under load and was re-run in the background.
+- Evidence: commit on branch tsl/T-OUT-02-consumers-read-outcomes.
+- Deviations:
+  1. `FrontFacts` has a third field `declSpans` (TSIR spans of functions and constants; `DeclSpan` type exported). The task has outcomes carry the span, but that edit is in `translation.ts`, which T-FLOW-05, T-FLOW-06, T-VAL-05 and T-OUT-03 list in `touches` (tracker V8 error, and D-10 says OUT-02 touches none of their files). `corpus.ts` supplies the spans from the TSIR it holds. A function with no span in the facts is an internal error. Accepted as the conflict-free route; follow-up T-OUT-07 may move it into the outcome.
+  2. `oracle.ts` (removed `oracleTable`, which also ends the oracle.ts <-> translation.ts import cycle) and `lean-names.ts` (the `@deprecated transitional` note on `moduleIdentity`) are edited, required by the acceptance `rg`. `lean-names.ts`, `emit.ts`, `funs.test.ts`, `program.test.ts` and `verify.test.ts` were added to `touches`; `oracle.ts` was NOT listed because T-OUT-03 and T-VAL-05 list it and V8 would fail. It is a 7-line deletion that rebases trivially. Reviewer: decide.
+  3. Translator refusal `message` in a map is the outcome's `detail` (no `function <name>: ` prefix as the comment had). No corpus map has a translator refusal, so bytes are unchanged; spec 004 says so.
+  4. `escapeRegExp` stays (verifySourceMap uses it); the builder no longer does. `VERSION` stays exported from `index.ts` (all packages' smoke tests).
+  5. `gen-loop-examples.mjs` still prints `translateProgram` in the generated header text: the file must stay byte-identical.
+  6. Scripts import `../packages/tsir/src/index.ts` / `../packages/translate/src/index.ts` relatively (as the other scripts do) rather than the bare package name.
+  7. Gate also exempts its own self-test file (fixture strings), like check-lean-seam exempts itself; the transitional parity assertion (old vs new builder) was not kept: byte identity of the committed maps, via `gen-corpus-lean --check` and `sourcemap.test.ts`, covers it.
+- Open: T-OUT-07 filed (delete `assemble`/`Assembled`/`ModuleBlocks` in translation.ts, which only the deleted `translateProgram` used; optionally carry the span on outcomes); `T-OUT-EXIT` now depends on it. Its `depends_on` lists the tasks sharing `translation.ts`.
+- Next: T-PIPE-04 can build on `leanCorpusTranslation`; `drt.ts`/`verify.ts` no longer import translator internals.
