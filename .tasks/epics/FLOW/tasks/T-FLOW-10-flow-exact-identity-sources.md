@@ -3,9 +3,9 @@ id: T-FLOW-10
 title: "flowExact follows identity sources; the as-cast stop is a named rule"
 phase: FLOW
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-flow10
+claimed_at: 2026-10-04T14:29:36Z
 size: S
 priority: normal
 depends_on: [T-FLOW-04, T-SRC-03]
