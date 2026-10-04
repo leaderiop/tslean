@@ -3,9 +3,9 @@ id: T-FLOW-12
 title: "One container-shape table, read by both the walker and the flow enumeration"
 phase: FLOW
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-flow12
+claimed_at: 2026-10-04T08:32Z
 size: S
 priority: normal
 depends_on: [T-FLOW-03]
