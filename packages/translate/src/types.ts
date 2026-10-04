@@ -1,6 +1,5 @@
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { LeanNames } from "./lean-names.ts"
-import { scopeNames } from "./lean-names.ts"
 
 /** TSIR type → Lean type text (T-P2-03 mapping, T-P2-09-F3).
  *
@@ -32,9 +31,8 @@ export interface TypeContext {
   readonly program?: TypeDecls | undefined
   /** Error-type variable in scope for `fn` types (`ε`); absent: `TsLean.TslValue`. */
   readonly err?: string
-  /** The names of the translation (`lean-names.ts`): spells a `ref`. Absent: a
-   * hand-built context under the default root (`scopeNames`, transitional). */
-  readonly names?: LeanNames | undefined
+  /** The names of the translation (`lean-names.ts`): spells a `ref`. */
+  readonly names: LeanNames
   /** Override the Lean text of a `ref` (used to name a record by its
    * canonical shape, `shapes.ts`). Absent: `LeanNames.ref` by declaration kind. */
   readonly refLean?: (declId: string) => string
@@ -52,7 +50,7 @@ const SCALARS: Readonly<Record<string, string>> = {
 
 /** Lean type text for `type`; compound types are parenthesized so the text
  * can be an application argument. */
-export function leanType(type: TsirType, ctx: TypeContext = {}): string {
+export function leanType(type: TsirType, ctx: TypeContext): string {
   const scalar = SCALARS[type.k]
   if (scalar !== undefined) return scalar
   switch (type.k) {
@@ -61,7 +59,7 @@ export function leanType(type: TsirType, ctx: TypeContext = {}): string {
     case "ref": {
       if (ctx.refLean !== undefined) return ctx.refLean(type.decl)
       const decl = ctx.decls?.get(type.decl) ?? ctx.program?.get(type.decl)
-      return (ctx.names ?? scopeNames({})).ref(type.decl, decl?.k)
+      return ctx.names.ref(type.decl, decl?.k)
     }
     case "array":
       return `(List ${leanType(type.elem, ctx)})`

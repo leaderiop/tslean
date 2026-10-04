@@ -1,6 +1,8 @@
 import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { idName, toCanonicalJson } from "@ts-lean/tsir"
+import { leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
+import { indexProgram } from "./program.ts"
 
 /** Source maps: Lean declaration <-> TypeScript span (T-P2-08, EL-COMP-004).
  *
@@ -70,8 +72,8 @@ export interface TypeStatementSpan {
 
 export interface SourceMapInput {
   readonly module: TsirModule
-  /** The names the module's Lean text is spelled with (`TranslatedModules.lean`). */
-  readonly lean: LeanNames
+  /** The root namespace the module's Lean text is spelled under (`Translation.root`). */
+  readonly root: string
   /** The module's generated Lean text (the text `leanLine`s refer to). */
   readonly leanText: string
   /** Front-end refusals for THIS module (`v:`/`t:` decl ids). */
@@ -103,7 +105,8 @@ const REFUSAL_COMMENT = /^\s*--\s*(TSL-E5\w*):\s*(.*)$/
  * declaration is neither placed in the Lean text nor reported refused: a map
  * that silently loses a declaration is the failure this task exists to stop. */
 export function buildSourceMap(input: SourceMapInput): ModuleSourceMap {
-  const { module: mod, leanText, lean: names } = input
+  const { module: mod, leanText } = input
+  const names = leanNames(indexProgram([mod]), input.root)
   const lines = leanText.split("\n")
   const typeSpanById = new Map((input.typeSpans ?? []).map((t) => [t.decl, t.span]))
 

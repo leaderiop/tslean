@@ -4,15 +4,13 @@ import { jsStringTerm, leanStringLiteral, print } from "./print.ts"
 import { externalSignature } from "./externals.ts"
 import { emitStmts, unreachableEnd } from "./stmt.ts"
 import { isNilType, isOptionType, leanType } from "./types.ts"
-import { localName, scopeNames } from "./lean-names.ts"
-import type { LeanNames } from "./lean-names.ts"
+import type { DeclarationScope } from "./scope.ts"
 import { mangleIdent } from "./names.ts"
 import type { TypeDecls } from "./types.ts"
 import { asFnName, ctorName, tagFnName, unionOf, variantOf } from "./unions.ts"
 import { shapeOfRecord } from "./shapes.ts"
 import { assertNever, refuse } from "./refusal.ts"
 import { assignedOuterLocals } from "./loops.ts"
-import { idModule } from "@ts-lean/tsir"
 import type { ObjectSource, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
@@ -234,70 +232,11 @@ export interface Emission {
   readonly doc: LeanDoc
 }
 
-export interface EmitContext {
-  /** A name no other `fresh` result shares; inside a declaration it also
-   * avoids every name of the declaration (`lean-names.ts`, T-P2-40). */
-  fresh: (base: string) => string
-  /** Records the names each declaration's supply hands out, by `f:<name>` /
-   * `c:<name>` (the name-capture validator); absent in production. */
-  readonly generated?: Map<string, Set<string>>
-  /** Name of the result binding inside specs (`__result`). */
-  readonly resultName?: string
-  /** Type declarations of the module (to name refs and complete records). */
-  readonly decls?: TypeDecls
-  /** Declared types of the locals in scope, by their emitted TSIR id (`l:x`,
-   * `l:x#2`; `scoped-names.ts`), for narrowing. Scoped: `stmt.ts` restores it
-   * when a block ends, so it holds exactly the bindings visible at the point
-   * of emission, whose ids are pairwise distinct (T-P2-37). A module
-   * declaration (`v:`) is never in it. */
-  readonly locals?: Map<string, TsirType>
-  /** Declared types of the module's constants, by `v:` id: a constant is
-   * immutable, so a narrowing the checker proved on it holds at every read. */
-  readonly constants?: ReadonlyMap<string, TsirType>
-  /** The enclosing function's (or lambda's) result type, for `return` coercion. */
-  readonly resultType?: TsirType
-  /** Signatures of the module's functions, by name (argument coercion). */
-  readonly fnSigs?: ReadonlyMap<string, { readonly params: readonly TsirType[]; readonly result: TsirType }>
-  /** The module being emitted. */
-  readonly modulePath?: string
-  /** Names of the functions that (transitively) throw: their error type is
-   * `TsLean.TslValue`; every other function is generic in `{ε : Type}`. */
-  readonly throwers?: ReadonlySet<string>
-  /** The error type in scope: `ε`, or `TsLean.TslValue` inside a thrower. */
-  readonly errName?: string
-  /** The declared thrown type when the error type is a declared record or
-   * union (`errName` is its Lean name): a thrown value is coerced to it. */
-  readonly thrownType?: TsirType
-  /** What the module can see of the rest of the program (T-P2-55): absent
-   * when a module is emitted on its own. */
-  readonly program?: ProgramFacts
-  /** The names of the translation (`lean-names.ts`): the one speller of every
-   * qualified reference, and the owner of a declaration's fresh supply.
-   * Production entry points always set it. A hand-built test context without
-   * it gets the names of the default root through {@link scopeNames}. */
-  readonly lean?: LeanNames
-}
-
-/** The names `ctx` emits under: its own, or the default root's for a hand-built context.
- * @deprecated transitional (T-NAME-01): a context always carries `lean` once
- * `DeclarationScope` (T-OUT-01) replaces `EmitContext`. */
-const namesOf = (ctx: EmitContext): LeanNames => scopeNames(ctx)
-
-/** The program-wide facts a module's emission consults for its references to
- * other modules' declarations (`program.ts` `ProgramIndex.facts`, T-P2-55, T-REF-01). */
-export interface ProgramFacts {
-  /** Every type declaration of the program, by `t:` id. */
-  readonly types: TypeDecls
-  /** The declared type of every module constant, by `v:` id. */
-  readonly constants: ReadonlyMap<string, TsirType>
-  /** The signature of every module function, by `v:` id. */
-  readonly functions: ReadonlyMap<string, { readonly params: readonly TsirType[]; readonly result: TsirType }>
-  /** The functions (by `v:` id) that throw, closed over calls across modules. */
-  readonly throwers: ReadonlySet<string>
-}
-
 /** Lean type text under the enclosing function's error type. */
-export const tyOf = (type: TsirType, ctx: EmitContext): string => leanType(type, { decls: ctx.decls, program: ctx.program?.types, names: namesOf(ctx), err: ctx.errName ?? "ε" })
+export const tyOf = (type: TsirType, ctx: DeclarationScope): string => leanType(type, { decls: declsOf(ctx), names: ctx.lean, err: ctx.errName })
+
+/** The type declarations of the whole program, by `t:` id. */
+export const declsOf = (ctx: DeclarationScope): TypeDecls => ctx.program.facts.types
 
 const pure = (doc: LeanDoc): Emission => ({ bindings: [], doc })
 const render = (doc: LeanDoc): string => print(doc)
@@ -312,8 +251,8 @@ export function indentBlock(lines: readonly string[], n: number): readonly strin
 
 /** Bind `doc` to a fresh name: the binding text is `let <name> ← <doc>`.
  * `doc` may be empty, when the caller appends a multi-line right-hand side. */
-function bindMonadic(base: string, doc: string, ctx: EmitContext): { readonly binding: string; readonly name: string } {
-  const name = ctx.fresh(base.replaceAll(/[^a-zA-Z0-9_]/g, "_"))
+function bindMonadic(base: string, doc: string, ctx: DeclarationScope): { readonly binding: string; readonly name: string } {
+  const name = ctx.names.fresh(base.replaceAll(/[^a-zA-Z0-9_]/g, "_"))
   return { binding: `let ${name} ← ${doc}`, name }
 }
 
@@ -363,7 +302,7 @@ function undefinedDoc(type: TsirType): LeanDoc {
  * inductive needs the constructor applied; T-P0-29), also under `Option` and
  * element-wise under `List`. Everything else is left to Lean's own
  * unification. */
-export function coerceTo(e: Emission, from: TsirType, to: TsirType | undefined, ctx?: EmitContext): Emission {
+export function coerceTo(e: Emission, from: TsirType, to: TsirType | undefined, ctx?: DeclarationScope): Emission {
   if (to === undefined) return e
   const wrapped = ctx === undefined ? undefined : coerceValue(arg(e.doc), from, to, ctx)
   if (wrapped !== undefined) return { bindings: e.bindings, doc: raw(wrapped) }
@@ -392,20 +331,20 @@ const typeKey = (t: TsirType): string => JSON.stringify(t, (name, field) => (nam
  *    type carries no extra keys), and a field the target has and the source
  *    lacks is only legal when the target's is optional (`none`);
  *  - under `Option` and, element-wise, under `List`. */
-function coerceValue(term: string, from: TsirType, to: TsirType, ctx: EmitContext): string | undefined {
-  const decls = ctx.decls
+function coerceValue(term: string, from: TsirType, to: TsirType, ctx: DeclarationScope): string | undefined {
+  const decls = declsOf(ctx)
   if (typeKey(from) === typeKey(to)) return undefined
   const union = unionOf(to, decls)
   const variant = variantOf(from, decls)
   if (union !== undefined && variant !== undefined && variant.union.id === union.id) {
-    return `(${ctorName(namesOf(ctx), union, variant.tag)} ${term})`
+    return `(${ctorName(ctx.lean, union, variant.tag)} ${term})`
   }
   if (from.k === "ref" && to.k === "ref" && from.decl !== to.decl) {
     const source = recordDecl(from, ctx)
     const target = recordDecl(to, ctx)
     if (source !== undefined && target !== undefined) {
-      const fromShape = shapeOfRecord(source, decls ?? new Map(), namesOf(ctx))
-      const toShape = shapeOfRecord(target, decls ?? new Map(), namesOf(ctx))
+      const fromShape = shapeOfRecord(source, decls, ctx.lean)
+      const toShape = shapeOfRecord(target, decls, ctx.lean)
       if (fromShape !== undefined && toShape !== undefined && fromShape.name === toShape.name) return undefined
       const parts: string[] = []
       for (const slot of target.fields) {
@@ -441,7 +380,7 @@ function coerceValue(term: string, from: TsirType, to: TsirType, ctx: EmitContex
 
 /** Does the Lean value of `expr` have an `Option` type? A local declared
  * optional stays optional at its narrowed uses until it is unwrapped. */
-function leanIsOption(expr: TsirExpr, ctx: EmitContext): boolean {
+function leanIsOption(expr: TsirExpr, ctx: DeclarationScope): boolean {
   if (isOptionType(expr.type)) return true
   if (expr.k !== "var") return false
   const declared = localType(String(expr.ref), ctx)
@@ -452,35 +391,35 @@ function leanIsOption(expr: TsirExpr, ctx: EmitContext): boolean {
  * `Option` does not know: unreachable at runtime, a model failure if wrong. */
 const NARROW_FAIL = "TsLean.failModel TsLean.ModelError.unsupported"
 
-function recordDecl(type: TsirType, ctx: EmitContext): Extract<TsirTypeDecl, { readonly k: "record" }> | undefined {
+function recordDecl(type: TsirType, ctx: DeclarationScope): Extract<TsirTypeDecl, { readonly k: "record" }> | undefined {
   if (type.k !== "ref") return undefined
-  const decl = ctx.decls?.get(type.decl)
+  const decl = declsOf(ctx).get(type.decl)
   return decl?.k === "record" ? decl : undefined
 }
 
 /** The declared type of what `id` refers to: a local in scope (by its
  * binding id), or a constant of the module. */
-function localType(id: string, ctx: EmitContext): TsirType | undefined {
-  return id.startsWith("l:") ? ctx.locals?.get(id) : ctx.constants?.get(id) ?? ctx.program?.constants.get(id)
+function localType(id: string, ctx: DeclarationScope): TsirType | undefined {
+  return id.startsWith("l:") ? ctx.locals.get(id) : ctx.program.facts.constants.get(id)
 }
 
 /** Local variables narrowed from an option: `x : Option T` used at `T`. */
-function narrow(id: string, useType: TsirType, ctx: EmitContext): Emission | null {
+function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission | null {
   const declared = localType(id, ctx)
-  const name = localName(id)
+  const name = ctx.lean.local(id)
   // A union local read at one of its variants (`p` inside `if (p._tag ===
   // "Rules")`): the checker proved the narrowing, Lean's inductive does not
   // know it, so the variant record is extracted like a narrowed option — a
   // wrong narrowing is a model failure, never a wrong value.
-  const variant = declared === undefined ? undefined : variantOf(useType, ctx.decls)
-  const declaredUnion = declared === undefined ? undefined : unionOf(declared, ctx.decls)
+  const variant = declared === undefined ? undefined : variantOf(useType, declsOf(ctx))
+  const declaredUnion = declared === undefined ? undefined : unionOf(declared, declsOf(ctx))
   if (variant !== undefined && declaredUnion !== undefined && variant.union.id === declaredUnion.id) {
-    const bound = bindMonadic(`${name}_${variant.tag}`, `(${asFnName(namesOf(ctx), declaredUnion, variant.tag)} ${namesOf(ctx).ref(id)}).getDM (${NARROW_FAIL})`, ctx)
+    const bound = bindMonadic(`${name}_${variant.tag}`, `(${asFnName(ctx.lean, declaredUnion, variant.tag)} ${ctx.lean.ref(id)}).getDM (${NARROW_FAIL})`, ctx)
     return { bindings: [bound.binding], doc: ident(bound.name) }
   }
   if (declared === undefined || !isOptionType(declared)) return null
   if (isOptionType(useType) || isNilType(useType)) return null
-  const bound = bindMonadic(`${name}_some`, `${namesOf(ctx).ref(id)}.getDM (${NARROW_FAIL})`, ctx)
+  const bound = bindMonadic(`${name}_some`, `${ctx.lean.ref(id)}.getDM (${NARROW_FAIL})`, ctx)
   return { bindings: [bound.binding], doc: ident(bound.name) }
 }
 
@@ -494,7 +433,7 @@ function conditionalBinding(bound: { readonly binding: string }, test: string, t
   ]
 }
 
-export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
+export function emitExpr(expr: TsirExpr, ctx: DeclarationScope): Emission {
   switch (expr.k) {
     case "lit": {
       if (expr.value === null) return pure(expr.type.k === "num" ? ident("TsLean.JsNum.nan") : raw("()"))
@@ -513,16 +452,16 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       return pure(numLit(value))
     }
     case "var": {
-      const name = localName(String(expr.ref))
-      if (name === "__result") return pure(ident(ctx.resultName ?? "__result"))
+      const name = ctx.lean.local(String(expr.ref))
+      if (name === ctx.lean.specResult) return pure(ident(ctx.lean.specResult))
       // A module function of no parameter is a `def` with no binder (a
       // `JsResult` value); as a function VALUE it is the thunk `Unit → …`
       // every other function of no parameter is (T-P2-38).
       const ref = String(expr.ref)
       if (expr.type.k === "fn" && expr.type.params.length === 0 && moduleFunctionSig(ref, ctx)?.params.length === 0) {
-        return pure(raw(`(fun () => ${namesOf(ctx).ref(ref)})`))
+        return pure(raw(`(fun () => ${ctx.lean.ref(ref)})`))
       }
-      return narrow(ref, expr.type, ctx) ?? pure(raw(namesOf(ctx).ref(ref)))
+      return narrow(ref, expr.type, ctx) ?? pure(raw(ctx.lean.ref(ref)))
     }
     case "num": {
       const fn = NUM_OP_TABLE[expr.op]
@@ -562,7 +501,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       // the Lean option itself instead of unwrapping it first.
       const rawSide = (side: TsirExpr): Emission =>
         side.k === "var" && leanIsOption(side, ctx) && (lNil !== undefined || rNil !== undefined)
-          ? pure(raw(namesOf(ctx).ref(String(side.ref))))
+          ? pure(raw(ctx.lean.ref(String(side.ref))))
           : emitExpr(side, ctx)
       const l = rawSide(expr.l)
       const r = rawSide(expr.r)
@@ -592,8 +531,8 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       // present payloads can compare equal.
       if (expr.l.type.k === "option" && expr.r.type.k === "option" && expr.l.type.none !== expr.r.type.none) {
         if (expr.l.type.none === "both" || expr.r.type.none === "both") throw new Error("ts-lean internal error: an option whose none is both null and undefined has no Lean carrier (the front-end refuses it, TSL-E123)")
-        const x = ctx.fresh("eqx")
-        const y = ctx.fresh("eqy")
+        const x = ctx.names.fresh("eqx")
+        const y = ctx.names.fresh("eqy")
         if (optionalNumberComparison(expr.l.type, expr.r.type)) {
           const bound = bindMonadic("eq", "", ctx)
           const value = expr.negate ? raw(`(!${bound.name})`) : ident(bound.name)
@@ -619,8 +558,8 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       if (optionalNumberComparison(expr.l.type, expr.r.type)) {
         const bound = bindMonadic("eq", "", ctx)
         const lifted = (e: Emission, type: TsirType): string => (type.k === "option" ? arg(e.doc) : `(some ${arg(e.doc)})`)
-        const x = ctx.fresh("eqx")
-        const y = ctx.fresh("eqy")
+        const x = ctx.names.fresh("eqx")
+        const y = ctx.names.fresh("eqy")
         const value = expr.negate ? raw(`(!${bound.name})`) : ident(bound.name)
         return {
           bindings: [
@@ -685,12 +624,12 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
     case "field": {
       // The tag of a union-typed value is its constructor (`Union_X.tsTag`);
       // on a value already narrowed to a variant it is that variant's literal.
-      const tagged = expr.optionalChain ? undefined : unionOf(expr.obj.type, ctx.decls)
+      const tagged = expr.optionalChain ? undefined : unionOf(expr.obj.type, declsOf(ctx))
       if (tagged !== undefined && expr.name === tagged.tagField) {
         const objTag = emitExpr(expr.obj, ctx)
-        return { bindings: objTag.bindings, doc: raw(`(${tagFnName(namesOf(ctx), tagged)} ${arg(objTag.doc)})`) }
+        return { bindings: objTag.bindings, doc: raw(`(${tagFnName(ctx.lean, tagged)} ${arg(objTag.doc)})`) }
       }
-      const narrowedTag = expr.optionalChain ? undefined : variantOf(expr.obj.type, ctx.decls)
+      const narrowedTag = expr.optionalChain ? undefined : variantOf(expr.obj.type, declsOf(ctx))
       if (narrowedTag !== undefined && expr.name === narrowedTag.union.tagField) {
         return pure(raw(jsStringTerm(narrowedTag.tag)))
       }
@@ -728,7 +667,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
     case "index":
       return emitIndex(expr, ctx, true)
     case "call": {
-      const name = localName(String(expr.callee))
+      const name = ctx.lean.local(String(expr.callee))
       // A local callee (`l:f`, a lambda bound in the body) is never a module
       // function, even when one has the same spelling (T-P0-54).
       const sig = moduleFunctionSig(String(expr.callee), ctx)
@@ -737,7 +676,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       // argument it is applied to `()` (a module function of no parameter is
       // a `def` with no binder, called as it is; T-P2-38).
       const unit = expr.args.length === 0 && String(expr.callee).startsWith("l:") ? ["()"] : []
-      const bound = bindMonadic(name, [namesOf(ctx).ref(String(expr.callee)), ...argDocs.map(arg), ...unit].join(" "), ctx)
+      const bound = bindMonadic(name, [ctx.lean.ref(String(expr.callee)), ...argDocs.map(arg), ...unit].join(" "), ctx)
       return { bindings: [...bindings, bound.binding], doc: ident(bound.name) }
     }
     case "libCall": {
@@ -787,7 +726,7 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       const receiver = expr.receiver === undefined ? null : emitExpr(expr.receiver, ctx)
       const sig = externalSignature(expr.ext, expr.args.map((a) => a.type), expr.type, expr.receiver?.type)
       const { bindings, argDocs } = emitArgs(expr.args, ctx)
-      const applied = [`${namesOf(ctx).external}.${sig.name}`, ...(receiver === null ? [] : [arg(receiver.doc)]), ...argDocs.map(arg)].join(" ")
+      const applied = [`${ctx.lean.external}.${sig.name}`, ...(receiver === null ? [] : [arg(receiver.doc)]), ...argDocs.map(arg)].join(" ")
       const bound = bindMonadic(sig.name.replace(/_[0-9a-f]{8}$/, "").replace(/^ext_/, ""), applied, ctx)
       return { bindings: [...(receiver?.bindings ?? []), ...bindings, bound.binding], doc: ident(bound.name) }
     }
@@ -855,18 +794,18 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       // Every lambda is emitted in `JsResult ε`: its Lean shape is
       // `A → … → TsLean.JsResult ε R`, the shape the signature-keyed
       // externals (`externalSignature`) and `TsLean.Array.*M` expect.
-      const names = expr.params.map((p) => localName(String(p.id)) || p.name)
+      const names = expr.params.map((p) => ctx.lean.local(String(p.id)) || p.name)
       const params = expr.params.map((p, i) => `(${mangleIdent(names[i]!)} : ${tyOf(p.type, ctx)})`)
-      const locals = new Map(ctx.locals ?? [])
+      const locals = new Map(ctx.locals)
       expr.params.forEach((p) => locals.set(String(p.id), p.type))
       const result = expr.type.k === "fn" ? expr.type.result : undefined
-      const inner: EmitContext = { ...ctx, locals, ...(result === undefined ? {} : { resultType: result }) }
+      const inner: DeclarationScope = { ...ctx, locals, resultType: result ?? ctx.resultType }
       const lines: string[] = []
       if (Array.isArray(expr.body)) {
         // A parameter the body reassigns is a mutable local (a Lean
         // parameter is not); the front-end refuses it today (TSL-E230).
         const body = expr.body as readonly TsirStmt[]
-        const reassigned = new Set(assignedOuterLocals(body))
+        const reassigned = new Set(assignedOuterLocals(body, ctx.lean.local))
         lines.push(...names.filter((n) => reassigned.has(n)).map((n) => `let mut ${mangleIdent(n)} := ${mangleIdent(n)}`))
         lines.push(...emitStmts(body, inner).lines, ...unreachableEnd(body, result))
       } else {
@@ -881,13 +820,13 @@ export function emitExpr(expr: TsirExpr, ctx: EmitContext): Emission {
       if (expr.op === "tagEq") {
         const wanted = String(expr.value ?? "")
         const literal = raw(jsStringTerm(wanted))
-        const union = unionOf(expr.arg.type, ctx.decls)
+        const union = unionOf(expr.arg.type, declsOf(ctx))
         if (union !== undefined) {
           const subject = emitExpr(expr.arg, ctx)
-          return { bindings: subject.bindings, doc: paren(binop("==", raw(`(${tagFnName(namesOf(ctx), union)} ${arg(subject.doc)})`), literal)) }
+          return { bindings: subject.bindings, doc: paren(binop("==", raw(`(${tagFnName(ctx.lean, union)} ${arg(subject.doc)})`), literal)) }
         }
         // Already narrowed to a variant: the answer is static.
-        const narrowed = variantOf(expr.arg.type, ctx.decls)
+        const narrowed = variantOf(expr.arg.type, declsOf(ctx))
         if (narrowed !== undefined) return pure(ident(narrowed.tag === wanted ? "true" : "false"))
         // A plain record with a `_tag` field: an ordinary string comparison.
         const subject = emitExpr(expr.arg, ctx)
@@ -952,7 +891,7 @@ type MergeItem =
  * Bindings keep JS evaluation order. A `when` (the spread of a conditional)
  * splits the rest of the literal in two: each branch emits the remaining
  * sources itself, so a fallible term of the untaken branch never runs. */
-function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>, ctx: EmitContext): Emission {
+function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>, ctx: DeclarationScope): Emission {
   const target = recordDecl(expr.type, ctx)
   if (target === undefined) throw new Error("emitExpr: spreadMerge needs a record type")
   const type = tyOf(expr.type, ctx)
@@ -1012,7 +951,7 @@ function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>,
         if (e.doc.k === "ident") {
           items.push({ k: "spread", name: render(e.doc), decl })
         } else {
-          const name = ctx.fresh("spread")
+          const name = ctx.names.fresh("spread")
           lets.push(`let ${name} := ${render(e.doc)}`)
           items.push({ k: "spread", name, decl })
         }
@@ -1049,7 +988,7 @@ function isBoolType(type: TsirType): boolean {
  * always; an object, array, map, set or function never; an option when it is
  * absent, else as its payload. The term is pure, so dropping it (a constant
  * answer) loses no effect. */
-export function truthiness(term: string, type: TsirType, ctx: EmitContext, aliases: ReadonlySet<string> = new Set()): string | undefined {
+export function truthiness(term: string, type: TsirType, ctx: DeclarationScope, aliases: ReadonlySet<string> = new Set()): string | undefined {
   switch (type.k) {
     case "bool":
       return term
@@ -1077,7 +1016,7 @@ export function truthiness(term: string, type: TsirType, ctx: EmitContext, alias
       return some === undefined ? undefined : `(match ${term} with | some v => ${some} | none => false)`
     }
     case "ref": {
-      const decl = ctx.decls?.get(type.decl)
+      const decl = declsOf(ctx).get(type.decl)
       if (decl === undefined) return undefined
       if (decl.k === "record" || decl.k === "union") return "true"
       if (decl.k === "enum") return truthiness(term, { k: "str" }, ctx, aliases)
@@ -1091,7 +1030,7 @@ export function truthiness(term: string, type: TsirType, ctx: EmitContext, alias
 
 /** A tested value (`if`, `? :`, a loop test, `!`) as a Lean `Bool`: itself
  * when it is one, else its `ToBoolean`; refused when the model has none. */
-export function testDoc(doc: LeanDoc, type: TsirType, ctx: EmitContext): LeanDoc {
+export function testDoc(doc: LeanDoc, type: TsirType, ctx: DeclarationScope): LeanDoc {
   if (isBoolType(type)) return doc
   const t = truthiness(arg(doc), type, ctx)
   return t === undefined ? refuse("TSL-E500", `the truthiness of a \`${type.k}\` value is not decided by its static type`) : raw(t)
@@ -1106,7 +1045,7 @@ export function testDoc(doc: LeanDoc, type: TsirType, ctx: EmitContext): LeanDoc
  * for `x: number | undefined`): a truthy `a` is present, so it is unwrapped
  * (a model failure if not, never a wrong value). Any other shape (`0 || ""`,
  * a union result) has no single carrier and is refused. */
-function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emission, r: Emission, ctx: EmitContext): Emission {
+function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emission, r: Emission, ctx: DeclarationScope): Emission {
   const want = tyOf(expr.type, ctx)
   const sameL = tyOf(expr.l.type, ctx) === want
   const sameR = tyOf(expr.r.type, ctx) === want
@@ -1114,7 +1053,7 @@ function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emissio
   if (!sameR || !(sameL || optionL)) {
     return refuse("TSL-E500", `\`${expr.op === "and" ? "&&" : "||"}\` over a \`${expr.l.type.k}\` and a \`${expr.r.type.k}\` value with a \`${expr.type.k}\` result has no single Lean carrier`)
   }
-  const left = ctx.fresh(`${expr.op}_l`)
+  const left = ctx.names.fresh(`${expr.op}_l`)
   const test = truthiness(left, expr.l.type, ctx)
   if (test === undefined) return refuse("TSL-E500", `the truthiness of a \`${expr.l.type.k}\` value is not decided by its static type`)
   const bindings = [...l.bindings, `let ${left} := ${render(l.doc)}`]
@@ -1134,7 +1073,7 @@ function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emissio
  * String` term to bind first (a number: `JsNum.toJsString`, exact for an
  * integer and the named values, a model failure for the value-erased `frac`
  * and an unsafe integer — never a guessed string). */
-function stringPart(term: string, type: TsirType, ctx: EmitContext, aliases: ReadonlySet<string> = new Set()): { readonly pure: string; readonly monadic?: undefined } | { readonly pure?: undefined; readonly monadic: string } | undefined {
+function stringPart(term: string, type: TsirType, ctx: DeclarationScope, aliases: ReadonlySet<string> = new Set()): { readonly pure: string; readonly monadic?: undefined } | { readonly pure?: undefined; readonly monadic: string } | undefined {
   const str = jsStringTerm
   switch (type.k) {
     case "str":
@@ -1162,7 +1101,7 @@ function stringPart(term: string, type: TsirType, ctx: EmitContext, aliases: Rea
       return { monadic: `(match ${term} with | some v => ${present} | none => pure ${leanStringLiteral(absent)})` }
     }
     case "ref": {
-      const decl = ctx.decls?.get(type.decl)
+      const decl = declsOf(ctx).get(type.decl)
       if (decl?.k === "enum") return { pure: term }
       if (decl?.k === "alias" && !aliases.has(type.decl)) return stringPart(term, decl.target, ctx, new Set([...aliases, type.decl]))
       return undefined
@@ -1176,7 +1115,7 @@ function stringPart(term: string, type: TsirType, ctx: EmitContext, aliases: Rea
  * `unwrap` the option is narrowed to the element type the front-end
  * assigned; without it the option is kept (`const x = a[i]; if (x ===
  * undefined) …` compares the option itself). */
-export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx: EmitContext, unwrap: boolean): Emission {
+export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx: DeclarationScope, unwrap: boolean): Emission {
   const arr = emitExpr(expr.arr, ctx)
   const idx = emitExpr(expr.index, ctx)
   const fn = expr.arr.type.k === "str" ? "TsLean.JsString.atIdx" : "TsLean.Array.atIndex"
@@ -1224,7 +1163,7 @@ function nilConstKind(expr: TsirExpr): NilKind | undefined {
 /** The absent value of the Lean `Option` an expression has (its own option
  * type, or the declared option type of a local read at a narrowed type);
  * `undefined` when it is not an option. */
-function optionNone(expr: TsirExpr, ctx: EmitContext): "undef" | "null" | "both" | undefined {
+function optionNone(expr: TsirExpr, ctx: DeclarationScope): "undef" | "null" | "both" | undefined {
   if (expr.type.k === "option") return expr.type.none
   if (expr.k !== "var") return undefined
   const declared = localType(String(expr.ref), ctx)
@@ -1232,7 +1171,7 @@ function optionNone(expr: TsirExpr, ctx: EmitContext): "undef" | "null" | "both"
 }
 
 /** The `typeof` tag a value of `type` always has, when the type fixes it. */
-function typeofTag(type: TsirType, ctx: EmitContext): string | undefined {
+function typeofTag(type: TsirType, ctx: DeclarationScope): string | undefined {
   switch (type.k) {
     case "num": return "number"
     case "str": return "string"
@@ -1244,7 +1183,7 @@ function typeofTag(type: TsirType, ctx: EmitContext): string | undefined {
     case "array": case "tuple": case "map": case "set": return "object"
     case "fn": return "function"
     case "ref": {
-      const decl = ctx.decls?.get(type.decl)
+      const decl = declsOf(ctx).get(type.decl)
       return decl === undefined ? undefined : decl.k === "enum" ? "string" : decl.k === "record" || decl.k === "union" ? "object" : undefined
     }
     default: return undefined
@@ -1254,7 +1193,7 @@ function typeofTag(type: TsirType, ctx: EmitContext): string | undefined {
 /** `typeof x === wanted` decided by the static type of `x`: a boolean when the
  * answer is constant, `"none"`/`"some"` when it is exactly "x is absent"/"x is
  * present", `undefined` when the type does not fix the tags. */
-function typeofDecision(type: TsirType, wanted: string, ctx: EmitContext): boolean | "none" | "some" | undefined {
+function typeofDecision(type: TsirType, wanted: string, ctx: DeclarationScope): boolean | "none" | "some" | undefined {
   if (type.k !== "option") {
     const tag = typeofTag(type, ctx)
     return tag === undefined ? undefined : tag === wanted
@@ -1270,13 +1209,13 @@ function typeofDecision(type: TsirType, wanted: string, ctx: EmitContext): boole
 
 /** Values of these types are never `undefined` or `null`, so a strict
  * comparison with either is statically false. */
-function neverNullish(type: TsirType, ctx: EmitContext): boolean {
+function neverNullish(type: TsirType, ctx: DeclarationScope): boolean {
   switch (type.k) {
     case "num": case "bigint": case "str": case "bool": case "lit":
     case "array": case "tuple": case "map": case "set":
       return true
     case "ref": {
-      const decl = ctx.decls?.get(type.decl)
+      const decl = declsOf(ctx).get(type.decl)
       return decl !== undefined && (decl.k === "record" || decl.k === "enum" || decl.k === "union")
     }
     default:
@@ -1287,7 +1226,7 @@ function neverNullish(type: TsirType, ctx: EmitContext): boolean {
 /** The list a `for…of` iterates (ECMA-262 §14.7.5): an array's elements, or
  * a set's values in insertion order. Other iterables (strings by code point,
  * maps by entry) have no emission. */
-export function iterableList(expr: TsirExpr, ctx: EmitContext): { readonly bindings: readonly string[]; readonly text: string } {
+export function iterableList(expr: TsirExpr, ctx: DeclarationScope): { readonly bindings: readonly string[]; readonly text: string } {
   if (expr.type.k !== "array" && expr.type.k !== "set") {
     return refuse("TSL-E500", `\`for…of\` over a \`${expr.type.k}\` value has no emission (arrays and sets only)`)
   }
@@ -1307,7 +1246,7 @@ function setKey(elem: TsirType): string {
 }
 
 /** Is the record field `name` of `type` itself optional (`Option _`)? */
-function isOptionFieldOf(type: TsirType, name: string, ctx: EmitContext): boolean {
+function isOptionFieldOf(type: TsirType, name: string, ctx: DeclarationScope): boolean {
   const field = recordDecl(type, ctx)?.fields.find((f) => f.name === name)
   return field !== undefined && (field.optional || isOptionType(field.type))
 }
@@ -1315,17 +1254,15 @@ function isOptionFieldOf(type: TsirType, name: string, ctx: EmitContext): boolea
 /** The signature of the module function a `v:` id names — of this module
  * (`fnSigs`, by name) or of another (`program`, by id) — or `undefined` for a
  * local (`l:f`) or a constant. Every reference to it is emitted qualified
- * (`LeanNames.ref`); the generator imports its module (`moduleDependencies`). */
-function moduleFunctionSig(id: string, ctx: EmitContext): { readonly params: readonly TsirType[]; readonly result: TsirType } | undefined {
+ * (`LeanNames.ref`); the module imports its owner (`Linked.imports`). */
+function moduleFunctionSig(id: string, ctx: DeclarationScope): { readonly params: readonly TsirType[]; readonly result: TsirType } | undefined {
   if (!id.startsWith("v:")) return undefined
-  const path = idModule(id)
-  const own = path === undefined || ctx.modulePath === undefined || path === ctx.modulePath
-  return (own ? ctx.fnSigs?.get(localName(id)) : undefined) ?? ctx.program?.functions.get(id)
+  return ctx.program.facts.functions.get(id)
 }
 
 function emitArgs(
   args: readonly TsirExpr[],
-  ctx: EmitContext,
+  ctx: DeclarationScope,
   paramTypes?: readonly TsirType[],
 ): { readonly bindings: readonly string[]; readonly argDocs: readonly LeanDoc[] } {
   // Left-to-right binding order is the JS evaluation order (task
@@ -1342,7 +1279,7 @@ function emitArgs(
 }
 
 /** Emit one expression as a complete `do` block body (bindings + value). */
-export function emitExprDo(expr: TsirExpr, ctx: EmitContext): string {
+export function emitExprDo(expr: TsirExpr, ctx: DeclarationScope): string {
   const { bindings, doc } = emitExpr(expr, ctx)
   return [""].concat(bindings).concat([render(doc)]).join("\n").replace(/^\n/, "")
 }

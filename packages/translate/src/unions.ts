@@ -60,6 +60,9 @@ export const asFnName = (names: LeanNames, union: UnionDecl, tag: string): strin
 
 const jsString = jsStringTerm
 
+/** The line of {@link unionInductiveLines} that declares the union (after its doc comment). */
+export const UNION_SITE_LINE = 1
+
 /** The `inductive` declaration lines (no `mutual` wrapper). `indent` prefixes
  * every line, so the same text serves inside a `mutual` block. */
 export function unionInductiveLines(names: LeanNames, union: UnionDecl, indent = ""): readonly string[] {

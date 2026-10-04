@@ -44,8 +44,8 @@ export function renderExternal(external: TsirExternal): string {
   return `opaque ${mangled} : ${signature}`
 }
 
-/** Render the whole `FunsExternal_Template.lean` for a module: the generated
- * header (content-hash guarded) plus one opaque declaration per external. */
+/** Render a module's external-signature template: the generated header
+ * (content-hash guarded, `guard.ts`) plus one opaque declaration per external. */
 export function renderExternalTemplate(externals: readonly TsirExternal[]): string {
   const body = [
     "/-! External callees observed in this module. Copy this file to",

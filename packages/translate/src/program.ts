@@ -1,5 +1,4 @@
 import type { TsirConst, TsirFunction, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import type { ProgramFacts } from "./expr.ts"
 import type { TypeDecls } from "./types.ts"
 import type { TranslatorCode } from "./refusal.ts"
 import { idModule, idName } from "@ts-lean/tsir"
@@ -34,6 +33,19 @@ export interface Reference {
   readonly target: string
   readonly edge: EdgeKind
 }
+/** The program-wide facts an emission consults for its references to declarations (T-P2-55, T-REF-01): what
+ * `DeclarationScope.program` reads. */
+export interface ProgramFacts {
+  /** Every type declaration of the program, by `t:` id. */
+  readonly types: TypeDecls
+  /** The declared type of every module constant, by `v:` id. */
+  readonly constants: ReadonlyMap<string, TsirType>
+  /** The signature of every module function, by `v:` id. */
+  readonly functions: ReadonlyMap<string, { readonly params: readonly TsirType[]; readonly result: TsirType }>
+  /** The functions (by `v:` id) that throw, closed over calls across modules. */
+  readonly throwers: ReadonlySet<string>
+}
+
 /** A strongly connected component of a module's functions (ids). */
 export interface EmitGroup {
   readonly members: readonly string[]
@@ -76,19 +88,11 @@ export interface ProgramIndex {
   reachesExternal(fn: string): boolean
   /** Every `extCall` of the module's functions and constants. */
   externalUses(module: string): readonly ExternalUse[]
-  /** The emitter-facing view (types, constant types, signatures, throwers by id): the shape `EmitContext.program`
-   * reads until `DeclarationScope` replaces it (T-OUT-01). */
+  /** The emitter-facing view (types, constant types, signatures, throwers by id) a `DeclarationScope` reads. */
   readonly facts: ProgramFacts
   /** Close the emission's local refusals: `TSL-E507` over references (a use of a refused or missing declaration) and
    * `TSL-E511` over import cycles, one fixpoint BY ID visited in id order. */
-  link(local: ReadonlyMap<string, DeclRefusal>, options?: LinkOptions): Linked
-}
-
-export interface LinkOptions {
-  /** Whether the index holds the whole program (the default). A reference to a declaration it does not hold is then
-   * a `TSL-E507`. `false` for the index of a FRAGMENT (a module emitted on its own, under a context that carries no
-   * program): what it names outside is assumed to be emitted elsewhere, not refused. */
-  readonly closed?: boolean
+  link(local: ReadonlyMap<string, DeclRefusal>): Linked
 }
 
 export interface Linked {
@@ -365,7 +369,7 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
     return out
   }
 
-  const link = (local: ReadonlyMap<string, DeclRefusal>, options: LinkOptions = {}): Linked => linkProgram(sorted, declarations, references, local, options.closed ?? true)
+  const link = (local: ReadonlyMap<string, DeclRefusal>): Linked => linkProgram(sorted, declarations, references, local)
 
   const index: ProgramIndex = {
     modules: sorted,
@@ -378,7 +382,6 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
     facts,
     link,
   }
-  indexes.set(facts, index)
   return index
 }
 
@@ -401,7 +404,6 @@ function linkProgram(
   declarations: ReadonlyMap<string, IndexedDeclaration>,
   references: (id: string) => readonly Reference[],
   local: ReadonlyMap<string, DeclRefusal>,
-  closed: boolean,
 ): Linked {
   const refusals = new Map<string, DeclRefusal & { readonly because?: string }>(local)
   // The module-level declarations (constants and functions) with what each mentions.
@@ -435,7 +437,7 @@ function linkProgram(
         const from = owner.get(id)!
         const mentioned = mentions.get(id)!
         const used = mentioned.filter((u) => u.startsWith("v:"))
-        const missing = closed ? used.find((u) => !owner.has(u)) ?? mentioned.filter((u) => u.startsWith("t:") && !types.has(u))[0] : undefined
+        const missing = used.find((u) => !owner.has(u)) ?? mentioned.filter((u) => u.startsWith("t:") && !types.has(u))[0]
         const refused = used.find((u) => refusals.has(u))
         if (missing !== undefined) {
           refusals.set(id, { code: "TSL-E507", detail: `uses ${missing.startsWith("t:") ? "the type " : ""}${displayDecl(missing, from)}, which is not a declaration of the translated program`, because: missing })
@@ -492,36 +494,3 @@ function linkProgram(
     typeOnlyCycles,
   }
 }
-
-/** The imports of `module` when nothing is refused but `refused`: the owners of
- * every declaration its types, constants and functions mention. For the
- * transitional `moduleDependencies` view, which has no program to link. */
-export function importsOf(module: TsirModule, refused: (id: string) => boolean = () => false): readonly string[] {
-  const index = indexProgram([module])
-  const ids = new Set<string>()
-  for (const t of module.types) for (const r of index.references(t.id as string)) ids.add(r.target)
-  for (const d of [...module.constants, ...module.functions]) {
-    if (refused(d.id as string)) continue
-    for (const r of index.references(d.id as string)) ids.add(r.target)
-  }
-  return owners(module.path, ids)
-}
-
-/* ------------------------------------------------------------------ *
- * Facts back to their index
- * ------------------------------------------------------------------ */
-
-const indexes = new WeakMap<ProgramFacts, ProgramIndex>()
-
-/** The index an emission under `facts` links against: the one `indexProgram`
- * handed the facts out of, a whole program (`whole`); or, when the context
- * carries no program (a test's hand-built context), the module alone, a
- * fragment of a program whose other declarations are not in question. */
-export function indexOfFacts(module: TsirModule, facts?: ProgramFacts): { readonly index: ProgramIndex; readonly whole: boolean } {
-  const index = facts === undefined ? undefined : indexes.get(facts)
-  return index === undefined ? { index: indexProgram([module]), whole: false } : { index, whole: true }
-}
-
-/** The type declarations of the program an emission context sees. A context a
- * test builds by hand carries no program: its module is the whole program. */
-export const programTypes = (ctx: { readonly program?: ProgramFacts }): TypeDecls | undefined => ctx.program?.types

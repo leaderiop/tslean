@@ -1,7 +1,7 @@
 import type { TsirConst, TsirFunction, TsirModule, TsirTypeDecl } from "@ts-lean/tsir"
 import { idModule, idName } from "@ts-lean/tsir"
 import { mangleIdent } from "./names.ts"
-import { indexProgram, mentionedIds } from "./program.ts"
+import { mentionedIds } from "./program.ts"
 import type { ProgramIndex } from "./program.ts"
 import { exprWithEmissionNames, withEmissionNames } from "./scoped-names.ts"
 
@@ -103,12 +103,8 @@ export function moduleNamespace(modulePath: string): string {
     .join(".")
 }
 
-/** The Lean namespace prefix for a module: `<Root>.<PascalPath>`.
- *
- * `root` defaults to {@link DEFAULT_LEAN_ROOT} for the `layout.ts` shim only
- * (@deprecated transitional (T-NAME-01): tests; T-OUT-01 migrates them and the
- * default goes). No production caller omits it. */
-export function namespacePrefix(modulePath: string, root: string = DEFAULT_LEAN_ROOT): string {
+/** The Lean namespace prefix for a module: `<Root>.<PascalPath>`. */
+export function namespacePrefix(modulePath: string, root: string): string {
   return `${root}.${moduleNamespace(modulePath)}`
 }
 
@@ -218,7 +214,7 @@ export function declName(id: string, kind: TsirTypeDecl["k"] = "record"): string
  * the name `scoped-names.ts` kept for a binding that a visible binding of `x`
  * would otherwise shadow (T-P0-58). It is NOT {@link idName}, which is the
  * source name (`x`). */
-export function localName(id: string): string {
+function localName(id: string): string {
   const text = String(id)
   return text.startsWith("l:") ? text.slice(2) : idName(text)
 }
@@ -277,15 +273,6 @@ export function reservingFresh(fresh: (base: string) => string, reserved: Readon
   }
 }
 
-/** The record of the names handed out to declaration `key` (`f:<name>`,
- * `c:<name>`), when the context keeps one. */
-export function generatedFor(generated: Map<string, Set<string>> | undefined, key: string): Set<string> | undefined {
-  if (generated === undefined) return undefined
-  const own = generated.get(key) ?? new Set<string>()
-  generated.set(key, own)
-  return own
-}
-
 // ---------------------------------------------------------------------------
 // The name environment of a translation
 // ---------------------------------------------------------------------------
@@ -308,19 +295,6 @@ export interface DeclarationNames {
   fresh(base: string): string
   /** The names handed out so far. */
   readonly invented: ReadonlySet<string>
-}
-
-/** How a {@link LeanNames} supplies and records what it hands out. Production
- * takes none of it: each module owns a counter and `forDeclaration` enforces
- * the emission order. A hand-built test context (`scopeNames` in `expr.ts`)
- * brings its own supply and record and calls declarations in any order. */
-export interface LeanNamesOptions {
-  /** The fresh counter of a module (default: one counter per module, from 1). */
-  readonly supply?: (modulePath: string) => (base: string) => string
-  /** Records the invented names of each declaration, by `f:<name>` / `c:<name>`. */
-  readonly generated?: Map<string, Set<string>>
-  /** Whether `forDeclaration` enforces the emission order (default: true). */
-  readonly checkOrder?: boolean
 }
 
 export interface LeanNames {
@@ -348,10 +322,17 @@ export interface LeanNames {
   ref(id: string, kind?: TsirTypeDecl["k"]): string
   /** The fresh supply of a module: one counter, shared by its declarations. */
   moduleFresh(path: string): (base: string) => string
+  /** The emitted name of a local id (`l:x#2` → `x#2`); the name of a module declaration for a `v:` id. */
+  local(id: string): string
+  /** The binding a spec reads the result of its function by (`__result`). */
+  readonly specResult: string
   /** Once per declaration, in emission order (constants in source order, then functions in emit order,
    *  per module); throws an internal error otherwise. */
   forDeclaration(id: string): DeclarationNames
 }
+
+/** The name a spec reads the result of its function by. */
+const SPEC_RESULT = "__result"
 
 const bug = (message: string): never => {
   throw new Error(`ts-lean internal error: ${message}`)
@@ -359,19 +340,15 @@ const bug = (message: string): never => {
 
 /** The name environment of `index`'s program under `root`. Throws when `root`
  * cannot be a root namespace ({@link leanRootProblem}). */
-export function leanNames(index: ProgramIndex, root: string, options: LeanNamesOptions = {}): LeanNames {
+export function leanNames(index: ProgramIndex, root: string): LeanNames {
   const problem = leanRootProblem(root)
   if (problem !== null) throw new Error(problem)
-  const checkOrder = options.checkOrder ?? true
   const supplies = new Map<string, (base: string) => string>()
   const moduleFresh = (path: string): ((base: string) => string) => {
     let supply = supplies.get(path)
     if (supply === undefined) {
-      if (options.supply !== undefined) supply = options.supply(path)
-      else {
-        let counter = 0
-        supply = (base: string): string => `${base}_${++counter}`
-      }
+      let counter = 0
+      supply = (base: string): string => `${base}_${++counter}`
       supplies.set(path, supply)
     }
     return supply
@@ -447,43 +424,28 @@ export function leanNames(index: ProgramIndex, root: string, options: LeanNamesO
   const forDeclaration = (id: string): DeclarationNames => {
     const declared = index.declaration(id)
     if (declared === undefined || declared.kind === "type") return bug(`forDeclaration(${id}): not a function or constant of the program`)
-    if (checkOrder) {
-      if (handed.has(id)) bug(`forDeclaration(${id}) called twice`)
-      const order = orderOf(declared.module)
-      const expected = order.expected[order.next]
-      if (expected !== id) bug(`forDeclaration(${id}) out of emission order (constants in source order, then functions callee-first): ${expected ?? "nothing"} is next in ${declared.module}`)
-      order.next += 1
-      handed.add(id)
-    }
+    if (handed.has(id)) bug(`forDeclaration(${id}) called twice`)
+    const order = orderOf(declared.module)
+    const expected = order.expected[order.next]
+    if (expected !== id) bug(`forDeclaration(${id}) out of emission order (constants in source order, then functions callee-first): ${expected ?? "nothing"} is next in ${declared.module}`)
+    order.next += 1
+    handed.add(id)
     const module = modules.get(declared.module)
     const vocabulary = (name: string): boolean => isEmitterVocabulary(name, root)
     let source: TsirFunction | TsirConst
     let reserved: ReadonlySet<string>
-    let key: string
     if (declared.kind === "function") {
       const fn = withEmissionNames(declared.node, vocabulary)
       source = fn
       reserved = declarationNames(fn, module, root)
-      key = `f:${fn.name}`
     } else {
       const value = exprWithEmissionNames(declared.node.value, vocabulary)
       source = { ...declared.node, value }
       reserved = declarationNames(value, module, root)
-      key = `c:${declared.node.name}`
     }
     const invented = new Set<string>()
-    const record = generatedFor(options.generated, key)
-    const reserving = reservingFresh(moduleFresh(declared.module), reserved, root, invented)
-    return {
-      source,
-      local: localName,
-      fresh: (base: string): string => {
-        const name = reserving(base)
-        record?.add(name)
-        return name
-      },
-      invented,
-    }
+    const fresh = reservingFresh(moduleFresh(declared.module), reserved, root, invented)
+    return { source, local: localName, fresh, invented }
   }
 
   return {
@@ -501,28 +463,7 @@ export function leanNames(index: ProgramIndex, root: string, options: LeanNamesO
     ref,
     moduleFresh,
     forDeclaration,
+    local: localName,
+    specResult: SPEC_RESULT,
   }
-}
-
-/** The names a hand-built emission context uses.
- *
- * Production entry points always set the context's `lean` (`emitProgram`).
- * A hand-built test context does not: it gets the names of the default root
- * over `module` alone, drawing fresh names from the context's own supply,
- * recording into its `generated` map, and calling declarations in any order.
- *
- * @deprecated transitional (T-NAME-01): deleted by T-OUT-01 when
- * `DeclarationScope` makes `lean` required. This is the only place the default
- * root is applied outside test helpers (and the `layout.ts` shim). */
-export function scopeNames(
-  ctx: { readonly lean?: LeanNames | undefined; readonly fresh?: ((base: string) => string) | undefined; readonly generated?: Map<string, Set<string>> | undefined },
-  module?: TsirModule,
-): LeanNames {
-  if (ctx.lean !== undefined) return ctx.lean
-  const fresh = ctx.fresh
-  return leanNames(indexProgram(module === undefined ? [] : [module]), DEFAULT_LEAN_ROOT, {
-    ...(fresh === undefined ? {} : { supply: () => fresh }),
-    ...(ctx.generated === undefined ? {} : { generated: ctx.generated }),
-    checkOrder: false,
-  })
 }

@@ -1,10 +1,10 @@
 import type { LeanDoc } from "./leandoc.ts"
 import { leanDo, paren, raw } from "./leandoc.ts"
 import { print } from "./print.ts"
-import type { Emission, EmitContext } from "./expr.ts"
-import { coerceTo, emitExpr, emitIndex, indentBlock, iterableList, testDoc, tyOf } from "./expr.ts"
+import type { Emission } from "./expr.ts"
+import type { DeclarationScope } from "./scope.ts"
+import { coerceTo, declsOf, emitExpr, emitIndex, indentBlock, iterableList, testDoc, tyOf } from "./expr.ts"
 import { isNilType, isOptionType } from "./types.ts"
-import { localName } from "./lean-names.ts"
 import { mangleIdent } from "./names.ts"
 import { assignedOuterLocals, declaredName } from "./loops.ts"
 import { assertNever, refuse } from "./refusal.ts"
@@ -101,10 +101,10 @@ function block(lines: readonly string[], by = 2): readonly string[] {
 }
 
 /** Render one assignment place: locals as names, field chains as `.field`. */
-export function placeText(place: Place, ctx: EmitContext): string {
+export function placeText(place: Place, ctx: DeclarationScope): string {
   switch (place.k) {
     case "local":
-      return mangleIdent(localName(String(place.local)))
+      return mangleIdent(ctx.lean.local(String(place.local)))
     case "field":
       return `${placeText(place.base, ctx)}.${mangleIdent(place.name)}`
     case "index":
@@ -117,18 +117,18 @@ export function placeText(place: Place, ctx: EmitContext): string {
 }
 
 /** The root local of a place. */
-function placeRoot(place: Place): string {
-  return place.k === "local" ? mangleIdent(localName(String(place.local))) : placeRoot(place.base)
+function placeRoot(place: Place, ctx: DeclarationScope): string {
+  return place.k === "local" ? mangleIdent(ctx.lean.local(String(place.local))) : placeRoot(place.base, ctx)
 }
 
 /** `a.b.c := v` as a whole-value update of the root local:
  * `a := { a with b := { a.b with c := v } }`. */
-function assignPlace(place: Place, value: string, ctx: EmitContext): string {
+function assignPlace(place: Place, value: string, ctx: DeclarationScope): string {
   if (place.k === "local") return `${placeText(place, ctx)} := ${value}`
   if (place.k === "index") return placeText(place, ctx)
   const update = (p: Place, v: string): string =>
     p.k === "field" ? update(p.base, `{ ${placeText(p.base, ctx)} with ${mangleIdent(p.name)} := ${v} }`) : v
-  return `${placeRoot(place)} := ${update(place, value)}`
+  return `${placeRoot(place, ctx)} := ${update(place, value)}`
 }
 
 /* ------------------------------------------------------------------ *
@@ -177,12 +177,12 @@ const newFrame = (kind: Frame["kind"], owner: Target | null = null, state = "()"
 
 /** Emit a statement list to `do` lines (a function or lambda body: a new
  * frame, loops numbered from 1). */
-export function emitStmts(stmts: readonly TsirStmt[], ctx: EmitContext): StmtEmission {
-  const flow: Flow = { frame: newFrame("fn"), targets: [], counter: { next: 1 }, retType: ctx.resultType === undefined ? "Unit" : tyOf(ctx.resultType, ctx) }
+export function emitStmts(stmts: readonly TsirStmt[], ctx: DeclarationScope): StmtEmission {
+  const flow: Flow = { frame: newFrame("fn"), targets: [], counter: { next: 1 }, retType: tyOf(ctx.resultType, ctx) }
   return emitIn(stmts, ctx, flow)
 }
 
-function emitIn(stmts: readonly TsirStmt[], ctx: EmitContext, flow: Flow): StmtEmission {
+function emitIn(stmts: readonly TsirStmt[], ctx: DeclarationScope, flow: Flow): StmtEmission {
   const lines: string[] = []
   for (const stmt of stmts) lines.push(...flat(emitStmt(stmt, ctx, flow)))
   return { lines }
@@ -193,9 +193,8 @@ function emitIn(stmts: readonly TsirStmt[], ctx: EmitContext, flow: Flow): StmtE
  * finds the type of a binding whose block is over (T-P2-37; the ids of the
  * visible bindings are pairwise distinct, `scoped-names.ts`, but a binding in
  * a sibling scope reuses its id). */
-function scoped<T>(ctx: EmitContext, emit: () => T): T {
+function scoped<T>(ctx: DeclarationScope, emit: () => T): T {
   const locals = ctx.locals
-  if (locals === undefined) return emit()
   const saved = new Map(locals)
   try {
     return emit()
@@ -206,7 +205,7 @@ function scoped<T>(ctx: EmitContext, emit: () => T): T {
 }
 
 /** A nested statement list (a block of its own scope). */
-const emitBlock = (stmts: readonly TsirStmt[], ctx: EmitContext, flow: Flow): StmtEmission => scoped(ctx, () => emitIn(stmts, ctx, flow))
+const emitBlock = (stmts: readonly TsirStmt[], ctx: DeclarationScope, flow: Flow): StmtEmission => scoped(ctx, () => emitIn(stmts, ctx, flow))
 
 /** `value` is the returned term as written after `return`; `arg` is the same
  * term as an application argument. */
@@ -259,13 +258,13 @@ function jumpLines(jump: Jump, flow: Flow): readonly string[] {
 
 /** After a child frame (a loop or a `try`) that ended with `ctl`: redo each
  * jump that left it in the current frame. Empty when none left it. */
-function dispatch(ctl: string, escapes: ReadonlySet<string>, flow: Flow, targets: ReadonlyMap<number, Target>, ctx: EmitContext): readonly string[] {
+function dispatch(ctl: string, escapes: ReadonlySet<string>, flow: Flow, targets: ReadonlyMap<number, Target>, ctx: DeclarationScope): readonly string[] {
   if (escapes.size === 0) return []
   const keys = [...escapes].sort((a, b) => order(a) - order(b) || (a < b ? -1 : a > b ? 1 : 0))
   const lines = [`match ${ctl} with`]
   for (const key of keys) {
     if (key === "ret") {
-      const value = ctx.fresh("ret")
+      const value = ctx.names.fresh("ret")
       lines.push(`| .ret ${value} =>`, ...indentBlock(jumpLines({ k: "ret", value, arg: value }, flow), 4))
       continue
     }
@@ -295,24 +294,24 @@ const targetMap = (flow: Flow): ReadonlyMap<number, Target> => new Map(flow.targ
  * Statements
  * ------------------------------------------------------------------ */
 
-function emitStmt(stmt: TsirStmt, ctx: EmitContext, flow: Flow): readonly string[] {
+function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow): readonly string[] {
   switch (stmt.k) {
     case "let": {
-      const name = localName(String(stmt.id)) || stmt.name
+      const name = ctx.lean.local(String(stmt.id)) || stmt.name
       const lean = mangleIdent(name)
       const keyword = stmt.mutable ? "let mut" : "let"
       if (stmt.init === null) {
         if (!isOptionType(stmt.type) && !isNilType(stmt.type)) {
           return refuse("TSL-E508", `\`let ${stmt.name}\` has no initialiser and its type has no \`undefined\` to start from`)
         }
-        ctx.locals?.set(String(stmt.id), stmt.type)
+        ctx.locals.set(String(stmt.id), stmt.type)
         return [`let mut ${lean} : ${tyOf(stmt.type, ctx)} := ${isOptionType(stmt.type) ? "none" : "()"}`]
       }
       // The initialiser is emitted BEFORE the local enters scope (`let x = x + 1` shadows).
       // `const x = a[i]` keeps the option `atIndex` returns; later uses narrow it.
       const keepsOption = stmt.init.k === "index" && !isOptionType(stmt.init.type) && !isNilType(stmt.init.type)
       const e = keepsOption ? emitIndex(stmt.init as Extract<TsirExpr, { readonly k: "index" }>, ctx, false) : coerceTo(emitExpr(stmt.init, ctx), stmt.init.type, stmt.type, ctx)
-      ctx.locals?.set(String(stmt.id), keepsOption ? { k: "option", some: stmt.type, none: "undef" } : stmt.type)
+      ctx.locals.set(String(stmt.id), keepsOption ? { k: "option", some: stmt.type, none: "undef" } : stmt.type)
       return [...e.bindings, `${keyword} ${lean} := ${renderDoc(e.doc)}`]
     }
     case "assign": {
@@ -377,21 +376,21 @@ function emitStmt(stmt: TsirStmt, ctx: EmitContext, flow: Flow): readonly string
  *    `TSL-E509`, never an ill-typed `throwJs`.
  *  - Under a declared record or union: the value coerced to it (a variant
  *    record thrown where the union is declared takes its constructor). */
-function thrownValue(e: Emission, type: TsirType, ctx: EmitContext): Emission {
+function thrownValue(e: Emission, type: TsirType, ctx: DeclarationScope): Emission {
   if (ctx.errName === "TsLean.TslValue") {
     const enc = tslValueEncoder(type, ctx, new Set())
     if (enc === undefined) return refuse("TSL-E509", `a thrown \`${type.k}\` value has no exact \`tsl-value/0\` encoding under the opaque error carrier \`TsLean.TslValue\``)
     if (enc === null) return e
     return { bindings: e.bindings, doc: raw(`(${enc} ${renderDoc(paren(e.doc))})`) }
   }
-  return ctx.thrownType === undefined ? e : coerceTo(e, type, ctx.thrownType, ctx)
+  return ctx.thrownType === null ? e : coerceTo(e, type, ctx.thrownType, ctx)
 }
 
 const ORACLE = "TsLean.Oracle"
 
 /** The `TsLean.Oracle` encoder of a value of `type` into `TslValue` (`null`:
  * the value is a `TslValue` already; `undefined`: no encoder). */
-function tslValueEncoder(type: TsirType, ctx: EmitContext, aliases: Set<string>): string | null | undefined {
+function tslValueEncoder(type: TsirType, ctx: DeclarationScope, aliases: Set<string>): string | null | undefined {
   switch (type.k) {
     case "opaque":
     case "lib":
@@ -423,7 +422,7 @@ function tslValueEncoder(type: TsirType, ctx: EmitContext, aliases: Set<string>)
     case "set":
       return `${ORACLE}.encSet`
     case "ref": {
-      const decl = ctx.decls?.get(type.decl)
+      const decl = declsOf(ctx).get(type.decl)
       if (decl?.k === "enum") return `${ORACLE}.encStr`
       if (decl?.k === "alias" && !aliases.has(type.decl)) return tslValueEncoder(decl.target, ctx, new Set([...aliases, type.decl]))
       return undefined
@@ -433,7 +432,7 @@ function tslValueEncoder(type: TsirType, ctx: EmitContext, aliases: Set<string>)
   }
 }
 
-function emitSwitch(stmt: Extract<TsirStmt, { readonly k: "switch" }>, ctx: EmitContext, flow: Flow): readonly string[] {
+function emitSwitch(stmt: Extract<TsirStmt, { readonly k: "switch" }>, ctx: DeclarationScope, flow: Flow): readonly string[] {
   // SwitchCase matches are literal (CaseMatch k: literal) — Lean's match
   // needs constructor patterns, so the chain is if/else.
   const subject = emitExpr(stmt.scrutinee, ctx)
@@ -536,11 +535,11 @@ function runLoop(
   carriedOuter: readonly string[],
   iteration: readonly string[],
   frame: Frame,
-  ctx: EmitContext,
+  ctx: DeclarationScope,
   flow: Flow,
 ): readonly string[] {
   const { base } = names
-  const err = ctx.errName ?? "ε"
+  const err = ctx.errName
   const bind = stateVars.map((v, i) => `let mut ${v} := ${projection(base, i, stateVars.length)}`)
   const ctlName = frame.escapes.size === 0 ? "_" : `${base}_ctl`
   const stName = carriedOuter.length === 0 ? "_" : `${base}_st`
@@ -560,17 +559,17 @@ function runLoop(
 }
 
 /** `while (c) b`, `for (init; c; u) b`, `do b while (c)` as `Loop.run`. */
-function emitLoop(stmt: Extract<TsirStmt, { readonly k: "loop" }>, ctx: EmitContext, flow: Flow): readonly string[] {
+function emitLoop(stmt: Extract<TsirStmt, { readonly k: "loop" }>, ctx: DeclarationScope, flow: Flow): readonly string[] {
   const id = flow.counter.next++
-  const base = ctx.fresh("loop")
+  const base = ctx.names.fresh("loop")
   const lines: string[] = []
   // `for` initialiser: an expression list runs in the enclosing block; a
   // declaration list is evaluated in a `do` term whose locals are the loop's.
   const initLets = stmt.init.filter((s): s is Extract<TsirStmt, { readonly k: "let" }> => s.k === "let")
   const initOther = stmt.init.filter((s) => s.k !== "let")
   lines.push(...emitIn(initOther, ctx, flow).lines)
-  const initNames = initLets.map((s) => mangleIdent(declaredName(String(s.id), s.name)))
-  const carriedOuter = assignedOuterLocals([stmt]).map(mangleIdent)
+  const initNames = initLets.map((s) => mangleIdent(declaredName(String(s.id), s.name, ctx.lean.local)))
+  const carriedOuter = assignedOuterLocals([stmt], ctx.lean.local).map(mangleIdent)
   const stateVars = [...carriedOuter, ...initNames.filter((n) => !carriedOuter.includes(n))]
   let state0 = tuple(carriedOuter)
   if (initLets.length > 0) {
@@ -631,14 +630,14 @@ function labelledJumpFromNestedLoop(body: readonly TsirStmt[], label: string, ne
   })
 }
 
-function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: EmitContext, flow: Flow): readonly string[] {
+function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: DeclarationScope, flow: Flow): readonly string[] {
   const iterable = iterableList(stmt.iterable, ctx)
-  const name = localName(String(stmt.binding))
+  const name = ctx.lean.local(String(stmt.binding))
   const elem = stmt.iterable.type.k === "array" || stmt.iterable.type.k === "set" ? stmt.iterable.type.elem : undefined
-  if (ctx.locals !== undefined && elem !== undefined) ctx.locals.set(String(stmt.binding), elem)
+  if (elem !== undefined) ctx.locals.set(String(stmt.binding), elem)
   // `for (let x of xs) { x = … }`: the binding is a mutable local of the
   // iteration (a Lean `for` binder is not).
-  const copy = assignedOuterLocals(stmt.body).includes(name) ? [`let mut ${mangleIdent(name)} := ${mangleIdent(name)}`] : []
+  const copy = assignedOuterLocals(stmt.body, ctx.lean.local).includes(name) ? [`let mut ${mangleIdent(name)} := ${mangleIdent(name)}`] : []
   const id = flow.counter.next++
   if (stmt.label === null || !labelledJumpFromNestedLoop(stmt.body, stmt.label, false)) {
     // Lean's `for` over the list: its `break`/`continue` are the loop's own.
@@ -652,8 +651,8 @@ function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: EmitCo
   }
   // A labelled jump from a nested loop leaves this loop: `Loop.run` over the
   // rest of the list, so the jump is an outcome like any other.
-  const base = ctx.fresh("loop")
-  const carriedOuter = assignedOuterLocals([stmt]).map(mangleIdent)
+  const base = ctx.names.fresh("loop")
+  const carriedOuter = assignedOuterLocals([stmt], ctx.lean.local).map(mangleIdent)
   const rest = `${base}_rest`
   const stateVars = [...carriedOuter, `${base}_xs`]
   const state = tuple([...carriedOuter, rest])
@@ -675,11 +674,11 @@ function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: EmitCo
  * try / catch / finally
  * ------------------------------------------------------------------ */
 
-function emitTry(stmt: Extract<TsirStmt, { readonly k: "try" }>, ctx: EmitContext, flow: Flow): readonly string[] {
+function emitTry(stmt: Extract<TsirStmt, { readonly k: "try" }>, ctx: DeclarationScope, flow: Flow): readonly string[] {
   // The body, the handler and the finalizer are separate `do` terms: they
   // cannot assign the enclosing block's locals, and an assignment made before
   // a throw would be lost on the throw path.
-  const writes = assignedOuterLocals([stmt])
+  const writes = assignedOuterLocals([stmt], ctx.lean.local)
   if (writes.length > 0) return refuse("TSL-E505", `the \`try\` statement assigns ${writes.map((w) => `\`${w}\``).join(", ")}, declared outside it`)
   const frame = newFrame("try")
   const inner: Flow = { ...flow, frame }
@@ -687,7 +686,7 @@ function emitTry(stmt: Extract<TsirStmt, { readonly k: "try" }>, ctx: EmitContex
   // The catch binding is a local of the handler's scope; its type is the
   // thrown value's, which no narrowing reads.
   const handlerLines = stmt.handler === null ? null : scoped(ctx, () => {
-    if (stmt.catchBinding !== null) ctx.locals?.delete(String(stmt.catchBinding))
+    if (stmt.catchBinding !== null) ctx.locals.delete(String(stmt.catchBinding))
     return emitIn(stmt.handler ?? [], ctx, inner).lines
   })
   // A block that always leaves (`return`/`throw`/jump) needs no closing term.
@@ -698,7 +697,7 @@ function emitTry(stmt: Extract<TsirStmt, { readonly k: "try" }>, ctx: EmitContex
   // `catch { … }` binds nothing: a named binder (`e`) would shadow a user
   // local of that name in the handler (`catch { return e.code }` returned the
   // THROWN value's field; reviewer finding, T-P2-32).
-  const binding = stmt.catchBinding === null ? "_" : mangleIdent(localName(String(stmt.catchBinding)))
+  const binding = stmt.catchBinding === null ? "_" : mangleIdent(ctx.lean.local(String(stmt.catchBinding)))
   // `TsLean.tryCatch (do body) (fun e => do handler)`, wrapped in
   // `TsLean.tryFinally … (do finalizer)` when there is a finalizer.
   const caught: readonly string[] = handlerLines === null
@@ -712,11 +711,11 @@ function emitTry(stmt: Extract<TsirStmt, { readonly k: "try" }>, ctx: EmitContex
     term = ["TsLean.tryFinally", ...indentBlock(caught, 2), "  (do", ...indentBlock([...finalizerLines, "pure ()"], 4), "  )"]
   }
   if (!withCtl) return term
-  const ctl = ctx.fresh("try")
+  const ctl = ctx.names.fresh("try")
   return [`let ${ctl} ← ${term[0]}`, ...indentBlock(term.slice(1), 2), ...dispatch(ctl, frame.escapes, flow, targetMap(flow), ctx)]
 }
 
 /** Emit a statement list as a complete LeanDoc `do` block. */
-export function emitStmtsDo(stmts: readonly TsirStmt[], ctx: EmitContext): LeanDoc {
+export function emitStmtsDo(stmts: readonly TsirStmt[], ctx: DeclarationScope): LeanDoc {
   return leanDo(emitStmts(stmts, ctx).lines.map((l) => raw(l)))
 }

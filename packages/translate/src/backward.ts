@@ -1,6 +1,6 @@
 import type { LocalId, TsirExpr, TsirFunction, TsirStmt } from "@ts-lean/tsir"
 import { idName } from "@ts-lean/tsir"
-import { localName, scopeNames } from "./lean-names.ts"
+import type { LeanNames } from "./lean-names.ts"
 import { mangleIdent } from "./names.ts"
 import { withEmissionNames } from "./scoped-names.ts"
 
@@ -32,20 +32,20 @@ import { withEmissionNames } from "./scoped-names.ts"
  * forward emitter's `TsLean.Num.*` path and its `Num.ofInt` literal do not
  * exist in the library; flagged to the translator owners, T-P2-06
  * follow-up). Anything outside the bare-rebind subset throws. */
-function renderExpr(expr: TsirExpr): { readonly term: string } {
+function renderExpr(expr: TsirExpr, names: LeanNames): { readonly term: string } {
   if (expr.k === "lit" && typeof expr.value === "number" && Number.isSafeInteger(expr.value)) {
     return { term: `(.int ${expr.value})` }
   }
   if (expr.k === "var") {
     const ref = String(expr.ref)
-    if (ref.startsWith("l:")) return { term: paramName(ref as LocalId, ref) }
+    if (ref.startsWith("l:")) return { term: paramName(names, ref as LocalId, ref) }
     throw new Error(`backward: non-local reference ${ref} is outside the v0 backward subset`)
   }
   if (expr.k === "num") {
     const target = FORWARD_NUM_OPS[expr.op]
     if (target === undefined) throw new Error(`backward: num op ${expr.op} is outside the v0 backward subset`)
     const parts = expr.args.map((arg) => {
-      const rendered = renderExpr(arg)
+      const rendered = renderExpr(arg, names)
       return rendered.term
     })
     return { term: `(${target} ${parts.join(" ")})` }
@@ -84,12 +84,12 @@ function scalarType(type: { readonly k: string; readonly decl?: string }): strin
   return scalar[type.k] ?? "TsLean.Value"
 }
 
-/** The Lean name of a local: the forward emission's rule (`localName`, on a
+/** The Lean name of a local: the forward emission's rule (`LeanNames.local`, on a
  * function renamed by `withEmissionNames`), never a parse of the id's text:
  * the text after the last `#` of `l:x#2` is `2`, which `l:y#2` shares
  * (reviewer, T-P0-58). */
-function paramName(id: LocalId, fallback: string): string {
-  return mangleIdent(localName(String(id)) || fallback)
+function paramName(names: LeanNames, id: LocalId, fallback: string): string {
+  return mangleIdent(names.local(String(id)) || fallback)
 }
 
 function throwUnionDecl(fn: TsirFunction): readonly string[] {
@@ -106,12 +106,12 @@ function errorTypeName(fn: TsirFunction): string {
 
 /** Emit one backward function. `mutated` lists the parameter ids the
  * ownership analysis accepted. */
-export function emitBackwardFunction(source: TsirFunction, mutated: readonly LocalId[]): BackwardEmission {
+export function emitBackwardFunction(source: TsirFunction, mutated: readonly LocalId[], names: LeanNames): BackwardEmission {
   // Parameters are bound first, so they keep their ids and `mutated` still
   // names them; a shadowing local gets a name apart (T-P0-58).
-  const fn = withEmissionNames(source, scopeNames({}).isVocabulary)
+  const fn = withEmissionNames(source, names.isVocabulary)
   const mutatedSet = new Set(mutated)
-  const params = fn.params.map((p) => ({ name: paramName(p.id, p.name), type: scalarType(p.type as { k: string; decl?: string }), id: p.id }))
+  const params = fn.params.map((p) => ({ name: paramName(names, p.id, p.name), type: scalarType(p.type as { k: string; decl?: string }), id: p.id }))
   const mutatedParams = params.filter((p) => mutatedSet.has(p.id))
   if (mutatedParams.length === 0) throw new Error(`backward: ${fn.name} has no accepted mutated parameter`)
   const resultType = scalarType(fn.result as { k: string; decl?: string })
@@ -123,7 +123,7 @@ export function emitBackwardFunction(source: TsirFunction, mutated: readonly Loc
 
   const lines: string[] = [...throwUnionDecl(fn), signature]
   for (const p of mutatedParams) lines.push(`  let mut ${p.name} := ${p.name}`)
-  emitBody(fn.body, mutatedParams.map((p) => p.name), lines, "  ")
+  emitBody(fn.body, mutatedParams.map((p) => p.name), lines, "  ", names)
   return { name: fn.name, lines }
 }
 
@@ -132,9 +132,10 @@ function emitBody(
   mutatedNames: readonly string[],
   lines: string[],
   indent: string,
+  names: LeanNames,
 ): void {
   for (const statement of body) {
-    emitStmt(statement, mutatedNames, lines, indent)
+    emitStmt(statement, mutatedNames, lines, indent, names)
   }
 }
 
@@ -143,16 +144,17 @@ function emitStmt(
   mutatedNames: readonly string[],
   lines: string[],
   indent: string,
+  names: LeanNames,
 ): void {
   switch (statement.k) {
     case "let": {
-      const name = paramName(statement.id, statement.name)
+      const name = paramName(names, statement.id, statement.name)
       if (statement.init === null) {
         lines.push(`${indent}${name} := (.int 0)`)
         return
       }
       const bind = statement.init.k === "num" ? "←" : ":="
-      lines.push(`${indent}${name} ${bind} ${renderExpr(statement.init).term}`)
+      lines.push(`${indent}${name} ${bind} ${renderExpr(statement.init, names).term}`)
       return
     }
     case "assign": {
@@ -161,13 +163,13 @@ function emitStmt(
       if (statement.target.k !== "local") {
         throw new Error(`backward: field/index parameter writes are outside the v0 backward subset (${statement.target.k})`)
       }
-      const name = paramName(statement.target.local, String(statement.target.local))
+      const name = paramName(names, statement.target.local, String(statement.target.local))
       const bind = statement.value.k === "num" ? "←" : ":="
-      lines.push(`${indent}${name} ${bind} ${renderExpr(statement.value).term}`)
+      lines.push(`${indent}${name} ${bind} ${renderExpr(statement.value, names).term}`)
       return
     }
     case "return": {
-      const value = statement.value === null ? "(.int 0)" : renderExpr(statement.value).term
+      const value = statement.value === null ? "(.int 0)" : renderExpr(statement.value, names).term
       lines.push(`${indent}pure (${[value, ...mutatedNames].join(", ")})`)
       return
     }
