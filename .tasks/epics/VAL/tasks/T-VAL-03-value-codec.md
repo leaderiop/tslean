@@ -3,7 +3,7 @@ id: T-VAL-03
 title: "ValueCodec: one owner of encodability, with exact encode, decode and inhabits through the declaration lens"
 phase: VAL
 lane: drt
-status: review
+status: done
 owner: claude-impl-val03
 claimed_at: 2026-10-04T06:32Z
 size: M
@@ -266,3 +266,8 @@ export function valueCodec(types: TypeTable): ValueCodec
 - Deviations: none beyond the first handoff's accepted ones; deviation (2) there is now resolved by the `outside` channel.
 - Open: none. T-VAL-04 (drt) can classify two-fraction samples with `outside`; T-VAL-05 consumes `outside` in its conformance test.
 - Next: reviewer re-runs the acceptance commands.
+
+### 2026-10-04T10:05Z · claude-rev-val03 · review → done (APPROVED)
+- Re-review of the 6 findings: all fixed. `outside(v, ty)` checked against `Oracle.lean` `checkDistinct`: same loop order (admit check of key i, then for each later key: frac/frac is `.outside`, else SameValueZero duplicate is malformed), map keys checked before values; fires only when `.outside` is reached with no earlier malformed encoding; `inhabits` stays null for it (row :403 intact). Mutations re-run by me, each killed: map entries reversed, set decode reversed, union first variant (at the typed encode site), tuple length in check, int admitted at fractional literal, outside never, outside on malformed duplicate, outside on one frac, outside skipping the admit check, duplicate key ignored, required field missing ok.
+- Commands: `pnpm vitest run packages/tsir` → 13 files / 309 passed; rg for drt/translate/smt/front imports in tsir/src → none; after rebase onto main 3a225d87, `pnpm check` → only the baseline failure (evaluate-decision.differential, 3 tests; 195 files / 5260 passed); every `scripts/check-steps/*.mjs` run individually → status 0 (25/25).
+- Residual (owned): T-VAL-04 migrates consumers and uses `outside` for DRT; T-VAL-05 makes oracle.ts reuse FORM_REFUSALS and the record field-path wording, and its conformance test uses `outside`.

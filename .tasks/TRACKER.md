@@ -11,7 +11,7 @@
 | [FLOW](epics/FLOW/README.md) | 9 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 12 | 11 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 10 | 27 % |
-| [VAL](epics/VAL/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 7 | 15 % |
+| [VAL](epics/VAL/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 7 | 26 % |
 | [NAME](epics/NAME/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
 | [RUN](epics/RUN/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 % |
 | [PIPE](epics/PIPE/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 7 | 56 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 7 | 2 | 0 | 0 | 0 | 0 | 2 | 0 | 11 | 12 % |
 | [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 0 % |
 | [SRC](epics/SRC/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 5 | 25 % |
-| **all** | 55 | 5 | 0 | 0 | 0 | 0 | 23 | 0 | 83 | 22 % |
+| **all** | 55 | 4 | 0 | 0 | 0 | 0 | 24 | 0 | 83 | 23 % |
 
-Sizes: S = 32, M = 32, L = 19 · remaining effort ≈ 109 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 32, M = 32, L = 19 · remaining effort ≈ 107.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -30,6 +30,7 @@ Sizes: S = 32, M = 32, L = 19 · remaining effort ≈ 109 agent-days (S = ½, M 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
+| [T-VAL-04](epics/VAL/tasks/T-VAL-04-consumers-through-codec.md) | Every consumer encodes and decodes through ValueCodec; ValueTypeContext and the alias walks are deleted |  | L | drt | — |
 
 ## 3. External waits
 
@@ -91,12 +92,12 @@ _None._
 | C03.11 | `new Set(s)` with a set argument and `new Set("ab")` with a string argument extract and e… | T-BLT-08 (`todo`) | open |
 | C03.12 | **Soundness (ASSUMED register).** `module.externals` leaves out opaque `extCall`s whose i… | T-BUG-06 (`done`) | closed |
 | C04.1 | Because of B3, three consumers each patch around the codec: DRT's `unambiguousJson`, `ana… | T-BUG-03 (`done`), T-VAL-01 (`done`) | closed |
-| C04.2 | "Is type T encodable, and how?" has three owners that disagree: the oracle's `codec()`; `… | T-VAL-03 (`claimed`), T-VAL-04 (`todo`), T-VAL-05 (`todo`), T-VAL-06 (`todo`) | open |
+| C04.2 | "Is type T encodable, and how?" has three owners that disagree: the oracle's `codec()`; `… | T-VAL-03 (`done`), T-VAL-04 (`todo`), T-VAL-05 (`todo`), T-VAL-06 (`todo`) | open |
 | C04.3 | Alias resolution is implemented five times (`compare.resolveType`, `reify.recordOf`, `enc… | T-VAL-04 (`todo`), T-SRC-01 (`done`) | open |
 | C04.4 | Converting a string to UTF-16 units is re-implemented five times. | T-VAL-02 (`done`) | closed |
 | C04.5 | `oracle.ts#numLiteral` duplicates `expr.ts#numLit`, and `oracle.ts#leanStr` is a second L… | T-VAL-05 (`todo`) | open |
 | C04.6 | The TS codec and the generated Lean oracle decoders agree only as far as real-Lean tests … | T-VAL-02 (`done`), T-VAL-05 (`todo`) | open |
-| C04.7 | Latent codec defects confirmed by probe, none of which changes a corpus result today: a M… | T-VAL-03 (`claimed`) | open |
+| C04.7 | Latent codec defects confirmed by probe, none of which changes a corpus result today: a M… | T-VAL-03 (`done`) | closed |
 | C05.1 | A `var` reference to another module's declaration is printed unqualified through `refLean… | T-NAME-01 (`todo`) | open |
 | C05.2 | `layout.ts` holds a module-global `leanRoot` that `namespacePrefix`, `isEmitterVocabulary… | T-NAME-01 (`todo`) | open |
 | C05.3 | Callers re-spell qualified names by hand (`oracle.ts:448,470`; `sourcemap.ts:145,154`). `… | T-NAME-01 (`todo`), T-OUT-02 (`todo`) | open |
@@ -154,7 +155,7 @@ _None._
 - **W1** — T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01 ✓, T-BLT-01 ✓, T-PIPE-02 ✓
 - **W2** — T-BUG-EXIT ✓, T-FLOW-01 ✓, T-REF-EXIT ✓, T-VAL-01 ✓, T-PIPE-03 ✓, T-CLAIM-01 ✓
 - **W3** — T-FLOW-02 ✓, T-BLT-04 ✓, T-VAL-02 ✓, T-CHK-01 ✓, T-SRC-02 ✓
-- **W4** — T-FLOW-03, T-VAL-03, T-CHK-02, T-CHK-09 ✓, T-SRC-03
+- **W4** — T-FLOW-03, T-VAL-03 ✓, T-CHK-02, T-CHK-09 ✓, T-SRC-03
 - **W5** — T-FLOW-04, T-VAL-04, T-CHK-03, T-CHK-10
 - **W6** — T-FLOW-09, T-FLOW-10, T-NAME-01, T-CHK-04
 - **W7** — T-BLT-02, T-NAME-EXIT, T-CHK-05, T-OUT-01
@@ -172,9 +173,9 @@ _None._
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **38.5 agent-days** (★ in the tables).
+> Longest open chain by size weight: **37 agent-days** (★ in the tables).
 
-T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-08 → T-OUT-03 → T-RUN-06 → T-RUN-EXIT → T-TRK-EXIT
+T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-08 → T-OUT-03 → T-RUN-06 → T-RUN-EXIT → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -242,7 +243,7 @@ T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → T-VAL-05 → 
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-VAL-01](epics/VAL/tasks/T-VAL-01-delete-drt-sentinel-workarounds.md) | Delete the DRT sentinel workarounds now that the wire is canonical | `done` | claude-impl-val01 | S | soundness | W2 | T-BUG-03, T-P4-07 | D-04, D-10 | C04.1 | — |
 | [T-VAL-02](epics/VAL/tasks/T-VAL-02-one-string-strict-decoders.md) | One in-memory string, strict decoders and the wire laws, in TS and Lean | `done` | claude-impl-val02 | M | soundness | W3 | T-VAL-01, T-SRC-01, T-P4-07, T-PS-17 | D-04, D-10 | C04.4, C04.6 | — |
-| [T-VAL-03](epics/VAL/tasks/T-VAL-03-value-codec.md) ★ | ValueCodec: one owner of encodability, with exact encode, decode and inhabits through the declaration lens | `claimed` | claude-impl-val03 | M | soundness | W4 | T-VAL-02, T-SRC-01 | D-04, D-10 | C04.2, C04.7 | — |
+| [T-VAL-03](epics/VAL/tasks/T-VAL-03-value-codec.md) | ValueCodec: one owner of encodability, with exact encode, decode and inhabits through the declaration lens | `done` | claude-impl-val03 | M | soundness | W4 | T-VAL-02, T-SRC-01 | D-04, D-10 | C04.2, C04.7 | — |
 | [T-VAL-04](epics/VAL/tasks/T-VAL-04-consumers-through-codec.md) ★ | Every consumer encodes and decodes through ValueCodec; ValueTypeContext and the alias walks are deleted | `todo` | — | L |  | W5 | T-VAL-03, T-BUG-01, T-PIPE-01, T-P4-07, T-PS-17 | D-04, D-09, D-10 | C04.2, C04.3 | — |
 | [T-VAL-05](epics/VAL/tasks/T-VAL-05-lean-codecs-from-forms.md) ★ | Lean codecs rendered from value forms; thrown values of every encodable type go through them | `todo` | — | L |  | W9 | T-VAL-04, T-FLOW-05, T-RUN-01, T-P2-55 | D-04, D-10, D-11 | C04.2, C04.5, C04.6 | — |
 | [T-VAL-06](epics/VAL/tasks/T-VAL-06-drt-generator-through-forms.md) | The DRT generator derives inputs through value forms; a declaration without a form is not run, with its oracle refusal text | `todo` | — | M |  | W13 | T-VAL-05, T-CLAIM-04, T-P4-07 | D-04, D-10 | C04.2 | — |
