@@ -3,7 +3,7 @@ id: T-PIPE-03
 title: "Recorded Lean scenarios behind the port, re-checked against the real toolchain by a gate"
 phase: PIPE
 lane: evidence
-status: in-progress
+status: review
 owner: claude-impl-pipe03
 claimed_at: 2026-10-04T04:52Z
 size: M
@@ -219,3 +219,10 @@ export const DRIVERS: Readonly<Record<string, (tc: LeanToolchain, dir: string, a
   3. Re-run: vitest (with `TSL_LAKE=/nonexistent`), `--check`, tamper (drop `ScratchProofs` from the summary → red), `pnpm check`, check-steps individually. Update the handoff deviation text (no longer "a new module needs a --write").
   Residual, accepted: the clampDepth statement/`TSL_DECL` facts in the corpus-about scenarios track the emitter; they changed only in mass emitter changes (T-P2-55), which already require a corpus regeneration; say so in the scenario description or handoff.
   Note: `declarations` zeroing is global in the text, so it also hides the scratch library's own declaration count; not blocking (findings and theorem lists are exact).
+
+### 2026-10-04T06:35Z · claude-impl-pipe03 · in-progress → review
+- Did: addressed the review's item 4. `normalizeRun` keeps in the audit's `TSL_AUDIT_SUMMARY` line only the `moduleNames` the scenario owns (`<A/B>.lean` exists in the workspace, via `ownFile`; e.g. `ScratchProofs`); repository modules (`TsLean*`, `TsLeanCorpus*`) are dropped, and `replayed`/`skipped` are zeroed with the other size counters. Re-recorded all scenarios (only the four that carry an audit changed: sorry-proof, skip-kernel, external-hypothesis, audit-source-token). Replay: `auditLibrary`'s `moduleSources` now scans only the scenario's own module sources (the repository's are no longer re-scanned on replay; the live repo-wide scans are steps 50-52/75/76 and the real audit); findings are unchanged. New unit test: an extra `TsLean.NewModule`/`TsLeanCorpus.New` normalises to the same text, a missing own module still differs, and without ownership the line is only counter-normalized.
+- Acceptance: `TSL_LAKE=/nonexistent pnpm vitest run packages/cli/test/lean-scenarios.test.ts` → 27 passed. `node scripts/lean-scenarios.mjs --check` → exit 0, 7 equal, 41 s (loaded machine). Tamper: `moduleNames` emptied in sorry-proof → FAILED naming call #2 (elaborate) result.lines[1]; toolchain bump → exit 1. `check-dod-table` ok, `pnpm typecheck:packages` clean. `pnpm check` → only the baseline failure (evaluate-decision.differential, 3 tests; 185/186 files, 4709/4712 tests); `scripts/check-steps/[4-9]*.mjs` individually → all exit 0 (81 included). Worktree clean.
+- Deviations: supersedes the earlier "a new module under TsLean needs a --write" statement: it no longer does.
+- Open / accepted residual: the `clampDepth` statement and `TSL_DECL` facts (deps, opaques) in the corpus-about scenarios track the emitter; they change only with mass emitter changes (T-P2-55), which already require a corpus regeneration, so a `--write` then is part of that regeneration. Minor: `declarations` is zeroed globally, so the scratch library's own declaration count is also hidden (not cheap to separate; findings and theorem lists stay exact).
+- Next: reviewer re-review; regenerate TRACKER at merge.
