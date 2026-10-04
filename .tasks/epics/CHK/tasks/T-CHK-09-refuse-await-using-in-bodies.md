@@ -3,7 +3,7 @@ id: T-CHK-09
 title: "Refuse `await using` inside a function body instead of lowering it as `const`"
 phase: CHK
 lane: front
-status: in-progress
+status: review
 owner: claude-impl-chk09
 claimed_at: 2026-10-04T06:34Z
 size: S
@@ -66,11 +66,11 @@ relates: [T-CHK-01, T-P2-56]
 - **New at the interface:** `await-using-refusal.test.ts`. **Kept unchanged:** `lower-stmt.test.ts`.
 
 ## Acceptance criteria
-- [ ] `pnpm vitest run packages/front/test/await-using-refusal.test.ts` → pass (red before the change).
-- [ ] `rg -n "awaitUsing" packages/front/src/lower/stmt.ts` → only the refusal.
-- [ ] `gen-tsir-goldens --check` and `gen-corpus-lean --check` identical; the census delta listed.
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0.
-- [ ] `pnpm check` exits 0 (on main only `evaluate-decision.differential.test.ts` fails, environment); `node .tasks/tracker.mjs` exits 0.
+- [x] `pnpm vitest run packages/front/test/await-using-refusal.test.ts` → pass (red before the change).
+- [x] `rg -n "awaitUsing" packages/front/src/lower/stmt.ts` → only the refusal.
+- [x] `gen-tsir-goldens --check` and `gen-corpus-lean --check` identical; the census delta listed.
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0.
+- [x] `pnpm check` exits 0 (on main only `evaluate-decision.differential.test.ts` fails, environment); `node .tasks/tracker.mjs` exits 0.
 
 ## Pitfalls
 - `await using` also appears in `for (await using x of …)` heads; check `lowerForOf` and any caller of `lowerDeclarationList` (done: `lowerForOf` and the `for` initialiser; `lowerForOf` does not decode `var` / `let` heads at all, filed as C09.8 / T-CHK-10).
@@ -80,3 +80,11 @@ relates: [T-CHK-01, T-P2-56]
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T06:58Z · claude-impl-chk09 · in-progress → review
+- Did: `lower/stmt.ts`: one helper `refuseDisposal` refuses `using` / `await using` in `lowerDeclarationList` (body and `for` initialiser) and in the `lowerForOf` head with the new **TSL-E245** (no existing code fits: E231 is `var`, E242 module level, E239-E244 taken); `isConst` no longer includes `awaitUsing`. Registered in `diagnostics.ts` and spec 008 (rev 1.27, "Disposal block"); CCR-EL-189 in `spec/README.md` (rev 1.190). New `await-using-refusal.test.ts` + fixture at `extractProgram` (5 refused bodies located one per line and removed; const/let/for-of-const unchanged, no E231). Task file fleshed out (touches, deliverables, acceptance).
+- Acceptance: `pnpm vitest run packages/front/test/await-using-refusal.test.ts` → 8 passed; on the pre-change tree 7 of 8 failed (red first). `rg -n awaitUsing packages/front/src/lower/stmt.ts` → only the refusal (line in refuseDisposal). `gen-tsir-goldens --check` → 48 byte-identical; `gen-corpus-lean --check` → 129 byte-identical. Census (`node scripts/tsl-census.mjs`) before vs after the change → `cmp` identical, delta none (no qadi declaration uses either form); the committed qadi.json was already stale against the current ../qadi, restored not committed. `check-registries`/`check-links`/`check-ccr` → OK. `node .tasks/tracker.mjs` → valid. `pnpm check` → exit 1, ONLY failure is the 3 baseline tests of tests/differential/evaluate-decision.differential.test.ts (4786 passed, 190/191 files; effect@4.0.0 in ../qadi), so later gates did not run inside it; every scripts/check-steps module numbered 49-82 was then run individually → all 19 ok.
+- Evidence: commit f9b54737 (implementation), logs in the implementer scratchpad (chk09-check.log, chk09-steps.log).
+- Deviations: (1) Spec 016 `VariableStatement` row NOT edited: T-BLT-08 also touches that file and the plan has no order between the tasks (V8); the row's text still holds, T-BLT-08 or the CHK exit may add the refusal. (2) `.tasks/TRACKER.md` regenerated on the branch so the validator passes (it also lists the filed T-CHK-10); the reviewer regenerates after rebasing. (3) New code instead of reusing an existing one, see Did.
+- Open: filed finding C09.8 and **T-CHK-10** (for-of head binding kinds: `for (var x of xs)` is refused only by accident with TSL-E213; a mutable `for (let x of xs)` head is extracted though the IR `forOf` binding has no mutability), depends on T-CHK-09; added to the CHK README, FINDINGS.md and T-CHK-EXIT depends_on.
+- Next: reviewer re-runs the acceptance commands, rebases, regenerates TRACKER; T-CHK-10 becomes eligible after merge.
