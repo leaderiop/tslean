@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.12 |
+> | Revision | 1.13 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.13 (2026-10-04): CCR-EL-190 — T-FLOW-03 (C01.1, C01.2; D-02 Decision 3, D-10 §6) adds §6.1, Flow positions: the normative table of where a value lands at a declared type (`declared`, `place`, `result`, `thrown`, `self`, `castTo`, `slot`, `element`, `parameter`), how each target is computed (context inheritance of a lambda's result and the thrown type, local and place typing including field and index places, optional record slots at their `Option` type, array and tuple elements, same-program and local-function-value parameters, library parameter types behind `LibraryFlowFacts`, opaque sites), the rule that every flow site converts to its target or is refused with a located diagnostic, the justification of every operand by reference to `FIELD_ROLES`, and the shared-node rule. It is implemented once by `programFlows` in `packages/tsir/src/flows.ts`; the exactness analysis, the translator and the SMT encoder read it instead of keeping their own lists of positions. No key, node or kind changes, so the `tsir/0.2` spelling is kept (§8). |
 > | Change History | 1.12 (2026-10-04): CCR-EL-185 — T-BUG-06 (C03.12) states the externals invariant in §2: `externals` lists exactly the external ids the module's kept declarations call (`extCall`), each with its origin and checker-resolved signature. The front-end derives the register from the `extCall`s the lowering emitted, not from "origin not registered"; before this, a call to a registered origin whose call shape the facade does not model (`s.slice(1)`, `xs.map(f, thisArg)`) lowered to an opaque `extCall` that the register omitted, so a report could leave out a real ASSUMED trust point. No key, node or kind changes, so the `tsir/0.2` spelling is kept (§8); a consumer that read the register as the set of unregistered callees now also sees the registered-but-unmodelled ones. |
 > | Change History | 1.11 (2026-09-30): CCR-EL-176 — T-P2-56 adds §2.1, module initialization: a constant is the value of its initializer only if no code the TSIR does not carry can write it. Unmodelled code (a top-level statement that is not a declaration, a namespace body, `export default <expr>`, a top-level `using`, a decorator, a refused initializer, a refused function or class) whose reach writes taints the state it reaches (`TSL-E244`, readers `TSL-E217`, compile-time key reads included); an ambient value has no value (`TSL-E243`). Found by the T-P2-50 review: `W.A = 5` through an alias left `aliasTopVal` extracted (Lean 1, Node 5). The T-P2-56 review narrowed "an object the code allocates" (an element of a container built from module state, `new Proxy`/`new Object`, a constructor that returns an object, `this` under such a base were trusted), counted a mutating member reached through a computed key, made every route to code built at run time reach everything (`Reflect.construct(Function, …)`, `globalThis.eval`, a function's `constructor`, a computed key of the global object), and scans every function of a module the census does not lower. |
 > | Change History | 1.10 (2026-09-30): CCR-EL-163 — T-P0-58 gives every binding of a declaration its own `LocalId` (§5.1) and moves the spelling to `tsir/0.2` (§8.1, §8.2): `l:<name>` for the first binding of a name, `l:<name>#2`, `l:<name>#3`… for later ones, in lowering order. Ids were one per NAME, and the lowering splices a bare block `{ … }` into the enclosing statement list, so a block's `const x` shadowing an outer `x` outlived the block: `const x = 5; { const x = a * 2; … } return x` returned the inner value (`bareConst(3)` was 6 in the emitted Lean, 5 in Node, silently; the `let` variant failed to elaborate). A `tsir/0.2` producer binds no id twice in a declaration (the front-end checks it on every extraction). The key set and node kinds are unchanged, but the spelling of a later binding's id is new, and a consumer that derived a name from the text after the last `#` (the translator did) would misread it, so it is a new spelling, not a format-neutral rule; `tsir/0.1` and `tsir/0` documents read losslessly under it: a repeated id there keeps its shadowing meaning.
@@ -335,6 +336,111 @@ refused. Numeric strict equality uses numeric `eq`/`ne` so JavaScript NaN
 semantics remain explicit. General `eq` is limited to non-numeric primitives.
 Array indexing produces an option unless a tuple index is a known in-range
 literal.
+
+### 6.1 Flow positions
+
+A **flow position** is a place where a value lands in a place of declared
+type: a `let` initializer, a `return`, a thrown value, a record field, an array
+item, an assignment target, a call argument. The static type of the value can
+differ from the declared type (a record with more fields than the declared
+one, a value where the slot is optional, a callback taking a narrower
+parameter), so what a consumer does at the position (convert the value, check
+that it may be widened, relate it to a signature) must be decided at every
+position and at no position twice.
+
+**Every flow site either converts to its target or is refused with a located
+diagnostic; an opaque site is related at lowering to the checker-resolved
+signature.** The shared home of the enumeration is `packages/tsir/src/flows.ts`:
+`programFlows`, `functionFlows` and `constantFlows` return, per declaration,
+every **flow site** `{ value, to, rule, path, span, checkOnly }`, every
+**opaque site** `{ value, callee, index, path }`, and `targetOf(value)`, the
+conversion target of a value node. The exactness analysis (EL-COMP-007), the
+translator (EL-COMP-008) and the SMT encoder read these sites; none keeps its
+own list of positions. This section changes no key, node or kind of TSIR, so
+the `tsir/0.2` spelling is kept (§8).
+
+**Which fields.** `FIELD_ROLES` in `packages/tsir/src/flows.ts` classifies
+every field of every statement, expression, place, object source, array item,
+object field and switch case as `data` (an id, a name, a flag, a type),
+`operand` (a child whose value is consumed and lands at no declared type: a
+condition, an operand of an operator, the receiver of a member call, a
+spread's source, a statement block), or `flow(rule)`. Every `operand` carries a
+one-line justification (`OPERAND_REASONS`). A field that holds a container
+(`object.fields`, `spreadUpdate.fields`, `spreadMerge.sources`, `array.items`,
+`switch.cases`) is an `operand`: the sites are the **element** records' own
+`value` fields (`ExprField.value` is the slot, `ArrayItem.value` the element),
+so a value is never counted twice. A new field is a compile error until it is
+classified, and a classified field that is not enumerated fails the per-field
+sweep of the test suite.
+
+**Rules.** The target of a site is computed from its parent and the
+enclosing context:
+
+| Rule | Site value | Target (`to`) |
+| --- | --- | --- |
+| `declared` | `let.init`, when not `null` | `let.type` |
+| | a constant's `value` (path `value`) | the constant's `type` |
+| `place` | `assign.value` | local place: the local's declared type<br>field place: the record slot of the base place's type<br>index place: the element of the base place's array type (a map: its value; a tuple: the element at a literal index) |
+| `result` | `return.value` | the enclosing result |
+| | a lambda's expression body | the enclosing result |
+| `thrown` | `throw.value` | the enclosing function's declared `throws`; no site when it is `null` |
+| `self` | `cond.then`, `cond.else`, `logic.r`, `assumeCast.arg` | the parent's own `type` |
+| | `logic.l` | the parent's own `type`; **no site when `op` is `and`** (`a && b` yields `a` only when it is falsy, a primitive) |
+| `castTo` | `assumeCast.arg`, when `to` differs from `type` (canonical key, `readonly` ignored) | `to`; the site is `checkOnly`: exactness checks it, no conversion happens there |
+| `slot` | `ExprField.value` of `object` | the slot of the record `{ k: "ref", decl }` |
+| | `ExprField.value` of `spreadUpdate`, and of the `props` of `spreadMerge` (at any depth of `when`) | the slot of the node's `type` |
+| | all of the above | an optional slot's target is `Option T` (`T` when the declared type is already an option), required and optional slots alike; a union's discriminant field is no slot (the variant constructor carries it) |
+| `element` | an `item` of an `array` | the element type (a tuple: the element at the item's position) |
+| | a `spread` item of an `array` | the array type |
+| `parameter` | `call.args`, callee `v:` | the declared parameter of the program's function (or of a function-valued constant) |
+| | `call.args`, callee `l:` | `params[i]` of the local's `fn` type |
+| | `libCall.args`, `extCall.args` | `LibraryFlowFacts.parameterTypes(call)[i]`; an argument the facts do not type is an **opaque site** |
+
+An argument past the end of a signature (an omitted optional parameter) has no
+site. A `spreadMerge` `spread` value, `when` test and the receiver of a call are
+operands: only the `props` fields of the node are slots.
+
+**Context.** The walk threads a *result* and a *thrown* type. A function sets
+them to its `result` and `throws`. A lambda whose `type` is a `fn` type sets the
+result to that type's `result`; a lambda whose type is not a `fn` type keeps
+the enclosing result. The thrown type is always the enclosing function's. A
+module constant has neither.
+
+**Locals.** The types of locals come from `let.type`, function parameters,
+lambda parameters, a `forOf` binding (the element of the iterable's type: an
+array or tuple element, a set element, a map entry tuple, `str` for a string)
+and a `try` catch binding (the function's thrown type, else `opaque`). All
+locals of a declaration are collected before any site is computed, because a
+`let` may follow a use in a loop. A local, a callee or a record slot that
+cannot be found is an internal error, never "no site".
+
+**Types.** Alias chains are resolved through `packages/tsir/src/decls.ts`
+(§3) whenever a rule needs a record or array shape; the `to` of a site keeps the
+declared spelling (the unresolved `ref`), so a conversion names the declared
+type.
+
+**Library calls.** `LibraryFlowFacts.parameterTypes(call)` supplies, per
+argument, the type the model calls it at (a callback argument: its `fn` calling
+type), instantiated with the call's receiver, argument and result types. An
+argument without a type, and every argument when the call is opaque, is an
+opaque site. `NO_LIBRARY_FACTS` makes every library and external call opaque;
+an external's Lean signature follows the call site, so an `extCall` argument is
+never converted.
+
+**Order and paths.** `sites` are in walk order (a field's site precedes the
+sites inside its value; fields in `FIELD_ROLES` order). A site's `path` names
+its position: `body[i]` for a statement of the function body; `.then[i]`,
+`.else[i]`, `.body[i]`, `.default[i]`, `.cases[i].body[j]` for nested blocks;
+the field name (`.init`, `.value`, `.l`, `.r`) for an expression field;
+`.args[i]`, `.parts[i]` for expression lists; `.fields.<name>` for an object
+field; `.items[i]` for an array item; `.sources[i]` for an object source; and
+`value` for the root of a constant. Diagnostics name the path.
+
+**One node, one target.** TSIR produced by the front-end is a tree, but
+in-process TSIR may share subtrees. A node object reached at two positions
+with different targets is an internal error (`TSIR node reached at two flow
+positions`); a node at one position with two rules (`self` and `castTo` of an
+`assumeCast`) is not.
 
 ## 7. Effects, assumptions, diagnostics, and models
 

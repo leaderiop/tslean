@@ -1,9 +1,9 @@
 // flows.ts first: it must not read walk.ts at module top level (ESM import cycles).
 import { describe, expect, it } from "vitest"
-import { FIELD_ROLES, FLOW_RULES, flowRules, OPERAND_REASONS, type FieldRole, type FlowRule } from "../src/flows.ts"
+import { FIELD_ROLES, FLOW_RULES, flowRules, NO_LIBRARY_FACTS, OPERAND_REASONS, programFlows, type FieldRole, type FlowRule } from "../src/flows.ts"
 import type { TsirExpr, TsirStmt } from "../src/index.ts"
 import { walkExpr, walkStmts } from "../src/walk.ts"
-import { blockHosts, fieldPositions, FIELD_BUILDERS, meta, roleFieldPaths } from "./support/positions.ts"
+import { blockHosts, fieldPositions, FIELD_BUILDERS, meta, roleFieldPaths, syntheticProgram } from "./support/positions.ts"
 
 /** T-FLOW-02: the role table is total, justified and reachable. (Totality over
  * the node types themselves is the compiler's job: `FIELD_ROLES` is
@@ -66,13 +66,24 @@ describe("FIELD_ROLES (T-FLOW-02)", () => {
     expect(FLOW_RULES).toHaveLength(9)
   })
 
-  it("(e) logic.l is a `self` flow; the decline for op = and is T-FLOW-03", () => {
+  it("(e) logic.l and logic.r are `self` flows", () => {
     expect(FIELD_ROLES.expr.logic.l).toEqual({ flow: "self" })
     expect(FIELD_ROLES.expr.logic.r).toEqual({ flow: "self" })
   })
   // The decline of `logic.l` when op = "and" (`a && b` yields `a` only when it
-  // is falsy, a primitive) is behaviour of the site enumeration.
-  it.todo("T-FLOW-03: logic.l declines when op = and")
+  // is falsy, a primitive) is behaviour of the site enumeration (T-FLOW-03).
+  it("(e') the enumeration declines logic.l when op = and, and only then", () => {
+    const sitesOf = (op: "and" | "or" | "nullish") => {
+      const l: TsirExpr = { ...probe }
+      const r: TsirExpr = { ...probe }
+      const program = syntheticProgram([{ name: "f", body: [{ k: "expr", expr: { k: "logic", op, l, r, ...meta } }] }])
+      const flows = programFlows(program, NO_LIBRARY_FACTS).get("v:input.ts#f")
+      return { l: flows?.sites.filter((s) => s.value === l).length, r: flows?.sites.filter((s) => s.value === r).length }
+    }
+    expect(sitesOf("and")).toEqual({ l: 0, r: 1 })
+    expect(sitesOf("or")).toEqual({ l: 1, r: 1 })
+    expect(sitesOf("nullish")).toEqual({ l: 1, r: 1 })
+  })
 
   it("containers are operands: only element records carry the container's flow roles", () => {
     expect(FIELD_ROLES.expr.object.fields).toBe("operand")

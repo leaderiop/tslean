@@ -3,7 +3,7 @@ id: T-FLOW-03
 title: "programFlows: the one enumeration of flow sites and their targets, specified in spec 005"
 phase: FLOW
 lane: front
-status: claimed
+status: in-progress
 owner: claude-impl-flow03
 claimed_at: 2026-10-04T06:51Z
 size: M
@@ -14,6 +14,8 @@ touches:
   - "packages/tsir/src/flows.ts"
   - "packages/tsir/test/flows.test.ts"
   - "spec/components/005-tsir-v0.md"
+  - "spec/README.md"
+  - "packages/tsir/test/flows-roles.test.ts"
 kpis: []
 adrs: []
 evidence: []

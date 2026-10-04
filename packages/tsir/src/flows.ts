@@ -1,4 +1,6 @@
-import type { ArrayItem, ExprField, ObjectSource, Place, SwitchCase, TsirExpr, TsirStmt } from "./schema.ts"
+import { fieldValueType, programTypeTable, recordsOf } from "./decls.ts"
+import type { TypeTable } from "./decls.ts"
+import type { ArrayItem, ExprField, ExternalId, LibModelId, ObjectSource, Place, SourceSpan, SwitchCase, TsirConst, TsirExpr, TsirFunction, TsirProgram, TsirStmt, TsirType } from "./schema.ts"
 
 /** Field roles of TSIR (T-FLOW-02, D-02 Decision 2): the one place that says,
  * for EVERY field of EVERY node kind, whether the field is
@@ -18,8 +20,12 @@ import type { ArrayItem, ExprField, ObjectSource, Place, SwitchCase, TsirExpr, T
  * per-element role lives on the element record's own table (`exprField`,
  * `source`, `item`, `switchCase`), so a site is never counted twice.
  *
- * This module imports types only: it cannot take part in an import cycle with
- * `walk.ts`, which reads `FIELD_ROLES` inside its functions. */
+ * This module imports `decls.ts` (which imports types only) and never `walk.ts`:
+ * it cannot take part in an import cycle with `walk.ts`, which reads
+ * `FIELD_ROLES` inside its functions.
+ *
+ * Below the tables: the flow enumeration itself (T-FLOW-03, D-02 Decision 3),
+ * `programFlows` / `functionFlows` / `constantFlows`. */
 
 export type FlowRule =
   | "declared" // let.init → let.type; a module constant's value → its declared type (constantFlows root, T-FLOW-03)
@@ -182,4 +188,433 @@ export function childFields(table: RoleTable, kind?: string): ReadonlyArray<read
   const entry = (kind === undefined ? FIELD_ROLES[table] : (FIELD_ROLES[table] as Readonly<Record<string, unknown>>)[kind]) as Readonly<Record<string, FieldRole>> | undefined
   if (entry === undefined) return []
   return Object.entries(entry).filter(([, role]) => role !== "data")
+}
+
+// ---------------------------------------------------------------------------
+// The enumeration (T-FLOW-03, D-02 Decisions 3 and 4)
+// ---------------------------------------------------------------------------
+
+export interface FlowSite {
+  /** The expression whose value flows. */
+  readonly value: TsirExpr
+  /** The declared type it lands in (a `fn` type for a callback: its calling type). Keeps the declared spelling. */
+  readonly to: TsirType
+  readonly rule: FlowRule
+  /** Stable position: "body[2].then[0].value.args[1]", "value" for a constant's root. */
+  readonly path: string
+  /** The value's span. */
+  readonly span: SourceSpan
+  /** True only for `castTo`: exactness checks it, no conversion happens there. */
+  readonly checkOnly: boolean
+}
+
+/** An argument of a callee TSIR cannot see into: related at lowering (front `lowerOpaqueCall`, T-FLOW-08). */
+export interface OpaqueSite {
+  readonly value: TsirExpr
+  readonly callee: LibModelId | ExternalId
+  readonly index: number
+  readonly path: string
+}
+
+export interface DeclFlows {
+  /** Pre-order walk order (a field's site precedes the sites inside its value), fields in `FIELD_ROLES` order. */
+  readonly sites: readonly FlowSite[]
+  readonly opaque: readonly OpaqueSite[]
+  /** The conversion target of a value node: the target of its non-`checkOnly` site; undefined when the node is at
+   *  no site. (A node object at two DIFFERENT positions with different targets is an internal error, thrown when
+   *  the declaration's flows are built.) */
+  targetOf(value: TsirExpr): TsirType | undefined
+}
+
+export interface LibraryFlowFacts {
+  /** Per argument: the type the model calls it at (a callback: its `fn` calling type), `undefined` for an argument
+   *  the model does not type; `undefined` overall for an opaque callee. Instantiated with this call's receiver,
+   *  argument and result types. */
+  parameterTypes(call: Extract<TsirExpr, { k: "libCall" | "extCall" }>): readonly (TsirType | undefined)[] | undefined
+}
+
+/** Every library call opaque (the translator's behaviour today). */
+export const NO_LIBRARY_FACTS: LibraryFlowFacts = { parameterTypes: () => undefined }
+
+export interface ProgramFlowContext {
+  readonly types: TypeTable
+  /** Same-program function (or function-valued constant) parameter types by `v:` id. */
+  signature(callee: string): readonly TsirType[] | undefined
+  /** The discriminant field of the union a variant record belongs to. It is no record slot: the variant
+   *  constructor carries it, so an `object` of that record lands nothing at it. Omitted: no variant records. */
+  variantTag?(record: string): string | undefined
+}
+
+const internal = (message: string): never => {
+  throw new Error(`ts-lean internal error: ${message}`)
+}
+
+/** A local whose type TSIR cannot know (a for-of binding over a library iterable, a catch binding without a thrown type). */
+const UNKNOWN_LOCAL: TsirType = { k: "opaque", origin: { k: "lib", name: "unknown" } }
+
+/** Canonical key of a type; `readonly` ignored when asked (the `castTo` comparison). */
+function typeKey(type: unknown, ignoreReadonly: boolean): string {
+  const strip = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(strip)
+    if (value !== null && typeof value === "object") {
+      const object = value as Readonly<Record<string, unknown>>
+      return Object.fromEntries(
+        Object.keys(object)
+          .sort()
+          .filter((key) => !(ignoreReadonly && key === "readonly"))
+          .map((key) => [key, strip(object[key])]),
+      )
+    }
+    return value
+  }
+  return JSON.stringify(strip(type))
+}
+
+type Entry = Readonly<Record<string, unknown>>
+type Shape = "expr" | "exprs" | "block" | "place" | "cases" | "exprFields" | "sources" | "items"
+
+const STMT_BLOCK_FIELDS: ReadonlySet<string> = new Set(["then", "else", "default", "body", "init", "update", "handler", "finalizer"])
+const STMT_EXPR_FIELDS: ReadonlySet<string> = new Set(["init", "cond", "value", "expr", "scrutinee", "iterable"])
+const EXPR_EXPR_FIELDS: ReadonlySet<string> = new Set(["obj", "arr", "index", "args", "receiver", "parts", "l", "r", "arg", "test", "then", "else", "base"])
+
+/** What a child field holds. A field this function does not know THROWS (never defaults to "expr"): a new
+ * container field must be placed here, and the per-field sweep in `flows.test.ts` fails until it is. */
+function shapeOf(table: RoleTable, field: string, value: unknown): Shape {
+  const unknown = (): never => internal(`flow enumeration does not know the container shape of ${table}.${field}`)
+  const array = Array.isArray(value)
+  switch (table) {
+    case "stmt":
+      if (field === "target") return "place"
+      if (field === "cases") return "cases"
+      return array ? (STMT_BLOCK_FIELDS.has(field) ? "block" : unknown()) : STMT_EXPR_FIELDS.has(field) ? "expr" : unknown()
+    case "expr":
+      if (field === "fields") return "exprFields"
+      if (field === "sources") return "sources"
+      if (field === "items") return "items"
+      if (field === "body") return array ? "block" : "expr"
+      return EXPR_EXPR_FIELDS.has(field) ? (array ? "exprs" : "expr") : unknown()
+    case "place":
+      return field === "base" ? "place" : field === "index" ? "expr" : unknown()
+    case "source":
+      if (field === "fields") return "exprFields"
+      if (field === "then" || field === "else") return "sources"
+      return field === "value" || field === "test" ? "expr" : unknown()
+    case "item":
+    case "exprField":
+      return field === "value" ? "expr" : unknown()
+    case "switchCase":
+      return field === "body" ? "block" : unknown()
+    default:
+      return internal(`unknown role table ${String(table)}`)
+  }
+}
+
+interface Context {
+  readonly result: TsirType | undefined
+  readonly thrown: TsirType | undefined
+}
+
+/** What the enclosing container tells its element records. */
+interface Owner {
+  /** The record type a field value lands in (`slot`). */
+  readonly slot?: TsirType | undefined
+  /** The field's name (`slot`). */
+  readonly name?: string
+  /** The array literal's type and the item's position (`element`). */
+  readonly array?: TsirType
+  readonly index?: number
+}
+
+type Pending =
+  | { readonly k: "site"; readonly to: TsirType; readonly rule: FlowRule; readonly checkOnly: boolean }
+  | { readonly k: "opaque"; readonly callee: LibModelId | ExternalId; readonly index: number }
+
+class Enumeration {
+  readonly sites: FlowSite[] = []
+  readonly opaque: OpaqueSite[] = []
+  private readonly locals = new Map<string, TsirType>()
+  private readonly targets = new Map<TsirExpr, { readonly path: string; readonly key: string; readonly to: TsirType }>()
+  private emitting = false
+
+  private readonly context: ProgramFlowContext
+  private readonly library: LibraryFlowFacts
+
+  constructor(context: ProgramFlowContext, library: LibraryFlowFacts) {
+    this.context = context
+    this.library = library
+  }
+
+  /** Two passes of the SAME role-driven traversal: the first only collects local types (a `let` may follow a use
+   * in a loop), the second computes the sites. */
+  run(traverse: () => void, params: readonly { readonly id: string; readonly type: TsirType }[]): void {
+    for (const param of params) this.locals.set(param.id, param.type)
+    this.emitting = false
+    traverse()
+    this.emitting = true
+    traverse()
+  }
+
+  targetOf(value: TsirExpr): TsirType | undefined {
+    return this.targets.get(value)?.to
+  }
+
+  // --- traversal -----------------------------------------------------------
+
+  block(stmts: readonly TsirStmt[], path: string, ctx: Context): void {
+    stmts.forEach((s, i) => this.node("stmt", s as unknown as Entry, s.k, `${path}[${i}]`, ctx))
+  }
+
+  /** A value at a position: push its sites (second pass), then descend into it. */
+  value(e: TsirExpr, path: string, ctx: Context, pending: readonly Pending[] = []): void {
+    if (this.emitting) {
+      for (const p of pending) {
+        if (p.k === "opaque") this.opaque.push({ value: e, callee: p.callee, index: p.index, path })
+        else this.addSite({ value: e, to: p.to, rule: p.rule, path, span: e.span, checkOnly: p.checkOnly })
+      }
+    }
+    this.node("expr", e as unknown as Entry, e.k, path, ctx)
+  }
+
+  private addSite(site: FlowSite): void {
+    this.sites.push(site)
+    if (site.checkOnly) return
+    const key = typeKey(site.to, false)
+    const seen = this.targets.get(site.value)
+    if (seen === undefined) this.targets.set(site.value, { path: site.path, key, to: site.to })
+    else if (seen.path !== site.path && seen.key !== key) internal(`TSIR node reached at two flow positions (${seen.path}, ${site.path})`)
+  }
+
+  private node(table: RoleTable, entry: Entry, kind: string | undefined, path: string, parent: Context, owner: Owner = {}): void {
+    let ctx = parent
+    if (table === "expr" && kind === "lambda") {
+      const type = entry.type as TsirType
+      ctx = { result: type.k === "fn" ? type.result : parent.result, thrown: parent.thrown }
+      for (const param of entry.params as readonly { readonly id: string; readonly type: TsirType }[]) this.locals.set(param.id, param.type)
+    }
+    if (table === "stmt") this.declareLocals(entry, kind, parent)
+    // Called once per call node: `undefined` is an opaque callee.
+    const facts = this.emitting && table === "expr" && (kind === "libCall" || kind === "extCall") ? this.library.parameterTypes(entry as unknown as Extract<TsirExpr, { k: "libCall" | "extCall" }>) : undefined
+    // `exprField` and `item` records ARE the value's position: their path is the value's path.
+    const leaf = table === "exprField" || table === "item"
+    for (const [field, role] of childFields(table, kind)) {
+      const value = entry[field]
+      if (value === null || value === undefined) continue
+      const at = leaf ? path : `${path}.${field}`
+      const rules = flowRules(role)
+      const pend = (index: number | undefined): readonly Pending[] =>
+        this.emitting ? rules.flatMap((rule) => this.pending(rule, table, kind, field, entry, ctx, owner, index, facts)) : []
+      switch (shapeOf(table, field, value)) {
+        case "expr":
+          this.value(value as TsirExpr, at, ctx, pend(undefined))
+          break
+        case "exprs":
+          ;(value as readonly TsirExpr[]).forEach((e, i) => this.value(e, `${at}[${i}]`, ctx, pend(i)))
+          break
+        case "block":
+          this.block(value as readonly TsirStmt[], at, ctx)
+          break
+        case "place":
+          this.node("place", value as Entry, (value as Place).k, at, ctx)
+          break
+        case "cases":
+          ;(value as readonly SwitchCase[]).forEach((c, i) => this.node("switchCase", c as unknown as Entry, undefined, `${at}[${i}]`, ctx))
+          break
+        case "exprFields": {
+          const slot = table === "expr" ? (kind === "object" ? ({ k: "ref", decl: entry.decl } as TsirType) : (entry.type as TsirType)) : owner.slot
+          for (const f of value as readonly ExprField[]) this.node("exprField", f as unknown as Entry, undefined, `${at}.${f.name}`, ctx, { slot, name: f.name })
+          break
+        }
+        case "sources": {
+          const slot = table === "expr" ? (entry.type as TsirType) : owner.slot
+          ;(value as readonly ObjectSource[]).forEach((src, i) => this.node("source", src as unknown as Entry, src.k, `${at}[${i}]`, ctx, { slot }))
+          break
+        }
+        case "items":
+          ;(value as readonly ArrayItem[]).forEach((item, i) => this.node("item", item as unknown as Entry, item.k, `${at}[${i}]`, ctx, { array: entry.type as TsirType, index: i }))
+          break
+      }
+    }
+  }
+
+  private declareLocals(entry: Entry, kind: string | undefined, ctx: Context): void {
+    if (kind === "let") this.locals.set(entry.id as string, entry.type as TsirType)
+    else if (kind === "forOf") this.locals.set(entry.binding as string, this.elementOfIterable((entry.iterable as TsirExpr).type))
+    else if (kind === "try" && entry.catchBinding !== null) this.locals.set(entry.catchBinding as string, ctx.thrown ?? UNKNOWN_LOCAL)
+  }
+
+  // --- targets ---------------------------------------------------------------
+
+  private pending(
+    rule: FlowRule,
+    table: RoleTable,
+    kind: string | undefined,
+    field: string,
+    entry: Entry,
+    ctx: Context,
+    owner: Owner,
+    index: number | undefined,
+    facts: readonly (TsirType | undefined)[] | undefined,
+  ): readonly Pending[] {
+    const site = (to: TsirType | undefined, checkOnly = false): readonly Pending[] => (to === undefined ? [] : [{ k: "site", to, rule, checkOnly }])
+    switch (rule) {
+      case "declared":
+        return site(entry.type as TsirType)
+      case "place":
+        return site(this.placeType(entry.target as Place))
+      case "result":
+        return site(ctx.result)
+      case "thrown":
+        return site(ctx.thrown)
+      case "self":
+        // `a && b` yields `a` only when it is falsy, a primitive: the left operand of `and` is no flow.
+        if (table === "expr" && kind === "logic" && field === "l" && entry.op === "and") return []
+        return site(entry.type as TsirType)
+      case "castTo": {
+        const to = entry.to as TsirType
+        return typeKey(to, true) === typeKey(entry.type, true) ? [] : site(to, true)
+      }
+      case "slot":
+        return site(this.slotOf(owner.slot as TsirType, owner.name as string))
+      case "element":
+        return site(kind === "spread" ? this.arrayTarget(owner.array as TsirType) : this.elementAt(owner.array as TsirType, owner.index as number))
+      case "parameter":
+        return this.parameter(kind, entry, index as number, facts)
+    }
+  }
+
+  private parameter(kind: string | undefined, entry: Entry, index: number, facts: readonly (TsirType | undefined)[] | undefined): readonly Pending[] {
+    if (kind === "libCall" || kind === "extCall") {
+      const to = facts?.[index]
+      if (to !== undefined) return [{ k: "site", to, rule: "parameter", checkOnly: false }]
+      return [{ k: "opaque", callee: (kind === "libCall" ? entry.model : entry.ext) as LibModelId | ExternalId, index }]
+    }
+    const callee = entry.callee as string
+    let params: readonly TsirType[] | undefined
+    if (callee.startsWith("l:")) {
+      const local = this.locals.get(callee)
+      if (local === undefined) return internal(`call of unknown local ${callee}`)
+      const resolved = this.context.types.resolve(local)
+      if (resolved.k !== "type" || resolved.ty.k !== "fn") return internal(`call of local ${callee}, which is not a function value`)
+      params = resolved.ty.params
+    } else {
+      params = this.context.signature(callee)
+      if (params === undefined) return internal(`call of unknown function ${callee}`)
+    }
+    const to = params[index]
+    return to === undefined ? [] : [{ k: "site", to, rule: "parameter", checkOnly: false }]
+  }
+
+  /** The type behind `type`, aliases resolved; a `ref` to a declaration stays a `ref`. */
+  private shape(type: TsirType): TsirType {
+    const resolved = this.context.types.resolve(type)
+    return resolved.k === "unresolved" ? type : resolved.ty
+  }
+
+  /** The declared type of a record slot; undefined for a union's discriminant (carried by the variant constructor). */
+  private slotOf(record: TsirType, name: string): TsirType | undefined {
+    const decl = this.shape(record)
+    const named = decl.k === "ref" ? this.context.types.decl(decl.decl) : undefined
+    if (named?.k === "union" && named.tagField === name) return undefined
+    if (named?.k === "record" && this.context.variantTag?.(named.id) === name) return undefined
+    const fields = recordsOf(record, { resolve: (id) => this.context.types.decl(id) }).flatMap((decl) => decl.fields.filter((f) => f.name === name))
+    const first = fields[0]
+    if (first === undefined) return internal(`record slot ${name} not found in ${JSON.stringify(record)}`)
+    const to = fieldValueType(first)
+    if (fields.some((f) => typeKey(fieldValueType(f), false) !== typeKey(to, false))) {
+      return internal(`record slot ${name} has different types in the variants of ${JSON.stringify(record)}`)
+    }
+    return to
+  }
+
+  private elementAt(array: TsirType, index: number): TsirType {
+    const shape = this.shape(array)
+    if (shape.k === "array") return shape.elem
+    if (shape.k === "tuple") return shape.elems[index] ?? internal(`tuple element ${index} out of range in ${JSON.stringify(array)}`)
+    return internal(`array literal of non-array type ${JSON.stringify(array)}`)
+  }
+
+  private arrayTarget(array: TsirType): TsirType {
+    const shape = this.shape(array)
+    if (shape.k !== "array" && shape.k !== "tuple") return internal(`array literal of non-array type ${JSON.stringify(array)}`)
+    return array
+  }
+
+  private elementOfIterable(iterable: TsirType): TsirType {
+    const shape = this.shape(iterable)
+    switch (shape.k) {
+      case "array":
+      case "set":
+        return shape.elem
+      case "tuple": {
+        const first = shape.elems[0]
+        return first !== undefined && shape.elems.every((e) => typeKey(e, false) === typeKey(first, false)) ? first : UNKNOWN_LOCAL
+      }
+      case "map":
+        return { k: "tuple", elems: [shape.key, shape.value], readonly: false }
+      case "str":
+        return { k: "str" }
+      default:
+        return UNKNOWN_LOCAL
+    }
+  }
+
+  private placeType(place: Place): TsirType {
+    switch (place.k) {
+      case "local":
+        return this.locals.get(place.local) ?? internal(`assignment to unknown local ${place.local}`)
+      case "field":
+        return this.slotOf(this.placeType(place.base), place.name) ?? internal(`assignment to the discriminant ${place.name}`)
+      case "index": {
+        const base = this.shape(this.placeType(place.base))
+        if (base.k === "array") return base.elem
+        if (base.k === "map") return base.value
+        if (base.k === "tuple") {
+          const at = place.index.k === "lit" && typeof place.index.value === "number" ? base.elems[place.index.value] : undefined
+          if (at !== undefined) return at
+          const first = base.elems[0]
+          if (first !== undefined && base.elems.every((e) => typeKey(e, false) === typeKey(first, false))) return first
+        }
+        return internal(`index place into ${JSON.stringify(base)}`)
+      }
+    }
+  }
+}
+
+function build(context: ProgramFlowContext, library: LibraryFlowFacts, params: readonly { readonly id: string; readonly type: TsirType }[], ctx: Context, traverse: (e: Enumeration) => void): DeclFlows {
+  const e = new Enumeration(context, library)
+  e.run(() => traverse(e), params)
+  return { sites: e.sites, opaque: e.opaque, targetOf: (value) => e.targetOf(value) }
+}
+
+export function functionFlows(fn: TsirFunction, context: ProgramFlowContext, library: LibraryFlowFacts): DeclFlows {
+  const ctx: Context = { result: fn.result, thrown: fn.throws ?? undefined }
+  return build(context, library, fn.params, ctx, (e) => e.block(fn.body, "body", ctx))
+}
+
+export function constantFlows(constant: TsirConst, context: ProgramFlowContext, library: LibraryFlowFacts): DeclFlows {
+  const ctx: Context = { result: undefined, thrown: undefined }
+  return build(context, library, [], ctx, (e) => e.value(constant.value, "value", ctx, [{ k: "site", to: constant.type, rule: "declared", checkOnly: false }]))
+}
+
+export function programFlows(program: TsirProgram, library: LibraryFlowFacts): ReadonlyMap<string, DeclFlows> {
+  const types = programTypeTable(program.modules)
+  const signatures = new Map<string, readonly TsirType[]>()
+  for (const module of program.modules) {
+    for (const fn of module.functions) signatures.set(fn.id, fn.params.map((p) => p.type))
+    for (const constant of module.constants) {
+      const resolved = types.resolve(constant.type)
+      if (resolved.k === "type" && resolved.ty.k === "fn") signatures.set(constant.id, resolved.ty.params)
+    }
+  }
+  const tags = new Map<string, string>()
+  for (const module of program.modules) {
+    for (const decl of module.types) if (decl.k === "union") for (const variant of decl.variants) tags.set(variant.record, decl.tagField)
+  }
+  const context: ProgramFlowContext = { types, signature: (callee) => signatures.get(callee), variantTag: (record) => tags.get(record) }
+  const out = new Map<string, DeclFlows>()
+  for (const module of program.modules) {
+    for (const fn of module.functions) out.set(fn.id, functionFlows(fn, context, library))
+    for (const constant of module.constants) out.set(constant.id, constantFlows(constant, context, library))
+  }
+  return out
 }
