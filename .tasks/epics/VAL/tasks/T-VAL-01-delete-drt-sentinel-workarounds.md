@@ -3,9 +3,9 @@ id: T-VAL-01
 title: "Delete the DRT sentinel workarounds now that the wire is canonical"
 phase: VAL
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-val01
+claimed_at: 2026-10-04T01:09:11Z
 size: S
 priority: critical-path
 depends_on: [T-BUG-03, T-P4-07]
