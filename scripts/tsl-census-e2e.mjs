@@ -46,11 +46,12 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath, pathToFileURL } from "node:url"
+import { resolveLake } from "../packages/cli/src/lean/index.ts"
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(SCRIPT_DIR, "..")
 const CLI = path.join(REPO_ROOT, "packages/cli/src/main.ts")
-const LAKE = path.join(process.env.HOME ?? "", ".elan/bin/lake")
+const lakeBin = resolveLake().path
 export const E2E_CENSUS_VERSION = "tsl-census-e2e/0"
 
 const byString = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
@@ -383,7 +384,7 @@ export async function measureE2e({ tsconfig, cacheDir, namespace, header, runCli
   const leanModules = [null, null, ...manifest.modules].map((m, i) => {
     const lean = m === null ? `${namespace}.${i === 0 ? "External" : "Shapes"}` : `${namespace}.${leanModuleSuffix(m)}`
     const file = path.join(workspace, `${lean.split(".").join("/")}.lean`)
-    const built = run(LAKE, ["build", "--no-build", lean], workspace).status === 0
+    const built = run(lakeBin, ["build", "--no-build", lean], workspace).status === 0
     return { module: m, lean, built, imports: fs.existsSync(file) ? leanImports(file, namespace) : [] }
   })
   const { census, problems } = e2eCensus({ outcomes, report, tsirModules, leanModules, header })

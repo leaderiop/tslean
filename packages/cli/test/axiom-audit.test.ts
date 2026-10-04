@@ -2,6 +2,7 @@ import { execFile, execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
+import { resolveLake } from "../src/lean/index.ts"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 /* T-P2-45: the Lean merge gate `scripts/check-lean-axioms.mjs` against every
@@ -16,7 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 const REPO = resolve(import.meta.dirname, "../../..")
 const SCRIPT = join(REPO, "scripts/check-lean-axioms.mjs")
 const ENV = (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>>; readonly execPath: string } }).process
-const LAKE = join(ENV.env.HOME ?? "", ".elan/bin/lake")
+const LAKE = resolveLake().path
 
 const LIBS: Readonly<Record<string, string>> = {
   Clean: [

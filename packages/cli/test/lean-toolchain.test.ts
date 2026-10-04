@@ -1,0 +1,356 @@
+import { execFileSync } from "node:child_process"
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { afterAll, describe, expect, it } from "vitest"
+import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersion, parseLeanDiagnostics, processToolchain, resolveLake, toolchainHint, toolchainVersion } from "../src/lean/index.ts"
+import type { LeanToolchain } from "../src/lean/index.ts"
+
+/* T-PIPE-01: the Lean toolchain module at its interface. No Lean is needed:
+ * the fake `lake` executables are temp shell scripts. */
+
+const REPO = resolve(import.meta.dirname, "../../..")
+const CLI = join(REPO, "packages/cli/src/main.ts")
+const SEAM = join(REPO, "scripts/check-lean-seam.mjs")
+const PROC = (globalThis as unknown as { readonly process: { readonly execPath: string } }).process
+const ELAN = [".elan", "bin"]
+
+const existsSync = (path: string): boolean => {
+  try {
+    lstatSync(path)
+    return true
+  } catch {
+    return false
+  }
+}
+
+const scratch: string[] = []
+const temp = (): string => {
+  const dir = mkdtempSync(join(tmpdir(), "tsl-lean-test-"))
+  scratch.push(dir)
+  return dir
+}
+afterAll(() => {
+  for (const d of scratch) rmSync(d, { recursive: true, force: true })
+})
+const exe = (path: string, body: string): string => {
+  mkdirSync(join(path, ".."), { recursive: true })
+  writeFileSync(path, `#!/bin/sh\n${body}\n`)
+  execFileSync("chmod", ["755", path])
+  return path
+}
+
+describe("resolveLake", () => {
+  it("TSL_LAKE wins when it exists", () => {
+    const dir = temp()
+    const lake = exe(join(dir, "mylake"), "exit 0")
+    const home = temp()
+    exe(join(home, ...ELAN, "lake"), "exit 0")
+    expect(resolveLake({ TSL_LAKE: lake, HOME: home })).toEqual({ path: lake, source: "TSL_LAKE" })
+  })
+  it("TSL_LAKE set but missing throws and never falls through", () => {
+    const home = temp()
+    exe(join(home, ...ELAN, "lake"), "exit 0")
+    let thrown: unknown
+    try {
+      resolveLake({ TSL_LAKE: "/nonexistent/lake", HOME: home })
+    } catch (e) {
+      thrown = e
+    }
+    expect(thrown).toBeInstanceOf(LeanToolchainMissing)
+    expect((thrown as LeanToolchainMissing).tried).toHaveLength(1)
+    expect((thrown as LeanToolchainMissing).message).toContain("/nonexistent/lake")
+  })
+  it("ELAN_HOME, then HOME, then PATH", () => {
+    const elan = temp()
+    const lakeElan = exe(join(elan, "bin", "lake"), "exit 0")
+    const home = temp()
+    const lakeHome = exe(join(home, ...ELAN, "lake"), "exit 0")
+    const bin = temp()
+    const lakePath = exe(join(bin, "lake"), "exit 0")
+    expect(resolveLake({ ELAN_HOME: elan, HOME: home, PATH: bin })).toEqual({ path: lakeElan, source: "ELAN_HOME" })
+    expect(resolveLake({ ELAN_HOME: join(elan, "nope"), HOME: home, PATH: bin })).toEqual({ path: lakeHome, source: "HOME" })
+    expect(resolveLake({ HOME: temp(), PATH: bin })).toEqual({ path: lakePath, source: "PATH" })
+  })
+  it("PATH with two entries: the first directory holding an executable lake", () => {
+    const empty = temp()
+    const bin = temp()
+    const lake = exe(join(bin, "lake"), "exit 0")
+    expect(resolveLake({ PATH: `${empty}:${bin}` })).toEqual({ path: lake, source: "PATH" })
+  })
+  it("a directory or a non-executable file named lake is not a lake", () => {
+    const bin = temp()
+    mkdirSync(join(bin, "lake"))
+    expect(() => resolveLake({ PATH: bin })).toThrow(LeanToolchainMissing)
+    const plain = temp()
+    writeFileSync(join(plain, "lake"), "x")
+    expect(() => resolveLake({ PATH: plain })).toThrow(LeanToolchainMissing)
+  })
+  it("nothing at all: every place tried, in order, and the hint", () => {
+    let thrown: LeanToolchainMissing | undefined
+    try {
+      resolveLake({})
+    } catch (e) {
+      thrown = e as LeanToolchainMissing
+    }
+    expect(thrown).toBeInstanceOf(LeanToolchainMissing)
+    expect(thrown!.tried).toHaveLength(4)
+    expect(thrown!.tried[0]).toContain("TSL_LAKE")
+    expect(thrown!.tried[1]).toContain("ELAN_HOME")
+    expect(thrown!.tried[2]).toContain("HOME")
+    expect(thrown!.tried[3]).toContain("PATH")
+    expect(toolchainHint(thrown!)).toContain("install elan")
+    expect(toolchainHint(thrown!)).toContain("set TSL_LAKE")
+  })
+})
+
+describe("toolchainVersion", () => {
+  it.each([
+    ["leanprover/lean4:4.34.0", "4.34.0"],
+    ["leanprover/lean4:v4.34.0\n", "4.34.0"],
+    ["leanprover/lean4:v4.34.0-rc1", "4.34.0-rc1"],
+  ])("%s", (text, version) => {
+    expect(toolchainVersion(text)).toBe(version)
+  })
+  it("garbage throws", () => {
+    expect(() => toolchainVersion("stable")).toThrow()
+    expect(() => toolchainVersion("leanprover/lean4:nightly-2026-01-01")).toThrow()
+    expect(() => toolchainVersion("")).toThrow()
+  })
+})
+
+// Captured from the pinned toolchain (Lean 4.34.0).
+const LAKE_BUILD_FAILURE = [
+  "✔ [2/5] Built Probe.B (150ms)",
+  "✖ [3/5] Building Probe.A (201ms)",
+  "trace: .> LEAN_PATH=/ws/.lake/build/lib/lean /elan/bin/lean /ws/Probe/A.lean -o /ws/.lake/build/lib/lean/Probe/A.olean --json",
+  "warning: Probe/A.lean:1:8: declaration uses `sorry`",
+  "error: Probe/A.lean:4:15: Type mismatch",
+  '  "x"',
+  "has type",
+  "  String",
+  "but is expected to have type",
+  "  Nat",
+  "error: Probe/A.lean:6:23: unsolved goals",
+  "⊢ False",
+  "Some required targets logged failures:",
+  "- Probe.A",
+  "error: build failed",
+].join("\n")
+
+const LEAN_RUN = [
+  "hello info",
+  "audit-line",
+  "1",
+  "/ws/Info.lean:6:17: error: Type mismatch",
+  '  "x"',
+  "has type",
+  "  String",
+  "but is expected to have type",
+  "  Nat",
+].join("\n")
+
+describe("parseLeanDiagnostics", () => {
+  it("lake build output: warning, multi-line error, progress and trailer lines", () => {
+    const { diagnostics, lines } = parseLeanDiagnostics(LAKE_BUILD_FAILURE, "/ws")
+    expect(diagnostics.map((d) => [d.severity, d.file, d.line, d.column])).toEqual([
+      ["warning", "Probe/A.lean", 1, 8],
+      ["error", "Probe/A.lean", 4, 15],
+      ["error", "Probe/A.lean", 6, 23],
+    ])
+    expect(diagnostics[0]!.message).toBe("declaration uses `sorry`")
+    expect(diagnostics[1]!.message).toBe('Type mismatch\n  "x"\nhas type\n  String\nbut is expected to have type\n  Nat')
+    expect(diagnostics[2]!.message).toBe("unsolved goals\n⊢ False")
+    expect(lines).toEqual([
+      "✔ [2/5] Built Probe.B (150ms)",
+      "✖ [3/5] Building Probe.A (201ms)",
+      "trace: .> LEAN_PATH=/ws/.lake/build/lib/lean /elan/bin/lean /ws/Probe/A.lean -o /ws/.lake/build/lib/lean/Probe/A.olean --json",
+      "Some required targets logged failures:",
+      "- Probe.A",
+      "error: build failed",
+    ])
+  })
+  it("lake env lean output: unlabelled info and IO.println lines, absolute path made workspace-relative", () => {
+    const { diagnostics, lines } = parseLeanDiagnostics(LEAN_RUN, "/ws")
+    expect(lines).toEqual(["hello info", "audit-line", "1"])
+    expect(diagnostics).toEqual([{ file: "Info.lean", line: 6, column: 17, severity: "error", message: 'Type mismatch\n  "x"\nhas type\n  String\nbut is expected to have type\n  Nat' }])
+  })
+  it("./-prefixed paths lose the prefix; an elaborated program keeps <name>/<file>", () => {
+    const { diagnostics } = parseLeanDiagnostics("error: ./proof/X.lean:12:4: bad\n<introspection>/Introspect.lean:3:1: warning: w\n", "/ws")
+    expect(diagnostics.map((d) => d.file)).toEqual(["proof/X.lean", "<introspection>/Introspect.lean"])
+    expect(diagnostics.map((d) => d.severity)).toEqual(["error", "warning"])
+  })
+  it("a located info header is an info diagnostic", () => {
+    expect(parseLeanDiagnostics("info: A.lean:1:2: note", "/ws").diagnostics).toEqual([{ file: "A.lean", line: 1, column: 2, severity: "info", message: "note" }])
+  })
+  it("a clean build has no diagnostics", () => {
+    expect(parseLeanDiagnostics("Build completed successfully (2 jobs).\n", "/ws")).toEqual({ diagnostics: [], lines: ["Build completed successfully (2 jobs)."] })
+  })
+})
+
+describe("processToolchain against a fake lake", () => {
+  const ws = (): string => temp()
+  it("build maps exit and diagnostics; a failing build is data", () => {
+    const lake = exe(join(temp(), "lake"), `echo "args: $*"; echo 'error: A.lean:1:2: boom'; exit 1`)
+    const tc = processToolchain({ path: lake, source: "TSL_LAKE" })
+    expect(tc.id).toBe(`process:${lake}`)
+    const run = tc.build(ws(), ["X", "Y"])
+    expect(run.exit).toBe(1)
+    expect(run.diagnostics.map((d) => d.message)).toEqual(["boom"])
+    expect(run.lines).toEqual(["args: build X Y"])
+  })
+  it("elaborate replaces the private temp directory by <name>, removes it, and runs under the workspace", () => {
+    const lake = exe(join(temp(), "lake"), `echo "pwd $(pwd)"; head -1 "$3"; echo "$3:3:1: error: bad"; exit 1`)
+    const tc = processToolchain({ path: lake, source: "TSL_LAKE" })
+    const before = readdirSync(tmpdir()).filter((n) => n.startsWith("tsl-lean-") && !n.startsWith("tsl-lean-test-"))
+    const dir = ws()
+    const run = tc.elaborate(dir, { name: "audit", file: "KernelAudit.lean", text: "-- program text\n" })
+    expect(run.exit).toBe(1)
+    expect(run.diagnostics).toEqual([{ file: "<audit>/KernelAudit.lean", line: 3, column: 1, severity: "error", message: "bad" }])
+    expect(run.lines.some((l) => l.startsWith("pwd "))).toBe(true)
+    expect(run.lines).toContain("-- program text")
+    expect(readdirSync(tmpdir()).filter((n) => n.startsWith("tsl-lean-") && !n.startsWith("tsl-lean-test-"))).toEqual(before)
+  })
+  it("version is lake env lean --version, trimmed", () => {
+    const lake = exe(join(temp(), "lake"), `[ "$*" = "env lean --version" ] && echo "Lean (version 4.34.0, x86_64, commit abc, Release)  " || exit 3`)
+    expect(processToolchain({ path: lake, source: "TSL_LAKE" }).version(ws())).toBe("Lean (version 4.34.0, x86_64, commit abc, Release)")
+  })
+  it("LeanToolchainError when the tool could not run: a non-executable path, a signal", () => {
+    const tc = processToolchain({ path: join(temp(), "missing-lake"), source: "TSL_LAKE" })
+    expect(() => tc.build(ws(), ["X"])).toThrow(LeanToolchainError)
+    const killed = processToolchain({ path: exe(join(temp(), "lake"), "kill -9 $$"), source: "TSL_LAKE" })
+    expect(() => killed.build(ws(), ["X"])).toThrow(LeanToolchainError)
+  })
+  it("output over the buffer limit is a LeanToolchainError", () => {
+    const lake = exe(join(temp(), "lake"), `yes x | head -c 100000`)
+    expect(() => processToolchain({ path: lake, source: "TSL_LAKE" }, { maxBuffer: 1000 }).build(ws(), [])).toThrow(LeanToolchainError)
+  })
+})
+
+describe("checkToolchainVersion", () => {
+  const workspace = (pin: string): string => {
+    const dir = temp()
+    writeFileSync(join(dir, "lean-toolchain"), pin)
+    return dir
+  }
+  const reporting = (text: string): LeanToolchain => ({ id: "memory", build: () => { throw new Error("unused") }, elaborate: () => { throw new Error("unused") }, version: () => text })
+  it("passes on a match", () => {
+    expect(() => checkToolchainVersion(reporting("Lean (version 4.34.0, arm64, commit x, Release)"), workspace("leanprover/lean4:v4.34.0\n"))).not.toThrow()
+    expect(() => checkToolchainVersion(reporting("Lean (version 4.34.0-rc1, arm64, commit x, Release)"), workspace("leanprover/lean4:v4.34.0-rc1"))).not.toThrow()
+  })
+  it("a mismatch throws with both versions", () => {
+    let thrown: unknown
+    try {
+      checkToolchainVersion(reporting("Lean (version 4.30.0, arm64, commit x, Release)"), workspace("leanprover/lean4:v4.34.0"))
+    } catch (e) {
+      thrown = e
+    }
+    expect(thrown).toBeInstanceOf(LeanToolchainMismatch)
+    expect(thrown).toMatchObject({ expected: "4.34.0", actual: "4.30.0" })
+    expect(toolchainHint(thrown as LeanToolchainMismatch)).toContain("4.30.0")
+  })
+  it("an unparseable report is a mismatch", () => {
+    expect(() => checkToolchainVersion(reporting("not lean"), workspace("leanprover/lean4:v4.34.0"))).toThrow(LeanToolchainMismatch)
+  })
+})
+
+describe("the CLI refuses a missing or wrong toolchain with exit 2", () => {
+  const runVerify = (extra: readonly string[], env: Record<string, string>): { code: number; stderr: string } => {
+    try {
+      execFileSync(PROC.execPath, ["--experimental-strip-types", CLI, "verify", ...extra], { cwd: REPO, encoding: "utf8", env, stdio: ["pipe", "pipe", "pipe"] })
+      return { code: 0, stderr: "" }
+    } catch (error) {
+      const e = error as { status?: number; stderr?: string }
+      return { code: e.status ?? -1, stderr: e.stderr ?? "" }
+    }
+  }
+  it("TSL_LAKE=/nonexistent: exit 2, stderr names it, no report written", () => {
+    const report = join(temp(), "r.json")
+    const r = runVerify(["--report", report], { TSL_LAKE: "/nonexistent", HOME: "/nonexistent-home", PATH: "/nonexistent-bin" })
+    expect(r.code).toBe(2)
+    expect(r.stderr).toContain("/nonexistent")
+    expect(existsSync(report)).toBe(false)
+  })
+  it("a lake that reports another Lean version: exit 2 with the mismatch message", () => {
+    const bin = temp()
+    exe(join(bin, "lake"), `echo "Lean (version 9.9.9, x86_64, commit 0, Release)"`)
+    const report = join(temp(), "r.json")
+    const r = runVerify(["--report", report], { PATH: bin, HOME: "/nonexistent-home", ELAN_HOME: "/nonexistent-elan" })
+    expect(r.code).toBe(2)
+    expect(r.stderr).toContain("not the pinned version")
+    expect(r.stderr).toContain("9.9.9")
+    expect(existsSync(report)).toBe(false)
+  })
+  it("drt with TSL_LAKE=/nonexistent exits 2 with the hint", () => {
+    const out = temp()
+    const r = (() => {
+      try {
+        execFileSync(PROC.execPath, ["--experimental-strip-types", CLI, "drt", "--profile", "pr", "--out", out], { cwd: REPO, encoding: "utf8", env: { TSL_LAKE: "/nonexistent" }, stdio: ["pipe", "pipe", "pipe"] })
+        return { code: 0, stderr: "" }
+      } catch (error) {
+        const e = error as { status?: number; stderr?: string }
+        return { code: e.status ?? -1, stderr: e.stderr ?? "" }
+      }
+    })()
+    expect(r.code).toBe(2)
+    expect(r.stderr).toContain("the Lean toolchain is missing")
+    expect(r.stderr).toContain("/nonexistent")
+  })
+})
+
+describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
+  const MOD = "packages/cli/src/lean"
+  const tree = (files: Readonly<Record<string, string>>): string => {
+    const root = temp()
+    for (const [name, text] of Object.entries({ [`${MOD}/index.ts`]: `export * from "./a.ts"\n`, [`${MOD}/a.ts`]: `import { join } from "node:path"\nexport const a = join\n`, ...files })) {
+      mkdirSync(join(root, name, ".."), { recursive: true })
+      writeFileSync(join(root, name), text)
+    }
+    return root
+  }
+  const gate = (root: string): { code: number; stderr: string } => {
+    try {
+      execFileSync(PROC.execPath, [SEAM, "--root", root], { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] })
+      return { code: 0, stderr: "" }
+    } catch (error) {
+      const e = error as { status?: number; stderr?: string }
+      return { code: e.status ?? -1, stderr: e.stderr ?? "" }
+    }
+  }
+  it("the repository passes", () => {
+    expect(execFileSync(PROC.execPath, [SEAM], { cwd: REPO, encoding: "utf8" })).toContain("ok")
+  })
+  it("a clean tree passes", () => {
+    expect(gate(tree({ "scripts/ok.mjs": `import { resolveLake } from "../${MOD}/index.ts"\nresolveLake()\n` })).code).toBe(0)
+  })
+  it("(a) an elan installation path outside the module fails, naming file and line", () => {
+    const r = gate(tree({ "scripts/tmp-seam.mjs": `const x = 1\nconst lake = "${["$HOME", ".elan", "bin", "lake"].join("/")}"\n` }))
+    expect(r.code).toBe(1)
+    expect(r.stderr).toContain("scripts/tmp-seam.mjs:2")
+  })
+  it("(a) the frozen exemption list is honoured", () => {
+    expect(gate(tree({ "src/legacy.ts": `const lake = "${[".elan", "bin", "lake"].join("/")}"\n` })).code).toBe(0)
+  })
+  it("(b) a process spawned as lake or lean by name fails", () => {
+    expect(gate(tree({ "scripts/s.mjs": `import { spawnSync } from "node:child_process"\nspawnSync("lake", ["build"])\n` })).code).toBe(1)
+    expect(gate(tree({ "packages/front/test/s.test.ts": `execFileSync('lean', [f])\n` })).code).toBe(1)
+  })
+  it("L2: the module importing outside itself fails", () => {
+    const root = tree({ [`${MOD}/version.ts`]: `import "../../../tsir/src/index.ts"\n` })
+    const r = gate(root)
+    expect(r.code).toBe(1)
+    expect(r.stderr).toContain("L2")
+    expect(gate(tree({ [`${MOD}/b.ts`]: `import x from "effect"\n` })).code).toBe(1)
+  })
+  it("L3: importing behind the door fails", () => {
+    const r = gate(tree({ "scripts/tmp-seam.mjs": `import { resolveLake } from "../${MOD}/discovery.ts"\n` }))
+    expect(r.code).toBe(1)
+    expect(r.stderr).toContain("L3")
+  })
+  it("L4: another package's src importing the module fails; a test may", () => {
+    const r = gate(tree({ "packages/translate/src/index.ts": `export * from "../../cli/src/lean/index.ts"\n` }))
+    expect(r.code).toBe(1)
+    expect(r.stderr).toContain("L4")
+    expect(gate(tree({ "packages/translate/test/t.test.ts": `import "../../cli/src/lean/index.ts"\n` })).code).toBe(0)
+  })
+})

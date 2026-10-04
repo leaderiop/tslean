@@ -1,8 +1,7 @@
 import { spawnSync } from "node:child_process"
 import path from "node:path"
 import { readdirSync, readFileSync } from "node:fs"
-
-const lake = path.join(process.env.HOME ?? "", ".elan/bin/lake")
+import { resolveLake } from "../../packages/cli/src/lean/index.ts"
 
 export const title = "build TsLean examples, audit axioms, enforce the facade"
 
@@ -18,7 +17,7 @@ export function run() {
     }
   }
 
-  const build = spawnSync(lake, ["build", "TsLean.Examples"], { stdio: "inherit" })
+  const build = spawnSync(resolveLake().path, ["build", "TsLean.Examples"], { stdio: "inherit" })
   if (build.error !== undefined) throw build.error
   if (build.status !== 0) return build.status ?? 1
 

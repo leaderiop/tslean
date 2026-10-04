@@ -1,0 +1,9 @@
+import { spawnSync } from "node:child_process"
+
+export const title = "Lean seam: one toolchain module, one door (one lake discovery, no lake or lean spawned by name outside packages/cli/src/lean)"
+
+export function run() {
+  const result = spawnSync(process.execPath, ["scripts/check-lean-seam.mjs"], { stdio: "inherit" })
+  if (result.error !== undefined) throw result.error
+  return result.status ?? 1
+}

@@ -37,6 +37,7 @@ import { spawnSync } from "node:child_process"
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { resolveLake } from "../packages/cli/src/lean/index.ts"
 import { kernelAuditProgram, parseKernelAudit } from "../packages/cli/src/kernel-audit.ts"
 
 /** Lakefile keys refused anywhere in `lakefile.toml` (package, library or
@@ -597,8 +598,7 @@ function scanWindows(file, source, report) {
 }
 
 function runLean(file) {
-  const lake = path.join(process.env.HOME ?? "", ".elan/bin/lake")
-  const result = spawnSync(lake, ["env", "lean", file], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
+  const result = spawnSync(resolveLake().path, ["env", "lean", file], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
   return {
     output: `${result.stdout ?? ""}${result.stderr ?? ""}`,
     status: result.error === undefined ? (result.status ?? 1) : 1,

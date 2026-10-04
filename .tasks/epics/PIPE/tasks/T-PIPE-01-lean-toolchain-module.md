@@ -3,7 +3,7 @@ id: T-PIPE-01
 title: "The Lean toolchain module in packages/cli/src/lean: one lake discovery, the LeanToolchain port and the toolchain version check"
 phase: PIPE
 lane: evidence
-status: claimed
+status: review
 owner: claude-impl-pipe01
 claimed_at: 2026-10-04T01:22Z
 size: M
@@ -16,6 +16,7 @@ touches:
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/src/commands/drt.ts"
   - "packages/cli/test/axiom-audit.test.ts"
+  - "packages/cli/test/cross-module-ref.test.ts"
   - "scripts/check-lean-axioms.mjs"
   - "scripts/check-steps/50-lake-tslean.mjs"
   - "scripts/check-steps/51-lake-tslean-tests.mjs"
@@ -300,3 +301,27 @@ export function checkToolchainVersion(tc: LeanToolchain, workspace: string): voi
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T04:10Z · claude-impl-pipe01 · claimed → review
+- Did: `packages/cli/src/lean/` (discovery.ts `resolveLake`/`LeanToolchainMissing`/`toolchainHint`; toolchain.ts port + `processToolchain` + `LeanToolchainError`; diagnostics.ts `parseLeanDiagnostics`; version.ts `toolchainVersion`/`checkToolchainVersion`/`LeanToolchainMismatch`; index.ts the one door; node-lean.d.ts ambient stubs for the repo's minimal Node typings). `verify.ts`: `LAKE` deleted, build and introspection through `processToolchain(resolveLake())`, version checked once per run (exit 2 + hint, no report), `lakeFailures` reads `LeanRun`. `drt.ts`: `lakePath` deleted, the `tsl-oracle` build via the port after the version check (exit 2). Scripts converted to `resolveLake().path` (steps 50/51/52/75/76/80, run-check, gen-lean-tokens, tsl-census-e2e, dpg1-pack, drt-mutation, check-lean-axioms `runLean`, extraction-dashboard now `lake env lean <file>`); step 50 runs `checkToolchainVersion` first (exit 2). `axiom-audit.test.ts` and `cross-module-ref.test.ts` use `resolveLake().path`. Seam gate `scripts/check-lean-seam.mjs` (L1 a/b, L2, L3, L4, `EXEMPT_UNTIL`) + step 82. Spec: CCR-EL-184 (spec/README 1.185, EL-COMP-013 1.5 §1.2, EL-PROC-02 1.101 merge-gate 37; planned reservations 37..42 → 38..43). docs/cli.md section. New `packages/cli/test/lean-toolchain.test.ts` (34 tests).
+- Acceptance:
+  - `pnpm vitest run packages/cli/test/lean-toolchain.test.ts` → 34 passed (no Lean needed).
+  - `pnpm ts-lean verify --gate --report /tmp/tsl-r.json --digest /tmp/tsl-d.json && diff /tmp/tsl-d.json packages/cli/test/golden/corpus.report.digest.json` → exit 0, no diff (verdict pass, 586 PROVEN).
+  - `TSL_LAKE=/nonexistent ts-lean verify --report /tmp/x.json` → 2, stderr names /nonexistent, file not written.
+  - `TSL_LAKE=/nonexistent ts-lean drt --profile pr --out /tmp/drt` → 2 with the hint.
+  - `node scripts/check-lean-seam.mjs` → exit 0 (817 files, 10 frozen exemptions).
+  - Red proofs: scratch `scripts/tmp-seam.mjs` with the elan path → exit 1 naming `scripts/tmp-seam.mjs:1`; L2 (scratch tsir import in version.ts), L3 (scratch import of discovery.ts), L4 (scratch export in translate/src/index.ts) → each exit 1; all reverted. Also covered as tests (temp trees via `--root`).
+  - `rg -n 'const LAKE|lakePath|\.elan/bin' packages/cli/src scripts spec/scripts --glob '*.{ts,mjs}' --glob '!packages/cli/src/lean/**'` → no match.
+  - `node spec/scripts/check-dod-table.mjs` → ok (37 merge-gate rows); check-registries, check-links, check-ccr → exit 0.
+  - `pnpm check`: the fixed chain stops at `pnpm vitest run` with exactly the baseline failure (tests/differential/evaluate-decision.differential.test.ts, 3 tests, `fiber.succeedWith is not a function`, ../qadi effect@4.0.0 vs repo rc.117; 180/181 files, 4619/4622 tests pass; nothing else fails). Because the chain aborts there, every check-step module (10-14, 49-53, 60, 70-82) was then run in order in this worktree via a runner importing each module's `run()`: all 24 returned 0, including 50 (version check), 75, 76, 80-lake-oracle, 80-drt-pr, 82-lean-seam.
+  - `node scripts/check-plan.mjs` → 280 tasks valid. `node .tasks/tracker.mjs` → stale only because TRACKER.md is regenerated on main (claim/merge commit), never on the branch; run `--write` at merge.
+- Evidence: branch tsl/T-PIPE-01-lean-toolchain-module; diagnostics samples in the test are captured from Lean 4.34.0.
+- Deviations:
+  - CCR number is 184: the max over README and task `ccr:` fields was 182, the coordinator said 183 is reserved by T-VAL-01 (its file still showed `ccr: null`), so 184 avoids a collision.
+  - `packages/cli/test/cross-module-ref.test.ts` spelled the elan lake path and is in no exemption, so it is converted and added to `touches`.
+  - The gate treats the module's own tests (`packages/cli/test/lean-*.test.ts`, `fixtures/lean/**`) as inside for L1 too (they build fake elan layouts), and scans untracked-not-ignored files as well as tracked ones so scratch proofs work.
+  - `parseLeanDiagnostics`: plain output (`#eval`/`IO.println`) printed straight after a diagnostic is indistinguishable from its continuation and joins its message (documented; verify reads messages plus lines, digest unchanged). Lean 4.34.0 prints info messages with no header at all, so they land in `lines`.
+  - Drt resolves/checks the toolchain only when it builds the oracle (not with `--oracle`).
+  - `packages/cli/src/lean/node-lean.d.ts` added (the workspace types Node via tiny stubs).
+- Open: none. The `tests/differential` failure is the environment baseline, untouched.
+- Next: reviewer re-runs the acceptance list; at merge regenerate TRACKER (`node .tasks/tracker.mjs --write`), rebase the CCR/revision numbers if T-VAL-01 or others landed (spec/README 1.185, EL-COMP-013 1.5, EL-PROC-02 1.101, DoD row 37 and the planned-gate re-pointing). T-PIPE-02 builds on `processToolchain.elaborate` (program name `audit`, file `KernelAudit.lean`).

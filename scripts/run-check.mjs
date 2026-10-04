@@ -30,9 +30,8 @@ import { spawnSync } from "node:child_process"
 import { existsSync, readdirSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
+import { resolveLake } from "../packages/cli/src/lean/index.ts"
 
-const HOME = process.env.HOME ?? ""
-const LAKE = path.join(HOME, ".elan/bin/lake")
 
 // ---------------------------------------------------------------------------
 // STATIC_PRE — the fast, fail-fast doc/spec-consistency gates (DoD 1-4, 10)
@@ -207,7 +206,7 @@ function runStep(step) {
       run("node", ["--experimental-strip-types", "src/cli.ts", "contract", `fixtures/apps/${step.fixture}`])
       return
     case "lake-build":
-      run(LAKE, ["build", "EffectLean"])
+      run(resolveLake().path, ["build", "EffectLean"])
       return
     case "script":
       run("node", [...(step.strip ? ["--experimental-strip-types"] : []), step.file, ...(step.extraArgs ?? [])])

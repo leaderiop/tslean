@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.4 |
+> | Revision | 1.5 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.5 (2026-10-04): CCR-EL-184 — T-PIPE-01: §1.2 exit 2 also covers a Lean toolchain that is missing or is not the version `lean-toolchain` pins (`ts-lean verify` and `ts-lean drt` print which places were tried, or the two versions, and write no report), and states how `lake` is found (`TSL_LAKE`, then `$ELAN_HOME`, then `~/.elan`, then `PATH`). The report itself is unchanged. |
 > | Change History | 1.4 (2026-09-30): CCR-EL-179 — T-P2-55: `ts-lean translate` (and `verify`) emits every reference to a declaration qualified by its owning module (`<Root>.<M>.x`: a constant, a callee, a function value, a type, a union's constructor or helper, an oracle codec) and each module imports every module whose declarations it names; before, a constant read from another module was the bare name and its module was not imported, so it failed the build — or, where the reading module declared a constant of the same name, elaborated to that one and `verify` passed on the wrong model. The modules are translated as one program; the references of an import cycle are refused (`TSL-E511`), and a module name component spelled like the root or `TsLean` is refused (`TSL-E510`). The corpus changed by qualification only (every statement unchanged under `pp.all`; the report and its digest are byte-identical). |
 > | Change History | 1.3 (2026-09-30): CCR-EL-175 — T-P2-30: the examples of an external hypothesis no longer name `ExtEvery`, `ExtSlice` (T-P2-30 interprets `ReadonlyArray#every` with an index callback and `slice`, and `FieldPathShape` drops both premises) or `SortSpec` (T-P2-29 dropped it); the closed-hypothesis example is `∀ a, clampDepth a = pure a`, which reaches the opaque `Number.isNaN`, instead of `samePath`, which no longer reaches an opaque. Examples only; the classification is unchanged. |
 > | Change History | 1.2 (2026-09-30): CCR-EL-170 — T-P2-43: `verify --project` runs every step on a project other than the corpus, in a generated Lake workspace (its TSIR and manifest under `tsir/`, the translated tree under a root namespace of its own, a lakefile requiring this repository for `TsLean`, an optional proof library), instead of reporting translate/build/audit/theorems `skipped`; `proofLibrary` is `null` without one and nothing is claimed. `ts-lean translate` reads the output of `ts-lean extract --out` (which now writes the `tsir-goldens/1` manifest), takes `--namespace` (default `TsLeanCorpus`, byte-identical corpus), removes the generated files it no longer produces under the `<Root>/` tree it owns (never a file it does not generate: refused, exit 2), and refuses modules the layout cannot hold (`TSL-E510`, exit 2). Every extraction refuses an ill-typed project or one without `strict` (TSL-E001/TSL-E002, exit 2, located). Reviewer amendment (claude-reviewer-p243): a hand-written file saying "do not edit" under `<Root>/` was deleted as generated, a hand-written `<Root>.lean` and a user's `manifest.json` in `extract --out` were overwritten, and `verify --project` overwrote a `lakefile.toml`/`lean-toolchain` already in `--workspace` and ran a `lakefile.lean` found there; now only files carrying the translator's own marker lines (or `tsl-map/1`, an imports-only root module, a TSIR document named after its module, a `tsir-goldens` manifest) are overwritten or removed, symbolic links never, and a workspace that `verify` did not generate is refused; the root namespace and proof library names are compared without case. A theorem's `about` counted a proof library's own constant named under a generated declaration (`<Root>.M.f.fake`) as that declaration, so a theorem about it was reported PROVEN about `f` (on the corpus too); a corpus constant is now one the generated library declares, and the proof library's is followed through its definition like its other definitions. |
@@ -125,7 +126,12 @@ never assumed. The verdict is `pass` exactly when every step passed.
 | --- | --- |
 | 0 | verdict `pass` |
 | 1 | a step failed or was skipped |
-| 2 | usage error, or the project was refused before anything was checked |
+| 2 | usage error, the project was refused before anything was checked, or the Lean toolchain is missing or not the version `lean-toolchain` pins |
+
+`lake` is found from `TSL_LAKE` (which must exist and never falls through to
+another lake), then `$ELAN_HOME/bin/lake`, then `~/.elan/bin/lake`, then `lake`
+on `PATH`; the version of `lake env lean --version` is checked against
+`lean-toolchain` before the first Lean step.
 
 `--gate` prints only the step lines and located failures (the per-declaration
 table is in the report). `--digest` also writes the report's digest (§6).

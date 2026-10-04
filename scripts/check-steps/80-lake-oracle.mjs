@@ -1,7 +1,6 @@
 import { spawnSync } from "node:child_process"
 import path from "node:path"
-
-const lake = path.join(process.env.HOME ?? "", ".elan/bin/lake")
+import { resolveLake } from "../../packages/cli/src/lean/index.ts"
 
 export const title = "lake build tsl-oracle (the DRT Lean oracle) + oracle axiom audit + protocol smoke"
 
@@ -15,7 +14,7 @@ export const title = "lake build tsl-oracle (the DRT Lean oracle) + oracle axiom
  * the corpus is already built: the incremental cost is the native compile of
  * the oracle modules and the link (measured ≈10 s cold, ≈1 s warm). */
 export function run() {
-  const build = spawnSync(lake, ["build", "tsl-oracle"], { stdio: "inherit" })
+  const build = spawnSync(resolveLake().path, ["build", "tsl-oracle"], { stdio: "inherit" })
   if (build.error !== undefined) throw build.error
   if ((build.status ?? 1) !== 0) {
     console.error("lake build tsl-oracle failed")

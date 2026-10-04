@@ -1,7 +1,6 @@
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import type { ModuleSourceMap, SourceMapEntry } from "@ts-lean/translate"
 import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
@@ -11,6 +10,8 @@ import { ProjectRefused, compareTree, extractTypeValid, formatDiagnostic, leanCo
 import type { GoldenManifest } from "../corpus.ts"
 import { introspectionProgram, parseIntrospection } from "../introspect.ts"
 import type { Introspection, IntrospectedTheorem } from "../introspect.ts"
+import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersion, processToolchain, resolveLake, toolchainHint } from "../lean/index.ts"
+import type { LeanRun, LeanToolchain } from "../lean/index.ts"
 
 /** `ts-lean verify` (T-P2-10): extract → translate → `lake build` → the
  * axiom audit → theorem status, written as a `tsl-report/0` document
@@ -205,8 +206,6 @@ interface RegisterEntry {
 
 /* ---------------- process helpers ---------------- */
 
-const LAKE = join(process.env.HOME ?? "", ".elan/bin/lake")
-
 function runTool(command: string, args: readonly string[], cwd: string): { readonly status: number; readonly output: string } {
   const r = spawnSync(command, args, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })
   return { status: r.error !== undefined ? 1 : (r.status ?? 1), output: `${r.stdout ?? ""}${r.stderr ?? ""}${r.error !== undefined ? String(r.error) : ""}` }
@@ -333,22 +332,18 @@ function locateLean(
   return { theorem, ts: [...found.values()].sort((a, b) => (a.decl < b.decl ? -1 : a.decl > b.decl ? 1 : 0)) }
 }
 
-/** `error: ./proof/X.lean:12:4: msg` (lake) → located failures. */
-function lakeFailures(output: string, lakeRoot: string, index: SourceIndex, layout: ProjectLayout): ReportFailure[] {
+/** A failed `lake build`'s error diagnostics → located failures. Each message
+ * is the first line of the diagnostic's (a continuation is not reported). */
+function lakeFailures(run: LeanRun, lakeRoot: string, index: SourceIndex, layout: ProjectLayout): ReportFailure[] {
   const out: ReportFailure[] = []
-  for (const raw of output.split(/\r?\n/)) {
-    const m = /(?:^|\s)(?:error: )?(\S+?\.lean):(\d+):(\d+): (?:error: )?(.*)$/.exec(raw)
-    if (m === null || !/\berror\b/.test(raw)) continue
-    let file = toPosix(m[1]!)
-    const rootPrefix = `${toPosix(lakeRoot)}/`
-    if (file.startsWith(rootPrefix)) file = file.slice(rootPrefix.length)
-    while (file.startsWith("./")) file = file.slice(2)
-    const lean = { file, line: Number(m[2]), column: Number(m[3]) }
+  for (const d of run.diagnostics) {
+    if (d.severity !== "error") continue
+    const lean = { file: d.file, line: d.line, column: d.column }
     const { theorem, ts } = locateLean(index, lakeRoot, lean, layout)
-    out.push({ message: m[4]!.trim(), lean, theorem, ts })
+    out.push({ message: (d.message.split("\n")[0] ?? "").trim(), lean, theorem, ts })
   }
-  if (out.length === 0 && output.trim() !== "") {
-    out.push({ message: output.trim().split("\n").slice(-5).join(" | "), lean: null, theorem: null, ts: [] })
+  if (out.length === 0) {
+    out.push({ message: run.lines.slice(-5).join(" | "), lean: null, theorem: null, ts: [] })
   }
   return out
 }
@@ -848,6 +843,8 @@ interface LeanCheck {
   readonly layout: ProjectLayout
   readonly index: SourceIndex
   readonly maps: readonly ModuleSourceMap[]
+  /** The Lean toolchain (version-checked once per run). */
+  readonly tc: LeanToolchain
 }
 
 /** Steps 3–5 (build, audit, theorems) on a translated project, and the
@@ -861,8 +858,8 @@ function checkLean(c: LeanCheck): { readonly steps: readonly ReportStep[]; reado
   // 3. build.
   const buildFailures: ReportFailure[] = []
   for (const b of c.builds) {
-    const r = runTool(LAKE, ["build", ...b.targets], b.cwd)
-    if (r.status !== 0) buildFailures.push(...lakeFailures(r.output, b.cwd, index, layout))
+    const r = c.tc.build(b.cwd, b.targets)
+    if (r.exit !== 0) buildFailures.push(...lakeFailures(r, b.cwd, index, layout))
   }
   const buildPassed = buildFailures.length === 0
   steps.push(step("build", buildPassed ? "pass" : "fail", `lake build ${c.builds.flatMap((b) => b.targets).join(" ")}: ${buildPassed ? "ok" : `${buildFailures.length} error(s)`}`, buildFailures))
@@ -872,16 +869,10 @@ function checkLean(c: LeanCheck): { readonly steps: readonly ReportStep[]; reado
   let intro: Introspection | null = null
   let introFailure: string | null = null
   if (buildPassed) {
-    const dir = mkdtempSync(join(tmpdir(), "tsl-verify-"))
-    try {
-      const file = join(dir, "Introspect.lean")
-      writeFileSync(file, introspectionProgram(c.proofs, c.maps.flatMap((m) => m.entries.map((e) => e.lean)).sort(byString), layout.leanRoot))
-      const r = runTool(LAKE, ["env", "lean", file], c.lakeRoot)
-      if (r.status === 0) intro = parseIntrospection(r.output)
-      else introFailure = r.output.split(dir).join("<introspection>").trim().split("\n").slice(-5).join(" | ")
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
+    const r = c.tc.elaborate(c.lakeRoot, { name: "introspection", file: "Introspect.lean", text: introspectionProgram(c.proofs, c.maps.flatMap((m) => m.entries.map((e) => e.lean)).sort(byString), layout.leanRoot) })
+    const text = [...r.diagnostics.map((d) => d.message), ...r.lines].join("\n")
+    if (r.exit === 0) intro = parseIntrospection(text)
+    else introFailure = text.trim().split("\n").slice(-5).join(" | ")
   }
 
   // 4. audit: no forbidden token, no disallowed axiom (check-lean-axioms).
@@ -990,11 +981,31 @@ export async function runVerify(argv: readonly string[]): Promise<number> {
     for (const [given, flag] of [[args.workspace, "--workspace"], [args.namespace, "--namespace"], [args.proofDir, "--proof-dir"]] as const) {
       if (given !== undefined) return usage(`${flag} applies to --project only (the corpus has its committed workspace)`)
     }
-    return verifyCorpus(args, root)
+    const tc = toolchain(root)
+    if (typeof tc === "number") return tc
+    return verifyCorpus(args, root, tc)
   }
   if (args.lakeRoot !== undefined) return usage("--lake-root applies to the corpus only (a project's workspace is generated: give its proof library with --proofs and --proof-dir)")
   if (args.proofsGiven !== (args.proofDir !== undefined)) return usage("a project's proof library needs both --proofs <LeanLib> and --proof-dir <dir>")
-  return verifyProject(args, root, resolve(args.project!))
+  const tc = toolchain(root)
+  if (typeof tc === "number") return tc
+  return verifyProject(args, root, resolve(args.project!), tc)
+}
+
+/** The Lean toolchain of this run, version-checked once against `root`'s
+ * `lean-toolchain`; or exit code 2 (the hint printed, no report written)
+ * when it is missing, is not the pinned version, or cannot run. */
+function toolchain(root: string): LeanToolchain | number {
+  try {
+    const tc = processToolchain(resolveLake())
+    checkToolchainVersion(tc, root)
+    return tc
+  } catch (error) {
+    if (error instanceof LeanToolchainMissing || error instanceof LeanToolchainMismatch) console.error(`verify: ${toolchainHint(error)}`)
+    else if (error instanceof LeanToolchainError) console.error(`verify: ${error.message}`)
+    else throw error
+    return 2
+  }
 }
 
 /** The Lean libraries (and packages) the repository's lakefile declares. */
@@ -1038,7 +1049,7 @@ function workspaceProblem(workspace: string, root: string): string | null {
 
 /** `verify --project` (T-P2-43): every step on a project other than the
  * corpus, in a generated Lake workspace. */
-async function verifyProject(args: VerifyArgs, root: string, tsconfig: string): Promise<number> {
+async function verifyProject(args: VerifyArgs, root: string, tsconfig: string, tc: LeanToolchain): Promise<number> {
   const usage = (message: string): number => {
     console.error(`error: ${message}`)
     console.error(VERIFY_HELP)
@@ -1144,6 +1155,7 @@ async function verifyProject(args: VerifyArgs, root: string, tsconfig: string): 
       layout,
       index,
       maps,
+      tc,
     })
     steps.push(...checked.steps)
     intro = checked.intro
@@ -1154,7 +1166,7 @@ async function verifyProject(args: VerifyArgs, root: string, tsconfig: string): 
 
 /** `verify` on the repository corpus (T-P2-10): the committed goldens, Lean
  * corpus and proofs must be what the source produces. */
-async function verifyCorpus(args: VerifyArgs, root: string): Promise<number> {
+async function verifyCorpus(args: VerifyArgs, root: string, tc: LeanToolchain): Promise<number> {
   const lakeRoot = resolve(args.lakeRoot ?? args.root)
   const steps: ReportStep[] = []
   // 1. extract: the TS source must extract to the committed goldens.
@@ -1217,6 +1229,7 @@ async function verifyCorpus(args: VerifyArgs, root: string): Promise<number> {
       layout: CORPUS_LAYOUT,
       index,
       maps,
+      tc,
     })
     steps.push(...checked.steps)
     intro = checked.intro

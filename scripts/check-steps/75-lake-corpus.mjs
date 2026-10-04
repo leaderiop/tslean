@@ -1,7 +1,5 @@
 import { spawnSync } from "node:child_process"
-import path from "node:path"
-
-const lake = path.join(process.env.HOME ?? "", ".elan/bin/lake")
+import { resolveLake } from "../../packages/cli/src/lean/index.ts"
 
 export const title = "lake build TsLeanCorpus (every corpus module builds) + whole-library axiom audit"
 
@@ -10,7 +8,7 @@ export const title = "lake build TsLeanCorpus (every corpus module builds) + who
  * `axiom` / `sorry` / `admit` / `native_decide` and of non-allowlisted axiom
  * dependencies. Nothing here is skippable or advisory. */
 export function run() {
-  const build = spawnSync(lake, ["build", "TsLeanCorpus"], { stdio: "inherit" })
+  const build = spawnSync(resolveLake().path, ["build", "TsLeanCorpus"], { stdio: "inherit" })
   if (build.error !== undefined) throw build.error
   if ((build.status ?? 1) !== 0) {
     console.error("lake build TsLeanCorpus failed: at least one corpus module does not build")

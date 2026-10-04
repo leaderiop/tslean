@@ -22,12 +22,13 @@
 import { spawnSync } from "node:child_process"
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
+import { resolveLake } from "../../packages/cli/src/lean/index.ts"
 import { extractModule } from "../../src/extract.ts"
 import { emitModule } from "../../src/emitLean.ts"
 import { ExtractError } from "../../src/elir.ts"
 
 const OUT = ".reports/data/extraction-dashboard.json"
-const LEAN = path.join(process.env.HOME ?? "", ".elan", "bin", "lean")
+const lakeBin = resolveLake().path
 const LEAN_TMP = ".reports/tmp/corpus-lean"
 const misfires: string[] = []
 let posOk = 0
@@ -55,7 +56,7 @@ for (const file of walk("fixtures/corpus/positive")) {
   const leanSrc = emitModule(mod)
   const leanFile = path.join(LEAN_TMP, path.basename(file).replace(/\.ts$/, ".lean"))
   writeFileSync(leanFile, leanSrc)
-  const run = spawnSync(LEAN, [leanFile], { encoding: "utf8" })
+  const run = spawnSync(lakeBin, ["env", "lean", leanFile], { encoding: "utf8" })
   if (run.status === 0) {
     posCompiled++
   } else {

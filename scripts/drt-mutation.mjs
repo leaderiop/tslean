@@ -55,8 +55,9 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from "node:os"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { resolveLake } from "../packages/cli/src/lean/index.ts"
 
-const LAKE = join(process.env.HOME ?? "", ".elan/bin/lake")
+const lakeBin = resolveLake().path
 const APPS = "lean/TsLeanCorpus/Apps"
 const MUTANT_MODULE = "TsLeanCorpus.Mutant"
 
@@ -423,7 +424,7 @@ function makeScratch(root, from) {
 }
 
 const build = (dir) => new Promise((done) => {
-  const child = spawn(LAKE, ["build", "tsl-oracle"], { cwd: dir, stdio: ["ignore", "pipe", "pipe"] })
+  const child = spawn(lakeBin, ["build", "tsl-oracle"], { cwd: dir, stdio: ["ignore", "pipe", "pipe"] })
   let log = ""
   child.stdout.on("data", (c) => { log += c })
   child.stderr.on("data", (c) => { log += c })

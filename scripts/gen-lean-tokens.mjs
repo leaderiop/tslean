@@ -10,10 +10,11 @@ import { spawnSync } from "node:child_process"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
+import { resolveLake } from "../packages/cli/src/lean/index.ts"
 
 const REPO = resolve(import.meta.dirname, "..")
 const OUT = join(REPO, "packages/translate/src/lean-tokens.ts")
-const LAKE = join(process.env.HOME ?? "", ".elan/bin/lake")
+const lakeBin = resolveLake().path
 const check = process.argv.includes("--check")
 
 /** Lean's identifier alphabet (Lean `isIdFirst`/`isIdRest`, `isLetterLike`,
@@ -46,9 +47,9 @@ function dump() {
     "",
   ].join("\n"))
   try {
-    const build = spawnSync(LAKE, ["build", "TsLean", "TsLean.Value", "TsLeanCorpus.External", "TsLeanCorpus.Shapes"], { cwd: REPO, encoding: "utf8" })
+    const build = spawnSync(lakeBin, ["build", "TsLean", "TsLean.Value", "TsLeanCorpus.External", "TsLeanCorpus.Shapes"], { cwd: REPO, encoding: "utf8" })
     if (build.status !== 0) throw new Error(`lake build failed:\n${build.stdout}${build.stderr}`)
-    const run = spawnSync(LAKE, ["env", "lean", file], { cwd: REPO, encoding: "utf8" })
+    const run = spawnSync(lakeBin, ["env", "lean", file], { cwd: REPO, encoding: "utf8" })
     if (run.status !== 0) throw new Error(`the token dump failed:\n${run.stdout}${run.stderr}`)
     return readFileSync(out, "utf8").split("\n").filter((t) => t !== "")
   } finally {

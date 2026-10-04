@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
+import { resolveLake } from "../src/lean/index.ts"
 import { afterAll, describe, expect, it } from "vitest"
 import type { TsirModule, TsirTypeDecl } from "@ts-lean/tsir"
 import { ProjectRefused, leanCorpusFiles, leanLayoutProblems } from "../src/corpus.ts"
@@ -20,7 +21,7 @@ import { ProjectRefused, leanCorpusFiles, leanLayoutProblems } from "../src/corp
 const REPO = resolve(import.meta.dirname, "../../..")
 const CLI = join(REPO, "packages/cli/src/main.ts")
 const ENV = (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>> } }).process.env
-const LAKE = join(ENV.HOME ?? "", ".elan/bin/lake")
+const LAKE = resolveLake().path
 
 function runCli(args: readonly string[]): { code: number; stdout: string; stderr: string } {
   try {

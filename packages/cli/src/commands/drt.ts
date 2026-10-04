@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from "node:child_process"
+import { spawn } from "node:child_process"
 import type { DrtSpawn } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -9,6 +9,7 @@ import type { DrtFunction, DrtReport } from "@ts-lean/drt"
 import type { LiteralPools } from "@ts-lean/drt"
 import { oracleTable } from "../../../translate/src/oracle.ts"
 import { readTsirGoldens } from "../corpus.ts"
+import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersion, processToolchain, resolveLake, toolchainHint } from "../lean/index.ts"
 
 /** `ts-lean drt` (T-P4-05): the differential random testing gate
  * (ADR-EL-014, EL-COMP-009 §8). Every exported corpus function runs on
@@ -186,8 +187,6 @@ export function profileCases(profile: "pr" | "nightly", cases: number | null, co
   return Math.ceil(Math.max(0, NIGHTLY_MIN_TOTAL - nullary) / Math.max(1, withParams))
 }
 
-const lakePath = (): string => join(process.env.HOME ?? "", ".elan/bin/lake")
-
 export async function runDrtCommand(argv: readonly string[]): Promise<number> {
   const args = parseDrtArgs(argv)
   if (typeof args === "string") {
@@ -210,9 +209,20 @@ export async function runDrtCommand(argv: readonly string[]): Promise<number> {
   let oracle = args.oracle === null ? null : resolve(args.oracle)
   if (oracle === null) {
     if (args.build) {
-      const build = spawnSync(lakePath(), ["build", "tsl-oracle"], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
-      if (build.error !== undefined || build.status !== 0) {
-        console.error(`drt: lake build tsl-oracle failed (exit ${build.status}):\n${build.stdout}${build.stderr}`)
+      let build
+      try {
+        const tc = processToolchain(resolveLake())
+        checkToolchainVersion(tc, root)
+        build = tc.build(root, ["tsl-oracle"])
+      } catch (error) {
+        if (error instanceof LeanToolchainMissing || error instanceof LeanToolchainMismatch) console.error(`drt: ${toolchainHint(error)}`)
+        else if (error instanceof LeanToolchainError) console.error(`drt: ${error.message}`)
+        else throw error
+        return 2
+      }
+      if (build.exit !== 0) {
+        const shown = [...build.diagnostics.map((d) => `${d.severity}: ${d.file}:${d.line}:${d.column}: ${d.message}`), ...build.lines]
+        console.error(`drt: lake build tsl-oracle failed (exit ${build.exit}):\n${shown.join("\n")}`)
         return 2
       }
     }
