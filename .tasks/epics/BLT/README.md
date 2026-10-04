@@ -30,6 +30,7 @@ When BLT is done, adding a built-in means one catalogue row, one `FACADE` entry,
 | C03.14 | Method calls on an optional-chain receiver (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.get(k)`) are refused TSL-E500 by T-BLT-10 as a stop-gap; they must be lowered, preserving short-circuit | T-BLT-12 |
 | C03.15 | **Soundness.** Bracket indexing `xs[-1]` / `o?.a[-1]` is lowered through the `.at()` functions and returns the last element; JavaScript gives `undefined`. The `.at()` call has no row | T-BLT-13 (bracket: `getIndex` / `JsString.get`), T-BLT-14 (the `.at()` row) |
 | C03.16 | `Option (Option T)` from an index into an array of optionals (and element-reader rows) reaches Lean and does not elaborate; flatten or refuse | T-BLT-15 |
+| C03.17 | Nothing pins the evaluation order of the two operands of an index read (`f(a)[g(b)]`): swapping `arr.bindings` and `idx.bindings` in `emitIndex` survives the translate suite (T-BLT-13 review, O4) | T-BLT-16 |
 
 ## Decisions
 - **D-03, the catalogue design (Option A′).**
@@ -98,6 +99,8 @@ flowchart TD
   B13 --> EXIT
   B14 --> EXIT
   B15 --> EXIT
+  B13 --> B16[T-BLT-16 index operand order pin]
+  B16 --> EXIT
   B10 --> B12[T-BLT-12 optional-chain method calls]
   B08 --> B12
   OUT03[T-OUT-03 backward mode] --> B12
@@ -126,6 +129,7 @@ Grey nodes are other epics or `.plan` tasks. Edges into grey nodes show which la
 - **T-BLT-10** (optional-chain `.length`, `translate/src/expr.ts`) sits after FLOW-04 and OUT-01 and before FLOW-05, so it enters the translator column ahead of CHK-06 and BLT-07.
 - **T-BLT-12** (method calls on an optional-chain receiver, filed 2026-10-04 under PROTOCOL §6.5 from the T-BLT-10 implementer's report) replaces the `TSL-E500` refusal T-BLT-10 leaves in `translate/src/expr.ts`. It is not folded into T-BLT-07, whose acceptance is a byte-identical corpus and a behaviour-preserving port; it runs after T-BLT-08, on the merged `FACADE` rows.
 - **T-BLT-13, T-BLT-14, T-BLT-15** (bracket index vs `.at()`, and the nested option; filed 2026-10-04 under PROTOCOL §6.5 from the T-BLT-10 reviewer's report, three pre-existing problems identical on `main`). T-BLT-13 is `critical-path` (a silent wrong answer: `xs[-1]`), so it is ordered right after T-BLT-10 and before T-FLOW-05, ahead of the facade rows: it re-points `emitIndex` from `atIndex`/`atIdx` to the existing `getIndex`/`JsString.get` and needs no catalogue change. T-BLT-14 (the `.at()` call row) needs `FACADE` (T-BLT-07) and the forms (T-BLT-08). T-BLT-15 (flatten `Option (Option T)`) builds on T-BLT-12's chain helper and T-FLOW-05's conversion point. The reviewer's second problem (the non-null assertion `!` leaving an `Option` in an index position, C01.10) is already inside T-FLOW-05's non-null unwrap and is added to its deliverables and acceptance instead of a new task.
+- **T-BLT-16** (a test-only pin of the evaluation order of an index read's two operands; filed 2026-10-05 under PROTOCOL §6.5 from the T-BLT-13 reviewer's surviving mutation O4). It depends on T-BLT-13 only and touches two new test paths, so it can run any time after it; it was not folded into T-FLOW-05, whose scope is conversions, not operand order. The stale-comment cleanup left by the T-BLT-13 and T-BLT-10 reviews (`isMonadic` doc in `expr.ts`, the `JsString.atIdx` comment in `optional-length.test.ts`) is an explicit deliverable of T-BLT-12, which already edits both files.
 - **Translator column (D-10 §6).** … CHK-06 → **BLT-07** → FLOW-06 → **BLT-08** → OUT-03. BLT-07 and BLT-08 need T-P2-55 merged, and BLT-07 needs T-PS-17 (`smt/src/encode.ts`).
 - **Parity until the end.** T-BLT-01's parity test runs until each table's switch deletes its section; T-BLT-09 deletes the file. Every switch keeps the goldens and corpus byte-identical, and the listed deltas are sound corrections: the C03.4 callbacks, the constructors refused and then modelled, and the reflective additions.
 - **Early start.** T-BLT-01 can start as soon as T-SRC-01 lands (wave 1). It changes no consumer, so it runs in parallel with the FLOW, CHK and SRC front work.

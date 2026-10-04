@@ -31,6 +31,7 @@
 | C06.5 | A stack overflow in the real TS confirms a counterexample | **T-RUN-02** |
 | C06.6 | The encoder and `reify` share a wire contract no module owns (`__result` spelled ×4, dual binding, bare-name fallback) | **T-RUN-05** |
 | C06.7 | The DRT oracle protocol has no post-state channel, so declared-mutated declarations are harness failures and backward functions cannot be validated | **T-RUN-06** |
+| C06.8 | A fault that belongs to no call (an unhandled rejection or timer throw after a call returned) is attributed to the next head call as `runner: died` and a neighbour's completed reply can be lost; D-06 does not say what a no-owner fault becomes | **T-RUN-08** |
 
 ## Task graph
 
@@ -61,6 +62,10 @@ flowchart LR
   CLAIM04 --> R6
   V6[T-VAL-06] --> R6
   P255([T-P2-55 in flight]) --> R6
+  R1 --> R8[T-RUN-08<br/>no-owner runner fault: D-06 amendment + runner]
+  R1 --> R7[T-RUN-07<br/>regenerate mutation report]
+  R7 --> RX
+  R8 --> RX
   R1 & R2 & R3 & R4 & R5 & R6 --> RX[T-RUN-EXIT]
   R1 --> PIPE05[T-PIPE-05]
   R5 --> PIPE06
@@ -74,6 +79,10 @@ flowchart LR
 - `cli/src/commands/analyze.ts` changes in the order … → PIPE-04 → **RUN-02** → **RUN-03** → **RUN-04** → CLAIM-03 → **RUN-05** (all from D-10 §8).
 - **Level words.** RUN tasks never change what a level means. `ReplayEvidence.verdict` keeps `"REFUTED" | "unconfirmed"` until T-CLAIM-03 turns it into the raw `confirmed` fact that `claims.ts` judges (D-08).
 - **Report format.** The one `smt-analyze/3` bump is made by T-RUN-03 (D-10 §8). It carries the Lean side, the findings and the module hashes (`moduleHash` from T-CLAIM-01).
+
+**Filed later (PROTOCOL §6.5).**
+- **T-RUN-07** (regenerate `.reports/tsl/drt/mutation.json`, filed 2026-10-04) now runs after every epic that can change the corpus text, because the full regeneration takes about 6 hours at `--jobs 3` and a report made before a later corpus change is stale again; it also carries the staleness gate (see its file). T-RUN-EXIT depends on it.
+- **T-RUN-08** (a fault that belongs to no call; D-06 Amendment A1 plus the runner change; filed 2026-10-05 from the T-RUN-01 reviewer's open D-06 question, previously prose in the T-RUN-01 handoff only) depends on T-RUN-01 and touches only `drt/src/tsrunner.ts` and its tests, so it overlaps no other open task. T-RUN-EXIT depends on it.
 
 **Cross-epic edges (added by the planner):**
 - T-RUN-01 edits `packages/drt/test/run.test.ts` (in `touches`), which constructs `ModuleWorker` at `:131, :243, :259`. T-PIPE-05 later moves that file's corpus section into `packages/cli/test/drt-gate.test.ts`; the edge `T-PIPE-05 depends_on T-RUN-01` orders them (critical path unchanged).

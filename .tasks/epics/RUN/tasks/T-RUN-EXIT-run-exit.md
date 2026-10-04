@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-RUN-01, T-RUN-02, T-RUN-03, T-RUN-04, T-RUN-05, T-RUN-06, T-RUN-07, T-P4-07]
+depends_on: [T-RUN-01, T-RUN-02, T-RUN-03, T-RUN-04, T-RUN-05, T-RUN-06, T-RUN-07, T-RUN-08, T-P4-07]
 human_gate: null
 touches:
   - ".tasks/reports/RUN-exit.md"
@@ -27,7 +27,7 @@ relates: [T-PS-EXIT, T-P4-EXIT]
 
 ## Goal
 
-Every RUN task (T-RUN-01…06) is done. D-06's Verification section is measured on `main`, and T-P4-07's seeded-bug harness is re-run against the unified runner (D-01 §3). The deletion check proves that `runTs`, `tslToJs`, the second worker source, the `smt → drt` edge, the dual `__result` spelling and the "declared-mutated → harness failure" rule are gone. Test replacement is verified.
+Every RUN task (T-RUN-01…08) is done. D-06's Verification section is measured on `main`, and T-P4-07's seeded-bug harness is re-run against the unified runner (D-01 §3). The deletion check proves that `runTs`, `tslToJs`, the second worker source, the `smt → drt` edge, the dual `__result` spelling and the "declared-mutated → harness failure" rule are gone. Test replacement is verified.
 
 New domain terms are appended to `.plan/GLOSSARY.md`: **TS runner** (`openTsRunner`), **ReplayTarget**, **differential probe**, **translation divergence**, and **post-state channel**. `.tasks/reports/RUN-exit.md` records every measurement.
 
