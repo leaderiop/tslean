@@ -312,7 +312,7 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
   - `pnpm check`: not run (not required; reviewer runs it once)
 - Tree: code commit f27fc913 (plus this handoff and a test typing fix in the next commit); base main 64164190.
 - Baseline-only: no full run by the implementer.
-- Probes: census of 46 mutants of the new code in `tsrunner.ts` and `run.ts` (killers: `tsrunner.test.ts` resp. `run.test.ts -t captureNode`). Before the new tests 33 killed / 13 survived (the earlier "16 killed, 0 survivors" counted a smaller set and did not reproduce on this one). After: 43 killed, 3 survived, all equivalent or defensive:
+- Probes: census of 46 mutants of the new code in `tsrunner.ts` and `run.ts` (killers: `tsrunner.test.ts` resp. `run.test.ts -t captureNode`). With the first batch of pins (reviewer items i-vii) 36 killed / 10 survived (the earlier "16 killed, 0 survivors" counted a smaller set and did not reproduce on this one). After the second batch (depth, facts cap, thrown/arg walk, worker error message, head clock): 43 killed, 3 survived, all equivalent or defensive:
   - reply-id check dropped (`head.id !== reply.id`): replies come in order from one worker, a stale generation is already dropped, so an id mismatch cannot occur; defensive.
   - `fault` empty-queue `clearTimer` dropped: the timer that called `fault` has already fired, and `armTimer` clears on an empty queue; the guard itself (`if (queue.length === 0)`) is killed.
   - `armTimer` empty-queue guard dropped: the timer then fires into `fault`, whose empty-queue guard is a no-op; equivalent given `fault`'s guard.
