@@ -3,7 +3,7 @@ id: T-CHK-02
 title: "Detached type mapping owned by types.ts; withScratch is deleted"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: claude-impl-chk02
 claimed_at: 2026-10-04T06:34Z
 size: M
@@ -250,3 +250,11 @@ export function rollbackTypeMap(ctx: TypeMapContext, checkpoint: TypeMapCheckpoi
   - `expanding` cannot be observed stuck through the public interface (`mapObject` removes its entry in a `finally`), so case (d) pins the observable behaviour (refusal, nothing registered, an ordinary mapping afterwards identical to a fresh context) rather than the set itself; the rollback of the set is by construction (`restoreSet(expanding)`).
 - Open: none new. (`T-CHK-03` removes `chk()`/`rawChecker` from `types.ts` and its `bridge` ratchet entry; `T-CHK-04` migrates `call-flows.ts`/`expr.ts` checker calls and can keep using `withDetachedMapper`.)
 - Next: reviewer: re-run the generators after rebase (goldens → corpus → digest; none changed here), `scripts/check-steps/*` individually, and the census `cmp` against a clean `main` worktree. T-CHK-03 builds on `chk(ctx)` in `types.ts`; T-CHK-04 on the `scratch: DetachedMapper` parameter now threaded through the flow helpers of `call-flows.ts`.
+
+### 2026-10-04T10:45Z · claude-rev-chk02 · review → done
+- Verdict: approved, merged (ff-only after a rebase onto main 426043d8, which brought T-SRC-03, T-VAL-03, T-CHK-09, T-PIPE-03).
+- Re-run (worktree, rebased): every acceptance `rg` (with `-e`) → no match except the one `diagnostics` initialiser inside `class TypeMapCaches`; no raw checker in front tests beyond tsapi.test.ts bridge test and hygiene self-test strings; `types-detached.test.ts` 10 passed; `node scripts/check-front-hygiene.mjs` → ok; `pnpm typecheck:packages` → ok; goldens `--check` 48 identical; corpus `--check` 129 identical; census `cmp` vs a clean `main` worktree → identical (a run in the dirty primary checkout differed only in `advisory` counts, an environment effect, not the branch); `pnpm check` after the rebase → only the known baseline failure (evaluate-decision.differential, 3 tests), 197/198 files, 5345 passed; `scripts/check-steps/49-82` run individually → all exit 0; touches respected (the only extra file is the task file).
+- Deviations judged: #1 accepted. The old `withScratch` accumulated scratch records until the end of `libraryCallFlowRefusal` and the flow helpers resolve `ref`s through them, so a per-mapping `mapTypeDetached` cannot be byte-identical; `withDetachedMapper` is the same mechanism with ONE rollback over all seven caches (strictly more than the old five). `mapTypeDetached` is specified, exported and tested but has no production caller (it is `withDetachedMapper(ctx, m => m.map(...))`). #2 accepted: adapters are memoised per checker (`tsapi.ts` WeakMap), so the key is the old one; no cross-program leak beyond what existed. `registerDeclaration` overwrites by id (the old writer was guarded by `has`); the only caller derives the id from its content, so no change. #4, #7 accepted.
+- Mutation checks: disabling the `atDiagnostics`, `aliases`, `decls` restores fails `types-detached` (c)/(b)/(e); disabling the `ids` restore passes `types-detached` but fails 3 tests in `adapter-effect`/`record-field-accounting`; the `namedAliases` and `expanding` restores can be disabled with every test passing.
+- Non-blocking follow-up for whoever next edits `types-detached.test.ts` (T-CHK-03/06): extend case (c) to assert `namedAliases` is cleared by a rollback taken before `collectTypeDecls` (`expanding` is unobservable by design), and add an `ids` assertion there.
+- Bench (3 alternating runs, noisy shared machine): fixtures base 10127/9806/10494 vs branch 13911(outlier)/9609/9910; qadi base 10819/10285/12353 vs branch 11590/11665/10843: no measurable regression; the epic-wide 10 % budget stays with T-CHK-07.
