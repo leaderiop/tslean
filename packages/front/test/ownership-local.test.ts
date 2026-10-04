@@ -4,7 +4,7 @@ import { MUTATING_MEMBERS, type MutatingMember } from "../src/mutating-members.t
 import { analyzeLocalMutation } from "../src/ownership/local.ts"
 import { extractProgram } from "../src/extract.ts"
 import type { Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { blockHosts, exprPositions, meta, span, stmtPositions, syntheticProgram, lit } from "./support/tsir-positions.ts"
+import { blockHosts, exprPositions, meta, span, stmtPositions, syntheticProgram, lit } from "../../tsir/test/support/positions.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))

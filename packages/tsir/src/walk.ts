@@ -1,4 +1,4 @@
-import type { ArrayItem, ExprField, ObjectSource, Place, SwitchCase, TsirExpr, TsirStmt } from "@ts-lean/tsir"
+import type { ArrayItem, ExprField, ObjectSource, Place, SwitchCase, TsirExpr, TsirStmt } from "./schema.ts"
 
 /** Total traversal of a TSIR body (T-P0-33, T-P0-38).
  *
@@ -11,7 +11,7 @@ import type { ArrayItem, ExprField, ObjectSource, Place, SwitchCase, TsirExpr, T
  * `{ name, value }` (object literal fields, spreadUpdate fields, spreadMerge
  * props) and, when combined with a statement-kind list, every `if`/loop
  * condition, `for...of` iterable and `switch` discriminant. The repo-level
- * guard `packages/front/test/tsir-walk-guard.test.ts` refuses that idiom.
+ * guard `packages/tsir/test/walk-guard.test.ts` refuses that idiom.
  *
  * Two compile-time guarantees live in this file:
  *  - every `switch` ends in `assertNever`: a new node KIND is a compile error
@@ -23,7 +23,7 @@ import type { ArrayItem, ExprField, ObjectSource, Place, SwitchCase, TsirExpr, T
  *    keys required), so a new field on an existing kind, optional or not, is a
  *    compile error here until it is classified. Classifying a field `child`
  *    without visiting it in `stmtParts` / `exprParts` is NOT caught by the
- *    compiler: `tsir-walk.test.ts` (every child position of every kind) fails
+ *    compiler: `packages/tsir/test/walk.test.ts` (every child position of every kind) fails
  *    at runtime instead.
  *
  * Order is JS evaluation order where it matters to nothing but readability:

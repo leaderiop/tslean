@@ -1,6 +1,5 @@
-import type { DeclId, TsirExpr, TsirProgram, TsirType } from "@ts-lean/tsir"
+import { walkExpr, walkStmts, type TsirVisitor, type DeclId, type TsirExpr, type TsirProgram, type TsirType } from "@ts-lean/tsir"
 import type { LibraryRegistry } from "../registry/index.ts"
-import { walkExpr, walkStmts, type TsirVisitor } from "../tsir-walk.ts"
 import { analyzeExactness, type ExactnessAssumption, type ExactnessViolation, type RealmReliance } from "./exact.ts"
 import { checkIdentityKey, isPrimitiveIdentityType, type IdentityOptions } from "./identity.ts"
 import { analyzeLocalMutation } from "./local.ts"

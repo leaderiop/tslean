@@ -1,9 +1,8 @@
-import type { DeclId, LocalId, TsirExpr, TsirFunction, TsirProgram, TsirStmt, TsirType } from "@ts-lean/tsir"
+import { exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts, type DeclId, type LocalId, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { paramMutationFacts } from "../effects.ts"
 import { parseBuiltinMember } from "../mutating-members.ts"
 import type { LibraryRegistry } from "../registry/index.ts"
 import { argumentOwnershipOracle, externalRetainsArgs, holdsSharedValue, type ArgumentOwnership } from "./local.ts"
-import { exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts } from "../tsir-walk.ts"
 
 /** Owned-parameter mutation: call-site uniqueness and the throw-path rule
  * (T-P3-05, spec 007 §4 R-UniqueParam and §8 R-ThrowPath).

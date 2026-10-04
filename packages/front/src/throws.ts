@@ -1,7 +1,6 @@
-import type { DeclId, TsirFunction, TsirProgram, TsirType } from "@ts-lean/tsir"
+import { walkStmts, type DeclId, type TsirFunction, type TsirProgram, type TsirType } from "@ts-lean/tsir"
 import type { DiagnosticCode } from "./diagnostics.ts"
 import type { LibraryRegistry } from "./registry/index.ts"
-import { walkStmts } from "./tsir-walk.ts"
 
 /** Thrown-type analysis and catch policy (T-P0-18, review D-7).
  *
@@ -59,7 +58,7 @@ interface DirectFacts {
   readonly hasTry: boolean
 }
 
-/** One TOTAL walk over the body (`tsir-walk.ts`, exhaustive by construction:
+/** One TOTAL walk over the body (`@ts-lean/tsir` (`walk.ts`), exhaustive by construction:
  * T-P0-33): a call in an `if` condition, an assignment value, a loop
  * condition, a `for...of` iterable or a `switch` discriminant is as visible
  * as one in an `expr` statement. A block-bodied lambda's statements run when

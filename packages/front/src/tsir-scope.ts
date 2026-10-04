@@ -1,5 +1,4 @@
-import type { LocalId, SourceSpan, TsirExpr, TsirProgram, TsirStmt } from "@ts-lean/tsir"
-import { exprParts, placeExprs } from "./tsir-walk.ts"
+import { exprParts, placeExprs, type LocalId, type SourceSpan, type TsirExpr, type TsirProgram, type TsirStmt } from "@ts-lean/tsir"
 
 /** TSIR well-scopedness (T-P0-54, EL-COMP-005 §5.1).
  *

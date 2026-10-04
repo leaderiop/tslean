@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirFunction, TsirProgram, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { analyzeExactness } from "../../front/src/ownership/exact.ts"
-import { blockHosts, exprPositions, span, stmtPositions, syntheticProgram } from "../../front/test/support/tsir-positions.ts"
+import { blockHosts, exprPositions, span, stmtPositions, syntheticProgram } from "../../tsir/test/support/positions.ts"
 import { translateProgram } from "../src/emit.ts"
 
 /** T-P3-14: the R-Exact widening check (front `exact.ts#wideningFlows`) and

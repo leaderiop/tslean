@@ -16,7 +16,7 @@ import type {
   TsirType,
   TsirTypeDecl,
 } from "@ts-lean/tsir"
-import { SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
+import { walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
 import { SyntaxKind } from "../tsapi.ts"
 import type { Node, SourceFile } from "../tsapi.ts"
 import { CODES, type DiagnosticCode } from "../diagnostics.ts"
@@ -69,7 +69,6 @@ function isDiagnostic(value: LoweredFunction | LoweredStatements | Diagnostic): 
 
 
 import { lowerFunctionBody, lowerStmtList, resetLabelState } from "./stmt.ts"
-import { walkStmts } from "../tsir-walk.ts"
 
 /** Per-declaration census record (TSL-C1 counts declarations). All-or-nothing
  * per declaration: a declaration either lowers fully or is omitted from the
@@ -1334,7 +1333,7 @@ export function effectSummary(statements: readonly TsirStmt[], paramIds: readonl
   // A lambda's own parameters are not captures of the enclosing function.
   const lambdaParams = new Set<LocalId>()
 
-  // One total walk (tsir-walk.ts, T-P0-38): every statement and expression
+  // One total walk (@ts-lean/tsir walk.ts, T-P0-38): every statement and expression
   // position is reached, object/spread fields, conditions, iterables,
   // discriminants and lambda bodies included.
   walkStmts(statements, {

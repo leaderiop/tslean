@@ -1,8 +1,6 @@
-import { toCanonicalJson } from "@ts-lean/tsir"
-import type { DeclId, LocalId, ObjectSource, SourceSpan, TsirExpr, TsirFunction, TsirProgram, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { exprParts, stmtParts, walkExpr, walkStmts, toCanonicalJson, type TsirPart, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { isFreshTemporary } from "../lower/receiver-mutation.ts"
 import { mutatingCallOf } from "../mutating-members.ts"
-import { exprParts, stmtParts, walkExpr, walkStmts, type TsirPart, type TsirVisitor } from "../tsir-walk.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
 
 /** Exactness analysis for reflective operations (T-P3-04, spec 007 §6).

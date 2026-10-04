@@ -10,7 +10,7 @@ import type {
 } from "@ts-lean/tsir"
 import { mutatingCallOf, mutatingMemberOf, parseBuiltinMember, returnsFreshContainer, type MutatingCall } from "../mutating-members.ts"
 import { isFreshTemporary } from "../lower/receiver-mutation.ts"
-import { exprParts, placeExprs, stmtParts, walkExpr, walkStmts, type TsirPart, type TsirVisitor } from "../tsir-walk.ts"
+import { exprParts, placeExprs, stmtParts, walkExpr, walkStmts, type TsirPart, type TsirVisitor } from "@ts-lean/tsir"
 
 /** The ownership codes this analysis emits. They are registered
  * normatively in EL-COMP-008 (revision 1.6); the front-end `CODES` table
@@ -695,7 +695,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
   }
 
   /** Descend into every expression-shaped child (total: object/spread fields,
-   * spread sources and array items included; see `tsir-walk.ts`). */
+   * spread sources and array items included; see `@ts-lean/tsir` (`walk.ts`)). */
   function scanChildren(node: TsirExpr, except: LocalId | undefined): void {
     for (const part of exprParts(node)) {
       if (Array.isArray(part)) walk(part as readonly TsirStmt[])

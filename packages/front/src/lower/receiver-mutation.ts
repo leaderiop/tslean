@@ -1,7 +1,6 @@
-import type { Diagnostic, Place, TsirExpr, TsirStmt } from "@ts-lean/tsir"
+import { walkExpr, walkStmts, type Diagnostic, type Place, type TsirExpr, type TsirStmt } from "@ts-lean/tsir"
 import { CODES } from "../diagnostics.ts"
 import { mutatingCallOf, mutatingMemberOf, parseBuiltinMember, returnsFreshContainer, type MutatingMember } from "../mutating-members.ts"
-import { walkExpr, walkStmts } from "../tsir-walk.ts"
 import { localSourceName } from "./context.ts"
 
 /** Receiver mutation is never silently dropped (T-P0-47, TSL-E313).
@@ -31,7 +30,7 @@ import { localSourceName } from "./context.ts"
  * either, a module constant, the result of a user call, a conditional with a
  * shared branch.
  *
- * Walked with the total visitor (`tsir-walk.ts`): a call inside a condition, a
+ * Walked with the total visitor (`@ts-lean/tsir` (`walk.ts`)): a call inside a condition, a
  * loop header, a lambda body, an object field or a `genBlock` is seen as well
  * as one in a statement position. */
 

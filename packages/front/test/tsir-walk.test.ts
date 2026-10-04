@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest"
-import type { DeclId, TsirExpr, TsirFunction, TsirProgram, TsirStmt, TsirType } from "@ts-lean/tsir"
+import { walkStmts, type DeclId, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { analyzeThrownTypes } from "../src/throws.ts"
 import { effectSummary } from "../src/lower/module.ts"
-import { exprParts, EXPR_FIELDS, stmtParts, STMT_FIELDS, walkExpr, walkStmts } from "../src/tsir-walk.ts"
 import { LibraryRegistry } from "../src/registry/index.ts"
-import { blockHosts, BOOM, callThrower, exprPositions, lit, local, meta, NUM, span, stmtKindCovered, stmtPositions, THROWER } from "./support/tsir-positions.ts"
+import { blockHosts, BOOM, callThrower, exprPositions, lit, local, meta, NUM, span, stmtKindCovered, stmtPositions, THROWER } from "../../tsir/test/support/positions.ts"
 
 /** T-P0-33: the thrown-type analysis reaches a call in EVERY child position of
  * every TSIR statement and expression kind. The two case tables are mapped
  * types over the kinds, so a new `TsirStmt`/`TsirExpr` kind fails to COMPILE
- * here (as `tsir-walk.ts` fails on its `assertNever`) until it is listed. */
+ * here (as `@ts-lean/tsir` (`walk.ts`) fails on its `assertNever`) until it is listed. */
 
 function fn(id: string, body: readonly TsirStmt[]): TsirFunction {
   return {
@@ -54,42 +53,6 @@ describe("thrown-type walk reaches every TSIR position (T-P0-33)", () => {
       const analysis = analyzeThrownTypes(program, new LibraryRegistry([]))
       expect(analysis.violations.map((v) => v.code)).toEqual(["TSL-E239"])
     }
-  })
-})
-
-describe("one-level child API and field-role tables (T-P0-38)", () => {
-  it("stmtParts / exprParts agree with walkStmts / walkExpr on every listed position", () => {
-    const probe: TsirExpr = { k: "var", ref: "l:probe" as never, ...meta }
-    const reaches = (roots: readonly TsirStmt[]): boolean => {
-      let hit = false
-      walkStmts(roots, { expr: (e) => { if (e === probe) hit = true } })
-      return hit
-    }
-    for (const [name, mk] of stmtPositions) expect(reaches([mk(probe)]), name).toBe(true)
-    for (const [name, mk] of exprPositions) {
-      let hit = false
-      walkExpr(mk(probe), { expr: (e) => { if (e === probe) hit = true } })
-      expect(hit, name).toBe(true)
-    }
-  })
-
-  it("`child` fields are exactly what the one-level API exposes for a fully populated node", () => {
-    // A node kind with a `child`-role field must yield at least one part on a
-    // populated example, and a kind with none must yield none.
-    for (const [name, mk] of exprPositions) {
-      const node = mk(lit(0))
-      const kind = node.k
-      const hasChild = Object.values(EXPR_FIELDS[kind]).includes("child")
-      expect(hasChild, name).toBe(true)
-      expect(exprParts(node).length, name).toBeGreaterThan(0)
-    }
-    for (const [name, mk] of stmtPositions) {
-      const node = mk(lit(0))
-      expect(Object.values(STMT_FIELDS[node.k]).includes("child"), name).toBe(true)
-      expect(stmtParts(node).length, name).toBeGreaterThan(0)
-    }
-    expect(stmtParts({ k: "break", label: null })).toEqual([])
-    expect(exprParts(lit(0))).toEqual([])
   })
 })
 

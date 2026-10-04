@@ -1,4 +1,4 @@
-import type { DeclId, TsirExpr, TsirProgram, TsirStmt, TsirType } from "@ts-lean/tsir"
+import type { DeclId, TsirExpr, TsirProgram, TsirStmt, TsirType } from "../../src/index.ts"
 
 /** Shared TSIR position tables (T-P0-33, T-P0-38): every child position of every
  * statement and expression kind, as builders that place ONE probe expression

@@ -1,7 +1,6 @@
-import type { DeclId, LocalId, Place, TsirExpr, TsirFunction, TsirProgram, TsirStmt } from "@ts-lean/tsir"
+import { exprParts, walkStmts, type DeclId, type LocalId, type Place, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt } from "@ts-lean/tsir"
 import { isFreshTemporary } from "./lower/receiver-mutation.ts"
 import { mutatingCallOf, returnsFreshContainer } from "./mutating-members.ts"
-import { exprParts, walkStmts } from "./tsir-walk.ts"
 
 /** Refine every function's `EffectSummary.throws` to a fixpoint over the
  * module-local call graph (T-P0-10): a function throws if its body throws,
@@ -53,7 +52,7 @@ export function refineThrowEffects(program: TsirProgram): TsirProgram {
   return program
 }
 
-/** One total walk (`tsir-walk.ts`, T-P0-33): object/spread fields, spread
+/** One total walk (`@ts-lean/tsir` (`walk.ts`), T-P0-33): object/spread fields, spread
  * sources, conditions, iterables and discriminants are all visited, so this
  * summary agrees with the typed `TsirFunction.throws` of `throws.ts`. (The
  * previous hand-rolled walk skipped every untagged `{ name, value }` field

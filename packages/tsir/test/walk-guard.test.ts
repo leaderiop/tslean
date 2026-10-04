@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest"
  * `if`/loop conditions, iterables and discriminants. Both hid real calls from
  * the thrown-type analysis (T-P0-33) and from R-Exact / R-UniqueParam /
  * R-LiveIteration / the effect summary (T-P0-38). Every walk goes through
- * `packages/front/src/tsir-walk.ts` (`walkStmts` / `walkExpr` / `stmtParts` /
+ * `packages/tsir/src/walk.ts` (`walkStmts` / `walkExpr` / `stmtParts` /
  * `exprParts`), whose `switch`es and field-role tables are compile-time total.
  * This test is deliberately NOT part of `scripts/` and weakens no gate. */
 
@@ -88,13 +88,26 @@ export function violationsIn(file: string, source: string): string[] {
   return found
 }
 
+/** Names imported (with any `as` alias) from `specifier`, `type` modifiers dropped. */
+function importedFrom(source: string, specifier: string): string[] {
+  const names: string[] = []
+  for (const match of withoutComments(source).matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+["']([^"']+)["']/g)) {
+    if (match[2] !== specifier) continue
+    for (const part of match[1]!.split(",")) {
+      const name = part.trim().replace(/^type\s+/, "")
+      if (name !== "") names.push(name)
+    }
+  }
+  return names
+}
+
 describe("no hand-rolled TSIR walk remains (T-P0-38)", () => {
   const roots = (listing(path.join(repoRoot, "packages")) ?? []).map((name) => path.join(repoRoot, "packages", name, "src")).filter((directory) => listing(directory) !== undefined)
   const files = roots.flatMap((root) => sourceFiles(root))
 
   it("scans the source trees", () => {
     expect(files.length).toBeGreaterThan(20)
-    expect(files.some((file) => file.endsWith(path.join("front", "src", "tsir-walk.ts")))).toBe(true)
+    expect(files.some((file) => file.endsWith(path.join("tsir", "src", "walk.ts")))).toBe(true)
   })
 
   it("`packages/*/src` contains none of the banned structural-walk idioms", () => {
@@ -102,7 +115,7 @@ describe("no hand-rolled TSIR walk remains (T-P0-38)", () => {
     expect(violations).toEqual([])
   })
 
-  it("the analyses that walk lowered bodies go through tsir-walk.ts", () => {
+  it("the analyses that walk lowered bodies go through the @ts-lean/tsir walker", () => {
     for (const relative of [
       "packages/front/src/effects.ts",
       "packages/front/src/throws.ts",
@@ -111,7 +124,7 @@ describe("no hand-rolled TSIR walk remains (T-P0-38)", () => {
       "packages/front/src/ownership/local.ts",
       "packages/front/src/ownership/params.ts",
     ]) {
-      expect(readFileSync(path.join(repoRoot, relative), "utf8"), relative).toMatch(/from "\.\.?\/(?:\.\.\/)?tsir-walk\.ts"/)
+      expect(importedFrom(readFileSync(path.join(repoRoot, relative), "utf8"), "@ts-lean/tsir"), relative).toEqual(expect.arrayContaining([expect.stringMatching(/^(?:walkStmts|walkExpr|stmtParts|exprParts)(?: as \w+)?$/)]))
     }
   })
 

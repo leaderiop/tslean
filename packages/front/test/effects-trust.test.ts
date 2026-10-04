@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { extractProgram, refineMutationEffects } from "../src/extract.ts"
 import { effectSummary } from "../src/lower/module.ts"
-import { NUM, exprPositions, lit, meta, span, stmtPositions, syntheticProgram } from "./support/tsir-positions.ts"
+import { NUM, exprPositions, lit, meta, span, stmtPositions, syntheticProgram } from "../../tsir/test/support/positions.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))

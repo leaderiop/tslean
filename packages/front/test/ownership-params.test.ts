@@ -9,7 +9,7 @@ import { analyzeParamOwnership, ELEMENT_TO_STRING, THROWING_READS, type ParamOwn
 import { externalRetainsArgs } from "../src/ownership/local.ts"
 import { libraryRegistry, type LibraryRegistry } from "../src/registry/index.ts"
 import { extractProgram } from "../src/extract.ts"
-import { blockHosts, exprPositions, stmtPositions, syntheticProgram } from "./support/tsir-positions.ts"
+import { blockHosts, exprPositions, stmtPositions, syntheticProgram } from "../../tsir/test/support/positions.ts"
 
 /** Hand-authored TSIR for the whole-program ownership questions. The
  * extraction-side path (analyzeLocalMutation) marks `mutatesParams`; here

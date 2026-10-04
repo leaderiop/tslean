@@ -1,9 +1,8 @@
-import type { Diagnostic, LibModelId, LocalId, Place, TsirStmt, TsirType } from "@ts-lean/tsir"
+import { walkStmts, type Diagnostic, type LibModelId, type LocalId, type Place, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { SyntaxKind } from "../tsapi.ts"
 import type { Node } from "../tsapi.ts"
 import { mapType, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
-import { walkStmts } from "../tsir-walk.ts"
 import { effectChannels, enterGenBlock, leaveGenBlock } from "../adapters/effect.ts"
 import { refuseExpr, withLocalScope, type LowerContext } from "./context.ts"
 import { lowerFunctionBody, type LoweredStatements } from "./stmt.ts"
@@ -92,7 +91,7 @@ export function lowerGeneratorFunction(
 
 /** The locals the lowered block reads but does not bind (its `let`s, loop
  * bindings, catch bindings and nested lambda parameters), in walk order. Read
- * off the TSIR through the total walker (`tsir-walk.ts`). */
+ * off the TSIR through the total walker (`@ts-lean/tsir` (`walk.ts`)). */
 function tsirCaptures(body: readonly TsirStmt[]): LocalId[] {
   const referenced: LocalId[] = []
   const bound = new Set<LocalId>()

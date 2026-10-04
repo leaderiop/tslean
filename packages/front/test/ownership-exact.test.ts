@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from "vitest"
 import { analyzeExactness } from "../src/ownership/exact.ts"
 import { extractProgram, type ExtractResult } from "../src/extract.ts"
 import { REALM_ASSUMPTIONS } from "../src/ownership/realm.ts"
-import { blockHosts, exprPositions, stmtPositions, syntheticProgram, meta, lit } from "./support/tsir-positions.ts"
+import { blockHosts, exprPositions, stmtPositions, syntheticProgram, meta, lit } from "../../tsir/test/support/positions.ts"
 import type { TsirExpr } from "@ts-lean/tsir"
 import { Data, Schema } from "effect"
 

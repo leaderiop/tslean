@@ -1,13 +1,12 @@
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirExpr, TsirStmt } from "@ts-lean/tsir"
+import { walkStmts, type TsirExpr, type TsirStmt } from "@ts-lean/tsir"
 import { MUTATING_MEMBERS, mutatingMemberOf } from "../src/mutating-members.ts"
 import { findReceiverMutations, isFreshTemporary, refuseReceiverMutation } from "../src/lower/receiver-mutation.ts"
-import { walkStmts } from "../src/tsir-walk.ts"
 import { extractProgram } from "../src/extract.ts"
 import { extractCached } from "./support/extract-cache.ts"
-import { exprPositions, lit, meta, stmtPositions } from "./support/tsir-positions.ts"
+import { exprPositions, lit, meta, stmtPositions } from "../../tsir/test/support/positions.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
