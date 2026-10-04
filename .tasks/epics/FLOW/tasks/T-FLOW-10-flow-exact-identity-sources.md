@@ -3,7 +3,7 @@ id: T-FLOW-10
 title: "flowExact follows identity sources; the as-cast stop is a named rule"
 phase: FLOW
 lane: front
-status: review
+status: done
 owner: claude-impl-flow10
 claimed_at: 2026-10-04T14:29:36Z
 size: S
@@ -137,3 +137,9 @@ No new interface. `analyzeExactness`'s results are byte-identical.
 - Deviations: the reviewer asked for a test on the "refused iff leaf alone is refused" verdicts of the let/widening path; that path judges the choice at target `undefined`, so the target-sensitive verdict is pinned through the return path instead (the only path where it differs).
 - Open: none.
 - Next: unchanged from the previous entry.
+
+### 2026-10-04T18:10Z · claude-reviewer-flow10 · review → done
+- Verdict: APPROVED. Re-verified myself on the resubmitted tree (tests only; exact.ts unchanged).
+- Mutations vs ownership-exact.test.ts (516): undefined-target at leaves -> killed (new same-target test); acrossRetyping:true -> killed; every->some -> killed (3 tests); followsOperandCall guard dropped -> killed. The earlier 2,310 looser verdicts of my 145k-comparison differential all came from the array-literal leaf under cond/logic, which the new test's premise and pairs pin; old-vs-new had 0 looser unmutated.
+- Deviation "function return": every non-undefined target reaches flowExact through one line (the identity-leaf recursion); other target-bearing sites (exactLocalsOf with the local's type, nestedExact slot) share that line, so the mutation is pinned for all of them.
+- Acceptance: rg deletion no match; named test passes; 590 passed (exact + value-sources); goldens --check 48 byte-identical; pnpm check on the rebased tree: only the baseline evaluate-decision.differential (3 tests), 204 files / 6829 tests passed; check-steps 49..82 run individually: all 20 exit 0.
