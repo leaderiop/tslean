@@ -277,6 +277,18 @@ describe("replayCounterexample", () => {
     const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1, query: "no-fail" })
     expect(evidence.verdict).toBe("REFUTED")
     expect(evidence.replay.status).toBe("thrown")
+    // The real message, not the "[object Object]" a tsl-value printed as (D-06, T-RUN-01).
+    expect(evidence.replay.detail).toBe("x must be positive")
+  })
+
+  it("reports a thrown primitive by its value and a bigint result as the bigint itself", async () => {
+    const thrower = makeModule("export function dec(x: number): number {\n  if (x === 0) throw 'zero'\n  return x - 1\n}\n", null)
+    const thrown = await replayCounterexample(join(thrower.dir, "index.ts"), thrower.tsir, "dec", { model: MODEL, depth: 1, query: "no-fail" })
+    expect(thrown.replay).toEqual({ status: "thrown", detail: "zero" })
+    const big = makeModule("export function dec(x: number): number {\n  return BigInt(x) as unknown as number\n}\n", null)
+    const result = await replayCounterexample(join(big.dir, "index.ts"), big.tsir, "dec", { model: MODEL, depth: 1, query: "no-fail" })
+    expect(result.verdict).toBe("REFUTED")
+    expect(result.replay.detail).toBe(BigInt(0))
   })
 
   it("records reification failure as an unconfirmed encoder bug", async () => {

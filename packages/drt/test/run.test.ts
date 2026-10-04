@@ -9,7 +9,8 @@ import { corpusFunctions } from "../../cli/src/commands/drt.ts"
 import { readTsirGoldens } from "../../cli/src/corpus.ts"
 import { compareValues } from "../src/compare.ts"
 import type { LeanAnswer, NodeCapture } from "../src/compare.ts"
-import { ModuleWorker, OracleProcess, argsFromJson, classifyCase, makeCase, mergeReports, runDrt, runSingle } from "../src/run.ts"
+import { OracleProcess, argsFromJson, classifyCase, makeCase, mergeReports, runDrt, runSingle } from "../src/run.ts"
+import { openTsRunner } from "../src/tsrunner.ts"
 import type { DrtFunction, DrtOptions, DrtReport } from "../src/run.ts"
 
 /* T-P4-05: the DRT gate end to end.
@@ -131,13 +132,13 @@ async function rerunMinimal(report: DrtReport, fn: DrtFunction, oracle: DrtOptio
   const d = report.divergences.find((x) => x.key === fn.key)!
   const input = argsFromJson(d.minimal!.input)
   const c = { index: 0, args: input, request: JSON.stringify({ fn: fn.key, args: d.minimal!.input }), illTyped: false, illTypedReason: null, outside: null }
-  const fresh = { oracle: new OracleProcess(oracle, 5000), worker: new ModuleWorker(fn.modulePath, 5000, true) }
+  const fresh = { oracle: new OracleProcess(oracle, 5000), runner: openTsRunner(fn.modulePath, { timeoutMs: 5000, isolation: "per-call" }) }
   try {
     const r = await runSingle(fn, c, { oracle, timeoutMs: 5000, codec: corpus.codec }, fresh)
     return r.verdict.bucket === "divergence" ? r.verdict.kind : r.verdict.bucket
   } finally {
     fresh.oracle.close()
-    fresh.worker.close()
+    fresh.runner.close()
   }
 }
 
@@ -246,13 +247,13 @@ describe("strings spelled like number sentinels (T-P4-12)", () => {
       // fromJson keeps the {utf16} in-memory kind until T-VAL-02; at every type (null included) it is the string, never a number.
       const [back] = argsFromJson(JSON.parse(c.request).args)
       for (const ty of [null, { k: "str" } as const, { k: "num" } as const]) expect(compareValues({ k: "str", value: s }, back!, ty, corpus.codec.types), s).toBeNull()
-      const fresh = { oracle: new OracleProcess({ command: ORACLE, args: [], cwd: REPO }, 5000), worker: new ModuleWorker(anon!.modulePath, 5000, false) }
+      const fresh = { oracle: new OracleProcess({ command: ORACLE, args: [], cwd: REPO }, 5000), runner: openTsRunner(anon!.modulePath, { timeoutMs: 5000, isolation: "per-module" }) }
       try {
         const r = await runSingle(anon!, c, { oracle: { command: ORACLE, args: [], cwd: REPO }, timeoutMs: 5000, codec: corpus.codec }, fresh)
         expect(r.verdict, s).toEqual({ bucket: "agree", outcome: "ok" })
       } finally {
         fresh.oracle.close()
-        fresh.worker.close()
+        fresh.runner.close()
       }
     }
     // The generated inputs included the spellings (the literal pool holds them).
@@ -262,7 +263,7 @@ describe("strings spelled like number sentinels (T-P4-12)", () => {
 
   it("a Lean string answer spelled \"NaN\"/\"+Inf\" is the {utf16} string, and agrees with Node's string", async () => {
     const [fn] = pick(PARSE)
-    const fresh = { oracle: new OracleProcess({ command: ORACLE, args: [], cwd: REPO }, 5000), worker: new ModuleWorker(fn!.modulePath, 5000, false) }
+    const fresh = { oracle: new OracleProcess({ command: ORACLE, args: [], cwd: REPO }, 5000), runner: openTsRunner(fn!.modulePath, { timeoutMs: 5000, isolation: "per-module" }) }
     try {
       for (const input of ["a.NaN", "+Inf.-Inf", "NaN.b"]) {
         const r = await runSingle(fn!, makeCase(fn!, [input], 0, corpus.codec), { oracle: { command: ORACLE, args: [], cwd: REPO }, timeoutMs: 5000, codec: corpus.codec }, fresh)
@@ -276,7 +277,7 @@ describe("strings spelled like number sentinels (T-P4-12)", () => {
       expect(classify(forged, r.lean, { result: fn!.result, throws: fn!.throws }, corpus.codec.types).bucket).toBe("divergence")
     } finally {
       fresh.oracle.close()
-      fresh.worker.close()
+      fresh.runner.close()
     }
   }, 120000)
 })

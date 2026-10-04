@@ -15,8 +15,8 @@ import { translate } from "../src/translation.ts"
 import type { OracleEntry } from "../src/oracle.ts"
 import { lean, moduleText } from "./support/lean-probe.ts"
 import { arbitraryFor } from "../../drt/src/arbitrary.ts"
-import { runTs } from "../../drt/src/tsrunner.ts"
-import type { TsRunOutcome } from "../../drt/src/tsrunner.ts"
+import { openTsRunner } from "../../drt/src/tsrunner.ts"
+import type { TsOutcome } from "../../drt/src/tsrunner.ts"
 import { DEFAULT_LEAN_ROOT, moduleNamespace } from "../src/lean-names.ts"
 
 /* T-P4-02: the Lean DRT oracle.
@@ -457,20 +457,37 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
   }
   /** Node through the T-P4-04 runner (worker isolation, per-call timeout):
    * the real TS module, a divergent call reports `timeout`. */
-  const viaRunner = (outcome: TsRunOutcome): Outcome => {
-    switch (outcome.status) {
-      case "ok": return { k: "ok", v: toJson(outcome.result) }
-      case "thrown": return { k: "throw", v: toJson(outcome.thrown) }
+  const viaRunner = (outcome: TsOutcome, entry: OracleEntry): Outcome => {
+    try {
+      return mapRunner(outcome, entry)
+    } catch (failure) {
+      return { k: "error", message: `result outside the model: ${failure instanceof Error ? failure.message : String(failure)}` }
+    }
+  }
+  const mapRunner = (outcome: TsOutcome, entry: OracleEntry): Outcome => {
+    switch (outcome.k) {
+      case "returned": return { k: "ok", v: toJson(codec.encode(outcome.value, entry.result)) }
+      case "threw": {
+        const thrownType = entry.throws === null || entry.throws === "opaque" ? null : entry.throws
+        // An Error carries no model state: its message is the observable content (EL-COMP-009 §5).
+        if (outcome.thrown.k === "error") return { k: "throw", v: toJson({ k: "str", value: outcome.thrown.error.message }) }
+        return { k: "throw", v: toJson(thrownType === null ? codec.encodeUntyped(outcome.thrown.value) : codec.encode(outcome.thrown.value, thrownType)) }
+      }
+      case "stack": return { k: "nodeStack" }
       case "timeout": return { k: "timeout" }
-      case "error": return { k: "error", message: outcome.message }
+      case "runner": return { k: "error", message: outcome.message }
     }
   }
   const compare = async (name: string, args: readonly unknown[]) => {
     const { entry, lean, values } = await run(name, args)
-    const node = viaRunner(await runTs({
-      modulePath: join(REPO, FIXTURE), exportName: entry.name, args: values.map((v, i) => codec.decode(v, entry.params[i]!)),
-      argTypes: entry.params, resultType: entry.result, thrownType: entry.throws === null || entry.throws === "opaque" ? null : entry.throws, codec, timeoutMs: 3000,
-    }))
+    const runner = openTsRunner(join(REPO, FIXTURE), { timeoutMs: 3000, isolation: "per-call" })
+    let node: Outcome
+    try {
+      const [outcome] = await runner.run([{ exportName: entry.name, kind: "function", async: false, args: values.map((v, i) => codec.decode(v, entry.params[i]!)) }])
+      node = viaRunner(outcome!, entry)
+    } finally {
+      runner.close()
+    }
     return { lean, node, verdict: classify(node, lean) }
   }
   /** Node in-process: an engine stack overflow is visible as a RangeError. */

@@ -1,228 +1,374 @@
 import { Worker } from "node:worker_threads"
 import { isAbsolute, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
-import { typeTable, valueCodec } from "@ts-lean/tsir"
-import type { TslValue, TsirType, ValueCodec } from "@ts-lean/tsir"
+import type { JsErrorInfo } from "./compare.ts"
 
-/** A differential-testing call request: import the real TypeScript module
- * (Node type stripping), invoke `exportName` with `args`, and capture the
- * outcome plus the post-state of the arguments.
+/* T-RUN-01 — the one runner of the user's TypeScript (D-06, ADR-EL-014).
  *
- * `args` are plain JS values (already decoded); they must be structured-clone
- * compatible — the model produces no functions, so captured values are. The
- * worker hands back the argument values it actually passed to the callee, so
- * mutations of owned parameters are visible as post-state. */
-export interface TsRunRequest {
-  /** Path to the user's `.ts` module (absolute, or relative to the cwd). */
-  readonly modulePath: string
+ * `openTsRunner(modulePath, options)` imports the real module (Node type
+ * stripping) in a worker thread and serves calls in arrival order. It is
+ * TOTAL: `run(calls)` resolves every call to a `TsOutcome` and never rejects,
+ * and no event handler throws into the event loop. It does NOT encode: a value
+ * comes back as the structured clone of what the function produced (bigint
+ * survives the clone), together with the facts only the worker can see before
+ * the clone erases them (class-instance prototypes, accessors, symbol keys,
+ * array holes), a thrown `Error`'s constructor/name/message, and the engine's
+ * call-stack `RangeError`.
+ *
+ * Timer discipline: the call timer measures the head of the queue only (a
+ * pipelined call waits for the calls before it, so its clock starts when it
+ * becomes the head), the load timer measures the import, and a generation
+ * counter makes a late message from a terminated worker unable to settle a
+ * newer call. */
+
+/** One call: `kind: "constant"` reads the export instead of calling it. */
+export interface TsCall {
   readonly exportName: string
+  readonly kind: "function" | "constant"
+  readonly async: boolean
   readonly args: readonly unknown[]
-  /** Type guidance used to encode results, post-state and thrown values as
-   * tsl-value; `null`/absent encodes structurally. */
-  readonly argTypes?: readonly (TsirType | null)[]
-  readonly resultType?: TsirType | null
-  readonly thrownType?: TsirType | null
-  /** The codec that encodes at the types above; absent, only untyped (`null`) positions can be encoded. */
-  readonly codec?: ValueCodec
-  /** Per-call timeout (default 5000 ms): a call exceeding it terminates the
-   * worker and reports `timeout`. */
-  readonly timeoutMs?: number
 }
 
-/** A post-state argument tsl-value/0 cannot represent (e.g. a bigint):
- * recorded, never thrown (T-BUG-01). */
-export interface OutsideModel {
-  readonly k: "outside"
-  readonly reason: string
+/** A fact the structured clone erased. `path` is `$` (the returned value),
+ * `$<thrown>` (the thrown value) or `$arg<i>` (an argument after the call),
+ * followed by the position inside it. `detail` names the class of an
+ * `instance`. */
+export interface Erased {
+  readonly path: string
+  readonly what: "instance" | "accessor" | "symbol-keys" | "hole"
+  readonly detail?: string
 }
 
-/** The captured outcome. `postArgs` are the arguments re-encoded after the
- * call — for backward functions the callee's mutation of an owned parameter
- * shows up here. An entry tsl-value/0 cannot represent is `OutsideModel`
- * rather than failing the whole outcome. A `{shared}` envelope captured for
- * T-PS-04 replay decodes through the same `decodeArgs` entry point. */
-export type TsRunOutcome =
-  | { readonly status: "ok"; readonly result: TslValue; readonly postArgs: readonly (TslValue | OutsideModel)[] }
-  | { readonly status: "thrown"; readonly thrown: TslValue; readonly postArgs: readonly (TslValue | OutsideModel)[] }
-  | { readonly status: "timeout"; readonly timeoutMs: number }
-  | { readonly status: "error"; readonly message: string }
+export type Thrown =
+  | { readonly k: "error"; readonly error: JsErrorInfo }
+  | { readonly k: "value"; readonly value: unknown }
 
-const DEFAULT_TIMEOUT_MS = 5000
+export type TsOutcome =
+  | { readonly k: "returned"; readonly value: unknown; readonly argsAfter: readonly unknown[]; readonly erased: readonly Erased[] }
+  | { readonly k: "threw"; readonly thrown: Thrown; readonly argsAfter: readonly unknown[]; readonly erased: readonly Erased[] }
+  /** The engine's own call-stack limit: not ECMAScript semantics. */
+  | { readonly k: "stack" }
+  | { readonly k: "timeout"; readonly ms: number }
+  | { readonly k: "runner"; readonly cause: "load" | "load-timeout" | "not-callable" | "uncloneable" | "died"; readonly message: string }
 
-/** Eval-worker bootstrap: runs as CommonJS, so `require` is available; the
- * user module is imported by absolute file URL and type stripping applies by
- * extension. A throw of the called function comes back as a `done` message
- * with `ok: false`; a module that fails to load is an `error` message; `args` echoes the possibly-mutated argument values. */
+export interface TsRunnerOptions {
+  /** Per-call budget, measured from the moment the call is at the head of the queue. */
+  readonly timeoutMs: number
+  /** `per-call` recycles the worker after every call (module state never survives a call). */
+  readonly isolation: "per-call" | "per-module"
+  /** Budget for importing the module (default 60000 ms). */
+  readonly loadTimeoutMs?: number
+}
+
+export interface TsRunner {
+  /** One outcome per call, in order. Never rejects, never throws; resolves within loadTimeoutMs + n·timeoutMs. */
+  run(calls: readonly TsCall[]): Promise<TsOutcome[]>
+  /** Workers replaced after a fault (a timeout, a death). */
+  readonly restarts: number
+  close(): void
+}
+
+export const DEFAULT_LOAD_TIMEOUT_MS = 60000
+
+/** The worker: imports the module once, then runs calls in arrival order. It
+ * classifies what only it can see before the structured clone erases it. */
 const WORKER_SOURCE = `
-// The user module specifier is only known at call time (DRT imports arbitrary
-// captured modules), so a dynamic import is required here by design.
 const { workerData, parentPort } = require("node:worker_threads")
-async function main() {
-  // A module that fails to load (missing file, syntax error, a throwing
-  // top-level statement) is a runner error, never a "thrown" outcome of the
-  // called function: conflating them let a replay "confirm" a counterexample
-  // against a module that does not exist (T-PS-11).
-  let mod
-  try {
-    mod = await import(workerData.moduleUrl)
-  } catch (failure) {
-    parentPort.postMessage({
-      kind: "error",
-      message: "tsl-value: cannot load module: " + (failure instanceof Error ? failure.message : String(failure)),
-    })
+const PLAIN = new Set([Object.prototype, Array.prototype, Map.prototype, Set.prototype, null])
+function erasedIn(v, path, out, depth) {
+  if (depth > 64 || out.length > 8) return
+  if (v === null || typeof v !== "object") return
+  const proto = Object.getPrototypeOf(v)
+  if (!PLAIN.has(proto)) {
+    const ctor = proto && proto.constructor && proto.constructor.name
+    out.push({ path, what: "instance", detail: ctor || "an anonymous class" })
     return
   }
-  let outcome
-  try {
-    const fn = mod[workerData.exportName]
-    if (typeof fn !== "function") {
-      parentPort.postMessage({
-        kind: "error",
-        message: "tsl-value: export " + JSON.stringify(workerData.exportName) + " is not a function",
-      })
-      return
-    }
-    outcome = { ok: true, value: await fn(...workerData.args) }
-  } catch (thrown) {
-    outcome = { ok: false, value: thrown }
-  }
-  // Posting is outside the call's try: a result the structured clone cannot
-  // copy (a function, an accessor that throws) is a runner error, never
-  // a "thrown" outcome of the called function — replay confirms throws.
-  try {
-    parentPort.postMessage({ kind: "done", ok: outcome.ok, value: outcome.value, args: workerData.args })
-  } catch (failure) {
-    parentPort.postMessage({
-      kind: "error",
-      message: "tsl-value: cannot post the outcome: " + (failure instanceof Error ? failure.message : String(failure)),
-    })
+  if (Object.getOwnPropertySymbols(v).length > 0) out.push({ path, what: "symbol-keys" })
+  if (v instanceof Map) { let i = 0; for (const [k, x] of v) { erasedIn(k, path + "<key #" + i + ">", out, depth + 1); erasedIn(x, path + "<value #" + i + ">", out, depth + 1); i += 1 } return }
+  if (v instanceof Set) { let i = 0; for (const x of v) { erasedIn(x, path + "{#" + i + "}", out, depth + 1); i += 1 } return }
+  if (Array.isArray(v)) { for (let i = 0; i < v.length; i += 1) { if (!(i in v)) out.push({ path: path + "[" + i + "]", what: "hole" }); else erasedIn(v[i], path + "[" + i + "]", out, depth + 1) } return }
+  for (const key of Object.keys(v)) {
+    const d = Object.getOwnPropertyDescriptor(v, key)
+    if (d && (d.get || d.set)) { out.push({ path: path + "." + key, what: "accessor" }); continue }
+    erasedIn(v[key], path + "." + key, out, depth + 1)
   }
 }
-main()
+function errorInfo(e) {
+  let ctor = "Error"
+  try { const p = Object.getPrototypeOf(e); ctor = (p && p.constructor && p.constructor.name) || "Error" } catch {}
+  return { ctor, name: String(e.name), message: String(e.message) }
+}
+let mod
+let loadError = null
+const queue = []
+let busy = false
+async function drain() {
+  if (busy) return
+  busy = true
+  while (queue.length > 0) {
+    const call = queue.shift()
+    let reply
+    if (loadError !== null) {
+      reply = { id: call.id, runner: "load", message: loadError }
+    } else {
+      let outcome
+      try {
+        const target = mod[call.exportName]
+        if (call.kind === "constant") outcome = { ok: true, value: target }
+        else if (typeof target !== "function") outcome = { runner: "not-callable", message: "export " + JSON.stringify(call.exportName) + " is not a function" }
+        else {
+          const r = target(...call.args)
+          outcome = { ok: true, value: call.async ? await r : r }
+        }
+      } catch (thrown) {
+        if (thrown instanceof RangeError && /Maximum call stack size exceeded/.test(String(thrown.message))) outcome = { stack: true }
+        else if (thrown instanceof Error) outcome = { ok: false, error: errorInfo(thrown) }
+        else outcome = { ok: false, value: thrown }
+      }
+      const erased = []
+      if (outcome.ok === true || (outcome.ok === false && outcome.error === undefined)) erasedIn(outcome.value, outcome.ok ? "$" : "$<thrown>", erased, 0)
+      call.args.forEach((a, i) => erasedIn(a, "$arg" + i, erased, 0))
+      reply = { id: call.id, ...outcome, args: call.args, erased }
+    }
+    try {
+      parentPort.postMessage(reply)
+    } catch (failure) {
+      parentPort.postMessage({ id: call.id, runner: "uncloneable", message: failure instanceof Error ? failure.message : String(failure) })
+    }
+  }
+  busy = false
+}
+parentPort.on("message", (call) => { queue.push(call); void drain() })
+import(workerData.moduleUrl).then(
+  (m) => { mod = m; parentPort.postMessage({ ready: true }) },
+  (failure) => { loadError = "cannot load module: " + (failure instanceof Error ? failure.message : String(failure)); parentPort.postMessage({ ready: true }) },
+)
 `
 
-interface RawMessage {
-  readonly kind: "done" | "error"
+interface WorkerReply {
+  readonly id?: number
+  readonly ready?: boolean
+  readonly runner?: "load" | "not-callable" | "uncloneable"
+  readonly message?: string
+  readonly stack?: boolean
+  readonly error?: JsErrorInfo
   readonly ok?: boolean
   readonly value?: unknown
   readonly args?: readonly unknown[]
-  readonly message?: string
+  readonly erased?: readonly Erased[]
 }
 
-const NO_TYPES: ValueCodec = valueCodec(typeTable([]))
-
-/** Encode at the declared type through the codec, or structurally (`encodeUntyped`) at a raw position;
- * a value with no encoding at its type throws `TslValueError`. */
-function encodeAtOrRaw(codec: ValueCodec | undefined, x: unknown, ty: TsirType | null | undefined): TslValue {
-  const c = codec ?? NO_TYPES
-  return ty === null || ty === undefined ? c.encodeUntyped(x) : c.encode(x, ty)
+interface QueuedCall {
+  readonly id: number
+  readonly call: TsCall
+  readonly done: (r: TsOutcome) => void
 }
 
-function encodeThrown(thrown: unknown, thrownType: TsirType | null | undefined, codec?: ValueCodec): TslValue {
-  if (thrown instanceof Error) {
-    // Error objects carry no enumerable model state; the message is the
-    // observable content (EL-COMP-009 §5 strings).
-    return { k: "str", value: thrown.message }
+const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
+
+/** Map one worker reply to an outcome; a malformed reply is a `died`, never a throw. */
+function outcomeOf(reply: WorkerReply): TsOutcome {
+  if (reply.runner !== undefined) return { k: "runner", cause: reply.runner, message: reply.message ?? "unknown runner error" }
+  if (reply.stack === true) return { k: "stack" }
+  const argsAfter = reply.args ?? []
+  const erased = reply.erased ?? []
+  if (reply.ok === true) return { k: "returned", value: reply.value, argsAfter, erased }
+  if (reply.error !== undefined) return { k: "threw", thrown: { k: "error", error: reply.error }, argsAfter, erased }
+  if (reply.ok === false) return { k: "threw", thrown: { k: "value", value: reply.value }, argsAfter, erased }
+  return { k: "runner", cause: "died", message: "the worker sent a reply the runner does not know" }
+}
+
+class Runner implements TsRunner {
+  restarts = 0
+  private worker: Worker | null = null
+  private ready = false
+  private generation = 0
+  private nextId = 0
+  private readonly queue: QueuedCall[] = []
+  private timer: ReturnType<typeof setTimeout> | null = null
+
+  private readonly moduleUrl: string
+  private readonly timeoutMs: number
+  private readonly loadTimeoutMs: number
+  private readonly perCall: boolean
+
+  constructor(modulePath: string, options: TsRunnerOptions) {
+    this.moduleUrl = pathToFileURL(isAbsolute(modulePath) ? modulePath : resolve(modulePath)).href
+    this.timeoutMs = options.timeoutMs
+    this.loadTimeoutMs = options.loadTimeoutMs ?? DEFAULT_LOAD_TIMEOUT_MS
+    this.perCall = options.isolation === "per-call"
   }
-  return encodeAtOrRaw(codec, thrown, thrownType)
-}
 
-/** Call the real module export in a fresh worker thread and capture the
- * outcome and argument post-state as tsl-value.
- *
- * Every call gets a fresh worker, so module-level state resets between calls:
- * two calls of the same function each observe the module's initial state.
- * The corpus MUST NOT rely on module-level state — flagged as an assumption
- * for DRT reports (ADR-EL-014). */
-export async function runTs(request: TsRunRequest): Promise<TsRunOutcome> {
-  const timeoutMs = request.timeoutMs ?? DEFAULT_TIMEOUT_MS
-  const moduleUrl = pathToFileURL(
-    isAbsolute(request.modulePath) ? request.modulePath : resolve(request.modulePath),
-  ).href
-  const worker = new Worker(WORKER_SOURCE, {
-    eval: true,
-    workerData: { moduleUrl, exportName: request.exportName, args: [...request.args] },
-  })
-
-  return new Promise<TsRunOutcome>((resolveOutcome) => {
-    let settled = false
-    const finish = (outcome: TsRunOutcome): void => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      void worker.terminate()
-      resolveOutcome(outcome)
-    }
-    const timer = setTimeout(() => {
-      finish({ status: "timeout", timeoutMs })
-    }, timeoutMs)
-    worker.on("message", (payload: unknown) => {
-      if (settled) return
-      const raw = payload as RawMessage
-      if (raw.kind === "error") {
-        finish({ status: "error", message: raw.message ?? "unknown runner error" })
-        return
+  /** Run `f` for the worker of generation `gen`; anything it throws is a death of that worker, never an uncaught exception. */
+  private guarded(gen: number, f: () => void): void {
+    try {
+      f()
+    } catch (failure) {
+      try {
+        if (gen === this.generation) this.fault({ k: "runner", cause: "died", message: `runner failure: ${messageOf(failure)}` })
+      } catch {
+        // Nothing further can be done: the next run() starts a fresh worker.
       }
-      // Each post-arg is encoded on its own: one that tsl-value/0 cannot
-      // represent (e.g. a bigint) becomes OutsideModel, it never fails the
-      // whole outcome (T-BUG-01).
-      const postArgs: (TslValue | OutsideModel)[] = request.args.map((_, i) => {
-        try {
-          return encodeAtOrRaw(request.codec, raw.args?.[i], request.argTypes?.[i])
-        } catch (error) {
-          return { k: "outside", reason: error instanceof Error ? error.message : String(error) }
+    }
+  }
+
+  private start(): void {
+    const gen = ++this.generation
+    this.ready = false
+    let worker: Worker
+    try {
+      worker = new Worker(WORKER_SOURCE, { eval: true, workerData: { moduleUrl: this.moduleUrl } })
+    } catch (failure) {
+      this.worker = null
+      this.failAll({ k: "runner", cause: "died", message: `cannot start the worker: ${messageOf(failure)}` })
+      return
+    }
+    this.worker = worker
+    // A module that never finishes loading is a runner defect, not a timeout of the call.
+    this.clearTimer()
+    this.timer = setTimeout(() => {
+      this.guarded(gen, () => {
+        if (gen === this.generation && !this.ready) {
+          this.restarts += 1
+          this.failAll({ k: "runner", cause: "load-timeout", message: `module did not load within ${this.loadTimeoutMs} ms` })
         }
       })
-      if (raw.ok) {
-        try {
-          finish({
-            status: "ok",
-            result: encodeAtOrRaw(request.codec, raw.value, request.resultType),
-            postArgs,
-          })
-        } catch (error) {
-          finish({
-            status: "error",
-            message: `tsl-value: result outside the model: ${error instanceof Error ? error.message : String(error)}`,
-          })
+    }, this.loadTimeoutMs)
+    worker.on("message", (payload: unknown) => {
+      this.guarded(gen, () => {
+        if (gen !== this.generation) return
+        const reply = (payload ?? {}) as WorkerReply
+        if (reply.ready === true) {
+          this.ready = true
+          for (const q of [...this.queue]) this.send(q)
+          this.armTimer()
+          return
         }
-        return
-      }
-      try {
-        finish({
-          status: "thrown",
-          thrown: encodeThrown(raw.value, request.thrownType, request.codec),
-          postArgs,
-        })
-      } catch (error) {
-        finish({
-          status: "error",
-          message: `tsl-value: thrown value outside the model: ${error instanceof Error ? error.message : String(error)}`,
-        })
-      }
+        const head = this.queue[0]
+        if (head === undefined || head.id !== reply.id) return
+        this.queue.shift()
+        head.done(outcomeOf(reply))
+        if (this.perCall) this.recycle()
+        else this.armTimer()
+      })
     })
     worker.on("error", (payload: unknown) => {
-      finish({ status: "error", message: (payload as Error).message })
+      this.guarded(gen, () => {
+        if (gen === this.generation) this.died(`worker error: ${messageOf(payload)}`)
+      })
     })
     worker.on("exit", (payload: unknown) => {
-      const code = payload as number
-      if (!settled && code !== 0) {
-        finish({ status: "error", message: `tsl-value: runner worker exited with code ${code}` })
-      }
+      this.guarded(gen, () => {
+        if (gen === this.generation) this.died(`worker exited with code ${String(payload)}`)
+      })
     })
-  })
+  }
+
+  /** A worker death: during the load nothing can run, so every queued call gets it; later, the head call gets it and the rest re-run on a fresh worker. */
+  private died(message: string): void {
+    if (this.queue.length === 0) {
+      this.stop() // an idle worker that died is replaced by the next run()
+      return
+    }
+    const outcome: TsOutcome = { k: "runner", cause: "died", message }
+    if (!this.ready) {
+      this.restarts += 1
+      this.failAll(outcome)
+    } else this.fault(outcome)
+  }
+
+  private send(q: QueuedCall): void {
+    try {
+      this.worker!.postMessage({ id: q.id, ...q.call })
+    } catch (failure) {
+      // The arguments cannot be copied to the worker: this call alone is lost.
+      const at = this.queue.indexOf(q)
+      if (at >= 0) this.queue.splice(at, 1)
+      q.done({ k: "runner", cause: "uncloneable", message: `the arguments cannot be copied to the worker: ${messageOf(failure)}` })
+    }
+  }
+
+  private clearTimer(): void {
+    if (this.timer !== null) clearTimeout(this.timer)
+    this.timer = null
+  }
+
+  private armTimer(): void {
+    if (!this.ready) return // the load timer is running
+    this.clearTimer()
+    if (this.queue.length === 0) return
+    const gen = this.generation
+    this.timer = setTimeout(() => {
+      this.guarded(gen, () => {
+        if (gen === this.generation) this.fault({ k: "timeout", ms: this.timeoutMs })
+      })
+    }, this.timeoutMs)
+  }
+
+  private stop(): void {
+    this.generation += 1
+    this.clearTimer()
+    const w = this.worker
+    this.worker = null
+    this.ready = false
+    if (w !== null) {
+      try {
+        w.terminate().catch(() => {})
+      } catch {
+        // already gone
+      }
+    }
+  }
+
+  private recycle(): void {
+    this.stop()
+    if (this.queue.length > 0) this.start()
+  }
+
+  /** The head call gets `outcome`; the worker is replaced and the rest re-sent. */
+  private fault(outcome: TsOutcome): void {
+    const head = this.queue.shift()
+    this.restarts += 1
+    this.stop()
+    head?.done(outcome)
+    if (this.queue.length > 0) this.start()
+  }
+
+  /** Every queued call gets `outcome`; the worker is dropped. */
+  private failAll(outcome: TsOutcome): void {
+    const all = this.queue.splice(0)
+    this.stop()
+    for (const q of all) q.done(outcome)
+  }
+
+  run(calls: readonly TsCall[]): Promise<TsOutcome[]> {
+    try {
+      if (calls.length === 0) return Promise.resolve([])
+      const wasIdle = this.queue.length === 0
+      const results = calls.map((call) => new Promise<TsOutcome>((done) => {
+        const q: QueuedCall = { id: this.nextId++, call, done }
+        this.queue.push(q)
+      }))
+      if (this.worker === null) this.start()
+      else if (this.ready) for (const q of this.queue.slice(this.queue.length - calls.length)) this.send(q)
+      if (wasIdle) this.armTimer()
+      return Promise.all(results)
+    } catch (failure) {
+      return Promise.resolve(calls.map((): TsOutcome => ({ k: "runner", cause: "died", message: `runner failure: ${messageOf(failure)}` })))
+    }
+  }
+
+  close(): void {
+    try {
+      this.failAll({ k: "runner", cause: "died", message: "the runner was closed" })
+    } catch {
+      // closing never throws
+    }
+  }
 }
 
-/** Decode tsl-value arguments for a call — the entry point T-PS-04 uses to
- * replay a captured counterexample through `runTs`. */
-export function decodeArgs(
-  args: readonly TslValue[],
-  types: readonly (TsirType | null)[],
-  codec: ValueCodec,
-): unknown[] {
-  return args.map((arg, i) => {
-    const ty = types[i] ?? null
-    if (ty === null) throw new Error(`tsl-value: argument ${i} has no declared type to decode at`)
-    return codec.decode(arg, ty)
-  })
+/** Open the one runner of a module. Nothing is imported until the first `run`. */
+export function openTsRunner(modulePath: string, options: TsRunnerOptions): TsRunner {
+  return new Runner(modulePath, options)
 }

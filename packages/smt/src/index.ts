@@ -15,5 +15,4 @@ export {
   reifyInputs,
   replayCounterexample,
   symbolForParam,
-  tslToJs,
 } from "./reify.ts"

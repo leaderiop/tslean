@@ -9,9 +9,10 @@
 // replay results, so an auditor can re-derive the verdict.
 
 import type { TsirExpr, TsirFunction, TsirModule, TsirParam, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import type { DeclTable, TslValue } from "@ts-lean/tsir"
+import type { DeclTable } from "@ts-lean/tsir"
 import { programTypeTable, recordOf } from "@ts-lean/tsir"
-import { runTs } from "@ts-lean/drt"
+import { openTsRunner } from "@ts-lean/drt"
+import type { TsOutcome } from "@ts-lean/drt"
 import { resolve } from "node:path"
 import { recordDeclsOf, selectorOf, smtName } from "./encode.ts"
 import { canonicalSymbol, recordCtorSymbol, sameSymbol } from "./names.ts"
@@ -723,6 +724,9 @@ export function inputClass(model: string, fn: TsirFunction, tsir: TsirModule): s
   return parts.length === 1 ? parts[0]! : `(and ${parts.join(" ")})`
 }
 
+/** The real call's budget in one replay attempt, in milliseconds. */
+const REPLAY_TIMEOUT_MS = 5000
+
 async function replayOnce(
   modulePath: string,
   tsir: TsirModule,
@@ -755,23 +759,28 @@ async function replayOnce(
     return { kind: "unconfirmed", evidence: { ...unconfirmed(cex, error instanceof Error ? error.message : String(error)), args, ...recorded } }
   }
 
-  const run = await runTs({
-    modulePath: resolve(modulePath),
-    exportName: fn.name,
-    args: [...args],
-  })
-  if (run.status === "timeout") {
-    return { kind: "unconfirmed", evidence: { ...base(cex, args), ...recorded, replay: { status: "timeout", detail: run.timeoutMs }, verdict: "unconfirmed", reason: "replay timed out — cannot confirm" } }
+  // One attempt, one call, one fresh worker: the module's state never carries over between replays.
+  const runner = openTsRunner(resolve(modulePath), { timeoutMs: REPLAY_TIMEOUT_MS, isolation: "per-call" })
+  let run: TsOutcome
+  try {
+    run = (await runner.run([{ exportName: fn.name, kind: "function", async: false, args: [...args] }]))[0]!
+  } finally {
+    runner.close()
   }
-  if (run.status === "error") {
+  if (run.k === "timeout") {
+    return { kind: "unconfirmed", evidence: { ...base(cex, args), ...recorded, replay: { status: "timeout", detail: run.ms }, verdict: "unconfirmed", reason: "replay timed out — cannot confirm" } }
+  }
+  if (run.k === "runner") {
     return { kind: "unconfirmed", evidence: { ...base(cex, args), ...recorded, replay: { status: "error", detail: run.message }, verdict: "unconfirmed", reason: `replay failed: ${run.message}` } }
   }
-  if (run.status === "thrown") {
+  if (run.k === "threw" || run.k === "stack") {
     // The bounded encoding has no throwing path: a real throw on inputs the
-    // requires admit is a divergence the query's violation stands for.
-    return { kind: "confirmed", evidence: { ...base(cex, args), ...recorded, replay: { status: "thrown", detail: String(run.thrown) }, verdict: "REFUTED" } }
+    // requires admit is a divergence the query's violation stands for. The
+    // engine's call-stack limit confirms like a throw (T-RUN-02 moves it outside).
+    const detail = run.k === "stack" ? "RangeError: Maximum call stack size exceeded" : run.thrown.k === "error" ? run.thrown.error.message : String(run.thrown.value)
+    return { kind: "confirmed", evidence: { ...base(cex, args), ...recorded, replay: { status: "thrown", detail }, verdict: "REFUTED" } }
   }
-  const result = tslToJs(run.result)
+  const result = run.value
   if (query === "no-fail") {
     if (typeof result === "number" && Number.isSafeInteger(result)) {
       return { kind: "unconfirmed", evidence: { ...unconfirmed(cex, `the real result ${String(result)} is a safe integer`), args, ...recorded, replay: { status: "ok", detail: result } } }
@@ -794,31 +803,6 @@ async function replayOnce(
   // result (T-PS-20). Reporting only: it does not affect the verdict.
   const expected = expectedOf(violated, bindings)
   return { kind: "confirmed", evidence: { ...base(cex, args), ...recorded, replay: { status: "ok", detail: result }, verdict: "REFUTED", reason: "an ensures clause is violated by the real result", ...(expected === undefined ? {} : { expected }) } }
-}
-
-/** Decode a tsl-value to the plain JavaScript value it denotes (the shape
- * the replay evaluator and a human auditor read). */
-export function tslToJs(v: TslValue): unknown {
-  switch (v.k) {
-    // The runner encodes a real double; an unsafe integer (2^60) is still
-    // the JavaScript number the digits spell.
-    case "int": return Number(v.digits)
-    case "negZero": return -0
-    case "frac": return Number(v.decimal)
-    case "nan": return Number.NaN
-    case "posInf": return Number.POSITIVE_INFINITY
-    case "negInf": return Number.NEGATIVE_INFINITY
-    case "bool": return v.value
-    case "undef": return undefined
-    case "str": return v.value
-    case "arr": return v.items.map(tslToJs)
-    case "rec": return Object.fromEntries(v.fields.map(([k, x]) => [k, tslToJs(x)]))
-    case "map": return new Map(v.entries.map(([k, x]) => [tslToJs(k), tslToJs(x)]))
-    case "set": return new Set(v.values.map(tslToJs))
-    case "variant": return { tag: v.tag, value: tslToJs(v.value) }
-    case "ref": case "shared":
-      throw new EncoderBug("tslToJs: heap references are outside the v0 replay evaluator")
-  }
 }
 
 function base(cex: { readonly model: string; readonly depth: number }, args: readonly unknown[]): { readonly model: string; readonly depth: number; readonly args: readonly unknown[] } {

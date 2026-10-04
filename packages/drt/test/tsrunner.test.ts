@@ -3,321 +3,158 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 
-import { typeTable, valueCodec } from "@ts-lean/tsir"
-import type { TslValue, TsirType } from "@ts-lean/tsir"
-import { decodeArgs, runTs } from "../src/tsrunner.ts"
+import { openTsRunner } from "../src/tsrunner.ts"
+import type { TsCall, TsOutcome, TsRunnerOptions } from "../src/tsrunner.ts"
 import { FIXTURES } from "./tsrunner.fixtures.ts"
 
-// Fixture modules live in a per-run temp directory; `runTs` imports the real
-// `.ts` files under Node type stripping, exactly like the corpus will.
+// The runner interface (D-06): one table covers every outcome. Fixture
+// modules live in a per-run temp directory; the runner imports the real `.ts`
+// files under Node type stripping, exactly like the corpus.
 const fixtureDir = mkdtempSync(path.join(tmpdir(), "tsl-tsrunner-"))
-for (const fixture of FIXTURES) {
-  writeFileSync(path.join(fixtureDir, fixture.name), fixture.source)
-}
+for (const fixture of FIXTURES) writeFileSync(path.join(fixtureDir, fixture.name), fixture.source)
 const fixturePath = (name: string): string => path.join(fixtureDir, name)
+const BEHAVIOURS = fixturePath("behaviours.ts")
 
-const counterDecl = {
-  k: "record",
-  id: "t:fixtures#Counter",
-  name: "Counter",
-  fields: [{ name: "count", type: { k: "num" }, optional: false }],
-  exact: true,
-} as const
+const call = (exportName: string, ...args: unknown[]): TsCall => ({ exportName, kind: "function", async: false, args })
+const asyncCall = (exportName: string, ...args: unknown[]): TsCall => ({ exportName, kind: "function", async: true, args })
+const constant = (exportName: string): TsCall => ({ exportName, kind: "constant", async: false, args: [] })
 
-const counterCodec = valueCodec(typeTable([counterDecl]))
-
-describe("runTs results", () => {
-  it("reports a module that does not load as a runner error, never as a thrown outcome (T-PS-11)", async () => {
-    const missing = await runTs({ modulePath: fixturePath("does-not-exist.ts"), exportName: "add", args: [1, 2] })
-    expect(missing.status).toBe("error")
-    if (missing.status === "error") expect(missing.message).toContain("cannot load module")
-    const brokenPath = fixturePath("throws-on-load.ts")
-    writeFileSync(brokenPath, "throw new Error('top-level')\nexport function f(): number { return 1 }\n")
-    const broken = await runTs({ modulePath: brokenPath, exportName: "f", args: [] })
-    expect(broken.status).toBe("error")
-  })
-
-  it("reports a result the worker cannot post back as a runner error, never as a thrown outcome (reviewer, T-PS-11)", async () => {
-    // A normal return whose value the structured clone rejects (an accessor
-    // that throws, a function) used to be caught by the call's own catch and
-    // reported as a throw, which replay confirms.
-    const p = fixturePath("unpostable.ts")
-    writeFileSync(p, "export function getterThrows(): unknown { return { get x(): number { throw new Error('no') } } }\nexport function fnResult(): unknown { return () => 1 }\n")
-    for (const exportName of ["getterThrows", "fnResult"]) {
-      const outcome = await runTs({ modulePath: p, exportName, args: [] })
-      expect(outcome.status, exportName).toBe("error")
-      if (outcome.status === "error") expect(outcome.message).toContain("cannot post the outcome")
-    }
-  })
-
-  it("calls a pure function and encodes the result as tsl-value", async () => {
-    const outcome = await runTs({
-      modulePath: fixturePath("math.ts"),
-      exportName: "add",
-      args: [2, 3],
-      resultType: { k: "num" },
-    })
-    expect(outcome.status).toBe("ok")
-    if (outcome.status !== "ok") return
-    expect(outcome.result).toEqual({ k: "int", digits: "5" })
-    expect(outcome.postArgs).toEqual([
-      { k: "int", digits: "2" },
-      { k: "int", digits: "3" },
-    ])
-  })
-
-  it("captures a negative-zero result per EL-COMP-009 §2", async () => {
-    const outcome = await runTs({
-      modulePath: fixturePath("math.ts"),
-      exportName: "negZero",
-      args: [],
-      resultType: { k: "num" },
-    })
-    expect(outcome.status).toBe("ok")
-    if (outcome.status !== "ok") return
-    expect(outcome.result).toEqual({ k: "negZero" })
-  })
-
-  it("awaits async exports", async () => {
-    const outcome = await runTs({
-      modulePath: fixturePath("math.ts"),
-      exportName: "twice",
-      args: [21],
-      resultType: { k: "num" },
-    })
-    expect(outcome.status).toBe("ok")
-    if (outcome.status !== "ok") return
-    expect(outcome.result).toEqual({ k: "int", digits: "42" })
-  })
-})
-
-describe("runTs thrown values", () => {
-  it("captures an Error as its message string", async () => {
-    const outcome = await runTs({
-      modulePath: fixturePath("thrower.ts"),
-      exportName: "boom",
-      args: ["boom"],
-    })
-    expect(outcome.status).toBe("thrown")
-    if (outcome.status !== "thrown") return
-    expect(outcome.thrown).toEqual({ k: "str", value: "boom" })
-    expect(outcome.postArgs).toEqual([{ k: "str", value: "boom" }])
-  })
-
-  it("captures thrown primitive values losslessly", async () => {
-    const outcome = await runTs({
-      modulePath: fixturePath("thrower.ts"),
-      exportName: "throwValue",
-      args: [42],
-    })
-    expect(outcome.status).toBe("thrown")
-    if (outcome.status !== "thrown") return
-    expect(outcome.thrown).toEqual({ k: "int", digits: "42" })
-  })
-
-  it("captures async throws", async () => {
-    const outcome = await runTs({
-      modulePath: fixturePath("thrower.ts"),
-      exportName: "asyncBoom",
-      args: ["late"],
-    })
-    expect(outcome.status).toBe("thrown")
-    if (outcome.status !== "thrown") return
-    expect(outcome.thrown).toEqual({ k: "str", value: "late" })
-  })
-})
-
-describe("runTs argument post-state", () => {
-  it("captures a callee's mutation of an owned parameter", async () => {
-    const counterTy: TsirType = { k: "ref", decl: counterDecl.id }
-    const outcome = await runTs({
-      modulePath: fixturePath("owned.ts"),
-      exportName: "bump",
-      args: [{ count: 1 }],
-      argTypes: [counterTy],
-      resultType: { k: "num" },
-      codec: counterCodec,
-    })
-    expect(outcome.status).toBe("ok")
-    if (outcome.status !== "ok") return
-    expect(outcome.result).toEqual({ k: "int", digits: "2" })
-    expect(outcome.postArgs[0]).toEqual({
-      k: "rec",
-      fields: [["count", { k: "int", digits: "2" }]],
-    })
-  })
-
-  it("captures mutation of a string field", async () => {
-    const outcome = await runTs({
-      modulePath: fixturePath("owned.ts"),
-      exportName: "rename",
-      args: [{ name: "ann" }],
-    })
-    expect(outcome.status).toBe("ok")
-    if (outcome.status !== "ok") return
-    expect(outcome.postArgs[0]).toEqual({
-      k: "rec",
-      fields: [["name", { k: "str", value: "renamed" }]],
-    })
-  })
-})
-
-describe("runTs timeouts and isolation", () => {
-  it("terminates a hanging call and reports the timeout", async () => {
-    const started = Date.now()
-    const outcome = await runTs({
-      modulePath: fixturePath("hang.ts"),
-      exportName: "hang",
-      args: [],
-      timeoutMs: 250,
-    })
-    expect(outcome.status).toBe("timeout")
-    if (outcome.status !== "timeout") return
-    expect(outcome.timeoutMs).toBe(250)
-    expect(Date.now() - started).toBeLessThan(5000)
-  })
-
-  it("resets module-level state per call and logs the assumption", () => {
-    // ADR-EL-014 assumption: module-level state in the user module resets
-    // between calls because each call runs in a fresh worker; the corpus
-    // MUST NOT rely on module-level state.
-    console.log("[drt] tsrunner assumption: fresh worker per call; module state not shared")
-    expect(true).toBe(true)
-  })
-
-  it("starts each call from the module's initial state", async () => {
-    const first = await runTs({
-      modulePath: fixturePath("stateful.ts"),
-      exportName: "countCall",
-      args: [],
-    })
-    const second = await runTs({
-      modulePath: fixturePath("stateful.ts"),
-      exportName: "countCall",
-      args: [],
-    })
-    expect(first).toEqual({
-      status: "ok",
-      result: { k: "int", digits: "1" },
-      postArgs: [],
-    })
-    expect(second).toEqual({
-      status: "ok",
-      result: { k: "int", digits: "1" },
-      postArgs: [],
-    })
-  })
-})
-
-describe("runTs errors and replay seam", () => {
-  it("reports a missing export as an error outcome", async () => {
-    const outcome = await runTs({
-      modulePath: fixturePath("math.ts"),
-      exportName: "noSuchExport",
-      args: [],
-    })
-    expect(outcome.status).toBe("error")
-    if (outcome.status !== "error") return
-    expect(outcome.message).toMatch(/not a function/)
-  })
-
-  it("decodes tsl-value arguments for counterexample replay", async () => {
-    const args: readonly TslValue[] = [
-      { k: "int", digits: "21" },
-      { k: "str", value: "replayed" },
-    ]
-    const decoded = decodeArgs(args, [{ k: "num" }, { k: "str" }], counterCodec)
-    expect(decoded).toEqual([21, "replayed"])
-    const outcome = await runTs({
-      modulePath: fixturePath("math.ts"),
-      exportName: "twice",
-      args: decoded,
-      resultType: { k: "num" },
-    })
-    expect(outcome.status).toBe("ok")
-    if (outcome.status !== "ok") return
-    expect(outcome.result).toEqual({ k: "int", digits: "42" })
-  })
-
-  it("keeps the golden corpus decodable through the same seam", () => {
-    const negZero: TslValue = { k: "negZero" }
-    expect(decodeArgs([negZero], [{ k: "num" }], counterCodec)[0]).toBe(-0)
-  })
-})
-
-// The shared `process` ambient stub (packages/cli/src/node-cli.d.ts) has no
-// event emitter surface; this test is the only one that needs it, so it
-// casts locally rather than widening the shared global.
-interface ProcessEvents {
-  on(event: "uncaughtException" | "unhandledRejection", listener: (error: unknown) => void): unknown
-  off(event: "uncaughtException" | "unhandledRejection", listener: (error: unknown) => void): unknown
+const opened: { close(): void }[] = []
+async function runOnce(modulePath: string, calls: readonly TsCall[], options: Partial<TsRunnerOptions> = {}): Promise<TsOutcome[]> {
+  const runner = openTsRunner(modulePath, { timeoutMs: 5000, isolation: "per-module", ...options })
+  opened.push(runner)
+  return runner.run(calls)
 }
-const processEvents = process as unknown as ProcessEvents
+const one = async (c: TsCall, options: Partial<TsRunnerOptions> = {}): Promise<TsOutcome> => (await runOnce(BEHAVIOURS, [c], options))[0]!
+afterAll(() => {
+  for (const r of opened) r.close()
+})
 
-describe("runTs never throws past its promise (T-BUG-01)", () => {
-  const failOnUncaught = (error: unknown): void => {
-    throw error instanceof Error ? error : new Error(String(error))
-  }
-  processEvents.on("uncaughtException", failOnUncaught)
-  processEvents.on("unhandledRejection", failOnUncaught)
-  afterAll(() => {
-    processEvents.off("uncaughtException", failOnUncaught)
-    processEvents.off("unhandledRejection", failOnUncaught)
+describe("openTsRunner: returned and threw", () => {
+  it("returns a number with the arguments as the callee saw them", async () => {
+    expect(await one(call("add", 2, 3))).toEqual({ k: "returned", value: 5, argsAfter: [2, 3], erased: [] })
   })
 
-  it("encodes a post-state bigint argument as OutsideModel and keeps the call's own status", async () => {
-    const p = fixturePath("with-big.ts")
-    writeFileSync(p, "export function withBig(x: number, u: bigint): number { return x + 1 }\n")
-    const outcome = await runTs({
-      modulePath: p,
-      exportName: "withBig",
-      args: [3, 0n],
-      argTypes: [{ k: "num" }, null],
-      resultType: { k: "num" },
-    })
-    expect(outcome.status).toBe("ok")
-    if (outcome.status !== "ok") return
-    expect(outcome.result).toEqual({ k: "int", digits: "4" })
-    expect(outcome.postArgs[0]).toEqual({ k: "int", digits: "3" })
-    expect(outcome.postArgs[1]).toMatchObject({ k: "outside", reason: expect.stringContaining("bigint") })
+  it("returns -0 and a constant", async () => {
+    const out = await one(call("negZero"))
+    expect(out.k === "returned" && Object.is(out.value, -0)).toBe(true)
+    expect(await one(constant("answer"))).toMatchObject({ k: "returned", value: 42 })
   })
 
-  it("resolves an unencodable result as a status-error outcome, never a throw", async () => {
-    const p = fixturePath("big-result.ts")
-    writeFileSync(p, "export function big(): bigint { return 1n }\n")
-    const outcome = await runTs({ modulePath: p, exportName: "big", args: [] })
-    expect(outcome.status).toBe("error")
-    if (outcome.status !== "error") return
-    expect(outcome.message).toContain("outside the model")
+  it("lets a bigint result and a bigint argument through the clone (no erased fact)", async () => {
+    expect(await one(call("big"))).toEqual({ k: "returned", value: 2n ** 70n, argsAfter: [], erased: [] })
+    expect(await one(call("bigIn", 41n))).toEqual({ k: "returned", value: 42n, argsAfter: [41n], erased: [] })
   })
 
-  it("resolves an unencodable thrown value as a status-error outcome, never a throw", async () => {
-    const p = fixturePath("big-throw.ts")
-    writeFileSync(p, "export function throwBig(): never { throw 1n }\n")
-    const outcome = await runTs({ modulePath: p, exportName: "throwBig", args: [] })
-    expect(outcome.status).toBe("error")
-    if (outcome.status !== "error") return
-    expect(outcome.message).toContain("outside the model")
-  })
-
-  it("never rejects or crashes on an argument that becomes unencodable after the call", async () => {
-    const p = fixturePath("stash.ts")
-    writeFileSync(
-      p,
-      "export function stash(o: { f?: unknown }): number { o.f = () => 1; return 0 }\n",
-    )
-    const outcome = await runTs({ modulePath: p, exportName: "stash", args: [{}] })
-    // Either the structured clone already rejects the mutated argument on
-    // the way back from the worker ("cannot post the outcome", a runner
-    // error), or it survives the clone and only the tsl-value encoding of
-    // the stashed function fails (postArgs[0] is OutsideModel). Both keep
-    // the promise resolved, never thrown.
-    if (outcome.status === "error") {
-      expect(outcome.message).toContain("cannot post the outcome")
-    } else {
-      expect(outcome.status).toBe("ok")
-      if (outcome.status !== "ok") return
-      expect(outcome.postArgs[0]).toMatchObject({ k: "outside" })
+  it("reports a symbol, a function or a throwing accessor result as runner: uncloneable", async () => {
+    for (const name of ["symbolResult", "functionResult", "getterThrows"]) {
+      const out = await one(call(name))
+      expect(out, name).toMatchObject({ k: "runner", cause: "uncloneable" })
     }
+  })
+
+  it("returns a class instance with the erased fact naming its class", async () => {
+    const out = await one(call("instance"))
+    expect(out).toMatchObject({ k: "returned", value: { x: 1 }, erased: [{ path: "$", what: "instance", detail: "Point" }] })
+  })
+
+  it("records an accessor, symbol keys and an array hole as erased facts", async () => {
+    expect(await one(call("accessor"))).toMatchObject({ k: "returned", erased: [{ path: "$.x", what: "accessor" }] })
+    expect(await one(call("symbolKeys"))).toMatchObject({ k: "returned", erased: [{ path: "$", what: "symbol-keys" }] })
+    expect(await one(call("hole"))).toMatchObject({ k: "returned", erased: [{ path: "$[1]", what: "hole" }] })
+  })
+
+  it("reports a thrown Error with its constructor, name and message", async () => {
+    expect(await one(call("typeBoom"))).toMatchObject({ k: "threw", thrown: { k: "error", error: { ctor: "TypeError", name: "TypeError", message: "bad type" } } })
+    expect(await one(call("boom", "kaput"))).toMatchObject({ k: "threw", thrown: { k: "error", error: { ctor: "Error", message: "kaput" } } })
+  })
+
+  it("reports a thrown primitive by value, and an uncloneable thrown value as runner: uncloneable", async () => {
+    expect(await one(call("throwValue", "text"))).toMatchObject({ k: "threw", thrown: { k: "value", value: "text" } })
+    expect(await one(call("throwValue", { a: 1 }))).toMatchObject({ k: "threw", thrown: { k: "value", value: { a: 1 } } })
+    expect(await one(call("throwFunction"))).toMatchObject({ k: "runner", cause: "uncloneable" })
+  })
+
+  it("shows a mutation of an argument in argsAfter, also when the call then throws", async () => {
+    expect(await one(call("bump", { count: 1 }))).toMatchObject({ k: "returned", value: 2, argsAfter: [{ count: 2 }] })
+    expect(await one(call("bumpThenThrow", { count: 1 }))).toMatchObject({ k: "threw", argsAfter: [{ count: 99 }] })
+  })
+
+  it("awaits an async return and an async throw", async () => {
+    expect(await one(asyncCall("twice", 21))).toMatchObject({ k: "returned", value: 42 })
+    expect(await one(asyncCall("asyncBoom", "late"))).toMatchObject({ k: "threw", thrown: { k: "error", error: { message: "late" } } })
+  })
+
+  it("reports the engine's call-stack RangeError as stack", async () => {
+    expect(await one(call("recurse", 0))).toEqual({ k: "stack" })
+  })
+})
+
+describe("openTsRunner: faults", () => {
+  it("terminates a hang as timeout, and the next call succeeds after the restart", async () => {
+    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 400, isolation: "per-module" })
+    opened.push(runner)
+    const outs = await runner.run([call("add", 1, 1), call("hang"), call("add", 2, 2)])
+    expect(outs.map((o) => o.k)).toEqual(["returned", "timeout", "returned"])
+    expect(outs[1]).toEqual({ k: "timeout", ms: 400 })
+    expect(outs[2]).toMatchObject({ value: 4 })
+    expect(runner.restarts).toBe(1)
+    // And in a later run on the same runner.
+    expect(await runner.run([call("add", 5, 5)])).toMatchObject([{ k: "returned", value: 10 }])
+  })
+
+  it("reports a missing module, a syntax error and a top-level throw as runner: load", async () => {
+    for (const name of ["does-not-exist.ts", "syntax-error.ts", "throws-on-load.ts"]) {
+      const outs = await runOnce(fixturePath(name), [call("f"), call("f")])
+      expect(outs, name).toMatchObject([{ k: "runner", cause: "load" }, { k: "runner", cause: "load" }])
+      expect((outs[0] as { message: string }).message).toContain("cannot load module")
+    }
+  })
+
+  it("reports a load that exceeds loadTimeoutMs as runner: load-timeout, for every queued call", async () => {
+    const started = Date.now()
+    const outs = await runOnce(fixturePath("hangs-on-load.ts"), [call("f"), call("f")], { loadTimeoutMs: 200 })
+    expect(outs).toMatchObject([{ k: "runner", cause: "load-timeout" }, { k: "runner", cause: "load-timeout" }])
+    expect(Date.now() - started).toBeLessThan(4000)
+  })
+
+  it("reports a non-function export as runner: not-callable, and keeps serving", async () => {
+    const outs = await runOnce(BEHAVIOURS, [call("notCallable"), call("missing"), call("add", 1, 2)])
+    expect(outs).toMatchObject([{ k: "runner", cause: "not-callable" }, { k: "runner", cause: "not-callable" }, { k: "returned", value: 3 }])
+  })
+
+  it("reports process.exit in the module, at load or in a call, as runner: died", async () => {
+    expect(await one(call("exit"))).toMatchObject({ k: "runner", cause: "died" })
+    expect(await runOnce(fixturePath("exits-on-load.ts"), [call("f")])).toMatchObject([{ k: "runner", cause: "died" }])
+    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation: "per-module" })
+    opened.push(runner)
+    expect(await runner.run([call("exit"), call("add", 1, 1)])).toMatchObject([{ k: "runner", cause: "died" }, { k: "returned", value: 2 }])
+  })
+
+  it("reports arguments the clone cannot carry as runner: uncloneable for that call only", async () => {
+    const outs = await runOnce(BEHAVIOURS, [call("add", 1, 2), call("add", () => 1, 2), call("add", 3, 4)])
+    expect(outs).toMatchObject([{ k: "returned", value: 3 }, { k: "runner", cause: "uncloneable" }, { k: "returned", value: 7 }])
+  })
+
+  it("resolves the pending calls of a closed runner instead of leaving them hanging", async () => {
+    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation: "per-module" })
+    const pending = runner.run([call("hang")])
+    runner.close()
+    expect(await pending).toMatchObject([{ k: "runner", cause: "died" }])
+  })
+})
+
+describe("openTsRunner: isolation", () => {
+  it("keeps module state across calls per-module, and resets it per-call", async () => {
+    const shared = await runOnce(BEHAVIOURS, [call("countCall"), call("countCall"), call("countCall")], { isolation: "per-module" })
+    expect(shared.map((o) => (o as { value: number }).value)).toEqual([1, 2, 3])
+    const isolated = await runOnce(BEHAVIOURS, [call("countCall"), call("countCall"), call("countCall")], { isolation: "per-call" })
+    expect(isolated.map((o) => (o as { value: number }).value)).toEqual([1, 1, 1])
+  })
+
+  it("returns outcomes in call order for a pipelined batch", async () => {
+    const calls = Array.from({ length: 50 }, (_, i) => call("add", i, 1))
+    const outs = await runOnce(BEHAVIOURS, calls)
+    expect(outs.map((o) => (o as { value: number }).value)).toEqual(calls.map((_, i) => i + 1))
   })
 })

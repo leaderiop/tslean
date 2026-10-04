@@ -1,12 +1,12 @@
 import { spawn } from "node:child_process"
 import type { DrtChild, DrtSpawn } from "node:child_process"
-import { Worker } from "node:worker_threads"
-import { pathToFileURL } from "node:url"
 import * as fc from "fast-check"
 import { fromJson, toJson } from "@ts-lean/tsir"
 import type { TslValue, TsirModule, TsirType, ValueCodec } from "@ts-lean/tsir"
 import { argumentsArbitrary } from "./arbitrary.ts"
 import type { LeafPool, LiteralPools } from "./arbitrary.ts"
+import { openTsRunner } from "./tsrunner.ts"
+import type { Erased, TsCall, TsOutcome, TsRunner } from "./tsrunner.ts"
 import { classify, parseLeanLine, undeclaredFields, verdictLabel } from "./compare.ts"
 import type { CompareSignature, DivergenceKind, JsErrorInfo, LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
 
@@ -363,231 +363,7 @@ export class OracleProcess {
   }
 }
 
-/* ---------------- the Node side: a pipelined worker per module ---------------- */
-
-/** The worker: imports the module once, then runs calls in arrival order.
- * It classifies what only it can see before the structured clone erases
- * it: a thrown `Error` (constructor, name, message), the engine's call-stack
- * `RangeError`, and exotic objects (class instances, functions, symbol keys)
- * in the result, the thrown value and the arguments after the call. */
-const WORKER_SOURCE = `
-const { workerData, parentPort } = require("node:worker_threads")
-const PLAIN = new Set([Object.prototype, Array.prototype, Map.prototype, Set.prototype, null])
-function exotics(v, path, out, depth) {
-  if (depth > 64 || out.length > 8) return
-  if (typeof v === "function") { out.push(path + ": a function value"); return }
-  if (typeof v === "symbol") { out.push(path + ": a symbol value"); return }
-  if (typeof v === "bigint") { out.push(path + ": a bigint value"); return }
-  if (v === null || typeof v !== "object") return
-  const proto = Object.getPrototypeOf(v)
-  if (!PLAIN.has(proto)) {
-    const ctor = proto && proto.constructor && proto.constructor.name
-    out.push(path + ": an instance of " + (ctor || "an anonymous class") + " (the model has plain values only)")
-    return
-  }
-  if (Object.getOwnPropertySymbols(v).length > 0) out.push(path + ": symbol-keyed properties")
-  if (v instanceof Map) { let i = 0; for (const [k, x] of v) { exotics(k, path + "<key #" + i + ">", out, depth + 1); exotics(x, path + "<value #" + i + ">", out, depth + 1); i += 1 } return }
-  if (v instanceof Set) { let i = 0; for (const x of v) { exotics(x, path + "{#" + i + "}", out, depth + 1); i += 1 } return }
-  if (Array.isArray(v)) { for (let i = 0; i < v.length; i += 1) { if (!(i in v)) out.push(path + "[" + i + "]: an array hole"); else exotics(v[i], path + "[" + i + "]", out, depth + 1) } return }
-  for (const key of Object.keys(v)) {
-    const d = Object.getOwnPropertyDescriptor(v, key)
-    if (d && (d.get || d.set)) { out.push(path + "." + key + ": an accessor property"); continue }
-    exotics(v[key], path + "." + key, out, depth + 1)
-  }
-}
-function errorInfo(e) {
-  let ctor = "Error"
-  try { const p = Object.getPrototypeOf(e); ctor = (p && p.constructor && p.constructor.name) || "Error" } catch {}
-  return { ctor, name: String(e.name), message: String(e.message) }
-}
-let mod
-let loadError = null
-const queue = []
-let busy = false
-async function drain() {
-  if (busy) return
-  busy = true
-  while (queue.length > 0) {
-    const call = queue.shift()
-    let reply
-    if (loadError !== null) {
-      reply = { id: call.id, harness: loadError }
-    } else {
-      let outcome
-      try {
-        const target = mod[call.exportName]
-        if (call.constant) outcome = { ok: true, value: target }
-        else if (typeof target !== "function") outcome = { harness: "export " + JSON.stringify(call.exportName) + " is not a function" }
-        else {
-          const r = target(...call.args)
-          outcome = { ok: true, value: call.async ? await r : r }
-        }
-      } catch (thrown) {
-        if (thrown instanceof RangeError && /Maximum call stack size exceeded/.test(String(thrown.message))) outcome = { stack: true }
-        else if (thrown instanceof Error) outcome = { error: errorInfo(thrown) }
-        else outcome = { ok: false, value: thrown }
-      }
-      const exotic = []
-      if (outcome.value !== undefined) exotics(outcome.value, "$" + (outcome.ok ? "" : "<thrown>"), exotic, 0)
-      call.args.forEach((a, i) => exotics(a, "$arg" + i, exotic, 0))
-      reply = { id: call.id, ...outcome, args: call.args, exotic }
-    }
-    try {
-      parentPort.postMessage(reply)
-    } catch (failure) {
-      parentPort.postMessage({ id: call.id, uncloneable: failure instanceof Error ? failure.message : String(failure) })
-    }
-  }
-  busy = false
-}
-parentPort.on("message", (call) => { queue.push(call); void drain() })
-import(workerData.moduleUrl).then(
-  (m) => { mod = m; parentPort.postMessage({ ready: true }) },
-  (failure) => { loadError = "cannot load module: " + (failure instanceof Error ? failure.message : String(failure)); parentPort.postMessage({ ready: true }) },
-)
-`
-
-const LOAD_TIMEOUT_MS = 60000
-
-interface WorkerReply {
-  readonly id?: number
-  readonly ready?: boolean
-  readonly harness?: string
-  readonly uncloneable?: string
-  readonly stack?: boolean
-  readonly error?: JsErrorInfo
-  readonly ok?: boolean
-  readonly value?: unknown
-  readonly args?: readonly unknown[]
-  readonly exotic?: readonly string[]
-}
-
-/** The raw result of one Node call, before encoding. */
-export type RawNodeResult =
-  | { readonly k: "reply"; readonly reply: WorkerReply }
-  | { readonly k: "timeout"; readonly ms: number }
-  | { readonly k: "died"; readonly message: string }
-
-interface NodeCall {
-  readonly exportName: string
-  readonly constant: boolean
-  readonly async: boolean
-  readonly args: readonly unknown[]
-}
-
-interface QueuedCall {
-  readonly id: number
-  readonly call: NodeCall
-  readonly done: (r: RawNodeResult) => void
-}
-
-/** A worker thread serving one module's calls in order, with the same
- * head-of-queue timeout discipline as `OracleProcess`. `isolate` recycles
- * the worker after every call (module state never survives a call). */
-export class ModuleWorker {
-  private worker: Worker | null = null
-  private ready = false
-  private generation = 0
-  private nextId = 0
-  private readonly queue: QueuedCall[] = []
-  private timer: ReturnType<typeof setTimeout> | null = null
-  restarts = 0
-
-  private readonly modulePath: string
-  private readonly timeoutMs: number
-  private readonly isolate: boolean
-
-  constructor(modulePath: string, timeoutMs: number, isolate: boolean) {
-    this.modulePath = modulePath
-    this.timeoutMs = timeoutMs
-    this.isolate = isolate
-  }
-
-  private start(): void {
-    const gen = ++this.generation
-    this.ready = false
-    const worker = new Worker(WORKER_SOURCE, { eval: true, workerData: { moduleUrl: pathToFileURL(this.modulePath).href } })
-    this.worker = worker
-    // A module that never finishes loading is a runner defect, not a timeout of the call.
-    if (this.timer !== null) clearTimeout(this.timer)
-    this.timer = setTimeout(() => {
-      if (gen === this.generation && !this.ready) this.fault({ k: "died", message: `module did not load within ${LOAD_TIMEOUT_MS} ms` })
-    }, LOAD_TIMEOUT_MS)
-    worker.on("message", (payload: unknown) => {
-      if (gen !== this.generation) return
-      const reply = payload as WorkerReply
-      if (reply.ready === true) {
-        this.ready = true
-        for (const q of this.queue) worker.postMessage({ id: q.id, ...q.call })
-        this.armTimer()
-        return
-      }
-      const head = this.queue[0]
-      if (head === undefined || head.id !== reply.id) return
-      this.queue.shift()
-      head.done({ k: "reply", reply })
-      if (this.isolate) this.recycle()
-      else this.armTimer()
-    })
-    worker.on("error", (payload: unknown) => {
-      if (gen === this.generation) this.fault({ k: "died", message: `worker error: ${(payload as Error)?.message ?? String(payload)}` })
-    })
-    worker.on("exit", (payload: unknown) => {
-      if (gen === this.generation && this.queue.length > 0) this.fault({ k: "died", message: `worker exited with code ${String(payload)}` })
-    })
-  }
-
-  private armTimer(): void {
-    if (!this.ready) return // the load timer is running
-    if (this.timer !== null) clearTimeout(this.timer)
-    this.timer = null
-    if (this.queue.length === 0) return
-    const gen = this.generation
-    this.timer = setTimeout(() => {
-      if (gen === this.generation) this.fault({ k: "timeout", ms: this.timeoutMs })
-    }, this.timeoutMs)
-  }
-
-  private stop(): void {
-    this.generation += 1
-    if (this.timer !== null) clearTimeout(this.timer)
-    this.timer = null
-    const w = this.worker
-    this.worker = null
-    this.ready = false
-    if (w !== null) void w.terminate()
-  }
-
-  private recycle(): void {
-    this.stop()
-    if (this.queue.length > 0) this.start()
-  }
-
-  private fault(r: RawNodeResult): void {
-    const head = this.queue.shift()
-    this.restarts += 1
-    this.stop()
-    head?.done(r)
-    if (this.queue.length > 0) this.start()
-  }
-
-  run(calls: readonly NodeCall[]): Promise<RawNodeResult[]> {
-    if (calls.length === 0) return Promise.resolve([])
-    if (this.worker === null) this.start()
-    const wasIdle = this.queue.length === 0
-    const results = calls.map((call) => new Promise<RawNodeResult>((done) => {
-      const q: QueuedCall = { id: this.nextId++, call, done }
-      this.queue.push(q)
-      if (this.ready) this.worker!.postMessage({ id: q.id, ...call })
-    }))
-    if (wasIdle) this.armTimer()
-    return Promise.all(results)
-  }
-
-  close(): void {
-    this.stop()
-  }
-}
+/* ---------------- the Node side: the one TS runner (tsrunner.ts) ---------------- */
 
 /* ---------------- one case ---------------- */
 
@@ -649,10 +425,10 @@ export function makeCase(fn: DrtFunction, raw: readonly unknown[], index: number
  * directly; the request line and the typed values agree without a type,
  * because the canonical encoding gives the string "NaN" and the number NaN
  * distinct spellings (EL-COMP-009 §3). */
-function nodeCall(fn: DrtFunction, c: DrtCase, codec: ValueCodec): NodeCall {
+function nodeCall(fn: DrtFunction, c: DrtCase, codec: ValueCodec): TsCall {
   return {
     exportName: fn.name,
-    constant: fn.kind === "constant",
+    kind: fn.kind,
     async: fn.async,
     // An ill-typed case is a harness verdict whatever Node does; its placeholder arguments are not decoded.
     args: c.illTyped ? c.args.map(() => undefined) : c.args.map((a, i) => codec.decode(a, fn.params[i]!)),
@@ -668,18 +444,32 @@ export function argsFromJson(json: readonly unknown[]): TslValue[] {
  * number NaN differ, unlike their JSON spellings). */
 const canonical = (v: TslValue): string => JSON.stringify(v)
 
+/** The wording of one fact the structured clone erased (the violation text of the report). */
+const erasedText = (e: Erased): string => {
+  switch (e.what) {
+    case "instance": return `${e.path}: an instance of ${e.detail ?? "an anonymous class"} (the model has plain values only)`
+    case "accessor": return `${e.path}: an accessor property`
+    case "symbol-keys": return `${e.path}: symbol-keyed properties`
+    case "hole": return `${e.path}: an array hole`
+  }
+}
+
 /** Encode what the worker saw into a `NodeCapture` (type-guided), with the
  * Node-side observations the model has no counterpart for as violations. */
-export function captureNode(fn: DrtFunction, c: DrtCase, raw: RawNodeResult, codec: ValueCodec): NodeCapture {
-  if (raw.k === "timeout") return { k: "timeout", ms: raw.ms }
-  if (raw.k === "died") return { k: "harness", message: raw.message }
-  const r = raw.reply
-  if (r.harness !== undefined) return { k: "harness", message: r.harness }
-  if (r.uncloneable !== undefined) return { k: "unencodable", what: "result", message: `the outcome cannot be copied out of the worker: ${r.uncloneable}` }
-  if (r.stack === true) return { k: "stack" }
-  if (r.error !== undefined) return { k: "error", error: r.error }
-  const violations = [...(r.exotic ?? [])]
-  const thrown = r.ok !== true
+export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, codec: ValueCodec): NodeCapture {
+  switch (outcome.k) {
+    case "timeout": return { k: "timeout", ms: outcome.ms }
+    case "stack": return { k: "stack" }
+    case "runner":
+      return outcome.cause === "uncloneable"
+        ? { k: "unencodable", what: "result", message: `the outcome cannot be copied out of the worker: ${outcome.message}` }
+        : { k: "harness", message: outcome.message }
+    case "threw":
+      if (outcome.thrown.k === "error") return { k: "error", error: outcome.thrown.error }
+  }
+  const r = { value: outcome.k === "returned" ? outcome.value : outcome.thrown.k === "value" ? outcome.thrown.value : undefined, args: outcome.argsAfter }
+  const violations = outcome.erased.map(erasedText)
+  const thrown = outcome.k === "threw"
   const ty = thrown ? (fn.throws === "opaque" || fn.throws === null ? null : fn.throws) : fn.result
   // Typed where the declaration guides; structural exactly where it does not (an opaque or non-throwing
   // `throws`, `ty === null`): forcing a type there would reject a correct translation.
@@ -813,13 +603,13 @@ interface FunctionRun {
 
 interface Lane {
   readonly oracle: OracleProcess
-  readonly workers: Map<string, ModuleWorker>
+  readonly workers: Map<string, TsRunner>
 }
 
-const laneWorker = (lane: Lane, fn: DrtFunction, timeoutMs: number, isolateModules: ReadonlySet<string>): ModuleWorker => {
+const laneWorker = (lane: Lane, fn: DrtFunction, timeoutMs: number, isolateModules: ReadonlySet<string>): TsRunner => {
   let w = lane.workers.get(fn.module)
   if (w === undefined) {
-    w = new ModuleWorker(fn.modulePath, timeoutMs, isolateModules.has(fn.module))
+    w = openTsRunner(fn.modulePath, { timeoutMs, isolation: isolateModules.has(fn.module) ? "per-call" : "per-module" })
     lane.workers.set(fn.module, w)
   }
   return w
@@ -880,12 +670,12 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     // the report independent of machine load.
     for (let i = 0; i < chunk.length; i += 1) {
       if (!timeSensitive(verdicts[i]!)) continue
-      const fresh = { oracle: new OracleProcess(opts.oracle, opts.timeoutMs * RETRY_FACTOR), worker: new ModuleWorker(fn.modulePath, opts.timeoutMs * RETRY_FACTOR, true) }
+      const fresh = { oracle: new OracleProcess(opts.oracle, opts.timeoutMs * RETRY_FACTOR), runner: openTsRunner(fn.modulePath, { timeoutMs: opts.timeoutMs * RETRY_FACTOR, isolation: "per-call" }) }
       try {
         verdicts[i] = (await runSingle(fn, chunk[i]!, { ...opts, timeoutMs: opts.timeoutMs * RETRY_FACTOR }, fresh)).verdict
       } finally {
         fresh.oracle.close()
-        fresh.worker.close()
+        fresh.runner.close()
       }
     }
     chunk.forEach((c, i) => {
@@ -940,8 +730,8 @@ export function syncProbe(key: string, start: number): { readonly request: strin
 }
 
 /** Run one case on fresh processes (confirmation / shrinking). */
-export async function runSingle(fn: DrtFunction, c: DrtCase, opts: Pick<DrtOptions, "oracle" | "timeoutMs" | "codec">, fresh: { oracle: OracleProcess; worker: ModuleWorker }): Promise<{ verdict: Verdict; node: NodeCapture; lean: LeanAnswer }> {
-  const [leans, nodes] = await Promise.all([fresh.oracle.ask([c.request]), fresh.worker.run([nodeCall(fn, c, opts.codec)])])
+export async function runSingle(fn: DrtFunction, c: DrtCase, opts: Pick<DrtOptions, "oracle" | "timeoutMs" | "codec">, fresh: { oracle: OracleProcess; runner: TsRunner }): Promise<{ verdict: Verdict; node: NodeCapture; lean: LeanAnswer }> {
+  const [leans, nodes] = await Promise.all([fresh.oracle.ask([c.request]), fresh.runner.run([nodeCall(fn, c, opts.codec)])])
   const node = captureNode(fn, c, nodes[0]!, opts.codec)
   const lean = leans[0]!
   const verdict = classifyCase(c, node, lean, signatureOf(fn), opts.codec)
@@ -979,7 +769,7 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
   const seed = functionSeed(opts.seed, fn.key)
   const replay = `pnpm ts-lean drt --profile ${opts.profile} --seed ${opts.seed} --cases ${opts.casesPerFunction} --only ${fn.key}`
   const base = { key: fn.key, kind, functionSeed: seed, caseIndex: first.index, occurrences: count, input: first.args.map(toJson), detail, replay }
-  const fresh = () => ({ oracle: new OracleProcess(opts.oracle, opts.timeoutMs), worker: new ModuleWorker(fn.modulePath, opts.timeoutMs, true) })
+  const fresh = () => ({ oracle: new OracleProcess(opts.oracle, opts.timeoutMs), runner: openTsRunner(fn.modulePath, { timeoutMs: opts.timeoutMs, isolation: "per-call" }) })
   const sameKind = (v: Verdict): boolean => v.bucket === "divergence" && v.kind === kind
   const confirmer = fresh()
   try {
@@ -988,18 +778,18 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
       // A confirmation that timed out or crashed may be the machine, not the
       // program: re-run once with the RETRY_FACTOR× budget, as a case is
       // (§8.5), so load never turns a real divergence into `flaky`.
-      const slow = { oracle: new OracleProcess(opts.oracle, opts.timeoutMs * RETRY_FACTOR), worker: new ModuleWorker(fn.modulePath, opts.timeoutMs * RETRY_FACTOR, true) }
+      const slow = { oracle: new OracleProcess(opts.oracle, opts.timeoutMs * RETRY_FACTOR), runner: openTsRunner(fn.modulePath, { timeoutMs: opts.timeoutMs * RETRY_FACTOR, isolation: "per-call" }) }
       try {
         again = await runSingle(fn, first, { ...opts, timeoutMs: opts.timeoutMs * RETRY_FACTOR }, slow)
       } finally {
         slow.oracle.close()
-        slow.worker.close()
+        slow.runner.close()
       }
     }
     if (!sameKind(again.verdict)) return { ...base, status: "flaky", minimal: null }
   } finally {
     confirmer.oracle.close()
-    confirmer.worker.close()
+    confirmer.runner.close()
   }
   if (fn.params.length === 0) {
     return { ...base, status: "confirmed", minimal: null }
@@ -1007,7 +797,7 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
   // Shrink: fast-check replays run `caseIndex` (`path`) under the function
   // seed and shrinks while the property fails, i.e. while the same kind of
   // divergence recurs, so every accepted step is a re-run divergence.
-  const shrinker = { oracle: new OracleProcess(opts.oracle, opts.timeoutMs), worker: new ModuleWorker(fn.modulePath, opts.timeoutMs, fn.mutatesCaptures) }
+  const shrinker = { oracle: new OracleProcess(opts.oracle, opts.timeoutMs), runner: openTsRunner(fn.modulePath, { timeoutMs: opts.timeoutMs, isolation: fn.mutatesCaptures ? "per-call" : "per-module" }) }
   const last: { v: { verdict: Verdict; node: NodeCapture; lean: LeanAnswer } | null } = { v: null }
   try {
     const arb = fc.limitShrink(caseArbitrary(fn, opts.codec, opts.literals?.get(fn.module)), opts.maxShrinks ?? 200)
@@ -1045,11 +835,11 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
       }
     } finally {
       finalRun.oracle.close()
-      finalRun.worker.close()
+      finalRun.runner.close()
     }
   } finally {
     shrinker.oracle.close()
-    shrinker.worker.close()
+    shrinker.runner.close()
   }
 }
 
