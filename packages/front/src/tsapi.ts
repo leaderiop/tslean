@@ -1,11 +1,58 @@
 /**
- * The sole boundary around TypeScript 7's unstable JavaScript API.
+ * The checker adapter (ADR-EL-003, D-09): the sole boundary around TypeScript
+ * 7's unstable JavaScript API. Every `typescript/*` import, every native-handle
+ * member read, every flag-enum decode and every `try … catch` around a native
+ * checker call in the front end lives in this file. Callers receive
+ * project-owned values (`TypeRef`, `SymbolRef`, `SignatureRef` and decoded
+ * facts), never raw API shapes.
  *
- * Keeping these imports here prevents the unstable surface from leaking into
- * the front-end. Extend this adapter only when a front-end task needs another
- * named API member.
+ * Invariants:
+ *  - no query throws on a native checker panic: the panic becomes `undefined`,
+ *    or `[]`/`false`/`""` where the type says so;
+ *  - batch queries (`typesAt`, `symbolsAt`) preserve order and are true batch
+ *    calls (one round trip), not loops of single calls;
+ *  - refs are valid only inside `withProject`; maps keyed by a handle use
+ *    `typeId`/`symbolId`, never object identity;
+ *  - there is no pass-through for a raw handle, except the transitional
+ *    `rawChecker` bridge (deleted by T-CHK-07).
+ *
+ * Query inventory (query: the call sites it serves, T-CHK-01 Instruction 1):
+ *   symbolAt / symbolsAt          origin.ts symbolFor/esOrigin/isEsGlobalAt, lower/context.ts localOf/bindLocal/moduleDeclId,
+ *                                 lower/module.ts type-parameter binding, lower/module-init.ts reference resolution
+ *   shorthandValueSymbol          lower/context.ts localOf/moduleDeclId, lower/module-init.ts
+ *   canonicalSymbol               origin.ts (was `unalias`), lower/context.ts moduleDeclId, adapters/effect.ts, lower/module-init.ts
+ *   symbolName / symbolId         origin.ts, lower/context.ts, lower/module.ts, adapters/effect.ts
+ *   symbolFacts                   origin.ts (alias), lower/module-init.ts (alias, valueModule)
+ *   declarationsOf / primaryDeclaration  lower/context.ts moduleDeclId, lower/module-init.ts
+ *   declarationPaths              origin.ts isEsDeclaration/resolveOrigin (path of a declaration, no node resolution)
+ *   parentSymbol                  origin.ts esOrigin (the owner of a library member)
+ *   typeAt / typesAt              lower/stmt.ts, lower/gen.ts, lower/module.ts typeAt/returnTypeAt, trust.ts, lower/module-init.ts
+ *   typeOfSymbol / contextualType / nonNullable / typeText / aliasDeclaration / isAssignable / properties /
+ *   unionParts / typeArguments / tupleElements / indexInfos / referenceName / literalValue / typeFacts / typeId
+ *                                 the type mapper (types.ts, T-CHK-03), lower/expr.ts (T-CHK-04), adapters/effect.ts and mono.ts (T-CHK-05)
+ *   callSignatures / constructSignatures  lower/module.ts returnTypeAt, lower/module-init.ts (computed keys), types.ts function types
+ *   resolvedSignature             lower/module.ts external declarations, lower/call-flows.ts
+ *   signatureShape / parameterType  lower/module.ts external declarations, mono.ts, types.ts
+ *   nodeText / parentOf / sourceFileOf  lower/context.ts, lower/module-init.ts
+ *   bindingKind                   lower/stmt.ts (`let`/`const`), lower/module.ts and lower/module-init.ts (module bindings)
+ *   rawChecker                    transitional bridge for the ratchet-allowlisted files
  */
-import { API } from "typescript/unstable/sync"
+import {
+  API,
+  ElementFlags,
+  ObjectFlags,
+  SignatureKind,
+  SymbolFlags,
+  TypeFlags,
+} from "typescript/unstable/sync"
+import type {
+  Checker,
+  Signature,
+  Symbol as TsSymbol,
+  Type,
+} from "typescript/unstable/sync"
+import { NodeFlags } from "typescript/unstable/ast"
+import type { Expression, Node, SourceFile, VariableDeclarationList } from "typescript/unstable/ast"
 
 export { API, DiagnosticCategory, SymbolFlags, TypeFlags } from "typescript/unstable/sync"
 export type {
@@ -28,8 +75,427 @@ export type {
   TypeLiteralNode,
   TypeNode,
   UnionTypeNode,
+  VariableDeclaration,
+  VariableDeclarationList,
+  VariableStatement,
 } from "typescript/unstable/ast"
 export { skipTrivia } from "typescript/unstable/ast/scanner"
+
+declare const typeBrand: unique symbol
+declare const symbolBrand: unique symbol
+declare const signatureBrand: unique symbol
+
+/** TRANSITIONAL open brands: assignable to and from the raw handle so unmigrated files compile. T-CHK-07 closes them. */
+export type TypeRef = Type & { readonly [typeBrand]?: "TypeRef" }
+export type SymbolRef = TsSymbol & { readonly [symbolBrand]?: "SymbolRef" }
+export type SignatureRef = Signature & { readonly [signatureBrand]?: "SignatureRef" }
+
+/** A tuple element's kind, decoded from `ElementFlags` (the enum, never bits). */
+export type TupleElementKind = "required" | "optional" | "rest" | "variadic"
+export interface SignatureShape {
+  readonly parameters: readonly SymbolRef[]
+  readonly rest: boolean
+  readonly returnType: TypeRef | undefined
+}
+export interface IndexInfo {
+  readonly key: "string" | "number"
+  readonly value: TypeRef
+}
+export type TypeFact =
+  | "object" | "union" | "intersection" | "number" | "string" | "boolean" | "bigint" | "literal"
+  | "undefined" | "null" | "void" | "any" | "unknown" | "never" | "typeParameter" | "reference"
+  | "tuple" | "array" | "mapped" | "enum" | "esSymbol" | "error"
+  // unresolved forms the checker leaves in a type
+  | "templateLiteral" | "stringMapping" | "indexedAccess" | "conditional" | "substitution"
+  // the checker's `*Like` families (a type, its literals and enum forms): `number` is the `Number` flag exactly, `numberLike` is `NumberLike`
+  | "stringLike" | "numberLike" | "bigintLike" | "booleanLike" | "enumLike" | "esSymbolLike"
+export type TypeFacts = ReadonlySet<TypeFact>
+export type SymbolFact =
+  | "alias" | "function" | "method" | "property" | "variable" | "class" | "interface" | "typeAlias"
+  | "enum" | "enumMember" | "module" | "valueModule" | "optional"
+export type SymbolFacts = ReadonlySet<SymbolFact>
+/** The binding keyword of a variable declaration list, decoded from AST `NodeFlags`. */
+export type BindingKind = "var" | "let" | "const" | "using" | "awaitUsing"
+
+export interface CheckerAdapter {
+  // symbols
+  symbolAt(node: Node): SymbolRef | undefined
+  /** Batched: one round trip, order preserved. */
+  symbolsAt(nodes: readonly Node[]): readonly (SymbolRef | undefined)[]
+  shorthandValueSymbol(node: Node): SymbolRef | undefined
+  /** Follows aliases (ADR-EL-005); cycle-safe. */
+  canonicalSymbol(symbol: SymbolRef): SymbolRef
+  symbolName(symbol: SymbolRef): string
+  symbolId(symbol: SymbolRef): number
+  symbolFacts(symbol: SymbolRef): SymbolFacts
+  /** Resolved declarations; the value declaration first when there is one. `inPath` keeps only the declarations whose file path it accepts, tested before any node is resolved. */
+  declarationsOf(symbol: SymbolRef, inPath?: (path: string) => boolean): readonly Node[]
+  /** The value declaration, else the first declaration, resolved: the one node most callers want (resolves one node, not all). */
+  primaryDeclaration(symbol: SymbolRef): Node | undefined
+  /** The file path of each declaration, in declaration order, without resolving the nodes (the value declaration's when there is no other). */
+  declarationPaths(symbol: SymbolRef): readonly string[]
+  /** The owning symbol (the class or namespace a member is declared in). */
+  parentSymbol(symbol: SymbolRef): SymbolRef | undefined
+  // types
+  typeAt(node: Node): TypeRef | undefined
+  /** Batched: one round trip, order preserved. */
+  typesAt(nodes: readonly Node[]): readonly (TypeRef | undefined)[]
+  typeOfSymbol(symbol: SymbolRef): TypeRef | undefined
+  contextualType(node: Node): TypeRef | undefined
+  nonNullable(type: TypeRef): TypeRef | undefined
+  typeId(type: TypeRef): number
+  typeFacts(type: TypeRef): TypeFacts
+  typeText(type: TypeRef, at?: Node): string
+  /** `undefined` for a non-literal, and for a string holding U+FFFD (the checker also reports a lone surrogate so: a typed miss). */
+  literalValue(type: TypeRef): string | number | bigint | boolean | undefined
+  /** The members of a union type, or `[type]` when it is not a union. */
+  unionParts(type: TypeRef): readonly TypeRef[]
+  properties(type: TypeRef): readonly SymbolRef[]
+  /** Panic-contained: a non-reference handle gives `undefined`. */
+  typeArguments(type: TypeRef): readonly TypeRef[] | undefined
+  tupleElements(type: TypeRef): readonly { readonly kind: TupleElementKind; readonly type: TypeRef }[] | undefined
+  indexInfos(type: TypeRef): readonly IndexInfo[]
+  /** The target symbol's name (Array, Map, …), falling back to the own symbol (mapped aliases). */
+  referenceName(type: TypeRef): string | undefined
+  aliasDeclaration(type: TypeRef): Node | undefined
+  /** `undefined` = the checker panicked. */
+  isAssignable(source: TypeRef, target: TypeRef): boolean | undefined
+  // signatures
+  /** `SignatureKind.Call` signatures. */
+  callSignatures(type: TypeRef): readonly SignatureRef[]
+  /** `SignatureKind.Construct` signatures. */
+  constructSignatures(type: TypeRef): readonly SignatureRef[]
+  resolvedSignature(call: Node): SignatureRef | undefined
+  /** Lazy: `parameters` and `returnType` are fetched when first read. */
+  signatureShape(signature: SignatureRef): SignatureShape
+  parameterType(signature: SignatureRef, index: number): TypeRef | undefined
+  // node escapes the typed AST does not cover
+  nodeText(node: Node): string
+  parentOf(node: Node): Node | undefined
+  sourceFileOf(node: Node): SourceFile | undefined
+}
+
+/** Private view of the lazy-relation surface of a TS 7 type handle: relations
+ * are handle methods and materialized data fields, not plain properties, and
+ * reading `target`/`symbol` as properties yields `undefined` on this checker. */
+interface TypeView {
+  readonly id: number
+  readonly flags: number
+  readonly objectFlags?: number
+  readonly elementFlags?: readonly number[]
+  readonly value?: unknown
+  readonly intrinsicName?: string
+  isLiteralType(): boolean
+  isUnionType(): boolean
+  getTypes(): readonly Type[] | undefined
+  getSymbol(): { readonly name: string } | undefined
+  getAliasSymbol(): { readonly declarations?: readonly { resolve(): Node | undefined }[] } | undefined
+  getTarget?(): TypeView | undefined
+}
+const view = (type: Type): TypeView => type as unknown as TypeView
+
+interface DeclarationHandle {
+  readonly path: string
+  readonly index: number
+  resolve(): Node | undefined
+}
+interface SymbolView {
+  readonly flags: number
+  readonly declarations: readonly DeclarationHandle[]
+  readonly valueDeclaration: DeclarationHandle | undefined
+}
+const symView = (symbol: TsSymbol): SymbolView => symbol as unknown as SymbolView
+
+/** Run one native checker call; a panic is a typed miss, never a throw. */
+function contain<A>(read: () => A, fallback: A): A {
+  try {
+    return read()
+  } catch {
+    return fallback
+  }
+}
+
+const has = (flags: number, bit: number): boolean => (flags & bit) !== 0
+
+/** A fact set whose `tuple`/`array` members cost a native round trip: they are
+ * decided when first asked for (or when the set is enumerated), not on every
+ * `typeFacts` call. */
+class FactSet extends Set<TypeFact> {
+  #pending: (() => void) | undefined
+  defer(decide: () => void): void {
+    this.#pending = decide
+  }
+  #settle(): void {
+    const decide = this.#pending
+    this.#pending = undefined
+    decide?.()
+  }
+  override has(fact: TypeFact): boolean {
+    if (fact === "tuple" || fact === "array") this.#settle()
+    return super.has(fact)
+  }
+  override get size(): number {
+    this.#settle()
+    return super.size
+  }
+  override forEach(callback: (value: TypeFact, value2: TypeFact, set: Set<TypeFact>) => void, thisArg?: unknown): void {
+    this.#settle()
+    super.forEach(callback, thisArg)
+  }
+  override values(): SetIterator<TypeFact> {
+    this.#settle()
+    return super.values()
+  }
+  override keys(): SetIterator<TypeFact> {
+    this.#settle()
+    return super.keys()
+  }
+  override entries(): SetIterator<[TypeFact, TypeFact]> {
+    this.#settle()
+    return super.entries()
+  }
+  override [Symbol.iterator](): SetIterator<TypeFact> {
+    this.#settle()
+    return super[Symbol.iterator]()
+  }
+}
+
+function decodeTypeFacts(checker: Checker, type: Type): TypeFacts {
+  const out = new FactSet()
+  const v = view(type)
+  const f = v.flags
+  if (has(f, TypeFlags.Object)) out.add("object")
+  if (has(f, TypeFlags.Union)) out.add("union")
+  if (has(f, TypeFlags.Intersection)) out.add("intersection")
+  if (has(f, TypeFlags.Number)) out.add("number")
+  if (has(f, TypeFlags.String)) out.add("string")
+  if (has(f, TypeFlags.Boolean)) out.add("boolean")
+  if (has(f, TypeFlags.BigInt)) out.add("bigint")
+  if (has(f, TypeFlags.Literal)) out.add("literal")
+  if (has(f, TypeFlags.Undefined)) out.add("undefined")
+  if (has(f, TypeFlags.Null)) out.add("null")
+  if (has(f, TypeFlags.Void)) out.add("void")
+  // Error types carry the `Any` bit too; the intrinsic name is the discriminator.
+  if (has(f, TypeFlags.Any)) {
+    if (v.intrinsicName === "any") out.add("any")
+    else if (v.intrinsicName === "error") out.add("error")
+  }
+  if (has(f, TypeFlags.Unknown)) out.add("unknown")
+  if (has(f, TypeFlags.Never)) out.add("never")
+  if (has(f, TypeFlags.TypeParameter)) out.add("typeParameter")
+  if (has(f, TypeFlags.Enum) || has(f, TypeFlags.EnumLiteral)) out.add("enum")
+  if (has(f, TypeFlags.ESSymbol)) out.add("esSymbol")
+  if (has(f, TypeFlags.TemplateLiteral)) out.add("templateLiteral")
+  if (has(f, TypeFlags.StringMapping)) out.add("stringMapping")
+  if (has(f, TypeFlags.IndexedAccess)) out.add("indexedAccess")
+  if (has(f, TypeFlags.Conditional)) out.add("conditional")
+  if (has(f, TypeFlags.Substitution)) out.add("substitution")
+  if (has(f, TypeFlags.StringLike)) out.add("stringLike")
+  if (has(f, TypeFlags.NumberLike)) out.add("numberLike")
+  if (has(f, TypeFlags.BigIntLike)) out.add("bigintLike")
+  if (has(f, TypeFlags.BooleanLike)) out.add("booleanLike")
+  if (has(f, TypeFlags.EnumLike)) out.add("enumLike")
+  if (has(f, TypeFlags.ESSymbolLike)) out.add("esSymbolLike")
+  if (has(f, TypeFlags.Object)) {
+    const o = v.objectFlags ?? 0
+    if (has(o, ObjectFlags.Reference)) out.add("reference")
+    if (has(o, ObjectFlags.Mapped)) out.add("mapped")
+    // `tuple` and `array` cost a native round trip each: decided on first ask.
+    out.defer(() => {
+      if (contain(() => checker.isTupleType(type), false)) out.add("tuple")
+      if (contain(() => checker.isArrayType(type), false)) out.add("array")
+    })
+  }
+  return out
+}
+
+function decodeSymbolFacts(symbol: TsSymbol): SymbolFacts {
+  const out = new Set<SymbolFact>()
+  const f = symView(symbol).flags
+  if (has(f, SymbolFlags.Alias)) out.add("alias")
+  if (has(f, SymbolFlags.Function)) out.add("function")
+  if (has(f, SymbolFlags.Method)) out.add("method")
+  if (has(f, SymbolFlags.Property)) out.add("property")
+  if (has(f, SymbolFlags.Variable)) out.add("variable")
+  if (has(f, SymbolFlags.Class)) out.add("class")
+  if (has(f, SymbolFlags.Interface)) out.add("interface")
+  if (has(f, SymbolFlags.TypeAlias)) out.add("typeAlias")
+  if (has(f, SymbolFlags.Enum)) out.add("enum")
+  if (has(f, SymbolFlags.EnumMember)) out.add("enumMember")
+  if (has(f, SymbolFlags.Module)) out.add("module")
+  if (has(f, SymbolFlags.ValueModule)) out.add("valueModule")
+  if (has(f, SymbolFlags.Optional)) out.add("optional")
+  return out
+}
+
+function tupleKind(flag: number): TupleElementKind {
+  if (has(flag, ElementFlags.Variadic)) return "variadic"
+  if (has(flag, ElementFlags.Rest)) return "rest"
+  if (has(flag, ElementFlags.Optional)) return "optional"
+  return "required"
+}
+
+const adapters = new WeakMap<Checker, CheckerAdapter>()
+const checkers = new WeakMap<CheckerAdapter, Checker>()
+
+/** The adapter over one checker (memoised: one adapter per checker, so a
+ * transitional caller holding only a raw checker shares its adapter). */
+export function checkerAdapter(checker: Checker): CheckerAdapter {
+  const known = adapters.get(checker)
+  if (known !== undefined) return known
+
+  const resolveAll = (symbol: TsSymbol, inPath?: (path: string) => boolean): Node[] => {
+    const s = symView(symbol)
+    const out: Node[] = []
+    const value = s.valueDeclaration
+    if (value !== undefined && (inPath === undefined || inPath(value.path))) {
+      const node = contain(() => value.resolve(), undefined)
+      if (node !== undefined) out.push(node)
+    }
+    for (const handle of s.declarations) {
+      if (value !== undefined && handle.index === value.index && handle.path === value.path) continue
+      if (inPath !== undefined && !inPath(handle.path)) continue
+      const node = contain(() => handle.resolve(), undefined)
+      if (node !== undefined) out.push(node)
+    }
+    return out
+  }
+
+  const adapter: CheckerAdapter = {
+    symbolAt: (node) => contain(() => checker.getSymbolAtLocation(node), undefined),
+    symbolsAt: (nodes) => (nodes.length === 0 ? [] : contain(() => checker.getSymbolAtLocation(nodes), nodes.map(() => undefined))),
+    shorthandValueSymbol: (node) => contain(() => checker.getShorthandAssignmentValueSymbol(node), undefined),
+    canonicalSymbol: (initial) => {
+      let symbol: TsSymbol = initial
+      const visited = new Set<number>()
+      while (has(symView(symbol).flags, SymbolFlags.Alias) && !visited.has(symbol.id)) {
+        visited.add(symbol.id)
+        const current = symbol
+        const next = contain(() => checker.getAliasedSymbol(current), undefined)
+        if (next === undefined || next.id === symbol.id) break
+        symbol = next
+      }
+      return symbol
+    },
+    symbolName: (symbol) => symbol.name,
+    symbolId: (symbol) => symbol.id,
+    symbolFacts: decodeSymbolFacts,
+    declarationsOf: resolveAll,
+    primaryDeclaration: (symbol) => {
+      const s = symView(symbol)
+      const handle = s.valueDeclaration ?? s.declarations[0]
+      return handle === undefined ? undefined : contain(() => handle.resolve(), undefined)
+    },
+    declarationPaths: (symbol) => {
+      const s = symView(symbol)
+      if (s.declarations.length === 0) return s.valueDeclaration === undefined ? [] : [s.valueDeclaration.path]
+      return s.declarations.map((d) => d.path)
+    },
+    parentSymbol: (symbol) => contain(() => symbol.getParent(), undefined),
+
+    typeAt: (node) => contain(() => checker.getTypeAtLocation([node])[0], undefined),
+    typesAt: (nodes) => (nodes.length === 0 ? [] : contain(() => checker.getTypeAtLocation(nodes), nodes.map(() => undefined))),
+    typeOfSymbol: (symbol) => contain(() => checker.getTypeOfSymbol(symbol), undefined),
+    contextualType: (node) => contain(() => checker.getContextualType(node as Expression), undefined),
+    nonNullable: (type) => contain(() => checker.getNonNullableType(type), undefined),
+    typeId: (type) => type.id,
+    typeFacts: (type) => decodeTypeFacts(checker, type),
+    typeText: (type, at) => contain(() => checker.typeToString(type, at), ""),
+    literalValue: (type) => {
+      if (!contain(() => view(type).isLiteralType(), false)) return undefined
+      const value = view(type).value
+      if (typeof value === "string") return value.includes("�") ? undefined : value
+      if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") return value
+      return undefined
+    },
+    unionParts: (type) => contain(() => (view(type).isUnionType() ? view(type).getTypes() ?? [] : [type]), [type]),
+    properties: (type) => contain(() => checker.getPropertiesOfType(type), []),
+    typeArguments: (type) => {
+      // Reference-only: a non-reference handle panics the native checker, so the
+      // object flag gates the call and any residual panic is a miss.
+      if (!has(view(type).flags, TypeFlags.Object)) return undefined
+      const args = contain<readonly (Type | undefined)[] | undefined>(() => checker.getTypeArguments(type as never), undefined)
+      if (args === undefined || args.some((a) => a === undefined)) return undefined
+      return args as readonly Type[]
+    },
+    tupleElements: (type) => {
+      if (!has(view(type).flags, TypeFlags.Object)) return undefined
+      if (!contain(() => checker.isTupleType(type), false)) return undefined
+      const args = contain<readonly (Type | undefined)[] | undefined>(() => checker.getTypeArguments(type as never), undefined)
+      if (args === undefined || args.some((a) => a === undefined)) return undefined
+      // Element flags are materialized data on the handle; on a reference they live on the target.
+      const own = view(type).elementFlags
+      const flags = own ?? contain(() => view(type).getTarget?.()?.elementFlags, undefined)
+      return (args as readonly Type[]).map((t, i) => ({ kind: tupleKind(flags?.[i] ?? ElementFlags.Required), type: t }))
+    },
+    indexInfos: (type) =>
+      contain(
+        () =>
+          checker.getIndexInfosOfType(type).map((info) => ({
+            key: has(view(info.keyType).flags, TypeFlags.Number) ? ("number" as const) : ("string" as const),
+            value: info.valueType,
+          })),
+        [],
+      ),
+    referenceName: (type) =>
+      contain(() => {
+        // Instantiated aliases of generic builtins (`Record<string, number>`) are
+        // mapped types with no target: the builtin name lives on the own symbol.
+        const target = view(type).getTarget?.()
+        if (target !== undefined) return target.getSymbol()?.name
+        return view(type).getSymbol()?.name
+      }, undefined),
+    aliasDeclaration: (type) =>
+      contain(() => view(type).getAliasSymbol()?.declarations?.[0]?.resolve(), undefined),
+    isAssignable: (source, target) => contain<boolean | undefined>(() => checker.isTypeAssignableTo(source, target), undefined),
+
+    callSignatures: (type) => contain(() => checker.getSignaturesOfType(type, SignatureKind.Call), []),
+    constructSignatures: (type) => contain(() => checker.getSignaturesOfType(type, SignatureKind.Construct), []),
+    resolvedSignature: (call) => contain(() => checker.getResolvedSignature(call), undefined),
+    signatureShape: (signature) => {
+      // Lazy: callers that want only the return type do not pay for the parameter symbols.
+      let parameters: readonly SymbolRef[] | undefined
+      let returned: { readonly type: TypeRef | undefined } | undefined
+      return {
+        get parameters() {
+          return (parameters ??= contain(() => signature.getParameters(), []))
+        },
+        get rest() {
+          return contain(() => signature.hasRestParameter, false)
+        },
+        get returnType() {
+          return (returned ??= { type: contain(() => checker.getReturnTypeOfSignature(signature), undefined) }).type
+        },
+      }
+    },
+    parameterType: (signature, index) => contain(() => checker.getParameterType(signature, index), undefined),
+
+    nodeText: (node) => contain(() => node.getText(), ""),
+    parentOf: (node) => contain(() => node.parent, undefined),
+    sourceFileOf: (node) => contain(() => node.getSourceFile(), undefined),
+  }
+  adapters.set(checker, adapter)
+  checkers.set(adapter, checker)
+  return adapter
+}
+
+/** AST `NodeFlags` decode of a `VariableDeclarationList` (not a checker query; lives here with every other flag decode). */
+export function bindingKind(declarationList: Node): BindingKind {
+  const flags = (declarationList as VariableDeclarationList).flags
+  const using = (flags & NodeFlags.Using) !== 0
+  const constant = (flags & NodeFlags.Const) !== 0
+  if (using) return constant ? "awaitUsing" : "using"
+  if (constant) return "const"
+  if ((flags & NodeFlags.Let) !== 0) return "let"
+  return "var"
+}
+
+/** TRANSITIONAL migration bridge: allowed only in ratchet-allowlisted `(file, "bridge")` pairs; deleted by T-CHK-07. */
+export function rawChecker(adapter: CheckerAdapter): Checker {
+  const checker = checkers.get(adapter)
+  if (checker === undefined) throw new Error("ts-lean internal error: rawChecker of a value that is not a checker adapter")
+  return checker
+}
 
 /** Run one synchronous unit of checker work and release tsgo on every exit path. */
 export function withApi<A>(cwd: string, use: (api: API) => A): A {

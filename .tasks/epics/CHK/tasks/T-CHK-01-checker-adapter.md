@@ -3,7 +3,7 @@ id: T-CHK-01
 title: "The checker adapter: branded handles and the full named-query surface; small users migrated; hygiene ratchet"
 phase: CHK
 lane: front
-status: claimed
+status: in-progress
 owner: claude-impl-chk01
 claimed_at: 2026-10-04T03:46Z
 size: M
