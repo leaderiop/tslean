@@ -634,9 +634,19 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope): Emission {
         return pure(raw(jsStringTerm(narrowedTag.tag)))
       }
       const obj = emitExpr(expr.obj, ctx)
-      if (expr.optionalChain) {
-        // `o?.f`: map the projection over the option (bind when `f` is itself optional).
+      // `o?.f` maps the projection over the option. A link after the `?.` one
+      // (`o?.a.f`) is the same walk: the checker accepts a plain `.f` on the
+      // chain's `T | undefined` only because the chain short-circuits, and the
+      // value it reads from is still the Lean `Option` (T-BLT-10).
+      if (expr.optionalChain || expr.obj.type.k === "option") {
         const inner = expr.obj.type.k === "option" ? expr.obj.type.some : expr.obj.type
+        // `length` is a built-in member row (D-03), not a record projection:
+        // `List.length` is a `Nat`, the row is the `JsNum` (`Array.length`).
+        const lengthRow = expr.name === "length" ? lengthRowOf(inner) : undefined
+        if (lengthRow !== undefined) {
+          return { bindings: obj.bindings, doc: raw(`(_root_.Option.map ${lengthRow} ${arg(obj.doc)})`) }
+        }
+        // bind when `f` is itself optional.
         const combinator = isOptionFieldOf(inner, expr.name, ctx) ? "bind" : "map"
         // Lean core: `Option.map f o` but `Option.bind o f` (option first).
         // Every Lean core name written with its namespace (`Option.map`,
@@ -648,12 +658,8 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope): Emission {
         const call = combinator === "bind" ? `${arg(obj.doc)} ${projection}` : `${projection} ${arg(obj.doc)}`
         return { bindings: obj.bindings, doc: raw(`(_root_.Option.${combinator} ${call})`) }
       }
-      if (expr.name === "length" && expr.obj.type.k === "array") {
-        return { bindings: obj.bindings, doc: raw(`(TsLean.Array.length ${arg(obj.doc)})`) }
-      }
-      if (expr.name === "length" && (expr.obj.type.k === "str" || expr.obj.type.k === "lit")) {
-        return { bindings: obj.bindings, doc: raw(`(TsLean.JsString.length ${arg(obj.doc)})`) }
-      }
+      const plainLength = expr.name === "length" ? lengthRowOf(expr.obj.type) : undefined
+      if (plainLength !== undefined) return { bindings: obj.bindings, doc: raw(`(${plainLength} ${arg(obj.doc)})`) }
       if (isOptionFieldOf(expr.obj.type, expr.name, ctx) && !isOptionType(expr.type) && !isNilType(expr.type)) {
         // An optional field read at its value type: the checker narrowed it
         // (`o.k === undefined ? … : o.k`), and Lean's `Option` does not follow
@@ -683,6 +689,12 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const row = libRow(expr)
       if (row === undefined) return refuse("TSL-E500", `the library call \`${expr.model}\` has no facade row`)
       const fn = row.fn
+      // `o?.a.f(…)`: the receiver is the chain's `T | undefined`, and the row
+      // takes the value. Applying it to the `Option` is a Lean type error at
+      // best; refuse it here until the rows take an `Option` receiver (T-BLT-10 audit).
+      if (expr.receiver !== null && expr.receiver.type.k === "option") {
+        return refuse("TSL-E500", `the library call \`${expr.model}\` on an optional-chain receiver (\`o?.a.f(…)\`) has no emission`)
+      }
       const receiver = expr.receiver === null ? null : emitExpr(expr.receiver, ctx)
       const { bindings, argDocs } = emitArgs(expr.args, ctx)
       let args = argDocs.map(arg)
@@ -723,6 +735,9 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope): Emission {
     case "extCall": {
       // The receiver of a member call is the external's first argument and is
       // evaluated first (JS order): `xs.find(f)` is `ext_…find_<hash> xs f`.
+      if (expr.receiver !== undefined && expr.receiver.type.k === "option") {
+        return refuse("TSL-E500", `the external call \`${expr.ext}\` on an optional-chain receiver (\`o?.a.f(…)\`) has no emission`)
+      }
       const receiver = expr.receiver === undefined ? null : emitExpr(expr.receiver, ctx)
       const sig = externalSignature(expr.ext, expr.args.map((a) => a.type), expr.type, expr.receiver?.type)
       const { bindings, argDocs } = emitArgs(expr.args, ctx)
@@ -1118,9 +1133,23 @@ function stringPart(term: string, type: TsirType, ctx: DeclarationScope, aliases
 export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx: DeclarationScope, unwrap: boolean): Emission {
   const arr = emitExpr(expr.arr, ctx)
   const idx = emitExpr(expr.index, ctx)
-  const fn = expr.arr.type.k === "str" ? "TsLean.JsString.atIdx" : "TsLean.Array.atIndex"
-  const at = bindMonadic("idx", `${fn} ${arg(arr.doc)} ${arg(idx.doc)}`, ctx)
-  const bindings = [...arr.bindings, ...idx.bindings, at.binding]
+  // `o?.a[i]`: the receiver is the chain's `T | undefined` (the checker accepts
+  // the plain `[i]` only because the chain short-circuits). An absent receiver
+  // is an absent element, and the index is not evaluated (T-BLT-10).
+  const chained = expr.arr.type.k === "option"
+  const receiver = expr.arr.type.k === "option" ? expr.arr.type.some : expr.arr.type
+  const fn = receiver.k === "str" ? "TsLean.JsString.atIdx" : "TsLean.Array.atIndex"
+  const at = chained ? bindMonadic("idx", "", ctx) : bindMonadic("idx", `${fn} ${arg(arr.doc)} ${arg(idx.doc)}`, ctx)
+  const present = chained ? ctx.names.fresh("present") : ""
+  const read = chained
+    ? [
+        `${at.binding}match ${render(arr.doc)} with`,
+        `  | some ${present} => do`,
+        ...indentBlock([...idx.bindings, `${fn} ${present} ${arg(idx.doc)}`], 4),
+        "  | none => pure none",
+      ]
+    : [...idx.bindings, at.binding]
+  const bindings = [...arr.bindings, ...read]
   if (!unwrap || isOptionType(expr.type) || isNilType(expr.type)) return { bindings, doc: ident(at.name) }
   const some = bindMonadic("idx_some", `${at.name}.getDM (${NARROW_FAIL})`, ctx)
   return { bindings: [...bindings, some.binding], doc: ident(some.name) }
@@ -1243,6 +1272,14 @@ function setValues(set: string, elem: TsirType): string {
 
 function setKey(elem: TsirType): string {
   return elem.k === "num" ? "TsLean.JsKey.num" : elem.k === "bool" ? "TsLean.JsKey.bool" : "TsLean.JsKey.str"
+}
+
+/** The built-in `length` row for a receiver type: the array row, or the string
+ * row for a string (or string-literal) receiver; `undefined` for any other type. */
+function lengthRowOf(type: TsirType): string | undefined {
+  if (type.k === "array") return "TsLean.Array.length"
+  if (type.k === "str" || type.k === "lit") return "TsLean.JsString.length"
+  return undefined
 }
 
 /** Is the record field `name` of `type` itself optional (`Option _`)? */

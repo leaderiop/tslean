@@ -3,7 +3,7 @@ id: T-BLT-10
 title: "Lower `.length` under an optional chain through the built-in length rows"
 phase: BLT
 lane: translate
-status: claimed
+status: review
 owner: impl-T-BLT-10
 claimed_at: 2026-10-04T20:04Z
 size: S
@@ -14,6 +14,7 @@ touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/test/optional-length.test.ts"
   - "packages/translate/test/fixtures/optional-length/**"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -116,3 +117,27 @@ No interface change. `emitExpr`'s `field` case keeps its signature; only the emi
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T22:30Z · impl-T-BLT-10 · claimed → review
+- Did: `packages/translate/src/expr.ts`. (1) `case "field"`: the optional-chain branch now also covers a chain continuation (a plain `.f` whose receiver type is `option`), and routes `length` of an array / string receiver through the built-in rows (`_root_.Option.map TsLean.Array.length o`, `TsLean.JsString.length`); new helper `lengthRowOf` also serves the plain-receiver rows (behaviour unchanged). (2) `emitIndex`: an `option` receiver (`o?.a[0]`, the index continuation) is matched (`none` gives `pure none`, the index expression is evaluated only in the `some` branch); the fresh name is taken only in that case, so no existing name counter moves. (3) Audit, loud refusal: a `libCall` / `extCall` whose receiver type is `option` (`o?.a.map(f)`, `o?.s.toUpperCase()`) is refused TSL-E500 instead of emitting Lean that does not elaborate. New: `fixtures/optional-length/{input.ts,tsconfig.json}`, `fixtures/optional-length/calls/{input.ts,tsconfig.json}`, `test/optional-length.test.ts` (3 tests: 21 Node-vs-Lean `#guard` rows incl. the middle-absent chain, a control, the refusal test). `vitest.config.ts`: test added to SPAWNING_TESTS (it reaches `lean()`); added to `touches`.
+- Audit of continuation members that reach the plain path with an `Option` receiver: field `o?.p.q` (record, optional or not) now map/bind, correct; `.length` fixed; `o?.m.size` (Map/Set) elaborates and is not a bypass (left alone, per Pitfalls); index `o?.a[0]`, `o?.s[0]` fixed (was `atIndex (Option.map …)`, a type error); method calls (libCall `o?.a.map(f)` was a Lean type error, extCall `includes`, `toUpperCase`, `Map.get` passed an `Option` receiver to an opaque external) are now TSL-E500 refusals.
+- Acceptance:
+  - control, pre-fix `expr.ts`: `pnpm exec vitest run packages/translate/test/optional-length.test.ts` exit 1, Lean `Type mismatch … Nat … JsNum` on `firstLen`/`maybeLen` and `Invalid field length … Option.length` on `optLen`/`optStrLen` (string rows `firstStrLen` elaborated, regression guard)
+  - `pnpm exec vitest run packages/translate/test/optional-length.test.ts` exit 0, 3 passed
+  - `pnpm exec vitest run packages/translate` exit 0, 51 files / 446 tests (before the refusal test was added; the file alone was re-run after, exit 0, 3 passed)
+  - `pnpm exec vitest run tests/vitest-projects.test.ts packages/translate/test/optional-length.test.ts` exit 0, 8 passed
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node .tasks/tracker.mjs` exit 0 (1 pre-existing warning T-PIPE-04/T-P2-58); `node scripts/check-plan.mjs` exit 0 (280 tasks)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exit 0 (129 byte-identical)
+  - `pnpm check` exit 0, exactly 3 KNOWN-FAILURE lines (the evaluate-decision differential). Note: the first full run failed step 74 (3 corpus files stale): my first `emitIndex` took a fresh name unconditionally and shifted counters; fixed by taking it only for an option receiver, then corpus check and the full check were green.
+  - `git diff --stat`: no change under `fixtures/golden/`, `lean/TsLeanCorpus/`.
+- Tree: base `6a35846e` (claim commit on main)
+- Baseline-only: yes (3 known failures only)
+- Probes: control row above (pre-fix); no formal mutation run (reviewer's job); the new test's `midLen` rows kill a revert of the `emitIndex` change, the `firstLen`/`optLen` rows a revert of the `field` change, the refusal test a revert of the call refusals.
+- Regenerated artifacts: unchanged (goldens, Lean corpus, digest). The census `cmp` of qadi.json was not run: the diff is in `packages/translate` only, extraction (`packages/front`) is untouched.
+- Flakes: none
+- Evidence: this entry
+- Deviations: (1) `vitest.config.ts` added to `touches` (rule (d): the test reaches `lean()`), which made the full `pnpm check` mandatory; it was run. (2) Beyond the two shapes in the task: the index continuation (`o?.a[0]?.length` is in the task's fixture list and needed it) and the call-continuation refusals (the task's audit clause); accepted. (3) The fixture needed distinct record field names: see Open 1.
+- Open (no task files created, because TRACKER.md and FINDINGS.md are edited on main only; the orchestrator should file these):
+  1. FRONT BUG, soundness-adjacent: anonymous object types with the same field names but different field types are merged into one record declaration (the first wins): `{readonly a: number[]}` and `{readonly a: string[]}` in one module both become `RecordA` with `a : List JsString`, so `optLen` was typed against the string-array record. Loud only when a Lean literal or call mismatches, but the declared Lean parameter type is wrong. Repro: the two functions in one file, `extractProgram` then read `module.decls`. Epic CHK (type mapper, C09) or a new front task.
+  2. Calls on an optional-chain receiver (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.get(k)`) are refused TSL-E500 here; lowering them properly (map the row over the option, bind for monadic rows) is a follow-up, ideally with T-BLT-07 (the `FACADE` move of the `field` case and the call rows).
+- Next: T-BLT-07 keeps this task's tests; `lengthRowOf` is the single place the length rows are chosen, for the plain and the chain path.

@@ -70,6 +70,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/name-collision.test.ts",
   "packages/translate/test/null-undef.test.ts",
   "packages/translate/test/option-eq.test.ts",
+  "packages/translate/test/optional-length.test.ts",
   "packages/translate/test/oracle.test.ts",
   "packages/translate/test/permission-provenance.test.ts",
   "packages/translate/test/program.test.ts",
