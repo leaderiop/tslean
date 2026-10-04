@@ -579,10 +579,20 @@ function lowerForOf(ctx: LowerContext, node: Node): LoweredStatements {
   // refuse-vs-snapshot — the refusal diagnostic hooks in at this site.
   const declarations = view.initializer.kind === SyntaxKind.VariableDeclarationList ? (view.initializer as VariableDeclarationList).declarations : undefined
   if (declarations === undefined || declarations.length !== 1) {
-    return refuseStmt(ctx, "TSL-E230", node, "for…of needs exactly one `const <name>` binding")
+    return refuseStmt(ctx, "TSL-E230", node, "for…of needs exactly one `const <name>` or `let <name>` binding")
   }
-  const disposal = refuseDisposal(ctx, bindingKind(view.initializer), node)
+  // The head's binding kind is decoded like a declaration list's (C09.8):
+  // `using` is disposed at the end of each iteration (TSL-E245), `var` is not
+  // scoped to the loop, so it is refused as `var` whether or not it is read
+  // after the loop. A `let` head is a per-iteration mutable local: the
+  // translator copies the binder into a `let mut`, and a body that assigns it
+  // agrees with Node on the Lean oracle (tests/differential/for-of-head.differential.test.ts).
+  const headKind = bindingKind(view.initializer)
+  const disposal = refuseDisposal(ctx, headKind, node)
   if (disposal !== undefined) return disposal
+  if (headKind === "var") {
+    return refuseStmt(ctx, "TSL-E231", node, "`var` hoists across blocks — use `let`, or `const` when never reassigned")
+  }
   const nameNode = (declarations[0] as unknown as { name: Node }).name
   if (nameNode.kind !== SyntaxKind.Identifier) {
     return refuseStmt(ctx, "TSL-E230", node, "destructuring for…of bindings are outside the verified subset — bind the element, then pick fields")
