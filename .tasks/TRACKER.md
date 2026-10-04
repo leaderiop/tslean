@@ -9,7 +9,7 @@
 | [TRK](epics/TRK/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 10 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 12 | 3 % |
-| [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 2 | 89 % |
+| [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 10 | 27 % |
 | [VAL](epics/VAL/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 7 | 15 % |
 | [NAME](epics/NAME/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 10 | 9 % |
 | [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 0 % |
 | [SRC](epics/SRC/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 5 | 25 % |
-| **all** | 58 | 5 | 0 | 0 | 0 | 1 | 18 | 0 | 82 | 18 % |
+| **all** | 58 | 5 | 0 | 0 | 0 | 0 | 19 | 0 | 82 | 19 % |
 
-Sizes: S = 31, M = 32, L = 19 · remaining effort ≈ 114 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 31, M = 32, L = 19 · remaining effort ≈ 113.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -153,7 +153,7 @@ _None._
 
 - **W0** — T-TRK-01, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-PIPE-01 ✓, T-SRC-01 ✓
 - **W1** — T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01 ✓, T-BLT-01 ✓, T-PIPE-02 ✓
-- **W2** — T-BUG-EXIT ✓, T-FLOW-01 ✓, T-REF-EXIT, T-VAL-01 ✓, T-PIPE-03, T-CLAIM-01
+- **W2** — T-BUG-EXIT ✓, T-FLOW-01 ✓, T-REF-EXIT ✓, T-VAL-01 ✓, T-PIPE-03, T-CLAIM-01
 - **W3** — T-FLOW-02, T-BLT-04 ✓, T-VAL-02 ✓, T-CHK-01 ✓, T-SRC-02 ✓
 - **W4** — T-FLOW-03, T-VAL-03, T-CHK-02, T-CHK-09, T-SRC-03
 - **W5** — T-FLOW-04, T-VAL-04, T-CHK-03
@@ -220,7 +220,7 @@ T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → T-VAL-05 → 
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-REF-01](epics/REF/tasks/T-REF-01-program-reference-graph.md) | The program reference graph: built once per translation, keyed by id, closed across modules; every declaration emitted once | `done` | claude-impl-ref01 | L | soundness | W1 | T-BUG-04, T-P2-55 | D-05, D-10 | C02.1, C02.2, C02.3, C02.4, C02.5, C10.3 | T-P2-34 |
-| [T-REF-EXIT](epics/REF/tasks/T-REF-EXIT-ref-exit.md) | Close REF: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `review` | claude-impl-refexit | S |  | W2 | T-REF-01 | D-05, D-10 | — | — |
+| [T-REF-EXIT](epics/REF/tasks/T-REF-EXIT-ref-exit.md) | Close REF: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `done` | claude-impl-refexit | S |  | W2 | T-REF-01 | D-05, D-10 | — | — |
 
 ### [BLT — One row per built-in](epics/BLT/README.md)
 

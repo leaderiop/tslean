@@ -3,7 +3,7 @@ id: T-REF-EXIT
 title: "Close REF: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: REF
 lane: process
-status: review
+status: done
 owner: claude-impl-refexit
 claimed_at: 2026-10-04T05:21Z
 size: S
@@ -116,3 +116,9 @@ D-01 §6 (epic exits) and D-01 V5: an epic is closed only when the evidence that
 - Findings: (0) T-OUT-04 lists C10.3 (already open on T-OUT-01), not C02.3, so C02.1-C02.4 stay closed. (1) C02.2 was green before REF (T-P2-55 fixed it), so its test is a guard, not red to green; the REF README row 6 overstates it. (2) Verified the `@deprecated transitional` views all have an owner in T-OUT-01 or T-OUT-02 text (table in the report). `oracleFiles`/`renderModuleOracle` notes say T-OUT-02 while T-OUT-01 deletes `oracleFiles`; either removes them. (3) Spec 008 prose (`:324-326`, `:359`) still names `programFacts` as the TSL-E507/E511 producer and no task owned rewording it: filed **T-OUT-04** (OUT epic, `depends_on: [T-OUT-01]`, CCR reserved at its claim) and added it to `T-OUT-EXIT.depends_on` and the OUT README table (the tracker rejects an unreferenced epic task; REF-EXIT must not wait on OUT). (4) T-OUT-01 should check `rg -n "indexOfFacts|closed:" packages/translate/src` (not named in its text).
 - Deviations: touched files beyond `touches` (report, glossary): `.tasks/TRACKER.md` (regenerated, per Instruction 6), `.tasks/epics/OUT/tasks/T-OUT-04-spec-008-linking-producers.md` (new), `.tasks/epics/OUT/tasks/T-OUT-EXIT-out-exit.md` (front-matter `depends_on` only), `.tasks/epics/OUT/README.md` (one table row). No CCR (no spec change). The findings-coverage row for C02.5 and C10.3 stays `open` by design.
 - Open: C02.5 and C10.3 close with T-OUT-01. Next: reviewer re-runs the section 1 commands; T-NAME-01 may be claimed (no translator commit landed after T-REF-01).
+
+### 2026-10-04T10:00Z · claude-reviewer-refexit · review → done
+- Verdict: approved.
+- Re-ran on the rebased tree: deletion-check rg x4 as expected (program.ts:162 only for the walk check); `gen-corpus-lean.mjs --check` 129 files byte-identical; `program.test.ts` + 3 guard files 4 files, 60 passed; "one emission per declaration" 2 passed; `-t "T-P2-34"` 1 passed; `expect(` 953 (>= 891); guard files and translator src untouched since 74c640d0 other than T-REF-01's 4608b315; glossary diff additions only (3 rows, 0 removed lines); T-P2-34 `status: done`; report 38 table rows; `node .tasks/tracker.mjs` exit 0. `pnpm check` (rebased onto 206503fe): exit 1 only from baseline `evaluate-decision.differential` (3 tests; ../qadi effect@4.0.0); 186/187 files, 4726 passed. check-steps 49,50,51,52,53,60,70-79,80-drt-pr,80-lake-oracle,82 individually rc 0. The final rebase (onto front/tsir-builtins-only changes) touched no translate/cli file.
+- Verified: C02.2 was never red (T-P2-55 fixed it; guard only), README gate row 6 overstates, report says so. All nine `@deprecated` views have owners in T-OUT-01 (Deliverables "Every other export is deleted") or T-OUT-02 (`oracleTable`); the `oracleFiles`/`renderModuleOracle` notes naming T-OUT-02 are inconsistent but harmless. T-OUT-04 is well-formed against the template; V1-V10 pass; spec 008 lines quoted exist on main; depends_on [T-OUT-01] adds no cycle (T-OUT-EXIT depends on it); C10.3 is already open on T-OUT-01 so no finding reopens; touches on spec 008/spec README overlap T-OUT-03 and others, which the tracker accepts; facts in it checked, none fabricated.
+- Reviewer change: `indexOfFacts` (program.ts:520, only caller the transitional views in funs.ts) and the `closed` option of `linkProgram` were unowned; folded into T-OUT-01 Acceptance as a deletion `rg` bullet and recorded in the report residuals. No new task needed.
