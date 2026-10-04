@@ -3,7 +3,7 @@ id: T-TRK-02
 title: "Make `pnpm check` runnable to the end and parallel: vitest projects, a strict known-failures ratchet, pooled steps, a load cap"
 phase: TRK
 lane: process
-status: claimed
+status: review
 owner: claude-impl-trk02
 claimed_at: 2026-10-04T15:26Z
 size: L
@@ -19,8 +19,10 @@ touches:
   - "scripts/check-steps/README.md"
   - "scripts/lib/check-slots.mjs"
   - "scripts/lib/check-pool.mjs"
+  - "scripts/lib/known-failures.mjs"
   - "tests/known-failures.json"
   - "tests/check-slots.test.ts"
+  - "tests/check-pool.test.ts"
   - "tests/run-check-known-failures.test.ts"
   - "tests/vitest-projects.test.ts"
 kpis: []
@@ -164,3 +166,19 @@ export function runPool<T>(items: readonly T[], width: number, worker: (item: T)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T19:00Z · claude-impl-trk02 · in-progress → review
+- Did: `scripts/run-check.mjs` rewritten around one `finish()` exit path: `STEP <name> <ms>` per step plus a sorted `STEP-SUMMARY` (also on failure), pooled `check(...)` steps (contracts first, then the pool, then the report scripts), stale `lake build EffectLean` ordering comment removed (`lake-build:EffectLean` now opens the heavy phase), heavy phase = free-disk guard + machine-wide slot, then check-steps 49-82 in numeric order, vitest LAST under the known-failures ratchet, per-worktree `TMPDIR=.reports/tmp/check-<pid>` removed at the end (dead earlier `check-<pid>` dirs swept at start). New: `scripts/lib/check-pool.mjs`, `scripts/lib/check-slots.mjs` (rename-of-a-populated-dir acquisition, claim-by-rename reaping with re-check and hand-back, owner = pid+host+start+`ps lstart`), `scripts/lib/known-failures.mjs` (added to touches), `tests/known-failures.json` (3 entries, reason/owner/retiredBy). `vitest.config.ts`: projects `gherkin` (serial, tags, watch plugin), `spawning` (explicit 58-file list), `unit`. `check-determinism.mjs`: async 47-fixture pool (two fresh processes per fixture and pass kept). Step 52 no longer audits `TsLean` (step 51 does). README: run order, knobs, ratchet, partial modes. Tests: `tests/check-slots.test.ts` (12), `tests/check-pool.test.ts` (added to touches), `tests/run-check-known-failures.test.ts` (14), `tests/vitest-projects.test.ts` (5).
+- Acceptance (all timings are on a LOADED shared machine; estimates labelled):
+  - Pass/fail SET: baseline = ORIGINAL config, serial, JSON reporter (`scratchpad/trk02/baseline-serial.json`, clone of the claim tree, load 9-14): 805 s. Final config, default workers, 3 runs: 283 s (load 8-11), 292 s, 343 s (load 20-50, other agents); the sorted (file, fullName, status) multiset of all 6673 assertions outside `tests/differential` is IDENTICAL to the serial baseline in all 3 runs (`cmp.mjs`), 0 failures; `tests/differential` (27 files, 155 assertions, baseline re-run with `../qadi` reachable) identical in all 3 runs, the only failures are the 3 listed tests. The 4 new test files pass. Not run: a full `TSL_VITEST_SERIAL=1` pass (the coordinator asked for one confirmation only; the original-config serial run is the same behaviour); the hatch was verified on a subset (`tests/differential`, `packages/tsir/test`, check-pool: same 3 failures). One transient extra failure showed in the first subset run at load 22 (not reproduced in 3 reruns, not identified); watch for it.
+  - Wall time: serial 805 s (load 9-14) -> 283-292 s at load about 10 (target 300 s met), 343 s at load 20-50; never above the 400 s limit. The expert report (952 s serial; 246-268 s at 6 workers, load 20-70) is consistent. Not measured quiet (below 200 s target at load < 10 is an ESTIMATE, unconfirmed: load never fell below 7).
+  - `pnpm check` (log `scratchpad/trk02/fullcheck.log`): EXIT 0 in 810 s at load 30-50 (vitest 552 s of it under that load), 86 STEP lines, `STEP 82-lean-seam` present, exactly 3 `KNOWN-FAILURE` lines, `ratchet: 6866 tests, 0 unexpected ... OK`. After it: `.reports/tmp/check-<pid>` gone, no new `tsl-*` in the user temp dir, slot dir empty.
+  - Ratchet mutations against REAL vitest (`run-check --vitest-only`): extra failing test -> exit 1 naming it; listed id of a passing test -> exit 1 "remove it from tests/known-failures.json"; listed id absent -> exit 1 "did not run"; one id deleted -> exit 1 UNEXPECTED; list emptied -> exit 1 listing the 3. Six source mutations of `known-failures.mjs` (ignore passing / missing / unexpected / file-level / duplicates, title-only id) each fail `run-check-known-failures.test.ts`. All reverted.
+  - Classification mutations: throwaway Lean-free file accepted with no list edit; throwaway `spawnSync` file, and a file importing the lean-probe helper, fail rule (d); nonexistent list entry fails (a); pure no longer excluding the list fails (b); an extra exclude fails (c); dropping `loops.test.ts` from the list fails (d). Reverted.
+  - Step 14: 47 fixtures, pooled 18 s vs 63 s serial (`TSL_CHECK_JOBS=1`) at load 45 (26.6 s clean serial in the report, 12 s clean target NOT confirmable at this load); `Math.random()` appended to one emitted file -> exit 1 "difference in fixtures/apps/ledger-service.ts Lean: first differing byte offset 1876". Reverted. A broken proof in the pool -> `pnpm check` exit 2 with the failing step named and the summary printed.
+  - Steps 51/52: `TsLean` audited once (51); 52 audits `TsLean.Examples`. Stale-comment `rg` no match. Six `--prelude` checks with `.lake` moved away: all `"gate": "pass"` (`scratchpad/trk02/prelude-no-lake.log`).
+  - Load control: slots tests pass (capacity 2 with 4 real contenders peaks at 2; live owner never reaped; SIGKILLed owner reaped by a waiter; release on exit and SIGTERM; capacity 0 rejected); `TSL_MIN_FREE_GB=100000` refuses the heavy phase (exit 5) with the sweep command; `TSL_CHECK_JOBS=1` serial verified on step 14. `node scripts/check-plan.mjs` exit 0; `node .tasks/tracker.mjs` valid after `--write` (TRACKER left to main per PROTOCOL).
+- Evidence: scratchpad `trk02/` (reports, logs); commit on branch `tsl/T-TRK-02-faster-runnable-check`.
+- Deviations: (1) project `pure` is named `unit`, and `spawning` defaults to the SAME worker count as `unit` (4, shared pool) instead of 2: vitest forbids different `maxWorkers` in one group and runs groups one after the other, so spawning=2 measured 425 s (> 400 s limit) while one shared pool measured 305 s; vitest also runs a group's projects in NAME order, so `unit` sorts after `spawning` and starts the 196 s `verify.test.ts` first (285 s). `TSL_VITEST_SPAWN_WORKERS` still works (different value = sequential groups). (2) The CHEAP/HEAVY reordering of 40+ steps was dropped: numeric order with vitest last already puts every Lean-free step before vitest, and it keeps the DoD text ("run afterward in numeric order") true, so no CCR. (3) Slot is taken before step 49 (not only around Lake steps). (4) Added touches: `scripts/lib/known-failures.mjs`, `tests/check-pool.test.ts`. (5) Added partial modes `--ratchet-report` and `--vitest-only` (print PARTIAL RUN) to prove the ratchet. (6) The 4 gherkin files stay serial (63 s tail); they cannot overlap the pool (different maxWorkers).
+- Open: none filed. Risks: wall time is bounded by `verify.test.ts` (about 196 s alone) and the serial gherkin tail until T-TRK-03; at load 40-50 vitest took 552 s.
+- Next: reviewer re-run `pnpm check` in the branch; regenerate TRACKER on main. T-TRK-03 can reuse `scratchpad/trk02/baseline-serial.json`.

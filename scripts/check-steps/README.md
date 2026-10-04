@@ -12,4 +12,44 @@ The numeric bands define execution order:
 - `80`–`89`: DRT and SMT checks
 - `90`–`99`: report checks
 
-All modules outside the static band run after the fixed legacy chain, ordered by their two-digit prefix and then filename. Add a new file rather than editing `scripts/run-check.mjs`.
+All modules outside the static band run after the fixed legacy chain, ordered by their two-digit prefix and then filename, and `vitest` runs last, after all of them (see "Run order and timing"). Add a new file rather than editing `scripts/run-check.mjs`.
+
+## Run order and timing
+
+`scripts/run-check.mjs` runs, in this order: the static band (10–19) and the spec gates; the legacy chain (contracts, then the `check(...)` fixtures through a bounded pool, then the report scripts); then the **heavy phase**, which holds one machine-wide slot: `lake build EffectLean`, every check-step from 49 on in numeric order (typecheck, front hygiene, goldens, Lake builds and audits, DRT, scenarios, seam), and **vitest last** (the oracle and DRT tests run `lake build tsl-oracle` themselves).
+
+Every step prints `STEP <name> <ms>` as it ends. At the end of the run, green or red, a `STEP-SUMMARY` table lists all steps slowest first. A step name is the module file name without `.mjs` (`82-lean-seam`), or `check:<fixture>+<proof>`, `contract:<fixture>`, `script:<name>`, `static:<name>`, `lake-build:EffectLean`, `slot-wait`, `vitest`.
+
+## Knobs
+
+All optional. Defaults are chosen for a shared 12-core machine.
+
+| Variable | Default | Effect |
+|---|---|---|
+| `TSL_VITEST_SERIAL=1` | off | Every vitest project runs its files one at a time (the behaviour before T-TRK-02). Use it to debug an order-dependent file. |
+| `TSL_VITEST_WORKERS` | `4` | Worker threads of the `unit` project (Lean-free files) and, unless `TSL_VITEST_SPAWN_WORKERS` differs, of the `spawning` project too: one shared pool. Clamped to 4–6. |
+| `TSL_VITEST_SPAWN_WORKERS` | same as `TSL_VITEST_WORKERS` | Worker threads of the `spawning` project (files that start lake, lean, the CLI or tsl-oracle). A different value is allowed, but vitest then runs the two projects one after the other (spawning first), which is slower: measured 425 s with 2 against 285 s shared at load 9. |
+| `TSL_CHECK_JOBS` | `min(4, cores/3)` | Width of the in-process pools (the `check(...)` fixtures of `run-check`, the 47 fixtures of step 14). `1` restores the serial loop. |
+| `TSL_SLOTS` | `floor(cores/4)`, at least 1 | Capacity of the machine-wide semaphore taken for the heavy phase. `0` or a non-integer is rejected. |
+| `TSL_SLOT_DIR` | `<os tmpdir>/tsl-check-slots` | Where the slot directories live. Each slot holds an `owner.json` (pid, host, start time, process start time, worktree, label). A slot whose owner is provably dead on this host (pid gone, or the pid now belongs to another process) is reaped; an owner on another host or with an unreadable record is never reaped. |
+| `TSL_MIN_FREE_GB` | `5` | The heavy phase refuses to start with less free space on the temp volume (and the worktree volume). The message names the `find` command that lists stale `tsl-*` directories; nothing outside the worktree is ever deleted by the script. |
+
+`TMPDIR` of every child is `<worktree>/.reports/tmp/check-<pid>` (git-ignored) and the directory is removed when the run ends, green or red, so vitest's `tsl-scenario-*`, `tsl-verify-*` and axiom-audit scratch directories go with it. Directories of dead earlier runs in `.reports/tmp/` are swept at the start.
+
+## Known failures (`tests/known-failures.json`)
+
+`pnpm check` runs vitest with the JSON reporter and judges the result against `tests/known-failures.json`, a list of `{ id, reason, owner, retiredBy }` where `id` is `<repo-relative file> > <describe titles> > <test title>`. The ratchet is strict in both directions, so the list can only shrink:
+
+- a failing test that is not listed fails the check (it is printed with its error);
+- a listed test that now passes (or is skipped) fails the check: remove it from the list;
+- a listed test that did not run (renamed, deleted) fails the check;
+- a file-level failure, unhandled errors, or a vitest crash fail the check;
+- a listed test that still fails prints `KNOWN-FAILURE <id>` on every run and does not fail it.
+
+To add an entry, a human owner must accept the debt: give a real `reason`, an `owner`, and the task or decision that retires it. An entry never hides a different test of the same name (the file is part of the id). To judge a saved report only: `node scripts/run-check.mjs --ratchet-report <vitest.json>`.
+
+## Vitest projects
+
+`vitest.config.ts` defines three projects: `gherkin` (`features/**/*.steps.test.ts`, serial files), `spawning` (the explicit `SPAWNING_TESTS` list) and `unit` (everything else, parallel files; it is named so that it sorts after `spawning`, which must start first). A new Lean-free test file needs no edit; a new test file that starts a child process (directly or through a relative import such as `packages/translate/test/support/lean-probe.ts`) must be added to `SPAWNING_TESTS`, and `tests/vitest-projects.test.ts` fails until it is. Do not use `vitest related` to choose files for `pnpm check`: it cannot see tests that run `packages/*/src` through a spawned CLI.
+
+Two partial modes exist for working on the gate itself; neither replaces `pnpm check`: `node scripts/run-check.mjs --ratchet-report <vitest.json>` judges a saved report, and `node scripts/run-check.mjs --vitest-only [file...]` runs only the vitest phase under the ratchet (optionally narrowed to some files) and prints `PARTIAL RUN`.

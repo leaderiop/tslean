@@ -1,19 +1,143 @@
 import { gherkinTags, gherkinWatchTriggers } from "@effect-cucumber/vitest"
-import { defineConfig } from "vitest/config"
+import { configDefaults, defineConfig } from "vitest/config"
+
+/**
+ * Three vitest projects (T-TRK-02). The split is by what a test file does to
+ * the machine, not by how long it takes:
+ *
+ * - gherkin  : features/**\/*.steps.test.ts, exactly the old settings (serial files).
+ * - spawning : the explicit list below: files that start child processes (lake,
+ *              lean, the CLI, tsl-oracle) directly or through a relative import
+ *              (e.g. packages/translate/test/support/lean-probe.ts). Limited concurrency.
+ * - unit     : every other test file (the Lean-free ones). A new Lean-free file needs no edit here.
+ *              Named `unit`, not `pure`, on purpose: vitest runs the projects of one group in NAME
+ *              order, and the spawning files (verify.test.ts alone is ~200 s) must start first so
+ *              the unit files fill the idle workers beside them (285 s instead of 305 s, T-TRK-02).
+ *
+ * tests/vitest-projects.test.ts keeps the list honest: every listed file exists,
+ * every test file is in exactly one project, and a file outside the list that
+ * reaches a child-process API must be added to the list.
+ *
+ * `isolate: false` and `pool: "threads"` are kept everywhere. Scenario isolation
+ * comes from WorldLive (fresh Ref per Scenario), not from vitest module isolation
+ * (qadi measured this shape at 8s -> 1.1s); threads avoid the forks-pool IPC cost.
+ */
+export const TEST_INCLUDE = ["features/**/*.steps.test.ts", "tests/**/*.test.ts", "packages/*/test/**/*.test.ts"]
+export const GHERKIN_INCLUDE = ["features/**/*.steps.test.ts"]
+
+export const SPAWNING_TESTS = [
+  "packages/cli/test/analyze-bigint.test.ts",
+  "packages/cli/test/analyze-type-valid.test.ts",
+  "packages/cli/test/analyze.test.ts",
+  "packages/cli/test/axiom-audit.test.ts",
+  "packages/cli/test/claims.test.ts",
+  "packages/cli/test/cross-module-ref.test.ts",
+  "packages/cli/test/drt.test.ts",
+  "packages/cli/test/extract.test.ts",
+  "packages/cli/test/lean-audit.test.ts",
+  "packages/cli/test/lean-scenarios.test.ts",
+  "packages/cli/test/lean-toolchain.test.ts",
+  "packages/cli/test/main.test.ts",
+  "packages/cli/test/verify.test.ts",
+  "packages/drt/test/arbitrary.test.ts",
+  "packages/drt/test/compare.test.ts",
+  "packages/drt/test/mutation.test.ts",
+  "packages/drt/test/run.test.ts",
+  "packages/drt/test/smoke.test.ts",
+  "packages/front/test/adapter-effect.test.ts",
+  "packages/front/test/ownership-realm.test.ts",
+  "packages/front/test/specs-wiring.test.ts",
+  "packages/translate/test/alias-groups.test.ts",
+  "packages/translate/test/array-index-callbacks.test.ts",
+  "packages/translate/test/array-sort.test.ts",
+  "packages/translate/test/backward.test.ts",
+  "packages/translate/test/block-lambda.test.ts",
+  "packages/translate/test/callback-recursion.test.ts",
+  "packages/translate/test/capture-read.test.ts",
+  "packages/translate/test/checker-string-fidelity.test.ts",
+  "packages/translate/test/cross-module-ref.test.ts",
+  "packages/translate/test/frac-search.test.ts",
+  "packages/translate/test/lean-reserved-names.test.ts",
+  "packages/translate/test/libcall-rows.test.ts",
+  "packages/translate/test/libconst-rows.test.ts",
+  "packages/translate/test/literal-node-text.test.ts",
+  "packages/translate/test/local-types-scope.test.ts",
+  "packages/translate/test/lone-surrogate-literals.test.ts",
+  "packages/translate/test/loops.test.ts",
+  "packages/translate/test/module-statements.test.ts",
+  "packages/translate/test/name-capture.test.ts",
+  "packages/translate/test/name-collision.test.ts",
+  "packages/translate/test/null-undef.test.ts",
+  "packages/translate/test/option-eq.test.ts",
+  "packages/translate/test/oracle.test.ts",
+  "packages/translate/test/permission-provenance.test.ts",
+  "packages/translate/test/program.test.ts",
+  "packages/translate/test/recursive.test.ts",
+  "packages/translate/test/set-has.test.ts",
+  "packages/translate/test/shadowing.test.ts",
+  "packages/translate/test/shapes.test.ts",
+  "packages/translate/test/spread-merge.test.ts",
+  "packages/translate/test/throw-values.test.ts",
+  "packages/translate/test/truthiness.test.ts",
+  "packages/translate/test/zero-arg-call.test.ts",
+  "tests/check-fixture-types.test.ts",
+  "tests/check-slots.test.ts",
+  "tests/contract-command.test.ts",
+  "tests/differential/for-of-head.differential.test.ts",
+  "tests/run-check-known-failures.test.ts",
+  "tests/spec-gate.test.ts",
+  "tests/tsl-census-e2e.test.ts",
+]
+
+const integerEnv = (name: string, fallback: number): number => {
+  const raw = process.env[name]
+  if (raw === undefined || raw === "") return fallback
+  const value = Number(raw)
+  if (!Number.isInteger(value) || value < 1) throw new Error(`${name} must be an integer >= 1, got "${raw}"`)
+  return value
+}
+
+/** TSL_VITEST_SERIAL=1: every project runs its files one at a time (the pre-T-TRK-02 behaviour), for order-dependence debugging. */
+const serial = process.env.TSL_VITEST_SERIAL === "1"
+/** TSL_VITEST_WORKERS (unit project, and by default the spawning one): default 4, clamped to 4..6. */
+const unitWorkers = Math.min(6, Math.max(4, integerEnv("TSL_VITEST_WORKERS", 4)))
+/**
+ * TSL_VITEST_SPAWN_WORKERS (spawning project): default = the unit project's worker count.
+ * Vitest forbids two projects with different maxWorkers in one group and runs groups one after the
+ * other, so a lower value here makes the spawning files run BEFORE the unit ones with fewer workers
+ * (measured in T-TRK-02 at load 9: 2 spawning workers = 425 s, one shared pool of 4 = 285 s).
+ */
+const spawnWorkers = integerEnv("TSL_VITEST_SPAWN_WORKERS", unitWorkers)
+
+/** Project definitions as data, so the classification test can evaluate them without running vitest. */
+export const PROJECT_DEFINITIONS = [
+  { name: "spawning", include: [...SPAWNING_TESTS], exclude: [...configDefaults.exclude] },
+  { name: "unit", include: TEST_INCLUDE.filter((glob) => !GHERKIN_INCLUDE.includes(glob)), exclude: [...configDefaults.exclude, ...SPAWNING_TESTS] },
+  { name: "gherkin", include: GHERKIN_INCLUDE, exclude: [...configDefaults.exclude] },
+] as const
+
+const workersOf = { spawning: spawnWorkers, unit: unitWorkers, gherkin: 1 } as const
 
 export default defineConfig({
   test: {
-    include: ["features/**/*.steps.test.ts", "tests/**/*.test.ts", "packages/*/test/**/*.test.ts"],
-    // Scenario isolation comes from WorldLive (fresh Ref per Scenario), not
-    // from vitest module isolation — qadi measured this shape at 8s → 1.1s.
-    fileParallelism: false,
     isolate: false,
-    // threads avoids the forks-pool IPC cost (qadi-measured ~5%; safe and
-    // behavior-neutral at this suite's size).
     pool: "threads",
-    // gherkinTags declares every tag present in the feature files (including
-    // the reserved @skip/@only) — no manual entries, they would collide.
-    tags: [...gherkinTags("features/**/*.feature", { cwd: process.cwd() })],
+    projects: PROJECT_DEFINITIONS.map((definition) => ({
+      extends: true,
+      test: {
+        name: definition.name,
+        include: [...definition.include],
+        exclude: [...definition.exclude],
+        fileParallelism: !serial && definition.name !== "gherkin",
+        maxWorkers: serial ? 1 : workersOf[definition.name],
+        // Projects with different maxWorkers must not share a group; groups run one after the other.
+        // spawning and unit share group 0 (one pool of the same size) unless their worker counts differ.
+        sequence: { groupOrder: definition.name === "gherkin" ? 2 : definition.name === "unit" && spawnWorkers !== unitWorkers ? 1 : 0 },
+        // gherkinTags declares every tag present in the feature files (including
+        // the reserved @skip/@only), no manual entries, they would collide.
+        ...(definition.name === "gherkin" ? { tags: [...gherkinTags("features/**/*.feature", { cwd: process.cwd() })] } : {}),
+      },
+    })),
   },
   plugins: [gherkinWatchTriggers("features/**/*.feature", { cwd: process.cwd() })],
 })

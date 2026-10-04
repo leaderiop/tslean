@@ -1,7 +1,8 @@
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { checkJobs, runPool } from "./lib/check-pool.mjs"
 
 const NODE_ARGS = ["--experimental-strip-types", "src/cli.ts"]
 
@@ -204,11 +205,29 @@ function artifactPath(directory, fixture, extension) {
   return path.join(directory, `${path.basename(fixture, ".ts")}.${extension}`)
 }
 
-function runFixturePass(fixture, directory) {
+/** Async twin of `runNode`: one child process, output buffered (never interleaved with siblings). */
+function runNodeAsync(args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, args, { cwd: process.cwd(), stdio: ["ignore", "pipe", "pipe"] })
+    const out = []
+    const err = []
+    let size = 0
+    child.stdout.on("data", (chunk) => {
+      size += chunk.length
+      if (size > MAX_BUFFER) child.kill()
+      out.push(chunk)
+    })
+    child.stderr.on("data", (chunk) => err.push(chunk))
+    child.on("error", reject)
+    child.on("close", (status) => resolve({ status, stdout: Buffer.concat(out), stderr: Buffer.concat(err) }))
+  })
+}
+
+async function runFixturePass(fixture, directory) {
   fs.mkdirSync(directory, { recursive: true })
   const elir = artifactPath(directory, fixture, "elir.json")
   const lean = artifactPath(directory, fixture, "lean")
-  const extracted = runNode([...NODE_ARGS, "extract", fixture, "--out", elir])
+  const extracted = await runNodeAsync([...NODE_ARGS, "extract", fixture, "--out", elir])
 
   if (extracted.status !== 0) {
     if (extracted.status !== 1) {
@@ -225,7 +244,7 @@ function runFixturePass(fixture, directory) {
     }
   }
 
-  const emitted = runNode([...NODE_ARGS, "emit", elir, "--out", lean])
+  const emitted = await runNodeAsync([...NODE_ARGS, "emit", elir, "--out", lean])
   if (emitted.status !== 0) {
     const message = emitted.stderr.toString("utf8").trim()
     throw new Error(`emit failed for ${fixture} (exit ${emitted.status ?? 4}): ${message}`)
@@ -239,11 +258,14 @@ function runFixturePass(fixture, directory) {
   }
 }
 
-function checkFixture(fixture, firstDirectory, secondDirectory) {
+/** Returns the log line for the fixture; throws on a difference or an infrastructure failure. */
+async function checkFixture(fixture, firstDirectory, secondDirectory) {
   // Each pass invokes the CLI in a fresh process. This is essential: EV-03's
   // leaked extractor context could not be exposed by two calls in one process.
-  const first = runFixturePass(fixture, firstDirectory)
-  const second = runFixturePass(fixture, secondDirectory)
+  // The two passes of ONE fixture stay sequential and in separate processes;
+  // only different fixtures run concurrently (their artifact names differ).
+  const first = await runFixturePass(fixture, firstDirectory)
+  const second = await runFixturePass(fixture, secondDirectory)
 
   if (first.status !== second.status) {
     throw new DeterminismDifference(
@@ -253,15 +275,12 @@ function checkFixture(fixture, firstDirectory, secondDirectory) {
 
   if (first.status !== 0) {
     assertSame(`${fixture} extraction diagnostic`, first.stderr, second.stderr)
-    console.log(`${fixture}: deterministic refusal (exit ${first.status})`)
-    return
+    return `${fixture}: deterministic refusal (exit ${first.status})`
   }
 
   assertSame(`${fixture} ELIR`, first.elir, second.elir)
   assertSame(`${fixture} Lean`, first.lean, second.lean)
-  console.log(
-    `${fixture}: deterministic (${first.elir.length} ELIR bytes, ${first.lean.length} Lean bytes)`,
-  )
+  return `${fixture}: deterministic (${first.elir.length} ELIR bytes, ${first.lean.length} Lean bytes)`
 }
 
 function runQadiPass(directory, qadiSource) {
@@ -316,7 +335,19 @@ try {
     .sort()
     .map((file) => path.join("fixtures/apps", file))
 
-  for (const fixture of fixtures) checkFixture(fixture, firstDirectory, secondDirectory)
+  const lines = new Map()
+  const errors = new Map()
+  const { failed } = await runPool(fixtures, checkJobs(), async (fixture) => {
+    try {
+      lines.set(fixture, await checkFixture(fixture, firstDirectory, secondDirectory))
+      return 0
+    } catch (error) {
+      errors.set(fixture, error)
+      return 1
+    }
+  })
+  for (const fixture of fixtures) if (lines.has(fixture)) console.log(lines.get(fixture))
+  if (failed.length > 0) throw errors.get(failed[0])
   checkQadi(firstDirectory, secondDirectory)
   console.log(`determinism: ${fixtures.length} fixtures passed two-process byte comparison`)
 } catch (error) {

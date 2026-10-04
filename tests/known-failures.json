@@ -1,0 +1,20 @@
+[
+  {
+    "id": "tests/differential/evaluate-decision.differential.test.ts > INV-QD-018 decision differential: corpus evalNode vs real qadi evaluate > agrees allow/deny for every policy x subject pair in the grid",
+    "reason": "The sibling checkout ../qadi resolves effect@4.0.0 while this repo pins effect 4.0.0-rc.117, so the real qadi evaluate throws `fiber.succeedWith is not a function`. ../qadi is deliberately not modified.",
+    "owner": "human owner (repository owner)",
+    "retiredBy": "owner decision: align the effect version of ../qadi with this repo, or drop the cross-checkout differential"
+  },
+  {
+    "id": "tests/differential/evaluate-decision.differential.test.ts > INV-QD-018 decision differential: corpus evalNode vs real qadi evaluate > denies by default: empty subject denies every policy in the grid",
+    "reason": "The sibling checkout ../qadi resolves effect@4.0.0 while this repo pins effect 4.0.0-rc.117, so the real qadi evaluate throws `fiber.succeedWith is not a function`. ../qadi is deliberately not modified.",
+    "owner": "human owner (repository owner)",
+    "retiredBy": "owner decision: align the effect version of ../qadi with this repo, or drop the cross-checkout differential"
+  },
+  {
+    "id": "tests/differential/evaluate-decision.differential.test.ts > INV-QD-018 decision differential: corpus evalNode vs real qadi evaluate > boundary: level == bound grants, level == bound - 1 denies, and qadi agrees",
+    "reason": "The sibling checkout ../qadi resolves effect@4.0.0 while this repo pins effect 4.0.0-rc.117, so the real qadi evaluate throws `fiber.succeedWith is not a function`. ../qadi is deliberately not modified.",
+    "owner": "human owner (repository owner)",
+    "retiredBy": "owner decision: align the effect version of ../qadi with this repo, or drop the cross-checkout differential"
+  }
+]

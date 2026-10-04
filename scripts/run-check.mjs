@@ -6,13 +6,13 @@
  * Two zones:
  *
  * - EARLY_STEPS: the fixed early sequence (svc-0 goldens, the
- *   payment/ledger/authorization batch, `lake build`, the five
- *   `--prelude`-needing checks, and the static/report gates interleaved
- *   among them) — this has real ordering constraints (a `--prelude` check
- *   needs `lake build EffectLean` to have already run; `payment-port.ts`/
- *   `service-port.ts` also need a `contract` step) and has not grown in
- *   the same append-only way the tail has, so it stays an explicit,
- *   hand-maintained list.
+ *   payment/ledger/authorization batch, `lake build`, the `--prelude`
+ *   checks, and the static/report gates interleaved among them). It is an
+ *   explicit, hand-maintained list. The `check(...)` entries are independent
+ *   of each other and of `lake build EffectLean` (a `--prelude` check
+ *   concatenates the prelude text and runs plain `lean`; verified in T-TRK-02
+ *   with `.lake` moved away), so they run through a bounded pool
+ *   (`TSL_CHECK_JOBS`). `contract` steps run first, in order.
  * - TAIL: every OTHER `fixtures/apps/*.ts` file, auto-discovered by
  *   globbing and paired with `proof/Proof/<PascalCase>.lean` by naming
  *   convention — the actual growth path every CCR round in this project's
@@ -24,13 +24,38 @@
  * entry is a HARD failure (never silently skipped) — "refuse, never
  * guess," the same posture the extractor itself takes on ambiguous input.
  *
+ * Order (cheap gates first, the long vitest run last; every step prints
+ * `STEP <name> <ms>` as it ends and a sorted table is printed at the end,
+ * also on failure):
+ *   1. check-steps 10-19, STATIC_PRE, the legacy chain (contracts, pooled
+ *      `check(...)` steps, scripts)
+ *   2. the HEAVY phase, under one machine-wide slot (scripts/lib/check-slots.mjs)
+ *      and the free-disk guard: `lake build EffectLean`, the remaining check-steps in
+ *      numeric order (typecheck, front hygiene, goldens, Lake builds and audits, DRT,
+ *      scenarios, seam), then vitest. Vitest stays AFTER the Lake group:
+ *      oracle.test.ts and drt/run.test.ts run `lake build tsl-oracle` themselves.
+ *
+ * Vitest runs with the JSON reporter and is judged by the strict known-failures
+ * ratchet (tests/known-failures.json, scripts/lib/known-failures.mjs): an
+ * unexpected failure fails, and so does a listed test that now passes or did
+ * not run. Still-failing listed tests print `KNOWN-FAILURE <id>` on every run.
+ *
+ * TMPDIR of every child is `<worktree>/.reports/tmp/check-<pid>`, removed at
+ * the end of the run, green or red. Knobs: scripts/check-steps/README.md.
+ *
  * Usage: node scripts/run-check.mjs
+ *        node scripts/run-check.mjs --ratchet-report <vitest.json>   (judge a saved report only)
+ *        node scripts/run-check.mjs --vitest-only [file...]          (PARTIAL: the vitest phase under the ratchet only)
  */
-import { spawnSync } from "node:child_process"
-import { existsSync, readdirSync } from "node:fs"
+import { spawn } from "node:child_process"
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync } from "node:fs"
+import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { resolveLake } from "../packages/cli/src/lean/index.ts"
+import { checkJobs, runPool } from "./lib/check-pool.mjs"
+import { acquireSlot, defaultSlotDir, slotCapacity } from "./lib/check-slots.mjs"
+import { evaluateRatchet, formatRatchet, loadKnownFailures } from "./lib/known-failures.mjs"
 
 
 // ---------------------------------------------------------------------------
@@ -67,7 +92,6 @@ const EARLY_STEPS = [
   check("payment-service.ts", "PaymentIdempotency.lean"),
   check("ledger-service.ts", "TransferSafety.lean"),
   check("authorization-service.ts", "AuthorizationSafety.lean"),
-  { kind: "lake-build" },
   check("ledger-service.ts", "LedgerAccounting.lean", "lean/EffectLean/Core.lean"),
   script("spec/scripts/check-source-maps.mjs"),
   script("spec/scripts/check-ir-doc.mjs"),
@@ -122,7 +146,7 @@ function discoverTail() {
         `run-check: fixtures/apps/${file} has no ${proofPath} and no TAIL_EXCEPTIONS/SKIP entry in scripts/run-check.mjs.\n` +
           `  Either add proof/Proof/${pascalCase(base)}.lean, or add an explicit entry (TAIL_EXCEPTIONS for a different proof name/prelude, SKIP with a reason if this fixture intentionally has none yet).`,
       )
-      process.exit(4)
+      finish(4)
     }
     steps.push(check(file, proofName))
   }
@@ -172,54 +196,293 @@ async function discoverCheckSteps() {
   return steps
 }
 
+
+// ---------------------------------------------------------------------------
+// Runner: timings, exit paths, per-worktree TMPDIR
+// ---------------------------------------------------------------------------
+
+const KNOWN_FAILURES_FILE = "tests/known-failures.json"
+const ROOT = process.cwd()
+const timings = []
+const cleanups = []
+let finished = false
+
+function printSummary() {
+  if (timings.length === 0) return
+  const sorted = [...timings].sort((a, b) => b.ms - a.ms)
+  const width = Math.max(...sorted.map((t) => t.name.length))
+  const total = timings.reduce((sum, t) => sum + t.ms, 0)
+  console.log(`\nSTEP-SUMMARY (${timings.length} steps, ${(total / 1000).toFixed(1)} s of step time, slowest first)`)
+  for (const t of sorted) console.log(`  ${t.name.padEnd(width)}  ${String(t.ms).padStart(8)} ms  ${t.status === 0 ? "ok" : `FAILED (${t.status})`}`)
+}
+
+/** The only exit path: summary, then cleanup (slot, TMPDIR), then exit. Idempotent. */
+function finish(code) {
+  if (finished) return
+  finished = true
+  printSummary()
+  for (const cleanup of cleanups.splice(0).reverse()) {
+    try {
+      cleanup()
+    } catch (error) {
+      console.error(`run-check: cleanup failed: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+  console.log(code === 0 ? "\nrun-check: all steps passed" : `\nrun-check: FAILED (exit ${code})`)
+  process.exit(code)
+}
+
+async function timed(name, work) {
+  const started = Date.now()
+  let status
+  try {
+    status = await work()
+  } catch (error) {
+    console.error(`run-check: ${name} threw: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`)
+    status = 1
+  }
+  if (typeof status !== "number") status = 0
+  const ms = Date.now() - started
+  timings.push({ name, ms, status })
+  console.log(`STEP ${name} ${ms}`)
+  return status
+}
+
+async function mustPass(name, work) {
+  const status = await timed(name, work)
+  if (status !== 0) finish(status)
+}
+
+/** Spawn one child. `capture` buffers stdout+stderr (arrival order) instead of inheriting them. */
+function spawnChild(cmd, args, { capture = false } = {}) {
+  return new Promise((resolve) => {
+    const chunks = []
+    const child = spawn(cmd, args, { stdio: capture ? ["ignore", "pipe", "pipe"] : "inherit", env: process.env })
+    if (capture) {
+      child.stdout.on("data", (chunk) => chunks.push(chunk))
+      child.stderr.on("data", (chunk) => chunks.push(chunk))
+    }
+    child.on("error", (error) => {
+      console.error(`run-check: failed to spawn "${cmd}": ${error.message}`)
+      finish(4)
+    })
+    child.on("close", (status, signal) => resolve({ status: status ?? (signal === null ? 1 : 128), output: Buffer.concat(chunks) }))
+  })
+}
+
+const run = async (cmd, args) => {
+  console.log(`> ${cmd} ${args.join(" ")}`)
+  return (await spawnChild(cmd, args)).status
+}
+
 async function runCheckStep(step) {
   console.log(`> check-step ${step.file}: ${step.title}`)
-  const status = await step.run()
-  if (typeof status === "number" && status !== 0) process.exit(status)
+  await mustPass(step.file.replace(/\.mjs$/, ""), () => step.run())
 }
 
-// ---------------------------------------------------------------------------
-// Runner
-// ---------------------------------------------------------------------------
+const scriptArgs = (step) => [...(step.strip ? ["--experimental-strip-types"] : []), step.file, ...(step.extraArgs ?? [])]
+const checkArgs = (step) => {
+  const args = ["--experimental-strip-types", "src/cli.ts", "check", `fixtures/apps/${step.fixture}`, "--proof", `proof/Proof/${step.proof}`]
+  if (step.prelude !== undefined) args.push("--prelude", step.prelude)
+  return args
+}
+const checkName = (step) => `check:${step.fixture.replace(/\.ts$/, "")}+${step.proof.replace(/\.lean$/, "")}`
 
-function run(cmd, args) {
-  console.log(`> ${cmd} ${args.join(" ")}`)
-  const res = spawnSync(cmd, args, { stdio: "inherit" })
-  if (res.error) {
-    console.error(`run-check: failed to spawn "${cmd}": ${res.error.message}`)
-    process.exit(4)
-  }
-  if (res.status !== 0) {
-    process.exit(res.status ?? 1)
+/** The `check(...)` steps are independent: run them through the bounded pool, output kept per step. */
+async function runChecksPooled(steps) {
+  const { failed, statuses } = await runPool(steps, checkJobs(), async (step) => {
+    const started = Date.now()
+    const { status, output } = await spawnChild("node", checkArgs(step), { capture: true })
+    const ms = Date.now() - started
+    timings.push({ name: checkName(step), ms, status })
+    process.stdout.write(`> node ${checkArgs(step).join(" ")}\n`)
+    process.stdout.write(output)
+    console.log(`STEP ${checkName(step)} ${ms}`)
+    return status
+  })
+  if (failed.length > 0) {
+    console.error(`run-check: ${failed.length} check step(s) failed: ${failed.map(checkName).join(", ")}`)
+    finish(statuses[0] || 1)
   }
 }
 
-function runStep(step) {
-  switch (step.kind) {
-    case "check": {
-      const args = ["--experimental-strip-types", "src/cli.ts", "check", `fixtures/apps/${step.fixture}`, "--proof", `proof/Proof/${step.proof}`]
-      if (step.prelude !== undefined) args.push("--prelude", step.prelude)
-      run("node", args)
-      return
+// --- per-worktree TMPDIR ----------------------------------------------------
+
+function pidAlive(pid) {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error.code === "EPERM"
+  }
+}
+
+/** Point every child (and the in-process steps) at `<worktree>/.reports/tmp/check-<pid>`; remove it at the end. */
+function setUpRunTmp() {
+  const base = path.join(ROOT, ".reports", "tmp")
+  mkdirSync(base, { recursive: true })
+  for (const name of readdirSync(base)) {
+    const pid = /^check-(\d+)$/.exec(name)?.[1]
+    if (pid !== undefined && Number(pid) !== process.pid && !pidAlive(Number(pid))) rmSync(path.join(base, name), { recursive: true, force: true })
+  }
+  const dir = path.join(base, `check-${process.pid}`)
+  mkdirSync(dir, { recursive: true })
+  process.env.TMPDIR = dir
+  cleanups.push(() => rmSync(dir, { recursive: true, force: true }))
+  return dir
+}
+
+// --- heavy phase: free-disk guard + machine-wide slot ------------------------
+
+function freeGiB(dir) {
+  const stats = statfsSync(dir)
+  return (stats.bavail * stats.bsize) / 2 ** 30
+}
+
+async function enterHeavyPhase(runTmp, originalTmp, slotDir) {
+  const minFree = Number(process.env.TSL_MIN_FREE_GB ?? 5)
+  if (!Number.isFinite(minFree) || minFree < 0) {
+    console.error(`run-check: TSL_MIN_FREE_GB must be a number >= 0, got "${process.env.TSL_MIN_FREE_GB}"`)
+    finish(4)
+  }
+  for (const dir of new Set([runTmp, originalTmp])) {
+    const free = freeGiB(dir)
+    if (free < minFree) {
+      console.error(
+        `run-check: refusing to start the heavy phase: ${free.toFixed(1)} GiB free on the volume of ${dir}, need TSL_MIN_FREE_GB=${minFree}.\n` +
+          `  Stale vitest/lake temp directories are the usual cause (an earlier run left ~31 GB in the user temp dir).\n` +
+          `  Sweep them yourself (this script never deletes outside the worktree): find "${originalTmp}" -maxdepth 1 -name 'tsl-*' -mtime +1 -print`,
+      )
+      finish(5)
     }
-    case "contract":
-      run("node", ["--experimental-strip-types", "src/cli.ts", "contract", `fixtures/apps/${step.fixture}`])
-      return
-    case "lake-build":
-      run(resolveLake().path, ["build", "EffectLean"])
-      return
-    case "script":
-      run("node", [...(step.strip ? ["--experimental-strip-types"] : []), step.file, ...(step.extraArgs ?? [])])
-      return
   }
+  const slots = slotCapacity()
+  let slot
+  await mustPass("slot-wait", async () => {
+    slot = await acquireSlot({
+      dir: slotDir,
+      slots,
+      owner: { label: `pnpm check in ${ROOT}`, task: path.basename(ROOT) },
+      log: (message) => console.error(`run-check: ${message}`),
+    })
+    return 0
+  })
+  cleanups.push(() => slot.release())
+  console.log(`run-check: heavy phase holds ${slot.name} of ${slots} in ${slotDir}`)
+}
+
+// --- vitest under the known-failures ratchet --------------------------------
+
+function runVitestCaptured(args) {
+  return new Promise((resolve) => {
+    let text = ""
+    const child = spawn("pnpm", args, { stdio: ["ignore", "pipe", "pipe"], env: process.env })
+    const keep = (target) => (chunk) => {
+      target.write(chunk)
+      if (text.length < 16 * 2 ** 20) text += chunk.toString("utf8")
+    }
+    child.stdout.on("data", keep(process.stdout))
+    child.stderr.on("data", keep(process.stderr))
+    child.on("error", (error) => {
+      console.error(`run-check: failed to spawn "pnpm": ${error.message}`)
+      finish(4)
+    })
+    child.on("close", (status) => resolve({ status: status ?? 1, text }))
+  })
+}
+
+/** Judge a parsed vitest report plus the vitest exit status. Returns 0 or 1 and prints the verdict. */
+function judgeVitest(report, vitestStatus, text = "") {
+  const verdict = evaluateRatchet(report, loadKnownFailures(KNOWN_FAILURES_FILE), ROOT)
+  for (const line of formatRatchet(verdict, KNOWN_FAILURES_FILE)) console.log(line)
+  let ok = verdict.ok
+  const failedTests = verdict.known.length + verdict.unexpected.length
+  if (/⎯ Unhandled (Errors?|Rejections?) ⎯/.test(text)) {
+    console.error("ratchet: vitest reported unhandled errors: they fail the run even when every test passed")
+    ok = false
+  }
+  if (vitestStatus === 0 && failedTests > 0) {
+    console.error("ratchet: vitest exited 0 but the report contains failing tests; the report cannot be trusted")
+    ok = false
+  }
+  if (vitestStatus !== 0 && failedTests === 0 && verdict.fileFailures.length === 0) {
+    console.error(`ratchet: vitest exited ${vitestStatus} with no failing test in its report (crash, timeout or unhandled error)`)
+    ok = false
+  }
+  console.log(
+    `ratchet: ${report.numTotalTests ?? "?"} tests, ${verdict.unexpected.length} unexpected failure(s), ${verdict.known.length} known failure(s) still failing, ` +
+      `${verdict.passing.length} listed test(s) now passing, ${verdict.missing.length} listed test(s) missing: ${ok ? "OK" : "FAILED"}`,
+  )
+  return ok ? 0 : 1
+}
+
+async function runVitest(runTmp, extraArgs = []) {
+  const reportPath = path.join(runTmp, "vitest-report.json")
+  const args = ["vitest", "run", "--reporter=default", "--reporter=json", `--outputFile.json=${reportPath}`, ...extraArgs]
+  console.log(`> pnpm ${args.join(" ")}`)
+  const { status, text } = await runVitestCaptured(args)
+  let report
+  try {
+    report = JSON.parse(readFileSync(reportPath, "utf8"))
+  } catch (error) {
+    console.error(`ratchet: no readable vitest JSON report at ${reportPath} (${error instanceof Error ? error.message : String(error)}); vitest exited ${status}`)
+    return status === 0 ? 1 : status
+  }
+  return judgeVitest(report, status, text)
+}
+
+// ---------------------------------------------------------------------------
+// Main
+// ---------------------------------------------------------------------------
+
+const ratchetOnly = process.argv.indexOf("--ratchet-report")
+if (ratchetOnly !== -1) {
+  // Judge a saved vitest JSON report against tests/known-failures.json and exit (used by the ratchet test).
+  const reportFile = process.argv[ratchetOnly + 1]
+  const report = JSON.parse(readFileSync(reportFile, "utf8"))
+  const vitestStatus = Number(process.env.TSL_RATCHET_VITEST_STATUS ?? (report.numFailedTests > 0 ? 1 : 0))
+  process.exit(judgeVitest(report, vitestStatus, process.env.TSL_RATCHET_VITEST_TEXT ?? ""))
+}
+
+process.on("SIGINT", () => finish(130))
+process.on("SIGTERM", () => finish(143))
+
+const originalTmp = os.tmpdir()
+const slotDir = defaultSlotDir() // resolved before TMPDIR is redirected: the slots are machine-wide
+const runTmp = setUpRunTmp()
+
+const vitestOnly = process.argv.indexOf("--vitest-only")
+if (vitestOnly !== -1) {
+  // PARTIAL RUN, not a substitute for `pnpm check`: only the vitest phase under the ratchet, optionally
+  // narrowed by vitest file filters (`--vitest-only <file>...`). Used to prove the ratchet against real vitest.
+  console.log("run-check: PARTIAL RUN (--vitest-only): no other gate runs; this is not `pnpm check`")
+  await enterHeavyPhase(runTmp, originalTmp, slotDir)
+  await mustPass("vitest", () => runVitest(runTmp, process.argv.slice(vitestOnly + 1)))
+  finish(0)
 }
 
 const checkSteps = await discoverCheckSteps()
 console.log(`check-steps: ${checkSteps.length} modules`)
+const staticSteps = checkSteps.filter((step) => step.number >= 10 && step.number <= 19)
+const heavySteps = checkSteps.filter((step) => step.number > 19 || step.number < 10)
 
-for (const step of checkSteps.filter((step) => step.number >= 10 && step.number <= 19)) await runCheckStep(step)
-for (const file of STATIC_PRE) run("node", [file])
-for (const step of EARLY_STEPS) runStep(step)
-for (const step of discoverTail()) runStep(step)
-run("pnpm", ["vitest", "run"])
-for (const step of checkSteps.filter((step) => step.number < 10 || step.number > 19)) await runCheckStep(step)
+// 1. static band, spec gates, the legacy chain
+for (const step of staticSteps) await runCheckStep(step)
+for (const file of STATIC_PRE) await mustPass(`static:${path.basename(file, ".mjs")}`, () => run("node", [file]))
+const tail = discoverTail()
+for (const step of EARLY_STEPS.filter((s) => s.kind === "contract")) {
+  await mustPass(`contract:${step.fixture.replace(/\.ts$/, "")}`, () => run("node", ["--experimental-strip-types", "src/cli.ts", "contract", `fixtures/apps/${step.fixture}`]))
+}
+await runChecksPooled([...EARLY_STEPS, ...tail].filter((s) => s.kind === "check"))
+for (const step of EARLY_STEPS.filter((s) => s.kind === "script")) {
+  await mustPass(`script:${path.basename(step.file).replace(/\.(mjs|ts)$/, "")}`, () => run("node", scriptArgs(step)))
+}
+
+// 2. heavy phase: slot + disk guard, then the Lake group in numeric order (the cheap modules among
+//    them run under the slot too, which costs nothing), then the long vitest run last
+await enterHeavyPhase(runTmp, originalTmp, slotDir)
+await mustPass("lake-build:EffectLean", () => run(resolveLake().path, ["build", "EffectLean"]))
+for (const step of heavySteps) await runCheckStep(step)
+await mustPass("vitest", () => runVitest(runTmp))
+
+finish(0)

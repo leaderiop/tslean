@@ -21,12 +21,10 @@ export function run() {
   if (build.error !== undefined) throw build.error
   if (build.status !== 0) return build.status ?? 1
 
-  for (const library of ["TsLean", "TsLean.Examples"]) {
-    const audit = spawnSync(process.execPath, ["scripts/check-lean-axioms.mjs", library], {
-      stdio: "inherit",
-    })
-    if (audit.error !== undefined) throw audit.error
-    if (audit.status !== 0) return audit.status ?? 1
-  }
-  return 0
+  // TsLean itself is kernel-audited once, by step 51 (T-TRK-02: it used to be audited here too).
+  const audit = spawnSync(process.execPath, ["scripts/check-lean-axioms.mjs", "TsLean.Examples"], {
+    stdio: "inherit",
+  })
+  if (audit.error !== undefined) throw audit.error
+  return audit.status ?? 1
 }

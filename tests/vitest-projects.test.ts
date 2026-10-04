@@ -1,0 +1,91 @@
+import { existsSync, globSync, readFileSync, statSync } from "node:fs"
+import path from "node:path"
+import { describe, expect, it } from "vitest"
+import { GHERKIN_INCLUDE, PROJECT_DEFINITIONS, SPAWNING_TESTS, TEST_INCLUDE } from "../vitest.config.ts"
+
+/**
+ * Keeps the vitest project split (vitest.config.ts) honest:
+ *  (a) every file in the spawning list exists;
+ *  (b) no test file is in two projects;
+ *  (c) every test file under the include globs is in a project;
+ *  (d) a test file outside the list that reaches a child-process API, directly or
+ *      through a relative import (a CLI/Lean runner helper such as
+ *      packages/translate/test/support/lean-probe.ts), must be added to the list.
+ * Gherkin step files are their own serial project and exempt from (d).
+ */
+
+// Built from pieces so that this file does not match its own rule.
+const CHILD_PROCESS_API = new RegExp(
+  [["child", "process"].join("_"), "\\bsp" + "awn(Sync)?\\b", "\\bexec" + "File(Sync)?\\b", "\\bexec" + "Sync\\b", "\\bex" + "eca\\b"].join("|"),
+)
+
+const allTestFiles = (): string[] => TEST_INCLUDE.flatMap((glob) => globSync(glob)).filter((file) => !file.split(path.sep).includes("node_modules")).sort()
+
+const projectsOf = (file: string): string[] =>
+  PROJECT_DEFINITIONS.filter(
+    (project) => project.include.some((glob) => path.matchesGlob(file, glob)) && !project.exclude.some((glob) => path.matchesGlob(file, glob)),
+  ).map((project) => project.name)
+
+function resolveRelative(from: string, specifier: string): string | undefined {
+  const base = path.join(path.dirname(from), specifier)
+  const candidates = [base, base.replace(/\.js$/, ".ts"), `${base}.ts`, `${base}.mjs`, path.join(base, "index.ts"), `${base.replace(/\.(js|mjs)$/, "")}.ts`]
+  return candidates.find((candidate) => existsSync(candidate) && statSync(candidate).isFile())
+}
+
+/** First file reachable through relative imports (including the file itself) that references a child-process API. */
+export function reachesChildProcess(file: string, seen = new Set<string>()): string | undefined {
+  if (seen.has(file)) return undefined
+  seen.add(file)
+  const text = readFileSync(file, "utf8")
+  if (CHILD_PROCESS_API.test(text)) return file
+  for (const match of text.matchAll(/(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'](\.[^"']+)["']/g)) {
+    const next = resolveRelative(file, match[1] as string)
+    const hit = next === undefined ? undefined : reachesChildProcess(next, seen)
+    if (hit !== undefined) return hit
+  }
+  return undefined
+}
+
+describe("vitest project classification", () => {
+  it("(a) every file in the spawning list exists, once, and matches an include glob", () => {
+    expect(new Set(SPAWNING_TESTS).size).toBe(SPAWNING_TESTS.length)
+    for (const file of SPAWNING_TESTS) {
+      expect(existsSync(file), `${file} is in SPAWNING_TESTS but does not exist`).toBe(true)
+      expect(
+        TEST_INCLUDE.some((glob) => path.matchesGlob(file, glob)),
+        `${file} is in SPAWNING_TESTS but matches no include glob`,
+      ).toBe(true)
+    }
+  })
+
+  it("(b)+(c) every test file is in exactly one project", () => {
+    const files = allTestFiles()
+    expect(files.length).toBeGreaterThan(150)
+    const bad = files.map((file) => ({ file, projects: projectsOf(file) })).filter(({ projects }) => projects.length !== 1)
+    expect(bad, "files in no project or in several projects").toEqual([])
+  })
+
+  it("the three projects exist and the gherkin files form their own project", () => {
+    expect(PROJECT_DEFINITIONS.map((p) => p.name).sort()).toEqual(["gherkin", "spawning", "unit"])
+    for (const file of allTestFiles().filter((f) => GHERKIN_INCLUDE.some((glob) => path.matchesGlob(f, glob)))) {
+      expect(projectsOf(file)).toEqual(["gherkin"])
+    }
+  })
+
+  it("(d) a test file outside the list must not reach a child-process API (classify it as spawning)", () => {
+    const listed = new Set(SPAWNING_TESTS)
+    const unclassified = allTestFiles()
+      .filter((file) => !listed.has(file) && !GHERKIN_INCLUDE.some((glob) => path.matchesGlob(file, glob)))
+      .map((file) => ({ file, via: reachesChildProcess(file) }))
+      .filter(({ via }) => via !== undefined)
+      .map(({ file, via }) => `${file} (reaches a child-process API via ${via}): add it to SPAWNING_TESTS in vitest.config.ts`)
+    expect(unclassified).toEqual([])
+  })
+
+  it("rule (d) detects a direct call, an indirect one through a relative import, and ignores a pure file", () => {
+    // Exercise the detector on this repo's own files: lean-probe.ts spawns, its users reach it, a pure test does not.
+    expect(reachesChildProcess("packages/translate/test/support/lean-probe.ts")).toBe("packages/translate/test/support/lean-probe.ts")
+    expect(reachesChildProcess("packages/translate/test/loops.test.ts")).toBe("packages/translate/test/support/lean-probe.ts")
+    expect(reachesChildProcess("tests/group-by-head.test.ts")).toBeUndefined()
+  })
+})
