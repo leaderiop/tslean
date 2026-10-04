@@ -143,12 +143,29 @@ const WRITE_CALL = new RegExp(`\\b(?:${WRITE_CALLS.join("|")})\\(\\s*(?:(?:\\w+\
 /** Allow-list of `<file>:<line>` for a write the tripwire flags but that is safe. Empty on purpose. */
 const ALLOWED: readonly string[] = []
 
-/** Write-class calls whose first argument is repository-relative (literal, or a constant holding one). */
-function repositoryRelativeWrites(source: string): readonly { line: number; text: string }[] {
-  const constants = new Set<string>()
+/** Names of constants declared in `source` as a repository-relative string literal. */
+function repositoryRelativeConstants(source: string): readonly string[] {
+  const names: string[] = []
   for (const match of source.matchAll(/\b(?:const|let|var)\s+(\w+)\s*(?::\s*[\w<>[\]| ]+)?=\s*(["'`])([^"'`]*)\2/g)) {
-    if (REPO_PREFIXES.some((prefix) => match[3]!.startsWith(prefix))) constants.add(match[1]!)
+    if (REPO_PREFIXES.some((prefix) => match[3]!.startsWith(prefix))) names.push(match[1]!)
   }
+  return names
+}
+
+/**
+ * Write-class calls whose first argument is repository-relative (literal, or a constant holding one). A constant
+ * counts when declared in `source` or passed in `importedConstants` (the same constants collected across the
+ * `features/` files: PAYMENT_FIXTURE lives in PaymentFixture.ts and is imported by PaymentSteps.ts, which is
+ * exactly where the pre-fix in-place write was).
+ *
+ * Known gaps (accepted; the dynamic half covers the S04/S05 seam): aliased imports (`writeFileSync as w`),
+ * writeSync/openSync/truncateSync, spawnSync("cp") / `sed -i`, paths built from non-literal parts. The
+ * `node_modules` symlink in withMutatedFixture is only load-bearing when TMPDIR is outside the worktree: with
+ * TMPDIR=<worktree>/.tmp node resolves `effect` by walking up, so dropping the symlink survives there (and is
+ * killed by `env -u TMPDIR vitest run features/idempotent_payment.steps.test.ts`).
+ */
+function repositoryRelativeWrites(source: string, importedConstants: readonly string[] = []): readonly { line: number; text: string }[] {
+  const constants = new Set<string>([...repositoryRelativeConstants(source), ...importedConstants])
   const hits: { line: number; text: string }[] = []
   for (const match of source.matchAll(WRITE_CALL)) {
     const first = match[1]!.trim()
@@ -173,6 +190,15 @@ function* testSideFiles(): Generator<string> {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
     }
   }
+}
+
+/** Repository-relative constants declared anywhere under features/ (so an imported one is resolved in its importer). */
+function featuresConstants(): readonly string[] {
+  const names = new Set<string>()
+  for (const file of filesBelow(path.join(REPO, "features"))) {
+    if (file.endsWith(".ts")) for (const name of repositoryRelativeConstants(readFileSync(file, "utf8"))) names.add(name)
+  }
+  return [...names]
 }
 
 describe("no test-side file writes a repository-relative path (static tripwire)", () => {
@@ -206,12 +232,47 @@ describe("no test-side file writes a repository-relative path (static tripwire)"
 
   it("holds for every test-side .ts file", () => {
     const offenders: string[] = []
+    const shared = featuresConstants()
     for (const file of testSideFiles()) {
-      for (const hit of repositoryRelativeWrites(readFileSync(file, "utf8"))) {
+      for (const hit of repositoryRelativeWrites(readFileSync(file, "utf8"), shared)) {
         const key = `${path.relative(REPO, file)}:${hit.line}`
         if (!ALLOWED.includes(key)) offenders.push(`${key}  ${hit.text.trim()}`)
       }
     }
     expect(offenders).toEqual([])
+  })
+
+  it("the detector resolves a constant declared in a sibling features/ module (the F1 shape)", () => {
+    const shared = featuresConstants()
+    expect(shared).toContain("PAYMENT_FIXTURE")
+    const importer = `import { PAYMENT_FIXTURE } from "./PaymentFixture.ts"\nwriteFileSync(PAYMENT_FIXTURE, mutate(original))`
+    expect(repositoryRelativeWrites(importer)).toHaveLength(0)
+    expect(repositoryRelativeWrites(importer, shared)).toHaveLength(1)
+    expect(repositoryRelativeWrites(`import { PAYMENT_FIXTURE } from "./PaymentFixture.ts"\nwriteFileSync(\`\${PAYMENT_FIXTURE}\`, "")`, shared)).toHaveLength(1)
+  })
+})
+
+describe("PaymentSteps.ts reaches the payment fixture only through the PaymentFixture seam (static)", () => {
+  const steps = readFileSync(path.join(REPO, "features/step-definitions/PaymentSteps.ts"), "utf8")
+
+  it("imports withMutatedFixture from ./PaymentFixture.ts and defines none of its own", () => {
+    expect(steps).toMatch(/import\s*\{[^}]*\bwithMutatedFixture\b[^}]*\}\s*from\s*["']\.\/PaymentFixture\.ts["']/)
+    expect(steps).not.toMatch(/(?:function|const|let|var)\s+withMutatedFixture\b/)
+  })
+
+  it("calls withMutatedFixture in S04 and S05", () => {
+    const calls = [...steps.matchAll(/\bwithMutatedFixture\(/g)].length
+    expect(calls).toBeGreaterThanOrEqual(2)
+    const s04 = steps.indexOf("// S04 —")
+    const s05 = steps.indexOf("// S05 —")
+    expect(s04).toBeGreaterThanOrEqual(0)
+    expect(s05).toBeGreaterThan(s04)
+    expect(steps.slice(s04, s05)).toMatch(/\bwithMutatedFixture\(/)
+    expect(steps.slice(s05)).toMatch(/\bwithMutatedFixture\(/)
+  })
+
+  it("contains no write-class call of its own", () => {
+    const writes = WRITE_CALLS.filter((name) => new RegExp(`\\b${name}\\(`).test(steps))
+    expect(writes).toEqual([])
   })
 })
