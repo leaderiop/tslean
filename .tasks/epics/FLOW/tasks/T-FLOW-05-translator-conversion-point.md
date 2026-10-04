@@ -21,8 +21,16 @@ touches:
   - "packages/translate/test/flow-conversions.test.ts"
   - "packages/translate/test/fixtures/flow-conversions/**"
   - "packages/translate/test/widening-flows.test.ts"
+  - "packages/translate/src/funs.ts"
+  - "packages/translate/src/scope.ts"
+  - "packages/translate/test/expr.test.ts"
+  - "packages/translate/test/local-callee.test.ts"
+  - "packages/translate/test/stmt.test.ts"
+  - "packages/translate/test/wellformed.test.ts"
+  - "vitest.config.ts"
   - "lean/TsLeanCorpus/**"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
 kpis: []
 adrs: []
 evidence: []

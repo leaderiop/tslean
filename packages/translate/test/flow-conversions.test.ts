@@ -19,6 +19,8 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
 
 const DIR = "packages/translate/test/fixtures/flow-conversions"
 const REL = `${DIR}/input.ts`
+/** Without `noUncheckedIndexedAccess`: `xs[i]` has the element type. */
+const UNCHECKED_DIR = `${DIR}/unchecked`
 
 type Fn = (...args: unknown[]) => unknown
 
@@ -137,9 +139,10 @@ function guardFor(row: Row, f: Fn): string {
   return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(outcome.value) ?? "undefined"}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${expected}) | _ => false)`
 }
 
-async function extracted(): Promise<{ readonly mod: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string; readonly codes?: readonly string[] }[] }> {
-  const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
-  return { mod: program.modules.find((m) => m.path === REL) as TsirModule, outcomes: outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`)) }
+async function extracted(dir = DIR): Promise<{ readonly mod: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string; readonly codes?: readonly string[] }[] }> {
+  const rel = `${dir}/input.ts`
+  const { program, outcomes } = await extractProgram(`${dir}/tsconfig.json`, { repoRoot: REPO })
+  return { mod: program.modules.find((m) => m.path === rel) as TsirModule, outcomes: outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`)) }
 }
 
 /** The probes the front-end refuses, with the code (R-Exact: the conversion would read `none` where Node reads an
@@ -200,6 +203,30 @@ describe("every flow site converts or is refused (T-FLOW-05)", () => {
     expect(emitted).toMatch(/applyOne \(fun p_\d+ => f \(let x := p_\d+; /)
     expect(emitted).toMatch(/applyThree \(fun p_\d+ p_\d+ p_\d+ => f \(let x := p_\d+; \(\{ condition := x\.condition, effect := x\.effect \} : \S+\.Record_Rule\)\)\) r/)
     expect(emitted).toMatch(/applyTwo \(fun p_\d+ p_\d+ => f \(let x := p_\d+; \(\{ condition := x\.condition, effect := x\.effect \} : \S+\.Record_Rule\)\) p_\d+\)/)
+  })
+
+  it("without noUncheckedIndexedAccess: a kept index Option converts under the option, and `xs[i]!` is the unwrap of the read", { timeout: 900000 }, async () => {
+    const rel = `${UNCHECKED_DIR}/input.ts`
+    const { mod, outcomes } = await extracted(UNCHECKED_DIR)
+    const exports = (await import(pathToFileURL(join(REPO, rel)).href)) as Record<string, Fn>
+    const rows: readonly Row[] = [
+      { fn: "keptDrop", args: [[NOTED], 0] },
+      { fn: "keptDrop", args: [[NOTED], 3] },
+      { fn: "keptDrop", args: [[NOTED], -1] },
+      { fn: "keptDrop", args: [[], 0] },
+      { fn: "keptSame", args: [[RULE], 0] },
+      { fn: "keptSame", args: [[RULE], 1] },
+      { fn: "bangPlain", args: [[1, 2, 3], 1] },
+      { fn: "bangPlain", args: [[1], 5], lean: "error", node: "undefined" },
+    ]
+    for (const name of new Set(rows.map((r) => r.fn))) expect({ name, status: outcomes.find((o) => o.decl === `v:${rel}#${name}`)?.status }).toEqual({ name, status: "extracted" })
+    const emitted = moduleText(mod).join("\n")
+    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(rel)}\n${rows.map((row) => guardFor(row, exports[row.fn] as Fn)).join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+    // The kept Option is mapped to the declared record; the same-type case is the read itself.
+    expect(emitted).toMatch(/let r := \(_root_\.Option\.map \(fun x => \(let x := x; \(\{ condition := x\.condition, effect := x\.effect \} : \S+\.Record_Rule\)\)\) \(TsLean\.Array\.getIndex xs i\)\)/)
+    expect(emitted).toContain("let r := TsLean.Array.getIndex xs i")
   })
 
   it("control: a guard that asserts the Node outcome for `xs = []` as a value is rejected by the same probe", { timeout: 900000 }, async () => {

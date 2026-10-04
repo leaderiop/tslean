@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { missingOnWidening } from "../../front/src/ownership/exact.ts"
-import { applyConversion, conversion, declaredIndexKeepsOption } from "../src/convert.ts"
+import { applyConversion, conversion, declaredIndexKeepsOption, spreadReadAt } from "../src/convert.ts"
 import type { Conversion, ConversionSite } from "../src/convert.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
 import { ident } from "../src/leandoc.ts"
@@ -227,6 +227,27 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
 
     it("an unwrap whose payload has no conversion is refused", () => {
       expect(conversion(option(STR), NUM, NON_NULL, scope())).toBeInstanceOf(TranslatorRefusal)
+    })
+  })
+
+  describe("a required field of a spread source read into the merged record's slot (spreadReadAt)", () => {
+    const field = (name: string, type: TsirType, optional = false) => ({ name, type, optional })
+    it("the same type is the read; a required field into an optional slot is some", () => {
+      const s = scope()
+      expect(spreadReadAt("src.n", field("n", NUM), field("n", NUM), s)).toBe("src.n")
+      expect(spreadReadAt("src.n", field("n", NUM), field("n", NUM, true), s)).toBe("(some src.n)")
+    })
+
+    it("a nested record rebuilt without filling a field converts", () => {
+      expect(spreadReadAt("src.inner", field("inner", R("Dst")), field("inner", R("Src")), scope())).toBe("(let x := src.inner; ({ a := x.a } : TsLeanCorpus.Input.Record_Src))")
+    })
+
+    it("a nested record rebuilt with a field filled by none is refused: the spread's key set is checked at the spread, not at the field", () => {
+      expect(() => spreadReadAt("src.inner", field("inner", R("Src")), field("inner", R("Dst")), scope())).toThrow(/TSL-E512: slot at sources\.spread\.inner: the spread's field converts through a position nothing checks for an excess key \(note\)/)
+    })
+
+    it("a field with no conversion is refused", () => {
+      expect(() => spreadReadAt("src.n", field("n", STR), field("n", NUM), scope())).toThrow(/TSL-E512/)
     })
   })
 
