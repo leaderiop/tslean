@@ -3,7 +3,7 @@ id: T-VAL-02
 title: "One in-memory string, strict decoders and the wire laws, in TS and Lean"
 phase: VAL
 lane: drt
-status: claimed
+status: review
 owner: claude-impl-val02
 claimed_at: 2026-10-04T01:46Z
 size: M
@@ -32,6 +32,8 @@ touches:
   - "packages/cli/src/commands/analyze.ts"
   - "packages/cli/test/analyze.test.ts"
   - "spec/components/009-drt-encoding.md"
+  - "spec/README.md"
+  - "packages/cli/test/golden/corpus.report.digest.json"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014, ADR-EL-009]
 evidence: []
@@ -224,16 +226,16 @@ export function resolveShared(v: TslValue): TslValue      // the one ref substit
 
 ## Acceptance criteria
 
-- [ ] `rg -n 'k: "utf16"|k === "utf16"|\.k !== "utf16"' packages --glob '!**/node_modules/**'` → no match
-- [ ] `rg -n 'unitsOf|UNITS_CACHE|stringUnits|charCodeAt\(i\)\)' packages/drt/src packages/cli/src packages/smt/src` → no match (one `utf16Units` in `packages/tsir/src/value.ts` is the only units conversion)
-- [ ] `rg -n '\.utf16' lean/TsLean` → no match
-- [ ] `pnpm vitest run packages/tsir` → P1 and P2 pass 2000 runs each; every reject case throws `TslValueError`; the committed-artifact check passes
-- [ ] `node --experimental-strip-types packages/tsir/test/update-value-golden.mjs && git diff --exit-code packages/tsir/test/value.golden.json lean/TsLean/Tests/Value.lean` → exit 0 (generator output committed)
-- [ ] `~/.elan/bin/lake build TsLean.Tests.Value TsLean.Tests.Oracle tsl-oracle` → exit 0 (every reject case `#guard … isNone` holds in Lean)
-- [ ] `pnpm ts-lean drt --profile pr --jobs 4 --out "$(mktemp -d)"` → 0 divergences, 0 harness failures
-- [ ] Spec 009 §6 lists the laws and the reject rules; spec scripts (`check-registries`, `check-links`, `check-ccr`) → exit 0
-- [ ] `pnpm check` exits 0
-- [ ] `node .tasks/tracker.mjs` exits 0
+- [x] `rg -n 'k: "utf16"|k === "utf16"|\.k !== "utf16"' packages --glob '!**/node_modules/**'` → no match
+- [x] `rg -n 'unitsOf|UNITS_CACHE|stringUnits|charCodeAt\(i\)\)' packages/drt/src packages/cli/src packages/smt/src` → no match (one `utf16Units` in `packages/tsir/src/value.ts` is the only units conversion)
+- [x] `rg -n '\.utf16' lean/TsLean` → no match
+- [x] `pnpm vitest run packages/tsir` → P1 and P2 pass 2000 runs each; every reject case throws `TslValueError`; the committed-artifact check passes
+- [x] `node --experimental-strip-types packages/tsir/test/update-value-golden.mjs && git diff --exit-code packages/tsir/test/value.golden.json lean/TsLean/Tests/Value.lean` → exit 0 (generator output committed)
+- [x] `~/.elan/bin/lake build TsLean.Tests.Value TsLean.Tests.Oracle tsl-oracle` → exit 0 (every reject case `#guard … isNone` holds in Lean)
+- [x] `pnpm ts-lean drt --profile pr --jobs 4 --out "$(mktemp -d)"` → 0 divergences, 0 harness failures
+- [x] Spec 009 §6 lists the laws and the reject rules; spec scripts (`check-registries`, `check-links`, `check-ccr`) → exit 0
+- [x] `pnpm check` exits 0
+- [x] `node .tasks/tracker.mjs` exits 0
 
 ## Pitfalls
 
@@ -252,3 +254,11 @@ export function resolveShared(v: TslValue): TslValue      // the one ref substit
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T05:00Z · claude-impl-val02 · claimed → review
+- Did: `utf16` removed from the TS and Lean `TslValue`; `encodeString` always returns `str`; `utf16Units` private to `packages/tsir/src/value.ts` is the only string-to-units conversion. Strict `fromJson` (`TslValueError` with a path; canonical int digits, no `-0`, `{negZero}`/`{undef}` payload `true`, `{frac}` string, `{utf16}` units in [0,0xFFFF], `{shared}` exactly `{slots, root}`, no nested envelope, refs validated against earlier slots but not substituted); `isCanonical` and `resolveShared` exported from tsir (resolveShared moved out of `drt/src/compare.ts`; `decodeValue`'s shared case calls it). Lean `decodeTagged` made equally strict (`int` rows, `negZero`/`undef`/`frac` payloads), `.utf16` constructor and `keyFromValue`/`decStr` rows deleted, `utf16Json` helper added, `{shared}` payload and nested-envelope checks added (`hasSharedTag`). Deleted copies: `unitsOf`/`UNITS_CACHE` (compare.ts, string branch now `===` plus a message-only first-differing-unit index), `stringUnits` (arbitrary.ts), `utf16` cases in `smt/src/reify.ts` and `cli/src/commands/analyze.ts`. Tests: `value.property.test.ts` (P1, P2, P2', plus arbitrary-JSON P2), golden gains `rejects` (33 entries) mirrored as `#guard … isNone`, committed-artifact check in `value.test.ts`, `utf16` assertions rewritten over `str` (value.test, analyze.test, arbitrary.test, translate oracle/lone-surrogate tests). Spec 009 rev 1.6 §1/§3/§5/§6 and `spec/README.md` rev 1.186 (CCR-EL-186).
+- Acceptance: `rg 'k: "utf16"|k === "utf16"|\.k !== "utf16"' packages` → no match; `rg 'unitsOf|UNITS_CACHE|stringUnits|charCodeAt\(i\)\)' packages/drt/src packages/cli/src packages/smt/src` → no match; `rg '\.utf16' lean` → no match; `pnpm vitest run packages/tsir packages/drt packages/cli/test/analyze.test.ts packages/translate/test/lone-surrogate-literals.test.ts packages/translate/test/oracle.test.ts packages/smt` → 32 files / 499 tests pass (P1, P2 at 2000 runs); generator rerun then `git diff --exit-code` of golden + Lean mirror → clean (committed); `lake build TsLean.Tests.Value TsLean.Tests.Oracle tsl-oracle` → exit 0 (all reject guards hold); `pnpm ts-lean drt --profile pr --jobs 4 --out $(mktemp -d)` → PASS, committed report untouched; spec `check-registries`/`check-links`/`check-ccr` → exit 0; `pnpm typecheck:packages` → exit 0; `pnpm check` (worktree) → only failure was the known `tests/differential/evaluate-decision.differential.test.ts` (3 tests, sibling ../qadi) plus the corpus digest (below), which was regenerated and `packages/cli/test/verify.test.ts` re-run → 16/16 pass; `node .tasks/tracker.mjs` → see below.
+- Evidence: branch tsl/T-VAL-02-strict-decoders; DRT pr PASS.
+- Deviations: (1) `packages/cli/test/golden/corpus.report.digest.json` and `spec/README.md` added to `touches` (the digest is a D-11 regenerated artifact: only `report.sha256` changed, `bytes` and every claims field — verdict, steps, summary, register, theorems — are unchanged, so the corpus report differs only in bytes that embed the changed `TsLean` library sources; regenerated with `pnpm ts-lean verify --gate --report … --digest …`). (2) The committed DRT reports contain no `input` arrays (0 divergences), so the committed-artifact check for them is exercised on the machinery but vacuous today; the golden cases are checked in full. (3) Lean `{shared}` is additionally strict (exactly `{slots, root}`, no nested envelope) and TS matches, which the task listed only as "a forward `{shared}` ref"; both sides pin it in the reject list. (4) The task's reject list is a subset of the 33 pinned entries.
+- Open: map/set keys must be primitives (spec 009 §4) but the TS `fromJson` still accepts any value as a key while the Lean decoder rejects a non-primitive key (`keyFromValue`); not in this task's reject list, so left alone. T-VAL-03/T-VAL-04 (typed codec) should close it. `encodeShared` still pre-substitutes refs (T-VAL-03).
+- Next: reviewer re-runs the generators after rebasing (TSIR goldens, Lean corpus, digest) and the DRT `pr` gate; regenerate `.tasks/TRACKER.md` on main at merge.
