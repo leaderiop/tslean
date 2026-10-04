@@ -3,9 +3,9 @@ id: T-BUG-04
 title: "Callee and use closures keyed by declaration id: a local lambda named like a module declaration no longer changes its caller's error type or refusal"
 phase: BUG
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-bug04
+claimed_at: 2026-10-04T01:23Z
 size: S
 priority: critical-path
 depends_on: [T-P2-55]
