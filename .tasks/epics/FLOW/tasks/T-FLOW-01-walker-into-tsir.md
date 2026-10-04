@@ -3,7 +3,7 @@ id: T-FLOW-01
 title: "Move the total TSIR walker and the position tables into @ts-lean/tsir"
 phase: FLOW
 lane: front
-status: review
+status: done
 owner: claude-impl-flow01
 claimed_at: 2026-10-04T02:30Z
 size: S
@@ -185,3 +185,9 @@ Invariants are unchanged:
 - Deviations: none (no spec/ change, so no CCR reserved).
 - Open: none.
 - Next: T-FLOW-02 builds FIELD_ROLES in packages/tsir/src/walk.ts; reviewer should re-run the regenerators after rebase (nothing expected to change).
+
+### 2026-10-04T06:10Z · claude-reviewer-flow01 · review → done
+- Verdict: approved. Pure move confirmed: `git diff -M` shows walk.ts differs from the old tsir-walk.ts only in the import line and two header-comment paths (97% similarity rename); positions.ts differs in the import line only; no `front/src/tsir-walk.ts`, no shim or re-export; `rg 'tsir-walk\.ts|tsir-positions\.ts' packages scripts tests` -> no match.
+- Guards: walk-guard still scans every `packages/*/src` (files > 20, includes tsir/src/walk.ts); the "go through the walker" test parses the `@ts-lean/tsir` import list and requires a walker name (walkStmts/walkExpr/stmtParts/exprParts), so it is not vacuous. Test names: front tsir-walk 6 -> 4, + tsir walk 2 (moved block, assertions identical), guard 4 -> 4; nothing dropped.
+- Commands: six front files 2801 tests on main and 2801 on the branch (2799 front + 2 in tsir/walk.test.ts); tsir walk.test + walk-guard 6 pass; widening-flows 16 pass; `pnpm tsc -p packages/tsconfig.json` exit 0; gen-tsir-goldens --check 48 byte-identical; gen-corpus-lean --check 129 byte-identical; check-steps >= 49 run individually (19 modules) all ok, again after the final rebase; `pnpm check` run twice (before and after rebase onto main 74c640d0): sole failure is the baseline tests/differential/evaluate-decision.differential.test.ts (3 tests, fiber.succeedWith), 183/184 files, 4628 passed.
+- Open: none. Next: T-FLOW-02.
