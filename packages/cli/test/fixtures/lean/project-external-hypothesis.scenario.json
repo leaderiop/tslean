@@ -1,0 +1,145 @@
+{
+  "format": "tsl-lean-scenario/0",
+  "name": "project-external-hypothesis",
+  "description": "A project calling an opaque external (`Number.isNaN`, which the translator does not interpret), and theorems whose hypotheses constrain it: through an abbreviation, a private definition, a project function, a local opaque, a structure and a class, whatever the name or form. Each is an external hypothesis; an input precondition through the same function stays a premise; a private wrapper of the project function is about the TypeScript declaration. The build, audit and theorems all pass.",
+  "driver": "verify-pipeline",
+  "args": {
+    "project": "project/tsconfig.json",
+    "workspace": "workspace",
+    "proofs": {
+      "lib": "ProjProofs",
+      "dir": "proofs"
+    }
+  },
+  "toolchain": "leanprover/lean4:4.34.0\n",
+  "files": {
+    "lean-toolchain": "leanprover/lean4:4.34.0\n",
+    "project/index.ts": "export function clamp(n: number): number {\n  return Number.isNaN(n) ? 0 : n\n}\n",
+    "project/tsconfig.json": "{\"compilerOptions\":{\"target\":\"esnext\",\"strict\":true,\"module\":\"esnext\",\"moduleResolution\":\"bundler\",\"noEmit\":true},\"include\":[\"./**/*.ts\"]}\n",
+    "proofs/ProjProofs.lean": "import TsLeanProject.Index\n\nnamespace ProjProofs\nopen TsLean TsLeanProject.Index\n\nabbrev EV := TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74 (ε := TslValue)\ndef Harmless : Prop := ∀ (n : JsNum), EV n = pure true\ntheorem via_def (h : Harmless) : True := trivial\nprivate def Hidden : Prop := ∀ (n : JsNum), EV n = pure true\ntheorem via_private_def (h : Hidden) : True := trivial\ntheorem via_project_function (h : ∀ a, clamp a = pure a) : True := trivial\nopaque jsOracle : Nat → Nat\ntheorem via_local_opaque (h : ∀ n, jsOracle n = n) : True := trivial\nstructure Bundle : Prop where\n  ev : ∀ (n : JsNum), EV n = pure true\ntheorem via_structure (h : Bundle) : True := trivial\nclass JsEvery : Prop where\n  ev : ∀ (n : JsNum), EV n = pure true\ntheorem via_class [JsEvery] : True := trivial\ntheorem input_premise (a) (h : clamp a = pure a) : True := trivial\nprivate def pwrap (n : JsNum) : JsResult TslValue JsNum := clamp n\ntheorem about_private_wrapper (n) : pwrap n = pwrap n := rfl\n\nend ProjProofs\n"
+  },
+  "calls": [
+    {
+      "op": "build",
+      "workspace": "workspace",
+      "targets": [
+        "TsLeanProject",
+        "ProjProofs"
+      ],
+      "result": {
+        "exit": 0,
+        "diagnostics": [
+          {
+            "file": "../proofs/ProjProofs.lean",
+            "line": 8,
+            "column": 17,
+            "severity": "warning",
+            "message": "Variable name `h` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _h\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`"
+          },
+          {
+            "file": "../proofs/ProjProofs.lean",
+            "line": 10,
+            "column": 25,
+            "severity": "warning",
+            "message": "Variable name `h` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _h\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`"
+          },
+          {
+            "file": "../proofs/ProjProofs.lean",
+            "line": 11,
+            "column": 30,
+            "severity": "warning",
+            "message": "Variable name `h` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _h\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`"
+          },
+          {
+            "file": "../proofs/ProjProofs.lean",
+            "line": 13,
+            "column": 26,
+            "severity": "warning",
+            "message": "Variable name `h` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _h\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`"
+          },
+          {
+            "file": "../proofs/ProjProofs.lean",
+            "line": 16,
+            "column": 23,
+            "severity": "warning",
+            "message": "Variable name `h` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _h\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`"
+          },
+          {
+            "file": "../proofs/ProjProofs.lean",
+            "line": 20,
+            "column": 27,
+            "severity": "warning",
+            "message": "Variable name `h` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _h\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`"
+          }
+        ],
+        "lines": [
+          "info: tsl-verify-tsleanproject: no previous manifest, creating one from scratch",
+          "info: toolchain not updated; already up-to-date"
+        ]
+      }
+    },
+    {
+      "op": "elaborate",
+      "workspace": "workspace",
+      "program": {
+        "name": "introspection",
+        "file": "Introspect.lean",
+        "sha256": "cc2bc8313559976b02dce5ccb5b107007199ee35dd13f0bfdc590fd32f456ec7"
+      },
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
+          "TSL_THEOREM {\"about\":[\"TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"axioms\":[],\"hypotheses\":[{\"binder\":\"self\",\"constant\":\"ProjProofs.Bundle\",\"externals\":[\"TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"kind\":\"external\",\"type\":\"ProjProofs.Bundle\"}],\"line\":15,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.Bundle.ev\",\"statement\":\"ProjProofs.Bundle → ∀ (n : TsLean.JsNum), ProjProofs.EV n = pure true\"}",
+          "TSL_THEOREM {\"about\":[\"TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"axioms\":[],\"hypotheses\":[{\"binder\":\"self\",\"constant\":\"ProjProofs.JsEvery\",\"externals\":[\"TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"kind\":\"external\",\"type\":\"ProjProofs.JsEvery\"}],\"line\":18,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.JsEvery.ev\",\"statement\":\"∀ [self : ProjProofs.JsEvery] (n : TsLean.JsNum), ProjProofs.EV n = pure true\"}",
+          "TSL_THEOREM {\"about\":[\"TsLeanProject.Index.clamp\"],\"axioms\":[],\"hypotheses\":[],\"line\":22,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.about_private_wrapper\",\"statement\":\"∀ (n : TsLean.JsNum), ProjProofs.pwrap✝ n = ProjProofs.pwrap✝ n\"}",
+          "TSL_THEOREM {\"about\":[\"TsLeanProject.Index.clamp\"],\"axioms\":[],\"hypotheses\":[{\"binder\":\"h\",\"constant\":null,\"externals\":[],\"kind\":\"premise\",\"type\":\"TsLeanProject.Index.clamp a = pure a\"}],\"line\":20,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.input_premise\",\"statement\":\"∀ (a : TsLean.JsNum), TsLeanProject.Index.clamp a = pure a → True\"}",
+          "TSL_THEOREM {\"about\":[\"TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"axioms\":[],\"hypotheses\":[{\"binder\":\"inst\",\"constant\":\"ProjProofs.JsEvery\",\"externals\":[\"TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"kind\":\"external\",\"type\":\"ProjProofs.JsEvery\"}],\"line\":19,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.via_class\",\"statement\":\"∀ [ProjProofs.JsEvery], True\"}",
+          "TSL_THEOREM {\"about\":[\"TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"axioms\":[],\"hypotheses\":[{\"binder\":\"h\",\"constant\":\"ProjProofs.Harmless\",\"externals\":[\"TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"kind\":\"external\",\"type\":\"ProjProofs.Harmless\"}],\"line\":8,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.via_def\",\"statement\":\"ProjProofs.Harmless → True\"}",
+          "TSL_THEOREM {\"about\":[],\"axioms\":[],\"hypotheses\":[{\"binder\":\"h\",\"constant\":null,\"externals\":[\"ProjProofs.jsOracle\"],\"kind\":\"external\",\"type\":\"∀ (n : Nat), ProjProofs.jsOracle n = n\"}],\"line\":13,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.via_local_opaque\",\"statement\":\"(∀ (n : Nat), ProjProofs.jsOracle n = n) → True\"}",
+          "TSL_THEOREM {\"about\":[\"TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"axioms\":[],\"hypotheses\":[{\"binder\":\"h\",\"constant\":\"_private.ProjProofs.0.ProjProofs.Hidden\",\"externals\":[\"TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"kind\":\"external\",\"type\":\"ProjProofs.Hidden✝\"}],\"line\":10,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.via_private_def\",\"statement\":\"ProjProofs.Hidden✝ → True\"}",
+          "TSL_THEOREM {\"about\":[\"TsLeanProject.Index.clamp\"],\"axioms\":[],\"hypotheses\":[{\"binder\":\"h\",\"constant\":null,\"externals\":[\"TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"kind\":\"external\",\"type\":\"∀ (a : TsLean.JsNum), TsLeanProject.Index.clamp a = pure a\"}],\"line\":11,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.via_project_function\",\"statement\":\"(∀ (a : TsLean.JsNum), TsLeanProject.Index.clamp a = pure a) → True\"}",
+          "TSL_THEOREM {\"about\":[\"TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"axioms\":[],\"hypotheses\":[{\"binder\":\"h\",\"constant\":\"ProjProofs.Bundle\",\"externals\":[\"TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"kind\":\"external\",\"type\":\"ProjProofs.Bundle\"}],\"line\":16,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.via_structure\",\"statement\":\"ProjProofs.Bundle → True\"}",
+          "TSL_HYP {\"constant\":\"ProjProofs.Bundle\",\"externals\":[\"TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"line\":14,\"module\":\"ProjProofs\"}",
+          "TSL_HYP {\"constant\":\"ProjProofs.Harmless\",\"externals\":[\"TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"line\":7,\"module\":\"ProjProofs\"}",
+          "TSL_HYP {\"constant\":\"ProjProofs.JsEvery\",\"externals\":[\"TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"line\":17,\"module\":\"ProjProofs\"}",
+          "TSL_HYP {\"constant\":\"_private.ProjProofs.0.ProjProofs.Hidden\",\"externals\":[\"TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"line\":9,\"module\":\"ProjProofs\"}",
+          "TSL_DECL {\"deps\":[\"TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"fault\":true,\"lean\":\"TsLeanProject.Index.clamp\",\"opaques\":[\"TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"present\":true}"
+        ]
+      }
+    },
+    {
+      "op": "elaborate",
+      "workspace": "workspace",
+      "program": {
+        "name": "audit",
+        "file": "KernelAudit.lean",
+        "sha256": "4bf2d95e81c832157ff867382ac19346bd9372ae70b840d0df62c450367dc1d6"
+      },
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"TsLeanProject\",\"TsLeanProject.External\",\"TsLeanProject.Index\",\"TsLeanProject.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
+        ]
+      }
+    },
+    {
+      "op": "elaborate",
+      "workspace": "workspace",
+      "program": {
+        "name": "audit",
+        "file": "KernelAudit.lean",
+        "sha256": "c01e35b36482c69fd2c3be6aaeaed2ff35cfb83b74b989c1319a2f5d337a9f8c"
+      },
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"TsLeanProject.External\",\"TsLeanProject.Index\",\"TsLeanProject.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
+        ]
+      }
+    }
+  ]
+}

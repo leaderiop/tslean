@@ -126,14 +126,14 @@ async function main(argv) {
       const real = processToolchain(lake)
       if (mode === "--check") {
         const tc = checkingToolchain(real, scenario, dir, { repo: REPO })
-        driver(tc, dir, scenario.args)
+        await driver(tc, dir, scenario.args)
         const differences = tc.differences()
         if ("lean-toolchain" in scenario.files && scenario.files["lean-toolchain"] !== scenario.toolchain) differences.push(`${name}: files["lean-toolchain"] is not the recorded toolchain`)
         failures.push(...differences)
         console.log(`lean-scenarios: ${name}: ${differences.length === 0 ? "equal" : `${differences.length} difference(s)`} (${scenario.calls.length} calls, ${((Date.now() - t0) / 1000).toFixed(1)} s)`)
       } else {
         const tc = recordingToolchain(real, dir, { repo: REPO })
-        driver(tc, dir, scenario.args)
+        await driver(tc, dir, scenario.args)
         writeFileSync(file, encodeScenario({ ...seed, calls: tc.calls }), "utf8")
         console.log(`lean-scenarios: ${name}: recorded ${tc.calls.length} calls (${((Date.now() - t0) / 1000).toFixed(1)} s)`)
       }

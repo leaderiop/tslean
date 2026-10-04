@@ -10,6 +10,7 @@ import type { DrtFunction, DrtReport } from "@ts-lean/drt"
 import type { LiteralPools } from "@ts-lean/drt"
 import { DEFAULT_LEAN_ROOT, translate } from "@ts-lean/translate"
 import { readTsirGoldens } from "../corpus.ts"
+import { CORPUS } from "../pipeline/layout.ts"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersion, processToolchain, resolveLake, toolchainHint } from "../lean/index.ts"
 
 /** `ts-lean drt` (T-P4-05): the differential random testing gate
@@ -60,7 +61,7 @@ const parseInteger = (v: string | undefined): number | null => {
 export function parseDrtArgs(argv: readonly string[]): DrtArgs | string {
   const args: DrtArgs = {
     profile: "pr", seed: DEFAULT_SEED, cases: null, only: [], jobs: 1, timeoutMs: 5000, oracle: null, build: true,
-    out: ".reports/tsl/drt", root: ".", tsir: "fixtures/golden/tsir", bench: false, verbose: false, shard: null, help: false,
+    out: ".reports/tsl/drt", root: ".", tsir: CORPUS.goldens, bench: false, verbose: false, shard: null, help: false,
   }
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]!
@@ -135,7 +136,7 @@ Options:
   --no-build            do not run lake build first
   --out <dir>           report directory (default .reports/tsl/drt)
   --root <dir>          repository root (default .)
-  --tsir <dir>          TSIR goldens (default fixtures/golden/tsir)
+  --tsir <dir>          TSIR goldens (default ${CORPUS.goldens})
   --verbose             per-function progress on stderr
   --shard <i>/<n>       run shard i of n and write its raw report (used by --jobs)
   --bench               also measure throughput (cases/s per lane, TSL-P4) into <out>/bench.json
@@ -202,7 +203,7 @@ export async function runDrtCommand(argv: readonly string[]): Promise<number> {
   const root = resolve(args.root)
   let modules: readonly TsirModule[]
   try {
-    modules = readTsirGoldens(resolve(root, args.tsir)).modules.filter((m) => m.path.startsWith("apps/"))
+    modules = readTsirGoldens(resolve(root, args.tsir)).modules.filter((m) => m.path.startsWith(CORPUS.scopePrefix))
   } catch (error) {
     console.error(`drt: TSIR refused: ${error instanceof Error ? error.message : String(error)}`)
     return 2
@@ -229,7 +230,7 @@ export async function runDrtCommand(argv: readonly string[]): Promise<number> {
     }
     oracle = join(root, ".lake/build/bin/tsl-oracle")
   }
-  const corpus = corpusFunctions(modules, join(root, "fixtures"))
+  const corpus = corpusFunctions(modules, join(root, CORPUS.sourceRoot))
   const functions = args.only.length === 0
     ? corpus.functions
     : corpus.functions.filter((f) => args.only.some((o) => f.key === o || f.key.startsWith(`${o}#`)))

@@ -1,0 +1,217 @@
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { join, resolve } from "node:path"
+import type { ModuleSourceMap } from "@ts-lean/translate"
+import type { TsirModule } from "@ts-lean/tsir"
+import { ProjectRefused, compareTree, formatDiagnostic, leanCorpusTranslation, readTsirGoldens, staleTsirFiles, tsirGoldenFiles, writeLeanTree } from "../corpus.ts"
+import type { GoldenManifest } from "../corpus.ts"
+import { prepareWorkspace, checkWorkspace, readLakefile } from "../lean/index.ts"
+import type { WorkspaceProblem } from "../lean/index.ts"
+import { extractTypeValid } from "./extract.ts"
+import { CORPUS, projectLayout } from "./layout.ts"
+import type { ProjectLayout } from "./layout.ts"
+import { fileExists, relative } from "./locate.ts"
+import { step } from "./steps.ts"
+import type { ReportFailure, StepOutcome } from "./steps.ts"
+
+/** The verify seam (T-PIPE-04, D-07 Decision 3): what differs between
+ * verifying the repository corpus and verifying a project is a
+ * {@link VerifyTarget}; the steps, the skip rule and the evidence are
+ * `runVerifyPipeline`'s, once. Two production adapters: {@link corpusTarget}
+ * (committed goldens, committed Lean corpus, the repository's own Lake
+ * workspace) and {@link projectTarget} (extract to a generated Lake workspace
+ * and build there). */
+
+/** What extraction left for translation to read: the directory of TSIR module documents and their manifest. */
+export interface ExtractedTsir {
+  readonly tsirDir: string
+}
+
+/** A translation that produced usable output: the decoded TSIR with its manifest, the source maps and each module's Lean name. */
+export interface TranslatedLean {
+  readonly manifest: GoldenManifest
+  readonly modules: readonly TsirModule[]
+  readonly maps: readonly ModuleSourceMap[]
+  /** The Lean module name of each TS module (`Translation.modules`), by TS module path. */
+  readonly leanModules: ReadonlyMap<string, string>
+}
+
+export interface VerifyTarget {
+  readonly layout: ProjectLayout
+  /** The Lake root introspected. */
+  readonly workspace: string
+  /** Whether translation consumes extraction's output (project) or committed goldens (corpus). */
+  readonly translateNeedsExtract: boolean
+  extract(): Promise<StepOutcome<ExtractedTsir>>
+  translate(tsir: ExtractedTsir | null): StepOutcome<TranslatedLean>
+  /** Project: `prepareWorkspace`; corpus: `null`. Runs between translation and build. */
+  prepare(): WorkspaceProblem | null
+  readonly builds: readonly { readonly cwd: string; readonly targets: readonly string[] }[]
+  readonly audits: readonly { readonly cwd: string; readonly lib: string }[]
+  /** The proof library, or `null` (a project verified without one). */
+  readonly proofs: string | null
+  /** Absolute directories a tool's message may name; the report names none. */
+  readonly pathsToRelativize: readonly string[]
+}
+
+/** The failures of a refused project: each located diagnostic, at its
+ * TypeScript location (relative to the report's source root). */
+const refusalFailures = (error: ProjectRefused, sourceRoot: string): ReportFailure[] =>
+  error.diagnostics.map((d) => ({ message: formatDiagnostic(d, sourceRoot), lean: null, theorem: null, ts: [] }))
+
+const refusedExtract = (error: unknown, sourceRoot: string): StepOutcome<ExtractedTsir> =>
+  error instanceof ProjectRefused
+    ? step("extract", "fail", `${error.what}: ${error.diagnostics.length} error diagnostic(s)`, refusalFailures(error, sourceRoot))
+    : step("extract", "fail", `project refused: ${error instanceof Error ? error.message : String(error)}`)
+
+const sourceMaps = (files: Readonly<Record<string, string>>): ModuleSourceMap[] =>
+  Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
+
+const translatedCounts = (maps: readonly ModuleSourceMap[]): { readonly count: number; readonly refusedT: number } => ({
+  count: maps.reduce((n, m) => n + m.entries.length, 0),
+  refusedT: maps.reduce((n, m) => n + m.refused.filter((r) => r.reporter === "translator").length, 0),
+})
+
+/** The repository corpus: its TS source must extract to the committed goldens (step 1), those goldens must translate to
+ * the committed Lean corpus (step 2), and the corpus and the proof library build and are audited where they are.
+ * `root` is the repository (absolute); `lakeRoot` holds the proof library (the repository by default). */
+export function corpusTarget(root: string, options: { readonly lakeRoot: string; readonly proofs: string }): VerifyTarget {
+  const { lakeRoot, proofs } = options
+  const goldens = resolve(root, CORPUS.goldens)
+  return {
+    layout: CORPUS.layout,
+    workspace: lakeRoot,
+    translateNeedsExtract: false,
+    async extract() {
+      try {
+        const result = await extractTypeValid(relative(CORPUS.sourceRoot, CORPUS.tsconfig), resolve(root, CORPUS.sourceRoot))
+        const fresh = tsirGoldenFiles(result, { prefix: CORPUS.scopePrefix, source: CORPUS.source, scope: CORPUS.scope })
+        const diff = compareTree(goldens, fresh.files, [""])
+        const failures = [
+          ...diff.stale.map((f) => `stale TSIR golden ${CORPUS.goldens}/${f}: the TS source no longer extracts to it (regenerate: node --experimental-strip-types scripts/gen-tsir-goldens.mjs)`),
+          ...diff.missing.map((f) => `missing TSIR golden ${CORPUS.goldens}/${f}`),
+          ...diff.orphan.map((f) => `orphan TSIR golden ${CORPUS.goldens}/${f}: no module extracts to it`),
+        ].map((message) => ({ message, lean: null, theorem: null, ts: [] }))
+        const refused = result.outcomes.filter((o) => o.status === "refused").length
+        return step("extract", failures.length === 0 ? "pass" : "fail", `${CORPUS.tsconfig}: ${fresh.manifest.modules.length} modules in ${CORPUS.scope}, ${result.outcomes.length} declaration outcomes (${refused} refused); committed goldens ${failures.length === 0 ? "identical" : "STALE"}`, failures, { tsirDir: goldens })
+      } catch (error) {
+        return refusedExtract(error, CORPUS.sourceRoot)
+      }
+    },
+    translate() {
+      // The committed goldens, strictly decoded, must translate to the committed Lean corpus.
+      let golden: { readonly manifest: GoldenManifest; readonly modules: readonly TsirModule[] }
+      try {
+        golden = readTsirGoldens(goldens)
+      } catch (error) {
+        return step("translate", "fail", `TSIR refused: ${error instanceof Error ? error.message : String(error)}`)
+      }
+      // The goldens decoded: the later steps run even if translating them fails (the report then says so).
+      let maps: ModuleSourceMap[] = []
+      let leanModules: ReadonlyMap<string, string> = new Map()
+      try {
+        const { files, translation } = leanCorpusTranslation(golden.manifest, golden.modules, { root: CORPUS.leanRoot })
+        leanModules = new Map([...translation.modules].map(([path, m]) => [path, m.lean]))
+        maps = sourceMaps(files)
+        const diff = compareTree(resolve(root, CORPUS.leanDir), files, [CORPUS.leanRoot])
+        const failures = [
+          ...diff.stale.map((f) => `stale Lean corpus file ${CORPUS.leanDir}/${f}: the goldens no longer translate to it (regenerate: ts-lean translate)`),
+          ...diff.missing.map((f) => `missing Lean corpus file ${CORPUS.leanDir}/${f}`),
+          ...diff.orphan.map((f) => `orphan Lean corpus file ${CORPUS.leanDir}/${f}`),
+        ].map((message) => ({ message, lean: null, theorem: null, ts: [] }))
+        const { count, refusedT } = translatedCounts(maps)
+        return step("translate", failures.length === 0 ? "pass" : "fail", `${golden.modules.length} modules (TSIR ${golden.manifest.schemaVersion}, strict decoder), ${count} declarations translated, ${refusedT} refused by the translator; committed Lean corpus ${failures.length === 0 ? "identical" : "STALE"}`, failures, { manifest: golden.manifest, modules: golden.modules, maps, leanModules })
+      } catch (error) {
+        return step("translate", "fail", `TSIR refused: ${error instanceof Error ? error.message : String(error)}`, [], { manifest: golden.manifest, modules: golden.modules, maps, leanModules })
+      }
+    },
+    prepare: () => null,
+    builds: lakeRoot === root
+      ? [{ cwd: root, targets: [CORPUS.leanRoot, proofs] }]
+      : [{ cwd: root, targets: [CORPUS.leanRoot] }, { cwd: lakeRoot, targets: [proofs] }],
+    audits: [{ cwd: root, lib: CORPUS.leanRoot }, { cwd: lakeRoot, lib: proofs }],
+    proofs,
+    pathsToRelativize: [lakeRoot, root],
+  }
+}
+
+/** Any other project, in a generated Lake workspace: it must type-check and extract (its TSIR and manifest go to
+ * `<workspace>/tsir`), that TSIR translates to `<workspace>/<Root>.lean` and `<Root>/**`, and the workspace (requiring
+ * `root` for `TsLean`) builds. A usage problem (a name taken by the repository, a missing proof file, a workspace that is
+ * not one verify generated) is a {@link WorkspaceProblem}: exit 2, nothing written. */
+export function projectTarget(root: string, tsconfig: string, options: {
+  readonly workspace: string
+  readonly namespace: string
+  readonly proofs: { readonly lib: string; readonly dir: string } | null
+}): VerifyTarget | WorkspaceProblem {
+  let lakefile: ReturnType<typeof readLakefile>
+  try {
+    lakefile = readLakefile(root)
+  } catch {
+    return { problem: `--root ${root} has no lakefile.toml (it must be this repository, which provides TsLean)` }
+  }
+  const libraries = lakefile.libraries.map((l) => l.name)
+  if (lakefile.name === null || !libraries.includes("TsLean")) return { problem: `--root ${root}: its lakefile.toml does not declare the TsLean library` }
+  const packageName = lakefile.name
+  const leanRoot = options.namespace
+  // The workspace requires the repository: a root or proof library named like
+  // one of its libraries would be two libraries of one name.
+  // Compared without case: `<Lib>.lean` and `<lib>.lean` are one file on a
+  // case-insensitive file system.
+  const sameName = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
+  const taken = (lib: string): boolean => libraries.some((l) => sameName(l, lib) || sameName(l.split(".")[0]!, lib))
+  if (taken(leanRoot)) return { problem: `--namespace ${leanRoot} is a library of ${root}, which the generated workspace requires: choose another root namespace` }
+  const proofs = options.proofs
+  if (proofs !== null && (taken(proofs.lib) || sameName(proofs.lib, leanRoot))) return { problem: `--proofs ${proofs.lib} is ${sameName(proofs.lib, leanRoot) ? "the root namespace" : `a library of ${root}`}: name the proof library differently` }
+  const proofDir = proofs === null ? null : resolve(proofs.dir)
+  if (proofs !== null && proofDir !== null && !fileExists(join(proofDir, `${proofs.lib}.lean`))) return { problem: `--proof-dir ${proofs.dir} has no ${proofs.lib}.lean` }
+  const { dir: projectDir, tsconfig: tsconfigRel, layout } = projectLayout(tsconfig, leanRoot)
+  const workspace = resolve(options.workspace)
+  if (workspace === projectDir || projectDir.startsWith(`${workspace}/`)) return { problem: `--workspace ${workspace} would contain the project; choose a directory of its own` }
+  const foreign = checkWorkspace(workspace, root)
+  if (foreign !== null) return foreign
+  const tsirDir = join(workspace, "tsir")
+  const libs = proofs === null ? [leanRoot] : [leanRoot, proofs.lib]
+  return {
+    layout,
+    workspace,
+    translateNeedsExtract: true,
+    async extract() {
+      // The project type-checks and extracts; its TSIR and manifest go to
+      // <workspace>/tsir (what `ts-lean extract --out` writes).
+      try {
+        const result = await extractTypeValid(tsconfigRel, projectDir)
+        const golden = tsirGoldenFiles(result, { prefix: "", source: tsconfigRel, scope: "." })
+        const stale = staleTsirFiles(tsirDir, new Set(Object.keys(golden.files)))
+        mkdirSync(tsirDir, { recursive: true })
+        for (const f of stale) rmSync(join(tsirDir, f))
+        for (const [f, text] of Object.entries(golden.files)) writeFileSync(join(tsirDir, f), text, "utf8")
+        const refusedDecls = result.outcomes.filter((o) => o.status === "refused").length
+        return step("extract", "pass", `${tsconfigRel}: ${golden.manifest.modules.length} modules, ${result.outcomes.length} declaration outcomes (${refusedDecls} refused); TSIR and manifest written to tsir/ in the workspace`, [], { tsirDir })
+      } catch (error) {
+        return refusedExtract(error, layout.sourceRoot)
+      }
+    },
+    translate(tsir) {
+      // That TSIR, read back through the strict decoder (as `ts-lean translate
+      // --tsir` reads it), to <workspace>/<Root>.lean + <Root>/**.
+      try {
+        const golden = readTsirGoldens((tsir ?? { tsirDir }).tsirDir)
+        const { files, translation } = leanCorpusTranslation(golden.manifest, golden.modules, { prefix: "", root: leanRoot })
+        const leanModules = new Map([...translation.modules].map(([path, m]) => [path, m.lean]))
+        const maps = sourceMaps(files)
+        const removed = writeLeanTree(workspace, files, leanRoot).removed
+        const { count, refusedT } = translatedCounts(maps)
+        return step("translate", "pass", `${golden.modules.length} modules (TSIR ${golden.manifest.schemaVersion}, strict decoder), ${count} declarations translated, ${refusedT} refused by the translator; ${Object.keys(files).length} files written under ${leanRoot}${removed.length === 0 ? "" : `, ${removed.length} no longer generated removed`}`, [], { manifest: golden.manifest, modules: golden.modules, maps, leanModules })
+      } catch (error) {
+        if (error instanceof ProjectRefused) return step("translate", "fail", `${error.what}: ${error.diagnostics.length} module(s)`, refusalFailures(error, layout.sourceRoot))
+        return step("translate", "fail", `TSIR refused: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    },
+    prepare: () => prepareWorkspace(workspace, { repository: root, packageName, root: leanRoot, proofs: proofs === null || proofDir === null ? null : { lib: proofs.lib, dir: proofDir } }),
+    builds: [{ cwd: workspace, targets: libs }],
+    audits: libs.map((lib) => ({ cwd: workspace, lib })),
+    proofs: proofs === null ? null : proofs.lib,
+    pathsToRelativize: [workspace, projectDir, root],
+  }
+}
+

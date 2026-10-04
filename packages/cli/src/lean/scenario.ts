@@ -16,7 +16,7 @@ import type { LeanDiagnostic, LeanRun } from "./toolchain.ts"
 
 export const SCENARIO_FORMAT = "tsl-lean-scenario/0"
 
-/** The scenario directory, in a recorded call's `workspace`. */
+/** The scenario directory, in a recorded call's `workspace`. A directory inside it is spelled `workspace`-relative: `workspace`, `a/b`. */
 export const SCENARIO_DIR = "."
 /** The repository, in a recorded call's `workspace` and in `files`. */
 export const REPO_TOKEN = "{{repo}}"
@@ -98,9 +98,14 @@ function decodeRun(v: unknown, where: string): LeanRun {
   return { exit: int(o.exit, `${where}.exit`), diagnostics: o.diagnostics.map((d, i) => decodeDiagnostic(d, `${where}.diagnostics[${i}]`)), lines: strings(o.lines, `${where}.lines`) }
 }
 
+/** `.`, `{{repo}}`, or a `/`-separated directory inside the scenario directory (`workspace`, `a/b`; no `..`, never absolute). */
 function decodeWorkspace(v: unknown, where: string): string {
   const w = str(v, where)
-  if (w !== SCENARIO_DIR && w !== REPO_TOKEN) throw new Error(`${where}: expected "." or "{{repo}}", got ${JSON.stringify(w)} (never an absolute path)`)
+  if (w === SCENARIO_DIR || w === REPO_TOKEN) return w
+  const parts = w.split("/")
+  if (w === "" || isAbsolute(w) || w.includes("\\") || parts.some((p) => p === "" || p === "." || p === "..") || w.includes("{{")) {
+    throw new Error(`${where}: expected ".", "{{repo}}" or a directory inside the scenario, got ${JSON.stringify(w)} (never an absolute path)`)
+  }
   return w
 }
 

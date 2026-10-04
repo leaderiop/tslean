@@ -1,0 +1,85 @@
+/** The five steps of `ts-lean verify` and the one place the skip rule is
+ * written (T-PIPE-04, EL-COMP-013 §1.2, D-07 Decision 3). The detail strings
+ * are part of the report's digest and of the BDD steps: they are moved, never
+ * reworded. */
+
+export type StepName = "extract" | "translate" | "build" | "audit" | "theorems"
+export type StepStatus = "pass" | "fail" | "skipped"
+
+export interface Location {
+  readonly file: string
+  readonly line: number
+  readonly column: number
+}
+
+export interface ReportFailure {
+  readonly message: string
+  readonly lean: Location | null
+  readonly theorem: string | null
+  readonly ts: readonly { readonly decl: string; readonly file: string; readonly line: number; readonly column: number }[]
+}
+
+/** What one step did. `value` is what the next step reads (`null`: it has no
+ * usable result, which is what makes the steps after it skip). */
+export interface StepOutcome<T> {
+  readonly step: StepName
+  readonly status: StepStatus
+  readonly detail: string
+  readonly failures: readonly ReportFailure[]
+  readonly value: T | null
+}
+
+export function step<T = never>(name: StepName, status: StepStatus, detail: string, failures: readonly ReportFailure[] = [], value: T | null = null): StepOutcome<T> {
+  return { step: name, status, detail, failures, value }
+}
+
+export const skipped = (name: StepName, why: string): StepOutcome<never> => step(name, "skipped", `skipped: ${why}`)
+
+/** The steps of one verification. Each is a closure over the target it was
+ * made from; {@link runSteps} decides which run. */
+export interface StepPlan<X, T, B> {
+  /** Whether translation consumes extraction's output (a project) or committed goldens (the corpus). */
+  readonly translateNeedsExtract: boolean
+  extract(): Promise<StepOutcome<X>>
+  /** `null` when extraction produced nothing. */
+  translate(extracted: X | null): StepOutcome<T>
+  /** Steps 3-5 on a translation that produced a value. */
+  build(translated: T): StepOutcome<B>
+  /** Only when the build passed. */
+  audit(translated: T, built: B): StepOutcome<unknown>
+  /** Only when the build passed (after `audit`). */
+  theorems(translated: T, built: B): StepOutcome<unknown>
+}
+
+/** Runs the five steps in order, once (spec 013 §1.2); the skip rule:
+ *
+ * - translate, project target (`translateNeedsExtract`): skipped when
+ *   extraction was refused (it produced no TSIR). The corpus target runs it
+ *   regardless: it reads the committed goldens.
+ * - build, audit, theorems: skipped when translation produced nothing usable.
+ *   A project says why in one message (refused, or the translation did not
+ *   complete); the corpus says it has no decodable TSIR.
+ * - audit and theorems: skipped when the build did not pass.
+ *
+ * Returns exactly five outcomes, in step order. */
+export async function runSteps<X, T, B>(plan: StepPlan<X, T, B>): Promise<readonly [StepOutcome<X>, StepOutcome<T>, StepOutcome<B>, StepOutcome<unknown>, StepOutcome<unknown>]> {
+  const extracted = await plan.extract()
+  const refused = plan.translateNeedsExtract && extracted.value === null
+  const translated: StepOutcome<T> = refused ? skipped("translate", "the project was refused, so it has no TSIR") : plan.translate(extracted.value)
+  const translation = translated.value
+  if (translation === null) {
+    const why = plan.translateNeedsExtract ? (extracted.value === null ? "the project was refused" : "the translation did not complete") : null
+    return [
+      extracted,
+      translated,
+      skipped("build", why ?? "no decodable TSIR, so no declaration could be located"),
+      skipped("audit", why ?? "the build did not pass"),
+      skipped("theorems", why ?? "the build did not pass, so no theorem can be read from the environment"),
+    ]
+  }
+  const built = plan.build(translation)
+  if (built.status !== "pass" || built.value === null) {
+    return [extracted, translated, built, skipped("audit", "the build did not pass"), skipped("theorems", "the build did not pass, so no theorem can be read from the environment")]
+  }
+  return [extracted, translated, built, plan.audit(translation, built.value), plan.theorems(translation, built.value)]
+}

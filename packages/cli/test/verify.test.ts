@@ -117,167 +117,6 @@ describe("ts-lean verify on the corpus (T-P2-10)", () => {
   }, 900000)
 })
 
-/** A throwaway Lake package requiring this repository, with a proof
- * library about the corpus: a scratch proof never touches the repository. */
-function scratchProofs(body: string, imports: readonly string[] = ["TsLeanCorpus.Apps.NumberGuardErasure"]): string {
-  const dir = tempDir("tsl-verify-proofs-")
-  writeFileSync(join(dir, "lean-toolchain"), readFileSync(join(REPO, "lean-toolchain"), "utf8"))
-  writeFileSync(join(dir, "lakefile.toml"), `name = "scratch"\n\n[[require]]\nname = "effect-lean"\npath = ${JSON.stringify(REPO)}\n\n[[lean_lib]]\nname = "ScratchProofs"\nsrcDir = "."\n`)
-  writeFileSync(join(dir, "ScratchProofs.lean"), [
-    "import TsLean",
-    ...imports.map((m) => `import ${m}`),
-    "",
-    "namespace ScratchProofs",
-    `open TsLean${imports.includes("TsLeanCorpus.Apps.NumberGuardErasure") ? " TsLeanCorpus.Apps.NumberGuardErasure" : ""}`,
-    "",
-    body,
-    "",
-    "end ScratchProofs",
-    "",
-  ].join("\n"))
-  return dir
-}
-
-describe("ts-lean verify on a broken proof (T-P2-10)", () => {
-  it("a proof that does not check fails the build, exit 1, with the TS source line", () => {
-    const lake = scratchProofs([
-      "/-- Deliberately wrong: `clampDepth NaN` is `0`, and the proof is not one. -/",
-      "theorem clampDepth_nan_is_one : clampDepth JsNum.nan = pure (JsNum.int 1) := by",
-      "  rfl",
-    ].join("\n"))
-    const report = join(lake, "report.json")
-    const r = runCli(["verify", "--gate", "--lake-root", lake, "--proofs", "ScratchProofs", "--report", report])
-    expect(r.code, `${r.stdout}${r.stderr}`).toBe(1)
-    expect(r.stdout).toMatch(/verify: build: fail/)
-    // The failure names the proof line AND the TS declaration's source line.
-    expect(r.stdout).toMatch(/ScratchProofs\.lean:[89]:\d+: .*\[in clampDepth_nan_is_one\] — at fixtures\/apps\/number-guard-erasure\.ts:34:27 \(v:apps\/number-guard-erasure\.ts#clampDepth\)/)
-    expect(r.stdout).toContain("verify: verdict fail")
-    const doc = JSON.parse(readFileSync(report, "utf8")) as Report
-    expect(validateReport(doc)).toEqual([])
-    expect(doc.verdict).toBe("fail")
-    // Nothing downstream of a failed build is claimed.
-    expect(doc.steps.map((s) => s.status)).toEqual(["pass", "pass", "fail", "skipped", "skipped"])
-    expect(doc.theorems).toEqual([])
-    expect(doc.declarations.filter((d) => d.build === "built")).toEqual([])
-  }, 900000)
-
-  it("a `sorry` builds but is never PROVEN: audit and theorems fail, exit 1, with the TS source line", () => {
-    const lake = scratchProofs([
-      "theorem clampDepth_nan_claimed : clampDepth JsNum.nan = pure (JsNum.int 0) := by",
-      "  sorry",
-      "",
-      "theorem int_add_comm_ok (a b : Int) : a + b = b + a := Int.add_comm a b",
-      "",
-      // Every other way to a kernel-accepted "proof" that is not one.
-      "axiom bogus : (1 : Nat) = 2",
-      "theorem by_axiom : (1 : Nat) = 2 := bogus",
-      "theorem by_native : (10 : Nat) < 11 := by native_decide",
-      "theorem by_decide_native : (10 : Nat) < 11 := by decide +native",
-      "def implTrue (_ : Nat) : Bool := true",
-      "@[implemented_by implTrue] def specFalse (_ : Nat) : Bool := false",
-      "theorem by_implemented_by : specFalse 0 = true := by native_decide",
-      "instance (priority := high) fakeDec : Decidable ((1 : Nat) = 2) := .isTrue (by sorry)",
-      "theorem by_decidable_hack : (1 : Nat) = 2 := by decide",
-      "theorem uses_bad : (1 : Nat) = 2 ∧ True := ⟨by_axiom, trivial⟩",
-    ].join("\n"))
-    const report = join(lake, "report.json")
-    const r = runCli(["verify", "--gate", "--lake-root", lake, "--proofs", "ScratchProofs", "--report", report])
-    expect(r.code, `${r.stdout}${r.stderr}`).toBe(1)
-    expect(r.stdout).toMatch(/verify: build: pass/)
-    expect(r.stdout).toMatch(/verify: audit: fail/)
-    expect(r.stdout).toMatch(/verify: theorems: fail/)
-    expect(r.stdout).toMatch(/ScratchProofs\.lean:8:\d+: forbidden Lean token "sorry" \[in clampDepth_nan_claimed\] — at fixtures\/apps\/number-guard-erasure\.ts:34:27/)
-    const doc = JSON.parse(readFileSync(report, "utf8")) as Report
-    expect(validateReport(doc)).toEqual([])
-    const claimed = doc.theorems.find((t) => t.name === "ScratchProofs.clampDepth_nan_claimed")!
-    expect(claimed.status).toBe("UNPROVEN")
-    expect(claimed.axioms).toContain("sorryAx")
-    expect(claimed.about).toEqual(["v:apps/number-guard-erasure.ts#clampDepth"])
-    expect(doc.theorems.find((t) => t.name === "ScratchProofs.int_add_comm_ok")).toMatchObject({ status: "PROVEN", about: [] })
-    expect(doc.declarations.find((d) => d.id === "v:apps/number-guard-erasure.ts#clampDepth")!.theorems).toEqual([{ name: "ScratchProofs.clampDepth_nan_claimed", status: "UNPROVEN" }])
-    for (const name of ["by_axiom", "by_native", "by_decide_native", "by_implemented_by", "by_decidable_hack", "uses_bad"]) {
-      expect(doc.theorems.find((t) => t.name === `ScratchProofs.${name}`)?.status, name).toBe("UNPROVEN")
-    }
-  }, 900000)
-
-  it("a declaration the kernel never checked (debug.skipKernelTC) is caught by the kernel replay: nothing PROVEN, exit 1", () => {
-    const lake = scratchProofs([
-      "open Lean Elab Command in",
-      "set_option debug.skipKernelTC true in",
-      "run_cmd liftCoreM do",
-      "  addDecl (.thmDecl { name := `ScratchProofs.false_claim, levelParams := [], type := mkConst ``False, value := mkConst ``True.intro })",
-      "",
-      "theorem clampDepth_nan_42 : clampDepth JsNum.nan = pure (JsNum.int 42) := false_claim.elim",
-    ].join("\n"), ["TsLeanCorpus.Apps.NumberGuardErasure", "Lean"])
-    const report = join(lake, "report.json")
-    const r = runCli(["verify", "--gate", "--lake-root", lake, "--proofs", "ScratchProofs", "--report", report])
-    expect(r.code, `${r.stdout}${r.stderr}`).toBe(1)
-    // The build accepts it. The audit (check-lean-axioms, T-P2-45) replays
-    // every declaration through the kernel and names the one it rejects, and
-    // the theorems' own replay still claims nothing.
-    expect(r.stdout).toMatch(/verify: build: pass/)
-    expect(r.stdout).toMatch(/verify: audit: fail/)
-    expect(r.stdout).toMatch(/kernel replay rejected ScratchProofs\.false_claim \(module ScratchProofs\): while replaying declaration 'ScratchProofs\.false_claim'/)
-    expect(r.stdout).toMatch(/ScratchProofs\.lean:\d+:\d+: forbidden Lean option "debug\.skipKernelTC"/)
-    expect(r.stdout).toMatch(/verify: theorems: fail .*kernel replay FAILED/)
-    expect(r.stdout).toMatch(/kernel replay failed, so no theorem is PROVEN: while replaying declaration 'ScratchProofs\.false_claim'/)
-    const doc = JSON.parse(readFileSync(report, "utf8")) as Report
-    expect(validateReport(doc)).toEqual([])
-    expect(doc.theorems.find((t) => t.name === "ScratchProofs.clampDepth_nan_42")).toMatchObject({ status: "UNPROVEN", kernelChecked: false, axioms: [] })
-  }, 900000)
-
-  it("a hypothesis constraining an opaque is external whatever its name or form; attribution follows the proof library's own declarations", () => {
-    // T-P2-30 interpreted `every`/`slice`: the probe uses an external the corpus still calls.
-    const every = "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-    const lake = scratchProofs([
-      `abbrev EV := ${every} (ε := TslValue)`,
-      "def Harmless : Prop := ∀ (n : JsNum), EV n = pure true",
-      "theorem via_def (h : Harmless) : True := trivial",
-      "private def Hidden : Prop := ∀ (n : JsNum), EV n = pure true",
-      "theorem via_private_def (h : Hidden) : True := trivial",
-      "theorem via_corpus_function (h : ∀ a, TsLeanCorpus.Apps.NumberGuardErasure.clampDepth a = pure a) : True := trivial",
-      "opaque jsOracle : Nat → Nat",
-      "theorem via_local_opaque (h : ∀ n, jsOracle n = n) : True := trivial",
-      "structure Bundle : Prop where",
-      "  ev : ∀ (n : JsNum), EV n = pure true",
-      "theorem via_structure (h : Bundle) : True := trivial",
-      "class JsEvery : Prop where",
-      "  ev : ∀ (n : JsNum), EV n = pure true",
-      "theorem via_class [JsEvery] : True := trivial",
-      // An input precondition through the same function stays a premise.
-      "theorem input_premise (a) (h : TsLeanCorpus.Apps.NumberGuardErasure.clampDepth a = pure a) : True := trivial",
-      "private def pwrap (p : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy) : JsResult TslValue TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy :=",
-      "  TsLeanCorpus.Apps.SimplifyPolicy.simplify p",
-      "theorem about_private_wrapper (p) : pwrap p = pwrap p := rfl",
-      "structure SimpOk (p q : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy) : Prop where",
-      "  eq : TsLeanCorpus.Apps.SimplifyPolicy.simplify (ε := TslValue) p = pure q",
-      "theorem about_structure (p q) : SimpOk p q → SimpOk p q := id",
-      "inductive SimpInd : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy → Prop",
-      "  | mk (p q) : TsLeanCorpus.Apps.SimplifyPolicy.simplify (ε := TslValue) p = pure q → SimpInd p",
-      "theorem about_inductive (p) : SimpInd p → SimpInd p := id",
-    ].join("\n"), ["TsLeanCorpus.Apps.NumberGuardErasure", "TsLeanCorpus.Apps.SimplifyPolicy"])
-    const report = join(lake, "report.json")
-    const r = runCli(["verify", "--gate", "--lake-root", lake, "--proofs", "ScratchProofs", "--report", report])
-    expect(r.code, `${r.stdout}${r.stderr}`).toBe(0)
-    const doc = JSON.parse(readFileSync(report, "utf8")) as Report
-    expect(validateReport(doc)).toEqual([])
-    const thm = (name: string) => doc.theorems.find((t) => t.name === `ScratchProofs.${name}`)!
-    for (const name of ["via_def", "via_private_def", "via_corpus_function", "via_structure", "via_class"]) {
-      const t = thm(name)
-      expect(t.hypotheses.map((h) => [h.kind, h.externals]), name).toEqual([["external", [every]]])
-      expect(t.assumptions.filter((a) => a.startsWith("h:")), name).toHaveLength(1)
-    }
-    expect(thm("via_local_opaque").hypotheses.map((h) => [h.kind, h.externals])).toEqual([["external", ["ScratchProofs.jsOracle"]]])
-    expect(thm("input_premise").hypotheses.map((h) => h.kind)).toEqual(["premise"])
-    for (const name of ["about_private_wrapper", "about_structure", "about_inductive"]) {
-      const t = thm(name)
-      expect(t.about, name).toContain("v:apps/simplify-policy.ts#simplify")
-      expect(t.assumptions, name).toContain("a:realm.6.simplify.1")
-      expect(t.boundaries, name).toEqual(["model-fault"])
-    }
-  }, 900000)
-})
-
 const PROJECT_TSCONFIG = JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] })
 
 /** A throwaway TypeScript project (outside the repository). */
@@ -373,6 +212,30 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
     const failed = JSON.parse(readFileSync(join(out, "r.json"), "utf8")) as Report
     expect(failed.steps.map((s) => s.status)).toEqual(["pass", "pass", "fail", "skipped", "skipped"])
     expect(failed.theorems).toEqual([])
+  }, 900000)
+
+  it("a workspace whose lake-manifest.json pins another checkout is built against this repository (T-P2-58)", () => {
+    const project = tsProject({ "index.ts": DOUBLE })
+    const out = tempDir("tsl-verify-out-")
+    const ws = join(out, "ws")
+    const run = (report: string) => runCli(["verify", "--gate", "--project", join(project, "tsconfig.json"), "--workspace", ws, "--report", join(out, report)])
+    const first = run("a.json")
+    expect(first.code, `${first.stdout}${first.stderr}`).toBe(0)
+    // An earlier run from another checkout of this repository, since removed: Lake wrote its directory into the manifest.
+    const manifest = join(ws, "lake-manifest.json")
+    const written = JSON.parse(readFileSync(manifest, "utf8")) as { packages: { name: string; dir: string }[] }
+    const pinned = written.packages.find((p) => p.name.includes("effect-lean"))!
+    expect(pinned.dir).toBe(REPO)
+    pinned.dir = "/nonexistent/effect-lean"
+    writeFileSync(manifest, JSON.stringify(written))
+    const second = run("b.json")
+    expect(second.code, `${second.stdout}${second.stderr}`).toBe(0)
+    expect(second.stdout).toMatch(/verify: build: pass — lake build TsLeanProject: ok/)
+    expect(second.stdout).not.toContain("/nonexistent")
+    // Built against this repository: the manifest Lake wrote anew pins it, and the report is the first run's.
+    const rewritten = JSON.parse(readFileSync(manifest, "utf8")) as { packages: { name: string; dir: string }[] }
+    expect(rewritten.packages.find((p) => p.name.includes("effect-lean"))!.dir).toBe(REPO)
+    expect(readFileSync(join(out, "b.json"), "utf8")).toBe(readFileSync(join(out, "a.json"), "utf8"))
   }, 900000)
 
   it("rejects usage errors with exit 2", () => {

@@ -1,0 +1,90 @@
+{
+  "format": "tsl-lean-scenario/0",
+  "name": "project-skip-kernel",
+  "description": "A project whose proof library adds a theorem with `debug.skipKernelTC` (a raw `addDecl` in a `run_cmd`): the declaration is in the built environment with no axiom to show for it, and a second theorem rests on it. The build passes; the audit replays every declaration through the kernel and names the one it rejects; the theorems step reports the replay failed, so nothing is PROVEN.",
+  "driver": "verify-pipeline",
+  "args": {
+    "project": "project/tsconfig.json",
+    "workspace": "workspace",
+    "proofs": {
+      "lib": "ProjProofs",
+      "dir": "proofs"
+    }
+  },
+  "toolchain": "leanprover/lean4:4.34.0\n",
+  "files": {
+    "lean-toolchain": "leanprover/lean4:4.34.0\n",
+    "project/index.ts": "export function double(n: number): number {\n  return n * 2\n}\n",
+    "project/tsconfig.json": "{\"compilerOptions\":{\"target\":\"esnext\",\"strict\":true,\"module\":\"esnext\",\"moduleResolution\":\"bundler\",\"noEmit\":true},\"include\":[\"./**/*.ts\"]}\n",
+    "proofs/ProjProofs.lean": "import TsLeanProject.Index\nimport Lean\n\nnamespace ProjProofs\nopen TsLean TsLeanProject.Index\n\nopen Lean Elab Command in\nset_option debug.skipKernelTC true in\nrun_cmd liftCoreM do\n  addDecl (.thmDecl { name := `ProjProofs.false_claim, levelParams := [], type := mkConst ``False, value := mkConst ``True.intro })\n\ntheorem double_two_42 : double (ε := Empty) (JsNum.int 2) = pure (JsNum.int 42) := false_claim.elim\n\nend ProjProofs\n"
+  },
+  "calls": [
+    {
+      "op": "build",
+      "workspace": "workspace",
+      "targets": [
+        "TsLeanProject",
+        "ProjProofs"
+      ],
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "info: tsl-verify-tsleanproject: no previous manifest, creating one from scratch",
+          "info: toolchain not updated; already up-to-date"
+        ]
+      }
+    },
+    {
+      "op": "elaborate",
+      "workspace": "workspace",
+      "program": {
+        "name": "introspection",
+        "file": "Introspect.lean",
+        "sha256": "0bda09e49ef80d2362200b4286749992bb849f67cf5b32e1172eb5b06937d581"
+      },
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "TSL_KERNEL {\"checked\":0,\"error\":\"while replaying declaration 'ProjProofs.false_claim':\\n(kernel) declaration type mismatch, 'ProjProofs.false_claim' has type\\n  True\\nbut it is expected to have type\\n  False\",\"ok\":false}",
+          "TSL_THEOREM {\"about\":[\"TsLeanProject.Index.double\"],\"axioms\":[\"propext\"],\"hypotheses\":[],\"line\":12,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.double_two_42\",\"statement\":\"TsLeanProject.Index.double (TsLean.JsNum.int 2) = pure (TsLean.JsNum.int 42)\"}",
+          "TSL_DECL {\"deps\":[],\"fault\":true,\"lean\":\"TsLeanProject.Index.double\",\"opaques\":[],\"present\":true}"
+        ]
+      }
+    },
+    {
+      "op": "elaborate",
+      "workspace": "workspace",
+      "program": {
+        "name": "audit",
+        "file": "KernelAudit.lean",
+        "sha256": "4bf2d95e81c832157ff867382ac19346bd9372ae70b840d0df62c450367dc1d6"
+      },
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"TsLeanProject\",\"TsLeanProject.External\",\"TsLeanProject.Index\",\"TsLeanProject.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
+        ]
+      }
+    },
+    {
+      "op": "elaborate",
+      "workspace": "workspace",
+      "program": {
+        "name": "audit",
+        "file": "KernelAudit.lean",
+        "sha256": "c01e35b36482c69fd2c3be6aaeaed2ff35cfb83b74b989c1319a2f5d337a9f8c"
+      },
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "TSL_AUDIT {\"decl\":\"ProjProofs.false_claim\",\"detail\":\"while replaying declaration 'ProjProofs.false_claim': | (kernel) declaration type mismatch, 'ProjProofs.false_claim' has type | True | but it is expected to have type | False\",\"kind\":\"replay\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"TsLeanProject.External\",\"TsLeanProject.Index\",\"TsLeanProject.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
+        ]
+      }
+    }
+  ]
+}

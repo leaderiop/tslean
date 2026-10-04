@@ -1,0 +1,144 @@
+import type { ModuleSourceMap, SourceMapEntry } from "@ts-lean/translate"
+import type { TsirModule } from "@ts-lean/tsir"
+import type { GoldenManifest } from "../corpus.ts"
+import { ALLOWED_AXIOMS, LeanToolchainError, auditLibrary, formatAuditFinding, introspect } from "../lean/index.ts"
+import type { Introspection, IntrospectionFailure, LeanAudit, LeanToolchain } from "../lean/index.ts"
+import { byString, entryOf, indexMaps, lakeFailures, locateLean, toPosix, tsPath } from "./locate.ts"
+import { runSteps, step } from "./steps.ts"
+import type { ReportFailure, StepOutcome } from "./steps.ts"
+import type { ExtractedTsir, TranslatedLean, VerifyTarget } from "./target.ts"
+
+/** The verify pipeline (T-PIPE-04, D-07 Decision 3/4): steps 1-5 on a
+ * {@link VerifyTarget}, once, whatever the target. It returns EVIDENCE: what
+ * each step did and what the Lean environment said. It decides no claim level
+ * (D-08 / T-CLAIM-02): the report assembler turns evidence into the report. */
+
+const ALLOWED: ReadonlySet<string> = new Set(ALLOWED_AXIOMS)
+
+export const EMPTY_MANIFEST: GoldenManifest = { goldenVersion: "", schemaVersion: "", source: "", scope: "", modules: [], refused: [], typeSpans: [], errorDiagnostics: [], realmReliances: [] }
+
+export interface VerifyEvidence {
+  /** Exactly the five, in order, details relativized. */
+  readonly steps: readonly StepOutcome<unknown>[]
+  readonly manifest: GoldenManifest
+  readonly modules: readonly TsirModule[]
+  readonly maps: readonly ModuleSourceMap[]
+  /** The Lean module name of each TS module, by TS module path (what the source maps are keyed by). */
+  readonly leanModules: ReadonlyMap<string, string>
+  /** The Lean audit of each audited library, in order (an audit that could not run is a step failure, not an entry). */
+  readonly audits: readonly LeanAudit[]
+  /** `null`: the build did not pass. */
+  readonly introspection: Introspection | IntrospectionFailure | null
+  /** The exit-2 refusal: nothing was checked (the project was refused, or the corpus' TSIR could not be read). */
+  readonly refused: boolean
+}
+
+/** No absolute path in the report: a tool's message naming a file under one
+ * of `dirs` is made relative to it. Deeper directories first, so a workspace
+ * inside the repository is stripped as the workspace. */
+function relativeTo(dirs: readonly string[]): (text: string) => string {
+  const ordered = [...new Set(dirs)].sort((a, b) => b.length - a.length)
+  return (text) => ordered.reduce((t, dir) => t.split(`${dir}/`).join(""), text)
+}
+
+/** What the build step leaves for the steps after it. */
+interface Built {
+  readonly introspection: Introspection | IntrospectionFailure
+}
+
+/** Steps 1-5 with the skip rules (`runSteps`), once. No claim level is decided here (D-08 / T-CLAIM-02). */
+export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly toolchain: LeanToolchain }): Promise<VerifyEvidence> {
+  const tc = deps.toolchain
+  const { layout } = target
+  const audits: LeanAudit[] = []
+  let introspection: Introspection | IntrospectionFailure | null = null
+  let index = indexMaps([], new Map())
+  const located = (e: SourceMapEntry): ReportFailure["ts"][number] => ({ decl: e.tsirId, file: tsPath(layout.sourceRoot, e.ts!.file), line: e.ts!.line, column: e.ts!.column })
+  const tsOf = (about: readonly string[]): ReportFailure["ts"] => {
+    const ts = about.map((l) => entryOf(index, l)).filter((e): e is SourceMapEntry => e !== undefined && e.ts !== null).map(located)
+    return [...new Map(ts.map((x) => [x.decl, x])).values()]
+  }
+
+  const steps = await runSteps<ExtractedTsir, TranslatedLean, Built>({
+    translateNeedsExtract: target.translateNeedsExtract,
+    extract: () => target.extract(),
+    translate: (extracted) => target.translate(extracted),
+    // 3. build.
+    build(translated) {
+      index = indexMaps(translated.maps, translated.leanModules)
+      const problem = target.prepare()
+      if (problem !== null) return step("build", "fail", problem.problem, [{ message: problem.problem, lean: null, theorem: null, ts: [] }])
+      const failures: ReportFailure[] = []
+      for (const b of target.builds) {
+        const r = tc.build(b.cwd, b.targets)
+        if (r.exit !== 0) failures.push(...lakeFailures(r, b.cwd, index, layout))
+      }
+      const passed = failures.length === 0
+      const detail = `lake build ${target.builds.flatMap((b) => b.targets).join(" ")}: ${passed ? "ok" : `${failures.length} error(s)`}`
+      if (!passed) return step("build", "fail", detail, failures)
+      // Theorem introspection (needs the build): computed before the audit so
+      // the audit's failures can be located through the theorems.
+      introspection = introspect(tc, target.workspace, { proofs: target.proofs, corpusNames: translated.maps.flatMap((m) => m.entries.map((e) => e.lean)).sort(byString), root: layout.leanRoot })
+      return step<Built>("build", "pass", detail, [], { introspection })
+    },
+    // 4. audit: no forbidden token, no disallowed axiom (the Lean audit).
+    audit(_translated, built) {
+      const intro = "failure" in built.introspection ? null : built.introspection
+      const failures: ReportFailure[] = []
+      for (const a of target.audits) {
+        let audit: LeanAudit
+        try {
+          audit = auditLibrary(tc, a.cwd, a.lib)
+        } catch (error) {
+          if (!(error instanceof LeanToolchainError)) throw error
+          failures.push({ message: error.message, lean: null, theorem: null, ts: [] })
+          continue
+        }
+        audits.push(audit)
+        for (const f of audit.findings) {
+          if (f.kind === "source-token" || f.kind === "source-attribute" || f.kind === "source-option" || f.kind === "unscannable") {
+            const lean = { file: toPosix(f.file), line: f.line, column: 1 }
+            const at = locateLean(index, a.cwd, lean, layout)
+            failures.push({ message: f.detail, lean, theorem: at.theorem, ts: at.ts })
+          } else if (f.kind === "uses-axiom") {
+            const t = intro?.theorems.find((x) => x.name === f.decl)
+            failures.push({ message: formatAuditFinding(f), lean: null, theorem: f.decl, ts: tsOf(t?.about ?? []) })
+          } else failures.push({ message: formatAuditFinding(f), lean: null, theorem: null, ts: [] })
+        }
+      }
+      return step("audit", failures.length === 0 ? "pass" : "fail", `check-lean-axioms ${target.audits.map((a) => a.lib).join(" ")}: ${failures.length === 0 ? "clean" : `${failures.length} finding(s)`}`, failures)
+    },
+    // 5. theorems.
+    theorems(_translated, built) {
+      const r = built.introspection
+      if ("failure" in r) return step("theorems", "fail", `introspection failed: ${r.failure}`)
+      const intro = r
+      const kernelOk = intro.kernel.ok
+      const unproven = intro.theorems.filter((t) => !kernelOk || !t.axioms.every((a) => ALLOWED.has(a)))
+      const kernelFailure = intro.kernel.ok ? [] : [{ message: `kernel replay failed, so no theorem is PROVEN: ${intro.kernel.error ?? "no result"}`, lean: null, theorem: null, ts: [] }]
+      const failures = intro.theorems.filter((t) => !t.axioms.every((a) => ALLOWED.has(a))).map((t) => ({ message: `UNPROVEN: depends on ${t.axioms.filter((a) => !ALLOWED.has(a)).join(", ")}`, lean: null, theorem: t.name, ts: tsOf(t.about) }))
+      const missing = intro.decls.filter((d) => !d.present).map((d) => ({ message: `translated declaration ${d.lean} is not in the built environment`, lean: null, theorem: null, ts: [] }))
+      const all = [...kernelFailure, ...failures, ...missing]
+      const kernel = intro.kernel.ok ? `kernel replay of ${intro.kernel.checked} declarations ok` : "kernel replay FAILED"
+      const listed = target.proofs === null
+        ? `no proof library: 0 theorems, nothing is claimed; ${intro.decls.filter((d) => d.present).length} of ${intro.decls.length} translated declarations in the built environment`
+        : `${intro.theorems.length} theorems in ${target.proofs}, ${intro.theorems.length - unproven.length} PROVEN, ${unproven.length} UNPROVEN`
+      return step("theorems", all.length === 0 ? "pass" : "fail", `${listed}; ${kernel}`, all)
+    },
+  })
+
+  const relative = relativeTo(target.pathsToRelativize)
+  const ordered = steps.map((s): StepOutcome<unknown> => ({ ...s, detail: relative(s.detail), failures: s.failures.map((f) => ({ ...f, message: relative(f.message) })) }))
+  const translation = steps[1].value
+  return {
+    steps: ordered,
+    manifest: translation?.manifest ?? EMPTY_MANIFEST,
+    modules: translation?.modules ?? [],
+    maps: translation?.maps ?? [],
+    leanModules: translation?.leanModules ?? new Map(),
+    audits,
+    introspection,
+    refused: steps[0].value === null && translation === null,
+  }
+}
+

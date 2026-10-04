@@ -14,18 +14,19 @@
  *   externals, shapes, DRT oracles), or the same tree under another root
  *   namespace (`<Root>.lean`, `<Root>/**`) for a project other than the
  *   corpus (T-P2-43).
- * - `extractTypeValid`: the extraction every CLI command runs, refusing a
- *   project with an error-category TypeScript diagnostic or without `strict`
- *   (TSL-E001/TSL-E002, ADR-EL-006) before anything is lowered. */
+ * - `ProjectRefused`: the whole-project refusal the pipeline's
+ *   `extractTypeValid` (`pipeline/extract.ts`, the one extraction every CLI
+ *   command runs) throws for an error-category TypeScript diagnostic or a
+ *   missing `strict` (TSL-E001/TSL-E002, ADR-EL-006). */
 
 import { lstatSync, mkdirSync, readFileSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { extractProgram } from "@ts-lean/front"
 import type { ExtractResult } from "@ts-lean/front"
 import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, decodeTsirModule, idModule, toCanonicalJson } from "@ts-lean/tsir"
 import { buildSourceMap, renderSourceMap, translate } from "@ts-lean/translate"
 import type { Translation } from "@ts-lean/translate"
+import { CORPUS } from "./pipeline/layout.ts"
 
 export const GOLDEN_VERSION = "tsir-goldens/1"
 
@@ -57,22 +58,6 @@ export class ProjectRefused extends Error {
     this.what = what
     this.diagnostics = diagnostics
   }
-}
-
-/** Extract a project that type-checks (ADR-EL-006, INV-EL-010): the front
- * loader's project errors (`TSL-E001` for every error-category TypeScript
- * diagnostic, `TSL-E002` without `strict`) refuse the project before any
- * declaration is lowered, instead of extracting ill-typed code (closes
- * GAP-EXTRACT-PROJECT-ERRORS, T-P0-16). Throws {@link ProjectRefused}. */
-export async function extractTypeValid(tsconfig: string, repoRoot: string): Promise<ExtractResult> {
-  return extractProgram(tsconfig, {
-    repoRoot,
-    onLoaded: (project) => {
-      if (project.errors.length > 0) {
-        throw new ProjectRefused("project refused", project.errors.map((e) => ({ code: e.code, message: e.message, span: e.span })))
-      }
-    },
-  })
 }
 
 /** The generated-layout refusal (EL-COMP-008 `TSL-E510`). */
@@ -268,7 +253,7 @@ export function leanCorpusTranslation(
   decoded: readonly TsirModule[],
   options: { readonly reverse?: boolean; readonly prefix?: string; readonly root: string },
 ): { readonly files: Readonly<Record<string, string>>; readonly translation: Translation } {
-  const prefix = options.prefix ?? "apps/"
+  const prefix = options.prefix ?? CORPUS.scopePrefix
   const root = options.root
   const ordered = [...decoded].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
   if (options.reverse === true) ordered.reverse()

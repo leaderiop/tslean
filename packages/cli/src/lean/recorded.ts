@@ -17,12 +17,14 @@ import type { LeanProgram, LeanRun, LeanToolchain } from "./toolchain.ts"
 /** The repository this module is in (`packages/cli/src/lean/` is four levels below it). */
 const defaultRepo = (): string => resolve(new URL(".", import.meta.url).pathname, "../../../..")
 
-/** `workspace` in the recorded form: `.` for the scenario directory, `{{repo}}` for the repository. */
+/** `workspace` in the recorded form: `.` for the scenario directory, `{{repo}}` for the repository, `a/b` for a directory inside the scenario. */
 function recordedWorkspace(workspace: string, dir: string, repo: string): string {
   const w = resolve(workspace)
   if (w === resolve(dir)) return SCENARIO_DIR
   if (w === resolve(repo)) return REPO_TOKEN
-  throw new Error(`a scenario records calls in its own directory (${dir}) or in the repository (${repo}) only, not in ${workspace}`)
+  const inside = `${resolve(dir)}/`
+  if (w.startsWith(inside) && !w.slice(inside.length).split("/").some((p) => p === "" || p === "." || p === "..")) return w.slice(inside.length)
+  throw new Error(`a scenario records calls in its own directory (${dir}), a directory inside it, or the repository (${repo}) only, not in ${workspace}`)
 }
 
 const programKey = (p: LeanProgram): { readonly name: string; readonly file: string; readonly sha256: string } => ({ name: p.name, file: p.file, sha256: sha256(p.text) })

@@ -13,25 +13,36 @@
 
 import { readdirSync, writeFileSync, mkdirSync, readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
-import { extractProgram } from "../packages/front/src/index.ts"
-import { goldenFileName, tsirGoldenFiles } from "../packages/cli/src/corpus.ts"
+import { ProjectRefused, formatDiagnostic, goldenFileName, tsirGoldenFiles } from "../packages/cli/src/corpus.ts"
+import { extractTypeValid } from "../packages/cli/src/pipeline/extract.ts"
+import { CORPUS, projectLayout } from "../packages/cli/src/pipeline/layout.ts"
 import { idModule } from "../packages/tsir/src/index.ts"
 
 export { goldenFileName }
 
-const GOLDEN_DIR = "fixtures/golden/tsir"
+const GOLDEN_DIR = CORPUS.goldens
 
 /** Build the full golden payload (per-module canonical JSON + manifest). The
- * layout is `tsirGoldenFiles` (`packages/cli/src/corpus.ts`), shared with
- * `ts-lean verify`'s extraction step (T-P2-10). */
-export async function buildGoldens(fixturesRoot = resolve("fixtures")) {
-  const result = await extractProgram("tsconfig.json", { repoRoot: fixturesRoot })
-  return tsirGoldenFiles(result, { prefix: "apps/", source: "fixtures/tsconfig.json", scope: "fixtures/apps" })
+ * layout is `tsirGoldenFiles` (`packages/cli/src/corpus.ts`) and the
+ * extraction is the type-valid one `ts-lean verify`'s extract step runs
+ * (`pipeline/extract.ts`, T-PIPE-04): a corpus that does not type-check has
+ * no goldens. Throws `ProjectRefused`. */
+export async function buildGoldens(fixturesRoot = resolve(CORPUS.sourceRoot)) {
+  const result = await extractTypeValid(projectLayout(CORPUS.tsconfig).tsconfig, fixturesRoot)
+  return tsirGoldenFiles(result, { prefix: CORPUS.scopePrefix, source: CORPUS.source, scope: CORPUS.scope })
 }
 
 async function main() {
   const check = process.argv.includes("--check")
-  const { files } = await buildGoldens()
+  let files
+  try {
+    ;({ files } = await buildGoldens())
+  } catch (error) {
+    if (!(error instanceof ProjectRefused)) throw error
+    console.error(`gen-tsir-goldens: ${error.what}: ${error.diagnostics.length} error diagnostic(s)`)
+    for (const d of error.diagnostics) console.error(`  ${formatDiagnostic(d, CORPUS.sourceRoot)}`)
+    return 1
+  }
 
   if (!check) {
     for (const [name, content] of Object.entries(files)) {

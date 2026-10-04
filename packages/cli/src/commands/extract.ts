@@ -1,8 +1,10 @@
 import type { Diagnostic as TsirDiagnostic } from "@ts-lean/tsir"
 import { moduleFileName, writeProgram } from "@ts-lean/front/write.ts"
 import { unlinkSync, writeFileSync } from "node:fs"
-import { dirname, join, resolve } from "node:path"
-import { PROGRAM_INDEX, ProjectRefused, extractTypeValid, formatDiagnostic, staleTsirFiles, tsirGoldenFiles } from "../corpus.ts"
+import { join, resolve } from "node:path"
+import { PROGRAM_INDEX, ProjectRefused, formatDiagnostic, staleTsirFiles, tsirGoldenFiles } from "../corpus.ts"
+import { extractTypeValid } from "../pipeline/extract.ts"
+import { projectLayout } from "../pipeline/layout.ts"
 
 /** Exit codes (part of the BDD contract, REQ-EL-011):
  * 0 — all declarations extracted; 1 — some refused; 2 — project refused
@@ -75,11 +77,7 @@ export async function runExtract(argv: readonly string[]): Promise<number> {
     return 2
   }
 
-  const tsconfigAbs = resolve(args.project)
-  const repoRoot = dirname(tsconfigAbs)
-  // front stores the raw path in `project.tsconfig`, which must be relative
-  const prefix = repoRoot.endsWith("/") ? repoRoot : `${repoRoot}/`
-  const tsconfigPath = tsconfigAbs.startsWith(prefix) ? tsconfigAbs.slice(prefix.length) : tsconfigAbs
+  const { dir: repoRoot, tsconfig: tsconfigPath } = projectLayout(args.project)
   const outDir = args.out !== undefined ? resolve(args.out) : join(repoRoot, "tsir")
 
   let result

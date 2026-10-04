@@ -1,0 +1,50 @@
+{
+  "format": "tsl-lean-scenario/0",
+  "name": "project-broken-proof",
+  "description": "A project whose proof library has a theorem about `double` that does not check: `double 2` is `4`, and `rfl` is not a proof of `5`. The project extracts and translates; the build fails with an error located in ProjProofs.lean, which the report places at the TypeScript declaration the proof is about. Nothing downstream (introspection, audit) runs.",
+  "driver": "verify-pipeline",
+  "args": {
+    "project": "project/tsconfig.json",
+    "workspace": "workspace",
+    "proofs": {
+      "lib": "ProjProofs",
+      "dir": "proofs"
+    }
+  },
+  "toolchain": "leanprover/lean4:4.34.0\n",
+  "files": {
+    "lean-toolchain": "leanprover/lean4:4.34.0\n",
+    "project/index.ts": "export function double(n: number): number {\n  return n * 2\n}\n",
+    "project/tsconfig.json": "{\"compilerOptions\":{\"target\":\"esnext\",\"strict\":true,\"module\":\"esnext\",\"moduleResolution\":\"bundler\",\"noEmit\":true},\"include\":[\"./**/*.ts\"]}\n",
+    "proofs/ProjProofs.lean": "import TsLeanProject.Index\n\nnamespace ProjProofs\nopen TsLean TsLeanProject.Index\n\ntheorem double_two_wrong : double (ε := Empty) (JsNum.int 2) = pure (JsNum.int 5) := by\n  rfl\n\nend ProjProofs\n"
+  },
+  "calls": [
+    {
+      "op": "build",
+      "workspace": "workspace",
+      "targets": [
+        "TsLeanProject",
+        "ProjProofs"
+      ],
+      "result": {
+        "exit": 1,
+        "diagnostics": [
+          {
+            "file": "../proofs/ProjProofs.lean",
+            "line": 7,
+            "column": 2,
+            "severity": "error",
+            "message": "Tactic `rfl` failed: The left-hand side\n  double (JsNum.int 2)\nis not definitionally equal to the right-hand side\n  pure (JsNum.int 5)\n\n⊢ double (JsNum.int 2) = pure (JsNum.int 5)"
+          }
+        ],
+        "lines": [
+          "Some required targets logged failures:",
+          "- ProjProofs",
+          "info: tsl-verify-tsleanproject: no previous manifest, creating one from scratch",
+          "info: toolchain not updated; already up-to-date",
+          "error: build failed"
+        ]
+      }
+    }
+  ]
+}

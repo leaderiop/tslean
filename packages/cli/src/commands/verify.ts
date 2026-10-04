@@ -1,14 +1,22 @@
 import { createHash } from "node:crypto"
-import { lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import type { ModuleSourceMap, SourceMapEntry } from "@ts-lean/translate"
 import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, idModule, toCanonicalJson } from "@ts-lean/tsir"
 import { leanRootProblem } from "@ts-lean/translate"
-import { ProjectRefused, compareTree, extractTypeValid, formatDiagnostic, leanCorpusTranslation, readTsirGoldens, staleTsirFiles, tsirGoldenFiles, writeLeanTree } from "../corpus.ts"
 import type { GoldenManifest } from "../corpus.ts"
-import { ALLOWED_AXIOMS, LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, auditLibrary, checkToolchainVersion, formatAuditFinding, introspect, processToolchain, readLakefile, resolveLake, toolchainHint } from "../lean/index.ts"
-import type { Introspection, IntrospectedTheorem, LeanRun, LeanToolchain } from "../lean/index.ts"
+import { ALLOWED_AXIOMS, LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersion, processToolchain, readLakefile, resolveLake, toolchainHint } from "../lean/index.ts"
+import type { Introspection, IntrospectedTheorem, LeanToolchain } from "../lean/index.ts"
+import { CORPUS, PROJECT_LEAN_ROOT, projectLayout } from "../pipeline/layout.ts"
+import type { ProjectLayout } from "../pipeline/layout.ts"
+import { byString, entryOf, indexMaps, toPosix, tsPath } from "../pipeline/locate.ts"
+import type { SourceIndex } from "../pipeline/locate.ts"
+import type { Location, ReportFailure, StepName, StepStatus } from "../pipeline/steps.ts"
+import { corpusTarget, projectTarget } from "../pipeline/target.ts"
+import type { VerifyTarget } from "../pipeline/target.ts"
+import { runVerifyPipeline } from "../pipeline/verify.ts"
+import type { VerifyEvidence } from "../pipeline/verify.ts"
 
 /** `ts-lean verify` (T-P2-10): extract → translate → `lake build` → the
  * axiom audit → theorem status, written as a `tsl-report/0` document
@@ -37,40 +45,6 @@ export const REPORT_FORMAT = "tsl-report/0"
 const ALLOWED: ReadonlySet<string> = new Set(ALLOWED_AXIOMS)
 /** The opaque externals of a generated library (`<Root>.External.`). */
 const externalPrefix = (root: string): string => `${root}.External.`
-
-/** The repository corpus: the only project with committed TSIR goldens, a
- * Lean corpus and proofs. Paths are relative to `--root`. */
-const CORPUS = {
-  sourceRoot: "fixtures",
-  tsconfig: "fixtures/tsconfig.json",
-  prefix: "apps/",
-  source: "fixtures/tsconfig.json",
-  scope: "fixtures/apps",
-  goldens: "fixtures/golden/tsir",
-  leanRoot: "lean",
-  provenance: "fixtures/README.md",
-} as const
-
-/** A verified project as the report names it: its tsconfig, the directory
- * TypeScript file names are relative to (`sourceRoot`: the report prefixes
- * them with it), the scope, the root namespace of its generated Lean, and the
- * provenance table whose fixture deviations enter the register (the corpus
- * only). */
-export interface ProjectLayout {
-  readonly tsconfig: string
-  readonly sourceRoot: string
-  readonly scope: string
-  readonly leanRoot: string
-  readonly provenance: string | null
-}
-
-const CORPUS_LAYOUT: ProjectLayout = { tsconfig: CORPUS.tsconfig, sourceRoot: CORPUS.sourceRoot, scope: CORPUS.scope, leanRoot: "TsLeanCorpus", provenance: CORPUS.provenance }
-
-/** A TypeScript file name (relative to the project) as the report names it. */
-const tsPath = (sourceRoot: string, file: string): string => (sourceRoot === "." || sourceRoot === "" ? file : `${sourceRoot}/${file}`)
-
-/** The root namespace a generated project takes when none is given. */
-export const PROJECT_LEAN_ROOT = "TsLeanProject"
 
 export interface VerifyArgs {
   root: string
@@ -172,17 +146,9 @@ Exit codes:
 
 /* ---------------- report shape (EL-COMP-013) ---------------- */
 
-type StepName = "extract" | "translate" | "build" | "audit" | "theorems"
-type StepStatus = "pass" | "fail" | "skipped"
-
-interface Location { readonly file: string; readonly line: number; readonly column: number }
-
-export interface ReportFailure {
-  readonly message: string
-  readonly lean: Location | null
-  readonly theorem: string | null
-  readonly ts: readonly { readonly decl: string; readonly file: string; readonly line: number; readonly column: number }[]
-}
+export type { ReportFailure }
+export { PROJECT_LEAN_ROOT }
+export type { ProjectLayout }
 
 export interface ReportStep {
   readonly step: StepName
@@ -199,136 +165,6 @@ interface RegisterEntry {
   modules: string[]
   decls: string[]
   source: Location | null
-}
-
-/* ---------------- path helpers ---------------- */
-
-const toPosix = (p: string): string => p.split("\\").join("/")
-
-/** `to` relative to `from` (both absolute), `/`-separated; `""` when equal. */
-function relative(from: string, to: string): string {
-  const a = toPosix(from).split("/").filter((x) => x !== "")
-  const b = toPosix(to).split("/").filter((x) => x !== "")
-  let i = 0
-  while (i < a.length && i < b.length && a[i] === b[i]) i += 1
-  return [...a.slice(i).map(() => ".."), ...b.slice(i)].join("/")
-}
-
-const fileExists = (path: string): boolean => {
-  try {
-    readFileSync(path, "utf8")
-    return true
-  } catch {
-    return false
-  }
-}
-
-/* ---------------- source mapping of failures ---------------- */
-
-interface SourceIndex {
-  /** Lean module name → its source map. */
-  readonly byModule: ReadonlyMap<string, ModuleSourceMap>
-  /** Lean declaration name → source-map entry. */
-  readonly byLean: ReadonlyMap<string, SourceMapEntry>
-  /** TSIR id → source-map entry. */
-  readonly byId: ReadonlyMap<string, SourceMapEntry>
-}
-
-function indexMaps(maps: readonly ModuleSourceMap[], leanModules: ReadonlyMap<string, string>): SourceIndex {
-  const byModule = new Map<string, ModuleSourceMap>()
-  const byLean = new Map<string, SourceMapEntry>()
-  const byId = new Map<string, SourceMapEntry>()
-  for (const m of maps) {
-    byModule.set(leanModules.get(m.module)!, m)
-    for (const e of m.entries) {
-      byLean.set(e.lean, e)
-      byId.set(e.tsirId, e)
-    }
-  }
-  return { byModule, byLean, byId }
-}
-
-/** The source-map entry of a Lean constant, or of the declaration it belongs
- * to (`Record_X.mk` → `Record_X`). */
-function entryOf(index: SourceIndex, lean: string): SourceMapEntry | undefined {
-  let name = lean
-  for (;;) {
-    const hit = index.byLean.get(name)
-    if (hit !== undefined) return hit
-    const dot = name.lastIndexOf(".")
-    if (dot <= 0) return undefined
-    name = name.slice(0, dot)
-  }
-}
-
-const DECL_START = /^(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|noncomputable|nonrec|partial|unsafe)\s+)*(theorem|lemma|def|abbrev|instance|example|structure|inductive|class|opaque|axiom)\b\s*([^\s:({[]*)/
-
-/** The TS declarations a failure at `file:line` is about. In a corpus Lean
- * module: the declaration whose Lean text contains the line (source map). In
- * a proof file: the corpus declarations named in the enclosing Lean
- * declaration's text, resolved in the corpus modules the file imports. */
-function locateLean(
-  index: SourceIndex,
-  lakeRoot: string,
-  loc: Location,
-  layout: ProjectLayout,
-): { readonly theorem: string | null; readonly ts: ReportFailure["ts"] } {
-  const root = layout.leanRoot
-  const asTs = (e: SourceMapEntry): ReportFailure["ts"][number] | null =>
-    e.ts === null ? null : { decl: e.tsirId, file: tsPath(layout.sourceRoot, e.ts.file), line: e.ts.line, column: e.ts.column }
-  const corpusMatch = new RegExp(`(?:^|/)${root}/(.+)\\.lean$`).exec(loc.file)
-  if (corpusMatch !== null) {
-    const map = index.byModule.get(`${root}.${corpusMatch[1]!.split("/").join(".")}`)
-    const entry = map?.entries.filter((e) => e.leanLine <= loc.line).sort((a, b) => b.leanLine - a.leanLine)[0]
-    const ts = entry === undefined ? null : asTs(entry)
-    return { theorem: null, ts: ts === null ? [] : [ts] }
-  }
-  let text: string
-  try {
-    text = readFileSync(join(lakeRoot, loc.file), "utf8")
-  } catch {
-    return { theorem: null, ts: [] }
-  }
-  const lines = text.split("\n")
-  let start = Math.min(loc.line, lines.length) - 1
-  while (start > 0 && !DECL_START.test(lines[start]!)) start -= 1
-  let end = Math.max(start + 1, loc.line)
-  while (end < lines.length && !DECL_START.test(lines[end]!)) end += 1
-  const head = DECL_START.exec(lines[start] ?? "")
-  const theorem = head?.[2] !== undefined && head[2] !== "" ? head[2] : null
-  const imported = [...text.matchAll(new RegExp(`^import\\s+(${root}\\.\\S+)`, "gm"))].map((m) => m[1]!).filter((m) => index.byModule.has(m))
-  const shortNames = new Map<string, SourceMapEntry>()
-  for (const mod of imported) {
-    for (const e of index.byModule.get(mod)!.entries) {
-      shortNames.set(e.lean.slice(mod.length + 1), e)
-      shortNames.set(e.lean, e)
-    }
-  }
-  const found = new Map<string, ReportFailure["ts"][number]>()
-  const body = lines.slice(start, end).join("\n").replace(/--.*$/gm, "")
-  for (const token of body.match(/[A-Za-z_][A-Za-z0-9_'.]*/g) ?? []) {
-    const e = shortNames.get(token)
-    if (e === undefined || e.kind === "type") continue
-    const ts = asTs(e)
-    if (ts !== null) found.set(e.tsirId, ts)
-  }
-  return { theorem, ts: [...found.values()].sort((a, b) => (a.decl < b.decl ? -1 : a.decl > b.decl ? 1 : 0)) }
-}
-
-/** A failed `lake build`'s error diagnostics → located failures. Each message
- * is the first line of the diagnostic's (a continuation is not reported). */
-function lakeFailures(run: LeanRun, lakeRoot: string, index: SourceIndex, layout: ProjectLayout): ReportFailure[] {
-  const out: ReportFailure[] = []
-  for (const d of run.diagnostics) {
-    if (d.severity !== "error") continue
-    const lean = { file: d.file, line: d.line, column: d.column }
-    const { theorem, ts } = locateLean(index, lakeRoot, lean, layout)
-    out.push({ message: (d.message.split("\n")[0] ?? "").trim(), lean, theorem, ts })
-  }
-  if (out.length === 0) {
-    out.push({ message: run.lines.slice(-5).join(" | "), lean: null, theorem: null, ts: [] })
-  }
-  return out
 }
 
 /* ---------------- the report ---------------- */
@@ -355,8 +191,6 @@ function moduleOf(id: string): string {
 
 const spanContains = (outer: SourceSpan, inner: SourceSpan): boolean =>
   outer.file === inner.file && outer.start <= inner.start && inner.end <= outer.end
-
-const byString = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
 /** Fixture deviations (e.g. H-11 option A): provenance rows of
  * `fixtures/README.md` that say the fixture **Deviates from** its origin. */
@@ -392,7 +226,7 @@ export interface BuildContext {
 }
 
 export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]): unknown {
-  const layout = ctx.layout ?? CORPUS_LAYOUT
+  const layout = ctx.layout ?? CORPUS.layout
   const EXTERNAL_PREFIX = externalPrefix(layout.leanRoot)
   const index = indexMaps(ctx.maps, ctx.leanModules)
   const buildPassed = steps.find((s) => s.step === "build")?.status === "pass" && ctx.intro !== null
@@ -747,14 +581,6 @@ export function validateReport(report: unknown): string[] {
   return problems
 }
 
-/* ---------------- the command ---------------- */
-
-function step(stepName: StepName, status: StepStatus, detail: string, failures: readonly ReportFailure[] = []): ReportStep {
-  return { step: stepName, status, detail, failures }
-}
-
-const skipped = (name: StepName, why: string): ReportStep => step(name, "skipped", `skipped: ${why}`)
-
 function textSummary(report: Record<string, unknown>, gate: boolean): string {
   const lines: string[] = []
   const steps = report.steps as readonly ReportStep[]
@@ -815,114 +641,20 @@ export function reportDigest(text: string): unknown {
   }
 }
 
-/* ---------------- build, audit, theorems ---------------- */
-
-interface LeanCheck {
-  /** `lake build` invocations: in which workspace, which libraries. */
-  readonly builds: readonly { readonly cwd: string; readonly targets: readonly string[] }[]
-  /** The Lean audits (`auditLibrary`): in which workspace, which library. */
-  readonly audits: readonly { readonly cwd: string; readonly lib: string }[]
-  /** The workspace the introspection metaprogram runs in. */
-  readonly lakeRoot: string
-  readonly proofs: string | null
-  readonly layout: ProjectLayout
-  readonly index: SourceIndex
-  readonly maps: readonly ModuleSourceMap[]
-  /** The Lean toolchain (version-checked once per run). */
-  readonly tc: LeanToolchain
+/** The evidence of one pipeline run as the report assembler reads it. */
+export function evidenceContext(root: string, target: Pick<VerifyTarget, "layout" | "workspace" | "proofs">, evidence: VerifyEvidence): BuildContext {
+  const intro = evidence.introspection !== null && !("failure" in evidence.introspection) ? evidence.introspection : null
+  return { root, lakeRoot: target.workspace, proofs: target.proofs, layout: target.layout, manifest: evidence.manifest, modules: evidence.modules, maps: evidence.maps, leanModules: evidence.leanModules, intro }
 }
 
-/** Steps 3–5 (build, audit, theorems) on a translated project, and the
- * introspection of the built environment (`null` when the build failed or
- * the introspection did). */
-function checkLean(c: LeanCheck): { readonly steps: readonly ReportStep[]; readonly intro: Introspection | null } {
-  const steps: ReportStep[] = []
-  const { index, layout } = c
-  const located = (e: SourceMapEntry): ReportFailure["ts"][number] => ({ decl: e.tsirId, file: tsPath(layout.sourceRoot, e.ts!.file), line: e.ts!.line, column: e.ts!.column })
-
-  // 3. build.
-  const buildFailures: ReportFailure[] = []
-  for (const b of c.builds) {
-    const r = c.tc.build(b.cwd, b.targets)
-    if (r.exit !== 0) buildFailures.push(...lakeFailures(r, b.cwd, index, layout))
-  }
-  const buildPassed = buildFailures.length === 0
-  steps.push(step("build", buildPassed ? "pass" : "fail", `lake build ${c.builds.flatMap((b) => b.targets).join(" ")}: ${buildPassed ? "ok" : `${buildFailures.length} error(s)`}`, buildFailures))
-
-  // Theorem introspection (needs the build): computed before the audit so
-  // the audit's failures can be located through the theorems.
-  let intro: Introspection | null = null
-  let introFailure: string | null = null
-  if (buildPassed) {
-    const r = introspect(c.tc, c.lakeRoot, { proofs: c.proofs, corpusNames: c.maps.flatMap((m) => m.entries.map((e) => e.lean)).sort(byString), root: layout.leanRoot })
-    if ("failure" in r) introFailure = r.failure
-    else intro = r
-  }
-
-  // 4. audit: no forbidden token, no disallowed axiom (the Lean audit).
-  if (!buildPassed) steps.push(skipped("audit", "the build did not pass"))
-  else {
-    const failures: ReportFailure[] = []
-    for (const a of c.audits) {
-      let audit: ReturnType<typeof auditLibrary>
-      try {
-        audit = auditLibrary(c.tc, a.cwd, a.lib)
-      } catch (error) {
-        if (!(error instanceof LeanToolchainError)) throw error
-        failures.push({ message: error.message, lean: null, theorem: null, ts: [] })
-        continue
-      }
-      for (const f of audit.findings) {
-        if (f.kind === "source-token" || f.kind === "source-attribute" || f.kind === "source-option" || f.kind === "unscannable") {
-          const lean = { file: toPosix(f.file), line: f.line, column: 1 }
-          const at = locateLean(index, a.cwd, lean, layout)
-          failures.push({ message: f.detail, lean, theorem: at.theorem, ts: at.ts })
-        } else if (f.kind === "uses-axiom") {
-          const t = intro?.theorems.find((x) => x.name === f.decl)
-          const ts = (t?.about ?? []).map((l) => entryOf(index, l)).filter((e): e is SourceMapEntry => e !== undefined && e.ts !== null).map(located)
-          failures.push({ message: formatAuditFinding(f), lean: null, theorem: f.decl, ts: [...new Map(ts.map((x) => [x.decl, x])).values()] })
-        } else failures.push({ message: formatAuditFinding(f), lean: null, theorem: null, ts: [] })
-      }
-    }
-    steps.push(step("audit", failures.length === 0 ? "pass" : "fail", `check-lean-axioms ${c.audits.map((a) => a.lib).join(" ")}: ${failures.length === 0 ? "clean" : `${failures.length} finding(s)`}`, failures))
-  }
-
-  // 5. theorems.
-  if (!buildPassed) steps.push(skipped("theorems", "the build did not pass, so no theorem can be read from the environment"))
-  else if (intro === null) steps.push(step("theorems", "fail", `introspection failed: ${introFailure ?? "no output"}`))
-  else {
-    const kernelOk = intro.kernel.ok
-    const unproven = intro.theorems.filter((t) => !kernelOk || !t.axioms.every((a) => ALLOWED.has(a)))
-    const kernelFailure = intro.kernel.ok ? [] : [{ message: `kernel replay failed, so no theorem is PROVEN: ${intro.kernel.error ?? "no result"}`, lean: null, theorem: null, ts: [] }]
-    const failures = intro.theorems.filter((t) => !t.axioms.every((a) => ALLOWED.has(a))).map((t) => {
-      const ts = t.about.map((l) => entryOf(index, l)).filter((e): e is SourceMapEntry => e !== undefined && e.ts !== null).map(located)
-      return { message: `UNPROVEN: depends on ${t.axioms.filter((a) => !ALLOWED.has(a)).join(", ")}`, lean: null, theorem: t.name, ts: [...new Map(ts.map((x) => [x.decl, x])).values()] }
-    })
-    const missing = intro.decls.filter((d) => !d.present).map((d) => ({ message: `translated declaration ${d.lean} is not in the built environment`, lean: null, theorem: null, ts: [] }))
-    const all = [...kernelFailure, ...failures, ...missing]
-    const kernel = intro.kernel.ok ? `kernel replay of ${intro.kernel.checked} declarations ok` : "kernel replay FAILED"
-    const listed = c.proofs === null
-      ? `no proof library: 0 theorems, nothing is claimed; ${intro.decls.filter((d) => d.present).length} of ${intro.decls.length} translated declarations in the built environment`
-      : `${intro.theorems.length} theorems in ${c.proofs}, ${intro.theorems.length - unproven.length} PROVEN, ${unproven.length} UNPROVEN`
-    steps.push(step("theorems", all.length === 0 ? "pass" : "fail", `${listed}; ${kernel}`, all))
-  }
-  return { steps, intro }
+/** The `tsl-report/0` document of one pipeline run: evidence in, report out. */
+export function reportOf(root: string, target: Pick<VerifyTarget, "layout" | "workspace" | "proofs">, evidence: VerifyEvidence): Record<string, unknown> {
+  const steps: ReportStep[] = evidence.steps.map((s) => ({ step: s.step, status: s.status, detail: s.detail, failures: s.failures }))
+  return assembleReport(evidenceContext(root, target, evidence), steps) as Record<string, unknown>
 }
 
-/** No absolute path in the report: a tool's message naming a file under one
- * of `dirs` is made relative to it. Deeper directories first, so a workspace
- * inside the repository is stripped as the workspace. */
-function relativeTo(dirs: readonly string[]): (text: string) => string {
-  const ordered = [...new Set(dirs)].sort((a, b) => b.length - a.length)
-  return (text) => ordered.reduce((t, dir) => t.split(`${dir}/`).join(""), text)
-}
-
-function finish(args: VerifyArgs, steps: readonly ReportStep[], ctx: BuildContext, dirs: readonly string[]): { readonly code: number; readonly report: Record<string, unknown> | null } {
-  const relative = relativeTo(dirs)
-  const ordered = (["extract", "translate", "build", "audit", "theorems"] as const)
-    .map((n) => steps.find((s) => s.step === n)!)
-    .map((s) => ({ ...s, detail: relative(s.detail), failures: s.failures.map((f) => ({ ...f, message: relative(f.message) })) }))
-  const report = assembleReport(ctx, ordered) as Record<string, unknown>
+function finish(args: VerifyArgs, root: string, target: VerifyTarget, evidence: VerifyEvidence): { readonly code: number; readonly report: Record<string, unknown> | null } {
+  const report = reportOf(root, target, evidence)
   const problems = validateReport(report)
   if (problems.length > 0) {
     // An internal inconsistency: the report is not written, and verify fails.
@@ -936,14 +668,14 @@ function finish(args: VerifyArgs, steps: readonly ReportStep[], ctx: BuildContex
   return { code: report.verdict === "pass" ? 0 : 1, report }
 }
 
-const EMPTY_MANIFEST: GoldenManifest = { goldenVersion: "", schemaVersion: "", source: "", scope: "", modules: [], refused: [], typeSpans: [], errorDiagnostics: [], realmReliances: [] }
+/** What `runVerify` takes from outside: the Lean toolchain of the run (version-checked against the root), or an
+ * exception for a missing or mismatched one. Default: the process toolchain. */
+export interface VerifyDeps {
+  readonly toolchain?: (root: string) => LeanToolchain
+}
 
-/** The failures of a refused project: each located diagnostic, at its
- * TypeScript location (relative to the report's source root). */
-const refusalFailures = (error: ProjectRefused, sourceRoot: string): ReportFailure[] =>
-  error.diagnostics.map((d) => ({ message: formatDiagnostic(d, sourceRoot), lean: null, theorem: null, ts: [] }))
-
-export async function runVerify(argv: readonly string[]): Promise<number> {
+/** `ts-lean verify`: arguments → a {@link VerifyTarget} → `runVerifyPipeline` → the report. */
+export async function runVerify(argv: readonly string[], deps: VerifyDeps = {}): Promise<number> {
   const args = parseVerifyArgs(argv)
   if (typeof args === "string") {
     console.error(`error: ${args}`)
@@ -965,22 +697,35 @@ export async function runVerify(argv: readonly string[]): Promise<number> {
     for (const [given, flag] of [[args.workspace, "--workspace"], [args.namespace, "--namespace"], [args.proofDir, "--proof-dir"]] as const) {
       if (given !== undefined) return usage(`${flag} applies to --project only (the corpus has its committed workspace)`)
     }
-    const tc = toolchain(root)
-    if (typeof tc === "number") return tc
-    return verifyCorpus(args, root, tc)
+  } else {
+    if (args.lakeRoot !== undefined) return usage("--lake-root applies to the corpus only (a project's workspace is generated: give its proof library with --proofs and --proof-dir)")
+    if (args.proofsGiven !== (args.proofDir !== undefined)) return usage("a project's proof library needs both --proofs <LeanLib> and --proof-dir <dir>")
   }
-  if (args.lakeRoot !== undefined) return usage("--lake-root applies to the corpus only (a project's workspace is generated: give its proof library with --proofs and --proof-dir)")
-  if (args.proofsGiven !== (args.proofDir !== undefined)) return usage("a project's proof library needs both --proofs <LeanLib> and --proof-dir <dir>")
-  const tc = toolchain(root)
+  const tc = toolchain(root, deps)
   if (typeof tc === "number") return tc
-  return verifyProject(args, root, resolve(args.project!), tc)
+  let target: VerifyTarget
+  if (corpus) target = corpusTarget(root, { lakeRoot: resolve(args.lakeRoot ?? args.root), proofs: args.proofs })
+  else {
+    const made = projectTarget(root, resolve(args.project!), {
+      workspace: resolve(args.workspace ?? join(dirname(resolve(args.report)), "workspace")),
+      namespace: args.namespace ?? PROJECT_LEAN_ROOT,
+      proofs: args.proofsGiven && args.proofDir !== undefined ? { lib: args.proofs, dir: args.proofDir } : null,
+    })
+    if ("problem" in made) return usage(made.problem)
+    target = made
+  }
+  const evidence = await runVerifyPipeline(target, { toolchain: tc })
+  const { code, report } = finish(args, root, target, evidence)
+  if (report === null) return 1
+  return evidence.refused ? 2 : code
 }
 
 /** The Lean toolchain of this run, version-checked once against `root`'s
  * `lean-toolchain`; or exit code 2 (the hint printed, no report written)
  * when it is missing, is not the pinned version, or cannot run. */
-function toolchain(root: string): LeanToolchain | number {
+function toolchain(root: string, deps: VerifyDeps): LeanToolchain | number {
   try {
+    if (deps.toolchain !== undefined) return deps.toolchain(root)
     const tc = processToolchain(resolveLake())
     checkToolchainVersion(tc, root)
     return tc
@@ -990,239 +735,6 @@ function toolchain(root: string): LeanToolchain | number {
     else throw error
     return 2
   }
-}
-
-/** The Lean libraries (and packages) the repository's lakefile declares. */
-function repositoryPackage(root: string): { readonly name: string; readonly libraries: readonly string[] } | string {
-  let lakefile: ReturnType<typeof readLakefile>
-  try {
-    lakefile = readLakefile(root)
-  } catch {
-    return `--root ${root} has no lakefile.toml (it must be this repository, which provides TsLean)`
-  }
-  const libraries = lakefile.libraries.map((l) => l.name)
-  if (lakefile.name === null || !libraries.includes("TsLean")) return `--root ${root}: its lakefile.toml does not declare the TsLean library`
-  return { name: lakefile.name, libraries }
-}
-
-/** The first line of the lakefile `verify --project` generates. */
-const WORKSPACE_LAKEFILE_HEADER = "# Generated by `ts-lean verify --project` (T-P2-43); do not edit."
-
-/** Why `verify --project` must not use `workspace`, or `null`. The workspace
- * is new or one it generated (its `lakefile.toml` starts with
- * {@link WORKSPACE_LAKEFILE_HEADER}): another `lakefile.toml` or
- * `lean-toolchain` there is never overwritten, and a `lakefile.lean` (which
- * Lake would prefer, and run as code) is never built (T-P2-43 review). */
-function workspaceProblem(workspace: string, root: string): string | null {
-  const at = (name: string): { readonly kind: "none" | "file" | "other"; readonly text: string } => {
-    try {
-      return lstatSync(join(workspace, name)).isFile() ? { kind: "file", text: readFileSync(join(workspace, name), "utf8") } : { kind: "other", text: "" }
-    } catch {
-      return { kind: "none", text: "" }
-    }
-  }
-  const mine = `--workspace ${workspace} is not a workspace ts-lean verify generated`
-  if (at("lakefile.lean").kind !== "none") return `${mine}: it has a lakefile.lean, which Lake would run instead of the generated lakefile.toml; choose another directory`
-  const lakefile = at("lakefile.toml")
-  if (lakefile.kind === "other" || (lakefile.kind === "file" && !lakefile.text.startsWith(`${WORKSPACE_LAKEFILE_HEADER}\n`))) return `${mine}: its lakefile.toml would be overwritten; choose another directory`
-  const toolchain = at("lean-toolchain")
-  if (toolchain.kind === "other" || (toolchain.kind === "file" && lakefile.kind === "none" && toolchain.text !== readFileSync(join(root, "lean-toolchain"), "utf8"))) return `${mine}: its lean-toolchain would be overwritten; choose another directory`
-  return null
-}
-
-/** `verify --project` (T-P2-43): every step on a project other than the
- * corpus, in a generated Lake workspace. */
-async function verifyProject(args: VerifyArgs, root: string, tsconfig: string, tc: LeanToolchain): Promise<number> {
-  const usage = (message: string): number => {
-    console.error(`error: ${message}`)
-    console.error(VERIFY_HELP)
-    return 2
-  }
-  const repo = repositoryPackage(root)
-  if (typeof repo === "string") return usage(repo)
-  const leanRoot = args.namespace ?? PROJECT_LEAN_ROOT
-  // The workspace requires the repository: a root or proof library named like
-  // one of its libraries would be two libraries of one name.
-  // Compared without case: `<Lib>.lean` and `<lib>.lean` are one file on a
-  // case-insensitive file system.
-  const sameName = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
-  const taken = (lib: string): boolean => repo.libraries.some((l) => sameName(l, lib) || sameName(l.split(".")[0]!, lib))
-  if (taken(leanRoot)) return usage(`--namespace ${leanRoot} is a library of ${root}, which the generated workspace requires: choose another root namespace`)
-  const proofs = args.proofsGiven ? args.proofs : null
-  if (proofs !== null && (taken(proofs) || sameName(proofs, leanRoot))) return usage(`--proofs ${proofs} is ${sameName(proofs, leanRoot) ? "the root namespace" : `a library of ${root}`}: name the proof library differently`)
-  const proofDir = args.proofDir === undefined ? null : resolve(args.proofDir)
-  if (proofDir !== null && proofs !== null && !fileExists(join(proofDir, `${proofs}.lean`))) return usage(`--proof-dir ${args.proofDir} has no ${proofs}.lean`)
-  const projectDir = dirname(tsconfig)
-  const tsconfigRel = relative(projectDir, tsconfig)
-  const workspace = resolve(args.workspace ?? join(dirname(resolve(args.report)), "workspace"))
-  if (workspace === projectDir || projectDir.startsWith(`${workspace}/`)) return usage(`--workspace ${workspace} would contain the project; choose a directory of its own`)
-  const foreignWorkspace = workspaceProblem(workspace, root)
-  if (foreignWorkspace !== null) return usage(foreignWorkspace)
-  const layout: ProjectLayout = { tsconfig: tsconfigRel, sourceRoot: ".", scope: ".", leanRoot, provenance: null }
-  const dirs = [workspace, projectDir, root]
-  const tsirDir = join(workspace, "tsir")
-  const steps: ReportStep[] = []
-  let manifest = EMPTY_MANIFEST
-  let modules: readonly TsirModule[] = []
-  let maps: ModuleSourceMap[] = []
-  let leanModules: ReadonlyMap<string, string> = new Map()
-
-  // 1. extract: the project type-checks and extracts; its TSIR and manifest
-  // go to <workspace>/tsir (what `ts-lean extract --out` writes).
-  let refused = false
-  try {
-    const result = await extractTypeValid(tsconfigRel, projectDir)
-    const golden = tsirGoldenFiles(result, { prefix: "", source: tsconfigRel, scope: "." })
-    const stale = staleTsirFiles(tsirDir, new Set(Object.keys(golden.files)))
-    mkdirSync(tsirDir, { recursive: true })
-    for (const f of stale) rmSync(join(tsirDir, f))
-    for (const [f, text] of Object.entries(golden.files)) writeFileSync(join(tsirDir, f), text, "utf8")
-    const refusedDecls = result.outcomes.filter((o) => o.status === "refused").length
-    steps.push(step("extract", "pass", `${tsconfigRel}: ${golden.manifest.modules.length} modules, ${result.outcomes.length} declaration outcomes (${refusedDecls} refused); TSIR and manifest written to tsir/ in the workspace`))
-  } catch (error) {
-    refused = true
-    if (error instanceof ProjectRefused) steps.push(step("extract", "fail", `${error.what}: ${error.diagnostics.length} error diagnostic(s)`, refusalFailures(error, layout.sourceRoot)))
-    else steps.push(step("extract", "fail", `project refused: ${error instanceof Error ? error.message : String(error)}`))
-  }
-
-  // 2. translate: that TSIR, read back through the strict decoder (as
-  // `ts-lean translate --tsir` reads it), to <workspace>/<Root>.lean + <Root>/**.
-  let translated = false
-  if (refused) steps.push(skipped("translate", "the project was refused, so it has no TSIR"))
-  else {
-    try {
-      const golden = readTsirGoldens(tsirDir)
-      const { files, translation } = leanCorpusTranslation(golden.manifest, golden.modules, { prefix: "", root: leanRoot })
-      leanModules = new Map([...translation.modules].map(([path, m]) => [path, m.lean]))
-      maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
-      const removed = writeLeanTree(workspace, files, leanRoot).removed
-      manifest = golden.manifest
-      modules = golden.modules
-      translated = true
-      const count = maps.reduce((n, m) => n + m.entries.length, 0)
-      const refusedT = maps.reduce((n, m) => n + m.refused.filter((r) => r.reporter === "translator").length, 0)
-      steps.push(step("translate", "pass", `${golden.modules.length} modules (TSIR ${golden.manifest.schemaVersion}, strict decoder), ${count} declarations translated, ${refusedT} refused by the translator; ${Object.keys(files).length} files written under ${leanRoot}${removed.length === 0 ? "" : `, ${removed.length} no longer generated removed`}`))
-    } catch (error) {
-      if (error instanceof ProjectRefused) steps.push(step("translate", "fail", `${error.what}: ${error.diagnostics.length} module(s)`, refusalFailures(error, layout.sourceRoot)))
-      else steps.push(step("translate", "fail", `TSIR refused: ${error instanceof Error ? error.message : String(error)}`))
-    }
-  }
-  const index = indexMaps(maps, leanModules)
-
-  // 3–5. build, audit, theorems in the generated workspace.
-  let intro: Introspection | null = null
-  if (!translated) {
-    const why = refused ? "the project was refused" : "the translation did not complete"
-    steps.push(skipped("build", why), skipped("audit", why), skipped("theorems", why))
-  } else {
-    const libs = proofs === null ? [leanRoot] : [leanRoot, proofs]
-    writeFileSync(join(workspace, "lean-toolchain"), readFileSync(join(root, "lean-toolchain"), "utf8"))
-    writeFileSync(join(workspace, "lakefile.toml"), [
-      WORKSPACE_LAKEFILE_HEADER,
-      `name = "tsl-verify-${leanRoot.toLowerCase()}"`,
-      "",
-      "[[require]]",
-      `name = ${JSON.stringify(repo.name)}`,
-      `path = ${JSON.stringify(root)}`,
-      "",
-      "[[lean_lib]]",
-      `name = ${JSON.stringify(leanRoot)}`,
-      `srcDir = "."`,
-      ...(proofs === null || proofDir === null ? [] : ["", "[[lean_lib]]", `name = ${JSON.stringify(proofs)}`, `srcDir = ${JSON.stringify(toPosix(relative(workspace, proofDir)) || ".")}`]),
-      "",
-    ].join("\n"))
-    const checked = checkLean({
-      builds: [{ cwd: workspace, targets: libs }],
-      audits: libs.map((lib) => ({ cwd: workspace, lib })),
-      lakeRoot: workspace,
-      proofs,
-      layout,
-      index,
-      maps,
-      tc,
-    })
-    steps.push(...checked.steps)
-    intro = checked.intro
-  }
-  const { code } = finish(args, steps, { root, lakeRoot: workspace, proofs, layout, manifest, modules, maps, leanModules, intro }, dirs)
-  return refused ? 2 : code
-}
-
-/** `verify` on the repository corpus (T-P2-10): the committed goldens, Lean
- * corpus and proofs must be what the source produces. */
-async function verifyCorpus(args: VerifyArgs, root: string, tc: LeanToolchain): Promise<number> {
-  const lakeRoot = resolve(args.lakeRoot ?? args.root)
-  const steps: ReportStep[] = []
-  // 1. extract: the TS source must extract to the committed goldens.
-  let extractFailed = false
-  try {
-    const fixturesRoot = resolve(root, CORPUS.sourceRoot)
-    const result = await extractTypeValid("tsconfig.json", fixturesRoot)
-    const fresh = tsirGoldenFiles(result, { prefix: CORPUS.prefix, source: CORPUS.source, scope: CORPUS.scope })
-    const diff = compareTree(resolve(root, CORPUS.goldens), fresh.files, [""])
-    const failures = [
-      ...diff.stale.map((f) => `stale TSIR golden ${CORPUS.goldens}/${f}: the TS source no longer extracts to it (regenerate: node --experimental-strip-types scripts/gen-tsir-goldens.mjs)`),
-      ...diff.missing.map((f) => `missing TSIR golden ${CORPUS.goldens}/${f}`),
-      ...diff.orphan.map((f) => `orphan TSIR golden ${CORPUS.goldens}/${f}: no module extracts to it`),
-    ].map((message) => ({ message, lean: null, theorem: null, ts: [] }))
-    const refused = result.outcomes.filter((o) => o.status === "refused").length
-    steps.push(step("extract", failures.length === 0 ? "pass" : "fail", `${CORPUS.tsconfig}: ${fresh.manifest.modules.length} modules in ${CORPUS.scope}, ${result.outcomes.length} declaration outcomes (${refused} refused); committed goldens ${failures.length === 0 ? "identical" : "STALE"}`, failures))
-  } catch (error) {
-    extractFailed = true
-    if (error instanceof ProjectRefused) steps.push(step("extract", "fail", `${error.what}: ${error.diagnostics.length} error diagnostic(s)`, refusalFailures(error, CORPUS.sourceRoot)))
-    else steps.push(step("extract", "fail", `project refused: ${error instanceof Error ? error.message : String(error)}`))
-  }
-
-  // 2. translate: the committed goldens, strictly decoded, must translate to
-  // the committed Lean corpus.
-  let golden: { manifest: GoldenManifest; modules: readonly TsirModule[] } | null = null
-  let maps: ModuleSourceMap[] = []
-  let leanModules: ReadonlyMap<string, string> = new Map()
-  try {
-    golden = readTsirGoldens(resolve(root, CORPUS.goldens))
-    const { files, translation } = leanCorpusTranslation(golden.manifest, golden.modules, { root: CORPUS_LAYOUT.leanRoot })
-    leanModules = new Map([...translation.modules].map(([path, m]) => [path, m.lean]))
-    maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
-    const diff = compareTree(resolve(root, CORPUS.leanRoot), files, ["TsLeanCorpus"])
-    const failures = [
-      ...diff.stale.map((f) => `stale Lean corpus file ${CORPUS.leanRoot}/${f}: the goldens no longer translate to it (regenerate: ts-lean translate)`),
-      ...diff.missing.map((f) => `missing Lean corpus file ${CORPUS.leanRoot}/${f}`),
-      ...diff.orphan.map((f) => `orphan Lean corpus file ${CORPUS.leanRoot}/${f}`),
-    ].map((message) => ({ message, lean: null, theorem: null, ts: [] }))
-    const translated = maps.reduce((n, m) => n + m.entries.length, 0)
-    const refusedT = maps.reduce((n, m) => n + m.refused.filter((r) => r.reporter === "translator").length, 0)
-    steps.push(step("translate", failures.length === 0 ? "pass" : "fail", `${golden.modules.length} modules (TSIR ${golden.manifest.schemaVersion}, strict decoder), ${translated} declarations translated, ${refusedT} refused by the translator; committed Lean corpus ${failures.length === 0 ? "identical" : "STALE"}`, failures))
-  } catch (error) {
-    steps.push(step("translate", "fail", `TSIR refused: ${error instanceof Error ? error.message : String(error)}`))
-  }
-  const index = indexMaps(maps, leanModules)
-
-  // 3–5. build, audit, theorems.
-  let intro: Introspection | null = null
-  if (golden === null) {
-    steps.push(skipped("build", "no decodable TSIR, so no declaration could be located"))
-    steps.push(skipped("audit", "the build did not pass"))
-    steps.push(skipped("theorems", "the build did not pass, so no theorem can be read from the environment"))
-  } else {
-    const checked = checkLean({
-      builds: lakeRoot === root
-        ? [{ cwd: root, targets: ["TsLeanCorpus", args.proofs] }]
-        : [{ cwd: root, targets: ["TsLeanCorpus"] }, { cwd: lakeRoot, targets: [args.proofs] }],
-      audits: [{ cwd: root, lib: "TsLeanCorpus" }, { cwd: lakeRoot, lib: args.proofs }],
-      lakeRoot,
-      proofs: args.proofs,
-      layout: CORPUS_LAYOUT,
-      index,
-      maps,
-      tc,
-    })
-    steps.push(...checked.steps)
-    intro = checked.intro
-  }
-  const { code, report } = finish(args, steps, { root, lakeRoot, proofs: args.proofs, layout: CORPUS_LAYOUT, manifest: golden?.manifest ?? EMPTY_MANIFEST, modules: golden?.modules ?? [], maps, leanModules, intro }, [lakeRoot, root])
-  if (report === null) return 1
-  if (extractFailed && golden === null) return 2
-  return code
 }
 
 /** Canonical CLI entry point (see main.ts dispatcher). */

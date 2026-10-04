@@ -30,10 +30,12 @@
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { leanCorpusFiles, readTsirGoldens } from "../packages/cli/src/corpus.ts"
+import { CORPUS } from "../packages/cli/src/pipeline/layout.ts"
 
-const CORPUS_ROOT = "TsLeanCorpus"
-const CORPUS_DIR = `lean/${CORPUS_ROOT}`
-const GOLDEN_DIR = "fixtures/golden/tsir"
+const CORPUS_ROOT = CORPUS.leanRoot
+const CORPUS_DIR = `${CORPUS.leanDir}/${CORPUS_ROOT}`
+const GOLDEN_DIR = CORPUS.goldens
+const ROOT_FILE = `${CORPUS_ROOT}.lean`
 
 /** Translate the golden modules (one Lean file per app module — lake maps a
  * module name to exactly one file). The goldens are read through the strict
@@ -51,9 +53,9 @@ export function buildCorpus({ reverse = false } = {}) {
   const generated = leanCorpusFiles(golden.manifest, golden.modules, { reverse, root: CORPUS_ROOT })
   const files = {}
   for (const [rel, content] of Object.entries(generated)) {
-    files[rel === "TsLeanCorpus.lean" ? rel : rel.slice("TsLeanCorpus/".length)] = content
+    files[rel === ROOT_FILE ? rel : rel.slice(`${CORPUS_ROOT}/`.length)] = content
   }
-  const modules = golden.modules.map((m) => m.path).filter((p) => p.startsWith("apps/")).sort()
+  const modules = golden.modules.map((m) => m.path).filter((p) => p.startsWith(CORPUS.scopePrefix)).sort()
   return { files, modules }
 }
 
@@ -62,7 +64,7 @@ async function main() {
   const { files } = buildCorpus()
   if (!check) {
     for (const [rel, content] of Object.entries(files)) {
-      const p = rel === "TsLeanCorpus.lean" ? resolve("lean", rel) : join(CORPUS_DIR, rel)
+      const p = rel === ROOT_FILE ? resolve(CORPUS.leanDir, rel) : join(CORPUS_DIR, rel)
       mkdirSync(p.slice(0, p.lastIndexOf("/")), { recursive: true })
       writeFileSync(p, content, "utf8")
     }
@@ -72,11 +74,11 @@ async function main() {
   const problems = []
   for (const [rel, content] of Object.entries(files)) {
     let committed
-    const committedPath = rel === "TsLeanCorpus.lean" ? resolve("lean", rel) : resolve(CORPUS_DIR, rel)
+    const committedPath = rel === ROOT_FILE ? resolve(CORPUS.leanDir, rel) : resolve(CORPUS_DIR, rel)
     try {
       committed = readFileSync(committedPath, "utf8")
     } catch {
-      problems.push(`missing corpus file: ${rel === "TsLeanCorpus.lean" ? "lean/TsLeanCorpus.lean" : `${CORPUS_DIR}/${rel}`}`)
+      problems.push(`missing corpus file: ${rel === ROOT_FILE ? `${CORPUS.leanDir}/${ROOT_FILE}` : `${CORPUS_DIR}/${rel}`}`)
       continue
     }
     if (committed !== content) {
@@ -90,7 +92,7 @@ async function main() {
     return entry.isDirectory() ? walk(child) : [child]
   })
   const committedNames = walk("")
-  if (existsRoot()) committedNames.push("TsLeanCorpus.lean")
+  if (existsRoot()) committedNames.push(ROOT_FILE)
   for (const rel of committedNames) {
     if (!Object.hasOwn(files, rel)) problems.push(`orphan corpus file: ${CORPUS_DIR}/${rel}`)
   }
@@ -105,7 +107,7 @@ async function main() {
 
 function existsRoot() {
   try {
-    readFileSync(resolve("lean/TsLeanCorpus.lean"), "utf8")
+    readFileSync(resolve(`${CORPUS.leanDir}/${ROOT_FILE}`), "utf8")
     return true
   } catch {
     return false

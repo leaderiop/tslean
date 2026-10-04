@@ -1,0 +1,681 @@
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { afterAll, describe, expect, it } from "vitest"
+import { reportOf, runVerify, validateReport } from "../src/commands/verify.ts"
+import type { ReportFailure, ReportStep } from "../src/commands/verify.ts"
+import { LeanToolchainMissing, UnrecordedLeanCall, decodeScenario, encodeScenario, materializeScenario, prepareWorkspace, recordedToolchain } from "../src/lean/index.ts"
+import type { LeanToolchain, WorkspaceSpec } from "../src/lean/index.ts"
+import { CORPUS, PROJECT_LEAN_ROOT, projectLayout } from "../src/pipeline/layout.ts"
+import { runSteps, skipped, step } from "../src/pipeline/steps.ts"
+import type { StepOutcome } from "../src/pipeline/steps.ts"
+import { corpusTarget, projectTarget } from "../src/pipeline/target.ts"
+import { runVerifyPipeline } from "../src/pipeline/verify.ts"
+import { DRIVERS } from "./fixtures/lean/drivers.ts"
+import type { VerifyPipelineResult } from "./fixtures/lean/drivers.ts"
+
+/* T-PIPE-04: the one verify pipeline, at its interface. No Lean is touched:
+ * the Lean steps replay recorded scenarios (T-PIPE-03) and everything else
+ * runs for real (the TypeScript checker, the translator, the file system).
+ * The corpus digest run and the real project runs are `verify.test.ts`. */
+
+const REPO = resolve(import.meta.dirname, "../../..")
+const SCENARIO_DIR = join(REPO, "packages/cli/test/fixtures/lean")
+
+const scratch: string[] = []
+afterAll(() => {
+  for (const d of scratch) rmSync(d, { recursive: true, force: true })
+})
+const temp = (prefix = "tsl-pipeline-"): string => {
+  const dir = mkdtempSync(join(tmpdir(), prefix))
+  scratch.push(dir)
+  return dir
+}
+const write = (dir: string, files: Readonly<Record<string, string>>): void => {
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(join(dir, name, ".."), { recursive: true })
+    writeFileSync(join(dir, name), text)
+  }
+}
+const exists = (path: string): boolean => {
+  try {
+    return readdirSync(join(path, "..")).includes(path.split("/").pop()!)
+  } catch {
+    return false
+  }
+}
+
+/** A toolchain that fails the test if the pipeline touches Lean. */
+const NO_LEAN: LeanToolchain = {
+  id: "no-lean",
+  build: () => {
+    throw new Error("the pipeline asked for lake build")
+  },
+  elaborate: () => {
+    throw new Error("the pipeline asked for lean")
+  },
+  version: () => {
+    throw new Error("the pipeline asked for the Lean version")
+  },
+}
+
+const TSCONFIG = JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] })
+
+/* ---------------- layout ---------------- */
+
+describe("projectLayout: the one tsconfig → project derivation", () => {
+  it("is the tsconfig's own directory, with the tsconfig named relative to it, whatever the tsconfig is called", () => {
+    for (const [path, dir, tsconfig] of [
+      ["/work/app/tsconfig.json", "/work/app", "tsconfig.json"],
+      ["/work/app/tsconfig.src.json", "/work/app", "tsconfig.src.json"],
+      ["/work/app/packages/core/tsconfig.build.json", "/work/app/packages/core", "tsconfig.build.json"],
+    ] as const) {
+      const p = projectLayout(path)
+      expect([p.dir, p.tsconfig], path).toEqual([dir, tsconfig])
+      expect(p.layout, path).toEqual({ tsconfig, sourceRoot: ".", scope: ".", leanRoot: PROJECT_LEAN_ROOT, provenance: null })
+    }
+    expect(projectLayout("/work/app/tsconfig.json", "Mine").layout.leanRoot).toBe("Mine")
+  })
+
+  it("resolves a relative path against the working directory", () => {
+    const p = projectLayout(CORPUS.tsconfig)
+    expect(p.dir).toBe(resolve(CORPUS.sourceRoot))
+    expect(p.tsconfig).toBe("tsconfig.json")
+  })
+
+  it("states the repository corpus once: its report layout agrees with its parts", () => {
+    expect(CORPUS.layout).toEqual({ tsconfig: CORPUS.tsconfig, sourceRoot: CORPUS.sourceRoot, scope: CORPUS.scope, leanRoot: CORPUS.leanRoot, provenance: CORPUS.provenance })
+    expect(CORPUS.scope).toBe(`${CORPUS.sourceRoot}/${CORPUS.scopePrefix.replace(/\/$/, "")}`)
+    expect(CORPUS.tsconfig).toBe(CORPUS.source)
+  })
+})
+
+/* ---------------- the workspace ---------------- */
+
+describe("prepareWorkspace: the generated Lake workspace (T-P2-43, T-P2-58)", () => {
+  /** A repository stand-in: its lean-toolchain is all `prepareWorkspace` reads from it. */
+  const repoDir = (): string => {
+    const dir = temp("tsl-pipeline-repo-")
+    writeFileSync(join(dir, "lean-toolchain"), "leanprover/lean4:v0.0.0\n")
+    return dir
+  }
+  const spec = (repository: string, over: Partial<WorkspaceSpec> = {}): WorkspaceSpec => ({ repository, packageName: "effect-lean", root: "TsLeanProject", proofs: null, ...over })
+  const manifest = (dir: string): string => join(dir, "lake-manifest.json")
+  const lakeManifest = (packageDir: string): string =>
+    JSON.stringify({ version: "1.2.0", packagesDir: ".lake/packages", packages: [{ type: "path", scope: "", name: "«effect-lean»", manifestFile: "lake-manifest.json", inherited: false, dir: packageDir, configFile: "lakefile.toml" }], name: "«tsl-verify-tsleanproject»", lakeDir: ".lake", fixedToolchain: false })
+
+  it("writes the lakefile and the toolchain into a new directory", () => {
+    const repo = repoDir()
+    const dir = join(temp(), "ws")
+    expect(prepareWorkspace(dir, spec(repo))).toBeNull()
+    expect(readFileSync(join(dir, "lean-toolchain"), "utf8")).toBe("leanprover/lean4:v0.0.0\n")
+    expect(readFileSync(join(dir, "lakefile.toml"), "utf8")).toBe([
+      "# Generated by `ts-lean verify --project` (T-P2-43); do not edit.",
+      'name = "tsl-verify-tsleanproject"',
+      "",
+      "[[require]]",
+      'name = "effect-lean"',
+      `path = ${JSON.stringify(repo)}`,
+      "",
+      "[[lean_lib]]",
+      'name = "TsLeanProject"',
+      'srcDir = "."',
+      "",
+    ].join("\n"))
+  })
+
+  it("names a proof library by its directory relative to the workspace", () => {
+    const repo = repoDir()
+    const base = temp()
+    const dir = join(base, "ws")
+    expect(prepareWorkspace(dir, spec(repo, { proofs: { lib: "Mine", dir: join(base, "proofs") } }))).toBeNull()
+    expect(readFileSync(join(dir, "lakefile.toml"), "utf8")).toContain('[[lean_lib]]\nname = "Mine"\nsrcDir = "../proofs"\n')
+  })
+
+  it("removes a manifest that pins the repository at another directory (T-P2-58), then writes", () => {
+    const repo = repoDir()
+    const dir = temp()
+    expect(prepareWorkspace(dir, spec(repo))).toBeNull()
+    writeFileSync(manifest(dir), lakeManifest("/elsewhere/effect-lean"))
+    expect(prepareWorkspace(dir, spec(repo))).toBeNull()
+    expect(exists(manifest(dir))).toBe(false)
+    expect(readFileSync(join(dir, "lakefile.toml"), "utf8")).toContain(`path = ${JSON.stringify(repo)}`)
+  })
+
+  it("keeps a manifest that pins the repository", () => {
+    const repo = repoDir()
+    const dir = temp()
+    expect(prepareWorkspace(dir, spec(repo))).toBeNull()
+    writeFileSync(manifest(dir), lakeManifest(repo))
+    expect(prepareWorkspace(dir, spec(repo))).toBeNull()
+    expect(readFileSync(manifest(dir), "utf8")).toBe(lakeManifest(repo))
+  })
+
+  it("keeps a manifest that does not pin the repository at all (Lake extends it)", () => {
+    const repo = repoDir()
+    const dir = temp()
+    expect(prepareWorkspace(dir, spec(repo))).toBeNull()
+    const text = JSON.stringify({ version: "1.2.0", packages: [], name: "x" })
+    writeFileSync(manifest(dir), text)
+    expect(prepareWorkspace(dir, spec(repo))).toBeNull()
+    expect(readFileSync(manifest(dir), "utf8")).toBe(text)
+  })
+
+  it("removes a manifest that does not parse or is not a manifest", () => {
+    const repo = repoDir()
+    const dir = temp()
+    expect(prepareWorkspace(dir, spec(repo))).toBeNull()
+    for (const junk of ["{not json", "[]", JSON.stringify({ version: "1.2.0" })]) {
+      writeFileSync(manifest(dir), junk)
+      expect(prepareWorkspace(dir, spec(repo)), junk).toBeNull()
+      expect(exists(manifest(dir)), junk).toBe(false)
+    }
+  })
+
+  it("follows a symlinked spelling of the same repository directory", () => {
+    const repo = repoDir()
+    const dir = temp()
+    expect(prepareWorkspace(dir, spec(repo))).toBeNull()
+    // A path with a `.` segment is another spelling of the same directory.
+    writeFileSync(manifest(dir), lakeManifest(`${repo}/./`))
+    expect(prepareWorkspace(dir, spec(repo))).toBeNull()
+    expect(exists(manifest(dir))).toBe(true)
+  })
+
+  it("refuses a foreign lakefile.toml: a problem, nothing written, nothing removed", () => {
+    const repo = repoDir()
+    const dir = temp()
+    write(dir, { "lakefile.toml": 'name = "mine"\n', "lake-manifest.json": lakeManifest("/elsewhere/effect-lean") })
+    const result = prepareWorkspace(dir, spec(repo))
+    expect(result?.problem).toMatch(/is not a workspace ts-lean verify generated: its lakefile\.toml would be overwritten/)
+    expect(readFileSync(join(dir, "lakefile.toml"), "utf8")).toBe('name = "mine"\n')
+    expect(exists(manifest(dir))).toBe(true)
+    expect(exists(join(dir, "lean-toolchain"))).toBe(false)
+  })
+
+  it("refuses a lakefile.lean (Lake would run it): a problem, nothing written", () => {
+    const repo = repoDir()
+    const dir = temp()
+    write(dir, { "lakefile.lean": "import Lake\n" })
+    expect(prepareWorkspace(dir, spec(repo))?.problem).toMatch(/has a lakefile\.lean, which Lake would run/)
+    expect(readdirSync(dir)).toEqual(["lakefile.lean"])
+  })
+
+  it("refuses a foreign lean-toolchain, and accepts one equal to the repository's", () => {
+    const repo = repoDir()
+    const dir = temp()
+    write(dir, { "lean-toolchain": "leanprover/lean4:v9.9.9\n" })
+    expect(prepareWorkspace(dir, spec(repo))?.problem).toMatch(/its lean-toolchain would be overwritten/)
+    expect(readFileSync(join(dir, "lean-toolchain"), "utf8")).toBe("leanprover/lean4:v9.9.9\n")
+    write(dir, { "lean-toolchain": "leanprover/lean4:v0.0.0\n" })
+    expect(prepareWorkspace(dir, spec(repo))).toBeNull()
+  })
+})
+
+/* ---------------- the steps and the skip rule ---------------- */
+
+describe("runSteps: the skip rule, once", () => {
+  const ok = <T>(name: StepOutcome<T>["step"], value: T): StepOutcome<T> => step(name, "pass", `${name} ok`, [], value)
+  const plan = (over: Partial<Parameters<typeof runSteps<string, string, string>>[0]>) => ({
+    translateNeedsExtract: true,
+    extract: async () => ok("extract", "tsir"),
+    translate: () => ok("translate", "lean"),
+    build: () => ok("build", "built"),
+    audit: () => ok("audit", "audited" as unknown),
+    theorems: () => ok("theorems", "theorems" as unknown),
+    ...over,
+  })
+  const summary = (steps: readonly StepOutcome<unknown>[]): string[] => steps.map((s) => `${s.step}:${s.status}`)
+
+  it("runs all five in order when nothing fails", async () => {
+    expect(summary(await runSteps(plan({})))).toEqual(["extract:pass", "translate:pass", "build:pass", "audit:pass", "theorems:pass"])
+  })
+
+  it("project: a refused extraction skips translate, build, audit and theorems, and none of them runs", async () => {
+    const calls: string[] = []
+    const steps = await runSteps(plan({
+      extract: async () => step<string>("extract", "fail", "refused"),
+      translate: () => (calls.push("translate"), ok("translate", "lean")),
+      build: () => (calls.push("build"), ok("build", "built")),
+    }))
+    expect(calls).toEqual([])
+    expect(steps.map((s) => [s.step, s.status, s.detail])).toEqual([
+      ["extract", "fail", "refused"],
+      ["translate", "skipped", "skipped: the project was refused, so it has no TSIR"],
+      ["build", "skipped", "skipped: the project was refused"],
+      ["audit", "skipped", "skipped: the project was refused"],
+      ["theorems", "skipped", "skipped: the project was refused"],
+    ])
+  })
+
+  it("project: a translation that did not complete skips build, audit and theorems with its own reason", async () => {
+    const steps = await runSteps(plan({ translate: () => step<string>("translate", "fail", "TSIR refused: x") }))
+    expect(steps.map((s) => [s.step, s.status, s.detail])).toEqual([
+      ["extract", "pass", "extract ok"],
+      ["translate", "fail", "TSIR refused: x"],
+      ["build", "skipped", "skipped: the translation did not complete"],
+      ["audit", "skipped", "skipped: the translation did not complete"],
+      ["theorems", "skipped", "skipped: the translation did not complete"],
+    ])
+  })
+
+  it("corpus: translate runs whatever extraction did; with no decodable TSIR the three Lean steps are skipped with the corpus' messages", async () => {
+    let translated = 0
+    const steps = await runSteps(plan({
+      translateNeedsExtract: false,
+      extract: async () => step<string>("extract", "fail", "refused"),
+      translate: (extracted) => (translated += 1, extracted === null ? step<string>("translate", "fail", "TSIR refused: y") : ok("translate", "lean")),
+    }))
+    expect(translated).toBe(1)
+    expect(steps.map((s) => [s.step, s.status, s.detail])).toEqual([
+      ["extract", "fail", "refused"],
+      ["translate", "fail", "TSIR refused: y"],
+      ["build", "skipped", "skipped: no decodable TSIR, so no declaration could be located"],
+      ["audit", "skipped", "skipped: the build did not pass"],
+      ["theorems", "skipped", "skipped: the build did not pass, so no theorem can be read from the environment"],
+    ])
+  })
+
+  it("corpus: a translation that failed but left a value still builds (the report says it failed)", async () => {
+    const steps = await runSteps(plan({ translateNeedsExtract: false, translate: () => step("translate", "fail", "STALE", [], "lean") }))
+    expect(summary(steps)).toEqual(["extract:pass", "translate:fail", "build:pass", "audit:pass", "theorems:pass"])
+  })
+
+  it("a build that did not pass skips audit and theorems, and neither runs", async () => {
+    const calls: string[] = []
+    const steps = await runSteps(plan({
+      build: () => step<string>("build", "fail", "lake build X: 1 error(s)"),
+      audit: () => (calls.push("audit"), ok("audit", null)),
+      theorems: () => (calls.push("theorems"), ok("theorems", null)),
+    }))
+    expect(calls).toEqual([])
+    expect(steps.map((s) => [s.step, s.status, s.detail])).toEqual([
+      ["extract", "pass", "extract ok"],
+      ["translate", "pass", "translate ok"],
+      ["build", "fail", "lake build X: 1 error(s)"],
+      ["audit", "skipped", "skipped: the build did not pass"],
+      ["theorems", "skipped", "skipped: the build did not pass, so no theorem can be read from the environment"],
+    ])
+  })
+
+  it("audit runs before theorems, and both after the build", async () => {
+    const order: string[] = []
+    await runSteps(plan({
+      build: () => (order.push("build"), ok("build", "built")),
+      audit: () => (order.push("audit"), ok("audit", null)),
+      theorems: () => (order.push("theorems"), ok("theorems", null)),
+    }))
+    expect(order).toEqual(["build", "audit", "theorems"])
+  })
+
+  it("skipped() states its reason after `skipped: `", () => {
+    expect(skipped("build", "why")).toMatchObject({ step: "build", status: "skipped", detail: "skipped: why", failures: [], value: null })
+  })
+})
+
+describe("runVerifyPipeline on the real extraction and translation (no Lean)", () => {
+  const project = (files: Readonly<Record<string, string>>): { readonly dir: string; readonly tsconfig: string } => {
+    const dir = temp("tsl-pipeline-project-")
+    write(dir, { "tsconfig.json": TSCONFIG, ...files })
+    return { dir, tsconfig: join(dir, "tsconfig.json") }
+  }
+  const target = (tsconfig: string, workspace: string) => {
+    const t = projectTarget(REPO, tsconfig, { workspace, namespace: PROJECT_LEAN_ROOT, proofs: null })
+    if ("problem" in t) throw new Error(t.problem)
+    return t
+  }
+
+  it("a refused project: extract fails with the located diagnostic, the other four are skipped, refused is true, Lean is never asked, nothing is written", async () => {
+    const p = project({ "index.ts": 'export const broken: number = "not a number"\n' })
+    const workspace = join(temp(), "ws")
+    const t = target(p.tsconfig, workspace)
+    const evidence = await runVerifyPipeline(t, { toolchain: NO_LEAN })
+    expect(evidence.refused).toBe(true)
+    expect(evidence.steps.map((s) => [s.step, s.status])).toEqual([["extract", "fail"], ["translate", "skipped"], ["build", "skipped"], ["audit", "skipped"], ["theorems", "skipped"]])
+    expect(evidence.steps[0]!.detail).toBe("project refused: 1 error diagnostic(s)")
+    expect(evidence.steps[0]!.failures.map((f) => f.message)).toEqual([expect.stringMatching(/^index\.ts:1:14: TSL-E001 Ill-typed file: TS2322: /)])
+    expect(evidence.steps.slice(1).map((s) => s.detail)).toEqual([
+      "skipped: the project was refused, so it has no TSIR",
+      "skipped: the project was refused",
+      "skipped: the project was refused",
+      "skipped: the project was refused",
+    ])
+    expect(evidence.introspection).toBeNull()
+    expect(evidence.audits).toEqual([])
+    expect(evidence.modules).toEqual([])
+    expect(exists(workspace)).toBe(false)
+    // The report of a refused project is valid, fails, and names no absolute path.
+    const report = reportOf(REPO, t, evidence)
+    expect(validateReport(report)).toEqual([])
+    expect(report.verdict).toBe("fail")
+    expect(JSON.stringify(report)).not.toContain(p.dir)
+  })
+
+  it("a project without strict is refused (TSL-E002) the same way", async () => {
+    const dir = temp("tsl-pipeline-project-")
+    write(dir, { "tsconfig.json": JSON.stringify({ compilerOptions: { target: "esnext", module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] }), "index.ts": "export const a = 1\n" })
+    const evidence = await runVerifyPipeline(target(join(dir, "tsconfig.json"), join(temp(), "ws")), { toolchain: NO_LEAN })
+    expect(evidence.refused).toBe(true)
+    expect(evidence.steps[0]!.failures.map((f) => f.message).join("\n")).toMatch(/TSL-E002/)
+  })
+
+  it("a well-typed project: extract and translate pass and write the workspace; the build is asked of Lean in the workspace", async () => {
+    const p = project({ "index.ts": "export function double(n: number): number {\n  return n * 2\n}\n" })
+    const workspace = join(temp(), "ws")
+    const asked: string[] = []
+    const stop: LeanToolchain = { ...NO_LEAN, build: (cwd, targets) => (asked.push(`${cwd} ${targets.join(",")}`), { exit: 1, diagnostics: [], lines: ["error: stop"] }) }
+    const evidence = await runVerifyPipeline(target(p.tsconfig, workspace), { toolchain: stop })
+    expect(evidence.refused).toBe(false)
+    expect(evidence.steps.map((s) => [s.step, s.status])).toEqual([["extract", "pass"], ["translate", "pass"], ["build", "fail"], ["audit", "skipped"], ["theorems", "skipped"]])
+    expect(asked).toEqual([`${workspace} TsLeanProject`])
+    expect(evidence.introspection).toBeNull()
+    expect(readFileSync(join(workspace, "lakefile.toml"), "utf8")).toContain(`path = ${JSON.stringify(REPO)}`)
+    expect(exists(join(workspace, "TsLeanProject.lean"))).toBe(true)
+    expect(JSON.parse(readFileSync(join(workspace, "tsir/manifest.json"), "utf8"))).toMatchObject({ modules: ["index.ts"], scope: "." })
+    expect(evidence.manifest.modules).toEqual(["index.ts"])
+    expect([...evidence.leanModules]).toEqual([["index.ts", "TsLeanProject.Index"]])
+    // No absolute path in any detail or failure message.
+    for (const s of evidence.steps) expect(JSON.stringify([s.detail, s.failures]), s.step).not.toContain(workspace)
+  })
+
+  it("a workspace that cannot be prepared after translation fails the build step with the problem, and Lean is never asked", async () => {
+    const p = project({ "index.ts": "export const a: number = 1\n" })
+    const workspace = join(temp(), "ws")
+    const t = target(p.tsconfig, workspace)
+    // A lakefile.lean appearing after the target was made (a race with another process).
+    const racing = { ...t, extract: async () => {
+      const r = await t.extract()
+      write(workspace, { "lakefile.lean": "import Lake\n" })
+      return r
+    } }
+    const evidence = await runVerifyPipeline(racing, { toolchain: NO_LEAN })
+    expect(evidence.steps.map((s) => [s.step, s.status])).toEqual([["extract", "pass"], ["translate", "pass"], ["build", "fail"], ["audit", "skipped"], ["theorems", "skipped"]])
+    expect(evidence.steps[2]!.detail).toMatch(/has a lakefile\.lean, which Lake would run/)
+    expect(evidence.steps[2]!.failures).toHaveLength(1)
+  })
+
+  it("a corpus target whose goldens cannot be decoded skips build, audit and theorems, and Lean is never asked", async () => {
+    // A well-typed corpus-shaped root with no committed goldens at all.
+    const root = temp("tsl-pipeline-corpus-")
+    write(root, { "fixtures/tsconfig.json": TSCONFIG, "fixtures/apps/a.ts": "export const a: number = 1\n" })
+    const evidence = await runVerifyPipeline(corpusTarget(root, { lakeRoot: root, proofs: "TsLeanProofs" }), { toolchain: NO_LEAN })
+    expect(evidence.refused).toBe(false)
+    expect(evidence.steps.map((s) => [s.step, s.status])).toEqual([["extract", "fail"], ["translate", "fail"], ["build", "skipped"], ["audit", "skipped"], ["theorems", "skipped"]])
+    expect(evidence.steps[0]!.detail).toMatch(/^fixtures\/tsconfig\.json: 1 modules in fixtures\/apps, 1 declaration outcomes \(0 refused\); committed goldens STALE$/)
+    expect(evidence.steps[0]!.failures.map((f) => f.message)).toContain("missing TSIR golden fixtures/golden/tsir/manifest.json")
+    expect(evidence.steps[1]!.detail).toMatch(/^TSIR refused: /)
+    expect(evidence.steps.slice(2).map((s) => s.detail)).toEqual([
+      "skipped: no decodable TSIR, so no declaration could be located",
+      "skipped: the build did not pass",
+      "skipped: the build did not pass, so no theorem can be read from the environment",
+    ])
+    expect(evidence.modules).toEqual([])
+  })
+
+  it("a corpus target that is refused (ill-typed) and has no goldens is the exit-2 refusal", async () => {
+    const root = temp("tsl-pipeline-corpus-")
+    write(root, { "fixtures/tsconfig.json": TSCONFIG, "fixtures/apps/a.ts": 'export const a: number = "x"\n' })
+    const evidence = await runVerifyPipeline(corpusTarget(root, { lakeRoot: root, proofs: "TsLeanProofs" }), { toolchain: NO_LEAN })
+    expect(evidence.refused).toBe(true)
+    expect(evidence.steps[0]!.detail).toBe("project refused: 1 error diagnostic(s)")
+    expect(evidence.steps[0]!.failures.map((f) => f.message)).toEqual([expect.stringMatching(/^fixtures\/apps\/a\.ts:1:14: TSL-E001 /)])
+  })
+
+  it("the corpus target builds in the repository, and in the Lake root of the proofs when that is another directory", () => {
+    const same = corpusTarget("/repo", { lakeRoot: "/repo", proofs: "P" })
+    expect(same.builds).toEqual([{ cwd: "/repo", targets: ["TsLeanCorpus", "P"] }])
+    expect(same.audits).toEqual([{ cwd: "/repo", lib: "TsLeanCorpus" }, { cwd: "/repo", lib: "P" }])
+    const other = corpusTarget("/repo", { lakeRoot: "/proofs", proofs: "P" })
+    expect(other.builds).toEqual([{ cwd: "/repo", targets: ["TsLeanCorpus"] }, { cwd: "/proofs", targets: ["P"] }])
+    expect(other.audits).toEqual([{ cwd: "/repo", lib: "TsLeanCorpus" }, { cwd: "/proofs", lib: "P" }])
+    expect(other.workspace).toBe("/proofs")
+    expect(other.translateNeedsExtract).toBe(false)
+    expect(other.layout).toBe(CORPUS.layout)
+    expect(other.prepare()).toBeNull()
+  })
+})
+
+describe("projectTarget: usage problems are WorkspaceProblems, nothing written", () => {
+  const problem = (tsconfig: string, over: Partial<Parameters<typeof projectTarget>[2]> = {}, root = REPO): string => {
+    const t = projectTarget(root, tsconfig, { workspace: join(temp(), "ws"), namespace: PROJECT_LEAN_ROOT, proofs: null, ...over })
+    if (!("problem" in t)) throw new Error("expected a problem")
+    return t.problem
+  }
+  const tsconfig = (): string => {
+    const dir = temp("tsl-pipeline-usage-")
+    write(dir, { "tsconfig.json": TSCONFIG })
+    return join(dir, "tsconfig.json")
+  }
+
+  it("a root namespace or proof library named like a library of the repository, with or without case, or each other", () => {
+    expect(problem(tsconfig(), { namespace: "TsLeanCorpus" })).toMatch(/--namespace TsLeanCorpus is a library of/)
+    expect(problem(tsconfig(), { namespace: "TsLeanproofs" })).toMatch(/--namespace TsLeanproofs is a library of/)
+    expect(problem(tsconfig(), { proofs: { lib: "TsLeanProofs", dir: "." } })).toMatch(/--proofs TsLeanProofs is a library of/)
+    expect(problem(tsconfig(), { proofs: { lib: "TsleanProject", dir: "." } })).toMatch(/--proofs TsleanProject is the root namespace/)
+  })
+
+  it("a proof directory without the library's file", () => {
+    expect(problem(tsconfig(), { proofs: { lib: "Mine", dir: temp() } })).toMatch(/--proof-dir .* has no Mine\.lean/)
+  })
+
+  it("a workspace that would contain the project, or is not one verify generated", () => {
+    const t = tsconfig()
+    const dir = join(t, "..")
+    expect(problem(t, { workspace: dir })).toMatch(/would contain the project/)
+    expect(problem(t, { workspace: join(dir, "..") })).toMatch(/would contain the project/)
+    const ws = temp()
+    write(ws, { "lakefile.lean": "import Lake\n" })
+    expect(problem(t, { workspace: ws })).toMatch(/has a lakefile\.lean/)
+  })
+
+  it("a root that is not this repository", () => {
+    const empty = temp()
+    expect(problem(tsconfig(), {}, empty)).toMatch(/has no lakefile\.toml/)
+    write(empty, { "lakefile.toml": 'name = "other"\n' })
+    expect(problem(tsconfig(), {}, empty)).toMatch(/does not declare the TsLean library/)
+  })
+})
+
+/* ---------------- the recorded project scenarios ---------------- */
+
+describe("the verify-pipeline scenarios, through runVerifyPipeline and the report assembler", () => {
+  type Report = {
+    verdict: string
+    steps: ReportStep[]
+    theorems: { name: string; status: string; kernelChecked: boolean; axioms: string[]; about: string[]; assumptions: string[]; boundaries: string[]; hypotheses: { kind: string; register: string | null; externals: string[] }[] }[]
+    declarations: { id: string; build: string; theorems: { name: string; status: string }[] }[]
+  }
+  async function replayPipeline(name: string) {
+    const scenario = decodeScenario(readFileSync(join(SCENARIO_DIR, `${name}.scenario.json`), "utf8"))
+    const dir = temp("tsl-pipeline-scenario-")
+    materializeScenario(scenario, dir, { repo: REPO })
+    const tc = recordedToolchain(scenario, dir, { repo: REPO })
+    const { target, evidence } = (await DRIVERS["verify-pipeline"]!(tc, dir, scenario.args)) as VerifyPipelineResult
+    const report = reportOf(REPO, target, evidence) as unknown as Report
+    expect(validateReport(report), name).toEqual([])
+    expect(JSON.stringify(report), name).not.toContain(dir)
+    expect(JSON.stringify(report), name).not.toContain(REPO)
+    return { scenario, target, evidence, report }
+  }
+  const statuses = (r: Report): string[] => r.steps.map((s) => s.status)
+  const lineOf = (text: string, pattern: RegExp): number => text.split("\n").findIndex((l) => pattern.test(l)) + 1
+  const failures = (r: Report, step: string): ReportFailure[] => [...r.steps.find((s) => s.step === step)!.failures]
+
+  it("project-broken-proof: the build fails, with a failure located at the TypeScript declaration the proof is about", async () => {
+    const { scenario, report, evidence } = await replayPipeline("project-broken-proof")
+    expect(statuses(report)).toEqual(["pass", "pass", "fail", "skipped", "skipped"])
+    expect(report.verdict).toBe("fail")
+    const [failure, ...rest] = failures(report, "build")
+    expect(rest).toEqual([])
+    expect(failure).toMatchObject({
+      lean: { file: "../proofs/ProjProofs.lean", line: lineOf(scenario.files["proofs/ProjProofs.lean"]!, /^\s+rfl$/), column: 2 },
+      theorem: "double_two_wrong",
+      ts: [{ decl: "v:index.ts#double", file: "index.ts", line: lineOf(scenario.files["project/index.ts"]!, /export function double/), column: 1 }],
+    })
+    // Nothing downstream of a failed build is claimed.
+    expect(report.theorems).toEqual([])
+    expect(report.declarations.filter((d) => d.build === "built")).toEqual([])
+    expect(evidence.introspection).toBeNull()
+    expect(evidence.audits).toEqual([])
+    expect(scenario.calls.map((c) => c.op)).toEqual(["build"])
+  })
+
+  it("project-sorry: the build passes; the audit fails at the proof file's line; the theorem is UNPROVEN; the others are not PROVEN either", async () => {
+    const { scenario, report, evidence } = await replayPipeline("project-sorry")
+    const proof = scenario.files["proofs/ProjProofs.lean"]!
+    expect(statuses(report)).toEqual(["pass", "pass", "pass", "fail", "fail"])
+    const token = failures(report, "audit").find((f) => f.message === 'forbidden Lean token "sorry"' && f.theorem === "double_two_claimed")!
+    expect(token.lean).toMatchObject({ file: "../proofs/ProjProofs.lean", line: lineOf(proof, /^\s+sorry$/) })
+    expect(token.ts).toEqual([{ decl: "v:index.ts#double", file: "index.ts", line: 1, column: 1 }])
+    const claimed = report.theorems.find((t) => t.name === "ProjProofs.double_two_claimed")!
+    expect(claimed.status).toBe("UNPROVEN")
+    expect(claimed.axioms).toContain("sorryAx")
+    expect(claimed.about).toEqual(["v:index.ts#double"])
+    expect(report.theorems.find((t) => t.name === "ProjProofs.int_add_comm_ok")).toMatchObject({ status: "PROVEN", about: [] })
+    expect(report.declarations.find((d) => d.id === "v:index.ts#double")!.theorems).toEqual([{ name: "ProjProofs.double_two_claimed", status: "UNPROVEN" }])
+    for (const name of ["by_axiom", "by_native", "by_decide_native", "by_implemented_by", "by_decidable_hack", "uses_bad"]) {
+      expect(report.theorems.find((t) => t.name === `ProjProofs.${name}`)?.status, name).toBe("UNPROVEN")
+    }
+    // The theorems step names the located theorem; the audits ran in the workspace.
+    expect(failures(report, "theorems").find((f) => f.theorem === "ProjProofs.double_two_claimed")!.ts).toEqual([{ decl: "v:index.ts#double", file: "index.ts", line: 1, column: 1 }])
+    expect(evidence.audits.map((a) => a.clean)).toEqual([true, false])
+  })
+
+  it("project-skip-kernel: the kernel replay finding is in the audit and nothing is PROVEN", async () => {
+    const { report, evidence } = await replayPipeline("project-skip-kernel")
+    expect(statuses(report)).toEqual(["pass", "pass", "pass", "fail", "fail"])
+    const audit = failures(report, "audit").map((f) => f.message)
+    expect(audit).toContainEqual(expect.stringMatching(/^kernel replay rejected ProjProofs\.false_claim \(module ProjProofs\): while replaying declaration 'ProjProofs\.false_claim'/))
+    expect(failures(report, "audit").find((f) => /forbidden Lean option "debug\.skipKernelTC"/.test(f.message))?.lean).toMatchObject({ file: "../proofs/ProjProofs.lean" })
+    expect(report.steps.find((s) => s.step === "theorems")!.detail).toMatch(/kernel replay FAILED$/)
+    expect(failures(report, "theorems")[0]!.message).toMatch(/^kernel replay failed, so no theorem is PROVEN: while replaying declaration 'ProjProofs\.false_claim'/)
+    expect(report.theorems.map((t) => t.status)).not.toContain("PROVEN")
+    expect(report.theorems.find((t) => t.name === "ProjProofs.double_two_42")).toMatchObject({ status: "UNPROVEN", kernelChecked: false })
+    expect(evidence.introspection !== null && !("failure" in evidence.introspection) && evidence.introspection.kernel.ok).toBe(false)
+  })
+
+  it("project-external-hypothesis: a hypothesis constraining an opaque external is registered as h:…, external, and among the theorem's assumptions", async () => {
+    const { report } = await replayPipeline("project-external-hypothesis")
+    expect(statuses(report)).toEqual(["pass", "pass", "pass", "pass", "pass"])
+    expect(report.verdict).toBe("pass")
+    const every = "TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74"
+    const thm = (name: string) => report.theorems.find((t) => t.name === `ProjProofs.${name}`)!
+    for (const name of ["via_def", "via_private_def", "via_project_function", "via_structure", "via_class"]) {
+      const t = thm(name)
+      expect(t.hypotheses.map((h) => [h.kind, h.externals]), name).toEqual([["external", [every]]])
+      expect(t.hypotheses[0]!.register, name).toMatch(/^h:/)
+      expect(t.assumptions.filter((a) => a.startsWith("h:")), name).toEqual([t.hypotheses[0]!.register])
+    }
+    expect(thm("via_local_opaque").hypotheses.map((h) => [h.kind, h.externals])).toEqual([["external", ["ProjProofs.jsOracle"]]])
+    // An input precondition through the same function stays a premise, with no h: assumption.
+    expect(thm("input_premise").hypotheses.map((h) => h.kind)).toEqual(["premise"])
+    expect(thm("input_premise").assumptions.filter((a) => a.startsWith("h:"))).toEqual([])
+    // Attribution follows the proof library's own declarations: a private wrapper is about the TS declaration.
+    expect(thm("about_private_wrapper").about).toEqual(["v:index.ts#clamp"])
+    expect(thm("about_private_wrapper").boundaries).toEqual(["model-fault"])
+    expect(thm("via_project_function").about).toEqual(["v:index.ts#clamp"])
+    // A theorem about a hypothesis' external alone is about no TS declaration (no fake PROVEN-about attribution).
+    expect(thm("via_def").about).toEqual([])
+    expect(report.declarations.find((d) => d.id === "v:index.ts#clamp")!.theorems.map((t) => t.name)).toEqual(["ProjProofs.about_private_wrapper", "ProjProofs.input_premise", "ProjProofs.via_project_function"])
+  })
+
+  it("project-introspection-failure: the theorems step fails with the introspection's failure and claims nothing", async () => {
+    const { scenario, report, evidence } = await replayPipeline("project-introspection-failure")
+    expect(statuses(report)).toEqual(["pass", "pass", "pass", "pass", "fail"])
+    expect(report.verdict).toBe("fail")
+    expect(report.steps[4]!.detail).toMatch(/^introspection failed: .*elaboration function for `TslVerifyIntrospect\./)
+    expect(report.steps[4]!.failures).toEqual([])
+    expect(evidence.introspection).toEqual({ failure: expect.stringContaining("TslVerifyIntrospect") })
+    expect(report.theorems).toEqual([])
+    // The failing call is the introspection program, located in it.
+    const call = scenario.calls[1]!
+    if (call.op !== "elaborate") throw new Error("unreachable")
+    expect(call.program.name).toBe("introspection")
+    expect(call.result.exit).not.toBe(0)
+    expect(call.result.diagnostics[0]).toMatchObject({ file: "<introspection>/Introspect.lean", severity: "error", message: expect.stringContaining("already been declared") })
+  })
+
+  it("a scenario replays exactly its calls: the pipeline asking for one more is refused", async () => {
+    const scenario = decodeScenario(readFileSync(join(SCENARIO_DIR, "project-broken-proof.scenario.json"), "utf8"))
+    const dir = temp("tsl-pipeline-scenario-")
+    materializeScenario(scenario, dir, { repo: REPO })
+    const tc = recordedToolchain(scenario, dir, { repo: REPO })
+    await DRIVERS["verify-pipeline"]!(tc, dir, scenario.args)
+    expect(() => tc.build(join(dir, "workspace"), ["TsLeanProject"])).toThrow(UnrecordedLeanCall)
+  })
+
+  it("the scenario format records a workspace inside the scenario directory, never an absolute or escaping one", () => {
+    const doc = JSON.parse(encodeScenario(decodeScenario(readFileSync(join(SCENARIO_DIR, "project-broken-proof.scenario.json"), "utf8")))) as { calls: Record<string, unknown>[] }
+    expect(doc.calls[0]).toMatchObject({ workspace: "workspace" })
+    for (const bad of ["/tmp/x", "../x", "a/../b", "a//b", "./a", "a/", "{{repo}}/x"]) {
+      expect(() => decodeScenario(JSON.stringify({ ...doc, calls: [{ ...doc.calls[0], workspace: bad }] })), bad).toThrow(/workspace/)
+    }
+  })
+})
+
+/* ---------------- the CLI entry ---------------- */
+
+describe("runVerify: a missing or mismatched toolchain is a usage-class exit", () => {
+  it("exits 2 and writes no report when the toolchain cannot be had (corpus and project)", async () => {
+    const out = temp()
+    const project = temp("tsl-pipeline-project-")
+    write(project, { "tsconfig.json": TSCONFIG, "index.ts": "export const a: number = 1\n" })
+    const missing = (): LeanToolchain => {
+      throw new LeanToolchainMissing(["TSL_LAKE (unset)"])
+    }
+    const errors: string[] = []
+    const realError = console.error
+    console.error = (...args: unknown[]) => void errors.push(args.join(" "))
+    try {
+      expect(await runVerify(["--gate", "--report", join(out, "corpus.json")], { toolchain: missing })).toBe(2)
+      expect(await runVerify(["--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--report", join(out, "project.json")], { toolchain: missing })).toBe(2)
+    } finally {
+      console.error = realError
+    }
+    expect(errors.filter((e) => e.startsWith("verify: the Lean toolchain is missing"))).toHaveLength(2)
+    expect(readdirSync(out)).toEqual([])
+  })
+})
+
+/* ---------------- structure: one extraction, one corpus ---------------- */
+
+describe("structure: type-valid extraction is the only extraction, and the corpus is stated once", () => {
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith(".ts") ? [join(dir, e.name)] : []))
+  const SRC = join(REPO, "packages/cli/src")
+  const rel = (file: string): string => file.slice(SRC.length + 1)
+  /** The import statements of `text`: `import … from "…"`, comments removed. */
+  const imports = (text: string): { readonly names: string; readonly from: string }[] => {
+    const code = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1")
+    return [...code.matchAll(/import\s+(?:type\s+)?([\s\S]*?)\s+from\s+["']([^"']+)["']/g)].map((m) => ({ names: m[1]!, from: m[2]! }))
+  }
+
+  it("only pipeline/extract.ts imports extractProgram, in packages/cli/src", () => {
+    const importers = walk(SRC).filter((f) => imports(readFileSync(f, "utf8")).some((i) => /\bextractProgram\b/.test(i.names))).map(rel)
+    expect(importers).toEqual(["pipeline/extract.ts"])
+  })
+
+  it("every command that extracts imports extractTypeValid from pipeline/extract.ts", () => {
+    const users = walk(SRC).filter((f) => /\bextractTypeValid\(/.test(readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, ""))).map(rel).sort()
+    expect(users).toEqual(["commands/analyze.ts", "commands/extract.ts", "pipeline/extract.ts", "pipeline/target.ts"])
+    for (const f of users.filter((u) => u !== "pipeline/extract.ts")) {
+      const from = imports(readFileSync(join(SRC, f), "utf8")).filter((i) => /\bextractTypeValid\b/.test(i.names)).map((i) => i.from)
+      expect(from.length, f).toBe(1)
+      expect(from[0], f).toMatch(/\/pipeline\/extract\.ts$|^\.\/extract\.ts$/)
+    }
+  })
+
+  it("scripts/gen-tsir-goldens.mjs extracts type-valid, like verify's step 1", () => {
+    const script = readFileSync(join(REPO, "scripts/gen-tsir-goldens.mjs"), "utf8")
+    const found = imports(script)
+    expect(found.filter((i) => /\bextractTypeValid\b/.test(i.names)).map((i) => i.from)).toEqual(["../packages/cli/src/pipeline/extract.ts"])
+    expect(found.filter((i) => /\bextractProgram\b/.test(i.names))).toEqual([])
+    expect(script).toMatch(/await extractTypeValid\(/)
+  })
+
+  it("the corpus' paths and prefix are written in pipeline/layout.ts only (cli sources and the two generators)", () => {
+    const files = [...walk(SRC).map((f) => [rel(f), f] as const), ["scripts/gen-tsir-goldens.mjs", join(REPO, "scripts/gen-tsir-goldens.mjs")] as const, ["scripts/gen-corpus-lean.mjs", join(REPO, "scripts/gen-corpus-lean.mjs")] as const]
+    const restating = files.filter(([, f]) => /"fixtures\/golden\/tsir"|"apps\/"/.test(readFileSync(f, "utf8"))).map(([name]) => name)
+    expect(restating).toEqual(["pipeline/layout.ts"])
+  })
+})

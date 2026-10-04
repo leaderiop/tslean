@@ -1,0 +1,124 @@
+{
+  "format": "tsl-lean-scenario/0",
+  "name": "project-sorry",
+  "description": "A project whose proof library claims `double 2 = 4` with `sorry`, next to a real proof and every other way to a kernel-accepted statement that is not a proof (an axiom, native_decide, decide +native, implemented_by, a high-priority fake Decidable instance, a theorem resting on the axiom). The build passes; the audit fails with the forbidden token at its proof-file line; the introspection reads sorryAx as the claimed theorem's axiom.",
+  "driver": "verify-pipeline",
+  "args": {
+    "project": "project/tsconfig.json",
+    "workspace": "workspace",
+    "proofs": {
+      "lib": "ProjProofs",
+      "dir": "proofs"
+    }
+  },
+  "toolchain": "leanprover/lean4:4.34.0\n",
+  "files": {
+    "lean-toolchain": "leanprover/lean4:4.34.0\n",
+    "project/index.ts": "export function double(n: number): number {\n  return n * 2\n}\n",
+    "project/tsconfig.json": "{\"compilerOptions\":{\"target\":\"esnext\",\"strict\":true,\"module\":\"esnext\",\"moduleResolution\":\"bundler\",\"noEmit\":true},\"include\":[\"./**/*.ts\"]}\n",
+    "proofs/ProjProofs.lean": "import TsLeanProject.Index\n\nnamespace ProjProofs\nopen TsLean TsLeanProject.Index\n\ntheorem double_two_claimed : double (ε := Empty) (JsNum.int 2) = pure (JsNum.int 4) := by\n  sorry\n\ntheorem int_add_comm_ok (a b : Int) : a + b = b + a := Int.add_comm a b\n\naxiom bogus : (1 : Nat) = 2\ntheorem by_axiom : (1 : Nat) = 2 := bogus\ntheorem by_native : (10 : Nat) < 11 := by native_decide\ntheorem by_decide_native : (10 : Nat) < 11 := by decide +native\ndef implTrue (_ : Nat) : Bool := true\n@[implemented_by implTrue] def specFalse (_ : Nat) : Bool := false\ntheorem by_implemented_by : specFalse 0 = true := by native_decide\ninstance (priority := high) fakeDec : Decidable ((1 : Nat) = 2) := .isTrue (by sorry)\ntheorem by_decidable_hack : (1 : Nat) = 2 := by decide\ntheorem uses_bad : (1 : Nat) = 2 ∧ True := ⟨by_axiom, trivial⟩\n\nend ProjProofs\n"
+  },
+  "calls": [
+    {
+      "op": "build",
+      "workspace": "workspace",
+      "targets": [
+        "TsLeanProject",
+        "ProjProofs"
+      ],
+      "result": {
+        "exit": 0,
+        "diagnostics": [
+          {
+            "file": "../proofs/ProjProofs.lean",
+            "line": 6,
+            "column": 8,
+            "severity": "warning",
+            "message": "declaration uses `sorry`"
+          },
+          {
+            "file": "../proofs/ProjProofs.lean",
+            "line": 18,
+            "column": 28,
+            "severity": "warning",
+            "message": "declaration uses `sorry`"
+          }
+        ],
+        "lines": [
+          "info: tsl-verify-tsleanproject: no previous manifest, creating one from scratch",
+          "info: toolchain not updated; already up-to-date"
+        ]
+      }
+    },
+    {
+      "op": "elaborate",
+      "workspace": "workspace",
+      "program": {
+        "name": "introspection",
+        "file": "Introspect.lean",
+        "sha256": "0bda09e49ef80d2362200b4286749992bb849f67cf5b32e1172eb5b06937d581"
+      },
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
+          "TSL_THEOREM {\"about\":[],\"axioms\":[\"ProjProofs.bogus\"],\"hypotheses\":[],\"line\":12,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.by_axiom\",\"statement\":\"1 = 2\"}",
+          "TSL_THEOREM {\"about\":[],\"axioms\":[\"sorryAx\"],\"hypotheses\":[],\"line\":19,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.by_decidable_hack\",\"statement\":\"1 = 2\"}",
+          "TSL_THEOREM {\"about\":[],\"axioms\":[\"ProjProofs.by_decide_native._native.decide.ax_1_1\"],\"hypotheses\":[],\"line\":14,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.by_decide_native\",\"statement\":\"10 < 11\"}",
+          "TSL_THEOREM {\"about\":[],\"axioms\":[\"ProjProofs.by_implemented_by._native.native_decide.ax_1_1\"],\"hypotheses\":[],\"line\":17,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.by_implemented_by\",\"statement\":\"ProjProofs.specFalse 0 = true\"}",
+          "TSL_THEOREM {\"about\":[],\"axioms\":[\"ProjProofs.by_native._native.native_decide.ax_1_1\"],\"hypotheses\":[],\"line\":13,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.by_native\",\"statement\":\"10 < 11\"}",
+          "TSL_THEOREM {\"about\":[\"TsLeanProject.Index.double\"],\"axioms\":[\"propext\",\"sorryAx\"],\"hypotheses\":[],\"line\":6,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.double_two_claimed\",\"statement\":\"TsLeanProject.Index.double (TsLean.JsNum.int 2) = pure (TsLean.JsNum.int 4)\"}",
+          "TSL_THEOREM {\"about\":[],\"axioms\":[\"propext\"],\"hypotheses\":[],\"line\":9,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.int_add_comm_ok\",\"statement\":\"∀ (a b : Int), a + b = b + a\"}",
+          "TSL_THEOREM {\"about\":[],\"axioms\":[\"ProjProofs.bogus\"],\"hypotheses\":[],\"line\":20,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.uses_bad\",\"statement\":\"1 = 2 ∧ True\"}",
+          "TSL_DECL {\"deps\":[],\"fault\":true,\"lean\":\"TsLeanProject.Index.double\",\"opaques\":[],\"present\":true}"
+        ]
+      }
+    },
+    {
+      "op": "elaborate",
+      "workspace": "workspace",
+      "program": {
+        "name": "audit",
+        "file": "KernelAudit.lean",
+        "sha256": "4bf2d95e81c832157ff867382ac19346bd9372ae70b840d0df62c450367dc1d6"
+      },
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"TsLeanProject\",\"TsLeanProject.External\",\"TsLeanProject.Index\",\"TsLeanProject.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
+        ]
+      }
+    },
+    {
+      "op": "elaborate",
+      "workspace": "workspace",
+      "program": {
+        "name": "audit",
+        "file": "KernelAudit.lean",
+        "sha256": "c01e35b36482c69fd2c3be6aaeaed2ff35cfb83b74b989c1319a2f5d337a9f8c"
+      },
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "TSL_AUDIT {\"decl\":\"ProjProofs.bogus\",\"detail\":\"an axiom declared outside the Lean toolchain\",\"kind\":\"axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.by_decide_native._native.decide.ax_1_1\",\"detail\":\"an axiom declared outside the Lean toolchain\",\"kind\":\"axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.by_implemented_by._native.native_decide.ax_1_1\",\"detail\":\"an axiom declared outside the Lean toolchain\",\"kind\":\"axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.by_native._native.native_decide.ax_1_1\",\"detail\":\"an axiom declared outside the Lean toolchain\",\"kind\":\"axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":null,\"detail\":\"Lean.Compiler.implementedByAttr (1 entry): @[implemented_by]: compiled code differs from the kernel definition\",\"kind\":\"extension\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.by_axiom\",\"detail\":\"ProjProofs.bogus\",\"kind\":\"uses-axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.uses_bad\",\"detail\":\"ProjProofs.bogus\",\"kind\":\"uses-axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.by_decide_native\",\"detail\":\"ProjProofs.by_decide_native._native.decide.ax_1_1\",\"kind\":\"uses-axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.by_implemented_by\",\"detail\":\"ProjProofs.by_implemented_by._native.native_decide.ax_1_1\",\"kind\":\"uses-axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.by_native\",\"detail\":\"ProjProofs.by_native._native.native_decide.ax_1_1\",\"kind\":\"uses-axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.by_decidable_hack\",\"detail\":\"sorryAx\",\"kind\":\"uses-axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.double_two_claimed\",\"detail\":\"sorryAx\",\"kind\":\"uses-axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT {\"decl\":\"ProjProofs.fakeDec\",\"detail\":\"sorryAx\",\"kind\":\"uses-axiom\",\"module\":\"ProjProofs\"}",
+          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"TsLeanProject.External\",\"TsLeanProject.Index\",\"TsLeanProject.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
+        ]
+      }
+    }
+  ]
+}

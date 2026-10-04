@@ -1,6 +1,11 @@
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { auditLibrary, introspect } from "../../../src/lean/index.ts"
 import type { Introspection, IntrospectionFailure, LeanAudit, LeanRun, LeanToolchain } from "../../../src/lean/index.ts"
+import { PROJECT_LEAN_ROOT } from "../../../src/pipeline/layout.ts"
+import { projectTarget } from "../../../src/pipeline/target.ts"
+import type { VerifyTarget } from "../../../src/pipeline/target.ts"
+import { runVerifyPipeline } from "../../../src/pipeline/verify.ts"
+import type { VerifyEvidence } from "../../../src/pipeline/verify.ts"
 
 /** The scenario drivers (T-PIPE-03). A driver is a named function that runs a
  * fixed sequence of toolchain operations on a materialized scenario directory
@@ -42,6 +47,41 @@ export function leanSteps(tc: LeanToolchain, dir: string, args: unknown): LeanSt
   return { build, introspection, audits }
 }
 
+export interface VerifyPipelineArgs {
+  /** The project's tsconfig, relative to the scenario directory. */
+  readonly project: string
+  /** The generated Lake workspace, relative to the scenario directory (a directory of its own, outside the project). */
+  readonly workspace: string
+  /** The root namespace (default `TsLeanProject`). */
+  readonly namespace?: string
+  /** The proof library and its source directory (relative to the scenario directory), or `null`. */
+  readonly proofs: { readonly lib: string; readonly dir: string } | null
+}
+
+export interface VerifyPipelineResult {
+  readonly target: VerifyTarget
+  readonly evidence: VerifyEvidence
+}
+
+/** The repository this fixture is in (`packages/cli/test/fixtures/lean/` is five levels below it). */
+const REPO = resolve(import.meta.dirname, "../../../../..")
+
+/** `ts-lean verify --project` as `runVerifyPipeline(projectTarget(…))` on a materialized scenario (T-PIPE-04): the
+ * scenario's `files` are a small TypeScript project and, optionally, a proof library; the recorded calls are the
+ * pipeline's own (`build`, the introspection, one audit per library) in the generated workspace. Extraction and
+ * translation run for real (the TypeScript checker, no Lean); the evidence is what the report assembler reads. */
+export async function verifyPipeline(tc: LeanToolchain, dir: string, args: unknown): Promise<VerifyPipelineResult> {
+  const a = args as VerifyPipelineArgs
+  const target = projectTarget(REPO, join(dir, a.project), {
+    workspace: join(dir, a.workspace),
+    namespace: a.namespace ?? PROJECT_LEAN_ROOT,
+    proofs: a.proofs === null ? null : { lib: a.proofs.lib, dir: join(dir, a.proofs.dir) },
+  })
+  if ("problem" in target) throw new Error(target.problem)
+  return { target, evidence: await runVerifyPipeline(target, { toolchain: tc }) }
+}
+
 export const DRIVERS: Readonly<Record<string, (tc: LeanToolchain, dir: string, args: unknown) => unknown>> = {
   "lean-steps": leanSteps,
+  "verify-pipeline": verifyPipeline,
 }

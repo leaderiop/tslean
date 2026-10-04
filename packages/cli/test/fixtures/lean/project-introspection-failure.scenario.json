@@ -1,0 +1,107 @@
+{
+  "format": "tsl-lean-scenario/0",
+  "name": "project-introspection-failure",
+  "description": "A project whose proof library declares `TslVerifyIntrospect.run`, a name the introspection metaprogram defines itself: the library builds and the audit is clean, but the metaprogram does not elaborate (`already been declared`), so the introspection fails and the theorems step reports it, located in the <introspection> program.",
+  "driver": "verify-pipeline",
+  "args": {
+    "project": "project/tsconfig.json",
+    "workspace": "workspace",
+    "proofs": {
+      "lib": "ProjProofs",
+      "dir": "proofs"
+    }
+  },
+  "toolchain": "leanprover/lean4:4.34.0\n",
+  "files": {
+    "lean-toolchain": "leanprover/lean4:4.34.0\n",
+    "project/index.ts": "export function double(n: number): number {\n  return n * 2\n}\n",
+    "project/tsconfig.json": "{\"compilerOptions\":{\"target\":\"esnext\",\"strict\":true,\"module\":\"esnext\",\"moduleResolution\":\"bundler\",\"noEmit\":true},\"include\":[\"./**/*.ts\"]}\n",
+    "proofs/ProjProofs.lean": "import TsLeanProject.Index\n\nnamespace ProjProofs\nopen TsLean TsLeanProject.Index\n\ndef _root_.TslVerifyIntrospect.run : Nat := 1\n\ntheorem double_two : double (ε := Empty) (JsNum.int 2) = pure (JsNum.int 4) := by\n  rfl\n\nend ProjProofs\n"
+  },
+  "calls": [
+    {
+      "op": "build",
+      "workspace": "workspace",
+      "targets": [
+        "TsLeanProject",
+        "ProjProofs"
+      ],
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "info: tsl-verify-tsleanproject: no previous manifest, creating one from scratch",
+          "info: toolchain not updated; already up-to-date"
+        ]
+      }
+    },
+    {
+      "op": "elaborate",
+      "workspace": "workspace",
+      "program": {
+        "name": "introspection",
+        "file": "Introspect.lean",
+        "sha256": "0bda09e49ef80d2362200b4286749992bb849f67cf5b32e1172eb5b06937d581"
+      },
+      "result": {
+        "exit": 1,
+        "diagnostics": [
+          {
+            "file": "<introspection>/Introspect.lean",
+            "line": 281,
+            "column": 4,
+            "severity": "error",
+            "message": "`TslVerifyIntrospect.run` has already been declared"
+          },
+          {
+            "file": "<introspection>/Introspect.lean",
+            "line": 366,
+            "column": 0,
+            "severity": "error",
+            "message": "Type mismatch\n  run\nhas type\n  Nat\nbut is expected to have type\n  CommandElabM Unit"
+          },
+          {
+            "file": "<introspection>/Introspect.lean",
+            "line": 370,
+            "column": 0,
+            "severity": "error",
+            "message": "elaboration function for `TslVerifyIntrospect.«command#tsl_verify_introspect»` has not been implemented"
+          }
+        ],
+        "lines": []
+      }
+    },
+    {
+      "op": "elaborate",
+      "workspace": "workspace",
+      "program": {
+        "name": "audit",
+        "file": "KernelAudit.lean",
+        "sha256": "4bf2d95e81c832157ff867382ac19346bd9372ae70b840d0df62c450367dc1d6"
+      },
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"TsLeanProject\",\"TsLeanProject.External\",\"TsLeanProject.Index\",\"TsLeanProject.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
+        ]
+      }
+    },
+    {
+      "op": "elaborate",
+      "workspace": "workspace",
+      "program": {
+        "name": "audit",
+        "file": "KernelAudit.lean",
+        "sha256": "c01e35b36482c69fd2c3be6aaeaed2ff35cfb83b74b989c1319a2f5d337a9f8c"
+      },
+      "result": {
+        "exit": 0,
+        "diagnostics": [],
+        "lines": [
+          "TSL_AUDIT_SUMMARY {\"declarations\":0,\"moduleNames\":[\"TsLeanProject.External\",\"TsLeanProject.Index\",\"TsLeanProject.Shapes\"],\"modules\":0,\"replayMs\":0,\"replayed\":0,\"skipped\":0}"
+        ]
+      }
+    }
+  ]
+}

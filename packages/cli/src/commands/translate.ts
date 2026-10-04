@@ -1,6 +1,7 @@
 import { join, resolve } from "node:path"
 import type { ModuleSourceMap } from "@ts-lean/translate"
 import { DEFAULT_LEAN_ROOT, leanRootProblem } from "@ts-lean/translate"
+import { CORPUS } from "../pipeline/layout.ts"
 import { ProjectRefused, compareTree, formatDiagnostic, leanCorpusFiles, readTsirGoldens, writeLeanTree } from "../corpus.ts"
 
 /** `ts-lean translate` (T-P2-10, T-P2-43): TSIR → the Lean workspace.
@@ -31,7 +32,7 @@ export interface TranslateArgs {
 }
 
 export function parseTranslateArgs(argv: readonly string[]): TranslateArgs | string {
-  const args: TranslateArgs = { tsir: "fixtures/golden/tsir", out: "lean", namespace: DEFAULT_LEAN_ROOT, check: false, help: false }
+  const args: TranslateArgs = { tsir: CORPUS.goldens, out: CORPUS.leanDir, namespace: DEFAULT_LEAN_ROOT, check: false, help: false }
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]!
     if (a === "--tsir") {
@@ -62,9 +63,9 @@ Usage: ts-lean translate [--tsir <dir>] [--out <dir>] [--namespace <Root>] [--ch
 Options:
   --tsir <dir>        TSIR goldens: manifest.json + module documents, e.g.
                       the output of ts-lean extract --out
-                      (default: fixtures/golden/tsir)
+                      (default: ${CORPUS.goldens})
   --out, -o <dir>     Lean source root receiving <Root>.lean and <Root>/**
-                      (default: lean). <Root>/ is the translator's: a file
+                      (default: ${CORPUS.leanDir}). <Root>/ is the translator's: a file
                       it no longer produces is removed; a file it does not
                       generate there is refused (exit 2, nothing written)
   --namespace <Root>  Root namespace of the generated Lean (default

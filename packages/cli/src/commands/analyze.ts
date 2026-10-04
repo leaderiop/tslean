@@ -3,7 +3,9 @@ import { programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
 import { solveQueries } from "@ts-lean/smt"
 import { replayCounterexample, type ReplayEvidence } from "@ts-lean/smt/reify.ts"
 import { dirname, resolve } from "node:path"
-import { extractTypeValid, formatDiagnostic, ProjectRefused } from "../corpus.ts"
+import { formatDiagnostic, ProjectRefused } from "../corpus.ts"
+import { extractTypeValid } from "../pipeline/extract.ts"
+import { CORPUS, projectLayout } from "../pipeline/layout.ts"
 
 /** Exit codes: 0 report written; 2 usage/project problems. */
 
@@ -515,20 +517,10 @@ export async function runAnalyze(args: AnalyzeArgs): Promise<{
 }> {
   const project = args.project
   const explicit = project !== undefined
-  // The root is the tsconfig's own directory (as `extract` derives it), not
-  // a `tsconfig.json`-only regex: a tsconfig named anything else used to
-  // leave the tsconfig file itself as the "root" (C07.9).
-  let repoRoot: string
-  let tsconfig: string
-  if (explicit) {
-    const tsconfigAbs = resolve(project)
-    repoRoot = dirname(tsconfigAbs)
-    const prefix = repoRoot.endsWith("/") ? repoRoot : `${repoRoot}/`
-    tsconfig = tsconfigAbs.startsWith(prefix) ? tsconfigAbs.slice(prefix.length) : tsconfigAbs
-  } else {
-    repoRoot = resolve("fixtures")
-    tsconfig = "tsconfig.json"
-  }
+  // The root is the tsconfig's own directory (`projectLayout`, the one
+  // derivation `extract` and `verify` share), not a `tsconfig.json`-only
+  // regex (C07.9). The default is the corpus.
+  const { dir: repoRoot, tsconfig } = projectLayout(explicit ? project : CORPUS.tsconfig)
 
   const rows: QueryRow[] = []
   // One aggregate per analyzed function (the summary's unit; rows are per query).
@@ -555,7 +547,7 @@ export async function runAnalyze(args: AnalyzeArgs): Promise<{
   for (const mod of program.modules) {
     // Default corpus scope: the apps fixtures. An explicit --project
     // analyzes everything it contains.
-    if (!explicit && !mod.path.startsWith("apps/")) continue
+    if (!explicit && !mod.path.startsWith(CORPUS.scopePrefix)) continue
     const analyzed = await analyzeModule(mod, repoRoot, args.depth, args.timeoutMs)
     rows.push(...analyzed.rows)
     perFunction.push(...analyzed.functions)

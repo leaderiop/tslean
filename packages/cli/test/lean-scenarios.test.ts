@@ -365,8 +365,21 @@ const lineOf = (scenario: LeanScenario, file: string, pattern: RegExp): number =
 const findings = (a: LeanAudit, kind: string) => a.findings.filter((f) => f.kind === kind)
 
 describe("the committed Lean scenarios", () => {
-  it("are the seven first scenarios, each in canonical form, named for its file, recorded under the repository's toolchain", () => {
-    expect(stems).toEqual(["audit-source-token", "broken-proof", "external-hypothesis", "introspection-failure", "missing-library", "skip-kernel", "sorry-proof"])
+  it("are the seven first scenarios and the five project scenarios of T-PIPE-04, each in canonical form, named for its file, recorded under the repository's toolchain", () => {
+    expect(stems).toEqual([
+      "audit-source-token",
+      "broken-proof",
+      "external-hypothesis",
+      "introspection-failure",
+      "missing-library",
+      "project-broken-proof",
+      "project-external-hypothesis",
+      "project-introspection-failure",
+      "project-skip-kernel",
+      "project-sorry",
+      "skip-kernel",
+      "sorry-proof",
+    ])
     for (const name of stems) {
       const text = readFileSync(join(SCENARIO_DIR, `${name}.scenario.json`), "utf8")
       const s = decodeScenario(text)
@@ -383,14 +396,16 @@ describe("the committed Lean scenarios", () => {
     }
   })
 
-  it("replay exactly their recorded calls: a driver that asks for one more is refused", () => {
+  it("replay exactly their recorded calls: a driver that asks for one more is refused", async () => {
     for (const name of stems) {
-      const { scenario, dir } = replay(name)
+      const scenario = load(name)
+      const dir = temp()
+      materializeScenario(scenario, dir, { repo: REPO })
       const tc = recordedToolchain(scenario, dir, { repo: REPO })
-      DRIVERS[scenario.driver]!(tc, dir, scenario.args)
+      await DRIVERS[scenario.driver]!(tc, dir, scenario.args)
       expect(() => tc.version(dir), name).toThrow(UnrecordedLeanCall)
     }
-  })
+  }, 120000)
 
   it("broken-proof: the build fails, with the error located in the proof file; nothing downstream runs", () => {
     const { scenario, result } = replay("broken-proof")
