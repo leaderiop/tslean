@@ -3,7 +3,7 @@ id: T-FLOW-12
 title: "One container-shape table, read by both the walker and the flow enumeration"
 phase: FLOW
 lane: front
-status: in-progress
+status: review
 owner: claude-impl-flow12
 claimed_at: 2026-10-04T08:32Z
 size: S
@@ -76,3 +76,12 @@ export function fieldShape(table: RoleTable, field: string, value: unknown): "ex
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T08:50Z · claude-impl-flow12 · in-progress → review
+- Did: `FIELD_SHAPES` + `fieldShape(table, kind, field, value)` exported from `packages/tsir/src/flows.ts`, the only dispatch on container shape. The table's type is derived from `typeof FIELD_ROLES` (`ChildShapes<E>` maps exactly the non-`data` fields), so it is compile-time total in both directions: a new/reclassified child field without a shape, or a shape on a `data` field, is a TS error. `fieldShape` throws on an unknown table, kind or field and on a value that disagrees with the shape (list vs single node); the one value-dependent field is `lambda.body` (block or expression). `walk.ts#pushField` dispatches through it (`containerOf` and its `default: "exprs"` deleted); `flows.ts` `containerShapeOf` and the three field-name sets are deleted; `Enumeration#node` calls `fieldShape`. No cycle: `flows.ts` still never imports `walk.ts`. New describe in `flows.test.ts` (4 tests): shape table = non-data fields of FIELD_ROLES; `fieldShape` answers each and rejects the wrong container; unknown table/kind/field/data field throws; a child field injected into FIELD_ROLES at runtime without a shape makes `exprParts` AND `functionFlows` throw.
+- Acceptance: `rg -n -e containerOf packages/tsir/src` → no match (rc 1); `pnpm vitest run packages/tsir` → 16 files, 1553 passed (walk.test.ts, walk-guard, flows-roles, flows sweep unchanged); `pnpm typecheck:packages` clean; `pnpm check` (worktree) → only the 3 baseline failures of tests/differential/evaluate-decision.differential.test.ts (qadi effect@4.0.0), 198/199 files, 6437 passed; check-steps 49-53, 60, 70-82 run individually → rc 0 each; `node .tasks/tracker.mjs` → only "TRACKER.md is stale" (status moved off claimed; regenerated on main at merge, as in T-FLOW-03). No regenerated artifact changed.
+- Mutation tests: removing the `not` entry from FIELD_SHAPES → TS2741 at flows.ts; adding `extra: operand` to `expr.not` roles (a new container field) → TS2353/TS2741 (needs a node-type field and a shape); a shape for the `span` data field → TS2353; `if.else` shape changed to "expr" → 171 test failures (walk, flows-roles, sweep).
+- Evidence: commit on branch tsl/T-FLOW-12-container-shape-table.
+- Deviations: (1) signature gains `kind`: `fieldShape(table, kind, field, value)` — field names repeat across kinds with different shapes (`let.init` an expression, `loop.init` a block), so a kind-less dispatch is the very hole this closes. (2) `Shape` names changed: the walker's `exprs` (one or many) is now the flows vocabulary `expr` / `exprs`, decided statically by the table; the spec'd return type is kept, plus `bodyOrExpr` internal to the table. (3) the tests went in `flows.test.ts` (in `touches`), `flows-roles.test.ts` stays untouched as the task says.
+- Open: none.
+- Next: T-FLOW-04/05/09 can read `fieldShape`/`FIELD_SHAPES` if they need container shapes; any new child field in `FIELD_ROLES` now needs a `FIELD_SHAPES` entry in the same change (compile error otherwise).
