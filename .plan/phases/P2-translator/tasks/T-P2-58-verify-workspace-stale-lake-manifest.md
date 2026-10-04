@@ -3,7 +3,7 @@ id: T-P2-58
 title: "`verify --project` reuses a workspace whose `lake-manifest.json` pins another checkout of this repository: the build fails, or runs against another `TsLean`"
 phase: P2
 lane: evidence
-status: review
+status: done
 owner: impl-T-PIPE-04
 claimed_at: 2026-10-04T19:29Z
 size: S
@@ -68,3 +68,12 @@ Loud here because the old checkout was deleted. If it still existed, the Lean tr
 - Deviations: none (the deliverable `touches` of this task, `verify.ts` and `verify.test.ts`, are covered by T-PIPE-04's; the rule lives in `lean/workspace.ts` as D-07 Decision 5 says)
 - Open: none
 - Next: set `done` in the T-PIPE-04 merge commit
+
+### 2026-10-04T22:58Z · reviewer-T-PIPE-04 · review → done
+- Verdict: APPROVED, merged (ff-only). Covers T-PIPE-04 and T-P2-58 (D-01 §3).
+- Deviations ruled: (1) `leanModules` accepted (report assembler needs it); (2) `checkWorkspace` accepted; (3) touches accepted, rule (d) verified: removing `pipeline.test.ts` from SPAWNING_TESTS fails `tests/vitest-projects.test.ts`; (4) scenario format change accepted: the 7 old scenario files are untouched in the diff, `lean-scenarios.test.ts` still pins the stem list (now 12), step 81 equal; (5) accepted, pre-existing detail text; (6) accepted; (7) accepted (unreachable internal error, exit 1 is the right code); (8) census `cmp` run by me, identical.
+- Central claim: `rg extractProgram packages/cli/src` is only `pipeline/extract.ts`; every CLI command and `gen-tsir-goldens.mjs` go through `extractTypeValid`. Observation, not blocking, outside this task's touches: `scripts/tsl-census.mjs`, `check-determinism.mjs`, `check-assumptions.mjs`, `gen-loop-examples.mjs` and some package tests still call front `extractProgram` directly (no type validation); decide in a follow-up whether they stay.
+- Acceptance re-run by reviewer (real exit codes, no tail): pipeline.test.ts exit 0 (46, now 47), also with `TSL_LAKE=/nonexistent`; corpus `verify --gate` on clean main worktree vs branch: exit 0 both, report, digest and stderr byte-identical, stdout identical except the pnpm banner path, digest equals the committed golden; `--project` (2 modules / with proof library / ill-typed): exit 0, 0, 2 both sides, reports, stdout, stderr, tsir dirs identical (lakefile differs only by repo path); `analyze` corpus report cmp identical, ill-typed exit 2; `extract`, `translate --check` identical; census `qadi.json` cmp vs clean main identical; `drt --profile pr` then `nightly` (1000070 cases) exit 0, reports byte-identical to main; `lean-scenarios --check` exit 0 (12 equal); verify/lean-scenarios/analyze-type-valid/vitest-projects/test-tree-purity tests exit 0 (53); typecheck, hygiene, lean-seam, check-plan, both generators `--check`, rg deletion checks all as stated; gen-tsir-goldens on an ill-typed corpus copy: exit 1 with the located TSL-E001 (main would have generated from it).
+- Mutations: 25 run. Killed: translate-not-skipped, order theorems-first, no prepare, drop stale-manifest rule (also the real T-P2-58 test fails with `package directory not found: /nonexistent/effect-lean`), unparseable manifest kept, no type-valid check, swallowed introspection failure, audit always pass, audit skipped, refused definition, corpus needs-extract, introspection not passed on, manifest samePath, foreign lakefile guard, exit 2 -> code, exit pass/fail, extractProgram import in analyze, "apps/" literal in drt, analyze untyped, projectLayout regex, gen-tsir-goldens untyped. Survivors: (a) gen-tsir-goldens `return 1` -> `return 0`: a test gap, FIXED by the reviewer (commit "pin gen-tsir-goldens exit 1", one test in pipeline.test.ts, now killed); (b) dropping `relativeTo` in verify.ts and (c) ignoring the failures of the second corpus build: both survive; the code is moved unchanged from main, whose tests did not pin it either; not introduced here, unfiled.
+- Full gate: `pnpm check` on the rebased final tree (main 3fc3fe6f + branch, before this docs-only commit) -> exit 0, "run-check: all steps passed", exactly 3 KNOWN-FAILURE lines (evaluate-decision.differential). Baseline-only: yes. Load average 10 to 31 during the run, no timeouts.
+- Next: T-CLAIM-02 consumes `VerifyEvidence`/`reportOf`; T-PIPE-05 builds drt on `CORPUS`.
