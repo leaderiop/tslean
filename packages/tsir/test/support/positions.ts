@@ -137,7 +137,7 @@ export const roleFieldPaths: readonly string[] = (Object.keys(FIELD_ROLES) as Ro
 
 /** A second position of a field that holds two shapes: a lambda's statement body. */
 const extraExprPositions: ReadonlyArray<readonly [string, (c: TsirExpr) => TsirExpr]> = [
-  ["expr.lambda.body[block]", (c) => ({ k: "lambda", params: [], body: [ret(c)], captures: [], ...meta })],
+  ["lambda.stmt-body", (c) => ({ k: "lambda", params: [], body: [ret(c)], captures: [], ...meta })],
 ]
 
 
@@ -190,11 +190,52 @@ export const stmtKindCovered: { readonly [K in TsirStmt["k"]]: "leaf" | "positio
   loop: "positions", break: "leaf", continue: "leaf", return: "positions", throw: "positions", try: "positions", genBlock: "positions",
 }
 
+/** The names the expression positions had before they were derived from
+ * `FIELD_ROLES` (first position of a kind: the bare kind name; the others:
+ * "<kind>.<part>"). Consumers select positions by these names (for example
+ * `widening-flows.test.ts`), so they are kept; a field without an alias is
+ * listed under its path. */
+const LEGACY_NAMES: Readonly<Record<string, string>> = {
+  "expr.field.obj": "field",
+  "expr.index.arr": "index",
+  "expr.index.index": "index.index",
+  "expr.call.args": "call",
+  "expr.libCall.receiver": "libCall",
+  "expr.libCall.args": "libCall.args",
+  "expr.extCall.receiver": "extCall",
+  "expr.extCall.args": "extCall.args",
+  "expr.num.args": "num",
+  "expr.strConcat.parts": "strConcat",
+  "expr.eq.r": "eq",
+  "expr.eq.l": "eq.l",
+  "expr.logic.r": "logic",
+  "expr.logic.l": "logic.l",
+  "expr.not.arg": "not",
+  "expr.cond.else": "cond",
+  "expr.cond.test": "cond.test",
+  "expr.cond.then": "cond.then",
+  "expr.object.fields": "object",
+  "expr.spreadUpdate.fields": "spreadUpdate",
+  "expr.spreadUpdate.base": "spreadUpdate.base",
+  "expr.spreadMerge.sources": "spreadMerge",
+  "source.spread.value": "spreadMerge.spread",
+  "source.when.test": "spreadMerge.when.test",
+  "source.when.then": "spreadMerge.when.then",
+  "source.props.fields": "spreadMerge.props",
+  "item.spread.value": "array",
+  "item.item.value": "array.item",
+  "expr.lambda.body": "lambda",
+  "expr.typeTest.arg": "typeTest",
+  "expr.assumeCast.arg": "assumeCast",
+  "expr.yieldStar.arg": "yieldStar",
+}
+
 /** Every expression position: the probe placed in every non-`data` field of
  * every kind that holds it inside an expression (derived from `FIELD_ROLES`
- * through `fieldPositions`), plus the lambda statement body. */
+ * through `fieldPositions`), plus the lambda statement body. A superset of the
+ * positions of the hand lists this replaced (`exprCases`, `moreExprPositions`). */
 export const exprPositions: ReadonlyArray<readonly [string, (c: TsirExpr) => TsirExpr]> = [
-  ...fieldPositions.flatMap(({ path, build, result }) => (result === "stmt" ? [] : [[path, (c: TsirExpr) => build(c) as TsirExpr] as const])),
+  ...fieldPositions.flatMap(({ path, build, result }) => (result === "stmt" ? [] : [[LEGACY_NAMES[path] ?? path, (c: TsirExpr) => build(c) as TsirExpr] as const])),
   ...extraExprPositions,
 ]
 
