@@ -32,10 +32,55 @@ export async function asyncBoom(message: string): Promise<never> { throw new Err
 export function recurse(n: number): number { return recurse(n + 1) + 1 }
 export function hang(): never { for (;;) {} }
 export function exit(): never { process.exit(3) }
+export function nameGetterThrows(): never { const e = new Error("x"); Object.defineProperty(e, "name", { get(): string { throw new Error("name getter") } }); throw e }
+export function messageGetterThrows(): never { const e = new RangeError("x"); Object.defineProperty(e, "message", { get(): string { throw new Error("message getter") } }); throw e }
+const hostile = (target: object): object => new Proxy(target, {
+  get(): never { throw new Error("get trap") },
+  getPrototypeOf(): never { throw new Error("getPrototypeOf trap") },
+  ownKeys(): never { throw new Error("ownKeys trap") },
+  getOwnPropertyDescriptor(): never { throw new Error("descriptor trap") },
+  has(): never { throw new Error("has trap") },
+})
+export function throwProxy(): never { throw hostile({}) }
+export function throwErrorProxy(): never { throw hostile(new Error("e")) }
+export function returnProxy(): unknown { return hostile({}) }
+export function returnProxyInArray(): unknown { return [1, hostile({})] }
+export function returnRevoked(): unknown { const r = Proxy.revocable({}, {}); r.revoke(); return r.proxy }
+export function retCircular(): unknown { const a: Record<string, unknown> = {}; a.self = a; a.pair = [a, a]; return a }
+export function cycleWithAccessor(): unknown { const o: Record<string, unknown> = { y: 1 }; Object.defineProperty(o, "acc", { get(): number { return 1 }, enumerable: true }); o.self = o; return o }
+export function diamond(): unknown { let a: unknown = {}; for (let i = 0; i < 60; i += 1) a = { l: a, r: a }; return a }
+export function deepArray(): unknown { let a: unknown[] = []; for (let i = 0; i < 100000; i += 1) a = [a]; return a }
+export function hugeString(): string { return "x".repeat(30_000_000) }
+export function hugeArray(): number[] { return new Array(2_000_000).fill(1) }
+export function sparseArray(): unknown { return new Array(3_000_000) }
+export function hugeStdout(): number { process.stdout.write("y".repeat(2_000_000) + "\\n"); return 1 }
+export async function asyncLoop(): Promise<number> { for (;;) await null }
+export async function asyncLoopMacro(): Promise<number> { for (;;) await new Promise<void>((r) => setImmediate(r)) }
+export function exitLater(): number { setTimeout(() => process.exit(5), 20); return 1 }
+export function lateThrow(): number { setTimeout(() => { throw new Error("late") }, 20); return 1 }
+export function lateReject(): number { void Promise.reject(new Error("late reject")); return 1 }
+export function neverResolves(): Promise<number> { return new Promise<number>(() => {}) }
+export function thenable(): unknown { return { then(resolve: (v: number) => void): void { resolve(5) } } }
+export function thenableThrows(): unknown { return { then(): void { throw new Error("then threw") } } }
+export async function asyncStack(n: number): Promise<number> { return (await asyncStack(n + 1)) + 1 }
+export function mutateBigint(o: { x: unknown }): number { o.x = 1n; return 1 }
+export function mutateFunction(o: { x: unknown }): number { o.x = () => 1; return 1 }
+export function dateResult(): Date { return new Date(0) }
+export function regexpResult(): RegExp { return /a+/g }
+export function nullProto(): unknown { const o = Object.create(null); o.x = 1; return o }
+export function emitUncaught(): number { process.emit("uncaughtException" as never, new Error("fake") as never); return 1 }
 export const answer = 42
 export const notCallable = 7
 let calls = 0
 export function countCall(): number { calls += 1; return calls }
+`,
+  },
+  {
+    name: "marks-on-load.ts",
+    source: `
+import { appendFileSync } from "node:fs"
+appendFileSync(new URL("./marks-on-load.log", import.meta.url), "loaded\\n")
+export function ping(): number { return 1 }
 `,
   },
   { name: "syntax-error.ts", source: "export function f(: number { return 1 }\n" },

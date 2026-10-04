@@ -454,6 +454,46 @@ const erasedText = (e: Erased): string => {
   }
 }
 
+/** Where a bigint sits inside a value the call left in an argument (the runner lets bigint through the clone;
+ * the model has no tsl-value form for it, so the report names each position, as it always did). The walk
+ * mirrors the runner's: plain containers only, at most nine facts, 64 levels. */
+function bigintPaths(v: unknown, path: string, out: string[], depth: number): void {
+  if (depth > 64 || out.length > 8) return
+  if (typeof v === "bigint") {
+    out.push(`${path}: a bigint value`)
+    return
+  }
+  if (v === null || typeof v !== "object") return
+  const proto: unknown = Object.getPrototypeOf(v)
+  if (proto !== Object.prototype && proto !== Array.prototype && proto !== Map.prototype && proto !== Set.prototype && proto !== null) return
+  if (v instanceof Map) {
+    let i = 0
+    for (const [k, x] of v as Map<unknown, unknown>) {
+      bigintPaths(k, `${path}<key #${i}>`, out, depth + 1)
+      bigintPaths(x, `${path}<value #${i}>`, out, depth + 1)
+      i += 1
+    }
+    return
+  }
+  if (v instanceof Set) {
+    let i = 0
+    for (const x of v as Set<unknown>) {
+      bigintPaths(x, `${path}{#${i}}`, out, depth + 1)
+      i += 1
+    }
+    return
+  }
+  if (Array.isArray(v)) {
+    for (let i = 0; i < v.length; i += 1) if (i in v) bigintPaths(v[i], `${path}[${i}]`, out, depth + 1)
+    return
+  }
+  for (const key of Object.keys(v)) {
+    const d = Object.getOwnPropertyDescriptor(v, key)
+    if (d !== undefined && (d.get !== undefined || d.set !== undefined)) continue
+    bigintPaths((v as Record<string, unknown>)[key], `${path}.${key}`, out, depth + 1)
+  }
+}
+
 /** Encode what the worker saw into a `NodeCapture` (type-guided), with the
  * Node-side observations the model has no counterpart for as violations. */
 export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, codec: ValueCodec): NodeCapture {
@@ -470,6 +510,10 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
   const r = { value: outcome.k === "returned" ? outcome.value : outcome.thrown.k === "value" ? outcome.thrown.value : undefined, args: outcome.argsAfter }
   const violations = outcome.erased.map(erasedText)
   const thrown = outcome.k === "threw"
+  const bigints: string[] = []
+  if (r.value !== undefined) bigintPaths(r.value, thrown ? "$<thrown>" : "$", bigints, 0)
+  r.args.forEach((a, i) => bigintPaths(a, `$arg${i}`, bigints, 0))
+  violations.push(...bigints)
   const ty = thrown ? (fn.throws === "opaque" || fn.throws === null ? null : fn.throws) : fn.result
   // Typed where the declaration guides; structural exactly where it does not (an opaque or non-throwing
   // `throws`, `ty === null`): forcing a type there would reject a correct translation.

@@ -65,6 +65,7 @@ export interface TsRunner {
   run(calls: readonly TsCall[]): Promise<TsOutcome[]>
   /** Workers replaced after a fault (a timeout, a death). */
   readonly restarts: number
+  /** Pending calls resolve to `runner: died`; a `run` after `close` does the same without starting a worker. */
   close(): void
 }
 
@@ -75,9 +76,26 @@ export const DEFAULT_LOAD_TIMEOUT_MS = 60000
 const WORKER_SOURCE = `
 const { workerData, parentPort } = require("node:worker_threads")
 const PLAIN = new Set([Object.prototype, Array.prototype, Map.prototype, Set.prototype, null])
-function erasedIn(v, path, out, depth) {
-  if (depth > 64 || out.length > 8) return
+const MAX_FACTS = 8
+const MAX_NODES = 50000
+function describe(failure) {
+  try { return failure instanceof Error ? String(failure.message) : String(failure) } catch { return "an unprintable value" }
+}
+// Walks a value the clone is about to copy. Total on any value the program can
+// build: a cycle is cut at the ancestor, a shared sub-structure is bounded by a
+// node budget (a diamond of depth n has 2^n paths), and a sparse array stops
+// after MAX_FACTS holes. A hostile value (a throwing trap or getter) makes it
+// throw: the caller turns that into \`runner: uncloneable\`.
+function erasedIn(v, path, out, state) {
+  if (state.depth > 64 || out.length > MAX_FACTS || state.nodes > MAX_NODES) return
   if (v === null || typeof v !== "object") return
+  if (state.ancestors.has(v)) return
+  state.nodes += 1
+  state.ancestors.add(v)
+  state.depth += 1
+  try { visit(v, path, out, state) } finally { state.depth -= 1; state.ancestors.delete(v) }
+}
+function visit(v, path, out, state) {
   const proto = Object.getPrototypeOf(v)
   if (!PLAIN.has(proto)) {
     const ctor = proto && proto.constructor && proto.constructor.name
@@ -85,15 +103,16 @@ function erasedIn(v, path, out, depth) {
     return
   }
   if (Object.getOwnPropertySymbols(v).length > 0) out.push({ path, what: "symbol-keys" })
-  if (v instanceof Map) { let i = 0; for (const [k, x] of v) { erasedIn(k, path + "<key #" + i + ">", out, depth + 1); erasedIn(x, path + "<value #" + i + ">", out, depth + 1); i += 1 } return }
-  if (v instanceof Set) { let i = 0; for (const x of v) { erasedIn(x, path + "{#" + i + "}", out, depth + 1); i += 1 } return }
-  if (Array.isArray(v)) { for (let i = 0; i < v.length; i += 1) { if (!(i in v)) out.push({ path: path + "[" + i + "]", what: "hole" }); else erasedIn(v[i], path + "[" + i + "]", out, depth + 1) } return }
+  if (v instanceof Map) { let i = 0; for (const [k, x] of v) { erasedIn(k, path + "<key #" + i + ">", out, state); erasedIn(x, path + "<value #" + i + ">", out, state); i += 1 } return }
+  if (v instanceof Set) { let i = 0; for (const x of v) { erasedIn(x, path + "{#" + i + "}", out, state); i += 1 } return }
+  if (Array.isArray(v)) { for (let i = 0; i < v.length && out.length <= MAX_FACTS && state.nodes <= MAX_NODES; i += 1) { if (!(i in v)) out.push({ path: path + "[" + i + "]", what: "hole" }); else erasedIn(v[i], path + "[" + i + "]", out, state) } return }
   for (const key of Object.keys(v)) {
     const d = Object.getOwnPropertyDescriptor(v, key)
     if (d && (d.get || d.set)) { out.push({ path: path + "." + key, what: "accessor" }); continue }
-    erasedIn(v[key], path + "." + key, out, depth + 1)
+    erasedIn(v[key], path + "." + key, out, state)
   }
 }
+const walk = (v, path, out) => erasedIn(v, path, out, { depth: 0, nodes: 0, ancestors: new Set() })
 function errorInfo(e) {
   let ctor = "Error"
   try { const p = Object.getPrototypeOf(e); ctor = (p && p.constructor && p.constructor.name) || "Error" } catch {}
@@ -114,27 +133,32 @@ async function drain() {
     } else {
       let outcome
       try {
-        const target = mod[call.exportName]
-        if (call.kind === "constant") outcome = { ok: true, value: target }
-        else if (typeof target !== "function") outcome = { runner: "not-callable", message: "export " + JSON.stringify(call.exportName) + " is not a function" }
-        else {
-          const r = target(...call.args)
-          outcome = { ok: true, value: call.async ? await r : r }
+        try {
+          const target = mod[call.exportName]
+          if (call.kind === "constant") outcome = { ok: true, value: target }
+          else if (typeof target !== "function") outcome = { runner: "not-callable", message: "export " + JSON.stringify(call.exportName) + " is not a function" }
+          else {
+            const r = target(...call.args)
+            outcome = { ok: true, value: call.async ? await r : r }
+          }
+        } catch (thrown) {
+          if (thrown instanceof RangeError && /Maximum call stack size exceeded/.test(String(thrown.message))) outcome = { stack: true }
+          else if (thrown instanceof Error) outcome = { ok: false, error: errorInfo(thrown) }
+          else outcome = { ok: false, value: thrown }
         }
-      } catch (thrown) {
-        if (thrown instanceof RangeError && /Maximum call stack size exceeded/.test(String(thrown.message))) outcome = { stack: true }
-        else if (thrown instanceof Error) outcome = { ok: false, error: errorInfo(thrown) }
-        else outcome = { ok: false, value: thrown }
+        const erased = []
+        if (outcome.ok === true || (outcome.ok === false && outcome.error === undefined)) walk(outcome.value, outcome.ok ? "$" : "$<thrown>", erased)
+        call.args.forEach((a, i) => walk(a, "$arg" + i, erased))
+        reply = { id: call.id, ...outcome, args: call.args, erased }
+      } catch (hostile) {
+        // A value whose traps or getters throw (a Proxy, an Error with a throwing name): it cannot be described, so it cannot be carried. The worker, and its module state, survive.
+        reply = { id: call.id, runner: "uncloneable", message: "the value cannot be inspected: " + describe(hostile) }
       }
-      const erased = []
-      if (outcome.ok === true || (outcome.ok === false && outcome.error === undefined)) erasedIn(outcome.value, outcome.ok ? "$" : "$<thrown>", erased, 0)
-      call.args.forEach((a, i) => erasedIn(a, "$arg" + i, erased, 0))
-      reply = { id: call.id, ...outcome, args: call.args, erased }
     }
     try {
       parentPort.postMessage(reply)
     } catch (failure) {
-      parentPort.postMessage({ id: call.id, runner: "uncloneable", message: failure instanceof Error ? failure.message : String(failure) })
+      parentPort.postMessage({ id: call.id, runner: "uncloneable", message: describe(failure) })
     }
   }
   busy = false
@@ -142,7 +166,7 @@ async function drain() {
 parentPort.on("message", (call) => { queue.push(call); void drain() })
 import(workerData.moduleUrl).then(
   (m) => { mod = m; parentPort.postMessage({ ready: true }) },
-  (failure) => { loadError = "cannot load module: " + (failure instanceof Error ? failure.message : String(failure)); parentPort.postMessage({ ready: true }) },
+  (failure) => { loadError = "cannot load module: " + describe(failure); parentPort.postMessage({ ready: true }) },
 )
 `
 
@@ -185,6 +209,7 @@ class Runner implements TsRunner {
   private ready = false
   private generation = 0
   private nextId = 0
+  private closed = false
   private readonly queue: QueuedCall[] = []
   private timer: ReturnType<typeof setTimeout> | null = null
 
@@ -328,6 +353,10 @@ class Runner implements TsRunner {
 
   /** The head call gets `outcome`; the worker is replaced and the rest re-sent. */
   private fault(outcome: TsOutcome): void {
+    if (this.queue.length === 0) {
+      this.clearTimer() // nothing is running: a healthy idle worker is never killed
+      return
+    }
     const head = this.queue.shift()
     this.restarts += 1
     this.stop()
@@ -345,6 +374,7 @@ class Runner implements TsRunner {
   run(calls: readonly TsCall[]): Promise<TsOutcome[]> {
     try {
       if (calls.length === 0) return Promise.resolve([])
+      if (this.closed) return Promise.resolve(calls.map((): TsOutcome => ({ k: "runner", cause: "died", message: "the runner was closed" })))
       const wasIdle = this.queue.length === 0
       const results = calls.map((call) => new Promise<TsOutcome>((done) => {
         const q: QueuedCall = { id: this.nextId++, call, done }
@@ -360,6 +390,7 @@ class Runner implements TsRunner {
   }
 
   close(): void {
+    this.closed = true
     try {
       this.failAll({ k: "runner", cause: "died", message: "the runner was closed" })
     } catch {

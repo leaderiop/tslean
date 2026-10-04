@@ -51,6 +51,28 @@ const BEHAVIOURS_TABLE: readonly Behaviour[] = [
   { call: call("countCall"), kinds: ["returned"] },
   { call: call("hang"), kinds: ["timeout"] },
   { call: call("exit"), kinds: ["runner"] },
+  // Exotic rows (review round 1). The late-fault rows (exitLater, lateThrow, lateReject) kill the worker after the call returned, so a later call of a random sequence may legitimately see `died`; they have their own deterministic tests, as have the rows whose cost depends on machine load (deepArray, asyncStack, the huge values).
+  { call: call("nameGetterThrows"), kinds: ["runner"] },
+  { call: call("messageGetterThrows"), kinds: ["runner"] },
+  { call: call("throwProxy"), kinds: ["runner"] },
+  { call: call("throwErrorProxy"), kinds: ["runner"] },
+  { call: call("returnProxy"), kinds: ["runner"] },
+  { call: call("returnProxyInArray"), kinds: ["runner"] },
+  { call: call("returnRevoked"), kinds: ["runner"] },
+  { call: call("retCircular"), kinds: ["returned"] },
+  { call: call("diamond"), kinds: ["returned"] },
+  { call: { exportName: "asyncLoop", kind: "function", async: true, args: [] }, kinds: ["timeout"] },
+  { call: { exportName: "asyncLoopMacro", kind: "function", async: true, args: [] }, kinds: ["timeout"] },
+  { call: { exportName: "neverResolves", kind: "function", async: true, args: [] }, kinds: ["timeout"] },
+  { call: { exportName: "thenable", kind: "function", async: true, args: [] }, kinds: ["returned"] },
+  { call: call("thenable"), kinds: ["runner"] },
+  { call: { exportName: "thenableThrows", kind: "function", async: true, args: [] }, kinds: ["threw"] },
+  { call: call("mutateBigint", { x: 0 }), kinds: ["returned"] },
+  { call: call("mutateFunction", { x: 0 }), kinds: ["runner"] },
+  { call: call("dateResult"), kinds: ["returned"] },
+  { call: call("regexpResult"), kinds: ["returned"] },
+  { call: call("nullProto"), kinds: ["returned"] },
+  { call: call("emitUncaught"), kinds: ["returned"] },
 ]
 
 describe("openTsRunner: totality", () => {

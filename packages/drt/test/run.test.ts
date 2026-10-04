@@ -9,7 +9,7 @@ import { corpusFunctions } from "../../cli/src/commands/drt.ts"
 import { readTsirGoldens } from "../../cli/src/corpus.ts"
 import { compareValues } from "../src/compare.ts"
 import type { LeanAnswer, NodeCapture } from "../src/compare.ts"
-import { OracleProcess, argsFromJson, classifyCase, makeCase, mergeReports, runDrt, runSingle } from "../src/run.ts"
+import { OracleProcess, argsFromJson, captureNode, classifyCase, makeCase, mergeReports, runDrt, runSingle } from "../src/run.ts"
 import { openTsRunner } from "../src/tsrunner.ts"
 import type { DrtFunction, DrtOptions, DrtReport } from "../src/run.ts"
 
@@ -518,5 +518,28 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     expect(classifyCase(inside, node, answered, sig, codec).bucket).toBe("agree")
     const ill = makeCase(f, ["x"], 0, codec)
     expect(classifyCase(ill, node, answered, sig, codec)).toMatchObject({ bucket: "harness", detail: expect.stringContaining("generator defect: argument 0") })
+  })
+})
+
+describe("captureNode: a bigint the call left behind (T-RUN-01, deviation 5)", () => {
+  const codec = valueCodec(typeTable([]))
+  const num = { k: "num" } as const
+  const arr = { k: "array", elem: num, readonly: false } as const
+  const fn: DrtFunction = { key: "k", module: "m", name: "f", kind: "function", exported: true, params: [arr], result: num, throws: null, refused: null, modulePath: "/x.ts", mutatesParams: [], mutatesCaptures: false, async: false }
+  const input = codec.encodeAt([2], arr)
+  const c = { index: 0, args: input.ok ? [input.value] : [], request: "", illTyped: false, illTypedReason: null, outside: null }
+
+  it("names every position of a bigint in an argument after the call, as the old worker did, then the mutation", () => {
+    const capture = captureNode(fn, c, { k: "returned", value: 1, argsAfter: [[1n, 2, 3n]], erased: [] }, codec)
+    expect(capture).toMatchObject({ k: "ok" })
+    expect((capture as unknown as { violations: string[] }).violations).toEqual([
+      "$arg0[0]: a bigint value",
+      "$arg0[2]: a bigint value",
+      "$arg0: argument mutated by the call (it no longer encodes ($[0]: expected a number, got a bigint)); the model has no post-state for it",
+    ])
+  })
+
+  it("a bigint result is unencodable, as before", () => {
+    expect(captureNode(fn, c, { k: "returned", value: 5n, argsAfter: [[2]], erased: [] }, codec)).toMatchObject({ k: "unencodable", what: "result" })
   })
 })

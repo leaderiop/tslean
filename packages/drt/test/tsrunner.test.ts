@@ -1,3 +1,4 @@
+import * as nodeFs from "node:fs"
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -14,6 +15,14 @@ const fixtureDir = mkdtempSync(path.join(tmpdir(), "tsl-tsrunner-"))
 for (const fixture of FIXTURES) writeFileSync(path.join(fixtureDir, fixture.name), fixture.source)
 const fixturePath = (name: string): string => path.join(fixtureDir, name)
 const BEHAVIOURS = fixturePath("behaviours.ts")
+
+// The repository's Node typings are a narrow shim; the marker-file tests read through this view.
+const { existsSync, readFileSync } = nodeFs as unknown as { existsSync(p: string): boolean; readFileSync(p: string, encoding: string): string }
+interface Emitter {
+  on(event: string, listener: (e: unknown) => void): void
+  off(event: string, listener: (e: unknown) => void): void
+}
+const proc = process as unknown as Emitter
 
 const call = (exportName: string, ...args: unknown[]): TsCall => ({ exportName, kind: "function", async: false, args })
 const asyncCall = (exportName: string, ...args: unknown[]): TsCall => ({ exportName, kind: "function", async: true, args })
@@ -156,5 +165,180 @@ describe("openTsRunner: isolation", () => {
     const calls = Array.from({ length: 50 }, (_, i) => call("add", i, 1))
     const outs = await runOnce(BEHAVIOURS, calls)
     expect(outs.map((o) => (o as { value: number }).value)).toEqual(calls.map((_, i) => i + 1))
+  })
+})
+
+// Review round 1: the runner's own faults and the exotic values a program can
+// build. Every row resolves to an outcome, the host sees no uncaught exception,
+// and a value the worker cannot describe does not cost the worker its state.
+describe("openTsRunner: the runner's own faults", () => {
+  const countOf = (o: TsOutcome | undefined): unknown => (o?.k === "returned" ? o.value : o)
+
+  it("a call whose arguments cannot be cloned leaves no timer behind: the idle worker is not killed and keeps its state", async () => {
+    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 250, isolation: "per-module" })
+    opened.push(runner)
+    expect(countOf((await runner.run([call("countCall")]))[0])).toBe(1)
+    expect(await runner.run([call("add", () => 1, 2)])).toMatchObject([{ k: "runner", cause: "uncloneable" }])
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    expect(countOf((await runner.run([call("countCall")]))[0])).toBe(2)
+    expect(runner.restarts).toBe(0)
+  })
+
+  it("a timer that fires with an empty queue is a no-op: fault() never kills an idle, healthy worker", async () => {
+    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation: "per-module" })
+    opened.push(runner)
+    expect(countOf((await runner.run([call("countCall")]))[0])).toBe(1)
+    ;(runner as unknown as { fault(o: TsOutcome): void }).fault({ k: "timeout", ms: 5000 })
+    expect(runner.restarts).toBe(0)
+    expect(countOf((await runner.run([call("countCall")]))[0])).toBe(2)
+  })
+
+  it("an uncloneable head in a pipelined batch hands the clock to the next call, which then times out on its own budget", async () => {
+    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 300, isolation: "per-module" })
+    opened.push(runner)
+    await runner.run([call("countCall")])
+    const outs = await runner.run([call("add", () => 1, 2), call("hang"), call("countCall")])
+    expect(outs.map((o) => o.k)).toEqual(["runner", "timeout", "returned"])
+    expect(runner.restarts).toBe(1)
+  })
+
+  it("a run after close() resolves to died without starting a worker", async () => {
+    const markerPath = fixturePath("marks-on-load.ts")
+    const logPath = fixturePath("marks-on-load.log")
+    const runner = openTsRunner(markerPath, { timeoutMs: 5000, isolation: "per-module" })
+    expect(await runner.run([call("ping")])).toMatchObject([{ k: "returned", value: 1 }])
+    runner.close()
+    const loads = (): number => (existsSync(logPath) ? readFileSync(logPath, "utf8").split("\n").filter((l) => l === "loaded").length : 0)
+    expect(loads()).toBe(1)
+    expect(await runner.run([call("ping"), call("ping")])).toMatchObject([{ k: "runner", cause: "died", message: "the runner was closed" }, { k: "runner", cause: "died" }])
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    expect(loads()).toBe(1)
+    runner.close()
+    expect(await runner.run([call("ping")])).toMatchObject([{ k: "runner", cause: "died" }])
+    expect(runner.restarts).toBe(0)
+  })
+
+  it("a run on a runner closed before its first run resolves to died and never loads the module", async () => {
+    const logPath = fixturePath("marks-on-load.log")
+    const before = existsSync(logPath) ? readFileSync(logPath, "utf8").length : 0
+    const runner = openTsRunner(fixturePath("marks-on-load.ts"), { timeoutMs: 5000, isolation: "per-call" })
+    runner.close()
+    expect(await runner.run([call("ping")])).toMatchObject([{ k: "runner", cause: "died" }])
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    expect(existsSync(logPath) ? readFileSync(logPath, "utf8").length : 0).toBe(before)
+  })
+})
+
+describe("openTsRunner: exotic values and faults (D-06 totality table)", () => {
+  interface Row {
+    readonly name: string
+    readonly call: TsCall
+    readonly expect: Record<string, unknown>
+    /** `kept`: the worker survives (no restart) and the module counter goes on; `fresh`: the worker was replaced. */
+    readonly state: "kept" | "fresh"
+  }
+  const rows: readonly Row[] = [
+    { name: "an Error whose name getter throws", call: call("nameGetterThrows"), expect: { k: "runner", cause: "uncloneable" }, state: "kept" },
+    { name: "an Error whose message getter throws", call: call("messageGetterThrows"), expect: { k: "runner", cause: "uncloneable" }, state: "kept" },
+    { name: "a thrown Proxy with throwing traps", call: call("throwProxy"), expect: { k: "runner", cause: "uncloneable" }, state: "kept" },
+    { name: "a thrown Proxy of an Error with throwing traps", call: call("throwErrorProxy"), expect: { k: "runner", cause: "uncloneable" }, state: "kept" },
+    { name: "a returned Proxy with throwing traps", call: call("returnProxy"), expect: { k: "runner", cause: "uncloneable" }, state: "kept" },
+    { name: "a Proxy nested in a returned array", call: call("returnProxyInArray"), expect: { k: "runner", cause: "uncloneable" }, state: "kept" },
+    { name: "a returned revoked Proxy", call: call("returnRevoked"), expect: { k: "runner", cause: "uncloneable" }, state: "kept" },
+    { name: "a circular return (with shared references)", call: call("retCircular"), expect: { k: "returned" }, state: "kept" },
+    { name: "a cycle holding an accessor (one fact, not one per lap)", call: call("cycleWithAccessor"), expect: { k: "returned", erased: [{ path: "$.acc", what: "accessor" }] }, state: "kept" },
+    { name: "a 60-level diamond (2^60 paths)", call: call("diamond"), expect: { k: "returned" }, state: "kept" },
+    { name: "a 100000-deep array", call: call("deepArray"), expect: { k: "runner", cause: "uncloneable" }, state: "kept" },
+    { name: "a 30 MB string", call: call("hugeString"), expect: { k: "returned" }, state: "kept" },
+    { name: "a 2-million element array", call: call("hugeArray"), expect: { k: "returned" }, state: "kept" },
+    { name: "a 3-million hole sparse array", call: call("sparseArray"), expect: { k: "returned", erased: expect.arrayContaining([{ path: "$[0]", what: "hole" }]) }, state: "kept" },
+    { name: "2 MB written to stdout", call: call("hugeStdout"), expect: { k: "returned", value: 1 }, state: "kept" },
+    { name: "a synchronous infinite loop", call: call("hang"), expect: { k: "timeout" }, state: "fresh" },
+    { name: "an async microtask infinite loop", call: asyncCall("asyncLoop"), expect: { k: "timeout" }, state: "fresh" },
+    { name: "an async macrotask infinite loop", call: asyncCall("asyncLoopMacro"), expect: { k: "timeout" }, state: "fresh" },
+    { name: "a never-resolving promise", call: asyncCall("neverResolves"), expect: { k: "timeout" }, state: "fresh" },
+    { name: "a thenable, awaited", call: asyncCall("thenable"), expect: { k: "returned", value: 5 }, state: "kept" },
+    { name: "a thenable, returned without await", call: call("thenable"), expect: { k: "runner", cause: "uncloneable" }, state: "kept" },
+    { name: "a thenable whose then throws", call: asyncCall("thenableThrows"), expect: { k: "threw", thrown: { k: "error", error: { message: "then threw" } } }, state: "kept" },
+    { name: "an async stack overflow", call: asyncCall("asyncStack", 0), expect: { k: "stack" }, state: "kept" },
+    { name: "an argument mutated to a bigint", call: call("mutateBigint", { x: 0 }), expect: { k: "returned", argsAfter: [{ x: 1n }] }, state: "kept" },
+    { name: "an argument mutated to a function", call: call("mutateFunction", { x: 0 }), expect: { k: "runner", cause: "uncloneable" }, state: "kept" },
+    { name: "a Date", call: call("dateResult"), expect: { k: "returned", erased: [{ path: "$", what: "instance", detail: "Date" }] }, state: "kept" },
+    { name: "a RegExp", call: call("regexpResult"), expect: { k: "returned", erased: [{ path: "$", what: "instance", detail: "RegExp" }] }, state: "kept" },
+    { name: "a null-prototype object", call: call("nullProto"), expect: { k: "returned", value: { x: 1 }, erased: [] }, state: "kept" },
+    { name: "process.emit(uncaughtException) inside the worker", call: call("emitUncaught"), expect: { k: "returned", value: 1 }, state: "kept" },
+    { name: "process.exit in the call", call: call("exit"), expect: { k: "runner", cause: "died" }, state: "fresh" },
+  ]
+
+  for (const row of rows) {
+    it(`${row.name}: resolves to an outcome in a pipelined batch${row.state === "kept" ? ", the worker and its state survive" : ", the worker is replaced"}`, async () => {
+      const uncaught: unknown[] = []
+      const onUncaught = (e: unknown): void => { uncaught.push(e) }
+      proc.on("uncaughtException", onUncaught)
+      proc.on("unhandledRejection", onUncaught)
+      try {
+        const runner = openTsRunner(BEHAVIOURS, { timeoutMs: row.state === "fresh" ? 500 : 20000, isolation: "per-module" })
+        opened.push(runner)
+        const outs = await runner.run([call("countCall"), row.call, call("countCall")])
+        expect(outs).toHaveLength(3)
+        expect(countOf(outs[0])).toBe(1)
+        expect(outs[1]).toMatchObject(row.expect)
+        expect(countOf(outs[2])).toBe(row.state === "kept" ? 2 : 1)
+        expect(runner.restarts).toBe(row.state === "kept" ? 0 : 1)
+        // The same row on a per-call runner is as total.
+        const isolated = openTsRunner(BEHAVIOURS, { timeoutMs: row.state === "fresh" ? 500 : 20000, isolation: "per-call" })
+        opened.push(isolated)
+        expect(await isolated.run([row.call])).toMatchObject([row.expect])
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      } finally {
+        proc.off("uncaughtException", onUncaught)
+        proc.off("unhandledRejection", onUncaught)
+      }
+      expect(uncaught).toEqual([])
+    }, 60000)
+  }
+
+  function countOf(o: TsOutcome | undefined): unknown {
+    return o?.k === "returned" ? o.value : o
+  }
+
+  it("a process.exit from a later timer, and a timer throw after the return, are not lost: the next run still resolves on a fresh worker", async () => {
+    for (const name of ["exitLater", "lateThrow"]) {
+      const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation: "per-module" })
+      opened.push(runner)
+      expect(await runner.run([call(name)]), name).toMatchObject([{ k: "returned", value: 1 }])
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      expect(await runner.run([call("add", 1, 2)]), name).toMatchObject([{ k: "returned", value: 3 }])
+    }
+  })
+
+  it("a sparse array of 3 million holes yields at most nine erased facts, not three million", async () => {
+    const out = await one(call("sparseArray"), { timeoutMs: 20000 })
+    expect(out.k === "returned" && out.erased.length).toBeLessThanOrEqual(9)
+  })
+
+  it("an unhandled rejection after the return kills the worker: the call that returned is not lost, and a later run resolves", async () => {
+    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation: "per-module" })
+    opened.push(runner)
+    const outs = await runner.run([call("lateReject"), call("add", 1, 2)])
+    // The reply and the worker's error travel on different channels: the call that returned may be reported as returned or as the worker's death, never lost and never thrown.
+    expect(["returned", "runner"]).toContain(outs[0]!.k)
+    expect(["returned", "runner"]).toContain(outs[1]!.k)
+    expect(await runner.run([call("add", 3, 4)])).toMatchObject([{ k: "returned", value: 7 }])
+  })
+
+  it("concurrent runs on one runner and on several runners each resolve in their own order", async () => {
+    const shared = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation: "per-module" })
+    opened.push(shared)
+    const batches = Array.from({ length: 6 }, (_, b) => Array.from({ length: 5 }, (_, i) => call("add", b * 10, i)))
+    const sharedOuts = await Promise.all(batches.map((batch) => shared.run(batch)))
+    sharedOuts.forEach((outs, b) => expect(outs.map(countOf)).toEqual([0, 1, 2, 3, 4].map((i) => b * 10 + i)))
+    const several = batches.map(() => {
+      const r = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation: "per-call" })
+      opened.push(r)
+      return r
+    })
+    const severalOuts = await Promise.all(batches.map((batch, b) => several[b]!.run(batch)))
+    severalOuts.forEach((outs, b) => expect(outs.map(countOf)).toEqual([0, 1, 2, 3, 4].map((i) => b * 10 + i)))
   })
 })
