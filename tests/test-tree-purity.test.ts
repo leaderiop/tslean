@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "n
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { withMutatedFixture } from "../features/step-definitions/PaymentSteps.ts"
+import { withMutatedFixture } from "../features/step-definitions/PaymentFixture.ts"
 import { specsFixture } from "../packages/front/test/support/specs-fixture.ts"
 
 /**
