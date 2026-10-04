@@ -3,9 +3,9 @@ id: T-FLOW-02
 title: "FIELD_ROLES: every field of every TSIR node kind is data, operand or a flow rule, checked by the compiler"
 phase: FLOW
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-flow02
+claimed_at: 2026-10-04T03:46Z
 size: M
 priority: normal
 depends_on: [T-FLOW-01]
