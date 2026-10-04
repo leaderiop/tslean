@@ -3,9 +3,9 @@ id: T-OUT-04
 title: "Spec 008: name the real producers of TSL-E507 and TSL-E511 (the program reference graph), not the deleted per-module closure"
 phase: OUT
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-out04
+claimed_at: 2026-10-04T18:33Z
 size: S
 priority: normal
 depends_on: [T-OUT-01]
@@ -16,7 +16,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit (normative spec 008 prose changes)
+ccr: CCR-EL-195
 decision: [D-05]
 findings: [C10.3]
 fulfils: []
