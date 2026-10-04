@@ -3,9 +3,9 @@ id: T-TRK-07
 title: "BDD steps mutate a COPY of a repo fixture under a temp dir, never the fixture in place; extend the test-tree purity pin to features/** and fixtures/"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl7
+claimed_at: 2026-10-04T23:10Z
 size: S
 priority: normal
 depends_on: []
