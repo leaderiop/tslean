@@ -18,7 +18,7 @@ adrs: []
 evidence: []
 ccr: null                     # reserve CCR-EL-NNN in the claim commit (normative spec 008 prose changes)
 decision: [D-05]
-findings: [C02.3]
+findings: [C10.3]
 fulfils: []
 relates: [T-REF-01, T-OUT-01, T-P2-34, T-REF-EXIT]
 ---
@@ -35,7 +35,7 @@ Found by T-REF-EXIT (2026-10-04). T-REF-01 closed both refusals as one fixpoint 
 After T-OUT-01 `programFacts` does not exist, so the normative producer pointer dangles. No task in REF, OUT or NAME lists these lines (T-REF-01 recorded "no spec change" because the rows' wording was already whole-program). It waits for T-OUT-01 so the final entry names (`translate()` in `translation.ts`) are settled and the text is written once.
 
 ## Findings addressed
-- C02.3: documentation half only (the code half is closed by T-REF-01). Listed so the task has a finding; it does not change C02.3's computed closure.
+- C10.3: documentation half only (the code half is closed by T-REF-01 and T-OUT-01). Listed because every task needs a finding; C10.3 is already `open` on T-OUT-01, so this adds no new open finding. C02.3 is deliberately not listed: it would reopen a finding REF closed.
 
 ## Decision
 - D-05 Decision 3: `program.ts` owns throwers, refusals and imports; D-05 Decision 5: `translate()` is the one entry. The spec names the owners it has. (Filed under OUT, not REF, because the text can only be written once `translate()` exists, and REF-EXIT must not wait for OUT.)
