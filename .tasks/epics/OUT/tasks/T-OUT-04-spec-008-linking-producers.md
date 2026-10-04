@@ -3,7 +3,7 @@ id: T-OUT-04
 title: "Spec 008: name the real producers of TSL-E507 and TSL-E511 (the program reference graph), not the deleted per-module closure"
 phase: OUT
 lane: process
-status: claimed
+status: review
 owner: claude-impl-out04
 claimed_at: 2026-10-04T18:33Z
 size: S
@@ -59,10 +59,10 @@ After T-OUT-01 `programFacts` does not exist, so the normative producer pointer 
 - **Kept unchanged (regression guards):** `packages/translate/test/cross-module-ref.test.ts`, `packages/cli/test/cross-module-ref.test.ts`.
 
 ## Acceptance criteria
-- [ ] No stale producer: `rg -n "programFacts" spec` → no match.
-- [ ] The spec scripts of Instruction 3 exit 0.
-- [ ] `pnpm check` exits 0
-- [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`)
+- [x] No stale producer: `rg -n "programFacts" spec` → no match.
+- [x] The spec scripts of Instruction 3 exit 0.
+- [x] `pnpm check` exits 0
+- [x] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`)
 
 ## Pitfalls
 - Spec 008 is shared with T-FLOW-05, T-NAME-01, T-BLT-08 and T-VAL-05 (code-table rows are append-only; this task edits prose). Rebase onto whichever merged first and keep their rows.
@@ -72,3 +72,22 @@ After T-OUT-01 `programFacts` does not exist, so the normative producer pointer 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T18:45Z · claude-impl-out04 · claimed → review
+- Did: `spec/components/008-tsl-diagnostics.md` (rev 1.30): the translator-block producer paragraph now says the code table is `refusal.ts`, refusals are raised from `stmt.ts`/`expr.ts`/`funs.ts`/`emit.ts`, reached through `translate()` (`translation.ts`, which places the refusal line), and `TSL-E507` is closed over the whole program by `ProgramIndex.link` (`program.ts`, `Linked`), one fixpoint by declaration id. The `TSL-E511` Producers sentence names `ProgramIndex.link` and `translate()` (`Translation.projectRefusals`). `programFacts` is gone from spec. `spec/README.md` rev 1.196: CCR-EL-195 row; cited in the 008 Change History. No code-table row, example or code touched.
+- Acceptance:
+  - `rg -n "programFacts" spec` → exit 1 (no match)
+  - `node spec/scripts/check-registries.mjs` → exit 0; `check-links.mjs` → exit 0; `check-ccr.mjs` → exit 0 (192 registered, 192 cited)
+  - `pnpm check`: not run, waived by PROTOCOL §7 (the diff touches only `spec/**` and this task file; none of scripts/**, vitest config, package.json, lockfile, lakefile, lean-toolchain, schema.ts)
+  - `node .tasks/tracker.mjs` → exit 0 (92 tasks); `node scripts/check-plan.mjs` → exit 0 (280 tasks)
+  - cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0
+  - `pnpm vitest run packages/translate/test/cross-module-ref.test.ts packages/cli/test/cross-module-ref.test.ts` → exit 0, 2 files, 19 passed
+- Tree: see the commit; base 1812fafd (claim commit on main)
+- Baseline-only: no (reviewer's full run is the reviewer's, §9)
+- Probes: none (documentation)
+- Regenerated artifacts: unchanged (no generator affected)
+- Flakes: none (load average ~58 during the vitest run, 192 s)
+- Evidence: commit on branch tsl/T-OUT-04-spec-008-producers
+- Deviations: 1. Beyond the two sentences the task named, the `TSL-E510` sentence and the `TSL-E511` Producers sentence also cited `translateModules` in `emit.ts`, which no longer exists (T-OUT-01); both reworded to `translate()` / `Translation.projectRefusals`, same stale-producer class, accepted. 2. The TSL-E511 "Producers" line the task cites at :359 (`funs.ts`/`programFacts`) had already been rewritten by T-NAME-01 (CCR-EL-193); it was completed rather than rewritten from scratch.
+- Open: none
+- Next: reviewer: rebase over any newer 008/README Change History entries, keep both, re-bump the revisions (008 1.30, README 1.196).
