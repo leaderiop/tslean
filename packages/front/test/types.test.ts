@@ -18,7 +18,7 @@ interface Fixture {
   readonly mapDeclared: (name: string) => TsirType | Diagnostic
   readonly mapFieldType: (typeName: string, fieldName: string) => TsirType | Diagnostic
   readonly fieldType: (typeName: string, fieldName: string) => CheckerType
-  readonly mapParameterType: (functionName: string, index: number) => TsirType | Diagnostic
+  readonly mapParameterType: (functionName: string, index: number, context?: TypeMapContext) => TsirType | Diagnostic
   readonly decls: ReadonlyMap<string, TsirTypeDecl>
   readonly diagnostics: readonly Diagnostic[]
 }
@@ -110,14 +110,14 @@ function typesFixture<A>(use: (fixture: Fixture) => A, maxDepth?: number): A {
           if (propType === undefined) throw new Error(`field type not found: ${typeName}.${fieldName}`)
           return propType
         },
-        mapParameterType: (functionName, index) => {
+        mapParameterType: (functionName, index, context = ctx) => {
           const node = findDeclarationNode(functionName)
           const type = node === undefined ? undefined : typeOf(node)
           const signature = type === undefined ? undefined : adapter.callSignatures(type)[0]
           const parameter = signature === undefined ? undefined : adapter.signatureShape(signature).parameters[index]
           const parameterType = parameter === undefined ? undefined : adapter.typeOfSymbol(parameter)
           if (node === undefined || parameterType === undefined) throw new Error(`parameter not found: ${functionName}#${index}`)
-          return mapType(ctx, parameterType, node, 0)
+          return mapType(context, parameterType, node, 0)
         },
         decls: declarations(ctx),
         diagnostics: declarationDiagnostics(ctx),
@@ -270,6 +270,25 @@ describe("mapType through the checker adapter (T-CHK-03)", () => {
     typesFixture(({ mapParameterType }) => {
       const refusal = expectDiag(mapParameterType("lastOf", 0), "TSL-E115")
       expect(refusal.message).toContain("members: required, optional, rest")
+    })
+  })
+
+  it("a type carrying the checker's Any bit is TSL-E100 whatever its intrinsic name (missing import, `intrinsic`)", () => {
+    typesFixture(({ mapParameterType }) => {
+      for (const name of ["takesGone", "takesIntr"]) {
+        expect(expectDiag(mapParameterType(name, 0), "TSL-E100").message).toContain("`any`")
+      }
+    })
+  })
+
+  it("enum types that were never collected: a union enum and a member map as literals, only a non-literal enum is TSL-E114", () => {
+    typesFixture(({ ctx, mapParameterType }) => {
+      const uncollected = createTypeMapContext({ adapter: ctx.adapter, sourceFile: ctx.sourceFile, sourceFiles: ctx.sourceFiles, repoRoot: ctx.repoRoot })
+      const union = asType(mapParameterType("takesUnionEnum", 0, uncollected))
+      expect(union.k).toBe("ref")
+      expect(declarations(uncollected).get((union as { decl: string }).decl)?.k).toBe("enum")
+      expect(asType(mapParameterType("takesEnumMember", 0, uncollected))).toEqual({ k: "lit", value: "a" })
+      expect(expectDiag(mapParameterType("takesComputedEnum", 0, uncollected), "TSL-E114").message).toContain("not a collectable string enum")
     })
   })
 

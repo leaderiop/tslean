@@ -48,3 +48,10 @@ export const accessors = {
     void value
   },
 }
+
+// T-CHK-03 (review R1): an unresolved import is an `error` type, not a usable one.
+// @ts-ignore -- deliberately unresolved
+export declare const gone: NotDeclaredAnywhere
+// @ts-ignore -- `intrinsic` is compiler-provided only inside the lib
+export type Intr = intrinsic
+export declare const intr: Intr

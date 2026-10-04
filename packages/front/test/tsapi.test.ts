@@ -169,6 +169,14 @@ describe("checker adapter", () => {
       expect([...array]).toContain("array")
       expect(adapter.typeFacts(typeOf("anyValue")).has("any")).toBe(true)
       expect(adapter.typeFacts(typeOf("letBinding")).has("any")).toBe(false)
+      // Every Any-bit type is `any` or `error`: an unresolved import has the bit with another intrinsic name.
+      const gone = adapter.typeFacts(typeOf("gone"))
+      expect(gone.has("error")).toBe(true)
+      expect(gone.has("any")).toBe(false)
+      // ... and so does `intrinsic` outside the lib, whose intrinsic name is neither "any" nor "error".
+      const intrinsic = adapter.typeFacts(typeOf("intr"))
+      expect(intrinsic.has("error")).toBe(true)
+      expect(intrinsic.has("any")).toBe(false)
     })
   })
 

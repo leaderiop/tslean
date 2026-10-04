@@ -291,8 +291,9 @@ function decodeTypeFacts(checker: Checker, type: Type): TypeFacts {
   if (has(f, TypeFlags.Void)) out.add("void")
   // Error types carry the `Any` bit too; the intrinsic name is the discriminator.
   if (has(f, TypeFlags.Any)) {
-    if (v.intrinsicName === "any") out.add("any")
-    else if (v.intrinsicName === "error") out.add("error")
+    // Every `Any`-bit type is `any` or `error`: an intrinsic name other than "any"
+    // ("error", "unresolved", "intrinsic", ...) is an unusable type, never a usable one.
+    out.add(v.intrinsicName === "any" ? "any" : "error")
   }
   if (has(f, TypeFlags.Unknown)) out.add("unknown")
   if (has(f, TypeFlags.Never)) out.add("never")

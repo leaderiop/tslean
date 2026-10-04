@@ -1,4 +1,5 @@
 import { Schema } from "effect"
+import type { Gone } from "./gone-module.ts"
 
 export interface Point {
   readonly x: number
@@ -137,3 +138,30 @@ export function wrapReturn<T>(): Wrapped<T> {
 }
 
 export type Deep = { a: { a: { a: { a: { a: { a: { a: { a: { a: { a: { a: number } } } } } } } } } } }
+
+// T-CHK-03 (review R1/R2): types carrying the checker's `Any` bit, and the three
+// shapes of enum type that reach the mapper without having been collected.
+export function takesGone(g: Gone): void {
+  void g
+}
+// @ts-ignore -- `intrinsic` is compiler-provided only inside the lib
+export type Intr = intrinsic
+export function takesIntr(i: Intr): void {
+  void i
+}
+export enum Pair2 {
+  A = "a",
+  B = "b",
+}
+export enum Computed {
+  A = "x".length,
+}
+export function takesUnionEnum(e: Pair2): void {
+  void e
+}
+export function takesEnumMember(e: Pair2.A): void {
+  void e
+}
+export function takesComputedEnum(e: Computed): void {
+  void e
+}

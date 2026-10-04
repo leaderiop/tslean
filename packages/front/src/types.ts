@@ -974,9 +974,9 @@ export function mapType(
       : { k: "lit", value }
   }
 
-  // The `Enum` flag itself: an enum type with neither literal members nor a
-  // union of them (those are literals or unions, and map below).
-  if (facts.has("enum") && !facts.has("union") && !facts.has("literal")) {
+  // The `Enum` flag itself: an enum type that is not a union of its literal
+  // members (literals are handled above, unions below).
+  if (facts.has("enum") && !facts.has("union")) {
     // Collected string enums resolve through the symbol cache above; an
     // enum reaching this point was never collected (non-string or foreign).
     return typeDiagnostic(ctx, "TSL-E114", at, "enum is not a collectable string enum")
