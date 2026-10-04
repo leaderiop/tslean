@@ -3,7 +3,7 @@ id: T-BLT-02
 title: "Ownership facts from the catalogue: mutating-members.ts and the local fact tables are deleted"
 phase: BLT
 lane: front
-status: claimed
+status: review
 owner: claude-impl-blt02
 claimed_at: 2026-10-04T15:52Z
 size: L
@@ -26,6 +26,16 @@ touches:
   - "packages/front/test/throws.test.ts"
   - "packages/front/test/builtins-parity.test.ts"
   - "packages/front/test/library-callback-facts.test.ts"
+  - "packages/front/test/ownership-exact.test.ts"
+  - "packages/front/test/ownership-params.test.ts"
+  - "packages/front/test/support/writers.ts"
+  - "packages/front/src/lower/module-init.ts"
+  - "packages/tsir/src/builtins/catalogue.ts"
+  - "packages/tsir/src/builtins/forms.ts"
+  - "packages/tsir/src/builtins/es/**"
+  - "packages/tsir/test/builtins-catalogue.test.ts"
+  - "packages/tsir/test/builtins-forms.test.ts"
+  - "packages/front/test/builtins-lib.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -194,3 +204,27 @@ Invariant preserved: a member of an owner the catalogue does not know is judged 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T18:40Z · claude-impl-blt02 · claimed → review
+- Did:
+  - Consumers re-keyed on `@ts-lean/tsir/builtins`: `value-sources.ts` (`resultRelation` = the row's `result`; new `writeCallOf`/`WriteCall` = the row's `writes` + operand, the one write reader of the front), `effects.ts`, `lower/receiver-mutation.ts` (message label from `ref.spelledOwner`, byte-identical), `ownership/local.ts` (`isAllocation` = `placement === "constructor"`, `duplicatesSlots`, `retainsArgs`; `externalRetainsArgs`, `SLOT_DUPLICATING`, `NON_RETAINING_*`, `LIVE_VIEW_*` deleted), `ownership/params.ts` (`externalMayThrow` exported as the test seam: row `throws` rule for `extCall`, `libCallThrows` for an ES `libCall`, registry `throws` for `pkg:`; `THROWING_READS`/`NEEDS_INITIAL`/`ELEMENT_TO_STRING` deleted, their rationale moved to the ELEMENT_TO_STRING doc), `throws.ts` (`libCallThrows`; `"unknown"` merges the unknown thrown type; `programTypeResolver`), `ownership/exact.ts` (write read; the interim provider reads `callbacks`/`valueArgs` per canonical OWNER), `ownership/integrate.ts` (`membership`), `lower/module-init.ts` (not in `touches`: it imported `MUTATING_MEMBERS` and kept a `FRESH_RESULTS` copy; both name sets are now derived from `catalogueRows()`, set-equal to the old ones).
+  - Deleted: `mutating-members.ts`, `mutating-members.test.ts`, the parity sections for the deleted tables.
+  - Catalogue fixes (all found by my differential, see below): reduce/reduceRight arg-1 `callbacks` deleted (rows carry arg 0); `valueOf` is `result: operand` (D-09 "valueOf is its operand"; BLT-04 had `view`, which value-sources cannot tell from a live iterator: the invariant test of `builtins-catalogue.test.ts` now allows exactly `valueOf`); constructors are `result: fresh`; `flatMap`'s callback carries `spread: "arrayOrElement"` (optional field on `CallbackFlow`: its result is flattened, not an element, as today); the by-name fallback of an unrecognised owner keeps the OLD order (`set` of an unknown owner returns nothing, `apply` is the `Function` receiver form) and the `indirect` flag of the entry; `Date#setYear`, `Object#__defineGetter__/__defineSetter__` (Annex B, absent from the TS lib) are rows again (module-init matches them by name; `builtins-lib.test.ts` (b) lists them as the only rows the lib does not declare); forms: `Array.includes/indexOf:num` accept a numeric literal argument (the front's check does; `xs.indexOf(3)` made `libCallThrows` say `"unknown"`), `TypeResolver.declares?` so a record element is not "may hold undefined" (`Array.sort(cmp)` over records).
+  - Tests: new `library-callback-facts.test.ts` (5), `support/writers.ts` (catalogue writers replace `MUTATING_MEMBERS` in `receiver-mutation.test.ts`/`ownership-local.test.ts`, source guard now requires `@ts-lean/tsir/builtins`), `throws.test.ts` (probe re-keyed to `pkg:probe/mod#throwsTypeError`; ES `libCall` with a form never throws, no form -> unknown, stale registry `throws` on an ES model not consulted), `ownership-params.test.ts` (constructor ids spelled `#constructor`, the real id; the old `new` spelling was a table key), `ownership-exact.test.ts` (the Map/Set `forEach` cases name their owner: they passed `ReadOnlyArray` ids, i.e. encoded C03.4), `builtins-forms.test.ts`, `builtins-lib.test.ts`, `builtins-catalogue.test.ts`.
+- Differential (own, throwaway, removed; kept in the session scratchpad): OLD `mutating-members.ts`/`local.ts`/`params.ts`/`exact.ts`/`value-sources.ts`/`receiver-mutation.ts` copied as an oracle vs the new consumers over 81 377 ids (every lib interface x member, both placements, `x:`/`lib:` prefixes, goldens, unknown owners x every member name, pkg ids) x call shapes: writes (operand, returnsOperand, indirect, duplicatesSlots) 325 508 calls, 0 diffs; retention 162 754, 0; result relation + `valueShape` + `isFreshTemporary` 0 (ES ids); `externalMayThrow` 2 604 064 extCalls, 0 except the `#constructor` rows (old false, new true: stricter, BLT-04 fix 3; the front never emits an extCall constructor, only `new Map/Set` libCalls) and the `#new`/`#prototype` pseudo-members of the old table (not ids the resolver produces); 71 real golden calls, 0; library flow parameters 18.4M comparisons: 0 diffs on matching owner/receiver pairs, all 28 800 others are Array ids on Map/Set receivers (the C03.4 correction), typed arrays (now opaque, as `self.k` is never array), unknown/DOM owners; membership: only typed arrays gain it (the front refuses typed arrays: E104); module-init name sets equal. A sweep of every `libCall` of 74 fixture projects (285 calls): `libCallThrows` is null for all but one `new Map(map)` (genuinely unmodelled).
+- Acceptance:
+  - goldens `gen-tsir-goldens.mjs --check` -> 48 byte-identical; `gen-corpus-lean.mjs --check` -> 129 byte-identical; digest: `packages/cli/test/verify.test.ts` passes (with `pnpm vitest run packages/cli/test/verify.test.ts packages/translate` -> 50 files, 433 tests). No regenerated artifact changed.
+  - deletion checks: `test ! -e` both files -> ok; the big `rg -n -e ... packages/front/src packages/front/test` -> no match (exit 1); `rg -n -e 'endsWith\("#constructor"\)' -e '#prototype\\.' ...` -> no match.
+  - `git diff main...HEAD -- packages/front/test/value-sources.test.ts` -> empty; it passes.
+  - `pnpm vitest run packages/front packages/tsir` -> 69 files, 5378 passed (before the last comment-only test edit; `builtins-lib.test.ts` re-run: 36 passed). `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok. Full `pnpm check` not run (owner's cheap-gate process change).
+  - C03.4 red run: making the Map branch of the provider inert (`owner === "Map" && ... && false`) fails `library-callback-facts.test.ts` (1 failed). Mutants of the other new consumers all killed: value-sources `view` -> other (5 failed), `retainsArgs` -> false (168 failed), throw rule `always` -> false (131 failed), membership off (3 failed), `returnsOperand` chain off (2 failed).
+  - Census cmp vs a clean main worktree: not run (the task does not ask; no front output changes in goldens/corpus).
+- Deviations:
+  - Files outside `touches` changed (added to `touches`): `lower/module-init.ts`, `tsir/src/builtins/{catalogue,forms}.ts` + `es/*`, `ownership-exact/params` tests, `builtins-*` tests. No in-flight task overlaps them (V8 clean).
+  - `valueOf` row is `operand` (reviewer: confirm; it reverts BLT-04 fix 2 on D-09's authority). `CallbackFlow.spread` is a new optional field.
+  - Conservative on purpose (behaviour-preserving): an ES `libCall` unknown to the registry (`new Map()`, `new Set(xs)`) stays a throw site in `externalMayThrow`, and an `extCall` constructor is not a fresh temporary: both would be loosenings; filed as T-BLT-11.
+  - Behaviour changes, all stricter or unreachable: `throws.ts` merges the unknown thrown type for an ES `libCall` with no selected form (`new Map(map)`: a fixture-only case); a real `x:es/<Owner>#constructor` extCall (never emitted) now throws.
+  - `ownership-exact.test.ts` was to stay unchanged; two tests encoded C03.4 (Array ids over Map/Set receivers) and were re-keyed to their owners.
+  - Stray unterminated doc comment in `builtins-lib.test.ts` (BLT-04) was swallowing three dead `READ_ONLY[...]` lines; removed it with them.
+- Open: T-BLT-11 filed (admit modelled-form constructors). `spec/components/007-ownership-tier1.md:148` still names `mutating-members.ts` (T-BLT-05 owns the spec edit/CCR). T-BLT-05 must keep Object.values/entries `throws: never` conditional on the realm refusal of accessors/Proxy.
+- Next: reviewer: rebase (branch is on the claim commit), re-run goldens -> corpus -> digest; confirm the `valueOf` and by-name-fallback decisions.

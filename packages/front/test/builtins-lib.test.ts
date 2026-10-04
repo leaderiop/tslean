@@ -442,10 +442,6 @@ for (const owner of ["Int8Array", "Uint8ClampedArray", "Int16Array", "Uint16Arra
   ;(READ_ONLY as Record<string, ReadonlySet<string>>)[owner] = TYPED_ARRAY_READ_ONLY
 }
 
-READ_ONLY["ReadonlyMap"] = READ_ONLY["Map"]!
-READ_ONLY["ReadonlySet"] = READ_ONLY["Set"]!
-READ_ONLY["Object"] = words("constructor hasOwnProperty isPrototypeOf propertyIsEnumerable toLocaleString toString valueOf")
-
 
 describe("pinned: the old mutating-member table still writes, with the same operand and returnsOperand (d)", () => {
   it("lists every entry of the old mutating-member table as a catalogue writer", () => {
