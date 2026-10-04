@@ -31,11 +31,15 @@ import { extractProgram } from "../packages/front/src/extract.ts"
 import { translateProgram } from "../packages/translate/src/emit.ts"
 import { collectExternalSignatures, renderExternalsFile } from "../packages/translate/src/externals.ts"
 import { collectShapes, renderShapesFile } from "../packages/translate/src/shapes.ts"
+import { leanNames } from "../packages/translate/src/lean-names.ts"
+import { indexProgram } from "../packages/translate/src/program.ts"
 
 const REL = "packages/translate/test/fixtures/loops/input.ts"
 const TSCONFIG = "packages/translate/test/fixtures/loops/tsconfig.json"
 const OUT = "lean/TsLean/Examples/EmittedLoops.lean"
 const NAMESPACE = "TsLean.Examples.EmittedLoops"
+/** The root namespace the example is emitted under (the corpus's). */
+const ROOT = "TsLeanCorpus"
 
 const withoutImports = (text) =>
   text
@@ -50,7 +54,8 @@ export async function buildEmittedLoops() {
   if (refused.length > 0) throw new Error(`gen-loop-examples: refused declarations: ${refused.map((o) => o.decl).join(", ")}`)
   const mod = program.modules.find((m) => m.path === REL)
   if (mod === undefined) throw new Error(`gen-loop-examples: ${REL} not extracted`)
-  const translated = translateProgram({ ...program, modules: [mod] })
+  const names = leanNames(indexProgram([mod]), ROOT)
+  const translated = translateProgram({ ...program, modules: [mod] }, ROOT)
     .map((file) => file.content.trim())
   const signatures = collectExternalSignatures([mod])
   const parts = [
@@ -69,9 +74,9 @@ export async function buildEmittedLoops() {
     "",
     "open TsLean",
     "",
-    withoutImports(renderShapesFile(collectShapes([mod]))),
+    withoutImports(renderShapesFile(collectShapes([mod], names), names)),
     "",
-    ...(signatures.length > 0 ? [withoutImports(renderExternalsFile(signatures)), ""] : []),
+    ...(signatures.length > 0 ? [withoutImports(renderExternalsFile(signatures, names)), ""] : []),
     ...translated.flatMap((t) => [t, ""]),
     `end ${NAMESPACE}`,
     "",
