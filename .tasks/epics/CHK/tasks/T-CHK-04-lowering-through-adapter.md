@@ -3,7 +3,7 @@ id: T-CHK-04
 title: "Lowering and call-flows through the adapter; call-flows tested through its own interface"
 phase: CHK
 lane: front
-status: review
+status: in-progress
 owner: claude-impl-chk04
 claimed_at: 2026-10-04T13:56Z
 size: L
@@ -220,3 +220,16 @@ No new production interface. `libraryCallFlowRefusal(ctx: LowerContext, node: No
 - (3) `certain` around every `typeOfSymbol` in `types.ts` (and `expr.ts#declaredTypeOf`) and around `signatureShape(...).returnType` in `mapSignature`.
 - Sweep (`lower-panic.test.ts`) now covers 13 raw methods (added `getTypeArguments`, `getTypeOfSymbol`, `isTypeAssignableTo`, `getReturnTypeOfSignature`) over a wider fixture (added fill, mapSet, fromString, mapFromMap, values, unionParam, all asserted TSL-E305 at base). Mutations, each killed by the named case: no `certain` on `isAssignable` (call-flows case + isTypeAssignableTo sweep), on `typeArguments` in `flowInto` and in `elementFlow` (getTypeArguments sweep), on `typeArgumentsOf` (getTypeArguments), on `typeOfSymbol` (getTypeOfSymbol), on the `mapSignature` return type (getReturnTypeOfSignature).
 - Re-run on the final tree: typecheck ok; hygiene ok; `gen-tsir-goldens --check` 48 identical; `gen-corpus-lean --check` 129 identical; census `cmp` vs a clean worktree at `12f6082e` identical (qadi.json restored, worktree removed); `pnpm check` -> only the 3 known `evaluate-decision.differential` failures (6867 passed, 206/207 files; run because the branch touches `scripts/check-front-hygiene.mjs`). T-CHK-11 keeps origin.ts, context.ts, module*.ts, stmt.ts, adapters/effect.ts, mono.ts.
+
+### 2026-10-04T19:00Z · claude-rev-chk04 · review → in-progress
+- Did: reviewed round 2 (branch rebased onto main `8aa40d7d`). Own fault sweep (one throw at every call index of 13 raw checker methods incl. `isTupleType`, 44-declaration fixture, `extractProgram`, harness in the reviewer scratchpad `fault/`): the three round-1 sites are closed (`isAssignable`, `typeArguments`, `typeOfSymbol`/return type: all now throw, refused `TSL-E241`); `getPropertiesOfType` (4) and `getTypeOfSymbol` (7) become loud throws as intended.
+- Finding (one residual): `isTupleType` panic #185 turns `mapFromMap` from `TSL-E305` to **extracted**. The `tuple` (and `array`) facts are decoded lazily in `tsapi.ts` (`out.defer(... contain(() => checker.isTupleType(type), false) ...)`), so a panic reads as "not a tuple". Consumers: `call-flows.ts:125` (`typeFacts(element).has("tuple")`) and `types.ts:1018/1028` (`facts.has("array")` / `has("tuple")` in `mapType`). Fix: ask those three reads through `certain(() => facts.has(...))` (the deferral runs inside `has`), add `isTupleType` and `isArrayType` to the `lower-panic.test.ts` sweep, with a case that fails without `certain`.
+- Acceptance: re-run on the rebased tree: `gen-tsir-goldens --check` exit 0 (48 identical); `gen-corpus-lean --check` exit 0 (129 identical); `node scripts/check-front-hygiene.mjs` ok; vitest call-flows + lower-expr + tsapi + ownership-exact 598 passed. Reference-flag gate: no goldens/corpus change (a non-panic outcome change would show there); tuples and readonly arrays are references, so no false negative found.
+- Tree: not recorded (not approving). Baseline-only: not run (bounce before the full run, PROTOCOL 9.2.5).
+- Probes: fault sweep above; round-1 mutation survivors confirmed killed by the implementer's tests (not re-mutated this round).
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Evidence: none.
+- Deviations: (1) `lower-panic.test.ts` takes about 160 s under load and runs in every full check: ask to trim (sample indices with a stride on the methods with >100 calls, or cap per method) to under about 60 s while keeping each deleted-`certain` mutation killed.
+- Open: none new.
+- Next: fix the tuple/array fact reads and trim the sweep; then review resumes at step 3 with a full run only when approving.
