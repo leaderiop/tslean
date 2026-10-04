@@ -238,20 +238,6 @@ function attempt(emit: () => readonly string[]): readonly string[] | DeclRefusal
   }
 }
 
-/** The same-module declarations `value` uses: callees and constant reads. */
-function declUses(value: unknown, module: TsirModule, out: Set<string>): void {
-  if (value === null || typeof value !== "object") return
-  if (Array.isArray(value)) {
-    for (const item of value) declUses(item, module, out)
-    return
-  }
-  const view = value as Record<string, unknown>
-  const ref = view.k === "call" ? String(view.callee) : view.k === "var" ? String(view.ref) : undefined
-  if (ref !== undefined && ref.startsWith(`v:${module.path}#`)) out.add(ref.slice(ref.indexOf("#") + 1))
-  else if (ref !== undefined && view.k === "call" && !ref.startsWith("v:")) out.add(localName(ref))
-  for (const child of Object.values(view)) declUses(child, module, out)
-}
-
 function emitModule(module: TsirModule, baseCtx: EmitContext): { readonly emission: ModuleEmission; readonly ctx: EmitContext } {
   const program = baseCtx.program
   const ctx: EmitContext = { ...baseCtx, throwers: throwingFunctions(module, program), constants: new Map(module.constants.map((c) => [c.id as string, c.type])) }
@@ -271,35 +257,35 @@ function emitModule(module: TsirModule, baseCtx: EmitContext): { readonly emissi
       functions.set(name, decided(fn.id as string, attempt(() => emitFunction(fn, module, recursive, ctx).lines)))
     }
   }
-  // Close over uses: a declaration that uses a refused one is refused.
-  const uses = new Map<string, ReadonlySet<string>>()
-  for (const constant of module.constants) {
-    const out = new Set<string>()
-    declUses(constant.value, module, out)
-    uses.set(`c:${constant.name}`, out)
+  // Close over uses: a declaration that uses a refused one is refused. Uses are
+  // keyed by declaration ID (`collectCalleeIds`): a local callee (`l:k`) is never
+  // an edge, whatever the module declares under that bare name (T-BUG-04, B4).
+  const own = `v:${module.path}#`
+  const slots = new Map<string, { readonly name: string; readonly table: Map<string, readonly string[] | DeclRefusal> }>()
+  const uses = new Map<string, readonly string[]>()
+  const collect = (id: string, name: string, table: Map<string, readonly string[] | DeclRefusal>, value: unknown): void => {
+    const ids: string[] = []
+    collectCalleeIds(value, module.path, ids)
+    slots.set(id, { name, table })
+    uses.set(id, [...new Set(ids.filter((u) => u.startsWith(own)))].sort())
   }
-  for (const fn of module.functions) {
-    const out = new Set<string>()
-    declUses(fn.body, module, out)
-    uses.set(`f:${fn.name}`, out)
-  }
-  const refusedOf = (name: string): DeclRefusal | undefined => {
-    const c = constants.get(name)
-    if (c !== undefined && isRefusal(c)) return c
-    const f = functions.get(name)
-    return f !== undefined && isRefusal(f) ? f : undefined
+  for (const constant of module.constants) collect(constant.id as string, constant.name, constants, constant.value)
+  for (const fn of module.functions) collect(fn.id as string, fn.name, functions, fn.body)
+  const refusedOf = (id: string): DeclRefusal | undefined => {
+    const slot = slots.get(id)
+    const emitted = slot?.table.get(slot.name)
+    return emitted !== undefined && isRefusal(emitted) ? emitted : undefined
   }
   for (let changed = true; changed; ) {
     changed = false
-    for (const [key, used] of uses) {
-      const table = key.startsWith("c:") ? constants : functions
-      const name = key.slice(2)
-      const own = table.get(name)
-      if (own === undefined || isRefusal(own)) continue
-      const culprit = [...used].sort().find((u) => u !== name && refusedOf(u) !== undefined)
+    for (const [id, used] of uses) {
+      const { name, table } = slots.get(id)!
+      const emitted = table.get(name)
+      if (emitted === undefined || isRefusal(emitted)) continue
+      const culprit = used.find((u) => u !== id && refusedOf(u) !== undefined)
       if (culprit === undefined) continue
       const cause = refusedOf(culprit)!
-      table.set(name, { code: "TSL-E507", detail: `uses ${culprit}, which the translator refused (${cause.code})` })
+      table.set(name, { code: "TSL-E507", detail: `uses ${slots.get(culprit)!.name}, which the translator refused (${cause.code})` })
       changed = true
     }
   }
