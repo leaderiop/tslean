@@ -332,7 +332,7 @@ and the DRT oracle has no entry for it.
 | `TSL-E509` | translate | A value thrown under the opaque error carrier `TsLean.TslValue` has no exact `tsl-value/0` encoding in the library: a record or union (its codec lives in the oracle modules), `null`, a `bigint`, a function or a tuple. A number, string, boolean, `undefined`, an array, an option, a map or a set of such values is thrown as its encoding. | `throw null`; `throw [{ _tag: "A", n } as A]` | Throw a declared record type of its own (the function's error type is then that record), or a number or string. |
 
 Registered by T-P2-32 (CCR-EL-159). Producers: `packages/translate/src/refusal.ts`
-(the code table), raised from `stmt.ts`, `expr.ts`, `funs.ts` and `emit.ts`,
+(the code table), raised from `stmt.ts`, `expr.ts` and `funs.ts`,
 reached through `translate()` (`packages/translate/src/translation.ts`), which
 places the refusal line of a declaration (`assembleFunctions`). `TSL-E507` is
 produced by the program reference graph, not per module: `ProgramIndex.link`

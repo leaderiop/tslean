@@ -91,3 +91,10 @@ After T-OUT-01 `programFacts` does not exist, so the normative producer pointer 
 - Deviations: 1. Beyond the two sentences the task named, the `TSL-E510` sentence and the `TSL-E511` Producers sentence also cited `translateModules` in `emit.ts`, which no longer exists (T-OUT-01); both reworded to `translate()` / `Translation.projectRefusals`, same stale-producer class, accepted. 2. The TSL-E511 "Producers" line the task cites at :359 (`funs.ts`/`programFacts`) had already been rewritten by T-NAME-01 (CCR-EL-193); it was completed rather than rewritten from scratch.
 - Open: none
 - Next: reviewer: rebase over any newer 008/README Change History entries, keep both, re-bump the revisions (008 1.30, README 1.196).
+
+### 2026-10-04T19:20Z · claude-rev-out04 · review → done
+- Verdict: approved after one reviewer fix. Every claim checked against main (1812fafd): `ProgramIndex.link` / `linkProgram` in `program.ts` closes `TSL-E507` over references to a fixpoint by id, then `TSL-E511` over import cycles, then `TSL-E507` again; `translate()` and `assembleFunctions` (refusal line) are in `translation.ts`; `Translation.projectRefusals` carries `TSL-E510`/`TSL-E511`; `refusal.ts` is the code table; `stmt.ts`, `expr.ts`, `funs.ts` raise via `refuse`.
+- Finding fixed by the reviewer (one word, in scope): the sentence still listed `emit.ts` as a raiser of refusals. `emit.ts` is now a 21-line deprecated shim (`translateProgram`) that raises none and that T-OUT-02 deletes; removed it from the list.
+- Deviations accepted: the `TSL-E510` and `TSL-E511` sentences reworded (same stale-producer class); the E511 line had already been rewritten by T-NAME-01. Remaining `translateModules` hits in spec are Change History entries (history, correct as written); `.plan` hits are historical task text, out of scope.
+- §7 waiver of the implementer's `pnpm check` accepted (only spec/** and the task file); the reviewer's full run covers it.
+- Spec checks: check-registries 0, check-links 0, check-ccr 0 (192/192).
