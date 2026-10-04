@@ -17,11 +17,11 @@
 | [PIPE](epics/PIPE/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 7 | 56 % |
 | [CLAIM](epics/CLAIM/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 6 | 21 % |
 | [CHK](epics/CHK/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 11 | 33 % |
-| [OUT](epics/OUT/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 % |
+| [OUT](epics/OUT/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 49 | 4 | 0 | 0 | 0 | 0 | 37 | 0 | 90 | 37 % |
+| **all** | 50 | 4 | 0 | 0 | 0 | 0 | 37 | 0 | 91 | 37 % |
 
-Sizes: S = 37, M = 33, L = 20 · remaining effort ≈ 93.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 38, M = 33, L = 20 · remaining effort ≈ 94 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -138,7 +138,7 @@ _None._
 | C09.6 | `collectExternals` never records an external's parameter types: it reads `getText` off `p… | T-CHK-08 (`todo`) | open |
 | C09.7 | `lower/stmt.ts#lowerDeclarationList` lowers `await using x = …` inside a function body as… | T-CHK-09 (`done`) | closed |
 | C09.8 | `lower/stmt.ts#lowerForOf` reads the `for…of` head's declaration list without decoding it… | T-CHK-10 (`done`) | closed |
-| C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`claimed`), T-OUT-02 (`todo`) | open |
+| C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`claimed`), T-OUT-02 (`todo`), T-OUT-06 (`todo`) | open |
 | C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`todo`) | open |
 | C10.3 | `oracle.ts#translatorRefusals` re-runs the whole emission with a copied context to learn … | T-REF-01 (`done`), T-OUT-01 (`claimed`), T-OUT-04 (`todo`) | open |
 | C10.4 | `EmitContext` has 13 fields, 12 of them optional, and is built by hand in 9 places. Leavi… | T-OUT-01 (`claimed`) | open |
@@ -168,7 +168,7 @@ _None._
 - **W12** — T-RUN-04, T-CLAIM-04, T-CHK-06
 - **W13** — T-FLOW-06, T-FLOW-11, T-BLT-07, T-VAL-06, T-CLAIM-03, T-CHK-EXIT
 - **W14** — T-FLOW-13, T-BLT-08, T-VAL-EXIT, T-CLAIM-05, T-OUT-05
-- **W15** — T-FLOW-EXIT, T-BLT-09, T-RUN-05, T-CLAIM-EXIT, T-OUT-03, T-SRC-04
+- **W15** — T-FLOW-EXIT, T-BLT-09, T-RUN-05, T-CLAIM-EXIT, T-OUT-03, T-OUT-06, T-SRC-04
 - **W16** — T-BLT-EXIT, T-RUN-06, T-PIPE-06, T-OUT-EXIT, T-SRC-EXIT
 - **W17** — T-TRK-03, T-RUN-EXIT, T-PIPE-EXIT
 - **W18** — T-TRK-EXIT
@@ -324,7 +324,8 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | [T-OUT-03](epics/OUT/tasks/T-OUT-03-backward-mode.md) ★ | Backward functions as a mode of the main emitter; the dormant backward.ts is deleted | `todo` | — | L |  | W15 | T-OUT-01, T-BLT-08, T-P2-55 | D-05, D-10 | C05.6 | — |
 | [T-OUT-04](epics/OUT/tasks/T-OUT-04-spec-008-linking-producers.md) | Spec 008: name the real producers of TSL-E507 and TSL-E511 (the program reference graph), not the deleted per-module closure | `todo` | — | S |  | W8 | T-OUT-01 | D-05 | C10.3 | — |
 | [T-OUT-05](epics/OUT/tasks/T-OUT-05-id-grammar-in-front-and-externals.md) | The last hand parses of a TSIR id (front end, externals) read idModule and idName | `todo` | — | S |  | W14 | T-NAME-01, T-FLOW-08, T-FLOW-11, T-CHK-05, T-CHK-07, T-CHK-08 | D-05, D-10 | C05.3 | — |
-| [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W16 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05 | D-05, D-10 | — | — |
+| [T-OUT-06](epics/OUT/tasks/T-OUT-06-delete-dead-translator-modules.md) | Delete the translator code that has no production caller after OUT-01: guard.ts, the extern-template renderers, load.ts | `todo` | — | S |  | W15 | T-OUT-01, T-OUT-05 | D-05 | C10.1 | — |
+| [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W16 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06 | D-05, D-10 | — | — |
 
 ### [SRC — Value sources](epics/SRC/README.md)
 
