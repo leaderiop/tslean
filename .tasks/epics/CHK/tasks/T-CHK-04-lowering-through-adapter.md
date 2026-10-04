@@ -18,6 +18,11 @@ touches:
   - "packages/front/test/lower-expr.test.ts"
   - "packages/front/test/fixtures/expr/input.ts"
   - "scripts/check-front-hygiene.mjs"
+  - "packages/front/src/tsapi.ts"
+  - "packages/front/test/tsapi.test.ts"
+  - "packages/front/src/types.ts"
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/fixtures/panic/**"
 kpis: []
 adrs: []
 evidence: []

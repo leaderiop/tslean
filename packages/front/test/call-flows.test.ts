@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { SyntaxKind } from "../src/tsapi.ts"
+import { SyntaxKind, rawChecker } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
 import { collectTypeDecls, createTypeMapContext } from "../src/types.ts"
 import { makeLowerContext, type LowerContext } from "../src/lower/context.ts"
@@ -116,6 +116,44 @@ describe("libraryCallFlowRefusal (T-P3-15)", () => {
       expect(() => libraryCallFlowRefusal(ctx, call, "takesIterator")).not.toThrow()
       expect(libraryCallFlowRefusal(ctx, call, "takesIterator")).toBeUndefined()
       expect(ctx.diagnostics).toEqual([])
+    })
+  })
+
+  describe("checker panics (T-CHK-04)", () => {
+    // The adapter contains a native panic; the walk must not read it as "nothing to relate".
+    const panicking = (ctx: LowerContext, method: "isTypeAssignableTo" | "getSignaturesOfType", when: (...args: never[]) => boolean) => {
+      const checker = rawChecker(ctx.adapter) as unknown as Record<string, (...args: unknown[]) => unknown>
+      const original = checker[method]!
+      checker[method] = (...args: unknown[]) => {
+        if (when(...(args as never[]))) throw new Error("injected checker panic")
+        return original.apply(checker, args)
+      }
+    }
+
+    it("the union case: no panic, the one assignable constituent is the candidate and the call is refused", async () => {
+      await callFlowsFixture(({ ctx, callOf }) => {
+        expect(libraryCallFlowRefusal(ctx, callOf("unionParam"), "Array.of")?.code).toBe("TSL-E305")
+      })
+    })
+
+    it("a panic on the assignability of a constituent keeps it a candidate (the call is still refused)", async () => {
+      await callFlowsFixture(({ ctx, callOf }) => {
+        // Only `Len`'s assignability panics: `string` is not assignable, so it stays out; were the
+        // panic read as "not assignable" the walk would fall back to every constituent and accept.
+        panicking(ctx, "isTypeAssignableTo", (_source, target) => ctx.adapter.typeText(target as never) === "Len")
+        expect(libraryCallFlowRefusal(ctx, callOf("unionParam"), "Array.of")?.code).toBe("TSL-E305")
+      })
+    })
+
+    it("a panic reading a function parameter's call signature fails loudly instead of accepting", async () => {
+      await callFlowsFixture(({ ctx, callOf }) => {
+        const call = callOf("replaceCallback")
+        expect(libraryCallFlowRefusal(ctx, call, "replace")?.code).toBe("TSL-E305")
+        ctx.diagnostics.length = 0
+        // `String#replace`'s second parameter (a function type with an `any` rest) is walked by its call signature.
+        panicking(ctx, "getSignaturesOfType", (type) => ctx.adapter.typeText(type as never).includes("substring: string"))
+        expect(() => libraryCallFlowRefusal(ctx, call, "replace")).toThrow(/checker panicked/)
+      })
     })
   })
 })

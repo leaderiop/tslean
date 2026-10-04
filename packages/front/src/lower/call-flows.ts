@@ -1,5 +1,5 @@
 import { fieldValueType, recordsOf, type Diagnostic, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
-import type { Node } from "../tsapi.ts"
+import { certain, type Node } from "../tsapi.ts"
 import { declarations, withDetachedMapper, type CheckerType, type DetachedMapper } from "../types.ts"
 import { describeType, nonRecordFlow } from "../ownership/exact.ts"
 import { refuseExpr, type LowerContext } from "./context.ts"
@@ -48,7 +48,7 @@ function flowInto(ctx: LowerContext, scratch: DetachedMapper, arg: CheckerType, 
     return found === undefined ? indexFlow(ctx, scratch, argMapped, param, at) : { to: mapped, ...found }
   }
   if (ctx.adapter.typeFacts(param).has("union")) {
-    const parts = ctx.adapter.unionParts(param)
+    const parts = certain(() => ctx.adapter.unionParts(param))
     // A checker panic (`undefined`) counts the constituent as a candidate.
     const candidates = parts.filter((part) => ctx.adapter.isAssignable(arg, part) !== false)
     let first: { readonly to: TsirType; readonly path: string; readonly kind: string } | undefined
@@ -80,15 +80,15 @@ function flowInto(ctx: LowerContext, scratch: DetachedMapper, arg: CheckerType, 
  * result. A part the mapper does not take is skipped. */
 function signatureFlow(ctx: LowerContext, scratch: DetachedMapper, argMapped: TsirType, param: CheckerType, at: Node): { readonly to: TsirType; readonly path: string; readonly kind: string } | undefined {
   if (argMapped.k !== "fn") return undefined
-  for (const signature of ctx.adapter.callSignatures(param)) {
+  for (const signature of certain(() => ctx.adapter.callSignatures(param))) {
     for (let i = 0; i < argMapped.params.length; i++) {
-      const passed = ctx.adapter.parameterType(signature, i)
+      const passed = certain(() => ctx.adapter.parameterType(signature, i))
       const from = passed === undefined ? undefined : scratch.map(passed, at)
       if (from === undefined) continue
       const found = nonRecordFlow(from, argMapped.params[i] as TsirType, declarations(ctx.types))
       if (found !== undefined) return { to: argMapped.params[i] as TsirType, path: found.path === "" ? `(param ${i + 1})` : `(param ${i + 1}).${found.path}`, kind: found.kind }
     }
-    const returned = ctx.adapter.signatureShape(signature).returnType
+    const returned = certain(() => ctx.adapter.signatureShape(signature).returnType)
     const into = returned === undefined ? undefined : scratch.map(returned, at)
     const found = into === undefined ? undefined : nonRecordFlow(argMapped.result, into, declarations(ctx.types))
     if (found !== undefined && into !== undefined) return { to: into, path: found.path === "" ? "(result)" : `(result).${found.path}`, kind: found.kind }
@@ -173,7 +173,7 @@ function indexedValues(arg: TsirType, decls: ReadonlyMap<string, TsirTypeDecl>, 
 
 /** The index signatures of a checker type (`{ [s: string]: T }`). */
 function indexInfos(ctx: LowerContext, type: CheckerType): readonly { readonly isString: boolean; readonly value: CheckerType }[] {
-  return ctx.adapter.indexInfos(type).map((info) => ({ isString: info.key === "string", value: info.value }))
+  return certain(() => ctx.adapter.indexInfos(type)).map((info) => ({ isString: info.key === "string", value: info.value }))
 }
 
 /** A located `TSL-E305` when a library, external or adapter call (or a `new`
@@ -182,12 +182,12 @@ function indexInfos(ctx: LowerContext, type: CheckerType): readonly { readonly i
 export function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string): Diagnostic | undefined {
   const args = (node as unknown as { readonly arguments?: readonly Node[] }).arguments ?? []
   if (args.length === 0) return undefined
-  const signature = ctx.adapter.resolvedSignature(node)
+  const signature = certain(() => ctx.adapter.resolvedSignature(node))
   const finding = withDetachedMapper(ctx.types, (scratch) => {
     for (let i = 0; i < args.length; i++) {
       const at = args[i] as Node
-      const argType = ctx.adapter.typeAt(at)
-      const paramType = signature === undefined ? ctx.adapter.contextualType(at) : ctx.adapter.parameterType(signature, i)
+      const argType = certain(() => ctx.adapter.typeAt(at))
+      const paramType = certain(() => (signature === undefined ? ctx.adapter.contextualType(at) : ctx.adapter.parameterType(signature, i)))
       if (argType === undefined || paramType === undefined) continue
       const argMapped = scratch.map(argType, at)
       if (argMapped === undefined) continue

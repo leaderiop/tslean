@@ -38,3 +38,7 @@ interface Iterator { readonly [k: symbol]: number }
 declare function takesIterator(it: Iterator): void
 // @ts-expect-error the argument is deliberately not an Iterator: the walk must still end in a result
 export const nonReferenceContainer = (xs: ReadonlyArray<number>): void => takesIterator(xs)
+
+// A union parameter type the mapper cannot take whole: the walk keeps the
+// constituents the argument is assignable to.
+export const unionParam = (xs: ReadonlyArray<number>): ReadonlyArray<Len | string> => Array.of<Len | string>(xs)

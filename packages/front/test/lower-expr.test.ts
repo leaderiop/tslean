@@ -352,6 +352,43 @@ describe("lowerExpr collections, fields, lambdas, casts", () => {
     })
   })
 
+  it("an optional key typed by an enum is not an explicit undefined; one typed `number | undefined` is (TSL-E216, T-CHK-04)", async () => {
+    await exprFixture(({ lowerByName }) => {
+      // Pinned: the enum's members are read from the type, none of them is `undefined`.
+      expect(asExpr(lowerByName("enumOptMerge"))).toMatchObject({ k: "spreadMerge" })
+      expect(lowerByName("undefSpread")).toMatchObject({ code: "TSL-E216" })
+    })
+  })
+
+  it("an alias that hides `undefined` in an optional key is refused, and a panic reading its members fails loudly (TSL-E216, T-CHK-04)", async () => {
+    await exprFixture(({ ctx, lowerByName, findNode }) => {
+      expect(lowerByName("aliasOptMerge")).toMatchObject({ code: "TSL-E216" })
+      // A native panic in the union's `getTypes` while the written type of the key is read: the
+      // adapter contains it as `[type]`, which would read as "no member is undefined".
+      const union = ctx.adapter.typeAt(findNode("MaybeNum", SyntaxKind.Identifier))
+      const prototype = Object.getPrototypeOf(union) as { getTypes: (this: unknown) => unknown }
+      const original = prototype.getTypes
+      prototype.getTypes = function (this: unknown) {
+        if (new Error().stack?.includes("typeNodeMayBeUndefined")) throw new Error("injected checker panic")
+        return original.call(this)
+      }
+      try {
+        expect(() => lowerByName("aliasOptMerge")).toThrow(/checker panicked/)
+      } finally {
+        prototype.getTypes = original
+      }
+    })
+  })
+
+  it("a computed key is a program constant when it is a `const` and refused when it is a `let` (T-CHK-04)", async () => {
+    await exprFixture(({ lowerByName }) => {
+      expect(asExpr(lowerByName("constKeyed"))).toMatchObject({ k: "object" })
+      const refused = lowerByName("letKeyed")
+      expect(refused).toMatchObject({ code: "TSL-E214" })
+      expect((refused as Diagnostic).message).toContain("not a `const`")
+    })
+  })
+
   it("lowers Math.max / Math.min / Math.floor member calls to receiver-less libCalls (T-P2-18)", async () => {
     await exprFixture(({ lowerByName }) => {
       const max = asExpr(lowerByName("mathMax")) as unknown as { k: string; model: string; receiver: unknown; args: TsirExpr[] }

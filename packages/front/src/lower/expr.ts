@@ -12,7 +12,7 @@ import type {
   TsirTypeDecl,
   TypeId,
 } from "@ts-lean/tsir"
-import { SyntaxKind, bindingKind } from "../tsapi.ts"
+import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
 import { declarations, exactStringLiteralOf, mapType, type CheckerType } from "../types.ts"
@@ -574,10 +574,11 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
 function callbackShape(ctx: LowerContext, node: Node): { readonly parameters: number; readonly rest: boolean } | undefined {
   const type = ctx.adapter.typeAt(node)
   if (type === undefined) return undefined
-  const signatures = ctx.adapter.callSignatures(type)
+  // A contained panic would read as "no rest parameter": the facade form accepted.
+  const signatures = certain(() => ctx.adapter.callSignatures(type))
   if (signatures.length !== 1) return undefined
   const shape = ctx.adapter.signatureShape(signatures[0]!)
-  return { parameters: shape.parameters.length, rest: shape.rest }
+  return certain(() => ({ parameters: shape.parameters.length, rest: shape.rest }))
 }
 
 /** The facade rows and the exact call shape each one models (T-P0-29,
@@ -845,7 +846,7 @@ function extCallReceiverNode(
   if (callee.kind !== SyntaxKind.PropertyAccessExpression) return undefined
   const target = (callee as unknown as { expression: Node }).expression
   if (origin.k === "lib") return origin.name?.includes("#prototype.") === true ? target : undefined
-  const symbol = ctx.adapter.symbolAt(target)
+  const symbol = certain(() => ctx.adapter.symbolAt(target))
   if (symbol !== undefined) {
     const facts = ctx.adapter.symbolFacts(symbol)
     // A qualifier (an alias, a namespace or module, a class, an enum, a function), not a value.
@@ -1161,7 +1162,7 @@ function checkMergeSource(ctx: LowerContext, node: Node, value: TsirExpr): Diagn
   }
   const type = ctx.adapter.typeAt(node)
   if (type === undefined) return refuseExpr(ctx, "TSL-E216", node, "object spread of a value without a checker type")
-  for (const property of ctx.adapter.properties(type)) {
+  for (const property of certain(() => ctx.adapter.properties(type))) {
     if (!ctx.adapter.symbolFacts(property).has("optional")) continue
     if (!optionalKeyIsAbsentOrValue(ctx, property)) {
       return refuseExpr(
@@ -1219,7 +1220,7 @@ function typeNodeMayBeUndefined(ctx: LowerContext, node: Node): boolean {
       if (type === undefined) return true
       if (typeMayBeUndefined(ctx, type)) return true
       if (!ctx.adapter.typeFacts(type).has("union")) return false
-      return ctx.adapter.unionParts(type).some((member) => typeMayBeUndefined(ctx, member))
+      return certain(() => ctx.adapter.unionParts(type)).some((member) => typeMayBeUndefined(ctx, member))
     }
   }
 }
@@ -1258,7 +1259,7 @@ function contextualRecordFor(ctx: LowerContext, node: Node, names: readonly stri
 /** The mapped contextual type of an expression (declared return type,
  * parameter type, annotation), when it maps without a diagnostic. */
 function contextualType(ctx: LowerContext, node: Node): TsirType | undefined {
-  const contextual = ctx.adapter.contextualType(node)
+  const contextual = certain(() => ctx.adapter.contextualType(node))
   if (contextual === undefined) return undefined
   const mapped = mapType(ctx.types, contextual, node, 0) as TsirType | Diagnostic
   return isTypeDiagnostic(mapped) ? undefined : mapped
@@ -1426,8 +1427,8 @@ function sourceFileOf(ctx: LowerContext, node: Node): SourceFile | undefined {
  * `declare` modifier) — the host provides its value, the program does not. */
 function valueDeclarationOf(ctx: LowerContext, initial: SymbolRef): Node | undefined {
   const symbol = ctx.adapter.canonicalSymbol(initial)
-  const declaration = ctx.adapter.primaryDeclaration(symbol)
-  if (declaration === undefined || ctx.adapter.sourceFileOf(declaration)?.fileName.endsWith(".d.ts") === true) return undefined
+  const declaration = certain(() => ctx.adapter.primaryDeclaration(symbol))
+  if (declaration === undefined || certain(() => ctx.adapter.sourceFileOf(declaration))?.fileName.endsWith(".d.ts") === true) return undefined
   for (let at: Node | undefined = declaration; at !== undefined; at = at.parent) {
     const modifiers = (at as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []
     if (modifiers.some((m) => m.kind === SyntaxKind.DeclareKeyword)) return undefined
@@ -1702,9 +1703,11 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
 function bindingOf(ctx: LowerContext, identifier: Node): BindingRef | undefined {
   const parent = identifier.parent
   const shorthand = parent !== undefined && parent.kind === SyntaxKind.ShorthandPropertyAssignment && (parent as unknown as { name: Node }).name === identifier
-  const symbol = shorthand ? ctx.adapter.shorthandValueSymbol(parent) : ctx.adapter.symbolAt(identifier)
+  // No symbol means "not a binding" (a late write or a capture is not tracked): a
+  // contained panic must not read as that.
+  const symbol = certain(() => (shorthand ? ctx.adapter.shorthandValueSymbol(parent) : ctx.adapter.symbolAt(identifier)))
   if (symbol === undefined) return undefined
-  return { id: ctx.adapter.symbolId(symbol), declaration: ctx.adapter.primaryDeclaration(symbol) as never }
+  return { id: ctx.adapter.symbolId(symbol), declaration: certain(() => ctx.adapter.primaryDeclaration(symbol)) as never }
 }
 
 /** A closure that has finished running before the next statement starts: an

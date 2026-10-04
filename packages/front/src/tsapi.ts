@@ -225,8 +225,25 @@ function contain<A>(read: () => A, fallback: A): A {
   try {
     return read()
   } catch {
+    panics++
     return fallback
   }
+}
+
+let panics = 0
+
+/** Run one adapter query whose `undefined` / empty answer a caller would read
+ * as "nothing there, so nothing to refuse". A contained panic is the same
+ * answer, so such a caller asks through this: if the query was a contained
+ * panic it throws instead, and the declaration is refused (`TSL-E241`) as it
+ * was when the raw checker threw. Queries whose contained miss is the
+ * conservative answer (or the documented one, as `typeArguments` of a
+ * non-reference) are called directly. */
+export function certain<A>(query: () => A): A {
+  const before = panics
+  const answer = query()
+  if (panics !== before) throw new Error("the checker panicked on a query whose answer the lowering needs (a contained panic would read as 'nothing there')")
+  return answer
 }
 
 const has = (flags: number, bit: number): boolean => (flags & bit) !== 0

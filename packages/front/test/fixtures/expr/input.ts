@@ -130,3 +130,22 @@ export const mathSign = (a: number) => Math.sign(a)
 export const mathPow = (a: number, b: number) => Math.pow(a, b)
 export const mathPowSpread = (xs: ReadonlyArray<number>) => Math.pow(...(xs as unknown as [number, number]))
 export const mathMaxSpread = (xs: ReadonlyArray<number>) => Math.max(...xs)
+
+// T-CHK-04: an optional key typed by an enum holds no `undefined`; a computed key is a program constant only when it is a `const`.
+export enum Level {
+  Low = 0,
+  High = 1,
+}
+export interface EnumKeyed {
+  readonly a?: Level
+}
+export const enumOptMerge = (o: EnumKeyed, p: OptDepth) => ({ ...o, ...p })
+export const CONST_KEY = "k"
+export let letKey = "m"
+export const constKeyed = (): { readonly [k: string]: number } => ({ [CONST_KEY]: 1 })
+export const letKeyed = (): { readonly [k: string]: number } => ({ [letKey]: 1 })
+export type MaybeNum = number | undefined
+export interface AliasKeyed {
+  readonly a?: MaybeNum
+}
+export const aliasOptMerge = (o: AliasKeyed, p: OptDepth) => ({ ...o, ...p })

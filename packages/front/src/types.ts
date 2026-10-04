@@ -21,7 +21,7 @@ import type {
   VariableStatement,
 } from "./tsapi.ts"
 import type { TypeNode } from "./tsapi.ts"
-import { SyntaxKind } from "./tsapi.ts"
+import { SyntaxKind, certain } from "./tsapi.ts"
 import { findEmbeddedDiagnostic } from "./lower/context.ts"
 import { cookQuotedLiteral, exactLiteralText } from "./lower/literal-text.ts"
 import { dataClassOf, dataClassOfType, mapEffectType, registerDataClassRecord, serviceTable } from "./adapters/effect.ts"
@@ -403,7 +403,7 @@ function mapPropertyField(
   // `x?: T | null` is absent-or-null-or-T: a `null` value and a missing key are
   // different (`o.x === undefined` is false for `null`), but the field flag
   // plus the option's single `none` cannot tell them apart (TSL-E123).
-  if (optional && ctx.adapter.unionParts(propType).some((part) => ctx.adapter.typeFacts(part).has("null"))) {
+  if (optional && certain(() => ctx.adapter.unionParts(propType)).some((part) => ctx.adapter.typeFacts(part).has("null"))) {
     return typeDiagnostic(ctx, "TSL-E123", at, `optional field \`${prop.name}\` also admits null`)
   }
   const declared = optional ? (ctx.adapter.nonNullable(propType) ?? propType) : propType
@@ -741,7 +741,7 @@ function mapAliasTargetNode(
       // InvalidBoundedPermits`): `A | (B | C)` is `A | B | C`. The member
       // nodes no longer align with the parts, so the schema-text fallback
       // (which reads a member's node) is not offered (T-P5-02).
-      const flat = members.flatMap((member) => ctx.adapter.unionParts(member))
+      const flat = members.flatMap((member) => certain(() => ctx.adapter.unionParts(member)))
       return mapUnion(ctx, flat, at, depth, nameHint)
     }
     return targetNode.kind === SyntaxKind.UnionType
@@ -995,13 +995,13 @@ export function mapType(
       const declaredId = caches(ctx).ids.get(aliasName)
       if (declaredId !== undefined) return { k: "ref", decl: declaredId }
       if (caches(ctx).namedAliases.has(aliasName) === true) {
-        return mapUnion(ctx, adapter.unionParts(type), at, depth, aliasName)
+        return mapUnion(ctx, certain(() => adapter.unionParts(type)), at, depth, aliasName)
       }
     }
-    return mapUnion(ctx, adapter.unionParts(type), at, depth, nameHint)
+    return mapUnion(ctx, certain(() => adapter.unionParts(type)), at, depth, nameHint)
   }
   if (facts.has("intersection")) {
-    return mapIntersection(ctx, adapter.intersectionParts(type), at, depth)
+    return mapIntersection(ctx, certain(() => adapter.intersectionParts(type)), at, depth)
   }
 
 
@@ -1155,7 +1155,7 @@ function mapDiscriminatedUnion(
     // output.
     const tagValues: string[] = []
     for (const member of members) {
-      const props = ctx.adapter.properties(member)
+      const props = certain(() => ctx.adapter.properties(member))
       const tagSymbol = props.find((p) => ctx.adapter.symbolName(p) === tagField)
       let tagValue: string | undefined
       if (tagSymbol !== undefined) {
@@ -1200,7 +1200,7 @@ function mapDiscriminatedUnion(
     for (const [memberIndex, member] of members.entries()) {
       let fields: TsirField[] = []
       let memberTag: string | undefined
-      const checkerProps = ctx.adapter.properties(member)
+      const checkerProps = certain(() => ctx.adapter.properties(member))
       const checkerTagSymbol = checkerProps.find((p) => ctx.adapter.symbolName(p) === tagField)
       if (checkerTagSymbol !== undefined) {
         const tagType = ctx.adapter.typeOfSymbol(checkerTagSymbol)
@@ -1285,7 +1285,7 @@ function mapDiscriminatedUnion(
     rollbackTypeMap(ctx, preRegistration)
     if (memberFailure !== undefined) return memberFailure
   }
-  const inexactTag = members.some((m) => ctx.adapter.properties(m).some((p) => {
+  const inexactTag = members.some((m) => certain(() => ctx.adapter.properties(m)).some((p) => {
     const tagName = ctx.adapter.symbolName(p)
     if (tagName !== "_tag" && tagName !== "kind" && tagName !== "type") return false
     const t = ctx.adapter.typeOfSymbol(p)
@@ -1313,7 +1313,7 @@ function mapIntersection(
   // only when optional in every member, and conflicting member types refuse.
   const merged = new Map<string, TsirField>()
   for (const member of members) {
-    for (const prop of ctx.adapter.properties(member)) {
+    for (const prop of certain(() => ctx.adapter.properties(member))) {
       const fieldName = exactPropertyName(ctx.adapter, ctx, prop)
       if (fieldName === undefined) return inexactNameRefusal(ctx, at, "")
       const propType = ctx.adapter.typeOfSymbol(prop)
@@ -1449,20 +1449,20 @@ function mapObject(
 
   // An unresolved mapped-type reference carries no properties and no
   // supported generic shape (the `mapped` type fact is set): refuse.
-  if (ctx.adapter.typeFacts(type).has("mapped") && ctx.adapter.properties(type).length === 0) {
+  if (ctx.adapter.typeFacts(type).has("mapped") && certain(() => ctx.adapter.properties(type)).length === 0) {
     return typeDiagnostic(ctx, "TSL-E106", at, "unresolved mapped type")
   }
-  const callSignatures = ctx.adapter.callSignatures(type)
+  const callSignatures = certain(() => ctx.adapter.callSignatures(type))
   if (callSignatures.length > 0) {
     return mapSignature(ctx, callSignatures[0]!, at, depth)
   }
-  const constructSignatures = ctx.adapter.constructSignatures(type)
+  const constructSignatures = certain(() => ctx.adapter.constructSignatures(type))
   if (constructSignatures.length > 0) {
     return typeDiagnostic(ctx, "TSL-E107", at, "constructor signatures are outside v0")
   }
 
-  let indexInfos = ctx.adapter.indexInfos(type)
-  let properties = ctx.adapter.properties(type)
+  let indexInfos = certain(() => ctx.adapter.indexInfos(type))
+  let properties = certain(() => ctx.adapter.properties(type))
   // An imported tagged data class instance (EL-COMP-011 §6, T-P5-02): only its
   // declared data fields are the record (its own module registered the class
   // by name; here it maps like the equivalent anonymous record).
@@ -1479,8 +1479,8 @@ function mapObject(
   if (properties.length === 0 && indexInfos.length === 0) {
     const widened = ctx.adapter.nonNullable(type)
     if (widened !== undefined && ctx.adapter.typeId(widened) !== ctx.adapter.typeId(type)) {
-      const widenedProps = ctx.adapter.properties(widened)
-      if (widenedProps.length > 0 || ctx.adapter.indexInfos(widened).length > 0) {
+      const widenedProps = certain(() => ctx.adapter.properties(widened))
+      if (widenedProps.length > 0 || certain(() => ctx.adapter.indexInfos(widened)).length > 0) {
         return mapType(ctx, widened, at, depth)
       }
     }
@@ -1658,7 +1658,7 @@ function mapSignature(
 ): TsirType | Diagnostic {
   const shape = ctx.adapter.signatureShape(signature)
   const parameterTypes: TsirType[] = []
-  for (const parameter of shape.parameters) {
+  for (const parameter of certain(() => shape.parameters)) {
     const type = ctx.adapter.typeOfSymbol(parameter)
     if (type === undefined) {
       return typeDiagnostic(ctx, "TSL-E116", at, `no type found for parameter ${ctx.adapter.symbolName(parameter)}`)
@@ -1740,7 +1740,7 @@ export function collectTypeDecls(
         // `Role<"admin">` resolve to the default-constraint shape.
         continue
       }
-      if (ctx.adapter.indexInfos(entry.type).length > 0) {
+      if (certain(() => ctx.adapter.indexInfos(entry.type)).length > 0) {
         const refusal = typeDiagnostic(ctx, "TSL-E104", entry.declaration, "numeric index signature")
         caches(ctx).aliases.set(entry.name, refusal)
         // T-P0-28: the refusal is a located diagnostic of the module, not
@@ -1842,7 +1842,7 @@ export function collectTypeDecls(
     const fields: TsirField[] = []
     let failure: Diagnostic | undefined
     const label = data === undefined ? "interface" : "class"
-    for (const prop of ctx.adapter.properties(entry.type)) {
+    for (const prop of certain(() => ctx.adapter.properties(entry.type))) {
       // A data class's instance type also carries the Error/Pipeable members
       // of its base; only the declared data fields are the record (§6).
       if (data !== undefined && !data.fields.has(ctx.adapter.symbolName(prop))) continue

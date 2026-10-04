@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { SyntaxKind, bindingKind, rawChecker } from "../src/tsapi.ts"
+import { SyntaxKind, bindingKind, certain, rawChecker } from "../src/tsapi.ts"
 import type { CheckerAdapter, Node, SourceFile, TypeRef } from "../src/tsapi.ts"
 import { withProject } from "../src/project.ts"
 
@@ -309,6 +309,25 @@ describe("checker adapter", () => {
   it("is memoised per checker and bridges back to it", () => {
     withProject({ repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/tsapi/tsconfig.json" }, ({ adapter, checker }) => {
       expect(rawChecker(adapter)).toBe(checker)
+    })
+  })
+
+  it("`certain` passes an answer through and throws when the query was a contained panic (T-CHK-04)", () => {
+    withFixture(({ adapter, find }) => {
+      const node = find("constBinding", SyntaxKind.Identifier)
+      expect(certain(() => adapter.symbolAt(node))).toBeDefined()
+      const checker = rawChecker(adapter) as unknown as { getSymbolAtLocation: (...args: unknown[]) => unknown }
+      const original = checker.getSymbolAtLocation
+      checker.getSymbolAtLocation = () => {
+        throw new Error("injected checker panic")
+      }
+      try {
+        // The adapter alone reads the panic as "no symbol"; `certain` refuses to.
+        expect(adapter.symbolAt(node)).toBeUndefined()
+        expect(() => certain(() => adapter.symbolAt(node))).toThrow(/checker panicked/)
+      } finally {
+        checker.getSymbolAtLocation = original
+      }
     })
   })
 })
