@@ -26,6 +26,9 @@ import {
 } from "../src/names.ts"
 import { parseModel, reifyInputs, replayCounterexample, symbolForParam } from "../src/reify.ts"
 import { solveQueries } from "../src/solve.ts"
+import { inProcessTarget } from "./support/in-process-target.ts"
+
+const target = inProcessTarget()
 
 const SP = { file: "index.ts", start: 0, end: 0, line: 1, column: 1 }
 const NUM: TsirType = { k: "num" }
@@ -129,7 +132,7 @@ describe("a parameter and a numbered local that spelled one symbol (T-P0-58 ids)
     const [spec] = await solveQueries(tsir, "shadow", 3, { timeoutMs: 60_000 })
     expect(spec).toMatchObject({ name: "spec", kind: "counterexample", exact: true })
     if (spec?.kind !== "counterexample") return
-    const evidence = await replayCounterexample(moduleFile(source), tsir, "shadow", { model: spec.model, depth: spec.depth, query: "spec", exact: spec.exact })
+    const evidence = await replayCounterexample(moduleFile(source), tsir, "shadow", { model: spec.model, depth: spec.depth, query: "spec", exact: spec.exact }, { target })
     expect(evidence.verdict).toBe("REFUTED")
     // The real result is not above x (x_2_1 <= 0, or a NaN / infinity).
     const [x] = evidence.args as number[]
@@ -153,7 +156,7 @@ describe("a parameter spelled like an encoder symbol (reify's reverse map)", () 
     expect(noFail).toMatchObject({ name: "no-fail", kind: "counterexample" })
     if (noFail?.kind !== "counterexample") return
     expect(parseModel(noFail.model).map((e) => canonicalSymbol(e.name))).toContain("result")
-    const evidence = await replayCounterexample(moduleFile(source), tsir, "half", { model: noFail.model, depth: noFail.depth, query: "no-fail", exact: noFail.exact })
+    const evidence = await replayCounterexample(moduleFile(source), tsir, "half", { model: noFail.model, depth: noFail.depth, query: "no-fail", exact: noFail.exact }, { target })
     expect(evidence.verdict).toBe("REFUTED")
     expect(evidence.defaulted).toEqual(["result"])
     expect(evidence.args[0]).toBe(false)
@@ -188,7 +191,7 @@ describe("record symbols: field names with `|`, and two records of one name", ()
     expect(spec).toMatchObject({ name: "spec", kind: "counterexample", exact: true })
     if (spec?.kind !== "counterexample") return
     const source = "export interface R { \"a|b\": number; a_b: number; \"a\\\\b\": number }\nexport function pick(r: R): number {\n  return r[\"a|b\"]\n}\n"
-    const evidence = await replayCounterexample(moduleFile(source), tsir, "pick", { model: spec.model, depth: spec.depth, query: "spec", exact: spec.exact })
+    const evidence = await replayCounterexample(moduleFile(source), tsir, "pick", { model: spec.model, depth: spec.depth, query: "spec", exact: spec.exact }, { target })
     expect(evidence.verdict).toBe("REFUTED")
     const [r] = evidence.args as Record<string, number>[]
     expect(Object.keys(r!)).toEqual(["a|b", "a_b", "a\\b"])

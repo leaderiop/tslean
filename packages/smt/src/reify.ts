@@ -1,8 +1,8 @@
 // Counterexample reification and replay on real TypeScript (T-PS-04,
 // TSL-S8, ADR-EL-015, EV-13a). The SMT encoder is unverified: a Z3 model
 // becomes evidence only after it is reified into real argument values,
-// replayed through the DRT TS runner, and the violation CONFIRMED on the
-// real TypeScript. Unconfirmed counterexamples are logged as encoder bugs —
+// replayed through the `ReplayTarget` port (real TypeScript in production),
+// and the violation CONFIRMED on the real TypeScript. Unconfirmed counterexamples are logged as encoder bugs —
 // never reported as REFUTED.
 //
 // Evidence contract: `ReplayEvidence` records BOTH the SMT model and the
@@ -11,11 +11,10 @@
 import type { TsirExpr, TsirFunction, TsirModule, TsirParam, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { DeclTable } from "@ts-lean/tsir"
 import { programTypeTable, recordOf } from "@ts-lean/tsir"
-import { openTsRunner } from "@ts-lean/drt"
-import type { TsOutcome } from "@ts-lean/drt"
 import { resolve } from "node:path"
 import { recordDeclsOf, selectorOf, smtName } from "./encode.ts"
 import { canonicalSymbol, recordCtorSymbol, sameSymbol } from "./names.ts"
+import type { ReplayTarget, TsReplay } from "./replay-target.ts"
 import { solveBlocked } from "./solve.ts"
 
 /** A Z3 model could not be turned into real TypeScript inputs. This is an
@@ -513,8 +512,10 @@ export interface ReplayEvidence {
   readonly defaulted?: readonly string[]
   /** Fraction representatives the confirming (or last) attempt used. */
   readonly fractions?: readonly string[]
-  /** The real TS outcome: result value or thrown message. */
-  readonly replay: { readonly status: "ok" | "thrown" | "error" | "timeout"; readonly detail: unknown }
+  /** The real TS outcome: result value or thrown message (`ok`, `thrown`);
+   * `outside` the model (a call-stack overflow, erased facts: detail is the
+   * reason) or `error` (no run, or the runner failed: detail is the reason). */
+  readonly replay: { readonly status: "ok" | "thrown" | "outside" | "error"; readonly detail: unknown }
   /** REFUTED only when the replay CONFIRMED the violation. */
   readonly verdict: ReplayVerdict
   /** Why a counterexample is unconfirmed, or what confirmed it. */
@@ -593,7 +594,7 @@ export async function replayCounterexample(
   tsir: TsirModule,
   fnName: string,
   cex: ReplayCounterexample,
-  options: ReplayOptions = {},
+  options: ReplayOptions,
 ): Promise<ReplayEvidence> {
   const fn = tsir.functions.find((f) => f.name === fnName)
   if (fn === undefined) {
@@ -604,7 +605,8 @@ export async function replayCounterexample(
   if (query === undefined) {
     return unconfirmed(cex, "no ensures to violate — the counterexample cannot be confirmed against a spec")
   }
-  const first = await replayModel(modulePath, tsir, fn, cex, query)
+  const { target } = options
+  const first = await replayModel(target, modulePath, tsir, fn, cex, query)
   // An exact counterexample must confirm as it is: re-solving would hide an
   // encoder bug behind another model.
   if (first.verdict === "REFUTED" || cex.exact !== false) return first
@@ -627,7 +629,7 @@ export async function replayCounterexample(
     if (next === undefined) break
     rounds += 1
     model = next
-    const evidence = await replayModel(modulePath, tsir, fn, { ...cex, model }, query)
+    const evidence = await replayModel(target, modulePath, tsir, fn, { ...cex, model }, query)
     if (evidence.verdict === "REFUTED") return { ...evidence, refinements: rounds }
   }
   if (rounds === 0) return first
@@ -640,6 +642,10 @@ export async function replayCounterexample(
 export const REFINE_ROUNDS = 3
 
 export interface ReplayOptions {
+  /** Where the real call runs (required, no default: smt imports no
+   * execution code). The cli composes the production adapter; smt's tests
+   * use an in-process import or a scripted table. */
+  readonly target: ReplayTarget
   /** Block-and-re-solve rounds for an unconfirmed havoc counterexample
    * (default REFINE_ROUNDS; 0 disables). */
   readonly refine?: number
@@ -652,6 +658,7 @@ export interface ReplayOptions {
  * confirms. A model without fractions decodes alike under all of them: one
  * attempt. */
 async function replayModel(
+  target: ReplayTarget,
   modulePath: string,
   tsir: TsirModule,
   fn: TsirFunction,
@@ -671,7 +678,7 @@ async function replayModel(
   const hasFractions = probe("model") ?? probe(FRACTION_SETS[0]!) ?? /\(jsFrac\s/.test(cex.model)
   let last: ReplayEvidence | undefined
   for (const decoding of hasFractions ? FRACTION_DECODINGS : FRACTION_DECODINGS.slice(0, 1)) {
-    const attempt = await replayOnce(modulePath, tsir, fn, cex, query, decoding)
+    const attempt = await replayOnce(target, modulePath, tsir, fn, cex, query, decoding)
     if (attempt.kind === "confirmed") return attempt.evidence
     last = attempt.evidence
   }
@@ -724,10 +731,8 @@ export function inputClass(model: string, fn: TsirFunction, tsir: TsirModule): s
   return parts.length === 1 ? parts[0]! : `(and ${parts.join(" ")})`
 }
 
-/** The real call's budget in one replay attempt, in milliseconds. */
-const REPLAY_TIMEOUT_MS = 5000
-
 async function replayOnce(
+  target: ReplayTarget,
   modulePath: string,
   tsir: TsirModule,
   fn: TsirFunction,
@@ -759,26 +764,21 @@ async function replayOnce(
     return { kind: "unconfirmed", evidence: { ...unconfirmed(cex, error instanceof Error ? error.message : String(error)), args, ...recorded } }
   }
 
-  // One attempt, one call, one fresh worker: the module's state never carries over between replays.
-  const runner = openTsRunner(resolve(modulePath), { timeoutMs: REPLAY_TIMEOUT_MS, isolation: "per-call" })
-  let run: TsOutcome
-  try {
-    run = (await runner.run([{ exportName: fn.name, kind: "function", async: false, args: [...args] }]))[0]!
-  } finally {
-    runner.close()
+  // One attempt, one call. Whether the module's state carries over between
+  // attempts is the target's business (production: it never does).
+  const run: TsReplay = (await target.replay({ module: tsir, fn, modulePath: resolve(modulePath), args })).ts
+  if (run.k === "failed") {
+    return { kind: "unconfirmed", evidence: { ...base(cex, args), ...recorded, replay: { status: "error", detail: run.reason }, verdict: "unconfirmed", reason: `replay failed: ${run.reason}` } }
   }
-  if (run.k === "timeout") {
-    return { kind: "unconfirmed", evidence: { ...base(cex, args), ...recorded, replay: { status: "timeout", detail: run.ms }, verdict: "unconfirmed", reason: "replay timed out — cannot confirm" } }
+  if (run.k === "outside") {
+    // Out of model (a call-stack overflow, erased facts): neither a throw nor a
+    // value the spec evaluator can judge, so it never confirms (C06.5).
+    return { kind: "unconfirmed", evidence: { ...base(cex, args), ...recorded, replay: { status: "outside", detail: run.reason }, verdict: "unconfirmed", reason: `outside the model: ${run.reason}` } }
   }
-  if (run.k === "runner") {
-    return { kind: "unconfirmed", evidence: { ...base(cex, args), ...recorded, replay: { status: "error", detail: run.message }, verdict: "unconfirmed", reason: `replay failed: ${run.message}` } }
-  }
-  if (run.k === "threw" || run.k === "stack") {
+  if (run.k === "threw") {
     // The bounded encoding has no throwing path: a real throw on inputs the
-    // requires admit is a divergence the query's violation stands for. The
-    // engine's call-stack limit confirms like a throw (T-RUN-02 moves it outside).
-    const detail = run.k === "stack" ? "RangeError: Maximum call stack size exceeded" : run.thrown.k === "error" ? run.thrown.error.message : String(run.thrown.value)
-    return { kind: "confirmed", evidence: { ...base(cex, args), ...recorded, replay: { status: "thrown", detail }, verdict: "REFUTED" } }
+    // requires admit is a divergence the query's violation stands for.
+    return { kind: "confirmed", evidence: { ...base(cex, args), ...recorded, replay: { status: "thrown", detail: run.message }, verdict: "REFUTED" } }
   }
   const result = run.value
   if (query === "no-fail") {

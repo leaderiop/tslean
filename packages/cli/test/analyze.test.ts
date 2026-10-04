@@ -13,6 +13,7 @@ import {
   NO_QUERY_REASON,
   redactBenchLabel,
   replayedVerdict,
+  runAnalyze,
   showValue,
   summarizeQueries,
   timingsPath,
@@ -21,6 +22,8 @@ import {
 } from "../src/commands/analyze.ts"
 import { decodeNumber, fromJson, typeTable, valueCodec, type TsirFunction, type TsirModule, type TslValue } from "@ts-lean/tsir"
 import type { ReplayEvidence } from "@ts-lean/smt/reify.ts"
+import type { ReplayRequest, ReplayRun } from "@ts-lean/smt"
+import { openReplayTarget } from "../src/replay-target.ts"
 
 const codec = valueCodec(typeTable([]))
 /** The untyped reading of a tsl-value/0 report value: numbers as numbers, strings as strings. */
@@ -596,9 +599,43 @@ describe("counterexample inputs in the report (T-PS-20)", () => {
       mod,
     )
     expect(counterexampleJson(v.counterexample!)).toEqual({})
-    const timedOut = replayedVerdict(evidence({ verdict: "unconfirmed", reason: "replay timed out — cannot confirm", replay: { status: "timeout", detail: 5000 } }), fn, mod)
+    const timedOut = replayedVerdict(evidence({ verdict: "unconfirmed", reason: "replay failed: timed out after 5000 ms", replay: { status: "error", detail: "timed out after 5000 ms" } }), fn, mod)
     expect(counterexampleJson(timedOut.counterexample!)).not.toHaveProperty("result")
     expect(counterexampleJson(timedOut.counterexample!)).toHaveProperty("input")
+    // A run outside the model (a call-stack overflow) records no result either.
+    const outside = replayedVerdict(evidence({ verdict: "unconfirmed", reason: "outside the model: call-stack RangeError: bounded recursion is a realm assumption", replay: { status: "outside", detail: "call-stack RangeError: bounded recursion is a realm assumption" } }), fn, mod)
+    expect(outside.verdict).toBe("unconfirmed")
+    expect(outside.reason).toMatch(/^outside the model: /)
+    expect(counterexampleJson(outside.counterexample!)).not.toHaveProperty("result")
+  })
+
+  it("opens ONE replay target per run, uses it for the module loop and the bench, and closes it", { timeout: 120000 }, async () => {
+    const real = openReplayTarget({ timeoutMs: 5000 })
+    const requests: ReplayRequest[] = []
+    let opened = 0
+    let closed = 0
+    const counting = () => {
+      opened += 1
+      return {
+        async replay(request: ReplayRequest): Promise<ReplayRun> {
+          requests.push(request)
+          return real.replay(request)
+        },
+        close(): void {
+          closed += 1
+          real.close()
+        },
+      }
+    }
+    const fixture = join(import.meta.dirname, "fixtures/analyze-bigint/tsconfig.json")
+    const { report } = await runAnalyze({ bench: true, depth: 3, timeoutMs: 2000, help: false, project: fixture }, counting)
+    expect(opened).toBe(1)
+    expect(closed).toBe(1)
+    // The project's own module (f, with the bigint parameter) and the four bench modules went through the same target.
+    expect(requests.some((r) => r.fn.name === "f" && r.args[1] === 0n)).toBe(true)
+    expect(new Set(requests.filter((r) => r.modulePath.includes("tslean-bench-")).map((r) => r.modulePath)).size).toBeGreaterThanOrEqual(4)
+    const row = (report["functions"] as Array<{ fn: string; verdict: string }>).find((r) => r.fn === "f")
+    expect(row?.verdict).toBe("REFUTED")
   })
 
   it("puts the timings file beside the report", () => {

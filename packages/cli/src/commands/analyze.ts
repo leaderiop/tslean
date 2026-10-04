@@ -2,6 +2,8 @@ import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TslValue, 
 import { programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
 import { solveQueries } from "@ts-lean/smt"
 import { replayCounterexample, type ReplayEvidence } from "@ts-lean/smt/reify.ts"
+import type { ReplayTarget } from "@ts-lean/smt"
+import { openReplayTarget } from "../replay-target.ts"
 import { dirname, resolve } from "node:path"
 import { formatDiagnostic, ProjectRefused } from "../corpus.ts"
 import { extractTypeValid } from "../pipeline/extract.ts"
@@ -441,11 +443,16 @@ export function rowJson(row: QueryRow): FunctionRow {
   }
 }
 
+/** The real call's budget in one replay attempt, in milliseconds (not the
+ * solver's `--timeout`: the call runs the user's program). */
+const REPLAY_CALL_TIMEOUT_MS = 5000
+
 async function analyzeModule(
   mod: TsirModule,
   repoRoot: string,
   depth: number,
   timeoutMs: number,
+  target: ReplayTarget,
 ): Promise<{ readonly rows: QueryRow[]; readonly functions: Array<QueryVerdict & { readonly module: string; readonly fn: string; readonly ms: number }> }> {
   const rows: QueryRow[] = []
   const functions: Array<QueryVerdict & { readonly module: string; readonly fn: string; readonly ms: number }> = []
@@ -461,7 +468,7 @@ async function analyzeModule(
             depth: s.depth,
             query: s.name === "no-fail" ? "no-fail" : "spec",
             exact: s.exact,
-          }),
+          }, { target }),
           fn,
           mod,
         )
@@ -510,7 +517,11 @@ export function timingsPath(out: string): string {
  * wall-clock times go to `timings` (per function once, the total, and the
  * TSL-E5 bench times).
  */
-export async function runAnalyze(args: AnalyzeArgs): Promise<{
+export async function runAnalyze(
+  args: AnalyzeArgs,
+  /** The replay target of the run (default: the production one, opened once and closed in `finally`). A test seam. */
+  openTarget: () => ReplayTarget & { close(): void } = () => openReplayTarget({ timeoutMs: REPLAY_CALL_TIMEOUT_MS }),
+): Promise<{
   readonly report: Record<string, unknown>
   readonly timings: Record<string, unknown>
   readonly stdout: string
@@ -544,76 +555,84 @@ export async function runAnalyze(args: AnalyzeArgs): Promise<{
     if (!SPEC_CODES.has(d.code)) continue
     specDiagnostics.push({ code: d.code, file: d.span.file, line: d.span.line, column: d.span.column, message: d.message })
   }
-  for (const mod of program.modules) {
-    // Default corpus scope: the apps fixtures. An explicit --project
-    // analyzes everything it contains.
-    if (!explicit && !mod.path.startsWith(CORPUS.scopePrefix)) continue
-    const analyzed = await analyzeModule(mod, repoRoot, args.depth, args.timeoutMs)
-    rows.push(...analyzed.rows)
-    perFunction.push(...analyzed.functions)
-  }
-
   let bench: Record<string, unknown> | undefined
   let benchTimings: { readonly entries: ReadonlyArray<{ readonly bug: string; readonly ms: number }>; readonly confirmedCount: number; readonly medianMs: number | null; readonly target: string } | undefined
-  if (args.bench) {
-    const entries: Array<{ bug: string; label: QueryVerdict; ms: number }> = []
-    // Replay needs the real TypeScript: each seeded function is written to a
-    // scratch module (a missing module once "confirmed" every bench entry:
-    // the runner reported the import failure as a throw — T-PS-11).
-    const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs")
-    const { tmpdir } = await import("node:os")
-    const benchDir = mkdtempSync(resolve(tmpdir(), "tslean-bench-"))
-    try {
-      for (const { bug, tsir, source } of benchSet()) {
-        const started = process.hrtime.bigint()
-        let label: QueryVerdict
-        try {
-          const fn = tsir.functions[0]!
-          const solved = await solveQueries(tsir, fn.name, 3, { timeoutMs: args.timeoutMs })
-          const modulePath = resolve(benchDir, `${bug}.ts`)
-          label = await benchEntryVerdict(solved, async (cex) => {
-            writeFileSync(modulePath, source)
-            const evidence = await replayCounterexample(modulePath, tsir, fn.name, {
-              model: cex.model,
-              depth: cex.depth,
-              query: cex.name === "no-fail" ? "no-fail" : "spec",
-              exact: cex.exact,
+
+  // One replay target for the whole run (the module loop and the bench): its
+  // runners start on first use and are closed in `finally` (D-06 Decision 5).
+  const target = openTarget()
+  try {
+    for (const mod of program.modules) {
+      // Default corpus scope: the apps fixtures. An explicit --project
+      // analyzes everything it contains.
+      if (!explicit && !mod.path.startsWith(CORPUS.scopePrefix)) continue
+      const analyzed = await analyzeModule(mod, repoRoot, args.depth, args.timeoutMs, target)
+      rows.push(...analyzed.rows)
+      perFunction.push(...analyzed.functions)
+    }
+
+    if (args.bench) {
+      const entries: Array<{ bug: string; label: QueryVerdict; ms: number }> = []
+      // Replay needs the real TypeScript: each seeded function is written to a
+      // scratch module (a missing module once "confirmed" every bench entry:
+      // the runner reported the import failure as a throw — T-PS-11).
+      const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs")
+      const { tmpdir } = await import("node:os")
+      const benchDir = mkdtempSync(resolve(tmpdir(), "tslean-bench-"))
+      try {
+        for (const { bug, tsir, source } of benchSet()) {
+          const started = process.hrtime.bigint()
+          let label: QueryVerdict
+          try {
+            const fn = tsir.functions[0]!
+            const solved = await solveQueries(tsir, fn.name, 3, { timeoutMs: args.timeoutMs })
+            const modulePath = resolve(benchDir, `${bug}.ts`)
+            label = await benchEntryVerdict(solved, async (cex) => {
+              writeFileSync(modulePath, source)
+              const evidence = await replayCounterexample(modulePath, tsir, fn.name, {
+                model: cex.model,
+                depth: cex.depth,
+                query: cex.name === "no-fail" ? "no-fail" : "spec",
+                exact: cex.exact,
+              }, { target })
+              // The bench label carries no depth (a seeded bug's entry).
+              const { depth: _depth, ...verdict } = replayedVerdict(evidence, fn, tsir)
+              return verdict
             })
-            // The bench label carries no depth (a seeded bug's entry).
-            const { depth: _depth, ...verdict } = replayedVerdict(evidence, fn, tsir)
-            return verdict
-          })
-        } catch (error) {
-          label = { verdict: "unknown", reason: error instanceof Error ? error.message : String(error) }
+          } catch (error) {
+            label = { verdict: "unknown", reason: error instanceof Error ? error.message : String(error) }
+          }
+          entries.push({ bug, label: redactBenchLabel(label), ms: Number(process.hrtime.bigint() - started) / 1e6 })
         }
-        entries.push({ bug, label: redactBenchLabel(label), ms: Number(process.hrtime.bigint() - started) / 1e6 })
+      } finally {
+        rmSync(benchDir, { recursive: true, force: true })
       }
-    } finally {
-      rmSync(benchDir, { recursive: true, force: true })
+      // TSL-E5 times the seeded false property to its confirmed counterexample:
+      // only a REFUTED `spec` counts (a confirmed `no-fail` input is a real
+      // failure, but not the seeded one).
+      const confirmed = entries.filter((e) => e.label.verdict === "REFUTED" && e.label.query === "spec").map((e) => e.ms).sort((a, b) => a - b)
+      const median = confirmed.length === 0 ? null : confirmed[Math.floor(confirmed.length / 2)]!
+      bench = {
+        set: "T-P4-07 scalar-representable classes (4 of 7; string/array/evaluation-order classes need the DRT lane)",
+        entries: entries.map(({ bug, label }) => ({
+          bug,
+          verdict: label.verdict,
+          ...(label.query === undefined ? {} : { query: label.query }),
+          ...(label.reason === undefined ? {} : { reason: label.reason }),
+          ...(label.counterexample === undefined ? {} : counterexampleJson(label.counterexample)),
+        })),
+        confirmedCount: confirmed.length,
+      }
+      benchTimings = {
+        entries: entries.map(({ bug, ms }) => ({ bug, ms })),
+        confirmedCount: confirmed.length,
+        medianMs: median,
+        // TSL-E5 soft target: median < 1000 ms.
+        target: "median < 1000 ms (soft)",
+      }
     }
-    // TSL-E5 times the seeded false property to its confirmed counterexample:
-    // only a REFUTED `spec` counts (a confirmed `no-fail` input is a real
-    // failure, but not the seeded one).
-    const confirmed = entries.filter((e) => e.label.verdict === "REFUTED" && e.label.query === "spec").map((e) => e.ms).sort((a, b) => a - b)
-    const median = confirmed.length === 0 ? null : confirmed[Math.floor(confirmed.length / 2)]!
-    bench = {
-      set: "T-P4-07 scalar-representable classes (4 of 7; string/array/evaluation-order classes need the DRT lane)",
-      entries: entries.map(({ bug, label }) => ({
-        bug,
-        verdict: label.verdict,
-        ...(label.query === undefined ? {} : { query: label.query }),
-        ...(label.reason === undefined ? {} : { reason: label.reason }),
-        ...(label.counterexample === undefined ? {} : counterexampleJson(label.counterexample)),
-      })),
-      confirmedCount: confirmed.length,
-    }
-    benchTimings = {
-      entries: entries.map(({ bug, ms }) => ({ bug, ms })),
-      confirmedCount: confirmed.length,
-      medianMs: median,
-      // TSL-E5 soft target: median < 1000 ms.
-      target: "median < 1000 ms (soft)",
-    }
+  } finally {
+    target.close()
   }
 
   // Per function, not per row (T-PS-21): a function is BOUNDED only when all

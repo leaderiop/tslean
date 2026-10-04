@@ -16,3 +16,4 @@ export {
   replayCounterexample,
   symbolForParam,
 } from "./reify.ts"
+export type * from "./replay-target.ts"

@@ -30,6 +30,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractProgram } from "@ts-lean/front"
 import { replayCounterexample, solveQueries } from "@ts-lean/smt"
+import { openReplayTarget } from "../src/replay-target.ts"
 
 const DEPTH = 3
 // Generous per-query budget: verdicts must not depend on machine load
@@ -867,6 +868,8 @@ let mod: TsirModule
 let diagnostics: readonly string[] = []
 let exportsOf: Record<string, (...args: unknown[]) => unknown>
 const rows: Row[] = []
+// The production adapter: the real module in drt's isolated runner.
+const replayTarget = openReplayTarget({ timeoutMs: 5000 })
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "tslean-smt-diff-"))
@@ -885,6 +888,7 @@ beforeAll(async () => {
 }, 120_000)
 
 afterAll(() => {
+  replayTarget.close()
   if (dir !== "") rmSync(dir, { recursive: true, force: true })
 })
 
@@ -928,7 +932,7 @@ async function check(label: string, fnName: string, c: Case): Promise<void> {
         depth: result.depth,
         query: result.name === "no-fail" ? "no-fail" : "spec",
         exact: result.exact,
-      })
+      }, { target: replayTarget })
       const args = evidence.args
       const out = evidence.replay.detail
       const confirmed = evidence.verdict === "REFUTED"

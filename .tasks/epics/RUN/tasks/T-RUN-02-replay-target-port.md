@@ -3,7 +3,7 @@ id: T-RUN-02
 title: "smt's ReplayTarget port: smt no longer depends on drt, and the confirmation rules live on the port"
 phase: RUN
 lane: smt
-status: claimed
+status: in-progress
 owner: impl-RUN02
 claimed_at: 2026-10-04T22:20Z
 size: M
@@ -21,6 +21,7 @@ touches:
   - "packages/smt/test/early-return.test.ts"
   - "packages/smt/test/precision.test.ts"
   - "packages/smt/test/names.test.ts"
+  - "packages/smt/test/fraction-order.test.ts"
   - "packages/smt/test/replay-rules.test.ts"
   - "packages/smt/test/support/scripted-target.ts"
   - "packages/smt/test/support/in-process-target.ts"
@@ -30,6 +31,8 @@ touches:
   - "packages/cli/test/analyze.test.ts"
   - "packages/cli/test/smt-differential.test.ts"
   - "spec/components/010-smt-analyzer.md"
+  - "spec/README.md"
+  - "vitest.config.ts"
 kpis: [TSL-S8]
 adrs: [ADR-EL-002, ADR-EL-015]
 evidence: []

@@ -12,6 +12,9 @@ import { afterEach, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { inputClass, reifyInputs, replayCounterexample } from "../src/reify.ts"
 import { solveQueries } from "../src/solve.ts"
+import { inProcessTarget } from "./support/in-process-target.ts"
+
+const target = inProcessTarget()
 
 const SP = { file: "index.ts", start: 0, end: 0, line: 1, column: 1 }
 const NUM: TsirType = { k: "num" }
@@ -150,7 +153,7 @@ describe("record inputs are decoded for replay (item 2)", () => {
     expect(result).toMatchObject({ kind: "counterexample", exact: true })
     if (result?.kind !== "counterexample") return
     const path = moduleFile("interface P { readonly x: number; readonly s: string; readonly f: boolean; readonly xs: readonly number[] }\ninterface Q { readonly inner: P; readonly y: number }\nexport function recField(p: P, q: Q): number {\n  if (p.x === q.y) return -1\n  return 1\n}\n")
-    const evidence = await replayCounterexample(path, recField, "recField", { model: result.model, depth: result.depth, query: "spec", exact: true })
+    const evidence = await replayCounterexample(path, recField, "recField", { model: result.model, depth: result.depth, query: "spec", exact: true }, { target })
     expect(evidence.verdict).toBe("REFUTED")
     expect(evidence.replay.detail).toBe(-1)
     const [p, q] = evidence.args as [{ x: number }, { y: number }]
@@ -165,7 +168,7 @@ describe("record inputs are decoded for replay (item 2)", () => {
     expect(result).toMatchObject({ kind: "counterexample", exact: true })
     if (result?.kind !== "counterexample") return
     const path = moduleFile("interface P { readonly x: number; readonly s: string; readonly f: boolean; readonly xs: readonly number[] }\nexport function recMixed(p: P): number {\n  if (p.f && p.s === \"hi\" && p.xs.length === 2 && p.x > 3) return -1\n  return 1\n}\n")
-    const evidence = await replayCounterexample(path, recMixed, "recMixed", { model: result.model, depth: result.depth, query: "spec", exact: true })
+    const evidence = await replayCounterexample(path, recMixed, "recMixed", { model: result.model, depth: result.depth, query: "spec", exact: true }, { target })
     expect(evidence.verdict).toBe("REFUTED")
     expect(evidence.args[0]).toMatchObject({ s: "hi", f: true })
   }, 120_000)
@@ -203,7 +206,7 @@ describe("Math.floor / ceil / trunc / round of one number (item 4)", () => {
     expect(result).toMatchObject({ kind: "counterexample", exact: false })
     if (result?.kind !== "counterexample") return
     const path = moduleFile("export function floorBug(x: number): number {\n  return Math.floor(x)\n}\n")
-    const evidence = await replayCounterexample(path, tsir, "floorBug", { model: result.model, depth: result.depth, query: "spec", exact: false })
+    const evidence = await replayCounterexample(path, tsir, "floorBug", { model: result.model, depth: result.depth, query: "spec", exact: false }, { target })
     expect(evidence.verdict).toBe("REFUTED")
     expect(evidence.args).toEqual([0.5])
   }, 120_000)
@@ -246,7 +249,7 @@ describe("block and re-solve after an unconfirmed havoc model (item 3)", () => {
 
   it("an unconfirmed havoc model is blocked and the query re-solved: the next model confirms (REFUTED, 1 round)", async () => {
     const path = moduleFile(source)
-    const evidence = await replayCounterexample(path, band, "band", { model: classA, depth: 3, query: "spec", exact: false })
+    const evidence = await replayCounterexample(path, band, "band", { model: classA, depth: 3, query: "spec", exact: false }, { target })
     expect(evidence.verdict).toBe("REFUTED")
     expect(evidence.refinements).toBe(1)
     const [x, y] = evidence.args as [number, number]
@@ -260,7 +263,7 @@ describe("block and re-solve after an unconfirmed havoc model (item 3)", () => {
     // Only 0.25 < a < 0.5 reaches -1: outside both representative sets.
     const quarter = moduleOf("quarter", [{ name: "a" }], earlyMinusOne(and(op("gt", a, lit(0.25)), op("lt", a, lit(0.5)))), [op("gt", R, lit(0))])
     const path = moduleFile("export function quarter(a: number): number {\n  if (a > 0.25 && a < 0.5) return -1\n  return 1\n}\n")
-    const evidence = await replayCounterexample(path, quarter, "quarter", { model: "(define-fun |v:l:a| () JsNum (jsFrac 3 (/ 1.0 2.0)))", depth: 3, query: "spec", exact: false })
+    const evidence = await replayCounterexample(path, quarter, "quarter", { model: "(define-fun |v:l:a| () JsNum (jsFrac 3 (/ 1.0 2.0)))", depth: 3, query: "spec", exact: false }, { target })
     expect(evidence.verdict).toBe("REFUTED")
     expect(evidence.refinements).toBe(1)
     const [x] = evidence.args as [number]
@@ -269,14 +272,14 @@ describe("block and re-solve after an unconfirmed havoc model (item 3)", () => {
 
   it("refine: 0 keeps the first answer, unconfirmed", async () => {
     const path = moduleFile(source)
-    const evidence = await replayCounterexample(path, band, "band", { model: classA, depth: 3, query: "spec", exact: false }, { refine: 0 })
+    const evidence = await replayCounterexample(path, band, "band", { model: classA, depth: 3, query: "spec", exact: false }, { target, refine: 0 })
     expect(evidence.verdict).toBe("unconfirmed")
     expect(evidence.refinements).toBeUndefined()
   }, 120_000)
 
   it("an exact counterexample is never re-solved: its non-confirmation stays an encoder bug", async () => {
     const path = moduleFile(source)
-    const evidence = await replayCounterexample(path, band, "band", { model: classA, depth: 3, query: "spec", exact: true })
+    const evidence = await replayCounterexample(path, band, "band", { model: classA, depth: 3, query: "spec", exact: true }, { target })
     expect(evidence.verdict).toBe("unconfirmed")
     expect(evidence.reason).toMatch(/^encoder bug/)
     expect(evidence.refinements).toBeUndefined()
@@ -291,7 +294,7 @@ describe("block and re-solve after an unconfirmed havoc model (item 3)", () => {
     const spec = await specOf(only)
     expect(spec).toMatchObject({ kind: "counterexample", exact: false })
     if (spec?.kind !== "counterexample") return
-    const evidence = await replayCounterexample(path, only, "onlyHalf", { model: spec.model, depth: spec.depth, query: "spec", exact: false })
+    const evidence = await replayCounterexample(path, only, "onlyHalf", { model: spec.model, depth: spec.depth, query: "spec", exact: false }, { target })
     expect(evidence.verdict).toBe("unconfirmed")
     expect(evidence.reason).toMatch(/havoc over-approximation/)
   }, 120_000)

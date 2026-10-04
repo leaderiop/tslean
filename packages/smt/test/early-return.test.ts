@@ -13,6 +13,9 @@ import { encodeFunction, smtName } from "../src/encode.ts"
 import { canonicalSymbol } from "../src/names.ts"
 import { parseModel, replayCounterexample } from "../src/reify.ts"
 import { solveQueries } from "../src/solve.ts"
+import { inProcessTarget } from "./support/in-process-target.ts"
+
+const target = inProcessTarget()
 
 const SP = { file: "index.ts", start: 0, end: 0, line: 1, column: 1 }
 const NUM: TsirType = { k: "num" }
@@ -100,7 +103,7 @@ describe("early returns guard the rest of the body (T-PS-10)", () => {
     const dir = mkdtempSync(join(tmpdir(), "tslean-early-"))
     tempDirs.push(dir)
     writeFileSync(join(dir, "index.ts"), "export function earlyReturn(a: number, b: number): number {\n  if (a === 6546435456) return -1\n  return 1\n}\n")
-    const evidence = await replayCounterexample(join(dir, "index.ts"), earlyReturn([gt0]), "earlyReturn", { model: spec.model, depth: spec.depth })
+    const evidence = await replayCounterexample(join(dir, "index.ts"), earlyReturn([gt0]), "earlyReturn", { model: spec.model, depth: spec.depth }, { target })
     expect(evidence.verdict).toBe("REFUTED")
     expect(evidence.args).toEqual([6546435456, 0])
     expect(evidence.replay).toEqual({ status: "ok", detail: -1 })

@@ -12,6 +12,9 @@ import { afterEach, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { expectedOf, replayCounterexample } from "../src/reify.ts"
 import { solveQueries } from "../src/solve.ts"
+import { inProcessTarget } from "./support/in-process-target.ts"
+
+const target = inProcessTarget()
 
 const SP = { file: "index.ts", start: 0, end: 0, line: 1, column: 1 }
 const NUM: TsirType = { k: "num" }
@@ -71,7 +74,7 @@ function fixture(
 async function refute(tsir: TsirModule, path: string, name: string) {
   const [spec] = await solveQueries(tsir, name, 3)
   if (spec?.kind !== "counterexample") throw new Error(`expected a counterexample, got ${JSON.stringify(spec)}`)
-  return { spec, evidence: await replayCounterexample(path, tsir, name, { model: spec.model, depth: spec.depth, query: "spec", exact: spec.exact }) }
+  return { spec, evidence: await replayCounterexample(path, tsir, name, { model: spec.model, depth: spec.depth, query: "spec", exact: spec.exact }, { target }) }
 }
 
 describe("replay of unconstrained and non-integer inputs (T-PS-11)", () => {
@@ -118,7 +121,7 @@ describe("replay of unconstrained and non-integer inputs (T-PS-11)", () => {
     const body = [iff(and(op("lt", v("a"), n(0)), op("gt", v("a"), n(-1))), [ret(n(-1))]), ret(n(1))]
     const source = "export function unitNeg(a: number): number {\n  if (a < 0 && a > -1) return -1\n  return 1\n}\n"
     const { tsir, path } = fixture("unitNeg", ["a"], body, source)
-    const evidence = await replayCounterexample(path, tsir, "unitNeg", { model: "(define-fun |v:l:a| () JsNum (jsFrac 3 (/ 1.0 2.0)))", depth: 1, query: "spec", exact: false }, { refine: 0 })
+    const evidence = await replayCounterexample(path, tsir, "unitNeg", { model: "(define-fun |v:l:a| () JsNum (jsFrac 3 (/ 1.0 2.0)))", depth: 1, query: "spec", exact: false }, { target, refine: 0 })
     expect(evidence.verdict).toBe("REFUTED")
     expect(evidence.args).toEqual([-0.5])
     expect(evidence.fractions).toEqual(["a=-0.5"])

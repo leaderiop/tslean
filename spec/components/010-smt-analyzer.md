@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-010 |
-> | Revision | 1.4 |
+> | Revision | 1.5 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.5 (2026-10-05): CCR-EL-197 — T-RUN-02 (C06.4, C06.5; D-06 Decisions 4, 5, 8) puts replay behind a port. Replay runs through `ReplayTarget` (`packages/smt/src/replay-target.ts`), which smt owns and the cli composes, so smt imports no execution code and no longer depends on the drt package; the confirmation rules (§7) are stated over the port's `TsReplay` and tested without spawning a process. Behaviour change: an engine call-stack `RangeError` used to be reported as a throw and so CONFIRMED a counterexample; stack overflow is excluded by the declared realm assumption "bounded recursion depth" (ADR-EL-012), so it is now `outside` the model and never confirms (a counterexample that only confirmed through a stack overflow becomes unconfirmed; no corpus or bench function recurses). A result, or an argument left behind by the call, carrying facts the structured clone erases (class instance, accessor, symbol keys, array hole) is likewise `outside`, and a runner failure or a timeout is `failed`; both are unconfirmed with a reason (`outside the model: …`, `replay failed: …`). |
 > | Change History | 1.4 (2026-09-30): CCR-EL-178 — T-PS-17 gives fractions their exact value. `jsFrac` carried only an identity witness, so an order question over a fraction was an uninterpreted `hv_le` with totality and partial antisymmetry but no transitivity (`a < b && b < c && c <= a` had unconfirmable havoc models), a fraction literal was not ordered against the integers (`x > -0.5` held for `x = -2^53`), and replay decoded fractions only to fixed representatives while re-solving blocked every fraction at a position, so a counterexample needing another magnitude (`0.25 < x < 0.5`) was never confirmed. Now `jsFrac` is the value split at its floor, `(jsFrac (fint Int) (fpart Real))` with the part in (0, 1) (§2): the failing order rows compare exact values (the real order, total and transitive, asked only of finite non-NaN operands, so NaN stays unordered), a literal is its exact binary64 value, negation is exact, a non-divisible quotient of safe integers has the quotient's floor, and `Math.floor/ceil/trunc/round` of a fraction are exact. Integers and reals never share a constraint (Z3 does not decide mixed ones such as `k < p < k + 1` over cast integers). Inputs and havoc results are well-formed (§2). Replay decodes a fraction first to the binary64 number nearest the model's value, then to the representative sets, and the re-solve block fixes the exact values (§7), so a second magnitude is tried. Implementation finding: a negative literal's part computed in binary64 (`-0.1 + 1` rounds) would misorder `-0.1` against the next double (a false BOUNDED, pinned by the harness shape `negLit`); it is computed over the rationals. |
 > | Change History | 1.3 (2026-09-30): CCR-EL-165 — T-PS-15 sharpens answers that were sound but unconfirmed or unknown. The order havoc is one function, `hv_le`: on the failing rows `a < b` is `!(b <= a)` and a fractional `a === b` is `a <= b && b <= a`, with totality and (a fraction against a non-fraction) antisymmetry asserted per application (§2); independent `hv_lt`/`hv_le` values let `!(a < b) && !(a >= b)` hold for a fraction and a number, a counterexample replay never confirmed. `Math.floor`, `Math.ceil`, `Math.trunc` and `Math.round` of one number are encoded (§2; they were unsupported, so `unknown`). Record inputs are decoded for replay and have defaults (§7; they were an "encoder bug"), and a record's number field read is a model failure when it is an unsafe integer (§6). An unconfirmed havoc counterexample is blocked and its query re-solved, a bounded number of rounds (§7). |
 > | Change History | 1.2 (2026-09-29): CCR-EL-158 — T-PS-11 adds §7 (replay). Unbound parameters get their type's default instead of failing reification; every JsNum constructor decodes (negative `(- n)` payloads, NaN, ±Infinity, fractions through representative sets — the model's magnitude is never invented); the decoded inputs must satisfy the requires; `no-fail` counterexamples are confirmed by a non-safe-integer result. A module that fails to load is a runner error: the TS runner reported it as a throw, so `ts-lean analyze --bench`, which replayed against a module that did not exist, "confirmed" its seeded bugs without running them. Reviewer amendment (omp-reviewer): the worker posted the call's outcome inside the call's own `try`, so a result the structured clone rejects (an accessor that throws, a function) was reported as a throw, which replay confirms; posting is now outside it and such an outcome is a runner error. |
@@ -225,12 +226,28 @@ A counterexample becomes evidence only after replay on the real TypeScript
   (`fractions`).
 - **Requires.** The decoded inputs must satisfy every requires under real
   JavaScript; otherwise the attempt is unconfirmed.
-- **Confirmation.** The module export runs in the isolated TS runner. A
-  throw confirms (the bounded encoding has no throwing path); for `spec`
-  the real result must violate an ensures, for `no-fail` it must not be a
-  safe integer. A module that does not load, and an outcome the worker
-  cannot transfer back (a result the structured clone rejects), are runner
-  errors, never a throw.
+- **The port.** Execution is behind `ReplayTarget` (`replay-target.ts`):
+  `replay({ module, fn, modulePath, args })` resolves, and never rejects,
+  with what the real TypeScript did as a `TsReplay`. `replayCounterexample`
+  takes the target as a required option (there is no default), so smt
+  imports no execution code. The cli composes the production target (drt's
+  isolated runner, one module state per call); smt's tests use an
+  in-process import and a scripted table. The rules below are stated over
+  `TsReplay` and are tested through the port.
+- **Confirmation.** The module export is called once per attempt.
+  - `threw` confirms (the bounded encoding has no throwing path).
+  - `returned` is judged: for `spec` the real result must violate an
+    ensures, for `no-fail` it must not be a safe integer.
+  - `outside` never confirms. It is a call-stack `RangeError` (stack
+    overflow is excluded by the realm assumption "bounded recursion depth",
+    ADR-EL-012, so it is not a throw), or a result, or an argument the call
+    left behind, carrying facts the structured clone erases (a class
+    instance, an accessor, symbol keys, an array hole). The attempt is
+    unconfirmed with the reason `outside the model: <reason>`.
+  - `failed` never confirms. It is a runner failure (a module that does not
+    load, a result or argument the structured clone rejects, a worker that
+    died) or a timeout. The attempt is unconfirmed with the reason
+    `replay failed: <reason>`.
 - **Block and re-solve.** A havoc counterexample that no decoding
   confirms is not given up at once: the class of models whose every
   decoding was replayed (every value the model gives a bound parameter,
@@ -244,4 +261,6 @@ A counterexample becomes evidence only after replay on the real TypeScript
   unconfirmed, never BOUNDED. An exact counterexample is never re-solved.
 - **Unconfirmed** answers carry their reason: an exact counterexample
   (§6) that execution does not confirm is an encoder bug; a havoc one may
-  be an over-approximation artifact.
+  be an over-approximation artifact. An `outside` or `failed` run is
+  neither: its reason is the target's (above), and the block-and-re-solve
+  rounds continue past it like past any other unconfirmed attempt.

@@ -14,6 +14,9 @@ import { afterEach, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { replayCounterexample } from "../src/reify.ts"
 import { solveQueries } from "../src/solve.ts"
+import { inProcessTarget } from "./support/in-process-target.ts"
+
+const target = inProcessTarget()
 
 const SP = { file: "index.ts", start: 0, end: 0, line: 1, column: 1 }
 const NUM: TsirType = { k: "num" }
@@ -78,7 +81,7 @@ async function refuted(tsir: TsirModule, source: string) {
   const spec = await specOf(tsir)
   expect(spec?.kind).toBe("counterexample")
   if (spec?.kind !== "counterexample") throw new Error("no counterexample")
-  const evidence = await replayCounterexample(moduleFile(source), tsir, tsir.functions[0]!.name, { model: spec.model, depth: spec.depth, query: "spec", exact: spec.exact })
+  const evidence = await replayCounterexample(moduleFile(source), tsir, tsir.functions[0]!.name, { model: spec.model, depth: spec.depth, query: "spec", exact: spec.exact }, { target })
   return { spec, evidence }
 }
 
