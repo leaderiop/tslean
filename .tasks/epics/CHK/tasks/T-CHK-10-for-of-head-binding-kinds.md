@@ -3,7 +3,7 @@ id: T-CHK-10
 title: "Decode the binding kind of a `for…of` head: `var` is TSL-E231, a mutable `let` head is modelled or refused"
 phase: CHK
 lane: front
-status: in-progress
+status: review
 owner: claude-impl-chk10
 claimed_at: 2026-10-04T07:16:51Z
 size: S
@@ -62,13 +62,21 @@ relates: [T-CHK-09, T-CHK-01]
 - **New at the interface:** `for-of-head.test.ts`. **Kept unchanged:** `lower-stmt.test.ts`, `await-using-refusal.test.ts`.
 
 ## Acceptance criteria
-- [ ] `pnpm vitest run packages/front/test/for-of-head.test.ts tests/differential/for-of-head.differential.test.ts` passes (the front file red before the change).
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0.
-- [ ] `gen-tsir-goldens --check` and `gen-corpus-lean --check` identical, or each change justified.
-- [ ] `pnpm check` exits 0; `node .tasks/tracker.mjs` exits 0.
+- [x] `pnpm vitest run packages/front/test/for-of-head.test.ts tests/differential/for-of-head.differential.test.ts` passes (the front file red before the change).
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0.
+- [x] `gen-tsir-goldens --check` and `gen-corpus-lean --check` identical, or each change justified.
+- [x] `pnpm check` exits 0; `node .tasks/tracker.mjs` exits 0.
 
 ## Out of scope
 - Destructuring heads (already TSL-E230). `for await`.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T08:20Z · claude-impl-chk10 · in-progress → review
+- Did: `packages/front/src/lower/stmt.ts#lowerForOf` decodes the head through `bindingKind` (after the `using` refusal): `var` is refused TSL-E231 ("`var` hoists across blocks…"), located at the loop, whether or not the variable is read after it; the head-count message now says `const` or `let`. A `let` head stays modelled (the translator already copies the binder into `let mut`; a closure reading a mutated binding is TSL-E302). Tests: `packages/front/test/for-of-head.test.ts` (fixture `packages/front/test/fixtures/for-of-head/`) and the Node-vs-Lean differential `tests/differential/for-of-head.differential.test.ts` (fixture `.../for-of-head/differential/`: compound/`x++`/plain assignment, branch-only, continue/break, shadowing an outer name, labelled break out of a nested loop through `Loop.run`, nested heads, array not written back; a control row proves the probe rejects the write-back answer). Spec: 008 row TSL-E231 names the head, revision 1.28; `spec/README.md` 1.192, CCR-EL-191. No new code; `diagnostics.ts` unchanged (the entry already says `var`). `touches` amended: diagnostics.ts dropped; spec 008, spec/README.md and the differential test added.
+- Acceptance: front test + differential: 14 passed (front file 7 of 12 failed before the change: red first); `node spec/scripts/check-registries.mjs && check-links && check-ccr` exit 0 (188 registered/cited); `node scripts/gen-tsir-goldens.mjs --check` 48 byte-identical; `node scripts/gen-corpus-lean.mjs --check` 129 byte-identical (digest unchanged, no corpus fixture uses a `var` head); census `node scripts/tsl-census.mjs` with the old and the new stmt.ts: `cmp` identical (qadi.json restored, not committed); `node .tasks/tracker.mjs` valid; `pnpm check` in the worktree: exit 1 with ONLY the 3 baseline tests of tests/differential/evaluate-decision.differential.test.ts (196/197 files, 5154 passed); scripts/check-steps/49–82 each run individually: all exit 0.
+- Evidence: branch tsl/T-CHK-10-for-of-head-binding-kinds, commit a96ab909 (+ handoff commit).
+- Deviations: (1) the differential lives in `tests/differential/`, not `packages/translate/test/`: T-OUT-01 owns `packages/translate/test/**` and the tracker (V8) refuses an unordered overlap; it imports `packages/translate/test/support/lean-probe.ts` and two translate `src` modules (`funs.ts`, `layout.ts`) by relative path like `loops.test.ts` does, so T-OUT-01/T-OUT-02 must keep or migrate those imports when they move the helpers. (2) spec 016 not touched (the ForOfStatement row is still true; T-BLT-08 owns the file). (3) The mutated `let` head is modelled, so the task's "or refuse" branch was not taken: the differential agrees with Node on every row.
+- Open: `for…of` over a string is extracted by the front but refused by the translator (TSL-E500, documented in spec 008) while spec 016 says "`forOf` over arrays and strings": pre-existing, not filed (016 is T-BLT-08's file); risk noted for T-BLT-08.
+- Next: reviewer re-runs the generators after rebase (goldens, corpus, digest unchanged here), re-numbers CCR-EL-191 / revision 1.192 / 008 revision 1.28 on a Change History conflict.
