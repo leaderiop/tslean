@@ -3,7 +3,7 @@ id: T-CHK-04
 title: "Lowering and call-flows through the adapter; call-flows tested through its own interface"
 phase: CHK
 lane: front
-status: in-progress
+status: review
 owner: claude-impl-chk04
 claimed_at: 2026-10-04T13:56Z
 size: L
@@ -120,15 +120,15 @@ No new production interface. `libraryCallFlowRefusal(ctx: LowerContext, node: No
 - **Kept unchanged (regression guards):** `ownership-exact.test.ts`, `lower-expr.test.ts` (existing cases), `hardening.test.ts`, `construct-coverage.test.ts`, `callee-identity.test.ts`, `identity-wiring.test.ts`, and the goldens.
 
 ## Acceptance criteria
-- [ ] Off the checker:
+- [x] Off the checker:
   - `rg -nE "\.checker\b|checker\s*\.|rawChecker|(TypeFlags|SymbolFlags|ObjectFlags|SignatureFlags|SignatureKind|NodeFlags)\.|flags[^;]*& *[0-9]|1 << [0-9]" packages/front/src/lower/expr.ts packages/front/src/lower/call-flows.ts` → no match;
   - `rg -n "try \{" packages/front/src/lower/call-flows.ts` → no match.
-- [ ] Ratchet shrank: `rg -n "lower/(expr|call-flows)\.ts" scripts/check-front-hygiene.mjs` → no match; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`.
-- [ ] `call-flows.ts` is tested through its interface: `pnpm vitest run packages/front/test/call-flows.test.ts` → all pass (every refused, accepted and containment case of Instruction 3); `rg -n "call-flows" packages/front/test/call-flows.test.ts` shows a direct import of `../src/lower/call-flows.ts`.
-- [ ] `pnpm vitest run packages/front/test/lower-expr.test.ts packages/front/test/ownership-exact.test.ts packages/front/test/hardening.test.ts` → all pass.
-- [ ] Byte-identical: goldens `--check`, corpus `--check`, census `cmp`.
-- [ ] `pnpm check` exits 0.
-- [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`).
+- [x] Ratchet shrank: `rg -n "lower/(expr|call-flows)\.ts" scripts/check-front-hygiene.mjs` → no match; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`.
+- [x] `call-flows.ts` is tested through its interface: `pnpm vitest run packages/front/test/call-flows.test.ts` → all pass (every refused, accepted and containment case of Instruction 3); `rg -n "call-flows" packages/front/test/call-flows.test.ts` shows a direct import of `../src/lower/call-flows.ts`.
+- [x] `pnpm vitest run packages/front/test/lower-expr.test.ts packages/front/test/ownership-exact.test.ts packages/front/test/hardening.test.ts` → all pass.
+- [x] Byte-identical: goldens `--check`, corpus `--check`, census `cmp`.
+- [ ] `pnpm check` exits 0 (only the 3 known environment failures of evaluate-decision.differential; see handoff)
+- [ ] `node .tasks/tracker.mjs` exits 0 (stale at status: review until regenerated on main) (after T-TRK-01: `node scripts/check-plan.mjs`).
 
 ## Pitfalls
 - **A panic in `isTypeAssignableTo` counted the constituent as a candidate** (`catch { return true }`). With `isAssignable` returning `undefined` on a panic, keep that reading exactly (`!== false`). Changing it widens or narrows refusals, which is not this task.
@@ -142,3 +142,20 @@ No new production interface. `libraryCallFlowRefusal(ctx: LowerContext, node: No
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T16:40Z · claude-impl-chk04 · in-progress → review
+- Did (branch `tsl/T-CHK-04-lowering-through-adapter`, claim `c1a5ef98`):
+  - `lower/call-flows.ts`: no `ctx.checker`, no `TypeFlags`, no `TypeView`/`view` cast, no `getSignaturesOfType`/`getIndexInfosOfType` cast, no `try`. Union test `typeFacts(t).has("union")` + `unionParts`; candidates are `isAssignable(arg, part) !== false` (a panic, `undefined`, stays a candidate as the old `catch { return true }`); container name `referenceName`; element `typeArguments(param)?.[0]`; tuple `typeFacts(t).has("tuple")` + `typeArguments`; `callSignatures`, `parameterType`, `signatureShape(sig).returnType`, `indexInfos` (`key === "string"` replaces the `TypeFlags.Number` test), `resolvedSignature`, `typeAt`, `contextualType`. The relation is untouched.
+  - `lower/expr.ts`: every checker call is an adapter query (`typeAt`, `symbolAt`, `shorthandValueSymbol`, `typeOfSymbol`, `contextualType`, `properties`, `symbolFacts`, `typeFacts`, `unionParts`, `literalValue`/`stringLiteralText`, `declarationPaths`, `primaryDeclaration`, `sourceFileOf`, `symbolId`). `callbackShape` = `{ parameters: shape.parameters.length, rest: shape.rest }` of the single `callSignatures` entry (the `flags & 1` read is gone); the const test is `bindingKind(list) !== "const"`; no flag enum, no mask, no `as unknown as` naming a handle member (the symbol/declaration handle reads of `.declarations`/`.valueDeclaration`/`.path`/`.resolve()`/`.flags`/`.id` are gone too, so T-CHK-07's closed brands do not break this file). The `SymbolFlags` qualifier mask became the facts alias/module/valueModule/class/enum/function; `TypeFlags` undefined/void/any/unknown became `typeMayBeUndefined` (`undefined`, `void`, `any`, `error`, `unknown`: `error` because the old `Any` bit covered error types, as in T-CHK-03).
+  - Tests: new `packages/front/test/call-flows.test.ts` (+ `fixtures/call-flows/{tsconfig.json,input.ts}`), 20 cases through `libraryCallFlowRefusal` on a real project: the nine refused rows (TSL-E305, message path and the argument's source text asserted), their nine record-typed negative controls, no-argument `new`/call, and panic containment (a user `interface Iterator` keyed by `symbol` that names an element container but is no type reference: result `undefined`, no throw). `lower-expr.test.ts`: "a callback with a rest parameter is detected from the signature shape" (new fixture `everyWithRest`; fails when `rest` is forced false). Ratchet: both `expr.ts` and `call-flows.ts` entries removed.
+  - Touches amended (PROTOCOL 6.3): `packages/front/test/fixtures/expr/input.ts` (the rest-parameter case; its only other task owners, T-P0-06/T-P2-20/T-P2-30, are done).
+- Acceptance:
+  - `rg -n -e` form of the checker/flag-enum/mask regex on `expr.ts` + `call-flows.ts` -> no match; `rg -n "try \{" call-flows.ts` -> no match; `rg -n "lower/(expr|call-flows)\.ts" scripts/check-front-hygiene.mjs` -> no match; `node scripts/check-front-hygiene.mjs` -> `front hygiene: ok`; `pnpm typecheck:packages` -> ok.
+  - `pnpm vitest run packages/front/test/call-flows.test.ts` -> 20 passed (it also passes unchanged against the pre-change `call-flows.ts` on a clean main worktree: the interface test pins the old behaviour exactly); `lower-expr` + `ownership-exact` + `hardening` + `construct-coverage` -> 250 passed before the new case, `lower-expr` 35 passed after.
+  - `gen-tsir-goldens --check` 48 byte-identical; `gen-corpus-lean --check` 129 identical; census (`tsl-census.mjs`, qadi at `../qadi`) on a clean worktree at the claim commit vs the branch -> `cmp` identical (qadi.json restored; base worktree removed). No regenerated artifact changed.
+  - `pnpm check` (log under the implementer scratchpad, machine load ~40) -> only the 3 known `evaluate-decision.differential` failures (6482 passed, 201/202 files); the 49-82 check-steps run individually -> all exit 0. `node .tasks/tracker.mjs` is stale at `status: review` (expected; regenerated on main at merge).
+- Deviations / notes:
+  - Query-granularity differences, none observable in goldens/corpus/census/tests: (1) a checker panic in a `typeAt`/`symbolAt`/etc. is now a typed `undefined` (old code threw in `expr.ts`, `continue`d in `call-flows.ts`); (2) `valueDeclarationOf` and `bindingOf` use `primaryDeclaration` (value declaration, else the first declaration) where the old code used the value declaration only and the `.d.ts` test used its handle path (now the resolved node's file); a symbol with no value declaration was never a variable or enum member, but the "ambient" vs "not a const" wording of `constInitializerOf`'s `why` could differ for such a symbol; (3) a union's members come from `unionParts` (`getTypes()`) instead of the `.types` field (old: field missing -> "may be undefined"). The adapter has no value-declaration-only query; adding one was not worth an interface change here.
+  - `lowerOpaqueCall`/the relation are T-FLOW-08/T-FLOW-11. The T-FLOW-13 safety-net (the stale `exact.ts#structuralFlows` pointer in the `call-flows.ts` header) is left to it (it lives on T-FLOW-04's branch, depends on this task, and `structuralFlows` still exists on main).
+  - Nothing new filed: every leftover (externals' params T-CHK-08, effect.ts/mono.ts T-CHK-05, `lower/context.ts` bridge T-CHK-07) already has an owner.
+- Open: none. Next: T-CHK-05 (effect.ts, mono.ts); T-FLOW-08/11 can rewrite `call-flows.ts` against `call-flows.test.ts`.
