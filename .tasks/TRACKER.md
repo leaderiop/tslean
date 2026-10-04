@@ -7,7 +7,7 @@
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
-| [BUG](epics/BUG/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 7 | 89 % |
+| [BUG](epics/BUG/README.md) | 0 | 1 | 0 | 0 | 0 | 0 | 6 | 0 | 7 | 89 % |
 | [FLOW](epics/FLOW/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 12 | 0 % |
 | [REF](epics/REF/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
 | [BLT](epics/BLT/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 10 | 20 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 8 | 0 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 % |
 | [SRC](epics/SRC/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 5 | 19 % |
-| **all** | 66 | 3 | 0 | 0 | 0 | 0 | 10 | 0 | 79 | 8 % |
+| **all** | 65 | 4 | 0 | 0 | 0 | 0 | 10 | 0 | 79 | 8 % |
 
 Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 126.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -31,7 +31,6 @@ Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 126.5 agent-days (S = ½, 
 |---|---|---|---|---|---|
 | [T-REF-01](epics/REF/tasks/T-REF-01-program-reference-graph.md) | The program reference graph: built once per translation, keyed by id, closed across modules; every declaration emitted once | soundness | L | translate | T-P2-34 |
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
-| [T-BUG-EXIT](epics/BUG/tasks/T-BUG-EXIT-bug-exit.md) | Close BUG: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms |  | S | process | — |
 
 ## 3. External waits
 
@@ -194,7 +193,7 @@ T-VAL-02 → T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → 
 | [T-BUG-04](epics/BUG/tasks/T-BUG-04-id-keyed-use-closure.md) | Callee and use closures keyed by declaration id: a local lambda named like a module declaration no longer changes its caller's error type or refusal | `done` | claude-impl-bug04 | S | soundness | W0 | T-P2-55 | D-01, D-05, D-10 | B4 | — |
 | [T-BUG-05](epics/BUG/tasks/T-BUG-05-reflective-reads-and-realm-refusals.md) | Reflective reads on non-exact values are refused (TSL-E305) and realm operations and accessor/valueOf data types fire TSL-E310, keyed by origin | `done` | claude-impl-bug05 | M | soundness | W0 | — | D-01, D-03, D-10, D-11 | C03.9, C03.10 | T-P3-12 |
 | [T-BUG-06](epics/BUG/tasks/T-BUG-06-externals-register-complete.md) | The externals register lists every opaque call the lowering emits | `done` | claude-impl-bug06 | S | soundness | W1 | T-BUG-05, T-P2-56 | D-01, D-03, D-10, D-11 | C03.12 | — |
-| [T-BUG-EXIT](epics/BUG/tasks/T-BUG-EXIT-bug-exit.md) | Close BUG: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W2 | T-BUG-01, T-BUG-02, T-BUG-03, T-BUG-04, T-BUG-05, T-BUG-06 | D-01, D-10 | — | — |
+| [T-BUG-EXIT](epics/BUG/tasks/T-BUG-EXIT-bug-exit.md) | Close BUG: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | claude-impl-bugexit | S |  | W2 | T-BUG-01, T-BUG-02, T-BUG-03, T-BUG-04, T-BUG-05, T-BUG-06 | D-01, D-10 | — | — |
 
 ### [FLOW — One home for flow positions](epics/FLOW/README.md)
 

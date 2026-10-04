@@ -3,9 +3,9 @@ id: T-BUG-EXIT
 title: "Close BUG: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: BUG
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-bugexit
+claimed_at: 2026-10-04T02:58Z
 size: S
 priority: normal
 depends_on: [T-BUG-01, T-BUG-02, T-BUG-03, T-BUG-04, T-BUG-05, T-BUG-06]
