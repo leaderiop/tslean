@@ -191,7 +191,7 @@ describe("builtins parity — the catalogue agrees with the old tables (T-BLT-01
   it("allowed differences (documented, not failures)", () => {
     // C03.4: callbacks are owner-aware now (Map/Set `forEach` pass
     // `(value, key, collection)` / `(value, value, set)`, never
-    // `(value, index, array)`) — `exact.ts#ELEMENT_CALLBACKS` is owner-blind,
+    // `(value, index, array)`) — `exact.ts#interimLibraryFlowFacts` (the T-P3-15 library rules, read through `programFlows`) is owner-blind,
     // so it is not compared here at all (its replacement, T-BLT-02, compares
     // behaviour at its own interface).
     // C03.8: `lib:es/Number#isInteger|isFinite|isNaN` and

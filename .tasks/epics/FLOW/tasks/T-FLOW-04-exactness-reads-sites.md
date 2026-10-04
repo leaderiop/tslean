@@ -22,6 +22,9 @@ touches:
   - "packages/tsir/src/flows.ts"
   - "packages/tsir/test/flows.test.ts"
   - "packages/translate/test/widening-flows.test.ts"
+  - "packages/front/test/builtins-parity.test.ts"
+  - "packages/tsir/src/builtins/es/array.ts"
+  - "packages/tsir/src/builtins/catalogue.ts"
 kpis: []
 adrs: []
 evidence: []

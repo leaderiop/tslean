@@ -245,7 +245,7 @@ const REALM_REFUSED: ReadonlySet<string> = new Set([
   "Object#setPrototypeOf",
 ])
 
-/** `exact.ts#ELEMENT_CALLBACKS`/`FOLD_CALLBACKS`, made owner-aware (C03.4):
+/** The element and fold callback rules of `exact.ts#interimLibraryFlowFacts` (T-FLOW-04), made owner-aware (C03.4):
  * Map/Set `forEach` pass `(value, key, collection)` / `(value, value, set)`,
  * never `(value, index, array)`. */
 const CALLBACKS = new Map<string, Map<string, readonly CallbackFlow[]>>([
@@ -274,7 +274,7 @@ for (const owner of ["ReadonlyArray"] as const) CALLBACKS.set(owner, CALLBACKS.g
 for (const owner of ["ReadonlyMap"] as const) CALLBACKS.set(owner, CALLBACKS.get("Map")!)
 for (const owner of ["ReadonlySet"] as const) CALLBACKS.set(owner, CALLBACKS.get("Set")!)
 
-/** The non-callback value-argument flows of `exact.ts#libraryFlows` plus every
+/** The non-callback value-argument flows of `exact.ts#interimLibraryFlowFacts` plus every
  * writer's stored items (D-02's "Interface needed from D-03"). */
 const VALUE_ARGS = new Map<string, Map<string, readonly ValueArgFlow[]>>([
   [

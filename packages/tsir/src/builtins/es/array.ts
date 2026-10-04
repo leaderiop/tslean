@@ -21,7 +21,7 @@ for (const owner of ["Array", "ReadonlyArray"] as const) {
     instance(owner, "every", ["Array.every", "Array.every:idx"], "ECMA-262 §23.1.3.7"),
     // The fold's callback is argument 0 and its seed argument 1. BLT-01's cross-cutting table put the
     // callback at argument 1, the seed's position (builtins-lib.test.ts's "no position is both a
-    // callback and a value flow" caught it); this row restates it as `exact.ts#libraryFlows` reads it.
+    // callback and a value flow" caught it); this row restates it as `exact.ts#interimLibraryFlowFacts` (T-FLOW-04) reads it.
     instance(owner, "reduce", ["Array.reduce", "Array.reduce:idx"], "ECMA-262 §23.1.3.24", REDUCE_CALLBACK),
     instance(owner, "flat", ["Array.flat"], "ECMA-262 §23.1.3.12"),
     instance(owner, "slice", ["Array.slice"], "ECMA-262 §23.1.3.27"),
