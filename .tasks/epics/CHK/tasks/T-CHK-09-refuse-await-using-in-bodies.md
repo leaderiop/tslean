@@ -3,9 +3,9 @@ id: T-CHK-09
 title: "Refuse `await using` inside a function body instead of lowering it as `const`"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-chk09
+claimed_at: 2026-10-04T06:34Z
 size: S
 priority: critical-path
 depends_on: [T-CHK-01]
@@ -16,7 +16,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-189
 decision: [D-09, D-10]
 findings: [C09.7]
 fulfils: []
