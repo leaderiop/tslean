@@ -1,0 +1,62 @@
+---
+id: T-FLOW-13
+title: "call-flows.ts stops pointing at the deleted exact.ts#structuralFlows"
+phase: FLOW
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-FLOW-04, T-FLOW-08, T-FLOW-11, T-CHK-04]
+human_gate: null
+touches:
+  - "packages/front/src/lower/call-flows.ts"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+decision: [D-02]
+findings: [C01.1]
+fulfils: []
+relates: [T-FLOW-04]
+---
+
+# T-FLOW-13 — call-flows.ts stops pointing at the deleted exact.ts#structuralFlows
+
+## Goal
+`rg -n "\b(wideningFlows|lambdaResults|structuralFlows|libraryFlows|ELEMENT_CALLBACKS|FOLD_CALLBACKS)\b" packages --glob '!**/*.md'` has no match at all.
+
+## Why
+T-FLOW-04 deleted the four hand-kept lists and rewrote every comment that named them, except the header comment of `packages/front/src/lower/call-flows.ts` (line ~11, "R-Exact's structural flows (`exact.ts#structuralFlows`)"). That file belongs to T-FLOW-08 (lowerOpaqueCall) and T-CHK-04, both unclaimed, so T-FLOW-04 could not touch it without an unordered overlap (D-01 V8). T-FLOW-08 will probably rewrite the header; this task is the safety net.
+
+## Findings addressed
+- C01.1 (part): no comment names a position list that no longer exists.
+
+## Decision
+- D-02 Decision 5.
+
+## Read first
+- `packages/front/src/lower/call-flows.ts` header comment.
+
+## Deliverables
+- The comment points to `programFlows` (spec 005 section 6.1) and the opaque sites, or is gone with the code it described.
+
+## Instructions
+1. Run the `rg` above; fix every remaining match in a comment. If T-FLOW-08 already removed it, mark this task `dropped` with the reason.
+
+## Tests replaced (deleted / moved)
+- None.
+
+## Acceptance criteria
+- [ ] the `rg` above -> no match
+- [ ] `node .tasks/tracker.mjs` exits 0
+
+## Pitfalls
+- Comment-only: no behaviour change.
+
+## Out of scope
+- Everything else in `call-flows.ts`.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
