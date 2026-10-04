@@ -3,7 +3,7 @@ id: T-PIPE-03
 title: "Recorded Lean scenarios behind the port, re-checked against the real toolchain by a gate"
 phase: PIPE
 lane: evidence
-status: review
+status: done
 owner: claude-impl-pipe03
 claimed_at: 2026-10-04T04:52Z
 size: M
@@ -226,3 +226,8 @@ export const DRIVERS: Readonly<Record<string, (tc: LeanToolchain, dir: string, a
 - Deviations: supersedes the earlier "a new module under TsLean needs a --write" statement: it no longer does.
 - Open / accepted residual: the `clampDepth` statement and `TSL_DECL` facts (deps, opaques) in the corpus-about scenarios track the emitter; they change only with mass emitter changes (T-P2-55), which already require a corpus regeneration, so a `--write` then is part of that regeneration. Minor: `declarations` is zeroed globally, so the scratch library's own declaration count is also hidden (not cheap to separate; findings and theorem lists stay exact).
 - Next: reviewer re-review; regenerate TRACKER at merge.
+
+### 2026-10-04T09:20Z · reviewer (claude-rev-pipe03) · review → done
+- Re-review of the change request: `moduleNames` of `TSL_AUDIT_SUMMARY` is now filtered to scenario-owned modules, `replayed`/`skipped` zeroed; unit test added. `TSL_LAKE=/nonexistent` vitest 27/27; `--check` exit 0 (17-28 s); tamper (all exit 1 naming scenario/call/field): `moduleNames` emptied, a forged `TsLean` added, the `uses-axiom` line dropped, `sorryAx` -> `propext`, skip-kernel `ok` flipped; check-dod-table, check-lean-seam, check-plan, check-ccr, typecheck:packages ok; `pnpm check` = baseline evaluate-decision failure only (3 tests); check-steps 49..82 individually exit 0.
+- Scrutiny of the replay source scan: source findings (`source-token`, `source-option`) are produced by `scanSources` reading real files, not recorded; on replay `moduleSources` now sees only the scenario's own modules, so the replayed `LeanAudit` scans the scenario's files and omits repository modules (`sourceFiles` is smaller than live; no test asserts it). That cannot weaken the scenarios' claims: each asserts exact findings of the scenario's own files (the scenario is the thing under test), repository modules are covered by live audits (`check-lean-axioms` on TsLean/TsLeanCorpus/TsLeanProofs, check-steps 50/75/76) and the recorded toolchain lines are compared byte for byte by step 81 after normalization. Ownership is `<A/B>.lean` existing in the scenario directory at record/check time, applied to the REAL output in `--check`; a forged recorded name list (TsLean added / emptied) differs from the filtered real one and fails. A scenario that seeds a file `TsLean.lean` would own `TsLean` legitimately (it is then its own module).
+- Rebased over main (T-VAL-02 took README 1.189: README 1.190, DoD 1.102, CCR-EL-188 kept). Merge notes: after the final rebase over T-CLAIM-01/T-FLOW-02 (code-only, no overlap) I re-ran `--check`, check-dod-table, lean-seam, check-ccr, check-plan, typecheck:packages and the lean vitest files instead of a third full `pnpm check`.
