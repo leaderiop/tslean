@@ -298,6 +298,17 @@ describe("runSteps: the skip rule, once", () => {
     ])
   })
 
+  it("a build step that failed skips audit and theorems even if it carries a value", async () => {
+    const calls: string[] = []
+    const steps = await runSteps(plan({
+      build: () => step("build", "fail", "lake build X: 1 error(s)", [], "built"),
+      audit: () => (calls.push("audit"), ok("audit", null)),
+      theorems: () => (calls.push("theorems"), ok("theorems", null)),
+    }))
+    expect(calls).toEqual([])
+    expect(summary(steps)).toEqual(["extract:pass", "translate:pass", "build:fail", "audit:skipped", "theorems:skipped"])
+  })
+
   it("audit runs before theorems, and both after the build", async () => {
     const order: string[] = []
     await runSteps(plan({
@@ -420,6 +431,21 @@ describe("runVerifyPipeline on the real extraction and translation (no Lean)", (
     expect(evidence.steps[0]!.detail).toBe("project refused: 1 error diagnostic(s)")
     expect(evidence.steps[0]!.failures.map((f) => f.message)).toEqual([expect.stringMatching(/^fixtures\/apps\/a\.ts:1:14: TSL-E001 /)])
   })
+
+  it("a corpus whose source is refused but whose committed goldens decode is not the exit-2 refusal: it is checked on", async () => {
+    // The real corpus' goldens, a source that no longer type-checks.
+    const root = temp("tsl-pipeline-corpus-")
+    write(root, { "fixtures/tsconfig.json": TSCONFIG, "fixtures/apps/a.ts": 'export const a: number = "x"\n' })
+    const real = corpusTarget(root, { lakeRoot: root, proofs: "TsLeanProofs" })
+    const decoded = corpusTarget(REPO, { lakeRoot: REPO, proofs: "TsLeanProofs" }).translate(null)
+    expect(decoded.value).not.toBeNull()
+    const stop: LeanToolchain = { ...NO_LEAN, build: () => ({ exit: 1, diagnostics: [], lines: ["error: stop"] }) }
+    const evidence = await runVerifyPipeline({ ...real, translate: () => decoded }, { toolchain: stop })
+    expect(evidence.steps[0]!.status).toBe("fail")
+    expect(evidence.steps[0]!.detail).toBe("project refused: 1 error diagnostic(s)")
+    expect(evidence.steps[2]!.status).toBe("fail")
+    expect(evidence.refused).toBe(false)
+  }, 60000)
 
   it("the corpus target builds in the repository, and in the Lake root of the proofs when that is another directory", () => {
     const same = corpusTarget("/repo", { lakeRoot: "/repo", proofs: "P" })
