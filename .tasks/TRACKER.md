@@ -18,10 +18,10 @@
 | [CLAIM](epics/CLAIM/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 6 | 21 % |
 | [CHK](epics/CHK/README.md) | 7 | 2 | 0 | 0 | 0 | 0 | 2 | 0 | 11 | 12 % |
 | [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 0 % |
-| [SRC](epics/SRC/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 5 | 25 % |
-| **all** | 55 | 4 | 0 | 0 | 0 | 0 | 24 | 0 | 83 | 23 % |
+| [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
+| **all** | 55 | 3 | 0 | 0 | 0 | 0 | 25 | 0 | 83 | 24 % |
 
-Sizes: S = 32, M = 32, L = 19 · remaining effort ≈ 107.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 32, M = 32, L = 19 · remaining effort ≈ 106 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -142,7 +142,7 @@ _None._
 | C10.4 | `EmitContext` has 13 fields, 12 of them optional, and is built by hand in 9 places. Leavi… | T-OUT-01 (`todo`) | open |
 | C10.5 | Translator unit tests pass `{fresh}` only and assert substrings; about 20 test files spaw… | T-OUT-01 (`todo`) | open |
 | C10.6 | Packages and scripts deep-import `packages/translate/src/*`: `cli/corpus.ts`, `cli/comman… | T-OUT-02 (`todo`) | open |
-| C11.1 | Four ownership helpers decide differently which subexpressions pass a value through: `isA… | T-FLOW-10 (`todo`), T-SRC-03 (`claimed`), T-SRC-04 (`todo`) | open |
+| C11.1 | Four ownership helpers decide differently which subexpressions pass a value through: `isA… | T-FLOW-10 (`todo`), T-SRC-03 (`done`), T-SRC-04 (`todo`) | open |
 | C11.2 | The set of primitive type kinds is declared four times. | T-SRC-02 (`done`) | closed |
 | C11.3 | TSIR alias, record and field lookups are duplicated: `exact.ts` (`unaliased`, `recordOf`,… | T-SRC-01 (`done`), T-SRC-02 (`done`) | closed |
 | C11.4 | The helpers disagree, so programs are refused more often than needed. Example: `const t =… | T-SRC-04 (`todo`) | open |
@@ -155,7 +155,7 @@ _None._
 - **W1** — T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01 ✓, T-BLT-01 ✓, T-PIPE-02 ✓
 - **W2** — T-BUG-EXIT ✓, T-FLOW-01 ✓, T-REF-EXIT ✓, T-VAL-01 ✓, T-PIPE-03 ✓, T-CLAIM-01 ✓
 - **W3** — T-FLOW-02 ✓, T-BLT-04 ✓, T-VAL-02 ✓, T-CHK-01 ✓, T-SRC-02 ✓
-- **W4** — T-FLOW-03, T-VAL-03 ✓, T-CHK-02, T-CHK-09 ✓, T-SRC-03
+- **W4** — T-FLOW-03, T-VAL-03 ✓, T-CHK-02, T-CHK-09 ✓, T-SRC-03 ✓
 - **W5** — T-FLOW-04, T-VAL-04, T-CHK-03, T-CHK-10
 - **W6** — T-FLOW-09, T-FLOW-10, T-NAME-01, T-CHK-04
 - **W7** — T-BLT-02, T-NAME-EXIT, T-CHK-05, T-OUT-01
@@ -323,7 +323,7 @@ T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → T-VAL-05 → T-CHK-06 → 
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-SRC-01](epics/SRC/tasks/T-SRC-01-declaration-lens.md) | The TSIR declaration lens: one alias resolver and type table for every package | `done` | claude-impl-src01 | M |  | W0 | — | D-09, D-04, D-10 | C11.3, C04.3 | — |
 | [T-SRC-02](epics/SRC/tasks/T-SRC-02-front-reads-lens.md) | Front ownership passes read the declaration lens: one primitive-kind set, one record and field lookup | `done` | claude-impl-src02 | S |  | W3 | T-SRC-01, T-FLOW-01 | D-09, D-10 | C11.2, C11.3 | — |
-| [T-SRC-03](epics/SRC/tasks/T-SRC-03-value-sources-module.md) | value-sources.ts: one module decides which children become an expression's value | `claimed` | claude-impl-src03 | M |  | W4 | T-SRC-02 | D-09, D-10 | C11.1 | — |
+| [T-SRC-03](epics/SRC/tasks/T-SRC-03-value-sources-module.md) | value-sources.ts: one module decides which children become an expression's value | `done` | claude-impl-src03 | M |  | W4 | T-SRC-02 | D-09, D-10 | C11.1 | — |
 | [T-SRC-04](epics/SRC/tasks/T-SRC-04-freshness-through-sources.md) | Freshness and unique ownership through value sources; every newly admitted shape agrees with Node | `todo` | — | L | soundness | W15 | T-SRC-03, T-BLT-02, T-BLT-08, T-FLOW-11, T-P2-55 | D-09, D-10, D-11 | C11.1, C11.4 | — |
 | [T-SRC-EXIT](epics/SRC/tasks/T-SRC-EXIT-src-exit.md) | Close SRC: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W16 | T-SRC-01, T-SRC-02, T-SRC-03, T-SRC-04 | D-04, D-09, D-10 | — | — |
 
