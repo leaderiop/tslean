@@ -3,9 +3,9 @@ id: T-REF-01
 title: "The program reference graph: built once per translation, keyed by id, closed across modules; every declaration emitted once"
 phase: REF
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-ref01
+claimed_at: 2026-10-04T02:58Z
 size: L
 priority: critical-path
 depends_on: [T-BUG-04, T-P2-55]

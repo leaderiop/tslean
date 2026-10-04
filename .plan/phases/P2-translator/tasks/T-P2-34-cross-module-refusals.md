@@ -3,9 +3,9 @@ id: T-P2-34
 title: "Close translator refusals across modules (TSL-E507 for a user in another module) and count them in the census"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-ref01
+claimed_at: 2026-10-04T02:58Z
 size: S
 priority: normal
 depends_on: [T-P2-32]
