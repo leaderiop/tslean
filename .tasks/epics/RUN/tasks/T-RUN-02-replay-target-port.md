@@ -3,9 +3,9 @@ id: T-RUN-02
 title: "smt's ReplayTarget port: smt no longer depends on drt, and the confirmation rules live on the port"
 phase: RUN
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-RUN02
+claimed_at: 2026-10-04T22:20Z
 size: M
 priority: critical-path
 depends_on: [T-RUN-01, T-PIPE-04, T-PS-17]
@@ -33,7 +33,7 @@ touches:
 kpis: [TSL-S8]
 adrs: [ADR-EL-002, ADR-EL-015]
 evidence: []
-ccr: null
+ccr: CCR-EL-197
 decision: [D-06, D-10]
 findings: [C06.4, C06.5]
 fulfils: []
