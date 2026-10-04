@@ -3,9 +3,9 @@ id: T-P2-58
 title: "`verify --project` reuses a workspace whose `lake-manifest.json` pins another checkout of this repository: the build fails, or runs against another `TsLean`"
 phase: P2
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-PIPE-04
+claimed_at: 2026-10-04T19:29Z
 size: S
 priority: normal
 depends_on: []

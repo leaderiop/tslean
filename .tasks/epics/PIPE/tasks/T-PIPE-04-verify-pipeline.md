@@ -3,9 +3,9 @@ id: T-PIPE-04
 title: "One verify pipeline: type-valid extraction is the only extraction, and the corpus and project targets share every step"
 phase: PIPE
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-PIPE-04
+claimed_at: 2026-10-04T19:29Z
 size: L
 priority: critical-path
 depends_on: [T-PIPE-03, T-OUT-02, T-VAL-04, T-P2-55]
