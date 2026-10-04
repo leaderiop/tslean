@@ -23,7 +23,7 @@ export function contentHash(program: TsirProgram): string {
 }
 
 /** sha256 (hex) of a module's canonical JSON: an evidence document names the
- * modules it covers by this hash, so evidence about another TSIR is stale
+ * modules it is about by this hash, so evidence about another TSIR is stale
  * (D-08 §7). */
 export function moduleHash(module: TsirModule): string {
   return createHash("sha256").update(toCanonicalJson(module), "utf8").digest("hex")

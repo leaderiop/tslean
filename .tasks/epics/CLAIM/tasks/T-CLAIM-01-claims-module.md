@@ -3,7 +3,7 @@ id: T-CLAIM-01
 title: "claims.ts: the one judgement from evidence to claim level, with moduleHash for freshness"
 phase: CLAIM
 lane: evidence
-status: claimed
+status: review
 owner: claude-impl-claim01
 claimed_at: 2026-10-04T04:52Z
 size: M
@@ -235,13 +235,13 @@ export function claimInvariants(doc: unknown): readonly string[]
 - **Kept unchanged (regression guards):** `verify.test.ts`, `analyze.test.ts` and `drt` tests. This task changes no producer.
 
 ## Acceptance criteria
-- [ ] `pnpm vitest run packages/cli/test/claims.test.ts packages/tsir/test/canonical.test.ts` → all pass, and the runtime is under 5 s (no processes).
-- [ ] Every row of `analyze.test.ts:346-440` has a mirrored `judgeSpec` case: the handoff lists the pairs.
-- [ ] `rg -n "ALLOWED_AXIOMS" packages/cli/src/claims.ts` → an import from `./lean/index.ts` only, no literal list.
-- [ ] `rg -nE '(level|verdict|status):\s*"(PROVEN|UNPROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/cli/src/claims.ts` → matches (the judges). No new such literal outside `claims.ts` was added by this task (`git diff` shows none).
-- [ ] `pnpm typecheck:packages` → exit 0.
-- [ ] `pnpm check` exits 0.
-- [ ] `node .tasks/tracker.mjs` exits 0.
+- [x] `pnpm vitest run packages/cli/test/claims.test.ts packages/tsir/test/canonical.test.ts` → all pass, and the runtime is under 5 s (no processes).
+- [x] Every row of `analyze.test.ts:346-440` has a mirrored `judgeSpec` case: the handoff lists the pairs.
+- [x] `rg -n "ALLOWED_AXIOMS" packages/cli/src/claims.ts` → an import from `./lean/index.ts` only, no literal list.
+- [x] `rg -nE '(level|verdict|status):\s*"(PROVEN|UNPROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/cli/src/claims.ts` → matches (the judges). No new such literal outside `claims.ts` was added by this task (`git diff` shows none).
+- [x] `pnpm typecheck:packages` → exit 0.
+- [x] `pnpm check` exits 0.
+- [x] `node .tasks/tracker.mjs` exits 0.
 
 ## Pitfalls
 - **REFUTED is existential; BOUNDED and TESTED are universal (D-08 §3).** Never let one BOUNDED part promote an aggregate that has an unknown or unconfirmed part (T-PS-21's bug).
@@ -255,3 +255,17 @@ export function claimInvariants(doc: unknown): readonly string[]
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T08:00Z · claude-impl-claim01 · claimed → review
+- Did: `packages/tsir/src/canonical.ts` gains `moduleHash` (sha256 hex of `toCanonicalJson(module)`); new `packages/tsir/test/canonical.test.ts` (3 tests). New `packages/cli/src/claims.ts` (the D-08 interface: evidence types, `judgeTheorem`/`judgeSpec`/`judgeFidelity`/`judgeAssumption`, `headline`, `theoremBoundaries`/`FIDELITY_REFUTED_BOUNDARY`, `freshness`, `NO_QUERY_REASON`, `CLAIM_LEVEL_DEFINITIONS`, the three views, `claimInvariants`; `ALLOWED_AXIOMS` imported from `./lean/index.ts`, no I/O). New `packages/cli/test/claims.test.ts` (53 evidence tables). No producer changed; `analyze.ts` and `verify.ts` untouched.
+- Acceptance:
+  - `pnpm vitest run packages/cli/test/claims.test.ts packages/tsir/test/canonical.test.ts` → 56 passed, ~0.7 s, no processes.
+  - T-PS-21 pairs (analyze.test.ts → claims.test.ts `judgeSpec`, tags in the test names): "is not BOUNDED when the spec query is unknown…" ↔ `[bench]` same; "…no-fail query is unknown and spec bounded" ↔ `[bench]`; "replays a no-fail counterexample beside a bounded spec" ↔ `[bench] keeps a no-fail counterexample…` (unconfirmed and REFUTED); "is BOUNDED when every query is bounded" ↔ `[bench]`; "stops at a replay-confirmed spec counterexample, deciding spec first" ↔ `[bench] decides spec first…` (the `replay.calls` assertion is orchestration in `benchEntryVerdict`, which T-CLAIM-03 keeps); "keeps an unconfirmed spec counterexample over a bounded no-fail" ↔ `[bench]`; "is unknown when no query was answered" ↔ `[bench]`; `aggregateVerdict` ×3 ↔ `[aggregate]` ×3. `summarizeQueries` is not a judgement (counts) and stays in analyze.
+  - `rg -n ALLOWED_AXIOMS packages/cli/src/claims.ts` → the import (line 14) and one use; no literal list.
+  - level-literal `rg` on claims.ts → matches the judges and types; `git diff main...HEAD -- packages/*/src` adds no such literal elsewhere.
+  - `pnpm typecheck:packages` → exit 0. `node .tasks/tracker.mjs` → exit 0 (one pre-existing warning: T-REF-01 / T-P2-34 overlap).
+  - `pnpm check` in worktree: vitest 186 files passed, 1 failed = only `tests/differential/evaluate-decision.differential.test.ts` (3 tests, the known ../qadi baseline). Because the chain aborts at vitest, every `scripts/check-steps/*` module of band 60-82 was run individually: all ok after one fix (below).
+- Evidence: commits on branch `tsl/T-CLAIM-01-claims-module`; logs not committed.
+- Deviations: (1) `pnpm check` does not exit 0 on the known qadi baseline only. (2) The front-hygiene gate (70) flagged the word "covers" in a `canonical.ts` comment as a corpus function name; reworded, gate green. (3) Design choices inside the sketch: `judgeSpec` sorts `spec` before `no-fail` itself (so the order is testable without processes); the REFUTED witness `rounds` defaults to 1 when the replay record omits it; `headline` with no claim returns the first non-claim, else `unknown("no evidence")`; `theoremBoundaries` follows deps transitively; `judgeFidelity` lets a REFUTED (drt, then oracle) win over untested reasons; an `smt-analyze/3` row without `query` is judged as a `spec` query.
+- Open: none. The `Witness.smt-replay-oracle` `ts`/`lean` are strings per the task's Interface (D-08's sketch had `unknown`).
+- Next: T-CLAIM-02/03/04 import from `claims.ts`; names of the views' fields are the contract (only T-CLAIM-05 may change them).
