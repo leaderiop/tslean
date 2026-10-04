@@ -1,6 +1,6 @@
 import { registerArea } from "../catalogue.ts"
 import type { RowSeed } from "../catalogue.ts"
-import { classified, THROWS_ALWAYS, VALUE_OF_VIEW } from "./members.ts"
+import { classified, THROWS_ALWAYS, VALUE_OF_OPERAND } from "./members.ts"
 
 // `Number`, `BigInt`, `Boolean`: no member of these owners is modelled by the
 // translator facade today (`front/src/registry/es.ts`'s `Number.isInteger` /
@@ -17,16 +17,16 @@ const rows: RowSeed[] = []
 registerArea(
   classified(rows, [
     { owner: "Number", placement: "instance", spec: "ECMA-262 §21.1.3 Properties of the Number Prototype Object", names: "toExponential toFixed toLocaleString toPrecision toString" },
-    { owner: "Number", placement: "instance", spec: "ECMA-262 §21.1.3.7 Number.prototype.valueOf", names: "valueOf", facts: VALUE_OF_VIEW },
+    { owner: "Number", placement: "instance", spec: "ECMA-262 §21.1.3.7 Number.prototype.valueOf", names: "valueOf", facts: VALUE_OF_OPERAND },
     { owner: "Number", placement: "static", spec: "ECMA-262 §21.1.2 Properties of the Number Constructor", names: "MAX_VALUE MIN_VALUE isFinite isInteger isNaN isSafeInteger parseFloat parseInt" },
     // The constructors and `BigInt.asIntN` / `asUintN` (a RangeError for a bad bit count) are not pure
     // reads: the old `THROWING_READS` lists `new` for `NumberConstructor` / `BooleanConstructor` and
     // `asIntN` / `asUintN` for `BigIntConstructor`.
     { owner: "Number", placement: "constructor", spec: "ECMA-262 §21.1.1 The Number Constructor", names: "constructor", facts: THROWS_ALWAYS },
     { owner: "BigInt", placement: "instance", spec: "ECMA-262 §21.2.3 Properties of the BigInt Prototype Object", names: "toLocaleString toString" },
-    { owner: "BigInt", placement: "instance", spec: "ECMA-262 §21.2.3.4 BigInt.prototype.valueOf", names: "valueOf", facts: VALUE_OF_VIEW },
+    { owner: "BigInt", placement: "instance", spec: "ECMA-262 §21.2.3.4 BigInt.prototype.valueOf", names: "valueOf", facts: VALUE_OF_OPERAND },
     { owner: "BigInt", placement: "static", spec: "ECMA-262 §21.2.2 Properties of the BigInt Constructor (asIntN, asUintN: RangeError)", names: "asIntN asUintN", facts: THROWS_ALWAYS },
-    { owner: "Boolean", placement: "instance", spec: "ECMA-262 §20.3.3 Properties of the Boolean Prototype Object", names: "valueOf", facts: VALUE_OF_VIEW },
+    { owner: "Boolean", placement: "instance", spec: "ECMA-262 §20.3.3 Properties of the Boolean Prototype Object", names: "valueOf", facts: VALUE_OF_OPERAND },
     { owner: "Boolean", placement: "constructor", spec: "ECMA-262 §20.3.1 The Boolean Constructor", names: "constructor", facts: THROWS_ALWAYS },
   ]),
 )

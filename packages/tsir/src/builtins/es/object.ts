@@ -1,6 +1,6 @@
 import { registerArea } from "../catalogue.ts"
 import type { RowSeed } from "../catalogue.ts"
-import { classified, GROUP_BY_CALLBACK, VALUE_OF_VIEW } from "./members.ts"
+import { classified, GROUP_BY_CALLBACK, VALUE_OF_OPERAND } from "./members.ts"
 
 // `Object`, `Reflect`, `JSON`, `Function`: no member of these owners has a
 // translator facade row today, so no `FormId` applies to any of them. Every
@@ -17,7 +17,7 @@ const rows: RowSeed[] = []
 registerArea(
   classified(rows, [
     { owner: "Object", placement: "instance", spec: "ECMA-262 §20.1.3 Properties of the Object Prototype Object", names: "constructor hasOwnProperty isPrototypeOf propertyIsEnumerable toLocaleString toString" },
-    { owner: "Object", placement: "instance", spec: "ECMA-262 §20.1.3.7 Object.prototype.valueOf", names: "valueOf", facts: VALUE_OF_VIEW },
+    { owner: "Object", placement: "instance", spec: "ECMA-262 §20.1.3.7 Object.prototype.valueOf", names: "valueOf", facts: VALUE_OF_OPERAND },
     {
       owner: "Object",
       placement: "static",

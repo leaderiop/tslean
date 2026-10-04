@@ -1,5 +1,5 @@
 import { exprParts, isPrimitiveType, type ArrayItem, type LocalId, type ObjectSource, type TsirExpr } from "@ts-lean/tsir"
-import * as builtins from "./mutating-members.ts"
+import { builtinCallOf, type BuiltinRef } from "@ts-lean/tsir/builtins"
 
 /** Value sources (D-09 "SRC: value sources", T-SRC-03).
  *
@@ -35,13 +35,6 @@ export interface ValueShape {
 
 // --- the one reader of built-in result facts ---------------------------------
 
-/** Collection owners whose iterator members return a LIVE view of the receiver's
- * storage, not a copy (reviewer of T-P0-44): a slot written after the view is
- * made is seen through it (`const it = xs.values(); xs[0] = 9; [...it]` is
- * `[9, …]`), and a loop over it is live iteration. */
-const VIEW_OWNERS: ReadonlySet<string> = new Set(["Array", "ReadonlyArray", "Map", "ReadonlyMap", "Set", "ReadonlySet"])
-const VIEW_MEMBERS: ReadonlySet<string> = new Set(["values", "keys", "entries"])
-
 /** How the result of a built-in call relates to its operands. */
 type ResultRelation =
   | { readonly k: "fresh" } // allocates its result (a constructor, a member returning a new container)
@@ -49,22 +42,58 @@ type ResultRelation =
   | { readonly k: "view"; readonly receiver: TsirExpr } // a live iterator over the receiver's storage
   | { readonly k: "other" } // a result that may be, or be part of, any operand
 
-/** The ONLY place in this module that reads built-in facts (T-BLT-02 replaces
- * its body with the catalogue row's `result` relation, and every test of this
- * module must stay green unchanged). */
+/** The ONLY place in this module that reads built-in facts: the catalogue row's `result`
+ * relation (`@ts-lean/tsir/builtins`, T-BLT-02). `part`, `value` and `opaque` are all "may be, or
+ * be part of, any operand" here: narrowing `part` to its receiver is T-SRC-04's, with probes. */
 function resultRelation(expr: Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>): ResultRelation {
-  const id: string = expr.k === "extCall" ? expr.ext : expr.model
-  if (id.endsWith("#constructor") || builtins.returnsFreshContainer(id)) return { k: "fresh" }
-  const parsed = builtins.parseBuiltinMember(id)
+  const call = builtinCallOf(expr)
+  if (call === undefined) return { k: "other" }
+  const result = call.row.facts.result
   const receiver = expr.receiver ?? undefined
-  if (parsed !== undefined && parsed.instance && receiver !== undefined && VIEW_OWNERS.has(parsed.owner) && VIEW_MEMBERS.has(parsed.member)) {
-    return { k: "view", receiver }
+  switch (result.k) {
+    case "fresh":
+      return { k: "fresh" }
+    case "view":
+      return receiver === undefined ? { k: "other" } : { k: "view", receiver }
+    case "operand": {
+      const operand = result.operand === "receiver" ? receiver : expr.args[0]
+      return operand === undefined ? { k: "other" } : { k: "operand", operand }
+    }
+    default:
+      return { k: "other" }
   }
-  const mutating = builtins.mutatingCallOf(expr)
-  if (mutating !== undefined && mutating.member.returnsOperand && mutating.operand !== null) return { k: "operand", operand: mutating.operand }
-  // `valueOf` returns an object receiver itself.
-  if (parsed !== undefined && parsed.instance && parsed.member === "valueOf" && receiver !== undefined) return { k: "operand", operand: receiver }
-  return { k: "other" }
+}
+
+/** A call of an ES built-in that writes one of its operands in place (`xs.push(x)`,
+ * `Object.assign(t, s)`, `m.set(k, v)`): the catalogue row's `writes` fact, with the operand
+ * expression it writes. Every analysis that attributes a mutation to a value reads it from here, so a
+ * static's operand is always `args[0]`, never its (absent) receiver. A member of an owner the
+ * catalogue does not list is judged by name (`builtinRow`'s conservative row): never assumed harmless. */
+export interface WriteCall {
+  readonly ref: BuiltinRef
+  readonly returnsOperand: boolean
+  /** Writes one value into several slots of its operand (`fill`, `copyWithin`). */
+  readonly duplicatesSlots: boolean
+  /** The call INVOKES a function value the IR does not carry (`f.call(…)`, `Reflect.apply`). */
+  readonly indirect: boolean
+  /** Which operand it writes. */
+  readonly target: "receiver" | "arg0"
+  /** The written operand's expression, or `null` when the call carries none (a receiver the lowering did not keep). */
+  readonly operand: TsirExpr | null
+}
+
+export function writeCallOf(expr: TsirExpr): WriteCall | undefined {
+  const call = builtinCallOf(expr)
+  const writes = call?.row.facts.writes
+  if (call === undefined || writes === undefined || writes === null) return undefined
+  return {
+    ref: call.ref,
+    returnsOperand: writes.returnsOperand,
+    duplicatesSlots: writes.duplicatesSlots,
+    indirect: call.row.facts.indirect,
+    target: writes.operand,
+    operand: call.written ?? null,
+  }
 }
 
 // --- the one-level shape ------------------------------------------------------

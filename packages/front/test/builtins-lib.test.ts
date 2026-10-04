@@ -178,12 +178,12 @@ describe("every fact kind is internally consistent (c)", () => {
     expect(offending((e) => (e.row.facts.writes !== null && !e.row.facts.retainsArgs ? "writes but does not retain its arguments" : undefined))).toEqual([])
   })
 
-  it("a writer that returns its operand has result `operand` on the same operand, and only such a writer does", () => {
+  it("a writer that returns its operand has result `operand` on the same operand, and only such a writer or `valueOf` does", () => {
     expect(
       offending((e) => {
         const { writes, result } = e.row.facts
         if (writes?.returnsOperand === true) return result.k === "operand" && result.operand === writes.operand ? undefined : `returnsOperand but result is ${JSON.stringify(result)}`
-        if (result.k === "operand") return "result is `operand` but the member does not write and return it"
+        if (result.k === "operand") return e.ref.member === "valueOf" && e.ref.placement === "instance" && result.operand === "receiver" ? undefined : "result is `operand` but the member does not write and return it"
         return undefined
       }),
     ).toEqual([])
@@ -600,9 +600,9 @@ describe("pinned: the other fact kinds of the old tables (d)", () => {
     expect(row("lib:es/Array#prototype.reduce").facts.valueArgs).toEqual([{ arg: 1, rest: false, into: "accumulator" }])
   })
 
-  it("`valueOf` hands back the receiver's own slots, as a live view does", () => {
+  it("`valueOf` hands back the receiver itself (D-09 `is`): result `operand`, no write", () => {
     for (const id of ["lib:es/Object#prototype.valueOf", "lib:es/Number#prototype.valueOf", "lib:es/Date#prototype.valueOf", "lib:es/Int8Array#prototype.valueOf"]) {
-      expect(row(id).facts.result, id).toEqual({ k: "view", operand: "receiver" })
+      expect(row(id).facts.result, id).toEqual({ k: "operand", operand: "receiver" })
       expect(row(id).facts.writes, id).toBeNull()
     }
   })

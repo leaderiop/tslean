@@ -7,6 +7,10 @@ export interface CallbackFlow {
   readonly arg: number
   readonly params: readonly FlowSource[]
   readonly result: "resultElement" | "accumulator" | "result" | null
+  /** The callback's result is flattened into the result's elements (`flatMap`: an array contributes
+   * its elements, any other value itself), so its type is not the element type. Absent: the result
+   * relates as `result` says. */
+  readonly spread?: "arrayOrElement"
 }
 export type FlowTarget = "element" | "key" | "value" | "accumulator" | "resultElement" | "resultEntries" | "resultValues" | "resultSelf"
 export interface ValueArgFlow {
@@ -252,11 +256,11 @@ const CALLBACKS = new Map<string, Map<string, readonly CallbackFlow[]>>([
   [
     "Array",
     new Map<string, readonly CallbackFlow[]>([
-      ...(["map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "forEach", "flatMap"] as const).map(
-        (member) => [member, [{ arg: 0, params: ["element", "index", "receiver"], result: member === "map" || member === "flatMap" ? "resultElement" : null }]] as const,
+      ...(["map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "forEach"] as const).map(
+        (member) => [member, [{ arg: 0, params: ["element", "index", "receiver"], result: member === "map" ? "resultElement" : null }]] as const,
       ),
-      ["reduce", [{ arg: 1, params: ["accumulator", "element", "index", "receiver"], result: "accumulator" }]],
-      ["reduceRight", [{ arg: 1, params: ["accumulator", "element", "index", "receiver"], result: "accumulator" }]],
+      ["flatMap", [{ arg: 0, params: ["element", "index", "receiver"], result: "resultElement", spread: "arrayOrElement" }]],
+      // `reduce` / `reduceRight` are classified per row (`es/array.ts`: the callback is argument 0, the seed argument 1).
       ["sort", [{ arg: 0, params: ["element", "element"], result: null }]],
       ["toSorted", [{ arg: 0, params: ["element", "element"], result: null }]],
     ]),
@@ -388,9 +392,12 @@ function conservativeFacts(ref: BuiltinRef): BuiltinFacts {
   else if (knownNonRetaining) throws = { k: "never" }
   else throws = { k: "always" }
   const result: ResultRelation =
-    writes !== null && writes.returnsOperand
+    // Every constructor allocates the object it returns (`new Map()`, `new Set(xs)`).
+    ref.placement === "constructor"
+      ? { k: "fresh" }
+      : writes !== null && writes.returnsOperand
       ? { k: "operand", operand: writes.operand }
-      : ref.member === "valueOf"
+      : ref.member === "valueOf" && ref.placement === "instance"
         ? { k: "operand", operand: "receiver" }
         : FRESH_RESULTS.get(ref.owner)?.has(ref.member) === true
           ? { k: "fresh" }

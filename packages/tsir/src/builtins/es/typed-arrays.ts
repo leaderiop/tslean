@@ -1,6 +1,6 @@
 import { registerArea } from "../catalogue.ts"
 import type { MemberGroup } from "./members.ts"
-import { classified, ELEMENT_CALLBACK, FROM_CALLBACK, MAP_CALLBACK, REDUCE_CALLBACK, SORT_CALLBACK, VALUE_OF_VIEW } from "./members.ts"
+import { classified, ELEMENT_CALLBACK, FROM_CALLBACK, MAP_CALLBACK, REDUCE_CALLBACK, SORT_CALLBACK, VALUE_OF_OPERAND } from "./members.ts"
 
 // The 12 typed arrays, `DataView`, `ArrayBuffer`, `SharedArrayBuffer`, `Atomics`:
 // no member has a translator facade row today. Their mutating members
@@ -30,7 +30,7 @@ const typedArrayGroups = (owner: (typeof TYPED_ARRAYS)[number]): MemberGroup[] =
   { owner, family: "TypedArray", placement: "instance", spec: "ECMA-262 §23.2.3 %TypedArray%.prototype (reduce, reduceRight)", names: "reduce reduceRight", facts: { ...REDUCE_CALLBACK, valueArgs: [{ arg: 1, rest: false, into: "accumulator" }] } },
   { owner, family: "TypedArray", placement: "instance", spec: "ECMA-262 §23.2.3 %TypedArray%.prototype (sort, toSorted)", names: "sort toSorted", facts: SORT_CALLBACK },
   { owner, family: "TypedArray", placement: "instance", spec: "ECMA-262 §23.2.3 %TypedArray%.prototype.fill", names: "fill", facts: { valueArgs: [{ arg: 0, rest: false, into: "element" }] } },
-  { owner, family: "TypedArray", placement: "instance", spec: "ECMA-262 §20.1.3.7 Object.prototype.valueOf (inherited)", names: "valueOf", facts: VALUE_OF_VIEW },
+  { owner, family: "TypedArray", placement: "instance", spec: "ECMA-262 §20.1.3.7 Object.prototype.valueOf (inherited)", names: "valueOf", facts: VALUE_OF_OPERAND },
   { owner, family: "TypedArray", placement: "instance", spec: "ECMA-262 §23.2.7.1 TypedArray.prototype.BYTES_PER_ELEMENT", names: "BYTES_PER_ELEMENT" },
   { owner, family: "TypedArray", placement: "static", spec: "ECMA-262 §23.2.2 Properties of the %TypedArray% Intrinsic Object", names: "of" },
   { owner, family: "TypedArray", placement: "static", spec: "ECMA-262 §23.2.2.1 %TypedArray%.from", names: "from", facts: { ...FROM_CALLBACK, valueArgs: [{ arg: 0, rest: false, into: "resultElement" }] } },

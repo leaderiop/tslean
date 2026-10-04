@@ -1,5 +1,5 @@
 import { registerArea } from "../catalogue.ts"
-import { classified, VALUE_OF_VIEW } from "./members.ts"
+import { classified, VALUE_OF_OPERAND } from "./members.ts"
 
 // `Date`, `RegExp`: no member has a translator facade row today. Their
 // mutating members (the `Date#set*` table, `RegExp#compile`/`exec`/`test`)
@@ -16,7 +16,7 @@ registerArea(
         names:
           "getDate getDay getFullYear getHours getMilliseconds getMinutes getMonth getSeconds getTime getTimezoneOffset getUTCDate getUTCDay getUTCFullYear getUTCHours getUTCMilliseconds getUTCMinutes getUTCMonth getUTCSeconds setDate setFullYear setHours setMilliseconds setMinutes setMonth setSeconds setTime setUTCDate setUTCFullYear setUTCHours setUTCMilliseconds setUTCMinutes setUTCMonth setUTCSeconds toDateString toISOString toJSON toLocaleDateString toLocaleString toLocaleTimeString toString toTimeString toUTCString",
       },
-      { owner: "Date", placement: "instance", spec: "ECMA-262 §21.4.4 Date.prototype.valueOf", names: "valueOf", facts: VALUE_OF_VIEW },
+      { owner: "Date", placement: "instance", spec: "ECMA-262 §21.4.4 Date.prototype.valueOf", names: "valueOf", facts: VALUE_OF_OPERAND },
       { owner: "Date", placement: "instance", spec: "TC39 Temporal proposal (Date.prototype.toTemporalInstant); getVarDate is a JScript-only lib declaration with no ECMA-262 clause", names: "toTemporalInstant getVarDate" },
       { owner: "Date", placement: "static", spec: "ECMA-262 §21.4.3 Properties of the Date Constructor", names: "UTC now parse" },
       { owner: "Date", placement: "constructor", spec: "ECMA-262 §21.4.2 The Date Constructor", names: "constructor" },

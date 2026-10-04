@@ -14,12 +14,13 @@ export interface MemberGroup {
   readonly facts?: Partial<BuiltinFacts>
 }
 
-/** `valueOf` hands back the receiver (`Object.prototype.valueOf`, ECMA-262 §20.1.3.7, which records,
- * typed arrays and `Date` inherit or wrap) or a primitive copy of it: a kept result can see the
- * receiver's own slots. This is the old `local.ts#resultSharesReceiverSlots` reading, which treats
- * `valueOf` exactly like a live view. It is `view`, not `operand`, because `valueOf` writes nothing
- * (an `operand` result is reserved for the writers that return what they wrote). */
-export const VALUE_OF_VIEW: Partial<BuiltinFacts> = { result: { k: "view", operand: "receiver" } }
+/** `valueOf` hands back the receiver itself (`Object.prototype.valueOf`, ECMA-262 §20.1.3.7, which records,
+ * typed arrays and `Date` inherit or wrap; a primitive wrapper hands back a primitive, whose static type
+ * carries no reference): the result IS the receiver, exactly as a returns-operand writer's result is its
+ * operand (D-09 `is`: "`valueOf` and a returns-operand mutator are their operand"). Unlike a writer it
+ * writes nothing, so `result.k === "operand"` does not imply `writes` (T-BLT-02; T-BLT-04 had `view`,
+ * which value-sources cannot tell from a live iterator and which dropped the identity). */
+export const VALUE_OF_OPERAND: Partial<BuiltinFacts> = { result: { k: "operand", operand: "receiver" } }
 
 const keyOf = (owner: string, placement: Placement, member: string): string => `${owner}#${placement}#${member}`
 

@@ -14,9 +14,10 @@ describe("builtins/catalogue — totality and invariants", () => {
     expect(row.facts.writes).toEqual({ operand: "receiver", returnsOperand: false, duplicatesSlots: false })
   })
 
-  it("no row has both writes: null and result.k === operand", () => {
+  it("no row has both writes: null and result.k === operand, except `valueOf` (the receiver itself, D-09 `is`)", () => {
     for (const row of catalogueRows()) {
-      if (row.facts.writes === null) expect(row.facts.result.k).not.toBe("operand")
+      if (row.facts.writes !== null || row.facts.result.k !== "operand") continue
+      expect(`${row.ref.member}/${row.ref.placement}/${row.facts.result.operand}`).toBe("valueOf/instance/receiver")
     }
   })
 
