@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 7 | 2 | 0 | 0 | 0 | 0 | 4 | 0 | 13 | 22 % |
+| [FLOW](epics/FLOW/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 14 | 42 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 11 | 26 % |
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 56 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 11 | 33 % |
 | [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 0 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 50 | 4 | 0 | 0 | 0 | 0 | 31 | 0 | 85 | 31 % |
+| **all** | 51 | 3 | 0 | 0 | 0 | 0 | 32 | 0 | 86 | 34 % |
 
-Sizes: S = 34, M = 32, L = 19 · remaining effort ≈ 97.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 35, M = 32, L = 19 · remaining effort ≈ 94 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -30,6 +30,7 @@ Sizes: S = 34, M = 32, L = 19 · remaining effort ≈ 97.5 agent-days (S = ½, M
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
+| [T-FLOW-10](epics/FLOW/tasks/T-FLOW-10-flow-exact-identity-sources.md) | flowExact follows identity sources; the as-cast stop is a named rule |  | S | front | — |
 
 ## 3. External waits
 
@@ -64,15 +65,15 @@ _None._
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
 | B3 | tsl-value/0 does not round-trip strings spelled `"NaN"`, `"+Inf"` or `"-Inf"`: `toJson` w… | T-BUG-03 (`done`) | closed |
 | B4 | The translator matches callees by bare name. A local lambda sharing a module declaration'… | T-BUG-04 (`done`) | closed |
-| C01.1 | Flow positions (where a value of type S meets a declared type T) are enumerated by five h… | T-FLOW-03 (`done`), T-FLOW-04 (`claimed`), T-FLOW-05 (`todo`), T-FLOW-09 (`claimed`), T-FLOW-12 (`done`) | open |
-| C01.2 | `wideningFlows` and `lambdaResults` copy by hand the translator's `resultType`/`thrownTyp… | T-FLOW-03 (`done`), T-FLOW-04 (`claimed`) | open |
+| C01.1 | Flow positions (where a value of type S meets a declared type T) are enumerated by five h… | T-FLOW-03 (`done`), T-FLOW-04 (`done`), T-FLOW-05 (`todo`), T-FLOW-09 (`claimed`), T-FLOW-12 (`done`), T-FLOW-13 (`todo`) | open |
+| C01.2 | `wideningFlows` and `lambdaResults` copy by hand the translator's `resultType`/`thrownTyp… | T-FLOW-03 (`done`), T-FLOW-04 (`done`) | closed |
 | C01.3 | `tsir-walk.ts` makes traversal total, but classifies fields only as `child` or `data`. No… | T-FLOW-01 (`done`), T-FLOW-02 (`done`) | closed |
-| C01.4 | Argument-to-parameter flows are checked in two places depending on the callee: same-progr… | T-FLOW-04 (`claimed`), T-FLOW-06 (`todo`) | open |
+| C01.4 | Argument-to-parameter flows are checked in two places depending on the callee: same-progr… | T-FLOW-04 (`done`), T-FLOW-06 (`todo`) | open |
 | C01.5 | The lists are tied together only by `translate/test/widening-flows.test.ts`. It is a cros… | T-FLOW-07 (`todo`) | open |
 | C01.6 | Record flows the translator neither converts nor refuses emit ill-typed Lean: callback ty… | T-FLOW-05 (`todo`), T-FLOW-06 (`todo`) | open |
 | C01.7 | `call-flows.ts` rebuilds TS assignability one type constructor at a time (`flowInto`, `si… | T-FLOW-11 (`todo`) | open |
 | C01.8 | `libraryCallFlowRefusal` is wired into `lowerCall` by hand at two sites, so a new library… | T-FLOW-08 (`todo`) | open |
-| C01.9 | Suspected, not yet reproduced: `structuralFlows` checks assignment only to a whole local,… | T-FLOW-04 (`claimed`) | open |
+| C01.9 | Suspected, not yet reproduced: `structuralFlows` checks assignment only to a whole local,… | T-FLOW-04 (`done`) | closed |
 | C02.1 | "Who references which declaration" is recomputed by six untyped JSON walkers, each with i… | T-REF-01 (`done`) | closed |
 | C02.2 | `moduleDependencies` counts only `call` nodes, so a module read only through a `var` refe… | T-REF-01 (`done`) | closed |
 | C02.3 | Throwers and TSL-E507 refusal reach are closed per module, so a call to another module's … | T-REF-01 (`done`) | closed |
@@ -156,17 +157,17 @@ _None._
 - **W2** — T-BUG-EXIT ✓, T-FLOW-01 ✓, T-REF-EXIT ✓, T-VAL-01 ✓, T-PIPE-03 ✓, T-CLAIM-01 ✓
 - **W3** — T-FLOW-02 ✓, T-BLT-04 ✓, T-VAL-02 ✓, T-CHK-01 ✓, T-SRC-02 ✓
 - **W4** — T-FLOW-03 ✓, T-VAL-03 ✓, T-CHK-02 ✓, T-CHK-09 ✓, T-SRC-03 ✓
-- **W5** — T-FLOW-04, T-FLOW-12 ✓, T-VAL-04 ✓, T-CHK-03 ✓, T-CHK-10 ✓
-- **W6** — T-FLOW-09, T-FLOW-10, T-NAME-01, T-CHK-04
-- **W7** — T-BLT-02, T-NAME-EXIT, T-CHK-05, T-OUT-01
-- **W8** — T-FLOW-08, T-BLT-10, T-RUN-01, T-CHK-07, T-OUT-02, T-OUT-04
+- **W5** — T-FLOW-12 ✓, T-VAL-04 ✓, T-CHK-03 ✓, T-CHK-10 ✓
+- **W6** — T-FLOW-04 ✓, T-FLOW-09, T-NAME-01, T-CHK-04
+- **W7** — T-FLOW-10, T-NAME-EXIT, T-CHK-05, T-OUT-01
+- **W8** — T-FLOW-08, T-BLT-02, T-BLT-10, T-RUN-01, T-CHK-07, T-OUT-02, T-OUT-04
 - **W9** — T-FLOW-05, T-BLT-03, T-PIPE-04
 - **W10** — T-FLOW-07, T-BLT-05, T-VAL-05, T-RUN-02, T-PIPE-05, T-CHK-08
 - **W11** — T-BLT-06, T-RUN-03, T-CLAIM-02
 - **W12** — T-RUN-04, T-CLAIM-04, T-CHK-06
 - **W13** — T-FLOW-06, T-FLOW-11, T-BLT-07, T-VAL-06, T-CLAIM-03, T-CHK-EXIT
-- **W14** — T-FLOW-EXIT, T-BLT-08, T-VAL-EXIT, T-CLAIM-05
-- **W15** — T-BLT-09, T-RUN-05, T-CLAIM-EXIT, T-OUT-03, T-SRC-04
+- **W14** — T-FLOW-13, T-BLT-08, T-VAL-EXIT, T-CLAIM-05
+- **W15** — T-FLOW-EXIT, T-BLT-09, T-RUN-05, T-CLAIM-EXIT, T-OUT-03, T-SRC-04
 - **W16** — T-BLT-EXIT, T-RUN-06, T-PIPE-06, T-OUT-EXIT, T-SRC-EXIT
 - **W17** — T-RUN-EXIT, T-PIPE-EXIT
 - **W18** — T-TRK-EXIT
@@ -175,7 +176,7 @@ _None._
 
 > Longest open chain by size weight: **33.5 agent-days** (★ in the tables).
 
-T-FLOW-04 → T-OUT-01 → T-BLT-10 → T-FLOW-05 → T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-08 → T-OUT-03 → T-RUN-06 → T-RUN-EXIT → T-TRK-EXIT
+T-NAME-01 → T-OUT-01 → T-BLT-10 → T-FLOW-05 → T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-08 → T-OUT-03 → T-RUN-06 → T-RUN-EXIT → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -205,16 +206,17 @@ T-FLOW-04 → T-OUT-01 → T-BLT-10 → T-FLOW-05 → T-VAL-05 → T-CHK-06 → 
 | [T-FLOW-01](epics/FLOW/tasks/T-FLOW-01-walker-into-tsir.md) | Move the total TSIR walker and the position tables into @ts-lean/tsir | `done` | claude-impl-flow01 | S |  | W2 | T-BUG-05, T-BUG-06, T-P2-56 | D-02, D-10 | C01.3 | — |
 | [T-FLOW-02](epics/FLOW/tasks/T-FLOW-02-field-roles.md) | FIELD_ROLES: every field of every TSIR node kind is data, operand or a flow rule, checked by the compiler | `done` | claude-impl-flow02 | M |  | W3 | T-FLOW-01 | D-02, D-10 | C01.3 | — |
 | [T-FLOW-03](epics/FLOW/tasks/T-FLOW-03-program-flows.md) | programFlows: the one enumeration of flow sites and their targets, specified in spec 005 | `done` | claude-impl-flow03 | M |  | W4 | T-FLOW-02, T-SRC-01 | D-02, D-10 | C01.1, C01.2 | — |
-| [T-FLOW-04](epics/FLOW/tasks/T-FLOW-04-exactness-reads-sites.md) ★ | Exactness checks every flow site; the four hand-kept lists are deleted | `claimed` | claude-impl-flow04 | L | soundness | W5 | T-FLOW-03, T-SRC-02 | D-02, D-10, D-11 | C01.1, C01.2, C01.4, C01.9 | — |
+| [T-FLOW-04](epics/FLOW/tasks/T-FLOW-04-exactness-reads-sites.md) | Exactness checks every flow site; the four hand-kept lists are deleted | `done` | claude-impl-flow04 | L | soundness | W6 | T-FLOW-03, T-SRC-02, T-FLOW-12 | D-02, D-10, D-11 | C01.1, C01.2, C01.4, C01.9 | — |
 | [T-FLOW-05](epics/FLOW/tasks/T-FLOW-05-translator-conversion-point.md) ★ | The translator converts or refuses at every flow site through one conversion point | `todo` | — | L | soundness | W9 | T-FLOW-03, T-FLOW-04, T-OUT-01, T-BLT-10, T-P2-55 | D-02, D-10, D-11 | C01.1, C01.6 | — |
 | [T-FLOW-06](epics/FLOW/tasks/T-FLOW-06-library-flow-facts.md) ★ | Library flow facts from the built-in catalogue: library callbacks are converted and checked on both sides | `todo` | — | M |  | W13 | T-FLOW-04, T-FLOW-05, T-BLT-01, T-BLT-05, T-CHK-06, T-P2-55 | D-02, D-03, D-10, D-11 | C01.4, C01.6 | T-P2-57 |
 | [T-FLOW-07](epics/FLOW/tasks/T-FLOW-07-conversion-point-guard.md) | Replace the black-box widening guard with the conversion-point guard and recorded mutation checks | `todo` | — | S |  | W10 | T-FLOW-04, T-FLOW-05 | D-02, D-10 | C01.5 | — |
 | [T-FLOW-08](epics/FLOW/tasks/T-FLOW-08-lower-opaque-call.md) | lowerOpaqueCall: the one constructor of opaque call nodes always runs the resolved-signature relation | `todo` | — | S |  | W8 | T-CHK-05 | D-02, D-10 | C01.8 | — |
 | [T-FLOW-09](epics/FLOW/tasks/T-FLOW-09-smt-reads-flow-sites.md) | The SMT encoder checks sort agreement at every flow site | `claimed` | claude-impl-flow09 | M | soundness | W6 | T-FLOW-03, T-VAL-04, T-PS-17 | D-02, D-10 | C01.1 | — |
-| [T-FLOW-10](epics/FLOW/tasks/T-FLOW-10-flow-exact-identity-sources.md) | flowExact follows identity sources; the as-cast stop is a named rule | `todo` | — | S |  | W6 | T-FLOW-04, T-SRC-03 | D-09, D-02, D-10 | C11.1 | — |
+| [T-FLOW-10](epics/FLOW/tasks/T-FLOW-10-flow-exact-identity-sources.md) | flowExact follows identity sources; the as-cast stop is a named rule | `todo` | — | S |  | W7 | T-FLOW-04, T-SRC-03 | D-09, D-02, D-10 | C11.1 | — |
 | [T-FLOW-11](epics/FLOW/tasks/T-FLOW-11-total-opaque-relation.md) | The opaque-site relation is total: every residual parameter is related, refused, or a located ASSUMED reliance | `todo` | — | M | soundness | W13 | T-FLOW-08, T-CHK-06, T-BLT-05, T-BLT-01 | D-02, D-09, D-10, D-11 | C01.7, C03.1 | — |
 | [T-FLOW-12](epics/FLOW/tasks/T-FLOW-12-one-container-shape-table.md) | One container-shape table, read by both the walker and the flow enumeration | `done` | claude-impl-flow12 | S |  | W5 | T-FLOW-03 | D-02 | C01.1 | — |
-| [T-FLOW-EXIT](epics/FLOW/tasks/T-FLOW-EXIT-flow-exit.md) | Close FLOW: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W14 | T-FLOW-01, T-FLOW-02, T-FLOW-03, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-07, T-FLOW-08, T-FLOW-09, T-FLOW-10, T-FLOW-11, T-FLOW-12 | D-02, D-03, D-09, D-10 | — | — |
+| [T-FLOW-13](epics/FLOW/tasks/T-FLOW-13-stale-flow-list-pointer.md) | call-flows.ts stops pointing at the deleted exact.ts#structuralFlows | `todo` | — | S |  | W14 | T-FLOW-04, T-FLOW-08, T-FLOW-11, T-CHK-04 | D-02 | C01.1 | — |
+| [T-FLOW-EXIT](epics/FLOW/tasks/T-FLOW-EXIT-flow-exit.md) | Close FLOW: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W15 | T-FLOW-01, T-FLOW-02, T-FLOW-03, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-07, T-FLOW-08, T-FLOW-09, T-FLOW-10, T-FLOW-11, T-FLOW-12, T-FLOW-13 | D-02, D-03, D-09, D-10 | — | — |
 
 ### [REF — Declaration reference graph](epics/REF/README.md)
 
@@ -228,7 +230,7 @@ T-FLOW-04 → T-OUT-01 → T-BLT-10 → T-FLOW-05 → T-VAL-05 → T-CHK-06 → 
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-BLT-01](epics/BLT/tasks/T-BLT-01-builtin-catalogue.md) | The ES built-in catalogue in @ts-lean/tsir/builtins, proven equal to today's tables by a parity test | `done` | claude-impl-blt01 | L |  | W1 | T-SRC-01 | D-03, D-10 | C03.1, C03.2, C03.3 | — |
-| [T-BLT-02](epics/BLT/tasks/T-BLT-02-ownership-facts-from-catalogue.md) | Ownership facts from the catalogue: mutating-members.ts and the local fact tables are deleted | `todo` | — | L |  | W7 | T-BLT-01, T-BLT-04, T-FLOW-10, T-SRC-03 | D-03, D-09, D-10 | C03.1, C03.4 | — |
+| [T-BLT-02](epics/BLT/tasks/T-BLT-02-ownership-facts-from-catalogue.md) | Ownership facts from the catalogue: mutating-members.ts and the local fact tables are deleted | `todo` | — | L |  | W8 | T-BLT-01, T-BLT-04, T-FLOW-10, T-SRC-03 | D-03, D-09, D-10 | C03.1, C03.4 | — |
 | [T-BLT-03](epics/BLT/tasks/T-BLT-03-lowering-from-catalogue.md) | Lowering from the catalogue: forms selected once, constructors and constants are rows, the registry derives from the catalogue | `todo` | — | L |  | W9 | T-BLT-02, T-FLOW-08, T-BUG-06, T-P2-56 | D-03, D-10, D-11 | C03.1, C03.6, C03.8 | — |
 | [T-BLT-04](epics/BLT/tasks/T-BLT-04-lib-classification-test.md) | Exhaustive lib classification: every member of every catalogued owner is classified against the pinned .d.ts | `done` | claude-impl-blt04 | M |  | W3 | T-BLT-01, T-FLOW-01 | D-03, D-10 | C03.1 | — |
 | [T-BLT-05](epics/BLT/tasks/T-BLT-05-reflective-and-realm-facts.md) | Reflective reads and realm refusals come from catalogue facts; the text-keyed tables are deleted | `todo` | — | M |  | W10 | T-BLT-03, T-BUG-05 | D-03, D-10, D-11 | C03.9, C03.10, C03.2 | — |
@@ -255,7 +257,7 @@ T-FLOW-04 → T-OUT-01 → T-BLT-10 → T-FLOW-05 → T-VAL-05 → T-CHK-06 → 
 
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [T-NAME-01](epics/NAME/tasks/T-NAME-01-lean-names.md) | LeanNames: one owner of every Lean spelling, no global root, and the id grammar in @ts-lean/tsir | `claimed` | claude-impl-name01 | L |  | W6 | T-REF-01, T-PIPE-02, T-P2-55, T-VAL-04 | D-05, D-10 | C05.1, C05.2, C05.3, C05.4, C05.5 | — |
+| [T-NAME-01](epics/NAME/tasks/T-NAME-01-lean-names.md) ★ | LeanNames: one owner of every Lean spelling, no global root, and the id grammar in @ts-lean/tsir | `claimed` | claude-impl-name01 | L |  | W6 | T-REF-01, T-PIPE-02, T-P2-55, T-VAL-04 | D-05, D-10 | C05.1, C05.2, C05.3, C05.4, C05.5 | — |
 | [T-NAME-EXIT](epics/NAME/tasks/T-NAME-EXIT-name-exit.md) | Close NAME: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W7 | T-NAME-01 | D-05, D-10 | — | — |
 
 ### [RUN — One real-TS runner; replay on TS and the Lean oracle](epics/RUN/README.md)
@@ -339,9 +341,9 @@ _None._
 
 | Artifact | Generator | Gate | Open tasks listing it |
 |---|---|---|---|
-| `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 | T-FLOW-04, T-FLOW-11, T-BLT-03, T-BLT-05, T-BLT-06, T-CHK-06, T-SRC-04 |
+| `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 | T-FLOW-11, T-BLT-03, T-BLT-05, T-BLT-06, T-CHK-06, T-SRC-04 |
 | `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-FLOW-05, T-FLOW-06, T-BLT-08, T-VAL-05, T-CHK-06, T-SRC-04 |
 | `lean/TsLeanCorpus.lean` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | — |
-| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-11, T-BLT-03, T-BLT-05, T-BLT-06, T-BLT-08, T-VAL-05, T-CLAIM-02, T-CHK-06, T-SRC-04 |
+| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-FLOW-05, T-FLOW-06, T-FLOW-11, T-BLT-03, T-BLT-05, T-BLT-06, T-BLT-08, T-VAL-05, T-CLAIM-02, T-CHK-06, T-SRC-04 |
 | `.plan/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 | T-TRK-01 |
 | `.tasks/TRACKER.md` | `node .tasks/tracker.mjs --write` | node .tasks/tracker.mjs | T-TRK-01 |
