@@ -3,9 +3,9 @@ id: T-BLT-10
 title: "Lower `.length` under an optional chain through the built-in length rows"
 phase: BLT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-BLT-10
+claimed_at: 2026-10-04T20:04Z
 size: S
 priority: normal
 depends_on: [T-FLOW-04, T-OUT-01]
