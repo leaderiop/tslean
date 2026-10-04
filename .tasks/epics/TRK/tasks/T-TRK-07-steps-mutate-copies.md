@@ -3,7 +3,7 @@ id: T-TRK-07
 title: "BDD steps mutate a COPY of a repo fixture under a temp dir, never the fixture in place; extend the test-tree purity pin to features/** and fixtures/"
 phase: TRK
 lane: process
-status: in-progress
+status: review
 owner: claude-impl7
 claimed_at: 2026-10-04T23:10Z
 size: S
@@ -146,3 +146,14 @@ No step definition (or anything a `features/**` test spawns) writes, even transi
 - Other static-rule misses (acceptable, record only): aliased imports (`writeFileSync as w`), `writeSync/openSync/truncateSync`, `spawnSync("cp"/"sed -i")`, paths built from non-literal parts; closed only by the dynamic half for the S04/S05 seam, so F1 matters.
 - Open items answered: `src/cli.ts check` `el-check-XXXX` in cwd: no test, script or step lists the repo root (rg for root readdir: none), and only `src/cli.ts` mentions it besides its own diagnostics regex; concurrent runs get distinct random names, so no interference found (low). `scripts/mutation-demo.mjs` rewrites `fixtures/apps/permission-key.ts` in place; that file IS read by `tests/differential/permission-key.differential.test.ts`, `spec/scripts/check-source-maps.mjs` and `scripts/run-check.mjs` (permission-key step), so a manual `pilot-evidence-pack.mjs` run beside those can race (same class; keep as filed, low, manual only).
 - Next: implementer fixes F1 and re-hands; reviewer repeats steps 1-4 on the delta, then rebases and runs the full gate once.
+
+### 2026-10-05T02:20Z · claude-impl7 · in-progress → review (F1 fix)
+- Did:
+  - `tests/test-tree-purity.test.ts` only. (1) Static tripwire: `repositoryRelativeConstants(source)` split out; `repositoryRelativeWrites(source, importedConstants)` also resolves repo-relative constants collected across all `features/**/*.ts` (`featuresConstants()`), so `writeFileSync(PAYMENT_FIXTURE, ...)` in PaymentSteps.ts is flagged again though the constant lives in PaymentFixture.ts. Detector self-test for the cross-file shape (no hit without the shared set, hit with it, template-literal form). (2) New describe "PaymentSteps.ts reaches the payment fixture only through the PaymentFixture seam (static)": imports `withMutatedFixture` from `./PaymentFixture.ts` and defines none; calls it between the S04 and S05 markers and after the S05 marker; no write-class call of its own. (3) Header comment of the detector records the accepted gaps (aliased imports, writeSync/openSync/truncateSync, a child process running cp / sed -i, non-literal paths) and that the `node_modules` symlink is only load-bearing when TMPDIR is outside the worktree. Scenario behaviour untouched (no step or fixture file changed).
+- Acceptance:
+  - `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs` 0; `node .tasks/tracker.mjs` 1 (only "TRACKER.md is stale", fixed by `--write` on main).
+  - `vitest run tests/test-tree-purity.test.ts tests/vitest-projects.test.ts features/idempotent_payment.steps.test.ts features/ts_lean_extract.steps.test.ts` -> exit 0, 4 files, 32 passed; `git status --short fixtures features` empty. (First run failed rule (d) of vitest-projects because my new comment contained the word of a child-process API; reworded.)
+  - Rebased onto current main. Full `pnpm check` not run (reviewer's single run).
+- Probes (each reverted; `vitest run tests/test-tree-purity.test.ts`, exit 1 = killed): F1 mutant (local in-place `withMutatedFixture`, seam import dropped, `PAYMENT_FIXTURE` import kept) KILLED, 3 failures (cross-file static tripwire, "imports ... defines none of its own", "no write-class call of its own"). Local `PAYMENT_FIXTURE` const + in-place write KILLED (2). `withMutatedFixture` without `rmSync` KILLED (2 dynamic). M2 `writeFileSync("fixtures/...")` in TransferSteps.ts KILLED (1). M3a drop `features` from roots KILLED (1). M3b drop `fixtures` from BDD_TREES KILLED (3). M3c drop `features` from BDD_TREES KILLED (2). Symlink dropped: killed under `env -u TMPDIR vitest run features/idempotent_payment.steps.test.ts` (`Cannot find package 'effect'`, 1 failed); survives with TMPDIR inside the worktree (documented). Survivors: none beyond that documented one.
+- Tree: see HEAD of branch. Flakes: none.
+- Next: reviewer: rerun the targeted set, rebase, one full `pnpm check`, then merge (`node .tasks/tracker.mjs --write` on main).

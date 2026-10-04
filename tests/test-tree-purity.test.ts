@@ -159,7 +159,7 @@ function repositoryRelativeConstants(source: string): readonly string[] {
  * exactly where the pre-fix in-place write was).
  *
  * Known gaps (accepted; the dynamic half covers the S04/S05 seam): aliased imports (`writeFileSync as w`),
- * writeSync/openSync/truncateSync, spawnSync("cp") / `sed -i`, paths built from non-literal parts. The
+ * writeSync/openSync/truncateSync, a child process running `cp` or `sed -i`, paths built from non-literal parts. The
  * `node_modules` symlink in withMutatedFixture is only load-bearing when TMPDIR is outside the worktree: with
  * TMPDIR=<worktree>/.tmp node resolves `effect` by walking up, so dropping the symlink survives there (and is
  * killed by `env -u TMPDIR vitest run features/idempotent_payment.steps.test.ts`).
