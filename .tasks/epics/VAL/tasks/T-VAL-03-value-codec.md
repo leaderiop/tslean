@@ -3,7 +3,7 @@ id: T-VAL-03
 title: "ValueCodec: one owner of encodability, with exact encode, decode and inhabits through the declaration lens"
 phase: VAL
 lane: drt
-status: in-progress
+status: review
 owner: claude-impl-val03
 claimed_at: 2026-10-04T06:32Z
 size: M
@@ -258,3 +258,11 @@ export function valueCodec(types: TypeTable): ValueCodec
   5. [ ] `numberMatches` at a fractional literal admits `int`: mutation `return v.k === "frac" || v.k === "int"` survives. Add `inhabits(int 0 | int 1 | negZero | nan, lit 0.5) !== null` rows (only the positive :418 row exists).
   6. [ ] After the fixes, re-run the mutation set above (each of 1-5 must fail a test) and the full acceptance commands; re-submit as review.
 - Mutations that were killed (good): absent optional -> undef, decode adds undef for absent optional, alias not followed, duplicate-key detection off, negZero key identity, duplicate record field, undeclared field, missing required field, strIn key membership, encode tuple length.
+
+### 2026-10-04T09:45Z · claude-impl-val03 · in-progress → review
+- Did: all six review findings. (1) New `ValueCodec.outside(v, ty): string | null`: returns `"outside: nonIntegral"` exactly when decoding `v` at `ty` reaches `checkDistinct`'s `.outside` (two `frac` keys in one map/set, found in Lean's loop order, under wrappers, records, unions and envelopes) before any malformed encoding; otherwise `null`. `inhabits` is unchanged for that case (`null`, drt row :403). `checkKeys` now mirrors Lean's loop (admission of key i, then each later key: two fracs, else SameValueZero). T-VAL-05's conformance test should assert `codec.outside(v, ty) !== null` for Lean's `outside` and `inhabits(v, ty) === null` for the rest of the agreement. (2) P3 now compares Map/Set order-sensitively (`ordered()` entry arrays) and a codec test pins 3-entry Map/Set order for encode and decode. (3) P3's unions have at least 2 variants; a codec test encodes/decodes/inhabits the non-first variant with a different record shape. (4) Tuple length rows (short, long, non-array, empty tuple). (5) Rows showing int, negZero, nan, ±Inf, a string and a bool are rejected at `lit 0.5`, and a fraction at `lit 1`. Also added a Map-subclass duplicate-key encodeAt case (the existing mutation set only reached the Set duplicate).
+- Acceptance: `pnpm vitest run packages/tsir` → 13 files / 309 passed (codec + property 123; P3 1000 runs). `rg 'from "@ts-lean/(drt|translate|smt|front)' packages/tsir/src` → no match. `pnpm check` (worktree, log val03-check3.log) → only the known evaluate-decision differential (3 tests); 190 files / 4898 tests pass. Every `scripts/check-steps/*` module run individually → 24/24 status 0.
+- Mutations (each applied alone to `value.ts`, both test files run, each must fail): killed: map encode order reversed, map decode order reversed, set encode order reversed, set decode order reversed, encode picks `variants[0]`, inhabits picks `variants[0]`, inhabits tuple length check removed, `numberMatches` admits int at a fractional literal, outside detection disabled, `outside` returns on any mismatch, absent optional encoded as undef, map duplicate detection off, set duplicate detection off, negZero key identity changed, duplicate record field check off, undeclared field check off, missing required field check off, strIn key membership off, encode tuple length check off, alias not followed. 20/20 killed (the Map duplicate mutation survived until the DupMap case was added).
+- Deviations: none beyond the first handoff's accepted ones; deviation (2) there is now resolved by the `outside` channel.
+- Open: none. T-VAL-04 (drt) can classify two-fraction samples with `outside`; T-VAL-05 consumes `outside` in its conformance test.
+- Next: reviewer re-runs the acceptance commands.
