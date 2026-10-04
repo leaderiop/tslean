@@ -1043,6 +1043,17 @@ describe("R-Exact at every flow site: the per-field sweep (T-FLOW-04, D-02 Decis
     expect(run(cast(SRC, SRC))).toEqual([])
   })
 
+  it("a module constant's initializer is a flow site too (declared)", () => {
+    const base = program("stmt.expr.expr", (s) => s, probe(SRC), SRC)
+    const [module] = base.modules
+    const constants = [
+      { id: "v:input.ts#SOURCE", name: "SOURCE", exported: true, type: SRC, value: { k: "lit", value: 0, type: SRC, span: meta.span }, span: meta.span },
+      { id: "v:input.ts#HOSTED", name: "HOSTED", exported: true, type: DST, value: { k: "var", ref: "v:input.ts#SOURCE", type: SRC, span: meta.span }, span: meta.span },
+    ]
+    const result = analyzeExactness({ ...base, modules: [{ ...module!, constants }] } as never)
+    expect(result.violations.filter((v) => v.decl === "v:input.ts#HOSTED").map((v) => v.message)).toEqual([expect.stringContaining("widening of v:input.ts#SOURCE to Dst reads `note`")])
+  })
+
   it("the same message from two sites is reported once", () => {
     const twice = [exprStmt({ k: "cond", test: lit(1), then: probe(SRC), else: probe(SRC), type: DST, span: meta.span } as never)]
     const messages = analyzeExactness(program("stmt.expr.expr", (s) => s, probe(SRC), SRC, twice)).violations.map((v) => v.message)
@@ -1064,6 +1075,7 @@ describe("missingOnWidening: every conversion that fills a field with `none` (T-
         rec("HoldSrc", [["inner", refTo("Src")]]),
         rec("HoldDst", [["inner", refTo("Dst")]]),
         { k: "alias", id: "AliasDst", name: "AliasDst", target: refTo("Dst") },
+        { k: "alias", id: "AliasSrc", name: "AliasSrc", target: refTo("Src") },
         { k: "alias", id: "AliasOfAlias", name: "AliasOfAlias", target: refTo("AliasDst") },
         // A union and its variant records (variant records do not hold the tag); a SEPARATELY declared record per tag.
         rec("VarA", [["note", STR, true]]),
@@ -1106,6 +1118,7 @@ describe("missingOnWidening: every conversion that fills a field with `none` (T-
     expect(miss(SRC, refTo("AliasDst"))).toEqual({ path: "note", nested: false })
     expect(miss(SRC, refTo("AliasOfAlias"))).toEqual({ path: "note", nested: false })
     expect(miss(refTo("AliasDst"), DST)).toBeUndefined()
+    expect(miss(refTo("AliasSrc"), DST)).toEqual({ path: "note", nested: false })
   })
 
   it("functions: parameters are contravariant, the result covariant", () => {
