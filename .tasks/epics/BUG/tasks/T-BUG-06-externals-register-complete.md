@@ -3,7 +3,7 @@ id: T-BUG-06
 title: "The externals register lists every opaque call the lowering emits"
 phase: BUG
 lane: front
-status: claimed
+status: review
 owner: claude-impl-bug06
 claimed_at: 2026-10-04T01:22Z
 size: S
@@ -120,3 +120,12 @@ function collectExternals(ctx: LowerContext, node: Node, lowered: unknown): Tsir
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-04T04:00Z · claude-impl-bug06 · claimed → review
+- Did: `collectExternals(ctx, node, lowered)` in `packages/front/src/lower/module.ts` now records an external iff its `x:` id is among the `extCall` ids of the declaration's lowered TSIR (`collectExternalIds`); the `registry.lookup(origin) === undefined` test is deleted; an emitted id with no call node in the syntax walk throws an internal error naming it. Both call sites updated (function: `[params, statements, result]`; module constant: `lowered`); generic instances and class methods reach it through `lowerFunction`, so they pass their instance body. New `packages/front/test/externals-register.test.ts` + fixture `packages/front/test/fixtures/externals-register/`. Spec 005 §2 sentence, rev 1.12 and Change History row; `spec/README.md` rev 1.185 CCR-EL-185 row. The `ccr: CCR-EL-185` reserved at claim (184 was held by another task).
+- Red run (module.ts change stashed): `pnpm vitest run packages/front/test/externals-register.test.ts` → 1 failed, 1 passed. Case 1 fails (slice/thisArg-map missing). Case 2 (corpus guard) PASSES on main: no committed golden module calls a registered opaque shape, so the equality already held there. The corpus guard is kept as the invariant guard. Deviation from the task text's expectation.
+- Acceptance: externals-register.test.ts → 2 passed; `rg -n 'registry\.lookup\(origin\) === undefined' packages/front/src/lower/module.ts` → no match (rg exit 1); `gen-tsir-goldens.mjs` rerun → `git diff fixtures` empty (48 goldens byte-identical, so no `externals` entries added or listed), `--check` → exit 0; `node scripts/check-assumptions.mjs` → exit 0; `gen-corpus-lean.mjs --check` → exit 0 (129 files byte-identical); spec check-registries/check-links/check-ccr → exit 0; `pnpm ts-lean verify --gate ... --digest ...` → exit 0, verdict pass, 586 PROVEN, digest file unchanged (claims diff vs main empty); `pnpm vitest run packages/cli/test/verify.test.ts` → 16 passed; `pnpm vitest run packages/front` → 3321 passed; `pnpm check` → exit 1 ONLY on baseline `tests/differential/evaluate-decision.differential.test.ts` (3 tests, `fiber.succeedWith is not a function`, ../qadi resolves effect@4.0.0 vs repo rc.117, same on main, environment, untouched): 180 files passed, 4587 tests passed, 3 failed (those). `node .tasks/tracker.mjs` on the branch reports stale TRACKER only because TRACKER is edited on main; reviewer regenerates at merge.
+- Evidence: this branch `tsl/T-BUG-06-externals-register`.
+- Deviations: corpus golden unchanged and corpus-guard case not red (above). No change to touches beyond adding the new fixture dir under packages/front/test/fixtures/externals-register/.
+- Open: none.
+- Next: reviewer re-runs generators in order after rebasing and regenerates TRACKER on main.

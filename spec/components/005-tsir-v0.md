@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.11 |
+> | Revision | 1.12 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.12 (2026-10-04): CCR-EL-185 — T-BUG-06 (C03.12) states the externals invariant in §2: `externals` lists exactly the external ids the module's kept declarations call (`extCall`), each with its origin and checker-resolved signature. The front-end derives the register from the `extCall`s the lowering emitted, not from "origin not registered"; before this, a call to a registered origin whose call shape the facade does not model (`s.slice(1)`, `xs.map(f, thisArg)`) lowered to an opaque `extCall` that the register omitted, so a report could leave out a real ASSUMED trust point. No key, node or kind changes, so the `tsir/0.2` spelling is kept (§8); a consumer that read the register as the set of unregistered callees now also sees the registered-but-unmodelled ones. |
 > | Change History | 1.11 (2026-09-30): CCR-EL-176 — T-P2-56 adds §2.1, module initialization: a constant is the value of its initializer only if no code the TSIR does not carry can write it. Unmodelled code (a top-level statement that is not a declaration, a namespace body, `export default <expr>`, a top-level `using`, a decorator, a refused initializer, a refused function or class) whose reach writes taints the state it reaches (`TSL-E244`, readers `TSL-E217`, compile-time key reads included); an ambient value has no value (`TSL-E243`). Found by the T-P2-50 review: `W.A = 5` through an alias left `aliasTopVal` extracted (Lean 1, Node 5). The T-P2-56 review narrowed "an object the code allocates" (an element of a container built from module state, `new Proxy`/`new Object`, a constructor that returns an object, `this` under such a base were trusted), counted a mutating member reached through a computed key, made every route to code built at run time reach everything (`Reflect.construct(Function, …)`, `globalThis.eval`, a function's `constructor`, a computed key of the global object), and scans every function of a module the census does not lower. |
 > | Change History | 1.10 (2026-09-30): CCR-EL-163 — T-P0-58 gives every binding of a declaration its own `LocalId` (§5.1) and moves the spelling to `tsir/0.2` (§8.1, §8.2): `l:<name>` for the first binding of a name, `l:<name>#2`, `l:<name>#3`… for later ones, in lowering order. Ids were one per NAME, and the lowering splices a bare block `{ … }` into the enclosing statement list, so a block's `const x` shadowing an outer `x` outlived the block: `const x = 5; { const x = a * 2; … } return x` returned the inner value (`bareConst(3)` was 6 in the emitted Lean, 5 in Node, silently; the `let` variant failed to elaborate). A `tsir/0.2` producer binds no id twice in a declaration (the front-end checks it on every extraction). The key set and node kinds are unchanged, but the spelling of a later binding's id is new, and a consumer that derived a name from the text after the last `#` (the translator did) would misread it, so it is a new spelling, not a format-neutral rule; `tsir/0.1` and `tsir/0` documents read losslessly under it: a repeated id there keeps its shadowing meaning.
 > | Change History | 1.9 (2026-09-30): CCR-EL-162 — T-P3-11 (EL-COMP-007 revision 1.5): §8.1 records that the sixth `realm` assumption `a:realm.6`, the per-declaration reliances on it (`a:realm.6.<name>.<n>`, kind `realm`) and the declared exact boundaries (`a:exact.<fn>.<param>`, kind `cast`) are facts in the existing `assumptions` field with existing kinds: no key, node or kind is added, so the spelling stays `tsir/0.1` (§8.2). |
@@ -80,7 +81,9 @@ A module contains `path`, `types`, `functions`, `constants`, `externals`, and
 checker-resolved parameters and result/throw types, an effect summary,
 ownership facts or `null`, structured statements, a span, and optional
 requires/ensures expressions. A constant has a value expression. An external
-has a stable origin and signature. Every data field and collection is readonly.
+has a stable origin and signature. `externals` lists exactly the external ids
+the module's kept declarations call (`extCall`), each with its origin and
+checker-resolved signature. Every data field and collection is readonly.
 
 ### 2.1 Module initialization (T-P2-56)
 

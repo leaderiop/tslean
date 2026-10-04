@@ -993,7 +993,7 @@ function lowerFunctionLikeBound(
     const use = effectComputationUse([statements, params, result])
     if (use !== undefined) return refuseExpr(ctx, "TSL-E400", node, `${name} ${use}`)
   }
-  const externals = collectExternals(ctx, node)
+  const externals = collectExternals(ctx, node, [params, statements, result])
   const effects = effectSummary(statements, paramIds)
   return {
     function: {
@@ -1179,7 +1179,7 @@ function lowerModuleConst(
       value: lowered,
       span: span(ctx, statement),
     })
-    externals.push(...collectExternals(ctx, initializer))
+    externals.push(...collectExternals(ctx, initializer, lowered))
     outcomes.push({ decl: id, status: "extracted", codes: [] })
   }
   return outcomes
@@ -1375,11 +1375,18 @@ function placeRoot(place: Place): LocalId | undefined {
 
 // --- externals --------------------------------------------------------------
 
-/** Externals are the opaque package/lib callees the lowered IR references.
- * Signatures resolve through the checker at the original call nodes. */
-function collectExternals(ctx: LowerContext, node: Node): TsirExternal[] {
+/** Externals are the opaque callees the lowering EMITTED: the `extCall` ids of
+ * the declaration's lowered TSIR (`lowered`), never "origin not registered"
+ * (T-BUG-06, D-03/D-10 C03.12). A registered origin whose call shape the
+ * facade does not model still lowers to an `extCall`, so it is listed.
+ * Signatures resolve through the checker at the original call nodes. An
+ * emitted id with no call node in the syntax walk fails loudly: the register
+ * must never silently omit a trust point. */
+function collectExternals(ctx: LowerContext, node: Node, lowered: unknown): TsirExternal[] {
   const externals: TsirExternal[] = []
   const seen = new Set<string>()
+  const emitted = new Set<string>()
+  collectExternalIds(lowered, emitted)
   const walk = (current: Node): void => {
     if (current.kind === SyntaxKind.CallExpression || current.kind === SyntaxKind.NewExpression) {
       // The ORIGIN lives on the callee (lowerCall resolves it there); the
@@ -1390,10 +1397,10 @@ function collectExternals(ctx: LowerContext, node: Node): TsirExternal[] {
         return
       }
       const origin = resolveOrigin(ctx.checker, ctx.program, calleeNode)
-      if (origin !== undefined && (origin.k === "package" || origin.k === "lib") && ctx.registry.lookup(origin) === undefined) {
+      if (origin !== undefined && (origin.k === "package" || origin.k === "lib")) {
         const name = origin.k === "package" ? `${origin.pkg}/${origin.module}#${origin.export}` : origin.name
         const id: ExternalId = `x:${name}` as ExternalId
-        if (!seen.has(id)) {
+        if (emitted.has(id) && !seen.has(id)) {
           seen.add(id)
           const signature = ctx.checker.getResolvedSignature(current)
           const params: TsirType[] = []
@@ -1424,6 +1431,9 @@ function collectExternals(ctx: LowerContext, node: Node): TsirExternal[] {
     for (const child of childNodes(current)) walk(child)
   }
   walk(node)
+  for (const id of emitted) {
+    if (!seen.has(id)) throw new Error(`internal error: the lowering emitted an extCall to ${id} but no call node for it was found, so it cannot be registered as an external`)
+  }
   return externals
 }
 
