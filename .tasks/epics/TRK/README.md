@@ -12,6 +12,7 @@
 | T2 | `.plan` phase exits would accept ADR-EL-012/014/015 while the code violates them | T-TRK-01 |
 | T3 | `pnpm check` cannot run to the end: 3 known environment failures abort it before check-steps 49–82 | T-TRK-02 |
 | T4 | `pnpm check` is slow (vitest serial, duplicated gates, fixed waits) and has no load cap or temp cleanup | T-TRK-02 (infrastructure: parallel vitest, pooled steps, load cap, temp cleanup), T-TRK-03 (test-side: duplicate corpus gate, fixed oracle waits, sequential kill-timeouts) |
+| T5 | Full `pnpm check` is flaky: `specs.test.ts` writes scratch files inside the tree that `front-hygiene.test.ts` walks | T-TRK-04 |
 
 T-TRK-EXIT closes no finding itself. It proves all of them closed (V5: its dependency closure contains every finding-closing task).
 
@@ -30,8 +31,10 @@ flowchart LR
   T01 --> TX[T-TRK-EXIT]
   T02[T-TRK-02<br/>runnable, parallel pnpm check] --> T03[T-TRK-03<br/>test-side waste of pnpm check]
   P06[T-PIPE-06] --> T03
+  T04[T-TRK-04<br/>test-tree purity: no test writes into a walked tree]
   T02 --> TX
   T03 --> TX
+  T04 --> TX
   BUGX[T-BUG-EXIT] & FX & REFX[T-REF-EXIT] & BLTX[T-BLT-EXIT] & VX & NX[T-NAME-EXIT] & RX & PX[T-PIPE-EXIT] & CX & CHKX[T-CHK-EXIT] & OX[T-OUT-EXIT] & SX[T-SRC-EXIT] --> TX
 ```
 
@@ -43,7 +46,8 @@ flowchart LR
 - **Before T-TRK-01 merges,** tracking runs through `node .tasks/tracker.mjs` (outside `pnpm check`). **After it merges,** tracking is `node scripts/check-plan.mjs [--write] [--check-trackers]`, gated by check step 10.
 - **T-TRK-02** (runnable, parallel `pnpm check`: vitest projects, strict known-failures ratchet, pooled steps, load cap) has **no dependency** and can be claimed now. It was split from the original single task (PROTOCOL §6.5) because the tracker's V8 rule would otherwise have ordered all of it after T-PIPE-06, at the end of the programme, although its biggest lever (vitest 952 s to about 250 s) needs none of the files other tasks own. Its touches (`vitest.config.ts`, `scripts/run-check.mjs`, `scripts/check-determinism.mjs`, the step modules 51/52, `scripts/check-steps/README.md`, new `scripts/lib` and `tests` files) overlap no other open `.tasks` task and no file of T-TRK-01 (`check-plan.mjs`, `.plan/PROTOCOL.md`, `.tasks/README.md`). Nothing but T-TRK-03 and T-TRK-EXIT waits for it.
 - **T-TRK-03** (the test-side waste: `verify.test.ts`, `oracle.test.ts`, `gen-loop-examples.mjs`, `axiom-audit.test.ts`) depends on T-PIPE-06, whose closure holds every open task that touches those files (V8), and on T-TRK-02. It lands at the tail; T4 is closed when both TRK-02 and TRK-03 are done.
-- **T-TRK-EXIT is the last task of the programme.** It depends on T-TRK-01, T-TRK-02, T-TRK-03 and on all twelve epic exits.
+- **T-TRK-04** (test-tree purity, finding T5: move the `specs.test.ts` scratch files out of the walked tree and pin that no test writes into `packages/**`, `scripts/**` or `tests/**`) was filed 2026-10-04 under PROTOCOL §6.5 from the T-TRK-02 round-3 review. It has no dependency: it touches `packages/front/test/specs.test.ts` and one new `tests/` file, which no other open `.tasks` task lists.
+- **T-TRK-EXIT is the last task of the programme.** It depends on T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04 and on all twelve epic exits.
 
 ## Expected CCRs
 
