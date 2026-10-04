@@ -3,7 +3,7 @@ id: T-BLT-10
 title: "Lower `.length` under an optional chain through the built-in length rows"
 phase: BLT
 lane: translate
-status: in-progress
+status: review
 owner: impl-T-BLT-10
 claimed_at: 2026-10-04T20:04Z
 size: S
@@ -167,7 +167,7 @@ No interface change. `emitExpr`'s `field` case keeps its signature; only the emi
 - Acceptance:
   - `pnpm exec vitest run packages/translate/test/optional-length.test.ts` exit 0, 3 passed (now 21 + 20 rows = 41 guards in one Lean run)
   - Mutations (12 patterns, `.tmp/mut.py`, each re-run of the test file): M1 array length row removed, M2 string length row removed, M3 option-receiver condition dropped, M4 chain length special case dropped, M5 emitIndex chained off, M6 libCall refusal removed, M7 extCall refusal removed, M8 EAGER index (index bindings hoisted before the `match`), M9 `none` branch fails, M10 libCall refusal code changed (this pattern did not match the source last time; fixed to the actual refusal text), M11 bind/map forced to `map`, M12 string index function forced to the array one: 12/12 KILLED, 0 survivors (including the three previous survivors M8, M11, M12). `expr.ts` restored byte-identical after the run.
-  - cheap gates after rebase onto main: see the commands in the final report line below.
+  - after rebase onto main: `pnpm typecheck:packages` exit 0; `check-front-hygiene` exit 0; `node .tasks/tracker.mjs` exit 1 only for the stale TRACKER.md (allowed, regenerated on main) plus the pre-existing T-PIPE-04/T-P2-58 warning; `check-plan` exit 0 (280 tasks); `gen-corpus-lean --check` exit 0 (129 byte-identical); `gen-tsir-goldens --check` exit 0 (48); `pnpm vitest run packages/translate tests/vitest-projects.test.ts` exit 0.
 - Pre-existing, untouched (separate filer): negative index through `TsLean.Array.atIndex` (`xs[-1]` = last element, JS `undefined`), `a[xs[0]!]` leaving an `Option` index, `(W | undefined)[]` with `xs[i]?.a`.
 - Tree: not computed. Baseline-only: not run (full `pnpm check` is the reviewer's final run).
 - Regenerated artifacts: unchanged. Flakes: none.
