@@ -3,7 +3,7 @@ id: T-FLOW-02
 title: "FIELD_ROLES: every field of every TSIR node kind is data, operand or a flow rule, checked by the compiler"
 phase: FLOW
 lane: front
-status: review
+status: done
 owner: claude-impl-flow02
 claimed_at: 2026-10-04T03:46Z
 size: M
@@ -236,3 +236,12 @@ A field that holds a nested container (`object.fields`, `spreadMerge.sources`, `
 - Deviations: (1) FieldRole has an optional `also?: FlowRule`: `assumeCast.arg` is `{ flow: "self", also: "castTo" }`, because all nine rules must appear in the table and a one-rule role cannot name the second check-only site. (2) Container fields (`object.fields`, `spreadUpdate.fields`, `array.items`, `spreadMerge.sources`, `source.props.fields`) are `operand` with a reason, following the Pitfall (only element records carry flows) over the task table's flow column; sites are `exprField.value` (slot) and `item.*.value` (element). (3) `loop.init`/`loop.update` are statement blocks in the schema, covered via blockHosts. (4) exprPositions keeps the legacy position names (`cond`, `cond.then`, `spreadMerge.props`, ...) via LEGACY_NAMES because widening-flows.test.ts selects by name and must stay unchanged; the spreadMerge.props probe field is named `n` for the same reason. Also the Member<U,K> helper makes `break`/`continue` genuinely total. No spec/ change, no CCR.
 - Open: none; no ownership sweep failed on the new positions, so no gaps surfaced. The `logic.l` and-decline stays an `it.todo` for T-FLOW-03.
 - Next: T-FLOW-03 enumerates sites from FIELD_ROLES; T-BLT-06 must classify `libCall.form` as data (the compiler forces it). Reviewer: re-run the regenerators after rebase (nothing expected to change).
+
+### 2026-10-04T08:50Z · claude-reviewer-flow02 · review → done
+- Verdict: approved.
+- Walker equivalence: the 141-entry traversal snapshot (re-pinned in 53058aca under the switch-based walker) was re-verified by running the final walk.test.ts snapshot against 53058aca's switch-based walk.ts: passes; the old STMT/EXPR/PLACE/SOURCE/ITEM/SWITCH_CASE/EXPR_FIELD tables' child sets equal the new non-data sets exactly.
+- Deviation 1 (`FieldRole.also`): accepted, needed for the nine rules to appear and for assumeCast.arg's two sites. Deviation 2 (containers as `operand`, sites on exprField.value / item.*.value): accepted, it follows the Pitfall and the task table's "a container of ExprField"; no flow position is lost (object / spreadUpdate / spreadMerge-props fields via exprField.value `slot`, array items via `element`, lambda body `result`). T-FLOW-03 must enumerate through the element tables, not the container fields.
+- Compile-time totality reproduced: deleting `assumeCast.to` -> flows.ts(100,5) TS2741; adding `dummy` to `cond` -> flows.ts(93,5) TS2741; both reverted, tsc clean.
+- `shapeOf` -> `containerOf`: fine. Note: container dispatch in walk.ts (`containerOf`) is by field name, so a future container-typed field of an existing kind would be treated as `exprs` unless flows-roles/walk tests catch it; T-FLOW-03/T-BLT-06 authors should mind that.
+- `it.todo` for logic.l and-decline: task Instruction 7(e) prescribes it. widening-flows.test.ts diff vs main: empty.
+- Commands: tsir flows-roles+walk 151 passed 1 todo; `rg` old tables no match; front + widening-flows 3453 passed; gen-tsir-goldens --check 48 identical; gen-corpus-lean --check 129 identical; pnpm check after rebase: only the baseline evaluate-decision.differential failure (5049 passed); check-steps 10-82 individually all exit 0.

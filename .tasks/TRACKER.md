@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 10 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 12 | 3 % |
+| [FLOW](epics/FLOW/README.md) | 10 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 12 | 11 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 10 | 27 % |
 | [VAL](epics/VAL/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 7 | 15 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 7 | 2 | 0 | 0 | 0 | 0 | 1 | 0 | 10 | 9 % |
 | [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 0 % |
 | [SRC](epics/SRC/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 5 | 25 % |
-| **all** | 56 | 7 | 0 | 0 | 0 | 0 | 19 | 0 | 82 | 19 % |
+| **all** | 56 | 6 | 0 | 0 | 0 | 0 | 20 | 0 | 82 | 20 % |
 
-Sizes: S = 31, M = 32, L = 19 · remaining effort ≈ 113.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 31, M = 32, L = 19 · remaining effort ≈ 112 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -30,6 +30,7 @@ Sizes: S = 31, M = 32, L = 19 · remaining effort ≈ 113.5 agent-days (S = ½, 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
+| [T-FLOW-03](epics/FLOW/tasks/T-FLOW-03-program-flows.md) | programFlows: the one enumeration of flow sites and their targets, specified in spec 005 |  | M | front | — |
 
 ## 3. External waits
 
@@ -66,7 +67,7 @@ _None._
 | B4 | The translator matches callees by bare name. A local lambda sharing a module declaration'… | T-BUG-04 (`done`) | closed |
 | C01.1 | Flow positions (where a value of type S meets a declared type T) are enumerated by five h… | T-FLOW-03 (`todo`), T-FLOW-04 (`todo`), T-FLOW-05 (`todo`), T-FLOW-09 (`todo`) | open |
 | C01.2 | `wideningFlows` and `lambdaResults` copy by hand the translator's `resultType`/`thrownTyp… | T-FLOW-03 (`todo`), T-FLOW-04 (`todo`) | open |
-| C01.3 | `tsir-walk.ts` makes traversal total, but classifies fields only as `child` or `data`. No… | T-FLOW-01 (`done`), T-FLOW-02 (`claimed`) | open |
+| C01.3 | `tsir-walk.ts` makes traversal total, but classifies fields only as `child` or `data`. No… | T-FLOW-01 (`done`), T-FLOW-02 (`done`) | closed |
 | C01.4 | Argument-to-parameter flows are checked in two places depending on the callee: same-progr… | T-FLOW-04 (`todo`), T-FLOW-06 (`todo`) | open |
 | C01.5 | The lists are tied together only by `translate/test/widening-flows.test.ts`. It is a cros… | T-FLOW-07 (`todo`) | open |
 | C01.6 | Record flows the translator neither converts nor refuses emit ill-typed Lean: callback ty… | T-FLOW-05 (`todo`), T-FLOW-06 (`todo`) | open |
@@ -152,7 +153,7 @@ _None._
 - **W0** — T-TRK-01, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-PIPE-01 ✓, T-SRC-01 ✓
 - **W1** — T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01 ✓, T-BLT-01 ✓, T-PIPE-02 ✓
 - **W2** — T-BUG-EXIT ✓, T-FLOW-01 ✓, T-REF-EXIT ✓, T-VAL-01 ✓, T-PIPE-03, T-CLAIM-01
-- **W3** — T-FLOW-02, T-BLT-04 ✓, T-VAL-02 ✓, T-CHK-01 ✓, T-SRC-02 ✓
+- **W3** — T-FLOW-02 ✓, T-BLT-04 ✓, T-VAL-02 ✓, T-CHK-01 ✓, T-SRC-02 ✓
 - **W4** — T-FLOW-03, T-VAL-03, T-CHK-02, T-CHK-09, T-SRC-03
 - **W5** — T-FLOW-04, T-VAL-04, T-CHK-03
 - **W6** — T-FLOW-09, T-FLOW-10, T-NAME-01, T-CHK-04
@@ -201,7 +202,7 @@ T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → T-VAL-05 → 
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-FLOW-01](epics/FLOW/tasks/T-FLOW-01-walker-into-tsir.md) | Move the total TSIR walker and the position tables into @ts-lean/tsir | `done` | claude-impl-flow01 | S |  | W2 | T-BUG-05, T-BUG-06, T-P2-56 | D-02, D-10 | C01.3 | — |
-| [T-FLOW-02](epics/FLOW/tasks/T-FLOW-02-field-roles.md) | FIELD_ROLES: every field of every TSIR node kind is data, operand or a flow rule, checked by the compiler | `claimed` | claude-impl-flow02 | M |  | W3 | T-FLOW-01 | D-02, D-10 | C01.3 | — |
+| [T-FLOW-02](epics/FLOW/tasks/T-FLOW-02-field-roles.md) | FIELD_ROLES: every field of every TSIR node kind is data, operand or a flow rule, checked by the compiler | `done` | claude-impl-flow02 | M |  | W3 | T-FLOW-01 | D-02, D-10 | C01.3 | — |
 | [T-FLOW-03](epics/FLOW/tasks/T-FLOW-03-program-flows.md) | programFlows: the one enumeration of flow sites and their targets, specified in spec 005 | `todo` | — | M |  | W4 | T-FLOW-02, T-SRC-01 | D-02, D-10 | C01.1, C01.2 | — |
 | [T-FLOW-04](epics/FLOW/tasks/T-FLOW-04-exactness-reads-sites.md) | Exactness checks every flow site; the four hand-kept lists are deleted | `todo` | — | L | soundness | W5 | T-FLOW-03, T-SRC-02 | D-02, D-10, D-11 | C01.1, C01.2, C01.4, C01.9 | — |
 | [T-FLOW-05](epics/FLOW/tasks/T-FLOW-05-translator-conversion-point.md) ★ | The translator converts or refuses at every flow site through one conversion point | `todo` | — | L | soundness | W8 | T-FLOW-03, T-FLOW-04, T-OUT-01, T-P2-55 | D-02, D-10, D-11 | C01.1, C01.6 | — |
