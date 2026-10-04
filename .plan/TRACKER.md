@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 81 |
-| `claimed` | 1 |
+| `claimed` | 0 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
-| `review` | 0 |
+| `review` | 1 |
 | `done` | 195 |
 | `dropped` | 3 |
 | **total** | **280** |
@@ -203,7 +203,7 @@ Sizes: S = 107, M = 135, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-31](phases/P2-translator/tasks/T-P2-31-local-builder-rebinding.md) | Accept local builders: emit `push`/`unshift`/`pop`/`shift`/`splice`, `Map#set/delete/clear`, `Set#add/delete/clear` on an owned, non-escaping local as a rebinding, narrowing TSL-E313, and re-port the groupByHead theorems | translate | M |  | T-P0-47, T-P3-02, T-P2-11k, T-P2-11m |  | `todo` | — |
 | [T-P2-32](phases/P2-translator/tasks/T-P2-32-while-loop-emission.md) | Emit TSIR `loop` statements (while / for(;;) / do-while): stmt.ts drops them silently today | translate | M | ★ | — |  | `done` | omp-translate-32 |
 | [T-P2-33](phases/P2-translator/tasks/T-P2-33-try-state-threading.md) | Carry assignments to enclosing locals through `try` (narrow TSL-E505): a throw path that keeps the post-state | translate | M |  | T-P2-32 |  | `todo` | — |
-| [T-P2-34](phases/P2-translator/tasks/T-P2-34-cross-module-refusals.md) | Close translator refusals across modules (TSL-E507 for a user in another module) and count them in the census | translate | S |  | T-P2-32 |  | `claimed` | claude-impl-ref01 |
+| [T-P2-34](phases/P2-translator/tasks/T-P2-34-cross-module-refusals.md) | Close translator refusals across modules (TSL-E507 for a user in another module) and count them in the census | translate | S |  | T-P2-32 |  | `review` | claude-impl-ref01 |
 | [T-P2-35](phases/P2-translator/tasks/T-P2-35-loop-run-reasoning.md) | Reasoning principles for `TsLean.Loop.run`: measure termination, value, and a port of the while-loop example to the emitted shape | lean | M |  | T-P2-32 |  | `done` | omp-lean-235 |
 | [T-P2-36](phases/P2-translator/tasks/T-P2-36-narrow-translator-refusals.md) | Narrow the T-P2-32 translator refusals: static type tests, string/map iteration, definitely-assigned `let` | translate | M |  | T-P2-32 |  | `todo` | — |
 | [T-P2-37](phases/P2-translator/tasks/T-P2-37-translator-local-types-scope.md) | The translator's declared-type table of locals outlives the block that declared the local | translate | S |  | T-P2-32 |  | `done` | omp-translate-40 |
