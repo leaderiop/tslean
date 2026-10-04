@@ -5,14 +5,13 @@ import { basename, dirname, relative, resolve, sep } from "node:path"
 import type { Origin } from "@ts-lean/tsir"
 
 import {
-  SymbolFlags,
   SyntaxKind,
-  type Checker,
+  type CheckerAdapter,
   type Node,
   type Program,
+  type SymbolRef,
 } from "./tsapi.ts"
 
-type TypeScriptSymbol = Parameters<Checker["getAliasedSymbol"]>[0]
 type PropertyAccess = Node & { readonly expression: Node; readonly name: Node }
 
 interface PackageMetadata {
@@ -44,26 +43,14 @@ function actualPath(program: Program, declarationPath: string): string {
   return sourcePathMap(program).get(canonical(declarationPath)) ?? declarationPath
 }
 
-export function unalias(checker: Checker, initial: TypeScriptSymbol): TypeScriptSymbol {
-  let symbol = initial
-  const visited = new Set<number>()
-  while ((symbol.flags & SymbolFlags.Alias) !== 0 && !visited.has(symbol.id)) {
-    visited.add(symbol.id)
-    const next = checker.getAliasedSymbol(symbol)
-    if (next.id === symbol.id) break
-    symbol = next
-  }
-  return symbol
-}
-
 function isPropertyAccess(node: Node): node is PropertyAccess {
   return node.kind === SyntaxKind.PropertyAccessExpression
 }
 
-function symbolFor(checker: Checker, node: Node): TypeScriptSymbol | undefined {
+function symbolFor(adapter: CheckerAdapter, node: Node): SymbolRef | undefined {
   const target = isPropertyAccess(node) ? node.name : node
-  const symbol = checker.getSymbolAtLocation(target)
-  return symbol === undefined ? undefined : unalias(checker, symbol)
+  const symbol = adapter.symbolAt(target)
+  return symbol === undefined ? undefined : adapter.canonicalSymbol(symbol)
 }
 
 function propertyAccessOf(node: Node): PropertyAccess | undefined {
@@ -78,19 +65,20 @@ export function isEsLibraryPath(value: string): boolean {
 }
 
 /** A symbol the TypeScript ES library declares (a built-in). */
-export function isEsDeclaration(symbol: TypeScriptSymbol): boolean {
-  return symbol.declarations.some((declaration) => isEsLibraryPath(declaration.path))
+export function isEsDeclaration(adapter: CheckerAdapter, symbol: SymbolRef): boolean {
+  return adapter.declarationPaths(symbol).some(isEsLibraryPath)
 }
 
-function esOrigin(checker: Checker, symbol: TypeScriptSymbol, node: Node): Origin | undefined {
-  const owner = symbol.getParent()
+function esOrigin(adapter: CheckerAdapter, symbol: SymbolRef, node: Node): Origin | undefined {
+  const owner = adapter.parentSymbol(symbol)
   if (owner === undefined) return undefined
 
   const access = propertyAccessOf(node)
-  const receiverSymbol = access === undefined ? undefined : checker.getSymbolAtLocation(access.expression)
-  const staticMember = receiverSymbol !== undefined && isEsDeclaration(unalias(checker, receiverSymbol))
-  const member = staticMember ? symbol.name : `prototype.${symbol.name}`
-  return { k: "lib", name: `es/${owner.name}#${member}` }
+  const receiverSymbol = access === undefined ? undefined : adapter.symbolAt(access.expression)
+  const staticMember = receiverSymbol !== undefined && isEsDeclaration(adapter, adapter.canonicalSymbol(receiverSymbol))
+  const name = adapter.symbolName(symbol)
+  const member = staticMember ? name : `prototype.${name}`
+  return { k: "lib", name: `es/${adapter.symbolName(owner)}#${member}` }
 }
 
 function readPackage(directory: string): PackageMetadata | null {
@@ -179,31 +167,33 @@ function localModule(program: Program, file: string): string {
  * the identifier's spelling, which a local, a parameter or an import can
  * shadow (T-P0-54). `undefined` is the checker's built-in symbol, which has no
  * declaration at all. */
-export function isEsGlobalAt(checker: Checker, node: Node): boolean {
-  const symbol = checker.getSymbolAtLocation(node)
+export function isEsGlobalAt(adapter: CheckerAdapter, node: Node): boolean {
+  const symbol = adapter.symbolAt(node)
   if (symbol === undefined) return false
-  const target = unalias(checker, symbol)
-  if (target.declarations.length === 0) return target.name === "undefined" && (target.flags & SymbolFlags.Alias) === 0
-  return isEsDeclaration(target)
+  const target = adapter.canonicalSymbol(symbol)
+  if (adapter.declarationPaths(target).length === 0) {
+    return adapter.symbolName(target) === "undefined" && !adapter.symbolFacts(target).has("alias")
+  }
+  return isEsDeclaration(adapter, target)
 }
 
-export function resolveOrigin(checker: Checker, program: Program, node: Node): Origin | undefined {
-  const symbol = symbolFor(checker, node)
+export function resolveOrigin(adapter: CheckerAdapter, program: Program, node: Node): Origin | undefined {
+  const symbol = symbolFor(adapter, node)
   if (symbol === undefined) return undefined
-  const declaration = symbol.declarations[0] ?? symbol.valueDeclaration
-  if (declaration === undefined) return undefined
+  const declarationPath = adapter.declarationPaths(symbol)[0]
+  if (declarationPath === undefined) return undefined
 
-  if (isEsLibraryPath(declaration.path)) return esOrigin(checker, symbol, node)
+  if (isEsLibraryPath(declarationPath)) return esOrigin(adapter, symbol, node)
 
-  const file = actualPath(program, declaration.path)
+  const file = actualPath(program, declarationPath)
   const metadata = nearestPackage(file)
   if (metadata !== undefined && canonical(file).includes("/node_modules/")) {
     return {
       k: "package",
       pkg: metadata.name,
       module: packageModule(metadata, file),
-      export: symbol.name,
+      export: adapter.symbolName(symbol),
     }
   }
-  return { k: "local", module: localModule(program, file), name: symbol.name }
+  return { k: "local", module: localModule(program, file), name: adapter.symbolName(symbol) }
 }

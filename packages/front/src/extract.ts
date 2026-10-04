@@ -204,8 +204,8 @@ function annotateTrust(
     const file = filesByPath.get(module.path)
     if (file === undefined) continue
     const trust: Assumption[] = [
-      ...scanTsIgnoreComments(file, project.checker, repoRoot),
-      ...scanAnyTypedValues(file, project.checker, repoRoot),
+      ...scanTsIgnoreComments(file, project.adapter, repoRoot),
+      ...scanAnyTypedValues(file, project.adapter, repoRoot),
     ]
     for (const fn of module.functions) {
       const numberInput = numberInputAssumption(

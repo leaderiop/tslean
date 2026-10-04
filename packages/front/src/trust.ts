@@ -1,5 +1,5 @@
 import type { Assumption, AssumptionId, TsirType } from "@ts-lean/tsir"
-import type { Checker, Node, SourceFile } from "./tsapi.ts"
+import type { CheckerAdapter, Node, SourceFile } from "./tsapi.ts"
 import { SyntaxKind } from "./tsapi.ts"
 import { spanOf } from "./span.ts"
 
@@ -30,8 +30,8 @@ function nextAssumptionId(): AssumptionId {
  * or deep inside a function body. `@ts-expect-error` on an error-free line
  * is a compile error the loader refuses already, so nothing is double
  * reported here. */
-export function scanTsIgnoreComments(sourceFile: SourceFile, checker: Checker, repoRoot: string): Assumption[] {
-  void checker
+export function scanTsIgnoreComments(sourceFile: SourceFile, adapter: CheckerAdapter, repoRoot: string): Assumption[] {
+  void adapter
   const file = relPathOf(repoRoot, sourceFile.fileName)
   const assumptions: Assumption[] = []
   const lines = sourceFile.text.split("\n")
@@ -56,10 +56,9 @@ export function scanTsIgnoreComments(sourceFile: SourceFile, checker: Checker, r
 
 /** `any`-typed values are trust points: the checker's type carries no
  * information, so every consuming statement inherits unverified behavior.
- * The remote type objects expose `intrinsicName`; error types (whose flag
- * bits overlap `any`'s) report "error", so the intrinsic name is the
- * discriminator, not the flag bits. */
-export function scanAnyTypedValues(sourceFile: SourceFile, checker: Checker, repoRoot: string): Assumption[] {
+ * The adapter's `typeFacts` separate `any` from the error type (whose flag
+ * bits overlap `any`'s) by the intrinsic name, not the flag bits. */
+export function scanAnyTypedValues(sourceFile: SourceFile, adapter: CheckerAdapter, repoRoot: string): Assumption[] {
   const assumptions: Assumption[] = []
   const seenSpans = new Set<string>()
   const walk = (node: Node): void => {
@@ -70,8 +69,8 @@ export function scanAnyTypedValues(sourceFile: SourceFile, checker: Checker, rep
     if (node.kind === SyntaxKind.ImportDeclaration || node.kind === SyntaxKind.ImportSpecifier || node.kind === SyntaxKind.ImportClause) {
       return
     }
-    const type = (checker.getTypeAtLocation([node])[0] ?? {}) as { intrinsicName?: string }
-    if (type.intrinsicName === "any") {
+    const type = adapter.typeAt(node)
+    if (type !== undefined && adapter.typeFacts(type).has("any")) {
       const key = `${node.getStart(sourceFile)}:${node.getEnd()}`
       if (!seenSpans.has(key)) {
         seenSpans.add(key)

@@ -1,7 +1,6 @@
 import type { Assumption, AssumptionId, DeclId, Diagnostic, LocalId, SourceSpan, TsirType } from "@ts-lean/tsir"
-import { SymbolFlags, SyntaxKind } from "../tsapi.ts"
-import type { Checker, Node, Program, SourceFile } from "../tsapi.ts"
-import { unalias } from "../origin.ts"
+import { SyntaxKind, checkerAdapter, rawChecker } from "../tsapi.ts"
+import type { Checker, CheckerAdapter, Node, Program, SourceFile } from "../tsapi.ts"
 import type { LibraryRegistry } from "../registry/index.ts"
 import type { MonoInstance, MonoPlan } from "../mono.ts"
 import type { TypeMapContext } from "../types.ts"
@@ -15,6 +14,9 @@ import { refuse, type DiagnosticCode } from "../diagnostics.ts"
  * `var` references, resolved by symbol identity), the diagnostics and assumption sinks, the library
  * registry, the shared type-mapper context, and the assumption counter. */
 export interface LowerContext {
+  /** The checker adapter (ADR-EL-003): every checker query of a migrated file goes through it. */
+  readonly adapter: CheckerAdapter
+  /** @deprecated transitional: the raw checker for the ratchet-allowlisted files; removed by T-CHK-07. */
   readonly checker: Checker
   readonly program: Program
   readonly sf: SourceFile
@@ -82,34 +84,33 @@ export function resolveModuleDecl(ctx: LowerContext, node: Node, shorthand?: Nod
  * (a generic whose every use goes through an instance is not collected, and a
  * bare reference to it is a distinct refusal). */
 export function moduleDeclId(ctx: LowerContext, node: Node, shorthand?: Node): DeclId | undefined {
-  let symbol = shorthand === undefined ? ctx.checker.getSymbolAtLocation(node) : ctx.checker.getShorthandAssignmentValueSymbol(shorthand)
-  if (symbol === undefined) return undefined
-  if ((symbol.flags & SymbolFlags.Alias) !== 0) symbol = unalias(ctx.checker, symbol)
-  const handle = symbol.valueDeclaration ?? symbol.declarations[0]
-  const declaration = handle?.resolve()
+  const at = shorthand === undefined ? ctx.adapter.symbolAt(node) : ctx.adapter.shorthandValueSymbol(shorthand)
+  if (at === undefined) return undefined
+  const symbol = ctx.adapter.canonicalSymbol(at)
+  const declaration = ctx.adapter.primaryDeclaration(symbol)
   if (declaration === undefined) return undefined
   // A module-level declaration is a function declaration directly under the
   // file, or a variable declaration of a variable statement directly under it
   // (the shapes `moduleLevelNames` collects).
-  const list = declaration.parent
+  const parentOf = (node: Node | undefined): Node | undefined => (node === undefined ? undefined : ctx.adapter.parentOf(node))
+  const list = parentOf(declaration)
   const file =
     declaration.kind === SyntaxKind.FunctionDeclaration
       ? list
       : declaration.kind === SyntaxKind.VariableDeclaration
-        ? list?.parent?.parent
+        ? parentOf(parentOf(list))
         : undefined
   if (file === undefined || file.kind !== SyntaxKind.SourceFile) return undefined
   // The declaration's own name, not `symbol.name`: a default export's symbol
   // is named `default`, while `moduleLevelNames` collects `export default
   // function dflt` as `dflt`.
-  const name = (declaration as unknown as { name?: { text?: string } }).name?.text ?? symbol.name
+  const name = (declaration as unknown as { name?: { text?: string } }).name?.text ?? ctx.adapter.symbolName(symbol)
   return valueDeclId(ctx.repoRoot, (file as SourceFile).fileName, name)
 }
 
 /** Build a lowering context. `declIds` holds the collected module-level
  * declaration ids so references can point at declarations. */
-export function makeLowerContext(inputs: {
-  checker: Checker
+export function makeLowerContext(inputs: ({ adapter: CheckerAdapter; checker?: undefined } | { checker: Checker; adapter?: undefined }) & {
   program: Program
   sf: SourceFile
   sourceFiles: readonly SourceFile[]
@@ -123,8 +124,12 @@ export function makeLowerContext(inputs: {
   keepReceiverMutation?: boolean
   keepEffectComputations?: boolean
 }): LowerContext {
+  // TRANSITIONAL: a caller that still holds only a raw checker (`specs.ts`, until
+  // T-CHK-02) is wrapped; one that holds only the adapter bridges the other way.
+  const adapter = inputs.adapter ?? checkerAdapter(inputs.checker)
   return {
-    checker: inputs.checker,
+    adapter,
+    checker: inputs.checker ?? rawChecker(adapter),
     program: inputs.program,
     sf: inputs.sf,
     sourceFiles: inputs.sourceFiles,
@@ -154,8 +159,8 @@ export function makeLowerContext(inputs: {
  * of its elements does not resolve (TSL-E213). */
 export function bindLocal(ctx: LowerContext, nameNode: Node, name: string): LocalId {
   const id = freshLocalId(ctx, name)
-  const symbol = ctx.checker.getSymbolAtLocation(nameNode)
-  if (symbol !== undefined) ctx.locals.set(symbol.id, id)
+  const symbol = ctx.adapter.symbolAt(nameNode)
+  if (symbol !== undefined) ctx.locals.set(ctx.adapter.symbolId(symbol), id)
   return id
 }
 
@@ -212,8 +217,8 @@ export function localSourceName(id: LocalId | string): string {
  * symbol, not the property's). `undefined` when the reference is not a local
  * in scope, whatever its spelling. */
 export function localOf(ctx: LowerContext, node: Node, shorthand?: Node): LocalId | undefined {
-  const symbol = shorthand === undefined ? ctx.checker.getSymbolAtLocation(node) : ctx.checker.getShorthandAssignmentValueSymbol(shorthand)
-  return symbol === undefined ? undefined : ctx.locals.get(symbol.id)
+  const symbol = shorthand === undefined ? ctx.adapter.symbolAt(node) : ctx.adapter.shorthandValueSymbol(shorthand)
+  return symbol === undefined ? undefined : ctx.locals.get(ctx.adapter.symbolId(symbol))
 }
 
 /** Run `body` in a nested lexical scope: the bindings it adds are removed on

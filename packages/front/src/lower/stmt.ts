@@ -1,8 +1,8 @@
 import type { Diagnostic, LocalId, Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { SyntaxKind } from "../tsapi.ts"
-import type { Node } from "../tsapi.ts"
+import { SyntaxKind, bindingKind } from "../tsapi.ts"
+import type { Node, VariableDeclaration, VariableDeclarationList } from "../tsapi.ts"
 import type { DiagnosticCode } from "../diagnostics.ts"
-import { mapType, type CheckerType } from "../types.ts"
+import { mapType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { bindLocal, localOf, refuseExpr, withLocalScope, type LowerContext } from "./context.ts"
 import { lowerExpr, recordElementKey, type Lowered } from "./expr.ts"
@@ -18,9 +18,9 @@ function refuseStmt(ctx: LowerContext, code: DiagnosticCode, node: Node, detail:
 }
 
 function typeAt(ctx: LowerContext, node: Node): TsirType {
-  const type = ctx.checker.getTypeAtLocation([node])[0]
+  const type = ctx.adapter.typeAt(node)
   if (type === undefined) throw new Error(`lower: no checker type at SyntaxKind ${node.kind}`)
-  return mapType(ctx.types, type as CheckerType, node, 0) as TsirType
+  return mapType(ctx.types, type, node, 0) as TsirType
 }
 
 function span(ctx: LowerContext, node: Node) {
@@ -230,17 +230,18 @@ function lowerVariableStatement(ctx: LowerContext, node: Node): LoweredStatement
  * initialiser's (then `node` is the list itself: every refusal is located at
  * a real node, never at a stand-in, T-P0-52). */
 function lowerDeclarationList(ctx: LowerContext, list: Node, node: Node): LoweredStatements {
-  const view = list as unknown as { declarations: readonly Node[]; flags: number }
-  // Declaration-list NodeFlags: 2 = const, 1 = let, 0 = var.
-  const isConst = (view.flags & 2) !== 0
-  const isLet = (view.flags & 1) !== 0
+  const view = list as VariableDeclarationList
+  const binding = bindingKind(list)
+  // `await using` also carries the `Const` bit of the declaration-list flags.
+  const isConst = binding === "const" || binding === "awaitUsing"
+  const isLet = binding === "let"
   if (!isConst && !isLet) {
     return refuseStmt(ctx, "TSL-E231", node, "`var` hoists across blocks — use `let`, or `const` when never reassigned")
   }
   const mutable = isLet
   const out: TsirStmt[] = []
   for (const declaration of view.declarations) {
-    const declView = declaration as unknown as { name: Node; initializer?: Node }
+    const declView = declaration as VariableDeclaration
     if (declView.name.kind !== SyntaxKind.Identifier) {
       return refuseStmt(ctx, "TSL-E230", node, "destructuring declarations bind several names — declare each binding separately")
     }
@@ -565,7 +566,7 @@ function lowerForOf(ctx: LowerContext, node: Node): LoweredStatements {
   // TODO(T-P3-02): JS `for…of` iterates the array LIVE; the Lean `for` sees a
   // snapshot. When the body mutates the iterable, P3's ownership facts decide
   // refuse-vs-snapshot — the refusal diagnostic hooks in at this site.
-  const declarations = (view.initializer as unknown as { declarations?: readonly Node[] } | undefined)?.declarations
+  const declarations = view.initializer.kind === SyntaxKind.VariableDeclarationList ? (view.initializer as VariableDeclarationList).declarations : undefined
   if (declarations === undefined || declarations.length !== 1) {
     return refuseStmt(ctx, "TSL-E230", node, "for…of needs exactly one `const <name>` binding")
   }
