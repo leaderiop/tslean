@@ -542,4 +542,59 @@ describe("captureNode: a bigint the call left behind (T-RUN-01, deviation 5)", (
   it("a bigint result is unencodable, as before", () => {
     expect(captureNode(fn, c, { k: "returned", value: 5n, argsAfter: [[2]], erased: [] }, codec)).toMatchObject({ k: "unencodable", what: "result" })
   })
+  // Deviation 5b: the walk is over the structured clone the parent received, so the text differs from the old
+  // worker's in exotic combinations (none on the corpus). Pinned so the accepted wording cannot drift.
+  const P = "t:fx#P" as TypeId
+  const record: TsirTypeDecl[] = [{ k: "record", id: P, name: "P", exact: true, fields: [{ name: "a", type: num, optional: false }] } as unknown as TsirTypeDecl]
+  const rcodec = valueCodec(typeTable(record))
+  const lines = (f: DrtFunction, args: unknown[], outcome: Parameters<typeof captureNode>[2], cc = codec): string[] => {
+    const inputs = f.params.map((p, i) => cc.encodeAt(args[i], p))
+    const cs = { ...c, args: inputs.map((e) => (e.ok ? e.value : (undefined as never))) }
+    return (captureNode(f, cs, outcome, cc) as unknown as { violations: string[] }).violations
+  }
+  const withParams = (params: DrtFunction["params"], result: DrtFunction["result"] = num): DrtFunction => ({ ...fn, params, result })
+  const mutated = (path: string): string => `${path}: argument mutated by the call (it no longer encodes`
+
+  it("names a bigint in a Map key, a Map value and a Set member by their path text", () => {
+    const m = withParams([{ k: "map", key: num, value: num }])
+    const v = lines(m, [new Map([[1, 2]])], { k: "returned", value: 1, argsAfter: [new Map([[1n, 2], [3, 4n]])], erased: [] })
+    expect(v.slice(0, 2)).toEqual(["$arg0<key #0>: a bigint value", "$arg0<value #1>: a bigint value"])
+    const s = withParams([{ k: "set", elem: num }])
+    const w = lines(s, [new Set([1])], { k: "returned", value: 1, argsAfter: [new Set([1, 2n])], erased: [] })
+    expect(w[0]).toBe("$arg0{#1}: a bigint value")
+  })
+
+  it("names a bigint left in an undeclared field of the result (the only way the result walk is observable), and of a thrown value", () => {
+    const r = withParams([], { k: "ref", decl: P } as unknown as TsirType)
+    const v = lines(r, [], { k: "returned", value: { a: 1, extra: 7n }, argsAfter: [], erased: [] }, rcodec)
+    expect(v).toContain("$.extra: a bigint value")
+    const t = { ...r, throws: { k: "ref", decl: P } } as unknown as DrtFunction
+    const u = lines(t, [], { k: "threw", thrown: { k: "value", value: { a: 1, extra: 7n } }, argsAfter: [], erased: [] }, rcodec)
+    expect(u).toContain("$<thrown>.extra: a bigint value")
+  })
+
+  it("lists at most nine bigint positions per list", () => {
+    const f = withParams([arr])
+    const many = Array.from({ length: 20 }, () => 1n)
+    const v = lines(f, [[2]], { k: "returned", value: 1, argsAfter: [many], erased: [] })
+    expect(v.filter((x) => x.endsWith(": a bigint value"))).toHaveLength(9)
+    expect(v.filter((x) => x.startsWith("$arg0["))).toHaveLength(9)
+    expect(v.at(-1)).toContain("argument mutated")
+  })
+
+  it("deviation 5b (A): the erased facts come before the bigint lines (the old text interleaved them in walk order)", () => {
+    const f = withParams([arr])
+    const v = lines(f, [[2]], {
+      k: "returned", value: 1, argsAfter: [[1n, , 2n]], // eslint-disable-line no-sparse-arrays
+      erased: [{ path: "$arg0[1]", what: "hole" }],
+    })
+    expect(v.slice(0, 3)).toEqual(["$arg0[1]: an array hole", "$arg0[0]: a bigint value", "$arg0[2]: a bigint value"])
+  })
+
+  it("deviation 5b (B): a bigint field of a class instance is named after the instance line (the clone lost the prototype)", () => {
+    const f = withParams([], { k: "ref", decl: P } as unknown as TsirType)
+    const v = lines(f, [], { k: "returned", value: { a: 1, b: 2n }, argsAfter: [], erased: [{ path: "$", what: "instance", detail: "K" }] }, rcodec)
+    expect(v.slice(0, 2)).toEqual(["$: an instance of K (the model has plain values only)", "$.b: a bigint value"])
+  })
+
 })

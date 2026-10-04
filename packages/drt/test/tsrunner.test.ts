@@ -94,6 +94,32 @@ describe("openTsRunner: returned and threw", () => {
     expect(await one(asyncCall("asyncBoom", "late"))).toMatchObject({ k: "threw", thrown: { k: "error", error: { message: "late" } } })
   })
 
+  it("reports a shared instance at every path it is reached by (a cycle cut, not a de-duplication)", async () => {
+    const out = await one(call("sharedInstance"))
+    expect(out).toMatchObject({ k: "returned", erased: [{ path: "$[0]", what: "instance", detail: "Point" }, { path: "$[1]", what: "instance", detail: "Point" }] })
+  })
+
+  it("walks a thrown non-Error value and the arguments the call left behind for erased facts", async () => {
+    expect(await one(call("throwInstance"))).toMatchObject({ k: "threw", thrown: { k: "value", value: { x: 3 } }, erased: [{ path: "$<thrown>", what: "instance", detail: "Point" }] })
+    expect(await one(call("mutateInstance", { x: 0 }))).toMatchObject({ k: "returned", erased: [{ path: "$arg0.x", what: "instance", detail: "Point" }] })
+  })
+
+  it("reports at most nine erased facts per call, and looks 64 levels deep", async () => {
+    const many = await one(call("manyInstances"))
+    expect(many.k === "returned" && many.erased.length).toBe(9)
+    expect(await one(call("deepInstance"))).toMatchObject({ k: "returned", erased: [] })
+  })
+
+  it("names an uncaught exception of the worker in the died outcome of the call it killed", async () => {
+    const out = await one(asyncCall("asyncCrash"))
+    expect(out).toMatchObject({ k: "runner", cause: "died" })
+    expect((out as { message: string }).message).toContain("worker error: kaput")
+  })
+
+  it("a plain Error with the call-stack message is a throw, not stack (only a RangeError is the engine's overflow)", async () => {
+    expect(await one(call("fakeStack"))).toMatchObject({ k: "threw", thrown: { k: "error", error: { ctor: "Error", message: "Maximum call stack size exceeded" } } })
+  })
+
   it("reports the engine's call-stack RangeError as stack", async () => {
     expect(await one(call("recurse", 0))).toEqual({ k: "stack" })
   })
@@ -138,6 +164,26 @@ describe("openTsRunner: faults", () => {
     const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation: "per-module" })
     opened.push(runner)
     expect(await runner.run([call("exit"), call("add", 1, 1)])).toMatchObject([{ k: "runner", cause: "died" }, { k: "returned", value: 2 }])
+  })
+
+  it("a module that exits at top level resolves three queued calls to died and replaces the worker once", async () => {
+    const runner = openTsRunner(fixturePath("exits-on-load.ts"), { timeoutMs: 5000, isolation: "per-module" })
+    opened.push(runner)
+    const outs = await runner.run([call("f"), call("f"), call("f")])
+    expect(outs).toMatchObject([{ k: "runner", cause: "died" }, { k: "runner", cause: "died" }, { k: "runner", cause: "died" }])
+    expect(runner.restarts).toBe(1)
+  })
+
+  it("run([]) resolves to [] and starts no worker", async () => {
+    const logPath = fixturePath("marks-on-load.log")
+    const loads = (): number => (existsSync(logPath) ? readFileSync(logPath, "utf8").split("\n").filter((l) => l === "loaded").length : 0)
+    const before = loads()
+    const runner = openTsRunner(fixturePath("marks-on-load.ts"), { timeoutMs: 5000, isolation: "per-module" })
+    opened.push(runner)
+    expect(await runner.run([])).toEqual([])
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    expect(loads()).toBe(before)
+    expect(runner.restarts).toBe(0)
   })
 
   it("reports arguments the clone cannot carry as runner: uncloneable for that call only", async () => {
@@ -191,6 +237,18 @@ describe("openTsRunner: the runner's own faults", () => {
     ;(runner as unknown as { fault(o: TsOutcome): void }).fault({ k: "timeout", ms: 5000 })
     expect(runner.restarts).toBe(0)
     expect(countOf((await runner.run([call("countCall")]))[0])).toBe(2)
+  })
+
+  it("a second run joining a pending head does not restart the head's clock", async () => {
+    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 900, isolation: "per-module" })
+    opened.push(runner)
+    await runner.run([call("countCall")])
+    const started = Date.now()
+    const first = runner.run([call("hang")])
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    void runner.run([call("countCall")])
+    expect(await first).toMatchObject([{ k: "timeout" }])
+    expect(Date.now() - started).toBeLessThan(1400)
   })
 
   it("an uncloneable head in a pipelined batch hands the clock to the next call, which then times out on its own budget", async () => {

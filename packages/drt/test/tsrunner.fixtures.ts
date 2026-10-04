@@ -18,6 +18,13 @@ export function functionResult(): () => number { return () => 1 }
 export function getterThrows(): unknown { return { get x(): number { throw new Error("no") } } }
 export class Point { x: number; constructor(x: number) { this.x = x } }
 export function instance(): Point { return new Point(1) }
+export function sharedInstance(): unknown { const k = new Point(1); return [k, k] }
+export function fakeStack(): never { throw new Error("Maximum call stack size exceeded") }
+export function throwInstance(): never { throw new Point(3) }
+export function mutateInstance(o: { x: unknown }): number { o.x = new Point(2); return 1 }
+export function manyInstances(): unknown { const o: Record<string, unknown> = {}; for (let i = 0; i < 20; i += 1) o["f" + i] = new Point(i); return o }
+export function deepInstance(): unknown { let a: unknown = new Point(1); for (let i = 0; i < 70; i += 1) a = { n: a }; return a }
+export function asyncCrash(): Promise<number> { setTimeout(() => { throw new Error("kaput") }, 0); return new Promise<number>(() => {}) }
 export function accessor(): unknown { return { get x(): number { return 1 } } }
 export function symbolKeys(): unknown { return { [Symbol("k")]: 1, a: 2 } }
 export function hole(): unknown { return [1, , 3] }

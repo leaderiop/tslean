@@ -454,9 +454,11 @@ const erasedText = (e: Erased): string => {
   }
 }
 
-/** Where a bigint sits inside a value the call left in an argument (the runner lets bigint through the clone;
- * the model has no tsl-value form for it, so the report names each position, as it always did). The walk
- * mirrors the runner's: plain containers only, at most nine facts, 64 levels. */
+/** Where a bigint sits inside a value the runner returned (the runner lets bigint through the clone and does not
+ * judge it, D-06; the model has no tsl-value form for it, so the report names each position). The walk is over the
+ * structured CLONE the parent received: it holds plain objects, arrays, Maps and Sets only (no class prototypes,
+ * accessors or symbol keys survive the clone), so a bigint field of a class instance is named too. It is NOT the old
+ * worker's text exactly (deviation 5b): the bigint lines come after the erased facts, and the nine-line cap is per list. */
 function bigintPaths(v: unknown, path: string, out: string[], depth: number): void {
   if (depth > 64 || out.length > 8) return
   if (typeof v === "bigint") {
@@ -464,8 +466,6 @@ function bigintPaths(v: unknown, path: string, out: string[], depth: number): vo
     return
   }
   if (v === null || typeof v !== "object") return
-  const proto: unknown = Object.getPrototypeOf(v)
-  if (proto !== Object.prototype && proto !== Array.prototype && proto !== Map.prototype && proto !== Set.prototype && proto !== null) return
   if (v instanceof Map) {
     let i = 0
     for (const [k, x] of v as Map<unknown, unknown>) {
@@ -484,12 +484,10 @@ function bigintPaths(v: unknown, path: string, out: string[], depth: number): vo
     return
   }
   if (Array.isArray(v)) {
-    for (let i = 0; i < v.length; i += 1) if (i in v) bigintPaths(v[i], `${path}[${i}]`, out, depth + 1)
+    for (let i = 0; i < v.length; i += 1) bigintPaths(v[i], `${path}[${i}]`, out, depth + 1)
     return
   }
   for (const key of Object.keys(v)) {
-    const d = Object.getOwnPropertyDescriptor(v, key)
-    if (d !== undefined && (d.get !== undefined || d.set !== undefined)) continue
     bigintPaths((v as Record<string, unknown>)[key], `${path}.${key}`, out, depth + 1)
   }
 }
