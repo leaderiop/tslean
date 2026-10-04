@@ -3,7 +3,7 @@ id: T-VAL-01
 title: "Delete the DRT sentinel workarounds now that the wire is canonical"
 phase: VAL
 lane: drt
-status: review
+status: done
 owner: claude-impl-val01
 claimed_at: 2026-10-04T01:09:11Z
 size: S

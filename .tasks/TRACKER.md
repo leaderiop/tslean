@@ -11,7 +11,7 @@
 | [FLOW](epics/FLOW/README.md) | 12 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 12 | 0 % |
 | [REF](epics/REF/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
 | [BLT](epics/BLT/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 10 | 20 % |
-| [VAL](epics/VAL/README.md) | 6 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 7 | 0 % |
+| [VAL](epics/VAL/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 7 | 4 % |
 | [NAME](epics/NAME/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 % |
 | [RUN](epics/RUN/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 % |
 | [PIPE](epics/PIPE/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 8 | 0 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 % |
 | [SRC](epics/SRC/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 5 | 19 % |
-| **all** | 69 | 3 | 0 | 0 | 0 | 1 | 6 | 0 | 79 | 6 % |
+| **all** | 69 | 3 | 0 | 0 | 0 | 0 | 7 | 0 | 79 | 7 % |
 
-Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 129.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 129 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -29,6 +29,7 @@ Sizes: S = 28, M = 32, L = 19 · remaining effort ≈ 129.5 agent-days (S = ½, 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
+| [T-VAL-02](epics/VAL/tasks/T-VAL-02-one-string-strict-decoders.md) | One in-memory string, strict decoders and the wire laws, in TS and Lean | soundness | M | drt | — |
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
 
 ## 3. External waits
@@ -90,7 +91,7 @@ _None._
 | C03.10 | **Soundness (realm assumptions, spec 007 §10).** TSL-E310 is never enforced. `reflectedOp… | T-BUG-05 (`done`), T-BLT-05 (`todo`) | open |
 | C03.11 | `new Set(s)` with a set argument and `new Set("ab")` with a string argument extract and e… | T-BLT-08 (`todo`) | open |
 | C03.12 | **Soundness (ASSUMED register).** `module.externals` leaves out opaque `extCall`s whose i… | T-BUG-06 (`claimed`) | open |
-| C04.1 | Because of B3, three consumers each patch around the codec: DRT's `unambiguousJson`, `ana… | T-BUG-03 (`done`), T-VAL-01 (`review`) | open |
+| C04.1 | Because of B3, three consumers each patch around the codec: DRT's `unambiguousJson`, `ana… | T-BUG-03 (`done`), T-VAL-01 (`done`) | closed |
 | C04.2 | "Is type T encodable, and how?" has three owners that disagree: the oracle's `codec()`; `… | T-VAL-03 (`todo`), T-VAL-04 (`todo`), T-VAL-05 (`todo`), T-VAL-06 (`todo`) | open |
 | C04.3 | Alias resolution is implemented five times (`compare.resolveType`, `reify.recordOf`, `enc… | T-VAL-04 (`todo`), T-SRC-01 (`done`) | open |
 | C04.4 | Converting a string to UTF-16 units is re-implemented five times. | T-VAL-02 (`todo`) | open |
@@ -149,7 +150,7 @@ _None._
 
 - **W0** — T-TRK-01, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04, T-BUG-05 ✓, T-PIPE-01, T-SRC-01 ✓
 - **W1** — T-BUG-03 ✓, T-BUG-06, T-REF-01, T-BLT-01 ✓, T-PIPE-02
-- **W2** — T-BUG-EXIT, T-FLOW-01, T-REF-EXIT, T-VAL-01, T-PIPE-03, T-CLAIM-01
+- **W2** — T-BUG-EXIT, T-FLOW-01, T-REF-EXIT, T-VAL-01 ✓, T-PIPE-03, T-CLAIM-01
 - **W3** — T-FLOW-02, T-BLT-04, T-VAL-02, T-CHK-01, T-SRC-02
 - **W4** — T-FLOW-03, T-VAL-03, T-CHK-02, T-SRC-03
 - **W5** — T-FLOW-04, T-VAL-04, T-CHK-03
@@ -169,9 +170,9 @@ _None._
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **40.5 agent-days** (★ in the tables).
+> Longest open chain by size weight: **40 agent-days** (★ in the tables).
 
-T-VAL-01 → T-VAL-02 → T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-08 → T-OUT-03 → T-RUN-06 → T-RUN-EXIT → T-TRK-EXIT
+T-VAL-02 → T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T-FLOW-05 → T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-08 → T-OUT-03 → T-RUN-06 → T-RUN-EXIT → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -237,7 +238,7 @@ T-VAL-01 → T-VAL-02 → T-VAL-03 → T-VAL-04 → T-NAME-01 → T-OUT-01 → T
 
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [T-VAL-01](epics/VAL/tasks/T-VAL-01-delete-drt-sentinel-workarounds.md) ★ | Delete the DRT sentinel workarounds now that the wire is canonical | `review` | claude-impl-val01 | S | soundness | W2 | T-BUG-03, T-P4-07 | D-04, D-10 | C04.1 | — |
+| [T-VAL-01](epics/VAL/tasks/T-VAL-01-delete-drt-sentinel-workarounds.md) | Delete the DRT sentinel workarounds now that the wire is canonical | `done` | claude-impl-val01 | S | soundness | W2 | T-BUG-03, T-P4-07 | D-04, D-10 | C04.1 | — |
 | [T-VAL-02](epics/VAL/tasks/T-VAL-02-one-string-strict-decoders.md) ★ | One in-memory string, strict decoders and the wire laws, in TS and Lean | `todo` | — | M | soundness | W3 | T-VAL-01, T-SRC-01, T-P4-07, T-PS-17 | D-04, D-10 | C04.4, C04.6 | — |
 | [T-VAL-03](epics/VAL/tasks/T-VAL-03-value-codec.md) ★ | ValueCodec: one owner of encodability, with exact encode, decode and inhabits through the declaration lens | `todo` | — | M | soundness | W4 | T-VAL-02, T-SRC-01 | D-04, D-10 | C04.2, C04.7 | — |
 | [T-VAL-04](epics/VAL/tasks/T-VAL-04-consumers-through-codec.md) ★ | Every consumer encodes and decodes through ValueCodec; ValueTypeContext and the alias walks are deleted | `todo` | — | L |  | W5 | T-VAL-03, T-BUG-01, T-PIPE-01, T-P4-07, T-PS-17 | D-04, D-09, D-10 | C04.2, C04.3 | — |
