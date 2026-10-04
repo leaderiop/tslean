@@ -3,7 +3,7 @@ id: T-TRK-02
 title: "Make `pnpm check` runnable to the end and parallel: vitest projects, a strict known-failures ratchet, pooled steps, a load cap"
 phase: TRK
 lane: process
-status: review
+status: done
 owner: claude-impl-trk02
 claimed_at: 2026-10-04T15:26Z
 size: L
@@ -251,3 +251,17 @@ export function runPool<T>(items: readonly T[], width: number, worker: (item: T)
 - Deviations: (1) the 30 s bound now also covers `unit` (asked for by the reviewer, in touches). (2) The new test variant is an uncaught timer exception, which vitest reports as an unhandled error; vitest's exit status is non-zero there anyway because the test also fails, so the pin is at ratchet-verdict level (exit 1 vs 0), which is what the mutation observes.
 - Open: none
 - Next: reviewer re-runs the cheap gates and the full `pnpm check` once.
+
+### 2026-10-04T21:10Z · claude-rev3-trk02 · review → done (approved, round 3)
+- Verdict: APPROVED and merged (ff-only). R2-1 and R2-2 and the pinned survivor are fixed and verified.
+- Verified (MEASURED, load 33-45, real vitest):
+  - `pnpm vitest run tests/vitest-projects.test.ts tests/run-check-known-failures.test.ts` exit 0, 30 passed.
+  - Mutations: remove `translation.test.ts` from `SPAWNING_TESTS` -> rule (d) fails (killed). Delete the `unhandledErrors` loop in `scripts/lib/vitest-error-reporter.mjs` -> the new unhandled-rejection variant fails (killed). 30 s only for `spawning` -> both files still pass (SURVIVES: nothing pins the unit-project timeout; it is a config bound, not behaviour; accepted, noted).
+  - Same file/assertion set: `vitest list --filesOnly` on main's config vs the branch: 211 files each, identical after stripping the `[project]` prefix (5 gherkin, 62 spawning, 144 unit, each file exactly once); `vitest list --json` of unit+spawning vs main's config for `packages/ tests/`: 2141 tests each, zero difference in either direction (gherkin step files cannot be listed by `vitest list` in either config).
+  - Probe table (`.tmp/rev/table.sh`, 15 probes through `--vitest-only`): extra failing 1, beforeEach 0 (the known equivalent case: only the 3 already-failing listed tests exist in the file), beforeAll 1, suite afterAll 1, file afterAll 1, missing import 1, top-level throw 1, unhandled 1, unhandled rejection 1, skip/todo 0, listed-not-run 1, entry deleted 1, list emptied 1, listed passing 1, baseline 0 with 3 KNOWN-FAILURE. All as expected.
+  - New test files on main since 848d340a (`library-callback-facts`, `module-init-names`): no child-process API, unit is right; rule (d) passes.
+  - Cheap gates on the rebased tree (main 1812fafd): `pnpm typecheck:packages` 0, `check-front-hygiene.mjs` 0, `check-plan.mjs` 0 (280 tasks), `node .tasks/tracker.mjs` 1 only "stale" (regenerated on main at merge).
+- Full `pnpm check` once on the rebased tree (`.tmp/rev/final.log`): exit 1 after 13:30, load 33-45, ratchet 6811 tests, exactly 3 KNOWN-FAILURE, ONE unexpected: `packages/front/test/front-hygiene.test.ts > the committed tree passes`, `ENOENT ... packages/front/test/fixtures/specs/__specs_specWithCall.ts`. Cause (explained, not a load timeout): `specs.test.ts` writes a scratch file into that fixtures directory in `beforeAll` and deletes it in `afterAll`, while `checkFrontHygiene` walks `packages/` and reads every file; two vitest files running in parallel race. The race is older than this task (both files are in `unit` with default file parallelism on main too). Rerun alone (`pnpm vitest run packages/front/test/front-hygiene.test.ts`): 23 passed, load 34. All other steps passed (only the 3 baseline failures). Per rule 10 this is not an unexplained failure. `baseline-only: yes` (apart from the explained race).
+- Open (not this task): make `specs.test.ts` scratch file not visible to the hygiene walker (use a temp dir) or have hygiene tolerate vanished files; it can flake any full run. Suggest a small task.
+- Note: after this merge `pnpm check` runs to the end and exits 0 with the 3 KNOWN-FAILURE lines instead of aborting at the baseline failure.
+- Next: none.
