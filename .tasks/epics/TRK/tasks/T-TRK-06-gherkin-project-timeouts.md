@@ -3,7 +3,7 @@ id: T-TRK-06
 title: "The gherkin vitest project times out at its 5 s default under load: characterize the slow steps, then bound or remove the slowness, and pin the project timeouts"
 phase: TRK
 lane: process
-status: in-progress
+status: review
 owner: impl-T-TRK-06
 claimed_at: 2026-10-04T22:25Z
 size: S
@@ -79,13 +79,13 @@ relates: [T-TRK-02, T-TRK-04, T-TRK-05, T-CHK-03, T-BLT-13]
 - **Kept unchanged (regression guards):** the existing rules (a) to (d) of `vitest-projects.test.ts`, every `features/*.steps.test.ts` scenario, and every other vitest project's behaviour (their timeouts are unchanged: 30 000 ms).
 
 ## Acceptance criteria
-- [ ] The characterization table (cold and warm, three runs, load average, slow step named) is in the handoff, and the decision (a), (b) or both cites it.
-- [ ] `pnpm exec vitest run tests/vitest-projects.test.ts` -> passes; it fails on the pre-change config (control recorded: the `gherkin` project resolves the default timeout).
-- [ ] Mutation proof: (M1) drop the `gherkin` entry from `TIMEOUTS` or make its project fall back to the default -> KILLED by the new rule; (M2) set a project's timeout to `5000` -> KILLED; (M3) add a fourth project to `PROJECT_DEFINITIONS` without a timeout -> KILLED. Each command and failing assertion recorded.
-- [ ] `pnpm exec vitest run --project gherkin` -> exits 0 with no test over 5 s unexplained; if (b) alone was chosen, the worst cold step time is below one third of the new bound, or the margin is justified in the handoff.
-- [ ] No other project's timeout changed: `git diff vitest.config.ts` shows `spawning` and `unit` still at `30_000`.
-- [ ] `pnpm check` exits 0 (one full run on the final rebased tree; any remaining timeout is a failure of this task, not an excuse)
-- [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`)
+- [x] The characterization table (cold and warm, three runs, load average, slow step named) is in the handoff, and the decision (a), (b) or both cites it.
+- [x] `pnpm exec vitest run tests/vitest-projects.test.ts` -> passes; it fails on the pre-change config (control recorded: the `gherkin` project resolves the default timeout).
+- [x] Mutation proof: (M1) drop the `gherkin` entry from `TIMEOUTS` or make its project fall back to the default -> KILLED by the new rule; (M2) set a project's timeout to `5000` -> KILLED; (M3) add a fourth project to `PROJECT_DEFINITIONS` without a timeout -> KILLED. Each command and failing assertion recorded.
+- [x] `pnpm exec vitest run --project gherkin` -> exits 0 with no test over 5 s unexplained; if (b) alone was chosen, the worst cold step time is below one third of the new bound, or the margin is justified in the handoff.
+- [x] No other project's timeout changed: `git diff vitest.config.ts` shows `spawning` and `unit` still at `30_000`.
+- [x] `pnpm check` exits 0 (one full run on the final rebased tree; any remaining timeout is a failure of this task, not an excuse)
+- [x] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`)
 
 ## Pitfalls
 - **A bigger timeout is not a fix for a hang.** The bound must still catch a real hang within a reasonable time; do not set it above the highest value another project uses without evidence.
@@ -102,3 +102,48 @@ relates: [T-TRK-02, T-TRK-04, T-TRK-05, T-CHK-03, T-BLT-13]
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T00:55Z · impl-T-TRK-06 · in-progress → review
+- Did: `vitest.config.ts`: new exported `TIMEOUTS` table (spawning, unit, gherkin all `{ testTimeout: 30_000, hookTimeout: 30_000 }`, `satisfies Record<project name, ...>`), spread into every project in place of the `definition.name !== "gherkin"` special case; the justification comment sits on the table. `tests/vitest-projects.test.ts`: rule (e) in two tests (resolved `config.test.projects` each have a numeric `testTimeout`/`hookTimeout`, not 5000, > 5000, and the project set equals PROJECT_DEFINITIONS; `TIMEOUTS` keys equal the project names). Decision: option (b) only. No step file (`features/step-definitions/**`, T-CLAIM-02's) was touched; the `*.steps.test.ts` files have no hoistable work (each is a 3-line runner).
+- Characterization (warm; the fresh worktree got a `cp -Rc` clone of the primary `.lake`; a truly cold OS page cache needs `purge`, which needs root and was not available, so cold was NOT reproduced; see Open). Mechanics: the slow Scenarios call the legacy `node src/cli.ts check` (PaymentSteps.ts `checkPayment()`: `tools/tsgoparse` + a standalone `~/.elan/bin/lean` on a concatenated file; no `lake`, no `.lake` artifact is written or cached by the run) and the new CLI `extract` (ExtractSteps). `ts_lean_verify.feature` carries `@timeout-900000` and is inherent 4 to 43 s per Scenario (lake-backed proof); the other four features run on the project default.
+
+  | run (file) | load avg 1/5/15 at start | file duration | slowest Scenario |
+  |---|---|---|---|
+  | idempotent_payment warm 1 | 9.72 6.53 8.31 | 2.18 s | 834 ms (refactor-breaks) |
+  | idempotent_payment warm 2 | 9.72 6.53 8.31 | 3.01 s | 1077 ms |
+  | idempotent_payment warm 3 | 9.42 6.52 8.30 | 2.26 s | 879 ms |
+  | ts_lean_extract warm 1 | 9.42 6.52 8.30 | 2.58 s | 792 ms |
+  | ts_lean_extract warm 2 | 10.19 6.73 8.36 | 2.42 s | 769 ms |
+  | ts_lean_extract warm 3 | 10.97 6.95 8.43 | 2.55 s | 951 ms |
+  | gherkin project, 5 files, run 1 | 10.47 7.10 8.44 | 98.7 s | idempotent 1474, extract 1306, transfer 819, verify 39 317 |
+  | gherkin project run 2 | 21.80 11.41 9.93 | 88.7 s | idempotent 1138, extract 999, verify 43 298 |
+  | gherkin project run 3 | 21.08 14.80 11.44 | 84.8 s | idempotent 1373, extract 1152, verify 28 119 |
+  | 4 non-verify files beside `vitest --project unit` (deliberate load), run 1 | 23.48 17.35 12.86 | 13.6 s | idempotent 2003, extract 2317 |
+  | same, run 2 | 25.74 18.13 13.22 | 13.6 s | idempotent 2630, extract 2208 |
+  | same, run 3 | 28.77 19.21 13.69 | 16.7 s | idempotent 3799, extract 1959 |
+  | same, run 4 | 31.95 20.41 14.22 | 11.0 s | idempotent 1678, extract 1648 |
+  | gherkin project after the change | 26.14 22.93 16.46 | 87.0 s | exit 0, 31 passed |
+  | gherkin inside `pnpm check` (final tree) | 23.58 23.90 17.62 | verify 76.4 s, extract 3.9 s, idempotent 2.8 s, transfer 1.4 s, authorization 0.4 s | no timeout |
+
+  Findings: warm, no Scenario of the five features exceeds 1.5 s at load 10 to 21 and 3.8 s at load 24 to 32 (load roughly 2.5x of the 1.5 s). The 6.8 to 9.7 s of the reviewer runs is 2 to 4x the worst loaded warm value; the cause that fits is spawn cost of `lean` / `tsgoparse` under memory pressure and a cold page cache (the oleans and binaries are re-read from disk), which this task could not reproduce without root (unproven, as the task warned). Nothing is cached or repeated per Scenario in an artifact of this repo (no lake build, no `.tmp` file reused: `checkPayment` is spawned afresh each time by design, S04/S05 mutate and restore the fixture). The slow work is inherent per-Scenario `lean` elaboration; hoisting it would be in `PaymentSteps.ts` (out of scope: step definitions). Whether `pnpm check`'s earlier Lean builds leave the cache cold: not measurable here; in the final `pnpm check` (load 23.6, builds preceding) the file took 2.8 s, i.e. no cold penalty seen.
+  Bound: 30 000 ms = >3x the worst value ever seen in the reviewers' runs (9.7 s), >7x the worst measured here (3.8 s), equal to the other projects, below the 900 s verify tag; a hang is still bounded. The task's "one third of the bound" margin is met: 9.7 s < 10 s.
+- Acceptance:
+  - `pnpm exec vitest run tests/vitest-projects.test.ts` -> exit 0, 7 passed (control on the pre-change config, same test file: 2 failed, `project gherkin has no explicit testTimeout (vitest falls back to 5000 ms): expected undefined to be type of 'number'` and `TypeError: Cannot convert undefined or null to object` for the missing `TIMEOUTS`)
+  - M1a drop `gherkin` from TIMEOUTS -> KILLED (2 failed: `project gherkin has no explicit testTimeout…`, `expected ['spawning','unit'] to deeply equal ['gherkin','spawning','unit']`)
+  - M1b restore the `definition.name !== "gherkin"` fallback -> KILLED (1 failed: `project gherkin has no explicit testTimeout…`)
+  - M2a gherkin `testTimeout: 5000` -> KILLED (2 failed: `project gherkin testTimeout is the 5000 ms default`, `gherkin.testTimeout: expected 5000 to be greater than 5000`)
+  - M2b unit `hookTimeout: 5000` -> KILLED (2 failed: `project unit hookTimeout is the 5000 ms default`, `unit.hookTimeout…`)
+  - M3 fourth project `extra` added to PROJECT_DEFINITIONS without a TIMEOUTS entry -> KILLED (3 failed: `project extra has no explicit testTimeout…` plus two project-set equality assertions). All mutations were reverted (`diff` against the saved copy clean).
+  - `pnpm exec vitest run --project gherkin` -> exit 0, 5 files, 31 passed, 87.0 s at load 26.1
+  - `git diff main...HEAD -- vitest.config.ts`: `spawning` and `unit` remain `30_000`/`30_000` (moved into the table, values unchanged)
+  - `pnpm typecheck:packages` -> exit 0; `node scripts/check-front-hygiene.mjs` -> exit 0; `node .tasks/tracker.mjs` -> exit 0; `node scripts/check-plan.mjs` -> exit 0 (280 tasks)
+  - `pnpm check` (final tree, load 23.6, 30 GiB free) -> exit 0; 216 files passed, 1 failed (3 failed tests, exactly the 3 KNOWN-FAILURE `evaluate-decision.differential` lines); zero `timed out in 5000` occurrences in the log. Run was on the commit below; the only later change is this task-file entry.
+- Tree: code commit d7ae2d9a (tree 203773268a516696a16dcabe703b1e6393b27993), based on main 632a33ff.
+- Baseline-only: yes
+- Probes: 5 mutations of the config (M1a, M1b, M2a, M2b, M3), 5 killed, 0 survivors.
+- Regenerated artifacts: unchanged (none touched).
+- Flakes: during the deliberate load run `pnpm exec vitest run --project unit` (load 20 to 34, run only to create load, no code change relevant) reported 4 failures: the 3 known evaluate-decision tests and `packages/translate/test/sourcemap.test.ts > every module's map verifies…`; the same file passed in the final `pnpm check` (load 23.6). Not investigated further; reviewer please note.
+- Evidence: commit d7ae2d9a on branch tsl/T-TRK-06-gherkin-timeouts; logs in the implementer scratchpad only.
+- Deviations: (1) cold cache not reproduced (needs root `purge`); the cold hypothesis stays unproven and the bound is set from the reviewers' reported worst time. (2) Cold run "after invalidating a Lean source" is not meaningful for this project: the slow steps spawn standalone `lean`, not lake. (3) Rule (e) asserts `> 5000` in addition to "not 5000", so a lowered 3000 fails too.
+- Open: none new. `PaymentSteps.ts` could avoid re-running `lean` for the baseline check in S03 to S05 (`checkPayment()` is called 1 to 3 times per Scenario); not filed, the gain is about 0.4 s per Scenario and the file is T-CLAIM-02 territory.
+- Next: a fourth project needs an entry in `TIMEOUTS` (the type and rule (e) both enforce it). Untracked `.lake/.lake/` in the worktree is an artifact of my `cp -Rc`; not committed.
