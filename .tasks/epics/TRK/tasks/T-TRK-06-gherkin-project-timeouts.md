@@ -3,9 +3,9 @@ id: T-TRK-06
 title: "The gherkin vitest project times out at its 5 s default under load: characterize the slow steps, then bound or remove the slowness, and pin the project timeouts"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-TRK-06
+claimed_at: 2026-10-04T22:25Z
 size: S
 priority: normal
 depends_on: [T-TRK-05]
