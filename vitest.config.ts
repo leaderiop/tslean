@@ -122,6 +122,25 @@ export const PROJECT_DEFINITIONS = [
   { name: "gherkin", include: GHERKIN_INCLUDE, exclude: [...configDefaults.exclude] },
 ] as const
 
+/**
+ * The ONE table of test and hook timeouts; every project reads its entry, none runs on vitest's 5000 ms default
+ * (tests/vitest-projects.test.ts rule (e)). A timeout is a bound on a hang, not a way to hide a slow test.
+ *
+ * - spawning : files that start the CLI, lake or lean run beside 3 other workers on a shared machine: the 5 s default
+ *              timed out two `extract.test.ts` tests at load 25-35 (T-TRK-02 round 2).
+ * - unit     : widening-flows.test.ts timed out three tests at load 42-50 (28.8 s alone vs 21.8 s on main, T-TRK-02 round 3).
+ * - gherkin  : T-TRK-06. Each Scenario that proves or extracts spawns `lean`, `tsgoparse` or the CLI. Measured warm in a
+ *              serial project: 1 to 1.5 s per payment/extract Scenario at load 10-21, up to 3.8 s at load 24-32 with a
+ *              second vitest project running beside it; two reviewer full-check runs saw 6.8 to 9.7 s (cold cache,
+ *              load 7-22, not reproducible warm). 30 s is >3x the worst observed value, equal to the other projects,
+ *              and still bounds a real hang. (ts_lean_verify.feature carries its own `@timeout-900000`: ~25-45 s per Scenario.)
+ */
+export const TIMEOUTS = {
+  spawning: { testTimeout: 30_000, hookTimeout: 30_000 },
+  unit: { testTimeout: 30_000, hookTimeout: 30_000 },
+  gherkin: { testTimeout: 30_000, hookTimeout: 30_000 },
+} as const satisfies Record<(typeof PROJECT_DEFINITIONS)[number]["name"], { readonly testTimeout: number; readonly hookTimeout: number }>
+
 const workersOf = { spawning: spawnWorkers, unit: unitWorkers, gherkin: 1 } as const
 
 export default defineConfig({
@@ -136,10 +155,8 @@ export default defineConfig({
         exclude: [...definition.exclude],
         fileParallelism: !serial && definition.name !== "gherkin",
         maxWorkers: serial ? 1 : workersOf[definition.name],
-        // Files that start the CLI, lake or lean run beside 3 other workers on a shared machine: the 5 s default
-        // timed out two `extract.test.ts` tests at load 25-35 (first full run of T-TRK-02 round 2). A real hang is still bounded.
-        // The unit project got the same bound in round 3: widening-flows.test.ts timed out three tests at load 42-50 (28.8 s alone vs 21.8 s on main).
-        ...(definition.name !== "gherkin" ? { testTimeout: 30_000, hookTimeout: 30_000 } : {}),
+        // Every project reads its bounds from TIMEOUTS (tests/vitest-projects.test.ts rule (e) fails on a project without one).
+        ...TIMEOUTS[definition.name],
         // Projects with different maxWorkers must not share a group; groups run one after the other.
         // spawning and unit share group 0 (one pool of the same size) unless their worker counts differ.
         sequence: { groupOrder: definition.name === "gherkin" ? 2 : definition.name === "unit" && spawnWorkers !== unitWorkers ? 1 : 0 },

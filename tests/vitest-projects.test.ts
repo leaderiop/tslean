@@ -1,7 +1,7 @@
 import { existsSync, globSync, readFileSync, statSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { GHERKIN_INCLUDE, PROJECT_DEFINITIONS, SPAWNING_TESTS, TEST_INCLUDE } from "../vitest.config.ts"
+import config, { GHERKIN_INCLUDE, PROJECT_DEFINITIONS, SPAWNING_TESTS, TEST_INCLUDE, TIMEOUTS } from "../vitest.config.ts"
 
 /**
  * Keeps the vitest project split (vitest.config.ts) honest:
@@ -14,6 +14,8 @@ import { GHERKIN_INCLUDE, PROJECT_DEFINITIONS, SPAWNING_TESTS, TEST_INCLUDE } fr
  *      Only RELATIVE imports are followed: a spawner reached through a package alias is not
  *      detected (README of scripts/check-steps says so).
  * Gherkin step files are their own serial project and exempt from (d).
+ *  (e) every project of the RESOLVED config has an explicit testTimeout and hookTimeout, none of them
+ *      vitest's 5000 ms default, and the TIMEOUTS table has exactly one entry per project (T-TRK-06).
  */
 
 // Built from pieces so that this file does not match its own rule.
@@ -89,5 +91,26 @@ describe("vitest project classification", () => {
     expect(reachesChildProcess("packages/translate/test/support/lean-probe.ts")).toBe("packages/translate/test/support/lean-probe.ts")
     expect(reachesChildProcess("packages/translate/test/loops.test.ts")).toBe("packages/translate/test/support/lean-probe.ts")
     expect(reachesChildProcess("tests/group-by-head.test.ts")).toBeUndefined()
+  })
+
+  it("(e) every project of the resolved config has an explicit testTimeout and hookTimeout, none the 5000 ms default", () => {
+    const resolved = (config.test?.projects ?? []) as ReadonlyArray<{ test?: { name?: string; testTimeout?: number; hookTimeout?: number } }>
+    expect(resolved.map((project) => project.test?.name).sort(), "the resolved projects are exactly PROJECT_DEFINITIONS").toEqual(PROJECT_DEFINITIONS.map((p) => p.name).sort())
+    for (const project of resolved) {
+      for (const key of ["testTimeout", "hookTimeout"] as const) {
+        const value = project.test?.[key]
+        expect(value, `project ${project.test?.name} has no explicit ${key} (vitest falls back to 5000 ms)`).toBeTypeOf("number")
+        expect(value, `project ${project.test?.name} ${key} is the 5000 ms default`).not.toBe(5000)
+        expect(value as number, `project ${project.test?.name} ${key} is not a bound above the default`).toBeGreaterThan(5000)
+      }
+    }
+  })
+
+  it("(e) the TIMEOUTS table has a key for each project and no other", () => {
+    expect(Object.keys(TIMEOUTS).sort()).toEqual(PROJECT_DEFINITIONS.map((p) => p.name).sort())
+    for (const [name, bounds] of Object.entries(TIMEOUTS)) {
+      expect(bounds.testTimeout, `${name}.testTimeout`).toBeGreaterThan(5000)
+      expect(bounds.hookTimeout, `${name}.hookTimeout`).toBeGreaterThan(5000)
+    }
   })
 })
