@@ -1015,7 +1015,7 @@ export function mapType(
     }
   }
 
-  if (facts.has("array")) {
+  if (certain(() => facts.has("array"))) {
     const args = typeArgumentsOf(ctx, type)
     if (args === undefined || args.length !== 1) {
       return typeDiagnostic(ctx, "TSL-E112", at, "array without exactly one element type")
@@ -1025,7 +1025,7 @@ export function mapType(
     return { k: "array", elem, readonly: adapter.referenceName(type) === "ReadonlyArray" }
   }
 
-  if (facts.has("tuple")) {
+  if (certain(() => facts.has("tuple"))) {
     return mapTuple(ctx, type, at, depth)
   }
 

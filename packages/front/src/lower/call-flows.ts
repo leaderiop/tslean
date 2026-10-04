@@ -122,7 +122,7 @@ function elementFlow(ctx: LowerContext, scratch: DetachedMapper, supplied: TsirT
     const found = nonRecordFlow(supplied, into, declarations(ctx.types))
     return found === undefined ? undefined : { to: into, ...found }
   }
-  const parts = ctx.adapter.typeFacts(element).has("tuple") ? certain(() => ctx.adapter.typeArguments(element)) : undefined
+  const parts = certain(() => ctx.adapter.typeFacts(element).has("tuple")) ? certain(() => ctx.adapter.typeArguments(element)) : undefined
   const items = supplied.k === "tuple" ? supplied.elems : supplied.k === "array" && parts !== undefined ? parts.map(() => supplied.elem) : undefined
   if (parts === undefined || items === undefined) return undefined
   for (let i = 0; i < Math.min(parts.length, items.length); i++) {

@@ -43,6 +43,29 @@ async function run(method: string | undefined, at: number): Promise<Run> {
   }
 }
 
+/** At most `SAMPLES` panic positions per method, evenly strided, always with the first and last call and the
+ * positions a removed `certain` is known to need (each index is a call at which removing one `certain` turns a refusal into an extraction, found by mutating over the full sweep; see the task handoff).
+ * Methods with few calls are swept in full. */
+const SAMPLES = Number(process.env.PANIC_SAMPLES ?? 24)
+const SENSITIVE: Readonly<Record<string, readonly number[]>> = {
+  getTypeArguments: [45, 72, 76],
+  getSignaturesOfType: [55, 57],
+  isTupleType: [125],
+  isArrayType: [61, 118],
+  getIndexInfosOfType: [32],
+  getTypeAtLocation: [95],
+  getPropertiesOfType: [6, 33],
+  getSymbolAtLocation: [36],
+  getTypeOfSymbol: [58, 62],
+  getReturnTypeOfSignature: [24],
+}
+function sampled(method: string, calls: number): number[] {
+  const stride = Math.max(1, Math.ceil(calls / SAMPLES))
+  const picks = new Set<number>([0, calls - 1, ...(SENSITIVE[method] ?? [])])
+  for (let at = 0; at < calls; at += stride) picks.add(at)
+  return [...picks].filter((at) => at >= 0 && at < calls).sort((a, b) => a - b)
+}
+
 describe("a contained checker panic never accepts what the lowering refuses (T-CHK-04)", () => {
   it("the fixture is refused where it must be", async () => {
     const base = await run(undefined, -1)
@@ -58,13 +81,13 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     for (const name of ["fill", "mapSet", "fromString", "mapFromMap", "values", "unionParam"]) expect(base.outcomes[name], name).toBe("refused:TSL-E305")
   })
 
-  it.each(["getSymbolAtLocation", "getShorthandAssignmentValueSymbol", "getPropertiesOfType", "getSignaturesOfType", "getTypeAtLocation", "getParameterType", "getResolvedSignature", "getContextualType", "getIndexInfosOfType", "getTypeArguments", "getTypeOfSymbol", "isTypeAssignableTo", "getReturnTypeOfSignature"])(
+  it.each(["getSymbolAtLocation", "getShorthandAssignmentValueSymbol", "getPropertiesOfType", "getSignaturesOfType", "getTypeAtLocation", "getParameterType", "getResolvedSignature", "getContextualType", "getIndexInfosOfType", "getTypeArguments", "getTypeOfSymbol", "isTypeAssignableTo", "getReturnTypeOfSignature", "isTupleType", "isArrayType"])(
     "%s",
     async (method) => {
       const base = await run(undefined, -1)
       const counted = await run(method, Number.MAX_SAFE_INTEGER)
       const unaccepted: string[] = []
-      for (let at = 0; at < counted.calls; at++) {
+      for (const at of sampled(method, counted.calls)) {
         const faulty = await run(method, at)
         if (faulty.threw) continue
         for (const [decl, outcome] of Object.entries(base.outcomes)) {

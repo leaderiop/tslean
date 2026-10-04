@@ -3,7 +3,7 @@ id: T-CHK-04
 title: "Lowering and call-flows through the adapter; call-flows tested through its own interface"
 phase: CHK
 lane: front
-status: in-progress
+status: review
 owner: claude-impl-chk04
 claimed_at: 2026-10-04T13:56Z
 size: L
@@ -233,3 +233,25 @@ No new production interface. `libraryCallFlowRefusal(ctx: LowerContext, node: No
 - Deviations: (1) `lower-panic.test.ts` takes about 160 s under load and runs in every full check: ask to trim (sample indices with a stride on the methods with >100 calls, or cap per method) to under about 60 s while keeping each deleted-`certain` mutation killed.
 - Open: none new.
 - Next: fix the tuple/array fact reads and trim the sweep; then review resumes at step 3 with a full run only when approving.
+
+### 2026-10-04T18:50Z · claude-impl-chk04 · in-progress → review (review round 3)
+- Did: (1) the lazily decoded `tuple`/`array` facts are read through `certain` at all three consumers: `call-flows.ts:125` (`certain(() => typeFacts(element).has("tuple"))`), `types.ts:1018` and `:1028` (`certain(() => facts.has("array"))`, `certain(() => facts.has("tuple"))`); the deferral runs inside `FactSet.has`, so a contained `isTupleType`/`isArrayType` panic now throws and the declaration is refused (`TSL-E241`) instead of reading as "not a tuple". Grep of every `facts.has(` / `typeFacts(...).has(` / `defer(`: `tuple`/`array` are the only lazy facts (`FactSet.has` and `size`/`forEach` settle only for them); no other reader of them exists (`module-init.ts` `hasFact`/`isPrimitive` ask only eager facts). (2) `lower-panic.test.ts` sweeps 15 raw methods (added `isTupleType`, `isArrayType`) and samples at most 24 evenly strided call indices per method (all calls for methods with fewer), always with the first, last and the `SENSITIVE` indices (calls at which removing one `certain` turns a refusal into `extracted`, found by mutating over the full sweep). `PANIC_SAMPLES=100000` restores the full sweep. (3) `T-CHK-11` `depends_on` + `T-OUT-05` (the rebase onto `8aa40d7d` brought T-OUT-05, which shares `context.ts`/`module-init.ts` with T-CHK-11: tracker V8 error). `.tasks/TRACKER.md` regenerated.
+- Acceptance:
+  - `pnpm typecheck:packages` -> exit 0
+  - `node scripts/check-front-hygiene.mjs` -> exit 0 (ok)
+  - `node .tasks/tracker.mjs` -> exit 0 after the T-CHK-11 edge and `--write` (before: exit 1, V8 T-CHK-11/T-OUT-05)
+  - `node scripts/check-plan.mjs` -> exit 0 (280 tasks valid)
+  - `node scripts/gen-tsir-goldens.mjs --check` -> exit 0 (48 byte-identical)
+  - `node scripts/gen-corpus-lean.mjs --check` -> exit 0 (129 byte-identical)
+  - `pnpm vitest run packages/front/test/{call-flows,lower-expr,tsapi,ownership-exact,types,lower-panic}.test.ts` -> exit 0, 645 passed
+  - `pnpm vitest run packages/front` -> exit 0, 54 files, 3959 passed
+  - `pnpm vitest run packages/front/test/lower-panic.test.ts` -> exit 0, 16 passed, 58 s wall (was about 160 s; measured at load average 18-42; 34-48 s on a quiet machine)
+- Tree: not recorded (reviewer records on approval). Base: rebased on main `8aa40d7d`.
+- Baseline-only: not run (no full `pnpm check`; §7 does not require it: no `scripts/**`, config, lockfile or schema change).
+- Probes: removed-`certain` mutations, every `certain(() => X)` -> `(X)` in `packages/front/src` outside `tsapi.ts` (56 sites). With the trimmed sweep: 18 killed by `lower-panic.test.ts`. With the full sweep (`PANIC_SAMPLES=100000`, scoped to the method behind each site): the same 18 are killed, no more, so the trimmed sweep loses none. The 18 (call-flows.ts:53, :64, :83, :85, :125 x2 (isTupleType and getTypeArguments), :176, :189, :190; expr.ts:1165, :1708; types.ts:614, :1018, :1455, :1465, :1529, :1662, :1670) were first found killed by the sweep, then re-run after trimming: 18/18 KILLED, 0 survivors among them; the new `isTupleType` mutation dies at `isTupleType#125`, the `array` mutation at `isArrayType#61/72/118`. Of the other 38 sites: 12 wrap adapter reads that touch no swept raw method (`unionParts`, `intersectionParts`, `primaryDeclaration`, `sourceFileOf`, `signatureShape.parameters`/`shape`), 25 wrap swept methods but survive the full sweep too (killed, if at all, by the unit cases of earlier rounds; unchanged by this round), and `types.ts:1028` is an equivalent mutant: `has("array")` at :1018 settles both lazy facts first, so a `isTupleType` panic already throws there.
+- Regenerated artifacts: unchanged (goldens 48, corpus 129 byte-identical; digest not regenerated, no output change).
+- Flakes: none.
+- Evidence: none.
+- Deviations: (1) reviewer's `isTupleType #185` does not exist on this tree (the sweep counts 144 `isTupleType` and 143 `isArrayType` calls), so the sensitive index recorded is the one that exists (`isTupleType#125`, `isArrayType#61`). (2) `T-CHK-11` `depends_on` edited (own task; V8 after rebase). (3) the sample count is overridable by `PANIC_SAMPLES` for mutation sweeps. (4) mutation counts above for 38 non-sweep-killed sites were not re-run against the whole suite this round.
+- Open: none new.
+- Next: review resumes at step 3; run the full gate once on approval.

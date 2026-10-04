@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: critical-path
-depends_on: [T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-FLOW-08, T-BLT-03, T-BLT-06]
+depends_on: [T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-FLOW-08, T-BLT-03, T-BLT-06, T-OUT-05]
 human_gate: null
 touches:
   - "packages/front/src/origin.ts"
