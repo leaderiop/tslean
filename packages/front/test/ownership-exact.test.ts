@@ -643,6 +643,34 @@ describe("widening flows the translator converts (T-P3-14)", () => {
     expect(intoDst({ ...choose(literal, literal), test: probe } as TsirExpr)).toEqual([])
   })
 
+  it("every leaf of a conditional or logical choice is judged at the SAME target as the choice itself", () => {
+    // The target decides the array-viewed-as-record refusal (T-P3-15) and the excess-key check of a spread: a leaf
+    // judged without it would be looser than the leaf alone. A choice is exact iff every leaf alone is exact at the
+    // target.
+    const arrayLiteral = { k: "array", items: [], type: { k: "array", elem: { k: "num" }, readonly: false }, span: meta.span } as unknown as TsirExpr
+    const spread = { k: "spreadUpdate", base: literal, fields: [], type: SRC, span: meta.span } as unknown as TsirExpr
+    // A function's returns are judged at its declared result type (`DST`): the one place a target reaches `flowExact`.
+    const exact = (value: TsirExpr) => analyzeExactness(program([{ k: "return", value }])).exactResults.length > 0
+    const leaves: ReadonlyArray<readonly [string, TsirExpr]> = [["record literal", literal], ["array literal", arrayLiteral], ["spread", spread], ["parameter", probe]]
+    // Anchor the premise: an array literal is refused alone only because the target is a record (T-P3-15).
+    expect(leaves.map(([, leaf]) => exact(leaf))).toEqual([true, false, true, false])
+    const wrappers: ReadonlyArray<readonly [string, (a: TsirExpr, b: TsirExpr) => TsirExpr]> = [
+      ["cond", choose],
+      ["or", (a, b) => either("or", a, b)],
+      ["and", (a, b) => either("and", a, b)],
+      ["nullish", (a, b) => either("nullish", a, b)],
+      ["nested cond", (a, b) => choose(choose(a, literal), b)],
+      ["nested logic in cond", (a, b) => choose(either("or", literal, a), b)],
+    ]
+    for (const [wrapper, wrap] of wrappers) {
+      for (const [leftName, left] of leaves) {
+        for (const [rightName, right] of leaves) {
+          expect(exact(wrap(left, right)), `${wrapper}(${leftName}, ${rightName})`).toBe(exact(left) && exact(right))
+        }
+      }
+    }
+  })
+
   it("a returns-operand call is not followed: `Object.assign(literal, x)` is the literal with x's keys (the identity-source exclusion)", () => {
     // `identitySources` follows a returns-operand mutator (`retyped: false`), but exactness does not: the operand is
     // mutated in place, so its literal key set no longer describes the result.
