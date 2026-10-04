@@ -3,9 +3,9 @@ id: T-PIPE-05
 title: "DRT through the pipeline: corpusFunctions and buildOracle move to pipeline/drt-corpus.ts, and drt tests stop importing cli"
 phase: PIPE
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-PIPE-05
+claimed_at: 2026-10-04T22:20Z
 size: S
 priority: normal
 depends_on: [T-PIPE-04, T-RUN-01]
