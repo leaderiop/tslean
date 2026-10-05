@@ -13,15 +13,15 @@
 | [BLT](epics/BLT/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 17 | 43 % |
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 56 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [RUN](epics/RUN/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 9 | 29 % |
+| [RUN](epics/RUN/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 69 % |
 | [CLAIM](epics/CLAIM/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 6 | 21 % |
 | [CHK](epics/CHK/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 12 | 31 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 52 | 5 | 0 | 0 | 0 | 1 | 55 | 0 | 113 | 49 % |
+| **all** | 52 | 4 | 0 | 0 | 0 | 1 | 56 | 0 | 113 | 50 % |
 
-Sizes: S = 50, M = 42, L = 21 · remaining effort ≈ 88 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 50, M = 42, L = 21 · remaining effort ≈ 86.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -125,7 +125,7 @@ _None._
 | C06.5 | A stack overflow in the real TS confirms a counterexample; it should count as out of mode… | T-RUN-02 (`done`) | closed |
 | C06.6 | The encoder and `reify` share a wire contract that no module owns. `__result` is spelled … | T-RUN-05 (`todo`) | open |
 | C06.7 | The DRT oracle protocol has no post-state channel. The Lean oracle answers only a declara… | T-RUN-06 (`todo`) | open |
-| C06.8 | A fault that belongs to no call (an unhandled rejection or timer throw after a call retur… | T-RUN-08 (`claimed`) | open |
+| C06.8 | A fault that belongs to no call (an unhandled rejection or timer throw after a call retur… | T-RUN-08 (`done`) | closed |
 | C07.1 | Pipeline steps (extract, translate, build, audit) are wired separately in each command. N… | T-PIPE-04 (`done`) | closed |
 | C07.2 | The Lean toolchain path is hard-coded: 24 `…/.elan/bin/lake` spellings in 24 files, plus … | T-PIPE-01 (`done`), T-PIPE-03 (`done`), T-PIPE-06 (`todo`) | open |
 | C07.3 | `verify` spawns `node scripts/check-lean-axioms.mjs` and regex-parses its stdout, althoug… | T-PIPE-02 (`done`) | closed |
@@ -181,7 +181,7 @@ _None._
 - **W6** — T-FLOW-04 ✓, T-FLOW-09 ✓, T-NAME-01 ✓, T-CHK-04
 - **W7** — T-FLOW-10 ✓, T-FLOW-14 ✓, T-NAME-EXIT ✓, T-CHK-05, T-OUT-01 ✓
 - **W8** — T-FLOW-08, T-BLT-02 ✓, T-BLT-10 ✓, T-RUN-01 ✓, T-CHK-07, T-OUT-02 ✓, T-OUT-04 ✓
-- **W9** — T-BLT-03, T-BLT-13 ✓, T-RUN-08, T-PIPE-04 ✓
+- **W9** — T-BLT-03, T-BLT-13 ✓, T-RUN-08 ✓, T-PIPE-04 ✓
 - **W10** — T-FLOW-05, T-BLT-16 ✓, T-RUN-02 ✓, T-PIPE-05 ✓, T-PIPE-08 ✓, T-CHK-08
 - **W11** — T-FLOW-07, T-BLT-05, T-VAL-05, T-PIPE-09 ✓, T-PIPE-10
 - **W12** — T-BLT-06, T-RUN-03, T-CLAIM-02
@@ -314,7 +314,7 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | [T-RUN-05](epics/RUN/tasks/T-RUN-05-encoder-replay-contract.md) | One owner of the encoder–replay wire contract: __result and parameters are bound by id only | `todo` | — | M |  | W16 | T-CLAIM-03, T-BLT-07, T-NAME-01, T-FLOW-01, T-PS-17, T-PS-18, T-PS-22, T-BLT-08 | D-06, D-10, D-03 | C06.6, C03.6 | — |
 | [T-RUN-06](epics/RUN/tasks/T-RUN-06-drt-post-state-channel.md) | The DRT oracle protocol carries post-state: backward functions are run and compared on result and on every mutated argument, on both the return and the throw path | `todo` | — | L | soundness | W17 | T-OUT-03, T-CLAIM-04, T-RUN-04, T-VAL-06, T-P4-07, T-P2-55 | D-05, D-06, D-10 | C06.7 | — |
 | [T-RUN-07](epics/RUN/tasks/T-RUN-07-regenerate-drt-mutation-report.md) ★ | Regenerate the committed DRT mutation report once the corpus text is final (stale since T-OUT-01), and gate its staleness | `todo` | — | S |  | W23 | T-RUN-01, T-BLT-EXIT, T-FLOW-EXIT, T-OUT-EXIT, T-CHK-EXIT, T-VAL-EXIT, T-CLAIM-EXIT, T-NAME-EXIT, T-SRC-EXIT, T-REF-EXIT, T-BUG-EXIT | D-06 | C06.1 | — |
-| [T-RUN-08](epics/RUN/tasks/T-RUN-08-no-owner-runner-fault.md) | Decide and implement what a runner fault with no owning call becomes (an unhandled rejection after a call returned must not turn the next call into `runner: died`) | `claimed` | impl-RUN08 | M |  | W9 | T-RUN-01 | D-06 | C06.8 | — |
+| [T-RUN-08](epics/RUN/tasks/T-RUN-08-no-owner-runner-fault.md) | Decide and implement what a runner fault with no owning call becomes (an unhandled rejection after a call returned must not turn the next call into `runner: died`) | `done` | impl-RUN08 | M |  | W9 | T-RUN-01 | D-06 | C06.8 | — |
 | [T-RUN-EXIT](epics/RUN/tasks/T-RUN-EXIT-run-exit.md) ★ | Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W24 | T-RUN-01, T-RUN-02, T-RUN-03, T-RUN-04, T-RUN-05, T-RUN-06, T-RUN-07, T-RUN-08, T-P4-07 | D-06, D-07, D-08, D-10 | — | — |
 
 ### [PIPE — CLI pipeline and Lean toolchain seam](epics/PIPE/README.md)
