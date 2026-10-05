@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { LIB_CALL_MODELS } from "../src/expr.ts"
+import { FACADE } from "../src/facade.ts"
 import { translate } from "../src/index.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { translateOne } from "./support/translate-one.ts"
@@ -186,7 +186,8 @@ describe("array methods with a callback use the monadic facade (T-P0-29)", () =>
   const self = e({ k: "var", ref: "l:t" }, NODE)
   const kids = e({ k: "field", name: "kids", optionalChain: false, obj: self }, { k: "array", elem: NODE, readonly: true })
   const listOfStr = { k: "array", elem: STR, readonly: false } as TsirType
-  const call = (model: string, type: TsirType) => e({ k: "libCall", model, receiver: kids, args: [lambda] }, type)
+  // The form is the front end's recorded decision, which the translator reads (`libCall.form`).
+  const call = (model: string, type: TsirType) => e({ k: "libCall", model, form: `Array.${model.split(".").pop()}`, receiver: kids, args: [lambda] }, type)
 
   it("map, filter, some and every apply the callback first and the receiver last", () => {
     const m = mod(P, [node], [fn(P, "names", [["t", NODE]], listOfStr, [{ k: "return", value: call("lib:es/ReadonlyArray#prototype.map", listOfStr) }])])
@@ -200,26 +201,28 @@ describe("array methods with a callback use the monadic facade (T-P0-29)", () =>
 
   it("flat is the pure receiver-only facade", () => {
     const nested = { k: "array", elem: listOfStr, readonly: true } as TsirType
-    const flat = e({ k: "libCall", model: "lib:es/ReadonlyArray#prototype.flat", receiver: e({ k: "var", ref: "l:xs" }, nested), args: [] }, listOfStr)
+    const flat = e({ k: "libCall", model: "lib:es/ReadonlyArray#prototype.flat", form: "Array.flat", receiver: e({ k: "var", ref: "l:xs" }, nested), args: [] }, listOfStr)
     expect(translateOne({ expr: flat }, { params: { xs: nested } }).bodyLines).toEqual(["return (TsLean.Array.flat xs)"])
   })
 })
 
-describe("every library call of the corpus has a facade row (T-P0-29)", () => {
-  it("no libCall model of a golden is emitted as a name the facade does not define", () => {
+describe("every library call of the corpus carries a form with a facade row (T-P0-29, T-BLT-07)", () => {
+  it("no libCall of a golden is emitted as a name the facade does not define", () => {
     const dir = join(REPO, "fixtures/golden/tsir")
-    const models = new Set<string>()
+    const calls: { readonly model: string; readonly form: unknown }[] = []
     const walk = (value: unknown): void => {
       if (value === null || typeof value !== "object") return
       if (Array.isArray(value)) return value.forEach(walk)
       const node = value as Record<string, unknown>
-      if (node["k"] === "libCall" && typeof node["model"] === "string") models.add(node["model"])
+      if (node["k"] === "libCall" && typeof node["model"] === "string") calls.push({ model: node["model"], form: node["form"] })
       for (const key of Object.keys(node)) walk(node[key])
     }
     for (const file of readdirSync(dir).filter((f) => f.endsWith(".tsir.json"))) walk(JSON.parse(readFileSync(join(dir, file), "utf8")))
-    expect(models.size).toBeGreaterThan(3)
-    const known = new Set([...LIB_CALL_MODELS, "lib:es/Map#constructor", "lib:es/Set#constructor"])
-    expect([...models].filter((m) => !known.has(m)).sort()).toEqual([])
+    expect(new Set(calls.map((c) => c.model)).size).toBeGreaterThan(3)
+    const es = calls.filter((c) => c.model.startsWith("lib:es/"))
+    expect(es.length).toBeGreaterThan(3)
+    // Every ES call records a form, and the facade has a row for it (the table is complete by type; this checks the corpus).
+    expect(es.filter((c) => typeof c.form !== "string" || !Object.hasOwn(FACADE, c.form)).map((c) => c.model)).toEqual([])
   })
 })
 

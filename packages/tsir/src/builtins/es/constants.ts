@@ -1,8 +1,8 @@
 import { registerConstants } from "../catalogue.ts"
 import type { BuiltinConstant } from "../catalogue.ts"
 
-/** The union of `front/src/lower/expr.ts#LIB_CONSTS` (id by spelling) and
- * `translate/src/expr.ts#LIB_CONST_VALUES` (id by JavaScript value); every
+/** The ES library constants: the id, the spellings the front end reads (a global, or the namespace object a qualified name starts with; `libConstOf` checks by the checker's symbol)
+ * and the JavaScript value the translator emits (`libconst-rows.test.ts`); every
  * entry but `undefined` has a numeric value (`libconst-rows.test.ts`). */
 const CONSTANTS: readonly BuiltinConstant[] = [
   { id: "lib:es/NaN#value", spellings: ["NaN"], value: Number.NaN },

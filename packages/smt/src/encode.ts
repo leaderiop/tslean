@@ -1,4 +1,6 @@
 import { NO_LIBRARY_FACTS, functionFlows, programFlowContext, programTypeTable } from "@ts-lean/tsir"
+import { declResolver, libCallForm } from "@ts-lean/tsir/builtins"
+import type { FormId } from "@ts-lean/tsir/builtins"
 import type { DeclFlows, FlowSite, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TypeTable } from "@ts-lean/tsir"
 import { localCopySymbol, localSymbol, recordCtorSymbol, recordSortSymbol, selectorSymbol } from "./names.ts"
 
@@ -70,13 +72,12 @@ const BOOL = "Bool"
 const MAX_SAFE = "9007199254740991"
 
 type RoundKind = "floor" | "ceil" | "trunc" | "round"
-/** The one-argument rounding members of `Math` the encoder models (the
- * registry ids of packages/front/src/registry/es.ts). */
-const ROUNDING: ReadonlyMap<string, RoundKind> = new Map([
-  ["lib:es/Math#floor", "floor"],
-  ["lib:es/Math#ceil", "ceil"],
-  ["lib:es/Math#trunc", "trunc"],
-  ["lib:es/Math#round", "round"],
+/** The one-argument rounding forms of `Math` the encoder models (call forms of the builtin catalogue). */
+const ROUNDING: ReadonlyMap<FormId, RoundKind> = new Map<FormId, RoundKind>([
+  ["Math.floor", "floor"],
+  ["Math.ceil", "ceil"],
+  ["Math.trunc", "trunc"],
+  ["Math.round", "round"],
 ])
 
 /** The reserved spec binding for the function's result (T-PS-02). */
@@ -1202,7 +1203,8 @@ class Encoder {
         this.reportUnsupported(`call to ${String(expr.callee)}`)
         return OPAQUE
       case "libCall": {
-        const rounding = ROUNDING.get(String(expr.model))
+        const form = libCallForm(expr, declResolver({ resolve: (id) => this.types.decl(id) }))
+        const rounding = form === null ? undefined : ROUNDING.get(form)
         if (rounding !== undefined && expr.receiver === null && expr.args.length === 1) {
           const arg = this.expr(expr.args[0]!, path)
           if (arg.s === JS_NUM) return { t: this.numRound(rounding, arg.t, path.g), s: JS_NUM }

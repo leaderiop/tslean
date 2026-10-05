@@ -50,17 +50,6 @@ function ctxSpan(ctx: LowerContext, node: Node): SourceSpan {
   return spanOf(node, ctx.sf, ctx.repoRoot)
 }
 
-/** The ES library's constant values, by the global they are read through (a
- * bare identifier, or the global namespace object a qualified name starts
- * with). A spelling is only a candidate: `libConstOf` checks by the checker's
- * symbol that the global really is the library's (a local, a parameter or an
- * import named `NaN`, `Math` or `Number` is not; T-P0-54). Derived from the
- * catalogue's constant rows (D-03 §5); deleted by T-BLT-07 with its last reader,
- * `translate/test/libconst-rows.test.ts`. */
-export const LIB_CONSTS: ReadonlyMap<string, string> = new Map<string, string>(
-  builtinConstants().flatMap((constant) => constant.spellings.map((spelling) => [spelling, constant.id] as const)),
-)
-
 function isNumType(type: TsirType): boolean {
   // Number literal types (e.g. the type of `2`) are numeric operands.
   return type.k === "num" || (type.k === "lit" && typeof type.value === "number")

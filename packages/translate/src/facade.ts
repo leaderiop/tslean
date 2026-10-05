@@ -1,0 +1,200 @@
+import { libCallForm } from "@ts-lean/tsir/builtins"
+import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
+import type { TsirExpr, TsirType } from "@ts-lean/tsir"
+import { TranslatorRefusal } from "./refusal.ts"
+
+/** The translator's whole library knowledge: which Lean term a call FORM emits (D-03 §8, T-BLT-07).
+ *
+ * The front end decides which form a library call is (`libCall.form`, the catalogue's `selectForm`); the
+ * translator reads that decision and looks the form up here. `FACADE` is keyed by the closed union `FormId`, so a
+ * form without a row is a compile error, not a test failure. A row holds the Lean names it may emit (probed in
+ * real Lean by `facade.test.ts`) and an `emit` returning the function, whether the application is fallible
+ * (bound with `←`), and the arguments in their final order, the receiver included.
+ *
+ * What stays here is Lean REPRESENTATION, never a form decision: the facade choice by element key kind
+ * (`hasM`/`ofValuesM` for number keys, `sortDefaultStr` vs `sortDefault`) reads the call's types, because two
+ * `frac` keys cannot be told apart (T-P1-21) while string and boolean keys keep the pure term. */
+
+/** One library call, its operands already emitted (and bound) by `emitExpr`. */
+export interface FacadeCall {
+  readonly form: FormId
+  /** The receiver as an application argument (parenthesised), or `null` for a static member. */
+  readonly receiver: string | null
+  /** The arguments as application arguments (parenthesised), in source order. */
+  readonly args: readonly string[]
+  /** The same arguments, unparenthesised (a list literal separates them with commas). */
+  readonly bareArgs: readonly string[]
+  readonly receiverType: TsirType | null
+  readonly argTypes: readonly TsirType[]
+  readonly resultType: TsirType
+}
+
+export type FacadeEmission = { readonly fn: string; readonly monadic: boolean; readonly args: readonly string[] }
+
+export interface FacadeRow {
+  /** Every `TsLean` name `emit` may produce; `facade.test.ts` checks each one exists in real Lean. */
+  readonly names: readonly string[]
+  readonly emit: (call: FacadeCall) => FacadeEmission | TranslatorRefusal
+}
+
+const JS_KEY_NUM = "TsLean.JsKey.num"
+const JS_KEY_BOOL = "TsLean.JsKey.bool"
+const JS_KEY_STR = "TsLean.JsKey.str"
+
+/** The `JsKey` constructor a set of `elem` holds. */
+export function setKey(elem: TsirType): string {
+  return elem.k === "num" ? JS_KEY_NUM : elem.k === "bool" ? JS_KEY_BOOL : JS_KEY_STR
+}
+
+const setElemKey = (type: TsirType | null): string => (type !== null && type.k === "set" ? setKey(type.elem) : JS_KEY_STR)
+
+const recv = (call: FacadeCall): readonly string[] => (call.receiver === null ? [] : [call.receiver])
+
+/** A callback form: monadic, the callback(s) first and the receiver LAST (structural recursions on the list;
+ * `TsLean.Array` proves `partial_fixpoint` monotonicity for each, T-P0-29/T-P0-30). */
+const receiverLast = (fn: string): FacadeRow => ({ names: [fn], emit: (call) => ({ fn, monadic: true, args: [...call.args, ...recv(call)] }) })
+
+/** A fallible member with the receiver first. */
+const receiverFirst = (fn: string): FacadeRow => ({ names: [fn], emit: (call) => ({ fn, monadic: true, args: [...recv(call), ...call.args] }) })
+
+/** A pure member with the receiver first. */
+const pureFirst = (fn: string): FacadeRow => ({ names: [fn], emit: (call) => ({ fn, monadic: false, args: [...recv(call), ...call.args] }) })
+
+const math = (member: string): FacadeRow => receiverFirst(`TsLean.Math.${member}`)
+
+const noEmission = (form: FormId, why: string): FacadeRow => ({
+  names: [],
+  emit: () => new TranslatorRefusal("TSL-E500", `the library call form \`${form}\` ${why}`),
+})
+
+const notModelled = (form: FormId): FacadeRow => noEmission(form, "is not modelled yet (T-BLT-08)")
+
+/** `includes` (SameValueZero, ECMA-262 §7.2.11) and `indexOf` (strict equality, §7.2.14) over number elements: the
+ * equality function leads. Both are FALLIBLE: two erased `frac` operands cannot be compared, so the equality fails
+ * `nonIntegral` there exactly like `JsNum.strictEq` (T-P1-21). */
+const withEquality = (fn: string, eq: string): FacadeRow => ({
+  names: [fn, eq],
+  emit: (call) => ({ fn, monadic: true, args: [eq, ...recv(call), ...call.args] }),
+})
+
+export const FACADE: { readonly [F in FormId]: FacadeRow } = {
+  "Array.map": receiverLast("TsLean.Array.mapM"),
+  "Array.map:idx": receiverLast("TsLean.Array.mapIdxM"),
+  "Array.filter": receiverLast("TsLean.Array.filterM"),
+  "Array.filter:idx": receiverLast("TsLean.Array.filterIdxM"),
+  "Array.find": receiverLast("TsLean.Array.findM"),
+  "Array.find:idx": receiverLast("TsLean.Array.findIdxM"),
+  "Array.some": receiverLast("TsLean.Array.someM"),
+  "Array.some:idx": receiverLast("TsLean.Array.someIdxM"),
+  "Array.every": receiverLast("TsLean.Array.everyM"),
+  "Array.every:idx": receiverLast("TsLean.Array.everyIdxM"),
+  // `xs.reduce(f, init)`: a left fold in evaluation order, monadic callback `(accumulator, element)`; the empty
+  // array yields `init` (the no-initial-value form throws a TypeError and is no form: the call stays opaque).
+  "Array.reduce": receiverLast("TsLean.Array.reduceM"),
+  "Array.reduce:idx": receiverLast("TsLean.Array.reduceIdxM"),
+  // `xs.flat()` (depth 1): pure.
+  "Array.flat": pureFirst("TsLean.Array.flat"),
+  // `xs.slice(b?, e?)`: clamped relative bounds, BOTH explicit in the facade: an absent start is `0` and an absent
+  // end is `xs.length` (ECMA-262 §23.1.3.27 steps 3-9). Fallible on a `frac` bound.
+  "Array.slice": {
+    names: ["TsLean.Array.slice", "TsLean.JsNum.int", "TsLean.Array.length"],
+    emit: (call) => ({
+      fn: "TsLean.Array.slice",
+      monadic: true,
+      args: [...recv(call), call.args[0] ?? "(TsLean.JsNum.int 0)", call.args[1] ?? `(TsLean.Array.length ${call.receiver})`],
+    }),
+  },
+  // `xs.concat(ys)` for an array of the receiver's element type: pure `++`.
+  "Array.concat": pureFirst("TsLean.Array.concat"),
+  "Array.includes:num": withEquality("TsLean.Array.includesM", "TsLean.Array.sameValueZeroNumM"),
+  "Array.indexOf:num": withEquality("TsLean.Array.indexOfM", "TsLean.Array.strictNumM"),
+  // `xs.sort()` (ECMA-262 §23.1.3.30.2: the keys are `ToString` of the elements, compared by code units). Strings
+  // are their own keys and the order is total, so the string sort is pure; numbers are displayed by the fallible
+  // `String()` row. The element kind is Lean representation, not a form.
+  "Array.sort:default": {
+    names: ["TsLean.Array.sortDefaultStr", "TsLean.Array.sortDefault"],
+    emit: (call) => {
+      const elem = call.receiverType !== null && call.receiverType.k === "array" ? call.receiverType.elem.k : undefined
+      if (elem === "str") return { fn: "TsLean.Array.sortDefaultStr", monadic: false, args: [...recv(call), ...call.args] }
+      if (elem === "num") return { fn: "TsLean.Array.sortDefault", monadic: true, args: [...recv(call), ...call.args] }
+      return new TranslatorRefusal("TSL-E500", "the library call form `Array.sort:default` has no facade row for this element type (strings and numbers only)")
+    },
+  },
+  // `xs.sort(cmp)` (EL-COMP-014 §7): the comparator is called on every ordered pair and the sort is exact on a
+  // consistent comparator; an inconsistent, throwing or frac-valued one fails the model.
+  "Array.sort:cmp": receiverLast("TsLean.Array.sort"),
+  // `Array.isArray` lowers to the `typeTest` node (T-BLT-03), never to a `libCall`.
+  "Array.isArray": noEmission("Array.isArray", "is lowered to a type test, not emitted as a facade call"),
+  "String.split": {
+    names: ["TsLean.JsString.split"],
+    // split (s) (sep : Option JsString) (limit : Option JsNum)
+    emit: (call) => ({
+      fn: "TsLean.JsString.split",
+      monadic: true,
+      args: [...recv(call), call.args[0] === undefined ? "none" : `(some ${call.args[0]})`, call.args[1] === undefined ? "none" : `(some ${call.args[1]})`],
+    }),
+  },
+  // `max`/`min` take the argument LIST (variadic in JS).
+  "Math.max": { names: ["TsLean.Math.max"], emit: (call) => ({ fn: "TsLean.Math.max", monadic: true, args: [`[${call.bareArgs.join(", ")}]`] }) },
+  "Math.min": { names: ["TsLean.Math.min"], emit: (call) => ({ fn: "TsLean.Math.min", monadic: true, args: [`[${call.bareArgs.join(", ")}]`] }) },
+  "Math.floor": math("floor"),
+  "Math.ceil": math("ceil"),
+  "Math.trunc": math("trunc"),
+  "Math.round": math("round"),
+  "Math.abs": math("abs"),
+  "Math.sign": math("sign"),
+  "Math.pow": math("pow"),
+  // `s.has(v)`: the set holds `JsKey`s, so the argument is wrapped in the key the element type names. A set of
+  // numbers uses the fallible `hasM` (two erased `frac` keys cannot be told apart, T-P1-21); strings and booleans
+  // keep the pure `has` (SameValueZero, ECMA-262 §24.2.3.7).
+  "Set.has": {
+    names: ["TsLean.JsSet.has", "TsLean.JsSet.hasM", JS_KEY_NUM, JS_KEY_BOOL, JS_KEY_STR],
+    emit: (call) => {
+      const key = setElemKey(call.receiverType)
+      return { fn: key === JS_KEY_NUM ? "TsLean.JsSet.hasM" : "TsLean.JsSet.has", monadic: key === JS_KEY_NUM, args: [...recv(call), ...call.args.map((a) => `(${key} ${a})`)] }
+    },
+  },
+  "Map.new": pureFirst("TsLean.JsMap.empty"),
+  "Map.new:copy": notModelled("Map.new:copy"),
+  "Map.new:entries": notModelled("Map.new:entries"),
+  // `new Set()` and `new Set(xs)`: the elements are wrapped in the key of the RESULT's element type; a set of
+  // numbers is built by the fallible `ofValuesM` (two `frac` elements cannot be told apart, T-P1-21).
+  "Set.new": setConstructor(false),
+  "Set.new:array": setConstructor(true),
+  "Set.new:copy": notModelled("Set.new:copy"),
+}
+
+function setConstructor(withArray: boolean): FacadeRow {
+  return {
+    names: ["TsLean.JsSet.ofValues", "TsLean.JsSet.ofValuesM", ...(withArray ? ["_root_.List.map", JS_KEY_NUM, JS_KEY_BOOL, JS_KEY_STR] : [])],
+    emit: (call) => {
+      const key = setElemKey(call.resultType)
+      const fn = key === JS_KEY_NUM ? "TsLean.JsSet.ofValuesM" : "TsLean.JsSet.ofValues"
+      const first = call.args[0]
+      return { fn, monadic: key === JS_KEY_NUM, args: [first === undefined ? "[]" : `(_root_.List.map ${key} ${first})`] }
+    },
+  }
+}
+
+/** Every Lean name the rows may emit, sorted. */
+export function facadeNames(): readonly string[] {
+  return [...new Set(Object.values(FACADE).flatMap((row) => row.names))].sort()
+}
+
+/** Whether the call binds with `←`, without emitting its operands: the row's own `monadic`, read on placeholder
+ * operands (it depends only on the types). A call with no form, or a form with no emission, is taken to be fallible. */
+export function facadeMonadic(call: Extract<TsirExpr, { readonly k: "libCall" }>, types: TypeResolver): boolean {
+  const form = libCallForm(call, types)
+  if (form === null) return true
+  const operands = call.args.map(() => "_")
+  const emitted = FACADE[form].emit({
+    form,
+    receiver: call.receiver === null ? null : "_",
+    args: operands,
+    bareArgs: operands,
+    receiverType: call.receiver === null ? null : call.receiver.type,
+    argTypes: call.args.map((a) => a.type),
+    resultType: call.type,
+  })
+  return emitted instanceof TranslatorRefusal ? true : emitted.monadic
+}

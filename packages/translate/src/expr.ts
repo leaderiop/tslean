@@ -13,6 +13,8 @@ import { applyConversion, conversion, NARROW_FAIL, siteOf, spreadReadAt } from "
 import type { ConversionSite } from "./convert.ts"
 import { assertNever, refuse, TranslatorRefusal } from "./refusal.ts"
 import { assignedOuterLocals } from "./loops.ts"
+import { FACADE, facadeMonadic, setKey } from "./facade.ts"
+import { builtinConstant, declResolver, libCallForm } from "@ts-lean/tsir/builtins"
 import type { ObjectSource, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
@@ -60,158 +62,6 @@ export function allNumOpsCovered(schemaOps: readonly string[]): boolean {
   return schemaOps.every((op) => NUM_OP_TABLE[op] !== undefined)
 }
 
-/** Library-call rows: how a `libCall` model lowers onto the TsLean facade.
- * `monadic: false` rows are pure terms (no binding). `receiver` says where
- * the receiver goes among the arguments. */
-interface LibCallRow {
-  readonly fn: string
-  readonly monadic: boolean
-  readonly receiver: "first" | "last"
-}
-
-/** The `has` models of the two set owners (`Set`, `ReadonlySet`): one row. */
-const SET_HAS_MODELS: ReadonlySet<string> = new Set(["lib:es/Set#prototype.has", "lib:es/ReadonlySet#prototype.has"])
-
-const LIB_CALL_TABLE: Readonly<Record<string, LibCallRow>> = {
-  // Array methods with a callback: the monadic facade forms (the callback is a
-  // `JsResult` function), receiver LAST. They are structural recursions on the
-  // list, and `TsLean.Array` proves `partial_fixpoint` monotonicity for each
-  // (`monotone_mapM` …), so a recursive function that maps over its own
-  // recursive field stays a `partial_fixpoint` (T-P0-29).
-  "lib:es/Array#prototype.find": { fn: "TsLean.Array.findM", monadic: true, receiver: "last" },
-  "lib:es/ReadonlyArray#prototype.find": { fn: "TsLean.Array.findM", monadic: true, receiver: "last" },
-  "lib:es/Array#prototype.map": { fn: "TsLean.Array.mapM", monadic: true, receiver: "last" },
-  "lib:es/ReadonlyArray#prototype.map": { fn: "TsLean.Array.mapM", monadic: true, receiver: "last" },
-  "lib:es/Array#prototype.filter": { fn: "TsLean.Array.filterM", monadic: true, receiver: "last" },
-  "lib:es/ReadonlyArray#prototype.filter": { fn: "TsLean.Array.filterM", monadic: true, receiver: "last" },
-  "lib:es/Array#prototype.some": { fn: "TsLean.Array.someM", monadic: true, receiver: "last" },
-  "lib:es/ReadonlyArray#prototype.some": { fn: "TsLean.Array.someM", monadic: true, receiver: "last" },
-  "lib:es/Array#prototype.every": { fn: "TsLean.Array.everyM", monadic: true, receiver: "last" },
-  "lib:es/ReadonlyArray#prototype.every": { fn: "TsLean.Array.everyM", monadic: true, receiver: "last" },
-  // `xs.reduce(f, init)`: a left fold in evaluation order, monadic callback
-  // `(accumulator, element)`; the empty array yields `init` (the no-initial-value
-  // form throws a TypeError and never reaches a row: the front-end keeps it the
-  // opaque external). `monotone_reduceM` keeps a recursive function that folds
-  // over its own recursive field a `partial_fixpoint` (T-P0-30).
-  "lib:es/Array#prototype.reduce": { fn: "TsLean.Array.reduceM", monadic: true, receiver: "last" },
-  "lib:es/ReadonlyArray#prototype.reduce": { fn: "TsLean.Array.reduceM", monadic: true, receiver: "last" },
-  // `xs.slice(b?, e?)` (clamped relative bounds; an absent start is `0` and an
-  // absent end is `xs.length`, filled in by the emission below), fallible on a
-  // `frac` bound.
-  "lib:es/Array#prototype.slice": { fn: "TsLean.Array.slice", monadic: true, receiver: "first" },
-  "lib:es/ReadonlyArray#prototype.slice": { fn: "TsLean.Array.slice", monadic: true, receiver: "first" },
-  // `xs.concat(ys)` for an array of the receiver's element type: pure `++`.
-  "lib:es/Array#prototype.concat": { fn: "TsLean.Array.concat", monadic: false, receiver: "first" },
-  "lib:es/ReadonlyArray#prototype.concat": { fn: "TsLean.Array.concat", monadic: false, receiver: "first" },
-  // `includes` (SameValueZero) and `indexOf` (strict equality) over NUMBER
-  // elements; the equality function is the row's first argument. Both are
-  // FALLIBLE: two erased `frac` operands cannot be compared (`0.5` and `0.7`
-  // are both `frac`), so `sameValueZeroNumM`/`strictNumM` fail `nonIntegral`
-  // there exactly like `JsNum.strictEq` (T-P1-21).
-  "lib:es/Array#prototype.includes": { fn: "TsLean.Array.includesM", monadic: true, receiver: "first" },
-  "lib:es/Array#prototype.indexOf": { fn: "TsLean.Array.indexOfM", monadic: true, receiver: "first" },
-  "lib:es/ReadonlyArray#prototype.includes": { fn: "TsLean.Array.includesM", monadic: true, receiver: "first" },
-  "lib:es/ReadonlyArray#prototype.indexOf": { fn: "TsLean.Array.indexOfM", monadic: true, receiver: "first" },
-  // `xs.sort(cmp)` (EL-COMP-014 §7): the comparator is called on every
-  // ordered pair and the sort is exact on a consistent comparator; an
-  // inconsistent, throwing or frac-valued one fails the model. The
-  // comparator-less forms are chosen by the element type (`libRow`).
-  "lib:es/Array#prototype.sort": { fn: "TsLean.Array.sort", monadic: true, receiver: "last" },
-  // `xs.flat()` (depth 1): pure.
-  "lib:es/Array#prototype.flat": { fn: "TsLean.Array.flat", monadic: false, receiver: "first" },
-  "lib:es/ReadonlyArray#prototype.flat": { fn: "TsLean.Array.flat", monadic: false, receiver: "first" },
-  "lib:es/String#prototype.split": { fn: "TsLean.JsString.split", monadic: true, receiver: "first" },
-  // Math (lean/TsLean/Math.lean). `max`/`min` take the argument LIST (variadic in JS).
-  "lib:es/Math#max": { fn: "TsLean.Math.max", monadic: true, receiver: "first" },
-  "lib:es/Math#min": { fn: "TsLean.Math.min", monadic: true, receiver: "first" },
-  "lib:es/Math#floor": { fn: "TsLean.Math.floor", monadic: true, receiver: "first" },
-  "lib:es/Math#abs": { fn: "TsLean.Math.abs", monadic: true, receiver: "first" },
-  "lib:es/Math#ceil": { fn: "TsLean.Math.ceil", monadic: true, receiver: "first" },
-  "lib:es/Math#trunc": { fn: "TsLean.Math.trunc", monadic: true, receiver: "first" },
-  "lib:es/Math#round": { fn: "TsLean.Math.round", monadic: true, receiver: "first" },
-  "lib:es/Math#sign": { fn: "TsLean.Math.sign", monadic: true, receiver: "first" },
-  "lib:es/Math#pow": { fn: "TsLean.Math.pow", monadic: true, receiver: "first" },
-  // `s.has(v)` on a set of strings or booleans: pure `JsSet.has` on the key the
-  // element type names (SameValueZero, ECMA-262 §24.2.3.7). Number elements use
-  // the fallible `hasM` (see `libRow`): two erased `frac` keys cannot be told apart.
-  "lib:es/Set#prototype.has": { fn: "TsLean.JsSet.has", monadic: false, receiver: "first" },
-  "lib:es/ReadonlySet#prototype.has": { fn: "TsLean.JsSet.has", monadic: false, receiver: "first" },
-  "lib:es/Map#constructor": { fn: "TsLean.JsMap.empty", monadic: false, receiver: "first" },
-  "lib:es/Set#constructor": { fn: "TsLean.JsSet.ofValues", monadic: false, receiver: "first" },
-}
-
-/** The index-passing callback rows (T-P2-30, EL-COMP-014 §6): a callback that
- * declares the index parameter (`(x, i)`; `reduce`: `(acc, x, i)`) receives
- * `JsNum.int k`. The front-end admits only a callback whose type is a function
- * type declaring the value (and accumulator) and, optionally, a `number` index
- * (`typedShapeRejection`), so the arity read here is the callback's own. */
-const INDEX_CALLBACK_ROWS: ReadonlyMap<string, { readonly arity: number; readonly row: LibCallRow }> = new Map(
-  (
-    [
-      ["map", 2, "TsLean.Array.mapIdxM"],
-      ["filter", 2, "TsLean.Array.filterIdxM"],
-      ["find", 2, "TsLean.Array.findIdxM"],
-      ["some", 2, "TsLean.Array.someIdxM"],
-      ["every", 2, "TsLean.Array.everyIdxM"],
-      ["reduce", 3, "TsLean.Array.reduceIdxM"],
-    ] as const
-  ).flatMap(([method, arity, fn]) =>
-    ["Array", "ReadonlyArray"].map((owner) => [`lib:es/${owner}#prototype.${method}`, { arity, row: { fn, monadic: true, receiver: "last" as const } }] as const),
-  ),
-)
-
-/** The library models the translator can emit; any other `libCall` model would
- * be emitted as a name that does not exist in the facade (T-P0-29: a test
- * checks the corpus against this list). */
-export const LIB_CALL_MODELS: readonly string[] = Object.keys(LIB_CALL_TABLE)
-
-/** The facade functions the rows name (and the equality functions
- * `includes`/`indexOf` pass): a test checks each one exists in `TsLean`. */
-export const LIB_CALL_FACADE_NAMES: readonly string[] = [
-  ...new Set([
-    ...Object.values(LIB_CALL_TABLE).map((row) => row.fn),
-    ...[...INDEX_CALLBACK_ROWS.values()].map((entry) => entry.row.fn),
-    "TsLean.Array.sameValueZeroNumM",
-    "TsLean.Array.strictNumM",
-    "TsLean.JsSet.hasM",
-    "TsLean.JsSet.ofValuesM",
-    "TsLean.Array.sortDefaultStr",
-    "TsLean.Array.sortDefault",
-  ]),
-].sort()
-
-/** The comparator-less `sort()` rows, by element type (ECMA-262 §23.1.3.30.2:
- * the keys are `ToString` of the elements, compared by code units). Strings
- * are their own keys and the order is total, so the string sort is pure;
- * numbers are displayed by the fallible `String()` row. Any other element type
- * has no row: the front-end keeps that call the opaque external. */
-const DEFAULT_SORT_ROWS: ReadonlyMap<string, LibCallRow> = new Map<string, LibCallRow>([
-  ["str", { fn: "TsLean.Array.sortDefaultStr", monadic: false, receiver: "first" }],
-  ["num", { fn: "TsLean.Array.sortDefault", monadic: true, receiver: "first" }],
-])
-
-/** The row of a `libCall`: the table row, except that a `Set` of numbers is
- * built by the fallible `ofValuesM` (two `frac` elements cannot be told apart,
- * T-P1-21), while string and boolean sets keep the pure `ofValues`, and a
- * comparator-less `sort()` takes the row of its element type. */
-function libRow(expr: Extract<TsirExpr, { readonly k: "libCall" }>): LibCallRow | undefined {
-  if (expr.model === "lib:es/Array#prototype.sort" && expr.args.length === 0) {
-    return expr.receiver !== null && expr.receiver.type.k === "array" ? DEFAULT_SORT_ROWS.get(expr.receiver.type.elem.k) : undefined
-  }
-  const indexed = INDEX_CALLBACK_ROWS.get(expr.model)
-  if (indexed !== undefined) {
-    const callback = expr.args[0]?.type
-    if (callback !== undefined && callback.k === "fn" && callback.params.length === indexed.arity) return indexed.row
-  }
-  if (expr.model === "lib:es/Set#constructor" && expr.type.k === "set" && setKey(expr.type.elem) === "TsLean.JsKey.num") {
-    return { fn: "TsLean.JsSet.ofValuesM", monadic: true, receiver: "first" }
-  }
-  if (SET_HAS_MODELS.has(expr.model) && expr.receiver !== null && expr.receiver.type.k === "set" && setKey(expr.receiver.type.elem) === "TsLean.JsKey.num") {
-    return { fn: "TsLean.JsSet.hasM", monadic: true, receiver: "first" }
-  }
-  return LIB_CALL_TABLE[expr.model]
-}
-
 const NO_DECLS: TypeDecls = new Map()
 
 /** The operations whose lowering is fallible (bind with `←`). */
@@ -230,7 +80,7 @@ export function isMonadic(expr: TsirExpr, decls: TypeDecls = NO_DECLS): boolean 
       // (`getDM`, which can fail) when the node's type is not itself optional.
       return isMonadic(expr.arr, decls) || isMonadic(expr.index, decls) || !(isOptionType(expr.type) || isNilType(expr.type))
     case "libCall":
-      return libRow(expr)?.monadic ?? true
+      return facadeMonadic(expr, declResolver(decls))
     default:
       return false
   }
@@ -275,23 +125,6 @@ function bindMonadic(base: string, doc: string, ctx: DeclarationScope): { readon
  * digits fail `nonIntegral` instead of computing a wrong number). `frac` is a
  * nullary constructor, so it is a complete term; it is parenthesised like the
  * other constructors so it is a valid application argument. */
-/** The numeric library constants (`libConst`) and their JavaScript values:
- * every entry of the front-end's `LIB_CONSTS` but `undefined` (checked by
- * `libconst-rows.test.ts`). The global `NaN`/`Infinity` and their `Number.*`
- * spellings are the same values (ECMA-262 §19.1.2, §19.1.3, §21.1.2). */
-export const LIB_CONST_VALUES: ReadonlyMap<string, number> = new Map<string, number>([
-  ["lib:es/NaN#value", Number.NaN],
-  ["lib:es/Infinity#value", Number.POSITIVE_INFINITY],
-  ["lib:es/Number#NaN", Number.NaN],
-  ["lib:es/Number#POSITIVE_INFINITY", Number.POSITIVE_INFINITY],
-  ["lib:es/Number#NEGATIVE_INFINITY", Number.NEGATIVE_INFINITY],
-  ["lib:es/Number#MAX_SAFE_INTEGER", Number.MAX_SAFE_INTEGER],
-  ["lib:es/Number#MIN_SAFE_INTEGER", Number.MIN_SAFE_INTEGER],
-  ["lib:es/Number#EPSILON", Number.EPSILON],
-  ["lib:es/Math#PI", Math.PI],
-  ["lib:es/Math#E", Math.E],
-])
-
 const numLit = (value: number): LeanDoc => raw(leanNumLiteral(value))
 
 /** The value of `undefined` at a type position. */
@@ -396,13 +229,13 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       return pure(raw(jsStringTerm(expr.value)))
     }
     case "libConst": {
-      if (expr.model === "lib:es/undefined#value") return pure(undefinedDoc(expr.type))
+      const constant = builtinConstant(expr.model)
+      if (constant?.value === "undefined") return pure(undefinedDoc(expr.type))
       // A numeric constant is the JsNum of its value, exactly as the literal
       // would be (EL-COMP-006 §1: NaN and the infinities are their own rows, a
       // safe integer is `int`, a non-integer is the value-erased `frac`).
-      const value = LIB_CONST_VALUES.get(expr.model)
-      if (value === undefined) return refuse("TSL-E500", `the library constant \`${expr.model}\` has no facade row`)
-      return pure(numLit(value))
+      if (constant === undefined) return refuse("TSL-E500", `the library constant \`${expr.model}\` has no facade row`)
+      return pure(numLit(constant.value))
     }
     case "var": {
       const name = ctx.lean.local(String(expr.ref))
@@ -664,9 +497,10 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       return { bindings: [...bindings, bound.binding], doc: ident(bound.name) }
     }
     case "libCall": {
-      const row = libRow(expr)
-      if (row === undefined) return refuse("TSL-E500", `the library call \`${expr.model}\` has no facade row`)
-      const fn = row.fn
+      // The form is the front end's recorded decision (`libCall.form`); the translator only looks its row up. `null`
+      // is a `pkg:` adapter model, or an ES call no form accepts: no facade row.
+      const form = libCallForm(expr, declResolver(declsOf(ctx)))
+      if (form === null) return refuse("TSL-E500", `the library call \`${expr.model}\` has no facade row`)
       // `o?.a.f(…)`: the receiver is the chain's `T | undefined`, and the row
       // takes the value. Applying it to the `Option` is a Lean type error at
       // best; refuse it here until the rows take an `Option` receiver (T-BLT-10 audit).
@@ -678,47 +512,29 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       }
       // `xs.flat()` flattens the members that are arrays, and a tuple is an array in JavaScript: the row takes a
       // `List (List a)`, so over tuple elements it has no emission (T-CHK-06 audit, array methods over tuples).
-      if ((expr.model === "lib:es/Array#prototype.flat" || expr.model === "lib:es/ReadonlyArray#prototype.flat") && expr.receiver !== null && expr.receiver.type.k === "array" && tupleOf(expr.receiver.type.elem, ctx) !== undefined) {
+      if (form === "Array.flat" && expr.receiver !== null && expr.receiver.type.k === "array" && tupleOf(expr.receiver.type.elem, ctx) !== undefined) {
         return refuse("TSL-E500", `the library call \`${expr.model}\` over tuple elements has no emission (JavaScript flattens a tuple's members; the row takes a list of lists)`)
       }
       // `xs.concat(t)` spreads an array argument and a tuple is one: the row appends a list, never a product.
-      if ((expr.model === "lib:es/Array#prototype.concat" || expr.model === "lib:es/ReadonlyArray#prototype.concat") && expr.args.some((a) => tupleOf(a.type, ctx) !== undefined)) {
+      if (form === "Array.concat" && expr.args.some((a) => tupleOf(a.type, ctx) !== undefined)) {
         return refuse("TSL-E500", `the library call \`${expr.model}\` with a tuple argument has no emission (JavaScript spreads a tuple's members; the row appends a list)`)
       }
       const receiver = expr.receiver === null ? null : emitExpr(expr.receiver, ctx)
       const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
-      let args = argDocs.map(arg)
-      if (expr.model === "lib:es/String#prototype.split") {
-        // split (s) (sep : Option JsString) (limit : Option JsNum)
-        args = [args[0] === undefined ? "none" : `(some ${args[0]})`, args[1] === undefined ? "none" : `(some ${args[1]})`]
-      }
-      if (expr.model === "lib:es/Math#max" || expr.model === "lib:es/Math#min") {
-        args = [`[${argDocs.map((d) => render(d)).join(", ")}]`]
-      }
-      if (expr.model === "lib:es/Set#constructor") {
-        const key = expr.type.k === "set" ? setKey(expr.type.elem) : "TsLean.JsKey.str"
-        args = [args[0] === undefined ? "[]" : `(_root_.List.map ${key} ${args[0]})`]
-      }
-      if (SET_HAS_MODELS.has(expr.model)) {
-        // The set holds `JsKey`s: the argument is wrapped in the key the element type names.
-        const key = expr.receiver !== null && expr.receiver.type.k === "set" ? setKey(expr.receiver.type.elem) : "TsLean.JsKey.str"
-        args = args.map((a) => `(${key} ${a})`)
-      }
-      const recv = receiver === null ? [] : [arg(receiver.doc)]
-      if (expr.model === "lib:es/Array#prototype.slice" || expr.model === "lib:es/ReadonlyArray#prototype.slice") {
-        // slice (xs) (b) (e): both bounds explicit. `slice()` is `slice(0, length)`
-        // and `slice(b)` is `slice(b, length)` (ECMA-262 §23.1.3.27 steps 3-9: an
-        // absent `end` is the length, an absent `start` is 0).
-        args = [args[0] ?? "(TsLean.JsNum.int 0)", args[1] ?? `(TsLean.Array.length ${recv[0]})`]
-      }
-      // includes/indexOf (eq) (xs) (x): SameValueZero vs strict equality (§7.2.11 vs §7.2.14).
-      const leading = expr.model === "lib:es/Array#prototype.includes" || expr.model === "lib:es/ReadonlyArray#prototype.includes"
-        ? ["TsLean.Array.sameValueZeroNumM"]
-        : expr.model === "lib:es/Array#prototype.indexOf" || expr.model === "lib:es/ReadonlyArray#prototype.indexOf" ? ["TsLean.Array.strictNumM"] : []
-      const all = row.receiver === "last" ? [...args, ...recv] : [...leading, ...recv, ...args]
+      const emitted = FACADE[form].emit({
+        form,
+        receiver: receiver === null ? null : arg(receiver.doc),
+        args: argDocs.map(arg),
+        bareArgs: argDocs.map((d) => render(d)),
+        receiverType: expr.receiver === null ? null : expr.receiver.type,
+        argTypes: expr.args.map((a) => a.type),
+        resultType: expr.type,
+      })
+      if (emitted instanceof TranslatorRefusal) throw emitted
+      const { fn, monadic, args: all } = emitted
       const applied = [fn, ...all].join(" ")
       const allBindings = [...(receiver?.bindings ?? []), ...bindings]
-      if (!row.monadic) return { bindings: allBindings, doc: raw(all.length === 0 ? fn : `(${applied})`) }
+      if (!monadic) return { bindings: allBindings, doc: raw(all.length === 0 ? fn : `(${applied})`) }
       const bound = bindMonadic(fn.split(".").pop() ?? "lib", applied, ctx)
       return { bindings: [...allBindings, bound.binding], doc: ident(bound.name) }
     }
@@ -1242,7 +1058,7 @@ type NilKind = "undef" | "null"
 
 /** The nil constant an expression is, if it is one: `undefined` or `null`. */
 function nilConstKind(expr: TsirExpr): NilKind | undefined {
-  if (expr.k === "libConst" && expr.model === "lib:es/undefined#value") return "undef"
+  if (expr.k === "libConst" && builtinConstant(expr.model)?.value === "undefined") return "undef"
   if (expr.k === "lit" && expr.value === null) return "null"
   return undefined
 }
@@ -1326,10 +1142,6 @@ export function iterableList(expr: TsirExpr, ctx: DeclarationScope): { readonly 
  * `setKey(T)` builds, so the other constructors cannot occur. */
 function setValues(set: string, elem: TsirType): string {
   return `(_root_.List.filterMap (fun k => match k with | ${setKey(elem)} x => some x | _ => none) (TsLean.JsSet.values ${set}))`
-}
-
-function setKey(elem: TsirType): string {
-  return elem.k === "num" ? "TsLean.JsKey.num" : elem.k === "bool" ? "TsLean.JsKey.bool" : "TsLean.JsKey.str"
 }
 
 /** The built-in `length` row for a receiver type: the array row, or the string

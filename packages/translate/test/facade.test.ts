@@ -1,0 +1,216 @@
+import { describe, expect, it } from "vitest"
+import { FORM_IDS } from "@ts-lean/tsir/builtins"
+import type { FormId } from "@ts-lean/tsir/builtins"
+import type { TsirExpr, TsirType } from "@ts-lean/tsir"
+import { FACADE, facadeNames } from "../src/facade.ts"
+import type { FacadeCall, FacadeEmission } from "../src/facade.ts"
+import { TranslatorRefusal } from "../src/refusal.ts"
+import { lean } from "./support/lean-probe.ts"
+import { translateOne } from "./support/translate-one.ts"
+
+/** T-BLT-07: the translator emits a library call by its recorded FORM. `FACADE` is the whole of its library
+ * knowledge, keyed by the closed union `FormId` (D-03 §8). */
+
+const NUM: TsirType = { k: "num" }
+const STR: TsirType = { k: "str" }
+const BOOL: TsirType = { k: "bool" }
+const FN: TsirType = { k: "fn", params: [NUM], result: BOOL, throws: null } as unknown as TsirType
+const FN2: TsirType = { k: "fn", params: [NUM, NUM], result: BOOL, throws: null } as unknown as TsirType
+const arrayOf = (elem: TsirType): TsirType => ({ k: "array", elem, readonly: false }) as TsirType
+const setOf = (elem: TsirType): TsirType => ({ k: "set", elem }) as unknown as TsirType
+
+/** A synthetic call: operands named `r` (receiver) and `a`, `b`, `c` (arguments), as the emitter hands them over. */
+function call(form: FormId, over: Partial<FacadeCall> & { readonly argc?: number } = {}): FacadeCall {
+  const names = ["a", "b", "c"].slice(0, over.argc ?? over.args?.length ?? 0)
+  const args = over.args ?? names.map((n) => `(${n})`)
+  return {
+    form,
+    receiver: over.receiver === undefined ? null : over.receiver,
+    args,
+    bareArgs: over.bareArgs ?? args.map((a) => a.slice(1, -1)),
+    receiverType: over.receiverType ?? null,
+    argTypes: over.argTypes ?? args.map(() => NUM),
+    resultType: over.resultType ?? NUM,
+  }
+}
+
+const emit = (c: FacadeCall): FacadeEmission => {
+  const out = FACADE[c.form].emit(c)
+  if (out instanceof TranslatorRefusal) throw out
+  return out
+}
+
+describe("FACADE is complete and keyed by form", () => {
+  it("has exactly the keys of FORM_IDS (type level and runtime)", () => {
+    type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
+    const sameKeys: Equal<keyof typeof FACADE, FormId> = true
+    expect(sameKeys).toBe(true)
+    expect(Object.keys(FACADE).sort()).toEqual([...FORM_IDS].sort())
+  })
+
+  it("facadeNames is the sorted, duplicate-free union of the rows' names", () => {
+    const names = facadeNames()
+    expect([...names]).toEqual([...new Set(names)].sort())
+    for (const row of Object.values(FACADE)) for (const name of row.names) expect(names).toContain(name)
+  })
+
+  it("every row's emission names a name it declares", () => {
+    const declared = new Set(facadeNames())
+    const operands = { receiver: "(r)", args: ["(a)", "(b)"], argTypes: [NUM, NUM] }
+    for (const form of FORM_IDS) {
+      for (const types of [{ receiverType: arrayOf(STR) }, { receiverType: arrayOf(NUM) }, { receiverType: setOf(NUM), resultType: setOf(NUM) }, { receiverType: setOf(STR), resultType: setOf(STR) }]) {
+        const out = FACADE[form].emit({ form, bareArgs: ["a", "b"], resultType: NUM, ...operands, ...types })
+        if (out instanceof TranslatorRefusal) continue
+        expect(declared.has(out.fn), `${form}: ${out.fn}`).toBe(true)
+        for (const arg of out.args) {
+          const head = /^\(?([A-Za-z_][\w.]*)/.exec(arg)?.[1]
+          if (head !== undefined && head.includes(".") && /^(TsLean|_root_)\./.test(head)) expect(declared.has(head), `${form}: ${head}`).toBe(true)
+        }
+      }
+    }
+  })
+})
+
+describe("per-form emission (no Lean)", () => {
+  const R = "(r)"
+  it("callback forms: callback first, receiver LAST, monadic", () => {
+    for (const [form, fn] of [
+      ["Array.map", "TsLean.Array.mapM"], ["Array.map:idx", "TsLean.Array.mapIdxM"],
+      ["Array.filter", "TsLean.Array.filterM"], ["Array.filter:idx", "TsLean.Array.filterIdxM"],
+      ["Array.find", "TsLean.Array.findM"], ["Array.find:idx", "TsLean.Array.findIdxM"],
+      ["Array.some", "TsLean.Array.someM"], ["Array.some:idx", "TsLean.Array.someIdxM"],
+      ["Array.every", "TsLean.Array.everyM"], ["Array.every:idx", "TsLean.Array.everyIdxM"],
+    ] as const) {
+      expect(emit(call(form, { receiver: R, args: ["(f)"], receiverType: arrayOf(NUM) })), form).toEqual({ fn, monadic: true, args: ["(f)", R] })
+    }
+  })
+
+  it("reduce keeps (callback, init) before the receiver", () => {
+    expect(emit(call("Array.reduce", { receiver: R, args: ["(f)", "(z)"] }))).toEqual({ fn: "TsLean.Array.reduceM", monadic: true, args: ["(f)", "(z)", R] })
+    expect(emit(call("Array.reduce:idx", { receiver: R, args: ["(f)", "(z)"] }))).toEqual({ fn: "TsLean.Array.reduceIdxM", monadic: true, args: ["(f)", "(z)", R] })
+  })
+
+  it("flat and concat are pure with the receiver first", () => {
+    expect(emit(call("Array.flat", { receiver: R }))).toEqual({ fn: "TsLean.Array.flat", monadic: false, args: [R] })
+    expect(emit(call("Array.concat", { receiver: R, args: ["(ys)"] }))).toEqual({ fn: "TsLean.Array.concat", monadic: false, args: [R, "(ys)"] })
+  })
+
+  it("slice makes both bounds explicit: an absent start is 0 and an absent end is the receiver's length", () => {
+    expect(emit(call("Array.slice", { receiver: R, args: [] }))).toEqual({ fn: "TsLean.Array.slice", monadic: true, args: [R, "(TsLean.JsNum.int 0)", "(TsLean.Array.length (r))"] })
+    expect(emit(call("Array.slice", { receiver: R, args: ["(b)"] }))).toEqual({ fn: "TsLean.Array.slice", monadic: true, args: [R, "(b)", "(TsLean.Array.length (r))"] })
+    expect(emit(call("Array.slice", { receiver: R, args: ["(b)", "(e)"] }))).toEqual({ fn: "TsLean.Array.slice", monadic: true, args: [R, "(b)", "(e)"] })
+  })
+
+  it("includes and indexOf lead with their equality function", () => {
+    expect(emit(call("Array.includes:num", { receiver: R, args: ["(x)"] }))).toEqual({ fn: "TsLean.Array.includesM", monadic: true, args: ["TsLean.Array.sameValueZeroNumM", R, "(x)"] })
+    expect(emit(call("Array.indexOf:num", { receiver: R, args: ["(x)"] }))).toEqual({ fn: "TsLean.Array.indexOfM", monadic: true, args: ["TsLean.Array.strictNumM", R, "(x)"] })
+  })
+
+  it("sort(cmp) puts the comparator first and the receiver last", () => {
+    expect(emit(call("Array.sort:cmp", { receiver: R, args: ["(cmp)"], argTypes: [FN2] }))).toEqual({ fn: "TsLean.Array.sort", monadic: true, args: ["(cmp)", R] })
+  })
+
+  it("sort() chooses the facade by element kind: strings pure, numbers fallible, anything else refused", () => {
+    expect(emit(call("Array.sort:default", { receiver: R, receiverType: arrayOf(STR) }))).toEqual({ fn: "TsLean.Array.sortDefaultStr", monadic: false, args: [R] })
+    expect(emit(call("Array.sort:default", { receiver: R, receiverType: arrayOf(NUM) }))).toEqual({ fn: "TsLean.Array.sortDefault", monadic: true, args: [R] })
+    const refused = FACADE["Array.sort:default"].emit(call("Array.sort:default", { receiver: R, receiverType: arrayOf(BOOL) }))
+    expect(refused).toBeInstanceOf(TranslatorRefusal)
+    expect((refused as TranslatorRefusal).code).toBe("TSL-E500")
+  })
+
+  it("split passes its separator and limit as options", () => {
+    expect(emit(call("String.split", { receiver: R, args: [] }))).toEqual({ fn: "TsLean.JsString.split", monadic: true, args: [R, "none", "none"] })
+    expect(emit(call("String.split", { receiver: R, args: ["(sep)"] }))).toEqual({ fn: "TsLean.JsString.split", monadic: true, args: [R, "(some (sep))", "none"] })
+    expect(emit(call("String.split", { receiver: R, args: ["(sep)", "(n)"] }))).toEqual({ fn: "TsLean.JsString.split", monadic: true, args: [R, "(some (sep))", "(some (n))"] })
+  })
+
+  it("Math.max and Math.min take the argument list; the other members take their arguments", () => {
+    expect(emit(call("Math.max", { args: ["(x)", "(y + 1)"], bareArgs: ["x", "y + 1"] }))).toEqual({ fn: "TsLean.Math.max", monadic: true, args: ["[x, y + 1]"] })
+    expect(emit(call("Math.min", { args: [], bareArgs: [] }))).toEqual({ fn: "TsLean.Math.min", monadic: true, args: ["[]"] })
+    for (const member of ["floor", "ceil", "trunc", "round", "abs", "sign"] as const) {
+      expect(emit(call(`Math.${member}`, { args: ["(x)"] })), member).toEqual({ fn: `TsLean.Math.${member}`, monadic: true, args: ["(x)"] })
+    }
+    expect(emit(call("Math.pow", { args: ["(x)", "(y)"] }))).toEqual({ fn: "TsLean.Math.pow", monadic: true, args: ["(x)", "(y)"] })
+  })
+
+  it("Set.has wraps the argument in the element's key; a number set uses the fallible hasM", () => {
+    expect(emit(call("Set.has", { receiver: R, args: ["(x)"], receiverType: setOf(STR) }))).toEqual({ fn: "TsLean.JsSet.has", monadic: false, args: [R, "(TsLean.JsKey.str (x))"] })
+    expect(emit(call("Set.has", { receiver: R, args: ["(x)"], receiverType: setOf(BOOL) }))).toEqual({ fn: "TsLean.JsSet.has", monadic: false, args: [R, "(TsLean.JsKey.bool (x))"] })
+    expect(emit(call("Set.has", { receiver: R, args: ["(x)"], receiverType: setOf(NUM) }))).toEqual({ fn: "TsLean.JsSet.hasM", monadic: true, args: [R, "(TsLean.JsKey.num (x))"] })
+  })
+
+  it("new Map() is the pure empty map; new Set() keeps ofValues [] (ofValuesM over numbers)", () => {
+    expect(emit(call("Map.new", { args: [] }))).toEqual({ fn: "TsLean.JsMap.empty", monadic: false, args: [] })
+    expect(emit(call("Set.new", { args: [], resultType: setOf(STR) }))).toEqual({ fn: "TsLean.JsSet.ofValues", monadic: false, args: ["[]"] })
+    expect(emit(call("Set.new", { args: [], resultType: setOf(NUM) }))).toEqual({ fn: "TsLean.JsSet.ofValuesM", monadic: true, args: ["[]"] })
+  })
+
+  it("new Set(xs) maps the key over the list, by the result's element kind", () => {
+    expect(emit(call("Set.new:array", { args: ["(xs)"], resultType: setOf(STR) }))).toEqual({ fn: "TsLean.JsSet.ofValues", monadic: false, args: ["(_root_.List.map TsLean.JsKey.str (xs))"] })
+    expect(emit(call("Set.new:array", { args: ["(xs)"], resultType: setOf(BOOL) }))).toEqual({ fn: "TsLean.JsSet.ofValues", monadic: false, args: ["(_root_.List.map TsLean.JsKey.bool (xs))"] })
+    expect(emit(call("Set.new:array", { args: ["(xs)"], resultType: setOf(NUM) }))).toEqual({ fn: "TsLean.JsSet.ofValuesM", monadic: true, args: ["(_root_.List.map TsLean.JsKey.num (xs))"] })
+  })
+
+  it("the forms T-BLT-08 models, and Array.isArray (a type test), refuse with TSL-E500", () => {
+    for (const form of ["Map.new:copy", "Map.new:entries", "Set.new:copy"] as const) {
+      const out = FACADE[form].emit(call(form, { args: ["(x)"] }))
+      expect(out, form).toBeInstanceOf(TranslatorRefusal)
+      expect((out as TranslatorRefusal).code).toBe("TSL-E500")
+      expect((out as TranslatorRefusal).detail).toContain("not modelled yet (T-BLT-08)")
+      expect(FACADE[form].names).toEqual([])
+    }
+    expect(FACADE["Array.isArray"].emit(call("Array.isArray", { args: ["(x)"] }))).toBeInstanceOf(TranslatorRefusal)
+  })
+})
+
+describe("emitExpr reads the recorded form", () => {
+  const SPAN = { file: "probe.ts", start: 0, end: 0, line: 1, column: 1 }
+  const xs = { k: "var", ref: "l:xs", type: arrayOf(NUM), span: SPAN } as unknown as TsirExpr
+  const f = { k: "var", ref: "l:f", type: FN, span: SPAN } as unknown as TsirExpr
+  const libCall = (model: string, form: FormId | null, extra: Partial<Record<string, unknown>> = {}): TsirExpr =>
+    ({ k: "libCall", model, form, receiver: xs, args: [f], type: arrayOf(BOOL), span: SPAN, ...extra }) as unknown as TsirExpr
+  const params = { xs: arrayOf(NUM), f: FN }
+
+  it("emits the recorded form's row, not the one the call's types would derive", () => {
+    // The callback has one parameter, so a derivation would pick `Array.map`; the recorded `Array.map:idx` wins.
+    const recorded = translateOne({ expr: libCall("lib:es/Array#prototype.map", "Array.map:idx") }, { params })
+    expect(recorded.bodyLines.join("\n")).toContain("TsLean.Array.mapIdxM")
+    const derived = translateOne({ expr: libCall("lib:es/Array#prototype.map", "Array.map") }, { params })
+    expect(derived.bodyLines.join("\n")).toContain("TsLean.Array.mapM ")
+    expect(derived.bodyLines.join("\n")).not.toContain("mapIdxM")
+  })
+
+  it("a call with no form (a `pkg:` adapter model) is refused TSL-E500", () => {
+    const refused = translateOne({ expr: libCall("pkg:effect#map", null) }, { params })
+    expect(refused.outcome.status).toBe("refused")
+    expect(refused.declarationText).toContain("TSL-E500")
+    expect(refused.declarationText).toContain("has no facade row")
+  })
+
+  it("a form with no emission is refused TSL-E500 (not modelled yet)", () => {
+    const refused = translateOne({ expr: libCall("lib:es/Set#constructor", "Set.new:copy", { receiver: null, type: setOf(NUM) }) }, { params })
+    expect(refused.outcome.status).toBe("refused")
+    expect(refused.declarationText).toContain("TSL-E500")
+    expect(refused.declarationText).toContain("T-BLT-08")
+  })
+
+  it("binds a fallible row and keeps a pure row a term", () => {
+    expect(translateOne({ expr: libCall("lib:es/Array#prototype.flat", "Array.flat", { args: [], type: arrayOf(NUM) }) }, { params: { xs: arrayOf(arrayOf(NUM)) } }).bodyLines).toEqual(["return (TsLean.Array.flat xs)"])
+    const bound = translateOne({ expr: libCall("lib:es/Array#prototype.map", "Array.map") }, { params })
+    expect(bound.bodyLines[0]).toMatch(/^let mapM(_\d+)? ← TsLean\.Array\.mapM /)
+  })
+})
+
+describe("the facade's names exist in TsLean (real Lean)", () => {
+  it("every facadeNames() entry type-checks", { timeout: 400000 }, async () => {
+    const checks = facadeNames().map((name) => `#check @${name}`).join("\n")
+    const result = await lean(`import TsLean\n${checks}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("control: a name the facade does not have is rejected by the same probe", { timeout: 400000 }, async () => {
+    const result = await lean("import TsLean\n#check @TsLean.es_Array_prototype.concat\n")
+    expect(result.status).not.toBe(0)
+  })
+})
