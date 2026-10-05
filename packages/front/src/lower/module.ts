@@ -28,7 +28,7 @@ import { libraryRegistry, type LibraryRegistry } from "../registry/index.ts"
 import { withProject, type LoadedProject } from "../project.ts"
 import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarations, mapType, rollbackTypeMap, type CheckerType, type TypeMapContext } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe } from "../mono.ts"
-import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseDefaultParameter, refuseExpr, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
+import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseArrayRestParameter, refuseDefaultParameter, refuseExpr, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
 import { assertWellScoped } from "../tsir-scope.ts"
 import { lowerExpr } from "./expr.ts"
 import { staticPropertyKey } from "./literal-text.ts"
@@ -917,7 +917,9 @@ function lowerFunctionLikeBound(
     const id = bindLocal(ctx, parameter.name, parameterName)
     const mapped = typeAt(ctx, parameter.name)
     if ("code" in mapped) return mapped
-    if (parameter.dotDotDotToken !== undefined && mapped.k === "tuple") return refuseTupleRestParameter(ctx, parameter.name, parameterName)
+    if (parameter.dotDotDotToken !== undefined) {
+      return mapped.k === "tuple" ? refuseTupleRestParameter(ctx, parameter.name, parameterName) : refuseArrayRestParameter(ctx, parameter.name, parameterName)
+    }
     params.push({ id, name: parameterName, type: mapped })
     paramIds.push(id)
   }

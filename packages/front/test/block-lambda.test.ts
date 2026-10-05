@@ -102,13 +102,21 @@ describe("T-P0-30 front-end", async () => {
     })
 
     // An optional index is `number | undefined`, not the index the row passes.
-    it.each(["mapOptional", "mapRest", "mapNone"])(
+    it.each(["mapOptional", "mapNone"])(
       "%s is the opaque external, never the one-argument form",
       (name) => {
         expect(status(name)?.status).toBe("extracted")
         expect(calls(name)).toEqual(["x:es/Array#prototype.map"])
       },
     )
+
+    // A function declared with a rest parameter is refused where it is declared (T-CHK-21, TSL-E230): the lowered function would
+    // take ONE list while every call spreads its arguments, so the declaration naming it (a refused callee, TSL-E217) is refused. An inline rest
+    // lambda keeps its opaque external (lower-expr.test.ts, `everyWithRest`).
+    it("mapRest is refused with its rest-parameter callback declaration (T-CHK-21)", () => {
+      expect(status("mapRest")?.status).toBe("refused")
+      expect(status("mapRest")?.codes).toEqual(["TSL-E217"])
+    })
 
     it("a rest-parameter literal is refused (its rest tuple would be one tuple-typed parameter, T-CHK-06), never lowered", () => {
       expect(status("mapLiteralRest")?.status).toBe("refused")

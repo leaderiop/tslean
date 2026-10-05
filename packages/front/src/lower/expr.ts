@@ -29,7 +29,7 @@ import { lowerOpaqueCall } from "./call-flows.ts"
 import { exactLiteralText, staticPropertyKey } from "./literal-text.ts"
 import { lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
 import { realmOperationRefusal } from "../ownership/realm.ts"
-import { bindLocal, findEmbeddedDiagnostic, freshAssumption, localOf, localSourceName, moduleDeclId, refuseDefaultParameter, refuseExpr, refuseTupleRestParameter, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
+import { bindLocal, findEmbeddedDiagnostic, freshAssumption, localOf, localSourceName, moduleDeclId, refuseArrayRestCall, refuseDefaultParameter, refuseExpr, refuseTupleRestParameter, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
 
 /** The result of lowering one expression: a typed TSIR expression, or the
  * recorded refusal diagnostic (also pushed into the context's sink). */
@@ -568,6 +568,13 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   // User functions: the callee names a collected declaration or a local.
   if (callee.kind === SyntaxKind.Identifier) {
     const text = calleeText
+    // A callee whose signature has a REST parameter (a function-typed value `f: (...xs: number[]) => number`; a
+    // declaration with one is refused where it is lowered) takes its arguments spread, while the lowered `call` is
+    // positional over a type whose rest parameter is ONE list: refused, never lowered as a different call (T-CHK-21).
+    const calleeSignature = certain(() => ctx.adapter.resolvedSignature(node))
+    if (calleeSignature !== undefined && certain(() => ctx.adapter.signatureShape(calleeSignature).rest) === true) {
+      return refuseArrayRestCall(ctx, callee, text)
+    }
     // Monomorphized instance call (T-P0-19): the plan pre-resolved this
     // call site's type-argument tuple; the callee is the instance id.
     const instance = ctx.mono?.instanceByCall.get(node)

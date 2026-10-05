@@ -282,6 +282,20 @@ export function refuseTupleRestParameter(ctx: LowerContext, parameter: Node, nam
   return refuseExpr(ctx, "TSL-E230", parameter, `tuple-typed rest parameter \`...${name}\`: the call passes its members as separate arguments`)
 }
 
+/** A REST parameter typed by an array (`...xs: number[]`) is refused (T-CHK-21, C09.20): the lowered function would take
+ * ONE list parameter, while the source takes its arguments spread. A same-program call `f(1, 2, 3)` lowered to three
+ * arguments against that one list parameter, and the DRT call of `f` passes one sampled list to a source function that
+ * would receive `[list]`: the extracted function, its call sites and the DRT call disagreed. TSIR records no rest flag, so
+ * nothing downstream can pack or spread; the declaration is refused instead (a call to it is refused with it). */
+export function refuseArrayRestParameter(ctx: LowerContext, parameter: Node, name: string): Diagnostic {
+  return refuseExpr(ctx, "TSL-E230", parameter, `array-typed rest parameter \`...${name}\`: a call passes its elements as separate arguments, and the lowered function would take one list`)
+}
+
+/** A call of a function whose signature has a rest parameter (T-CHK-21): see `refuseArrayRestParameter`. */
+export function refuseArrayRestCall(ctx: LowerContext, callee: Node, name: string): Diagnostic {
+  return refuseExpr(ctx, "TSL-E230", callee, `call of \`${name}\`, whose signature has a rest parameter: the call passes its arguments spread, and the lowered call is positional over one list`)
+}
+
 /** A parameter with a default value (`(a: T = d)`) is refused, never lowered
  * with the initializer dropped: `f(undefined)` and `f()` select the default in
  * JavaScript, the Lean parameter would take the caller's `undefined` (an

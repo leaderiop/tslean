@@ -77,10 +77,14 @@ describe("T-P0-47 receiver mutation: the fixture", async () => {
   })
 
   it("refuses an indirect invocation of a mutating member (`xs.push.call(xs, 1)`: the pushed-to array is an argument, `push` is not in the IR)", () => {
-    for (const name of ["indirectCall", "indirectApply", "indirectBind"]) {
+    for (const name of ["indirectCall", "indirectApply"]) {
       expect(status(name), name).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
       expect(message(name), name).toContain("invokes a function value the IR does not carry")
     }
+    // `xs.push.bind(xs)` is a rest-typed value (`(...items: number[]) => number`): its call `f(1)` is refused as a call of a
+    // rest signature first (T-CHK-21), before the receiver-mutation scan could name it.
+    expect(status("indirectBind")).toMatchObject({ status: "refused", codes: ["TSL-E230"] })
+    expect(program.diagnostics.some((d) => d.code === "TSL-E230" && d.message.includes("whose signature has a rest parameter") && d.span.line === lineOf("indirectBind"))).toBe(true)
   })
 
   it("sees the call in every statement and expression position it can stand in", () => {
