@@ -25,6 +25,7 @@
 | C08.5 | Nothing produces ASSUMED | T-CLAIM-02 (`verify` register entries), T-CLAIM-05 (combined report) |
 | C08.6 | No report combines the five levels per property; the "never PROVEN on BOUNDED/TESTED evidence" rule has no single enforcement point (T-PS-07) | T-CLAIM-05 (`fulfils: [T-PS-07]`) |
 | C08.7 | Evidence documents do not record module hashes, so stale evidence cannot be detected | T-CLAIM-01 (`moduleHash`, `stale`), T-CLAIM-02 (`tsl-report/1`), T-CLAIM-03 (the `smt-analyze/3` hashes, validated), T-CLAIM-04 (`tsl-drt-report/1`) |
+| C08.8 | A non-finite summary count prints as "recorded null"; per-declaration row statuses are not bound to the recorded steps and hashes | T-CLAIM-05 |
 
 **T-CLAIM-06** (finding C08.1; filed 2026-10-05, `[claude-filer20]`, from the T-CLAIM-02 review): `claimInvariants` did not re-judge `declarations[].theorems[].status` or the `summary` counts (a tampered report passed `validateReport`). Placed right after T-CLAIM-02 and before T-CLAIM-03 and T-CLAIM-05, which also edit `claims.ts` (V8). T-CLAIM-05 is also amended to bind `project.modules[].tsirHash` to the declarations (C08.7).
 

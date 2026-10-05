@@ -32,6 +32,10 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | C09.15 | Recorded external parameters are unpinned on fixed-then-rest, tuple rest, `this`, destructured and default parameters (a rest-index mutation survives); found by the T-CHK-08 reviewer | T-CHK-17 |
 | C09.16 | **Soundness.** A tuple-intersection external rest (`[number, string] & {tag: 1}`) falls to the array fallback and records `[array<num>]`, narrower than the call; found by the T-CHK-18 implementer | T-CHK-19 |
 | C09.17 | The union-of-tuples rest branch has no discriminating test; a module's `externals` can list one id with different params (last-wins for id-keyed consumers); found by the T-CHK-18 review | T-CHK-19 |
+| C09.19 | **Crash.** An empty tuple `[]` makes the trust scan's type query panic and the whole program is lost; found by the T-CHK-06 review | T-CHK-20 (fix) · T-CHK-13 (sweep fixtures) |
+| C09.20 | Array rest parameters: extracted function, call sites and DRT call may disagree (pre-existing) | T-CHK-21 |
+| C09.21 | A default-only `switch` emits a dangling `else` on synthetic TSIR | T-CHK-22 |
+| C09.22 | `placeType` `internal()` on a non-literal index into a tuple (synthetic TSIR) | T-CHK-16 |
 | C09.18 | `declIdFor` falls back to an absolute path outside the repository root (reachable for `files`-gathered declarations); found by the T-CHK-18 implementer | T-CHK-11 |
 
 ## Tasks
@@ -55,6 +59,9 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | [T-CHK-15](tasks/T-CHK-15-hygiene-seam-hardening.md) | Harden the hygiene seam: close the three surviving gate mutations and the pre-existing evasions; the self-test reads the script\'s real rule list (found by T-CHK-07; filed under PROTOCOL §6.5) | M |
 | [T-CHK-17](tasks/T-CHK-17-externals-params-fixtures.md) | Pin recorded external parameters on fixed-then-rest, tuple rest, `this`, destructured and default shapes (found by the T-CHK-08 reviewer; filed under PROTOCOL §6.5) | S |
 | [T-CHK-19](tasks/T-CHK-19-external-rest-exactness.md) ★ | External rest parameters recorded exactly or refused by kind (tuple-intersection, readonly, branded), a discriminating union-of-tuples case, one answer for an id with several param lists (found by T-CHK-18; filed under PROTOCOL §6.5) | M |
+| [T-CHK-20](tasks/T-CHK-20-empty-tuple-literal-never-loses-the-program.md) ★ | An empty tuple type or literal never loses the program: contain the trust scan's type query, refuse the one declaration (found by the T-CHK-06 review; filed under PROTOCOL §6.5) | S |
+| [T-CHK-21](tasks/T-CHK-21-array-rest-parameters-consistent-with-call-sites.md) ★ | Array-typed rest parameters agree with their call sites and the DRT call, or are refused | S |
+| [T-CHK-22](tasks/T-CHK-22-default-only-switch-never-dangles.md) | A default-only `switch` emits well-formed Lean | S |
 | [T-CHK-EXIT](tasks/T-CHK-EXIT-chk-exit.md) | Exit gate, deletion check, test replacement, glossary | S |
 
 ★ `priority: critical-path` (soundness-bearing).

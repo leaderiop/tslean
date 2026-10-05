@@ -103,6 +103,7 @@
 | C04.5 | `oracle.ts#numLiteral` duplicates `expr.ts#numLit`, and `oracle.ts#leanStr` is a second Lean string writer beside `print.ts`. | `oracle.ts:62,170`; `expr.ts:317`; `print.ts:135,147` | VAL |
 | C04.6 | The TS codec and the generated Lean oracle decoders agree only as far as real-Lean tests check. Nothing derives both sides from one encoding rule. | `translate/test/oracle.test.ts:593`; D-04 | VAL |
 | C04.7 | Latent codec defects confirmed by probe, none of which changes a corpus result today: a Map or Set value encodes as `{rec:[]}`; an option of a union decodes to the wrong shape; alias-typed records lose their field order. | D-04 probes | VAL |
+| C04.8 | The T-VAL-05 throw-values fixture and test still state that tuples are refused until T-CHK-06; after it merges the statement is false and tuple throws are uncompared with Node. Found by the T-CHK-06 round-1 implementer. | `translate/test/throw-values.test.ts` | VAL |
 
 ## C05: Lean spelling of a reference (D-05)
 
@@ -158,6 +159,7 @@
 | C08.5 | No component produces ASSUMED, although the front end records an assumption register in TSIR. | `rg ASSUMED packages/*/src` → none | CLAIM |
 | C08.6 | No report combines PROVEN, BOUNDED, TESTED, REFUTED and ASSUMED per property; the rule "never PROVEN on BOUNDED/TESTED evidence" has no single enforcement point (T-PS-07). | ARCHITECTURE §6; `.plan` T-PS-07 | CLAIM |
 | C08.7 | Evidence documents (`tsl-report/0`, `smt-analyze/2`, the DRT report) do not record which TSIR each module had. Evidence about a changed module cannot be detected as stale, and a combined report could join PROVEN for today's code with TESTED for yesterday's. Source: D-08. | D-08 | CLAIM |
+| C08.8 | `claimInvariants` prints a recorded non-finite summary count (NaN, Infinity) as "recorded null" because it renders through `JSON.stringify`; and the per-declaration row statuses (extraction, translation, build) are not stated to be bound to the recorded verify steps and TSIR hashes. Found by the T-CLAIM-06 review. | `cli/src/claims.ts` (`summary.<k>: recorded ...`) | CLAIM |
 
 ## C09: checker adapter (D-09)
 
@@ -181,6 +183,10 @@
 | C09.16 | **Soundness (recorded external narrower than the call).** An external rest typed as a tuple intersected with an object (`...a: [number, string] & {tag: 1}`) is not decoded as a tuple by `externalParameters`, falls to the array fallback and records `[array<num>]`; the second element (a string) is not modelled. Readonly, branded and aliased tuple-intersection rests and an array intersected with an object are unprobed. Found by the T-CHK-18 implementer. | `front/src/lower/module.ts#externalParameters` | CHK |
 | C09.17 | **Test evidence.** The union-of-tuples rest branch of `externalParameters` has no discriminating test (mutations `every` to `some`, `parts.length > 1` to `> 0` and branch-removed survive because the array fallback gives the same `array<opaque>`); and a module's `externals` can list one id several times with different `params` (a generic rest at different instantiations, `seen` being per declaration), so a consumer keyed by id sees last-wins. Found by the T-CHK-18 implementer and reviewer. | `front/src/lower/module.ts` (the `seen`/`externals.push` walk); `translate/src/translation.ts:266`, `translate/src/externals.ts` | CHK |
 | C09.18 | **Latent absolute-path id.** `types.ts#declIdFor` falls back to an absolute path when the repository root is not a prefix of the file's real path. Unreachable through `extractProgram` (a `repoRoot` that is not the realpath is refused up front) but reachable for declarations of `files`-gathered programs. Found by the T-CHK-18 implementer. | `front/src/types.ts#declIdFor` | CHK |
+| C09.19 | **Crash (whole program lost).** `export function emptyLit(): [] { return [] }` (and `const e: [] = []` in a body) makes `extractProgram` throw "the checker panicked on a query whose answer the lowering needs" from `certain` (`tsapi.ts:283`), called by `scanAnyTypedValues`'s walk (`trust.ts:72`) on the `adapter.typeAt` query of the `[]` expression node: siblings are lost instead of one declaration refused. Found by the T-CHK-06 round-1 review. | `front/src/trust.ts:72`; `front/src/tsapi.ts:283` | CHK |
+| C09.20 | **Silent disagreement risk.** A source function with an array-typed rest parameter (`...xs: number[]`) is extracted as a function of one list parameter and DRT would call it with one array argument; whether call sites, DRT and the Lean call agree is unverified (pre-existing). Found by the T-CHK-06 round-1 implementer. | `front/src/lower/` parameter lowering; `drt/src/run.ts` | CHK |
+| C09.21 | **Invalid Lean on synthetic TSIR.** A `switch` with no cases and only a default emits a dangling `else` (not tuple-specific). Found by the T-CHK-06 round-1 implementer. | `translate/src/stmt.ts:408-444` (`emitSwitch`) | CHK |
+| C09.22 | **Crash (synthetic TSIR).** An index place into a heterogeneous tuple with a non-literal index is `internal()` in `placeType`: unreachable from source after T-CHK-06, reachable from hand-built TSIR. Found by the T-CHK-06 round-1 implementer. | `tsir/src/flows.ts:678-685` | CHK |
 
 ## C10: per-declaration translator outcomes (D-05)
 

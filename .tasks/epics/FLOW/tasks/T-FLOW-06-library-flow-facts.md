@@ -199,5 +199,8 @@ export const BUILTIN_FLOW_FACTS: LibraryFlowFacts
 - The lowering-time relation's totality for opaque arguments: T-FLOW-11.
 - Owner-aware callback facts themselves (C03.4): T-BLT-02. This task consumes them.
 
+## Amendment (2026-10-05, `[claude-filer21]`): name tuples in `describeType`
+- `describeType` in `packages/front/src/ownership/exact.ts` falls to `default: return type.k` and prints `tuple` for a tuple type. Add a `tuple` case printing `[A, B?, ...]` (members through `describeType`, optional element marked, `readonly` prefix) so exactness refusals name the type. Cosmetic: only refusal message text changes; update the message substrings of any test that asserts `tuple`, and add one case with a tuple-typed flow refused by exactness. No finding.
+
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

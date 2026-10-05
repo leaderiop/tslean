@@ -27,7 +27,7 @@ adrs: [ADR-EL-015, ADR-EL-014]
 evidence: []
 ccr: null
 decision: [D-08, D-10]
-findings: [C08.4, C08.5, C08.6, C08.7]
+findings: [C08.8, C08.4, C08.5, C08.6, C08.7]
 fulfils: [T-PS-07]
 relates: [T-PS-09, T-P6-03a, T-P6-03b, T-P6-03c]
 ---
@@ -228,6 +228,10 @@ export function combineClaims(verify: VerifyReportView, smt: AnalyzeReportView, 
 ## Out of scope
 - Kernel-checked SMT (PROVEN for a spec via reconstructed proofs): ADR-EL-015, no task plans it, and D-08 Open risks states it as not existing.
 - Linking user theorems to `//@ ensures` (D-08 Open risks).
+
+## Amendment (2026-10-05, `[claude-filer21]`): non-finite counts and the declaration-row status binding (C08.8)
+- **NaN and infinite summary counts.** The summary comparisons of `claimInvariants` (`packages/cli/src/claims.ts`, the two `summary.<k>: recorded <JSON.stringify(...)>` messages, about :403 and :496) print a recorded `NaN` or `Infinity` as `null` (`JSON.stringify`), indistinguishable from a recorded null. Render the recorded value with one helper that prints non-finite numbers as `NaN` / `Infinity` / `-Infinity` and everything else through `JSON.stringify`. Test in `claims.test.ts`: a hand-built document with `summary.proven = NaN` and one with `Infinity` report "recorded NaN" / "recorded Infinity", and a `null` reports "recorded null". Mutation: revert the helper and the NaN case fails by name.
+- **Per-declaration row statuses bound to the evidence.** The C08.7 amendment above binds `modules[].tsirHash` to the declarations' module paths and (gate, no-argument mode) to a fresh extraction. It does not state that each declaration row's extraction, translation and build status is bound to the recorded verify steps and TSIR module hashes. Extend the deliverables: `combineClaims` and the `tsl-claims/0` invariants re-derive, for every declaration row, the extraction, translation and build status from verify's recorded `steps` and `declarations[]` entries (the module's step status and the declaration's refusal or outcome) and require equality with the recorded row; a row claiming extracted / translated / built for a module with no `modules[]` hash entry, or whose verify step failed or was skipped, is a located violation. Tests: a hand-built document with one row's status flipped from refused to translated, and a build status ok under a failed build step, is rejected by name in `claims.test.ts` and through the gate with a path argument; mutation: skip the row re-derivation and both fail. (T-CLAIM-06 re-judges per-declaration theorem statuses and the summary counts only.)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

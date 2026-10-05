@@ -21,7 +21,7 @@ adrs: []
 evidence: []
 ccr: null
 decision: [D-09]
-findings: [C09.14]
+findings: [C09.22, C09.14]
 fulfils: []
 relates: [T-FLOW-15, T-OUT-08, T-CHK-13]
 ---
@@ -75,6 +75,9 @@ No interface change. Behaviour: crash becomes result or located refusal.
 
 ## Out of scope
 - New library forms or widening acceptance (BLT). Emission throws in the translator (T-OUT-08). Evidence hardening of the panic sweep (T-CHK-13).
+
+## Amendment (2026-10-05, `[claude-filer21]`): tuple index place with a non-literal index (C09.22)
+- `packages/tsir/src/flows.ts#placeType` (about :678-685): an index place into a heterogeneous tuple with a non-literal index returns `internal(...)`. It is unreachable from source after T-CHK-06 (the lowering refuses a non-literal tuple index) but reachable from hand-built or synthetic TSIR, so a TSIR consumer can throw `ts-lean internal error`. Make it a structured refusal (the flow walk reports a located flow refusal like its other unmodelled places, or the union of the element types if the spec 005 §6.1 table says so) OR prove it unreachable with a guard test that builds the synthetic TSIR and asserts the walk does not throw. Decide per the §6.1 table and record which in the handoff. Test: synthetic TSIR with a tuple-typed local and an `index` place whose index is a non-literal expression, and one past the end; `programFlows` returns and never throws. Mutation: restore the `internal()` call and the test fails by name. Add the shape to this task's scale-and-shape sweep.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

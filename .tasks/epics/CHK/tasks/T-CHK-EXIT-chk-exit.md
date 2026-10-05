@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19]
+depends_on: [T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22]
 human_gate: null
 touches:
   - ".tasks/reports/CHK-exit.md"
@@ -105,6 +105,9 @@ None.
 
 ## Out of scope
 - Any code change.
+
+## Amendment (2026-10-05, `[claude-filer21]`): tuple limits recorded in the exit report
+Section 8 of `CHK-exit.md` ("Honest residuals") records, each with its evidence: (1) `filter`, `flatMap` and `reverse` over a tuple's elements fall to opaque externals that elaborate but cannot be evaluated, exactly as for arrays (a catalogue row decision belongs to a BLT task only if one is wanted; none is planned); (2) there is no tuple-to-tuple conversion: widening a tuple member by member is refused E512; (3) whether spec 005 and spec 016 already state limits (1) and (2); if either is missing, the exit task adds the sentence (a CCR reserved at its claim, PROTOCOL §8) or files the follow-up under §6.5 before closing.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

@@ -26,6 +26,7 @@ Every consumer deletes its private copy: the three sentinel workarounds, four en
 | C04.5 | `oracle.ts#numLiteral`/`leanStr` duplicate the printer's writers | **T-VAL-05** |
 | C04.6 | TS codec and Lean decoders agree only as far as real-Lean tests check | **T-VAL-02** (shared reject cases, golden mirror), **T-VAL-05** (forms rendered to Lean, conformance test) |
 | C04.7 | Latent defects: Map/Set encode as `{rec:[]}`, option-of-union decodes wrongly, alias records lose field order | **T-VAL-03** |
+| C04.8 | The T-VAL-05 throw-values fixture and test still say tuples are refused until T-CHK-06; tuple throws are uncompared with Node after it merges | T-VAL-07 |
 
 ## Task graph
 

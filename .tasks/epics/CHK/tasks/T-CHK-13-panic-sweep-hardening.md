@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-CHK-04, T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-BLT-03, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-CHK-06, T-CHK-11, T-CHK-17]
+depends_on: [T-CHK-20, T-CHK-04, T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-BLT-03, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-CHK-06, T-CHK-11, T-CHK-17]
 human_gate: null
 touches:
   - "packages/front/test/lower-panic.test.ts"
@@ -101,6 +101,9 @@ relates: [T-CHK-04, T-CHK-07, T-CHK-05, T-CHK-14]
 ## Out of scope
 - `probeNativeReads` hygiene rule: T-CHK-07.
 - Any behavioural change beyond refusing or equalising a faulted read.
+
+## Amendment (2026-10-05, `[claude-filer21]`): empty-tuple fixtures in the sweep
+- T-CHK-20 fixes the trust scan's panic on the `[]` expression node (`emptyLit(): [] { return [] }`, `const e: [] = []`) and pins it in its own test. This task adds both inputs to the `panic` fixture family (with a sibling declaration that must still be extracted) so the sweep faults every read on that path, and extends `BARE`/`UNREACHED` only with a stated reason. Mutation: removing the containment T-CHK-20 adds fails the sweep by name; a skipped node treated as clean also fails.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
