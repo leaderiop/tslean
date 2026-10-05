@@ -17,36 +17,83 @@ import { describe, expect, it } from "vitest"
  *    `expr.ts#emitExpr` and `stmt.ts#emitKeptIndex` (the declared-index keep-option identity case).
  * Counts and enclosing functions are pinned, so renaming a helper cannot make the guard vacuous. */
 
-/** Blank out comments (keeping offsets and newlines) so prose that NAMES a
- * banned identifier does not trip the guard; string literals are kept. Copied from `walk-guard.test.ts` (importing
- * that file would register its suite a second time; a third user moves both into `tsir/test/support/source-scan.ts`). */
+/** If a regular-expression literal starts at `i` (a `/` after an operator, bracket or the start, not a comment),
+ * the index after it; otherwise `undefined`. Needed because a regex such as `/^[\w.']+$/` holds quotes. */
+function regexEnd(source: string, i: number): number | undefined {
+  if (source[i] !== "/" || source[i + 1] === "/" || source[i + 1] === "*") return undefined
+  let back = i - 1
+  while (back >= 0 && /[ \t]/.test(source[back]!)) back -= 1
+  if (back >= 0 && !/[(,=:[!&|?{};>+\-*%^~<\n]/.test(source[back]!)) return undefined
+  let k = i + 1
+  let inClass = false
+  while (k < source.length && source[k] !== "\n") {
+    const c = source[k]!
+    if (c === "\\") k += 2
+    else if (c === "[") { inClass = true; k += 1 }
+    else if (c === "]") { inClass = false; k += 1 }
+    else if (c === "/" && !inClass) {
+      k += 1
+      while (k < source.length && /[a-z]/.test(source[k]!)) k += 1
+      return k
+    } else k += 1
+  }
+  return undefined
+}
+
+/** Blank out comments (keeping offsets and newlines) so prose that NAMES a banned identifier does not trip the
+ * guard; string, regex and template literals are kept. Unlike `walk-guard.test.ts`'s copy this one understands
+ * `${...}` substitutions (they hold code, including nested templates, regexes and comments), because the translator
+ * sources build Lean text in templates. */
 export function withoutComments(source: string): string {
   let out = ""
   let i = 0
-  let quote: string | null = null
-  while (i < source.length) {
-    const c = source[i]!
-    const next = source[i + 1]
-    if (quote !== null) {
-      out += c
-      if (c === "\\") { out += next ?? ""; i += 2; continue }
-      if (c === quote) quote = null
-      i += 1
-    } else if (c === '"' || c === "'" || c === "`") {
-      quote = c
-      out += c
-      i += 1
-    } else if (c === "/" && next === "/") {
-      while (i < source.length && source[i] !== "\n") { out += " "; i += 1 }
-    } else if (c === "/" && next === "*") {
-      while (i < source.length && !(source[i] === "*" && source[i + 1] === "/")) { out += source[i] === "\n" ? "\n" : " "; i += 1 }
-      out += "  "
-      i += 2
-    } else {
-      out += c
-      i += 1
+  const blank = (from: number, to: number): void => {
+    for (let k = from; k < to; k += 1) out += source[k] === "\n" ? "\n" : " "
+  }
+  const quoted = (): void => {
+    const quote = source[i]!
+    const from = i
+    i += 1
+    while (i < source.length && source[i] !== quote) i += source[i] === "\\" ? 2 : 1
+    i += 1
+    out += source.slice(from, i)
+  }
+  const template = (): void => {
+    out += "`"
+    i += 1
+    while (i < source.length) {
+      const c = source[i]!
+      if (c === "\\") { out += source.slice(i, i + 2); i += 2 }
+      else if (c === "`") { out += c; i += 1; return }
+      else if (c === "$" && source[i + 1] === "{") { out += "${"; i += 2; code(true) }
+      else { out += c; i += 1 }
     }
   }
+  const code = (inSubstitution: boolean): void => {
+    let depth = 0
+    while (i < source.length) {
+      const c = source[i]!
+      const regex = regexEnd(source, i)
+      if (regex !== undefined) { out += source.slice(i, regex); i = regex }
+      else if (c === '"' || c === "'") quoted()
+      else if (c === "`") template()
+      else if (c === "/" && source[i + 1] === "/") { const from = i; while (i < source.length && source[i] !== "\n") i += 1; blank(from, i) }
+      else if (c === "/" && source[i + 1] === "*") {
+        const from = i
+        i += 2
+        while (i < source.length && !(source[i] === "*" && source[i + 1] === "/")) i += 1
+        i += 2
+        blank(from, i)
+      } else if (c === "{") { depth += 1; out += c; i += 1 }
+      else if (c === "}") {
+        if (inSubstitution && depth === 0) { out += c; i += 1; return }
+        depth -= 1
+        out += c
+        i += 1
+      } else { out += c; i += 1 }
+    }
+  }
+  code(false)
   return out
 }
 
@@ -112,7 +159,9 @@ function templateLiterals(stripped: string): Array<{ readonly at: number; readon
     let k = from
     while (k < stripped.length) {
       const c = stripped[k]!
-      if (c === '"' || c === "'") k = skipString(k)
+      const regex = regexEnd(stripped, k)
+      if (regex !== undefined) k = regex
+      else if (c === '"' || c === "'") k = skipString(k)
       else if (c === "`") k = scanTemplate(k).end
       else if (c === "{") { depth += 1; k += 1 }
       else if (c === "}") { if (depth === 0) return k + 1; depth -= 1; k += 1 }
@@ -207,6 +256,14 @@ describe("one conversion point (T-FLOW-07, D-02 Decision 8c)", () => {
   it("`packages/translate/src` has one record rebuild, one conversion call and one site read (R1, R2, R3)", () => {
     const violations = files.flatMap((file) => violationsIn(relative(file), readFileSync(file, "utf8")))
     expect(violations).toEqual([])
+  })
+
+  it("the comment stripper and the template scanner stay in step with every source file (no whole-line comment survives)", () => {
+    for (const file of files) {
+      const stripped = withoutComments(readFileSync(file, "utf8"))
+      const surviving = stripped.split("\n").filter((line) => /^\s*\/\/|^\s*\/\*/.test(line))
+      expect(surviving, relative(file)).toEqual([])
+    }
   })
 
   it("convert.ts really contains the rebuild form and the definitions the guard protects (the allow-list is not vacuous)", () => {
