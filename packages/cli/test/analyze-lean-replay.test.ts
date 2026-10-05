@@ -155,7 +155,7 @@ describe("an oracle that never ran is a skip with its cause; one that ran and di
 
   it("--oracle <a file that exists but cannot be executed>: the spawn error is the same skip, with the system's message", () => {
     const file = join(tmp(), "not-executable")
-    writeFileSync(file, "not a program\n", { mode: 0o644 })
+    writeFileSync(file, "not a program\n") // created without the execute bit
     const r = analyze([...project, "--oracle", file])
     expect(r.code).toBe(0)
     for (const row of replayedRows(r.report)) {

@@ -234,7 +234,6 @@ async function drain() {
     }
     // One macrotask before the reply: a rejection raised by this call's synchronous or microtask part is reported (as a fault) before its reply, so the position of the fault among the replies does not depend on thread scheduling.
     // A per-call worker ends with its reply, so it settles first (workerData.settleMs); a per-module worker settles on request, once, after its last call (a \`settle\` call).
-    ensureHandlers()
     if (call.kind === "settle") await settle(call.settleMs)
     else if (workerData.settleMs > 0) await settle(workerData.settleMs)
     ensureHandlers() // the module's own timers may have removed them again while it settled
