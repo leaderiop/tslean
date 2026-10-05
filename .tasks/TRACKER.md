@@ -10,7 +10,7 @@
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 16 | 0 | 23 | 71 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 8 | 2 | 0 | 0 | 0 | 0 | 12 | 0 | 22 | 70 % |
+| [BLT](epics/BLT/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 13 | 0 | 22 | 72 % |
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 8 | 82 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 16 | 0 | 28 | 58 % |
 | [OUT](epics/OUT/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 4 | 0 | 11 | 45 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 61 | 5 | 0 | 0 | 0 | 0 | 92 | 0 | 158 | 63 % |
+| **all** | 61 | 4 | 0 | 0 | 0 | 0 | 93 | 0 | 158 | 63 % |
 
-Sizes: S = 84, M = 52, L = 22 · remaining effort ≈ 77 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 84, M = 52, L = 22 · remaining effort ≈ 76.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -112,7 +112,7 @@ _None._
 | C03.3 | Owner aliases (Array/ReadonlyArray, Set/ReadonlySet, Map/ReadonlyMap, Object/ObjectConstr… | T-BLT-01 (`done`) | closed |
 | C03.4 | `ELEMENT_CALLBACKS` and `FOLD_CALLBACKS` match on the member name only and ignore the own… | T-BLT-02 (`done`) | closed |
 | C03.5 | Constructors sit outside the registry. `lib:es/Map#constructor` is created in `lower/expr… | T-BLT-08 (`claimed`) | open |
-| C03.6 | The front end's shape checks (`unmodelledCallShape`, `typedShapeRejection`) and the trans… | T-BLT-03 (`done`), T-BLT-06 (`done`), T-BLT-07 (`done`), T-BLT-18 (`claimed`), T-BLT-19 (`todo`), T-RUN-05 (`todo`) | open |
+| C03.6 | The front end's shape checks (`unmodelledCallShape`, `typedShapeRejection`) and the trans… | T-BLT-03 (`done`), T-BLT-06 (`done`), T-BLT-07 (`done`), T-BLT-18 (`done`), T-BLT-19 (`todo`), T-RUN-05 (`todo`) | open |
 | C03.7 | Adding one built-in touches two packages, the Lean library and the grids, across several … | T-BLT-09 (`todo`) | open |
 | C03.8 | Dead registry data: `LibraryModelEntry.arity` is never read, and six rows (`lib:es/Number… | T-BLT-03 (`done`) | closed |
 | C03.9 | **Soundness (R-Exact, ADR-EL-012).** `Object.hasOwn(p, "x")` and `Reflect.has(p, "x")` on… | T-BUG-05 (`done`), T-BLT-05 (`done`) | closed |
@@ -229,7 +229,7 @@ _None._
 - **W13** — T-BLT-20 ✓, T-RUN-04, T-CLAIM-04, T-CLAIM-06 ✓, T-CHK-06 ✓
 - **W14** — T-FLOW-06 ✓, T-VAL-06, T-CLAIM-03, T-CHK-11, T-CHK-19 ✓, T-CHK-20 ✓, T-CHK-21 ✓
 - **W15** — T-FLOW-11 ✓, T-BLT-07 ✓, T-CLAIM-05, T-CHK-24, T-CHK-27 ✓
-- **W16** — T-FLOW-13 ✓, T-BLT-08, T-BLT-18, T-BLT-19, T-CLAIM-EXIT, T-OUT-05 ✓
+- **W16** — T-FLOW-13 ✓, T-BLT-08, T-BLT-18 ✓, T-BLT-19, T-CLAIM-EXIT, T-OUT-05 ✓
 - **W17** — T-BLT-09, T-RUN-05, T-OUT-03, T-OUT-06, T-SRC-04
 - **W18** — T-TRK-12, T-TRK-22, T-FLOW-21, T-BLT-11, T-BLT-12, T-RUN-06, T-CHK-12, T-OUT-10, T-SRC-EXIT
 - **W19** — T-BLT-14, T-OUT-07
@@ -355,7 +355,7 @@ T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-
 | [T-BLT-15](epics/BLT/tasks/T-BLT-15-nested-option-never-reaches-lean.md) ★ | An `Option (Option T)` never reaches Lean: indexing an array of optionals and optional chains over it flatten (`undefined` is one value) or are refused | `todo` | — | M |  | W20 | T-BLT-13, T-BLT-14, T-BLT-12, T-FLOW-05 | D-03 | C03.16 | — |
 | [T-BLT-16](epics/BLT/tasks/T-BLT-16-index-evaluation-order-pin.md) | Pin left-to-right evaluation of the two operands of an index read: `f(a)[g(b)]` with two failing or side-effecting operands, Node vs Lean | `done` | impl-T-BLT-16 | S |  | W10 | T-BLT-13 | D-03 | C03.17 | — |
 | [T-BLT-17](epics/BLT/tasks/T-BLT-17-reflect-readers-comments-and-real-shape.md) | Fix the stale reflective-table comments in the catalogue and drive ownership-exact from the real extCall shape, deleting the arg0 receiver fallback | `done` | impl-T-BLT-17 | S |  | W12 | T-BLT-05 | D-03 | C03.2 | — |
-| [T-BLT-18](epics/BLT/tasks/T-BLT-18-pkg-libcall-corpus-fixture.md) | A corpus module that builds a `pkg:` libCall expression, so `form: null` over `pkg:` is covered by a golden | `claimed` | T-BLT-18-impl | S |  | W16 | T-BLT-06, T-BLT-07 | D-03 | C03.6 | — |
+| [T-BLT-18](epics/BLT/tasks/T-BLT-18-pkg-libcall-corpus-fixture.md) | A corpus module that builds a `pkg:` libCall expression, so `form: null` over `pkg:` is covered by a golden | `done` | T-BLT-18-impl | S |  | W16 | T-BLT-06, T-BLT-07 | D-03 | C03.6 | — |
 | [T-BLT-19](epics/BLT/tasks/T-BLT-19-tsir-0-3-doc-fixes.md) | Fix the stale tsir/0.3 text: spec 005 §8.2 last sentence, the spec 013 report example, and state what a migrated document's contentHash means | `todo` | — | S |  | W16 | T-BLT-06, T-CLAIM-02, T-CLAIM-05, T-CHK-06 | D-03 | C03.6 | — |
 | [T-BLT-20](epics/BLT/tasks/T-BLT-20-stale-realm-and-reflective-names.md) | Reword the stale REFLECTIVE_READERS comment in the reflective-reads fixture and the local REALM_REFUSED_IDS name in builtins-lib.test.ts | `done` | impl-T-BLT-20 | S |  | W13 | T-BLT-17, T-P0-67 | D-03 | C03.18 | — |
 | [T-BLT-21](epics/BLT/tasks/T-BLT-21-opaque-entries-pin.md) | A catalogue-level pin that the formerly pinned opaque built-ins stay opaque: no form, an opaque external from the facade/translator, one real-Lean elaboration | `todo` | — | S |  | W30 | T-BLT-07, T-BLT-09, T-TRK-14, T-TRK-16, T-PIPE-07 | D-03 | C03.19 | — |
@@ -492,9 +492,9 @@ T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-
 
 | Artifact | Generator | Gate | Open tasks listing it |
 |---|---|---|---|
-| `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 | T-BLT-18, T-CHK-14, T-CHK-25, T-SRC-04 |
-| `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-BLT-08, T-BLT-18, T-CHK-14, T-CHK-25, T-SRC-04 |
-| `lean/TsLeanCorpus.lean` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-BLT-18, T-CHK-14 |
-| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-TRK-19, T-BLT-08, T-BLT-18, T-CHK-14, T-CHK-25, T-SRC-04 |
+| `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 | T-CHK-14, T-CHK-25, T-SRC-04 |
+| `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-BLT-08, T-CHK-14, T-CHK-25, T-SRC-04 |
+| `lean/TsLeanCorpus.lean` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-CHK-14 |
+| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-TRK-19, T-BLT-08, T-CHK-14, T-CHK-25, T-SRC-04 |
 | `.plan/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`) | — |
 | `.tasks/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`) | — |
