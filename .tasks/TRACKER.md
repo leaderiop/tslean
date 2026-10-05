@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 9 | 55 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 7 | 1 | 0 | 0 | 0 | 1 | 8 | 0 | 17 | 47 % |
+| [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 1 | 9 | 0 | 17 | 53 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 17 | 43 % |
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 56 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 12 | 31 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 52 | 4 | 0 | 0 | 0 | 1 | 56 | 0 | 113 | 50 % |
+| **all** | 52 | 3 | 0 | 0 | 0 | 1 | 57 | 0 | 113 | 51 % |
 
-Sizes: S = 50, M = 42, L = 21 · remaining effort ≈ 86.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 50, M = 42, L = 21 · remaining effort ≈ 85 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -81,7 +81,7 @@ _None._
 | C01.8 | `libraryCallFlowRefusal` is wired into `lowerCall` by hand at two sites, so a new library… | T-FLOW-08 (`todo`) | open |
 | C01.9 | Suspected, not yet reproduced: `structuralFlows` checks assignment only to a whole local,… | T-FLOW-04 (`done`) | closed |
 | C01.10 | **Miscompile (non-elaboration).** The non-null assertion `x!` lowers to `assumeCast` whos… | T-FLOW-05 (`review`) | open |
-| C01.11 | **Crash (internal error on valid TypeScript).** `ProgramFlowWalk#parameter` reads a local… | T-FLOW-15 (`claimed`) | open |
+| C01.11 | **Crash (internal error on valid TypeScript).** `ProgramFlowWalk#parameter` reads a local… | T-FLOW-15 (`done`) | closed |
 | C01.12 | The `as` assertion from an option to its payload (`xs[i] as number`, `m.get(k) as V`) is … | T-FLOW-16 (`todo`) | open |
 | C02.1 | "Who references which declaration" is recomputed by six untyped JSON walkers, each with i… | T-REF-01 (`done`) | closed |
 | C02.2 | `moduleDependencies` counts only `call` nodes, so a module read only through a `var` refe… | T-REF-01 (`done`) | closed |
@@ -172,7 +172,7 @@ _None._
 
 > wave(t) = 0 without `.tasks` dependencies, else 1 + the highest wave among them. `.plan` dependencies appear under External waits.
 
-- **W0** — T-TRK-01, T-TRK-02 ✓, T-TRK-04 ✓, T-TRK-05 ✓, T-TRK-07 ✓, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-FLOW-15, T-PIPE-01 ✓, T-SRC-01 ✓
+- **W0** — T-TRK-01, T-TRK-02 ✓, T-TRK-04 ✓, T-TRK-05 ✓, T-TRK-07 ✓, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-FLOW-15 ✓, T-PIPE-01 ✓, T-SRC-01 ✓
 - **W1** — T-TRK-06 ✓, T-TRK-08, T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01 ✓, T-BLT-01 ✓, T-PIPE-02 ✓
 - **W2** — T-BUG-EXIT ✓, T-FLOW-01 ✓, T-REF-EXIT ✓, T-VAL-01 ✓, T-PIPE-03 ✓, T-CLAIM-01 ✓
 - **W3** — T-FLOW-02 ✓, T-BLT-04 ✓, T-VAL-02 ✓, T-CHK-01 ✓, T-SRC-02 ✓
@@ -251,7 +251,7 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | [T-FLOW-12](epics/FLOW/tasks/T-FLOW-12-one-container-shape-table.md) | One container-shape table, read by both the walker and the flow enumeration | `done` | claude-impl-flow12 | S |  | W5 | T-FLOW-03 | D-02 | C01.1 | — |
 | [T-FLOW-13](epics/FLOW/tasks/T-FLOW-13-stale-flow-list-pointer.md) | call-flows.ts stops pointing at the deleted exact.ts#structuralFlows | `todo` | — | S |  | W15 | T-FLOW-04, T-FLOW-08, T-FLOW-11, T-CHK-04 | D-02 | C01.1 | — |
 | [T-FLOW-14](epics/FLOW/tasks/T-FLOW-14-one-program-flow-context.md) | One ProgramFlowContext builder, exported from tsir and read by the SMT encoder | `done` | claude-impl-flow14 | S |  | W7 | T-FLOW-09, T-FLOW-12 | D-02 | C01.1 | — |
-| [T-FLOW-15](epics/FLOW/tasks/T-FLOW-15-flow-walk-never-throws.md) | The flow enumeration never throws an internal error on valid TypeScript: a call of a narrowed optional function local lowers, and the internal-error sweep pins the class | `claimed` | claude-impl-flow15 | M | soundness | W0 | — | D-02 | C01.11 | — |
+| [T-FLOW-15](epics/FLOW/tasks/T-FLOW-15-flow-walk-never-throws.md) | The flow enumeration never throws an internal error on valid TypeScript: a call of a narrowed optional function local lowers, and the internal-error sweep pins the class | `done` | claude-impl-flow15 | M | soundness | W0 | — | D-02 | C01.11 | — |
 | [T-FLOW-16](epics/FLOW/tasks/T-FLOW-16-as-option-unwrap.md) ★ | Lower `x as T` from an option to its payload with the same total semantics as `x!` (model failure on none), instead of refusing it | `todo` | — | M |  | W21 | T-FLOW-05, T-FLOW-06, T-OUT-08 | D-02 | C01.12 | — |
 | [T-FLOW-EXIT](epics/FLOW/tasks/T-FLOW-EXIT-flow-exit.md) ★ | Close FLOW: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W22 | T-FLOW-01, T-FLOW-02, T-FLOW-03, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-07, T-FLOW-08, T-FLOW-09, T-FLOW-10, T-FLOW-11, T-FLOW-12, T-FLOW-13, T-FLOW-14, T-FLOW-15, T-FLOW-16 | D-02, D-03, D-09, D-10 | — | — |
 
