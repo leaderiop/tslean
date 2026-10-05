@@ -9,7 +9,7 @@ import type { TsirModule, ValueCodec } from "@ts-lean/tsir"
 import { literalPools } from "@ts-lean/drt"
 import type { DrtFunction, LiteralPools, OracleCommand } from "@ts-lean/drt"
 import { DEFAULT_LEAN_ROOT, translate } from "@ts-lean/translate"
-import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersion, toolchainHint } from "../lean/index.ts"
+import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersion, processToolchain, resolveLake, toolchainHint } from "../lean/index.ts"
 import type { LeanToolchain } from "../lean/index.ts"
 import { step } from "./steps.ts"
 import type { StepOutcome } from "./steps.ts"
@@ -35,6 +35,7 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
       kind: e.kind,
       exported: e.exported,
       params: e.params,
+      paramNames: (fn?.params ?? []).map((p) => p.name),
       result: e.result,
       throws: e.throws,
       refused: e.refused,
@@ -93,3 +94,18 @@ export function buildOracle(tc: LeanToolchain, root: string): OracleCommand | St
 
 /** Narrows `buildOracle`'s result. */
 export const isOracleCommand = (r: OracleCommand | StepOutcome<never>): r is OracleCommand => "command" in r
+
+/** The corpus oracle for a run that may not have one (T-RUN-03, D-06 Decision 6): the built executable, or why there
+ * is none, as the reason every Lean side then carries (`oracle unavailable: <the toolchain problem, or the build's
+ * first error>`). Never throws a toolchain problem; the build time is the caller's to record. */
+export function corpusOracle(root: string): OracleCommand | { readonly unavailable: string } {
+  let built: OracleCommand | StepOutcome<never>
+  try {
+    built = buildOracle(processToolchain(resolveLake()), root)
+  } catch (error) {
+    return { unavailable: `oracle unavailable: ${toolchainProblem(error) ?? (error instanceof Error ? error.message : String(error))}` }
+  }
+  if (isOracleCommand(built)) return built
+  const lines = built.detail.split("\n").filter((l) => l.trim() !== "")
+  return { unavailable: `oracle unavailable: ${lines.slice(0, 2).join(" - ")}` }
+}

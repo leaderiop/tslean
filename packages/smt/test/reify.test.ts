@@ -329,7 +329,7 @@ describe("replayCounterexample", () => {
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
     const evidence = await replayCounterexample(join(dir, "missing.ts"), tsir, "dec", { model: MODEL, depth: 1 }, { target })
     expect(evidence.verdict).toBe("unconfirmed")
-    expect(evidence.replay.status).toBe("error")
+    expect(evidence.replay.status).toBe("failed")
     expect(evidence.reason).toContain("cannot load module")
   })
 

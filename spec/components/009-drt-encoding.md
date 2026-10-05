@@ -5,11 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.7 |
+> | Revision | 1.8 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.7 (2026-10-05): CCR-EL-200 — §7.3: the Lean codecs are rendered from the value forms (`@ts-lean/tsir` `ValueCodec.form`), emitted in the declaring module's own file as `<Module>.Codec`, and used by both the oracle and thrown values; §7.4: compared without a declared record (an opaque throw), a Node field holding `undefined` that the Lean record lacks equals absent. 1.6 (2026-10-04): §1, §3, §5, §6 — a string is one in-memory value (any UTF-16 unit sequence) and `{utf16}` is only its wire form; both decoders are strict and agree on a shared reject list; the two wire laws and the one ref substitution are stated normatively; the golden corpus pins both decoders with a `rejects` list mirrored into Lean; established by CCR-EL-186 (T-VAL-02). 1.5 (2026-10-04): §8.4 rewritten and the §8.1 harness row for an answer whose meaning the encoding leaves open deleted — the DRT harness no longer works around the sentinel spellings: the canonical encoding (§3) separates strings from numbers, so every JSON value has one reading and the comparator reads Lean answers without a type; there is no harness bucket for encoding ambiguity; the blind-spot entry about sentinel spellings is removed; established by CCR-EL-183 (T-VAL-01). 1.4 (2026-10-01): §8.7 — generator power (directed literal pools, correlated values, small integers, composite and high-BMP strings) and the harness mutation check (`scripts/drt-mutation.mjs`, `tsl-drt-mutation/0`); §8.5 — a confirmation that times out or crashes is re-run with six times the budget; established by CCR-EL-180 (T-P4-07). 1.3 (2026-10-01): §1, §3 — a string spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"` canonically encodes as `{utf16}`, never the plain JSON string, so it no longer shares its bare JSON with the matching number sentinel; a version policy paragraph distinguishes a canonical-form move (same name) from a decode-meaning change (`tsl-value/1`); §8.4 restricts the harness's typed re-reading to pre-1.3 artifacts. Established by CCR-EL-181 (T-BUG-03/T-P4-12). 1.2 (2026-09-30): §8 — the comparator and the DRT gate (the four buckets, value comparison rules, the Node-side observations, the sentinel-spelling reading, retry, confirmation and shrinking, the report and the gate verdict) are established by CCR-EL-174 (T-P4-05). 1.1 (2026-09-29): §7 — the Lean oracle protocol (request line, the five outcome shapes, the codec obligations and what the model cannot represent) is established by CCR-EL-153 (T-P4-02). 1.0 (2026-09-27): The `tsl-value/0` value forms, the number/string/comparison alignment with EL-COMP-006 and EL-COMP-014, the shared-reference envelope, and the comparator signed-zero rule are established by CCR-EL-109. |
+> | Change History | 1.8 (2026-10-05): CCR-EL-198 — T-RUN-03 (D-06 Decisions 6, 7 and Amendment A1): §7.5 states the differential probe, the one "one input on both sides" operation, used by DRT confirmation, shrinking and the time-sensitive retry and by SMT replay (EL-COMP-010 revision 1.6 §7); §8.3 adds the observation "the module left a runner fault" (an unhandled promise rejection or an uncaught exception from a timer, which the runner reports out of band because it belongs to no call), a divergence of kind `fault` that fails the gate (§8.6 is unchanged), with the attribution caveat and the §8.5 confirmation rule; `tsl-drt-report/0` keeps its shape (a new divergence kind only). 1.7 (2026-10-05): CCR-EL-200 — §7.3: the Lean codecs are rendered from the value forms (`@ts-lean/tsir` `ValueCodec.form`), emitted in the declaring module's own file as `<Module>.Codec`, and used by both the oracle and thrown values; §7.4: compared without a declared record (an opaque throw), a Node field holding `undefined` that the Lean record lacks equals absent. 1.6 (2026-10-04): §1, §3, §5, §6 — a string is one in-memory value (any UTF-16 unit sequence) and `{utf16}` is only its wire form; both decoders are strict and agree on a shared reject list; the two wire laws and the one ref substitution are stated normatively; the golden corpus pins both decoders with a `rejects` list mirrored into Lean; established by CCR-EL-186 (T-VAL-02). 1.5 (2026-10-04): §8.4 rewritten and the §8.1 harness row for an answer whose meaning the encoding leaves open deleted — the DRT harness no longer works around the sentinel spellings: the canonical encoding (§3) separates strings from numbers, so every JSON value has one reading and the comparator reads Lean answers without a type; there is no harness bucket for encoding ambiguity; the blind-spot entry about sentinel spellings is removed; established by CCR-EL-183 (T-VAL-01). 1.4 (2026-10-01): §8.7 — generator power (directed literal pools, correlated values, small integers, composite and high-BMP strings) and the harness mutation check (`scripts/drt-mutation.mjs`, `tsl-drt-mutation/0`); §8.5 — a confirmation that times out or crashes is re-run with six times the budget; established by CCR-EL-180 (T-P4-07). 1.3 (2026-10-01): §1, §3 — a string spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"` canonically encodes as `{utf16}`, never the plain JSON string, so it no longer shares its bare JSON with the matching number sentinel; a version policy paragraph distinguishes a canonical-form move (same name) from a decode-meaning change (`tsl-value/1`); §8.4 restricts the harness's typed re-reading to pre-1.3 artifacts. Established by CCR-EL-181 (T-BUG-03/T-P4-12). 1.2 (2026-09-30): §8 — the comparator and the DRT gate (the four buckets, value comparison rules, the Node-side observations, the sentinel-spelling reading, retry, confirmation and shrinking, the report and the gate verdict) are established by CCR-EL-174 (T-P4-05). 1.1 (2026-09-29): §7 — the Lean oracle protocol (request line, the five outcome shapes, the codec obligations and what the model cannot represent) is established by CCR-EL-153 (T-P4-02). 1.0 (2026-09-27): The `tsl-value/0` value forms, the number/string/comparison alignment with EL-COMP-006 and EL-COMP-014, the shared-reference envelope, and the comparator signed-zero rule are established by CCR-EL-109. |
 
 This document is the normative contract for the JSON encoding that carries
 captured TypeScript values between the differential-testing (DRT) TS runner,
@@ -279,6 +279,27 @@ The comparator applies these equivalences, and only these, when it compares an
 - An engine limit on the TS side (a `RangeError` for an exhausted call stack)
   is not ECMAScript semantics and is classified outside the model, like `div?`.
 
+### 7.5 The differential probe
+
+`packages/drt/src/probe.ts` is the one operation "run one input on both
+sides and classify the pair": the real TypeScript on the one runner
+(`tsrunner.ts`) and the Lean oracle (one long-lived process per probe,
+pipelined, with the timeout and restart rules of §7.2), compared by the §8
+comparator. `run(fn, args)` takes the JS arguments the real call receives,
+encodes the request line from them at the declared parameter types, and
+never rejects. The Lean side is skipped, with its reason, when the function
+has no oracle entry, when an argument has no `tsl-value/0` form (the
+argument is named; the TS side still runs and returns) and when the oracle is
+unavailable; `runCase(fn, c)` is the DRT form (one generated case, both sides
+receiving its own encoding). The probe's isolation (`per-call`: a fresh
+module for every call; `per-module`: calls share it) governs the TypeScript
+module state; a fresh oracle process is a fresh probe. DRT's confirmation,
+shrinking and time-sensitive re-run (§8.5) open a probe with per-call
+isolation and a fresh oracle process per re-run; SMT replay (EL-COMP-010 §7)
+opens one probe for a run and maps its two sides onto its own port. A run of
+the probe also carries the runner faults that surfaced while its call ran
+(§8.3); they are never part of the verdict.
+
 ## 8. The comparator and the DRT gate
 
 `ts-lean drt` (`packages/cli/src/commands/drt.ts`; engine
@@ -328,6 +349,26 @@ post-state (§7.2), so a result-only comparison would pass it silently (the
 translator refuses such a declaration today, `TSL-E501`). A module whose function mutates captured
 state runs every call in a fresh worker; other modules share one worker per
 module.
+
+A module that leaves a **runner fault**, an unhandled promise rejection or an
+uncaught exception from a timer (for example `Promise.reject(new Error(...))`
+in a function that returns normally, or a `setTimeout` callback that
+throws), is a `divergence` of kind `fault`, with the message as its reason.
+The runner reports such a fault out of band (`TsRunner.faults()`, D-06 A1),
+never as the outcome of a call, because it belongs to none: the model has no
+stray asynchronous exception, so a module that raises one differs from its
+translation even when every case's value agrees. The gate treats it like
+every other observation here (a warning would let such a module pass). The
+report names the case whose window it surfaced in (the case after the one
+that replied last before the fault; a fault after the last case belongs to
+the module's last case) and says it may originate from an earlier call or a
+timer: the runner cannot attribute it any better. A fault never changes the
+verdict of any case, so the case counts and the agreeing totals are those of
+a run without it; the `fault` divergence is an additional record of the
+function, confirmed under §8.5 (the re-run on a fresh worker reproduces a
+rejection the call itself raised, which the runner posts before the call's
+reply; a fault raised by a timer after the reply is not observable per call,
+so it is `flaky`, never dropped).
 
 ### 8.4 The sentinel spellings
 

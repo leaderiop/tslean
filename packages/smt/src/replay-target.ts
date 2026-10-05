@@ -32,15 +32,18 @@ export interface ReplayRequest {
  *    `RangeError` is excluded by the declared realm assumption "bounded
  *    recursion depth", ADR-EL-012; a result or an argument carrying facts
  *    the structured clone erases cannot be judged by the spec evaluator);
- *  - `failed` never confirms: the runner or the timeout, not the program.
+ *  - `failed` never confirms: the runner, not the program;
+ *  - `timeout` never confirms either: the call did not finish within its budget (reported apart from `failed`
+ *    so a consumer can tell them without parsing prose, spec 010 §7 `replayStatus`).
  */
 export type TsReplay =
   | { readonly k: "returned"; readonly value: unknown }
   | { readonly k: "threw"; readonly message: string }
   | { readonly k: "outside"; readonly reason: string }
   | { readonly k: "failed"; readonly reason: string }
+  | { readonly k: "timeout"; readonly reason: string }
 
-/** What the Lean oracle said about the same input (T-RUN-03 fills it in). */
+/** What the Lean oracle said about the same input (T-RUN-03, D-06 Decision 6; spec 010 §7). */
 export type LeanReplay =
   | { readonly k: "agree" }
   | { readonly k: "diverge"; readonly kind: string; readonly ts: string; readonly lean: string }
@@ -48,12 +51,30 @@ export type LeanReplay =
   | { readonly k: "harness"; readonly detail: string }
   | { readonly k: "skipped"; readonly reason: string }
 
+/** A fault the user's module raised that belongs to no call (an unhandled promise rejection, an uncaught exception
+ * from a timer; D-06 A1). `afterCall` is the runner's position (the last call that replied before it), not an owner. */
+export interface ReplayFault {
+  readonly message: string
+  readonly afterCall: number
+}
+
 /** One input on both sides. `request` is the oracle line when it was encodable. */
 export interface ReplayRun {
   readonly ts: TsReplay
   readonly lean: LeanReplay
   readonly request: string | null
+  /** The runner faults that surfaced during this attempt. Never part of the verdict. */
+  readonly faults: readonly ReplayFault[]
 }
+
+/** What replay reports beside a verdict (spec 010 §7): never silent, never a change of verdict. */
+export type ReplayFinding =
+  /** The TS side and the Lean oracle disagree at an attempted input: a translator or model defect. */
+  | { readonly k: "translation-divergence"; readonly args: readonly unknown[]; readonly request: string | null; readonly kind: string; readonly ts: string; readonly lean: string }
+  /** The comparator could not classify the pair: never agreement. */
+  | { readonly k: "harness"; readonly args: readonly unknown[]; readonly detail: string }
+  /** The module left a runner fault during the attempt. */
+  | { readonly k: "fault"; readonly args: readonly unknown[]; readonly message: string; readonly afterCall: number }
 
 export interface ReplayTarget {
   /** Never rejects: every failure is a `TsReplay` / `LeanReplay`. */

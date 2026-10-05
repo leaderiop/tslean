@@ -2,8 +2,10 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { OracleProcess, argsFromJson, classify, compareValues, makeCase, mergeReports, openTsRunner, runDrt, runSingle } from "@ts-lean/drt"
+import { argsFromJson, classify, compareValues, makeCase, mergeReports, openDifferentialProbe, runDrt } from "@ts-lean/drt"
 import type { DrtFunction, DrtOptions, DrtReport } from "@ts-lean/drt"
+import { typeTable, valueCodec } from "@ts-lean/tsir"
+import type { TsirType } from "@ts-lean/tsir"
 import { readTsirGoldens } from "../src/corpus.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { CORPUS } from "../src/pipeline/layout.ts"
@@ -127,13 +129,12 @@ async function rerunMinimal(report: DrtReport, fn: DrtFunction, oracle: DrtOptio
   const d = report.divergences.find((x) => x.key === fn.key)!
   const input = argsFromJson(d.minimal!.input)
   const c = { index: 0, args: input, request: JSON.stringify({ fn: fn.key, args: d.minimal!.input }), illTyped: false, illTypedReason: null, outside: null }
-  const fresh = { oracle: new OracleProcess(oracle, 5000), runner: openTsRunner(fn.modulePath, { timeoutMs: 5000, isolation: "per-call" }) }
+  const probe = openDifferentialProbe({ codec: corpus.codec, timeoutMs: 5000, oracle }, "per-call")
   try {
-    const r = await runSingle(fn, c, { oracle, timeoutMs: 5000, codec: corpus.codec }, fresh)
-    return r.verdict.bucket === "divergence" ? r.verdict.kind : r.verdict.bucket
+    const { verdict } = await probe.runCase(fn, c)
+    return verdict!.bucket === "divergence" ? verdict!.kind : verdict!.bucket
   } finally {
-    fresh.oracle.close()
-    fresh.runner.close()
+    probe.close()
   }
 }
 
@@ -242,13 +243,12 @@ describe("strings spelled like number sentinels (T-P4-12)", () => {
       // fromJson keeps the {utf16} in-memory kind until T-VAL-02; at every type (null included) it is the string, never a number.
       const [back] = argsFromJson(JSON.parse(c.request).args)
       for (const ty of [null, { k: "str" } as const, { k: "num" } as const]) expect(compareValues({ k: "str", value: s }, back!, ty, corpus.codec.types), s).toBeNull()
-      const fresh = { oracle: new OracleProcess({ command: ORACLE, args: [], cwd: REPO }, 5000), runner: openTsRunner(anon!.modulePath, { timeoutMs: 5000, isolation: "per-module" }) }
+      const probe = openDifferentialProbe({ codec: corpus.codec, timeoutMs: 5000, oracle: { command: ORACLE, args: [], cwd: REPO } }, "per-module")
       try {
-        const r = await runSingle(anon!, c, { oracle: { command: ORACLE, args: [], cwd: REPO }, timeoutMs: 5000, codec: corpus.codec }, fresh)
+        const r = await probe.runCase(anon!, c)
         expect(r.verdict, s).toEqual({ bucket: "agree", outcome: "ok" })
       } finally {
-        fresh.oracle.close()
-        fresh.runner.close()
+        probe.close()
       }
     }
     // The generated inputs included the spellings (the literal pool holds them).
@@ -258,20 +258,19 @@ describe("strings spelled like number sentinels (T-P4-12)", () => {
 
   it("a Lean string answer spelled \"NaN\"/\"+Inf\" is the {utf16} string, and agrees with Node's string", async () => {
     const [fn] = pick(PARSE)
-    const fresh = { oracle: new OracleProcess({ command: ORACLE, args: [], cwd: REPO }, 5000), runner: openTsRunner(fn!.modulePath, { timeoutMs: 5000, isolation: "per-module" }) }
+    const probe = openDifferentialProbe({ codec: corpus.codec, timeoutMs: 5000, oracle: { command: ORACLE, args: [], cwd: REPO } }, "per-module")
     try {
       for (const input of ["a.NaN", "+Inf.-Inf", "NaN.b"]) {
-        const r = await runSingle(fn!, makeCase(fn!, [input], 0, corpus.codec), { oracle: { command: ORACLE, args: [], cwd: REPO }, timeoutMs: 5000, codec: corpus.codec }, fresh)
+        const r = await probe.runCase(fn!, makeCase(fn!, [input], 0, corpus.codec))
         expect(r.verdict, input).toEqual({ bucket: "agree", outcome: "ok" })
       }
       // The same answer compared with a NUMBER NaN on the Node side is never agreement.
-      const c = makeCase(fn!, ["a.NaN"], 0, corpus.codec)
-      const r = await runSingle(fn!, c, { oracle: { command: ORACLE, args: [], cwd: REPO }, timeoutMs: 5000, codec: corpus.codec }, fresh)
+      const r = await probe.runCase(fn!, makeCase(fn!, ["a.NaN"], 0, corpus.codec))
+      if (r.lean.k !== "answered") throw new Error("the oracle did not answer")
       const forged = { k: "ok", value: { k: "arr", items: [{ k: "str", value: "a" }, { k: "nan" }] }, violations: [] } as const
-      expect(classify(forged, r.lean, { result: fn!.result, throws: fn!.throws }, corpus.codec.types).bucket).toBe("divergence")
+      expect(classify(forged, r.lean.answer, { result: fn!.result, throws: fn!.throws }, corpus.codec.types).bucket).toBe("divergence")
     } finally {
-      fresh.oracle.close()
-      fresh.runner.close()
+      probe.close()
     }
   }, 120000)
 })
@@ -289,4 +288,79 @@ describe("determinism", () => {
     expect(parts.reduce((n, p) => n + p.functions.length, 0)).toBe(a.functions.length)
     expect(JSON.stringify(mergeReports(parts))).toBe(JSON.stringify(a))
   }, 300000)
+})
+
+/* T-RUN-03 (D-06 A1, CCR-EL-198): a module whose run left a runner fault, an unhandled promise rejection or an
+ * uncaught timer exception that belongs to no call, fails the gate as a divergence of kind `fault`. The fixture
+ * `analyze-faults` holds the leaking functions; a faithful fake oracle answers them (the real corpus oracle knows
+ * none of them), so the only difference the gate can see is the fault. */
+describe("a runner fault fails the gate as a `fault` divergence (D-06 A1)", () => {
+  const FIX = join(import.meta.dirname, "fixtures/analyze-faults")
+  const NUM: TsirType = { k: "num" }
+  const faultCodec = valueCodec(typeTable([]))
+  const fake: DrtOptions["oracle"] = { command: ENV.execPath, args: [join(FIX, "fake-oracle.mjs")], cwd: FIX }
+  const fnOf = (file: string, name: string, extra: Partial<DrtFunction> = {}): DrtFunction => ({
+    key: `v:src/${file}#${name}`, module: `src/${file}`, name, kind: "function", exported: true, params: [NUM], result: NUM, throws: null, refused: null,
+    modulePath: join(FIX, "src", file), mutatesParams: [], mutatesCaptures: false, async: false, ...extra,
+  })
+  const run = (functions: DrtFunction[], cases = 20, over: Partial<DrtOptions> = {}): Promise<DrtReport> =>
+    runDrt({ functions, codec: faultCodec, oracle: fake, seed: SEED, casesPerFunction: cases, timeoutMs: 5000, profile: "test", maxShrinks: 20, ...over })
+  const faults = (r: DrtReport) => r.divergences.filter((d) => d.kind === "fault")
+
+  it("a rejection raised by a call: one confirmed `fault` divergence naming the message, the gate fails, no other case is touched", async () => {
+    const report = await run([fnOf("m.ts", "leakyRejection"), fnOf("m.ts", "clean")])
+    expect(report.verdict).toBe("fail")
+    const found = faults(report)
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatchObject({ key: "v:src/m.ts#leakyRejection", kind: "fault", status: "confirmed" })
+    expect(found[0]!.detail).toContain("rej")
+    expect(found[0]!.detail).toContain("may originate from an earlier call or a timer")
+    expect(found[0]!.occurrences).toBeGreaterThanOrEqual(1)
+    expect(found[0]!.minimal).not.toBeNull()
+    expect(found[0]!.minimal!.node).toBe("fault: rej")
+    // The fault is an additional observation beside the case verdicts: every case is still agree or outside, in the report's own counts.
+    expect(report.totals).toMatchObject({ cases: 40, divergences: 0, flaky: 0, harness: 0 })
+    expect(report.totals.agree + report.totals.outOfModel).toBe(40)
+    // The neighbour's own report is what it is without the leak beside it.
+    const alone = await run([fnOf("m.ts", "clean")])
+    expect(report.functions.find((f) => f.key === "v:src/m.ts#clean")).toEqual(alone.functions[0])
+    expect(alone.verdict).toBe("pass")
+    expect(faults(alone)).toEqual([])
+  }, 120000)
+
+  it("a timer exception: `confirmed` or `flaky` (both fail the gate), never silently absent", async () => {
+    const report = await run([fnOf("m.ts", "leakyTimer")])
+    expect(report.verdict).toBe("fail")
+    const found = faults(report)
+    expect(found).toHaveLength(1)
+    expect(["confirmed", "flaky"]).toContain(found[0]!.status)
+    expect(found[0]!.detail).toContain("tick")
+    expect(report.totals).toMatchObject({ cases: 20, divergences: 0, harness: 0 })
+    expect(report.totals.agree + report.totals.outOfModel).toBe(20)
+  }, 120000)
+
+  it("a rejection raised when the module is imported belongs to the first case of its first function, and reproduces on every fresh worker", async () => {
+    const report = await run([fnOf("leaky.ts", "badLeaky")])
+    expect(report.verdict).toBe("fail")
+    expect(faults(report)).toHaveLength(1)
+    expect(faults(report)[0]).toMatchObject({ key: "v:src/leaky.ts#badLeaky", status: "confirmed", caseIndex: 0 })
+    expect(faults(report)[0]!.detail).toContain("surfaced after call -1")
+  }, 120000)
+
+  it("process shards merge into the single-process report, fault records included", async () => {
+    const fns = [fnOf("m.ts", "leakyRejection"), fnOf("leaky.ts", "badLeaky"), fnOf("m.ts", "clean")]
+    const single = await run(fns)
+    const parts = await Promise.all([0, 1].map((index) => run(fns, 20, { shard: { index, count: 2 } })))
+    expect(JSON.stringify(mergeReports(parts))).toBe(JSON.stringify(single))
+    expect(faults(single).map((d) => d.key)).toEqual(["v:src/leaky.ts#badLeaky", "v:src/m.ts#leakyRejection"])
+  }, 180000)
+
+  it("a run with no fault is unchanged: no `fault` record, no fault warning, the same bytes twice", async () => {
+    const a = await run([fnOf("m.ts", "clean"), fnOf("m.ts", "bad")])
+    const b = await run([fnOf("m.ts", "bad"), fnOf("m.ts", "clean")])
+    expect(a.verdict).toBe("pass")
+    expect(a.divergences).toEqual([])
+    expect(a.warnings.filter((w) => w.startsWith("runner fault"))).toEqual([])
+    expect(JSON.stringify(b)).toBe(JSON.stringify(a))
+  }, 120000)
 })

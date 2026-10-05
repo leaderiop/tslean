@@ -29,6 +29,7 @@ declare module "node:child_process" {
     readonly stdout: DrtReadable
     readonly stderr: DrtReadable
     on(event: "exit", listener: (code: number | null, signal: string | null) => void): unknown
+    on(event: "error", listener: (error: Error) => void): unknown
     kill(signal: "SIGKILL"): boolean
   }
   export type DrtSpawn = (

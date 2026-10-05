@@ -6,8 +6,10 @@ import type { TslValue, TsirModule, TsirType, ValueCodec } from "@ts-lean/tsir"
 import { argumentsArbitrary } from "./arbitrary.ts"
 import type { LeafPool, LiteralPools } from "./arbitrary.ts"
 import { openTsRunner } from "./tsrunner.ts"
-import type { Erased, TsCall, TsOutcome, TsRunner } from "./tsrunner.ts"
+import type { Erased, TsCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
 import { classify, parseLeanLine, undeclaredFields, verdictLabel } from "./compare.ts"
+import { openDifferentialProbe } from "./probe.ts"
+import type { ProbeEnv, ProbeRun } from "./probe.ts"
 import type { CompareSignature, DivergenceKind, JsErrorInfo, LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
 
 /* T-P4-05 — the DRT run: generate → Node (the real TypeScript) → Lean (the
@@ -46,6 +48,9 @@ export interface DrtFunction {
   readonly kind: "function" | "constant"
   readonly exported: boolean
   readonly params: readonly TsirType[]
+  /** The parameter names, in order, when the declaration is known by name (the differential probe names the
+   * argument that has no tsl-value/0 form; absent: `#<index>`). Never part of a DRT report. */
+  readonly paramNames?: readonly string[]
   readonly result: TsirType
   readonly throws: TsirType | "opaque" | null
   /** Why the oracle has no entry for it (it is not run; the report says why). */
@@ -297,6 +302,13 @@ export class OracleProcess {
     child.stdin.on("error", () => {
       // EPIPE after a crash: the exit handler classifies the head request.
     })
+    child.on("error", (failure: Error) => {
+      // The executable cannot be started (missing, not executable): the head request is a crash,
+      // never an uncaught `error` event (the probe never rejects, and neither does the process).
+      if (gen !== this.generation) return
+      this.child = null
+      if (this.queue.length > 0) this.fault({ k: "crash", detail: `oracle could not start: ${failure.message}` })
+    })
   }
 
   private armTimer(): void {
@@ -425,7 +437,7 @@ export function makeCase(fn: DrtFunction, raw: readonly unknown[], index: number
  * directly; the request line and the typed values agree without a type,
  * because the canonical encoding gives the string "NaN" and the number NaN
  * distinct spellings (EL-COMP-009 §3). */
-function nodeCall(fn: DrtFunction, c: DrtCase, codec: ValueCodec): TsCall {
+export function nodeCall(fn: DrtFunction, c: DrtCase, codec: ValueCodec): TsCall {
   return {
     exportName: fn.name,
     kind: fn.kind,
@@ -641,11 +653,22 @@ interface FunctionRun {
   readonly report: FunctionReport
   readonly divergent: Map<DivergenceKind, { first: DrtCase; firstVerdict: Verdict; count: number }>
   readonly harness: HarnessRecord[]
+  /** The runner faults placed on this function's cases, read when its module's runner closed (D-06 A1). */
+  faults: PlacedFault[]
+}
+
+/** The calls issued to one module's runner, in the order the runner numbered them (ids are assigned at `run`,
+ * synchronously, so a span's `base` is exactly its first call's id). A runner fault names the id of the last
+ * call whose reply preceded it (`afterCall`); the ledger turns that into the case whose window it surfaced in. */
+interface CallLedger {
+  issued: number
+  readonly spans: { readonly base: number; readonly fn: DrtFunction; readonly cases: readonly DrtCase[] }[]
 }
 
 interface Lane {
   readonly oracle: OracleProcess
   readonly workers: Map<string, TsRunner>
+  readonly ledgers: Map<string, CallLedger>
 }
 
 const laneWorker = (lane: Lane, fn: DrtFunction, timeoutMs: number, isolateModules: ReadonlySet<string>): TsRunner => {
@@ -656,6 +679,56 @@ const laneWorker = (lane: Lane, fn: DrtFunction, timeoutMs: number, isolateModul
   }
   return w
 }
+
+/** Run a chunk of cases on the module's runner and record which call id each one got. */
+function runChunk(lane: Lane, worker: TsRunner, fn: DrtFunction, chunk: readonly DrtCase[], codec: ValueCodec): Promise<TsOutcome[]> {
+  const ledger = lane.ledgers.get(fn.module) ?? { issued: 0, spans: [] }
+  lane.ledgers.set(fn.module, ledger)
+  ledger.spans.push({ base: ledger.issued, fn, cases: chunk })
+  ledger.issued += chunk.length
+  return worker.run(chunk.map((c) => nodeCall(fn, c, codec)))
+}
+
+/** One runner fault, placed on the case of the window it surfaced in (D-06 A1). */
+export interface PlacedFault {
+  readonly fn: DrtFunction
+  readonly first: DrtCase
+  readonly message: string
+  readonly afterCall: number
+}
+
+/** Where each of a module's runner faults surfaced. The fault was raised after call `afterCall` replied and
+ * before the next reply, so the case of call `afterCall + 1` is the window; a fault after the last reply (or in
+ * a module that served no later call) is attributed to the module's last case. It names the window only: the
+ * runner cannot say which call, or timer, raised it. */
+function placeFaults(ledger: CallLedger | undefined, faults: readonly TsFault[]): PlacedFault[] {
+  if (ledger === undefined || ledger.spans.length === 0) return []
+  const last = ledger.spans[ledger.spans.length - 1]!
+  return faults.map((fault): PlacedFault => {
+    const id = fault.afterCall + 1
+    const span = id >= ledger.issued ? last : ledger.spans.find((s) => id >= s.base && id < s.base + s.cases.length) ?? last
+    const at = id >= ledger.issued ? span.cases.length - 1 : Math.min(Math.max(id - span.base, 0), span.cases.length - 1)
+    return { fn: span.fn, first: span.cases[at]!, message: fault.message, afterCall: fault.afterCall }
+  })
+}
+
+/** How a runner fault is reported. `divergence` fails the gate as a section 8.3 observation (EL-COMP-009; the
+ * decision is D-06 A1 / CCR-EL-198: a fault is module behaviour the Lean model has no counterpart for, so a
+ * pass would let a module differ from its translation); `warning` would list it without failing. The ONE place
+ * the severity is set; the reversal is this one line plus a CCR amendment. */
+export const FAULT_SEVERITY: "divergence" | "warning" = "divergence"
+
+/** The report's wording of a runner fault: it names the window it surfaced in and says the runner cannot
+ * attribute it any better (an unhandled rejection or an uncaught timer exception belongs to no call). */
+export function describeFault(message: string, afterCall: number): string {
+  return `the module left a runner fault: ${JSON.stringify(message)} (surfaced after call ${afterCall}; may originate from an earlier call or a timer)`
+}
+
+/** How long a per-module runner is given, after its last call, to report a fault raised right after that call's reply (ms). */
+const FAULT_SETTLE_MS = 10
+
+/** The prefix of the warning a fault becomes when `FAULT_SEVERITY` is `warning` (`mergeReports` keeps them). */
+const FAULT_WARNING = "runner fault: "
 
 /** The number of cases a function gets (one for a nullary function or a
  * constant: it has exactly one input). */
@@ -696,7 +769,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     const probe = syncProbe(fn.key, start)
     const [answers, nodes] = await Promise.all([
       lane.oracle.ask([...chunk.map((c) => c.request), probe.request]),
-      worker.run(chunk.map((c) => nodeCall(fn, c, opts.codec))),
+      runChunk(lane, worker, fn, chunk, opts.codec),
     ])
     const leans = answers.slice(0, chunk.length)
     // Answers carry no request id: the self-identifying probe after the
@@ -712,12 +785,11 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     // the report independent of machine load.
     for (let i = 0; i < chunk.length; i += 1) {
       if (!timeSensitive(verdicts[i]!)) continue
-      const fresh = { oracle: new OracleProcess(opts.oracle, opts.timeoutMs * RETRY_FACTOR), runner: openTsRunner(fn.modulePath, { timeoutMs: opts.timeoutMs * RETRY_FACTOR, isolation: "per-call" }) }
+      const fresh = openDifferentialProbe({ codec: opts.codec, timeoutMs: opts.timeoutMs * RETRY_FACTOR, oracle: opts.oracle }, "per-call")
       try {
-        verdicts[i] = (await runSingle(fn, chunk[i]!, { ...opts, timeoutMs: opts.timeoutMs * RETRY_FACTOR }, fresh)).verdict
+        verdicts[i] = (await fresh.runCase(fn, chunk[i]!)).verdict!
       } finally {
-        fresh.oracle.close()
-        fresh.runner.close()
+        fresh.close()
       }
     }
     chunk.forEach((c, i) => {
@@ -758,7 +830,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     divergences,
     harness: harness.length,
   }
-  return { report, divergent, harness }
+  return { report, divergent, harness, faults: [] }
 }
 
 /** A request no oracle can answer with a value: an unknown declaration id
@@ -771,16 +843,7 @@ export function syncProbe(key: string, start: number): { readonly request: strin
   }
 }
 
-/** Run one case on fresh processes (confirmation / shrinking). */
-export async function runSingle(fn: DrtFunction, c: DrtCase, opts: Pick<DrtOptions, "oracle" | "timeoutMs" | "codec">, fresh: { oracle: OracleProcess; runner: TsRunner }): Promise<{ verdict: Verdict; node: NodeCapture; lean: LeanAnswer }> {
-  const [leans, nodes] = await Promise.all([fresh.oracle.ask([c.request]), fresh.runner.run([nodeCall(fn, c, opts.codec)])])
-  const node = captureNode(fn, c, nodes[0]!, opts.codec)
-  const lean = leans[0]!
-  const verdict = classifyCase(c, node, lean, signatureOf(fn), opts.codec)
-  return { verdict, node, lean }
-}
-
-const describeNode = (n: NodeCapture): string => {
+export const describeNode = (n: NodeCapture): string => {
   switch (n.k) {
     case "ok": return `ok ${JSON.stringify(toJson(n.value))}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
     case "throw": return `throw ${JSON.stringify(toJson(n.value))}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}`
@@ -792,7 +855,7 @@ const describeNode = (n: NodeCapture): string => {
   }
 }
 
-const describeLean = (a: LeanAnswer): string => {
+export const describeLean = (a: LeanAnswer): string => {
   switch (a.k) {
     case "ok": return `{"ok":${JSON.stringify(toJson(a.value))}}`
     case "throw": return `{"throw":${JSON.stringify(toJson(a.value))}}`
@@ -806,32 +869,33 @@ const describeLean = (a: LeanAnswer): string => {
 }
 
 /** Confirm a divergence on fresh processes, then shrink it under a property
- * that fails exactly when the same divergence kind recurs. */
-async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase, detail: string, count: number, opts: DrtOptions): Promise<DivergenceRecord> {
+ * that fails exactly when the same divergence kind recurs. A `fault` divergence recurs when the module
+ * leaves the same runner fault (`faultMessage`) on the re-run. */
+async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase, detail: string, count: number, opts: DrtOptions, faultMessage: string | null): Promise<DivergenceRecord> {
   const seed = functionSeed(opts.seed, fn.key)
   const replay = `pnpm ts-lean drt --profile ${opts.profile} --seed ${opts.seed} --cases ${opts.casesPerFunction} --only ${fn.key}`
   const base = { key: fn.key, kind, functionSeed: seed, caseIndex: first.index, occurrences: count, input: first.args.map(toJson), detail, replay }
-  const fresh = () => ({ oracle: new OracleProcess(opts.oracle, opts.timeoutMs), runner: openTsRunner(fn.modulePath, { timeoutMs: opts.timeoutMs, isolation: "per-call" }) })
-  const sameKind = (v: Verdict): boolean => v.bucket === "divergence" && v.kind === kind
-  const confirmer = fresh()
+  const env = (factor: number): ProbeEnv => ({ codec: opts.codec, timeoutMs: opts.timeoutMs * factor, oracle: opts.oracle })
+  const sameKind = (r: ProbeRun): boolean => (kind === "fault"
+    ? r.faults.some((f) => f.message === faultMessage)
+    : r.verdict !== null && r.verdict.bucket === "divergence" && r.verdict.kind === kind)
+  const confirmer = openDifferentialProbe(env(1), "per-call")
   try {
-    let again = await runSingle(fn, first, opts, confirmer)
-    if (!sameKind(again.verdict) && timeSensitive(again.verdict)) {
+    let again = await confirmer.runCase(fn, first)
+    if (!sameKind(again) && again.verdict !== null && timeSensitive(again.verdict)) {
       // A confirmation that timed out or crashed may be the machine, not the
       // program: re-run once with the RETRY_FACTOR× budget, as a case is
       // (§8.5), so load never turns a real divergence into `flaky`.
-      const slow = { oracle: new OracleProcess(opts.oracle, opts.timeoutMs * RETRY_FACTOR), runner: openTsRunner(fn.modulePath, { timeoutMs: opts.timeoutMs * RETRY_FACTOR, isolation: "per-call" }) }
+      const slow = openDifferentialProbe(env(RETRY_FACTOR), "per-call")
       try {
-        again = await runSingle(fn, first, { ...opts, timeoutMs: opts.timeoutMs * RETRY_FACTOR }, slow)
+        again = await slow.runCase(fn, first)
       } finally {
-        slow.oracle.close()
-        slow.runner.close()
+        slow.close()
       }
     }
-    if (!sameKind(again.verdict)) return { ...base, status: "flaky", minimal: null }
+    if (!sameKind(again)) return { ...base, status: "flaky", minimal: null }
   } finally {
-    confirmer.oracle.close()
-    confirmer.runner.close()
+    confirmer.close()
   }
   if (fn.params.length === 0) {
     return { ...base, status: "confirmed", minimal: null }
@@ -839,15 +903,15 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
   // Shrink: fast-check replays run `caseIndex` (`path`) under the function
   // seed and shrinks while the property fails, i.e. while the same kind of
   // divergence recurs, so every accepted step is a re-run divergence.
-  const shrinker = { oracle: new OracleProcess(opts.oracle, opts.timeoutMs), runner: openTsRunner(fn.modulePath, { timeoutMs: opts.timeoutMs, isolation: fn.mutatesCaptures ? "per-call" : "per-module" }) }
-  const last: { v: { verdict: Verdict; node: NodeCapture; lean: LeanAnswer } | null } = { v: null }
+  const shrinker = openDifferentialProbe(env(1), fn.mutatesCaptures ? "per-call" : "per-module")
+  const last: { v: ProbeRun | null } = { v: null }
   try {
     const arb = fc.limitShrink(caseArbitrary(fn, opts.codec, opts.literals?.get(fn.module)), opts.maxShrinks ?? 200)
     const details = await fc.check(
       fc.asyncProperty(arb, async (raw) => {
         const c = makeCase(fn, raw, first.index, opts.codec)
-        const r = await runSingle(fn, c, opts, shrinker)
-        if (sameKind(r.verdict)) {
+        const r = await shrinker.runCase(fn, c)
+        if (sameKind(r)) {
           last.v = r
           return false
         }
@@ -858,30 +922,28 @@ async function investigate(fn: DrtFunction, kind: DivergenceKind, first: DrtCase
     if (!details.failed || details.counterexample === null) return { ...base, status: "confirmed", minimal: null }
     const minimalCase = makeCase(fn, details.counterexample[0] as unknown[], first.index, opts.codec)
     // The reported minimum is re-run once more on fresh processes.
-    const finalRun = fresh()
+    const finalRun = openDifferentialProbe(env(1), "per-call")
     try {
-      const r = await runSingle(fn, minimalCase, opts, finalRun)
-      const confirmed = sameKind(r.verdict) ? r : last.v
-      if (confirmed === null || !sameKind(confirmed.verdict)) return { ...base, status: "confirmed", minimal: null }
+      const r = await finalRun.runCase(fn, minimalCase)
+      const confirmed = sameKind(r) ? r : last.v
+      if (confirmed === null || !sameKind(confirmed)) return { ...base, status: "confirmed", minimal: null }
       return {
         ...base,
         status: "confirmed",
         minimal: {
           input: minimalCase.args.map(toJson),
-          detail: confirmed.verdict.bucket === "divergence" ? confirmed.verdict.detail : "",
-          node: describeNode(confirmed.node),
-          lean: describeLean(confirmed.lean),
+          detail: kind === "fault" ? detail : confirmed.verdict?.bucket === "divergence" ? confirmed.verdict.detail : "",
+          node: kind === "fault" ? `fault: ${faultMessage ?? ""}` : describeNode(confirmed.node),
+          lean: confirmed.lean.k === "answered" ? describeLean(confirmed.lean.answer) : `(skipped: ${confirmed.lean.reason})`,
           shrinks: details.numShrinks,
           path: details.counterexamplePath ?? String(first.index),
         },
       }
     } finally {
-      finalRun.oracle.close()
-      finalRun.runner.close()
+      finalRun.close()
     }
   } finally {
-    shrinker.oracle.close()
-    shrinker.runner.close()
+    shrinker.close()
   }
 }
 
@@ -944,7 +1006,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   const laneOf = new Map<string, number>()
   for (const [lane, ms] of partitionModules(runnable, jobs)) for (const m of ms) laneOf.set(m, lane)
   const runs = new Map<string, FunctionRun>()
-  const lanes: Lane[] = Array.from({ length: jobs }, () => ({ oracle: new OracleProcess(opts.oracle, opts.timeoutMs), workers: new Map() }))
+  const lanes: Lane[] = Array.from({ length: jobs }, () => ({ oracle: new OracleProcess(opts.oracle, opts.timeoutMs), workers: new Map(), ledgers: new Map() }))
   try {
     await Promise.all(lanes.map(async (lane, li) => {
       // A small window of functions in flight keeps both pipes full across
@@ -962,7 +1024,16 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
           const left = remaining.get(fn.module)! - 1
           remaining.set(fn.module, left)
           if (left === 0) {
-            lane.workers.get(fn.module)?.close()
+            // The module's runner is done: read its faults (never a call outcome) before it closes.
+            const runner = lane.workers.get(fn.module)
+            // A timer exception raised right after the last reply reaches the parent a moment later (a per-module
+            // runner outlives its calls); one macrotask-sized pause keeps it from being missed. Per-call modules end
+            // their worker with the reply, so there is nothing to wait for (A1 item 6).
+            if (runner !== undefined && !isolateModules.has(fn.module)) await new Promise<void>((done) => setTimeout(done, FAULT_SETTLE_MS))
+            if (runner !== undefined) {
+              for (const placed of placeFaults(lane.ledgers.get(fn.module), runner.faults())) runs.get(placed.fn.key)?.faults.push(placed)
+            }
+            runner?.close()
             lane.workers.delete(fn.module)
           }
         }
@@ -978,17 +1049,30 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   const functions = runnable.map((f) => runs.get(f.key)!.report)
   const unsolicited = lanes.reduce((n, lane) => n + lane.oracle.unsolicited, 0)
   const divergenceRecords: DivergenceRecord[] = []
+  const faultWarnings: string[] = []
   for (const fn of runnable) {
     const run = runs.get(fn.key)!
+    // A runner fault is an observation beside the case verdicts, which it never changes (A1 invariant):
+    // the function's faults, first one first, become one `fault` divergence (or a warning, FAULT_SEVERITY).
+    const faultKinds = new Map<string, PlacedFault[]>()
+    for (const placed of run.faults) faultKinds.set(placed.message, [...(faultKinds.get(placed.message) ?? []), placed])
+    const firstFault = run.faults[0]
+    if (firstFault !== undefined) {
+      if (FAULT_SEVERITY === "warning") {
+        for (const [message, placed] of faultKinds) faultWarnings.push(`${FAULT_WARNING}${fn.key}: ${describeFault(message, placed[0]!.afterCall)} (${placed.length} time(s))`)
+      } else {
+        run.divergent.set("fault", { first: firstFault.first, firstVerdict: { bucket: "divergence", kind: "fault", detail: describeFault(firstFault.message, firstFault.afterCall) }, count: run.faults.length })
+      }
+    }
     for (const [kind, d] of [...run.divergent].sort(([a], [b]) => (a < b ? -1 : 1))) {
       log(`investigating ${fn.key} ${kind} (case ${d.first.index})`)
-      divergenceRecords.push(await investigate(fn, kind, d.first, d.firstVerdict.bucket === "divergence" ? d.firstVerdict.detail : "", d.count, opts))
+      divergenceRecords.push(await investigate(fn, kind, d.first, d.firstVerdict.bucket === "divergence" ? d.firstVerdict.detail : "", d.count, opts, kind === "fault" ? firstFault!.message : null))
     }
   }
   // Records with no run of their own follow the runs' (the order `mergeReports` restores).
   const harness = [...runnable.flatMap((f) => runs.get(f.key)!.harness), ...postState]
   if (unsolicited > 0) harness.push({ key: "(oracle)", caseIndex: -1, input: [], detail: `the oracle wrote ${unsolicited} answer line(s) with no request pending: answers cannot be paired with requests (EL-COMP-009 §7.1)` })
-  return finalizeReport(opts, functions, notRun, divergenceRecords, harness)
+  return finalizeReport(opts, functions, notRun, divergenceRecords, harness, faultWarnings)
 }
 
 const byKey = <T extends { readonly key: string }>(a: T, b: T): number => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
@@ -1001,6 +1085,7 @@ function finalizeReport(
   notRun: readonly { readonly key: string; readonly reason: string }[],
   divergences: readonly DivergenceRecord[],
   harness: readonly HarnessRecord[],
+  faultWarnings: readonly string[] = [],
 ): DrtReport {
   const outside = new Map<string, number>()
   for (const f of functions) for (const [r, c] of Object.entries(f.outside)) outside.set(r, (outside.get(r) ?? 0) + c)
@@ -1010,6 +1095,7 @@ function finalizeReport(
     if (f.outOfModelRatio > 0.5) warnings.push(`${f.key}: ${Math.round(f.outOfModelRatio * 100)} % of the cases are outside the model (${Object.entries(f.outside).map(([r, c]) => `${r} ${c}`).join(", ")}): add preconditions or SMT inputs (T-PS-05)`)
     if (f.ok + f.throw === 0) warnings.push(`${f.key}: no case agreed on a value (nothing was compared)`)
   }
+  warnings.push(...[...faultWarnings].sort())
   const flaky = divergences.filter((d) => d.status === "flaky").length
   const totals = {
     functions: functions.length,
@@ -1023,7 +1109,8 @@ function finalizeReport(
     flaky,
     harness: harness.length,
   }
-  const pass = totals.divergences === 0 && totals.harness === 0 && flaky === 0 && totals.cases === totals.agree + totals.outOfModel + totals.divergences + sum((f) => f.harness)
+  // A `fault` divergence belongs to no case, so the case counts stay as they were and the record itself fails the gate.
+  const pass = divergences.length === 0 && totals.divergences === 0 && totals.harness === 0 && flaky === 0 && totals.cases === totals.agree + totals.outOfModel + totals.divergences + sum((f) => f.harness)
   return {
     format: "tsl-drt-report/0",
     profile: opts.profile,
@@ -1056,7 +1143,7 @@ export function mergeReports(parts: readonly DrtReport[]): DrtReport {
   const order = new Map(functions.map((f, i) => [f.key, i] as const))
   const harness = parts.flatMap((p) => p.harness).map((h, i) => [h, i] as const)
     .sort(([a, i], [b, j]) => (order.get(a.key) ?? Infinity) - (order.get(b.key) ?? Infinity) || i - j).map(([h]) => h)
-  return finalizeReport(first, functions, notRun, divergences, harness)
+  return finalizeReport(first, functions, notRun, divergences, harness, parts.flatMap((p) => p.warnings.filter((w) => w.startsWith(FAULT_WARNING))))
 }
 
 /** The one-line label of a verdict (re-exported for the CLI table). */

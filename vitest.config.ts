@@ -27,6 +27,7 @@ export const GHERKIN_INCLUDE = ["features/**/*.steps.test.ts"]
 
 export const SPAWNING_TESTS = [
   "packages/cli/test/analyze-bigint.test.ts",
+  "packages/cli/test/analyze-lean-replay.test.ts",
   "packages/cli/test/analyze-type-valid.test.ts",
   "packages/cli/test/analyze.test.ts",
   "packages/cli/test/axiom-audit.test.ts",
@@ -45,6 +46,7 @@ export const SPAWNING_TESTS = [
   "packages/drt/test/arbitrary.test.ts",
   "packages/drt/test/compare.test.ts",
   "packages/drt/test/mutation.test.ts",
+  "packages/drt/test/probe.test.ts",
   "packages/drt/test/run.test.ts",
   "packages/drt/test/smoke.test.ts",
   "packages/front/test/adapter-effect.test.ts",

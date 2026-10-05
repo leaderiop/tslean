@@ -47,6 +47,7 @@ describe("analyze: a post-state bigint argument no longer crashes the process (B
         verdict: string
         defaulted?: readonly string[]
         input?: Record<string, unknown>
+        lean?: { k: string; reason?: string }
       }>
     }
     const row = report.functions.find((f) => f.fn === "f" && f.query === "spec")
@@ -55,5 +56,8 @@ describe("analyze: a post-state bigint argument no longer crashes the process (B
       defaulted: ["u"],
       input: { x: { int: "3" }, u: { unencodable: "0n" } },
     })
+    // T-RUN-03 (D-06 Consequences 1): the Lean side is skipped, and its reason names the argument and the type.
+    expect(row?.lean?.k).toBe("skipped")
+    expect(row?.lean?.reason).toMatch(/^argument u \(.*\): .*bigint/)
   })
 })

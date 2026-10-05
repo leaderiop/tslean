@@ -39,7 +39,7 @@ async function run(request: ReplayRequest): Promise<TsReplay> {
 export function inProcessTarget(): ReplayTarget {
   return {
     async replay(request: ReplayRequest): Promise<ReplayRun> {
-      return { ts: await run(request), lean: SKIPPED, request: null }
+      return { ts: await run(request), lean: SKIPPED, request: null, faults: [] }
     },
   }
 }

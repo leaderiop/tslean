@@ -1,11 +1,13 @@
 import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TslValue, ValueCodec } from "@ts-lean/tsir"
-import { programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
+import { moduleHash, programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
 import { solveQueries } from "@ts-lean/smt"
-import { replayCounterexample, type ReplayEvidence } from "@ts-lean/smt/reify.ts"
-import type { ReplayTarget } from "@ts-lean/smt"
-import { openReplayTarget } from "../replay-target.ts"
+import { replayCounterexample, type ReplayEvidence, type ReplayStatus } from "@ts-lean/smt/reify.ts"
+import type { LeanReplay, ReplayFault, ReplayFinding, ReplayTarget } from "@ts-lean/smt"
+import type { DrtFunction, OracleCommand } from "@ts-lean/drt"
+import { openReplayTarget, type ReplayTargetOptions } from "../replay-target.ts"
 import { dirname, resolve } from "node:path"
 import { formatDiagnostic, ProjectRefused } from "../corpus.ts"
+import { corpusOracle, corpusFunctions } from "../pipeline/drt-corpus.ts"
 import { extractTypeValid } from "../pipeline/extract.ts"
 import { CORPUS, projectLayout } from "../pipeline/layout.ts"
 
@@ -20,11 +22,17 @@ export interface AnalyzeArgs {
   project?: string
   depth: number
   timeoutMs: number
+  /** `--oracle <exe>`: the Lean oracle every replay asks (also the test seam for a fake one). */
+  oracle?: string
+  /** `--lean-replay auto|off` (default `auto`). */
+  leanReplay: "auto" | "off"
+  /** A usage error found while parsing (exit 2). */
+  usageError?: string
   help: boolean
 }
 
 export function parseAnalyzeArgs(argv: readonly string[]): AnalyzeArgs {
-  const args: AnalyzeArgs = { bench: false, depth: 3, timeoutMs: 2000, help: false }
+  const args: AnalyzeArgs = { bench: false, depth: 3, timeoutMs: 2000, leanReplay: "auto", help: false }
   let i = 0
   while (i < argv.length) {
     const a = argv[i]!
@@ -41,6 +49,14 @@ export function parseAnalyzeArgs(argv: readonly string[]): AnalyzeArgs {
     } else if (a === "--timeout") {
       const v = Number(argv[++i])
       if (Number.isFinite(v) && v > 0) args.timeoutMs = v
+    } else if (a === "--oracle") {
+      const v = argv[++i]
+      if (v === undefined || v === "") args.usageError = "--oracle needs an executable path"
+      else args.oracle = v
+    } else if (a === "--lean-replay") {
+      const v = argv[++i]
+      if (v === "auto" || v === "off") args.leanReplay = v
+      else args.usageError = "--lean-replay needs auto or off"
     } else if (a === "--help" || a === "-h") args.help = true
     i++
   }
@@ -51,6 +67,7 @@ export const ANALYZE_HELP = `ts-lean analyze — bounded SMT analysis over a cor
 
 Usage: ts-lean analyze [--bench] [--project <tsconfig>] [--out file]
                       [--depth n] [--timeout ms]
+                      [--oracle <exe>] [--lean-replay auto|off]
 
 Options:
   --bench                Also run the TSL-E5 seeded-bug bench (T-P4-07's
@@ -62,10 +79,19 @@ Options:
   --out, -o <file>       Report path (default: .reports/tsl/smt/analyze.json)
   --depth <n>            Unroll depth per query (default 3)
   --timeout <ms>         Solver timeout per query (default 2000)
+  --oracle <exe>         The Lean oracle every replay asks (an executable; a
+                         .mjs/.js script runs under node). Default in corpus
+                         mode: tsl-oracle, built lazily by \`lake build
+                         tsl-oracle\` at the first replay that can reach it.
+                         --project and --bench have no built oracle yet
+                         (T-RUN-04): their Lean side is skipped.
+  --lean-replay <m>      auto (default): replay asks the Lean oracle too;
+                         off: the Lean side of every row is skipped
+                         ("disabled"); the TypeScript replay still runs.
 
 Exit codes:
   0  report written
-  2  usage error, or project refused (ill-typed: TSL-E001; strict missing:
+  2  usage error (including a bad --lean-replay value), or project refused (ill-typed: TSL-E001; strict missing:
      TSL-E002), with the located diagnostics; nothing written
 
 \`//@ requires <expr>\` / \`//@ ensures <expr>\` lines directly above a
@@ -94,10 +120,27 @@ omitted when \`e\` is NaN (no value is \`===\` NaN). Bench reasons name
 the scratch directory as \`<bench>\`. stdout prints one line per such row;
 an unconfirmed model is labelled as one, not as a bug.
 
-smt-analyze/2: no timestamps and no times — the report content is a pure
-function of the corpus and the flags, byte-identical across runs. Times go
-to the timings file beside it (\`<out>.timings.json\`: per function, total,
-and the TSL-E5 bench times and median).`
+Every replay attempt runs on BOTH sides, the real TypeScript and the Lean
+oracle. The Lean side never changes a verdict: a REFUTED or unconfirmed row
+carries \`lean\` ({k: agree} | {k: diverge, kind, ts, lean} | {k: outside,
+reason} | {k: harness, detail} | {k: skipped, reason}) and \`findings\` (every
+attempt's translation divergence: the TS and Lean sides disagree at an
+attempted input, a translator or model defect; a harness finding; a fault).
+A translation divergence carries the tsl-value/0 request line and a
+\`pnpm ts-lean drt --only <fn>\` replay command; stdout prints one line per
+finding. A Lean side is skipped, with its reason, when the function has no
+oracle entry, an argument has no tsl-value/0 form (a bigint), the oracle is
+unavailable (the toolchain or the build, with the first error) or replay is
+off. \`replayStatus\` (ok | thrown | outside | failed | timeout) is the TS
+side of the replay, the only thing to branch on; \`faults\` lists the
+unhandled promise rejections and uncaught timer exceptions the module left
+during the replay (never a change of verdict, always printed as \`fault:\`).
+
+smt-analyze/3: no timestamps and no times — the report content is a pure
+function of the corpus and the flags, byte-identical across runs. \`modules\`
+lists each analyzed module with its TSIR hash. Times go to the timings file
+beside it (\`<out>.timings.json\`: per function, total, the oracle build, and
+the TSL-E5 bench times and median).`
 
 const NUM: TsirType = { k: "num" }
 const SPAN = { file: "bench.ts", start: 0, end: 0, line: 1, column: 1 }
@@ -205,9 +248,23 @@ export interface QueryVerdict {
   readonly reason?: string
   /** REFUTED / unconfirmed only: the replayed counterexample. */
   readonly counterexample?: Counterexample
+  /** REFUTED / unconfirmed only: what the replay reported beside the verdict (spec 010 §7). */
+  readonly replay?: ReplayView
 }
 
-/** One report row (per query), in the smt-analyze/2 key order. */
+/** What a replay reports beside the verdict, in report form (T-RUN-03, D-06 Decisions 6 and 7). */
+export interface ReplayView {
+  /** The TS side of the replay: the only thing a consumer may branch on (the `reason` text is prose). */
+  readonly status: ReplayStatus
+  /** The Lean side of the reported attempt; it never changes the verdict. */
+  readonly lean: LeanReplay
+  /** Every attempt's findings, as report JSON, with the text of their stdout line. */
+  readonly findings: readonly { readonly json: Readonly<Record<string, unknown>>; readonly text: string }[]
+  /** The runner faults of the replay (non-empty only when it left some). */
+  readonly faults: readonly ReplayFault[]
+}
+
+/** One report row (per query), in the smt-analyze/3 key order. */
 interface FunctionRow {
   readonly module: string
   readonly fn: string
@@ -218,6 +275,12 @@ interface FunctionRow {
   readonly input?: Readonly<Record<string, unknown>>
   readonly defaulted?: readonly string[]
   readonly result?: Readonly<Record<string, unknown>>
+  /** After `result`, on every REFUTED / unconfirmed row (T-RUN-03): */
+  readonly lean?: LeanReplay
+  readonly findings?: readonly Readonly<Record<string, unknown>>[]
+  readonly replayStatus?: ReplayStatus
+  /** Present only when the replay left runner faults. */
+  readonly faults?: readonly ReplayFault[]
 }
 
 /** A value's encoding: type-guided tsl-value/0 (records in declaration
@@ -337,6 +400,36 @@ export function replayedVerdict(evidence: ReplayEvidence, fn: TsirFunction, mod:
     depth: evidence.depth,
     ...(reason === undefined ? {} : { reason }),
     counterexample,
+    replay: {
+      status: evidence.replay.status,
+      lean: evidence.lean,
+      findings: evidence.findings.map((f) => findingView(f, fn, codec)),
+      faults: evidence.faults,
+    },
+  }
+}
+
+/** The report JSON of one finding and the text of its stdout line. The arguments are the attempt's own, in
+ * parameter order, as tsl-value/0 JSON; the replay command is the DRT run over the same declaration. */
+function findingView(f: ReplayFinding, fn: TsirFunction, codec: ValueCodec): ReplayView["findings"][number] {
+  const shown = fn.params.map((p, i) => showValue(f.args[i], p.type, codec))
+  const args = shown.map(shownJson)
+  const inputText = `{${fn.params.map((p, i) => `${p.name}: ${formatShown(shown[i]!)}`).join(", ")}}`
+  const command = `pnpm ts-lean drt --only ${String(fn.id)}`
+  switch (f.k) {
+    case "translation-divergence":
+      return {
+        json: { k: f.k, args, request: f.request, kind: f.kind, ts: f.ts, lean: f.lean, replay: command },
+        text: `translation divergence [${f.kind}]: TS ${f.ts}, Lean ${f.lean}  input ${inputText}${f.request === null ? "" : `  request ${f.request}`}  replay: ${command}`,
+      }
+    case "harness":
+      return { json: { k: f.k, args, detail: f.detail, replay: command }, text: `harness finding: ${f.detail}  input ${inputText}  replay: ${command}` }
+    case "fault":
+      return { json: { k: f.k, args, message: f.message, afterCall: f.afterCall }, text: `fault: ${f.message}` }
+    default: {
+      const unreachable: never = f
+      return unreachable
+    }
   }
 }
 
@@ -428,8 +521,8 @@ export function summarizeQueries(rows: readonly QueryVerdict[]): {
 /** One query row before serialization: the function it belongs to and its verdict. */
 type QueryRow = { readonly module: string; readonly fn: string } & QueryVerdict
 
-/** The report form of one row, in the smt-analyze/2 key order: module, fn,
- * verdict, depth, query, reason, input, defaulted, result. No time: timings
+/** The report form of one row, in the smt-analyze/3 key order: module, fn,
+ * verdict, depth, query, reason, input, defaulted, result, then (replayed rows) lean, findings, replayStatus, faults. No time: timings
  * live in the timings file, so the report is byte-identical across runs. */
 export function rowJson(row: QueryRow): FunctionRow {
   return {
@@ -440,7 +533,44 @@ export function rowJson(row: QueryRow): FunctionRow {
     ...(row.query === undefined ? {} : { query: row.query }),
     ...(row.reason === undefined ? {} : { reason: row.reason }),
     ...(row.counterexample === undefined ? {} : counterexampleJson(row.counterexample)),
+    ...(row.replay === undefined ? {} : replayJson(row.replay)),
   }
+}
+
+/** The keys a replay adds after `result`: `lean`, `findings`, `replayStatus`, and `faults` only when the replay left some. */
+export function replayJson(replay: ReplayView): Pick<FunctionRow, "lean" | "findings" | "replayStatus" | "faults"> {
+  return {
+    lean: replay.lean,
+    findings: replay.findings.map((f) => f.json),
+    replayStatus: replay.status,
+    ...(replay.faults.length === 0 ? {} : { faults: replay.faults.map((f) => ({ message: f.message, afterCall: f.afterCall })) }),
+  }
+}
+
+/** The stdout lines under a REFUTED / unconfirmed row: one per finding, a fault as `  fault: <message>` (T-RUN-03). */
+export function findingLines(row: QueryVerdict): string[] {
+  const lines = (row.replay?.findings ?? []).map((f) => `  ${f.text}`)
+  return lines.filter((line, i) => lines.indexOf(line) === i)
+}
+
+/** The Lean side of a project's or the bench's replays until T-RUN-04 builds an oracle for them. */
+export const PROJECT_BENCH_ORACLE = "project/bench oracle build: T-RUN-04"
+
+/** `--oracle <exe>`: an executable, or a script (`.mjs`, `.js`, `.cjs`) run under the current node. */
+export function oracleCommandOf(path: string, cwd: string): OracleCommand {
+  const abs = resolve(path)
+  return /\.(?:mjs|cjs|js)$/.test(abs) ? { command: process.execPath, args: [abs], cwd } : { command: abs, args: [], cwd }
+}
+
+/** The report's name for a skip reason's class (`summary.leanSkipped` counts rows per class). */
+export function skipClass(reason: string): string {
+  if (reason === "disabled") return "disabled"
+  if (reason.startsWith("oracle unavailable")) return "oracle unavailable"
+  if (reason.startsWith("no oracle entry")) return "no oracle entry"
+  if (reason.startsWith("argument")) return "argument has no tsl-value form"
+  if (reason === PROJECT_BENCH_ORACLE) return "project/bench oracle build"
+  if (reason === "the replay did not run") return "replay did not run"
+  return "other"
 }
 
 /** The real call's budget in one replay attempt, in milliseconds (not the
@@ -496,13 +626,18 @@ const BENCH_DIR = /(?:file:\/\/)?[^\s'"`()]*tslean-bench-[A-Za-z0-9_-]{6}/g
  * module path, and the report must not change from run to run (T-PS-20). */
 export function redactBenchLabel(label: QueryVerdict): QueryVerdict {
   const redact = (text: string): string => text.replace(BENCH_DIR, "<bench>")
+  const redactDeep = (v: unknown): unknown =>
+    typeof v === "string" ? redact(v) : Array.isArray(v) ? v.map(redactDeep) : v !== null && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, redactDeep(x)])) : v
   const result = label.counterexample?.result
+  const replay = label.replay
   return {
     ...label,
     ...(label.reason === undefined ? {} : { reason: redact(label.reason) }),
     ...(label.counterexample === undefined || result?.kind !== "threw"
       ? {}
       : { counterexample: { ...label.counterexample, result: { kind: "threw", message: redact(result.message) } } }),
+    // A runner error or a fault message may name the scratch module too.
+    ...(replay === undefined ? {} : { replay: redactDeep(replay) as ReplayView }),
   }
 }
 
@@ -519,8 +654,9 @@ export function timingsPath(out: string): string {
  */
 export async function runAnalyze(
   args: AnalyzeArgs,
-  /** The replay target of the run (default: the production one, opened once and closed in `finally`). A test seam. */
-  openTarget: () => ReplayTarget & { close(): void } = () => openReplayTarget({ timeoutMs: REPLAY_CALL_TIMEOUT_MS }),
+  /** The replay target of the run (default: the production one over the given environment, opened once and closed in
+   * `finally`). A test seam: it receives the environment (the program's codec, the oracle table, the lazy oracle). */
+  openTarget: (env: ReplayTargetOptions) => ReplayTarget & { close(): void } = (env) => openReplayTarget(env),
 ): Promise<{
   readonly report: Record<string, unknown>
   readonly timings: Record<string, unknown>
@@ -558,15 +694,56 @@ export async function runAnalyze(
   let bench: Record<string, unknown> | undefined
   let benchTimings: { readonly entries: ReadonlyArray<{ readonly bug: string; readonly ms: number }>; readonly confirmedCount: number; readonly medianMs: number | null; readonly target: string } | undefined
 
+  // The replay environment (D-06 Decisions 5 and 6). Corpus mode: the oracle table of the analyzed corpus
+  // (refusals included) and `tsl-oracle`, built lazily by the toolchain port at the first attempt that can reach
+  // the Lean side. `--oracle` replaces the oracle in every mode (and brings the table to a project). `--project` and
+  // the bench's scratch modules have no built oracle yet (T-RUN-04): their Lean side is skipped.
+  const corpusMode = !explicit
+  const inProgram = new Set<TsirModule>(program.modules)
+  let table: ReadonlyMap<string, DrtFunction> | undefined
+  const tableOf = (): ReadonlyMap<string, DrtFunction> => {
+    if (table === undefined) {
+      try {
+        const scope = corpusMode ? program.modules.filter((m) => m.path.startsWith(CORPUS.scopePrefix)) : program.modules
+        table = new Map(corpusFunctions(scope, repoRoot).functions.map((f) => [f.key, f] as const))
+      } catch {
+        // A program the translator cannot read gives no table: every function is derived from its TSIR.
+        table = new Map()
+      }
+    }
+    return table
+  }
+  let oracleBuildMs: number | null = null
+  const env: ReplayTargetOptions = {
+    timeoutMs: REPLAY_CALL_TIMEOUT_MS,
+    codec: valueCodec(programTypeTable(program.modules)),
+    leanReplay: args.leanReplay,
+    functions: (fnId, request) => {
+      if (!inProgram.has(request.module)) return { skipLean: PROJECT_BENCH_ORACLE }
+      return corpusMode || args.oracle !== undefined ? tableOf().get(fnId) : undefined
+    },
+    oracle: () => {
+      if (args.oracle !== undefined) return oracleCommandOf(args.oracle, repoRoot)
+      if (!corpusMode) return { unavailable: PROJECT_BENCH_ORACLE }
+      const started = process.hrtime.bigint()
+      try {
+        return corpusOracle(resolve("."))
+      } finally {
+        oracleBuildMs = (oracleBuildMs ?? 0) + Number(process.hrtime.bigint() - started) / 1e6
+      }
+    },
+  }
   // One replay target for the whole run (the module loop and the bench): its
-  // runners start on first use and are closed in `finally` (D-06 Decision 5).
-  const target = openTarget()
+  // runners and its oracle process start on first use and are closed in `finally` (D-06 Decision 5).
+  const target = openTarget(env)
+  const analyzedModules: TsirModule[] = []
   try {
     for (const mod of program.modules) {
       // Default corpus scope: the apps fixtures. An explicit --project
       // analyzes everything it contains.
       if (!explicit && !mod.path.startsWith(CORPUS.scopePrefix)) continue
       const analyzed = await analyzeModule(mod, repoRoot, args.depth, args.timeoutMs, target)
+      analyzedModules.push(mod)
       rows.push(...analyzed.rows)
       perFunction.push(...analyzed.functions)
     }
@@ -620,6 +797,7 @@ export async function runAnalyze(
           ...(label.query === undefined ? {} : { query: label.query }),
           ...(label.reason === undefined ? {} : { reason: label.reason }),
           ...(label.counterexample === undefined ? {} : counterexampleJson(label.counterexample)),
+          ...(label.replay === undefined ? {} : replayJson(label.replay)),
         })),
         confirmedCount: confirmed.length,
       }
@@ -639,6 +817,10 @@ export async function runAnalyze(
   // its queries are (aggregateVerdict). `queries` counts the answered queries
   // by verdict: a function's REFUTED hides an unconfirmed query beside it,
   // and every unconfirmed counterexample counts for TSL-S8.
+  const replayed = rows.filter((r) => r.replay !== undefined)
+  const skippedBy = new Map<string, number>()
+  for (const r of replayed) if (r.replay!.lean.k === "skipped") skippedBy.set(skipClass(r.replay!.lean.reason), (skippedBy.get(skipClass(r.replay!.lean.reason)) ?? 0) + 1)
+  const statusCount = (status: ReplayStatus): number => replayed.filter((r) => r.replay!.status === status).length
   const summary = {
     functions: perFunction.length,
     refuted: perFunction.filter((f) => f.verdict === "REFUTED").length,
@@ -646,12 +828,22 @@ export async function runAnalyze(
     bounded: perFunction.filter((f) => f.verdict === "BOUNDED").length,
     unknown: perFunction.filter((f) => f.verdict === "unknown").length,
     queries: summarizeQueries(rows),
+    // Findings: every translation divergence of every replayed row (a TS/Lean disagreement, never a verdict change).
+    translationDivergences: replayed.reduce((n, r) => n + r.replay!.findings.filter((f) => f.json.k === "translation-divergence").length, 0),
+    // Rows whose Lean side was skipped, per reason class (sorted: the report is deterministic).
+    leanSkipped: Object.fromEntries([...skippedBy].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+    replayOutside: statusCount("outside"),
+    replayFailed: statusCount("failed"),
+    replayTimeout: statusCount("timeout"),
+    replayFaults: replayed.filter((r) => r.replay!.faults.length > 0).length,
   }
   const report = {
-    reportVersion: "smt-analyze/2",
+    reportVersion: "smt-analyze/3",
     source: tsconfig,
     depth: args.depth,
     solverTimeoutMs: args.timeoutMs,
+    // The analyzed modules and the hash of each one's TSIR (D-08 §7, D-10 §8): evidence names what it is about.
+    modules: analyzedModules.map((m) => ({ path: m.path as string, tsirHash: moduleHash(m) })).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
     summary,
     ...(bench === undefined ? {} : { bench }),
     functions: rows.map(rowJson),
@@ -662,6 +854,8 @@ export async function runAnalyze(
   const timings = {
     reportVersion: "smt-analyze-timings/1",
     totalMs,
+    // The one-time `lake build tsl-oracle` of a corpus run (the first replay that reached the oracle), never in the report.
+    ...(oracleBuildMs === null ? {} : { oracleBuildMs: Math.round(oracleBuildMs) }),
     functions: perFunction.map((f) => ({ module: f.module, fn: f.fn, ms: f.ms })),
     ...(benchTimings === undefined ? {} : { bench: benchTimings }),
   }
@@ -670,7 +864,8 @@ export async function runAnalyze(
     `analyze: ${summary.functions} functions — ${summary.refuted} REFUTED, ${summary.bounded} BOUNDED, ${summary.unconfirmed} unconfirmed, ${summary.unknown} unknown (${totalMs} ms)`,
     // One line per replayed counterexample: the input and what the real
     // TypeScript did (T-PS-20).
-    ...rows.filter((r) => r.verdict === "REFUTED" || r.verdict === "unconfirmed").map(counterexampleLine),
+    // Then one line per finding of that row (a fault is `  fault: <message>`).
+    ...rows.filter((r) => r.verdict === "REFUTED" || r.verdict === "unconfirmed").flatMap((r) => [counterexampleLine(r), ...findingLines(r)]),
     `TSL-C6 bounded share: ${boundedShare}% of analyzed functions`,
     `TSL-S8 unconfirmed counterexamples: ${summary.queries.unconfirmed} of ${summary.queries.total} answered queries`,
     ...specDiagnostics.map((d) => `spec annotation: ${d.file}:${d.line}:${d.column} ${d.code} ${d.message}`),
@@ -685,6 +880,10 @@ export async function run(argv: readonly string[]): Promise<number> {
   if (args.help) {
     console.log(ANALYZE_HELP)
     return 0
+  }
+  if (args.usageError !== undefined) {
+    console.error(`analyze: ${args.usageError}`)
+    return 2
   }
   let result
   try {

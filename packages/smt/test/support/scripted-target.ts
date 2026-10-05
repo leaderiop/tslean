@@ -3,7 +3,7 @@
 // it receives, and fails loudly on a request nobody scripted (a test that
 // replays an input it did not expect is wrong, not unconfirmed).
 
-import type { LeanReplay, ReplayRequest, ReplayRun, ReplayTarget, TsReplay } from "../../src/replay-target.ts"
+import type { LeanReplay, ReplayFault, ReplayRequest, ReplayRun, ReplayTarget, TsReplay } from "../../src/replay-target.ts"
 
 /** A canonical text of an argument vector: distinguishes bigint, NaN, the
  * infinities, -0 and undefined, which JSON would conflate or drop. */
@@ -22,6 +22,8 @@ export interface ScriptedRow {
   readonly ts: TsReplay
   readonly lean?: LeanReplay
   readonly request?: string | null
+  /** The runner faults of this attempt (default none). */
+  readonly faults?: readonly ReplayFault[]
 }
 
 export interface ScriptedTarget extends ReplayTarget {
@@ -42,7 +44,7 @@ export function scriptedTarget(rows: ReadonlyArray<ScriptedRow | ((request: Repl
       for (const row of rows) {
         const hit = typeof row === "function" ? row(request, nth) : row
         if (hit !== undefined && hit.fn === request.fn.name && argsKey(hit.args) === argsKey(request.args)) {
-          return { ts: hit.ts, lean: hit.lean ?? { k: "skipped", reason: "scripted target" }, request: hit.request ?? null }
+          return { ts: hit.ts, lean: hit.lean ?? { k: "skipped", reason: "scripted target" }, request: hit.request ?? null, faults: hit.faults ?? [] }
         }
       }
       throw new Error(`scripted target: no run scripted for ${request.fn.name}(${argsKey(request.args).slice(1, -1)}) (request #${nth})`)

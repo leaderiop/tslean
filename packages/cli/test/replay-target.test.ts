@@ -1,18 +1,18 @@
-// T-RUN-02 (D-06 Decision 5): the production ReplayTarget. `tsReplayOf` is the
-// one type-checked mapping between drt's TsOutcome and smt's TsReplay, so every
-// variant is a row; a new variant makes the table below fail to COMPILE.
-// The live rows run the real module through drt's runner (a worker thread),
-// which is why this file is in SPAWNING_TESTS.
+// T-RUN-02, T-RUN-03 (D-06 Decisions 5 to 7): the production ReplayTarget. `tsReplayOf`
+// and `leanReplayOf` are the type-checked mappings between drt's TsOutcome / Verdict /
+// LeanSide and smt's TsReplay / LeanReplay, so every variant is a row; a new variant makes
+// the tables below fail to COMPILE. The live rows run the real module through drt's runner
+// (a worker thread) and a fake oracle process, which is why this file is in SPAWNING_TESTS.
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
-import type { Erased, TsOutcome } from "@ts-lean/drt"
-import type { TsReplay } from "@ts-lean/smt"
-import type { TsirFunction, TsirModule } from "@ts-lean/tsir"
-import { erasedReason, LEAN_NOT_YET, openReplayTarget, tsReplayOf } from "../src/replay-target.ts"
+import type { Erased, LeanAnswer, LeanSide, NodeCapture, OutsideReason, ProbeRun, TsOutcome, Verdict } from "@ts-lean/drt"
+import type { LeanReplay, ReplayRequest, TsReplay } from "@ts-lean/smt"
+import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
+import { drtFunctionOf, erasedReason, leanReplayOf, NO_ORACLE, openReplayTarget, replayRunOf, tsReplayOf } from "../src/replay-target.ts"
 
 const error = (message: string): TsOutcome => ({
   k: "threw",
@@ -55,7 +55,7 @@ describe("tsReplayOf: every TsOutcome variant maps to the right TsReplay", () =>
       ],
     ],
     stack: [[{ k: "stack" }, { k: "outside", reason: "call-stack RangeError: bounded recursion is a realm assumption" }]],
-    timeout: [[{ k: "timeout", ms: 5000 }, { k: "failed", reason: "timed out after 5000 ms" }]],
+    timeout: [[{ k: "timeout", ms: 5000 }, { k: "timeout", reason: "timed out after 5000 ms" }]],
     runner: [
       [{ k: "runner", cause: "load", message: "cannot load module /x.ts: boom" }, { k: "failed", reason: "cannot load module /x.ts: boom" }],
       [{ k: "runner", cause: "load-timeout", message: "load timed out" }, { k: "failed", reason: "load timed out" }],
@@ -85,7 +85,54 @@ describe("tsReplayOf: every TsOutcome variant maps to the right TsReplay", () =>
   })
 })
 
-describe("openReplayTarget: the real module through drt's runner", () => {
+describe("leanReplayOf: every Verdict bucket and LeanSide variant maps to the right LeanReplay (D-06 Decision 6)", () => {
+  const node: NodeCapture = { k: "ok", value: { k: "int", digits: "0" }, violations: [] }
+  const answer: LeanAnswer = { k: "ok", value: { k: "int", digits: "4" } }
+  const answered: LeanSide = { k: "answered", answer }
+  const skipped: LeanSide = { k: "skipped", reason: "no oracle entry: refused" }
+
+  // Record<Verdict["bucket"], ...>: a bucket added to drt's union is a compile error here.
+  const BUCKETS = {
+    agree: [{ bucket: "agree", outcome: "ok" }, { k: "agree" }],
+    divergence: [{ bucket: "divergence", kind: "ok/ok", detail: "d" }, { k: "diverge", kind: "ok/ok", ts: 'ok {"int":"0"}', lean: '{"ok":{"int":"4"}}' }],
+    outside: [{ bucket: "outside", reason: "fail:unsupported" }, { k: "outside", reason: "fail:unsupported" }],
+    harness: [{ bucket: "harness", detail: "oracle protocol violation" }, { k: "harness", detail: "oracle protocol violation" }],
+  } satisfies Record<Verdict["bucket"], readonly [Verdict, LeanReplay]>
+
+  for (const [bucket, [verdict, expected]] of Object.entries(BUCKETS) as ReadonlyArray<readonly [string, readonly [Verdict, LeanReplay]]>) {
+    it(`an answered Lean side with a ${bucket} verdict is ${expected.k}`, () => {
+      expect(leanReplayOf(answered, verdict, node)).toEqual(expected)
+    })
+  }
+
+  it("a skipped Lean side keeps its reason, whatever the verdict slot holds", () => {
+    expect(leanReplayOf(skipped, null, node)).toEqual({ k: "skipped", reason: "no oracle entry: refused" })
+    expect(leanReplayOf(skipped, { bucket: "agree", outcome: "ok" }, node)).toEqual({ k: "skipped", reason: "no oracle entry: refused" })
+  })
+
+  it("an answered side with no verdict is a harness finding, never agreement", () => {
+    expect(leanReplayOf(answered, null, node)).toEqual({ k: "harness", detail: "the oracle answered but the pair was not classified" })
+  })
+
+  it("every outside reason of the comparator (Lean fail / none / timeout / crash, a Node stack overflow) is outside", () => {
+    const reasons: OutsideReason[] = ["fail:input:nonIntegral", "none:external", "none:divergence", "div?", "crash", "node-stack"]
+    for (const reason of reasons) expect(leanReplayOf(answered, { bucket: "outside", reason }, node)).toEqual({ k: "outside", reason })
+  })
+
+  it("replayRunOf maps both sides, the request line and the faults of one probe run", () => {
+    const run: ProbeRun = {
+      ts: { k: "returned", value: 3, argsAfter: [], erased: [] },
+      node: { k: "ok", value: { k: "int", digits: "3" }, violations: [] },
+      lean: { k: "answered", answer: { k: "ok", value: { k: "int", digits: "3" } } },
+      verdict: { bucket: "agree", outcome: "ok" },
+      request: '{"fn":"v:m.ts#f","args":[]}',
+      faults: [{ message: "rej", afterCall: -1 }],
+    }
+    expect(replayRunOf(run)).toEqual({ ts: { k: "returned", value: 3 }, lean: { k: "agree" }, request: run.request, faults: [{ message: "rej", afterCall: -1 }] })
+  })
+})
+
+describe("openReplayTarget: the real module through drt's probe", () => {
   const dirs: string[] = []
   afterEach(() => {
     for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
@@ -96,17 +143,133 @@ describe("openReplayTarget: the real module through drt's runner", () => {
     writeFileSync(join(dir, name), source)
     return join(dir, name)
   }
-  const fn = (name: string): TsirFunction => ({ id: `v:index.ts#${name}`, name }) as unknown as TsirFunction
-  const mod = { path: "index.ts" } as unknown as TsirModule
-  const request = (modulePath: string, name: string, args: readonly unknown[]) => ({ module: mod, fn: fn(name), modulePath, args })
+  const NUM: TsirType = { k: "num" }
+  const BIG = { k: "bigint" } as unknown as TsirType
+  const fn = (name: string, params: readonly TsirType[] = []): TsirFunction =>
+    ({
+      id: `v:index.ts#${name}`,
+      name,
+      exported: true,
+      typeParams: [],
+      params: params.map((type, i) => ({ id: `l:p${i}`, name: `p${i}`, type })),
+      result: NUM,
+      throws: null,
+      effects: { throws: false, mutatesParams: [], mutatesCaptures: false, async: false, libEffects: [] },
+    }) as unknown as TsirFunction
+  const mod = { path: "index.ts", types: [], functions: [], constants: [], externals: [], assumptions: [] } as unknown as TsirModule
+  const request = (modulePath: string, name: string, args: readonly unknown[], params: readonly TsirType[] = args.map(() => NUM)): ReplayRequest => ({ module: mod, fn: fn(name, params), modulePath, args })
 
-  it("runs the export on the arguments; the Lean side is skipped until T-RUN-03; the oracle line is absent", async () => {
+  /** A fake oracle: `inc` is n + 1, `wrong` is n + 2, `fails` is outside the model, `garbled` is not JSON. */
+  const oracleScript = (): { command: string; args: string[]; cwd: string } => {
+    const path = moduleFile(
+      [
+        'let buf = ""',
+        'process.stdin.setEncoding("utf8")',
+        'process.stdin.on("data", (c) => { buf += c; let nl; while ((nl = buf.indexOf("\\n")) >= 0) { const r = JSON.parse(buf.slice(0, nl)); buf = buf.slice(nl + 1); answer(r) } })',
+        'function answer(r) {',
+        '  const name = r.fn.slice(r.fn.indexOf("#") + 1); const n = Number(r.args[0].int)',
+        '  const out = name === "inc" ? { ok: { int: String(n + 1) } } : name === "wrong" ? { ok: { int: String(n + 2) } } : name === "fails" ? { fail: "unsupported" } : name === "garbled" ? null : { error: "unknown " + r.fn }',
+        '  process.stdout.write((out === null ? "not json" : JSON.stringify(out)) + "\\n")',
+        '}',
+      ].join("\n"),
+      "oracle.mjs",
+    )
+    return { command: process.execPath, args: [path], cwd: dirs[0]! }
+  }
+  const SOURCE = [
+    "export function inc(n: number): number { return n + 1 }",
+    "export function wrong(n: number): number { return n + 1 }",
+    "export function fails(n: number): number { return n }",
+    "export function garbled(n: number): number { return n }",
+    "export function big(n: number, u: bigint): number { return n }",
+    "export function leak(n: number): number { Promise.reject(new Error('rej')); return n }",
+    "export function boom(): number { throw new RangeError('x must be positive') }",
+    "export function deep(n: number): number { return deep(n + 1) + 1 }",
+    "export class K { x = 1 }",
+    "export function inst(): K { return new K() }",
+    "export function hang(): number { for (;;) { /* never */ } }",
+  ].join("\n")
+
+  it("asks both sides: agree, diverge (a different value), outside (a Lean fail) and harness (a garbled answer), each as the table says", async () => {
+    const path = moduleFile(SOURCE)
+    const target = openReplayTarget({ timeoutMs: 5000, oracle: () => oracleScript() })
+    try {
+      const run = async (name: string) => target.replay(request(path, name, [1]))
+      const agree = await run("inc")
+      expect(agree).toMatchObject({ ts: { k: "returned", value: 2 }, lean: { k: "agree" }, faults: [] })
+      expect(agree.request).toBe('{"fn":"v:index.ts#inc","args":[{"int":"1"}]}')
+      expect((await run("wrong")).lean).toEqual({ k: "diverge", kind: "ok/ok", ts: 'ok {"int":"2"}', lean: '{"ok":{"int":"3"}}' })
+      expect((await run("fails")).lean).toEqual({ k: "outside", reason: "fail:unsupported" })
+      expect((await run("garbled")).lean.k).toBe("harness")
+    } finally {
+      target.close()
+    }
+  }, 60_000)
+
+  it("skips the Lean side with its reason: no entry (the refusal), an argument without a tsl-value form (the TS side still runs), no oracle, disabled", async () => {
+    const path = moduleFile(SOURCE)
+    const refused = openReplayTarget({ timeoutMs: 5000, functions: (_id, r) => ({ ...drtFunctionOf(r), refused: "TSL-E500: unsupported call" }), oracle: () => oracleScript() })
+    const none = openReplayTarget({ timeoutMs: 5000 })
+    const off = openReplayTarget({ timeoutMs: 5000, leanReplay: "off", oracle: () => oracleScript() })
+    try {
+      expect((await refused.replay(request(path, "inc", [1]))).lean).toEqual({ k: "skipped", reason: "no oracle entry: TSL-E500: unsupported call" })
+      const big = await none.replay(request(path, "big", [1, 0n], [NUM, BIG]))
+      expect(big.ts).toEqual({ k: "returned", value: 1 })
+      expect(big.lean.k).toBe("skipped")
+      expect(big.lean.k === "skipped" ? big.lean.reason : "").toMatch(/^argument p1 \(.*\): .*bigint/)
+      expect(big.request).toBeNull()
+      expect((await none.replay(request(path, "inc", [1]))).lean).toEqual({ k: "skipped", reason: NO_ORACLE })
+      const disabled = await off.replay(request(path, "inc", [1]))
+      expect(disabled.lean).toEqual({ k: "skipped", reason: "disabled" })
+      expect(disabled.ts).toEqual({ k: "returned", value: 2 })
+      // `off` is the reason whatever else would have skipped the Lean side (a bigint argument, a refusal).
+      expect((await off.replay(request(path, "big", [1, 0n], [NUM, BIG]))).lean).toEqual({ k: "skipped", reason: "disabled" })
+      const offRefused = openReplayTarget({ timeoutMs: 5000, leanReplay: "off", functions: (_id, r) => ({ ...drtFunctionOf(r), refused: "x" }) })
+      try {
+        expect((await offRefused.replay(request(path, "inc", [1]))).lean).toEqual({ k: "skipped", reason: "disabled" })
+      } finally {
+        offRefused.close()
+      }
+    } finally {
+      refused.close()
+      none.close()
+      off.close()
+    }
+  }, 60_000)
+
+  it("resolves the oracle lazily: at most once, only when an attempt can reach the Lean side, and an unavailable one is the reason", async () => {
+    const path = moduleFile(SOURCE)
+    let calls = 0
+    const target = openReplayTarget({ timeoutMs: 5000, oracle: () => { calls += 1; return { unavailable: "oracle unavailable: lake missing" } } })
+    try {
+      // An argument with no tsl-value form never reaches the Lean side: nothing is built.
+      await target.replay(request(path, "big", [1, 0n], [NUM, BIG]))
+      expect(calls).toBe(0)
+      expect((await target.replay(request(path, "inc", [1]))).lean).toEqual({ k: "skipped", reason: "oracle unavailable: lake missing" })
+      expect((await target.replay(request(path, "inc", [2]))).lean).toEqual({ k: "skipped", reason: "oracle unavailable: lake missing" })
+      expect(calls).toBe(1)
+    } finally {
+      target.close()
+    }
+    let never = 0
+    const off = openReplayTarget({ timeoutMs: 5000, leanReplay: "off", oracle: () => { never += 1; return { unavailable: "x" } } })
+    try {
+      await off.replay(request(path, "inc", [1]))
+      expect(never).toBe(0)
+    } finally {
+      off.close()
+    }
+  }, 60_000)
+
+  it("copies the runner faults of the attempt into the run, without touching the TS side", async () => {
+    const path = moduleFile(SOURCE)
     const target = openReplayTarget({ timeoutMs: 5000 })
     try {
-      const path = moduleFile("export function add(a: number, b: bigint): unknown { return [a + 1, b + 1n] }\n")
-      const run = await target.replay(request(path, "add", [1, 2n]))
-      expect(run).toEqual({ ts: { k: "returned", value: [2, 3n] }, lean: LEAN_NOT_YET, request: null })
-      expect(LEAN_NOT_YET).toEqual({ k: "skipped", reason: "lean replay lands in T-RUN-03" })
+      const run = await target.replay(request(path, "leak", [4]))
+      expect(run.ts).toEqual({ k: "returned", value: 4 })
+      expect(run.faults).toEqual([{ message: "rej", afterCall: -1 }])
+      // Per-call isolation: the next attempt is a fresh module, with its own fault, not the earlier one again.
+      expect((await target.replay(request(path, "inc", [4]))).faults).toEqual([])
     } finally {
       target.close()
     }
@@ -115,19 +278,11 @@ describe("openReplayTarget: the real module through drt's runner", () => {
   it("a throw, a stack overflow, a class instance, a hang and a missing module each map as the table says", async () => {
     const target = openReplayTarget({ timeoutMs: 1000 })
     try {
-      const path = moduleFile(
-        [
-          "export function boom(): number { throw new RangeError('x must be positive') }",
-          "export function deep(n: number): number { return deep(n + 1) + 1 }",
-          "export class K { x = 1 }",
-          "export function inst(): K { return new K() }",
-          "export function hang(): number { for (;;) { /* never */ } }",
-        ].join("\n"),
-      )
+      const path = moduleFile(SOURCE)
       expect((await target.replay(request(path, "boom", []))).ts).toEqual({ k: "threw", message: "x must be positive" })
       expect((await target.replay(request(path, "deep", [0]))).ts).toEqual({ k: "outside", reason: "call-stack RangeError: bounded recursion is a realm assumption" })
       expect((await target.replay(request(path, "inst", []))).ts).toEqual({ k: "outside", reason: "the structured clone erases an instance of K at $" })
-      expect((await target.replay(request(path, "hang", []))).ts).toEqual({ k: "failed", reason: "timed out after 1000 ms" })
+      expect((await target.replay(request(path, "hang", []))).ts).toEqual({ k: "timeout", reason: "timed out after 1000 ms" })
       const missing = (await target.replay(request(join(dirs[0]!, "missing.ts"), "f", []))).ts
       expect(missing.k).toBe("failed")
       if (missing.k === "failed") expect(missing.reason).toContain("cannot load module")
@@ -160,7 +315,8 @@ describe("openReplayTarget: the real module through drt's runner", () => {
     await new Promise((done) => setTimeout(done, 500))
     target.close()
     const run = await pending
-    expect(run.ts).toEqual({ k: "failed", reason: "the runner was closed" })
+    expect(run.ts.k).toBe("failed")
+    expect(run.ts.k === "failed" ? run.ts.reason : "").toMatch(/closed/)
   }, 60_000)
 
   it("serves two modules from one target; after close() a replay is failed and starts nothing", async () => {
@@ -172,7 +328,7 @@ describe("openReplayTarget: the real module through drt's runner", () => {
     target.close()
     const after = await target.replay(request(a, "f", []))
     expect(after.ts).toEqual({ k: "failed", reason: "the replay target was closed" })
-    expect(after.lean).toEqual(LEAN_NOT_YET)
+    expect(after.lean).toEqual({ k: "skipped", reason: "the replay target was closed" })
     target.close()
   }, 60_000)
 })

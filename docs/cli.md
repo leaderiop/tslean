@@ -33,6 +33,59 @@ would audit against another toolchain.
 A missing or wrong-version toolchain exits **2**, names every place tried (or
 the two versions), and writes no report. Install elan or set `TSL_LAKE`.
 
+## `ts-lean analyze`: replay on the real TypeScript and the Lean oracle
+
+`ts-lean analyze [--bench] [--project <tsconfig>] [--out <file>] [--depth n]
+[--timeout ms] [--oracle <exe>] [--lean-replay auto|off]` solves each
+function's queries and replays every counterexample before it is reported
+(a replay is the only way to REFUTED). Every replay attempt asks **both
+sides**, the real TypeScript and the Lean oracle; the Lean side adds
+information and never changes a verdict.
+
+- `--oracle <exe>` is the oracle every replay asks: an executable, or a
+  `.mjs`/`.js` script run under node (the test seam for a fake one). Without
+  it, corpus mode (no `--project`) builds `tsl-oracle` with `lake build
+  tsl-oracle` at the first replay that can reach it, through the Lean
+  toolchain above (so nothing is built when no counterexample reaches
+  replay; the one-time build is in `<out>.timings.json` as `oracleBuildMs`,
+  never in the report). `--project` and `--bench` have no built oracle yet
+  (T-RUN-04): their Lean side is skipped with that reason.
+- `--lean-replay auto|off` (default `auto`): `off` skips the Lean side of
+  every row with the reason `disabled`; the TypeScript replay still runs. Any
+  other value is a usage error (exit 2).
+
+The report is `smt-analyze/3` (no timestamps; byte-identical across runs):
+
+- `modules`: `[{path, tsirHash}]`, one per analyzed module, sorted by path.
+- On every REFUTED or unconfirmed row, after the existing `result`:
+  - `lean`: `{k: "agree"}`, `{k: "diverge", kind, ts, lean}`,
+    `{k: "outside", reason}`, `{k: "harness", detail}` or
+    `{k: "skipped", reason}`; a skip names why (`no oracle entry: <the
+    translator's refusal>`, `argument <name> (...)` for an argument with no
+    tsl-value form such as `u: bigint`, `oracle unavailable: <first
+    error>`, `disabled`, `project/bench oracle build: T-RUN-04`);
+  - `findings`: every attempt's `translation-divergence` (the TS and Lean
+    sides disagree at an attempted input: a translator or model defect; it
+    carries the tsl-value/0 `args`, the oracle `request` line and `replay:
+    "pnpm ts-lean drt --only <declaration id>"`), `harness` and `fault`
+    entries;
+  - `replayStatus`: `ok | thrown | outside | failed | timeout`, the TS side
+    of the replay, the only field to branch on (`reason` is prose);
+  - `faults`: `[{message, afterCall}]`, present only when the replay left
+    runner faults (an unhandled promise rejection or an uncaught timer
+    exception of the module). A fault never changes the verdict or the exit
+    code, and a replay that left one is never printed without it.
+- `summary` gains `translationDivergences`, `leanSkipped` (rows per skip
+  class), `replayOutside`, `replayFailed`, `replayTimeout` and
+  `replayFaults`.
+
+stdout prints one line per finding under its row: `  translation
+divergence [kind]: TS ..., Lean ...  input {...}  request ...  replay: ...`,
+`  harness finding: ...` and, for a fault, `  fault: <message>`.
+
+`ts-lean drt` fails the gate for a module that leaves a runner fault: a
+divergence of kind `fault` whose reason names the message (EL-COMP-009 §8.3).
+
 ## Proof check units
 
 A check unit = generated model ++ optional prelude ++ hand-authored proof.

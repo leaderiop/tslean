@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { replayCounterexample } from "../src/reify.ts"
-import type { TsReplay } from "../src/replay-target.ts"
+import type { LeanReplay, TsReplay } from "../src/replay-target.ts"
+import type { ReplayStatus } from "../src/reify.ts"
 import { scriptedTarget, type ScriptedRow } from "./support/scripted-target.ts"
 
 const SPAN = { file: "index.ts", start: 0, end: 0, line: 1, column: 1 }
@@ -95,8 +96,41 @@ describe("the TS side of replay (D-06 Decision 8)", () => {
         const evidence = await replayCounterexample(MODULE_PATH, dec, "dec", { model: MODEL, depth: 1 }, { target })
         expect(evidence.verdict).toBe("unconfirmed")
         expect(evidence.reason).toBe(`replay failed: ${reason}`)
-        expect(evidence.replay).toEqual({ status: "error", detail: reason })
+        expect(evidence.replay).toEqual({ status: "failed", detail: reason })
       }
+    })
+  })
+
+  describe("timeout (the call did not finish): unconfirmed, its own status, the reason wording unchanged", () => {
+    it("is `timeout`, not `failed`, and not a throw", async () => {
+      const target = scriptedTarget([row({ k: "timeout", reason: "timed out after 5000 ms" })])
+      const evidence = await replayCounterexample(MODULE_PATH, dec, "dec", { model: MODEL, depth: 1 }, { target })
+      expect(evidence.verdict).toBe("unconfirmed")
+      expect(evidence.reason).toBe("replay failed: timed out after 5000 ms")
+      expect(evidence.replay).toEqual({ status: "timeout", detail: "timed out after 5000 ms" })
+    })
+  })
+
+  describe("replay.status is the closed set the report's replayStatus is (spec 010 §7)", () => {
+    const CASES: ReadonlyArray<readonly [TsReplay, ReplayStatus, "REFUTED" | "unconfirmed"]> = [
+      [{ k: "returned", value: -1 }, "ok", "REFUTED"],
+      [{ k: "threw", message: "boom" }, "thrown", "REFUTED"],
+      [{ k: "outside", reason: "stack" }, "outside", "unconfirmed"],
+      [{ k: "failed", reason: "died" }, "failed", "unconfirmed"],
+      [{ k: "timeout", reason: "timed out after 1 ms" }, "timeout", "unconfirmed"],
+    ]
+    for (const [ts, status, verdict] of CASES) {
+      it(`${ts.k} -> ${status} (${verdict})`, async () => {
+        const evidence = await replayCounterexample(MODULE_PATH, dec, "dec", { model: MODEL, depth: 1 }, { target: scriptedTarget([row(ts)]), refine: 0 })
+        expect(evidence.replay.status).toBe(status)
+        expect(evidence.verdict).toBe(verdict)
+      })
+    }
+    it("a replay that never ran (an undecodable model, a missing function) is `failed`, never a status that could confirm", async () => {
+      const target = scriptedTarget([])
+      const bad = await replayCounterexample(MODULE_PATH, dec, "dec", { model: "(define-fun |v:l:x| () JsNum\n  (jsWeird 1))", depth: 1 }, { target })
+      expect(bad.replay.status).toBe("failed")
+      expect(bad.lean).toEqual({ k: "skipped", reason: "the replay did not run" })
     })
   })
 
@@ -280,4 +314,173 @@ describe("block and re-solve continues past anything that does not confirm", () 
     expect(evidence.refinements).toBeUndefined()
     expect(target.requests).toHaveLength(1)
   })
+})
+
+// ---------------------------------------------------------------------------
+// T-RUN-03 (D-06 Decision 7): the Lean side never changes a verdict; it adds a finding.
+// ---------------------------------------------------------------------------
+
+describe("the TS/Lean table (D-06 Decision 7): the verdict is the TS side's alone, the Lean side adds findings", () => {
+  const diverge = (kind = "ok/ok"): LeanReplay => ({ k: "diverge", kind, ts: "ok 3", lean: '{"ok":4}' })
+  const REQUEST = '{"fn":"v:index.ts#dec","args":[{"int":"0"}]}'
+  const confirms: TsReplay = { k: "returned", value: -1 } // violates `__result >= x` at x = 0
+  const satisfies: TsReplay = { k: "returned", value: 5 }
+
+  type Expectation = "none" | "translation-divergence" | "harness"
+  const TABLE: ReadonlyArray<readonly [string, TsReplay, LeanReplay, "REFUTED" | "unconfirmed", Expectation]> = [
+    ["confirms / agree", confirms, { k: "agree" }, "REFUTED", "none"],
+    ["confirms / diverge", confirms, diverge(), "REFUTED", "translation-divergence"],
+    ["confirms / outside", confirms, { k: "outside", reason: "fail:unsupported" }, "REFUTED", "none"],
+    ["confirms / skipped", confirms, { k: "skipped", reason: "disabled" }, "REFUTED", "none"],
+    ["a throw confirms / diverge", { k: "threw", message: "boom" }, diverge("error/ok"), "REFUTED", "translation-divergence"],
+    ["does not confirm / diverge", satisfies, diverge(), "unconfirmed", "translation-divergence"],
+    ["does not confirm / agree", satisfies, { k: "agree" }, "unconfirmed", "none"],
+    ["does not confirm / outside", satisfies, { k: "outside", reason: "div?" }, "unconfirmed", "none"],
+    ["does not confirm / skipped", satisfies, { k: "skipped", reason: "no oracle entry: refused" }, "unconfirmed", "none"],
+    ["outside / diverge from a captured value", { k: "outside", reason: "erased" }, diverge("shape"), "unconfirmed", "translation-divergence"],
+    ["failed / diverge from a captured value", { k: "failed", reason: "died" }, diverge("shape"), "unconfirmed", "translation-divergence"],
+    ["outside / agree", { k: "outside", reason: "erased" }, { k: "agree" }, "unconfirmed", "none"],
+    ["failed / skipped", { k: "failed", reason: "died" }, { k: "skipped", reason: "x" }, "unconfirmed", "none"],
+    // A timeout is no captured TS value: the Lean answer cannot be said to diverge from it.
+    ["timeout / diverge (timeout/ok)", { k: "timeout", reason: "timed out" }, diverge("timeout/ok"), "unconfirmed", "none"],
+    ["failed / diverge (timeout/throw)", { k: "failed", reason: "died" }, diverge("timeout/throw"), "unconfirmed", "none"],
+    ["confirms / harness", confirms, { k: "harness", detail: "oracle protocol violation" }, "REFUTED", "harness"],
+    ["does not confirm / harness", satisfies, { k: "harness", detail: "ambiguity" }, "unconfirmed", "harness"],
+    ["failed / harness", { k: "failed", reason: "died" }, { k: "harness", detail: "node runner: died" }, "unconfirmed", "harness"],
+  ]
+
+  for (const [name, ts, lean, verdict, finding] of TABLE) {
+    it(`${name}: ${verdict}, finding ${finding}`, async () => {
+      const target = scriptedTarget([{ fn: "dec", args: [0], ts, lean, request: REQUEST }])
+      const evidence = await replayCounterexample(MODULE_PATH, dec, "dec", { model: MODEL, depth: 1, exact: true }, { target })
+      expect(evidence.verdict).toBe(verdict)
+      // The Lean side is recorded as it was, whatever it said.
+      expect(evidence.lean).toEqual(lean)
+      expect(evidence.request).toBe(REQUEST)
+      expect(evidence.findings.map((f) => f.k)).toEqual(finding === "none" ? [] : [finding])
+      if (finding === "translation-divergence" && lean.k === "diverge") {
+        expect(evidence.findings[0]).toEqual({ k: "translation-divergence", args: [0], request: REQUEST, kind: lean.kind, ts: lean.ts, lean: lean.lean })
+      }
+      if (finding === "harness" && lean.k === "harness") expect(evidence.findings[0]).toEqual({ k: "harness", args: [0], detail: lean.detail })
+    })
+  }
+
+  it("the Lean side never upgrades or downgrades: every Lean answer gives the verdict the TS side alone gives", async () => {
+    const answers: LeanReplay[] = [{ k: "agree" }, diverge(), diverge("shape"), { k: "outside", reason: "div?" }, { k: "harness", detail: "h" }, { k: "skipped", reason: "s" }]
+    for (const ts of [confirms, satisfies, { k: "threw", message: "boom" }, { k: "outside", reason: "o" }, { k: "failed", reason: "f" }, { k: "timeout", reason: "t" }] as const) {
+      const verdicts = new Set<string>()
+      const reasons = new Set<string | undefined>()
+      for (const lean of answers) {
+        const target = scriptedTarget([{ fn: "dec", args: [0], ts, lean }])
+        const evidence = await replayCounterexample(MODULE_PATH, dec, "dec", { model: MODEL, depth: 1, exact: true }, { target })
+        verdicts.add(evidence.verdict)
+        reasons.add(evidence.reason)
+        expect(evidence.replay.status).toBe(ts.k === "returned" ? "ok" : ts.k === "threw" ? "thrown" : ts.k)
+      }
+      expect([...verdicts], JSON.stringify(ts)).toHaveLength(1)
+      expect([...reasons], JSON.stringify(ts)).toHaveLength(1)
+    }
+  })
+
+  it("an attempt that never reached the target records a skipped Lean side and no finding", async () => {
+    const mod = moduleOf("dec", GE, [num("gt", numVar("x"), lit(5))])
+    const evidence = await replayCounterexample(MODULE_PATH, mod, "dec", { model: MODEL, depth: 1 }, { target: scriptedTarget([]) })
+    expect(evidence).toMatchObject({ lean: { k: "skipped", reason: "the replay did not run" }, findings: [], faults: [], request: null })
+  })
+})
+
+describe("findings and faults accumulate across every attempt (fraction sets and block-and-re-solve rounds)", () => {
+  const FRACTION = "(define-fun |v:l:x| () JsNum\n  (jsFrac 3 (/ 1.0 2.0)))"
+  const diverge = (ts: string): LeanReplay => ({ k: "diverge", kind: "ok/ok", ts, lean: "L" })
+
+  it("every fraction decoding's divergence is kept, in order, whichever attempt confirms", async () => {
+    const target = scriptedTarget([
+      { fn: "dec", args: [3.5], ts: { k: "returned", value: 99 }, lean: diverge("first"), request: "r1" },
+      { fn: "dec", args: [0.5], ts: { k: "threw", message: "boom" }, lean: diverge("second"), request: "r2" },
+    ])
+    const evidence = await replayCounterexample(MODULE_PATH, dec, "dec", { model: FRACTION, depth: 1, exact: true }, { target })
+    expect(evidence.verdict).toBe("REFUTED")
+    expect(evidence.args).toEqual([0.5])
+    expect(evidence.findings.map((f) => (f.k === "translation-divergence" ? [f.ts, f.args] : f.k))).toEqual([["first", [3.5]], ["second", [0.5]]])
+    // The reported attempt (the confirming one) is the one whose Lean side and request line the evidence carries.
+    expect(evidence.lean).toEqual(diverge("second"))
+    expect(evidence.request).toBe("r2")
+  })
+
+  it("block-and-re-solve rounds keep adding findings; the reported attempt stays the first model's when none confirms", async () => {
+    const f = {
+      ...moduleOf("f", [num("gt", numVar("__result"), lit(0))], [], [{ k: "if", cond: num("gt", numVar("a"), lit(0)), then: [{ k: "return", value: { k: "num", op: "neg", args: [lit(1)], type: NUM, span: SPAN } } as TsirStmt], else: [] } as TsirStmt, { k: "return", value: lit(1) } as TsirStmt]),
+    } as unknown as TsirModule
+    const withParam = { ...f, functions: [{ ...f.functions[0]!, params: [{ id: "l:a", name: "a", type: NUM }] } as unknown as TsirFunction] } as unknown as TsirModule
+    const target = scriptedTarget([
+      (request, nth) => ({ fn: "f", args: request.args, ts: { k: "outside", reason: "stack" }, lean: diverge(`attempt ${nth}`), request: `req ${nth}` }),
+    ])
+    const evidence = await replayCounterexample(MODULE_PATH, withParam, "f", { model: "(define-fun |v:l:a| () JsNum\n  (jsInt (- 3)))", depth: 3, query: "spec", exact: false }, { target })
+    expect(evidence.verdict).toBe("unconfirmed")
+    expect(evidence.refinements).toBe(3)
+    // One finding per request, in request order, across the first model and the three rounds.
+    expect(evidence.findings).toHaveLength(target.requests.length)
+    expect(target.requests.length).toBeGreaterThanOrEqual(4)
+    expect(evidence.findings.map((x) => (x.k === "translation-divergence" ? x.ts : x.k))).toEqual(target.requests.map((_, i) => `attempt ${i}`))
+    expect(evidence.lean).toEqual(diverge("attempt 0"))
+    expect(evidence.request).toBe("req 0")
+  }, 120_000)
+})
+
+describe("runner faults (D-06 A1) are recorded and never change a verdict (spec 010 §7)", () => {
+  const rejection = { message: "rej", afterCall: -1 }
+
+  it("a confirming replay that leaked a rejection is REFUTED with its fault, never a clean confirmation", async () => {
+    const clean = await replayCounterexample(MODULE_PATH, dec, "dec", { model: MODEL, depth: 1 }, { target: scriptedTarget([row({ k: "returned", value: -1 })]) })
+    const leaky = await replayCounterexample(MODULE_PATH, dec, "dec", { model: MODEL, depth: 1 }, { target: scriptedTarget([{ ...row({ k: "returned", value: -1 }), faults: [rejection] }]) })
+    expect(leaky.verdict).toBe(clean.verdict)
+    expect(leaky.verdict).toBe("REFUTED")
+    expect(leaky.reason).toBe(clean.reason)
+    expect(leaky.replay).toEqual(clean.replay)
+    expect(leaky.faults).toEqual([rejection])
+    expect(leaky.findings).toEqual([{ k: "fault", args: [0], message: "rej", afterCall: -1 }])
+    // The leak-free run has neither.
+    expect(clean.faults).toEqual([])
+    expect(clean.findings).toEqual([])
+  })
+
+  it("an unconfirmed replay keeps its faults too, and a fault does not turn it into anything else", async () => {
+    for (const ts of [{ k: "returned", value: 5 }, { k: "threw", message: "boom" }, { k: "outside", reason: "o" }, { k: "failed", reason: "f" }, { k: "timeout", reason: "t" }] as const) {
+      const without = await replayCounterexample(MODULE_PATH, dec, "dec", { model: MODEL, depth: 1, exact: true }, { target: scriptedTarget([row(ts)]) })
+      const withFault = await replayCounterexample(MODULE_PATH, dec, "dec", { model: MODEL, depth: 1, exact: true }, { target: scriptedTarget([{ ...row(ts), faults: [rejection] }]) })
+      expect(withFault.verdict, ts.k).toBe(without.verdict)
+      expect(withFault.reason, ts.k).toBe(without.reason)
+      expect(withFault.faults, ts.k).toEqual([rejection])
+    }
+  })
+
+  it("one entry per message per attempt: the same rejection twice in one attempt is named once", async () => {
+    const twice = { ...row({ k: "returned", value: -1 }), faults: [rejection, { message: "rej", afterCall: 0 }, { message: "tick", afterCall: 0 }] }
+    const evidence = await replayCounterexample(MODULE_PATH, dec, "dec", { model: MODEL, depth: 1 }, { target: scriptedTarget([twice]) })
+    expect(evidence.faults).toEqual([rejection, { message: "tick", afterCall: 0 }])
+    expect(evidence.findings.filter((f) => f.k === "fault")).toHaveLength(2)
+  })
+
+  it("faults accumulate across the fraction decodings and the block-and-re-solve rounds, in order", async () => {
+    const FRACTION = "(define-fun |v:l:x| () JsNum\n  (jsFrac 3 (/ 1.0 2.0)))"
+    const fractions = await replayCounterexample(
+      MODULE_PATH,
+      dec,
+      "dec",
+      { model: FRACTION, depth: 1, exact: true },
+      { target: scriptedTarget([{ ...row({ k: "returned", value: 99 }, [3.5]), faults: [{ message: "first", afterCall: -1 }] }, { ...row({ k: "threw", message: "boom" }, [0.5]), faults: [{ message: "second", afterCall: -1 }] }]) },
+    )
+    expect(fractions.verdict).toBe("REFUTED")
+    expect(fractions.faults.map((f) => f.message)).toEqual(["first", "second"])
+    expect(fractions.findings.map((f) => (f.k === "fault" ? f.message : f.k))).toEqual(["first", "second"])
+
+    const ret = (value: TsirExpr): TsirStmt => ({ k: "return", value }) as TsirStmt
+    const f = moduleOf("f", [num("gt", numVar("__result"), lit(0))], [], [{ k: "if", cond: num("gt", numVar("a"), lit(0)), then: [ret({ k: "num", op: "neg", args: [lit(1)], type: NUM, span: SPAN } as unknown as TsirExpr)], else: [] } as TsirStmt, ret(lit(1))])
+    const withParam = { ...f, functions: [{ ...f.functions[0]!, params: [{ id: "l:a", name: "a", type: NUM }] } as unknown as TsirFunction] } as unknown as TsirModule
+    const target = scriptedTarget([(request, nth) => ({ fn: "f", args: request.args, ts: { k: "outside", reason: "stack" }, faults: [{ message: `leak ${nth}`, afterCall: nth - 1 }] })])
+    const rounds = await replayCounterexample(MODULE_PATH, withParam, "f", { model: "(define-fun |v:l:a| () JsNum\n  (jsInt (- 3)))", depth: 3, query: "spec", exact: false }, { target })
+    expect(rounds.verdict).toBe("unconfirmed")
+    expect(rounds.faults.map((x) => x.message)).toEqual(target.requests.map((_, i) => `leak ${i}`))
+    expect(rounds.refinements).toBe(3)
+  }, 120_000)
 })

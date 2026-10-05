@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-010 |
-> | Revision | 1.5 |
+> | Revision | 1.6 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.6 (2026-10-05): CCR-EL-198 — T-RUN-03 (C06.3, C06.8; D-06 Decisions 6, 7 and Amendment A1) revises §7: every replay attempt runs on the real TypeScript and on the Lean oracle, through drt's differential probe, in the port's words (`LeanReplay`); the Lean side never changes a verdict (the TS/Lean table), a TS/Lean disagreement is a translation-divergence finding carrying the tsl-value/0 request line and a `ts-lean drt --only` replay command, a comparator that cannot classify is a harness finding, and every skipped Lean side records its reason; `ts-lean analyze` takes `--oracle` and `--lean-replay`; the report is `smt-analyze/3` (`modules`, per row `lean`, `findings`, `replayStatus`, `faults`, summary counts); `replayStatus` names the TS side of the replay (`ok`, `thrown`, `outside`, `failed`, `timeout`), `failed` replacing the evidence value `error`, and a timeout is its own status. A runner fault (an unhandled promise rejection or an uncaught timer exception of the module, D-06 A1) is recorded in the evidence, the row and on stdout, never changes a verdict and is never reported as a clean confirmation. |
 > | Change History | 1.5 (2026-10-05): CCR-EL-197 — T-RUN-02 (C06.4, C06.5; D-06 Decisions 4, 5, 8) puts replay behind a port. Replay runs through `ReplayTarget` (`packages/smt/src/replay-target.ts`), which smt owns and the cli composes, so smt imports no execution code and no longer depends on the drt package; the confirmation rules (§7) are stated over the port's `TsReplay` and tested without spawning a process. Behaviour change: an engine call-stack `RangeError` used to be reported as a throw and so CONFIRMED a counterexample; stack overflow is excluded by the declared realm assumption "bounded recursion depth" (ADR-EL-012), so it is now `outside` the model and never confirms (a counterexample that only confirmed through a stack overflow becomes unconfirmed; no corpus or bench function recurses). A result, or an argument left behind by the call, carrying facts the structured clone erases (class instance, accessor, symbol keys, array hole) is likewise `outside`, and a runner failure or a timeout is `failed`; both are unconfirmed with a reason (`outside the model: …`, `replay failed: …`). |
 > | Change History | 1.4 (2026-09-30): CCR-EL-178 — T-PS-17 gives fractions their exact value. `jsFrac` carried only an identity witness, so an order question over a fraction was an uninterpreted `hv_le` with totality and partial antisymmetry but no transitivity (`a < b && b < c && c <= a` had unconfirmable havoc models), a fraction literal was not ordered against the integers (`x > -0.5` held for `x = -2^53`), and replay decoded fractions only to fixed representatives while re-solving blocked every fraction at a position, so a counterexample needing another magnitude (`0.25 < x < 0.5`) was never confirmed. Now `jsFrac` is the value split at its floor, `(jsFrac (fint Int) (fpart Real))` with the part in (0, 1) (§2): the failing order rows compare exact values (the real order, total and transitive, asked only of finite non-NaN operands, so NaN stays unordered), a literal is its exact binary64 value, negation is exact, a non-divisible quotient of safe integers has the quotient's floor, and `Math.floor/ceil/trunc/round` of a fraction are exact. Integers and reals never share a constraint (Z3 does not decide mixed ones such as `k < p < k + 1` over cast integers). Inputs and havoc results are well-formed (§2). Replay decodes a fraction first to the binary64 number nearest the model's value, then to the representative sets, and the re-solve block fixes the exact values (§7), so a second magnitude is tried. Implementation finding: a negative literal's part computed in binary64 (`-0.1 + 1` rounds) would misorder `-0.1` against the next double (a false BOUNDED, pinned by the harness shape `negLit`); it is computed over the rationals. |
 > | Change History | 1.3 (2026-09-30): CCR-EL-165 — T-PS-15 sharpens answers that were sound but unconfirmed or unknown. The order havoc is one function, `hv_le`: on the failing rows `a < b` is `!(b <= a)` and a fractional `a === b` is `a <= b && b <= a`, with totality and (a fraction against a non-fraction) antisymmetry asserted per application (§2); independent `hv_lt`/`hv_le` values let `!(a < b) && !(a >= b)` hold for a fraction and a number, a counterexample replay never confirmed. `Math.floor`, `Math.ceil`, `Math.trunc` and `Math.round` of one number are encoded (§2; they were unsupported, so `unknown`). Record inputs are decoded for replay and have defaults (§7; they were an "encoder bug"), and a record's number field read is a model failure when it is an unsafe integer (§6). An unconfirmed havoc counterexample is blocked and its query re-solved, a bounded number of rounds (§7). |
@@ -204,7 +205,9 @@ a proof for unbounded inputs, and Z3 is never part of a PROVEN claim (ADR-EL-015
 ## 7. Replay (the only way to REFUTED)
 
 A counterexample becomes evidence only after replay on the real TypeScript
-(TSL-S8, ADR-EL-015); `packages/smt/src/reify.ts` implements it.
+(TSL-S8, ADR-EL-015), and the same input is asked of the Lean oracle on every
+attempt (ADR-EL-015: counterexamples are replayed on the real TypeScript and
+the Lean oracle); `packages/smt/src/reify.ts` implements it.
 
 - **Decoding.** A parameter the model does not bind is unconstrained by
   the query: it gets its type's deterministic default (`0`, `""`, `false`,
@@ -228,12 +231,64 @@ A counterexample becomes evidence only after replay on the real TypeScript
   JavaScript; otherwise the attempt is unconfirmed.
 - **The port.** Execution is behind `ReplayTarget` (`replay-target.ts`):
   `replay({ module, fn, modulePath, args })` resolves, and never rejects,
-  with what the real TypeScript did as a `TsReplay`. `replayCounterexample`
+  with one `ReplayRun`: what the real TypeScript did (`TsReplay`), what the
+  Lean oracle said about the same input (`LeanReplay`), the oracle request
+  line, and the runner faults of the attempt. `replayCounterexample`
   takes the target as a required option (there is no default), so smt
-  imports no execution code. The cli composes the production target (drt's
-  isolated runner, one module state per call); smt's tests use an
-  in-process import and a scripted table. The rules below are stated over
-  `TsReplay` and are tested through the port.
+  imports no execution code. The cli composes the production target
+  (drt's differential probe: the one TS runner, one module state per call,
+  and one Lean oracle process per run); smt's tests use an in-process
+  import and a scripted table. The rules below are stated over the port's
+  words and are tested through the port.
+- **Both sides, every time.** Every attempt (every fraction set, every
+  block-and-re-solve round, exact and havoc alike) asks the Lean oracle
+  too: a TS/Lean disagreement at any attempted input is a translator or
+  model defect whether or not the TS side confirms the violation. The Lean
+  side is `LeanReplay`: `agree`; `diverge` (the comparator's kind and both
+  sides' text); `outside` (a Lean `fail`, `none`, timeout or crash, or a
+  Node call-stack overflow, ADR-EL-014); `harness` (the comparator could
+  not classify the pair, never agreement); or `skipped` with a reason.
+- **Skips.** A Lean side is `skipped`, with its reason recorded, when the
+  function has no oracle entry (`no oracle entry: <the translator's
+  refusal>`), when an argument has no `tsl-value/0` form (`argument <name>
+  (<path>): <why>`, for example `u: bigint`; the TS side still runs), when
+  the oracle is unavailable (`oracle unavailable: <the toolchain problem or
+  the build's first error>`; `project/bench oracle build: T-RUN-04` until
+  that task gives a project and the bench an oracle), when replay was
+  disabled (`disabled`), or when the attempt never reached the target (`the
+  replay did not run`). In corpus mode `tsl-oracle` is built lazily, once,
+  at the first attempt that can reach the Lean side, through the toolchain
+  port; `--oracle <exe>` replaces it in every mode and `--lean-replay off`
+  disables the Lean side.
+- **The TS/Lean table** (the Lean side never upgrades or downgrades a
+  verdict; it adds a finding):
+
+  | TS side | Lean side | Verdict | Finding |
+  | --- | --- | --- | --- |
+  | confirms | `agree` | REFUTED | none |
+  | confirms | `diverge` | REFUTED | translation divergence |
+  | confirms | `outside` | REFUTED | none (recorded) |
+  | confirms | `skipped` | REFUTED | none (reason recorded) |
+  | does not confirm | `diverge` | unconfirmed | translation divergence |
+  | does not confirm | anything else | unconfirmed | as before |
+  | `outside` / `failed` / `timeout` | any | unconfirmed | a divergence only when Lean diverges from a captured TS value (a timeout is none) |
+  | any | `harness` | as by the TS side | harness finding |
+
+- **Findings.** `ReplayEvidence.findings` holds, in attempt order, the
+  findings of every attempt: `translation-divergence` (the attempt's
+  arguments, the request line, the comparator's kind and both sides' text),
+  `harness` (the detail) and `fault` (below). `ReplayEvidence.lean` and
+  `request` are those of the reported attempt (the confirming one, else the
+  first model's). Gating a report on a finding is not decided here (D-08).
+- **Faults.** A runner fault is an unhandled promise rejection or an
+  uncaught exception the module raised, which belongs to no call (D-06 A1).
+  The port carries the faults of each attempt (`ReplayRun.faults`);
+  `ReplayEvidence.faults` lists them across attempts, one entry per message
+  per attempt, and each is also a `fault` finding. A fault never changes the
+  verdict or the reason (a confirmed counterexample is still true), but a
+  replay that left faults is never reported as a clean confirmation: they
+  are reported wherever the replay is (the evidence, the report row and
+  stdout).
 - **Confirmation.** The module export is called once per attempt.
   - `threw` confirms (the bounded encoding has no throwing path).
   - `returned` is judged: for `spec` the real result must violate an
@@ -246,8 +301,11 @@ A counterexample becomes evidence only after replay on the real TypeScript
     unconfirmed with the reason `outside the model: <reason>`.
   - `failed` never confirms. It is a runner failure (a module that does not
     load, a result or argument the structured clone rejects, a worker that
-    died) or a timeout. The attempt is unconfirmed with the reason
-    `replay failed: <reason>`.
+    died). The attempt is unconfirmed with the reason `replay failed:
+    <reason>`.
+  - `timeout` never confirms. The call did not finish within its budget; it
+    is unconfirmed with the reason `replay failed: timed out after <n> ms`
+    (the wording is unchanged; the status is separate).
 - **Block and re-solve.** A havoc counterexample that no decoding
   confirms is not given up at once: the class of models whose every
   decoding was replayed (every value the model gives a bound parameter,
@@ -264,3 +322,23 @@ A counterexample becomes evidence only after replay on the real TypeScript
   be an over-approximation artifact. An `outside` or `failed` run is
   neither: its reason is the target's (above), and the block-and-re-solve
   rounds continue past it like past any other unconfirmed attempt.
+- **`replayStatus`.** The TS side of the replay as a closed set a consumer
+  may branch on (the `reason` is prose): `ok` and `thrown` (the real call
+  returned or threw: the only statuses that can confirm), `outside`,
+  `failed` and `timeout` (never confirm: the row is unconfirmed). It is
+  independent of the Lean side's `outside`. `ReplayEvidence.replay.status`
+  is this set; the T-RUN-02 value `error` is `failed`.
+- **The report (`smt-analyze/3`).** `ts-lean analyze` writes, beside the
+  `smt-analyze/2` fields (the bump is one, D-10 §8): `modules`, one
+  `{path, tsirHash}` per analyzed module (the hash is `moduleHash`, sorted
+  by path); on every REFUTED and unconfirmed row, after `result`, `lean` (the
+  `LeanReplay` of the reported attempt), `findings` (each with its
+  arguments as tsl-value/0 JSON and, for a divergence or a harness finding,
+  the replay command `pnpm ts-lean drt --only <declaration id>`),
+  `replayStatus`, and `faults` (`[{message, afterCall}]`, present only when
+  the replay left some); and in `summary`, beside `queries`,
+  `translationDivergences`, `leanSkipped` (rows per skip-reason class),
+  `replayOutside`, `replayFailed`, `replayTimeout` and `replayFaults`. The
+  report holds no time (the one-time `lake build tsl-oracle` goes to the
+  timings file) and stays byte-identical across runs. stdout prints one line
+  per finding under its row (`  fault: <message>` for a fault).

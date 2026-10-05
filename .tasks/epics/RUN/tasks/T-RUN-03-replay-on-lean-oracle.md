@@ -3,7 +3,7 @@ id: T-RUN-03
 title: "Replay on the real TS and the Lean oracle: the differential probe, --oracle and --lean-replay, and translation-divergence findings"
 phase: RUN
 lane: drt
-status: claimed
+status: review
 owner: impl-T-RUN-03
 claimed_at: 2026-10-05T10:28Z
 size: L
@@ -30,6 +30,16 @@ touches:
   - "spec/components/010-smt-analyzer.md"
   - "spec/components/009-drt-encoding.md"
   - "docs/cli.md"
+  # scope amendments (PROTOCOL 6.3), see the handoff: the probe needs DrtFunction.paramNames and a "fault" kind,
+  # the oracle process needs an `error` handler (ambient types), the scripted/in-process targets carry faults.
+  # (vitest.config.ts gets two SPAWNING_TESTS lines, rule (d), but is NOT listed: T-FLOW-19 holds it, V8; see the handoff.)
+  - "packages/drt/src/compare.ts"
+  - "packages/drt/src/node-runtime.d.ts"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
+  - "packages/cli/test/fixtures/analyze-faults/**"
+  - "packages/smt/test/support/scripted-target.ts"
+  - "packages/smt/test/support/in-process-target.ts"
+  - "packages/smt/test/reify.test.ts"
 kpis: [TSL-S8, TSL-S3]
 adrs: [ADR-EL-015, ADR-EL-014]
 evidence: []
@@ -301,3 +311,23 @@ export function openReplayTarget(options: {
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T13:30Z · impl-T-RUN-03 · in-progress → review
+- Did: `drt/src/probe.ts` (`openDifferentialProbe`: `run(fn, args, skipLean?)`, `runCase`, lazy `OracleSource`, faults per run; never rejects); `run.ts`: `runSingle` deleted, confirmation/shrink/retry through probes, runner faults read when a module's runner closes (call ledger places each on the case of its window), `FAULT_SEVERITY`/`describeFault`, `fault` divergence kind (compare.ts), gate fails on any divergence record, `OracleProcess` `error` handler; `smt`: `TsReplay` gains `timeout`, `ReplayRun.faults`, `ReplayFinding`, `ReplayEvidence` gains `lean`/`findings`/`request`/`faults`, status `error` renamed `failed`, Decision 7 table in `reify.ts`; cli adapter (`replay-target.ts`: `leanReplayOf`, `replayRunOf`, `drtFunctionOf`, lazy oracle, `--lean-replay off`), `analyze.ts` (`--oracle`, `--lean-replay`, `smt-analyze/3`: `modules`, `lean`, `findings`, `replayStatus`, `faults`, summary counts, finding stdout lines, `oracleBuildMs` in timings), `corpusOracle`; specs 009 (1.8, §7.5, §8.3), 010 (1.6, §7), CCR-EL-198 in spec/README (1.204); `docs/cli.md`; fixtures `analyze-lean-replay/`, `analyze-faults/`; tests: `probe.test.ts` (16), `analyze-lean-replay.test.ts` (14), replay-rules (+35), replay-target (23), drt-gate (+5 fault tests), analyze.test (+13), bigint (`lean` only).
+- Acceptance:
+  - `rg -n runSingle packages` exit 1 (no match)
+  - `pnpm ts-lean drt --profile pr --jobs 4` exit 0; `cmp` of pr.json with the committed/baseline pr.json identical; nightly (`--jobs 4`, exit 0) nightly.json and divergences.json identical to committed. No DRT report regenerated.
+  - `pnpm vitest run` probe, replay-rules, replay-target, analyze-lean-replay, analyze-bigint, analyze, drt-gate, smt-differential, drt, packages/drt, packages/smt: exit 0 (final: 660 tests green after the reify.test rename and the two added survivor-killing assertions)
+  - `node scripts/drt-mutation.mjs --out <scratch> --jobs 2` exit 0 (100 %, 6 equivalent survivors, all listed)
+  - `pnpm ts-lean analyze --out a1.json` exit 0: `smt-analyze/3`, 47 modules, REFUTED/unconfirmed rows over fixtures/apps = 0 (so counts by `lean.k` are all 0); both jq checks `0`; two `--bench` runs `cmp` identical; bench entries all `lean: skipped project/bench oracle build: T-RUN-04`
+  - spec scripts (registries, links, ccr) exit 0
+  - `pnpm check` exit 0 "run-check: all steps passed" (8m18s, load < 50 at start; 0 KNOWN-FAILURE lines this run); `node scripts/check-plan.mjs` exit 0 (trackers stale by design on a branch); `node .tasks/tracker.mjs` exit 1 only for the stale tracker; check-front-hygiene exit 0; typecheck:packages exit 0
+- Tree: base 8c67f737 (claim commit)
+- Baseline-only: yes (no failing test)
+- Probes (mutations, each must fail a named test): m1 faults not read (drt-gate fault tests) KILLED; m2 probe drops faults (probe.test, replay-target) KILLED; m3 reify stops appending faults after the first attempt (replay-rules) KILLED; m4 rowJson omits faults KILLED; m5 stdout omits `fault:` KILLED; m6 demoted to a warning KILLED; m7 a fault makes a neighbour harness/died KILLED; replayStatus outside->failed in the row KILLED; plus m8 skip order, m9 harness->agree, m10/m11 Decision 7 finding rows, m12 `off` override, m14 gate ignores fault record, m15 timeout->failed, m16 fault never reproduces, m17 fault window off by one, m18 oracle `error` handler removed, m19 bench skip, m20 divergence count: all KILLED (m8 and m12 first survived; two assertions added, then killed). m21 (module sort in `modules` replaced by a no-op) SURVIVES: the extractor already yields modules in path order, so no input distinguishes it; the sort is defensive and `claimInvariants` re-checks order.
+- Regenerated artifacts: unchanged (TSIR goldens, Lean corpus, digest, DRT reports). `.reports/tsl/drt/mutation.json` on main is stale (a fresh run differs: corpus hash 694a550a... vs 7c12d5af..., equivalent 6 vs 8); not touched, T-RUN-07 regenerates it.
+- Flakes: none
+- Evidence: scratchpad run03 logs (not committed)
+- Deviations: (1) touches amended: `drt/src/compare.ts` (`fault` kind), `drt/src/node-runtime.d.ts` (child `error` event type), `cli/src/pipeline/drt-corpus.ts` (`paramNames`, `corpusOracle`), `cli/test/fixtures/analyze-faults/**`, `smt/test/support/{scripted,in-process}-target.ts`, `smt/test/reify.test.ts` (the `error`->`failed` rename). (2) `vitest.config.ts` gets two SPAWNING_TESTS lines (rule (d): probe.test.ts, analyze-lean-replay.test.ts) but is NOT in `touches`: T-FLOW-19 (claimed) lists it, V8 would error. T-FLOW-19's edit is a comment, no textual conflict; the reviewer/orchestrator must order the two or add an edge. (3) `TsReplay` gained a `timeout` variant (D-06 port had four) so `replayStatus` can say `timeout`. (4) `describeFault` returns the text; the severity is the adjacent exported `FAULT_SEVERITY` const (a string cannot set severity). (5) `openReplayTarget` options: `functions(fnId, request)` with a `skipLean` result, optional `codec`, optional `oracle`/`functions` (smt-differential.test keeps `openReplayTarget({timeoutMs})` unchanged); `ProbeEnv.oracle` also accepts a thunk, resolved at most once and only when an attempt can reach the Lean side (stricter than "first replay"); `DifferentialProbe` also has `runCase`, and `run` a `skipLean` argument. (6) Faults are read when a module's runner closes (not per batch; same data, ledger-attributed), after a 10 ms settle for per-module runners. (7) A TS runner failure maps to a Lean `harness` (D-06 table row "any/harness"), a replay that never reached the target to `skipped: "the replay did not run"`. (8) Bench replays use the same target; their Lean side is `skipped` by the `functions` hook. (9) `--oracle` also works with `--project` (brings the oracle table via `corpusFunctions`). (10) Fixtures' `leakyRejection`/`leakyTimer` are refused by the front end (promise/timer), so the analyzer-level leak uses an import-time rejection (`leaky.ts`); the two are DRT-only.
+- Open: gaps to file on main: (a) vitest.config.ts V8 vs T-FLOW-19 (above); (b) stale `.reports/tsl/drt/mutation.json` (T-RUN-07's regeneration should land); (c) D-06's `functions: (fnId)` signature differs (deviation 5), nothing to file; (d) `fixtures/README.md` has no provenance rows for the new test fixtures (the neighbouring analyze-bigint fixture has none either).
+- Next: T-RUN-04 replaces `PROJECT_BENCH_ORACLE` (`analyze.ts`, the `oracle` thunk and the bench `skipLean` hook); T-CLAIM-03 reads `lean`, `findings`, `replayStatus`, `faults` from the row.

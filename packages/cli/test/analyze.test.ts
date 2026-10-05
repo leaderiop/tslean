@@ -11,6 +11,7 @@ import {
   counterexampleLine,
   formatTsl,
   NO_QUERY_REASON,
+  parseAnalyzeArgs,
   redactBenchLabel,
   replayedVerdict,
   runAnalyze,
@@ -22,8 +23,10 @@ import {
 } from "../src/commands/analyze.ts"
 import { decodeNumber, fromJson, typeTable, valueCodec, type TsirFunction, type TsirModule, type TslValue } from "@ts-lean/tsir"
 import type { ReplayEvidence } from "@ts-lean/smt/reify.ts"
-import type { ReplayRequest, ReplayRun } from "@ts-lean/smt"
+import type { ReplayRequest, ReplayRun, TsReplay } from "@ts-lean/smt"
 import { openReplayTarget } from "../src/replay-target.ts"
+import { claimInvariants } from "../src/claims.ts"
+import type { AnalyzeReportView, ReplayOutcome } from "../src/claims.ts"
 
 const codec = valueCodec(typeTable([]))
 /** The untyped reading of a tsl-value/0 report value: numbers as numbers, strings as strings. */
@@ -95,7 +98,7 @@ describe("ts-lean analyze CLI", () => {
     const r = runCli(["analyze", "--project", join(dir, "tsconfig.json"), "--out", out])
     expect(r.code).toBe(0)
     const report = JSON.parse(readFileSync(out, "utf8")) as Record<string, unknown>
-    expect(report["reportVersion"]).toBe("smt-analyze/2")
+    expect(report["reportVersion"]).toBe("smt-analyze/3")
     expect(report["depth"]).toBe(3)
     // T-PS-20: no time in the report; the timings file beside it has them.
     expect(report["summary"]).not.toHaveProperty("totalMs")
@@ -178,7 +181,7 @@ describe("ts-lean analyze CLI", () => {
     const out = join(dir, "nested", "smt", "analyze.json")
     const r = runCli(["analyze", "--project", join(dir, "tsconfig.json"), "--out", out])
     expect(r.code).toBe(0)
-    expect(readFileSync(out, "utf8")).toContain('"reportVersion": "smt-analyze/2"')
+    expect(readFileSync(out, "utf8")).toContain('"reportVersion": "smt-analyze/3"')
     expect(readFileSync(timingsPath(out), "utf8")).toContain('"reportVersion": "smt-analyze-timings/1"')
   })
 
@@ -521,6 +524,10 @@ describe("counterexample inputs in the report (T-PS-20)", () => {
     replay: { status: "ok", detail: -0 },
     verdict: "REFUTED",
     reason: "an ensures clause is violated by the real result",
+    lean: { k: "skipped", reason: "scripted" },
+    findings: [],
+    request: null,
+    faults: [],
     ...over,
   })
 
@@ -594,12 +601,12 @@ describe("counterexample inputs in the report (T-PS-20)", () => {
 
   it("records no input when replay did not decode one, and no result when nothing ran", () => {
     const v = replayedVerdict(
-      evidence({ verdict: "unconfirmed", reason: "encoder bug: model sort not decodable", args: [], replay: { status: "error", detail: "x" } }),
+      evidence({ verdict: "unconfirmed", reason: "encoder bug: model sort not decodable", args: [], replay: { status: "failed", detail: "x" } }),
       fn,
       mod,
     )
     expect(counterexampleJson(v.counterexample!)).toEqual({})
-    const timedOut = replayedVerdict(evidence({ verdict: "unconfirmed", reason: "replay failed: timed out after 5000 ms", replay: { status: "error", detail: "timed out after 5000 ms" } }), fn, mod)
+    const timedOut = replayedVerdict(evidence({ verdict: "unconfirmed", reason: "replay failed: timed out after 5000 ms", replay: { status: "timeout", detail: "timed out after 5000 ms" } }), fn, mod)
     expect(counterexampleJson(timedOut.counterexample!)).not.toHaveProperty("result")
     expect(counterexampleJson(timedOut.counterexample!)).toHaveProperty("input")
     // A run outside the model (a call-stack overflow) records no result either.
@@ -628,7 +635,7 @@ describe("counterexample inputs in the report (T-PS-20)", () => {
       }
     }
     const fixture = join(import.meta.dirname, "fixtures/analyze-bigint/tsconfig.json")
-    const { report } = await runAnalyze({ bench: true, depth: 3, timeoutMs: 2000, help: false, project: fixture }, counting)
+    const { report } = await runAnalyze({ bench: true, depth: 3, timeoutMs: 2000, leanReplay: "auto", help: false, project: fixture }, counting)
     expect(opened).toBe(1)
     expect(closed).toBe(1)
     // The project's own module (f, with the bigint parameter) and the four bench modules went through the same target.
@@ -641,5 +648,123 @@ describe("counterexample inputs in the report (T-PS-20)", () => {
   it("puts the timings file beside the report", () => {
     expect(timingsPath("out/analyze.json")).toBe("out/analyze.timings.json")
     expect(timingsPath("report")).toBe("report.timings.json")
+  })
+})
+
+
+/* ---------------- T-RUN-03: the smt-analyze/3 report ---------------- */
+
+const LEAN_FIXTURE = join(import.meta.dirname, "fixtures/analyze-lean-replay")
+const BASE_ARGS = { bench: false, depth: 3, timeoutMs: 2000, leanReplay: "auto", help: false } as const
+
+describe("analyze flags (T-RUN-03)", () => {
+  it("parses --oracle and --lean-replay; a bad value is a usage error, never a silent default", () => {
+    expect(parseAnalyzeArgs([])).toMatchObject({ leanReplay: "auto" })
+    expect(parseAnalyzeArgs([]).oracle).toBeUndefined()
+    expect(parseAnalyzeArgs(["--oracle", "/x/tsl-oracle", "--lean-replay", "off"])).toMatchObject({ oracle: "/x/tsl-oracle", leanReplay: "off" })
+    expect(parseAnalyzeArgs(["--lean-replay", "auto"]).usageError).toBeUndefined()
+    expect(parseAnalyzeArgs(["--lean-replay", "sometimes"]).usageError).toBe("--lean-replay needs auto or off")
+    expect(parseAnalyzeArgs(["--lean-replay"]).usageError).toBe("--lean-replay needs auto or off")
+    expect(parseAnalyzeArgs(["--oracle"]).usageError).toBe("--oracle needs an executable path")
+  })
+})
+
+describe("replayStatus: the TS side of every replay, machine-readable (T-RUN-03, spec 010 §7)", () => {
+  const scripted = (ts: TsReplay) => () => ({
+    async replay(): Promise<ReplayRun> {
+      return { ts, lean: { k: "skipped", reason: "scripted" }, request: null, faults: [] }
+    },
+    close(): void {},
+  })
+  // One row of each status through the scripted target, with the `reason` prose unchanged (it is not the contract).
+  const CASES: ReadonlyArray<readonly [string, TsReplay, "REFUTED" | "unconfirmed", string | RegExp]> = [
+    ["ok", { k: "returned", value: 0 }, "REFUTED", "an ensures clause is violated by the real result"],
+    ["thrown", { k: "threw", message: "boom" }, "REFUTED", "replay-confirmed on real TypeScript"],
+    ["outside", { k: "outside", reason: "call-stack RangeError: bounded recursion is a realm assumption" }, "unconfirmed", "outside the model: call-stack RangeError: bounded recursion is a realm assumption"],
+    ["failed", { k: "failed", reason: "the worker died" }, "unconfirmed", "replay failed: the worker died"],
+    ["timeout", { k: "timeout", reason: "timed out after 5000 ms" }, "unconfirmed", "replay failed: timed out after 5000 ms"],
+  ]
+  for (const [status, ts, verdict, reason] of CASES) {
+    it(`${status}: the row is ${verdict}, its replayStatus is ${status}, its reason keeps its wording`, { timeout: 60000 }, async () => {
+      const { report } = await runAnalyze({ ...BASE_ARGS, project: join(LEAN_FIXTURE, "tsconfig.json") }, scripted(ts))
+      const row = (report["functions"] as Array<Record<string, unknown>>).find((r) => r["fn"] === "wrong" && r["query"] === "spec")!
+      expect(row["verdict"]).toBe(verdict)
+      expect(row["replayStatus"]).toBe(status)
+      expect(row["reason"]).toBe(reason)
+      expect(row["lean"]).toEqual({ k: "skipped", reason: "scripted" })
+      // A REFUTED row has an ok/thrown replay; the other statuses are unconfirmed.
+      expect(["ok", "thrown"].includes(status)).toBe(verdict === "REFUTED")
+      // The summary counts the rows by status.
+      const summary = report["summary"] as Record<string, number>
+      expect([summary["replayOutside"], summary["replayFailed"], summary["replayTimeout"]]).toEqual([status === "outside" ? 2 : 0, status === "failed" ? 2 : 0, status === "timeout" ? 2 : 0])
+    })
+  }
+
+  it("`replayStatus` is independent of `lean`: a Lean side that is `outside` does not make the TS replay outside", () => {
+    const v = replayedVerdict(
+      {
+        model: "(model)", depth: 1, args: [1, 2, 3, ""], replay: { status: "ok", detail: 4 }, verdict: "REFUTED", reason: "an ensures clause is violated by the real result",
+        lean: { k: "outside", reason: "none:external" }, findings: [], request: null, faults: [],
+      },
+      { id: "v:m.ts#f", name: "f", params: [{ id: "l:a", name: "a", type: { k: "num" } }, { id: "l:b", name: "b", type: { k: "num" } }, { id: "l:c", name: "c", type: { k: "num" } }, { id: "l:s", name: "s", type: { k: "str" } }], result: { k: "num" } } as unknown as TsirFunction,
+      { path: "m.ts", types: [], functions: [] } as unknown as TsirModule,
+    )
+    expect(v.replay).toMatchObject({ status: "ok", lean: { k: "outside", reason: "none:external" }, findings: [], faults: [] })
+  })
+})
+
+describe("the report parses as T-CLAIM-01's AnalyzeReportView (T-RUN-03)", () => {
+  // The exact `lean` union of T-CLAIM-01's ReplayOutcome, by construction: a value that does not satisfy it does not compile.
+  const exactLean = (lean: unknown): NonNullable<ReplayOutcome["lean"]> => {
+    const l = lean as Record<string, unknown>
+    const keys = Object.keys(l).sort().join(",")
+    switch (l["k"]) {
+      case "agree": expect(keys).toBe("k"); return { k: "agree" }
+      case "diverge": expect(keys).toBe("k,kind,lean,ts"); return { k: "diverge", kind: String(l["kind"]), ts: String(l["ts"]), lean: String(l["lean"]) }
+      case "outside": expect(keys).toBe("k,reason"); return { k: "outside", reason: String(l["reason"]) }
+      case "harness": expect(keys).toBe("detail,k"); return { k: "harness", detail: String(l["detail"]) }
+      case "skipped": expect(keys).toBe("k,reason"); return { k: "skipped", reason: String(l["reason"]) }
+      default: throw new Error(`not a lean replay: ${JSON.stringify(lean)}`)
+    }
+  }
+  const check = (view: AnalyzeReportView): number => {
+    expect(view.reportVersion).toBe("smt-analyze/3")
+    expect(claimInvariants(view)).toEqual([])
+    const replayed = view.functions.filter((r) => r.verdict === "REFUTED" || r.verdict === "unconfirmed") as Array<{ lean?: unknown; findings?: unknown; replayStatus?: unknown }>
+    for (const row of replayed) {
+      expect(row.lean, JSON.stringify(row)).not.toBeUndefined()
+      exactLean(row.lean)
+      expect(Array.isArray(row.findings)).toBe(true)
+      expect(["ok", "thrown", "outside", "failed", "timeout"]).toContain(row.replayStatus)
+    }
+    return replayed.length
+  }
+
+  it("a project report with a fake oracle (agree, diverge) and a bench report", { timeout: 120000 }, () => {
+    const dir = makeTempDir()
+    const out = join(dir, "a.json")
+    const r = runCli(["analyze", "--project", join(LEAN_FIXTURE, "tsconfig.json"), "--oracle", join(LEAN_FIXTURE, "fake-oracle.mjs"), "--bench", "--out", out])
+    expect(r.code).toBe(0)
+    const report = JSON.parse(readFileSync(out, "utf8")) as AnalyzeReportView & { bench: { entries: Array<Record<string, unknown>> } }
+    expect(check(report)).toBeGreaterThan(0)
+    const leans = (report.functions as ReadonlyArray<{ lean?: { k: string } }>).flatMap((x) => (x.lean === undefined ? [] : [x.lean.k]))
+    expect(new Set(leans)).toEqual(new Set(["agree", "diverge"]))
+    // The bench's scratch modules have no oracle until T-RUN-04: skipped with that reason, and the entries carry the same keys.
+    expect(report.bench.entries).toHaveLength(4)
+    for (const entry of report.bench.entries) {
+      expect(entry["lean"], JSON.stringify(entry)).toEqual({ k: "skipped", reason: "project/bench oracle build: T-RUN-04" })
+      expect(entry["replayStatus"]).toBe("ok")
+      expect(entry["findings"]).toEqual([])
+    }
+  })
+
+  it("the corpus report (analyze with no flags) parses too", { timeout: 120000 }, () => {
+    const out = join(makeTempDir(), "corpus.json")
+    const r = runCli(["analyze", "--out", out])
+    expect(r.code).toBe(0)
+    const report = JSON.parse(readFileSync(out, "utf8")) as AnalyzeReportView
+    check(report)
+    expect(report.modules.length).toBeGreaterThan(10)
+    expect(report.modules.every((m) => m.path.startsWith("apps/"))).toBe(true)
   })
 })

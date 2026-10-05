@@ -1,0 +1,298 @@
+import { execFileSync } from "node:child_process"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
+import { moduleHash } from "@ts-lean/tsir"
+import { runAnalyze, skipClass, type AnalyzeArgs } from "../src/commands/analyze.ts"
+import { corpusOracle } from "../src/pipeline/drt-corpus.ts"
+import { buildOracle, isOracleCommand } from "../src/pipeline/drt-corpus.ts"
+import { processToolchain, resolveLake } from "../src/lean/index.ts"
+import { openReplayTarget } from "../src/replay-target.ts"
+import { readTsirGoldens } from "../src/corpus.ts"
+import { CORPUS } from "../src/pipeline/layout.ts"
+
+/* T-RUN-03 (D-06 Decisions 6 and 7): `ts-lean analyze` asks the Lean oracle on every replay attempt. A fake JSON-lines
+ * oracle (scripted wrong answer for one function) shows the translation-divergence finding with the verdict untouched;
+ * the real `tsl-oracle`, built once through the toolchain port, shows `agree`; `--lean-replay off` and an unavailable
+ * toolchain are skip reasons, never a change of verdict or exit code. */
+
+const REPO = resolve(import.meta.dirname, "../../..")
+const CLI = join(import.meta.dirname, "../src/main.ts")
+const NODE = process.execPath
+const LEAN_REPLAY = join(import.meta.dirname, "fixtures/analyze-lean-replay")
+const FAULTS = join(import.meta.dirname, "fixtures/analyze-faults")
+const FAKE = join(LEAN_REPLAY, "fake-oracle.mjs")
+
+interface Row {
+  module: string
+  fn: string
+  verdict: string
+  query?: string
+  reason?: string
+  input?: Record<string, unknown>
+  result?: Record<string, unknown>
+  lean?: { k: string; reason?: string; detail?: string; kind?: string; ts?: string; lean?: string }
+  findings?: Array<Record<string, unknown>>
+  replayStatus?: string
+  faults?: Array<{ message: string; afterCall: number }>
+}
+interface Report {
+  reportVersion: string
+  modules: Array<{ path: string; tsirHash: string }>
+  summary: Record<string, unknown>
+  functions: Row[]
+}
+
+const tempDirs: string[] = []
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+const tmp = (): string => {
+  const dir = mkdtempSync(join(tmpdir(), "tslean-lean-replay-"))
+  tempDirs.push(dir)
+  return dir
+}
+
+const ENV = (globalThis as unknown as { readonly process: { env: Record<string, string | undefined> } }).process.env
+
+function runCli(args: string[], env: Record<string, string> = {}): { code: number; stdout: string; stderr: string } {
+  try {
+    const stdout = execFileSync(NODE, ["--experimental-strip-types", CLI, ...args], { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], env: { ...ENV, ...env } })
+    return { code: 0, stdout, stderr: "" }
+  } catch (error) {
+    const e = error as { status?: number; stdout?: string; stderr?: string }
+    return { code: e.status ?? 1, stdout: e.stdout ?? "", stderr: e.stderr ?? "" }
+  }
+}
+
+function analyze(args: string[], env: Record<string, string> = {}): { code: number; stdout: string; stderr: string; report: Report; timings: Record<string, unknown> } {
+  const out = join(tmp(), "a.json")
+  const r = runCli(["analyze", ...args, "--out", out], env)
+  const read = (path: string): unknown => (r.code === 0 ? JSON.parse(readFileSync(path, "utf8")) : null)
+  return { ...r, report: read(out) as Report, timings: read(out.replace(/\.json$/, ".timings.json")) as Record<string, unknown> }
+}
+const rowOf = (report: Report, fn: string, query = "spec"): Row => {
+  const row = report.functions.find((r) => r.fn === fn && r.query === query)
+  if (row === undefined) throw new Error(`no row ${fn} [${query}] in ${JSON.stringify(report.functions.map((r) => [r.fn, r.query]))}`)
+  return row
+}
+
+describe("analyze --oracle <fake>: a translation divergence is a finding, never a verdict (D-06 Decision 7)", { timeout: 120000 }, () => {
+  it("the scripted wrong answer for `wrong` is a translation-divergence finding; the verdict is the TS side's", () => {
+    const r = analyze(["--project", join(LEAN_REPLAY, "tsconfig.json"), "--oracle", FAKE])
+    expect(r.code).toBe(0)
+    expect(r.report.reportVersion).toBe("smt-analyze/3")
+    const spec = rowOf(r.report, "wrong")
+    expect(spec).toMatchObject({ verdict: "REFUTED", input: { x: { int: "3" } }, replayStatus: "ok" })
+    // The real TypeScript returned 0 at x = 3; the fake Lean model said 5.
+    expect(spec.lean).toEqual({ k: "diverge", kind: "ok/ok", ts: 'ok {"int":"0"}', lean: '{"ok":{"int":"5"}}' })
+    expect(spec.findings).toHaveLength(1)
+    expect(spec.findings![0]).toEqual({
+      k: "translation-divergence",
+      args: [{ int: "3" }],
+      request: '{"fn":"v:src/m.ts#wrong","args":[{"int":"3"}]}',
+      kind: "ok/ok",
+      ts: 'ok {"int":"0"}',
+      lean: '{"ok":{"int":"5"}}',
+      replay: "pnpm ts-lean drt --only v:src/m.ts#wrong",
+    })
+    // The same run with the Lean side off gives the same verdicts, inputs and results: the Lean side adds, never decides.
+    const off = analyze(["--project", join(LEAN_REPLAY, "tsconfig.json"), "--lean-replay", "off"])
+    const strip = (rows: Row[]) => rows.map(({ lean: _l, findings: _f, ...rest }) => rest)
+    expect(strip(r.report.functions)).toEqual(strip(off.report.functions))
+    expect(off.code).toBe(r.code)
+    // The correct function is BOUNDED: no replay, no Lean side.
+    expect(r.report.functions.find((x) => x.fn === "right")).toMatchObject({ verdict: "BOUNDED" })
+    expect(r.report.functions.find((x) => x.fn === "right")).not.toHaveProperty("lean")
+  })
+
+  it("the no-fail counterexample (NaN) agrees on both sides; the summary counts the findings, the stdout prints one line per finding", () => {
+    const r = analyze(["--project", join(LEAN_REPLAY, "tsconfig.json"), "--oracle", FAKE])
+    const noFail = rowOf(r.report, "wrong", "no-fail")
+    expect(noFail.verdict).toBe("REFUTED")
+    expect(noFail.lean).toEqual({ k: "agree" })
+    expect(noFail.findings).toEqual([])
+    expect(r.report.summary).toMatchObject({ translationDivergences: 1, leanSkipped: {}, replayOutside: 0, replayFailed: 0, replayTimeout: 0, replayFaults: 0 })
+    const lines = r.stdout.split("\n").filter((l) => l.includes("translation divergence"))
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain("[ok/ok]")
+    expect(lines[0]).toContain("pnpm ts-lean drt --only v:src/m.ts#wrong")
+    expect(lines[0]).toContain('request {"fn":"v:src/m.ts#wrong","args":[{"int":"3"}]}')
+    // The REFUTED line itself is unchanged: the finding is a line under it.
+    const at = r.stdout.split("\n").findIndex((l) => l.includes("wrong  REFUTED [spec]"))
+    expect(r.stdout.split("\n")[at + 1]).toContain("translation divergence")
+  })
+
+  it("lists every analyzed module with the hash of its TSIR, sorted", () => {
+    const r = analyze(["--project", join(FAULTS, "tsconfig.json"), "--oracle", join(FAULTS, "fake-oracle.mjs")])
+    expect(r.report.modules.map((m) => m.path)).toEqual(["src/leaky.ts", "src/m.ts"])
+    for (const m of r.report.modules) expect(m.tsirHash).toMatch(/^[0-9a-f]{64}$/)
+    expect(r.report.modules[0]!.tsirHash).not.toBe(r.report.modules[1]!.tsirHash)
+  })
+})
+
+describe("--lean-replay off, an unavailable toolchain, and a project: every skip has its reason and changes nothing else", { timeout: 120000 }, () => {
+  it("--lean-replay off: every replayed row is lean skipped `disabled`, the TS replay still runs, the oracle is not even read", () => {
+    const r = analyze(["--project", join(LEAN_REPLAY, "tsconfig.json"), "--oracle", "/does/not/exist", "--lean-replay", "off"])
+    expect(r.code).toBe(0)
+    const replayed = r.report.functions.filter((row) => row.verdict === "REFUTED" || row.verdict === "unconfirmed")
+    expect(replayed.length).toBeGreaterThan(0)
+    for (const row of replayed) {
+      expect(row.lean).toEqual({ k: "skipped", reason: "disabled" })
+      expect(row.findings).toEqual([])
+      expect(row.replayStatus).toBe("ok")
+    }
+    expect(r.report.summary).toMatchObject({ leanSkipped: { disabled: replayed.length }, translationDivergences: 0 })
+  })
+
+  it("a --project run with no --oracle: the Lean side is skipped until T-RUN-04, whatever TSL_LAKE says, and the exit code is unchanged", () => {
+    const withLake = analyze(["--project", join(LEAN_REPLAY, "tsconfig.json")], { TSL_LAKE: "/nonexistent" })
+    const without = analyze(["--project", join(LEAN_REPLAY, "tsconfig.json"), "--lean-replay", "off"])
+    expect(withLake.code).toBe(0)
+    expect(withLake.code).toBe(without.code)
+    for (const row of withLake.report.functions.filter((x) => x.verdict === "REFUTED")) {
+      expect(row.lean).toEqual({ k: "skipped", reason: "project/bench oracle build: T-RUN-04" })
+    }
+    expect(withLake.report.summary).toMatchObject({ leanSkipped: { "project/bench oracle build": 2 } })
+    expect(withLake.timings).not.toHaveProperty("oracleBuildMs")
+  })
+
+  it("a corpus oracle that cannot be built (TSL_LAKE=/nonexistent) is `oracle unavailable: ...` on every row, the verdicts unchanged", async () => {
+    const saved = ENV["TSL_LAKE"]
+    ENV["TSL_LAKE"] = "/nonexistent"
+    try {
+      const unavailable = corpusOracle(REPO)
+      expect(unavailable).toMatchObject({ unavailable: expect.stringMatching(/^oracle unavailable: .*TSL_LAKE=\/nonexistent/) })
+      const args: AnalyzeArgs = { bench: false, depth: 3, timeoutMs: 2000, leanReplay: "auto", help: false, project: join(LEAN_REPLAY, "tsconfig.json") }
+      const viaToolchain = await runAnalyze(args, (env) => openReplayTarget({ ...env, oracle: () => corpusOracle(REPO) }))
+      const baseline = await runAnalyze({ ...args, leanReplay: "off" })
+      const rows = (viaToolchain.report["functions"] as Row[]).filter((r) => r.verdict === "REFUTED")
+      expect(rows.length).toBeGreaterThan(0)
+      for (const row of rows) expect(row.lean).toMatchObject({ k: "skipped", reason: expect.stringMatching(/^oracle unavailable: /) })
+      expect((viaToolchain.report["summary"] as Record<string, unknown>)["leanSkipped"]).toEqual({ "oracle unavailable": rows.length })
+      // The verdicts, inputs and results are those of the run with the Lean side off.
+      const strip = (rep: Record<string, unknown>) => (rep["functions"] as Row[]).map(({ lean: _l, findings: _f, ...rest }) => rest)
+      expect(strip(viaToolchain.report)).toEqual(strip(baseline.report))
+    } finally {
+      if (saved === undefined) delete ENV["TSL_LAKE"]
+      else ENV["TSL_LAKE"] = saved
+    }
+  })
+
+  it("corpus mode builds nothing when no counterexample reaches replay, and resolves the oracle lazily through the environment it gives the target", async () => {
+    let oracleCalls = 0
+    const args: AnalyzeArgs = { bench: false, depth: 3, timeoutMs: 2000, leanReplay: "auto", help: false }
+    const seen: Array<{ functionsOf: (id: string) => unknown }> = []
+    const run = await runAnalyze(args, (env) => {
+      const target = openReplayTarget({ ...env, oracle: () => { oracleCalls += 1; return env.oracle!() } })
+      seen.push({ functionsOf: (id) => env.functions!(id, { module: { path: "apps/x.ts" } as never, fn: { id } as never, modulePath: "/x", args: [] }) })
+      return target
+    })
+    // The corpus has no REFUTED row: no replay, so nothing is built.
+    expect(oracleCalls).toBe(0)
+    expect(run.timings).not.toHaveProperty("oracleBuildMs")
+    expect(run.report["reportVersion"]).toBe("smt-analyze/3")
+    expect((run.report["functions"] as Row[]).filter((r) => r.verdict === "REFUTED" || r.verdict === "unconfirmed")).toEqual([])
+    // `modules`: every analyzed corpus module, with the hash of the committed golden TSIR it was analyzed from.
+    const goldens = readTsirGoldens(join(REPO, CORPUS.goldens)).modules.filter((m) => m.path.startsWith(CORPUS.scopePrefix))
+    const modules = run.report["modules"] as Array<{ path: string; tsirHash: string }>
+    expect(modules.map((m) => m.path)).toEqual(goldens.map((m) => m.path as string).sort())
+    for (const m of modules) expect(m.tsirHash).toBe(moduleHash(goldens.find((g) => g.path === m.path)!))
+  }, 120000)
+})
+
+describe("the real tsl-oracle (built once through the toolchain port): a corpus function with a false ensures replays to `lean: agree`", { timeout: 900000 }, () => {
+  let oracle = ""
+  let project = ""
+  beforeAll(() => {
+    const built = buildOracle(processToolchain(resolveLake()), REPO)
+    if (!isOracleCommand(built)) throw new Error(built.detail)
+    oracle = built.command
+    // The corpus module path and declaration are the oracle's key (`v:apps/decisions-fail-closed.ts#resolverAnonymous`);
+    // the body is the corpus's own, with an ensures that is false (the function returns "none").
+    project = mkdtempSync(join(tmpdir(), "tslean-lean-replay-corpus-"))
+    mkdirSync(join(project, "apps"))
+    writeFileSync(join(project, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./apps/**/*.ts"] }))
+    writeFileSync(join(project, "apps/decisions-fail-closed.ts"), '//@ ensures __result === "other"\nexport const resolverAnonymous = (subject: string): string => "none"\n')
+  }, 900000)
+  afterAll(() => rmSync(project, { recursive: true, force: true }))
+
+  it("the Lean side answers the same value the TypeScript returned: agree, no finding, REFUTED by the TS side", () => {
+    const r = analyze(["--project", join(project, "tsconfig.json"), "--oracle", oracle])
+    expect(r.code).toBe(0)
+    const row = rowOf(r.report, "resolverAnonymous")
+    expect(row).toMatchObject({ verdict: "REFUTED", replayStatus: "ok", result: { actual: "none", expected: "other" } })
+    expect(row.lean).toEqual({ k: "agree" })
+    expect(row.findings).toEqual([])
+    expect(r.report.summary).toMatchObject({ translationDivergences: 0, leanSkipped: {} })
+  })
+})
+
+describe("runner faults in a replay (D-06 A1): recorded and printed, never a change of verdict or exit code", { timeout: 120000 }, () => {
+  const project = ["--project", join(FAULTS, "tsconfig.json"), "--oracle", join(FAULTS, "fake-oracle.mjs")]
+
+  it("a false-ensures function whose module leaks a rejection is REFUTED with faults, a fault finding and a `fault:` line; the leak-free twin has none", () => {
+    const r = analyze(project)
+    expect(r.code).toBe(0)
+    const leaky = rowOf(r.report, "badLeaky")
+    const control = rowOf(r.report, "bad")
+    expect(leaky.faults).toEqual([{ message: "rej", afterCall: -1 }])
+    expect(leaky.findings).toEqual([{ k: "fault", args: [{ int: "3" }], message: "rej", afterCall: -1 }])
+    expect(leaky.lean).toEqual({ k: "agree" })
+    // Verdict, input, result and reason are those of the leak-free function.
+    const core = ({ module: _m, fn: _f, faults: _x, findings: _y, ...rest }: Row) => rest
+    expect(core(leaky)).toEqual(core(control))
+    expect(leaky.verdict).toBe("REFUTED")
+    // The leak-free row has no `faults` key at all, and its findings are empty (today's row, plus lean/findings/replayStatus).
+    expect(control).not.toHaveProperty("faults")
+    expect(control.findings).toEqual([])
+    expect(Object.keys(control)).toEqual(["module", "fn", "verdict", "depth", "query", "reason", "input", "result", "lean", "findings", "replayStatus"])
+    expect(Object.keys(leaky)).toEqual([...Object.keys(control), "faults"])
+    expect(r.report.summary["replayFaults"]).toBe(2) // badLeaky's spec and no-fail rows
+    const lines = r.stdout.split("\n")
+    const at = lines.findIndex((l) => l.includes("badLeaky  REFUTED [spec]"))
+    expect(lines[at]).toBe("  src/leaky.ts badLeaky  REFUTED [spec]  input {x: 3}  returned 0, expected 4")
+    expect(lines[at + 1]).toBe("  fault: rej")
+    expect(lines.filter((l) => l.includes("fault:"))).toEqual(["  fault: rej", "  fault: rej"])
+  })
+
+  it("--lean-replay off still records the faults (the TS side alone)", () => {
+    const r = analyze([...project, "--lean-replay", "off"])
+    expect(r.code).toBe(0)
+    const leaky = rowOf(r.report, "badLeaky")
+    expect(leaky.lean).toEqual({ k: "skipped", reason: "disabled" })
+    expect(leaky.faults).toEqual([{ message: "rej", afterCall: -1 }])
+    expect(r.stdout).toContain("  fault: rej")
+    expect(r.report.summary["replayFaults"]).toBe(2)
+  })
+
+  it("the report is byte-identical across runs, faults included", () => {
+    const a = analyze(project)
+    const b = analyze(project)
+    expect(JSON.stringify(a.report)).toBe(JSON.stringify(b.report))
+  })
+})
+
+describe("flags", () => {
+  it("a bad --lean-replay value is a usage error (exit 2) and writes nothing", () => {
+    const r = analyze(["--lean-replay", "maybe"])
+    expect(r.code).toBe(2)
+    expect(r.stderr).toContain("--lean-replay needs auto or off")
+  })
+  it("the help documents --oracle and --lean-replay", () => {
+    const r = runCli(["analyze", "--help"])
+    expect(r.stdout).toContain("--oracle <exe>")
+    expect(r.stdout).toContain("--lean-replay <m>")
+    expect(r.stdout).toContain("smt-analyze/3")
+  })
+  it("skip reasons fall into named classes", () => {
+    expect(skipClass("disabled")).toBe("disabled")
+    expect(skipClass("oracle unavailable: x")).toBe("oracle unavailable")
+    expect(skipClass("no oracle entry: TSL-E500")).toBe("no oracle entry")
+    expect(skipClass("argument u ($): bigint")).toBe("argument has no tsl-value form")
+    expect(skipClass("project/bench oracle build: T-RUN-04")).toBe("project/bench oracle build")
+    expect(skipClass("the replay did not run")).toBe("replay did not run")
+    expect(skipClass("something else")).toBe("other")
+  })
+})

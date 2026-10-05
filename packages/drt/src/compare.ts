@@ -334,6 +334,9 @@ export type DivergenceKind =
   | "unencodable/ok"
   | "unencodable/throw"
   | "shape"
+  /** The module left a runner fault (an unhandled rejection or an uncaught timer exception, D-06 A1): an
+   * observation the Lean model has no counterpart for, found beside the case verdicts, never by `classify`. */
+  | "fault"
 
 export type Verdict =
   | { readonly bucket: "agree"; readonly outcome: "ok" | "throw" }

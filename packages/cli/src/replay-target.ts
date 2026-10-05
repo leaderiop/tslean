@@ -1,19 +1,22 @@
-// The production ReplayTarget (T-RUN-02, D-06 Decision 5): drt's one runner
-// (`openTsRunner`) mapped onto smt's replay port. smt owns the port and imports
-// no execution code; this is the one type-checked mapping between the two.
+// The production ReplayTarget (T-RUN-02, T-RUN-03, D-06 Decisions 5 and 6): drt's differential probe mapped onto
+// smt's replay port. smt owns the port and imports no execution code; this is the one type-checked mapping between
+// the two. Every attempt runs on BOTH sides: the real TypeScript on the one runner, and the Lean oracle on one
+// long-lived process of the run, with the verdicts of the DRT comparator (`classifyCase`) mapped onto `LeanReplay`.
 //
-// One runner per module path, opened on first use and reused by every attempt
-// (per-call isolation: the worker is recycled after each call, so module state
-// never carries over between attempts); `close()` closes them all. `analyze`
-// opens one target per run (the module loop and the bench) and closes it in
-// `finally`.
+// One probe per run (per-call isolation: the worker is recycled after each call, so module state never carries
+// over between attempts); `close()` closes the runners and the oracle process. `analyze` opens one target per run
+// (the module loop and the bench) and closes it in `finally`.
+//
+// The oracle is resolved LAZILY (`options.oracle`, called at most once, and only when an attempt reaches the Lean
+// side: no refusal, every argument encodable), so a run that never replays, or replays only inputs the oracle cannot
+// take, builds nothing.
 
 import { resolve } from "node:path"
-import { openTsRunner, type Erased, type TsOutcome, type TsRunner } from "@ts-lean/drt"
+import { describeLean, describeNode, openDifferentialProbe } from "@ts-lean/drt"
+import type { DifferentialProbe, DrtFunction, Erased, LeanSide, NodeCapture, OracleCommand, ProbeRun, TsOutcome, Verdict } from "@ts-lean/drt"
 import type { LeanReplay, ReplayRequest, ReplayRun, ReplayTarget, TsReplay } from "@ts-lean/smt"
-
-/** The Lean side until T-RUN-03 lands the oracle replay. */
-export const LEAN_NOT_YET: LeanReplay = { k: "skipped", reason: "lean replay lands in T-RUN-03" }
+import { programTypeTable, valueCodec } from "@ts-lean/tsir"
+import type { TsirFunction, ValueCodec } from "@ts-lean/tsir"
 
 const ERASED_WHAT: Readonly<Record<Erased["what"], (fact: Erased) => string>> = {
   instance: (fact) => `an instance of ${fact.detail ?? "a class"}`,
@@ -43,7 +46,7 @@ export function tsReplayOf(outcome: TsOutcome): TsReplay {
     case "stack":
       return { k: "outside", reason: "call-stack RangeError: bounded recursion is a realm assumption" }
     case "timeout":
-      return { k: "failed", reason: `timed out after ${outcome.ms} ms` }
+      return { k: "timeout", reason: `timed out after ${outcome.ms} ms` }
     case "runner":
       return { k: "failed", reason: outcome.message }
     default: {
@@ -53,28 +56,110 @@ export function tsReplayOf(outcome: TsOutcome): TsReplay {
   }
 }
 
-export function openReplayTarget(options: { readonly timeoutMs: number }): ReplayTarget & { close(): void } {
-  const runners = new Map<string, TsRunner>()
-  let closed = false
-  const runnerOf = (modulePath: string): TsRunner => {
-    let runner = runners.get(modulePath)
-    if (runner === undefined) {
-      runner = openTsRunner(modulePath, { timeoutMs: options.timeoutMs, isolation: "per-call" })
-      runners.set(modulePath, runner)
+/** What the Lean oracle said, as the replay rules read it (spec 010 §7, D-06 Decision 7): the comparator's verdict
+ * for the pair, in the port's words. A skipped side keeps its reason; an answered one is `agree`, a divergence
+ * (kind and both sides' text), `outside` (Lean fail / none / timeout / crash, or a Node call-stack overflow: ADR-EL-014)
+ * or `harness` (the comparator could not classify, never agreement). Total over `Verdict` and `LeanSide`. */
+export function leanReplayOf(lean: LeanSide, verdict: Verdict | null, node: NodeCapture): LeanReplay {
+  if (lean.k === "skipped") return { k: "skipped", reason: lean.reason }
+  if (verdict === null) return { k: "harness", detail: "the oracle answered but the pair was not classified" }
+  switch (verdict.bucket) {
+    case "agree":
+      return { k: "agree" }
+    case "divergence":
+      return { k: "diverge", kind: verdict.kind, ts: describeNode(node), lean: describeLean(lean.answer) }
+    case "outside":
+      return { k: "outside", reason: verdict.reason }
+    case "harness":
+      return { k: "harness", detail: verdict.detail }
+    default: {
+      const unreachable: never = verdict
+      return unreachable
     }
-    return runner
   }
+}
+
+/** One probe run as a replay run: the TS side, the Lean side, the oracle request line and the runner faults. */
+export function replayRunOf(run: ProbeRun): ReplayRun {
+  return { ts: tsReplayOf(run.ts), lean: leanReplayOf(run.lean, run.verdict, run.node), request: run.request, faults: run.faults.map((f) => ({ message: f.message, afterCall: f.afterCall })) }
+}
+
+/** The probe's view of a TSIR function, for a program that is not the corpus (a `--project`, the bench's scratch
+ * modules): no oracle table to refuse it, so `refused` is null and the Lean side is decided by the arguments and the
+ * oracle alone. `throws` is the declared thrown type, `"opaque"` for a function that throws something undeclared. */
+export function drtFunctionOf(request: Pick<ReplayRequest, "module" | "fn" | "modulePath">): DrtFunction {
+  const fn: TsirFunction = request.fn
+  const mutated = new Set<string>(fn.effects.mutatesParams)
+  return {
+    key: fn.id as string,
+    module: request.module.path as string,
+    name: fn.name,
+    kind: "function",
+    exported: fn.exported,
+    params: fn.params.map((p) => p.type),
+    paramNames: fn.params.map((p) => p.name),
+    result: fn.result,
+    throws: fn.throws ?? (fn.effects.throws ? "opaque" : null),
+    refused: null,
+    modulePath: resolve(request.modulePath),
+    mutatesParams: fn.params.flatMap((p, i) => (mutated.has(p.id as string) ? [i] : [])),
+    mutatesCaptures: fn.effects.mutatesCaptures,
+    async: fn.effects.async,
+  }
+}
+
+export interface ReplayTargetOptions {
+  /** Per-call budget on each side (ms). */
+  readonly timeoutMs: number
+  /** The one encoder of the run (the program's type table). Default: each request's own module's table, which is
+   * enough for a program of one module (a test). */
+  readonly codec?: ValueCodec
+  /** The probe's function for a declaration id: the oracle table's entry (with its refusal), or `refused`; `undefined`
+   * for a declaration the table does not know (then `drtFunctionOf(request)`); `skipLean` runs the TypeScript side
+   * and skips the Lean side with that reason, verbatim. Default: every function is derived. */
+  readonly functions?: (fnId: string, request: ReplayRequest) => DrtFunction | { readonly refused: string } | { readonly skipLean: string } | undefined
+  /** Lazy: called at most once, at the first attempt that can reach the Lean side. `{ unavailable }` is the reason
+   * every Lean side is then `skipped` (the oracle did not build, the toolchain is missing, a project has no oracle).
+   * Default: no oracle (every Lean side is skipped). */
+  readonly oracle?: () => OracleCommand | { readonly unavailable: string }
+  /** `off`: the Lean side is `skipped: "disabled"` on every attempt (`--lean-replay off`); the TS side still runs. */
+  readonly leanReplay?: "auto" | "off"
+}
+
+/** The reason of every Lean side when the target was given no oracle. */
+export const NO_ORACLE = "no oracle configured"
+
+export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & { close(): void } {
+  const off = options.leanReplay === "off"
+  const oracle = options.oracle ?? ((): { readonly unavailable: string } => ({ unavailable: NO_ORACLE }))
+  // One probe (one oracle process) per run when the codec is given; else one per module, each with its own table.
+  const probes = new Map<unknown, DifferentialProbe>()
+  const probeOf = (request: ReplayRequest): DifferentialProbe => {
+    const key = options.codec ?? request.module
+    let probe = probes.get(key)
+    if (probe === undefined) {
+      const codec = options.codec ?? valueCodec(programTypeTable([request.module]))
+      probe = openDifferentialProbe({ codec, timeoutMs: options.timeoutMs, oracle: off ? { unavailable: "disabled" } : oracle }, "per-call")
+      probes.set(key, probe)
+    }
+    return probe
+  }
+  let closed = false
   return {
     async replay(request: ReplayRequest): Promise<ReplayRun> {
       // A replay after close() starts no worker (the port never rejects).
-      if (closed) return { ts: { k: "failed", reason: "the replay target was closed" }, lean: LEAN_NOT_YET, request: null }
-      const [outcome] = await runnerOf(resolve(request.modulePath)).run([{ exportName: request.fn.name, kind: "function", async: false, args: [...request.args] }])
-      return { ts: tsReplayOf(outcome!), lean: LEAN_NOT_YET, request: null }
+      if (closed) return { ts: { k: "failed", reason: "the replay target was closed" }, lean: { k: "skipped", reason: "the replay target was closed" }, request: null, faults: [] }
+      const found = options.functions?.(request.fn.id as string, request) ?? drtFunctionOf(request)
+      const fn = "refused" in found ? { ...drtFunctionOf(request), refused: found.refused } : "skipLean" in found ? drtFunctionOf(request) : found
+      const skipLean = "skipLean" in found ? found.skipLean : undefined
+      const run = replayRunOf(await probeOf(request).run({ ...fn, modulePath: resolve(request.modulePath) }, request.args, skipLean))
+      // `--lean-replay off` is the reason whatever else would have skipped the Lean side.
+      return off ? { ...run, lean: { k: "skipped", reason: "disabled" } } : run
     },
     close(): void {
       closed = true
-      for (const runner of runners.values()) runner.close()
-      runners.clear()
+      for (const probe of probes.values()) probe.close()
+      probes.clear()
     },
   }
 }
