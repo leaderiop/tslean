@@ -89,7 +89,7 @@ describe("externals record every parameter shape (T-CHK-17, C09.15)", () => {
         // a `this` parameter is not a parameter of the signature
         tick: [num],
         // a destructured parameter is its one declared type, a synthesized record
-        destructured: [{ k: "ref", decl: "t:input.ts#RecordAB" }],
+        destructured: [{ k: "ref", decl: expect.stringMatching(/^t:input\.ts#RecordAB-[0-9a-f]{12}$/) }],
         // an optional parameter and a defaulted one (a declaration cannot say `= 1`) are options
         optionalParam: [{ k: "option", some: num, none: "undef" }],
         defaultParam: [{ k: "option", some: num, none: "undef" }, maybeStr],
@@ -149,7 +149,7 @@ describe("external rest shapes and synthesized parameter ids (T-CHK-18, C09.15)"
   it("a synthesized parameter record is `t:<module>#<Name>`: the same package declaration at any location records the same id", async () => {
     const destructuredOf = async (layout: { dts: string; input: string }): Promise<unknown> => (await externalsOf(layout)).get("destructured")?.params
     const base = await destructuredOf({ dts: "index.d.ts", input: "input.ts" })
-    expect(base).toEqual([{ k: "ref", decl: "t:input.ts#RecordAB" }])
+    expect(base).toEqual([{ k: "ref", decl: expect.stringMatching(/^t:input\.ts#RecordAB-[0-9a-f]{12}$/) }])
     // the declaration file moves (another name, another directory): the id does not
     expect(await destructuredOf({ dts: "dist/types/other-name.d.ts", input: "input.ts" })).toEqual(base)
     // the importing module moves: only the module slot (the owner, repository-relative) follows it;
@@ -157,7 +157,7 @@ describe("external rest shapes and synthesized parameter ids (T-CHK-18, C09.15)"
     const moved = (await destructuredOf({ dts: "dist/types/other-name.d.ts", input: "src/nested/renamed.ts" })) as { decl: string }[]
     const id = moved[0]?.decl as string
     expect(idModule(id)).toBe("src/nested/renamed.ts")
-    expect(idName(id)).toBe("RecordAB")
+    expect(idName(id)).toMatch(/^RecordAB-[0-9a-f]{12}$/)
     expect(id).not.toMatch(/node_modules|other-name|tsl-ext-rest|\.d\.ts/)
   })
 })

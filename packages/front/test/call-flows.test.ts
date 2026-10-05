@@ -92,14 +92,16 @@ describe("libraryCallFlowRefusal (T-P3-15)", () => {
     ["fromString", "Array.from", "s", "argument 1 of Array.from (string) into its parameter type Len at `[]`: the value there is a string"],
     ["fromMapCallback", "Array.from", "m", "argument 1 of Array.from (Map<string, number>) into its parameter type Len at `[]`: the value there is an array"],
     ["mapFromMap", "Map", "m", "argument 1 of Map (Map<string, number[]>) into its parameter type [string, Len] at `[].[]`: the value there is an array"],
-    ["values", "Object.values", "{ field: xs }", "argument 1 of Object.values (RecordField) into its parameter type Len at `field`: the value there is an array"],
+    ["values", "Object.values", "{ field: xs }", "argument 1 of Object.values (RecordField-<digest>) into its parameter type Len at `field`: the value there is an array"],
     ["replaceCallback", "replace", "(m: Len) => `${({ ...m }).length}`", "argument 2 of replace ((Len) => string) into its parameter type Len at `(param 1)`: the value there is a string"],
   ])("%s is refused with TSL-E305, located at the argument", async (name, callee, argument, flow) => {
     await callFlowsFixture(({ ctx, callOf }) => {
       const found = libraryCallFlowRefusal(ctx, callOf(name), callee)
       expect(found, name).toBeDefined()
       expect(found?.code).toBe("TSL-E305")
-      expect(found?.message).toContain(`structural flow of ${flow}, not an object record`)
+      // An anonymous record's name ends in the digest of its structural identity (T-CHK-11).
+      const expected = `structural flow of ${flow}, not an object record`.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("<digest>", "[0-9a-f]{12}")
+      expect(found?.message).toMatch(new RegExp(expected))
       // Located at the argument, not at the call.
       expect(found === undefined ? undefined : ctx.sf.text.slice(found.span.start, found.span.end)).toBe(argument)
       // The refusal is recorded in the context's sink, once.

@@ -63,7 +63,8 @@ const effectType = (a: TsirType, e: TsirType, r: TsirType): TsirType => ({ k: "l
 /** `AppError` (declared in data.ts) seen from rows.ts: a union imported from
  * another module maps as a union of that module (the type mapper's rule for
  * every cross-module union), `NotFound | Invalid` by their tags. */
-const APP_ERROR: TsirType = { k: "ref", decl: `t:${DIR}/rows.ts#UnionInvalidNotFound` }
+// An unnamed union is keyed by its structural identity (T-CHK-11): its name ends in the digest of its tag field and variant records.
+const APP_ERROR = { k: "ref", decl: expect.stringMatching(new RegExp(`^t:${DIR.replaceAll(/[.\/]/g, "\\$&")}/rows\\.ts#UnionInvalidNotFound-[0-9a-f]{12}$`)) } as unknown as TsirType
 
 describe("T-P5-02 admitted rows lower to the EL-COMP-011 §10 encoding", () => {
   it("extracts every row and the service forms, and the TSIR decodes", async () => {

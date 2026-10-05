@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { refuse } from "./diagnostics.ts"
 import type { Diagnostic } from "@ts-lean/tsir"
 import { declEdges, declarationGroups } from "@ts-lean/tsir"
@@ -347,7 +348,7 @@ function typeDiagnostic(
   }
 }
 
-const isDiagnostic = (value: TsirType | Diagnostic): value is Diagnostic =>
+const isDiagnostic = <T>(value: T | Diagnostic): value is Diagnostic =>
   (value as Diagnostic).code !== undefined
 
 /** The absent values (`undefined`, `null`) a mapped type can hold as a VALUE
@@ -379,12 +380,103 @@ const capitalize = (s: string): string => (s === "" ? s : s.charAt(0).toUpperCas
 const synthesizedName = (kind: string, parts: readonly string[]): string =>
   `${kind}${parts.map(capitalize).join("")}`
 
-export function declIdFor(ctx: TypeMapContext, sourceFile: SourceFile, name: string): TypeId {
+/** The repository-relative file of a declaration, or `undefined` when the file
+ * is not under the repository root: a type id names its module by a relative
+ * path (`RelPath` forbids an absolute one), so such a file has no id (C09.18). */
+function relativeDeclFile(ctx: TypeMapContext, sourceFile: SourceFile): string | undefined {
   const root = ctx.repoRoot.endsWith("/") ? ctx.repoRoot : `${ctx.repoRoot}/`
-  const file = sourceFile.fileName.startsWith(root)
-    ? sourceFile.fileName.slice(root.length)
-    : sourceFile.fileName
+  return sourceFile.fileName.startsWith(root) ? sourceFile.fileName.slice(root.length) : undefined
+}
+
+/** The id of the declaration `name` of `sourceFile`. A file outside the
+ * repository root has no id: the mapper's own paths use {@link declIdOrRefusal}
+ * (a located TSL-E116), and this entry point throws rather than ever return an
+ * absolute path. */
+export function declIdFor(ctx: TypeMapContext, sourceFile: SourceFile, name: string): TypeId {
+  const file = relativeDeclFile(ctx, sourceFile)
+  if (file === undefined) {
+    throw new Error(`ts-lean internal error: ${sourceFile.fileName} is outside the repository root ${ctx.repoRoot}, so it has no declaration id`)
+  }
   return `t:${file}#${name}`
+}
+
+/** {@link declIdFor} as the mapper uses it: a file outside the repository root
+ * is refused with a located TSL-E116 at `at`, never given an absolute-path id. */
+function declIdOrRefusal(ctx: TypeMapContext, sourceFile: SourceFile, name: string, at: Node): TypeId | Diagnostic {
+  const file = relativeDeclFile(ctx, sourceFile)
+  if (file === undefined) {
+    return typeDiagnostic(ctx, "TSL-E116", at, `${name} is declared in a file outside the repository root, so it has no declaration id`)
+  }
+  return `t:${file}#${name}`
+}
+
+/** Canonical rendering: object keys sorted, so the text never depends on the
+ * insertion order of a property (never a plain `JSON.stringify`). */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`
+  if (typeof value === "object" && value !== null) {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(",")}}`
+  }
+  return JSON.stringify(value)
+}
+
+/** THE identity of an anonymous record (T-CHK-11, C09.9): its fields ordered by
+ * name, each `(name, mapped type, optional)` with the mapped type compared
+ * structurally (a `ref` by declaration id, so a nested anonymous record by its
+ * own identity; `readonly` is part of an array's or tuple's type), plus the
+ * exactness flag. Two anonymous types share a declaration iff their keys are equal. */
+function recordKey(fields: readonly TsirField[], exact: boolean): string {
+  const sorted = [...fields].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+  return canonicalJson({ exact, fields: sorted.map((f) => [f.name, f.type, f.optional]) })
+}
+
+/** A synthesized declaration's name: the field-name spelling, then `-` and a
+ * digest of the structural key. `-` is no character of a TypeScript identifier,
+ * so no user declaration can spell the name (the Lean name goes through the
+ * injective `declName`). The digest is a function of the key alone: never a
+ * counter, never the order of traversal. */
+const structuralName = (base: string, key: string): string =>
+  `${base}-${createHash("sha256").update(key).digest("hex").slice(0, 12)}`
+
+/** The id and name of the anonymous record with these fields, or a refusal when
+ * the id would be an existing, different declaration (a digest collision: never merged). */
+function anonymousRecordIdentity(
+  ctx: TypeMapContext,
+  kind: "Record" | "Merged",
+  parts: readonly string[],
+  fields: readonly TsirField[],
+  at: Node,
+): { readonly id: TypeId; readonly name: string } | Diagnostic {
+  const key = recordKey(fields, true)
+  const name = structuralName(synthesizedName(kind, parts), key)
+  const id = declIdOrRefusal(ctx, ctx.sourceFile, name, at)
+  if (isDiagnostic(id)) return id
+  const existing = caches(ctx).decls.get(id)
+  if (existing !== undefined && !(existing.k === "record" && recordKey(existing.fields, existing.exact) === key)) {
+    return typeDiagnostic(ctx, "TSL-E108", at, `${name}: two different structural types have the same identity digest`)
+  }
+  return { id, name }
+}
+
+/** The one way an anonymous record is registered: by {@link recordKey}. The first
+ * registration of a key wins and every later one with an equal key is that
+ * declaration. */
+function registerAnonymousRecord(
+  ctx: TypeMapContext,
+  kind: "Record" | "Merged",
+  parts: readonly string[],
+  fields: readonly TsirField[],
+  at: Node,
+): { readonly id: TypeId } | Diagnostic {
+  const identity = anonymousRecordIdentity(ctx, kind, parts, fields, at)
+  if (isDiagnostic(identity)) return identity
+  if (!caches(ctx).decls.has(identity.id)) {
+    caches(ctx).decls.set(identity.id, { k: "record", id: identity.id, name: identity.name, fields, exact: true })
+  }
+  return { id: identity.id }
 }
 
 /** A checker property as the mapper reads it: its name and its optionality. */
@@ -794,10 +886,9 @@ function mapAliasTargetNode(
       if (isDiagnostic(mapped)) return mapped
       fields.push({ name: memberName, type: mapped, optional })
     }
-    const name = synthesizedName("Record", fields.map((f) => f.name).sort())
-    const id = declIdFor(ctx, ctx.sourceFile, name)
-    caches(ctx).decls.set(id, { k: "record", id, name, fields, exact: true })
-    return { k: "ref", decl: id }
+    const registered = registerAnonymousRecord(ctx, "Record", fields.map((f) => f.name).sort(), fields, at)
+    if (isDiagnostic(registered)) return registered
+    return { k: "ref", decl: registered.id }
   }
   if (targetNode.kind === SyntaxKind.TypeQuery) {
     // `typeof value.Type` on a `Schema.Union([...])` const maps from the
@@ -1112,7 +1203,8 @@ function mapUnion(
       // nameHint is reserved for unions, where recursion needs the stable
       // self-ref name.
       const name = synthesizedName("Enum", [...literals].sort())
-      const id = declIdFor(ctx, ctx.sourceFile, name)
+      const id = declIdOrRefusal(ctx, ctx.sourceFile, name, at)
+      if (isDiagnostic(id)) return id
       if (!caches(ctx).decls.has(id)) {
         caches(ctx).decls.set(id, { k: "enum", id, name, members: [...literals].sort() })
       }
@@ -1136,6 +1228,47 @@ function mapUnion(
     at,
     rest.map((p) => ctx.adapter.typeText(p)).join(" | "),
   )
+}
+
+/** The id and name of one variant's record. A union with a declared name (an
+ * alias) names its variants after it; an unnamed union's variant is an
+ * anonymous record, keyed by its fields (T-CHK-11): `{ kind: "x"; v: number[] }`
+ * and `{ kind: "x"; v: string[] }` are two records. */
+function variantRecordIdentity(
+  ctx: TypeMapContext,
+  nameHint: string | undefined,
+  tagValue: string,
+  fields: readonly TsirField[],
+  at: Node,
+): { readonly id: TypeId; readonly name: string } | Diagnostic {
+  if (nameHint === undefined) return anonymousRecordIdentity(ctx, "Record", [tagValue], fields, at)
+  const name = `${nameHint}${capitalize(tagValue)}`
+  const id = declIdOrRefusal(ctx, ctx.sourceFile, name, at)
+  return isDiagnostic(id) ? id : { id, name }
+}
+
+/** The id and name of a mapped union: a named union is its alias name; an
+ * unnamed one is keyed by its tag field and variant records (their ids are
+ * structural), so two unnamed unions over the same tags and different payloads
+ * are two declarations. */
+function unionIdentity(
+  ctx: TypeMapContext,
+  nameHint: string | undefined,
+  name: string,
+  tagField: string,
+  variants: readonly TsirVariant[],
+  at: Node,
+): { readonly id: TypeId; readonly name: string } | Diagnostic {
+  const finalName = nameHint === undefined ? structuralName(name, canonicalJson({ tagField, variants })) : name
+  const id = declIdOrRefusal(ctx, ctx.sourceFile, finalName, at)
+  if (isDiagnostic(id)) return id
+  if (nameHint === undefined) {
+    const existing = caches(ctx).decls.get(id)
+    if (existing !== undefined && !(existing.k === "union" && canonicalJson({ tagField: existing.tagField, variants: existing.variants }) === canonicalJson({ tagField, variants }))) {
+      return typeDiagnostic(ctx, "TSL-E108", at, `${finalName}: two different structural types have the same identity digest`)
+    }
+  }
+  return { id, name: finalName }
 }
 
 function mapDiscriminatedUnion(
@@ -1186,12 +1319,17 @@ function mapDiscriminatedUnion(
     if (tagValues.length === 0) continue
 
     const name = nameHint ?? synthesizedName("Union", tagValues)
-    const id = declIdFor(ctx, ctx.sourceFile, name)
+    // A NAMED union (an alias) has its declaration name, hence its id, before
+    // its members map (a member field refers back to it). An unnamed union has
+    // no self reference: its identity is its tag field and variant records, so
+    // its id is decided once they are mapped (T-CHK-11).
+    const namedId = nameHint === undefined ? undefined : declIdOrRefusal(ctx, ctx.sourceFile, name, at)
+    if (namedId !== undefined && isDiagnostic(namedId)) return namedId
     // Transaction (T-P0-29): members of a mutually recursive group register
     // and may finish while this union is in flight, holding refs to it. If
     // the union then fails to map, none of that may survive.
     const preRegistration = checkpointTypeMap(ctx)
-    caches(ctx).ids.set(name, id)
+    if (namedId !== undefined) caches(ctx).ids.set(name, namedId)
 
     // Pass 2 — fields, with the self ref already registered. A member whose
     // checker property table hides its fields (schema wrappers) falls back
@@ -1246,8 +1384,8 @@ function mapDiscriminatedUnion(
             usable = false
             break
           }
-          if (nameHint !== undefined && certain(() => ctx.adapter.typeText(propType)) === nameHint) {
-            fields.push({ name: fieldName, type: { k: "ref", decl: id }, optional: ctx.adapter.symbolFacts(prop).has("optional") })
+          if (namedId !== undefined && certain(() => ctx.adapter.typeText(propType)) === nameHint) {
+            fields.push({ name: fieldName, type: { k: "ref", decl: namedId }, optional: ctx.adapter.symbolFacts(prop).has("optional") })
             continue
           }
           const mapped = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1)
@@ -1261,10 +1399,12 @@ function mapDiscriminatedUnion(
       }
       if (!usable) break
       const tagValue = memberTag
-      const recordName = nameHint === undefined
-        ? synthesizedName("Record", [tagValue])
-        : `${nameHint}${capitalize(tagValue)}`
-      const recordId = declIdFor(ctx, ctx.sourceFile, recordName)
+      const variantRecord = variantRecordIdentity(ctx, nameHint, tagValue, fields, at)
+      if (isDiagnostic(variantRecord)) {
+        rollbackTypeMap(ctx, preRegistration)
+        return variantRecord
+      }
+      const { id: recordId, name: recordName } = variantRecord
       variants.push({ tag: tagValue, record: recordId })
       tags.push(tagValue)
       memberDecls.push({ k: "record", id: recordId, name: recordName, fields, exact: true })
@@ -1281,9 +1421,17 @@ function mapDiscriminatedUnion(
           return { k: "ref", decl: named }
         }
       }
-      for (const decl of memberDecls) caches(ctx).decls.set(decl.id, decl)
-      caches(ctx).decls.set(id, { k: "union", id, name, tagField, variants })
-      return { k: "ref", decl: id }
+      const identity = unionIdentity(ctx, nameHint, name, tagField, variants, at)
+      if (isDiagnostic(identity)) {
+        rollbackTypeMap(ctx, preRegistration)
+        return identity
+      }
+      for (const decl of memberDecls) {
+        if (nameHint !== undefined || !caches(ctx).decls.has(decl.id)) caches(ctx).decls.set(decl.id, decl)
+      }
+      caches(ctx).ids.set(identity.name, identity.id)
+      caches(ctx).decls.set(identity.id, { k: "union", id: identity.id, name: identity.name, tagField, variants })
+      return { k: "ref", decl: identity.id }
     }
     // Not mappable after all: undo the pre-registration and everything
     // registered while it was in flight, so a later tag field attempt (or a
@@ -1345,10 +1493,9 @@ function mapIntersection(
     return typeDiagnostic(ctx, "TSL-E108", at, "intersection has no mergeable properties")
   }
   const fields = [...merged.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-  const name = synthesizedName("Merged", fields.map((f) => f.name))
-  const id = declIdFor(ctx, ctx.sourceFile, name)
-  caches(ctx).decls.set(id, { k: "record", id, name, fields, exact: true })
-  return { k: "ref", decl: id }
+  const registered = registerAnonymousRecord(ctx, "Merged", fields.map((f) => f.name), fields, at)
+  if (isDiagnostic(registered)) return registered
+  return { k: "ref", decl: registered.id }
 }
 
 /** The refusal's phrase for the kind of the first offending tuple member (`required` is never refused). */
@@ -1573,12 +1720,10 @@ function mapObject(
     if (dataClass !== undefined) registerDataClassRecord(ctx, named, dataClass)
     return { k: "ref", decl: named }
   }
-  const names = fields.map((f) => f.name).sort()
-  const name = synthesizedName("Record", names)
-  const id = declIdFor(ctx, ctx.sourceFile, name)
-  caches(ctx).decls.set(id, { k: "record", id, name, fields, exact: true })
-  if (dataClass !== undefined) registerDataClassRecord(ctx, id, dataClass)
-  return { k: "ref", decl: id }
+  const registered = registerAnonymousRecord(ctx, "Record", fields.map((f) => f.name).sort(), fields, at)
+  if (isDiagnostic(registered)) return registered
+  if (dataClass !== undefined) registerDataClassRecord(ctx, registered.id, dataClass)
+  return { k: "ref", decl: registered.id }
 }
 
 /** Structural type equality for shape matching. `readonly` is not part of a
@@ -1735,12 +1880,19 @@ export function collectTypeDecls(
       if (name === undefined) continue
       const type = certain(() => ctx.adapter.typeAt(nameNode))
       if (type === undefined) continue
+      // A declaration of a file outside the repository root has no id (an id's
+      // module is a relative path): it is refused, never given an absolute one (C09.18).
+      const declared = declIdOrRefusal(ctx, file, name, declaration)
+      if (isDiagnostic(declared)) {
+        caches(ctx).diagnostics.push(declared)
+        continue
+      }
       gathered.push({
         kind,
         declaration,
         file,
         name,
-        id: declIdFor(ctx, file, name),
+        id: declared,
         type,
       })
     }
@@ -2229,10 +2381,9 @@ function mapSchemaTypeText(
       if (mapped === undefined || isDiagnostic(mapped)) return mapped
       fields.push({ name: prop.name, type: mapped, optional: false })
     }
-    const name = synthesizedName("Record", fields.map((f) => f.name).sort())
-    const id = declIdFor(ctx, ctx.sourceFile, name)
-    caches(ctx).decls.set(id, { k: "record", id, name, fields, exact: true })
-    return { k: "ref", decl: id }
+    const registered = registerAnonymousRecord(ctx, "Record", fields.map((f) => f.name).sort(), fields, at)
+    if (isDiagnostic(registered)) return registered
+    return { k: "ref", decl: registered.id }
   }
   if (trimmed.startsWith("Schema.Struct(")) {
     const props = schemaStructProperties(trimmed)
@@ -2246,10 +2397,9 @@ function mapSchemaTypeText(
       if (isDiagnostic(mapped)) return mapped
       fields.push({ name: prop.name, type: mapped, optional: false })
     }
-    const name = synthesizedName("Record", fields.map((f) => f.name).sort())
-    const id = declIdFor(ctx, ctx.sourceFile, name)
-    caches(ctx).decls.set(id, { k: "record", id, name, fields, exact: true })
-    return { k: "ref", decl: id }
+    const registered = registerAnonymousRecord(ctx, "Record", fields.map((f) => f.name).sort(), fields, at)
+    if (isDiagnostic(registered)) return registered
+    return { k: "ref", decl: registered.id }
   }
   return undefined
 }
@@ -2354,8 +2504,10 @@ function mapSchemaUnionMembers(
     return typeDiagnostic(ctx, "TSL-E103", at, "Schema.Union without literal _tag members")
   }
   const name = nameHint ?? synthesizedName("Union", tagValues)
-  const id = declIdFor(ctx, ctx.sourceFile, name)
-  caches(ctx).ids.set(name, id)
+  // As in `mapDiscriminatedUnion`: only a named union has its id before its members map.
+  const namedId = nameHint === undefined ? undefined : declIdOrRefusal(ctx, ctx.sourceFile, name, at)
+  if (namedId !== undefined && isDiagnostic(namedId)) return namedId
+  if (namedId !== undefined) caches(ctx).ids.set(name, namedId)
   const variants: TsirVariant[] = []
   const tags: string[] = []
   const memberDecls: TsirTypeDecl[] = []
@@ -2376,20 +2528,32 @@ function mapSchemaUnionMembers(
       fields.push({ name: prop.name, type: mapped, optional: false })
     }
     if (!usable) {
-      caches(ctx).ids.delete(name)
+      if (namedId !== undefined) caches(ctx).ids.delete(name)
       const tagValue = tagValues[index] ?? "?"
       return typeDiagnostic(ctx, "TSL-E103", at, `Schema.Union member ${tagValue} has a property outside the schema subset`)
     }
     const tagValue = tagValues[index]!
-    const recordName = nameHint === undefined ? synthesizedName("Record", [tagValue]) : `${nameHint}${capitalize(tagValue)}`
-    const recordId = declIdFor(ctx, ctx.sourceFile, recordName)
+    const variantRecord = variantRecordIdentity(ctx, nameHint, tagValue, fields, at)
+    if (isDiagnostic(variantRecord)) {
+      if (namedId !== undefined) caches(ctx).ids.delete(name)
+      return variantRecord
+    }
+    const { id: recordId, name: recordName } = variantRecord
     variants.push({ tag: tagValue, record: recordId })
     tags.push(tagValue)
     memberDecls.push({ k: "record", id: recordId, name: recordName, fields, exact: true })
   }
-  for (const decl of memberDecls) caches(ctx).decls.set(decl.id, decl)
-  caches(ctx).decls.set(id, { k: "union", id, name, tagField, variants })
-  return { k: "ref", decl: id }
+  const identity = unionIdentity(ctx, nameHint, name, tagField, variants, at)
+  if (isDiagnostic(identity)) {
+    if (namedId !== undefined) caches(ctx).ids.delete(name)
+    return identity
+  }
+  for (const decl of memberDecls) {
+    if (nameHint !== undefined || !caches(ctx).decls.has(decl.id)) caches(ctx).decls.set(decl.id, decl)
+  }
+  caches(ctx).ids.set(identity.name, identity.id)
+  caches(ctx).decls.set(identity.id, { k: "union", id: identity.id, name: identity.name, tagField, variants })
+  return { k: "ref", decl: identity.id }
 }
 
 // --- end Schema.Union-derived alias targets// --- end Schema.Union-derived alias targets ---------------------------------

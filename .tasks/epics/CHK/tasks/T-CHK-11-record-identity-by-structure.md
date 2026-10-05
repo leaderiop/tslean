@@ -3,7 +3,7 @@ id: T-CHK-11
 title: "Key anonymous record identity by the full structural type, so same-named fields with different types are never merged"
 phase: CHK
 lane: front
-status: claimed
+status: in-progress
 owner: impl-T-CHK-11
 claimed_at: 2026-10-05T12:17Z
 size: M
@@ -16,6 +16,17 @@ touches:
   - "packages/front/test/fixtures/record-identity/**"
   - "packages/translate/test/record-identity.test.ts"
   - "packages/translate/test/fixtures/record-identity/**"
+  - "packages/front/test/adapter-effect.test.ts"
+  - "packages/front/test/call-flows.test.ts"
+  - "packages/front/test/externals-params.test.ts"
+  - "packages/translate/test/optional-length.test.ts"
+  - "proof/TsLeanProofs/InlineObjectParam.lean"
+  - "proof/TsLeanProofs/PolicyRelationshipSignature.lean"
+  - "proof/TsLeanProofs/VoidAndReturnRecord.lean"
+  - "vitest.config.ts"
+  - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
 kpis: []
 adrs: []
 evidence: []

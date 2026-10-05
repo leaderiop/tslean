@@ -38,16 +38,16 @@ theorem sink_inhabited : Nonempty Record_Sink :=
 
 /-- `fieldsKey undefined` is the empty record `{ fields := none }`. -/
 theorem fieldsKey_none {ε : Type} :
-    (fieldsKey none : JsResult ε Record_RecordFields) = pure { fields := none } := by
+    (fieldsKey none : JsResult ε Record_RecordFieldsᵤ002D85e551a45c08) = pure { fields := none } := by
   simp [fieldsKey]
 
 /-- `fieldsKey xs` for a present list is `{ fields := some xs }`. -/
 theorem fieldsKey_some {ε : Type} (xs : List JsString) :
-    (fieldsKey (some xs) : JsResult ε Record_RecordFields) = pure { fields := some xs } := by
+    (fieldsKey (some xs) : JsResult ε Record_RecordFieldsᵤ002D85e551a45c08) = pure { fields := some xs } := by
   simp [fieldsKey, Option.getDM]
 
 theorem fieldsKey_some_reads_back {ε : Type} (xs : List JsString) :
-    ∃ r : Record_RecordFields, (fieldsKey (some xs) : JsResult ε Record_RecordFields) = pure r ∧
+    ∃ r : Record_RecordFieldsᵤ002D85e551a45c08, (fieldsKey (some xs) : JsResult ε Record_RecordFieldsᵤ002D85e551a45c08) = pure r ∧
       r.fields = some xs :=
   ⟨_, fieldsKey_some xs, rfl⟩
 
@@ -56,17 +56,17 @@ theorem fieldsKey_some_reads_back {ε : Type} (xs : List JsString) :
 /-- `fieldsKey` never faults and is a pure passthrough of its optionality (both cases
 in one statement). -/
 theorem fieldsKey_eq {ε : Type} (fields : Option (List JsString)) :
-    (fieldsKey fields : JsResult ε Record_RecordFields) = pure { fields := fields } := by
+    (fieldsKey fields : JsResult ε Record_RecordFieldsᵤ002D85e551a45c08) = pure { fields := fields } := by
   cases fields
   · exact fieldsKey_none
   · exact fieldsKey_some _
 
 /-- An empty present list is distinct from absent (`{}` vs `{ fields: [] }`). -/
 theorem fieldsKey_empty_ne_none {ε : Type} :
-    (fieldsKey (some []) : JsResult ε Record_RecordFields) ≠ fieldsKey none := by
+    (fieldsKey (some []) : JsResult ε Record_RecordFieldsᵤ002D85e551a45c08) ≠ fieldsKey none := by
   intro h
   rw [fieldsKey_some, fieldsKey_none] at h
-  have := congrArg (fun r : Record_RecordFields => r.fields) (TsLean.Spec.pure_inj.1 h)
+  have := congrArg (fun r : Record_RecordFieldsᵤ002D85e551a45c08 => r.fields) (TsLean.Spec.pure_inj.1 h)
   simp at this
 
 /-- A `void` sink whose call throws is also a `Sink` (the callback's fault type is the

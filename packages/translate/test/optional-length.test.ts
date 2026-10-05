@@ -1,9 +1,9 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirModule } from "@ts-lean/tsir"
+import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
-import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
+import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
@@ -20,18 +20,19 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
 
 const REL = "packages/translate/test/fixtures/optional-length/input.ts"
 
-/** The record alias each function's object parameter has (the shape alias spelling). */
-const RECORD: Readonly<Record<string, string>> = {
-  optLen: "Record_RecordA",
-  optStrLen: "Record_RecordS",
-  midLen: "Record_RecordItems",
-  lazyIdx: "Record_RecordLa",
-  eagerIdx: "Record_RecordEa",
-  strIdx: "Record_RecordSs",
-  chainField: "Record_RecordPa",
-  chainOptField: "Record_RecordPb",
-  mapSize: "Record_RecordMm",
-  setSize: "Record_RecordSt",
+/** The functions whose first parameter is an anonymous record (or an optional one); the alias each one's parameter
+ * has is read off the extracted module, since an anonymous record's name ends in the digest of its structural
+ * identity (T-CHK-11). */
+const RECORD_FUNCTIONS = ["optLen", "optStrLen", "midLen", "lazyIdx", "eagerIdx", "strIdx", "chainField", "chainOptField", "mapSize", "setSize"]
+type Aliases = Readonly<Record<string, string>>
+
+function recordAliases(mod: TsirModule): Aliases {
+  const refOf = (type: TsirType): string => {
+    if (type.k === "option") return refOf(type.some)
+    if (type.k !== "ref") throw new Error(`not a record parameter: ${JSON.stringify(type)}`)
+    return type.decl
+  }
+  return Object.fromEntries(RECORD_FUNCTIONS.map((fn) => [fn, declName(refOf(mod.functions.find((f) => f.name === fn)!.params[0]!.type), "record")]))
 }
 /** Functions whose first parameter is `T | undefined` (an `Option` in Lean). */
 const OPTIONAL = new Set(["optLen", "optStrLen", "maybeLen", "maybeIsUndefined", "midLen", "lazyIdx", "strIdx", "chainField", "chainOptField", "mapSize", "setSize"])
@@ -114,9 +115,9 @@ function term(v: unknown): string {
 }
 
 /** The Lean argument: the value, wrapped in `some` when the parameter is optional. */
-function argTerm(row: Row): string {
+function argTerm(row: Row, aliases: Aliases): string {
   if (row.arg === undefined) return "none"
-  const alias = RECORD[row.fn]
+  const alias = aliases[row.fn]
   const inner = alias === undefined ? term(row.arg) : `(${term(row.arg)} : ${alias})`
   return OPTIONAL.has(row.fn) ? `(some ${inner})` : inner
 }
@@ -127,8 +128,8 @@ function resultTerm(fn: string, v: unknown): string {
   return term(v)
 }
 
-function guardFor(row: Row, node: unknown): string {
-  const call = `(${row.fn} (ε := Empty) ${argTerm(row)}${row.x === undefined ? "" : ` ${term(row.x)}`})`
+function guardFor(row: Row, node: unknown, aliases: Aliases): string {
+  const call = `(${row.fn} (ε := Empty) ${argTerm(row, aliases)}${row.x === undefined ? "" : ` ${term(row.x)}`})`
   const head = `-- ${row.fn}(${JSON.stringify(row.arg) ?? "undefined"}${row.x === undefined ? "" : `, ${row.x}`}) — Node: ${JSON.stringify(node) ?? "undefined"}`
   if (row.lean === "error") return `${head} (Lean must not be .ok)\n#guard (match ${call}.run with | some (.ok _) => false | _ => true)`
   return `${head}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${resultTerm(row.fn, node)}) | _ => false)`
@@ -144,7 +145,8 @@ describe("`.length` under an optional chain, in the real Lean compiler against f
   it("every row agrees with Node", { timeout: 600000 }, async () => {
     const mod = await fixture()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (x: unknown, y?: unknown) => unknown>
-    const guards = ROWS.map((row) => guardFor(row, (exports[row.fn] as (x: unknown, y?: unknown) => unknown)(row.arg, row.x)))
+    const aliases = recordAliases(mod)
+    const guards = ROWS.map((row) => guardFor(row, (exports[row.fn] as (x: unknown, y?: unknown) => unknown)(row.arg, row.x), aliases))
     const emitted = moduleText(mod).join("\n")
     const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n`)
     expect(result.output).not.toContain("error")
@@ -157,7 +159,7 @@ describe("`.length` under an optional chain, in the real Lean compiler against f
 
   it("control: a guard that contradicts Node is rejected by the same probe", { timeout: 600000 }, async () => {
     const mod = await fixture()
-    const wrong = "#guard (match (optLen (ε := Empty) (some ({ a := [] } : Record_RecordA))).run with | some (.ok v) => decide (v = TsLean.JsNum.int 1) | _ => false)"
+    const wrong = `#guard (match (optLen (ε := Empty) (some ({ a := [] } : ${recordAliases(mod).optLen}))).run with | some (.ok v) => decide (v = TsLean.JsNum.int 1) | _ => false)`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}\n`)
     expect(result.status).not.toBe(0)
   })

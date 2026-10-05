@@ -54,7 +54,7 @@ theorem depthKey_eq {ε : Type} (depth : Option JsNum) :
 /-- `hasRelationship` computes: never faults, and `depth`/`fields` are the caller's
 own `options?.depth`/`options?.fields`. -/
 theorem hasRelationship_eq {ε : Type} (relation : JsString)
-    (options : Option Record_MergedDepthFields) :
+    (options : Option Record_MergedDepthFieldsᵤ002D49419af40a50) :
     (hasRelationship relation options : JsResult ε Record_RelationshipPolicy) =
       pure { _tag := JsString.ofUtf16 "HasRelationship", relation := relation,
              depth := options.bind (fun o => o.depth),
@@ -64,7 +64,7 @@ theorem hasRelationship_eq {ε : Type} (relation : JsString)
 /-- `hasRelationship`'s `depth` is exactly the caller's own `options.depth`, for every
 possible `options` (including `none`) and every `JsNum` depth. -/
 theorem hasRelationship_depth_preserved {ε : Type} (relation : JsString)
-    (options : Option Record_MergedDepthFields) :
+    (options : Option Record_MergedDepthFieldsᵤ002D49419af40a50) :
     ∃ r : Record_RelationshipPolicy,
       (hasRelationship relation options : JsResult ε Record_RelationshipPolicy) = pure r ∧
       r.depth = options.bind (fun o => o.depth) :=
@@ -72,7 +72,7 @@ theorem hasRelationship_depth_preserved {ε : Type} (relation : JsString)
 
 /-- `hasRelationship`'s `fields` is exactly the caller's own `options.fields`. -/
 theorem hasRelationship_fields_preserved {ε : Type} (relation : JsString)
-    (options : Option Record_MergedDepthFields) :
+    (options : Option Record_MergedDepthFieldsᵤ002D49419af40a50) :
     ∃ r : Record_RelationshipPolicy,
       (hasRelationship relation options : JsResult ε Record_RelationshipPolicy) = pure r ∧
       r.fields = options.bind (fun o => o.fields) :=
@@ -88,7 +88,7 @@ theorem hasRelationship_omitted_is_empty {ε : Type} (relation : JsString) :
 
 /-- Tag and relation survive the spreads (read from field values). -/
 theorem hasRelationship_tag_relation {ε : Type} (relation : JsString)
-    (options : Option Record_MergedDepthFields) :
+    (options : Option Record_MergedDepthFieldsᵤ002D49419af40a50) :
     ∃ r : Record_RelationshipPolicy,
       (hasRelationship relation options : JsResult ε Record_RelationshipPolicy) = pure r ∧
       r._tag = JsString.ofUtf16 "HasRelationship" ∧ r.relation = relation :=
