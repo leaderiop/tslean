@@ -182,26 +182,6 @@
         "k": "bool"
       },
       "throws": null
-    },
-    {
-      "id": "x:es/NumberConstructor#isInteger",
-      "origin": {
-        "k": "lib",
-        "name": "es/NumberConstructor#isInteger"
-      },
-      "params": [
-        {
-          "k": "opaque",
-          "origin": {
-            "k": "lib",
-            "name": "es/NumberConstructor#isInteger"
-          }
-        }
-      ],
-      "result": {
-        "k": "bool"
-      },
-      "throws": null
     }
   ],
   "functions": [

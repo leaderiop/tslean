@@ -54,5 +54,4 @@ namespace TsLeanCorpus.Apps.NumberGuardErasure
 -- extern x:es/NumberConstructor#isInteger
 -- extern x:es/NumberConstructor#isFinite
 -- extern x:es/NumberConstructor#isNaN
--- extern x:es/NumberConstructor#isInteger
 end TsLeanCorpus.Apps.NumberGuardErasure

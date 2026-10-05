@@ -161,3 +161,120 @@ describe("external rest shapes and synthesized parameter ids (T-CHK-18, C09.15)"
     expect(id).not.toMatch(/node_modules|other-name|tsl-ext-rest|\.d\.ts/)
   })
 })
+
+// T-CHK-19 (C09.16, C09.17): rest shapes that are not a bare tuple to the adapter, a union branch the
+// array fallback cannot imitate, and one id listed by several declarations.
+describe("external rest exactness and one entry per id (T-CHK-19, C09.16, C09.17)", () => {
+  const fixtures = join(repositoryRoot(), "packages/front/test/fixtures/externals-params")
+  const num = { k: "num" }
+  const str = { k: "str" }
+
+  interface Probed {
+    readonly externals: readonly { id: string; params: unknown; result: unknown; origin: unknown }[]
+    readonly diagnostics: readonly { code: string; message: string; file: string; line: number }[]
+    readonly outcomes: ReadonlyMap<string, string>
+  }
+
+  async function probeRests(): Promise<Probed> {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-ext-rests-"))
+    try {
+      const pkg = join(dir, "node_modules/tsl-shapes")
+      mkdirSync(pkg, { recursive: true })
+      for (const name of ["package.json", "index.d.ts"]) writeFileSync(join(pkg, name), readFileSync(join(fixtures, "pkg-src", name), "utf8"))
+      writeFileSync(join(dir, "input.ts"), readFileSync(join(fixtures, "pkg-input-rests.ts"), "utf8"))
+      writeFileSync(join(dir, "tsconfig.json"), readFileSync(join(fixtures, "tsconfig.json"), "utf8"))
+      const { program, outcomes: declared } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+      const module = program.modules.find((m) => m.path === "input.ts")
+      expect(module).toBeDefined()
+      const outcomes = new Map<string, string>()
+      for (const outcome of declared) outcomes.set(outcome.decl.replace(/^v:input\.ts#/, ""), outcome.status)
+      return {
+        externals: (module?.externals ?? []).map((e) => ({ id: e.id as string, params: e.params, result: e.result, origin: e.origin })),
+        diagnostics: program.diagnostics.map((d) => ({ code: d.code, message: d.message, file: d.span.file, line: d.span.line })),
+        outcomes,
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  it("a tuple behind readonly, an alias, a brand or an object is decoded through its tuple: exact positions, never `[array<num>]`", async () => {
+    const { externals } = await probeRests()
+    const params = (name: string): unknown => externals.find((e) => (e.origin as { export?: string }).export === name)?.params
+    const maybeStr = { k: "option", some: str, none: "undef" }
+    for (const name of ["roTupleRest", "tupleObjRest", "tupleEmptyRest", "brandedRest", "sameTuplesRest", "aliasRest", "aliasBrandedRest", "roAliasRest"]) {
+      expect({ name, params: params(name) }).toEqual({ name, params: [num, str] })
+    }
+    // an optional member stays its option; the empty tuple behind a brand is arity 0
+    expect(params("optionalObjRest")).toEqual([num, maybeStr])
+    expect(params("emptyBrandedRest")).toEqual([])
+    // an array stays one list of its element type, with or without the object part or `readonly`
+    for (const name of ["arrayObjRest", "roArrayRest", "roArrayObjRest"]) {
+      expect({ name, params: params(name) }).toEqual({ name, params: [{ k: "array", elem: num, readonly: false }] })
+    }
+  })
+
+  it("a union with a tuple member is one array of opaque, and the array fallback would differ", async () => {
+    const { externals } = await probeRests()
+    const entry = (name: string) => externals.find((e) => (e.origin as { export?: string }).export === name)
+    const opaqueList = (name: string): unknown => [{ k: "array", elem: { k: "opaque", origin: entry(name)?.origin }, readonly: false }]
+    // `[number] | [number, number]`: every member is a number list; the fallback's element type is `number`,
+    // so `array<num>` would claim a one-or-two-number list is any number of numbers, and `[number, string] | number[]`
+    // used to record `array<num>`, hiding the string
+    for (const name of ["unionSameElemRest", "unionMixedRest", "unionBrandedRest"]) {
+      expect({ name, params: entry(name)?.params }).toEqual({ name, params: opaqueList(name) })
+    }
+    // a union of plain arrays has no tuple member: the fallback is the exact answer
+    expect(entry("unionArraysRest")?.params).toEqual(opaqueList("unionArraysRest"))
+    expect(entry("unionArrayRoRest")?.params).toEqual([{ k: "array", elem: num, readonly: false }])
+  })
+
+  it("two tuples, or a tuple and an array, are refused TSL-E214 at the call; the other declarations still lower", async () => {
+    const { diagnostics, externals, outcomes } = await probeRests()
+    const refused = diagnostics.filter((d) => d.message.includes("external rest parameter"))
+    expect(refused.map((d) => d.code)).toEqual(["TSL-E214", "TSL-E214"])
+    expect(refused.every((d) => d.file === "input.ts" && d.line > 0)).toBe(true)
+    expect(refused[0]?.message).toContain("[number, ...string[]] & [number, string]")
+    expect(refused[1]?.message).toContain("[number, string] & readonly string[]")
+    expect(outcomes.get("call_tuplesRest")).toBe("refused")
+    expect(outcomes.get("call_tupleRoArrayRest")).toBe("refused")
+    expect(outcomes.get("call_tupleObjRest")).toBe("extracted")
+    expect(outcomes.get("call_unionMixedRest")).toBe("extracted")
+    // a refused call registers no external
+    expect(externals.some((e) => ["tuplesRest", "tupleRoArrayRest"].includes((e.origin as { export?: string }).export ?? ""))).toBe(false)
+  })
+
+  it("a module lists an id once: instantiations are widened, equal ones stay", async () => {
+    const { externals } = await probeRests()
+    const ids = externals.map((e) => e.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    const entry = (name: string) => externals.find((e) => (e.origin as { export?: string }).export === name)
+    const origin = entry("genericRest")?.origin
+    const opaque = { k: "opaque", origin }
+    // `genericRest(1, "x")`, `genericRest(true)`, `genericRest(2, true)`: arities differ, so one array of opaque
+    expect(entry("genericRest")?.params).toEqual([{ k: "array", elem: opaque, readonly: false }])
+    // `tupleRest` from two declarations with the same shape: unchanged, one entry
+    expect(entry("tupleRest")?.params).toEqual([num, str])
+    // `constrainedRest(1, "x")` and `(2, "y")` infer different literal types per position: opaque per position
+    const constrained = { k: "opaque", origin: entry("constrainedRest")?.origin }
+    expect(entry("constrainedRest")?.params).toEqual([constrained, constrained])
+    expect(entry("constrainedRest")?.result).toEqual({ k: "void" })
+    // `pickRest(1)` returns the literal `1`, `pickRest("a")` the literal "a": the list position and the result both widen
+    const picked = { k: "opaque", origin: entry("pickRest")?.origin }
+    expect(entry("pickRest")?.params).toEqual([picked])
+    expect(entry("pickRest")?.result).toEqual(picked)
+  })
+
+  it("no module of the golden corpus lists an external id twice", () => {
+    const dir = join(repositoryRoot(), "fixtures/golden/tsir")
+    const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as { schemaVersion?: unknown }
+    let seen = 0
+    for (const name of readdirSync(dir).filter((n) => n.endsWith(".tsir.json"))) {
+      const module = decodeTsirModule(manifest.schemaVersion, JSON.parse(readFileSync(join(dir, name), "utf8")))
+      const ids = module.externals.map((e) => e.id)
+      seen += ids.length
+      expect({ name, duplicated: ids.filter((id, i) => ids.indexOf(id) !== i) }).toEqual({ name, duplicated: [] })
+    }
+    expect(seen).toBeGreaterThan(0)
+  })
+})

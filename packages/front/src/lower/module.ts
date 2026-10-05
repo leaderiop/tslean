@@ -19,7 +19,7 @@ import type {
 } from "@ts-lean/tsir"
 import { walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
 import { certain, SyntaxKind, bindingKind } from "../tsapi.ts"
-import type { TypeRef } from "../tsapi.ts"
+import type { TupleElementKind, TypeRef } from "../tsapi.ts"
 import type { Node, SignatureRef, SourceFile, VariableStatement } from "../tsapi.ts"
 import { CODES, type DiagnosticCode } from "../diagnostics.ts"
 import { resolveOrigin } from "../origin.ts"
@@ -560,7 +560,7 @@ function lowerModuleDeclarations(ctx: LowerContext, file: Node, rel: string): Lo
     for (const entry of outcome) outcomes.push({ ...entry, span: span(ctx, statement) })
     void name
   }
-  return { functions, constants, externals, diagnostics, outcomes }
+  return { functions, constants, externals: oneEntryPerExternal(externals), diagnostics, outcomes }
 }
 
 /** Lower one top-level declaration; if its lowering throws (a node the
@@ -960,6 +960,7 @@ function lowerFunctionLikeBound(
     if (use !== undefined) return refuseExpr(ctx, "TSL-E400", node, `${name} ${use}`)
   }
   const externals = collectExternals(ctx, node, [params, statements, result])
+  if ("code" in externals) return externals
   const effects = effectSummary(statements, paramIds)
   return {
     function: {
@@ -1138,6 +1139,11 @@ function lowerModuleConst(
         continue
       }
     }
+    const constExternals = collectExternals(ctx, initializer, lowered)
+    if ("code" in constExternals) {
+      outcomes.push({ decl: id, status: "refused", codes: [constExternals.code as DiagnosticCode] })
+      continue
+    }
     constants.push({
       id,
       name,
@@ -1146,7 +1152,7 @@ function lowerModuleConst(
       value: lowered,
       span: span(ctx, statement),
     })
-    externals.push(...collectExternals(ctx, initializer, lowered))
+    externals.push(...constExternals)
     outcomes.push({ decl: id, status: "extracted", codes: [] })
   }
   return outcomes
@@ -1349,12 +1355,14 @@ function placeRoot(place: Place): LocalId | undefined {
  * Signatures resolve through the checker at the original call nodes. An
  * emitted id with no call node in the syntax walk fails loudly: the register
  * must never silently omit a trust point. */
-function collectExternals(ctx: LowerContext, node: Node, lowered: unknown): TsirExternal[] {
+function collectExternals(ctx: LowerContext, node: Node, lowered: unknown): TsirExternal[] | Diagnostic {
   const externals: TsirExternal[] = []
+  let refusal: Diagnostic | undefined
   const seen = new Set<string>()
   const emitted = new Set<string>()
   collectExternalIds(lowered, emitted)
   const walk = (current: Node): void => {
+    if (refusal !== undefined) return
     if (current.kind === SyntaxKind.CallExpression || current.kind === SyntaxKind.NewExpression) {
       // The ORIGIN lives on the callee (lowerCall resolves it there); the
       // call node itself has none.
@@ -1371,6 +1379,10 @@ function collectExternals(ctx: LowerContext, node: Node, lowered: unknown): Tsir
           seen.add(id)
           const signature = certain(() => ctx.adapter.resolvedSignature(current))
           const params = signature === undefined ? [] : externalParameters(ctx, signature, current, origin)
+          if ("code" in params) {
+            refusal = params
+            return
+          }
           const returnType = signature === undefined ? undefined : certain(() => ctx.adapter.signatureShape(signature).returnType)
           let result: TsirType
           if (returnType === undefined) {
@@ -1387,10 +1399,41 @@ function collectExternals(ctx: LowerContext, node: Node, lowered: unknown): Tsir
     for (const child of childNodes(current)) walk(child)
   }
   walk(node)
+  if (refusal !== undefined) return refusal
   for (const id of emitted) {
     if (!seen.has(id)) throw new Error(`internal error: the lowering emitted an extCall to ${id} but no call node for it was found, so it cannot be registered as an external`)
   }
   return externals
+}
+
+/** One entry per external id in a module (T-CHK-19, C09.17b). `collectExternals`
+ * deduplicates per declaration only, so a module whose declarations call the
+ * same id listed it once per declaration, and a generic callee at different
+ * instantiations (`genericRest(1, "x")` here, `genericRest(true)` there; `map<U>`
+ * at two element types) listed it with different `params` and `result`.
+ * Consumers keyed by id would see whichever came last. The module's record of an
+ * id is the WIDENING of every instantiation, never one of them: equal answers
+ * stay; positions that differ become `opaque`; lists of different arity become
+ * one `array` of `opaque` (the rest over-approximation of `externalParameters`).
+ * Order is first occurrence, so the output is deterministic. Today's consumers
+ * read only `id` (`translation.ts` writes one `-- extern <id>` comment line per
+ * entry, so a duplicated id was a duplicated line; the Lean `opaque` of a call
+ * is keyed by its call site in `externalSignature`, never by this record). */
+function oneEntryPerExternal(externals: readonly TsirExternal[]): TsirExternal[] {
+  const byId = new Map<string, TsirExternal>()
+  for (const external of externals) {
+    const prior = byId.get(external.id)
+    byId.set(external.id, prior === undefined ? external : widenExternal(prior, external))
+  }
+  return [...byId.values()]
+}
+
+function widenExternal(a: TsirExternal, b: TsirExternal): TsirExternal {
+  const opaque: TsirType = { k: "opaque", origin: a.origin }
+  const same = (x: TsirType, y: TsirType): boolean => JSON.stringify(x) === JSON.stringify(y)
+  const widen = (x: TsirType, y: TsirType): TsirType => (same(x, y) ? x : opaque)
+  const params: TsirType[] = a.params.length === b.params.length ? a.params.map((param, index) => widen(param, b.params[index] as TsirType)) : [{ k: "array", elem: opaque, readonly: false }]
+  return { id: a.id, origin: a.origin, params, result: widen(a.result, b.result), throws: a.throws }
 }
 
 /** The checker-resolved parameter types of an external's signature at its call
@@ -1414,11 +1457,27 @@ function collectExternals(ctx: LowerContext, node: Node, lowered: unknown): Tsir
  *    `undefined` for the empty tuple (it has no element flags), so the tuple
  *    fact with zero type arguments is the exact test; it is not the array
  *    fallback.
- *  - UNION of tuples rest (`...a: [number] | [string, boolean]`): the
- *    positional arity is not one list (overload-like), so it is recorded as
- *    ONE `array` of an `opaque` element, a DELIBERATE over-approximation (never
- *    the first member's list, which would claim an arity the other members
- *    deny).
+ *  - UNION rest with a tuple member (`...a: [number] | [string, boolean]`,
+ *    `[number, string] | number[]`, `([number] & Brand) | [string]`): the
+ *    positional arity is not one list (overload-like), and an array member's
+ *    element type says nothing of the tuple's positions (the fallback recorded
+ *    `array<num>` for `[number, string] | number[]`, narrower than the call). It
+ *    is ONE `array` of an `opaque` element, a DELIBERATE over-approximation,
+ *    never the first member's list. A union of plain arrays has no tuple member
+ *    and takes the array fallback (exact: the element type is the union's).
+ *  - INTERSECTION rest (T-CHK-19, C09.16), decided per shape (the table):
+ *      | `readonly [A, B]`, `Readonly<Pair>`, an alias, a `T extends [A, B]` at a call | the tuple's positions, exact (`tupleElements` sees through them) |
+ *      | `[A, B] & {}`, `[A, B] & [A, B]`                                           | exact: the checker already reduced it to the tuple |
+ *      | `[A, B] & {tag: 1}`, `[A, B] & Brand`, `[A, B?] & Brand`, `Pair & Brand`, `[] & Brand` | the ONE tuple member's positions, exact (the object part constrains no position; it was the array fallback `[array<num>]`, narrower) |
+ *      | `number[] & {tag: 1}`, `readonly number[]`, `readonly number[] & {tag: 1}` | the array fallback, exact (the element type) |
+ *      | `[A, ...B[]] & [A, B]`, `[A, B] & readonly B[]` (two tuples, or a tuple and an array) | REFUSED `TSL-E214` at the call: the members intersect position by position, which this list cannot state |
+ *    Every read (the intersection's members, each member's tuple decoding and
+ *    its array fact) is made for any rest type, so the lower-panic sweep reaches
+ *    it, and a refusal here refuses the declaration that makes the call
+ *    (`collectExternals` returns the diagnostic).
+ *  - One ID, many ENTRIES (C09.17b): `externalParameters` answers for ONE call.
+ *    `oneEntryPerExternal` merges every call of a module by id, widening
+ *    (differing positions `opaque`, differing arities one `array<opaque>`).
  *  - VARIADIC-GENERIC rest (`...a: [...T, string]`, `...a: T`): a call's
  *    RESOLVED signature has `T` instantiated, so the rest type is an ordinary
  *    tuple and is expanded exactly (`variadic<[number, number]>` records
@@ -1435,7 +1494,7 @@ function collectExternals(ctx: LowerContext, node: Node, lowered: unknown): Tsir
  *    named from its shape (`RecordAB`). It never embeds the path of the
  *    callee's declaring file nor a directory outside the repository root, so
  *    the same package declaration at any location records the same id. */
-function externalParameters(ctx: LowerContext, signature: SignatureRef, at: Node, origin: Origin): TsirType[] {
+function externalParameters(ctx: LowerContext, signature: SignatureRef, at: Node, origin: Origin): TsirType[] | Diagnostic {
   const shape = ctx.adapter.signatureShape(signature)
   const parameters = certain(() => shape.parameters) ?? []
   const count = parameters.length
@@ -1445,39 +1504,61 @@ function externalParameters(ctx: LowerContext, signature: SignatureRef, at: Node
     const mapped = type === undefined ? undefined : mapType(ctx.types, type, at, 0)
     return mapped === undefined || "code" in mapped ? opaque : mapped
   }
+  /** The positional members of a tuple type (the empty tuple is `[]`: `tupleElements` has no flags to read for it, but it is a tuple fact of zero type arguments), else `undefined`. Every read is made for any type. */
+  const decodeTuple = (type: TypeRef): readonly { readonly kind: TupleElementKind; readonly type: TypeRef }[] | undefined => {
+    const elements = certain(() => ctx.adapter.tupleElements(type))
+    const isTuple = certain(() => ctx.adapter.typeFacts(type).has("tuple"))
+    const typeArguments = certain(() => ctx.adapter.typeArguments(type))
+    if (elements !== undefined) return elements
+    return isTuple && typeArguments !== undefined && typeArguments.length === 0 ? [] : undefined
+  }
+  /** A type that is, or intersects, a tuple. */
+  const tupleish = (type: TypeRef): boolean => certain(() => ctx.adapter.intersectionParts(type)).some((member) => decodeTuple(member) !== undefined)
   const params: TsirType[] = []
+  const pushElements = (elements: readonly { readonly kind: TupleElementKind; readonly type: TypeRef }[]): void => {
+    for (const element of elements) {
+      // `TupleElementKind` is a tuple element role, not a syntax kind
+      const role = element.kind
+      if (role === "variadic") {
+        // the element's type is the spread's own array type, not an element type
+        params.push({ k: "array", elem: opaque, readonly: false })
+        continue
+      }
+      const mapped = mapOf(element.type)
+      const trailing = role === "rest"
+      // an optional element's checker type already carries `undefined`, so it maps to its `option`
+      params.push(trailing ? { k: "array", elem: mapped, readonly: false } : mapped)
+    }
+  }
   for (let index = 0; index < count; index++) {
     if (rest && index === count - 1) {
       const restSymbol = parameters[index]
       const restType = restSymbol === undefined ? undefined : certain(() => ctx.adapter.typeOfSymbol(restSymbol))
-      const tuple = restType === undefined ? undefined : certain(() => ctx.adapter.tupleElements(restType))
-      if (tuple !== undefined) {
-        for (const element of tuple) {
-          // `TupleElementKind` is a tuple element role, not a syntax kind
-          const role = element.kind
-          if (role === "variadic") {
-            // the element's type is the spread's own array type, not an element type
-            params.push({ k: "array", elem: opaque, readonly: false })
-            continue
-          }
-          const mapped = mapOf(element.type)
-          const trailing = role === "rest"
-          // an optional element's checker type already carries `undefined`, so it maps to its `option`
-          params.push(trailing ? { k: "array", elem: mapped, readonly: false } : mapped)
-        }
-        continue
-      }
       if (restType !== undefined) {
         // every read is made for any rest type (an array rest too), so each is reached and `certain`
-        const isTuple = certain(() => ctx.adapter.typeFacts(restType).has("tuple"))
-        const typeArguments = certain(() => ctx.adapter.typeArguments(restType))
-        const parts = certain(() => ctx.adapter.unionParts(restType)) ?? []
-        const tupleParts = parts.map((part) => certain(() => ctx.adapter.typeFacts(part).has("tuple")))
-        // the empty tuple: `tupleElements` has no flags to read, but it is a tuple of zero type arguments
-        if (isTuple && typeArguments !== undefined && typeArguments.length === 0) continue
-        // a union of tuples is not one positional list: one explicit over-approximation
-        if (parts.length > 1 && tupleParts.every((isTupleMember) => isTupleMember)) {
+        const unionMembers = certain(() => ctx.adapter.unionParts(restType))
+        const members = certain(() => ctx.adapter.intersectionParts(restType))
+        const decoded = members.map((member) => decodeTuple(member))
+        const memberIsArray = members.map((member) => certain(() => ctx.adapter.typeFacts(member).has("array")))
+        const text = certain(() => ctx.adapter.typeText(restType, at))
+        const unionHasTuple = unionMembers.map((member) => tupleish(member))
+        // a union with a tuple member is not one positional list (the arity differs by member, or a member is a list
+        // whose element type says nothing of the tuple's positions): one explicit over-approximation, tested first so
+        // that no single type is read as a union
+        if (unionMembers.length > 1 && unionHasTuple.some((isTupleMember) => isTupleMember)) {
           params.push({ k: "array", elem: opaque, readonly: false })
+          continue
+        }
+        const tuples = decoded.flatMap((elements, member) => (elements === undefined ? [] : [member]))
+        if (tuples.length > 1 || (tuples.length === 1 && members.length > 1 && memberIsArray.some((isArray) => isArray))) {
+          // two tuples, or a tuple and an array, intersect position by position: not a list this record can state
+          return refuseExpr(ctx, "TSL-E214", at, `a call whose external rest parameter cannot be recorded as one list: it has the type \`${text}\`, an intersection of several tuples or of a tuple and an array`)
+        }
+        const [only] = tuples
+        // a single tuple (bare, readonly, aliased, instantiated, or intersected with an object): its members are the positions
+        const elements = only === undefined ? undefined : decoded[only]
+        if (elements !== undefined) {
+          pushElements(elements)
           continue
         }
       }
