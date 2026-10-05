@@ -3,7 +3,7 @@ id: T-TRK-08
 title: "scripts/mutation-demo.mjs mutates a temp copy, not fixtures/apps/permission-key.ts; the purity pin covers scripts/** mutation demos; el-check scratch dir investigated; static-tripwire survivors hardened"
 phase: TRK
 lane: process
-status: in-progress
+status: review
 owner: impl-T-TRK-08
 claimed_at: 2026-10-05T01:19Z
 size: S
@@ -145,3 +145,16 @@ No script in the repository (and nothing a script spawns) rewrites, even transie
 - Mutations (my 5 plus implementer's 12 not re-run in full; M1/E/dest/seam re-run): A seam also writes the repo fixture -> KILLED (2 tests); B `restored` hard-coded -> SURVIVED; C `SCRIPT_ALLOWED` widened -> SURVIVED; D destination rule reverted to first arg -> KILLED (1 test); E cli scratch back in cwd -> KILLED (2 tests); plus the implementer's M1 shape via unfixed demo -> poller exit 1. Run 5, killed 3, survivors 2 (B, C).
 - Full `pnpm check` and merge NOT run (bounce at step 4/1). Baseline-only: n/a. Worktree and branch kept.
 - Next: fix F1 (with guard test + mutation), tighten F2, note F3 in the survey, set `status: review`.
+
+### 2026-10-05T04:15Z · impl-T-TRK-08 · in-progress → review
+- Did (review round 1, F1 to F3), rebased onto current main:
+  - **F1 fixed.** `src/cli.ts check` starts lean with the process cwd (the repository root) again and an ABSOLUTE scratch path, so the elan proxy reads the repository's `lean-toolchain` whatever the temp root is. The scratch-dir prefix is stripped from lean's output (`leanOut.split(tmpDir + sep).join("")`) and the remap regex accepts any directory before `el-check-…/`, so the report stays byte-identical modulo the el-check directory. My earlier runs hid the bug because `TMPDIR=<worktree>/.tmp` is under the repo; accepted as the reviewer found it. Guard test (in the already-spawning `tests/contract-command.test.ts`): a stub `lean` under a fake `HOME`, `TMPDIR=/tmp` (outside the repository), asserts lean's cwd is the repository root (and holds `lean-toolchain`), the argument is an absolute `/tmp/…/Check.lean`, and nothing appears at the repository root. It FAILS on the previous code (`cwd: tmpDir`; verified) and passes now. The static test in `test-tree-purity.test.ts` now also forbids `cwd: tmpDir`.
+  - **14-case old-vs-new comparison** (proven fixtures, mutated copy, broken proof, preludes; 42 output files each): old `main` cli vs new cli with `TMPDIR` inside the repo AND with `TMPDIR=/tmp`: exit codes, stdout and stderr identical after removing the random `el-check-XXXX/` scratch name; 0 differing files in both. No scratch left at the repository root.
+  - **F2 fixed.** The ALLOWED set is pinned to exactly `scripts/gen-lean-tokens.mjs` and `scripts/lean-scenarios.mjs`; `checkMode` is now a RegExp of the code that really implements the mode (`process.argv.includes("--check")`, `mode === "--check"`) and must match; a test pins that `restored` is derived from the two sha256 digests (`fixtureSha256 = { before: shaBefore, after: sha256Of(FIXTURE) }`, one `.restored =` assignment, comparing them).
+  - **F3 recorded.** `packages/front/src/specs.ts` `.ts-lean-specs-*` (project root, owner-tagged names, own signal cleanup and stale sweep with tests, no gate lists the root) is a named accepted exception in `CWD_SCRATCH_ACCEPTED`, scanned by the same guard test as `src/cli.ts` and `g2-pack.mjs`. Not moved: the compiler resolves the spec fixture project from inside the project root (moving it would change the specs wiring tests; out of this task's touches).
+- Acceptance (after the rebase):
+  - `pnpm exec vitest run tests/test-tree-purity.test.ts tests/vitest-projects.test.ts tests/contract-command.test.ts` -> exit 0, 44 passed.
+  - `node scripts/check-mutation-demo-copy.mjs` -> exit 0 (1265 reads, 0 mutated); with main's unfixed `mutation-demo.mjs` -> exit 1.
+  - `pnpm typecheck:packages` -> exit 0; `node scripts/check-front-hygiene.mjs` -> exit 0; `node scripts/check-plan.mjs` -> exit 0. `node .tasks/tracker.mjs` exits 1 on the branch only because TRACKER is stale for the status (regenerated on main). Full `pnpm check` not re-run on request (load); it was green on the round-1 tree, and this round changes `src/cli.ts` (lean cwd) and two test files.
+- Probes: 16 mutations run on the purity file (the 12 of round 1, plus B hard-coded `restored = true`, E `specs.ts` exception removed, F `checkMode` code absent, G `cwd: tmpDir` reintroduced; C = ALLOWED naming the demo with `checkMode /spawnSync/` is M3): 16 killed, 0 survivors. The reviewer's mutant for F1 is killed by the new contract-command guard (verified against the old code).
+- Deviations: none new. Open: the follow-up to wire `scripts/check-mutation-demo-copy.mjs` into the gate (already ruled by the reviewer).
