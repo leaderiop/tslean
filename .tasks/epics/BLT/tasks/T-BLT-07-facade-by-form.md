@@ -3,7 +3,7 @@ id: T-BLT-07
 title: "The translator and SMT emit by form: FACADE replaces the library tables"
 phase: BLT
 lane: translate
-status: in-progress
+status: review
 owner: implementer-T-BLT-07
 claimed_at: 2026-10-05T18:42Z
 size: M
@@ -190,15 +190,15 @@ A receiver typed as a string literal (`s: "lit"`, or a `const` of literal type) 
 
 
 ## Acceptance criteria
-- [ ] Corpus byte-identical: `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exits 0.
-- [ ] Completeness by type: temporarily deleting one `FACADE` entry makes `pnpm typecheck:packages` fail (shown once in the handoff).
-- [ ] New and guard suites: `pnpm vitest run packages/translate/test/facade.test.ts packages/translate/test/libconst-rows.test.ts packages/translate/test/array-index-callbacks.test.ts packages/translate/test/array-sort.test.ts packages/translate/test/set-has.test.ts packages/translate/test/recursive.test.ts packages/smt` → pass.
-- [ ] Deletion check: `test ! -e packages/translate/test/libcall-rows.test.ts` exits 0.
-- [ ] Deletion check: `rg -n "LIB_CALL_TABLE|SET_HAS_MODELS|INDEX_CALLBACK_ROWS|LIB_CALL_MODELS|LIB_CALL_FACADE_NAMES|DEFAULT_SORT_ROWS|LIB_CONST_VALUES|LIB_CONSTS|libRow\b" packages/*/src packages/*/test` → no match.
-- [ ] Deletion check: `rg -n '"lib:es/' packages/translate/src packages/smt/src` → no match.
-- [ ] Spec gates: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0.
-- [ ] `pnpm check` exits 0.
-- [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`).
+- [x] Corpus byte-identical: `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exits 0.
+- [x] Completeness by type: temporarily deleting one `FACADE` entry makes `pnpm typecheck:packages` fail (shown once in the handoff).
+- [x] New and guard suites: `pnpm vitest run packages/translate/test/facade.test.ts packages/translate/test/libconst-rows.test.ts packages/translate/test/array-index-callbacks.test.ts packages/translate/test/array-sort.test.ts packages/translate/test/set-has.test.ts packages/translate/test/recursive.test.ts packages/smt` → pass.
+- [x] Deletion check: `test ! -e packages/translate/test/libcall-rows.test.ts` exits 0.
+- [x] Deletion check: `rg -n "LIB_CALL_TABLE|SET_HAS_MODELS|INDEX_CALLBACK_ROWS|LIB_CALL_MODELS|LIB_CALL_FACADE_NAMES|DEFAULT_SORT_ROWS|LIB_CONST_VALUES|LIB_CONSTS|libRow\b" packages/*/src packages/*/test` → no match.
+- [x] Deletion check: `rg -n '"lib:es/' packages/translate/src packages/smt/src` → no match.
+- [x] Spec gates: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0.
+- [x] `pnpm check` exits 0.
+- [x] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`).
 
 ## Pitfalls
 - **Byte identity.** The rendered text includes parenthesisation and the binding name (`bindMonadic(fn.split(".").pop(), …)`). Port `emit` to return exactly today's `fn` and argument strings, and keep the binding logic in `emitExpr`.
@@ -216,3 +216,29 @@ A receiver typed as a string literal (`s: "lit"`, or a `const` of literal type) 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T22:40Z · implementer-T-BLT-07 · claimed → review
+- Did: `packages/translate/src/facade.ts` (new: `FacadeCall`, `FacadeRow`, `FACADE` keyed by `FormId`, `facadeNames()`, `facadeMonadic()`, `setKey`; every argument-layout rule of the old branches lives in its row's `emit`; `Map.new:copy`/`Map.new:entries`/`Set.new:copy` refuse TSL-E500 "not modelled yet (T-BLT-08)"; `Array.isArray` refuses, it is a type test). `translate/src/expr.ts`: `libCall` is `libCallForm(expr, declResolver(decls))` then `FACADE[form].emit`, `null` refused TSL-E500 as before; the flat/concat tuple refusals compare the form (idiom 10 gone); `libConst` and the `undefined` nil test read `builtinConstant`; `LIB_CALL_TABLE`, `SET_HAS_MODELS`, `INDEX_CALLBACK_ROWS`, `LIB_CALL_MODELS`, `LIB_CALL_FACADE_NAMES`, `DEFAULT_SORT_ROWS`, `LIB_CONST_VALUES`, `libRow`, the six reshaping branches and `setKey` (moved) deleted; `isMonadic` reads `facadeMonadic`. `smt/src/encode.ts`: `ROUNDING: ReadonlyMap<FormId, RoundKind>`, its one use keys on `libCallForm`. `front/src/lower/expr.ts`: derived `LIB_CONSTS` deleted. Tests: new `facade.test.ts` (complete-by-type, per-form emission without Lean, recorded form read by `emitExpr`, `isMonadic`, tuple refusals, the real-Lean `#check @name` probe and control moved from `libcall-rows.test.ts`, split-on-literal Node-vs-Lean); `libcall-rows.test.ts` deleted (and replaced in `SPAWNING_TESTS` by `facade.test.ts`); `libconst-rows.test.ts` rewritten over `builtinConstants()`; `recursive.test.ts` corpus check is "every ES libCall carries a form with a FACADE row", hand-built libCalls carry a form; `convert.test.ts` hand-built ES libCalls carried `form: null` (T-FLOW-06) and now carry their form; `builtins-parity.test.ts` iterates `builtinConstants()`. T-BLT-06 review survivors: `form-migration.test.ts` too-few arguments (0.3 and 0.2), `decodeTsirModule` `{ types }` (cross-module element type, with/without context, program-level), alias-following (alias of `number`, alias chain to a record, alias of `undefined`), `libCallThrows` form-less "unknown"; `builtins-forms.test.ts` the literal-receiver rule. Optional widening DONE: `String.split` accepts a string-literal-typed receiver (`forms.ts`, one rule), front test `string-literal-receiver.test.ts` + shared fixture `translate/test/fixtures/string-literal-receiver/`, Node-vs-Lean guards in `facade.test.ts`. Spec 014 rev 1.7 §6.3 first paragraph, spec/README rev 1.206 (CCR-EL-209).
+- Acceptance:
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exit 0 (129 byte-identical); also `gen-tsir-goldens`, `gen-lean-grids`, `gen-lean-tokens`, `gen-loop-examples` `--check` exit 0.
+  - Byte identity beyond the corpus: a script emitted every `packages/translate/test/fixtures/*` program on `main` (e8fca66b) and on the branch and diffed the generated files: the only difference is the new `string-literal-receiver` fixture (182 vs 188 files; no existing fixture's text changed).
+  - Completeness by type: deleting `"Math.pow": math("pow")` from `FACADE` makes `pnpm typecheck:packages` exit 1 with `facade.ts(80,14): error TS2741: Property '"Math.pow"' is missing in type ...`; restored.
+  - `pnpm vitest run packages/translate/test/facade.test.ts packages/translate/test/libconst-rows.test.ts packages/translate/test/array-index-callbacks.test.ts packages/translate/test/array-sort.test.ts packages/translate/test/set-has.test.ts packages/translate/test/recursive.test.ts packages/smt`: green inside `pnpm check` (vitest step). Standalone runs under load 160-280 timed out three times for load reasons only (`array-index-callbacks` Lean probe `status null` after the 200 s `spawnSync` timeout; `smt/replay-inputs` solver `unknown` at the 5 s limit); both pass in the full run at lower load.
+  - `test ! -e packages/translate/test/libcall-rows.test.ts` exit 0; the deletion `rg` over `packages/*/src packages/*/test` exit 1 (no match); `rg '"lib:es/' packages/translate/src packages/smt/src` exit 1 (no match).
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0 (202 registered, 202 cited).
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (2 stale-tracker warnings, by design on a branch).
+  - `pnpm check` exit 0 (`run-check: all steps passed`) with exactly the 3 KNOWN-FAILURE evaluate-decision lines. Required: the diff touches `vitest.config.ts`. Run at load 190 (other projects, 4 `product_queries` test processes of another repo) because it did not fall below 50 in 40 minutes of polling; load fell to 35-50 during the run.
+- Tree: `429b2add1e304b719e9649014eee1d8cb5d93ead` at 86f5aab2 (code); base `e8fca66b` (main unmoved); the handoff commit follows.
+- Baseline-only: yes.
+- Probes: 20 mutations. Killed: A `Set.has` hasM condition; B `slice` default end; C `includes` equality; D `Math.max` list separator; E `sortDefaultStr` monadic flag; F `split` limit option; G `Set.new` key from the result type; H `emitExpr` derives instead of reading the recorded form; I `libConst` `undefined` branch; J `nilConstKind` through `builtinConstant`; K SMT `ROUNDING` row dropped; L SMT ignores the form; M `facadeMonadic` always true (SURVIVED the first suites, killed after adding the `isMonadic` test); N flat-over-tuples refusal; O concat-with-tuple refusal (SURVIVED, the branch is unreachable from the front since `Array.concat` accepts only an array argument; killed by a hand-built-node test added in `facade.test.ts`); P string-literal widening removed (`builtins-forms.test.ts` and the front test); the four T-BLT-06 review survivors: Q1 `< min - 1`, Q2 `...extraTypes` dropped, Q3 `declResolver.resolve` stops following aliases, Q4 `libCallThrows` returns null: all four KILLED by the new tests. Survivors now: none.
+- Regenerated artifacts: unchanged (goldens, corpus, digest all byte-identical; `git status` clean after `pnpm check`).
+- Flakes: `array-index-callbacks` Lean probe `status null` and `smt/replay-inputs` solver timeout under load 160-280 (passed in the full run); `tests/test-tree-purity` did not flake.
+- Evidence: branch `tsl/T-BLT-07-facade-by-form`.
+- Deviations:
+  1. The brief says T-BLT-07 makes `libCall.form` required and deletes the derivation branch of `libCallForm`. The task file, D-03/D-10 (T-BLT-06's typing note) and T-BLT-08's `touches` (`schema.ts`) give that to T-BLT-08, and the amendment tests ("`libCallThrows` on a form-less ES call", converted by T-BLT-08) presuppose the optional field. I followed the task file: the field stays optional, `deriveLibCallForm`/`declResolver` stay, the translator and SMT never derive (they call `libCallForm`, which only falls back for hand-built nodes). `schema.ts` was not touched. Accepted.
+  2. `touches` amended: `packages/front/test/builtins-parity.test.ts` (read `LIB_CONSTS`), `packages/tsir/src/builtins/es/constants.ts` (stale comment about the deleted tables), `packages/translate/test/convert.test.ts` (hand-built ES libCalls with `form: null`, which the old tables accepted), `packages/translate/test/fixtures/string-literal-receiver/**`, `vitest.config.ts` (`SPAWNING_TESTS`: `libcall-rows` replaced by `facade`). `check-plan` reports no V8 error.
+  3. `FacadeCall` gained `bareArgs` (the arguments unparenthesised, for the `Math.max`/`min` list); `emit` returns the whole argument list including the receiver, and a refusal is returned as a value (`emitExpr` throws it). The names of the key constructors, `TsLean.Array.length`, `TsLean.JsNum.int` and `_root_.List.map` joined `names` and are probed in real Lean.
+  4. `Array.isArray` has a row that refuses (its form is lowered to a type test, never a libCall), alongside the three T-BLT-08 forms.
+  5. Two commits for the port were not kept separate (`facade.ts` plus the switch landed together); the byte-identity evidence is the corpus check plus the fixture-emission diff above.
+- Open: none to file. For T-BLT-08: `libCallThrows`'s form-less test (`form-migration.test.ts`) is the one to convert/delete when `form` becomes required; the `Map.new:copy`/`Map.new:entries`/`Set.new:copy` rows in `facade.ts` are the ones to fill. The widening is recorded: string-literal receivers of `split` are now modelled (previously the opaque external).
+- Next: reviewer rebases on `main` (spec/README revision 1.206 may collide with T-FLOW-11's CCR-EL-208 row: renumber the revision only), re-runs gen-tsir-goldens, gen-corpus-lean, the digest generator in that order, `pnpm check`.
