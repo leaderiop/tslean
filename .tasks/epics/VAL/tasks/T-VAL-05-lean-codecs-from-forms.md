@@ -3,7 +3,7 @@ id: T-VAL-05
 title: "Lean codecs rendered from value forms; thrown values of every encodable type go through them"
 phase: VAL
 lane: translate
-status: in-progress
+status: review
 owner: impl-VAL-05
 claimed_at: 2026-10-05T07:41Z
 size: L
@@ -290,3 +290,21 @@ export function codecBlock(mod: TsirModule, codec: ValueCodec, groups: TypeGroup
 - CCR: CCR-EL-200 only; README 1.202 / 008 1.33 / 009 1.7 entries each mention the folded changes (E510 codec namespace in 008 and README, structural undefined in 009 §7.4); order against 201/202 in README is the existing 1.202 > 1.201 > 1.200; spec scripts exit 0.
 - Not run: DRT nightly, census (qadi not touched; nothing written under ../qadi). Process note: the implementer's stray `pkill -f never` (matched nothing) is noted, not repeated.
 - Gaps to file (the filer, not me): (1) E510 codec-namespace refusal is coarser than the clash (could refine to refuse only on an actual `enc_/dec_/encS_` name); (2) the four E510 survivors above (E1, E3, E4, E7) need tests, may be folded into this task's next round; (3) check which other regenerated artifacts outside TsLeanCorpus (`scripts/gen-*`) a translator change can move and have `--check` in the cheap-gate list of PROTOCOL 7.
+
+### 2026-10-05T15:30Z · impl-VAL-05 · in-progress → review (review round 2: G1, E510 refinement, mutations)
+- Did:
+  - G1: `touches` amended with `lean/TsLean/Examples/EmittedLoops.lean`; regenerated with `node --experimental-strip-types scripts/gen-loop-examples.mjs` (the file gains the `...Loops.Input.Codec` block); `lake build TsLean.Examples.EmittedLoopProofs` exit 0. Every other `scripts/gen-*.mjs` was run in its check form against the final tree: gen-loop-examples, gen-corpus-lean, gen-tsir-goldens, gen-lean-grids, gen-lean-tokens, all `--check`, all exit 0 (only EmittedLoops was stale).
+  - E510 refined (finding gaps 1-2, E1 E3 E4 E7): the codec-namespace clash left `LeanNames.layoutProblems` (it needs the codec names) for `codecClashProblems(program, view, skip)` in `codec.ts`, called by `assemble` (translation.ts) with the modules the structural layout problems already refuse; both lists are merged and sorted by module. A module `<m>/codec.ts` is refused only when a function or constant it declares has the exact spelling of a name the codecs of `<m>.ts` define in `<Root>.<M>.Codec`; the defined names are READ FROM `codecBlock`'s own `def`/`partial def` lines (no second list: `enc_`, `dec_`, `encS_`, refused declarations define none, enums and aliases have none). Types are never `enc_/dec_/encS_` so they are not compared. The namespaces are compared exactly (`p/CODEC.ts` is not `P.Codec`). Message now names the clashing names. Spec 008 TSL-E510 row and the 1.33 history text, README 1.202 text updated inside CCR-EL-200 (009 has no E510 text; unchanged).
+  - Tests (`layout-problems.test.ts`, 8 new cases): clash with named, sorted names (record, union with `encS_`, constant, nested/other-case holder); recursive record (partial def); non-clash (other record's codec names); one-sided/clash-free/unrelated; enum-only, alias-only holders; refused (lone-surrogate) record; strict `Codec` case (`CODEC`, `codecs`, `codec/x`, `Codec`); module with another layout problem gets one diagnostic and is not a holder; sort order across modules and kinds.
+- Acceptance (final tree = commit 6941b79f plus this handoff):
+  - `pnpm vitest run packages/translate` exit 0 (56 files, 531 tests)
+  - `pnpm check` (load 4.5 before start) exit 0, `run-check: all steps passed`, 53-loop-examples ok, exactly 3 KNOWN-FAILURE lines (evaluate-decision differential)
+  - `pnpm ts-lean drt --profile pr --jobs 4` exit 0, PASS 16603 cases (the run rewrote `.reports/tsl/drt/divergences.json` profile nightly -> pr; reverted, not committed; DRT nightly not run)
+  - spec check-registries / check-links / check-ccr exit 0; `check-plan` exit 0; `pnpm typecheck:packages` exit 0; `check-front-hygiene` exit 0
+  - generators `--check` (5): exit 0 each; `lake build TsLean.Examples.EmittedLoopProofs` exit 0
+- Probes (mutations of the new code, each against layout-problems.test.ts): 13 run, 11 killed (any-defined instead of common-name; case-insensitive Codec suffix; no skip, in the function and at the call; no final sort; lowercased holder key; constants dropped; functions dropped; `partial` dropped from the def reader; holder definitions empty; missing-holder guard removed; names unsorted). 2 survivors were EQUIVALENT and the code was simplified instead: first-holder-wins guard (two live modules never share a namespace: the layout refuses the second) and type names in the compared set (a type is never `enc_/dec_/encS_`). Reviewer's E1 E3 E4 E7 now killed by tests (E1 by the enum/alias rows, E3 strict-case, E4 skip, E7 sort).
+- Regenerated artifacts: EmittedLoops.lean changed (codec block); corpus, TSIR goldens, digest, grids, tokens unchanged (all `--check` identical).
+- Flakes: none. Load at the full check 4.5.
+- Deviations: (1) no new CCR number (folded into CCR-EL-200, as before). (2) the full check ran on 6941b79f; this handoff entry (task file only) is committed after it.
+- Open: none new. `qadi-e2e.json` still not regenerated (T-TRK-16). Nothing written under ../qadi.
+- Next: reviewer re-run; a PROTOCOL 7 cheap-gate list may want the `gen-loop-examples --check` (a translator change moves it; `check` step 53 runs it).
