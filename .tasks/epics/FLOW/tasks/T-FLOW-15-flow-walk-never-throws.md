@@ -3,9 +3,9 @@ id: T-FLOW-15
 title: "The flow enumeration never throws an internal error on valid TypeScript: a call of a narrowed optional function local lowers, and the internal-error sweep pins the class"
 phase: FLOW
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-flow15
+claimed_at: 2026-10-05T00:14Z
 size: M
 priority: critical-path
 depends_on: []
