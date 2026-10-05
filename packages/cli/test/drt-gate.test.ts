@@ -384,6 +384,21 @@ describe("a runner fault fails the gate as a `fault` divergence (D-06 A1)", () =
     }, 120000)
   }
 
+  // T-RUN-03 review round 3 F9: the same death in a shared worker's single final settle is the same fault.
+  for (const [name, cases] of [["leakyExit", 3], ["leakySpin", 2]] as const) {
+    it(`${name} (shared worker, ${cases} cases): the death or block of the final settle is a \`fault\` divergence too, the cases agree`, async () => {
+      const report = await run([settleFn(name)], cases)
+      const fn = report.functions[0]!
+      expect(fn.ok + fn.outOfModel, "cases").toBe(cases)
+      expect(fn.divergences).toBe(0)
+      expect(fn.harness).toBe(0)
+      expect(faults(report).length).toBeGreaterThan(0)
+      expect(faults(report)[0]!.detail).toMatch(/killed the worker|blocked the worker/)
+      expect(report.divergences.filter((d) => d.kind !== "fault")).toEqual([])
+      expect(report.verdict).toBe("fail")
+    }, 120000)
+  }
+
   // Gap A: a module that still holds a timer or request at the settle bound gets one deterministic warning; the verdict does not move.
   it("a module that holds an interval gets a `pending` warning (once per module, whatever its isolation); an unref()ed interval is not seen; the verdict and counts are those of a clean run", async () => {
     for (const mutatesCaptures of [false, true]) {
