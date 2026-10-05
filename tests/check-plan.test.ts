@@ -732,3 +732,42 @@ describe("the real repository", () => {
     }
   })
 })
+
+describe("check-plan federation: reviewer-pinned mutants (T-TRK-01 review)", () => {
+  const active = { status: "claimed", owner: "p", claimed_at: "2026-10-01" }
+
+  it("rejects a duplicate CCR between two .tasks tasks", () => {
+    const root = makePlan([], own({ id: "T-TRK-01", ccr: "CCR-EL-901" }, { id: "T-TRK-02", ccr: "CCR-EL-901" }))
+    expect(errorsOf(root)).toContainEqual(expect.stringContaining("duplicate ccr CCR-EL-901 (also T-TRK-01)"))
+  })
+
+  it("does not let a task that does not wait for the fulfiller off V10", () => {
+    const root = makePlan(
+      [{ id: "T-M0-01", touches: ["src/a.ts"], ...active }],
+      own({ id: "T-TRK-01", fulfils: ["T-M0-01"], touches: ["src/a.ts"], ...active }, { id: "T-TRK-02", touches: ["src/a.ts"] }),
+    )
+    expect(errorsOf(root)).toContainEqual(expect.stringContaining("T-TRK-02"))
+    expect(errorsOf(root)).toContainEqual(expect.stringContaining("of in-flight T-M0-01"))
+  })
+
+  it("lists a task that depends on a done .plan task as eligible, and hides one whose fulfils target is held", () => {
+    const ready = makePlan([{ id: "T-M0-01", status: "done" }], own({ id: "T-TRK-01", depends_on: ["T-M0-01"] }))
+    expect(tasksTrackerSection(renderTasksTracker(loadPlan(ready)), "2. Eligible now")).toContain("[T-TRK-01]")
+    const held = makePlan([{ id: "T-M0-01", touches: ["src/held.ts"], ...active }], own({ id: "T-TRK-01", fulfils: ["T-M0-01"], touches: ["src/other.ts"] }))
+    expect(tasksTrackerSection(renderTasksTracker(loadPlan(held)), "2. Eligible now")).not.toContain("[T-TRK-01]")
+  })
+})
+
+describe("tracker.mjs shim: reviewer-pinned mutants (T-TRK-01 review)", () => {
+  it("accepts the historical --check flag, prints .tasks warnings, and stays silent about .plan errors", () => {
+    const root = makePlan([{ id: "T-M0-01" }], { tasks: [{ id: "T-TRK-01", human_gate: "H-14" }], gates: [{ id: "H-14", resolved: false }] })
+    capture(() => trackerShimMain(["--write"], root))
+    expect(capture(() => trackerShimMain(["--check"], root))).toEqual({
+      code: 0,
+      out: ["warn tracker: warning: T-TRK-01 waits on human gate H-14", "log tracker: 2 tasks, 1 findings, 1 decisions valid (1 warning(s))"],
+    })
+    const planBroken = makePlan([{ id: "T-M0-01", depends_on: ["T-M0-99"] }], own({ id: "T-TRK-01" }))
+    capture(() => trackerShimMain(["--write"], planBroken))
+    expect(capture(() => trackerShimMain([], planBroken))).toEqual({ code: 0, out: ["log tracker: 2 tasks, 1 findings, 1 decisions valid"] })
+  })
+})
