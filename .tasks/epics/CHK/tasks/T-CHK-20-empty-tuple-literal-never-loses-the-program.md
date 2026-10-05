@@ -3,9 +3,9 @@ id: T-CHK-20
 title: "An empty tuple type `[]` or literal never loses the program: contain the trust scan's type query and refuse the one declaration by kind"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-CHK-20
+claimed_at: 2026-10-05T13:12Z
 size: S
 priority: critical-path
 depends_on: [T-CHK-06]
