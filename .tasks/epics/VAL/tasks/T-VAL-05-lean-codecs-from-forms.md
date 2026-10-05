@@ -3,7 +3,7 @@ id: T-VAL-05
 title: "Lean codecs rendered from value forms; thrown values of every encodable type go through them"
 phase: VAL
 lane: translate
-status: review
+status: done
 owner: impl-VAL-05
 claimed_at: 2026-10-05T07:41Z
 size: L
@@ -308,3 +308,15 @@ export function codecBlock(mod: TsirModule, codec: ValueCodec, groups: TypeGroup
 - Deviations: (1) no new CCR number (folded into CCR-EL-200, as before). (2) the full check ran on 6941b79f; this handoff entry (task file only) is committed after it.
 - Open: none new. `qadi-e2e.json` still not regenerated (T-TRK-16). Nothing written under ../qadi.
 - Next: reviewer re-run; a PROTOCOL 7 cheap-gate list may want the `gen-loop-examples --check` (a translator change moves it; `check` step 53 runs it).
+
+### 2026-10-05T17:30Z · reviewer3-VAL-05 · review → done
+- Did: round-3 review. Verified (a) EmittedLoops fixed, `touches` amended, all 5 `scripts/gen-*.mjs --check` exit 0 (before and after rebase), `lake build TsLean.Examples.EmittedLoopProofs` exit 0; (b) refined TSL-E510 attacked with real projects (extract, translate, Lean): `p.ts`+`p/codec.ts` clashing on `enc_Record_Point` (record), nested `a/b.ts`+`a/b/codec.ts` on `encS_Union_AB`, constant `dec_Union_K`, recursive record `enc_Record_Wrap`, deep `a/b/codec.ts`+`a/b/codec/codec.ts`: all refused TSL-E510 naming the names (exit 2). Non-clashes translate and every generated file (incl. Oracle files) compiles in real Lean: other names plus a constant `Codec`, root `codec.ts`, `p/CODEC.ts`, `p/codecs.ts`. Ground truth: hand-forcing the clashing def makes a file importing both modules fail ("environment already contains Proj.P.Codec.enc_Record_Point from Proj.P"); the same file imports fine without the clash. Oracle references codecs fully qualified, so no ambiguity route; (c) F1-F5 hold; (d) CCR-EL-200 consistent, rebased onto main 4c6a9632 (T-BLT-06): README conflict resolved keeping both entries: 1.202 = CCR-EL-203 (merged first), 1.203 = CCR-EL-200 (Revision 1.203), per-commit conflicts re-resolved the same way.
+- Acceptance: vitest translate+tsir+drt+cli/verify+vitest-projects+test-tree-purity+check-translate-imports exit 0 (86 files, 2381 passed, pre-rebase); after the rebase onto 4c6a9632 `pnpm check` exit 0 (load 3.9), run-check: all steps passed, exactly 3 KNOWN-FAILURE lines; generators `--check` (tsir goldens, corpus, grids, tokens, loop examples) exit 0 on the rebased tree, no artifact regenerated; check-plan exit 0.
+- Tree: fc563483da1b17a02681d90d55e535fb42da3636; base 4c6a9632 (then rebased onto the tracker-only main)
+- Baseline-only: yes (3 evaluate-decision differential)
+- Probes: 12 mutations, all killed: compare undef rule off; E510 any-defined, no sort, case-insensitive Codec, no skip, constants dropped, call-site skip dropped; closure off; structural unions off; record structural closure off; structural mode ignored; tag hard-coded `_tag`. Survivors: none.
+- Regenerated artifacts: unchanged after rebase.
+- Flakes: none.
+- Deviations: none. Nit: 008 1.33 text says "function, constant or type" while the code (correctly) compares functions and constants only (a type is never enc_/dec_/encS_); harmless.
+- Open: none new to file.
+- Next: cheap-gate list gap already filed (T-TRK-20).
