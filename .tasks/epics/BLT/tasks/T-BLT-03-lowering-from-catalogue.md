@@ -3,9 +3,9 @@ id: T-BLT-03
 title: "Lowering from the catalogue: forms selected once, constructors and constants are rows, the registry derives from the catalogue"
 phase: BLT
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-BLT-03
+claimed_at: 2026-10-05T05:17Z
 size: L
 priority: normal
 depends_on: [T-BLT-02, T-FLOW-08, T-BUG-06, T-P2-56]
