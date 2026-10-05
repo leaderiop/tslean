@@ -3,9 +3,9 @@ id: T-BLT-08
 title: "Constructor forms: new Map(m), new Map(entries) and new Set(s) are translated and agree with Node; other arguments are refused"
 phase: BLT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-BLT-08
+claimed_at: 2026-10-05T21:37:46Z
 size: M
 priority: normal
 depends_on: [T-BLT-07, T-CHK-06, T-FLOW-06, T-P2-55, T-BLT-17, T-CHK-21, T-FLOW-11]
@@ -43,7 +43,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-004]
 evidence: []
-ccr: null
+ccr: CCR-EL-211
 decision: [D-03, D-10, D-11]
 findings: [C03.5, C03.11]
 fulfils: [T-P2-59]
