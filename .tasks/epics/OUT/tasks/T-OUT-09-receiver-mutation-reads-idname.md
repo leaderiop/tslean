@@ -55,6 +55,7 @@ Other `.indexOf(":")` parses on main at filing time: `packages/front/src/extract
   1. a numbered local: `describe` of `varOf("l:x#2")` is `the local \`x\``, and of `varOf("l:x#0")` and a multi-digit `l:out#12` likewise (never `` `2` ``/`` `0` ``/`` `12` ``);
   2. a mutation through the whole path: `refuseReceiverMutation` on a call `Array#push` (and `Map#set`) whose receiver is `l:x#2` yields a diagnostic whose full `message` equals the single-id message with `x` (`` `Array#push` mutates its receiver, the local `x` ``, copied from the existing un-numbered expectation), and a source fixture (or hand-built TSIR if a source fixture cannot yield a numbered id in this front end) in which a shadowed bare-block local is mutated reports `the local \`x\`` too;
   3. a module constant `v:m#c` and a parameter keep their current wording (`the module constant \`c\``, `the parameter \`p\``), and an element/field/cast of a numbered local composes (`an element of the local \`x\``).
+- `packages/front/test/receiver-mutation.test.ts` (same file, added 2026-10-05 `[claude-filer22]`): a direct front-end test of `localSourceName` (`packages/front/src/lower/context.ts:207`, already imported by this test file) over numbered ids: `localSourceName("l:x#2")` is `x`, `l:x#0` is `x`, `l:out#12` is `out`, an un-numbered `l:x` is `x`. Today only `packages/tsir/test/ids.test.ts` pins the `#k` strip; the front tests do not, so the mutation `String(id).replace(/^l:/, "")` survives in the front suite. Add this mutation to Instructions step 4: it must be killed by the new case.
 - No other file changes; no golden, corpus or digest moves (the message is a diagnostic string; confirm with the generators' `--check`).
 
 ## Interface
@@ -66,7 +67,7 @@ Other `.indexOf(":")` parses on main at filing time: `packages/front/src/extract
 1. On the merged tree (after T-OUT-05, T-BLT-08, T-BLT-11, T-SRC-04), write the new tests first and show the numbered-local ones red on the old line.
 2. Replace the hand parse with `idName`; re-run: the old tests pass untouched.
 3. `rg --hidden -n -F -e '.indexOf(":")' -e '.replace(/^.*#/' packages/front/src packages/smt/src` and classify every remaining hit in the handoff: none may parse a TSIR id; `packages/smt/src/names.ts` `decodeSymbol` is an SMT symbol (T-OUT-10).
-4. Mutation-test: restore the old line (kills the `l:x#2` test), make `idName` skip the `#\d+` strip (kills it), swap the `v:`/param branches (kills test 3).
+4. Mutation-test: change `localSourceName` to `String(id).replace(/^l:/, "")` (kills the new `localSourceName` case), restore the old line (kills the `l:x#2` test), make `idName` skip the `#\d+` strip (kills it), swap the `v:`/param branches (kills test 3).
 
 ## Tests replaced (deleted / moved)
 - **New at the interface:** the cases above in `receiver-mutation.test.ts`.
@@ -76,6 +77,7 @@ Other `.indexOf(":")` parses on main at filing time: `packages/front/src/extract
 ## Acceptance criteria
 - [ ] Numbered local named by its source name — `pnpm vitest run packages/front/test/receiver-mutation.test.ts` → pass, with the three new cases red before the change.
 - [ ] No hand parse of a TSIR id in the front end or SMT encoder — `rg --hidden -n -F -e '.indexOf(":")' -e '.replace(/^.*#/' packages/front/src packages/smt/src` → only `packages/smt/src/names.ts` (`decodeSymbol`, SMT symbol text, verified by T-OUT-10); every other hit is justified in the handoff.
+- [ ] `localSourceName` pins the `#k` strip in the front suite — `pnpm vitest run packages/front/test/receiver-mutation.test.ts` → pass; with `localSourceName` returning `String(id).replace(/^l:/, "")` the new case fails.
 - [ ] `rg --hidden -n 'ref\.slice\(ref\.indexOf' packages/front/src` → no match.
 - [ ] Goldens unchanged — `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `gen-corpus-lean.mjs --check` exit 0.
 - [ ] Cheap gate: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs` exit 0.

@@ -17,7 +17,7 @@ adrs: []
 evidence: []
 ccr: null
 decision: [D-01]
-findings: [T20]
+findings: [T20, T22]
 fulfils: []
 relates: [T-TRK-12]
 ---
@@ -51,6 +51,11 @@ PROTOCOL §7's cheap-gate bullet says "the `--check` form of every generator who
   2. **Worktree hygiene.** After a task lands, the implementer or reviewer removes the worktree AND its `.lake` and `.tmp`; the orchestrator lists the stale sibling `tsl-*` worktrees at each phase and reports their size.
   Add the matching line to §9 (reviewer) if §9 lists the merge preconditions. Findings: T20 covers this process-doc gap.
 
+- **PROTOCOL §7 / §9 evidence rules (added 2026-10-05, `[claude-filer22]`; finding T22).** Three text changes:
+  1. **Ticks cite a run.** §7: an acceptance box may be ticked only for a command actually run, and the handoff cites that command with its exit code. A box for a command that was not run stays unticked and is listed under Deviations (the T-OUT-05 implementer ticked "`pnpm check` exits 0" without running it). §9 step 2: the reviewer treats a tick with no cited exit code as unticked.
+  2. **Deleting or rewiring tasks run the full gate.** §7: a task that DELETES or REWIRES code (a removed module or table, a call site moved to a new owner, an import graph change) must run the full `pnpm check` and the complete suites of every package it touched or whose code it imported from, on the final tree, regardless of the cheap-gate rule (T-CHK-21 merged on a cheap gate and broke two translate tests, T-CHK-27). The "not required to run the full `pnpm check`" sentence gains this exception.
+  3. **Load flakes.** §7/§9: the "rerun alone" rule for a load-sensitive failure requires the handoff to record `uptime` (1-minute load) at the failing run and at the passing rerun, and the test's file and name; a failure that repeats alone at low load is not a flake.
+
 ## Interface
 Documentation only.
 
@@ -65,6 +70,7 @@ Documentation only.
 - [ ] every `scripts/gen-*.mjs` with a `--check` appears in §7 — `for f in scripts/gen-*.mjs; do grep -q "$(basename $f)" .plan/PROTOCOL.md || echo MISSING $f; done` prints nothing
 - [ ] each listed command exits 0 on a clean tree
 - [ ] §14 carries both notes (skipped full check is stated and blocks the merge; worktree hygiene and the orchestrator's stale `tsl-*` listing) — `grep -n 'TSL_MIN_FREE_GB\|stale' .plan/PROTOCOL.md` shows them in §14
+- [ ] §7 and §9 carry the three evidence rules (ticks cite a run and exit code; delete/rewire tasks run the full gate; load flakes record load averages) — `grep -n 'exit code\|DELETES or REWIRES\|load average' .plan/PROTOCOL.md` shows each in §7 or §9
 - [ ] `pnpm vitest run tests/check-plan.test.ts` exit 0; `node scripts/check-plan.mjs` exit 0
 
 ## Pitfalls
