@@ -3,7 +3,7 @@ id: T-BLT-05
 title: "Reflective reads and realm refusals come from catalogue facts; the text-keyed tables are deleted"
 phase: BLT
 lane: front
-status: review
+status: done
 owner: impl-T-BLT-05
 claimed_at: 2026-10-05T07:41Z
 size: M
@@ -216,3 +216,13 @@ New file `packages/front/test/lowering-catalogue-mutants.test.ts`, each case wit
   1. CCR ORDER (blocks `check-plan` on the branch, resolves on merge order): spec/README.md now registers CCR-EL-201, while T-CHK-12 (CCR-EL-199) and T-RUN-03 (CCR-EL-198) hold reserved, unregistered numbers; `check-plan` errors "CCR-EL-199 is not above the register high-water CCR-EL-201". Merge T-VAL-05 (200), T-CHK-12 (199), T-RUN-03 (198) first, or renumber; the filer/orchestrator decides. Nothing for this task to change.
   2. The spawn-detector: none needed; the new test uses `withProject` like `lower-expr.test.ts` (not in SPAWNING_TESTS there either).
 - Next: T-BLT-06 can read `row.facts.realm` at the same site; T-BLT-09 can drop the leftover `REALM_REFUSED_IDS` comment wording in builtins-lib.test.ts if it reworks it. Remaining `.lake/.lake` nested dir in the worktree is from the warm-lake copy and is not committed.
+
+### 2026-10-05T10:30Z · reviewer-T-BLT-05 · review → done
+- Verdict: approved. Rebased onto 57f85cd1 (T-TRK-17 hotfix merged; check-plan accepts the CCR order again); no conflicts.
+- Differential (tree 48b98f54 vs branch, harness outside the repo): 50 reflective/realm expressions (Object.keys/values/entries/getOwnPropertyNames/Descriptor(s)/Symbols/hasOwn/assign, hasOwnProperty/propertyIsEnumerable (+ `.call`), Reflect.*, Object.defineProperty/setPrototypeOf, new Proxy/Proxy.revocable, JSON.stringify direct and nested, structuredClone, spread, for-in, aliases/destructuring/element access, Map/Array keys/entries) x 7 operands (non-exact interface, nested record, union, array, `//@ exact`, fresh literal, local literal) = 352 functions: outcome and code IDENTICAL for every one (31 TSL-E305, 72 TSL-E310, structuredClone/aliases/destructuring TSL-E213, 33 extract). No newly accepted, no newly refused. Corpus: goldens 48, Lean corpus 129, digest byte-identical. qadi core: census regenerated on the branch is cmp-identical to the census of a clean 48b98f54 worktree, so the committed qadi.json delta (qadi dd4d247 34/564 -> c75220e 31/560) is qadi drift only.
+- `arg0` receiver fallback: sound. Every `arg0` row is `placement: static` and `extCallReceiverNode` gives a static ref no receiver, so on real nodes the fallback never fires; with args[0] present the value is args[0]; with no args a receiver can only add a refusal, never skip one. `receiverOrArg0` rows: `hasOwnProperty`/`propertyIsEnumerable` are instance (receiver = reflected value), `JSON.stringify` is static (args[0]).
+- structuredClone: spec 007 rev 1.10 says it has no catalogue member and is refused earlier (TSL-E213); the sweep confirms.
+- Acceptance (exit codes, no pipes): vitest packages/front packages/tsir tests/vitest-projects.test.ts tests/spec-gate.test.ts 0 (81 files, 5781); typecheck:packages 0; hygiene 0; goldens --check 0; corpus --check 0; `ts-lean verify --gate --digest` 0, digest identical; check-registries/links/ccr 0; deletion rg no match; `rg mutating-members spec/` one append-only CCR-EL-151 hit; T-BUG-05 tests and ownership-exact diff empty.
+- Mutations: 24 run (the 16 re-created plus 8 of mine), 23 killed, 1 survivor: `arg0` reading the receiver before args[0], equivalent on real nodes.
+- Census writes outside the repo: 42 files under `../qadi/node_modules/.cache/tsl-census` (T-TRK-16); nothing else.
+- Gaps for the filer: (1) stale comments in `packages/tsir/src/builtins/catalogue.ts` (~:236, :260) still cite OWN_KEY_READERS/REFLECTIVE_READERS/REALM_REFUSED; (2) `ownership-exact.test.ts` synthetic `lib:es/Object#keys` nodes carry a receiver, which is why the arg0 fallback exists; (3) census writes under ../qadi.
