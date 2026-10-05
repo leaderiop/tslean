@@ -3,9 +3,9 @@ id: T-CHK-06
 title: "Admit fixed tuples: optional, rest and variadic members refused by kind, and every tuple the translator now sees modelled or refused"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-CHK-06
+claimed_at: 2026-10-05T10:06:29Z
 size: L
 priority: critical-path
 depends_on: [T-CHK-03, T-BLT-06, T-VAL-05, T-FLOW-05, T-P2-55]
@@ -28,7 +28,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-206
 decision: [D-09, D-10, D-11]
 findings: [C09.2]
 fulfils: [T-P0-67]

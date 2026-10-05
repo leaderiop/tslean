@@ -3,9 +3,9 @@ id: T-P0-67
 title: "The type mapper reads TypeScript's ElementFlags with the wrong bits: every fixed tuple type is refused as \"rest or variadic\" (TSL-E115)"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-CHK-06
+claimed_at: 2026-10-05T10:06:29Z
 size: S
 priority: normal
 depends_on: []
