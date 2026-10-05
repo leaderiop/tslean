@@ -3,9 +3,9 @@ id: T-TRK-11
 title: "Check-step 10 passes --check-trackers on main, so PROTOCOL's 'gate: check-step 10' for stale trackers is true"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-TRK11
+claimed_at: 2026-10-05T03:26Z
 size: S
 priority: normal
 depends_on: []
