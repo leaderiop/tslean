@@ -1,5 +1,5 @@
 import type { Diagnostic, LocalId, Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { SyntaxKind, bindingKind } from "../tsapi.ts"
+import { certain, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { BindingKind, Node, VariableDeclaration, VariableDeclarationList } from "../tsapi.ts"
 import type { DiagnosticCode } from "../diagnostics.ts"
 import { mapType } from "../types.ts"
@@ -18,7 +18,7 @@ function refuseStmt(ctx: LowerContext, code: DiagnosticCode, node: Node, detail:
 }
 
 function typeAt(ctx: LowerContext, node: Node): TsirType {
-  const type = ctx.adapter.typeAt(node)
+  const type = certain(() => ctx.adapter.typeAt(node))
   if (type === undefined) throw new Error(`lower: no checker type at SyntaxKind ${node.kind}`)
   return mapType(ctx.types, type, node, 0) as TsirType
 }

@@ -1,5 +1,5 @@
 import type { DeclId, SourceSpan, TsirProgram } from "@ts-lean/tsir"
-import { SyntaxKind, bindingKind } from "../tsapi.ts"
+import { certain, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeFact, TypeRef, VariableStatement } from "../tsapi.ts"
 import { isEsDeclaration, resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
@@ -357,7 +357,7 @@ class ModuleInitAnalysis {
         this.reference(node, out)
         break
       case SyntaxKind.ShorthandPropertyAssignment: {
-        const symbol = this.adapter.shorthandValueSymbol(node)
+        const symbol = certain(() => this.adapter.shorthandValueSymbol(node))
         if (symbol !== undefined) this.symbolReference(symbol, out)
         break
       }
@@ -368,7 +368,7 @@ class ModuleInitAnalysis {
         const base = strip(view.expression)
         if (base.kind === SyntaxKind.Identifier && this.isNamespace(base)) {
           // `ns.name`: the one export it names.
-          const symbol = this.adapter.symbolAt(view.name)
+          const symbol = certain(() => this.adapter.symbolAt(view.name))
           if (symbol !== undefined) this.symbolReference(symbol, out)
           else this.reference(base, out)
           return
@@ -556,12 +556,12 @@ class ModuleInitAnalysis {
     let scope: Node | undefined = declaration.parent
     while (scope !== undefined && !isFunctionLike(scope) && scope.kind !== SyntaxKind.SourceFile) scope = scope.parent
     if (scope === undefined) return false
-    const symbol = this.adapter.symbolAt(container)
+    const symbol = certain(() => this.adapter.symbolAt(container))
     let ok = true
     const visit = (node: Node): void => {
       if (!ok) return
       if (node.kind === SyntaxKind.Identifier && textOf(node) === name && !same(node, (declaration as unknown as { readonly name: Node }).name)) {
-        const at = this.adapter.symbolAt(node)
+        const at = certain(() => this.adapter.symbolAt(node))
         if (at !== undefined && symbol !== undefined && this.adapter.symbolId(at) === this.adapter.symbolId(symbol) && !this.containerUse(node, visiting)) ok = false
         return
       }
@@ -660,16 +660,16 @@ class ModuleInitAnalysis {
   private builtinAllocator(identifier: Node): boolean {
     const name = textOf(identifier) ?? ""
     if (name === "Proxy" || name === "Object" || name === "Function") return false
-    const symbol = this.adapter.symbolAt(identifier)
-    return symbol !== undefined && isEsDeclaration(this.adapter, this.adapter.canonicalSymbol(symbol))
+    const symbol = certain(() => this.adapter.symbolAt(identifier))
+    return symbol !== undefined && isEsDeclaration(this.adapter, certain(() => this.adapter.canonicalSymbol(symbol)))
   }
 
   /** The program class declaration an identifier names, if any. */
   private classDeclarationOf(identifier: Node): Node | undefined {
-    const symbol = this.adapter.symbolAt(identifier)
+    const symbol = certain(() => this.adapter.symbolAt(identifier))
     if (symbol === undefined) return undefined
-    const target = this.adapter.canonicalSymbol(symbol)
-    for (const declaration of this.adapter.declarationsOf(target, (path) => this.files.has(path.toLowerCase()))) {
+    const target = certain(() => this.adapter.canonicalSymbol(symbol))
+    for (const declaration of certain(() => this.adapter.declarationsOf(target, (path) => this.files.has(path.toLowerCase())))) {
       if ((declaration.kind === SyntaxKind.ClassDeclaration || declaration.kind === SyntaxKind.ClassExpression)) return declaration
     }
     return undefined
@@ -712,11 +712,11 @@ class ModuleInitAnalysis {
    * a mutating one (`XS[PUSH](4)`), or `constructor` of a function (the
    * Function constructor). Numeric and symbol keys name elements. */
   private computedKey(access: Node, key: Node, out: Summary): void {
-    const keyType = this.adapter.typesAt([key])[0]
-    const parts = keyType === undefined ? [] : this.adapter.unionParts(keyType)
+    const keyType = certain(() => this.adapter.typesAt([key]))[0]
+    const parts = keyType === undefined ? [] : certain(() => this.adapter.unionParts(keyType))
     if (keyType !== undefined && parts.every((p) => this.hasFact(p, "numberLike") || this.hasFact(p, "esSymbolLike"))) return
     // A string literal whose exact value is unknown (U+FFFD) is no literal here: it takes the conservative any-string path.
-    const values = parts.map((p) => this.adapter.literalValue(p))
+    const values = parts.map((p) => certain(() => this.adapter.literalValue(p)))
     const literals = parts.length > 0 && values.every((v) => typeof v === "string")
       ? values as string[]
       : undefined
@@ -727,8 +727,8 @@ class ModuleInitAnalysis {
     }
     // Any string: the base's own members, or its prototype's.
     const base = strip((access as unknown as { readonly expression: Node }).expression)
-    const baseType = this.adapter.typesAt([base])[0]
-    const callable = baseType === undefined || this.hasFact(baseType, "any") || this.hasFact(baseType, "error") || this.hasFact(baseType, "unknown") || this.adapter.callSignatures(baseType).length > 0 || this.adapter.constructSignatures(baseType).length > 0
+    const baseType = certain(() => this.adapter.typesAt([base]))[0]
+    const callable = baseType === undefined || this.hasFact(baseType, "any") || this.hasFact(baseType, "error") || this.hasFact(baseType, "unknown") || certain(() => this.adapter.callSignatures(baseType)).length > 0 || certain(() => this.adapter.constructSignatures(baseType)).length > 0
     if (callable) out.universal = true
     else if (invokedThrough(access)) out.writes = true
   }
@@ -748,7 +748,7 @@ class ModuleInitAnalysis {
 
   /** Whether a type (every member of a union) is a primitive the model copies by value. */
   private isPrimitive(type: TypeRef): boolean {
-    if (this.hasFact(type, "union")) return this.adapter.unionParts(type).every((part) => this.isPrimitive(part))
+    if (this.hasFact(type, "union")) return certain(() => this.adapter.unionParts(type)).every((part) => this.isPrimitive(part))
     const facts = this.adapter.typeFacts(type)
     return PRIMITIVE.some((fact) => facts.has(fact))
   }
@@ -765,9 +765,9 @@ class ModuleInitAnalysis {
   /** The declaration of a binding declared inside a function or a block
    * (never a module-level one), or `undefined`. */
   private localDeclaration(identifier: Node): Node | undefined {
-    const symbol = this.adapter.symbolAt(identifier)
+    const symbol = certain(() => this.adapter.symbolAt(identifier))
     if (symbol === undefined || this.adapter.symbolFacts(symbol).has("alias")) return undefined
-    const declaration = this.adapter.primaryDeclaration(symbol)
+    const declaration = certain(() => this.adapter.primaryDeclaration(symbol))
     if (declaration === undefined) return undefined
     for (let at = declaration.parent; at !== undefined; at = at.parent) {
       if (at.kind === SyntaxKind.SourceFile) return undefined
@@ -778,17 +778,17 @@ class ModuleInitAnalysis {
   }
 
   private isGlobal(identifier: Node): boolean {
-    const symbol = this.adapter.symbolAt(identifier)
+    const symbol = certain(() => this.adapter.symbolAt(identifier))
     if (symbol === undefined) return true
-    const paths = this.adapter.declarationPaths(this.adapter.canonicalSymbol(symbol))
+    const paths = this.adapter.declarationPaths(certain(() => this.adapter.canonicalSymbol(symbol)))
     return paths.length === 0 || paths.every((path) => path.endsWith(".d.ts"))
   }
 
   private isNamespace(identifier: Node): boolean {
-    const symbol = this.adapter.symbolAt(identifier)
+    const symbol = certain(() => this.adapter.symbolAt(identifier))
     if (symbol === undefined || !this.adapter.symbolFacts(symbol).has("alias")) return false
-    const target = this.adapter.canonicalSymbol(symbol)
-    return this.adapter.symbolFacts(target).has("valueModule") && this.adapter.declarationsOf(target).some((d) => d.kind === SyntaxKind.SourceFile)
+    const target = certain(() => this.adapter.canonicalSymbol(symbol))
+    return this.adapter.symbolFacts(target).has("valueModule") && certain(() => this.adapter.declarationsOf(target)).some((d) => d.kind === SyntaxKind.SourceFile)
   }
 
   private reference(identifier: Node, out: Summary): void {
@@ -809,19 +809,19 @@ class ModuleInitAnalysis {
       if (!(name === "eval" && inertEvalCall(identifier))) out.universal = true
       return
     }
-    const symbol = this.adapter.symbolAt(identifier)
+    const symbol = certain(() => this.adapter.symbolAt(identifier))
     if (symbol !== undefined) this.symbolReference(symbol, out)
   }
 
   private moduleReference(identifier: Node, out: Summary): void {
-    const symbol = this.adapter.symbolAt(identifier)
+    const symbol = certain(() => this.adapter.symbolAt(identifier))
     if (symbol !== undefined) this.symbolReference(symbol, out)
   }
 
   private symbolReference(initial: SymbolRef, out: Summary): void {
-    const symbol = this.adapter.canonicalSymbol(initial)
-    for (const declaration of this.adapter.declarationsOf(symbol, (path) => this.files.has(path.toLowerCase()))) {
-      const declarationFile = this.adapter.sourceFileOf(declaration)
+    const symbol = certain(() => this.adapter.canonicalSymbol(initial))
+    for (const declaration of certain(() => this.adapter.declarationsOf(symbol, (path) => this.files.has(path.toLowerCase())))) {
+      const declarationFile = certain(() => this.adapter.sourceFileOf(declaration))
       const file = declarationFile === undefined ? undefined : this.files.get(declarationFile.fileName.toLowerCase())
       if (file === undefined) continue
       if (declaration.kind === SyntaxKind.SourceFile) {
@@ -839,7 +839,7 @@ class ModuleInitAnalysis {
       out.universal = true
       return
     }
-    const symbol = this.adapter.symbolAt(specifier)
+    const symbol = certain(() => this.adapter.symbolAt(specifier))
     if (symbol === undefined) return // a package or a built-in module
     this.symbolReference(symbol, out)
   }
@@ -868,7 +868,7 @@ class ModuleInitAnalysis {
       if (unit.statement.kind === SyntaxKind.ExportDeclaration) {
         // `export * from "./m"` / `export { x } from "./m"`: the module it re-exports.
         const specifier = (unit.statement as unknown as { readonly moduleSpecifier?: Node }).moduleSpecifier
-        const symbol = specifier === undefined ? undefined : this.adapter.symbolAt(specifier)
+        const symbol = specifier === undefined ? undefined : certain(() => this.adapter.symbolAt(specifier))
         const target = symbol === undefined ? undefined : this.adapter.declarationPaths(symbol)[0]
         const file = target === undefined ? undefined : this.files.get(target.toLowerCase())
         if (file !== undefined) this.moduleUnits(relPath(this.repoRoot, file.fileName), seenModules, out)
@@ -914,7 +914,7 @@ class ModuleInitAnalysis {
           if (bare.kind === SyntaxKind.ArrowFunction || bare.kind === SyntaxKind.FunctionExpression) return false
         }
         const name = (unit.node as unknown as { readonly name: Node }).name
-        const type = this.adapter.typesAt([name])[0]
+        const type = certain(() => this.adapter.typesAt([name]))[0]
         return type === undefined || !this.isPrimitive(type)
       }
       case SyntaxKind.ClassDeclaration:
@@ -945,7 +945,7 @@ class ModuleInitAnalysis {
         if (statement.kind === SyntaxKind.ImportDeclaration || statement.kind === SyntaxKind.ExportDeclaration) specifier = (statement as unknown as { readonly moduleSpecifier?: Node }).moduleSpecifier
         else if (statement.kind === SyntaxKind.ImportEqualsDeclaration) specifier = (statement as unknown as { readonly moduleReference?: { readonly expression?: Node } }).moduleReference?.expression
         if (specifier === undefined) continue
-        const symbolAt = this.adapter.symbolAt(specifier)
+        const symbolAt = certain(() => this.adapter.symbolAt(specifier))
         const target = symbolAt === undefined ? undefined : this.adapter.declarationPaths(symbolAt)[0]
         const file = target === undefined ? undefined : this.files.get(target.toLowerCase())
         if (file !== undefined) targets.push(relPath(this.repoRoot, file.fileName))

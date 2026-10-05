@@ -220,9 +220,18 @@ interface SymbolView {
 }
 const symView = (symbol: TsSymbol): SymbolView => symbol as unknown as SymbolView
 
+/** Test seam (T-CHK-04): called inside every contained native read, before the
+ * read; a throw from it is a native panic at exactly that read. Production never
+ * sets it (one `undefined` test per read). */
+let nativeReadProbe: (() => void) | undefined
+export function probeNativeReads(probe: (() => void) | undefined): void {
+  nativeReadProbe = probe
+}
+
 /** Run one native checker call; a panic is a typed miss, never a throw. */
 function contain<A>(read: () => A, fallback: A): A {
   try {
+    nativeReadProbe?.()
     return read()
   } catch {
     panics++

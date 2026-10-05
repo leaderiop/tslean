@@ -37,7 +37,7 @@ function isDiagnostic(value: Lowered): value is Diagnostic {
 
 /** Map the checker type at a node through the shared type mapper. */
 function typeAt(ctx: LowerContext, node: Node): TsirType {
-  const type = ctx.adapter.typeAt(node)
+  const type = certain(() => ctx.adapter.typeAt(node))
   if (type === undefined) throw new Error(`lower: no checker type at SyntaxKind ${node.kind}`)
   return mapType(ctx.types, type, node, 0) as TsirType
 }
@@ -256,15 +256,15 @@ function libConstOf(ctx: LowerContext, qualified: string, node: Node): string | 
  * not in the program), a local outside its TSIR scope (a binding read from
  * another `case`, or in its own initializer), or none of these. */
 function unresolvedDetail(ctx: LowerContext, node: Node, shorthand: Node | undefined, what: string): string {
-  const at = shorthand === undefined ? ctx.adapter.symbolAt(node) : ctx.adapter.shorthandValueSymbol(shorthand)
-  const symbol = at === undefined ? undefined : ctx.adapter.canonicalSymbol(at)
+  const at = shorthand === undefined ? certain(() => ctx.adapter.symbolAt(node)) : certain(() => ctx.adapter.shorthandValueSymbol(shorthand))
+  const symbol = at === undefined ? undefined : certain(() => ctx.adapter.canonicalSymbol(at))
   const paths = symbol === undefined ? [] : ctx.adapter.declarationPaths(symbol)
   if (paths.length > 0 && paths.every((path) => path.endsWith(".d.ts"))) {
     return `${what} names an ambient declaration (a .d.ts value the host provides): its value is not in the program`
   }
-  const declaration = symbol === undefined ? undefined : ctx.adapter.primaryDeclaration(symbol)
+  const declaration = symbol === undefined ? undefined : certain(() => ctx.adapter.primaryDeclaration(symbol))
   // Declaration paths are the checker's canonical (case-folded) spelling.
-  if (declaration !== undefined && ctx.adapter.sourceFileOf(declaration)?.fileName.toLowerCase() === ctx.sf.fileName.toLowerCase()) {
+  if (declaration !== undefined && certain(() => ctx.adapter.sourceFileOf(declaration))?.fileName.toLowerCase() === ctx.sf.fileName.toLowerCase()) {
     const local =
       declaration.kind === SyntaxKind.Parameter ||
       declaration.kind === SyntaxKind.BindingElement ||
@@ -277,7 +277,7 @@ function unresolvedDetail(ctx: LowerContext, node: Node, shorthand: Node | undef
 /** The declared (un-narrowed) type of the symbol an identifier names, when it
  * maps without a diagnostic. */
 function declaredTypeOf(ctx: LowerContext, node: Node): TsirType | undefined {
-  const symbol = ctx.adapter.symbolAt(node)
+  const symbol = certain(() => ctx.adapter.symbolAt(node))
   if (symbol === undefined) return undefined
   const declared = certain(() => ctx.adapter.typeOfSymbol(symbol))
   if (declared === undefined) return undefined
@@ -572,7 +572,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
  * identifier bound to a function are the same thing here. `undefined` when the
  * value has no single call signature (a union, an overload set, a non-function). */
 function callbackShape(ctx: LowerContext, node: Node): { readonly parameters: number; readonly rest: boolean } | undefined {
-  const type = ctx.adapter.typeAt(node)
+  const type = certain(() => ctx.adapter.typeAt(node))
   if (type === undefined) return undefined
   // A contained panic would read as "no rest parameter": the facade form accepted.
   const signatures = certain(() => ctx.adapter.callSignatures(type))
@@ -1160,7 +1160,7 @@ function checkMergeSource(ctx: LowerContext, node: Node, value: TsirExpr): Diagn
   if (decl === undefined || decl.k !== "record") {
     return refuseExpr(ctx, "TSL-E216", node, "object spread of a value that is not a record")
   }
-  const type = ctx.adapter.typeAt(node)
+  const type = certain(() => ctx.adapter.typeAt(node))
   if (type === undefined) return refuseExpr(ctx, "TSL-E216", node, "object spread of a value without a checker type")
   for (const property of certain(() => ctx.adapter.properties(type))) {
     if (!ctx.adapter.symbolFacts(property).has("optional")) continue
@@ -1181,7 +1181,7 @@ function checkMergeSource(ctx: LowerContext, node: Node, value: TsirExpr): Diagn
  * declaration that is not a typed property signature) counts as "may". */
 function optionalKeyIsAbsentOrValue(ctx: LowerContext, property: SymbolRef): boolean {
   const paths = ctx.adapter.declarationPaths(property)
-  const declarations = ctx.adapter.declarationsOf(property)
+  const declarations = certain(() => ctx.adapter.declarationsOf(property))
   // A declaration that does not resolve is unprovable.
   if (paths.length === 0 || declarations.length !== paths.length) return false
   for (const declaration of declarations) {
@@ -1216,7 +1216,7 @@ function typeNodeMayBeUndefined(ctx: LowerContext, node: Node): boolean {
       return false
     default: {
       // A reference (an alias may hide `undefined`): ask the type.
-      const type = ctx.adapter.typeAt(node)
+      const type = certain(() => ctx.adapter.typeAt(node))
       if (type === undefined) return true
       if (typeMayBeUndefined(ctx, type)) return true
       if (!ctx.adapter.typeFacts(type).has("union")) return false
@@ -1305,9 +1305,9 @@ function literalKeyOf(ctx: LowerContext, expression: Node, what: string): string
   if (typeof computed === "object") {
     return refuseExpr(ctx, "TSL-E214", expression, `${what} whose value is not fixed by the program's constants: ${computed.why} — a key must be a literal, a \`const\` with such an initializer, an enum member, a member of a \`const\` object literal, or a template of these`)
   }
-  const type = ctx.adapter.typeAt(expression)
+  const type = certain(() => ctx.adapter.typeAt(expression))
   // The checker's own literal (a string with a lone surrogate arrives lossy as U+FFFD: checked below).
-  const literal = type === undefined ? undefined : (ctx.adapter.stringLiteralText(type) ?? ctx.adapter.literalValue(type))
+  const literal = type === undefined ? undefined : (certain(() => ctx.adapter.stringLiteralText(type)) ?? certain(() => ctx.adapter.literalValue(type)))
   if (typeof computed === "number") {
     if (literal !== computed) {
       return refuseExpr(ctx, "TSL-E214", expression, `${what} whose value ${String(computed)} is not its checker type's one literal (an assertion or a widening between them)`)
@@ -1379,13 +1379,13 @@ function constantKeyValue(ctx: LowerContext, expression: Node, depth: number): s
       return out
     }
     case SyntaxKind.Identifier:
-      return valueOfSymbol(ctx, node, ctx.adapter.symbolAt(node), depth)
+      return valueOfSymbol(ctx, node, certain(() => ctx.adapter.symbolAt(node)), depth)
     case SyntaxKind.PropertyAccessExpression: {
       const view = node as unknown as { readonly expression: Node; readonly name: Node; readonly questionDotToken?: unknown }
       if (view.questionDotToken !== undefined) return { why: "an optional chain" }
       // A namespace import's member (`KM.K`) or an enum member (`E.A`) is a
       // declaration of its own; any other member is a property of an object.
-      const symbol = ctx.adapter.symbolAt(view.name)
+      const symbol = certain(() => ctx.adapter.symbolAt(view.name))
       const declaration = symbol === undefined ? undefined : valueDeclarationOf(ctx, symbol)
       if (declaration !== undefined && (declaration.kind === SyntaxKind.EnumMember || declaration.kind === SyntaxKind.VariableDeclaration)) {
         return valueOfSymbol(ctx, node, symbol, depth)
@@ -1419,14 +1419,14 @@ function stripValueWrappers(node: Node): Node {
 
 /** The source file a node is in (a key's constant may be in another module). */
 function sourceFileOf(ctx: LowerContext, node: Node): SourceFile | undefined {
-  return ctx.adapter.sourceFileOf(node)
+  return certain(() => ctx.adapter.sourceFileOf(node))
 }
 
 /** The declaration a value symbol names (through import aliases), when it is
  * in the program: `undefined` for an ambient one (a `.d.ts` file, or under a
  * `declare` modifier) — the host provides its value, the program does not. */
 function valueDeclarationOf(ctx: LowerContext, initial: SymbolRef): Node | undefined {
-  const symbol = ctx.adapter.canonicalSymbol(initial)
+  const symbol = certain(() => ctx.adapter.canonicalSymbol(initial))
   const declaration = certain(() => ctx.adapter.primaryDeclaration(symbol))
   if (declaration === undefined || certain(() => ctx.adapter.sourceFileOf(declaration))?.fileName.endsWith(".d.ts") === true) return undefined
   for (let at: Node | undefined = declaration; at !== undefined; at = at.parent) {
@@ -1448,8 +1448,8 @@ function valueOfSymbol(ctx: LowerContext, ref: Node, symbol: SymbolRef | undefin
     if (init !== undefined) return constantKeyValue(ctx, init, depth + 1)
     // An auto-numbered member: the checker's value is the one JavaScript's
     // enum object holds (the emitted enum assigns it).
-    const type = ctx.adapter.typeAt(ref)
-    const value = type === undefined ? undefined : ctx.adapter.literalValue(type)
+    const type = certain(() => ctx.adapter.typeAt(ref))
+    const value = type === undefined ? undefined : certain(() => ctx.adapter.literalValue(type))
     return typeof value === "number" ? value : { why: "an enum member without a constant value" }
   }
   const init = constInitializerOf(ctx, symbol)
@@ -1464,12 +1464,12 @@ function constantObjectLiteral(ctx: LowerContext, expression: Node, depth: numbe
   const node = stripValueWrappers(expression)
   if (node.kind === OBJECT_LITERAL_EXPRESSION) return { node }
   if (node.kind === SyntaxKind.Identifier) {
-    const init = constInitializerOf(ctx, ctx.adapter.symbolAt(node))
+    const init = constInitializerOf(ctx, certain(() => ctx.adapter.symbolAt(node)))
     return "why" in init ? init : constantObjectLiteral(ctx, init.node, depth + 1)
   }
   if (node.kind === SyntaxKind.PropertyAccessExpression) {
     // A namespace import's member (`KM.OBJ`) is a `const` of its own.
-    const symbol = ctx.adapter.symbolAt((node as unknown as { readonly name: Node }).name)
+    const symbol = certain(() => ctx.adapter.symbolAt((node as unknown as { readonly name: Node }).name))
     const declaration = symbol === undefined ? undefined : valueDeclarationOf(ctx, symbol)
     const init = declaration?.kind === SyntaxKind.VariableDeclaration ? constInitializerOf(ctx, symbol) : objectMemberInitializer(ctx, node, depth)
     return "why" in init ? init : constantObjectLiteral(ctx, init.node, depth + 1)
@@ -1509,7 +1509,7 @@ function objectMemberInitializer(ctx: LowerContext, access: Node, depth: number)
     if (key !== member) continue
     if (property.kind === SHORTHAND_PROPERTY_ASSIGNMENT) {
       // `{ m }` reads the variable `m`: its initializer, when it is a `const`.
-      const init = constInitializerOf(ctx, ctx.adapter.shorthandValueSymbol(property))
+      const init = constInitializerOf(ctx, certain(() => ctx.adapter.shorthandValueSymbol(property)))
       if ("why" in init) return init
       found.push(init.node)
     } else if (kids.length >= 2) {
@@ -1632,7 +1632,7 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
     for (const parameter of view.parameters) {
       const name = (parameter.name as unknown as { readonly text: string }).text
       const id = bindLocal(ctx, parameter.name, name)
-      const declared = ctx.adapter.typeAt(parameter.name)
+      const declared = certain(() => ctx.adapter.typeAt(parameter.name))
       const paramType = (declared === undefined
         ? refuseExpr(ctx, "TSL-E214", parameter.name, "parameter has no checker type")
         : mapType(ctx.types, declared, parameter.name, 0)) as TsirType
@@ -1784,7 +1784,7 @@ function lowerAsCast(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as { expression: Node; type: Node }
   const inner = lowerExpr(ctx, view.expression)
   if (isDiagnostic(inner)) return inner
-  const declaredCast = ctx.adapter.typeAt(view.type)
+  const declaredCast = certain(() => ctx.adapter.typeAt(view.type))
   if (declaredCast === undefined) {
     return refuseExpr(ctx, "TSL-E214", view.type, "cast target has no checker type")
   }
@@ -1810,7 +1810,7 @@ function lowerNonNull(ctx: LowerContext, node: Node): Lowered {
 }
 
 function typeAtHandle(ctx: LowerContext, node: Node): CheckerType {
-  const type = ctx.adapter.typeAt(node)
+  const type = certain(() => ctx.adapter.typeAt(node))
   if (type === undefined) throw new Error(`lower: no checker type at SyntaxKind ${node.kind}`)
   return type
 }

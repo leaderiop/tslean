@@ -17,7 +17,7 @@ import type {
   TsirTypeDecl,
 } from "@ts-lean/tsir"
 import { walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
-import { SyntaxKind, bindingKind } from "../tsapi.ts"
+import { certain, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { Node, SourceFile, VariableStatement } from "../tsapi.ts"
 import { CODES, type DiagnosticCode } from "../diagnostics.ts"
 import { resolveOrigin } from "../origin.ts"
@@ -42,18 +42,18 @@ function refuseStmt(ctx: LowerContext, code: DiagnosticCode, node: Node, detail:
 }
 
 function typeAt(ctx: LowerContext, node: Node): TsirType | Diagnostic {
-  const type = ctx.adapter.typeAt(node)
+  const type = certain(() => ctx.adapter.typeAt(node))
   if (type === undefined) throw new Error(`lower: no checker type at SyntaxKind ${node.kind}`)
   return mapType(ctx.types, type, node, 0)
 }
 
 /** The inferred return type of a function-like node (its one call signature). */
 function returnTypeAt(ctx: LowerContext, node: Node): TsirType | Diagnostic {
-  const type = ctx.adapter.typeAt(node)
+  const type = certain(() => ctx.adapter.typeAt(node))
   if (type === undefined) throw new Error(`lower: no checker type at SyntaxKind ${node.kind}`)
-  const signatures = ctx.adapter.callSignatures(type)
+  const signatures = certain(() => ctx.adapter.callSignatures(type))
   if (signatures.length !== 1) return refuseExpr(ctx, "TSL-E230", node, "a function without exactly one call signature")
-  const result = ctx.adapter.signatureShape(signatures[0]!).returnType
+  const result = certain(() => ctx.adapter.signatureShape(signatures[0]!).returnType)
   if (result === undefined) return refuseExpr(ctx, "TSL-E230", node, "a function whose return type does not resolve")
   return mapType(ctx.types, result, node, 0)
 }
@@ -872,7 +872,7 @@ function lowerFunctionLike(
   const bySymbol = new Map<number, TsirType>()
   for (const parameter of (node as unknown as { typeParameters?: readonly { name: Node }[] }).typeParameters ?? []) {
     const parameterName = identifierText(parameter.name)
-    const symbol = ctx.adapter.symbolAt(parameter.name)
+    const symbol = certain(() => ctx.adapter.symbolAt(parameter.name))
     const type = parameterName === undefined ? undefined : byName.get(parameterName)
     if (symbol === undefined || type === undefined) bug(`type parameter ${parameterName ?? "<anonymous>"} of the instance ${name} has no symbol or no binding`)
     bySymbol.set(ctx.adapter.symbolId(symbol), type)
@@ -1366,14 +1366,14 @@ function collectExternals(ctx: LowerContext, node: Node, lowered: unknown): Tsir
         const id: ExternalId = `x:${name}` as ExternalId
         if (emitted.has(id) && !seen.has(id)) {
           seen.add(id)
-          const signature = ctx.adapter.resolvedSignature(current)
+          const signature = certain(() => ctx.adapter.resolvedSignature(current))
           // T-CHK-01 PRESERVES the recorded parameter list as it was: empty.
           // The code it replaces read `getText` off the symbol's declaration
           // HANDLE (a `NodeHandle` has none), so no parameter was ever
           // recorded; recording them is a change of the TSIR externals, not
           // of this migration (see the T-CHK-01 handoff, Open).
           const params: TsirType[] = []
-          const returnType = signature === undefined ? undefined : ctx.adapter.signatureShape(signature).returnType
+          const returnType = signature === undefined ? undefined : certain(() => ctx.adapter.signatureShape(signature).returnType)
           let result: TsirType
           if (returnType === undefined) {
             const direct = typeAt(ctx, current)

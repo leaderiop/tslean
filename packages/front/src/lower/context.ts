@@ -1,5 +1,5 @@
 import type { Assumption, AssumptionId, DeclId, Diagnostic, LocalId, SourceSpan, TsirType } from "@ts-lean/tsir"
-import { SyntaxKind, checkerAdapter, rawChecker } from "../tsapi.ts"
+import { certain, SyntaxKind, checkerAdapter, rawChecker } from "../tsapi.ts"
 import type { Checker, CheckerAdapter, Node, Program, SourceFile } from "../tsapi.ts"
 import type { LibraryRegistry } from "../registry/index.ts"
 import type { MonoInstance, MonoPlan } from "../mono.ts"
@@ -84,15 +84,15 @@ export function resolveModuleDecl(ctx: LowerContext, node: Node, shorthand?: Nod
  * (a generic whose every use goes through an instance is not collected, and a
  * bare reference to it is a distinct refusal). */
 export function moduleDeclId(ctx: LowerContext, node: Node, shorthand?: Node): DeclId | undefined {
-  const at = shorthand === undefined ? ctx.adapter.symbolAt(node) : ctx.adapter.shorthandValueSymbol(shorthand)
+  const at = shorthand === undefined ? certain(() => ctx.adapter.symbolAt(node)) : certain(() => ctx.adapter.shorthandValueSymbol(shorthand))
   if (at === undefined) return undefined
-  const symbol = ctx.adapter.canonicalSymbol(at)
-  const declaration = ctx.adapter.primaryDeclaration(symbol)
+  const symbol = certain(() => ctx.adapter.canonicalSymbol(at))
+  const declaration = certain(() => ctx.adapter.primaryDeclaration(symbol))
   if (declaration === undefined) return undefined
   // A module-level declaration is a function declaration directly under the
   // file, or a variable declaration of a variable statement directly under it
   // (the shapes `moduleLevelNames` collects).
-  const parentOf = (node: Node | undefined): Node | undefined => (node === undefined ? undefined : ctx.adapter.parentOf(node))
+  const parentOf = (node: Node | undefined): Node | undefined => (node === undefined ? undefined : certain(() => ctx.adapter.parentOf(node)))
   const list = parentOf(declaration)
   const file =
     declaration.kind === SyntaxKind.FunctionDeclaration
@@ -159,7 +159,7 @@ export function makeLowerContext(inputs: ({ adapter: CheckerAdapter; checker?: u
  * of its elements does not resolve (TSL-E213). */
 export function bindLocal(ctx: LowerContext, nameNode: Node, name: string): LocalId {
   const id = freshLocalId(ctx, name)
-  const symbol = ctx.adapter.symbolAt(nameNode)
+  const symbol = certain(() => ctx.adapter.symbolAt(nameNode))
   if (symbol !== undefined) ctx.locals.set(ctx.adapter.symbolId(symbol), id)
   return id
 }
@@ -217,7 +217,7 @@ export function localSourceName(id: LocalId | string): string {
  * symbol, not the property's). `undefined` when the reference is not a local
  * in scope, whatever its spelling. */
 export function localOf(ctx: LowerContext, node: Node, shorthand?: Node): LocalId | undefined {
-  const symbol = shorthand === undefined ? ctx.adapter.symbolAt(node) : ctx.adapter.shorthandValueSymbol(shorthand)
+  const symbol = shorthand === undefined ? certain(() => ctx.adapter.symbolAt(node)) : certain(() => ctx.adapter.shorthandValueSymbol(shorthand))
   return symbol === undefined ? undefined : ctx.locals.get(ctx.adapter.symbolId(symbol))
 }
 

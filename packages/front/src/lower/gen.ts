@@ -1,5 +1,5 @@
 import { walkStmts, type Diagnostic, type LibModelId, type LocalId, type Place, type TsirStmt, type TsirType } from "@ts-lean/tsir"
-import { SyntaxKind } from "../tsapi.ts"
+import { certain, SyntaxKind } from "../tsapi.ts"
 import type { Node } from "../tsapi.ts"
 import { mapType } from "../types.ts"
 import { spanOf } from "../span.ts"
@@ -123,7 +123,7 @@ function isDiagnosticStatements(value: LoweredStatements): value is Diagnostic {
 }
 
 function typeAt(ctx: LowerContext, node: Node): TsirType | Diagnostic {
-  const type = ctx.adapter.typeAt(node)
+  const type = certain(() => ctx.adapter.typeAt(node))
   if (type === undefined) throw new Error("ts-lean internal error: a block owner call has no checker type")
   return mapType(ctx.types, type, node, 0)
 }

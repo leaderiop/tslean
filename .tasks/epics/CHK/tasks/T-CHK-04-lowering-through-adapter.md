@@ -23,6 +23,15 @@ touches:
   - "packages/front/src/types.ts"
   - "packages/front/test/lower-panic.test.ts"
   - "packages/front/test/fixtures/panic/**"
+  - "packages/front/test/fixtures/panic-packages/**"
+  - "packages/front/src/origin.ts"
+  - "packages/front/src/trust.ts"
+  - "packages/front/src/adapters/effect.ts"
+  - "packages/front/src/lower/context.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/lower/stmt.ts"
+  - "packages/front/src/lower/gen.ts"
 kpis: []
 adrs: []
 evidence: []

@@ -406,7 +406,7 @@ function mapPropertyField(
   if (optional && certain(() => ctx.adapter.unionParts(propType)).some((part) => ctx.adapter.typeFacts(part).has("null"))) {
     return typeDiagnostic(ctx, "TSL-E123", at, `optional field \`${prop.name}\` also admits null`)
   }
-  const declared = optional ? (ctx.adapter.nonNullable(propType) ?? propType) : propType
+  const declared = optional ? (certain(() => ctx.adapter.nonNullable(propType)) ?? propType) : propType
   const mapped = mapType(ctx, declared, at, depth)
   if (isDiagnostic(mapped)) return mapped
   return optional && mapped.k === "ref" ? { k: "option", some: mapped, none: "undef" } : mapped
@@ -453,7 +453,7 @@ const exactLiteralIndexes = new WeakMap<CheckerAdapter, Map<number, string | nul
  * own literal type), not a name, a module specifier or a literal type's
  * inner node — there the checker answers the type of what the node names. */
 function isLiteralExpression(adapter: CheckerAdapter, node: Node): boolean {
-  const parent = adapter.parentOf(node)
+  const parent = certain(() => adapter.parentOf(node))
   if (parent === undefined) return false
   if (parent.kind === SyntaxKind.LiteralType || parent.kind === SyntaxKind.ExternalModuleReference) return false
   const view = parent as unknown as { readonly name?: Node; readonly propertyName?: Node; readonly moduleSpecifier?: Node }
@@ -504,13 +504,13 @@ function exactLiteralIndex(ctx: TypeMapContext): Map<number, string | null> {
     }
     sf.forEachChild(visit)
     if (nodes.length === 0) continue
-    const types = adapter.typesAt(nodes)
+    const types = certain(() => adapter.typesAt(nodes))
     for (const [i, type] of types.entries()) {
       const exact = values[i]!
       // Only a string literal type whose reported value IS the image of the
       // node's cooked text is that node's literal.
-      if (type === undefined || adapter.stringLiteralText(type) !== checkerImage(exact)) continue
-      for (const id of adapter.literalTypeIds(type)) record(id, exact)
+      if (type === undefined || certain(() => adapter.stringLiteralText(type)) !== checkerImage(exact)) continue
+      for (const id of certain(() => adapter.literalTypeIds(type))) record(id, exact)
     }
   }
   exactLiteralIndexes.set(adapter, index)
@@ -522,7 +522,7 @@ function exactLiteralIndex(ctx: TypeMapContext): Map<number, string | null> {
  * (`exactLiteralIndex`); `undefined` when no source literal determines it
  * (T-P2-48). Not a string literal type → `undefined`. */
 export function exactStringLiteralOf(ctx: TypeMapContext, type: CheckerType): string | undefined {
-  const value = ctx.adapter.stringLiteralText(type)
+  const value = certain(() => ctx.adapter.stringLiteralText(type))
   if (value === undefined) return undefined
   if (checkerTextIsExact(value)) return value
   const exact = exactLiteralIndex(ctx).get(ctx.adapter.typeId(type))
@@ -538,20 +538,20 @@ export function exactStringLiteralOf(ctx: TypeMapContext, type: CheckerType): st
 export function exactPropertyName(adapter: CheckerAdapter, ctx: TypeMapContext | undefined, prop: SymbolRef): string | undefined {
   const propName = adapter.symbolName(prop)
   if (checkerTextIsExact(propName)) return propName
-  const declarations = adapter.declarationsOf(prop)
+  const declarations = certain(() => adapter.declarationsOf(prop))
   // A declaration handle that does not resolve leaves the name undetermined.
   if (declarations.length !== adapter.declarationPaths(prop).length) return undefined
   let found: string | undefined
   for (const declaration of declarations) {
     const name = (declaration as unknown as { readonly name?: Node }).name
     if (name === undefined) return undefined
-    const sf = adapter.sourceFileOf(declaration)
+    const sf = certain(() => adapter.sourceFileOf(declaration))
     let exact: string | undefined
     if (name.kind === SyntaxKind.StringLiteral || name.kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
       exact = sf === undefined ? undefined : exactLiteralText(sf, name)
     } else if (name.kind === SyntaxKind.ComputedPropertyName && ctx !== undefined) {
       const expression = (name as unknown as { readonly expression: Node }).expression
-      const type = adapter.typeAt(expression)
+      const type = certain(() => adapter.typeAt(expression))
       exact = type === undefined ? undefined : exactStringLiteralOf(ctx, type)
     }
     if (exact === undefined || (found !== undefined && found !== exact)) return undefined
@@ -590,12 +590,12 @@ function inexactNameRefusal(ctx: TypeMapContext, at: Node, where: string): Diagn
 /** A string literal type whose exact value is unknown: its checker value is
  * inexact and no source literal of the type determines it. */
 function inexactStringLiteral(ctx: TypeMapContext, type: CheckerType): boolean {
-  return ctx.adapter.stringLiteralText(type) !== undefined && exactStringLiteralOf(ctx, type) === undefined
+  return certain(() => ctx.adapter.stringLiteralText(type)) !== undefined && exactStringLiteralOf(ctx, type) === undefined
 }
 
 function literalValue(ctx: TypeMapContext, type: CheckerType): string | number | boolean | undefined {
-  if (ctx.adapter.stringLiteralText(type) !== undefined) return exactStringLiteralOf(ctx, type)
-  const value = ctx.adapter.literalValue(type)
+  if (certain(() => ctx.adapter.stringLiteralText(type)) !== undefined) return exactStringLiteralOf(ctx, type)
+  const value = certain(() => ctx.adapter.literalValue(type))
   return typeof value === "number" || typeof value === "boolean" ? value : undefined
 }
 
@@ -692,12 +692,12 @@ function propertyNameOf(adapter: CheckerAdapter, name: Node): string {
   const computed = name.kind === SyntaxKind.ComputedPropertyName ? (name as unknown as { readonly expression: Node }).expression : undefined
   const quoted = computed ?? name
   if (quoted.kind === SyntaxKind.StringLiteral || quoted.kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
-    const sf = adapter.sourceFileOf(quoted)
+    const sf = certain(() => adapter.sourceFileOf(quoted))
     if (sf !== undefined) return exactLiteralText(sf, quoted)
   }
   const text = (name as { text?: unknown }).text
   if (typeof text === "string") return text
-  return adapter.nodeText(name).trim()
+  return certain(() => adapter.nodeText(name)).trim()
 }
 
 /** Maps a branded (or, at collect time, any) alias reference by decomposing
@@ -717,7 +717,7 @@ function typeArgumentsOfNodes(
 ): readonly CheckerType[] | undefined {
   const members: CheckerType[] = []
   for (const memberNode of nodes) {
-    const memberType = ctx.adapter.typeAt(memberNode)
+    const memberType = certain(() => ctx.adapter.typeAt(memberNode))
     if (memberType === undefined) return undefined
     members.push(memberType)
   }
@@ -781,7 +781,7 @@ function mapAliasTargetNode(
       let mapped: TsirType | Diagnostic | undefined =
         mapAliasTargetNode(ctx, signature.type, at, depth + 1, memberName)
       if (mapped === undefined) {
-        const memberType = ctx.adapter.typeAt(signature.type)
+        const memberType = certain(() => ctx.adapter.typeAt(signature.type))
         if (memberType === undefined) return undefined
         mapped = mapPropertyField(ctx, propShape, memberType, at, depth + 1)
       }
@@ -812,7 +812,7 @@ function mapAliasTargetNode(
         if (record !== undefined && !isDiagnostic(record)) return record
       }
     }
-    const symbol = exprName === undefined ? undefined : ctx.adapter.symbolAt(exprName)
+    const symbol = exprName === undefined ? undefined : certain(() => ctx.adapter.symbolAt(exprName))
     const resolved = symbol === undefined ? undefined : certain(() => ctx.adapter.typeOfSymbol(symbol))
     if (resolved === undefined) return undefined
     return mapType(ctx, resolved, at, depth, nameHint)
@@ -823,7 +823,7 @@ function mapAliasTargetNode(
       typeArguments?: readonly Node[]
     }
     const typeName = reference.typeName
-    const refSymbol = typeName === undefined ? undefined : ctx.adapter.symbolAt(typeName)
+    const refSymbol = typeName === undefined ? undefined : certain(() => ctx.adapter.symbolAt(typeName))
     const refName = refSymbol === undefined ? undefined : ctx.adapter.symbolName(refSymbol)
     if (refName !== undefined && caches(ctx).refusedEnums.has(refName)) {
       return typeDiagnostic(ctx, "TSL-E114", at, `enum ${refName}`)
@@ -871,7 +871,7 @@ function mapAliasTargetNode(
       return { k: "map", key, value }
     }
   }
-  const resolved = ctx.adapter.typeAt(targetNode)
+  const resolved = certain(() => ctx.adapter.typeAt(targetNode))
   if (resolved === undefined || (sourceId !== undefined && ctx.adapter.typeId(resolved) === sourceId)) {
     return undefined
   }
@@ -905,7 +905,7 @@ export function mapType(
   // TS 7 checker hands out a distinct Type object per acquisition path, so
   // identity-keyed caches miss across call sites. Refused-enum member
   // literals re-refuse through the same name key.
-  const typeSymbol = adapter.typeSymbol(type)
+  const typeSymbol = certain(() => adapter.typeSymbol(type))
   const typeName = typeSymbol === undefined ? undefined : adapter.symbolName(typeSymbol)
   if (typeName !== undefined) {
     const declaredId = caches(ctx).ids.get(typeName)
@@ -928,7 +928,7 @@ export function mapType(
     // Some acquisition paths hand back handles whose `text` is not served
     // (schema-wrapped types): the source text is the stable fallback for
     // the alias-name lookup only (T-P1-17).
-    referenceName = adapter.nodeText(at).trim()
+    referenceName = certain(() => adapter.nodeText(at)).trim()
   }
   if (referenceName !== "") {
     const aliased = caches(ctx).aliases.get(referenceName)
@@ -989,7 +989,7 @@ export function mapType(
     // met → mapped under the alias name, which pre-registers it before its
     // member fields map. The checker prints and names the alias, so nothing
     // type-derived reaches the output.
-    const aliasSymbol = adapter.aliasSymbol(type)
+    const aliasSymbol = certain(() => adapter.aliasSymbol(type))
     const aliasName = aliasSymbol === undefined ? undefined : adapter.symbolName(aliasSymbol)
     if (aliasName !== undefined) {
       const declaredId = caches(ctx).ids.get(aliasName)
@@ -1022,7 +1022,7 @@ export function mapType(
     }
     const elem = mapType(ctx, args[0]!, at, depth + 1)
     if (isDiagnostic(elem)) return elem
-    return { k: "array", elem, readonly: adapter.referenceName(type) === "ReadonlyArray" }
+    return { k: "array", elem, readonly: certain(() => adapter.referenceName(type)) === "ReadonlyArray" }
   }
 
   if (certain(() => facts.has("tuple"))) {
@@ -1167,7 +1167,7 @@ function mapDiscriminatedUnion(
         // Schema-wrapper members hide the tag from the property table: read
         // it from the declaration text (T-P1-17).
         const memberNode: Node | undefined = memberNodes?.[members.indexOf(member)]
-        const memberName = memberNode === undefined ? undefined : ctx.adapter.nodeText(memberNode).trim()
+        const memberName = memberNode === undefined ? undefined : certain(() => ctx.adapter.nodeText(memberNode)).trim()
         const shape = memberName === undefined ? undefined : schemaMemberShape(ctx, member, tagField, at, depth + 1, memberName)
         tagValue = shape?.tag
       }
@@ -1209,7 +1209,7 @@ function mapDiscriminatedUnion(
       }
       if (memberTag === undefined) {
         const memberNode: Node | undefined = memberNodes?.[members.indexOf(member)]
-        const memberName = memberNode === undefined ? undefined : ctx.adapter.nodeText(memberNode).trim()
+        const memberName = memberNode === undefined ? undefined : certain(() => ctx.adapter.nodeText(memberNode)).trim()
         const schemaShape = memberName === undefined ? undefined : schemaMemberShape(ctx, member, tagField, at, depth + 1, memberName)
         if (schemaShape !== undefined) {
           memberTag = schemaShape.tag
@@ -1240,7 +1240,7 @@ function mapDiscriminatedUnion(
             usable = false
             break
           }
-          if (nameHint !== undefined && ctx.adapter.typeText(propType) === nameHint) {
+          if (nameHint !== undefined && certain(() => ctx.adapter.typeText(propType)) === nameHint) {
             fields.push({ name: fieldName, type: { k: "ref", decl: id }, optional: ctx.adapter.symbolFacts(prop).has("optional") })
             continue
           }
@@ -1390,7 +1390,7 @@ function libTypeFor(
   // `typeof Schema.Struct({...}).Type` — falls through to the record
   // construction in mapObject instead.
   if (properties.length > 0 || indexCount > 0) return undefined
-  const targetName = ctx.adapter.referenceName(type)
+  const targetName = certain(() => ctx.adapter.referenceName(type))
   if (targetName === undefined) return undefined
   const args = typeArgumentsOf(ctx, type) ?? []
   const mappedArgs: TsirType[] = []
@@ -1408,7 +1408,7 @@ function mapObject(
   at: Node,
   depth: number,
 ): TsirType | Diagnostic {
-  const refName = ctx.adapter.referenceName(type)
+  const refName = certain(() => ctx.adapter.referenceName(type))
   if (refName === "Map" || refName === "ReadonlyMap") {
     const args = typeArgumentsOf(ctx, type)
     if (args === undefined || args.length !== 2) {
@@ -1477,7 +1477,7 @@ function mapObject(
   // (non-nullable) view carries them and is a different object, so the
   // single rescue pass cannot loop.
   if (properties.length === 0 && indexInfos.length === 0) {
-    const widened = ctx.adapter.nonNullable(type)
+    const widened = certain(() => ctx.adapter.nonNullable(type))
     if (widened !== undefined && ctx.adapter.typeId(widened) !== ctx.adapter.typeId(type)) {
       const widenedProps = certain(() => ctx.adapter.properties(widened))
       if (widenedProps.length > 0 || certain(() => ctx.adapter.indexInfos(widened)).length > 0) {
@@ -1708,10 +1708,10 @@ export function collectTypeDecls(
       if (declaration === undefined) continue
       const nameNode = declaration.name
       if (nameNode === undefined) continue
-      const nameSymbol = ctx.adapter.symbolAt(nameNode)
+      const nameSymbol = certain(() => ctx.adapter.symbolAt(nameNode))
       const name = nameSymbol === undefined ? undefined : ctx.adapter.symbolName(nameSymbol)
       if (name === undefined) continue
-      const type = ctx.adapter.typeAt(nameNode)
+      const type = certain(() => ctx.adapter.typeAt(nameNode))
       if (type === undefined) continue
       gathered.push({
         kind,
@@ -1781,7 +1781,7 @@ export function collectTypeDecls(
         stringOnly = false
         break
       }
-      const initType = ctx.adapter.typeAt(initializer)
+      const initType = certain(() => ctx.adapter.typeAt(initializer))
       const value = initType === undefined ? undefined : literalValue(ctx, initType)
       if (typeof value !== "string") stringOnly = false
     }
@@ -2062,7 +2062,7 @@ function schemaMemberShape(
   depth: number,
   memberName?: string,
 ): { tag: string; fields: TsirField[] } | undefined {
-  const memberSymbol = ctx.adapter.typeSymbol(member)
+  const memberSymbol = certain(() => ctx.adapter.typeSymbol(member))
   const symbolName = memberName ?? (memberSymbol === undefined ? undefined : ctx.adapter.symbolName(memberSymbol))
   if (symbolName === undefined || symbolName === "") return undefined
   const constText = schemaConstTextOf(ctx, symbolName)
@@ -2240,7 +2240,7 @@ function schemaConstTextOf(ctx: TypeMapContext, head: string): string | undefine
       if (nameNode === undefined || propertyNameOf(ctx.adapter, nameNode) !== head) continue
       const initializer: Node | undefined = declaration.initializer
       if (initializer === undefined) return undefined
-      return ctx.adapter.nodeText(initializer)
+      return certain(() => ctx.adapter.nodeText(initializer))
     }
   }
   return undefined

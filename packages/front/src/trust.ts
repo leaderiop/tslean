@@ -1,6 +1,6 @@
 import type { Assumption, AssumptionId, TsirType } from "@ts-lean/tsir"
 import type { CheckerAdapter, Node, SourceFile } from "./tsapi.ts"
-import { SyntaxKind } from "./tsapi.ts"
+import { certain, SyntaxKind } from "./tsapi.ts"
 import { spanOf } from "./span.ts"
 
 /** Trust annotator (T-P0-10, TSL-S4): every silent trust point becomes an
@@ -69,7 +69,7 @@ export function scanAnyTypedValues(sourceFile: SourceFile, adapter: CheckerAdapt
     if (node.kind === SyntaxKind.ImportDeclaration || node.kind === SyntaxKind.ImportSpecifier || node.kind === SyntaxKind.ImportClause) {
       return
     }
-    const type = adapter.typeAt(node)
+    const type = certain(() => adapter.typeAt(node))
     if (type !== undefined && adapter.typeFacts(type).has("any")) {
       const key = `${node.getStart(sourceFile)}:${node.getEnd()}`
       if (!seenSpans.has(key)) {

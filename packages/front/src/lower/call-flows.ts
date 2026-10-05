@@ -59,7 +59,7 @@ function flowInto(ctx: LowerContext, scratch: DetachedMapper, arg: CheckerType, 
     }
     return first
   }
-  const name = ctx.adapter.referenceName(param)
+  const name = certain(() => ctx.adapter.referenceName(param))
   if (name !== undefined && ELEMENT_CONTAINERS.has(name)) {
     const element = certain(() => ctx.adapter.typeArguments(param))?.[0]
     const elements = suppliedElements(argMapped, declarations(ctx.types))

@@ -6,6 +6,7 @@ import type { Origin } from "@ts-lean/tsir"
 
 import {
   SyntaxKind,
+  certain,
   type CheckerAdapter,
   type Node,
   type Program,
@@ -49,8 +50,8 @@ function isPropertyAccess(node: Node): node is PropertyAccess {
 
 function symbolFor(adapter: CheckerAdapter, node: Node): SymbolRef | undefined {
   const target = isPropertyAccess(node) ? node.name : node
-  const symbol = adapter.symbolAt(target)
-  return symbol === undefined ? undefined : adapter.canonicalSymbol(symbol)
+  const symbol = certain(() => adapter.symbolAt(target))
+  return symbol === undefined ? undefined : certain(() => adapter.canonicalSymbol(symbol))
 }
 
 function propertyAccessOf(node: Node): PropertyAccess | undefined {
@@ -70,12 +71,12 @@ export function isEsDeclaration(adapter: CheckerAdapter, symbol: SymbolRef): boo
 }
 
 function esOrigin(adapter: CheckerAdapter, symbol: SymbolRef, node: Node): Origin | undefined {
-  const owner = adapter.parentSymbol(symbol)
+  const owner = certain(() => adapter.parentSymbol(symbol))
   if (owner === undefined) return undefined
 
   const access = propertyAccessOf(node)
-  const receiverSymbol = access === undefined ? undefined : adapter.symbolAt(access.expression)
-  const staticMember = receiverSymbol !== undefined && isEsDeclaration(adapter, adapter.canonicalSymbol(receiverSymbol))
+  const receiverSymbol = access === undefined ? undefined : certain(() => adapter.symbolAt(access.expression))
+  const staticMember = receiverSymbol !== undefined && isEsDeclaration(adapter, certain(() => adapter.canonicalSymbol(receiverSymbol)))
   const name = adapter.symbolName(symbol)
   const member = staticMember ? name : `prototype.${name}`
   return { k: "lib", name: `es/${adapter.symbolName(owner)}#${member}` }
@@ -168,9 +169,9 @@ function localModule(program: Program, file: string): string {
  * shadow (T-P0-54). `undefined` is the checker's built-in symbol, which has no
  * declaration at all. */
 export function isEsGlobalAt(adapter: CheckerAdapter, node: Node): boolean {
-  const symbol = adapter.symbolAt(node)
+  const symbol = certain(() => adapter.symbolAt(node))
   if (symbol === undefined) return false
-  const target = adapter.canonicalSymbol(symbol)
+  const target = certain(() => adapter.canonicalSymbol(symbol))
   if (adapter.declarationPaths(target).length === 0) {
     return adapter.symbolName(target) === "undefined" && !adapter.symbolFacts(target).has("alias")
   }

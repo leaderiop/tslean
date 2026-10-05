@@ -12,7 +12,7 @@ export const lateCaptureMap = (xs: ReadonlyArray<number>): ReadonlyArray<number>
 // A merge whose earlier source holds an optional key that may be an explicit undefined (TSL-E216).
 export const mergeOpt = (o: O, p: P): { readonly a?: number | undefined; readonly c: number } => ({ ...o, ...p })
 export const mergeOptAlias = (o: Q, p: P): { readonly a?: MaybeU; readonly c: number } => ({ ...p, ...o })
-export const mergeOk = (o: P, p: P): { readonly a?: number; readonly c: number } => ({ ...o, ...p })
+export const mergeOk = (o: P): { readonly a?: number; readonly c: number } => ({ ...o, c: 1 })
 
 // A callback with a rest parameter is not the facade form (opaque external).
 export const mapRest = (xs: ReadonlyArray<number>): ReadonlyArray<number> => xs.map((...a: number[]) => 1)
@@ -29,3 +29,21 @@ export const fromString = (s: string): ReadonlyArray<Len> => Array.from<Len>(s)
 export const mapFromMap = (m: ReadonlyMap<string, ReadonlyArray<number>>): ReadonlyMap<string, Len> => new Map<string, Len>(m)
 export const values = (xs: ReadonlyArray<number>): ReadonlyArray<Len> => Object.values<Len>({ field: xs })
 export const unionParam = (xs: ReadonlyArray<number>): ReadonlyArray<Len | string> => Array.of<Len | string>(xs)
+
+// The same merges with both sources declared exact (`//@ exact`), so the exactness pass does not refuse them first and the
+// merge check (TSL-E216) alone decides.
+//@ exact o
+//@ exact p
+export const mergeOptExact = (o: O, p: P): { readonly a?: number | undefined; readonly c: number } => ({ ...o, ...p })
+//@ exact o
+//@ exact p
+export const mergeOptAliasExact = (o: Q, p: P): { readonly a?: MaybeU; readonly c: number } => ({ ...p, ...o })
+//@ exact o
+//@ exact p
+export const mergeOkExact = (o: P, p: P): { readonly a?: number; readonly c: number } => ({ ...o, ...p })
+
+// An object literal that is the declared record (the contextual type names it).
+export const lit = (): P => ({ a: 1, c: 2 })
+
+// A callback whose result flows into a record result type (the signature's return type decides).
+export const fromCallbackResult = (xs: ReadonlyArray<number>): ReadonlyArray<Len> => Array.from<number, Len>(xs, (x: number) => [x])

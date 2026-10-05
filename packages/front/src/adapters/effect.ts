@@ -27,7 +27,7 @@
  * extraction option (`lower/module.ts`) keeps them so the encoding stays
  * tested. */
 import type { Diagnostic, LibModelId, SourceSpan, TsirExpr, TsirField, TsirType, TypeId } from "@ts-lean/tsir"
-import { SymbolFlags, SyntaxKind, TypeFlags } from "../tsapi.ts"
+import { certain, SymbolFlags, SyntaxKind, TypeFlags } from "../tsapi.ts"
 import { rawChecker } from "../tsapi.ts"
 import type { Checker, CheckerAdapter, Node, SourceFile } from "../tsapi.ts"
 import { refuse, type DiagnosticCode } from "../diagnostics.ts"
@@ -98,9 +98,9 @@ function effectNameOfSymbol(symbol: { readonly name: string; readonly declaratio
  * `as catch`, `Effect.void` likewise (§1: origin plus EXPORT name). */
 function effectNameAt(adapter: CheckerAdapter, node: Node): EffectName | undefined {
   const target = node.kind === SyntaxKind.PropertyAccessExpression ? (node as unknown as { name: Node }).name : node
-  const symbol = adapter.symbolAt(target)
+  const symbol = certain(() => adapter.symbolAt(target))
   if (symbol === undefined) return undefined
-  const declared = effectNameOfSymbol(adapter.canonicalSymbol(symbol) as never)
+  const declared = effectNameOfSymbol(certain(() => adapter.canonicalSymbol(symbol)) as never)
   if (declared === undefined) return undefined
   return adapter.symbolName(symbol).startsWith("__") ? declared : { module: declared.module, name: adapter.symbolName(symbol) }
 }
@@ -349,9 +349,9 @@ function heritageExpression(declaration: Node): { readonly expression: Node; rea
  * naming a class-form tag), or undefined. */
 export function portOfTagReference(adapter: CheckerAdapter, table: ServiceTable, node: Node): ServicePort | undefined {
   if (table.ports.length === 0 || node.kind !== SyntaxKind.Identifier) return undefined
-  const symbol = adapter.symbolAt(node)
+  const symbol = certain(() => adapter.symbolAt(node))
   if (symbol === undefined) return undefined
-  return table.byTagSymbol.get(adapter.symbolId(adapter.canonicalSymbol(symbol)))
+  return table.byTagSymbol.get(adapter.symbolId(certain(() => adapter.canonicalSymbol(symbol))))
 }
 
 // --- tagged data classes (EL-COMP-011 §6) -----------------------------------
