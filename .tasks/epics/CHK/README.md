@@ -39,6 +39,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | C09.23 | T-CHK-20 mutation survivors: `any` below a panicked node must still be recorded; the outcome-holder refusal branch is reached or removed | T-CHK-23 |
 | C09.24 | **Capability gap.** No TSIR rest flag: rest declarations, lambdas, calls and callbacks are refused `TSL-E230` after T-CHK-21 (G1; includes the generic `...xs: T[]` re-check, G2) | T-CHK-25 |
 | C09.25 | **Soundness.** A function type with a rest parameter still maps to a one-list `fn` type when only used as a parameter or field type (G3) | T-CHK-24 (refuse) · T-CHK-25 (model) |
+| C09.26 | A refused non-string enum declared in the project maps to a dangling `ref` because `ids` is read before `refusedEnums` (no unsound effect found) | T-CHK-26 |
 | C09.18 | `declIdFor` falls back to an absolute path outside the repository root (reachable for `files`-gathered declarations); found by the T-CHK-18 implementer | T-CHK-11 |
 
 ## Tasks
@@ -68,6 +69,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | [T-CHK-23](tasks/T-CHK-23-trust-scan-survivor-tests.md) | Pin the trust scan's unknown-node behaviour and the outcome-holder refusal branch (T-CHK-20 survivors; filed under PROTOCOL §6.5) | S |
 | [T-CHK-24](tasks/T-CHK-24-refuse-rest-function-types.md) ★ | A function type with a rest parameter is refused by kind in the type mapper (found by the T-CHK-21 review; filed under PROTOCOL §6.5) | S |
 | [T-CHK-25](tasks/T-CHK-25-rest-parameter-support.md) | Real rest-parameter support: TSIR rest flag, call-site packing, DRT spread, Lean emission, refusals lifted, Node-vs-Lean rows (found by T-CHK-21; filed under PROTOCOL §6.5) | L |
+| [T-CHK-26](tasks/T-CHK-26-refused-enum-refuses-by-kind.md) | A refused non-string enum refuses by kind before the declaration-id lookup (found by the T-FLOW-11 review) |
 | [T-CHK-EXIT](tasks/T-CHK-EXIT-chk-exit.md) | Exit gate, deletion check, test replacement, glossary | S |
 
 ★ `priority: critical-path` (soundness-bearing).
@@ -208,6 +210,8 @@ T-CHK-02 was also resized from S to M for the eight-file construction-site migra
 ## Known limits
 
 - **Rest parameters (informational, after T-CHK-21).** The narrowing is that rest functions, rest lambdas, calls of a rest signature and rest callbacks to library calls (`xs.map(restFn)`, `xs.every((...seen) => …)`, `.bind` on a rest function) are **refused** (`TSL-E230`), not supported: TSIR has no rest flag. Before T-CHK-21 some of these extracted as opaque externals or one-list functions that disagreed with their call sites (C09.20). T-CHK-24 refuses function types with a rest parameter by kind; T-CHK-25 adds real support and lifts the refusals.
+
+- **Verification obligation for the T-CHK-11 closer (record-identity bug, from the T-FLOW-11 review).** Anonymous records `{a: number[]}` and `{a: Len | undefined}` both become `RecordA` (the same structural name for different field types). This is T-CHK-11's own bug, so its closer must verify the repro: both literals in one program must get distinct identities, with a Node witness and a regression row. T-CHK-11 is in review and its task file is not edited here.
 
 ## Risks
 
