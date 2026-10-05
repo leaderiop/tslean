@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 79 |
-| `claimed` | 1 |
+| `claimed` | 0 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 197 |
+| `done` | 198 |
 | `dropped` | 3 |
 | **total** | **280** |
 
@@ -118,7 +118,7 @@ Sizes: S = 107, M = 135, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-64](phases/P0-front-end/tasks/T-P0-64-front-census-freshness.md) | The committed front census (qadi.json) is stale: regenerate it, explain the drift, and keep it fresh | front | S |  | — |  | `todo` | — |
 | [T-P0-65](phases/P0-front-end/tasks/T-P0-65-instance-id-schema.md) | A generic instantiated at a declared type gets a declaration id the TSIR schema rejects: `ts-lean extract --out` crashes | front | S |  | — |  | `todo` | — |
 | [T-P0-66](phases/P0-front-end/tasks/T-P0-66-this-parameter-lowering.md) | A function expression's `this` parameter is lowered as a real lambda parameter: refuse it (or drop it) instead of emitting Lean that does not elaborate | front | S |  | — |  | `todo` | — |
-| [T-P0-67](phases/P0-front-end/tasks/T-P0-67-tuple-element-flags.md) | The type mapper reads TypeScript's ElementFlags with the wrong bits: every fixed tuple type is refused as "rest or variadic" (TSL-E115) | front | S |  | — |  | `claimed` | impl-T-CHK-06 |
+| [T-P0-67](phases/P0-front-end/tasks/T-P0-67-tuple-element-flags.md) | The type mapper reads TypeScript's ElementFlags with the wrong bits: every fixed tuple type is refused as "rest or variadic" (TSL-E115) | front | S |  | — |  | `done` | impl-T-CHK-06 |
 | [T-P0-68](phases/P0-front-end/tasks/T-P0-68-function-expando-properties.md) | A property of a function value (`f.v`, a TypeScript expando assignment) is read by extracted code and the emitted Lean does not elaborate; a top-level write to it is not module state for T-P2-56 | front | S |  | — |  | `todo` | — |
 | [T-P0-69](phases/P0-front-end/tasks/T-P0-69-module-state-precision.md) | Module-state rule precision (T-P2-56): five qadi lookup constants are refused TSL-E244 because a refused Effect initializer's reach writes something — make the write/reach analysis precise enough to keep them, soundly | front | M |  | T-P2-56 |  | `todo` | — |
 | [T-P0-70](phases/P0-front-end/tasks/T-P0-70-class-partial-method-refusal.md) | A class whose later method is refused leaves its earlier methods in the program with no outcome, its type with no outcome, and the refusal unlocated | front | S |  | — |  | `todo` | — |
@@ -360,4 +360,3 @@ Sizes: S = 107, M = 135, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
 | [T-RUN-03](../.tasks/epics/RUN/tasks/T-RUN-03-replay-on-lean-oracle.md) | Replay on the real TS and the Lean oracle: the differential probe, --oracle and --lean-replay, and translation-divergence findings | `claimed` | impl-T-RUN-03 | `packages/drt/src/probe.ts`, `packages/drt/src/run.ts`, `packages/drt/src/index.ts`, `packages/drt/test/probe.test.ts`, `packages/drt/test/run.test.ts`, `packages/cli/test/drt-gate.test.ts`, `packages/cli/src/replay-target.ts`, `packages/cli/test/replay-target.test.ts`, `packages/cli/src/commands/analyze.ts`, `packages/cli/test/analyze.test.ts`, `packages/cli/test/analyze-lean-replay.test.ts`, `packages/cli/test/analyze-bigint.test.ts`, `packages/cli/test/fixtures/analyze-lean-replay/**`, `packages/smt/src/reify.ts`, `packages/smt/src/replay-target.ts`, `packages/smt/test/replay-rules.test.ts`, `spec/components/010-smt-analyzer.md`, `spec/components/009-drt-encoding.md`, `docs/cli.md` |
-| [T-CHK-06](../.tasks/epics/CHK/tasks/T-CHK-06-admit-fixed-tuples.md) | Admit fixed tuples: optional, rest and variadic members refused by kind, and every tuple the translator now sees modelled or refused | `claimed` | impl-T-CHK-06 | `packages/cli/test/golden/corpus.report.digest.json`, `packages/front/src/types.ts`, `packages/front/test/tuple-types.test.ts`, `packages/front/test/types.test.ts`, `packages/front/test/fixtures/tuple-types/**`, `packages/translate/src/expr.ts`, `packages/translate/src/stmt.ts`, `packages/translate/test/tuples.test.ts`, `packages/translate/test/fixtures/tuples/**`, `fixtures/golden/tsir/**`, `lean/TsLeanCorpus/**`, `.reports/tsl/census/qadi.json`, `spec/components/005-tsir-v0.md`, `spec/components/008-tsl-diagnostics.md` |

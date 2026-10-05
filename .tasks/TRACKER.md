@@ -16,18 +16,26 @@
 | [RUN](epics/RUN/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 7 | 47 % |
-| [CHK](epics/CHK/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 11 | 0 | 23 | 46 % |
+| [CHK](epics/CHK/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 12 | 0 | 23 | 60 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 64 | 2 | 0 | 0 | 0 | 0 | 81 | 0 | 147 | 60 % |
+| **all** | 64 | 1 | 0 | 0 | 0 | 0 | 82 | 0 | 147 | 62 % |
 
-Sizes: S = 76, M = 50, L = 21 · remaining effort ≈ 79 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 76, M = 50, L = 21 · remaining effort ≈ 75 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-FLOW-11](epics/FLOW/tasks/T-FLOW-11-total-opaque-relation.md) | The opaque-site relation is total: every residual parameter is related, refused, or a located ASSUMED reliance | soundness | M | front | — |
+| [T-CHK-11](epics/CHK/tasks/T-CHK-11-record-identity-by-structure.md) | Key anonymous record identity by the full structural type, so same-named fields with different types are never merged | soundness | M | front | — |
+| [T-CHK-19](epics/CHK/tasks/T-CHK-19-external-rest-exactness.md) | Record external rest parameters exactly or refuse by kind: tuple-intersection, readonly and branded rests; a discriminating union-of-tuples case; one answer for an id listed with different params | soundness | M | front | — |
+| [T-CHK-20](epics/CHK/tasks/T-CHK-20-empty-tuple-literal-never-loses-the-program.md) | An empty tuple type `[]` or literal never loses the program: contain the trust scan's type query and refuse the one declaration by kind | soundness | S | front | — |
+| [T-CHK-21](epics/CHK/tasks/T-CHK-21-array-rest-parameters-consistent-with-call-sites.md) | Array-typed rest parameters (`...xs: number[]`): the extracted function, its call sites and the DRT call agree, or the declaration is refused | soundness | S | front | — |
+| [T-FLOW-06](epics/FLOW/tasks/T-FLOW-06-library-flow-facts.md) | Library flow facts from the built-in catalogue: library callbacks are converted and checked on both sides |  | M | front | T-P2-57 |
+| [T-BLT-20](epics/BLT/tasks/T-BLT-20-stale-realm-and-reflective-names.md) | Reword the stale REFLECTIVE_READERS comment in the reflective-reads fixture and the local REALM_REFUSED_IDS name in builtins-lib.test.ts |  | S | front | — |
 
 ## 3. External waits
 
@@ -36,7 +44,6 @@ _None._
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
 | T-P0-64 | `todo` | — | T-TRK-16 |
-| T-P0-67 | `claimed` | impl-T-CHK-06 | T-BLT-20, T-CHK-19 |
 | T-P3-13 | `todo` | — | T-TRK-15 |
 | T-P6-02 | `todo` | — | T-TRK-16 |
 
@@ -46,7 +53,7 @@ _None._
 
 | .plan task | .plan status | Fulfilled by | .tasks status |
 |---|---|---|---|
-| T-P0-67 | `claimed` | T-CHK-06 | `claimed` |
+| T-P0-67 | `done` | T-CHK-06 | `done` |
 | T-P2-34 | `done` | T-REF-01 | `done` |
 | T-P2-57 | `todo` | T-FLOW-06 | `todo` |
 | T-P2-58 | `done` | T-PIPE-04 | `done` |
@@ -167,7 +174,7 @@ _None._
 | C08.7 | Evidence documents (`tsl-report/0`, `smt-analyze/2`, the DRT report) do not record which … | T-CLAIM-01 (`done`), T-CLAIM-02 (`done`), T-CLAIM-03 (`todo`), T-CLAIM-04 (`todo`), T-CLAIM-05 (`todo`) | open |
 | C08.8 | `claimInvariants` prints a recorded non-finite summary count (NaN, Infinity) as "recorded… | T-CLAIM-05 (`todo`) | open |
 | C09.1 | `tsapi.ts` only re-exports. About 113 checker calls are spread over 11 front files: `type… | T-CHK-01 (`done`), T-CHK-03 (`done`), T-CHK-04 (`done`), T-CHK-05 (`done`), T-CHK-07 (`done`) | closed |
-| C09.2 | Checker API shapes are adapted outside the adapter: `as unknown as` casts (`call-flows.ts… | T-CHK-03 (`done`), T-CHK-04 (`done`), T-CHK-06 (`claimed`) | open |
+| C09.2 | Checker API shapes are adapted outside the adapter: `as unknown as` casts (`call-flows.ts… | T-CHK-03 (`done`), T-CHK-04 (`done`), T-CHK-06 (`done`) | closed |
 | C09.3 | `call-flows.ts#withScratch` snapshots and rolls back the type mapper's private caches fro… | T-CHK-02 (`done`) | closed |
 | C09.4 | No test imports `call-flows.ts`. It runs only through full extraction of `fixtures/owners… | T-CHK-04 (`done`) | closed |
 | C09.5 | Checker panic containment (`try { … } catch { return undefined }`) is re-implemented arou… | T-CHK-03 (`done`), T-CHK-04 (`done`) | closed |
@@ -217,8 +224,8 @@ _None._
 - **W10** — T-FLOW-05 ✓, T-BLT-16 ✓, T-RUN-02 ✓, T-PIPE-05 ✓, T-PIPE-08 ✓, T-CHK-08 ✓
 - **W11** — T-FLOW-07 ✓, T-BLT-05 ✓, T-VAL-05 ✓, T-PIPE-09 ✓, T-PIPE-10 ✓, T-CHK-17 ✓
 - **W12** — T-FLOW-19 ✓, T-BLT-06 ✓, T-BLT-17 ✓, T-RUN-03, T-CLAIM-02 ✓, T-CHK-18 ✓
-- **W13** — T-BLT-20, T-RUN-04, T-CLAIM-04, T-CLAIM-06 ✓, T-CHK-06, T-CHK-19
-- **W14** — T-FLOW-06, T-FLOW-11, T-VAL-06, T-CLAIM-03, T-CHK-11, T-CHK-20, T-CHK-21
+- **W13** — T-BLT-20, T-RUN-04, T-CLAIM-04, T-CLAIM-06 ✓, T-CHK-06 ✓
+- **W14** — T-FLOW-06, T-FLOW-11, T-VAL-06, T-CLAIM-03, T-CHK-11, T-CHK-19, T-CHK-20, T-CHK-21
 - **W15** — T-FLOW-13, T-BLT-07, T-CLAIM-05, T-OUT-05
 - **W16** — T-BLT-08, T-BLT-18, T-BLT-19, T-CLAIM-EXIT, T-OUT-06
 - **W17** — T-BLT-09, T-RUN-05, T-OUT-03, T-SRC-04
@@ -242,9 +249,9 @@ _None._
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **34.5 agent-days** (★ in the tables).
+> Longest open chain by size weight: **30.5 agent-days** (★ in the tables).
 
-T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-PIPE-06 → T-TRK-03 → T-PIPE-07 → T-VAL-07 → T-VAL-EXIT → T-RUN-07 → T-RUN-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
+T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-PIPE-06 → T-TRK-03 → T-PIPE-07 → T-VAL-07 → T-VAL-EXIT → T-RUN-07 → T-RUN-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -417,7 +424,7 @@ T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T
 | [T-CHK-03](epics/CHK/tasks/T-CHK-03-type-mapper-through-adapter.md) | The type mapper through the adapter, with flags decoded by enum | `done` | claude-impl-chk03 | M |  | W5 | T-CHK-02 | D-09, D-10 | C09.1, C09.2, C09.5 | — |
 | [T-CHK-04](epics/CHK/tasks/T-CHK-04-lowering-through-adapter.md) | Lowering and call-flows through the adapter; call-flows tested through its own interface | `done` | claude-impl-chk04 | L |  | W6 | T-CHK-03, T-BUG-05 | D-09, D-10 | C09.1, C09.2, C09.4, C09.5 | — |
 | [T-CHK-05](epics/CHK/tasks/T-CHK-05-effect-adapter-and-mono.md) | The Effect library adapter and mono through the checker adapter | `done` | impl-chk05 | M |  | W7 | T-CHK-04 | D-09, D-10 | C09.1 | — |
-| [T-CHK-06](epics/CHK/tasks/T-CHK-06-admit-fixed-tuples.md) ★ | Admit fixed tuples: optional, rest and variadic members refused by kind, and every tuple the translator now sees modelled or refused | `claimed` | impl-T-CHK-06 | L | soundness | W13 | T-CHK-03, T-BLT-06, T-VAL-05, T-FLOW-05, T-P2-55 | D-09, D-10, D-11 | C09.2 | T-P0-67 |
+| [T-CHK-06](epics/CHK/tasks/T-CHK-06-admit-fixed-tuples.md) | Admit fixed tuples: optional, rest and variadic members refused by kind, and every tuple the translator now sees modelled or refused | `done` | impl-T-CHK-06 | L | soundness | W13 | T-CHK-03, T-BLT-06, T-VAL-05, T-FLOW-05, T-P2-55 | D-09, D-10, D-11 | C09.2 | T-P0-67 |
 | [T-CHK-07](epics/CHK/tasks/T-CHK-07-close-the-seam.md) | Close the seam: checker types stop being exported, the ratchet goes, a hygiene self-test, census wall time within 10 % | `done` | claude-impl-CHK07 | S |  | W8 | T-CHK-05, T-P2-56 | D-09, D-10 | C09.1 | — |
 | [T-CHK-08](epics/CHK/tasks/T-CHK-08-externals-record-parameters.md) | Externals record their checker-resolved parameter types, or the empty params are made normative | `done` | impl-CHK-08 | S |  | W10 | T-CHK-04, T-BLT-03 | D-09, D-10 | C09.6 | — |
 | [T-CHK-09](epics/CHK/tasks/T-CHK-09-refuse-await-using-in-bodies.md) | Refuse `await using` inside a function body instead of lowering it as `const` | `done` | claude-impl-chk09 | S | soundness | W4 | T-CHK-01 | D-09, D-10 | C09.7 | — |
@@ -430,7 +437,7 @@ T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T
 | [T-CHK-16](epics/CHK/tasks/T-CHK-16-scale-and-shape-never-crash.md) | The front and the flow walk never crash on a large or deeply shaped module: a size and shape sweep must give a result or a located refusal, never a stack overflow or an internal error | `todo` | — | M | soundness | W26 | T-FLOW-05, T-FLOW-17, T-FLOW-18, T-PIPE-04 | D-09 | C09.22, C09.14 | — |
 | [T-CHK-17](epics/CHK/tasks/T-CHK-17-externals-params-fixtures.md) | Pin the recorded external parameters on the shapes the source fixture cannot reach: fixed-then-rest, tuple rest, `this`, destructured and default parameters | `done` | implementer-T-CHK-17 | S |  | W11 | T-CHK-08 | D-09 | C09.15 | — |
 | [T-CHK-18](epics/CHK/tasks/T-CHK-18-external-rest-shapes.md) | Record external rest parameters exactly: empty tuple rest, union-of-tuples rest, variadic-generic rest, and a path-independent destructured-parameter id | `done` | impl-T-CHK-18 | S |  | W12 | T-CHK-17 | D-09 | C09.15 | — |
-| [T-CHK-19](epics/CHK/tasks/T-CHK-19-external-rest-exactness.md) | Record external rest parameters exactly or refuse by kind: tuple-intersection, readonly and branded rests; a discriminating union-of-tuples case; one answer for an id listed with different params | `todo` | — | M | soundness | W13 | T-CHK-18, T-P0-67 | D-09 | C09.16, C09.17 | — |
+| [T-CHK-19](epics/CHK/tasks/T-CHK-19-external-rest-exactness.md) | Record external rest parameters exactly or refuse by kind: tuple-intersection, readonly and branded rests; a discriminating union-of-tuples case; one answer for an id listed with different params | `todo` | — | M | soundness | W14 | T-CHK-18, T-P0-67, T-CHK-06 | D-09 | C09.16, C09.17 | — |
 | [T-CHK-20](epics/CHK/tasks/T-CHK-20-empty-tuple-literal-never-loses-the-program.md) | An empty tuple type `[]` or literal never loses the program: contain the trust scan's type query and refuse the one declaration by kind | `todo` | — | S | soundness | W14 | T-CHK-06 | D-09 | C09.19 | — |
 | [T-CHK-21](epics/CHK/tasks/T-CHK-21-array-rest-parameters-consistent-with-call-sites.md) | Array-typed rest parameters (`...xs: number[]`): the extracted function, its call sites and the DRT call agree, or the declaration is refused | `todo` | — | S | soundness | W14 | T-CHK-06 | D-09 | C09.20 | — |
 | [T-CHK-22](epics/CHK/tasks/T-CHK-22-default-only-switch-never-dangles.md) | A `switch` with only a default arm emits well-formed Lean (no dangling `else`), whether or not the TSIR is synthetic | `todo` | — | S |  | W21 | T-CHK-06, T-BLT-08, T-BLT-15, T-OUT-03 | D-05 | C09.21 | — |
@@ -462,7 +469,7 @@ T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T
 
 ## 9. Warnings
 
-- active overlap: T-CHK-06 and T-P0-67: packages/front/src/types.ts, packages/front/test/tuple-types.test.ts <> packages/front/test/**, packages/front/test/types.test.ts <> packages/front/test/**, packages/front/test/fixtures/tuple-types/** <> packages/front/test/**
+_None._
 
 ## 10. Regenerated artifacts
 
@@ -470,9 +477,9 @@ T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T
 
 | Artifact | Generator | Gate | Open tasks listing it |
 |---|---|---|---|
-| `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 | T-FLOW-11, T-BLT-18, T-CHK-06, T-CHK-14, T-SRC-04 |
-| `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-FLOW-06, T-BLT-08, T-BLT-18, T-CHK-06, T-CHK-14, T-SRC-04 |
+| `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 | T-FLOW-11, T-BLT-18, T-CHK-14, T-SRC-04 |
+| `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-FLOW-06, T-BLT-08, T-BLT-18, T-CHK-14, T-SRC-04 |
 | `lean/TsLeanCorpus.lean` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-BLT-18, T-CHK-14 |
-| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-TRK-19, T-FLOW-06, T-FLOW-11, T-BLT-08, T-BLT-18, T-CHK-06, T-CHK-14, T-SRC-04 |
+| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-TRK-19, T-FLOW-06, T-FLOW-11, T-BLT-08, T-BLT-18, T-CHK-14, T-SRC-04 |
 | `.plan/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`) | — |
 | `.tasks/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`) | — |
