@@ -359,4 +359,5 @@ Sizes: S = 107, M = 135, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
+| [T-TRK-18](../.tasks/epics/TRK/tasks/T-TRK-18-ccr-check-survivor-tests.md) | Pin checkCcr: a 4-digit CCR is rejected and a duplicate register row is rejected | `claimed` | impl-T-TRK-18 | `tests/check-plan.test.ts` |
 | [T-VAL-05](../.tasks/epics/VAL/tasks/T-VAL-05-lean-codecs-from-forms.md) | Lean codecs rendered from value forms; thrown values of every encodable type go through them | `claimed` | impl-VAL-05 | `packages/cli/test/golden/corpus.report.digest.json`, `packages/translate/src/oracle.ts`, `packages/translate/src/stmt.ts`, `packages/translate/src/expr.ts`, `packages/translate/src/print.ts`, `packages/translate/src/translation.ts`, `packages/translate/src/refusal.ts`, `packages/translate/test/throw-values.test.ts`, `packages/translate/test/oracle.test.ts`, `lean/TsLean/Oracle.lean`, `lean/TsLeanCorpus/**`, `.reports/tsl/census/qadi-e2e.json`, `spec/components/009-drt-encoding.md`, `spec/components/008-tsl-diagnostics.md` |

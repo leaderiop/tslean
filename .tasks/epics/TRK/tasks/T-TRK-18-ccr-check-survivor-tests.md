@@ -3,9 +3,9 @@ id: T-TRK-18
 title: "Pin checkCcr: a 4-digit CCR is rejected and a duplicate register row is rejected"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-TRK-18
+claimed_at: 2026-10-05T09:58Z
 size: S
 priority: normal
 depends_on: [T-TRK-17]
