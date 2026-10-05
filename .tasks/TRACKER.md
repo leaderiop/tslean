@@ -15,11 +15,11 @@
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
-| [CLAIM](epics/CLAIM/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 6 | 21 % |
+| [CLAIM](epics/CLAIM/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 6 | 21 % |
 | [CHK](epics/CHK/README.md) | 7 | 2 | 0 | 0 | 0 | 0 | 10 | 0 | 19 | 49 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 58 | 4 | 0 | 0 | 0 | 0 | 76 | 0 | 138 | 60 % |
+| **all** | 57 | 5 | 0 | 0 | 0 | 0 | 76 | 0 | 138 | 60 % |
 
 Sizes: S = 68, M = 49, L = 21 · remaining effort ≈ 77 agent-days (S = ½, M = 1½, L = 4).
 
@@ -30,7 +30,6 @@ Sizes: S = 68, M = 49, L = 21 · remaining effort ≈ 77 agent-days (S = ½, M =
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-RUN-03](epics/RUN/tasks/T-RUN-03-replay-on-lean-oracle.md) | Replay on the real TS and the Lean oracle: the differential probe, --oracle and --lean-replay, and translation-divergence findings | soundness | L | drt | — |
-| [T-CLAIM-02](epics/CLAIM/tasks/T-CLAIM-02-verify-reads-claims.md) | verify reads every level from claims; tsl-report/1 records module hashes; each register entry is ASSUMED | soundness | M | evidence | — |
 
 ## 3. External waits
 
@@ -158,13 +157,13 @@ Sizes: S = 68, M = 49, L = 21 · remaining effort ≈ 77 agent-days (S = ½, M =
 | C07.12 | Two behaviours of `runVerifyPipeline` have no test: `relativeTo` (dropping it leaves abso… | T-PIPE-08 (`done`) | closed |
 | C07.13 | Mutations of T-PIPE-05's code survive every test: `runDrtCommand` returns 0 instead of 2 … | T-PIPE-09 (`done`) | closed |
 | C07.14 | The TSIR golden layout has two owners: `goldenFileName` is defined in `cli/src/corpus.ts`… | T-PIPE-10 (`done`) | closed |
-| C08.1 | The PROVEN rule (kernel replay passes and every axiom is allowed) is written four times. | T-CLAIM-01 (`done`), T-CLAIM-02 (`todo`) | open |
-| C08.2 | `ALLOWED_AXIOMS` is re-declared in `verify.ts` instead of imported from `kernel-audit.ts`… | T-PIPE-02 (`done`), T-CLAIM-02 (`todo`) | open |
+| C08.1 | The PROVEN rule (kernel replay passes and every axiom is allowed) is written four times. | T-CLAIM-01 (`done`), T-CLAIM-02 (`claimed`) | open |
+| C08.2 | `ALLOWED_AXIOMS` is re-declared in `verify.ts` instead of imported from `kernel-audit.ts`… | T-PIPE-02 (`done`), T-CLAIM-02 (`claimed`) | open |
 | C08.3 | The SMT verdict ladder is split over three modules: `solveOne` (query tiers), `replayOnce… | T-CLAIM-03 (`todo`) | open |
 | C08.4 | No component produces TESTED(K, seed), although ADR-EL-015 and ARCHITECTURE §6 define it. | T-CLAIM-04 (`todo`), T-CLAIM-05 (`todo`) | open |
-| C08.5 | No component produces ASSUMED, although the front end records an assumption register in T… | T-CLAIM-02 (`todo`), T-CLAIM-05 (`todo`) | open |
+| C08.5 | No component produces ASSUMED, although the front end records an assumption register in T… | T-CLAIM-02 (`claimed`), T-CLAIM-05 (`todo`) | open |
 | C08.6 | No report combines PROVEN, BOUNDED, TESTED, REFUTED and ASSUMED per property; the rule "n… | T-CLAIM-05 (`todo`) | open |
-| C08.7 | Evidence documents (`tsl-report/0`, `smt-analyze/2`, the DRT report) do not record which … | T-CLAIM-01 (`done`), T-CLAIM-02 (`todo`), T-CLAIM-03 (`todo`), T-CLAIM-04 (`todo`) | open |
+| C08.7 | Evidence documents (`tsl-report/0`, `smt-analyze/2`, the DRT report) do not record which … | T-CLAIM-01 (`done`), T-CLAIM-02 (`claimed`), T-CLAIM-03 (`todo`), T-CLAIM-04 (`todo`) | open |
 | C09.1 | `tsapi.ts` only re-exports. About 113 checker calls are spread over 11 front files: `type… | T-CHK-01 (`done`), T-CHK-03 (`done`), T-CHK-04 (`done`), T-CHK-05 (`done`), T-CHK-07 (`done`) | closed |
 | C09.2 | Checker API shapes are adapted outside the adapter: `as unknown as` casts (`call-flows.ts… | T-CHK-03 (`done`), T-CHK-04 (`done`), T-CHK-06 (`claimed`) | open |
 | C09.3 | `call-flows.ts#withScratch` snapshots and rolls back the type mapper's private caches fro… | T-CHK-02 (`done`) | closed |
@@ -387,7 +386,7 @@ T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T
 | ID | Task | Status | Owner | Size | Pri | Wave | Depends on | Decision | Findings | Fulfils |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-CLAIM-01](epics/CLAIM/tasks/T-CLAIM-01-claims-module.md) | claims.ts: the one judgement from evidence to claim level, with moduleHash for freshness | `done` | claude-impl-claim01 | M | soundness | W2 | T-PIPE-02 | D-08, D-10 | C08.1, C08.7 | — |
-| [T-CLAIM-02](epics/CLAIM/tasks/T-CLAIM-02-verify-reads-claims.md) | verify reads every level from claims; tsl-report/1 records module hashes; each register entry is ASSUMED | `todo` | — | M | soundness | W12 | T-CLAIM-01, T-PIPE-04, T-P2-55, T-VAL-05 | D-08, D-10, D-11 | C08.1, C08.2, C08.5, C08.7 | — |
+| [T-CLAIM-02](epics/CLAIM/tasks/T-CLAIM-02-verify-reads-claims.md) | verify reads every level from claims; tsl-report/1 records module hashes; each register entry is ASSUMED | `claimed` | T-CLAIM-02-implementer | M | soundness | W12 | T-CLAIM-01, T-PIPE-04, T-P2-55, T-VAL-05 | D-08, D-10, D-11 | C08.1, C08.2, C08.5, C08.7 | — |
 | [T-CLAIM-03](epics/CLAIM/tasks/T-CLAIM-03-analyze-reads-claims.md) | analyze and smt report raw facts; claims judges BOUNDED and REFUTED; the SMT ladder has one owner | `todo` | — | M | soundness | W14 | T-CLAIM-01, T-RUN-04, T-PS-17 | D-08, D-10 | C08.3, C08.7 | — |
 | [T-CLAIM-04](epics/CLAIM/tasks/T-CLAIM-04-drt-report-hashes.md) | DRT reports record module hashes, and TESTED(K, seed) is defined as agreeing cases | `todo` | — | S |  | W13 | T-CLAIM-01, T-RUN-03, T-PIPE-05, T-P4-07 | D-08, D-10 | C08.4, C08.7 | — |
 | [T-CLAIM-05](epics/CLAIM/tasks/T-CLAIM-05-report-command.md) | ts-lean report: the combined per-property claims report and its gate (TSL-S8) | `todo` | — | M | soundness | W15 | T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-OUT-02 | D-08, D-10 | C08.4, C08.5, C08.6 | T-PS-07 |

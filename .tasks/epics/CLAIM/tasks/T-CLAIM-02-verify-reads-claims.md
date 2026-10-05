@@ -3,9 +3,9 @@ id: T-CLAIM-02
 title: "verify reads every level from claims; tsl-report/1 records module hashes; each register entry is ASSUMED"
 phase: CLAIM
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: T-CLAIM-02-implementer
+claimed_at: 2026-10-05T10:06Z
 size: M
 priority: critical-path
 depends_on: [T-CLAIM-01, T-PIPE-04, T-P2-55, T-VAL-05]
@@ -21,7 +21,7 @@ touches:
 kpis: [TSL-S8]
 adrs: [ADR-EL-015]
 evidence: []
-ccr: null
+ccr: CCR-EL-207
 decision: [D-08, D-10, D-11]
 findings: [C08.1, C08.2, C08.5, C08.7]
 fulfils: []
