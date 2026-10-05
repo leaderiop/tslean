@@ -3,7 +3,7 @@ id: T-BLT-17
 title: "Fix the stale reflective-table comments in the catalogue and drive ownership-exact from the real extCall shape, deleting the arg0 receiver fallback"
 phase: BLT
 lane: front
-status: claimed
+status: review
 owner: impl-T-BLT-17
 claimed_at: 2026-10-05T09:58:50Z
 size: S
@@ -62,3 +62,16 @@ Comments in `packages/tsir/src/builtins/catalogue.ts` no longer cite the deleted
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T10:07Z · impl-T-BLT-17 · claimed → review
+- Did: `catalogue.ts`: reworded the REFLECTS and realm comments to cite the catalogue rows, and renamed the local const `REALM_REFUSED` to `REFUSED_REALM_ROWS` (the acceptance `rg` matches the identifier, not only comments). `exact.ts`: `operand: "arg0"` reads `args[0]` only (receiver fallback deleted; `receiverOrArg0` unchanged); doc comment updated. `ownership-exact.test.ts`: the four synthetic `lib:es/Object#keys` receiver nodes are now the real `extCall` shape (`ext: x:es/ObjectConstructor#keys`, `args: [operand]`, no receiver); added a test that real-lowers `keysOfParam` and asserts one `ObjectConstructor#keys` extCall with one arg and no receiver (+ TSL-E305), and a test that a receiver with no argument reflects nothing.
+- Acceptance: `rg -n 'OWN_KEY_READERS|REFLECTIVE_READERS|REALM_REFUSED' packages/ | rg -v test` no match (rg exit 1); `pnpm vitest run` ownership-exact + ownership-realm + builtins-parity exit 0 (548 tests); `pnpm vitest run packages/front packages/tsir` exit 0; `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0; `gen-tsir-goldens.mjs --check` exit 0; `gen-corpus-lean.mjs --check` exit 0. `--check-trackers` on main is the reviewer's step.
+- Tree: edb5a626a03086d0dc2b31a951345393e6fdd0c1 is the base tree; base commit dd0eb68d
+- Baseline-only: no
+- Probes: (1) `arg0` reads the receiver: killed (77 failures). (2) `arg0` reads `args[1]`, dropping `args[0]`: killed (77 failures). (3) fallback restored (`args[0] ?? receiver`): survived the converted real-shape tests by design (no real node lacks args[0]); killed by the new receiver-only test. Source restored after each.
+- Regenerated artifacts: unchanged (goldens and Lean corpus `--check` exit 0; digest not run, inputs untouched)
+- Flakes: none
+- Evidence: branch tsl/T-BLT-17-reflect-readers-comments
+- Deviations: (1) renamed the `REALM_REFUSED` const (not in the task text; required by the acceptance `rg`). (2) Census (`qadi.json` cmp) not run: the diff changes comments, a test, and a branch no real node reaches; nothing written under ../qadi.
+- Open: `spec/components/007-ownership-tier1.md` and `008-tsl-diagnostics.md` and `packages/front/test/builtins-lib.test.ts` still mention `REALM_REFUSED` (outside this task's touches); a filer should decide whether to reword them.
+- Next: none

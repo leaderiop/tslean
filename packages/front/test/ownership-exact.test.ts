@@ -6,7 +6,7 @@ import { analyzeExactness, interimLibraryFlowFacts, missingOnWidening, nonRecord
 import { extractProgram, type ExtractResult } from "../src/extract.ts"
 import { REALM_ASSUMPTIONS } from "../src/ownership/realm.ts"
 import { blockHosts, exprPositions, fieldPositions, stmtPositions, syntheticProgram, meta, lit } from "../../tsir/test/support/positions.ts"
-import { flowRules, type TsirExpr, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { flowRules, walkStmts, type TsirExpr, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { Data, Schema } from "effect"
 
 function repositoryRoot(): string {
@@ -51,6 +51,20 @@ describe("exactness analysis (T-P3-04)", () => {
     const spread = fnId(program, "keysOfSpread")
     expect(analysis.violations.filter((v) => v.decl === spread)).toEqual([])
     expect(analysis.exactLocalsByFn.get(spread)).toContain("l:shifted")
+  })
+
+  it("lowers a real Object.keys(p) to an extCall that keeps its operand in args and no receiver (T-BLT-17)", async () => {
+    // The shape `lowerOpaqueCall` produces is what `facts.reflects.operand: "arg0"` reads: `args[0]` only.
+    const { program, analysis } = await analyzed()
+    const param = fnId(program, "keysOfParam")
+    const fn = program.modules.flatMap((m) => m.functions).find((f) => f.id === param)!
+    const keys: TsirExpr[] = []
+    walkStmts(fn.body, { expr: (e: TsirExpr) => { if (e.k === "extCall" && e.ext.endsWith("ObjectConstructor#keys")) keys.push(e) } } as never)
+    expect(keys.length).toBe(1)
+    const call = keys[0] as Extract<TsirExpr, { k: "extCall" }>
+    expect(call.args.length).toBe(1)
+    expect((call as { receiver?: unknown }).receiver ?? null).toBeNull()
+    expect(analysis.violations.filter((v) => v.decl === param).map((v) => v.code)).toEqual(["TSL-E305"])
   })
 
   it("refuses reflection on a parameter with TSL-E305", async () => {
@@ -183,8 +197,8 @@ const V_TYPE_OF: Readonly<Record<string, TsirType>> = {
 describe("exactness walk reaches every position (T-P0-38)", () => {
   const X = "l:f_x"
   const keysOfX: TsirExpr = {
-    k: "libCall", model: "lib:es/Object#keys" as never,
-    receiver: { k: "var", ref: X as never, ...meta }, args: [], ...meta,
+    k: "extCall", ext: "x:es/ObjectConstructor#keys" as never,
+    args: [{ k: "var", ref: X as never, ...meta }], ...meta,
   }
   const violationsOf = (body: Parameters<typeof syntheticProgram>[0][number]["body"], vType: TsirType = NUMBER): readonly string[] =>
     analyzeExactness(withTypes(syntheticProgram([{ name: "f", params: [{ name: "x" }], body: [...preludeFor(vType), ...retyped(body, keysOfX, { array: NUMBERS, record: refTo("t:r") })] }]), hostRecords())).violations.map((v) => v.code)
@@ -197,12 +211,18 @@ describe("exactness walk reaches every position (T-P0-38)", () => {
     expect(violationsOf([{ k: "if", cond: mk(keysOfX), then: [], else: [] }])).toContain("TSL-E305")
   })
 
+  it("reads `arg0` from args[0] only: a receiver with no argument reflects nothing (T-BLT-17)", () => {
+    const receiverOnly = { ...keysOfX, args: [], receiver: { k: "var", ref: X as never, ...meta } } as unknown as TsirExpr
+    expect(violationsOf([{ k: "expr", expr: receiverOnly } as never])).toEqual([])
+    expect(violationsOf([{ k: "expr", expr: keysOfX } as never])).toEqual(["TSL-E305"])
+  })
+
   it("a non-exact reassignment inside every block position taints the local", () => {
     // `let a = {}` is exact; `a = x` in a nested block makes it inexact
     // everywhere, so `Object.keys(a)` afterwards is refused.
     const A = "l:f_a"
     const varA: TsirExpr = { k: "var", ref: A as never, ...meta }
-    const keysOfA: TsirExpr = { k: "libCall", model: "lib:es/Object#keys" as never, receiver: varA, args: [], ...meta }
+    const keysOfA: TsirExpr = { k: "extCall", ext: "x:es/ObjectConstructor#keys" as never, args: [varA], ...meta }
     const objA: TsirExpr = { k: "object", decl: "t:input.ts#Rec" as never, fields: [], ...meta }
     const reassign = { k: "assign", target: { k: "local", local: A }, value: { k: "var", ref: X, ...meta } } as never
     for (const [name, host] of blockHosts) {
@@ -217,7 +237,7 @@ describe("exactness walk reaches every position (T-P0-38)", () => {
 
   it("keeps an exact local exact in every position (no false refusal)", () => {
     const P = "l:f_p"
-    const keysOfP: TsirExpr = { k: "libCall", model: "lib:es/Object#keys" as never, receiver: { k: "var", ref: P as never, ...meta }, args: [], ...meta }
+    const keysOfP: TsirExpr = { k: "extCall", ext: "x:es/ObjectConstructor#keys" as never, args: [{ k: "var", ref: P as never, ...meta }], ...meta }
     const letP = { k: "let", id: P, name: "p", type: refTo("t:input.ts#Rec"), mutable: false, init: { k: "object", decl: "t:input.ts#Rec", fields: [{ name: "a", value: lit(1) }], ...meta, type: refTo("t:input.ts#Rec") } } as never
     for (const [name, mk] of stmtPositions) expect(violationsOf([letP, mk(keysOfP)], V_TYPE_OF[name]), name).toEqual([])
   })
@@ -329,7 +349,7 @@ describe("exactness depth, widening and own-key readers (T-P3-08)", () => {
     const body = [
       { k: "let", id: O, name: "o", type: { k: "num" }, mutable: false, init: { k: "object", decl: "t:input.ts#Rec", fields: [], ...meta } } as never,
       { k: "expr", expr: { k: "extCall", ext: "x:es/ObjectConstructor#assign", args: [varO, { k: "var", ref: "l:f_x", ...meta }], ...meta } } as never,
-      { k: "expr", expr: { k: "libCall", model: "lib:es/Object#keys", receiver: varO, args: [], ...meta } } as never,
+      { k: "expr", expr: { k: "extCall", ext: "x:es/ObjectConstructor#keys", args: [varO], ...meta } } as never,
     ]
     const analysis = analyzeExactness(syntheticProgram([{ name: "f", params: [{ name: "x" }], body }]))
     // Two findings: the assign reads x's own keys, and Object.keys reads o.
@@ -347,7 +367,7 @@ describe("exactness depth, widening and own-key readers (T-P3-08)", () => {
       { k: "expr", expr: reader } as never,
     ]
     const stringify = { k: "extCall", ext: "x:es/JSON#stringify", args: [varO], ...meta } as unknown as TsirExpr
-    const keys = { k: "libCall", model: "lib:es/Object#keys", receiver: varO, args: [], ...meta } as unknown as TsirExpr
+    const keys = { k: "extCall", ext: "x:es/ObjectConstructor#keys", args: [varO], ...meta } as unknown as TsirExpr
     const codes = (reader: TsirExpr) => analyzeExactness(withTypes(syntheticProgram([{ name: "f", params: [{ name: "x" }], body: body(reader) }]), hostRecords())).violations.map((v) => v.code)
     expect(codes(stringify)).toEqual(["TSL-E305"])
     expect(codes(keys)).toEqual([])

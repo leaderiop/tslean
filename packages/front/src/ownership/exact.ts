@@ -133,8 +133,9 @@ interface ReflectiveRead {
 /** The reflective reads a call performs, from the catalogue row's
  * `facts.reflects` (D-03 §7, T-BLT-05): `receiverOrArg0` is the receiver the
  * lowering keeps, else `args[0]` (`hasOwnProperty`, `JSON.stringify`);
- * `arg0` is `args[0]`, else the receiver (`Object.keys(p)` lowers to an `extCall` that keeps no
- * receiver, `Object.hasOwn`, `Reflect.has`); `restArgs` is every argument
+ * `arg0` is `args[0]` only (`Object.keys(p)` lowers, through `lowerOpaqueCall`,
+ * to an `extCall` that keeps no receiver; so do `Object.hasOwn` and `Reflect.has`);
+ * `restArgs` is every argument
  * after the first (`Object.assign` reflects its SOURCES; its target is a
  * write, TSL-E313, `facts.writes`). `deep` is the fact's: `JSON.stringify`
  * serializes every nested own key. Keyed by resolved origin through
@@ -146,9 +147,7 @@ function reflectiveReads(expr: TsirExpr): readonly ReflectiveRead[] {
   const deep = reflects.deep
   if (reflects.operand === "restArgs") return expr.args.slice(1).map((value) => ({ value, deep }))
   const receiver = (expr as { readonly receiver?: TsirExpr | null }).receiver ?? null
-  // `arg0` is `args[0]`; a receiver kept on the node (the registered-`libCall` shape the exactness suite still
-  // builds, `lib:es/Object#keys` with the value as receiver) is the fallback, never silently ignored.
-  const value = reflects.operand === "arg0" ? (expr.args[0] ?? receiver ?? undefined) : (receiver ?? expr.args[0])
+  const value = reflects.operand === "arg0" ? expr.args[0] : (receiver ?? expr.args[0])
   return value === undefined ? [] : [{ value, deep }]
 }
 

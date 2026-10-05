@@ -234,8 +234,9 @@ const PRIMITIVE_RESULT: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 const MEMBERSHIP_SAME_VALUE_ZERO: ReadonlySet<string> = new Set(["includes"])
 const MEMBERSHIP_STRICT: ReadonlySet<string> = new Set(["indexOf", "lastIndexOf"])
 
-/** `exact.ts#OWN_KEY_READERS`/`REFLECTIVE_READERS` and the D-03 §7 soundness
- * additions (T-BUG-05's `REFLECTIVE_READERS`, the single source of truth). */
+/** The reflective readers of D-03 §7: the rows `exact.ts` consults through
+ * `builtinCallOf(...).row.facts.reflects`. This table is the single source of
+ * truth for which calls read a value's own keys. */
 // Keyed by CANONICAL owner (ref.ts already collapses `*Constructor` to its
 // base name with placement "static", and the member is bare for a static,
 // `prototype.<member>` for an instance method — matching `rowKey`'s shape).
@@ -258,8 +259,8 @@ const REFLECTS: ReadonlyMap<string, { readonly operand: "receiverOrArg0" | "arg0
   ["JSON#stringify", { operand: "receiverOrArg0", deep: true }],
 ])
 
-/** `realm.ts#REALM_REFUSED`, keyed canonical owner#member (never callee text). */
-const REALM_REFUSED: ReadonlySet<string> = new Set([
+/** The realm-refused rows (Proxy, Reflect writers, `Object.define*`/`setPrototypeOf`) the realm pass reads from the catalogue, keyed canonical owner#member (never callee text). */
+const REFUSED_REALM_ROWS: ReadonlySet<string> = new Set([
   "Proxy#constructor",
   "Proxy#revocable",
   "Reflect#get",
@@ -438,7 +439,7 @@ function conservativeFacts(ref: BuiltinRef): BuiltinFacts {
   const reflects = REFLECTS.get(`${ref.owner}#${ref.placement === "instance" ? "prototype." : ""}${ref.member}`) ?? null
   const callbacks = CALLBACKS.get(ref.owner)?.get(ref.member) ?? []
   const valueArgs = VALUE_ARGS.get(ref.owner)?.get(ref.member) ?? []
-  const realm = REALM_REFUSED.has(`${ref.owner}#${ref.member}`) ? "refused" : null
+  const realm = REFUSED_REALM_ROWS.has(`${ref.owner}#${ref.member}`) ? "refused" : null
   return { writes, indirect, result, retainsArgs, throws, reflects, membership, callbacks, valueArgs, callbacksRunSynchronously: true, realm }
 }
 
