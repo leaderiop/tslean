@@ -12,6 +12,7 @@ depends_on: [T-CHK-21]
 human_gate: null
 touches:
   - "packages/translate/test/tuples.test.ts"
+  - "packages/translate/test/array-index-callbacks.test.ts"
 kpis: []
 adrs: []
 evidence: []
