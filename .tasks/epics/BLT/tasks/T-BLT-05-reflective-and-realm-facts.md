@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-BLT-03, T-BUG-05]
+depends_on: [T-BLT-03, T-BUG-05, T-FLOW-05]
 human_gate: null
 touches:
   - "packages/cli/test/golden/corpus.report.digest.json"

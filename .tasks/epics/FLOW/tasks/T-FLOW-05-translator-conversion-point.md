@@ -31,6 +31,7 @@ touches:
   - "lean/TsLeanCorpus/**"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
+  - "packages/front/src/ownership/exact.ts"
   - "packages/front/test/choice-width.test.ts"
   - "packages/front/test/fixtures/choice-width/**"
 kpis: []
