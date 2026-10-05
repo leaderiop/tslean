@@ -14,6 +14,9 @@ touches:
   - "packages/front/test/rest-params.test.ts"
   - "packages/front/test/fixtures/rest-params/**"
   - "packages/drt/test/rest-params.test.ts"
+  - "packages/front/src/lower/context.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/lower/expr.ts"
 kpis: []
 adrs: []
 evidence: []
