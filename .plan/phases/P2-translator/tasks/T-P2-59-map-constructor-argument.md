@@ -13,8 +13,9 @@ human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
   - "packages/front/src/lower/expr.ts"
-  - "packages/translate/test/**"
-  - "packages/front/test/**"
+  - "packages/translate/test/collection-constructors.test.ts"
+  - "packages/translate/test/fixtures/collection-constructors/**"
+  - "packages/front/test/collection-constructors.test.ts"
 kpis: [TSL-M2]
 adrs: []
 evidence: []
