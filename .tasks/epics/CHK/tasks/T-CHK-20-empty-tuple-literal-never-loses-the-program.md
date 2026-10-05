@@ -3,7 +3,7 @@ id: T-CHK-20
 title: "An empty tuple type `[]` or literal never loses the program: contain the trust scan's type query and refuse the one declaration by kind"
 phase: CHK
 lane: front
-status: claimed
+status: review
 owner: impl-T-CHK-20
 claimed_at: 2026-10-05T13:12Z
 size: S
@@ -12,6 +12,7 @@ depends_on: [T-CHK-06]
 human_gate: null
 touches:
   - "packages/front/src/trust.ts"
+  - "packages/front/src/extract.ts"
   - "packages/front/test/empty-tuple.test.ts"
   - "packages/front/test/fixtures/empty-tuple/**"
 kpis: []
@@ -60,10 +61,10 @@ relates: [T-CHK-04, T-CHK-06, T-CHK-13]
 - **Kept unchanged (regression guards):** `lower-panic.test.ts` source scan, the trust-scan tests.
 
 ## Acceptance criteria
-- [ ] Both inputs: `extractProgram` does not throw, the sibling is extracted, the `[]` declaration is refused by kind — `pnpm vitest run packages/front/test/empty-tuple.test.ts`.
-- [ ] Mutation results recorded (containment removed; skipped node treated as clean).
-- [ ] Goldens, corpus and census `cmp` byte-identical.
-- [ ] `node scripts/check-plan.mjs` exits 0.
+- [x] Both inputs: `extractProgram` does not throw, the sibling is extracted, the `[]` declaration is refused by kind — `pnpm vitest run packages/front/test/empty-tuple.test.ts`.
+- [x] Mutation results recorded (containment removed; skipped node treated as clean).
+- [x] Goldens, corpus and census `cmp` byte-identical.
+- [x] `node scripts/check-plan.mjs` exits 0.
 
 ## Out of scope
 - The panic-sweep fixtures for the empty tuple: T-CHK-13.
@@ -71,3 +72,17 @@ relates: [T-CHK-04, T-CHK-06, T-CHK-13]
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T13:40Z · impl-T-CHK-20 · claimed → review
+- Did: `packages/front/src/trust.ts`: `scanAnyTypedValues` now contains the panicked `typeAt` query (the `certain` throw is caught at the walk), records the node's span in `unknowns` (children still walked) and returns `{ anyValues, unknowns }`; `anyAssumptions(scan)` assigns the assumption ids (so ids and order stay byte-identical). `packages/front/src/extract.ts` (added to `touches`: the refusal needs the annotate step, trust.ts alone cannot refuse a declaration): the `any` walk of every module runs once at the start of `annotate` (`scanModules`), `refuseUnanswered` refuses every extracted function, constant or outcome whose span holds an unknown with `TSL-E241` through `refuseAfterLowering` (so dependents close as for any late refusal), and `annotateTrust` reads the stored scans. New `packages/front/test/empty-tuple.test.ts` and fixtures `empty-tuple/{return,body,scan-only}`.
+- Reproduction: `emptyLit(): [] { return [] }` and `const e: [] = []` threw from `certain` at `tsapi.ts:283` via `trust.ts:72` (walk through `forEachChild`), `extractProgram` lost the program. Finding: the LOWERING already contains the same panic and refuses `emptyLit`/`bodyLit` with `TSL-E241` ("the lowering of emptyLit failed: the checker panicked..."); the scan was the only leak. So for those two inputs the lowering's refusal and the scan's refusal coincide (one diagnostic: refuseAfterLowering skips none, the outcome already refused, merged codes stay `[TSL-E241]`; test asserts exactly one E241 diagnostic per file). The scan-only refusal is pinned separately (below).
+- Acceptance: `pnpm vitest run packages/front/test/empty-tuple.test.ts` exit 0 (3 tests); `pnpm vitest run packages/front` exit 0 (62 files, 4204 tests, before the scan-only test was added); `pnpm vitest run tests/vitest-projects.test.ts packages/front/test/empty-tuple.test.ts packages/front/test/lower-panic.test.ts packages/front/test/effects-trust.test.ts` exit 0 (191 tests); `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `gen-tsir-goldens --check` exit 0 (48 byte-identical); `gen-corpus-lean --check` exit 0 (129); `gen-loop-examples --check` exit 0; `gen-lean-grids --check` exit 0; `gen-lean-tokens --check` exit 0; `node scripts/tsl-census.mjs` exit 0, `.reports/tsl/census/qadi.json` rewritten byte-identical to the tracked file (git diff empty); `node scripts/check-plan.mjs` exit 0.
+- Tree: see commit; base 9c1b4beb.
+- Baseline-only: no
+- Probes: M1 containment removed (try/catch dropped): all 3 tests fail by name; M2 unknown counted as clean (`unknowns.push` removed): `scan-only` fails, the two lowering-covered tests pass (killed overall, but see Deviations 1); M3 `refuseUnanswered` call removed: `scan-only` fails. Survivors: none.
+- Regenerated artifacts: unchanged (goldens, corpus, loop examples, grids, tokens, census qadi.json all byte-identical).
+- Flakes: none
+- Evidence: commit on branch tsl/T-CHK-20-empty-tuple-never-loses-program
+- Deviations: 1. The task's mutation "skipped node counts as no any" cannot be killed by the two `[]` inputs alone, because the lowering refuses them anyway; a third test (`scan-only`, fixture `scan-only/`) faults only the reads made from `trust.ts` with `probeNativeReads` (test-only seam, allowed) so the scan's own refusal is asserted. 2. `packages/front/src/extract.ts` added to `touches` (the refusal lives in the annotate step). 3. `scanAnyTypedValues` return type changed to `AnyScan` (it and `anyAssumptions` are re-exported from `extract.ts`; no other users). 4. Census `cmp` was against the tracked `qadi.json` (git diff empty), not a second clean-main worktree run; the run rewrote only `../qadi/node_modules/.cache/tsl-census` (known T-TRK-16) and this worktree's `.reports/tsl/census/qadi.json` (unchanged content).
+- Open: none (T-CHK-13 adds the sweep fixtures for the same inputs; the new refusal path is reached by `lower-panic`'s trust.ts reads, which stay `certain`-wrapped).
+- Next: T-CHK-13 may add sweep fixtures; a sweep fault of the scan's `typeAt` now refuses declarations with TSL-E241 instead of throwing.

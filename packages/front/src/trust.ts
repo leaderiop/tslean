@@ -1,4 +1,4 @@
-import type { Assumption, AssumptionId, TsirType } from "@ts-lean/tsir"
+import type { Assumption, AssumptionId, SourceSpan, TsirType } from "@ts-lean/tsir"
 import type { CheckerAdapter, Node, SourceFile } from "./tsapi.ts"
 import { certain, SyntaxKind } from "./tsapi.ts"
 import { spanOf } from "./span.ts"
@@ -54,12 +54,27 @@ export function scanTsIgnoreComments(sourceFile: SourceFile, adapter: CheckerAda
   return assumptions
 }
 
+/** What one walk of a module's nodes found: the `any`-typed values, and the
+ * nodes whose type the checker could not answer (a contained native panic). An
+ * unknown is NOT "no `any` here": the declaration holding it is refused by the
+ * caller (T-CHK-20), never trusted as clean. */
+export interface AnyScan {
+  readonly anyValues: readonly SourceSpan[]
+  readonly unknowns: readonly SourceSpan[]
+}
+
 /** `any`-typed values are trust points: the checker's type carries no
  * information, so every consuming statement inherits unverified behavior.
  * The adapter's `typeFacts` separate `any` from the error type (whose flag
- * bits overlap `any`'s) by the intrinsic name, not the flag bits. */
-export function scanAnyTypedValues(sourceFile: SourceFile, adapter: CheckerAdapter, repoRoot: string): Assumption[] {
-  const assumptions: Assumption[] = []
+ * bits overlap `any`'s) by the intrinsic name, not the flag bits.
+ *
+ * The walk asks the checker about every node, and the checker panics on some
+ * (the `[]` expression: T-CHK-20). A panicked query is contained here (the node
+ * is recorded in `unknowns`, its children are still walked), so the scan never
+ * throws and the program is not lost; it is not silently read as clean either. */
+export function scanAnyTypedValues(sourceFile: SourceFile, adapter: CheckerAdapter, repoRoot: string): AnyScan {
+  const anyValues: SourceSpan[] = []
+  const unknowns: SourceSpan[] = []
   const seenSpans = new Set<string>()
   const walk = (node: Node): void => {
     // Import declarations are never `any`-typed values, and querying the
@@ -69,23 +84,37 @@ export function scanAnyTypedValues(sourceFile: SourceFile, adapter: CheckerAdapt
     if (node.kind === SyntaxKind.ImportDeclaration || node.kind === SyntaxKind.ImportSpecifier || node.kind === SyntaxKind.ImportClause) {
       return
     }
-    const type = certain(() => adapter.typeAt(node))
-    if (type !== undefined && adapter.typeFacts(type).has("any")) {
+    let type: ReturnType<CheckerAdapter["typeAt"]>
+    let answered = true
+    try {
+      type = certain(() => adapter.typeAt(node))
+    } catch {
+      answered = false
+    }
+    if (!answered) {
+      unknowns.push(spanOf(node, sourceFile, repoRoot))
+    } else if (type !== undefined && adapter.typeFacts(type).has("any")) {
       const key = `${node.getStart(sourceFile)}:${node.getEnd()}`
       if (!seenSpans.has(key)) {
         seenSpans.add(key)
-        assumptions.push({
-          id: nextAssumptionId(),
-          k: "any",
-          span: spanOf(node, sourceFile, repoRoot),
-          note: "value is typed any — its behavior is unverified",
-        })
+        anyValues.push(spanOf(node, sourceFile, repoRoot))
       }
     }
     node.forEachChild(walk)
   }
   sourceFile.forEachChild(walk)
-  return assumptions
+  return { anyValues, unknowns }
+}
+
+/** The trust assumptions for a scan's `any`-typed values, ids assigned now (the
+ * ids are a running counter, so the scan itself assigns none). */
+export function anyAssumptions(scan: AnyScan): Assumption[] {
+  return scan.anyValues.map((span): Assumption => ({
+    id: nextAssumptionId(),
+    k: "any",
+    span,
+    note: "value is typed any — its behavior is unverified",
+  }))
 }
 
 /** The number-input policy (JsNum inputs): a function whose parameters are

@@ -9,18 +9,19 @@ import { writeFileSync } from "node:fs"
 import type { DiagnosticCode } from "./diagnostics.ts"
 import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import type { LoadedProject } from "./project.ts"
-import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, type DeclarationOutcome as LoweredOutcome } from "./lower/module.ts"
+import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, type DeclarationOutcome as LoweredOutcome, type LateRefusal } from "./lower/module.ts"
 import { REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
 import { attachOwnershipFacts, ownershipFindings } from "./ownership/integrate.ts"
 import { realmAssumptions } from "./ownership/realm.ts"
 import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { refineMutationEffects, refineThrowEffects } from "./effects.ts"
 import { analyzeThrownTypes, applyThrownTypes } from "./throws.ts"
-import { numberInputAssumption, resetTrustAssumptionIds, scanAnyTypedValues, scanTsIgnoreComments } from "./trust.ts"
+import { anyAssumptions, numberInputAssumption, resetTrustAssumptionIds, scanAnyTypedValues, scanTsIgnoreComments, type AnyScan } from "./trust.ts"
 import { attachSpecAnnotations, collectExactBoundaries } from "./specs.ts"
 
 export { refineMutationEffects, refineThrowEffects } from "./effects.ts"
-export { numberInputAssumption, scanAnyTypedValues, scanTsIgnoreComments } from "./trust.ts"
+export { anyAssumptions, numberInputAssumption, scanAnyTypedValues, scanTsIgnoreComments } from "./trust.ts"
+export type { AnyScan } from "./trust.ts"
 export type { ExtractOptions } from "./lower/module.ts"
 
 export interface NumberInputPolicy {
@@ -104,6 +105,11 @@ export async function extractProgram(
     onLoaded: options.onLoaded,
     keepReceiverMutation: options.keepReceiverMutation === true,
     annotate: (program, project, outcomes) => {
+      // The `any` walk of every module, once, before anything else reads the
+      // program: a node the checker panicked on refuses the declaration holding
+      // it (T-CHK-20) like a lowering refusal, so the passes below never see it.
+      const anyScans = scanModules(program, project, options.repoRoot)
+      refuseUnanswered(program, outcomes, anyScans)
       refineThrowEffects(program)
       // Parameter mutation through callees (T-P0-40): one program-wide fixpoint.
       refineMutationEffects(program)
@@ -152,7 +158,7 @@ export async function extractProgram(
       exactnessFindings = [...exactness.values()].sort((a, b) => a.decl.localeCompare(b.decl) || a.message.localeCompare(b.message))
       attachOwnershipFacts(program)
       resetTrustAssumptionIds()
-      annotateTrust(program, project, options.repoRoot, policy)
+      annotateTrust(program, project, options.repoRoot, policy, anyScans)
       // Spec 007 §10: every report states the realm assumptions verbatim; they
       // ride on every module (T-P3-06 built them, this wires them). Then the
       // per-declaration reliances on the sixth (T-P3-11): one located `realm`
@@ -191,6 +197,44 @@ export async function extractProgram(
   )
 }
 
+/** The `any` walk of every module of the program (by module path). */
+function scanModules(program: TsirProgram, project: LoadedProject, repoRoot: string): Map<string, AnyScan> {
+  const filesByPath = new Map(project.sourceFiles.map((file) => [relPathOf(repoRoot, file.fileName), file]))
+  const scans = new Map<string, AnyScan>()
+  for (const module of program.modules) {
+    const file = filesByPath.get(module.path)
+    if (file !== undefined) scans.set(module.path, scanAnyTypedValues(file, project.adapter, repoRoot))
+  }
+  return scans
+}
+
+/** A node whose type the checker could not answer is an unknown, never "no
+ * `any`": every declaration that holds one is refused `TSL-E241` (T-CHK-20).
+ * A declaration is held by an unknown when its span contains the node's: the
+ * extracted functions and constants (what gets pruned), and any extracted
+ * outcome whose statement contains it (so a shape without a function of its own
+ * is still not reported extracted). */
+function refuseUnanswered(program: TsirProgram, outcomes: LoweredOutcome[], scans: ReadonlyMap<string, AnyScan>): void {
+  const refusals: LateRefusal[] = []
+  const holds = (outer: SourceSpan, inner: SourceSpan): boolean => outer.file === inner.file && outer.start <= inner.start && inner.end <= outer.end
+  for (const module of program.modules) {
+    const unknowns = scans.get(module.path)?.unknowns ?? []
+    if (unknowns.length === 0) continue
+    const holders = new Map<string, SourceSpan>()
+    for (const fn of module.functions) holders.set(fn.id as string, fn.span)
+    for (const constant of module.constants) holders.set(constant.id as string, constant.span)
+    for (const outcome of outcomes) {
+      if (outcome.status === "extracted" && outcome.span !== undefined && outcome.span.file === module.path) holders.set(outcome.decl, outcome.span)
+    }
+    for (const [decl, span] of holders) {
+      const held = unknowns.find((unknown) => holds(span, unknown))
+      if (held === undefined) continue
+      refusals.push({ decl, code: "TSL-E241", message: `the checker could not answer the type of a value at line ${held.line} of ${decl.slice(decl.indexOf(":") + 1, decl.indexOf("#"))}, so ${decl.slice(decl.indexOf("#") + 1)} is not trusted as free of \`any\` values`, span })
+    }
+  }
+  refuseAfterLowering(program, outcomes, refusals)
+}
+
 /** Attach trust assumptions per module: ts-ignore comment scans, `any`-typed
  * values, and the number-input policy for functions with `number` params. */
 function annotateTrust(
@@ -198,6 +242,7 @@ function annotateTrust(
   project: LoadedProject,
   repoRoot: string,
   policy: NumberInputPolicy,
+  anyScans: ReadonlyMap<string, AnyScan>,
 ): void {
   const filesByPath = new Map(project.sourceFiles.map((file) => [relPathOf(repoRoot, file.fileName), file]))
   for (const module of program.modules) {
@@ -205,7 +250,7 @@ function annotateTrust(
     if (file === undefined) continue
     const trust: Assumption[] = [
       ...scanTsIgnoreComments(file, project.adapter, repoRoot),
-      ...scanAnyTypedValues(file, project.adapter, repoRoot),
+      ...anyAssumptions(anyScans.get(module.path) ?? { anyValues: [], unknowns: [] }),
     ]
     for (const fn of module.functions) {
       const numberInput = numberInputAssumption(
