@@ -3,9 +3,9 @@ id: T-TRK-01
 title: "Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-trk-01
+claimed_at: 2026-10-05T02:39Z
 size: M
 priority: normal
 depends_on: []
