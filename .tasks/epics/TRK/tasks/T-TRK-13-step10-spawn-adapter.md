@@ -3,7 +3,7 @@ id: T-TRK-13
 title: "Move the child-process import out of check-step 10 behind a thin spawn adapter, so a behavioural test drives run() with injected git and runNode (kills the P1/P2 survivors of the source-text pin)"
 phase: TRK
 lane: process
-status: claimed
+status: in-progress
 owner: claude-impl-TRK13
 claimed_at: 2026-10-05T03:58Z
 size: S

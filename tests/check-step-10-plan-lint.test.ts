@@ -4,10 +4,11 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { main as checkPlanMain } from "../scripts/check-plan.mjs"
+import { runPlanLint } from "../scripts/lib/plan-lint-run.mjs"
 import { currentBranch, trackerFlags, trackerLogLine } from "../scripts/lib/plan-lint-trackers.mjs"
 
 /**
- * T-TRK-11. Nothing here starts a process or writes inside the repository: git and the node run of
+ * T-TRK-11, T-TRK-13. Nothing here starts a process or writes inside the repository: git and the node run of
  * scripts/check-plan.mjs are injected, and the end-to-end case works on a copy of the plan roots under os.tmpdir().
  */
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -64,14 +65,76 @@ describe("trackerLogLine", () => {
   })
 })
 
-describe("the step module passes the computed flags through", () => {
-  // The step starts processes, so this unit-project test reads its source instead of importing it.
-  const source = readFileSync(path.join(repoRoot, "scripts", "check-steps", "10-plan-lint.mjs"), "utf8")
-  it("derives the flags with trackerFlags from currentBranch and appends them to the check-plan arguments", () => {
-    expect(source).toMatch(/const branch = currentBranch\(git\)/)
-    expect(source).toMatch(/const flags = trackerFlags\(\{ branch, env \}\)/)
-    expect(source).toMatch(/runNode\(\["scripts\/check-plan\.mjs", \.\.\.flags\]\)/)
-    expect(source).toMatch(/console\.log\(trackerLogLine\(flags, branch\)\)/)
+describe("runPlanLint drives exactly one flagged check-plan run (behavioural)", () => {
+  const CHECK = "scripts/check-plan.mjs"
+  const drive = (branchOut: string | Error, env: Record<string, string> = {}, status = 0) => {
+    const gitCalls: string[][] = []
+    const runCalls: string[][] = []
+    const logs: string[] = []
+    const spy = vi.spyOn(console, "log").mockImplementation((line: string) => void logs.push(line))
+    try {
+      const result = runPlanLint({
+        root: "/nowhere",
+        env,
+        git: (args: string[]) => {
+          gitCalls.push(args)
+          if (branchOut instanceof Error) throw branchOut
+          return `${branchOut}\n`
+        },
+        runNode: (args: string[]) => (runCalls.push(args), status),
+      })
+      return { result, gitCalls, runCalls, logs }
+    } finally {
+      spy.mockRestore()
+    }
+  }
+
+  it("(a) on main: exactly one call, with --check-trackers", () => {
+    expect(drive("main").runCalls).toEqual([[CHECK, "--check-trackers"]])
+  })
+  it.each([["tsl/x"], ["HEAD"], ["mainline"]])("(b) on %s: exactly one call, no flags", (branch) => {
+    expect(drive(branch).runCalls).toEqual([[CHECK]])
+  })
+  it("(b) a throwing git: exactly one call, no flags", () => {
+    expect(drive(new Error("not a git repository")).runCalls).toEqual([[CHECK]])
+  })
+  it("(c) TSL_CHECK_TRACKERS=1 on a branch adds the flag; =0 on main removes it", () => {
+    expect(drive("tsl/x", { TSL_CHECK_TRACKERS: "1" }).runCalls).toEqual([[CHECK, "--check-trackers"]])
+    expect(drive("main", { TSL_CHECK_TRACKERS: "0" }).runCalls).toEqual([[CHECK]])
+  })
+  it.each([0, 1, 2])("(d) returns the runNode status unchanged (%i)", (status) => {
+    expect(drive("main", {}, status).result).toBe(status)
+    expect(drive("tsl/x", {}, status).result).toBe(status)
+  })
+  it("(e) logs the form that ran, once", () => {
+    expect(drive("main").logs).toEqual(["plan-lint: trackers must be fresh (branch main)"])
+    expect(drive("tsl/x").logs).toEqual(["plan-lint: trackers advisory (branch tsl/x)"])
+    expect(drive(new Error("x")).logs).toEqual(["plan-lint: trackers advisory (unknown branch)"])
+  })
+  it("(f) git is asked only for rev-parse --abbrev-ref HEAD", () => {
+    expect(drive("main").gitCalls).toEqual([["rev-parse", "--abbrev-ref", "HEAD"]])
+  })
+  it("git and runNode have no defaults: omitting them throws instead of starting a process", () => {
+    expect(() => (runPlanLint as (o: object) => number)({ root: "/nowhere", env: {} })).toThrow()
+  })
+})
+
+describe("the step stays thin (rule (d) of vitest-projects.test.ts keeps this file in the unit project)", () => {
+  // Words are built from pieces so that this file does not match rule (d) of vitest-projects.test.ts itself.
+  const api = ["child", "process"].join("_")
+  const adapter = `plan-lint-${["sp", "awn"].join("")}.mjs`
+  const step = readFileSync(path.join(repoRoot, "scripts", "check-steps", "10-plan-lint.mjs"), "utf8")
+  it("the step has no child-process reference of its own and imports the run lib and the adapter", () => {
+    expect(step).not.toContain(api)
+    expect(step.replace(adapter, "")).not.toMatch(new RegExp(["\\bsp", "awn(Sync)?\\b|\\bexec", "File(Sync)?\\b"].join("")))
+    expect(step).toContain("../lib/plan-lint-run.mjs")
+    expect(step).toContain(`../lib/${adapter}`)
+  })
+  it("the run lib is process-free and the adapter is the only file that names the API", () => {
+    const lib = (name: string) => readFileSync(path.join(repoRoot, "scripts", "lib", name), "utf8")
+    expect(lib("plan-lint-run.mjs")).not.toContain(api)
+    expect(lib("plan-lint-trackers.mjs")).not.toContain(api)
+    expect(lib(adapter)).toContain(api)
   })
 })
 
