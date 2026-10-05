@@ -1,3 +1,5 @@
+import { builtinConstants, builtinRefOfOrigin, builtinRow, constantBySpelling, constructorModelId, constructorOriginName, formById, selectForm } from "@ts-lean/tsir/builtins"
+import type { BuiltinRef, BuiltinRow, CallShapeFacts, FormCall, FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type {
   ArrayItem,
   Diagnostic,
@@ -12,9 +14,11 @@ import type {
   TsirTypeDecl,
   TypeId,
 } from "@ts-lean/tsir"
+import { unaliased } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
+import { modelIdForOrigin } from "../registry/index.ts"
 import { declarations, exactStringLiteralOf, mapType, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { assignedIdentifiers, lateCapturedWrite, type BindingRef } from "../ownership/captures.ts"
@@ -50,21 +54,12 @@ function ctxSpan(ctx: LowerContext, node: Node): SourceSpan {
  * bare identifier, or the global namespace object a qualified name starts
  * with). A spelling is only a candidate: `libConstOf` checks by the checker's
  * symbol that the global really is the library's (a local, a parameter or an
- * import named `NaN`, `Math` or `Number` is not; T-P0-54). Every entry has a
- * translator row (`LIB_CONST_VALUES`, packages/translate/src/expr.ts). */
-export const LIB_CONSTS: ReadonlyMap<string, string> = new Map<string, string>([
-  ["NaN", "lib:es/NaN#value"],
-  ["Infinity", "lib:es/Infinity#value"],
-  ["undefined", "lib:es/undefined#value"],
-  ["Number.NaN", "lib:es/Number#NaN"],
-  ["Number.POSITIVE_INFINITY", "lib:es/Number#POSITIVE_INFINITY"],
-  ["Number.NEGATIVE_INFINITY", "lib:es/Number#NEGATIVE_INFINITY"],
-  ["Number.MAX_SAFE_INTEGER", "lib:es/Number#MAX_SAFE_INTEGER"],
-  ["Number.MIN_SAFE_INTEGER", "lib:es/Number#MIN_SAFE_INTEGER"],
-  ["Number.EPSILON", "lib:es/Number#EPSILON"],
-  ["Math.PI", "lib:es/Math#PI"],
-  ["Math.E", "lib:es/Math#E"],
-])
+ * import named `NaN`, `Math` or `Number` is not; T-P0-54). Derived from the
+ * catalogue's constant rows (D-03 §5); deleted by T-BLT-07 with its last reader,
+ * `translate/test/libconst-rows.test.ts`. */
+export const LIB_CONSTS: ReadonlyMap<string, string> = new Map<string, string>(
+  builtinConstants().flatMap((constant) => constant.spellings.map((spelling) => [spelling, constant.id] as const)),
+)
 
 function isNumType(type: TsirType): boolean {
   // Number literal types (e.g. the type of `2`) are numeric operands.
@@ -240,7 +235,7 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
 /** The library constant a (possibly qualified) name reads, when its root
  * identifier is the ES library's own global by symbol (`isEsGlobalAt`). */
 function libConstOf(ctx: LowerContext, qualified: string, node: Node): string | undefined {
-  const model = LIB_CONSTS.get(qualified)
+  const model = constantBySpelling(qualified)?.id
   if (model === undefined) return undefined
   let root = node
   for (;;) {
@@ -375,29 +370,66 @@ function declaredHolder(ctx: LowerContext, type: TsirType): Exclude<TsirTypeDecl
   return undefined
 }
 
-/** Array.isArray(x) lowers to a typeTest; every other call resolves through
- * the callee origin: a collected user function → `call`, a registry hit →
- * `libCall`, an external package/library symbol → `extCall`. */
+/** The ES constructor a `new X` target names: `X` is a bare identifier that is the library's own
+ * global by symbol (a local `Map` is an ordinary class, T-P0-54), and the origin is the constructor
+ * row of the global (`X`'s `constructor` member). `resolveOrigin` gives a bare global no origin (it has no parent symbol), so
+ * the constructor origin is built here, from the symbol's name and never from the spelling. */
+function esConstructorOrigin(ctx: LowerContext, target: Node): { readonly k: "lib"; readonly name: string } | undefined {
+  if (target.kind !== SyntaxKind.Identifier || !isEsGlobalAt(ctx.adapter, target)) return undefined
+  const symbol = certain(() => ctx.adapter.symbolAt(target))
+  if (symbol === undefined) return undefined
+  const canonical = certain(() => ctx.adapter.canonicalSymbol(symbol))
+  return { k: "lib", name: constructorOriginName(ctx.adapter.symbolName(canonical)) }
+}
+
+/** Alias refs of the program's types followed, for the catalogue's form selection (D-03 §7). */
+function typeResolverOf(ctx: LowerContext): TypeResolver {
+  const decls = declarations(ctx.types)
+  return {
+    resolve: (type) => unaliased(type, decls),
+    declares: (type) => {
+      const resolved = unaliased(type, decls)
+      return resolved.k === "ref" && (decls.get(resolved.decl) ?? { k: "alias" }).k !== "alias"
+    },
+  }
+}
+
+/** The checker's own shape of every callback argument a form of `row` expects: how many parameters its
+ * (single) call signature declares and whether one is a rest parameter. JavaScript calls an array
+ * callback with `(value, index, array)`, so a callback declaring more parameters than the form passes,
+ * an optional one included, or a rest parameter, reads an argument the form does not supply. It is read
+ * from the checker's signature, not from the syntax: a function literal and an identifier bound to a
+ * function are the same thing here. `"no-single-signature"` when the value has none or several (a
+ * union, an overload set, a non-function, `undefined`). The only checker-dependent input of
+ * `selectForm` (D-03 §7). */
+function callShapeFacts(ctx: LowerContext, node: Node, row: BuiltinRow): CallShapeFacts {
+  const args = (node as unknown as { arguments?: readonly Node[] }).arguments ?? []
+  const callbacks = new Map<number, { readonly params: number; readonly rest: boolean } | "no-single-signature">()
+  for (const form of row.forms) {
+    const position = formById(form.id as FormId).callback?.arg
+    if (position === undefined || callbacks.has(position) || args[position] === undefined) continue
+    const type = certain(() => ctx.adapter.typeAt(args[position]!))
+    // A contained panic would read as "no rest parameter": the form accepted.
+    const signatures = type === undefined ? [] : certain(() => ctx.adapter.callSignatures(type))
+    if (signatures.length !== 1) {
+      callbacks.set(position, "no-single-signature")
+      continue
+    }
+    const shape = ctx.adapter.signatureShape(signatures[0]!)
+    callbacks.set(position, certain(() => ({ params: shape.parameters.length, rest: shape.rest })))
+  }
+  return { callbacks }
+}
+
+/** Lower a call or `new`. The callee's origin decides (ADR-EL-005): a collected user function →
+ * `call`; an ES built-in → the catalogue row picks the form once (`selectForm`), and the call is a
+ * `libCall` (accepted form), the opaque external (an unmodelled method), `typeTest`
+ * (`Array.isArray`) or TSL-E205 (an unmodelled constructor); an external package/library symbol →
+ * `extCall`. */
 function lowerCall(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as { expression: Node; arguments: readonly Node[] }
   const callee = view.expression
-  // The library's own `Array`/`Object`, by symbol: a local or an import of
-  // that name is an ordinary value, and its member an ordinary call (T-P0-54).
-  const globalRoot = callee.kind === SyntaxKind.PropertyAccessExpression && isEsGlobalAt(ctx.adapter, (callee as unknown as { expression: Node }).expression)
-  if (globalRoot) {
-    const qualified = qualifiedText(callee)
-    if (qualified === "Array.isArray") {
-      const arg = view.arguments[0]
-      if (arg === undefined) return refuseExpr(ctx, "TSL-E214", node, "Array.isArray without an argument")
-      const inner = lowerExpr(ctx, arg)
-      if (isDiagnostic(inner)) return inner
-      const type = typeAt(ctx, node)
-      return { k: "typeTest", op: "isArray", arg: inner, value: null, type, span: ctxSpan(ctx, node) }
-    }
-    if (qualified === "Object.is") {
-      return refuseExpr(ctx, "TSL-E207", node, "Object.is")
-    }
-  }
+  const isNew = node.kind === SyntaxKind.NewExpression
 
   const calleeText = (callee as unknown as { text?: string }).text ?? ""
   if (calleeText === "eval") {
@@ -410,22 +442,23 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   const adapted = lowerEffectCall(ctx, node)
   if (adapted !== undefined) return adapted
 
-  const origin = resolveOrigin(ctx.adapter, ctx.program, callee)
+  // A `new` target resolves through the constructor row of its global; every other callee through the checker's declaration.
+  const origin = (isNew ? esConstructorOrigin(ctx, callee) : undefined) ?? resolveOrigin(ctx.adapter, ctx.program, callee)
+  const ref: BuiltinRef | undefined = origin?.k === "lib" ? builtinRefOfOrigin(origin) : undefined
+
+  // The library's own `Object.is`, by resolved origin: a local or an import of that name is an ordinary value (T-P0-54).
+  if (ref !== undefined && ref.owner === "Object" && ref.member === "is" && ref.placement === "static") {
+    return refuseExpr(ctx, "TSL-E207", node, "Object.is")
+  }
 
   // Realm operations refuse before anything else touches the call (T-BUG-05,
   // T-P3-12, spec 007 §10): TSL-E310 wins over whatever later refusal would
   // otherwise fire first (`Reflect.get`: an `any` result or TSL-E101;
   // `Reflect.set`: TSL-E313, a receiver-mutation refusal; `new Proxy`:
   // TSL-E214, from its handler-object argument). Recognised by resolved
-  // origin only (ADR-EL-005), never callee text. A bare global identifier
-  // (`new Proxy(...)`, not `Proxy.revocable`) resolves to no origin through
-  // `resolveOrigin`, the same reason `new Map`/`new Set` use `isEsGlobalAt`.
+  // origin only (ADR-EL-005), never callee text.
   if (origin?.k === "lib") {
     const realmMessage = realmOperationRefusal(origin.name)
-    if (realmMessage !== undefined) return refuseExpr(ctx, "TSL-E310", node, realmMessage)
-  }
-  if (node.kind === SyntaxKind.NewExpression && qualifiedText(callee) === "Proxy" && isEsGlobalAt(ctx.adapter, callee)) {
-    const realmMessage = realmOperationRefusal("es/Proxy#constructor")
     if (realmMessage !== undefined) return refuseExpr(ctx, "TSL-E310", node, realmMessage)
   }
 
@@ -444,6 +477,10 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     }
   }
 
+  if (ref !== undefined && ref.owner === "Array" && ref.member === "isArray" && ref.placement === "static" && view.arguments.length === 0) {
+    return refuseExpr(ctx, "TSL-E214", node, "Array.isArray without an argument")
+  }
+
   const args: TsirExpr[] = []
   for (const arg of view.arguments) {
     const lowered = lowerExpr(ctx, arg)
@@ -456,13 +493,9 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   // signature (T-FLOW-08).
   const calleeName = origin?.k === "lib" ? origin.name : origin?.k === "package" ? `${origin.pkg}/${origin.module}#${origin.export}` : qualifiedText(callee) ?? "a library constructor"
 
-  if (node.kind === SyntaxKind.NewExpression) {
-    const target = qualifiedText(callee)
-    if ((target === "Map" || target === "Set") && isEsGlobalAt(ctx.adapter, callee)) {
-      const type = typeAt(ctx, node)
-      return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: `lib:es/${target}#constructor` as never, receiver: null, args, type } }, node, calleeName)
-    }
-    return refuseExpr(ctx, "TSL-E205", node, `new ${target ?? "<unresolved>"}`)
+  // Only an ES constructor row is a `new` target the lowering models or names; every other `new` refuses.
+  if (isNew && ref?.placement !== "constructor") {
+    return refuseExpr(ctx, "TSL-E205", node, `new ${qualifiedText(callee) ?? "<unresolved>"}`)
   }
 
   if (origin !== undefined) {
@@ -470,41 +503,50 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     if (origin.k === "lib" && origin.name === "eval") {
       return refuseExpr(ctx, "TSL-E209", callee, "eval")
     }
-    // A `modelled` registry entry has a translator row onto the TsLean facade;
-    // an `opaque` one (no faithful row yet) is an external like any library
-    // symbol. A call SHAPE the facade form does not model (`thisArg`, a callback
-    // that observes the index or the array, `reduce` without an initial value, a
-    // `flat` depth, an element type the equality rows do not cover) stays an
-    // OPAQUE external as before the facade rows existed (T-P0-29/T-P0-30):
-    // never the short form, which would be a different program.
-    const entry = model === undefined ? undefined : ctx.registry.get(model)
-    const facade =
-      model !== undefined &&
-      entry?.status === "modelled" &&
-      unmodelledCallShape(ctx, model, view.arguments) === undefined
-    // The receiver is lowered once, whichever form the call takes.
+    // The receiver is lowered once, whichever form the call takes. Only an instance member
+    // (`Array.map`) carries the value it is called on; a static member (`Math.max`) is called
+    // on the global namespace object, which is a qualifier and not a value: it has no receiver and the
+    // callee is NOT lowered as an identifier (that would refuse the library object itself with TSL-E213).
+    // A user namespace never reaches here (its origin is `local`). A package member has a receiver unless
+    // its object is a qualifier (`extCallReceiverNode`).
     let receiverNode: Node | undefined
     let receiver: TsirExpr | null = null
-    if (facade) {
-      // A static library member (`Math.max`) is called on the global namespace
-      // object, which is a qualifier and not a value: it has no receiver and
-      // the callee is NOT lowered as an identifier (that would refuse the
-      // library object itself with TSL-E213). Only instance members
-      // (`es/Array#prototype.map`) carry the value they are called on. A user
-      // namespace never reaches here (its origin is `local`, and the plain
-      // identifier path still refuses namespace member calls).
-      const staticLibraryMember = origin.k === "lib" && !origin.name.includes("#prototype.")
-      if (!staticLibraryMember && callee.kind === SyntaxKind.PropertyAccessExpression) {
-        receiverNode = (callee as unknown as { expression: Node }).expression
-        const lowered = lowerExpr(ctx, receiverNode)
-        if (isDiagnostic(lowered)) return lowered
-        receiver = lowered
-      }
-      if (typedShapeRejection(ctx, model!, receiver, args) === undefined) {
-        const type = typeAt(ctx, node)
-        return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: model!, receiver, args, type } }, node, calleeName)
-      }
+    if (ref !== undefined && ref.placement === "instance" && callee.kind === SyntaxKind.PropertyAccessExpression) {
+      receiverNode = (callee as unknown as { expression: Node }).expression
+      const lowered = lowerExpr(ctx, receiverNode)
+      if (isDiagnostic(lowered)) return lowered
+      receiver = lowered
     }
+
+    if (ref !== undefined && origin.k === "lib") {
+      // The form is selected ONCE, here, from the row and the lowered types (D-03 §3 "Decide once").
+      const row = builtinRow(ref)
+      // A constructor no row models never needs the result type (the reason is fixed).
+      const type = ref.placement === "constructor" && row.forms.length === 0 ? undefined : typeAt(ctx, node)
+      const selected =
+        type === undefined
+          ? ({ k: "unmodelled", reason: "no facade row models this call" } as const)
+          : selectForm(row, { receiver: receiver === null ? null : receiver.type, args: args.map((a) => a.type), result: type } satisfies FormCall, typeResolverOf(ctx), callShapeFacts(ctx, node, row))
+      if (selected.k === "form") {
+        if (selected.form.id === "Array.isArray") {
+          return { k: "typeTest", op: "isArray", arg: args[0]!, value: null, type: type!, span: ctxSpan(ctx, node) }
+        }
+        if (ref.placement === "constructor") {
+          if (ref.owner === "Map" || ref.owner === "Set") {
+            return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: constructorModelId(ref.owner), receiver: null, args, type: type! } }, node, calleeName)
+          }
+          return refuseExpr(ctx, "TSL-E205", node, `new ${ref.spelledOwner}: no lowering for the ${selected.form.id} form`)
+        }
+        return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: modelIdForOrigin(origin)!, receiver, args, type: type! } }, node, calleeName)
+      }
+      // A constructor no form accepts refuses with the form's own reason (T-P2-59: never an ill-typed `libCall`).
+      if (ref.placement === "constructor") return refuseExpr(ctx, "TSL-E205", node, `new ${ref.spelledOwner}: ${selected.reason}`)
+    }
+
+    // A call SHAPE no form models (`thisArg`, a callback that observes the index or the array, `reduce`
+    // without an initial value, a `flat` depth, an element type the equality rows do not cover) and a
+    // member the catalogue has no form for stay an OPAQUE external: never the short form, which would be
+    // a different program (T-P0-29/T-P0-30).
     if (origin.k === "package" || origin.k === "lib") {
       const type = typeAt(ctx, node)
       const name =
@@ -513,7 +555,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
           : origin.name
       // A member call keeps the value it is called on (`xs.find(f)` must not
       // become `find(f)`): the searched collection is part of the meaning.
-      const extReceiverNode = extCallReceiverNode(ctx, callee, origin)
+      const extReceiverNode = extCallReceiverNode(ctx, callee, origin, ref)
       if (extReceiverNode === undefined) {
         return lowerOpaqueCall(ctx, { call: node }, { extCall: { ext: `x:${name}` as ExternalId, args, type } }, node, calleeName)
       }
@@ -550,172 +592,6 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     return refuseExpr(ctx, "TSL-E213", callee, unresolvedDetail(ctx, callee, undefined, `callee ${text}`))
   }
   return refuseExpr(ctx, "TSL-E213", callee, "callee does not resolve to a local or a collected declaration")
-}
-
-/** What a callback value can observe: how many parameters its (single) call
- * signature declares and whether one of them is a rest parameter. JavaScript
- * calls an array callback with `(value, index, array)` (and `reduce`'s with
- * `(accumulator, value, index, array)`), so a callback declaring more
- * parameters than the facade passes, an optional one included, or a rest
- * parameter, reads an argument the facade form does not supply. It is read from
- * the checker's signature, not from the syntax: a function literal and an
- * identifier bound to a function are the same thing here. `undefined` when the
- * value has no single call signature (a union, an overload set, a non-function). */
-function callbackShape(ctx: LowerContext, node: Node): { readonly parameters: number; readonly rest: boolean } | undefined {
-  const type = certain(() => ctx.adapter.typeAt(node))
-  if (type === undefined) return undefined
-  // A contained panic would read as "no rest parameter": the facade form accepted.
-  const signatures = certain(() => ctx.adapter.callSignatures(type))
-  if (signatures.length !== 1) return undefined
-  const shape = ctx.adapter.signatureShape(signatures[0]!)
-  return certain(() => ({ parameters: shape.parameters.length, rest: shape.rest }))
-}
-
-/** The facade rows and the exact call shape each one models (T-P0-29,
- * T-P0-30). Undefined when the syntactic shape is modelled; otherwise the
- * reason. The receiver and argument TYPES are checked afterwards
- * (`typedShapeRejection`). */
-function unmodelledCallShape(ctx: LowerContext, model: string, args: readonly Node[]): string | undefined {
-  const m = /^lib:es\/(?:Readonly)?Array#prototype\.(map|filter|find|some|every|reduce|flat|slice|concat|includes|indexOf|sort)$/.exec(model)
-  if (m === null) return undefined
-  const method = m[1]!
-  switch (method) {
-    case "sort": {
-      // `sort()` (the default string-key order) or `sort(cmp)`; JavaScript
-      // calls the comparator with exactly `(x, y)` (ECMA-262 §23.1.3.30.2).
-      if (args.length === 0) return undefined
-      if (args.length !== 1) return "`sort` with more than one argument"
-      const shape = callbackShape(ctx, args[0]!)
-      if (shape === undefined) return "the `sort` comparator has no single call signature (an `undefined` comparator included)"
-      if (shape.rest || shape.parameters !== 2) {
-        return `the \`sort\` comparator declares ${shape.rest ? "a rest parameter" : `${shape.parameters} parameter(s)`}: the facade form passes exactly the two compared elements`
-      }
-      return undefined
-    }
-    case "flat":
-      return args.length === 0 ? undefined : "`flat` with a depth argument is not modelled (only the default depth 1)"
-    case "slice":
-      return args.length <= 2 ? undefined : "`slice` with more than two arguments"
-    case "concat":
-      return args.length === 1 ? undefined : "`concat` is modelled only for exactly one array argument"
-    case "includes":
-    case "indexOf":
-      return args.length === 1 ? undefined : `\`${method}\` with a \`fromIndex\` is not modelled`
-    case "reduce": {
-      if (args.length !== 2) {
-        return "`reduce` without an initial value throws a TypeError on an empty array, which the facade's error type cannot carry"
-      }
-      return callbackShapeRejection(ctx, method, args[0]!, 2)
-    }
-    default: {
-      if (args.length !== 1) return `\`${method}\` with a \`thisArg\` is not modelled`
-      return callbackShapeRejection(ctx, method, args[0]!, 1)
-    }
-  }
-}
-
-/** The callback arity the facade forms model: the value (`reduce`: the
- * accumulator and the value) and, optionally, the index, which the `…IdxM`
- * forms pass as `JsNum.int k` (T-P2-30). The array argument is never passed:
- * a callback declaring it (or a rest parameter) is not modelled. The index
- * parameter's TYPE is checked on the lowered callback (`typedShapeRejection`). */
-function callbackShapeRejection(ctx: LowerContext, method: string, callback: Node, expected: number): string | undefined {
-  const shape = callbackShape(ctx, callback)
-  if (shape === undefined) return `the \`${method}\` callback has no single call signature`
-  if (shape.rest || (shape.parameters !== expected && shape.parameters !== expected + 1)) {
-    return `the \`${method}\` callback declares ${shape.rest ? "a rest parameter" : `${shape.parameters} parameter(s)`}: JavaScript passes (value, index, array), the facade form passes ${expected === 2 ? "(accumulator, value[, index])" : "(value[, index])"} only`
-  }
-  return undefined
-}
-
-const sameType = (a: TsirType, b: TsirType): boolean => JSON.stringify(a) === JSON.stringify(b)
-
-/** Whether a value of `type` may be `undefined` at run time (an alias is
- * followed; anything the IR does not describe precisely may). */
-function mayHoldUndefined(ctx: LowerContext, type: TsirType, seen: ReadonlySet<string> = new Set()): boolean {
-  switch (type.k) {
-    case "undef":
-    case "void":
-    case "opaque":
-    case "lib":
-      return true
-    case "option":
-      return type.none !== "null"
-    case "ref": {
-      const decl = declarations(ctx.types).get(type.decl)
-      if (decl === undefined || seen.has(type.decl)) return true
-      return decl.k === "alias" ? mayHoldUndefined(ctx, decl.target, new Set([...seen, type.decl])) : false
-    }
-    default:
-      return false
-  }
-}
-
-/** The type-level part of the row shapes: which element types the equality,
- * concatenation and sort rows model. Undefined when the call is modelled. */
-function typedShapeRejection(ctx: LowerContext, model: string, receiver: TsirExpr | null, args: readonly TsirExpr[]): string | undefined {
-  if (model === "lib:es/Set#prototype.has" || model === "lib:es/ReadonlySet#prototype.has") {
-    // The row wraps the argument in the key the ELEMENT type names, so the set
-    // must hold strings, numbers or booleans and the argument must be of that
-    // kind (a `Set<Role>` of records, or a union element, has no key row).
-    if (receiver === null || receiver.type.k !== "set") return "the receiver is not a set value"
-    const kind = receiver.type.elem.k
-    if (kind !== "str" && kind !== "num" && kind !== "bool") return "a `Set.prototype.has` over an element type that is not string, number or boolean"
-    return args.length === 1 && args[0]!.type.k === kind ? undefined : "a `Set.prototype.has` argument of another kind than the element type"
-  }
-  const cb = /^lib:es\/(?:Readonly)?Array#prototype\.(map|filter|find|some|every|reduce)$/.exec(model)
-  if (cb !== null) {
-    // A callback that declares the index (`(x, i)`, `reduce`'s `(acc, x, i)`)
-    // receives the Number index, `JsNum.int k` in the `…IdxM` rows: the
-    // parameter must be typed `number` exactly (an optional `i?: number` is
-    // `number | undefined`, which the row does not pass).
-    const indexAt = cb[1] === "reduce" ? 2 : 1
-    const callback = args[0]?.type
-    if (callback === undefined || callback.k !== "fn") return `the \`${cb[1]}\` callback is not a function value`
-    if (callback.params.length === indexAt + 1 && callback.params[indexAt]!.k !== "num") {
-      return `the \`${cb[1]}\` callback's index parameter is not typed \`number\``
-    }
-    // A predicate's result is tested for TRUTHINESS in JavaScript (`some((x, i)
-    // => i)` is legal: the callback type returns `unknown`); the facade rows
-    // take a Boolean predicate, so any other result type is not modelled.
-    const predicate = cb[1] === "filter" || cb[1] === "find" || cb[1] === "some" || cb[1] === "every"
-    const result = callback.result
-    if (predicate && result.k !== "bool" && !(result.k === "lit" && typeof result.value === "boolean")) {
-      return `the \`${cb[1]}\` callback does not return a boolean (JavaScript tests its truthiness)`
-    }
-    return undefined
-  }
-  const m = /^lib:es\/(?:Readonly)?Array#prototype\.(slice|concat|includes|indexOf|sort)$/.exec(model)
-  if (m === null) return undefined
-  if (receiver === null || receiver.type.k !== "array") return "the receiver is not an array value"
-  const elem = receiver.type.elem
-  switch (m[1]) {
-    case "sort":
-      // `undefined` elements sort last WITHOUT a comparison (ECMA-262
-      // §23.1.3.30.1 SortIndexedProperties), which no facade row models; the
-      // comparator-less order is modelled over the element types whose
-      // `ToString` key the facade computes exactly: strings (the string
-      // itself, `sortDefaultStr`) and numbers (`String(x)`, `sortDefault`).
-      if (mayHoldUndefined(ctx, elem)) return "a `sort` over elements that may be `undefined`"
-      if (args.length === 0) return elem.k === "str" || elem.k === "num" ? undefined : "a comparator-less `sort` over an element type that is not string or number"
-      return args[0]!.type.k === "fn" ? undefined : "a `sort` comparator that is not a function value"
-    case "slice":
-      // `slice(undefined, 2)` or an optional bound is `number | undefined`, not `num`.
-      return args.every((a) => isNumType(a.type)) ? undefined : "a `slice` bound that is not a plain number"
-    case "concat": {
-      // Only an array with the receiver's element type is spread; any other
-      // argument is appended as one element (or spread by
-      // Symbol.isConcatSpreadable), which TypeScript's own types get wrong
-      // when the element type is itself an array.
-      const other = args[0]?.type
-      return other !== undefined && other.k === "array" && sameType(other.elem, elem) ? undefined : "`concat` of something that is not an array of the receiver's element type"
-    }
-    default:
-      // SameValueZero (`includes`) and strict equality (`indexOf`) differ on
-      // NaN and are modelled over numbers only; strings, booleans and records
-      // need their own equality row (records: identity, ADR-EL-012).
-      return elem.k === "num" && args[0] !== undefined && isNumType(args[0].type) ? undefined : `\`${m[1]}\` over a non-number element type`
-  }
 }
 
 /** A declared type whose values are primitives for R-Identity: a string enum,
@@ -824,18 +700,24 @@ function lowerBinary(ctx: LowerContext, node: Node): Lowered {
 
 /** The expression a member call to an external declaration is called on, or
  * `undefined` when the callee has no receiver. A library instance member
- * (`es/ReadonlyArray#prototype.find`) always has one; a static library
- * member (`Number.isFinite`) never does; a package member has one unless its
- * object is a namespace, module, class, enum or function (`Effect.succeed`,
- * `Schema.Struct`), which is a qualifier and not a value. */
+ * (`ReadonlyArray.find`, `ref.placement === "instance"`) always has
+ * one; a static library member (`Number.isFinite`) never does; a package member
+ * has one unless its object is a namespace, module, class, enum or function
+ * (`Effect.succeed`, `Schema.Struct`), which is a qualifier and not a value. A
+ * library origin outside the catalogue's id grammar has one unless its object is
+ * the library's own global (a namespace object). */
 function extCallReceiverNode(
   ctx: LowerContext,
   callee: Node,
-  origin: { readonly k: string; readonly name?: string },
+  origin: { readonly k: string },
+  ref: BuiltinRef | undefined,
 ): Node | undefined {
   if (callee.kind !== SyntaxKind.PropertyAccessExpression) return undefined
   const target = (callee as unknown as { expression: Node }).expression
-  if (origin.k === "lib") return origin.name?.includes("#prototype.") === true ? target : undefined
+  if (origin.k === "lib") {
+    if (ref !== undefined) return ref.placement === "instance" ? target : undefined
+    return isEsGlobalAt(ctx.adapter, target) ? undefined : target
+  }
   const symbol = certain(() => ctx.adapter.symbolAt(target))
   if (symbol !== undefined) {
     const facts = ctx.adapter.symbolFacts(symbol)
@@ -1716,7 +1598,9 @@ function consumedInPlace(ctx: LowerContext, node: Node): boolean {
   if (call.expression === child) return true
   if (!call.arguments.includes(child)) return false
   const origin = resolveOrigin(ctx.adapter, ctx.program, call.expression)
-  return origin !== undefined && origin.k === "lib" && origin.name.includes("Array#prototype.")
+  const ref = origin?.k === "lib" ? builtinRefOfOrigin(origin) : undefined
+  // Array and typed-array members: every callback-taking one runs its callback synchronously (as the old substring test on the origin name did).
+  return ref !== undefined && ref.placement === "instance" && (ref.owner === "Array" || ref.family === "TypedArray")
 }
 
 /** The first `assign` statement under `body` (nested lambdas included) whose

@@ -36,6 +36,7 @@ import type { LowerContext } from "../lower/context.ts"
 import { localOf, refuseExpr, valueDeclId } from "../lower/context.ts"
 import { lowerExpr, qualifiedText, type Lowered } from "../lower/expr.ts"
 import { lowerOpaqueCall } from "../lower/call-flows.ts"
+import { EFFECT_ROWS, effectModelLabel } from "../registry/effect.ts"
 import { exactLiteralText, staticPropertyKey } from "../lower/literal-text.ts"
 
 // --- model ids (EL-COMP-011 §10) --------------------------------------------
@@ -50,20 +51,6 @@ export const PORT_OP: LibModelId = "pkg:effect/Context#Service.op"
 export const GEN: LibModelId = "pkg:effect/Effect#gen"
 
 export const NEVER: TsirType = { k: "lib", model: NEVER_TYPE_MODEL, args: [] }
-
-/** The admitted §4/§7 rows and their DATA-FIRST arity. */
-const ROWS: Readonly<Record<string, number>> = {
-  succeed: 1,
-  fail: 1,
-  sync: 1,
-  map: 2,
-  flatMap: 2,
-  catchTag: 3,
-  catch: 2,
-  result: 1,
-  option: 1,
-  all: 1,
-}
 
 /** Effect modules whose TYPES are runtime Effect machinery: a type from one of
  * these the adapter does not map is outside the admitted surface (TSL-E401).
@@ -599,7 +586,7 @@ export function effectComputationUse(value: unknown): string | undefined {
   if (node["k"] === "genBlock") return "runs an Effect.gen block"
   if (node["k"] === "yieldStar") return `binds an effect with yield*${at()}`
   if (node["k"] === "libCall" && typeof node["model"] === "string" && node["model"].startsWith("pkg:effect/")) {
-    return `builds an effect with ${rowLabel(node["model"])}${at()}`
+    return `builds an effect with ${effectModelLabel(node["model"])}${at()}`
   }
   if (node["k"] === "lib" && typeof node["model"] === "string" && (node["model"].startsWith("pkg:effect/") || node["model"] === NEVER_TYPE_MODEL)) {
     return `has a value of the Effect type ${node["model"]}`
@@ -609,12 +596,6 @@ export function effectComputationUse(value: unknown): string | undefined {
     if (hit !== undefined) return hit
   }
   return undefined
-}
-
-function rowLabel(model: string): string {
-  if (model === PORT_READ) return "a service port read"
-  if (model === PORT_OP) return "a service port operation"
-  return model.replace(/^pkg:effect\/(\w+)#/, "$1.")
 }
 
 // --- channel embedding (EL-COMP-011 §4 "Composition widens the channels") ---
@@ -784,7 +765,7 @@ export function lowerEffectCall(ctx: LowerContext, node: Node): Lowered | undefi
     if (receiverType !== undefined && factsOf(ctx.adapter, receiverType).name?.module === "schema") return undefined
   }
   if (name.module === "effect" && name.name === "gen") return undefined
-  if (name.module === "effect" && ROWS[name.name] !== undefined) return lowerRow(ctx, node, name.name, args)
+  if (name.module === "effect" && Object.hasOwn(EFFECT_ROWS, name.name)) return lowerRow(ctx, node, name.name, args)
   if (name.module === "layer") {
     return refuseExpr(ctx, "TSL-E402", node, `Layer.${name.name}(…) binds a concrete value to a port (EL-COMP-011 §5)`)
   }
@@ -855,26 +836,13 @@ function lowerPortOperation(ctx: LowerContext, node: Node, callee: Node, receive
   return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: PORT_OP, receiver: field, args: lowered, type } }, node, adapterCalleeName(callee))
 }
 
-const DATA_FIRST: Readonly<Record<string, string>> = {
-  succeed: "Effect.succeed(a)",
-  fail: "Effect.fail(e)",
-  sync: "Effect.sync(() => a)",
-  map: "Effect.map(ea, f)",
-  flatMap: "Effect.flatMap(ea, f)",
-  catchTag: "Effect.catchTag(ea, \"Tag\", handler)",
-  catch: "Effect.catch(ea, handler)",
-  result: "Effect.result(ea)",
-  option: "Effect.option(ea)",
-  all: "Effect.all([ea, eb, …])",
-}
-
 function lowerRow(ctx: LowerContext, node: Node, name: string, args: readonly Node[]): Lowered {
-  const arity = ROWS[name]!
+  const { arity, dataFirst } = EFFECT_ROWS[name]!
   if (args.length < arity) {
-    return refuseExpr(ctx, "TSL-E401", node, `Effect.${name} in its data-last (curried) form: v0 admits the data-first call ${DATA_FIRST[name]}`)
+    return refuseExpr(ctx, "TSL-E401", node, `Effect.${name} in its data-last (curried) form: v0 admits the data-first call ${dataFirst}`)
   }
   if (args.length > arity) {
-    return refuseExpr(ctx, "TSL-E401", node, `Effect.${name} with ${args.length} arguments: v0 admits ${DATA_FIRST[name]} only (no options, no array of tags, no fallback handler)`)
+    return refuseExpr(ctx, "TSL-E401", node, `Effect.${name} with ${args.length} arguments: v0 admits ${dataFirst} only (no options, no array of tags, no fallback handler)`)
   }
   if (name === "catchTag" && stringLiteral(ctx.adapter, args[1]) === undefined) {
     return refuseExpr(ctx, "TSL-E401", args[1]!, "Effect.catchTag with a tag that is not one string literal (an array of tags, or a computed tag)")

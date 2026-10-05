@@ -585,6 +585,20 @@ describe("throw sites: externals, library models, function values (T-P0-41)", ()
     expect(codes([store, expr(lib(silent.id, 50))])).toEqual(["TSL-E307"])
   })
 
+  it("an ES constructor libCall (`new Map()`, `new Set(xs)`) is a throw site by its row, though the registry now has an entry for it (T-BLT-03)", async () => {
+    const registry = await libraryRegistry
+    for (const model of ["lib:es/Map#constructor", "lib:es/Set#constructor"]) {
+      expect(registry.get(model as never)?.status, model).toBe("modelled")
+      const construct: TsirExpr = { k: "libCall", model: model as never, receiver: null, args: [], type: num, span: at(50) }
+      expect(codes([store, expr(construct)], registry), model).toEqual(["TSL-E307"])
+      expect(codes([expr(construct), store], registry), model).toEqual([])
+    }
+    // Control: a modelled ES method whose selected form throws nothing is not one.
+    const arr = { k: "array", elem: num, readonly: false } as const
+    const flat: TsirExpr = { k: "libCall", model: "lib:es/Array#prototype.flat" as never, receiver: { k: "var", ref: "l:mut_p" as never, type: arr, span: at(50) }, args: [], type: arr, span: at(50) }
+    expect(codes([store, expr(flat)], registry)).toEqual([])
+  })
+
   it("a call through a function value (a parameter, a local) is a throw site", () => {
     expect(codes([store, expr({ k: "call", callee: "l:mut_g" as never, args: [], type: num, span: at(50) })])).toEqual(["TSL-E307"])
     expect(codes([expr({ k: "call", callee: "l:mut_g" as never, args: [], type: num, span: at(5) }), store])).toEqual([])

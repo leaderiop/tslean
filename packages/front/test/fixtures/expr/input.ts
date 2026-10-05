@@ -149,3 +149,14 @@ export interface AliasKeyed {
   readonly a?: MaybeNum
 }
 export const aliasOptMerge = (o: AliasKeyed, p: OptDepth) => ({ ...o, ...p })
+// --- T-BLT-03: calls resolved through the catalogue (forms selected once, constructors and constants are rows) ---
+export const newMapFromMap = (m: ReadonlyMap<string, number>) => new Map<string, number>(m)
+export const newSetFromString = () => new Set<string>("ab")
+export const newSetFromArray = (xs: ReadonlyArray<number>) => new Set<number>(xs)
+export const newDate = () => new Date(0)
+export const shadowedMap = (Map: new () => object) => new Map()
+export const shadowedArray = (Array: { isArray(x: unknown): boolean }, x: unknown) => Array.isArray(x)
+export const numberIsInteger = (x: number) => Number.isInteger(x)
+export const threeParamMap = (xs: ReadonlyArray<number>) => xs.map((x, i, all) => x + i + all.length)
+export const objectIs = (a: number, b: number) => Object.is(a, b)
+export const sortOneParam = (xs: number[]) => xs.sort((a) => a)

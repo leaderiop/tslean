@@ -1,6 +1,6 @@
 import { PRIMITIVE_KINDS, exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts, type DeclId, type LocalId, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { paramMutationFacts } from "../effects.ts"
-import { builtinCallOf, builtinRef, libCallThrows, type TypeResolver } from "@ts-lean/tsir/builtins"
+import { builtinCallOf, builtinRef, builtinRow, libCallThrows, type TypeResolver } from "@ts-lean/tsir/builtins"
 import { programTypeResolver } from "../throws.ts"
 import type { LibraryRegistry } from "../registry/index.ts"
 import { argumentOwnershipOracle, holdsSharedValue, type ArgumentOwnership } from "./local.ts"
@@ -247,10 +247,14 @@ export function externalMayThrow(expr: Extract<TsirExpr, { k: "extCall" | "libCa
     const { registry } = sites
     if (registry === undefined) return true
     const entry = registry.get(expr.model)
-    // A model the registry does not know is a throw site (the `new Map()` / `new Set(xs)` constructors have
-    // no entry): admitting them by their call form would loosen TSL-E307, which is not this task's.
+    // A model the registry does not know is a throw site.
     if (entry === undefined) return true
-    return builtinRef(expr.model) !== undefined ? libCallThrows(expr, sites.types) !== null : entry.throws !== undefined
+    const ref = builtinRef(expr.model)
+    if (ref === undefined) return entry.throws !== undefined
+    // A constructor (`new Map()` / `new Set(xs)`) is a throw site by its row's own throw rule (it allocates and may
+    // run user code): admitting it by its call form, which records no error, would loosen TSL-E307.
+    if (ref.placement === "constructor") return builtinRow(ref).facts.throws.k !== "never"
+    return libCallThrows(expr, sites.types) !== null
   }
   const call = builtinCallOf(expr)
   if (call === undefined) return true

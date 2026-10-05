@@ -2,18 +2,21 @@ import { readdirSync } from "node:fs"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import path from "node:path"
 import type { LibModelId, Origin } from "@ts-lean/tsir"
+import { builtinRef, builtinRefOfOrigin, builtinRow, catalogueOwners, catalogueRows } from "@ts-lean/tsir/builtins"
+import type { BuiltinError, BuiltinRef } from "@ts-lean/tsir/builtins"
 
 export interface LibraryModelEntry {
   readonly id: LibModelId
   readonly kind: "fn" | "method" | "type"
-  readonly arity: number
-  /** `adapter` (T-P5-02): lowered by a library adapter (`src/adapters/*`) into
-   * its own TSIR rows, never a facade `libCall` or an opaque external. */
+  /** ES built-ins: derived from the catalogue (`modelled` iff the row has forms, else `opaque`);
+   * the area files contribute only `pkg:` / adapter entries. `adapter` (T-P5-02): lowered by a
+   * library adapter (`src/adapters/*`) into its own TSIR rows, never a facade `libCall` or an
+   * opaque external. */
   readonly status: "modelled" | "opaque" | "block-owner" | "adapter"
   readonly packageRange?: string
-  /** The built-in error this entry throws (T-P0-18), e.g. reduce on empty →
-   * TypeError. Absent = the entry never throws. */
-  readonly throws?: "TypeError" | "RangeError" | "SyntaxError" | "EvalError" | undefined
+  /** The built-in error a `pkg:` entry throws (T-P0-18). An ES built-in's thrown error is its
+   * selected form's (the catalogue owns it, T-BLT-02), never recorded here. Absent = never throws. */
+  readonly throws?: BuiltinError | undefined
 }
 
 /** The contract every registry-area module must satisfy: a sorted `<area>.ts`
@@ -35,29 +38,64 @@ export function modelIdForOrigin(origin: Origin): LibModelId | undefined {
   }
 }
 
+const kindOfPlacement = (placement: BuiltinRef["placement"]): LibraryModelEntry["kind"] => (placement === "instance" ? "method" : "fn")
+
+/** The derived entry of an ES id (D-03 §7): `modelled` iff the catalogue row has call forms. */
+function derivedEntry(id: LibModelId): LibraryModelEntry | undefined {
+  const ref = builtinRef(id)
+  if (ref === undefined || !isCataloguedOwner(ref)) return undefined
+  return { id, kind: kindOfPlacement(ref.placement), status: builtinRow(ref).forms.length > 0 ? "modelled" : "opaque" }
+}
+
+let cataloguedOwners: ReadonlySet<string> | undefined
+function isCataloguedOwner(ref: BuiltinRef): boolean {
+  cataloguedOwners ??= new Set(catalogueOwners().map(({ owner }) => owner))
+  return ref.family !== undefined || cataloguedOwners.has(ref.owner)
+}
+
+/** One canonical derived entry per catalogued row, in catalogue order. */
+function derivedEntries(): ReadonlyArray<LibraryModelEntry> {
+  return catalogueRows().map(({ ref, forms }) => ({
+    id: `lib:es/${ref.owner}#${ref.placement === "instance" ? "prototype." : ""}${ref.member}` as LibModelId,
+    kind: kindOfPlacement(ref.placement),
+    status: forms.length > 0 ? "modelled" : "opaque",
+  }))
+}
+
+/** ES built-ins always come from the catalogue (`@ts-lean/tsir/builtins`); the constructor takes
+ * only the adapter / package entries the area files contribute. */
 export class LibraryRegistry {
   readonly #entries: ReadonlyMap<LibModelId, LibraryModelEntry>
 
-  constructor(entries: Iterable<LibraryModelEntry>) {
+  constructor(adapterEntries: Iterable<LibraryModelEntry>) {
     const indexed = new Map<LibModelId, LibraryModelEntry>()
-    for (const entry of entries) {
+    for (const entry of adapterEntries) {
       if (indexed.has(entry.id)) throw new Error(`duplicate library model id: ${entry.id}`)
       indexed.set(entry.id, entry)
     }
     this.#entries = indexed
   }
 
+  /** The origin-exact model id: a package / adapter origin iff an area registers it, an ES origin
+   * iff its owner is catalogued (so a catalogued OPAQUE member answers too: branch on `get(id).status`,
+   * never on `undefined`). */
   lookup(origin: Origin): LibModelId | undefined {
     const id = modelIdForOrigin(origin)
-    return id !== undefined && this.#entries.has(id) ? id : undefined
+    if (id === undefined) return undefined
+    if (origin.k === "lib") {
+      const ref = builtinRefOfOrigin(origin)
+      if (ref !== undefined) return isCataloguedOwner(ref) ? id : undefined
+    }
+    return this.#entries.has(id) ? id : undefined
   }
 
   get(id: LibModelId): LibraryModelEntry | undefined {
-    return this.#entries.get(id)
+    return this.#entries.get(id) ?? derivedEntry(id)
   }
 
+  /** The adapter entries, then one derived entry per catalogued ES row (canonical owners). */
   entries(): ReadonlyArray<LibraryModelEntry> {
-    return [...this.#entries.values()]
+    return [...this.#entries.values(), ...derivedEntries().filter(({ id }) => !this.#entries.has(id))]
   }
 }
 

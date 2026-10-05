@@ -51,7 +51,7 @@ describe("thrown-type unions (T-P0-18)", () => {
     // The mechanism, on a synthetic entry of a package model: no ES built-in throws through the registry
     // (the catalogue's call form decides, below), and no registered entry carries a `throws` today.
     const registry = new LibraryRegistry([
-      { id: "pkg:probe/mod#throwsTypeError", kind: "fn", arity: 0, status: "modelled", throws: "TypeError" },
+      { id: "pkg:probe/mod#throwsTypeError", kind: "fn", status: "modelled", throws: "TypeError" },
     ])
     const call = { k: "libCall", model: "pkg:probe/mod#throwsTypeError", receiver: null, args: [], type: { k: "num" }, span }
     expect(thrownBy(probeProgram(call), registry)).toEqual([{ k: "opaque", origin: { k: "lib", name: "es/TypeError" } }])
@@ -67,7 +67,7 @@ describe("thrown-type unions (T-P0-18)", () => {
     const odd = { k: "libCall", model: "lib:es/Array#prototype.flat", receiver: { ...receiver, type: { k: "num" } }, args: [], type: array, span }
     expect(thrownBy(probeProgram(odd), registry)).toEqual([{ k: "opaque", origin: { k: "lib", name: "unknown" } }])
     // An ES model the registry (a stale probe entry) says throws is NOT consulted: the catalogue decides.
-    const stale = new LibraryRegistry([{ id: "lib:es/Array#prototype.flat", kind: "method", arity: 0, status: "modelled", throws: "TypeError" }])
+    const stale = new LibraryRegistry([{ id: "lib:es/Array#prototype.flat", kind: "method", status: "modelled", throws: "TypeError" }])
     expect(thrownBy(probeProgram(flat), stale)).toEqual([])
   })
 

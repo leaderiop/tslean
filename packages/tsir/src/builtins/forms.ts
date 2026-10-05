@@ -241,7 +241,11 @@ const FORMS: Record<FormId, CallForm> = {
       if (cmp === undefined) return undefined
       const shapeIssue = callbackShapeRejection("sort", cmp, 2, 0, undefined)
       if (shapeIssue !== undefined) return shapeIssue
-      return cmp.k === "fn" ? undefined : "a `sort` comparator that is not a function value"
+      if (cmp.k !== "fn") return "a `sort` comparator that is not a function value"
+      // JavaScript calls the comparator with exactly `(x, y)`: the facade form passes both, so a comparator declaring one
+      // (or none) is not this form (the checker-side shape check lets `expected - 1` through for the optional index of the
+      // element-callback forms, which a comparator has none of).
+      return cmp.params.length === 2 ? undefined : `the \`sort\` comparator declares ${cmp.params.length} parameter(s): the facade form passes exactly the two compared elements`
     },
   },
   "Array.isArray": { id: "Array.isArray", args: { min: 1, max: 1 }, accepts: () => undefined },

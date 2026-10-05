@@ -273,7 +273,6 @@ describe("(b) every construction path runs the relation (T-FLOW-08)", () => {
     ["nrExtFill", 517, "argument 1 of es/Array#prototype.fill"],
     ["nrExtMapSet", 518, "argument 2 of es/Map#prototype.set"],
     ["nrExtArrayFrom", 513, "argument 1 of es/ArrayConstructor#from"],
-    ["nrExtMapFromMap", 537, "at `[].[]`: the value there is an array"],
     ["nrExtSetConstructor", 521, "at `[]`: the value there is an array"],
     ["nrExtReplaceCallback", 545, "argument 2 of es/String#prototype.replace"],
   ])("%s is refused with a located TSL-E305 (line %i)", async (name, line, why) => {

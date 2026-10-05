@@ -268,10 +268,6 @@ function sites(): Site[] {
  * text of a refusal that is raised either way. Anything else is a defect. */
 const MESSAGE_ONLY = "the read only formats the message of a refusal the surrounding code raises either way"
 const BARE: Readonly<Record<string, string>> = {
-  "src/lower/expr.ts|if (shape.rest || shape.parameters !== 2) {": "the callback shape record `callbackShape` built (plain numbers and a flag, already read through `certain`), not a native read",
-  "src/lower/expr.ts|return `the \\`sort\\` comparator declares ${shape.rest ? \"a rest parameter\" : `${shape.parameters} parameter(s)`}: the facade form passes exactly the two compared elements`": "the callback shape record `callbackShape` built (plain numbers and a flag, already read through `certain`), not a native read",
-  "src/lower/expr.ts|if (shape.rest || (shape.parameters !== expected && shape.parameters !== expected + 1)) {": "the callback shape record `callbackShape` built (plain numbers and a flag, already read through `certain`), not a native read",
-  "src/lower/expr.ts|return `the \\`${method}\\` callback declares ${shape.rest ? \"a rest parameter\" : `${shape.parameters} parameter(s)`}: JavaScript passes (value, index, array), the facade form passes ${expected === 2 ? \"(accumulator, value[, index])\" : \"(value[, index])\"} only`": "the callback shape record `callbackShape` built (plain numbers and a flag, already read through `certain`), not a native read",
   "src/types.ts|return typeDiagnostic(ctx, \"TSL-E113\", at, `${refName} key type ${ctx.adapter.typeText(members[0]!)}`)": MESSAGE_ONLY,
   "src/types.ts|? typeDiagnostic(ctx, \"TSL-E100\", at, adapter.stringLiteralText(type) !== undefined ? \"unknown literal value: the checker reports U+FFFD, which it also reports for a lone surrogate, and no literal of the source spells this type, so its exact UTF-16 code units are unknown\" : \"unknown literal value\")": MESSAGE_ONLY,
   "src/types.ts|`${parts.map((p) => ctx.adapter.typeText(p)).join(\" | \")}`,": MESSAGE_ONLY,
@@ -285,6 +281,7 @@ const BARE: Readonly<Record<string, string>> = {
 
 /** Sites no input of the sweep's fixtures reaches through a contained read. */
 const UNREACHED: Readonly<Record<string, string>> = {
+  "src/lower/call-flows.ts|const parts = certain(() => ctx.adapter.typeFacts(element).has(\"tuple\")) ? certain(() => ctx.adapter.typeArguments(element)) : undefined": "the tuple branch of `elementFlow` serves the `Map` constructor\'s `Iterable<readonly [K, V]>` parameter, whose call the catalogue refuses (TSL-E205, `Map.new:copy`/`Map.new:entries`) until T-BLT-08 admits it; `call-flows.test.ts` (`mapFromMap`) drives the relation directly, and T-BLT-08 removes this entry",
   "src/mono.ts|const defaultType = certain(() => adapter.typeAt(typeParameter.default!))": "the planner reads a type parameter's default through `default`, but the TypeScript 7 AST names it `defaultType`, so the property is never present and `defaultOfType` returns before this read; a generic whose parameter takes a default therefore still refuses TSL-E122 (an existing defect, recorded in the T-CHK-05 handoff; fixing it would accept declarations the front end refuses today, which a read-migration does not do)",
   "src/types.ts|if (certain(() => facts.has(\"tuple\"))) {": "equivalent: `facts.has(\"array\")` at the previous `if` settles both lazy facts (`FactSet.#settle` reads `isTupleType` and `isArrayType` together), so a panic in `isTupleType` already threw there; this line makes no contained read of its own",
   "src/types.ts|const memberName = memberNode === undefined ? undefined : certain(() => ctx.adapter.nodeText(memberNode)).trim()#2": "the second pass re-reads the member text the first pass read at the same member, and only a union whose members the checker hides behind a schema wrapper reaches it (a member the first pass could tag only from the schema const text); no fixture built here does (a wrapper alias union refuses before the mapper sees member nodes). A panic here yields `\"\"`, `schemaMemberShape` returns undefined, `usable` is false and the union is refused (TSL-E103) after the rollback, and the read is `certain` besides",
@@ -335,7 +332,9 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     expect(named("arrayOf")).toBe("refused:TSL-E305")
     expect(named("fromCallback")).toBe("refused:TSL-E305")
     expect(named("replaceCallback")).toBe("refused:TSL-E305")
-    for (const name of ["fill", "mapSet", "fromString", "mapFromMap", "values", "unionParam"]) expect(named(name), name).toBe("refused:TSL-E305")
+    // `new Map(m)` is refused by the catalogue form (T-BLT-03) before the flow relation runs; T-BLT-08 admits it.
+    expect(named("mapFromMap")).toBe("refused:TSL-E205")
+    for (const name of ["fill", "mapSet", "fromString", "values", "unionParam"]) expect(named(name), name).toBe("refused:TSL-E305")
   })
 
   it.skipIf(base === undefined)("tracing changes nothing: the unprobed run is the traced run", async () => {

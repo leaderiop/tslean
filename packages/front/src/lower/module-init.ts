@@ -83,13 +83,13 @@ interface Summary {
 
 /** The member NAMES of the catalogue's rows (`@ts-lean/tsir/builtins`): this analysis runs on the
  * syntax, before a call has an origin, so a member is judged by name alone, for every owner. */
-const ROWS = catalogueRows()
+const CATALOGUE_ROWS = catalogueRows()
 
 /** Members that write an operand (the `writes` fact). Iterator and generator members advance or close
  * their receiver; their protocol names are listed (every other member of those owners returns a new
  * iterator, which is not a write the program can observe by name). */
 export const MUTATING_NAMES: ReadonlySet<string> = new Set([
-  ...ROWS.filter((row) => row.facts.writes !== null && row.ref.family !== "Iterator").map((row) => row.ref.member),
+  ...CATALOGUE_ROWS.filter((row) => row.facts.writes !== null && row.ref.family !== "Iterator").map((row) => row.ref.member),
   "next",
   "return",
   "throw",
@@ -97,7 +97,7 @@ export const MUTATING_NAMES: ReadonlySet<string> = new Set([
 
 /** Built-in members whose result is a container nothing else references
  * (the catalogue's `result: fresh`, by name). */
-export const FRESH_NAMES: ReadonlySet<string> = new Set(ROWS.filter((row) => row.facts.result.k === "fresh" && row.ref.placement !== "constructor").map((row) => row.ref.member))
+export const FRESH_NAMES: ReadonlySet<string> = new Set(CATALOGUE_ROWS.filter((row) => row.facts.result.k === "fresh" && row.ref.placement !== "constructor").map((row) => row.ref.member))
 
 /** Built-in members that read an element of their receiver. */
 const ELEMENT_READS: ReadonlySet<string> = new Set(["get", "at", "find", "findLast"])

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { builtinRef, builtinRow } from "@ts-lean/tsir/builtins"
 import { libraryRegistry } from "../../front/src/registry/index.ts"
 import { LIB_CALL_FACADE_NAMES, LIB_CALL_MODELS } from "../src/expr.ts"
 import { lean } from "./support/lean-probe.ts"
@@ -13,8 +14,11 @@ describe("registry entries and translator rows (T-P0-30)", async () => {
   const entries = registry.entries().filter((e) => e.id.startsWith("lib:"))
   const rows = new Set(LIB_CALL_MODELS)
 
+  // `Array.isArray` is a catalogue form whose lowering is the `typeTest` node, not a `libCall` (T-BLT-03).
+  const typeTests = new Set(["lib:es/Array#isArray"])
+
   it("every modelled library entry has a translator row", () => {
-    const missing = entries.filter((e) => e.status === "modelled" && !rows.has(e.id)).map((e) => e.id)
+    const missing = entries.filter((e) => e.status === "modelled" && !typeTests.has(e.id) && !rows.has(e.id)).map((e) => e.id)
     expect(missing).toEqual([])
   })
 
@@ -26,8 +30,12 @@ describe("registry entries and translator rows (T-P0-30)", async () => {
   })
 
   it("an entry the facade has no faithful row for is opaque", () => {
-    const opaque = entries.filter((e) => e.status === "opaque").map((e) => e.id).sort()
-    expect(opaque).toEqual([
+    // The ES entries are derived from the catalogue (T-BLT-03): `opaque` is a row with no call form, which has no translator row
+    // either. The members the old hand-kept list named (the six `Number`/`Object` rows included: the canonicalised owner reaches
+    // them now, C03.8) are among them.
+    const opaque = entries.filter((e) => e.status === "opaque")
+    expect(opaque.filter((e) => rows.has(e.id)).map((e) => e.id)).toEqual([])
+    expect(opaque.map((e) => e.id)).toEqual(expect.arrayContaining([
       "lib:es/Array#prototype.join",
       "lib:es/Number#isFinite",
       "lib:es/Number#isInteger",
@@ -41,7 +49,8 @@ describe("registry entries and translator rows (T-P0-30)", async () => {
       "lib:es/String#prototype.slice",
       "lib:es/String#prototype.startsWith",
       "lib:es/String#prototype.trim",
-    ])
+    ]))
+    for (const e of opaque) expect(builtinRow(builtinRef(e.id)!).forms, e.id).toEqual([])
   })
 
   it("every facade function a row names exists in TsLean (real Lean)", { timeout: 400000 }, async () => {

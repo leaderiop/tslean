@@ -92,6 +92,10 @@ describe("builtins/forms — spec 014 §6.3 / 015 §2-4 call shapes", () => {
     const row = rowOf("lib:es/Array#prototype.sort")
     expect(selectForm(row, { receiver: numArray, args: [fn([num, num], num)], result: numArray }, identity).k).toBe("form")
     expect(selectForm(row, { receiver: numArray, args: [num], result: numArray }, identity).k).toBe("unmodelled")
+    // JavaScript passes the comparator exactly (x, y): a comparator declaring fewer parameters is not the facade form (T-BLT-03).
+    for (const params of [[], [num], [num, num, num]]) {
+      expect(selectForm(row, { receiver: numArray, args: [fn(params, num)], result: numArray }, identity).k, `${params.length} parameter(s)`).toBe("unmodelled")
+    }
   })
 
   it("Set.has: string/number/boolean element and matching argument kind is modelled", () => {

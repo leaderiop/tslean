@@ -894,7 +894,6 @@ describe("a non-record value handed to a library or external call expecting a re
     ["nrExtFromStringCallback", 534, "structural flow of argument 1 of es/ArrayConstructor#from (string) into its parameter type Len at `[]`: the value there is a string"],
     ["nrExtFromMap", 535, "into its parameter type Len at `[]`: the value there is an array"],
     ["nrExtFromMapCallback", 536, "into its parameter type Len at `[]`: the value there is an array"],
-    ["nrExtMapFromMap", 537, "at `[].[]`: the value there is an array"],
     ["nrExtFromArrayLike", 538, "into its parameter type Len at `[]`: the value there is an array"],
     ["nrExtReplaceCallback", 545, "structural flow of argument 2 of es/String#prototype.replace ((Len) => string) into its parameter type Len at `(param 1)`: the value there is a string"],
     ["nrExtValues", 539, "into its parameter type Len at `nrValuesField`: the value there is an array"],
@@ -937,9 +936,18 @@ describe("a non-record value handed to a library or external call expecting a re
 
   it("records and non-record parameters through the same calls are unchanged", async () => {
     const result = await enforcedResult()
-    for (const name of ["extRecordsFrom", "extRecordMapSet", "extNumberSet", "extStringFrom", "extRecordValues", "extRecordMapFromMap", "extStringReplace"]) expect(outcomeOf(result, name), name).toEqual({ status: "extracted", codes: [] })
+    for (const name of ["extRecordsFrom", "extRecordMapSet", "extNumberSet", "extStringFrom", "extRecordValues", "extStringReplace"]) expect(outcomeOf(result, name), name).toEqual({ status: "extracted", codes: [] })
     // The record callback's spread still relies on assumption 6, as any record spread does.
     expect(result.realmReliances.filter((r) => r.decl === `v:${REL}#extRecordsFrom`).map((r) => r.id)).toEqual(["a:realm.6.extRecordsFrom.1"])
+  })
+
+  it("`new Map(m)` is refused by the catalogue before the flow relation runs (T-BLT-03; T-BLT-08 admits the copy form)", async () => {
+    const result = await enforcedResult()
+    // The copy form is not modelled yet: a located TSL-E205 with the form's reason, never an extracted ill-typed `libCall`.
+    expect(outcomeOf(result, "nrExtMapFromMap")).toEqual({ status: "refused", codes: ["TSL-E205"] })
+    expect(outcomeOf(result, "extRecordMapFromMap")).toEqual({ status: "refused", codes: ["TSL-E205"] })
+    const diagnostic = result.program.diagnostics.find((d) => d.code === "TSL-E205" && d.span.file === REL && d.span.line === 537)
+    expect(diagnostic?.message).toContain("new Map: Map.new expects 0 argument(s)")
   })
 
   it("the parameter types mapped for the check leave no declaration behind", async () => {

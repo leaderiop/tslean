@@ -500,6 +500,81 @@ describe("lowerExpr refusals", () => {
     })
   })
 
+  describe("calls resolved through the catalogue (T-BLT-03)", () => {
+    const refusal = (value: TsirExpr | Diagnostic): Diagnostic => {
+      expect(value).toHaveProperty("code")
+      return value as Diagnostic
+    }
+
+    it("(a) `new Map<string, number>(m)` refuses TSL-E205 with the form's reason, never an ill-typed libCall", async () => {
+      await exprFixture(({ lowerByName }) => {
+        const found = refusal(lowerByName("newMapFromMap"))
+        expect(found.code).toBe("TSL-E205")
+        expect(found.message).toContain("new Map: Map.new expects 0 argument(s)")
+      })
+    })
+
+    it("(b) `new Set<string>(\"ab\")` refuses TSL-E205 (a string is not an array of the element type)", async () => {
+      await exprFixture(({ lowerByName }) => {
+        const found = refusal(lowerByName("newSetFromString"))
+        expect(found.code).toBe("TSL-E205")
+        expect(found.message).toContain("new Set: not modelled yet (T-BLT-08)")
+      })
+    })
+
+    it("(c) `new Set<number>(xs)` over an array lowers to libCall lib:es/Set#constructor; a no-argument `new Map()` too", async () => {
+      await exprFixture(({ lowerByName, findNode, lowerNode }) => {
+        expect(asExpr(lowerByName("newSetFromArray"))).toMatchObject({ k: "libCall", model: "lib:es/Set#constructor", receiver: null, args: [{ type: { k: "array" } }] })
+        expect(lowerNode(findNode("new Map<string, number>()", SyntaxKind.NewExpression))).toMatchObject({ k: "libCall", model: "lib:es/Map#constructor", args: [] })
+      })
+    })
+
+    it("a catalogued constructor no form models refuses with the row's reason (`new Date`)", async () => {
+      await exprFixture(({ lowerByName }) => {
+        const found = refusal(lowerByName("newDate"))
+        expect(found.code).toBe("TSL-E205")
+        expect(found.message).toContain("new Date: no facade row models this call")
+      })
+    })
+
+    it("(d) a local named Map or Array is not the ES constructor or namespace (T-P0-54, by origin)", async () => {
+      await exprFixture(({ lowerByName }) => {
+        const map = refusal(lowerByName("shadowedMap"))
+        expect(map.code).toBe("TSL-E205")
+        expect(map.message).toContain("new Map")
+        expect(map.message).not.toContain("expects")
+        const array = lowerByName("shadowedArray")
+        expect(array).toHaveProperty("code")
+        expect(array).not.toMatchObject({ k: "typeTest" })
+      })
+    })
+
+    it("(e) `Number.isInteger(x)` is the opaque external `x:es/NumberConstructor#isInteger`: the canonicalised row has no form, the id stays origin-exact", async () => {
+      await exprFixture(({ lowerByName }) => {
+        expect(asExpr(lowerByName("numberIsInteger"))).toMatchObject({ k: "extCall", ext: "x:es/NumberConstructor#isInteger" })
+        expect(asExpr(lowerByName("numberIsInteger"))).not.toHaveProperty("receiver")
+      })
+    })
+
+    it("(f) a callback declaring three parameters is the opaque external, receiver kept", async () => {
+      await exprFixture(({ lowerByName }) => {
+        expect(asExpr(lowerByName("threeParamMap"))).toMatchObject({ k: "extCall", ext: "x:es/ReadonlyArray#prototype.map", receiver: { k: "var" } })
+      })
+    })
+
+    it("a comparator declaring one parameter is not the `sort(cmp)` form: the opaque external, receiver kept (the old shape rule)", async () => {
+      await exprFixture(({ lowerByName }) => {
+        expect(asExpr(lowerByName("sortOneParam"))).toMatchObject({ k: "extCall", ext: "x:es/Array#prototype.sort", receiver: { k: "var" } })
+      })
+    })
+
+    it("`Object.is` refuses TSL-E207 by resolved origin", async () => {
+      await exprFixture(({ lowerByName }) => {
+        expect(refusal(lowerByName("objectIs")).code).toBe("TSL-E207")
+      })
+    })
+  })
+
   it("refuses void (TSL-E203), comma (TSL-E204) and unregistered new (TSL-E205)", async () => {
     await exprFixture(({ lowerByName, findNode, lowerNode }) => {
       expect(lowerByName("voidOp")).toHaveProperty("code", "TSL-E203")

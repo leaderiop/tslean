@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import path, { dirname, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
+import { catalogueRows } from "@ts-lean/tsir/builtins"
 
 import { resolveOrigin } from "../src/origin.ts"
 import {
@@ -85,17 +86,33 @@ describe("declaration origin resolver", () => {
 })
 
 describe("library model registry", () => {
-  it("loads the ES area entries and leaves unknown and local origins unregistered", async () => {
+  it("derives the ES entries from the catalogue and leaves unknown and local origins unregistered", async () => {
     const registry = await loadLibraryRegistry()
-    expect(registry.lookup({ k: "lib", name: "es/Array#prototype.map" }))
-      .toBe("lib:es/Array#prototype.map")
-    expect(registry.get("lib:es/Array#prototype.map")).toEqual({
-      id: "lib:es/Array#prototype.map",
-      kind: "method",
-      arity: 1,
-      status: "modelled",
-    })
-    expect(registry.entries().map(({ id }) => id)).toEqual([
+    expect(registry.lookup({ k: "lib", name: "es/Array#prototype.map" })).toBe("lib:es/Array#prototype.map")
+    expect(registry.get("lib:es/Array#prototype.map")).toEqual({ id: "lib:es/Array#prototype.map", kind: "method", status: "modelled" })
+    // The id stays origin-exact (ADR-EL-005); the entry is the canonical row's.
+    expect(registry.lookup({ k: "lib", name: "es/ReadonlyArray#prototype.map" })).toBe("lib:es/ReadonlyArray#prototype.map")
+    expect(registry.get("lib:es/ReadonlyArray#prototype.map")).toEqual({ id: "lib:es/ReadonlyArray#prototype.map", kind: "method", status: "modelled" })
+    expect(registry.lookup({ k: "lib", name: "es/Array#prototype.flat" })).toBe("lib:es/Array#prototype.flat")
+    // A catalogued member with no form answers with its id and status `opaque`: callers branch on status, never on `undefined`.
+    expect(registry.lookup({ k: "lib", name: "es/Array#prototype.unshift" })).toBe("lib:es/Array#prototype.unshift")
+    expect(registry.get("lib:es/Array#prototype.unshift")?.status).toBe("opaque")
+    // C03.8: the resolved `NumberConstructor` owner canonicalises to the catalogued `Number` (the six dead rows are reachable now); no form, so opaque.
+    expect(registry.lookup({ k: "lib", name: "es/NumberConstructor#isInteger" })).toBe("lib:es/NumberConstructor#isInteger")
+    expect(registry.get("lib:es/NumberConstructor#isInteger")).toEqual({ id: "lib:es/NumberConstructor#isInteger", kind: "fn", status: "opaque" })
+    expect(registry.get("lib:es/Math#floor")).toEqual({ id: "lib:es/Math#floor", kind: "fn", status: "modelled" })
+    expect(registry.get("lib:es/Map#constructor")).toEqual({ id: "lib:es/Map#constructor", kind: "fn", status: "modelled" })
+    // An owner the catalogue does not classify, a local origin and an unregistered package origin have no entry.
+    expect(registry.lookup({ k: "lib", name: "es/NotAnEsOwner#prototype.map" })).toBeUndefined()
+    expect(registry.get("lib:es/NotAnEsOwner#prototype.map")).toBeUndefined()
+    expect(registry.lookup({ k: "local", module: "input.ts", name: "map" })).toBeUndefined()
+    expect(registry.lookup({ k: "package", pkg: "nobody", module: "nobody", export: "map" })).toBeUndefined()
+    expect(registry.get("pkg:effect/Effect#gen")).toEqual({ id: "pkg:effect/Effect#gen", kind: "fn", status: "block-owner" })
+  })
+
+  it("lists the adapter entries, then one derived entry per catalogue row", async () => {
+    const registry = await loadLibraryRegistry()
+    const adapter = [
       "pkg:effect/Effect#gen",
       // The Effect adapter's rows and types (T-P5-02, EL-COMP-011 §4/§10).
       "pkg:effect/Effect#succeed",
@@ -115,74 +132,25 @@ describe("library model registry", () => {
       "pkg:effect/Option#Option",
       "pkg:effect/Layer#Layer",
       "lib:ts/never#type",
-      "lib:es/Array#prototype.map",
-      "lib:es/Array#prototype.filter",
-      "lib:es/Array#prototype.find",
-      "lib:es/Array#prototype.some",
-      "lib:es/Array#prototype.every",
-      "lib:es/Array#prototype.reduce",
-      "lib:es/Array#prototype.flat",
-      "lib:es/ReadonlyArray#prototype.flat",
-      "lib:es/ReadonlyArray#prototype.map",
-      "lib:es/ReadonlyArray#prototype.filter",
-      "lib:es/ReadonlyArray#prototype.find",
-      "lib:es/ReadonlyArray#prototype.some",
-      "lib:es/ReadonlyArray#prototype.every",
-      "lib:es/ReadonlyArray#prototype.reduce",
-      "lib:es/Array#prototype.slice",
-      "lib:es/Array#prototype.concat",
-      "lib:es/Array#prototype.includes",
-      "lib:es/Array#prototype.indexOf",
-      "lib:es/ReadonlyArray#prototype.slice",
-      "lib:es/ReadonlyArray#prototype.concat",
-      "lib:es/ReadonlyArray#prototype.includes",
-      "lib:es/ReadonlyArray#prototype.indexOf",
-      "lib:es/Array#prototype.join",
-      "lib:es/Array#prototype.sort",
-      "lib:es/String#prototype.slice",
-      "lib:es/String#prototype.indexOf",
-      "lib:es/String#prototype.startsWith",
-      "lib:es/String#prototype.endsWith",
-      "lib:es/String#prototype.includes",
-      "lib:es/Set#prototype.has",
-      "lib:es/ReadonlySet#prototype.has",
-      "lib:es/String#prototype.split",
-      "lib:es/String#prototype.trim",
-      "lib:es/Math#floor",
-      "lib:es/Math#min",
-      "lib:es/Math#max",
-      "lib:es/Math#abs",
-      "lib:es/Math#ceil",
-      "lib:es/Math#trunc",
-      "lib:es/Math#round",
-      "lib:es/Math#sign",
-      "lib:es/Math#pow",
-      "lib:es/Number#isInteger",
-      "lib:es/Number#isFinite",
-      "lib:es/Number#isNaN",
-      "lib:es/Object#keys",
-      "lib:es/Object#entries",
-      "lib:es/Object#hasOwn",
-    ])
-    expect(registry.get("pkg:effect/Effect#gen")).toEqual({
-      id: "pkg:effect/Effect#gen",
-      kind: "fn",
-      arity: 1,
-      status: "block-owner",
-    })
-    // `flat` and the read-only array methods are registered since T-P0-29
-    // (facade rows: `TsLean.Array.flat`, `mapM`, …); `unshift` is not.
-    expect(registry.lookup({ k: "lib", name: "es/Array#prototype.flat" })).toBe("lib:es/Array#prototype.flat")
-    expect(registry.lookup({ k: "lib", name: "es/ReadonlyArray#prototype.map" })).toBe("lib:es/ReadonlyArray#prototype.map")
-    expect(registry.lookup({ k: "lib", name: "es/Array#prototype.unshift" })).toBeUndefined()
-    expect(registry.lookup({ k: "local", module: "input.ts", name: "map" })).toBeUndefined()
+    ]
+    const entries = registry.entries()
+    expect(entries.slice(0, adapter.length).map(({ id }) => id)).toEqual(adapter)
+    const derived = catalogueRows().map((row) => ({
+      id: `lib:es/${row.ref.owner}#${row.ref.placement === "instance" ? "prototype." : ""}${row.ref.member}`,
+      kind: row.ref.placement === "instance" ? "method" : "fn",
+      status: row.forms.length > 0 ? "modelled" : "opaque",
+    }))
+    expect(entries.slice(adapter.length)).toEqual(derived)
+    // Every derived entry round-trips through the catalogue (`status` is `modelled` iff the row has forms).
+    for (const entry of entries.slice(adapter.length)) expect(registry.get(entry.id), entry.id).toEqual(entry)
+    expect(derived.some((entry) => entry.id === "lib:es/Array#prototype.map" && entry.status === "modelled")).toBe(true)
+    expect(derived.some((entry) => entry.id === "lib:es/Math#floor" && entry.status === "modelled")).toBe(true)
   })
 
   it("rejects duplicate model ids", () => {
     const duplicate = {
       id: "lib:es/Math#abs" as const,
       kind: "fn" as const,
-      arity: 1,
       status: "modelled" as const,
     }
     expect(() => new LibraryRegistry([duplicate, duplicate])).toThrow("duplicate library model id")
@@ -198,7 +166,7 @@ describe("registry area auto-discovery", () => {
 import type { LibraryModelEntry } from "${indexUrl}"
 
 export const areaEntries: ReadonlyArray<LibraryModelEntry> = [
-  { id: "pkg:@scope/${area}/mod#${probe}", kind: "fn", arity: 1, status: "opaque" },
+  { id: "pkg:@scope/${area}/mod#${probe}", kind: "fn", status: "opaque" },
 ]
 `
       writeFileSync(path.join(dir, "alpha.ts"), areaSource("alpha", "probeOne"))
@@ -222,9 +190,12 @@ export const areaEntries: ReadonlyArray<LibraryModelEntry> = [
     }
   })
 
-  it("keeps the committed ES area discoverable from the real directory", async () => {
+  it("discovers the committed Effect area from the real directory; the ES rows are visible through the registry's entries()", async () => {
     const entries = await discoverAreaEntries()
-    expect(entries.length).toBeGreaterThanOrEqual(28)
-    expect(entries.some((entry) => entry.id === "lib:es/Array#prototype.map")).toBe(true)
+    expect(entries.length).toBeGreaterThanOrEqual(18)
+    expect(entries.every((entry) => !entry.id.startsWith("lib:es/"))).toBe(true)
+    expect(discoverAreaFiles().map((file) => path.basename(file))).toEqual(["effect.ts"])
+    const registry = await loadLibraryRegistry()
+    expect(registry.entries().some((entry) => entry.id === "lib:es/Array#prototype.map")).toBe(true)
   })
 })

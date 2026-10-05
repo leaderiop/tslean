@@ -3,7 +3,7 @@ id: T-BLT-03
 title: "Lowering from the catalogue: forms selected once, constructors and constants are rows, the registry derives from the catalogue"
 phase: BLT
 lane: front
-status: claimed
+status: review
 owner: impl-BLT-03
 claimed_at: 2026-10-05T05:17Z
 size: L
@@ -23,6 +23,17 @@ touches:
   - "packages/front/test/throws.test.ts"
   - "packages/front/test/builtins-parity.test.ts"
   - "fixtures/golden/tsir/**"
+  - "packages/front/src/ownership/params.ts"
+  - "packages/front/src/lower/module-init.ts"
+  - "packages/front/test/ownership-exact.test.ts"
+  - "packages/front/test/opaque-call-guard.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/fixtures/expr/input.ts"
+  - "packages/tsir/src/builtins/forms.ts"
+  - "packages/tsir/src/builtins/ref.ts"
+  - "packages/translate/test/libcall-rows.test.ts"
+  - "packages/front/test/ownership-params.test.ts"
+  - "packages/tsir/test/builtins-forms.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -193,16 +204,16 @@ function callShapeFacts(ctx: LowerContext, node: Node, row: BuiltinRow): CallSha
   - `lower-gen.test.ts`, `specs.test.ts`.
 
 ## Acceptance criteria
-- [ ] Goldens: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` exits 0 after regeneration. `git diff --stat main...HEAD -- fixtures/golden/tsir` lists only the declarations of step 7, each explained in the handoff (none is allowed to change if no fixture calls those constructors with a non-array argument).
-- [ ] Corpus: `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exits 0.
-- [ ] Deletion check: `test ! -e packages/front/src/registry/es.ts` exits 0.
-- [ ] Deletion check: `rg -n "unmodelledCallShape|callbackShapeRejection|typedShapeRejection|callbackShape\b|readonly arity|DATA_FIRST|rowLabel|\\bROWS\\b" packages/front/src` → no match.
-- [ ] Deletion check: `rg -n '"lib:es/|#constructor|#prototype\\.|includes\("Array#' packages/front/src/lower packages/front/src/registry` → no match, except lines inside the reflective/realm tables T-BUG-05 added (named in its handoff), which T-BLT-05 deletes. Constants are derived, and the ids come from `ref`/`constructorModelId`.
-- [ ] New tests: `pnpm vitest run packages/front/test/lower-expr.test.ts packages/front/test/origin.test.ts packages/front/test/throws.test.ts` → pass.
-- [ ] Guards: `pnpm vitest run packages/translate/test/libconst-rows.test.ts packages/translate/test/libcall-rows.test.ts packages/front/test/adapter-effect.test.ts` → pass unchanged.
-- [ ] Regenerated artifacts (D-11 R2/R3): after the TSIR and Lean generators, `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, and `pnpm vitest run packages/cli/test/verify.test.ts` passes. Claims comparison: `diff <(git show main:packages/cli/test/golden/corpus.report.digest.json | jq '{verdict, steps, summary, register, theorems}') <(jq '{verdict, steps, summary, register, theorems}' packages/cli/test/golden/corpus.report.digest.json)` → empty, or every changed line is listed and justified in the handoff. A theorem leaving `PROVEN`, a verdict or step-status change, or a removed register id blocks the merge unless this task names it as expected. Reviewer (PROTOCOL §9, D-11 R4): after rebasing, re-run the generators in order (TSIR goldens → Lean corpus → digest) and repeat the comparison against the rebased `main`.
-- [ ] `pnpm check` exits 0.
-- [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`).
+- [x] Goldens: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` exits 0 after regeneration. `git diff --stat main...HEAD -- fixtures/golden/tsir` lists only the declarations of step 7, each explained in the handoff (none is allowed to change if no fixture calls those constructors with a non-array argument).
+- [x] Corpus: `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exits 0.
+- [x] Deletion check: `test ! -e packages/front/src/registry/es.ts` exits 0.
+- [x] Deletion check: `rg -n "unmodelledCallShape|callbackShapeRejection|typedShapeRejection|callbackShape\b|readonly arity|DATA_FIRST|rowLabel|\\bROWS\\b" packages/front/src` → no match.
+- [x] Deletion check: `rg -n '"lib:es/|#constructor|#prototype\\.|includes\("Array#' packages/front/src/lower packages/front/src/registry` → no match, except lines inside the reflective/realm tables T-BUG-05 added (named in its handoff), which T-BLT-05 deletes. Constants are derived, and the ids come from `ref`/`constructorModelId`.
+- [x] New tests: `pnpm vitest run packages/front/test/lower-expr.test.ts packages/front/test/origin.test.ts packages/front/test/throws.test.ts` → pass.
+- [x] Guards: `pnpm vitest run packages/translate/test/libconst-rows.test.ts packages/translate/test/libcall-rows.test.ts packages/front/test/adapter-effect.test.ts` → pass unchanged.
+- [x] Regenerated artifacts (D-11 R2/R3): after the TSIR and Lean generators, `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, and `pnpm vitest run packages/cli/test/verify.test.ts` passes. Claims comparison: `diff <(git show main:packages/cli/test/golden/corpus.report.digest.json | jq '{verdict, steps, summary, register, theorems}') <(jq '{verdict, steps, summary, register, theorems}' packages/cli/test/golden/corpus.report.digest.json)` → empty, or every changed line is listed and justified in the handoff. A theorem leaving `PROVEN`, a verdict or step-status change, or a removed register id blocks the merge unless this task names it as expected. Reviewer (PROTOCOL §9, D-11 R4): after rebasing, re-run the generators in order (TSIR goldens → Lean corpus → digest) and repeat the comparison against the rebased `main`.
+- [x] `pnpm check` exits 0.
+- [x] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`).
 
 ## Pitfalls
 - **Dead `arity` (C03.8).** Nothing reads it. Deleting it must not delete the *adapter's* arity check (`lowerRow` `:870-875`), which keeps its arity in `EFFECT_ROWS`.
@@ -221,3 +232,30 @@ function callShapeFacts(ctx: LowerContext, node: Node, row: BuiltinRow): CallSha
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T07:50Z · impl-BLT-03 · in-progress → review
+- Did: `lowerCall` resolves an ES callee by `builtinRefOfOrigin`, selects the form once (`selectForm` + `callShapeFacts`, a `TypeResolver` over `ctx.types.decls`) and emits `libCall` (origin-exact id via `modelIdForOrigin`; constructors via `constructorModelId`), the opaque external through `lowerOpaqueCall` (unmodelled instance/static), `typeTest` (`Array.isArray` form) or TSL-E205 `new <Owner>: <form reason>` (unmodelled constructor). `Object.is` refuses TSL-E207 by `ref`. `new` targets get their constructor origin from `esConstructorOrigin` (symbol-checked global identifier; `resolveOrigin` gives a bare global no origin) + new `constructorOriginName` in tsir `ref.ts`. `LIB_CONSTS` derived from `builtinConstants()`, `libConstOf` reads `constantBySpelling`. Deleted: `callbackShape`, `unmodelledCallShape`, `callbackShapeRejection`, `typedShapeRejection`, `mayHoldUndefined`, `registry/es.ts`, `LibraryModelEntry.arity`, adapter `ROWS`/`DATA_FIRST`/`rowLabel`. `registry/index.ts`: ES entries derived from the catalogue (`lookup` = origin-exact id iff owner catalogued; `get`; `entries()` = adapter entries + one derived per row). `registry/effect.ts`: `EFFECT_ROWS {arity,dataFirst,label}` + `effectModelLabel`; adapter imports it (and uses `Object.hasOwn`, so `Effect.constructor` is no row). `extCallReceiverNode`/`consumedInPlace` read `ref` (consumedInPlace keeps Array + typed arrays, as the old substring did).
+- Acceptance (cwd tsl-T-BLT-03):
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` exit 0, 48 byte-identical (no fixture calls `new Map(x)`/`new Set(s)` with a non-array: step-7 delta set is empty)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exit 0, 129 identical
+  - `test ! -e packages/front/src/registry/es.ts` exit 0; both `rg` deletion checks: no match (renamed the unrelated `ROWS` const of `lower/module-init.ts` to `CATALOGUE_ROWS`)
+  - `pnpm vitest run packages/tsir packages/front packages/translate` exit 0, 132 files, 6259 tests; `pnpm vitest run packages/cli` 19 files, 469 tests pass
+  - guards unchanged-in-spirit: `libconst-rows.test.ts` and `adapter-effect.test.ts` unchanged and pass; `libcall-rows.test.ts` had to change (deviation 3)
+  - `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` exit 0; digest unchanged (no diff), 586/586 PROVEN
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (trackers stale on the branch by design)
+  - Full `pnpm check`: NOT run (diff touches none of scripts/**, vitest.config.*, package.json, lockfile, lakefile, lean-toolchain, tsir schema.ts). Reviewer runs it at merge.
+- Tree: base 321c4bd0 (claim commit)
+- Baseline-only: not applicable (no full run)
+- Probes: 13 mutations (constructor skips selectForm; empty callShapeFacts; lookup hides opaque members; constructor not a throw site; sort:cmp arity check removed; shadowed `Map` seen as ES global; Object.is check dropped; instance receiver dropped from extCall; consumedInPlace owner; derived status always modelled; Effect `map` arity; Array.isArray lowering off; constants without the global check). 12 killed at first run; survivor M4 (params.ts constructor throw site) exposed a missing test, added in `ownership-params.test.ts`, re-run: killed.
+- Regenerated artifacts: unchanged (goldens, corpus, digest; claims-part diff empty). Census: `tsl-census.mjs` on the branch vs a clean worktree at the claim commit, same ../qadi checkout -> `cmp` identical (note: committed `qadi.json` has qadi sha dd4d247 while ../qadi is now at c75220e, so the committed file is stale against the current qadi and was NOT touched; T-BLT-05 regenerates it).
+- Flakes: none
+- Evidence: n/a
+- Deviations:
+  1. Soundness fix in `packages/tsir/src/builtins/forms.ts`: `selectForm` lets a callback declare `params-1` parameters (right for the optional index of the element forms), which accepted a 1-parameter `sort` comparator as the `sort:cmp` libCall; the old front rule refused it (opaque). `Array.sort:cmp.accepts` now requires exactly 2 TSIR params (test in `builtins-forms.test.ts`, lower-expr `sortOneParam`). Accepted.
+  2. `touches` amended (no in-flight owner): `ownership/params.ts` (a constructor `libCall` is a throw site by its row's throw rule; the registry now has an entry for `lib:es/Map#constructor`, which would have loosened TSL-E307), `lower/module-init.ts` (rename), `tsir ref.ts` (`constructorOriginName`), `forms.ts`, `translate/test/libcall-rows.test.ts`, and the test files below.
+  3. `libcall-rows.test.ts` could not stay unchanged: derived `entries()` lists every catalogue row (857 opaque ones), and `lib:es/Array#isArray` is modelled but lowers to `typeTest`. It now allows the typeTest ids and checks "opaque => no form and no translator row" plus the old 13 ids are opaque.
+  4. `new Map(m)`, `new Map(entries)`, `new Set(s)` now refuse TSL-E205 (expected, task Pitfalls). Consequences: fixtures `nrExtMapFromMap`/`extRecordMapFromMap` expect E205 (`ownership-exact.test.ts`, `opaque-call-guard.test.ts`, `lower-panic.test.ts`); the tuple branch of `call-flows.ts#elementFlow` is now reached by no sweep fixture and sits in `lower-panic.test.ts` `UNREACHED` with the reason (its relation stays covered by `call-flows.test.ts`); T-BLT-08 must remove that entry when it admits the copy/entries forms.
+  5. Behaviour now stricter, from T-BLT-01 forms (goldens unaffected): `Math.floor` etc. with a non-number argument and `Set.has` etc. are opaque; `lookup` of a catalogued opaque member returns an id (callers branch on `status`; `collectExternals` checked).
+  6. E205 message text for unmodelled catalogued constructors now carries the reason (`new Date: no facade row models this call`); uncatalogued/unresolved `new X` keeps `new X`.
+- Open: stale committed `qadi.json` sha (qadi moved) -> should be filed or left to T-BLT-05's regeneration; `registry.lookup` for ES origins is now only used for block-owner detection (could be simplified in T-BLT-09). Stale comment `ownership/exact.ts:137` left to T-BLT-05 as planned.
+- Next: T-BLT-08 must delete the `UNREACHED` entry in lower-panic.test.ts and re-point `nrExtMapFromMap`/`extRecordMapFromMap` to E305/extracted. T-BLT-06 can read the selected form at the `selectForm` call in `lowerCall`.

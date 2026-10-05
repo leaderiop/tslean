@@ -72,7 +72,12 @@ export function builtinRefOfOrigin(origin: Origin): BuiltinRef | undefined {
   return builtinRef(`lib:${origin.name}`)
 }
 
+/** The only speller of constructor origin names: `"es/Map#constructor"` (the origin of a `new Map` target). */
+export function constructorOriginName(owner: string): string {
+  return `es/${owner}#constructor`
+}
+
 /** The only speller of constructor model ids: `"lib:es/Map#constructor"`. */
 export function constructorModelId(owner: "Map" | "Set"): LibModelId {
-  return `lib:es/${owner}#constructor`
+  return `lib:${constructorOriginName(owner)}`
 }
