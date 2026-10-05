@@ -16,10 +16,10 @@
 | [RUN](epics/RUN/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 6 | 21 % |
-| [CHK](epics/CHK/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 16 | 50 % |
+| [CHK](epics/CHK/README.md) | 7 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 16 | 50 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 57 | 0 | 0 | 0 | 0 | 1 | 67 | 0 | 125 | 55 % |
+| **all** | 56 | 1 | 0 | 0 | 0 | 1 | 67 | 0 | 125 | 55 % |
 
 Sizes: S = 56, M = 48, L = 21 · remaining effort ≈ 83 agent-days (S = ½, M = 1½, L = 4).
 
@@ -27,9 +27,7 @@ Sizes: S = 56, M = 48, L = 21 · remaining effort ≈ 83 agent-days (S = ½, M =
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-CHK-08](epics/CHK/tasks/T-CHK-08-externals-record-parameters.md) | Externals record their checker-resolved parameter types, or the empty params are made normative |  | S | front | — |
+_None._
 
 ## 3. External waits
 
@@ -160,7 +158,7 @@ _None._
 | C09.3 | `call-flows.ts#withScratch` snapshots and rolls back the type mapper's private caches fro… | T-CHK-02 (`done`) | closed |
 | C09.4 | No test imports `call-flows.ts`. It runs only through full extraction of `fixtures/owners… | T-CHK-04 (`done`) | closed |
 | C09.5 | Checker panic containment (`try { … } catch { return undefined }`) is re-implemented arou… | T-CHK-03 (`done`), T-CHK-04 (`done`) | closed |
-| C09.6 | `collectExternals` never records an external's parameter types: it reads `getText` off `p… | T-CHK-08 (`todo`) | open |
+| C09.6 | `collectExternals` never records an external's parameter types: it reads `getText` off `p… | T-CHK-08 (`claimed`) | open |
 | C09.7 | `lower/stmt.ts#lowerDeclarationList` lowers `await using x = …` inside a function body as… | T-CHK-09 (`done`) | closed |
 | C09.8 | `lower/stmt.ts#lowerForOf` reads the `for…of` head's declaration list without decoding it… | T-CHK-10 (`done`) | closed |
 | C09.9 | **Soundness (record identity).** Anonymous object types are named and keyed by their sort… | T-CHK-11 (`todo`) | open |
@@ -380,7 +378,7 @@ T-FLOW-05 → T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-08 → T-OUT-03 → 
 | [T-CHK-05](epics/CHK/tasks/T-CHK-05-effect-adapter-and-mono.md) | The Effect library adapter and mono through the checker adapter | `done` | impl-chk05 | M |  | W7 | T-CHK-04 | D-09, D-10 | C09.1 | — |
 | [T-CHK-06](epics/CHK/tasks/T-CHK-06-admit-fixed-tuples.md) ★ | Admit fixed tuples: optional, rest and variadic members refused by kind, and every tuple the translator now sees modelled or refused | `todo` | — | L | soundness | W13 | T-CHK-03, T-BLT-06, T-VAL-05, T-FLOW-05, T-P2-55 | D-09, D-10, D-11 | C09.2 | T-P0-67 |
 | [T-CHK-07](epics/CHK/tasks/T-CHK-07-close-the-seam.md) | Close the seam: checker types stop being exported, the ratchet goes, a hygiene self-test, census wall time within 10 % | `done` | claude-impl-CHK07 | S |  | W8 | T-CHK-05, T-P2-56 | D-09, D-10 | C09.1 | — |
-| [T-CHK-08](epics/CHK/tasks/T-CHK-08-externals-record-parameters.md) | Externals record their checker-resolved parameter types, or the empty params are made normative | `todo` | — | S |  | W10 | T-CHK-04, T-BLT-03 | D-09, D-10 | C09.6 | — |
+| [T-CHK-08](epics/CHK/tasks/T-CHK-08-externals-record-parameters.md) | Externals record their checker-resolved parameter types, or the empty params are made normative | `claimed` | impl-CHK-08 | S |  | W10 | T-CHK-04, T-BLT-03 | D-09, D-10 | C09.6 | — |
 | [T-CHK-09](epics/CHK/tasks/T-CHK-09-refuse-await-using-in-bodies.md) | Refuse `await using` inside a function body instead of lowering it as `const` | `done` | claude-impl-chk09 | S | soundness | W4 | T-CHK-01 | D-09, D-10 | C09.7 | — |
 | [T-CHK-10](epics/CHK/tasks/T-CHK-10-for-of-head-binding-kinds.md) | Decode the binding kind of a `for…of` head: `var` is TSL-E231, a mutable `let` head is modelled or refused | `done` | claude-impl-chk10 | S | soundness | W5 | T-CHK-09 | D-09 | C09.8 | — |
 | [T-CHK-11](epics/CHK/tasks/T-CHK-11-record-identity-by-structure.md) | Key anonymous record identity by the full structural type, so same-named fields with different types are never merged | `todo` | — | M | soundness | W14 | T-CHK-06 | D-09 | C09.9 | — |

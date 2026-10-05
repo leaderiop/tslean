@@ -3,9 +3,9 @@ id: T-CHK-08
 title: "Externals record their checker-resolved parameter types, or the empty params are made normative"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-CHK-08
+claimed_at: 2026-10-05T07:02Z
 size: S
 priority: normal
 depends_on: [T-CHK-04, T-BLT-03]
