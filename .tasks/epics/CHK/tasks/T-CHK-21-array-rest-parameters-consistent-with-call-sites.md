@@ -17,6 +17,8 @@ touches:
   - "packages/front/src/lower/context.ts"
   - "packages/front/src/lower/module.ts"
   - "packages/front/src/lower/expr.ts"
+  - "packages/front/test/block-lambda.test.ts"
+  - "packages/front/test/receiver-mutation.test.ts"
 kpis: []
 adrs: []
 evidence: []
