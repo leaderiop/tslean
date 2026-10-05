@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { FORM_IDS } from "@ts-lean/tsir/builtins"
 import type { FormId } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
+import { isMonadic } from "../src/expr.ts"
 import { FACADE, facadeNames } from "../src/facade.ts"
 import type { FacadeCall, FacadeEmission } from "../src/facade.ts"
 import { TranslatorRefusal } from "../src/refusal.ts"
@@ -203,6 +204,53 @@ describe("emitExpr reads the recorded form", () => {
     expect(translateOne({ expr: libCall("lib:es/Array#prototype.flat", "Array.flat", { args: [], type: arrayOf(NUM) }) }, { params: { xs: arrayOf(arrayOf(NUM)) } }).bodyLines).toEqual(["return (TsLean.Array.flat xs)"])
     const bound = translateOne({ expr: libCall("lib:es/Array#prototype.map", "Array.map") }, { params })
     expect(bound.bodyLines[0]).toMatch(/^let mapM(_\d+)? ← TsLean\.Array\.mapM /)
+  })
+})
+
+describe("a form the lists-only rows cannot take is refused before emission (T-CHK-06 audit)", () => {
+  const SPAN = { file: "probe.ts", start: 0, end: 0, line: 1, column: 1 }
+  const TUPLE = { k: "tuple", elems: [NUM, NUM], readonly: false } as unknown as TsirType
+  const v = (name: string, type: TsirType): TsirExpr => ({ k: "var", ref: `l:${name}`, type, span: SPAN }) as unknown as TsirExpr
+  const libCall = (model: string, form: FormId, receiver: TsirExpr, args: TsirExpr[], type: TsirType): TsirExpr => ({ k: "libCall", model, form, receiver, args, type, span: SPAN }) as unknown as TsirExpr
+
+  it("concat with a tuple argument has no emission (JavaScript spreads a tuple's members; the row appends a list)", () => {
+    const xs = arrayOf(NUM)
+    const out = translateOne({ expr: libCall("lib:es/Array#prototype.concat", "Array.concat", v("xs", xs), [v("t", TUPLE)], xs) }, { params: { xs, t: TUPLE } })
+    expect(out.outcome.status).toBe("refused")
+    expect(out.declarationText).toContain("TSL-E500")
+    expect(out.declarationText).toContain("with a tuple argument has no emission")
+  })
+
+  it("flat over tuple elements has no emission (the row takes a list of lists)", () => {
+    const xs = arrayOf(TUPLE)
+    const out = translateOne({ expr: libCall("lib:es/Array#prototype.flat", "Array.flat", v("xs", xs), [], arrayOf(NUM)) }, { params: { xs } })
+    expect(out.outcome.status).toBe("refused")
+    expect(out.declarationText).toContain("over tuple elements has no emission")
+  })
+
+  it("a call on a tuple receiver has no emission", () => {
+    const out = translateOne({ expr: libCall("lib:es/Array#prototype.flat", "Array.flat", v("t", TUPLE), [], arrayOf(NUM)) }, { params: { t: TUPLE } })
+    expect(out.outcome.status).toBe("refused")
+    expect(out.declarationText).toContain("on a tuple receiver has no emission")
+  })
+})
+
+describe("isMonadic reads the form's row", () => {
+  const SPAN = { file: "probe.ts", start: 0, end: 0, line: 1, column: 1 }
+  const v = (type: TsirType): TsirExpr => ({ k: "var", ref: "l:x", type, span: SPAN }) as unknown as TsirExpr
+  const call = (form: FormId | null, model: string, receiver: TsirType | null, args: TsirType[], type: TsirType): TsirExpr =>
+    ({ k: "libCall", model, form, receiver: receiver === null ? null : v(receiver), args: args.map(v), type, span: SPAN }) as unknown as TsirExpr
+
+  it("pure rows are terms; fallible rows, a number-keyed set and a call with no form bind", () => {
+    expect(isMonadic(call("Array.flat", "lib:es/Array#prototype.flat", arrayOf(arrayOf(NUM)), [], arrayOf(NUM)))).toBe(false)
+    expect(isMonadic(call("Array.concat", "lib:es/Array#prototype.concat", arrayOf(NUM), [arrayOf(NUM)], arrayOf(NUM)))).toBe(false)
+    expect(isMonadic(call("Map.new", "lib:es/Map#constructor", null, [], { k: "map", key: STR, value: NUM } as unknown as TsirType))).toBe(false)
+    expect(isMonadic(call("Set.has", "lib:es/Set#prototype.has", setOf(STR), [STR], BOOL))).toBe(false)
+    expect(isMonadic(call("Set.has", "lib:es/Set#prototype.has", setOf(NUM), [NUM], BOOL))).toBe(true)
+    expect(isMonadic(call("Array.sort:default", "lib:es/Array#prototype.sort", arrayOf(STR), [], arrayOf(STR)))).toBe(false)
+    expect(isMonadic(call("Array.sort:default", "lib:es/Array#prototype.sort", arrayOf(NUM), [], arrayOf(NUM)))).toBe(true)
+    expect(isMonadic(call("Math.floor", "lib:es/Math#floor", null, [NUM], NUM))).toBe(true)
+    expect(isMonadic(call(null, "pkg:effect#map", arrayOf(NUM), [], NUM))).toBe(true)
   })
 })
 
