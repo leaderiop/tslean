@@ -98,7 +98,7 @@ No production interface. The test interface is `violationsIn(file, source): stri
 - [x] Mutations — the handoff records M1–M4, each red with the named gate and each reverted (`git diff --stat` empty after the last revert)
 - [x] Coverage mapping — the handoff maps every position class of the old test to its replacement test (Instruction 1)
 - [ ] `pnpm check` exits 0 (not run: cheap gate per brief)
-- [x] `node .tasks/tracker.mjs` exits 0
+- [ ] `node .tasks/tracker.mjs` exits 0 (exit 1: CCR-EL-198/199 reservations below the new high-water, Deviation 1)
 
 ## Pitfalls
 - **A too-strict R1 regex** fires on unrelated Lean structure literals, such as structure updates `{ x with … }` in `spreadUpdate` or oracle codecs. Match the rebuild form precisely: a `let`-bound term then an ascribed anonymous structure. Allow-list, with a reason, any other file that legitimately builds a record literal (for example `oracle.ts` codec rendering after T-VAL-05). The allow list is part of the test and is reviewed.
