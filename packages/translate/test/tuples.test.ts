@@ -142,6 +142,8 @@ const ROWS: readonly Row[] = [
   { fn: "narrowOptConst", args: [T(N, O(N, "JsNum"))], result: N, inputs: [[[1, undefined]], [[2, 5]], [[3, NaN]], [[4, -0]]] },
   { fn: "narrowOptNested", args: [T(N, T(O(N, "JsNum"), S))], result: N, inputs: [[[1, [undefined, "a"]]], [[2, [3, "b"]]], [[3, [NaN, ""]]], [[4, [-0, "x"]]]] },
   { fn: "narrowOptKept", args: [T(O(N, "JsNum"), S)], result: O(N, "JsNum"), inputs: [[[undefined, "a"]], [[1, "b"]], [[NaN, ""]], [[-0, "x"]]] },
+  { fn: "narrowOptNilRead", args: [T(O(N, "JsNum"), S)], result: N, inputs: [[[undefined, "a"]], [[1, "b"]], [[NaN, ""]], [[-0, "x"]]] },
+  { fn: "narrowOptNilResult", args: [T(O(N, "JsNum"), S)], result: O(N, "JsNum"), inputs: [[[undefined, "a"]], [[1, "b"]], [[NaN, ""]], [[-0, "x"]]] },
   { fn: "narrowOptEq", args: [T(O(N, "JsNum"), O(N, "JsNum"))], result: B, inputs: [[[undefined, undefined]], [[1, undefined]], [[undefined, 2]], [[NaN, -0]], [[0, 0]]] },
 ]
 

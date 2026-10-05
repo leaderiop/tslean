@@ -230,6 +230,16 @@ export function narrowOptKept(r: readonly [number | undefined, string]): number 
 export function narrowOptEq(r: readonly [number | undefined, number | undefined]): boolean {
   return r[0] === undefined && r[1] === undefined
 }
+// A read narrowed to `undefined` (the else branch of a guard) is read at a nil type: it must NOT be unwrapped (`getDM` of `none` fails)
+export function narrowOptNilRead(r: readonly [number | undefined, string]): number {
+  if (r[0] !== undefined) return 1
+  const u = r[0]
+  return u === undefined ? 5 : 6
+}
+export function narrowOptNilResult(r: readonly [number | undefined, string]): number | undefined {
+  if (r[0] === undefined) return r[0]
+  return 4
+}
 
 // F3: the members of a tuple literal are evaluated left to right (a member that throws decides which value is thrown)
 export function throwNum(v: number): number {
