@@ -8,7 +8,7 @@ owner: impl-T-CHK-11
 claimed_at: 2026-10-05T12:17Z
 size: M
 priority: critical-path
-depends_on: [T-CHK-06]
+depends_on: [T-CHK-06, T-CHK-19, T-FLOW-11]
 human_gate: null
 touches:
   - "packages/front/src/types.ts"
