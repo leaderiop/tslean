@@ -24,7 +24,7 @@ import { PERMISSION_KEY_DIFF_TEST, PERMISSION_KEY_FIXTURE, withMutatedPermission
  * T-TRK-08 extends the class to the scripts: scripts/mutation-demo.mjs used to rewrite
  * fixtures/apps/permission-key.ts in place (restored in `finally`), a race with the differential test,
  * check-source-maps and run-check, and a corrupted tree after a crash. Now (a) the dynamic half covers
- * scripts/lib/permission-key-copy.mjs (the demo's mutate seam; scripts/check-steps/85-mutation-demo-copy.mjs
+ * scripts/lib/permission-key-copy.mjs (the demo's mutate seam; scripts/check-mutation-demo-copy.mjs, run by hand,
  * polls the repository fixture while the whole demo runs), and (b) the static tripwire also walks
  * scripts/**\/*.mjs and spec/scripts/** with an explicit ALLOWED list of generators (path + reason + the `--check`
  * mode that keeps them honest).

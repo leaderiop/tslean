@@ -4,12 +4,18 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
+import { fileURLToPath } from "node:url"
+
 export const title = "scripts/mutation-demo.mjs mutates a copy: fixtures/apps/permission-key.ts is byte-identical before, DURING and after a full run"
 
-/** T-TRK-08 (D-01). The demo used to rewrite the repository fixture in place (restored in `finally`), which any
+/** Run by hand: `node scripts/check-mutation-demo-copy.mjs` (exit 0 = clean). Deliberately NOT a `pnpm check` step: a new
+ * step needs a DoD merge-gate row, which is a spec/ change and so a CCR reserved in a claim commit (PROTOCOL 7, 8);
+ * T-TRK-08 reports wiring it as a follow-up. The in-gate half of the pin is tests/test-tree-purity.test.ts.
+ *
+ * T-TRK-08 (D-01). The demo used to rewrite the repository fixture in place (restored in `finally`), which any
  * concurrent reader (the differential test, check-source-maps, run-check) could see mutated, and a crash would
- * leave corrupted. This step is the dynamic half of the pin (the static half is tests/test-tree-purity.test.ts):
- * it runs the WHOLE demo, with its report under a temporary directory (a check step writes no tracked file), and
+ * leave corrupted. This is the dynamic half of the pin (the static half is tests/test-tree-purity.test.ts):
+ * it runs the WHOLE demo, with its report under a temporary directory (it writes no tracked file), and
  * reads the fixture every 2 ms while the demo runs. Any read whose sha256 differs from the pre-run one, a leftover
  * scratch directory (under the temp root or at the repository root: `src/cli.ts check` used to make `el-check-XXXX` there), a non-zero exit or a report that does not record `restored: true` fails the step. */
 const FIXTURE = "fixtures/apps/permission-key.ts"
@@ -61,3 +67,5 @@ export async function run() {
     rmSync(out, { recursive: true, force: true })
   }
 }
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(await run())
