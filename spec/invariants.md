@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.6 |
+> | Revision       | 1.7 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
+> | Change History | 1.7 (2026-10-06): CCR-EL-210 — T-OUT-06 deletes `packages/translate/test/load.test.ts` with its subject `loadProgram` (no production caller); INV-EL-008's enforcement citation now names `packages/tsir/test/version.test.ts`, which pins the same schema-version refusals and the strict decode. |
 > | Change History | 1.6 (2026-10-04): CCR-EL-187 — T-PIPE-02: the kernel audit program behind INV-EL-003 lives in `packages/cli/src/lean/kernel-audit.ts` (the Lean toolchain module, D-07/D-12) and `scripts/check-lean-axioms.mjs` prints the findings of `auditLibrary`; no invariant changed. |
 > | Change History | 1.5 (2026-09-30): CCR-EL-170 — T-P2-43 closes GAP-EXTRACT-PROJECT-ERRORS under INV-EL-010: `ts-lean extract` and `ts-lean verify` extract through `extractTypeValid` (`packages/cli/src/corpus.ts`), which refuses the project on the front loader's project errors (TSL-E001, TSL-E002) before anything is lowered: exit 2 with the located diagnostics, nothing written (BDD-S38/S39 now assert the contract). |
 > | Change History | 1.4 (2026-09-30): INV-EL-003 is decided by the kernel, not the text: every declaration outside the toolchain is replayed through the kernel (read from its own module's `.olean`, re-declarations of another module's constant refused, identical theorem copies each replayed, the copies' name prefix `_tslAuditCopy` reserved), axioms are collected from all of them, and compiler overrides and elaboration-time user code are refused; the source scan follows Lean's lexer (interpolated strings) and reads every module outside the toolchain the library imports; the lakefile check refuses option, native-code, target and root keys under any spelling and follows `[[require]]` dependencies, which must pass it too; the trusted base (the toolchain on disk) and what is out of scope (build-time IO, `LEAN_PATH`/elan overrides) are stated; it now covers every audited library, `TsLeanProofs` included (T-P2-45, CCR-EL-169). |
@@ -114,7 +115,7 @@ diffs meaningless.
 **Enforcement**: `pnpm check` steps 71 (two-process determinism,
 merge-gate 25) and 72 (golden freshness, merge-gate 27); schema rejections
 are unit-tested in `packages/front/test/write.test.ts` and
-`packages/translate/test/load.test.ts`.
+`packages/tsir/test/version.test.ts`.
 **Related**: [BEH-EL-007](./behaviors/002-p0-extract-pipeline.md), [ADR-EL-004](./decisions/004-tsir-versioned-contract.md)
 
 ## INV-EL-009: Recognition flows only through origin

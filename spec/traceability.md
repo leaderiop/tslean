@@ -77,7 +77,7 @@ The chain: requirement → spec statement → design decision → acceptance sce
 | `packages/front/test/origin.test.ts` | BEH-EL-008 (INV-EL-009) |
 | `packages/front/test/diagnostics.test.ts` | BEH-EL-009 (INV-EL-010) |
 | `packages/front/test/write.test.ts` | BEH-EL-007 (INV-EL-008) |
-| `packages/translate/test/load.test.ts` | BEH-EL-007 (INV-EL-008) |
+| `packages/tsir/test/version.test.ts` | BEH-EL-007 (INV-EL-008) |
 | `features/ts_lean_extract.steps.test.ts` | BEH-EL-008, BEH-EL-009 (REQ-EL-011) |
 | `features/ts_lean_verify.steps.test.ts` | BEH-EL-009 (REQ-EL-012 BDD-S44); the `tsl-report/1` claim levels of EL-COMP-013 (REQ-EL-012 BDD-S41..S43, S45) |
 | `tests/tsl-census-e2e.test.ts` | TSL-C1 end to end: `scripts/tsl-census.mjs --translate` (lean-checked / lean-failed / lean-blocked attribution through the source maps) |

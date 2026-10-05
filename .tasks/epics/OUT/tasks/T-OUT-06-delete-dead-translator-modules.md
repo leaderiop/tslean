@@ -20,6 +20,8 @@ touches:
   - "scripts/check-steps/77-regeneration.mjs"
   - "spec/README.md"
   - "spec/process/definitions-of-done.md"
+  - "spec/invariants.md"
+  - "spec/traceability.md"
 kpis: []
 adrs: [ADR-EL-013]
 evidence: []
