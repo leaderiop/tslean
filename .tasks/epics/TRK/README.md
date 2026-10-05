@@ -22,6 +22,7 @@
 | T12 | Check-step 10 never passes `--check-trackers`, so a stale tracker on `main` fails no gate | T-TRK-11 |
 | T13 | PROTOCOL §9 / §6.5 and the `.tasks` README merge steps do not name the federated tracker command; every plan commit on `main` must run `--write`; a detached-worktree check of `main` needs `TSL_CHECK_TRACKERS=1` | T-TRK-12 |
 | T14 | The step-10 tracker guard is pinned only by source text (the step imports the child-process API), so a second unflagged call or an emptied flag list survives | T-TRK-13 |
+| T15 | The real spawn adapter and step wrapper of check-step 10 are untested: dropped `cwd`, an ignored exit status, dropped stderr, a wrong root and a wrapper that no longer calls `runPlanLint` all survive | T-TRK-14 |
 
 T-TRK-EXIT closes no finding itself. It proves all of them closed (V5: its dependency closure contains every finding-closing task).
 
@@ -61,6 +62,7 @@ flowchart LR
   T11[T-TRK-11<br/>step 10 checks trackers on main]
   T12[T-TRK-12<br/>federated tracker snippets]
   T13[T-TRK-13<br/>step 10 behavioural test via a spawn adapter]
+  T14[T-TRK-14<br/>spawning test of the real adapter and step]
   BLT09 --> T12
   T11 --> T12
   T11 --> T10
@@ -70,6 +72,8 @@ flowchart LR
   T12 --> TX
   T11 --> T13
   T13 --> TX
+  T13 --> T14
+  T14 --> TX
   BUGX2[twelve epic exits] --> T10
   BUGX[T-BUG-EXIT] & FX & REFX[T-REF-EXIT] & BLTX[T-BLT-EXIT] & VX & NX[T-NAME-EXIT] & RX & PX[T-PIPE-EXIT] & CX & CHKX[T-CHK-EXIT] & OX[T-OUT-EXIT] & SX[T-SRC-EXIT] --> TX
 ```
@@ -92,7 +96,8 @@ flowchart LR
 - **T-TRK-11** (finding T12: check-step 10 passes `--check-trackers` on `main`, advisory on branches, with a `TSL_CHECK_TRACKERS=1|0` override) was filed 2026-10-05 from the same review. It touches `scripts/check-steps/10-plan-lint.mjs` and one new test, which no other open task touches, so it has no dependency.
 - **T-TRK-12** (finding T13: PROTOCOL §6.5/§9 and `.tasks/README.md` snippets name the federated tracker command and both tracker files) was filed 2026-10-05 from the same review. It touches `.plan/PROTOCOL.md` and `.tasks/README.md`, so it depends on T-BLT-09 (PROTOCOL, V8) and T-TRK-11 (gate wording).
 - **T-TRK-13** (finding T14: move the child-process import out of `scripts/check-steps/10-plan-lint.mjs` into a thin spawn adapter, so a behavioural test drives a process-free `runPlanLint` with injected git and runNode and kills the survivors P1 and P2 of the T-TRK-11 source-text pin) was filed 2026-10-05 under PROTOCOL §6.5 from the T-TRK-11 review (`[claude-filer15]`). It touches only step 10, two `scripts/lib/` files and its test, which no other open task touches, so it needs no V8 edge beyond T-TRK-11 (done). The same review's gaps G1 and G2 (detached-worktree check needs `TSL_CHECK_TRACKERS=1`; every plan commit on `main` runs `--write`) and the acceptance-wording note were folded into T-TRK-12, which owns the PROTOCOL snippets.
-- **T-TRK-EXIT is the last task of the programme.** It depends on T-TRK-01 to T-TRK-13 and on all twelve epic exits.
+- **T-TRK-14** (finding T15: a `SPAWNING_TESTS` test `tests/check-step-10-spawn.test.ts` that runs the real spawn adapter and the real step wrapper against a scratch repo under `os.tmpdir()`: exit-status propagation, cwd, stderr, wrong root) was filed 2026-10-05 under PROTOCOL §6.5 from the T-TRK-13 review (`[claude-filer17]`). It edits `vitest.config.ts`, so it depends on the other open tasks that list that file (T-FLOW-05, T-PIPE-07); the `.plan` task T-P7-03 lists it too but is `todo`, so the tracker requires no edge (as for T-TRK-02). A test was preferred to a negative end-to-end check step, which would need a DoD row and a CCR and a permanent step in every `pnpm check`.
+- **T-TRK-EXIT is the last task of the programme.** It depends on T-TRK-01 to T-TRK-14 and on all twelve epic exits.
 
 ## Expected CCRs
 
