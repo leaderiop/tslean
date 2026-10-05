@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 17 | 56 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 19 | 65 % |
+| [FLOW](epics/FLOW/README.md) | 7 | 1 | 0 | 0 | 0 | 0 | 11 | 0 | 19 | 65 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 10 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 17 | 57 % |
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 56 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 18 | 48 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 60 | 0 | 0 | 0 | 0 | 0 | 69 | 0 | 129 | 56 % |
+| **all** | 59 | 1 | 0 | 0 | 0 | 0 | 69 | 0 | 129 | 56 % |
 
 Sizes: S = 59, M = 49, L = 21 · remaining effort ≈ 81.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -29,7 +29,6 @@ Sizes: S = 59, M = 49, L = 21 · remaining effort ≈ 81.5 agent-days (S = ½, M
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-FLOW-07](epics/FLOW/tasks/T-FLOW-07-conversion-point-guard.md) | Replace the black-box widening guard with the conversion-point guard and recorded mutation checks |  | S | translate | — |
 | [T-BLT-05](epics/BLT/tasks/T-BLT-05-reflective-and-realm-facts.md) | Reflective reads and realm refusals come from catalogue facts; the text-keyed tables are deleted |  | M | front | — |
 | [T-VAL-05](epics/VAL/tasks/T-VAL-05-lean-codecs-from-forms.md) | Lean codecs rendered from value forms; thrown values of every encodable type go through them |  | L | translate | — |
 | [T-CHK-17](epics/CHK/tasks/T-CHK-17-externals-params-fixtures.md) | Pin the recorded external parameters on the shapes the source fixture cannot reach: fixed-then-rest, tuple rest, `this`, destructured and default parameters |  | S | front | — |
@@ -90,7 +89,7 @@ Sizes: S = 59, M = 49, L = 21 · remaining effort ≈ 81.5 agent-days (S = ½, M
 | C01.2 | `wideningFlows` and `lambdaResults` copy by hand the translator's `resultType`/`thrownTyp… | T-FLOW-03 (`done`), T-FLOW-04 (`done`) | closed |
 | C01.3 | `tsir-walk.ts` makes traversal total, but classifies fields only as `child` or `data`. No… | T-FLOW-01 (`done`), T-FLOW-02 (`done`) | closed |
 | C01.4 | Argument-to-parameter flows are checked in two places depending on the callee: same-progr… | T-FLOW-04 (`done`), T-FLOW-06 (`todo`) | open |
-| C01.5 | The lists are tied together only by `translate/test/widening-flows.test.ts`. It is a cros… | T-FLOW-07 (`todo`) | open |
+| C01.5 | The lists are tied together only by `translate/test/widening-flows.test.ts`. It is a cros… | T-FLOW-07 (`claimed`) | open |
 | C01.6 | Record flows the translator neither converts nor refuses emit ill-typed Lean: callback ty… | T-FLOW-05 (`done`), T-FLOW-06 (`todo`) | open |
 | C01.7 | `call-flows.ts` rebuilds TS assignability one type constructor at a time (`flowInto`, `si… | T-FLOW-11 (`todo`) | open |
 | C01.8 | `libraryCallFlowRefusal` is wired into `lowerCall` by hand at two sites, so a new library… | T-FLOW-08 (`done`) | closed |
@@ -280,7 +279,7 @@ T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T
 | [T-FLOW-04](epics/FLOW/tasks/T-FLOW-04-exactness-reads-sites.md) | Exactness checks every flow site; the four hand-kept lists are deleted | `done` | claude-impl-flow04 | L | soundness | W6 | T-FLOW-03, T-SRC-02, T-FLOW-12 | D-02, D-10, D-11 | C01.1, C01.2, C01.4, C01.9 | — |
 | [T-FLOW-05](epics/FLOW/tasks/T-FLOW-05-translator-conversion-point.md) | The translator converts or refuses at every flow site through one conversion point | `done` | impl-T-FLOW-05 | L | soundness | W10 | T-FLOW-03, T-FLOW-04, T-OUT-01, T-BLT-10, T-BLT-13, T-P2-55 | D-02, D-10, D-11 | C01.1, C01.6, C01.10 | — |
 | [T-FLOW-06](epics/FLOW/tasks/T-FLOW-06-library-flow-facts.md) ★ | Library flow facts from the built-in catalogue: library callbacks are converted and checked on both sides | `todo` | — | M |  | W14 | T-FLOW-04, T-FLOW-05, T-BLT-01, T-BLT-05, T-CHK-06, T-P2-55 | D-02, D-03, D-10, D-11 | C01.4, C01.6 | T-P2-57 |
-| [T-FLOW-07](epics/FLOW/tasks/T-FLOW-07-conversion-point-guard.md) | Replace the black-box widening guard with the conversion-point guard and recorded mutation checks | `todo` | — | S |  | W11 | T-FLOW-04, T-FLOW-05 | D-02, D-10 | C01.5 | — |
+| [T-FLOW-07](epics/FLOW/tasks/T-FLOW-07-conversion-point-guard.md) | Replace the black-box widening guard with the conversion-point guard and recorded mutation checks | `claimed` | impl-T-FLOW-07 | S |  | W11 | T-FLOW-04, T-FLOW-05 | D-02, D-10 | C01.5 | — |
 | [T-FLOW-08](epics/FLOW/tasks/T-FLOW-08-lower-opaque-call.md) | lowerOpaqueCall: the one constructor of opaque call nodes always runs the resolved-signature relation | `done` | claude-impl-FLOW08 | S |  | W8 | T-CHK-05 | D-02, D-10 | C01.8 | — |
 | [T-FLOW-09](epics/FLOW/tasks/T-FLOW-09-smt-reads-flow-sites.md) | The SMT encoder checks sort agreement at every flow site | `done` | claude-impl-flow09 | M | soundness | W6 | T-FLOW-03, T-VAL-04, T-PS-17 | D-02, D-10 | C01.1 | — |
 | [T-FLOW-10](epics/FLOW/tasks/T-FLOW-10-flow-exact-identity-sources.md) | flowExact follows identity sources; the as-cast stop is a named rule | `done` | claude-impl-flow10 | S |  | W7 | T-FLOW-04, T-SRC-03 | D-09, D-02, D-10 | C11.1 | — |
