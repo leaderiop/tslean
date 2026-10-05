@@ -3,7 +3,7 @@ id: T-CHK-20
 title: "An empty tuple type `[]` or literal never loses the program: contain the trust scan's type query and refuse the one declaration by kind"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: impl-T-CHK-20
 claimed_at: 2026-10-05T13:12Z
 size: S
@@ -86,3 +86,10 @@ relates: [T-CHK-04, T-CHK-06, T-CHK-13]
 - Deviations: 1. The task's mutation "skipped node counts as no any" cannot be killed by the two `[]` inputs alone, because the lowering refuses them anyway; a third test (`scan-only`, fixture `scan-only/`) faults only the reads made from `trust.ts` with `probeNativeReads` (test-only seam, allowed) so the scan's own refusal is asserted. 2. `packages/front/src/extract.ts` added to `touches` (the refusal lives in the annotate step). 3. `scanAnyTypedValues` return type changed to `AnyScan` (it and `anyAssumptions` are re-exported from `extract.ts`; no other users). 4. Census `cmp` was against the tracked `qadi.json` (git diff empty), not a second clean-main worktree run; the run rewrote only `../qadi/node_modules/.cache/tsl-census` (known T-TRK-16) and this worktree's `.reports/tsl/census/qadi.json` (unchanged content).
 - Open: none (T-CHK-13 adds the sweep fixtures for the same inputs; the new refusal path is reached by `lower-panic`'s trust.ts reads, which stay `certain`-wrapped).
 - Next: T-CHK-13 may add sweep fixtures; a sweep fault of the scan's `typeAt` now refuses declarations with TSL-E241 instead of throwing.
+
+### 2026-10-05T15:50Z · reviewer-T-CHK-20 · review → done (approved)
+- Reviewed bc5d0c0a (main 1465b596 is the merge base, no rebase needed). Re-ran unpiped: empty-tuple.test.ts exit 0 (3); `pnpm vitest run packages/front tests/vitest-projects.test.ts` exit 0 (63 files, 4212 tests); typecheck:packages 0; check-front-hygiene 0; check-plan 0; gen-tsir-goldens/gen-corpus-lean/gen-loop-examples/gen-lean-grids/gen-lean-tokens `--check` all 0; census run on a FRESH clean main worktree and on the branch, `cmp` of qadi.json exit 0 (both runs wrote only ../qadi/node_modules/.cache/tsl-census, known T-TRK-16).
+- Probes (throwaway, removed): `[]` as return type, parameter, `[] as const`, nested `[[],[]]`, module-level `const hidden = [] as []`, arrow returning `[]`, in an imported module b.ts: every holder refused TSL-E241 (or its own earlier code), dependents closed (TSL-E217 on callers across modules), unrelated siblings (`ok`, `k`, `fine`) extracted, no throw. Type-only positions (`type E = []`, interface/union with `[]` members) never panic. Fuzz: faulting each of ~60 spread-out trust.ts-origin native reads through probeNativeReads: 0 throws out of extractProgram. Faulting the VariableStatement of `const a = 1, b = 2` refuses both declarators, not f/c.
+- Mutations (independent, on empty-tuple + effects-trust tests): never-refuse killed, wrong `holds` killed, unknown dropped killed, scan emptied killed; SURVIVORS: (M4) not walking children of an unknown node (nothing asserts an `any` below an unanswered node is still recorded); (M6) dropping the extracted-outcome holders loop in `refuseUnanswered` (no reachable input: shapes/types never panic, and a class/shape holding a panicking value is already refused by the lowering).
+- Deviations judged: (2) extract.ts in touches is necessary (annotate step lives there); (3) AnyScan/anyAssumptions refactor keeps ids and order (goldens, corpus, census byte-identical, front suite green); plan edge T-OUT-05 after T-CHK-20 is correct (both touch extract.ts, D-01 V8); (4) census cmp now done against fresh main.
+- Gaps to file: (a) test that an `any` below a panicked node is still recorded (kills M4), (b) a fixture reaching the extracted-outcome holder branch of refuseUnanswered or deletion of that branch (M6), (c) T-TRK-16 still open (census cache write under ../qadi).
