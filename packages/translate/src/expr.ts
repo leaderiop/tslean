@@ -337,6 +337,15 @@ function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission 
   }
   if (declared === undefined || !isOptionType(declared)) return null
   if (isOptionType(useType) || isNilType(useType)) return null
+  // `Option U` read at a variant of `U` (`const s: Shape | undefined = c; … s.kind === "c" ? s.r`): the option is
+  // unwrapped, then the union narrowed to the variant, both failing as model failures if the checker's narrowing
+  // were wrong. The local holds the union (its `let` was converted to the declared type, T-FLOW-05).
+  const optionUnion = declared.k === "option" ? unionOf(declared.some, declsOf(ctx)) : undefined
+  if (variant !== undefined && optionUnion !== undefined && variant.union.id === optionUnion.id) {
+    const unwrapped = bindMonadic(`${name}_some`, `${ctx.lean.ref(id)}.getDM (${NARROW_FAIL})`, ctx)
+    const bound = bindMonadic(`${name}_${variant.tag}`, `(${asFnName(ctx.lean, optionUnion, variant.tag)} ${unwrapped.name}).getDM (${NARROW_FAIL})`, ctx)
+    return { bindings: [unwrapped.binding, bound.binding], doc: ident(bound.name) }
+  }
   const bound = bindMonadic(`${name}_some`, `${ctx.lean.ref(id)}.getDM (${NARROW_FAIL})`, ctx)
   return { bindings: [bound.binding], doc: ident(bound.name) }
 }
