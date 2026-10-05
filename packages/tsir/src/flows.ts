@@ -347,6 +347,31 @@ const internal = (message: string): never => {
   throw new Error(`ts-lean internal error: ${message}`)
 }
 
+/** What a call of a value of DECLARED type `type` calls (T-FLOW-15). TSIR records the declared type of a local or a
+ *  constant, and TypeScript only lets an optional function be called once it is narrowed (`g === undefined ? -1 : g(n, 1)`),
+ *  so the options (any alias depth: `| undefined`, `| null`, both) are looked through to the `fn` they wrap: the `none` arm
+ *  is no call and no flow position. `"unknown"`: a type TSIR cannot know (`opaque`, `lib`). `undefined`: not callable. */
+function callableOf(types: TypeTable, type: TsirType): Extract<TsirType, { readonly k: "fn" }> | "unknown" | undefined {
+  let current = type
+  // Every step strips one `option` layer or follows one alias chain, so the walk ends at the depth of the type.
+  for (;;) {
+    const resolved = types.resolve(current)
+    if (resolved.k !== "type") return undefined
+    switch (resolved.ty.k) {
+      case "fn":
+        return resolved.ty
+      case "option":
+        current = resolved.ty.some
+        break
+      case "opaque":
+      case "lib":
+        return "unknown"
+      default:
+        return undefined
+    }
+  }
+}
+
 /** A local or place whose type TSIR cannot know (a for-of binding over a library iterable, a catch binding without a thrown
  * type, a property of a library or opaque value). */
 const UNKNOWN_LOCAL: TsirType = { k: "opaque", origin: { k: "lib", name: "unknown" } }
@@ -555,9 +580,12 @@ class Enumeration {
     if (callee.startsWith("l:")) {
       const local = this.locals.get(callee)
       if (local === undefined) return internal(`call of unknown local ${callee}`)
-      const resolved = this.context.types.resolve(local)
-      if (resolved.k !== "type" || resolved.ty.k !== "fn") return internal(`call of local ${callee}, which is not a function value`)
-      params = resolved.ty.params
+      const callable = callableOf(this.context.types, local)
+      if (callable === undefined) return internal(`call of local ${callee}, which is not a function value`)
+      // A local TSIR cannot type (a for-of binding over a library iterable, a catch binding, an opaque or library
+      // value) has no declared parameters: no site, exactly as for an assignment to such a place (`UNKNOWN_LOCAL`).
+      if (callable === "unknown") return []
+      params = callable.params
     } else {
       params = this.context.signature(callee)
       if (params === undefined) return internal(`call of unknown function ${callee}`)
@@ -685,8 +713,8 @@ export function programFlowContext(modules: ReadonlyArray<TsirModule>, types: Ty
   for (const module of modules) {
     for (const fn of module.functions) signatures.set(fn.id, fn.params.map((p) => p.type))
     for (const constant of module.constants) {
-      const resolved = types.resolve(constant.type)
-      if (resolved.k === "type" && resolved.ty.k === "fn") signatures.set(constant.id, resolved.ty.params)
+      const callable = callableOf(types, constant.type)
+      if (callable !== undefined && callable !== "unknown") signatures.set(constant.id, callable.params)
     }
   }
   const tags = new Map<string, string>()

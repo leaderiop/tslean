@@ -1,0 +1,167 @@
+import { describe, expect, it } from "vitest"
+
+import { functionFlows, NO_LIBRARY_FACTS, programFlowContext, programFlows, typeTable } from "../src/index.ts"
+import type { DeclFlows, ProgramFlowContext, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirStmt, TsirType, TsirTypeDecl } from "../src/index.ts"
+import { BOOM, NUM, local, meta, span } from "./support/positions.ts"
+
+/* T-FLOW-15 (C01.11, D-02): the flow walk types the parameters of a call of a local or a constant from the `fn` the value
+ * holds, however the declared type wraps it. TSIR records the DECLARED type; TypeScript lets an optional function be called
+ * only once narrowed, so `Option<fn>` (any alias depth) contributes the `fn` arm's parameters and the `none` arm is no flow.
+ * A walk never throws on a callee the front produces; it still throws on a callee no front can produce (pinned below, with
+ * the front-side proof that TypeScript rejects such a call before lowering). */
+
+const REC: TsirType = { k: "ref", decl: "t:r" as never }
+const ALIAS = (n: string): TsirType => ({ k: "ref", decl: `t:${n}` as never })
+const optionOf = (some: TsirType, none: "undef" | "null" | "both" = "undef"): TsirType => ({ k: "option", some, none })
+const fnType = (params: TsirType[], result: TsirType = NUM): TsirType => ({ k: "fn", params, result, throws: null })
+const FN_REC_NUM = fnType([REC, NUM])
+
+const decls: readonly TsirTypeDecl[] = [
+  { k: "record", id: "t:r" as never, name: "r", fields: [{ name: "n", type: NUM, optional: false }], exact: true },
+  { k: "alias", id: "t:Fn" as never, name: "Fn", target: FN_REC_NUM },
+  { k: "alias", id: "t:OptFn" as never, name: "OptFn", target: optionOf(ALIAS("Fn")) },
+  { k: "alias", id: "t:AliasOfOpt" as never, name: "AliasOfOpt", target: ALIAS("OptFn") },
+  { k: "alias", id: "t:Cyc" as never, name: "Cyc", target: ALIAS("Cyc") },
+]
+const context: ProgramFlowContext = { types: typeTable(decls), signature: () => undefined }
+
+const varOf = (id: string, type: TsirType): TsirExpr => ({ k: "var", ref: local(id), type, span })
+const callOf = (callee: string, args: TsirExpr[]): TsirExpr => ({ k: "call", callee: callee as never, args, ...meta })
+const ret = (value: TsirExpr): TsirStmt => ({ k: "return", value })
+
+/** `function probe(g: <gType>, r: r, n: num): num { return g(r, n) }` */
+function callOfParameter(gType: TsirType, body?: (call: TsirExpr) => readonly TsirStmt[]): { fn: TsirFunction; call: TsirExpr; r: TsirExpr; n: TsirExpr } {
+  const r = varOf("r", REC)
+  const n = varOf("n", NUM)
+  const call = callOf("l:g", [r, n])
+  const fn: TsirFunction = {
+    id: "v:input.ts#probe" as never,
+    name: "probe",
+    exported: true,
+    typeParams: [],
+    params: [
+      { id: local("g"), name: "g", type: gType },
+      { id: local("r"), name: "r", type: REC },
+      { id: local("n"), name: "n", type: NUM },
+    ],
+    result: NUM,
+    throws: BOOM,
+    effects: { throws: false, mutatesParams: [], mutatesCaptures: false, async: false, libEffects: [] },
+    ownership: null,
+    body: body === undefined ? [ret(call)] : body(call),
+    span,
+    specs: null,
+  }
+  return { fn, call, r, n }
+}
+
+/** The declared type each argument of the call lands in, by site. */
+const landed = (flows: DeclFlows, args: readonly TsirExpr[]): (TsirType | null)[] =>
+  args.map((a) => flows.sites.find((s) => s.value === a && s.rule === "parameter")?.to ?? null)
+
+describe("a call of a local whose declared type wraps a function (T-FLOW-15)", () => {
+  const cases: ReadonlyArray<readonly [string, TsirType]> = [
+    ["fn", FN_REC_NUM],
+    ["fn | undefined", optionOf(FN_REC_NUM)],
+    ["fn | null", optionOf(FN_REC_NUM, "null")],
+    ["alias of fn", ALIAS("Fn")],
+    ["alias of fn | undefined", ALIAS("OptFn")],
+    ["alias of an alias of fn | undefined", ALIAS("AliasOfOpt")],
+    ["option of an alias of fn", optionOf(ALIAS("Fn"))],
+  ]
+  for (const [name, gType] of cases) {
+    it(`${name}: the record argument lands at the first parameter, the number at the second`, () => {
+      const { fn, r, n } = callOfParameter(gType)
+      const flows = functionFlows(fn, context, NO_LIBRARY_FACTS)
+      expect(landed(flows, [r, n])).toEqual([REC, NUM])
+      expect(flows.opaque).toEqual([])
+    })
+  }
+
+  it("a `let` local of an optional function type types the call the same way", () => {
+    const { fn, r, n } = callOfParameter(NUM, (call) => [
+      { k: "let", id: local("h"), name: "h", type: optionOf(FN_REC_NUM), mutable: false, init: null },
+      ret({ ...call, callee: "l:h" } as TsirExpr),
+    ])
+    const flows = functionFlows(fn, context, NO_LIBRARY_FACTS)
+    expect(landed(flows, [r, n])).toEqual([REC, NUM])
+  })
+
+  it("an argument beyond the callee's parameters is no flow", () => {
+    const { fn, r, n } = callOfParameter(optionOf(fnType([REC])))
+    const flows = functionFlows(fn, context, NO_LIBRARY_FACTS)
+    expect(landed(flows, [r, n])).toEqual([REC, null])
+  })
+
+  it("the narrowed `none` arm is no flow position: no site is typed against the option", () => {
+    const { fn } = callOfParameter(optionOf(FN_REC_NUM))
+    const flows = functionFlows(fn, context, NO_LIBRARY_FACTS)
+    expect(flows.sites.filter((s) => s.rule === "parameter").map((s) => s.to.k)).toEqual(["ref", "num"])
+  })
+
+  it("a local TSIR cannot type (an opaque or library value) has no declared parameters: no site, no throw", () => {
+    for (const type of [{ k: "opaque", origin: { k: "lib", name: "unknown" } } as TsirType, optionOf({ k: "lib", model: "lib:es/Probe#m" as never, args: [] })]) {
+      const { fn, r, n } = callOfParameter(type)
+      const flows = functionFlows(fn, context, NO_LIBRARY_FACTS)
+      expect(landed(flows, [r, n])).toEqual([null, null])
+    }
+  })
+
+  it("a local that is no callable still throws an internal error: no front produces it (TypeScript rejects the call, see the sweep)", () => {
+    for (const type of [NUM, optionOf(NUM), REC, ALIAS("Cyc"), { k: "array", elem: NUM, readonly: false } as TsirType]) {
+      const { fn } = callOfParameter(type)
+      expect(() => functionFlows(fn, context, NO_LIBRARY_FACTS)).toThrow(/ts-lean internal error: call of local l:g, which is not a function value/)
+    }
+  })
+
+  it("a call of a local no declaration binds still throws an internal error", () => {
+    const { fn } = callOfParameter(FN_REC_NUM, (call) => [ret({ ...call, callee: "l:nowhere" } as TsirExpr)])
+    expect(() => functionFlows(fn, context, NO_LIBRARY_FACTS)).toThrow(/call of unknown local l:nowhere/)
+  })
+})
+
+describe("a call of a module constant whose declared type wraps a function (T-FLOW-15)", () => {
+  const module = (constantType: TsirType): TsirModule => {
+    const r = varOf("r", REC)
+    const n = varOf("n", NUM)
+    const caller: TsirFunction = {
+      ...callOfParameter(NUM).fn,
+      id: "v:input.ts#caller" as never,
+      name: "caller",
+      params: [
+        { id: local("r"), name: "r", type: REC },
+        { id: local("n"), name: "n", type: NUM },
+      ],
+      body: [ret(callOf("v:input.ts#G", [r, n]))],
+    }
+    return {
+      path: "input.ts" as never,
+      types: decls,
+      functions: [caller],
+      constants: [{ id: "v:input.ts#G" as never, name: "G", exported: false, type: constantType, value: { k: "lit", value: 0, ...meta }, span }],
+      externals: [],
+      assumptions: [],
+    }
+  }
+  const program = (m: TsirModule): TsirProgram => ({ schemaVersion: 1, project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "0" }, dependencies: {}, modules: [m], diagnostics: [], contentHash: "0".repeat(64) }) as unknown as TsirProgram
+
+  for (const [name, type] of [
+    ["fn", FN_REC_NUM],
+    ["fn | undefined", optionOf(FN_REC_NUM)],
+    ["alias of fn | undefined", ALIAS("OptFn")],
+  ] as const) {
+    it(`${name}: the constant's signature is the fn arm's parameters`, () => {
+      const m = module(type)
+      expect(programFlowContext([m]).signature("v:input.ts#G")).toEqual([REC, NUM])
+      const flows = programFlows(program(m), NO_LIBRARY_FACTS).get("v:input.ts#caller")!
+      const call = (m.functions[0]!.body[0] as { value: Extract<TsirExpr, { k: "call" }> }).value
+      expect(landed(flows, call.args)).toEqual([REC, NUM])
+    })
+  }
+
+  it("a constant that is no function has no signature, and a call of it throws (no front produces it)", () => {
+    const m = module(NUM)
+    expect(programFlowContext([m]).signature("v:input.ts#G")).toBeUndefined()
+    expect(() => programFlows(program(m), NO_LIBRARY_FACTS)).toThrow(/call of unknown function v:input.ts#G/)
+  })
+})
