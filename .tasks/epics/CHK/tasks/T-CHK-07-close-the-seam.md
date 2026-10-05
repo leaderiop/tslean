@@ -3,9 +3,9 @@ id: T-CHK-07
 title: "Close the seam: checker types stop being exported, the ratchet goes, a hygiene self-test, census wall time within 10 %"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-CHK07
+claimed_at: 2026-10-05T04:13Z
 size: S
 priority: normal
 depends_on: [T-CHK-05, T-P2-56]
