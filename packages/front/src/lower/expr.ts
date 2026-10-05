@@ -29,7 +29,7 @@ import { lowerOpaqueCall } from "./call-flows.ts"
 import { exactLiteralText, staticPropertyKey } from "./literal-text.ts"
 import { lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
 import { realmOperationRefusal } from "../ownership/realm.ts"
-import { bindLocal, findEmbeddedDiagnostic, freshAssumption, localOf, localSourceName, moduleDeclId, refuseArrayRestCall, refuseDefaultParameter, refuseExpr, refuseTupleRestParameter, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
+import { bindLocal, findEmbeddedDiagnostic, freshAssumption, localOf, localSourceName, moduleDeclId, refuseArrayRestCall, refuseArrayRestParameter, refuseDefaultParameter, refuseExpr, refuseTupleRestParameter, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
 
 /** The result of lowering one expression: a typed TSIR expression, or the
  * recorded refusal diagnostic (also pushed into the context's sink). */
@@ -1515,7 +1515,11 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
       const paramType = (declared === undefined
         ? refuseExpr(ctx, "TSL-E214", parameter.name, "parameter has no checker type")
         : mapType(ctx.types, declared, parameter.name, 0)) as TsirType
-      if (parameter.dotDotDotToken !== undefined && !("code" in paramType) && paramType.k === "tuple") return refuseTupleRestParameter(ctx, parameter.name, name)
+      // A rest lambda is a ONE-list-parameter closure while a caller of its fixed-arity type passes the arguments
+      // spread: refused as the declaration is (T-CHK-21, mirrors module.ts).
+      if (parameter.dotDotDotToken !== undefined) {
+        return !("code" in paramType) && paramType.k === "tuple" ? refuseTupleRestParameter(ctx, parameter.name, name) : refuseArrayRestParameter(ctx, parameter.name, name)
+      }
       params.push({ id, name, type: paramType })
     }
     return blockBody ? lowerFunctionBody(ctx, view.body) : lowerExpr(ctx, view.body)

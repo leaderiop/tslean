@@ -341,14 +341,9 @@ describe("lowerExpr collections, fields, lambdas, casts", () => {
     })
   })
 
-  it("a callback with a rest parameter is detected from the signature shape (T-CHK-04)", async () => {
+  it("a rest-parameter callback lambda is refused: the lowered closure would take ONE list (TSL-E230, T-CHK-21; was an opaque external, T-CHK-04)", async () => {
     await exprFixture(({ lowerByName }) => {
-      // One declared parameter would be the facade form; the rest parameter (read from
-      // the signature, not from bit 0 of its flags) keeps the opaque external.
-      const rest = asExpr(lowerByName("everyWithRest")) as unknown as { k: string; ext: string; receiver?: TsirExpr; args: TsirExpr[] }
-      expect(rest.k).toBe("extCall")
-      expect(rest.ext).toBe("x:es/ReadonlyArray#prototype.every")
-      expect(rest.receiver).toMatchObject({ k: "var", ref: "l:xs" })
+      expect(lowerByName("everyWithRest")).toMatchObject({ code: "TSL-E230" })
     })
   })
 

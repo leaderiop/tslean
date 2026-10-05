@@ -14,8 +14,12 @@ const DIR = "packages/front/test/fixtures/rest-params"
  * downstream can pack or spread: the declaration is refused with a located `TSL-E230`, and each call shape of it is
  * refused (`sum(1, 2, 3)`, `sum()` by `TSL-E230` at the callee, whose signature has a rest parameter; `sum(...ys)`,
  * `sum(1, ...ys)` by the unsupported spread argument `TSL-E214`). The same call of a rest-typed VALUE (`f: (...xs: number[])
- * => number`, a rest lambda) is refused at the call, and a rest callback handed to a library call keeps its opaque
- * external (T-CHK-04). A sibling is untouched. */
+ * => number`, a rest lambda) is refused at the call, and a REST LAMBDA is refused where it is written (`TSL-E230`, `lowerLambda`):
+ * it would be a closure of ONE list parameter, while `apply2(f: (a, b) => number)` calls it with two arguments, so passed
+ * as an argument, bound to a const, returned, handed to `map`/`every`, put in a conditional, `??`, array or record, wrapped
+ * in `satisfies`/`as`, given to a generic `T` callback, or used as a default it never reaches a call. (Narrowing: a rest
+ * callback to a library call, an opaque external before, is refused now; real rest support needs a TSIR rest flag.) A sibling
+ * is untouched. */
 describe("array rest parameters agree with their call sites, or the declaration is refused (T-CHK-21)", async () => {
   const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
   const outcome = (name: string) => outcomes.find((o) => o.decl === `v:${DIR}/input.ts#${name}`)
@@ -43,16 +47,54 @@ describe("array rest parameters agree with their call sites, or the declaration 
     })
   }
 
-  it("a call of a rest-typed value is refused at the call (TSL-E230): a rest lambda and a function-typed parameter", () => {
-    for (const [name, line] of [["lambdaRest", 25], ["fnParam", 37]] as const) {
-      expect(outcome(name)?.status).toBe("refused")
-      expect(outcome(name)?.codes).toEqual(["TSL-E230"])
-      expect(program.diagnostics.some((d) => d.code === "TSL-E230" && d.message.includes("whose signature has a rest parameter") && d.span.line === line), name).toBe(true)
-    }
+  it("a call of a rest-typed function parameter is refused at the call (TSL-E230)", () => {
+    expect(outcome("fnParam")?.status).toBe("refused")
+    expect(outcome("fnParam")?.codes).toEqual(["TSL-E230"])
+    expect(program.diagnostics.some((d) => d.code === "TSL-E230" && d.message.includes("whose signature has a rest parameter") && d.span.line === 37)).toBe(true)
   })
 
-  it("a rest callback handed to a library call keeps its opaque external (T-CHK-04)", () => {
-    expect(outcome("everyRest")?.status).toBe("extracted")
+  it("a rest lambda that is called in place is refused at the lambda (TSL-E230)", () => {
+    expect(outcome("lambdaRest")?.status).toBe("refused")
+    expect(outcome("lambdaRest")?.codes).toEqual(["TSL-E230"])
+    expect(program.diagnostics.some((d) => d.code === "TSL-E230" && d.message.includes("array-typed rest parameter `...xs`") && d.span.line === 24)).toBe(true)
+  })
+
+  for (const [shape, name] of [
+    ["passed as an argument", "passLambda"],
+    ["bound to a const, then passed", "lamAsVar"],
+    ["returned", "ret"],
+    ["handed to Array.map", "mapLam"],
+    ["handed to Array.every", "everyRest"],
+    ["a function expression", "fnExprRest"],
+    ["in a conditional", "condRest"],
+    ["after `??`", "coalesceRest"],
+    ["an array element", "arrayElemRest"],
+    ["handed to a generic `T` callback", "genericRest"],
+    ["wrapped in `satisfies`", "satisfiesRest"],
+    ["wrapped in `as`", "asRest"],
+    ["a record field", "recordRest"],
+    ["an argument default", "defaultRest"],
+  ] as const) {
+    it(`a rest lambda ${shape} is refused where it is written (TSL-E230), never lowered as a one-list closure`, () => {
+      expect(outcome(name)?.status).toBe("refused")
+      expect(outcome(name)?.codes).toEqual(["TSL-E230"])
+      expect(program.diagnostics.some((d) => d.code === "TSL-E230" && d.message.includes("array-typed rest parameter") && d.span.file === `${DIR}/input.ts`), name).toBe(true)
+      expect(names).not.toContain(name)
+    })
+  }
+
+  it("an object-literal method and an IIFE with a rest parameter are refused by their own codes, never extracted", () => {
+    expect(outcome("objMethodRest")?.status).toBe("refused")
+    expect(outcome("iifeRest")?.status).toBe("refused")
+  })
+
+  it("the lambda refusal is located at the rest parameter of the lambda", () => {
+    const lines = program.diagnostics.filter((d) => d.code === "TSL-E230" && d.message.includes("array-typed rest parameter `...xs`") && d.span.file === `${DIR}/input.ts`).map((d) => d.span.line)
+    for (const line of [45, 49, 54]) expect(lines, `line ${line}`).toContain(line)
+  })
+
+  it("a function-typed parameter that never sees a rest value is extracted (apply2)", () => {
+    expect(outcome("apply2")?.status).toBe("extracted")
   })
 
   it("a tuple rest parameter keeps its own (T-P0-67) refusal message", () => {
@@ -62,6 +104,6 @@ describe("array rest parameters agree with their call sites, or the declaration 
 
   it("a sibling without a rest parameter is extracted", () => {
     expect(outcome("ok")?.status).toBe("extracted")
-    expect(names).toEqual(["everyRest", "ok"])
+    expect(names.filter((n) => n === "ok" || n === "apply2")).toEqual(["apply2", "ok"])
   })
 })

@@ -14,7 +14,7 @@ export const mergeOpt = (o: O, p: P): { readonly a?: number | undefined; readonl
 export const mergeOptAlias = (o: Q, p: P): { readonly a?: MaybeU; readonly c: number } => ({ ...p, ...o })
 export const mergeOk = (o: P): { readonly a?: number; readonly c: number } => ({ ...o, c: 1 })
 
-// A callback with a rest parameter is not the facade form (opaque external).
+// A callback with a rest parameter is refused (TSL-E230, T-CHK-21): the lambda would take one list.
 export const mapRest = (xs: ReadonlyArray<number>): ReadonlyArray<number> => xs.map((...a: number[]) => 1)
 export const mapOk = (xs: ReadonlyArray<number>): ReadonlyArray<number> => xs.map((x: number) => x + 1)
 
