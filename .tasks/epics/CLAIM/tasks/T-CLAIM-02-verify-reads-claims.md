@@ -3,7 +3,7 @@ id: T-CLAIM-02
 title: "verify reads every level from claims; tsl-report/1 records module hashes; each register entry is ASSUMED"
 phase: CLAIM
 lane: evidence
-status: review
+status: done
 owner: T-CLAIM-02-implementer
 claimed_at: 2026-10-05T10:06Z
 size: M
@@ -191,3 +191,15 @@ theorems: readonly { …; readonly status: "PROVEN" | "UNPROVEN" }[]   // judgeT
 - Deviations: 1. `touches` amended (PROTOCOL §6.3, no overlap with an open task found by check-plan): `packages/cli/test/pipeline.test.ts` (two assertions killing P2/P3), `spec/components/index.yaml` (title said tsl-report/0), `spec/traceability.md` (row wording), `spec/README.md` (the CCR entry the task asks for). Accepted. 2. `validateReport` returns only the format message for a non-tsl-report/1 document (does not half-read another shape), as the task's refusal text implies. 3. `claimInvariants` runs always, not only when the structure is valid; duplicate located messages are possible on a malformed document, never a missed one. 4. `tests/tsl-census-e2e.test.ts` still has the string "invalid tsl-report/0" in a stubbed stderr; it is an arbitrary mock string, not in touches, left unchanged.
 - Open: none filed. Gap to report: the census e2e step of `pnpm check` writes under ../qadi/node_modules/.cache (T-TRK-16); not measured here what it wrote beyond the existing tsl-census and tsl-census-e2e dirs.
 - Next: T-CLAIM-05 consumes `project.modules` and the register `level`; claims.ts untouched here. Reviewer: rebase, rerun TSIR goldens → Lean corpus → digest, compare the claims part against rebased main. A concurrent edit of spec/README.md Change History needs both entries kept (bump revision after 1.204 if another lands).
+
+### 2026-10-05T13:20Z · reviewer-T-CLAIM-02 · review → done
+- Did: independent review (evidence lane). Diff matches Deliverables; `judgeTheorem` is the sole decider (the remaining `"PROVEN"`/`"UNPROVEN"` literals in verify.ts are summary counts, schema enums and reads). Rebased onto main 336f984b (no conflicts; spec/README.md still 1.204, 013 still 1.7, CCR-EL-207 unique).
+- Acceptance (own runs, unpiped, real exit codes): vitest verify+pipeline+claims+census-e2e exit 0 (134 passed); `ts-lean verify --gate` + digest diff exit 0 / empty; claims-part `jq` diff vs main empty; whole-digest diff vs main moves only report.format/bytes/sha256; deletion `rg` exit 1; level-literal `rg -e` exit 1; spec check-registries/check-links/check-ccr exit 0; gen-tsir-goldens/gen-corpus-lean/gen-loop-examples/gen-lean-grids/gen-lean-tokens `--check` each exit 0; after the rebase the TSIR goldens, Lean corpus and digest regenerate to no change; `pnpm check` on the rebased tree exit 0 with exactly 3 KNOWN-FAILURE (evaluate-decision differential); nothing under ../qadi/node_modules/.cache newer than the run start.
+- Tree: rebased onto 336f984b.
+- Baseline-only: yes
+- Probes: validateReport probes (stale tsl-report/0 incl. without modules, PROVEN with sorryAx, PROVEN with kernelChecked false, downgraded theorem, assumption level PROVEN/TESTED/missing, reversed/duplicate/empty modules, non-hex and uppercase tsirHash, tampered/missing claimLevels, missing kernelChecked/axioms, non-array theorems/assumptions, extra key, null/array/{}), all rejected; a pass verdict with a failing step rejected. Mutations killed: assembler ignores kernel; modules sorted by hash; no format refusal; register level TESTED; pipeline failure message from overall judgement (P1; the implementer's equivalence claim is wrong for the mutant that uses `overall`: killed by the added pipeline assertion); pipeline counts ignoring replay; per-theorem failures using real replay. Survivors: none beyond the implementer's M6 (equivalent: `slice` of an unchanged object).
+- Regenerated artifacts: digest only; claims part empty diff.
+- Flakes: none
+- Deviations: 1 touches amendment accepted; 2 accepted; 3 accepted (duplicate located messages on malformed docs, none missed); 4 accepted.
+- Open (gaps to file): (a) `claimInvariants` does not re-judge `declarations[].theorems[].status` nor `summary.proven/unproven` counts: a forged per-declaration PROVEN or forged summary still passes `validateReport` (checked: row flip and summary=99999 both return no problems); (b) `project.modules[].tsirHash` is only shape-checked, nothing ties it to the declarations/modules actually in the report (T-CLAIM-05 freshness must); (c) census e2e step still writes under ../qadi/node_modules/.cache by design (T-TRK-16), nothing new observed.
+- Next: T-CLAIM-05 consumes `project.modules` and register `level`.
