@@ -3,7 +3,7 @@ id: T-PIPE-10
 title: "One golden reader: an fs-free TSIR golden decoder in @ts-lean/tsir replaces the translate tests' private copy and the duplicated goldenFileName"
 phase: PIPE
 lane: evidence
-status: review
+status: done
 owner: impl-T-PIPE-10
 claimed_at: 2026-10-05T00:52Z
 size: S
@@ -147,3 +147,11 @@ export function decodeGoldens(source: GoldenSource): { readonly manifest: Golden
 - Deviations: `cpSync`/`copyFileSync` are not in the cli package's ambient `node:fs` declaration (`node-cli.d.ts`), so the test copies the flat golden directory with read/writeFileSync.
 - Open: none
 - Next: none
+
+### 2026-10-05T04:15Z · rev-T-PIPE-10 · review → done (approved, merged)
+- Round 2 against 4778c2a1 (rebased onto main 2e3562a4). Delta since the change request: `cli/test/golden-reader.test.ts` (4 refusal kinds, exact `${dir}/…` messages) and 17 decoder tests in `tsir/test/goldens.test.ts` asserting exact messages (not "throws") for every manifest-decoder check, the span in four places with 1.5 / "1" / null / NaN. No source change.
+- Mutations, re-run by the reviewer on the new tests: M1-M13 all KILLED (M10, M13 now killed); own N1 (span column unchecked), N2 (span file), N3 (array check), N4 (record accepts arrays), N5 (refused optional span), N6 (codes items), N7 (realm id), N9 (prefix without slash), N10 (orphan inverted), N11 (path-mismatch message) KILLED; N8 (adapter swallows non-Golden errors) survived the two new files but KILLED by cli pipeline.test.ts (2 tests). N19 (program-index tolerance without `&& !named.has(f)`) survives and is equivalent: a program index the manifest names is not an orphan, so the extra clause changes nothing observable. 24 mutants, 0 non-equivalent survivors.
+- Old-vs-new reader probe (round 1): 16 broken directories, 0 differences.
+- Acceptance, real exit codes: vitest tsir+cli+3 translate tests 0 (41 files, 2143 tests); typecheck:packages 0; check-front-hygiene 0; check-plan 0; check-lean-seam 0; gen-tsir-goldens --check 0; gen-corpus-lean --check 0; one `goldenFileName` definition (tsir); no `node:` in goldens.ts; support/goldens.ts absent; scripts untouched.
+- Full `pnpm check` once on the rebased tree: exit 0, 3 KNOWN-FAILURE lines (evaluate-decision.differential), load 11 at the end. baseline-only: yes. Flakes: none.
+- Merged ff-only; TRACKER regenerated.
