@@ -27,6 +27,7 @@ Consumers read outcomes instead of re-parsing Lean or deep-importing translator 
 | C10.4 | `EmitContext`: 13 fields (12 optional), built by hand in 9+ places; silent defaults | T-OUT-01 |
 | C10.5 | Unit tests pass `{fresh}` only and assert substrings | T-OUT-01 |
 | C10.6 | Other packages and scripts deep-import `translate/src/*` | T-OUT-02 |
+| C10.7 | `translate()` throws an `emitExpr` invariant on valid TS (`{...optional, ...required}` spread merge); other emitter throws are not pinned | T-OUT-08 |
 | C02.5 | Each declaration is emitted up to three times | T-REF-01 + T-OUT-01 |
 | C05.3 | Hand re-spellings (scripts, census, verify half) | T-NAME-01 + T-OUT-02 |
 | C05.6 | Dormant `backward.ts` with a third naming scheme | T-OUT-03 |
@@ -40,6 +41,7 @@ Consumers read outcomes instead of re-parsing Lean or deep-importing translator 
 | [T-OUT-03](tasks/T-OUT-03-backward-mode.md) | L | | Backward mode (result and post-state on both channels, caller write-back, `TsLean.Backward.settle`/`lift`); `backward.ts` deleted; TSL-E501 narrowed |
 | [T-OUT-04](tasks/T-OUT-04-spec-008-linking-producers.md) | S | | Spec 008 prose names the real TSL-E507/E511 producers (`program.ts` `link`, `translate()`), not the deleted `programFacts` (found by T-REF-EXIT) |
 | [T-OUT-05](tasks/T-OUT-05-id-grammar-in-front-and-externals.md) | S | | The last hand parses of a TSIR id (front `extract.ts`, `module-init.ts`, `context.ts`; translator `externals.ts`) read `idModule`/`idName` (found by T-NAME-EXIT) |
+| [T-OUT-08](tasks/T-OUT-08-emission-never-throws.md) | M | critical-path | `{...optional, ...required}` spread merge lowers (last supplying source wins); every `throw new Error(` of `packages/translate/src` classified reachable (fixed) or unreachable (pinned by a test); filed from the T-FLOW-05 reviewer, ordered after T-FLOW-05/06, T-VAL-05, T-OUT-03, T-BLT-15 (V8: `expr.ts`) |
 | [T-OUT-EXIT](tasks/T-OUT-EXIT-out-exit.md) | S | | Exit gate over REF+NAME+OUT, residuals gone, DRT post-state gap owned (T-RUN-06), glossary |
 
 ```mermaid
