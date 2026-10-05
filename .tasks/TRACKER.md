@@ -15,13 +15,13 @@
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
-| [CLAIM](epics/CLAIM/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 7 | 40 % |
+| [CLAIM](epics/CLAIM/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 7 | 47 % |
 | [CHK](epics/CHK/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 11 | 0 | 20 | 48 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 60 | 3 | 0 | 0 | 0 | 0 | 80 | 0 | 143 | 60 % |
+| **all** | 60 | 2 | 0 | 0 | 0 | 0 | 81 | 0 | 143 | 61 % |
 
-Sizes: S = 72, M = 50, L = 21 · remaining effort ≈ 77.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 72, M = 50, L = 21 · remaining effort ≈ 77 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -157,7 +157,7 @@ _None._
 | C07.12 | Two behaviours of `runVerifyPipeline` have no test: `relativeTo` (dropping it leaves abso… | T-PIPE-08 (`done`) | closed |
 | C07.13 | Mutations of T-PIPE-05's code survive every test: `runDrtCommand` returns 0 instead of 2 … | T-PIPE-09 (`done`) | closed |
 | C07.14 | The TSIR golden layout has two owners: `goldenFileName` is defined in `cli/src/corpus.ts`… | T-PIPE-10 (`done`) | closed |
-| C08.1 | The PROVEN rule (kernel replay passes and every axiom is allowed) is written four times. | T-CLAIM-01 (`done`), T-CLAIM-02 (`done`), T-CLAIM-06 (`claimed`) | open |
+| C08.1 | The PROVEN rule (kernel replay passes and every axiom is allowed) is written four times. | T-CLAIM-01 (`done`), T-CLAIM-02 (`done`), T-CLAIM-06 (`done`) | closed |
 | C08.2 | `ALLOWED_AXIOMS` is re-declared in `verify.ts` instead of imported from `kernel-audit.ts`… | T-PIPE-02 (`done`), T-CLAIM-02 (`done`) | closed |
 | C08.3 | The SMT verdict ladder is split over three modules: `solveOne` (query tiers), `replayOnce… | T-CLAIM-03 (`todo`) | open |
 | C08.4 | No component produces TESTED(K, seed), although ADR-EL-015 and ARCHITECTURE §6 define it. | T-CLAIM-04 (`todo`), T-CLAIM-05 (`todo`) | open |
@@ -211,7 +211,7 @@ _None._
 - **W10** — T-FLOW-05 ✓, T-BLT-16 ✓, T-RUN-02 ✓, T-PIPE-05 ✓, T-PIPE-08 ✓, T-CHK-08 ✓
 - **W11** — T-FLOW-07 ✓, T-BLT-05 ✓, T-VAL-05 ✓, T-PIPE-09 ✓, T-PIPE-10 ✓, T-CHK-17 ✓
 - **W12** — T-FLOW-19 ✓, T-BLT-06 ✓, T-BLT-17 ✓, T-RUN-03, T-CLAIM-02 ✓, T-CHK-18 ✓
-- **W13** — T-BLT-20, T-RUN-04, T-CLAIM-04, T-CLAIM-06, T-CHK-06, T-CHK-19
+- **W13** — T-BLT-20, T-RUN-04, T-CLAIM-04, T-CLAIM-06 ✓, T-CHK-06, T-CHK-19
 - **W14** — T-FLOW-06, T-FLOW-11, T-VAL-06, T-CLAIM-03, T-CHK-11
 - **W15** — T-FLOW-13, T-BLT-07, T-VAL-EXIT, T-CLAIM-05, T-OUT-05
 - **W16** — T-BLT-08, T-BLT-18, T-BLT-19, T-CLAIM-EXIT, T-OUT-06
@@ -396,7 +396,7 @@ T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T
 | [T-CLAIM-03](epics/CLAIM/tasks/T-CLAIM-03-analyze-reads-claims.md) | analyze and smt report raw facts; claims judges BOUNDED and REFUTED; the SMT ladder has one owner | `todo` | — | M | soundness | W14 | T-CLAIM-01, T-CLAIM-06, T-RUN-04, T-PS-17 | D-08, D-10 | C08.3, C08.7 | — |
 | [T-CLAIM-04](epics/CLAIM/tasks/T-CLAIM-04-drt-report-hashes.md) | DRT reports record module hashes, and TESTED(K, seed) is defined as agreeing cases | `todo` | — | S |  | W13 | T-CLAIM-01, T-RUN-03, T-PIPE-05, T-P4-07 | D-08, D-10 | C08.4, C08.7 | — |
 | [T-CLAIM-05](epics/CLAIM/tasks/T-CLAIM-05-report-command.md) | ts-lean report: the combined per-property claims report and its gate (TSL-S8) | `todo` | — | M | soundness | W15 | T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-06, T-OUT-02 | D-08, D-10 | C08.4, C08.5, C08.6, C08.7 | T-PS-07 |
-| [T-CLAIM-06](epics/CLAIM/tasks/T-CLAIM-06-rejudge-declaration-theorems-and-summary.md) | claimInvariants re-judges every per-declaration theorem status and recomputes the tsl-report/1 summary counts from the recorded evidence | `claimed` | implementer-T-CLAIM-06 | S | soundness | W13 | T-CLAIM-02 | D-08 | C08.1 | — |
+| [T-CLAIM-06](epics/CLAIM/tasks/T-CLAIM-06-rejudge-declaration-theorems-and-summary.md) | claimInvariants re-judges every per-declaration theorem status and recomputes the tsl-report/1 summary counts from the recorded evidence | `done` | implementer-T-CLAIM-06 | S | soundness | W13 | T-CLAIM-02 | D-08 | C08.1 | — |
 | [T-CLAIM-EXIT](epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W16 | T-CLAIM-01, T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-05, T-CLAIM-06 | D-08, D-10 | — | — |
 
 ### [CHK — The checker adapter](epics/CHK/README.md)
