@@ -95,26 +95,44 @@ export function enclosingFunction(stripped: string, offset: number): string {
   return name
 }
 
-/** Every template literal of the stripped source, with its offset. */
+/** Every template literal of the stripped source (nested ones included), with its offset. A template's `text` is its
+ * own text: each `${...}` substitution is replaced by `${}`, so a nested template or a `}` inside an interpolation
+ * never reads as part of the outer literal. */
 function templateLiterals(stripped: string): Array<{ readonly at: number; readonly text: string }> {
   const out: Array<{ readonly at: number; readonly text: string }> = []
-  let i = 0
-  let quote: string | null = null
-  let start = 0
-  while (i < stripped.length) {
-    const c = stripped[i]!
-    if (quote !== null) {
-      if (c === "\\") { i += 2; continue }
-      if (c === quote) {
-        if (quote === "`") out.push({ at: start, text: stripped.slice(start, i + 1) })
-        quote = null
-      }
-    } else if (c === '"' || c === "'" || c === "`") {
-      quote = c
-      start = i
-    }
-    i += 1
+  const skipString = (from: number): number => {
+    const quote = stripped[from]!
+    let k = from + 1
+    while (k < stripped.length && stripped[k] !== quote) k += stripped[k] === "\\" ? 2 : 1
+    return k + 1
   }
+  // Scans code from `from` up to the unmatched `}` that closes a substitution (or the end); returns the index after it.
+  const scanCode = (from: number): number => {
+    let depth = 0
+    let k = from
+    while (k < stripped.length) {
+      const c = stripped[k]!
+      if (c === '"' || c === "'") k = skipString(k)
+      else if (c === "`") k = scanTemplate(k).end
+      else if (c === "{") { depth += 1; k += 1 }
+      else if (c === "}") { if (depth === 0) return k + 1; depth -= 1; k += 1 }
+      else k += 1
+    }
+    return k
+  }
+  const scanTemplate = (from: number): { readonly end: number } => {
+    let text = "`"
+    let k = from + 1
+    while (k < stripped.length) {
+      const c = stripped[k]!
+      if (c === "\\") { text += c + (stripped[k + 1] ?? ""); k += 2 }
+      else if (c === "`") { out.push({ at: from, text: text + "`" }); return { end: k + 1 } }
+      else if (c === "$" && stripped[k + 1] === "{") { text += "${}"; k = scanCode(k + 2) }
+      else { text += c; k += 1 }
+    }
+    return { end: k }
+  }
+  scanCode(0)
   return out
 }
 
@@ -135,7 +153,7 @@ export function violationsIn(file: string, source: string): string[] {
 
   if (!R1_ALLOWED.includes(base)) {
     for (const template of templateLiterals(stripped)) {
-      if (/\blet [A-Za-z_]\w* := /.test(template.text) && /\}\s*:\s*/.test(template.text)) {
+      if (/\blet [A-Za-z_]\w* := /.test(template.text) && /\s\}\s*:\s/.test(template.text)) {
         found.push(`${file}:${lineOf(stripped, template.at)}: R1 record-rebuild form outside convert.ts`)
       }
     }
@@ -193,7 +211,7 @@ describe("one conversion point (T-FLOW-07, D-02 Decision 8c)", () => {
 
   it("convert.ts really contains the rebuild form and the definitions the guard protects (the allow-list is not vacuous)", () => {
     const stripped = withoutComments(readFileSync(path.join(srcRoot, CONVERT), "utf8"))
-    expect(templateLiterals(stripped).some((t) => /\blet [A-Za-z_]\w* := /.test(t.text) && /\}\s*:\s*/.test(t.text))).toBe(true)
+    expect(templateLiterals(stripped).some((t) => /\blet [A-Za-z_]\w* := /.test(t.text) && /\s\}\s*:\s/.test(t.text))).toBe(true)
     expect(occurrences(stripped, "function conversion(").length + occurrences(stripped, "conversion(").length).toBeGreaterThan(0)
     expect(/export function conversion\(/.test(stripped) && /export function applyConversion\(/.test(stripped)).toBe(true)
     // emitExpr is where the single application lives: the enclosing-function parser finds it.
