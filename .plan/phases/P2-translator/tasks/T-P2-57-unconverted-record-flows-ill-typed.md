@@ -3,7 +3,7 @@ id: T-P2-57
 title: "Extracted declarations whose record flows the translator does not convert emit ill-typed Lean (callback type arguments, function values, variant injection, a non-null assertion's field read)"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: impl-T-FLOW-06
 claimed_at: 2026-10-05T12:17:47Z
 size: M
@@ -46,7 +46,7 @@ Every declaration the front-end reports `extracted` translates to Lean that type
 
 ## Acceptance criteria
 
-- [ ] each of the five probes is refused with a located diagnostic or emits Lean that builds (`lake env lean` on the emitted module), with a test
+- [x] each of the five probes is refused with a located diagnostic or emits Lean that builds (`lake env lean` on the emitted module), with a test
 - [ ] `pnpm check` exits 0; PROTOCOL §7 satisfied
 
 ## Out of scope
@@ -60,3 +60,9 @@ Every declaration the front-end reports `extracted` translates to Lean that type
 
 ### 2026-09-30T21:00Z · claude-reviewer-p314 · (new) → todo
 - Filed by the T-P3-14 review (adversarial probes of record flows through extract → translate; the silent ones are refused, these five are loud).
+
+### 2026-10-05T15:10Z · impl-T-FLOW-06 · claimed → review (fulfilled by T-FLOW-06)
+- Delivered by `T-FLOW-06` (paired claim `6f33e81e`; branch `tsl/T-FLOW-06-library-flow-facts`); see its handoff entry for the commands, probes and mutations.
+- Probes: `pMapTyped`, `pFnValue`, `qReduce` are refused TSL-E305 with a located message (library-callback-flows.test.ts); their controls build under `lake env lean` and agree with Node. `qTag` and `qNonNull`: `flow-conversions.test.ts` (T-FLOW-05).
+- Deliverable 2 (census): `scripts/tsl-census.mjs` exit 0; `.reports/tsl/census/qadi.json` identical to main's (cmp exit 0).
+- Open: `pnpm check` heavy phase not run (disk guard, see T-FLOW-06's entry).

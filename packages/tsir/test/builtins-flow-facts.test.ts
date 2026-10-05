@@ -171,9 +171,12 @@ describe("opaque callees", () => {
 })
 
 /** Members whose arguments the T-FLOW-04 interim provider left untyped and the catalogue types (the `valueArgs`
- * T-BLT-01 carries: ECMA-262 §23.1.3.7 `copyWithin`/§23.1.3.6 `fill` value, §23.1.3.23 `push`, §23.1.3.35 `unshift`,
- * §23.1.3.32 `splice`, §23.1.3.34 `toSpliced`, §23.1.3.39 `with`; §24.1.3.9 `Map#set`, TC39 proposal-upsert
- * `getOrInsert`/`getOrInsertComputed`, §24.2.3.1 `Set#add`). Intended: a stored item is a flow into the element slot. */
+ * T-BLT-01 carries). Each stores or inserts its argument as an element, key or value of the receiver or of the result:
+ * `Array.prototype.fill`, `push`, `unshift`, `splice` (items from argument 2), `toSpliced` (items from argument 2) and `with`
+ * (argument 1) (ECMA-262 §23.1.3, Properties of the Array Prototype Object, one clause per member); `Map.prototype.set` and
+ * TC39 proposal-upsert `getOrInsert` / `getOrInsertComputed` (ECMA-262 §24.1.3, Properties of the Map Prototype Object);
+ * `Set.prototype.add` (§24.2.4, Properties of the Set Prototype Object). Intended: a stored item is a flow into the
+ * element slot, so exactness refuses a non-exact widening there and the translator converts a narrowing. */
 const TYPED_BEYOND_THE_INTERIM = new Set(["Array#fill", "Array#push", "Array#splice", "Array#toSpliced", "Array#unshift", "Array#with", "Map#set", "Map#getOrInsert", "Map#getOrInsertComputed", "Set#add"])
 
 /** Every catalogued instance member of a typed receiver, the argument positions it types (arrays, a map and a set
