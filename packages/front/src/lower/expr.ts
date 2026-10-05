@@ -383,7 +383,7 @@ function esConstructorOrigin(ctx: LowerContext, target: Node): { readonly k: "li
 }
 
 /** Alias refs of the program's types followed, for the catalogue's form selection (D-03 §7). */
-function typeResolverOf(ctx: LowerContext): TypeResolver {
+export function typeResolverOf(ctx: LowerContext): TypeResolver {
   const decls = declarations(ctx.types)
   return {
     resolve: (type) => unaliased(type, decls),
@@ -402,7 +402,7 @@ function typeResolverOf(ctx: LowerContext): TypeResolver {
  * function are the same thing here. `"no-single-signature"` when the value has none or several (a
  * union, an overload set, a non-function, `undefined`). The only checker-dependent input of
  * `selectForm` (D-03 §7). */
-function callShapeFacts(ctx: LowerContext, node: Node, row: BuiltinRow): CallShapeFacts {
+export function callShapeFacts(ctx: LowerContext, node: Node, row: BuiltinRow): CallShapeFacts {
   const args = (node as unknown as { arguments?: readonly Node[] }).arguments ?? []
   const callbacks = new Map<number, { readonly params: number; readonly rest: boolean } | "no-single-signature">()
   for (const form of row.forms) {
@@ -452,14 +452,14 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   }
 
   // Realm operations refuse before anything else touches the call (T-BUG-05,
-  // T-P3-12, spec 007 §10): TSL-E310 wins over whatever later refusal would
-  // otherwise fire first (`Reflect.get`: an `any` result or TSL-E101;
-  // `Reflect.set`: TSL-E313, a receiver-mutation refusal; `new Proxy`:
-  // TSL-E214, from its handler-object argument). Recognised by resolved
-  // origin only (ADR-EL-005), never callee text.
-  if (origin?.k === "lib") {
-    const realmMessage = realmOperationRefusal(origin.name)
-    if (realmMessage !== undefined) return refuseExpr(ctx, "TSL-E310", node, realmMessage)
+  // T-P3-12, T-BLT-05, spec 007 §10): the catalogue row's `facts.realm`.
+  // TSL-E310 wins over whatever later refusal would otherwise fire first
+  // (`Reflect.get`: an `any` result or TSL-E101; `Reflect.set`: TSL-E313, a
+  // receiver-mutation refusal; `new Proxy`: TSL-E214, from its handler-object
+  // argument). The row is selected by resolved origin only (ADR-EL-005),
+  // never callee text.
+  if (ref !== undefined && builtinRow(ref).facts.realm === "refused") {
+    return refuseExpr(ctx, "TSL-E310", node, realmOperationRefusal(ref))
   }
 
   const model = origin === undefined ? undefined : ctx.registry.lookup(origin)
@@ -706,7 +706,7 @@ function lowerBinary(ctx: LowerContext, node: Node): Lowered {
  * (`Effect.succeed`, `Schema.Struct`), which is a qualifier and not a value. A
  * library origin outside the catalogue's id grammar has one unless its object is
  * the library's own global (a namespace object). */
-function extCallReceiverNode(
+export function extCallReceiverNode(
   ctx: LowerContext,
   callee: Node,
   origin: { readonly k: string },

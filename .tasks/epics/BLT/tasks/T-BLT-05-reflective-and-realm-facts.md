@@ -3,7 +3,7 @@ id: T-BLT-05
 title: "Reflective reads and realm refusals come from catalogue facts; the text-keyed tables are deleted"
 phase: BLT
 lane: front
-status: claimed
+status: review
 owner: impl-T-BLT-05
 claimed_at: 2026-10-05T07:41Z
 size: M
@@ -22,6 +22,10 @@ touches:
   - ".reports/tsl/census/qadi.json"
   - "spec/components/007-ownership-tier1.md"
   - "packages/front/test/lowering-catalogue-mutants.test.ts"
+  - "packages/front/test/fixtures/lowering-catalogue-mutants/**"
+  - "packages/front/src/diagnostics.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
 kpis: []
 adrs: [ADR-EL-012, ADR-EL-005]
 evidence: []
@@ -175,3 +179,40 @@ New file `packages/front/test/lowering-catalogue-mutants.test.ts`, each case wit
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T10:05Z · impl-T-BLT-05 · in-progress → review
+- Did: `exact.ts#reflectiveReads` now reads `builtinCallOf(expr).row.facts.reflects` (receiverOrArg0 / arg0 / restArgs, `deep` the fact's); `OWN_KEY_READERS`, the loose `owner.includes("Object"|"JSON")` parse, T-BUG-05's `REFLECTIVE_READERS` and `reflectedValue` are deleted and the stale "registered libCall" comment is rewritten. `lower/expr.ts#lowerCall`: `builtinRow(ref).facts.realm === "refused"` -> TSL-E310 (replaces the origin-name check; `new Proxy` through the constructor ref). `realm.ts`: `REALM_REFUSED` and the string-keyed `realmOperationRefusal(originId)` replaced by `realmOperationRefusal(ref: BuiltinRef): string` (spelled from the ref); `accessorRefusal` and the assumptions untouched. `ownership-realm.test.ts`: the old unit case replaced by one case per `realm: refused` row (12) plus a non-refused control. `integrate.ts`: T-BUG-05 had not wired tables there, unchanged. `builtins-parity.test.ts`: tables 15/18 sections were already gone (T-BLT-04), unchanged. Spec 007 rev 1.10 (§4a names the catalogue, §6 lists the `facts.reflects` rows, §10 the `facts.realm` rows), spec 008 rev 1.32 (E310 producer wording), spec/README.md rev 1.200, CCR-EL-201. `diagnostics.ts` comment. New `lowering-catalogue-mutants.test.ts` + fixture dir (R2, R11, R12, R15 and one reflects pin). `typeResolverOf`, `callShapeFacts`, `extCallReceiverNode` are now exported from `lower/expr.ts` (unit access). Regenerated `.reports/tsl/census/qadi.json`.
+- Acceptance (cwd tsl-T-BLT-05):
+  - `pnpm vitest run packages/front/test/reflective-reads.test.ts packages/front/test/ownership-realm.test.ts` exit 0; `git diff main...HEAD -- packages/front/test/reflective-reads.test.ts packages/front/test/fixtures/reflective-reads` empty
+  - D-03 probe via extraction (T-BUG-05 suite, unchanged, green): `Object.hasOwn(p,"x")`, `p.hasOwnProperty`, `p.propertyIsEnumerable`, `Object.keys(p)` -> TSL-E305; `//@ exact p` and a fresh literal extract; `Reflect.*`/`Proxy` -> TSL-E310 (cases in ownership-realm.test.ts, unchanged)
+  - deletion `rg -n "OWN_KEY_READERS|REFLECTED_OPERATIONS|reflectedOperationRefusal|includes\(\"Object\"\)|includes\(\"JSON\"\)" packages/front/src packages/front/test` -> no match (the only remaining mentions of `REALM_REFUSED`/`REFLECTIVE_READERS` are builtins-lib's own `REALM_REFUSED_IDS` constant and a comment in T-BUG-05's frozen fixture `reflective-reads/input.ts:22`)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` exit 0 (48 byte-identical); `gen-corpus-lean.mjs --check` exit 0 (129 identical); `git diff --stat -- fixtures packages/cli/test/golden` empty
+  - `node spec/scripts/check-registries.mjs && check-links.mjs && check-ccr.mjs` exit 0; `rg -n mutating-members spec/` -> ONE match, `spec/README.md:56` (the append-only Change History row of CCR-EL-151, which cannot be edited)
+  - `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` exit 0, verdict pass, 586/586 PROVEN; digest file unchanged (no diff)
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0
+  - `pnpm vitest run packages/front packages/tsir tests/vitest-projects.test.ts tests/spec-gate.test.ts` exit 0, 81 files, 5781 tests
+  - `node scripts/check-plan.mjs` exit 1 on the branch, see Open (1): not a code defect
+  - Full `pnpm check`: NOT run (diff touches none of scripts/**, vitest.config.*, package.json, lockfile, lakefile, lean-toolchain, tsir schema.ts)
+- Tree: base 48b98f54 (claim commit)
+- Baseline-only: not applicable (no full run)
+- Probes (apply, tests fail, revert), 16 total, 16 killed (script `.tmp/mut.py`, not committed):
+  - the four T-BLT-03 survivors, each killed by `lowering-catalogue-mutants.test.ts`: R2 recognition by callee text; R11 fallback assigns the receiver (two variants: the global-object branch of `extCallReceiverNode` returns `target`; a static `ref` returns `target`); R12 `signatures.length < 1` (accept the first signature); R15 `declares` always true
+  - this task's code: realm fact ignored; `restArgs` `slice(0)`; `deep` dropped; `arg0` receiver fallback removed; `receiverOrArg0` ignoring the receiver (SURVIVED the existing suites until I added the located-message pin in the mutants file: T-BUG-05's suite only asks that some TSL-E305 exists and the key literal also produces one); `reflects` ignored
+  - Equivalent / unreachable: none left over
+- Regenerated artifacts: TSIR goldens, Lean corpus, digest: unchanged (claims-part diff empty). Census `qadi.json` regenerated.
+  - Command: `QADI_SRC=/Users/mohammadalmechkor/Projects/Perso/qadi/packages/core/src node scripts/tsl-census.mjs` (default mode, no `--translate`), exit 0, 24 s. Committed file recorded qadi `dd4d247` 34/564 declarations extract (6.03%); now qadi `c75220e` 31/560 (5.54%), 42 modules, refused 353, type-only 176, advisories 0.
+  - Attribution: a census of a clean detached worktree at the claim commit (same ../qadi c75220e) is `==` the branch's (parsed JSON equal), so this task moves the census by nothing; the whole delta is qadi source drift (DecisionCache and Evaluate gain new `*_BY_TAG`/`*_BY_OUTCOME` declarations that refuse TSL-E244; Policy loses 4 declarations; loc changes). The delta of the file versus committed is therefore not the step-2 additions the task predicted (there are none: goldens identical and no new TSL-E305).
+  - Writes outside the repo: `../qadi/node_modules/.cache/tsl-census/<File>.ts.json` (42 per-file ephemeral tsconfigs, rewritten in place; the dir and its `e2e`, `tsl-census-e2e`, `tsl-probe` siblings already existed) twice (branch run, baseline run). Nothing else under ../qadi was touched (`git -C ../qadi status` shows only its pre-existing untracked files). T-TRK-16 will move this.
+- Flakes: none (test-tree-purity not hit)
+- Evidence: n/a
+- Deviations:
+  1. `reflectiveReads` `arg0` falls back to the receiver kept on the node (`args[0] ?? receiver`), where the task says `arg0` -> `args[0]` only. `ownership-exact.test.ts` (required unchanged) builds registered-libCall-shaped `lib:es/Object#keys` nodes carrying the value as receiver with no args; strict `args[0]` made 59 of its tests fail. The fallback is the old `reflectedValue` behaviour, only widens refusal, and is pinned (mutant B4 killed). Candidate cleanup if those synthetic nodes are ever rewritten to the real `extCall` shape (not filed: tests are required unchanged).
+  2. `structuredClone`: the task Goal lists it, but it is a global function with no catalogue member (a bare global identifier has no owner symbol), refused earlier with TSL-E213; T-BUG-05 found the same and added no row. Spec 007 says so. Nothing to read from facts.
+  3. `touches` amended (no in-flight owner): `packages/front/src/diagnostics.ts` (comment naming the deleted set), `spec/components/008-tsl-diagnostics.md` (E310 producer wording, rev 1.32), `spec/README.md` (the register must carry CCR-EL-201), the fixture dir `packages/front/test/fixtures/lowering-catalogue-mutants/**`.
+  4. `typeResolverOf`, `callShapeFacts`, `extCallReceiverNode` exported for the R11/R12/R15 unit tests (R12 is unreachable through extraction: overloads/unions refuse earlier; the test says so).
+  5. R2: the aliased/detached/shadowed spellings are TSL-E213 (a local origin), so the observable difference from a text-keyed rule is the code (E213 vs E207), pinned.
+  6. `rg mutating-members spec/` has the one append-only history hit (see above).
+- Open:
+  1. CCR ORDER (blocks `check-plan` on the branch, resolves on merge order): spec/README.md now registers CCR-EL-201, while T-CHK-12 (CCR-EL-199) and T-RUN-03 (CCR-EL-198) hold reserved, unregistered numbers; `check-plan` errors "CCR-EL-199 is not above the register high-water CCR-EL-201". Merge T-VAL-05 (200), T-CHK-12 (199), T-RUN-03 (198) first, or renumber; the filer/orchestrator decides. Nothing for this task to change.
+  2. The spawn-detector: none needed; the new test uses `withProject` like `lower-expr.test.ts` (not in SPAWNING_TESTS there either).
+- Next: T-BLT-06 can read `row.facts.realm` at the same site; T-BLT-09 can drop the leftover `REALM_REFUSED_IDS` comment wording in builtins-lib.test.ts if it reworks it. Remaining `.lake/.lake` nested dir in the worktree is from the warm-lake copy and is not committed.

@@ -3,7 +3,7 @@
   "corpus": "qadi",
   "qadi": {
     "src": "packages/core/src",
-    "sha": "dd4d247987903b4fb1fb49d13e8a30df9fef646d"
+    "sha": "c75220e86f3a82ac7690e4817bfbd90908350827"
   },
   "modules": [
     {
@@ -267,9 +267,9 @@
     {
       "source": "DecisionCache.ts",
       "declared": 11,
-      "extracted": 1,
+      "extracted": 0,
       "typeOnly": 2,
-      "refused": 8,
+      "refused": 9,
       "advisory": 0,
       "loc": 639,
       "refusals": [
@@ -295,6 +295,12 @@
           "decl": "t:packages/core/src/DecisionCache.ts#DecisionCacheShape",
           "codes": [
             "TSL-E118"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/DecisionCache.ts#CACHE_OUTCOMES_BY_OUTCOME",
+          "codes": [
+            "TSL-E244"
           ]
         },
         {
@@ -606,9 +612,9 @@
     {
       "source": "Evaluate.ts",
       "declared": 46,
-      "extracted": 2,
+      "extracted": 0,
       "typeOnly": 0,
-      "refused": 44,
+      "refused": 46,
       "advisory": 0,
       "loc": 1699,
       "refusals": [
@@ -631,6 +637,12 @@
           ]
         },
         {
+          "decl": "v:packages/core/src/Evaluate.ts#POLICY_TAGS_BY_TAG",
+          "codes": [
+            "TSL-E244"
+          ]
+        },
+        {
           "decl": "v:packages/core/src/Evaluate.ts#POLICY_TAGS",
           "codes": [
             "TSL-E401"
@@ -646,6 +658,12 @@
           "decl": "v:packages/core/src/Evaluate.ts#evaluationDurationMillis",
           "codes": [
             "TSL-E401"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Evaluate.ts#EVALUATION_ERROR_TAGS_BY_TAG",
+          "codes": [
+            "TSL-E244"
           ]
         },
         {
@@ -1522,47 +1540,17 @@
     },
     {
       "source": "Policy.ts",
-      "declared": 92,
+      "declared": 88,
       "extracted": 5,
-      "typeOnly": 38,
-      "refused": 49,
+      "typeOnly": 39,
+      "refused": 44,
       "advisory": 0,
-      "loc": 1135,
+      "loc": 1139,
       "refusals": [
         {
           "decl": "t:packages/core/src/Policy.ts#Rule",
           "codes": [
             "TSL-E108"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#segmentBrand__lit(\"ActionName\")",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#segmentBrand__lit(\"EventName\")",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#segmentBrand__lit(\"LabelName\")",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#segmentBrand__lit(\"RelationName\")",
-          "codes": [
-            "TSL-E213"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#segmentBrand__lit(\"RoleName\")",
-          "codes": [
-            "TSL-E213"
           ]
         },
         {
@@ -2491,7 +2479,7 @@
       "typeOnly": 0,
       "refused": 9,
       "advisory": 0,
-      "loc": 221,
+      "loc": 222,
       "refusals": [
         {
           "decl": "t:packages/core/src/SubjectSet.ts#SubjectSetServices",
@@ -2599,13 +2587,13 @@
   ],
   "summary": {
     "modules": 42,
-    "declaredTotal": 564,
-    "extractedTotal": 34,
-    "typeOnlyTotal": 175,
-    "refusedTotal": 355,
+    "declaredTotal": 560,
+    "extractedTotal": 31,
+    "typeOnlyTotal": 176,
+    "refusedTotal": 353,
     "advisoryTotal": 0,
     "panicTotal": 0,
-    "extractionRate": 0.0603,
+    "extractionRate": 0.0554,
     "codeRanking": [
       {
         "code": "TSL-E108",
@@ -2640,12 +2628,12 @@
         "count": 12
       },
       {
-        "code": "TSL-E213",
-        "count": 11
-      },
-      {
         "code": "TSL-E103",
         "count": 10
+      },
+      {
+        "code": "TSL-E213",
+        "count": 6
       },
       {
         "code": "TSL-E107",
@@ -2665,6 +2653,10 @@
       },
       {
         "code": "TSL-E205",
+        "count": 3
+      },
+      {
+        "code": "TSL-E244",
         "count": 3
       },
       {
@@ -2772,11 +2764,12 @@
       {
         "source": "DecisionCache.ts",
         "legacyExtracted": 6,
-        "newExtracted": 1,
+        "newExtracted": 0,
         "newRefusedCodes": [
           "TSL-E103",
           "TSL-E108",
           "TSL-E118",
+          "TSL-E244",
           "TSL-E401",
           "TSL-E402"
         ]
@@ -2856,7 +2849,7 @@
       {
         "source": "Evaluate.ts",
         "legacyExtracted": 13,
-        "newExtracted": 2,
+        "newExtracted": 0,
         "newRefusedCodes": [
           "TSL-E101",
           "TSL-E103",
@@ -2868,6 +2861,7 @@
           "TSL-E213",
           "TSL-E217",
           "TSL-E230",
+          "TSL-E244",
           "TSL-E251",
           "TSL-E401"
         ]
@@ -2976,7 +2970,7 @@
       },
       {
         "source": "Policy.ts",
-        "legacyExtracted": 43,
+        "legacyExtracted": 38,
         "newExtracted": 5,
         "newRefusedCodes": [
           "TSL-E101",
@@ -2984,7 +2978,6 @@
           "TSL-E106",
           "TSL-E107",
           "TSL-E108",
-          "TSL-E213",
           "TSL-E401"
         ]
       },

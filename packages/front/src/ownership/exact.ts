@@ -123,33 +123,6 @@ export interface ExactnessOptions {
   readonly exactParamNames?: ReadonlyMap<DeclId, readonly string[]>
 }
 
-/** `Object` statics that read the own enumerable (or all own) keys of the
- * value they are given: the first argument, or the receiver a `libCall` keeps. */
-const OWN_KEY_READERS: ReadonlySet<string> = new Set(["keys", "values", "entries", "getOwnPropertyNames", "getOwnPropertyDescriptors"])
-
-/** Every other reflective read D-03 lists (T-BUG-05, closes C03.9): keyed by
- * the resolved origin id with its `lib:`/`x:` prefix stripped, never by
- * callee text (ADR-EL-005). `operand` says which argument is reflected:
- * `receiverOrFirst` for a prototype method (the `libCall`/`extCall`
- * receiver), `first` for a static taking the value as its first argument.
- * `structuredClone` has no stable origin id today — `resolveOrigin` yields
- * none for it (same reason `new Map`/`new Set` need `isEsGlobalAt`: a bare
- * global identifier has no owner symbol for `esOrigin` to key from) — and
- * a call to it is refused earlier anyway (TSL-E213, an ambient identifier
- * outside the program), so no row is added for it (probed, not guessed). */
-const REFLECTIVE_READERS: ReadonlyMap<string, { readonly operand: "receiverOrFirst" | "first"; readonly deep: boolean }> = new Map([
-  ["es/ObjectConstructor#hasOwn", { operand: "first", deep: false }],
-  ["es/ObjectConstructor#getOwnPropertyDescriptor", { operand: "first", deep: false }],
-  ["es/ObjectConstructor#getOwnPropertyDescriptors", { operand: "first", deep: false }],
-  ["es/ObjectConstructor#getOwnPropertySymbols", { operand: "first", deep: false }],
-  ["es/Object#prototype.hasOwnProperty", { operand: "receiverOrFirst", deep: false }],
-  ["es/Object#prototype.propertyIsEnumerable", { operand: "receiverOrFirst", deep: false }],
-  ["es/Reflect#has", { operand: "first", deep: false }],
-  ["es/Reflect#get", { operand: "first", deep: false }],
-  ["es/Reflect#ownKeys", { operand: "first", deep: false }],
-  ["es/Reflect#getOwnPropertyDescriptor", { operand: "first", deep: false }],
-])
-
 /** One reflective read: the value read, and whether the read descends into
  * nested values (`JSON.stringify` serializes every nested own key). */
 interface ReflectiveRead {
@@ -157,55 +130,26 @@ interface ReflectiveRead {
   readonly deep: boolean
 }
 
-/** The reflective reads a call performs. `Object.keys(p)` lowers to an
- * `extCall` (`x:es/ObjectConstructor#keys`, receiver preserved), not a
- * registered `libCall`: the registry's `Object`-owned rows never match the
- * resolved `ObjectConstructor` owner (D-03 "Dead data found"). `JSON.stringify`,
- * `Object.values` and `Object.assign` are also ext calls — the ext id is what
- * the analysis can see. The owner test is loose on purpose (`…Object…`,
- * `…JSON…`): a false
- * match refuses more, never less. `Object.assign(target, …sources)` copies each
- * SOURCE's own enumerable keys (T-P3-08); its target is a write (TSL-E313).
- * `REFLECTIVE_READERS` is consulted first, by exact origin id (T-BUG-05):
- * most of its entries are realm operations the early `lowerCall` check in
- * `lower/expr.ts` already refuses with TSL-E310 before extraction ever sees
- * them here, kept for when that is not so (an id outside `REALM_REFUSED`, or
- * a future caller of `reflectiveReads` that does not route through
- * `lowerCall`). */
+/** The reflective reads a call performs, from the catalogue row's
+ * `facts.reflects` (D-03 §7, T-BLT-05): `receiverOrArg0` is the receiver the
+ * lowering keeps, else `args[0]` (`hasOwnProperty`, `JSON.stringify`);
+ * `arg0` is `args[0]`, else the receiver (`Object.keys(p)` lowers to an `extCall` that keeps no
+ * receiver, `Object.hasOwn`, `Reflect.has`); `restArgs` is every argument
+ * after the first (`Object.assign` reflects its SOURCES; its target is a
+ * write, TSL-E313, `facts.writes`). `deep` is the fact's: `JSON.stringify`
+ * serializes every nested own key. Keyed by resolved origin through
+ * `builtinCallOf`, never by callee text (ADR-EL-005). */
 function reflectiveReads(expr: TsirExpr): readonly ReflectiveRead[] {
-  if (expr.k !== "libCall" && expr.k !== "extCall") return []
-  const id = expr.k === "libCall" ? expr.model : expr.ext
-  const bareId = id.startsWith("lib:") ? id.slice(4) : id.startsWith("x:") ? id.slice(2) : id
-  const exact = REFLECTIVE_READERS.get(bareId)
-  if (exact !== undefined) {
-    const value = exact.operand === "receiverOrFirst" ? reflectedValue(expr) : expr.args[0]
-    return value === undefined ? [] : [{ value, deep: exact.deep }]
-  }
-  // The v0 ids separate the owner from the member with either `#`
-  // (`x:es/ObjectConstructor#keys`, `x:es/JSON#stringify`) or a dotted
-  // prototype path — take the segment after whichever comes last.
-  const member = id.slice(Math.max(id.lastIndexOf("#"), id.lastIndexOf(".")) + 1)
-  const owner = id.slice(0, Math.max(id.lastIndexOf("#"), id.lastIndexOf(".")))
-  if (owner.includes("Object")) {
-    if (OWN_KEY_READERS.has(member)) {
-      const value = reflectedValue(expr)
-      return value === undefined ? [] : [{ value, deep: false }]
-    }
-    if (member === "assign") return expr.args.slice(1).map((value) => ({ value, deep: false }))
-  }
-  if (owner.includes("JSON") && member === "stringify") {
-    const value = expr.args[0] ?? reflectedValue(expr)
-    return value === undefined ? [] : [{ value, deep: true }]
-  }
-  return []
-}
-
-/** The value a reflective call reflects over: the receiver the lowering keeps
- * on a `libCall`, otherwise the first argument (`Object.keys(p)`,
- * `JSON.stringify(v, replacer, space)`: the later arguments are not reflected). */
-function reflectedValue(expr: Extract<TsirExpr, { k: "libCall" | "extCall" }>): TsirExpr | undefined {
+  const call = builtinCallOf(expr)
+  const reflects = call?.row.facts.reflects
+  if (reflects === undefined || reflects === null || (expr.k !== "libCall" && expr.k !== "extCall")) return []
+  const deep = reflects.deep
+  if (reflects.operand === "restArgs") return expr.args.slice(1).map((value) => ({ value, deep }))
   const receiver = (expr as { readonly receiver?: TsirExpr | null }).receiver ?? null
-  return receiver ?? expr.args[0]
+  // `arg0` is `args[0]`; a receiver kept on the node (the registered-`libCall` shape the exactness suite still
+  // builds, `lib:es/Object#keys` with the value as receiver) is the fallback, never silently ignored.
+  const value = reflects.operand === "arg0" ? (expr.args[0] ?? receiver ?? undefined) : (receiver ?? expr.args[0])
+  return value === undefined ? [] : [{ value, deep }]
 }
 
 /** Human description of a reflected value for the finding: the finding names

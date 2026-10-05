@@ -14,6 +14,7 @@
 // fine: modelled built-ins. Only user data types matter (the pitfall).
 
 import type { Assumption, SourceSpan, TsirProgram } from "@ts-lean/tsir"
+import type { BuiltinRef } from "@ts-lean/tsir/builtins"
 
 /** The six realm assumptions, verbatim from spec 007 §10. */
 export const REALM_ASSUMPTIONS: readonly string[] = [
@@ -49,32 +50,15 @@ export function attachRealmAssumptions(program: TsirProgram, span: SourceSpan): 
   }
 }
 
-/** The reflected realm operations that are refused outright, keyed by
- * resolved origin id (never callee text, ADR-EL-005): their presence makes
- * ordinary property reads and built-in calls effectful. `es/Proxy#constructor`
- * is `new Proxy(...)`, recognised the way `new Map`/`new Set` are
- * (`isEsGlobalAt`, T-BUG-05/T-P3-12) since a bare global identifier resolves
- * to no origin through `resolveOrigin`. */
-const REALM_REFUSED: ReadonlySet<string> = new Set([
-  "es/Proxy#constructor",
-  "es/ProxyConstructor#revocable",
-  "es/Reflect#get",
-  "es/Reflect#set",
-  "es/Reflect#has",
-  "es/Reflect#ownKeys",
-  "es/Reflect#defineProperty",
-  "es/Reflect#setPrototypeOf",
-  "es/Reflect#deleteProperty",
-  "es/ObjectConstructor#defineProperty",
-  "es/ObjectConstructor#defineProperties",
-  "es/ObjectConstructor#setPrototypeOf",
-])
-
-/** `TSL-E310` refusal for a reflected realm operation, keyed by resolved
- * origin id, or undefined when `originId` is not one. */
-export function realmOperationRefusal(originId: string): string | undefined {
-  if (!REALM_REFUSED.has(originId)) return undefined
-  return `${originId} is refused (TSL-E310): the realm assumes no Proxies and no reflected mutation — the model cannot observe the indirection.`
+/** `TSL-E310` message for a catalogue row with `facts.realm === "refused"`
+ * (`Reflect.get`/`set`/…, `Object.defineProperty`/…, `new Proxy`,
+ * `Proxy.revocable`): their presence makes ordinary property reads and
+ * built-in calls effectful. The caller (`lower/expr.ts#lowerCall`) selects the
+ * row by resolved origin (ADR-EL-005); the name is spelled from the ref, never
+ * from the source text. */
+export function realmOperationRefusal(ref: BuiltinRef): string {
+  const name = ref.placement === "constructor" ? `new ${ref.owner}` : `${ref.owner}.${ref.member}`
+  return `\`${name}\` is refused (TSL-E310): the realm assumes no Proxies and no reflected mutation — the model cannot observe the indirection.`
 }
 
 /** `TSL-E310` refusal for a user data type whose declared member is an

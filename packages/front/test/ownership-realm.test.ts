@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process"
 
 import { SCHEMA_VERSION } from "@ts-lean/tsir"
 import type { TsirProgram } from "@ts-lean/tsir"
+import { builtinRef, builtinRow } from "@ts-lean/tsir/builtins"
 import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node, SourceFile } from "../src/tsapi.ts"
 import { captureRefusal, scanCaptureMutations } from "../src/ownership/captures.ts"
@@ -159,12 +160,35 @@ describe("realm assumptions", () => {
     expect(program.modules[0]?.assumptions).toHaveLength(6)
   })
 
-  it("refuses reflected realm operations with TSL-E310, keyed by origin id (ADR-EL-005)", () => {
-    for (const id of ["es/Proxy#constructor", "es/Reflect#set", "es/ObjectConstructor#defineProperty", "es/ObjectConstructor#setPrototypeOf"]) {
-      expect(realmOperationRefusal(id)).toContain("TSL-E310")
-    }
-    expect(realmOperationRefusal("es/Math#floor")).toBeUndefined()
-    expect(realmOperationRefusal("console.log")).toBeUndefined()
+  // One case per `realm: "refused"` catalogue row (T-BLT-05); `builtins-lib.test.ts` pins that these twelve are exactly the rows.
+  const REFUSED: readonly (readonly [string, string])[] = [
+    ["lib:es/ProxyConstructor#constructor", "new Proxy"],
+    ["lib:es/ProxyConstructor#revocable", "Proxy.revocable"],
+    ["lib:es/Reflect#get", "Reflect.get"],
+    ["lib:es/Reflect#set", "Reflect.set"],
+    ["lib:es/Reflect#has", "Reflect.has"],
+    ["lib:es/Reflect#ownKeys", "Reflect.ownKeys"],
+    ["lib:es/Reflect#defineProperty", "Reflect.defineProperty"],
+    ["lib:es/Reflect#setPrototypeOf", "Reflect.setPrototypeOf"],
+    ["lib:es/Reflect#deleteProperty", "Reflect.deleteProperty"],
+    ["lib:es/ObjectConstructor#defineProperty", "Object.defineProperty"],
+    ["lib:es/ObjectConstructor#defineProperties", "Object.defineProperties"],
+    ["lib:es/ObjectConstructor#setPrototypeOf", "Object.setPrototypeOf"],
+  ]
+  for (const [id, spelled] of REFUSED) {
+    it(`realmOperationRefusal spells ${spelled} from the ref, TSL-E310 (ADR-EL-005)`, () => {
+      const ref = builtinRef(id)
+      expect(ref).toBeDefined()
+      expect(builtinRow(ref!).facts.realm).toBe("refused")
+      const message = realmOperationRefusal(ref!)
+      expect(message).toContain("TSL-E310")
+      expect(message).toContain(`\`${spelled}\``)
+    })
+  }
+
+  it("a row that is not realm-refused carries no realm fact", () => {
+    expect(builtinRow(builtinRef("lib:es/Math#floor")!).facts.realm).toBeNull()
+    expect(builtinRow(builtinRef("lib:es/ObjectConstructor#keys")!).facts.realm).toBeNull()
   })
 
   it("refuses accessor and valueOf members on user data types", () => {

@@ -278,7 +278,7 @@ export const CODES = {
   // Spec 007 §10, realm assumption enforcement (T-BUG-05/T-P3-12, CCR-EL-182):
   // a reflected realm operation (Reflect.*, Object.defineProperty/
   // setPrototypeOf, Proxy), or a user data type with an accessor/valueOf
-  // member (ownership/realm.ts's REALM_REFUSED and accessorRefusal).
+  // member (the catalogue's `facts.realm` and ownership/realm.ts's accessorRefusal).
   "TSL-E310": {
     block: "ownership",
     title: "A data type requires an accessor or `valueOf` observable by the model",
