@@ -3,7 +3,7 @@ id: T-BLT-17
 title: "Fix the stale reflective-table comments in the catalogue and drive ownership-exact from the real extCall shape, deleting the arg0 receiver fallback"
 phase: BLT
 lane: front
-status: review
+status: done
 owner: impl-T-BLT-17
 claimed_at: 2026-10-05T09:58:50Z
 size: S
@@ -75,3 +75,12 @@ Comments in `packages/tsir/src/builtins/catalogue.ts` no longer cite the deleted
 - Deviations: (1) renamed the `REALM_REFUSED` const (not in the task text; required by the acceptance `rg`). (2) Census (`qadi.json` cmp) not run: the diff changes comments, a test, and a branch no real node reaches; nothing written under ../qadi.
 - Open: `spec/components/007-ownership-tier1.md` and `008-tsl-diagnostics.md` and `packages/front/test/builtins-lib.test.ts` still mention `REALM_REFUSED` (outside this task's touches); a filer should decide whether to reword them.
 - Next: none
+
+### 2026-10-05T12:25Z · reviewer-T-BLT-17 · review → done
+- Verdict: approved. Rebased onto main e265c240 (branch commit 5955ace8 before the tracker commit).
+- Census: the task text (Deliverables, last bullet) requires the `qadi.json` cmp, so the implementer's skip was a deviation; run by the reviewer. `node scripts/tsl-census.mjs` on the rebased branch and on a clean detached main worktree (e265c240): both exit 0, `cmp` of `.reports/tsl/census/qadi.json` exit 0 (byte-identical, and equal to the tracked file; `git status` clean). The census wrote under `../qadi/node_modules/.cache/tsl-census` only: it rewrote the same 42 per-file `*.json` tsconfigs (no file added or removed; 43 entries before and after), twice (branch run, main run). Nothing else in `../qadi`.
+- Acceptance (rebased tree, all re-run): `rg ... | rg -v test` exit 1 (no match); ownership-exact + ownership-realm + builtins-parity exit 0 (548 passed, pre-rebase); `pnpm vitest run packages/front packages/tsir` exit 0 (80 files, 5805 tests); `pnpm typecheck:packages` 0; `check-front-hygiene` 0; `gen-tsir-goldens --check` 0; `gen-corpus-lean --check` 0; `check-plan` 0. Cheap gate only (no gate-triggering paths); no regenerated artifacts.
+- Differential (old main vs branch, 192 functions: Object.keys/values/entries/getOwnPropertyNames/Descriptors/Symbols, hasOwn, assign (target and sources), Reflect.has/ownKeys/getOwnPropertyDescriptor, instance hasOwnProperty/propertyIsEnumerable incl. `?.`, `Object.prototype.hasOwnProperty.call`, JSON.stringify (plain/array/replacer), `Object["keys"]`, `(0,Object.keys)`, `.call(null,..)`, spread args, no args; operands param/literal/alias/subtype/call result/spread): outcomes, exactness findings (45 TSL-E305) and program JSON identical (only the embedded tsconfig path and thereby `contentHash` differ). Every REFLECTS row with `arg0` is a static (Object/Reflect), so no real node carries a receiver there: deleting the fallback is sound.
+- Mutations (ownership-exact/realm/integration files): arg0 reads receiver killed (79 failing); arg0 reads args[1] killed (79); fallback restored survived only the new receiver-only test, killed by it (1); receiverOrArg0 args-only survived those files, killed by lowering-catalogue-mutants (1); receiverOrArg0 receiver-only killed (4); Object#keys row to receiverOrArg0 killed (1); to restArgs killed (75); realm set disabled killed (13). No survivors.
+- Gaps to file: (1) `packages/front/test/fixtures/reflective-reads/input.ts:22` comment still cites `REFLECTIVE_READERS` (excluded by the acceptance rg's `-v test`). (2) `packages/front/test/builtins-lib.test.ts:314-324` local `REALM_REFUSED_IDS` name is cosmetic only. Specs 007 (1.11) and 008 (1.32) change-history lines name `REALM_REFUSED` as the deleted table: historical and accurate, no change needed.
+- Baseline-only: no. Flakes: none.
