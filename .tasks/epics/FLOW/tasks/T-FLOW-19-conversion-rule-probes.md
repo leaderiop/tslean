@@ -3,9 +3,9 @@ id: T-FLOW-19
 title: "Fix the stale timing comment in vitest.config.ts and add end-to-end probes for the result, thrown, slot and element conversion rules"
 phase: FLOW
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-FLOW-19
+claimed_at: 2026-10-05T09:58Z
 size: S
 priority: normal
 depends_on: [T-FLOW-07]
