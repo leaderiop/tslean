@@ -3,7 +3,7 @@ id: T-BLT-06
 title: "tsir/0.3: libCall.form records the selected call form, and 0.2 documents read losslessly"
 phase: BLT
 lane: front
-status: review
+status: done
 owner: impl-T-BLT-06
 claimed_at: 2026-10-05T08:58Z
 size: M
@@ -225,3 +225,14 @@ Error modes:
   8. No golden module builds a `pkg:` libCall, so form-migration (b) asserts `form: null` for any such call but cannot exercise one over the corpus; `pkg:` null is covered by `schema.test.ts`, `version.test.ts` and the front adapter tests (the 0.3 validator runs on every adapter-effect program, M10/M11).
 - Open: none to file from this task. Gaps worth the reviewer's eye: (a) `corpus.report.digest.json` is coupled to `fixtures/README.md` line numbers (the fixture-deviation row's line); any later task that inserts above that row has to regenerate the digest; T-TRK may want the report to cite the row by id. (b) T-BLT-07 owns making `form` required and deleting the derivation branch of `libCallForm`; `deriveLibCallForm`/`declResolver` are exported and the migration still needs them after that.
 - Next: reviewer rebases on `main`, re-runs TSIR goldens, Lean corpus, then the digest generator in that order, compares the claims part, runs `pnpm check`. Spec 005 is rev 1.15 (CCR-EL-203); CCR 203 was reserved at claim.
+
+### 2026-10-05T11:55Z · rev-T-BLT-06 · review → done
+- Did: independent review of c6e804b3, rebased onto main 74b7a71c (plan-only commits; code unchanged), merged ff.
+- Acceptance (all re-run by the reviewer):
+  - tsir version/schema/form-migration vitest exit 0, 126 passed; strip-and-compare loop prints nothing, manifest numstat `1 1`; `gen-tsir-goldens --check` and `gen-corpus-lean --check` exit 0; `pnpm vitest run packages/translate packages/drt packages/smt packages/cli` exit 0, 96 files / 1367 tests; `rg '"tsir/0\.[3-9]"' packages/*/src` only version.ts; spec gates exit 0; `import('./packages/tsir/src/index.ts')` loads (no runtime cycle).
+  - R4 after rebase: TSIR goldens regenerate, Lean corpus regenerate and `ts-lean verify --gate` digest regenerate: all exit 0, no file changed; digest claims part (`verdict, steps, summary, register, theorems`) identical to main, only `report.sha256` differs.
+  - cheap gate: `typecheck:packages`, `check-front-hygiene`, `check-plan` exit 0; full `pnpm check` on the rebased tree exit 0 with exactly the 3 KNOWN-FAILURE evaluate-decision lines.
+- Probes: throwaway decode probe (0.2 pkg with/without form key, 0.3 pkg null/str/missing, nested libCall, 0 args, 0/0.1 versions, `form: undefined`, all 47 goldens as 0.3, 0.2 sample re-encode): all behaved per spec. 10 independent mutations: killed max-bound, version branch off, span in message, constants skipped, `specs.ensures` skipped, `libCallForm` ignoring recorded form. SURVIVORS: min-bound (`< min - 1`: no test of too few arguments), `...extraTypes` dropped (`decodeTsirModule` `{types}` not exercised by any case that needs it), `libCallThrows` returning null instead of "unknown" for a form-less call, `declResolver.resolve` not following aliases (no test or corpus call needs alias resolution; survives tsir, translate, smt, drt and front lower tests).
+- Deviations judged: 1 (translate load/guard test edits) accepted, unavoidable (version literals); 2 (flows.ts one token) accepted; 3 (0.2 not byte re-encodable, hash of a migrated doc is of its 0.2 content) accepted, follows from "decoder sets form"; 4 (`decodeTsirModule` third arg) accepted, additive; 5 (0.2 doc with a `form` key refused) accepted, probed; 6 (fixtures/README.md, no revision bump) accepted.
+- Open (to file): (a) tests for: too few arguments, `{types}` context, alias-following `declResolver`, `libCallThrows` null-form; (b) spec 005 §8.2 last sentence still says "The next additive change takes `tsir/0.3`" and spec 013 example shows `tsir/0.2`; (c) digest/fixtures README line-number coupling (cite the deviation row by id); (d) decoded 0.2 document's `contentHash` no longer matches its tree (nothing verifies it today).
+- Next: T-BLT-07 makes `form` required and removes the derivation branch of `libCallForm`.
