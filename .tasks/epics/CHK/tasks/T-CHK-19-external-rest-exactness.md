@@ -3,7 +3,7 @@ id: T-CHK-19
 title: "Record external rest parameters exactly or refuse by kind: tuple-intersection, readonly and branded rests; a discriminating union-of-tuples case; one answer for an id listed with different params"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: impl-T-CHK-19
 claimed_at: 2026-10-05T12:17Z
 size: M
@@ -113,3 +113,9 @@ relates: [T-CHK-18, T-CHK-17, T-CHK-08, T-CHK-13]
 - Deviations: widening restructured from pairwise to group-wide (above); `touches` unchanged.
 - Open: unchanged from the previous entry (E214 spec row needs a CCR; `variadic` branch untestable).
 - Next: reviewer re-check.
+
+### 2026-10-05T15:30Z · reviewer-2 · review → done (approved)
+- Re-ran at adc25957 (rebased onto main 4264978d; main's new commits are plan-only), all unpiped: `externals-params.test.ts` exit 0 (14); `pnpm typecheck:packages` 0; `check-front-hygiene` 0; `check-plan` 0; five `gen-*.mjs --check` 0 (before and after rebase); `pnpm vitest run packages/front packages/translate tests/vitest-projects.test.ts tests/test-tree-purity.test.ts` 0 (120 files, 4794; includes lower-panic and opaque-call-guard); `pnpm ts-lean verify --gate` 0 and its digest byte-equal to the committed one; claims-part jq diff vs main empty (only `report.sha256` differs, justified by the removed duplicate entry). Census on this tree and on a clean main worktree (4264978d): exit 0 both, `cmp qadi.json` 0 and `cmp qadi-e2e.json` 0. Census wrote only 42 files under `../qadi/node_modules/.cache/tsl-census/` (known T-TRK-16). Full `pnpm check` not run (diff touches none of the §7 triggers).
+- Independent probes: same id several times in one function, across functions, across modules, in branches/loops, in an arrow-only module (both widen to opaque); exhaustive permutations of 8 call sets (ident x3 types, genArr arity 0/1/2, overload void/num/str result mixes with repeats, all-equal sets stay exact) are order-independent in one function and across functions; single call stays exact; a refusing call first, second, in a branch, in another function of the same module (only the refusing declaration is refused; others keep their entries); spread/ternary/lambda-in-function are refused earlier (E214/E103, pre-existing). Earlier-round shapes intact (tests).
+- Mutations (module.ts, run against externals-params): restore `seen` skip KILLED(3), keep first entry KILLED(3), `every`->`some` on arity KILLED(3), result not widened KILLED(3), per-position widen compares only ends KILLED(2), group>2 not widened KILLED(2), drop `seen.add` (loud check fires) KILLED(11). Survivors: the unreachable `throw` itself replaced by a no-op (no test reaches it; pre-existing since T-BUG-06; justified: unreachable by construction).
+- Gaps to file (not filed): (1) test for the unreachable internal-error throw of collectExternals; (2) spec 008 row naming E214 for an external rest intersecting tuples (CCR); (3) `variadic` branch still untestable (T-CHK-18 gap 4).
