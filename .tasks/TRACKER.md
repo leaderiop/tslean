@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 22 | 54 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 21 | 66 % |
+| [FLOW](epics/FLOW/README.md) | 7 | 1 | 0 | 0 | 0 | 0 | 13 | 0 | 21 | 66 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 21 | 65 % |
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 8 | 82 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 9 | 2 | 0 | 0 | 0 | 0 | 12 | 0 | 23 | 60 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 62 | 3 | 0 | 0 | 0 | 0 | 82 | 0 | 147 | 62 % |
+| **all** | 61 | 4 | 0 | 0 | 0 | 0 | 82 | 0 | 147 | 62 % |
 
 Sizes: S = 76, M = 50, L = 21 · remaining effort ≈ 75 agent-days (S = ½, M = 1½, L = 4).
 
@@ -29,7 +29,6 @@ Sizes: S = 76, M = 50, L = 21 · remaining effort ≈ 75 agent-days (S = ½, M =
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-FLOW-11](epics/FLOW/tasks/T-FLOW-11-total-opaque-relation.md) | The opaque-site relation is total: every residual parameter is related, refused, or a located ASSUMED reliance | soundness | M | front | — |
 | [T-CHK-20](epics/CHK/tasks/T-CHK-20-empty-tuple-literal-never-loses-the-program.md) | An empty tuple type `[]` or literal never loses the program: contain the trust scan's type query and refuse the one declaration by kind | soundness | S | front | — |
 | [T-CHK-21](epics/CHK/tasks/T-CHK-21-array-rest-parameters-consistent-with-call-sites.md) | Array-typed rest parameters (`...xs: number[]`): the extracted function, its call sites and the DRT call agree, or the declaration is refused | soundness | S | front | — |
 | [T-FLOW-06](epics/FLOW/tasks/T-FLOW-06-library-flow-facts.md) | Library flow facts from the built-in catalogue: library callbacks are converted and checked on both sides |  | M | front | T-P2-57 |
@@ -96,7 +95,7 @@ Sizes: S = 76, M = 50, L = 21 · remaining effort ≈ 75 agent-days (S = ½, M =
 | C01.4 | Argument-to-parameter flows are checked in two places depending on the callee: same-progr… | T-FLOW-04 (`done`), T-FLOW-06 (`todo`) | open |
 | C01.5 | The lists are tied together only by `translate/test/widening-flows.test.ts`. It is a cros… | T-FLOW-07 (`done`), T-FLOW-19 (`done`), T-FLOW-20 (`todo`) | open |
 | C01.6 | Record flows the translator neither converts nor refuses emit ill-typed Lean: callback ty… | T-FLOW-05 (`done`), T-FLOW-06 (`todo`) | open |
-| C01.7 | `call-flows.ts` rebuilds TS assignability one type constructor at a time (`flowInto`, `si… | T-FLOW-11 (`todo`) | open |
+| C01.7 | `call-flows.ts` rebuilds TS assignability one type constructor at a time (`flowInto`, `si… | T-FLOW-11 (`claimed`) | open |
 | C01.8 | `libraryCallFlowRefusal` is wired into `lowerCall` by hand at two sites, so a new library… | T-FLOW-08 (`done`) | closed |
 | C01.9 | Suspected, not yet reproduced: `structuralFlows` checks assignment only to a whole local,… | T-FLOW-04 (`done`) | closed |
 | C01.10 | **Miscompile (non-elaboration).** The non-null assertion `x!` lowers to `assumeCast` whos… | T-FLOW-05 (`done`) | closed |
@@ -109,7 +108,7 @@ Sizes: S = 76, M = 50, L = 21 · remaining effort ≈ 75 agent-days (S = ½, M =
 | C02.3 | Throwers and TSL-E507 refusal reach are closed per module, so a call to another module's … | T-REF-01 (`done`) | closed |
 | C02.4 | `externalReach` misses functions passed as values. | T-REF-01 (`done`) | closed |
 | C02.5 | Each declaration is emitted up to three times (module emission, `oracle.ts#translatorRefu… | T-REF-01 (`done`), T-OUT-01 (`done`) | closed |
-| C03.1 | Facts about built-ins sit in about 19 tables across front-end lowering, four ownership pa… | T-FLOW-11 (`todo`), T-BLT-01 (`done`), T-BLT-02 (`done`), T-BLT-03 (`done`), T-BLT-04 (`done`), T-BLT-07 (`todo`), T-BLT-11 (`todo`) | open |
+| C03.1 | Facts about built-ins sit in about 19 tables across front-end lowering, four ownership pa… | T-FLOW-11 (`claimed`), T-BLT-01 (`done`), T-BLT-02 (`done`), T-BLT-03 (`done`), T-BLT-04 (`done`), T-BLT-07 (`todo`), T-BLT-11 (`todo`) | open |
 | C03.2 | At least six places parse model id strings by hand: regexes such as `(?:Readonly)?Array#p… | T-BLT-01 (`done`), T-BLT-05 (`done`), T-BLT-07 (`todo`), T-BLT-09 (`todo`), T-BLT-17 (`done`) | open |
 | C03.3 | Owner aliases (Array/ReadonlyArray, Set/ReadonlySet, Map/ReadonlyMap, Object/ObjectConstr… | T-BLT-01 (`done`) | closed |
 | C03.4 | `ELEMENT_CALLBACKS` and `FOLD_CALLBACKS` match on the member name only and ignore the own… | T-BLT-02 (`done`) | closed |
@@ -306,7 +305,7 @@ T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T
 | [T-FLOW-08](epics/FLOW/tasks/T-FLOW-08-lower-opaque-call.md) | lowerOpaqueCall: the one constructor of opaque call nodes always runs the resolved-signature relation | `done` | claude-impl-FLOW08 | S |  | W8 | T-CHK-05 | D-02, D-10 | C01.8 | — |
 | [T-FLOW-09](epics/FLOW/tasks/T-FLOW-09-smt-reads-flow-sites.md) | The SMT encoder checks sort agreement at every flow site | `done` | claude-impl-flow09 | M | soundness | W6 | T-FLOW-03, T-VAL-04, T-PS-17 | D-02, D-10 | C01.1 | — |
 | [T-FLOW-10](epics/FLOW/tasks/T-FLOW-10-flow-exact-identity-sources.md) | flowExact follows identity sources; the as-cast stop is a named rule | `done` | claude-impl-flow10 | S |  | W7 | T-FLOW-04, T-SRC-03 | D-09, D-02, D-10 | C11.1 | — |
-| [T-FLOW-11](epics/FLOW/tasks/T-FLOW-11-total-opaque-relation.md) | The opaque-site relation is total: every residual parameter is related, refused, or a located ASSUMED reliance | `todo` | — | M | soundness | W14 | T-FLOW-08, T-CHK-06, T-BLT-05, T-BLT-01 | D-02, D-09, D-10, D-11 | C01.7, C03.1 | — |
+| [T-FLOW-11](epics/FLOW/tasks/T-FLOW-11-total-opaque-relation.md) | The opaque-site relation is total: every residual parameter is related, refused, or a located ASSUMED reliance | `claimed` | impl-T-FLOW-11 | M | soundness | W14 | T-FLOW-08, T-CHK-06, T-BLT-05, T-BLT-01 | D-02, D-09, D-10, D-11 | C01.7, C03.1 | — |
 | [T-FLOW-12](epics/FLOW/tasks/T-FLOW-12-one-container-shape-table.md) | One container-shape table, read by both the walker and the flow enumeration | `done` | claude-impl-flow12 | S |  | W5 | T-FLOW-03 | D-02 | C01.1 | — |
 | [T-FLOW-13](epics/FLOW/tasks/T-FLOW-13-stale-flow-list-pointer.md) | call-flows.ts stops pointing at the deleted exact.ts#structuralFlows | `todo` | — | S |  | W15 | T-FLOW-04, T-FLOW-08, T-FLOW-11, T-CHK-04 | D-02 | C01.1 | — |
 | [T-FLOW-14](epics/FLOW/tasks/T-FLOW-14-one-program-flow-context.md) | One ProgramFlowContext builder, exported from tsir and read by the SMT encoder | `done` | claude-impl-flow14 | S |  | W7 | T-FLOW-09, T-FLOW-12 | D-02 | C01.1 | — |

@@ -3,9 +3,9 @@ id: T-FLOW-11
 title: "The opaque-site relation is total: every residual parameter is related, refused, or a located ASSUMED reliance"
 phase: FLOW
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-FLOW-11
+claimed_at: 2026-10-05T12:17Z
 size: M
 priority: critical-path
 depends_on: [T-FLOW-08, T-CHK-06, T-BLT-05, T-BLT-01]
@@ -21,7 +21,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-208
 decision: [D-02, D-09, D-10, D-11]
 findings: [C01.7, C03.1]
 fulfils: []
