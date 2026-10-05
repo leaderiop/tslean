@@ -3,7 +3,7 @@ id: T-TRK-07
 title: "BDD steps mutate a COPY of a repo fixture under a temp dir, never the fixture in place; extend the test-tree purity pin to features/** and fixtures/"
 phase: TRK
 lane: process
-status: review
+status: done
 owner: claude-impl7
 claimed_at: 2026-10-04T23:10Z
 size: S
@@ -157,3 +157,8 @@ No step definition (or anything a `features/**` test spawns) writes, even transi
 - Probes (each reverted; `vitest run tests/test-tree-purity.test.ts`, exit 1 = killed): F1 mutant (local in-place `withMutatedFixture`, seam import dropped, `PAYMENT_FIXTURE` import kept) KILLED, 3 failures (cross-file static tripwire, "imports ... defines none of its own", "no write-class call of its own"). Local `PAYMENT_FIXTURE` const + in-place write KILLED (2). `withMutatedFixture` without `rmSync` KILLED (2 dynamic). M2 `writeFileSync("fixtures/...")` in TransferSteps.ts KILLED (1). M3a drop `features` from roots KILLED (1). M3b drop `fixtures` from BDD_TREES KILLED (3). M3c drop `features` from BDD_TREES KILLED (2). Symlink dropped: killed under `env -u TMPDIR vitest run features/idempotent_payment.steps.test.ts` (`Cannot find package 'effect'`, 1 failed); survives with TMPDIR inside the worktree (documented). Survivors: none beyond that documented one.
 - Tree: see HEAD of branch. Flakes: none.
 - Next: reviewer: rerun the targeted set, rebase, one full `pnpm check`, then merge (`node .tasks/tracker.mjs --write` on main).
+
+### 2026-10-05T02:10Z · claude-reviewer · review → done (APPROVED, round 2)
+- F1 closed: cross-file constant resolver + 3 static PaymentSteps.ts tests. Base: main e09260f7 is an ancestor of the branch (no rebase needed).
+- Commands: targeted vitest set (purity, idempotent_payment, ts_lean_extract, vitest-projects) -> exit 0, 4 files, 32 passed; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan` -> exit 0; full `pnpm check` -> exit 0, "all steps passed", 3 failed = the 3 KNOWN-FAILURE evaluate-decision lines, 6998 passed; load average 61 at end (1-min), 124/113 over 5/15 min. baseline-only: yes. `git status --short fixtures features` empty.
+- Mutations (round 2): F1 mutant (local in-place withMutatedFixture, seam import dropped) KILLED (3 tests); no-rmSync KILLED (2); M2 write in TransferSteps KILLED; M3a (features root) KILLED; M3b/M3c (BDD_TREES) KILLED (3/2); symlink dropped KILLED under `env -u TMPDIR`; resolver probes: template literal with imported const KILLED, barrel re-export KILLED (name-based), renamed re-export (`FIX_ALIAS = PAYMENT_FIXTURE`) SURVIVES, `path.join(PAYMENT_FIXTURE)` into a derived const SURVIVES, `path.join("fixtures", ...)` of a bare directory const SURVIVES (all in a non-PaymentSteps file; accepted documented "non-literal parts" gap; PaymentSteps.ts itself is closed by the no-write-call test). Legit temp writes (mkdtemp + join(tmpdir()), template on a temp dir) not flagged. Minor: constants are matched by name across features/, so a temp variable named like a repo constant would be over-flagged (fails safe).
