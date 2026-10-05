@@ -3,7 +3,7 @@ id: T-PIPE-10
 title: "One golden reader: an fs-free TSIR golden decoder in @ts-lean/tsir replaces the translate tests' private copy and the duplicated goldenFileName"
 phase: PIPE
 lane: evidence
-status: review
+status: in-progress
 owner: impl-T-PIPE-10
 claimed_at: 2026-10-05T00:52Z
 size: S
@@ -117,3 +117,14 @@ export function decodeGoldens(source: GoldenSource): { readonly manifest: Golden
 - Deviations: (1) `touches` gained `packages/translate/test/support/golden-source.ts` (the shared helper the task allowed, named differently from the deleted file); accepted. (2) `GOLDEN_VERSION`, `PROGRAM_INDEX` moved to tsir too (the decoder needs them); `corpus.ts` re-exports. (3) Refusal text is unchanged because the adapter prefixes `${dir}/` for all three kinds; the old module-document error used `join(dir, file)`, which differs only for an un-normalised `dir` (no caller passes one).
 - Open: none
 - Next: translate tests now fail with `manifest.json: …` / `<file>: …` messages (no directory prefix) if a golden is malformed.
+
+### 2026-10-05T03:40Z · rev-T-PIPE-10 · review → in-progress (changes requested)
+- Reviewed against 11b355d0 (base 0619aac2; main has not moved). Diff vs Deliverables / Out of scope / Pitfalls: matches. New `decodeGoldens` vs old `readTsirGoldens`, line by line: same checks, same order, same messages (manifest, version, orphan, module rewrap incl. ENOENT/JSON errors); `goldens.ts` has no `node:` import (the `node:` hits in tsir are the pre-existing `canonical.ts` / `node-crypto.d.ts`); `gen-tsir-goldens.mjs` untouched; one `goldenFileName` definition.
+- Old-vs-new probe (old reader from main, new reader, 16 broken copies of fixtures/golden/tsir: no manifest, bad JSON, version, missing/extra manifest key, extra row key, orphan, program index, missing/bad/unparsable module, wrong path, swapped docs, bad schema version, stray non-tsir file): 0 differences in accept/reject decision and in message text.
+- Acceptance re-run, real exit codes: vitest tsir+cli+3 translate tests 0 (39 files, 2113 tests); typecheck:packages 0; check-front-hygiene 0; check-plan 0; check-lean-seam 0; gen-tsir-goldens --check 0; gen-corpus-lean --check 0; tracker 1 (expected on the branch: TRACKER.md is main-only).
+- Mutations (13): M1-M9, M11, M12 KILLED (M6 manifest missing key, M7 extra key, M8 module order, M9 nested path first `/` only, M11 non-strict module decode, M12 `GoldenError` message loses the file). **M10 (adapter drops the `${dir}/` prefix) SURVIVED (548 pass). M13 (manifest span `Number.isInteger` check removed) SURVIVED (548 pass).**
+- Findings (both are behaviours the task names or moves and no test pins):
+  1. [ ] The `${dir}/` prefix is the Pitfall ("directory prefix added by the cli adapter") yet nothing checks it. Add a cli test of `readTsirGoldens(dir)` over a temp directory: one refusal of each kind (manifest, orphan, module document) whose message starts with `${dir}/`. Add that test file to `touches`.
+  2. [ ] The strict manifest decoder's span check (`start/end/line/column` integer, `file` string) and nested rows (a mistyped or missing key in `typeSpans`, `errorDiagnostics`, `realmReliances` rows) have no test; the existing strict test covers only a top-level key, a scalar type and one `refused` row key. Add cases to `packages/tsir/test/goldens.test.ts` so M13 and its siblings die.
+- Re-run after the fix: M10 and M13 must be KILLED; acceptance commands unchanged.
+- Next: implementer fixes the two findings; reviewer repeats steps 1 to 4 for the delta, then the full gate once.
