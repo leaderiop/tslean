@@ -2,6 +2,7 @@ import type { LeanDoc } from "./leandoc.ts"
 import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.ts"
 import { jsStringTerm, leanNumLiteral, leanStringLiteral, print } from "./print.ts"
 import { externalSignature } from "./externals.ts"
+import { libraryArgTypes } from "./library-args.ts"
 import { emitStmts, unreachableEnd } from "./stmt.ts"
 import { isNilType, isOptionType, leanType, tupleOfType, tupleReadNarrows } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
@@ -731,7 +732,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         return refuse("TSL-E500", `the external call \`${expr.ext}\` on a tuple receiver has no emission (a tuple is a product, not a list)`)
       }
       const receiver = expr.receiver === undefined ? null : emitExpr(expr.receiver, ctx)
-      const sig = externalSignature(expr.ext, expr.args.map((a) => a.type), expr.type, expr.receiver?.type)
+      const sig = externalSignature(expr.ext, libraryArgTypes(expr), expr.type, expr.receiver?.type)
       const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
       const applied = [`${ctx.lean.external}.${sig.name}`, ...(receiver === null ? [] : [arg(receiver.doc)]), ...argDocs.map(arg)].join(" ")
       const bound = bindMonadic(sig.name.replace(/_[0-9a-f]{8}$/, "").replace(/^ext_/, ""), applied, ctx)

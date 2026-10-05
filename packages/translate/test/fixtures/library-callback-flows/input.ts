@@ -65,3 +65,6 @@ export const arityMoreSome = (xs: readonly number[]): boolean =>
 export const idxMap = (ns: readonly NotedRule[]): readonly string[] => ns.map((r: Rule, i: number) => (i > 0 ? r.condition : r.effect))
 /** `filterIdxM`. */
 export const idxFilter = (ns: readonly NotedRule[]): readonly NotedRule[] => ns.filter((r: Rule, i: number) => i > 0 && r.effect !== "")
+
+/** Equal arity (2 of 2) with a converted parameter type: the comparator is declared at `Rule`, the elements are `NotedRule`. */
+export const sortRules = (ns: readonly NotedRule[]): readonly NotedRule[] => ns.slice().sort((a: Rule, b: Rule) => a.condition.length - b.condition.length)

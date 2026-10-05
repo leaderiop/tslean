@@ -10,6 +10,7 @@ import { indexProgram } from "../src/program.ts"
 import { TranslatorRefusal } from "../src/refusal.ts"
 import type { DeclarationScope } from "../src/scope.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
+import type { TsirConst } from "@ts-lean/tsir"
 
 /** T-FLOW-05 (D-02 Decision 6): the conversion catalogue of `convert.ts`, one row per (rule, from, to), with the Lean
  * term the conversion applies to a value `v` (or the refusal), and, for every row that fills a field with `none`, the
@@ -323,5 +324,15 @@ describe("a library callback argument keeps its arity (libCall / extCall `parame
     const { outcome, declarationText } = translateOne({ expr: sameProgram }, { types: TYPES, params: { f: callback }, functions: [g] })
     expect(outcome.status, declarationText).toBe("emitted")
     expect(declarationText).toMatch(/g \(fun p_\d+ p_\d+ p_\d+ => f p_\d+\)/)
+  })
+
+  it("a module constant's library argument is a flow site of the constant's flows too (constantFlows reads the same facts)", () => {
+    const items = (type: TsirType): TsirExpr => ({ k: "array", items: [], type, span: SPAN }) as unknown as TsirExpr
+    // `[].concat([])`: a pure row; the argument (`Dst[]`) lands in the result (`Src[]`) element-wise.
+    const value = call("lib:es/Array#prototype.concat", [items(array(R("Dst")))], array(R("Src")), items(array(R("Src"))))
+    const constant = { id: "v:input.ts#K", name: "K", exported: true, type: array(R("Src")), value, span: SPAN } as unknown as TsirConst
+    const { outcome, text } = translateOne({ module: moduleOf("input.ts", { types: TYPES, constants: [constant] }) })
+    expect(outcome.status, text).toBe("emitted")
+    expect(text).toMatch(/def K : [^\n]*:= \(TsLean\.Array\.concat [^\n]*\(_root_\.List\.map \(fun x => \(let x := x; /)
   })
 })

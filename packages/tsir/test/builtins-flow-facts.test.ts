@@ -51,8 +51,8 @@ describe("callback calling types, one row per FlowSource", () => {
   })
 
   it("accumulator: a fold's callback takes the call's type, and returns it (even when the callback declares another result)", () => {
-    const callback = v("cb", fnT([REC, REC], arr(NUM)))
-    expect(typesOf(libCall("Array", "reduce", v("xs", SELF), [callback], REC))).toEqual([fnT([REC, REC, NUM, SELF], REC)])
+    const callback = v("cb", fnT([OTHER, REC], arr(NUM)))
+    expect(typesOf(libCall("Array", "reduce", v("xs", SELF), [callback], OTHER))).toEqual([fnT([OTHER, REC, NUM, SELF], OTHER)])
   })
 
   it("result: Map#getOrInsertComputed's callback takes the key and returns the call's type", () => {
@@ -62,7 +62,7 @@ describe("callback calling types, one row per FlowSource", () => {
   it("resultElement: map's callback result is the call's element; a call that is no array keeps the callback's own result", () => {
     const callback = v("cb", fnT([REC], NUM))
     expect(typesOf(libCall("Array", "map", v("xs", SELF), [callback], arr(REC)))?.[0]).toEqual(fnT([REC, NUM, SELF], REC))
-    expect(typesOf(libCall("Array", "map", v("xs", SELF), [callback], NUM))?.[0]).toEqual(fnT([REC, NUM, SELF], NUM))
+    expect(typesOf(libCall("Array", "map", v("xs", SELF), [callback], OTHER))?.[0]).toEqual(fnT([REC, NUM, SELF], NUM))
   })
 
   it("result null: the callback's own declared result stays (no result site)", () => {
@@ -88,9 +88,9 @@ describe("callback calling types, one row per FlowSource", () => {
 
 describe("value arguments, one row per target", () => {
   it("accumulator: a fold's seed is the call's type; no seed, no site", () => {
-    const callback = v("cb", fnT([REC, REC], REC))
-    expect(typesOf(libCall("Array", "reduceRight", v("xs", SELF), [callback, v("seed", REC)], REC))).toEqual([fnT([REC, REC, NUM, SELF], REC), REC])
-    expect(typesOf(libCall("Array", "reduceRight", v("xs", SELF), [callback], REC))).toEqual([fnT([REC, REC, NUM, SELF], REC)])
+    const callback = v("cb", fnT([OTHER, REC], OTHER))
+    expect(typesOf(libCall("Array", "reduceRight", v("xs", SELF), [callback, v("seed", REC)], OTHER))).toEqual([fnT([OTHER, REC, NUM, SELF], OTHER), OTHER])
+    expect(typesOf(libCall("Array", "reduceRight", v("xs", SELF), [callback], OTHER))).toEqual([fnT([OTHER, REC, NUM, SELF], OTHER)])
   })
 
   it("resultElement with a spread: concat's array and tuple arguments are the result, any other the result's element", () => {

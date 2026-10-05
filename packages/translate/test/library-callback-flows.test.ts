@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
+import { collectExternalSignatures } from "../src/externals.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
@@ -59,7 +60,7 @@ function expectation(fn: string, value: unknown): string {
   if (fn === "qReduceControl") return `decide (v = ${str(value as string)})`
   if (fn === "arityEvery") return `decide (v = ${value})`
   if (fn === "arityFold" || fn === "arityFoldIdx") return `decide (v = ${num(value as number)})`
-  if (fn === "idxFilter") return `decide (v.map (fun r => (r.condition, r.effect, r.note)) = ([${(value as { condition: string; effect: string; note?: string }[]).map((r) => `(${str(r.condition)}, ${str(r.effect)}, ${optStr(r.note)})`).join(", ")}] : List (TsLean.JsString × TsLean.JsString × Option TsLean.JsString)))`
+  if (fn === "idxFilter" || fn === "sortRules") return `decide (v.map (fun r => (r.condition, r.effect, r.note)) = ([${(value as { condition: string; effect: string; note?: string }[]).map((r) => `(${str(r.condition)}, ${str(r.effect)}, ${optStr(r.note)})`).join(", ")}] : List (TsLean.JsString × TsLean.JsString × Option TsLean.JsString)))`
   return `v == ${nums(value as number[])}`
 }
 
@@ -97,6 +98,9 @@ const ROWS: readonly Row[] = [
   { fn: "aritySort", args: [[3, 1, 2]] },
   { fn: "aritySort", args: [[2, 2, -1, 0]] },
   { fn: "aritySort", args: [[]] },
+  // equal arity with a converted parameter type (the comparator slot has 2 parameters, the comparator declares 2)
+  { fn: "sortRules", args: [[{ condition: "bbb", effect: "1", note: "x" }, { condition: "a", effect: "2" }, { condition: "cc", effect: "3" }, { condition: "", effect: "4", note: "n" }]] },
+  { fn: "sortRules", args: [[]] },
   // index callbacks whose parameter types differ by declaration (NotedRule element, Rule parameter)
   { fn: "idxMap", args: [[NOTED, PLAIN, { condition: "x", effect: "y", note: "z" }]] },
   { fn: "idxMap", args: [[]] },
@@ -169,6 +173,7 @@ describe("library callbacks are converted and checked on both sides (T-FLOW-06)"
     expect(decl("pFnValueControl")).not.toMatch(/fun p_\d+ p_\d+/)
     // A 2-parameter callback at the index form's 3-parameter calling type: two binders, the parameter converted.
     expect(decl("idxMap")).toMatch(/TsLean\.Array\.mapIdxM \(fun p_\d+ p_\d+ => \(fun \(r : \S+\.Record_Rule\) \(i : TsLean\.JsNum\) => do/)
+    expect(decl("sortRules")).toMatch(/TsLean\.Array\.sort \(fun p_\d+ p_\d+ => \(fun \(a : \S+\.Record_Rule\) \(b : \S+\.Record_Rule\) => do/)
     expect(decl("idxFilter")).toMatch(/TsLean\.Array\.filterIdxM \(fun p_\d+ p_\d+ => /)
   })
 
@@ -191,5 +196,30 @@ describe("library callbacks are converted and checked on both sides (T-FLOW-06)"
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
     expect((exports.arityMoreSort as Fn)([3, 1, 2])).toEqual([1, 2, 3])
     expect((exports.arityMoreSome as Fn)([-1, 2])).toBe(true)
+  })
+
+  it("a value argument through the opaque external: the array argument is converted to the result's element, and a widening is refused", async () => {
+    const CONCAT = `${DIR}/concat.ts`
+    const { program, outcomes, exactnessFindings } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const mod = program.modules.find((m) => m.path === CONCAT) as TsirModule
+    const status = (name: string): string | undefined => outcomes.find((o) => o.decl === `v:${CONCAT}#${name}`)?.status
+    // `Rule[]` into the `NotedRule[]` result widens a non-exact value: refused by exactness, through the value-argument fact.
+    expect(status("concatWiden")).toBe("refused")
+    expect(exactnessFindings.filter((f) => f.decl === `v:${CONCAT}#concatWiden`).map((f) => f.message)).toEqual([
+      expect.stringContaining("widening of l:xs to NotedRule[] reads `[].note`"),
+    ])
+    // `NotedRule[]` into the `Rule[]` result narrows: the external is called with the element-wise rebuilt list.
+    expect(status("concatNarrow")).toBe("extracted")
+    const translation = translate([mod])
+    expect(translation.declarations.get(`v:${CONCAT}#concatNarrow`)?.status).toBe("emitted")
+    expect(moduleText(mod).join("\n")).toMatch(
+      /ext_es_ReadonlyArray_prototype_concat_[0-9a-f]{8} xs \(_root_\.List\.map \(fun x => \(let x := x; \(\{ condition := x\.condition, effect := x\.effect \} : \S+\.Record_Rule\)\)\) ns\)/,
+    )
+    // The external is declared from the call site as emitted: the converted argument is a `List Rule` like the receiver, so the
+    // signature names ONE record variable (the unconverted `NotedRule[]` would have declared a second one), and the name
+    // the module calls is the name `External.lean` declares.
+    const [signature] = collectExternalSignatures([mod])
+    expect(signature?.decl).toBe("opaque " + signature?.name + " {ε : Type} {α0 : Type} (p0 : (List α0)) (p1 : (List α0)) : TsLean.JsResult ε (List α0)")
+    expect(moduleText(mod).join("\n")).toContain(`TsLeanCorpus.External.${signature?.name} xs`)
   })
 })

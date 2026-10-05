@@ -1,6 +1,7 @@
-import type { TsirConst, TsirFunction, TsirModule, TsirType, TsirTypeDecl, ValueCodec } from "@ts-lean/tsir"
+import type { TsirConst, TsirExpr, TsirFunction, TsirModule, TsirType, TsirTypeDecl, ValueCodec } from "@ts-lean/tsir"
 import type { TypeDecls } from "./types.ts"
 import type { TranslatorCode } from "./refusal.ts"
+import { libraryArgTypes } from "./library-args.ts"
 import { idModule, idName, typeTable, valueCodec } from "@ts-lean/tsir"
 
 /** The program reference graph (T-REF-01, D-05 Decision 3).
@@ -364,7 +365,7 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
       // Functions first, then constants; the whole node (specs included), not only the emitted parts.
       walkIds([m.functions, m.constants], m.path, (_id, edge, node) => {
         if (edge !== "external") return
-        const args = (node.args as readonly { readonly type: TsirType }[]).map((a) => a.type)
+        const args = libraryArgTypes(node as unknown as Extract<TsirExpr, { readonly k: "extCall" }>)
         const receiver = node.receiver as { readonly type: TsirType } | undefined
         out.push({ ext: String(node.ext), args, type: node.type as TsirType, ...(receiver === undefined ? {} : { receiver: receiver.type }) })
       })
