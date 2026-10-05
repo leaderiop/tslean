@@ -100,7 +100,9 @@ export interface TsRunner {
    * A call's outcome NEVER depends on its settle (F6): the worker posts the finished reply first and the runner holds it
    * until the settle ends. If the module's own timer exits the worker or blocks it during the settle, the call still
    * resolves to the held outcome (what it returned or threw) and the death or block is a fault here, placed after the
-   * previous call like every fault raised while this call's worker settles. */
+   * previous call like every fault raised while this call's worker settles. A `per-module` worker's single final settle
+   * (`settle()`) is the runner's own call and has no outcome to keep: the same death or block there is the same fault
+   * (F9), so a module that exits or spins from a timer after its last case fails the DRT gate in both isolations. */
   faults(): readonly TsFault[]
   /** Resolves when the module holds no pending timer or request, or `settleMs` after it was called: the faults it raised
    * by then are in `faults()`. A no-op for `per-call` (every call settled before its reply) and after `close`. Never rejects. */
@@ -514,7 +516,8 @@ class Runner implements TsRunner {
     const head = this.queue.shift()
     // A death or a timeout while the head call's worker settles (its reply is held): the call keeps its outcome, the fault is recorded.
     const kept = this.held
-    if (kept !== null && this.faultLog.length < MAX_FAULT_LOG) {
+    // The same holds for a per-module worker's own settle call (id < 0): it is the runner's, it settles no call, and its death or block is the module's own timer.
+    if ((kept !== null || (head !== undefined && head.id < 0)) && this.faultLog.length < MAX_FAULT_LOG) {
       const what = outcome.k === "timeout" ? `blocked the worker for more than ${outcome.ms} ms` : outcome.k === "runner" ? `killed the worker (${outcome.message})` : "stopped the worker"
       this.faultLog.push({ message: `the module's own pending timer or request ${what} while the runner waited for it after a call returned`, afterCall: this.lastReplied })
     }

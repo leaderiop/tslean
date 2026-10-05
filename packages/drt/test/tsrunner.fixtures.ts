@@ -86,6 +86,7 @@ export function leakyChain(): number { setTimeout(() => { setTimeout(() => { thr
 export function leakyUnref(): number { const t = setTimeout(() => { throw new Error("unref") }, 5); t.unref(); return 9 }
 export function exitT(): number { setTimeout(() => process.exit(3), 10); return 7 }
 export function spinT(): number { setTimeout(() => { for (;;) { /* blocks the worker */ } }, 10); return 7 }
+export function lateUnclone(): unknown { setTimeout(() => { throw new Error("late-unclone") }, 10); return () => 1 }
 export function exitThenThrow(): number { setTimeout(() => process.exit(3), 10); throw new Error("boom") }
 export function exitNested(): number { setTimeout(() => { setTimeout(() => process.exit(3), 20) }, 20); return 7 }
 export async function exitAsync(): Promise<number> { setTimeout(() => process.exit(3), 10); await Promise.resolve(); return 7 }

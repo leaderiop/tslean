@@ -622,6 +622,54 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
           runner.close()
         }
       })
+      // T-RUN-03 review round 3, F8: the held outcome of a settle that ended in a death belongs to that call only.
+      it("F8: a call after a settle death is not affected by the dead call's held outcome: a slow call returns its own value, a never-returning call is a timeout", async () => {
+        const runner = fresh("per-call", 60)
+        const never: TsCall = { ...asyncCall("neverResolves"), timeoutMs: 400 }
+        const outs = await watched(runner.run([call("exitT"), asyncCall("slow", 1300), call("exitT"), never]), "F8 held", 30000)
+        // A stale held outcome would make the next call's deadline the settle bound (1060 ms), swallow its timeout and answer `returned 7`.
+        expect(outs[0]).toMatchObject({ k: "returned", value: 7 })
+        expect(outs[1]).toMatchObject({ k: "returned", value: 1300 })
+        expect(outs[2]).toMatchObject({ k: "returned", value: 7 })
+        expect(outs[3]).toEqual({ k: "timeout", ms: 400 })
+        expect(runner.faults()).toHaveLength(2)
+        runner.close()
+      }, 40000)
+      for (const isolation of ["per-call", "per-module"] as const) {
+        it(`F8: a call that returns an uncloneable value and arms a throwing timer is runner: uncloneable and the timer's fault is recorded (${isolation})`, async () => {
+          const runner = fresh(isolation, 100)
+          const outs = await watched(runner.run([call("lateUnclone"), call("countCall")]), `lateUnclone ${isolation}`)
+          await runner.settle()
+          expect(outs[0]).toMatchObject({ k: "runner", cause: "uncloneable" })
+          expect(outs[1]).toMatchObject({ k: "returned", value: 1 })
+          expect(runner.faults().map((f) => f.message)).toEqual(["late-unclone"])
+          runner.close()
+        })
+      }
+      // T-RUN-03 review round 3, F9: the settle of a per-module worker is the runner's own call; a death or a block in it is a fault like per-call.
+      it("F9: per-module, a timer that exits the worker during the final settle is a fault and changes no outcome", async () => {
+        const runner = fresh("per-module", 60)
+        const outs = await watched(runner.run([call("countCall"), call("exitT")]), "F9 exit")
+        await watched(runner.settle(), "F9 exit settle")
+        expect(values(outs)).toEqual([1, 7])
+        expect(runner.faults()).toHaveLength(1)
+        expect(runner.faults()[0]!.message).toMatch(/killed the worker .*exited with code 3.* after a call returned/)
+        expect(runner.faults()[0]).toMatchObject({ afterCall: 1 })
+        expect(runner.restarts).toBe(1)
+        runner.close()
+      })
+      it("F9: per-module, a timer that spins during the final settle is a fault (a block) and changes no outcome", async () => {
+        const runner = fresh("per-module", 50)
+        const outs = await watched(runner.run([call("spinT")]), "F9 spin", 30000)
+        const started = Date.now()
+        await watched(runner.settle(), "F9 spin settle", 30000)
+        expect(outs[0]).toEqual({ k: "returned", value: 7, argsAfter: [], erased: [] })
+        expect(runner.faults()).toHaveLength(1)
+        expect(runner.faults()[0]!.message).toMatch(/blocked the worker for more than \d+ ms/)
+        expect(runner.restarts).toBe(1)
+        expect(Date.now() - started).toBeLessThan(30000)
+        runner.close()
+      }, 40000)
       it("an exit at the very end of nothing: a module that does not exit has no fault and restarts 0 (the hold changes nothing for a clean call)", async () => {
         const runner = fresh("per-call")
         const outs = await runner.run([call("countCall"), call("countCall")])
