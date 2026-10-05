@@ -18,7 +18,7 @@ const objectOf = (...values: TsirExpr[]): TsirExpr => ({ k: "object", decl: "t:r
 const cond = (test: TsirExpr, then: TsirExpr, other: TsirExpr): TsirExpr => ({ k: "cond", test, then, else: other, ...ref })
 const cast = (arg: TsirExpr): TsirExpr => ({ k: "assumeCast", arg, to: ARR, assumption: "a:1" as never, ...ref })
 const ext = (id: string, receiver: TsirExpr | undefined, args: TsirExpr[] = []): TsirExpr => ({ k: "extCall", ext: id as never, ...(receiver === undefined ? {} : { receiver }), args, ...ref })
-const lib = (model: string, receiver: TsirExpr | null, args: TsirExpr[] = []): TsirExpr => ({ k: "libCall", model: model as never, receiver, args, ...ref })
+const lib = (model: string, receiver: TsirExpr | null, args: TsirExpr[] = []): TsirExpr => ({ k: "libCall", model: model as never, form: null, receiver, args, ...ref })
 
 const show = (expr: TsirExpr): string => (expr.k === "var" ? String(expr.ref) : expr.k)
 const showSource = (source: ValueSource): string => {

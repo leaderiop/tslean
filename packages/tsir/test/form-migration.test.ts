@@ -227,11 +227,11 @@ describe("(e) a tsir/0.3 pkg: libCall that breaks the form contract fails to dec
 })
 
 describe("(d) a tsir/0.2 libCall no form accepts fails to decode, naming the call", () => {
-  it("`new Map(m)` (a constructor copy, T-BLT-08) is refused with its span", () => {
+  it("`new Map(0)` (a number argument no constructor form accepts) is refused with its span", () => {
     const doc = structuredClone(goldens.get("apps__security-label.tsir.json")) as Json
     const call = libCalls(doc).find((c) => c["model"] === "lib:es/Set#constructor")!
     const mapType = { k: "map", key: { k: "str" }, value: { k: "num" } }
-    Object.assign(call, { model: "lib:es/Map#constructor", receiver: null, type: mapType, args: [{ k: "lit", value: 0, type: mapType, span: call["span"] }] })
+    Object.assign(call, { model: "lib:es/Map#constructor", receiver: null, type: mapType, args: [{ k: "lit", value: 0, type: { k: "num" }, span: call["span"] }] })
     const stripped = stripForms(doc)
     expect(() => decodeTsirModule(TSIR_0_2, stripped)).toThrow(/ts-lean\/tsir: libCall lib:es\/Map#constructor at apps\/security-label\.ts:\d+: no call form accepts this call/)
     // The same call, as a 0.3 document, is refused by the row's forms, not derived.
@@ -281,11 +281,18 @@ describe("(d') too few arguments, and the `{ types }` context of a module decode
   })
 })
 
-describe("libCallForm reads the recorded form and derives only when it is absent", () => {
-  const setHas = (): Extract<TsirExpr, { readonly k: "libCall" }> => {
+describe("libCallForm reads the recorded form and derives only for a hand-built node without one (the one smt caller)", () => {
+  type LibCall = Extract<TsirExpr, { readonly k: "libCall" }>
+  const setHas = (): LibCall => {
     const module = decodeTsirModule(SCHEMA_VERSION, goldens.get("apps__security-label.tsir.json"))
     const call = libCalls(module).find((c) => c["model"] === "lib:es/Set#prototype.has")!
-    return call as unknown as Extract<TsirExpr, { readonly k: "libCall" }>
+    return call as unknown as LibCall
+  }
+  /** A node as `smt/test/precision.test.ts` builds them: by hand, cast through `unknown`, with no `form` (the type requires
+   * it since T-BLT-08; T-RUN-05 gives those nodes theirs and deletes the derivation). */
+  const formless = (call: LibCall): LibCall => {
+    const { form: _recorded, ...bare } = call
+    return bare as unknown as LibCall
   }
   const types = declResolver(new Map(allTypes.map((decl: { readonly id: string }) => [decl.id, decl] as const)) as never)
 
@@ -295,18 +302,16 @@ describe("libCallForm reads the recorded form and derives only when it is absent
   })
 
   it("derives the form of a node without one, and null for a pkg: model", () => {
-    const { form: _recorded, ...bare } = setHas()
+    const bare = formless(setHas())
     expect(libCallForm(bare, types)).toBe("Set.has")
     expect(libCallForm({ ...bare, model: "pkg:effect/Effect#succeed" }, types)).toBeNull()
   })
 
-  it("libCallThrows is \"unknown\", not null, for an ES call that has no form and derives none (T-BLT-08 turns this into the type-level guarantee)", () => {
-    const { form: _recorded, ...bare } = setHas()
-    // A `Set.has` whose argument is not of the element kind: no form accepts it.
-    const refused = { ...bare, args: [{ ...bare.args[0]!, type: { k: "num" } }] } as Extract<TsirExpr, { readonly k: "libCall" }>
-    expect(libCallForm(refused, types)).toBeNull()
+  it("libCallThrows is \"unknown\", not null, for an ES call whose recorded form is null (no form accepts it)", () => {
+    // A `Set.has` whose argument is not of the element kind: the front records `form: null` for a call no form accepts.
+    const refused: LibCall = { ...setHas(), form: null, args: [{ ...setHas().args[0]!, type: { k: "num" } }] }
     expect(libCallThrows(refused, types)).toBe("unknown")
-    expect(libCallThrows(bare, types)).toBeNull()
+    expect(libCallThrows(setHas(), types)).toBeNull()
   })
 
   it("libCallThrows judges the recorded form", () => {

@@ -144,5 +144,13 @@ soon as two `frac` keys are compared. -/
 def ofEntriesM (xs : List (JsKey × α)) : JsResult ε (JsMap α) :=
   Array.reduceM (fun acc p => acc.setM p.1 p.2) empty xs
 
+/-- JS `new Map(m)` over a `Map` argument (§2; ECMA-262 §24.1.1.1): the source is iterated in insertion order and
+every entry is `set` into a fresh map, so the copy has the same entries in the same order. Under value semantics
+the copy is the same value, hence an identity definition; it is a named function so the translator's facade row
+(`Map.new:copy`) has a name to emit and the lemma below states why it is faithful. -/
+def copy (m : JsMap α) : JsMap α := m
+
+@[simp] theorem copy_eq (m : JsMap α) : copy m = m := rfl
+
 end JsMap
 end TsLean

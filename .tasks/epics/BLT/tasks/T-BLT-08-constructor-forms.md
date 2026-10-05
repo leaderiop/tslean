@@ -3,12 +3,12 @@ id: T-BLT-08
 title: "Constructor forms: new Map(m), new Map(entries) and new Set(s) are translated and agree with Node; other arguments are refused"
 phase: BLT
 lane: translate
-status: claimed
+status: in-progress
 owner: impl-T-BLT-08
 claimed_at: 2026-10-05T21:37:46Z
 size: M
 priority: normal
-depends_on: [T-BLT-07, T-CHK-06, T-FLOW-06, T-P2-55, T-BLT-17, T-CHK-21, T-FLOW-11]
+depends_on: [T-BLT-07, T-CHK-06, T-FLOW-06, T-P2-55, T-BLT-17, T-CHK-21, T-FLOW-11, T-BLT-18]
 human_gate: null
 touches:
   - "packages/cli/test/golden/corpus.report.digest.json"
@@ -40,6 +40,15 @@ touches:
   - "spec/components/016-construct-coverage.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/fixtures/panic/input.ts"
+  - "packages/front/test/call-flows.test.ts"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/front/test/tsir-walk.test.ts"
+  - "packages/front/test/value-sources.test.ts"
+  - "packages/tsir/test/flows.test.ts"
+  - "packages/tsir/test/form-migration.test.ts"
+  - "packages/translate/test/facade.test.ts"
+  - "vitest.config.ts"
 kpis: []
 adrs: [ADR-EL-004]
 evidence: []

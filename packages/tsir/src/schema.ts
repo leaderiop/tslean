@@ -137,7 +137,7 @@ export type TsirExpr =
   | ({ readonly k: "field"; readonly obj: TsirExpr; readonly name: string; readonly optionalChain: boolean } & ExprMeta)
   | ({ readonly k: "index"; readonly arr: TsirExpr; readonly index: TsirExpr } & ExprMeta)
   | ({ readonly k: "call"; readonly callee: DeclId | LocalId; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
-  | ({ readonly k: "libCall"; readonly model: LibModelId; readonly form?: FormId | null /* required from T-BLT-07 */; readonly receiver: TsirExpr | null; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
+  | ({ readonly k: "libCall"; readonly model: LibModelId; readonly form: FormId | null; readonly receiver: TsirExpr | null; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
   | ({ readonly k: "extCall"; readonly ext: ExternalId; readonly receiver?: TsirExpr; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
   | ({ readonly k: "num"; readonly op: NumOp; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
   | ({ readonly k: "strConcat"; readonly parts: ReadonlyArray<TsirExpr> } & ExprMeta)
@@ -173,6 +173,8 @@ export const TsirExpr: Schema.Codec<TsirExpr> = Schema.suspend((): Schema.Codec<
   Schema.Struct({ k: Schema.Literal("field"), obj: TsirExpr, name: Schema.String, optionalChain: Schema.Boolean, ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("index"), arr: TsirExpr, index: TsirExpr, ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("call"), callee: Schema.Union([DeclId, LocalId]), args: Schema.Array(TsirExpr), ...ExprMetaFields }),
+  // The TS member `form` is required; the Schema key stays optional (hence the cast closing this union) because a `tsir/0.2`-or-older document has no `form` key:
+  // `validateForms` (run by every decode) sets it, so a decoded tree always carries it (EL-COMP-005 §8.2).
   Schema.Struct({ k: Schema.Literal("libCall"), model: LibModelId, form: Schema.optionalKey(Schema.NullOr(FormIdSchema)), receiver: Nullable(TsirExpr), args: Schema.Array(TsirExpr), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("extCall"), ext: ExternalId, receiver: Schema.optionalKey(TsirExpr), args: Schema.Array(TsirExpr), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("num"), op: Schema.Literals(["add", "sub", "mul", "div", "mod", "neg", "lt", "le", "gt", "ge", "eq", "ne", "floorDiv"]), args: Schema.Array(TsirExpr), ...ExprMetaFields }),
@@ -189,7 +191,7 @@ export const TsirExpr: Schema.Codec<TsirExpr> = Schema.suspend((): Schema.Codec<
   Schema.Struct({ k: Schema.Literal("typeTest"), op: Schema.Literals(["typeof", "isArray", "tagEq", "isUndef", "isNull"]), arg: TsirExpr, value: Nullable(Schema.String), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("assumeCast"), arg: TsirExpr, to: TsirType, assumption: AssumptionId, ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("yieldStar"), arg: TsirExpr, ...ExprMetaFields }),
-]))
+]) as unknown as Schema.Codec<TsirExpr>)
 
 export type CaseMatch = { readonly k: "literal"; readonly values: ReadonlyArray<string | number | boolean | null> }
 const CaseMatch: Schema.Codec<CaseMatch> = Schema.Struct({ k: Schema.Literal("literal"), values: Schema.Array(JsonLiteral) })

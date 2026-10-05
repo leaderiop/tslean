@@ -27,6 +27,8 @@ export const fill = (xs: ReadonlyArray<number>): ReadonlyArray<Len> => [{ length
 export const mapSet = (xs: ReadonlyArray<number>): ReadonlyMap<string, Len> => new Map<string, Len>().set("a", xs)
 export const fromString = (s: string): ReadonlyArray<Len> => Array.from<Len>(s)
 export const mapFromMap = (m: ReadonlyMap<string, ReadonlyArray<number>>): ReadonlyMap<string, Len> => new Map<string, Len>(m)
+// T-BLT-08: `new Map(entries)` over an array of [K, V] tuples: the entries argument relates to a tuple element (`tupleElements` of the argument).
+export const mapFromEntries = (xs: ReadonlyArray<readonly [string, number]>): ReadonlyMap<string, number> => new Map<string, number>(xs)
 export const values = (xs: ReadonlyArray<number>): ReadonlyArray<Len> => Object.values<Len>({ field: xs })
 export const unionParam = (xs: ReadonlyArray<number>): ReadonlyArray<Len | string> => Array.of<Len | string>(xs)
 

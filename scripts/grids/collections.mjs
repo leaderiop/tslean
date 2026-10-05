@@ -107,6 +107,25 @@ function encMapDelete(pairs, k) {
   return `#guard TsLean.JsMap.delete ${mapLiteral(pairs)} ${key(k)} = TsLean.JsMap.mk ${expected}`
 }
 
+// `new Map(m)` (§2, ECMA-262 §24.1.1.1): the argument is iterated in insertion order and each entry `set` into the
+// fresh map, so the copy is the same value (`JsMap.copy`, an identity def). Node builds the copy for real.
+function encMapCopy(pairs) {
+  const copy = new Map(new Map(pairs))
+  const src = mapLiteral(pairs)
+  const out = []
+  out.push(`#guard TsLean.JsMap.copy ${src} = TsLean.JsMap.mk ${numEntryList([...copy.entries()])}`)
+  out.push(`#guard TsLean.JsMap.keys (TsLean.JsMap.copy ${src}) = ${keyList([...copy.keys()])}`)
+  out.push(`#guard TsLean.JsMap.size (TsLean.JsMap.copy ${src}) = .int (${copy.size})`)
+  return out
+}
+
+// A frac key survives the copy exactly (the copy never compares keys): `mk`, not `ofEntries`.
+function encMapCopyFrac(pairs) {
+  const copy = new Map(new Map(pairs))
+  check(copy.size === pairs.length, `frac copy row ${pairs} must have distinct keys`)
+  return `#guard TsLean.JsMap.copy ${mapMk(pairs)} = ${mapMk([...copy.entries()])}`
+}
+
 // --- Set (§3) ---
 
 function setLiteral(ks) {
@@ -136,6 +155,17 @@ function encSetHas(ks, k) {
 
 function encSetSize(ks) {
   return `#guard TsLean.JsSet.size ${setLiteral(ks)} = .int (${new Set(ks).size})`
+}
+
+// `new Set(s)` (§3, ECMA-262 §24.2.1.1): the argument set is iterated in insertion order and each value `add`ed.
+function encSetCopy(ks) {
+  const copy = new Set(new Set(ks))
+  const src = setLiteral(ks)
+  return [
+    `#guard TsLean.JsSet.copy ${src} = TsLean.JsSet.mk ${keyList([...copy])}`,
+    `#guard TsLean.JsSet.values (TsLean.JsSet.copy ${src}) = ${keyList([...copy])}`,
+    `#guard TsLean.JsSet.size (TsLean.JsSet.copy ${src}) = .int (${copy.size})`,
+  ]
 }
 
 // --- Number keys with the frac fault (T-P1-21) ---
@@ -392,6 +422,20 @@ function generate() {
     guards.push(`#guard TsLean.JsMap.entriesOf ${mapLiteral(pairs)} = ${numEntryList([...m.entries()])}`)
   }
 
+  // `new Map(m)` (T-BLT-08): the copy keeps insertion order, the last write of a duplicate key and the first
+  // position, folds -0 into 0 and finds NaN (every seed above), against Node's own `new Map(new Map(pairs))`.
+  guards.push(`-- Map copy and entries constructor — new Map(m), new Map(entries), EL-COMP-015 §2 (ECMA-262 §24.1.1.1)`)
+  for (const pairs of MAP_SEEDS) for (const g of encMapCopy(pairs)) guards.push(g)
+  for (const pairs of [[[1.5, 10], [2.5, 20]], [[1, 10], [1.5, 20]], [[2.5, 1], [NaN, 2], [0, 3]]]) guards.push(encMapCopyFrac(pairs))
+  {
+    // The copy is a Map, so a `set` on the copy leaves the source alone and the copy keeps its order.
+    const pairs = [["a", 1], ["b", 2], ["a", 3]]
+    const copy = new Map(new Map(pairs))
+    copy.set("b", 8)
+    copy.set("z", 9)
+    guards.push(`#guard (TsLean.JsMap.set (TsLean.JsMap.set (TsLean.JsMap.copy ${mapLiteral(pairs)}) ${key("b")} (JsNum.int 8)) ${key("z")} (JsNum.int 9) : JsMap JsNum) = TsLean.JsMap.mk ${numEntryList([...copy.entries()])}`)
+  }
+
   // Set (§3): dedup keeps the first position; delete-then-add moves the
   // value to the end; NaN and ±0 follow SameValueZero.
   guards.push(`-- Set — insertion order, dedup, and SameValueZero, EL-COMP-015 §3`)
@@ -419,6 +463,10 @@ function generate() {
     }
   }
   guards.push(encSetDelete([1, 2], 7))
+
+  // `new Set(s)` (T-BLT-08): order, dedup, signed zero and NaN, against Node's `new Set(new Set(ks))`.
+  guards.push(`-- Set copy — new Set(s), EL-COMP-015 §3 (ECMA-262 §24.2.1.1)`)
+  for (const ks of SET_SEEDS) for (const g of encSetCopy(ks)) guards.push(g)
 
   // Number keys with the frac fault (T-P1-21).
   guards.push(`-- Set/Map with number keys — frac-vs-frac fails nonIntegral, everything else exact, EL-COMP-015 §2-§3`)
@@ -477,7 +525,7 @@ function generate() {
   }
 
   const numKeyRows = 8 * 7 * 3 + 10 + 6 * 7 * 4 + 9
-  const counts = `Grid: ${numKeyRows} number-key (frac fault) rows, ${MAP_SEEDS.length * 2 + 5 + MAP_SEEDS.length * MAP_GET_KEYS.length * 2 + 1} Map rows, ${SET_SEEDS.length * 2 + 5 + SET_SEEDS.length * 5 + 1} Set rows, ${MATH_VALUES.length * 6 + 12 + 6} Math rows, and ${RECORDS.length * 7} Object rows.`
+  const counts = `Grid: ${numKeyRows} number-key (frac fault) rows, ${MAP_SEEDS.length * 2 + 5 + MAP_SEEDS.length * MAP_GET_KEYS.length * 2 + 1 + MAP_SEEDS.length * 3 + 3 + 1} Map rows, ${SET_SEEDS.length * 2 + 5 + SET_SEEDS.length * 5 + 1 + SET_SEEDS.length * 3} Set rows, ${MATH_VALUES.length * 6 + 12 + 6} Math rows, and ${RECORDS.length * 7} Object rows.`
   return {
     title: "GridCollections",
     intro: [

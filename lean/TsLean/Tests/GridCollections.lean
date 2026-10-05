@@ -15,7 +15,7 @@ generator with `--check` before the lake build steps, so an out-of-date
 grid fails `pnpm check`, and any disagreement between the model and Node
 fails this build.
 
-Grid: 355 number-key (frac fault) rows, 114 Map rows, 55 Set rows, 66 Math rows, and 21 Object rows.
+Grid: 355 number-key (frac fault) rows, 136 Map rows, 76 Set rows, 66 Math rows, and 21 Object rows.
 Every expected value is computed by Node at generation time and
 asserted against the normative rows of EL-COMP-015 (Map/Set/Math under
 the JavaScript names, exact records); a guard here is a build-time
@@ -150,6 +150,29 @@ open TsLean
 #guard TsLean.JsMap.values (TsLean.JsMap.ofEntries ([((.num (.int (1))), (JsString.ofString "n")), ((.str (JsString.ofString "1")), (JsString.ofString "s"))] : List (JsKey × JsString))) = ([(JsString.ofString "n"), (JsString.ofString "s")] : List JsString)
 #guard TsLean.JsMap.values (TsLean.JsMap.ofEntries ([] : List (JsKey × JsNum))) = ([] : List JsNum)
 #guard TsLean.JsMap.entriesOf (TsLean.JsMap.ofEntries ([((.str (JsString.ofString "a")), .int (1)), ((.str (JsString.ofString "b")), .int (2)), ((.str (JsString.ofString "a")), .int (3))] : List (JsKey × JsNum))) = ([((.str (JsString.ofString "a")), .int (3)), ((.str (JsString.ofString "b")), .int (2))] : List (JsKey × JsNum))
+-- Map copy and entries constructor — new Map(m), new Map(entries), EL-COMP-015 §2 (ECMA-262 §24.1.1.1)
+#guard TsLean.JsMap.copy (TsLean.JsMap.ofEntries ([((.str (JsString.ofString "a")), .int (1)), ((.str (JsString.ofString "b")), .int (2)), ((.str (JsString.ofString "a")), .int (3))] : List (JsKey × JsNum))) = TsLean.JsMap.mk ([((.str (JsString.ofString "a")), .int (3)), ((.str (JsString.ofString "b")), .int (2))] : List (JsKey × JsNum))
+#guard TsLean.JsMap.keys (TsLean.JsMap.copy (TsLean.JsMap.ofEntries ([((.str (JsString.ofString "a")), .int (1)), ((.str (JsString.ofString "b")), .int (2)), ((.str (JsString.ofString "a")), .int (3))] : List (JsKey × JsNum)))) = ([(.str (JsString.ofString "a")), (.str (JsString.ofString "b"))] : List JsKey)
+#guard TsLean.JsMap.size (TsLean.JsMap.copy (TsLean.JsMap.ofEntries ([((.str (JsString.ofString "a")), .int (1)), ((.str (JsString.ofString "b")), .int (2)), ((.str (JsString.ofString "a")), .int (3))] : List (JsKey × JsNum)))) = .int (2)
+#guard TsLean.JsMap.copy (TsLean.JsMap.ofEntries ([((.num (.nan)), .int (1)), ((.num (.int (1))), .int (2))] : List (JsKey × JsNum))) = TsLean.JsMap.mk ([((.num (.nan)), .int (1)), ((.num (.int (1))), .int (2))] : List (JsKey × JsNum))
+#guard TsLean.JsMap.keys (TsLean.JsMap.copy (TsLean.JsMap.ofEntries ([((.num (.nan)), .int (1)), ((.num (.int (1))), .int (2))] : List (JsKey × JsNum)))) = ([(.num (.nan)), (.num (.int (1)))] : List JsKey)
+#guard TsLean.JsMap.size (TsLean.JsMap.copy (TsLean.JsMap.ofEntries ([((.num (.nan)), .int (1)), ((.num (.int (1))), .int (2))] : List (JsKey × JsNum)))) = .int (2)
+#guard TsLean.JsMap.copy (TsLean.JsMap.ofEntries ([((.num (.int (0))), .int (7)), ((.num (.int (0))), .int (9))] : List (JsKey × JsNum))) = TsLean.JsMap.mk ([((.num (.int (0))), .int (9))] : List (JsKey × JsNum))
+#guard TsLean.JsMap.keys (TsLean.JsMap.copy (TsLean.JsMap.ofEntries ([((.num (.int (0))), .int (7)), ((.num (.int (0))), .int (9))] : List (JsKey × JsNum)))) = ([(.num (.int (0)))] : List JsKey)
+#guard TsLean.JsMap.size (TsLean.JsMap.copy (TsLean.JsMap.ofEntries ([((.num (.int (0))), .int (7)), ((.num (.int (0))), .int (9))] : List (JsKey × JsNum)))) = .int (1)
+#guard TsLean.JsMap.copy (TsLean.JsMap.ofEntries ([((.bool true), .int (1)), ((.bool false), .int (2))] : List (JsKey × JsNum))) = TsLean.JsMap.mk ([((.bool true), .int (1)), ((.bool false), .int (2))] : List (JsKey × JsNum))
+#guard TsLean.JsMap.keys (TsLean.JsMap.copy (TsLean.JsMap.ofEntries ([((.bool true), .int (1)), ((.bool false), .int (2))] : List (JsKey × JsNum)))) = ([(.bool true), (.bool false)] : List JsKey)
+#guard TsLean.JsMap.size (TsLean.JsMap.copy (TsLean.JsMap.ofEntries ([((.bool true), .int (1)), ((.bool false), .int (2))] : List (JsKey × JsNum)))) = .int (2)
+#guard TsLean.JsMap.copy (TsLean.JsMap.ofEntries ([((.num (.int (1))), (JsString.ofString "n")), ((.str (JsString.ofString "1")), (JsString.ofString "s"))] : List (JsKey × JsString))) = TsLean.JsMap.mk ([((.num (.int (1))), (JsString.ofString "n")), ((.str (JsString.ofString "1")), (JsString.ofString "s"))] : List (JsKey × JsString))
+#guard TsLean.JsMap.keys (TsLean.JsMap.copy (TsLean.JsMap.ofEntries ([((.num (.int (1))), (JsString.ofString "n")), ((.str (JsString.ofString "1")), (JsString.ofString "s"))] : List (JsKey × JsString)))) = ([(.num (.int (1))), (.str (JsString.ofString "1"))] : List JsKey)
+#guard TsLean.JsMap.size (TsLean.JsMap.copy (TsLean.JsMap.ofEntries ([((.num (.int (1))), (JsString.ofString "n")), ((.str (JsString.ofString "1")), (JsString.ofString "s"))] : List (JsKey × JsString)))) = .int (2)
+#guard TsLean.JsMap.copy (TsLean.JsMap.ofEntries ([] : List (JsKey × JsNum))) = TsLean.JsMap.mk ([] : List (JsKey × JsNum))
+#guard TsLean.JsMap.keys (TsLean.JsMap.copy (TsLean.JsMap.ofEntries ([] : List (JsKey × JsNum)))) = ([] : List JsKey)
+#guard TsLean.JsMap.size (TsLean.JsMap.copy (TsLean.JsMap.ofEntries ([] : List (JsKey × JsNum)))) = .int (0)
+#guard TsLean.JsMap.copy (TsLean.JsMap.mk ([((.num (.frac)), .int (10)), ((.num (.frac)), .int (20))] : List (JsKey × JsNum))) = (TsLean.JsMap.mk ([((.num (.frac)), .int (10)), ((.num (.frac)), .int (20))] : List (JsKey × JsNum)))
+#guard TsLean.JsMap.copy (TsLean.JsMap.mk ([((.num (.int (1))), .int (10)), ((.num (.frac)), .int (20))] : List (JsKey × JsNum))) = (TsLean.JsMap.mk ([((.num (.int (1))), .int (10)), ((.num (.frac)), .int (20))] : List (JsKey × JsNum)))
+#guard TsLean.JsMap.copy (TsLean.JsMap.mk ([((.num (.frac)), .int (1)), ((.num (.nan)), .int (2)), ((.num (.int (0))), .int (3))] : List (JsKey × JsNum))) = (TsLean.JsMap.mk ([((.num (.frac)), .int (1)), ((.num (.nan)), .int (2)), ((.num (.int (0))), .int (3))] : List (JsKey × JsNum)))
+#guard (TsLean.JsMap.set (TsLean.JsMap.set (TsLean.JsMap.copy (TsLean.JsMap.ofEntries ([((.str (JsString.ofString "a")), .int (1)), ((.str (JsString.ofString "b")), .int (2)), ((.str (JsString.ofString "a")), .int (3))] : List (JsKey × JsNum)))) (.str (JsString.ofString "b")) (JsNum.int 8)) (.str (JsString.ofString "z")) (JsNum.int 9) : JsMap JsNum) = TsLean.JsMap.mk ([((.str (JsString.ofString "a")), .int (3)), ((.str (JsString.ofString "b")), .int (8)), ((.str (JsString.ofString "z")), .int (9))] : List (JsKey × JsNum))
 -- Set — insertion order, dedup, and SameValueZero, EL-COMP-015 §3
 #guard TsLean.JsSet.values (TsLean.JsSet.ofValues ([(.num (.int (3))), (.num (.int (1))), (.num (.int (3)))] : List JsKey)) = ([(.num (.int (3))), (.num (.int (1)))] : List JsKey)
 #guard TsLean.JsSet.size (TsLean.JsSet.ofValues ([(.num (.int (3))), (.num (.int (1))), (.num (.int (3)))] : List JsKey)) = .int (2)
@@ -206,6 +229,28 @@ open TsLean
 #guard TsLean.JsSet.has (TsLean.JsSet.ofValues ([] : List JsKey)) (.num (.int (1))) = false
 #guard TsLean.JsSet.has (TsLean.JsSet.ofValues ([] : List JsKey)) (.bool true) = false
 #guard TsLean.JsSet.delete (TsLean.JsSet.ofValues ([(.num (.int (1))), (.num (.int (2)))] : List JsKey)) (.num (.int (7))) = TsLean.JsSet.mk ([(.num (.int (1))), (.num (.int (2)))] : List JsKey)
+-- Set copy — new Set(s), EL-COMP-015 §3 (ECMA-262 §24.2.1.1)
+#guard TsLean.JsSet.copy (TsLean.JsSet.ofValues ([(.num (.int (3))), (.num (.int (1))), (.num (.int (3)))] : List JsKey)) = TsLean.JsSet.mk ([(.num (.int (3))), (.num (.int (1)))] : List JsKey)
+#guard TsLean.JsSet.values (TsLean.JsSet.copy (TsLean.JsSet.ofValues ([(.num (.int (3))), (.num (.int (1))), (.num (.int (3)))] : List JsKey))) = ([(.num (.int (3))), (.num (.int (1)))] : List JsKey)
+#guard TsLean.JsSet.size (TsLean.JsSet.copy (TsLean.JsSet.ofValues ([(.num (.int (3))), (.num (.int (1))), (.num (.int (3)))] : List JsKey))) = .int (2)
+#guard TsLean.JsSet.copy (TsLean.JsSet.ofValues ([(.num (.int (1))), (.num (.int (2))), (.num (.int (3)))] : List JsKey)) = TsLean.JsSet.mk ([(.num (.int (1))), (.num (.int (2))), (.num (.int (3)))] : List JsKey)
+#guard TsLean.JsSet.values (TsLean.JsSet.copy (TsLean.JsSet.ofValues ([(.num (.int (1))), (.num (.int (2))), (.num (.int (3)))] : List JsKey))) = ([(.num (.int (1))), (.num (.int (2))), (.num (.int (3)))] : List JsKey)
+#guard TsLean.JsSet.size (TsLean.JsSet.copy (TsLean.JsSet.ofValues ([(.num (.int (1))), (.num (.int (2))), (.num (.int (3)))] : List JsKey))) = .int (3)
+#guard TsLean.JsSet.copy (TsLean.JsSet.ofValues ([(.num (.nan)), (.num (.int (1)))] : List JsKey)) = TsLean.JsSet.mk ([(.num (.nan)), (.num (.int (1)))] : List JsKey)
+#guard TsLean.JsSet.values (TsLean.JsSet.copy (TsLean.JsSet.ofValues ([(.num (.nan)), (.num (.int (1)))] : List JsKey))) = ([(.num (.nan)), (.num (.int (1)))] : List JsKey)
+#guard TsLean.JsSet.size (TsLean.JsSet.copy (TsLean.JsSet.ofValues ([(.num (.nan)), (.num (.int (1)))] : List JsKey))) = .int (2)
+#guard TsLean.JsSet.copy (TsLean.JsSet.ofValues ([(.num (.int (0))), (.num (.int (0)))] : List JsKey)) = TsLean.JsSet.mk ([(.num (.int (0)))] : List JsKey)
+#guard TsLean.JsSet.values (TsLean.JsSet.copy (TsLean.JsSet.ofValues ([(.num (.int (0))), (.num (.int (0)))] : List JsKey))) = ([(.num (.int (0)))] : List JsKey)
+#guard TsLean.JsSet.size (TsLean.JsSet.copy (TsLean.JsSet.ofValues ([(.num (.int (0))), (.num (.int (0)))] : List JsKey))) = .int (1)
+#guard TsLean.JsSet.copy (TsLean.JsSet.ofValues ([(.bool true), (.bool false)] : List JsKey)) = TsLean.JsSet.mk ([(.bool true), (.bool false)] : List JsKey)
+#guard TsLean.JsSet.values (TsLean.JsSet.copy (TsLean.JsSet.ofValues ([(.bool true), (.bool false)] : List JsKey))) = ([(.bool true), (.bool false)] : List JsKey)
+#guard TsLean.JsSet.size (TsLean.JsSet.copy (TsLean.JsSet.ofValues ([(.bool true), (.bool false)] : List JsKey))) = .int (2)
+#guard TsLean.JsSet.copy (TsLean.JsSet.ofValues ([(.num (.int (1))), (.str (JsString.ofString "1"))] : List JsKey)) = TsLean.JsSet.mk ([(.num (.int (1))), (.str (JsString.ofString "1"))] : List JsKey)
+#guard TsLean.JsSet.values (TsLean.JsSet.copy (TsLean.JsSet.ofValues ([(.num (.int (1))), (.str (JsString.ofString "1"))] : List JsKey))) = ([(.num (.int (1))), (.str (JsString.ofString "1"))] : List JsKey)
+#guard TsLean.JsSet.size (TsLean.JsSet.copy (TsLean.JsSet.ofValues ([(.num (.int (1))), (.str (JsString.ofString "1"))] : List JsKey))) = .int (2)
+#guard TsLean.JsSet.copy (TsLean.JsSet.ofValues ([] : List JsKey)) = TsLean.JsSet.mk ([] : List JsKey)
+#guard TsLean.JsSet.values (TsLean.JsSet.copy (TsLean.JsSet.ofValues ([] : List JsKey))) = ([] : List JsKey)
+#guard TsLean.JsSet.size (TsLean.JsSet.copy (TsLean.JsSet.ofValues ([] : List JsKey))) = .int (0)
 -- Set/Map with number keys — frac-vs-frac fails nonIntegral, everything else exact, EL-COMP-015 §2-§3
 #guard (TsLean.JsSet.hasM (TsLean.JsSet.mk ([] : List JsKey)) (.num (.int (1))) : JsResult Unit Bool).run = some (.ok false)
 #guard (TsLean.JsSet.addM (TsLean.JsSet.mk ([] : List JsKey)) (.num (.int (1))) : JsResult Unit JsSet).run = some (.ok (TsLean.JsSet.mk ([(.num (.int (1)))] : List JsKey)))

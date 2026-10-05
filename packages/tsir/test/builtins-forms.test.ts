@@ -4,7 +4,7 @@ import "../src/builtins/es/index.ts"
 import { builtinRow } from "../src/builtins/catalogue.ts"
 import { builtinRef } from "../src/builtins/ref.ts"
 import { libCallThrows, selectForm } from "../src/builtins/forms.ts"
-import type { FormCall, TypeResolver } from "../src/builtins/forms.ts"
+import type { FormCall, FormId, TypeResolver } from "../src/builtins/forms.ts"
 import type { TsirExpr, TsirType } from "../src/schema.ts"
 
 const identity: TypeResolver = { resolve: (t) => t }
@@ -136,9 +136,10 @@ describe("builtins/forms — spec 014 §6.3 / 015 §2-4 call shapes", () => {
   })
 
   it("libCallThrows returns null for every current (modelled) form", () => {
-    const libCall = (model: string, receiver: TsirExpr | null, args: readonly TsirExpr[], type: TsirType): Extract<TsirExpr, { k: "libCall" }> => ({
+    const libCall = (model: string, form: FormId | null, receiver: TsirExpr | null, args: readonly TsirExpr[], type: TsirType): Extract<TsirExpr, { k: "libCall" }> => ({
       k: "libCall",
       model: model as never,
+      form,
       receiver,
       args,
       type,
@@ -146,8 +147,90 @@ describe("builtins/forms — spec 014 §6.3 / 015 §2-4 call shapes", () => {
     })
     const numExpr: TsirExpr = { k: "lit", value: 1, type: num, span: { file: "a.ts", start: 0, end: 0, line: 1, column: 1 } }
     const arrExpr: TsirExpr = { ...numExpr, type: numArray }
-    expect(libCallThrows(libCall("lib:es/Math#floor", null, [numExpr], num), identity)).toBeNull()
-    expect(libCallThrows(libCall("lib:es/Array#prototype.flat", arrExpr, [], numArray), identity)).toBeNull()
-    expect(libCallThrows(libCall("lib:es/NotARealModel#member", null, [], num), identity)).toBe("unknown")
+    expect(libCallThrows(libCall("lib:es/Math#floor", "Math.floor", null, [numExpr], num), identity)).toBeNull()
+    expect(libCallThrows(libCall("lib:es/Array#prototype.flat", "Array.flat", arrExpr, [], numArray), identity)).toBeNull()
+    expect(libCallThrows(libCall("lib:es/NotARealModel#member", null, null, [], num), identity)).toBe("unknown")
+  })
+})
+
+describe("constructor forms (T-BLT-08): Map.new:copy, Map.new:entries, Set.new:copy", () => {
+  const mapType = (key: TsirType, value: TsirType): TsirType => ({ k: "map", key, value })
+  const setType = (elem: TsirType): TsirType => ({ k: "set", elem })
+  const tuple = (elems: readonly TsirType[], readonly = false): TsirType => ({ k: "tuple", elems, readonly })
+  const entriesOf = (key: TsirType, value: TsirType, readonly = false): TsirType => ({ k: "array", elem: tuple([key, value], readonly), readonly })
+  const MAP = rowOf("lib:es/Map#constructor")
+  const SET = rowOf("lib:es/Set#constructor")
+  const formOf = (row: typeof MAP, arg: TsirType, result: TsirType): string => {
+    const selected = selectForm(row, { receiver: null, args: [arg], result }, identity)
+    return selected.k === "form" ? selected.form.id : `refused: ${selected.reason}`
+  }
+
+  it("Map.new:copy accepts exactly one map of the result's key and value types", () => {
+    expect(formOf(MAP, mapType(str, num), mapType(str, num))).toBe("Map.new:copy")
+    expect(formOf(MAP, mapType(str, mapType(str, num)), mapType(str, mapType(str, num)))).toBe("Map.new:copy")
+    expect(formOf(MAP, mapType(str, num), mapType(str, bool))).toMatch(/^refused: a mismatched element type/)
+    expect(formOf(MAP, mapType(num, num), mapType(str, num))).toMatch(/^refused: a mismatched element type/)
+  })
+
+  it("Map.new:entries accepts an array (or a read-only array) of two-element tuples of the result's types, with a string, number or boolean key", () => {
+    expect(formOf(MAP, entriesOf(str, num), mapType(str, num))).toBe("Map.new:entries")
+    expect(formOf(MAP, entriesOf(str, num, true), mapType(str, num))).toBe("Map.new:entries")
+    expect(formOf(MAP, { ...(entriesOf(num, str) as object), readonly: true } as TsirType, mapType(num, str))).toBe("Map.new:entries")
+    expect(formOf(MAP, entriesOf(bool, str), mapType(bool, str))).toBe("Map.new:entries")
+    expect(formOf(MAP, entriesOf(str, num), mapType(str, str))).toMatch(/^refused: a mismatched element type/)
+    expect(formOf(MAP, entriesOf(str, num), mapType(num, num))).toMatch(/^refused: a mismatched element type/)
+    // Not pairs: an array of numbers, of triples, a bare tuple of tuples.
+    expect(formOf(MAP, numArray, mapType(str, num))).toMatch(/^refused: a mismatched element type: the array's elements are not \[key, value\] tuples/)
+    expect(formOf(MAP, { k: "array", elem: tuple([str, num, bool]), readonly: false }, mapType(str, num))).toMatch(/not \[key, value\] tuples/)
+    expect(formOf(MAP, tuple([tuple([str, num])]), mapType(str, num))).toMatch(/^refused: a non-array iterable argument \(a tuple\)/)
+    // A key kind the facade builds no JsKey for.
+    expect(formOf(MAP, entriesOf({ k: "bigint" }, num), mapType({ k: "bigint" }, num))).toMatch(/^refused: a Map key type that is not string, number or boolean/)
+  })
+
+  it("Set.new:copy accepts exactly one set of the result's element type; Set.new:array is unchanged", () => {
+    expect(formOf(SET, setType(num), setType(num))).toBe("Set.new:copy")
+    expect(formOf(SET, setType(str), setType(str))).toBe("Set.new:copy")
+    expect(formOf(SET, setType(num), setType(str))).toMatch(/^refused: a mismatched element type/)
+    expect(formOf(SET, numArray, setType(num))).toBe("Set.new:array")
+  })
+
+  it("every other argument names its kind in the reason (a string, an iterator, a non-array iterable, undefined/null/optional)", () => {
+    const m = mapType(str, num)
+    for (const row of [MAP, SET]) {
+      const result = row === MAP ? m : setType(str)
+      expect(formOf(row, str, result), "string").toMatch(/^refused: a string argument/)
+      expect(formOf(row, { k: "lit", value: "ab" }, result), "string literal").toMatch(/^refused: a string argument/)
+      expect(formOf(row, { k: "undef" }, result)).toMatch(/^refused: an undefined or null argument/)
+      expect(formOf(row, { k: "null" }, result)).toMatch(/^refused: an undefined or null argument/)
+      expect(formOf(row, { k: "option", some: row === MAP ? m : setType(str), none: "undef" }, result)).toMatch(/^refused: an optional argument/)
+      // An iterator's type has no TSIR mapping: the front hands the lowering diagnostic where the type would be.
+      expect(formOf(row, { code: "TSL-E118" } as unknown as TsirType, result), "iterator").toMatch(/^refused: an iterator or other non-array iterable argument/)
+      expect(formOf(row, { k: "lib", model: "lib:es/Iterator" as never, args: [] }, result), "lib").toMatch(/^refused: an iterator or other non-array iterable argument/)
+    }
+    expect(formOf(MAP, setType(tuple([str, num])), m)).toMatch(/^refused: a non-array iterable argument \(a Set\)/)
+    expect(formOf(SET, m, setType(str))).toMatch(/^refused: a non-array iterable argument \(a Map\)/)
+    // The reason does not depend on which sibling form is tried last.
+    const siblings = (ids: readonly string[]) => ({ ...MAP, forms: ids.map((id) => MAP.forms.find((f) => f.id === id)!) }) as typeof MAP
+    expect(formOf(siblings(["Map.new:copy", "Map.new:entries"]), str, m)).toBe(formOf(siblings(["Map.new:entries", "Map.new:copy"]), str, m))
+    expect(formOf(siblings(["Map.new:copy", "Map.new:entries"]), numArray, m)).toBe(formOf(siblings(["Map.new:entries", "Map.new:copy"]), numArray, m))
+  })
+
+  it("a result the model does not represent is a mismatch, not a crash", () => {
+    expect(formOf(MAP, mapType(str, num), { code: "TSL-E103" } as unknown as TsirType)).toMatch(/^refused: a mismatched element type/)
+    expect(formOf(SET, setType(str), { code: "TSL-E103" } as unknown as TsirType)).toMatch(/^refused: a mismatched element type/)
+  })
+
+  it("one argument only: a constructor form with zero or two arguments is a count mismatch", () => {
+    expect(selectForm(MAP, { receiver: null, args: [mapType(str, num), mapType(str, num)], result: mapType(str, num) }, identity).k).toBe("unmodelled")
+    expect(selectForm(MAP, { receiver: null, args: [], result: mapType(str, num) }, identity)).toMatchObject({ k: "form", form: { id: "Map.new" } })
+  })
+})
+
+describe("every FormId is listed by some catalogue row (T-BLT-03 review)", () => {
+  it("no form is declared and unreachable", async () => {
+    const { FORM_IDS } = await import("../src/builtins/forms.ts")
+    const { catalogueRows } = await import("../src/builtins/catalogue.ts")
+    const listed = new Set(catalogueRows().flatMap((row) => row.forms.map((f) => f.id)))
+    expect(FORM_IDS.filter((id) => !listed.has(id))).toEqual([])
   })
 })

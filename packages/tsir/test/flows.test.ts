@@ -590,7 +590,7 @@ describe("parameters", () => {
   })
 
   const MODEL = "lib:es/Probe#m" as never
-  const lib = (args: TsirExpr[]): TsirExpr => ({ k: "libCall", model: MODEL, receiver: leaf(), args, ...meta })
+  const lib = (args: TsirExpr[]): TsirExpr => ({ k: "libCall", model: MODEL, form: null, receiver: leaf(), args, ...meta })
 
   it("libCall: a typed argument is a site, an untyped one is opaque, a typed callback keeps its fn calling type", () => {
     const typedArg = leaf()

@@ -217,7 +217,7 @@ describe("escape into a primitive-typed call (T-P0-39)", () => {
   const ext = (id: string, args: readonly TsirExpr[] = [o], receiver: TsirExpr | undefined = arr): TsirExpr =>
     ({ k: "extCall", ext: id as never, ...(receiver === undefined ? {} : { receiver }), args, ...meta }) as TsirExpr
   const lib = (model: string, args: readonly TsirExpr[], receiver: TsirExpr | null = null): TsirExpr =>
-    ({ k: "libCall", model: model as never, receiver, args, ...meta }) as TsirExpr
+    ({ k: "libCall", model: model as never, form: null, receiver, args, ...meta }) as TsirExpr
   const codesOf = (body: readonly TsirStmt[]): readonly string[] => analyzeLocalMutation(syntheticProgram([{ name: "f", body }])).violations.map((v) => v.code)
 
   const RETAINING = [
@@ -363,7 +363,7 @@ describe("every catalogue writer is attributed to its operand (T-P0-49)", () => 
   const callOn = (entry: Writer, operand: TsirExpr, kind: "extCall" | "libCall" = "extCall"): TsirExpr => {
     const id = idOf(entry)
     const args = entry.operand === "firstArg" ? [operand, lit(1)] : [lit(1)]
-    if (kind === "libCall") return { k: "libCall", model: id.replace(/^x:/, "lib:") as never, receiver: entry.operand === "receiver" ? operand : null, args, ...meta }
+    if (kind === "libCall") return { k: "libCall", model: id.replace(/^x:/, "lib:") as never, form: null, receiver: entry.operand === "receiver" ? operand : null, args, ...meta }
     return { k: "extCall", ext: id as never, ...(entry.operand === "receiver" ? { receiver: operand } : {}), args, ...meta } as TsirExpr
   }
   const forOfXs = (inner: readonly TsirStmt[]): TsirStmt => ({ k: "forOf", binding: "l:f_y" as never, iterable: varOf(XS), body: inner, label: null })
@@ -862,7 +862,7 @@ describe("interior aliases of a held value (T-P0-44)", () => {
     }
     const M = "l:f_m"
     const MAP: TsirType = { k: "map", key: { k: "str" }, value: REF } as TsirType
-    const letM = letOf(M, { k: "libCall", model: "lib:es/Map#constructor" as never, receiver: null, args: [], type: MAP, span } as TsirExpr, MAP)
+    const letM = letOf(M, { k: "libCall", model: "lib:es/Map#constructor" as never, form: "Map.new", receiver: null, args: [], type: MAP, span } as TsirExpr, MAP)
     const setM: TsirStmt = { k: "expr", expr: ext("x:es/Map#prototype.set", v(M, MAP), [lit(1), obj()], MAP) }
     expect(codesOf([letM, letOf(it, ext("x:es/Map#prototype.keys", v(M, MAP), [], REF)), setM, ret(it)])).toEqual(["TSL-E300"])
     // `valueOf` returns an object receiver itself.

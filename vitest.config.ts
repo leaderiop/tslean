@@ -62,6 +62,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/callback-recursion.test.ts",
   "packages/translate/test/capture-read.test.ts",
   "packages/translate/test/checker-string-fidelity.test.ts",
+  "packages/translate/test/collection-constructors.test.ts",
   "packages/translate/test/cross-module-ref.test.ts",
   "packages/translate/test/frac-search.test.ts",
   "packages/translate/test/flow-conversions.test.ts",

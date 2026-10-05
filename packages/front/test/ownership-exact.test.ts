@@ -970,13 +970,14 @@ describe("a non-record value handed to a library or external call expecting a re
     expect(result.realmReliances.filter((r) => r.decl === `v:${REL}#extRecordsFrom`).map((r) => r.id)).toEqual(["a:realm.6.extRecordsFrom.1"])
   })
 
-  it("`new Map(m)` is refused by the catalogue before the flow relation runs (T-BLT-03; T-BLT-08 admits the copy form)", async () => {
+  it("`new Map(m)`: a mismatched element type is refused by the catalogue before the flow relation runs; the copy of a Map of the same types is extracted (T-BLT-08)", async () => {
     const result = await enforcedResult()
-    // The copy form is not modelled yet: a located TSL-E205 with the form's reason, never an extracted ill-typed `libCall`.
+    // `ReadonlyMap<string, number[]>` into `Map<string, Len>`: the form's mismatched-element reason, a located TSL-E205.
     expect(outcomeOf(result, "nrExtMapFromMap")).toEqual({ status: "refused", codes: ["TSL-E205"] })
-    expect(outcomeOf(result, "extRecordMapFromMap")).toEqual({ status: "refused", codes: ["TSL-E205"] })
     const diagnostic = result.program.diagnostics.find((d) => d.code === "TSL-E205" && d.span.file === REL && d.span.line === 537)
-    expect(diagnostic?.message).toContain("new Map: Map.new expects 0 argument(s)")
+    expect(diagnostic?.message).toContain("new Map: a mismatched element type")
+    // `ReadonlyMap<string, Rule>` into `Map<string, Rule>` is the `Map.new:copy` form: the same value, extracted.
+    expect(outcomeOf(result, "extRecordMapFromMap")).toEqual({ status: "extracted", codes: [] })
   })
 
   it("the parameter types mapped for the check leave no declaration behind", async () => {

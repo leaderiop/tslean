@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-016 |
-> | Revision | 1.3 |
+> | Revision | 1.4 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.4 (2026-10-06): CCR-EL-211 — T-BLT-08: the `NewExpression` row names the modelled constructor forms (`Map.new`, `Map.new:copy`, `Map.new:entries`, `Set.new`, `Set.new:array`, `Set.new:copy`); the `ForOfStatement` row states what the translator emits (arrays and sets; a string head is refused TSL-E500, `emitForOf`), the code-unit vs code-point decision being EL-COMP-012's. |
 > | Change History | 1.3 (2026-09-30): CCR-EL-176 — T-P2-56 adds the module-level statements section: a top-level statement that is not a declaration, a namespace with values, `export default <expr>` and a decorator are refused `TSL-E242`, an ambient value `TSL-E243`, and the state their code can write `TSL-E244` (EL-COMP-005 §2.1). |
 > | Change History | 1.2 (2026-09-29): CCR-EL-148 — T-P0-37: the `UnionType` row states that a union holding both `null` and `undefined` with a non-nullish member is refused (`TSL-E123`); `null` and `undefined` are different values and the option carries one. |
 > | Change History | 1.1 (2026-09-29): CCR-EL-146 — T-P0-30: `ArrowFunction`/`FunctionExpression` lower with an expression body or a block body; a block-bodied lambda lowers through the statement lowering in its own scope and refuses a write through a capture (`TSL-E302`) or through its own parameter (`TSL-E230`). |
@@ -33,7 +34,7 @@ table of language constructs, never of project idioms (ADR-EL-001).
 | `WhileStatement` | modelled | `loop` (while) |
 | `ForStatement` | modelled | `loop` (for): init/cond/update unrolled per iteration |
 | `ForInStatement` | refused (TSL-E233) | TSL-E233 — property-name enumeration |
-| `ForOfStatement` | modelled | `forOf` over arrays and strings |
+| `ForOfStatement` | modelled | `forOf` over arrays and sets; the front extracts a string head too, and the translator refuses it TSL-E500 ("`for…of` over a `str` value has no emission": code units vs code points is EL-COMP-012's decision, as for `new Set("ab")`) |
 | `ContinueStatement` | modelled | `continue`, single-level |
 | `BreakStatement` | modelled | `break`, single-level |
 | `ReturnStatement` | modelled | `return` with or without value |
@@ -70,7 +71,7 @@ table of language constructs, never of project idioms (ADR-EL-001).
 | `PropertyAccessExpression` | modelled | `field` with optionalChain; library constants → libConst |
 | `ElementAccessExpression` | modelled | `index` |
 | `CallExpression` | modelled | `call`/`libCall`/`extCall` via origin + registry; Array.isArray → typeTest |
-| `NewExpression` | modelled (Map/Set) or refused | `libCall` against registered constructor models; otherwise TSL-E205 |
+| `NewExpression` | modelled (Map/Set) or refused | `libCall` of the ES `Map`/`Set` constructor row with its form: `new Map()` (`Map.new`), `new Map(m)` over a Map of the same types (`Map.new:copy`), `new Map(entries)` over an array of `[K, V]` tuples (`Map.new:entries`), `new Set()` (`Set.new`), `new Set(xs)` over an array (`Set.new:array`), `new Set(s)` over a Set (`Set.new:copy`); any other constructor or argument (a string, an iterator, a non-array iterable, a mismatched element type) is TSL-E205 with the argument's kind (EL-COMP-015 §2, §3) |
 | `TaggedTemplateExpression` | refused (TSL-E206) | TSL-E206 — tagged templates |
 | `NoSubstitutionTemplateLiteral` | modelled | `lit` (string) |
 | `ArrowFunction` | modelled (lambda) or refused | `lambda` with captures, an expression body or a block body (statement body, own scope, `return` returns from the lambda); a write through a capture is TSL-E302, through the lambda's own parameter TSL-E230; generators refuse TSL-E251 outside registered block owners |

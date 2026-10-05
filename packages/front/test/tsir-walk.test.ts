@@ -57,7 +57,7 @@ describe("thrown-type walk reaches every TSIR position (T-P0-33)", () => {
 })
 
 describe("module effect summary reaches every TSIR position (T-P0-38)", () => {
-  const libCall: TsirExpr = { k: "libCall", model: "lib:es/Probe#m" as never, receiver: null, args: [], ...meta }
+  const libCall: TsirExpr = { k: "libCall", model: "lib:es/Probe#m" as never, form: null, receiver: null, args: [], ...meta }
   const P = "l:f_p" as never
   const writeTo = (root: string): TsirStmt => ({ k: "assign", target: { k: "field", base: { k: "local", local: root as never }, name: "a" }, value: lit(1) })
 

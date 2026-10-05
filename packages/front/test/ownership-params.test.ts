@@ -516,7 +516,7 @@ describe("throw sites: externals, library models, function values (T-P0-41)", ()
   const store: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: "l:mut_p" as never }, name: "f" }, value: lit(1, 20) }
   const ext = (id: string, start: number, args: readonly TsirExpr[] = [lit(1, start + 1)], receiver: TsirExpr | undefined = lit(0, start)): TsirExpr =>
     ({ k: "extCall", ext: id as never, ...(receiver === undefined ? {} : { receiver }), args, type: num, span: at(start) }) as TsirExpr
-  const lib = (model: string, start: number, args: readonly TsirExpr[] = []): TsirExpr => ({ k: "libCall", model: model as never, receiver: lit(0, start), args, type: num, span: at(start) })
+  const lib = (model: string, start: number, args: readonly TsirExpr[] = []): TsirExpr => ({ k: "libCall", model: model as never, form: null, receiver: lit(0, start), args, type: num, span: at(start) })
   const owned = new Map<DeclId, string[]>([["v:input.ts#mut" as DeclId, ["p"]]])
   const program = (body: readonly TsirStmt[]) =>
     syntheticProgram([
@@ -589,13 +589,13 @@ describe("throw sites: externals, library models, function values (T-P0-41)", ()
     const registry = await libraryRegistry
     for (const model of ["lib:es/Map#constructor", "lib:es/Set#constructor"]) {
       expect(registry.get(model as never)?.status, model).toBe("modelled")
-      const construct: TsirExpr = { k: "libCall", model: model as never, receiver: null, args: [], type: num, span: at(50) }
+      const construct: TsirExpr = { k: "libCall", model: model as never, form: model === "lib:es/Map#constructor" ? "Map.new" : "Set.new", receiver: null, args: [], type: num, span: at(50) }
       expect(codes([store, expr(construct)], registry), model).toEqual(["TSL-E307"])
       expect(codes([expr(construct), store], registry), model).toEqual([])
     }
     // Control: a modelled ES method whose selected form throws nothing is not one.
     const arr = { k: "array", elem: num, readonly: false } as const
-    const flat: TsirExpr = { k: "libCall", model: "lib:es/Array#prototype.flat" as never, receiver: { k: "var", ref: "l:mut_p" as never, type: arr, span: at(50) }, args: [], type: arr, span: at(50) }
+    const flat: TsirExpr = { k: "libCall", model: "lib:es/Array#prototype.flat" as never, form: "Array.flat", receiver: { k: "var", ref: "l:mut_p" as never, type: arr, span: at(50) }, args: [], type: arr, span: at(50) }
     expect(codes([store, expr(flat)], registry)).toEqual([])
   })
 

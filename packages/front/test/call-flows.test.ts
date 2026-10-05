@@ -11,7 +11,7 @@ import { withProject } from "../src/project.ts"
 
 /** The relation, through its one entry point (T-FLOW-08): the refusal of an opaque call over `node`, or undefined. */
 function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string): Diagnostic | undefined {
-  const built = lowerOpaqueCall(ctx, { call: node }, { libCall: { model: "pkg:test/probe#call" as never, receiver: null, args: [], type: { k: "prim", name: "number" } as never } }, node, callee)
+  const built = lowerOpaqueCall(ctx, { call: node }, { libCall: { model: "pkg:test/probe#call" as never, form: null, receiver: null, args: [], type: { k: "prim", name: "number" } as never } }, node, callee)
   return "code" in built ? built : undefined
 }
 

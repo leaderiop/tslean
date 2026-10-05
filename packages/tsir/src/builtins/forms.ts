@@ -171,6 +171,79 @@ const reduceForm = (id: FormId, idx: boolean): CallForm => ({
   },
 })
 
+/** Two types are the same constructed type (aliases followed one level at each position the forms compare). */
+function sameType(a: TsirType, b: TsirType, types: TypeResolver): boolean {
+  return JSON.stringify(types.resolve(a)) === JSON.stringify(types.resolve(b))
+}
+
+const NOT_A_MAP = "a mismatched element type: the constructed Map's key or value type is not one the model represents (a Map key or value that maps to no TSIR type)"
+const NOT_A_SET = "a mismatched element type: the constructed Set's element type is not one the model represents (an element that maps to no TSIR type)"
+const MAP_KEY_KINDS: ReadonlySet<string> = new Set(["str", "num", "bool"])
+
+/** Whether `arg` is an array of `[K, V]` tuples of the constructed map's own key and value types, with a key kind the
+ * facade wraps (`JsKey`): `"ok"` or the reason. */
+function entriesOf(arg: TsirType, result: Extract<TsirType, { readonly k: "map" }>, types: TypeResolver): "ok" | "mismatch" {
+  const source = types.resolve(arg)
+  if (source.k !== "array") return "mismatch"
+  const entry = types.resolve(source.elem)
+  if (entry.k !== "tuple" || entry.elems.length !== 2) return "mismatch"
+  if (!sameType(entry.elems[0]!, result.key, types) || !sameType(entry.elems[1]!, result.value, types)) return "mismatch"
+  return MAP_KEY_KINDS.has(types.resolve(result.key).k) ? "ok" : "mismatch"
+}
+
+/** The name of an argument's kind in a refusal detail (D-03 §4): a string, an iterator, a non-array iterable. */
+function constructorArgKind(arg: TsirType): string {
+  // An iterator (`m.keys()`, a generator call) is a library value whose type the model does not map: the front lowers
+  // such an argument with no TSIR type, so it has no `k` to read.
+  if (typeof (arg as { readonly k?: unknown }).k !== "string") return "an iterator or other non-array iterable argument (its type has no TSIR mapping)"
+  switch (arg.k) {
+    case "str":
+      return "a string argument (iterating a string, code units or code points, is not modelled: EL-COMP-012)"
+    case "lit":
+      return typeof arg.value === "string" ? "a string argument (iterating a string, code units or code points, is not modelled: EL-COMP-012)" : "a non-iterable argument"
+    case "undef":
+    case "null":
+    case "void":
+      return "an undefined or null argument (write the no-argument constructor)"
+    case "option":
+      return "an optional argument (it may be undefined or null)"
+    case "tuple":
+      return "a non-array iterable argument (a tuple)"
+    case "map":
+      return "a non-array iterable argument (a Map)"
+    case "set":
+      return "a non-array iterable argument (a Set)"
+    case "lib":
+    case "opaque":
+      return "an iterator or other non-array iterable argument"
+    case "array":
+      return "an array argument"
+    case "ref":
+      return "a non-array iterable or non-iterable argument (a record, union or class value)"
+    default:
+      return "a non-iterable argument"
+  }
+}
+
+function mapConstructorRejection(arg: TsirType, result: Extract<TsirType, { readonly k: "map" }>, types: TypeResolver): string {
+  const source = types.resolve(arg)
+  if (source.k === "map") return "a mismatched element type: the argument Map's key or value type differs from the constructed Map's"
+  if (source.k === "array") {
+    const entry = types.resolve(source.elem)
+    if (entry.k !== "tuple" || entry.elems.length !== 2) return "a mismatched element type: the array's elements are not [key, value] tuples"
+    if (!MAP_KEY_KINDS.has(types.resolve(result.key).k) && sameType(entry.elems[0]!, result.key, types)) return "a Map key type that is not string, number or boolean (the entries form builds `JsKey`s)"
+    return "a mismatched element type: the entries' key or value type differs from the constructed Map's"
+  }
+  return `${constructorArgKind(source)}: \`new Map\` is modelled for no argument, a Map of the same key and value types, or an array of [key, value] tuples`
+}
+
+function setConstructorRejection(arg: TsirType, result: TsirType, types: TypeResolver): string {
+  const source = types.resolve(arg)
+  void result
+  if (source.k === "set") return "a mismatched element type: the argument Set's element type differs from the constructed Set's"
+  return `${constructorArgKind(source)}: \`new Set\` is modelled for no argument, an array, or a Set of the same element type`
+}
+
 const FORMS: Record<FormId, CallForm> = {
   "Array.map": elementCallbackForm("Array.map", "map", false, false),
   "Array.map:idx": elementCallbackForm("Array.map:idx", "map", true, false),
@@ -277,11 +350,44 @@ const FORMS: Record<FormId, CallForm> = {
     },
   },
   "Map.new": { id: "Map.new", args: { min: 0, max: 0 }, accepts: () => undefined },
-  "Map.new:copy": { id: "Map.new:copy", args: { min: 1, max: 1 }, accepts: () => "not modelled yet (T-BLT-08)" },
-  "Map.new:entries": { id: "Map.new:entries", args: { min: 1, max: 1 }, accepts: () => "not modelled yet (T-BLT-08)" },
+  // `new Map(m)`, `new Map(entries)`, `new Set(s)` (D-03 §4; T-BLT-08): every argument that is not exactly the form's
+  // shape is refused with the argument's KIND in the reason (a string, an iterator, a non-array iterable, a mismatched
+  // element type), shared by the sibling forms so the reason `selectForm` ends with does not depend on the form order.
+  "Map.new:copy": {
+    id: "Map.new:copy",
+    args: { min: 1, max: 1 },
+    accepts: (call, types) => {
+      const arg = call.args[0]
+      const result = types.resolve(call.result)
+      if (arg === undefined || result.k !== "map") return NOT_A_MAP
+      const source = types.resolve(arg)
+      return source.k === "map" && sameType(source.key, result.key, types) && sameType(source.value, result.value, types) ? undefined : mapConstructorRejection(arg, result, types)
+    },
+  },
+  "Map.new:entries": {
+    id: "Map.new:entries",
+    args: { min: 1, max: 1 },
+    accepts: (call, types) => {
+      const arg = call.args[0]
+      const result = types.resolve(call.result)
+      if (arg === undefined || result.k !== "map") return NOT_A_MAP
+      const entries = entriesOf(arg, result, types)
+      return entries === "ok" ? undefined : mapConstructorRejection(arg, result, types)
+    },
+  },
   "Set.new": { id: "Set.new", args: { min: 0, max: 0 }, accepts: () => undefined },
-  "Set.new:array": { id: "Set.new:array", args: { min: 1, max: 1 }, accepts: (call) => (call.args[0]?.k === "array" ? undefined : "not modelled yet (T-BLT-08)") },
-  "Set.new:copy": { id: "Set.new:copy", args: { min: 1, max: 1 }, accepts: () => "not modelled yet (T-BLT-08)" },
+  "Set.new:array": { id: "Set.new:array", args: { min: 1, max: 1 }, accepts: (call, types) => (types.resolve(call.args[0]!).k === "array" ? undefined : setConstructorRejection(call.args[0]!, types.resolve(call.result), types)) },
+  "Set.new:copy": {
+    id: "Set.new:copy",
+    args: { min: 1, max: 1 },
+    accepts: (call, types) => {
+      const arg = call.args[0]
+      const result = types.resolve(call.result)
+      if (arg === undefined || result.k !== "set") return NOT_A_SET
+      const source = types.resolve(arg)
+      return source.k === "set" && sameType(source.elem, result.elem, types) ? undefined : setConstructorRejection(arg, result, types)
+    },
+  },
 }
 
 export function formById(id: FormId): CallForm {
@@ -349,19 +455,21 @@ export function deriveLibCallForm(expr: LibCall, types: TypeResolver): ReturnTyp
   return selectForm(builtinRow(ref), call, types)
 }
 
-/** The call form of a `libCall`: the recorded `form` (`tsir/0.3`, a decoded `tsir/0.2` document) when
- * present, else the derivation (hand-built nodes only). `null` for a `pkg:` model, and for an ES call no form
- * accepts. The translator and the SMT encoder read the form here and never derive it themselves. T-BLT-08
- * makes the field required and deletes the derivation branch. */
+/** The call form of a `libCall`: the recorded `form` (the field is required since T-BLT-08; `tsir/0.3` documents and
+ * decoded older ones always carry it). The derivation behind it survives for exactly ONE caller: `smt/src/encode.ts`,
+ * whose `precision.test.ts` builds `Math.floor` nodes by hand, cast through `unknown`, with no `form` (the test is shared
+ * with T-RUN-02 and T-RUN-05, so it is not edited here). T-RUN-05 adds `form: "Math.floor"` to those nodes, switches
+ * `encode.ts` to `expr.form` and deletes this function. Nothing in `translate` or `front` calls it. */
 export function libCallForm(expr: LibCall, types: TypeResolver): FormId | null {
-  if (expr.form !== undefined) return expr.form
+  if ((expr as { readonly form?: FormId | null }).form !== undefined) return expr.form
   const derived = deriveLibCallForm(expr, types)
   return derived !== undefined && derived.k === "form" ? derived.form.id : null
 }
 
-/** Whether a lowered ES `libCall` throws, and which named error: its form's (`libCallForm`). */
-export function libCallThrows(expr: LibCall, types: TypeResolver): BuiltinError | null | "unknown" {
+/** Whether a lowered ES `libCall` throws, and which named error: its recorded form's. `"unknown"` for a model that is
+ * no ES built-in and for an ES call no form accepts (`form: null`). `_types` is unused (the form is recorded); it stays
+ * so the callers in `front` keep their signature. */
+export function libCallThrows(expr: LibCall, _types?: TypeResolver): BuiltinError | null | "unknown" {
   if (builtinRef(expr.model) === undefined) return "unknown"
-  const form = libCallForm(expr, types)
-  return form === null ? "unknown" : (formById(form).throws ?? null)
+  return expr.form === null ? "unknown" : (formById(expr.form).throws ?? null)
 }

@@ -81,5 +81,13 @@ numbers; `ofValues` is emitted for string and boolean elements only. -/
 def ofValuesM (xs : List JsKey) : JsResult ε JsSet :=
   Array.reduceM (fun acc k => acc.addM k) empty xs
 
+/-- JS `new Set(s)` over a `Set` argument (§3; ECMA-262 §24.2.1.1): the source is iterated in insertion order and
+every value is `add`ed to a fresh set, so the copy has the same values in the same order. Under value semantics the
+copy is the same value, hence an identity definition; it is a named function so the translator's facade row
+(`Set.new:copy`) has a name to emit and the lemma below states why it is faithful. -/
+def copy (s : JsSet) : JsSet := s
+
+@[simp] theorem copy_eq (s : JsSet) : copy s = s := rfl
+
 end JsSet
 end TsLean

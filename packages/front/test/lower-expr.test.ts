@@ -501,19 +501,17 @@ describe("lowerExpr refusals", () => {
       return value as Diagnostic
     }
 
-    it("(a) `new Map<string, number>(m)` refuses TSL-E205 with the form's reason, never an ill-typed libCall", async () => {
+    it("(a) `new Map<string, number>(m)` over a Map of the same types lowers to the Map.new:copy libCall (T-BLT-08; T-P2-59)", async () => {
       await exprFixture(({ lowerByName }) => {
-        const found = refusal(lowerByName("newMapFromMap"))
-        expect(found.code).toBe("TSL-E205")
-        expect(found.message).toContain("new Map: Map.new expects 0 argument(s)")
+        expect(asExpr(lowerByName("newMapFromMap"))).toMatchObject({ k: "libCall", model: "lib:es/Map#constructor", form: "Map.new:copy", args: [{ type: { k: "map" } }] })
       })
     })
 
-    it("(b) `new Set<string>(\"ab\")` refuses TSL-E205 (a string is not an array of the element type)", async () => {
+    it("(b) `new Set<string>(\"ab\")` refuses TSL-E205 naming the argument kind (a string)", async () => {
       await exprFixture(({ lowerByName }) => {
         const found = refusal(lowerByName("newSetFromString"))
         expect(found.code).toBe("TSL-E205")
-        expect(found.message).toContain("new Set: not modelled yet (T-BLT-08)")
+        expect(found.message).toContain("new Set: a string argument")
       })
     })
 

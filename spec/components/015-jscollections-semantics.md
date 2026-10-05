@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-015 |
-> | Revision | 1.3 |
+> | Revision | 1.4 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.4 (2026-10-06): CCR-EL-211 — T-BLT-08 (C03.5, C03.11; D-03 §4; fulfils T-P2-59) models the constructor argument forms (§2, §3): `new Map(m)` is `Map.new:copy` (`JsMap.copy`), `new Map(entries)` over an array of `[K, V]` tuples is `Map.new:entries` (`JsMap.ofEntries`, `ofEntriesM` for number keys), `new Set(s)` is `Set.new:copy` (`JsSet.copy`); every other argument (a string, an iterator, a non-array iterable, a mismatched element type) is refused TSL-E205 with the argument's kind. |
 > | Change History | 1.3 (2026-10-05): CCR-EL-203 — T-BLT-06 (C03.6; D-03 §6) names the call forms of the `Map`, `Set` and `Math` rows (§2–§4): the selected form is recorded on the `libCall` (`libCall.form`, EL-COMP-005 revision 1.15 §6.2, `tsir/0.3`). No modelled shape changes. |
 > | Change History | 1.2 (2026-09-29): CCR-EL-150 — T-P2-22 adds the `Set.prototype.has` translator row (§3): `JsSet.has` for string and boolean elements, `JsSet.hasM` for numbers; other element types stay the opaque external. |
 > | Change History | 1.1 (2026-09-29): CCR-EL-149 — T-P1-21 adds the `frac` fault to number keys (§1): two erased `frac` keys cannot be told apart, so the fallible `…M` operations fail `nonIntegral` and the translator emits `JsSet.ofValuesM` for a `Set` of numbers; the pure operations stay exact for string, boolean and integral/NaN/infinity keys only. |
@@ -63,10 +64,27 @@ ownership decision (ADR-EL-012).
 | `m.keys()`, `m.values()`, `m.entries()` | snapshots in insertion order (the `for…of` iteration source; live iteration is ADR-EL-010's refusal) |
 
 The call forms (`FormId`, recorded on the `libCall` as `form`, EL-COMP-005 §6.2) of
-the `Map` rows: `new Map()` is `Map.new`. The copy and entries-iterable forms
-(`Map.new:copy`, `Map.new:entries`) are declared and not yet modelled (T-BLT-08): a
-call of that shape is the refusal of its constructor, and a `tsir/0.2` document that
-holds one fails decoding (EL-COMP-005 §8.2).
+the `Map` rows:
+
+| Form | Source | Emission |
+| --- | --- | --- |
+| `Map.new` | `new Map()` | `JsMap.empty` |
+| `Map.new:copy` | `new Map(m)`, `m` a `Map`/`ReadonlyMap` of the constructed map's key and value types | `JsMap.copy m` |
+| `Map.new:entries` | `new Map(entries)`, `entries` an array (or read-only array) of `[K, V]` tuples of the constructed map's key and value types, `K` a string, number or boolean | `JsMap.ofEntries (List.map (fun p => (key p.1, p.2)) xs)`; `JsMap.ofEntriesM` when `K` is number (two erased `frac` keys cannot be told apart, §1) |
+
+ECMA-262 §24.1.1.1 iterates the argument in order and `set`s each entry, so a copy
+holds the source's entries in the source's order, and an entries array with a
+duplicated key keeps the key's **first** position and its **last** value (the rows of
+`scripts/grids/collections.mjs` are Node's own results, `-0` folded into `0` and `NaN`
+keys found). Under value semantics the copy is the same value: `JsMap.copy` is the
+identity (`@[simp] copy_eq`, `rfl`), a named function so the row has a name to emit.
+
+Every other argument is refused **TSL-E205** (EL-COMP-008) with a detail that names its
+kind: a string (iterating one, code units or code points, is EL-COMP-012's decision), an
+iterator or other non-array iterable (a `Set`, a `Map` as entries, `m.keys()`), an
+undefined, null or optional argument, a non-`[K, V]` array, or a mismatched element type
+(an argument whose key or value type differs from the constructed map's). A `tsir/0.2`
+document is decoded by the same rules (EL-COMP-005 §8.2).
 
 ## 3. `Set`
 
@@ -83,9 +101,13 @@ names (`JsKey.str`/`JsKey.bool`); over numbers it is the fallible `JsSet.hasM`
 (§1). A set of another element type (records: identity-keyed, EL-COMP-007
 R-Identity; unions) keeps the opaque external (T-P2-22).
 
-Call forms: `s.has(v)` is `Set.has`; `new Set()` is `Set.new` and `new Set(xs)` over an
-array is `Set.new:array` (`Set.new:copy`, the copy of another set, is declared and
-not yet modelled, T-BLT-08).
+Call forms: `s.has(v)` is `Set.has`; `new Set()` is `Set.new`; `new Set(xs)` over an
+array is `Set.new:array`; `new Set(s)` over a `Set`/`ReadonlySet` of the constructed
+set's element type is `Set.new:copy`, emitted as `JsSet.copy s` (ECMA-262 §24.2.1.1: the
+copy holds the source's values in the source's order; under value semantics it is the
+same value, `JsSet.copy` is the identity with `@[simp] copy_eq`, `rfl`). `new Set("ab")`,
+an iterator, any other non-array iterable and a mismatched element type are refused
+TSL-E205 with the argument's kind (§2).
 
 ## 4. `Math`
 

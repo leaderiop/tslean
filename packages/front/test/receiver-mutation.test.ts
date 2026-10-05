@@ -221,9 +221,9 @@ const FRESH_OPERANDS: ReadonlyArray<readonly [string, TsirExpr]> = [
   ["array literal", freshArray],
   ["object literal", { k: "object", decl: "t:r" as never, fields: [], ...meta }],
   ["spread update", { k: "spreadUpdate", base: varOf("l:p"), fields: [], ...meta }],
-  ["new Map", { k: "libCall", model: "lib:es/Map#constructor" as never, receiver: null, args: [], ...meta }],
+  ["new Map", { k: "libCall", model: "lib:es/Map#constructor" as never, form: "Map.new", receiver: null, args: [], ...meta }],
   ["slice copy", { k: "extCall", ext: "x:es/ReadonlyArray#prototype.slice" as never, receiver: varOf("l:p"), args: [], ...meta }],
-  ["map result", { k: "libCall", model: "lib:es/ReadonlyArray#prototype.map" as never, receiver: varOf("l:p"), args: [], ...meta }],
+  ["map result", { k: "libCall", model: "lib:es/ReadonlyArray#prototype.map" as never, form: "Array.map", receiver: varOf("l:p"), args: [], ...meta }],
   ["cast of a literal", { k: "assumeCast", arg: freshArray, to: { k: "num" }, assumption: "a:1" as never, ...meta }],
   ["conditional of literals", { k: "cond", test: lit(1), then: freshArray, else: freshArray, ...meta }],
 ]
@@ -243,7 +243,7 @@ describe("T-P0-47 the check over TSIR: every catalogue writer x operand kind", (
   })
 
   it("refuses the libCall form of a mutating model as well", () => {
-    const expr: TsirExpr = { k: "libCall", model: "lib:es/Array#prototype.push" as never, receiver: varOf("l:out"), args: [lit(1)], ...meta }
+    const expr: TsirExpr = { k: "libCall", model: "lib:es/Array#prototype.push" as never, form: null, receiver: varOf("l:out"), args: [lit(1)], ...meta }
     expect(findReceiverMutations([{ k: "expr", expr }])).toHaveLength(1)
   })
 

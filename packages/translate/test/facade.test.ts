@@ -24,6 +24,7 @@ const FN: TsirType = { k: "fn", params: [NUM], result: BOOL, throws: null } as u
 const FN2: TsirType = { k: "fn", params: [NUM, NUM], result: BOOL, throws: null } as unknown as TsirType
 const arrayOf = (elem: TsirType): TsirType => ({ k: "array", elem, readonly: false }) as TsirType
 const setOf = (elem: TsirType): TsirType => ({ k: "set", elem }) as unknown as TsirType
+const mapOf = (key: TsirType, value: TsirType): TsirType => ({ k: "map", key, value }) as unknown as TsirType
 
 /** A synthetic call: operands named `r` (receiver) and `a`, `b`, `c` (arguments), as the emitter hands them over. */
 function call(form: FormId, over: Partial<FacadeCall> & { readonly argc?: number } = {}): FacadeCall {
@@ -151,21 +152,32 @@ describe("per-form emission (no Lean)", () => {
     expect(emit(call("Set.new", { args: [], resultType: setOf(NUM) }))).toEqual({ fn: "TsLean.JsSet.ofValuesM", monadic: true, args: ["[]"] })
   })
 
+  it("new Map(m) and new Set(s) are the identity copies, pure", () => {
+    expect(emit(call("Map.new:copy", { args: ["(m)"], resultType: mapOf(STR, NUM) }))).toEqual({ fn: "TsLean.JsMap.copy", monadic: false, args: ["(m)"] })
+    expect(emit(call("Set.new:copy", { args: ["(s)"], resultType: setOf(STR) }))).toEqual({ fn: "TsLean.JsSet.copy", monadic: false, args: ["(s)"] })
+    expect(emit(call("Set.new:copy", { args: ["(s)"], resultType: setOf(NUM) }))).toEqual({ fn: "TsLean.JsSet.copy", monadic: false, args: ["(s)"] })
+  })
+
+  it("new Map(entries) maps the key over the pairs by the result's key kind; number keys use the fallible ofEntriesM", () => {
+    const pairs = (key: string): string => `(_root_.List.map (fun p => (${key} p.1, p.2)) (xs))`
+    expect(emit(call("Map.new:entries", { args: ["(xs)"], resultType: mapOf(STR, NUM) }))).toEqual({ fn: "TsLean.JsMap.ofEntries", monadic: false, args: [pairs("TsLean.JsKey.str")] })
+    expect(emit(call("Map.new:entries", { args: ["(xs)"], resultType: mapOf(BOOL, STR) }))).toEqual({ fn: "TsLean.JsMap.ofEntries", monadic: false, args: [pairs("TsLean.JsKey.bool")] })
+    expect(emit(call("Map.new:entries", { args: ["(xs)"], resultType: mapOf(NUM, STR) }))).toEqual({ fn: "TsLean.JsMap.ofEntriesM", monadic: true, args: [pairs("TsLean.JsKey.num")] })
+  })
+
   it("new Set(xs) maps the key over the list, by the result's element kind", () => {
     expect(emit(call("Set.new:array", { args: ["(xs)"], resultType: setOf(STR) }))).toEqual({ fn: "TsLean.JsSet.ofValues", monadic: false, args: ["(_root_.List.map TsLean.JsKey.str (xs))"] })
     expect(emit(call("Set.new:array", { args: ["(xs)"], resultType: setOf(BOOL) }))).toEqual({ fn: "TsLean.JsSet.ofValues", monadic: false, args: ["(_root_.List.map TsLean.JsKey.bool (xs))"] })
     expect(emit(call("Set.new:array", { args: ["(xs)"], resultType: setOf(NUM) }))).toEqual({ fn: "TsLean.JsSet.ofValuesM", monadic: true, args: ["(_root_.List.map TsLean.JsKey.num (xs))"] })
   })
 
-  it("the forms T-BLT-08 models, and Array.isArray (a type test), refuse with TSL-E500", () => {
-    for (const form of ["Map.new:copy", "Map.new:entries", "Set.new:copy"] as const) {
-      const out = FACADE[form].emit(call(form, { args: ["(x)"] }))
-      expect(out, form).toBeInstanceOf(TranslatorRefusal)
-      expect((out as TranslatorRefusal).code).toBe("TSL-E500")
-      expect((out as TranslatorRefusal).detail).toContain("not modelled yet (T-BLT-08)")
-      expect(FACADE[form].names).toEqual([])
-    }
-    expect(FACADE["Array.isArray"].emit(call("Array.isArray", { args: ["(x)"] }))).toBeInstanceOf(TranslatorRefusal)
+  it("Array.isArray (a type test) is the one form with no emission: it refuses with TSL-E500", () => {
+    const out = FACADE["Array.isArray"].emit(call("Array.isArray", { args: ["(x)"] }))
+    expect(out).toBeInstanceOf(TranslatorRefusal)
+    expect((out as TranslatorRefusal).code).toBe("TSL-E500")
+    expect(FACADE["Array.isArray"].names).toEqual([])
+    // Every other form emits: no row is a placeholder (T-BLT-08 replaced the three "not modelled yet" rows).
+    for (const form of FORM_IDS.filter((f) => f !== "Array.isArray")) expect(FACADE[form].names.length, form).toBeGreaterThan(0)
   })
 })
 
@@ -193,11 +205,23 @@ describe("emitExpr reads the recorded form", () => {
     expect(refused.declarationText).toContain("has no facade row")
   })
 
-  it("a form with no emission is refused TSL-E500 (not modelled yet)", () => {
-    const refused = translateOne({ expr: libCall("lib:es/Set#constructor", "Set.new:copy", { receiver: null, type: setOf(NUM) }) }, { params })
+  it("a form with no emission (Array.isArray, a type test) is refused TSL-E500", () => {
+    const refused = translateOne({ expr: libCall("lib:es/Array#isArray", "Array.isArray", { receiver: null, args: [xs], type: BOOL }) }, { params })
     expect(refused.outcome.status).toBe("refused")
     expect(refused.declarationText).toContain("TSL-E500")
-    expect(refused.declarationText).toContain("T-BLT-08")
+    expect(refused.declarationText).toContain("type test")
+  })
+
+  it("the constructor copies emit their rows through emitExpr: pure terms, the entries by the key kind", () => {
+    const m = { k: "var", ref: "l:m", type: mapOf(STR, NUM), span: SPAN } as unknown as TsirExpr
+    const s = { k: "var", ref: "l:s", type: setOf(NUM), span: SPAN } as unknown as TsirExpr
+    const entries = { k: "var", ref: "l:es", type: arrayOf({ k: "tuple", elems: [NUM, STR], readonly: false } as unknown as TsirType), span: SPAN } as unknown as TsirExpr
+    const copyMap = translateOne({ expr: libCall("lib:es/Map#constructor", "Map.new:copy", { receiver: null, args: [m], type: mapOf(STR, NUM) }) }, { params: { m: mapOf(STR, NUM) } })
+    expect(copyMap.bodyLines).toEqual(["return (TsLean.JsMap.copy m)"])
+    const copySet = translateOne({ expr: libCall("lib:es/Set#constructor", "Set.new:copy", { receiver: null, args: [s], type: setOf(NUM) }) }, { params: { s: setOf(NUM) } })
+    expect(copySet.bodyLines).toEqual(["return (TsLean.JsSet.copy s)"])
+    const numeric = translateOne({ expr: libCall("lib:es/Map#constructor", "Map.new:entries", { receiver: null, args: [entries], type: mapOf(NUM, STR) }) }, { params: { es: entries.type } })
+    expect(numeric.bodyLines[0]).toMatch(/^let ofEntriesM(_\d+)? ← TsLean\.JsMap\.ofEntriesM \(_root_\.List\.map \(fun p => \(TsLean\.JsKey\.num p\.1, p\.2\)\) es\)$/)
   })
 
   it("binds a fallible row and keeps a pure row a term", () => {

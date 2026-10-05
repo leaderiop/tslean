@@ -1,4 +1,3 @@
-import { libCallForm } from "@ts-lean/tsir/builtins"
 import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { TranslatorRefusal } from "./refusal.ts"
@@ -46,6 +45,9 @@ export function setKey(elem: TsirType): string {
   return elem.k === "num" ? JS_KEY_NUM : elem.k === "bool" ? JS_KEY_BOOL : JS_KEY_STR
 }
 
+/** The `JsKey` constructor a map keyed by the RESULT's key type holds. */
+const mapKey = (type: TsirType): string => (type.k === "map" ? setKey(type.key) : JS_KEY_STR)
+
 const setElemKey = (type: TsirType | null): string => (type !== null && type.k === "set" ? setKey(type.elem) : JS_KEY_STR)
 
 const recv = (call: FacadeCall): readonly string[] => (call.receiver === null ? [] : [call.receiver])
@@ -66,8 +68,6 @@ const noEmission = (form: FormId, why: string): FacadeRow => ({
   names: [],
   emit: () => new TranslatorRefusal("TSL-E500", `the library call form \`${form}\` ${why}`),
 })
-
-const notModelled = (form: FormId): FacadeRow => noEmission(form, "is not modelled yet (T-BLT-08)")
 
 /** `includes` (SameValueZero, ECMA-262 §7.2.11) and `indexOf` (strict equality, §7.2.14) over number elements: the
  * equality function leads. Both are FALLIBLE: two erased `frac` operands cannot be compared, so the equality fails
@@ -155,13 +155,26 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
     },
   },
   "Map.new": pureFirst("TsLean.JsMap.empty"),
-  "Map.new:copy": notModelled("Map.new:copy"),
-  "Map.new:entries": notModelled("Map.new:entries"),
+  // `new Map(m)` (ECMA-262 §24.1.1.1): the copy iterates the source in insertion order and `set`s each entry, so under
+  // value semantics it is the same value: the identity `JsMap.copy` (`copy_eq`, `rfl`). Pure; no key is compared.
+  "Map.new:copy": { names: ["TsLean.JsMap.copy"], emit: (call) => ({ fn: "TsLean.JsMap.copy", monadic: false, args: [...call.args] }) },
+  // `new Map(entries)` over an array of [K, V] tuples: the entries are seeded by `set` in order (a duplicate key keeps its
+  // first position and takes the last value), the keys wrapped in the key of the RESULT's key type. A map keyed by numbers
+  // is built by the fallible `ofEntriesM` (two `frac` keys cannot be told apart, T-P1-21), as `Set.new:array` does.
+  "Map.new:entries": {
+    names: ["TsLean.JsMap.ofEntries", "TsLean.JsMap.ofEntriesM", "_root_.List.map", JS_KEY_NUM, JS_KEY_BOOL, JS_KEY_STR],
+    emit: (call) => {
+      const key = mapKey(call.resultType)
+      const numeric = key === JS_KEY_NUM
+      return { fn: numeric ? "TsLean.JsMap.ofEntriesM" : "TsLean.JsMap.ofEntries", monadic: numeric, args: [`(_root_.List.map (fun p => (${key} p.1, p.2)) ${call.args[0]})`] }
+    },
+  },
   // `new Set()` and `new Set(xs)`: the elements are wrapped in the key of the RESULT's element type; a set of
   // numbers is built by the fallible `ofValuesM` (two `frac` elements cannot be told apart, T-P1-21).
   "Set.new": setConstructor(false),
   "Set.new:array": setConstructor(true),
-  "Set.new:copy": notModelled("Set.new:copy"),
+  // `new Set(s)` (ECMA-262 §24.2.1.1): the same value under value semantics, the identity `JsSet.copy`. Pure.
+  "Set.new:copy": { names: ["TsLean.JsSet.copy"], emit: (call) => ({ fn: "TsLean.JsSet.copy", monadic: false, args: [...call.args] }) },
 }
 
 function setConstructor(withArray: boolean): FacadeRow {
@@ -184,7 +197,7 @@ export function facadeNames(): readonly string[] {
 /** Whether the call binds with `←`, without emitting its operands: the row's own `monadic`, read on placeholder
  * operands (it depends only on the types). A call with no form, or a form with no emission, is taken to be fallible. */
 export function facadeMonadic(call: Extract<TsirExpr, { readonly k: "libCall" }>, types: TypeResolver): boolean {
-  const form = libCallForm(call, types)
+  const form = call.form
   if (form === null) return true
   const operands = call.args.map(() => "_")
   const emitted = FACADE[form].emit({
@@ -192,9 +205,9 @@ export function facadeMonadic(call: Extract<TsirExpr, { readonly k: "libCall" }>
     receiver: call.receiver === null ? null : "_",
     args: operands,
     bareArgs: operands,
-    receiverType: call.receiver === null ? null : call.receiver.type,
+    receiverType: call.receiver === null ? null : types.resolve(call.receiver.type),
     argTypes: call.args.map((a) => a.type),
-    resultType: call.type,
+    resultType: types.resolve(call.type),
   })
   return emitted instanceof TranslatorRefusal ? true : emitted.monadic
 }

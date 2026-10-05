@@ -14,7 +14,7 @@ import type { ConversionSite } from "./convert.ts"
 import { assertNever, refuse, TranslatorRefusal } from "./refusal.ts"
 import { assignedOuterLocals } from "./loops.ts"
 import { FACADE, facadeMonadic, setKey } from "./facade.ts"
-import { builtinConstant, declResolver, libCallForm } from "@ts-lean/tsir/builtins"
+import { builtinConstant, declResolver } from "@ts-lean/tsir/builtins"
 import type { ObjectSource, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
@@ -499,7 +499,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
     case "libCall": {
       // The form is the front end's recorded decision (`libCall.form`); the translator only looks its row up. `null`
       // is a `pkg:` adapter model, or an ES call no form accepts: no facade row.
-      const form = libCallForm(expr, declResolver(declsOf(ctx)))
+      const types = declResolver(declsOf(ctx))
+      const form = expr.form
       if (form === null) return refuse("TSL-E500", `the library call \`${expr.model}\` has no facade row`)
       // `o?.a.f(…)`: the receiver is the chain's `T | undefined`, and the row
       // takes the value. Applying it to the `Option` is a Lean type error at
@@ -526,9 +527,11 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         receiver: receiver === null ? null : arg(receiver.doc),
         args: argDocs.map(arg),
         bareArgs: argDocs.map((d) => render(d)),
-        receiverType: expr.receiver === null ? null : expr.receiver.type,
+        // The key of a Set or Map the form builds or reads is the key of the type it names, aliases followed (the form
+        // accepted the call by that resolved type).
+        receiverType: expr.receiver === null ? null : types.resolve(expr.receiver.type),
         argTypes: expr.args.map((a) => a.type),
-        resultType: expr.type,
+        resultType: types.resolve(expr.type),
       })
       if (emitted instanceof TranslatorRefusal) throw emitted
       const { fn, monadic, args: all } = emitted

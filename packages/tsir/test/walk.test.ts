@@ -55,7 +55,7 @@ describe("one-level child API and field roles (T-P0-38, T-FLOW-02)", () => {
     expect(exprParts({ k: "object", decl: "t:r" as never, fields: [{ name: "x", value: a }, { name: "y", value: b }], ...meta })).toEqual([a, b])
     expect(exprParts({ k: "array", items: [{ k: "item", value: a }, { k: "spread", value: b }], ...meta })).toEqual([a, b])
     expect(exprParts({ k: "spreadMerge", sources: [{ k: "when", test: a, then: [{ k: "props", fields: [{ name: "x", value: b }] }], else: [] }], ...meta })).toEqual([a, b])
-    expect(exprParts({ k: "libCall", model: "lib:es/Probe#m" as never, receiver: null, args: [a], ...meta })).toEqual([a])
+    expect(exprParts({ k: "libCall", model: "lib:es/Probe#m" as never, form: null, receiver: null, args: [a], ...meta })).toEqual([a])
     expect(exprParts({ k: "extCall", ext: "x:e" as never, args: [a], ...meta })).toEqual([a])
     expect(stmtParts({ k: "assign", target: { k: "index", base: { k: "index", base: { k: "local", local: "l:v" as never }, index: a }, index: b }, value: lit(3) })).toEqual([a, b, lit(3)])
     expect(stmtParts({ k: "switch", scrutinee: a, cases: [{ match: { k: "literal", values: [1] }, body: [], fallsThrough: false }], default: null }).length).toBe(2)

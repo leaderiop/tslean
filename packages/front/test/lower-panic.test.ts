@@ -346,8 +346,9 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     expect(named("arrayOf")).toBe("refused:TSL-E305")
     expect(named("fromCallback")).toBe("refused:TSL-E305")
     expect(named("replaceCallback")).toBe("refused:TSL-E305")
-    // `new Map(m)` is refused by the catalogue form (T-BLT-03) before the flow relation runs; T-BLT-08 admits it.
+    // `ReadonlyMap<string, number[]>` into `Map<string, Len>` is a mismatched element type: refused by the catalogue form (T-BLT-03) before the flow relation runs (the same-type copy is T-BLT-08's `Map.new:copy`).
     expect(named("mapFromMap")).toBe("refused:TSL-E205")
+    expect(named("mapFromEntries")).toBe("extracted:")
     for (const name of ["fill", "mapSet", "fromString", "values", "unionParam"]) expect(named(name), name).toBe("refused:TSL-E305")
   })
 
