@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-BLT-13, T-BLT-07, T-BLT-08, T-BLT-12, T-OUT-03]
+depends_on: [T-BLT-13, T-BLT-07, T-BLT-08, T-BLT-12, T-OUT-03, T-BLT-17]
 human_gate: null
 touches:
   - "packages/tsir/src/builtins/catalogue.ts"

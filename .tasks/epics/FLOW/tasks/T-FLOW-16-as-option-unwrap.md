@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-FLOW-05, T-FLOW-06, T-OUT-08]
+depends_on: [T-FLOW-05, T-FLOW-06, T-OUT-08, T-FLOW-19]
 human_gate: null
 touches:
   - "packages/translate/src/convert.ts"

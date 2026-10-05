@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-PIPE-07, T-P0-64, T-P6-02, T-TRK-14]
+depends_on: [T-PIPE-07, T-P0-64, T-P6-02, T-TRK-14, T-FLOW-19]
 human_gate: null
 touches:
   - "scripts/tsl-census.mjs"

@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: critical-path
-depends_on: [T-SRC-03, T-BLT-02, T-BLT-08, T-FLOW-11, T-P2-55]
+depends_on: [T-SRC-03, T-BLT-02, T-BLT-08, T-FLOW-11, T-P2-55, T-BLT-17]
 human_gate: null
 touches:
   - "packages/cli/test/golden/corpus.report.digest.json"

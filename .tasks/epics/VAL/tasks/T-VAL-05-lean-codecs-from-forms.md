@@ -133,6 +133,10 @@ The per-module oracle file references them and no longer defines them.
 - **`.reports/tsl/census/qadi-e2e.json`:** regenerated with `node scripts/tsl-census.mjs --translate` when the qadi checkout is available. It records the TSL-E509 drop. When the checkout is absent, record that in the handoff, and the planner re-runs it at T-VAL-EXIT.
 - **`spec/components/009-drt-encoding.md` §7.3:** codecs are rendered from value forms (`@ts-lean/tsir` `ValueCodec.form`), emitted in the module file, and used by both the oracle and thrown values. Revision bumped; CCR.
 - **`spec/components/008-tsl-diagnostics.md`:** the TSL-E509 row is narrowed (an append-only file, so keep both entries on a rebase conflict).
+- **Review gaps (filed 2026-10-05, PROTOCOL §6.5, from the T-VAL-05 review; amendment, same task):**
+  - **Opaque-throw union key order.** Pin that the key order of the codec union for an opaque thrown value is deterministic and matches the order `leanCodec` renders from the form (a test that permutes declaration order and expects identical output); mutation: sort keys differently.
+  - **`<m>/codec.ts` namespace clash.** Pin and decide what happens when a module's own declaration or a user file path produces the same `<Module>.Codec` namespace (or a `codec.ts` module) as the generated block: either a refusal with a diagnostic or a collision-free spelling; add the fixture and the regression test.
+  - **`leanStr` acceptance grep.** The acceptance below names `function leanStr`; also assert no other definition or import of `leanStr` remains (`rg -n '\bleanStr\b' packages/translate/src` -> no match).
 
 ## Interface
 
@@ -195,6 +199,8 @@ export function codecBlock(mod: TsirModule, codec: ValueCodec, groups: TypeGroup
 - [ ] `pnpm ts-lean verify --gate` → PROVEN count ≥ the baseline recorded in the handoff; TSL-E509 count in the corpus ≤ baseline (recorded)
 - [ ] Spec 009 §7.3 and the TSL-E509 row updated; spec scripts → exit 0
 - [ ] Regenerated artifacts (D-11 R2/R3): after the TSIR and Lean generators, `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, and `pnpm vitest run packages/cli/test/verify.test.ts` passes. Claims comparison: `diff <(git show main:packages/cli/test/golden/corpus.report.digest.json | jq '{verdict, steps, summary, register, theorems}') <(jq '{verdict, steps, summary, register, theorems}' packages/cli/test/golden/corpus.report.digest.json)` → empty, or every changed line is listed and justified in the handoff. A theorem leaving `PROVEN`, a verdict or step-status change, or a removed register id blocks the merge unless this task names it as expected. Reviewer (PROTOCOL §9, D-11 R4): after rebasing, re-run the generators in order (TSIR goldens → Lean corpus → digest) and repeat the comparison against the rebased `main`.
+- [ ] `rg -n '\bleanStr\b' packages/translate/src` -> no match (no definition, import or call survives)
+- [ ] The opaque-throw union key order and the `<m>/codec.ts` namespace-clash tests exist in `packages/translate/test/throw-values.test.ts` / `oracle.test.ts`, and their recorded mutations fail them
 - [ ] `pnpm check` exits 0
 - [ ] `node .tasks/tracker.mjs` exits 0
 
