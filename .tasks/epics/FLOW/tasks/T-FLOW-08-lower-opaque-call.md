@@ -208,3 +208,22 @@ export function lowerOpaqueCall(ctx: LowerContext, site: OpaqueCallSite, node: O
 - Deviations: (1) accepted (node shape without the tag: needed for the guard to hold; T-BLT-06's form field flows through the Omit); (2) accepted; (3) accepted, see Soundness; (4) accepted.
 - Open: pre-existing, outside this task: explicit-type-argument `Effect.gen<never, Len>` result flow unchecked (see Soundness); user-call/lowering-level asymmetry for accessor calls (only observable below exactness).
 - Next: implementer: F1 and F2 (F3 optional), re-run the mutations M9, M10, N1, N11, N11b, then set status review. The reviewer re-runs steps 1-4 on the new diff, then rebases, runs the full gate once, and merges.
+
+### 2026-10-05T08:30Z · claude-impl-FLOW08 · in-progress → review
+- Did: F1 closed: new fixture `fixtures/opaque-call/effect/` (port operation `portOpFlow`, `arrUse`, `arrUseSync`, with record controls `portOpRecord`, `rulesUse`, `rulesUseSync`) and a guard (b) case (keepEffectComputations: true) asserting located E305 and the messages `argument 1 of s.put (number[]) …`, `Arr.use`, `Arr.useSync`. F2 closed: the regex is replaced by a comment-blanked token scan (key `k` as identifier, quoted or literal computed key; value `libCall`/`extCall` through parentheses and any continuation: `,` `}` `as` `satisfies`; string interiors ignored; type positions exempt: after `readonly`, followed by `|` or `;`, or inside a generic-argument `{ … }`). Deviation from the requested AST scan: the workspace's `typescript` is 7.0.2 (native), which exposes no JavaScript AST API (`ts.createSourceFile` is undefined), and a parser dependency would touch package.json/lockfile. Residual limits N3 (indirect tag) and N4 (`"lib"+"Call"`) are recorded in the test header. Non-vacuity now flags: plain, multi-line, `as const`, N1 spread-then-k-last, N2 computed key, N11 satisfies, N11b k last without comma, quoted key with parentheses; and ignores type positions, comments, strings, other tags. F3 closed: `withoutComments` is copied, no import of a test file (22 tests, no re-registered walk-guard tests). Rebased onto main 13750d4f (no tracker edits).
+- Acceptance:
+  - `pnpm vitest run packages/front/test/opaque-call-guard.test.ts` exit 0, 22 passed
+  - `pnpm vitest run packages/front packages/tsir` exit 0, 77 files, 5707 passed
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0
+  - `gen-tsir-goldens.mjs --check` exit 0; `gen-corpus-lean.mjs --check` exit 0
+  - census: branch vs clean main worktree, `.reports/tsl/census/qadi.json` cmp IDENTICAL
+  - full `pnpm check` not run (diff outside the §7 trigger list)
+- Tree: `git rev-parse HEAD^{tree}` of the final commit; base main 13750d4f
+- Baseline-only: yes
+- Probes: killed: M1 (9 tests), M4, M5 (2), M6, M8 (2), M9 port operation as synthesized (1), M10 Tag.use/useSync as synthesized (1), and literals added to expr.ts in the forms N1 `{ ...x, k: "libCall" }`, N2 `{ ["k"]: "libCall" }`, N11 `satisfies`, N11b `{ model: "m", k: "extCall" }` (each by guard (a)). Survivor: M7 block owner as synthesized (accepted by review, unobservable). N5-N9 (production-side relation/span/code mutations) were not re-run because the production files are unchanged since the reviewed commit; the rebase did not touch them.
+- Regenerated artifacts: unchanged
+- Flakes: none (load < 8)
+- Evidence: commits on tsl/T-FLOW-08-lower-opaque-call
+- Deviations: 5. The guard is a token scan, not an AST scan (reason above); accepted limits N3/N4.
+- Open: the pre-existing `Effect.gen<never, Len>(function* () { return xs })` hole noted by the reviewer is untouched (to be filed separately).
+- Next: reviewer: re-run steps 1-4 and the full gate once after the final rebase.
