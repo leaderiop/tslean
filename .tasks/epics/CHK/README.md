@@ -27,6 +27,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | C09.9 | **Soundness.** Anonymous object types are keyed by field names only: `{a: number[]}` and `{a: string[]}` in one module share one record, the first wins and the declared Lean parameter type is wrong; found by T-BLT-10 | T-CHK-11 |
 | C09.10 | A project that includes or imports a file outside `repoRoot` throws `ts-lean internal error` from project and span loading instead of a located loader refusal (`TSL-E005`, CCR-EL-199); found by the T-FLOW-15 reviewer | T-CHK-12 |
 | C09.11 | The bounded panic sweep misses 7 of 54 `certain` wraps; 17 reached survivors are argued, not disproved; the exhaustive run has no gate; found by the T-CHK-04 reviewer | T-CHK-13 |
+| C09.12 | `defaultOfType` reads `typeParameter.default`, TypeScript 7 names it `defaultType`: a defaulted generic always refuses `TSL-E122` (over-refusal); the fix changes acceptance; found by the T-CHK-05 implementer | T-CHK-14 |
 
 ## Tasks
 
@@ -45,6 +46,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | [T-CHK-11](tasks/T-CHK-11-record-identity-by-structure.md) ★ | Record identity keyed by the full structural type (field names, types, `readonly`, optionality): distinct declarations with deterministic names, or a refusal; Node-vs-Lean regression tests (found by T-BLT-10; filed under PROTOCOL §6.5) | M |
 | [T-CHK-12](tasks/T-CHK-12-project-outside-repo-root.md) | A project outside the repository root is refused `TSL-E005` (located, CCR-EL-199) instead of throwing; sweep of project and span loading throws; ordered after T-CHK-07 and the open editors of spec 008 (V8) | S |
 | [T-CHK-13](tasks/T-CHK-13-panic-sweep-hardening.md) | Panic-sweep hardening: name the 7 sites the bounded sweep misses, disprove or fix the 17 argued survivors, gate the exhaustive run (low priority; filed under PROTOCOL §6.5) | M |
+| [T-CHK-14](tasks/T-CHK-14-type-parameter-defaults.md) ★ | Type-parameter defaults are read through the adapter (`defaultType`), dependent defaults substituted; Node-vs-Lean rows; regenerated artifacts explained; fixes an over-refusal that changes acceptance (found by T-CHK-05; filed under PROTOCOL §6.5) | M |
 | [T-CHK-EXIT](tasks/T-CHK-EXIT-chk-exit.md) | Exit gate, deletion check, test replacement, glossary | S |
 
 ★ `priority: critical-path` (soundness-bearing).
@@ -96,7 +98,8 @@ flowchart TD
   CHK09 --> CHK10[T-CHK-10 for-of head binding kinds]
   CHK06 --> CHK11[T-CHK-11 record identity by structure ★]
   CHK07 --> CHK12[T-CHK-12 project outside repo root]
-  CHK01 & CHK02 & CHK03 & CHK04 & CHK05 & CHK06 & CHK07 & CHK08 & CHK09 & CHK10 & CHK11 & CHK12 --> EXIT
+  CHK05 & CHK07 & CHK13 --> CHK14[T-CHK-14 type-parameter defaults ★]
+  CHK01 & CHK02 & CHK03 & CHK04 & CHK05 & CHK06 & CHK07 & CHK08 & CHK09 & CHK10 & CHK11 & CHK12 & CHK13 & CHK14 --> EXIT
   subgraph ext_out[Other epics waiting on CHK]
     FLOW08[T-FLOW-08 lowerOpaqueCall]
     FLOW11[T-FLOW-11 total opaque relation]
