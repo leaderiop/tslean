@@ -3,7 +3,7 @@ id: T-TRK-08
 title: "scripts/mutation-demo.mjs mutates a temp copy, not fixtures/apps/permission-key.ts; the purity pin covers scripts/** mutation demos; el-check scratch dir investigated; static-tripwire survivors hardened"
 phase: TRK
 lane: process
-status: review
+status: done
 owner: impl-T-TRK-08
 claimed_at: 2026-10-05T01:19Z
 size: S
@@ -177,3 +177,11 @@ No script in the repository (and nothing a script spawns) rewrites, even transie
   - Full `pnpm check`, once, on the final tree (load ~13 at start) -> exit 0, "all steps passed", exactly 3 KNOWN-FAILURE lines (`evaluate-decision.differential`), 227/228 files, 7316/7319 tests.
 - Probes: G mutant (the `tmpDir` prefix strip removed) -> KILLED by the new diagnostics test; F1 mutant (`cwd: tmpDir`) -> KILLED by the cwd test. The 16 round-2 purity mutants are unchanged in their targets. H (diagnostics regex narrowed back) accepted per the reviewer.
 - Deviations: none. Open: the wiring follow-up (reviewer files it).
+
+### 2026-10-05T04:35Z · reviewer-T-TRK-08 · review → done (round 3: approved)
+- Verdict: **APPROVED**. Branch HEAD 6e36c44c was already on main tip 1c00aa8a (merge-base == main); no rebase needed.
+- Delta since round 2 read: `tests/contract-command.test.ts` (shared `withStubLean`, `.elan` dir built from pieces, new failing-check diagnostics test), one comment in `tests/test-tree-purity.test.ts`; `src/cli.ts` unchanged since round 2 (the 14-case old/new comparison, the pinned-4.34.0 wrapper probe and the space-in-TMPDIR probe of round 2 stand).
+- Re-run: `node scripts/check-lean-seam.mjs` 0; `vitest run tests/test-tree-purity.test.ts tests/vitest-projects.test.ts tests/contract-command.test.ts` 0 (3 files, 45 tests); `node scripts/check-mutation-demo-copy.mjs` 0 (1269 reads, 0 mutated); `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs` 0.
+- Mutations this round (purity + contract-command files): G strip removed KILLED (new diagnostics test); H regex narrowed SURVIVED (accepted: harmless while the strip exists); B `restored = true` KILLED; C `SCRIPT_ALLOWED` widened KILLED; lean back to `cwd: tmpDir` KILLED (2); destination rule reverted KILLED; seam also writes repo fixture KILLED (2); scratch back in cwd KILLED (3); M4 seam without `rmSync` KILLED (2). 9 run, 8 killed, 1 accepted survivor (H). Across rounds: 22 run (5+8+9), 0 unexplained survivors.
+- Full `pnpm check` on the final tree (load 11 at start): exit 0, `run-check: all steps passed`, exactly 3 KNOWN-FAILURE lines (`evaluate-decision.differential`), 227/228 files, 7316/7319 tests. Baseline-only: yes.
+- Follow-up (coordinator files, not filed here): wire `scripts/check-mutation-demo-copy.mjs` into the gate (DoD row + CCR, or `SPAWNING_TESTS`).
