@@ -40,6 +40,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | C09.24 | **Capability gap.** No TSIR rest flag: rest declarations, lambdas, calls and callbacks are refused `TSL-E230` after T-CHK-21 (G1; includes the generic `...xs: T[]` re-check, G2) | T-CHK-25 |
 | C09.25 | **Soundness.** A function type with a rest parameter still maps to a one-list `fn` type when only used as a parameter or field type (G3) | T-CHK-24 (refuse) · T-CHK-25 (model) |
 | C09.26 | A refused non-string enum declared in the project maps to a dangling `ref` because `ids` is read before `refusedEnums` (no unsound effect found) | T-CHK-26 |
+| C09.27 | **Red main.** The translate tuples test pins `TSL-E217` for a call of a rest signature after T-CHK-21 made it `TSL-E230` (the cheap gate missed it) | T-CHK-27 |
 | C09.18 | `declIdFor` falls back to an absolute path outside the repository root (reachable for `files`-gathered declarations); found by the T-CHK-18 implementer | T-CHK-11 |
 
 ## Tasks
@@ -70,6 +71,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | [T-CHK-24](tasks/T-CHK-24-refuse-rest-function-types.md) ★ | A function type with a rest parameter is refused by kind in the type mapper (found by the T-CHK-21 review; filed under PROTOCOL §6.5) | S |
 | [T-CHK-25](tasks/T-CHK-25-rest-parameter-support.md) | Real rest-parameter support: TSIR rest flag, call-site packing, DRT spread, Lean emission, refusals lifted, Node-vs-Lean rows (found by T-CHK-21; filed under PROTOCOL §6.5) | L |
 | [T-CHK-26](tasks/T-CHK-26-refused-enum-refuses-by-kind.md) | A refused non-string enum refuses by kind before the declaration-id lookup (found by the T-FLOW-11 review) |
+| [T-CHK-27](tasks/T-CHK-27-tuples-test-pins-rest-call-code.md) ★ | Repair the translate tuples test that pins `TSL-E217` for a call of a rest signature (hotfix for a red main; filed under PROTOCOL §6.5) | S |
 | [T-CHK-EXIT](tasks/T-CHK-EXIT-chk-exit.md) | Exit gate, deletion check, test replacement, glossary | S |
 
 ★ `priority: critical-path` (soundness-bearing).

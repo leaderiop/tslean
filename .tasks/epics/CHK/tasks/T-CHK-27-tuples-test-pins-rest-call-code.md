@@ -1,0 +1,61 @@
+---
+id: T-CHK-27
+title: "Repair the translate tuples test that still pins TSL-E217 for a call of a rest signature (main is red)"
+phase: CHK
+lane: translate
+status: claimed
+owner: impl-T-CHK-27
+claimed_at: 2026-10-05T17:05:10Z
+size: S
+priority: critical-path
+depends_on: [T-CHK-21]
+human_gate: null
+touches:
+  - "packages/translate/test/tuples.test.ts"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+decision: [D-09]
+findings: [C09.27]
+fulfils: []
+relates: [T-CHK-21, T-CHK-24, T-CHK-25]
+---
+
+# T-CHK-27 — the tuples test pins the pre-T-CHK-21 code for a call of a rest signature
+
+> **Filed 2026-10-05 under PROTOCOL §6.5 as an urgent hotfix** (`[filer-constraint]`): `pnpm vitest run packages/translate/test/tuples.test.ts` fails on clean `main` (5c26a178 and later), so `pnpm check` is red beyond the three known failures. Found by the T-FLOW-06 closer. It is a test-only repair (a soundness-neutral hotfix); `critical-path` here only expresses "pick first, main is red".
+
+## Goal
+`packages/translate/test/tuples.test.ts` passes on `main`: the `callRestTuple` row expects the code the front end now emits, and asserts the refusal message names the rest signature, without weakening any other row.
+
+## Why
+T-CHK-21 refuses a call whose resolved signature has a rest parameter (`refuseArrayRestCall`, `TSL-E230`, in `lowerCall`) before the call of a refused declaration is reported as `TSL-E217`. The fixture `packages/translate/test/fixtures/tuples/refused.ts` `callRestTuple` calls `restTuple(1, "x")` (a tuple-typed rest parameter), so its code moved from `TSL-E217` to `TSL-E230` while the row at `tuples.test.ts:370` still expects `TSL-E217`. T-CHK-21 was merged on the cheap gate, which did not run the translate suite.
+
+## Findings addressed
+- C09.27: closed (row updated, message pinned, other pins searched).
+
+## Decision
+- D-09 (the front end refuses by kind what it cannot model): the new code is the correct one; the test follows the behaviour, the behaviour is not changed.
+
+## Read first
+- `.tasks/epics/CHK/tasks/T-CHK-21-array-rest-parameters-consistent-with-call-sites.md` handoff log.
+- `packages/front/src/lower/context.ts#refuseArrayRestCall`, `packages/front/src/lower/expr.ts#lowerCall`.
+
+## Deliverables
+- `packages/translate/test/tuples.test.ts`: `callRestTuple` expects `TSL-E230` and its row text says it is the call of a rest signature; the front-row assertions also check the refusal message names the rest signature (a `message` field on front rows, used only where given).
+- A repo-wide search (`rg callRestTuple`, `rg TSL-E217`, rest) for any other test, fixture or doc that pins `TSL-E217` for a call of a rest signature; fix each.
+
+## Acceptance criteria
+- [ ] `pnpm vitest run packages/translate/test/tuples.test.ts` passes.
+- [ ] Mutation: the row changed back to `TSL-E217`, and T-CHK-21's call-site guard reverted, each fail the test.
+- [ ] translate and front vitest suites in full, typecheck:packages, check-front-hygiene, `node scripts/check-plan.mjs`, every `scripts/gen-*.mjs --check`, and one full `pnpm check` (exit 0 with exactly the three KNOWN-FAILURE lines).
+
+## Pitfalls
+- Do not delete the row or relax it to "any refusal code".
+
+## Out of scope
+- Any change to `packages/front/src`; rest-parameter support (T-CHK-25).
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
