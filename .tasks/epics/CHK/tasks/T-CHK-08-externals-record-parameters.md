@@ -3,7 +3,7 @@ id: T-CHK-08
 title: "Externals record their checker-resolved parameter types, or the empty params are made normative"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: impl-CHK-08
 claimed_at: 2026-10-05T07:02Z
 size: S
@@ -69,8 +69,8 @@ relates: [T-BUG-06, T-CHK-01]
 ## Acceptance criteria
 - [x] Option A: `pnpm vitest run packages/front/test/externals-params.test.ts packages/front/test/externals-register.test.ts` → pass, and for every golden external `params.length` equals the resolved signature's parameter count; or option B: spec 005 §2 and the schema comment agree with the code, and `rg -n "declarations\?\.\[0\]" packages/front/src/lower/module.ts` → no match.
 - [x] Regenerated artifacts: `gen-tsir-goldens --check`, `gen-corpus-lean --check` → identical after regeneration; the digest's claims part (`verdict`, `steps`, `summary`, `register`, `theorems`) is unchanged, or each change is justified.
-- [ ] `pnpm check` exits 0.
-- [ ] `node .tasks/tracker.mjs` exits 0.
+- [x] `pnpm check` exits 0.
+- [x] `node .tasks/tracker.mjs` exits 0.
 
 ## Pitfalls
 - Parameter declarations are lazy handles; use the adapter, not `declarations[0]`.
@@ -101,3 +101,16 @@ relates: [T-BUG-06, T-CHK-01]
 - Deviations: (1) `touches` extended (translate/src/externals.ts, guard.test.ts, fixture dir, regenerated artifacts) because renderExternal could not stay as it was (see Did); no overlapping open task. (2) `guard.test.ts` expectation for the template string changed (new vocabulary), a deliberate pin update, not a regression guard of the task's list. (3) Package-call coverage uses `expect.assertions(n: number)` from vitest (an Effect-package call is refused E401 by the adapter, others returned types too deep for the mapper); its id contains a content-hashed chunk name so the test finds it by `origin.k === package && export === assertions`.
 - Open: `Number.isInteger(n)` records `opaque` for `unknown` (the type cannot be mapped in v0); none new. The `FunsExternal` template remains unconsumed by any gate (pre-existing).
 - Next: nothing blocks. Reviewer: run R4 after rebase (goldens -> corpus -> digest).
+
+### 2026-10-05T09:45Z · reviewer-CHK-08 · review → done
+- Did: independent review of the Option A diff against Deliverables / Out of scope / Pitfalls; rebased onto main ebbc0726 (main moved by plan/tasks files only; code and artifacts unaffected), ff-merged. Verified: `externalParameters` reads `resolvedSignature` (the checker's chosen overload, generic callee instantiated) + `signatureShape.parameters` (which excludes the `this` parameter and the member receiver) + `parameterType`; optional parameter -> `option`, an unmappable type (union, `unknown`, `any`) -> `opaque{origin}`, rest -> `array`. The only reader of `TsirExternal.params` is `translate/src/externals.ts#renderExternal` (ownership/params.ts, smt, drt, flows read ext ids only). Old-vs-new on the whole corpus: goldens 1/48 changed (as claimed), corpus + digest byte-identical, DRT pr/nightly byte-identical, qadi census byte-identical to a clean main worktree.
+- Acceptance (all real exit codes, no pipes): `pnpm vitest run packages/front packages/translate packages/tsir tests/test-tree-purity.test.ts` exit 0 (134 files, 6294 passed); `pnpm vitest run packages/cli` exit 0 (19 files, 469 passed); `gen-tsir-goldens --check` exit 0 (48), `gen-corpus-lean --check` exit 0 (129), before and after rebase; `ts-lean verify --gate --digest` exit 0, verdict pass, 586/586 PROVEN, digest cmp-identical to the committed one; `pnpm typecheck:packages` exit 0; `check-front-hygiene` exit 0; `check-plan` exit 0; `rg "declarations\?\.\[0\]" module.ts` no match (rg exit 1); `ts-lean drt --profile pr` exit 0 (pr.json + divergences.json: pr.json identical; divergences.json's only diff is the committed file being the nightly one) then `--profile nightly` exit 0, nightly.json and divergences.json cmp-identical; `pnpm check` (rebased tree d800b180, load 4.6 at end) exit 0, 7:15, exactly 3 KNOWN-FAILURE lines (evaluate-decision.differential).
+- Tree: rebased branch HEAD d800b180 on ebbc0726; see merge commit.
+- Baseline-only: yes (only the 3 known evaluate-decision.differential failures).
+- Probes: 14 mutations of the implementation run (the implementer's 5 plus: rest at index 0, optional dropped, receiver counted as a parameter, parameterType always index 0, opaque fallback becomes `num`, `(Array ..)` for `List`, params reversed, refusal not checked, epsilon binder dropped); 13 killed, 1 survivor: **rest at the wrong index** (`rest && index === 0` instead of last) survives because the only rest external in the fixture (`String.concat`) has a single parameter. (A first run of "opaque becomes num" also survived, but it hit the RESULT fallback; re-aimed at the parameter fallback it is killed.) Throwaway probes: 22 TsirType kinds x 4 positions rendered through `renderExternal` and elaborated under real `lake env lean` (exit 0), plus 7 real externals from source (concat, slice, replace overload -> [opaque,str], Map.get, join, fromCharCode, padStart) elaborated (exit 0). The renderer reuses the `generalisedType` of the gated corpus `External.lean`, so every type vocabulary item is already elaborated by `ts-lean verify`; only the arrow/binder assembly is new, and it was elaborated. Census: `node scripts/tsl-census.mjs` on branch and on a clean main worktree produce byte-identical qadi.json (both differ from the committed file, pre-existing drift); the census run rewrote 42 files under `../qadi/node_modules/.cache/tsl-census*` (listing of files unchanged) twice (T-TRK-16).
+- Regenerated artifacts: goldens changed 1/48 (justified by the implementer entry and re-derived); corpus unchanged; digest unchanged (claims part identical).
+- Flakes: none (test-tree-purity passed in the group run and in `pnpm check`).
+- Evidence: this entry; merge commit.
+- Deviations: (1) `touches` extension and guard.test.ts pin change: accepted (renderExternal could not stay). (2) `expect.assertions` package call found by origin: accepted.
+- Open (gaps for the filer): (a) rest-after-fixed-parameters case is unpinned (mutation survivor): needs a fixture with a fixed+rest external; (b) `renderExternalTemplate`/`renderExternal` have no production caller (only guard.test.ts) so the FunsExternal template is dead and elaborated by no committed gate: delete it or add a committed `lake env lean` elaboration test; (c) the comment block at `translate/src/externals.ts:42-47` still says "the goldens' `externals[].params` are empty", now false; (d) distinct unmappable types of one external share one universe variable in the template (`opaque` with one origin: callback result, `thisArg: any` and result element are all alpha0) and `params[i]` loses which unmapped type it was; harmless for opaque but conflates; (e) a tuple-typed rest parameter (`...args: [A, B]`) is recorded as one `array` of `getParameterType(sig, index)`; not verified (no fixture reaches it), may record the wrong arity; (f) the census/`fixtures` sweep shows most `Math.*`, `Object.assign`, `Array.prototype.*` calls are catalogued so externals with `this`, destructured or default parameters cannot be exercised from a source fixture (needs a package `.d.ts` fixture).
+- Next: nothing blocks.
