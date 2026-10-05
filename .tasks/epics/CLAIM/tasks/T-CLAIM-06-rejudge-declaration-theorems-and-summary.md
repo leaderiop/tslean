@@ -3,7 +3,7 @@ id: T-CLAIM-06
 title: "claimInvariants re-judges every per-declaration theorem status and recomputes the tsl-report/1 summary counts from the recorded evidence"
 phase: CLAIM
 lane: evidence
-status: review
+status: done
 owner: implementer-T-CLAIM-06
 claimed_at: 2026-10-05T11:15Z
 size: S
@@ -100,3 +100,16 @@ relates: [T-CLAIM-01, T-CLAIM-02, T-CLAIM-05]
 - Deviations: none. Existing claims.test.ts tsl-report/1 fixtures were extended with `declarations`/`summary`/`about`/`hypotheses` (a document now needs them to be consistent); `docOf` derives rows and summary from the recorded theorem statuses so older cases vary only top-level evidence.
 - Open: none. Note for T-CLAIM-05: a `tsl-report/1` document without `declarations` or `summary` is now a `claimInvariants` violation.
 - Next: the census `cmp` is not required by this task and was not run (nothing written under ../qadi).
+
+### 2026-10-05T13:40Z · reviewer-T-CLAIM-06 · review → done
+- Did: reviewed 3182ac90 (base 561e6ab4 = main, no rebase needed). Diff matches Deliverables; claims.ts has no `node:fs`; no gate-triggering path touched.
+- Acceptance (re-run unpiped in the worktree): `pnpm vitest run packages/cli/test/claims.test.ts packages/cli/test/verify.test.ts` exit 0 (95 tests); `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0; `node scripts/gen-{corpus-lean,tsir-goldens,loop-examples,lean-grids,lean-tokens}.mjs --check` all exit 0.
+- Tree: see the merge commit; base 561e6ab4.
+- Baseline-only: no
+- Probes: throwaway forgery harness (deleted): 45 tampered documents (declaration status flipped both ways, sorryAx / kernelChecked false with PROVEN, duplicate/missing theorem name, about extra/less, row theorems omitted, declarations/summary missing/object/null/array, each of the 12 summary keys up/down/deleted, NaN, 1e308, negative, string counts, `__proto__`/`constructor` names and ids, hypothesis kind) all rejected with located messages, none thrown; 1500 random mutations (1-3 per doc, delete/replace with junk) never made `claimInvariants` or `validateReport` throw. 14 independent source mutations: 12 killed; M1 (drop duplicate-name skip in the reverse check) and M15 (`+ 0`) survive as equivalent (the duplicate is already a violation; `+0` is identity). The untouched corpus digest is byte-identical to main (no diff outside claims.ts/tests/task file; golden digest test passes).
+- Regenerated artifacts: unchanged.
+- Flakes: none
+- Evidence: commit 3182ac90; primary checkout clean of residue.
+- Deviations: none
+- Open: nits (not blocking): a NaN summary count prints as `recorded null` (JSON.stringify); `extracted/refused/translated/built` counts are re-derived from the rows' own recorded fields, so a coordinated edit of a row status and the summary is not detectable here (rows are bound to steps/TSIR by T-CLAIM-05).
+- Next: merged ff-only; trackers regenerated on main.
