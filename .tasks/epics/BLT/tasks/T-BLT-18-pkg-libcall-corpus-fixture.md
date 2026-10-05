@@ -3,7 +3,7 @@ id: T-BLT-18
 title: "A corpus module that builds a `pkg:` libCall expression, so `form: null` over `pkg:` is covered by a golden"
 phase: BLT
 lane: evidence
-status: review
+status: done
 owner: T-BLT-18-impl
 claimed_at: 2026-10-05T21:37Z
 size: S
@@ -90,3 +90,9 @@ At least one committed golden TSIR module contains a `libCall` expression whose 
 - Deviations: 1. Goal relocated from `fixtures/golden/tsir` to `packages/tsir/test/fixtures/effect-adapter` and the corpus/digest/Lean regeneration steps are N/A, because the TSL-E400 gate makes a `pkg:` libCall in the verified corpus impossible (above); the task's "documented refusal TSL-E500" premise was wrong (it is TSL-E400, no libCall). The "cheaper route" of the task's own text. 2. The generator is a test (update-mode), not a `scripts/gen-*.mjs`, to keep `keepEffectComputations` out of scripts (pin). 3. Census, DRT pr/nightly were not run: no src, corpus, translator or report input changed.
 - Open: when T-P5-03b lifts the TSL-E400 gate the `pkg:` calls can enter the corpus; then these goldens should move or be superseded (note for T-P5-03b). Not filed as a task.
 - Next: reviewer re-run `TSL_UPDATE_EFFECT_GOLDENS=1 pnpm vitest run packages/front/test/effect-adapter-golden.test.ts` should leave `git status` clean.
+
+### 2026-10-06T00:50Z · reviewer · review → done
+- Verdict: approve. Impossibility confirmed by independent probes on `extractProgram` with default options (no `keepEffectComputations`): `Effect.succeed` in a class static/instance method/getter/field/ctor param, object method/field, array const, default param, nested arrow, local const, top-level statement, `export default`, const type position, Service class, `Layer`/`Option` uses, and spec positions (`//@ requires/ensures`) yield 0 `pkg:` libCalls (TSL-E400 / E121 / E214 / E230 / E401 / E402 / E403, or E262 because the spec wrapper file cannot name `Effect`); the same probe with the test-only option yields 5. Only `pkg:effect/*` libCalls exist (adapters/effect.ts, lower/gen.ts); package members of other adapters are `extCall` (`x:` ids) and ES members need `origin.k === "lib"`.
+- Substitute judged to meet the intent: committed generator-produced goldens (byte-identical to a fresh extraction on clean main 203ce6e9), form-migration (b)/(e) non-vacuous. Mutations: `form: undefined` at effect.ts 716/806/837/913 and lower/gen.ts 82 all killed (effect-adapter-golden 2 failures each); golden tampered (form -> "Set.has"; form deleted) killed (5 failures each). Survivors: none.
+- Gates on the rebased tree (main unchanged, 203ce6e9): five gen-*.mjs --check exit 0, typecheck:packages 0, check-front-hygiene 0, check-plan 0, `pnpm check` exit 0 with exactly 3 KNOWN-FAILURE (evaluate-decision), 8055 passed.
+- Gap: when T-P5-03b lifts the TSL-E400 gate, move/supersede these goldens into the corpus (not filed).
