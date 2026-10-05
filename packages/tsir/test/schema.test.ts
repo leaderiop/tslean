@@ -11,6 +11,7 @@ import {
   encodeTsirProgram,
   toCanonicalJson,
   withContentHash,
+  SCHEMA_VERSION,
 } from "../src/index.ts"
 
 const sampleText = readFileSync(new URL("sample.tsir.json", import.meta.url), "utf8")
@@ -72,11 +73,65 @@ const invalidEmbeddedPaths = [
   "c:/src/x.ts",
 ] as const
 
+// The committed sample is a tsir/0.2 document (a migration input, T-BLT-06): decoding derives its libCall forms,
+// so its tsir/0.3 form is the decoded tree re-versioned and re-hashed.
+const sample03 = (): TsirProgram => {
+  const { contentHash: _stale, ...rest } = decodeTsirProgram(sampleUnknown)
+  return withContentHash({ ...rest, schemaVersion: SCHEMA_VERSION })
+}
+const doc03 = (): Record<string, unknown> => JSON.parse(toCanonicalJson(encodeTsirProgram(sample03()))) as Record<string, unknown>
+const libCallOf = (doc: unknown): Record<string, unknown> => {
+  const stack: unknown[] = [doc]
+  for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
+    if (Array.isArray(node)) stack.push(...node)
+    else if (node !== null && typeof node === "object") {
+      if ((node as { k?: unknown }).k === "libCall") return node as Record<string, unknown>
+      stack.push(...Object.values(node))
+    }
+  }
+  throw new Error("no libCall in the sample")
+}
+
+
 describe("TSIR v0 schema", () => {
-  it("round-trips an exhaustive sample through decode and encode", () => {
-    const decoded = decodeTsirProgram(sampleUnknown)
-    expect(toCanonicalJson(encodeTsirProgram(decoded))).toBe(toCanonicalJson(sampleUnknown))
-    expect(contentHash(decoded)).toBe(decoded.contentHash)
+  it("round-trips an exhaustive tsir/0.3 sample (the committed 0.2 sample after migration) through decode and encode", () => {
+    const doc = doc03()
+    expect(libCallOf(doc)["form"]).toBe("Math.floor")
+    expect(toCanonicalJson(encodeTsirProgram(decodeTsirProgram(doc)))).toBe(toCanonicalJson(doc))
+    expect(contentHash(decodeTsirProgram(doc))).toBe(doc["contentHash"])
+  })
+
+  describe("libCall.form (tsir/0.3)", () => {
+    it("accepts a pkg: model with form null, and refuses a pkg: model with a form", () => {
+      const ok = doc03()
+      Object.assign(libCallOf(ok), { model: "pkg:effect/Effect#succeed", form: null })
+      expect(() => decodeTsirProgram(ok)).not.toThrow()
+      const bad = doc03()
+      Object.assign(libCallOf(bad), { model: "pkg:effect/Effect#succeed", form: "Math.floor" })
+      expect(() => decodeTsirProgram(bad)).toThrow(/libCall pkg:effect\/Effect#succeed at src\/sample\.ts:1: a non-ES model has no call form/)
+    })
+
+    it("refuses a missing form, a null form on an ES model, a foreign FormId and a form of another row", () => {
+      const missing = doc03()
+      delete libCallOf(missing)["form"]
+      expect(() => decodeTsirProgram(missing)).toThrow(/libCall lib:es\/Math#floor at src\/sample\.ts:1: tsir\/0\.3 requires `form`/)
+      const nulled = doc03()
+      libCallOf(nulled)["form"] = null
+      expect(() => decodeTsirProgram(nulled)).toThrow(/libCall lib:es\/Math#floor .*needs a call form of its catalogue row/)
+      const foreign = doc03()
+      libCallOf(foreign)["form"] = "Array.flatMap"
+      expect(() => decodeTsirProgram(foreign)).toThrow(/Expected "Array\.map".*\["form"\]/s)
+      const other = doc03()
+      libCallOf(other)["form"] = "Math.ceil"
+      expect(() => decodeTsirProgram(other)).toThrow(/libCall lib:es\/Math#floor .*form "Math\.ceil" does not belong to the row/)
+    })
+
+    it("refuses an argument count outside the form's bounds", () => {
+      const doc = doc03()
+      const call = libCallOf(doc)
+      call["args"] = [...(call["args"] as unknown[]), ...(call["args"] as unknown[])]
+      expect(() => decodeTsirProgram(doc)).toThrow(/libCall lib:es\/Math#floor .*form Math\.floor takes 1 argument\(s\), got 2/)
+    })
   })
 
   it("rejects malformed input with a structural path", () => {
@@ -125,7 +180,7 @@ describe("canonical TSIR JSON", () => {
   })
 
   it("hashes the canonical program without its contentHash", () => {
-    const decoded = decodeTsirProgram(sampleUnknown)
+    const decoded = sample03()
     expect(contentHash({ ...decoded, contentHash: "f".repeat(64) })).toBe(decoded.contentHash)
     const { contentHash: _ignored, ...unhashed } = decoded
     expect(withContentHash(unhashed)).toEqual(decoded)

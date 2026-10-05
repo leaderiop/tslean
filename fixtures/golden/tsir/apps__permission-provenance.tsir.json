@@ -334,6 +334,7 @@
                 }
               }
             ],
+            "form": "Array.some",
             "k": "libCall",
             "model": "lib:es/ReadonlyArray#prototype.some",
             "receiver": {
@@ -801,6 +802,7 @@
                 }
               }
             ],
+            "form": "Array.map",
             "k": "libCall",
             "model": "lib:es/ReadonlyArray#prototype.map",
             "receiver": {
@@ -1235,6 +1237,7 @@
                 }
               }
             ],
+            "form": "Array.reduce",
             "k": "libCall",
             "model": "lib:es/ReadonlyArray#prototype.reduce",
             "receiver": {

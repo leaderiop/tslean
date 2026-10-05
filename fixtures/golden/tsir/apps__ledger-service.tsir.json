@@ -190,6 +190,7 @@
                 }
               }
             ],
+            "form": "Array.find",
             "k": "libCall",
             "model": "lib:es/ReadonlyArray#prototype.find",
             "receiver": {
@@ -636,6 +637,7 @@
                 }
               }
             ],
+            "form": "Array.map",
             "k": "libCall",
             "model": "lib:es/ReadonlyArray#prototype.map",
             "receiver": {
@@ -847,6 +849,7 @@
                 }
               }
             ],
+            "form": "Array.find",
             "k": "libCall",
             "model": "lib:es/ReadonlyArray#prototype.find",
             "receiver": {

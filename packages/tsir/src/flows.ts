@@ -88,7 +88,7 @@ export const FIELD_ROLES = {
     field: { obj: operand, name: data, optionalChain: data, ...META },
     index: { arr: operand, index: operand, ...META },
     call: { callee: data, args: flow("parameter"), ...META },
-    libCall: { model: data, receiver: operand, args: flow("parameter"), ...META },
+    libCall: { model: data, form: data, receiver: operand, args: flow("parameter"), ...META },
     extCall: { ext: data, receiver: operand, args: flow("parameter"), ...META },
     num: { op: data, args: operand, ...META },
     strConcat: { parts: operand, ...META },

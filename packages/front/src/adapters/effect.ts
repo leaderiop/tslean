@@ -713,6 +713,7 @@ function portRead(ctx: LowerContext, port: ServicePort, at: Node): Lowered {
     {
       libCall: {
         model: PORT_READ,
+        form: null,
         receiver: null,
         args: [{ k: "lit", value: port.key, type: { k: "lit", value: port.key }, span }],
         type: { k: "lib", model: EFFECT_TYPE, args: [shape, NEVER, services] },
@@ -802,7 +803,7 @@ function lowerTagMember(ctx: LowerContext, node: Node, callee: Node, port: Servi
     const type = typeAtNode(ctx, node)
     if (isLowerRefusal(type)) return type
     const model: LibModelId = member === "use" ? "pkg:effect/Effect#flatMap" : "pkg:effect/Effect#map"
-    return lowerOpaqueCall(ctx, { call: node }, { libCall: { model, receiver: null, args: [read, f], type } }, node, adapterCalleeName(callee))
+    return lowerOpaqueCall(ctx, { call: node }, { libCall: { model, form: null, receiver: null, args: [read, f], type } }, node, adapterCalleeName(callee))
   }
   if (port.form === "class" && port.accessors.has(member) && port.className !== undefined) {
     const lowered = lowerArgs(ctx, args)
@@ -833,7 +834,7 @@ function lowerPortOperation(ctx: LowerContext, node: Node, callee: Node, receive
   const type = typeAtNode(ctx, node)
   if (isLowerRefusal(type)) return type
   const field: TsirExpr = { k: "field", obj, name: member, optionalChain: false, type: fnType, span: spanAt(ctx, callee) }
-  return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: PORT_OP, receiver: field, args: lowered, type } }, node, adapterCalleeName(callee))
+  return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: PORT_OP, form: null, receiver: field, args: lowered, type } }, node, adapterCalleeName(callee))
 }
 
 function lowerRow(ctx: LowerContext, node: Node, name: string, args: readonly Node[]): Lowered {
@@ -909,7 +910,7 @@ function lowerRow(ctx: LowerContext, node: Node, name: string, args: readonly No
       break
     }
   }
-  return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: `pkg:effect/Effect#${name}` as LibModelId, receiver: null, args: lowered, type } }, node, adapterCalleeName(n(node)["expression"] as Node))
+  return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: `pkg:effect/Effect#${name}` as LibModelId, form: null, receiver: null, args: lowered, type } }, node, adapterCalleeName(n(node)["expression"] as Node))
 }
 
 /** The tuple literal `[ea, eb, …]` of `Effect.all`, lowered member by member

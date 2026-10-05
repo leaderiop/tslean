@@ -221,6 +221,7 @@
           "k": "return",
           "value": {
             "args": [],
+            "form": "Array.sort:default",
             "k": "libCall",
             "model": "lib:es/Array#prototype.sort",
             "receiver": {
@@ -291,6 +292,7 @@
                         }
                       }
                     ],
+                    "form": "Set.new:array",
                     "k": "libCall",
                     "model": "lib:es/Set#constructor",
                     "receiver": null,

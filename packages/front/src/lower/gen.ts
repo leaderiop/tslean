@@ -79,7 +79,7 @@ export function lowerGeneratorFunction(
     type: { k: "fn", params: [], result: type, throws: null },
     span: spanOf(generator, ctx.sf, ctx.repoRoot),
   }
-  return lowerOpaqueCall(ctx, { call }, { libCall: { model: lib, receiver: null, args: [lambda], type } }, call, "the block owner")
+  return lowerOpaqueCall(ctx, { call }, { libCall: { model: lib, form: null, receiver: null, args: [lambda], type } }, call, "the block owner")
 }
 
 /** The locals the lowered block reads but does not bind (its `let`s, loop

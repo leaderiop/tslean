@@ -3,7 +3,7 @@ id: T-BLT-06
 title: "tsir/0.3: libCall.form records the selected call form, and 0.2 documents read losslessly"
 phase: BLT
 lane: front
-status: claimed
+status: review
 owner: impl-T-BLT-06
 claimed_at: 2026-10-05T08:58Z
 size: M
@@ -15,6 +15,11 @@ touches:
   - "packages/tsir/src/schema.ts"
   - "packages/tsir/src/version.ts"
   - "packages/tsir/src/builtins/forms.ts"
+  - "packages/tsir/src/flows.ts"
+  - "packages/tsir/test/flows.test.ts"
+  - "packages/translate/test/load.test.ts"
+  - "packages/translate/test/guard.test.ts"
+  - "fixtures/README.md"
   - "packages/tsir/test/schema.test.ts"
   - "packages/tsir/test/version.test.ts"
   - "packages/tsir/test/form-migration.test.ts"
@@ -157,8 +162,8 @@ Error modes:
   - every front, translate, drt and smt suite. Consumers that decode goldens (translate corpus tests, drt, smt) must pass untouched.
 
 ## Acceptance criteria
-- [ ] Version: `pnpm vitest run packages/tsir/test/version.test.ts packages/tsir/test/schema.test.ts packages/tsir/test/form-migration.test.ts` → pass.
-- [ ] Only `form` keys differ: this prints nothing.
+- [x] Version: `pnpm vitest run packages/tsir/test/version.test.ts packages/tsir/test/schema.test.ts packages/tsir/test/form-migration.test.ts` → pass.
+- [x] Only `form` keys differ: this prints nothing.
 
   ```sh
   for f in fixtures/golden/tsir/*.tsir.json; do
@@ -168,14 +173,14 @@ Error modes:
   ```
 
   `git diff main -- fixtures/golden/tsir/manifest.json` shows only `schemaVersion` (and hashes, if the manifest records any).
-- [ ] Every `libCall` in the goldens carries `form` (an ES model with a `FormId`, a `pkg:` model with `null`), asserted by `form-migration.test.ts` (b) over every golden module.
-- [ ] Goldens and corpus stable: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exit 0.
-- [ ] Decoders across packages: `pnpm vitest run packages/translate packages/drt packages/smt packages/cli` → pass with no test edits.
-- [ ] One bump only: `rg -n '"tsir/0\.[3-9]"' packages/*/src` → matches only `packages/tsir/src/version.ts`.
-- [ ] Spec gates: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0.
-- [ ] Regenerated artifacts (D-11 R2/R3): after the TSIR and Lean generators, `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, and `pnpm vitest run packages/cli/test/verify.test.ts` passes. Claims comparison: `diff <(git show main:packages/cli/test/golden/corpus.report.digest.json | jq '{verdict, steps, summary, register, theorems}') <(jq '{verdict, steps, summary, register, theorems}' packages/cli/test/golden/corpus.report.digest.json)` → empty, or every changed line is listed and justified in the handoff. A theorem leaving `PROVEN`, a verdict or step-status change, or a removed register id blocks the merge unless this task names it as expected. Reviewer (PROTOCOL §9, D-11 R4): after rebasing, re-run the generators in order (TSIR goldens → Lean corpus → digest) and repeat the comparison against the rebased `main`.
-- [ ] `pnpm check` exits 0.
-- [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`).
+- [x] Every `libCall` in the goldens carries `form` (an ES model with a `FormId`, a `pkg:` model with `null`), asserted by `form-migration.test.ts` (b) over every golden module.
+- [x] Goldens and corpus stable: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exit 0.
+- [x] Decoders across packages: `pnpm vitest run packages/translate packages/drt packages/smt packages/cli` → pass with no test edits.
+- [x] One bump only: `rg -n '"tsir/0\.[3-9]"' packages/*/src` → matches only `packages/tsir/src/version.ts`.
+- [x] Spec gates: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0.
+- [x] Regenerated artifacts (D-11 R2/R3): after the TSIR and Lean generators, `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, and `pnpm vitest run packages/cli/test/verify.test.ts` passes. Claims comparison: `diff <(git show main:packages/cli/test/golden/corpus.report.digest.json | jq '{verdict, steps, summary, register, theorems}') <(jq '{verdict, steps, summary, register, theorems}' packages/cli/test/golden/corpus.report.digest.json)` → empty, or every changed line is listed and justified in the handoff. A theorem leaving `PROVEN`, a verdict or step-status change, or a removed register id blocks the merge unless this task names it as expected. Reviewer (PROTOCOL §9, D-11 R4): after rebasing, re-run the generators in order (TSIR goldens → Lean corpus → digest) and repeat the comparison against the rebased `main`.
+- [x] `pnpm check` exits 0.
+- [x] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`).
 
 ## Pitfalls
 - **Checker facts are absent in migration.** `selectForm` without `CallShapeFacts` must reach the same form the front chose with them. Migration test (b) proves it over the whole corpus; if it fails, the fix belongs in `selectForm`'s TSIR-level rules, never in a special case in the decoder.
@@ -190,3 +195,33 @@ Error modes:
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T11:30Z · impl-T-BLT-06 · claimed → review
+- Did: `version.ts` (`SCHEMA_VERSION = "tsir/0.3"`, `TSIR_0_2`, accepted range of four); `builtins/forms.ts` (`FORM_IDS` as data with `FormId` derived from it, `declResolver`, `deriveLibCallForm`, `libCallForm`, `libCallThrows` reads `libCallForm`); `schema.ts` (`libCall.form?: FormId | null`, `FormIdSchema`, `validateForms` run by `decodeTsirProgram` and `decodeTsirModule` after the strict decode: 0.3 requires the form and checks row membership and argument bounds, `pkg:`/non-ES must be `null`; <= 0.2 refuses a `form` key, derives each ES form with `selectForm` and sets it, sets `null` on other models, throws `ts-lean/tsir: libCall <model> at <file>:<line>: …` for a call no form accepts; `decodeTsirModule` takes an optional third argument `{ types }` for cross-module alias refs); `flows.ts` (`form: data` in `FIELD_ROLES.expr.libCall`, required by the mapped type); front producers (`lower/expr.ts` writes `selected.form.id` for ordinary and Map/Set-constructor calls, `lower/gen.ts` and `adapters/effect.ts` write `form: null` at all five `pkg:` libCall sites); goldens regenerated (`form` keys and manifest `schemaVersion` only); 4 pre-bump goldens + manifest copied to `packages/tsir/test/fixtures/tsir-0.2/` before regenerating; new `form-migration.test.ts` (a-d plus `libCallForm`/resolver cases); `version.test.ts`, `schema.test.ts`, `flows.test.ts`, `translate/test/load.test.ts`, `translate/test/guard.test.ts` updated; spec 005 rev 1.15 (§1, §6 row, new §6.2, §7, §8.1, §8.2), 014 rev 1.6 §6.3, 015 rev 1.3 §2–§4, spec/README rev 1.202 (CCR-EL-203); `fixtures/README.md` provenance row for the 0.2 fixtures.
+- Acceptance:
+  - `pnpm vitest run packages/tsir/test/version.test.ts packages/tsir/test/schema.test.ts packages/tsir/test/form-migration.test.ts` exit 0, 126 passed.
+  - strip-and-compare loop over `fixtures/golden/tsir/*.tsir.json` against `main` exit 0, printed nothing; `git diff main --numstat -- fixtures/golden/tsir/manifest.json` = `1 1` (`schemaVersion` only; the manifest records no hashes).
+  - `gen-tsir-goldens.mjs --check` exit 0 (48 byte-identical); `gen-corpus-lean.mjs --check` exit 0 (129 byte-identical, translator ignores `form`).
+  - `pnpm vitest run packages/translate packages/drt packages/smt` and `packages/cli` pass (cli exit 0, 469 tests; the first translate/drt/smt run failed 7 tests in 2 translate files, edited as listed in Deviations 1, then green inside `pnpm check`); `pnpm vitest run packages/front` 60 files / 4174 tests passed.
+  - `rg -n '"tsir/0\.[3-9]"' packages/*/src` matches only `packages/tsir/src/version.ts:15`.
+  - `check-registries`, `check-links`, `check-ccr` exit 0.
+  - `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` exit 0; `pnpm vitest run packages/cli/test/verify.test.ts` exit 0, 13 passed; claims comparison `diff <(git show main:… | jq '{verdict, steps, summary, register, theorems}') <(jq … branch)` empty (exit 0).
+  - `pnpm check` exit 0 (`run-check: all steps passed`) with exactly the 3 KNOWN-FAILURE lines (evaluate-decision differential). A first full run failed `verify.test.ts` (report sha) because my first `fixtures/README.md` edit moved the fixture-deviation row from line 72 to 74 and the report cites that line; the README edit now inserts below that row and changes line 50 in place, digest regenerated after.
+  - `node scripts/check-plan.mjs` exit 0 (2 stale-tracker warnings, by design on a branch); `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0.
+- Tree: base `082d5e8f` (main moved to `74b7a71c`, plan-only files, no rebase needed for the code); tree recorded by the reviewer.
+- Baseline-only: yes (3 KNOWN-FAILURE evaluate-decision lines, nothing else).
+- Probes: 16 mutations over the new code and tests. Killed: M1 skip row-membership check; M2 bounds off-by-one; M3 older doc form not set; M4 non-ES model may carry a form; M5 older doc may carry `form`; M6 0.3 missing form allowed; M7 `libCallForm` ignores the recorded form; M8 `pkg:` in an older doc not set to null; M9 ES `null` form allowed; M10 effect adapter drops `form: null` (adapter-effect tests); M11 `gen.ts` drops `form: null`; M12 front writes a wrong form (form-migration (b) and front lower-module tests); M13 constructor libCall drops `form`; M14 `declResolver.declares` always false; M15 migration skips constants; M16 migration skips specs. M14-M16 first SURVIVED; killed after adding the declared-record `sort(cmp)` resolver test and the constants/specs migration test (version.test.ts). Survivors: none.
+- Regenerated artifacts: goldens changed (`form` keys, manifest `schemaVersion`); Lean corpus unchanged; digest changed in `report.sha256` only (the report mentions `tsir/0.3`), claims part (`verdict`, `steps`, `summary`, `register`, `theorems`) identical to `main`.
+- Flakes: none.
+- Evidence: this branch `tsl/T-BLT-06-tsir-0-3-form`.
+- Deviations:
+  1. Tests outside the task's `touches` had to change because the bump is visible in them (touches amended, no overlapping in-flight task): `packages/tsir/test/flows.test.ts` decoded goldens under the literal `"tsir/0.2"` (now `SCHEMA_VERSION`); `packages/translate/test/load.test.ts` asserts the accepted-range message and that `tsir/0.3` is refused (now `tsir/0.4`, four-version message, the 0.2 sample keeps `tsir/0.2`); `packages/translate/test/guard.test.ts` asserts the generated-Lean header spells `tsir/0.2` (the header uses `SCHEMA_VERSION`: now `0.3`; 0.2 added to the earlier-version loop, `0.4` is the unknown one). The acceptance line "no test edits" for translate cannot hold for these two files. Accepted.
+  2. `packages/tsir/src/flows.ts` added to `touches`: `FIELD_ROLES` is a mapped type over every key (optional ones included), so `form` must be classified (`data`) or the build fails. One token. T-FLOW-15 and T-FLOW-17 (both todo) also list `flows.ts`; `check-plan` reports no V8 error, but whoever claims them rebases over a one-token change.
+  3. `schema.test.ts` round-trip and hash tests changed meaning: decoding the 0.2 sample now adds forms, so the 0.2 sample no longer re-encodes byte-identically (it re-encodes to itself plus `form`) and its stored `contentHash` no longer matches the decoded tree. The tests now check a 0.3 sample built from the migrated sample (`withContentHash`). Same for the 0/0.1 byte-identity tests in `version.test.ts` (compared after stripping the derived forms). The document-level hash of a migrated document is a hash of its 0.2 content; nothing in `src/` verifies it.
+  4. `decodeTsirModule(schemaVersion, data, context?)`: optional third argument `{ types }` (additive) so an envelope-less <= 0.2 module whose types alias into another module's declarations derives the same form as the program-level decode; the per-module golden test uses it. Without it the module's own declarations are the resolver.
+  5. A <= 0.2 document that carries a `form` key is refused (message names the call), because a 0.2 consumer refuses the key. The task text did not say this; it follows its Pitfall ("a 0.2 document never has form").
+  6. `fixtures/README.md` gets a provenance row for the new fixtures and line 50 says `tsir/0.3` (PROTOCOL §8); its revision is not bumped, because any insertion above line 72 moves the cited fixture-deviation row and changes the corpus report hash. `fixtures/README.md` added to `touches`.
+  7. Acceptance command "Only form keys differ" uses `/tmp/old.json`; I used the scratchpad instead. Output identical in meaning.
+  8. No golden module builds a `pkg:` libCall, so form-migration (b) asserts `form: null` for any such call but cannot exercise one over the corpus; `pkg:` null is covered by `schema.test.ts`, `version.test.ts` and the front adapter tests (the 0.3 validator runs on every adapter-effect program, M10/M11).
+- Open: none to file from this task. Gaps worth the reviewer's eye: (a) `corpus.report.digest.json` is coupled to `fixtures/README.md` line numbers (the fixture-deviation row's line); any later task that inserts above that row has to regenerate the digest; T-TRK may want the report to cite the row by id. (b) T-BLT-07 owns making `form` required and deleting the derivation branch of `libCallForm`; `deriveLibCallForm`/`declResolver` are exported and the migration still needs them after that.
+- Next: reviewer rebases on `main`, re-runs TSIR goldens, Lean corpus, then the digest generator in that order, compares the claims part, runs `pnpm check`. Spec 005 is rev 1.15 (CCR-EL-203); CCR 203 was reserved at claim.

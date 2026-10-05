@@ -312,6 +312,7 @@
                     }
                   }
                 ],
+                "form": "Array.find",
                 "k": "libCall",
                 "model": "lib:es/ReadonlyArray#prototype.find",
                 "receiver": {
@@ -611,6 +612,7 @@
                     }
                   }
                 ],
+                "form": "Array.find",
                 "k": "libCall",
                 "model": "lib:es/ReadonlyArray#prototype.find",
                 "receiver": {

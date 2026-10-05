@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-015 |
-> | Revision | 1.2 |
+> | Revision | 1.3 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.3 (2026-10-05): CCR-EL-203 — T-BLT-06 (C03.6; D-03 §6) names the call forms of the `Map`, `Set` and `Math` rows (§2–§4): the selected form is recorded on the `libCall` (`libCall.form`, EL-COMP-005 revision 1.15 §6.2, `tsir/0.3`). No modelled shape changes. |
 > | Change History | 1.2 (2026-09-29): CCR-EL-150 — T-P2-22 adds the `Set.prototype.has` translator row (§3): `JsSet.has` for string and boolean elements, `JsSet.hasM` for numbers; other element types stay the opaque external. |
 > | Change History | 1.1 (2026-09-29): CCR-EL-149 — T-P1-21 adds the `frac` fault to number keys (§1): two erased `frac` keys cannot be told apart, so the fallible `…M` operations fail `nonIntegral` and the translator emits `JsSet.ofValuesM` for a `Set` of numbers; the pure operations stay exact for string, boolean and integral/NaN/infinity keys only. |
 > | Change History | 1.0 (2026-09-27): The `JsKey` SameValueZero key vocabulary, insertion-ordered `JsMap`/`JsSet` functional-update rules including the first-position overwrite and delete-then-set reordering, the `Math` namespace as the EL-COMP-006 rows under JavaScript names, and the exact-record `Object` surface are established by CCR-EL-106. |
@@ -61,6 +62,12 @@ ownership decision (ADR-EL-012).
 | `m.size` | entry count as `int` |
 | `m.keys()`, `m.values()`, `m.entries()` | snapshots in insertion order (the `for…of` iteration source; live iteration is ADR-EL-010's refusal) |
 
+The call forms (`FormId`, recorded on the `libCall` as `form`, EL-COMP-005 §6.2) of
+the `Map` rows: `new Map()` is `Map.new`. The copy and entries-iterable forms
+(`Map.new:copy`, `Map.new:entries`) are declared and not yet modelled (T-BLT-08): a
+call of that shape is the refusal of its constructor, and a `tsir/0.2` document that
+holds one fails decoding (EL-COMP-005 §8.2).
+
 ## 3. `Set`
 
 A `JsSet` is an insertion-ordered duplicate-free list of `JsKey`s, with the
@@ -76,6 +83,10 @@ names (`JsKey.str`/`JsKey.bool`); over numbers it is the fallible `JsSet.hasM`
 (§1). A set of another element type (records: identity-keyed, EL-COMP-007
 R-Identity; unions) keeps the opaque external (T-P2-22).
 
+Call forms: `s.has(v)` is `Set.has`; `new Set()` is `Set.new` and `new Set(xs)` over an
+array is `Set.new:array` (`Set.new:copy`, the copy of another set, is declared and
+not yet modelled, T-BLT-08).
+
 ## 4. `Math`
 
 Every admitted `Math.*` function **is** the EL-COMP-006 row of the same name,
@@ -86,6 +97,10 @@ still `frac`); `floor`/`ceil`/`trunc`/`round`/`sign` need the erased value
 and fail `nonIntegral`; `min`/`max`/`pow` follow their EL-COMP-006 rows.
 `Math.random` (nondeterminism), trigonometric and logarithmic functions, and
 non-integral constants such as `Math.PI` are refused per EL-COMP-006 §7.
+
+Each admitted function is one call form of the same name: `Math.max`, `Math.min`,
+`Math.floor`, `Math.ceil`, `Math.trunc`, `Math.round`, `Math.abs`, `Math.sign`,
+`Math.pow` (EL-COMP-005 §6.2).
 
 ## 5. `Object` over exact records
 

@@ -5,11 +5,12 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.14 |
+> | Revision | 1.15 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.14 (2026-10-04): CCR-EL-192 — T-FLOW-04 states in §6.1 how a `place` site is typed below an option: TypeScript reaches a field or element below an optional value only after narrowing it (`if (o.opt !== undefined) o.opt.n = 1`), and TSIR keeps the base place's declared `Option T` type, so the base of a field or index place is looked through to its payload (the assigned place itself keeps its option type). A property of a value that is no record has no declared slot: an array's `length` is a `num`, any other lands at the opaque type. Before, `programFlows` threw an internal error on such places (a real lowered `a.length = 0` and `first.f = xs` after a narrowing). No key, node or kind changes, so the `tsir/0.2` spelling is kept (§8). |
+> | Change History | 1.15 (2026-10-05): CCR-EL-203 — T-BLT-06 (C03.6; D-03 §6, D-10 §5) moves the spelling to `tsir/0.3`: `libCall` gains `form: FormId | null`, the call form the front-end selected from the built-in catalogue (EL-COMP-014 §6.3, EL-COMP-015 §2–§4), so the decision is recorded once instead of re-derived by every consumer. §6.2 states the rule: an ES model (`lib:es/…`) carries a `FormId` of its catalogue row with the argument count inside the form's bounds, any other model (`pkg:…`) carries `null`, and the decoder checks both on every `tsir/0.3` document, so an impossible `libCall` is refused at the TSIR boundary with its span and model. §7 names the catalogue (`@ts-lean/tsir/builtins`) as the vocabulary of `libCall.model` and `form`. §8.1 records the 0.3 entry and §8.2 the accepted range (`tsir/0.3`, `tsir/0.2`, `tsir/0.1`, `tsir/0`) and the lossless reading rule: a document of an older version never carries `form` (the key is refused), and the decoder derives each ES `libCall`'s form with `selectForm` over its TSIR types alone and sets it, so every decoded document satisfies the 0.3 contract; an older `libCall` that no form accepts (a constructor shape that was never translatable, such as `new Map(m)`) fails decoding naming the call. The corpus goldens prove the derivation agrees with the front-end's checker-assisted selection on every corpus call. This is the only TSIR version bump of the built-in programme; a further schema change is a new superseding decision. |
+> | Change History | 1.14 (2026-10-04): CCR-EL-192 — T-FLOW-04 states in §6.1 how a `place` site is typed below an option: TypeScript reaches a field or element below an optional value only after narrowing it (`if (o.opt !== undefined) o.opt.n = 1`), and TSIR keeps the base place's declared `Option T` type, so the base of a field or index place is looked through to its payload (the assigned place itself keeps its option type). A property of a value that is no record has no declared slot: an array's `length` is a `num`, any other lands at the opaque type. Before, `programFlows` threw an internal error on such places (a real lowered `a.length = 0` and `first.f = xs` after a narrowing). No key, node or kind changes, so the spelling is unchanged by it (§8). |
 > | Change History | 1.13 (2026-10-04): CCR-EL-190 — T-FLOW-03 (C01.1, C01.2; D-02 Decision 3, D-10 §6) adds §6.1, Flow positions: the normative table of where a value lands at a declared type (`declared`, `place`, `result`, `thrown`, `self`, `castTo`, `slot`, `element`, `parameter`), how each target is computed (context inheritance of a lambda's result and the thrown type, local and place typing including field and index places, optional record slots at their `Option` type, array and tuple elements, same-program and local-function-value parameters, library parameter types behind `LibraryFlowFacts`, opaque sites), the rule that every flow site converts to its target or is refused with a located diagnostic, the justification of every operand by reference to `FIELD_ROLES`, and the shared-node rule. It is implemented once by `programFlows` in `packages/tsir/src/flows.ts`; the exactness analysis, the translator and the SMT encoder read it instead of keeping their own lists of positions. No key, node or kind changes, so the `tsir/0.2` spelling is kept (§8). |
 > | Change History | 1.12 (2026-10-04): CCR-EL-185 — T-BUG-06 (C03.12) states the externals invariant in §2: `externals` lists exactly the external ids the module's kept declarations call (`extCall`), each with its origin and checker-resolved signature. The front-end derives the register from the `extCall`s the lowering emitted, not from "origin not registered"; before this, a call to a registered origin whose call shape the facade does not model (`s.slice(1)`, `xs.map(f, thisArg)`) lowered to an opaque `extCall` that the register omitted, so a report could leave out a real ASSUMED trust point. No key, node or kind changes, so the `tsir/0.2` spelling is kept (§8); a consumer that read the register as the set of unregistered callees now also sees the registered-but-unmodelled ones. |
 > | Change History | 1.11 (2026-09-30): CCR-EL-176 — T-P2-56 adds §2.1, module initialization: a constant is the value of its initializer only if no code the TSIR does not carry can write it. Unmodelled code (a top-level statement that is not a declaration, a namespace body, `export default <expr>`, a top-level `using`, a decorator, a refused initializer, a refused function or class) whose reach writes taints the state it reaches (`TSL-E244`, readers `TSL-E217`, compile-time key reads included); an ambient value has no value (`TSL-E243`). Found by the T-P2-50 review: `W.A = 5` through an alias left `aliasTopVal` extracted (Lean 1, Node 5). The T-P2-56 review narrowed "an object the code allocates" (an element of a container built from module state, `new Proxy`/`new Object`, a constructor that returns an object, `this` under such a base were trusted), counted a mutating member reached through a computed key, made every route to code built at run time reach everything (`Reflect.construct(Function, …)`, `globalThis.eval`, a function's `constructor`, a computed key of the global object), and scans every function of a module the census does not lower. |
@@ -36,7 +37,7 @@ A `TsirProgram` has these required fields:
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `schemaVersion` | `"tsir/0.1"` | Producers write `tsir/0.1`. Consumers accept exactly the range of §8 (`tsir/0.1`, `tsir/0`) and refuse every other version. |
+| `schemaVersion` | `"tsir/0.3"` | Producers write `tsir/0.3`. Consumers accept exactly the range of §8 (`tsir/0.3`, `tsir/0.2`, `tsir/0.1`, `tsir/0`) and refuse every other version. |
 | `project` | `ProjectInfo` | Repository-relative tsconfig, required compiler-option snapshot, and TypeScript version. |
 | `dependencies` | string-to-string map | Package versions occur once here; origins never carry versions. |
 | `modules` | `TsirModule[]` | Sorted by `path` by the producer. |
@@ -284,7 +285,7 @@ Every expression carries `type: TsirType` from the checker and a `span`.
 | `field` | `obj`, `name`, `optionalChain` | Field access. |
 | `index` | `arr`, `index` | Indexed access. |
 | `call` | `callee`, `args` | Resolved user/local call. <!-- k:call --> |
-| `libCall` | `model`, `receiver`, `args` | Registered built-in/adaptor call. <!-- k:libCall --> |
+| `libCall` | `model`, `form`, `receiver`, `args` | Registered built-in/adaptor call; `form` is the selected call form, see §6.2. <!-- k:libCall --> |
 | `extCall` | `ext`, `args`, optional `receiver` | Opaque external call. A member call (`xs.find(f)`) carries the value it is called on as `receiver`; a call with no receiver omits the key. <!-- k:extCall --> |
 | `num` | `op`, `args` | Typed numeric operation. |
 | `strConcat` | `parts` | String concatenation/template. <!-- k:strConcat --> |
@@ -443,6 +444,27 @@ with different targets is an internal error (`TSIR node reached at two flow
 positions`); a node at one position with two rules (`self` and `castTo` of an
 `assumeCast`) is not.
 
+### 6.2 Call forms (`libCall.form`, `tsir/0.3`)
+
+A `libCall` of an ES built-in is one **call form** of its catalogue row: the row
+(`@ts-lean/tsir/builtins`, keyed by the model id `lib:es/<Owner>#<member>`) lists the
+forms the facade models for that member, and the front-end selects one, once, from the
+row and the lowered types (`selectForm`). The choice is recorded on the node:
+
+| `model` | `form` |
+| --- | --- |
+| `lib:es/…` (an ES built-in) | a `FormId` that belongs to the model's catalogue row, and `args.length` within the form's argument bounds |
+| `pkg:…` (an adapter model) | `null` |
+
+A `tsir/0.3` document states `form` on every `libCall`; the decoder refuses an ES
+`libCall` without one, with a form of another row (or no `FormId` at all), with an
+argument count outside the form's bounds, and a non-ES `libCall` whose `form` is not
+`null`, with `ts-lean/tsir: libCall <model> at <file>:<line>: …`. The form names a call
+**shape**; the forms of the Array rows are EL-COMP-014 §6.3, those of `Map`, `Set` and
+`Math` EL-COMP-015 §2–§4. No Effect name is in the catalogue (a `pkg:` call has no
+form). `model` stays the origin-exact id (ADR-EL-005); `form` is added beside it.
+A consumer reads the recorded form and never re-derives it from the types.
+
 ## 7. Effects, assumptions, diagnostics, and models
 
 `EffectSummary` records `throws`, mutated parameter ids, capture mutation,
@@ -463,7 +485,9 @@ omitted rather than partially represented.
 
 Library model ids are stable registry keys, for example
 `lib:es/Array#prototype.map`, `lib:es/Math#floor`, and
-`pkg:effect/Effect#gen`. <!-- k:lib --> Resolution uses declaration origins,
+`pkg:effect/Effect#gen`. The ES ids and the call forms of a `libCall` (`libCall.form`,
+§6.2) are the vocabulary of the built-in catalogue, `@ts-lean/tsir/builtins`
+(`builtinRef`, `builtinRow`, `FORM_IDS`); `pkg:` ids are the adapters' own. <!-- k:lib --> Resolution uses declaration origins,
 never source spelling alone: a `libConst` (`NaN`, `Infinity`, `undefined`, `Number.NaN`,
 `Math.PI`, …) is produced only when the checker's symbol of the global it is read through is
 the ES library's own, so a local, a parameter or an import spelled `NaN` or `Math` is that
@@ -491,6 +515,7 @@ drifting fails the merge gate.
 | | The `spreadMerge` expression and its source list (`props`, `spread`, `when`), where the front-end used to refuse (`TSL-E214`). | CCR-EL-142 |
 | | `TsirFunction.ownership` filled (EL-COMP-007 §2) where it was always `null`, the five `realm` assumptions on every module, and `mutatesParams` narrowed to a write below the parameter. | CCR-EL-152 |
 | `tsir/0.2` | One `LocalId` per binding (§5.1): the first binding of a name in a declaration is `l:<name>`, a later one `l:<name>#<k>` (`k ≥ 2`); a declaration binds no id twice. No key, node or kind is new; the spelling of the ids of later bindings is, and a `tsir/0.1` consumer that parsed the text after the last `#` of an id would misread it, so the spelling changes. The ownership facts and `mutatesParams` of a function name bindings, so a parameter and a block-level binding of its name are no longer one entry. | CCR-EL-163 |
+| `tsir/0.3` | The `libCall.form` key (§6.2): the call form the front-end selected for an ES built-in (a `FormId` of the model's catalogue row), `null` for a `pkg:` model. Required on every `tsir/0.3` `libCall`, refused on an older document. The goldens differ from their `tsir/0.2` form only by this key and the manifest's `schemaVersion`. | CCR-EL-203 |
 
 The rules stated since `tsir/0` without a new key, node or kind (the front-end never
 produces `option.none = "both"`, CCR-EL-148; cyclic declaration groups and variant
@@ -511,15 +536,15 @@ cast; a dedicated kind would be a version step, T-P3-13).
 
 ### 8.2 Accepted range
 
-Producers write `tsir/0.2`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
+Producers write `tsir/0.3`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
 `decodeTsirModule`), and through them the translator (`loadProgram`), the corpus
 generator (which also writes the corpus source maps and DRT oracles) and the source-map
-gate, accepts exactly `tsir/0.2`, `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
+gate, accepts exactly `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
 `packages/tsir/src/version.ts` (`SCHEMA_VERSION`, `ACCEPTED_SCHEMA_VERSIONS`), and every
 other producer or consumer names them through it.
 
 - **Unknown versions are refused.** A document whose `schemaVersion` is outside the range
-  (including a later minor such as `tsir/0.3`, and a missing one) is refused before its
+  (including a later minor such as `tsir/0.4`, and a missing one) is refused before its
   shape is decoded, with a message naming the accepted range.
 - **Unknown keys are refused.** A key the schema does not declare, at any depth, is a
   decode error, never dropped (the codec runs with `onExcessProperty: "error"`; the open
@@ -540,8 +565,7 @@ other producer or consumer names them through it.
   before CCR-EL-141 by a front-end that dropped a member call's receiver reads as the
   receiver-less call it states; that loss happened in its producer, not in the reading.
 - **Reading `tsir/0.1` (and `tsir/0`) as `tsir/0.2` is lossless.** The schema is the
-  same, so every such document decodes to the same value and re-encodes to the same
-  bytes. Its meaning is kept too: its ids are one per name, and §5.1 gives a repeated id
+  same, so every such document decodes to the same value. Its meaning is kept too: its ids are one per name, and §5.1 gives a repeated id
   the meaning it had (the inner binding shadows the outer one for the rest of its scope);
   a `tsir/0.2` consumer names the two bindings apart (the translator's
   `packages/translate/src/scoped-names.ts`) and every consumer that keys facts by id reads
@@ -549,13 +573,26 @@ other producer or consumer names them through it.
   A `tsir/0.1` document the front-end wrote for a bare block that shadows an outer local
   states the spliced scope (the block's binding visible to the rest of the list): that
   loss happened in its producer, and the reading keeps what the document states.
+- **Reading `tsir/0.2` (and older) as `tsir/0.3` is lossless.** A document of version 0.2
+  or older never carries `libCall.form` (the decoder refuses the key there, as any key
+  its version does not declare), and states every call by model and operand types. The
+  decoder derives each `lib:es` `libCall`'s form with `selectForm` over the call's TSIR
+  types (alias refs resolved over the declarations of the document, no checker facts)
+  and sets it, and sets `null` on every other model, so a decoded document of any
+  accepted version satisfies §6.2; it keeps its `schemaVersion`, and re-encodes to the
+  same document plus the derived `form` keys (the "re-encodes to the same bytes" of the
+  bullets above holds for the document without them). The derivation is the one the front-end's
+  checker-assisted selection agrees with on every corpus call (the golden migration test
+  strips the forms of every golden and re-derives them). A `libCall` that no form
+  accepts (`new Map(m)`, a constructor shape the facade never modelled) fails decoding
+  with `ts-lean/tsir: libCall <model> at <file>:<line>: …`: it was never translatable.
 - **Envelope-less modules take their container's version.** A module stored on its own
   (the corpus goldens under `fixtures/golden/tsir/`, the per-module files `ts-lean
   extract` writes next to `program.tsir.json`) has no `schemaVersion`; its container
   states it (the golden `manifest.json` key `schemaVersion`, the program index), and a
   reader passes that version to `decodeTsirModule`, which applies the same rules.
 - **Generated Lean files** carry the producer's spelling in their header
-  (`GENERATED by ts-lean translate (tsir/0.2)`); the regeneration guard recognises a
+  (`GENERATED by ts-lean translate (tsir/0.3)`); the regeneration guard recognises a
   header naming any accepted version, since the header's hash covers the body only.
 
 The next additive change takes `tsir/0.3` and is appended to the range only if every

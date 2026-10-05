@@ -2,6 +2,11 @@ import { Schema } from "effect"
 
 import { ACCEPTED_SCHEMA_VERSIONS, STRICT_PARSE_OPTIONS, assertAcceptedSchemaVersion, isAcceptedSchemaVersion, unsupportedVersionMessage } from "./version.ts"
 import type { AcceptedSchemaVersion } from "./version.ts"
+import { SCHEMA_VERSION } from "./version.ts"
+import { builtinRef, builtinRow } from "./builtins/index.ts"
+import { FORM_IDS, declResolver, deriveLibCallForm, formById } from "./builtins/forms.ts"
+import type { FormId } from "./builtins/forms.ts"
+import { walkExpr, walkStmts } from "./walk.ts"
 
 export { SCHEMA_VERSION } from "./version.ts"
 
@@ -132,7 +137,7 @@ export type TsirExpr =
   | ({ readonly k: "field"; readonly obj: TsirExpr; readonly name: string; readonly optionalChain: boolean } & ExprMeta)
   | ({ readonly k: "index"; readonly arr: TsirExpr; readonly index: TsirExpr } & ExprMeta)
   | ({ readonly k: "call"; readonly callee: DeclId | LocalId; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
-  | ({ readonly k: "libCall"; readonly model: LibModelId; readonly receiver: TsirExpr | null; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
+  | ({ readonly k: "libCall"; readonly model: LibModelId; readonly form?: FormId | null /* required from T-BLT-07 */; readonly receiver: TsirExpr | null; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
   | ({ readonly k: "extCall"; readonly ext: ExternalId; readonly receiver?: TsirExpr; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
   | ({ readonly k: "num"; readonly op: NumOp; readonly args: ReadonlyArray<TsirExpr> } & ExprMeta)
   | ({ readonly k: "strConcat"; readonly parts: ReadonlyArray<TsirExpr> } & ExprMeta)
@@ -149,6 +154,7 @@ export type TsirExpr =
   | ({ readonly k: "assumeCast"; readonly arg: TsirExpr; readonly to: TsirType; readonly assumption: AssumptionId } & ExprMeta)
   | ({ readonly k: "yieldStar"; readonly arg: TsirExpr } & ExprMeta)
 
+const FormIdSchema: Schema.Codec<FormId> = Schema.Literals(FORM_IDS)
 const ExprMetaFields = { type: TsirType, span: SourceSpan } as const
 const ExprField: Schema.Codec<ExprField> = Schema.Struct({ name: Schema.String, value: Schema.suspend(() => TsirExpr) })
 const ArrayItem: Schema.Codec<ArrayItem> = Schema.Union([
@@ -167,7 +173,7 @@ export const TsirExpr: Schema.Codec<TsirExpr> = Schema.suspend((): Schema.Codec<
   Schema.Struct({ k: Schema.Literal("field"), obj: TsirExpr, name: Schema.String, optionalChain: Schema.Boolean, ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("index"), arr: TsirExpr, index: TsirExpr, ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("call"), callee: Schema.Union([DeclId, LocalId]), args: Schema.Array(TsirExpr), ...ExprMetaFields }),
-  Schema.Struct({ k: Schema.Literal("libCall"), model: LibModelId, receiver: Nullable(TsirExpr), args: Schema.Array(TsirExpr), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("libCall"), model: LibModelId, form: Schema.optionalKey(Schema.NullOr(FormIdSchema)), receiver: Nullable(TsirExpr), args: Schema.Array(TsirExpr), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("extCall"), ext: ExternalId, receiver: Schema.optionalKey(TsirExpr), args: Schema.Array(TsirExpr), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("num"), op: Schema.Literals(["add", "sub", "mul", "div", "mod", "neg", "lt", "le", "gt", "ge", "eq", "ne", "floorDiv"]), args: Schema.Array(TsirExpr), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("strConcat"), parts: Schema.Array(TsirExpr), ...ExprMetaFields }),
@@ -251,21 +257,85 @@ export const TsirProgram: Schema.Codec<TsirProgram> = Schema.Struct({ schemaVers
 const decodeProgramStrict = Schema.decodeUnknownSync(TsirProgram, STRICT_PARSE_OPTIONS)
 const decodeModuleStrict = Schema.decodeUnknownSync(TsirModule, STRICT_PARSE_OPTIONS)
 
+type LibCallNode = Extract<TsirExpr, { readonly k: "libCall" }>
+
+const libCallError = (call: LibCallNode, why: string): Error =>
+  new Error(`ts-lean/tsir: libCall ${call.model} at ${call.span.file}:${call.span.line}: ${why}`)
+
+/** The form rules of EL-COMP-005 §6/§8.2 (D-03 §6, T-BLT-06), applied to one `libCall` of a document of `version`.
+ * `tsir/0.3`: `form` is required, an ES model's form belongs to its catalogue row with the argument count inside
+ * the form's bounds, every other model's is `null`. Older versions never carry the key; each ES call's form is
+ * derived by `selectForm` over its TSIR types (no checker facts) and SET on the node, so a decoded document of
+ * any accepted version satisfies the 0.3 contract; a call no form accepts fails the decode. */
+function validateLibCall(call: LibCallNode, version: AcceptedSchemaVersion, types: () => ReturnType<typeof declResolver>): void {
+  const ref = builtinRef(call.model)
+  const mutable = call as { form?: FormId | null }
+  if (version === SCHEMA_VERSION) {
+    if (call.form === undefined) throw libCallError(call, "tsir/0.3 requires `form` on every libCall (a FormId for an ES model, null otherwise)")
+    if (ref === undefined) {
+      if (call.form !== null) throw libCallError(call, `a non-ES model has no call form, got ${JSON.stringify(call.form)}`)
+      return
+    }
+    if (call.form === null) throw libCallError(call, "an ES model needs a call form of its catalogue row, got null")
+    const forms = builtinRow(ref).forms.map((f) => f.id)
+    if (!forms.includes(call.form)) throw libCallError(call, `form ${JSON.stringify(call.form)} does not belong to the row (forms: ${forms.length === 0 ? "none" : forms.join(", ")})`)
+    const { min, max } = formById(call.form).args
+    if (call.args.length < min || call.args.length > max) {
+      throw libCallError(call, `form ${call.form} takes ${min === max ? min : `${min}-${max === Infinity ? "any number of" : max}`} argument(s), got ${call.args.length}`)
+    }
+    return
+  }
+  if (call.form !== undefined) throw libCallError(call, `a ${version} document does not carry libCall.form`)
+  if (ref === undefined) {
+    mutable.form = null
+    return
+  }
+  const derived = deriveLibCallForm(call, types())
+  if (derived === undefined || derived.k !== "form") {
+    throw libCallError(call, `no call form accepts this call (${derived === undefined ? "no row" : derived.reason}); a ${version} document read under tsir/0.3 derives each ES form with selectForm`)
+  }
+  mutable.form = derived.form.id
+}
+
+/** Every `libCall` of a module (functions, constants, specs), in document order. */
+function forEachLibCall(module: TsirModule, visit: (call: LibCallNode) => void): void {
+  const expr = (e: TsirExpr): void => walkExpr(e, { expr: (node) => { if (node.k === "libCall") visit(node) } })
+  for (const fn of module.functions) {
+    walkStmts(fn.body, { expr: (node) => { if (node.k === "libCall") visit(node) } })
+    for (const e of [...(fn.specs?.requires ?? []), ...(fn.specs?.ensures ?? [])]) expr(e)
+  }
+  for (const constant of module.constants) expr(constant.value)
+}
+
+/** `validateForms(document, version)`: runs after the strict decode, over the decoded (fresh) tree. */
+function validateForms(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion, extraTypes: Iterable<TsirTypeDecl> = []): void {
+  let resolver: ReturnType<typeof declResolver> | undefined
+  const lazy = () => (resolver ??= declResolver(new Map([...modules.flatMap((m) => m.types), ...extraTypes].map((decl) => [decl.id, decl] as const))))
+  for (const module of modules) forEachLibCall(module, (call) => validateLibCall(call, version, lazy))
+}
+
 /** Decode a TSIR program (EL-COMP-005 §8): a version outside
  * `ACCEPTED_SCHEMA_VERSIONS` and a key the schema does not declare, at any
- * depth, are refused, never dropped or reinterpreted. */
+ * depth, are refused, never dropped or reinterpreted. A `tsir/0.3` document's
+ * `libCall.form`s are validated; an older document's are derived (§8.2). */
 export function decodeTsirProgram(data: unknown): TsirProgram {
   assertAcceptedSchemaVersion("ts-lean/tsir", data)
-  return decodeProgramStrict(data)
+  const program = decodeProgramStrict(data)
+  validateForms(program.modules, program.schemaVersion)
+  return program
 }
 
 /** Decode one module document stored without its envelope (the per-module
  * goldens, `*.tsir.json` module files): a module carries no version, so the
  * caller states the version its container declares, and the same rules as
- * `decodeTsirProgram` apply. */
-export function decodeTsirModule(schemaVersion: unknown, data: unknown): TsirModule {
+ * `decodeTsirProgram` apply. A `tsir/0.2`-or-older module's forms are derived
+ * over its own type declarations, plus `context.types` (the rest of its
+ * program's, when it refers to a type another module declares). */
+export function decodeTsirModule(schemaVersion: unknown, data: unknown, context?: { readonly types?: Iterable<TsirTypeDecl> }): TsirModule {
   if (!isAcceptedSchemaVersion(schemaVersion)) throw new Error(unsupportedVersionMessage("ts-lean/tsir", schemaVersion))
-  return decodeModuleStrict(data)
+  const module = decodeModuleStrict(data)
+  validateForms([module], schemaVersion, context?.types)
+  return module
 }
 
 export const encodeTsirProgram = Schema.encodeSync(TsirProgram, STRICT_PARSE_OPTIONS)

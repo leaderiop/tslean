@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 
-import { FIELD_ROLES, FIELD_SHAPES, NO_LIBRARY_FACTS, constantFlows, decodeTsirModule, exprParts, fieldShape, flowRules, functionFlows, programFlowContext, programFlows, stmtParts, typeTable } from "../src/index.ts"
+import { FIELD_ROLES, SCHEMA_VERSION, FIELD_SHAPES, NO_LIBRARY_FACTS, constantFlows, decodeTsirModule, exprParts, fieldShape, flowRules, functionFlows, programFlowContext, programFlows, stmtParts, typeTable } from "../src/index.ts"
 import type { DeclFlows, FlowRule, FlowSite, LibraryFlowFacts, ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirProgram, TsirStmt, TsirType, TsirTypeDecl } from "../src/index.ts"
 import { BOOL, BOOM, NUM, blockHosts, fieldPositions, lit, local, meta, roleFieldPaths, span } from "./support/positions.ts"
 
@@ -759,7 +759,7 @@ describe("one node at two positions", () => {
 describe("real TSIR", () => {
   const GOLDEN_DIR = new URL("../../../fixtures/golden/tsir/", import.meta.url)
   const names = readdirSync(fileURLToPath(GOLDEN_DIR)).filter((f) => f.endsWith(".tsir.json")).sort()
-  const modules = names.map((name) => decodeTsirModule("tsir/0.2", JSON.parse(readFileSync(new URL(name, GOLDEN_DIR), "utf8"))))
+  const modules = names.map((name) => decodeTsirModule(SCHEMA_VERSION, JSON.parse(readFileSync(new URL(name, GOLDEN_DIR), "utf8"))))
 
   it("there are goldens to read", () => {
     expect(names.length).toBeGreaterThan(40)

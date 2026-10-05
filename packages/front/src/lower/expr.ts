@@ -533,11 +533,11 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
         }
         if (ref.placement === "constructor") {
           if (ref.owner === "Map" || ref.owner === "Set") {
-            return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: constructorModelId(ref.owner), receiver: null, args, type: type! } }, node, calleeName)
+            return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: constructorModelId(ref.owner), form: selected.form.id, receiver: null, args, type: type! } }, node, calleeName)
           }
           return refuseExpr(ctx, "TSL-E205", node, `new ${ref.spelledOwner}: no lowering for the ${selected.form.id} form`)
         }
-        return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: modelIdForOrigin(origin)!, receiver, args, type: type! } }, node, calleeName)
+        return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: modelIdForOrigin(origin)!, form: selected.form.id, receiver, args, type: type! } }, node, calleeName)
       }
       // A constructor no form accepts refuses with the form's own reason (T-P2-59: never an ill-typed `libCall`).
       if (ref.placement === "constructor") return refuseExpr(ctx, "TSL-E205", node, `new ${ref.spelledOwner}: ${selected.reason}`)

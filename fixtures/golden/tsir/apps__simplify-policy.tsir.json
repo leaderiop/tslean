@@ -94,6 +94,7 @@
           "k": "return",
           "value": {
             "args": [],
+            "form": "Array.flat",
             "k": "libCall",
             "model": "lib:es/Array#prototype.flat",
             "receiver": {
@@ -191,6 +192,7 @@
                   }
                 }
               ],
+              "form": "Array.map",
               "k": "libCall",
               "model": "lib:es/ReadonlyArray#prototype.map",
               "receiver": {
@@ -319,6 +321,7 @@
           "k": "return",
           "value": {
             "args": [],
+            "form": "Array.flat",
             "k": "libCall",
             "model": "lib:es/Array#prototype.flat",
             "receiver": {
@@ -416,6 +419,7 @@
                   }
                 }
               ],
+              "form": "Array.map",
               "k": "libCall",
               "model": "lib:es/ReadonlyArray#prototype.map",
               "receiver": {
@@ -1654,6 +1658,7 @@
                         }
                       }
                     ],
+                    "form": "Array.map",
                     "k": "libCall",
                     "model": "lib:es/ReadonlyArray#prototype.map",
                     "receiver": {
@@ -1896,6 +1901,7 @@
                         }
                       }
                     ],
+                    "form": "Array.map",
                     "k": "libCall",
                     "model": "lib:es/ReadonlyArray#prototype.map",
                     "receiver": {
@@ -2350,6 +2356,7 @@
                         }
                       }
                     ],
+                    "form": "Array.map",
                     "k": "libCall",
                     "model": "lib:es/ReadonlyArray#prototype.map",
                     "receiver": {

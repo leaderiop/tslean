@@ -769,6 +769,7 @@
                 }
               }
             ],
+            "form": "Set.new:array",
             "k": "libCall",
             "model": "lib:es/Set#constructor",
             "receiver": null,
@@ -818,6 +819,7 @@
                       }
                     }
                   ],
+                  "form": "Set.has",
                   "k": "libCall",
                   "model": "lib:es/Set#prototype.has",
                   "receiver": {
@@ -882,6 +884,7 @@
                 }
               }
             ],
+            "form": "Array.every",
             "k": "libCall",
             "model": "lib:es/ReadonlyArray#prototype.every",
             "receiver": {
@@ -1050,6 +1053,7 @@
                       }
                     }
                   ],
+                  "form": "Math.max",
                   "k": "libCall",
                   "model": "lib:es/Math#max",
                   "receiver": null,
@@ -1167,6 +1171,7 @@
                             }
                           }
                         ],
+                        "form": "Set.new:array",
                         "k": "libCall",
                         "model": "lib:es/Set#constructor",
                         "receiver": null,
@@ -1531,6 +1536,7 @@
                 }
               }
             ],
+            "form": "Set.new:array",
             "k": "libCall",
             "model": "lib:es/Set#constructor",
             "receiver": null,
@@ -1628,6 +1634,7 @@
                       }
                     }
                   ],
+                  "form": "Math.min",
                   "k": "libCall",
                   "model": "lib:es/Math#min",
                   "receiver": null,
@@ -1671,6 +1678,7 @@
                                       }
                                     }
                                   ],
+                                  "form": "Set.has",
                                   "k": "libCall",
                                   "model": "lib:es/Set#prototype.has",
                                   "receiver": {
@@ -1735,6 +1743,7 @@
                                 }
                               }
                             ],
+                            "form": "Array.filter",
                             "k": "libCall",
                             "model": "lib:es/ReadonlyArray#prototype.filter",
                             "receiver": {
@@ -1787,6 +1796,7 @@
                             }
                           }
                         ],
+                        "form": "Set.new:array",
                         "k": "libCall",
                         "model": "lib:es/Set#constructor",
                         "receiver": null,

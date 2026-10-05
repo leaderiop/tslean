@@ -313,6 +313,7 @@
                     }
                   }
                 ],
+                "form": "Array.every",
                 "k": "libCall",
                 "model": "lib:es/ReadonlyArray#prototype.every",
                 "receiver": {
@@ -537,6 +538,7 @@
                     }
                   }
                 ],
+                "form": "Array.some",
                 "k": "libCall",
                 "model": "lib:es/ReadonlyArray#prototype.some",
                 "receiver": {
@@ -761,6 +763,7 @@
                     }
                   }
                 ],
+                "form": "Array.every",
                 "k": "libCall",
                 "model": "lib:es/ReadonlyArray#prototype.every",
                 "receiver": {

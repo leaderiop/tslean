@@ -1,0 +1,1389 @@
+{
+  "assumptions": [
+    {
+      "id": "a:realm.1",
+      "k": "realm",
+      "note": "builtins unmodified",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.2",
+      "k": "realm",
+      "note": "no Proxies",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.3",
+      "k": "realm",
+      "note": "no accessors/`valueOf` on data types",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.4",
+      "k": "realm",
+      "note": "no cross-`await` shared mutable state",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.5",
+      "k": "realm",
+      "note": "bounded recursion depth (no `RangeError` stack overflow)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.6",
+      "k": "realm",
+      "note": "declared properties are own, enumerable data properties",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 1,
+        "start": 0
+      }
+    }
+  ],
+  "constants": [
+    {
+      "exported": true,
+      "id": "v:apps/evaluator-kernels.ts#historyUnknown",
+      "name": "historyUnknown",
+      "span": {
+        "column": 1,
+        "end": 1614,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 35,
+        "start": 1560
+      },
+      "type": {
+        "decl": "t:apps/evaluator-kernels.ts#EnumActedNotActedUnknown",
+        "k": "ref"
+      },
+      "value": {
+        "k": "lit",
+        "span": {
+          "column": 46,
+          "end": 1614,
+          "file": "apps/evaluator-kernels.ts",
+          "line": 35,
+          "start": 1605
+        },
+        "type": {
+          "k": "lit",
+          "value": "Unknown"
+        },
+        "value": "Unknown"
+      }
+    },
+    {
+      "exported": true,
+      "id": "v:apps/evaluator-kernels.ts#ERROR_CODES",
+      "name": "ERROR_CODES",
+      "span": {
+        "column": 1,
+        "end": 3329,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 94,
+        "start": 3090
+      },
+      "type": {
+        "elem": {
+          "decl": "t:apps/evaluator-kernels.ts#ErrorCode",
+          "k": "ref"
+        },
+        "k": "array",
+        "readonly": true
+      },
+      "value": {
+        "items": [
+          {
+            "k": "item",
+            "value": {
+              "decl": "t:apps/evaluator-kernels.ts#ErrorCode",
+              "fields": [
+                {
+                  "name": "tag",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 10,
+                      "end": 3175,
+                      "file": "apps/evaluator-kernels.ts",
+                      "line": 95,
+                      "start": 3154
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "AuthorizationDenied"
+                    },
+                    "value": "AuthorizationDenied"
+                  }
+                },
+                {
+                  "name": "code",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 39,
+                      "end": 3187,
+                      "file": "apps/evaluator-kernels.ts",
+                      "line": 95,
+                      "start": 3183
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": 1001
+                    },
+                    "value": 1001
+                  }
+                }
+              ],
+              "k": "object",
+              "span": {
+                "column": 3,
+                "end": 3189,
+                "file": "apps/evaluator-kernels.ts",
+                "line": 95,
+                "start": 3147
+              },
+              "type": {
+                "decl": "t:apps/evaluator-kernels.ts#ErrorCode",
+                "k": "ref"
+              }
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "decl": "t:apps/evaluator-kernels.ts#ErrorCode",
+              "fields": [
+                {
+                  "name": "tag",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 10,
+                      "end": 3222,
+                      "file": "apps/evaluator-kernels.ts",
+                      "line": 96,
+                      "start": 3200
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "AttributeStoreOutage"
+                    },
+                    "value": "AttributeStoreOutage"
+                  }
+                },
+                {
+                  "name": "code",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 40,
+                      "end": 3234,
+                      "file": "apps/evaluator-kernels.ts",
+                      "line": 96,
+                      "start": 3230
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": 1002
+                    },
+                    "value": 1002
+                  }
+                }
+              ],
+              "k": "object",
+              "span": {
+                "column": 3,
+                "end": 3236,
+                "file": "apps/evaluator-kernels.ts",
+                "line": 96,
+                "start": 3193
+              },
+              "type": {
+                "decl": "t:apps/evaluator-kernels.ts#ErrorCode",
+                "k": "ref"
+              }
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "decl": "t:apps/evaluator-kernels.ts#ErrorCode",
+              "fields": [
+                {
+                  "name": "tag",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 10,
+                      "end": 3263,
+                      "file": "apps/evaluator-kernels.ts",
+                      "line": 97,
+                      "start": 3247
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "HistoryUnknown"
+                    },
+                    "value": "HistoryUnknown"
+                  }
+                },
+                {
+                  "name": "code",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 34,
+                      "end": 3275,
+                      "file": "apps/evaluator-kernels.ts",
+                      "line": 97,
+                      "start": 3271
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": 1003
+                    },
+                    "value": 1003
+                  }
+                }
+              ],
+              "k": "object",
+              "span": {
+                "column": 3,
+                "end": 3277,
+                "file": "apps/evaluator-kernels.ts",
+                "line": 97,
+                "start": 3240
+              },
+              "type": {
+                "decl": "t:apps/evaluator-kernels.ts#ErrorCode",
+                "k": "ref"
+              }
+            }
+          },
+          {
+            "k": "item",
+            "value": {
+              "decl": "t:apps/evaluator-kernels.ts#ErrorCode",
+              "fields": [
+                {
+                  "name": "tag",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 10,
+                      "end": 3312,
+                      "file": "apps/evaluator-kernels.ts",
+                      "line": 98,
+                      "start": 3288
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "ObligationUndischarged"
+                    },
+                    "value": "ObligationUndischarged"
+                  }
+                },
+                {
+                  "name": "code",
+                  "value": {
+                    "k": "lit",
+                    "span": {
+                      "column": 42,
+                      "end": 3324,
+                      "file": "apps/evaluator-kernels.ts",
+                      "line": 98,
+                      "start": 3320
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": 1004
+                    },
+                    "value": 1004
+                  }
+                }
+              ],
+              "k": "object",
+              "span": {
+                "column": 3,
+                "end": 3326,
+                "file": "apps/evaluator-kernels.ts",
+                "line": 98,
+                "start": 3281
+              },
+              "type": {
+                "decl": "t:apps/evaluator-kernels.ts#ErrorCode",
+                "k": "ref"
+              }
+            }
+          }
+        ],
+        "k": "array",
+        "span": {
+          "column": 54,
+          "end": 3329,
+          "file": "apps/evaluator-kernels.ts",
+          "line": 94,
+          "start": 3143
+        },
+        "type": {
+          "elem": {
+            "decl": "t:apps/evaluator-kernels.ts#ErrorCode",
+            "k": "ref"
+          },
+          "k": "array",
+          "readonly": false
+        }
+      }
+    }
+  ],
+  "externals": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "id": "l:first",
+          "init": {
+            "args": [
+              {
+                "body": {
+                  "k": "eq",
+                  "l": {
+                    "k": "var",
+                    "ref": "l:a",
+                    "span": {
+                      "column": 37,
+                      "end": 2629,
+                      "file": "apps/evaluator-kernels.ts",
+                      "line": 70,
+                      "start": 2628
+                    },
+                    "type": {
+                      "k": "bool"
+                    }
+                  },
+                  "negate": false,
+                  "r": {
+                    "k": "lit",
+                    "span": {
+                      "column": 43,
+                      "end": 2639,
+                      "file": "apps/evaluator-kernels.ts",
+                      "line": 70,
+                      "start": 2634
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": false
+                    },
+                    "value": false
+                  },
+                  "span": {
+                    "column": 37,
+                    "end": 2639,
+                    "file": "apps/evaluator-kernels.ts",
+                    "line": 70,
+                    "start": 2628
+                  },
+                  "strict": true,
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "captures": [],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:a",
+                    "name": "a",
+                    "type": {
+                      "k": "bool"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 30,
+                  "end": 2639,
+                  "file": "apps/evaluator-kernels.ts",
+                  "line": 70,
+                  "start": 2621
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "k": "bool"
+                    }
+                  ],
+                  "result": {
+                    "k": "bool"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.find",
+            "receiver": {
+              "k": "var",
+              "ref": "l:applies",
+              "span": {
+                "column": 17,
+                "end": 2615,
+                "file": "apps/evaluator-kernels.ts",
+                "line": 70,
+                "start": 2608
+              },
+              "type": {
+                "elem": {
+                  "k": "bool"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
+            "span": {
+              "column": 17,
+              "end": 2640,
+              "file": "apps/evaluator-kernels.ts",
+              "line": 70,
+              "start": 2608
+            },
+            "type": {
+              "k": "option",
+              "none": "undef",
+              "some": {
+                "k": "bool"
+              }
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "first",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "k": "bool"
+            }
+          }
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:first",
+              "span": {
+                "column": 7,
+                "end": 2652,
+                "file": "apps/evaluator-kernels.ts",
+                "line": 71,
+                "start": 2647
+              },
+              "type": {
+                "k": "option",
+                "none": "undef",
+                "some": {
+                  "k": "bool"
+                }
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "libConst",
+              "model": "lib:es/undefined#value",
+              "span": {
+                "column": 17,
+                "end": 2666,
+                "file": "apps/evaluator-kernels.ts",
+                "line": 71,
+                "start": 2657
+              },
+              "type": {
+                "k": "undef"
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 2666,
+              "file": "apps/evaluator-kernels.ts",
+              "line": 71,
+              "start": 2647
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 2685,
+                  "file": "apps/evaluator-kernels.ts",
+                  "line": 72,
+                  "start": 2681
+                },
+                "type": {
+                  "k": "lit",
+                  "value": true
+                },
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 10,
+              "end": 2704,
+              "file": "apps/evaluator-kernels.ts",
+              "line": 74,
+              "start": 2699
+            },
+            "type": {
+              "k": "lit",
+              "value": false
+            },
+            "value": false
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.find"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/evaluator-kernels.ts#allOf",
+      "name": "allOf",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:applies"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:applies",
+          "name": "applies",
+          "type": {
+            "elem": {
+              "k": "bool"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 22,
+        "end": 2706,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 69,
+        "start": 2544
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:first",
+          "init": {
+            "args": [
+              {
+                "body": {
+                  "k": "eq",
+                  "l": {
+                    "k": "var",
+                    "ref": "l:a",
+                    "span": {
+                      "column": 37,
+                      "end": 2814,
+                      "file": "apps/evaluator-kernels.ts",
+                      "line": 78,
+                      "start": 2813
+                    },
+                    "type": {
+                      "k": "bool"
+                    }
+                  },
+                  "negate": false,
+                  "r": {
+                    "k": "lit",
+                    "span": {
+                      "column": 43,
+                      "end": 2823,
+                      "file": "apps/evaluator-kernels.ts",
+                      "line": 78,
+                      "start": 2819
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": true
+                    },
+                    "value": true
+                  },
+                  "span": {
+                    "column": 37,
+                    "end": 2823,
+                    "file": "apps/evaluator-kernels.ts",
+                    "line": 78,
+                    "start": 2813
+                  },
+                  "strict": true,
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "captures": [],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:a",
+                    "name": "a",
+                    "type": {
+                      "k": "bool"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 30,
+                  "end": 2823,
+                  "file": "apps/evaluator-kernels.ts",
+                  "line": 78,
+                  "start": 2806
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "k": "bool"
+                    }
+                  ],
+                  "result": {
+                    "k": "bool"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.find",
+            "receiver": {
+              "k": "var",
+              "ref": "l:applies",
+              "span": {
+                "column": 17,
+                "end": 2800,
+                "file": "apps/evaluator-kernels.ts",
+                "line": 78,
+                "start": 2793
+              },
+              "type": {
+                "elem": {
+                  "k": "bool"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
+            "span": {
+              "column": 17,
+              "end": 2824,
+              "file": "apps/evaluator-kernels.ts",
+              "line": 78,
+              "start": 2793
+            },
+            "type": {
+              "k": "option",
+              "none": "undef",
+              "some": {
+                "k": "bool"
+              }
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "first",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "k": "bool"
+            }
+          }
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:first",
+              "span": {
+                "column": 7,
+                "end": 2836,
+                "file": "apps/evaluator-kernels.ts",
+                "line": 79,
+                "start": 2831
+              },
+              "type": {
+                "k": "option",
+                "none": "undef",
+                "some": {
+                  "k": "bool"
+                }
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "libConst",
+              "model": "lib:es/undefined#value",
+              "span": {
+                "column": 17,
+                "end": 2850,
+                "file": "apps/evaluator-kernels.ts",
+                "line": 79,
+                "start": 2841
+              },
+              "type": {
+                "k": "undef"
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 2850,
+              "file": "apps/evaluator-kernels.ts",
+              "line": 79,
+              "start": 2831
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 2870,
+                  "file": "apps/evaluator-kernels.ts",
+                  "line": 80,
+                  "start": 2865
+                },
+                "type": {
+                  "k": "lit",
+                  "value": false
+                },
+                "value": false
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 10,
+              "end": 2888,
+              "file": "apps/evaluator-kernels.ts",
+              "line": 82,
+              "start": 2884
+            },
+            "type": {
+              "k": "lit",
+              "value": true
+            },
+            "value": true
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/ReadonlyArray#prototype.find"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/evaluator-kernels.ts#anyOf",
+      "name": "anyOf",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:applies"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:applies",
+          "name": "applies",
+          "type": {
+            "elem": {
+              "k": "bool"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 22,
+        "end": 2890,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 77,
+        "start": 2729
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:answer",
+              "span": {
+                "column": 7,
+                "end": 1757,
+                "file": "apps/evaluator-kernels.ts",
+                "line": 39,
+                "start": 1751
+              },
+              "type": {
+                "decl": "t:apps/evaluator-kernels.ts#EnumActedNotActedUnknown",
+                "k": "ref"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 18,
+                "end": 1769,
+                "file": "apps/evaluator-kernels.ts",
+                "line": 39,
+                "start": 1762
+              },
+              "type": {
+                "k": "lit",
+                "value": "Acted"
+              },
+              "value": "Acted"
+            },
+            "span": {
+              "column": 7,
+              "end": 1769,
+              "file": "apps/evaluator-kernels.ts",
+              "line": 39,
+              "start": 1751
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 1792,
+                  "file": "apps/evaluator-kernels.ts",
+                  "line": 40,
+                  "start": 1784
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "Permit"
+                },
+                "value": "Permit"
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 10,
+              "end": 1812,
+              "file": "apps/evaluator-kernels.ts",
+              "line": 42,
+              "start": 1806
+            },
+            "type": {
+              "k": "lit",
+              "value": "Deny"
+            },
+            "value": "Deny"
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/evaluator-kernels.ts#hasActedPolicy",
+      "name": "hasActedPolicy",
+      "ownership": {
+        "borrowedLocals": [
+          "l:answer"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:answer",
+          "name": "answer",
+          "type": {
+            "decl": "t:apps/evaluator-kernels.ts#EnumActedNotActedUnknown",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/evaluator-kernels.ts#EnumDenyPermit",
+        "k": "ref"
+      },
+      "span": {
+        "column": 31,
+        "end": 1814,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 38,
+        "start": 1707
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:answer",
+              "span": {
+                "column": 7,
+                "end": 1966,
+                "file": "apps/evaluator-kernels.ts",
+                "line": 47,
+                "start": 1960
+              },
+              "type": {
+                "decl": "t:apps/evaluator-kernels.ts#EnumActedNotActedUnknown",
+                "k": "ref"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 18,
+                "end": 1981,
+                "file": "apps/evaluator-kernels.ts",
+                "line": 47,
+                "start": 1971
+              },
+              "type": {
+                "k": "lit",
+                "value": "NotActed"
+              },
+              "value": "NotActed"
+            },
+            "span": {
+              "column": 7,
+              "end": 1981,
+              "file": "apps/evaluator-kernels.ts",
+              "line": 47,
+              "start": 1960
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 2004,
+                  "file": "apps/evaluator-kernels.ts",
+                  "line": 48,
+                  "start": 1996
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "Permit"
+                },
+                "value": "Permit"
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 10,
+              "end": 2024,
+              "file": "apps/evaluator-kernels.ts",
+              "line": 50,
+              "start": 2018
+            },
+            "type": {
+              "k": "lit",
+              "value": "Deny"
+            },
+            "value": "Deny"
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/evaluator-kernels.ts#hasNotActedPolicy",
+      "name": "hasNotActedPolicy",
+      "ownership": {
+        "borrowedLocals": [
+          "l:answer"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:answer",
+          "name": "answer",
+          "type": {
+            "decl": "t:apps/evaluator-kernels.ts#EnumActedNotActedUnknown",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/evaluator-kernels.ts#EnumDenyPermit",
+        "k": "ref"
+      },
+      "span": {
+        "column": 34,
+        "end": 2026,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 46,
+        "start": 1916
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:acted",
+          "init": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:answer",
+                "span": {
+                  "column": 32,
+                  "end": 2290,
+                  "file": "apps/evaluator-kernels.ts",
+                  "line": 58,
+                  "start": 2284
+                },
+                "type": {
+                  "decl": "t:apps/evaluator-kernels.ts#EnumActedNotActedUnknown",
+                  "k": "ref"
+                }
+              }
+            ],
+            "callee": "v:apps/evaluator-kernels.ts#hasActedPolicy",
+            "k": "call",
+            "span": {
+              "column": 17,
+              "end": 2291,
+              "file": "apps/evaluator-kernels.ts",
+              "line": 58,
+              "start": 2269
+            },
+            "type": {
+              "decl": "t:apps/evaluator-kernels.ts#EnumDenyPermit",
+              "k": "ref"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "acted",
+          "type": {
+            "decl": "t:apps/evaluator-kernels.ts#EnumDenyPermit",
+            "k": "ref"
+          }
+        },
+        {
+          "cond": {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:acted",
+              "span": {
+                "column": 7,
+                "end": 2303,
+                "file": "apps/evaluator-kernels.ts",
+                "line": 59,
+                "start": 2298
+              },
+              "type": {
+                "decl": "t:apps/evaluator-kernels.ts#EnumDenyPermit",
+                "k": "ref"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "lit",
+              "span": {
+                "column": 17,
+                "end": 2316,
+                "file": "apps/evaluator-kernels.ts",
+                "line": 59,
+                "start": 2308
+              },
+              "type": {
+                "k": "lit",
+                "value": "Permit"
+              },
+              "value": "Permit"
+            },
+            "span": {
+              "column": 7,
+              "end": 2316,
+              "file": "apps/evaluator-kernels.ts",
+              "line": 59,
+              "start": 2298
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 2337,
+                  "file": "apps/evaluator-kernels.ts",
+                  "line": 60,
+                  "start": 2331
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "Deny"
+                },
+                "value": "Deny"
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 10,
+              "end": 2359,
+              "file": "apps/evaluator-kernels.ts",
+              "line": 62,
+              "start": 2351
+            },
+            "type": {
+              "k": "lit",
+              "value": "Permit"
+            },
+            "value": "Permit"
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/evaluator-kernels.ts#notHasActedNaive",
+      "name": "notHasActedNaive",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:answer"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:answer",
+          "name": "answer",
+          "type": {
+            "decl": "t:apps/evaluator-kernels.ts#EnumActedNotActedUnknown",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/evaluator-kernels.ts#EnumDenyPermit",
+        "k": "ref"
+      },
+      "span": {
+        "column": 33,
+        "end": 2361,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 57,
+        "start": 2215
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "apps/evaluator-kernels.ts",
+  "types": [
+    {
+      "id": "t:apps/evaluator-kernels.ts#EnumDenyPermit",
+      "k": "enum",
+      "members": [
+        "Deny",
+        "Permit"
+      ],
+      "name": "EnumDenyPermit"
+    },
+    {
+      "id": "t:apps/evaluator-kernels.ts#EnumActedNotActedUnknown",
+      "k": "enum",
+      "members": [
+        "Acted",
+        "NotActed",
+        "Unknown"
+      ],
+      "name": "EnumActedNotActedUnknown"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "tag",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "code",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/evaluator-kernels.ts#ErrorCode",
+      "k": "record",
+      "name": "ErrorCode"
+    }
+  ]
+}
+

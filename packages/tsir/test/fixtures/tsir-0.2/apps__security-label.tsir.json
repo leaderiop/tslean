@@ -1,0 +1,1951 @@
+{
+  "assumptions": [
+    {
+      "id": "a:realm.1",
+      "k": "realm",
+      "note": "builtins unmodified",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/security-label.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.2",
+      "k": "realm",
+      "note": "no Proxies",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/security-label.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.3",
+      "k": "realm",
+      "note": "no accessors/`valueOf` on data types",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/security-label.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.4",
+      "k": "realm",
+      "note": "no cross-`await` shared mutable state",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/security-label.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.5",
+      "k": "realm",
+      "note": "bounded recursion depth (no `RangeError` stack overflow)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/security-label.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.6",
+      "k": "realm",
+      "note": "declared properties are own, enumerable data properties",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/security-label.ts",
+        "line": 1,
+        "start": 0
+      }
+    }
+  ],
+  "constants": [],
+  "externals": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "id": "l:aOverB",
+          "init": {
+            "k": "logic",
+            "l": {
+              "args": [
+                {
+                  "k": "field",
+                  "name": "level",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:a",
+                    "span": {
+                      "column": 18,
+                      "end": 1739,
+                      "file": "apps/security-label.ts",
+                      "line": 40,
+                      "start": 1738
+                    },
+                    "type": {
+                      "decl": "t:apps/security-label.ts#SecurityLabel",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 18,
+                    "end": 1745,
+                    "file": "apps/security-label.ts",
+                    "line": 40,
+                    "start": 1738
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                {
+                  "k": "field",
+                  "name": "level",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:b",
+                    "span": {
+                      "column": 29,
+                      "end": 1750,
+                      "file": "apps/security-label.ts",
+                      "line": 40,
+                      "start": 1749
+                    },
+                    "type": {
+                      "decl": "t:apps/security-label.ts#SecurityLabel",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 29,
+                    "end": 1756,
+                    "file": "apps/security-label.ts",
+                    "line": 40,
+                    "start": 1749
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              ],
+              "k": "num",
+              "op": "ge",
+              "span": {
+                "column": 18,
+                "end": 1756,
+                "file": "apps/security-label.ts",
+                "line": 40,
+                "start": 1738
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "args": [
+                {
+                  "k": "field",
+                  "name": "compartments",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:a",
+                    "span": {
+                      "column": 47,
+                      "end": 1768,
+                      "file": "apps/security-label.ts",
+                      "line": 40,
+                      "start": 1767
+                    },
+                    "type": {
+                      "decl": "t:apps/security-label.ts#SecurityLabel",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 47,
+                    "end": 1781,
+                    "file": "apps/security-label.ts",
+                    "line": 40,
+                    "start": 1767
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                {
+                  "k": "field",
+                  "name": "compartments",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:b",
+                    "span": {
+                      "column": 63,
+                      "end": 1784,
+                      "file": "apps/security-label.ts",
+                      "line": 40,
+                      "start": 1783
+                    },
+                    "type": {
+                      "decl": "t:apps/security-label.ts#SecurityLabel",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 63,
+                    "end": 1797,
+                    "file": "apps/security-label.ts",
+                    "line": 40,
+                    "start": 1783
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              ],
+              "callee": "v:apps/security-label.ts#covers",
+              "k": "call",
+              "span": {
+                "column": 40,
+                "end": 1798,
+                "file": "apps/security-label.ts",
+                "line": 40,
+                "start": 1760
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 18,
+              "end": 1798,
+              "file": "apps/security-label.ts",
+              "line": 40,
+              "start": 1738
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "aOverB",
+          "type": {
+            "k": "bool"
+          }
+        },
+        {
+          "id": "l:bOverA",
+          "init": {
+            "k": "logic",
+            "l": {
+              "args": [
+                {
+                  "k": "field",
+                  "name": "level",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:b",
+                    "span": {
+                      "column": 18,
+                      "end": 1817,
+                      "file": "apps/security-label.ts",
+                      "line": 41,
+                      "start": 1816
+                    },
+                    "type": {
+                      "decl": "t:apps/security-label.ts#SecurityLabel",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 18,
+                    "end": 1823,
+                    "file": "apps/security-label.ts",
+                    "line": 41,
+                    "start": 1816
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                {
+                  "k": "field",
+                  "name": "level",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:a",
+                    "span": {
+                      "column": 29,
+                      "end": 1828,
+                      "file": "apps/security-label.ts",
+                      "line": 41,
+                      "start": 1827
+                    },
+                    "type": {
+                      "decl": "t:apps/security-label.ts#SecurityLabel",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 29,
+                    "end": 1834,
+                    "file": "apps/security-label.ts",
+                    "line": 41,
+                    "start": 1827
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              ],
+              "k": "num",
+              "op": "ge",
+              "span": {
+                "column": 18,
+                "end": 1834,
+                "file": "apps/security-label.ts",
+                "line": 41,
+                "start": 1816
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "args": [
+                {
+                  "k": "field",
+                  "name": "compartments",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:b",
+                    "span": {
+                      "column": 47,
+                      "end": 1846,
+                      "file": "apps/security-label.ts",
+                      "line": 41,
+                      "start": 1845
+                    },
+                    "type": {
+                      "decl": "t:apps/security-label.ts#SecurityLabel",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 47,
+                    "end": 1859,
+                    "file": "apps/security-label.ts",
+                    "line": 41,
+                    "start": 1845
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                {
+                  "k": "field",
+                  "name": "compartments",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:a",
+                    "span": {
+                      "column": 63,
+                      "end": 1862,
+                      "file": "apps/security-label.ts",
+                      "line": 41,
+                      "start": 1861
+                    },
+                    "type": {
+                      "decl": "t:apps/security-label.ts#SecurityLabel",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 63,
+                    "end": 1875,
+                    "file": "apps/security-label.ts",
+                    "line": 41,
+                    "start": 1861
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                }
+              ],
+              "callee": "v:apps/security-label.ts#covers",
+              "k": "call",
+              "span": {
+                "column": 40,
+                "end": 1876,
+                "file": "apps/security-label.ts",
+                "line": 41,
+                "start": 1838
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 18,
+              "end": 1876,
+              "file": "apps/security-label.ts",
+              "line": 41,
+              "start": 1816
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "bOverA",
+          "type": {
+            "k": "bool"
+          }
+        },
+        {
+          "cond": {
+            "k": "logic",
+            "l": {
+              "k": "var",
+              "ref": "l:aOverB",
+              "span": {
+                "column": 7,
+                "end": 1890,
+                "file": "apps/security-label.ts",
+                "line": 43,
+                "start": 1884
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "k": "var",
+              "ref": "l:bOverA",
+              "span": {
+                "column": 17,
+                "end": 1900,
+                "file": "apps/security-label.ts",
+                "line": 43,
+                "start": 1894
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 1900,
+              "file": "apps/security-label.ts",
+              "line": 43,
+              "start": 1884
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 32,
+                  "end": 1916,
+                  "file": "apps/security-label.ts",
+                  "line": 43,
+                  "start": 1909
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "Equal"
+                },
+                "value": "Equal"
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "var",
+            "ref": "l:aOverB",
+            "span": {
+              "column": 7,
+              "end": 1929,
+              "file": "apps/security-label.ts",
+              "line": 44,
+              "start": 1923
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 22,
+                  "end": 1949,
+                  "file": "apps/security-label.ts",
+                  "line": 44,
+                  "start": 1938
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "Dominates"
+                },
+                "value": "Dominates"
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "var",
+            "ref": "l:bOverA",
+            "span": {
+              "column": 7,
+              "end": 1962,
+              "file": "apps/security-label.ts",
+              "line": 45,
+              "start": 1956
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 22,
+                  "end": 1984,
+                  "file": "apps/security-label.ts",
+                  "line": 45,
+                  "start": 1971
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "DominatedBy"
+                },
+                "value": "DominatedBy"
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 10,
+              "end": 2008,
+              "file": "apps/security-label.ts",
+              "line": 46,
+              "start": 1994
+            },
+            "type": {
+              "k": "lit",
+              "value": "Incomparable"
+            },
+            "value": "Incomparable"
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/security-label.ts#compareLabels",
+      "name": "compareLabels",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:a",
+          "l:b"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "decl": "t:apps/security-label.ts#SecurityLabel",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "decl": "t:apps/security-label.ts#SecurityLabel",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/security-label.ts#EnumDominatedByDominatesEqualIncomparable",
+        "k": "ref"
+      },
+      "span": {
+        "column": 30,
+        "end": 2010,
+        "file": "apps/security-label.ts",
+        "line": 39,
+        "start": 1664
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cond": {
+            "args": [
+              {
+                "k": "field",
+                "name": "length",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:narrower",
+                  "span": {
+                    "column": 7,
+                    "end": 1531,
+                    "file": "apps/security-label.ts",
+                    "line": 34,
+                    "start": 1523
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 7,
+                  "end": 1538,
+                  "file": "apps/security-label.ts",
+                  "line": 34,
+                  "start": 1523
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 27,
+                  "end": 1544,
+                  "file": "apps/security-label.ts",
+                  "line": 34,
+                  "start": 1543
+                },
+                "type": {
+                  "k": "lit",
+                  "value": 0
+                },
+                "value": 0
+              }
+            ],
+            "k": "num",
+            "op": "eq",
+            "span": {
+              "column": 7,
+              "end": 1544,
+              "file": "apps/security-label.ts",
+              "line": 34,
+              "start": 1523
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 37,
+                  "end": 1557,
+                  "file": "apps/security-label.ts",
+                  "line": 34,
+                  "start": 1553
+                },
+                "type": {
+                  "k": "lit",
+                  "value": true
+                },
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "l:have",
+          "init": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:wider",
+                "span": {
+                  "column": 24,
+                  "end": 1586,
+                  "file": "apps/security-label.ts",
+                  "line": 35,
+                  "start": 1581
+                },
+                "type": {
+                  "elem": {
+                    "k": "str"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              }
+            ],
+            "k": "libCall",
+            "model": "lib:es/Set#constructor",
+            "receiver": null,
+            "span": {
+              "column": 16,
+              "end": 1587,
+              "file": "apps/security-label.ts",
+              "line": 35,
+              "start": 1573
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "set"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "have",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "set"
+          }
+        },
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "body": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:c",
+                      "span": {
+                        "column": 41,
+                        "end": 1629,
+                        "file": "apps/security-label.ts",
+                        "line": 36,
+                        "start": 1628
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    }
+                  ],
+                  "k": "libCall",
+                  "model": "lib:es/Set#prototype.has",
+                  "receiver": {
+                    "k": "var",
+                    "ref": "l:have",
+                    "span": {
+                      "column": 32,
+                      "end": 1623,
+                      "file": "apps/security-label.ts",
+                      "line": 36,
+                      "start": 1619
+                    },
+                    "type": {
+                      "elem": {
+                        "k": "str"
+                      },
+                      "k": "set"
+                    }
+                  },
+                  "span": {
+                    "column": 32,
+                    "end": 1630,
+                    "file": "apps/security-label.ts",
+                    "line": 36,
+                    "start": 1619
+                  },
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "captures": [
+                  "l:have"
+                ],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:c",
+                    "name": "c",
+                    "type": {
+                      "k": "str"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 25,
+                  "end": 1630,
+                  "file": "apps/security-label.ts",
+                  "line": 36,
+                  "start": 1612
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "k": "str"
+                    }
+                  ],
+                  "result": {
+                    "k": "bool"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "k": "libCall",
+            "model": "lib:es/ReadonlyArray#prototype.every",
+            "receiver": {
+              "k": "var",
+              "ref": "l:narrower",
+              "span": {
+                "column": 10,
+                "end": 1605,
+                "file": "apps/security-label.ts",
+                "line": 36,
+                "start": 1597
+              },
+              "type": {
+                "elem": {
+                  "k": "str"
+                },
+                "k": "array",
+                "readonly": true
+              }
+            },
+            "span": {
+              "column": 10,
+              "end": 1631,
+              "file": "apps/security-label.ts",
+              "line": 36,
+              "start": 1597
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Set#constructor",
+          "lib:es/ReadonlyArray#prototype.every",
+          "lib:es/Set#prototype.has"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": false,
+      "id": "v:apps/security-label.ts#covers",
+      "name": "covers",
+      "ownership": {
+        "borrowedLocals": [
+          "l:narrower"
+        ],
+        "escapingLocals": [
+          "l:wider"
+        ],
+        "ownedLocals": [
+          "l:have"
+        ]
+      },
+      "params": [
+        {
+          "id": "l:wider",
+          "name": "wider",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "id": "l:narrower",
+          "name": "narrower",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 16,
+        "end": 1633,
+        "file": "apps/security-label.ts",
+        "line": 30,
+        "start": 1432
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/security-label.ts#SecurityLabel",
+            "fields": [
+              {
+                "name": "level",
+                "value": {
+                  "args": [
+                    {
+                      "k": "field",
+                      "name": "level",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:a",
+                        "span": {
+                          "column": 19,
+                          "end": 2290,
+                          "file": "apps/security-label.ts",
+                          "line": 55,
+                          "start": 2289
+                        },
+                        "type": {
+                          "decl": "t:apps/security-label.ts#SecurityLabel",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 19,
+                        "end": 2296,
+                        "file": "apps/security-label.ts",
+                        "line": 55,
+                        "start": 2289
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    },
+                    {
+                      "k": "field",
+                      "name": "level",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:b",
+                        "span": {
+                          "column": 28,
+                          "end": 2299,
+                          "file": "apps/security-label.ts",
+                          "line": 55,
+                          "start": 2298
+                        },
+                        "type": {
+                          "decl": "t:apps/security-label.ts#SecurityLabel",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 28,
+                        "end": 2305,
+                        "file": "apps/security-label.ts",
+                        "line": 55,
+                        "start": 2298
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  ],
+                  "k": "libCall",
+                  "model": "lib:es/Math#max",
+                  "receiver": null,
+                  "span": {
+                    "column": 10,
+                    "end": 2306,
+                    "file": "apps/security-label.ts",
+                    "line": 55,
+                    "start": 2280
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              },
+              {
+                "name": "compartments",
+                "value": {
+                  "items": [
+                    {
+                      "k": "spread",
+                      "value": {
+                        "args": [
+                          {
+                            "items": [
+                              {
+                                "k": "spread",
+                                "value": {
+                                  "k": "field",
+                                  "name": "compartments",
+                                  "obj": {
+                                    "k": "var",
+                                    "ref": "l:a",
+                                    "span": {
+                                      "column": 33,
+                                      "end": 2341,
+                                      "file": "apps/security-label.ts",
+                                      "line": 56,
+                                      "start": 2340
+                                    },
+                                    "type": {
+                                      "decl": "t:apps/security-label.ts#SecurityLabel",
+                                      "k": "ref"
+                                    }
+                                  },
+                                  "optionalChain": false,
+                                  "span": {
+                                    "column": 33,
+                                    "end": 2354,
+                                    "file": "apps/security-label.ts",
+                                    "line": 56,
+                                    "start": 2340
+                                  },
+                                  "type": {
+                                    "elem": {
+                                      "k": "str"
+                                    },
+                                    "k": "array",
+                                    "readonly": true
+                                  }
+                                }
+                              },
+                              {
+                                "k": "spread",
+                                "value": {
+                                  "k": "field",
+                                  "name": "compartments",
+                                  "obj": {
+                                    "k": "var",
+                                    "ref": "l:b",
+                                    "span": {
+                                      "column": 52,
+                                      "end": 2360,
+                                      "file": "apps/security-label.ts",
+                                      "line": 56,
+                                      "start": 2359
+                                    },
+                                    "type": {
+                                      "decl": "t:apps/security-label.ts#SecurityLabel",
+                                      "k": "ref"
+                                    }
+                                  },
+                                  "optionalChain": false,
+                                  "span": {
+                                    "column": 52,
+                                    "end": 2373,
+                                    "file": "apps/security-label.ts",
+                                    "line": 56,
+                                    "start": 2359
+                                  },
+                                  "type": {
+                                    "elem": {
+                                      "k": "str"
+                                    },
+                                    "k": "array",
+                                    "readonly": true
+                                  }
+                                }
+                              }
+                            ],
+                            "k": "array",
+                            "span": {
+                              "column": 29,
+                              "end": 2374,
+                              "file": "apps/security-label.ts",
+                              "line": 56,
+                              "start": 2336
+                            },
+                            "type": {
+                              "elem": {
+                                "k": "str"
+                              },
+                              "k": "array",
+                              "readonly": false
+                            }
+                          }
+                        ],
+                        "k": "libCall",
+                        "model": "lib:es/Set#constructor",
+                        "receiver": null,
+                        "span": {
+                          "column": 21,
+                          "end": 2375,
+                          "file": "apps/security-label.ts",
+                          "line": 56,
+                          "start": 2328
+                        },
+                        "type": {
+                          "elem": {
+                            "k": "str"
+                          },
+                          "k": "set"
+                        }
+                      }
+                    }
+                  ],
+                  "k": "array",
+                  "span": {
+                    "column": 17,
+                    "end": 2376,
+                    "file": "apps/security-label.ts",
+                    "line": 56,
+                    "start": 2324
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 77,
+              "end": 2379,
+              "file": "apps/security-label.ts",
+              "line": 54,
+              "start": 2269
+            },
+            "type": {
+              "decl": "t:apps/security-label.ts#SecurityLabel",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Math#max",
+          "lib:es/Set#constructor"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/security-label.ts#join",
+      "name": "join",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:a",
+          "l:b"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "decl": "t:apps/security-label.ts#SecurityLabel",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "decl": "t:apps/security-label.ts#SecurityLabel",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/security-label.ts#SecurityLabel",
+        "k": "ref"
+      },
+      "span": {
+        "column": 21,
+        "end": 2380,
+        "file": "apps/security-label.ts",
+        "line": 54,
+        "start": 2213
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:ordering",
+          "init": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:a",
+                "span": {
+                  "column": 34,
+                  "end": 2127,
+                  "file": "apps/security-label.ts",
+                  "line": 50,
+                  "start": 2126
+                },
+                "type": {
+                  "decl": "t:apps/security-label.ts#SecurityLabel",
+                  "k": "ref"
+                }
+              },
+              {
+                "k": "var",
+                "ref": "l:b",
+                "span": {
+                  "column": 37,
+                  "end": 2130,
+                  "file": "apps/security-label.ts",
+                  "line": 50,
+                  "start": 2129
+                },
+                "type": {
+                  "decl": "t:apps/security-label.ts#SecurityLabel",
+                  "k": "ref"
+                }
+              }
+            ],
+            "callee": "v:apps/security-label.ts#compareLabels",
+            "k": "call",
+            "span": {
+              "column": 20,
+              "end": 2131,
+              "file": "apps/security-label.ts",
+              "line": 50,
+              "start": 2112
+            },
+            "type": {
+              "decl": "t:apps/security-label.ts#EnumDominatedByDominatesEqualIncomparable",
+              "k": "ref"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "ordering",
+          "type": {
+            "decl": "t:apps/security-label.ts#EnumDominatedByDominatesEqualIncomparable",
+            "k": "ref"
+          }
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "logic",
+            "l": {
+              "k": "eq",
+              "l": {
+                "k": "var",
+                "ref": "l:ordering",
+                "span": {
+                  "column": 10,
+                  "end": 2149,
+                  "file": "apps/security-label.ts",
+                  "line": 51,
+                  "start": 2141
+                },
+                "type": {
+                  "decl": "t:apps/security-label.ts#EnumDominatedByDominatesEqualIncomparable",
+                  "k": "ref"
+                }
+              },
+              "negate": false,
+              "r": {
+                "k": "lit",
+                "span": {
+                  "column": 23,
+                  "end": 2161,
+                  "file": "apps/security-label.ts",
+                  "line": 51,
+                  "start": 2154
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "Equal"
+                },
+                "value": "Equal"
+              },
+              "span": {
+                "column": 10,
+                "end": 2161,
+                "file": "apps/security-label.ts",
+                "line": 51,
+                "start": 2141
+              },
+              "strict": true,
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "or",
+            "r": {
+              "k": "eq",
+              "l": {
+                "k": "var",
+                "ref": "l:ordering",
+                "span": {
+                  "column": 34,
+                  "end": 2173,
+                  "file": "apps/security-label.ts",
+                  "line": 51,
+                  "start": 2165
+                },
+                "type": {
+                  "decl": "t:apps/security-label.ts#EnumDominatedByDominatesIncomparable",
+                  "k": "ref"
+                }
+              },
+              "negate": false,
+              "r": {
+                "k": "lit",
+                "span": {
+                  "column": 47,
+                  "end": 2189,
+                  "file": "apps/security-label.ts",
+                  "line": 51,
+                  "start": 2178
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "Dominates"
+                },
+                "value": "Dominates"
+              },
+              "span": {
+                "column": 34,
+                "end": 2189,
+                "file": "apps/security-label.ts",
+                "line": 51,
+                "start": 2165
+              },
+              "strict": true,
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 10,
+              "end": 2189,
+              "file": "apps/security-label.ts",
+              "line": 51,
+              "start": 2141
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/security-label.ts#labelDominates",
+      "name": "labelDominates",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:a",
+          "l:b"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "decl": "t:apps/security-label.ts#SecurityLabel",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "decl": "t:apps/security-label.ts#SecurityLabel",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 31,
+        "end": 2191,
+        "file": "apps/security-label.ts",
+        "line": 49,
+        "start": 2042
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:inB",
+          "init": {
+            "args": [
+              {
+                "k": "field",
+                "name": "compartments",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:b",
+                  "span": {
+                    "column": 23,
+                    "end": 2482,
+                    "file": "apps/security-label.ts",
+                    "line": 60,
+                    "start": 2481
+                  },
+                  "type": {
+                    "decl": "t:apps/security-label.ts#SecurityLabel",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 23,
+                  "end": 2495,
+                  "file": "apps/security-label.ts",
+                  "line": 60,
+                  "start": 2481
+                },
+                "type": {
+                  "elem": {
+                    "k": "str"
+                  },
+                  "k": "array",
+                  "readonly": true
+                }
+              }
+            ],
+            "k": "libCall",
+            "model": "lib:es/Set#constructor",
+            "receiver": null,
+            "span": {
+              "column": 15,
+              "end": 2496,
+              "file": "apps/security-label.ts",
+              "line": 60,
+              "start": 2473
+            },
+            "type": {
+              "elem": {
+                "k": "str"
+              },
+              "k": "set"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "inB",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "set"
+          }
+        },
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/security-label.ts#SecurityLabel",
+            "fields": [
+              {
+                "name": "level",
+                "value": {
+                  "args": [
+                    {
+                      "k": "field",
+                      "name": "level",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:a",
+                        "span": {
+                          "column": 21,
+                          "end": 2529,
+                          "file": "apps/security-label.ts",
+                          "line": 62,
+                          "start": 2528
+                        },
+                        "type": {
+                          "decl": "t:apps/security-label.ts#SecurityLabel",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 21,
+                        "end": 2535,
+                        "file": "apps/security-label.ts",
+                        "line": 62,
+                        "start": 2528
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    },
+                    {
+                      "k": "field",
+                      "name": "level",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:b",
+                        "span": {
+                          "column": 30,
+                          "end": 2538,
+                          "file": "apps/security-label.ts",
+                          "line": 62,
+                          "start": 2537
+                        },
+                        "type": {
+                          "decl": "t:apps/security-label.ts#SecurityLabel",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 30,
+                        "end": 2544,
+                        "file": "apps/security-label.ts",
+                        "line": 62,
+                        "start": 2537
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  ],
+                  "k": "libCall",
+                  "model": "lib:es/Math#min",
+                  "receiver": null,
+                  "span": {
+                    "column": 12,
+                    "end": 2545,
+                    "file": "apps/security-label.ts",
+                    "line": 62,
+                    "start": 2519
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              },
+              {
+                "name": "compartments",
+                "value": {
+                  "items": [
+                    {
+                      "k": "spread",
+                      "value": {
+                        "args": [
+                          {
+                            "args": [
+                              {
+                                "body": {
+                                  "args": [
+                                    {
+                                      "k": "var",
+                                      "ref": "l:c",
+                                      "span": {
+                                        "column": 68,
+                                        "end": 2615,
+                                        "file": "apps/security-label.ts",
+                                        "line": 63,
+                                        "start": 2614
+                                      },
+                                      "type": {
+                                        "k": "str"
+                                      }
+                                    }
+                                  ],
+                                  "k": "libCall",
+                                  "model": "lib:es/Set#prototype.has",
+                                  "receiver": {
+                                    "k": "var",
+                                    "ref": "l:inB",
+                                    "span": {
+                                      "column": 60,
+                                      "end": 2609,
+                                      "file": "apps/security-label.ts",
+                                      "line": 63,
+                                      "start": 2606
+                                    },
+                                    "type": {
+                                      "elem": {
+                                        "k": "str"
+                                      },
+                                      "k": "set"
+                                    }
+                                  },
+                                  "span": {
+                                    "column": 60,
+                                    "end": 2616,
+                                    "file": "apps/security-label.ts",
+                                    "line": 63,
+                                    "start": 2606
+                                  },
+                                  "type": {
+                                    "k": "bool"
+                                  }
+                                },
+                                "captures": [
+                                  "l:inB"
+                                ],
+                                "k": "lambda",
+                                "params": [
+                                  {
+                                    "id": "l:c",
+                                    "name": "c",
+                                    "type": {
+                                      "k": "str"
+                                    }
+                                  }
+                                ],
+                                "span": {
+                                  "column": 53,
+                                  "end": 2616,
+                                  "file": "apps/security-label.ts",
+                                  "line": 63,
+                                  "start": 2599
+                                },
+                                "type": {
+                                  "k": "fn",
+                                  "params": [
+                                    {
+                                      "k": "str"
+                                    }
+                                  ],
+                                  "result": {
+                                    "k": "bool"
+                                  },
+                                  "throws": null
+                                }
+                              }
+                            ],
+                            "k": "libCall",
+                            "model": "lib:es/ReadonlyArray#prototype.filter",
+                            "receiver": {
+                              "k": "field",
+                              "name": "compartments",
+                              "obj": {
+                                "k": "var",
+                                "ref": "l:a",
+                                "span": {
+                                  "column": 31,
+                                  "end": 2578,
+                                  "file": "apps/security-label.ts",
+                                  "line": 63,
+                                  "start": 2577
+                                },
+                                "type": {
+                                  "decl": "t:apps/security-label.ts#SecurityLabel",
+                                  "k": "ref"
+                                }
+                              },
+                              "optionalChain": false,
+                              "span": {
+                                "column": 31,
+                                "end": 2591,
+                                "file": "apps/security-label.ts",
+                                "line": 63,
+                                "start": 2577
+                              },
+                              "type": {
+                                "elem": {
+                                  "k": "str"
+                                },
+                                "k": "array",
+                                "readonly": true
+                              }
+                            },
+                            "span": {
+                              "column": 31,
+                              "end": 2617,
+                              "file": "apps/security-label.ts",
+                              "line": 63,
+                              "start": 2577
+                            },
+                            "type": {
+                              "elem": {
+                                "k": "str"
+                              },
+                              "k": "array",
+                              "readonly": false
+                            }
+                          }
+                        ],
+                        "k": "libCall",
+                        "model": "lib:es/Set#constructor",
+                        "receiver": null,
+                        "span": {
+                          "column": 23,
+                          "end": 2618,
+                          "file": "apps/security-label.ts",
+                          "line": 63,
+                          "start": 2569
+                        },
+                        "type": {
+                          "elem": {
+                            "k": "str"
+                          },
+                          "k": "set"
+                        }
+                      }
+                    }
+                  ],
+                  "k": "array",
+                  "span": {
+                    "column": 19,
+                    "end": 2619,
+                    "file": "apps/security-label.ts",
+                    "line": 63,
+                    "start": 2565
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 10,
+              "end": 2624,
+              "file": "apps/security-label.ts",
+              "line": 61,
+              "start": 2506
+            },
+            "type": {
+              "decl": "t:apps/security-label.ts#SecurityLabel",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Set#constructor",
+          "lib:es/Math#min",
+          "lib:es/ReadonlyArray#prototype.filter",
+          "lib:es/Set#prototype.has"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/security-label.ts#meet",
+      "name": "meet",
+      "ownership": {
+        "borrowedLocals": [],
+        "escapingLocals": [
+          "l:b",
+          "l:a",
+          "l:inB"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "decl": "t:apps/security-label.ts#SecurityLabel",
+            "k": "ref"
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "decl": "t:apps/security-label.ts#SecurityLabel",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/security-label.ts#SecurityLabel",
+        "k": "ref"
+      },
+      "span": {
+        "column": 21,
+        "end": 2626,
+        "file": "apps/security-label.ts",
+        "line": 59,
+        "start": 2402
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "apps/security-label.ts",
+  "types": [
+    {
+      "id": "t:apps/security-label.ts#EnumDominatedByDominatesEqualIncomparable",
+      "k": "enum",
+      "members": [
+        "DominatedBy",
+        "Dominates",
+        "Equal",
+        "Incomparable"
+      ],
+      "name": "EnumDominatedByDominatesEqualIncomparable"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "level",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "name": "compartments",
+          "optional": false,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/security-label.ts#SecurityLabel",
+      "k": "record",
+      "name": "SecurityLabel"
+    },
+    {
+      "id": "t:apps/security-label.ts#EnumDominatedByDominatesIncomparable",
+      "k": "enum",
+      "members": [
+        "DominatedBy",
+        "Dominates",
+        "Incomparable"
+      ],
+      "name": "EnumDominatedByDominatesIncomparable"
+    }
+  ]
+}
+

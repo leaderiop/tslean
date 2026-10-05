@@ -178,6 +178,7 @@
                 }
               }
             ],
+            "form": "Array.find",
             "k": "libCall",
             "model": "lib:es/Array#prototype.find",
             "receiver": {

@@ -1,46 +1,52 @@
 import type { BuiltinError } from "./catalogue.ts"
 import { builtinRow } from "./catalogue.ts"
 import { builtinRef } from "./ref.ts"
+import { unaliased } from "../decls.ts"
+import type { DeclTable } from "../decls.ts"
 import type { TsirExpr, TsirType } from "../schema.ts"
 
-export type FormId =
-  | "Array.map"
-  | "Array.map:idx"
-  | "Array.filter"
-  | "Array.filter:idx"
-  | "Array.find"
-  | "Array.find:idx"
-  | "Array.some"
-  | "Array.some:idx"
-  | "Array.every"
-  | "Array.every:idx"
-  | "Array.reduce"
-  | "Array.reduce:idx"
-  | "Array.flat"
-  | "Array.slice"
-  | "Array.concat"
-  | "Array.includes:num"
-  | "Array.indexOf:num"
-  | "Array.sort:default"
-  | "Array.sort:cmp"
-  | "Array.isArray"
-  | "String.split"
-  | "Math.max"
-  | "Math.min"
-  | "Math.floor"
-  | "Math.ceil"
-  | "Math.trunc"
-  | "Math.round"
-  | "Math.abs"
-  | "Math.sign"
-  | "Math.pow"
-  | "Set.has"
-  | "Map.new"
-  | "Map.new:copy"
-  | "Map.new:entries"
-  | "Set.new"
-  | "Set.new:array"
-  | "Set.new:copy"
+/** Every call form of the catalogue, as data: `libCall.form` (`tsir/0.3`) is one of these or `null`. */
+export const FORM_IDS = [
+  "Array.map",
+  "Array.map:idx",
+  "Array.filter",
+  "Array.filter:idx",
+  "Array.find",
+  "Array.find:idx",
+  "Array.some",
+  "Array.some:idx",
+  "Array.every",
+  "Array.every:idx",
+  "Array.reduce",
+  "Array.reduce:idx",
+  "Array.flat",
+  "Array.slice",
+  "Array.concat",
+  "Array.includes:num",
+  "Array.indexOf:num",
+  "Array.sort:default",
+  "Array.sort:cmp",
+  "Array.isArray",
+  "String.split",
+  "Math.max",
+  "Math.min",
+  "Math.floor",
+  "Math.ceil",
+  "Math.trunc",
+  "Math.round",
+  "Math.abs",
+  "Math.sign",
+  "Math.pow",
+  "Set.has",
+  "Map.new",
+  "Map.new:copy",
+  "Map.new:entries",
+  "Set.new",
+  "Set.new:array",
+  "Set.new:copy",
+] as const
+
+export type FormId = (typeof FORM_IDS)[number]
 
 export interface CallForm {
   readonly id: FormId
@@ -316,14 +322,44 @@ export function selectForm(row: { readonly forms: readonly { readonly id: string
   return { k: "unmodelled", reason: lastReason }
 }
 
-/** Whether a lowered ES `libCall` throws, and which named error. Until
- * T-BLT-06 switches it to the recorded `libCall.form`, it re-derives the
- * form with `selectForm` (no checker facts). */
-export function libCallThrows(expr: Extract<TsirExpr, { readonly k: "libCall" }>, types: TypeResolver): BuiltinError | null | "unknown" {
+/** The type resolver over a document's declarations (the front's `typeResolverOf` / `programTypeResolver`,
+ * for a consumer that has only the TSIR): alias refs followed, and a ref that names a record, union or enum
+ * declaration told apart from an unknown id. */
+export function declResolver(decls: DeclTable): TypeResolver {
+  const declOf = (id: string) => ("resolve" in decls ? decls.resolve(id) : decls.get(id))
+  return {
+    resolve: (type) => unaliased(type, decls),
+    declares: (type) => {
+      const resolved = unaliased(type, decls)
+      return resolved.k === "ref" && (declOf(resolved.decl) ?? { k: "alias" }).k !== "alias"
+    },
+  }
+}
+
+type LibCall = Extract<TsirExpr, { readonly k: "libCall" }>
+
+/** The form `selectForm` derives for an ES `libCall` from its TSIR types alone (no checker facts): the
+ * ONLY derivation path, shared by the `tsir/0.2` migration (`schema.ts`) and the fallback of `libCallForm`.
+ * `undefined` when the model is not an ES built-in (a `pkg:` model has no form). */
+export function deriveLibCallForm(expr: LibCall, types: TypeResolver): ReturnType<typeof selectForm> | undefined {
   const ref = builtinRef(expr.model)
-  if (ref === undefined) return "unknown"
-  const row = builtinRow(ref)
+  if (ref === undefined) return undefined
   const call: FormCall = { receiver: expr.receiver === null ? null : expr.receiver.type, args: expr.args.map((a) => a.type), result: expr.type }
-  const selected = selectForm(row, call, types)
-  return selected.k === "unmodelled" ? "unknown" : (selected.form.throws ?? null)
+  return selectForm(builtinRow(ref), call, types)
+}
+
+/** The call form of a `libCall`: the recorded `form` (`tsir/0.3`, a decoded `tsir/0.2` document) when
+ * present, else the derivation. `null` for a `pkg:` model, and for an ES call no form accepts. T-BLT-07
+ * makes the field required and deletes the derivation branch. */
+export function libCallForm(expr: LibCall, types: TypeResolver): FormId | null {
+  if (expr.form !== undefined) return expr.form
+  const derived = deriveLibCallForm(expr, types)
+  return derived !== undefined && derived.k === "form" ? derived.form.id : null
+}
+
+/** Whether a lowered ES `libCall` throws, and which named error: its form's (`libCallForm`). */
+export function libCallThrows(expr: LibCall, types: TypeResolver): BuiltinError | null | "unknown" {
+  if (builtinRef(expr.model) === undefined) return "unknown"
+  const form = libCallForm(expr, types)
+  return form === null ? "unknown" : (formById(form).throws ?? null)
 }
