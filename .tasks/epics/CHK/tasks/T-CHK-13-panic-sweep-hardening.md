@@ -17,6 +17,12 @@ touches:
   - "packages/front/src/lower/call-flows.ts"
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/types.ts"
+  - "packages/front/test/adapter-effect.test.ts"
+  - "packages/front/test/mono.test.ts"
+  - "packages/front/test/fixtures/effect-adapter/**"
+  - "packages/front/test/fixtures/effect-alias/**"
+  - "packages/front/test/fixtures/mono/**"
+  - "packages/front/src/adapters/effect.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -24,7 +30,7 @@ ccr: null
 decision: [D-09]
 findings: [C09.11]
 fulfils: []
-relates: [T-CHK-04, T-CHK-07, T-CHK-05]
+relates: [T-CHK-04, T-CHK-07, T-CHK-05, T-CHK-14]
 ---
 
 # T-CHK-13 — Panic-sweep hardening
@@ -35,6 +41,8 @@ relates: [T-CHK-04, T-CHK-07, T-CHK-05]
 1. The bounded (default) panic sweep kills, by name, the 7 round-4 `certain` wraps it misses today, each reported keyed by query and line text (not call index).
 2. Each of the 17 reached survivors argued per-site in the T-CHK-04 handoff ("The 17 reached survivors") is either (a) given a fixture that produces a different lowered program under the fault, plus the fix that makes it refuse or stay identical, or (b) given a written proof of equivalence that stays in the test file next to the site's pin. No survivor stays "argued" only in a handoff.
 3. The exhaustive run (`PANIC_SAMPLES=100000 PANIC_FIXTURES=panic,panic-packages`) is a documented gate with its wall time and machine load measured, and wired into a nightly-only check if the repo has a nightly job, else documented in the test header as a manual gate that the reviewer of any change to `certain` or the sweep must run.
+
+4. **T-CHK-05 reviewer gaps (added 2026-10-05, `[claude-filer16]`, PROTOCOL §6.5).** The sweep and adapter fixtures never reach two Effect-adapter inputs; add both with mutation proof (see Deliverables "Adapter fixtures").
 
 ## Why
 - The default sweep adds about 60-100 s to the `packages/front` suite (93 s for the whole package at load 8-12), so it is trimmed by sampling. The trimmed sweep alone does not kill 7 of the 54 round-4 wraps (expr 1430; types 614, 1001, 1018, 1465, 1662, 1670): only the source scan and an exhaustive run do. A regression that removes one of them is caught by the scan, but not by the behavioural evidence.
@@ -55,12 +63,19 @@ relates: [T-CHK-04, T-CHK-07, T-CHK-05]
 - **Survivor attempts:** for each of the 17, a recorded attempt to build TypeScript input whose faulted lowering differs. Outcome per site, in the test file: fixture + fix (the fragment now refuses or is identical), or a comment-level proof of equivalence naming the invariant (for example "every caller refuses `TSL-E214` either way"). `UNREACHED` entries get the same treatment or a stated reason.
 - **Exhaustive gate:** wall time and load recorded for `PANIC_SAMPLES=100000 PANIC_FIXTURES=panic,panic-packages`; the gate is documented in the test header (command, expected duration, when it is mandatory).
 
+- **Adapter fixtures (T-CHK-05 reviewer, gap 1).** Both go in the sweep (`effect-adapter` fixture family) and in `adapter-effect.test.ts` as a behavioural case:
+  - (a) a NAMED import of an Effect function, `import { succeed } from "effect/Effect"` and a call `succeed(1)`: it must lower as a `libCall` of `pkg:effect/Effect#succeed`. Mutation: the injection mutant on `packages/front/src/adapters/effect.ts` (the line that classifies the callee, about :101; key by line text, not number) turns that `libCall` into an `extCall` and drops another fragment; the new case must fail under it, both in the sweep and in the adapter test. The T-CHK-05 implementer's per-site "equivalent" argument for that line was WRONG (the shipped code is correct, the fixtures never reached it): do not re-argue it, kill it.
+  - (b) a two-type-argument const-form service port, `const P = Context.Service<Id, Shape>("k")` (identity `Id`, shape `Shape`, distinct types). Mutation M4b (const-form tag identity read from the shape type instead of `Id`) survives today; the fixture must make the port's identity observable (two ports whose shapes coincide but ids differ, or one id with a shape that names another port) so M4b fails it.
+  - Record both mutation runs (mutant, failing test name) in the handoff and restore every mutated line.
+- **Pin, no action (T-CHK-05 reviewer, gap 2).** The mono case "instances are keyed by type id, not by handle identity" (`mono.test.ts`) cannot discriminate id keying from handle keying while the native API hands out one handle per type. Keep it as a pin; the implementer adds a discriminating test only if a cheap one exists (for example a fake adapter returning two handles for one type id), and records the outcome either way. Not an acceptance blocker.
+
 ## Instructions
 1. Re-run the T-CHK-04 mutation census over the 54 round-4 wraps with the current tree to confirm the 7.
 2. Add the named-kill table; re-run the 7 mutations; each dies by name in the default sweep.
 3. Take the 17 survivors one at a time. Fixture first; if the lowered program differs under the fault, fix the guard (refuse, or make the read certain) and keep the fixture. Else write the proof beside the pin.
 4. Measure and document the exhaustive run; wire it into a nightly job if one exists.
 5. Re-run the mutation census over all 54 wraps and record the kill counts.
+6. Add the two adapter fixtures (a) and (b); run both mutants (and the `effect.ts` injection mutant on the neighbouring classification lines) and confirm each dies by name. Settle the gap-2 pin.
 
 ## Tests replaced (deleted / moved)
 - **New at the interface:** the named-kill table and survivor fixtures in the panic sweep.
@@ -71,6 +86,7 @@ relates: [T-CHK-04, T-CHK-07, T-CHK-05]
 - [ ] The 7 sites die by name in the default sweep: removing `certain` at each (mutation run, recorded) fails `pnpm vitest run packages/front/test/lower-panic.test.ts` with that site's key.
 - [ ] Each of the 17 survivors has a fixture + fix or a proof in the test file (`rg` for each `file:line` key finds its entry).
 - [ ] The exhaustive run is documented with measured cost, and wired to a nightly check or recorded as a manual gate.
+- [ ] Adapter fixtures: the named-import `succeed` case and the two-type-argument const-form port case exist in the sweep and in `adapter-effect.test.ts`; the `effect.ts` injection mutant (libCall -> extCall) and M4b each fail them by name (recorded), mutated lines restored.
 - [ ] Added default-suite wall time is recorded and stays under 10 s over today's sweep.
 - [ ] Byte-identical: goldens `--check`, corpus `--check`, census `cmp`.
 - [ ] `pnpm check` exits 0
