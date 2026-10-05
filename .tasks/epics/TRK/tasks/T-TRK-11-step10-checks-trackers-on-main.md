@@ -3,7 +3,7 @@ id: T-TRK-11
 title: "Check-step 10 passes --check-trackers on main, so PROTOCOL's 'gate: check-step 10' for stale trackers is true"
 phase: TRK
 lane: process
-status: claimed
+status: blocked
 owner: claude-impl-TRK11
 claimed_at: 2026-10-05T03:26Z
 size: S
@@ -84,3 +84,16 @@ A pure function `trackerFlags({ branch, env })` exported from `10-plan-lint.mjs`
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T03:33Z · claude-impl-TRK11 · in-progress → blocked
+- Did: scripts/check-steps/10-plan-lint.mjs exports trackerFlags({branch, env}), currentBranch(git) and run({root, env, git, runNode}); run() logs the form and passes the flags to check-plan. tests/check-step-10-plan-lint.test.ts: 18-row truth table, currentBranch, run() flag pass-through, e2e on a mkdtemp copy of .plan/.tasks/spec README (stale .tasks/TRACKER.md: main exit 1 naming the file, then 0 after --write; tsl/x exit 0 with warning; env overrides both ways). No repo-tree writes.
+- Acceptance: `npx vitest run --project unit tests/check-step-10-plan-lint.test.ts` exit 0, 26 passed. `pnpm check` NOT run: blocked, see Open.
+- Tree: see commit; base e4dd735f.
+- Baseline-only: no
+- Probes: M1 KILLED (6 fail), M2 KILLED (11), M3 startsWith KILLED (1), M3 includes KILLED (2), M4 inverted KILLED (7), M4 env ignored KILLED (6), M5 KILLED (4). Survivors: none. Restored.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: n/a
+- Deviations: none
+- Open: BLOCKED (PROTOCOL §10). The test imports the step module, which uses the child-process API, so rule (d) of tests/vitest-projects.test.ts fails until the test is in SPAWNING_TESTS (vitest.config.ts). Listing vitest.config.ts in touches gives V8 errors against T-FLOW-05 (active) and T-PIPE-07 (unordered overlap, check-plan exit 1). Hiding the spawner from the textual scan was rejected as evasion. Needs a plan decision: order T-TRK-11 against T-FLOW-05/T-PIPE-07, or classify SPAWNING_TESTS as append-only (new superseding decision), or accept a different structure.
+- Next: once resolved, add "tests/check-step-10-plan-lint.test.ts" to SPAWNING_TESTS, add vitest.config.ts to touches, run node scripts/check-plan.mjs and the full pnpm check, set status review.
