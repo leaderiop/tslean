@@ -543,6 +543,13 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
     expect(runner.faults()).toEqual([{ message: "at load", afterCall: -1 }])
   })
 
+  it("a timer that throws while a top-level await is still loading is a fault recorded before ready (afterCall -1), not the death of every queued call", async () => {
+    const runner = openTsRunner(fixturePath("throws-during-load.ts"), { timeoutMs: 5000, isolation: "per-module", loadTimeoutMs: 20000 })
+    opened.push(runner)
+    expect(await runner.run([call("f")])).toMatchObject([{ k: "returned", value: 1 }])
+    expect(runner.faults()).toEqual([{ message: "during load", afterCall: -1 }])
+  })
+
   it("a flood of rejections is bounded; a rejection with an unprintable reason is still a fault", async () => {
     const runner = open("per-module")
     expect(values(await runner.run([call("floodRejections"), call("leakyHostile"), call("countCall")]))).toEqual([1, 1, 1])

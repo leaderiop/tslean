@@ -108,6 +108,7 @@ appendFileSync(new URL("./marks-on-load.log", import.meta.url), "loaded\\n")
 export function ping(): number { return 1 }
 `,
   },
+  { name: "throws-during-load.ts", source: "setTimeout(() => { throw new Error('during load') }, 5)\nawait new Promise((resolve) => setTimeout(resolve, 60))\nexport function f(): number { return 1 }\n" },
   { name: "rejects-on-load.ts", source: "void Promise.reject(new Error('at load'))\nexport function f(): number { return 1 }\n" },
   { name: "syntax-error.ts", source: "export function f(: number { return 1 }\n" },
   { name: "throws-on-load.ts", source: "throw new Error('top-level')\nexport function f(): number { return 1 }\n" },
