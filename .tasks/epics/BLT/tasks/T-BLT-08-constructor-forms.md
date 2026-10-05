@@ -39,6 +39,7 @@ touches:
   - "spec/components/015-jscollections-semantics.md"
   - "spec/components/016-construct-coverage.md"
   - "spec/components/008-tsl-diagnostics.md"
+  - "packages/front/test/lower-panic.test.ts"
 kpis: []
 adrs: [ADR-EL-004]
 evidence: []
@@ -182,6 +183,13 @@ def JsSet.copy (s : JsSet) : JsSet := s
 - **Deleted:** none (T-BLT-07 already deleted `libcall-rows.test.ts`, whose constructor exemption hid this bug).
 - **Rewritten:** the hand-built `libCall` literals listed in "Deliverables" (adding `form`), with no change to what they assert.
 - **Kept unchanged (regression guards):** `set-has.test.ts`, `facade.test.ts` and the TSIR goldens (`new Set()`/`new Set(xs)` over arrays are unchanged, so `Set.new` and `Set.new:array` emit exactly as before).
+
+## Explicit deliverables added from the T-BLT-03 review
+
+> **Filed 2026-10-05 under PROTOCOL §6.5** from the T-BLT-03 reviewer's report (`[claude-filer19]`). The Goal and Deliverables above already wire the forms; the following two are stated explicitly because the reviewer found them unwired on `main`.
+- `Map.new:copy`, `Map.new:entries` and `Set.new:copy` are `FORMS` entries (`packages/tsir/src/builtins/forms.ts`) that no row lists in `forms` (only the catalogue message reaches them). This task adds them to the `Map.new` and `Set.new` rows' `forms` in `es/collections.ts`, and a test in `builtins-forms.test.ts` fails on any `FormId` that no row lists (mutation proof: drop one from its row, the test fails).
+- Once the forms are reachable, the `UNREACHED` entry in `packages/front/test/lower-panic.test.ts` for the tuple branch of `call-flows.ts#elementFlow` (the `Map.new:entries` entries argument) is removed and a fixture declaration reaches it; the test's "UNREACHED entries that no longer exist" and "add a fixture declaration" assertions then hold. Coordinate with T-CHK-13/14/15, which depend on this task and also edit that file (they rebase onto this removal).
+
 
 ## Acceptance criteria
 T-P2-59's own acceptance, verbatim (the reviewer re-runs these for the paired `.plan` task):

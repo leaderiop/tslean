@@ -21,6 +21,7 @@ touches:
   - "fixtures/golden/tsir/**"
   - ".reports/tsl/census/qadi.json"
   - "spec/components/007-ownership-tier1.md"
+  - "packages/front/test/lowering-catalogue-mutants.test.ts"
 kpis: []
 adrs: [ADR-EL-012, ADR-EL-005]
 evidence: []
@@ -132,6 +133,17 @@ export const REALM_ASSUMPTIONS: readonly string[]                               
   - T-BUG-05's extraction cases in `ownership-realm.test.ts`;
   - `ownership-exact.test.ts`;
   - `builtins-lib.test.ts` (T-BLT-04).
+
+## Added deliverables: tests for the four surviving mutants of T-BLT-03
+
+> **Filed 2026-10-05 under PROTOCOL §6.5** from the T-BLT-03 reviewer's report (`[claude-filer19]`). T-BLT-03 (merged 631f504f) is correct today; four of the reviewer's 16 mutations survived because no test pins them. This task already edits `lower/expr.ts` and the ownership tests, so it carries the pins. **Checked first:** T-BLT-09 deletes the parity test and adds the id-literal gate and touches no lowering test; T-BLT-08 adds constructor tests only. No other open task covers them.
+
+New file `packages/front/test/lowering-catalogue-mutants.test.ts`, each case with the mutation it kills recorded in the test title and proven in the handoff (apply the mutant, the test fails; revert, it passes):
+- **R2** `Object.is` is recognised by the callee's resolved origin, not its text: a user value or import aliased `Object` / `const is = Object.is` calls resolve by origin (the aliased global lowers, a user value named `Object` is refused with the code the origin rule gives). Mutant: recognition by callee text.
+- **R11** the extCall receiver fallback for an uncatalogued lib origin: a call on a receiver whose lib origin has no catalogue row stays opaque and is not given a receiver by fallback. Mutant: the fallback assigns the receiver.
+- **R12** `callShapeFacts` refuses a multi-signature callback. Overloads are refused earlier (E232/E103), so the case is unreachable through `extractProgram`; pin it by a direct unit test of `callShapeFacts` over a constructed checker type, or record it in the file as unreachable with the reason and a test that fails if the earlier refusal is removed. Mutant: accept the first signature.
+- **R15** `typeResolverOf.declares` is not always true: a name the program does not declare (an alias of `number | undefined` that `sortAlias` must keep opaque) is not resolved. Mutant: `declares` returns `true`.
+
 
 ## Acceptance criteria
 - [ ] T-BUG-05's tests unchanged and green: `git diff main...HEAD -- packages/front/test/reflective-reads.test.ts packages/front/test/fixtures/reflective-reads` → empty, and `pnpm vitest run packages/front/test/reflective-reads.test.ts packages/front/test/ownership-realm.test.ts` → pass.

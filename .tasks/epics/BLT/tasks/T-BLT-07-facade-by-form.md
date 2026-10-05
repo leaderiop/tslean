@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-BLT-06, T-CHK-06, T-FLOW-09, T-FLOW-14, T-P2-55, T-PS-17]
+depends_on: [T-BLT-06, T-FLOW-06, T-CHK-06, T-FLOW-09, T-FLOW-14, T-P2-55, T-PS-17]
 human_gate: null
 touches:
   - "packages/translate/src/facade.ts"
@@ -21,6 +21,10 @@ touches:
   - "packages/smt/test/encode.test.ts"
   - "packages/front/src/lower/expr.ts"
   - "spec/components/014-jsarray-semantics.md"
+  - "packages/tsir/src/builtins/es/string.ts"
+  - "packages/tsir/src/builtins/forms.ts"
+  - "packages/tsir/test/builtins-forms.test.ts"
+  - "packages/front/test/string-literal-receiver.test.ts"
 kpis: []
 adrs: [ADR-EL-004]
 evidence: []
@@ -166,6 +170,13 @@ export function facadeNames(): readonly string[]     // sorted union of every ro
   - the Node-vs-Lean e2e suites `array-index-callbacks`, `array-sort`, `set-has`, `frac-search` and `callback-recursion`;
   - the corpus check;
   - `packages/smt/test/precision.test.ts`.
+
+## Optional widening deliverable: `String.split` on a string-literal-typed receiver
+
+> **Filed 2026-10-05 under PROTOCOL §6.5** from the T-BLT-03 reviewer's report (`[claude-filer19]`). T-BLT-07 owns the string forms (`String.split` is the only string row today).
+
+A receiver typed as a string literal (`s: "lit"`, or a `const` of literal type) lost the `String.split` libCall after T-BLT-03 and is lowered opaque: a conservative over-refusal, not a wrong translation. If the implementer widens it, the `String.split` form's accepts rule treats a string-literal type as `string` (one rule in the catalogue, in `packages/tsir/src/builtins/es/string.ts` / `forms.ts`; no lowering special case), with a front test that `s: "lit"` lowers to the libCall, a translate test that the emitted Lean agrees with Node, and a mutation proof. If not widened, the handoff records the decision and the case stays a pinned opaque test so a later widening is a conscious change. Either way the choice is recorded; it does not block the merge.
+
 
 ## Acceptance criteria
 - [ ] Corpus byte-identical: `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exits 0.
