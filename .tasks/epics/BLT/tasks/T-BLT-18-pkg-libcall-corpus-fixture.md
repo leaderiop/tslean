@@ -12,7 +12,7 @@ depends_on: [T-BLT-06, T-BLT-07]
 human_gate: null
 touches:
   - "fixtures/README.md"
-  - "packages/front/test/adapter-effect.test.ts"
+  - "packages/front/test/effect-adapter-golden.test.ts"
   - "packages/tsir/test/fixtures/effect-adapter/**"
   - "packages/tsir/test/form-migration.test.ts"
 kpis: []

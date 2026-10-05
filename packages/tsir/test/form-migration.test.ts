@@ -42,7 +42,7 @@ const allTypes = [...goldens.values()].flatMap((module) => (module as { readonly
 
 /* T-BLT-18: the verified corpus never holds a `pkg:` libCall (the TSL-E400 gate withholds every Effect computation until
  * T-P5-03b), so the `form: null` rule is proved over the adapter goldens: the effect-adapter fixture extracted with the
- * test-only `keepEffectComputations` option (`packages/front/test/adapter-effect.test.ts` is their generator and checks
+ * test-only `keepEffectComputations` option (`packages/front/test/effect-adapter-golden.test.ts` is their generator and checks
  * them byte for byte against a fresh extraction). */
 const ADAPTER_DIR = new URL("fixtures/effect-adapter/", import.meta.url)
 const adapterNames = modulesIn(ADAPTER_DIR)
