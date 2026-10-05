@@ -3,7 +3,7 @@ id: T-TRK-13
 title: "Move the child-process import out of check-step 10 behind a thin spawn adapter, so a behavioural test drives run() with injected git and runNode (kills the P1/P2 survivors of the source-text pin)"
 phase: TRK
 lane: process
-status: in-progress
+status: review
 owner: claude-impl-TRK13
 claimed_at: 2026-10-05T03:58Z
 size: S
@@ -67,12 +67,12 @@ T-TRK-11 moved the pure logic (`trackerFlags`, `currentBranch`, `trackerLogLine`
 - Restore each mutation; `git status --short scripts tests` shows only the touched files.
 
 ## Acceptance criteria
-- [ ] `npx vitest run --project unit tests/check-step-10-plan-lint.test.ts tests/vitest-projects.test.ts` exits 0 (rule (d) passes with no `vitest.config.ts` change); record the count.
-- [ ] `git diff main --stat` lists only the four `touches` files and this task file; `vitest.config.ts` is untouched.
-- [ ] P1, P2 and M1 to M6 recorded KILLED, none SURVIVED.
-- [ ] Real step 10 behaves as before: in a clone with a one-byte-stale `.tasks/TRACKER.md`, branch `main` exits 1 naming the file, `tsl/x` exits 0 with the warning, `tsl/x` with `TSL_CHECK_TRACKERS=1` exits 1 (record the exit codes).
-- [ ] `pnpm check` exits 0 in the worktree (the diff touches `scripts/**`, so the full run is required, PROTOCOL §7).
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `npx vitest run --project unit tests/check-step-10-plan-lint.test.ts tests/vitest-projects.test.ts` exits 0 (rule (d) passes with no `vitest.config.ts` change); record the count.
+- [x] `git diff main --stat` lists only the four `touches` files and this task file; `vitest.config.ts` is untouched.
+- [x] P1, P2 and M1 to M6 recorded KILLED, none SURVIVED.
+- [x] Real step 10 behaves as before: in a clone with a one-byte-stale `.tasks/TRACKER.md`, branch `main` exits 1 naming the file, `tsl/x` exits 0 with the warning, `tsl/x` with `TSL_CHECK_TRACKERS=1` exits 1 (record the exit codes).
+- [x] `pnpm check` exits 0 in the worktree (the diff touches `scripts/**`, so the full run is required, PROTOCOL §7).
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - **Do not hide a spawner from rule (d)'s textual scan** (T-TRK-11 rejected that as evasion). The test's relative-import closure must be spawn-free in fact.
@@ -86,3 +86,21 @@ T-TRK-11 moved the pure logic (`trackerFlags`, `currentBranch`, `trackerLogLine`
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T04:20Z · claude-impl-TRK13 · in-progress → review
+- Did: scripts/lib/plan-lint-run.mjs (process-free `runPlanLint({root, env, git, runNode})`, no defaults for git/runNode); scripts/lib/plan-lint-spawn.mjs (the only file naming the child-process API: `defaultGit`, `defaultRunNode`, moved verbatim); scripts/check-steps/10-plan-lint.mjs is now a thin wrapper binding both to `root`. tests/check-step-10-plan-lint.test.ts: the source-text pin replaced by behavioural cases (a)-(f) with a recording `runNode` and scripted `git`, plus "no defaults" and a static check that the step/run lib/trackers lib name no child-process API (words built from pieces). Truth table and e2e (mkdtemp copy) kept. No vitest.config.ts / SPAWNING_TESTS edit; test writes nothing in the repo tree.
+- Acceptance:
+  - `npx vitest run --project unit tests/check-step-10-plan-lint.test.ts tests/vitest-projects.test.ts` exit 0, 45 passed (rule (d) passes; it is what asserts `reachesChildProcess` of the test file is undefined)
+  - `git diff main...HEAD --stat` lists the four touches files and this task file; vitest.config.ts untouched
+  - real step 10 (`run()` imported in a clone with a one-byte-stale `.tasks/TRACKER.md`): branch main exit 1, tsl/x exit 0 with the warning, tsl/x + TSL_CHECK_TRACKERS=1 exit 1
+  - `pnpm check` exit 0, exactly 3 KNOWN-FAILURE lines (evaluate-decision differential); step 10 printed `plan-lint: trackers advisory (branch tsl/T-TRK-13-step10-spawn-adapter)` with the same check-plan flags
+  - `node scripts/check-plan.mjs` exit 0 (2 by-design stale-tracker warnings on a branch)
+- Tree: see commit; branch cut from main at claim commit 1c1ebcf6.
+- Baseline-only: yes (the 3 known failures only)
+- Probes: P1 KILLED (6 failing tests), P2 KILLED (2), M1 KILLED (3), M2 KILLED (6), M3 startsWith KILLED (2), M3 includes KILLED (3), M4 env 1/0 swapped KILLED (7), M4 env ignored KILLED (6), M5 flags not passed KILLED (2, behavioural), M6 constant 0 KILLED (2). Survivors: none. All restored.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: n/a
+- Deviations: 1. The first `pnpm check` failed in step 11 (spec/scripts/check-dod-table.mjs finds `node scripts/check-plan.mjs` by text in run-check.mjs/step modules; after the move the literal lived only in the lib). Fixed by naming `scripts/check-plan.mjs` in the step's doc comment; accepted, no extra file touched. 2. The step's `run()` no longer accepts injected `git`/`runNode` (nothing used them; the tests inject at `runPlanLint`).
+- Open: none. Weakness: that DoD-table check is textual, so the comment satisfies it; a future move of the literal would be caught by it again.
+- Next: reviewer: merge flow runs `--write` and commits both trackers; then `--check-trackers` must exit 0 on main.
