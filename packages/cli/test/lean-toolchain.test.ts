@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process"
-import { lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { lstatSync, mkdirSync, readFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
+import { pathToFileURL } from "node:url"
 import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersion, parseLeanDiagnostics, processToolchain, resolveLake, toolchainHint, toolchainVersion } from "../src/lean/index.ts"
@@ -367,5 +368,36 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
     expect(gate(tree({ "packages/cli/test/tmp.test.ts": `import "../src/pipeline/drt-corpus.ts"\n` })).code).toBe(0)
     // a test of another package importing its own sources is not a cli import.
     expect(gate(tree({ "packages/drt/test/tmp.test.ts": `import "../src/run.ts"\n` })).code).toBe(0)
+  })
+  it("(c) a path that only resolves into packages/cli/src fails: non-normalised spellings carry no `cli/src/` text (T-PIPE-09)", () => {
+    // `cli/./src/` and `cli/test/../src/` contain neither `packages/cli/src` nor `cli/src/`; only the resolved path shows the import.
+    const dot = gate(tree({ "packages/drt/test/tmp.test.ts": `import { x } from "../../cli/./src/pipeline/drt-corpus.ts"\n` }))
+    expect(dot.code).toBe(1)
+    expect(dot.stderr).toContain("packages/drt/test/tmp.test.ts:1")
+    expect(dot.stderr).toContain("rule (c)")
+    const dotdot = gate(tree({ "packages/smt/test/tmp.test.ts": `import "../../cli/test/../src/corpus.ts"\n` }))
+    expect(dotdot.code).toBe(1)
+    expect(dotdot.stderr).toContain("rule (c)")
+    // the same spellings aimed at the module's door are L5-exempt, and into the cli's own tests are not a cli source.
+    expect(gate(tree({ "packages/drt/test/tmp.test.ts": `import "../../cli/./src/lean/index.ts"\n` })).code).toBe(0)
+    expect(gate(tree({ "packages/drt/test/tmp.test.ts": `import "../../cli/./test/helper.ts"\n` })).code).toBe(0)
+  })
+  it("(c) a test file is not exempt from (c) by name: packages/drt/test/run.test.ts importing a cli source fails (T-PIPE-09)", () => {
+    const r = gate(tree({ "packages/drt/test/run.test.ts": `import "../../cli/src/corpus.ts"\n` }))
+    expect(r.code).toBe(1)
+    expect(r.stderr).toContain("packages/drt/test/run.test.ts:1")
+    expect(r.stderr).toContain("rule (c)")
+  })
+  it("(c) the frozen exemption list holds no foreign test that imports the cli, and no packages/drt/test entry (T-PIPE-09)", async () => {
+    const { EXEMPT_UNTIL } = (await import(pathToFileURL(SEAM).href)) as { EXEMPT_UNTIL: ReadonlyMap<string, string> }
+    // The exact content of EXEMPT_UNTIL is not pinned (T-PIPE-06 empties it): only that (a)/(b)'s list cannot silently also excuse rule (c)
+    // for a test: those entries do not import a cli source.
+    const keys = [...EXEMPT_UNTIL.keys()]
+    expect(keys.filter((k) => k.startsWith("packages/drt/test/"))).toEqual([])
+    const importsCli = /(?:packages\/)?cli\/src\/(?!lean\/index\.ts)/ // the module's own door (L5) is allowed
+    for (const key of keys) {
+      if (!/^packages\/(?!cli\/)[^/]+\/test\//.test(key) || !existsSync(join(REPO, key))) continue
+      expect(readFileSync(join(REPO, key), "utf8"), `${key} is exempt (a)/(b) and must not import a cli source`).not.toMatch(importsCli)
+    }
   })
 })

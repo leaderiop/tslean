@@ -33,7 +33,7 @@
  *      and the free-disk guard: `lake build EffectLean`, the remaining check-steps in
  *      numeric order (typecheck, front hygiene, goldens, Lake builds and audits, DRT,
  *      scenarios, seam), then vitest. Vitest stays AFTER the Lake group:
- *      oracle.test.ts and drt/run.test.ts run `lake build tsl-oracle` themselves.
+ *      packages/translate/test/oracle.test.ts and packages/cli/test/drt-gate.test.ts run `lake build tsl-oracle` themselves.
  *
  * Vitest runs with the JSON reporter and is judged by the strict known-failures
  * ratchet (tests/known-failures.json, scripts/lib/known-failures.mjs): an
