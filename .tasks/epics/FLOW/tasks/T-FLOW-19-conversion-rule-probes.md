@@ -3,7 +3,7 @@ id: T-FLOW-19
 title: "Fix the stale timing comment in vitest.config.ts and add end-to-end probes for the result, thrown, slot and element conversion rules"
 phase: FLOW
 lane: translate
-status: claimed
+status: review
 owner: impl-T-FLOW-19
 claimed_at: 2026-10-05T09:58Z
 size: S
@@ -60,3 +60,16 @@ relates: [T-FLOW-07, T-FLOW-05]
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T12:50Z · impl-T-FLOW-19 · claimed → review
+- Did: `vitest.config.ts`: the `unit` timing note no longer names the deleted `widening-flows.test.ts` (numbers dropped, comment only; wording avoids the child-process word rule (d) scans for). New fixture `packages/translate/test/fixtures/flow-rule-probes/{input.ts,tsconfig.json}` and a new `describe` in `packages/translate/test/flow-conversions.test.ts` (5 tests): result (return + lambda body), thrown (record, non-null unwrap, and a re-targeted-thrown-type probe), slot (conditional-spread field into an optional slot), element (array item and array spread into an optional-element array). Each extracts through the real front end, asserts the emitted Lean text at the site, and `#guard`s the value against a fresh Node run in the real Lean compiler.
+- Acceptance: `pnpm vitest run packages/translate/test/flow-conversions.test.ts packages/translate/test/conversion-point-guard.test.ts` exit 0 (18 passed); `rg -n 'widening-flows' vitest.config.ts` exit 1 (no match); `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0; `pnpm check` exit 0 ("all steps passed"; ratchet 7671 tests, 0 unexpected, 3 known failures = the evaluate-decision differential). A first full run failed rule (d) of tests/vitest-projects.test.ts because my new comment contained the word "spawn"; reworded, rerun green. `--check-trackers` on main after merge: reviewer.
+- Tree: 7193073da3188a43891ad55fb5a08dea93d72733 (code commit 005f05ed; base c5a3f922, the claim commit)
+- Baseline-only: no
+- Probes: skip-rule-in-`emitExpr` (`if (site.rule === "<r>") return emitted` after the site lookup). result: killed (its probe fails at the emitted-text assertion; the other new probes fail too because all share one Lean module that no longer compiles). element: killed likewise (its probe fails first at the text assertion). slot: killed, only the slot probe fails. thrown: killed only by the re-targeted-thrown probe; the real-extraction thrown probes pass under this mutation. The four original tests of the file pass under every one of the four mutations (they never killed these rules). Survivors: none.
+- Regenerated artifacts: unchanged (no generator input touched)
+- Flakes: none (test-tree-purity passed in the full check)
+- Evidence: commits a7e79139, 005f05ed on tsl/T-FLOW-19-conversion-rule-probes
+- Deviations: (1) The `thrown` rule is the identity in every program the front end extracts: a function's thrown type is the union of its thrown value types and two distinct types are refused (TSL-E240; checked with a function throwing a `Rule` and a `NotedRule`, and with a lambda). So a skipped `thrown` conversion is an equivalent mutant on real TypeScript. The probe therefore (a) runs real throws of a record and of `nr!` end to end, and (b) re-targets `throws` of the extracted `thrownRule` TSIR function to `Rule` and asserts the emitted `throwJs (let x := nr; ({ ... } : Record_Rule))` compiles and agrees in Lean; this is TSIR edited after extraction, not pure real-compiler input. Accepted; no task. (2) Likewise `slot` is non-identity only for an optional slot filled by a conditional-spread field (an object literal's own record type makes its field slots identity; a declared record's slots are converted by the record rebuild, which is the `result`/`declared` rule's). The slot probe uses that form. A tuple element (`[nr, n]` as `[Rule, number]`) is refused TSL-E115 in v0, so the element probe uses an optional-element array item and spread. (3) The task listed "a record or call slot"; a call argument is the `parameter` rule, already probed.
+- Open: none needing a task. Observation: the new probes share one Lean module per test so a rule-skip also fails neighbouring probes; each probe still asserts its own emitted text first.
+- Next: reviewer re-runs `pnpm check` after rebase (touches vitest.config.ts) and `node scripts/check-plan.mjs --check-trackers` on main.
