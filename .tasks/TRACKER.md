@@ -16,10 +16,10 @@
 | [RUN](epics/RUN/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 6 | 21 % |
-| [CHK](epics/CHK/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 13 | 51 % |
+| [CHK](epics/CHK/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 6 | 0 | 13 | 51 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 55 | 0 | 0 | 0 | 0 | 1 | 60 | 0 | 116 | 53 % |
+| **all** | 54 | 1 | 0 | 0 | 0 | 1 | 60 | 0 | 116 | 53 % |
 
 Sizes: S = 52, M = 43, L = 21 · remaining effort ≈ 82.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -30,7 +30,6 @@ Sizes: S = 52, M = 43, L = 21 · remaining effort ≈ 82.5 agent-days (S = ½, M
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs |  | M | process | — |
-| [T-CHK-05](epics/CHK/tasks/T-CHK-05-effect-adapter-and-mono.md) | The Effect library adapter and mono through the checker adapter |  | M | adapters | — |
 
 ## 3. External waits
 
@@ -150,7 +149,7 @@ _None._
 | C08.5 | No component produces ASSUMED, although the front end records an assumption register in T… | T-CLAIM-02 (`todo`), T-CLAIM-05 (`todo`) | open |
 | C08.6 | No report combines PROVEN, BOUNDED, TESTED, REFUTED and ASSUMED per property; the rule "n… | T-CLAIM-05 (`todo`) | open |
 | C08.7 | Evidence documents (`tsl-report/0`, `smt-analyze/2`, the DRT report) do not record which … | T-CLAIM-01 (`done`), T-CLAIM-02 (`todo`), T-CLAIM-03 (`todo`), T-CLAIM-04 (`todo`) | open |
-| C09.1 | `tsapi.ts` only re-exports. About 113 checker calls are spread over 11 front files: `type… | T-CHK-01 (`done`), T-CHK-03 (`done`), T-CHK-04 (`done`), T-CHK-05 (`todo`), T-CHK-07 (`todo`) | open |
+| C09.1 | `tsapi.ts` only re-exports. About 113 checker calls are spread over 11 front files: `type… | T-CHK-01 (`done`), T-CHK-03 (`done`), T-CHK-04 (`done`), T-CHK-05 (`claimed`), T-CHK-07 (`todo`) | open |
 | C09.2 | Checker API shapes are adapted outside the adapter: `as unknown as` casts (`call-flows.ts… | T-CHK-03 (`done`), T-CHK-04 (`done`), T-CHK-06 (`todo`) | open |
 | C09.3 | `call-flows.ts#withScratch` snapshots and rolls back the type mapper's private caches fro… | T-CHK-02 (`done`) | closed |
 | C09.4 | No test imports `call-flows.ts`. It runs only through full extraction of `fixtures/owners… | T-CHK-04 (`done`) | closed |
@@ -359,7 +358,7 @@ T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T-CHK-06 → T
 | [T-CHK-02](epics/CHK/tasks/T-CHK-02-detached-type-mapping.md) | Detached type mapping owned by types.ts; withScratch is deleted | `done` | claude-impl-chk02 | M |  | W4 | T-CHK-01, T-SRC-02, T-P2-56, T-PS-18, T-PS-22 | D-09, D-10 | C09.3 | — |
 | [T-CHK-03](epics/CHK/tasks/T-CHK-03-type-mapper-through-adapter.md) | The type mapper through the adapter, with flags decoded by enum | `done` | claude-impl-chk03 | M |  | W5 | T-CHK-02 | D-09, D-10 | C09.1, C09.2, C09.5 | — |
 | [T-CHK-04](epics/CHK/tasks/T-CHK-04-lowering-through-adapter.md) | Lowering and call-flows through the adapter; call-flows tested through its own interface | `done` | claude-impl-chk04 | L |  | W6 | T-CHK-03, T-BUG-05 | D-09, D-10 | C09.1, C09.2, C09.4, C09.5 | — |
-| [T-CHK-05](epics/CHK/tasks/T-CHK-05-effect-adapter-and-mono.md) ★ | The Effect library adapter and mono through the checker adapter | `todo` | — | M |  | W7 | T-CHK-04 | D-09, D-10 | C09.1 | — |
+| [T-CHK-05](epics/CHK/tasks/T-CHK-05-effect-adapter-and-mono.md) ★ | The Effect library adapter and mono through the checker adapter | `claimed` | impl-chk05 | M |  | W7 | T-CHK-04 | D-09, D-10 | C09.1 | — |
 | [T-CHK-06](epics/CHK/tasks/T-CHK-06-admit-fixed-tuples.md) ★ | Admit fixed tuples: optional, rest and variadic members refused by kind, and every tuple the translator now sees modelled or refused | `todo` | — | L | soundness | W13 | T-CHK-03, T-BLT-06, T-VAL-05, T-FLOW-05, T-P2-55 | D-09, D-10, D-11 | C09.2 | T-P0-67 |
 | [T-CHK-07](epics/CHK/tasks/T-CHK-07-close-the-seam.md) | Close the seam: checker types stop being exported, the ratchet goes, a hygiene self-test, census wall time within 10 % | `todo` | — | S |  | W8 | T-CHK-05, T-P2-56 | D-09, D-10 | C09.1 | — |
 | [T-CHK-08](epics/CHK/tasks/T-CHK-08-externals-record-parameters.md) | Externals record their checker-resolved parameter types, or the empty params are made normative | `todo` | — | S |  | W10 | T-CHK-04, T-BLT-03 | D-09, D-10 | C09.6 | — |

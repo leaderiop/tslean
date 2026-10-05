@@ -3,9 +3,9 @@ id: T-CHK-05
 title: "The Effect library adapter and mono through the checker adapter"
 phase: CHK
 lane: adapters
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-chk05
+claimed_at: 2026-10-05T02:38Z
 size: M
 priority: normal
 depends_on: [T-CHK-04]
