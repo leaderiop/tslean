@@ -3,7 +3,7 @@ id: T-PIPE-10
 title: "One golden reader: an fs-free TSIR golden decoder in @ts-lean/tsir replaces the translate tests' private copy and the duplicated goldenFileName"
 phase: PIPE
 lane: evidence
-status: in-progress
+status: review
 owner: impl-T-PIPE-10
 claimed_at: 2026-10-05T00:52Z
 size: S
@@ -129,3 +129,21 @@ export function decodeGoldens(source: GoldenSource): { readonly manifest: Golden
   2. [ ] The strict manifest decoder's span check (`start/end/line/column` integer, `file` string) and nested rows (a mistyped or missing key in `typeSpans`, `errorDiagnostics`, `realmReliances` rows) have no test; the existing strict test covers only a top-level key, a scalar type and one `refused` row key. Add cases to `packages/tsir/test/goldens.test.ts` so M13 and its siblings die.
 - Re-run after the fix: M10 and M13 must be KILLED; acceptance commands unchanged.
 - Next: implementer fixes the two findings; reviewer repeats steps 1 to 4 for the delta, then the full gate once.
+
+### 2026-10-05T01:55Z · impl-T-PIPE-10 · in-progress → review
+- Did: addressed review d6a3e94a. (1) New `packages/cli/test/golden-reader.test.ts` (temp-dir copy of the goldens, removed in `finally`): `readTsirGoldens(dir)` refusals of each kind (golden version, strict-decoder, orphan, module document) asserted to start with `${dir}/`; added to `touches`; no process spawn, so not in SPAWNING_TESTS. (2) `packages/tsir/test/goldens.test.ts` gained a check-by-check suite over the strict manifest decoder: not-an-object, each missing top-level key, each string key, each array key, module item, refused row (shape, decl, codes, codes item, optional span present/absent), every field of the typeSpans/errorDiagnostics/realmReliances/refused rows (missing, undeclared, mistyped), and the span in all four places (not object, file, missing/undeclared key, start/end/line/column each non-integer: 1.5, "1", null, NaN). 17 tests in the file. Rebased onto main 614b38dc.
+- Acceptance:
+  - `pnpm vitest run packages/cli/test packages/tsir/test` + the three translate tests → 41 files, 2143 tests passed (run in background, pass summary read from log)
+  - `pnpm vitest run tests/vitest-projects.test.ts` → exit 0
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0; `node scripts/check-lean-seam.mjs` → 0
+  - `node scripts/gen-tsir-goldens.mjs --check` → 0; `node scripts/gen-corpus-lean.mjs --check` → 0 (unchanged)
+  - `node .tasks/tracker.mjs` → only the branch-vs-main TRACKER staleness (status), as before
+- Tree: see commit; base main 614b38dc
+- Baseline-only: not applicable (no full run, per instruction)
+- Probes: the reviewer's M1-M13 and 24 more of mine (N1, N1b, N1c record object/array/null; N2 str; N3 arr; N4 arr each; N5/N5b refused optional span; N6 span file; N7 span keys; N8 top string keys; N9 modules items; N10 codes; N11 refused decl; N12 typeSpans span; N13 errorDiagnostics code; N14 realm strings; N15 realm span; N16 module error wrapping; N17 top-level key list; N18 orphan file name; N19 program-index `&& !named.has`; N20 adapter listing), run against goldens.test.ts + golden-reader.test.ts + program.test.ts. All killed (M10 4 tests, M13 1 test) except N19: `f === PROGRAM_INDEX` without `!named.has(f)` is an EQUIVALENT mutant (a manifest naming the index file's module keeps the file named, so skipping it as an orphan changes nothing; the file is then decoded as a module either way).
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: this commit
+- Deviations: `cpSync`/`copyFileSync` are not in the cli package's ambient `node:fs` declaration (`node-cli.d.ts`), so the test copies the flat golden directory with read/writeFileSync.
+- Open: none
+- Next: none

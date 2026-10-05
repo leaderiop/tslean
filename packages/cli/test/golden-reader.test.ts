@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
@@ -13,7 +13,7 @@ const GOOD = join(REPO, "fixtures", "golden", "tsir")
 const inTempCopy = (body: (dir: string) => void): void => {
   const dir = mkdtempSync(join(tmpdir(), "tslean-golden-reader-"))
   try {
-    cpSync(GOOD, dir, { recursive: true })
+    for (const f of readdirSync(GOOD)) writeFileSync(join(dir, f), readFileSync(join(GOOD, f), "utf8"))
     body(dir)
   } finally {
     rmSync(dir, { recursive: true, force: true })
