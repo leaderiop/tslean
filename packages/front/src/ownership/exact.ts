@@ -257,13 +257,6 @@ function sameType(a: TsirType | undefined, b: TsirType | undefined): boolean {
   return a !== undefined && b !== undefined && toCanonicalJson(a) === toCanonicalJson(b)
 }
 
-/** Same static type, an option around either looked through: wrapping a value in `Option` or reading it out of one
- * does not change its key set. */
-function sameKeys(a: TsirType | undefined, b: TsirType | undefined): boolean {
-  const payload = (t: TsirType | undefined): TsirType | undefined => (t !== undefined && t.k === "option" ? t.some : t)
-  return sameType(payload(a), payload(b))
-}
-
 /** What a flow check knows: the exact locals / functions for the shallow
  * reading (own keys of the value itself) or the deep one (own keys of every
  * nested value, `JSON.stringify`). */
@@ -361,16 +354,16 @@ function flowExact(expr: TsirExpr, target: TsirType | undefined, ctx: Exactness)
     }
     case "spreadUpdate": {
       const into = landing(target, expr.type)
-      return spreadInto(expr, target, ctx) && flowExact(expr.base, undefined, ctx) && keysWithin(typeOf(expr.base), expr.type, ctx.decls, ctx.deep) && (!ctx.deep || expr.fields.every((f) => nestedExact(f.value, slotType(into, f.name, ctx.decls), ctx)))
+      return spreadInto(expr, target, ctx) && flowExact(expr.base, undefined, ctx) && (!ctx.deep || expr.fields.every((f) => nestedExact(f.value, slotType(into, f.name, ctx.decls), ctx)))
     }
     case "spreadMerge":
       return spreadInto(expr, target, ctx) && sourcesExact(expr.sources, landing(target, expr.type), ctx)
     case "var": {
       const ref = String(expr.ref)
-      return ref.startsWith("l:") && ctx.locals.has(ref as LocalId) && (target === undefined || sameKeys(typeOf(expr), target))
+      return ref.startsWith("l:") && ctx.locals.has(ref as LocalId) && (target === undefined || sameType(typeOf(expr), target))
     }
     case "call":
-      return ctx.fns.has(String(expr.callee)) && (target === undefined || sameKeys(typeOf(expr), target))
+      return ctx.fns.has(String(expr.callee)) && (target === undefined || sameType(typeOf(expr), target))
     default:
       return false
   }
