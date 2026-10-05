@@ -2,6 +2,7 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime"
 import type { Option } from "effect/Option"
 import { Schema } from "effect/Schema"
+import { Context, Effect } from "effect"
 
 export const runIt = (e: Option<number>): void => NodeRuntime.runMain(e as never)
 
@@ -12,3 +13,11 @@ export const SB = Schema.Struct({ _tag: Schema.Literal("SB"), path: Schema.Strin
 export type SB = typeof SB
 export type Wrapped = SA | SB
 export const useWrapped = (w: Wrapped): number => (w ? 1 : 0)
+
+// T-CHK-05: two ports of one identity under different keys (the requirement names several ports: the key, not the type, is the runtime identity).
+export interface Twin {
+  readonly n: number
+}
+export const TwinA = Context.Service<Twin>("app/TwinA")
+export const TwinB = Context.Service<Twin>("app/TwinB")
+export const needsTwin = (): Effect.Effect<number, never, Twin> => Effect.succeed(1)

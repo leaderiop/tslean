@@ -12,7 +12,7 @@ import { lowerExpr } from "../src/lower/expr.ts"
 import { collectTypeDecls, createTypeMapContext, registerDeclaration, type TypeMapContext } from "../src/types.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
-import { NEVER, embedsError, embedsRequirements } from "../src/adapters/effect.ts"
+import { NEVER, embedsError, embedsRequirements, mapEffectType, serviceTable } from "../src/adapters/effect.ts"
 import { extractCached } from "./support/extract-cache.ts"
 
 /** T-P5-02 — the Effect adapter, front-end half (EL-COMP-011, ADR-EL-016).
@@ -423,6 +423,39 @@ describe("T-P5-02 channel embedding (composition widening, EL-COMP-011 §4)", ()
     expect(embedsRequirements(ctx, ref("t:m#R1"), ref("t:m#R2"))).toBe(true)
     expect(embedsRequirements(ctx, ref("t:m#R2"), ref("t:m#R1"))).toBe(false)
   }))
+})
+
+describe("T-CHK-05 the Effect adapter recognises declarations through the checker adapter", () => {
+  it("a renamed/re-exported Effect import is recognised through the adapter's canonical symbol", () =>
+    withProject({ repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/effect-alias/tsconfig.json" }, ({ adapter, sourceFiles }) => {
+      const input = sourceFiles.find(({ fileName }) => fileName.endsWith("/effect-alias/input.ts"))!
+      // `ServiceHost.Service` (renamed through a re-export) and `Ctx.Service` (renamed at the import) are both `Context.Service`.
+      const table = serviceTable(adapter, sourceFiles)
+      expect(table.ports.map((port) => `${port.form}:${port.key}`)).toEqual(["const:app/Counter", "class:app/Cell"])
+      // One table per adapter: asked again it is the same object.
+      expect(serviceTable(adapter, sourceFiles)).toBe(table)
+      const ctx = createTypeMapContext({ adapter, sourceFile: input, sourceFiles, repoRoot: repositoryRoot() })
+      const declared = (name: string): Node => {
+        for (const statement of input.statements) {
+          if (statement.kind !== SyntaxKind.VariableStatement) continue
+          for (const declaration of (statement as unknown as { declarationList: { declarations: readonly Node[] } }).declarationList.declarations) {
+            if ((declaration as unknown as { name: { text: string } }).name.text === name) return declaration
+          }
+        }
+        throw new Error(`no declaration ${name}`)
+      }
+      const mapped = (name: string) => {
+        const node = declared(name)
+        return mapEffectType(ctx, adapter.typeAt((node as unknown as { name: Node }).name)!, node, 0)
+      }
+      // `Computation.Effect<number, never, Counter>` and `Fx.Effect<number>` are both `Effect.Effect`: the `lib` Effect type, never an opaque import-text match.
+      expect(mapped("viaRename")).toEqual({ k: "lib", model: "pkg:effect/Effect#Effect", args: [{ k: "num" }, NEVER, NEVER] })
+      const viaReexport = mapped("viaReexport")
+      expect(viaReexport).toMatchObject({ k: "lib", model: "pkg:effect/Effect#Effect" })
+      const args = (viaReexport as unknown as { args: unknown[] }).args
+      expect(args[0]).toEqual({ k: "num" })
+      expect(args[2]).toMatchObject({ k: "ref" })
+    }))
 })
 
 /** The pinned runtime's behaviour the encoding and the model rely on

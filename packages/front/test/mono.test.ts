@@ -69,6 +69,17 @@ describe("generic monomorphization (T-P0-19)", () => {
     expect(e122.some((d) => d.message.includes("recur") && d.message.includes("polymorphic recursion"))).toBe(true)
   })
 
+  it("instances are keyed by type id, not by handle identity", async () => {
+    const { program } = await extractMonoFixture()
+    // `same(a)` (inferred) and `same<number>(b + 1)` (explicit) reach the generic at the same
+    // type through different handles; there is one instance and both calls name it.
+    expect(functionNames(program, "same__")).toEqual(["same__num"])
+    const functions = program.modules.flatMap((m) => m.functions)
+    const target = "v:packages/front/test/fixtures/mono/input.ts#same__num"
+    expect(calleeIdsOf(functions.find((f) => f.name === "sameFromA"))).toContain(target)
+    expect(calleeIdsOf(functions.find((f) => f.name === "sameFromB"))).toContain(target)
+  })
+
   it("generic type declarations keep refusing (v0 scope: functions only)", async () => {
     const { program } = await extractMonoFixture()
     const e122 = program.diagnostics.filter((d) => d.code === "TSL-E122")

@@ -1,10 +1,9 @@
 import type { TsirType, DeclId } from "@ts-lean/tsir"
 import type { DiagnosticCode } from "./diagnostics.ts"
-import { checkerAdapter, rawChecker } from "./tsapi.ts"
-import type { Checker, CheckerAdapter, Node, SourceFile } from "./tsapi.ts"
+import { certain, SyntaxKind } from "./tsapi.ts"
+import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "./tsapi.ts"
 import type { CheckerType } from "./types.ts"
 import { exactPropertyName } from "./types.ts"
-import { SymbolFlags, SyntaxKind, TypeFlags } from "./tsapi.ts"
 
 /** Generic monomorphization (T-P0-19, review 08 D-10).
  *
@@ -87,28 +86,21 @@ interface CollectedGeneric {
   readonly typeParamNames: readonly string[]
 }
 
-function typeParameterName(type: CheckerType): string | undefined {
-  const symbol = (type as unknown as { getSymbol?: () => { name?: string } | undefined }).getSymbol?.()
-  return symbol?.name
+function typeParameterName(adapter: CheckerAdapter, type: CheckerType): string | undefined {
+  const symbol = certain(() => adapter.typeSymbol(type))
+  return symbol === undefined ? undefined : adapter.symbolName(symbol)
 }
 
-function typeArgumentsOf(checker: Checker, type: CheckerType): readonly CheckerType[] {
-  // Type-argument access lives on the checker and is reference-only: the
-  // object flag gates the call, and a native panic degrades to no arguments
-  // (mirrors the type mapper's own accessor).
-  if ((type.flags & TypeFlags.Object) === 0) return []
-  const withArgs = checker as unknown as {
-    readonly getTypeArguments?: (t: CheckerType) => readonly CheckerType[] | undefined
-  }
-  try {
-    return withArgs.getTypeArguments?.(type) ?? []
-  } catch {
-    return []
-  }
+/** The type arguments of a reference type; none for any other handle (the
+ * adapter gates the call on the reference flag and a miss reads as no arguments,
+ * as before). A native panic is not a miss: it refuses the call site. */
+function typeArgumentsOf(adapter: CheckerAdapter, type: CheckerType): readonly CheckerType[] {
+  return certain(() => adapter.typeArguments(type)) ?? []
 }
 
-function isTypeParameter(type: CheckerType): boolean {
-  return ((type.flags & TypeFlags.TypeParameter) !== 0) || ((type.flags & TypeFlags.Substitution) !== 0)
+function isTypeParameter(adapter: CheckerAdapter, type: CheckerType): boolean {
+  const facts = adapter.typeFacts(type)
+  return facts.has("typeParameter") || facts.has("substitution")
 }
 
 /** Candidates per type parameter, resolved after all call arguments are
@@ -162,7 +154,7 @@ function mergeCandidates(candidates: Candidates): Map<string, MonoBinding> | nul
 const UNIFY_MAX_DEPTH = 16
 
 function unifyAgainst(
-  checker: Checker,
+  adapter: CheckerAdapter,
   formal: CheckerType,
   actual: CheckerType,
   candidates: Candidates,
@@ -170,16 +162,18 @@ function unifyAgainst(
   file: SourceFile,
   at: Node,
   depth = 0,
-  seen = new Set<CheckerType>(),
+  seen = new Set<number>(),
 ): boolean {
   // Depth + cycle guards: Effect-heavy formals carry structurally recursive
   // types, and an unbounded structural walk spun for minutes on Qadi.ts
   // (T-P1-14 class 2). Beyond the bound the tuple is honestly unresolvable.
   if (depth > UNIFY_MAX_DEPTH) return false
-  if (seen.has(formal)) return true
-  seen.add(formal)
-  if (isTypeParameter(formal)) {
-    const name = typeParameterName(formal)
+  // Keyed by type id, never by handle identity (D-09 Open risks).
+  const formalId = adapter.typeId(formal)
+  if (seen.has(formalId)) return true
+  seen.add(formalId)
+  if (isTypeParameter(adapter, formal)) {
+    const name = typeParameterName(adapter, formal)
     if (name === undefined) return false
     const mapped = mapArg(file, actual, at)
     if (mapped === null) return false
@@ -188,16 +182,16 @@ function unifyAgainst(
     candidates.set(name, list)
     return true
   }
-  const formalArgs = typeArgumentsOf(checker, formal)
-  const actualArgs = typeArgumentsOf(checker, actual)
+  const formalArgs = typeArgumentsOf(adapter, formal)
+  const actualArgs = typeArgumentsOf(adapter, actual)
   if (formalArgs.length > 0 && formalArgs.length === actualArgs.length) {
     return formalArgs.every((f, i) => {
       const actualArg = actualArgs[i]
       if (actualArg === undefined) return false
-      return unifyAgainst(checker, f, actualArg, candidates, mapArg, file, at, depth + 1, seen)
+      return unifyAgainst(adapter, f, actualArg, candidates, mapArg, file, at, depth + 1, seen)
     })
   }
-  const formalUnion = unionConstituents(formal)
+  const formalUnion = unionConstituents(adapter, formal)
   if (formalUnion !== undefined) {
     // Prefer constituents that actually BIND a parameter: `T | undefined`
     // against a string argument must bind T := str, not succeed vacuously
@@ -207,7 +201,7 @@ function unifyAgainst(
       if (constituent === undefined) continue
       const attempt: Candidates = new Map()
       for (const [name, list] of candidates) attempt.set(name, [...list])
-      if (!unifyAgainst(checker, constituent, actual, attempt, mapArg, file, at)) continue
+      if (!unifyAgainst(adapter, constituent, actual, attempt, mapArg, file, at)) continue
       const bindsNew = [...attempt].some(([name, list]) => {
         const previous = candidates.get(name) ?? []
         return list.length > previous.length
@@ -224,12 +218,12 @@ function unifyAgainst(
     }
     return false
   }
-  const actualUnion = unionConstituents(actual)
+  const actualUnion = unionConstituents(adapter, actual)
   if (actualUnion !== undefined) {
     const snapshot: Candidates = new Map()
     for (const [name, list] of candidates) snapshot.set(name, [...list])
     for (const constituent of actualUnion) {
-      const ok = constituent !== undefined && unifyAgainst(checker, formal, constituent, candidates, mapArg, file, at, depth + 1, seen)
+      const ok = constituent !== undefined && unifyAgainst(adapter, formal, constituent, candidates, mapArg, file, at, depth + 1, seen)
       if (!ok) {
         candidates.clear()
         for (const [name, list] of snapshot) candidates.set(name, list)
@@ -238,8 +232,8 @@ function unifyAgainst(
     }
     return true
   }
-  const formalProperties = propertiesOf(checker, formal)
-  const actualProperties = propertiesOf(checker, actual)
+  const formalProperties = propertiesOf(adapter, formal)
+  const actualProperties = propertiesOf(adapter, actual)
   if (formalProperties === undefined || actualProperties === undefined) return false
   if (formalProperties.length > 0 && actualProperties.length > 0) {
     let matched = false
@@ -250,7 +244,7 @@ function unifyAgainst(
       const actualType = actualProperty.type
       if (formalType === undefined || actualType === undefined) continue
       matched = true
-      if (!unifyAgainst(checker, formalType, actualType, candidates, mapArg, file, at, depth + 1, seen)) return false
+      if (!unifyAgainst(adapter, formalType, actualType, candidates, mapArg, file, at, depth + 1, seen)) return false
     }
     if (matched) return true
   }
@@ -259,16 +253,10 @@ function unifyAgainst(
   return true
 }
 
-/** Union constituents of a checker type (mirrors the type mapper's native
- * `isUnionType`/`getTypes` accessors); undefined when not a union. */
-function unionConstituents(type: CheckerType): readonly (CheckerType | undefined)[] | undefined {
-  try {
-    const view = type as unknown as { isUnionType?: () => boolean; getTypes?: () => readonly CheckerType[] }
-    if (view.isUnionType?.() === true) return view.getTypes?.()
-  } catch {
-    // fall through
-  }
-  return undefined
+/** Union constituents of a checker type (the adapter's `unionParts`);
+ * undefined when not a union. */
+function unionConstituents(adapter: CheckerAdapter, type: CheckerType): readonly CheckerType[] | undefined {
+  return adapter.typeFacts(type).has("union") ? certain(() => adapter.unionParts(type)) : undefined
 }
 
 /** The properties of a type by EXACT name: the checker reports a lone
@@ -276,24 +264,11 @@ function unionConstituents(type: CheckerType): readonly (CheckerType | undefined
  * other and infer a binding TypeScript never made. A name no declaration
  * spells leaves the type unpaired (`undefined`): the tuple is not inferred
  * and the call is refused, never guessed (T-P2-48). */
-function propertiesOf(checker: Checker, type: CheckerType): readonly { name: string; type: CheckerType | undefined }[] | undefined {
-  try {
-    const symbols = checker.getPropertiesOfType(type)
-    const names = symbols.map((symbol) => exactPropertyName(checkerAdapter(checker), undefined, symbol))
-    if (names.some((name) => name === undefined)) return undefined
-    return symbols.map((symbol, i) => {
-      const name = names[i]!
-      let propertyType: CheckerType | undefined
-      try {
-        propertyType = checker.getTypeOfSymbol(symbol)
-      } catch {
-        propertyType = undefined
-      }
-      return { name, type: propertyType }
-    }).filter((p) => p.name !== "")
-  } catch {
-    return []
-  }
+function propertiesOf(adapter: CheckerAdapter, type: CheckerType): readonly { name: string; type: CheckerType | undefined }[] | undefined {
+  const symbols = certain(() => adapter.properties(type))
+  const names = symbols.map((symbol) => exactPropertyName(adapter, undefined, symbol))
+  if (names.some((name) => name === undefined)) return undefined
+  return symbols.map((symbol, i) => ({ name: names[i]!, type: certain(() => adapter.typeOfSymbol(symbol)) })).filter((p) => p.name !== "")
 }
 
 /** Canonical, deterministic encoding of a mapped type argument. */
@@ -333,22 +308,22 @@ export function encodeTypeInstance(type: TsirType): string {
 }
 
 function collectGenerics(
-  checker: Checker,
+  adapter: CheckerAdapter,
   sourceFiles: readonly SourceFile[],
   relOf: PlanMonomorphizationInputs["relOf"],
-): Map<unknown, CollectedGeneric> {
-  // Keyed by the checker SYMBOL of the declaration (function name or the
-  // const binding of an arrow): the TS7 checker hands regularized signature
+): Map<number, CollectedGeneric> {
+  // Keyed by the id of the checker SYMBOL of the declaration (function name or
+  // the const binding of an arrow): the TS7 checker hands regularized signature
   // declarations to call resolvers, so node identity against the source AST
-  // does not match; symbol identity does.
-  const collected = new Map<unknown, CollectedGeneric>()
+  // does not match; the symbol does, by id and never by handle identity.
+  const collected = new Map<number, CollectedGeneric>()
   const typeParamNames = (node: Node): readonly string[] => {
     const view = node as unknown as { typeParameters?: readonly { name: Node }[] }
     return (view.typeParameters ?? []).map((tp) => (tp.name as unknown as { text: string }).text)
   }
   for (const file of sourceFiles) {
     const rel = relOf(file)
-    const walk = (node: Node, owner: { name: string; symbol: unknown } | undefined): void => {
+    const walk = (node: Node, owner: { name: string; symbol: SymbolRef | undefined } | undefined): void => {
       if (node.kind === SyntaxKind.FunctionDeclaration) {
         const view = node as unknown as { name?: Node }
         const nameNode = view.name
@@ -356,15 +331,15 @@ function collectGenerics(
           const name = identifierText(nameNode)
           if (name === undefined) return
           const generic: CollectedGeneric = { node, name, rel, typeParamNames: typeParamNames(node) }
-          const symbol = checker.getSymbolAtLocation(nameNode)
-          if (symbol !== undefined) collected.set(symbol, generic)
+          const symbol = certain(() => adapter.symbolAt(nameNode))
+          if (symbol !== undefined) collected.set(adapter.symbolId(symbol), generic)
         }
         return
       }
       if (node.kind === SyntaxKind.ArrowFunction || node.kind === SyntaxKind.FunctionExpression) {
         if (owner !== undefined && typeParamNames(node).length > 0) {
           const generic: CollectedGeneric = { node, name: owner.name, rel, typeParamNames: typeParamNames(node) }
-          collected.set(owner.symbol, generic)
+          if (owner.symbol !== undefined) collected.set(adapter.symbolId(owner.symbol), generic)
         }
         return
       }
@@ -373,7 +348,7 @@ function collectGenerics(
         const name = identifierText(view.name)
         const initializer = view.initializer
         if (name !== undefined && initializer !== undefined) {
-          walk(initializer, { name, symbol: checker.getSymbolAtLocation(view.name) })
+          walk(initializer, { name, symbol: certain(() => adapter.symbolAt(view.name)) })
           return
         }
       }
@@ -386,7 +361,7 @@ function collectGenerics(
 
 /** Node-identity view of the collected generics, for enclosing-scope
  * tracking during the call walk (polymorphic-recursion detection). */
-function genericByNodeOf(generics: Map<unknown, CollectedGeneric>): Map<Node, CollectedGeneric> {
+function genericByNodeOf(generics: Map<number, CollectedGeneric>): Map<Node, CollectedGeneric> {
   const byNode = new Map<Node, CollectedGeneric>()
   for (const generic of generics.values()) byNode.set(generic.node, generic)
   return byNode
@@ -415,9 +390,7 @@ export function planMonomorphizationSafe(inputs: PlanMonomorphizationInputs): Mo
 /** Plan the monomorphic instances for a whole project. */
 export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPlan {
   const { adapter, sourceFiles, cap, mapArg, relOf } = inputs
-  // TRANSITIONAL bridge (until T-CHK-05): the planner's internals still speak the raw checker.
-  const checker = rawChecker(adapter)
-  const generics = collectGenerics(checker, sourceFiles, relOf)
+  const generics = collectGenerics(adapter, sourceFiles, relOf)
   const genericsByNode = genericByNodeOf(generics)
 
   const tupleKeys = new Map<Node, { generic: CollectedGeneric; tuples: Map<string, ReadonlyMap<string, MonoBinding>> }>()
@@ -428,23 +401,16 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
     const walkCalls = (node: Node, enclosing: CollectedGeneric | undefined): void => {
       if (node.kind === SyntaxKind.CallExpression) {
         try {
-        const signature = checker.getResolvedSignature(node)
         const callee = (node as unknown as { expression: Node }).expression
-        let calleeSymbol = checker.getSymbolAtLocation(callee)
-        const calleeFlags = (calleeSymbol as unknown as { flags?: number }).flags ?? 0
-        if (calleeSymbol !== undefined && (calleeFlags & SymbolFlags.Alias) !== 0) {
+        let calleeSymbol = certain(() => adapter.symbolAt(callee))
+        if (calleeSymbol !== undefined && adapter.symbolFacts(calleeSymbol).has("alias")) {
           // Imported generic helpers resolve to the import alias symbol; the
-          // declaration lives behind getAliasedSymbol.
-          try {
-            const aliased = (checker as unknown as { getAliasedSymbol?: (sym: typeof calleeSymbol) => typeof calleeSymbol }).getAliasedSymbol?.(calleeSymbol)
-            if (aliased !== undefined && aliased !== null) calleeSymbol = aliased
-          } catch {
-            // keep the alias symbol
-          }
+          // declaration lives behind the alias (the adapter follows it).
+          calleeSymbol = certain(() => adapter.canonicalSymbol(calleeSymbol!))
         }
-        const generic = calleeSymbol === undefined ? undefined : generics.get(calleeSymbol)
+        const generic = calleeSymbol === undefined ? undefined : generics.get(adapter.symbolId(calleeSymbol))
         if (generic !== undefined) {
-          const tuple = resolveTuple(node, generic, checker, mapArg, file)
+          const tuple = resolveTuple(node, generic, adapter, mapArg, file)
           if (tuple === null) {
             if (enclosing !== undefined && enclosing.node === generic.node && refusalsByDecl.has(generic.node) === false) {
               refusalsByDecl.set(generic.node, "polymorphic recursion: the self-call still contains type parameters, so the instance chain is unbounded")
@@ -508,7 +474,7 @@ interface ResolvedTuple {
 function resolveTuple(
   call: Node,
   generic: CollectedGeneric,
-  checker: Checker,
+  adapter: CheckerAdapter,
   mapArg: PlanMonomorphizationInputs["mapArg"],
   file: SourceFile,
 ): ResolvedTuple | null {
@@ -519,7 +485,7 @@ function resolveTuple(
     for (let i = 0; i < explicit.length; i += 1) {
       const argNode = explicit[i]
       if (argNode === undefined) return null
-      const argType = checker.getTypeAtLocation(argNode)
+      const argType = certain(() => adapter.typeAt(argNode))
       if (argType === undefined) return null
       const mapped = mapArg(file, argType, argNode)
       const paramName = generic.typeParamNames[i]
@@ -534,16 +500,16 @@ function resolveTuple(
       const formalNode = view.parameters[i]
       const actualNode = argumentsView.arguments[i]
       if (formalNode === undefined || actualNode === undefined) return null
-      const formal = checker.getTypeAtLocation(formalNode)
-      const actual = checker.getTypeAtLocation(actualNode)
+      const formal = certain(() => adapter.typeAt(formalNode))
+      const actual = certain(() => adapter.typeAt(actualNode))
       if (formal === undefined || actual === undefined) return null
-      if (!unifyAgainst(checker, formal, actual, candidates, mapArg, file, actualNode)) return null
+      if (!unifyAgainst(adapter, formal, actual, candidates, mapArg, file, actualNode)) return null
     }
   }
   // Defaults fill parameters the call arguments never constrained.
   for (const name of generic.typeParamNames) {
     if (candidates.has(name)) continue
-    const mapped = defaultOfType(generic.node, name, checker, mapArg, file, call)
+    const mapped = defaultOfType(generic.node, name, adapter, mapArg, file, call)
     if (mapped === null) return null
     candidates.set(name, [mapped])
   }
@@ -560,7 +526,7 @@ function resolveTuple(
 function defaultOfType(
   declaration: Node,
   paramName: string,
-  checker: Checker,
+  adapter: CheckerAdapter,
   mapArg: PlanMonomorphizationInputs["mapArg"],
   file: SourceFile,
   at: Node,
@@ -569,7 +535,7 @@ function defaultOfType(
   for (const typeParameter of view.typeParameters ?? []) {
     if (typeParameter.name.text !== paramName) continue
     if (typeParameter.default === undefined) return null
-    const defaultType = checker.getTypeAtLocation(typeParameter.default)
+    const defaultType = certain(() => adapter.typeAt(typeParameter.default!))
     if (defaultType === undefined) return null
     const mapped = mapArg(file, defaultType, at)
     if (mapped === null) return null

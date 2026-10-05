@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
+import { extractProgram as extractKeepingEffects } from "../src/lower/module.ts"
 import { probeNativeReads } from "../src/tsapi.ts"
 
 /** A contained native checker panic must never turn a refusal, a recorded capture or
@@ -35,12 +36,17 @@ interface Target {
   readonly fixture: string
   /** `onlyModule`: the project opens whole and one module is lowered (a census worker). */
   readonly only?: string
+  /** The fixture is lowered with the test-only `keepEffectComputations` option, so the Effect adapter's lowered fragments are compared, not withheld (TSL-E400). */
+  readonly keepEffects?: boolean
 }
 const FIXTURES: readonly Target[] = [
   { fixture: "panic" },
   { fixture: "panic", only: "packages/front/test/fixtures/panic/state.ts" },
   { fixture: "panic-packages" },
   ...["checker-string-fidelity", "literal-node-text", "expr", "hardening", "types", "module-statements"].map((fixture) => ({ fixture })),
+  // T-CHK-05: the monomorphization planner (generic calls, imported generics, recursion) and the Effect adapter (ports, data classes, rows, refusals).
+  { fixture: "mono" },
+  { fixture: "effect-adapter", keepEffects: true },
 ]
 const nameOf = (target: Target): string => (target.only === undefined ? target.fixture : `${target.fixture}[${target.only.split("/").pop()}]`)
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`
@@ -104,7 +110,8 @@ async function run(target: Target, at: number | undefined, trace = false, sticky
             if (stuck !== undefined && siteOf(keyOfCurrentRead()) === stuck) throw new Error("injected checker panic (recurring)")
           },
     )
-    const result = await extractProgram(tsconfigOf(target.fixture), { repoRoot: root, ...(target.only === undefined ? {} : { onlyModule: target.only }) })
+    const options = { repoRoot: root, ...(target.only === undefined ? {} : { onlyModule: target.only }) }
+    const result = await (target.keepEffects === true ? extractKeepingEffects(tsconfigOf(target.fixture), { ...options, keepEffectComputations: true }) : extractProgram(tsconfigOf(target.fixture), options))
     const items = new Map<string, string>()
     const externals = new Map<string, string>()
     for (const m of result.program.modules) {
@@ -278,6 +285,7 @@ const BARE: Readonly<Record<string, string>> = {
 
 /** Sites no input of the sweep's fixtures reaches through a contained read. */
 const UNREACHED: Readonly<Record<string, string>> = {
+  "src/mono.ts|const defaultType = certain(() => adapter.typeAt(typeParameter.default!))": "the planner reads a type parameter's default through `default`, but the TypeScript 7 AST names it `defaultType`, so the property is never present and `defaultOfType` returns before this read; a generic whose parameter takes a default therefore still refuses TSL-E122 (an existing defect, recorded in the T-CHK-05 handoff; fixing it would accept declarations the front end refuses today, which a read-migration does not do)",
   "src/types.ts|if (certain(() => facts.has(\"tuple\"))) {": "equivalent: `facts.has(\"array\")` at the previous `if` settles both lazy facts (`FactSet.#settle` reads `isTupleType` and `isArrayType` together), so a panic in `isTupleType` already threw there; this line makes no contained read of its own",
   "src/types.ts|const memberName = memberNode === undefined ? undefined : certain(() => ctx.adapter.nodeText(memberNode)).trim()#2": "the second pass re-reads the member text the first pass read at the same member, and only a union whose members the checker hides behind a schema wrapper reaches it (a member the first pass could tag only from the schema const text); no fixture built here does (a wrapper alias union refuses before the mapper sees member nodes). A panic here yields `\"\"`, `schemaMemberShape` returns undefined, `usable` is false and the union is refused (TSL-E103) after the rollback, and the read is `certain` besides",
   "src/types.ts|const widenedProps = certain(() => ctx.adapter.properties(widened))": "the rescue pass needs a handle whose property table is empty but whose non-nullable view has properties (a native acquisition-path quirk named in the comment above it); `unknown`, `{}` and `object` parameters, the schema and the effect fixtures do not produce one, so no input of the sweep reaches it. The read is `certain`, so a panic throws and the declaration is refused",

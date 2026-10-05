@@ -50,3 +50,12 @@ export const crossFile = (subject: Subject): { decisionId: string; subject: Subj
   const id = pickFallback(decision.id, "unknown")
   return { decisionId: id, subject: projected }
 }
+
+// T-CHK-05: one generic instantiated at the same type from several call sites is one instance.
+export function same<T>(value: T): T {
+  return value
+}
+
+export const sameFromA = (a: number): number => same(a)
+
+export const sameFromB = (b: number): number => same<number>(b + 1)

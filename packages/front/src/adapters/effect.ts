@@ -27,9 +27,8 @@
  * extraction option (`lower/module.ts`) keeps them so the encoding stays
  * tested. */
 import type { Diagnostic, LibModelId, SourceSpan, TsirExpr, TsirField, TsirType, TypeId } from "@ts-lean/tsir"
-import { certain, SymbolFlags, SyntaxKind, TypeFlags } from "../tsapi.ts"
-import { rawChecker } from "../tsapi.ts"
-import type { Checker, CheckerAdapter, Node, SourceFile } from "../tsapi.ts"
+import { certain, SyntaxKind } from "../tsapi.ts"
+import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { refuse, type DiagnosticCode } from "../diagnostics.ts"
 import { spanOf } from "../span.ts"
 import { declIdFor, declarations, mapType, registerDeclaration, typeArgumentsOf, type CheckerType, type TypeMapContext } from "../types.ts"
@@ -75,8 +74,6 @@ const RUNTIME_MODULES = new Set([
 
 // --- declaration origin -----------------------------------------------------
 
-type TsSymbol = NonNullable<ReturnType<Checker["getSymbolAtLocation"]>>
-
 interface EffectName {
   /** Lower-cased module file name (`effect`, `context`, `data`, `schema`…). */
   readonly module: string
@@ -85,11 +82,12 @@ interface EffectName {
 
 const EFFECT_DIST = /\/node_modules\/effect\/dist\/([^/]+)\.d\.ts$/i
 
-function effectNameOfSymbol(symbol: { readonly name: string; readonly declarations?: readonly { readonly path?: string }[] } | undefined): EffectName | undefined {
-  const path = symbol?.declarations?.[0]?.path
-  if (symbol === undefined || typeof path !== "string") return undefined
+function effectNameOfSymbol(adapter: CheckerAdapter, symbol: SymbolRef | undefined): EffectName | undefined {
+  if (symbol === undefined) return undefined
+  const path = adapter.declarationPaths(symbol)[0]
+  if (typeof path !== "string") return undefined
   const m = EFFECT_DIST.exec(path.replaceAll("\\", "/"))
-  return m === null ? undefined : { module: m[1]!.toLowerCase(), name: symbol.name }
+  return m === null ? undefined : { module: m[1]!.toLowerCase(), name: adapter.symbolName(symbol) }
 }
 
 /** The Effect export a name node (an identifier, or the name of a property
@@ -100,41 +98,38 @@ function effectNameAt(adapter: CheckerAdapter, node: Node): EffectName | undefin
   const target = node.kind === SyntaxKind.PropertyAccessExpression ? (node as unknown as { name: Node }).name : node
   const symbol = certain(() => adapter.symbolAt(target))
   if (symbol === undefined) return undefined
-  const declared = effectNameOfSymbol(certain(() => adapter.canonicalSymbol(symbol)) as never)
+  const declared = effectNameOfSymbol(adapter, certain(() => adapter.canonicalSymbol(symbol)))
   if (declared === undefined) return undefined
   return adapter.symbolName(symbol).startsWith("__") ? declared : { module: declared.module, name: adapter.symbolName(symbol) }
 }
 
-interface TypeView {
-  readonly flags: number
-  getSymbol?: () => { readonly name: string; readonly declarations?: readonly { readonly path?: string }[] } | undefined
-  getAliasSymbol?: () => { readonly name: string; readonly declarations?: readonly { readonly path?: string }[] } | undefined
-  getTarget?: () => CheckerType | undefined
-  isUnionType(): boolean
-  getTypes(): readonly CheckerType[]
-}
-const view = (type: CheckerType): TypeView => type as unknown as TypeView
-
 /** The Effect declaration a checker type names: its alias symbol first
  * (`Result`, `Option` are aliases of a union), then its own symbol. */
-function effectTypeName(type: CheckerType): (EffectName & { readonly alias: boolean }) | undefined {
-  const alias = effectNameOfSymbol(view(type).getAliasSymbol?.())
+function effectTypeName(adapter: CheckerAdapter, type: CheckerType): (EffectName & { readonly alias: boolean }) | undefined {
+  const alias = effectNameOfSymbol(adapter, certain(() => adapter.aliasSymbol(type)))
   if (alias !== undefined) return { ...alias, alias: true }
-  const own = effectNameOfSymbol(view(type).getSymbol?.())
+  const own = effectNameOfSymbol(adapter, certain(() => adapter.typeSymbol(type)))
   return own === undefined ? undefined : { ...own, alias: false }
 }
 
 /** A stable identity for the NAMED declaration a type names:
  * `<decl path>#<name>`. Anonymous types (`__type`, `__object`) have none: two
  * type literals of one file would otherwise share it. */
-function identityOfType(type: CheckerType): string | undefined {
-  const symbol = view(type).getSymbol?.()
-  const path = symbol?.declarations?.[0]?.path
-  if (symbol === undefined || typeof path !== "string" || symbol.name.startsWith("__")) return undefined
-  return `${path}#${symbol.name}`
+function identityOfType(adapter: CheckerAdapter, type: CheckerType): string | undefined {
+  const symbol = certain(() => adapter.typeSymbol(type))
+  if (symbol === undefined) return undefined
+  const path = adapter.declarationPaths(symbol)[0]
+  const name = adapter.symbolName(symbol)
+  if (typeof path !== "string" || name.startsWith("__")) return undefined
+  return `${path}#${name}`
 }
 
-const isNever = (type: CheckerType): boolean => (type.flags & TypeFlags.Never) !== 0
+const isNever = (adapter: CheckerAdapter, type: CheckerType): boolean => adapter.typeFacts(type).has("never")
+
+/** The members of a union type; undefined when the type is not a union. */
+function unionMembers(adapter: CheckerAdapter, type: CheckerType): readonly CheckerType[] | undefined {
+  return adapter.typeFacts(type).has("union") ? certain(() => adapter.unionParts(type)) : undefined
+}
 
 // --- small AST helpers ------------------------------------------------------
 
@@ -143,25 +138,22 @@ const n = (node: Node): AnyNode => node as AnyNode
 const textOf = (node: Node | undefined): string | undefined =>
   node === undefined ? undefined : ((node as unknown as { text?: string }).text)
 
-/** The source file a node belongs to (the API serves it on every node). */
-const sourceFileOf = (node: Node): SourceFile | undefined => (node as unknown as { getSourceFile?: () => SourceFile | undefined }).getSourceFile?.()
-
 /** A string literal's exact value, cooked from its source (T-P2-47): the
  * API's `text` drops a leading U+FEFF, so a service key or a tag `"\uFEFFE"`
  * would read as `"E"` while an expression literal compares the exact units
  * (T-P2-50). No source file → not a literal the adapter reads. */
-function stringLiteral(node: Node | undefined): string | undefined {
+function stringLiteral(adapter: CheckerAdapter, node: Node | undefined): string | undefined {
   if (node === undefined) return undefined
   if (node.kind !== SyntaxKind.StringLiteral && node.kind !== SyntaxKind.NoSubstitutionTemplateLiteral) return undefined
-  const sf = sourceFileOf(node)
+  const sf = certain(() => adapter.sourceFileOf(node))
   return sf === undefined ? undefined : exactLiteralText(sf, node)
 }
 
 /** A member or property name's JavaScript key (`staticPropertyKey`), or
  * `undefined` for a computed name (T-P2-50). */
-function memberKey(name: Node | undefined): string | undefined {
+function memberKey(adapter: CheckerAdapter, name: Node | undefined): string | undefined {
   if (name === undefined) return undefined
-  const sf = sourceFileOf(name)
+  const sf = certain(() => adapter.sourceFileOf(name))
   return sf === undefined ? undefined : staticPropertyKey(sf, name)
 }
 
@@ -203,7 +195,7 @@ export interface ServiceTable {
   readonly byDeclaration: ReadonlyMap<Node, ServicePort>
 }
 
-const tables = new WeakMap<Checker, ServiceTable>()
+const tables = new WeakMap<CheckerAdapter, ServiceTable>()
 
 function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
   const list = map.get(key)
@@ -213,8 +205,7 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
 
 /** The project's `Context.Service` ports, collected once per checker session. */
 export function serviceTable(adapter: CheckerAdapter, sourceFiles: readonly SourceFile[]): ServiceTable {
-  const checker = rawChecker(adapter)
-  const cached = tables.get(checker)
+  const cached = tables.get(adapter)
   if (cached !== undefined) return cached
   const ports: ServicePort[] = []
   for (const file of sourceFiles) {
@@ -243,13 +234,12 @@ export function serviceTable(adapter: CheckerAdapter, sourceFiles: readonly Sour
     byDeclaration.set(port.declaration, port)
   }
   const table: ServiceTable = { ports, byIdentity, byTagSymbol, byShapeIdentity, byDeclaration }
-  tables.set(checker, table)
+  tables.set(adapter, table)
   return table
 }
 
 /** `const Tag = Context.Service<Identifier, Shape = Identifier>("key")`. */
 function constFormPort(adapter: CheckerAdapter, file: SourceFile, declaration: Node): ServicePort | undefined {
-  const checker = rawChecker(adapter)
   const init = n(declaration)["initializer"] as Node | undefined
   if (init === undefined || init.kind !== SyntaxKind.CallExpression) return undefined
   const call = n(init)
@@ -257,23 +247,23 @@ function constFormPort(adapter: CheckerAdapter, file: SourceFile, declaration: N
   const name = effectNameAt(adapter, callee)
   if (name?.module !== "context" || name.name !== "Service") return undefined
   const args = (call["arguments"] as readonly Node[] | undefined) ?? []
-  const key = stringLiteral(args[0])
+  const key = stringLiteral(adapter, args[0])
   const typeArgs = (call["typeArguments"] as readonly Node[] | undefined) ?? []
   const nameNode = n(declaration)["name"] as Node
-  const tag = checker.getSymbolAtLocation(nameNode)
+  const tag = certain(() => adapter.symbolAt(nameNode))
   if (key === undefined || typeArgs.length === 0 || tag === undefined) return undefined
-  const identifierType = checker.getTypeAtLocation([typeArgs[0]!])[0]
-  const shapeType = checker.getTypeAtLocation([typeArgs[1] ?? typeArgs[0]!])[0]
+  const identifierType = certain(() => adapter.typeAt(typeArgs[0]!))
+  const shapeType = certain(() => adapter.typeAt(typeArgs[1] ?? typeArgs[0]!))
   if (identifierType === undefined || shapeType === undefined) return undefined
-  const identity = identityOfType(identifierType)
+  const identity = identityOfType(adapter, identifierType)
   if (identity === undefined) return undefined
   return {
     key,
     form: "const",
     identity,
-    shapeIdentity: identityOfType(shapeType),
+    shapeIdentity: identityOfType(adapter, shapeType),
     shapeType,
-    tagSymbol: tag.id,
+    tagSymbol: adapter.symbolId(tag),
     declaration,
     file,
     accessors: new Map(),
@@ -284,7 +274,6 @@ function constFormPort(adapter: CheckerAdapter, file: SourceFile, declaration: N
 /** `class Tag extends Context.Service<Tag, Shape>()("key") { static readonly
  * op = (…) => Tag.use(…) }`. */
 function classFormPort(adapter: CheckerAdapter, file: SourceFile, declaration: Node): ServicePort | undefined {
-  const checker = rawChecker(adapter)
   const heritage = heritageExpression(declaration)
   if (heritage === undefined || heritage.expression.kind !== SyntaxKind.CallExpression) return undefined
   const outer = n(heritage.expression)
@@ -294,20 +283,20 @@ function classFormPort(adapter: CheckerAdapter, file: SourceFile, declaration: N
   const name = effectNameAt(adapter, innerCall["expression"] as Node)
   if (name?.module !== "context" || name.name !== "Service") return undefined
   const typeArgs = (innerCall["typeArguments"] as readonly Node[] | undefined) ?? []
-  const key = stringLiteral(((outer["arguments"] as readonly Node[] | undefined) ?? [])[0])
+  const key = stringLiteral(adapter, ((outer["arguments"] as readonly Node[] | undefined) ?? [])[0])
   const nameNode = n(declaration)["name"] as Node | undefined
   if (key === undefined || typeArgs.length < 2 || nameNode === undefined) return undefined
-  const tag = checker.getSymbolAtLocation(nameNode)
-  const selfType = checker.getTypeAtLocation([nameNode])[0]
-  const shapeType = checker.getTypeAtLocation([typeArgs[1]!])[0]
+  const tag = certain(() => adapter.symbolAt(nameNode))
+  const selfType = certain(() => adapter.typeAt(nameNode))
+  const shapeType = certain(() => adapter.typeAt(typeArgs[1]!))
   if (tag === undefined || selfType === undefined || shapeType === undefined) return undefined
-  const identity = identityOfType(selfType)
+  const identity = identityOfType(adapter, selfType)
   if (identity === undefined) return undefined
   const accessors = new Map<string, Node>()
   const strayMembers: Node[] = []
   for (const member of (n(declaration)["members"] as readonly Node[] | undefined) ?? []) {
     const init = n(member)["initializer"] as Node | undefined
-    const memberName = memberKey(n(member)["name"] as Node | undefined)
+    const memberName = memberKey(adapter, n(member)["name"] as Node | undefined)
     const isAccessor =
       member.kind === SyntaxKind.PropertyDeclaration &&
       hasModifier(member, SyntaxKind.StaticKeyword) &&
@@ -322,9 +311,9 @@ function classFormPort(adapter: CheckerAdapter, file: SourceFile, declaration: N
     key,
     form: "class",
     identity,
-    shapeIdentity: identityOfType(shapeType),
+    shapeIdentity: identityOfType(adapter, shapeType),
     shapeType,
-    tagSymbol: tag.id,
+    tagSymbol: adapter.symbolId(tag),
     declaration,
     file,
     className: textOf(nameNode),
@@ -379,15 +368,14 @@ export function dataClassOf(adapter: CheckerAdapter, declaration: Node): DataCla
 }
 
 function computeDataClass(adapter: CheckerAdapter, declaration: Node): DataClass | undefined {
-  const checker = rawChecker(adapter)
   const heritage = heritageExpression(declaration)
   if (heritage === undefined) return undefined
   const hasMembers = ((n(declaration)["members"] as readonly Node[] | undefined) ?? []).length > 0
   // No type argument: the constructors' fields parameter defaults to `{}`.
   const propsOf = (typeNode: Node | undefined): string[] | undefined => {
     if (typeNode === undefined) return []
-    const type = checker.getTypeAtLocation([typeNode])[0]
-    return type === undefined ? undefined : checker.getPropertiesOfType(type).map((p) => p.name)
+    const type = certain(() => adapter.typeAt(typeNode))
+    return type === undefined ? undefined : certain(() => adapter.properties(type)).map((p) => adapter.symbolName(p))
   }
   const expression = heritage.expression
   if (expression.kind === SyntaxKind.CallExpression) {
@@ -398,13 +386,13 @@ function computeDataClass(adapter: CheckerAdapter, declaration: Node): DataClass
       // Schema.TaggedError<Self>()("Tag", { fields })
       const name = effectNameAt(adapter, n(callee)["expression"] as Node)
       if (name?.module !== "schema" || name.name !== "TaggedError") return undefined
-      const tag = stringLiteral(args[0])
+      const tag = stringLiteral(adapter, args[0])
       const object = args[1]
       if (tag === undefined || object === undefined || object.kind !== SyntaxKind.ObjectLiteralExpression) return undefined
       const names: string[] = ["_tag"]
       for (const property of (n(object)["properties"] as readonly Node[] | undefined) ?? []) {
         if (property.kind !== SyntaxKind.PropertyAssignment && property.kind !== SyntaxKind.ShorthandPropertyAssignment) return undefined
-        const key = memberKey(n(property)["name"] as Node | undefined)
+        const key = memberKey(adapter, n(property)["name"] as Node | undefined)
         if (key === undefined) return undefined
         names.push(key)
       }
@@ -412,7 +400,7 @@ function computeDataClass(adapter: CheckerAdapter, declaration: Node): DataClass
     }
     const name = effectNameAt(adapter, callee)
     if (name?.module !== "data" || (name.name !== "TaggedError" && name.name !== "TaggedClass")) return undefined
-    const tag = stringLiteral(args[0])
+    const tag = stringLiteral(adapter, args[0])
     const props = propsOf(heritage.typeArguments[0])
     if (tag === undefined || props === undefined || heritage.typeArguments.length > 1) return undefined
     return { kind: name.name === "TaggedError" ? "Data.TaggedError" : "Data.TaggedClass", tag, fields: new Set(["_tag", ...props]), hasMembers }
@@ -440,9 +428,9 @@ export function registerDataClassRecord(ctx: TypeMapContext, id: TypeId, data: D
 
 /** The data class a checker type is an instance of (by its declaration). */
 export function dataClassOfType(adapter: CheckerAdapter, type: CheckerType): DataClass | undefined {
-  const symbol = view(type).getSymbol?.() as unknown as { flags?: number; valueDeclaration?: { resolve?: () => Node | undefined }; declarations?: readonly { resolve?: () => Node | undefined }[] } | undefined
-  if (symbol === undefined || ((symbol.flags ?? 0) & SymbolFlags.Class) === 0) return undefined
-  const declaration = (symbol.valueDeclaration ?? symbol.declarations?.[0])?.resolve?.()
+  const symbol = certain(() => adapter.typeSymbol(type))
+  if (symbol === undefined || !adapter.symbolFacts(symbol).has("class")) return undefined
+  const declaration = certain(() => adapter.primaryDeclaration(symbol))
   return declaration === undefined ? undefined : dataClassOf(adapter, declaration)
 }
 
@@ -456,7 +444,7 @@ const isDiagnostic = (value: TsirType | Diagnostic): value is Diagnostic => (val
 
 /** One Effect channel: `never` is the uninhabited `lib:ts/never#type`. */
 function mapChannel(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number): TsirType | Diagnostic {
-  return isNever(type) ? NEVER : mapType(ctx, type, at, depth + 1)
+  return isNever(ctx.adapter, type) ? NEVER : mapType(ctx, type, at, depth + 1)
 }
 
 const sanitize = (key: string): string => key.replace(/[^A-Za-z0-9]+/g, "_")
@@ -490,19 +478,19 @@ export function servicesRecord(ctx: TypeMapContext, ports: readonly ServicePort[
 /** The requirement channel `R`: `never` is `lib:ts/never#type` (Lean `Unit`);
  * otherwise every member of the union must be a recognized port. */
 function mapRequirements(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number): TsirType | Diagnostic {
-  if (isNever(type)) return NEVER
+  if (isNever(ctx.adapter, type)) return NEVER
   const table = serviceTable(ctx.adapter, ctx.sourceFiles)
-  const parts = view(type).isUnionType() ? view(type).getTypes() : [type]
+  const parts = unionMembers(ctx.adapter, type) ?? [type]
   const ports: ServicePort[] = []
   for (const part of parts) {
-    const identity = identityOfType(part)
+    const identity = identityOfType(ctx.adapter, part)
     const found = identity === undefined ? undefined : table.byIdentity.get(identity)
     if (found === undefined || found.length === 0) {
-      return typeRefusal(ctx, "TSL-E403", at, `the requirement ${rawChecker(ctx.adapter).typeToString(part)} is not a Context.Service port of the project`)
+      return typeRefusal(ctx, "TSL-E403", at, `the requirement ${certain(() => ctx.adapter.typeText(part))} is not a Context.Service port of the project`)
     }
     const keys = new Set(found.map((p) => p.key))
     if (keys.size > 1) {
-      return typeRefusal(ctx, "TSL-E403", at, `the requirement ${rawChecker(ctx.adapter).typeToString(part)} names several ports (${[...keys].sort().join(", ")}): the key, not the type, is the runtime identity`)
+      return typeRefusal(ctx, "TSL-E403", at, `the requirement ${certain(() => ctx.adapter.typeText(part))} names several ports (${[...keys].sort().join(", ")}): the key, not the type, is the runtime identity`)
     }
     ports.push(found[0]!)
   }
@@ -517,34 +505,32 @@ interface TypeFacts {
 /** Per checker session, the adapter-relevant facts of a type handle by id: the
  * type mapper consults the adapter on every type, so the symbol round trips
  * happen once per type. */
-const typeFacts = new WeakMap<Checker, Map<number, TypeFacts>>()
+const typeFacts = new WeakMap<CheckerAdapter, Map<number, TypeFacts>>()
 
-function factsOf(checker: Checker, type: CheckerType): TypeFacts {
-  const id = (type as unknown as { readonly id?: number }).id
-  let cache = typeFacts.get(checker)
+function factsOf(adapter: CheckerAdapter, type: CheckerType): TypeFacts {
+  const id = adapter.typeId(type)
+  let cache = typeFacts.get(adapter)
   if (cache === undefined) {
     cache = new Map()
-    typeFacts.set(checker, cache)
+    typeFacts.set(adapter, cache)
   }
-  if (id !== undefined) {
-    const hit = cache.get(id)
-    if (hit !== undefined) return hit
-  }
-  const facts: TypeFacts = { name: effectTypeName(type), identity: identityOfType(type) }
-  if (id !== undefined) cache.set(id, facts)
+  const hit = cache.get(id)
+  if (hit !== undefined) return hit
+  const facts: TypeFacts = { name: effectTypeName(adapter, type), identity: identityOfType(adapter, type) }
+  cache.set(id, facts)
   return facts
 }
 
 /** The adapter's type mapping, consulted first by `mapType`: undefined when
  * the type is not the adapter's (the ordinary mapping applies). */
 export function mapEffectType(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number): TsirType | Diagnostic | undefined {
-  const { name, identity } = factsOf(rawChecker(ctx.adapter), type)
+  const { name, identity } = factsOf(ctx.adapter, type)
   if (name === undefined) {
     // A class-form service tag used as a value TYPE (its instance type).
     if (identity !== undefined) {
       const table = serviceTable(ctx.adapter, ctx.sourceFiles)
       if (table.ports.length > 0 && (table.byIdentity.get(identity) ?? []).some((p) => p.form === "class")) {
-        return typeRefusal(ctx, "TSL-E403", at, `the service class ${rawChecker(ctx.adapter).typeToString(type)} is a port, not a value type`)
+        return typeRefusal(ctx, "TSL-E403", at, `the service class ${certain(() => ctx.adapter.typeText(type))} is a port, not a value type`)
       }
     }
     return undefined
@@ -561,7 +547,7 @@ export function mapEffectType(ctx: TypeMapContext, type: CheckerType, at: Node, 
     return { k: "lib", model: EFFECT_TYPE, args: [a, e, r] }
   }
   if (name.module === "result" && name.name === "Result" && name.alias) {
-    const success = view(type).isUnionType() ? view(type).getTypes().find((t) => effectTypeName(t)?.name === "Success") : undefined
+    const success = unionMembers(ctx.adapter, type)?.find((t) => effectTypeName(ctx.adapter, t)?.name === "Success")
     const args = success === undefined ? undefined : typeArgumentsOf(ctx, success)
     if (args === undefined || args.length !== 2) return typeRefusal(ctx, "TSL-E401", at, "a Result type whose channels do not resolve")
     const a = mapChannel(ctx, args[0]!, at, depth)
@@ -571,7 +557,7 @@ export function mapEffectType(ctx: TypeMapContext, type: CheckerType, at: Node, 
     return { k: "lib", model: RESULT_TYPE, args: [a, e] }
   }
   if (name.module === "option" && name.name === "Option" && name.alias) {
-    const some = view(type).isUnionType() ? view(type).getTypes().find((t) => effectTypeName(t)?.name === "Some") : undefined
+    const some = unionMembers(ctx.adapter, type)?.find((t) => effectTypeName(ctx.adapter, t)?.name === "Some")
     const args = some === undefined ? undefined : typeArgumentsOf(ctx, some)
     if (args === undefined || args.length !== 1) return typeRefusal(ctx, "TSL-E401", at, "an Option type whose value type does not resolve")
     const a = mapChannel(ctx, args[0]!, at, depth)
@@ -583,7 +569,7 @@ export function mapEffectType(ctx: TypeMapContext, type: CheckerType, at: Node, 
     return typeRefusal(ctx, "TSL-E403", at, `the Context type ${name.name} is a port or a context, not a value type`)
   }
   if (RUNTIME_MODULES.has(name.module)) {
-    return typeRefusal(ctx, "TSL-E401", at, `the Effect type ${name.module}.${name.name} (${rawChecker(ctx.adapter).typeToString(type)})`)
+    return typeRefusal(ctx, "TSL-E401", at, `the Effect type ${name.module}.${name.name} (${certain(() => ctx.adapter.typeText(type))})`)
   }
   return undefined
 }
@@ -703,7 +689,7 @@ export function spanIn(node: Node, sf: SourceFile, repoRoot: string): SourceSpan
 const isLowerRefusal = (value: Lowered | Diagnostic | TsirType): value is Diagnostic => (value as Diagnostic).code !== undefined
 
 function typeAtNode(ctx: LowerContext, node: Node): TsirType | Diagnostic {
-  const type = ctx.checker.getTypeAtLocation([node])[0]
+  const type = certain(() => ctx.adapter.typeAt(node))
   if (type === undefined) throw new Error(`ts-lean internal error: no checker type at SyntaxKind ${node.kind}`)
   return mapType(ctx.types, type, node, 0)
 }
@@ -782,8 +768,8 @@ export function lowerEffectCall(ctx: LowerContext, node: Node): Lowered | undefi
   // value they are §6's (the type mapper's and its refusals), not the
   // runtime surface's.
   if ((name.module === "pipeable" || name.module === "inspectable") && callee.kind === SyntaxKind.PropertyAccessExpression) {
-    const receiverType = ctx.checker.getTypeAtLocation([n(callee)["expression"] as Node])[0]
-    if (receiverType !== undefined && factsOf(ctx.checker, receiverType).name?.module === "schema") return undefined
+    const receiverType = certain(() => ctx.adapter.typeAt(n(callee)["expression"] as Node))
+    if (receiverType !== undefined && factsOf(ctx.adapter, receiverType).name?.module === "schema") return undefined
   }
   if (name.module === "effect" && name.name === "gen") return undefined
   if (name.module === "effect" && ROWS[name.name] !== undefined) return lowerRow(ctx, node, name.name, args)
@@ -837,8 +823,8 @@ function lowerTagMember(ctx: LowerContext, node: Node, callee: Node, port: Servi
 
 /** `port.op(args)` on a value whose type is a port's operations record. */
 function lowerPortOperation(ctx: LowerContext, node: Node, callee: Node, receiver: Node, args: readonly Node[], table: ServiceTable): Lowered | undefined {
-  const receiverType = ctx.checker.getTypeAtLocation([receiver])[0]
-  const identity = receiverType === undefined ? undefined : identityOfType(receiverType)
+  const receiverType = certain(() => ctx.adapter.typeAt(receiver))
+  const identity = receiverType === undefined ? undefined : identityOfType(ctx.adapter, receiverType)
   if (identity === undefined || (table.byShapeIdentity.get(identity) ?? []).length === 0) return undefined
   if (n(callee)["questionDotToken"] !== undefined || n(node)["questionDotToken"] !== undefined) {
     return refuseExpr(ctx, "TSL-E403", callee, "an optional-chained port operation")
@@ -878,7 +864,7 @@ function lowerRow(ctx: LowerContext, node: Node, name: string, args: readonly No
   if (args.length > arity) {
     return refuseExpr(ctx, "TSL-E401", node, `Effect.${name} with ${args.length} arguments: v0 admits ${DATA_FIRST[name]} only (no options, no array of tags, no fallback handler)`)
   }
-  if (name === "catchTag" && stringLiteral(args[1]) === undefined) {
+  if (name === "catchTag" && stringLiteral(ctx.adapter, args[1]) === undefined) {
     return refuseExpr(ctx, "TSL-E401", args[1]!, "Effect.catchTag with a tag that is not one string literal (an array of tags, or a computed tag)")
   }
   if (name === "all") {
@@ -923,7 +909,7 @@ function lowerRow(ctx: LowerContext, node: Node, name: string, args: readonly No
           return refuseExpr(ctx, "TSL-E405", node, `the requirements of Effect.${name}'s operands do not embed into its own`)
         }
         if (name === "catchTag") {
-          const tag = stringLiteral(args[1])!
+          const tag = stringLiteral(ctx.adapter, args[1])!
           const e = protectedEffect[1]
           const union = e.k === "ref" ? declarations(ctx.types).get(e.decl) : undefined
           if (union?.k !== "union" || union.tagField !== "_tag" || !union.variants.some((v) => v.tag === tag)) {
@@ -975,7 +961,7 @@ function allResultType(ctx: LowerContext, node: Node, list: TsirExpr): TsirType 
     if (item.k !== "item" || channels === undefined) return refuseExpr(ctx, "TSL-E401", node, "Effect.all over a tuple whose members are not all effects")
     elems.push(channels[0])
   }
-  const checkerType = ctx.checker.getTypeAtLocation([node])[0]
+  const checkerType = certain(() => ctx.adapter.typeAt(node))
   const args = checkerType === undefined ? undefined : typeArgumentsOf(ctx.types, checkerType)
   if (args === undefined || args.length !== 3) return refuseExpr(ctx, "TSL-E401", node, "Effect.all whose result is not an Effect")
   const e = mapChannel(ctx.types, args[1]!, node, 0)
