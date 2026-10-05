@@ -3,9 +3,9 @@ id: T-FLOW-13
 title: "call-flows.ts stops pointing at the deleted exact.ts#structuralFlows"
 phase: FLOW
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-FLOW-13
+claimed_at: 2026-10-05T20:52:38Z
 size: S
 priority: normal
 depends_on: [T-FLOW-04, T-FLOW-08, T-FLOW-11, T-CHK-04]
