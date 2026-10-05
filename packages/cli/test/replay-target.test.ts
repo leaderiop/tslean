@@ -210,6 +210,8 @@ describe("openReplayTarget: the real module through drt's probe", () => {
     "export function garbled(n: number): number { return n }",
     "export function big(n: number, u: bigint): number { return n }",
     "export function leak(n: number): number { Promise.reject(new Error('rej')); return n }",
+    "export function exitT(n: number): number { setTimeout(() => process.exit(3), 10); return n }",
+    "export function spinT(n: number): number { setTimeout(() => { for (;;) { /* blocks */ } }, 10); return n }",
     "export function boom(): number { throw new RangeError('x must be positive') }",
     "export function deep(n: number): number { return deep(n + 1) + 1 }",
     "export class K { x = 1 }",
@@ -301,6 +303,23 @@ describe("openReplayTarget: the real module through drt's probe", () => {
       target.close()
     }
   }, 60_000)
+
+  // T-RUN-03 review F6: the replay (always per-call) is the TS side's own outcome, whatever its timers do after it returned.
+  for (const name of ["exitT", "spinT"]) {
+    it(`${name}: a timer the module armed kills or blocks the worker after the call returned; the TS side is still \`returned\` (so replayStatus stays ok), the death is a fault, the Lean side is untouched`, async () => {
+      const path = moduleFile(SOURCE)
+      const target = openReplayTarget({ timeoutMs: 5000 })
+      try {
+        const run = await target.replay(request(path, name, [4]))
+        expect(run.ts).toEqual({ k: "returned", value: 4 })
+        expect(run.lean).toEqual({ k: "skipped", reason: NO_ORACLE })
+        expect(run.faults).toHaveLength(1)
+        expect(run.faults[0]!.message).toMatch(/killed the worker|blocked the worker/)
+      } finally {
+        target.close()
+      }
+    }, 60_000)
+  }
 
   it("a throw, a stack overflow, a class instance, a hang and a missing module each map as the table says", async () => {
     const target = openReplayTarget({ timeoutMs: 1000 })

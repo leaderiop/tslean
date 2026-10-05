@@ -84,6 +84,14 @@ export function leakyTimerIn(ms: number): number { setTimeout(() => { throw new 
 export function leakyRejectIn(ms: number): number { setTimeout(() => { void Promise.reject(new Error("late rejection " + ms)) }, ms); return 9 }
 export function leakyChain(): number { setTimeout(() => { setTimeout(() => { throw new Error("chained") }, 20) }, 20); return 9 }
 export function leakyUnref(): number { const t = setTimeout(() => { throw new Error("unref") }, 5); t.unref(); return 9 }
+export function exitT(): number { setTimeout(() => process.exit(3), 10); return 7 }
+export function spinT(): number { setTimeout(() => { for (;;) { /* blocks the worker */ } }, 10); return 7 }
+export function exitThenThrow(): number { setTimeout(() => process.exit(3), 10); throw new Error("boom") }
+export function exitNested(): number { setTimeout(() => { setTimeout(() => process.exit(3), 20) }, 20); return 7 }
+export async function exitAsync(): Promise<number> { setTimeout(() => process.exit(3), 10); await Promise.resolve(); return 7 }
+export function throwThenSpin(): number { setTimeout(() => { setTimeout(() => { throw new Error("nested 3x30") }, 30) }, 30); return 9 }
+export function chainOf(a: number, b: number): number { setTimeout(() => { setTimeout(() => { throw new Error("chain " + a + "+" + b) }, b) }, a); return 9 }
+export function leakyIntervalUnref(): number { setInterval(() => {}, 10).unref(); return 1 }
 export function leakyInterval(): number { setInterval(() => {}, 10); return 1 }
 export async function slow(ms: number): Promise<number> { await new Promise<void>((r) => setTimeout(r, ms)); return ms }
 export function leakyThenNever(): Promise<number> { void Promise.reject(new Error("own")); return new Promise<number>(() => {}) }

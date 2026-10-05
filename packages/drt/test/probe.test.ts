@@ -28,6 +28,8 @@ export function leakyRejection(n: number): number { Promise.reject(new Error("re
 export function leakyTimer(n: number): number { setTimeout(() => { throw new Error("tick") }, 0); return 9 }
 export function lateTimer(n: number): number { setTimeout(() => { throw new Error("late tick") }, 50); return 9 }
 export function lateRejection(n: number): number { setTimeout(() => { void Promise.reject(new Error("late rej")) }, 30); return 9 }
+export function exitTimer(n: number): number { setTimeout(() => process.exit(3), 10); return 9 }
+export function spinTimer(n: number): number { setTimeout(() => { for (;;) { /* blocks */ } }, 10); return 9 }
 export function tooLateTimer(n: number): number { setTimeout(() => { throw new Error("too late") }, 600); return 9 }
 export function twice(n: number): number { return n }
 export async function leakyTimerAsync(n: number): Promise<number> { setTimeout(() => { throw new Error("tick") }, 0); await new Promise((r) => setTimeout(r, 30)); return 9 }
@@ -51,6 +53,8 @@ const models = {
   lateTimer: () => ({ ok: { int: "9" } }),
   lateRejection: () => ({ ok: { int: "9" } }),
   tooLateTimer: () => ({ ok: { int: "9" } }),
+  exitTimer: () => ({ ok: { int: "9" } }),
+  spinTimer: () => ({ ok: { int: "9" } }),
   twice: () => [{ ok: { int: "0" } }, { ok: { int: "0" } }],
   counter: () => ({ ok: { int: "1" } }),
 }
@@ -331,6 +335,23 @@ describe("the differential probe (T-RUN-03, D-06 Decision 6)", () => {
           }
         }, 60000)
       }
+    }
+
+    // T-RUN-03 review F6: a timer that exits or blocks the worker after the call returned cannot change the call's outcome or the verdict.
+    for (const name of ["exitTimer", "spinTimer"]) {
+      it(`per-call: ${name} (the module's own timer kills or blocks the worker during the settle): ts is \`returned 9\`, the verdict agrees, the death is a fault`, async () => {
+        const probe = openDifferentialProbe(env(), "per-call")
+        try {
+          const run = await probe.run(fn(name), [1])
+          expect(run.ts).toMatchObject({ k: "returned", value: 9 })
+          expect(run.verdict).toEqual({ bucket: "agree", outcome: "ok" })
+          expect(run.faults).toHaveLength(1)
+          expect(run.faults[0]!.message).toMatch(/killed the worker|blocked the worker/)
+          expect((await probe.run(fn("inc"), [1])).faults).toEqual([])
+        } finally {
+          probe.close()
+        }
+      }, 60000)
     }
 
     it("LIMIT: a timer later than the settle bound (100 ms) is not observed; the run is clean and the fault is never invented", async () => {

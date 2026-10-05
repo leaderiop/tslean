@@ -545,6 +545,151 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
       runner.close()
     })
 
+    // T-RUN-03 review F6: the call's outcome survives its own settle. Real timers, real worker.
+    describe("F6: the outcome of a call never depends on its settle", () => {
+      const fresh = (isolation: "per-call" | "per-module", settleMs = 60): ReturnType<typeof openTsRunner> => {
+        const r = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation, settleMs })
+        opened.push(r)
+        return r
+      }
+      for (const isolation of ["per-call", "per-module"] as const) {
+        it(`a timer that exits the process during the settle: the call is still \`returned 7\` (${isolation}), as on main`, async () => {
+          const runner = fresh(isolation)
+          const outs = await watched(runner.run([call("exitT"), call("countCall")]), `exitT ${isolation}`)
+          await runner.settle()
+          expect(outs[0]).toEqual({ k: "returned", value: 7, argsAfter: [], erased: [] })
+          if (isolation === "per-call") {
+            expect(outs[1]).toMatchObject({ k: "returned", value: 1 })
+            expect(runner.faults()).toHaveLength(1)
+            expect(runner.faults()[0]).toMatchObject({ afterCall: -1 })
+            expect(runner.faults()[0]!.message).toMatch(/killed the worker .*exited with code 3.* after a call returned/)
+            expect(runner.restarts).toBe(1)
+          }
+          runner.close()
+        })
+      }
+      it("per-call: the exit does not touch the NEXT call (a fresh worker), and the later call's outcome is its own", async () => {
+        const runner = fresh("per-call")
+        const outs = await runner.run([call("countCall"), call("exitT"), call("countCall")])
+        expect(values(outs)).toEqual([1, 7, 1])
+        expect(runner.faults()).toHaveLength(1)
+        expect(runner.faults()[0]).toMatchObject({ afterCall: 0 })
+        runner.close()
+      })
+      it("per-call: a timer that spins during the settle: the call is `returned 7`, the block is a fault, the settle ends at the slack bound, not the call budget", async () => {
+        const runner = fresh("per-call", 50)
+        const started = Date.now()
+        const outs = await watched(runner.run([call("spinT"), call("countCall")]), "spinT", 30000)
+        const took = Date.now() - started
+        expect(outs[0]).toEqual({ k: "returned", value: 7, argsAfter: [], erased: [] })
+        expect(outs[1]).toMatchObject({ k: "returned", value: 1 })
+        expect(runner.faults()).toHaveLength(1)
+        expect(runner.faults()[0]!.message).toMatch(/blocked the worker for more than \d+ ms/)
+        // A settle that ran on the call budget (5000 ms) would take 5 s; the bound is settleMs + SETTLE_SLACK_MS (1000 ms).
+        expect(took).toBeLessThan(3500)
+        expect(runner.restarts).toBe(1)
+        runner.close()
+      }, 40000)
+      it("a thrown value is kept too: exit after a throw is `threw boom`, plus the fault (per-call)", async () => {
+        const runner = fresh("per-call")
+        const outs = await runner.run([call("exitThenThrow")])
+        expect(outs[0]).toMatchObject({ k: "threw", thrown: { k: "error", error: { message: "boom" } } })
+        expect(runner.faults()).toHaveLength(1)
+        runner.close()
+      })
+      it("an async call is kept too (per-call)", async () => {
+        const runner = fresh("per-call")
+        const outs = await runner.run([asyncCall("exitAsync")])
+        expect(outs[0]).toMatchObject({ k: "returned", value: 7 })
+        expect(runner.faults()).toHaveLength(1)
+        runner.close()
+      })
+      it("a nested timer (20 ms then 20 ms) that exits is the same: returned, one fault", async () => {
+        const runner = fresh("per-call")
+        const outs = await runner.run([call("exitNested")])
+        expect(outs[0]).toMatchObject({ k: "returned", value: 7 })
+        expect(runner.faults()).toHaveLength(1)
+        runner.close()
+      })
+      it("a fault thrown by a timer after the return is still recorded and the outcome unchanged (both isolations), nested 30+30", async () => {
+        for (const isolation of ["per-call", "per-module"] as const) {
+          const runner = fresh(isolation, 100)
+          const outs = await runner.run([call("throwThenSpin")])
+          await runner.settle()
+          expect(outs[0], isolation).toMatchObject({ k: "returned", value: 9 })
+          expect(runner.faults().map((f) => f.message), isolation).toEqual(["nested 3x30"])
+          expect(runner.restarts).toBe(0)
+          runner.close()
+        }
+      })
+      it("an exit at the very end of nothing: a module that does not exit has no fault and restarts 0 (the hold changes nothing for a clean call)", async () => {
+        const runner = fresh("per-call")
+        const outs = await runner.run([call("countCall"), call("countCall")])
+        expect(values(outs)).toEqual([1, 1])
+        expect(runner.faults()).toEqual([])
+        expect(runner.restarts).toBe(0)
+        runner.close()
+      })
+    })
+
+    // T-RUN-03 review F7: the deadline runs from the start of the settle.
+    describe("F7: a chain of timers is cut where the settle bound falls", () => {
+      const chain = (isolation: "per-call" | "per-module", a: number, b: number, settleMs: number): Promise<string[]> => {
+        const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation, settleMs })
+        opened.push(runner)
+        return runner.run([call("chainOf", a, b)]).then(async () => {
+          await runner.settle()
+          const messages = runner.faults().map((f) => f.message)
+          runner.close()
+          return messages
+        })
+      }
+      for (const isolation of ["per-call", "per-module"] as const) {
+        it(`60 + 60 ms against a 100 ms bound is not observed; 30 + 30 is (${isolation})`, async () => {
+          expect(await chain(isolation, 60, 60, 100)).toEqual([])
+          expect(await chain(isolation, 30, 30, 100)).toEqual(["chain 30+30"])
+        })
+      }
+    })
+
+    // Gap A: what was still pending at the bound is reported.
+    describe("pendingAtBound: resources still held when the settle gave up", () => {
+      for (const isolation of ["per-call", "per-module"] as const) {
+        it(`an interval is counted, a clean module and an unref()ed interval are not (${isolation})`, async () => {
+          const held = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation, settleMs: 40 })
+          opened.push(held)
+          await held.run([call("leakyInterval")])
+          await held.settle()
+          expect(held.pendingAtBound()).toBe(1)
+          held.close()
+          const clean = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation, settleMs: 40 })
+          opened.push(clean)
+          await clean.run([call("countCall")])
+          await clean.settle()
+          expect(clean.pendingAtBound()).toBe(0)
+          clean.close()
+          const unref = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation, settleMs: 40 })
+          opened.push(unref)
+          await unref.run([call("leakyIntervalUnref")])
+          await unref.settle()
+          expect(unref.pendingAtBound(), "an unref()ed timer is not seen (documented)").toBe(0)
+          unref.close()
+        })
+      }
+      it("a timer that completes within the bound is not pending at it; one that outlasts it is", async () => {
+        const within = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation: "per-call", settleMs: 100 })
+        opened.push(within)
+        await within.run([call("leakyTimerIn", 20)])
+        expect(within.pendingAtBound()).toBe(0)
+        within.close()
+        const beyond = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation: "per-call", settleMs: 40 })
+        opened.push(beyond)
+        await beyond.run([call("leakyTimerIn", 400)])
+        expect(beyond.pendingAtBound()).toBe(1)
+        beyond.close()
+      })
+    })
+
     it("settle() after close, on a runner that never started, and in per-call isolation resolves at once", async () => {
       const unopened = open("per-module")
       await unopened.settle()

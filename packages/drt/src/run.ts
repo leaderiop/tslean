@@ -5,7 +5,7 @@ import { fromJson, toJson } from "@ts-lean/tsir"
 import type { TslValue, TsirModule, TsirType, ValueCodec } from "@ts-lean/tsir"
 import { argumentsArbitrary } from "./arbitrary.ts"
 import type { LeafPool, LiteralPools } from "./arbitrary.ts"
-import { openTsRunner } from "./tsrunner.ts"
+import { DEFAULT_SETTLE_MS, openTsRunner } from "./tsrunner.ts"
 import type { Erased, TsCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
 import { classify, parseLeanLine, undeclaredFields, verdictLabel } from "./compare.ts"
 import { openDifferentialProbe } from "./probe.ts"
@@ -734,6 +734,15 @@ export function describeFault(message: string, afterCall: number): string {
 /** The prefix of the warning a fault becomes when `FAULT_SEVERITY` is `warning` (`mergeReports` keeps them). */
 const FAULT_WARNING = "runner fault: "
 
+/** The warning for a module that still held timers or requests when the runner's settle gave up (T-RUN-03 gap A): a fault
+ * they raise later is not observable, so the run says so, deterministically, once per module. */
+export function pendingWarning(module: string, pending: number): string {
+  return `${module}: still holds ${pending} pending timer(s)/request(s) after the ${DEFAULT_SETTLE_MS} ms settle bound; a fault they raise later is not observable`
+}
+
+/** Whether a warning is one of the two observability warnings (a runner fault under FAULT_SEVERITY `warning`, a pending module): `mergeReports` keeps them. */
+export const isObservabilityWarning = (w: string): boolean => w.startsWith(FAULT_WARNING) || / pending timer\(s\)\/request\(s\) after the \d+ ms settle bound;/.test(w)
+
 /** The number of cases a function gets (one for a nullary function or a
  * constant: it has exactly one input). */
 export const casesFor = (fn: DrtFunction, perFunction: number): number => (fn.kind === "constant" || fn.params.length === 0 ? 1 : perFunction)
@@ -1010,6 +1019,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   const laneOf = new Map<string, number>()
   for (const [lane, ms] of partitionModules(runnable, jobs)) for (const m of ms) laneOf.set(m, lane)
   const runs = new Map<string, FunctionRun>()
+  const pendingWarnings: string[] = []
   const lanes: Lane[] = Array.from({ length: jobs }, () => ({ oracle: new OracleProcess(opts.oracle, opts.timeoutMs), workers: new Map(), ledgers: new Map() }))
   try {
     await Promise.all(lanes.map(async (lane, li) => {
@@ -1034,6 +1044,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
             // `TsRunner.faults` states the limit); a per-call runner settled before every reply.
             if (runner !== undefined) await runner.settle()
             if (runner !== undefined) {
+              if (runner.pendingAtBound() > 0) pendingWarnings.push(pendingWarning(fn.module, runner.pendingAtBound()))
               for (const placed of placeFaults(lane.ledgers.get(fn.module), runner.faults())) runs.get(placed.fn.key)?.faults.push(placed)
             }
             runner?.close()
@@ -1052,7 +1063,7 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   const functions = runnable.map((f) => runs.get(f.key)!.report)
   const unsolicited = lanes.reduce((n, lane) => n + lane.oracle.unsolicited, 0)
   const divergenceRecords: DivergenceRecord[] = []
-  const faultWarnings: string[] = []
+  const faultWarnings: string[] = [...pendingWarnings]
   for (const fn of runnable) {
     const run = runs.get(fn.key)!
     // A runner fault is an observation beside the case verdicts, which it never changes (A1 invariant):
@@ -1146,7 +1157,7 @@ export function mergeReports(parts: readonly DrtReport[]): DrtReport {
   const order = new Map(functions.map((f, i) => [f.key, i] as const))
   const harness = parts.flatMap((p) => p.harness).map((h, i) => [h, i] as const)
     .sort(([a, i], [b, j]) => (order.get(a.key) ?? Infinity) - (order.get(b.key) ?? Infinity) || i - j).map(([h]) => h)
-  return finalizeReport(first, functions, notRun, divergences, harness, parts.flatMap((p) => p.warnings.filter((w) => w.startsWith(FAULT_WARNING))))
+  return finalizeReport(first, functions, notRun, divergences, harness, parts.flatMap((p) => p.warnings.filter(isObservabilityWarning)))
 }
 
 /** The one-line label of a verdict (re-exported for the CLI table). */

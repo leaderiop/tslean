@@ -89,16 +89,25 @@ export interface TsRunner {
   readonly restarts: number
   /** Faults that belong to no call, in arrival order (bounded: the first 1000). A call's outcome never depends on them.
    *
-   * What is observable (the settle, T-RUN-03 review F1). A fault is observed when it is raised before its call's reply,
-   * or by a timer, immediate or I/O request that the module still held when the call returned and that completes within
-   * `settleMs` of that moment (a chain of them counts as one wait). A `per-call` worker settles before every reply; a
-   * `per-module` worker settles when `settle()` is called, once, after the last call, and a fault raised after a call
-   * replied and before the next one is placed after the first. NOT observable: a timer or request that completes later than
-   * `settleMs`, an `unref()`ed timer (the event loop does not hold it), and anything raised after `settle()`/`close()`. */
+   * What is observable (the settle, T-RUN-03 review F1, F6, F7). A fault is observed when it is raised before its call's
+   * reply, or by a timer, immediate or I/O request that the module still held when the call returned and that completes
+   * within `settleMs` of that moment: the deadline runs from the START of the settle, so a chain of timers whose total
+   * exceeds `settleMs` is cut where the bound falls. A `per-call` worker settles after posting its reply; a `per-module`
+   * worker settles when `settle()` is called, once, after the last call, and a fault raised after a call replied and
+   * before the next one is placed after the first. NOT observable: a timer or request that completes later than
+   * `settleMs`, an `unref()`ed timer (the event loop does not hold it), and anything raised after `settle()`/`close()`.
+   *
+   * A call's outcome NEVER depends on its settle (F6): the worker posts the finished reply first and the runner holds it
+   * until the settle ends. If the module's own timer exits the worker or blocks it during the settle, the call still
+   * resolves to the held outcome (what it returned or threw) and the death or block is a fault here, placed after the
+   * previous call like every fault raised while this call's worker settles. */
   faults(): readonly TsFault[]
   /** Resolves when the module holds no pending timer or request, or `settleMs` after it was called: the faults it raised
    * by then are in `faults()`. A no-op for `per-call` (every call settled before its reply) and after `close`. Never rejects. */
   settle(): Promise<void>
+  /** The largest number of timers or requests the module still held when a settle reached its bound (0: every settle ended
+   * because nothing was pending; an `unref()`ed timer is not counted). Those are the resources whose later fault is NOT observable. */
+  pendingAtBound(): number
   /** Pending calls resolve to `runner: died`; a `run` after `close` does the same without starting a worker. */
   close(): void
 }
@@ -106,6 +115,9 @@ export interface TsRunner {
 export const DEFAULT_LOAD_TIMEOUT_MS = 60000
 /** The default settle bound (ms). A timer armed with a delay below it is observed; one above it is not (see `TsRunner.faults`). */
 export const DEFAULT_SETTLE_MS = 100
+/** Wall-clock slack (ms) on top of the settle bound before the runner stops waiting for a worker that is blocked
+ * (a spinning timer): the call's outcome is delivered, the worker is replaced and the block is a fault. */
+export const SETTLE_SLACK_MS = 1000
 const MAX_FAULT_LOG = 1000
 
 /** The worker: imports the module once, then runs calls in arrival order. It
@@ -188,8 +200,9 @@ async function settle(ms) {
   for (;;) {
     ensureHandlers() // user timers may remove them (process.removeAllListeners) while the worker settles
     await new NativePromise((resolve) => defer(resolve))
-    if (pending() === 0) return
-    if (clock() >= deadline) return
+    const held = pending()
+    if (held === 0) return 0
+    if (clock() >= deadline) return held
     await new NativePromise((resolve) => pause(resolve, 1))
   }
 }
@@ -234,15 +247,28 @@ async function drain() {
     }
     // One macrotask before the reply: a rejection raised by this call's synchronous or microtask part is reported (as a fault) before its reply, so the position of the fault among the replies does not depend on thread scheduling.
     // A per-call worker ends with its reply, so it settles first (workerData.settleMs); a per-module worker settles on request, once, after its last call (a \`settle\` call).
-    if (call.kind === "settle") await settle(call.settleMs)
-    else if (workerData.settleMs > 0) await settle(workerData.settleMs)
-    ensureHandlers() // the module's own timers may have removed them again while it settled
+    // The outcome of a call never depends on its own settle (T-RUN-03 review F6): a per-call worker posts the finished reply FIRST, marked \`held\`, then settles, then posts \`settled\`; whatever the module's timers do while it settles (exit, spin, throw) cannot destroy the reply, which the runner already holds.
+    const holds = call.kind !== "settle" && workerData.settleMs > 0
+    ensureHandlers()
     await new NativePromise((resolve) => defer(resolve))
-    try {
-      post(reply)
-    } catch (failure) {
-      post({ id: call.id, runner: "uncloneable", message: describe(failure) })
+    const send = (message) => {
+      try {
+        post(message)
+      } catch (failure) {
+        post({ id: call.id, runner: "uncloneable", message: describe(failure), held: message.held })
+      }
     }
+    if (holds) {
+      send({ ...reply, held: true })
+      const left = await settle(workerData.settleMs)
+      ensureHandlers()
+      post({ id: call.id, settled: true, pending: left })
+    } else if (call.kind === "settle") {
+      const left = await settle(call.settleMs)
+      ensureHandlers() // the module's own timers may have removed them again while it settled
+      await new NativePromise((resolve) => defer(resolve))
+      send({ ...reply, pending: left })
+    } else send(reply)
   }
   busy = false
 }
@@ -265,6 +291,11 @@ interface WorkerReply {
   readonly value?: unknown
   readonly args?: readonly unknown[]
   readonly erased?: readonly Erased[]
+  /** A per-call worker's finished reply, posted before its settle: the runner holds it until \`settled\`. */
+  readonly held?: boolean
+  readonly settled?: boolean
+  /** Resources (timers, requests) the module still held at the settle bound. */
+  readonly pending?: number
 }
 
 /** The runner's own request to a per-module worker: settle, then reply (it consumes no call id and settles no call). */
@@ -312,6 +343,9 @@ class Runner implements TsRunner {
   private readonly perCall: boolean
   private readonly settleMs: number
   private nextSettleId = -1
+  /** The finished outcome of the head call of a per-call worker, waiting for the end of its settle (F6). */
+  private held: TsOutcome | null = null
+  private maxPending = 0
 
   constructor(modulePath: string, options: TsRunnerOptions) {
     this.moduleUrl = pathToFileURL(isAbsolute(modulePath) ? modulePath : resolve(modulePath)).href
@@ -377,9 +411,19 @@ class Runner implements TsRunner {
         }
         const head = this.queue[0]
         if (head === undefined || head.id !== reply.id) return
+        if (typeof reply.pending === "number") this.maxPending = Math.max(this.maxPending, reply.pending)
+        if (reply.held === true) {
+          // The call is over; its worker now settles. The outcome is kept, and only the settle is timed.
+          this.held = outcomeOf(reply)
+          this.armTimer()
+          return
+        }
+        const outcome = reply.settled === true ? this.held : outcomeOf(reply)
+        this.held = null
+        if (outcome === null) return
         if (head.id >= 0) this.lastReplied = head.id
         this.queue.shift()
-        head.done(outcomeOf(reply))
+        head.done(outcome)
         if (this.perCall) this.recycle()
         else this.armTimer()
       })
@@ -431,12 +475,13 @@ class Runner implements TsRunner {
     if (this.queue.length === 0) return
     const gen = this.generation
     const budget = this.queue[0]!.call.timeoutMs ?? this.timeoutMs
-    // A per-call worker settles before its reply: the settle is not the call's time.
+    // Once the call's reply is held, only the settle is running: its deadline is the settle bound plus slack, not the call budget.
+    const ms = this.held === null ? budget : this.settleMs + SETTLE_SLACK_MS
     this.timer = setTimeout(() => {
       this.guarded(gen, () => {
-        if (gen === this.generation) this.fault({ k: "timeout", ms: budget })
+        if (gen === this.generation) this.fault({ k: "timeout", ms: this.held === null ? budget : ms })
       })
-    }, budget + (this.perCall ? this.settleMs : 0))
+    }, ms)
   }
 
   private stop(): void {
@@ -445,6 +490,7 @@ class Runner implements TsRunner {
     const w = this.worker
     this.worker = null
     this.ready = false
+    this.held = null
     if (w !== null) {
       try {
         w.terminate().catch(() => {})
@@ -466,10 +512,16 @@ class Runner implements TsRunner {
       return
     }
     const head = this.queue.shift()
+    // A death or a timeout while the head call's worker settles (its reply is held): the call keeps its outcome, the fault is recorded.
+    const kept = this.held
+    if (kept !== null && this.faultLog.length < MAX_FAULT_LOG) {
+      const what = outcome.k === "timeout" ? `blocked the worker for more than ${outcome.ms} ms` : outcome.k === "runner" ? `killed the worker (${outcome.message})` : "stopped the worker"
+      this.faultLog.push({ message: `the module's own pending timer or request ${what} while the runner waited for it after a call returned`, afterCall: this.lastReplied })
+    }
     if (head !== undefined && head.id >= 0) this.lastReplied = head.id
     this.restarts += 1
     this.stop()
-    head?.done(outcome)
+    head?.done(kept ?? outcome)
     if (this.queue.length > 0) this.start()
   }
 
@@ -496,6 +548,10 @@ class Runner implements TsRunner {
     } catch (failure) {
       return Promise.resolve(calls.map((): TsOutcome => ({ k: "runner", cause: "died", message: `runner failure: ${messageOf(failure)}` })))
     }
+  }
+
+  pendingAtBound(): number {
+    return this.maxPending
   }
 
   settle(): Promise<void> {

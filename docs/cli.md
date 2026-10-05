@@ -83,14 +83,18 @@ The report is `smt-analyze/3` (no timestamps; byte-identical across runs):
     code, and a fault the runner observes is printed with its replay. The
     runner observes a fault raised before the call's reply, or by a timer or
     I/O request the module still holds when the call returns and that
-    completes within 100 ms (a settle bound). A later timer, an `unref()`ed
+    completes within 100 ms of the start of the settle (a settle bound; a
+    chain of timers whose total exceeds it is cut). The settle never changes
+    the call's outcome: a timer that exits or blocks the worker leaves the TS
+    side `returned` and is a fault. A later timer, an `unref()`ed
     timer, and anything raised after the replay ends are NOT observable: a
     module that leaves only such a fault carries none.
 - `summary` gains `translationDivergences`, `leanSkipped` (rows per skip
   class), `leanOutcomes` (rows per Lean side, every key present) and
   `leanOutside` (`outside` rows per reason, so an oracle that crashes on every
   attempt shows), `replayOutside`, `replayFailed`, `replayTimeout` and
-  `replayFaults`.
+  `replayFaults`. They count the function rows only: the `--bench` entries'
+  Lean skips are not in `leanSkipped`.
 
 stdout prints one line per finding under its row: `  translation
 divergence [kind]: TS ..., Lean ...  input {...}  request ...  replay: ...`,
@@ -99,7 +103,11 @@ divergence [kind]: TS ..., Lean ...  input {...}  request ...  replay: ...`,
 `ts-lean drt` fails the gate for a module that leaves a runner fault: a
 divergence of kind `fault` whose reason names the message (EL-COMP-009 §8.3),
 under the same observability limit (a fault raised before a reply or within the
-100 ms settle bound; a later timer is not observed). `totals.divergences`
+100 ms settle bound; a later timer is not observed). A module that still
+holds a pending timer or request at the bound gets a `drt: warning:` line
+(`<module>: still holds N pending timer(s)/request(s) after the 100 ms settle
+bound; a fault they raise later is not observable`) and the `drt:` summary line
+counts such modules; it changes no verdict. `totals.divergences`
 counts cases, so the `drt:` summary line adds `(+ N runner fault(s) ...)` when
 the gate failed through fault records.
 

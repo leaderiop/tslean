@@ -757,6 +757,10 @@ describe("the report parses as T-CLAIM-01's AnalyzeReportView (T-RUN-03)", () =>
       expect(entry["replayStatus"]).toBe("ok")
       expect(entry["findings"]).toEqual([])
     }
+    // Gap B (T-RUN-03 review): the summary counts function rows only. The four bench entries' Lean skips are NOT in `leanSkipped` (stated in EL-COMP-010 section 7); the project's own rows were not skipped, so it is empty.
+    const summary = (report as unknown as { summary: { leanSkipped: Record<string, number>; leanOutcomes: { skipped: number } } }).summary
+    expect(summary.leanSkipped).toEqual({})
+    expect(summary.leanOutcomes.skipped).toBe(0)
   })
 
   it("the corpus report (analyze with no flags) parses too", { timeout: 120000 }, () => {

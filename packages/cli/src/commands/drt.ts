@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import type { TsirModule } from "@ts-lean/tsir"
-import { mergeReports, runDrt } from "@ts-lean/drt"
+import { isObservabilityWarning, mergeReports, runDrt } from "@ts-lean/drt"
 import type { DrtReport } from "@ts-lean/drt"
 import { readTsirGoldens } from "../corpus.ts"
 import { NIGHTLY_MIN_TOTAL, PR_CASES, buildOracle, corpusFunctions, isOracleCommand, profileCases, toolchainProblem } from "../pipeline/drt-corpus.ts"
@@ -290,7 +290,8 @@ async function runShards(args: DrtArgs, argv: readonly string[], root: string, o
 export function summaryLine(report: DrtReport): string {
   const t = report.totals
   const runnerFaults = report.divergences.filter((d) => d.kind === "fault").length
-  return `drt: ${t.functions} functions, ${t.cases} cases: agree ${t.agree} (ok ${t.ok}, throw ${t.throw}), outside the model ${t.outOfModel} ${JSON.stringify(t.outside)}, divergences ${t.divergences}${runnerFaults === 0 ? "" : ` (+ ${runnerFaults} runner fault(s): module behaviour that belongs to no case, a record beside the counts)`}, flaky ${t.flaky}, harness ${t.harness}`
+  const pendingModules = report.warnings.filter(isObservabilityWarning).filter((w) => !w.startsWith("runner fault: ")).length
+  return `drt: ${t.functions} functions, ${t.cases} cases: agree ${t.agree} (ok ${t.ok}, throw ${t.throw}), outside the model ${t.outOfModel} ${JSON.stringify(t.outside)}, divergences ${t.divergences}${runnerFaults === 0 ? "" : ` (+ ${runnerFaults} runner fault(s): module behaviour that belongs to no case, a record beside the counts)`}, flaky ${t.flaky}, harness ${t.harness}${pendingModules === 0 ? "" : ` (${pendingModules} module(s) still hold pending timers past the settle bound: later faults are not observable)`}`
 }
 
 function printSummary(report: DrtReport, floorMet: boolean): void {

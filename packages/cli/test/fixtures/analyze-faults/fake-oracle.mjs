@@ -13,6 +13,10 @@ const models = {
   leakyRejectLate30: () => 9n,
   leakyLate15: () => 9n,
   leakyLate600: () => 9n,
+  leakyExit: () => 9n,
+  leakySpin: () => 9n,
+  leakyInterval: () => 9n,
+  leakyUnrefInterval: () => 9n,
 }
 const SAFE = BigInt(Number.MAX_SAFE_INTEGER)
 const answerOf = (fn, arg) => {

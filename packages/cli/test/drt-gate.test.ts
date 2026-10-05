@@ -304,6 +304,8 @@ describe("a runner fault fails the gate as a `fault` divergence (D-06 A1)", () =
     key: `v:src/${file}#${name}`, module: `src/${file}`, name, kind: "function", exported: true, params: [NUM], result: NUM, throws: null, refused: null,
     modulePath: join(FIX, "src", file), mutatesParams: [], mutatesCaptures: false, async: false, ...extra,
   })
+  /** A function of the DRT-only module `drt/settle.ts` (outside the analyzer's tsconfig). */
+  const settleFn = (name: string, extra: Partial<DrtFunction> = {}): DrtFunction => ({ ...fnOf("m.ts", name, extra), key: `v:drt/settle.ts#${name}`, module: "drt/settle.ts", modulePath: join(FIX, "drt", "settle.ts"), ...extra })
   const run = (functions: DrtFunction[], cases = 20, over: Partial<DrtOptions> = {}): Promise<DrtReport> =>
     runDrt({ functions, codec: faultCodec, oracle: fake, seed: SEED, casesPerFunction: cases, timeoutMs: 5000, profile: "test", maxShrinks: 20, ...over })
   const faults = (r: DrtReport) => r.divergences.filter((d) => d.kind === "fault")
@@ -363,6 +365,47 @@ describe("a runner fault fails the gate as a `fault` divergence (D-06 A1)", () =
     const report = await run([fnOf("m.ts", "leakyLate600")], 3)
     expect(faults(report)).toEqual([])
     expect(report.verdict).toBe("pass")
+  }, 120000)
+
+  // T-RUN-03 review F6: the call's outcome survives its own settle. A timer the module armed exits or blocks the worker after the call returned: the case still agrees (`returned 9`, the oracle's 9), the death is the fault.
+  for (const [name, cases] of [["leakyExit", 3], ["leakySpin", 2]] as const) {
+    it(`${name} (per-call isolation, ${cases} cases): every case agrees with the oracle, the death of the worker is a \`fault\` divergence, no case turns into a crash, timeout or time-sensitive divergence`, async () => {
+      const report = await run([settleFn(name, { mutatesCaptures: true })], cases)
+      const fn = report.functions[0]!
+      expect(fn.ok + fn.outOfModel, "cases").toBe(cases) // a few generated inputs are outside the fake oracle's model
+      expect(fn.ok).toBeGreaterThan(0)
+      expect(fn.divergences).toBe(0)
+      expect(fn.harness).toBe(0)
+      expect(report.totals).toMatchObject({ divergences: 0, harness: 0 })
+      expect(faults(report)).toHaveLength(1)
+      expect(faults(report)[0]!.detail).toMatch(/killed the worker|blocked the worker/)
+      expect(report.divergences.filter((d) => d.kind !== "fault")).toEqual([])
+      expect(report.verdict).toBe("fail") // by the fault record alone
+    }, 120000)
+  }
+
+  // Gap A: a module that still holds a timer or request at the settle bound gets one deterministic warning; the verdict does not move.
+  it("a module that holds an interval gets a `pending` warning (once per module, whatever its isolation); an unref()ed interval is not seen; the verdict and counts are those of a clean run", async () => {
+    for (const mutatesCaptures of [false, true]) {
+      const report = await run([settleFn("leakyInterval", { mutatesCaptures }), settleFn("leakyUnrefInterval", { mutatesCaptures })], 3)
+      // A shared worker holds the interval of every case (3); a per-call worker is recycled after each case and holds one.
+      const held = mutatesCaptures ? 1 : 3
+      expect(report.warnings.filter((w) => w.includes("pending timer(s)")), String(mutatesCaptures)).toEqual([`drt/settle.ts: still holds ${held} pending timer(s)/request(s) after the 100 ms settle bound; a fault they raise later is not observable`])
+      expect(report.verdict).toBe("pass")
+      expect(report.divergences).toEqual([])
+      expect(summaryLine(report)).toContain("(1 module(s) still hold pending timers past the settle bound")
+    }
+    const unrefOnly = await run([settleFn("leakyUnrefInterval"), fnOf("m.ts", "clean")], 3)
+    expect(unrefOnly.warnings.filter((w) => w.includes("pending timer(s)"))).toEqual([])
+    expect(summaryLine(unrefOnly)).not.toContain("pending")
+  }, 120000)
+
+  it("process shards keep the pending warning when merged", async () => {
+    const fns = [settleFn("leakyInterval"), fnOf("leaky.ts", "badLeaky")]
+    const single = await run(fns, 3)
+    const parts = await Promise.all([0, 1].map((index) => run(fns, 3, { shard: { index, count: 2 } })))
+    expect(single.warnings.filter((w) => w.includes("pending timer(s)/request(s)"))).toHaveLength(1)
+    expect(JSON.stringify(mergeReports(parts))).toBe(JSON.stringify(single))
   }, 120000)
 
   it("the summary line counts runner faults beside the case divergences (totals.divergences counts cases and stays 0)", async () => {
