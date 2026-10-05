@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-BLT-09, T-TRK-11]
+depends_on: [T-TRK-17, T-BLT-09, T-TRK-11]
 human_gate: null
 touches:
   - ".plan/PROTOCOL.md"

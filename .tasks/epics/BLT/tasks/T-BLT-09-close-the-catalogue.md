@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-BLT-08, T-TRK-01]
+depends_on: [T-TRK-17, T-BLT-08, T-TRK-01]
 human_gate: null
 touches:
   - "packages/front/test/builtins-parity.test.ts"
