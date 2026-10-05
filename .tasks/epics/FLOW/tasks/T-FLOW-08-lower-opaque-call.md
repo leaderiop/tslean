@@ -3,7 +3,7 @@ id: T-FLOW-08
 title: "lowerOpaqueCall: the one constructor of opaque call nodes always runs the resolved-signature relation"
 phase: FLOW
 lane: front
-status: in-progress
+status: review
 owner: claude-impl-FLOW08
 claimed_at: 2026-10-05T04:13:27Z
 size: S
