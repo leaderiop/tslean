@@ -3,9 +3,9 @@ id: T-CHK-19
 title: "Record external rest parameters exactly or refuse by kind: tuple-intersection, readonly and branded rests; a discriminating union-of-tuples case; one answer for an id listed with different params"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-CHK-19
+claimed_at: 2026-10-05T12:17Z
 size: M
 priority: critical-path
 depends_on: [T-CHK-18, T-P0-67, T-CHK-06]
