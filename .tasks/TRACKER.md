@@ -6,11 +6,11 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 19 | 56 % |
+| [TRK](epics/TRK/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 21 | 53 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 12 | 0 | 20 | 65 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 18 | 67 % |
+| [BLT](epics/BLT/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 20 | 64 % |
 | [VAL](epics/VAL/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 56 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 19 | 49 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 59 | 1 | 0 | 0 | 0 | 0 | 74 | 0 | 134 | 58 % |
+| **all** | 63 | 1 | 0 | 0 | 0 | 0 | 74 | 0 | 138 | 57 % |
 
-Sizes: S = 64, M = 49, L = 21 · remaining effort ≈ 79.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 68, M = 49, L = 21 · remaining effort ≈ 81.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -83,6 +83,8 @@ Sizes: S = 64, M = 49, L = 21 · remaining effort ≈ 79.5 agent-days (S = ½, M
 | T16 | The accepted exception of T-TRK-08 (`.ts-lean-specs-*` created in the project ROOT by `pa… | T-TRK-15 (`todo`) | open |
 | T17 | `scripts/tsl-census.mjs` writes `../qadi/node_modules/.cache/tsl-census` (the per-file ts… | T-TRK-16 (`todo`) | open |
 | T18 | check-plan rejects a CCR reservation at or below the register high-water mark (`CCR-EL-19… | T-TRK-17 (`done`), T-TRK-18 (`todo`) | open |
+| T19 | The corpus report cites the `fixtures/README.md` fixture-deviation row by line number (`s… | T-TRK-19 (`todo`) | open |
+| T20 | PROTOCOL §7 says the cheap gate runs "the `--check` form of every generator whose output … | T-TRK-20 (`todo`) | open |
 | B1 | `ts-lean analyze` crashes (exit 1, no report) on `f(x: number, u: bigint)` with an `ensur… | T-BUG-01 (`done`) | closed |
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
 | B3 | tsl-value/0 does not round-trip strings spelled `"NaN"`, `"+Inf"` or `"-Inf"`: `toJson` w… | T-BUG-03 (`done`) | closed |
@@ -111,7 +113,7 @@ Sizes: S = 64, M = 49, L = 21 · remaining effort ≈ 79.5 agent-days (S = ½, M
 | C03.3 | Owner aliases (Array/ReadonlyArray, Set/ReadonlySet, Map/ReadonlyMap, Object/ObjectConstr… | T-BLT-01 (`done`) | closed |
 | C03.4 | `ELEMENT_CALLBACKS` and `FOLD_CALLBACKS` match on the member name only and ignore the own… | T-BLT-02 (`done`) | closed |
 | C03.5 | Constructors sit outside the registry. `lib:es/Map#constructor` is created in `lower/expr… | T-BLT-08 (`todo`) | open |
-| C03.6 | The front end's shape checks (`unmodelledCallShape`, `typedShapeRejection`) and the trans… | T-BLT-03 (`done`), T-BLT-06 (`done`), T-BLT-07 (`todo`), T-RUN-05 (`todo`) | open |
+| C03.6 | The front end's shape checks (`unmodelledCallShape`, `typedShapeRejection`) and the trans… | T-BLT-03 (`done`), T-BLT-06 (`done`), T-BLT-07 (`todo`), T-BLT-18 (`todo`), T-BLT-19 (`todo`), T-RUN-05 (`todo`) | open |
 | C03.7 | Adding one built-in touches two packages, the Lean library and the grids, across several … | T-BLT-09 (`todo`) | open |
 | C03.8 | Dead registry data: `LibraryModelEntry.arity` is never read, and six rows (`lib:es/Number… | T-BLT-03 (`done`) | closed |
 | C03.9 | **Soundness (R-Exact, ADR-EL-012).** `Object.hasOwn(p, "x")` and `Reflect.has(p, "x")` on… | T-BUG-05 (`done`), T-BLT-05 (`done`) | closed |
@@ -212,7 +214,7 @@ Sizes: S = 64, M = 49, L = 21 · remaining effort ≈ 79.5 agent-days (S = ½, M
 - **W13** — T-RUN-04, T-CLAIM-04, T-CHK-06
 - **W14** — T-FLOW-06, T-FLOW-11, T-VAL-06, T-CLAIM-03, T-CHK-11
 - **W15** — T-FLOW-13, T-BLT-07, T-VAL-EXIT, T-CLAIM-05, T-OUT-05
-- **W16** — T-BLT-08, T-CLAIM-EXIT, T-OUT-06
+- **W16** — T-BLT-08, T-BLT-18, T-BLT-19, T-CLAIM-EXIT, T-OUT-06
 - **W17** — T-BLT-09, T-RUN-05, T-OUT-03, T-SRC-04
 - **W18** — T-TRK-12, T-BLT-11, T-BLT-12, T-RUN-06, T-CHK-12, T-SRC-EXIT
 - **W19** — T-BLT-14, T-OUT-07
@@ -223,17 +225,18 @@ Sizes: S = 64, M = 49, L = 21 · remaining effort ≈ 79.5 agent-days (S = ½, M
 - **W24** — T-CHK-13
 - **W25** — T-FLOW-18, T-PIPE-06, T-CHK-14
 - **W26** — T-TRK-03, T-FLOW-EXIT, T-CHK-15, T-CHK-16
-- **W27** — T-PIPE-07, T-CHK-EXIT
+- **W27** — T-TRK-19, T-PIPE-07, T-CHK-EXIT
 - **W28** — T-TRK-14, T-RUN-07, T-PIPE-EXIT
 - **W29** — T-TRK-09, T-TRK-16, T-RUN-EXIT
 - **W30** — T-TRK-10, T-TRK-15
-- **W31** — T-TRK-EXIT
+- **W31** — T-TRK-20
+- **W32** — T-TRK-EXIT
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **36.5 agent-days** (★ in the tables).
+> Longest open chain by size weight: **37 agent-days** (★ in the tables).
 
-T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-PIPE-06 → T-TRK-03 → T-PIPE-07 → T-PIPE-EXIT → T-TRK-10 → T-TRK-EXIT
+T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-PIPE-06 → T-TRK-03 → T-PIPE-07 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -259,7 +262,9 @@ T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T
 | [T-TRK-16](epics/TRK/tasks/T-TRK-16-census-read-only-qadi.md) | The qadi census builds its Lean cache outside ../qadi, so ../qadi is read-only for every census run | `todo` | — | S |  | W29 | T-PIPE-07, T-P0-64, T-P6-02, T-TRK-14, T-FLOW-19 | D-01 | T17 | — |
 | [T-TRK-17](epics/TRK/tasks/T-TRK-17-ccr-reservation-order-free.md) | CCR reservations are unique but order-free: check-plan no longer forces independent tasks to merge in CCR order | `done` | impl-T-TRK-17 | S | soundness | W0 | — | D-01 | T18 | — |
 | [T-TRK-18](epics/TRK/tasks/T-TRK-18-ccr-check-survivor-tests.md) | Pin checkCcr: a 4-digit CCR is rejected and a duplicate register row is rejected | `todo` | — | S |  | W1 | T-TRK-17 | D-01 | T18 | — |
-| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W31 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18 | D-01, D-10, D-11, D-12 | — | — |
+| [T-TRK-19](epics/TRK/tasks/T-TRK-19-report-cites-deviation-row-by-id.md) | The corpus report cites a fixture-deviation row by its module id, not by its line in fixtures/README.md | `todo` | — | S |  | W27 | T-BLT-19, T-TRK-03, T-CLAIM-02, T-CLAIM-05 | D-01, D-11 | T19 | — |
+| [T-TRK-20](epics/TRK/tasks/T-TRK-20-protocol-cheap-gate-lists-all-generators.md) ★ | PROTOCOL §7 cheap gate names every generator --check a translator or tsir change can move | `todo` | — | S |  | W31 | T-TRK-10, T-TRK-12, T-BLT-09 | D-01 | T20 | — |
+| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W32 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20 | D-01, D-10, D-11, D-12 | — | — |
 
 ### [BUG — Confirmed bugs](epics/BUG/README.md)
 
@@ -326,7 +331,9 @@ T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T
 | [T-BLT-15](epics/BLT/tasks/T-BLT-15-nested-option-never-reaches-lean.md) ★ | An `Option (Option T)` never reaches Lean: indexing an array of optionals and optional chains over it flatten (`undefined` is one value) or are refused | `todo` | — | M |  | W20 | T-BLT-13, T-BLT-14, T-BLT-12, T-FLOW-05 | D-03 | C03.16 | — |
 | [T-BLT-16](epics/BLT/tasks/T-BLT-16-index-evaluation-order-pin.md) | Pin left-to-right evaluation of the two operands of an index read: `f(a)[g(b)]` with two failing or side-effecting operands, Node vs Lean | `done` | impl-T-BLT-16 | S |  | W10 | T-BLT-13 | D-03 | C03.17 | — |
 | [T-BLT-17](epics/BLT/tasks/T-BLT-17-reflect-readers-comments-and-real-shape.md) | Fix the stale reflective-table comments in the catalogue and drive ownership-exact from the real extCall shape, deleting the arg0 receiver fallback | `todo` | — | S |  | W12 | T-BLT-05 | D-03 | C03.2 | — |
-| [T-BLT-EXIT](epics/BLT/tasks/T-BLT-EXIT-blt-exit.md) | Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W21 | T-BLT-01, T-BLT-02, T-BLT-03, T-BLT-04, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-BLT-09, T-BLT-10, T-BLT-11, T-BLT-12, T-BLT-13, T-BLT-14, T-BLT-15, T-BLT-16, T-BLT-17 | D-03, D-09, D-10 | — | — |
+| [T-BLT-18](epics/BLT/tasks/T-BLT-18-pkg-libcall-corpus-fixture.md) | A corpus module that builds a `pkg:` libCall expression, so `form: null` over `pkg:` is covered by a golden | `todo` | — | S |  | W16 | T-BLT-06, T-BLT-07 | D-03 | C03.6 | — |
+| [T-BLT-19](epics/BLT/tasks/T-BLT-19-tsir-0-3-doc-fixes.md) | Fix the stale tsir/0.3 text: spec 005 §8.2 last sentence, the spec 013 report example, and state what a migrated document's contentHash means | `todo` | — | S |  | W16 | T-BLT-06, T-CLAIM-02, T-CLAIM-05, T-CHK-06 | D-03 | C03.6 | — |
+| [T-BLT-EXIT](epics/BLT/tasks/T-BLT-EXIT-blt-exit.md) | Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W21 | T-BLT-01, T-BLT-02, T-BLT-03, T-BLT-04, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-BLT-09, T-BLT-10, T-BLT-11, T-BLT-12, T-BLT-13, T-BLT-14, T-BLT-15, T-BLT-16, T-BLT-17, T-BLT-18, T-BLT-19 | D-03, D-09, D-10 | — | — |
 
 ### [VAL — Round-trip-safe tsl-value/0 codec](epics/VAL/README.md)
 
@@ -446,9 +453,9 @@ _None._
 
 | Artifact | Generator | Gate | Open tasks listing it |
 |---|---|---|---|
-| `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 | T-FLOW-11, T-CHK-06, T-CHK-14, T-SRC-04 |
-| `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-FLOW-06, T-BLT-08, T-VAL-05, T-CHK-06, T-CHK-14, T-SRC-04 |
-| `lean/TsLeanCorpus.lean` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-CHK-14 |
-| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-FLOW-06, T-FLOW-11, T-BLT-08, T-VAL-05, T-CLAIM-02, T-CHK-06, T-CHK-14, T-SRC-04 |
+| `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 | T-FLOW-11, T-BLT-18, T-CHK-06, T-CHK-14, T-SRC-04 |
+| `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-FLOW-06, T-BLT-08, T-BLT-18, T-VAL-05, T-CHK-06, T-CHK-14, T-SRC-04 |
+| `lean/TsLeanCorpus.lean` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-BLT-18, T-CHK-14 |
+| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-TRK-19, T-FLOW-06, T-FLOW-11, T-BLT-08, T-BLT-18, T-VAL-05, T-CLAIM-02, T-CHK-06, T-CHK-14, T-SRC-04 |
 | `.plan/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`) | — |
 | `.tasks/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`) | — |

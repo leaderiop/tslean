@@ -24,6 +24,7 @@ touches:
   - "packages/tsir/src/builtins/es/string.ts"
   - "packages/tsir/src/builtins/forms.ts"
   - "packages/tsir/test/builtins-forms.test.ts"
+  - "packages/tsir/test/form-migration.test.ts"
   - "packages/front/test/string-literal-receiver.test.ts"
 kpis: []
 adrs: [ADR-EL-004]
@@ -115,6 +116,11 @@ With `form` recorded in TSIR (T-BLT-06), the translator's only library knowledge
   - new: `packages/translate/test/facade.test.ts`;
   - deleted: `libcall-rows.test.ts`;
   - rewritten: `libconst-rows.test.ts` (iterates `builtinConstants()`) and `recursive.test.ts:228` ("every `libCall` of the corpus carries a form"; the `known` set is gone).
+  - **T-BLT-06 review survivors (filed 2026-10-05 under PROTOCOL §6.5, four mutations that survived tsir, translate, smt, drt and front tests).** Add the tests and record each mutation as killed:
+    - *Too few arguments.* An ES `libCall` with fewer arguments than its form's minimum is refused by `decodeTsirProgram` on a `tsir/0.3` document, and a `tsir/0.2` document whose call no form accepts fails naming the call (`form-migration.test.ts`); mutation: `< min - 1` for `< min`.
+    - *`decodeTsirModule` `{ types }` context.* A module whose types alias into ANOTHER module's declarations derives the same form as the program-level decode only when the third argument is passed; a case that needs it (it fails without, passes with); mutation: drop `...extraTypes`.
+    - *`declResolver` alias-following.* A `sort(cmp)` (or any form chosen by element type) whose receiver type is an alias that resolves to a declared record, in a probe plus, if one exists, a corpus call; mutation: `declResolver.resolve` stops following aliases must fail a test (it currently survives all five packages' suites). The probe lives in `builtins-forms.test.ts`/`form-migration.test.ts`; do not add a corpus module for it (that is T-BLT-18's pkg fixture only).
+    - *`libCallThrows` on a form-less ES call.* With the TS field optional until T-BLT-08, a hand-built ES `libCall` with no `form` whose derivation fails returns `"unknown"` (not `null`); mutation: return `null`. T-BLT-08 makes the field required and deletes the accessor's fallback, so it converts this case to the type-level guarantee (delete the test there and say so); the other three tests stay, because migration still needs `deriveLibCallForm` and `declResolver`.
 - **`spec/components/014-jsarray-semantics.md` §6.3 (CCR):** the first paragraph says the translator's facade table is keyed by the recorded form and complete by type. That replaces "a test checks the whole registry in both directions".
 
 ## Interface

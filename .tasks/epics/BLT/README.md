@@ -133,6 +133,7 @@ Grey nodes are other epics or `.plan` tasks. Edges into grey nodes show which la
 - **Translator column (D-10 §6).** … CHK-06 → **BLT-07** → FLOW-06 → **BLT-08** → OUT-03. BLT-07 and BLT-08 need T-P2-55 merged, and BLT-07 needs T-PS-17 (`smt/src/encode.ts`).
 - **Parity until the end.** T-BLT-01's parity test runs until each table's switch deletes its section; T-BLT-09 deletes the file. Every switch keeps the goldens and corpus byte-identical, and the listed deltas are sound corrections: the C03.4 callbacks, the constructors refused and then modelled, and the reflective additions.
 - **Early start.** T-BLT-01 can start as soon as T-SRC-01 lands (wave 1). It changes no consumer, so it runs in parallel with the FLOW, CHK and SRC front work.
+- **T-BLT-18, T-BLT-19** (filed 2026-10-05 under PROTOCOL §6.5 from the T-BLT-06 handoff and review). T-BLT-18 adds a corpus module with a `pkg:` libCall expression so `form: null` is covered by a golden; T-BLT-19 fixes the stale `tsir/0.3` text in specs 005 and 013 (CCR-EL-204) and decides, by documenting it, that a migrated 0.2 document keeps the producer's `contentHash` (no re-hash). The T-BLT-06 test survivors (too-few arguments, `{types}`, alias-following `declResolver`, form-less `libCallThrows`) are an amendment of T-BLT-07.
 
 ## Expected CCRs
 One CCR per spec-changing task, reserved at claim (PROTOCOL §8):
@@ -142,6 +143,7 @@ One CCR per spec-changing task, reserved at claim (PROTOCOL §8):
 | T-BLT-05 | `007-ownership-tier1.md` §4a, §6, §10 | The mutation, reflective and realm lists reference the catalogue |
 | T-BLT-06 | `005-tsir-v0.md` §6, §7, §8; `014-jsarray-semantics.md` §6.3; `015-jscollections-semantics.md` §2–§4 | `tsir/0.3`, `libCall.form`, forms named |
 | T-BLT-07 | `014-jsarray-semantics.md` §6.3 | The facade table is keyed by the recorded form |
+| T-BLT-19 | `005-tsir-v0.md` §1, §8.2; `013-tsl-report.md` example | CCR-EL-204: stale `tsir/0.3` text; migrated `contentHash` |
 | T-BLT-08 | `015-jscollections-semantics.md` §2/§3; `016-construct-coverage.md`; `008-tsl-diagnostics.md` (append-only) | Constructor forms; TSL-E205 details |
 
 T-BLT-09 edits only process documents (`.plan/PROTOCOL.md`, `.plan/CONVENTIONS.md`, a merge-gate row in `spec/process/definitions-of-done.md`). No ADR changes (D-03 "Spec and ADR impact").
