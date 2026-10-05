@@ -1406,7 +1406,34 @@ function collectExternals(ctx: LowerContext, node: Node, lowered: unknown): Tsir
  * trailing list). Hence `params.length` is the positional arity, not
  * `shape.parameters.length`. The receiver of a member call and a `this`
  * parameter are not parameters of the signature and are not listed here
- * (`extCall.receiver`); a destructured parameter is its one declared type. */
+ * (`extCall.receiver`); a destructured parameter is its one declared type.
+ *
+ * Rest shapes (T-CHK-18, C09.15), decided with evidence:
+ *  - EMPTY tuple rest (`...a: []`): arity 0, NO entry. `tupleElements` answers
+ *    `undefined` for the empty tuple (it has no element flags), so the tuple
+ *    fact with zero type arguments is the exact test; it is not the array
+ *    fallback.
+ *  - UNION of tuples rest (`...a: [number] | [string, boolean]`): the
+ *    positional arity is not one list (overload-like), so it is recorded as
+ *    ONE `array` of an `opaque` element, a DELIBERATE over-approximation (never
+ *    the first member's list, which would claim an arity the other members
+ *    deny).
+ *  - VARIADIC-GENERIC rest (`...a: [...T, string]`, `...a: T`): a call's
+ *    RESOLVED signature has `T` instantiated, so the rest type is an ordinary
+ *    tuple and is expanded exactly (`variadic<[number, number]>` records
+ *    `[num, num, str]`). A call that passes the type parameter through (a
+ *    spread or an uninstantiated `T`) is not lowered to an `extCall`, so it has
+ *    no external. Should a `variadic` tuple element survive in the checker's
+ *    answer anyway, it is recorded as a trailing list of `opaque` (its type is
+ *    the spread's own array type, not an element), the same explicit
+ *    over-approximation.
+ *  - A synthesized record, enum or union a parameter maps to (a destructured
+ *    parameter, an interface or alias declared in the package) gets the id
+ *    `t:<module>#<Name>` of the module the call LIVES in (the owner of the
+ *    declaration, by the id grammar: `idModule`/`idName` in `@ts-lean/tsir`),
+ *    named from its shape (`RecordAB`). It never embeds the path of the
+ *    callee's declaring file nor a directory outside the repository root, so
+ *    the same package declaration at any location records the same id. */
 function externalParameters(ctx: LowerContext, signature: SignatureRef, at: Node, origin: Origin): TsirType[] {
   const shape = ctx.adapter.signatureShape(signature)
   const parameters = certain(() => shape.parameters) ?? []
@@ -1425,13 +1452,33 @@ function externalParameters(ctx: LowerContext, signature: SignatureRef, at: Node
       const tuple = restType === undefined ? undefined : certain(() => ctx.adapter.tupleElements(restType))
       if (tuple !== undefined) {
         for (const element of tuple) {
-          const mapped = mapOf(element.type)
           // `TupleElementKind` is a tuple element role, not a syntax kind
-          const trailing = element.kind.startsWith("rest")
+          const role = element.kind
+          if (role === "variadic") {
+            // the element's type is the spread's own array type, not an element type
+            params.push({ k: "array", elem: opaque, readonly: false })
+            continue
+          }
+          const mapped = mapOf(element.type)
+          const trailing = role === "rest"
           // an optional element's checker type already carries `undefined`, so it maps to its `option`
           params.push(trailing ? { k: "array", elem: mapped, readonly: false } : mapped)
         }
         continue
+      }
+      if (restType !== undefined) {
+        // every read is made for any rest type (an array rest too), so each is reached and `certain`
+        const isTuple = certain(() => ctx.adapter.typeFacts(restType).has("tuple"))
+        const typeArguments = certain(() => ctx.adapter.typeArguments(restType))
+        const parts = certain(() => ctx.adapter.unionParts(restType)) ?? []
+        const tupleParts = parts.map((part) => certain(() => ctx.adapter.typeFacts(part).has("tuple")))
+        // the empty tuple: `tupleElements` has no flags to read, but it is a tuple of zero type arguments
+        if (isTuple && typeArguments !== undefined && typeArguments.length === 0) continue
+        // a union of tuples is not one positional list: one explicit over-approximation
+        if (parts.length > 1 && tupleParts.every((isTupleMember) => isTupleMember)) {
+          params.push({ k: "array", elem: opaque, readonly: false })
+          continue
+        }
       }
       // `getParameterType` at the rest position answers the ELEMENT type of an array rest.
       params.push({ k: "array", elem: mapOf(certain(() => ctx.adapter.parameterType(signature, index))), readonly: false })
