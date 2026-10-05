@@ -3,7 +3,7 @@ id: T-P2-59
 title: "`new Map(entries)` with an argument is extracted, and its row `TsLean.JsMap.empty` is applied to the argument: the emitted Lean does not elaborate"
 phase: P2
 lane: translate
-status: claimed
+status: review
 owner: impl-T-BLT-08
 claimed_at: 2026-10-05T21:37:46Z
 size: S
@@ -35,9 +35,9 @@ Either give the constructor an argument row (from a `Map`, and from an array of 
 
 ## Acceptance criteria
 
-- [ ] `new Map<string, Rule>(m)` is either translated to Lean that elaborates and agrees with Node on a few rows (duplicate keys included) or refused with a located code
-- [ ] a test that fails before the change
-- [ ] `pnpm check` exits 0
+- [x] `new Map<string, Rule>(m)` is either translated to Lean that elaborates and agrees with Node on a few rows (duplicate keys included) or refused with a located code
+- [x] a test that fails before the change
+- [x] `pnpm check` exits 0
 
 ## Handoff log
 
@@ -45,3 +45,6 @@ Either give the constructor an argument row (from a `Map`, and from an array of 
 
 ### 2026-09-30 · claude-reviewer2-p315 · created
 - Filed by the second T-P3-15 reviewer. Pre-existing on main; not introduced by T-P3-15.
+
+### 2026-10-06T01:10Z · impl-T-BLT-08 · claimed → review
+- Fulfilled by T-BLT-08 (see its handoff entry): `new Map<string, Rule>(m)` is translated (`Map.new:copy` -> `TsLean.JsMap.copy m`), elaborates and agrees with Node (duplicate keys included): `pnpm vitest run packages/translate/test/collection-constructors.test.ts` exit 0, 6 passed; red on the base (7 form cases and the probe case of the front test fail with TSL-E205); `pnpm check` exit 0 (3 known failures). Merge with T-BLT-08.
