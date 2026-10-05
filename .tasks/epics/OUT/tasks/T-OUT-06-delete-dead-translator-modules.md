@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-OUT-01, T-OUT-05]
+depends_on: [T-OUT-01, T-OUT-05, T-P2-57]
 human_gate: null
 touches:
   - "packages/translate/src/guard.ts"
