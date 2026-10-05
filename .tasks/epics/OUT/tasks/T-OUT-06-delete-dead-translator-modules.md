@@ -3,7 +3,7 @@ id: T-OUT-06
 title: "Decide and delete the translator code that has no production caller after OUT-01: guard.ts, the extern-template renderers (explicit decision), load.ts"
 phase: OUT
 lane: translate
-status: claimed
+status: in-progress
 owner: implementer-T-OUT-06
 claimed_at: 2026-10-05T21:28Z
 size: S
@@ -16,8 +16,10 @@ touches:
   - "packages/translate/src/externals.ts"
   - "packages/translate/test/guard.test.ts"
   - "packages/translate/test/load.test.ts"
-  - "packages/translate/test/externals-template.test.ts"
-  - "packages/translate/test/fixtures/externals-template/**"
+  - "scripts/check-regeneration.mjs"
+  - "scripts/check-steps/77-regeneration.mjs"
+  - "spec/README.md"
+  - "spec/process/definitions-of-done.md"
 kpis: []
 adrs: [ADR-EL-013]
 evidence: []

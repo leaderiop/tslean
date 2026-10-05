@@ -1,11 +1,10 @@
-// Regeneration guard (ADR-EL-013, T-P2-07): unit-level verification that
-// generated files carry a content-hash header and that hand edits are
-// detected while template refreshes leave user-owned files untouched.
-//
-// The corpus-level gate — regenerating the corpus Lean into a temp dir,
-// asserting byte equality with the committed generated files, and building
-// TsLeanProofs against the regenerated output — is wired by T-P2-13 once the
-// corpus TSIR exists (T-P2-09).
+// Regeneration guard (ADR-EL-013, T-P2-13, T-OUT-06): the committed corpus Lean
+// (`lean/TsLeanCorpus/**`, `lean/TsLeanCorpus.lean`) equals a fresh translation of
+// the committed TSIR goldens, byte for byte, so a hand edit of a generated file
+// (or a stale file after a translator change) fails. Until T-OUT-06 this script
+// also ran the unit test of the content-hash header of the deleted
+// `FunsExternal_Template.lean`; with the three-file layout gone (T-OUT-01) the
+// byte-compare is the whole guard.
 //
 // Usage: node scripts/check-regeneration.mjs
 
@@ -15,10 +14,10 @@ import path from "node:path"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
-const vitest = spawnSync(
-  "pnpm",
-  ["vitest", "run", "packages/translate/test/guard.test.ts"],
-  { stdio: "inherit", cwd: root, shell: process.platform === "win32" },
+const corpus = spawnSync(
+  process.execPath,
+  ["--experimental-strip-types", "scripts/gen-corpus-lean.mjs", "--check"],
+  { stdio: "inherit", cwd: root },
 )
-if (vitest.error !== undefined) throw vitest.error
-process.exitCode = vitest.status ?? 1
+if (corpus.error !== undefined) throw corpus.error
+process.exitCode = corpus.status ?? 1

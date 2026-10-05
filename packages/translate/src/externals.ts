@@ -1,54 +1,21 @@
 import { createHash } from "node:crypto"
-import type { TsirExternal, TsirModule, TsirType } from "@ts-lean/tsir"
-import { mangleIdent } from "./names.ts"
-import { withHeader } from "./guard.ts"
+import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import type { LeanNames } from "./lean-names.ts"
 import { docCommentText } from "./print.ts"
 import { indexProgram } from "./program.ts"
 
-/** The Lean opaque declaration for one external callee. `opaque`, never
- * `axiom`: `opaque f : A → JsResult ε B` elaborates against the `Inhabited`
- * instance TsLean provides for `JsResult`, while `axiom` would bypass the
- * kernel (ADR-EL-013). */
-export function renderExternal(external: TsirExternal): string {
-  const name = external.id.replace(/^x:/, "")
-  const mangled = mangleIdent(name)
-  // The recorded parameters (spec 005 §2, T-CHK-08) and the result are written
-  // in the vocabulary of the corpus `External.lean` (`generalisedType`): a type
-  // the template cannot name (an `opaque`, a record, a library type) is a
-  // universe-`Type` variable, so every rendered declaration elaborates; a rest
-  // parameter is already a list type.
-  const vars = new Map<string, string>()
-  const params = external.params.map((param) => generalisedType(param, vars))
-  const result = `TsLean.JsResult ε ${generalisedType(external.result, vars)}`
-  const binders = ["{ε : Type}", ...(vars.size === 0 ? [] : [`{${[...vars.values()].join(" ")} : Type}`])]
-  return `opaque ${mangled} ${binders.join(" ")} : ${[...params, result].join(" → ")}`
-}
-
-/** Render a module's external-signature template: the generated header
- * (content-hash guarded, `guard.ts`) plus one opaque declaration per external. */
-export function renderExternalTemplate(externals: readonly TsirExternal[]): string {
-  const body = [
-    "/-! External callees observed in this module. Copy this file to",
-    "FunsExternal.lean and fill in the definitions; the template is",
-    "regenerated on every run and never overwrites the user-owned file. -/",
-    "",
-    ...externals.map((external) => renderExternal(external)),
-  ].join("\n")
-  return withHeader(body)
-}
-
 /* ------------------------------------------------------------------ *
  * Corpus externals (T-P2-09-F2): signature-keyed opaque declarations.
  *
- * A TSIR `extCall` names a library operation only by id, and the goldens'
- * `externals[].params` are empty, while the operation's argument and result
- * types differ per call site (`find` over `Account[]` vs over `string[]`).
- * The signature is therefore derived FROM THE CALL SITE and keyed by its
- * text: `ext_<id>_<8-hex sha256 of the signature text>`. The emitter
- * (`emitExpr`, `extCall`) and the `External.lean` generator both call
- * `externalSignature`, so the name a module calls is by construction the
- * name `External.lean` declares.
+ * A TSIR `extCall` names a library operation only by id, while the
+ * operation's argument and result types differ per call site (`find` over
+ * `Account[]` vs over `string[]`). The signature is therefore derived FROM
+ * THE CALL SITE and keyed by its text (the module's `externals[].params`,
+ * recorded since T-CHK-08 for the checker-resolved view, are not read here):
+ * `ext_<id>_<8-hex sha256 of the signature text>`. The emitter (`emitExpr`,
+ * `extCall`) and the `External.lean` generator both call `externalSignature`,
+ * so the name a module calls is by construction the name `External.lean`
+ * declares.
  *
  * External.lean is imported by every corpus module, so it cannot mention
  * module-local record types: every `ref`/`opaque`/`lib` type in a signature
