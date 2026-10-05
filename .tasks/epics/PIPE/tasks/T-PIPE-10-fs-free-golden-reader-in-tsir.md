@@ -15,6 +15,7 @@ touches:
   - "packages/tsir/src/index.ts"
   - "packages/tsir/test/goldens.test.ts"
   - "packages/cli/src/corpus.ts"
+  - "packages/cli/test/golden-reader.test.ts"
   - "packages/translate/test/support/goldens.ts"
   - "packages/translate/test/support/golden-source.ts"
   - "packages/translate/test/program.test.ts"

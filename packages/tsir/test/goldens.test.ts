@@ -107,3 +107,92 @@ describe("decodeGoldens (an in-memory golden directory)", () => {
     expect(refusal(dir(["apps/a.ts"], { [goldenFileName("apps/a.ts")]: '{"path":"apps/a.ts","bogus":1}' })).file).toBe("apps__a.tsir.json")
   })
 })
+
+// Every check of the strict manifest decoder, one failing input each (EL-COMP-005 §8.2).
+describe("the strict manifest decoder, check by check", () => {
+  const span = { file: "apps/a.ts", start: 0, end: 1, line: 1, column: 1 }
+  const rows: Record<string, Record<string, unknown>> = {
+    refused: { decl: "v:apps/a.ts#f", codes: ["TSL-E100"], span },
+    typeSpans: { decl: "t:apps/a.ts#T", span },
+    errorDiagnostics: { code: "TS2322", span },
+    realmReliances: { decl: "v:apps/a.ts#f", assumption: "6", id: "a:realm.6", span },
+  }
+  const withManifest = (over: Record<string, unknown>): GoldenSource => dir(["apps/a.ts"], {}, manifestOf(["apps/a.ts"], over))
+  const message = (over: Record<string, unknown>): string => {
+    const e = refusal(withManifest(over))
+    expect(e.file).toBe("manifest.json")
+    return e.detail
+  }
+  const goodRows = Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, [r]]))
+
+  it("accepts a manifest with every row type populated, and a refused row without its optional span", () => {
+    expect(() => decodeGoldens(withManifest(goodRows))).not.toThrow()
+    const { span: _s, ...bare } = rows.refused!
+    expect(() => decodeGoldens(withManifest({ refused: [bare] }))).not.toThrow()
+  })
+
+  it("refuses a manifest that is not an object", () => {
+    for (const bad of ["[]", "null", "3", '"x"']) {
+      const e = refusal(sourceOf({ "manifest.json": bad }))
+      expect(e.detail).toBe("manifest: not an object")
+    }
+  })
+
+  it("refuses a missing top-level key, each one", () => {
+    for (const k of Object.keys(manifestOf([]))) {
+      const m = manifestOf(["apps/a.ts"])
+      delete m[k]
+      expect(refusal(dir(["apps/a.ts"], {}, m)).detail, k).toBe(`manifest: missing key ${JSON.stringify(k)}`)
+    }
+  })
+
+  it("refuses a top-level string key that is not a string, each one", () => {
+    for (const k of ["goldenVersion", "schemaVersion", "source", "scope"]) expect(message({ [k]: 1 }), k).toBe(`${k}: not a string`)
+  })
+
+  it("refuses a top-level array key that is not an array, and a non-string module name", () => {
+    for (const k of ["modules", "refused", "typeSpans", "errorDiagnostics", "realmReliances"]) expect(message({ [k]: {} }), k).toBe(`${k}: not an array`)
+    expect(message({ modules: ["apps/a.ts", 4] })).toBe("modules[1]: not a string")
+  })
+
+  it("refuses a refused row with a bad shape: not an object, missing key, undeclared key, bad decl, codes, codes item", () => {
+    expect(message({ refused: [null] })).toBe("refused[0]: not an object")
+    expect(message({ refused: [[]] })).toBe("refused[0]: not an object")
+    expect(message({ refused: [{ codes: [] }] })).toBe('refused[0]: missing key "decl"')
+    expect(message({ refused: [{ decl: "d" }] })).toBe('refused[0]: missing key "codes"')
+    expect(message({ refused: [{ decl: "d", codes: [], x: 1 }] })).toBe('refused[0]: undeclared key "x"')
+    expect(message({ refused: [{ decl: 1, codes: [] }] })).toBe("refused[0].decl: not a string")
+    expect(message({ refused: [{ decl: "d", codes: "c" }] })).toBe("refused[0].codes: not an array")
+    expect(message({ refused: [{ decl: "d", codes: ["c", 2] }] })).toBe("refused[0].codes[1]: not a string")
+  })
+
+  it("refuses a row of each type with a missing, undeclared or mistyped field", () => {
+    for (const [kind, row] of Object.entries(rows)) {
+      expect(message({ [kind]: [null] }), kind).toBe(`${kind}[0]: not an object`)
+      for (const k of Object.keys(row).filter((x) => !(kind === "refused" && x === "span"))) {
+        const { [k]: _gone, ...rest } = row
+        expect(message({ [kind]: [rest] }), `${kind}.${k}`).toBe(`${kind}[0]: missing key ${JSON.stringify(k)}`)
+      }
+      expect(message({ [kind]: [{ ...row, extra: 1 }] }), kind).toBe(`${kind}[0]: undeclared key "extra"`)
+      for (const k of Object.keys(row).filter((x) => x !== "span" && x !== "codes")) expect(message({ [kind]: [{ ...row, [k]: 7 }] }), `${kind}.${k}`).toBe(`${kind}[0].${k}: not a string`)
+    }
+  })
+
+  it("refuses a malformed span in each of the four places, field by field", () => {
+    for (const [kind, row] of Object.entries(rows)) {
+      const at = `${kind}[0].span`
+      const bad = (s: unknown): string => message({ [kind]: [{ ...row, span: s }] })
+      expect(bad(null), kind).toBe(`${at}: not an object`)
+      expect(bad([]), kind).toBe(`${at}: not an object`)
+      expect(bad({ ...span, file: 3 }), kind).toBe(`${at}.file: not a string`)
+      expect(bad({ ...span, extra: 1 }), kind).toBe(`${at}: undeclared key "extra"`)
+      for (const k of Object.keys(span)) {
+        const { [k as keyof typeof span]: _gone, ...rest } = span
+        expect(bad(rest), `${kind}.${k}`).toBe(`${at}: missing key ${JSON.stringify(k)}`)
+      }
+      for (const k of ["start", "end", "line", "column"]) {
+        for (const v of [1.5, "1", null, Number.NaN]) expect(bad({ ...span, [k]: v }), `${kind}.${k}=${String(v)}`).toBe(`${at}.${k}: not an integer`)
+      }
+    }
+  })
+})
