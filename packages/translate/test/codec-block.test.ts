@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { FORM_REFUSALS, typeTable, valueCodec } from "@ts-lean/tsir"
@@ -39,6 +41,17 @@ const codecLines = (file: string): readonly string[] => {
   const from = lines.findIndex((l) => l.startsWith("namespace ") && l.endsWith(".Codec"))
   return from < 0 ? [] : lines.slice(from, lines.findIndex((l, i) => i > from && l.startsWith("end ")) + 1)
 }
+
+describe("the one writer of each Lean literal (T-VAL-05)", () => {
+  it("no definition, import or call of the deleted per-file writers survives in the translator source (F3)", () => {
+    const src = join(import.meta.dirname, "../src")
+    const text = readdirSync(src).filter((f) => f.endsWith(".ts")).map((f) => [f, readFileSync(join(src, f), "utf8")] as const)
+    expect(text.length).toBeGreaterThan(10)
+    for (const pattern of [/\bleanStr\b/, /\btslValueEncoder\b/, /\bresolveAlias\b/, /\bfunction numLiteral\b/, /\bfunction leanStr\b/, /\bfunction codec\(/, /\bfunction tupleCodec\b/, /\bfunction keyKind\b/]) {
+      expect(text.filter(([, t]) => pattern.test(t)).map(([f]) => f), String(pattern)).toEqual([])
+    }
+  })
+})
 
 describe("the <Module>.Codec block of a module file (T-VAL-05)", () => {
   it("sits between the types and the functions; plain defs in dependency order, one mutual block of partial defs per recursive group", () => {
@@ -115,6 +128,32 @@ describe("the <Module>.Codec block of a module file (T-VAL-05)", () => {
     expect(block).toMatch(/-- no codec for Wraps: type Odd has no codec: the name .* contains a lone surrogate/)
     expect(block).toContain("def enc_Record_Fine ")
     expect(file.split("\n").every((l) => !l.includes("�"))).toBe(true)
+  })
+
+  it("the refusal closes over references whatever the declaration order, through a chain, a list and a union variant (F4: M10)", () => {
+    // declared users first, the lone-surrogate record last: a single pass in declaration order would miss every one
+    const types = [
+      record("Top", [{ name: "mid", type: ref("Mid") }]),
+      record("Mid", [{ name: "xs", type: { k: "array", elem: ref("Odd"), readonly: false } as never }]),
+      { k: "union", id: id("Sum"), name: "Sum", tagField: "_tag", variants: [{ tag: "G", record: id("SumG") }, { tag: "O", record: id("SumO") }] } as never,
+      record("SumG", [{ name: "n", type: NUM }]),
+      record("SumO", [{ name: "odd", type: ref("Odd") }]),
+      record("Odd", [{ name: "\uD800k", type: NUM }]),
+      record("Good", [{ name: "n", type: NUM }]),
+    ]
+    const fn = functionOf("p.ts", "take", { params: { t: ref("Top"), s: ref("Sum") }, result: NUM, body: [{ k: "return", value: { k: "lit", value: 1, type: NUM, span: SPAN } }] as never })
+    const { file, translation } = fileOf(types, [fn])
+    const block = codecLines(file).join("\n")
+    for (const name of ["Odd", "Mid", "Top", "SumO", "Sum"]) {
+      expect(block, name).toMatch(new RegExp(`-- no codec for ${name}: `))
+      expect(block, name).not.toMatch(new RegExp(`def (enc|dec|encS)_(Record|Union)_${name} `))
+    }
+    expect(block).toMatch(/-- no codec for Sum: variant O of Sum has no codec: type Odd has no codec/)
+    // the others keep theirs
+    for (const name of ["Good", "SumG"]) expect(block, name).toContain(`def enc_Record_${name} `)
+    // and the oracle says no for what mentions a refused declaration
+    const entry = translation.oracle.find((e) => e.name === "take")!
+    expect(entry.refused).toBeDefined()
   })
 
   it("a module without a record or union has no Codec namespace", () => {

@@ -63,6 +63,23 @@ describe("TSL-E510 through translate()", () => {
     expect(refusals(["lib/tsLeanCorpus/x.ts"], "MyProj")).toEqual([])
   })
 
+  it("refuses a module <m>/codec.ts whose Lean namespace is that of the codecs of <m>.ts (T-VAL-05: both would define <Root>.<M>.Codec.enc_Record_R)", () => {
+    const record = (path: string): unknown => ({ k: "record", id: `t:${path}#Record`, name: "Record", fields: [], exact: true })
+    const union = (path: string): unknown => ({ k: "union", id: `t:${path}#U`, name: "U", tagField: "_tag", variants: [] })
+    const withTypes = (path: string, types: unknown[]): TsirModule => ({ ...mod(path), types }) as unknown as TsirModule
+    const message = "module p/codec.ts maps to the Lean module <Root>.P.Codec, the namespace of the record and union codecs of module p.ts: a declaration of the two could take one Lean name: rename the file"
+    const run = (modules: readonly TsirModule[]): string[] => translate(modules, { root: DEFAULT_LEAN_ROOT }).projectRefusals.map((r) => `${r.module}: ${r.code}: ${r.message}`)
+    expect(run([withTypes("p.ts", [record("p.ts")]), mod("p/codec.ts")])).toEqual([`p/codec.ts: TSL-E510: ${message}`])
+    expect(run([withTypes("p.ts", [union("p.ts")]), mod("p/codec.ts")])).toEqual([`p/codec.ts: TSL-E510: ${message}`])
+    // the module that holds the codecs may be spelled in any case, and be nested
+    expect(run([withTypes("lib/P.ts", [record("lib/P.ts")]), mod("lib/p/codec.ts")])).toHaveLength(1)
+    // no record or union in <m>.ts: no codec namespace, no clash; and an unrelated `codec.ts`
+    expect(run([mod("p.ts"), mod("p/codec.ts")])).toEqual([])
+    expect(run([withTypes("p.ts", [record("p.ts")]), mod("q/codec.ts"), mod("codec.ts")])).toEqual([])
+    // the one-sided project (only <m>/codec.ts) is fine
+    expect(run([mod("p/codec.ts")])).toEqual([])
+  })
+
   it("translates nothing for a project the layout refuses", () => {
     const translation = translate(["apps/ok.ts", "apps/2fa.ts"].map(mod), { root: DEFAULT_LEAN_ROOT })
     expect(translation.projectRefusals).toHaveLength(1)

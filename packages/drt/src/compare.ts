@@ -24,7 +24,8 @@ import type { TslValue, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
  * `int` never equals a `frac`; strings are compared by UTF-16 code unit (the
  * plain and `{utf16}` forms of one string are equal, a lone surrogate never
  * equals a replacement character); `undefined` never equals an absent
- * REQUIRED field or an undeclared one; map entries and set members are
+ * REQUIRED field or an undeclared one, and a Lean `undefined` never equals a
+ * field absent on the Node side; map entries and set members are
  * compared in insertion order (JavaScript iteration order is observable);
  * record fields are compared by name (both encoders emit declaration order,
  * EL-COMP-009 §4).
@@ -286,11 +287,16 @@ function cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guide
         }
         return null
       }
-      // Structural: the same field names, `undefined` ≠ absent.
-      for (const name of a.keys()) if (!b.has(name)) return `${path}.${name}: field present on the Node side only`
+      // Structural (no declared record: an opaque throw): the same field names. The Lean encoder omits an optional
+      // field that is `none`, so a Node field holding `undefined` that the Lean record lacks is the one model value
+      // (§7.4, T-VAL-05); the converse (a Lean `undef` the Node record lacks), and any other one-sided field, is a
+      // mismatch.
+      for (const [name, nv] of a) if (!b.has(name) && nv.k !== "undef") return `${path}.${name}: field present on the Node side only`
       for (const name of b.keys()) if (!a.has(name)) return `${path}.${name}: field present on the Lean side only`
       for (const [name, nv] of a) {
-        const m = cmp(nv, b.get(name)!, null, g, `${path}.${name}`)
+        const lv = b.get(name)
+        if (lv === undefined) continue
+        const m = cmp(nv, lv, null, g, `${path}.${name}`)
         if (m !== null) return m
       }
       return null

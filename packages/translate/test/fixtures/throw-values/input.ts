@@ -99,3 +99,62 @@ export function recordListThrower(i: number): number {
   if (i > 0) throw [{ _tag: "A", n: i } as A]
   return i
 }
+
+/** F4 (M17): a union whose tag field is `kind`, not `_tag`: the structural encoder spells the declared tag field. */
+export interface K1 {
+  readonly kind: "K1"
+  readonly n: number
+}
+export interface K2 {
+  readonly kind: "K2"
+  readonly s: string
+}
+export type K = K1 | K2
+
+export function kindListThrower(i: number): number {
+  if (i > 0) throw [{ kind: "K1", n: i } as K, { kind: "K2", s: "b" } as K]
+  return i
+}
+
+/** F1: the tag field is declared LAST and the fields of a variant are declared `n`, `m`; the value is built in
+ * another order (`m`, `kind`, `n`). Node's untyped capture follows insertion order, Lean's encoder emits the tag
+ * first and then the declared order, and the comparator is order-insensitive (it compares record fields by name). */
+export interface P1 {
+  readonly n: number
+  readonly m: number
+  readonly kind: "P1"
+}
+export interface P2 {
+  readonly k: string
+  readonly kind: "P2"
+}
+export type PQ = P1 | P2
+
+export function permutedUnionThrower(i: number): number {
+  if (i > 0) throw [{ m: i + 1, kind: "P1", n: i } as PQ, { kind: "P2", k: "x" } as PQ]
+  return i
+}
+
+/** The same shapes with the tag field declared FIRST and the fields declared `m`, `n`: the permuted declaration order. */
+export interface Q1 {
+  readonly kind: "Q1"
+  readonly m: number
+  readonly n: number
+}
+export interface Q2 {
+  readonly kind: "Q2"
+  readonly k: string
+}
+export type QQ = Q1 | Q2
+
+export function frontUnionThrower(i: number): number {
+  if (i > 0) throw [{ n: i, m: i + 1, kind: "Q1" } as QQ, { k: "x", kind: "Q2" } as QQ]
+  return i
+}
+
+/** F5: an optional field present with `undefined`: Node's untyped capture keeps `z`, Lean's `optEnc` omits it; the
+ * comparator reads the two as one value (EL-COMP-009 §7.4). */
+export function undefFieldThrower(i: number): number {
+  if (i > 0) throw [{ x: i, z: undefined } as Point]
+  return i
+}

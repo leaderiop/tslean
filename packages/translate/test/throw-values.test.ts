@@ -2,7 +2,8 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { FORM_REFUSALS, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
+import { FORM_REFUSALS, fromJson, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
+import { compareValues } from "../../drt/src/compare.ts"
 import { extractProgram } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
@@ -51,6 +52,9 @@ const ROWS: readonly Row[] = [
   { fn: "nestedUnionThrower", args: [0] },
   { fn: "recordListThrower", args: [9] },
   { fn: "recordListThrower", args: [0] },
+  // F4 (M17): the tag field of a thrown union is the declared one (`kind`), not `_tag`
+  { fn: "kindListThrower", args: [3] },
+  { fn: "kindListThrower", args: [0] },
 ]
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
@@ -84,7 +88,7 @@ describe("thrown values under the opaque error carrier (T-P2-39)", () => {
         guards.push(`-- ${row.fn}(${row.args.join(", ")}) — Node throws ${json}\n#guard (match ${call}.run with | some (.error (.thrown v)) => (TsLean.TslValue.toJson v).compress == ${JSON.stringify(json)} | _ => false)`)
       }
     }
-    expect(thrown).toBe(10)
+    expect(thrown).toBe(11)
     // `variantThrower` throws the union's constructor: its declared carrier.
     const variant = `-- variantThrower(3) — Node throws { _tag: "A", n: 3 }\n#guard (match (variantThrower (TsLean.JsNum.int 3)).run with | some (.error (.thrown (.A r))) => decide (r.n = TsLean.JsNum.int 3) | _ => false)\n#guard (match (variantThrower (TsLean.JsNum.int 0)).run with | some (.ok v) => decide (v = TsLean.JsNum.int 0) | _ => false)`
     expect(() => exports.variantThrower!(3)).toThrow()
@@ -94,6 +98,80 @@ describe("thrown values under the opaque error carrier (T-P2-39)", () => {
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
     expect(emitted).toContain("throwJs (TsLean.Oracle.encNum (TsLean.JsNum.int 7))")
+  })
+
+  it("texts that differ and compare equal: a thrown union's key order (Lean: tag first, then declared order; Node: insertion order) and an optional field holding undefined (Node keeps it, Lean omits it) (F1, F5)", { timeout: 600000 }, async () => {
+    const { mod, generic } = await fixture()
+    const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (...xs: unknown[]) => unknown>
+    // [function, the value in the order Lean emits it: tag, then the declared fields]
+    const rows: readonly (readonly [string, unknown])[] = [
+      ["permutedUnionThrower", [{ kind: "P1", n: 3, m: 4 }, { kind: "P2", k: "x" }]],
+      ["frontUnionThrower", [{ kind: "Q1", m: 4, n: 3 }, { kind: "Q2", k: "x" }]],
+      // F5: not an order difference but the same kind of one: Node keeps `z: undefined`, Lean omits the field
+      ["undefFieldThrower", [{ x: 3 }]],
+    ]
+    const guards: string[] = []
+    for (const [fn, inLeanOrder] of rows) {
+      let nodeValue: unknown
+      try {
+        exports[fn]!(3)
+      } catch (error) {
+        nodeValue = error
+      }
+      const node = codec.encodeUntyped(nodeValue)
+      const leanText = JSON.stringify(toJson(codec.encodeUntyped(inLeanOrder)))
+      // The point of the test: the two texts ARE different (insertion order is not declared order) ...
+      expect(JSON.stringify(toJson(node)), fn).not.toBe(leanText)
+      // ... and the comparator, which compares a record's fields by name, calls them equal.
+      expect(compareValues(node, fromJson(JSON.parse(leanText)), null, typeTable([])), fn).toBeNull()
+      guards.push(`#guard (match (${fn}${generic.has(fn) ? " (ε := Empty)" : ""} (TsLean.JsNum.int 3)).run with | some (.error (.thrown v)) => (TsLean.TslValue.toJson v).compress == ${JSON.stringify(leanText)} | _ => false)`)
+    }
+    const emitted = moduleText(mod).join("\n")
+    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${translate([mod]).modules.get(mod.path)!.lean}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("a union under a map value, an option or a tuple is thrown structurally too: the tag field in front, never {variant} (F4: hand-built TSIR, the front end refuses a non-empty Map and tuples)", { timeout: 600000 }, async () => {
+    const NUM = { k: "num" } as const
+    const STR = { k: "str" } as const
+    const span = { file: "t.ts", start: 0, end: 0, line: 1, column: 1 }
+    const rec = (name: string, fields: readonly (readonly [string, unknown])[]) => ({ k: "record", id: `t:t.ts#${name}`, name, exact: true, fields: fields.map(([n, type]) => ({ name: n, type, optional: false, readonly: false })) }) as never
+    const types = [
+      rec("UA", [["n", NUM]]),
+      rec("UB", [["s", STR]]),
+      { k: "union", id: "t:t.ts#U", name: "U", tagField: "kind", variants: [{ tag: "A", record: "t:t.ts#UA" }, { tag: "B", record: "t:t.ts#UB" }] } as never,
+    ]
+    const U = { k: "ref", decl: "t:t.ts#U" } as never
+    const shapes = [
+      { name: "inMap", type: { k: "map", key: STR, value: U } as never, arg: `(TsLean.JsMap.ofEntries [(TsLean.JsKey.str (TsLean.JsString.ofString "k"), TsLeanCorpus.T.Union_U.A ({ n := TsLean.JsNum.int 1 } : TsLeanCorpus.T.Record_UA))] : TsLean.JsMap TsLeanCorpus.T.Union_U)`, node: new Map([["k", { kind: "A", n: 1 }]]), encoder: "(TsLean.Oracle.encMap TsLeanCorpus.T.Codec.encS_Union_U)" },
+      { name: "inOption", type: { k: "option", some: U, none: "undef" } as never, arg: `(some (TsLeanCorpus.T.Union_U.B ({ s := TsLean.JsString.ofString "x" } : TsLeanCorpus.T.Record_UB)))`, node: { kind: "B", s: "x" }, encoder: "(TsLean.Oracle.encOption TsLeanCorpus.T.Codec.encS_Union_U)" },
+      { name: "inTuple", type: { k: "tuple", elems: [NUM, U], readonly: false } as never, arg: `(TsLean.JsNum.int 2, TsLeanCorpus.T.Union_U.A ({ n := TsLean.JsNum.int 1 } : TsLeanCorpus.T.Record_UA))`, node: [2, { kind: "A", n: 1 }], encoder: "TsLeanCorpus.T.Codec.encS_Union_U" },
+    ] as const
+    const mod = moduleOf("t.ts", {
+      types,
+      functions: shapes.map((sh) => functionOf("t.ts", sh.name, {
+        params: { t: sh.type },
+        result: NUM,
+        body: [{ k: "throw", value: { k: "var", ref: "l:t", type: sh.type, span } }, { k: "return", value: { k: "lit", value: 0, type: NUM, span } }] as never,
+        throws: sh.type,
+      })),
+    })
+    const translation = translate([mod])
+    const emitted = moduleText(mod).join("\n")
+    expect(emitted).not.toContain("TSL-E509")
+    // The three terms the typed flavour would spell are absent; each structural one is present.
+    for (const sh of shapes) {
+      expect(emitted, sh.name).toContain(sh.encoder)
+      expect(emitted, sh.name).not.toContain(sh.encoder.replace("encS_Union_U", "enc_Union_U"))
+    }
+    const guards = shapes.map((sh) => {
+      const json = JSON.stringify(toJson(codec.encodeUntyped(sh.node)))
+      return `#guard (match (${sh.name} ${sh.arg}).run with | some (.error (.thrown v)) => (TsLean.TslValue.toJson v).compress == ${JSON.stringify(json)} | _ => false)`
+    })
+    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${translation.modules.get(mod.path)!.lean}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
   })
 
   it("a thrown value whose type has no form is refused TSL-E509 with the codec's own reason, never emitted ill-typed", async () => {

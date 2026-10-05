@@ -70,8 +70,15 @@ describe("compareValues: the EL-COMP-009 equivalences (and only those)", () => {
     expect(eq({ rec: [["a", { int: "1" }]] }, { rec: [["a", { int: "1" }], ["u", { undef: true }]] }, R)).toMatch(/\.u: field present on the Lean side only/)
     // Optional field present with a value vs absent: different.
     expect(eq({ rec: [["a", { int: "1" }], ["opt", "s"], ["u", { undef: true }]] }, { rec: [["a", { int: "1" }], ["u", { undef: true }]] }, R)).toMatch(/\.opt/)
-    // Without a declared record (structural), undefined ≠ absent.
-    expect(eq({ rec: [["k", { undef: true }]] }, { rec: [] }, null)).not.toBeNull()
+    // Without a declared record (structural, an opaque throw): a Node field holding undefined that Lean lacks is
+    // the optional-field `none` (Lean omits it); the converse, and any other one-sided field, is a mismatch.
+    expect(eq({ rec: [["k", { undef: true }]] }, { rec: [] }, null)).toBeNull()
+    expect(eq({ rec: [["x", { int: "1" }], ["z", { undef: true }]] }, { rec: [["x", { int: "1" }]] }, null)).toBeNull()
+    expect(eq({ rec: [] }, { rec: [["k", { undef: true }]] }, null)).toMatch(/\.k: field present on the Lean side only/)
+    expect(eq({ rec: [["k", { int: "1" }]] }, { rec: [] }, null)).toMatch(/\.k: field present on the Node side only/)
+    expect(eq({ rec: [["k", { int: "1" }], ["z", { undef: true }]] }, { rec: [["k", { int: "2" }]] }, null)).toMatch(/\.k: number/)
+    // present on both sides, undefined vs a value: still a mismatch
+    expect(eq({ rec: [["k", { undef: true }]] }, { rec: [["k", { int: "1" }]] }, null)).not.toBeNull()
   })
 
   it("undeclared, duplicate and missing record fields are mismatches; field ORDER is not (both sides emit declaration order)", () => {

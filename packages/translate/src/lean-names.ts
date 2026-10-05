@@ -405,6 +405,22 @@ export function leanNames(index: ProgramIndex, root: string): LeanNames {
       }
       owners.set(key, path)
     }
+    // T-VAL-05: a module's record and union codecs live in `<Root>.<M>.Codec`, the namespace a module `<m>/codec.ts`
+    // would also open for its own declarations (`<m>.ts` with a record `R` and `<m>/codec.ts` with a function
+    // `enc_Record_R` both define `<Root>.<M>.Codec.enc_Record_R`: Lean says "already declared", late, in the build).
+    // The clash needs a codec and a module in that namespace; refuse the module that takes the codec namespace.
+    const refused = new Set(problems.map((p) => p.module))
+    for (const path of [...modules.keys()].sort()) {
+      if (refused.has(path)) continue
+      const segments = moduleNamespace(path).split(".")
+      if (segments.length < 2 || segments[segments.length - 1]!.toLowerCase() !== "codec") continue
+      const ownerKey = segments.slice(0, -1).map((seg) => seg.toLowerCase()).join(".")
+      const owner = owners.get(ownerKey)
+      const holder = owner === undefined ? undefined : modules.get(owner)
+      if (holder === undefined || !holder.types.some((t) => t.k === "record" || t.k === "union")) continue
+      problems.push({ code: "TSL-E510", module: path, message: `module ${path} maps to the Lean module <Root>.${segments.join(".")}, the namespace of the record and union codecs of module ${owner}: a declaration of the two could take one Lean name: rename the file` })
+    }
+    problems.sort((a, b) => (a.module < b.module ? -1 : a.module > b.module ? 1 : 0))
     return problems
   }
 
