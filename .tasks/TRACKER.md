@@ -16,18 +16,21 @@
 | [RUN](epics/RUN/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 6 | 21 % |
-| [CHK](epics/CHK/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 6 | 0 | 15 | 44 % |
+| [CHK](epics/CHK/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 15 | 51 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 57 | 2 | 0 | 0 | 0 | 1 | 62 | 0 | 122 | 52 % |
+| **all** | 57 | 1 | 0 | 0 | 0 | 1 | 63 | 0 | 122 | 53 % |
 
-Sizes: S = 55, M = 46, L = 21 · remaining effort ≈ 86.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 55, M = 46, L = 21 · remaining effort ≈ 85 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-FLOW-08](epics/FLOW/tasks/T-FLOW-08-lower-opaque-call.md) | lowerOpaqueCall: the one constructor of opaque call nodes always runs the resolved-signature relation |  | S | front | — |
+| [T-CHK-07](epics/CHK/tasks/T-CHK-07-close-the-seam.md) | Close the seam: checker types stop being exported, the ratchet goes, a hygiene self-test, census wall time within 10 % |  | S | front | — |
 
 ## 3. External waits
 
@@ -151,7 +154,7 @@ _None._
 | C08.5 | No component produces ASSUMED, although the front end records an assumption register in T… | T-CLAIM-02 (`todo`), T-CLAIM-05 (`todo`) | open |
 | C08.6 | No report combines PROVEN, BOUNDED, TESTED, REFUTED and ASSUMED per property; the rule "n… | T-CLAIM-05 (`todo`) | open |
 | C08.7 | Evidence documents (`tsl-report/0`, `smt-analyze/2`, the DRT report) do not record which … | T-CLAIM-01 (`done`), T-CLAIM-02 (`todo`), T-CLAIM-03 (`todo`), T-CLAIM-04 (`todo`) | open |
-| C09.1 | `tsapi.ts` only re-exports. About 113 checker calls are spread over 11 front files: `type… | T-CHK-01 (`done`), T-CHK-03 (`done`), T-CHK-04 (`done`), T-CHK-05 (`claimed`), T-CHK-07 (`todo`) | open |
+| C09.1 | `tsapi.ts` only re-exports. About 113 checker calls are spread over 11 front files: `type… | T-CHK-01 (`done`), T-CHK-03 (`done`), T-CHK-04 (`done`), T-CHK-05 (`done`), T-CHK-07 (`todo`) | open |
 | C09.2 | Checker API shapes are adapted outside the adapter: `as unknown as` casts (`call-flows.ts… | T-CHK-03 (`done`), T-CHK-04 (`done`), T-CHK-06 (`todo`) | open |
 | C09.3 | `call-flows.ts#withScratch` snapshots and rolls back the type mapper's private caches fro… | T-CHK-02 (`done`) | closed |
 | C09.4 | No test imports `call-flows.ts`. It runs only through full extraction of `fixtures/owners… | T-CHK-04 (`done`) | closed |
@@ -186,7 +189,7 @@ _None._
 - **W4** — T-FLOW-03 ✓, T-VAL-03 ✓, T-CHK-02 ✓, T-CHK-09 ✓, T-SRC-03 ✓
 - **W5** — T-FLOW-12 ✓, T-VAL-04 ✓, T-CHK-03 ✓, T-CHK-10 ✓
 - **W6** — T-FLOW-04 ✓, T-FLOW-09 ✓, T-NAME-01 ✓, T-CHK-04 ✓
-- **W7** — T-FLOW-10 ✓, T-FLOW-14 ✓, T-NAME-EXIT ✓, T-CHK-05, T-OUT-01 ✓
+- **W7** — T-FLOW-10 ✓, T-FLOW-14 ✓, T-NAME-EXIT ✓, T-CHK-05 ✓, T-OUT-01 ✓
 - **W8** — T-FLOW-08, T-BLT-02 ✓, T-BLT-10 ✓, T-RUN-01 ✓, T-CHK-07, T-OUT-02 ✓, T-OUT-04 ✓
 - **W9** — T-BLT-03, T-BLT-13 ✓, T-RUN-08 ✓, T-PIPE-04 ✓
 - **W10** — T-FLOW-05, T-BLT-16 ✓, T-RUN-02 ✓, T-PIPE-05 ✓, T-PIPE-08 ✓, T-CHK-08
@@ -212,9 +215,9 @@ _None._
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **36.5 agent-days** (★ in the tables).
+> Longest open chain by size weight: **35.5 agent-days** (★ in the tables).
 
-T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T-CHK-06 → T-FLOW-06 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-CHK-14 → T-CHK-EXIT → T-RUN-07 → T-RUN-EXIT → T-TRK-10 → T-TRK-EXIT
+T-FLOW-05 → T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-CHK-14 → T-CHK-EXIT → T-RUN-07 → T-RUN-EXIT → T-TRK-10 → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -257,10 +260,10 @@ T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T-CHK-06 → T
 | [T-FLOW-02](epics/FLOW/tasks/T-FLOW-02-field-roles.md) | FIELD_ROLES: every field of every TSIR node kind is data, operand or a flow rule, checked by the compiler | `done` | claude-impl-flow02 | M |  | W3 | T-FLOW-01 | D-02, D-10 | C01.3 | — |
 | [T-FLOW-03](epics/FLOW/tasks/T-FLOW-03-program-flows.md) | programFlows: the one enumeration of flow sites and their targets, specified in spec 005 | `done` | claude-impl-flow03 | M |  | W4 | T-FLOW-02, T-SRC-01 | D-02, D-10 | C01.1, C01.2 | — |
 | [T-FLOW-04](epics/FLOW/tasks/T-FLOW-04-exactness-reads-sites.md) | Exactness checks every flow site; the four hand-kept lists are deleted | `done` | claude-impl-flow04 | L | soundness | W6 | T-FLOW-03, T-SRC-02, T-FLOW-12 | D-02, D-10, D-11 | C01.1, C01.2, C01.4, C01.9 | — |
-| [T-FLOW-05](epics/FLOW/tasks/T-FLOW-05-translator-conversion-point.md) | The translator converts or refuses at every flow site through one conversion point | `review` | impl-T-FLOW-05 | L | soundness | W10 | T-FLOW-03, T-FLOW-04, T-OUT-01, T-BLT-10, T-BLT-13, T-P2-55 | D-02, D-10, D-11 | C01.1, C01.6, C01.10 | — |
+| [T-FLOW-05](epics/FLOW/tasks/T-FLOW-05-translator-conversion-point.md) ★ | The translator converts or refuses at every flow site through one conversion point | `review` | impl-T-FLOW-05 | L | soundness | W10 | T-FLOW-03, T-FLOW-04, T-OUT-01, T-BLT-10, T-BLT-13, T-P2-55 | D-02, D-10, D-11 | C01.1, C01.6, C01.10 | — |
 | [T-FLOW-06](epics/FLOW/tasks/T-FLOW-06-library-flow-facts.md) ★ | Library flow facts from the built-in catalogue: library callbacks are converted and checked on both sides | `todo` | — | M |  | W14 | T-FLOW-04, T-FLOW-05, T-BLT-01, T-BLT-05, T-CHK-06, T-P2-55 | D-02, D-03, D-10, D-11 | C01.4, C01.6 | T-P2-57 |
 | [T-FLOW-07](epics/FLOW/tasks/T-FLOW-07-conversion-point-guard.md) | Replace the black-box widening guard with the conversion-point guard and recorded mutation checks | `todo` | — | S |  | W11 | T-FLOW-04, T-FLOW-05 | D-02, D-10 | C01.5 | — |
-| [T-FLOW-08](epics/FLOW/tasks/T-FLOW-08-lower-opaque-call.md) ★ | lowerOpaqueCall: the one constructor of opaque call nodes always runs the resolved-signature relation | `todo` | — | S |  | W8 | T-CHK-05 | D-02, D-10 | C01.8 | — |
+| [T-FLOW-08](epics/FLOW/tasks/T-FLOW-08-lower-opaque-call.md) | lowerOpaqueCall: the one constructor of opaque call nodes always runs the resolved-signature relation | `todo` | — | S |  | W8 | T-CHK-05 | D-02, D-10 | C01.8 | — |
 | [T-FLOW-09](epics/FLOW/tasks/T-FLOW-09-smt-reads-flow-sites.md) | The SMT encoder checks sort agreement at every flow site | `done` | claude-impl-flow09 | M | soundness | W6 | T-FLOW-03, T-VAL-04, T-PS-17 | D-02, D-10 | C01.1 | — |
 | [T-FLOW-10](epics/FLOW/tasks/T-FLOW-10-flow-exact-identity-sources.md) | flowExact follows identity sources; the as-cast stop is a named rule | `done` | claude-impl-flow10 | S |  | W7 | T-FLOW-04, T-SRC-03 | D-09, D-02, D-10 | C11.1 | — |
 | [T-FLOW-11](epics/FLOW/tasks/T-FLOW-11-total-opaque-relation.md) | The opaque-site relation is total: every residual parameter is related, refused, or a located ASSUMED reliance | `todo` | — | M | soundness | W14 | T-FLOW-08, T-CHK-06, T-BLT-05, T-BLT-01 | D-02, D-09, D-10, D-11 | C01.7, C03.1 | — |
@@ -285,10 +288,10 @@ T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T-CHK-06 → T
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-BLT-01](epics/BLT/tasks/T-BLT-01-builtin-catalogue.md) | The ES built-in catalogue in @ts-lean/tsir/builtins, proven equal to today's tables by a parity test | `done` | claude-impl-blt01 | L |  | W1 | T-SRC-01 | D-03, D-10 | C03.1, C03.2, C03.3 | — |
 | [T-BLT-02](epics/BLT/tasks/T-BLT-02-ownership-facts-from-catalogue.md) | Ownership facts from the catalogue: mutating-members.ts and the local fact tables are deleted | `done` | claude-impl-blt02 | L |  | W8 | T-BLT-01, T-BLT-04, T-FLOW-10, T-SRC-03 | D-03, D-09, D-10 | C03.1, C03.4 | — |
-| [T-BLT-03](epics/BLT/tasks/T-BLT-03-lowering-from-catalogue.md) ★ | Lowering from the catalogue: forms selected once, constructors and constants are rows, the registry derives from the catalogue | `todo` | — | L |  | W9 | T-BLT-02, T-FLOW-08, T-BUG-06, T-P2-56 | D-03, D-10, D-11 | C03.1, C03.6, C03.8 | — |
+| [T-BLT-03](epics/BLT/tasks/T-BLT-03-lowering-from-catalogue.md) | Lowering from the catalogue: forms selected once, constructors and constants are rows, the registry derives from the catalogue | `todo` | — | L |  | W9 | T-BLT-02, T-FLOW-08, T-BUG-06, T-P2-56 | D-03, D-10, D-11 | C03.1, C03.6, C03.8 | — |
 | [T-BLT-04](epics/BLT/tasks/T-BLT-04-lib-classification-test.md) | Exhaustive lib classification: every member of every catalogued owner is classified against the pinned .d.ts | `done` | claude-impl-blt04 | M |  | W3 | T-BLT-01, T-FLOW-01 | D-03, D-10 | C03.1 | — |
-| [T-BLT-05](epics/BLT/tasks/T-BLT-05-reflective-and-realm-facts.md) ★ | Reflective reads and realm refusals come from catalogue facts; the text-keyed tables are deleted | `todo` | — | M |  | W11 | T-BLT-03, T-BUG-05, T-FLOW-05 | D-03, D-10, D-11 | C03.9, C03.10, C03.2 | — |
-| [T-BLT-06](epics/BLT/tasks/T-BLT-06-tsir-0-3-form.md) ★ | tsir/0.3: libCall.form records the selected call form, and 0.2 documents read losslessly | `todo` | — | M |  | W12 | T-BLT-05, T-FLOW-03 | D-03, D-10, D-11 | C03.6 | — |
+| [T-BLT-05](epics/BLT/tasks/T-BLT-05-reflective-and-realm-facts.md) | Reflective reads and realm refusals come from catalogue facts; the text-keyed tables are deleted | `todo` | — | M |  | W11 | T-BLT-03, T-BUG-05, T-FLOW-05 | D-03, D-10, D-11 | C03.9, C03.10, C03.2 | — |
+| [T-BLT-06](epics/BLT/tasks/T-BLT-06-tsir-0-3-form.md) | tsir/0.3: libCall.form records the selected call form, and 0.2 documents read losslessly | `todo` | — | M |  | W12 | T-BLT-05, T-FLOW-03 | D-03, D-10, D-11 | C03.6 | — |
 | [T-BLT-07](epics/BLT/tasks/T-BLT-07-facade-by-form.md) | The translator and SMT emit by form: FACADE replaces the library tables | `todo` | — | M |  | W14 | T-BLT-06, T-CHK-06, T-FLOW-09, T-FLOW-14, T-P2-55, T-PS-17 | D-03, D-10 | C03.1, C03.2, C03.6 | — |
 | [T-BLT-08](epics/BLT/tasks/T-BLT-08-constructor-forms.md) ★ | Constructor forms: new Map(m), new Map(entries) and new Set(s) are translated and agree with Node; other arguments are refused | `todo` | — | M |  | W15 | T-BLT-07, T-CHK-06, T-FLOW-06, T-P2-55 | D-03, D-10, D-11 | C03.5, C03.11 | T-P2-59 |
 | [T-BLT-09](epics/BLT/tasks/T-BLT-09-close-the-catalogue.md) | Close the catalogue: parity test deleted, an id-literal gate, a form-to-spec check, and the process documents updated | `todo` | — | S |  | W16 | T-BLT-08, T-TRK-01 | D-03, D-10 | C03.2, C03.7 | — |
@@ -309,7 +312,7 @@ T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T-CHK-06 → T
 | [T-VAL-02](epics/VAL/tasks/T-VAL-02-one-string-strict-decoders.md) | One in-memory string, strict decoders and the wire laws, in TS and Lean | `done` | claude-impl-val02 | M | soundness | W3 | T-VAL-01, T-SRC-01, T-P4-07, T-PS-17 | D-04, D-10 | C04.4, C04.6 | — |
 | [T-VAL-03](epics/VAL/tasks/T-VAL-03-value-codec.md) | ValueCodec: one owner of encodability, with exact encode, decode and inhabits through the declaration lens | `done` | claude-impl-val03 | M | soundness | W4 | T-VAL-02, T-SRC-01 | D-04, D-10 | C04.2, C04.7 | — |
 | [T-VAL-04](epics/VAL/tasks/T-VAL-04-consumers-through-codec.md) | Every consumer encodes and decodes through ValueCodec; ValueTypeContext and the alias walks are deleted | `done` | claude-impl-val04 | L |  | W5 | T-VAL-03, T-BUG-01, T-PIPE-01, T-P4-07, T-PS-17 | D-04, D-09, D-10 | C04.2, C04.3 | — |
-| [T-VAL-05](epics/VAL/tasks/T-VAL-05-lean-codecs-from-forms.md) | Lean codecs rendered from value forms; thrown values of every encodable type go through them | `todo` | — | L |  | W11 | T-VAL-04, T-FLOW-05, T-RUN-01, T-P2-55 | D-04, D-10, D-11 | C04.2, C04.5, C04.6 | — |
+| [T-VAL-05](epics/VAL/tasks/T-VAL-05-lean-codecs-from-forms.md) ★ | Lean codecs rendered from value forms; thrown values of every encodable type go through them | `todo` | — | L |  | W11 | T-VAL-04, T-FLOW-05, T-RUN-01, T-P2-55 | D-04, D-10, D-11 | C04.2, C04.5, C04.6 | — |
 | [T-VAL-06](epics/VAL/tasks/T-VAL-06-drt-generator-through-forms.md) | The DRT generator derives inputs through value forms; a declaration without a form is not run, with its oracle refusal text | `todo` | — | M |  | W14 | T-VAL-05, T-CLAIM-04, T-P4-07 | D-04, D-10 | C04.2 | — |
 | [T-VAL-EXIT](epics/VAL/tasks/T-VAL-EXIT-val-exit.md) | Close VAL: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W15 | T-VAL-01, T-VAL-02, T-VAL-03, T-VAL-04, T-VAL-05, T-VAL-06 | D-04, D-09, D-10 | — | — |
 
@@ -369,7 +372,7 @@ T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T-CHK-06 → T
 | [T-CHK-02](epics/CHK/tasks/T-CHK-02-detached-type-mapping.md) | Detached type mapping owned by types.ts; withScratch is deleted | `done` | claude-impl-chk02 | M |  | W4 | T-CHK-01, T-SRC-02, T-P2-56, T-PS-18, T-PS-22 | D-09, D-10 | C09.3 | — |
 | [T-CHK-03](epics/CHK/tasks/T-CHK-03-type-mapper-through-adapter.md) | The type mapper through the adapter, with flags decoded by enum | `done` | claude-impl-chk03 | M |  | W5 | T-CHK-02 | D-09, D-10 | C09.1, C09.2, C09.5 | — |
 | [T-CHK-04](epics/CHK/tasks/T-CHK-04-lowering-through-adapter.md) | Lowering and call-flows through the adapter; call-flows tested through its own interface | `done` | claude-impl-chk04 | L |  | W6 | T-CHK-03, T-BUG-05 | D-09, D-10 | C09.1, C09.2, C09.4, C09.5 | — |
-| [T-CHK-05](epics/CHK/tasks/T-CHK-05-effect-adapter-and-mono.md) ★ | The Effect library adapter and mono through the checker adapter | `claimed` | impl-chk05 | M |  | W7 | T-CHK-04 | D-09, D-10 | C09.1 | — |
+| [T-CHK-05](epics/CHK/tasks/T-CHK-05-effect-adapter-and-mono.md) | The Effect library adapter and mono through the checker adapter | `done` | impl-chk05 | M |  | W7 | T-CHK-04 | D-09, D-10 | C09.1 | — |
 | [T-CHK-06](epics/CHK/tasks/T-CHK-06-admit-fixed-tuples.md) ★ | Admit fixed tuples: optional, rest and variadic members refused by kind, and every tuple the translator now sees modelled or refused | `todo` | — | L | soundness | W13 | T-CHK-03, T-BLT-06, T-VAL-05, T-FLOW-05, T-P2-55 | D-09, D-10, D-11 | C09.2 | T-P0-67 |
 | [T-CHK-07](epics/CHK/tasks/T-CHK-07-close-the-seam.md) | Close the seam: checker types stop being exported, the ratchet goes, a hygiene self-test, census wall time within 10 % | `todo` | — | S |  | W8 | T-CHK-05, T-P2-56 | D-09, D-10 | C09.1 | — |
 | [T-CHK-08](epics/CHK/tasks/T-CHK-08-externals-record-parameters.md) | Externals record their checker-resolved parameter types, or the empty params are made normative | `todo` | — | S |  | W10 | T-CHK-04, T-BLT-03 | D-09, D-10 | C09.6 | — |
