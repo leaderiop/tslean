@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-BLT-10, T-BLT-08, T-OUT-03]
+depends_on: [T-BLT-10, T-BLT-08, T-OUT-03, T-CHK-11]
 human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
