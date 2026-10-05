@@ -3,7 +3,7 @@ id: T-PIPE-09
 title: "Harden the tests T-PIPE-05 left with surviving mutations: the drt command's oracle-build exit code, the profile arithmetic, and seam rule (c); refresh two stale comments"
 phase: PIPE
 lane: evidence
-status: claimed
+status: review
 owner: impl-T-PIPE-09
 claimed_at: 2026-10-05T00:17Z
 size: S
@@ -89,10 +89,10 @@ No change. Tests call `runDrtCommand(argv): Promise<number>`, `profileCases`, `c
 - **Kept unchanged:** every other existing test of both files; the DRT reports and gates.
 
 ## Acceptance criteria
-- [ ] `pnpm vitest run packages/cli/test/drt.test.ts packages/cli/test/lean-toolchain.test.ts` → exit 0, also with `TSL_LAKE=/nonexistent` (counts before and after recorded).
-- [ ] M1-M12 each recorded; M1, M4, M5, M7, M10 (or its removal) and M11 are KILLED or justified; no unexplained survivor.
-- [ ] `git diff --stat main` shows only the four `touches` files (the script changes are comments, plus at most the removed branch).
-- [ ] `node scripts/check-lean-seam.mjs` → exit 0; `pnpm check` → exit 0; `node .tasks/tracker.mjs` → exit 0.
+- [x] `pnpm vitest run packages/cli/test/drt.test.ts packages/cli/test/lean-toolchain.test.ts` → exit 0, also with `TSL_LAKE=/nonexistent` (counts before and after recorded).
+- [x] M1-M12 each recorded; M1, M4, M5, M7, M10 (or its removal) and M11 are KILLED or justified; no unexplained survivor.
+- [x] `git diff --stat main` shows only the four `touches` files (the script changes are comments, plus at most the removed branch).
+- [x] `node scripts/check-lean-seam.mjs` → exit 0; `pnpm check` → exit 0; `node .tasks/tracker.mjs` → exit 0.
 
 ## Pitfalls
 - **A stub `lake` must not leak.** Put it in a temp dir, restore `TSL_LAKE`, never write to the repository's `.lake`.
@@ -106,3 +106,22 @@ No change. Tests call `runDrtCommand(argv): Promise<number>`, `profileCases`, `c
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T02:30Z · impl-T-PIPE-09 · claimed → review
+- Did: `packages/cli/test/drt.test.ts` (+14 tests: command-level exit 2 for TSL_LAKE=/nonexistent, a wrong-version stub lake (asserts no build call, only `env lean --version`), a right-version stub whose `build` fails (stderr = `drt: ` + `built.detail`), nothing written under `--out`; `--no-build` path left as is; literal profile arithmetic over a synthetic corpus (3 with params + 2 nullary + refused + unexported + mutating => 333_333, no-division-by-zero, `cases` wins, `pr`), `NIGHTLY_MIN_TOTAL === 1_000_000`; `corpusFunctions` over the real `apps/field-path-shape.ts` TSIR with two functions' effect summaries patched (`samePath` `[l:b]` => `[1]`, `isStrictPrefix` `[l:longer,l:shorter]` => `[0,1]`, others `[]`); a doMock test that the command's own `runnable` filter drops a mutating function; the recomputing assertion deleted, its `--only` and `< NIGHTLY_MIN_TOTAL/10` parts kept; stale header comment fixed). `packages/cli/test/lean-toolchain.test.ts` (+3 tests: non-normalised `cli/./src/` and `cli/test/../src/` imports fail with `rule (c)` (door and `cli/./test/` spellings pass); `packages/drt/test/run.test.ts` importing a cli source fails in a tree with no exemption; EXEMPT_UNTIL guard, chosen form: import the exported map and assert that no key starts with `packages/drt/test/` and that no key naming an existing `packages/<not cli>/test/**` file contains a cli-source import other than the module door). `scripts/run-check.mjs:36` comment names `packages/translate/test/oracle.test.ts` and `packages/cli/test/drt-gate.test.ts`. No production code changed.
+- Acceptance:
+  - `pnpm vitest run packages/cli/test/drt.test.ts packages/cli/test/lean-toolchain.test.ts` -> exit 0; 44 passed before, 58 passed after (drt 9 -> 20, lean-toolchain 35 -> 38)
+  - same with `TSL_LAKE=/nonexistent` -> 58 passed
+  - `node scripts/check-lean-seam.mjs` -> exit 0 (909 files, 9 frozen exemptions)
+  - `pnpm typecheck:packages` -> exit 0; `node scripts/check-front-hygiene.mjs` -> exit 0; `node .tasks/tracker.mjs` -> exit 0; `node scripts/check-plan.mjs` -> exit 0
+  - `pnpm check` (scripts/** touched; comment only) on tree 4ed3f16a, HEAD 5ffb4976 -> exit 0, "all steps passed", the 3 known evaluate-decision.differential KNOWN-FAILURE lines, no flake
+  - `git diff --stat main...HEAD`: the three touches files only (`lean-toolchain.test.ts`, `drt.test.ts`, `run-check.mjs`); `check-lean-seam.mjs` unchanged (M10 killed, branch stays)
+- Tree: 4ed3f16a3366ffd5883c4a4dbd60ccdeb4ce1d4c (code commit 5ffb4976; the handoff commit changes only this task file); base 836581ef
+- Baseline-only: yes
+- Probes (each mutation applied, both files run, reverted): M1 KILLED (drt.test.ts: wrong-version and failing-build command tests); M2 KILLED (missing-toolchain command test, and the existing CLI `drt with TSL_LAKE=/nonexistent` test); M3 (swallow, no message) KILLED (same two); M4 KILLED ("floor and PR count" literal, no-divide); M5 KILLED (synthetic nightly 333_333, no-divide); M6 KILLED (no-division-by-zero); M7 KILLED (mutating-function profile tests, synthetic nightly); M8 KILLED, only by the doMock test: the translator refuses a mutating function (`funs.ts:83`), so with the real pipeline `refused` hides the command's `mutatesParams` filter (equivalent in practice, a guard if the translator stops refusing); M9 KILLED (corpusFunctions mutatesParams test); M10 KILLED (`cli/./src/` test); M11 KILLED (EXEMPT_UNTIL guard); M12 KILLED (existing (c) test and "the repository passes"). Survivors: none.
+- Regenerated artifacts: unchanged
+- Flakes: none (load 21 at start of the full run)
+- Evidence: commit 5ffb4976
+- Deviations: (1) the `stub lake` tests set `TSL_LAKE` through `globalThis.process.env` (the cli test tsconfig has no node `process` typing), restored in `afterEach`. (2) M10 decision: no removal. `../../cli/./src/x.ts` and `../../cli/test/../src/x.ts` resolve into `packages/cli/src/` but contain neither `packages/cli/src` nor `cli/src/`, so the resolved-path branch is live; tests pin it. (3) Stale comment in `drt.test.ts` named `check-step 80-drt-pr` as the other place the gate runs, kept.
+- Open: gap, no filing needed: `runnable` in `commands/drt.ts` is only exercised through a mocked corpus because the translator refuses mutating functions; if that guard is ever the only one, nothing else tests it end to end. Not a defect.
+- Next: T-PIPE-06 may empty `EXEMPT_UNTIL`; the new guard does not pin its content.
