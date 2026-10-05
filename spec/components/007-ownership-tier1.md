@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.11 |
+> | Revision | 1.12 |
 > | Effective Date | 2026-10-05 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.12 (2026-10-05): CCR-EL-208 — T-FLOW-11 (C01.7, C03.1; D-02, D-10 §7) makes the relation at an opaque call site total. §6 *Non-record values* replaces the open-ended list of constructors ("a parameter type none of these … is not related; such a call's argument is then an opaque value to the model") by the rule table R1 to R9 over the checker adapter's decoded types, the catalogue's `libTypeFacts` replacing the `ELEMENT_CONTAINERS` name table: a union, an intersection, an iterable-like reference, a tuple, a callable type and an index-signature type are related by a named rule, a type no declared record is reachable in is related vacuously (R8), and any other parameter type is a residual that is related vacuously when the argument holds no non-record value (R9a) and otherwise refused `TSL-E305` (R9b); no residual kind is ASSUMED (R9c has no producer). Behaviour change: a call whose parameter type was silently left unrelated (an intersection or tuple the mapper refuses, a type parameter, a mapped or conditional type) is now related or refused. No diagnostic code is added. |
 > | Change History | 1.11 (2026-10-05): CCR-EL-201 — T-BLT-05 (C03.9, C03.10, C03.2; D-03 §7, D-10 §3) re-expresses R-Exact's reflective list (§6) and the refused realm operations (§10) as catalogue facts and deletes the text-keyed tables. §4a names the built-in catalogue (`packages/tsir/src/builtins/`, `facts.writes`) instead of the receiver-mutation table T-BLT-02 deleted from `packages/front/src`. §6's reflective reads are the catalogue rows whose `facts.reflects` is set — `Object.keys`/`values`/`entries`/`getOwnPropertyNames`/`getOwnPropertyDescriptors`/`getOwnPropertyDescriptor`/`getOwnPropertySymbols`/`hasOwn`, `Object.assign` (its sources), `Object.prototype.hasOwnProperty`/`propertyIsEnumerable`, `Reflect.has`/`get`/`ownKeys`/`getOwnPropertyDescriptor` and `JSON.stringify` (deep) — read by `ownership/exact.ts#reflectiveReads` through `builtinCallOf`; `ownership/exact.ts` no longer keeps `OWN_KEY_READERS`, the loose `Object`/`JSON` owner test or T-BUG-05's `REFLECTIVE_READERS`. §10's refused operations are the rows whose `facts.realm` is `refused` (twelve: `Reflect.get`/`set`/`has`/`ownKeys`/`defineProperty`/`setPrototypeOf`/`deleteProperty`, `Object.defineProperty`/`defineProperties`/`setPrototypeOf`, `new Proxy`, `Proxy.revocable`), recognised in `lower/expr.ts#lowerCall` by resolved origin; `ownership/realm.ts#realmOperationRefusal(ref)` spells the message from the ref and `REALM_REFUSED`/`REFLECTED_OPERATIONS`/`reflectedOperationRefusal` are gone. No rule changes: the refused set and the diagnostics are T-BUG-05's. `structuredClone` is a global function with no catalogue member (a bare global identifier has no owner symbol); it is refused earlier (TSL-E213) and is not a row. |
 > | Change History | 1.10 (2026-10-05): CCR-EL-202 — T-FLOW-07 (C01.5; D-02 Decision 8) replaces the black-box `widening-flows.test.ts` with the source guard `conversion-point-guard.test.ts`; §6 now names the guard, which keeps the translator to one conversion point (`convert.ts`, applied once in `emitExpr`). No rule changes.
 > | Change History | 1.9 (2026-10-04): CCR-EL-192 — T-FLOW-04 (C01.1, C01.2, C01.4, C01.9; D-02 Decision 5) makes §6 read the flow-position table of EL-COMP-005 §6.1 instead of two hand-kept enumerations. The *Widening* list (a `let`, a `return`, a lambda body, a required field, a same-program argument, a conditional arm, a cast, a thrown value) and the *Non-record values* list (a whole-local assignment, every literal field and item, a logical operand, a local function value, the flows inside array, `Map` and `Set` calls) are replaced by one rule: both predicates (`missingOnWidening`, `nonRecordFlow`) run at EVERY flow site, `checkOnly` ones included. The positions the lists skipped are now visited: an assignment to a field or element place (`box.f = xs`, `a[i] = r`; C01.9), a logical operand, an array item, an optional record slot, a `spreadMerge` props field, and an argument of a local function value or a modelled library call for the widening predicate. `missingOnWidening` also mirrors the variant injection from a separately declared record into a union (every absent optional field of the matching variant) and functions with variance. The *Non-record values* paragraph is kept for the opaque sites, related at lowering. No diagnostic code changes. |
@@ -371,24 +372,45 @@ library call, an external, an Effect adapter call) and every `new` on a library 
 against the checker's RESOLVED signature: each argument's type is related to its instantiated
 parameter type (type arguments inferred or given explicitly; a rest parameter's element), with
 the same relation, a function argument against its parameter's function type with the parameters
-contravariantly. A parameter type the type mapper cannot represent is taken apart: a union by the
-constituents the argument is assignable to (a flow only when every one of them is one), an
-iterable-like library type (`ArrayLike<T>`, `Iterable<T>`, `ConcatArray<T>`, …) by its element
-against the elements the argument supplies (an array's, a `Set`'s or a tuple's elements, a
-string's characters, a `Map`'s `[key, value]` entries, an array-like record's index fields; a
-tuple element type the mapper does not take, element by element), a function type by its call
-signature (each parameter the callee passes against the function argument's own parameter, the
-argument's result against the signature's result: `String#replace`'s
-`(substring: string, ...args: any[]) => string`, `Effect.map`'s callback), and an
-index-signature object type (`Object.values<T>`'s `{ [s: string]: T }`) by its value type against
-the argument record's fields (second review of T-P3-15: `Array.from<Len>(s)`,
-`Array.from(m, (l: Len) => l)`, `new Map<string, Len>(m)`, `Object.values<Len>({ a: xs })` and
-`s.replace("a", (m: Len) => …)` compiled and credited assumption 6). A finding refuses the call
-with `TSL-E305` located at the argument. A parameter type, or a part of one, that is none of these
-(a library type the mapper cannot represent, is not iterable-like, has no call signature or
-index signature, such as an iterator the mapper refuses) is not related; such a call's argument
-is then an opaque value to the model, and the call is only as sound as the external's contract
-(§9).
+contravariantly. The relation is TOTAL over the parameter type (T-FLOW-11, C01.7): every argument is
+related to its parameter type by `relateArgument` (`packages/front/src/lower/call-flows.ts`), which
+asks the rules below in order, the first that applies deciding, and there is no outcome "nothing":
+a parameter is related by a named rule, or refused, and none is silently left unrelated. The rules
+read the type through the checker adapter (`typeFacts`, `unionParts`, `intersectionParts`,
+`typeArguments`, `tupleElements`, `indexInfos`, `callSignatures`, `isAssignable`) and the
+catalogue's `libTypeFacts`, never a table of library names kept here.
+
+| # | Parameter type (decoded) | Rule |
+| --- | --- | --- |
+| R1 | one the type mapper takes | the non-record flow of the argument's mapped type into the mapped parameter type; for an index-signature `Map` mapping, also the argument record's fields against the value type |
+| R2 | a union | the constituents the argument is assignable to (all of them when none is, or when the argument has no checker type): related when one of them is, a flow only when EVERY candidate has one, else the residual of a candidate that could not be related. A checker panic is loud (the declaration is refused `TSL-E241`), never a candidate dropped |
+| R3 | an intersection | a flow when ANY constituent has one |
+| R4 | a reference whose target the catalogue gives an element argument (`ArrayLike<T>`, `Iterable<T>`, `ConcatArray<T>`, …: `libTypeFacts`) | that type argument against EVERY element the argument supplies: an array's, a `Set`'s or a tuple's elements, a string's (or a string enum member's) characters, a `Map`'s `[key, value]` entries, an array-like record's index fields; for an argument whose own type says nothing, the element argument of its own checker type |
+| R5 | a tuple the mapper does not take | element-wise by kind: required and optional positions against the elements supplied at them, rest against the remaining ones, variadic against the remaining ones as a tuple |
+| R6 | a type with call signatures, against a function argument | each parameter the signature passes against the function's own (contravariantly), the function's result against the signature's result (`String#replace`'s `(substring: string, ...args: any[]) => string`) |
+| R7 | a type with index signatures | the value type against the argument's property values (a numeric index: the index fields only; an array's or a tuple's elements) |
+| R8 | a type no declared record is reachable in: its type facts are all in {`any`, `unknown`, `never`, `number`, `string`, `boolean`, `bigint`, a literal, `undefined`, `null`, `void`, `symbol`} (or a type the mapper takes that reaches no declared record), or an object type (not a mapped one) whose properties, index signatures and call signatures are all such | related vacuously: no non-record value can land at a declared record there |
+| R9 | anything else (an unresolved type parameter, a mapped or conditional type, an object type the mapper refuses) | a residual, handled below |
+
+A flow is refused with `TSL-E305` located at the argument. Where a rule meets a nested type it
+cannot relate (a rest element, a callback's result, an index signature's value) it yields a
+residual for that type, and a walk deeper than eight levels is a residual too. A residual is
+handled as follows:
+
+* **(a)** if the argument's mapped type holds no non-record value at any depth (every value
+  reachable through record fields, a union's variants and options is itself a record), nothing
+  non-record can land anywhere: the argument is related vacuously;
+* **(b)** otherwise the call is refused with `TSL-E305` at the argument: "the parameter type
+  `<type>` of `<callee>` (a `<kind>`) cannot be related to argument `<n>`: a non-record value could
+  land at a declared record there (spec 007 §6)";
+* **(c)** a residual kind may be ASSUMED (a located reliance on realm assumption 6,
+  `a:realm.6.<name>.<n>`) only when a census shows a declaration refused by (b) whose kind a Node
+  probe shows cannot deliver the flow. The census of the qadi core and of `fixtures/apps` shows no
+  such declaration, so no residual kind is assumed and (c) has no producer.
+
+(Review of T-P3-15 found the flows that `Array.from<Len>(s)`, `Array.from(m, (l: Len) => l)`,
+`new Map<string, Len>(m)`, `Object.values<Len>({ a: xs })` and `s.replace("a", (m: Len) => …)`
+make; they are R4, R4, R4, R7 and R6.)
 
 The test of the flow sites also places an array probe at every flow site and requires this finding there.
 

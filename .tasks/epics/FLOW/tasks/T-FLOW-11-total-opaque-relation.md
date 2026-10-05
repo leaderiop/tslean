@@ -3,7 +3,7 @@ id: T-FLOW-11
 title: "The opaque-site relation is total: every residual parameter is related, refused, or a located ASSUMED reliance"
 phase: FLOW
 lane: front
-status: claimed
+status: review
 owner: impl-T-FLOW-11
 claimed_at: 2026-10-05T12:17Z
 size: M
@@ -18,6 +18,7 @@ touches:
   - "fixtures/golden/tsir/**"
   - ".reports/tsl/census/qadi.json"
   - "spec/components/007-ownership-tier1.md"
+  - "packages/front/test/lower-panic.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -142,15 +143,15 @@ export function relateArgument(adapter: CheckerAdapter, types: TypeMapContext, a
   - `opaque-call-guard.test.ts` (T-FLOW-08).
 
 ## Acceptance criteria
-- [ ] Silent misses recorded — the handoff lists each probe's outcome before (found / silent / refused) and after (rule or residual outcome)
-- [ ] Total relation — `pnpm vitest run packages/front/test/call-flows.test.ts` → all pass; every rule R1–R9 and residual outcome (a)/(b) has a test; (c) has one if used
-- [ ] Table gone — `rg -n "ELEMENT_CONTAINERS" packages` → no match
-- [ ] No silent path — `rg -n "return undefined" packages/front/src/lower/call-flows.ts` → none inside the relation functions (the reviewer checks each remaining occurrence)
-- [ ] Census — the goldens check passes after justified regeneration, and `.reports/tsl/census/qadi.json` is regenerated with the delta listed in the handoff
-- [ ] Spec — `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0; spec 007 §6 has the rule table and no open residual sentence
-- [ ] Regenerated artifacts (D-11 R2/R3): after the TSIR and Lean generators, `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, and `pnpm vitest run packages/cli/test/verify.test.ts` passes. Claims comparison: `diff <(git show main:packages/cli/test/golden/corpus.report.digest.json | jq '{verdict, steps, summary, register, theorems}') <(jq '{verdict, steps, summary, register, theorems}' packages/cli/test/golden/corpus.report.digest.json)` → empty, or every changed line is listed and justified in the handoff. A theorem leaving `PROVEN`, a verdict or step-status change, or a removed register id blocks the merge unless this task names it as expected. Reviewer (PROTOCOL §9, D-11 R4): after rebasing, re-run the generators in order (TSIR goldens → Lean corpus → digest) and repeat the comparison against the rebased `main`.
-- [ ] `pnpm check` exits 0
-- [ ] `node .tasks/tracker.mjs` exits 0
+- [x] Silent misses recorded — the handoff lists each probe's outcome before (found / silent / refused) and after (rule or residual outcome)
+- [x] Total relation — `pnpm vitest run packages/front/test/call-flows.test.ts` → all pass; every rule R1–R9 and residual outcome (a)/(b) has a test; (c) has one if used
+- [ ] Table gone (NOT MET, see Open 1: the private `ELEMENT_CONTAINERS` constant of `packages/tsir/src/builtins/catalogue.ts` and a test title in `builtins-catalogue.test.ts` still match; `call-flows.ts` is clean) — `rg -n "ELEMENT_CONTAINERS" packages` → no match
+- [x] No silent path — `rg -n "return undefined" packages/front/src/lower/call-flows.ts` → none inside the relation functions (the reviewer checks each remaining occurrence)
+- [x] Census — the goldens check passes after justified regeneration, and `.reports/tsl/census/qadi.json` is regenerated with the delta listed in the handoff
+- [x] Spec — `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0; spec 007 §6 has the rule table and no open residual sentence
+- [x] Regenerated artifacts (D-11 R2/R3): after the TSIR and Lean generators, `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, and `pnpm vitest run packages/cli/test/verify.test.ts` passes. Claims comparison: `diff <(git show main:packages/cli/test/golden/corpus.report.digest.json | jq '{verdict, steps, summary, register, theorems}') <(jq '{verdict, steps, summary, register, theorems}' packages/cli/test/golden/corpus.report.digest.json)` → empty, or every changed line is listed and justified in the handoff. A theorem leaving `PROVEN`, a verdict or step-status change, or a removed register id blocks the merge unless this task names it as expected. Reviewer (PROTOCOL §9, D-11 R4): after rebasing, re-run the generators in order (TSIR goldens → Lean corpus → digest) and repeat the comparison against the rebased `main`.
+- [ ] `pnpm check` exits 0 (not run: the diff touches no scripts/**, vitest.config.*, package.json, lockfile, lakefile, lean-toolchain or schema.ts; the cheap gate set is in the handoff)
+- [ ] `node .tasks/tracker.mjs` exits 0 (NOT MET, see Open 2: V8 against T-BLT-08 until a plan commit adds the edge; the T-OUT-06 V10 error is already on main)
 
 ## Pitfalls
 - **Soundness direction.** A residual defaults to refusal. ASSUMED needs evidence (a Node probe) and makes the declaration's claims depend on realm assumption 6, so it is reported by T-CLAIM-02's ASSUMED producer. Never "related" without a named rule.
@@ -165,3 +166,50 @@ export function relateArgument(adapter: CheckerAdapter, types: TypeMapContext, a
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T16:05Z · impl-T-FLOW-11 · claimed → review
+- Did: `packages/front/src/lower/call-flows.ts`: `ELEMENT_CONTAINERS`, `flowInto`, `signatureFlow`, `indexFlow`, `elementFlow` deleted; one total function `relateArgument(adapter, types, scratch, arg, argMapped, param, at): Relation` (`related(rule) | flow | residual`), eight named rule functions (`mappedRule` R1, `unionRule` R2, `intersectionRule` R3, `libContainerRule` R4 via `libTypeFacts`, `tupleRule` R5, `signatureRule` R6, `indexRule` R7, `inertRule` R8) asked in order, then R9: (a) `related("R9a")` when `nonRecordWithin(argMapped)` finds nothing, (b) `residual` refused `TSL-E305` at the argument with the pinned message. Nested types are related by the same walk (`relate`, depth 8, over the supplied element / callback result / index value), a walk beyond depth 8 is a residual. Tests: `packages/front/test/call-flows.test.ts` (+104 tests: one per rule related and flow, every residual kind, R9a/R9b through `lowerOpaqueCall`, synthetic argument types, totality list); fixture `fixtures/call-flows/input.ts` (+ ~60 probes); `lower-panic.test.ts` (3 UNREACHED entries for the relation's intersection and tuple reads, 1 for the residual type text; the stale `elementFlow` entry deleted); spec 007 §6 (rule table R1-R9, residual outcomes (a)(b)(c)) rev 1.12 and `spec/README.md` rev 1.206 with CCR-EL-208.
+- Acceptance:
+  - `pnpm vitest run packages/front/test/call-flows.test.ts` exit 0 (105 tests)
+  - `pnpm vitest run packages/front` exit 0 on the final tree (61 files, 4276 tests, includes `lower-panic.test.ts` and `library-callback-facts.test.ts`)
+  - `rg -n "ELEMENT_CONTAINERS" packages`: 4 matches, ALL in `packages/tsir/src/builtins/catalogue.ts` (355, 356, 359) and `packages/tsir/test/builtins-catalogue.test.ts` (99); none in `packages/front` (NOT MET, Open 1)
+  - `rg -n "return undefined" packages/front/src/lower/call-flows.ts` : 2 lines (448, 467), both in `libraryCallFlowRefusal` ("no refusal"), none in the relation functions
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` exit 0 (48 goldens byte-identical); `gen-corpus-lean.mjs --check` exit 0 (129 files); `gen-loop-examples.mjs --check` exit 0; `gen-lean-grids.mjs --check` exit 0; `gen-lean-tokens.mjs --check` exit 0
+  - `node scripts/tsl-census.mjs` exit 0 on this tree and on a clean worktree of the base commit 6f33e81e (`../tsl-base-T-FLOW-11`); `cmp` of the two `.reports/tsl/census/qadi.json` exit 0, and both equal the committed file (qadi @ c75220e86f3a): the delta is EMPTY, so `qadi.json` is not in the diff
+  - `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` exit 0 (verdict pass, 586 theorems PROVEN); the digest file is unchanged by git, so the claims-part diff against main is empty; `pnpm vitest run packages/cli/test/verify.test.ts` exit 0 (19 tests)
+  - `node spec/scripts/check-registries.mjs` exit 0; `check-links.mjs` exit 0; `check-ccr.mjs` exit 0
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0
+  - `pnpm vitest run tests/vitest-projects.test.ts tests/test-tree-purity.test.ts` exit 0 (39 tests)
+  - `node scripts/check-plan.mjs` exit 1 and `node .tasks/tracker.mjs` exit 1: both errors are plan lint, not this diff: (1) V8 `T-FLOW-11` vs `T-BLT-08` on `lower-panic.test.ts` (caused by the §6.3 touches amendment below; one `depends_on` edge on a plan commit clears it, verified locally by adding `T-FLOW-11` to T-BLT-08 and reverting), (2) V10 `T-OUT-06` vs in-flight `T-P2-57`, present on main at the base commit (base `node .tasks/tracker.mjs` exit 1)
+  - `pnpm vitest run tests/check-plan.test.ts`: 1 failure ("loads both roots into one valid graph"), the same two plan errors
+- Silent misses (outcome before -> after, per probe; Node witness: a value that lands where the callee spreads or reads it as `Len` loses `length`: `({ ...[1, 2] }).length` is `undefined`, `[[1, 2]].map((l) => ({ ...l }).length)` is `[undefined]`):
+  - `intersectionIterable` (`Iterable<Len> & { extra?: number }` <- `number[][]`): SILENT -> flow at `[]` (R3 then R4)
+  - `genericParam` (`T` unresolved <- `number[]`): SILENT -> residual (b), `type parameter`, refused
+  - `mappedParam` (`{ [K in keyof T]: Len }`): SILENT -> residual (b), `mapped type`
+  - `conditionalParam` (`T extends string ? Len : number`): SILENT -> residual (b), `conditional type`
+  - `genericWrappedArg` (mapped type, record arg holding a number): SILENT -> residual (b)
+  - `genericRecordArg` (mapped type, arg `Chain`, records only): silent -> `related(R9a)` (vacuous, correctly)
+  - new, found by the totality: `String.raw(t, 1, 2)` object parameter, `flatMap`'s `U | ReadonlyArray<U>` result, a string enum into `Iterable<Len>`, a callback passed an `any` parameter that takes a `Len`: all silent before; related (R8, R6 via union, R4 flow, residual).
+  - unchanged (found before and after): the nine T-P3-15 probes of `ownership-exact.test.ts` and `call-flows.test.ts` (`fromCallback`, `arrayOf`, `fill`, `mapSet`, `fromString`, `fromMapCallback`, `mapFromMap`, `values`, `replaceCallback`), `unionParam`, `intersectionParam` (the mapper merges it, R1), `tupleParam`, `tupleRest` (the mapper takes the tuple as an array, R1); messages unchanged byte for byte.
+- Tree: see the commit (`git rev-parse HEAD^{tree}` after this entry); base 6f33e81e (claim commit d81b7370 below it)
+- Baseline-only: no (not a reviewer run); the full `pnpm check` was not run (not gate-triggering)
+- Probes: mutations of `call-flows.ts` run against `call-flows.test.ts`, each restored. 38 + 17 + 6 + 5 mutants; all KILLED except: (M5) `unionRule` returns `flow ?? residual` instead of `residual ?? flow` when one union holds both: both refuse, only the message differs, and no reachable probe has an assignable residual candidate beside a flow candidate (the single-candidate messages are pinned); (H7b) `isInert` without `facts.length > 0`: no type with an empty fact set reaches a rule that decides on it (the `object` keyword is mapped by R1); (H14) `reachesRecord` of `lib`/`opaque` returning false: the mapper does not yield either for an element type any probe names (defensive: unknown is conservative). Killed set covers: R1 flow and index fallback, R2 related/flow/assignable filter, R3 flow and residual, R4 skipped/unknown-elements/checker-element fallback, string/Map/index-field/enum supply, R5 rest/variadic/unknown supply, R6 params/result/passed-any, R7 string flag/skipped/residual, R8 never/`any`, R9a both directions, nonRecordWithin fields and variants, residual refusal, depth guard and its boundary, `holdsNoRecord` union/intersection/mapped/properties/index/signatures/depth, `reachesRecord` array/tuple/map/fn/option/union.
+- Regenerated artifacts: unchanged (TSIR goldens, Lean corpus, loop examples, grids, tokens, digest, `qadi.json` all byte-identical); claims-part diff of the digest: empty
+- Flakes: none (`tests/test-tree-purity.test.ts` passed alone with the other file; load average 7 to 10 during the runs)
+- Evidence: census run on this tree wrote, outside the repo, `../qadi/node_modules/.cache/tsl-census/*` (per-file tsconfigs; T-TRK-16); nothing else under `../qadi`. Verify report `.reports/tsl/verify/report.json` is untracked and not committed.
+- Deviations:
+  1. `relateArgument` takes the open `DetachedMapper` session as an extra parameter (`scratch`) next to `types`: the mapped types it relates (and the declarations they register) live only inside that session, so a per-call `mapTypeDetached` would roll the declarations back before `nonRecordFlow` reads them. Accepted by me; reviewer to confirm.
+  2. `Relation` has no `assumed` arm: Instruction 5 and the Interface make it conditional on census evidence, the census (qadi core, `fixtures/apps`) refuses nothing by R9b, and an arm without a producer would let a caller drop it silently. R9c is documented in spec 007 §6 as having no producer. No `lower/context.ts`, `lower/module.ts` or `extract.ts` change ("no ASSUMED residual needed").
+  3. R2 keeps today's loud panic behaviour (`certain`: a panic on a constituent's assignability throws and the declaration is refused `TSL-E241`; pinned by the T-CHK-04 tests "a panic on the assignability of a constituent fails loudly") instead of the Pitfall's "a panic makes a constituent a candidate": a wrongly kept candidate would end the walk without the flow, so a candidate on panic can LOSE a refusal, contrary to the task text.
+  4. R9(a) "arrays of records" in the task text: an array is a non-record value (structurally a `Len`), so `nonRecordWithin` does not look through it; only record fields, a union's variants and options are walked. Consequently R9a is narrow (a record holding a scalar field is residual (b)). The census shows this refuses nothing in qadi or `fixtures/apps`.
+  5. R8 is wider than the table's `typeFacts` subset: the `*Like` facts of the same kinds count (a `string` has `stringLike`), and an object type (not mapped) whose properties, index signatures and call signatures are all inert or hold no record is vacuous (`String.raw`'s `{ raw: readonly string[] | ArrayLike<string> }`, which the new relation otherwise refused: `externals-params` and `panic` fixtures went red/unreached). A record-free mapped type, or a union/intersection of such, is vacuous too. Spec 007 §6 states this.
+  6. Beyond the table, the relation also carries: a string enum supplies its characters (R4); an unmapped value an argument function receives from a callee (`...args: any[]`) is residual only when the function's own parameter is a declared record; R6 and R7 relate a signature's result and an index value with the whole relation (so `flatMap`'s `U | ReadonlyArray<U>` is R2, no regression: `library-callback-facts.test.ts` caught it).
+  7. §6.3 touches amendment: `packages/front/test/lower-panic.test.ts` added (its `UNREACHED` entry for the deleted `elementFlow` tuple branch and the sweep's reads of the new relation had to change). Checked: no in-progress task touches it; open T-CHK-13 depends on this task; open T-BLT-08 does not, so V8 needs the edge (Open 2).
+  8. `.reports/tsl/census/qadi.json`, `fixtures/golden/tsir/**` and the digest are in `touches` but unchanged: the delta is empty.
+  9. Not changed on purpose: the early `continue` of `libraryCallFlowRefusal` when the argument or parameter type is absent or the ARGUMENT does not map. An argument type the mapper refuses is refused by the argument's own lowering before the call is built (probed: `(x: any)` TSL-E100, generic `T` TSL-E122, `m.values()` TSL-E118, a generator TSL-E103), so it never reaches the relation; the parameter side is where C01.7 was.
+- Open:
+  1. FILE (separate filer): `rg -n "ELEMENT_CONTAINERS" packages` cannot reach zero from this task: the private constant and its comment in `packages/tsir/src/builtins/catalogue.ts` (T-BLT-01's table behind `libTypeFacts`, lines 355-359) and the test title in `packages/tsir/test/builtins-catalogue.test.ts:99` still carry the name. Adding those paths to this task's `touches` is a V8 error against T-FLOW-06 (claimed, touches `catalogue.ts`) and T-BLT-14 (todo), so it needs a rename (for example `ELEMENT_ARGUMENT_OWNERS`) in a task ordered after those, or T-FLOW-06 doing it. T-BLT-EXIT and T-FLOW-EXIT expect the grep to be empty.
+  2. FILE/PLAN COMMIT on main: `T-BLT-08` `depends_on` needs `T-FLOW-11` (its `UNREACHED` note says T-BLT-08 removes the `elementFlow` entry; this task deletes the line and the entry, so T-BLT-08's `lower-panic.test.ts` edit is now independent of it). With that edge `node scripts/check-plan.mjs` shows only the V10 error already on main.
+  3. T-CHK-13 (depends on this task) will see the call-flows sweep sites: the relation's intersection, tuple and residual-text reads are listed UNREACHED with reasons because no user `declare function` call is built (TSL-E217 precedes it) and no admitted library callee has such a parameter; T-CHK-13 may add a sweep fixture or keep them.
+  4. Risk noticed: any call to a library or external whose parameter type is a bare type parameter, mapped or conditional type with a non-record argument is now refused `TSL-E305` (R9b). None in qadi or the fixture apps today.
+- Next: reviewer: re-run the generators in D-11 order after rebasing (nothing is expected to move), then `lower-panic.test.ts` (the UNREACHED texts are keyed by exact line text of `call-flows.ts`). After a rebase, if main changed `lower-panic.test.ts`, keep both UNREACHED edits.

@@ -42,3 +42,214 @@ export const nonReferenceContainer = (xs: ReadonlyArray<number>): void => takesI
 // A union parameter type the mapper cannot take whole: the walk keeps the
 // constituents the argument is assignable to.
 export const unionParam = (xs: ReadonlyArray<number>): ReadonlyArray<Len | string> => Array.of<Len | string>(xs)
+
+// T-FLOW-11: one probe per rule of the total relation (spec 007 §6) and per residual outcome. The callee is
+// a user `declare function`, so the parameter type is exactly the one under test; the argument is a non-record
+// value (`xs`, an array: structurally a `Len`) unless the declaration says otherwise.
+export interface Tagged { readonly tag: string }
+
+// R3: an intersection parameter. R5: a tuple with optional and rest elements.
+declare function takesIntersection(x: Len & Tagged): void
+// @ts-expect-error the array has no `tag`: only the flow of the array into `Len` is under test
+export const intersectionParam = (xs: ReadonlyArray<number>): void => takesIntersection(xs)
+declare function takesIntersectionOf(x: Iterable<Len> & { readonly extra?: number }): void
+export const intersectionIterable = (xs: ReadonlyArray<ReadonlyArray<number>>): void => takesIntersectionOf(xs)
+declare function takesTuple(t: readonly [Len, Len?, ...Len[]]): void
+export const tupleParam = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): void => takesTuple([a, b])
+export const tupleRest = (a: Len, b: Len, c: ReadonlyArray<number>): void => takesTuple([a, b, c])
+export const okTuple = (a: Len, b: Len, c: Len): void => takesTuple([a, b, c])
+export const okTupleShort = (a: Len): void => takesTuple([a])
+
+// R8: a parameter that can hold no declared record.
+declare function takesNumber(n: number): void
+declare function takesAny(x: any): void
+declare function takesUnknown(x: unknown): void
+declare function takesPrimitives(x: string | number | boolean | bigint | symbol | undefined | null): void
+export const vacuousNumber = (): void => takesNumber(1)
+export const vacuousAny = (xs: ReadonlyArray<number>): void => takesAny(xs)
+export const vacuousUnknown = (xs: ReadonlyArray<number>): void => takesUnknown(xs)
+export const vacuousPrimitives = (s: string): void => takesPrimitives(s)
+
+// R9: a parameter the relation cannot take apart. A type parameter, a mapped type and a conditional type of the
+// enclosing generic function stay unresolved at the call.
+declare function takesT<T>(x: T): void
+export function genericParam<T>(x: T, xs: ReadonlyArray<number>): void {
+  // @ts-expect-error an array is no `T`: the parameter type stays the unresolved `T`
+  takesT<T>(xs)
+}
+declare function takesMapped<T>(x: { readonly [K in keyof T]: Len }): void
+export function mappedParam<T>(xs: ReadonlyArray<number>): void {
+  // @ts-expect-error the mapped type over `T` stays unresolved
+  takesMapped<T>(xs)
+}
+declare function takesConditional<T>(x: T extends string ? Len : number): void
+export function conditionalParam<T>(xs: ReadonlyArray<number>): void {
+  // @ts-expect-error the conditional type over `T` stays unresolved
+  takesConditional<T>(xs)
+}
+// R9 (a): the argument holds no non-record value at any depth, so nothing can land at a declared record.
+export interface Chain { readonly next: Chain | undefined }
+export function genericRecordArg<T>(c: Chain): void {
+  // @ts-expect-error as above, with an argument whose every value is a record (or nothing)
+  takesMapped<T>(c)
+}
+// R9 (b) for a record argument that holds a non-record value at depth.
+export interface Wrapper { readonly inner: Len }
+export function genericWrappedArg<T>(w: Wrapper): void {
+  // @ts-expect-error as above, with a record whose field holds a number
+  takesMapped<T>(w)
+}
+
+// R5: a tuple the mapper does not take (an `any` element) is related element-wise by kind.
+declare function takesMixedTuple(t: readonly [Len, any?, ...Len[]]): void
+export const mixedTupleRequired = (a: ReadonlyArray<number>, l: Len): void => takesMixedTuple([a, 1, l])
+export const mixedTupleRest = (l: Len, a: ReadonlyArray<number>): void => takesMixedTuple([l, 1, a])
+export const okMixedTuple = (l: Len, m: Len): void => takesMixedTuple([l, 1, m])
+export const okMixedTupleShort = (l: Len): void => takesMixedTuple([l])
+declare function takesPair<T>(p: readonly [Len, T]): void
+// R5 with an element it cannot relate: T stays unresolved.
+export function pairResidual<T>(l: Len): void {
+  // @ts-expect-error the pair is built from the unresolved `T`
+  takesPair<T>([l, 1])
+}
+// R5 variadic element: the spread `T` is constrained to an array of `Len`, so what it takes is arrays of `Len`.
+declare function takesVariadic<T extends ReadonlyArray<Len>>(p: readonly [Len, ...T]): void
+export function variadicFlow<T extends ReadonlyArray<Len>>(l: Len, a: ReadonlyArray<number>): void {
+  // @ts-expect-error the spread is built from the unresolved `T`
+  takesVariadic<T>([l, a])
+}
+
+// R2 and R3 with an argument that relates cleanly.
+export const okUnionParam = (l: Len): ReadonlyArray<Len | string> => Array.of<Len | string>(l)
+declare function takesIntersectionOk(x: Iterable<Len> & { readonly extra?: number }): void
+export const okIntersectionIterable = (ls: ReadonlyArray<Len>): void => takesIntersectionOk(ls)
+
+// R4 with an argument whose elements it learns from its own type (a generator).
+export const fromGenerator = (g: Generator<ReadonlyArray<number>>): ReadonlyArray<Len> => Array.from<Len>(g)
+export const okFromGenerator = (g: Generator<Len>): ReadonlyArray<Len> => Array.from<Len>(g)
+
+declare function takesIterable(x: Iterable<Len>): void
+export const iterableParam = (xs: ReadonlyArray<ReadonlyArray<number>>): void => takesIterable(xs)
+export const okIterableParam = (ls: ReadonlyArray<Len>): void => takesIterable(ls)
+export const iterableOfSet = (s: ReadonlySet<ReadonlyArray<number>>): void => takesIterable(s)
+declare function takesBoth(x: Iterable<Len> & Iterable<Len | string>): void
+export const okBothIterable = (ls: ReadonlyArray<Len>): void => takesBoth(ls)
+export const bothIterable = (xs: ReadonlyArray<ReadonlyArray<number>>): void => takesBoth(xs)
+
+// R7: an index signature the mapper does not take (an `any` property beside it).
+export type Bag = { readonly a: Len }
+export type Arrays = { readonly a: ReadonlyArray<number> }
+declare function takesIndexed(x: { readonly [k: string]: Len; readonly meta?: any }): void
+export const indexedParam = (arrays: Arrays): void => takesIndexed(arrays)
+export const okIndexedParam = (bag: Bag): void => takesIndexed(bag)
+
+// R6: a callable type the mapper does not take (an `any` rest parameter).
+declare function takesCallable(f: { (x: number, ...rest: any[]): Len }): void
+export const callableResult = (): void => takesCallable((x: number) => [x])
+export const okCallableResult = (): void => takesCallable((x: number) => ({ length: x }))
+declare function takesPassing(f: { (x: Len, ...rest: any[]): number }): void
+export const callableParam = (): void => takesPassing((x: Len) => x.length)
+declare function takesPassingAny(f: { (...rest: any[]): number }): void
+export const callableAnyParam = (): void => takesPassingAny((x: Len) => x.length)
+
+// Mutation probes: one declaration per branch of the relation.
+export const unionWithRelated = (xs: ReadonlyArray<number>): ReadonlyArray<Len | ReadonlyArray<number>> => Array.of<Len | ReadonlyArray<number>>(xs)
+export const mixedTupleRestLater = (l: Len, m: Len, a: ReadonlyArray<number>): void => takesMixedTuple([l, 1, m, a])
+export const fromLiteral = (): ReadonlyArray<Len> => Array.from<Len>("abc")
+export type ArrayLikeRecord = { readonly 0: ReadonlyArray<number>; readonly length: number }
+declare function takesArrayLike(x: ArrayLike<Len>): void
+export const arrayLikeArgument = (a: ArrayLikeRecord): void => takesArrayLike(a)
+export enum Letter { A = "a", B = "b" }
+export const enumArgument = (e: Letter): ReadonlyArray<Len> => Array.from<Len>(e)
+type Deep = readonly [any, readonly [any, readonly [any, readonly [any, readonly [any, readonly [any, readonly [any, readonly [any, readonly [any, Len]]]]]]]]]
+declare function takesDeep(x: Deep): void
+export const deepTuple = (a: ReadonlyArray<number>): void => takesDeep([1, [1, [1, [1, [1, [1, [1, [1, [1, a]]]]]]]]])
+declare function takesIntersectionResidual<T>(x: Iterable<Len> & T): void
+export function intersectionResidual<T>(ls: ReadonlyArray<Len>): void {
+  // @ts-expect-error an array is no `T`
+  takesIntersectionResidual<T>(ls)
+}
+declare function takesCallableT<T>(f: { (x: number, ...rest: any[]): T }): void
+export function callableUnmappedResult<T>(): void {
+  // @ts-expect-error the function returns a number, not the unresolved `T`
+  takesCallableT<T>((x: number) => x)
+}
+declare function takesIndexedT<T>(x: { readonly [k: string]: T; readonly meta?: any }): void
+export function indexedUnmapped<T>(bag: Bag): void {
+  // @ts-expect-error a `Len` is no `T`
+  takesIndexedT<T>(bag)
+}
+export interface ShapeA { readonly _tag: "A"; readonly n: number }
+export interface ShapeB { readonly _tag: "B" }
+export type Shape = ShapeA | ShapeB
+export function genericUnionArg<T>(s: Shape): void {
+  // @ts-expect-error as above, with a union of records, one of which holds a number
+  takesMapped<T>(s)
+}
+declare function takesChars(x: Iterable<string>): void
+export const charsOfEnum = (e: Letter): void => takesChars(e)
+export const recordsOfEnum = (e: Letter): void => takesIterable(e)
+declare function takesScalarTuple(t: readonly [any, string]): void
+export const scalarTuple = (): void => takesScalarTuple([1, "a"])
+declare function takesArrays(x: Iterable<ReadonlyArray<number>>): void
+export const arraysOfEnum = (e: Letter): void => {
+  // @ts-expect-error a letter is no iterable of arrays: only the element type of the parameter matters
+  takesArrays(e)
+}
+declare function takesOptionalLens(x: Iterable<Len | undefined>): void
+export const optionalLensOfEnum = (e: Letter): void => takesOptionalLens(e)
+type Deep8 = readonly [any, readonly [any, readonly [any, readonly [any, readonly [any, readonly [any, readonly [any, readonly [any, Len]]]]]]]]
+declare function takesDeep8(x: Deep8): void
+export const deepestTuple = (a: ReadonlyArray<number>): void => takesDeep8([1, [1, [1, [1, [1, [1, [1, [1, a]]]]]]]])
+
+// R8 for an object type the mapper does not take: related when no declared record is reachable in any member.
+export const rawTemplate = (t: { readonly raw: ReadonlyArray<string> }): string => String.raw(t, 1, 2)
+declare function takesObjectScalar(x: { readonly n: number; readonly f: () => string; readonly u: string | undefined; readonly meta?: any }): void
+export const objectScalar = (): void => takesObjectScalar({ n: 1, f: () => "a", u: undefined })
+declare function takesObjectRecord(x: { readonly inner: Len; readonly meta?: any }): void
+export const objectWithRecord = (xs: ReadonlyArray<number>): void => takesObjectRecord({ inner: xs })
+declare function takesObjectUnion(x: { readonly a: string | Len; readonly meta?: any }): void
+export const objectWithUnion = (xs: ReadonlyArray<number>): void => takesObjectUnion({ a: xs })
+declare function takesObjectCallable(x: { readonly f: () => Len; readonly meta?: any }): void
+export const objectWithCallable = (): void => takesObjectCallable({ f: () => ({ length: 1 }) })
+declare function takesIntersectionScalar(x: { readonly p: ReadonlyArray<string> & { readonly meta?: any }; readonly meta?: any }): void
+export const intersectionScalar = (ss: ReadonlyArray<string>): void => takesIntersectionScalar({ p: ss })
+declare function takesIntersectionRecord(x: { readonly p: ReadonlyArray<Len> & { readonly meta?: any }; readonly meta?: any }): void
+export const intersectionRecord = (ls: ReadonlyArray<Len>): void => takesIntersectionRecord({ p: ls })
+declare function takesNestedIndexed(x: { readonly q: { readonly [k: string]: Len; readonly meta?: any }; readonly meta?: any }): void
+export const nestedIndexed = (bag: Bag): void => takesNestedIndexed({ q: bag })
+declare function takesCallableObject(x: { (n: number, ...rest: any[]): Len }): void
+export const callableObject = (bag: Bag): void => {
+  // @ts-expect-error a record is no callable: only the parameter type matters
+  takesCallableObject(bag)
+}
+export interface Loop { readonly next: Loop; readonly meta?: any }
+declare function takesLoop(x: Loop): void
+export const loopParam = (bag: Bag): void => {
+  // @ts-expect-error a record is no `Loop`
+  takesLoop(bag)
+}
+declare function takesEntryIterable(x: Iterable<readonly [string, Len]>): void
+export const entriesOfEnum = (e: Letter): void => {
+  // @ts-expect-error a letter is no iterable of entries
+  takesEntryIterable(e)
+}
+declare function takesMapIterable(x: Iterable<ReadonlyMap<string, Len>>): void
+export const mapsOfEnum = (e: Letter): void => {
+  // @ts-expect-error a letter is no iterable of maps
+  takesMapIterable(e)
+}
+declare function takesDateIterable(x: Iterable<Date>): void
+export const datesOfEnum = (e: Letter): void => {
+  // @ts-expect-error a letter is no iterable of dates
+  takesDateIterable(e)
+}
+declare function takesShapeIterable(x: Iterable<Shape>): void
+export const shapesOfEnum = (e: Letter): void => {
+  // @ts-expect-error a letter is no iterable of shapes
+  takesShapeIterable(e)
+}
+// R6 with a signature result that is a union the mapper does not take (`flatMap`'s `U | ReadonlyArray<U>`): the result is
+// related by the whole relation, not left unrelated.
+export const flatMapRecords = (ls: ReadonlyArray<Len>): ReadonlyArray<Len> => ls.flatMap((l: Len): ReadonlyArray<Len> => [l])
+export const flatMapFlow = (xs: ReadonlyArray<number>): ReadonlyArray<Len> => xs.flatMap<Len>((x: number) => [x])

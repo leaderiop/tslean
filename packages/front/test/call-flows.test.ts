@@ -2,10 +2,10 @@ import { Checker } from "typescript/unstable/sync"
 import { afterEach, describe, expect, it } from "vitest"
 import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
-import { collectTypeDecls, createTypeMapContext } from "../src/types.ts"
+import { collectTypeDecls, createTypeMapContext, withDetachedMapper } from "../src/types.ts"
 import { makeLowerContext, type LowerContext } from "../src/lower/context.ts"
-import type { Diagnostic } from "@ts-lean/tsir"
-import { lowerOpaqueCall } from "../src/lower/call-flows.ts"
+import type { Diagnostic, TsirType } from "@ts-lean/tsir"
+import { lowerOpaqueCall, relateArgument, type Relation } from "../src/lower/call-flows.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
 
@@ -23,6 +23,8 @@ interface Fixture {
   readonly ctx: LowerContext
   /** The first call or `new` below the declaration `name` of input.ts. */
   readonly callOf: (name: string) => Node
+  /** The relation of argument `index` of the first call below `name` to the parameter type of its resolved signature. */
+  readonly relationOf: (name: string, index?: number, argMapped?: TsirType) => Relation
 }
 
 async function callFlowsFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
@@ -50,7 +52,7 @@ async function callFlowsFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
         let declaration: Node | undefined
         sourceFile.forEachChild(function visit(node: Node) {
           if (declaration !== undefined) return
-          if (node.kind === SyntaxKind.VariableDeclaration && (node as unknown as { name: { text?: string } }).name.text === name) declaration = node
+          if ((node.kind === SyntaxKind.VariableDeclaration || node.kind === SyntaxKind.FunctionDeclaration) && (node as unknown as { name: { text?: string } }).name.text === name) declaration = node
           else node.forEachChild(visit)
         })
         if (declaration === undefined) throw new Error(`declaration ${name} not found`)
@@ -63,7 +65,20 @@ async function callFlowsFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
         if (call === undefined) throw new Error(`no call in ${name}`)
         return call
       }
-      return use({ ctx, callOf })
+      const relationOf = (name: string, index = 0, supplied?: TsirType): Relation => {
+        const call = callOf(name)
+        const argument = (call as unknown as { arguments: readonly Node[] }).arguments[index] as Node
+        const signature = adapter.resolvedSignature(call)
+        return withDetachedMapper(types, (scratch) => {
+          const arg = adapter.typeAt(argument)
+          const param = signature === undefined ? undefined : adapter.parameterType(signature, index)
+          if (arg === undefined || param === undefined) throw new Error(`${name}: argument ${index + 1} has no checker type`)
+          const argMapped = supplied ?? scratch.map(arg, argument)
+          if (argMapped === undefined) throw new Error(`${name}: argument ${index + 1} does not map`)
+          return relateArgument(adapter, types, scratch, arg, argMapped, param, argument)
+        })
+      }
+      return use({ ctx, callOf, relationOf })
     },
   )
 }
@@ -169,6 +184,210 @@ describe("libraryCallFlowRefusal (T-P3-15)", () => {
         panicking(ctx, "getSignaturesOfType", (type) => ctx.adapter.typeText(type as never).includes("substring: string"))
         expect(() => libraryCallFlowRefusal(ctx, call, "replace")).toThrow(/checker panicked/)
       })
+    })
+  })
+})
+
+describe("relateArgument: the rule table (T-FLOW-11, spec 007 §6)", () => {
+  // Every probe is a user `declare function` whose parameter type is the one under test; the argument is a
+  // non-record value (an array: structurally a `Len`) unless the name starts with `ok`.
+  it.each([
+    ["R1", "okArrayOf", 0],
+    ["R2", "okUnionParam", 0],
+    ["R3", "okBothIterable", 0],
+    ["R4", "okIterableParam", 0],
+    ["R5", "okTuple", 0],
+    ["R5", "okMixedTupleShort", 0],
+    ["R6", "okReplaceCallback", 1],
+    ["R6", "okCallableResult", 0],
+    ["R6", "callableParam", 0],
+    ["R7", "okIndexedParam", 0],
+    ["R8", "vacuousAny", 0],
+    ["R8", "vacuousUnknown", 0],
+    ["R9a", "genericRecordArg", 0],
+    ["R8", "rawTemplate", 0],
+    ["R8", "objectScalar", 0],
+    ["R8", "intersectionScalar", 0],
+    ["R2", "unionWithRelated", 0],
+    ["R6", "flatMapRecords", 0],
+  ] as const)("%s relates %s (argument %#) with no flow", async (rule, name, index) => {
+    await callFlowsFixture(({ relationOf }) => {
+      expect(relationOf(name, index)).toEqual({ k: "related", rule })
+    })
+  })
+
+  it.each([
+    ["R1", "arrayOf", 0, "", "an array"],
+    ["R1", "mapSet", 1, "", "an array"],
+    ["R2", "unionParam", 0, "", "an array"],
+    ["R3", "bothIterable", 0, "[]", "an array"],
+    ["R3", "intersectionIterable", 0, "[]", "an array"],
+    ["R4", "iterableParam", 0, "[]", "an array"],
+    ["R4", "iterableOfSet", 0, "[]", "an array"],
+    ["R4", "fromString", 0, "[]", "a string"],
+    ["R4", "mapFromMap", 0, "[].[]", "an array"],
+    ["R5", "mixedTupleRequired", 0, "[]", "an array"],
+    ["R5", "mixedTupleRest", 0, "[]", "an array"],
+    ["R5", "variadicFlow", 0, "[].[]", "an array"],
+    ["R6", "replaceCallback", 1, "(param 1)", "a string"],
+    ["R6", "callableResult", 0, "(result)", "an array"],
+    ["R6", "flatMapFlow", 0, "(result)", "an array"],
+    ["R7", "indexedParam", 0, "a", "an array"],
+    ["R7", "values", 0, "field", "an array"],
+    ["R5", "mixedTupleRestLater", 0, "[]", "an array"],
+    ["R5", "deepestTuple", 0, "[].[].[].[].[].[].[].[]", "an array"],
+    ["R4", "fromLiteral", 0, "[]", "a string"],
+    ["R4", "arrayLikeArgument", 0, "[]", "an array"],
+    ["R4", "enumArgument", 0, "[]", "a string"],
+  ] as const)("%s refuses %s (argument %#) as a flow at `%s`", async (_rule, name, index, path, kind) => {
+    await callFlowsFixture(({ relationOf }) => {
+      const found = relationOf(name, index)
+      expect(found.k, name).toBe("flow")
+      expect(found.k === "flow" ? { path: found.path, kind: found.kind } : found).toEqual({ path, kind })
+    })
+  })
+
+  it.each([
+    ["genericParam", "type parameter", "T"],
+    ["mappedParam", "mapped type", "{ readonly [K in keyof T]: Len; }"],
+    ["conditionalParam", "conditional type", "T extends string ? Len : number"],
+    ["genericWrappedArg", "mapped type", "{ readonly [K in keyof T]: Len; }"],
+    ["pairResidual", "type parameter", "T"],
+    ["callableAnyParam", "callback argument type the mapper refuses", "any"],
+    ["deepTuple", "type nested deeper than 8 levels", "any"],
+    ["objectWithRecord", "object type the mapper refuses", "{ readonly inner: Len; readonly meta?: any; }"],
+    ["objectWithUnion", "object type the mapper refuses", "{ readonly a: string | Len; readonly meta?: any; }"],
+    ["objectWithCallable", "object type the mapper refuses", "{ readonly f: () => Len; readonly meta?: any; }"],
+    ["nestedIndexed", "object type the mapper refuses", "{ readonly q: { readonly [k: string]: Len; readonly meta?: any; }; readonly meta?: any; }"],
+    ["intersectionRecord", "object type the mapper refuses", "{ readonly p: ReadonlyArray<Len> & { readonly meta?: any; }; readonly meta?: any; }"],
+    ["callableObject", "object type the mapper refuses", "(n: number, ...rest: any[]) => Len"],
+    ["loopParam", "object type the mapper refuses", "Loop"],
+    ["intersectionResidual", "type parameter", "T"],
+    ["callableUnmappedResult", "type parameter", "T"],
+    ["indexedUnmapped", "type parameter", "T"],
+    ["genericUnionArg", "mapped type", "{ readonly [K in keyof T]: Len; }"],
+  ] as const)("R9 (b): %s is a residual (%s) the caller refuses", async (name, kind, typeText) => {
+    await callFlowsFixture(({ relationOf }) => {
+      expect(relationOf(name)).toEqual({ k: "residual", kind, typeText })
+    })
+  })
+
+  it("an argument whose TSIR type does not say what it supplies: the elements come from its checker type, else are unknown", async () => {
+    await callFlowsFixture(({ relationOf }) => {
+      const unknown: TsirType = { k: "bool" }
+      // `ReadonlyArray<ReadonlyArray<number>>` names its element: arrays land at `Len`.
+      expect(relationOf("iterableParam", 0, unknown)).toMatchObject({ k: "flow", path: "[]", kind: "an array" })
+      expect(relationOf("okIterableParam", 0, unknown)).toEqual({ k: "related", rule: "R4" })
+      // An enum names no catalogue container: its elements are unknown, so they relate only to a type holding no record.
+      expect(relationOf("recordsOfEnum", 0, unknown)).toEqual({ k: "residual", kind: "iterable-like type whose argument supplies unknown elements", typeText: "Iterable<Len>" })
+      expect(relationOf("charsOfEnum", 0, unknown)).toEqual({ k: "related", rule: "R4" })
+      // Mapped and holding no record (`readonly number[]`): nothing to land at. Holding one through an option: residual.
+      expect(relationOf("arraysOfEnum", 0, unknown)).toEqual({ k: "related", rule: "R4" })
+      expect(relationOf("optionalLensOfEnum", 0, unknown)).toMatchObject({ k: "residual" })
+      // Through a tuple, a Map or a library value the element holds a record or may hold one.
+      for (const name of ["entriesOfEnum", "mapsOfEnum", "datesOfEnum", "shapesOfEnum"]) expect(relationOf(name, 0, unknown), name).toMatchObject({ k: "residual", kind: "iterable-like type whose argument supplies unknown elements" })
+      // A tuple parameter likewise.
+      expect(relationOf("okMixedTupleShort", 0, unknown)).toEqual({ k: "residual", kind: "tuple type whose argument supplies unknown elements", typeText: "readonly [Len, any?, ...Len[]]" })
+      expect(relationOf("scalarTuple", 0, unknown)).toEqual({ k: "related", rule: "R5" })
+    })
+  })
+
+  it("a string enum member supplies its characters to an iterable-like parameter", async () => {
+    await callFlowsFixture(({ relationOf }) => {
+      expect(relationOf("recordsOfEnum")).toMatchObject({ k: "flow", path: "[]", kind: "a string" })
+      expect(relationOf("charsOfEnum")).toEqual({ k: "related", rule: "R4" })
+    })
+  })
+
+  it("R9 (a) needs EVERY value of the argument to be a record: one number at depth makes it residual (b)", async () => {
+    await callFlowsFixture(({ relationOf }) => {
+      // `Chain` is records and `undefined` only; `Wrapper`'s record holds a `length: number`.
+      expect(relationOf("genericRecordArg").k).toBe("related")
+      expect(relationOf("genericWrappedArg").k).toBe("residual")
+    })
+  })
+
+  it("every probe of the fixture gets a relation: there is no silent outcome", async () => {
+    const names = [
+      "fromCallback", "arrayOf", "fill", "mapSet", "fromString", "fromMapCallback", "mapFromMap", "values", "replaceCallback",
+      "okFromCallback", "okArrayOf", "okFill", "okMapSet", "okFromString", "okMapFromMap", "okValues", "okReplaceCallback",
+      "nonReferenceContainer", "unionParam", "intersectionParam", "intersectionIterable", "tupleParam", "tupleRest", "okTuple", "okTupleShort",
+      "vacuousNumber", "vacuousAny", "vacuousUnknown", "vacuousPrimitives", "genericParam", "mappedParam", "conditionalParam", "genericRecordArg",
+      "genericWrappedArg", "variadicFlow", "scalarTuple", "deepestTuple", "rawTemplate", "objectScalar", "objectWithRecord", "objectWithUnion", "objectWithCallable", "intersectionScalar", "intersectionRecord", "nestedIndexed", "charsOfEnum", "recordsOfEnum", "mixedTupleRequired", "mixedTupleRest", "okMixedTuple", "okMixedTupleShort", "pairResidual", "okUnionParam",
+      "okIntersectionIterable", "iterableParam", "okIterableParam", "iterableOfSet", "okBothIterable", "bothIterable", "indexedParam", "okIndexedParam",
+      "callableResult", "okCallableResult", "callableParam", "callableAnyParam", "flatMapRecords", "flatMapFlow",
+    ]
+    await callFlowsFixture(({ relationOf }) => {
+      for (const name of names) {
+        const arguments_ = name === "mapSet" ? [0, 1] : name === "replaceCallback" || name === "okReplaceCallback" ? [0, 1] : [0]
+        for (const index of arguments_) expect(["related", "flow", "residual"], `${name}#${index}`).toContain(relationOf(name, index).k)
+      }
+    })
+  })
+
+  it("an erased element container name that is no catalogue reference falls through to the index rule", async () => {
+    await callFlowsFixture(({ relationOf }) => {
+      // A user `Iterator` keyed by `symbol`: `libTypeFacts` knows the name but `typeArguments` of a non-reference is undefined.
+      expect(relationOf("nonReferenceContainer")).toEqual({ k: "related", rule: "R7" })
+    })
+  })
+
+  it("vacuousNumber: a mappable primitive parameter is R1, not R8", async () => {
+    await callFlowsFixture(({ relationOf }) => {
+      expect(relationOf("vacuousNumber")).toEqual({ k: "related", rule: "R1" })
+      expect(relationOf("vacuousPrimitives")).toEqual({ k: "related", rule: "R2" })
+    })
+  })
+})
+
+describe("the residual outcomes through lowerOpaqueCall (T-FLOW-11)", () => {
+  it.each([
+    ["genericParam", "takesT", "xs", "T", "type parameter"],
+    ["mappedParam", "takesMapped", "xs", "{ readonly [K in keyof T]: Len; }", "mapped type"],
+    ["conditionalParam", "takesConditional", "xs", "T extends string ? Len : number", "conditional type"],
+    ["genericWrappedArg", "takesMapped", "w", "{ readonly [K in keyof T]: Len; }", "mapped type"],
+  ])("(b) %s is refused with TSL-E305 at the argument, with the pinned message", async (name, callee, argument, typeText, kind) => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      const found = libraryCallFlowRefusal(ctx, callOf(name), callee)
+      expect(found?.code).toBe("TSL-E305")
+      expect(found?.message).toContain(`the parameter type \`${typeText}\` of ${callee} (a ${kind}) cannot be related to argument 1: a non-record value could land at a declared record there (spec 007 §6)`)
+      expect(found === undefined ? undefined : ctx.sf.text.slice(found.span.start, found.span.end)).toBe(argument)
+      expect(ctx.diagnostics.filter((d) => d.code === "TSL-E305")).toHaveLength(1)
+    })
+  })
+
+  it("(a) an argument that holds no non-record value at any depth is accepted at an unrelatable parameter", async () => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      expect(libraryCallFlowRefusal(ctx, callOf("genericRecordArg"), "takesMapped")).toBeUndefined()
+      expect(ctx.diagnostics).toEqual([])
+    })
+  })
+
+  it.each([
+    ["vacuousNumber"],
+    ["vacuousAny"],
+    ["vacuousUnknown"],
+    ["vacuousPrimitives"],
+    ["okTuple"],
+    ["okMixedTupleShort"],
+    ["okIterableParam"],
+    ["okBothIterable"],
+    ["okIndexedParam"],
+    ["okCallableResult"],
+    ["callableParam"],
+  ])("%s is accepted: a named rule relates it", async (name) => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      expect(libraryCallFlowRefusal(ctx, callOf(name), "callee"), name).toBeUndefined()
+    })
+  })
+
+  it.each([
+    ["callableAnyParam", "any", "callback argument type the mapper refuses"],
+    ["pairResidual", "T", "type parameter"],
+  ])("%s: a nested residual refuses the call", async (name, typeText, kind) => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      const found = libraryCallFlowRefusal(ctx, callOf(name), "callee")
+      expect(found?.message).toContain(`the parameter type \`${typeText}\` of callee (a ${kind})`)
     })
   })
 })
