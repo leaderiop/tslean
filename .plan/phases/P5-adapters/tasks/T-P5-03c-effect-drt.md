@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P5-02, T-P4-05]
+depends_on: [T-P5-02, T-P4-05, T-RUN-01]
 human_gate: null
 touches:
   - "packages/drt/src/tsrunner.ts"
@@ -61,3 +61,10 @@ The DRT gate must cover the Effect corpus (review I8).
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-10-05T03:00Z · impl-trk-01 · todo → todo
+- Did: appended `T-RUN-01` to `depends_on` (cross-root edge, D-01 §3 "Phase-exit edges"; delivered by T-TRK-01): the Effect DRT adapter runs through the one real-TS runner (D-10 §12 maps D-06 RUN-01 onto T-RUN-01). Plan-maintenance edit, not a claim; no other change.
+- Acceptance: `node scripts/check-plan.mjs` → exit 0 (no cycle, every edge resolves across roots)
+- Deviations: none
+- Open: none
+- Next: this task is not eligible until the new dependencies are `done`.

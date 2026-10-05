@@ -17,7 +17,7 @@
 ## 2. Source of truth and the tracker
 
 - **The task file's YAML front matter is the source of truth** for status, owner and dependencies.
-- [`TRACKER.md`](TRACKER.md) is a **generated view**. Once T-M0-12 lands, regenerate it with `node scripts/check-plan.mjs --write`. Until then, edit the matching TRACKER row by hand in the same commit as the front-matter change.
+- [`TRACKER.md`](TRACKER.md) is a **generated view** of the `.plan` tasks; [`../.tasks/TRACKER.md`](../.tasks/TRACKER.md) is the generated view of the `.tasks` root (§15). One command, `node scripts/check-plan.mjs --write`, regenerates **both** (only when there are no errors). `node scripts/check-plan.mjs` reports a stale tracker as a warning; `node scripts/check-plan.mjs --check-trackers` makes it an error, and plan commits and reviewers run that form on `main`. On a task branch the trackers are stale by design (the branch flips the task's status and §5 forbids editing a tracker there), which is why the default is a warning.
 - Task IDs are **permanent**. Never renumber, never reuse. New tasks take the next free number in their phase (e.g. `T-P0-23`). Dropped tasks keep their file, with `status: dropped` and a reason in the handoff log.
 
 ### Front-matter schema
@@ -91,8 +91,8 @@ echo "<agent> claim $(date +%s)" > .git/tsl-main.lock/owner      # record the ho
 git switch main
 grep -q '^status: todo$' <task-file> || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "not claimable"; exit 1; }
 # edit ONLY <task-file>: status: claimed, owner, claimed_at, and ccr: <next free CCR-EL-NNN> if it will touch spec/
-node scripts/check-plan.mjs --write      # regenerates TRACKER (by hand until T-M0-12 lands)
-git commit -m "plan(claim): <task-id> <title> [<your-id>]" -- <task-file> .plan/TRACKER.md
+node scripts/check-plan.mjs --write      # regenerates BOTH trackers (.plan/TRACKER.md and .tasks/TRACKER.md)
+git commit -m "plan(claim): <task-id> <title> [<your-id>]" -- <task-file> .plan/TRACKER.md .tasks/TRACKER.md
 git show HEAD~1:<task-file> | grep -q '^status: todo$' || echo "RACE: revert your claim and re-pick"
 rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock   # release only a lock you created
 ```
@@ -126,7 +126,7 @@ rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock   # release only a lock
 A task may move to `review` only when **all** of the following are true, **and** the handoff entry records the command and the result for each:
 
 - [ ] every **Acceptance criteria** checkbox in the task file is ticked, and each has a command/result line in the handoff entry;
-- [ ] the cheap gate set is green on the branch and the handoff cites each command and result: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node .tasks/tracker.mjs`, `node scripts/check-plan.mjs`, the `--check` form of every generator whose output the task can change, and the vitest files the diff affects. The implementer is **not required** to run the full `pnpm check`; if the diff touches `scripts/**`, `vitest.config.*`, `package.json`, `pnpm-lock.yaml`, `lakefile.toml`, `lean-toolchain` or `packages/tsir/src/schema.ts`, the full run is required;
+- [ ] the cheap gate set is green on the branch and the handoff cites each command and result: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs` (it validates both roots; `node .tasks/tracker.mjs` survives only as a compatibility shim for the `.tasks` half), the `--check` form of every generator whose output the task can change, and the vitest files the diff affects. The implementer is **not required** to run the full `pnpm check`; if the diff touches `scripts/**`, `vitest.config.*`, `package.json`, `pnpm-lock.yaml`, `lakefile.toml`, `lean-toolchain` or `packages/tsir/src/schema.ts`, the full run is required;
 - [ ] the **reviewer's full run** (§9) is green on the final rebased tree. "Green" today means: the only failing tests are the 3 known `evaluate-decision.differential` tests, and every `scripts/check-steps/*.mjs` module from 49 up passes when run individually (the full gate aborts before reaching them while the baseline failure exists). The handoff states `baseline-only: yes|no`;
 - [ ] `node scripts/check-plan.mjs` exits 0 (once T-M0-12 has landed);
 - [ ] if any file under `spec/` changed: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0, and a **CCR-EL row** was added (§8);
@@ -146,7 +146,24 @@ A task may move to `review` only when **all** of the following are true, **and**
 | **Evidence `EV-NN`** | New evidence goes to `.reports/tsl/` plus a row in the phase exit report. `.research/` is **read-only** for implementers. |
 | **Fixtures** | Every new fixture gets a provenance row in `fixtures/README.md` (harness template T-16). |
 
-**Append-only files** (exempt from the §3.4 overlap rule; on a rebase conflict keep **both** additions and renumber **your** entry): the `spec/README.md` Change History cell · `spec/*/index.yaml` registries · `spec/components/008-tsl-diagnostics.md` code table (codes pre-allocated per block) · `spec/traceability.md` rows · `fixtures/README.md` provenance rows · the import blocks of `lean/TsLean.lean`, `lean/TsLean/Tests.lean`, `lean/TsLean/Examples.lean`, `proof/TsLeanProofs.lean` · `[[lean_lib]]`/`[[lean_exe]]` stanzas in `lakefile.toml` (append a new stanza; never edit another's) · `packages/front/src/registry/<area>.ts` (one file per area, auto-loaded) · `packages/cli/src/commands/<name>.ts` (auto-loaded) · `scripts/check-steps/NN-<slug>.mjs` (one module per gate, auto-discovered) · `scripts/grids/<area>.mjs` · `THIRD_PARTY_NOTICES.md` entries · new DoD merge-gate rows (numbered from **14** upward, CC-P7).
+**Append-only files** (exempt from the §3.4 overlap rule; on a rebase conflict keep **both** additions and renumber **your** entry): the `spec/README.md` Change History cell · `spec/*/index.yaml` registries · `spec/components/008-tsl-diagnostics.md` code table (codes pre-allocated per block) · `spec/traceability.md` rows · `fixtures/README.md` provenance rows · the import blocks of `lean/TsLean.lean`, `lean/TsLean/Tests.lean`, `lean/TsLean/Examples.lean`, `proof/TsLeanProofs.lean` · `[[lean_lib]]`/`[[lean_exe]]` stanzas in `lakefile.toml` (append a new stanza; never edit another's) · `packages/front/src/registry/<area>.ts` (one file per area, auto-loaded) · `packages/cli/src/commands/<name>.ts` (auto-loaded) · `scripts/check-steps/NN-<slug>.mjs` (one module per gate, auto-discovered) · `scripts/grids/<area>.mjs` · `THIRD_PARTY_NOTICES.md` entries · new DoD merge-gate rows in `spec/process/definitions-of-done.md` (numbered from **14** upward, CC-P7) · the export block of `packages/tsir/src/index.ts` (one `export` line per module, like the Lean import blocks) · `.plan/GLOSSARY.md` (appended by the epic exits).
+
+**Regenerated artifacts** (D-11; exempt from the §3.4 overlap rule and from the `.tasks` V8/V9/V10 ordering rules, in both roots; never an ordering edge). A file is one only if it is a deterministic function of committed inputs, an in-repo generator that runs offline produces it, and a `pnpm check` gate fails when it is stale. The class is **closed** (new entries need a superseding decision):
+
+| Glob | Generator (from the repository root) | Staleness gate |
+|---|---|---|
+| `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 |
+| `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 |
+| `lean/TsLeanCorpus.lean` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 |
+| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | `packages/cli/test/verify.test.ts` |
+| `.plan/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`) |
+| `.tasks/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`) |
+
+- **R1.** A task lists a regenerated artifact in `touches` when its Deliverables expect it to change. A task that promises byte-identity does not list it; its `--check` acceptance proves it. If a byte-identical task finds the artifact changes, add the path (a §6.3 scope amendment, no edge) and justify it in the handoff.
+- **R2.** A task that lists one carries an acceptance criterion naming the generator and the gate.
+- **R3.** A task that changes any input of the corpus verify report (TSIR goldens, Lean corpus, proofs, assumption register, report format or step details) lists the digest, runs the digest generator after the TSIR and Lean generators, and compares the **claims part** (`jq '{verdict, steps, summary, register, theorems}'`) on `main` against the branch. Every claims change is listed in the handoff with its reason; a theorem leaving `PROVEN`, a verdict or step status change, or a register id removal blocks the merge unless the acceptance names it.
+- **R4.** The reviewer duty is in §9.
+- **R5.** Never hand-edit a regenerated artifact: a diff its generator does not reproduce fails its gate.
 
 ## 9. Review and merge
 
@@ -156,7 +173,9 @@ A task may move to `review` only when **all** of the following are true, **and**
    2. re-runs **every** acceptance command from a clean checkout of the branch (never trusts the implementer's log);
    3. runs independent probes: mutation of the implementation and of its new tests (record mutations run and survivors), throwaway probes at the task's public interface, and for generators a comparison against a clean `main` worktree;
    4. runs the cheap gate set from §7 as a gate. A failure here is a bounce;
-   5. only when the outcome will be *approve*: rebases onto `main` and runs the full gate **once** on that tree. After a change request, the next review repeats steps 1 to 4 for the new diff, runs the finding-specific tests and mutations, and runs the full gate once on the final tree.
+   5. only when the outcome will be *approve*: rebases onto `main`, applies **reviewer duty R4** (below), and runs the full gate **once** on that tree. After a change request, the next review repeats steps 1 to 4 for the new diff, runs the finding-specific tests and mutations, and runs the full gate once on the final tree.
+   **Reviewer duty R4 (regenerated artifacts, §8).** After rebasing onto `main`, re-run the generator of every regenerated artifact the task lists, in the order TSIR goldens → Lean corpus → digest. Commit any change as `<id>: regenerate <artifact> after rebase`. Compare the digest's claims part (`verdict`, `steps`, `summary`, `register`, `theorems`) against the rebased `main` and require a handoff justification for every change. Then run `pnpm check`. A diff that includes changes the handoff does not explain is resolved by regenerating from the rebased inputs, never by hand-editing the artifact.
+   **Fulfilled `.plan` tasks.** If the task has `fulfils: [...]`, also re-run the fulfilled `.plan` task's acceptance commands, and merge the pair together (one `--ff-only` merge, both statuses `done`, both trackers regenerated in the merge commit).
 3. Outcome, written as a handoff entry by the reviewer:
    - **Approved:** merge with `git merge --ff-only` immediately after the full run in step 5 (or squash if the history is noisy; message `T-P0-04: <summary> (CCR-EL-NNN)`), set `status: done`, regenerate TRACKER, remove the worktree. If `main` moved between that run and the merge, the reviewer re-runs only what the new commits can affect (the generators' `--check`, typecheck, and the vitest files in the packages those commits touched) and states that in the handoff, or re-runs the full gate if the new commits touch the same package as the task.
    - **Changes requested:** set `status: in-progress`, list the findings as a checklist in the handoff log.
@@ -207,3 +226,19 @@ Each phase ends with an **exit task** (`T-<phase>-EXIT`, the last id in the phas
 - `export TMPDIR=$PWD/.tmp` in worktree shells, and remove the worktree after landing.
 - Before a long run check `df -h /System/Volumes/Data`; stop and report below 5 GiB free.
 - A new worktree may clone a warm `.lake` with `cp -Rc <primary>/.lake ./.lake` (APFS clone, about 0.25 s) instead of a cold Lake build (about 69 s wall, 300 CPU-seconds). Do not enable Lake's artifact cache.
+
+## 15. Federated task roots (binding)
+
+`.tasks/` is a second task root of this plan (decision D-01 §1; the numbering is §15 because §14 is taken). `scripts/check-plan.mjs` loads `.plan/phases/*` and `.tasks/epics/*` into **one** graph, `pnpm check` gates both through check-step 10, and the two generated views are [`TRACKER.md`](TRACKER.md) and [`../.tasks/TRACKER.md`](../.tasks/TRACKER.md). Everything in §1 to §13 applies to `.tasks` tasks unchanged, with `.tasks` paths substituted; this section lists only the differences.
+
+- **Ids and fields.** `.tasks` ids are `T-<EPIC>-NN` (two digits, optional letter) and `T-<EPIC>-EXIT`; `phase` holds the epic code. The schema is the `.plan` schema plus four fields, **required** in `.tasks` tasks and **forbidden** in `.plan` tasks: `decision` (at least one decided D-NN), `findings` (at least one id of `.tasks/FINDINGS.md`, except in EXIT tasks), `fulfils` (`.plan` tasks whose acceptance the task delivers), `relates` (informational).
+- **`priority`.** In `.tasks`, `critical-path` means soundness-bearing: a miss is a silent wrong translation, a false claim level, or a spurious or missed DRT divergence. `normal` means structural. Eligible `critical-path` tasks are preferred, as in §3.
+- **One graph.** `depends_on` resolves across roots in both directions, ids and CCRs are unique across roots, a cycle through either root is an error, and a `done` task never depends on a non-`done` one.
+- **V8, static serialisation.** Two open `.tasks` tasks whose `touches` overlap (append-only and regenerated files excepted, §8) must be ordered by `depends_on`. The order is decided in the plan, not by whoever claims first.
+- **V10, in-flight waits.** An open `.tasks` task that touches a file of a claimed, in-progress or in-review `.plan` task must list that task in `depends_on`. `.tasks` work never edits those files and never takes over those tasks, except under the §5 stale-claim rule. V9 (an active overlap) is a warning, as for `.plan` pairs.
+- **`fulfils`: paired claims and merges.** A `.tasks` task that fulfils a `.plan` task claims it in the same commit with the **same owner**, and the reviewer merges the pair together after re-running the `.plan` task's acceptance (§9). If another agent claims the target first, a plan commit converts the edge to `depends_on`.
+- **Epic exits.** `T-<EPIC>-EXIT` depends on every task of its epic, measures the decision's Verification section, runs the deletion check, verifies that tests were replaced, appends new domain terms to `.plan/GLOSSARY.md` and writes `.tasks/reports/<EPIC>-exit.md`. `T-TRK-EXIT` closes the programme: it depends on every finding-closing task and proves every finding closed and every `fulfils` target done.
+- **Phase-exit edges.** An ADR is accepted only when the code obeys it, so the `.plan` phase exits wait on the epics that restore their ADRs: T-P2-EXIT on T-BUG-04, T-P3-EXIT on T-FLOW-EXIT, T-P4-EXIT on T-VAL-EXIT, T-PS-EXIT on T-RUN-EXIT, T-CLAIM-EXIT, T-BUG-01 and T-BUG-02, and T-P5-03c on T-RUN-01 (D-01 §3).
+- **Decisions bind like ADRs, for implementers.** An implementer who finds a `D-NN` wrong follows §10 (record the evidence, set the task `blocked`, propose a superseding `D-NN`) and never improvises. When a decision and a task disagree, the decision wins; when a decision and this protocol disagree, this protocol wins.
+- **Human gates.** A gate is open or resolved as in [DECISIONS-NEEDED.md](DECISIONS-NEEDED.md); the loader reads a gate as resolved when its row says **Resolved**.
+- **Commands.** `node scripts/check-plan.mjs` validates both roots; `--write` regenerates both trackers; `--check-trackers` turns a stale tracker into an error (§2). `node .tasks/tracker.mjs` is a compatibility shim that runs only the `.tasks` half with its historical output; do not add new uses.

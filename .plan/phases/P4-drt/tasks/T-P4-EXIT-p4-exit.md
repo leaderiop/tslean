@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P4-06, T-P4-07, T-P4-09, T-P2-EXIT]
+depends_on: [T-P4-06, T-P4-07, T-P4-09, T-P2-EXIT, T-VAL-EXIT]
 human_gate: null
 touches:
   - ".plan/reports/P4-exit.md"
@@ -62,3 +62,10 @@ PROTOCOL §13.
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-10-05T03:00Z · impl-trk-01 · todo → todo
+- Did: appended `T-VAL-EXIT` to `depends_on` (cross-root edge, D-01 §3 "Phase-exit edges"; delivered by T-TRK-01): ADR-EL-014 is accepted only after the value-codec epic restores it (T2). Plan-maintenance edit, not a claim; no other change.
+- Acceptance: `node scripts/check-plan.mjs` → exit 0 (no cycle, every edge resolves across roots)
+- Deviations: none
+- Open: none
+- Next: this task is not eligible until the new dependencies are `done`.

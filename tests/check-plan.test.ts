@@ -1,16 +1,107 @@
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { afterEach, describe, expect, it } from "vitest"
-import { checkPlan, compareTasks, renderTracker } from "../scripts/check-plan.mjs"
+import { fileURLToPath } from "node:url"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { run as runTrackerShim, main as trackerShimMain } from "../.tasks/tracker.mjs"
+import {
+  APPEND_ONLY,
+  EPIC_ORDER,
+  REGENERATED,
+  checkPlan,
+  compareTasks,
+  loadPlan,
+  main as checkPlanMain,
+  renderTasksTracker,
+  renderTracker,
+  validatePlan,
+} from "../scripts/check-plan.mjs"
 
 const roots: string[] = []
+const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
+
+function capture(run: () => number) {
+  const out: string[] = []
+  const spies = (["log", "warn", "error"] as const).map((level) => vi.spyOn(console, level).mockImplementation((line: string) => void out.push(`${level} ${line}`)))
+  try {
+    return { code: run(), out }
+  } finally {
+    for (const spy of spies) spy.mockRestore()
+  }
+}
 
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
-function makePlan(tasks: Array<Record<string, unknown>>) {
+interface OwnSpec {
+  /** `.tasks` tasks. `epic` (not written to the front matter) picks the directory; default: the id's epic. */
+  tasks?: Array<Record<string, unknown>>
+  /** Add a T-TRK-EXIT that depends on every other `.tasks` task (the V5 closure). Default true. */
+  exit?: boolean | Record<string, unknown>
+  decisions?: Array<{ id: string; status: string }>
+  findings?: string[]
+  /** Rows of `.plan/DECISIONS-NEEDED.md`. */
+  gates?: Array<{ id: string; resolved: boolean }>
+}
+
+function writeTask(dir: string, data: Record<string, unknown>) {
+  mkdirSync(dir, { recursive: true })
+  const yaml = Object.entries(data)
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => `${key}: ${JSON.stringify(value)}`)
+    .join("\n")
+  writeFileSync(path.join(dir, `${data.id}-fixture.md`), `---\n${yaml}\n---\n\n# ${data.id}\n`)
+}
+
+function writeOwnRoot(root: string, own: OwnSpec) {
+  const tasksDir = path.join(root, ".tasks")
+  const list = [...(own.tasks ?? [])]
+  const finalExit = own.exit === false ? undefined : { id: "T-TRK-EXIT", findings: [], ...(typeof own.exit === "object" ? own.exit : {}) }
+  const withExit = finalExit === undefined ? list : [...list, { ...finalExit, depends_on: (finalExit as { depends_on?: string[] }).depends_on ?? list.map((task) => task.id as string) }]
+  const epics = new Set(withExit.map((task) => (task.epic as string | undefined) ?? /^T-([A-Z]+)-/.exec(task.id as string)![1]!))
+  for (const epic of epics) {
+    mkdirSync(path.join(tasksDir, "epics", epic), { recursive: true })
+    writeFileSync(path.join(tasksDir, "epics", epic, "README.md"), `# ${epic} — Test epic\n`)
+  }
+  for (const { epic, ...task } of withExit) {
+    const id = task.id as string
+    const idEpic = /^T-([A-Z]+)-/.exec(id)![1]!
+    writeTask(path.join(tasksDir, "epics", (epic as string | undefined) ?? idEpic, "tasks"), {
+      title: `Task ${id}`,
+      phase: idEpic,
+      lane: "process",
+      status: "todo",
+      owner: null,
+      claimed_at: null,
+      size: "S",
+      priority: "normal",
+      depends_on: [],
+      human_gate: null,
+      touches: [`own/${id}.txt`],
+      kpis: [],
+      adrs: [],
+      evidence: [],
+      decision: ["D-01"],
+      findings: ["T1"],
+      fulfils: [],
+      relates: [],
+      ...task,
+    })
+  }
+  mkdirSync(path.join(tasksDir, "decisions"), { recursive: true })
+  for (const decision of own.decisions ?? [{ id: "D-01", status: "decided" }]) {
+    writeFileSync(path.join(tasksDir, "decisions", `${decision.id}-fixture.md`), `---\nid: ${decision.id}\ntitle: "Fixture decision"\nstatus: ${decision.status}\n---\n`)
+  }
+  const rows = (own.findings ?? ["T1"]).map((id) => `| ${id} | Summary of ${id} |`)
+  writeFileSync(path.join(tasksDir, "FINDINGS.md"), `| Finding | Summary |\n|---|---|\n${rows.join("\n")}\n`)
+  if (own.gates !== undefined) {
+    const gateRows = own.gates.map((gate) => `| **${gate.id}** | Question? | none | rec | ${gate.resolved ? "**Resolved** 2026-10-01: rejected" : "Open"} |`)
+    writeFileSync(path.join(root, ".plan", "DECISIONS-NEEDED.md"), `| Gate | Question | Blocks | Recommendation | Status |\n|---|---|---|---|---|\n${gateRows.join("\n")}\n`)
+  }
+}
+
+function makePlan(tasks: Array<Record<string, unknown>>, own?: OwnSpec) {
   const root = mkdtempSync(path.join(tmpdir(), "effect-lean-plan-"))
   roots.push(root)
   const tasksRoot = path.join(root, ".plan", "phases", "M0-test", "tasks")
@@ -40,7 +131,16 @@ function makePlan(tasks: Array<Record<string, unknown>>) {
       .join("\n")
     writeFileSync(path.join(tasksRoot, filename), `---\n${yaml}\n---\n\n# ${task.id}\n`)
   }
+  if (own !== undefined) writeOwnRoot(root, own)
   return root
+}
+
+const own = (...tasks: Array<Record<string, unknown>>): OwnSpec => ({ tasks })
+const errorsOf = (root: string) => checkPlan({ root }).errors
+const tasksTrackerSection = (rendered: string, heading: string) => {
+  const start = rendered.indexOf(`## ${heading}`)
+  const end = rendered.indexOf("\n## ", start + 1)
+  return rendered.slice(start, end === -1 ? undefined : end)
 }
 
 describe("check-plan", () => {
@@ -100,5 +200,535 @@ describe("check-plan", () => {
     const ids = ["T-M0-10", "T-M0-09-F10", "T-M0-09-F2", "T-M0-09a", "T-M0-09", "T-M0-EXIT"]
     const order = ids.map((id) => ({ id, phase: "M0" })).sort(compareTasks).map((t) => t.id)
     expect(order).toEqual(["T-M0-09", "T-M0-09-F2", "T-M0-09-F10", "T-M0-09a", "T-M0-10", "T-M0-EXIT"])
+  })
+})
+
+describe("check-plan federation: V1 schema", () => {
+  it("accepts a valid .tasks root", () => {
+    expect(checkPlan({ root: makePlan([{ id: "T-M0-01" }], own({ id: "T-TRK-01" })) }).errors).toEqual([])
+  })
+
+  it("rejects an invalid .tasks id", () => {
+    const root = makePlan([], own({ id: "T-TRK-1", epic: "TRK" }, { id: "T-ZZZ-01", epic: "TRK" }))
+    const errors = errorsOf(root)
+    expect(errors).toContainEqual(expect.stringContaining('invalid id "T-TRK-1"'))
+    expect(errors).toContainEqual(expect.stringContaining('invalid id "T-ZZZ-01"'))
+  })
+
+  it("rejects a .tasks task whose phase is not its epic and one filed outside its epic directory", () => {
+    const root = makePlan([], own({ id: "T-TRK-01", phase: "BUG" }, { id: "T-TRK-02", epic: "BUG" }))
+    const errors = errorsOf(root)
+    expect(errors).toContainEqual(expect.stringContaining("phase \"BUG\" must equal the id's epic TRK"))
+    expect(errors).toContainEqual(expect.stringContaining("is filed outside .tasks/epics/TRK/tasks/"))
+  })
+
+  it("requires the .tasks-only fields in .tasks tasks and forbids them in .plan tasks", () => {
+    const missing = makePlan([], own({ id: "T-TRK-01", fulfils: undefined }))
+    expect(errorsOf(missing)).toContainEqual(expect.stringContaining("missing required field fulfils"))
+    for (const field of ["decision", "findings", "fulfils", "relates"]) {
+      const root = makePlan([{ id: "T-M0-01", [field]: [] }])
+      expect(errorsOf(root)).toContainEqual(expect.stringContaining(`field ${field} is only valid in .tasks tasks`))
+    }
+  })
+
+  it("requires a decision and a finding, except that an EXIT task may close none", () => {
+    const root = makePlan([], own({ id: "T-TRK-01", decision: [], findings: [] }))
+    const errors = errorsOf(root)
+    expect(errors).toContainEqual(expect.stringContaining("decision must cite at least one D-NN"))
+    expect(errors).toContainEqual(expect.stringContaining("findings must name at least one finding"))
+    const exit = makePlan([], { tasks: [{ id: "T-TRK-01" }], exit: { findings: [] } })
+    expect(errorsOf(exit)).toEqual([])
+    const exitWithoutDecision = makePlan([], { tasks: [{ id: "T-TRK-01" }], exit: { findings: [], decision: [] } })
+    expect(errorsOf(exitWithoutDecision)).toContainEqual(expect.stringContaining("decision must cite at least one D-NN"))
+  })
+
+  it.each([
+    ["lane", { lane: "bogus" }, 'invalid lane "bogus"'],
+    ["status", { status: "almost-done" }, 'invalid status "almost-done"'],
+    ["size", { size: "XL" }, 'invalid size "XL"'],
+    ["priority", { priority: "high" }, 'invalid priority "high"'],
+    ["title", { title: "" }, "title must be a non-empty string"],
+    ["array field", { touches: "not-an-array" }, "touches must be an array of strings"],
+    ["findings array", { findings: "T1" }, "findings must be an array of strings"],
+    ["owner of an active task", { status: "in-progress", owner: null }, "in-progress tasks must have an owner"],
+    ["claimed_at of a claimed task", { status: "claimed", owner: "a", claimed_at: null }, "claimed tasks must have claimed_at"],
+    ["gate of a needs-human task", { status: "needs-human", human_gate: null }, "needs-human tasks must have a human_gate"],
+    ["ccr shape", { ccr: "CCR-7" }, 'invalid ccr "CCR-7"'],
+  ])("rejects a .tasks task with a bad %s", (_label, fields, message) => {
+    expect(errorsOf(makePlan([], own({ id: "T-TRK-01", ...fields })))).toContainEqual(expect.stringContaining(message))
+  })
+
+  it("rejects a .tasks task whose file name does not start with its id", () => {
+    const root = makePlan([], own({ id: "T-TRK-01" }))
+    const dir = path.join(root, ".tasks", "epics", "TRK", "tasks")
+    renameSync(path.join(dir, "T-TRK-01-fixture.md"), path.join(dir, "T-TRK-09-fixture.md"))
+    expect(errorsOf(root)).toContainEqual(expect.stringContaining("id T-TRK-01 does not match the filename prefix"))
+  })
+
+  it("rejects an epic README without the '# <EPIC> — <title>' heading", () => {
+    const root = makePlan([], own({ id: "T-TRK-01" }))
+    writeFileSync(path.join(root, ".tasks", "epics", "TRK", "README.md"), "no heading here\n")
+    expect(errorsOf(root)).toContainEqual(expect.stringContaining("README h1 must be '# <EPIC> — <title>'"))
+  })
+
+  it("rejects an unknown epic directory and a README whose epic differs from its directory", () => {
+    const root = makePlan([], own({ id: "T-TRK-01" }))
+    mkdirSync(path.join(root, ".tasks", "epics", "ZZZ"), { recursive: true })
+    writeFileSync(path.join(root, ".tasks", "epics", "ZZZ", "README.md"), "# ZZZ — Unknown\n")
+    mkdirSync(path.join(root, ".tasks", "epics", "BUG"), { recursive: true })
+    writeFileSync(path.join(root, ".tasks", "epics", "BUG", "README.md"), "# FLOW — Wrong\n")
+    const errors = errorsOf(root)
+    expect(errors).toContainEqual(expect.stringContaining("unknown epic ZZZ"))
+    expect(errors).toContainEqual(expect.stringContaining("README epic FLOW does not match directory BUG"))
+  })
+
+  it("orders epics by the id regex, which the loader exports", () => {
+    expect(EPIC_ORDER).toEqual(["TRK", "BUG", "FLOW", "REF", "BLT", "VAL", "NAME", "RUN", "PIPE", "CLAIM", "CHK", "OUT", "SRC"])
+  })
+
+  it("behaves exactly as before when .tasks is absent", () => {
+    const root = makePlan([{ id: "T-M0-01" }])
+    expect(loadPlan(root).hasTasksRoot).toBe(false)
+    const result = checkPlan({ root, write: true })
+    expect(result.errors).toEqual([])
+    expect(() => readFileSync(path.join(root, ".tasks", "TRACKER.md"), "utf8")).toThrow()
+  })
+})
+
+describe("check-plan federation: V2 unique ids and CCRs across roots", () => {
+  it("rejects a duplicate id across roots", () => {
+    const root = makePlan([{ id: "T-TRK-01" }], own({ id: "T-TRK-01" }))
+    expect(errorsOf(root)).toContainEqual(expect.stringContaining("duplicate id T-TRK-01"))
+  })
+
+  it("rejects a duplicate CCR across roots", () => {
+    const root = makePlan([{ id: "T-M0-01", status: "claimed", owner: "a", claimed_at: "2026-10-01", ccr: "CCR-EL-901" }], own({ id: "T-TRK-01", ccr: "CCR-EL-901" }))
+    expect(errorsOf(root)).toContainEqual(expect.stringContaining("duplicate ccr CCR-EL-901 (also T-M0-01)"))
+  })
+
+  it("rejects a .tasks CCR at or below the register high-water mark", () => {
+    const root = makePlan([], own({ id: "T-TRK-01", ccr: "CCR-EL-005", status: "done" }))
+    mkdirSync(path.join(root, "spec"), { recursive: true })
+    writeFileSync(path.join(root, "spec", "README.md"), "CCR-EL-010 is registered\n")
+    expect(errorsOf(root)).toContainEqual(expect.stringContaining("CCR-EL-005 is not above the register high-water CCR-EL-010"))
+  })
+})
+
+describe("check-plan federation: V3 dependencies across roots", () => {
+  it("resolves a .plan task depending on a .tasks task, and a .tasks task depending on a .plan task", () => {
+    const missing = makePlan([{ id: "T-M0-01", depends_on: ["T-TRK-01"] }], own({ id: "T-TRK-01", depends_on: ["T-M0-02"] }))
+    expect(errorsOf(missing)).toContainEqual(expect.stringContaining("missing dependency T-M0-02"))
+    expect(errorsOf(missing)).not.toContainEqual(expect.stringContaining("missing dependency T-TRK-01"))
+    const ok = makePlan([{ id: "T-M0-01", depends_on: ["T-TRK-01"] }, { id: "T-M0-02" }], own({ id: "T-TRK-01", depends_on: ["T-M0-02"] }))
+    expect(errorsOf(ok)).toEqual([])
+  })
+
+  it("reports a cycle that runs through a .plan task", () => {
+    const root = makePlan([{ id: "T-M0-01", depends_on: ["T-TRK-01"] }], own({ id: "T-TRK-01", depends_on: ["T-M0-01"] }))
+    expect(errorsOf(root)).toContainEqual(expect.stringMatching(/^dependency cycle: .*T-M0-01.*T-TRK-01/))
+  })
+
+  it("rejects a done task depending on a non-done one, in both directions", () => {
+    const planDone = makePlan([{ id: "T-M0-01", status: "done", depends_on: ["T-TRK-01"] }], own({ id: "T-TRK-01" }))
+    expect(errorsOf(planDone)).toContainEqual(expect.stringContaining("done task depends on T-TRK-01 (todo)"))
+    const ownDone = makePlan([{ id: "T-M0-01" }], own({ id: "T-TRK-01", status: "done", depends_on: ["T-M0-01"] }))
+    expect(errorsOf(ownDone)).toContainEqual(expect.stringContaining("done task depends on T-M0-01 (todo)"))
+  })
+
+  it("classifies a cycle by the root that owns it", () => {
+    const planOnly = validatePlan(loadPlan(makePlan([{ id: "T-M0-01", depends_on: ["T-M0-02"] }, { id: "T-M0-02", depends_on: ["T-M0-01"] }], own({ id: "T-TRK-01" }))))
+    expect(planOnly.planErrors).toEqual(["dependency cycle: T-M0-01 -> T-M0-02 -> T-M0-01"])
+    expect(planOnly.tasksErrors).toEqual([])
+    const crossing = validatePlan(loadPlan(makePlan([{ id: "T-M0-01", depends_on: ["T-TRK-01"] }], own({ id: "T-TRK-01", depends_on: ["T-M0-01"] }))))
+    expect(crossing.planErrors).toEqual([])
+    expect(crossing.tasksErrors).toContainEqual(expect.stringContaining("dependency cycle"))
+  })
+
+  it("rejects a .tasks task that depends on itself", () => {
+    expect(errorsOf(makePlan([], own({ id: "T-TRK-01", depends_on: ["T-TRK-01"] })))).toContainEqual(expect.stringContaining("depends on itself"))
+  })
+})
+
+describe("check-plan federation: V4 decisions", () => {
+  it("rejects an unknown decision", () => {
+    expect(errorsOf(makePlan([], own({ id: "T-TRK-01", decision: ["D-77"] })))).toContainEqual(expect.stringContaining("decision D-77 has no record"))
+  })
+
+  it("rejects a superseded decision on an open task and accepts it on a done one", () => {
+    const decisions = [{ id: "D-01", status: "superseded" }]
+    const open = makePlan([], { tasks: [{ id: "T-TRK-01" }], decisions })
+    expect(errorsOf(open)).toContainEqual(expect.stringContaining("decision D-01 is superseded"))
+    const done = makePlan([], { tasks: [{ id: "T-TRK-01", status: "done" }], exit: { status: "done" }, decisions })
+    expect(errorsOf(done)).toEqual([])
+  })
+
+  it("rejects a decision record that is neither decided nor superseded, and a task that cites it", () => {
+    const root = makePlan([], { tasks: [{ id: "T-TRK-01" }], decisions: [{ id: "D-01", status: "draft" }] })
+    expect(errorsOf(root)).toContainEqual(expect.stringContaining("status must be decided or superseded"))
+    expect(errorsOf(root)).toContainEqual(expect.stringContaining('decision D-01 is "draft", not decided'))
+  })
+})
+
+describe("check-plan federation: V5 findings coverage", () => {
+  it("rejects a finding that no task closes and a task naming an unknown finding", () => {
+    const uncovered = makePlan([], { tasks: [{ id: "T-TRK-01" }], findings: ["T1", "T2"] })
+    expect(errorsOf(uncovered)).toContainEqual(expect.stringContaining("finding T2 is not closed by any task"))
+    const unknown = makePlan([], own({ id: "T-TRK-01", findings: ["T1", "B9"] }))
+    expect(errorsOf(unknown)).toContainEqual(expect.stringContaining("unknown finding B9"))
+  })
+
+  it("does not count a dropped task as closing a finding", () => {
+    const root = makePlan([], { tasks: [{ id: "T-TRK-01", status: "dropped" }] })
+    expect(errorsOf(root)).toContainEqual(expect.stringContaining("finding T1 is not closed by any task"))
+  })
+
+  it("requires T-TRK-EXIT, and requires it to depend on every finding-closing task", () => {
+    const missingExit = makePlan([], { tasks: [{ id: "T-TRK-01" }], exit: false })
+    expect(errorsOf(missingExit)).toContainEqual(expect.stringContaining("T-TRK-EXIT is missing"))
+    const shortExit = makePlan([], { tasks: [{ id: "T-TRK-01" }, { id: "T-TRK-02" }], exit: { depends_on: ["T-TRK-01"] } })
+    expect(errorsOf(shortExit)).toContainEqual(expect.stringContaining("T-TRK-EXIT does not (transitively) depend on T-TRK-02"))
+  })
+
+  it("requires each non-TRK epic to have an exit that depends on every task of the epic", () => {
+    const noExit = makePlan([], own({ id: "T-BUG-01" }))
+    expect(errorsOf(noExit)).toContainEqual(expect.stringContaining(".tasks/epics/BUG: missing T-BUG-EXIT"))
+    const shortExit = makePlan([], { tasks: [{ id: "T-BUG-01" }, { id: "T-BUG-02" }, { id: "T-BUG-EXIT", findings: [], depends_on: ["T-BUG-01"] }] })
+    expect(errorsOf(shortExit)).toContainEqual(expect.stringContaining("epic exit does not depend on T-BUG-02"))
+  })
+})
+
+describe("check-plan federation: V6 fulfils and V7 relates", () => {
+  const fulfilling = (planTask: Record<string, unknown>, ownTask: Record<string, unknown> = {}, extraPlan: Array<Record<string, unknown>> = []) =>
+    makePlan([{ id: "T-M0-02", ...planTask }, ...extraPlan], own({ id: "T-TRK-01", fulfils: ["T-M0-02"], ...ownTask }))
+
+  it("accepts a paired claim with the same owner", () => {
+    const root = fulfilling({ status: "claimed", owner: "a", claimed_at: "2026-10-01" }, { status: "claimed", owner: "a", claimed_at: "2026-10-01" })
+    expect(errorsOf(root)).toEqual([])
+  })
+
+  it("rejects an active task whose fulfils target is held by another owner", () => {
+    const root = fulfilling({ status: "claimed", owner: "b", claimed_at: "2026-10-01" }, { status: "claimed", owner: "a", claimed_at: "2026-10-01" })
+    expect(errorsOf(root)).toContainEqual(expect.stringContaining("active but fulfils T-M0-02 (claimed, owner b); claim both in one commit"))
+  })
+
+  it("rejects a done task whose target is not done, a dropped target and a target that is not a .plan task", () => {
+    expect(errorsOf(fulfilling({}, { status: "done" }))).toContainEqual(expect.stringContaining("done but fulfils T-M0-02 (todo)"))
+    expect(errorsOf(fulfilling({ status: "dropped" }))).toContainEqual(expect.stringContaining("fulfils T-M0-02, which is dropped"))
+    expect(errorsOf(makePlan([], own({ id: "T-TRK-01", fulfils: ["T-NOPE-01"] })))).toContainEqual(expect.stringContaining("fulfils T-NOPE-01, which is not a .plan task"))
+  })
+
+  it("rejects a target whose not-done prerequisite is outside the closure, and accepts it inside", () => {
+    const outside = fulfilling({ depends_on: ["T-M0-03"] }, {}, [{ id: "T-M0-03" }])
+    expect(errorsOf(outside)).toContainEqual(expect.stringContaining("whose prerequisite T-M0-03 (todo) is not in this task's dependency closure"))
+    const inside = fulfilling({ depends_on: ["T-M0-03"] }, { depends_on: ["T-M0-03"] }, [{ id: "T-M0-03" }])
+    expect(errorsOf(inside)).toEqual([])
+  })
+
+  it("warns when a todo task fulfils a target someone else holds", () => {
+    const result = checkPlan({ root: fulfilling({ status: "claimed", owner: "b", claimed_at: "2026-10-01" }) })
+    expect(result.errors).toEqual([])
+    expect(result.warnings).toContainEqual(expect.stringContaining("T-TRK-01 fulfils T-M0-02, which b holds (claimed)"))
+  })
+
+  it("rejects an unknown relates entry and accepts a task of either root", () => {
+    expect(errorsOf(makePlan([], own({ id: "T-TRK-01", relates: ["T-NOPE-01"] })))).toContainEqual(expect.stringContaining("relates to unknown task T-NOPE-01"))
+    expect(errorsOf(makePlan([{ id: "T-M0-01" }], own({ id: "T-TRK-01", relates: ["T-M0-01"] })))).toEqual([])
+  })
+})
+
+describe("check-plan federation: V8 static serialisation of shared files", () => {
+  const shared = (left: string, right: string, extra: Record<string, unknown> = {}) =>
+    makePlan([], own({ id: "T-TRK-01", touches: [left] }, { id: "T-TRK-02", touches: [right], ...extra }))
+
+  it("rejects two open .tasks tasks that touch one file without an edge, and accepts them with one", () => {
+    expect(errorsOf(shared("src/a.ts", "src/a.ts"))).toContainEqual(expect.stringContaining("unordered overlap: T-TRK-01 and T-TRK-02 both touch src/a.ts"))
+    expect(errorsOf(shared("src/a.ts", "src/a.ts", { depends_on: ["T-TRK-01"] }))).toEqual([])
+  })
+
+  it("compares globs against paths", () => {
+    expect(errorsOf(shared("src/**", "src/deep/a.ts"))).toContainEqual(expect.stringContaining("unordered overlap"))
+  })
+
+  it("exempts an append-only path", () => {
+    expect(errorsOf(shared("spec/README.md", "spec/README.md"))).toEqual([])
+    expect(errorsOf(shared("packages/tsir/src/index.ts", "packages/tsir/src/index.ts"))).toEqual([])
+  })
+
+  it("exempts a regenerated glob but not a hand-written file (D-11)", () => {
+    expect(errorsOf(shared("fixtures/golden/tsir/**", "fixtures/golden/tsir/a.json"))).toEqual([])
+    expect(errorsOf(shared("lean/TsLeanCorpus/**", "lean/TsLeanCorpus/A.lean"))).toEqual([])
+    expect(errorsOf(shared("fixtures/golden/other/a.json", "fixtures/golden/other/a.json"))).toContainEqual(expect.stringContaining("unordered overlap"))
+  })
+
+  it("ignores done and dropped tasks", () => {
+    const root = makePlan([], own({ id: "T-TRK-01", touches: ["a"] }, { id: "T-TRK-02", touches: ["a"], status: "done" }, { id: "T-TRK-03", touches: ["a"], status: "dropped" }))
+    expect(errorsOf(root).filter((error) => error.includes("unordered overlap"))).toEqual([])
+  })
+})
+
+describe("check-plan federation: V9 active overlap", () => {
+  const active = { status: "in-progress", owner: "a", claimed_at: "2026-10-01" }
+
+  it("warns about two active tasks sharing a file, without failing", () => {
+    const root = makePlan([], own({ id: "T-TRK-01", touches: ["src/a.ts"], ...active }, { id: "T-TRK-02", touches: ["src/a.ts"], depends_on: ["T-TRK-01"], ...active, owner: "b" }))
+    const result = checkPlan({ root })
+    expect(result.errors).toEqual([])
+    expect(result.warnings).toContainEqual("active overlap: T-TRK-01 and T-TRK-02: src/a.ts")
+  })
+
+  it("warns about an active .tasks task sharing a file with an active .plan task, but not for append-only or regenerated files", () => {
+    const planActive = { status: "claimed", owner: "p", claimed_at: "2026-10-01" }
+    const hand = makePlan([{ id: "T-M0-01", touches: ["src/a.ts"], ...planActive }], own({ id: "T-TRK-01", touches: ["src/a.ts"], depends_on: ["T-M0-01"], ...active }))
+    expect(checkPlan({ root: hand }).warnings).toContainEqual("active overlap: T-TRK-01 and T-M0-01: src/a.ts")
+    const generated = makePlan([{ id: "T-M0-01", touches: ["fixtures/golden/tsir/**", "spec/README.md"], ...planActive }], own({ id: "T-TRK-01", touches: ["fixtures/golden/tsir/a.json", "spec/README.md"], ...active }))
+    expect(checkPlan({ root: generated }).warnings).toEqual([])
+  })
+
+  it("keeps an overlapping task out of the eligible-now section", () => {
+    const root = makePlan([], own({ id: "T-TRK-01", touches: ["src/a.ts"], ...active }, { id: "T-TRK-02", touches: ["src/a.ts"], depends_on: ["T-TRK-01"] }, { id: "T-TRK-03", touches: ["src/c.ts"] }))
+    const eligibleNow = tasksTrackerSection(renderTasksTracker(loadPlan(root)), "2. Eligible now")
+    expect(eligibleNow).toContain("[T-TRK-03]")
+    expect(eligibleNow).not.toContain("[T-TRK-02]")
+    const blocked = makePlan([], own({ id: "T-TRK-01", touches: ["src/a.ts"], ...active }, { id: "T-TRK-02", touches: ["src/a.ts"], depends_on: ["T-TRK-01"] }))
+    expect(tasksTrackerSection(renderTasksTracker(loadPlan(blocked)), "2. Eligible now")).not.toContain("[T-TRK-02]")
+  })
+
+  it("keeps a task out of the eligible set when an active .plan task touches its file, but lets a regenerated glob through", () => {
+    const planActive = { status: "claimed", owner: "p", claimed_at: "2026-10-01" }
+    const hand = makePlan([{ id: "T-M0-01", touches: ["src/a.ts", "fixtures/golden/tsir/**"], ...planActive }], own({ id: "T-TRK-01", touches: ["src/a.ts"] }, { id: "T-TRK-02", touches: ["fixtures/golden/tsir/a.json"] }))
+    const eligibleNow = tasksTrackerSection(renderTasksTracker(loadPlan(hand)), "2. Eligible now")
+    expect(eligibleNow).not.toContain("[T-TRK-01]")
+    expect(eligibleNow).toContain("[T-TRK-02]")
+  })
+})
+
+describe("check-plan federation: V10 in-flight .plan claims", () => {
+  const planActive = { status: "in-progress", owner: "p", claimed_at: "2026-10-01" }
+
+  it("rejects an open .tasks task that touches an in-flight .plan task's file without waiting for it", () => {
+    const root = makePlan([{ id: "T-M0-01", touches: ["src/a.ts"], ...planActive }], own({ id: "T-TRK-01", touches: ["src/a.ts"] }))
+    expect(errorsOf(root)).toContainEqual(expect.stringContaining("touches src/a.ts of in-flight T-M0-01 (p); add it to depends_on (D-01 V10)"))
+  })
+
+  it("accepts it once the task depends on the in-flight one, or when only an exempt file is shared", () => {
+    const waits = makePlan([{ id: "T-M0-01", touches: ["src/a.ts"], ...planActive }], own({ id: "T-TRK-01", touches: ["src/a.ts"], depends_on: ["T-M0-01"] }))
+    expect(errorsOf(waits)).toEqual([])
+    const exempt = makePlan([{ id: "T-M0-01", touches: ["spec/README.md", "fixtures/golden/tsir/**"], ...planActive }], own({ id: "T-TRK-01", touches: ["spec/README.md", "fixtures/golden/tsir/a.json"] }))
+    expect(errorsOf(exempt)).toEqual([])
+  })
+
+  it("accepts waiting for the active fulfiller instead of the fulfilled .plan task", () => {
+    const active = { status: "claimed", owner: "p", claimed_at: "2026-10-01" }
+    const root = makePlan(
+      [{ id: "T-M0-01", touches: ["src/a.ts"], ...active }],
+      own({ id: "T-TRK-01", fulfils: ["T-M0-01"], touches: ["src/a.ts"], ...active }, { id: "T-TRK-02", touches: ["src/a.ts"], depends_on: ["T-TRK-01"] }),
+    )
+    expect(errorsOf(root)).toEqual([])
+  })
+})
+
+describe("check-plan federation: human gates", () => {
+  it("reads a resolved gate from DECISIONS-NEEDED.md: no warning, and the task is eligible (H-13)", () => {
+    const root = makePlan([], { tasks: [{ id: "T-TRK-01", human_gate: "H-13" }], gates: [{ id: "H-13", resolved: true }] })
+    expect(checkPlan({ root }).warnings).toEqual([])
+    expect(tasksTrackerSection(renderTasksTracker(loadPlan(root)), "2. Eligible now")).toContain("[T-TRK-01]")
+  })
+
+  it("warns about an unresolved gate and keeps the task out of the eligible section", () => {
+    const root = makePlan([], { tasks: [{ id: "T-TRK-01", human_gate: "H-14" }], gates: [{ id: "H-14", resolved: false }] })
+    expect(checkPlan({ root }).warnings).toEqual(["T-TRK-01 waits on human gate H-14"])
+    expect(tasksTrackerSection(renderTasksTracker(loadPlan(root)), "2. Eligible now")).not.toContain("[T-TRK-01]")
+  })
+})
+
+describe("check-plan federation: trackers", () => {
+  const planTasks = [{ id: "T-M0-01" }, { id: "T-M0-02", depends_on: ["T-M0-01"] }]
+
+  it("renders .plan/TRACKER.md byte-identically when no .tasks task is active", () => {
+    const withTasks = makePlan(planTasks, own({ id: "T-TRK-01" }, { id: "T-TRK-02", status: "done" }))
+    const without = makePlan(planTasks)
+    expect(renderTracker(loadPlan(withTasks))).toBe(renderTracker(loadPlan(without)))
+    expect(renderTracker(loadPlan(withTasks))).not.toContain("Active in .tasks")
+  })
+
+  it("adds the Active in .tasks section when a .tasks task is claimed, in progress or in review", () => {
+    for (const status of ["claimed", "in-progress", "review"]) {
+      const root = makePlan(planTasks, own({ id: "T-TRK-01", status, owner: "o", claimed_at: "2026-10-01", touches: ["src/x.ts", "src/y.ts"] }))
+      const rendered = renderTracker(loadPlan(root))
+      const section = rendered.slice(rendered.indexOf("## Active in .tasks"))
+      expect(section).toContain("| ID | Task | Status | Owner | Touches |")
+      expect(section).toContain(`| [T-TRK-01](../.tasks/epics/TRK/tasks/T-TRK-01-fixture.md) | Task T-TRK-01 | \`${status}\` | o | \`src/x.ts\`, \`src/y.ts\` |`)
+    }
+  })
+
+  it("does not list a blocked or todo .tasks task", () => {
+    const base = renderTracker(loadPlan(makePlan(planTasks)))
+    const root = makePlan(planTasks, own({ id: "T-TRK-01", status: "blocked", owner: "o" }, { id: "T-TRK-02" }))
+    expect(renderTracker(loadPlan(root))).toBe(base)
+  })
+
+  it("renders the nine sections and the regenerated-artifacts section of .tasks/TRACKER.md", () => {
+    const root = makePlan(planTasks, own({ id: "T-TRK-01", depends_on: ["T-M0-01"], fulfils: ["T-M0-02"] }))
+    const rendered = renderTasksTracker(loadPlan(root))
+    for (const heading of ["1. Totals", "2. Eligible now", "3. External waits", "4. Fulfils ledger", "5. Findings coverage", "6. Waves", "7. Critical path", "8. Epics", "9. Warnings", "10. Regenerated artifacts"]) {
+      expect(rendered).toContain(`## ${heading}`)
+    }
+    expect(tasksTrackerSection(rendered, "3. External waits")).toContain("| T-M0-01 | `todo` | — | T-TRK-01 |")
+    expect(tasksTrackerSection(rendered, "4. Fulfils ledger")).toContain("| T-M0-02 | `todo` | T-TRK-01 | `todo` |")
+    expect(tasksTrackerSection(rendered, "10. Regenerated artifacts")).toContain("`fixtures/golden/tsir/**`")
+    expect(tasksTrackerSection(rendered, "7. Critical path")).toContain("T-TRK-01 → T-TRK-EXIT")
+    expect(tasksTrackerSection(rendered, "6. Waves")).toContain("- **W0** — T-TRK-01")
+  })
+
+  it("lists the warnings in section 9", () => {
+    const root = makePlan([], { tasks: [{ id: "T-TRK-01", human_gate: "H-14" }], gates: [{ id: "H-14", resolved: false }] })
+    expect(tasksTrackerSection(renderTasksTracker(loadPlan(root)), "9. Warnings")).toContain("- T-TRK-01 waits on human gate H-14")
+    expect(tasksTrackerSection(renderTasksTracker(loadPlan(makePlan([], own({ id: "T-TRK-01" })))), "9. Warnings")).toContain("_None._")
+  })
+
+  it("lists, in section 10, the open tasks that touch a regenerated artifact", () => {
+    const root = makePlan([], own({ id: "T-TRK-01", touches: ["fixtures/golden/tsir/a.json"] }))
+    expect(tasksTrackerSection(renderTasksTracker(loadPlan(root)), "10. Regenerated artifacts")).toMatch(/`fixtures\/golden\/tsir\/\*\*`[^\n]*\| T-TRK-01 \|/)
+  })
+
+  it("writes both trackers byte-identically and reports neither as stale", () => {
+    const root = makePlan(planTasks, own({ id: "T-TRK-01" }))
+    const result = checkPlan({ root, write: true })
+    expect(result.stale).toEqual([])
+    expect(readFileSync(path.join(root, ".plan", "TRACKER.md"), "utf8")).toBe(renderTracker(result))
+    expect(readFileSync(path.join(root, ".tasks", "TRACKER.md"), "utf8")).toBe(renderTasksTracker(result))
+    const first = readFileSync(path.join(root, ".tasks", "TRACKER.md"), "utf8")
+    checkPlan({ root, write: true })
+    expect(readFileSync(path.join(root, ".tasks", "TRACKER.md"), "utf8")).toBe(first)
+    expect(checkPlan({ root }).stale).toEqual([])
+  })
+
+  it("does not write a tracker while there are errors", () => {
+    const root = makePlan([{ id: "T-M0-01", depends_on: ["T-M0-99"] }], own({ id: "T-TRK-01" }))
+    const result = checkPlan({ root, write: true })
+    expect(result.errors).not.toEqual([])
+    expect(() => readFileSync(path.join(root, ".tasks", "TRACKER.md"), "utf8")).toThrow()
+    expect(() => readFileSync(path.join(root, ".plan", "TRACKER.md"), "utf8")).toThrow()
+  })
+
+  it("detects a stale tracker per file", () => {
+    const root = makePlan(planTasks, own({ id: "T-TRK-01" }))
+    checkPlan({ root, write: true })
+    writeFileSync(path.join(root, ".plan", "TRACKER.md"), "stale\n")
+    expect(checkPlan({ root }).stale).toEqual([".plan/TRACKER.md"])
+    checkPlan({ root, write: true })
+    writeFileSync(path.join(root, ".tasks", "TRACKER.md"), "stale\n")
+    expect(checkPlan({ root }).stale).toEqual([".tasks/TRACKER.md"])
+    rmSync(path.join(root, ".tasks", "TRACKER.md"))
+    expect(checkPlan({ root }).stale).toEqual([".tasks/TRACKER.md"])
+  })
+
+  describe("command line", () => {
+    it("treats a stale tracker as a warning by default and as an error with --check-trackers (both files)", () => {
+      const root = makePlan(planTasks, own({ id: "T-TRK-01" }))
+      checkPlan({ root, write: true })
+      writeFileSync(path.join(root, ".plan", "TRACKER.md"), "stale\n")
+      writeFileSync(path.join(root, ".tasks", "TRACKER.md"), "stale\n")
+      const lenient = capture(() => checkPlanMain([], root))
+      expect(lenient.code).toBe(0)
+      expect(lenient.out).toEqual([
+        "warn check-plan: warning: .plan/TRACKER.md is stale; run `node scripts/check-plan.mjs --write`",
+        "warn check-plan: warning: .tasks/TRACKER.md is stale; run `node scripts/check-plan.mjs --write`",
+        "log check-plan: 4 tasks valid (2 warning(s))",
+      ])
+      const strict = capture(() => checkPlanMain(["--check-trackers"], root))
+      expect(strict.code).toBe(1)
+      expect(strict.out).toEqual([
+        "error check-plan: error: .plan/TRACKER.md is stale; run `node scripts/check-plan.mjs --write`",
+        "error check-plan: error: .tasks/TRACKER.md is stale; run `node scripts/check-plan.mjs --write`",
+      ])
+      expect(capture(() => checkPlanMain(["--write", "--check-trackers"], root))).toEqual({ code: 0, out: ["log check-plan: 4 tasks valid"] })
+    })
+
+    it("exits 1 on a validation error and on an unknown argument", () => {
+      const root = makePlan([{ id: "T-M0-01" }], own({ id: "T-TRK-01", depends_on: ["T-M0-99"] }))
+      expect(capture(() => checkPlanMain([], root)).code).toBe(1)
+      expect(capture(() => checkPlanMain(["--wat"], root))).toEqual({ code: 1, out: ["error check-plan: unknown argument(s): --wat"] })
+    })
+  })
+})
+
+describe(".tasks/tracker.mjs compatibility shim", () => {
+  const planTasks = [{ id: "T-M0-01" }]
+
+  it("keeps the old output and exit codes: stale, valid, invalid, unknown argument", () => {
+    const root = makePlan(planTasks, own({ id: "T-TRK-01" }))
+    expect(capture(() => trackerShimMain([], root))).toEqual({ code: 1, out: ["error tracker: error: .tasks/TRACKER.md is stale; run `node .tasks/tracker.mjs --write`"] })
+    expect(capture(() => trackerShimMain(["--write"], root))).toEqual({ code: 0, out: ["log tracker: 2 tasks, 1 findings, 1 decisions valid"] })
+    expect(capture(() => trackerShimMain([], root))).toEqual({ code: 0, out: ["log tracker: 2 tasks, 1 findings, 1 decisions valid"] })
+    expect(readFileSync(path.join(root, ".tasks", "TRACKER.md"), "utf8")).toBe(renderTasksTracker(loadPlan(root)))
+    const invalid = makePlan(planTasks, own({ id: "T-TRK-01", depends_on: ["T-M0-99"] }))
+    expect(capture(() => trackerShimMain([], invalid))).toEqual({
+      code: 1,
+      out: ["error tracker: error: .tasks/epics/TRK/tasks/T-TRK-01-fixture.md: missing dependency T-M0-99"],
+    })
+    expect(capture(() => trackerShimMain(["--nope"], root))).toEqual({ code: 1, out: ["error tracker: unknown argument(s): --nope"] })
+  })
+
+  it("does not write while there are .tasks errors, and ignores .plan errors", () => {
+    const invalid = makePlan(planTasks, own({ id: "T-TRK-01", depends_on: ["T-M0-99"] }))
+    runTrackerShim({ root: invalid, write: true })
+    expect(() => readFileSync(path.join(invalid, ".tasks", "TRACKER.md"), "utf8")).toThrow()
+    const planBroken = makePlan([{ id: "T-M0-01", depends_on: ["T-M0-99"] }], own({ id: "T-TRK-01" }))
+    expect(runTrackerShim({ root: planBroken }).result.tasksErrors).toEqual([])
+  })
+})
+
+describe("PROTOCOL §8 and the exported lists", () => {
+  const protocol = readFileSync(path.join(repoRoot, ".plan", "PROTOCOL.md"), "utf8")
+  const section8 = protocol.slice(protocol.indexOf("## 8. "), protocol.indexOf("## 9. "))
+
+  it("names every APPEND_ONLY entry in §8", () => {
+    for (const entry of APPEND_ONLY) expect(section8, entry).toContain(entry)
+  })
+
+  it("lists exactly the six regenerated globs of D-11 and names each glob and generator in §8", () => {
+    expect(REGENERATED.map((entry) => entry.glob)).toEqual([
+      "fixtures/golden/tsir/**",
+      "lean/TsLeanCorpus/**",
+      "lean/TsLeanCorpus.lean",
+      "packages/cli/test/golden/corpus.report.digest.json",
+      ".plan/TRACKER.md",
+      ".tasks/TRACKER.md",
+    ])
+    expect(section8).toContain("Regenerated artifacts")
+    for (const entry of REGENERATED) {
+      expect(section8, entry.glob).toContain(entry.glob)
+      expect(section8, entry.generator).toContain(entry.generator)
+    }
+  })
+
+  it("has §15 (federated task roots) and reviewer duty R4 in §9", () => {
+    expect(protocol).toMatch(/^## 15\. Federated task roots/m)
+    expect(protocol.slice(protocol.indexOf("## 9. "), protocol.indexOf("## 10. "))).toContain("R4")
+  })
+})
+
+describe("the real repository", () => {
+  it("loads both roots into one valid graph", () => {
+    const result = checkPlan({ root: repoRoot })
+    expect(result.errors).toEqual([])
+    const roots = new Set(result.tasks.map((task: { root: string }) => task.root))
+    expect([...roots].sort()).toEqual(["plan", "tasks"])
+    expect(result.epics.size).toBe(EPIC_ORDER.length)
+  })
+
+  it("orders the .plan phase exits after the epics that restore their ADRs (D-01 §3)", () => {
+    const { tasksById } = validatePlan(loadPlan(repoRoot))
+    const edges: Record<string, string[]> = {
+      "T-P2-EXIT": ["T-BUG-04"],
+      "T-P3-EXIT": ["T-FLOW-EXIT"],
+      "T-P4-EXIT": ["T-VAL-EXIT"],
+      "T-PS-EXIT": ["T-RUN-EXIT", "T-CLAIM-EXIT", "T-BUG-01", "T-BUG-02"],
+      "T-P5-03c": ["T-RUN-01"],
+    }
+    for (const [id, waitsFor] of Object.entries(edges)) {
+      expect(tasksById.get(id)?.depends_on, id).toEqual(expect.arrayContaining(waitsFor))
+    }
   })
 })

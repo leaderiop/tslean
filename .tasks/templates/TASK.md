@@ -59,7 +59,7 @@ relates: []                   # informational links, either root
 - [ ] <verifiable statement> — `<command>` → <expected result>
 - [ ] Deletion check: `rg '<symbol>' packages/` → no match (for every shallow module, table or walker this task removes)
 - [ ] `pnpm check` exits 0
-- [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`)
+- [ ] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - <known traps, with the finding or evidence that revealed them>

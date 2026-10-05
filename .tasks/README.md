@@ -11,7 +11,7 @@
 ├── README.md                this file: map, epics, and what differs from .plan/PROTOCOL.md
 ├── FINDINGS.md              the finding register (T1–T2, B1–B4, C01.1 … C11.n); every finding is closed by ≥1 task
 ├── TRACKER.md               generated view: never edit by hand
-├── tracker.mjs              validator + generator (rules V1–V10 of D-01); deleted by T-TRK-01
+├── tracker.mjs              compatibility shim: the validator and generator moved to scripts/check-plan.mjs (T-TRK-01)
 ├── decisions/D-NN-*.md      binding design records (D-01 … D-12)
 ├── epics/<EPIC>/README.md   the epic: goal, findings, decisions, task graph, exit gate
 ├── epics/<EPIC>/tasks/T-<EPIC>-NN-<slug>.md
@@ -48,8 +48,8 @@ git switch main
 grep -q '^status: todo$' .tasks/epics/<EPIC>/tasks/<id>-*.md || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; exit 1; }
 # edit ONLY the task file (status: claimed, owner, claimed_at, ccr if spec/ changes)
 # if the task has `fulfils: [T-…]`, set that .plan task to claimed with the SAME owner in the same commit
-node .tasks/tracker.mjs --write          # after T-TRK-01: node scripts/check-plan.mjs --write
-git commit -m "plan(claim): <id> <title> [<your-id>]" -- <task-file> [<fulfilled .plan task file> .plan/TRACKER.md] .tasks/TRACKER.md
+node scripts/check-plan.mjs --write      # regenerates both trackers
+git commit -m "plan(claim): <id> <title> [<your-id>]" -- <task-file> [<fulfilled .plan task file>] .plan/TRACKER.md .tasks/TRACKER.md
 rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock   # release only a lock you created; never remove another agent's
 git worktree add ../tsl-<id> -b tsl/<id>-<slug> main
 ```
@@ -71,6 +71,9 @@ git worktree add ../tsl-<id> -b tsl/<id>-<slug> main
 
 ## Tracking
 
-- `node .tasks/tracker.mjs` validates everything (schema, ids, dependencies across both roots, cycles, decisions, finding coverage, `fulfils`, shared-file ordering, in-flight waits). It exits 1 on any error or a stale `TRACKER.md`.
-- `node .tasks/tracker.mjs --write` regenerates [`TRACKER.md`](TRACKER.md): totals and % done per epic, **eligible now**, external waits on `.plan`, the fulfils ledger, findings coverage, waves, the critical path, per-epic tables and warnings.
-- After T-TRK-01 the same rules live in `scripts/check-plan.mjs`, which `pnpm check` runs; this script is deleted.
+`.tasks` is a federated root of the `.plan` check (PROTOCOL §15): one loader, one graph, one validator, two rendered trackers. `pnpm check` runs it (check-step 10).
+
+- `node scripts/check-plan.mjs` validates both roots: schema, ids, dependencies across the roots, cycles, decisions, finding coverage, `fulfils`, shared-file ordering (V8), active overlaps (V9), in-flight waits (V10). It exits 1 on any error. A stale tracker (either file) is a warning, because a task branch flips its own status and PROTOCOL §5 forbids editing a tracker there.
+- `node scripts/check-plan.mjs --check-trackers` is the same check with a stale tracker as an error. Plan commits and reviewers run it on `main`.
+- `node scripts/check-plan.mjs --write` regenerates [`TRACKER.md`](TRACKER.md) (totals and % done per epic, **eligible now**, external waits on `.plan`, the fulfils ledger, findings coverage, waves, the critical path, per-epic tables, warnings, regenerated artifacts) and `.plan/TRACKER.md` (which gains an "Active in .tasks" section while a `.tasks` task is claimed, in progress or in review). Nothing is written while there are errors.
+- `node .tasks/tracker.mjs [--write]` is a compatibility shim for task files and prompts that still cite it. It runs only the `.tasks` half and prints its historical `tracker:` output. Use `scripts/check-plan.mjs` in new text.

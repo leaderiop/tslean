@@ -23,8 +23,10 @@ The human owner does **T-M0-00** first: commit the plan and research, and resolv
 You are an implementer agent on the ts-lean migration in the repository at <repo path>.
 
 Before anything else, read, in this order:
-  .plan/README.md, .plan/PROTOCOL.md, .plan/ARCHITECTURE.md, .plan/CONVENTIONS.md, .plan/TRACKER.md.
-PROTOCOL.md is binding.
+  .plan/README.md, .plan/PROTOCOL.md, .plan/ARCHITECTURE.md, .plan/CONVENTIONS.md, .plan/TRACKER.md,
+  .tasks/README.md, .tasks/TRACKER.md.
+PROTOCOL.md is binding (§15 federates the `.tasks` root into the same graph: pick from either tracker, and
+read the "Active in .tasks" section of .plan/TRACKER.md before choosing files to touch).
 
 Your lane: <front | lean | translate | drt | smt | adapters | process | legacy | evidence>.
 Your agent id: <agent-id>.
@@ -32,7 +34,7 @@ Your agent id: <agent-id>.
 Do exactly this:
 1. Pick ONE eligible task in your lane per PROTOCOL §3 (status todo, all depends_on done, no human gate
    pending, no `touches` overlap with active tasks). Prefer ★ critical-path tasks.
-2. Claim it per PROTOCOL §5: take the `.git/tsl-main.lock` mutex, commit only the task file and TRACKER, verify there was no race, release the lock. Reserve a CCR number in the claim if the task touches spec/.
+2. Claim it per PROTOCOL §5: take the `.git/tsl-main.lock` mutex, commit only the task file and both TRACKER files (`node scripts/check-plan.mjs --write` regenerates them), verify there was no race, release the lock. Reserve a CCR number in the claim if the task touches spec/.
 3. Work in a git worktree on branch tsl/<task-id>-<slug> per PROTOCOL §6. Follow the task file's
    Instructions. Read every file in its "Read first" list before writing code.
 4. Meet every Acceptance criterion and the PROTOCOL §7 Definition of Done. Record each command and result
@@ -56,8 +58,11 @@ Pick a task with status review whose owner isn't you. For it:
    (`git diff --stat main...HEAD`).
 3. Check the Lean hygiene (no axiom/sorry/admit/native_decide), determinism (run generators twice), and
    that any spec/ change has a CCR row and passes check-registries/links/ccr.
-4. Approve: rebase on main, re-run `pnpm check`, merge (ff-only or squash with
-   "<task-id>: <summary> (CCR-EL-NNN)"), set status done, regenerate TRACKER, remove the worktree.
+4. Approve: rebase on main, apply PROTOCOL §9 reviewer duty R4 (re-run the generators of every regenerated
+   artifact the task lists), re-run `pnpm check`, merge (ff-only or squash with
+   "<task-id>: <summary> (CCR-EL-NNN)"), set status done, regenerate both TRACKER files, remove the worktree.
+   If the task has `fulfils: [...]`, also re-run the fulfilled .plan task's acceptance commands and merge the
+   pair together.
    Or request changes: set status in-progress and append a findings checklist to the handoff log.
 Write your decision as a handoff entry either way.
 ```

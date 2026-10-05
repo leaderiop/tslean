@@ -3,7 +3,7 @@ id: T-TRK-01
 title: "Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs"
 phase: TRK
 lane: process
-status: claimed
+status: review
 owner: impl-trk-01
 claimed_at: 2026-10-05T02:39Z
 size: M
@@ -23,6 +23,7 @@ touches:
   - ".plan/TRACKER.md"
   - ".tasks/tracker.mjs"
   - ".tasks/README.md"
+  - ".tasks/templates/TASK.md"
   - ".tasks/TRACKER.md"
 kpis: []
 adrs: []
@@ -183,19 +184,19 @@ export function checkPlan(opts?: { root?: string; write?: boolean }): { errors: 
 - **Kept unchanged (regression guards):** every existing case in `tests/check-plan.test.ts` (`:47-104`). Case `:65` ("warns without failing when active tasks touch the same path") must still pass.
 
 ## Acceptance criteria
-- [ ] `pnpm vitest run tests/check-plan.test.ts` → all passed, including at least one case per rule V1–V10 and the tracker and stale cases.
-- [ ] `node scripts/check-plan.mjs` → exit 0 on the branch. Its task count equals the `.plan` count plus the `.tasks` count (274 + 78 at planning time).
-- [ ] `node scripts/check-plan.mjs --write && git diff --stat .plan/TRACKER.md` → only the five edited rows differ from `main` (or the "Active in .tasks" section, if a `.tasks` task is active at merge time).
-- [ ] Tampering, each on a scratch copy of the repository (`cp -R`), must make `node scripts/check-plan.mjs` exit 1:
+- [x] `pnpm vitest run tests/check-plan.test.ts` → all passed, including at least one case per rule V1–V10 and the tracker and stale cases.
+- [x] `node scripts/check-plan.mjs` → exit 0 on the branch. Its task count equals the `.plan` count plus the `.tasks` count (274 + 78 at planning time).
+- [x] `node scripts/check-plan.mjs --write && git diff --stat .plan/TRACKER.md` → only the five edited rows differ from `main` (or the "Active in .tasks" section, if a `.tasks` task is active at merge time).
+- [x] Tampering, each on a scratch copy of the repository (`cp -R`), must make `node scripts/check-plan.mjs` exit 1:
   - T-BUG-03 set `claimed` with an owner different from its fulfilled T-P4-12;
   - a `.plan` task edited to depend on T-TRK-EXIT while T-TRK-EXIT (transitively) depends on it;
   - the same CCR set in a `.plan` and a `.tasks` task.
-- [ ] `grep -n 'T-FLOW-EXIT' .plan/phases/P3-ownership/tasks/T-P3-EXIT-p3-exit.md`, and likewise for the other four edges → each present.
-- [ ] The federated loader reads H-13 as resolved: `node scripts/check-plan.mjs` prints no "waits on human gate H-13" warning, since T-PIPE-06 carries no gate after D-12, and a fixture task with `human_gate: H-13` is eligible in the rendered "Eligible now" section of a test tracker.
-- [ ] `grep -n '^## 14' .plan/PROTOCOL.md` → present, and `grep -n 'packages/tsir/src/index.ts' .plan/PROTOCOL.md` → present in §8.
-- [ ] Regenerated artifacts (D-11): `grep -n 'Regenerated artifacts' .plan/PROTOCOL.md` → present in §8, and §9 names reviewer duty R4. `node -e 'import("./scripts/check-plan.mjs").then(m => console.log(m.REGENERATED.map((e) => e.glob).join("\n")))'` prints exactly the six globs of D-11, and a test asserts that each glob and generator appears in PROTOCOL §8's text.
-- [ ] Deletion check: `test ! -e .tasks/tracker.mjs && ! rg -n 'tracker\.mjs' .tasks/README.md .plan scripts tests` → exit 0.
-- [ ] `pnpm check` exits 0.
+- [x] `grep -n 'T-FLOW-EXIT' .plan/phases/P3-ownership/tasks/T-P3-EXIT-p3-exit.md`, and likewise for the other four edges → each present.
+- [x] The federated loader reads H-13 as resolved: `node scripts/check-plan.mjs` prints no "waits on human gate H-13" warning, since T-PIPE-06 carries no gate after D-12, and a fixture task with `human_gate: H-13` is eligible in the rendered "Eligible now" section of a test tracker.
+- [x] `grep -n '^## 14' .plan/PROTOCOL.md` → present, and `grep -n 'packages/tsir/src/index.ts' .plan/PROTOCOL.md` → present in §8. (PROTOCOL §14 already existed as "Machine resources", so the federation section is **§15**; see Deviations 1)
+- [x] Regenerated artifacts (D-11): `grep -n 'Regenerated artifacts' .plan/PROTOCOL.md` → present in §8, and §9 names reviewer duty R4. `node -e 'import("./scripts/check-plan.mjs").then(m => console.log(m.REGENERATED.map((e) => e.glob).join("\n")))'` prints exactly the six globs of D-11, and a test asserts that each glob and generator appears in PROTOCOL §8's text.
+- [ ] Deletion check: `test ! -e .tasks/tracker.mjs && ! rg -n 'tracker\.mjs' .tasks/README.md .plan scripts tests` → exit 0. (**NOT MET on purpose**: `.tasks/tracker.mjs` stays as a thin compatibility shim at the orchestrator's instruction; see Deviations 2)
+- [x] `pnpm check` exits 0.
 
 ## Pitfalls
 - **Stale-tracker errors would break every task branch.**
@@ -215,3 +216,36 @@ export function checkPlan(opts?: { root?: string; write?: boolean }): { errors: 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T05:15Z · impl-trk-01 · claimed → review
+- Did: `scripts/check-plan.mjs` now loads both roots into one graph and validates `.plan` tasks (rules unchanged, plus the four `.tasks`-only fields forbidden) and `.tasks` tasks (V1–V10 moved verbatim from `.tasks/tracker.mjs`, same messages); exports `EPIC_ORDER`, `APPEND_ONLY`, `REGENERATED`, `compareTaskIds`, `renderTasksTracker`; `renderTracker` is unchanged apart from the conditional `## Active in .tasks` section; `checkPlan` writes both trackers and returns `stale`; CLI gains `--check-trackers`. `.tasks/tracker.mjs` is now a ~45-line shim over `loadPlan`/`validatePlan`/`renderTasksTracker` that prints the historical `tracker:` lines with the historical exit codes. Five `.plan` tasks got their cross-root edges (each with a handoff entry citing D-01 §3). PROTOCOL: §2 (both trackers, `--check-trackers`), §5 claim script (both trackers), §7 cheap gate set, §8 (append-only gains `packages/tsir/src/index.ts`, `.plan/GLOSSARY.md`, the DoD file path; new "Regenerated artifacts" block with the six-row table and R1–R5), §9 reviewer duty R4 and the fulfils-pair duty, new §15 "Federated task roots". DISPATCH implementer and reviewer prompts. `.tasks/README.md` (map, claim script, Tracking) and `.tasks/templates/TASK.md` (one checklist line). Tests: 74 new cases in `tests/check-plan.test.ts` (87 total).
+- Acceptance:
+  - `pnpm vitest run tests/check-plan.test.ts` → exit 0, 87 passed (the 13 existing cases unchanged and green)
+  - `node scripts/check-plan.mjs` → exit 0, `396 tasks valid (2 warning(s))` = 280 `.plan` + 116 `.tasks`; the 2 warnings are the stale trackers (expected on a branch)
+  - `node scripts/check-plan.mjs --write && git diff --stat .plan/TRACKER.md` → only the five edited rows' Depends-on cells plus the `## Active in .tasks` section (three `.tasks` tasks are active at this moment: T-TRK-01, T-FLOW-05, T-CHK-05); `.tasks/TRACKER.md` differs in 3 lines (header sentence, the two tracker rows of section 10). Both files were restored with `git checkout` and are NOT committed (PROTOCOL §5: trackers are edited only on `main`)
+  - Tampering on `cp -R` scratch copies: T-BUG-03 claimed by agent-A while T-P4-12 claimed by agent-B → `check-plan` exit 1 (`active but fulfils T-P4-12 (claimed, owner agent-B)`); T-P0-01 depending on T-TRK-EXIT → exit 1 (`dependency cycle: T-P0-01 -> T-TRK-EXIT -> …`); CCR-EL-950 in T-P0-28 and T-BUG-01 → exit 1 (`duplicate ccr CCR-EL-950 (also T-P0-28)`), and the pre-change `tracker.mjs` printed the identical line
+  - the five `grep -c '^depends_on:.*<id>'` edge checks → 1 each; `grep -n '^## 15' .plan/PROTOCOL.md` → 230; `packages/tsir/src/index.ts` in §8 → present; `Regenerated artifacts` in §8 → present; §9 names R4
+  - `node -e 'import("./scripts/check-plan.mjs")…REGENERATED'` → exit 0, exactly the six D-11 globs; a test asserts each glob and generator is in §8's text, and each `APPEND_ONLY` entry too
+  - H-13: `node scripts/check-plan.mjs` prints no human-gate warning; fixture tests: a `human_gate: H-13` task with a Resolved row is eligible and produces no warning, an unresolved H-14 warns and is not eligible
+  - `pnpm check` → exit 0 (`run-check: all steps passed`), exactly 3 `KNOWN-FAILURE` lines (the `evaluate-decision.differential` baseline); Test Files 1 failed | 229 passed, Tests 3 failed | 7487 passed; no tracked file dirtied by the run
+  - `node .tasks/tracker.mjs` (shim) on the branch → exit 1 `tracker: error: .tasks/TRACKER.md is stale` (the old tool behaved identically on any branch whose status flips were not regenerated); on a freshly written tracker → exit 0 `tracker: 116 tasks, 112 findings, 12 decisions valid`
+- Tree: base 3e2e064b (the claim commit on main); the final tree is HEAD^{tree} of the commit carrying this entry
+- Baseline-only: yes (3 known `evaluate-decision.differential` failures; no other failure)
+- Probes: 80 mutations of `scripts/check-plan.mjs` (every V1–V10 clause, the cross-root dependency and cycle checks, the APPEND_ONLY and REGENERATED exemptions, gate reading, the Active section, both-tracker write, stale detection, `--check-trackers`, the section renderers): 80 killed, 0 survivors, after 15 first-round survivors got their tests (per-field V1 schema cases, filename prefix, epic README h1, ccr shape, plan-only vs crossing cycle classification, not-decided decision, dropped closers, Warnings section). Eight more mutations removed each cross-root edge from its `.plan` task file: 8 killed (test `orders the .plan phase exits after the epics that restore their ADRs`). Equivalence against the pre-change modules on the real repository: `.tasks` errors and warnings identical, `.plan` errors identical apart from the five now-resolvable edges, `.tasks/TRACKER.md` identical apart from the 3 intended text lines, `.plan/TRACKER.md` identical apart from the Active section
+- Regenerated artifacts: both TRACKER files are regenerated only by the merger on `main` with `node scripts/check-plan.mjs --write`; expected diff listed above; the other four D-11 artifacts are untouched
+- Flakes: none
+- Evidence: scratch comparison scripts only (not committed); `pnpm check` log at `.tmp/check.log` in the worktree (untracked)
+- Deviations:
+  1. **PROTOCOL §15, not §14.** `.plan/PROTOCOL.md` already has `## 14. Machine resources (binding)` (and `.tasks/README.md` cites it), so the new "Federated task roots" section is §15. The acceptance `grep -n '^## 14'` matches the existing section; the test asserts `## 15. Federated task roots`. D-01/D-10 text that says "§14" is historical and was not edited. Accepted.
+  2. **`.tasks/tracker.mjs` is not deleted; it is a compatibility shim** (orchestrator instruction: in-flight agents and about 100 task files still run `node .tasks/tracker.mjs`). Consequences: the acceptance lines "`test ! -e .tasks/tracker.mjs`" and "`rg tracker\.mjs` → no match" are knowingly unmet, and the temporary round-trip test case was not committed (the old module no longer exists to compare against; I proved equivalence ad hoc, see Probes, and the shim has its own tests). **Follow-up to file:** delete the shim once no task file, prompt or README cites it.
+  3. **`.tasks/TRACKER.md` text changed in 3 lines** (the header sentence now names `scripts/check-plan.mjs`; the two rows for the trackers in section 10 name `node scripts/check-plan.mjs --write` and the `--check-trackers` gate). Byte-identity with the old renderer holds for everything else.
+  4. **CLI behaviour changes (all explicit in the task):** `check-plan.mjs --write` now also writes `.tasks/TRACKER.md`; the task count in `check-plan: N tasks valid` is 396 (both roots); a stale tracker prints a `check-plan: warning:` line by default (2 extra warning lines on every task branch) and is an error only with `--check-trackers`. This follows PROTOCOL over D-01 §2 ("exit 1 on a stale tracker"): PROTOCOL §5 forbids editing a tracker on a branch and §6.2 flips `status` on the branch, so an error would fail every branch's `pnpm check`. `main()` and the shim's `main()` also take an optional root for tests.
+  5. **Shim contract.** `node .tasks/tracker.mjs` and `--write`/`--check` keep their exit codes and output text for valid, stale, invalid and unknown-argument states; it reports only `.tasks`-owned errors and warnings, as before (a broken `.plan` task does not fail it).
+  6. **`.tasks/templates/TASK.md` added to `touches`** (PROTOCOL §6.3): its acceptance checklist line cited `.tasks/tracker.mjs`. No open `.tasks` task lists it (V8 passes).
+  7. No CCR: the task changes no `spec/` file; no new check step and no DoD row (step 10 already runs `check-plan.mjs`); no spawning test (everything runs in-process), so `SPAWNING_TESTS` is unchanged.
+- Open:
+  - **To file:** the follow-up that deletes the shim (see Deviation 2), after the cited task files and prompts stop using it.
+  - **Merger duty:** on `main`, run `node scripts/check-plan.mjs --write` and commit **both** `.plan/TRACKER.md` and `.tasks/TRACKER.md` in the merge commit; then `node scripts/check-plan.mjs --check-trackers` must exit 0.
+  - **Transition risk:** an agent still following the pre-change §5 claim script (`git commit -- <task-file> .plan/TRACKER.md`) will now also leave `.tasks/TRACKER.md` modified in the primary checkout after `check-plan --write`. Harmless to the commit itself (explicit paths), but the file must be committed by the next claim or merge; tell active agents to commit both trackers.
+  - Programme-level: while `.plan/TRACKER.md` lists "Active in .tasks", its Touches column is long (full `touches` lists); intentional, so `.plan` agents can see the overlap.
+- Next: reviewers: run `node scripts/check-plan.mjs --check-trackers` on `main` after the merge; `.plan` agents read the "Active in .tasks" section of `.plan/TRACKER.md` before claiming; use `node scripts/check-plan.mjs` in new text.
