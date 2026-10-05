@@ -3,7 +3,7 @@ id: T-FLOW-08
 title: "lowerOpaqueCall: the one constructor of opaque call nodes always runs the resolved-signature relation"
 phase: FLOW
 lane: front
-status: in-progress
+status: review
 owner: claude-impl-FLOW08
 claimed_at: 2026-10-05T04:13:27Z
 size: S
@@ -239,3 +239,18 @@ export function lowerOpaqueCall(ctx: LowerContext, site: OpaqueCallSite, node: O
 - Tree: 0eedcd078c62dec2d497a3cd8a05298ff17eea1d (HEAD 93bd221f); base main 13750d4f. Full `pnpm check` not run (bounce).
 - Baseline-only: yes. Regenerated artifacts: unchanged. Flakes: none.
 - Next: implementer: G1 (+G2), re-run N12 and the new samples, set status review. The reviewer then re-runs steps 1-4, runs the full gate once, and merges.
+
+### 2026-10-05T10:00Z · claude-impl-FLOW08 · in-progress → review
+- Did: G1: the guard's scan now runs over a real tokenizer `lex` (comments, quoted strings, templates with recursive `${ … }`, regex literals with classes; `/` is a regex unless the previous significant token is a non-keyword identifier, number, string, template, regex, `)` or `]`, or a `!` that follows one of those (non-null assertion); after `}` it is read as a regex, and a wrong guess on a division hits a newline inside the "regex" and throws; a `${` token is emitted so a regex right after an interpolation start is recognised). `lex` THROWS on a file that ends inside a string, template, regex, block comment or interpolation. New test: the tokenizer follows every `packages/*/src` .ts file to its end. G2: the value expression of `k:` is scanned up to its `,`/`;`/closer, so `c ? "libCall" : "extCall"`, `as`, `satisfies` and parentheses all count; shorthand `{ k }`, `k: KIND` and built tags are documented limits in the header, as are the over-flagged single-property object type in a parameter/return position and an interface member with k last and no `;` (not cheap to exempt without types). Samples that must flag: plain, multi-line, as const, N1, N2, N11, N11b, quoted+parens, conditional, after a backtick regex (N12 shape), after `/"/`, after `/'/`, inside a template interpolation, after a nested template, after a division. Must ignore: divisions, `a / b / c`, `v[0]! / v[1]!`, regex with a class, regex right after `${`, templates with quoted tags, type positions, comments, other tags. Unterminated sources throw.
+- Acceptance:
+  - `pnpm vitest run packages/front/test/opaque-call-guard.test.ts` exit 0, 32 passed
+  - gates below (second block)
+- Tree: `git rev-parse HEAD^{tree}` of the final commit; base current main
+- Baseline-only: yes
+- Probes: killed: N12 in situ (a construction placed right after the backtick-regex function in `lower/module-init.ts`), M1 (9), M4, M5 (2), M6, M8 (2), M9, M10, and literals in expr.ts: N1, N2, N11, N11b and the conditional `k: c ? "libCall" : "extCall"`. Survivor: M7 (block owner as synthesized; unobservable, accepted).
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: commits on tsl/T-FLOW-08-lower-opaque-call
+- Deviations: guard is a hand-written tokenizer scan, not an AST scan (accepted in principle by the reviewer).
+- Open: the `Effect.gen<never, Len>` hole stays to be filed separately.
+- Next: reviewer: re-run steps 1-4 and the full gate once.

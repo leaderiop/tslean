@@ -16,13 +16,24 @@ import { extractProgram } from "../src/lower/module.ts"
  *      no relation finding;
  *  (c) non-vacuity: the detector flags a synthetic second construction.
  *
- * The scan is a comment-blanked token scan (the workspace's TypeScript 7 has no JavaScript AST API and
- * a new parser dependency would touch the lockfile): a property `k` (identifier, quoted or literal
- * computed key) whose initializer, after parentheses, is the string `libCall` or `extCall`, in any
- * continuation (`,`, `}`, `as`, `satisfies`, `!`). A TYPE position is exempt: after `readonly`,
- * followed by `|` or `;`, or inside a `{ … }` that is a generic argument (`Extract<T, { … }>`).
+ * The scan runs over a real tokenizer (the workspace's TypeScript 7 has no JavaScript AST API and a new
+ * parser dependency would touch the lockfile). `lex` handles line and block comments, quoted strings,
+ * template literals with nested `${ … }` (recursively), and regex literals; it THROWS when a file ends
+ * inside a string, template, regex or comment, so a file the tokenizer cannot follow fails loudly
+ * instead of silently hiding a construction (a test runs it over every `packages/*\/src` file).
+ * A `/` starts a regex unless the previous significant token is an identifier (not a keyword such as
+ * `return`/`typeof`), a number, a string, a template, `)` or `]` (a `!` after one of those, a non-null assertion, divides too). After `}` it is read as a regex
+ * (a block's end followed by a regex is as rare as an object literal followed by a division; a wrong
+ * guess on a division reaches a newline inside the "regex" and throws).
+ * A construction is a property `k` (identifier, quoted, or literal computed key) whose value
+ * expression, up to the `,` / `}` / `;` that ends it, contains the string `libCall` or `extCall`
+ * (so `"libCall" as const`, `satisfies`, parentheses and `c ? "libCall" : "extCall"` all count). A
+ * TYPE position is exempt: after `readonly`, a value expression with a top-level `|` or followed by
+ * `;`, or a `{ … }` that is a generic argument (`Extract<T, { … }>`).
  * Residual limits, deliberate evasion rather than slips: an indirect tag (`const KIND = "extCall";
- * { k: KIND }`) and a built one (`"lib" + "Call"`). */
+ * { k: KIND }`), the shorthand `{ k }`, and a built tag (`"lib" + "Call"`). Over-flagged, loudly: a
+ * single-property object TYPE `{ k: "libCall" }` in a parameter or return position, and an interface
+ * member `k: "libCall"` with no `;` that ends the member list. */
 
 const repoRoot = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 const CONSTRUCTOR_HOME = "packages/front/src/lower/call-flows.ts"
@@ -45,88 +56,179 @@ function sourceFiles(directory: string): string[] {
   return out
 }
 
-/** Blank out comments (keeping offsets and newlines); string literals are kept. */
-function withoutComments(source: string): string {
-  let out = ""
+interface Token {
+  readonly kind: "ident" | "num" | "str" | "tpl" | "punct" | "regex"
+  readonly text: string
+  readonly at: number
+}
+
+const REGEX_KEYWORDS = new Set(["return", "typeof", "instanceof", "in", "of", "new", "delete", "void", "throw", "case", "do", "else", "yield", "await"])
+
+/** Tokenize `source`; throws when it ends inside a string, template, regex or block comment. */
+export function lex(file: string, source: string): Token[] {
+  const tokens: Token[] = []
+  const fail = (what: string, at: number): never => {
+    throw new Error(`${file}:${source.slice(0, at).split("\n").length}: unterminated ${what}`)
+  }
+  const braces: number[] = [] // one entry per open template interpolation: the `{` depth inside it
   let i = 0
-  let quote: string | null = null
+  /** Read template text from `i` (just after the opening backtick or an interpolation's `}`). */
+  const templateText = (start: number): void => {
+    while (i < source.length) {
+      const c = source[i]!
+      if (c === "\\") i += 2
+      else if (c === "`") {
+        i += 1
+        tokens.push({ kind: "tpl", text: "`", at: start })
+        return
+      } else if (c === "$" && source[i + 1] === "{") {
+        i += 2
+        braces.push(0)
+        tokens.push({ kind: "punct", text: "${", at: i - 2 }) // so a `/` right after it starts a regex
+        return
+      } else i += 1
+    }
+    fail("template", start)
+  }
+  const regexAllowed = (): boolean => {
+    const prev = tokens[tokens.length - 1]
+    if (prev === undefined) return true
+    if (prev.kind === "num" || prev.kind === "str" || prev.kind === "tpl" || prev.kind === "regex") return false
+    if (prev.kind === "ident") return REGEX_KEYWORDS.has(prev.text)
+    if (prev.text === "!") {
+      // `a[0]! / b` (a non-null assertion) divides; `x = !/re/.test(s)` is a negated regex.
+      const before = tokens[tokens.length - 2]
+      return !(before !== undefined && (before.kind === "ident" || before.text === ")" || before.text === "]"))
+    }
+    return !(prev.text === ")" || prev.text === "]")
+  }
   while (i < source.length) {
     const c = source[i]!
     const next = source[i + 1]
-    if (quote !== null) {
-      out += c
-      if (c === "\\") { out += next ?? ""; i += 2; continue }
-      if (c === quote) quote = null
-      i += 1
-    } else if (c === '"' || c === "'" || c === "`") {
-      quote = c
-      out += c
-      i += 1
-    } else if (c === "/" && next === "/") {
-      while (i < source.length && source[i] !== "\n") { out += " "; i += 1 }
+    if (/\s/.test(c)) i += 1
+    else if (c === "/" && next === "/") {
+      while (i < source.length && source[i] !== "\n") i += 1
     } else if (c === "/" && next === "*") {
-      while (i < source.length && !(source[i] === "*" && source[i + 1] === "/")) { out += source[i] === "\n" ? "\n" : " "; i += 1 }
-      out += "  "
-      i += 2
+      const end = source.indexOf("*/", i + 2)
+      if (end < 0) fail("block comment", i)
+      i = end + 2
+    } else if (c === '"' || c === "'") {
+      const start = i
+      i += 1
+      while (i < source.length && source[i] !== c) {
+        if (source[i] === "\\") i += 1
+        else if (source[i] === "\n") fail("string", start)
+        i += 1
+      }
+      if (i >= source.length) fail("string", start)
+      tokens.push({ kind: "str", text: source.slice(start + 1, i), at: start })
+      i += 1
+    } else if (c === "`") {
+      const start = i
+      i += 1
+      templateText(start)
+    } else if (c === "/" && regexAllowed()) {
+      const start = i
+      i += 1
+      let inClass = false
+      while (i < source.length && (source[i] !== "/" || inClass)) {
+        const r = source[i]!
+        if (r === "\n") fail("regex", start)
+        if (r === "\\") i += 1
+        else if (r === "[") inClass = true
+        else if (r === "]") inClass = false
+        i += 1
+      }
+      if (i >= source.length) fail("regex", start)
+      i += 1
+      while (i < source.length && /[a-z]/i.test(source[i]!)) i += 1
+      tokens.push({ kind: "regex", text: source.slice(start, i), at: start })
+    } else if (/[A-Za-z_$]/.test(c)) {
+      const start = i
+      while (i < source.length && /[\w$]/.test(source[i]!)) i += 1
+      tokens.push({ kind: "ident", text: source.slice(start, i), at: start })
+    } else if (/[0-9]/.test(c)) {
+      const start = i
+      while (i < source.length && /[\w.]/.test(source[i]!)) i += 1
+      tokens.push({ kind: "num", text: source.slice(start, i), at: start })
+    } else if (c === "}" && braces.length > 0 && braces[braces.length - 1] === 0) {
+      braces.pop()
+      i += 1
+      templateText(i - 1)
     } else {
-      out += c
+      if (c === "{" && braces.length > 0) braces[braces.length - 1]! += 1
+      if (c === "}" && braces.length > 0) braces[braces.length - 1]! -= 1
+      tokens.push({ kind: "punct", text: c, at: i })
       i += 1
     }
   }
-  return out
+  if (braces.length > 0) fail("template interpolation", source.length - 1)
+  return tokens
 }
 
-const TAG = /(?<![\w$.])(?:k|["']k["']|\[\s*["']k["']\s*\])\s*:\s*\(*\s*(["'`])(libCall|extCall)\1/g
+const TAGS = new Set(["libCall", "extCall"])
+const CLOSERS = new Set([")", "]", "}"])
 
-/** The offsets inside a string literal (a quoted `{ k: "libCall" }` in a test sample is not a construction). */
-function stringInteriors(text: string): boolean[] {
-  const inside: boolean[] = new Array(text.length).fill(false)
-  let quote: string | null = null
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]!
-    if (quote === null) {
-      if (c === '"' || c === "'" || c === "`") quote = c
-    } else if (c === "\\") {
-      inside[i] = inside[i + 1] = true
-      i++
-    } else if (c === quote) quote = null
-    else inside[i] = true
+/** The index of the token that ends the value expression starting at `from`: a `,` / `;` / closer at depth 0. */
+function expressionEnd(tokens: readonly Token[], from: number): number {
+  let depth = 0
+  for (let i = from; i < tokens.length; i++) {
+    const t = tokens[i]!
+    if (t.kind !== "punct") continue
+    if (t.text === "(" || t.text === "[" || t.text === "{") depth++
+    else if (CLOSERS.has(t.text)) {
+      if (depth === 0) return i
+      depth--
+    } else if ((t.text === "," || t.text === ";") && depth === 0) return i
   }
-  return inside
+  return tokens.length
 }
 
-/** True when the `{ … }` around `at` closes into a generic argument (`Extract<T, { … }>`). */
-function inGenericArgument(text: string, at: number): boolean {
+/** True when the `{ … }` around token `at` closes into a generic argument (`Extract<T, { … }>`). */
+function inGenericArgument(tokens: readonly Token[], at: number): boolean {
   let depth = 0
   let open = -1
   for (let i = at; i >= 0; i--) {
-    if (text[i] === "}") depth++
-    else if (text[i] === "{") {
+    const t = tokens[i]!
+    if (t.kind !== "punct") continue
+    if (t.text === "}") depth++
+    else if (t.text === "{") {
       if (depth === 0) { open = i; break }
       depth--
     }
   }
   if (open < 0) return false
   depth = 0
-  for (let i = open; i < text.length; i++) {
-    if (text[i] === "{") depth++
-    else if (text[i] === "}" && --depth === 0) return /^\s*>/.test(text.slice(i + 1))
+  for (let i = open; i < tokens.length; i++) {
+    const t = tokens[i]!
+    if (t.kind !== "punct") continue
+    if (t.text === "{") depth++
+    else if (t.text === "}" && --depth === 0) return tokens[i + 1]?.text === ">"
   }
   return false
 }
 
 /** Every object-literal property that writes the tag `k` as `libCall` / `extCall`. */
 export function constructionsIn(file: string, source: string): string[] {
-  const stripped = withoutComments(source)
+  const tokens = lex(file, source)
   const found: string[] = []
-  const inside = stringInteriors(stripped)
-  for (const match of stripped.matchAll(TAG)) {
-    const start = match.index ?? 0
-    if (inside[start]) continue
-    const after = stripped.slice(start + match[0].length)
-    const before = stripped.slice(0, start)
-    const type = /\breadonly\s+$/.test(before) || /^\s*\)*\s*[|;]/.test(after) || inGenericArgument(stripped, start)
-    if (!type) found.push(`${file}:${before.split("\n").length}: ${match[0]}`)
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i]!
+    let colon = -1
+    if ((t.kind === "ident" || t.kind === "str") && t.text === "k") colon = i + 1
+    else if (t.text === "[" && tokens[i + 1]?.kind === "str" && tokens[i + 1]!.text === "k" && tokens[i + 2]?.text === "]") colon = i + 3
+    if (colon < 0 || tokens[colon]?.text !== ":" || tokens[colon]!.kind !== "punct") continue
+    if (t.kind === "ident" && tokens[i - 1]?.text === ".") continue
+    const end = expressionEnd(tokens, colon + 1)
+    const value = tokens.slice(colon + 1, end)
+    const tag = value.find((v) => v.kind === "str" && TAGS.has(v.text))
+    if (tag === undefined) continue
+    const type =
+      (t.kind === "ident" && tokens[i - 1]?.text === "readonly") ||
+      value.some((v) => v.kind === "punct" && v.text === "|") ||
+      tokens[end]?.text === ";" ||
+      inGenericArgument(tokens, i)
+    if (!type) found.push(`${file}:${source.slice(0, t.at).split("\n").length}: k: "${tag.text}"`)
   }
   return found
 }
@@ -139,6 +241,12 @@ describe("(a) one constructor of opaque call nodes (T-FLOW-08)", () => {
     expect(files.some((file) => file.endsWith(path.join("lower", "call-flows.ts")))).toBe(true)
   })
 
+  it("the tokenizer follows every packages/*/src file to its end (no unterminated string, template, regex or comment)", () => {
+    const sources = (listing(path.join(repoRoot, "packages")) ?? []).flatMap((name) => sourceFiles(path.join(repoRoot, "packages", name, "src")))
+    expect(sources.length).toBeGreaterThan(files.length)
+    for (const file of sources) expect(() => lex(file, readFileSync(file, "utf8")), file).not.toThrow()
+  })
+
   it("`k: \"libCall\"` / `k: \"extCall\"` literals appear only in lower/call-flows.ts", () => {
     const outside = files.flatMap((file) => {
       const relative = file.slice(repoRoot.length + 1)
@@ -148,7 +256,7 @@ describe("(a) one constructor of opaque call nodes (T-FLOW-08)", () => {
   })
 
   it("`libraryCallFlowRefusal` is private to lower/call-flows.ts", () => {
-    const users = files.filter((file) => /libraryCallFlowRefusal/.test(readFileSync(file, "utf8").replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, ""))).map((file) => file.slice(repoRoot.length + 1))
+    const users = files.filter((file) => lex(file, readFileSync(file, "utf8")).some((t) => t.text === "libraryCallFlowRefusal")).map((file) => file.slice(repoRoot.length + 1))
     expect(users).toEqual([CONSTRUCTOR_HOME])
     expect(readFileSync(path.join(repoRoot, CONSTRUCTOR_HOME), "utf8")).not.toMatch(/export function libraryCallFlowRefusal/)
   })
@@ -233,8 +341,26 @@ describe("(c) the detector is live (T-FLOW-08)", () => {
     ["satisfies (N11)", `const e = { k: "libCall" satisfies string, model }`],
     ["k last with no comma (N11b)", `const f = { model: "m", k: "extCall" }`],
     ["quoted key and parentheses", `const g = { "k": ("extCall") }`],
+    ["a conditional of the tags (G2)", `const i = { k: c ? "libCall" : "extCall", model }`],
+    ["after a backtick regex (N12)", "const re = /^[^=()[\\]`{};]*$/\nexport const stray12 = { k: \"libCall\", model: 1 }"],
+    ["after a double-quote regex", `const re = /"/\nconst j = { k: "extCall" }`],
+    ["after a single-quote regex", `const re = /'/\nconst j = { k: "extCall" }`],
+    ["inside a template interpolation", "const t = `a ${ { k: \"libCall\", model: 1 } } b`"],
+    ["after a template with nested interpolation", "const t = `${ `${ 1 }` }`\nconst j = { k: \"libCall\" }"],
+    ["after a division", `const q = a / b / c\nconst j = { k: "libCall", x: 1 }`],
   ])("flags %s", (_, source) => {
     expect(constructionsIn("x.ts", source)).toHaveLength(1)
+  })
+
+  it("ignores divisions, regexes in classes and templates in their place", () => {
+    expect(constructionsIn("x.ts", "const q = x = y / 2\nconst r = `k: \"libCall\", ${ a / b }`")).toEqual([])
+    expect(constructionsIn("x.ts", `const re = /[/"]k: "libCall",/g`)).toEqual([])
+    expect(constructionsIn("x.ts", "const t = `a ${f(x)} ${/'/.test(s)} k: \"libCall\",`")).toEqual([])
+    expect(constructionsIn("x.ts", `const q = a / b / c; const w = (a) / 2; const z = v[0]! / v[1]!`)).toEqual([])
+  })
+
+  it("fails loudly when a file ends inside a string, template, regex or comment", () => {
+    for (const source of ['const a = "abc', "const a = `abc", "const a = /abc", "/* abc", "const a = `${ 1"]) expect(() => lex("x.ts", source), source).toThrow(/unterminated/)
   })
 
   it("ignores type positions, comments, strings and other tags", () => {
