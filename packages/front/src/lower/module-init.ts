@@ -1,3 +1,4 @@
+import { idName } from "@ts-lean/tsir"
 import type { DeclId, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import { certain, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeFact, TypeRef, VariableStatement } from "../tsapi.ts"
@@ -1030,7 +1031,7 @@ class ModuleInitAnalysis {
       if (decls.length > 0) readRoots.add(root)
       const reason = via === root ? "it is refused (TSL-E244)" : `it reads ${idOf(root)}, which is refused (TSL-E244)`
       for (const decl of decls) {
-        refusals.push({ decl, code: "TSL-E217", message: `${decl.slice(decl.indexOf("#") + 1)} uses ${idOf(via)}, and ${reason}`, span: spanOf(unit.statement, unit.file, this.repoRoot) })
+        refusals.push({ decl, code: "TSL-E217", message: `${idName(decl)} uses ${idOf(via)}, and ${reason}`, span: spanOf(unit.statement, unit.file, this.repoRoot) })
       }
     }
     for (const [key, cause] of tainted) {

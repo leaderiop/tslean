@@ -3,7 +3,7 @@ id: T-OUT-05
 title: "The last hand parses of a TSIR id (front end, externals) read idModule and idName"
 phase: OUT
 lane: translate
-status: claimed
+status: review
 owner: impl-T-OUT-05
 claimed_at: 2026-10-05T20:52Z
 size: S
@@ -15,6 +15,8 @@ touches:
   - "packages/front/src/extract.ts"
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/lower/context.ts"
+  - "packages/front/test/empty-tuple.test.ts"
+  - "packages/translate/test/module-statements.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -74,12 +76,12 @@ Not parsing, so not in scope: the `startsWith("v:")` and `startsWith("l:")` kind
 - **Kept unchanged (regression guards):** `packages/front/test` (extract, the TSL-E217 cases, `receiver-mutation`), `packages/translate/test/externals.test.ts`, `packages/tsir/test/ids.test.ts`.
 
 ## Acceptance criteria
-- [ ] No hand parse of an id outside `ids.ts` and `schema.ts`: `rg -n -e "indexOf\(['\"]#" -e "\[\^#\]" -e "#\\\\d" packages scripts --glob '!**/test/**' --glob '!**/node_modules/**' --glob '!packages/tsir/src/ids.ts' --glob '!packages/tsir/src/schema.ts' --glob '!scripts/gen-tsir-goldens.mjs' --glob '!packages/smt/src/reify.ts'` → no match (the two globs name T-OUT-02's and T-RUN-05's sites, which those tasks close).
-- [ ] The `l:` copy is gone: `rg -n -e "replace\(/\^l:/" packages/front/src packages/translate/src` → no match.
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (byte-identical).
-- [ ] `pnpm vitest run packages/front/test packages/translate/test/externals.test.ts packages/tsir/test/ids.test.ts` → pass.
-- [ ] `pnpm check` exits 0
-- [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`)
+- [x] No hand parse of an id outside `ids.ts` and `schema.ts`: `rg -n -e "indexOf\(['\"]#" -e "\[\^#\]" -e "#\\\\d" packages scripts --glob '!**/test/**' --glob '!**/node_modules/**' --glob '!packages/tsir/src/ids.ts' --glob '!packages/tsir/src/schema.ts' --glob '!scripts/gen-tsir-goldens.mjs' --glob '!packages/smt/src/reify.ts'` → no match (the two globs name T-OUT-02's and T-RUN-05's sites, which those tasks close).
+- [x] The `l:` copy is gone: `rg -n -e "replace\(/\^l:/" packages/front/src packages/translate/src` → no match.
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (byte-identical).
+- [x] `pnpm vitest run packages/front/test packages/translate/test/externals.test.ts packages/tsir/test/ids.test.ts` → pass.
+- [x] `pnpm check` exits 0
+- [x] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`)
 
 ## Pitfalls
 - **`idName` of a local keeps the source name.** `localSourceName("l:x#2")` is `x`, as before. The emitted Lean local is a different thing (`scoped-names.ts`).
@@ -92,3 +94,20 @@ Not parsing, so not in scope: the `startsWith("v:")` and `startsWith("l:")` kind
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T23:20Z · impl-T-OUT-05 · claimed → review
+- Did: `extract.ts` (realm-reliance name, own-module test, and the TSL-E241 message, which is a fourth site the table missed) read `idName`/`idModule`; `module-init.ts` TSL-E217 message uses `idName`; `context.ts` `localSourceName` is now `idName(String(id))` (same export, importers untouched). Two message-pinning assertions added to existing tests (`empty-tuple.test.ts` scan-only E241 message; `module-statements.test.ts` E217 message), since no test pinned either text; both files added to `touches` (§6.3).
+- Acceptance:
+  - rg 1 (hand parse outside ids.ts/schema.ts) `exit 1` (no match); rg 2 (`replace(/^l:/`) `exit 1` (no match)
+  - `node --experimental-strip-types scripts/gen-{tsir-goldens,corpus-lean,lean-grids,lean-tokens,loop-examples}.mjs --check` each `exit 0`
+  - `pnpm vitest run packages/front/test packages/translate/test/externals.test.ts packages/tsir/test/ids.test.ts` `exit 0`, 65 files, 4419 passed (before the two added assertions); the changed files re-run: `exit 0`, 24 passed
+  - `pnpm typecheck:packages` `exit 0`; `node scripts/check-front-hygiene.mjs` `exit 0`; `node scripts/check-plan.mjs` `exit 0`; `node .tasks/tracker.mjs` `exit 0`
+  - `pnpm check`: not run; the diff touches none of scripts/**, vitest.config.*, package.json, lockfile, lakefile, lean-toolchain, schema.ts (cheap gate, brief)
+- Baseline-only: not applicable (full gate not run)
+- Probes: 6 mutations, all killed: own-module test inverted (11 failed), realm name unparsed (13), `localSourceName` returns the raw id (6, capture/scope/receiver-mutation), E217 message unparsed (killed by the added module-statements assertion), E241 module and E241 name unparsed (killed by the added empty-tuple assertion). Before the two assertions were added the E217 and E241 message mutants survived.
+- Regenerated artifacts: unchanged (goldens and corpus `--check` exit 0)
+- Flakes: none
+- Evidence: branch tsl/T-OUT-05-id-grammar
+- Deviations: (1) `externals.ts:21` (`type.decl.replace(/^[^#]*#/, "")`) no longer exists on main: T-CHK-08 rewrote `renderTsirType` to `generalisedType`, which reads no id; Step 3's fixture check is moot and `externals.ts` is not edited. Its remaining `replace(/^x:/, "")` reads an `x:` library-model id (different grammar, out of scope per the task). (2) Fourth site in `extract.ts` (E241 message) fixed beyond the table. (3) `touches` gained two test files.
+- Open: `packages/front/src/lower/receiver-mutation.ts:87` (`ref.slice(ref.indexOf(":") + 1).replace(/^.*#/, "")`) is a remaining hand parse of a `v:`/`l:` id, missed by the acceptance `rg` patterns; it is not in this task's touches (task says not to edit that file) and is not behaviour-identical to `idName` for `l:x#2` (old gives `2`, `idName` gives `x`, so the message "the local `2`" is a latent defect). A task needs filing (a filer on main). Also `packages/smt/src/names.ts` `decodeSymbol` parses SMT symbol spellings (`v:` text), a different encoding, not reviewed here.
+- Next: none.

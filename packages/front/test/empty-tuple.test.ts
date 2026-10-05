@@ -54,6 +54,7 @@ describe("empty tuple never loses the program (T-CHK-20)", () => {
       const held = outcomes.find((o) => o.decl === `v:${dir}/input.ts#held`)
       expect(held?.status).toBe("refused")
       expect(held?.codes).toEqual(["TSL-E241"])
+      expect(program.diagnostics.find((d) => d.code === "TSL-E241")?.message).toMatch(new RegExp(`of ${dir}/input\\.ts, so held is not trusted as free of`))
       expect(outcomes.find((o) => o.decl === `v:${dir}/input.ts#ok`)?.status).toBe("extracted")
       expect(program.modules.flatMap((m) => m.functions.map((f) => f.name))).toEqual(["ok"])
     } finally {

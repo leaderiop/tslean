@@ -74,7 +74,10 @@ const READERS: readonly (readonly [file: string, fn: string, nodeAt0: number, mo
 
 describe("module-level statements and ambient declarations (T-P2-56)", () => {
   it("refuses every declaration that unmodelled code can change and every reader, located", { timeout: 600000 }, async () => {
-    const { status, located } = await fixture(DIR)
+    const { program, status, located } = await fixture(DIR)
+    // The refusal message names the reader by its source name (T-OUT-05: `idName`, not a slice of the id).
+    const messages = (program.diagnostics as readonly { readonly code: string; readonly message: string }[]).filter((d) => d.code === "TSL-E217").map((d) => d.message)
+    expect(messages.some((m) => m.endsWith(`: aliasTopVal uses v:${DIR}/alias.ts#M, and it is refused (TSL-E244)`))).toBe(true)
     const refused = [...status].filter(([, s]) => s.status === "refused").map(([id, s]) => [id, s.codes] as const).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     expect(refused).toEqual([
       // `W.A = 5` writes `M` through `W`

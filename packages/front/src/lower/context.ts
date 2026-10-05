@@ -1,3 +1,4 @@
+import { idName } from "@ts-lean/tsir"
 import type { Assumption, AssumptionId, DeclId, Diagnostic, LocalId, SourceSpan, TsirType } from "@ts-lean/tsir"
 import { certain, SyntaxKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile } from "../tsapi.ts"
@@ -204,7 +205,7 @@ export function beginDeclaration(ctx: LowerContext): void {
 
 /** The source name of a local id: `l:x#2` → `x` (EL-COMP-005 §5.1). */
 export function localSourceName(id: LocalId | string): string {
-  return String(id).replace(/^l:/, "").replace(/#\d+$/, "")
+  return idName(String(id))
 }
 
 /** The local a reference names: the binding in scope whose symbol is the

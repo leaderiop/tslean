@@ -7,6 +7,7 @@
  * casts, non-null assertions) is an explicit assumption (T-P0-10, TSL-S4). */
 import { writeFileSync } from "node:fs"
 import type { DiagnosticCode } from "./diagnostics.ts"
+import { idModule, idName } from "@ts-lean/tsir"
 import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import type { LoadedProject } from "./project.ts"
 import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, type DeclarationOutcome as LoweredOutcome, type LateRefusal } from "./lower/module.ts"
@@ -171,13 +172,13 @@ export async function extractProgram(
         if (!surviving.has(reliance.decl)) continue
         const n = (counters.get(reliance.decl) ?? 0) + 1
         counters.set(reliance.decl, n)
-        const name = reliance.decl.slice(reliance.decl.indexOf("#") + 1)
+        const name = idName(reliance.decl)
         records.push({ decl: reliance.decl, assumption: REALM_SIX, id: `${REALM_SIX}.${name}.${n}` as Assumption["id"], span: reliance.span, note: reliance.note })
       }
       realmReliances = records
       for (const module of program.modules) {
         const span: SourceSpan = { file: module.path, start: 0, end: 0, line: 1, column: 1 }
-        const own = (id: string): boolean => id.slice(id.indexOf(":") + 1, id.indexOf("#")) === module.path
+        const own = (id: string): boolean => idModule(id) === module.path
         ;(module.assumptions as unknown as Assumption[]).push(
           ...realmAssumptions(span),
           ...records.filter((r) => own(r.decl)).map((r): Assumption => ({ id: r.id, k: "realm", span: r.span, note: r.note })),
@@ -229,7 +230,7 @@ function refuseUnanswered(program: TsirProgram, outcomes: LoweredOutcome[], scan
     for (const [decl, span] of holders) {
       const held = unknowns.find((unknown) => holds(span, unknown))
       if (held === undefined) continue
-      refusals.push({ decl, code: "TSL-E241", message: `the checker could not answer the type of a value at line ${held.line} of ${decl.slice(decl.indexOf(":") + 1, decl.indexOf("#"))}, so ${decl.slice(decl.indexOf("#") + 1)} is not trusted as free of \`any\` values`, span })
+      refusals.push({ decl, code: "TSL-E241", message: `the checker could not answer the type of a value at line ${held.line} of ${idModule(decl)}, so ${idName(decl)} is not trusted as free of \`any\` values`, span })
     }
   }
   refuseAfterLowering(program, outcomes, refusals)
