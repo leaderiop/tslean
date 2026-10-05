@@ -10,7 +10,7 @@
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 7 | 1 | 0 | 0 | 0 | 0 | 12 | 0 | 20 | 65 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 20 | 64 % |
+| [BLT](epics/BLT/README.md) | 10 | 1 | 0 | 0 | 0 | 0 | 9 | 0 | 20 | 64 % |
 | [VAL](epics/VAL/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 56 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 10 | 0 | 19 | 49 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 60 | 4 | 0 | 0 | 0 | 0 | 74 | 0 | 138 | 57 % |
+| **all** | 59 | 5 | 0 | 0 | 0 | 0 | 74 | 0 | 138 | 57 % |
 
 Sizes: S = 68, M = 49, L = 21 · remaining effort ≈ 81.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -27,9 +27,7 @@ Sizes: S = 68, M = 49, L = 21 · remaining effort ≈ 81.5 agent-days (S = ½, M
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-BLT-17](epics/BLT/tasks/T-BLT-17-reflect-readers-comments-and-real-shape.md) | Fix the stale reflective-table comments in the catalogue and drive ownership-exact from the real extCall shape, deleting the arg0 receiver fallback |  | S | front | — |
+_None._
 
 ## 3. External waits
 
@@ -106,7 +104,7 @@ Sizes: S = 68, M = 49, L = 21 · remaining effort ≈ 81.5 agent-days (S = ½, M
 | C02.4 | `externalReach` misses functions passed as values. | T-REF-01 (`done`) | closed |
 | C02.5 | Each declaration is emitted up to three times (module emission, `oracle.ts#translatorRefu… | T-REF-01 (`done`), T-OUT-01 (`done`) | closed |
 | C03.1 | Facts about built-ins sit in about 19 tables across front-end lowering, four ownership pa… | T-FLOW-11 (`todo`), T-BLT-01 (`done`), T-BLT-02 (`done`), T-BLT-03 (`done`), T-BLT-04 (`done`), T-BLT-07 (`todo`), T-BLT-11 (`todo`) | open |
-| C03.2 | At least six places parse model id strings by hand: regexes such as `(?:Readonly)?Array#p… | T-BLT-01 (`done`), T-BLT-05 (`done`), T-BLT-07 (`todo`), T-BLT-09 (`todo`), T-BLT-17 (`todo`) | open |
+| C03.2 | At least six places parse model id strings by hand: regexes such as `(?:Readonly)?Array#p… | T-BLT-01 (`done`), T-BLT-05 (`done`), T-BLT-07 (`todo`), T-BLT-09 (`todo`), T-BLT-17 (`claimed`) | open |
 | C03.3 | Owner aliases (Array/ReadonlyArray, Set/ReadonlySet, Map/ReadonlyMap, Object/ObjectConstr… | T-BLT-01 (`done`) | closed |
 | C03.4 | `ELEMENT_CALLBACKS` and `FOLD_CALLBACKS` match on the member name only and ignore the own… | T-BLT-02 (`done`) | closed |
 | C03.5 | Constructors sit outside the registry. `lib:es/Map#constructor` is created in `lower/expr… | T-BLT-08 (`todo`) | open |
@@ -327,7 +325,7 @@ T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T
 | [T-BLT-14](epics/BLT/tasks/T-BLT-14-at-call-row.md) ★ | `xs.at(i)` and `s.at(i)` get their own lowering row: negative counts from the end, through `atIndex` / `atIdx` | `todo` | — | M |  | W19 | T-BLT-13, T-BLT-07, T-BLT-08, T-BLT-12, T-OUT-03, T-BLT-17 | D-03 | C03.15 | — |
 | [T-BLT-15](epics/BLT/tasks/T-BLT-15-nested-option-never-reaches-lean.md) ★ | An `Option (Option T)` never reaches Lean: indexing an array of optionals and optional chains over it flatten (`undefined` is one value) or are refused | `todo` | — | M |  | W20 | T-BLT-13, T-BLT-14, T-BLT-12, T-FLOW-05 | D-03 | C03.16 | — |
 | [T-BLT-16](epics/BLT/tasks/T-BLT-16-index-evaluation-order-pin.md) | Pin left-to-right evaluation of the two operands of an index read: `f(a)[g(b)]` with two failing or side-effecting operands, Node vs Lean | `done` | impl-T-BLT-16 | S |  | W10 | T-BLT-13 | D-03 | C03.17 | — |
-| [T-BLT-17](epics/BLT/tasks/T-BLT-17-reflect-readers-comments-and-real-shape.md) | Fix the stale reflective-table comments in the catalogue and drive ownership-exact from the real extCall shape, deleting the arg0 receiver fallback | `todo` | — | S |  | W12 | T-BLT-05 | D-03 | C03.2 | — |
+| [T-BLT-17](epics/BLT/tasks/T-BLT-17-reflect-readers-comments-and-real-shape.md) | Fix the stale reflective-table comments in the catalogue and drive ownership-exact from the real extCall shape, deleting the arg0 receiver fallback | `claimed` | impl-T-BLT-17 | S |  | W12 | T-BLT-05 | D-03 | C03.2 | — |
 | [T-BLT-18](epics/BLT/tasks/T-BLT-18-pkg-libcall-corpus-fixture.md) | A corpus module that builds a `pkg:` libCall expression, so `form: null` over `pkg:` is covered by a golden | `todo` | — | S |  | W16 | T-BLT-06, T-BLT-07 | D-03 | C03.6 | — |
 | [T-BLT-19](epics/BLT/tasks/T-BLT-19-tsir-0-3-doc-fixes.md) | Fix the stale tsir/0.3 text: spec 005 §8.2 last sentence, the spec 013 report example, and state what a migrated document's contentHash means | `todo` | — | S |  | W16 | T-BLT-06, T-CLAIM-02, T-CLAIM-05, T-CHK-06 | D-03 | C03.6 | — |
 | [T-BLT-EXIT](epics/BLT/tasks/T-BLT-EXIT-blt-exit.md) | Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W21 | T-BLT-01, T-BLT-02, T-BLT-03, T-BLT-04, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-BLT-09, T-BLT-10, T-BLT-11, T-BLT-12, T-BLT-13, T-BLT-14, T-BLT-15, T-BLT-16, T-BLT-17, T-BLT-18, T-BLT-19 | D-03, D-09, D-10 | — | — |

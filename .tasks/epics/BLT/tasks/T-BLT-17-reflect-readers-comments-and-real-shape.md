@@ -3,9 +3,9 @@ id: T-BLT-17
 title: "Fix the stale reflective-table comments in the catalogue and drive ownership-exact from the real extCall shape, deleting the arg0 receiver fallback"
 phase: BLT
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-BLT-17
+claimed_at: 2026-10-05T09:58:50Z
 size: S
 priority: normal
 depends_on: [T-BLT-05]
