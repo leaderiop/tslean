@@ -26,6 +26,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | C09.8 | `for…of` heads: `var` refused only by accident (TSL-E213), a mutable `let` head extracted; found by T-CHK-09 | T-CHK-10 |
 | C09.9 | **Soundness.** Anonymous object types are keyed by field names only: `{a: number[]}` and `{a: string[]}` in one module share one record, the first wins and the declared Lean parameter type is wrong; found by T-BLT-10 | T-CHK-11 |
 | C09.10 | A project that includes or imports a file outside `repoRoot` throws `ts-lean internal error` from project and span loading instead of a located loader refusal (`TSL-E005`, CCR-EL-199); found by the T-FLOW-15 reviewer | T-CHK-12 |
+| C09.11 | The bounded panic sweep misses 7 of 54 `certain` wraps; 17 reached survivors are argued, not disproved; the exhaustive run has no gate; found by the T-CHK-04 reviewer | T-CHK-13 |
 
 ## Tasks
 
@@ -43,6 +44,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | [T-CHK-10](tasks/T-CHK-10-for-of-head-binding-kinds.md) | `for…of` heads decode their binding kind: `var` is TSL-E231, a mutable `let` head is proved or refused (found by T-CHK-09) | S |
 | [T-CHK-11](tasks/T-CHK-11-record-identity-by-structure.md) ★ | Record identity keyed by the full structural type (field names, types, `readonly`, optionality): distinct declarations with deterministic names, or a refusal; Node-vs-Lean regression tests (found by T-BLT-10; filed under PROTOCOL §6.5) | M |
 | [T-CHK-12](tasks/T-CHK-12-project-outside-repo-root.md) | A project outside the repository root is refused `TSL-E005` (located, CCR-EL-199) instead of throwing; sweep of project and span loading throws; ordered after T-CHK-07 and the open editors of spec 008 (V8) | S |
+| [T-CHK-13](tasks/T-CHK-13-panic-sweep-hardening.md) | Panic-sweep hardening: name the 7 sites the bounded sweep misses, disprove or fix the 17 argued survivors, gate the exhaustive run (low priority; filed under PROTOCOL §6.5) | M |
 | [T-CHK-EXIT](tasks/T-CHK-EXIT-chk-exit.md) | Exit gate, deletion check, test replacement, glossary | S |
 
 ★ `priority: critical-path` (soundness-bearing).

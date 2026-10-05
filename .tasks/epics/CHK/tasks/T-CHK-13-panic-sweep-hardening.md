@@ -1,0 +1,89 @@
+---
+id: T-CHK-13
+title: "Panic-sweep hardening: name the 7 survivors of the bounded sweep, disprove or fix the 17 argued survivors, gate the exhaustive run"
+phase: CHK
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-CHK-04, T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-BLT-03, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-CHK-06, T-CHK-11]
+human_gate: null
+touches:
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/fixtures/panic*/**"
+  - "packages/front/test/panic-survivors.test.ts"
+  - "packages/front/src/lower/call-flows.ts"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/types.ts"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+decision: [D-09]
+findings: [C09.11]
+fulfils: []
+relates: [T-CHK-04, T-CHK-07, T-CHK-05]
+---
+
+# T-CHK-13 — Panic-sweep hardening
+
+> **Filed 2026-10-05 under PROTOCOL §6.5** from the T-CHK-04 reviewer's report (`[claude-filer12]`). Low priority: it hardens test evidence for T-CHK-04's `certain` guards; no known wrong translation. The `probeNativeReads` seam rule is NOT here: it is folded into T-CHK-07.
+
+## Goal
+1. The bounded (default) panic sweep kills, by name, the 7 round-4 `certain` wraps it misses today, each reported keyed by query and line text (not call index).
+2. Each of the 17 reached survivors argued per-site in the T-CHK-04 handoff ("The 17 reached survivors") is either (a) given a fixture that produces a different lowered program under the fault, plus the fix that makes it refuse or stay identical, or (b) given a written proof of equivalence that stays in the test file next to the site's pin. No survivor stays "argued" only in a handoff.
+3. The exhaustive run (`PANIC_SAMPLES=100000 PANIC_FIXTURES=panic,panic-packages`) is a documented gate with its wall time and machine load measured, and wired into a nightly-only check if the repo has a nightly job, else documented in the test header as a manual gate that the reviewer of any change to `certain` or the sweep must run.
+
+## Why
+- The default sweep adds about 60-100 s to the `packages/front` suite (93 s for the whole package at load 8-12), so it is trimmed by sampling. The trimmed sweep alone does not kill 7 of the 54 round-4 wraps (expr 1430; types 614, 1001, 1018, 1465, 1662, 1670): only the source scan and an exhaustive run do. A regression that removes one of them is caught by the scan, but not by the behavioural evidence.
+- The 17 reached survivors are argued, not disproved. An argument that "no fixture can do better" is a claim about every TypeScript input; each should be tried.
+
+## Findings addressed
+- C09.11: closed.
+
+## Decision
+- D-09 enforcement (ii) and T-CHK-04's `certain` rule: a contained native read that panics is refused or leaves the lowered fragment byte-identical; never "nothing there".
+
+## Read first
+- T-CHK-04 handoff, round 4 and the reviewer entry: the 17 reached survivors list (call-flows.ts:91, :185; expr.ts:282/:280, :849, :1262, :1431; types.ts:744, :998, :1004, :1158, :1162, :1203, :1206, :1238, :1319, :1288, :1291), the 7 sites above, and the `UNREACHED` list (types.ts:1028 equivalent mutant, :1482, :1483, :1212).
+- `packages/front/test/lower-panic.test.ts` (sweep, `PANIC_SAMPLES`, `PANIC_FIXTURES`, the source scan, `UNREACHED`), `probeNativeReads` in `packages/front/src/tsapi.ts`.
+
+## Deliverables
+- **Named kills:** the sweep gains a table keyed by `(query, line text)` for the 7 sites; each entry runs the recurring fault on that query against the declaration that reaches it and asserts refused-or-identical-fragment. A removed `certain` at any of the 7 fails with the site's name. Cost recorded (expected about 1000 extra extractions).
+- **Survivor attempts:** for each of the 17, a recorded attempt to build TypeScript input whose faulted lowering differs. Outcome per site, in the test file: fixture + fix (the fragment now refuses or is identical), or a comment-level proof of equivalence naming the invariant (for example "every caller refuses `TSL-E214` either way"). `UNREACHED` entries get the same treatment or a stated reason.
+- **Exhaustive gate:** wall time and load recorded for `PANIC_SAMPLES=100000 PANIC_FIXTURES=panic,panic-packages`; the gate is documented in the test header (command, expected duration, when it is mandatory).
+
+## Instructions
+1. Re-run the T-CHK-04 mutation census over the 54 round-4 wraps with the current tree to confirm the 7.
+2. Add the named-kill table; re-run the 7 mutations; each dies by name in the default sweep.
+3. Take the 17 survivors one at a time. Fixture first; if the lowered program differs under the fault, fix the guard (refuse, or make the read certain) and keep the fixture. Else write the proof beside the pin.
+4. Measure and document the exhaustive run; wire it into a nightly job if one exists.
+5. Re-run the mutation census over all 54 wraps and record the kill counts.
+
+## Tests replaced (deleted / moved)
+- **New at the interface:** the named-kill table and survivor fixtures in the panic sweep.
+- **Deleted (waste):** none expected; if a survivor fixture subsumes an earlier unit case, delete that case.
+- **Kept unchanged (regression guards):** the source scan, goldens, corpus, census.
+
+## Acceptance criteria
+- [ ] The 7 sites die by name in the default sweep: removing `certain` at each (mutation run, recorded) fails `pnpm vitest run packages/front/test/lower-panic.test.ts` with that site's key.
+- [ ] Each of the 17 survivors has a fixture + fix or a proof in the test file (`rg` for each `file:line` key finds its entry).
+- [ ] The exhaustive run is documented with measured cost, and wired to a nightly check or recorded as a manual gate.
+- [ ] Added default-suite wall time is recorded and stays under 10 s over today's sweep.
+- [ ] Byte-identical: goldens `--check`, corpus `--check`, census `cmp`.
+- [ ] `pnpm check` exits 0
+- [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`)
+
+## Pitfalls
+- Never pkill; restore every mutated line and verify with the source scan and typecheck (T-CHK-04 deviation 5).
+- Line numbers drift; key by query and line text.
+- `expr` is not swept alone while T-CHK-11 is open (record identity by field names): sequence or accept.
+
+## Out of scope
+- `probeNativeReads` hygiene rule: T-CHK-07.
+- Any behavioural change beyond refusing or equalising a faulted read.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

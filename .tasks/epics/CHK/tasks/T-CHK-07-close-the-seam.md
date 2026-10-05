@@ -35,6 +35,7 @@ The checker adapter becomes a compile-time fact.
 - **Transitional pieces deleted:** the `rawChecker` bridge, `LoadedProject.checker`, `LowerContext.checker`, and `makeLowerContext`'s legacy `{ checker }` input.
 - **Hygiene:** the ratchet allowlist is deleted, and the hygiene self-test proves every rule fires with no exemption left.
 - **Performance:** the qadi front bench stays within 10 % of T-CHK-01's pre-CHK baseline.
+- **Test seams stay in tests (added 2026-10-05 under PROTOCOL §6.5, from the T-CHK-04 reviewer `[claude-filer12]`):** `probeNativeReads` (the T-CHK-04 seam in `tsapi.ts` that makes every contained native read injectable) is exported for `packages/front/test/lower-panic.test.ts` only; today that is a convention. A hygiene rule forbids any use of it outside `tsapi.ts` and `packages/*/test/**`, with a self-test case and a mutation proof.
 
 ## Why
 - **C09.1:** until the raw types stop being exported, the seam is a convention. D-09 enforcement (i): "a direct checker call does not compile". Enforcement (ii), the hygiene rules, catches what types cannot see (numeric masks, API views).
@@ -70,7 +71,9 @@ Removing `LowerContext.checker` and `makeLowerContext`'s legacy input edits `pac
 - **`packages/front/src/project.ts`:** `LoadedProject.checker` is removed. `withProject` creates `adapter` from the snapshot's checker, whose type is inferred, never named outside `tsapi.ts`.
 - **Amended, `packages/front/src/lower/context.ts`:** `LowerContext.checker` and the `{ checker }` input form are removed; `makeLowerContext` takes `adapter` only.
 - **`scripts/check-front-hygiene.mjs`:** the ratchet list and its exemption and stale-entry code are deleted, and every adapter rule applies to all of `packages/front/src/**` except `tsapi.ts`/`tsapi/**`. The `bridge` rule stays, so that a new bridge cannot be reintroduced.
+- **`scripts/check-front-hygiene.mjs` (test-seam rule):** a rule `test-seam` (`/\bprobeNativeReads\b/g`) over every non-test source under `packages/**` (not `packages/*/test/**`), exempting only `packages/front/src/tsapi.ts`, where it is defined. A production call or import fails the gate. Any future test-only seam is added to the same rule list, so the convention is one place.
 - **`packages/front/test/front-hygiene.test.ts`:**
+  - a planted `import { probeNativeReads } from "./tsapi.ts"` in a non-test file under `packages/front/src/` fails the `test-seam` rule, while `tsapi.ts` and `packages/front/test/lower-panic.test.ts` do not;
   - the ratchet cases are removed;
   - each rule fires on a planted violation;
   - a planted `import type { Checker } from "./tsapi.ts"` fails `tsc` (run via the TypeScript API the repo already uses, or by asserting the export set of `tsapi.ts` with the typecheck of a planted file in a temporary project);
@@ -110,7 +113,8 @@ export function checkerAdapter(checker: TsChecker): CheckerAdapter   // project.
   - `rg -nE "checker\.[a-zA-Z]+\(" packages/front/src | rg -v "^packages/front/src/tsapi"` → no match (D-09 Verification);
   - `rg -nE "\bchecker\s*:" packages/front/src/{project.ts,lower/context.ts,types.ts}` → no match.
 - [ ] No ratchet: `rg -n "RATCHET|ratchet" scripts/check-front-hygiene.mjs` → no match; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`.
-- [ ] The self-test proves every rule: `pnpm vitest run packages/front/test/front-hygiene.test.ts` → all pass, with one planted case per rule (`ts-import`, `checker`, `api-view`, `flag-enum`, `flag-mask`, `bridge`) and the planted-import typecheck case.
+- [ ] The test seam stays in tests: `rg -n probeNativeReads packages --glob '!**/test/**'` -> only `packages/front/src/tsapi.ts`; mutation proof recorded in the handoff: adding `probeNativeReads(undefined)` to any `packages/front/src/lower/*.ts` makes `node scripts/check-front-hygiene.mjs` exit non-zero with rule `test-seam`, and removing it restores `front hygiene: ok`.
+- [ ] The self-test proves every rule: `pnpm vitest run packages/front/test/front-hygiene.test.ts` → all pass, with one planted case per rule (`ts-import`, `checker`, `api-view`, `flag-enum`, `flag-mask`, `bridge`, `test-seam`) and the planted-import typecheck case.
 - [ ] The brands are closed: `rg -n '\?\s*:\s*"(TypeRef|SymbolRef|SignatureRef)"' packages/front/src/tsapi.ts` → no match; `pnpm typecheck:packages` → exit 0.
 - [ ] Performance within budget: the handoff records the before and after medians, and both ratios are ≤ 1.10.
 - [ ] Byte-identical: goldens `--check`, corpus `--check`, census `cmp`.
