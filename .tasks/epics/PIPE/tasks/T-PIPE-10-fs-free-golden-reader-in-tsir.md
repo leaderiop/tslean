@@ -3,9 +3,9 @@ id: T-PIPE-10
 title: "One golden reader: an fs-free TSIR golden decoder in @ts-lean/tsir replaces the translate tests' private copy and the duplicated goldenFileName"
 phase: PIPE
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-PIPE-10
+claimed_at: 2026-10-05T00:52Z
 size: S
 priority: normal
 depends_on: [T-PIPE-05]
