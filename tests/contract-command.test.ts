@@ -86,3 +86,34 @@ describe("CCR-EL-046 contract gate: ports <-> indexed artifacts", () => {
     ])
   })
 })
+
+// T-TRK-08 (review F1). `check` runs `~/.elan/bin/lean`, an elan PROXY that chooses the toolchain from the working
+// directory's lean-toolchain file. The scratch directory is under the OS temp root, so lean must still be started with the
+// repository root as its cwd (an unpinned directory silently selects elan's default compiler). A stub `lean` under a fake
+// HOME records where it was started; TMPDIR points outside the repository so a temp root under the worktree cannot hide it.
+describe("T-TRK-08 check: lean runs under the repository's pinned toolchain whatever the temp root is", () => {
+  it("starts lean with the repository root as cwd, on an absolute scratch path, and leaves nothing at the root", () => {
+    const home = fs.mkdtempSync(path.join("/tmp", "tsl-fake-home-"))
+    try {
+      fs.mkdirSync(path.join(home, ".elan", "bin"), { recursive: true })
+      const log = path.join(home, "lean.log")
+      const stub = path.join(home, ".elan", "bin", "lean")
+      fs.writeFileSync(stub, `#!/bin/sh\necho "$PWD|$1" >> "${log}"\nexit 0\n`, { mode: 0o755 })
+      const rootBefore = new Set(fs.readdirSync("."))
+      execFileSync("node", [...CLI, "check", "fixtures/apps/permission-key.ts", "--proof", "proof/Proof/PermissionKey.lean"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+        env: { ...process.env, HOME: home, TMPDIR: "/tmp" },
+      })
+      const [cwd, file] = fs.readFileSync(log, "utf8").trim().split("|")
+      expect(fs.realpathSync(cwd!)).toBe(fs.realpathSync(process.cwd()))
+      expect(fs.existsSync(path.join(cwd!, "lean-toolchain"))).toBe(true)
+      expect(path.isAbsolute(file!)).toBe(true)
+      expect(file!.startsWith(fs.realpathSync("/tmp") + path.sep) || file!.startsWith("/tmp" + path.sep)).toBe(true)
+      expect(path.basename(file!)).toBe("Check.lean")
+      expect(fs.readdirSync(".").filter((name) => !rootBefore.has(name))).toEqual([])
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true })
+    }
+  })
+})

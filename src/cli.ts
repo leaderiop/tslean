@@ -171,8 +171,10 @@ if (cmd === "extract") {
   const proof = fs.readFileSync(proofFile, "utf8")
   const theoremNames = [...proof.matchAll(/^\s*theorem (\w+)/gm)].map((m) => m[1])
   const axiomProbe = theoremNames.map((n) => `#print axioms ${n}`).join("\n")
-  // T-TRK-08: the scratch directory lives under the OS temp root, never in the cwd (the repository root), and lean
-  // runs INSIDE it on the bare file name, so its diagnostics read `Check.lean:L:C` whatever the temp root is called.
+  // T-TRK-08: the scratch directory lives under the OS temp root, never in the cwd (the repository root). lean keeps the
+  // process cwd (the repository root): ~/.elan/bin/lean is an elan proxy that picks the toolchain from the cwd's
+  // lean-toolchain file, so running it from a temp dir would silently use the default toolchain. The scratch directory's
+  // own prefix is stripped from its output, so diagnostics still read `Check.lean:L:C`.
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "el-check-"))
   const tmp = path.join(tmpDir, "Check.lean")
   const preludeSrc = preludes.map((f) => fs.readFileSync(f, "utf8")).join("\n")
@@ -180,7 +182,7 @@ if (cmd === "extract") {
   let leanOut = ""
   let exit = 0
   try {
-    leanOut = execFileSync(LEAN, [path.basename(tmp)], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], cwd: tmpDir })
+    leanOut = execFileSync(LEAN, [tmp], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
   } catch (e) {
     exit = 2
     const err = e as { stdout?: string; stderr?: string }
@@ -188,6 +190,7 @@ if (cmd === "extract") {
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true })
   }
+  leanOut = leanOut.split(`${tmpDir}${path.sep}`).join("")
   const proven = exit === 0
   const proofLines = proof.split("\n")
   const invariants: InvariantRow[] = theoremNames.map((name) => {
@@ -238,7 +241,7 @@ if (cmd === "extract") {
     const preLines = preludeSrc.split("\n").length
     const proofLines = proof.split("\n")
     const remapped = leanOut.split("\n").map((l) => {
-      const m = /^(?:el-check-[^/]+\/)?Check\.lean:(\d+):(\d+): error(?:\([^)]*\))?: (.*)$/.exec(l)
+      const m = /^(?:(?:.*\/)?el-check-[^/]+\/)?Check\.lean:(\d+):(\d+): error(?:\([^)]*\))?: (.*)$/.exec(l)
       if (m === null) return l
       const errLine = Number(m[1])
       let where: string

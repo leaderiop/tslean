@@ -399,9 +399,9 @@ function importedNames(source: string): readonly string[] {
  * the `--check` mode that keeps its output honest; a test pins that the mode exists in the script. Empty for
  * anything that is not a generator.
  */
-const SCRIPT_ALLOWED: readonly { file: string; reason: string; checkMode: string }[] = [
-  { file: "scripts/gen-lean-tokens.mjs", reason: "writes a generated artifact by design, D-11 (packages/translate/src/lean-tokens.ts; no flag writes it, --check is the staleness gate)", checkMode: "--check" },
-  { file: "scripts/lean-scenarios.mjs", reason: "writes a generated artifact by design, D-11 (--write re-records packages/cli/test/fixtures/lean/*.json; --check replays them)", checkMode: "--check" },
+const SCRIPT_ALLOWED: readonly { file: string; reason: string; checkMode: RegExp }[] = [
+  { file: "scripts/gen-lean-tokens.mjs", reason: "writes a generated artifact by design, D-11 (packages/translate/src/lean-tokens.ts; no flag writes it, --check is the staleness gate)", checkMode: /process\.argv\.includes\("--check"\)/ },
+  { file: "scripts/lean-scenarios.mjs", reason: "writes a generated artifact by design, D-11 (--write re-records packages/cli/test/fixtures/lean/*.json; --check replays them)", checkMode: /mode === "--check"/ },
 ]
 
 describe("no script writes a repository-relative path (static tripwire over scripts/** and spec/scripts/**; T-TRK-08)", () => {
@@ -447,22 +447,32 @@ describe("no script writes a repository-relative path (static tripwire over scri
     expect(offenders).toEqual([])
   })
 
-  it("each ALLOWED generator names a reason and still has the --check mode that keeps its output honest", () => {
+  it("the ALLOWED set is exactly the two named generators, each with a reason and the code of its --check mode", () => {
+    expect(SCRIPT_ALLOWED.map((entry) => entry.file).sort()).toEqual(["scripts/gen-lean-tokens.mjs", "scripts/lean-scenarios.mjs"])
     for (const entry of SCRIPT_ALLOWED) {
       expect(entry.reason, entry.file).toMatch(/generated artifact by design, D-11/)
-      expect(readFileSync(path.join(REPO, entry.file), "utf8"), `${entry.file} lost its ${entry.checkMode} mode`).toContain(entry.checkMode)
+      expect(readFileSync(path.join(REPO, entry.file), "utf8"), `${entry.file} lost the code of its --check mode`).toMatch(entry.checkMode)
     }
+  })
+
+  it("mutation-demo.mjs derives `restored` from the two sha256 digests of the repository fixture, nowhere else", () => {
+    const demo = readFileSync(path.join(REPO, "scripts/mutation-demo.mjs"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "")
+    expect(demo).toMatch(/fixtureSha256\s*=\s*\{\s*before:\s*shaBefore,\s*after:\s*sha256Of\(FIXTURE\)\s*\}/)
+    expect(demo).toMatch(/const shaBefore = sha256Of\(FIXTURE\)/)
+    expect(demo).toMatch(/result\.restored\s*=\s*result\.fixtureSha256\.before\s*===\s*result\.fixtureSha256\.after/)
+    expect([...demo.matchAll(/\.restored\s*=(?!=)/g)]).toHaveLength(1)
   })
 
   // The el-check-XXXX investigation (T-TRK-08, Deliverable 4): `src/cli.ts check` made its scratch directory in the cwd (the
   // repository root). It now uses the OS temp root. The one remaining cwd-relative scratch directory is accepted and named.
   const CWD_SCRATCH_ACCEPTED: readonly { file: string; reason: string }[] = [
+    { file: "packages/front/src/specs.ts", reason: "the spec fixture directory `.ts-lean-specs-*` must sit inside the project root (the compiler resolves the fixture project from there); it has its own owner-tagged names, signal cleanup and a stale-directory sweep with tests, and no gate or test lists the project root (F3 of the T-TRK-08 review)" },
     { file: "scripts/g2-pack.mjs", reason: "the G2 evidence pack's diagnostics sample: a transient broken-proof directory at the repository root, removed in the same script, read by nothing; moving it would change the committed .reports/g2/pack-summary.json (the sample quotes the proof path), so it stays until the pack is regenerated (legacy evidence lane, not a test or gate input)" },
   ]
 
   it("no script and not src/cli.ts creates a scratch directory outside the OS temp root, except the named exception", () => {
     const offenders: string[] = []
-    const files = [...scriptFiles(), path.join(REPO, "src", "cli.ts")]
+    const files = [...scriptFiles(), path.join(REPO, "src", "cli.ts"), path.join(REPO, "packages", "front", "src", "specs.ts")]
     for (const file of files) {
       const rel = path.relative(REPO, file)
       for (const match of readFileSync(file, "utf8").matchAll(/\bmkdtemp(?:Sync)?\(\s*([^)\n]*)/g)) {
@@ -472,15 +482,17 @@ describe("no script writes a repository-relative path (static tripwire over scri
     expect(offenders).toEqual([])
     for (const entry of CWD_SCRATCH_ACCEPTED) {
       expect(entry.reason).not.toBe("")
-      expect(readFileSync(path.join(REPO, entry.file), "utf8"), `${entry.file} no longer creates a cwd-relative scratch directory: remove its entry`).toMatch(/mkdtemp(?:Sync)?\(\s*["']/)
+      expect(readFileSync(path.join(REPO, entry.file), "utf8"), `${entry.file} no longer creates a cwd-relative scratch directory: remove its entry`).toMatch(/mkdtemp(?:Sync)?\(/)
     }
   })
 
-  it("src/cli.ts check creates its el-check scratch directory under os.tmpdir() and runs lean inside it", () => {
+  it("src/cli.ts check creates its el-check scratch directory under os.tmpdir() and runs lean from the repository root", () => {
     const cli = readFileSync(path.join(REPO, "src/cli.ts"), "utf8")
     expect(cli).toMatch(/mkdtempSync\(\s*path\.join\(\s*os\.tmpdir\(\)\s*,\s*"el-check-"\s*\)\s*\)/)
     expect(cli).not.toMatch(/mkdtempSync\(\s*"el-check-"/)
-    expect(cli).toMatch(new RegExp(`${["exec", "FileSync"].join("")}\\(LEAN,[^\\n]*cwd:\\s*tmpDir`)) // built from pieces: this file must not look like a spawner (vitest-projects rule (d))
+    // lean keeps the repository root as its cwd: ~/.elan/bin/lean is an elan proxy that picks the toolchain from the cwd (review F1).
+    expect(cli).toMatch(new RegExp(`${["exec", "FileSync"].join("")}\\(LEAN,\\s*\\[tmp\\]`)) // built from pieces: this file must not look like a spawner (vitest-projects rule (d))
+    expect(cli).not.toMatch(/cwd:\s*tmpDir/)
   })
 
   it("scripts/mutation-demo.mjs mutates only through the copy seam and writes only its report", () => {
