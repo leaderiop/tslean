@@ -10,8 +10,9 @@ import type { Lowered } from "./expr.ts"
 /** Non-record values passed to a library or external call (T-P3-15, spec 007
  * §6 *Non-record values*).
  *
- * A library or external callee is not in the program, so R-Exact's structural
- * flows (`exact.ts#structuralFlows`) cannot see what its parameters are: TSIR
+ * A library or external callee is not in the program, so the flow sites of
+ * `programFlows` (spec 005 §6.1, consumed by R-Exact in `exact.ts`) cannot see
+ * what its parameters are: TSIR
  * keeps the call's arguments and result, not the callee's instantiated
  * signature. Yet the translation builds an external's Lean signature FROM THE
  * CALL SITE (its type variables unify with whatever the arguments are), so a

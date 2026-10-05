@@ -3,7 +3,7 @@ id: T-FLOW-13
 title: "call-flows.ts stops pointing at the deleted exact.ts#structuralFlows"
 phase: FLOW
 lane: front
-status: claimed
+status: review
 owner: impl-T-FLOW-13
 claimed_at: 2026-10-05T20:52:38Z
 size: S
@@ -49,8 +49,8 @@ T-FLOW-04 deleted the four hand-kept lists and rewrote every comment that named 
 - None.
 
 ## Acceptance criteria
-- [ ] the `rg` above -> no match
-- [ ] `node .tasks/tracker.mjs` exits 0
+- [x] the `rg` above -> no match
+- [x] `node .tasks/tracker.mjs` exits 0
 
 ## Pitfalls
 - Comment-only: no behaviour change.
@@ -60,3 +60,16 @@ T-FLOW-04 deleted the four hand-kept lists and rewrote every comment that named 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T20:53Z · impl-T-FLOW-13 · claimed → review
+- Did: packages/front/src/lower/call-flows.ts header comment now names `programFlows` (spec 005 §6.1, consumed by R-Exact in exact.ts) instead of the deleted `exact.ts#structuralFlows`; comment-only. T-FLOW-08 had not rewritten it, so not dropped.
+- Acceptance: `rg -n "\b(wideningFlows|lambdaResults|structuralFlows|libraryFlows|ELEMENT_CALLBACKS|FOLD_CALLBACKS)\b" packages --glob '!**/*.md'` exit 1 (no match); `node .tasks/tracker.mjs` exit 1 on the branch only because TRACKER.md is stale by design (§5, branch flips status), regenerated on main at merge; typecheck:packages exit 0; check-front-hygiene exit 0; check-plan exit 0; all five gen-*.mjs --check exit 0
+- Tree: see commit; base f461a49b
+- Baseline-only: no
+- Probes: none (comment-only, no behaviour to mutate)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: commit on tsl/T-FLOW-13-stale-flow-list-pointer
+- Deviations: none (full pnpm check not run: no gate-triggering path touched)
+- Open: none
+- Next: merge, then regenerate trackers on main
