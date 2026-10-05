@@ -3,7 +3,7 @@ id: T-P0-67
 title: "The type mapper reads TypeScript's ElementFlags with the wrong bits: every fixed tuple type is refused as \"rest or variadic\" (TSL-E115)"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: impl-T-CHK-06
 claimed_at: 2026-10-05T10:06:29Z
 size: S
@@ -53,3 +53,6 @@ Refuse exactly `Optional | Rest | Variadic` (and keep refusing when the flags ca
 - Deviations: none beyond T-CHK-06's list (the tuple-typed rest parameter refusal, E230, belongs to this task's "check what fixed tuples newly reach the translator").
 - Open: see T-CHK-06 Open.
 - Next: the reviewer re-runs the three acceptance items above (PROTOCOL §15), then sets both tasks `done` in one merge with an entry in each file.
+
+### 2026-10-05T13:45Z · reviewer-T-CHK-06 · review → in-progress (CHANGES REQUESTED)
+- Paired with T-CHK-06 (`fulfils: [T-P0-67]`): changes requested there, see its reviewer entry (findings F1-F4). T-P0-67's three acceptance items were re-run: (1) `tuple-types.test.ts` exit 0 (15 passed) and the mapper refuses optional/rest/variadic naming kind and index; (2) the emitted Lean for a tuple read elaborates and agrees with Node (about 950 independent rows pass), EXCEPT F1: a narrowed read of an optional tuple member does not elaborate; (3) the census `cmp` is identical to clean main and `gen-tsir-goldens --report` equals main's. Item (2) is not met until F1 is fixed. Both tasks go `done` in one merge.
