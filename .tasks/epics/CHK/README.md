@@ -30,6 +30,9 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | C09.12 | `defaultOfType` reads `typeParameter.default`, TypeScript 7 names it `defaultType`: a defaulted generic always refuses `TSL-E122` (over-refusal); the fix changes acceptance; found by the T-CHK-05 implementer | T-CHK-14 |
 | C09.13 | The hygiene gate has surviving mutations (test-seam scope restricted to `/src/`, adapter exemption `startsWith("tsapi")`, optional `SymbolRef` brand) and uncaught evasions (dynamic/`typeof` imports, `as any`/Record views, `withApi` raw checker, computed seam access, `declare module` augmentation); the self-test rule list is hardcoded; found by the T-CHK-07 reviewer | T-CHK-15 |
 | C09.15 | Recorded external parameters are unpinned on fixed-then-rest, tuple rest, `this`, destructured and default parameters (a rest-index mutation survives); found by the T-CHK-08 reviewer | T-CHK-17 |
+| C09.16 | **Soundness.** A tuple-intersection external rest (`[number, string] & {tag: 1}`) falls to the array fallback and records `[array<num>]`, narrower than the call; found by the T-CHK-18 implementer | T-CHK-19 |
+| C09.17 | The union-of-tuples rest branch has no discriminating test; a module's `externals` can list one id with different params (last-wins for id-keyed consumers); found by the T-CHK-18 review | T-CHK-19 |
+| C09.18 | `declIdFor` falls back to an absolute path outside the repository root (reachable for `files`-gathered declarations); found by the T-CHK-18 implementer | T-CHK-11 |
 
 ## Tasks
 
@@ -51,6 +54,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | [T-CHK-14](tasks/T-CHK-14-type-parameter-defaults.md) ★ | Type-parameter defaults are read through the adapter (`defaultType`), dependent defaults substituted; Node-vs-Lean rows; regenerated artifacts explained; fixes an over-refusal that changes acceptance (found by T-CHK-05; filed under PROTOCOL §6.5) | M |
 | [T-CHK-15](tasks/T-CHK-15-hygiene-seam-hardening.md) | Harden the hygiene seam: close the three surviving gate mutations and the pre-existing evasions; the self-test reads the script\'s real rule list (found by T-CHK-07; filed under PROTOCOL §6.5) | M |
 | [T-CHK-17](tasks/T-CHK-17-externals-params-fixtures.md) | Pin recorded external parameters on fixed-then-rest, tuple rest, `this`, destructured and default shapes (found by the T-CHK-08 reviewer; filed under PROTOCOL §6.5) | S |
+| [T-CHK-19](tasks/T-CHK-19-external-rest-exactness.md) ★ | External rest parameters recorded exactly or refused by kind (tuple-intersection, readonly, branded), a discriminating union-of-tuples case, one answer for an id with several param lists (found by T-CHK-18; filed under PROTOCOL §6.5) | M |
 | [T-CHK-EXIT](tasks/T-CHK-EXIT-chk-exit.md) | Exit gate, deletion check, test replacement, glossary | S |
 
 ★ `priority: critical-path` (soundness-bearing).

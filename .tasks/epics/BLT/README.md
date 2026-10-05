@@ -31,6 +31,7 @@ When BLT is done, adding a built-in means one catalogue row, one `FACADE` entry,
 | C03.15 | **Soundness.** Bracket indexing `xs[-1]` / `o?.a[-1]` is lowered through the `.at()` functions and returns the last element; JavaScript gives `undefined`. The `.at()` call has no row | T-BLT-13 (bracket: `getIndex` / `JsString.get`), T-BLT-14 (the `.at()` row) |
 | C03.16 | `Option (Option T)` from an index into an array of optionals (and element-reader rows) reaches Lean and does not elaborate; flatten or refuse | T-BLT-15 |
 | C03.17 | Nothing pins the evaluation order of the two operands of an index read (`f(a)[g(b)]`): swapping `arr.bindings` and `idx.bindings` in `emitIndex` survives the translate suite (T-BLT-13 review, O4) | T-BLT-16 |
+| C03.18 | Stale names `REFLECTIVE_READERS` (fixture comment) and `REALM_REFUSED_IDS` (test constant) after T-BLT-05 | T-BLT-20 |
 
 ## Decisions
 - **D-03, the catalogue design (Option A′).**

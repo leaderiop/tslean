@@ -1,0 +1,55 @@
+---
+id: T-BLT-20
+title: "Reword the stale REFLECTIVE_READERS comment in the reflective-reads fixture and the local REALM_REFUSED_IDS name in builtins-lib.test.ts"
+phase: BLT
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-BLT-17, T-P0-67]
+human_gate: null
+touches:
+  - "packages/front/test/fixtures/reflective-reads/input.ts"
+  - "packages/front/test/builtins-lib.test.ts"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+decision: [D-03]
+findings: [C03.18]
+fulfils: []
+relates: [T-BLT-05, T-BLT-17, T-BUG-05]
+---
+
+# T-BLT-20 — Reword stale reflective and realm names
+
+> **Filed 2026-10-05 under PROTOCOL §6.5** from the T-BLT-05 handoff (leftover wording) and a later review.
+
+## Goal
+No test or fixture names the deleted `REFLECTIVE_READERS` or `REALM_REFUSED` tables as live.
+
+## Why
+T-BLT-05 deleted the text-keyed tables; the catalogue (`facts.reflects`, `facts.realm`) is the single source. Two mentions remain: `packages/front/test/fixtures/reflective-reads/input.ts:22` says "The `REFLECTIVE_READERS` row stays, for when that gate lifts", and `packages/front/test/builtins-lib.test.ts:314-324` keeps a local constant `REALM_REFUSED_IDS`.
+
+## Findings addressed
+- C03.18: stale names in a frozen fixture comment and a test constant.
+
+## Decision
+- D-03 (the catalogue is the single source of reflective and realm facts).
+
+## Deliverables
+- `reflective-reads/input.ts`: reword the comment to name the catalogue row (`facts.reflects` of `es/Object#getOwnPropertyDescriptor`), keeping the same line count so spans asserted at fixed lines (`lowering-catalogue-mutants.test.ts:191`) do not move.
+- `builtins-lib.test.ts`: rename the local `REALM_REFUSED_IDS` (for example `EXPECTED_REALM_REFUSED`) and reword the comment above it; behaviour unchanged.
+
+## Acceptance criteria
+- [ ] `rg -n "REFLECTIVE_READERS|REALM_REFUSED" packages/front/test` -> no match
+- [ ] `pnpm vitest run packages/front/test/builtins-lib.test.ts packages/front/test/lowering-catalogue-mutants.test.ts` passes
+- [ ] Cheap gate (typecheck:packages, check-front-hygiene, check-plan, generators `--check`); no golden, corpus or digest change
+
+## Out of scope
+- Stale comments in `packages/tsir/src/builtins/catalogue.ts` (T-BLT-17).
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

@@ -21,7 +21,7 @@ adrs: []
 evidence: []
 ccr: null
 decision: [D-09]
-findings: [C09.9]
+findings: [C09.9, C09.18]
 fulfils: []
 relates: [T-CHK-03, T-CHK-06, T-BLT-10, T-NAME-01]
 ---
@@ -60,6 +60,8 @@ Existing evidence that identity is meant to be structural: the comment above `na
 3. **Audit the other name-keyed sites.** `namedRecordOf` and `variantRecordOf` (field-name-set matches against collected interfaces and variant records) must compare field types, optionality and `readonly` too, or refuse when two interfaces/variants have the same names and different types. The audit is a table in the handoff: site, what it keyed on before, what it keys on now, a test row. Anonymous unions of anonymous records (`{a: number[]} | {a: string[]}`) are covered by a row.
 4. **Regression tests** (Interface): `packages/front/test/record-identity.test.ts` and `packages/translate/test/record-identity.test.ts`, with fixtures under each package's `test/fixtures/record-identity/`.
 5. **Regenerated artifacts only by their generators.** No golden, corpus or digest file is edited by hand (D-11). If the chosen naming changes any (Deliverable 2, "always present"), the task lists the touched artifact in `touches`, regenerates with the generators in the order TSIR goldens, Lean corpus, digest, and the handoff justifies every change in the digest's claims part. If the "only on collision" variant is chosen the expected delta is none, and `git diff --stat` shows no change under `fixtures/golden/`, `lean/TsLeanCorpus/` or `packages/cli/test/golden/` (the corpus has no colliding programs; the implementer verifies that with a probe first).
+
+6. **`declIdFor` never yields an absolute path (C09.18, amended 2026-10-05 from the T-CHK-18 gap 5; low priority).** `types.ts#declIdFor` falls back to an absolute path when the repository root is not a prefix of the file's real path (unreachable through `extractProgram`, reachable for `files`-gathered declarations). Make it refuse (a located TSL diagnostic from the existing set) or relativize; add a case to `packages/front/test/record-identity.test.ts` that builds a `files`-gathered program outside the root and asserts no absolute path appears in any declaration id.
 
 ## Interface
 ```ts
