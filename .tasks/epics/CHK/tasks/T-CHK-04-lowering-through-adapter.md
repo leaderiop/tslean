@@ -3,7 +3,7 @@ id: T-CHK-04
 title: "Lowering and call-flows through the adapter; call-flows tested through its own interface"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: claude-impl-chk04
 claimed_at: 2026-10-04T13:56Z
 size: L
@@ -334,3 +334,20 @@ No new production interface. `libraryCallFlowRefusal(ctx: LowerContext, node: No
 - Open: none new. The record-identity collision above is T-CHK-11 (main).
 - Next: review resumes at step 3: the scan, `PANIC_SAMPLES=100000 PANIC_FIXTURES=panic,panic-packages`, and a mutation of any wrap are the probes; run the full gate once when approving.
 
+
+### 2026-10-05T04:45Z · claude-rev-chk04 · review → done
+- Did: reviewed rounds 1-5 (soundness regression found in round 1: a contained checker panic read as "nothing there"; fixed in rounds 2-5 by `certain`, the Reference-flag gate on `typeArguments`/`tupleElements`, the lazy `tuple`/`array` facts, and every adapter read in the front end; scope grew to origin/trust/effect adapter/context/module/module-init/stmt/gen, `touches` amended). Final tree rebased onto main `0ed734133fbbcdc4ba876a39a637eb5453efa723`, no conflicts.
+- Acceptance (reviewer, own runs on the final tree):
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 (ok); `node scripts/check-plan.mjs` exit 0; `node .tasks/tracker.mjs` stale only (regenerated on main at merge).
+  - `gen-tsir-goldens --check` exit 0 (48 identical); `gen-corpus-lean --check` exit 0 (129 identical); census `qadi.json` `cmp` vs a clean main worktree: IDENTICAL (qadi.json restored in both; `../qadi` read only).
+  - `pnpm vitest run packages/front` exit 0: 57 files, 4069 passed.
+  - `pnpm check` exit 0 (`run-check: all steps passed`), exactly 3 KNOWN-FAILURE lines (evaluate-decision.differential), 7393 passed / 3 known failed.
+- Tree: 678f99875aa274261453ce7cd1676dbb9c7b3fef; base 0ed734133fbbcdc4ba876a39a637eb5453efa723.
+- Baseline-only: yes (the 3 known `evaluate-decision.differential` tests, reported as KNOWN-FAILURE).
+- Probes: own fault-injection sweep (a throw at every call index of 18 raw checker methods, 44-declaration fixture, `extractProgram`): 0 base-refused declarations become extracted; 7 methods throw loudly where the mapper reads a panic. Removed-`certain` mutations: round 4 all 54 sites of three files (19 killed, 37 survivors then, all since pinned); final tree a seeded sample of 40 of the 178 wraps over every swept file: 40/40 killed by the source scan, tree restored (verified clean). Earlier rounds: `isAssignable !== false`, `bindingKind` const flip, `typeArguments` containment, `rest` false: all killed. Scan blind spots checked: every adapter member is in QUERIES or a pure decoder; no adapter method passed as a callback; no alias of the adapter under another name; raw-checker reads left are in `mono.ts`/`adapters/effect.ts` (T-CHK-05, throw loudly). Seam: `probeNativeReads` is set only in `lower-panic.test.ts` (grep), one undefined test per contained read.
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Evidence: none.
+- Deviations: (1) accepted: 7 of the round-4 wraps are pinned by the source scan and an exhaustive run rather than the default bounded sweep; (2) the default sweep adds about 60-100 s to `packages/front` (whole package 93 s here at load 8-12); (3) the seam is guarded by convention only (no production call site): a hygiene rule forbidding `probeNativeReads` outside tests would harden it (follow-up suggestion, not blocking).
+- Open: T-FLOW-13 (stale `structuralFlows` comment in `call-flows.ts`); remaining raw-checker users T-CHK-05/07.
+- Next: T-CHK-05 (effect.ts, mono.ts); T-FLOW-08/11 rewrite `call-flows.ts` against `call-flows.test.ts` and `lower-panic.test.ts`.
