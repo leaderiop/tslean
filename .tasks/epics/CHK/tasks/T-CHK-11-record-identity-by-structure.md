@@ -20,6 +20,7 @@ touches:
   - "packages/front/test/call-flows.test.ts"
   - "packages/front/test/externals-params.test.ts"
   - "packages/translate/test/optional-length.test.ts"
+  - "packages/translate/test/sourcemap.test.ts"
   - "proof/TsLeanProofs/InlineObjectParam.lean"
   - "proof/TsLeanProofs/PolicyRelationshipSignature.lean"
   - "proof/TsLeanProofs/VoidAndReturnRecord.lean"

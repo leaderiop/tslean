@@ -225,7 +225,7 @@ describe("corpus source maps (47 modules)", () => {
   // T-P0-32 (H-11 option A): permission-provenance#visit compares `seen` by
   // `name`, so visit (was TSL-E303) and permissionProvenance (was TSL-E217)
   // extract: +2 functions, 2 fewer front refusals.
-  it("totals: 96 functions, 6 constants, 146 types (68 spanned), 75 front refusals, no translator refusals", () => {
-    expect(summarize(modules.map((m) => built(m.path)))).toEqual({ functions: 96, constants: 6, types: 146, typesWithSpan: 68, typesWithoutSpan: 78, refusedFront: 75, refusedTranslator: 0 })
+  it("totals: 96 functions, 6 constants, 150 types (68 spanned), 75 front refusals, no translator refusals", () => {
+    expect(summarize(modules.map((m) => built(m.path)))).toEqual({ functions: 96, constants: 6, types: 150, typesWithSpan: 68, typesWithoutSpan: 82, refusedFront: 75, refusedTranslator: 0 })
   })
 })
