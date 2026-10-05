@@ -257,3 +257,156 @@ describe("every flow site converts or is refused (T-FLOW-05)", () => {
     expect(result.status).not.toBe(0)
   })
 })
+
+// ---------------------------------------------------------------------------------------------------------------
+// T-FLOW-19: the result, thrown, slot and element rules, each end to end (real TypeScript through the front end,
+// `emitExpr`, and the real Lean compiler against a fresh Node run). `emitExpr` asks `conversion` once per value at
+// the site its rule names, so each probe lands a value of another type at a site of that rule and asserts the
+// emitted Lean carries the conversion there (a rule skipped in `emitExpr` leaves the term unconverted: ill-typed
+// Lean, or a different text).
+
+const RULES_DIR = "packages/translate/test/fixtures/flow-rule-probes"
+const RULES_REL = `${RULES_DIR}/input.ts`
+
+const noted = (condition: string, effect: string, note?: string): { condition: string; effect: string; note?: string } => (note === undefined ? { condition, effect } : { condition, effect, note })
+const optTerm = (v: string | undefined): string => (v === undefined ? "none" : `(some ${str(v)})`)
+/** A `NotedRule` argument (its optional `note` is an `Option`). */
+const notedTerm = (v: { condition: string; effect: string; note?: string }): string => `{ condition := ${str(v.condition)}, effect := ${str(v.effect)}, note := ${optTerm(v.note)} }`
+// The emitted records have no `DecidableEq`, so a result is compared field by field (`v` is the Lean value).
+/** A `NotedRule` value, with its `note`. */
+const isNoted = (v: { condition: string; effect: string; note?: string }): string => `decide (v.condition = ${str(v.condition)} ∧ v.effect = ${str(v.effect)} ∧ v.note = ${optTerm(v.note)})`
+/** A `Rule` value: the static type has no `note`, so a value that lands there loses it. */
+const isRule = (v: { condition: string; effect: string }): string => `decide (v.condition = ${str(v.condition)} ∧ v.effect = ${str(v.effect)})`
+const isSlot = (v: { inner?: string; n: number }): string => `decide (v.inner = ${optTerm(v.inner)} ∧ v.n = ${num(v.n)})`
+
+interface RuleProbes {
+  readonly mod: TsirModule
+  readonly emitted: string
+  readonly exports: Record<string, Fn>
+  readonly open: string
+}
+
+async function ruleProbes(): Promise<RuleProbes> {
+  const { mod, outcomes } = await extracted(RULES_DIR)
+  const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
+  const names = ["resultRule", "resultLambda", "thrownRule", "thrownUnwrap", "slotCond", "elementItem", "elementSpread"]
+  for (const name of names) expect({ name, status: outcomes.find((o) => o.decl === `v:${RULES_REL}#${name}`)?.status }).toEqual({ name, status: "extracted" })
+  const translation = translate([mod])
+  for (const name of names) expect({ name, status: translation.declarations.get(`v:${RULES_REL}#${name}`)?.status }).toEqual({ name, status: "emitted" })
+  return { mod, emitted: moduleText(mod).join("\n"), exports, open: namespacePrefix(RULES_REL) }
+}
+
+/** The text of one emitted declaration (`def <name> …` up to the next `def` or the namespace end). */
+function declOf(emitted: string, name: string): string {
+  const start = emitted.indexOf(`def ${name} `)
+  expect(start, `def ${name} is emitted`).toBeGreaterThanOrEqual(0)
+  const rest = emitted.slice(start + 1)
+  const next = rest.search(/\n(def |end )/)
+  return emitted.slice(start, next < 0 ? undefined : start + 1 + next)
+}
+
+const OK = (call: string, expected: string): string => `#guard (match ${call}.run with | some (.ok v) => ${expected} | _ => false)`
+const THROWN = (call: string, expected: string): string => `#guard (match ${call}.run with | some (.error (.thrown v)) => ${expected} | _ => false)`
+
+describe("the result, thrown, slot and element rules convert end to end (T-FLOW-19)", () => {
+  it("result: a returned value and a lambda body land at the declared result and are rebuilt there", { timeout: 900000 }, async () => {
+    const { mod, emitted, exports, open } = await ruleProbes()
+    const rebuild = String.raw`\(let x := nr; \(\{ condition := x\.condition, effect := x\.effect \} : \S+\.Record_Rule\)\)`
+    expect(declOf(emitted, "resultRule")).toMatch(new RegExp(String.raw`:=\n\s+do\n\s+return ${rebuild}$`))
+    expect(declOf(emitted, "resultLambda")).toMatch(new RegExp(String.raw`pure ${rebuild}\)`))
+    const guards: string[] = []
+    for (const nr of [noted("c", "e"), noted("c", "e", "n")]) {
+      for (const fn of ["resultRule", "resultLambda"]) {
+        // Node returns the argument itself (its `note` stays an excess own key); Lean's `Rule` has no `note`.
+        const value = (exports[fn] as Fn)(nr) as { condition: string; effect: string }
+        expect(value).toBe(nr)
+        guards.push(`-- ${fn}(${JSON.stringify(nr)}) — Node: the argument; Lean: the Rule without the note\n${OK(`(${fn} (ε := Empty) ${notedTerm(nr)})`, isRule(value))}`)
+      }
+    }
+    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${open}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("thrown: a thrown record and a thrown non-null unwrap land at the declared thrown type", { timeout: 900000 }, async () => {
+    const { mod, emitted, exports, open } = await ruleProbes()
+    // In extracted programs the thrown type is the type of the thrown value, so the site is the identity: the value is
+    // thrown as it is, at the record error type.
+    const thrownRule = declOf(emitted, "thrownRule")
+    expect(thrownRule).toMatch(/: TsLean\.JsResult \S+\.Record_NotedRule TsLean\.JsNum :=/)
+    expect(thrownRule).toContain("throwJs (nr)")
+    const unwrap = declOf(emitted, "thrownUnwrap")
+    expect(unwrap).toMatch(/let nonNull_\d+ ← nr\.getDM \(TsLean\.failModel TsLean\.ModelError\.unsupported\)\n\s+-- assumeCast a:nonNull\.\d+\n\s+throwJs \(nonNull_\d+\)/)
+    const guards: string[] = []
+    for (const [nr, n] of [[noted("c", "e", "n"), 1], [noted("c", "e"), 2], [noted("c", "e", "n"), 0], [noted("c", "e"), -1]] as const) {
+      const thrown = (() => { try { return { value: (exports.thrownRule as Fn)(nr, n) } } catch (e) { return { threw: e } } })()
+      if ("threw" in thrown) {
+        expect(thrown.threw).toBe(nr)
+        guards.push(THROWN(`(thrownRule ${notedTerm(nr)} ${num(n)})`, isNoted(nr)))
+      } else {
+        expect(thrown.value).toBe(n)
+        guards.push(OK(`(thrownRule ${notedTerm(nr)} ${num(n)})`, `decide (v = ${num(n)})`))
+      }
+    }
+    const some = noted("c", "e", "n")
+    expect(() => (exports.thrownUnwrap as Fn)(some)).toThrow()
+    try { (exports.thrownUnwrap as Fn)(some) } catch (e) { expect(e).toBe(some) }
+    guards.push(THROWN(`(thrownUnwrap (some ${notedTerm(some)}))`, isNoted(some)))
+    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${open}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("thrown: a thrown value of another record type than the declared thrown type is rebuilt at the throw", { timeout: 900000 }, async () => {
+    // The front end never produces this (one thrown type per function, TSL-E240), so the thrown type of the extracted
+    // function is re-targeted to `Rule`: the rule must convert the `NotedRule` it throws, and the rebuilt program must
+    // run in Lean (the thrown value is the Rule without its note).
+    const { mod, exports, open } = await ruleProbes()
+    const rule = mod.types.find((t) => t.id === `t:${RULES_REL}#Rule`)
+    expect(rule?.k).toBe("record")
+    const retargeted = { ...mod, functions: mod.functions.map((f) => (f.name === "thrownRule" ? { ...f, throws: { k: "ref", decl: `t:${RULES_REL}#Rule` } } : f)) } as unknown as TsirModule
+    const outcome = translate([retargeted]).declarations.get(`v:${RULES_REL}#thrownRule`)
+    expect(outcome).toMatchObject({ status: "emitted" })
+    const emitted = moduleText(retargeted).join("\n")
+    const decl = declOf(emitted, "thrownRule")
+    expect(decl).toMatch(/: TsLean\.JsResult \S+\.Record_Rule TsLean\.JsNum :=/)
+    expect(decl).toMatch(/throwJs \(let x := nr; \(\{ condition := x\.condition, effect := x\.effect \} : \S+\.Record_Rule\)\)/)
+    const nr = noted("c", "e", "n")
+    expect(() => (exports.thrownRule as Fn)(nr, 1)).toThrow()
+    const guards = [THROWN(`(thrownRule ${notedTerm(nr)} ${num(1)})`, isRule(nr)), OK(`(thrownRule ${notedTerm(nr)} ${num(0)})`, `decide (v = ${num(0)})`)]
+    const result = await lean(`${HEADER([retargeted])}\n${emitted}\nopen ${open}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("slot: a field of a conditional spread lands at the merged record's optional slot as `some`", { timeout: 900000 }, async () => {
+    const { mod, emitted, exports, open } = await ruleProbes()
+    expect(declOf(emitted, "slotCond")).toMatch(/if gt_\d+ then \(\(\{ inner := \(some s\), n := n \} : \S+\.Record_Slot\)\) else \(\(\{ inner := none, n := n \} : \S+\.Record_Slot\)\)/)
+    const guards: string[] = []
+    for (const [s, n] of [["x", 1], ["", 5], ["y", 0], ["z", -3]] as const) {
+      const v = (exports.slotCond as Fn)(s, n) as { inner?: string; n: number }
+      guards.push(`-- slotCond(${JSON.stringify(s)}, ${n}) — Node: ${JSON.stringify(v)}\n${OK(`(slotCond (ε := Empty) ${str(s)} ${num(n)})`, isSlot(v))}`)
+    }
+    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${open}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("element: an array-literal item and an array spread land at an optional element type as `some`", { timeout: 900000 }, async () => {
+    const { mod, emitted, exports, open } = await ruleProbes()
+    expect(declOf(emitted, "elementItem")).toContain("return (TsLean.List.ofArray [(some s), none])")
+    expect(declOf(emitted, "elementSpread")).toContain("let ys := (_root_.List.map (fun x => (some x)) xs)")
+    const guards: string[] = []
+    for (const s of ["x", ""]) {
+      const v = (exports.elementItem as Fn)(s) as (string | undefined)[]
+      guards.push(OK(`(elementItem (ε := Empty) ${str(s)})`, `decide (v = ([${v.map(optTerm).join(", ")}] : List (Option TsLean.JsString)))`))
+    }
+    for (const xs of [[], ["a"], ["a", "b"]]) {
+      const v = (exports.elementSpread as Fn)(xs) as (string | undefined)[]
+      guards.push(OK(`(elementSpread (ε := Empty) [${xs.map(str).join(", ")}])`, `decide (v = ([${v.map(optTerm).join(", ")}] : List (Option TsLean.JsString)))`))
+    }
+    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${open}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+})

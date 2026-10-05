@@ -131,7 +131,9 @@ export const PROJECT_DEFINITIONS = [
  *
  * - spawning : files that start the CLI, lake or lean run beside 3 other workers on a shared machine: the 5 s default
  *              timed out two `extract.test.ts` tests at load 25-35 (T-TRK-02 round 2).
- * - unit     : widening-flows.test.ts timed out three tests at load 42-50 (28.8 s alone vs 21.8 s on main, T-TRK-02 round 3).
+ * - unit     : the in-process suites (front end, translator, checker) are CPU-bound: a slow suite timed out three tests at
+ *              load 42-50 (T-TRK-02 round 3; that file has since been deleted), so the bound stays at 30 s. Tests that
+ *              spawn `lean` or the CLI are in the spawning project instead.
  * - gherkin  : T-TRK-06. Each Scenario that proves or extracts spawns `lean`, `tsgoparse` or the CLI. Measured warm in a
  *              serial project: 1 to 1.5 s per payment/extract Scenario at load 10-21, up to 3.8 s at load 24-32 with a
  *              second vitest project running beside it; two reviewer full-check runs saw 6.8 to 9.7 s (cold cache,
