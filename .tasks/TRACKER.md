@@ -16,12 +16,12 @@
 | [RUN](epics/RUN/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 7 | 47 % |
-| [CHK](epics/CHK/README.md) | 11 | 2 | 0 | 0 | 0 | 0 | 15 | 0 | 28 | 57 % |
+| [CHK](epics/CHK/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 16 | 0 | 28 | 58 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 63 | 5 | 0 | 0 | 0 | 0 | 86 | 0 | 154 | 61 % |
+| **all** | 63 | 4 | 0 | 0 | 0 | 0 | 87 | 0 | 154 | 61 % |
 
-Sizes: S = 80, M = 52, L = 22 · remaining effort ≈ 81 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 80, M = 52, L = 22 · remaining effort ≈ 80.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -194,7 +194,7 @@ _None._
 | C09.24 | **Capability gap (rest parameters).** TSIR has no rest flag, so after T-CHK-21 every rest… | T-CHK-25 (`todo`) | open |
 | C09.25 | **Soundness (type-level mismatch).** A function TYPE with a rest parameter used only as a… | T-CHK-24 (`todo`) | open |
 | C09.26 | **Invariant (no unsound effect found).** `types.ts` consults `ids` before `refusedEnums`:… | T-CHK-26 (`todo`) | open |
-| C09.27 | **Red main (test pin).** `packages/translate/test/tuples.test.ts` row `callRestTuple` sti… | T-CHK-27 (`claimed`) | open |
+| C09.27 | **Red main (test pin).** `packages/translate/test/tuples.test.ts` row `callRestTuple` sti… | T-CHK-27 (`done`) | closed |
 | C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`done`), T-OUT-02 (`done`), T-OUT-06 (`todo`), T-OUT-07 (`todo`) | open |
 | C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`done`) | closed |
 | C10.3 | `oracle.ts#translatorRefusals` re-runs the whole emission with a copied context to learn … | T-REF-01 (`done`), T-OUT-01 (`done`), T-OUT-04 (`done`) | closed |
@@ -226,7 +226,7 @@ _None._
 - **W12** — T-FLOW-19 ✓, T-BLT-06 ✓, T-BLT-17 ✓, T-RUN-03, T-CLAIM-02 ✓, T-CHK-18 ✓
 - **W13** — T-BLT-20 ✓, T-RUN-04, T-CLAIM-04, T-CLAIM-06 ✓, T-CHK-06 ✓
 - **W14** — T-FLOW-06, T-VAL-06, T-CLAIM-03, T-CHK-11, T-CHK-19 ✓, T-CHK-20 ✓, T-CHK-21 ✓
-- **W15** — T-FLOW-11, T-BLT-07, T-CLAIM-05, T-CHK-24, T-CHK-27
+- **W15** — T-FLOW-11, T-BLT-07, T-CLAIM-05, T-CHK-24, T-CHK-27 ✓
 - **W16** — T-FLOW-13, T-BLT-08, T-BLT-18, T-BLT-19, T-CLAIM-EXIT, T-OUT-05
 - **W17** — T-BLT-09, T-RUN-05, T-OUT-03, T-OUT-06, T-SRC-04
 - **W18** — T-TRK-12, T-FLOW-21, T-BLT-11, T-BLT-12, T-RUN-06, T-CHK-12, T-SRC-EXIT
@@ -448,7 +448,7 @@ T-FLOW-06 → T-FLOW-11 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → 
 | [T-CHK-24](epics/CHK/tasks/T-CHK-24-refuse-rest-function-types.md) | A function type with a rest parameter is refused by kind in the type mapper, not mapped to a one-list function type | `todo` | — | S | soundness | W15 | T-CHK-21, T-CHK-06, T-CHK-11 | D-09 | C09.25 | — |
 | [T-CHK-25](epics/CHK/tasks/T-CHK-25-rest-parameter-support.md) ★ | Real rest-parameter support: a TSIR rest flag, packing at call sites, spreading in the DRT call, Lean emission, and the TSL-E230 refusals lifted | `todo` | — | L |  | W28 | T-CHK-24, T-CHK-21, T-FLOW-22, T-BLT-06, T-BLT-07, T-FLOW-17, T-CHK-13, T-OUT-05, T-FLOW-18, T-BLT-19, T-VAL-06, T-RUN-03, T-RUN-05, T-RUN-06, T-CLAIM-04, T-CHK-14, T-CHK-16 | D-09 | C09.24 | — |
 | [T-CHK-26](epics/CHK/tasks/T-CHK-26-refused-enum-refuses-by-kind.md) ★ | A refused non-string enum refuses by kind in the type mapper, even when the enum is declared in the project | `todo` | — | S |  | W29 | T-CHK-11, T-CHK-13, T-CHK-24, T-CHK-25 | D-09 | C09.26 | — |
-| [T-CHK-27](epics/CHK/tasks/T-CHK-27-tuples-test-pins-rest-call-code.md) | Repair the translate tuples test that still pins TSL-E217 for a call of a rest signature (main is red) | `claimed` | impl-T-CHK-27 | S | soundness | W15 | T-CHK-21 | D-09 | C09.27 | — |
+| [T-CHK-27](epics/CHK/tasks/T-CHK-27-tuples-test-pins-rest-call-code.md) | Repair the translate tuples test that still pins TSL-E217 for a call of a rest signature (main is red) | `done` | impl-T-CHK-27 | S | soundness | W15 | T-CHK-21 | D-09 | C09.27 | — |
 | [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) ★ | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W30 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27 | D-09, D-10 | — | — |
 
 ### [OUT — Per-declaration translator outcomes](epics/OUT/README.md)
@@ -479,7 +479,6 @@ T-FLOW-06 → T-FLOW-11 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → 
 
 - active overlap: T-FLOW-06 and T-P2-57: packages/front/src/ownership/exact.ts, packages/front/test/ownership-exact.test.ts, packages/translate/test/convert.test.ts <> packages/translate/test/**, packages/translate/test/library-callback-flows.test.ts <> packages/translate/test/**, packages/translate/test/fixtures/library-callback-flows/** <> packages/translate/test/**
 - active overlap: T-CHK-11 and T-P2-57: packages/translate/test/record-identity.test.ts <> packages/translate/test/**, packages/translate/test/fixtures/record-identity/** <> packages/translate/test/**
-- active overlap: T-CHK-27 and T-P2-57: packages/translate/test/tuples.test.ts <> packages/translate/test/**, packages/translate/test/array-index-callbacks.test.ts <> packages/translate/test/**
 
 ## 10. Regenerated artifacts
 
