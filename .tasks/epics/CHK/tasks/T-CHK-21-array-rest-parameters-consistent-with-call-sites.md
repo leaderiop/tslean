@@ -19,6 +19,8 @@ touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/front/test/block-lambda.test.ts"
   - "packages/front/test/receiver-mutation.test.ts"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/front/test/fixtures/panic/input.ts"
 kpis: []
 adrs: []
 evidence: []
