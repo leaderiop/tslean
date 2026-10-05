@@ -3,9 +3,9 @@ id: T-P2-57
 title: "Extracted declarations whose record flows the translator does not convert emit ill-typed Lean (callback type arguments, function values, variant injection, a non-null assertion's field read)"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-FLOW-06
+claimed_at: 2026-10-05T12:17:47Z
 size: M
 priority: normal
 depends_on: [T-P3-14]

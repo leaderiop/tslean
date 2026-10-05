@@ -3,9 +3,9 @@ id: T-FLOW-06
 title: "Library flow facts from the built-in catalogue: library callbacks are converted and checked on both sides"
 phase: FLOW
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-FLOW-06
+claimed_at: 2026-10-05T12:17:47Z
 size: M
 priority: normal
 depends_on: [T-FLOW-04, T-FLOW-05, T-BLT-01, T-BLT-05, T-CHK-06, T-P2-55, T-BLT-17]
