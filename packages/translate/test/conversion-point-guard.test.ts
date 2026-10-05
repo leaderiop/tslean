@@ -183,7 +183,7 @@ describe("one conversion point (T-FLOW-07, D-02 Decision 8c)", () => {
 
   it("scans the translator sources", () => {
     expect(files.length).toBeGreaterThan(10)
-    for (const name of [CONVERT, "expr.ts", "stmt.ts"]) expect(files.some((f) => f.endsWith(path.sep + name)), name).toBe(true)
+    for (const name of [CONVERT, "expr.ts", "stmt.ts"]) expect(files.some((f) => f.endsWith("/" + name)), name).toBe(true)
   })
 
   it("`packages/translate/src` has one record rebuild, one conversion call and one site read (R1, R2, R3)", () => {
