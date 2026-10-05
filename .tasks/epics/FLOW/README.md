@@ -39,6 +39,7 @@ D-02 **reopens a task-level choice, not an ADR**: T-P3-14 picked a black-box gua
 | C01.12 | `xs[i] as number` (option to payload by `as`) is refused TSL-E512 after T-FLOW-05; lower it with the `!` semantics (model failure on none) | T-FLOW-16 (found by the T-FLOW-05 review) |
 | C01.13 | A call whose callee has an `Option` type (narrowed local, optional parameter, `for…of` binding, module constant, `g?.(x)`) emits ill-typed Lean with `0 refused`; unwrap with `getDM NARROW_FAIL`, short-circuit `g?.(x)`, refuse a detached library method, add a guard and the `flows.ts` opaque-callee symmetry | T-FLOW-17 (found by the T-FLOW-15 reviewer) |
 | C01.14 | Explicit type arguments and declared return types of `Effect.gen` blocks are not flow sites: `Effect.gen<never, Len>(function* () { return xs })` with `xs: ReadonlyArray<number>` and `Len` a record is checked by neither the library relation nor exactness; found by the T-FLOW-08 reviewer | T-FLOW-18 |
+| C01.15 | A `flatMap` callback result (`T | readonly T[]`) is never related to the explicit result element: `rs.flatMap<NotedRule>((r) => [r])` is accepted and emits ill-typed Lean; found by the T-FLOW-06 reviewer | T-FLOW-21 |
 | C03.1 (part) | `ELEMENT_CONTAINERS` is one of the built-in fact tables | T-FLOW-11 |
 | C11.1 (part) | `flowExact` keeps its own pass-through list | T-FLOW-10 |
 
@@ -103,6 +104,8 @@ Later tasks that depend on FLOW:
 **T-FLOW-18** (finding C01.14; filed under PROTOCOL §6.5 on 2026-10-05, `[claude-filer18]`, from the T-FLOW-08 review) makes explicit type arguments and declared return types of `Effect.gen` blocks flow sites. A new task rather than an extension of T-FLOW-11 (parameters of a resolved signature) or T-FLOW-06 (library callbacks): the target is a type the author wrote on the call. Ordered after T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-CHK-13 and T-BLT-06 (V8: `call-flows.ts`, `lower/gen.ts`, `tsir/src/flows.ts`).
 
 **T-FLOW-20** (finding C01.5; filed 2026-10-05, `[claude-filer20]`, from the T-FLOW-19 review): probes that kill a `castTo` rule-skip and a `spreadReadAt` identity-skip, plus a TSL-E240 tripwire for the `thrown` rule (its real-TS probe is owed once throw sums land; no task plans them). Tests only; after T-FLOW-19 and T-OUT-08.
+
+**T-FLOW-21** (finding C01.15; filed 2026-10-05, `[claude-filer21]`, from the T-FLOW-06 review): relates a `flatMap` callback result (`T | readonly T[]`) to the explicit result element in exactness, so `rs.flatMap<NotedRule>((r) => [r])` and its two siblings are refused or converted instead of emitting ill-typed Lean. Touches `exact.ts`, so it is ordered after T-FLOW-06, T-P2-57, T-BLT-07, T-BLT-08, T-OUT-05, T-SRC-04 and T-P3-13 (V8).
 
 ## Sequencing relative to other epics (D-10 §6–§8)
 

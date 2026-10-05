@@ -36,6 +36,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | C09.20 | Array rest parameters: extracted function, call sites and DRT call may disagree (pre-existing) | T-CHK-21 |
 | C09.21 | A default-only `switch` emits a dangling `else` on synthetic TSIR | T-CHK-22 |
 | C09.22 | `placeType` `internal()` on a non-literal index into a tuple (synthetic TSIR) | T-CHK-16 |
+| C09.23 | T-CHK-20 mutation survivors: `any` below a panicked node must still be recorded; the outcome-holder refusal branch is reached or removed | T-CHK-23 |
 | C09.18 | `declIdFor` falls back to an absolute path outside the repository root (reachable for `files`-gathered declarations); found by the T-CHK-18 implementer | T-CHK-11 |
 
 ## Tasks
@@ -62,6 +63,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | [T-CHK-20](tasks/T-CHK-20-empty-tuple-literal-never-loses-the-program.md) ★ | An empty tuple type or literal never loses the program: contain the trust scan's type query, refuse the one declaration (found by the T-CHK-06 review; filed under PROTOCOL §6.5) | S |
 | [T-CHK-21](tasks/T-CHK-21-array-rest-parameters-consistent-with-call-sites.md) ★ | Array-typed rest parameters agree with their call sites and the DRT call, or are refused | S |
 | [T-CHK-22](tasks/T-CHK-22-default-only-switch-never-dangles.md) | A default-only `switch` emits well-formed Lean | S |
+| [T-CHK-23](tasks/T-CHK-23-trust-scan-survivor-tests.md) | Pin the trust scan's unknown-node behaviour and the outcome-holder refusal branch (T-CHK-20 survivors; filed under PROTOCOL §6.5) | S |
 | [T-CHK-EXIT](tasks/T-CHK-EXIT-chk-exit.md) | Exit gate, deletion check, test replacement, glossary | S |
 
 ★ `priority: critical-path` (soundness-bearing).

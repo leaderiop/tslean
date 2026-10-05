@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 22 | 54 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 6 | 2 | 0 | 0 | 0 | 0 | 13 | 0 | 21 | 66 % |
+| [FLOW](epics/FLOW/README.md) | 7 | 2 | 0 | 0 | 0 | 0 | 13 | 0 | 22 | 63 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 10 | 1 | 0 | 0 | 0 | 0 | 10 | 0 | 21 | 65 % |
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 8 | 82 % |
@@ -16,12 +16,12 @@
 | [RUN](epics/RUN/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 7 | 47 % |
-| [CHK](epics/CHK/README.md) | 7 | 2 | 0 | 0 | 0 | 0 | 14 | 0 | 23 | 67 % |
+| [CHK](epics/CHK/README.md) | 8 | 2 | 0 | 0 | 0 | 0 | 14 | 0 | 24 | 66 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 57 | 6 | 0 | 0 | 0 | 0 | 84 | 0 | 147 | 63 % |
+| **all** | 59 | 6 | 0 | 0 | 0 | 0 | 84 | 0 | 149 | 62 % |
 
-Sizes: S = 76, M = 50, L = 21 · remaining effort ≈ 73 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 77, M = 51, L = 21 · remaining effort ≈ 75 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -36,8 +36,8 @@ _None._
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
 | T-P0-64 | `todo` | — | T-TRK-16 |
-| T-P2-57 | `claimed` | impl-T-FLOW-06 | T-OUT-06 |
-| T-P3-13 | `todo` | — | T-TRK-15 |
+| T-P2-57 | `claimed` | impl-T-FLOW-06 | T-FLOW-21, T-OUT-06 |
+| T-P3-13 | `todo` | — | T-TRK-15, T-FLOW-21 |
 | T-P6-02 | `todo` | — | T-TRK-16 |
 
 ## 4. Fulfils ledger
@@ -99,6 +99,7 @@ _None._
 | C01.12 | The `as` assertion from an option to its payload (`xs[i] as number`, `m.get(k) as V`) is … | T-FLOW-16 (`todo`) | open |
 | C01.13 | **Ill-typed Lean, no refusal.** The translator's call emission applies `ctx.lean.ref(call… | T-FLOW-17 (`todo`) | open |
 | C01.14 | **Unchecked flow; silent wrong or ill-typed translation.** Explicit type arguments and de… | T-FLOW-18 (`todo`) | open |
+| C01.15 | **Widening-check hole; loud failure (ill-typed Lean), not a wrong value.** `rs.flatMap<No… | T-FLOW-21 (`todo`) | open |
 | C02.1 | "Who references which declaration" is recomputed by six untyped JSON walkers, each with i… | T-REF-01 (`done`) | closed |
 | C02.2 | `moduleDependencies` counts only `call` nodes, so a module read only through a `var` refe… | T-REF-01 (`done`) | closed |
 | C02.3 | Throwers and TSL-E507 refusal reach are closed per module, so a call to another module's … | T-REF-01 (`done`) | closed |
@@ -188,6 +189,7 @@ _None._
 | C09.20 | **Silent disagreement risk.** A source function with an array-typed rest parameter (`...x… | T-CHK-21 (`claimed`) | open |
 | C09.21 | **Invalid Lean on synthetic TSIR.** A `switch` with no cases and only a default emits a d… | T-CHK-22 (`todo`) | open |
 | C09.22 | **Crash (synthetic TSIR).** An index place into a heterogeneous tuple with a non-literal … | T-CHK-16 (`todo`) | open |
+| C09.23 | Two T-CHK-20 mutation survivors: not walking the children of an unknown node in `scanAnyT… | T-CHK-23 (`todo`) | open |
 | C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`done`), T-OUT-02 (`done`), T-OUT-06 (`todo`), T-OUT-07 (`todo`) | open |
 | C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`done`) | closed |
 | C10.3 | `oracle.ts#translatorRefusals` re-runs the whole emission with a copied context to learn … | T-REF-01 (`done`), T-OUT-01 (`done`), T-OUT-04 (`done`) | closed |
@@ -222,7 +224,7 @@ _None._
 - **W15** — T-FLOW-11, T-BLT-07, T-CLAIM-05
 - **W16** — T-FLOW-13, T-BLT-08, T-BLT-18, T-BLT-19, T-CLAIM-EXIT, T-OUT-05
 - **W17** — T-BLT-09, T-RUN-05, T-OUT-03, T-OUT-06, T-SRC-04
-- **W18** — T-TRK-12, T-BLT-11, T-BLT-12, T-RUN-06, T-CHK-12, T-SRC-EXIT
+- **W18** — T-TRK-12, T-FLOW-21, T-BLT-11, T-BLT-12, T-RUN-06, T-CHK-12, T-SRC-EXIT
 - **W19** — T-BLT-14, T-OUT-07
 - **W20** — T-BLT-15
 - **W21** — T-BLT-EXIT, T-CHK-22, T-OUT-08
@@ -231,9 +233,9 @@ _None._
 - **W24** — T-CHK-13
 - **W25** — T-FLOW-18, T-PIPE-06, T-CHK-14
 - **W26** — T-TRK-03, T-FLOW-EXIT, T-CHK-15, T-CHK-16
-- **W27** — T-TRK-19, T-PIPE-07, T-CHK-EXIT
-- **W28** — T-TRK-14, T-VAL-07, T-PIPE-EXIT
-- **W29** — T-TRK-16, T-VAL-EXIT
+- **W27** — T-TRK-19, T-PIPE-07
+- **W28** — T-TRK-14, T-VAL-07, T-PIPE-EXIT, T-CHK-23
+- **W29** — T-TRK-16, T-VAL-EXIT, T-CHK-EXIT
 - **W30** — T-RUN-07
 - **W31** — T-TRK-09, T-RUN-EXIT
 - **W32** — T-TRK-10, T-TRK-15
@@ -311,7 +313,8 @@ T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T
 | [T-FLOW-18](epics/FLOW/tasks/T-FLOW-18-gen-explicit-type-arguments-are-flow-sites.md) | Explicit type arguments and declared return types of Effect.gen blocks are flow sites: `Effect.gen<never, Len>(function* () { return xs })` is related, converted, or refused with a located code | `todo` | — | M | soundness | W25 | T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-CHK-13, T-BLT-06 | D-02, D-10 | C01.14 | — |
 | [T-FLOW-19](epics/FLOW/tasks/T-FLOW-19-conversion-rule-probes.md) | Fix the stale timing comment in vitest.config.ts and add end-to-end probes for the result, thrown, slot and element conversion rules | `done` | impl-T-FLOW-19 | S |  | W12 | T-FLOW-07 | D-02 | C01.5 | — |
 | [T-FLOW-20](epics/FLOW/tasks/T-FLOW-20-convert-rule-probes-spread-castto.md) | End-to-end probes that kill a castTo rule-skip and a spreadReadAt identity-skip, and a tripwire for the thrown conversion rule | `todo` | — | S |  | W23 | T-FLOW-16, T-FLOW-19, T-OUT-08 | D-02, D-10 | C01.5 | — |
-| [T-FLOW-EXIT](epics/FLOW/tasks/T-FLOW-EXIT-flow-exit.md) | Close FLOW: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W26 | T-FLOW-01, T-FLOW-02, T-FLOW-03, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-07, T-FLOW-08, T-FLOW-09, T-FLOW-10, T-FLOW-11, T-FLOW-12, T-FLOW-13, T-FLOW-14, T-FLOW-15, T-FLOW-16, T-FLOW-17, T-FLOW-18, T-FLOW-19, T-FLOW-20 | D-02, D-03, D-09, D-10 | — | — |
+| [T-FLOW-21](epics/FLOW/tasks/T-FLOW-21-flatmap-callback-result-is-related-to-result-element.md) | Exactness relates a flatMap callback result (T \| readonly T[]) to the result element | `todo` | — | M | soundness | W18 | T-FLOW-06, T-P2-57, T-BLT-07, T-BLT-08, T-OUT-05, T-SRC-04, T-P3-13 | D-02, D-03 | C01.15 | — |
+| [T-FLOW-EXIT](epics/FLOW/tasks/T-FLOW-EXIT-flow-exit.md) | Close FLOW: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W26 | T-FLOW-01, T-FLOW-02, T-FLOW-03, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-07, T-FLOW-08, T-FLOW-09, T-FLOW-10, T-FLOW-11, T-FLOW-12, T-FLOW-13, T-FLOW-14, T-FLOW-15, T-FLOW-16, T-FLOW-17, T-FLOW-18, T-FLOW-19, T-FLOW-20, T-FLOW-21 | D-02, D-03, D-09, D-10 | — | — |
 
 ### [REF — Declaration reference graph](epics/REF/README.md)
 
@@ -434,7 +437,8 @@ T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T
 | [T-CHK-20](epics/CHK/tasks/T-CHK-20-empty-tuple-literal-never-loses-the-program.md) | An empty tuple type `[]` or literal never loses the program: contain the trust scan's type query and refuse the one declaration by kind | `done` | impl-T-CHK-20 | S | soundness | W14 | T-CHK-06 | D-09 | C09.19 | — |
 | [T-CHK-21](epics/CHK/tasks/T-CHK-21-array-rest-parameters-consistent-with-call-sites.md) | Array-typed rest parameters (`...xs: number[]`): the extracted function, its call sites and the DRT call agree, or the declaration is refused | `claimed` | impl-T-CHK-21 | S | soundness | W14 | T-CHK-06 | D-09 | C09.20 | — |
 | [T-CHK-22](epics/CHK/tasks/T-CHK-22-default-only-switch-never-dangles.md) | A `switch` with only a default arm emits well-formed Lean (no dangling `else`), whether or not the TSIR is synthetic | `todo` | — | S |  | W21 | T-CHK-06, T-BLT-08, T-BLT-15, T-OUT-03 | D-05 | C09.21 | — |
-| [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W27 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22 | D-09, D-10 | — | — |
+| [T-CHK-23](epics/CHK/tasks/T-CHK-23-trust-scan-survivor-tests.md) | Pin the trust scan's unknown-node behaviour: an any below a panicked node is recorded; the outcome-holder refusal is reached or removed | `todo` | — | S |  | W28 | T-CHK-20, T-CHK-12, T-PIPE-07, T-OUT-05, T-FLOW-11 | D-09 | C09.23 | — |
+| [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W29 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23 | D-09, D-10 | — | — |
 
 ### [OUT — Per-declaration translator outcomes](epics/OUT/README.md)
 

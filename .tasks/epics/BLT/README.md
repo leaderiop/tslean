@@ -165,6 +165,10 @@ Taken from D-03 "Verification":
 - **Cost of a new built-in.** Measured by T-BLT-09's dry run.
 - **The deletion check** (`rg`, listed in T-BLT-EXIT), T-P2-59 `done`, and `libCallForm` left only for SMT, whose removal **T-RUN-05** owns.
 
+## Known limits (informational, recorded 2026-10-05 by `[claude-filer21]` from the T-FLOW-06 and T-BLT-03 reviews)
+- Many library callback shapes still lower to an opaque external that Lean cannot evaluate: `reduce` without a seed, `map` with an array-typed parameter, `findIndex`, `flatMap`, `toSorted`, `with`. They are accepted and listed in `module.externals`, so a `#guard`/`#eval` over them does not reduce. Not a soundness gap (the call is an external, not a wrong value); a catalogue row with a Lean facade turns each one into an evaluated call. No task is planned: file one per shape when a program needs it.
+- The extern signature of a user-supplied `ext_es_*` implementation whose argument is converted (T-BLT-08's constructor forms) must be consistent with the converted argument type; T-BLT-08 records the expected signature in its handoff (see its Pitfalls).
+
 ## Risks
 | Risk | Mitigation |
 |---|---|

@@ -215,6 +215,8 @@ This task's own acceptance:
 - **`ReadonlyMap` arguments.** The copy form accepts `ReadonlyMap`/`ReadonlySet`, because the resolved TSIR type is `map`/`set` either way. The model id of the constructor stays `lib:es/Map#constructor` (ADR-EL-005).
 - **`libCallForm` survives only for SMT, until T-RUN-05.** Deleting it here would break `packages/smt/test/precision.test.ts`, which is not in this task's `touches` (T-RUN-02 and T-RUN-05 edit it). T-RUN-05 depends on this task and deletes the accessor; T-BLT-EXIT checks that the remaining caller is exactly `smt/src/encode.ts`.
 
+- **Extern signature consistency (added 2026-10-05, `[claude-filer21]`).** When a constructor argument is converted (copy form, element conversion) and the call still lowers to an `extCall`, a user-supplied `ext_es_*` implementation receives the CONVERTED argument. Test that the recorded external parameter types in `module.externals` are the post-conversion types, and state the expected `ext_es_*` signature for each constructor form in the handoff. Other library callback shapes that stay opaque are recorded in the BLT README "Known limits".
+
 ## Out of scope
 - `new Set(string)` iteration semantics (code units vs code points), `new Map(iterator)`, `WeakMap`/`WeakSet` constructors: they stay refused (TSL-E205).
 - Backward functions over the new forms: T-OUT-03.

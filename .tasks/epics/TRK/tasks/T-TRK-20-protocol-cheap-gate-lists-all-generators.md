@@ -46,6 +46,11 @@ PROTOCOL §7's cheap-gate bullet says "the `--check` form of every generator who
 - PROTOCOL §7: the cheap-gate bullet lists, with the command form `node --experimental-strip-types scripts/gen-<name>.mjs --check`, every `scripts/gen-*.mjs` that has `--check`, and a one-line map from "what you changed" to "which generators to run" (translator/tsir/front changes: all of them; Lean-library changes: grids and tokens; and so on, derived from the inputs, not guessed). It states that a generator not on the list is added there when it gains a `--check`.
 - No other process file; keep the append-only rows of §8 untouched. If `tests/check-plan.test.ts` asserts PROTOCOL §7 text, keep it passing.
 
+- **PROTOCOL §14 (resource rules; added 2026-10-05, `[claude-filer21]`), two notes.**
+  1. **Skipped full check.** The heavy phase of `pnpm check` refuses to start below `TSL_MIN_FREE_GB` (default 5 GiB free on the temp volume). When a required full check was skipped for disk, the handoff says so explicitly (`full-check: skipped (disk)`), and the reviewer must not merge on it: free space and run it first.
+  2. **Worktree hygiene.** After a task lands, the implementer or reviewer removes the worktree AND its `.lake` and `.tmp`; the orchestrator lists the stale sibling `tsl-*` worktrees at each phase and reports their size.
+  Add the matching line to §9 (reviewer) if §9 lists the merge preconditions. Findings: T20 covers this process-doc gap.
+
 ## Interface
 Documentation only.
 
@@ -59,6 +64,7 @@ Documentation only.
 ## Acceptance criteria
 - [ ] every `scripts/gen-*.mjs` with a `--check` appears in §7 — `for f in scripts/gen-*.mjs; do grep -q "$(basename $f)" .plan/PROTOCOL.md || echo MISSING $f; done` prints nothing
 - [ ] each listed command exits 0 on a clean tree
+- [ ] §14 carries both notes (skipped full check is stated and blocks the merge; worktree hygiene and the orchestrator's stale `tsl-*` listing) — `grep -n 'TSL_MIN_FREE_GB\|stale' .plan/PROTOCOL.md` shows them in §14
 - [ ] `pnpm vitest run tests/check-plan.test.ts` exit 0; `node scripts/check-plan.mjs` exit 0
 
 ## Pitfalls
