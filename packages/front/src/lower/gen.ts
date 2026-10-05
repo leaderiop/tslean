@@ -1,4 +1,4 @@
-import { walkStmts, type Diagnostic, type LibModelId, type LocalId, type Place, type TsirStmt, type TsirType } from "@ts-lean/tsir"
+import { walkStmts, type Diagnostic, type LibModelId, type LocalId, type Place, type TsirExpr, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { certain, SyntaxKind } from "../tsapi.ts"
 import type { Node } from "../tsapi.ts"
 import { mapType } from "../types.ts"
@@ -6,6 +6,7 @@ import { spanOf } from "../span.ts"
 import { effectChannels, enterGenBlock, leaveGenBlock } from "../adapters/effect.ts"
 import { refuseExpr, withLocalScope, type LowerContext } from "./context.ts"
 import { lowerFunctionBody, type LoweredStatements } from "./stmt.ts"
+import { lowerOpaqueCall } from "./call-flows.ts"
 import type { Lowered } from "./expr.ts"
 
 /** Lower a call of a registered block-owner library entry (`Effect.gen`,
@@ -70,23 +71,15 @@ export function lowerGeneratorFunction(
 
   const captures = tsirCaptures(lowered as readonly TsirStmt[])
   const genBlock: TsirStmt = { k: "genBlock", lib, body: lowered as readonly TsirStmt[] }
-  return {
-    k: "libCall",
-    model: lib,
-    receiver: null,
-    args: [
-      {
-        k: "lambda",
-        params: [],
-        body: [genBlock],
-        captures,
-        type: { k: "fn", params: [], result: type, throws: null },
-        span: spanOf(generator, ctx.sf, ctx.repoRoot),
-      },
-    ],
-    type,
-    span: spanOf(call, ctx.sf, ctx.repoRoot),
+  const lambda: TsirExpr = {
+    k: "lambda",
+    params: [],
+    body: [genBlock],
+    captures,
+    type: { k: "fn", params: [], result: type, throws: null },
+    span: spanOf(generator, ctx.sf, ctx.repoRoot),
   }
+  return lowerOpaqueCall(ctx, { call }, { libCall: { model: lib, receiver: null, args: [lambda], type } }, call, "the block owner")
 }
 
 /** The locals the lowered block reads but does not bind (its `let`s, loop

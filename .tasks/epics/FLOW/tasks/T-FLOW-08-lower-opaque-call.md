@@ -3,7 +3,7 @@ id: T-FLOW-08
 title: "lowerOpaqueCall: the one constructor of opaque call nodes always runs the resolved-signature relation"
 phase: FLOW
 lane: front
-status: claimed
+status: review
 owner: claude-impl-FLOW08
 claimed_at: 2026-10-05T04:13:27Z
 size: S
@@ -16,6 +16,8 @@ touches:
   - "packages/front/src/lower/gen.ts"
   - "packages/front/src/adapters/effect.ts"
   - "packages/front/test/opaque-call-guard.test.ts"
+  - "packages/front/test/fixtures/opaque-call/**"
+  - "packages/front/test/call-flows.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -148,3 +150,29 @@ export function lowerOpaqueCall(ctx: LowerContext, site: OpaqueCallSite, node: O
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T04:40Z · claude-impl-FLOW08 · in-progress → review
+- Did: `lowerOpaqueCall(ctx, site, node, at, describe)` in `lower/call-flows.ts` is the only constructor of `libCall`/`extCall` nodes; `libraryCallFlowRefusal` is now private (called once, inside it). All 9 construction sites go through it (expr.ts: Map/Set `new`, facade libCall, two extCalls; gen.ts block owner; effect.ts: portRead with `{ synthesized: "yield* Tag port read" }`, Tag.use/useSync, port operation, Effect rows). The two hand-wired relation calls in `lowerCall` are gone; `lowerEffectCall` returns what the constructor returns. New `test/opaque-call-guard.test.ts` (a) source guard, (b) behaviour per path, (c) non-vacuity; new fixture `test/fixtures/opaque-call/` (facade `push`/`includes`/`filter` probes + record controls). `call-flows.test.ts` now reaches the relation through a local helper over `lowerOpaqueCall` (import-only change; every case unchanged). `qualifiedText` exported from expr.ts for the adapter's callee name. Relation messages untouched; no new `adapter` read, so the lower-panic scan/sweep needed no change.
+- Acceptance:
+  - red first: before the migration the guard listed the sites `adapters/effect.ts:724,812,843,932`, `lower/expr.ts:467,515,528,532` (+ `:449` Map/Set literal), `lower/gen.ts:74` (9 literals)
+  - `pnpm vitest run packages/front/test/opaque-call-guard.test.ts` -> exit 0, 17 passed
+  - `rg -n libraryCallFlowRefusal packages/front/src` -> only the definition and its call in `lowerOpaqueCall`
+  - `pnpm vitest run packages/front packages/tsir` -> exit 0, 77 files, 5702 passed (includes ownership-exact, adapter-effect, call-flows, lower-panic)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` -> exit 0, 48 goldens byte-identical
+  - `pnpm typecheck:packages` -> exit 0; `node scripts/check-front-hygiene.mjs` -> exit 0
+  - `node scripts/check-plan.mjs` -> exit 0 (only the by-design stale-tracker warnings on a branch); `node .tasks/tracker.mjs` exits 1 for the same stale-tracker reason on the branch (PROTOCOL §2), to be regenerated on main at merge
+  - census: `node scripts/tsl-census.mjs` on the branch vs a clean main worktree -> `.reports/tsl/census/qadi.json` cmp identical (read-only ../qadi)
+  - full `pnpm check` not run: the diff touches none of scripts/**, vitest.config.*, package.json, lockfile, lakefile, lean-toolchain, packages/tsir/src/schema.ts (PROTOCOL §7)
+- Tree: `git rev-parse HEAD^{tree}` of the final commit; base 298eea58 (claim commit)
+- Baseline-only: yes (no failures at all)
+- Probes (mutations against opaque-call-guard.test.ts): M1 relation disabled in the constructor: killed (7 tests). M4 `Effect.*` row built with `synthesized`: killed. M5 raw `extCall` literal in expr.ts: killed (guard (a) and a probe). M6 facade libCall built with `synthesized`: killed (only after adding the facade fixture; the first draft let it survive). M8 Map/Set constructor with `synthesized`: killed. SURVIVOR M7: gen.ts block owner built with `synthesized` (relation skipped): survives. The relation is vacuous on a program's own generator by design (nothing to refuse; a finding there would be a relation bug), so there is no observable witness; the call still goes through the constructor and the guard proves it. Likewise `Tag.use` and the port operation have no reachable flow witness (not mutated).
+- Regenerated artifacts: unchanged (TSIR goldens byte-identical; no corpus/digest input changed; census identical).
+- Flakes: none (load < 11)
+- Evidence: commits on tsl/T-FLOW-08-lower-opaque-call
+- Deviations:
+  1. Interface: `node` is `{ libCall: Omit<libCall,"k"|"span"> } | { extCall: ... }` (fields without the tag), not `Omit<TsirExpr,"span">`. With the specified shape every caller writes `{ k: "libCall", ... }`, so the D-02 source guard ("literals only in call-flows.ts") could not hold. Accepted: the constructor adds `k` and `span`, and T-BLT-06's `form` field still flows through `Omit` automatically.
+  2. `call-flows.test.ts` (listed "kept unchanged") needed an import change because the helper is now private; cases unchanged. Added it and the new fixture dir to `touches`.
+  3. Order of refusals: the relation now runs at construction, after receiver lowering and after the `new` shape decision. A `new X(args)` on a non-Map/Set library constructor now refuses with TSL-E205 without the relation's TSL-E305 first (both refused); census and 5702 tests show no outcome change. The `call` node of a service-class static accessor (adapter, user declaration) no longer runs the library relation (it is not an opaque node; its parameters are TSIR's and R-Exact's).
+  4. T-FLOW-13 not dropped: the stale `structuralFlows` comment in call-flows.ts is untouched because `exact.ts#structuralFlows` is still alive and T-FLOW-13 also depends on T-FLOW-04/11.
+- Open: none new. T-BLT-03/06 must keep using `lowerOpaqueCall` (the guard enforces it).
+- Next: reviewer: run the three mutation families above; no generator rerun needed beyond `--check`.

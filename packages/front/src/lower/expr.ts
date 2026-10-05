@@ -21,7 +21,7 @@ import { assignedIdentifiers, lateCapturedWrite, type BindingRef } from "../owne
 import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/identity.ts"
 import { lowerFunctionBody } from "./stmt.ts"
 import { lowerGeneratorFunction } from "./gen.ts"
-import { libraryCallFlowRefusal } from "./call-flows.ts"
+import { lowerOpaqueCall } from "./call-flows.ts"
 import { exactLiteralText, staticPropertyKey } from "./literal-text.ts"
 import { lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
 import { realmOperationRefusal } from "../ownership/realm.ts"
@@ -290,7 +290,7 @@ function libConst(ctx: LowerContext, node: Node, model: string): Lowered {
   return { k: "libConst", model: model as never, type, span: ctxSpan(ctx, node) }
 }
 
-function qualifiedText(node: Node): string | undefined {
+export function qualifiedText(node: Node): string | undefined {
   const view = node as unknown as {
     text?: string
     expression?: Node
@@ -408,7 +408,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   // service-tag members, port operations, and the refusal of every other
   // Effect export (Schema excepted: §6 is the type mapper's).
   const adapted = lowerEffectCall(ctx, node)
-  if (adapted !== undefined) return isDiagnostic(adapted) ? adapted : (libraryCallFlowRefusal(ctx, node, qualifiedText(callee) ?? "an adapter call") ?? adapted)
+  if (adapted !== undefined) return adapted
 
   const origin = resolveOrigin(ctx.adapter, ctx.program, callee)
 
@@ -451,26 +451,16 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     args.push(lowered)
   }
 
-  // A non-record argument where the callee's resolved signature expects a
-  // record (T-P3-15): the external's Lean signature follows the call site, so
-  // only the checker still knows the parameter types.
-  if (node.kind === SyntaxKind.NewExpression || origin?.k === "lib" || origin?.k === "package") {
-    const refused = libraryCallFlowRefusal(ctx, node, origin?.k === "lib" ? origin.name : origin?.k === "package" ? `${origin.pkg}/${origin.module}#${origin.export}` : qualifiedText(callee) ?? "a library constructor")
-    if (refused !== undefined) return refused
-  }
+  // The callee's name for a relation refusal (T-P3-15): every opaque node is
+  // built by `lowerOpaqueCall`, which relates the arguments to the resolved
+  // signature (T-FLOW-08).
+  const calleeName = origin?.k === "lib" ? origin.name : origin?.k === "package" ? `${origin.pkg}/${origin.module}#${origin.export}` : qualifiedText(callee) ?? "a library constructor"
 
   if (node.kind === SyntaxKind.NewExpression) {
     const target = qualifiedText(callee)
     if ((target === "Map" || target === "Set") && isEsGlobalAt(ctx.adapter, callee)) {
       const type = typeAt(ctx, node)
-      return {
-        k: "libCall",
-        model: `lib:es/${target}#constructor` as never,
-        receiver: null,
-        args,
-        type,
-        span: ctxSpan(ctx, node),
-      }
+      return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: `lib:es/${target}#constructor` as never, receiver: null, args, type } }, node, calleeName)
     }
     return refuseExpr(ctx, "TSL-E205", node, `new ${target ?? "<unresolved>"}`)
   }
@@ -512,7 +502,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
       }
       if (typedShapeRejection(ctx, model!, receiver, args) === undefined) {
         const type = typeAt(ctx, node)
-        return { k: "libCall", model: model!, receiver, args, type, span: ctxSpan(ctx, node) }
+        return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: model!, receiver, args, type } }, node, calleeName)
       }
     }
     if (origin.k === "package" || origin.k === "lib") {
@@ -525,11 +515,11 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
       // become `find(f)`): the searched collection is part of the meaning.
       const extReceiverNode = extCallReceiverNode(ctx, callee, origin)
       if (extReceiverNode === undefined) {
-        return { k: "extCall", ext: `x:${name}` as ExternalId, args, type, span: ctxSpan(ctx, node) }
+        return lowerOpaqueCall(ctx, { call: node }, { extCall: { ext: `x:${name}` as ExternalId, args, type } }, node, calleeName)
       }
       const extReceiver = extReceiverNode === receiverNode && receiver !== null ? receiver : lowerExpr(ctx, extReceiverNode)
       if (isDiagnostic(extReceiver)) return extReceiver
-      return { k: "extCall", ext: `x:${name}` as ExternalId, receiver: extReceiver, args, type, span: ctxSpan(ctx, node) }
+      return lowerOpaqueCall(ctx, { call: node }, { extCall: { ext: `x:${name}` as ExternalId, receiver: extReceiver, args, type } }, node, calleeName)
     }
   }
 

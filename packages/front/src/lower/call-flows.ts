@@ -1,8 +1,10 @@
-import { fieldValueType, recordsOf, type Diagnostic, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { fieldValueType, recordsOf, type Diagnostic, type TsirExpr, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { certain, type Node } from "../tsapi.ts"
 import { declarations, withDetachedMapper, type CheckerType, type DetachedMapper } from "../types.ts"
 import { describeType, nonRecordFlow } from "../ownership/exact.ts"
+import { spanOf } from "../span.ts"
 import { refuseExpr, type LowerContext } from "./context.ts"
+import type { Lowered } from "./expr.ts"
 
 /** Non-record values passed to a library or external call (T-P3-15, spec 007
  * §6 *Non-record values*).
@@ -179,7 +181,7 @@ function indexInfos(ctx: LowerContext, type: CheckerType): readonly { readonly i
 /** A located `TSL-E305` when a library, external or adapter call (or a `new`
  * on a library constructor) hands a non-record value to a parameter whose
  * resolved type is a declared record (at any depth), or undefined. */
-export function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string): Diagnostic | undefined {
+function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string): Diagnostic | undefined {
   const args = (node as unknown as { readonly arguments?: readonly Node[] }).arguments ?? []
   if (args.length === 0) return undefined
   const signature = certain(() => ctx.adapter.resolvedSignature(node))
@@ -200,4 +202,33 @@ export function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: st
     return undefined
   })
   return finding === undefined ? undefined : refuseExpr(ctx, "TSL-E305", finding.at, finding.message)
+}
+
+/** Where an opaque call comes from: a source call (or `new`, or adapter call)
+ * node whose arguments are related to the resolved signature, or a node the
+ * lowering synthesizes with no source arguments (`yield* Tag`), whose relation
+ * is vacuous and whose reason is recorded here. */
+export type OpaqueCallSite =
+  | { readonly call: Node }
+  | { readonly synthesized: string }
+
+/** The fields of a `libCall` or an `extCall`, without its tag and span (the
+ * constructor adds both: no other file writes the node literal). */
+export type OpaqueCallNode =
+  | { readonly libCall: Omit<Extract<TsirExpr, { k: "libCall" }>, "k" | "span"> }
+  | { readonly extCall: Omit<Extract<TsirExpr, { k: "extCall" }>, "k" | "span"> }
+
+/** The only constructor of `libCall` / `extCall` nodes (T-FLOW-08, D-02
+ * Decision 7). It always runs the non-record relation between every source
+ * argument and the checker-resolved parameter type before it returns the node,
+ * so a new lowering path cannot skip it. A located `TSL-E305` is returned (never
+ * thrown) when the relation finds a flow; the node otherwise, with the span of
+ * `at`. `describe` names the callee in the refusal message. */
+export function lowerOpaqueCall(ctx: LowerContext, site: OpaqueCallSite, node: OpaqueCallNode, at: Node, describe: string): Lowered {
+  if ("call" in site) {
+    const refused = libraryCallFlowRefusal(ctx, site.call, describe)
+    if (refused !== undefined) return refused
+  }
+  const span = spanOf(at, ctx.sf, ctx.repoRoot)
+  return "libCall" in node ? { k: "libCall", ...node.libCall, span } : { k: "extCall", ...node.extCall, span }
 }

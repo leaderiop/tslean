@@ -4,9 +4,16 @@ import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
 import { collectTypeDecls, createTypeMapContext } from "../src/types.ts"
 import { makeLowerContext, type LowerContext } from "../src/lower/context.ts"
-import { libraryCallFlowRefusal } from "../src/lower/call-flows.ts"
+import type { Diagnostic } from "@ts-lean/tsir"
+import { lowerOpaqueCall } from "../src/lower/call-flows.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
+
+/** The relation, through its one entry point (T-FLOW-08): the refusal of an opaque call over `node`, or undefined. */
+function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string): Diagnostic | undefined {
+  const built = lowerOpaqueCall(ctx, { call: node }, { libCall: { model: "pkg:test/probe#call" as never, receiver: null, args: [], type: { k: "prim", name: "number" } as never } }, node, callee)
+  return "code" in built ? built : undefined
+}
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))

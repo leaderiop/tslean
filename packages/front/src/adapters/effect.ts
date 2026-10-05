@@ -34,7 +34,8 @@ import { spanOf } from "../span.ts"
 import { declIdFor, declarations, mapType, registerDeclaration, typeArgumentsOf, type CheckerType, type TypeMapContext } from "../types.ts"
 import type { LowerContext } from "../lower/context.ts"
 import { localOf, refuseExpr, valueDeclId } from "../lower/context.ts"
-import { lowerExpr, type Lowered } from "../lower/expr.ts"
+import { lowerExpr, qualifiedText, type Lowered } from "../lower/expr.ts"
+import { lowerOpaqueCall } from "../lower/call-flows.ts"
 import { exactLiteralText, staticPropertyKey } from "../lower/literal-text.ts"
 
 // --- model ids (EL-COMP-011 §10) --------------------------------------------
@@ -694,6 +695,11 @@ function typeAtNode(ctx: LowerContext, node: Node): TsirType | Diagnostic {
   return mapType(ctx.types, type, node, 0)
 }
 
+/** The callee's name in a relation refusal for an adapter call. */
+function adapterCalleeName(callee: Node): string {
+  return qualifiedText(callee) ?? "an adapter call"
+}
+
 function spanAt(ctx: LowerContext, node: Node): SourceSpan {
   return spanOf(node, ctx.sf, ctx.repoRoot)
 }
@@ -720,14 +726,20 @@ function portRead(ctx: LowerContext, port: ServicePort, at: Node): Lowered {
   const services = servicesRecord(ctx.types, [port], at, 0)
   if (isLowerRefusal(services)) return services
   const span = spanAt(ctx, at)
-  return {
-    k: "libCall",
-    model: PORT_READ,
-    receiver: null,
-    args: [{ k: "lit", value: port.key, type: { k: "lit", value: port.key }, span }],
-    type: { k: "lib", model: EFFECT_TYPE, args: [shape, NEVER, services] },
-    span,
-  }
+  return lowerOpaqueCall(
+    ctx,
+    { synthesized: "yield* Tag port read" },
+    {
+      libCall: {
+        model: PORT_READ,
+        receiver: null,
+        args: [{ k: "lit", value: port.key, type: { k: "lit", value: port.key }, span }],
+        type: { k: "lib", model: EFFECT_TYPE, args: [shape, NEVER, services] },
+      },
+    },
+    at,
+    "a port read",
+  )
 }
 
 /** A reference to a service tag: legal only as the operand of `yield*` (a port
@@ -809,7 +821,7 @@ function lowerTagMember(ctx: LowerContext, node: Node, callee: Node, port: Servi
     const type = typeAtNode(ctx, node)
     if (isLowerRefusal(type)) return type
     const model: LibModelId = member === "use" ? "pkg:effect/Effect#flatMap" : "pkg:effect/Effect#map"
-    return { k: "libCall", model, receiver: null, args: [read, f], type, span: spanAt(ctx, node) }
+    return lowerOpaqueCall(ctx, { call: node }, { libCall: { model, receiver: null, args: [read, f], type } }, node, adapterCalleeName(callee))
   }
   if (port.form === "class" && port.accessors.has(member) && port.className !== undefined) {
     const lowered = lowerArgs(ctx, args)
@@ -840,7 +852,7 @@ function lowerPortOperation(ctx: LowerContext, node: Node, callee: Node, receive
   const type = typeAtNode(ctx, node)
   if (isLowerRefusal(type)) return type
   const field: TsirExpr = { k: "field", obj, name: member, optionalChain: false, type: fnType, span: spanAt(ctx, callee) }
-  return { k: "libCall", model: PORT_OP, receiver: field, args: lowered, type, span: spanAt(ctx, node) }
+  return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: PORT_OP, receiver: field, args: lowered, type } }, node, adapterCalleeName(callee))
 }
 
 const DATA_FIRST: Readonly<Record<string, string>> = {
@@ -929,7 +941,7 @@ function lowerRow(ctx: LowerContext, node: Node, name: string, args: readonly No
       break
     }
   }
-  return { k: "libCall", model: `pkg:effect/Effect#${name}` as LibModelId, receiver: null, args: lowered, type, span: spanAt(ctx, node) }
+  return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: `pkg:effect/Effect#${name}` as LibModelId, receiver: null, args: lowered, type } }, node, adapterCalleeName(n(node)["expression"] as Node))
 }
 
 /** The tuple literal `[ea, eb, …]` of `Effect.all`, lowered member by member
