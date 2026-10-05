@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: critical-path
-depends_on: [T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-OUT-02]
+depends_on: [T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-06, T-OUT-02]
 human_gate: null
 touches:
   - "packages/cli/src/commands/report.ts"
@@ -27,7 +27,7 @@ adrs: [ADR-EL-015, ADR-EL-014]
 evidence: []
 ccr: null
 decision: [D-08, D-10]
-findings: [C08.4, C08.5, C08.6]
+findings: [C08.4, C08.5, C08.6, C08.7]
 fulfils: [T-PS-07]
 relates: [T-PS-09, T-P6-03a, T-P6-03b, T-P6-03c]
 ---
@@ -53,6 +53,7 @@ Either way it re-judges every level from the recorded evidence and exits 1 on an
 - **C08.4, C08.5.** TESTED and ASSUMED now have evidence (T-CLAIM-04, T-CLAIM-02), but no report prints them per property.
 
 ## Findings addressed
+- **C08.7 (tsirHash binding; amended 2026-10-05, `[claude-filer20]`, from the T-CLAIM-02 review):** `project.modules[].tsirHash` of `tsl-report/1` is only shape-checked (64 lowercase hex, sorted, unique, non-empty on pass); nothing ties it to the declarations in the report. This task binds it, see the Deliverable below.
 - **C08.4:** fully. TESTED(K, seed) is printed per declaration by `judgeFidelity`.
 - **C08.5:** fully. Every trust point a property rests on is printed as ASSUMED.
 - **C08.6:** fully (`fulfils: [T-PS-07]`).
@@ -118,6 +119,11 @@ Either way it re-judges every level from the recorded evidence and exits 1 on an
 
   §2's `report` command now exists.
 - **`docs/cli.md`:** `ts-lean report`, with its inputs, exit codes and the gate.
+
+## Amendment: bind `tsirHash` to the declarations (C08.7)
+- **In `combineClaims` and the `tsl-claims/0` invariants:** `modules` (taken from verify's `project.modules`) must cover exactly the module paths the document's declarations (verify `declarations[].module`, smt rows' `module`, DRT functions' modules) refer to: a declaration whose module has no `modules` entry, and a `modules` entry that no declaration, smt row or DRT function refers to while the verify report lists extracted declarations, are located violations. Freshness of smt and DRT evidence is judged against these hashes (already above); the hash itself must not be a free-floating string.
+- **In the gate's no-argument mode (`scripts/check-report-claims.mjs`):** it runs `verify` on the corpus in the same temporary directory, so it also recomputes each module's hash from a fresh extraction (`moduleHash`, `packages/cli/src/claims.ts`) and requires `claims.modules[].tsirHash` to equal it: a hash edited in the document (or evidence produced for another TSIR) fails the gate. With a path argument, the document alone cannot recompute a hash; the gate then checks the declaration/module coverage above and says in its output that hashes were not re-derived (never a silent pass).
+- **Tests (`report.test.ts`, `claims.test.ts`):** a `modules[].tsirHash` replaced by another valid 64-hex string in a hand-built document with a fresh extraction available → gate exits 1; a declaration of a module absent from `modules` → violation; an unreferenced module entry → violation; mutation proof: drop the coverage check, drop the recomputation, compare only shape.
 
 ## Interface
 ```ts

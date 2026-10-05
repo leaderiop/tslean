@@ -8,26 +8,28 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 22 | 54 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 20 | 67 % |
+| [FLOW](epics/FLOW/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 21 | 66 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 21 | 65 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 7 | 85 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
-| [CLAIM](epics/CLAIM/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 6 | 43 % |
+| [CLAIM](epics/CLAIM/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 7 | 40 % |
 | [CHK](epics/CHK/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 11 | 0 | 20 | 48 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 59 | 2 | 0 | 0 | 0 | 0 | 80 | 0 | 141 | 61 % |
+| **all** | 61 | 2 | 0 | 0 | 0 | 0 | 80 | 0 | 143 | 60 % |
 
-Sizes: S = 70, M = 50, L = 21 · remaining effort ≈ 76.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 72, M = 50, L = 21 · remaining effort ≈ 77.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-CLAIM-06](epics/CLAIM/tasks/T-CLAIM-06-rejudge-declaration-theorems-and-summary.md) | claimInvariants re-judges every per-declaration theorem status and recomputes the tsl-report/1 summary counts from the recorded evidence | soundness | S | evidence | — |
 
 ## 3. External waits
 
@@ -89,7 +91,7 @@ _None._
 | C01.2 | `wideningFlows` and `lambdaResults` copy by hand the translator's `resultType`/`thrownTyp… | T-FLOW-03 (`done`), T-FLOW-04 (`done`) | closed |
 | C01.3 | `tsir-walk.ts` makes traversal total, but classifies fields only as `child` or `data`. No… | T-FLOW-01 (`done`), T-FLOW-02 (`done`) | closed |
 | C01.4 | Argument-to-parameter flows are checked in two places depending on the callee: same-progr… | T-FLOW-04 (`done`), T-FLOW-06 (`todo`) | open |
-| C01.5 | The lists are tied together only by `translate/test/widening-flows.test.ts`. It is a cros… | T-FLOW-07 (`done`), T-FLOW-19 (`done`) | closed |
+| C01.5 | The lists are tied together only by `translate/test/widening-flows.test.ts`. It is a cros… | T-FLOW-07 (`done`), T-FLOW-19 (`done`), T-FLOW-20 (`todo`) | open |
 | C01.6 | Record flows the translator neither converts nor refuses emit ill-typed Lean: callback ty… | T-FLOW-05 (`done`), T-FLOW-06 (`todo`) | open |
 | C01.7 | `call-flows.ts` rebuilds TS assignability one type constructor at a time (`flowInto`, `si… | T-FLOW-11 (`todo`) | open |
 | C01.8 | `libraryCallFlowRefusal` is wired into `lowerCall` by hand at two sites, so a new library… | T-FLOW-08 (`done`) | closed |
@@ -157,13 +159,13 @@ _None._
 | C07.12 | Two behaviours of `runVerifyPipeline` have no test: `relativeTo` (dropping it leaves abso… | T-PIPE-08 (`done`) | closed |
 | C07.13 | Mutations of T-PIPE-05's code survive every test: `runDrtCommand` returns 0 instead of 2 … | T-PIPE-09 (`done`) | closed |
 | C07.14 | The TSIR golden layout has two owners: `goldenFileName` is defined in `cli/src/corpus.ts`… | T-PIPE-10 (`done`) | closed |
-| C08.1 | The PROVEN rule (kernel replay passes and every axiom is allowed) is written four times. | T-CLAIM-01 (`done`), T-CLAIM-02 (`done`) | closed |
+| C08.1 | The PROVEN rule (kernel replay passes and every axiom is allowed) is written four times. | T-CLAIM-01 (`done`), T-CLAIM-02 (`done`), T-CLAIM-06 (`todo`) | open |
 | C08.2 | `ALLOWED_AXIOMS` is re-declared in `verify.ts` instead of imported from `kernel-audit.ts`… | T-PIPE-02 (`done`), T-CLAIM-02 (`done`) | closed |
 | C08.3 | The SMT verdict ladder is split over three modules: `solveOne` (query tiers), `replayOnce… | T-CLAIM-03 (`todo`) | open |
 | C08.4 | No component produces TESTED(K, seed), although ADR-EL-015 and ARCHITECTURE §6 define it. | T-CLAIM-04 (`todo`), T-CLAIM-05 (`todo`) | open |
 | C08.5 | No component produces ASSUMED, although the front end records an assumption register in T… | T-CLAIM-02 (`done`), T-CLAIM-05 (`todo`) | open |
 | C08.6 | No report combines PROVEN, BOUNDED, TESTED, REFUTED and ASSUMED per property; the rule "n… | T-CLAIM-05 (`todo`) | open |
-| C08.7 | Evidence documents (`tsl-report/0`, `smt-analyze/2`, the DRT report) do not record which … | T-CLAIM-01 (`done`), T-CLAIM-02 (`done`), T-CLAIM-03 (`todo`), T-CLAIM-04 (`todo`) | open |
+| C08.7 | Evidence documents (`tsl-report/0`, `smt-analyze/2`, the DRT report) do not record which … | T-CLAIM-01 (`done`), T-CLAIM-02 (`done`), T-CLAIM-03 (`todo`), T-CLAIM-04 (`todo`), T-CLAIM-05 (`todo`) | open |
 | C09.1 | `tsapi.ts` only re-exports. About 113 checker calls are spread over 11 front files: `type… | T-CHK-01 (`done`), T-CHK-03 (`done`), T-CHK-04 (`done`), T-CHK-05 (`done`), T-CHK-07 (`done`) | closed |
 | C09.2 | Checker API shapes are adapted outside the adapter: `as unknown as` casts (`call-flows.ts… | T-CHK-03 (`done`), T-CHK-04 (`done`), T-CHK-06 (`claimed`) | open |
 | C09.3 | `call-flows.ts#withScratch` snapshots and rolls back the type mapper's private caches fro… | T-CHK-02 (`done`) | closed |
@@ -211,7 +213,7 @@ _None._
 - **W10** — T-FLOW-05 ✓, T-BLT-16 ✓, T-RUN-02 ✓, T-PIPE-05 ✓, T-PIPE-08 ✓, T-CHK-08 ✓
 - **W11** — T-FLOW-07 ✓, T-BLT-05 ✓, T-VAL-05 ✓, T-PIPE-09 ✓, T-PIPE-10 ✓, T-CHK-17 ✓
 - **W12** — T-FLOW-19 ✓, T-BLT-06 ✓, T-BLT-17 ✓, T-RUN-03, T-CLAIM-02 ✓, T-CHK-18 ✓
-- **W13** — T-BLT-20, T-RUN-04, T-CLAIM-04, T-CHK-06, T-CHK-19
+- **W13** — T-BLT-20, T-RUN-04, T-CLAIM-04, T-CLAIM-06, T-CHK-06, T-CHK-19
 - **W14** — T-FLOW-06, T-FLOW-11, T-VAL-06, T-CLAIM-03, T-CHK-11
 - **W15** — T-FLOW-13, T-BLT-07, T-VAL-EXIT, T-CLAIM-05, T-OUT-05
 - **W16** — T-BLT-08, T-BLT-18, T-BLT-19, T-CLAIM-EXIT, T-OUT-06
@@ -221,7 +223,7 @@ _None._
 - **W20** — T-BLT-15
 - **W21** — T-BLT-EXIT, T-OUT-08
 - **W22** — T-FLOW-16, T-OUT-EXIT
-- **W23** — T-FLOW-17
+- **W23** — T-FLOW-17, T-FLOW-20
 - **W24** — T-CHK-13
 - **W25** — T-FLOW-18, T-PIPE-06, T-CHK-14
 - **W26** — T-TRK-03, T-FLOW-EXIT, T-CHK-15, T-CHK-16
@@ -302,7 +304,8 @@ T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T
 | [T-FLOW-17](epics/FLOW/tasks/T-FLOW-17-option-callee-unwrap.md) ★ | A call whose callee has an Option type unwraps it with the narrowing unwrap (`getDM NARROW_FAIL`), `g?.(x)` short-circuits, a detached library method is refused, and the translator can never emit a call on an Option-typed callee | `todo` | — | M | soundness | W23 | T-FLOW-16, T-OUT-08, T-FLOW-07, T-BLT-14, T-BLT-15 | D-02 | C01.13 | — |
 | [T-FLOW-18](epics/FLOW/tasks/T-FLOW-18-gen-explicit-type-arguments-are-flow-sites.md) | Explicit type arguments and declared return types of Effect.gen blocks are flow sites: `Effect.gen<never, Len>(function* () { return xs })` is related, converted, or refused with a located code | `todo` | — | M | soundness | W25 | T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-CHK-13, T-BLT-06 | D-02, D-10 | C01.14 | — |
 | [T-FLOW-19](epics/FLOW/tasks/T-FLOW-19-conversion-rule-probes.md) | Fix the stale timing comment in vitest.config.ts and add end-to-end probes for the result, thrown, slot and element conversion rules | `done` | impl-T-FLOW-19 | S |  | W12 | T-FLOW-07 | D-02 | C01.5 | — |
-| [T-FLOW-EXIT](epics/FLOW/tasks/T-FLOW-EXIT-flow-exit.md) | Close FLOW: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W26 | T-FLOW-01, T-FLOW-02, T-FLOW-03, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-07, T-FLOW-08, T-FLOW-09, T-FLOW-10, T-FLOW-11, T-FLOW-12, T-FLOW-13, T-FLOW-14, T-FLOW-15, T-FLOW-16, T-FLOW-17, T-FLOW-18, T-FLOW-19 | D-02, D-03, D-09, D-10 | — | — |
+| [T-FLOW-20](epics/FLOW/tasks/T-FLOW-20-convert-rule-probes-spread-castto.md) | End-to-end probes that kill a castTo rule-skip and a spreadReadAt identity-skip, and a tripwire for the thrown conversion rule | `todo` | — | S |  | W23 | T-FLOW-16, T-FLOW-19, T-OUT-08 | D-02, D-10 | C01.5 | — |
+| [T-FLOW-EXIT](epics/FLOW/tasks/T-FLOW-EXIT-flow-exit.md) | Close FLOW: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W26 | T-FLOW-01, T-FLOW-02, T-FLOW-03, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-07, T-FLOW-08, T-FLOW-09, T-FLOW-10, T-FLOW-11, T-FLOW-12, T-FLOW-13, T-FLOW-14, T-FLOW-15, T-FLOW-16, T-FLOW-17, T-FLOW-18, T-FLOW-19, T-FLOW-20 | D-02, D-03, D-09, D-10 | — | — |
 
 ### [REF — Declaration reference graph](epics/REF/README.md)
 
@@ -392,10 +395,11 @@ T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-CLAIM-01](epics/CLAIM/tasks/T-CLAIM-01-claims-module.md) | claims.ts: the one judgement from evidence to claim level, with moduleHash for freshness | `done` | claude-impl-claim01 | M | soundness | W2 | T-PIPE-02 | D-08, D-10 | C08.1, C08.7 | — |
 | [T-CLAIM-02](epics/CLAIM/tasks/T-CLAIM-02-verify-reads-claims.md) | verify reads every level from claims; tsl-report/1 records module hashes; each register entry is ASSUMED | `done` | T-CLAIM-02-implementer | M | soundness | W12 | T-CLAIM-01, T-PIPE-04, T-P2-55, T-VAL-05 | D-08, D-10, D-11 | C08.1, C08.2, C08.5, C08.7 | — |
-| [T-CLAIM-03](epics/CLAIM/tasks/T-CLAIM-03-analyze-reads-claims.md) | analyze and smt report raw facts; claims judges BOUNDED and REFUTED; the SMT ladder has one owner | `todo` | — | M | soundness | W14 | T-CLAIM-01, T-RUN-04, T-PS-17 | D-08, D-10 | C08.3, C08.7 | — |
+| [T-CLAIM-03](epics/CLAIM/tasks/T-CLAIM-03-analyze-reads-claims.md) | analyze and smt report raw facts; claims judges BOUNDED and REFUTED; the SMT ladder has one owner | `todo` | — | M | soundness | W14 | T-CLAIM-01, T-CLAIM-06, T-RUN-04, T-PS-17 | D-08, D-10 | C08.3, C08.7 | — |
 | [T-CLAIM-04](epics/CLAIM/tasks/T-CLAIM-04-drt-report-hashes.md) | DRT reports record module hashes, and TESTED(K, seed) is defined as agreeing cases | `todo` | — | S |  | W13 | T-CLAIM-01, T-RUN-03, T-PIPE-05, T-P4-07 | D-08, D-10 | C08.4, C08.7 | — |
-| [T-CLAIM-05](epics/CLAIM/tasks/T-CLAIM-05-report-command.md) | ts-lean report: the combined per-property claims report and its gate (TSL-S8) | `todo` | — | M | soundness | W15 | T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-OUT-02 | D-08, D-10 | C08.4, C08.5, C08.6 | T-PS-07 |
-| [T-CLAIM-EXIT](epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W16 | T-CLAIM-01, T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-05 | D-08, D-10 | — | — |
+| [T-CLAIM-05](epics/CLAIM/tasks/T-CLAIM-05-report-command.md) | ts-lean report: the combined per-property claims report and its gate (TSL-S8) | `todo` | — | M | soundness | W15 | T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-06, T-OUT-02 | D-08, D-10 | C08.4, C08.5, C08.6, C08.7 | T-PS-07 |
+| [T-CLAIM-06](epics/CLAIM/tasks/T-CLAIM-06-rejudge-declaration-theorems-and-summary.md) | claimInvariants re-judges every per-declaration theorem status and recomputes the tsl-report/1 summary counts from the recorded evidence | `todo` | — | S | soundness | W13 | T-CLAIM-02 | D-08 | C08.1 | — |
+| [T-CLAIM-EXIT](epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W16 | T-CLAIM-01, T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-05, T-CLAIM-06 | D-08, D-10 | — | — |
 
 ### [CHK — The checker adapter](epics/CHK/README.md)
 

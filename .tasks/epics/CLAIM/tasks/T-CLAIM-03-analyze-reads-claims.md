@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: critical-path
-depends_on: [T-CLAIM-01, T-RUN-04, T-PS-17]
+depends_on: [T-CLAIM-01, T-CLAIM-06, T-RUN-04, T-PS-17]
 human_gate: null
 touches:
   - "packages/cli/src/commands/analyze.ts"

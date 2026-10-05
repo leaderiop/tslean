@@ -102,6 +102,8 @@ Later tasks that depend on FLOW:
 
 **T-FLOW-18** (finding C01.14; filed under PROTOCOL §6.5 on 2026-10-05, `[claude-filer18]`, from the T-FLOW-08 review) makes explicit type arguments and declared return types of `Effect.gen` blocks flow sites. A new task rather than an extension of T-FLOW-11 (parameters of a resolved signature) or T-FLOW-06 (library callbacks): the target is a type the author wrote on the call. Ordered after T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-CHK-13 and T-BLT-06 (V8: `call-flows.ts`, `lower/gen.ts`, `tsir/src/flows.ts`).
 
+**T-FLOW-20** (finding C01.5; filed 2026-10-05, `[claude-filer20]`, from the T-FLOW-19 review): probes that kill a `castTo` rule-skip and a `spreadReadAt` identity-skip, plus a TSL-E240 tripwire for the `thrown` rule (its real-TS probe is owed once throw sums land; no task plans them). Tests only; after T-FLOW-19 and T-OUT-08.
+
 ## Sequencing relative to other epics (D-10 §6–§8)
 
 - **tsir column:**
