@@ -3,9 +3,9 @@ id: T-OUT-05
 title: "The last hand parses of a TSIR id (front end, externals) read idModule and idName"
 phase: OUT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-OUT-05
+claimed_at: 2026-10-05T20:52Z
 size: S
 priority: normal
 depends_on: [T-NAME-01, T-FLOW-08, T-FLOW-11, T-CHK-05, T-CHK-07, T-CHK-08, T-CHK-20, T-CHK-21]
