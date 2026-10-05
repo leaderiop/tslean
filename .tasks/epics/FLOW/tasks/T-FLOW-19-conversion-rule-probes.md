@@ -3,7 +3,7 @@ id: T-FLOW-19
 title: "Fix the stale timing comment in vitest.config.ts and add end-to-end probes for the result, thrown, slot and element conversion rules"
 phase: FLOW
 lane: translate
-status: review
+status: done
 owner: impl-T-FLOW-19
 claimed_at: 2026-10-05T09:58Z
 size: S
@@ -73,3 +73,10 @@ relates: [T-FLOW-07, T-FLOW-05]
 - Deviations: (1) The `thrown` rule is the identity in every program the front end extracts: a function's thrown type is the union of its thrown value types and two distinct types are refused (TSL-E240; checked with a function throwing a `Rule` and a `NotedRule`, and with a lambda). So a skipped `thrown` conversion is an equivalent mutant on real TypeScript. The probe therefore (a) runs real throws of a record and of `nr!` end to end, and (b) re-targets `throws` of the extracted `thrownRule` TSIR function to `Rule` and asserts the emitted `throwJs (let x := nr; ({ ... } : Record_Rule))` compiles and agrees in Lean; this is TSIR edited after extraction, not pure real-compiler input. Accepted; no task. (2) Likewise `slot` is non-identity only for an optional slot filled by a conditional-spread field (an object literal's own record type makes its field slots identity; a declared record's slots are converted by the record rebuild, which is the `result`/`declared` rule's). The slot probe uses that form. A tuple element (`[nr, n]` as `[Rule, number]`) is refused TSL-E115 in v0, so the element probe uses an optional-element array item and spread. (3) The task listed "a record or call slot"; a call argument is the `parameter` rule, already probed.
 - Open: none needing a task. Observation: the new probes share one Lean module per test so a rule-skip also fails neighbouring probes; each probe still asserts its own emitted text first.
 - Next: reviewer re-runs `pnpm check` after rebase (touches vitest.config.ts) and `node scripts/check-plan.mjs --check-trackers` on main.
+
+### 2026-10-05T13:00Z · reviewer · review → done (approved)
+- Did: re-ran every acceptance command; independent emitExpr rule-skip mutations over result, thrown, slot, element, place, declared, self, parameter, castTo, and a convert.ts `spreadReadAt` mutation; attacked the `thrown` equivalence claim with 20 throwaway programs.
+- Acceptance: flow-conversions + conversion-point-guard vitest exit 0 (18 passed); `rg widening-flows vitest.config.ts` exit 1 (no match); tests/vitest-projects.test.ts exit 0 (rule (d)); typecheck:packages, check-front-hygiene, check-plan exit 0; `pnpm check` on the rebased tree: see merge commit note.
+- Mutations (skip rule in emitExpr): result killed by its probe (plus neighbours via the shared Lean module); element killed likewise; slot killed only by the slot probe; thrown killed only by the re-targeted thrown probe; place, parameter killed by the T-FLOW-05 probe; declared, self killed widely. Survivors: castTo (checkOnly rule, outside this task, survives both files); `spreadReadAt` in convert.ts (second slot-rule emitter) survives both files, killed only by 4 translator unit tests.
+- Thrown claim: unionThrows, wider callee, alias vs underlying, lambda plus direct throw, two literal throws all refused TSL-E240; rethrow of a caught value TSL-E101; async/Promise TSL-E123; Error/class throws TSL-E205. Generic, cast, annotated, conditional, `satisfies` throws extract with throws equal to the thrown value's type (identity). So thrown is an equivalent mutant on real TS today; the TSIR-retargeted probe is an accepted, justified substitute.
+- Gaps to file: (1) when T-P2-06 lands throw sums, add a real-TS thrown-conversion probe and drop the retarget; (2) an end-to-end probe for `spreadReadAt` (multi-source spread merge, slot rule) if reachable on real TS (two attempts were refused TSL-E305 or took the record-rebuild path); (3) a probe killing a castTo rule-skip in the flow-conversions tests, if none exists elsewhere.
