@@ -3,7 +3,7 @@ id: T-TRK-18
 title: "Pin checkCcr: a 4-digit CCR is rejected and a duplicate register row is rejected"
 phase: TRK
 lane: process
-status: review
+status: done
 owner: impl-T-TRK-18
 claimed_at: 2026-10-05T09:58Z
 size: S
@@ -71,3 +71,8 @@ The T-TRK-17 reviewer's own mutations left two non-blocking survivors:
 - Deviations: none
 - Open: none
 - Next: merge; the other two T-TRK-17 survivors (hyphen-tolerant register regex, equivalent) need no task.
+
+### 2026-10-05T12:20Z · reviewer · review → done (approved)
+- Did: re-ran acceptance (vitest tests/check-plan.test.ts 97 passed, check-plan, typecheck:packages, check-front-hygiene all exit 0) on the branch rebased onto main (c78d4106). Independent mutations of checkCcr: shape `\d{3,}` killed (2 tests); `\d{4}` killed (10); first-wins to last-wins killed (1); register check removed killed (2); self-owner exemption removed killed (2); high-water-style gate removed killed (2); cross-root duplicate check removed killed (3); ownership set after register check killed (3). Survivor: shape `\d{2,3}` (a two-digit CCR such as CCR-EL-99 is untested; only CCR-7 and four digits are). Tests are not tautological: each assertion is on exact errors against a synthetic root.
+- Gaps to file: pin a two-digit `CCR-EL-99` rejection (and optionally a five-digit one).
+- Full `pnpm check` not run: diff is tests only.
