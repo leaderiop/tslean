@@ -3,7 +3,7 @@ id: T-CHK-08
 title: "Externals record their checker-resolved parameter types, or the empty params are made normative"
 phase: CHK
 lane: front
-status: claimed
+status: review
 owner: impl-CHK-08
 claimed_at: 2026-10-05T07:02Z
 size: S
@@ -14,6 +14,12 @@ touches:
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/externals-register.test.ts"
   - "packages/front/test/externals-params.test.ts"
+  - "packages/front/test/fixtures/externals-params/**"
+  - "packages/translate/src/externals.ts"
+  - "packages/translate/test/guard.test.ts"
+  - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
 kpis: []
 adrs: []
 evidence: []
@@ -61,8 +67,8 @@ relates: [T-BUG-06, T-CHK-01]
 - **Kept unchanged (regression guards):** `externals-register.test.ts`, `lower-module.test.ts:80-100`, `effects-trust.test.ts:46-55`.
 
 ## Acceptance criteria
-- [ ] Option A: `pnpm vitest run packages/front/test/externals-params.test.ts packages/front/test/externals-register.test.ts` → pass, and for every golden external `params.length` equals the resolved signature's parameter count; or option B: spec 005 §2 and the schema comment agree with the code, and `rg -n "declarations\?\.\[0\]" packages/front/src/lower/module.ts` → no match.
-- [ ] Regenerated artifacts: `gen-tsir-goldens --check`, `gen-corpus-lean --check` → identical after regeneration; the digest's claims part (`verdict`, `steps`, `summary`, `register`, `theorems`) is unchanged, or each change is justified.
+- [x] Option A: `pnpm vitest run packages/front/test/externals-params.test.ts packages/front/test/externals-register.test.ts` → pass, and for every golden external `params.length` equals the resolved signature's parameter count; or option B: spec 005 §2 and the schema comment agree with the code, and `rg -n "declarations\?\.\[0\]" packages/front/src/lower/module.ts` → no match.
+- [x] Regenerated artifacts: `gen-tsir-goldens --check`, `gen-corpus-lean --check` → identical after regeneration; the digest's claims part (`verdict`, `steps`, `summary`, `register`, `theorems`) is unchanged, or each change is justified.
 - [ ] `pnpm check` exits 0.
 - [ ] `node .tasks/tracker.mjs` exits 0.
 
@@ -76,3 +82,22 @@ relates: [T-BUG-06, T-CHK-01]
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T09:20Z · impl-CHK-08 · in-progress → review
+- Did: Option A. `lower/module.ts#collectExternals` now fills `params` through new `externalParameters` from the adapter (`resolvedSignature` + `signatureShape(...).parameters` + `parameterType`), one entry per declared parameter of the RESOLVED signature (generic callee instantiated), `opaque{origin}` when the mapper does not take the type, a rest parameter recorded as `array{elem, readonly:false}` (checker's `getParameterType` at the rest index answers the ELEMENT type). The dead `declarations[0]` loop is gone. The receiver of a member call is not a signature parameter and stays in `extCall.receiver` (documented in the doc comment). Reader check: the only reader of `TsirExternal.params` is `translate/src/externals.ts#renderExternal` (corpus `External.lean` derives from call sites via `externalSignature`, unaffected). With params non-empty the old `renderTsirType` rendered `JsResult.Effect.Anonymous` (not a Lean name) for opaque/fn parameters, so `opaque f : <anon> → Bool` would NOT have elaborated; `renderExternal` now uses the corpus vocabulary (`generalisedType`: `{ε : Type} {α0 : Type} : P → TsLean.JsResult ε R`, unnameable types become universe variables) and `renderTsirType` (dead, only user) is deleted. Elaboration checked by hand: golden externals + a rest (`List JsString`) + a callback (`JsNum → JsResult ε α0`) case under `lake env lean` with TsLean on the path -> exit 0 (scratch file, not committed; no committed gate elaborates the template, guard.test pins the strings).
+- Acceptance:
+  - `pnpm vitest run packages/front/test/externals-params.test.ts packages/front/test/externals-register.test.ts` -> exit 0, 4 passed (golden test: every golden external has >= 1 recorded parameter; fixture asserts slice [option,option], isInteger [opaque(unknown)], concat [array], map [fn,opaque], package `expect.assertions` [num])
+  - `pnpm vitest run packages/front packages/translate packages/tsir tests/test-tree-purity.test.ts` -> exit 0, 134 files, 6294 passed (includes lower-module, effects-trust regression guards)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` -> exit 0 (after regeneration, 48 byte-identical); `gen-corpus-lean.mjs --check` -> exit 0 (129 byte-identical)
+  - `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` -> exit 0, verdict pass, 586/586 PROVEN
+  - `pnpm typecheck:packages` -> exit 0; `node scripts/check-front-hygiene.mjs` -> exit 0; `node scripts/check-plan.mjs` -> exit 0 (tracker stale warnings: branch by design); `rg -n "declarations\?\.\[0\]" packages/front/src/lower/module.ts` -> no match
+  - `pnpm check` NOT run: diff touches none of scripts/**, vitest.config.*, package.json, lockfile, lakefile, lean-toolchain, tsir/src/schema.ts (PROTOCOL §7 cheap gate + affected vitest).
+- Tree: base 9426c6b6 (claim commit on main).
+- Baseline-only: not applicable (full gate not run).
+- Probes: 5 mutations, 5 killed, 0 survivors: no rest wrap; always-opaque; drop last parameter; `params = []` (all killed by externals-params.test.ts); renderExternal drops params (killed by guard.test.ts).
+- Regenerated artifacts: TSIR goldens: changed, exactly 1 of 48 (`apps__number-guard-erasure.tsir.json`: its 4 externals `Number.isInteger/isFinite/isNaN` go from `params: []` to `[opaque{lib origin}]` because the lib parameter is `unknown`, which the mapper refuses -> opaque); all other goldens have no externals. Lean corpus: unchanged (corpus signatures derive from call sites). Digest: unchanged byte-for-byte (claims part identical).
+- Flakes: none (test-tree-purity passed in the group run; load 5.7).
+- Evidence: this entry; touched files: packages/front/src/lower/module.ts, packages/translate/src/externals.ts, packages/translate/test/guard.test.ts, packages/front/test/externals-params.test.ts, packages/front/test/fixtures/externals-params/**, the one golden.
+- Deviations: (1) `touches` extended (translate/src/externals.ts, guard.test.ts, fixture dir, regenerated artifacts) because renderExternal could not stay as it was (see Did); no overlapping open task. (2) `guard.test.ts` expectation for the template string changed (new vocabulary), a deliberate pin update, not a regression guard of the task's list. (3) Package-call coverage uses `expect.assertions(n: number)` from vitest (an Effect-package call is refused E401 by the adapter, others returned types too deep for the mapper); its id contains a content-hashed chunk name so the test finds it by `origin.k === package && export === assertions`.
+- Open: `Number.isInteger(n)` records `opaque` for `unknown` (the type cannot be mapped in v0); none new. The `FunsExternal` template remains unconsumed by any gate (pre-existing).
+- Next: nothing blocks. Reviewer: run R4 after rebase (goldens -> corpus -> digest).

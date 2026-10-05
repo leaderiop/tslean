@@ -57,9 +57,29 @@ describe("generated file headers", () => {
 describe("external template rendering", () => {
   it("renders opaque declarations, never axiom", () => {
     const template = renderExternalTemplate([sampleExternal])
-    expect(template).toContain("opaque makeReceipt : JsNum → String")
+    expect(template).toContain("opaque makeReceipt {ε : Type} : TsLean.JsNum → TsLean.JsResult ε TsLean.JsString")
     expect(template).not.toMatch(/\baxiom\b/)
     expect(bodyMatchesHeader(template)).toBe(true)
+  })
+
+  it("renders recorded parameters in the corpus vocabulary: rest as a list, a callback as a function, an unnameable type as a universe variable (T-CHK-08)", () => {
+    const opaque = { k: "opaque", origin: { k: "lib", name: "es/Probe#p" } } as const
+    const map: TsirExternal = {
+      id: "x:es/ReadonlyArray#prototype.map",
+      origin: { k: "lib", name: "es/ReadonlyArray#prototype.map" },
+      params: [{ k: "fn", params: [{ k: "num" }], result: opaque, throws: null }, opaque],
+      result: { k: "array", elem: opaque, readonly: true },
+      throws: null,
+    }
+    const concat: TsirExternal = {
+      id: "x:es/String#prototype.concat",
+      origin: { k: "lib", name: "es/String#prototype.concat" },
+      params: [{ k: "array", elem: { k: "str" }, readonly: false }],
+      result: { k: "str" },
+      throws: null,
+    }
+    expect(renderExternal(map)).toBe("opaque «es/ReadonlyArray#prototype.map» {ε : Type} {α0 : Type} : (TsLean.JsNum → TsLean.JsResult ε α0) → α0 → TsLean.JsResult ε (List α0)")
+    expect(renderExternal(concat)).toBe("opaque «es/String#prototype.concat» {ε : Type} : (List TsLean.JsString) → TsLean.JsResult ε TsLean.JsString")
   })
 })
 

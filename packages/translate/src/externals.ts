@@ -6,28 +6,6 @@ import type { LeanNames } from "./lean-names.ts"
 import { docCommentText } from "./print.ts"
 import { indexProgram } from "./program.ts"
 
-/** Render a TSIR type as the Lean type syntax used by external templates.
- * v0 surface: JsNum, String, Bool, record references, arrays. The full type
- * emission is T-P2-03's; externals only need the opaque signature shapes. */
-export function renderTsirType(type: TsirType): string {
-  switch (type.k) {
-    case "num":
-      return "JsNum"
-    case "str":
-      return "String"
-    case "bool":
-      return "Bool"
-    case "ref":
-      return mangleIdent(type.decl.replace(/^[^#]*#/, ""))
-    case "array":
-      return `List (${renderTsirType(type.elem as TsirType)})`
-    case "option":
-      return `Option (${renderTsirType(type.some as TsirType)})`
-    default:
-      return "JsResult.Effect.Anonymous"
-  }
-}
-
 /** The Lean opaque declaration for one external callee. `opaque`, never
  * `axiom`: `opaque f : A → JsResult ε B` elaborates against the `Inhabited`
  * instance TsLean provides for `JsResult`, while `axiom` would bypass the
@@ -35,13 +13,16 @@ export function renderTsirType(type: TsirType): string {
 export function renderExternal(external: TsirExternal): string {
   const name = external.id.replace(/^x:/, "")
   const mangled = mangleIdent(name)
-  const params = external.params
-    .map((param) => renderTsirType(param))
-    .join(" → ")
-  const result = renderTsirType(external.result)
-  const signature =
-    params === "" ? result : `${params} → ${result}`
-  return `opaque ${mangled} : ${signature}`
+  // The recorded parameters (spec 005 §2, T-CHK-08) and the result are written
+  // in the vocabulary of the corpus `External.lean` (`generalisedType`): a type
+  // the template cannot name (an `opaque`, a record, a library type) is a
+  // universe-`Type` variable, so every rendered declaration elaborates; a rest
+  // parameter is already a list type.
+  const vars = new Map<string, string>()
+  const params = external.params.map((param) => generalisedType(param, vars))
+  const result = `TsLean.JsResult ε ${generalisedType(external.result, vars)}`
+  const binders = ["{ε : Type}", ...(vars.size === 0 ? [] : [`{${[...vars.values()].join(" ")} : Type}`])]
+  return `opaque ${mangled} ${binders.join(" ")} : ${[...params, result].join(" → ")}`
 }
 
 /** Render a module's external-signature template: the generated header

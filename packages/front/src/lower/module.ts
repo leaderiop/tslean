@@ -5,6 +5,7 @@ import type {
   ExternalId,
   SourceSpan,
   LocalId,
+  Origin,
   Place,
   TsirConst,
   TsirExpr,
@@ -18,7 +19,7 @@ import type {
 } from "@ts-lean/tsir"
 import { walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
 import { certain, SyntaxKind, bindingKind } from "../tsapi.ts"
-import type { Node, SourceFile, VariableStatement } from "../tsapi.ts"
+import type { Node, SignatureRef, SourceFile, VariableStatement } from "../tsapi.ts"
 import { CODES, type DiagnosticCode } from "../diagnostics.ts"
 import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
@@ -1367,12 +1368,7 @@ function collectExternals(ctx: LowerContext, node: Node, lowered: unknown): Tsir
         if (emitted.has(id) && !seen.has(id)) {
           seen.add(id)
           const signature = certain(() => ctx.adapter.resolvedSignature(current))
-          // T-CHK-01 PRESERVES the recorded parameter list as it was: empty.
-          // The code it replaces read `getText` off the symbol's declaration
-          // HANDLE (a `NodeHandle` has none), so no parameter was ever
-          // recorded; recording them is a change of the TSIR externals, not
-          // of this migration (see the T-CHK-01 handoff, Open).
-          const params: TsirType[] = []
+          const params = signature === undefined ? [] : externalParameters(ctx, signature, current, origin)
           const returnType = signature === undefined ? undefined : certain(() => ctx.adapter.signatureShape(signature).returnType)
           let result: TsirType
           if (returnType === undefined) {
@@ -1393,6 +1389,29 @@ function collectExternals(ctx: LowerContext, node: Node, lowered: unknown): Tsir
     if (!seen.has(id)) throw new Error(`internal error: the lowering emitted an extCall to ${id} but no call node for it was found, so it cannot be registered as an external`)
   }
   return externals
+}
+
+/** The checker-resolved parameter types of an external's signature at its call
+ * (spec 005 §2; T-CHK-08): one entry per declared parameter of the RESOLVED
+ * signature, so a generic callee's type parameters are already instantiated
+ * (`map<U>` at `string[]`). A parameter
+ * type the mapper does not take stays `opaque` (as the result does); a rest
+ * parameter is recorded as its list type, so `params.length` always equals the
+ * signature's parameter count. The receiver of a member call is not a
+ * parameter of the signature and is not listed here (`extCall.receiver`). */
+function externalParameters(ctx: LowerContext, signature: SignatureRef, at: Node, origin: Origin): TsirType[] {
+  const shape = ctx.adapter.signatureShape(signature)
+  const count = certain(() => shape.parameters.length) ?? 0
+  const rest = certain(() => shape.rest) ?? false
+  const params: TsirType[] = []
+  for (let index = 0; index < count; index++) {
+    // `getParameterType` at the rest position answers the ELEMENT type.
+    const type = certain(() => ctx.adapter.parameterType(signature, index))
+    const mapped = type === undefined ? undefined : mapType(ctx.types, type, at, 0)
+    const element: TsirType = mapped === undefined || "code" in mapped ? { k: "opaque", origin } : mapped
+    params.push(rest && index === count - 1 ? { k: "array", elem: element, readonly: false } : element)
+  }
+  return params
 }
 
 // --- helpers ----------------------------------------------------------------

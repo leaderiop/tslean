@@ -129,7 +129,15 @@
         "k": "lib",
         "name": "es/NumberConstructor#isInteger"
       },
-      "params": [],
+      "params": [
+        {
+          "k": "opaque",
+          "origin": {
+            "k": "lib",
+            "name": "es/NumberConstructor#isInteger"
+          }
+        }
+      ],
       "result": {
         "k": "bool"
       },
@@ -141,7 +149,15 @@
         "k": "lib",
         "name": "es/NumberConstructor#isFinite"
       },
-      "params": [],
+      "params": [
+        {
+          "k": "opaque",
+          "origin": {
+            "k": "lib",
+            "name": "es/NumberConstructor#isFinite"
+          }
+        }
+      ],
       "result": {
         "k": "bool"
       },
@@ -153,7 +169,15 @@
         "k": "lib",
         "name": "es/NumberConstructor#isNaN"
       },
-      "params": [],
+      "params": [
+        {
+          "k": "opaque",
+          "origin": {
+            "k": "lib",
+            "name": "es/NumberConstructor#isNaN"
+          }
+        }
+      ],
       "result": {
         "k": "bool"
       },
@@ -165,7 +189,15 @@
         "k": "lib",
         "name": "es/NumberConstructor#isInteger"
       },
-      "params": [],
+      "params": [
+        {
+          "k": "opaque",
+          "origin": {
+            "k": "lib",
+            "name": "es/NumberConstructor#isInteger"
+          }
+        }
+      ],
       "result": {
         "k": "bool"
       },
