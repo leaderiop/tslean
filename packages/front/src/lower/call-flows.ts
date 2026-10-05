@@ -67,13 +67,14 @@ type Settled = Relation
 const NOT_APPLICABLE = Symbol("not applicable")
 type Verdict = Settled | typeof NOT_APPLICABLE
 
-/** What the supplied side of a relation is: its TSIR type, and when it is a
- * source argument its checker type too (a union parameter keeps the
- * constituents that checker type is assignable to; an element supplied by an
- * array has none). */
+/** What the supplied side of a relation is: its TSIR type, and the checker type of the value when the
+ * argument's own type names it (a union parameter keeps the constituents that checker type is assignable to).
+ * `parts` are the checker types of the members of a tuple-valued site that has no checker type of its own
+ * (a Map's `[key, value]` entry). */
 interface Site {
   readonly mapped: TsirType
   readonly source: CheckerType | undefined
+  readonly parts?: readonly (CheckerType | undefined)[]
 }
 
 interface Walk {
@@ -93,11 +94,13 @@ const decls = (walk: Walk): ReadonlyMap<string, TsirTypeDecl> => declarations(wa
 const INERT_FACTS: ReadonlySet<TypeFact> = new Set<TypeFact>([
   "any", "unknown", "never", "number", "string", "boolean", "bigint", "literal", "undefined", "null", "void", "esSymbol",
   "numberLike", "stringLike", "bigintLike", "booleanLike", "esSymbolLike", "enumLike", "enum",
+  "templateLiteral", "stringMapping",
 ])
 
-/** True when a value of `type` can reach no declared record: every fact it has is inert. */
+/** True when a value of `type` can reach no declared record: every fact it has is inert. The enumeration of
+ * the lazy fact set settles every fact natively, so it runs INSIDE `certain` (a contained panic throws). */
 function isInert(walk: Walk, type: CheckerType): boolean {
-  const facts = [...certain(() => walk.adapter.typeFacts(type))]
+  const facts = certain(() => [...walk.adapter.typeFacts(type)])
   return facts.length > 0 && facts.every((fact) => INERT_FACTS.has(fact))
 }
 
@@ -185,23 +188,49 @@ function mappedRule(walk: Walk, site: Site, param: CheckerType, depth: number): 
   return viaIndex !== NOT_APPLICABLE && viaIndex.k === "flow" ? viaIndex : related("R1")
 }
 
-/** R2: a union is related by the constituents the argument is assignable to (every
- * one when the argument has no checker type, or none is assignable): related when
- * one is, a flow only when EVERY candidate has one, else the residual of one that
- * could not be related. A checker panic is loud (`certain`): a candidate wrongly kept
- * would lose the refusal. */
+/** R2: a union is related by the constituents the argument is assignable to. The argument is split first into its
+ * own constituents (`X | undefined` is `X` and `undefined`), and each one must be related. A
+ * constituent with a checker type keeps only the parameter constituents it is assignable to: it is related when one
+ * of them is, a flow only when EVERY one has one, else the residual of one that could not be related. A constituent
+ * with no checker type (an element, a function result or a field the argument's type does not name) or assignable
+ * to none leaves every parameter constituent a candidate, and then ALL must be related: a vacuous constituent
+ * (`undefined`, `number`) the value cannot be assigned to must not absorb the flow of the record-bearing one (F2).
+ * A checker panic is loud (`certain`): a candidate wrongly kept would lose the refusal. */
 function unionRule(walk: Walk, site: Site, param: CheckerType, depth: number): Verdict {
   if (!walk.adapter.typeFacts(param).has("union")) return NOT_APPLICABLE
   const parts = certain(() => walk.adapter.unionParts(param))
+  let flow: Settled | undefined
+  let residual: Settled | undefined
+  for (const constituent of argumentConstituents(walk, site)) {
+    const verdict = relateToUnion(walk, constituent, parts, depth)
+    if (verdict.k === "flow") flow ??= verdict
+    else if (verdict.k === "residual") residual ??= verdict
+  }
+  return residual ?? flow ?? related("R2")
+}
+
+/** The argument's own constituents when its checker type is a union (`X | undefined` is `X` and `undefined`: the
+ * absent one lands at the parameter's `undefined`); the argument itself otherwise. */
+function argumentConstituents(walk: Walk, site: Site): readonly Site[] {
+  const source = site.source
+  if (source === undefined || !walk.adapter.typeFacts(source).has("union")) return [site]
+  const whole = unaliased(site.mapped, decls(walk))
+  const present = whole.k === "option" ? whole.some : site.mapped
+  const kept = certain(() => walk.adapter.unionParts(source))
+  return kept.map((part) => ({ mapped: walk.scratch.map(part, walk.at) ?? present, source: part }))
+}
+
+/** One constituent of the argument against the constituents of a union parameter. */
+function relateToUnion(walk: Walk, site: Site, parts: readonly CheckerType[], depth: number): Settled {
   const checker = site.source
-  const assignable = checker === undefined ? parts : parts.filter((part) => certain(() => walk.adapter.isAssignable(checker, part)) !== false)
+  const assignable = checker === undefined ? [] : parts.filter((part) => certain(() => walk.adapter.isAssignable(checker, part)) !== false)
   let flow: Settled | undefined
   let residual: Settled | undefined
   for (const part of assignable.length > 0 ? assignable : parts) {
     const verdict = relate(walk, site, part, depth + 1)
-    if (verdict.k === "related") return related("R2")
+    if (verdict.k === "related" && assignable.length > 0) return related("R2")
     if (verdict.k === "flow") flow ??= verdict
-    else residual ??= verdict
+    else if (verdict.k === "residual") residual ??= verdict
   }
   return residual ?? flow ?? related("R2")
 }
@@ -239,9 +268,9 @@ function libContainerRule(walk: Walk, site: Site, param: CheckerType, depth: num
   const element = elementArgument(walk, param)
   if (element === NOT_APPLICABLE) return NOT_APPLICABLE
   const supplied = suppliedElements(site.mapped, decls(walk))
-  const elements = supplied !== "unknown" ? supplied : elementsOfChecker(walk, site)
-  if (elements === "unknown") return holdsNoRecord(walk, element) ? related("R4") : residualOf(walk, param, "iterable-like type whose argument supplies unknown elements")
-  return combine(elements.map((e) => relate(walk, { mapped: e, source: undefined }, element, depth + 1)), "R4", "[]")
+  const sites = supplied !== "unknown" ? suppliedSites(walk, site, supplied) : elementsOfChecker(walk, site)
+  if (sites === "unknown") return holdsNoRecord(walk, element) ? related("R4") : residualOf(walk, param, "iterable-like type whose argument supplies unknown elements")
+  return combine(sites.map((supplied) => relate(walk, supplied, element, depth + 1)), "R4", "[]")
 }
 
 /** The element type argument of a catalogue container reference. */
@@ -252,81 +281,165 @@ function elementArgument(walk: Walk, param: CheckerType): CheckerType | typeof N
   return element === undefined ? NOT_APPLICABLE : element
 }
 
+/** The checker type of the elements of `source`, when it is a catalogue container reference. */
+function elementSource(walk: Walk, source: CheckerType | undefined): CheckerType | undefined {
+  const element = source === undefined ? NOT_APPLICABLE : elementArgument(walk, source)
+  return element === NOT_APPLICABLE ? undefined : element
+}
+
 /** The elements a source argument of a catalogue container type supplies, from its
  * own element argument (`Generator<T, …>`, `IterableIterator<T>`): mapped, or unknown. */
-function elementsOfChecker(walk: Walk, site: Site): readonly TsirType[] | "unknown" {
-  if (site.source === undefined) return "unknown"
-  const element = elementArgument(walk, site.source)
-  const mapped = element === NOT_APPLICABLE ? undefined : walk.scratch.map(element, walk.at)
-  return mapped === undefined ? "unknown" : [mapped]
+function elementsOfChecker(walk: Walk, site: Site): readonly Site[] | "unknown" {
+  const element = elementSource(walk, site.source)
+  const mapped = element === undefined ? undefined : walk.scratch.map(element, walk.at)
+  return element === undefined || mapped === undefined ? "unknown" : [{ mapped, source: element }]
 }
+
+/** The elements `supplied` by an argument, each with its checker type where the argument's own type names it: an
+ * array's or a Set's element argument, a tuple's slots, a string's or a string enum's own type (its characters are
+ * strings). Elsewhere (a Map's entries, a record's index fields) there is none, and a union parameter then
+ * relates by every constituent (F2). */
+function suppliedSites(walk: Walk, site: Site, supplied: readonly TsirType[]): readonly Site[] {
+  const value = unaliased(site.mapped, decls(walk))
+  const source = site.source
+  const slots = source === undefined || value.k !== "tuple" ? undefined : certain(() => walk.adapter.tupleElements(source))
+  const sourceAt = (i: number): CheckerType | undefined => {
+    switch (value.k) {
+      case "array":
+      case "set":
+        return elementSource(walk, source)
+      case "tuple":
+        return slots?.length === value.elems.length ? slots[i]?.type : undefined
+      case "str":
+      case "lit":
+        return source
+      case "ref":
+        return isEnumDecl(walk, value.decl) ? source : undefined
+      default:
+        return undefined
+    }
+  }
+  const entry = value.k === "map" ? mapEntryParts(walk, source) : undefined
+  return supplied.map((mapped, i) => ({ mapped, source: sourceAt(i), ...(entry === undefined ? {} : { parts: entry }) }))
+}
+
+/** The key and value type arguments of a `Map` or `ReadonlyMap` reference: the checker types of its entries' members. */
+function mapEntryParts(walk: Walk, source: CheckerType | undefined): readonly CheckerType[] | undefined {
+  const name = source === undefined ? undefined : certain(() => walk.adapter.referenceName(source))
+  return source === undefined || (name !== "Map" && name !== "ReadonlyMap") ? undefined : certain(() => walk.adapter.typeArguments(source))
+}
+
+/** The checker type of the member `name` of an object type. */
+function memberSource(walk: Walk, source: CheckerType | undefined, name: string): CheckerType | undefined {
+  if (source === undefined || walk.adapter.typeFacts(source).has("union")) return undefined
+  const member = certain(() => walk.adapter.properties(source)).find((symbol) => walk.adapter.symbolName(symbol) === name)
+  return member === undefined ? undefined : certain(() => walk.adapter.typeOfSymbol(member))
+}
+
+const isEnumDecl = (walk: Walk, decl: TsirTypeDecl["id"]): boolean => decls(walk).get(decl)?.k === "enum"
 
 /** R5: a tuple the mapper does not take (`tupleElements`) is related element-wise by
  * kind: required and optional positions against the elements supplied at them, rest
- * and variadic against the remaining ones. An argument whose elements are unknown
- * relates only to inert element types. */
+ * and variadic against the remaining ones, each with the checker type of the element where the
+ * argument's type names it (a union slot then keeps the constituents it is assignable to). An argument
+ * whose elements are unknown relates only to inert element types. */
 function tupleRule(walk: Walk, site: Site, param: CheckerType, depth: number): Verdict {
   const slots = certain(() => walk.adapter.tupleElements(param))
   if (slots === undefined) return NOT_APPLICABLE
   const arg = unaliased(site.mapped, decls(walk))
   if (arg.k !== "tuple" && arg.k !== "array") return slots.every((slot) => holdsNoRecord(walk, slot.type)) ? related("R5") : residualOf(walk, param, "tuple type whose argument supplies unknown elements")
-  const at = (i: number): readonly TsirType[] => (arg.k === "tuple" ? arg.elems.slice(i, i + 1) : [arg.elem])
-  const from = (i: number): readonly TsirType[] => (arg.k === "tuple" ? arg.elems.slice(i) : [arg.elem])
+  const argParts = tupleParts(walk, site, arg)
+  const elementSite = (k: number): Site => (arg.k === "tuple" ? { mapped: arg.elems[k] as TsirType, source: argParts?.[k] } : { mapped: arg.elem, source: elementSource(walk, site.source) })
+  const at = (i: number): readonly Site[] => (arg.k === "tuple" ? (i < arg.elems.length ? [elementSite(i)] : []) : [elementSite(0)])
+  const from = (i: number): readonly Site[] => (arg.k === "tuple" ? arg.elems.slice(i).map((_, k) => elementSite(i + k)) : [elementSite(0)])
   const verdicts: Settled[] = []
   slots.forEach((slot, i) => {
     switch (slot.kind) {
       case "required":
       case "optional":
-        for (const e of at(i)) verdicts.push(relate(walk, { mapped: e, source: undefined }, slot.type, depth + 1))
+        for (const e of at(i)) verdicts.push(relate(walk, e, slot.type, depth + 1))
         break
       case "rest":
-        for (const e of from(i)) verdicts.push(relate(walk, { mapped: e, source: undefined }, slot.type, depth + 1))
+        for (const e of from(i)) verdicts.push(relate(walk, e, slot.type, depth + 1))
         break
       case "variadic":
-        verdicts.push(relate(walk, { mapped: arg.k === "tuple" ? { k: "tuple", elems: from(i), readonly: false } : arg, source: undefined }, slot.type, depth + 1))
+        verdicts.push(relate(walk, { mapped: arg.k === "tuple" ? { k: "tuple", elems: from(i).map((e) => e.mapped), readonly: false } : arg, source: undefined }, slot.type, depth + 1))
         break
     }
   })
   return combine(verdicts, "R5", "[]")
 }
 
+/** The checker types of the members of a tuple-valued site: its own `parts`, else the slots of its checker type
+ * when they match the mapped tuple one to one. */
+function tupleParts(walk: Walk, site: Site, arg: TsirType): readonly (CheckerType | undefined)[] | undefined {
+  if (arg.k !== "tuple") return undefined
+  if (site.parts !== undefined) return site.parts
+  const source = site.source
+  const slots = source === undefined ? undefined : certain(() => walk.adapter.tupleElements(source))
+  return slots?.length === arg.elems.length ? slots.map((slot) => slot.type) : undefined
+}
+
 /** R6: a type with call signatures (`String#replace`'s
  * `(substring: string, ...args: any[]) => string`) is related to a function
  * argument: each parameter the callee passes against the function's own
  * (contravariantly), the function's result against the signature's result. A
- * passed or returned type the mapper does not take is related when it is inert
- * (or, passed, when the function's own parameter reaches no declared record) and
- * residual otherwise. */
+ * passed type the mapper does not take (`any`, `unknown`, a value in a container) could be anything:
+ * it is related when it is inert or the function's own parameter reaches no declared record
+ * at any depth (`reachesRecord`: an array, a Map, a tuple or an option of one counts), and residual otherwise.
+ * A last parameter of array type may be a rest parameter, which receives every remaining argument,
+ * each of the element type: the arguments beyond it are related at that element. */
 function signatureRule(walk: Walk, site: Site, param: CheckerType, depth: number): Verdict {
   const arg = unaliased(site.mapped, decls(walk))
   if (arg.k !== "fn") return NOT_APPLICABLE
   const signatures = certain(() => walk.adapter.callSignatures(param))
   if (signatures.length === 0) return NOT_APPLICABLE
+  const own = arg.params
+  const last = own.length - 1
+  const rest = last >= 0 ? unaliased(own[last] as TsirType, decls(walk)) : undefined
+  const resultSource = returnTypeOf(walk, site.source)
   let residual: Settled | undefined
   for (const signature of signatures) {
-    for (let i = 0; i < arg.params.length; i++) {
-      const passed = certain(() => walk.adapter.parameterType(signature, i))
+    // The callee passes up to its own parameter count (a rest parameter counts once: every further argument has its type).
+    const passedCount = certain(() => walk.adapter.signatureShape(signature).parameters.length)
+    for (let i = 0; i < Math.max(own.length, passedCount); i++) {
+      // A function's last parameter may be a REST parameter (`...rest: ReadonlyArray<Len>`): it receives every
+      // remaining argument, each of the ELEMENT type. Not knowing which parameter is rest, a last array parameter
+      // is related at the element type for the arguments beyond it too.
+      const targets: TsirType[] = i < own.length ? [own[i] as TsirType] : []
+      if (i >= last && rest?.k === "array") targets.push(rest.elem)
+      if (targets.length === 0) continue
+      const passed = i < passedCount ? certain(() => walk.adapter.parameterType(signature, i)) : undefined
       if (passed === undefined) continue
-      const own = arg.params[i] as TsirType
       const supplied = walk.scratch.map(passed, walk.at)
       if (supplied === undefined) {
-        // An unmapped value the callee passes could be anything: it only matters when the function takes a declared record there.
+        // An unmapped value the callee passes could be anything, at any depth below it (`any`, `unknown`, a value in an array,
+        // a Map or a tuple): it matters when the function takes a declared record anywhere in that parameter.
         const facts = walk.adapter.typeFacts(passed)
         if (!isInert(walk, passed) || facts.has("any") || facts.has("unknown")) {
-          if (nonRecordFlow({ k: "num" }, own, decls(walk)) !== undefined) residual ??= residualOf(walk, passed, "callback argument type the mapper refuses")
+          if (targets.some((target) => reachesRecord(target, decls(walk)))) residual ??= residualOf(walk, passed, "callback argument type the mapper refuses")
         }
         continue
       }
-      const found = nonRecordFlow(supplied, own, decls(walk))
-      if (found !== undefined) return { k: "flow", to: own, path: found.path === "" ? `(param ${i + 1})` : `(param ${i + 1}).${found.path}`, kind: found.kind }
+      for (const target of targets) {
+        const found = nonRecordFlow(supplied, target, decls(walk))
+        if (found !== undefined) return { k: "flow", to: target, path: found.path === "" ? `(param ${i + 1})` : `(param ${i + 1}).${found.path}`, kind: found.kind }
+      }
     }
     const returned = certain(() => walk.adapter.signatureShape(signature).returnType)
     if (returned === undefined) continue
-    const verdict = relate(walk, { mapped: arg.result, source: undefined }, returned, depth + 1)
+    const verdict = relate(walk, { mapped: arg.result, source: resultSource }, returned, depth + 1)
     if (verdict.k === "flow") return { ...verdict, path: verdict.path === "" ? "(result)" : `(result).${verdict.path}` }
     if (verdict.k === "residual") residual ??= verdict
   }
   return residual ?? related("R6")
+}
+
+/** The return type of the one call signature of `source`, when it has exactly one. */
+function returnTypeOf(walk: Walk, source: CheckerType | undefined): CheckerType | undefined {
+  const signatures = source === undefined ? [] : certain(() => walk.adapter.callSignatures(source))
+  const only = signatures.length === 1 ? signatures[0] : undefined
+  return only === undefined ? undefined : certain(() => walk.adapter.signatureShape(only).returnType)
 }
 
 /** R7: a type with index signatures (`Object.values<T>`'s `{ [s: string]: T }`) is
@@ -337,10 +450,14 @@ function indexRule(walk: Walk, site: Site, param: CheckerType, depth: number): V
   if (infos.length === 0) return NOT_APPLICABLE
   const arg = unaliased(site.mapped, decls(walk))
   if (arg.k !== "array" && arg.k !== "tuple" && recordsOf(arg, decls(walk)).length === 0) return NOT_APPLICABLE
+  const elementOfArray = arg.k === "array" ? elementSource(walk, site.source) : undefined
+  const argParts = tupleParts(walk, site, arg)
   let residual: Settled | undefined
   for (const info of infos) {
-    for (const [label, value] of indexedValues(site.mapped, decls(walk), info.key === "string")) {
-      const verdict = relate(walk, { mapped: value, source: undefined }, info.value, depth + 1)
+    const values = indexedValues(site.mapped, decls(walk), info.key === "string")
+    for (const [k, [label, value]] of values.entries()) {
+      const source = arg.k === "array" ? elementOfArray : arg.k === "tuple" ? argParts?.[k] : memberSource(walk, site.source, label)
+      const verdict = relate(walk, { mapped: value, source }, info.value, depth + 1)
       if (verdict.k === "flow") return { ...verdict, path: verdict.path === "" ? label : `${label}.${verdict.path}` }
       if (verdict.k === "residual") residual ??= verdict
     }

@@ -253,3 +253,148 @@ export const shapesOfEnum = (e: Letter): void => {
 // related by the whole relation, not left unrelated.
 export const flatMapRecords = (ls: ReadonlyArray<Len>): ReadonlyArray<Len> => ls.flatMap((l: Len): ReadonlyArray<Len> => [l])
 export const flatMapFlow = (xs: ReadonlyArray<number>): ReadonlyArray<Len> => xs.flatMap<Len>((x: number) => [x])
+
+// T-FLOW-11 review round 1 (F1): a value the callee passes that the mapper does not take (`any`, `unknown`) is
+// related to the argument function's parameter at any depth: a record inside an array, a Map, a Set or a tuple is
+// reached too, not only a top-level one.
+export type Xss = ReadonlyArray<ReadonlyArray<number>>
+export const reviverArray = (s: string): unknown => JSON.parse(s, (_k: string, v: ReadonlyArray<Len>) => v)
+export const reviverMap = (s: string): unknown => JSON.parse(s, (_k: string, v: ReadonlyMap<string, Len>) => v)
+export const reviverSet = (s: string): unknown => JSON.parse(s, (_k: string, v: ReadonlySet<Len>) => v)
+export const reviverTuple = (s: string): unknown => JSON.parse(s, (_k: string, v: readonly [Len, Len]) => v)
+export const reviverOption = (s: string): unknown => JSON.parse(s, (_k: string, v: Len | undefined) => v)
+export const reviverRecord = (s: string): unknown => JSON.parse(s, (_k: string, v: Len) => v)
+export const replaceArray = (s: string): string => s.replace("a", (m: string, _p1: ReadonlyArray<Len>) => m)
+export const okReviverNumbers = (s: string): unknown => JSON.parse(s, (_k: string, v: ReadonlyArray<number>) => v)
+export const okReplaceNumber = (s: string): string => s.replace("a", (m: string, _p1: number) => m)
+declare function takesUnknownFn(f: (x: unknown) => void): void
+export const unknownPassedArray = (): void => takesUnknownFn((_l: ReadonlyArray<Len>) => undefined)
+export const unknownPassedRecord = (): void => takesUnknownFn((_l: Len) => undefined)
+declare function takesAnyFn(f: (x: any) => void): void
+export const anyPassedArray = (): void => takesAnyFn((_l: ReadonlyArray<Len>) => undefined)
+export const okAnyPassed = (): void => takesAnyFn((_l: number) => undefined)
+// A rest parameter receives every remaining argument, each of the element type.
+export const replaceRest = (s: string): string => s.replace("a", (m: string, ..._rest: ReadonlyArray<Len>) => m)
+export const okReplaceRest = (s: string): string => s.replace("a", (m: string, ..._rest: ReadonlyArray<number>) => m)
+declare function takesRestCallee(f: (a: string, ...rest: ReadonlyArray<string>) => void): void
+export const restOfStrings = (): void => takesRestCallee((_a: string, ..._rest: ReadonlyArray<Len>) => undefined)
+export const okRestOfStrings = (): void => takesRestCallee((_a: string, ..._rest: ReadonlyArray<string>) => undefined)
+
+// F2: a union parameter the mapper does not take. An absent argument (`undefined`) and a constituent the value is
+// not assignable to must not absorb the flow of the record-bearing one, at every nested site.
+declare function takesIterUndef(x: Iterable<Len> | undefined): void
+export const optionalArgument = (xss: Xss | undefined): void => takesIterUndef(xss)
+export const okOptionalArgument = (ls: ReadonlyArray<Len> | undefined): void => takesIterUndef(ls)
+export const absentArgument = (): void => takesIterUndef(undefined)
+declare function takesIterOfUnion(x: Iterable<Iterable<Len> | undefined>): void
+export const elementOfUnion = (xsss: ReadonlyArray<Xss>): void => takesIterOfUnion(xsss)
+export const okElementOfUnion = (lss: ReadonlyArray<ReadonlyArray<Len>>): void => takesIterOfUnion(lss)
+export const optionalElement = (xss: Xss): void => takesIterOfUnion([xss, undefined])
+declare function takesTupleOfUnion(x: readonly [Iterable<Len> | undefined, any?]): void
+export const slotOfUnion = (xss: Xss): void => takesTupleOfUnion([xss])
+export const okSlotOfUnion = (ls: ReadonlyArray<Len>): void => takesTupleOfUnion([ls])
+declare function takesThunkOfUnion(f: () => Iterable<Len> | undefined): void
+export const resultOfUnion = (xss: Xss): void => takesThunkOfUnion(() => xss)
+export const okResultOfUnion = (ls: ReadonlyArray<Len>): void => takesThunkOfUnion(() => ls)
+declare function takesRecordOfUnion(x: Record<string, Iterable<Len> | undefined>): void
+export const valueOfUnion = (bag: { readonly a: Xss }): void => takesRecordOfUnion(bag)
+export const okValueOfUnion = (bag: { readonly a: ReadonlyArray<Len> }): void => takesRecordOfUnion(bag)
+// No constituent is assignable to the argument: every constituent is a candidate and none may absorb the flow.
+declare function takesIterOrScalar(x: Iterable<Len> | number): void
+export const noneAssignable = (b: boolean): void => {
+  // @ts-expect-error a boolean is neither: the union's constituents are all candidates
+  takesIterOrScalar(b)
+}
+
+// F3: probes for the paths the first review found untested.
+// An optional argument at an unrelatable parameter: the option's payload is a non-record value.
+export function optionalNumber<T>(n: number | undefined): void {
+  // @ts-expect-error the mapped type over `T` stays unresolved
+  takesMapped<T>(n)
+}
+// R5 optional position: an array at the optional `Len` slot.
+declare function takesOptionalSlot(t: readonly [any, Len?, any?]): void
+export const optionalSlotFlow = (xs: ReadonlyArray<number>): void => takesOptionalSlot([1, xs])
+export const okOptionalSlot = (l: Len): void => takesOptionalSlot([1, l])
+// R6 with a passed `unknown`.
+declare function takesCallableUnknown(f: { (x: unknown, ...rest: any[]): number }): void
+export const callableUnknownParam = (): void => takesCallableUnknown((x: Len) => x.length)
+// R7 numeric index: only the index fields reach `Len`, a named field beside it does not.
+export type NumberedBag = { readonly 0: Len; readonly a: ReadonlyArray<number> }
+declare function takesNumberIndexed(x: { readonly [n: number]: Len; readonly meta?: any }): void
+export const numberIndexed = (bag: NumberedBag): void => takesNumberIndexed(bag)
+export type NumberedArrays = { readonly 0: ReadonlyArray<number> }
+export const numberIndexedFlow = (bag: NumberedArrays): void => takesNumberIndexed(bag)
+// A library value inside an object parameter the mapper does not take.
+declare function takesObjectDate(x: { readonly d: Date; readonly meta?: any }): void
+export const objectWithDate = (xs: ReadonlyArray<number>): void => {
+  // @ts-expect-error an array is no object with a date: only the parameter type matters
+  takesObjectDate(xs)
+}
+// F4: a template-literal and a string-mapping parameter hold no record.
+declare function takesTemplate(x: `a${string}`): void
+declare function takesUppercase(x: Uppercase<string>): void
+export const templateParam = (): void => takesTemplate("ab")
+export const mappingParam = (): void => takesUppercase("AB")
+// A library type whose element the mapper does not take: `Promise.all`'s `PromiseLike<T>` member.
+export const promiseAll = (xss: Xss): Promise<ReadonlyArray<Len>> => Promise.all<Len>(xss)
+export const okPromiseAll = (ls: ReadonlyArray<Len>): Promise<ReadonlyArray<Len>> => Promise.all<Len>(ls)
+
+// F2: the checker types nested sites carry keep a related constituent from being over-refused. `Len | Iterable<number>`
+// is a union the mapper refuses; a value assignable to both is related by the `Iterable<number>` one. Without the
+// checker type every constituent would be a candidate and `Len` would flag the array.
+declare function takesMixedElements(x: Iterable<Len | Iterable<number>>): void
+export const mixedElements = (xss: Xss): void => takesMixedElements(xss)
+declare function takesMixedSlot(x: readonly [Len | Iterable<number>, any?]): void
+export const mixedSlot = (xs: ReadonlyArray<number>): void => takesMixedSlot([xs])
+declare function takesMixedThunk(f: () => Len | Iterable<number>): void
+export const mixedResult = (xs: ReadonlyArray<number>): void => takesMixedThunk(() => xs)
+declare function takesMixedEntries(x: Iterable<readonly [string, Len | Iterable<number>]>): void
+export const mixedEntries = (m: ReadonlyMap<string, ReadonlyArray<number>>): void => takesMixedEntries(m)
+declare function takesMixedFields(x: Record<string, Len | Iterable<number>>): void
+export const mixedFields = (bag: { readonly a: ReadonlyArray<number> }): void => takesMixedFields(bag)
+declare function takesMixedChars(x: Iterable<Len | Iterable<string>>): void
+export const mixedChars = (s: string): void => takesMixedChars(s)
+export const mixedEnum = (e: Letter): void => takesMixedChars(e)
+declare function takesMixedIndexed(x: { readonly [k: string]: Len | Iterable<number>; readonly meta?: any }): void
+export const mixedIndexedArray = (xss: Xss): void => {
+  // @ts-expect-error an array is no string-indexed object: only the relation of its elements is under test
+  takesMixedIndexed(xss)
+}
+// An argument function with a rest parameter, the callee passing arguments beyond the function's own.
+declare function takesWide(f: { (a: string, b: string, c: string, ...rest: any[]): void }): void
+export const restBeyond = (): void => takesWide((_a: string, ..._rest: ReadonlyArray<Len>) => undefined)
+declare function takesWideLate(f: { (a: string, b: Len, c: string, ...rest: any[]): void }): void
+export const restBeyondLate = (): void => takesWideLate((_a: string, ..._rest: ReadonlyArray<Len>) => undefined)
+export const okRestBeyond = (): void => takesWide((_a: string, ..._rest: ReadonlyArray<string>) => undefined)
+
+// A field the argument's own type does not name has no checker type (the tests supply `Shelf` as the mapped argument).
+export interface Shelf { readonly rows: Xss }
+export interface Shelves { readonly rows: ReadonlyArray<Len> }
+
+// A library value (`lib:Handle`, a named generic reference with no members) inside an object parameter the mapper does not take.
+export interface Handle<T> {}
+declare function takesObjectHandle(x: { readonly h: Handle<Len>; readonly meta?: any }): void
+export const objectWithHandle = (xs: ReadonlyArray<number>): void => {
+  // @ts-expect-error an array is no object with a handle: only the parameter type matters
+  takesObjectHandle(xs)
+}
+// A tuple argument supplies its slots, each with its checker type, to an iterable parameter.
+export const mixedTuple = (pair: readonly [ReadonlyArray<number>, ReadonlyArray<number>]): void => takesMixedElements(pair)
+// An array argument at a tuple parameter supplies its element type to every slot.
+declare function takesMixedPair(t: readonly [Len | Iterable<number>, Len | Iterable<number>]): void
+export const mixedArrayAtPair = (xss: Xss): void => {
+  // @ts-expect-error an array is no pair: only the relation of its elements is under test
+  takesMixedPair(xss)
+}
+// A union in which one constituent is a flow and another a residual: the residual is reported.
+declare function takesTaggedOrT<T>(x: Iterable<Len & Tagged> | T): void
+export function setOrT<T>(xss: Xss): void {
+  // @ts-expect-error the arrays are not tagged and are no unresolved `T`: every constituent is a candidate
+  takesTaggedOrT<T>(xss)
+}
+// An argument union with a flowing constituent (`Xss`) and one that cannot be related (`boolean`: no elements to read).
+export const flowAndResidual = (v: Xss | boolean): void => {
+  // @ts-expect-error a boolean is not iterable: only the relation of each constituent is under test
+  takesIterUndef(v)
+}

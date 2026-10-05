@@ -209,6 +209,11 @@ const QUERIES = "symbolAt|symbolsAt|shorthandValueSymbol|canonicalSymbol|primary
 /** Lazy reads too: a signature shape's fields and the `tuple`/`array` facts cost a native round trip when first asked for. */
 const LAZY = String.raw`\bshape\.(?:parameters|rest|returnType)\b|\bsignatureShape\([^)]*\)\.(?:parameters|rest|returnType)\b|\.has\("(?:tuple|array)"\)`
 const READ = new RegExp(`\\badapter\\.(?:${QUERIES})\\(|${LAZY}`)
+/** Enumerating a fact set settles every lazy fact (a native round trip that can panic), so the spread belongs INSIDE
+ * `certain` (`certain(() => [...adapter.typeFacts(t)])`); a spread OF a `certain` result is outside it. */
+const ENUMERATION_OUTSIDE = /\.\.\.\s*certain\(\(\)\s*=>\s*[\w.]*\btypeFacts\(/
+/** A line with a contained read outside `certain`. */
+const bareRead = (code: string): boolean => READ.test(withoutCertain(code)) || ENUMERATION_OUTSIDE.test(code)
 /** Every source file of the front end that may ask the adapter (all of `packages/front/src` but the adapter itself). */
 function sweptFiles(dir = "packages/front/src"): string[] {
   return readdirSync(`${root}/${dir}`, { withFileTypes: true }).flatMap((entry) => {
@@ -253,7 +258,7 @@ function sites(): Site[] {
         const code = line.trim()
         if (code.startsWith("//") || code.startsWith("*") || code.startsWith("/*")) return
         const wrapped = code.includes("certain(")
-        const bare = READ.test(withoutCertain(code))
+        const bare = bareRead(code)
         if (!wrapped && !bare) return
         // The same text twice in a file is told apart by its order: `|text` first, `|text#2` second.
         const n = (seen.get(`${short}|${code}`) ?? 0) + 1
@@ -284,6 +289,10 @@ const UNREACHED: Readonly<Record<string, string>> = {
   "src/lower/call-flows.ts|const residualOf = (walk: Walk, type: CheckerType, kind: string = residualKind(walk, type)): Settled => ({ k: \"residual\", kind, typeText: certain(() => walk.adapter.typeText(type, walk.at)) })": "the type text is read only for a residual (R9b), and every library or package callee a sweep fixture calls has parameter types the rules relate, so no input of the sweep reaches a residual; `call-flows.test.ts` pins each residual's kind and type text (and the refusal message) through `relateArgument` with a real checker. The read is `certain`, so a panic throws and the declaration is refused",
   "src/lower/call-flows.ts|if (facts.has(\"intersection\")) return certain(() => walk.adapter.intersectionParts(type)).every((part) => holdsNoRecord(walk, part, depth + 1))": "no library callee a sweep fixture can call has an intersection-typed parameter, and a user `declare function` callee is refused (TSL-E217) before the call node is built, so the relation never reads an intersection here; `call-flows.test.ts` drives R3 and the intersection branch of `holdsNoRecord` through `relateArgument` with a real checker. The read is `certain`, so a panic throws and the declaration is refused",
   "src/lower/call-flows.ts|for (const part of certain(() => walk.adapter.intersectionParts(param))) {": "no library callee a sweep fixture can call has an intersection-typed parameter, and a user `declare function` callee is refused (TSL-E217) before the call node is built, so the relation never reads an intersection here; `call-flows.test.ts` drives R3 and the intersection branch of `holdsNoRecord` through `relateArgument` with a real checker. The read is `certain`, so a panic throws and the declaration is refused",
+  "src/lower/call-flows.ts|const kept = certain(() => walk.adapter.unionParts(source))": "no library callee a sweep fixture can call has a union parameter the mapper refuses and an argument whose own checker type is a union, and a user `declare function` callee is refused (TSL-E217) before the call node is built; `call-flows.test.ts` drives the argument split (R2, F2) through `relateArgument` with a real checker. The read is `certain`, so a panic throws and the declaration is refused",
+  "src/lower/call-flows.ts|const slots = source === undefined || value.k !== \"tuple\" ? undefined : certain(() => walk.adapter.tupleElements(source))": "no library callee a sweep fixture can call receives a tuple argument at a tuple parameter the mapper refuses, and a user `declare function` callee is refused (TSL-E217) before the call node is built; `call-flows.test.ts` drives the tuple slots' checker types through `relateArgument`. The read is `certain`, so a panic throws and the declaration is refused",
+  "src/lower/call-flows.ts|const name = source === undefined ? undefined : certain(() => walk.adapter.referenceName(source))": "`new Map(m)` is refused by the catalogue form (T-BLT-03) before the flow relation runs, so no input of the sweep supplies a Map's entries to an iterable parameter; `call-flows.test.ts` drives it (`okMapFromMap`, `mapFromMap`) through `relateArgument` with a real checker. The read is `certain`, so a panic throws and the declaration is refused",
+  "src/lower/call-flows.ts|return source === undefined || (name !== \"Map\" && name !== \"ReadonlyMap\") ? undefined : certain(() => walk.adapter.typeArguments(source))": "same as the line above: the Map's entries are supplied only to an iterable parameter the catalogue form has not already refused; `call-flows.test.ts` drives it through `relateArgument`. The read is `certain`, so a panic throws and the declaration is refused",
   "src/lower/call-flows.ts|const slots = certain(() => walk.adapter.tupleElements(param))": "no library callee a sweep fixture can call has a tuple parameter the mapper refuses (no input of the sweep's fixtures reaches one), and a user `declare function` callee is refused (TSL-E217) before the call node is built; `call-flows.test.ts` drives R5 through `relateArgument` with a real checker. The read is `certain`, so a panic throws and the declaration is refused",
   "src/mono.ts|const defaultType = certain(() => adapter.typeAt(typeParameter.default!))": "the planner reads a type parameter's default through `default`, but the TypeScript 7 AST names it `defaultType`, so the property is never present and `defaultOfType` returns before this read; a generic whose parameter takes a default therefore still refuses TSL-E122 (an existing defect, recorded in the T-CHK-05 handoff; fixing it would accept declarations the front end refuses today, which a read-migration does not do)",
   "src/types.ts|if (certain(() => facts.has(\"tuple\"))) {": "equivalent: `facts.has(\"array\")` at the previous `if` settles both lazy facts (`FactSet.#settle` reads `isTupleType` and `isArrayType` together), so a panic in `isTupleType` already threw there; this line makes no contained read of its own",
@@ -348,6 +357,12 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     expect(plain.outcomes).toEqual(base.outcomes)
     expect(plain.program).toBe(base.program)
     expect(base.calls).toBeGreaterThan(0)
+  })
+
+  it("the scan flags the enumeration of a lazy fact set outside certain, not inside it", () => {
+    expect(bareRead("const facts = [...certain(() => walk.adapter.typeFacts(type))]")).toBe(true)
+    expect(bareRead("const facts = certain(() => [...walk.adapter.typeFacts(type)])")).toBe(false)
+    expect(bareRead("const parts = certain(() => walk.adapter.unionParts(type))")).toBe(false)
   })
 
   it.skipIf(!STATIC)("every contained read of the swept files is certain, or a listed message-only read", () => {

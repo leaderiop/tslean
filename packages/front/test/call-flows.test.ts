@@ -391,3 +391,205 @@ describe("the residual outcomes through lowerOpaqueCall (T-FLOW-11)", () => {
     })
   })
 })
+
+describe("review round 1 of T-FLOW-11", () => {
+  const callback = "callback argument type the mapper refuses"
+
+  describe("F1: a value the callee passes that the mapper does not take reaches a record at any depth of the function's parameter", () => {
+    it.each([
+      ["reviverArray", 1, "any", "JSON.parse", "(_k: string, v: ReadonlyArray<Len>) => v"],
+      ["reviverMap", 1, "any", "JSON.parse", "(_k: string, v: ReadonlyMap<string, Len>) => v"],
+      ["reviverSet", 1, "any", "JSON.parse", "(_k: string, v: ReadonlySet<Len>) => v"],
+      ["reviverTuple", 1, "any", "JSON.parse", "(_k: string, v: readonly [Len, Len]) => v"],
+      ["reviverOption", 1, "any", "JSON.parse", "(_k: string, v: Len | undefined) => v"],
+      ["reviverRecord", 1, "any", "JSON.parse", "(_k: string, v: Len) => v"],
+      ["replaceArray", 1, "any", "replace", "(m: string, _p1: ReadonlyArray<Len>) => m"],
+      ["anyPassedArray", 0, "any", "takesAnyFn", "(_l: ReadonlyArray<Len>) => undefined"],
+      ["unknownPassedArray", 0, "unknown", "takesUnknownFn", "(_l: ReadonlyArray<Len>) => undefined"],
+      ["unknownPassedRecord", 0, "unknown", "takesUnknownFn", "(_l: Len) => undefined"],
+      ["callableUnknownParam", 0, "unknown", "takesCallableUnknown", "(x: Len) => x.length"],
+    ] as const)("%s is a residual (b) and the call is refused TSL-E305 at the function", async (name, index, typeText, callee, argument) => {
+      await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+        expect(relationOf(name, index)).toEqual({ k: "residual", kind: callback, typeText })
+        const found = libraryCallFlowRefusal(ctx, callOf(name), callee)
+        expect(found?.code).toBe("TSL-E305")
+        expect(found?.message).toContain(`the parameter type \`${typeText}\` of ${callee} (a ${callback}) cannot be related to argument ${index + 1}`)
+        expect(found === undefined ? undefined : ctx.sf.text.slice(found.span.start, found.span.end)).toBe(argument)
+      })
+    })
+
+    it.each([
+      ["okReviverNumbers", 1, "R2"],
+      ["okReplaceNumber", 1, "R6"],
+      ["okAnyPassed", 0, "R6"],
+      ["okReplaceRest", 1, "R6"],
+    ] as const)("%s, whose parameters reach no declared record, is related by %s", async (name, index, rule) => {
+      await callFlowsFixture(({ relationOf }) => {
+        expect(relationOf(name, index)).toEqual({ k: "related", rule })
+      })
+    })
+
+    it("a rest parameter of the argument function receives every remaining argument, each of the element type", async () => {
+      await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+        // `String#replace`'s callback passes `...args: any[]`: a rest parameter of records is reached.
+        expect(relationOf("replaceRest", 1)).toEqual({ k: "residual", kind: callback, typeText: "any" })
+        expect(libraryCallFlowRefusal(ctx, callOf("replaceRest"), "replace")?.code).toBe("TSL-E305")
+        ctx.diagnostics.length = 0
+        // Numbers reach no record.
+        expect(libraryCallFlowRefusal(ctx, callOf("okReplaceRest"), "replace")).toBeUndefined()
+        // A callee that passes strings through a mapped rest parameter: a string lands at the element `Len`.
+        expect(relationOf("restOfStrings")).toMatchObject({ k: "flow", path: "(param 2).[]", kind: "a string" })
+        expect(relationOf("okRestOfStrings")).toEqual({ k: "related", rule: "R1" })
+      })
+    })
+  })
+
+  describe("F2: a union parameter the argument cannot be assigned to, or has no type for, does not absorb the flow", () => {
+    it.each([
+      ["R2", "optionalArgument", "[]"],
+      ["R4", "elementOfUnion", "[].[]"],
+      ["R4", "optionalElement", "[].[]"],
+      ["R5", "slotOfUnion", "[].[]"],
+      ["R6", "resultOfUnion", "(result).[]"],
+      ["R7", "valueOfUnion", "a.[]"],
+    ] as const)("%s refuses %s as a flow at `%s`: an array lands at `Len`", async (_rule, name, path) => {
+      await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+        expect(relationOf(name)).toMatchObject({ k: "flow", path, kind: "an array" })
+        expect(libraryCallFlowRefusal(ctx, callOf(name), "takes")?.code).toBe("TSL-E305")
+      })
+    })
+
+    it.each([
+      ["R2", "okOptionalArgument"],
+      ["R2", "absentArgument"],
+      ["R4", "okElementOfUnion"],
+      ["R5", "okSlotOfUnion"],
+      ["R6", "okResultOfUnion"],
+      ["R7", "okValueOfUnion"],
+    ] as const)("%s relates %s: records land at `Len`, the absent value at `undefined`", async (rule, name) => {
+      await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+        expect(relationOf(name)).toEqual({ k: "related", rule })
+        expect(libraryCallFlowRefusal(ctx, callOf(name), "takes")).toBeUndefined()
+      })
+    })
+
+    it("a union parameter none of whose constituents the argument is assignable to has every constituent as a candidate, and none absorbs", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        // `boolean` is assignable to neither `Iterable<Len>` nor `number`: `number` relates vacuously, `Iterable<Len>` cannot be related to a boolean.
+        expect(relationOf("noneAssignable")).toEqual({ k: "residual", kind: "iterable-like type whose argument supplies unknown elements", typeText: "Iterable<Len>" })
+      })
+    })
+
+    it.each([
+      ["R4", "mixedElements"],
+      ["R5", "mixedSlot"],
+      ["R6", "mixedResult"],
+      ["R4", "mixedEntries"],
+      ["R7", "mixedFields"],
+      ["R4", "mixedChars"],
+      ["R4", "mixedEnum"],
+      ["R7", "mixedIndexedArray"],
+      ["R4", "mixedTuple"],
+      ["R5", "mixedArrayAtPair"],
+    ] as const)("%s relates %s: the nested site's checker type keeps `Iterable<number>` as a candidate beside `Len`, so it is not over-refused", async (rule, name) => {
+      await callFlowsFixture(({ relationOf }) => {
+        expect(relationOf(name)).toEqual({ k: "related", rule })
+      })
+    })
+
+    it("arguments the callee passes beyond the function's own parameters reach its rest element", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        expect(relationOf("restBeyond")).toMatchObject({ k: "flow", path: "(param 2)", kind: "a string" })
+        expect(relationOf("restBeyondLate")).toMatchObject({ k: "flow", path: "(param 3)", kind: "a string" })
+        expect(relationOf("okRestBeyond")).toEqual({ k: "related", rule: "R6" })
+      })
+    })
+
+    it("a site without a checker type has every constituent as a candidate, and none absorbs the flow", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        const shelf = (name: string): TsirType => ({ k: "ref", decl: `t:packages/front/test/fixtures/call-flows/input.ts#${name}` }) as unknown as TsirType
+        // `rows` is no field of the argument's checker type (`{ readonly a: Xss }`): its value type has no checker type, so `undefined` must not absorb the flow of `Iterable<Len>`.
+        expect(relationOf("valueOfUnion", 0, shelf("Shelf"))).toMatchObject({ k: "flow", path: "rows.[]", kind: "an array" })
+        expect(relationOf("valueOfUnion", 0, shelf("Shelves"))).toEqual({ k: "related", rule: "R7" })
+      })
+    })
+
+    it("an element's checker type comes from the argument's own container type when its TSIR type says nothing", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        expect(relationOf("mixedElements", 0, { k: "bool" })).toEqual({ k: "related", rule: "R4" })
+      })
+    })
+
+    it("a flow and a residual of one union: the residual is reported", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        // `Iterable<Len & Tagged>` flows (arrays land at the record), the unresolved `T` is a residual; the array is assignable to neither.
+        expect(relationOf("setOrT")).toEqual({ k: "residual", kind: "type parameter", typeText: "T" })
+      })
+    })
+
+    it("an argument union with a flowing constituent and an unrelatable one: the residual is reported", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        // The union itself does not map: the supplied TSIR type is a stand-in, the constituents are mapped one by one.
+        expect(relationOf("flowAndResidual", 0, { k: "bool" })).toEqual({ k: "residual", kind: "iterable-like type whose argument supplies unknown elements", typeText: "Iterable<Len>" })
+      })
+    })
+
+    it("the relation stays total: every F2 probe gets one", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        for (const name of ["optionalArgument", "okOptionalArgument", "absentArgument", "elementOfUnion", "okElementOfUnion", "optionalElement", "slotOfUnion", "okSlotOfUnion", "resultOfUnion", "okResultOfUnion", "valueOfUnion", "okValueOfUnion", "noneAssignable"]) {
+          expect(["related", "flow", "residual"], name).toContain(relationOf(name).k)
+        }
+      })
+    })
+  })
+
+  describe("F3 and F4: the paths the first review found untested", () => {
+    it("an optional argument at a parameter the relation cannot take apart is not vacuous: its payload is a non-record value (R9 b)", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        expect(relationOf("optionalNumber")).toEqual({ k: "residual", kind: "mapped type", typeText: "{ readonly [K in keyof T]: Len; }" })
+      })
+    })
+
+    it("an optional tuple position is related by the element supplied at it (R5)", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        expect(relationOf("optionalSlotFlow")).toMatchObject({ k: "flow", path: "[]", kind: "an array" })
+        expect(relationOf("okOptionalSlot")).toEqual({ k: "related", rule: "R5" })
+      })
+    })
+
+    it("a numeric index signature receives the argument's index fields only (R7)", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        // `a` holds an array but is no index field: only `0` reaches `Len`.
+        expect(relationOf("numberIndexed")).toEqual({ k: "related", rule: "R7" })
+        expect(relationOf("numberIndexedFlow")).toMatchObject({ k: "flow", path: "0", kind: "an array" })
+      })
+    })
+
+    it("a library value inside an object parameter the mapper does not take may hold a record: not vacuous (R8)", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        expect(relationOf("objectWithDate")).toMatchObject({ k: "residual", kind: "object type the mapper refuses" })
+        // `Handle<Len>` maps to a library value (`lib:Handle`), which could hold a `Len`.
+        expect(relationOf("objectWithHandle")).toMatchObject({ k: "residual", kind: "object type the mapper refuses" })
+      })
+    })
+
+    it.each([
+      ["templateParam", "R8"],
+      ["mappingParam", "R8"],
+    ] as const)("%s: a template-literal or string-mapping parameter holds no record and is related by %s", async (name, rule) => {
+      await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+        expect(relationOf(name)).toEqual({ k: "related", rule })
+        expect(libraryCallFlowRefusal(ctx, callOf(name), "takes")).toBeUndefined()
+      })
+    })
+
+    it("Promise.all<Len>: records are related, arrays are a flow (the `PromiseLike<Len>` member of the element union does not absorb it)", async () => {
+      await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+        expect(relationOf("okPromiseAll")).toEqual({ k: "related", rule: "R4" })
+        expect(relationOf("promiseAll")).toMatchObject({ k: "flow", path: "[]", kind: "an array" })
+        expect(libraryCallFlowRefusal(ctx, callOf("okPromiseAll"), "Promise.all")).toBeUndefined()
+        expect(libraryCallFlowRefusal(ctx, callOf("promiseAll"), "Promise.all")?.code).toBe("TSL-E305")
+      })
+    })
+  })
+})
