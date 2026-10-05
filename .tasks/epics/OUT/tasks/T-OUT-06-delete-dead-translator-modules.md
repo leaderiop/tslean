@@ -3,9 +3,9 @@ id: T-OUT-06
 title: "Decide and delete the translator code that has no production caller after OUT-01: guard.ts, the extern-template renderers (explicit decision), load.ts"
 phase: OUT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: implementer-T-OUT-06
+claimed_at: 2026-10-05T21:28Z
 size: S
 priority: normal
 depends_on: [T-OUT-01, T-OUT-05, T-P2-57]
@@ -21,7 +21,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-013]
 evidence: []
-ccr: null
+ccr: CCR-EL-210
 decision: [D-05]
 findings: [C10.1]
 fulfils: []
