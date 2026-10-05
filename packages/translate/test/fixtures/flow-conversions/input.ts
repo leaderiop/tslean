@@ -200,3 +200,59 @@ export function etaShort(n: number): string {
   const r: NotedRule = { condition: n > 0 ? "pos" : "neg", effect: "e" }
   return applyThree(f, r)
 }
+
+// --- an option of a union, narrowed to one variant (F1 of the T-FLOW-05 review) ----------------------------------
+//
+// The local is declared `Shape | undefined`: the `let` / assignment converts the variant record to the union under
+// the option, and a use at the variant unwraps the option and then narrows the union.
+
+export interface Circ {
+  readonly kind: "c"
+  readonly r: number
+}
+export type Shape = { readonly kind: "c"; readonly r: number } | { readonly kind: "s"; readonly side: number }
+
+function shapeText(s: Shape): string {
+  return s.kind === "c" ? "C" : "S"
+}
+
+export function optCond(n: number): string {
+  const c: Circ = { kind: "c", r: n }
+  const s: Shape | undefined = n > 0 ? c : undefined
+  return s === undefined ? "u" : shapeText(s)
+}
+
+export function optLetAssign(n: number): string {
+  const c: Circ = { kind: "c", r: n }
+  let s: Shape | undefined = undefined
+  if (n > 0) {
+    s = c
+  }
+  if (s === undefined) return "u"
+  return shapeText(s)
+}
+
+export function optDirect(n: number): string {
+  const c: Circ = { kind: "c", r: n }
+  const s: Shape | undefined = c
+  if (s === undefined) return "u"
+  return shapeText(s)
+}
+
+export function optVariantField(n: number): number {
+  const c: Circ = { kind: "c", r: n }
+  const s: Shape | undefined = n > 0 ? c : undefined
+  if (s !== undefined && s.kind === "c") return s.r
+  return -1
+}
+
+export function optBang(n: number): string {
+  const c: Circ = { kind: "c", r: n }
+  const s: Shape | undefined = c
+  return shapeText(s!)
+}
+
+export function optParam(s: Shape | undefined): number {
+  if (s !== undefined && s.kind === "c") return s.r
+  return -1
+}

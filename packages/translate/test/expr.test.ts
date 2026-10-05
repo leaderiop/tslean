@@ -145,6 +145,17 @@ describe("emission shapes", () => {
     expect(t).toContain("{ x with done := true }")
   })
 
+  it("reads an `Option` of a union at one of its variants: unwraps the option, then narrows the union (T-FLOW-05 review F1)", () => {
+    const U: TsirType = { k: "ref", decl: "t:input.ts#U" }
+    const V: TsirType = { k: "ref", decl: "t:input.ts#UA" }
+    const types = [
+      { k: "record", id: "t:input.ts#UA", name: "UA", fields: [{ name: "n", type: NUM, optional: false }], exact: false },
+      { k: "union", id: "t:input.ts#U", name: "U", tagField: "kind", variants: [{ tag: "a", record: "t:input.ts#UA" }] },
+    ] as never
+    const t = translated(expr({ k: "field", obj: expr({ k: "var", ref: "l:s", type: V }), name: "n", optionalChain: false }), { params: { s: { k: "option", some: U, none: "undef" } }, types })
+    expect(t).toMatch(/let s_some_\d+ ← s\.getDM \(TsLean\.failModel TsLean\.ModelError\.unsupported\)\nlet s_a_\d+ ← \(\S+\.Union_U\.tsAs_a s_some_\d+\)\.getDM \(TsLean\.failModel TsLean\.ModelError\.unsupported\)\nreturn s_a_\d+\.n/)
+  })
+
   it("emits cond as if-then-else", () => {
     const e = expr({ k: "cond", test: XB, then: lit(1), else: lit(2) })
     expect(translated(e, { params: { x: { k: "bool" } } })).toBe("return (if x then (TsLean.JsNum.int 1) else (TsLean.JsNum.int 2))")

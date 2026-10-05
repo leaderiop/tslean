@@ -47,6 +47,7 @@ const OPTIONAL_PARAMS: Readonly<Record<string, readonly number[]>> = {
   idxNonNullChain: [0],
   bangRecordDrop: [0],
   logicOperand: [0],
+  optParam: [0],
 }
 const OPTIONAL_RESULT = new Set(["idxNonNull", "idxNonNullChain"])
 
@@ -111,6 +112,16 @@ const ROWS: readonly Row[] = [
   { fn: "etaTwo", args: [0] },
   { fn: "etaShort", args: [1] },
   { fn: "etaShort", args: [-1] },
+  // an option of a union narrowed to one variant (the review's F1)
+  { fn: "optCond", args: [1] },
+  { fn: "optCond", args: [0] },
+  { fn: "optLetAssign", args: [1] },
+  { fn: "optLetAssign", args: [0] },
+  { fn: "optDirect", args: [2] },
+  { fn: "optVariantField", args: [3] },
+  { fn: "optVariantField", args: [0] },
+  { fn: "optBang", args: [4] },
+  { fn: "optParam", args: [undefined] },
 ]
 
 function run(row: Fn, args: readonly unknown[]): { readonly threw: true } | { readonly value: unknown } {

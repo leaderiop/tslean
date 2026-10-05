@@ -100,6 +100,13 @@ describe("statement emission", () => {
     expect(out.join("\n")).toContain("throwJs")
   })
 
+  it("a thrown value under the opaque carrier is encoded as its own type, never converted to the function's thrown type (T-FLOW-05)", () => {
+    // `throws` is `number | undefined`: the flow site of `throw 7` has the target `Option num`, and converting would
+    // hand `encNum` a `some 7`.
+    const { bodyLines } = translateOne({ stmts: [stmt({ k: "throw", value: lit(7) })] }, { throws: { k: "option", some: NUM, none: "undef" } })
+    expect(bodyLines.join("\n")).toBe("throwJs (TsLean.Oracle.encNum (TsLean.JsNum.int 7))")
+  })
+
   it("emits try/catch with TsLean.tryCatch", () => {
     const out = lines([
       stmt({
