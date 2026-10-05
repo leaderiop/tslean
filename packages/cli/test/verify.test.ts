@@ -4,10 +4,12 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
+import { moduleHash } from "@ts-lean/tsir"
+import { CLAIM_LEVEL_DEFINITIONS } from "../src/claims.ts"
 import { assembleReport, reportDigest, validateReport } from "../src/commands/verify.ts"
 import type { ReportStep } from "../src/commands/verify.ts"
 
-/* T-P2-10: `ts-lean translate` / `ts-lean verify` and tsl-report/0.
+/* T-P2-10: `ts-lean translate` / `ts-lean verify` and tsl-report/1.
  *
  * The corpus golden `test/golden/corpus.report.digest.json` is the DIGEST of
  * the committed corpus's report (its sha256 and size, so a match means the
@@ -60,7 +62,8 @@ type Report = {
   steps: ReportStep[]
   theorems: { name: string; status: string; kernelChecked: boolean; axioms: string[]; about: string[]; assumptions: string[]; boundaries: string[]; hypotheses: { kind: string; register: string | null; externals: string[] }[] }[]
   declarations: { id: string; extraction: { status: string }; translation: { status: string }; build: string; assumptions: string[]; theorems: { name: string; status: string }[] }[]
-  assumptions: { id: string; kind: string; decls: string[]; modules: string[] }[]
+  assumptions: { id: string; kind: string; level: string; decls: string[]; modules: string[] }[]
+  project: { modules: { path: string; tsirHash: string }[]; claimLevels: Record<string, string> }
 }
 
 describe("ts-lean verify on the corpus (T-P2-10)", () => {
@@ -412,7 +415,7 @@ describe("ts-lean translate beyond the corpus (T-P2-43)", () => {
   }, 300000)
 })
 
-describe("tsl-report/0 assembly and validation (T-P2-10)", () => {
+describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
   const span = (file: string, start: number, end: number): SourceSpan => ({ file, start, end, line: 1, column: start + 1 })
   const fn = (path: string, name: string, s: SourceSpan) => ({
     id: `v:${path}#${name}`, name, exported: true, typeParams: [], params: [], result: { k: "bool" }, throws: null,
@@ -483,7 +486,8 @@ describe("tsl-report/0 assembly and validation (T-P2-10)", () => {
     const clone = () => JSON.parse(JSON.stringify(good)) as Record<string, unknown> & Report
     const sorryProven = clone()
     sorryProven.theorems.find((t) => t.name === "TsLeanProofs.Probe.g_sorry")!.status = "PROVEN"
-    expect(validateReport(sorryProven).join("\n")).toMatch(/PROVEN with a disallowed axiom/)
+    // The overstatement is re-judged through claimInvariants (T-CLAIM-02): one rule.
+    expect(validateReport(sorryProven).join("\n")).toMatch(/theorems\[\d+\]: "PROVEN" but depends on sorryAx \(re-judged UNPROVEN\)/)
     const passWithSkip = clone()
     passWithSkip.steps[3] = { ...passWithSkip.steps[3]!, status: "skipped" }
     expect(validateReport(passWithSkip).join("\n")).toMatch(/verdict: must be pass exactly when every step passed/)
@@ -493,10 +497,62 @@ describe("tsl-report/0 assembly and validation (T-P2-10)", () => {
     const unregistered = clone()
     unregistered.theorems[0]!.assumptions.push("a:nowhere")
     expect(validateReport(unregistered).join("\n")).toMatch(/not in the register/)
-    expect(validateReport({ ...clone(), format: "tsl-report/1" }).join("\n")).toMatch(/format/)
+    expect(validateReport({ ...clone(), format: "tsl-report/2" }).join("\n")).toMatch(/format/)
     const unreplayed = clone()
     unreplayed.theorems.find((t) => t.name === "TsLeanProofs.Probe.f_ok")!.kernelChecked = false
-    expect(validateReport(unreplayed).join("\n")).toMatch(/PROVEN without the kernel replay/)
+    expect(validateReport(unreplayed).join("\n")).toMatch(/"PROVEN" but the kernel replay did not check it \(re-judged UNPROVEN\)/)
+  })
+
+  it("is a tsl-report/1 that names each module by its TSIR hash and prints every claim-level definition", () => {
+    const report = assembleReport(ctx, steps) as Report & { format: string }
+    expect(report.format).toBe("tsl-report/1")
+    expect(report.project.modules).toEqual([{ path, tsirHash: moduleHash(mod) }])
+    expect(report.project.claimLevels).toEqual(CLAIM_LEVEL_DEFINITIONS)
+    // Sorted by path, whatever the order the modules arrive in.
+    const other = { ...mod, path: "apps/a-probe.ts" } as unknown as TsirModule
+    const two = assembleReport({ ...ctx, modules: [mod, other] }, steps) as Report
+    expect(two.project.modules.map((m) => m.path)).toEqual(["apps/a-probe.ts", path])
+    expect(two.project.modules[0]!.tsirHash).toBe(moduleHash(other))
+  })
+
+  it("judges every register entry ASSUMED, and nothing else", () => {
+    const report = assembleReport(ctx, steps) as Report
+    expect(report.assumptions.length).toBeGreaterThan(0)
+    for (const a of report.assumptions) expect(a.level, a.id).toBe("ASSUMED")
+    const unassumed = JSON.parse(JSON.stringify(report)) as Report
+    unassumed.assumptions[0]!.level = "PROVEN"
+    expect(validateReport(unassumed).join("\n")).toMatch(/assumptions\[0\]: level is not ASSUMED/)
+  })
+
+  it("refuses a theorem hand-edited to PROVEN over sorryAx or an unreplayed kernel, through claimInvariants", () => {
+    const report = assembleReport(ctx, steps) as Report
+    const edit = (f: (r: Report) => void): string => {
+      const r = JSON.parse(JSON.stringify(report)) as Report
+      f(r)
+      return validateReport(r).join("\n")
+    }
+    expect(edit((r) => void (r.theorems.find((t) => t.name === "TsLeanProofs.Probe.g_sorry")!.status = "PROVEN"))).toMatch(/depends on sorryAx/)
+    expect(edit((r) => void Object.assign(r.theorems.find((t) => t.name === "TsLeanProofs.Probe.f_ok")!, { kernelChecked: false }))).toMatch(/kernel replay did not check it/)
+    // Edited the other way: a PROVEN theorem recorded UNPROVEN is a disagreement too.
+    expect(edit((r) => void (r.theorems.find((t) => t.name === "TsLeanProofs.Probe.f_ok")!.status = "UNPROVEN"))).toMatch(/"UNPROVEN" but the evidence is PROVEN/)
+  })
+
+  it("tampered claimLevels and project.modules are refused", () => {
+    const report = assembleReport(ctx, steps) as Report
+    const edit = (f: (r: Report) => void): string => {
+      const r = JSON.parse(JSON.stringify(report)) as Report
+      f(r)
+      return validateReport(r).join("\n")
+    }
+    expect(edit((r) => void (r.project.claimLevels.TESTED = "anything"))).toMatch(/claimLevels: not CLAIM_LEVEL_DEFINITIONS/)
+    expect(edit((r) => void delete r.project.claimLevels.ASSUMED)).toMatch(/claimLevels/)
+    expect(edit((r) => void (r.project.modules[0]!.tsirHash = "xyz"))).toMatch(/project\.modules\[0\]: tsirHash/)
+    expect(edit((r) => void (r.project.modules = []))).toMatch(/project\.modules: empty/)
+  })
+
+  it("refuses a tsl-report/0 document with the regeneration message", () => {
+    const old = { ...(JSON.parse(JSON.stringify(assembleReport(ctx, steps))) as Record<string, unknown>), format: "tsl-report/0" }
+    expect(validateReport(old)).toContain('report.format: "tsl-report/0" is not tsl-report/1: regenerate the report with ts-lean verify')
   })
 
   it("a failed kernel replay leaves no theorem PROVEN", () => {

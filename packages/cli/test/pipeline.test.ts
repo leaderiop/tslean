@@ -777,6 +777,10 @@ describe("the verify-pipeline scenarios, through runVerifyPipeline and the repor
     expect(failures(report, "audit").find((f) => /forbidden Lean option "debug\.skipKernelTC"/.test(f.message))?.lean).toMatchObject({ file: "../proofs/ProjProofs.lean" })
     expect(report.steps.find((s) => s.step === "theorems")!.detail).toMatch(/kernel replay FAILED$/)
     expect(failures(report, "theorems")[0]!.message).toMatch(/^kernel replay failed, so no theorem is PROVEN: while replaying declaration 'ProjProofs\.false_claim'/)
+    // T-CLAIM-02: the failed replay is ONE failure; no theorem is blamed for it one by one, and the
+    // detail counts every theorem UNPROVEN (the judgement under the real replay).
+    expect(failures(report, "theorems").filter((f) => f.theorem !== null)).toEqual([])
+    expect(report.steps.find((s) => s.step === "theorems")!.detail).toContain(`${report.theorems.length} theorems in ProjProofs, 0 PROVEN, ${report.theorems.length} UNPROVEN`)
     expect(report.theorems.map((t) => t.status)).not.toContain("PROVEN")
     expect(report.theorems.find((t) => t.name === "ProjProofs.double_two_42")).toMatchObject({ status: "UNPROVEN", kernelChecked: false })
     expect(evidence.introspection !== null && !("failure" in evidence.introspection) && evidence.introspection.kernel.ok).toBe(false)

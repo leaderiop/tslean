@@ -10,7 +10,7 @@
  *   2. `ts-lean verify --project <tsconfig> --workspace <cache>/workspace
  *      --namespace <Root> --report <cache>/report.json` — extract (it must
  *      type-check), translate, `lake build <Root>` in the generated Lake
- *      workspace, the audit and theorem steps. Its `tsl-report/0` gives each
+ *      workspace, the audit and theorem steps. Its `tsl-report/1` gives each
  *      declaration's translation (translated / refused by the translator with
  *      codes) and the build failures, each located at its Lean position and
  *      attributed to TypeScript declarations through the source maps
@@ -87,7 +87,7 @@ function referencedIds(decl, known) {
  *
  * @param {object} input
  * @param {readonly {decl: string, status: string, codes: readonly string[]}[]} input.outcomes  `extract --json` outcomes
- * @param {object} input.report  the `tsl-report/0` of `verify --project`
+ * @param {object} input.report  the `tsl-report/1` of `verify --project`
  * @param {readonly object[]} input.tsirModules  the TSIR module documents verify translated
  * @param {readonly {module: string | null, lean: string, built: boolean, imports: readonly string[]}[]} input.leanModules
  *   every generated Lean module: one per TS module (`module`: its path), and the shared ones (`module: null`:

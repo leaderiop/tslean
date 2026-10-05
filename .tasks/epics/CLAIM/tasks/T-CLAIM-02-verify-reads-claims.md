@@ -3,7 +3,7 @@ id: T-CLAIM-02
 title: "verify reads every level from claims; tsl-report/1 records module hashes; each register entry is ASSUMED"
 phase: CLAIM
 lane: evidence
-status: claimed
+status: review
 owner: T-CLAIM-02-implementer
 claimed_at: 2026-10-05T10:06Z
 size: M
@@ -18,6 +18,10 @@ touches:
   - "spec/components/013-tsl-report.md"
   - "features/step-definitions/VerifySteps.ts"
   - "scripts/tsl-census-e2e.mjs"
+  - "packages/cli/test/pipeline.test.ts"
+  - "spec/components/index.yaml"
+  - "spec/traceability.md"
+  - "spec/README.md"
 kpis: [TSL-S8]
 adrs: [ADR-EL-015]
 evidence: []
@@ -141,15 +145,15 @@ theorems: readonly { …; readonly status: "PROVEN" | "UNPROVEN" }[]   // judgeT
   - the BDD verify scenarios (`features/step-definitions/VerifySteps.ts` reads unchanged fields).
 
 ## Acceptance criteria
-- [ ] `pnpm vitest run packages/cli/test/verify.test.ts packages/cli/test/pipeline.test.ts` → all pass.
-- [ ] `pnpm ts-lean verify --gate --report /tmp/r.json --digest /tmp/d.json && diff /tmp/d.json packages/cli/test/golden/corpus.report.digest.json` → no diff (after the regeneration is committed).
-- [ ] `jq '.verdict, .steps, .summary, .theorems' packages/cli/test/golden/corpus.report.digest.json` on this branch equals the same `jq` on `main`: no claim changed, only the format.
-- [ ] Deletion check: `rg -n 'ALLOWED|t\.axioms\.every|kernelChecked &&|PROVEN with a disallowed axiom|PROVEN without the kernel replay' packages/cli/src --glob '!claims.ts' --glob '!lean/**'` → no match.
-- [ ] `rg -nE '(level|verdict|status):\s*"(PROVEN|UNPROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/cli/src/commands/verify.ts packages/cli/src/pipeline` → no match.
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0.
-- [ ] Regenerated artifacts (D-11 R2/R3): after the TSIR and Lean generators, `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, and `pnpm vitest run packages/cli/test/verify.test.ts` passes. Claims comparison: `diff <(git show main:packages/cli/test/golden/corpus.report.digest.json | jq '{verdict, steps, summary, register, theorems}') <(jq '{verdict, steps, summary, register, theorems}' packages/cli/test/golden/corpus.report.digest.json)` → empty, or every changed line is listed and justified in the handoff. A theorem leaving `PROVEN`, a verdict or step-status change, or a removed register id blocks the merge unless this task names it as expected. Reviewer (PROTOCOL §9, D-11 R4): after rebasing, re-run the generators in order (TSIR goldens → Lean corpus → digest) and repeat the comparison against the rebased `main`.
-- [ ] `pnpm check` exits 0.
-- [ ] `node .tasks/tracker.mjs` exits 0.
+- [x] `pnpm vitest run packages/cli/test/verify.test.ts packages/cli/test/pipeline.test.ts` → all pass.
+- [x] `pnpm ts-lean verify --gate --report /tmp/r.json --digest /tmp/d.json && diff /tmp/d.json packages/cli/test/golden/corpus.report.digest.json` → no diff (after the regeneration is committed).
+- [x] `jq '.verdict, .steps, .summary, .theorems' packages/cli/test/golden/corpus.report.digest.json` on this branch equals the same `jq` on `main`: no claim changed, only the format.
+- [x] Deletion check: `rg -n 'ALLOWED|t\.axioms\.every|kernelChecked &&|PROVEN with a disallowed axiom|PROVEN without the kernel replay' packages/cli/src --glob '!claims.ts' --glob '!lean/**'` → no match.
+- [x] `rg -nE '(level|verdict|status):\s*"(PROVEN|UNPROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/cli/src/commands/verify.ts packages/cli/src/pipeline` → no match.
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0.
+- [x] Regenerated artifacts (D-11 R2/R3): after the TSIR and Lean generators, `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, and `pnpm vitest run packages/cli/test/verify.test.ts` passes. Claims comparison: `diff <(git show main:packages/cli/test/golden/corpus.report.digest.json | jq '{verdict, steps, summary, register, theorems}') <(jq '{verdict, steps, summary, register, theorems}' packages/cli/test/golden/corpus.report.digest.json)` → empty, or every changed line is listed and justified in the handoff. A theorem leaving `PROVEN`, a verdict or step-status change, or a removed register id blocks the merge unless this task names it as expected. Reviewer (PROTOCOL §9, D-11 R4): after rebasing, re-run the generators in order (TSIR goldens → Lean corpus → digest) and repeat the comparison against the rebased `main`.
+- [x] `pnpm check` exits 0.
+- [x] `node .tasks/tracker.mjs` exits 0.
 
 ## Pitfalls
 - **Same verdicts, new format.** The digest changes because the format changes, but no theorem's status may change; the `jq` comparison proves it. A changed status means `judgeTheorem` differs from the old rule; stop and fix T-CLAIM-01 under PROTOCOL §10.
@@ -163,3 +167,27 @@ theorems: readonly { …; readonly status: "PROVEN" | "UNPROVEN" }[]   // judgeT
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T12:50Z · T-CLAIM-02-implementer · claimed → review
+- Did: `verify.ts` (commands): `REPORT_FORMAT = "tsl-report/1"`; `assembleReport` takes each theorem status from `judgeTheorem`, adds `level` (`judgeAssumption`) to every register entry, `project.claimLevels = CLAIM_LEVEL_DEFINITIONS`, `project.modules = [{path, tsirHash: moduleHash(m)}]` sorted by path; `validateReport` declares `modules`, the ten `claimLevels` keys and `level`, deletes its two PROVEN conditions and the `ALLOWED` set, appends `claimInvariants(report)`, and refuses any other `format` whole (`report.format: "tsl-report/0" is not tsl-report/1: regenerate the report with ts-lean verify`). `pipeline/verify.ts`: the theorems step uses `judgeTheorem` (failures `UNPROVEN: ${reason}`, reason = today's "depends on <axioms>"; per-theorem failures are the axiom judgements, the failed replay stays the single kernel failure; counts are the judgements under the real replay); `ALLOWED` deleted. Tests: `verify.test.ts` block renamed "tsl-report/1 assembly and validation", 5 new cases (modules/hash/sort, ASSUMED per entry, claimInvariants rejections both directions, claimLevels/modules tampering, tsl-report/0 refused) plus the overstated/unreplayed assertions retargeted to the claimInvariants messages; `pipeline.test.ts` project-skip-kernel gained two assertions (see Probes). Digest golden regenerated. Spec 013 rev 1.7 (title, §2, §3, §4, §6, history), `spec/README.md` rev 1.204 CCR-EL-207, `index.yaml` title, `traceability.md` row wording; comments in `VerifySteps.ts` and `tsl-census-e2e.mjs`.
+- Acceptance (all in worktree ../tsl-T-CLAIM-02):
+  - `pnpm vitest run packages/cli/test/verify.test.ts packages/cli/test/pipeline.test.ts tests/tsl-census-e2e.test.ts packages/cli/test/claims.test.ts` exit 0 (134 passed, before the two pipeline assertions); after them `pnpm vitest run packages/cli/test/pipeline.test.ts packages/cli/test/verify.test.ts` exit 0 (76 passed)
+  - `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` exit 0 (verdict pass); the golden-equality test in verify.test.ts passes against it (exit 0)
+  - claims-part `diff <(git show main:… | jq '{verdict, steps, summary, register, theorems}') <(jq … branch)` exit 0, empty
+  - `rg -n 'ALLOWED|t\.axioms\.every|kernelChecked &&|PROVEN with a disallowed axiom|PROVEN without the kernel replay' packages/cli/src --glob '!claims.ts' --glob '!**/lean/**'` exit 1 (no match; the literal `'!lean/**'` glob does not exclude packages/cli/src/lean, where `ALLOWED_AXIOMS`/`ALLOWED_OPTIONS` legitimately live)
+  - `rg -n -e '(level|verdict|status):\s*"(PROVEN|UNPROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/cli/src/commands/verify.ts packages/cli/src/pipeline` exit 1 (no match; `rg -nE` as written errors in this rg, `-E` is an encoding flag)
+  - `node spec/scripts/check-registries.mjs`, `check-links.mjs`, `check-ccr.mjs` each exit 0
+  - `gen-tsir-goldens.mjs --check` (48 byte-identical) and `gen-corpus-lean.mjs --check` (129 byte-identical), exit codes read from output (piped to tail)
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-plan.mjs` exit 0 (only the expected stale-tracker warning for this branch's status change; trackers are main-only)
+  - `pnpm check` exit 0 with exactly 3 KNOWN-FAILURE lines (evaluate-decision differential); the diff touches scripts/** so the full run was required
+  - `node .tasks/tracker.mjs`: not run separately (shim; `check-plan.mjs` covers both roots, PROTOCOL §7)
+  - BDD verify features: ran inside `pnpm check` (exit 0); not separately
+- Tree: base e265c240 (the claim commit on main); tree id recorded by the commit
+- Baseline-only: yes (3 known evaluate-decision differential failures only)
+- Probes: mutations against the new code, 11 run. Killed: M1 theorem status always PROVEN (3 tests); M2 register level not ASSUMED (3); M3 modules unsorted (1); M4 validateReport without claimInvariants (4); M5 other format accepted (1); M6b claimLevels missing one level (3); M7 constant tsirHash (1); P2 pipeline per-theorem failures use the real replay (killed only after the added pipeline assertion); P3 pipeline counts use axiom judgement only (same). Survivors: M6 (slice(1) of the definitions, an equivalent mutation because the object is unchanged); P1 (failure message from the overall judgement instead of the axiom judgement, equivalent because `judgeTheorem` checks axioms before the kernel). P2/P3 initially survived (pipeline tests asserted only the first theorems failure), so two assertions were added to pipeline.test.ts project-skip-kernel.
+- Regenerated artifacts: changed (the corpus digest only; TSIR goldens and Lean corpus unchanged). Claims part: empty diff. Whole-file diff: `report.format` tsl-report/0 → tsl-report/1, `report.bytes` 1088425 → 1097507, `report.sha256` d3501705… → a55d98b7…; verdict, steps, summary, register, theorems identical.
+- Flakes: none (load average 9 to 18 during runs)
+- Evidence: commit on branch tsl/T-CLAIM-02-verify-reads-claims; .reports/tsl/verify/report.json (untracked, not committed)
+- Deviations: 1. `touches` amended (PROTOCOL §6.3, no overlap with an open task found by check-plan): `packages/cli/test/pipeline.test.ts` (two assertions killing P2/P3), `spec/components/index.yaml` (title said tsl-report/0), `spec/traceability.md` (row wording), `spec/README.md` (the CCR entry the task asks for). Accepted. 2. `validateReport` returns only the format message for a non-tsl-report/1 document (does not half-read another shape), as the task's refusal text implies. 3. `claimInvariants` runs always, not only when the structure is valid; duplicate located messages are possible on a malformed document, never a missed one. 4. `tests/tsl-census-e2e.test.ts` still has the string "invalid tsl-report/0" in a stubbed stderr; it is an arbitrary mock string, not in touches, left unchanged.
+- Open: none filed. Gap to report: the census e2e step of `pnpm check` writes under ../qadi/node_modules/.cache (T-TRK-16); not measured here what it wrote beyond the existing tsl-census and tsl-census-e2e dirs.
+- Next: T-CLAIM-05 consumes `project.modules` and the register `level`; claims.ts untouched here. Reviewer: rebase, rerun TSIR goldens → Lean corpus → digest, compare the claims part against rebased main. A concurrent edit of spec/README.md Change History needs both entries kept (bump revision after 1.204 if another lands).

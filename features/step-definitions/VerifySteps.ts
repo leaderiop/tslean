@@ -4,7 +4,7 @@
  * child process on a fresh temp project per scenario (outside the
  * repository: the project needs nothing but TypeScript), with an optional
  * proof library, and assert on the exit code, the text summary and the
- * `tsl-report/0` document it writes. The generated Lake workspace requires
+ * `tsl-report/1` document it writes. The generated Lake workspace requires
  * this repository for TsLean, so the build is real Lean.
  */
 import assert from "node:assert/strict"

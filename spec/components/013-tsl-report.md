@@ -1,14 +1,15 @@
-# EL-COMP-013 — The verification report (`tsl-report/0`)
+# EL-COMP-013 — The verification report (`tsl-report/1`)
 
 > **Document Control**
 >
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.6 |
+> | Revision | 1.7 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.7 (2026-10-05): CCR-EL-207 — T-CLAIM-02 (C08.1, C08.2, C08.5, C08.7; D-08 Decisions 2, 7, 8) moves the report to `tsl-report/1`. `ts-lean verify` decides no claim level: a theorem is PROVEN or UNPROVEN as `judgeTheorem` (`packages/cli/src/claims.ts`) judges its recorded evidence, every register entry carries `level: "ASSUMED"` (`judgeAssumption`), `project.claimLevels` prints all ten definitions (`CLAIM_LEVEL_DEFINITIONS`), and `project.modules` names each verified module by the sha256 of its canonical TSIR (`moduleHash`), so a combined report can refuse evidence about another TSIR (§2, §3, §4). `validateReport` re-judges every level through `claimInvariants` and refuses any other format, a `tsl-report/0` included, with the message to regenerate (§6). The verdict, the steps, the summary and every theorem's status are unchanged: only the format, the claim-level text, the module hashes and the per-entry level are new. |
 > | Change History | 1.6 (2026-10-04): CCR-EL-187 — T-PIPE-02: §1.2 step 4 and §1.3 step 4 name the Lean audit as one function, `auditLibrary` (`packages/cli/src/lean/audit.ts`), which returns typed findings (the kernel audit, the lakefile check and the lexer-faithful source scan); `ts-lean verify` reads them in process instead of running a script and parsing its console text, and `scripts/check-lean-axioms.mjs` runs the same audit and prints its findings. The verdict, the claim levels and the report shape are unchanged; an audit that did not complete now reports the last lines of what Lean printed in its failure message. |
 > | Change History | 1.5 (2026-10-04): CCR-EL-184 — T-PIPE-01: §1.2 exit 2 also covers a Lean toolchain that is missing or is not the version `lean-toolchain` pins (`ts-lean verify` and `ts-lean drt` print which places were tried, or the two versions, and write no report), and states how `lake` is found (`TSL_LAKE`, then `$ELAN_HOME`, then `~/.elan`, then `PATH`). The report itself is unchanged. |
 > | Change History | 1.4 (2026-09-30): CCR-EL-179 — T-P2-55: `ts-lean translate` (and `verify`) emits every reference to a declaration qualified by its owning module (`<Root>.<M>.x`: a constant, a callee, a function value, a type, a union's constructor or helper, an oracle codec) and each module imports every module whose declarations it names; before, a constant read from another module was the bare name and its module was not imported, so it failed the build — or, where the reading module declared a constant of the same name, elaborated to that one and `verify` passed on the wrong model. The modules are translated as one program; the references of an import cycle are refused (`TSL-E511`), and a module name component spelled like the root or `TsLean` is refused (`TSL-E510`). The corpus changed by qualification only (every statement unchanged under `pp.all`; the report and its digest are byte-identical). |
@@ -193,18 +194,20 @@ serialized):
 
 ```json
 {
-  "format": "tsl-report/0",
+  "format": "tsl-report/1",
   "verdict": "pass",
   "project": { "tsconfig": "fixtures/tsconfig.json", "sourceRoot": "fixtures", "scope": "fixtures/apps",
                "tsirSchemaVersion": "tsir/0.2", "tsirProducedVersion": "tsir/0.2",
                "leanToolchain": "leanprover/lean4:4.34.0", "proofLibrary": "TsLeanProofs",
-               "claimLevels": { "PROVEN": "…", "UNPROVEN": "…" } },
+               "modules": [ { "path": "apps/simplify-policy.ts", "tsirHash": "<64 hex digits>" } ],
+               "claimLevels": { "PROVEN": "…", "UNPROVEN": "…", "BOUNDED": "…", "TESTED": "…", "REFUTED": "…", "ASSUMED": "…",
+                                "unconfirmed": "…", "unknown": "…", "untested": "…", "stale": "…" } },
   "steps": [ { "step": "extract", "status": "pass", "detail": "…", "failures": [] } ],
   "summary": { "declarations": 323, "extracted": 248, "extractionRefused": 75, "translated": 248,
                "translationRefused": 0, "built": 248, "declarationsWithProvenTheorems": 155,
                "theorems": 595, "proven": 595, "unproven": 0,
                "theoremsAboutNoDeclaration": 125, "theoremsWithExternalHypotheses": 49 },
-  "assumptions": [ { "id": "a:realm.6.simplify.1", "kind": "realm-reliance", "statement": "…",
+  "assumptions": [ { "id": "a:realm.6.simplify.1", "kind": "realm-reliance", "level": "ASSUMED", "statement": "…",
                      "scope": "declaration", "modules": ["apps/simplify-policy.ts"],
                      "decls": ["v:apps/simplify-policy.ts#simplify"], "source": { "file": "…", "line": 1, "column": 1 } } ],
   "declarations": [ { "id": "v:apps/simplify-policy.ts#simplify", "module": "apps/simplify-policy.ts",
@@ -230,7 +233,13 @@ repository (the project's directory under `--project`, §1.3). A refused
 project's diagnostics are failures of the extract step whose message is the
 located diagnostic (`<file>:<line>:<col>: <code> <message>`).
 `project.proofLibrary` is the proof library's name, or `null` when a project
-is verified without one.
+is verified without one. `project.modules` lists every verified module as
+`{ path, tsirHash }`, sorted by path, where `tsirHash` is `moduleHash(module)`
+(`@ts-lean/tsir`: the sha256, in lowercase hex, of the module's canonical
+JSON): it says which TSIR the report is about, so evidence about another TSIR
+is stale (`claims.freshness`) and never combined with this report.
+`project.claimLevels` is `CLAIM_LEVEL_DEFINITIONS` (`packages/cli/src/claims.ts`),
+the definition of every level and of every non-claim, printed whole.
 
 ### 2.1 Declarations
 
@@ -270,15 +279,26 @@ toolchain's modules are those whose `.olean` lies under the running `lean`'s
 toolchain's modules. Each theorem records `kernelChecked`; if the replay
 rejects anything, no theorem is kernel-checked.
 
+The level of a theorem is not decided by `ts-lean verify`: the report
+assembler and the theorems step pass each theorem's recorded evidence (its
+`kernelChecked` and its `axioms`) to `judgeTheorem` (`packages/cli/src/claims.ts`),
+the one rule (ADR-EL-015, ARCHITECTURE §6), and `validateReport` re-judges the
+recorded evidence of every theorem (§6).
+
 - **PROVEN**: the kernel replay passed and `collectAxioms` (what `#print
   axioms` prints) is within {`propext`, `Classical.choice`, `Quot.sound`}.
   It holds under the hypotheses and assumptions listed with it.
 - **UNPROVEN**: anything else (`sorryAx`, a local `axiom`, the auxiliary
   axiom of `native_decide` / `decide +native`, a failed replay). Never a
-  claim; the theorems step fails.
-- **BOUNDED(N)**, **TESTED(K, seed)**, **REFUTED**, **ASSUMED**: reserved
-  (ARCHITECTURE §6; SMT and DRT evidence, T-PS-07). A report never prints
-  PROVEN for a property resting on bounded or tested evidence.
+  claim; the theorems step fails with `UNPROVEN: depends on <axioms>` (the
+  judgement's reason) for each theorem resting on a disallowed axiom, and
+  with the replay's own failure when the replay rejects anything.
+- **BOUNDED(N)**, **TESTED(K, seed)**, **REFUTED**, **ASSUMED**: defined in
+  `project.claimLevels` and judged by `claims.ts` from SMT, differential-testing
+  and register evidence; the per-property report that combines them is §7 (T-CLAIM-05).
+  This report states PROVEN and UNPROVEN for theorems and ASSUMED for the
+  register (§4); it never prints PROVEN for a property resting on bounded or
+  tested evidence.
 
 **The proof library's own declarations** are those declared in its modules
 (by module, so private ones and ones outside its namespace count). They are
@@ -332,8 +352,11 @@ such inputs only as far as its statement says.
 | `external-hypothesis` | `h:<constant>` | the theorems using it | §3 |
 | `model-boundary` | `b:model-fault` | the theorems it bounds | §3 |
 
-Each entry has `statement`, `modules`, `decls` and `source` (repository
-location or `null`).
+Each entry has `level`, `statement`, `modules`, `decls` and `source`
+(repository location or `null`). Every entry's `level` is `ASSUMED`
+(`judgeAssumption`): a register entry is a trust point the claims beside it
+rest on, listed with the property and never a headline (§7, T-CLAIM-05, prints
+it per property). A report whose entry says anything else is refused (§6).
 
 ## 5. Locating failures
 
@@ -349,10 +372,17 @@ failure as `<lean file>:<line>:<col>: <message> [in <theorem>] — at
 ## 6. Validation and regression
 
 `validateReport` (`packages/cli/src/commands/verify.ts`) checks the shape
-(every required key, no undeclared key, value domains) and the claim
-invariants: a PROVEN theorem has only allowed axioms, the verdict is `pass`
-exactly when every step passed, every assumption id used is in the register,
-every external hypothesis is registered. `verify` validates the report
+(every required key, no undeclared key, value domains), that the verdict is
+`pass` exactly when every step passed, that every assumption id used is in the
+register and every external hypothesis is registered, and then re-judges the
+document through `claimInvariants` (`packages/cli/src/claims.ts`): each
+theorem's status must be what `judgeTheorem` says of its recorded `kernelChecked`
+and `axioms`, every register entry's level must be ASSUMED, `project.claimLevels`
+must be `CLAIM_LEVEL_DEFINITIONS`, and `project.modules` must be sorted, unique
+and non-empty on a `pass`, with 64-hex hashes. It refuses any `format` other
+than `tsl-report/1`: a `tsl-report/0` document is answered with `report.format:
+"tsl-report/0" is not tsl-report/1: regenerate the report with ts-lean
+verify`, and nothing else of it is read. `verify` validates the report
 before writing it and fails without writing it otherwise.
 The digest (`--digest`, format `tsl-report-digest/0`) of a report is its
 sha256 and byte size (equal digests mean byte-identical reports) and its

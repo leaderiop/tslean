@@ -1,7 +1,8 @@
 import type { ModuleSourceMap, SourceMapEntry } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import type { GoldenManifest } from "../corpus.ts"
-import { ALLOWED_AXIOMS, LeanToolchainError, auditLibrary, formatAuditFinding, introspect } from "../lean/index.ts"
+import { judgeTheorem } from "../claims.ts"
+import { LeanToolchainError, auditLibrary, formatAuditFinding, introspect } from "../lean/index.ts"
 import type { Introspection, IntrospectionFailure, LeanAudit, LeanToolchain } from "../lean/index.ts"
 import { byString, entryOf, indexMaps, lakeFailures, locateLean, toPosix, tsPath } from "./locate.ts"
 import { runSteps, step } from "./steps.ts"
@@ -12,8 +13,6 @@ import type { ExtractedTsir, TranslatedLean, VerifyTarget } from "./target.ts"
  * {@link VerifyTarget}, once, whatever the target. It returns EVIDENCE: what
  * each step did and what the Lean environment said. It decides no claim level
  * (D-08 / T-CLAIM-02): the report assembler turns evidence into the report. */
-
-const ALLOWED: ReadonlySet<string> = new Set(ALLOWED_AXIOMS)
 
 export const EMPTY_MANIFEST: GoldenManifest = { goldenVersion: "", schemaVersion: "", source: "", scope: "", modules: [], refused: [], typeSpans: [], errorDiagnostics: [], realmReliances: [] }
 
@@ -113,10 +112,13 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       const r = built.introspection
       if ("failure" in r) return step("theorems", "fail", `introspection failed: ${r.failure}`)
       const intro = r
-      const kernelOk = intro.kernel.ok
-      const unproven = intro.theorems.filter((t) => !kernelOk || !t.axioms.every((a) => ALLOWED.has(a)))
+      // One rule (claims.judgeTheorem). A failed kernel replay is one failure of its own below, so
+      // the per-theorem failures are the axiom judgements (the replay taken as checked); the counts
+      // are the judgements under the real replay.
+      const judged = intro.theorems.map((t) => ({ t, byAxioms: judgeTheorem({ name: t.name, kernelChecked: true, axioms: t.axioms }), overall: judgeTheorem({ name: t.name, kernelChecked: intro.kernel.ok, axioms: t.axioms }) }))
+      const unproven = judged.filter((j) => j.overall.level === "UNPROVEN")
       const kernelFailure = intro.kernel.ok ? [] : [{ message: `kernel replay failed, so no theorem is PROVEN: ${intro.kernel.error ?? "no result"}`, lean: null, theorem: null, ts: [] }]
-      const failures = intro.theorems.filter((t) => !t.axioms.every((a) => ALLOWED.has(a))).map((t) => ({ message: `UNPROVEN: depends on ${t.axioms.filter((a) => !ALLOWED.has(a)).join(", ")}`, lean: null, theorem: t.name, ts: tsOf(t.about) }))
+      const failures = judged.flatMap((j) => (j.byAxioms.level === "UNPROVEN" ? [{ message: `UNPROVEN: ${j.byAxioms.reason}`, lean: null, theorem: j.t.name, ts: tsOf(j.t.about) }] : []))
       const missing = intro.decls.filter((d) => !d.present).map((d) => ({ message: `translated declaration ${d.lean} is not in the built environment`, lean: null, theorem: null, ts: [] }))
       const all = [...kernelFailure, ...failures, ...missing]
       const kernel = intro.kernel.ok ? `kernel replay of ${intro.kernel.checked} declarations ok` : "kernel replay FAILED"

@@ -3,10 +3,11 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import type { ModuleSourceMap, SourceMapEntry } from "@ts-lean/translate"
 import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
-import { SCHEMA_VERSION, idModule, toCanonicalJson } from "@ts-lean/tsir"
+import { SCHEMA_VERSION, idModule, moduleHash, toCanonicalJson } from "@ts-lean/tsir"
 import { leanRootProblem } from "@ts-lean/translate"
 import type { GoldenManifest } from "../corpus.ts"
-import { ALLOWED_AXIOMS, LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersion, processToolchain, readLakefile, resolveLake, toolchainHint } from "../lean/index.ts"
+import { CLAIM_LEVEL_DEFINITIONS, claimInvariants, judgeAssumption, judgeTheorem } from "../claims.ts"
+import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersion, processToolchain, readLakefile, resolveLake, toolchainHint } from "../lean/index.ts"
 import type { Introspection, IntrospectedTheorem, LeanToolchain } from "../lean/index.ts"
 import { CORPUS, PROJECT_LEAN_ROOT, projectLayout } from "../pipeline/layout.ts"
 import type { ProjectLayout } from "../pipeline/layout.ts"
@@ -19,7 +20,7 @@ import { runVerifyPipeline } from "../pipeline/verify.ts"
 import type { VerifyEvidence } from "../pipeline/verify.ts"
 
 /** `ts-lean verify` (T-P2-10): extract → translate → `lake build` → the
- * axiom audit → theorem status, written as a `tsl-report/0` document
+ * axiom audit → theorem status, written as a `tsl-report/1` document
  * (EL-COMP-013) plus a text summary.
  *
  * The report never overstates. Per declaration it states what happened at
@@ -41,8 +42,7 @@ import type { VerifyEvidence } from "../pipeline/verify.ts"
  * codes: 0 pass; 1 a step failed or was skipped; 2 usage error, or the
  * project was refused before anything could be checked. */
 
-export const REPORT_FORMAT = "tsl-report/0"
-const ALLOWED: ReadonlySet<string> = new Set(ALLOWED_AXIOMS)
+export const REPORT_FORMAT = "tsl-report/1"
 /** The opaque externals of a generated library (`<Root>.External.`). */
 const externalPrefix = (root: string): string => `${root}.External.`
 
@@ -118,7 +118,7 @@ any) → audit → theorems (none without a proof library: nothing is claimed).
 Options:
   --gate                 CI mode: print the step results and failures only
                          (the per-declaration table is in the report)
-  --report <file>        tsl-report/0 output (default .reports/tsl/verify/report.json)
+  --report <file>        tsl-report/1 output (default .reports/tsl/verify/report.json)
   --digest <file>        also write the report's digest (tsl-report-digest/0:
                          its sha256 and size, the verdict, the step statuses,
                          the summary, every theorem's status and the register
@@ -342,7 +342,6 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   // Theorems: only what exists in the built environment.
   const kernelChecked = ctx.intro?.kernel.ok === true
   const theorems = (ctx.intro?.theorems ?? []).map((t: IntrospectedTheorem) => {
-    const proven = kernelChecked && t.axioms.every((a) => ALLOWED.has(a))
     const about = [...new Set(t.about.map((l) => entryOf(index, l)?.tsirId).filter((x): x is string => x !== undefined))].sort(byString)
     const externals = [...new Set([...t.about.filter((l) => l.startsWith(EXTERNAL_PREFIX)), ...t.hypotheses.flatMap((h) => h.externals)])].sort(byString)
     const reach = new Set<string>(about)
@@ -370,7 +369,8 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       assumptions.add(id)
       return { binder: h.binder, kind: h.kind, constant: h.constant, externals: h.externals, type: h.type, register: id }
     })
-    const status = proven ? "PROVEN" : "UNPROVEN"
+    // The one rule (claims.judgeTheorem): this assembler decides no claim level of its own.
+    const status = judgeTheorem({ name: t.name, kernelChecked, axioms: t.axioms }).level
     for (const id of about) rowById.get(id)?.theorems.push({ name: t.name, status })
     return {
       name: t.name,
@@ -424,10 +424,8 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
         }
       })(),
       proofLibrary: ctx.proofs,
-      claimLevels: {
-        PROVEN: "a Lean theorem that exists in the built proof library, replayed through the kernel with everything it depends on outside the Lean toolchain, axioms within {propext, Classical.choice, Quot.sound}; it holds under the assumptions and hypotheses listed with it",
-        UNPROVEN: "a theorem whose axioms include anything else (e.g. sorryAx), or that the kernel replay did not check; never a claim",
-      },
+      modules: [...ctx.modules].map((m) => ({ path: m.path, tsirHash: moduleHash(m) })).sort((a, b) => byString(a.path, b.path)),
+      claimLevels: CLAIM_LEVEL_DEFINITIONS,
     },
     steps,
     summary: {
@@ -444,18 +442,20 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       theoremsAboutNoDeclaration: count(theorems, (t) => t.about.length === 0),
       theoremsWithExternalHypotheses: count(theorems, (t) => t.hypotheses.some((h) => h.kind === "external")),
     },
-    assumptions: [...register.values()].sort((a, b) => byString(a.id, b.id)),
+    // Every register entry is a trust point the claims beside it rest on: ASSUMED (claims.judgeAssumption).
+    assumptions: [...register.values()].sort((a, b) => byString(a.id, b.id)).map((e) => ({ ...e, level: judgeAssumption(e).level })),
     declarations: rows,
     theorems,
   }
 }
 
-/* ---------------- tsl-report/0 validation ---------------- */
+/* ---------------- tsl-report/1 validation ---------------- */
 
-/** Structural validation of a `tsl-report/0` document (EL-COMP-013 §3): every
- * required key with its type, no undeclared key, and the claim invariants
- * (a PROVEN theorem has only allowed axioms; a `pass` verdict has every step
- * passed). Returns the problems (empty when valid). */
+/** Validation of a `tsl-report/1` document (EL-COMP-013 §6): every required
+ * key with its type, no undeclared key, a `pass` verdict only when every step
+ * passed, and then every claim level re-judged from the evidence the document
+ * records (`claimInvariants`). Any other format is refused. Returns the
+ * problems (empty when valid). */
 export function validateReport(report: unknown): string[] {
   const problems: string[] = []
   const obj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
@@ -484,17 +484,24 @@ export function validateReport(report: unknown): string[] {
       if (typeof v.line !== "number" || typeof v.column !== "number") problems.push(`${at}: line/column not numbers`)
     }
   }
+  // Another format (a tsl-report/0) has another shape: refused whole, never half-read.
+  if (obj(report) && typeof report.format === "string" && report.format !== REPORT_FORMAT) return [`report.format: ${JSON.stringify(report.format)} is not ${REPORT_FORMAT}: regenerate the report with ts-lean verify`]
   if (!keys("report", report, ["format", "verdict", "project", "steps", "summary", "assumptions", "declarations", "theorems"])) return problems
   if (report.format !== REPORT_FORMAT) problems.push(`report.format: ${JSON.stringify(report.format)} is not ${REPORT_FORMAT}`)
   oneOf("report.verdict", report.verdict, ["pass", "fail"])
-  if (keys("report.project", report.project, ["tsconfig", "sourceRoot", "scope", "tsirSchemaVersion", "tsirProducedVersion", "leanToolchain", "proofLibrary", "claimLevels"])) {
+  if (keys("report.project", report.project, ["tsconfig", "sourceRoot", "scope", "tsirSchemaVersion", "tsirProducedVersion", "leanToolchain", "proofLibrary", "modules", "claimLevels"])) {
     for (const k of ["tsconfig", "sourceRoot", "scope", "tsirSchemaVersion", "tsirProducedVersion", "leanToolchain"]) str(`report.project.${k}`, report.project[k])
     // A project verified without a proof library states it (`null`).
     if (report.project.proofLibrary !== null) str("report.project.proofLibrary", report.project.proofLibrary)
-    if (keys("report.project.claimLevels", report.project.claimLevels, ["PROVEN", "UNPROVEN"])) {
-      str("report.project.claimLevels.PROVEN", report.project.claimLevels.PROVEN)
-      str("report.project.claimLevels.UNPROVEN", report.project.claimLevels.UNPROVEN)
-    }
+    if (!Array.isArray(report.project.modules)) problems.push("report.project.modules: not an array")
+    else report.project.modules.forEach((m, i) => {
+      if (keys(`report.project.modules[${i}]`, m, ["path", "tsirHash"])) {
+        str(`report.project.modules[${i}].path`, m.path)
+        str(`report.project.modules[${i}].tsirHash`, m.tsirHash)
+      }
+    })
+    const levelWords = Object.keys(CLAIM_LEVEL_DEFINITIONS)
+    if (keys("report.project.claimLevels", report.project.claimLevels, levelWords)) for (const k of levelWords) str(`report.project.claimLevels.${k}`, report.project.claimLevels[k])
   }
   const failureOk = (at: string, f: unknown): void => {
     if (!keys(at, f, ["message", "lean", "theorem", "ts"])) return
@@ -526,9 +533,10 @@ export function validateReport(report: unknown): string[] {
   }
   if (!Array.isArray(report.assumptions)) problems.push("report.assumptions: not an array")
   else report.assumptions.forEach((a, i) => {
-    if (!keys(`report.assumptions[${i}]`, a, ["id", "kind", "statement", "scope", "modules", "decls", "source"])) return
+    if (!keys(`report.assumptions[${i}]`, a, ["id", "kind", "level", "statement", "scope", "modules", "decls", "source"])) return
     str(`report.assumptions[${i}].id`, a.id)
     str(`report.assumptions[${i}].kind`, a.kind)
+    str(`report.assumptions[${i}].level`, a.level)
     str(`report.assumptions[${i}].statement`, a.statement)
     oneOf(`report.assumptions[${i}].scope`, a.scope, ["module", "declaration", "theorem"])
     strArr(`report.assumptions[${i}].modules`, a.modules)
@@ -563,8 +571,6 @@ export function validateReport(report: unknown): string[] {
     oneOf(`${at}.status`, t.status, ["PROVEN", "UNPROVEN"])
     strArr(`${at}.axioms`, t.axioms)
     if (typeof t.kernelChecked !== "boolean") problems.push(`${at}.kernelChecked: not a boolean`)
-    if (t.status === "PROVEN" && Array.isArray(t.axioms) && t.axioms.some((a) => !ALLOWED.has(String(a)))) problems.push(`${at}: PROVEN with a disallowed axiom`)
-    if (t.status === "PROVEN" && t.kernelChecked !== true) problems.push(`${at}: PROVEN without the kernel replay`)
     strArr(`${at}.about`, t.about)
     strArr(`${at}.externals`, t.externals)
     strArr(`${at}.assumptions`, t.assumptions)
@@ -578,6 +584,8 @@ export function validateReport(report: unknown): string[] {
       if (h.kind === "external" && (typeof h.register !== "string" || !registered.has(h.register))) problems.push(`${at}.hypotheses[${j}]: an external hypothesis must be in the register`)
     })
   })
+  // The claim levels, re-judged from the recorded evidence (claims.ts, one rule).
+  problems.push(...claimInvariants(report))
   return problems
 }
 
@@ -617,7 +625,7 @@ function writeReport(path: string, report: unknown): string {
 
 export const DIGEST_FORMAT = "tsl-report-digest/0"
 
-/** The digest of a written `tsl-report/0` document (EL-COMP-013 §6): its
+/** The digest of a written `tsl-report/1` document (EL-COMP-013 §6): its
  * sha256 and size (so equal digests mean byte-identical reports), plus the
  * claim-level content in a reviewable form: the verdict, the step statuses,
  * the summary, every theorem's status and the assumption register's ids. */
@@ -647,7 +655,7 @@ export function evidenceContext(root: string, target: Pick<VerifyTarget, "layout
   return { root, lakeRoot: target.workspace, proofs: target.proofs, layout: target.layout, manifest: evidence.manifest, modules: evidence.modules, maps: evidence.maps, leanModules: evidence.leanModules, intro }
 }
 
-/** The `tsl-report/0` document of one pipeline run: evidence in, report out. */
+/** The `tsl-report/1` document of one pipeline run: evidence in, report out. */
 export function reportOf(root: string, target: Pick<VerifyTarget, "layout" | "workspace" | "proofs">, evidence: VerifyEvidence): Record<string, unknown> {
   const steps: ReportStep[] = evidence.steps.map((s) => ({ step: s.step, status: s.status, detail: s.detail, failures: s.failures }))
   return assembleReport(evidenceContext(root, target, evidence), steps) as Record<string, unknown>
@@ -658,7 +666,7 @@ function finish(args: VerifyArgs, root: string, target: VerifyTarget, evidence: 
   const problems = validateReport(report)
   if (problems.length > 0) {
     // An internal inconsistency: the report is not written, and verify fails.
-    for (const p of problems) console.error(`ts-lean internal error: invalid tsl-report/0: ${p}`)
+    for (const p of problems) console.error(`ts-lean internal error: invalid tsl-report/1: ${p}`)
     return { code: 1, report: null }
   }
   const text = writeReport(resolve(args.report), report)
