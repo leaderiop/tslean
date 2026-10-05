@@ -580,7 +580,7 @@ describe("the Object.create witness is outside realm assumption 6 (H-12)", () =>
 })
 
 /** T-P3-14: the widening check visits every flow the translator converts a
- * record at — the guard `packages/translate/test/widening-flows.test.ts` found
+ * record at — the retired black-box guard `widening-flows.test.ts` (T-FLOW-07) found
  * three it missed: an `as` cast / non-null assertion (`assumeCast`), a thrown
  * value (to the function's thrown type), and a `return` in a lambda whose type
  * is not a function type (its context inherits the enclosing result). */

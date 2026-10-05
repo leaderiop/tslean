@@ -3,7 +3,7 @@ id: T-FLOW-07
 title: "Replace the black-box widening guard with the conversion-point guard and recorded mutation checks"
 phase: FLOW
 lane: translate
-status: claimed
+status: in-progress
 owner: impl-T-FLOW-07
 claimed_at: 2026-10-05T07:41:10Z
 size: S

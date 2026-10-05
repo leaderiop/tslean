@@ -193,7 +193,7 @@ export const stmtKindCovered: { readonly [K in TsirStmt["k"]]: "leaf" | "positio
 /** The names the expression positions had before they were derived from
  * `FIELD_ROLES` (first position of a kind: the bare kind name; the others:
  * "<kind>.<part>"). Consumers select positions by these names (for example
- * `widening-flows.test.ts`), so they are kept; a field without an alias is
+ * `flows.test.ts`), so they are kept; a field without an alias is
  * listed under its path. */
 const LEGACY_NAMES: Readonly<Record<string, string>> = {
   "expr.field.obj": "field",
