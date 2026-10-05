@@ -5,7 +5,12 @@ import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { FACADE, facadeNames } from "../src/facade.ts"
 import type { FacadeCall, FacadeEmission } from "../src/facade.ts"
 import { TranslatorRefusal } from "../src/refusal.ts"
-import { lean } from "./support/lean-probe.ts"
+import { pathToFileURL } from "node:url"
+import { join } from "node:path"
+import type { TsirModule } from "@ts-lean/tsir"
+import { extractProgram } from "../../front/src/extract.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
+import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { translateOne } from "./support/translate-one.ts"
 
 /** T-BLT-07: the translator emits a library call by its recorded FORM. `FACADE` is the whole of its library
@@ -212,5 +217,35 @@ describe("the facade's names exist in TsLean (real Lean)", () => {
   it("control: a name the facade does not have is rejected by the same probe", { timeout: 400000 }, async () => {
     const result = await lean("import TsLean\n#check @TsLean.es_Array_prototype.concat\n")
     expect(result.status).not.toBe(0)
+  })
+})
+
+/** `String.split` on a string-literal-typed receiver (`s: "a,b,c"`, a `const` of literal type) is the same form as on a
+ * `string`: the emitted Lean evaluates to what Node computes (the fixture is shared with the front's lowering test). */
+describe("split on a string-literal receiver agrees with Node (real Lean)", () => {
+  const REL = "packages/translate/test/fixtures/string-literal-receiver/input.ts"
+  const lit = (text: string): string => `s ${JSON.stringify(text)}`
+  const list = (xs: readonly string[]): string => `[${xs.map(lit).join(", ")}]`
+
+  it("emits the String.split row and type-checks and evaluates to the Node results", { timeout: 400000 }, async () => {
+    const { program } = await extractProgram("packages/translate/test/fixtures/string-literal-receiver/tsconfig.json", { repoRoot: REPO })
+    const mod = program.modules.find((m) => m.path === REL) as TsirModule
+    const body = moduleText(mod).join("\n")
+    expect(body).toContain("TsLean.JsString.split s (some sep) none")
+    expect(body).toContain('TsLean.JsString.split s (some (TsLean.JsString.ofUtf16 "-")) none')
+    expect(body).toMatch(/TsLean\.JsString\.split s \(some \(TsLean\.JsString\.ofUtf16 ","\)\) \(some \(TsLean\.JsNum\.int 2\)\)/)
+    const node = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (...args: string[]) => string[]>
+    const guards = [
+      `#guard (literalParam (ε := Empty) (${lit("a,b,c")}) (${lit(",")})).run = some (.ok ${list(node["literalParam"]!("a,b,c", ","))})`,
+      `#guard (literalParam (ε := Empty) (${lit("a,b,c")}) (${lit("")})).run = some (.ok ${list(node["literalParam"]!("a,b,c", ""))})`,
+      `#guard (literalConst (ε := Empty)).run = some (.ok ${list(node["literalConst"]!())})`,
+      `#guard (literalLimit (ε := Empty) (${lit("a,b,c")})).run = some (.ok ${list(node["literalLimit"]!("a,b,c"))})`,
+      `#guard (literalNoSep (ε := Empty) (${lit("abc")})).run = some (.ok ${list(node["literalNoSep"]!("abc"))})`,
+      `#guard (plainParam (ε := Empty) (${lit("p,q")})).run = some (.ok ${list(node["plainParam"]!("p,q"))})`,
+    ]
+    const text = `${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\ndef s (x : String) : JsString := JsString.ofUtf16 x\n${guards.join("\n")}\n`
+    const result = await lean(text)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
   })
 })

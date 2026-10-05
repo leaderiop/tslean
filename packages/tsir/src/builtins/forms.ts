@@ -255,7 +255,8 @@ const FORMS: Record<FormId, CallForm> = {
     },
   },
   "Array.isArray": { id: "Array.isArray", args: { min: 1, max: 1 }, accepts: () => undefined },
-  "String.split": { id: "String.split", args: { min: 0, max: 2 }, accepts: (call) => (call.receiver !== null && call.receiver.k === "str" ? undefined : "the receiver is not a string value") },
+  // A string-literal-typed receiver (`s: "a,b"`, a `const` of literal type) is a string value: one rule, here.
+  "String.split": { id: "String.split", args: { min: 0, max: 2 }, accepts: (call) => (call.receiver !== null && (call.receiver.k === "str" || (call.receiver.k === "lit" && typeof call.receiver.value === "string")) ? undefined : "the receiver is not a string value") },
   "Math.max": { id: "Math.max", args: { min: 0, max: Infinity }, accepts: (call) => (call.args.every(isNumType) ? undefined : "a `Math.max` argument that is not a plain number") },
   "Math.min": { id: "Math.min", args: { min: 0, max: Infinity }, accepts: (call) => (call.args.every(isNumType) ? undefined : "a `Math.min` argument that is not a plain number") },
   "Math.floor": { id: "Math.floor", args: { min: 1, max: 1 }, accepts: (call) => (isNumType(call.args[0]!) ? undefined : "a `Math.floor` argument that is not a plain number") },
@@ -287,7 +288,7 @@ export function formById(id: FormId): CallForm {
   return FORMS[id]
 }
 
-/** `translate/src/expr.ts#libRow`'s re-derivation (no checker facts): which
+/** The checker-free derivation (the front's `selectForm` without checker facts, shared by the `tsir/0.2` migration): which
  * forms of a row apply, in declaration order, evaluated against `FormCall`'s
  * TSIR types alone. */
 export function selectForm(row: { readonly forms: readonly { readonly id: string }[] }, call: FormCall, types: TypeResolver, facts?: CallShapeFacts):
@@ -349,7 +350,8 @@ export function deriveLibCallForm(expr: LibCall, types: TypeResolver): ReturnTyp
 }
 
 /** The call form of a `libCall`: the recorded `form` (`tsir/0.3`, a decoded `tsir/0.2` document) when
- * present, else the derivation. `null` for a `pkg:` model, and for an ES call no form accepts. T-BLT-07
+ * present, else the derivation (hand-built nodes only). `null` for a `pkg:` model, and for an ES call no form
+ * accepts. The translator and the SMT encoder read the form here and never derive it themselves. T-BLT-08
  * makes the field required and deletes the derivation branch. */
 export function libCallForm(expr: LibCall, types: TypeResolver): FormId | null {
   if (expr.form !== undefined) return expr.form

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { FormId } from "@ts-lean/tsir/builtins"
 import { missingOnWidening } from "../../front/src/ownership/exact.ts"
 import { applyConversion, conversion, declaredIndexKeepsOption, spreadReadAt } from "../src/convert.ts"
 import type { Conversion, ConversionSite } from "../src/convert.ts"
@@ -272,11 +273,12 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
 describe("a library callback argument keeps its arity (libCall / extCall `parameter` sites)", () => {
   const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
   const variable = (name: string, type: TsirType): TsirExpr => ({ k: "var", ref: `l:${name}`, type, span: SPAN }) as unknown as TsirExpr
-  const call = (model: string, args: readonly TsirExpr[], type: TsirType, receiver: TsirExpr | null): TsirExpr => ({ k: "libCall", model, form: null, receiver, args, type, span: SPAN }) as unknown as TsirExpr
+  // The form is the front end's recorded decision (`libCall.form`), which the translator reads.
+  const call = (model: string, form: FormId, args: readonly TsirExpr[], type: TsirType, receiver: TsirExpr | null): TsirExpr => ({ k: "libCall", model, form, receiver, args, type, span: SPAN }) as unknown as TsirExpr
   const extCall = (ext: string, args: readonly TsirExpr[], type: TsirType, receiver: TsirExpr): TsirExpr => ({ k: "extCall", ext, receiver, args, type, span: SPAN }) as unknown as TsirExpr
   /** Dst elements, so a callback declared at `Src` converts without an absent slot. */
   const DST_XS = array(R("Dst"))
-  const map = (callback: TsirType, model = "lib:es/Array#prototype.map") => translateOne({ expr: call(model, [variable("f", callback)], array(NUM), variable("xs", DST_XS)) }, { types: TYPES, params: { xs: DST_XS, f: callback } })
+  const map = (callback: TsirType, model = "lib:es/Array#prototype.map") => translateOne({ expr: call(model, callback.k === "fn" && callback.params.length === 2 ? "Array.map:idx" : "Array.map", [variable("f", callback)], array(NUM), variable("xs", DST_XS)) }, { types: TYPES, params: { xs: DST_XS, f: callback } })
 
   it("a 1-parameter function value is converted over ONE parameter: calling is false at a library parameter site", () => {
     const { outcome, declarationText } = map(fn([R("Src")], NUM))
@@ -333,7 +335,7 @@ describe("a library callback argument keeps its arity (libCall / extCall `parame
   it("a module constant's library argument is a flow site of the constant's flows too (constantFlows reads the same facts)", () => {
     const items = (type: TsirType): TsirExpr => ({ k: "array", items: [], type, span: SPAN }) as unknown as TsirExpr
     // `[].concat([])`: a pure row; the argument (`Dst[]`) lands in the result (`Src[]`) element-wise.
-    const value = call("lib:es/Array#prototype.concat", [items(array(R("Dst")))], array(R("Src")), items(array(R("Src"))))
+    const value = call("lib:es/Array#prototype.concat", "Array.concat", [items(array(R("Dst")))], array(R("Src")), items(array(R("Src"))))
     const constant = { id: "v:input.ts#K", name: "K", exported: true, type: array(R("Src")), value, span: SPAN } as unknown as TsirConst
     const { outcome, text } = translateOne({ module: moduleOf("input.ts", { types: TYPES, constants: [constant] }) })
     expect(outcome.status, text).toBe("emitted")

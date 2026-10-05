@@ -145,6 +145,12 @@ describe("(c) a tsir/0.3 libCall that breaks the form contract fails to decode, 
     expect(() => decodeTsirModule(SCHEMA_VERSION, doc)).toThrow(/libCall lib:es\/Set#prototype\.has at apps\/security-label\.ts:\d+: form Set\.has takes 1 argument\(s\), got 2/)
   })
 
+  it("too few arguments for the form", () => {
+    const { doc, call } = withSetHas()
+    call["args"] = []
+    expect(() => decodeTsirModule(SCHEMA_VERSION, doc)).toThrow(/libCall lib:es\/Set#prototype\.has at apps\/security-label\.ts:\d+: form Set\.has takes 1 argument\(s\), got 0/)
+  })
+
   it("an ES call with form null", () => {
     const { doc, call } = withSetHas()
     call["form"] = null
@@ -163,6 +169,47 @@ describe("(d) a tsir/0.2 libCall no form accepts fails to decode, naming the cal
     // The same call, as a 0.3 document, is refused by the row's forms, not derived.
     call["form"] = "Map.new"
     expect(() => decodeTsirModule(SCHEMA_VERSION, doc)).toThrow(/libCall lib:es\/Map#constructor .*form Map\.new takes 0 argument\(s\), got 1/)
+  })
+})
+
+describe("(d') too few arguments, and the `{ types }` context of a module decode", () => {
+  const span = { file: "apps/security-label.ts", start: 0, end: 1, line: 1, column: 1 }
+  const RECORD = { k: "record", id: "t:other.ts#R", name: "R", fields: [], exact: true }
+  const ref = { k: "ref", decl: RECORD.id }
+  const numAlias = { k: "alias", id: "t:other.ts#Score", name: "Score", target: { k: "num" } }
+  const aliasRef = { k: "ref", decl: numAlias.id }
+
+  /** The golden with its first Set.has call rewritten into a comparator `sort` over `elem`, and every form stripped. */
+  const withSort = (elem: unknown): Json => {
+    const doc = structuredClone(goldens.get("apps__security-label.tsir.json")) as Json
+    const call = libCalls(doc).find((c) => c["model"] === "lib:es/Set#prototype.has")!
+    const arrayType = { k: "array", elem, readonly: false }
+    const cmp = { k: "var", ref: "l:cmp", span, type: { k: "fn", params: [elem, elem], result: { k: "num" }, throws: null } }
+    for (const key of Object.keys(call)) delete call[key]
+    Object.assign(call, { k: "libCall", model: "lib:es/Array#prototype.sort", receiver: { k: "var", ref: "l:xs", span, type: arrayType }, args: [cmp], span, type: arrayType })
+    return stripForms(doc) as Json
+  }
+  const formOf = (module: { readonly functions: readonly unknown[] }): unknown => libCalls(module).find((c) => c["model"] === "lib:es/Array#prototype.sort")!["form"]
+
+  it("a tsir/0.2 call with too few arguments for every form of its row is refused, naming the call", () => {
+    const doc = structuredClone(goldens.get("apps__security-label.tsir.json")) as Json
+    libCalls(doc).find((c) => c["model"] === "lib:es/Set#prototype.has")!["args"] = []
+    expect(() => decodeTsirModule(TSIR_0_2, stripForms(doc), { types: allTypes })).toThrow(/ts-lean\/tsir: libCall lib:es\/Set#prototype\.has at apps\/security-label\.ts:\d+: no call form accepts this call \(Set\.has expects 1 argument\(s\)\)/)
+  })
+
+  it("a module whose element type is declared by ANOTHER module derives its form only with the `{ types }` context", () => {
+    const doc = withSort(ref)
+    expect(() => decodeTsirModule(TSIR_0_2, doc)).toThrow(/libCall lib:es\/Array#prototype\.sort at apps\/security-label\.ts:\d+: no call form accepts this call/)
+    expect(formOf(decodeTsirModule(TSIR_0_2, doc, { types: [RECORD] } as never))).toBe("Array.sort:cmp")
+    // The program-level decode sees the declaration through another module of the document.
+    const other = { ...(structuredClone(goldens.get("apps__security-label.tsir.json")) as Json), path: "other.ts", types: [RECORD], functions: [], constants: [] }
+    expect(formOf(decodeTsirProgram(program(TSIR_0_2, [doc, other])).modules[0] as never)).toBe("Array.sort:cmp")
+  })
+
+  it("an element type that is an ALIAS of a plain type is followed to it", () => {
+    const doc = withSort(aliasRef)
+    const module = decodeTsirModule(TSIR_0_2, { ...doc, types: [...(doc["types"] as unknown[]), numAlias] })
+    expect(formOf(module)).toBe("Array.sort:cmp")
   })
 })
 
@@ -185,6 +232,15 @@ describe("libCallForm reads the recorded form and derives only when it is absent
     expect(libCallForm({ ...bare, model: "pkg:effect/Effect#succeed" }, types)).toBeNull()
   })
 
+  it("libCallThrows is \"unknown\", not null, for an ES call that has no form and derives none (T-BLT-08 turns this into the type-level guarantee)", () => {
+    const { form: _recorded, ...bare } = setHas()
+    // A `Set.has` whose argument is not of the element kind: no form accepts it.
+    const refused = { ...bare, args: [{ ...bare.args[0]!, type: { k: "num" } }] } as Extract<TsirExpr, { readonly k: "libCall" }>
+    expect(libCallForm(refused, types)).toBeNull()
+    expect(libCallThrows(refused, types)).toBe("unknown")
+    expect(libCallThrows(bare, types)).toBeNull()
+  })
+
   it("libCallThrows judges the recorded form", () => {
     expect(libCallThrows(setHas(), types)).toBeNull()
     expect(libCallThrows({ ...setHas(), model: "pkg:effect/Effect#succeed", form: null }, types)).toBe("unknown")
@@ -200,5 +256,29 @@ describe("the derivation resolves declared types like the front-end does", () =>
     const call = (elem: unknown): never => ({ k: "libCall", model: "lib:es/Array#prototype.sort", receiver: { k: "var", ref: "l:xs", span, type: { k: "array", elem } }, args: [cmp], span, type: { k: "array", elem } }) as never
     expect(libCallForm(call(ref), declResolver(new Map([[record.id, record]]) as never))).toBe("Array.sort:cmp")
     expect(libCallForm(call(ref), declResolver(new Map() as never))).toBeNull()
+  })
+
+  it("an element type that is an alias is followed to its target: alias of a plain type, alias chain to a record, alias of undefined", () => {
+    const span = { file: "src/a.ts", start: 0, end: 1, line: 1, column: 1 }
+    const record = { k: "record", id: "t:src/a.ts#R", name: "R", fields: [], exact: true }
+    const alias = (id: string, target: unknown) => ({ k: "alias", id, name: id, target })
+    const ref = (decl: string) => ({ k: "ref", decl }) as const
+    const decls = new Map<string, unknown>([
+      ["t:src/a.ts#Score", alias("t:src/a.ts#Score", { k: "num" })],
+      ["t:src/a.ts#Alias1", alias("t:src/a.ts#Alias1", ref("t:src/a.ts#Alias2"))],
+      ["t:src/a.ts#Alias2", alias("t:src/a.ts#Alias2", ref(record.id))],
+      ["t:src/a.ts#Gap", alias("t:src/a.ts#Gap", { k: "undef" })],
+      [record.id, record],
+    ])
+    const resolver = declResolver(decls as never)
+    const sortOf = (elem: unknown): never => {
+      const cmp = { k: "var", ref: "l:cmp", span, type: { k: "fn", params: [elem, elem], result: { k: "num" } } }
+      return { k: "libCall", model: "lib:es/Array#prototype.sort", receiver: { k: "var", ref: "l:xs", span, type: { k: "array", elem } }, args: [cmp], span, type: { k: "array", elem } } as never
+    }
+    expect(libCallForm(sortOf(ref("t:src/a.ts#Score")), resolver)).toBe("Array.sort:cmp")
+    expect(libCallForm(sortOf(ref("t:src/a.ts#Alias1")), resolver)).toBe("Array.sort:cmp")
+    expect(libCallForm(sortOf(ref("t:src/a.ts#Gap")), resolver)).toBeNull()
+    expect(resolver.resolve(ref("t:src/a.ts#Alias1"))).toEqual(ref(record.id))
+    expect(resolver.resolve(ref("t:src/a.ts#Score"))).toEqual({ k: "num" })
   })
 })

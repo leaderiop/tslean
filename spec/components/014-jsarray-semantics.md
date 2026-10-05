@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-014 |
-> | Revision | 1.6 |
+> | Revision | 1.7 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.7 (2026-10-05): CCR-EL-209 — T-BLT-07 (C03.1, C03.2, C03.6; D-03 §8) replaces the registry/row agreement test of §6.3 by a structural guarantee: the translator's facade table (`packages/translate/src/facade.ts`) is keyed by the recorded call form (`libCall.form`) and is complete by type, so a form without a row is a compile error, and the translator no longer re-derives the call shape from the types. No modelled shape changes and the generated Lean is byte-identical. |
 > | Change History | 1.6 (2026-10-05): CCR-EL-203 — T-BLT-06 (C03.6; D-03 §6) names the call forms of every Array row in §6.3: the selected form is recorded on the `libCall` (`libCall.form`, EL-COMP-005 revision 1.15 §6.2, `tsir/0.3`), so the translator reads the shape the front-end modelled instead of re-deriving it from the types. No modelled shape changes. |
 > | Change History | 1.5 (2026-09-30): CCR-EL-175 — T-P2-30 models the index argument of the callback methods (§1, §6, §6.3): a callback that declares `(element, index)` (`reduce`: `(accumulator, element, index)`) lowers to the index-passing rows `mapIdxM`/`filterIdxM`/`findIdxM`/`someIdxM`/`everyIdxM`/`reduceIdxM`, which pass the position as `JsNum.int k` with the same order, short-circuiting, call count and fault propagation as the index-free rows (Node grid rows with a callback that throws at every position); the index parameter must be typed `number` and the array argument stays refused. A predicate (`filter`, `find`, `some`, `every`) must return a boolean: JavaScript tests any other result for truthiness, which no row models, so such a call is the opaque external (it previously reached the Boolean row and did not elaborate). The `ReadonlyArray` forms of `slice`, `concat`, `includes` and `indexOf` get the rows of the `Array` forms. |
 > | Change History | 1.4 (2026-09-30): CCR-EL-171 — T-P2-29 routes `Array#sort` to the facade (§6.3) and makes every sort row exact (§7): `sort()` on `string[]` is `sortDefaultStr` (UTF-16 code-unit order, total, pure), `sort()` on `number[]` stays `sortDefault`, and `sort(cmp)`/`toSorted(cmp)` call the comparator on every ordered pair and answer only for a consistent comparator, whose stable result is unique; a throwing, frac-valued or inconsistent comparator fails the model. The former documented divergence (a cyclic comparator that never contradicted itself on an evaluated pair got a deterministic, engine-independent answer that Node need not agree with) is removed, and the §8 refusal of the string default sort is lifted. |
@@ -160,8 +161,10 @@ the model raises the catchable `thrown .typeError`. A proof may rely on
 The front-end lowers a call to a `libCall` only when its registry entry is
 `modelled`, which means the translator has a row onto the facade; an entry
 without a faithful row is `opaque` and the call is the opaque external
-(`extCall`), never a facade name that does not exist (a test checks the whole
-registry in both directions). A row models one **call shape**; a call of any
+(`extCall`), never a facade name that does not exist. The translator's facade
+table is keyed by the recorded call form (`libCall.form`, below) and is
+complete by type: a form without a row is a compile error, not a test failure,
+and a test probes every name the rows emit in real Lean. A row models one **call shape**; a call of any
 other shape is the opaque external, decided by the front-end from the
 checker's signature and the operand types, never guessed:
 

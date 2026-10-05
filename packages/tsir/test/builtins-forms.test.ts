@@ -114,6 +114,16 @@ describe("builtins/forms — spec 014 §6.3 / 015 §2-4 call shapes", () => {
     expect(selectForm(rowOf("lib:es/Math#max"), { receiver: null, args: [num, num, num], result: num }, identity).k).toBe("form")
   })
 
+  it("String.split treats a string-literal receiver as a string; a number or non-literal receiver is not (T-BLT-07)", () => {
+    const row = rowOf("lib:es/String#prototype.split")
+    const accepted = (receiver: TsirType) => selectForm(row, { receiver, args: [str], result: strArray }, identity).k
+    expect(accepted({ k: "lit", value: "a,b" } as TsirType)).toBe("form")
+    expect(accepted({ k: "lit", value: 1 } as TsirType)).toBe("unmodelled")
+    expect(accepted({ k: "lit", value: true } as TsirType)).toBe("unmodelled")
+    expect(accepted(num)).toBe("unmodelled")
+    expect(accepted({ k: "array", elem: str, readonly: false })).toBe("unmodelled")
+  })
+
   it("Map.new (no args) and Set.new:array (an array arg) are modelled; the copy/entries forms are not yet", () => {
     expect(selectForm(rowOf("lib:es/Map#constructor"), { receiver: null, args: [], result: { k: "map", key: str, value: num } }, identity).k).toBe("form")
     expect(selectForm(rowOf("lib:es/Set#constructor"), { receiver: null, args: [], result: { k: "set", elem: num } }, identity).k).toBe("form")
