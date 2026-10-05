@@ -8,7 +8,7 @@ owner: impl-T-FLOW-11
 claimed_at: 2026-10-05T12:17Z
 size: M
 priority: critical-path
-depends_on: [T-FLOW-08, T-CHK-06, T-BLT-05, T-BLT-01]
+depends_on: [T-FLOW-08, T-CHK-06, T-BLT-05, T-BLT-01, T-FLOW-06]
 human_gate: null
 touches:
   - "packages/cli/test/golden/corpus.report.digest.json"
