@@ -1,0 +1,867 @@
+{
+  "assumptions": [],
+  "constants": [],
+  "externals": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "field",
+            "name": "_tag",
+            "obj": {
+              "k": "var",
+              "ref": "l:e",
+              "span": {
+                "column": 47,
+                "end": 1000,
+                "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+                "line": 23,
+                "start": 999
+              },
+              "type": {
+                "decl": "t:packages/front/test/fixtures/effect-adapter/data.ts#Empty",
+                "k": "ref"
+              }
+            },
+            "optionalChain": false,
+            "span": {
+              "column": 47,
+              "end": 1005,
+              "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+              "line": 23,
+              "start": 999
+            },
+            "type": {
+              "k": "lit",
+              "value": "Empty"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/data.ts#emptyTag",
+      "name": "emptyTag",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:e",
+          "name": "e",
+          "type": {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/data.ts#Empty",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 25,
+        "end": 1005,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 23,
+        "start": 977
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cases": [
+            {
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "field",
+                    "name": "id",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:e",
+                      "span": {
+                        "column": 14,
+                        "end": 1336,
+                        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+                        "line": 33,
+                        "start": 1335
+                      },
+                      "type": {
+                        "decl": "t:packages/front/test/fixtures/effect-adapter/data.ts#NotFound",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 14,
+                      "end": 1339,
+                      "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+                      "line": 33,
+                      "start": 1335
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "NotFound"
+                ]
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "field",
+                    "name": "reason",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:e",
+                      "span": {
+                        "column": 14,
+                        "end": 1374,
+                        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+                        "line": 35,
+                        "start": 1373
+                      },
+                      "type": {
+                        "decl": "t:packages/front/test/fixtures/effect-adapter/data.ts#Invalid",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 14,
+                      "end": 1381,
+                      "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+                      "line": 35,
+                      "start": 1373
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "Invalid"
+                ]
+              }
+            },
+            {
+              "body": [
+                {
+                  "k": "return",
+                  "value": {
+                    "k": "field",
+                    "name": "name",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:e",
+                      "span": {
+                        "column": 14,
+                        "end": 1416,
+                        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+                        "line": 37,
+                        "start": 1415
+                      },
+                      "type": {
+                        "decl": "t:packages/front/test/fixtures/effect-adapter/data.ts#Missing",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 14,
+                      "end": 1421,
+                      "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+                      "line": 37,
+                      "start": 1415
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  }
+                }
+              ],
+              "fallsThrough": false,
+              "match": {
+                "k": "literal",
+                "values": [
+                  "Missing"
+                ]
+              }
+            }
+          ],
+          "default": null,
+          "k": "switch",
+          "scrutinee": {
+            "k": "field",
+            "name": "_tag",
+            "obj": {
+              "k": "var",
+              "ref": "l:e",
+              "span": {
+                "column": 11,
+                "end": 1292,
+                "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+                "line": 31,
+                "start": 1291
+              },
+              "type": {
+                "decl": "t:packages/front/test/fixtures/effect-adapter/data.ts#AnyFailure",
+                "k": "ref"
+              }
+            },
+            "optionalChain": false,
+            "span": {
+              "column": 11,
+              "end": 1297,
+              "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+              "line": 31,
+              "start": 1291
+            },
+            "type": {
+              "decl": "t:packages/front/test/fixtures/effect-adapter/data.ts#EnumInvalidMissingNotFound",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/data.ts#errorKey",
+      "name": "errorKey",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:e",
+          "name": "e",
+          "type": {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/data.ts#AnyFailure",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 25,
+        "end": 1427,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 30,
+        "start": 1252
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "field",
+            "name": "code",
+            "obj": {
+              "k": "var",
+              "ref": "l:e",
+              "span": {
+                "column": 52,
+                "end": 1606,
+                "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+                "line": 45,
+                "start": 1605
+              },
+              "type": {
+                "decl": "t:packages/front/test/fixtures/effect-adapter/data.ts#Invalid",
+                "k": "ref"
+              }
+            },
+            "optionalChain": false,
+            "span": {
+              "column": 52,
+              "end": 1611,
+              "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+              "line": 45,
+              "start": 1605
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/data.ts#invalidCode",
+      "name": "invalidCode",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:e",
+          "name": "e",
+          "type": {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/data.ts#Invalid",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 28,
+        "end": 1611,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 45,
+        "start": 1581
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "arg": {
+              "k": "var",
+              "ref": "l:v",
+              "span": {
+                "column": 51,
+                "end": 1480,
+                "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+                "line": 41,
+                "start": 1479
+              },
+              "type": {
+                "decl": "t:packages/front/test/fixtures/effect-adapter/data.ts#Verdict",
+                "k": "ref"
+              }
+            },
+            "k": "typeTest",
+            "op": "tagEq",
+            "span": {
+              "column": 62,
+              "end": 1499,
+              "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+              "line": 41,
+              "start": 1490
+            },
+            "type": {
+              "k": "bool"
+            },
+            "value": "Granted"
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/data.ts#isGranted",
+      "name": "isGranted",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:v",
+          "name": "v",
+          "type": {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/data.ts#Verdict",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 26,
+        "end": 1499,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 41,
+        "start": 1454
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "field",
+            "name": "left",
+            "obj": {
+              "k": "var",
+              "ref": "l:p",
+              "span": {
+                "column": 46,
+                "end": 1547,
+                "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+                "line": 43,
+                "start": 1546
+              },
+              "type": {
+                "decl": "t:packages/front/test/fixtures/effect-adapter/data.ts#Pair",
+                "k": "ref"
+              }
+            },
+            "optionalChain": false,
+            "span": {
+              "column": 46,
+              "end": 1552,
+              "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+              "line": 43,
+              "start": 1546
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/data.ts#pairLeft",
+      "name": "pairLeft",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:p",
+          "name": "p",
+          "type": {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/data.ts#Pair",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 25,
+        "end": 1552,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 43,
+        "start": 1525
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "packages/front/test/fixtures/effect-adapter/data.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#AppErrorNotFound",
+      "k": "record",
+      "name": "AppErrorNotFound"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "reason",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "code",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#AppErrorInvalid",
+      "k": "record",
+      "name": "AppErrorInvalid"
+    },
+    {
+      "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#AppError",
+      "k": "union",
+      "name": "AppError",
+      "tagField": "_tag",
+      "variants": [
+        {
+          "record": "t:packages/front/test/fixtures/effect-adapter/data.ts#AppErrorNotFound",
+          "tag": "NotFound"
+        },
+        {
+          "record": "t:packages/front/test/fixtures/effect-adapter/data.ts#AppErrorInvalid",
+          "tag": "Invalid"
+        }
+      ]
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "subject",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#VerdictGranted",
+      "k": "record",
+      "name": "VerdictGranted"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "subject",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "why",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#VerdictRefused",
+      "k": "record",
+      "name": "VerdictRefused"
+    },
+    {
+      "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#Verdict",
+      "k": "union",
+      "name": "Verdict",
+      "tagField": "_tag",
+      "variants": [
+        {
+          "record": "t:packages/front/test/fixtures/effect-adapter/data.ts#VerdictGranted",
+          "tag": "Granted"
+        },
+        {
+          "record": "t:packages/front/test/fixtures/effect-adapter/data.ts#VerdictRefused",
+          "tag": "Refused"
+        }
+      ]
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "reason",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "code",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#AnyFailureInvalid",
+      "k": "record",
+      "name": "AnyFailureInvalid"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#AnyFailureNotFound",
+      "k": "record",
+      "name": "AnyFailureNotFound"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "name",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#AnyFailureMissing",
+      "k": "record",
+      "name": "AnyFailureMissing"
+    },
+    {
+      "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#AnyFailure",
+      "k": "union",
+      "name": "AnyFailure",
+      "tagField": "_tag",
+      "variants": [
+        {
+          "record": "t:packages/front/test/fixtures/effect-adapter/data.ts#AnyFailureInvalid",
+          "tag": "Invalid"
+        },
+        {
+          "record": "t:packages/front/test/fixtures/effect-adapter/data.ts#AnyFailureNotFound",
+          "tag": "NotFound"
+        },
+        {
+          "record": "t:packages/front/test/fixtures/effect-adapter/data.ts#AnyFailureMissing",
+          "tag": "Missing"
+        }
+      ]
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "NotFound"
+          }
+        },
+        {
+          "name": "id",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#NotFound",
+      "k": "record",
+      "name": "NotFound"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "Invalid"
+          }
+        },
+        {
+          "name": "reason",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "code",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#Invalid",
+      "k": "record",
+      "name": "Invalid"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "Granted"
+          }
+        },
+        {
+          "name": "subject",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#Granted",
+      "k": "record",
+      "name": "Granted"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "Refused"
+          }
+        },
+        {
+          "name": "subject",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "why",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#Refused",
+      "k": "record",
+      "name": "Refused"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "left",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "right",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#Pair",
+      "k": "record",
+      "name": "Pair"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "Empty"
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#Empty",
+      "k": "record",
+      "name": "Empty"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "Missing"
+          }
+        },
+        {
+          "name": "name",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#Missing",
+      "k": "record",
+      "name": "Missing"
+    },
+    {
+      "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#EnumInvalidMissingNotFound",
+      "k": "enum",
+      "members": [
+        "Invalid",
+        "Missing",
+        "NotFound"
+      ],
+      "name": "EnumInvalidMissingNotFound"
+    },
+    {
+      "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#EnumGrantedRefused",
+      "k": "enum",
+      "members": [
+        "Granted",
+        "Refused"
+      ],
+      "name": "EnumGrantedRefused"
+    }
+  ]
+}
+

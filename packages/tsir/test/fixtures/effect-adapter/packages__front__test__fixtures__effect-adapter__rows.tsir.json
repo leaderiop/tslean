@@ -1,0 +1,2661 @@
+{
+  "assumptions": [],
+  "constants": [],
+  "externals": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "items": [
+                  {
+                    "k": "item",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:a",
+                      "span": {
+                        "column": 15,
+                        "end": 1533,
+                        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                        "line": 32,
+                        "start": 1532
+                      },
+                      "type": {
+                        "args": [
+                          {
+                            "k": "num"
+                          },
+                          {
+                            "args": [],
+                            "k": "lib",
+                            "model": "lib:ts/never#type"
+                          },
+                          {
+                            "args": [],
+                            "k": "lib",
+                            "model": "lib:ts/never#type"
+                          }
+                        ],
+                        "k": "lib",
+                        "model": "pkg:effect/Effect#Effect"
+                      }
+                    }
+                  },
+                  {
+                    "k": "item",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:b",
+                      "span": {
+                        "column": 18,
+                        "end": 1536,
+                        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                        "line": 32,
+                        "start": 1535
+                      },
+                      "type": {
+                        "args": [
+                          {
+                            "k": "str"
+                          },
+                          {
+                            "args": [],
+                            "k": "lib",
+                            "model": "lib:ts/never#type"
+                          },
+                          {
+                            "args": [],
+                            "k": "lib",
+                            "model": "lib:ts/never#type"
+                          }
+                        ],
+                        "k": "lib",
+                        "model": "pkg:effect/Effect#Effect"
+                      }
+                    }
+                  }
+                ],
+                "k": "array",
+                "span": {
+                  "column": 14,
+                  "end": 1537,
+                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                  "line": 32,
+                  "start": 1531
+                },
+                "type": {
+                  "elems": [
+                    {
+                      "args": [
+                        {
+                          "k": "num"
+                        },
+                        {
+                          "args": [],
+                          "k": "lib",
+                          "model": "lib:ts/never#type"
+                        },
+                        {
+                          "args": [],
+                          "k": "lib",
+                          "model": "lib:ts/never#type"
+                        }
+                      ],
+                      "k": "lib",
+                      "model": "pkg:effect/Effect#Effect"
+                    },
+                    {
+                      "args": [
+                        {
+                          "k": "str"
+                        },
+                        {
+                          "args": [],
+                          "k": "lib",
+                          "model": "lib:ts/never#type"
+                        },
+                        {
+                          "args": [],
+                          "k": "lib",
+                          "model": "lib:ts/never#type"
+                        }
+                      ],
+                      "k": "lib",
+                      "model": "pkg:effect/Effect#Effect"
+                    }
+                  ],
+                  "k": "tuple",
+                  "readonly": false
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#all",
+            "receiver": null,
+            "span": {
+              "column": 3,
+              "end": 1538,
+              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+              "line": 32,
+              "start": 1520
+            },
+            "type": {
+              "args": [
+                {
+                  "elems": [
+                    {
+                      "k": "num"
+                    },
+                    {
+                      "k": "str"
+                    }
+                  ],
+                  "k": "tuple",
+                  "readonly": false
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#all"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#allRow",
+      "name": "allRow",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "args": [
+              {
+                "k": "num"
+              },
+              {
+                "args": [],
+                "k": "lib",
+                "model": "lib:ts/never#type"
+              },
+              {
+                "args": [],
+                "k": "lib",
+                "model": "lib:ts/never#type"
+              }
+            ],
+            "k": "lib",
+            "model": "pkg:effect/Effect#Effect"
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "args": [
+              {
+                "k": "str"
+              },
+              {
+                "args": [],
+                "k": "lib",
+                "model": "lib:ts/never#type"
+              },
+              {
+                "args": [],
+                "k": "lib",
+                "model": "lib:ts/never#type"
+              }
+            ],
+            "k": "lib",
+            "model": "pkg:effect/Effect#Effect"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "elems": [
+              {
+                "k": "num"
+              },
+              {
+                "k": "str"
+              }
+            ],
+            "k": "tuple",
+            "readonly": false
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 23,
+        "end": 1538,
+        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+        "line": 31,
+        "start": 1429
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:n",
+                "span": {
+                  "column": 44,
+                  "end": 1956,
+                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                  "line": 45,
+                  "start": 1955
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 48,
+                  "end": 1960,
+                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                  "line": 45,
+                  "start": 1959
+                },
+                "type": {
+                  "k": "lit",
+                  "value": 1
+                },
+                "value": 1
+              }
+            ],
+            "k": "num",
+            "op": "add",
+            "span": {
+              "column": 44,
+              "end": 1960,
+              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+              "line": 45,
+              "start": 1955
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#bump",
+      "name": "bump",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:n",
+          "name": "n",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 21,
+        "end": 1960,
+        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+        "line": 45,
+        "start": 1932
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:ea",
+                "span": {
+                  "column": 16,
+                  "end": 966,
+                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                  "line": 20,
+                  "start": 964
+                },
+                "type": {
+                  "args": [
+                    {
+                      "k": "num"
+                    },
+                    {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                      "k": "ref"
+                    },
+                    {
+                      "args": [],
+                      "k": "lib",
+                      "model": "lib:ts/never#type"
+                    }
+                  ],
+                  "k": "lib",
+                  "model": "pkg:effect/Effect#Effect"
+                }
+              },
+              {
+                "body": {
+                  "args": [
+                    {
+                      "k": "field",
+                      "name": "_tag",
+                      "obj": {
+                        "k": "var",
+                        "ref": "l:e",
+                        "span": {
+                          "column": 39,
+                          "end": 988,
+                          "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                          "line": 20,
+                          "start": 987
+                        },
+                        "type": {
+                          "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                          "k": "ref"
+                        }
+                      },
+                      "optionalChain": false,
+                      "span": {
+                        "column": 39,
+                        "end": 993,
+                        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                        "line": 20,
+                        "start": 987
+                      },
+                      "type": {
+                        "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#EnumInvalidNotFound",
+                        "k": "ref"
+                      }
+                    }
+                  ],
+                  "form": null,
+                  "k": "libCall",
+                  "model": "pkg:effect/Effect#fail",
+                  "receiver": null,
+                  "span": {
+                    "column": 27,
+                    "end": 994,
+                    "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                    "line": 20,
+                    "start": 975
+                  },
+                  "type": {
+                    "args": [
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      },
+                      {
+                        "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#EnumInvalidNotFound",
+                        "k": "ref"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  }
+                },
+                "captures": [],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:e",
+                    "name": "e",
+                    "type": {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                      "k": "ref"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 20,
+                  "end": 994,
+                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                  "line": 20,
+                  "start": 968
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                      "k": "ref"
+                    }
+                  ],
+                  "result": {
+                    "args": [
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      },
+                      {
+                        "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#EnumInvalidNotFound",
+                        "k": "ref"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#catch",
+            "receiver": null,
+            "span": {
+              "column": 3,
+              "end": 995,
+              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+              "line": 20,
+              "start": 951
+            },
+            "type": {
+              "args": [
+                {
+                  "k": "num"
+                },
+                {
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#EnumInvalidNotFound",
+                  "k": "ref"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#catch",
+          "pkg:effect/Effect#fail"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#catchRow",
+      "name": "catchRow",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:ea",
+          "name": "ea",
+          "type": {
+            "args": [
+              {
+                "k": "num"
+              },
+              {
+                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                "k": "ref"
+              },
+              {
+                "args": [],
+                "k": "lib",
+                "model": "lib:ts/never#type"
+              }
+            ],
+            "k": "lib",
+            "model": "pkg:effect/Effect#Effect"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "k": "num"
+          },
+          {
+            "k": "str"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 25,
+        "end": 995,
+        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+        "line": 19,
+        "start": 877
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:ea",
+                "span": {
+                  "column": 19,
+                  "end": 813,
+                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                  "line": 17,
+                  "start": 811
+                },
+                "type": {
+                  "args": [
+                    {
+                      "k": "num"
+                    },
+                    {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                      "k": "ref"
+                    },
+                    {
+                      "args": [],
+                      "k": "lib",
+                      "model": "lib:ts/never#type"
+                    }
+                  ],
+                  "k": "lib",
+                  "model": "pkg:effect/Effect#Effect"
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 23,
+                  "end": 825,
+                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                  "line": 17,
+                  "start": 815
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "NotFound"
+                },
+                "value": "NotFound"
+              },
+              {
+                "body": {
+                  "args": [
+                    {
+                      "k": "lit",
+                      "span": {
+                        "column": 56,
+                        "end": 849,
+                        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                        "line": 17,
+                        "start": 848
+                      },
+                      "type": {
+                        "k": "lit",
+                        "value": 0
+                      },
+                      "value": 0
+                    }
+                  ],
+                  "form": null,
+                  "k": "libCall",
+                  "model": "pkg:effect/Effect#succeed",
+                  "receiver": null,
+                  "span": {
+                    "column": 41,
+                    "end": 850,
+                    "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                    "line": 17,
+                    "start": 833
+                  },
+                  "type": {
+                    "args": [
+                      {
+                        "k": "num"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  }
+                },
+                "captures": [],
+                "k": "lambda",
+                "params": [],
+                "span": {
+                  "column": 35,
+                  "end": 850,
+                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                  "line": 17,
+                  "start": 827
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [],
+                  "result": {
+                    "args": [
+                      {
+                        "k": "num"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#catchTag",
+            "receiver": null,
+            "span": {
+              "column": 3,
+              "end": 851,
+              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+              "line": 17,
+              "start": 795
+            },
+            "type": {
+              "args": [
+                {
+                  "k": "num"
+                },
+                {
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                  "k": "ref"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#catchTag",
+          "pkg:effect/Effect#succeed"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#catchTagRow",
+      "name": "catchTagRow",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:ea",
+          "name": "ea",
+          "type": {
+            "args": [
+              {
+                "k": "num"
+              },
+              {
+                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                "k": "ref"
+              },
+              {
+                "args": [],
+                "k": "lib",
+                "model": "lib:ts/never#type"
+              }
+            ],
+            "k": "lib",
+            "model": "pkg:effect/Effect#Effect"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "k": "num"
+          },
+          {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+            "k": "ref"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 28,
+        "end": 851,
+        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+        "line": 16,
+        "start": 719
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:e",
+                "span": {
+                  "column": 86,
+                  "end": 324,
+                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                  "line": 7,
+                  "start": 323
+                },
+                "type": {
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                  "k": "ref"
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#fail",
+            "receiver": null,
+            "span": {
+              "column": 74,
+              "end": 325,
+              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+              "line": 7,
+              "start": 311
+            },
+            "type": {
+              "args": [
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                },
+                {
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                  "k": "ref"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#fail"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#failRow",
+      "name": "failRow",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:e",
+          "name": "e",
+          "type": {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "k": "num"
+          },
+          {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+            "k": "ref"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 24,
+        "end": 325,
+        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+        "line": 7,
+        "start": 261
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:ea",
+                "span": {
+                  "column": 18,
+                  "end": 659,
+                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                  "line": 14,
+                  "start": 657
+                },
+                "type": {
+                  "args": [
+                    {
+                      "k": "num"
+                    },
+                    {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                      "k": "ref"
+                    },
+                    {
+                      "args": [],
+                      "k": "lib",
+                      "model": "lib:ts/never#type"
+                    }
+                  ],
+                  "k": "lib",
+                  "model": "pkg:effect/Effect#Effect"
+                }
+              },
+              {
+                "body": {
+                  "args": [
+                    {
+                      "args": [
+                        {
+                          "k": "var",
+                          "ref": "l:n",
+                          "span": {
+                            "column": 44,
+                            "end": 684,
+                            "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                            "line": 14,
+                            "start": 683
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        },
+                        {
+                          "k": "lit",
+                          "span": {
+                            "column": 48,
+                            "end": 688,
+                            "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                            "line": 14,
+                            "start": 687
+                          },
+                          "type": {
+                            "k": "lit",
+                            "value": 1
+                          },
+                          "value": 1
+                        }
+                      ],
+                      "k": "num",
+                      "op": "add",
+                      "span": {
+                        "column": 44,
+                        "end": 688,
+                        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                        "line": 14,
+                        "start": 683
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  ],
+                  "form": null,
+                  "k": "libCall",
+                  "model": "pkg:effect/Effect#succeed",
+                  "receiver": null,
+                  "span": {
+                    "column": 29,
+                    "end": 689,
+                    "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                    "line": 14,
+                    "start": 668
+                  },
+                  "type": {
+                    "args": [
+                      {
+                        "k": "num"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  }
+                },
+                "captures": [],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:n",
+                    "name": "n",
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 22,
+                  "end": 689,
+                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                  "line": 14,
+                  "start": 661
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "k": "num"
+                    }
+                  ],
+                  "result": {
+                    "args": [
+                      {
+                        "k": "num"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#flatMap",
+            "receiver": null,
+            "span": {
+              "column": 3,
+              "end": 690,
+              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+              "line": 14,
+              "start": 642
+            },
+            "type": {
+              "args": [
+                {
+                  "k": "num"
+                },
+                {
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                  "k": "ref"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#flatMap",
+          "pkg:effect/Effect#succeed"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#flatMapRow",
+      "name": "flatMapRow",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:ea",
+          "name": "ea",
+          "type": {
+            "args": [
+              {
+                "k": "num"
+              },
+              {
+                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                "k": "ref"
+              },
+              {
+                "args": [],
+                "k": "lib",
+                "model": "lib:ts/never#type"
+              }
+            ],
+            "k": "lib",
+            "model": "pkg:effect/Effect#Effect"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "k": "num"
+          },
+          {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+            "k": "ref"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 27,
+        "end": 690,
+        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+        "line": 13,
+        "start": 566
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "body": [
+                  {
+                    "body": [
+                      {
+                        "id": "l:n",
+                        "init": {
+                          "arg": {
+                            "k": "var",
+                            "ref": "l:ea",
+                            "span": {
+                              "column": 22,
+                              "end": 1709,
+                              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                              "line": 36,
+                              "start": 1707
+                            },
+                            "type": {
+                              "args": [
+                                {
+                                  "k": "num"
+                                },
+                                {
+                                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                                  "k": "ref"
+                                },
+                                {
+                                  "args": [],
+                                  "k": "lib",
+                                  "model": "lib:ts/never#type"
+                                }
+                              ],
+                              "k": "lib",
+                              "model": "pkg:effect/Effect#Effect"
+                            }
+                          },
+                          "k": "yieldStar",
+                          "span": {
+                            "column": 15,
+                            "end": 1709,
+                            "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                            "line": 36,
+                            "start": 1700
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        },
+                        "k": "let",
+                        "mutable": false,
+                        "name": "n",
+                        "type": {
+                          "k": "num"
+                        }
+                      },
+                      {
+                        "cond": {
+                          "args": [
+                            {
+                              "k": "var",
+                              "ref": "l:n",
+                              "span": {
+                                "column": 9,
+                                "end": 1719,
+                                "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                                "line": 37,
+                                "start": 1718
+                              },
+                              "type": {
+                                "k": "num"
+                              }
+                            },
+                            {
+                              "k": "lit",
+                              "span": {
+                                "column": 13,
+                                "end": 1723,
+                                "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                                "line": 37,
+                                "start": 1722
+                              },
+                              "type": {
+                                "k": "lit",
+                                "value": 0
+                              },
+                              "value": 0
+                            }
+                          ],
+                          "k": "num",
+                          "op": "lt",
+                          "span": {
+                            "column": 9,
+                            "end": 1723,
+                            "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                            "line": 37,
+                            "start": 1718
+                          },
+                          "type": {
+                            "k": "bool"
+                          }
+                        },
+                        "else": [],
+                        "k": "if",
+                        "then": [
+                          {
+                            "k": "return",
+                            "value": {
+                              "arg": {
+                                "args": [
+                                  {
+                                    "k": "var",
+                                    "ref": "l:onNegative",
+                                    "span": {
+                                      "column": 33,
+                                      "end": 1769,
+                                      "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                                      "line": 38,
+                                      "start": 1759
+                                    },
+                                    "type": {
+                                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                                      "k": "ref"
+                                    }
+                                  }
+                                ],
+                                "form": null,
+                                "k": "libCall",
+                                "model": "pkg:effect/Effect#fail",
+                                "receiver": null,
+                                "span": {
+                                  "column": 21,
+                                  "end": 1770,
+                                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                                  "line": 38,
+                                  "start": 1747
+                                },
+                                "type": {
+                                  "args": [
+                                    {
+                                      "args": [],
+                                      "k": "lib",
+                                      "model": "lib:ts/never#type"
+                                    },
+                                    {
+                                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                                      "k": "ref"
+                                    },
+                                    {
+                                      "args": [],
+                                      "k": "lib",
+                                      "model": "lib:ts/never#type"
+                                    }
+                                  ],
+                                  "k": "lib",
+                                  "model": "pkg:effect/Effect#Effect"
+                                }
+                              },
+                              "k": "yieldStar",
+                              "span": {
+                                "column": 14,
+                                "end": 1770,
+                                "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                                "line": 38,
+                                "start": 1740
+                              },
+                              "type": {
+                                "args": [],
+                                "k": "lib",
+                                "model": "lib:ts/never#type"
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "k": "return",
+                        "value": {
+                          "args": [
+                            {
+                              "k": "var",
+                              "ref": "l:n",
+                              "span": {
+                                "column": 12,
+                                "end": 1789,
+                                "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                                "line": 40,
+                                "start": 1788
+                              },
+                              "type": {
+                                "k": "num"
+                              }
+                            },
+                            {
+                              "k": "lit",
+                              "span": {
+                                "column": 16,
+                                "end": 1793,
+                                "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                                "line": 40,
+                                "start": 1792
+                              },
+                              "type": {
+                                "k": "lit",
+                                "value": 1
+                              },
+                              "value": 1
+                            }
+                          ],
+                          "k": "num",
+                          "op": "add",
+                          "span": {
+                            "column": 12,
+                            "end": 1793,
+                            "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                            "line": 40,
+                            "start": 1788
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        }
+                      }
+                    ],
+                    "k": "genBlock",
+                    "lib": "pkg:effect/Effect#gen"
+                  }
+                ],
+                "captures": [
+                  "l:ea",
+                  "l:onNegative"
+                ],
+                "k": "lambda",
+                "params": [],
+                "span": {
+                  "column": 14,
+                  "end": 1797,
+                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                  "line": 35,
+                  "start": 1671
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [],
+                  "result": {
+                    "args": [
+                      {
+                        "k": "num"
+                      },
+                      {
+                        "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                        "k": "ref"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#gen",
+            "receiver": null,
+            "span": {
+              "column": 3,
+              "end": 1798,
+              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+              "line": 35,
+              "start": 1660
+            },
+            "type": {
+              "args": [
+                {
+                  "k": "num"
+                },
+                {
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                  "k": "ref"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#gen",
+          "pkg:effect/Effect#fail"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#genRow",
+      "name": "genRow",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:ea",
+          "name": "ea",
+          "type": {
+            "args": [
+              {
+                "k": "num"
+              },
+              {
+                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                "k": "ref"
+              },
+              {
+                "args": [],
+                "k": "lib",
+                "model": "lib:ts/never#type"
+              }
+            ],
+            "k": "lib",
+            "model": "pkg:effect/Effect#Effect"
+          }
+        },
+        {
+          "id": "l:onNegative",
+          "name": "onNegative",
+          "type": {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+            "k": "ref"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "k": "num"
+          },
+          {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+            "k": "ref"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 23,
+        "end": 1798,
+        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+        "line": 34,
+        "start": 1562
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:ea",
+                "span": {
+                  "column": 108,
+                  "end": 523,
+                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                  "line": 11,
+                  "start": 521
+                },
+                "type": {
+                  "args": [
+                    {
+                      "k": "num"
+                    },
+                    {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                      "k": "ref"
+                    },
+                    {
+                      "args": [],
+                      "k": "lib",
+                      "model": "lib:ts/never#type"
+                    }
+                  ],
+                  "k": "lib",
+                  "model": "pkg:effect/Effect#Effect"
+                }
+              },
+              {
+                "body": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:n",
+                      "span": {
+                        "column": 119,
+                        "end": 533,
+                        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                        "line": 11,
+                        "start": 532
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    },
+                    {
+                      "k": "lit",
+                      "span": {
+                        "column": 123,
+                        "end": 537,
+                        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                        "line": 11,
+                        "start": 536
+                      },
+                      "type": {
+                        "k": "lit",
+                        "value": 2
+                      },
+                      "value": 2
+                    }
+                  ],
+                  "k": "num",
+                  "op": "mul",
+                  "span": {
+                    "column": 119,
+                    "end": 537,
+                    "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                    "line": 11,
+                    "start": 532
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                "captures": [],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:n",
+                    "name": "n",
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 112,
+                  "end": 537,
+                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                  "line": 11,
+                  "start": 525
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "k": "num"
+                    }
+                  ],
+                  "result": {
+                    "k": "num"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#map",
+            "receiver": null,
+            "span": {
+              "column": 97,
+              "end": 538,
+              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+              "line": 11,
+              "start": 510
+            },
+            "type": {
+              "args": [
+                {
+                  "k": "num"
+                },
+                {
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                  "k": "ref"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#map"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#mapRow",
+      "name": "mapRow",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:ea",
+          "name": "ea",
+          "type": {
+            "args": [
+              {
+                "k": "num"
+              },
+              {
+                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                "k": "ref"
+              },
+              {
+                "args": [],
+                "k": "lib",
+                "model": "lib:ts/never#type"
+              }
+            ],
+            "k": "lib",
+            "model": "pkg:effect/Effect#Effect"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "k": "num"
+          },
+          {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+            "k": "ref"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 23,
+        "end": 538,
+        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+        "line": 11,
+        "start": 436
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:ea",
+                "span": {
+                  "column": 17,
+                  "end": 1404,
+                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                  "line": 29,
+                  "start": 1402
+                },
+                "type": {
+                  "args": [
+                    {
+                      "k": "num"
+                    },
+                    {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                      "k": "ref"
+                    },
+                    {
+                      "args": [],
+                      "k": "lib",
+                      "model": "lib:ts/never#type"
+                    }
+                  ],
+                  "k": "lib",
+                  "model": "pkg:effect/Effect#Effect"
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#option",
+            "receiver": null,
+            "span": {
+              "column": 3,
+              "end": 1405,
+              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+              "line": 29,
+              "start": 1388
+            },
+            "type": {
+              "args": [
+                {
+                  "args": [
+                    {
+                      "k": "num"
+                    }
+                  ],
+                  "k": "lib",
+                  "model": "pkg:effect/Option#Option"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#option"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#optionRow",
+      "name": "optionRow",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:ea",
+          "name": "ea",
+          "type": {
+            "args": [
+              {
+                "k": "num"
+              },
+              {
+                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                "k": "ref"
+              },
+              {
+                "args": [],
+                "k": "lib",
+                "model": "lib:ts/never#type"
+              }
+            ],
+            "k": "lib",
+            "model": "pkg:effect/Effect#Effect"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "args": [
+              {
+                "k": "num"
+              }
+            ],
+            "k": "lib",
+            "model": "pkg:effect/Option#Option"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 26,
+        "end": 1405,
+        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+        "line": 28,
+        "start": 1307
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:fst",
+                "span": {
+                  "column": 16,
+                  "end": 1133,
+                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                  "line": 23,
+                  "start": 1130
+                },
+                "type": {
+                  "args": [
+                    {
+                      "k": "num"
+                    },
+                    {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                      "k": "ref"
+                    },
+                    {
+                      "args": [],
+                      "k": "lib",
+                      "model": "lib:ts/never#type"
+                    }
+                  ],
+                  "k": "lib",
+                  "model": "pkg:effect/Effect#Effect"
+                }
+              },
+              {
+                "body": {
+                  "k": "var",
+                  "ref": "l:snd",
+                  "span": {
+                    "column": 27,
+                    "end": 1144,
+                    "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                    "line": 23,
+                    "start": 1141
+                  },
+                  "type": {
+                    "args": [
+                      {
+                        "k": "num"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  }
+                },
+                "captures": [],
+                "k": "lambda",
+                "params": [],
+                "span": {
+                  "column": 21,
+                  "end": 1144,
+                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                  "line": 23,
+                  "start": 1135
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [],
+                  "result": {
+                    "args": [
+                      {
+                        "k": "num"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#catch",
+            "receiver": null,
+            "span": {
+              "column": 3,
+              "end": 1145,
+              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+              "line": 23,
+              "start": 1117
+            },
+            "type": {
+              "args": [
+                {
+                  "k": "num"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#catch"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#orElseRow",
+      "name": "orElseRow",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:fst",
+          "name": "fst",
+          "type": {
+            "args": [
+              {
+                "k": "num"
+              },
+              {
+                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                "k": "ref"
+              },
+              {
+                "args": [],
+                "k": "lib",
+                "model": "lib:ts/never#type"
+              }
+            ],
+            "k": "lib",
+            "model": "pkg:effect/Effect#Effect"
+          }
+        },
+        {
+          "id": "l:snd",
+          "name": "snd",
+          "type": {
+            "args": [
+              {
+                "k": "num"
+              },
+              {
+                "args": [],
+                "k": "lib",
+                "model": "lib:ts/never#type"
+              },
+              {
+                "args": [],
+                "k": "lib",
+                "model": "lib:ts/never#type"
+              }
+            ],
+            "k": "lib",
+            "model": "pkg:effect/Effect#Effect"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "k": "num"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 26,
+        "end": 1145,
+        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+        "line": 22,
+        "start": 1022
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:ea",
+                "span": {
+                  "column": 17,
+                  "end": 1279,
+                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                  "line": 26,
+                  "start": 1277
+                },
+                "type": {
+                  "args": [
+                    {
+                      "k": "num"
+                    },
+                    {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                      "k": "ref"
+                    },
+                    {
+                      "args": [],
+                      "k": "lib",
+                      "model": "lib:ts/never#type"
+                    }
+                  ],
+                  "k": "lib",
+                  "model": "pkg:effect/Effect#Effect"
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#result",
+            "receiver": null,
+            "span": {
+              "column": 3,
+              "end": 1280,
+              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+              "line": 26,
+              "start": 1263
+            },
+            "type": {
+              "args": [
+                {
+                  "args": [
+                    {
+                      "k": "num"
+                    },
+                    {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                      "k": "ref"
+                    }
+                  ],
+                  "k": "lib",
+                  "model": "pkg:effect/Result#Result"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#result"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#resultRow",
+      "name": "resultRow",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:ea",
+          "name": "ea",
+          "type": {
+            "args": [
+              {
+                "k": "num"
+              },
+              {
+                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                "k": "ref"
+              },
+              {
+                "args": [],
+                "k": "lib",
+                "model": "lib:ts/never#type"
+              }
+            ],
+            "k": "lib",
+            "model": "pkg:effect/Effect#Effect"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "args": [
+              {
+                "k": "num"
+              },
+              {
+                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                "k": "ref"
+              }
+            ],
+            "k": "lib",
+            "model": "pkg:effect/Result#Result"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 26,
+        "end": 1280,
+        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+        "line": 25,
+        "start": 1172
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "lit",
+                "span": {
+                  "column": 71,
+                  "end": 235,
+                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                  "line": 5,
+                  "start": 234
+                },
+                "type": {
+                  "k": "lit",
+                  "value": 1
+                },
+                "value": 1
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#succeed",
+            "receiver": null,
+            "span": {
+              "column": 56,
+              "end": 236,
+              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+              "line": 5,
+              "start": 219
+            },
+            "type": {
+              "args": [
+                {
+                  "k": "num"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#succeed"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#succeedRow",
+      "name": "succeedRow",
+      "ownership": null,
+      "params": [],
+      "result": {
+        "args": [
+          {
+            "k": "num"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 27,
+        "end": 236,
+        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+        "line": 5,
+        "start": 190
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "body": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:n",
+                      "span": {
+                        "column": 80,
+                        "end": 407,
+                        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                        "line": 9,
+                        "start": 406
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    },
+                    {
+                      "k": "lit",
+                      "span": {
+                        "column": 84,
+                        "end": 411,
+                        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                        "line": 9,
+                        "start": 410
+                      },
+                      "type": {
+                        "k": "lit",
+                        "value": 1
+                      },
+                      "value": 1
+                    }
+                  ],
+                  "k": "num",
+                  "op": "add",
+                  "span": {
+                    "column": 80,
+                    "end": 411,
+                    "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                    "line": 9,
+                    "start": 406
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                "captures": [
+                  "l:n"
+                ],
+                "k": "lambda",
+                "params": [],
+                "span": {
+                  "column": 74,
+                  "end": 411,
+                  "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+                  "line": 9,
+                  "start": 400
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [],
+                  "result": {
+                    "k": "num"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#sync",
+            "receiver": null,
+            "span": {
+              "column": 62,
+              "end": 412,
+              "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+              "line": 9,
+              "start": 388
+            },
+            "type": {
+              "args": [
+                {
+                  "k": "num"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#sync"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/rows.ts#syncRow",
+      "name": "syncRow",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:n",
+          "name": "n",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "k": "num"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 24,
+        "end": 412,
+        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+        "line": 9,
+        "start": 350
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "packages/front/test/fixtures/effect-adapter/rows.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "reason",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "code",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/rows.ts#RecordInvalid",
+      "k": "record",
+      "name": "RecordInvalid"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/rows.ts#RecordNotFound",
+      "k": "record",
+      "name": "RecordNotFound"
+    },
+    {
+      "id": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+      "k": "union",
+      "name": "UnionInvalidNotFound",
+      "tagField": "_tag",
+      "variants": [
+        {
+          "record": "t:packages/front/test/fixtures/effect-adapter/rows.ts#RecordInvalid",
+          "tag": "Invalid"
+        },
+        {
+          "record": "t:packages/front/test/fixtures/effect-adapter/rows.ts#RecordNotFound",
+          "tag": "NotFound"
+        }
+      ]
+    },
+    {
+      "id": "t:packages/front/test/fixtures/effect-adapter/rows.ts#EnumInvalidNotFound",
+      "k": "enum",
+      "members": [
+        "Invalid",
+        "NotFound"
+      ],
+      "name": "EnumInvalidNotFound"
+    }
+  ]
+}
+

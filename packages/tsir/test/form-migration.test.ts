@@ -40,6 +40,17 @@ const goldenNames = modulesIn(GOLDEN_DIR)
 const goldens = new Map(goldenNames.map((name) => [name, readJson(new URL(name, GOLDEN_DIR))] as const))
 const allTypes = [...goldens.values()].flatMap((module) => (module as { readonly types: never[] }).types)
 
+/* T-BLT-18: the verified corpus never holds a `pkg:` libCall (the TSL-E400 gate withholds every Effect computation until
+ * T-P5-03b), so the `form: null` rule is proved over the adapter goldens: the effect-adapter fixture extracted with the
+ * test-only `keepEffectComputations` option (`packages/front/test/adapter-effect.test.ts` is their generator and checks
+ * them byte for byte against a fresh extraction). */
+const ADAPTER_DIR = new URL("fixtures/effect-adapter/", import.meta.url)
+const adapterNames = modulesIn(ADAPTER_DIR)
+const adapters = new Map(adapterNames.map((name) => [name, readJson(new URL(name, ADAPTER_DIR))] as const))
+const adapterTypes = [...adapters.values()].flatMap((module) => (module as { readonly types: never[] }).types)
+const isPkg = (call: Json): boolean => String(call["model"]).startsWith("pkg:")
+const pkgCalls = (): Json[] => [...goldens.values(), ...adapters.values()].flatMap((module) => libCalls(module).filter(isPkg))
+
 const program = (version: string, modules: readonly unknown[]): unknown => ({
   schemaVersion: version,
   project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" },
@@ -54,24 +65,36 @@ describe("every golden libCall records its form (tsir/0.3)", () => {
     expect((readJson(new URL("manifest.json", GOLDEN_DIR)) as Json)["schemaVersion"]).toBe(SCHEMA_VERSION)
   })
 
-  it("an ES model carries a FormId of its row, a pkg: model carries null, over every golden module", () => {
+  it("an ES model carries a FormId of its row, over every corpus golden module", () => {
     let es = 0
     for (const module of goldens.values()) {
       for (const call of libCalls(module)) {
         const model = call["model"] as string
         const ref = builtinRef(model)
-        if (ref === undefined) {
-          // No golden module builds a pkg: libCall today; the rule is the schema test's and the front's.
-          expect(model.startsWith("pkg:"), `${model} is neither ES nor pkg:`).toBe(true)
-          expect(call["form"], model).toBeNull()
-        } else {
-          expect(FORM_IDS as readonly unknown[], model).toContain(call["form"])
-          expect(builtinRow(ref).forms.map((f) => f.id), model).toContain(call["form"])
-          es += 1
-        }
+        // The corpus holds ES calls only: a `pkg:` call there would be an Effect computation the gate withholds.
+        expect(ref, `${model} is an ES model`).toBeDefined()
+        expect(FORM_IDS as readonly unknown[], model).toContain(call["form"])
+        expect(builtinRow(ref!).forms.map((f) => f.id), model).toContain(call["form"])
+        es += 1
       }
     }
     expect(es).toBeGreaterThan(30)
+  })
+
+  it("a pkg: model carries null: the committed adapter goldens hold at least 30 pkg: libCalls over every adapter row, and every one has form null", () => {
+    const calls = pkgCalls()
+    expect(calls.length).toBeGreaterThanOrEqual(30)
+    const models = new Set(calls.map((call) => call["model"]))
+    for (const row of ["succeed", "fail", "sync", "map", "flatMap", "catchTag", "catch", "result", "option", "all", "gen"]) expect(models, row).toContain(`pkg:effect/Effect#${row}`)
+    expect(models).toContain("pkg:effect/Context#Service")
+    expect(models).toContain("pkg:effect/Context#Service.op")
+    for (const call of calls) {
+      expect(builtinRef(call["model"] as string), String(call["model"])).toBeUndefined()
+      expect("form" in call, String(call["model"])).toBe(true)
+      expect(call["form"], String(call["model"])).toBeNull()
+    }
+    // Every adapter golden decodes as tsir/0.3 (the decoder enforces the same rule: see (e)).
+    for (const [name, module] of adapters) expect(() => decodeTsirModule(SCHEMA_VERSION, module), name).not.toThrow()
   })
 })
 
@@ -109,6 +132,22 @@ describe("a tsir/0.2 document reads losslessly: the derived form is the recorded
       calls += derived.length
     }
     expect(calls).toBeGreaterThan(30)
+    expect(migrated.modules).toEqual(current.modules)
+  })
+
+  it("(b) the same over the adapter goldens: every pkg: libCall is re-derived as form null, never an ES form", () => {
+    const stripped = adapterNames.map((name) => stripForms(adapters.get(name)))
+    const migrated = decodeTsirProgram(program(TSIR_0_2, stripped))
+    const current = decodeTsirProgram(program(SCHEMA_VERSION, adapterNames.map((name) => adapters.get(name))))
+    let pkg = 0
+    for (const [index, name] of adapterNames.entries()) {
+      const derived = libCalls(migrated.modules[index]).filter(isPkg)
+      const recorded = libCalls(adapters.get(name)).filter(isPkg)
+      expect(derived.map((call) => [call["model"], call["form"]]), name).toEqual(recorded.map((call) => [call["model"], call["form"]]))
+      for (const call of derived) expect(call["form"], String(call["model"])).toBeNull()
+      pkg += derived.length
+    }
+    expect(pkg).toBeGreaterThanOrEqual(30)
     expect(migrated.modules).toEqual(current.modules)
   })
 })
@@ -155,6 +194,35 @@ describe("(c) a tsir/0.3 libCall that breaks the form contract fails to decode, 
     const { doc, call } = withSetHas()
     call["form"] = null
     expect(() => decodeTsirModule(SCHEMA_VERSION, doc)).toThrow(/libCall lib:es\/Set#prototype\.has .*needs a call form/)
+  })
+})
+
+describe("(e) a tsir/0.3 pkg: libCall that breaks the form contract fails to decode, naming the model", () => {
+  const withPkgCall = (): { readonly doc: Json; readonly call: Json } => {
+    const name = adapterNames.find((n) => n.endsWith("rows.tsir.json"))!
+    const doc = structuredClone(adapters.get(name)) as Json
+    const call = libCalls(doc).find((c) => c["model"] === "pkg:effect/Effect#succeed")!
+    expect(call["form"]).toBeNull()
+    return { doc, call }
+  }
+
+  it("a string form (an ES FormId on a pkg: call)", () => {
+    const { doc, call } = withPkgCall()
+    call["form"] = "Set.has"
+    expect(() => decodeTsirModule(SCHEMA_VERSION, doc)).toThrow(/libCall pkg:effect\/Effect#succeed .*(form|null)/s)
+  })
+
+  it("a missing form", () => {
+    const { doc, call } = withPkgCall()
+    delete call["form"]
+    expect(() => decodeTsirModule(SCHEMA_VERSION, doc)).toThrow(/libCall pkg:effect\/Effect#succeed .*requires `form`/)
+  })
+
+  it("an undefined form (what a front that forgot to write one would hand the encoder)", () => {
+    const { doc, call } = withPkgCall()
+    call["form"] = undefined
+    // The schema refuses an `undefined` where a FormId or `null` is required (the path names the node).
+    expect(() => decodeTsirModule(SCHEMA_VERSION, doc)).toThrow(/Expected "Array\.map".*\| null.*\["form"\]/s)
   })
 })
 

@@ -3,7 +3,7 @@ id: T-BLT-18
 title: "A corpus module that builds a `pkg:` libCall expression, so `form: null` over `pkg:` is covered by a golden"
 phase: BLT
 lane: evidence
-status: claimed
+status: in-progress
 owner: T-BLT-18-impl
 claimed_at: 2026-10-05T21:37Z
 size: S
@@ -11,12 +11,9 @@ priority: normal
 depends_on: [T-BLT-06, T-BLT-07]
 human_gate: null
 touches:
-  - "fixtures/apps/**"
   - "fixtures/README.md"
-  - "fixtures/golden/tsir/**"
-  - "lean/TsLeanCorpus/**"
-  - "lean/TsLeanCorpus.lean"
-  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "packages/front/test/adapter-effect.test.ts"
+  - "packages/tsir/test/fixtures/effect-adapter/**"
   - "packages/tsir/test/form-migration.test.ts"
 kpis: []
 adrs: []

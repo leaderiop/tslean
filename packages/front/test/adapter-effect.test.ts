@@ -1,9 +1,9 @@
-import { readdirSync, readFileSync, statSync } from "node:fs"
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import { Context, Data, Effect, Exit, Option, Result } from "effect"
 import type { TsirExpr, TsirProgram, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { decodeTsirProgram } from "@ts-lean/tsir"
+import { decodeTsirProgram, goldenFileName, toCanonicalJson } from "@ts-lean/tsir"
 import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
 import { extractProgram } from "../src/lower/module.ts"
@@ -569,6 +569,51 @@ describe("T-P5-02 tagged data classes: Node against the emitted Lean", () => {
     const result = await leanProbe(text, "TsLeanCorpus.Apps.TaggedDataUnion")
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
+  })
+})
+
+/** T-BLT-18 — the committed `pkg:` golden. The verified corpus can never hold a `pkg:effect/` libCall: the gate
+ * (`effectComputationUse`, TSL-E400) withholds every declaration that builds one until the translator's Effect adapter
+ * exists (T-P5-03b), and the option that keeps them is test-only (pinned above: no generator, no script, no CLI sets it).
+ * So the `form: null` rule over `pkg:` calls is proved over real extracted output here: the adapter fixture's modules
+ * are extracted with the test-only option and committed as canonical TSIR under `packages/tsir/test/fixtures/effect-adapter/`,
+ * which `packages/tsir/test/form-migration.test.ts` reads. THIS test is their generator: it byte-compares the fresh
+ * extraction to the committed files, and `TSL_UPDATE_EFFECT_GOLDENS=1` rewrites them. */
+const EFFECT_GOLDEN_DIR = "packages/tsir/test/fixtures/effect-adapter"
+const EFFECT_GOLDEN_MODULES = ["rows.ts", "services.ts", "data.ts"] as const
+
+describe("T-BLT-18 the pkg: libCalls of the adapter fixture are committed as TSIR goldens", () => {
+  const fresh = async (): Promise<Record<string, string>> => {
+    const x = await keptFixture()
+    const files: Record<string, string> = {}
+    for (const file of EFFECT_GOLDEN_MODULES) {
+      const module = x.program.modules.find((m) => m.path === `${DIR}/${file}`)
+      expect(module, file).toBeDefined()
+      files[goldenFileName(module!.path)] = `${toCanonicalJson(module)}\n`
+    }
+    return files
+  }
+
+  it("the committed goldens are byte-identical to a fresh extraction (TSL_UPDATE_EFFECT_GOLDENS=1 rewrites them)", async () => {
+    const files = await fresh()
+    const dir = join(repositoryRoot(), EFFECT_GOLDEN_DIR)
+    if ((process as unknown as { env: Record<string, string | undefined> }).env["TSL_UPDATE_EFFECT_GOLDENS"] === "1") {
+      mkdirSync(dir, { recursive: true })
+      for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text, "utf8")
+    }
+    expect(readdirSync(dir).filter((f) => f.endsWith(".tsir.json")).sort()).toEqual(Object.keys(files).sort())
+    for (const [name, text] of Object.entries(files)) expect(readFileSync(join(dir, name), "utf8"), name).toBe(text)
+  })
+
+  it("every pkg:effect/ libCall of the fixture records `form: null`, over every row the adapter lowers", async () => {
+    const x = await keptFixture()
+    const calls = nodes(x.program.modules).filter((n) => n["k"] === "libCall" && String(n["model"]).startsWith("pkg:")) as unknown as (TsirExpr & { k: "libCall" })[]
+    expect(calls.length).toBeGreaterThanOrEqual(15)
+    for (const call of calls) expect(call.form, call.model).toBeNull()
+    const models = new Set(calls.map((c) => c.model))
+    for (const row of ["succeed", "fail", "sync", "map", "flatMap", "catchTag", "catch", "result", "option", "gen"]) expect(models, row).toContain(`pkg:effect/Effect#${row}`)
+    expect(models).toContain("pkg:effect/Context#Service")
+    expect(models).toContain("pkg:effect/Context#Service.op")
   })
 })
 

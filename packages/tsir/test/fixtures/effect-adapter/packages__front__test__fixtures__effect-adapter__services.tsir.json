@@ -1,0 +1,1822 @@
+{
+  "assumptions": [],
+  "constants": [],
+  "externals": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "body": [
+                  {
+                    "body": [
+                      {
+                        "id": "l:clock",
+                        "init": {
+                          "arg": {
+                            "args": [
+                              {
+                                "k": "lit",
+                                "span": {
+                                  "column": 26,
+                                  "end": 1315,
+                                  "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                                  "line": 38,
+                                  "start": 1307
+                                },
+                                "type": {
+                                  "k": "lit",
+                                  "value": "app/Clock"
+                                },
+                                "value": "app/Clock"
+                              }
+                            ],
+                            "form": null,
+                            "k": "libCall",
+                            "model": "pkg:effect/Context#Service",
+                            "receiver": null,
+                            "span": {
+                              "column": 26,
+                              "end": 1315,
+                              "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                              "line": 38,
+                              "start": 1307
+                            },
+                            "type": {
+                              "args": [
+                                {
+                                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#Clock",
+                                  "k": "ref"
+                                },
+                                {
+                                  "args": [],
+                                  "k": "lib",
+                                  "model": "lib:ts/never#type"
+                                },
+                                {
+                                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock",
+                                  "k": "ref"
+                                }
+                              ],
+                              "k": "lib",
+                              "model": "pkg:effect/Effect#Effect"
+                            }
+                          },
+                          "k": "yieldStar",
+                          "span": {
+                            "column": 19,
+                            "end": 1315,
+                            "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                            "line": 38,
+                            "start": 1300
+                          },
+                          "type": {
+                            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#Clock",
+                            "k": "ref"
+                          }
+                        },
+                        "k": "let",
+                        "mutable": false,
+                        "name": "clock",
+                        "type": {
+                          "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#Clock",
+                          "k": "ref"
+                        }
+                      },
+                      {
+                        "id": "l:t",
+                        "init": {
+                          "arg": {
+                            "args": [],
+                            "form": null,
+                            "k": "libCall",
+                            "model": "pkg:effect/Context#Service.op",
+                            "receiver": {
+                              "k": "field",
+                              "name": "now",
+                              "obj": {
+                                "k": "var",
+                                "ref": "l:clock",
+                                "span": {
+                                  "column": 22,
+                                  "end": 1342,
+                                  "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                                  "line": 39,
+                                  "start": 1337
+                                },
+                                "type": {
+                                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#Clock",
+                                  "k": "ref"
+                                }
+                              },
+                              "optionalChain": false,
+                              "span": {
+                                "column": 22,
+                                "end": 1346,
+                                "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                                "line": 39,
+                                "start": 1337
+                              },
+                              "type": {
+                                "k": "fn",
+                                "params": [],
+                                "result": {
+                                  "args": [
+                                    {
+                                      "k": "num"
+                                    },
+                                    {
+                                      "args": [],
+                                      "k": "lib",
+                                      "model": "lib:ts/never#type"
+                                    },
+                                    {
+                                      "args": [],
+                                      "k": "lib",
+                                      "model": "lib:ts/never#type"
+                                    }
+                                  ],
+                                  "k": "lib",
+                                  "model": "pkg:effect/Effect#Effect"
+                                },
+                                "throws": null
+                              }
+                            },
+                            "span": {
+                              "column": 22,
+                              "end": 1348,
+                              "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                              "line": 39,
+                              "start": 1337
+                            },
+                            "type": {
+                              "args": [
+                                {
+                                  "k": "num"
+                                },
+                                {
+                                  "args": [],
+                                  "k": "lib",
+                                  "model": "lib:ts/never#type"
+                                },
+                                {
+                                  "args": [],
+                                  "k": "lib",
+                                  "model": "lib:ts/never#type"
+                                }
+                              ],
+                              "k": "lib",
+                              "model": "pkg:effect/Effect#Effect"
+                            }
+                          },
+                          "k": "yieldStar",
+                          "span": {
+                            "column": 15,
+                            "end": 1348,
+                            "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                            "line": 39,
+                            "start": 1330
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        },
+                        "k": "let",
+                        "mutable": false,
+                        "name": "t",
+                        "type": {
+                          "k": "num"
+                        }
+                      },
+                      {
+                        "id": "l:v",
+                        "init": {
+                          "arg": {
+                            "args": [
+                              {
+                                "k": "var",
+                                "ref": "l:key",
+                                "span": {
+                                  "column": 32,
+                                  "end": 1383,
+                                  "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                                  "line": 40,
+                                  "start": 1380
+                                },
+                                "type": {
+                                  "k": "str"
+                                }
+                              }
+                            ],
+                            "callee": "v:packages/front/test/fixtures/effect-adapter/services.ts#Store.get",
+                            "k": "call",
+                            "span": {
+                              "column": 22,
+                              "end": 1384,
+                              "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                              "line": 40,
+                              "start": 1370
+                            },
+                            "type": {
+                              "args": [
+                                {
+                                  "k": "num"
+                                },
+                                {
+                                  "k": "str"
+                                },
+                                {
+                                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+                                  "k": "ref"
+                                }
+                              ],
+                              "k": "lib",
+                              "model": "pkg:effect/Effect#Effect"
+                            }
+                          },
+                          "k": "yieldStar",
+                          "span": {
+                            "column": 15,
+                            "end": 1384,
+                            "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                            "line": 40,
+                            "start": 1363
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        },
+                        "k": "let",
+                        "mutable": false,
+                        "name": "v",
+                        "type": {
+                          "k": "num"
+                        }
+                      },
+                      {
+                        "k": "return",
+                        "value": {
+                          "args": [
+                            {
+                              "k": "var",
+                              "ref": "l:t",
+                              "span": {
+                                "column": 12,
+                                "end": 1397,
+                                "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                                "line": 41,
+                                "start": 1396
+                              },
+                              "type": {
+                                "k": "num"
+                              }
+                            },
+                            {
+                              "k": "var",
+                              "ref": "l:v",
+                              "span": {
+                                "column": 16,
+                                "end": 1401,
+                                "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                                "line": 41,
+                                "start": 1400
+                              },
+                              "type": {
+                                "k": "num"
+                              }
+                            }
+                          ],
+                          "k": "num",
+                          "op": "add",
+                          "span": {
+                            "column": 12,
+                            "end": 1401,
+                            "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                            "line": 41,
+                            "start": 1396
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        }
+                      }
+                    ],
+                    "k": "genBlock",
+                    "lib": "pkg:effect/Effect#gen"
+                  }
+                ],
+                "captures": [
+                  "l:key"
+                ],
+                "k": "lambda",
+                "params": [],
+                "span": {
+                  "column": 14,
+                  "end": 1405,
+                  "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                  "line": 37,
+                  "start": 1267
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [],
+                  "result": {
+                    "args": [
+                      {
+                        "k": "num"
+                      },
+                      {
+                        "k": "str"
+                      },
+                      {
+                        "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_ClockApp_Store",
+                        "k": "ref"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#gen",
+            "receiver": null,
+            "span": {
+              "column": 3,
+              "end": 1406,
+              "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+              "line": 37,
+              "start": 1256
+            },
+            "type": {
+              "args": [
+                {
+                  "k": "num"
+                },
+                {
+                  "k": "str"
+                },
+                {
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_ClockApp_Store",
+                  "k": "ref"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#gen",
+          "pkg:effect/Context#Service",
+          "pkg:effect/Context#Service.op"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/services.ts#both",
+      "name": "both",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:key",
+          "name": "key",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "k": "num"
+          },
+          {
+            "k": "str"
+          },
+          {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_ClockApp_Store",
+            "k": "ref"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 21,
+        "end": 1406,
+        "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+        "line": 36,
+        "start": 1191
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "args": [
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 70,
+                      "end": 1025,
+                      "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                      "line": 32,
+                      "start": 1017
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "app/Clock"
+                    },
+                    "value": "app/Clock"
+                  }
+                ],
+                "form": null,
+                "k": "libCall",
+                "model": "pkg:effect/Context#Service",
+                "receiver": null,
+                "span": {
+                  "column": 70,
+                  "end": 1025,
+                  "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                  "line": 32,
+                  "start": 1017
+                },
+                "type": {
+                  "args": [
+                    {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#Clock",
+                      "k": "ref"
+                    },
+                    {
+                      "args": [],
+                      "k": "lib",
+                      "model": "lib:ts/never#type"
+                    },
+                    {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock",
+                      "k": "ref"
+                    }
+                  ],
+                  "k": "lib",
+                  "model": "pkg:effect/Effect#Effect"
+                }
+              },
+              {
+                "body": {
+                  "k": "field",
+                  "name": "label",
+                  "obj": {
+                    "k": "var",
+                    "ref": "l:clock",
+                    "span": {
+                      "column": 98,
+                      "end": 1050,
+                      "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                      "line": 32,
+                      "start": 1045
+                    },
+                    "type": {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#Clock",
+                      "k": "ref"
+                    }
+                  },
+                  "optionalChain": false,
+                  "span": {
+                    "column": 98,
+                    "end": 1056,
+                    "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                    "line": 32,
+                    "start": 1045
+                  },
+                  "type": {
+                    "k": "str"
+                  }
+                },
+                "captures": [],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:clock",
+                    "name": "clock",
+                    "type": {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#Clock",
+                      "k": "ref"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 87,
+                  "end": 1056,
+                  "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                  "line": 32,
+                  "start": 1034
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#Clock",
+                      "k": "ref"
+                    }
+                  ],
+                  "result": {
+                    "k": "str"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#map",
+            "receiver": null,
+            "span": {
+              "column": 70,
+              "end": 1057,
+              "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+              "line": 32,
+              "start": 1017
+            },
+            "type": {
+              "args": [
+                {
+                  "k": "str"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                },
+                {
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock",
+                  "k": "ref"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#map",
+          "pkg:effect/Context#Service"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/services.ts#clockLabel",
+      "name": "clockLabel",
+      "ownership": null,
+      "params": [],
+      "result": {
+        "args": [
+          {
+            "k": "str"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          },
+          {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock",
+            "k": "ref"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 27,
+        "end": 1057,
+        "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+        "line": 32,
+        "start": 974
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "body": [
+                  {
+                    "body": [
+                      {
+                        "id": "l:clock",
+                        "init": {
+                          "arg": {
+                            "args": [
+                              {
+                                "k": "lit",
+                                "span": {
+                                  "column": 26,
+                                  "end": 764,
+                                  "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                                  "line": 23,
+                                  "start": 756
+                                },
+                                "type": {
+                                  "k": "lit",
+                                  "value": "app/Clock"
+                                },
+                                "value": "app/Clock"
+                              }
+                            ],
+                            "form": null,
+                            "k": "libCall",
+                            "model": "pkg:effect/Context#Service",
+                            "receiver": null,
+                            "span": {
+                              "column": 26,
+                              "end": 764,
+                              "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                              "line": 23,
+                              "start": 756
+                            },
+                            "type": {
+                              "args": [
+                                {
+                                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#Clock",
+                                  "k": "ref"
+                                },
+                                {
+                                  "args": [],
+                                  "k": "lib",
+                                  "model": "lib:ts/never#type"
+                                },
+                                {
+                                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock",
+                                  "k": "ref"
+                                }
+                              ],
+                              "k": "lib",
+                              "model": "pkg:effect/Effect#Effect"
+                            }
+                          },
+                          "k": "yieldStar",
+                          "span": {
+                            "column": 19,
+                            "end": 764,
+                            "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                            "line": 23,
+                            "start": 749
+                          },
+                          "type": {
+                            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#Clock",
+                            "k": "ref"
+                          }
+                        },
+                        "k": "let",
+                        "mutable": false,
+                        "name": "clock",
+                        "type": {
+                          "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#Clock",
+                          "k": "ref"
+                        }
+                      },
+                      {
+                        "k": "return",
+                        "value": {
+                          "arg": {
+                            "args": [],
+                            "form": null,
+                            "k": "libCall",
+                            "model": "pkg:effect/Context#Service.op",
+                            "receiver": {
+                              "k": "field",
+                              "name": "now",
+                              "obj": {
+                                "k": "var",
+                                "ref": "l:clock",
+                                "span": {
+                                  "column": 19,
+                                  "end": 788,
+                                  "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                                  "line": 24,
+                                  "start": 783
+                                },
+                                "type": {
+                                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#Clock",
+                                  "k": "ref"
+                                }
+                              },
+                              "optionalChain": false,
+                              "span": {
+                                "column": 19,
+                                "end": 792,
+                                "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                                "line": 24,
+                                "start": 783
+                              },
+                              "type": {
+                                "k": "fn",
+                                "params": [],
+                                "result": {
+                                  "args": [
+                                    {
+                                      "k": "num"
+                                    },
+                                    {
+                                      "args": [],
+                                      "k": "lib",
+                                      "model": "lib:ts/never#type"
+                                    },
+                                    {
+                                      "args": [],
+                                      "k": "lib",
+                                      "model": "lib:ts/never#type"
+                                    }
+                                  ],
+                                  "k": "lib",
+                                  "model": "pkg:effect/Effect#Effect"
+                                },
+                                "throws": null
+                              }
+                            },
+                            "span": {
+                              "column": 19,
+                              "end": 794,
+                              "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                              "line": 24,
+                              "start": 783
+                            },
+                            "type": {
+                              "args": [
+                                {
+                                  "k": "num"
+                                },
+                                {
+                                  "args": [],
+                                  "k": "lib",
+                                  "model": "lib:ts/never#type"
+                                },
+                                {
+                                  "args": [],
+                                  "k": "lib",
+                                  "model": "lib:ts/never#type"
+                                }
+                              ],
+                              "k": "lib",
+                              "model": "pkg:effect/Effect#Effect"
+                            }
+                          },
+                          "k": "yieldStar",
+                          "span": {
+                            "column": 12,
+                            "end": 794,
+                            "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                            "line": 24,
+                            "start": 776
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        }
+                      }
+                    ],
+                    "k": "genBlock",
+                    "lib": "pkg:effect/Effect#gen"
+                  }
+                ],
+                "captures": [],
+                "k": "lambda",
+                "params": [],
+                "span": {
+                  "column": 14,
+                  "end": 798,
+                  "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                  "line": 22,
+                  "start": 716
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [],
+                  "result": {
+                    "args": [
+                      {
+                        "k": "num"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      },
+                      {
+                        "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock",
+                        "k": "ref"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#gen",
+            "receiver": null,
+            "span": {
+              "column": 3,
+              "end": 799,
+              "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+              "line": 22,
+              "start": 705
+            },
+            "type": {
+              "args": [
+                {
+                  "k": "num"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                },
+                {
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock",
+                  "k": "ref"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#gen",
+          "pkg:effect/Context#Service",
+          "pkg:effect/Context#Service.op"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/services.ts#readClock",
+      "name": "readClock",
+      "ownership": null,
+      "params": [],
+      "result": {
+        "args": [
+          {
+            "k": "num"
+          },
+          {
+            "args": [],
+            "k": "lib",
+            "model": "lib:ts/never#type"
+          },
+          {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock",
+            "k": "ref"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 26,
+        "end": 799,
+        "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+        "line": 21,
+        "start": 660
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "body": [
+                  {
+                    "body": [
+                      {
+                        "k": "return",
+                        "value": {
+                          "arg": {
+                            "args": [
+                              {
+                                "k": "var",
+                                "ref": "l:key",
+                                "span": {
+                                  "column": 29,
+                                  "end": 940,
+                                  "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                                  "line": 29,
+                                  "start": 937
+                                },
+                                "type": {
+                                  "k": "str"
+                                }
+                              }
+                            ],
+                            "callee": "v:packages/front/test/fixtures/effect-adapter/services.ts#Store.get",
+                            "k": "call",
+                            "span": {
+                              "column": 19,
+                              "end": 941,
+                              "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                              "line": 29,
+                              "start": 927
+                            },
+                            "type": {
+                              "args": [
+                                {
+                                  "k": "num"
+                                },
+                                {
+                                  "k": "str"
+                                },
+                                {
+                                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+                                  "k": "ref"
+                                }
+                              ],
+                              "k": "lib",
+                              "model": "pkg:effect/Effect#Effect"
+                            }
+                          },
+                          "k": "yieldStar",
+                          "span": {
+                            "column": 12,
+                            "end": 941,
+                            "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                            "line": 29,
+                            "start": 920
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        }
+                      }
+                    ],
+                    "k": "genBlock",
+                    "lib": "pkg:effect/Effect#gen"
+                  }
+                ],
+                "captures": [
+                  "l:key"
+                ],
+                "k": "lambda",
+                "params": [],
+                "span": {
+                  "column": 14,
+                  "end": 945,
+                  "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                  "line": 28,
+                  "start": 894
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [],
+                  "result": {
+                    "args": [
+                      {
+                        "k": "num"
+                      },
+                      {
+                        "k": "str"
+                      },
+                      {
+                        "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+                        "k": "ref"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#gen",
+            "receiver": null,
+            "span": {
+              "column": 3,
+              "end": 946,
+              "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+              "line": 28,
+              "start": 883
+            },
+            "type": {
+              "args": [
+                {
+                  "k": "num"
+                },
+                {
+                  "k": "str"
+                },
+                {
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+                  "k": "ref"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#gen"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/services.ts#readStore",
+      "name": "readStore",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:key",
+          "name": "key",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "k": "num"
+          },
+          {
+            "k": "str"
+          },
+          {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+            "k": "ref"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 26,
+        "end": 946,
+        "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+        "line": 27,
+        "start": 826
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "args": [
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 42,
+                      "end": 608,
+                      "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                      "line": 18,
+                      "start": 603
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "app/Store"
+                    },
+                    "value": "app/Store"
+                  }
+                ],
+                "form": null,
+                "k": "libCall",
+                "model": "pkg:effect/Context#Service",
+                "receiver": null,
+                "span": {
+                  "column": 42,
+                  "end": 608,
+                  "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                  "line": 18,
+                  "start": 603
+                },
+                "type": {
+                  "args": [
+                    {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#StoreShape",
+                      "k": "ref"
+                    },
+                    {
+                      "args": [],
+                      "k": "lib",
+                      "model": "lib:ts/never#type"
+                    },
+                    {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+                      "k": "ref"
+                    }
+                  ],
+                  "k": "lib",
+                  "model": "pkg:effect/Effect#Effect"
+                }
+              },
+              {
+                "body": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:key",
+                      "span": {
+                        "column": 65,
+                        "end": 629,
+                        "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                        "line": 18,
+                        "start": 626
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    }
+                  ],
+                  "form": null,
+                  "k": "libCall",
+                  "model": "pkg:effect/Context#Service.op",
+                  "receiver": {
+                    "k": "field",
+                    "name": "get",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:s",
+                      "span": {
+                        "column": 59,
+                        "end": 621,
+                        "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                        "line": 18,
+                        "start": 620
+                      },
+                      "type": {
+                        "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#StoreShape",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 59,
+                      "end": 625,
+                      "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                      "line": 18,
+                      "start": 620
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "k": "str"
+                        }
+                      ],
+                      "result": {
+                        "args": [
+                          {
+                            "k": "num"
+                          },
+                          {
+                            "k": "str"
+                          },
+                          {
+                            "args": [],
+                            "k": "lib",
+                            "model": "lib:ts/never#type"
+                          }
+                        ],
+                        "k": "lib",
+                        "model": "pkg:effect/Effect#Effect"
+                      },
+                      "throws": null
+                    }
+                  },
+                  "span": {
+                    "column": 59,
+                    "end": 630,
+                    "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                    "line": 18,
+                    "start": 620
+                  },
+                  "type": {
+                    "args": [
+                      {
+                        "k": "num"
+                      },
+                      {
+                        "k": "str"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  }
+                },
+                "captures": [
+                  "l:key"
+                ],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:s",
+                    "name": "s",
+                    "type": {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#StoreShape",
+                      "k": "ref"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 52,
+                  "end": 630,
+                  "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                  "line": 18,
+                  "start": 613
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#StoreShape",
+                      "k": "ref"
+                    }
+                  ],
+                  "result": {
+                    "args": [
+                      {
+                        "k": "num"
+                      },
+                      {
+                        "k": "str"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#flatMap",
+            "receiver": null,
+            "span": {
+              "column": 42,
+              "end": 631,
+              "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+              "line": 18,
+              "start": 603
+            },
+            "type": {
+              "args": [
+                {
+                  "k": "num"
+                },
+                {
+                  "k": "str"
+                },
+                {
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+                  "k": "ref"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#flatMap",
+          "pkg:effect/Context#Service",
+          "pkg:effect/Context#Service.op"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/services.ts#Store.get",
+      "name": "Store.get",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:key",
+          "name": "key",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "k": "num"
+          },
+          {
+            "k": "str"
+          },
+          {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+            "k": "ref"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 25,
+        "end": 631,
+        "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+        "line": 18,
+        "start": 586
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "args": [
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 83,
+                      "end": 1146,
+                      "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                      "line": 34,
+                      "start": 1141
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": "app/Store"
+                    },
+                    "value": "app/Store"
+                  }
+                ],
+                "form": null,
+                "k": "libCall",
+                "model": "pkg:effect/Context#Service",
+                "receiver": null,
+                "span": {
+                  "column": 83,
+                  "end": 1146,
+                  "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                  "line": 34,
+                  "start": 1141
+                },
+                "type": {
+                  "args": [
+                    {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#StoreShape",
+                      "k": "ref"
+                    },
+                    {
+                      "args": [],
+                      "k": "lib",
+                      "model": "lib:ts/never#type"
+                    },
+                    {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+                      "k": "ref"
+                    }
+                  ],
+                  "k": "lib",
+                  "model": "pkg:effect/Effect#Effect"
+                }
+              },
+              {
+                "body": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:key",
+                      "span": {
+                        "column": 106,
+                        "end": 1167,
+                        "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                        "line": 34,
+                        "start": 1164
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    }
+                  ],
+                  "form": null,
+                  "k": "libCall",
+                  "model": "pkg:effect/Context#Service.op",
+                  "receiver": {
+                    "k": "field",
+                    "name": "get",
+                    "obj": {
+                      "k": "var",
+                      "ref": "l:s",
+                      "span": {
+                        "column": 100,
+                        "end": 1159,
+                        "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                        "line": 34,
+                        "start": 1158
+                      },
+                      "type": {
+                        "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#StoreShape",
+                        "k": "ref"
+                      }
+                    },
+                    "optionalChain": false,
+                    "span": {
+                      "column": 100,
+                      "end": 1163,
+                      "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                      "line": 34,
+                      "start": 1158
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "k": "str"
+                        }
+                      ],
+                      "result": {
+                        "args": [
+                          {
+                            "k": "num"
+                          },
+                          {
+                            "k": "str"
+                          },
+                          {
+                            "args": [],
+                            "k": "lib",
+                            "model": "lib:ts/never#type"
+                          }
+                        ],
+                        "k": "lib",
+                        "model": "pkg:effect/Effect#Effect"
+                      },
+                      "throws": null
+                    }
+                  },
+                  "span": {
+                    "column": 100,
+                    "end": 1168,
+                    "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                    "line": 34,
+                    "start": 1158
+                  },
+                  "type": {
+                    "args": [
+                      {
+                        "k": "num"
+                      },
+                      {
+                        "k": "str"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  }
+                },
+                "captures": [
+                  "l:key"
+                ],
+                "k": "lambda",
+                "params": [
+                  {
+                    "id": "l:s",
+                    "name": "s",
+                    "type": {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#StoreShape",
+                      "k": "ref"
+                    }
+                  }
+                ],
+                "span": {
+                  "column": 93,
+                  "end": 1168,
+                  "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+                  "line": 34,
+                  "start": 1151
+                },
+                "type": {
+                  "k": "fn",
+                  "params": [
+                    {
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#StoreShape",
+                      "k": "ref"
+                    }
+                  ],
+                  "result": {
+                    "args": [
+                      {
+                        "k": "num"
+                      },
+                      {
+                        "k": "str"
+                      },
+                      {
+                        "args": [],
+                        "k": "lib",
+                        "model": "lib:ts/never#type"
+                      }
+                    ],
+                    "k": "lib",
+                    "model": "pkg:effect/Effect#Effect"
+                  },
+                  "throws": null
+                }
+              }
+            ],
+            "form": null,
+            "k": "libCall",
+            "model": "pkg:effect/Effect#flatMap",
+            "receiver": null,
+            "span": {
+              "column": 83,
+              "end": 1169,
+              "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+              "line": 34,
+              "start": 1141
+            },
+            "type": {
+              "args": [
+                {
+                  "k": "num"
+                },
+                {
+                  "k": "str"
+                },
+                {
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+                  "k": "ref"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "pkg:effect/Effect#flatMap",
+          "pkg:effect/Context#Service",
+          "pkg:effect/Context#Service.op"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:packages/front/test/fixtures/effect-adapter/services.ts#storeViaUse",
+      "name": "storeViaUse",
+      "ownership": null,
+      "params": [
+        {
+          "id": "l:key",
+          "name": "key",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "args": [
+          {
+            "k": "num"
+          },
+          {
+            "k": "str"
+          },
+          {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+            "k": "ref"
+          }
+        ],
+        "k": "lib",
+        "model": "pkg:effect/Effect#Effect"
+      },
+      "span": {
+        "column": 28,
+        "end": 1169,
+        "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+        "line": 34,
+        "start": 1086
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "packages/front/test/fixtures/effect-adapter/services.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "now",
+          "optional": false,
+          "type": {
+            "k": "fn",
+            "params": [],
+            "result": {
+              "args": [
+                {
+                  "k": "num"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            },
+            "throws": null
+          }
+        },
+        {
+          "name": "label",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/services.ts#Clock",
+      "k": "record",
+      "name": "Clock"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "get",
+          "optional": false,
+          "type": {
+            "k": "fn",
+            "params": [
+              {
+                "k": "str"
+              }
+            ],
+            "result": {
+              "args": [
+                {
+                  "k": "num"
+                },
+                {
+                  "k": "str"
+                },
+                {
+                  "args": [],
+                  "k": "lib",
+                  "model": "lib:ts/never#type"
+                }
+              ],
+              "k": "lib",
+              "model": "pkg:effect/Effect#Effect"
+            },
+            "throws": null
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/services.ts#StoreShape",
+      "k": "record",
+      "name": "StoreShape"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "app/Store",
+          "optional": false,
+          "type": {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#StoreShape",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+      "k": "record",
+      "name": "ServicesApp_Store"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "app/Clock",
+          "optional": false,
+          "type": {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#Clock",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock",
+      "k": "record",
+      "name": "ServicesApp_Clock"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "app/Clock",
+          "optional": false,
+          "type": {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#Clock",
+            "k": "ref"
+          }
+        },
+        {
+          "name": "app/Store",
+          "optional": false,
+          "type": {
+            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#StoreShape",
+            "k": "ref"
+          }
+        }
+      ],
+      "id": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_ClockApp_Store",
+      "k": "record",
+      "name": "ServicesApp_ClockApp_Store"
+    }
+  ]
+}
+
