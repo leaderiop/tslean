@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest"
-import { SyntaxKind, rawChecker } from "../src/tsapi.ts"
+import { Checker } from "typescript/unstable/sync"
+import { afterEach, describe, expect, it } from "vitest"
+import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
 import { collectTypeDecls, createTypeMapContext } from "../src/types.ts"
 import { makeLowerContext, type LowerContext } from "../src/lower/context.ts"
@@ -121,13 +122,22 @@ describe("libraryCallFlowRefusal (T-P3-15)", () => {
 
   describe("checker panics (T-CHK-04)", () => {
     // The adapter contains a native panic; the walk must not read it as "nothing to relate".
-    const panicking = (ctx: LowerContext, method: "isTypeAssignableTo" | "getSignaturesOfType", when: (...args: never[]) => boolean) => {
-      const checker = rawChecker(ctx.adapter) as unknown as Record<string, (...args: unknown[]) => unknown>
+    // The raw checker is not reachable through the adapter, so the panic is injected on the
+    // native `Checker` class every instance shares, and restored after each test.
+    const restores: Array<() => void> = []
+    afterEach(() => {
+      for (const restore of restores.splice(0)) restore()
+    })
+    const panicking = (_ctx: LowerContext, method: "isTypeAssignableTo" | "getSignaturesOfType", when: (...args: never[]) => boolean) => {
+      const checker = Checker.prototype as unknown as Record<string, (...args: unknown[]) => unknown>
       const original = checker[method]!
-      checker[method] = (...args: unknown[]) => {
+      checker[method] = function (this: unknown, ...args: unknown[]) {
         if (when(...(args as never[]))) throw new Error("injected checker panic")
-        return original.apply(checker, args)
+        return original.apply(this, args)
       }
+      restores.push(() => {
+        checker[method] = original
+      })
     }
 
     it("the union case: no panic, the one assignable constituent is the candidate and the call is refused", async () => {

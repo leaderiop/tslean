@@ -6,7 +6,6 @@ import {
   DiagnosticCategory,
   checkerAdapter,
   withApi,
-  type Checker,
   type CheckerAdapter,
   type CompilerOptions,
   type Program,
@@ -38,8 +37,6 @@ export interface ProjectTimings {
 /** API-backed fields are live only during the synchronous `withProject` callback. */
 export interface LoadedProject {
   readonly program: Program
-  /** @deprecated transitional: removed by T-CHK-07. Use `adapter`. */
-  readonly checker: Checker
   /** The checker adapter (ADR-EL-003): valid for the `withProject` callback. */
   readonly adapter: CheckerAdapter
   readonly sourceFiles: ReadonlyArray<SourceFile>
@@ -217,7 +214,6 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     const strictError = strictOptionError(options, tsconfig, repoRoot)
     const loaded: LoadedProject = {
       program,
-      checker,
       adapter: checkerAdapter(checker),
       sourceFiles,
       errors: [

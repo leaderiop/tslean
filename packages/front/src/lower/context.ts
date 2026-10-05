@@ -1,6 +1,6 @@
 import type { Assumption, AssumptionId, DeclId, Diagnostic, LocalId, SourceSpan, TsirType } from "@ts-lean/tsir"
-import { certain, SyntaxKind, checkerAdapter, rawChecker } from "../tsapi.ts"
-import type { Checker, CheckerAdapter, Node, Program, SourceFile } from "../tsapi.ts"
+import { certain, SyntaxKind } from "../tsapi.ts"
+import type { CheckerAdapter, Node, Program, SourceFile } from "../tsapi.ts"
 import type { LibraryRegistry } from "../registry/index.ts"
 import type { MonoInstance, MonoPlan } from "../mono.ts"
 import type { TypeMapContext } from "../types.ts"
@@ -16,8 +16,6 @@ import { refuse, type DiagnosticCode } from "../diagnostics.ts"
 export interface LowerContext {
   /** The checker adapter (ADR-EL-003): every checker query of a migrated file goes through it. */
   readonly adapter: CheckerAdapter
-  /** @deprecated transitional: the raw checker for the ratchet-allowlisted files; removed by T-CHK-07. */
-  readonly checker: Checker
   readonly program: Program
   readonly sf: SourceFile
   readonly sourceFiles: readonly SourceFile[]
@@ -110,7 +108,8 @@ export function moduleDeclId(ctx: LowerContext, node: Node, shorthand?: Node): D
 
 /** Build a lowering context. `declIds` holds the collected module-level
  * declaration ids so references can point at declarations. */
-export function makeLowerContext(inputs: ({ adapter: CheckerAdapter; checker?: undefined } | { checker: Checker; adapter?: undefined }) & {
+export function makeLowerContext(inputs: {
+  adapter: CheckerAdapter
   program: Program
   sf: SourceFile
   sourceFiles: readonly SourceFile[]
@@ -124,12 +123,8 @@ export function makeLowerContext(inputs: ({ adapter: CheckerAdapter; checker?: u
   keepReceiverMutation?: boolean
   keepEffectComputations?: boolean
 }): LowerContext {
-  // TRANSITIONAL: a caller that still holds only a raw checker (`specs.ts`, until
-  // T-CHK-02) is wrapped; one that holds only the adapter bridges the other way.
-  const adapter = inputs.adapter ?? checkerAdapter(inputs.checker)
   return {
-    adapter,
-    checker: inputs.checker ?? rawChecker(adapter),
+    adapter: inputs.adapter,
     program: inputs.program,
     sf: inputs.sf,
     sourceFiles: inputs.sourceFiles,

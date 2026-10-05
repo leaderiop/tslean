@@ -1,6 +1,7 @@
+import { Checker } from "typescript/unstable/sync"
 import { describe, expect, it } from "vitest"
 
-import { SyntaxKind, bindingKind, certain, rawChecker } from "../src/tsapi.ts"
+import { SyntaxKind, bindingKind, certain } from "../src/tsapi.ts"
 import type { CheckerAdapter, Node, SourceFile, TypeRef } from "../src/tsapi.ts"
 import { withProject } from "../src/project.ts"
 
@@ -306,17 +307,13 @@ describe("checker adapter", () => {
     })
   })
 
-  it("is memoised per checker and bridges back to it", () => {
-    withProject({ repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/tsapi/tsconfig.json" }, ({ adapter, checker }) => {
-      expect(rawChecker(adapter)).toBe(checker)
-    })
-  })
-
   it("`certain` passes an answer through and throws when the query was a contained panic (T-CHK-04)", () => {
     withFixture(({ adapter, find }) => {
       const node = find("constBinding", SyntaxKind.Identifier)
       expect(certain(() => adapter.symbolAt(node))).toBeDefined()
-      const checker = rawChecker(adapter) as unknown as { getSymbolAtLocation: (...args: unknown[]) => unknown }
+      // The raw checker is not reachable from here (the adapter is the only door), so the
+      // panic is injected on the native `Checker` class every checker instance shares.
+      const checker = Checker.prototype as unknown as { getSymbolAtLocation: (...args: unknown[]) => unknown }
       const original = checker.getSymbolAtLocation
       checker.getSymbolAtLocation = () => {
         throw new Error("injected checker panic")
