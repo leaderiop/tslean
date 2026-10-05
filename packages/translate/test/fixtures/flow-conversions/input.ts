@@ -256,3 +256,38 @@ export function optParam(s: Shape | undefined): number {
   if (s !== undefined && s.kind === "c") return s.r
   return -1
 }
+
+// --- choices recorded at one type (the review's F2): the accepted, same-width cases --------------------------------
+
+function notedText(r: NotedRule): string {
+  return r.condition + (r.note ?? "-")
+}
+
+export function sameWidthLet(n: number): string {
+  const a: Rule = { condition: "a", effect: "e" }
+  const c: Rule = { condition: "c", effect: "e" }
+  const m: NotedRule = n > 0 ? a : c
+  return notedText(m)
+}
+
+export function sameWidthArgument(n: number): string {
+  const a: Rule = { condition: "a", effect: "e" }
+  const c: Rule = { condition: "c", effect: "e" }
+  return notedText(n > 0 ? a : c)
+}
+
+export function sameWidthAssign(n: number): string {
+  const a: Rule = { condition: "a", effect: "e" }
+  const c: Rule = { condition: "c", effect: "e" }
+  let m: NotedRule = { condition: "m", effect: "e" }
+  m = n > 0 ? a : c
+  return notedText(m)
+}
+
+/** Both arms are the wide type: nothing is widened. */
+export function bothWide(n: number): string {
+  const b: NotedRule = { condition: "b", effect: "e", note: "n" }
+  const d: NotedRule = { condition: "d", effect: "e" }
+  const m: NotedRule = n > 0 ? b : d
+  return notedText(m)
+}

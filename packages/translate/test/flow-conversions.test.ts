@@ -122,6 +122,15 @@ const ROWS: readonly Row[] = [
   { fn: "optVariantField", args: [0] },
   { fn: "optBang", args: [4] },
   { fn: "optParam", args: [undefined] },
+  // a choice recorded at one type: the same-width cases are extracted and agree (the wider arm is refused by the front)
+  { fn: "sameWidthLet", args: [1] },
+  { fn: "sameWidthLet", args: [0] },
+  { fn: "sameWidthArgument", args: [1] },
+  { fn: "sameWidthArgument", args: [0] },
+  { fn: "sameWidthAssign", args: [1] },
+  { fn: "sameWidthAssign", args: [0] },
+  { fn: "bothWide", args: [1] },
+  { fn: "bothWide", args: [0] },
 ]
 
 function run(row: Fn, args: readonly unknown[]): { readonly threw: true } | { readonly value: unknown } {

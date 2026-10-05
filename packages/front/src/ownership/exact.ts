@@ -257,6 +257,13 @@ function sameType(a: TsirType | undefined, b: TsirType | undefined): boolean {
   return a !== undefined && b !== undefined && toCanonicalJson(a) === toCanonicalJson(b)
 }
 
+/** Same static type, an option around either looked through: wrapping a value in `Option` or reading it out of one
+ * does not change its key set. */
+function sameKeys(a: TsirType | undefined, b: TsirType | undefined): boolean {
+  const payload = (t: TsirType | undefined): TsirType | undefined => (t !== undefined && t.k === "option" ? t.some : t)
+  return sameType(payload(a), payload(b))
+}
+
 /** What a flow check knows: the exact locals / functions for the shallow
  * reading (own keys of the value itself) or the deep one (own keys of every
  * nested value, `JSON.stringify`). */
@@ -328,7 +335,13 @@ function flowExact(expr: TsirExpr, target: TsirType | undefined, ctx: Exactness)
   //     the operand's literal no longer describes the result. Such a value stays an unknown origin.
   if (!followsOperandCall(expr)) {
     const leaves = identitySources(expr, { acrossRetyping: false })
-    if (leaves.length !== 1 || leaves[0] !== expr) return leaves.every((leaf) => flowExact(leaf, target, ctx))
+    // A choice is judged at the type it is RECORDED at (`n > 0 ? a : b` with `a: Rule` and `b: NotedRule` is a
+    // `Rule`, and `b` carries a `note` that type does not name): without a target, every leaf must have the choice's
+    // own type, not merely be exact at a type of its own (T-FLOW-05 review F2).
+    if (leaves.length !== 1 || leaves[0] !== expr) {
+      const at = target ?? typeOf(expr)
+      return leaves.every((leaf) => flowExact(leaf, at, ctx))
+    }
   }
   switch (expr.k) {
     case "object": {
@@ -348,16 +361,16 @@ function flowExact(expr: TsirExpr, target: TsirType | undefined, ctx: Exactness)
     }
     case "spreadUpdate": {
       const into = landing(target, expr.type)
-      return spreadInto(expr, target, ctx) && flowExact(expr.base, undefined, ctx) && (!ctx.deep || expr.fields.every((f) => nestedExact(f.value, slotType(into, f.name, ctx.decls), ctx)))
+      return spreadInto(expr, target, ctx) && flowExact(expr.base, undefined, ctx) && keysWithin(typeOf(expr.base), expr.type, ctx.decls, ctx.deep) && (!ctx.deep || expr.fields.every((f) => nestedExact(f.value, slotType(into, f.name, ctx.decls), ctx)))
     }
     case "spreadMerge":
       return spreadInto(expr, target, ctx) && sourcesExact(expr.sources, landing(target, expr.type), ctx)
     case "var": {
       const ref = String(expr.ref)
-      return ref.startsWith("l:") && ctx.locals.has(ref as LocalId) && (target === undefined || sameType(typeOf(expr), target))
+      return ref.startsWith("l:") && ctx.locals.has(ref as LocalId) && (target === undefined || sameKeys(typeOf(expr), target))
     }
     case "call":
-      return ctx.fns.has(String(expr.callee)) && (target === undefined || sameType(typeOf(expr), target))
+      return ctx.fns.has(String(expr.callee)) && (target === undefined || sameKeys(typeOf(expr), target))
     default:
       return false
   }
@@ -387,7 +400,10 @@ function nestedExact(expr: TsirExpr, slot: TsirType | undefined, ctx: Exactness)
 
 function sourcesExact(sources: ReadonlyArray<ObjectSource>, result: TsirType, ctx: Exactness): boolean {
   return sources.every((source) => {
-    if (source.k === "spread") return flowExact(source.value, undefined, ctx)
+    // The spread copies EVERY own key of its value: every key the value's type names must be a key of the type the
+    // merge is recorded at, or the result holds an excess own key (`{ ...(n > 0 ? a : b) }` with `a: Rule` and
+    // `b: NotedRule` is recorded as `Rule` and carries b's `note`; T-FLOW-05 review F2).
+    if (source.k === "spread") return flowExact(source.value, undefined, ctx) && keysWithin(typeOf(source.value), result, ctx.decls, ctx.deep)
     if (source.k === "when") return sourcesExact(source.then, result, ctx) && sourcesExact(source.else, result, ctx)
     return !ctx.deep || source.fields.every((f) => nestedExact(f.value, slotType(result, f.name, ctx.decls), ctx))
   })
