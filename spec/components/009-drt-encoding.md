@@ -391,7 +391,7 @@ holds it, so a timer of the module that exits the worker or blocks it during
 the settle leaves the case as `returned` (or `threw`) exactly as without the
 settle, and the death or the block (the runner stops waiting a bounded time
 after the settle bound) is a runner fault, placed like every fault raised
-while that call's worker settles. The settle waits for what the event loop still holds, so it does not
+while that call's worker settles; the same death or block during the one final settle of a shared worker is the same runner fault (placed on the last case), so a module that exits or spins from a timer after its last case fails the gate in both isolations. The settle waits for what the event loop still holds, so it does not
 depend on scheduling unless a timer's delay is within a few milliseconds of the
 bound. What is **not** observable, and therefore not a failure of the gate: a
 timer or request that completes later than the settle bound (for example
