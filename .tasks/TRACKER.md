@@ -10,7 +10,7 @@
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 6 | 2 | 0 | 0 | 0 | 0 | 13 | 0 | 21 | 66 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 21 | 65 % |
+| [BLT](epics/BLT/README.md) | 10 | 1 | 0 | 0 | 0 | 0 | 10 | 0 | 21 | 65 % |
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 8 | 82 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 7 | 2 | 0 | 0 | 0 | 0 | 14 | 0 | 23 | 67 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 58 | 5 | 0 | 0 | 0 | 0 | 84 | 0 | 147 | 63 % |
+| **all** | 57 | 6 | 0 | 0 | 0 | 0 | 84 | 0 | 147 | 63 % |
 
 Sizes: S = 76, M = 50, L = 21 · remaining effort ≈ 73 agent-days (S = ½, M = 1½, L = 4).
 
@@ -27,9 +27,7 @@ Sizes: S = 76, M = 50, L = 21 · remaining effort ≈ 73 agent-days (S = ½, M =
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-BLT-20](epics/BLT/tasks/T-BLT-20-stale-realm-and-reflective-names.md) | Reword the stale REFLECTIVE_READERS comment in the reflective-reads fixture and the local REALM_REFUSED_IDS name in builtins-lib.test.ts |  | S | front | — |
+_None._
 
 ## 3. External waits
 
@@ -123,7 +121,7 @@ Sizes: S = 76, M = 50, L = 21 · remaining effort ≈ 73 agent-days (S = ½, M =
 | C03.15 | **Soundness (silent wrong answer).** The bracket `index` node lowers to `TsLean.Array.atI… | T-BLT-13 (`done`), T-BLT-14 (`todo`) | open |
 | C03.16 | Nested option. For `xs: (W \ | T-BLT-15 (`todo`) | open |
 | C03.17 | Test gap (soundness-adjacent). Nothing pins the evaluation order of the two operands of a… | T-BLT-16 (`done`) | closed |
-| C03.18 | Stale names after T-BLT-05: the `reflective-reads` fixture comment says "The `REFLECTIVE_… | T-BLT-20 (`todo`) | open |
+| C03.18 | Stale names after T-BLT-05: the `reflective-reads` fixture comment says "The `REFLECTIVE_… | T-BLT-20 (`claimed`) | open |
 | C04.1 | Because of B3, three consumers each patch around the codec: DRT's `unambiguousJson`, `ana… | T-BUG-03 (`done`), T-VAL-01 (`done`) | closed |
 | C04.2 | "Is type T encodable, and how?" has three owners that disagree: the oracle's `codec()`; `… | T-VAL-03 (`done`), T-VAL-04 (`done`), T-VAL-05 (`done`), T-VAL-06 (`todo`) | open |
 | C04.3 | Alias resolution is implemented five times (`compare.resolveType`, `reify.recordOf`, `enc… | T-VAL-04 (`done`), T-SRC-01 (`done`) | closed |
@@ -345,7 +343,7 @@ T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T
 | [T-BLT-17](epics/BLT/tasks/T-BLT-17-reflect-readers-comments-and-real-shape.md) | Fix the stale reflective-table comments in the catalogue and drive ownership-exact from the real extCall shape, deleting the arg0 receiver fallback | `done` | impl-T-BLT-17 | S |  | W12 | T-BLT-05 | D-03 | C03.2 | — |
 | [T-BLT-18](epics/BLT/tasks/T-BLT-18-pkg-libcall-corpus-fixture.md) | A corpus module that builds a `pkg:` libCall expression, so `form: null` over `pkg:` is covered by a golden | `todo` | — | S |  | W16 | T-BLT-06, T-BLT-07 | D-03 | C03.6 | — |
 | [T-BLT-19](epics/BLT/tasks/T-BLT-19-tsir-0-3-doc-fixes.md) | Fix the stale tsir/0.3 text: spec 005 §8.2 last sentence, the spec 013 report example, and state what a migrated document's contentHash means | `todo` | — | S |  | W16 | T-BLT-06, T-CLAIM-02, T-CLAIM-05, T-CHK-06 | D-03 | C03.6 | — |
-| [T-BLT-20](epics/BLT/tasks/T-BLT-20-stale-realm-and-reflective-names.md) | Reword the stale REFLECTIVE_READERS comment in the reflective-reads fixture and the local REALM_REFUSED_IDS name in builtins-lib.test.ts | `todo` | — | S |  | W13 | T-BLT-17, T-P0-67 | D-03 | C03.18 | — |
+| [T-BLT-20](epics/BLT/tasks/T-BLT-20-stale-realm-and-reflective-names.md) | Reword the stale REFLECTIVE_READERS comment in the reflective-reads fixture and the local REALM_REFUSED_IDS name in builtins-lib.test.ts | `claimed` | impl-T-BLT-20 | S |  | W13 | T-BLT-17, T-P0-67 | D-03 | C03.18 | — |
 | [T-BLT-EXIT](epics/BLT/tasks/T-BLT-EXIT-blt-exit.md) | Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W21 | T-BLT-01, T-BLT-02, T-BLT-03, T-BLT-04, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-BLT-09, T-BLT-10, T-BLT-11, T-BLT-12, T-BLT-13, T-BLT-14, T-BLT-15, T-BLT-16, T-BLT-17, T-BLT-18, T-BLT-19, T-BLT-20 | D-03, D-09, D-10 | — | — |
 
 ### [VAL — Round-trip-safe tsl-value/0 codec](epics/VAL/README.md)

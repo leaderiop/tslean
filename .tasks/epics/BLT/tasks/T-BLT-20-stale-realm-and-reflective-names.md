@@ -3,9 +3,9 @@ id: T-BLT-20
 title: "Reword the stale REFLECTIVE_READERS comment in the reflective-reads fixture and the local REALM_REFUSED_IDS name in builtins-lib.test.ts"
 phase: BLT
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-BLT-20
+claimed_at: 2026-10-05T13:40Z
 size: S
 priority: normal
 depends_on: [T-BLT-17, T-P0-67]
