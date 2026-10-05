@@ -3,7 +3,7 @@ id: T-BLT-20
 title: "Reword the stale REFLECTIVE_READERS comment in the reflective-reads fixture and the local REALM_REFUSED_IDS name in builtins-lib.test.ts"
 phase: BLT
 lane: front
-status: review
+status: done
 owner: impl-T-BLT-20
 claimed_at: 2026-10-05T13:40Z
 size: S
@@ -66,3 +66,10 @@ T-BLT-05 deleted the text-keyed tables; the catalogue (`facts.reflects`, `facts.
 - Deviations: 1. Renamed constant to `EXPECTED_REFUSED_REALM_OPS`, since the task's example name still matches the acceptance regex; accepted.
 - Open: none
 - Next: none
+
+### 2026-10-05T16:00Z · reviewer-T-BLT-20 · review → done
+- Verdict: approved. Diff is only the fixture line-22 reword (line count unchanged), the `EXPECTED_REFUSED_REALM_OPS` rename (identical 12 values; `it` title reworded), comment reword, and the task file. Deviation on the name accepted (acceptance regex matches `REALM_REFUSED`).
+- Acceptance re-run unpiped: `rg` exit 1; vitest builtins-lib + lowering-catalogue-mutants + reflective-reads exit 0 (52 tests); typecheck:packages, check-front-hygiene, check-plan, five gen-*.mjs --check all exit 0.
+- Mutations: drop `Proxy#revocable` killed; add `Object#assign` killed; insert a fixture line after line 22 survives lowering-catalogue-mutants (asserts lines 11, 15) but killed by reflective-reads. No survivors in scope.
+- Gaps (historical, not live, no filing needed): REFLECTIVE_READERS/OWN_KEY_READERS/REALM_REFUSED remain only in change-history rows (spec/README.md, 007, 008), FINDINGS.md, decision D-03, task files, and `.tasks/reports/BUG-exit.md:175` (describes T-BUG-05 as it was).
+- Full gate not run (no gate-triggering paths; disk). Rebased onto 12656ae5 trivially.
