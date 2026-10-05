@@ -3,7 +3,7 @@ id: T-P0-67
 title: "The type mapper reads TypeScript's ElementFlags with the wrong bits: every fixed tuple type is refused as \"rest or variadic\" (TSL-E115)"
 phase: P0
 lane: front
-status: claimed
+status: review
 owner: impl-T-CHK-06
 claimed_at: 2026-10-05T10:06:29Z
 size: S
@@ -34,9 +34,9 @@ Refuse exactly `Optional | Rest | Variadic` (and keep refusing when the flags ca
 
 ## Acceptance criteria
 
-- [ ] a fixed tuple parameter is mapped to TSIR `tuple`; an optional / rest / variadic member is refused with a message naming it
-- [ ] a front test that fails before the change; the emitted Lean for a tuple read elaborates and agrees with Node on a few rows
-- [ ] census of `fixtures/apps` recorded; `pnpm check` exits 0
+- [x] a fixed tuple parameter is mapped to TSIR `tuple`; an optional / rest / variadic member is refused with a message naming it
+- [x] a front test that fails before the change; the emitted Lean for a tuple read elaborates and agrees with Node on a few rows
+- [x] census of `fixtures/apps` recorded; `pnpm check` exits 0
 
 ## Handoff log
 
@@ -44,3 +44,12 @@ Refuse exactly `Optional | Rest | Variadic` (and keep refusing when the flags ca
 
 ### 2026-09-30 · claude-reviewer2-p315 · created
 - Filed by the second T-P3-15 reviewer. Pre-existing on main; not introduced by T-P3-15 (whose library-call check works around it by relating a tuple element type the mapper refuses element by element).
+
+### 2026-10-05T12:55Z · impl-T-CHK-06 · claimed → review
+- Did: delivered by T-CHK-06 (`fulfils: [T-P0-67]`, paired claim e55b876a, same owner `impl-T-CHK-06`, merge together per D-01 §3); the full entry is in `.tasks/epics/CHK/tasks/T-CHK-06-admit-fixed-tuples.md`. `mapTuple` decodes `ElementFlags` by the enum: a fixed tuple parameter maps to TSIR `tuple`; an optional / rest / variadic member is refused `TSL-E115` naming its kind and index; unreadable kinds are refused.
+- Acceptance (the three items, re-runnable by the reviewer): (1) `pnpm vitest run packages/front/test/tuple-types.test.ts` exit 0, 15 passed (a fixed tuple parameter, nested, named, alias, record field and `Map#entries` element map to `tuple`; the optional, rest, leading-rest, variadic and inner-variadic cases are refused naming the kind); (2) the same file failed 12 of 13 on the claim state with TSL-E115 on `(p: [number, string])`; `pnpm vitest run packages/translate/test/tuples.test.ts` exit 0: the emitted projections (`p.1`, `p.2.1`, `p.2.2`) elaborate and agree with Node on more than 300 rows; (3) `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --report` is unchanged against the claim-state run (no `TSL-E115` among the fixtures/apps rows), `qadi.json` byte-identical, `pnpm check` exit 0.
+- Tree: b23667a2d7eab04c9091d97220f31755a1681881; base e55b876a.
+- Baseline-only: no. Probes: see T-CHK-06 (26 mutants killed). Regenerated artifacts: unchanged. Flakes: none. Evidence: commit 62e8989f.
+- Deviations: none beyond T-CHK-06's list (the tuple-typed rest parameter refusal, E230, belongs to this task's "check what fixed tuples newly reach the translator").
+- Open: see T-CHK-06 Open.
+- Next: the reviewer re-runs the three acceptance items above (PROTOCOL §15), then sets both tasks `done` in one merge with an entry in each file.
