@@ -3,7 +3,7 @@ id: T-BLT-07
 title: "The translator and SMT emit by form: FACADE replaces the library tables"
 phase: BLT
 lane: translate
-status: claimed
+status: in-progress
 owner: implementer-T-BLT-07
 claimed_at: 2026-10-05T18:42Z
 size: M
@@ -26,6 +26,11 @@ touches:
   - "packages/tsir/test/builtins-forms.test.ts"
   - "packages/tsir/test/form-migration.test.ts"
   - "packages/front/test/string-literal-receiver.test.ts"
+  - "packages/front/test/builtins-parity.test.ts"
+  - "packages/tsir/src/builtins/es/constants.ts"
+  - "packages/translate/test/convert.test.ts"
+  - "packages/translate/test/fixtures/string-literal-receiver/**"
+  - "vitest.config.ts"
 kpis: []
 adrs: [ADR-EL-004]
 evidence: []
