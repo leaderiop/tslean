@@ -28,6 +28,7 @@ describe("trackerFlags truth table", () => {
     ["mainline (prefix of main is not main)", "mainline", {}, []],
     ["tsl/main-x (contains main)", "tsl/main-x", {}, []],
     ["Main (case matters)", "Main", {}, []],
+    ["master (only main is guarded)", "master", {}, []],
     ["env 1 on a branch", "tsl/x", { TSL_CHECK_TRACKERS: "1" }, ON],
     ["env 1 on detached HEAD", "HEAD", { TSL_CHECK_TRACKERS: "1" }, ON],
     ["env 1 with unknown branch", undefined, { TSL_CHECK_TRACKERS: "1" }, ON],

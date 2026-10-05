@@ -3,7 +3,7 @@ id: T-TRK-11
 title: "Check-step 10 passes --check-trackers on main, so PROTOCOL's 'gate: check-step 10' for stale trackers is true"
 phase: TRK
 lane: process
-status: review
+status: done
 owner: claude-impl-TRK11
 claimed_at: 2026-10-05T03:26Z
 size: S
@@ -111,3 +111,16 @@ A pure function `trackerFlags({ branch, env })` exported from `10-plan-lint.mjs`
 - Deviations: 1. M5 is killed by a source-text pin, not behaviourally (the step cannot be imported without the process API); the real behaviour runs inside pnpm check. Accepted by coordinator.
 - Open: none. Reviewer: run step 10 once on the rebased result with TSL_CHECK_TRACKERS=1; on main after merge the form is "must be fresh".
 - Next: T-TRK-12 may now cite the gate as true.
+
+### 2026-10-05T03:58Z · claude-reviewer-TRK11 · review → done
+- Did: reviewed the diff against Deliverables, Out of scope and Pitfalls (no edit to check-plan.mjs, vitest.config.ts or PROTOCOL; the lib is process-free; the step is thin). Added one truth-table row (`master` is not guarded) to tests/check-step-10-plan-lint.test.ts to kill a surviving mutant. Drove the real step 10 in a local clone in 8 states.
+- Acceptance: real step 10 on a clone with a one-byte-stale tracker: branch `main` exit 1 naming `.tasks/TRACKER.md`, after `--write` exit 0; `tsl/x` exit 0 with the warning; `tsl/x` + TSL_CHECK_TRACKERS=1 exit 1; `main` + =0 exit 0; `main` + =true falls through, exit 1; detached HEAD exit 0 (label "branch HEAD"); git absent from PATH exit 0 (label "unknown branch"); a linked worktree reports its own branch. `npx vitest run --project unit tests/check-step-10-plan-lint.test.ts tests/vitest-projects.test.ts` exit 0 (32 passed); `node scripts/check-plan.mjs` exit 0; check-lean-seam exit 0; check-front-hygiene exit 0; `pnpm typecheck:packages` exit 0.
+- Tree: see commit; base e4dd735f (main unchanged).
+- Baseline-only: no
+- Probes: 15 mutants, 13 KILLED at first run: M1, M2, M3 startsWith, M3 includes, M4 inverted 1, M4 inverted 0, M4 env ignored, M5 (source-text pin), case-insensitive name, no trim, git failure maps to "main", empty name not undefined. Survivor 1: `master` also guarded (killed by the added row). Survivors accepted, inherent in the source-text pin: P1 (second unflagged run after the pinned text) and P2 (pinned text kept, `flags.splice(0)` empties the flags). The step cannot be imported in the unit project (rule (d)).
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: n/a
+- Deviations: 1 (M5 by source-text pin) accepted by coordinator and reviewer.
+- Open: gaps to file, none blocks this task. G1: a sentinel or reviewer checking main HEAD from a detached worktree gets the advisory form, so it must export TSL_CHECK_TRACKERS=1. G2: PROTOCOL 5/8 require --write only for claim and merge; filer plan-only commits on main that skip it leave main stale and the next full check on main fails (correct, but say it in the filer instructions). G3: the pin cannot catch P1/P2; a behavioural test needs a lib-level runPlanLint({git, runNode}) with the process import isolated.
+- Next: after merge `--check-trackers` on main must exit 0 (merge flow runs --write, commits both trackers).
