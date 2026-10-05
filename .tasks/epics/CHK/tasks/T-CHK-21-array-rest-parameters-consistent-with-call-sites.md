@@ -3,7 +3,7 @@ id: T-CHK-21
 title: "Array-typed rest parameters (`...xs: number[]`): the extracted function, its call sites and the DRT call agree, or the declaration is refused"
 phase: CHK
 lane: front
-status: claimed
+status: review
 owner: impl-T-CHK-21
 claimed_at: 2026-10-05T13:40Z
 size: S
@@ -72,3 +72,21 @@ The T-CHK-06 implementer observed that a source function with an array-typed res
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T14:10Z · impl-T-CHK-21 · claimed → review
+- Observed (before the fix, fixture `packages/front/test/fixtures/rest-params/input.ts`): `sum(...xs: number[])` was extracted with ONE `array` parameter; `sum(1,2,3)` and `sum()` lowered to `call` nodes with 3 and 0 positional arguments against it; `sum(...ys)` and `sum(1, ...ys)` were already refused (`TSL-E214`, spread argument); the DRT runner calls the real export as `target(...call.args)` (packages/drt/src/tsrunner.ts), one argument per parameter, so a sampled list reaches a rest parameter as ONE element (`sum([1,2,3])` returns `"01,2,3"`). Extracted function, call sites and DRT call disagreed (silent).
+- Did: option (c), refuse, because TSIR carries no rest flag (a flag is a schema change, out of this task). `lower/module.ts`: a declaration with an array-typed rest parameter is refused (`TSL-E230`, new helper `refuseArrayRestParameter` in `lower/context.ts`; the tuple case keeps its T-P0-67 message). `lower/expr.ts` `lowerCall`: a call whose resolved signature has a rest parameter (a function-typed value `f: (...xs: number[]) => number`, a rest lambda, `xs.push.bind(xs)`) is refused (`TSL-E230`, `refuseArrayRestCall`), read through `certain`. A rest lambda handed to a library call keeps its opaque external (T-CHK-04, `everyWithRest`, new `everyRest` pin). Tests: `packages/front/test/rest-params.test.ts` (+ fixture), `packages/drt/test/rest-params.test.ts` (runner convention; the Lean oracle has no rest function to compare because none is extracted). Existing tests adapted (touches amended, plan commits 8c5b2725 and the follow-up): `block-lambda.test.ts` `mapRest` (named rest function used as a callback is now refused, `TSL-E217` on the user, `TSL-E230` on the declaration) and `receiver-mutation.test.ts` `indirectBind` (now `TSL-E230` before the `TSL-E313` scan).
+- Acceptance:
+  - `npx vitest run packages/front/test/rest-params.test.ts packages/drt/test/rest-params.test.ts` then exit 0, 11 passed
+  - `npx vitest run --project unit` then exit 1 with exactly the 3 KNOWN-FAILURE lines (evaluate-decision differential), 6832 passed
+  - `pnpm run typecheck:packages` then exit 0; `node scripts/check-front-hygiene.mjs` then exit 0; `node scripts/check-plan.mjs` then exit 0
+  - `gen-corpus-lean`, `gen-tsir-goldens`, `gen-loop-examples`, `gen-lean-grids`, `gen-lean-tokens` each `--check` then exit 0 (corpus, goldens unchanged)
+- Tree: code commit e56233c2 tree ca115ed6cef71a21773d9ca0d1a3c2974ba44ace; base main 8c5b2725 (claim e002e02d)
+- Baseline-only: no
+- Probes: 3 mutants, all killed: (1) drop the declaration refusal (killed by "the rest declaration is refused..."); (2) disable the call-site guard (4 tests killed); (3) DRT `target(...call.args)` to `target(call.args)` (killed by "the same list through a non-rest parameter agrees..."). Survivors: none.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: commit e56233c2
+- Deviations: (1) the task offered (a)/(b)/(c); (c) chosen, code reused `TSL-E230` (no spec 008 row, no CCR). (2) `touches` amended twice (PROTOCOL 6.3): lower/{context,module,expr}.ts with V8 edges T-FLOW-17, T-BLT-07, T-BLT-08, T-CHK-13, T-OUT-05 depend on T-CHK-21; then block-lambda.test.ts and receiver-mutation.test.ts (no overlap). (3) No Lean oracle comparison of the four shapes: no rest function is extracted any more; the DRT test pins the runner convention instead. (4) The drt test is not in SPAWNING_TESTS: it uses a worker thread, not a child-process API (tests/vitest-projects.test.ts rule (d) passes); vitest.config.ts untouched. (5) Census cmp not run (task: census "kept", no lowering change reaches the corpus: corpus and goldens byte-identical).
+- Open: narrowing: a named rest function used as a library callback (`xs.map(restArgs)`) was an opaque external before and is refused now; supporting rest functions needs a TSIR rest flag (packing at call sites, spreading in DRT), a schema change not filed here. A task for that may be filed by the filer if wanted.
+- Next: T-FLOW-17, T-BLT-07/08, T-CHK-13, T-OUT-05 now wait for this merge (lower/expr.ts, context.ts).
