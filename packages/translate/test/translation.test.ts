@@ -31,7 +31,7 @@ function corpus(): readonly TsirModule[] {
 /** A two-module program: `a.ts` has a self-recursive function, a constant, a refused function and a record; `b.ts`
  * calls a.ts's function. */
 function small(): readonly TsirModule[] {
-  const refused = fn("a.ts", "bad", [ret({ k: "libCall", model: "lib:es/Math#nope", receiver: null, args: [], type: NUM, span: SPAN })])
+  const refused = fn("a.ts", "bad", [ret({ k: "libCall", model: "lib:es/Math#nope", form: null, receiver: null, args: [], type: NUM, span: SPAN })])
   const loop = fn("a.ts", "loop", [ret(callOf("v:a.ts#loop", [varOf("l:n")]))], { n: NUM })
   const record = { k: "record", id: "t:a.ts#R", name: "R", exact: true, fields: [{ name: "n", type: NUM, optional: false }] }
   const limit = { id: "v:a.ts#LIMIT", name: "LIMIT", exported: true, type: NUM, value: num(3), span: SPAN }
@@ -108,7 +108,7 @@ describe("translate(): files, modules and outcomes", () => {
 
   it("names the declaration that caused a TSL-E507, and the oracle table says it too", () => {
     const user = fn("a.ts", "user", [ret(callOf("v:a.ts#bad"))])
-    const program = [moduleOf("a.ts", { functions: [fn("a.ts", "bad", [ret({ k: "libCall", model: "lib:es/Math#nope", receiver: null, args: [], type: NUM, span: SPAN })]), user] })]
+    const program = [moduleOf("a.ts", { functions: [fn("a.ts", "bad", [ret({ k: "libCall", model: "lib:es/Math#nope", form: null, receiver: null, args: [], type: NUM, span: SPAN })]), user] })]
     const outcome = translate(program).declarations.get("v:a.ts#user")!
     expect(outcome).toMatchObject({ status: "refused", code: "TSL-E507", because: "v:a.ts#bad", detail: "uses bad, which the translator refused (TSL-E500)" })
     expect(translate(program).oracle.find((e) => e.key === "v:a.ts#user")?.refused).toContain("TSL-E507")
@@ -225,7 +225,7 @@ describe("translate() over the golden corpus", () => {
 describe("translate(): the same-name probes of T-BUG-04, as outcomes", () => {
   const FN_TYPE: TsirType = { k: "fn", params: [NUM], result: NUM, throws: null }
   const THUNK: TsirType = { k: "fn", params: [], result: NUM, throws: null }
-  const refusedK = (path: string) => fn(path, "k", [ret({ k: "libCall", model: "lib:es/Math#nope", receiver: null, args: [varOf("l:x")], type: NUM, span: SPAN })], { x: NUM })
+  const refusedK = (path: string) => fn(path, "k", [ret({ k: "libCall", model: "lib:es/Math#nope", form: null, receiver: null, args: [varOf("l:x")], type: NUM, span: SPAN })], { x: NUM })
   const throwingF = (path: string) => fn(path, "f", [{ k: "throw", value: { k: "lit", value: "boom", type: STR, span: SPAN } }, ret(num(0))], {}, STR)
 
   it("a local callee beside a refused module declaration of its name does not refuse its caller", () => {

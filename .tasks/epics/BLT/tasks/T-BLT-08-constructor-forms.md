@@ -48,6 +48,12 @@ touches:
   - "packages/tsir/test/flows.test.ts"
   - "packages/tsir/test/form-migration.test.ts"
   - "packages/translate/test/facade.test.ts"
+  - "packages/translate/test/program.test.ts"
+  - "packages/translate/test/tuples.test.ts"
+  - "packages/translate/test/translation.test.ts"
+  - "packages/translate/test/sourcemap.test.ts"
+  - "packages/translate/test/name-collision.test.ts"
+  - "packages/front/test/throws.test.ts"
   - "vitest.config.ts"
 kpis: []
 adrs: [ADR-EL-004]

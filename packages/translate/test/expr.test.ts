@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
+import type { FormId } from "@ts-lean/tsir/builtins"
 import { allNumOpsCovered, isMonadic, NUM_OPS, NUM_OP_TABLE } from "../src/expr.ts"
 import type { OneOptions } from "./support/translate-one.ts"
 import { functionOf, translateOne } from "./support/translate-one.ts"
@@ -47,7 +48,7 @@ describe("fallibility classification", () => {
     expect(isMonadic(numOp("add", X, X))).toBe(true)
     expect(isMonadic(expr({ k: "index", arr: X, index: lit(0) }))).toBe(true)
     expect(isMonadic(expr({ k: "call", callee: "v:input.ts#f", args: [] }))).toBe(true)
-    expect(isMonadic(expr({ k: "libCall", model: "lib:es/Array#push", receiver: X, args: [] }))).toBe(true)
+    expect(isMonadic(expr({ k: "libCall", model: "lib:es/Array#push", form: null, receiver: X, args: [] }))).toBe(true)
     expect(isMonadic(expr({ k: "extCall", ext: "x:fs/read", args: [] }))).toBe(true)
     for (const pure of [
       expr({ k: "field", obj: X, name: "a", optionalChain: true }),
@@ -68,7 +69,7 @@ describe("fallibility classification", () => {
 
 describe("evaluation order (ANF)", () => {
   it("emits Math.max / Math.min over the argument LIST (T-P2-18), other Math rows per argument", () => {
-    const call = (model: string, ...args: TsirExpr[]) => expr({ k: "libCall", model, receiver: null, args })
+    const call = (model: string, ...args: TsirExpr[]) => expr({ k: "libCall", model, form: `Math.${model.split("#")[1]}` as FormId, receiver: null, args })
     expect(text(call("lib:es/Math#max", X, lit(2)))).toContain("TsLean.Math.max [x, ")
     expect(text(call("lib:es/Math#min", X, lit(1), lit(2)))).toMatch(/TsLean\.Math\.min \[x, .+, .+\]/)
     expect(text(call("lib:es/Math#max"))).toContain("TsLean.Math.max []")

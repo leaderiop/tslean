@@ -38,7 +38,7 @@ const mod = (path: string, functions: TsirModule["functions"]): TsirModule => ({
 
 /** `k(x)` the translator refuses: a library call with no facade row (TSL-E500). */
 const refusedK = (path: string): TsirModule["functions"][number] =>
-  fn(path, "k", [["x", NUM]], [ret(e({ k: "libCall", model: "lib:es/Math#nope", receiver: null, args: [variable("l:x")] }))])
+  fn(path, "k", [["x", NUM]], [ret(e({ k: "libCall", model: "lib:es/Math#nope", form: null, receiver: null, args: [variable("l:x")] }))])
 /** `user(k)` calls its own parameter `k`. */
 const callsOwnK = (path: string): TsirModule["functions"][number] => fn(path, "user", [["k", FN_TYPE]], [ret(call("l:k", [lit(1)]))])
 /** `f()` throws. */

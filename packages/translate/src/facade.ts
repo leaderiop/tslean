@@ -159,14 +159,16 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   // value semantics it is the same value: the identity `JsMap.copy` (`copy_eq`, `rfl`). Pure; no key is compared.
   "Map.new:copy": { names: ["TsLean.JsMap.copy"], emit: (call) => ({ fn: "TsLean.JsMap.copy", monadic: false, args: [...call.args] }) },
   // `new Map(entries)` over an array of [K, V] tuples: the entries are seeded by `set` in order (a duplicate key keeps its
-  // first position and takes the last value), the keys wrapped in the key of the RESULT's key type. A map keyed by numbers
+  // first position and takes the last value), the keys wrapped in the key of the RESULT's key type by `Prod.map`
+  // (a point-free map: a binder `fun p => …` would be a name the translator invents, which the name-capture validator,
+  // T-P2-40, rejects). A map keyed by numbers
   // is built by the fallible `ofEntriesM` (two `frac` keys cannot be told apart, T-P1-21), as `Set.new:array` does.
   "Map.new:entries": {
-    names: ["TsLean.JsMap.ofEntries", "TsLean.JsMap.ofEntriesM", "_root_.List.map", JS_KEY_NUM, JS_KEY_BOOL, JS_KEY_STR],
+    names: ["TsLean.JsMap.ofEntries", "TsLean.JsMap.ofEntriesM", "_root_.List.map", "_root_.Prod.map", "_root_.id", JS_KEY_NUM, JS_KEY_BOOL, JS_KEY_STR],
     emit: (call) => {
       const key = mapKey(call.resultType)
       const numeric = key === JS_KEY_NUM
-      return { fn: numeric ? "TsLean.JsMap.ofEntriesM" : "TsLean.JsMap.ofEntries", monadic: numeric, args: [`(_root_.List.map (fun p => (${key} p.1, p.2)) ${call.args[0]})`] }
+      return { fn: numeric ? "TsLean.JsMap.ofEntriesM" : "TsLean.JsMap.ofEntries", monadic: numeric, args: [`(_root_.List.map (_root_.Prod.map ${key} _root_.id) ${call.args[0]})`] }
     },
   },
   // `new Set()` and `new Set(xs)`: the elements are wrapped in the key of the RESULT's element type; a set of

@@ -181,7 +181,7 @@ describe("statement emission", () => {
     expect(refusal([stmt({ k: "assign", target: { k: "index", base: { k: "local", local: "l:xs" }, index: lit(0) }, value: lit(1) })], { params: { xs: { k: "array", elem: NUM, readonly: false } } })).toMatch(/^TSL-E500: an assignment to an array element/)
     expect(refusal([stmt({ k: "expr", expr: expr({ k: "yieldStar", arg: X }) })])).toMatch(/^TSL-E500: `yield\*`/)
     expect(refusal([stmt({ k: "expr", expr: expr({ k: "typeTest", op: "isArray", arg: X, value: null, type: { k: "bool" } }) })])).toMatch(/^TSL-E500: the type test `isArray`/)
-    expect(refusal([stmt({ k: "expr", expr: expr({ k: "libCall", model: "lib:es/Array#prototype.nope", receiver: X, args: [] }) })])).toMatch(/^TSL-E500: the library call/)
+    expect(refusal([stmt({ k: "expr", expr: expr({ k: "libCall", model: "lib:es/Array#prototype.nope", form: null, receiver: X, args: [] }) })])).toMatch(/^TSL-E500: the library call/)
     expect(refusal([stmt({ k: "expr", expr: expr({ k: "libConst", model: "lib:es/Math#LN2" }) })])).toMatch(/^TSL-E500: the library constant/)
     // An uninitialised optional local starts at `none` (JS `undefined`).
     expect(lines([stmt({ k: "let", id: "l:o", name: "o", type: { k: "option", some: NUM, none: "undef" }, mutable: true, init: null })])).toEqual(["let mut o : (Option TsLean.JsNum) := none"])

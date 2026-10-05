@@ -57,8 +57,8 @@ describe("the constructor forms are translated (T-BLT-08, T-P2-59)", () => {
     const body = moduleText(mod).join("\n")
     expect(body).toContain("return (TsLean.JsMap.copy m).size")
     expect(body).toContain("return (TsLean.JsSet.copy s).size")
-    expect(body).toContain("TsLean.JsMap.ofEntries (_root_.List.map (fun p => (TsLean.JsKey.str p.1, p.2)) xs)")
-    expect(body).toMatch(/← TsLean\.JsMap\.ofEntriesM \(_root_\.List\.map \(fun p => \(TsLean\.JsKey\.num p\.1, p\.2\)\) xs\)/)
+    expect(body).toContain("TsLean.JsMap.ofEntries (_root_.List.map (_root_.Prod.map TsLean.JsKey.str _root_.id) xs)")
+    expect(body).toMatch(/← TsLean\.JsMap\.ofEntriesM \(_root_\.List\.map \(_root_\.Prod\.map TsLean\.JsKey\.num _root_\.id\) xs\)/)
   })
 
   it("the externals that read a constructed map receive the copy: their recorded receiver is the map type (post-conversion)", async () => {

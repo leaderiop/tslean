@@ -159,7 +159,7 @@ describe("per-form emission (no Lean)", () => {
   })
 
   it("new Map(entries) maps the key over the pairs by the result's key kind; number keys use the fallible ofEntriesM", () => {
-    const pairs = (key: string): string => `(_root_.List.map (fun p => (${key} p.1, p.2)) (xs))`
+    const pairs = (key: string): string => `(_root_.List.map (_root_.Prod.map ${key} _root_.id) (xs))`
     expect(emit(call("Map.new:entries", { args: ["(xs)"], resultType: mapOf(STR, NUM) }))).toEqual({ fn: "TsLean.JsMap.ofEntries", monadic: false, args: [pairs("TsLean.JsKey.str")] })
     expect(emit(call("Map.new:entries", { args: ["(xs)"], resultType: mapOf(BOOL, STR) }))).toEqual({ fn: "TsLean.JsMap.ofEntries", monadic: false, args: [pairs("TsLean.JsKey.bool")] })
     expect(emit(call("Map.new:entries", { args: ["(xs)"], resultType: mapOf(NUM, STR) }))).toEqual({ fn: "TsLean.JsMap.ofEntriesM", monadic: true, args: [pairs("TsLean.JsKey.num")] })
@@ -221,7 +221,7 @@ describe("emitExpr reads the recorded form", () => {
     const copySet = translateOne({ expr: libCall("lib:es/Set#constructor", "Set.new:copy", { receiver: null, args: [s], type: setOf(NUM) }) }, { params: { s: setOf(NUM) } })
     expect(copySet.bodyLines).toEqual(["return (TsLean.JsSet.copy s)"])
     const numeric = translateOne({ expr: libCall("lib:es/Map#constructor", "Map.new:entries", { receiver: null, args: [entries], type: mapOf(NUM, STR) }) }, { params: { es: entries.type } })
-    expect(numeric.bodyLines[0]).toMatch(/^let ofEntriesM(_\d+)? ← TsLean\.JsMap\.ofEntriesM \(_root_\.List\.map \(fun p => \(TsLean\.JsKey\.num p\.1, p\.2\)\) es\)$/)
+    expect(numeric.bodyLines[0]).toMatch(/^let ofEntriesM(_\d+)? ← TsLean\.JsMap\.ofEntriesM \(_root_\.List\.map \(_root_\.Prod\.map TsLean\.JsKey\.num _root_\.id\) es\)$/)
   })
 
   it("binds a fallible row and keeps a pure row a term", () => {

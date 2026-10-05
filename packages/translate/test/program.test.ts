@@ -57,7 +57,7 @@ function mod(path: string, parts: { readonly functions?: readonly Fn[]; readonly
 }
 
 /** `k(x)` the translator refuses: a library call with no facade row (TSL-E500). */
-const refusedK = (path: string, name = "k"): Fn => fn(path, name, [ret(e({ k: "libCall", model: "lib:es/Math#nope", receiver: null, args: [variable("l:x")] }))], { params: [["x", NUM]] })
+const refusedK = (path: string, name = "k"): Fn => fn(path, name, [ret(e({ k: "libCall", model: "lib:es/Math#nope", form: null, receiver: null, args: [variable("l:x")] }))], { params: [["x", NUM]] })
 const ids = (refs: readonly { readonly target: string }[]): string[] => refs.map((r) => r.target)
 
 describe("references: the one enumeration of what a declaration names", () => {

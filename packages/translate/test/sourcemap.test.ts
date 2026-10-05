@@ -37,7 +37,7 @@ const mini: TsirModule = {
     types: [{ k: "record", id: "t:apps/mini.ts#Point", name: "Point", fields: [], exact: true }] as never,
     functions: [
       { ...functionOf("apps/mini.ts", "twice", { params: { x: NUM }, result: NUM, body: [ret({ k: "num", op: "mul", args: [{ k: "var", ref: "l:x", type: NUM, span: SP }, lit(2)], type: NUM, span: SP })] }), span: fnSpan },
-      { ...functionOf("apps/mini.ts", "broken", { result: NUM, body: [ret({ k: "libCall", model: "lib:es/Math#nope", receiver: null, args: [], type: NUM, span: SP })] }), span: brokenSpan },
+      { ...functionOf("apps/mini.ts", "broken", { result: NUM, body: [ret({ k: "libCall", model: "lib:es/Math#nope", form: null, receiver: null, args: [], type: NUM, span: SP })] }), span: brokenSpan },
     ],
     constants: [{ id: "v:apps/mini.ts#limit", name: "limit", exported: true, type: NUM, value: lit(3), span: constSpan }] as never,
   }),

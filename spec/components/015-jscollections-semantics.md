@@ -70,7 +70,7 @@ the `Map` rows:
 | --- | --- | --- |
 | `Map.new` | `new Map()` | `JsMap.empty` |
 | `Map.new:copy` | `new Map(m)`, `m` a `Map`/`ReadonlyMap` of the constructed map's key and value types | `JsMap.copy m` |
-| `Map.new:entries` | `new Map(entries)`, `entries` an array (or read-only array) of `[K, V]` tuples of the constructed map's key and value types, `K` a string, number or boolean | `JsMap.ofEntries (List.map (fun p => (key p.1, p.2)) xs)`; `JsMap.ofEntriesM` when `K` is number (two erased `frac` keys cannot be told apart, §1) |
+| `Map.new:entries` | `new Map(entries)`, `entries` an array (or read-only array) of `[K, V]` tuples of the constructed map's key and value types, `K` a string, number or boolean | `JsMap.ofEntries (List.map (Prod.map key id) xs)`; `JsMap.ofEntriesM` when `K` is number (two erased `frac` keys cannot be told apart, §1) |
 
 ECMA-262 §24.1.1.1 iterates the argument in order and `set`s each entry, so a copy
 holds the source's entries in the source's order, and an entries array with a

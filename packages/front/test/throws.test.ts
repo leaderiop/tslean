@@ -53,7 +53,7 @@ describe("thrown-type unions (T-P0-18)", () => {
     const registry = new LibraryRegistry([
       { id: "pkg:probe/mod#throwsTypeError", kind: "fn", status: "modelled", throws: "TypeError" },
     ])
-    const call = { k: "libCall", model: "pkg:probe/mod#throwsTypeError", receiver: null, args: [], type: { k: "num" }, span }
+    const call = { k: "libCall", model: "pkg:probe/mod#throwsTypeError", form: null, receiver: null, args: [], type: { k: "num" }, span }
     expect(thrownBy(probeProgram(call), registry)).toEqual([{ k: "opaque", origin: { k: "lib", name: "es/TypeError" } }])
   })
 
@@ -61,10 +61,10 @@ describe("thrown-type unions (T-P0-18)", () => {
     const registry = new LibraryRegistry([])
     const array = { k: "array", elem: { k: "num" }, readonly: false }
     const receiver = { k: "var", ref: "l:probe_xs", type: array, span }
-    const flat = { k: "libCall", model: "lib:es/Array#prototype.flat", receiver, args: [], type: array, span }
+    const flat = { k: "libCall", model: "lib:es/Array#prototype.flat", form: "Array.flat", receiver, args: [], type: array, span }
     expect(thrownBy(probeProgram(flat), registry)).toEqual([])
     // `flat` over a receiver that is not an array value: the facade form rejects it, no form is selected.
-    const odd = { k: "libCall", model: "lib:es/Array#prototype.flat", receiver: { ...receiver, type: { k: "num" } }, args: [], type: array, span }
+    const odd = { k: "libCall", model: "lib:es/Array#prototype.flat", form: null, receiver: { ...receiver, type: { k: "num" } }, args: [], type: array, span }
     expect(thrownBy(probeProgram(odd), registry)).toEqual([{ k: "opaque", origin: { k: "lib", name: "unknown" } }])
     // An ES model the registry (a stale probe entry) says throws is NOT consulted: the catalogue decides.
     const stale = new LibraryRegistry([{ id: "lib:es/Array#prototype.flat", kind: "method", status: "modelled", throws: "TypeError" }])
