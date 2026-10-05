@@ -3,7 +3,7 @@ id: T-RUN-08
 title: "Decide and implement what a runner fault with no owning call becomes (an unhandled rejection after a call returned must not turn the next call into `runner: died`)"
 phase: RUN
 lane: drt
-status: in-progress
+status: review
 owner: impl-RUN08
 claimed_at: 2026-10-04T23:03Z
 size: M
