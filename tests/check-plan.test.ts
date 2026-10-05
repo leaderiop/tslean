@@ -254,6 +254,7 @@ describe("check-plan federation: V1 schema", () => {
     ["claimed_at of a claimed task", { status: "claimed", owner: "a", claimed_at: null }, "claimed tasks must have claimed_at"],
     ["gate of a needs-human task", { status: "needs-human", human_gate: null }, "needs-human tasks must have a human_gate"],
     ["ccr shape", { ccr: "CCR-7" }, 'invalid ccr "CCR-7"'],
+    ["ccr with four digits", { ccr: "CCR-EL-1234" }, 'invalid ccr "CCR-EL-1234"'],
   ])("rejects a .tasks task with a bad %s", (_label, fields, message) => {
     expect(errorsOf(makePlan([], own({ id: "T-TRK-01", ...fields })))).toContainEqual(expect.stringContaining(message))
   })
@@ -330,6 +331,19 @@ describe("check-plan federation: V2 unique ids and CCRs across roots", () => {
     const root = makePlan([], own({ id: "T-TRK-01", ccr: "CCR-EL-199", status: "review", owner: "a", claimed_at: "2026-10-01" }))
     withRegister(root, "CCR-EL-199 — T-CHK-12 (someone else)\n")
     expect(errorsOf(root)).toContainEqual(expect.stringContaining("CCR-EL-199 is already registered by T-CHK-12"))
+  })
+
+  it("accepts the three-digit boundary CCR-EL-999 and rejects a four-digit reservation as malformed", () => {
+    expect(ccrErrors(makePlan([], own({ id: "T-TRK-01", ccr: "CCR-EL-999" })))).toEqual([])
+    expect(ccrErrors(makePlan([], own({ id: "T-TRK-01", ccr: "CCR-EL-1234" })))).toEqual([expect.stringContaining('invalid ccr "CCR-EL-1234"')])
+  })
+
+  it("rejects a reservation against a register that lists the number twice, naming the FIRST row's owner", () => {
+    const root = makePlan([], own({ id: "T-TRK-03", ccr: "CCR-EL-199" }))
+    withRegister(root, "CCR-EL-199 — T-CHK-12 (first row)\nCCR-EL-199 — T-BLT-05 (second row)\n")
+    const errors = ccrErrors(root)
+    expect(errors).toContainEqual(expect.stringContaining("CCR-EL-199 is already registered by T-CHK-12"))
+    expect(errors.some((message) => message.includes("T-BLT-05"))).toBe(false)
   })
 
   it("still rejects a duplicate reservation below the high-water mark", () => {

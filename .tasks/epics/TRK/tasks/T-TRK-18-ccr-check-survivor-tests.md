@@ -3,7 +3,7 @@ id: T-TRK-18
 title: "Pin checkCcr: a 4-digit CCR is rejected and a duplicate register row is rejected"
 phase: TRK
 lane: process
-status: claimed
+status: review
 owner: impl-T-TRK-18
 claimed_at: 2026-10-05T09:58Z
 size: S
@@ -58,3 +58,16 @@ The T-TRK-17 reviewer's own mutations left two non-blocking survivors:
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T12:05Z · impl-T-TRK-18 · claimed → review
+- Did: `tests/check-plan.test.ts` only. (1) `it.each` row "ccr with four digits" (`CCR-EL-1234` rejected as `invalid ccr`); new test accepting the boundary `CCR-EL-999` with no CCR errors and rejecting `CCR-EL-1234` with exactly one error. (2) New test: register with two rows for `CCR-EL-199` (`T-CHK-12` first, `T-BLT-05` second), reservation by `T-TRK-03` is rejected as "already registered by T-CHK-12" and no error names `T-BLT-05`. No change to `scripts/check-plan.mjs` (no defect found).
+- Acceptance: `pnpm vitest run tests/check-plan.test.ts` exit 0, 97 passed; `node scripts/check-plan.mjs` exit 0 (418 tasks valid); `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-regeneration.mjs` exit 0; `--check-trackers` exit 0 on main after claim commit. Full `pnpm check` not run: diff touches only tests/check-plan.test.ts (cheap gate per brief).
+- Tree: see commit; base c5a3f922 (claim commit).
+- Baseline-only: no
+- Probes: M1 shape regex `\d{3}` -> `\d{3,}` (killed, 2 tests); M2 first-wins -> last-wins register owner (killed, 1 test). Survivors: none. Script restored after each.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: commit on branch tsl/T-TRK-18-ccr-survivors
+- Deviations: none
+- Open: none
+- Next: merge; the other two T-TRK-17 survivors (hyphen-tolerant register regex, equivalent) need no task.
