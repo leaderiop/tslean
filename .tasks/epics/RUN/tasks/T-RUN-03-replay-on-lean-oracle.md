@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: critical-path
-depends_on: [T-RUN-02, T-PIPE-05, T-VAL-05, T-CLAIM-01, T-P4-07, T-PS-17]
+depends_on: [T-RUN-02, T-RUN-08, T-PIPE-05, T-VAL-05, T-CLAIM-01, T-P4-07, T-PS-17]
 human_gate: null
 touches:
   - "packages/drt/src/probe.ts"
@@ -33,11 +33,11 @@ touches:
 kpis: [TSL-S8, TSL-S3]
 adrs: [ADR-EL-015, ADR-EL-014]
 evidence: []
-ccr: null
+ccr: CCR-EL-198
 decision: [D-06, D-08, D-10]
 findings: [C06.3]
 fulfils: []
-relates: [T-PS-07]
+relates: [T-PS-07, T-RUN-08, T-CLAIM-03]
 ---
 
 # T-RUN-03 — Replay on the real TS and the Lean oracle: the differential probe, --oracle and --lean-replay, and translation-divergence findings
@@ -60,7 +60,11 @@ relates: [T-PS-07]
 
 **Report format.** `smt-analyze/3` is the one bump (D-10 §8). It carries the Lean side and the findings per row, plus `modules: [{path, tsirHash}]` from `moduleHash`.
 
-**Specs.** Spec 010 §7 and spec 009 §7 are revised.
+**Runner faults surface (D-06 A1; filed 2026-10-05).** T-RUN-08 made a fault with no owning call (an unhandled rejection or an uncaught timer exception in the user's module) out of band: `TsRunner.faults()` = `{message, afterCall}[]`, never a call outcome. Nothing reads it yet. This task makes both consumers read it:
+- **DRT: a `fault` observation (decided, below).** A module whose run left a fault fails the gate as a divergence of kind `fault`, with the reason text. Spec 009 §8.3 gains it.
+- **Replay: faults are recorded and printed.** A replay whose run produced a fault carries it in the evidence, the report row and stdout, and is never reported as a clean confirmation.
+
+**Specs.** Spec 010 §7 and spec 009 §7 and §8.3 are revised (one CCR, CCR-EL-198, reserved in the plan commit that added this deliverable).
 
 ## Why
 
@@ -70,6 +74,7 @@ relates: [T-PS-07]
 
 ## Findings addressed
 
+- **C06.8**, the surfacing half (T-RUN-08 closed the attribution half): the new `faults` consumers below. It is listed in `relates` only, because T-RUN-08 owns the finding.
 - **C06.3**, the corpus-mode half: both sides on every attempt, explicit skip reasons, findings, flags and report fields. T-RUN-04 closes the `--project`/`--bench` oracle build.
 
 ## Decision
@@ -91,12 +96,15 @@ relates: [T-PS-07]
 - **D-06 Interface sketch.** `probe.ts` (`ProbeEnv`, `LeanSide`, `ProbeRun`, `DifferentialProbe`, `openDifferentialProbe`), `ReplayFinding`, and the cli adapter mapping `ProbeRun → LeanReplay`.
   - `ProbeEnv.ctx` becomes `codec: ValueCodec` after T-VAL-04.
   - Request arguments are encoded with `codec.encodeAt` and written with plain `toJson`, since after T-VAL-05 no workaround exists (D-10 §8).
+- **D-06 Amendment A1, last paragraph (binding input).** A1 left to this task whether DRT reports a fault "as a section 8.3 style observation (needs a CCR) or as a warning". **Decision: an observation, with a CCR. Decision rule:** *a runner fault is surfaced as a gate-failing DRT observation, not a warning, because (1) the gate's pass means "no divergence observed", and a fault is module behaviour the Lean model has no counterpart for (the model has no stray asynchronous exception), the same class as every §8.3 observation (own extra field, class instance, mutated argument); a warning would let such a module pass while it differs from its translation; (2) a miss here is a missed divergence, the `critical-path` harm D-01 defines; (3) before T-RUN-08 the same module failed the gate (as `harness`, by scheduling accident), so the observation restores the failure deterministically and with a reason, and no module that passed deterministically starts failing; (4) the reversal cost is low (a one-line severity change in `describeFault`) while a silent pass cannot be recovered after a release. A warning would be right only if faults could arise from the harness itself; A1 items 1 to 7 make the runner's own machinery immune, so they cannot.* **No human gate:** the decision is within the plan's authority (a CCR-reviewed spec revision, like every other §8.3 entry); `human_gate` stays `null`. If the owner wants a warning instead, it is the severity change above plus a CCR amendment.
+- **Replay rule.** Faults never change a replay verdict (a confirmed counterexample is still true) but are never silent: *a replay whose run produced faults is reported together with them wherever the replay is reported*. Gating on them is D-08's (T-CLAIM-03), which reads the new row field.
 - **D-08.** `claims` owns how a translation divergence gates a report. This task lands the fields; T-CLAIM-03/05 judge them. Level words are unchanged here.
 - **D-10 §8.** The single `smt-analyze/3` bump happens here, with module hashes; that is why this task depends on T-CLAIM-01 for `moduleHash`. T-CLAIM-03 changes no format.
 
 ## Read first
 
 - `.tasks/decisions/D-06-ts-runner-and-replay.md`: Decision 6–7, the Interface sketch (probe, ReplayFinding, cli adapter mapping), Tests "Probe" and "CLI Lean-side tests", Migration path 3, Open risks.
+- `.tasks/decisions/D-06-ts-runner-and-replay.md` Amendment A1 (`:391`): `TsRunner.faults()`, the ordering and bounds (items 2, 3, 6), the Limits, and the closing "Behaviour change recorded for the consumers"; `packages/drt/src/tsrunner.ts#faults`.
 - `.tasks/decisions/D-08-claim-levels.md`: `ReplayOutcome` and the `smt-analyze/3` row in its report table. That is where these fields go next.
 - `packages/drt/src/run.ts`, as T-RUN-01 and T-PIPE-05 left it: `OracleProcess` (`:157`), `syncProbe`, `runSingle`, `investigate`, `runFunction`'s retry, `describeNode`/`describeLean`.
 - `packages/drt/src/compare.ts`: `classify`, `parseLeanLine`.
@@ -159,10 +167,31 @@ relates: [T-PS-07]
   - `src/m.ts`, with one function whose `ensures` is false at a known input and one correct function;
   - `fake-oracle.mjs`, a JSON-lines oracle that answers a scripted wrong `ok` for one function and delegates nothing else.
 - **`packages/cli/test/analyze-bigint.test.ts`:** extended **only** with the expected `lean` field: `skipped`, with a reason naming `u` and `bigint` (D-06 Consequences 1). Every other assertion stays byte-identical.
+- **Spec 009 §8.3:** adds the observation "the module left a runner fault: an unhandled promise rejection or an uncaught exception from a timer, reported by the runner as out of band (D-06 A1)" with the attribution caveat and the §8.5 confirmation rule, and §8.6's gate sentence is unchanged (a `fault` is a divergence). **Spec 010 §7:** replay records faults and never reports a clean confirmation without them. This is the one CCR (CCR-EL-198): prepend its entry to the Change History cell of `spec/README.md`, bump the revision, and cite it in the Change History of 009 and of 010.
 - **`spec/components/010-smt-analyzer.md` §7:** replay through the port on both sides, the `replayStatus` field and its closed set (the same CCR as the rest of the `smt-analyze/3` revision; if T-RUN-02 already reserved one, cite it), the Decision 7 table, skip reasons, findings, the `smt-analyze/3` fields, and `stack → outside` (if T-RUN-02 did not already land it). **`spec/components/009-drt-encoding.md` §7:** the differential probe as the one "one input on both sides" operation, used by DRT confirmation and SMT replay. One CCR.
+- **Fault surfacing, DRT (`packages/drt/src/run.ts`, `packages/drt/src/index.ts`).**
+  - After each batch (`runFunction`'s batch, `investigate`'s confirmation and shrink runs, the probe), read `runner.faults()` before closing the runner.
+  - A fault becomes a `Divergence` of `kind: "fault"`, with `node` outcome text `fault: <message>`, the case whose window it surfaced in (`afterCall + 1`, or the module's last case when `afterCall` is the last call) and an attribution note `surfaced after call <afterCall>; may originate from an earlier call or a timer` (A1: the runner cannot attribute any better). A fault after the final case of a module is attributed to the module's last case.
+  - Confirmation reuses the existing path: the per-call re-run with a fresh oracle process either reproduces a fault (status `confirmed`; a rejection raised by the call itself is posted before its reply, A1 item 3, so it reproduces) or not (status `flaky`, which fails the gate either way, §8.6). A timer fault raised after the reply is unobservable per-call (A1 item 6): such a divergence is `flaky`, never silently dropped.
+  - A fault does not alter the per-case verdicts of the other cases in the batch (A1 invariant): the case counts and `agree` totals are unchanged, the fault is an additional divergence.
+  - The report schema `tsl-drt-report/0` keeps its shape (a new `kind` value only). Reports of runs with no fault stay byte-identical.
+- **Fault surfacing, replay.**
+  - `packages/smt/src/replay-target.ts`: `ReplayRun` gains `faults: readonly { message: string; afterCall: number }[]`; `ReplayEvidence` gains `faults` (all attempts, in order, deduplicated by message and attempt index; capped at the runner's bound). `ReplayFinding` gains `{ k: "fault"; args; message; afterCall }`.
+  - `packages/smt/src/reify.ts`: every attempt appends its faults; the verdict logic is unchanged.
+  - `packages/cli/src/replay-target.ts`: the adapter copies `TsRunner.faults()` (via the probe's `ProbeRun.faults`, added in `probe.ts`) into the run. `ProbeRun` gains `faults`.
+  - `smt-analyze/3` row, after `replayStatus`: `faults: [{ message, afterCall }]`, present (non-empty) only when the replay produced faults; `summary.replayFaults` counts the rows that carry them. `findings` also carries the `fault` finding so the stdout rule (one line per finding) prints it.
+  - stdout: a REFUTED or unconfirmed row with faults prints `  fault: <message>` under the row; the `REFUTED` line is not changed.
+  - `analyze` exit code is unchanged (a fault alone never changes it; D-08 decides gating).
 - **`docs/cli.md`:** `analyze --oracle`, `--lean-replay`, the new report fields and the finding lines.
 
 ## Interface
+```ts
+// fault surfacing (D-06 A1 consumers)
+// packages/drt/src/probe.ts:       ProbeRun gains   readonly faults: readonly { readonly message: string; readonly afterCall: number }[]
+// packages/smt/src/replay-target.ts: ReplayRun/ReplayEvidence gain the same `faults`;
+//                                  ReplayFinding gains { k: "fault"; args: readonly unknown[]; message: string; afterCall: number }
+// packages/drt/src/run.ts:         Divergence.kind gains "fault"; describeFault(message, afterCall): string (the one place severity is set)
+```
 
 ```ts
 // packages/drt/src/probe.ts (D-06 sketch; ctx → codec after T-VAL-04)
@@ -210,11 +239,16 @@ export function openReplayTarget(options: {
    - (c) `--lean-replay off` makes every row `lean: skipped: "disabled"`;
    - (d) with no toolchain (`TSL_LAKE=/nonexistent`) and no `--oracle`, every row is `lean: skipped: "oracle unavailable: …"` and the exit code is unchanged.
 9. **ADR-EL-015 audit.** `pnpm ts-lean analyze --out /tmp/a1.json`: every REFUTED/unconfirmed row over `fixtures/apps` has a `lean` field. Record the counts by `lean.k` in the handoff.
-10. Update the specs and the docs, then run `pnpm check` and `node .tasks/tracker.mjs`.
+10. **Fault surfacing (after step 8).**
+    - Fixture `packages/cli/test/fixtures/analyze-faults/` (or an extra module in the lean-replay fixture): `leakyRejection` (`() => { Promise.reject(new Error("rej")); return 9 }` shape, typed so the oracle answers `9` and the TS result agrees), `leakyTimer` (`setTimeout(() => { throw new Error("tick") }, 0)` then returns), one clean function, and one function whose `ensures` is false so the analyzer reaches replay.
+    - Red tests first: (a) DRT over the fixture module with the real or fake oracle: the gate is `fail`, the `leakyRejection` function has one confirmed `fault` divergence whose reason names `rej`, the clean function's cases are unaffected, the other cases' counts are unchanged; `leakyTimer` is `confirmed` or `flaky` (both fail the gate) and never absent; (b) replay: the false-`ensures` function whose body also leaks a rejection yields REFUTED **with** `faults` in evidence, the report row and the stdout `fault:` line; the same function without the leak has no `faults` key and byte-identical output to today; (c) `--lean-replay off` still records faults (TS side only).
+    - Implement, then the mutation proof listed in the acceptance.
+11. Update the specs and the docs, then run `pnpm check` and `node .tasks/tracker.mjs`.
 
 ## Tests replaced (deleted / moved)
 
 - **New at the interface:**
+  - fault surfacing: `probe.test.ts` (`ProbeRun.faults` for a rejection and a timer, per-call and per-module), the DRT `fault` divergence in `packages/cli/test/drt-gate.test.ts` (gate fails, reason text, neighbours untouched, no-fault run byte-identical), the replay cases in `replay-rules.test.ts` (faults accumulate across attempts and never change the verdict) and `analyze-lean-replay.test.ts`/`analyze.test.ts` (row `faults`, `summary.replayFaults`, stdout line);
   - `packages/drt/test/probe.test.ts`;
   - `packages/cli/test/analyze-lean-replay.test.ts` (fake oracle, real oracle, disabled, unavailable);
   - the Decision 7 rows in `packages/smt/test/replay-rules.test.ts`;
@@ -230,6 +264,10 @@ export function openReplayTarget(options: {
 
 - [ ] `rg -n 'runSingle' packages` → no match
 - [ ] `pnpm ts-lean drt --profile pr --jobs 4 --out /tmp/drt1 && cmp /tmp/drt0/pr.json /tmp/drt1/pr.json` → identical
+- [ ] **Fault surfacing, DRT.** The fixture module that leaves an unhandled rejection fails `ts-lean drt --only <fn>` (exit non-zero) with a `fault` divergence whose reason contains the rejection message (`jq '[.divergences[] | select(.kind=="fault")] | length' <out>/divergences.json` → at least 1); a clean module's report is byte-identical to the baseline (`cmp`).
+- [ ] **Fault surfacing, replay.** `analyze` over the false-`ensures` fixture that also leaks a rejection prints a `fault:` line, its row has non-empty `faults` and `findings` has a `k:"fault"` entry, `summary.replayFaults` ≥ 1, verdict and exit code are as without the leak. With `--lean-replay off` the row still carries `faults`.
+- [ ] **Mutation proof (recorded in the handoff with mutations run and survivors, 0 survivors).** Each of these makes at least one named test fail: (m1) `describeFault` returns no divergence (the faults list is not read in `run.ts`); (m2) the probe drops `ProbeRun.faults` (always `[]`); (m3) `reify.ts` stops appending faults after the first attempt; (m4) `rowJson` omits `faults`; (m5) stdout omits the `fault:` line; (m6) the `fault` divergence is demoted to a warning (gate passes); (m7) a fault changes a neighbour case's verdict (`died`). `node scripts/drt-mutation.mjs` stays 100 % (the harness catalogue is T-RUN-07's; this task adds no mutant to the script).
+- [ ] Spec 009 §8.3 and 010 §7 carry the fault text, CCR-EL-198 is in `spec/README.md` Change History and cited in 009 and 010: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
 - [ ] `pnpm vitest run packages/drt/test/probe.test.ts packages/smt/test/replay-rules.test.ts packages/cli/test/replay-target.test.ts packages/cli/test/analyze-lean-replay.test.ts packages/cli/test/analyze-bigint.test.ts packages/cli/test/analyze.test.ts` → green
 - [ ] `pnpm ts-lean analyze --out /tmp/a1.json` → `reportVersion` is `smt-analyze/3`; `modules` lists every analyzed module with its `tsirHash`; every REFUTED and unconfirmed row has a `lean` field (a jq check in the handoff: `jq '[.functions[] | select(.verdict=="REFUTED" or .verdict=="unconfirmed") | select(.lean == null)] | length'` → `0`)
 - [ ] `replayStatus`: a test in `analyze.test.ts` (and `replay-rules.test.ts` for the rename) drives one row of each status through the scripted target and asserts the report row's `replayStatus` and unchanged `reason` text; `jq '[.functions[] | select(.verdict=="REFUTED" or .verdict=="unconfirmed") | select(.replayStatus == null)] | length' /tmp/a1.json` → `0`; mutation: mapping `outside` to `failed` in `rowJson` is caught.
@@ -248,13 +286,17 @@ export function openReplayTarget(options: {
 - **Oracle build cost.** A cold `lake build tsl-oracle` takes minutes. Build lazily, at most once per run, and only when a counterexample reaches replay. Most corpus functions end BOUNDED with no replay at all. Record the build time in the timings file, never in the report.
 - **Fake-oracle drift.** Keep at least one real-oracle end-to-end test, (b) above (D-06 Open risks).
 - **The request line must be the probe's own.** Encode it from the JS args with `codec.encodeAt` at the parameter types. Never re-read inputs from a report through a type.
+- **A fault is not a call outcome and has no owner (D-06 A1).** Never attribute it to a call in the verdict: the DRT divergence names the window it surfaced in and says it may come from elsewhere. Do not make a neighbour `died` and do not drop the fault; both are the pre-A1 bugs.
+- **Byte-identity carve-out.** The DRT `pr` baseline (`cmp`) stays identical only if no corpus module leaves a fault; step 2 records `faults()`-bearing corpus functions first (`rg -n 'Promise.reject|setTimeout|setInterval' fixtures lean/TsLeanCorpus` as a first filter). If any exists, it is a real finding to log, and its divergence is the only allowed report difference.
+- **Timer faults after the reply are unobservable per-call (A1 item 6).** That is why a non-reproducing fault is `flaky` (fails the gate), not dropped.
 - **The verdict is never changed by the Lean side.** A `diverge` with a TS confirmation is REFUTED **plus** a finding. The replay-rules table pins this. Gating the report on findings is D-08's job (T-CLAIM-03/05), not this task's.
 - **Keep `stack` → outside** from T-RUN-02. A Lean `fail`/`none`/timeout/crash is `outside` too (ADR-EL-014).
 
 ## Out of scope
 
 - Building an oracle for `--project` and for the bench's scratch modules: T-RUN-04.
-- Judging claim levels and gating on findings: T-CLAIM-03 and T-CLAIM-05.
+- Judging claim levels and gating on findings (including whether a replay fault lowers a claim): T-CLAIM-03 and T-CLAIM-05. This task only lands the `faults` field they read.
+- Changing the runner or the fault list (T-RUN-08, done) and adding a mutant to `scripts/drt-mutation.mjs` (T-RUN-07).
 - The wire contract (`__result`, dual bindings): T-RUN-05.
 
 ## Handoff log
