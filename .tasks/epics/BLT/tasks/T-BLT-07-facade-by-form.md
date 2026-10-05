@@ -3,9 +3,9 @@ id: T-BLT-07
 title: "The translator and SMT emit by form: FACADE replaces the library tables"
 phase: BLT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: implementer-T-BLT-07
+claimed_at: 2026-10-05T18:42Z
 size: M
 priority: normal
 depends_on: [T-BLT-06, T-FLOW-06, T-CHK-06, T-FLOW-09, T-FLOW-14, T-P2-55, T-PS-17, T-CHK-21]
@@ -29,7 +29,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-004]
 evidence: []
-ccr: null
+ccr: CCR-EL-209
 decision: [D-03, D-10]
 findings: [C03.1, C03.2, C03.6]
 fulfils: []
