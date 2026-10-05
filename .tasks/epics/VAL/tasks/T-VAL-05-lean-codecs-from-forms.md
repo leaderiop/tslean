@@ -3,7 +3,7 @@ id: T-VAL-05
 title: "Lean codecs rendered from value forms; thrown values of every encodable type go through them"
 phase: VAL
 lane: translate
-status: review
+status: in-progress
 owner: impl-VAL-05
 claimed_at: 2026-10-05T07:41Z
 size: L
