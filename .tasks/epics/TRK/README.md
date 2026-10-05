@@ -17,6 +17,7 @@
 | T7 | The `gherkin` vitest project keeps the 5000 ms default timeout; `features/idempotent_payment.steps.test.ts` (and `ts_lean_extract`) time out under load in full `pnpm check` runs and pass alone | T-TRK-06 |
 | T8 | A BDD step (`PaymentSteps.ts` S04/S05) rewrites `fixtures/apps/payment-service.ts` in place while `sourcemap.test.ts` reads it; T-TRK-04's purity pin does not cover `features/**` or `fixtures/` | T-TRK-07 |
 | T9 | A script (`scripts/mutation-demo.mjs`) rewrites `fixtures/apps/permission-key.ts` in place, `src/cli.ts check` leaves an `el-check-XXXX` scratch dir in the repo root per run, and T-TRK-07's purity tripwire has three accepted survivors and does not walk `scripts/**` | T-TRK-08 |
+| T10 | The whole-demo poller (`scripts/check-mutation-demo-copy.mjs`) is hand-run only, and the committed `.reports/pilot/mutation-demo.json` lacks `fixtureSha256` until the generator is re-run | T-TRK-09 |
 
 T-TRK-EXIT closes no finding itself. It proves all of them closed (V5: its dependency closure contains every finding-closing task).
 
@@ -40,6 +41,7 @@ flowchart LR
   T06[T-TRK-06<br/>gherkin project timeouts: characterize, bound, pin]
   T07[T-TRK-07<br/>BDD steps mutate a copy; purity pin covers features and fixtures]
   T08[T-TRK-08<br/>scripts mutate a copy; purity pin covers scripts; el-check scratch investigated]
+  T09[T-TRK-09<br/>wire the mutation-demo poller into the gate; refresh pilot report]
   T02 --> TX
   T03 --> TX
   T04 --> TX
@@ -48,7 +50,9 @@ flowchart LR
   T06 --> TX
   T07 --> T08
   T07 --> TX
+  T08 --> T09
   T08 --> TX
+  T09 --> TX
   BUGX[T-BUG-EXIT] & FX & REFX[T-REF-EXIT] & BLTX[T-BLT-EXIT] & VX & NX[T-NAME-EXIT] & RX & PX[T-PIPE-EXIT] & CX & CHKX[T-CHK-EXIT] & OX[T-OUT-EXIT] & SX[T-SRC-EXIT] --> TX
 ```
 
@@ -65,7 +69,8 @@ flowchart LR
 - **T-TRK-06** (finding T7: the `gherkin` vitest project keeps the 5000 ms default; characterize the slow steps, bound or remove the slowness, pin every project's timeouts) was filed 2026-10-05 under PROTOCOL §6.5 from the T-BLT-13 reviewer's full-check report and T-CHK-03's handoff. It touches `vitest.config.ts` and `tests/vitest-projects.test.ts`, so it is ordered after T-TRK-05 (V8).
 - **T-TRK-07** (finding T8: BDD steps mutate a copy of a repo fixture under a temp dir; extend T-TRK-04's purity pin to `features/**` and `fixtures/`) was filed 2026-10-05 under PROTOCOL §6.5 from the T-TRK-06 reviewer's reproduced cross-project race. It was not folded into T-CLAIM-02 (which does not touch `PaymentSteps.ts` and has an unrelated goal). It touches `PaymentSteps.ts`, `ExtractSteps.ts` and `tests/test-tree-purity.test.ts`, which no other open task touches, so it has no dependency.
 - **T-TRK-08** (finding T9: `scripts/mutation-demo.mjs` mutates a temp copy; the purity pin covers `scripts/**` mutation demos; the `src/cli.ts check` `el-check-XXXX` scratch dir is investigated; the tripwire's three accepted survivors are hardened or recorded) was filed 2026-10-05 under PROTOCOL §6.5 from the T-TRK-07 reviewer's open items. It touches `scripts/mutation-demo.mjs`, `scripts/pilot-evidence-pack.mjs`, `tests/test-tree-purity.test.ts` and `src/cli.ts`, which no other open task touches; it depends on T-TRK-07 (`done`) for the order of `tests/test-tree-purity.test.ts`.
-- **T-TRK-EXIT is the last task of the programme.** It depends on T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08 and on all twelve epic exits.
+- **T-TRK-09** (finding T10: wire `scripts/check-mutation-demo-copy.mjs` into `pnpm check` as check-step 87 with a DoD row and a CCR, not as a spawning vitest test; regenerate the stale `.reports/pilot/mutation-demo.json`) was filed 2026-10-05 under PROTOCOL §6.5 from the T-TRK-08 handoff. It touches `scripts/check-steps/**` and `spec/process/definitions-of-done.md`, which open T-PIPE-07 and T-RUN-07 also touch, so it depends on both (V8) and on T-TRK-08.
+- **T-TRK-EXIT is the last task of the programme.** It depends on T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09 and on all twelve epic exits.
 
 ## Expected CCRs
 
