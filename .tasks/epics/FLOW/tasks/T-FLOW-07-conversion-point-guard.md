@@ -16,7 +16,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-202
 decision: [D-02, D-10]
 findings: [C01.5]
 fulfils: []
