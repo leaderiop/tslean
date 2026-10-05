@@ -3,9 +3,9 @@ id: T-CHK-17
 title: "Pin the recorded external parameters on the shapes the source fixture cannot reach: fixed-then-rest, tuple rest, `this`, destructured and default parameters"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: implementer-T-CHK-17
+claimed_at: 2026-10-05T07:41Z
 size: S
 priority: normal
 depends_on: [T-CHK-08]

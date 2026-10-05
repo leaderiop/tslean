@@ -360,3 +360,4 @@ Sizes: S = 107, M = 135, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
 | [T-FLOW-07](../.tasks/epics/FLOW/tasks/T-FLOW-07-conversion-point-guard.md) | Replace the black-box widening guard with the conversion-point guard and recorded mutation checks | `claimed` | impl-T-FLOW-07 | `packages/translate/test/widening-flows.test.ts`, `packages/translate/test/conversion-point-guard.test.ts` |
+| [T-CHK-17](../.tasks/epics/CHK/tasks/T-CHK-17-externals-params-fixtures.md) | Pin the recorded external parameters on the shapes the source fixture cannot reach: fixed-then-rest, tuple rest, `this`, destructured and default parameters | `claimed` | implementer-T-CHK-17 | `packages/front/src/lower/module.ts`, `packages/front/test/externals-params.test.ts`, `packages/front/test/fixtures/externals-params/**` |
