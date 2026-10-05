@@ -3,7 +3,7 @@ id: T-TRK-08
 title: "scripts/mutation-demo.mjs mutates a temp copy, not fixtures/apps/permission-key.ts; the purity pin covers scripts/** mutation demos; el-check scratch dir investigated; static-tripwire survivors hardened"
 phase: TRK
 lane: process
-status: claimed
+status: in-progress
 owner: impl-T-TRK-08
 claimed_at: 2026-10-05T01:19Z
 size: S
@@ -15,6 +15,9 @@ touches:
   - "scripts/pilot-evidence-pack.mjs"
   - "tests/test-tree-purity.test.ts"
   - "src/cli.ts"
+  - "scripts/lib/permission-key-copy.mjs"
+  - "scripts/check-steps/85-mutation-demo-copy.mjs"
+  - ".reports/pilot/MUTATION-DEMO.md"
 kpis: []
 adrs: []
 evidence: []

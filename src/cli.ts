@@ -9,6 +9,7 @@
  */
 import { execFileSync } from "node:child_process"
 import fs from "node:fs"
+import os from "node:os"
 import path from "node:path"
 import { emitModule, moduleNamespace } from "./emitLean.ts"
 import { ExtractError, type ElirModule } from "./elir.ts"
@@ -170,14 +171,16 @@ if (cmd === "extract") {
   const proof = fs.readFileSync(proofFile, "utf8")
   const theoremNames = [...proof.matchAll(/^\s*theorem (\w+)/gm)].map((m) => m[1])
   const axiomProbe = theoremNames.map((n) => `#print axioms ${n}`).join("\n")
-  const tmpDir = fs.mkdtempSync("el-check-")
+  // T-TRK-08: the scratch directory lives under the OS temp root, never in the cwd (the repository root), and lean
+  // runs INSIDE it on the bare file name, so its diagnostics read `Check.lean:L:C` whatever the temp root is called.
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "el-check-"))
   const tmp = path.join(tmpDir, "Check.lean")
   const preludeSrc = preludes.map((f) => fs.readFileSync(f, "utf8")).join("\n")
   fs.writeFileSync(tmp, `${generated}\n${preludeSrc}\n${proof}\n${axiomProbe}\n`)
   let leanOut = ""
   let exit = 0
   try {
-    leanOut = execFileSync(LEAN, [tmp], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+    leanOut = execFileSync(LEAN, [path.basename(tmp)], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], cwd: tmpDir })
   } catch (e) {
     exit = 2
     const err = e as { stdout?: string; stderr?: string }

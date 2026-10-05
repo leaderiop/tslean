@@ -18,33 +18,40 @@
  *      module directly — a witness that the grid's finite sampling cannot
  *      see but the proof's universal claim is answerable for.
  *
- * The fixture is always restored (try/finally) — this script leaves no
- * mutation behind; only the captured evidence in .reports/pilot/ persists.
+ * The mutation is applied to a COPY of the fixture under mkdtemp(tmpdir())
+ * (scripts/lib/permission-key-copy.mjs), never to fixtures/apps/permission-key.ts
+ * itself (T-TRK-08): the repository file is only read, so no concurrent reader
+ * (the differential test, check-source-maps, run-check) can see mutated text and
+ * a crash cannot leave the working tree corrupted. `restored` in the JSON means
+ * "the repository fixture is byte-identical (sha256) before and after the run".
+ * Only the captured evidence in .reports/pilot/ (or $MUTATION_DEMO_OUT) persists.
  *
  * Deterministic, regenerable: node scripts/mutation-demo.mjs
  */
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
+import { PERMISSION_KEY_DIFF_TEST, PERMISSION_KEY_FIXTURE, sha256Of, withMutatedPermissionKey } from "./lib/permission-key-copy.mjs"
 
-const FIXTURE = "fixtures/apps/permission-key.ts"
-const DIFF_TEST = "tests/differential/permission-key.differential.test.ts"
+const FIXTURE = PERMISSION_KEY_FIXTURE
+const DIFF_TEST = PERMISSION_KEY_DIFF_TEST
 const PROOF = "proof/Proof/PermissionKey.lean"
-const OUT = ".reports/pilot"
+const OUT = process.env.MUTATION_DEMO_OUT ?? ".reports/pilot"
 const stamp = () => new Date().toISOString()
 
-const run = (cmd, args) => {
-  const r = spawnSync(cmd, args, { encoding: "utf8" })
+const run = (cmd, args, cwd) => {
+  const r = spawnSync(cmd, args, { encoding: "utf8", cwd })
   return { code: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" }
 }
 const node = (args) => run("node", ["--experimental-strip-types", ...args])
 
 const original = fs.readFileSync(FIXTURE, "utf8")
+const shaBefore = sha256Of(FIXTURE)
 const ORIGINAL_LINE = 'export const permissionKey = (p: Permission): string => `${p.resource}:${p.action}`'
 const MUTATED_LINE =
   'export const permissionKey = (p: Permission): string => `${p.resource}${p.action.length > 6 ? "" : ":"}${p.action}`'
 if (!original.includes(ORIGINAL_LINE)) {
-  console.error("mutation-demo: fixture line to mutate not found verbatim — aborting without touching the file")
+  console.error("mutation-demo: fixture line to mutate not found verbatim — aborting")
   process.exit(1)
 }
 const mutated = original.replace(ORIGINAL_LINE, MUTATED_LINE)
@@ -68,61 +75,64 @@ try {
     check: { ok: baseCheck.code === 0, gate: baseReport.gate ?? "error", status: baseReport.status ?? "error" },
   }
 
-  // ---------- mutate, then re-run both legs ----------
-  fs.writeFileSync(FIXTURE, mutated)
+  // ---------- mutate a COPY (never the repository file), then re-run both legs against it ----------
+  // The copy lives in a scratch directory under the OS temp root that mirrors the repository, so the UNMODIFIED
+  // differential test (relative imports) runs against it; the Lean gate gets the copy's path and the repository cwd.
+  await withMutatedPermissionKey(() => mutated, async ({ root, fixturePath }) => {
+    const diffAfter = run("npx", ["vitest", "run", DIFF_TEST], root)
+    result.afterMutation.differential = {
+      ok: diffAfter.code === 0,
+      verdict: diffAfter.code === 0 ? "GREEN — ordinary example testing does not catch the mutation" : "unexpectedly failed",
+      tail: diffAfter.stdout.split("\n").filter((l) => l.trim() !== "").slice(-12),
+    }
 
-  const diffAfter = run("npx", ["vitest", "run", DIFF_TEST])
-  result.afterMutation.differential = {
-    ok: diffAfter.code === 0,
-    verdict: diffAfter.code === 0 ? "GREEN — ordinary example testing does not catch the mutation" : "unexpectedly failed",
-    tail: diffAfter.stdout.split("\n").filter((l) => l.trim() !== "").slice(-12),
-  }
+    const checkAfter = node(["src/cli.ts", "check", fixturePath, "--proof", PROOF])
+    let checkReport = {}
+    try { checkReport = JSON.parse(checkAfter.stdout) } catch { /* raw stdout kept below */ }
+    const remapped = checkAfter.stderr.replaceAll(fixturePath, FIXTURE).split("\n").filter((l) => l.trim() !== "")
+    result.afterMutation.check = {
+      exitCode: checkAfter.code,
+      gate: checkReport.gate ?? "error",
+      status: checkReport.status ?? "error",
+      invariants: checkReport.invariants ?? [],
+      verdict:
+        checkReport.gate === "block"
+          ? "RED — the Lean gate catches the mutation with no dedicated test row"
+          : "unexpectedly passed",
+      remappedDiagnostics: remapped.slice(0, 20),
+      // the report names the scratch copy; record the repository path it stands for (the output stays path-stable)
+      rawStdout: checkAfter.code === 0 ? undefined : checkAfter.stdout.replaceAll(fixturePath, FIXTURE),
+    }
 
-  const checkAfter = node(["src/cli.ts", "check", FIXTURE, "--proof", PROOF])
-  let checkReport = {}
-  try { checkReport = JSON.parse(checkAfter.stdout) } catch { /* raw stdout kept below */ }
-  const remapped = checkAfter.stderr.split("\n").filter((l) => l.trim() !== "")
-  result.afterMutation.check = {
-    exitCode: checkAfter.code,
-    gate: checkReport.gate ?? "error",
-    status: checkReport.status ?? "error",
-    invariants: checkReport.invariants ?? [],
-    verdict:
-      checkReport.gate === "block"
-        ? "RED — the Lean gate catches the mutation with no dedicated test row"
-        : "unexpectedly passed",
-    remappedDiagnostics: remapped.slice(0, 20),
-    rawStdout: checkAfter.code === 0 ? undefined : checkAfter.stdout,
-  }
-
-  // ---------- concrete counterexample: import the mutated module live ----------
-  const mod = await import(path.resolve(FIXTURE) + `?mutation-demo=${Date.now()}`)
-  const RESOURCES = ["doc", "user", "audit-log"]
-  const ACTIONS = ["read", "write", "delete"]
-  const gridPreserved = RESOURCES.every((r) =>
-    ACTIONS.every((a) => mod.permissionKey({ resource: r, action: a }) === `${r}:${a}`),
-  )
-  const p1 = { resource: "docs", action: "deletion" }
-  const p2 = { resource: "doc", action: "sdeletion" }
-  const k1 = mod.permissionKey(p1)
-  const k2 = mod.permissionKey(p2)
-  result.witness = {
-    gridPreserved,
-    gridNote: "every (resource, action) pair from the differential grid still maps to the unmutated ':'-joined key",
-    p1,
-    p2,
-    key1: k1,
-    key2: k2,
-    distinctInputs: JSON.stringify(p1) !== JSON.stringify(p2),
-    collidingKeys: k1 === k2,
-    verdict:
-      k1 === k2 && JSON.stringify(p1) !== JSON.stringify(p2)
-        ? "COLLISION: two distinct colon-free permissions produce the same lookup key — exactly what permission_key_injective claims cannot happen"
-        : "no collision found (unexpected)",
-  }
+    // ---------- concrete counterexample: import the mutated module live ----------
+    const mod = await import(fixturePath + `?mutation-demo=${Date.now()}`)
+    const RESOURCES = ["doc", "user", "audit-log"]
+    const ACTIONS = ["read", "write", "delete"]
+    const gridPreserved = RESOURCES.every((r) =>
+      ACTIONS.every((a) => mod.permissionKey({ resource: r, action: a }) === `${r}:${a}`),
+    )
+    const p1 = { resource: "docs", action: "deletion" }
+    const p2 = { resource: "doc", action: "sdeletion" }
+    const k1 = mod.permissionKey(p1)
+    const k2 = mod.permissionKey(p2)
+    result.witness = {
+      gridPreserved,
+      gridNote: "every (resource, action) pair from the differential grid still maps to the unmutated ':'-joined key",
+      p1,
+      p2,
+      key1: k1,
+      key2: k2,
+      distinctInputs: JSON.stringify(p1) !== JSON.stringify(p2),
+      collidingKeys: k1 === k2,
+      verdict:
+        k1 === k2 && JSON.stringify(p1) !== JSON.stringify(p2)
+          ? "COLLISION: two distinct colon-free permissions produce the same lookup key — exactly what permission_key_injective claims cannot happen"
+          : "no collision found (unexpected)",
+    }
+  })
 } finally {
-  fs.writeFileSync(FIXTURE, original)
-  result.restored = fs.readFileSync(FIXTURE, "utf8") === original
+  result.fixtureSha256 = { before: shaBefore, after: sha256Of(FIXTURE) }
+  result.restored = result.fixtureSha256.before === result.fixtureSha256.after
 }
 
 fs.mkdirSync(OUT, { recursive: true })
