@@ -1,4 +1,5 @@
-import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { unaliased } from "@ts-lean/tsir"
+import type { TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { LeanNames } from "./lean-names.ts"
 
 /** TSIR type → Lean type text (T-P2-03 mapping, T-P2-09-F3).
@@ -95,4 +96,22 @@ export function isOptionType(type: TsirType): boolean {
 /** Types whose value is the unit (`undefined`/`null`/`void`). */
 export function isNilType(type: TsirType): boolean {
   return type.k === "undef" || type.k === "null" || type.k === "void"
+}
+
+/** The tuple a type is, looking through aliases (`undefined` when it is not one; an option of a tuple is not). */
+export function tupleOfType(type: TsirType, decls: TypeDecls): Extract<TsirType, { readonly k: "tuple" }> | undefined {
+  const resolved = unaliased(type, decls)
+  return resolved.k === "tuple" ? resolved : undefined
+}
+
+/** A literal-index read of a tuple (`t[k]`) whose member is an `Option` read at its value type: the checker narrowed it
+ * (`t[0] === undefined ? … : t[0]`), and Lean's `Option` does not follow narrowing, so the read unwraps the projection
+ * (`.getDM`) like a narrowed local, record field or array element. `false` when the node is not such a read. */
+export function tupleReadNarrows(expr: TsirExpr, decls: TypeDecls): boolean {
+  if (expr.k !== "index" || tupleOfType(expr.arr.type, decls) === undefined) return false
+  const tuple = tupleOfType(expr.arr.type, decls)!
+  const k = expr.index.k === "lit" && typeof expr.index.value === "number" ? expr.index.value : undefined
+  if (k === undefined || !Number.isInteger(k) || k < 0 || k >= tuple.elems.length) return false
+  const member = unaliased(tuple.elems[Object.is(k, -0) ? 0 : k]!, decls)
+  return isOptionType(member) && !isOptionType(unaliased(expr.type, decls)) && !isNilType(unaliased(expr.type, decls))
 }

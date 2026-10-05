@@ -4,7 +4,7 @@ import { print } from "./print.ts"
 import type { Emission } from "./expr.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { CodecRefused, codecView, leanEncoder } from "./codec.ts"
-import { emitExpr, emitIndex, indentBlock, iterableList, testDoc, tupleProjection, tyOf } from "./expr.ts"
+import { emitExpr, emitIndex, indentBlock, declsOf, iterableList, testDoc, tupleProjection, tyOf } from "./expr.ts"
 import { isNilType, isOptionType } from "./types.ts"
 import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
 import { mangleIdent } from "./names.ts"
@@ -311,7 +311,7 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow): readonly s
       }
       // The initialiser is emitted BEFORE the local enters scope (`let x = x + 1` shadows).
       // `const x = a[i]` keeps the option `getIndex` / `get` returns; later uses narrow it.
-      const keepsOption = declaredIndexKeepsOption(stmt.init)
+      const keepsOption = declaredIndexKeepsOption(stmt.init, declsOf(ctx))
       const e = keepsOption ? emitKeptIndex(stmt.init as Extract<TsirExpr, { readonly k: "index" }>, stmt.type, ctx) : emitExpr(stmt.init, ctx)
       ctx.locals.set(String(stmt.id), keepsOption ? { k: "option", some: stmt.type, none: "undef" } : stmt.type)
       return [...e.bindings, `${keyword} ${lean} := ${renderDoc(e.doc)}`]

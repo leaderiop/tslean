@@ -4,6 +4,7 @@ import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { isMonadic } from "../src/expr.ts"
+import { declaredIndexKeepsOption } from "../src/convert.ts"
 import { FIELD_BUILDERS, fieldPositions, span } from "../../tsir/test/support/positions.ts"
 import { REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
@@ -131,6 +132,25 @@ const ROWS: readonly Row[] = [
   { fn: "logicRead", args: [T(N, N)], result: B, inputs: [[[1, 2]], [[0, 2]], [[2, 0]], [[-1, -1]], [[1, 1]]] },
   { fn: "tupleTruthy", args: [PAIR], result: N, inputs: PAIRS.map((p) => [p]) },
   { fn: "pairInLambda", args: [N], result: N, inputs: NUMS.map((n) => [n]) },
+  // F1: a NARROWED read of an optional member unwraps the projection (`undefined`, `NaN`, `-0` and `""` members agree with Node)
+  { fn: "narrowOptFirst", args: [T(O(N, "JsNum"), S)], result: N, inputs: [[[undefined, "a"]], [[1, "b"]], [[NaN, "\ud800"]], [[-0, ""]], [[Infinity, "x"]]] },
+  { fn: "narrowOptSecond", args: [T(S, O(N, "JsNum"))], result: N, inputs: [[["a", undefined]], [["", 5]], [["x", NaN]], [["y", -0]], [["z", -Infinity]]] },
+  { fn: "narrowOptString", args: [T(N, O(S, "JsString"))], result: N, inputs: [[[1, undefined]], [[2, ""]], [[3, "abc"]], [[4, "😀"]], [[5, "\ud800"]]] },
+  { fn: "narrowOptRecord", args: [T(N, O(POINT, "Record_Point"))], result: N, inputs: [[[1, undefined]], [[2, { x: 3, y: 4 }]], [[3, { x: 0, y: -0 }]], [[4, { x: NaN, y: 1 }]]] },
+  { fn: "narrowOptTuple", args: [T(N, O(PAIR, "(JsNum × JsString)"))], result: N, inputs: [[[1, undefined]], [[2, [3, "a"]]], [[3, [-0, ""]]], [[4, [NaN, "x"]]]] },
+  { fn: "narrowOptSingle", args: [T(O(N, "JsNum"))], result: N, inputs: [[[undefined]], [[1]], [[NaN]], [[-0]], [[Infinity]]] },
+  { fn: "narrowOptConst", args: [T(N, O(N, "JsNum"))], result: N, inputs: [[[1, undefined]], [[2, 5]], [[3, NaN]], [[4, -0]]] },
+  { fn: "narrowOptNested", args: [T(N, T(O(N, "JsNum"), S))], result: N, inputs: [[[1, [undefined, "a"]]], [[2, [3, "b"]]], [[3, [NaN, ""]]], [[4, [-0, "x"]]]] },
+  { fn: "narrowOptKept", args: [T(O(N, "JsNum"), S)], result: O(N, "JsNum"), inputs: [[[undefined, "a"]], [[1, "b"]], [[NaN, ""]], [[-0, "x"]]] },
+  { fn: "narrowOptEq", args: [T(O(N, "JsNum"), O(N, "JsNum"))], result: B, inputs: [[[undefined, undefined]], [[1, undefined]], [[undefined, 2]], [[NaN, -0]], [[0, 0]]] },
+]
+
+/** Rows that THROW (row 13 and the member evaluation order of a tuple literal): the thrown value is compared as JSON text. */
+const THROWING: readonly { readonly fn: string; readonly args: readonly Enc[]; readonly inputs: readonly (readonly unknown[])[] }[] = [
+  { fn: "orderBoth", args: [N, N], inputs: [[1, 2], [2, 1], [0, 5], [-3, 4]] },
+  { fn: "orderCond", args: [B, N, N], inputs: [[true, 1, 2], [false, 1, 2], [true, 7, 8], [false, 7, 8]] },
+  { fn: "orderLater", args: [B, N, N], inputs: [[true, 1, 2], [false, 1, 2], [true, 7, 8], [false, 7, 8]] },
+  { fn: "orderTriple", args: [N, N, N], inputs: [[1, 2, 3], [3, 2, 1], [0, 9, 4]] },
 ]
 
 /** The Lean rows of the modelled positions. */
@@ -165,6 +185,31 @@ function thrownGuards(): string[] {
         ? `#guard match ${call} with | some (.ok r) => r == ${num(value as number)} | _ => false`
         : `#guard match ${call} with | some (.error (.thrown v)) => (TsLean.TslValue.toJson v).compress == ${JSON.stringify(json)} | _ => false`,
     )
+  }
+  return out
+}
+
+/** Thrown values of `THROWING`: Node must throw, and the thrown value's JSON must be the Lean `.thrown` payload's. */
+function throwingGuards(): string[] {
+  const out: string[] = []
+  for (const row of THROWING) {
+    const fn = (js as unknown as Record<string, (...xs: unknown[]) => unknown>)[row.fn]
+    expect(fn, row.fn).toBeTypeOf("function")
+    expect(row.inputs.length, `${row.fn} has at least three rows`).toBeGreaterThanOrEqual(3)
+    const seen = new Set<string>()
+    for (const input of row.inputs) {
+      let json: string | undefined
+      try {
+        fn!(...input)
+      } catch (error) {
+        json = JSON.stringify(toJson(codec.encodeUntyped(error)))
+      }
+      expect(json, `${row.fn}(${JSON.stringify(input)}) throws in Node`).toBeDefined()
+      seen.add(json!)
+      out.push(`#guard match (${row.fn} ${row.args.map((enc, i) => enc(input[i] as never)).join(" ")}).run with | some (.error (.thrown v)) => (TsLean.TslValue.toJson v).compress == ${JSON.stringify(json)} | _ => false`)
+    }
+    // the rows must tell the members apart: more than one distinct thrown value per function
+    expect(seen.size, `${row.fn} throws at least two distinct values`).toBeGreaterThanOrEqual(2)
   }
   return out
 }
@@ -214,6 +259,13 @@ describe("fixed tuples through the translator (T-CHK-06, T-P0-67)", () => {
     expect(emitted).toMatch(/def nestedInner[^]*?return p\.1\.2/)
     expect(emitted).toMatch(/def arity3[^]*?return \(TsLean\.JsNum\.int 3\)/)
     expect(emitted).toMatch(/def mkTriple[^]*?return \(a, b, c\)/)
+    // F1: a narrowed read of an optional member unwraps the projection, an un-narrowed read keeps the `Option`
+    expect(emitted).toMatch(/def narrowOptFirst[^]*?r\.1\.getDM/)
+    expect(emitted).toMatch(/def narrowOptSecond[^]*?r\.2\.getDM/)
+    expect(emitted).toMatch(/def narrowOptSingle[^]*?p\.getDM/)
+    expect(emitted).toMatch(/def readOptElemDirect[^]*?return p\.1\n/)
+    // F3: the members of a literal bind in source order
+    expect(emitted).toMatch(/def orderBoth[^]*?throwNum a[^]*?throwNum b/)
     // never the list rows on a product
     expect(emitted).not.toContain("TsLean.Array.getIndex p")
     expect(emitted).not.toContain("TsLean.List.ofArray [a, b]")
@@ -229,7 +281,7 @@ describe("fixed tuples through the translator (T-CHK-06, T-P0-67)", () => {
   it("agrees with Node on every modelled position in the real Lean compiler", { timeout: 600000 }, async () => {
     const { input, refused } = await extract()
     const emitted = moduleText(input).join("\n")
-    const rows = [...guards(genericOf(emitted)), ...thrownGuards()]
+    const rows = [...guards(genericOf(emitted)), ...thrownGuards(), ...throwingGuards()]
     expect(rows.length).toBeGreaterThan(300)
     // `entrySum`/`entryKeys` (`Object.entries`) and `lookupPair` (`Map#get`) read a tuple an opaque external returned: they
     // must elaborate (no value to compare); so must the opaque-external positions of refused.ts (`Array.from(m)`, `concat`).
@@ -302,6 +354,10 @@ const REFUSALS: Readonly<Record<string, Refusal & { readonly row: string }>> = {
   tupleObjectSpread: { row: "{...t}", where: "front", code: "TSL-E104" },
   optionalChainRead: { row: "t?.[0]", where: "translator", code: "TSL-E500", message: "of an optional tuple" },
   optionalChainLength: { row: "t?.length", where: "translator", code: "TSL-E500", message: "of an optional tuple" },
+  optChainPairLength: { row: "F2 r?.pair.length (an option receiver of a tuple member)", where: "translator", code: "TSL-E500", message: "of an optional tuple" },
+  optChainNestedLength: { row: "F2 r?.a.pair.length", where: "translator", code: "TSL-E500", message: "of an optional tuple" },
+  optChainIndexLength: { row: "F2 r?.[0]?.pair.length", where: "translator", code: "TSL-E500", message: "of an optional tuple" },
+  optChainPairRead: { row: "F2 r?.pair[0]", where: "translator", code: "TSL-E500", message: "of an optional tuple" },
   includesTuple: { row: "array of tuples .includes(t) (identity)", where: "front", code: "TSL-E304" },
   indexOfTuple: { row: "array of tuples .indexOf(t) (identity)", where: "front", code: "TSL-E304" },
   findPair: { row: "array of tuples .find(x => x === t) (identity)", where: "front", code: "TSL-E303" },
@@ -558,5 +614,88 @@ describe("the tuple position sweep over synthetic TSIR (T-CHK-06 audit, Instruct
     const result = translateOne({ fn: writes }, { types: [REC_DECL], params: SWEEP_PARAMS })
     expect(result.outcome.status).toBe("refused")
     if (result.outcome.status === "refused") expect(result.outcome.code).toBe("TSL-E500")
+  })
+})
+
+// ---------------------------------------------------------------------------
+// F1 / F4: narrowed optional-member reads and alias-typed tuples, over synthetic TSIR
+// ---------------------------------------------------------------------------
+
+const OPT_NUM: TsirType = { k: "option", some: NUM, none: "undef" } as never
+const OPT_STR: TsirType = { k: "option", some: STR, none: "undef" } as never
+const OPT_PAIR_TYPE: TsirType = { k: "tuple", elems: [OPT_NUM, STR], readonly: false }
+const STR_OPT_TYPE: TsirType = { k: "tuple", elems: [NUM, OPT_STR], readonly: false }
+const ONE_OPT_TYPE: TsirType = { k: "tuple", elems: [OPT_NUM], readonly: false }
+const ALIAS_ID = "t:input.ts#PairAlias"
+const OPT_ALIAS_ID = "t:input.ts#OptPairAlias"
+const MEMBER_ALIAS_ID = "t:input.ts#MaybeNum"
+const ALIAS_DECLS = [
+  { k: "alias", id: ALIAS_ID, name: "PairAlias", target: PAIR_TYPE },
+  { k: "alias", id: OPT_ALIAS_ID, name: "OptPairAlias", target: OPT_PAIR_TYPE },
+  { k: "alias", id: MEMBER_ALIAS_ID, name: "MaybeNum", target: OPT_NUM },
+] as unknown as TsirTypeDecl[]
+const ALIASED: TsirType = { k: "ref", decl: ALIAS_ID as never }
+const OPT_ALIASED: TsirType = { k: "ref", decl: OPT_ALIAS_ID as never }
+const MEMBER_ALIASED: TsirType = { k: "tuple", elems: [{ k: "ref", decl: MEMBER_ALIAS_ID as never }, STR], readonly: false }
+
+const idx = (arr: TsirExpr, k: number, type: TsirType): TsirExpr => ({ k: "index", arr, index: litNum(k), ...at(type) }) as never
+const NARROW_PARAMS: Readonly<Record<string, TsirType>> = { r: OPT_PAIR_TYPE, s: STR_OPT_TYPE, one: ONE_OPT_TYPE, a: ALIASED, ao: OPT_ALIASED, am: MEMBER_ALIASED }
+const letLocal = (name: string, type: TsirType, init: TsirExpr): TsirStmt => ({ k: "let", id: `l:${name}`, name, type, mutable: false, init }) as never
+
+/** Each entry is a function over `NARROW_PARAMS` whose body reads an optional member at its value type. */
+const NARROW_HOSTS: Readonly<Record<string, { readonly stmts: readonly TsirStmt[]; readonly result: TsirType }>> = {
+  narrowFirst: { stmts: [ret(idx(v("r", OPT_PAIR_TYPE), 0, NUM))], result: NUM },
+  narrowSecondString: { stmts: [ret({ k: "field", obj: idx(v("s", STR_OPT_TYPE), 1, STR), name: "length", optionalChain: false, ...at(NUM) } as never)], result: NUM },
+  narrowOne: { stmts: [ret(idx(v("one", ONE_OPT_TYPE), 0, NUM))], result: NUM },
+  narrowLet: { stmts: [letLocal("k", NUM, idx(v("r", OPT_PAIR_TYPE), 0, NUM)), ret(v("k", NUM))], result: NUM },
+  narrowAliasOfTuple: { stmts: [ret(idx(v("ao", OPT_ALIASED), 0, NUM))], result: NUM },
+  narrowAliasOfMember: { stmts: [ret(idx(v("am", MEMBER_ALIASED), 0, NUM))], result: NUM },
+  keepOption: { stmts: [ret(idx(v("r", OPT_PAIR_TYPE), 0, OPT_NUM))], result: OPT_NUM },
+  aliasLet: { stmts: [letLocal("s2", STR, idx(v("a", ALIASED), 1, STR)), ret(v("s2", STR))], result: STR },
+  aliasRead: { stmts: [ret(idx(v("a", ALIASED), 0, NUM))], result: NUM },
+}
+
+describe("narrowed optional-member reads and alias-typed tuples (T-CHK-06 review F1, F4)", () => {
+  const compile = () => {
+    const functions = Object.entries(NARROW_HOSTS).map(([name, host]) =>
+      functionOf("input.ts", name, { params: NARROW_PARAMS, result: host.result, throws: null, body: host.stmts }),
+    )
+    const mod = moduleOf("input.ts", { types: ALIAS_DECLS, functions })
+    return { mod, functions, translation: translate([mod]) }
+  }
+
+  it("every shape is emitted: narrowed reads unwrap the projection, an un-narrowed read keeps the Option", () => {
+    const { mod, functions, translation } = compile()
+    for (const fn of functions) expect(translation.declarations.get(fn.id as string)?.status, fn.name).toBe("emitted")
+    const emitted = moduleText(mod).join("\n")
+    const defOf = (name: string): string => emitted.split("\n").join("\n").split(new RegExp(`^def ${name} `, "m"))[1]!.split(/^def /m)[0]!
+    for (const name of ["narrowFirst", "narrowSecondString", "narrowOne", "narrowLet", "narrowAliasOfTuple", "narrowAliasOfMember"]) {
+      expect(defOf(name), name).toContain(".getDM")
+    }
+    for (const name of ["keepOption", "aliasRead", "aliasLet"]) expect(defOf(name), name).not.toContain("getDM")
+  })
+
+  it("they elaborate in the real Lean compiler (a `let` of an alias-typed tuple read keeps no Option)", { timeout: 600000 }, async () => {
+    const { mod } = compile()
+    const result = await lean(`${header([mod])}\n${moduleText(mod).join("\n")}\n`)
+    expect(result.output).not.toMatch(/\berror:/)
+    expect(result.status).toBe(0)
+  })
+
+  it("isMonadic and declaredIndexKeepsOption look through aliases like emitIndex does", () => {
+    const decls = new Map(ALIAS_DECLS.map((d) => [d.id as string, d]))
+    const read = (arr: TsirType, k: number, type: TsirType): TsirExpr => idx(v("t", arr), k, type)
+    // an alias of a plain tuple: a pure projection (not monadic) that keeps no Option for a `let`
+    expect(isMonadic(read(ALIASED, 1, STR), decls)).toBe(false)
+    expect(declaredIndexKeepsOption(read(ALIASED, 1, STR), decls)).toBe(false)
+    // an alias of a tuple whose member is optional, read at its value type: the unwrapping binds
+    expect(isMonadic(read(OPT_ALIASED, 0, NUM), decls)).toBe(true)
+    expect(isMonadic(read(OPT_PAIR_TYPE, 0, NUM), decls)).toBe(true)
+    expect(isMonadic(read(OPT_ALIASED, 0, OPT_NUM), decls)).toBe(false)
+    expect(isMonadic(read(MEMBER_ALIASED, 0, NUM), decls)).toBe(true)
+    // the same read of a plain array stays as before
+    expect(declaredIndexKeepsOption(read({ k: "array", elem: NUM, readonly: false }, 0, NUM), decls)).toBe(true)
+    // without the declaration table the alias is opaque (the default): a `ref` is not a tuple
+    expect(declaredIndexKeepsOption(read(ALIASED, 1, STR))).toBe(true)
   })
 })

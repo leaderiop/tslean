@@ -56,3 +56,26 @@ export function mapEntryElement(m: Map<string, number>): number {
 export function recordOfPair(p: { readonly pair: readonly [number, string] }): number {
   return p.pair[0]
 }
+
+// A function TYPE with a tuple-typed rest parameter: the call passes the members as separate arguments (TSL-E230).
+export function passCb(cb: (...a: [number, string]) => number): number {
+  return cb(1, "a")
+}
+
+export type RestCb = (...args: [number]) => number
+export function passAliasCb(cb: RestCb): number {
+  return cb(1)
+}
+
+export function passMixedCb(cb: (a: number, ...r: [string, boolean]) => number): number {
+  return cb(1, "a", true)
+}
+
+// Controls: an ARRAY-typed rest parameter and a plain tuple parameter of a function type are not this refusal.
+export function passArrayRestCb(cb: (...xs: number[]) => number): number {
+  return cb(1, 2)
+}
+
+export function passTupleParamCb(cb: (p: [number, string]) => number): number {
+  return cb([1, "a"])
+}

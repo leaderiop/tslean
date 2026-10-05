@@ -186,3 +186,24 @@ describe("a tuple whose member kinds cannot be read is refused, never read as fi
     })
   })
 })
+
+describe("a function type with a tuple-typed rest parameter is refused TSL-E230 (T-P0-67)", () => {
+  const e230 = (value: TsirType | Diagnostic): Diagnostic => {
+    expect(value).toHaveProperty("code", "TSL-E230")
+    return value as Diagnostic
+  }
+  it("(...a: [A, B]) => R, an alias of one, and a rest tuple after a plain parameter", () => {
+    tupleFixture(({ mapParameter }) => {
+      expect(e230(mapParameter("passCb")).message).toContain("tuple-typed rest parameter `...a`")
+      expect(e230(mapParameter("passAliasCb")).message).toContain("tuple-typed rest parameter `...args`")
+      expect(e230(mapParameter("passMixedCb")).message).toContain("tuple-typed rest parameter `...r`")
+    })
+  })
+
+  it("controls: an array-typed rest parameter and a plain tuple parameter of a function type map as before", () => {
+    tupleFixture(({ mapParameter }) => {
+      expect(asType(mapParameter("passArrayRestCb"))).toEqual({ k: "fn", params: [{ k: "array", elem: { k: "num" }, readonly: false }], result: { k: "num" }, throws: null })
+      expect(asType(mapParameter("passTupleParamCb"))).toEqual({ k: "fn", params: [PAIR], result: { k: "num" }, throws: null })
+    })
+  })
+})

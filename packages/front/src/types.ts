@@ -227,6 +227,12 @@ export function withDetachedMapper<A>(ctx: TypeMapContext, use: (mapper: Detache
 }
 
 const TYPE_CODES = {
+  // The one code of the statement block a TYPE can be refused with: a function type whose rest parameter is a tuple
+  // (T-P0-67). Same title and hint as the registry row (`diagnostics.ts`).
+  "TSL-E230": {
+    title: "This statement form is outside the verified subset",
+    hint: "Restructure with the supported statement forms (let/const, if, switch, loops, try).",
+  },
   "TSL-E100": {
     title: "A value typed `any` cannot be verified",
     hint: "Replace `any` with the concrete type the value carries.",
@@ -1666,13 +1672,21 @@ function mapSignature(
 ): TsirType | Diagnostic {
   const shape = ctx.adapter.signatureShape(signature)
   const parameterTypes: TsirType[] = []
-  for (const parameter of certain(() => shape.parameters)) {
+  const rest = certain(() => shape.rest) ?? false
+  const parameters = certain(() => shape.parameters) ?? []
+  for (const [index, parameter] of parameters.entries()) {
     const type = certain(() => ctx.adapter.typeOfSymbol(parameter))
     if (type === undefined) {
       return typeDiagnostic(ctx, "TSL-E116", at, `no type found for parameter ${ctx.adapter.symbolName(parameter)}`)
     }
     const mapped = mapType(ctx, type, at, depth + 1)
     if (isDiagnostic(mapped)) return mapped
+    // A REST parameter typed by a fixed tuple (`(...a: [number, string]) => …`) takes its members as separate arguments:
+    // mapped as ONE tuple parameter it would be a different function type (T-P0-67; the declaration and lambda cases
+    // are refused in the lowering, `refuseTupleRestParameter`).
+    if (rest && index === parameters.length - 1 && mapped.k === "tuple") {
+      return typeDiagnostic(ctx, "TSL-E230", at, `a function type with a tuple-typed rest parameter \`...${ctx.adapter.symbolName(parameter)}\`: a call passes its members as separate arguments`)
+    }
     parameterTypes.push(mapped)
   }
   const returnType = certain(() => shape.returnType)

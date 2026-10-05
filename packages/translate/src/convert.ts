@@ -5,7 +5,7 @@ import { mangleIdent } from "./names.ts"
 import { jsStringTerm, print } from "./print.ts"
 import { TranslatorRefusal } from "./refusal.ts"
 import { shapeOfRecord } from "./shapes.ts"
-import { isNilType, isOptionType, leanType } from "./types.ts"
+import { isNilType, isOptionType, leanType, tupleOfType } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
 import type { Emission } from "./expr.ts"
 import { ctorName, unionOf, variantOf } from "./unions.ts"
@@ -62,9 +62,9 @@ export interface ConversionSite {
  * (`const x = a[i]; if (x === undefined) …` compares the option itself): the local is `Option T`, and later uses
  * narrow it. This is not a conversion of the element to its declared type but the one place the declared type is
  * deliberately NOT applied, so it is named here and the `let` asks for it ({@link keptIndexConversion}). */
-export function declaredIndexKeepsOption(init: TsirExpr): boolean {
-  // A tuple member read is the product's projection: it always exists, so there is no `Option` to keep.
-  if (init.k === "index" && init.arr.type.k === "tuple") return false
+export function declaredIndexKeepsOption(init: TsirExpr, decls: ReadonlyMap<string, TsirTypeDecl> = new Map()): boolean {
+  // A tuple member read (through aliases) is the product's projection: it always exists, so there is no `Option` to keep.
+  if (init.k === "index" && tupleOfType(init.arr.type, decls) !== undefined) return false
   return init.k === "index" && !isOptionType(init.type) && !isNilType(init.type)
 }
 

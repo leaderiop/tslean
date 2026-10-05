@@ -134,3 +134,18 @@ export const localRestTuple = (n: number): number => {
   const f = (...a: [number, number]): number => a[0] + a[1]
   return f(n, 2)
 }
+
+// An optional-chain receiver whose tuple is behind `?.`: `undefined` when the receiver is absent, so the arity (a constant) and a
+// member read would be a silent wrong value (the guard on an option receiver of the tuple `.length` / read cases).
+export function optChainPairLength(r: { readonly pair: readonly [number, string] } | undefined): number | undefined {
+  return r?.pair.length
+}
+export function optChainNestedLength(r: { readonly a: { readonly pair: readonly [number, string] } } | undefined): number | undefined {
+  return r?.a.pair.length
+}
+export function optChainIndexLength(r: readonly { readonly pair: readonly [number, string] }[] | undefined): number | undefined {
+  return r?.[0]?.pair.length
+}
+export function optChainPairRead(r: { readonly pair: readonly [number, string] } | undefined): number | undefined {
+  return r?.pair[0]
+}

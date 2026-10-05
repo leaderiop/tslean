@@ -3,7 +3,7 @@ import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.t
 import { jsStringTerm, leanNumLiteral, leanStringLiteral, print } from "./print.ts"
 import { externalSignature } from "./externals.ts"
 import { emitStmts, unreachableEnd } from "./stmt.ts"
-import { isNilType, isOptionType, leanType } from "./types.ts"
+import { isNilType, isOptionType, leanType, tupleOfType, tupleReadNarrows } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { mangleIdent } from "./names.ts"
 import type { TypeDecls } from "./types.ts"
@@ -12,7 +12,6 @@ import { applyConversion, conversion, NARROW_FAIL, siteOf, spreadReadAt } from "
 import type { ConversionSite } from "./convert.ts"
 import { assertNever, refuse, TranslatorRefusal } from "./refusal.ts"
 import { assignedOuterLocals } from "./loops.ts"
-import { unaliased } from "@ts-lean/tsir"
 import type { ObjectSource, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
@@ -212,20 +211,23 @@ function libRow(expr: Extract<TsirExpr, { readonly k: "libCall" }>): LibCallRow 
   return LIB_CALL_TABLE[expr.model]
 }
 
+const NO_DECLS: TypeDecls = new Map()
+
 /** The operations whose lowering is fallible (bind with `←`). */
-export function isMonadic(expr: TsirExpr): boolean {
+export function isMonadic(expr: TsirExpr, decls: TypeDecls = NO_DECLS): boolean {
   switch (expr.k) {
     case "num":
     case "call":
     case "extCall":
       return true
     case "index":
-      // A tuple read is the pure projection of a product (`emitIndex`): it binds only through its operands.
-      if (expr.arr.type.k === "tuple") return isMonadic(expr.arr) || isMonadic(expr.index)
+      // A tuple read (through aliases, like `emitIndex`) is the pure projection of a product: it binds only through its
+      // operands, or through the unwrapping of an optional member read at its narrowed type (`getDM`).
+      if (tupleOfType(expr.arr.type, decls) !== undefined) return isMonadic(expr.arr, decls) || isMonadic(expr.index, decls) || tupleReadNarrows(expr, decls)
       // The read itself is pure (`getIndex` / `get`: an `Option`). It binds only through
       // its operands, or through the narrowing of the option to the element type
       // (`getDM`, which can fail) when the node's type is not itself optional.
-      return isMonadic(expr.arr) || isMonadic(expr.index) || !(isOptionType(expr.type) || isNilType(expr.type))
+      return isMonadic(expr.arr, decls) || isMonadic(expr.index, decls) || !(isOptionType(expr.type) || isNilType(expr.type))
     case "libCall":
       return libRow(expr)?.monadic ?? true
     default:
@@ -1167,8 +1169,7 @@ type TupleType = Extract<TsirType, { readonly k: "tuple" }>
 
 /** The tuple a type is, looking through aliases (`undefined` when it is not one; an option of a tuple is not). */
 function tupleOf(type: TsirType, ctx: DeclarationScope): TupleType | undefined {
-  const resolved = unaliased(type, declsOf(ctx))
-  return resolved.k === "tuple" ? resolved : undefined
+  return tupleOfType(type, declsOf(ctx))
 }
 
 /** The tuple an optional-chain-aware receiver holds: the tuple itself, or the payload of an option of one. */
@@ -1194,7 +1195,12 @@ function emitTupleRead(expr: Extract<TsirExpr, { readonly k: "index" }>, tuple: 
   }
   if (k < 0 || k >= tuple.elems.length) return refuse("TSL-E500", `a tuple read at index ${k} is outside the ${tuple.elems.length} members of the tuple`)
   const arr = emitExpr(expr.arr, ctx)
-  return { bindings: arr.bindings, doc: raw(tupleProjection(arg(arr.doc), Object.is(k, -0) ? 0 : k, tuple.elems.length)) }
+  const read = raw(tupleProjection(arg(arr.doc), Object.is(k, -0) ? 0 : k, tuple.elems.length))
+  if (!tupleReadNarrows(expr, declsOf(ctx))) return { bindings: arr.bindings, doc: read }
+  // An optional member read at its value type: the checker narrowed it; unwrap like a narrowed local (a wrong
+  // narrowing is a model failure, never a wrong value).
+  const some = bindMonadic("tup_some", `${arg(read)}.getDM (${NARROW_FAIL})`, ctx)
+  return { bindings: [...arr.bindings, some.binding], doc: ident(some.name) }
 }
 
 /** A tuple literal `[a, b]` whose contextual type is a tuple: the product `(a, b)` (a one-member tuple is the member).

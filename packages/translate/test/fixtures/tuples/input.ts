@@ -187,3 +187,63 @@ export function condRead(p: readonly [number, number], b: boolean): number {
 export function logicRead(p: readonly [number, number]): boolean {
   return p[0] > 0 && p[1] > 0
 }
+
+// F1: a NARROWED read of an optional member (`r[0] === undefined ? … : r[0]`): the checker narrows the read, Lean's `Option`
+// does not follow, so the projection is unwrapped like a narrowed local (never an ill-typed emission).
+export function narrowOptFirst(r: readonly [number | undefined, string]): number {
+  return r[0] === undefined ? -2 : r[0]
+}
+export function narrowOptSecond(r: readonly [string, number | undefined]): number {
+  if (r[1] !== undefined) {
+    return r[1]
+  }
+  return -3
+}
+export function narrowOptString(r: readonly [number, string | undefined]): number {
+  if (r[1] === undefined) return 0
+  return r[1].length
+}
+export function narrowOptRecord(r: readonly [number, Point | undefined]): number {
+  if (r[1] === undefined) return 0
+  return r[1].x + r[1].y
+}
+export function narrowOptTuple(r: readonly [number, readonly [number, string] | undefined]): number {
+  if (r[1] === undefined) return 0
+  return r[1][0]
+}
+export function narrowOptSingle(p: readonly [number | undefined]): number {
+  return p[0] === undefined ? -2 : p[0]
+}
+export function narrowOptConst(r: readonly [number, number | undefined]): number {
+  if (r[1] === undefined) return 0
+  const k = r[1]
+  return k + 1
+}
+export function narrowOptNested(r: readonly [number, readonly [number | undefined, string]]): number {
+  return r[1][0] === undefined ? -2 : r[1][0]
+}
+export function narrowOptKept(r: readonly [number | undefined, string]): number | undefined {
+  const k = r[0]
+  if (k === undefined) return undefined
+  return k + 1
+}
+export function narrowOptEq(r: readonly [number | undefined, number | undefined]): boolean {
+  return r[0] === undefined && r[1] === undefined
+}
+
+// F3: the members of a tuple literal are evaluated left to right (a member that throws decides which value is thrown)
+export function throwNum(v: number): number {
+  throw v
+}
+export function orderBoth(a: number, b: number): readonly [number, number] {
+  return [throwNum(a), throwNum(b)]
+}
+export function orderCond(c: boolean, a: number, b: number): readonly [number, number] {
+  return [c ? throwNum(a) : 0, throwNum(b)]
+}
+export function orderLater(c: boolean, a: number, b: number): readonly [number, number] {
+  return [c ? 0 : throwNum(a), throwNum(b)]
+}
+export function orderTriple(a: number, b: number, c: number): readonly [number, number, number] {
+  return [a + 1, throwNum(b), throwNum(c)]
+}
