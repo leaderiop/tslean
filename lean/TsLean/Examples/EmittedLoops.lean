@@ -47,6 +47,27 @@ abbrev Record_Zero := TsLeanCorpus.Shapes.Shape_tag_807ba3e2
 abbrev Record_Err := TsLeanCorpus.Shapes.Shape_tag_code_a45cfd78
 end TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input
 
+namespace TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Codec
+  -- codecs of packages/translate/test/fixtures/loops/input.ts's records and unions (T-VAL-05) — do not edit
+  /-- `Zero` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_Zero (x : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)])
+  /-- `{rec}` → `Zero`: declared fields only, required fields present. -/
+  def dec_Record_Zero (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero := do
+    let fields ← TsLean.Oracle.recFields ["_tag"] v
+    let f0 ← TsLean.Oracle.reqField fields "_tag" (TsLean.Oracle.decLitStr "Zero")
+    pure ({ _tag := f0 } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero)
+  /-- `Err` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_Err (x : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Err) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("code", TsLean.Oracle.encNum x.code)])
+  /-- `{rec}` → `Err`: declared fields only, required fields present. -/
+  def dec_Record_Err (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Err := do
+    let fields ← TsLean.Oracle.recFields ["_tag", "code"] v
+    let f0 ← TsLean.Oracle.reqField fields "_tag" (TsLean.Oracle.decLitStr "Err")
+    let f1 ← TsLean.Oracle.reqField fields "code" TsLean.Oracle.decNum
+    pure ({ _tag := f0, code := f1 } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Err)
+end TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Codec
+
 namespace TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input
 -- generated from packages/translate/test/fixtures/loops/input.ts — do not edit
 def breakContinue {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=

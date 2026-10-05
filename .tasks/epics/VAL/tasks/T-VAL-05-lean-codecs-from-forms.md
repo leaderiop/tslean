@@ -29,6 +29,7 @@ touches:
   - "packages/translate/test/fixtures/throw-values/input.ts"
   - "spec/README.md"
   - "lean/TsLeanCorpus/**"
+  - "lean/TsLean/Examples/EmittedLoops.lean"
   - ".reports/tsl/census/qadi-e2e.json"
   - "spec/components/009-drt-encoding.md"
   - "spec/components/008-tsl-diagnostics.md"

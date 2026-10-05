@@ -1,7 +1,8 @@
 import { declEdges, declarationGroups } from "@ts-lean/tsir"
 import type { KeyForm, TsirModule, TsirTypeDecl, ValueCodec, ValueForm } from "@ts-lean/tsir"
 import { FORM_REFUSALS } from "@ts-lean/tsir"
-import type { LeanNames } from "./lean-names.ts"
+import type { LayoutProblem, LeanNames } from "./lean-names.ts"
+import { moduleNamespace } from "./lean-names.ts"
 import { mangleIdent } from "./names.ts"
 import { docCommentText, isWellFormedUtf16, leanNumLiteral, leanStringLiteral, lineCommentText } from "./print.ts"
 import type { ProgramIndex } from "./program.ts"
@@ -329,4 +330,56 @@ export function codecBlock(mod: TsirModule, view: CodecView): readonly string[] 
   }
   for (const decl of own) visit(decl.id)
   return [`namespace ${namespace}`, `  -- codecs of ${lineCommentText(mod.path)}'s records and unions (T-VAL-05) — do not edit`, ...notes, ...body, `end ${namespace}`]
+}
+
+/** The names a module's `namespace <Module>.Codec` block defines, read from the block itself (`def enc_Record_R`,
+ * `partial def dec_Union_U`): exactly the spelling `declCodec` emits, with no second list to drift from it. */
+function codecDefinitions(mod: TsirModule, view: CodecView): ReadonlySet<string> {
+  const defined = new Set<string>()
+  for (const line of codecBlock(mod, view)) {
+    const match = /^\s*(?:partial\s+)?def\s+(\S+)/.exec(line)
+    if (match !== null) defined.add(match[1]!)
+  }
+  return defined
+}
+
+/** The names a module's own functions and constants define in its Lean namespace. Its types are `Record_<N>`,
+ * `Enum_<N>`, `Alias_<N>` and `Union_<N>`, never `enc_…`, `dec_…` or `encS_…`: no type can clash with a codec. */
+function declaredNames(mod: TsirModule, names: LeanNames): ReadonlySet<string> {
+  const declared = new Set<string>()
+  for (const f of mod.functions) declared.add(names.site(f.id as string))
+  for (const c of mod.constants) declared.add(names.site(c.id as string))
+  return declared
+}
+
+/** `TSL-E510` for a module `<m>/codec.ts` whose Lean module `<Root>.<M>.Codec` is the namespace `<m>.ts`'s codecs are
+ * defined in, when a name one of them defines is also a name the other defines (`<m>.ts` with a record `R` and
+ * `<m>/codec.ts` with a function `enc_Record_R` both define `<Root>.<M>.Codec.enc_Record_R`: Lean says "already
+ * declared", late, in the build). The two namespaces are compared as Lean compares them (exactly: `p/CODEC.ts` is
+ * `<Root>.P.CODEC`, another namespace). `skip` holds the modules another layout problem already refuses: they are
+ * neither a holder nor reported again. One per module that takes the codec namespace, naming the clashing names. */
+export function codecClashProblems(program: ProgramIndex, view: CodecView, skip: ReadonlySet<string>): readonly LayoutProblem[] {
+  // One live module per Lean namespace: two modules of one namespace (compared without case) are a layout problem.
+  const holders = new Map<string, TsirModule>()
+  const live = program.modules.filter((m) => !skip.has(m.path as string)).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+  for (const m of live) {
+    const key = moduleNamespace(m.path as string)
+    holders.set(key, m)
+  }
+  const problems: LayoutProblem[] = []
+  for (const m of live) {
+    const suffix = moduleNamespace(m.path as string)
+    if (!suffix.endsWith(".Codec")) continue
+    const holder = holders.get(suffix.slice(0, -".Codec".length))
+    if (holder === undefined) continue
+    const defined = codecDefinitions(holder, view)
+    const clash = [...declaredNames(m, view.names)].filter((name) => defined.has(name)).sort()
+    if (clash.length === 0) continue
+    problems.push({
+      code: "TSL-E510",
+      module: m.path as string,
+      message: `module ${m.path} maps to the Lean module <Root>.${suffix}, the namespace of the codecs of module ${holder.path}, and both define ${clash.join(", ")}: rename the file`,
+    })
+  }
+  return problems
 }

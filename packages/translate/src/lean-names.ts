@@ -300,7 +300,8 @@ export interface LeanNames {
   readonly root: string
   /** TSL-E510: module-name components that are not Lean identifiers or are keywords; reserved layout modules
    *  (<Root>.External/Shapes/Oracle, <Root>.<M>.Oracle); two modules mapping to one Lean module (case-insensitive);
-   *  a component spelled like the root or `TsLean` (T-P2-55). One per module involved, sorted by path. */
+   *  a component spelled like the root or `TsLean` (T-P2-55). One per module involved, sorted by path. The clash of a
+   *  module `<m>/codec.ts` with the codecs of `<m>.ts` needs the codec names, so it is `codecClashProblems`'s (`codec.ts`). */
   layoutProblems(): readonly LayoutProblem[]
   module(path: string): { readonly lean: string; readonly file: string }
   /** `<Root>.<M>.Oracle` */
@@ -404,21 +405,6 @@ export function leanNames(index: ProgramIndex, root: string): LeanNames {
         continue
       }
       owners.set(key, path)
-    }
-    // T-VAL-05: a module's record and union codecs live in `<Root>.<M>.Codec`, the namespace a module `<m>/codec.ts`
-    // would also open for its own declarations (`<m>.ts` with a record `R` and `<m>/codec.ts` with a function
-    // `enc_Record_R` both define `<Root>.<M>.Codec.enc_Record_R`: Lean says "already declared", late, in the build).
-    // The clash needs a codec and a module in that namespace; refuse the module that takes the codec namespace.
-    const refused = new Set(problems.map((p) => p.module))
-    for (const path of [...modules.keys()].sort()) {
-      if (refused.has(path)) continue
-      const segments = moduleNamespace(path).split(".")
-      if (segments.length < 2 || segments[segments.length - 1]!.toLowerCase() !== "codec") continue
-      const ownerKey = segments.slice(0, -1).map((seg) => seg.toLowerCase()).join(".")
-      const owner = owners.get(ownerKey)
-      const holder = owner === undefined ? undefined : modules.get(owner)
-      if (holder === undefined || !holder.types.some((t) => t.k === "record" || t.k === "union")) continue
-      problems.push({ code: "TSL-E510", module: path, message: `module ${path} maps to the Lean module <Root>.${segments.join(".")}, the namespace of the record and union codecs of module ${owner}: a declaration of the two could take one Lean name: rename the file` })
     }
     problems.sort((a, b) => (a.module < b.module ? -1 : a.module > b.module ? 1 : 0))
     return problems

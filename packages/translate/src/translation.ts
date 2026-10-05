@@ -1,6 +1,6 @@
 import { programFlowContext } from "@ts-lean/tsir"
 import type { ProgramFlowContext, TsirModule } from "@ts-lean/tsir"
-import { codecBlock, codecView } from "./codec.ts"
+import { codecBlock, codecClashProblems, codecView } from "./codec.ts"
 import { collectExternalSignatures, renderExternalsFile } from "./externals.ts"
 import { emitConstant, emitFunction } from "./funs.ts"
 import type { ConstantEmission, ErrorType, FunctionEmission } from "./funs.ts"
@@ -220,7 +220,9 @@ export function assemble(modules: readonly TsirModule[], root: string): Assemble
   const program = indexProgram(modules)
   // Throws when `root` cannot be a root namespace.
   const lean = leanNames(program, root)
-  const layout = lean.layoutProblems()
+  const structural = lean.layoutProblems()
+  const clashes = codecClashProblems(program, codecView(program, lean), new Set(structural.map((p) => p.module)))
+  const layout = [...structural, ...clashes].sort((a, b) => (a.module < b.module ? -1 : a.module > b.module ? 1 : 0))
   if (layout.length > 0) return refusedTranslation(root, layout)
 
   resetEmissionLog()

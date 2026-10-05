@@ -63,21 +63,92 @@ describe("TSL-E510 through translate()", () => {
     expect(refusals(["lib/tsLeanCorpus/x.ts"], "MyProj")).toEqual([])
   })
 
-  it("refuses a module <m>/codec.ts whose Lean namespace is that of the codecs of <m>.ts (T-VAL-05: both would define <Root>.<M>.Codec.enc_Record_R)", () => {
-    const record = (path: string): unknown => ({ k: "record", id: `t:${path}#Record`, name: "Record", fields: [], exact: true })
-    const union = (path: string): unknown => ({ k: "union", id: `t:${path}#U`, name: "U", tagField: "_tag", variants: [] })
-    const withTypes = (path: string, types: unknown[]): TsirModule => ({ ...mod(path), types }) as unknown as TsirModule
-    const message = "module p/codec.ts maps to the Lean module <Root>.P.Codec, the namespace of the record and union codecs of module p.ts: a declaration of the two could take one Lean name: rename the file"
+  describe("a module <m>/codec.ts against the codecs of <m>.ts (T-VAL-05)", () => {
+    const record = (path: string, name = "Record"): unknown => ({ k: "record", id: `t:${path}#${name}`, name, fields: [], exact: true })
+    const union = (path: string, name = "U"): unknown => ({ k: "union", id: `t:${path}#${name}`, name, tagField: "_tag", variants: [] })
+    const enumeration = (path: string, name = "E"): unknown => ({ k: "enum", id: `t:${path}#${name}`, name, members: [] })
+    const alias = (path: string, name = "A"): unknown => ({ k: "alias", id: `t:${path}#${name}`, name, target: { k: "num" } })
+    const fn = (path: string, name: string): unknown => ({
+      id: `v:${path}#${name}`, name, exported: true, typeParams: [], params: [], result: { k: "num" }, throws: null,
+      effects: { mutatesParams: [], mutatesGlobals: false, throws: false, io: false, async: false }, ownership: null, body: [], specs: null,
+    })
+    const constant = (path: string, name: string): unknown => ({ id: `v:${path}#${name}`, name })
+    const make = (path: string, parts: { types?: unknown[]; functions?: unknown[]; constants?: unknown[] } = {}): TsirModule =>
+      ({ ...mod(path), types: parts.types ?? [], functions: parts.functions ?? [], constants: parts.constants ?? [] }) as unknown as TsirModule
     const run = (modules: readonly TsirModule[]): string[] => translate(modules, { root: DEFAULT_LEAN_ROOT }).projectRefusals.map((r) => `${r.module}: ${r.code}: ${r.message}`)
-    expect(run([withTypes("p.ts", [record("p.ts")]), mod("p/codec.ts")])).toEqual([`p/codec.ts: TSL-E510: ${message}`])
-    expect(run([withTypes("p.ts", [union("p.ts")]), mod("p/codec.ts")])).toEqual([`p/codec.ts: TSL-E510: ${message}`])
-    // the module that holds the codecs may be spelled in any case, and be nested
-    expect(run([withTypes("lib/P.ts", [record("lib/P.ts")]), mod("lib/p/codec.ts")])).toHaveLength(1)
-    // no record or union in <m>.ts: no codec namespace, no clash; and an unrelated `codec.ts`
-    expect(run([mod("p.ts"), mod("p/codec.ts")])).toEqual([])
-    expect(run([withTypes("p.ts", [record("p.ts")]), mod("q/codec.ts"), mod("codec.ts")])).toEqual([])
-    // the one-sided project (only <m>/codec.ts) is fine
-    expect(run([mod("p/codec.ts")])).toEqual([])
+    const clash = (names: string, holder = "p.ts", path = "p/codec.ts", lean = "P.Codec"): string =>
+      `${path}: TSL-E510: module ${path} maps to the Lean module <Root>.${lean}, the namespace of the codecs of module ${holder}, and both define ${names}: rename the file`
+
+    it("refuses a module that defines a name the codecs define, and names it", () => {
+      expect(run([make("p.ts", { types: [record("p.ts")] }), make("p/codec.ts", { functions: [fn("p/codec.ts", "enc_Record_R")] })])).toEqual([])
+      expect(run([make("p.ts", { types: [record("p.ts")] }), make("p/codec.ts", { functions: [fn("p/codec.ts", "enc_Record_Record")] })])).toEqual([clash("enc_Record_Record")])
+      expect(run([make("p.ts", { types: [record("p.ts")] }), make("p/codec.ts", { constants: [constant("p/codec.ts", "dec_Record_Record")] })])).toEqual([clash("dec_Record_Record")])
+      // a union's codecs are enc_, dec_ and encS_; the clashing names are listed, sorted
+      expect(run([make("p.ts", { types: [union("p.ts")] }), make("p/codec.ts", { functions: [fn("p/codec.ts", "encS_Union_U"), fn("p/codec.ts", "dec_Union_U"), fn("p/codec.ts", "other")] })])).toEqual([clash("dec_Union_U, encS_Union_U")])
+      // the module that holds the codecs may be nested and spelled in another case (both are `Lib.P`)
+      expect(run([make("lib/P.ts", { types: [record("lib/P.ts")] }), make("lib/p/codec.ts", { functions: [fn("lib/p/codec.ts", "enc_Record_Record")] })])).toEqual([clash("enc_Record_Record", "lib/P.ts", "lib/p/codec.ts", "Lib.P.Codec")])
+    })
+
+    it("refuses a clash with the codecs of a recursive record (partial def inside a mutual block)", () => {
+      const self = { k: "record", id: "t:p.ts#Node", name: "Node", fields: [{ name: "next", type: { k: "option", some: { k: "ref", decl: "t:p.ts#Node" }, none: "undef" }, optional: false }], exact: true }
+      expect(run([make("p.ts", { types: [self] }), make("p/codec.ts", { functions: [fn("p/codec.ts", "dec_Record_Node")] })])).toEqual([clash("dec_Record_Node")])
+    })
+
+    it("a declaration spelled like a codec of another record does not clash", () => {
+      expect(run([make("p.ts", { types: [record("p.ts")] }), make("p/codec.ts", { functions: [fn("p/codec.ts", "enc_Record_Other"), fn("p/codec.ts", "enc_Union_Record")] })])).toEqual([])
+    })
+
+    it("a clash-free pair and a one-sided project are fine, whatever <m>.ts declares", () => {
+      expect(run([make("p.ts", { types: [record("p.ts")] }), make("p/codec.ts")])).toEqual([])
+      expect(run([make("p.ts", { types: [union("p.ts")] }), make("p/codec.ts")])).toEqual([])
+      expect(run([make("p.ts"), make("p/codec.ts", { functions: [fn("p/codec.ts", "enc_Record_Record")] })])).toEqual([])
+      expect(run([make("p/codec.ts", { functions: [fn("p/codec.ts", "enc_Record_Record")] })])).toEqual([])
+      expect(run([make("p.ts", { types: [record("p.ts")] }), make("q/codec.ts", { functions: [fn("q/codec.ts", "enc_Record_Record")] }), make("codec.ts", { functions: [fn("codec.ts", "enc_Record_Record")] })])).toEqual([])
+    })
+
+    it("a holder with only an enum or an alias has no codec, so nothing clashes", () => {
+      for (const types of [[enumeration("p.ts")], [alias("p.ts")], [enumeration("p.ts"), alias("p.ts")]]) {
+        expect(run([make("p.ts", { types }), make("p/codec.ts", { functions: [fn("p/codec.ts", "enc_Enum_E"), fn("p/codec.ts", "enc_Alias_A"), fn("p/codec.ts", "dec_Enum_E")] })])).toEqual([])
+      }
+    })
+
+    it("a declaration the codec emitter refuses defines no name, so nothing clashes", () => {
+      const refused = { k: "record", id: "t:p.ts#Record", name: "Record\uD800", fields: [], exact: true }
+      expect(run([make("p.ts", { types: [refused] }), make("p/codec.ts", { functions: [fn("p/codec.ts", "enc_Record_Recordᵤ" + "D800")] })])).toEqual([])
+    })
+
+    it("compares the namespaces exactly: only `Codec` is the codec namespace", () => {
+      const clashing = (path: string): readonly TsirModule[] => [make("p.ts", { types: [record("p.ts")] }), make(path, { functions: [fn(path, "enc_Record_Record")] })]
+      expect(run(clashing("p/CODEC.ts"))).toEqual([])
+      expect(run(clashing("p/codecs.ts"))).toEqual([])
+      expect(run(clashing("p/codec/x.ts"))).toEqual([])
+      expect(run(clashing("p/Codec.ts"))).toHaveLength(1)
+      expect(run(clashing("p/codec.ts"))).toHaveLength(1)
+    })
+
+    it("a module with another layout problem gets that one diagnostic, and is not a holder", () => {
+      // `p/codec.ts` and `p/Codec.ts` map to one Lean module: the second is the case clash, only that
+      const both = run([make("p.ts", { types: [record("p.ts")] }), make("p/Codec.ts", { functions: [fn("p/Codec.ts", "enc_Record_Record")] }), make("p/codec.ts", { functions: [fn("p/codec.ts", "enc_Record_Record")] })])
+      expect(both).toHaveLength(2)
+      expect(both.filter((l) => l.startsWith("p/Codec.ts:"))).toHaveLength(1)
+      expect(both.filter((l) => l.startsWith("p/codec.ts:"))).toHaveLength(1)
+      expect(both.some((l) => l.includes("Lean module and file names are compared without case"))).toBe(true)
+      // a holder refused by the layout holds no codecs the other could clash with
+      const holderRefused = run([make("P.ts"), make("p.ts", { types: [record("p.ts")] }), make("p/codec.ts", { functions: [fn("p/codec.ts", "enc_Record_Record")] })])
+      expect(holderRefused).toHaveLength(1)
+      expect(holderRefused[0]).toContain("p.ts: TSL-E510")
+    })
+
+    it("sorts the problems by module across the two kinds", () => {
+      const lines = run([
+        make("z.ts", { types: [record("z.ts")] }),
+        make("z/codec.ts", { functions: [fn("z/codec.ts", "enc_Record_Record")] }),
+        make("m/2fa.ts"),
+        make("a.ts", { types: [union("a.ts")] }),
+        make("a/codec.ts", { functions: [fn("a/codec.ts", "dec_Union_U")] }),
+      ])
+      expect(lines.map((l) => l.slice(0, l.indexOf(":")))).toEqual(["a/codec.ts", "m/2fa.ts", "z/codec.ts"])
+    })
   })
 
   it("translates nothing for a project the layout refuses", () => {
