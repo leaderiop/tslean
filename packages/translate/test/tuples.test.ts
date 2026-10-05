@@ -231,6 +231,7 @@ async function extract(): Promise<{
   readonly refused: TsirModule
   readonly modules: readonly TsirModule[]
   readonly outcomes: readonly { readonly decl: string; readonly status: string; readonly codes: readonly string[] }[]
+  readonly diagnostics: readonly { readonly code: string; readonly message: string; readonly span: { readonly file: string; readonly line: number } }[]
 }> {
   const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   return {
@@ -238,6 +239,7 @@ async function extract(): Promise<{
     refused: program.modules.find((m) => m.path === REFUSED) as TsirModule,
     modules: program.modules,
     outcomes: outcomes as never,
+    diagnostics: program.diagnostics as never,
   }
 }
 
@@ -327,7 +329,7 @@ describe("fixed tuples through the translator (T-CHK-06, T-P0-67)", () => {
 // ---------------------------------------------------------------------------
 
 type Refusal =
-  | { readonly where: "front"; readonly code: string }
+  | { readonly where: "front"; readonly code: string; readonly message?: string }
   | { readonly where: "translator"; readonly code: string; readonly message: string }
 
 /** Audit rows 2, 4 (spread), 6, 7, 9, 10, 11, 12 and the positions the audit added. */
@@ -367,7 +369,15 @@ const REFUSALS: Readonly<Record<string, Refusal & { readonly row: string }>> = {
   restTuple: { row: "a tuple-typed rest parameter of a declaration", where: "front", code: "TSL-E230" },
   lambdaRestTuple: { row: "a tuple-typed rest parameter of a lambda", where: "front", code: "TSL-E230" },
   localRestTuple: { row: "a tuple-typed rest parameter of a local function", where: "front", code: "TSL-E230" },
-  callRestTuple: { row: "a call of a refused rest-tuple function", where: "front", code: "TSL-E217" },
+  // T-CHK-21: the call-site guard refuses a call of a rest signature (TSL-E230) before the
+  // call of a refused declaration would be reported (TSL-E217): the lowered call is positional
+  // over one list, the source call passes its arguments spread.
+  callRestTuple: {
+    row: "a call of a rest-tuple function (a rest signature)",
+    where: "front",
+    code: "TSL-E230",
+    message: "call of `restTuple`, whose signature has a rest parameter",
+  },
   flatPairs: { row: "array of tuples .flat() (flattens the tuples)", where: "translator", code: "TSL-E500", message: "over tuple elements" },
   chainHead: { row: "a recursive tuple type", where: "front", code: "TSL-E118" },
   chainLength: { row: "a recursive tuple type", where: "front", code: "TSL-E118" },
@@ -375,7 +385,7 @@ const REFUSALS: Readonly<Record<string, Refusal & { readonly row: string }>> = {
 
 describe("refused tuple positions carry a located code", () => {
   it("each refused position has its code and message", async () => {
-    const { refused, modules, outcomes } = await extract()
+    const { refused, modules, outcomes, diagnostics } = await extract()
     const translation = translate(modules)
     const emittedNames = new Set(refused.functions.map((f) => f.name))
     for (const [name, expected] of Object.entries(REFUSALS)) {
@@ -384,6 +394,10 @@ describe("refused tuple positions carry a located code", () => {
         const outcome = outcomes.find((o) => o.decl === id)
         expect(outcome?.status, `${name} (${expected.row})`).toBe("refused")
         expect(outcome?.codes, `${name} (${expected.row})`).toContain(expected.code)
+        if (expected.message !== undefined) {
+          const located = diagnostics.filter((d) => d.span.file === REFUSED && d.code === expected.code && d.message.includes(expected.message!))
+          expect(located.length, `${name} (${expected.row}): a ${expected.code} diagnostic names "${expected.message}"`).toBeGreaterThan(0)
+        }
         expect(emittedNames.has(name), `${name} is removed from the module`).toBe(false)
       } else {
         const outcome = translation.declarations.get(id)

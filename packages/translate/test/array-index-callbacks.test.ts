@@ -190,7 +190,9 @@ describe("index callbacks and read-only slice through the facade (T-P2-30)", () 
     // A predicate returning a number (JavaScript tests its truthiness).
     expect(calls("truthyIndex")).toEqual(['"ext":"x:es/ReadonlyArray#prototype.some"'])
     expect(calls("truthyValue")).toEqual(['"ext":"x:es/ReadonlyArray#prototype.every"'])
-    for (const [name, code] of [["restParams", "TSL-E101"], ["countingCalls", "TSL-E302"]] as const) {
+    // restParams: T-CHK-21 refuses a lambda with a rest parameter at the lambda (TSL-E230, a one-list closure the
+    // library would call with several arguments), before the call reaches the library row, so TSL-E101 no longer shows.
+    for (const [name, code] of [["restParams", "TSL-E230"], ["countingCalls", "TSL-E302"]] as const) {
       const outcome = outcomes.find((o) => o.decl === `v:${SHAPES}#${name}`)!
       expect(outcome.status, name).toBe("refused")
       expect(JSON.stringify(outcome), name).toContain(code)

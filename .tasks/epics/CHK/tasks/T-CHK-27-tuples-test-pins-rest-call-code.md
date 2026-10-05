@@ -3,7 +3,7 @@ id: T-CHK-27
 title: "Repair the translate tuples test that still pins TSL-E217 for a call of a rest signature (main is red)"
 phase: CHK
 lane: translate
-status: claimed
+status: review
 owner: impl-T-CHK-27
 claimed_at: 2026-10-05T17:05:10Z
 size: S
@@ -60,3 +60,16 @@ T-CHK-21 refuses a call whose resolved signature has a rest parameter (`refuseAr
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T18:00Z · impl-T-CHK-27 · claimed → review
+- Did: `packages/translate/test/tuples.test.ts`: row `callRestTuple` now expects `TSL-E230` and the front rows gained an optional `message`, checked against the located `program.diagnostics` (`call of \`restTuple\`, whose signature has a rest parameter`); `extract()` also returns `diagnostics`. `packages/translate/test/array-index-callbacks.test.ts`: `restParams` expects `TSL-E230` (was `TSL-E101`). Why E230 is right: T-CHK-21 refuses a call whose resolved signature has a rest parameter (`refuseArrayRestCall`, `lowerCall`) and every rest lambda/declaration (`refuseArrayRestParameter`, `lowerLambda`/`module.ts`) at the point it is lowered, before the call of a refused declaration becomes `TSL-E217` (tuples) or the callback reaches the library row that gave `TSL-E101` (array-index-callbacks). Both assertions keep their strength (a specific code per row, plus a message pin for the tuples row). Searched the repo for other pins (`rg callRestTuple`, `TSL-E217`, rest fixtures): none; the full suites found no other rest-related failure.
+- Acceptance: `pnpm vitest run packages/translate/test/tuples.test.ts` exit 0 (16 passed); `pnpm vitest run packages/translate/test/array-index-callbacks.test.ts` exit 0; `pnpm typecheck:packages` exit 0; whole-repo vitest (`--dir` does not filter): only the 3 known evaluate-decision failures, plus load-induced oracle/drt-gate/replay-inputs timeouts that passed alone (replay-inputs exit 0 at load 33).
+- Tree: see commit; base faef513f.
+- Baseline-only: no.
+- Probes: 5 mutants, all killed: (1) `lowerCall` call-site guard disabled: tuples row fails (`expected ['TSL-E217'] to include 'TSL-E230'`); (2) message pin changed: fails; (3) row reverted to E217: fails; (4) `lowerLambda` rest refusal disabled: array-index-callbacks `restParams` fails; (5) `restParams` expectation reverted to E101: fails. Survivors: none.
+- Regenerated artifacts: unchanged (test-only).
+- Flakes: oracle.test.ts, drt-gate.test.ts, smt replay-inputs timed out at load 130-165; replay-inputs passed alone at load 33.
+- Evidence: commit on branch tsl/T-CHK-27-tuples-test-rest-call-code.
+- Deviations: (1) filed and claimed in ONE commit (231a2fed): filing as `todo` fails V10 against the in-flight `.plan` T-P2-57 glob `packages/translate/test/**`; an active task is exempt, so file+claim was the only urgent route (V9 warning remains). (2) touches amended (plan commit faef513f) for array-index-callbacks.test.ts; T-PIPE-07 now `depends_on` T-CHK-27 (V8). (3) T-CHK-27 filed `critical-path` for ordering only.
+- Open: none new.
+- Next: reviewer merges; T-FLOW-06 and T-RUN-03 should rebase onto it.
