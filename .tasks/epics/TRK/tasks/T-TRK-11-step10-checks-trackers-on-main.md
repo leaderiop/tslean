@@ -3,7 +3,7 @@ id: T-TRK-11
 title: "Check-step 10 passes --check-trackers on main, so PROTOCOL's 'gate: check-step 10' for stale trackers is true"
 phase: TRK
 lane: process
-status: blocked
+status: review
 owner: claude-impl-TRK11
 claimed_at: 2026-10-05T03:26Z
 size: S
@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "scripts/check-steps/10-plan-lint.mjs"
   - "tests/check-step-10-plan-lint.test.ts"
+  - "scripts/lib/plan-lint-trackers.mjs"
 kpis: []
 adrs: []
 evidence: []
@@ -97,3 +98,16 @@ A pure function `trackerFlags({ branch, env })` exported from `10-plan-lint.mjs`
 - Deviations: none
 - Open: BLOCKED (PROTOCOL §10). The test imports the step module, which uses the child-process API, so rule (d) of tests/vitest-projects.test.ts fails until the test is in SPAWNING_TESTS (vitest.config.ts). Listing vitest.config.ts in touches gives V8 errors against T-FLOW-05 (active) and T-PIPE-07 (unordered overlap, check-plan exit 1). Hiding the spawner from the textual scan was rejected as evasion. Needs a plan decision: order T-TRK-11 against T-FLOW-05/T-PIPE-07, or classify SPAWNING_TESTS as append-only (new superseding decision), or accept a different structure.
 - Next: once resolved, add "tests/check-step-10-plan-lint.test.ts" to SPAWNING_TESTS, add vitest.config.ts to touches, run node scripts/check-plan.mjs and the full pnpm check, set status review.
+
+### 2026-10-05T03:45Z · claude-impl-TRK11 · blocked → review
+- Did: restructured per coordinator decision (option 3). Pure logic (trackerFlags, currentBranch, trackerLogLine) moved to scripts/lib/plan-lint-trackers.mjs (added to touches; no vitest.config.ts edit, no SPAWNING_TESTS edit). scripts/check-steps/10-plan-lint.mjs is the thin step doing the real process spawning. The test imports only the lib plus check-plan's main(argv, root) on an os.tmpdir() copy; the step's pass-through is pinned by source-text assertions.
+- Acceptance: `npx vitest run --project unit tests/check-step-10-plan-lint.test.ts tests/vitest-projects.test.ts` exit 0 (31 passed); `node scripts/check-plan.mjs` exit 0 (only the by-design stale-tracker warnings on a branch); `node scripts/check-lean-seam.mjs` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `pnpm typecheck:packages` exit 0; `pnpm check` exit 0, exactly 3 KNOWN-FAILURE lines (evaluate-decision differential), step 10 printed "plan-lint: trackers advisory (branch tsl/...)". Real step 10 run on the branch with stale trackers: exit 0 (warnings); with TSL_CHECK_TRACKERS=1: exit 1 naming both trackers.
+- Tree: see commit; base e4dd735f (main had not advanced).
+- Baseline-only: no
+- Probes: M1 KILLED (5), M2 KILLED (9), M3 startsWith KILLED (1), M3 includes KILLED (2), M4 inverted KILLED (6), M4 env ignored KILLED (5), M5 flags not passed KILLED (1, source-text check); survivors none.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: n/a
+- Deviations: 1. M5 is killed by a source-text pin, not behaviourally (the step cannot be imported without the process API); the real behaviour runs inside pnpm check. Accepted by coordinator.
+- Open: none. Reviewer: run step 10 once on the rebased result with TSL_CHECK_TRACKERS=1; on main after merge the form is "must be fresh".
+- Next: T-TRK-12 may now cite the gate as true.

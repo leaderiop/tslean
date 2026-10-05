@@ -4,7 +4,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { main as checkPlanMain } from "../scripts/check-plan.mjs"
-import { currentBranch, run, trackerFlags } from "../scripts/check-steps/10-plan-lint.mjs"
+import { currentBranch, trackerFlags, trackerLogLine } from "../scripts/lib/plan-lint-trackers.mjs"
 
 /**
  * T-TRK-11. Nothing here starts a process or writes inside the repository: git and the node run of
@@ -55,40 +55,22 @@ describe("currentBranch", () => {
   })
 })
 
-describe("run() passes the flags to the check-plan child and logs the form", () => {
-  const quietRun = (branch: string | (() => never), env: Record<string, string>) => {
-    const launched: string[][] = []
-    const log = vi.spyOn(console, "log").mockImplementation(() => undefined)
-    try {
-      const status = run({ env, git: typeof branch === "string" ? () => `${branch}\n` : branch, runNode: (args: string[]) => (launched.push(args), 7) })
-      return { status, launched, lines: log.mock.calls.map((call) => String(call[0])) }
-    } finally {
-      log.mockRestore()
-    }
-  }
-
-  it("on main: --check-trackers is passed, the status is returned, the log names the fresh form", () => {
-    const { status, launched, lines } = quietRun("main", {})
-    expect(launched).toEqual([["scripts/check-plan.mjs", "--check-trackers"]])
-    expect(status).toBe(7)
-    expect(lines).toEqual(["plan-lint: trackers must be fresh (branch main)"])
+describe("trackerLogLine", () => {
+  it("names the form and the branch", () => {
+    expect(trackerLogLine(ON, "main")).toBe("plan-lint: trackers must be fresh (branch main)")
+    expect(trackerLogLine([], "tsl/x")).toBe("plan-lint: trackers advisory (branch tsl/x)")
+    expect(trackerLogLine([], undefined)).toBe("plan-lint: trackers advisory (unknown branch)")
   })
+})
 
-  it("on tsl/x: no flag, the advisory line names the branch", () => {
-    const { launched, lines } = quietRun("tsl/x", {})
-    expect(launched).toEqual([["scripts/check-plan.mjs"]])
-    expect(lines).toEqual(["plan-lint: trackers advisory (branch tsl/x)"])
-  })
-
-  it("a failing git call is advisory", () => {
-    const { launched, lines } = quietRun(() => { throw new Error("git missing") }, {})
-    expect(launched).toEqual([["scripts/check-plan.mjs"]])
-    expect(lines).toEqual(["plan-lint: trackers advisory (unknown branch)"])
-  })
-
-  it("TSL_CHECK_TRACKERS overrides in both directions", () => {
-    expect(quietRun("tsl/x", { TSL_CHECK_TRACKERS: "1" }).launched).toEqual([["scripts/check-plan.mjs", "--check-trackers"]])
-    expect(quietRun("main", { TSL_CHECK_TRACKERS: "0" }).launched).toEqual([["scripts/check-plan.mjs"]])
+describe("the step module passes the computed flags through", () => {
+  // The step starts processes, so this unit-project test reads its source instead of importing it.
+  const source = readFileSync(path.join(repoRoot, "scripts", "check-steps", "10-plan-lint.mjs"), "utf8")
+  it("derives the flags with trackerFlags from currentBranch and appends them to the check-plan arguments", () => {
+    expect(source).toMatch(/const branch = currentBranch\(git\)/)
+    expect(source).toMatch(/const flags = trackerFlags\(\{ branch, env \}\)/)
+    expect(source).toMatch(/runNode\(\["scripts\/check-plan\.mjs", \.\.\.flags\]\)/)
+    expect(source).toMatch(/console\.log\(trackerLogLine\(flags, branch\)\)/)
   })
 })
 
@@ -114,11 +96,13 @@ describe("end to end on a copy of the plan roots (stale .tasks/TRACKER.md)", () 
     return root
   }
 
+  /** Same composition as the step's run(): branch -> flags -> check-plan main, in process. */
   const runStep = (root: string, branch: string, env: Record<string, string> = {}) => {
     const out: string[] = []
     const spies = (["log", "warn", "error"] as const).map((level) => vi.spyOn(console, level).mockImplementation((line: string) => void out.push(`${level} ${line}`)))
     try {
-      const status = run({ root, env, git: () => `${branch}\n`, runNode: (args: string[]) => checkPlanMain(args.slice(1), root) })
+      const b = currentBranch(() => `${branch}\n`)
+      const status = checkPlanMain(trackerFlags({ branch: b, env }), root)
       return { status, out }
     } finally {
       for (const spy of spies) spy.mockRestore()
