@@ -3,7 +3,7 @@ id: T-CHK-19
 title: "Record external rest parameters exactly or refuse by kind: tuple-intersection, readonly and branded rests; a discriminating union-of-tuples case; one answer for an id listed with different params"
 phase: CHK
 lane: front
-status: review
+status: in-progress
 owner: impl-T-CHK-19
 claimed_at: 2026-10-05T12:17Z
 size: M
@@ -94,3 +94,13 @@ relates: [T-CHK-18, T-CHK-17, T-CHK-08, T-CHK-13]
 - Deviations: (1) `touches` amended per §6.3/R1 with the three regenerated artifacts. (2) The refusal code is `TSL-E214` (the type-mapper-only `TSL-E115` is not constructible from the lowering context, and `types.ts` is outside `touches`); `008-tsl-diagnostics.md` row E214 is generic ("unsupported expression form"), so no spec change. (3) The union rule widened from "every member a tuple" to "any member tuple-ish" because the mixed tuple/array union was itself narrower under the fallback; T-CHK-18's documented decision is revisited, not kept silently.
 - Open: (a) a spec doc row naming "external rest parameter intersecting tuples" under E214 would help users; needs a CCR, not filed. (b) the `variadic` element branch remains untestable (T-CHK-18 gap 4). (c) a union of intersections whose tuple member is hidden behind a type parameter is not probed beyond the instantiated case.
 - Next: reviewer re-runs the generators in order (goldens, corpus, digest) after rebasing and compares the digest claims part.
+
+### 2026-10-05T15:20Z · reviewer · review → in-progress (changes requested)
+- Re-ran at 69d85eab, all unpiped: `pnpm vitest run packages/front/test/externals-params.test.ts` exit 0 (11); `pnpm typecheck:packages` 0; `check-front-hygiene` 0; `check-plan` 0; the five `gen-*.mjs --check` 0; `pnpm vitest run packages/front packages/translate tests/vitest-projects.test.ts tests/test-tree-purity.test.ts` 0 (120 files, 4791); `pnpm ts-lean verify --gate ...` 0, digest file unchanged, claims part md5 equal to main. Golden/corpus diff confirmed to be only the dropped duplicate entry / `-- extern` line. Consumers of `module.externals` re-grepped (translation.ts:266 id only; externals.ts renderExternal* test-only; smt/drt/cli read none): the id-only claim holds. Census cmp, mutations and the full gate not repeated because of the finding below.
+- Throwaway probes (deleted): tuple behind readonly/brand/`& {tag:1}`/labelled/`[] & Brand`/optional/triple intersection, arrays behind object/readonly, unions mixing tuple/array/optional/rest/readonly/branded/empty, generic `T extends [A]|[B,B]`, overloads (`ov`: void vs number widens to opaque), different arities (array<opaque>), refusals in a const and inside a lambda: all correct. E214 is acceptable (spec 008 row is the generic "unsupported expression form"; no better existing expr-level code).
+- FINDING 1 (soundness, blocks): `collectExternals` still keeps FIRST-WINS INSIDE ONE DECLARATION (`emitted.has(id) && !seen.has(id)` then `seen.add(id)`), so `oneEntryPerExternal` never sees the second call and the module record is not the widening of every instantiation, contradicting its doc comment. Reproduced: `function g(x: number, y: string){ s.ident(y); s.ident(x) }` records `ident [str] -> str` (the call `ident(x)` is `[num] -> num`); `function h(x: number, y: string){ s.genArr(x); s.genArr(y, y) }` records `genArr [num]` (arity 1, the second call has 2). Same defect class as C09.16 (record narrower than the call).
+- Checklist:
+  - [ ] `collectExternals`: register EVERY call node of an emitted id (drop the per-declaration `seen` skip, keep the "emitted id with no call node fails loudly" check via a separate set), let `oneEntryPerExternal` widen; examine every call for the E214 refusal.
+  - [ ] Add a fixture case with two calls of one generic id inside ONE function (both orders; different arity), assert the widened entry (`ident` -> opaque params/result; `genArr` -> `array<opaque>`); ensure the new test fails if the skip is restored.
+  - [ ] Regenerate goldens, corpus, digest in D-11 order if any changes (more widening may move other goldens); justify in the handoff; re-run census cmp and the mutation set (including a mutation restoring the `seen` skip) on the final tree.
+- Gaps to file (not filed): none beyond the implementer's open items; a spec row naming E214 for the external-rest intersection would need a CCR.
