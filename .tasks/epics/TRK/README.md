@@ -18,6 +18,9 @@
 | T8 | A BDD step (`PaymentSteps.ts` S04/S05) rewrites `fixtures/apps/payment-service.ts` in place while `sourcemap.test.ts` reads it; T-TRK-04's purity pin does not cover `features/**` or `fixtures/` | T-TRK-07 |
 | T9 | A script (`scripts/mutation-demo.mjs`) rewrites `fixtures/apps/permission-key.ts` in place, `src/cli.ts check` leaves an `el-check-XXXX` scratch dir in the repo root per run, and T-TRK-07's purity tripwire has three accepted survivors and does not walk `scripts/**` | T-TRK-08 |
 | T10 | The whole-demo poller (`scripts/check-mutation-demo-copy.mjs`) is hand-run only, and the committed `.reports/pilot/mutation-demo.json` lacks `fixtureSha256` until the generator is re-run | T-TRK-09 |
+| T11 | `.tasks/tracker.mjs` shim kept by T-TRK-01 and cited by 127 files | T-TRK-10 |
+| T12 | Check-step 10 never passes `--check-trackers`, so a stale tracker on `main` fails no gate | T-TRK-11 |
+| T13 | PROTOCOL §9 / §6.5 and the `.tasks` README merge steps do not name the federated tracker command | T-TRK-12 |
 
 T-TRK-EXIT closes no finding itself. It proves all of them closed (V5: its dependency closure contains every finding-closing task).
 
@@ -53,6 +56,17 @@ flowchart LR
   T08 --> T09
   T08 --> TX
   T09 --> TX
+  T10[T-TRK-10<br/>delete the tracker.mjs shim; V11 gate]
+  T11[T-TRK-11<br/>step 10 checks trackers on main]
+  T12[T-TRK-12<br/>federated tracker snippets]
+  BLT09 --> T12
+  T11 --> T12
+  T11 --> T10
+  T12 --> T10
+  T10 --> TX
+  T11 --> TX
+  T12 --> TX
+  BUGX2[twelve epic exits] --> T10
   BUGX[T-BUG-EXIT] & FX & REFX[T-REF-EXIT] & BLTX[T-BLT-EXIT] & VX & NX[T-NAME-EXIT] & RX & PX[T-PIPE-EXIT] & CX & CHKX[T-CHK-EXIT] & OX[T-OUT-EXIT] & SX[T-SRC-EXIT] --> TX
 ```
 
@@ -70,7 +84,10 @@ flowchart LR
 - **T-TRK-07** (finding T8: BDD steps mutate a copy of a repo fixture under a temp dir; extend T-TRK-04's purity pin to `features/**` and `fixtures/`) was filed 2026-10-05 under PROTOCOL §6.5 from the T-TRK-06 reviewer's reproduced cross-project race. It was not folded into T-CLAIM-02 (which does not touch `PaymentSteps.ts` and has an unrelated goal). It touches `PaymentSteps.ts`, `ExtractSteps.ts` and `tests/test-tree-purity.test.ts`, which no other open task touches, so it has no dependency.
 - **T-TRK-08** (finding T9: `scripts/mutation-demo.mjs` mutates a temp copy; the purity pin covers `scripts/**` mutation demos; the `src/cli.ts check` `el-check-XXXX` scratch dir is investigated; the tripwire's three accepted survivors are hardened or recorded) was filed 2026-10-05 under PROTOCOL §6.5 from the T-TRK-07 reviewer's open items. It touches `scripts/mutation-demo.mjs`, `scripts/pilot-evidence-pack.mjs`, `tests/test-tree-purity.test.ts` and `src/cli.ts`, which no other open task touches; it depends on T-TRK-07 (`done`) for the order of `tests/test-tree-purity.test.ts`.
 - **T-TRK-09** (finding T10: wire `scripts/check-mutation-demo-copy.mjs` into `pnpm check` as check-step 87 with a DoD row and a CCR, not as a spawning vitest test; regenerate the stale `.reports/pilot/mutation-demo.json`) was filed 2026-10-05 under PROTOCOL §6.5 from the T-TRK-08 handoff. It touches `scripts/check-steps/**` and `spec/process/definitions-of-done.md`, which open T-PIPE-07 and T-RUN-07 also touch, so it depends on both (V8) and on T-TRK-08.
-- **T-TRK-EXIT is the last task of the programme.** It depends on T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09 and on all twelve epic exits.
+- **T-TRK-10** (finding T11: delete the `.tasks/tracker.mjs` shim and its tests; rewrite live citations; V11 makes "no live citation" a gate with a closed exempt list for handoff logs, done tasks, reports and decisions D-01/D-10/D-11/D-12) was filed 2026-10-05 under PROTOCOL §6.5 from the T-TRK-01 review. `touches` lists only live non-task files, so V8 forces no edge from the ~100 task files; it depends on the twelve epic exits (after which no open task cites the shim) plus T-TRK-11 and T-TRK-12, and is the last task before T-TRK-EXIT.
+- **T-TRK-11** (finding T12: check-step 10 passes `--check-trackers` on `main`, advisory on branches, with a `TSL_CHECK_TRACKERS=1|0` override) was filed 2026-10-05 from the same review. It touches `scripts/check-steps/10-plan-lint.mjs` and one new test, which no other open task touches, so it has no dependency.
+- **T-TRK-12** (finding T13: PROTOCOL §6.5/§9 and `.tasks/README.md` snippets name the federated tracker command and both tracker files) was filed 2026-10-05 from the same review. It touches `.plan/PROTOCOL.md` and `.tasks/README.md`, so it depends on T-BLT-09 (PROTOCOL, V8) and T-TRK-11 (gate wording).
+- **T-TRK-EXIT is the last task of the programme.** It depends on T-TRK-01 to T-TRK-12 and on all twelve epic exits.
 
 ## Expected CCRs
 
