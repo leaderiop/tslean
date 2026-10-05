@@ -3,7 +3,7 @@ id: T-FLOW-08
 title: "lowerOpaqueCall: the one constructor of opaque call nodes always runs the resolved-signature relation"
 phase: FLOW
 lane: front
-status: review
+status: in-progress
 owner: claude-impl-FLOW08
 claimed_at: 2026-10-05T04:13:27Z
 size: S
@@ -227,3 +227,15 @@ export function lowerOpaqueCall(ctx: LowerContext, site: OpaqueCallSite, node: O
 - Deviations: 5. The guard is a token scan, not an AST scan (reason above); accepted limits N3/N4.
 - Open: the pre-existing `Effect.gen<never, Len>(function* () { return xs })` hole noted by the reviewer is untouched (to be filed separately).
 - Next: reviewer: re-run steps 1-4 and the full gate once after the final rebase.
+
+### 2026-10-05T08:00Z · claude-reviewer-FLOW08 · review → in-progress (changes requested, round 2)
+- Did: reviewed 93bd221f (rebased on main 13750d4f). F1 and F3 verified closed; F2 NOT closed: the token scan still has a silent blind spot found in the tree as it is today (G1).
+- Verified: M9 and M10 now killed by guard (b) (1 test each); M1 (9 failed), M4, M6, M8, M5, N7, N8 killed; N1, N2, N11, N11b now killed (guard (a)); N9 killed by the broader set (survives only with the guard file alone); M7 survives as before (accepted, unobservable). Guard file alone: 22 passed.
+- Findings:
+  - [ ] G1 (guard, blocking): the scan's string tracking (`withoutComments`, `stringInteriors`) has no notion of regex literals. packages/front/src/lower/module-init.ts:1167 has `/^[^=()[\]`{};]*$/`; the backtick opens a template literal to the scanner, which blanks code until the next backtick. Mutation N12: `export const stray12 = { k: "libCall", model: 1 }` placed right after that function in module-init.ts: guard passes (22 passed). So the guard is already degraded on a real file, and a regex with a quote (`/"/`, `/'/`) does the same (probe: a construction after `const r = /"/` is missed). Fix: replace the two ad-hoc passes with one small tokenizer that handles line/block comments, '/" strings, template literals with nested `${ … }`, and regex literals (a `/` starts a regex when the previous significant token is not an identifier, number, `)` or `]`), then match on the token stream; and make the test fail loudly if the tokenizer ends a file inside a string/template/regex or with unbalanced `${`. Add must-flag samples: a construction after `/``/`, after `/"/`, inside a template interpolation (`\`a ${ ({ k: "libCall", m }) }\``), and the N12 shape.
+  - [ ] G2 (guard, should fix with G1, cheap): `k: c ? "libCall" : "extCall"` is not flagged (any value expression containing the tag string before the next `,`/`}` at depth 0 should be). Shorthand `{ k }` / `k: KIND` (N3) stay documented limits.
+  - Judgment on the deviation: a hand-written scan is acceptable in principle. No parser is usable: workspace typescript is 7.0.2 native (createSourceFile undefined), no acorn/@babel/parser/esbuild/tsx is a declared dependency anywhere (only rolldown/oxc as vite-transitive packages, undeclared and not resolvable under pnpm strictness), and nothing in scripts/ or packages/ imports a JS parser. So the scan stays, but only with a real tokenizer (G1).
+  - Observed and accepted (loud, not silent): the type-position exemption over-flags a single-property type `{ k: "libCall" }` in a parameter/return type or a property type without a trailing `;` (e.g. `interface A { k: "extCall"\n ext: string }`); this fails the guard loudly, so it cannot hide a construction. Not blocking.
+- Tree: 0eedcd078c62dec2d497a3cd8a05298ff17eea1d (HEAD 93bd221f); base main 13750d4f. Full `pnpm check` not run (bounce).
+- Baseline-only: yes. Regenerated artifacts: unchanged. Flakes: none.
+- Next: implementer: G1 (+G2), re-run N12 and the new samples, set status review. The reviewer then re-runs steps 1-4, runs the full gate once, and merges.
