@@ -3,9 +3,9 @@ id: T-BLT-05
 title: "Reflective reads and realm refusals come from catalogue facts; the text-keyed tables are deleted"
 phase: BLT
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-BLT-05
+claimed_at: 2026-10-05T07:41Z
 size: M
 priority: normal
 depends_on: [T-BLT-03, T-BUG-05, T-FLOW-05]
@@ -25,7 +25,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-012, ADR-EL-005]
 evidence: []
-ccr: null
+ccr: CCR-EL-201
 decision: [D-03, D-10, D-11]
 findings: [C03.9, C03.10, C03.2]
 fulfils: []
