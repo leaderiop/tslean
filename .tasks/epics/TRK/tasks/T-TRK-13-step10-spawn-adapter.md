@@ -3,7 +3,7 @@ id: T-TRK-13
 title: "Move the child-process import out of check-step 10 behind a thin spawn adapter, so a behavioural test drives run() with injected git and runNode (kills the P1/P2 survivors of the source-text pin)"
 phase: TRK
 lane: process
-status: review
+status: done
 owner: claude-impl-TRK13
 claimed_at: 2026-10-05T03:58Z
 size: S
@@ -104,3 +104,11 @@ T-TRK-11 moved the pure logic (`trackerFlags`, `currentBranch`, `trackerLogLine`
 - Deviations: 1. The first `pnpm check` failed in step 11 (spec/scripts/check-dod-table.mjs finds `node scripts/check-plan.mjs` by text in run-check.mjs/step modules; after the move the literal lived only in the lib). Fixed by naming `scripts/check-plan.mjs` in the step's doc comment; accepted, no extra file touched. 2. The step's `run()` no longer accepts injected `git`/`runNode` (nothing used them; the tests inject at `runPlanLint`).
 - Open: none. Weakness: that DoD-table check is textual, so the comment satisfies it; a future move of the literal would be caught by it again.
 - Next: reviewer: merge flow runs `--write` and commits both trackers; then `--check-trackers` must exit 0 on main.
+
+### 2026-10-05T05:10Z · claude-reviewer-TRK13 · review → done
+- Verdict: approved.
+- Did: read the diff against Deliverables / Out of scope / Pitfalls (only the four touches files + this task; no vitest.config.ts, check-plan.mjs or PROTOCOL edit; no defaults for git/runNode; log lines identical). Compared the real step 10 of 1c1ebcf6 (old) against this branch in a clone with `node_modules` linked, same inputs: main fresh (exit 0), main one-byte-stale (1, error names .tasks/TRACKER.md), main + TSL_CHECK_TRACKERS=0 (0), tsl/x stale (0, warning), tsl/x + =1 (1), tsl/x + =0 (0), detached HEAD (0, "branch HEAD") and + =1 (1), git missing from PATH (0, "unknown branch"): exit codes and stdout/stderr byte-identical in all 9 cases. The flagged-vs-unflagged check-plan output proves the real step spawns `node scripts/check-plan.mjs` with the same flags, cwd root.
+- Acceptance re-run (real exit codes): vitest unit (test + vitest-projects) 0, 45 passed; `node scripts/check-plan.mjs` 0; `node spec/scripts/check-dod-table.mjs` 0; check-lean-seam 0; check-front-hygiene 0; `pnpm typecheck:packages` 0. After rebase onto ac166288: `pnpm check` exit 0, exactly 3 KNOWN-FAILURE lines (evaluate-decision differential), baseline-only: yes.
+- Mutations: P1, P2, M1, M2, M3 (startsWith, includes), M4, M5, M6 KILLED; reviewer extras: runPlanLint swallows a nonzero exit KILLED. SURVIVED (adapter/wrapper are untested by design, since a test of them is a spawning test and outside touches): spawn adapter drops cwd, adapter ignores exit status (returns 0), adapter drops stderr (stdio ignore), step binds the wrong root. Note: "adapter ignores exit status" would make step 10 never fail; only the pnpm-check manual e2e caught that. Recommend a follow-up task adding a SPAWNING_TESTS test of plan-lint-spawn.mjs and the step wrapper (T-TRK-02 territory).
+- Judgements: the static check in the test is a legitimate guard, not an evasion of rule (d): the test imports only spawn-free modules (rule (d) proves it), the pieced words match the technique rule (d)'s own test uses, and the check reads files as text and asserts the opposite (the step and libs do not name the API; only the adapter does). Deviation 1 (check-plan literal in the step's doc comment for step 11): acceptable but textual; deleting the call and the comment together is caught by step 11, deleting only the call from runPlanLint by the behavioural test, but a wrapper that stops calling runPlanLint while keeping the comment slips (same survivor class as above).
+- Baseline-only: yes. Regenerated artifacts: both trackers via `check-plan --write` in the merge. Flakes: none.
