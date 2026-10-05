@@ -181,7 +181,9 @@ function picks(keys: readonly string[]): Map<string, string[]> {
     swept.add(site)
     // `12`: a one-shot panic at read 12; `12s`: a panic at read 12 that recurs for every later read of the same site.
     // The first occurrence sticky and the last one-shot; with a larger PER_KEY, one-shots evenly strided between.
-    const chosen = new Set<string>([`${indices[0]!}s`, String(indices[indices.length - 1]!)])
+    const chosen = new Set<string>([`${indices[0]!}s`])
+    // A site read only once or twice is covered by the recurring panic; the last read of a busier one is a fresh position.
+    if (indices.length >= 3) chosen.add(String(indices[indices.length - 1]!))
     const stride = SITE_ALL ? 1 : Math.max(1, Math.ceil(indices.length / (PER_KEY - 1)))
     if (PER_KEY > 2 || SITE_ALL) {
       for (let i = 0; i < indices.length; i += stride) {
