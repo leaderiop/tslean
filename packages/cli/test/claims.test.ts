@@ -216,34 +216,52 @@ describe("CLAIM_LEVEL_DEFINITIONS", () => {
 
 /* ---------------- claimInvariants ---------------- */
 
-const theorem = (over: Record<string, unknown> = {}) => ({ name: "T", status: "PROVEN", kernelChecked: true, axioms: ["propext"], boundaries: [], ...over })
+const theorem = (over: Record<string, unknown> = {}) => ({ name: "T", status: "PROVEN", kernelChecked: true, axioms: ["propext"], boundaries: [], about: ["d1"], hypotheses: [], ...over })
+const declRow = (id: string, theorems: unknown[] = []) => ({ id, extraction: { status: "extracted" }, translation: { status: "translated" }, build: "built", theorems })
+const SUMMARY = {
+  declarations: 2, extracted: 2, extractionRefused: 0, translated: 2, translationRefused: 0, built: 2,
+  declarationsWithProvenTheorems: 1, theorems: 1, proven: 1, unproven: 0, theoremsAboutNoDeclaration: 0, theoremsWithExternalHypotheses: 0,
+}
 const verifyDoc = (over: Record<string, unknown> = {}, project: Record<string, unknown> = {}) => ({
   format: "tsl-report/1",
   verdict: "pass",
   project: { modules: [{ path: "a.ts", tsirHash: H("a") }], claimLevels: { ...CLAIM_LEVEL_DEFINITIONS }, ...project },
   steps: [],
   theorems: [theorem()],
+  declarations: [declRow("d1", [{ name: "T", status: "PROVEN" }]), declRow("d2")],
+  summary: { ...SUMMARY },
   assumptions: [{ id: "A", kind: "k", level: "ASSUMED" }],
   ...over,
 })
+
+/** A document whose declaration rows and summary follow the RECORDED theorem statuses (so a test varies only the top-level evidence). */
+const docOf = (theorems: ReturnType<typeof theorem>[], over: Record<string, unknown> = {}) => {
+  const proven = theorems.filter((t) => t.status === "PROVEN").length
+  return verifyDoc({
+    theorems,
+    declarations: [declRow("d1", theorems.map((t) => ({ name: t.name, status: t.status }))), declRow("d2")],
+    summary: { ...SUMMARY, theorems: theorems.length, proven, unproven: theorems.length - proven, declarationsWithProvenTheorems: proven > 0 ? 1 : 0 },
+    ...over,
+  })
+}
 
 describe("claimInvariants: tsl-report/1", () => {
   it("accepts a consistent document", () => {
     expect(claimInvariants(verifyDoc())).toEqual([])
   })
   it("rejects PROVEN with sorryAx, a local axiom, or without the kernel replay, located", () => {
-    expect(claimInvariants(verifyDoc({ theorems: [theorem(), theorem({ axioms: ["propext", "sorryAx"] })] }))).toEqual([
+    expect(claimInvariants(docOf([theorem(), theorem({ name: "U", axioms: ["propext", "sorryAx"] })])).filter((v) => v.startsWith("theorems["))).toEqual([
       'theorems[1]: "PROVEN" but depends on sorryAx (re-judged UNPROVEN)',
     ])
-    expect(claimInvariants(verifyDoc({ theorems: [theorem({ axioms: ["Local.ax"] })] }))[0]).toContain("theorems[0]")
-    expect(claimInvariants(verifyDoc({ theorems: [theorem({ kernelChecked: false })] }))[0]).toContain("the kernel replay did not check it")
+    expect(claimInvariants(docOf([theorem({ axioms: ["Local.ax"] })]))[0]).toContain("theorems[0]")
+    expect(claimInvariants(docOf([theorem({ kernelChecked: false })]))[0]).toContain("the kernel replay did not check it")
   })
   it("rejects an UNPROVEN status the evidence would prove, and an unknown status word", () => {
-    expect(claimInvariants(verifyDoc({ theorems: [theorem({ status: "UNPROVEN" })] }))[0]).toContain("the evidence is PROVEN")
-    expect(claimInvariants(verifyDoc({ theorems: [theorem({ status: "TESTED" })] }))).toHaveLength(1)
+    expect(claimInvariants(docOf([theorem({ status: "UNPROVEN" })]))[0]).toContain("the evidence is PROVEN")
+    expect(claimInvariants(docOf([theorem({ status: "TESTED" })])).filter((v) => v.startsWith("theorems["))).toHaveLength(1)
   })
   it("accepts UNPROVEN where the evidence is rejected", () => {
-    expect(claimInvariants(verifyDoc({ theorems: [theorem({ status: "UNPROVEN", axioms: ["sorryAx"] })] }))).toEqual([])
+    expect(claimInvariants(docOf([theorem({ status: "UNPROVEN", axioms: ["sorryAx"] })]))).toEqual([])
   })
   it("requires every register entry to be ASSUMED", () => {
     expect(claimInvariants(verifyDoc({ assumptions: [{ id: "A", kind: "k", level: "PROVEN" }] }))).toEqual(["assumptions[0]: level is not ASSUMED"])
@@ -252,8 +270,8 @@ describe("claimInvariants: tsl-report/1", () => {
     expect(claimInvariants(verifyDoc({}, { claimLevels: { PROVEN: CLAIM_LEVEL_DEFINITIONS.PROVEN } }))).toEqual(["project.claimLevels: not CLAIM_LEVEL_DEFINITIONS"])
   })
   it("requires boundaries (the fidelity-refuted boundary among them) to be strings", () => {
-    expect(claimInvariants(verifyDoc({ theorems: [theorem({ boundaries: [FIDELITY_REFUTED_BOUNDARY] })] }))).toEqual([])
-    expect(claimInvariants(verifyDoc({ theorems: [theorem({ boundaries: [{ boundary: FIDELITY_REFUTED_BOUNDARY }] })] }))).toEqual(["theorems[0].boundaries: not a string array"])
+    expect(claimInvariants(docOf([theorem({ boundaries: [FIDELITY_REFUTED_BOUNDARY] })]))).toEqual([])
+    expect(claimInvariants(docOf([theorem({ boundaries: [{ boundary: FIDELITY_REFUTED_BOUNDARY }] as never })]))).toEqual(["theorems[0].boundaries: not a string array"])
   })
   it("requires project.modules: non-empty on pass, sorted, unique, 64-hex", () => {
     expect(claimInvariants(verifyDoc({}, { modules: [] }))).toEqual(["project.modules: empty"])
@@ -262,6 +280,124 @@ describe("claimInvariants: tsl-report/1", () => {
     expect(claimInvariants(verifyDoc({}, { modules: [{ path: "a.ts", tsirHash: H("a") }, { path: "a.ts", tsirHash: H("a") }] }))[0]).toContain("duplicate")
     expect(claimInvariants(verifyDoc({}, { modules: [{ path: "a.ts", tsirHash: "XYZ" }] }))[0]).toContain("64 lowercase hex")
     expect(claimInvariants(verifyDoc({}, { modules: undefined }))[0]).toContain("project.modules")
+  })
+})
+
+describe("claimInvariants: tsl-report/1 per-declaration statuses and summary (T-CLAIM-06)", () => {
+  const rich = () => {
+    const T = theorem({ name: "T", about: ["d1"] })
+    const U = theorem({ name: "U", status: "UNPROVEN", axioms: ["sorryAx"], about: ["d1", "d2"], hypotheses: [{ kind: "premise" }, { kind: "external" }] })
+    const W = theorem({ name: "W", about: [] })
+    return verifyDoc({
+      theorems: [T, U, W],
+      declarations: [
+        declRow("d1", [{ name: "T", status: "PROVEN" }, { name: "U", status: "UNPROVEN" }]),
+        declRow("d2", [{ name: "U", status: "UNPROVEN" }]),
+      ],
+      summary: { ...SUMMARY, theorems: 3, proven: 2, unproven: 1, declarationsWithProvenTheorems: 1, theoremsAboutNoDeclaration: 1, theoremsWithExternalHypotheses: 1 },
+    })
+  }
+  const edit = (f: (d: any) => void): readonly string[] => {
+    const d = JSON.parse(JSON.stringify(rich()))
+    f(d)
+    return claimInvariants(d)
+  }
+  it("accepts the untouched document (regression guard)", () => {
+    expect(claimInvariants(rich())).toEqual([])
+  })
+  it("rejects a declaration's PROVEN flipped to UNPROVEN, located", () => {
+    expect(edit((d) => void (d.declarations[0].theorems[0].status = "UNPROVEN"))).toEqual([
+      'declarations[0].theorems[0]: "UNPROVEN" but theorems[0] (T) is re-judged PROVEN',
+    ])
+  })
+  it("rejects a declaration's UNPROVEN flipped to PROVEN (the soundness direction), in every row that lists it", () => {
+    expect(edit((d) => void (d.declarations[0].theorems[1].status = "PROVEN"))).toEqual([
+      'declarations[0].theorems[1]: "PROVEN" but theorems[1] (U) is re-judged UNPROVEN',
+    ])
+    expect(edit((d) => void (d.declarations[1].theorems[0].status = "PROVEN"))).toEqual([
+      'declarations[1].theorems[0]: "PROVEN" but theorems[1] (U) is re-judged UNPROVEN',
+    ])
+  })
+  it("re-judges the declaration from the recorded evidence, not from the recorded top-level status", () => {
+    // sorryAx joins T's axioms; the top-level and the declaration row still say PROVEN: both are violations.
+    expect(edit((d) => void d.theorems[0].axioms.push("sorryAx"))).toEqual([
+      'theorems[0]: "PROVEN" but depends on sorryAx (re-judged UNPROVEN)',
+      'declarations[0].theorems[0]: "PROVEN" but theorems[0] (T) is re-judged UNPROVEN',
+      "summary.declarationsWithProvenTheorems: recorded 1, re-judged 0",
+      "summary.proven: recorded 2, re-judged 1",
+      "summary.unproven: recorded 1, re-judged 2",
+    ])
+  })
+  it("rejects the T-CLAIM-02 reviewer's tampering: one row flipped and summary.proven = 99999", () => {
+    const v = edit((d) => {
+      d.declarations[0].theorems[0].status = "UNPROVEN"
+      d.summary.proven = 99999
+    })
+    expect(v).toContain('declarations[0].theorems[0]: "UNPROVEN" but theorems[0] (T) is re-judged PROVEN')
+    expect(v).toContain("summary.proven: recorded 99999, re-judged 2")
+  })
+  it("rejects a row naming a theorem that is not in theorems", () => {
+    expect(edit((d) => void d.declarations[1].theorems.push({ name: "Ghost", status: "PROVEN" }))).toEqual(['declarations[1].theorems[1]: theorem "Ghost" is not in theorems'])
+  })
+  it("rejects a theorem listed under a declaration it is not about, and an about entry its row does not list", () => {
+    expect(edit((d) => void d.declarations[1].theorems.push({ name: "T", status: "PROVEN" }))).toEqual([
+      'declarations[1].theorems[1]: theorems[0] is not about declaration "d2"',
+      "summary.declarationsWithProvenTheorems: recorded 1, re-judged 2",
+    ])
+    expect(edit((d) => void d.declarations[1].theorems.pop())).toEqual(['theorems[1]: about "d2" but declarations[1].theorems does not list it'])
+    // An about entry naming no declaration of the document (an external) is not a violation.
+    expect(edit((d) => void d.theorems[2].about.push("ext:Math.max"))).toEqual(['summary.theoremsAboutNoDeclaration: recorded 1, re-judged 0'])
+  })
+  it("rejects a duplicate theorem name, a theorem listed twice in a row and a duplicate declaration id", () => {
+    expect(edit((d) => void d.theorems.push(JSON.parse(JSON.stringify(d.theorems[0]))))[0]).toBe('theorems[3]: duplicate theorem name "T" (first at theorems[0])')
+    expect(edit((d) => void d.declarations[0].theorems.push({ name: "T", status: "PROVEN" }))[0]).toBe('declarations[0].theorems[2]: theorem "T" is listed twice in the declaration')
+    expect(edit((d) => void (d.declarations[1].id = "d1")).join("\n")).toContain('declarations[1]: duplicate declaration id "d1" (first at declarations[0])')
+  })
+  // One located violation per summary key, each recomputed from the evidence the document records.
+  for (const key of Object.keys(SUMMARY)) {
+    it(`re-judges summary.${key}`, () => {
+      const recorded = rich().summary[key as keyof typeof SUMMARY]
+      expect(edit((d) => void (d.summary[key] = recorded + 1))).toEqual([`summary.${key}: recorded ${recorded + 1}, re-judged ${recorded}`])
+      expect(edit((d) => void (d.summary[key] = recorded - 1))).toEqual([`summary.${key}: recorded ${recorded - 1}, re-judged ${recorded}`])
+      expect(edit((d) => void delete d.summary[key])).toEqual([`summary.${key}: recorded undefined, re-judged ${recorded}`])
+    })
+  }
+  it("recomputes the row-derived counts from the rows' extraction, translation and build", () => {
+    expect(
+      edit((d) => {
+        d.declarations[0].extraction.status = "refused"
+        d.declarations[0].translation.status = "refused"
+        d.declarations[0].build = "missing"
+      }),
+    ).toEqual([
+      "summary.extracted: recorded 2, re-judged 1",
+      "summary.extractionRefused: recorded 0, re-judged 1",
+      "summary.translated: recorded 2, re-judged 1",
+      "summary.translationRefused: recorded 0, re-judged 1",
+      "summary.built: recorded 2, re-judged 1",
+    ])
+  })
+  it("counts declarationsWithProvenTheorems by the re-judged theorems, once per declaration", () => {
+    // d1 would list two PROVEN theorems: still one declaration.
+    expect(
+      edit((d) => {
+        d.theorems[1].axioms = ["propext"]
+        d.theorems[1].status = "PROVEN"
+        d.declarations[0].theorems[1].status = "PROVEN"
+        d.declarations[1].theorems[0].status = "PROVEN"
+        d.summary.proven = 3
+        d.summary.unproven = 0
+        d.summary.declarationsWithProvenTheorems = 2
+      }),
+    ).toEqual([])
+  })
+  it("never throws on a malformed document, locating each problem", () => {
+    const messy = (over: Record<string, unknown>) => claimInvariants({ ...(rich() as object), ...over })
+    expect(messy({ declarations: [null, 3, { id: "d1" }, declRow("d2")] }).join("\n")).toContain("declarations[0]: not an object")
+    expect(messy({ declarations: "x" })).toContain("declarations: missing or not an array")
+    expect(messy({ declarations: [{ id: "d1", theorems: [null, { name: 3 }] }] }).join("\n")).toContain("declarations[0].theorems[0]: not a {name, status} record")
+    expect(messy({ summary: null })).toContain("summary: missing")
+    expect(messy({ theorems: [null, { name: "T" }] }).length).toBeGreaterThan(0)
   })
 })
 

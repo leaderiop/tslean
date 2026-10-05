@@ -3,7 +3,7 @@ id: T-CLAIM-06
 title: "claimInvariants re-judges every per-declaration theorem status and recomputes the tsl-report/1 summary counts from the recorded evidence"
 phase: CLAIM
 lane: evidence
-status: claimed
+status: review
 owner: implementer-T-CLAIM-06
 claimed_at: 2026-10-05T11:15Z
 size: S
@@ -70,11 +70,11 @@ relates: [T-CLAIM-01, T-CLAIM-02, T-CLAIM-05]
 - **Kept unchanged (regression guards):** the existing `validateReport` and `claimInvariants` tests; the golden report digest.
 
 ## Acceptance criteria
-- [ ] The tampered report of the T-CLAIM-02 review (one PROVEN→UNPROVEN row plus `summary.proven = 99999`) → `validateReport` returns violations naming the row and `summary.proven`.
-- [ ] `pnpm vitest run packages/cli/test/claims.test.ts packages/cli/test/verify.test.ts` passes.
-- [ ] Mutation proof in the handoff (each fails a named test): `claimInvariants` skips the per-declaration judgement; `judgeTheorem` replaced by "recorded status trusted" for declarations; each summary comparison dropped one at a time (one per key); the `about` membership check removed; a `>=` for `!==` on a count.
-- [ ] `node scripts/check-plan.mjs` exits 0; `node scripts/gen-*.mjs --check` for the digest exits 0 (no byte moves).
-- [ ] Cheap gate otherwise (`typecheck:packages`, `check-front-hygiene`); `pnpm check` only if the diff touches `scripts/**`, `vitest.config.*` or `package.json`.
+- [x] The tampered report of the T-CLAIM-02 review (one PROVEN→UNPROVEN row plus `summary.proven = 99999`) → `validateReport` returns violations naming the row and `summary.proven`.
+- [x] `pnpm vitest run packages/cli/test/claims.test.ts packages/cli/test/verify.test.ts` passes.
+- [x] Mutation proof in the handoff (each fails a named test): `claimInvariants` skips the per-declaration judgement; `judgeTheorem` replaced by "recorded status trusted" for declarations; each summary comparison dropped one at a time (one per key); the `about` membership check removed; a `>=` for `!==` on a count.
+- [x] `node scripts/check-plan.mjs` exits 0; `node scripts/gen-*.mjs --check` for the digest exits 0 (no byte moves).
+- [x] Cheap gate otherwise (`typecheck:packages`, `check-front-hygiene`); `pnpm check` only if the diff touches `scripts/**`, `vitest.config.*` or `package.json`.
 
 ## Pitfalls
 - A per-declaration row's theorem list is derived (`row.theorems` from each theorem's `about`); recompute with the same rule as the builder, not a looser one.
@@ -87,3 +87,16 @@ relates: [T-CLAIM-01, T-CLAIM-02, T-CLAIM-05]
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T11:30Z · implementer-T-CLAIM-06 · claimed → review
+- Did: `claims.ts` gains `declarationViolations` (called from `verifyViolations`): each `declarations[i].theorems[j]` is matched by name to the unique top-level theorem (missing name, duplicate top-level name, duplicate listing in a row, duplicate declaration id are located violations), its status must equal `judgeTheorem` of the recorded `kernelChecked`/`axioms`, the declaration must be in the theorem's `about`, and every `about` entry naming a declaration of the document must be listed in that row; all 12 `summary` counts are recomputed (rows: declarations/extracted/extractionRefused/translated/translationRefused/built; theorems re-judged: theorems/proven/unproven/theoremsAboutNoDeclaration/theoremsWithExternalHypotheses; declarationsWithProvenTheorems) with the wording `summary.<k>: recorded <x>, re-judged <y>`. Never throws on malformed input. `claims.test.ts`: fixture gains declarations/summary; 23 new cases (every tamper of Instructions step 1, one test per summary key in three directions, row-derived counts, malformed docs). `verify.test.ts`: one end-to-end `validateReport` case (the T-CLAIM-02 reviewer's tampering).
+- Acceptance: `pnpm vitest run packages/cli/test/claims.test.ts packages/cli/test/verify.test.ts` exit 0 (95 tests, includes the golden corpus digest); `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0; `node scripts/gen-{corpus-lean,tsir-goldens,loop-examples,lean-grids,lean-tokens}.mjs --check` all exit 0. Full `pnpm check` not run: the diff touches no gate-triggering path.
+- Tree: see the commit; base 561e6ab4 (claim commit).
+- Baseline-only: no
+- Probes: 20 mutations of `claims.ts`, all killed by `claims.test.ts`: skip declaration judgement; trust recorded declaration status; `about` forward check removed; `about` reverse check removed; ghost-name check removed; duplicate-name check removed; each of the 12 summary comparisons dropped one at a time; `!==` replaced by `>=` on counts; `proven` counted from the recorded status. No survivors.
+- Regenerated artifacts: unchanged (no report bytes move; the golden digest test and all gen-* --check pass; claims-part of the digest unmoved).
+- Flakes: none
+- Evidence: this task file; branch tsl/T-CLAIM-06-rejudge-declarations
+- Deviations: none. Existing claims.test.ts tsl-report/1 fixtures were extended with `declarations`/`summary`/`about`/`hypotheses` (a document now needs them to be consistent); `docOf` derives rows and summary from the recorded theorem statuses so older cases vary only top-level evidence.
+- Open: none. Note for T-CLAIM-05: a `tsl-report/1` document without `declarations` or `summary` is now a `claimInvariants` violation.
+- Next: the census `cmp` is not required by this task and was not run (nothing written under ../qadi).

@@ -537,6 +537,30 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
     expect(edit((r) => void (r.theorems.find((t) => t.name === "TsLeanProofs.Probe.f_ok")!.status = "UNPROVEN"))).toMatch(/"UNPROVEN" but the evidence is PROVEN/)
   })
 
+  it("refuses a hand-edited per-declaration status and summary through validateReport (T-CLAIM-06)", () => {
+    const report = assembleReport(ctx, steps) as Report
+    expect(validateReport(report)).toEqual([])
+    const edit = (f: (r: Report) => void): string => {
+      const r = JSON.parse(JSON.stringify(report)) as Report
+      f(r)
+      return validateReport(r).join("\n")
+    }
+    const fDecl = (r: Report) => r.declarations.find((x) => x.id === `v:${path}#f`)!
+    const gDecl = (r: Report) => r.declarations.find((x) => x.id === `v:${path}#g`)!
+    // The T-CLAIM-02 reviewer's tampering: one PROVEN row flipped, the headline count inflated.
+    const tampered = edit((r) => {
+      fDecl(r).theorems[0]!.status = "UNPROVEN"
+      ;(r as unknown as { summary: Record<string, number> }).summary.proven = 99999
+    })
+    expect(tampered).toMatch(/declarations\[\d+\]\.theorems\[0\]: "UNPROVEN" but theorems\[\d+\] \(TsLeanProofs\.Probe\.f_ok\) is re-judged PROVEN/)
+    expect(tampered).toMatch(/summary\.proven: recorded 99999, re-judged 1/)
+    // The soundness direction: the sorryAx theorem's row claims PROVEN.
+    expect(edit((r) => void (gDecl(r).theorems[0]!.status = "PROVEN"))).toMatch(/"PROVEN" but theorems\[\d+\] \(TsLeanProofs\.Probe\.g_sorry\) is re-judged UNPROVEN/)
+    expect(edit((r) => void ((r as unknown as { summary: Record<string, number> }).summary.declarationsWithProvenTheorems = 2))).toMatch(/summary\.declarationsWithProvenTheorems: recorded 2, re-judged 1/)
+    // A theorem moved to a declaration it is not about.
+    expect(edit((r) => void gDecl(r).theorems.push({ name: "TsLeanProofs.Probe.f_ok", status: "PROVEN" }))).toMatch(/is not about declaration/)
+  })
+
   it("tampered claimLevels and project.modules are refused", () => {
     const report = assembleReport(ctx, steps) as Report
     const edit = (f: (r: Report) => void): string => {

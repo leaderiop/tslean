@@ -315,6 +315,96 @@ function modulesViolations(at: string, modules: unknown, nonEmpty: boolean): str
   return out
 }
 
+/** The re-judged level of a recorded top-level theorem, or undefined when its evidence is malformed (a shape problem reported elsewhere). */
+function rejudge(t: unknown): "PROVEN" | "UNPROVEN" | undefined {
+  if (!obj(t) || !Array.isArray(t.axioms) || !t.axioms.every((a) => typeof a === "string") || typeof t.kernelChecked !== "boolean") return undefined
+  return judgeTheorem({ name: String(t.name), kernelChecked: t.kernelChecked, axioms: t.axioms as string[] }).level
+}
+
+/**
+ * The per-declaration theorem statuses and the summary counts of a
+ * tsl-report/1 (C08.1): every one is re-judged from the top-level theorem
+ * evidence, by the rule the report builder uses to derive it.
+ */
+function declarationViolations(doc: Readonly<Record<string, unknown>>): string[] {
+  const out: string[] = []
+  const theorems = Array.isArray(doc.theorems) ? doc.theorems : []
+  const byName = new Map<string, { readonly i: number; readonly t: unknown }>()
+  theorems.forEach((t, i) => {
+    if (!obj(t) || typeof t.name !== "string") return
+    const first = byName.get(t.name)
+    if (first !== undefined) out.push(`theorems[${i}]: duplicate theorem name ${JSON.stringify(t.name)} (first at theorems[${first.i}])`)
+    else byName.set(t.name, { i, t })
+  })
+  if (!Array.isArray(doc.declarations)) return [...out, "declarations: missing or not an array"]
+  const rows = doc.declarations
+  const rowOfId = new Map<string, number>()
+  rows.forEach((row, i) => {
+    if (!obj(row)) return
+    if (typeof row.id === "string") {
+      const first = rowOfId.get(row.id)
+      if (first !== undefined) out.push(`declarations[${i}]: duplicate declaration id ${JSON.stringify(row.id)} (first at declarations[${first}])`)
+      else rowOfId.set(row.id, i)
+    }
+  })
+  const listed = new Set<string>()
+  const provenRows = new Set<number>()
+  rows.forEach((row, i) => {
+    const at = `declarations[${i}]`
+    if (!obj(row)) return void out.push(`${at}: not an object`)
+    if (!Array.isArray(row.theorems)) return void out.push(`${at}.theorems: not an array`)
+    const seen = new Set<string>()
+    row.theorems.forEach((e, j) => {
+      const here = `${at}.theorems[${j}]`
+      if (!obj(e) || typeof e.name !== "string") return void out.push(`${here}: not a {name, status} record`)
+      if (seen.has(e.name)) out.push(`${here}: theorem ${JSON.stringify(e.name)} is listed twice in the declaration`)
+      seen.add(e.name)
+      const hit = byName.get(e.name)
+      if (hit === undefined) return void out.push(`${here}: theorem ${JSON.stringify(e.name)} is not in theorems`)
+      listed.add(`${i}\u0000${e.name}`)
+      const about = obj(hit.t) && Array.isArray(hit.t.about) ? hit.t.about : []
+      if (typeof row.id !== "string" || !about.includes(row.id)) out.push(`${here}: theorems[${hit.i}] is not about declaration ${JSON.stringify(row.id)}`)
+      const level = rejudge(hit.t)
+      if (level === undefined) return
+      if (e.status !== level) out.push(`${here}: ${JSON.stringify(e.status)} but theorems[${hit.i}] (${e.name}) is re-judged ${level}`)
+      if (level === "PROVEN") provenRows.add(i)
+    })
+  })
+  // The other direction: a theorem about a declaration of this document is listed in its row.
+  theorems.forEach((t, k) => {
+    if (!obj(t) || typeof t.name !== "string" || byName.get(t.name)?.i !== k || !Array.isArray(t.about)) return
+    for (const id of t.about) {
+      const i = typeof id === "string" ? rowOfId.get(id) : undefined
+      if (i !== undefined && !listed.has(`${i}\u0000${t.name}`)) out.push(`theorems[${k}]: about ${JSON.stringify(id)} but declarations[${i}].theorems does not list it`)
+    }
+  })
+  if (!obj(doc.summary)) return [...out, "summary: missing"]
+  const count = (xs: readonly unknown[], p: (x: unknown) => boolean): number => xs.filter(p).length
+  const rowField = (r: unknown, k: string, sub?: string): unknown => {
+    if (!obj(r)) return undefined
+    const v = r[k]
+    return sub === undefined ? v : obj(v) ? v[sub] : undefined
+  }
+  const rejudged: Readonly<Record<string, number>> = {
+    declarations: rows.length,
+    extracted: count(rows, (r) => rowField(r, "extraction", "status") === "extracted"),
+    extractionRefused: count(rows, (r) => rowField(r, "extraction", "status") === "refused"),
+    translated: count(rows, (r) => rowField(r, "translation", "status") === "translated"),
+    translationRefused: count(rows, (r) => rowField(r, "translation", "status") === "refused"),
+    built: count(rows, (r) => rowField(r, "build") === "built"),
+    declarationsWithProvenTheorems: provenRows.size,
+    theorems: theorems.length,
+    proven: count(theorems, (t) => rejudge(t) === "PROVEN"),
+    unproven: count(theorems, (t) => rejudge(t) !== "PROVEN"),
+    theoremsAboutNoDeclaration: count(theorems, (t) => obj(t) && Array.isArray(t.about) && t.about.length === 0),
+    theoremsWithExternalHypotheses: count(theorems, (t) => obj(t) && Array.isArray(t.hypotheses) && t.hypotheses.some((h) => obj(h) && h.kind === "external")),
+  }
+  for (const [k, n] of Object.entries(rejudged)) {
+    if (doc.summary[k] !== n) out.push(`summary.${k}: recorded ${JSON.stringify(doc.summary[k])}, re-judged ${n}`)
+  }
+  return out
+}
+
 function verifyViolations(doc: Readonly<Record<string, unknown>>): string[] {
   const out: string[] = []
   const project = obj(doc.project) ? doc.project : undefined
@@ -344,6 +434,7 @@ function verifyViolations(doc: Readonly<Record<string, unknown>>): string[] {
       if (!Array.isArray(t.boundaries) || !t.boundaries.every((b) => typeof b === "string")) out.push(`${at}.boundaries: not a string array`)
     })
   }
+  out.push(...declarationViolations(doc))
   if (!Array.isArray(doc.assumptions)) out.push("assumptions: missing or not an array")
   else {
     doc.assumptions.forEach((a, i) => {
