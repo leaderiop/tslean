@@ -3,7 +3,7 @@ id: T-CHK-21
 title: "Array-typed rest parameters (`...xs: number[]`): the extracted function, its call sites and the DRT call agree, or the declaration is refused"
 phase: CHK
 lane: front
-status: review
+status: in-progress
 owner: impl-T-CHK-21
 claimed_at: 2026-10-05T13:40Z
 size: S
