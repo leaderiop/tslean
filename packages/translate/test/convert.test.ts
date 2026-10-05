@@ -301,13 +301,17 @@ describe("a library callback argument keeps its arity (libCall / extCall `parame
 
   it("an external call (extCall) argument keeps its arity too", () => {
     const callback = fn([R("Src")], BOOL)
-    const { outcome, declarationText } = translateOne(
+    const { outcome, declarationText, translation } = translateOne(
       { expr: extCall("x:es/Array#prototype.findLast", [variable("f", callback)], option(R("Dst")), variable("xs", DST_XS)) },
       { types: TYPES, params: { xs: DST_XS, f: callback } },
     )
     expect(outcome.status, declarationText).toBe("emitted")
     expect(declarationText).toMatch(/\(fun p_(\d+) => f \(let x := p_\1; /)
     expect(declarationText).not.toMatch(/fun p_\d+ p_\d+/)
+    // The external is declared from the call site as emitted: the converted callback has ONE parameter (the value's own),
+    // not the three of the calling type, and the converted parameter is the element's record (its own variable).
+    const external = Object.values(translation.files).join("\n").split("\n").find((l) => l.startsWith("opaque ext_es_Array_prototype_findLast_"))
+    expect(external).toMatch(/\(p1 : \(α\d+ → TsLean\.JsResult ε Bool\)\)/)
   })
 
   it("a function value with MORE parameters than the library slot is refused TSL-E512 at the argument (never padded)", () => {
