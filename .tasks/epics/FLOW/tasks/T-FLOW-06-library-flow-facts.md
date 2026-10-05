@@ -3,7 +3,7 @@ id: T-FLOW-06
 title: "Library flow facts from the built-in catalogue: library callbacks are converted and checked on both sides"
 phase: FLOW
 lane: front
-status: review
+status: done
 owner: impl-T-FLOW-06
 claimed_at: 2026-10-05T12:17:47Z
 size: M
@@ -193,8 +193,8 @@ export const BUILTIN_FLOW_FACTS: LibraryFlowFacts
 - [x] Corpus — `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → byte-identical after regeneration; diff classes listed
 - [x] DRT — `node --experimental-strip-types packages/cli/src/main.ts drt --profile pr --out "$(mktemp -d)"` → 0 divergences, 0 harness errors
 - [x] Regenerated artifacts (D-11 R2/R3): after the TSIR and Lean generators, `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, and `pnpm vitest run packages/cli/test/verify.test.ts` passes. Claims comparison: `diff <(git show main:packages/cli/test/golden/corpus.report.digest.json | jq '{verdict, steps, summary, register, theorems}') <(jq '{verdict, steps, summary, register, theorems}' packages/cli/test/golden/corpus.report.digest.json)` → empty, or every changed line is listed and justified in the handoff. A theorem leaving `PROVEN`, a verdict or step-status change, or a removed register id blocks the merge unless this task names it as expected. Reviewer (PROTOCOL §9, D-11 R4): after rebasing, re-run the generators in order (TSIR goldens → Lean corpus → digest) and repeat the comparison against the rebased `main`.
-- [ ] `pnpm check` exits 0
-- [ ] `node .tasks/tracker.mjs` exits 0
+- [x] `pnpm check` exits 0
+- [x] `node .tasks/tracker.mjs` exits 0
 
 ## Pitfalls
 - **Callback arity versus calling type.** The calling type lists everything the member passes (`element, index, array`). A callback value declaring one parameter must not be eta-expanded to three. The facade applies it to what it passes, and Lean needs the callback's type to match the facade's parameter type (`mapM` versus `mapIdxM`, T-P2-30). Check the chosen facade form (`libCall.form`, T-BLT-06) before converting: the form fixes which calling type applies.

@@ -3,7 +3,7 @@ id: T-P2-57
 title: "Extracted declarations whose record flows the translator does not convert emit ill-typed Lean (callback type arguments, function values, variant injection, a non-null assertion's field read)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: impl-T-FLOW-06
 claimed_at: 2026-10-05T12:17:47Z
 size: M
@@ -47,7 +47,7 @@ Every declaration the front-end reports `extracted` translates to Lean that type
 ## Acceptance criteria
 
 - [x] each of the five probes is refused with a located diagnostic or emits Lean that builds (`lake env lean` on the emitted module), with a test
-- [ ] `pnpm check` exits 0; PROTOCOL §7 satisfied
+- [x] `pnpm check` exits 0; PROTOCOL §7 satisfied
 
 ## Out of scope
 

@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 78 |
-| `claimed` | 1 |
+| `claimed` | 0 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 198 |
+| `done` | 199 |
 | `dropped` | 3 |
 | **total** | **280** |
 
@@ -226,7 +226,7 @@ Sizes: S = 107, M = 135, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-54](phases/P2-translator/tasks/T-P2-54-refused-owner-lean-errors.md) | Two emissions that do not elaborate instead of a refusal: a method of a class refused TSL-E107 is extracted against the missing `Record_<Class>`, and a `switch` on a data-class union's `_tag` projects the narrowed field from the union (`e.n` on `Union_X`) | translate | M |  | T-P2-50 |  | `todo` | — |
 | [T-P2-55](phases/P2-translator/tasks/T-P2-55-cross-module-value-reference.md) | A reference to another module's constant is emitted unqualified (and its module not imported): `Unknown identifier`, or silently the wrong constant | translate | S | ★ | T-P2-50 |  | `done` | claude-impl-p255 |
 | [T-P2-56](phases/P2-translator/tasks/T-P2-56-module-statements-ambient-consts.md) | A module-level statement that is not a declaration (`W.A = 5`, `Object.defineProperty(G, …)`) is refused on its own while the constants it changes and every reader stay extracted, and a `declare const k = "q"` is extracted as a program constant (SILENT: Lean reads the initial / ambient value, Node the changed one or throws) | front | M | ★ | T-P2-50 |  | `done` | claude-impl-p256 |
-| [T-P2-57](phases/P2-translator/tasks/T-P2-57-unconverted-record-flows-ill-typed.md) | Extracted declarations whose record flows the translator does not convert emit ill-typed Lean (callback type arguments, function values, variant injection, a non-null assertion's field read) | translate | M |  | T-P3-14 |  | `claimed` | impl-T-FLOW-06 |
+| [T-P2-57](phases/P2-translator/tasks/T-P2-57-unconverted-record-flows-ill-typed.md) | Extracted declarations whose record flows the translator does not convert emit ill-typed Lean (callback type arguments, function values, variant injection, a non-null assertion's field read) | translate | M |  | T-P3-14 |  | `done` | impl-T-FLOW-06 |
 | [T-P2-58](phases/P2-translator/tasks/T-P2-58-verify-workspace-stale-lake-manifest.md) | `verify --project` reuses a workspace whose `lake-manifest.json` pins another checkout of this repository: the build fails, or runs against another `TsLean` | evidence | S |  | — |  | `done` | impl-T-PIPE-04 |
 | [T-P2-59](phases/P2-translator/tasks/T-P2-59-map-constructor-argument.md) | `new Map(entries)` with an argument is extracted, and its row `TsLean.JsMap.empty` is applied to the argument: the emitted Lean does not elaborate | translate | S |  | — |  | `todo` | — |
 | [T-P2-60](phases/P2-translator/tasks/T-P2-60-bracket-index-semantics.md) | Lower `a[i]` / `s[i]` with bracket-index semantics, not `.at()` (a negative or NaN index reads an element where JavaScript gives undefined) | translate | S |  | — |  | `todo` | — |
@@ -359,7 +359,6 @@ Sizes: S = 107, M = 135, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
-| [T-FLOW-06](../.tasks/epics/FLOW/tasks/T-FLOW-06-library-flow-facts.md) | Library flow facts from the built-in catalogue: library callbacks are converted and checked on both sides | `claimed` | impl-T-FLOW-06 | `packages/cli/test/golden/corpus.report.digest.json`, `packages/tsir/src/builtins/flow-facts.ts`, `packages/tsir/src/builtins/catalogue.ts`, `packages/tsir/src/builtins/es/**`, `packages/tsir/test/builtins-flow-facts.test.ts`, `packages/front/src/ownership/exact.ts`, `packages/front/test/ownership-exact.test.ts`, `packages/translate/src/convert.ts`, `packages/translate/src/translation.ts`, `packages/translate/test/convert.test.ts`, `packages/translate/test/library-callback-flows.test.ts`, `packages/translate/test/fixtures/library-callback-flows/**`, `lean/TsLeanCorpus/**` |
 | [T-FLOW-11](../.tasks/epics/FLOW/tasks/T-FLOW-11-total-opaque-relation.md) | The opaque-site relation is total: every residual parameter is related, refused, or a located ASSUMED reliance | `claimed` | impl-T-FLOW-11 | `packages/cli/test/golden/corpus.report.digest.json`, `packages/front/src/lower/call-flows.ts`, `packages/front/test/call-flows.test.ts`, `packages/front/test/fixtures/call-flows/**`, `fixtures/golden/tsir/**`, `.reports/tsl/census/qadi.json`, `spec/components/007-ownership-tier1.md` |
 | [T-RUN-03](../.tasks/epics/RUN/tasks/T-RUN-03-replay-on-lean-oracle.md) | Replay on the real TS and the Lean oracle: the differential probe, --oracle and --lean-replay, and translation-divergence findings | `claimed` | impl-T-RUN-03 | `packages/drt/src/probe.ts`, `packages/drt/src/run.ts`, `packages/drt/src/index.ts`, `packages/drt/test/probe.test.ts`, `packages/drt/test/run.test.ts`, `packages/cli/test/drt-gate.test.ts`, `packages/cli/src/replay-target.ts`, `packages/cli/test/replay-target.test.ts`, `packages/cli/src/commands/analyze.ts`, `packages/cli/test/analyze.test.ts`, `packages/cli/test/analyze-lean-replay.test.ts`, `packages/cli/test/analyze-bigint.test.ts`, `packages/cli/test/fixtures/analyze-lean-replay/**`, `packages/smt/src/reify.ts`, `packages/smt/src/replay-target.ts`, `packages/smt/test/replay-rules.test.ts`, `spec/components/010-smt-analyzer.md`, `spec/components/009-drt-encoding.md`, `docs/cli.md` |
 | [T-CHK-11](../.tasks/epics/CHK/tasks/T-CHK-11-record-identity-by-structure.md) | Key anonymous record identity by the full structural type, so same-named fields with different types are never merged | `claimed` | impl-T-CHK-11 | `packages/front/src/types.ts`, `packages/front/test/record-identity.test.ts`, `packages/front/test/fixtures/record-identity/**`, `packages/translate/test/record-identity.test.ts`, `packages/translate/test/fixtures/record-identity/**` |
