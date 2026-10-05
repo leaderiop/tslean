@@ -3,9 +3,9 @@ id: T-PIPE-09
 title: "Harden the tests T-PIPE-05 left with surviving mutations: the drt command's oracle-build exit code, the profile arithmetic, and seam rule (c); refresh two stale comments"
 phase: PIPE
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-PIPE-09
+claimed_at: 2026-10-05T00:17Z
 size: S
 priority: normal
 depends_on: [T-PIPE-05]
