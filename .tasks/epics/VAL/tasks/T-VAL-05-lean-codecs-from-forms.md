@@ -3,9 +3,9 @@ id: T-VAL-05
 title: "Lean codecs rendered from value forms; thrown values of every encodable type go through them"
 phase: VAL
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-VAL-05
+claimed_at: 2026-10-05T07:41Z
 size: L
 priority: normal
 depends_on: [T-VAL-04, T-FLOW-05, T-RUN-01, T-P2-55]
@@ -28,7 +28,7 @@ touches:
 kpis: [TSL-S3, TSL-C1]
 adrs: [ADR-EL-014, ADR-EL-013, ADR-EL-004]
 evidence: []
-ccr: null
+ccr: CCR-EL-200
 decision: [D-04, D-10, D-11]
 findings: [C04.2, C04.5, C04.6]
 fulfils: []
