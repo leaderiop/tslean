@@ -1352,7 +1352,8 @@ function placeRoot(place: Place): LocalId | undefined {
  * the declaration's lowered TSIR (`lowered`), never "origin not registered"
  * (T-BUG-06, D-03/D-10 C03.12). A registered origin whose call shape the
  * facade does not model still lowers to an `extCall`, so it is listed.
- * Signatures resolve through the checker at the original call nodes. An
+ * Signatures resolve through the checker at the original call nodes, one entry
+ * per call node (the module-level merge widens them). An
  * emitted id with no call node in the syntax walk fails loudly: the register
  * must never silently omit a trust point. */
 function collectExternals(ctx: LowerContext, node: Node, lowered: unknown): TsirExternal[] | Diagnostic {
@@ -1375,7 +1376,9 @@ function collectExternals(ctx: LowerContext, node: Node, lowered: unknown): Tsir
       if (origin !== undefined && (origin.k === "package" || origin.k === "lib")) {
         const name = origin.k === "package" ? `${origin.pkg}/${origin.module}#${origin.export}` : origin.name
         const id: ExternalId = `x:${name}` as ExternalId
-        if (emitted.has(id) && !seen.has(id)) {
+        if (emitted.has(id)) {
+          // EVERY call node of an emitted id is registered and examined (the E214
+          // refusal included); `oneEntryPerExternal` widens them to one entry.
           seen.add(id)
           const signature = certain(() => ctx.adapter.resolvedSignature(current))
           const params = signature === undefined ? [] : externalParameters(ctx, signature, current, origin)
@@ -1420,20 +1423,29 @@ function collectExternals(ctx: LowerContext, node: Node, lowered: unknown): Tsir
  * entry, so a duplicated id was a duplicated line; the Lean `opaque` of a call
  * is keyed by its call site in `externalSignature`, never by this record). */
 function oneEntryPerExternal(externals: readonly TsirExternal[]): TsirExternal[] {
-  const byId = new Map<string, TsirExternal>()
+  // Group first, widen once over ALL of an id's entries: pairwise folding is not
+  // associative (`[num]`, `[str, str]` then `[num]` again would give `array<opaque>`
+  // and then `[opaque]`, a one-position list for a two-argument call).
+  const byId = new Map<string, TsirExternal[]>()
   for (const external of externals) {
-    const prior = byId.get(external.id)
-    byId.set(external.id, prior === undefined ? external : widenExternal(prior, external))
+    const group = byId.get(external.id)
+    if (group === undefined) byId.set(external.id, [external])
+    else group.push(external)
   }
-  return [...byId.values()]
+  return [...byId.values()].map(widenExternals)
 }
 
-function widenExternal(a: TsirExternal, b: TsirExternal): TsirExternal {
-  const opaque: TsirType = { k: "opaque", origin: a.origin }
+function widenExternals(group: readonly TsirExternal[]): TsirExternal {
+  const [first, ...rest] = group as [TsirExternal, ...TsirExternal[]]
+  if (rest.length === 0) return first
+  const opaque: TsirType = { k: "opaque", origin: first.origin }
   const same = (x: TsirType, y: TsirType): boolean => JSON.stringify(x) === JSON.stringify(y)
-  const widen = (x: TsirType, y: TsirType): TsirType => (same(x, y) ? x : opaque)
-  const params: TsirType[] = a.params.length === b.params.length ? a.params.map((param, index) => widen(param, b.params[index] as TsirType)) : [{ k: "array", elem: opaque, readonly: false }]
-  return { id: a.id, origin: a.origin, params, result: widen(a.result, b.result), throws: a.throws }
+  const widen = (types: readonly TsirType[]): TsirType => (types.every((type) => same(type, types[0] as TsirType)) ? (types[0] as TsirType) : opaque)
+  const arity = first.params.length
+  const params: TsirType[] = group.every((entry) => entry.params.length === arity)
+    ? first.params.map((_, index) => widen(group.map((entry) => entry.params[index] as TsirType)))
+    : [{ k: "array", elem: opaque, readonly: false }]
+  return { id: first.id, origin: first.origin, params, result: widen(group.map((entry) => entry.result)), throws: first.throws }
 }
 
 /** The checker-resolved parameter types of an external's signature at its call

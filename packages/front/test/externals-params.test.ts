@@ -232,10 +232,12 @@ describe("external rest exactness and one entry per id (T-CHK-19, C09.16, C09.17
   it("two tuples, or a tuple and an array, are refused TSL-E214 at the call; the other declarations still lower", async () => {
     const { diagnostics, externals, outcomes } = await probeRests()
     const refused = diagnostics.filter((d) => d.message.includes("external rest parameter"))
-    expect(refused.map((d) => d.code)).toEqual(["TSL-E214", "TSL-E214"])
+    // the third refusal is `secondCallRefused` (a refusing second call of one id, tested below)
+    expect(refused.map((d) => d.code)).toEqual(["TSL-E214", "TSL-E214", "TSL-E214"])
     expect(refused.every((d) => d.file === "input.ts" && d.line > 0)).toBe(true)
     expect(refused[0]?.message).toContain("[number, ...string[]] & [number, string]")
     expect(refused[1]?.message).toContain("[number, string] & readonly string[]")
+    expect(refused[2]?.message).toContain("[number, ...string[]] & [number, string]")
     expect(outcomes.get("call_tuplesRest")).toBe("refused")
     expect(outcomes.get("call_tupleRoArrayRest")).toBe("refused")
     expect(outcomes.get("call_tupleObjRest")).toBe("extracted")
@@ -263,6 +265,58 @@ describe("external rest exactness and one entry per id (T-CHK-19, C09.16, C09.17
     const picked = { k: "opaque", origin: entry("pickRest")?.origin }
     expect(entry("pickRest")?.params).toEqual([picked])
     expect(entry("pickRest")?.result).toEqual(picked)
+  })
+
+  it("two calls of one id inside ONE function widen, in both orders and at different arities", async () => {
+    const { externals } = await probeRests()
+    const entry = (name: string) => externals.find((e) => (e.origin as { export?: string }).export === name)
+    // `ident(y: string)` then `ident(x: number)`: the record is the widening, never the first call (`[str] -> str`)
+    const ident = entry("ident")
+    const opaque = { k: "opaque", origin: ident?.origin }
+    expect(externals.filter((e) => (e.origin as { export?: string }).export === "ident")).toHaveLength(1)
+    expect(ident?.params).toEqual([opaque])
+    expect(ident?.result).toEqual(opaque)
+    // `genArr(x)` and `genArr(y, y)` inside one function: arity 1 and 2, so one list of opaque, in either order
+    const genArr = entry("genArr")
+    expect(genArr?.params).toEqual([{ k: "array", elem: { k: "opaque", origin: genArr?.origin }, readonly: false }])
+  })
+
+  it("the same one-function calls widen in either order: each order alone records the same entry", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-ext-order-"))
+    try {
+      const pkg = join(dir, "node_modules/tsl-shapes")
+      mkdirSync(pkg, { recursive: true })
+      for (const name of ["package.json", "index.d.ts"]) writeFileSync(join(pkg, name), readFileSync(join(fixtures, "pkg-src", name), "utf8"))
+      writeFileSync(join(dir, "tsconfig.json"), readFileSync(join(fixtures, "tsconfig.json"), "utf8"))
+      const bodies: Record<string, string> = {
+        strNum: "s.ident(y); s.ident(x)",
+        numStr: "s.ident(x); s.ident(y)",
+        shortLong: "s.genArr(x); s.genArr(y, y)",
+        longShort: "s.genArr(y, y); s.genArr(x)",
+      }
+      const recorded: Record<string, unknown> = {}
+      for (const [key, body] of Object.entries(bodies)) {
+        writeFileSync(join(dir, "input.ts"), `import * as s from "tsl-shapes"\nexport function f(x: number, y: string): void { ${body} }\n`)
+        const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+        const e = program.modules.find((m) => m.path === "input.ts")?.externals ?? []
+        expect(e).toHaveLength(1)
+        recorded[key] = { params: e[0]?.params, result: e[0]?.result }
+      }
+      expect(recorded.strNum).toEqual(recorded.numStr)
+      expect(recorded.shortLong).toEqual(recorded.longShort)
+      expect((recorded.strNum as { params: { k: string }[] }).params).toEqual([{ k: "opaque", origin: expect.anything() }])
+      expect((recorded.shortLong as { params: { k: string }[] }).params).toEqual([{ k: "array", elem: { k: "opaque", origin: expect.anything() }, readonly: false }])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("the SECOND call of an id is examined for the refusal: a refusing second overload refuses the declaration", async () => {
+    const { diagnostics, outcomes, externals } = await probeRests()
+    const refused = diagnostics.filter((d) => d.message.includes("external rest parameter") && d.message.includes("[number, ...string[]] & [number, string]"))
+    expect(refused.map((d) => d.code)).toEqual(["TSL-E214", "TSL-E214"])
+    expect(outcomes.get("secondCallRefused")).toBe("refused")
+    expect(externals.some((e) => (e.origin as { export?: string }).export === "refusedLater")).toBe(false)
   })
 
   it("no module of the golden corpus lists an external id twice", () => {

@@ -40,3 +40,8 @@ export declare function unionArraysRest(...a: number[] | string[]): void
 export declare function unionArrayRoRest(...a: number[] | readonly number[]): void
 export declare function emptyBrandedRest(...a: [] & Brand): void
 export declare function pickRest<T>(...a: T[]): T
+// T-CHK-19 (review): several calls of one id inside ONE function.
+export declare function ident<T>(x: T): T
+export declare function genArr<T extends unknown[]>(...a: T): void
+export declare function refusedLater(a: number): void
+export declare function refusedLater(...a: [number, ...string[]] & [number, string]): void

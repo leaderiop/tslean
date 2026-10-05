@@ -77,3 +77,26 @@ export function dupB(): void {
 export function dupC(): void {
   s.genericRest(2, true)
 }
+
+// two calls of one generic id inside ONE function, both orders and different arities (C09.17b)
+export function sameFnIdentStrNum(x: number, y: string): void {
+  s.ident(y)
+  s.ident(x)
+}
+export function sameFnIdentNumStr(x: number, y: string): void {
+  s.ident(x)
+  s.ident(y)
+}
+export function sameFnGenArrShortLong(x: number, y: string): void {
+  s.genArr(x)
+  s.genArr(y, y)
+}
+export function sameFnGenArrLongShort(x: number, y: string): void {
+  s.genArr(y, y)
+  s.genArr(x)
+}
+// the SECOND call of one id is the refused one: the declaration is refused
+export function secondCallRefused(): void {
+  s.refusedLater(1)
+  s.refusedLater(1, "x")
+}
