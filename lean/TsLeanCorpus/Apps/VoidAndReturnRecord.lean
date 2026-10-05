@@ -13,6 +13,19 @@ abbrev Record_Sink := TsLeanCorpus.Shapes.Shape_record_c8ea4b9f
 abbrev Record_RecordFields := TsLeanCorpus.Shapes.Shape_fields_1c7206da
 end TsLeanCorpus.Apps.VoidAndReturnRecord
 
+namespace TsLeanCorpus.Apps.VoidAndReturnRecord.Codec
+  -- codecs of apps/void-and-return-record.ts's records and unions (T-VAL-05) — do not edit
+  -- no codec for Sink: field record: a function value cannot cross the oracle boundary
+  /-- `RecordFields` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_RecordFields (x : TsLeanCorpus.Apps.VoidAndReturnRecord.Record_RecordFields) : TsLean.TslValue :=
+    TsLean.TslValue.recV (TsLean.Oracle.optEnc "fields" (TsLean.Oracle.encList TsLean.Oracle.encStr) x.fields)
+  /-- `{rec}` → `RecordFields`: declared fields only, required fields present. -/
+  def dec_Record_RecordFields (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.VoidAndReturnRecord.Record_RecordFields := do
+    let fields ← TsLean.Oracle.recFields ["fields"] v
+    let f0 ← TsLean.Oracle.optField fields "fields" (TsLean.Oracle.decList TsLean.Oracle.decStr)
+    pure ({ fields := f0 } : TsLeanCorpus.Apps.VoidAndReturnRecord.Record_RecordFields)
+end TsLeanCorpus.Apps.VoidAndReturnRecord.Codec
+
 namespace TsLeanCorpus.Apps.VoidAndReturnRecord
 -- generated from apps/void-and-return-record.ts — do not edit
 def fieldsKey {ε : Type} (fields : (Option (List TsLean.JsString))) : TsLean.JsResult ε TsLeanCorpus.Apps.VoidAndReturnRecord.Record_RecordFields :=

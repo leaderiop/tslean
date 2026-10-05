@@ -55,7 +55,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PredicateAgreement.compileLeaf",
-      "leanLine": 24,
+      "leanLine": 46,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -69,7 +69,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PredicateAgreement.evalAll2",
-      "leanLine": 40,
+      "leanLine": 62,
       "spanSource": "tsir",
       "ts": {
         "column": 25,
@@ -83,7 +83,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PredicateAgreement.evalAny2",
-      "leanLine": 49,
+      "leanLine": 71,
       "spanSource": "tsir",
       "ts": {
         "column": 25,
@@ -97,7 +97,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PredicateAgreement.evalMatcher",
-      "leanLine": 27,
+      "leanLine": 49,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -111,7 +111,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PredicateAgreement.evalNegate",
-      "leanLine": 57,
+      "leanLine": 79,
       "spanSource": "tsir",
       "ts": {
         "column": 27,
@@ -125,7 +125,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PredicateAgreement.explainAll2",
-      "leanLine": 68,
+      "leanLine": 90,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -139,7 +139,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PredicateAgreement.explainAny2",
-      "leanLine": 75,
+      "leanLine": 97,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -153,7 +153,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PredicateAgreement.explainCompare",
-      "leanLine": 64,
+      "leanLine": 86,
       "spanSource": "tsir",
       "ts": {
         "column": 31,
@@ -167,7 +167,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PredicateAgreement.explainNegate",
-      "leanLine": 82,
+      "leanLine": 104,
       "spanSource": "tsir",
       "ts": {
         "column": 30,
@@ -181,7 +181,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PredicateAgreement.runAll2",
-      "leanLine": 100,
+      "leanLine": 122,
       "spanSource": "tsir",
       "ts": {
         "column": 24,
@@ -195,7 +195,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PredicateAgreement.runAny2",
-      "leanLine": 109,
+      "leanLine": 131,
       "spanSource": "tsir",
       "ts": {
         "column": 24,
@@ -209,7 +209,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PredicateAgreement.runFilter",
-      "leanLine": 87,
+      "leanLine": 109,
       "spanSource": "tsir",
       "ts": {
         "column": 26,
@@ -223,7 +223,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PredicateAgreement.runNegate",
-      "leanLine": 117,
+      "leanLine": 139,
       "spanSource": "tsir",
       "ts": {
         "column": 26,

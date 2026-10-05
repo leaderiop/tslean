@@ -13,6 +13,22 @@ structure Record_MExpr where
   inner : (Option TsLeanCorpus.Apps.MatcherEval.Record_MExpr)
 end TsLeanCorpus.Apps.MatcherEval
 
+namespace TsLeanCorpus.Apps.MatcherEval.Codec
+  -- codecs of apps/matcher-eval.ts's records and unions (T-VAL-05) — do not edit
+  mutual
+    /-- `MExpr` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+    partial def enc_Record_MExpr (x : TsLeanCorpus.Apps.MatcherEval.Record_MExpr) : TsLean.TslValue :=
+      TsLean.TslValue.recV ([("tag", TsLean.Oracle.encStr x.tag)] ++ [("bound", TsLean.Oracle.encNum x.bound)] ++ [("inner", (TsLean.Oracle.encOption TsLeanCorpus.Apps.MatcherEval.Codec.enc_Record_MExpr) x.inner)])
+    /-- `{rec}` → `MExpr`: declared fields only, required fields present. -/
+    partial def dec_Record_MExpr (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherEval.Record_MExpr := do
+      let fields ← TsLean.Oracle.recFields ["tag", "bound", "inner"] v
+      let f0 ← TsLean.Oracle.reqField fields "tag" TsLean.Oracle.decStr
+      let f1 ← TsLean.Oracle.reqField fields "bound" TsLean.Oracle.decNum
+      let f2 ← TsLean.Oracle.reqField fields "inner" (TsLean.Oracle.decOption TsLeanCorpus.Apps.MatcherEval.Codec.dec_Record_MExpr)
+      pure ({ tag := f0, bound := f1, inner := f2 } : TsLeanCorpus.Apps.MatcherEval.Record_MExpr)
+  end
+end TsLeanCorpus.Apps.MatcherEval.Codec
+
 namespace TsLeanCorpus.Apps.MatcherEval
 -- generated from apps/matcher-eval.ts — do not edit
 def evaluateMExpr {ε : Type} (self : (Option TsLeanCorpus.Apps.MatcherEval.Record_MExpr)) (values : (List TsLean.JsNum)) : TsLean.JsResult ε Bool :=

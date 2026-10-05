@@ -6,36 +6,6 @@ import TsLeanCorpus.Apps.AuthorizationService
 
 namespace TsLeanCorpus.Oracle.Apps.AuthorizationService
 
-mutual
-  /-- `Grant` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_Grant (x : TsLeanCorpus.Apps.AuthorizationService.Record_Grant) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("user", TsLean.Oracle.encStr x.user)] ++ [("permission", TsLean.Oracle.encStr x.permission)])
-  /-- `{rec}` → `Grant`: declared fields only, required fields present. -/
-  partial def dec_Record_Grant (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.AuthorizationService.Record_Grant := do
-    let fields ← TsLean.Oracle.recFields ["user", "permission"] v
-    let f0 ← TsLean.Oracle.reqField fields "user" TsLean.Oracle.decStr
-    let f1 ← TsLean.Oracle.reqField fields "permission" TsLean.Oracle.decStr
-    pure ({ user := f0, permission := f1 } : TsLeanCorpus.Apps.AuthorizationService.Record_Grant)
-  /-- `Execution` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_Execution (x : TsLeanCorpus.Apps.AuthorizationService.Record_Execution) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("user", TsLean.Oracle.encStr x.user)] ++ [("permission", TsLean.Oracle.encStr x.permission)])
-  /-- `{rec}` → `Execution`: declared fields only, required fields present. -/
-  partial def dec_Record_Execution (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.AuthorizationService.Record_Execution := do
-    let fields ← TsLean.Oracle.recFields ["user", "permission"] v
-    let f0 ← TsLean.Oracle.reqField fields "user" TsLean.Oracle.decStr
-    let f1 ← TsLean.Oracle.reqField fields "permission" TsLean.Oracle.decStr
-    pure ({ user := f0, permission := f1 } : TsLeanCorpus.Apps.AuthorizationService.Record_Execution)
-  /-- `RecordPermissionUser` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_RecordPermissionUser (x : TsLeanCorpus.Apps.AuthorizationService.Record_RecordPermissionUser) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("user", TsLean.Oracle.encStr x.user)] ++ [("permission", TsLean.Oracle.encStr x.permission)])
-  /-- `{rec}` → `RecordPermissionUser`: declared fields only, required fields present. -/
-  partial def dec_Record_RecordPermissionUser (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.AuthorizationService.Record_RecordPermissionUser := do
-    let fields ← TsLean.Oracle.recFields ["user", "permission"] v
-    let f0 ← TsLean.Oracle.reqField fields "user" TsLean.Oracle.decStr
-    let f1 ← TsLean.Oracle.reqField fields "permission" TsLean.Oracle.decStr
-    pure ({ user := f0, permission := f1 } : TsLeanCorpus.Apps.AuthorizationService.Record_RecordPermissionUser)
-end
-
 /-- `v:apps/authorization-service.ts#authorizationDenied` (a module constant). -/
 def entry_0 : TsLean.Oracle.Entry
   | [] => .ok (TsLean.Oracle.encStr TsLeanCorpus.Apps.AuthorizationService.authorizationDenied)

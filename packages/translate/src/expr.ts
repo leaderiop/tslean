@@ -1,6 +1,6 @@
 import type { LeanDoc } from "./leandoc.ts"
 import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.ts"
-import { jsStringTerm, leanStringLiteral, print } from "./print.ts"
+import { jsStringTerm, leanNumLiteral, leanStringLiteral, print } from "./print.ts"
 import { externalSignature } from "./externals.ts"
 import { emitStmts, unreachableEnd } from "./stmt.ts"
 import { isNilType, isOptionType, leanType } from "./types.ts"
@@ -286,14 +286,7 @@ export const LIB_CONST_VALUES: ReadonlyMap<string, number> = new Map<string, num
   ["lib:es/Math#E", Math.E],
 ])
 
-function numLit(value: number): LeanDoc {
-  if (Number.isNaN(value)) return raw("TsLean.JsNum.nan")
-  if (value === Infinity) return raw("TsLean.JsNum.posInf")
-  if (value === -Infinity) return raw("TsLean.JsNum.negInf")
-  if (!Number.isInteger(value)) return raw("TsLean.JsNum.frac")
-  const digits = BigInt(value).toString()
-  return raw(`(TsLean.JsNum.int ${value < 0 ? `(${digits})` : digits})`)
-}
+const numLit = (value: number): LeanDoc => raw(leanNumLiteral(value))
 
 /** The value of `undefined` at a type position. */
 function undefinedDoc(type: TsirType): LeanDoc {

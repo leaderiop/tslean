@@ -81,7 +81,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PaymentPort.findReceipt",
-      "leanLine": 26,
+      "leanLine": 69,
       "spanSource": "tsir",
       "ts": {
         "column": 28,

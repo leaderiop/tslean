@@ -1,5 +1,6 @@
 import { programFlowContext } from "@ts-lean/tsir"
 import type { ProgramFlowContext, TsirModule } from "@ts-lean/tsir"
+import { codecBlock, codecView } from "./codec.ts"
 import { collectExternalSignatures, renderExternalsFile } from "./externals.ts"
 import { emitConstant, emitFunction } from "./funs.ts"
 import type { ConstantEmission, ErrorType, FunctionEmission } from "./funs.ts"
@@ -99,9 +100,11 @@ export interface Translation {
   readonly oracle: readonly OracleEntry[]
 }
 
-/** The three namespace blocks of a module file, as the file holds them (each ends with a newline). */
+/** The namespace blocks of a module file, as the file holds them (each ends with a newline). */
 export interface ModuleBlocks {
   readonly types: string
+  /** The `<Module>.Codec` block (T-VAL-05): empty when the module declares no record or union. */
+  readonly codecs: string
   readonly funs: string
   readonly externals: string
 }
@@ -245,6 +248,7 @@ export function assemble(modules: readonly TsirModule[], root: string): Assemble
   const outcomes = new Map<string, ModuleOutcome>()
   const declarations = new Map<string, DeclarationOutcome>()
   const blocks = new Map<string, ModuleBlocks>()
+  const codecs = codecView(program, lean)
   for (const module of program.modules) {
     const emission = emissions.get(module.path)!
     const identity = lean.module(module.path)
@@ -255,15 +259,17 @@ export function assemble(modules: readonly TsirModule[], root: string): Assemble
     const types = emitTypes(module, program.facts.types, lean)
     const functions = assembleFunctions(emission, linked)
     const typeBlock = namespaceBlock(prefix, [headerLine(`generated from ${module.path} — do not edit`), ...types.lines])
+    const codecLines = codecBlock(module, codecs)
     const funBlock = namespaceBlock(prefix, [headerLine(`generated from ${module.path} — do not edit`), ...functions.lines])
     const externalBlock = namespaceBlock(prefix, [headerLine(`extern signatures for ${module.path} (T-P2-07 regeneration)`), ...module.externals.map((e) => `-- extern ${lineCommentText(e.id)}`)])
     const head = [...imports.map((m) => `import ${m}`), "", "open TsLean", ""]
     // Lines are 0-based here, `leanLine` is 1-based.
     const typesAt = head.length
-    const funsAt = typesAt + typeBlock.length + 1
-    const fileLines = [...head, ...typeBlock, "", ...funBlock, "", ...externalBlock]
+    const codecAt = typesAt + typeBlock.length + 1
+    const funsAt = codecAt + (codecLines.length === 0 ? 0 : codecLines.length + 1)
+    const fileLines = [...head, ...typeBlock, "", ...(codecLines.length === 0 ? [] : [...codecLines, ""]), ...funBlock, "", ...externalBlock]
     files[identity.file] = text(fileLines)
-    blocks.set(module.path, { types: text(typeBlock), funs: text(funBlock), externals: text(externalBlock) })
+    blocks.set(module.path, { types: text(typeBlock), codecs: codecLines.length === 0 ? "" : text(codecLines), funs: text(funBlock), externals: text(externalBlock) })
     outcomes.set(module.path, { path: module.path, lean: prefix, file: identity.file, imports })
 
     // Inside a namespace block: `namespace` and the header comment come first.

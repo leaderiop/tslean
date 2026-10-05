@@ -39,7 +39,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PolicyFieldOptions.fieldsKey",
-      "leanLine": 20,
+      "leanLine": 50,
       "spanSource": "tsir",
       "ts": {
         "column": 19,
@@ -53,7 +53,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PolicyFieldOptions.hasRole",
-      "leanLine": 28,
+      "leanLine": 58,
       "spanSource": "tsir",
       "ts": {
         "column": 24,

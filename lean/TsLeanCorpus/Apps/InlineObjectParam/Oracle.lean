@@ -6,36 +6,16 @@ import TsLeanCorpus.Apps.InlineObjectParam
 
 namespace TsLeanCorpus.Oracle.Apps.InlineObjectParam
 
-mutual
-  /-- `RecordCountId` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_RecordCountId (x : TsLeanCorpus.Apps.InlineObjectParam.Record_RecordCountId) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("id", TsLean.Oracle.encStr x.id)] ++ TsLean.Oracle.optEnc "count" TsLean.Oracle.encNum x.count)
-  /-- `{rec}` → `RecordCountId`: declared fields only, required fields present. -/
-  partial def dec_Record_RecordCountId (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.InlineObjectParam.Record_RecordCountId := do
-    let fields ← TsLean.Oracle.recFields ["id", "count"] v
-    let f0 ← TsLean.Oracle.reqField fields "id" TsLean.Oracle.decStr
-    let f1 ← TsLean.Oracle.optField fields "count" TsLean.Oracle.decNum
-    pure ({ id := f0, count := f1 } : TsLeanCorpus.Apps.InlineObjectParam.Record_RecordCountId)
-  /-- `RecordLabel` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_RecordLabel (x : TsLeanCorpus.Apps.InlineObjectParam.Record_RecordLabel) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("label", TsLean.Oracle.encStr x.label)])
-  /-- `{rec}` → `RecordLabel`: declared fields only, required fields present. -/
-  partial def dec_Record_RecordLabel (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.InlineObjectParam.Record_RecordLabel := do
-    let fields ← TsLean.Oracle.recFields ["label"] v
-    let f0 ← TsLean.Oracle.reqField fields "label" TsLean.Oracle.decStr
-    pure ({ label := f0 } : TsLeanCorpus.Apps.InlineObjectParam.Record_RecordLabel)
-end
-
 /-- `v:apps/inline-object-param.ts#makeStamp`. -/
 def entry_0 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← TsLeanCorpus.Oracle.Apps.InlineObjectParam.dec_Record_RecordCountId a0
+      let x0 ← TsLeanCorpus.Apps.InlineObjectParam.Codec.dec_Record_RecordCountId a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.InlineObjectParam.makeStamp (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/inline-object-param.ts#stampLabel`. -/
 def entry_1 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← (TsLean.Oracle.decOption TsLeanCorpus.Oracle.Apps.InlineObjectParam.dec_Record_RecordLabel) a0
+      let x0 ← (TsLean.Oracle.decOption TsLeanCorpus.Apps.InlineObjectParam.Codec.dec_Record_RecordLabel) a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.InlineObjectParam.stampLabel (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 

@@ -71,7 +71,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.LedgerService.applyCredit",
-      "leanLine": 39,
+      "leanLine": 94,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -85,7 +85,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.LedgerService.lookupBalance",
-      "leanLine": 54,
+      "leanLine": 109,
       "spanSource": "tsir",
       "ts": {
         "column": 30,

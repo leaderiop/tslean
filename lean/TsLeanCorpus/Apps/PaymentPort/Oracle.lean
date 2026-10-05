@@ -6,52 +6,10 @@ import TsLeanCorpus.Apps.PaymentPort
 
 namespace TsLeanCorpus.Oracle.Apps.PaymentPort
 
--- no codec for GatewayService: a function value cannot cross the oracle boundary
--- no codec for ServicesGateway: type GatewayService has no codec: a function value cannot cross the oracle boundary
-mutual
-  /-- `Charge` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_Charge (x : TsLeanCorpus.Apps.PaymentPort.Record_Charge) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("paymentId", TsLean.Oracle.encStr x.paymentId)] ++ [("receipt", TsLean.Oracle.encStr x.receipt)])
-  /-- `{rec}` → `Charge`: declared fields only, required fields present. -/
-  partial def dec_Record_Charge (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PaymentPort.Record_Charge := do
-    let fields ← TsLean.Oracle.recFields ["paymentId", "receipt"] v
-    let f0 ← TsLean.Oracle.reqField fields "paymentId" TsLean.Oracle.decStr
-    let f1 ← TsLean.Oracle.reqField fields "receipt" TsLean.Oracle.decStr
-    pure ({ paymentId := f0, receipt := f1 } : TsLeanCorpus.Apps.PaymentPort.Record_Charge)
-  /-- `PaymentState` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_PaymentState (x : TsLeanCorpus.Apps.PaymentPort.Record_PaymentState) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("charges", (TsLean.Oracle.encList TsLeanCorpus.Oracle.Apps.PaymentPort.enc_Record_Charge) x.charges)] ++ [("payments", (TsLean.Oracle.encList TsLeanCorpus.Oracle.Apps.PaymentPort.enc_Record_Charge) x.payments)])
-  /-- `{rec}` → `PaymentState`: declared fields only, required fields present. -/
-  partial def dec_Record_PaymentState (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PaymentPort.Record_PaymentState := do
-    let fields ← TsLean.Oracle.recFields ["charges", "payments"] v
-    let f0 ← TsLean.Oracle.reqField fields "charges" (TsLean.Oracle.decList TsLeanCorpus.Oracle.Apps.PaymentPort.dec_Record_Charge)
-    let f1 ← TsLean.Oracle.reqField fields "payments" (TsLean.Oracle.decList TsLeanCorpus.Oracle.Apps.PaymentPort.dec_Record_Charge)
-    pure ({ charges := f0, payments := f1 } : TsLeanCorpus.Apps.PaymentPort.Record_PaymentState)
-  /-- `PaymentOutcome` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_PaymentOutcome (x : TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("state", TsLeanCorpus.Oracle.Apps.PaymentPort.enc_Record_PaymentState x.state)] ++ [("receipt", TsLean.Oracle.encStr x.receipt)] ++ [("chargesIssued", TsLean.Oracle.encNum x.chargesIssued)])
-  /-- `{rec}` → `PaymentOutcome`: declared fields only, required fields present. -/
-  partial def dec_Record_PaymentOutcome (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome := do
-    let fields ← TsLean.Oracle.recFields ["_tag", "state", "receipt", "chargesIssued"] v
-    let f0 ← TsLean.Oracle.reqField fields "_tag" TsLean.Oracle.decStr
-    let f1 ← TsLean.Oracle.reqField fields "state" TsLeanCorpus.Oracle.Apps.PaymentPort.dec_Record_PaymentState
-    let f2 ← TsLean.Oracle.reqField fields "receipt" TsLean.Oracle.decStr
-    let f3 ← TsLean.Oracle.reqField fields "chargesIssued" TsLean.Oracle.decNum
-    pure ({ _tag := f0, state := f1, receipt := f2, chargesIssued := f3 } : TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome)
-  /-- `GatewayResult` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_GatewayResult (x : TsLeanCorpus.Apps.PaymentPort.Record_GatewayResult) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("authCode", TsLean.Oracle.encStr x.authCode)])
-  /-- `{rec}` → `GatewayResult`: declared fields only, required fields present. -/
-  partial def dec_Record_GatewayResult (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PaymentPort.Record_GatewayResult := do
-    let fields ← TsLean.Oracle.recFields ["authCode"] v
-    let f0 ← TsLean.Oracle.reqField fields "authCode" TsLean.Oracle.decStr
-    pure ({ authCode := f0 } : TsLeanCorpus.Apps.PaymentPort.Record_GatewayResult)
-end
-
 /-- `v:apps/payment-port.ts#findReceipt`. -/
 def entry_0 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← TsLeanCorpus.Oracle.Apps.PaymentPort.dec_Record_PaymentState a0
+      let x0 ← TsLeanCorpus.Apps.PaymentPort.Codec.dec_Record_PaymentState a0
       let x1 ← TsLean.Oracle.decStr a1
       pure (TsLean.Oracle.observe (TsLean.Oracle.encOption TsLean.Oracle.encStr) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PaymentPort.findReceipt (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args

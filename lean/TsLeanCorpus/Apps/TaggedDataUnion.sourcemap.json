@@ -229,7 +229,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.errorCode",
-      "leanLine": 92,
+      "leanLine": 276,
       "spanSource": "tsir",
       "ts": {
         "column": 26,
@@ -243,7 +243,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.isAllow",
-      "leanLine": 101,
+      "leanLine": 285,
       "spanSource": "tsir",
       "ts": {
         "column": 24,
@@ -257,7 +257,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.missingAttribute",
-      "leanLine": 104,
+      "leanLine": 288,
       "spanSource": "tsir",
       "ts": {
         "column": 33,
@@ -271,7 +271,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.stampSubjectId",
-      "leanLine": 107,
+      "leanLine": 291,
       "spanSource": "tsir",
       "ts": {
         "column": 31,
@@ -285,7 +285,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.traceLabel",
-      "leanLine": 110,
+      "leanLine": 294,
       "spanSource": "tsir",
       "ts": {
         "column": 27,
@@ -299,7 +299,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.TaggedDataUnion.tracePolicyTag",
-      "leanLine": 113,
+      "leanLine": 297,
       "spanSource": "tsir",
       "ts": {
         "column": 31,

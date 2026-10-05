@@ -13,6 +13,19 @@ abbrev Enum_EnumDominatedByDominatesEqualIncomparable := TsLean.JsString
 abbrev Record_SecLabel := TsLeanCorpus.Shapes.Shape_compartments_level_629e5a32
 end TsLeanCorpus.Apps.LabelLattice
 
+namespace TsLeanCorpus.Apps.LabelLattice.Codec
+  -- codecs of apps/label-lattice.ts's records and unions (T-VAL-05) — do not edit
+  /-- `SecLabel` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_SecLabel (x : TsLeanCorpus.Apps.LabelLattice.Record_SecLabel) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("level", TsLean.Oracle.encNum x.level)] ++ [("compartments", (TsLean.Oracle.encList TsLean.Oracle.encStr) x.compartments)])
+  /-- `{rec}` → `SecLabel`: declared fields only, required fields present. -/
+  def dec_Record_SecLabel (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.LabelLattice.Record_SecLabel := do
+    let fields ← TsLean.Oracle.recFields ["level", "compartments"] v
+    let f0 ← TsLean.Oracle.reqField fields "level" TsLean.Oracle.decNum
+    let f1 ← TsLean.Oracle.reqField fields "compartments" (TsLean.Oracle.decList TsLean.Oracle.decStr)
+    pure ({ level := f0, compartments := f1 } : TsLeanCorpus.Apps.LabelLattice.Record_SecLabel)
+end TsLeanCorpus.Apps.LabelLattice.Codec
+
 namespace TsLeanCorpus.Apps.LabelLattice
 -- generated from apps/label-lattice.ts — do not edit
 def covers {ε : Type} (outer : (List TsLean.JsString)) (inner : (List TsLean.JsString)) : TsLean.JsResult ε Bool :=

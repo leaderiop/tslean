@@ -31,7 +31,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PermissionKey.grantOf",
-      "leanLine": 21,
+      "leanLine": 43,
       "spanSource": "tsir",
       "ts": {
         "column": 24,
@@ -45,7 +45,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PermissionKey.permissionKey",
-      "leanLine": 18,
+      "leanLine": 40,
       "spanSource": "tsir",
       "ts": {
         "column": 30,

@@ -211,6 +211,51 @@ def decSet (kind : KeyKind) : Dec JsSet
       pure ⟨keys⟩
   | v => malformed "a Set" v
 
+/-! ## Tuples
+
+A tuple is an array on the JavaScript side and a right-nested product in
+Lean (`A × B × C` = `A × (B × C)`, a one-element tuple is the element
+itself). The generated codecs build the item codec from `encTupLast` /
+`encTupCons` (decoders: `decTupLast` / `decTupCons`) and close it with
+`encTuple` / `decTuple n`, so no generated term needs the product type
+spelled out. -/
+
+/-- The last element of a tuple. -/
+def encTupLast {α : Type} (e : α → TslValue) : α → List TslValue := fun a => [e a]
+
+/-- An element followed by the rest of the tuple. -/
+def encTupCons {α β : Type} (e : α → TslValue) (rest : β → List TslValue) : α × β → List TslValue :=
+  fun p => e p.1 :: rest p.2
+
+def encTuple {α : Type} (items : α → List TslValue) : α → TslValue := fun a => .arr (items a)
+
+/-- The decoder of the last element: exactly one item is left. -/
+def decTupLast {α : Type} (d : Dec α) : List TslValue → Except DecodeError α
+  | [v] => d v
+  | _ => .error (.malformed "a tuple of the declared length")
+
+/-- The decoder of an element followed by the rest (left to right, so the first
+failure is the leftmost one). -/
+def decTupCons {α β : Type} (d : Dec α) (rest : List TslValue → Except DecodeError β) :
+    List TslValue → Except DecodeError (α × β)
+  | v :: vs => do
+      let a ← d v
+      let b ← rest vs
+      pure (a, b)
+  | [] => .error (.malformed "a tuple of the declared length")
+
+/-- A tuple of `n` items: an array of exactly that length. -/
+def decTuple {α : Type} (n : Nat) (items : List TslValue → Except DecodeError α) : Dec α
+  | .arr vs => if vs.length == n then items vs else malformed s!"a tuple of {n}" (.arr vs)
+  | v => malformed s!"a tuple of {n}" v
+
+/-- The empty tuple (`Unit`). -/
+def encTuple0 : Unit → TslValue := fun _ => .arr []
+
+def decTuple0 : Dec Unit
+  | .arr [] => .ok ()
+  | v => malformed "an empty tuple" v
+
 /-! ## Records
 
 A record is `{rec: [[field, value], …]}` in the declaration's field order
@@ -248,6 +293,14 @@ def optField {α : Type} (fields : List (String × TslValue)) (name : String) (d
 def optEnc {α : Type} (name : String) (enc : α → TslValue) : Option α → List (String × TslValue)
   | none => []
   | some x => [(name, enc x)]
+
+/-- The structural encoding of a union value: the variant's record with the
+tag field in front (the object an unguided capture of the JavaScript value
+gives, `ValueCodec.encodeUntyped`; a Lean variant record does not carry the
+tag). Used for a value thrown under the opaque error carrier. -/
+def encTagged (tagField tag : String) : TslValue → TslValue
+  | .recV fields => .recV ((tagField, encStr (JsString.ofString tag)) :: fields)
+  | v => v
 
 /-! ## Outcomes -/
 

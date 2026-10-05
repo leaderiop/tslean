@@ -6,23 +6,10 @@ import TsLeanCorpus.Apps.MatcherEval
 
 namespace TsLeanCorpus.Oracle.Apps.MatcherEval
 
-mutual
-  /-- `MExpr` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_MExpr (x : TsLeanCorpus.Apps.MatcherEval.Record_MExpr) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("tag", TsLean.Oracle.encStr x.tag)] ++ [("bound", TsLean.Oracle.encNum x.bound)] ++ [("inner", (TsLean.Oracle.encOption TsLeanCorpus.Oracle.Apps.MatcherEval.enc_Record_MExpr) x.inner)])
-  /-- `{rec}` → `MExpr`: declared fields only, required fields present. -/
-  partial def dec_Record_MExpr (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherEval.Record_MExpr := do
-    let fields ← TsLean.Oracle.recFields ["tag", "bound", "inner"] v
-    let f0 ← TsLean.Oracle.reqField fields "tag" TsLean.Oracle.decStr
-    let f1 ← TsLean.Oracle.reqField fields "bound" TsLean.Oracle.decNum
-    let f2 ← TsLean.Oracle.reqField fields "inner" (TsLean.Oracle.decOption TsLeanCorpus.Oracle.Apps.MatcherEval.dec_Record_MExpr)
-    pure ({ tag := f0, bound := f1, inner := f2 } : TsLeanCorpus.Apps.MatcherEval.Record_MExpr)
-end
-
 /-- `v:apps/matcher-eval.ts#evaluateMExpr`. -/
 def entry_0 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← (TsLean.Oracle.decOption TsLeanCorpus.Oracle.Apps.MatcherEval.dec_Record_MExpr) a0
+      let x0 ← (TsLean.Oracle.decOption TsLeanCorpus.Apps.MatcherEval.Codec.dec_Record_MExpr) a0
       let x1 ← (TsLean.Oracle.decList TsLean.Oracle.decNum) a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.MatcherEval.evaluateMExpr (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args

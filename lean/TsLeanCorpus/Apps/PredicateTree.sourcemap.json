@@ -17,7 +17,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PredicateTree.evalTree",
-      "leanLine": 19,
+      "leanLine": 36,
       "spanSource": "tsir",
       "ts": {
         "column": 25,
@@ -31,7 +31,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PredicateTree.evalTreeDirect",
-      "leanLine": 66,
+      "leanLine": 83,
       "spanSource": "tsir",
       "ts": {
         "column": 31,
@@ -45,7 +45,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PredicateTree.explainTree",
-      "leanLine": 104,
+      "leanLine": 121,
       "spanSource": "tsir",
       "ts": {
         "column": 28,

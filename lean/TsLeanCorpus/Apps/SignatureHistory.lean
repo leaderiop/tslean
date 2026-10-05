@@ -17,6 +17,31 @@ abbrev Record_SignatureInput := TsLeanCorpus.Shapes.Shape_meaning_resourceId_sub
 abbrev Record_ServicesQadi_SignatureHistory := TsLeanCorpus.Shapes.Shape_qadiSignatureHistory_0ca88b55
 end TsLeanCorpus.Apps.SignatureHistory
 
+namespace TsLeanCorpus.Apps.SignatureHistory.Codec
+  -- codecs of apps/signature-history.ts's records and unions (T-VAL-05) — do not edit
+  -- no codec for SignatureHistoryShape: field signaturesFor: a function value cannot cross the oracle boundary
+  -- no codec for ServicesQadi_SignatureHistory: field qadi/SignatureHistory: type SignatureHistoryShape has no codec: field signaturesFor: a function value cannot cross the oracle boundary
+  /-- `SignatureQuery` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_SignatureQuery (x : TsLeanCorpus.Apps.SignatureHistory.Record_SignatureQuery) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("subjectId", TsLean.Oracle.encStr x.subjectId)] ++ [("resourceId", (TsLean.Oracle.encOption TsLean.Oracle.encStr) x.resourceId)])
+  /-- `{rec}` → `SignatureQuery`: declared fields only, required fields present. -/
+  def dec_Record_SignatureQuery (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.SignatureHistory.Record_SignatureQuery := do
+    let fields ← TsLean.Oracle.recFields ["subjectId", "resourceId"] v
+    let f0 ← TsLean.Oracle.reqField fields "subjectId" TsLean.Oracle.decStr
+    let f1 ← TsLean.Oracle.reqField fields "resourceId" (TsLean.Oracle.decOption TsLean.Oracle.decStr)
+    pure ({ subjectId := f0, resourceId := f1 } : TsLeanCorpus.Apps.SignatureHistory.Record_SignatureQuery)
+  /-- `SignatureInput` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_SignatureInput (x : TsLeanCorpus.Apps.SignatureHistory.Record_SignatureInput) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("subjectId", TsLean.Oracle.encStr x.subjectId)] ++ TsLean.Oracle.optEnc "resourceId" TsLean.Oracle.encStr x.resourceId ++ [("meaning", TsLean.Oracle.encStr x.meaning)])
+  /-- `{rec}` → `SignatureInput`: declared fields only, required fields present. -/
+  def dec_Record_SignatureInput (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.SignatureHistory.Record_SignatureInput := do
+    let fields ← TsLean.Oracle.recFields ["subjectId", "resourceId", "meaning"] v
+    let f0 ← TsLean.Oracle.reqField fields "subjectId" TsLean.Oracle.decStr
+    let f1 ← TsLean.Oracle.optField fields "resourceId" TsLean.Oracle.decStr
+    let f2 ← TsLean.Oracle.reqField fields "meaning" TsLean.Oracle.decStr
+    pure ({ subjectId := f0, resourceId := f1, meaning := f2 } : TsLeanCorpus.Apps.SignatureHistory.Record_SignatureInput)
+end TsLeanCorpus.Apps.SignatureHistory.Codec
+
 namespace TsLeanCorpus.Apps.SignatureHistory
 -- generated from apps/signature-history.ts — do not edit
 end TsLeanCorpus.Apps.SignatureHistory

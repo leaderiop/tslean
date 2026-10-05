@@ -14,6 +14,23 @@ structure Record_PNode where
   children : (List TsLeanCorpus.Apps.PredicateTree.Record_PNode)
 end TsLeanCorpus.Apps.PredicateTree
 
+namespace TsLeanCorpus.Apps.PredicateTree.Codec
+  -- codecs of apps/predicate-tree.ts's records and unions (T-VAL-05) — do not edit
+  mutual
+    /-- `PNode` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+    partial def enc_Record_PNode (x : TsLeanCorpus.Apps.PredicateTree.Record_PNode) : TsLean.TslValue :=
+      TsLean.TslValue.recV ([("tag", TsLean.Oracle.encStr x.tag)] ++ [("op", TsLean.Oracle.encStr x.op)] ++ [("bound", TsLean.Oracle.encNum x.bound)] ++ [("children", (TsLean.Oracle.encList TsLeanCorpus.Apps.PredicateTree.Codec.enc_Record_PNode) x.children)])
+    /-- `{rec}` → `PNode`: declared fields only, required fields present. -/
+    partial def dec_Record_PNode (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PredicateTree.Record_PNode := do
+      let fields ← TsLean.Oracle.recFields ["tag", "op", "bound", "children"] v
+      let f0 ← TsLean.Oracle.reqField fields "tag" TsLean.Oracle.decStr
+      let f1 ← TsLean.Oracle.reqField fields "op" TsLean.Oracle.decStr
+      let f2 ← TsLean.Oracle.reqField fields "bound" TsLean.Oracle.decNum
+      let f3 ← TsLean.Oracle.reqField fields "children" (TsLean.Oracle.decList TsLeanCorpus.Apps.PredicateTree.Codec.dec_Record_PNode)
+      pure ({ tag := f0, op := f1, bound := f2, children := f3 } : TsLeanCorpus.Apps.PredicateTree.Record_PNode)
+  end
+end TsLeanCorpus.Apps.PredicateTree.Codec
+
 namespace TsLeanCorpus.Apps.PredicateTree
 -- generated from apps/predicate-tree.ts — do not edit
 def evalTree {ε : Type} (self : TsLeanCorpus.Apps.PredicateTree.Record_PNode) (field : TsLean.JsNum) : TsLean.JsResult ε Bool :=

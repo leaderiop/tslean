@@ -6,23 +6,11 @@ import TsLeanCorpus.Apps.LabelLattice
 
 namespace TsLeanCorpus.Oracle.Apps.LabelLattice
 
-mutual
-  /-- `SecLabel` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_SecLabel (x : TsLeanCorpus.Apps.LabelLattice.Record_SecLabel) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("level", TsLean.Oracle.encNum x.level)] ++ [("compartments", (TsLean.Oracle.encList TsLean.Oracle.encStr) x.compartments)])
-  /-- `{rec}` → `SecLabel`: declared fields only, required fields present. -/
-  partial def dec_Record_SecLabel (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.LabelLattice.Record_SecLabel := do
-    let fields ← TsLean.Oracle.recFields ["level", "compartments"] v
-    let f0 ← TsLean.Oracle.reqField fields "level" TsLean.Oracle.decNum
-    let f1 ← TsLean.Oracle.reqField fields "compartments" (TsLean.Oracle.decList TsLean.Oracle.decStr)
-    pure ({ level := f0, compartments := f1 } : TsLeanCorpus.Apps.LabelLattice.Record_SecLabel)
-end
-
 /-- `v:apps/label-lattice.ts#compareLabels`. -/
 def entry_0 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← TsLeanCorpus.Oracle.Apps.LabelLattice.dec_Record_SecLabel a0
-      let x1 ← TsLeanCorpus.Oracle.Apps.LabelLattice.dec_Record_SecLabel a1
+      let x0 ← TsLeanCorpus.Apps.LabelLattice.Codec.dec_Record_SecLabel a0
+      let x1 ← TsLeanCorpus.Apps.LabelLattice.Codec.dec_Record_SecLabel a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.LabelLattice.compareLabels (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/label-lattice.ts#covers`. -/
@@ -35,23 +23,23 @@ def entry_1 : TsLean.Oracle.Entry
 /-- `v:apps/label-lattice.ts#joinLabel`. -/
 def entry_2 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← TsLeanCorpus.Oracle.Apps.LabelLattice.dec_Record_SecLabel a0
-      let x1 ← TsLeanCorpus.Oracle.Apps.LabelLattice.dec_Record_SecLabel a1
-      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.LabelLattice.enc_Record_SecLabel TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.LabelLattice.joinLabel (ε := Empty) x0 x1))
+      let x0 ← TsLeanCorpus.Apps.LabelLattice.Codec.dec_Record_SecLabel a0
+      let x1 ← TsLeanCorpus.Apps.LabelLattice.Codec.dec_Record_SecLabel a1
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.LabelLattice.Codec.enc_Record_SecLabel TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.LabelLattice.joinLabel (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/label-lattice.ts#labelDominates`. -/
 def entry_3 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← TsLeanCorpus.Oracle.Apps.LabelLattice.dec_Record_SecLabel a0
-      let x1 ← TsLeanCorpus.Oracle.Apps.LabelLattice.dec_Record_SecLabel a1
+      let x0 ← TsLeanCorpus.Apps.LabelLattice.Codec.dec_Record_SecLabel a0
+      let x1 ← TsLeanCorpus.Apps.LabelLattice.Codec.dec_Record_SecLabel a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.LabelLattice.labelDominates (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/label-lattice.ts#meetLabel`. -/
 def entry_4 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← TsLeanCorpus.Oracle.Apps.LabelLattice.dec_Record_SecLabel a0
-      let x1 ← TsLeanCorpus.Oracle.Apps.LabelLattice.dec_Record_SecLabel a1
-      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.LabelLattice.enc_Record_SecLabel TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.LabelLattice.meetLabel (ε := Empty) x0 x1))
+      let x0 ← TsLeanCorpus.Apps.LabelLattice.Codec.dec_Record_SecLabel a0
+      let x1 ← TsLeanCorpus.Apps.LabelLattice.Codec.dec_Record_SecLabel a1
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.LabelLattice.Codec.enc_Record_SecLabel TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.LabelLattice.meetLabel (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/

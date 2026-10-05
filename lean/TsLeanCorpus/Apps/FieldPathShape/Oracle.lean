@@ -6,18 +6,6 @@ import TsLeanCorpus.Apps.FieldPathShape
 
 namespace TsLeanCorpus.Oracle.Apps.FieldPathShape
 
-mutual
-  /-- `SpecShape` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_SpecShape (x : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("path", (TsLean.Oracle.encList TsLean.Oracle.encStr) x.path)] ++ [("reach", TsLean.Oracle.encNum x.reach)])
-  /-- `{rec}` → `SpecShape`: declared fields only, required fields present. -/
-  partial def dec_Record_SpecShape (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape := do
-    let fields ← TsLean.Oracle.recFields ["path", "reach"] v
-    let f0 ← TsLean.Oracle.reqField fields "path" (TsLean.Oracle.decList TsLean.Oracle.decStr)
-    let f1 ← TsLean.Oracle.reqField fields "reach" TsLean.Oracle.decNum
-    pure ({ path := f0, reach := f1 } : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape)
-end
-
 /-- `v:apps/field-path-shape.ts#compareFieldPaths`. -/
 def entry_0 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
@@ -28,8 +16,8 @@ def entry_0 : TsLean.Oracle.Entry
 /-- `v:apps/field-path-shape.ts#compareShapes`. -/
 def entry_1 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← TsLeanCorpus.Oracle.Apps.FieldPathShape.dec_Record_SpecShape a0
-      let x1 ← TsLeanCorpus.Oracle.Apps.FieldPathShape.dec_Record_SpecShape a1
+      let x0 ← TsLeanCorpus.Apps.FieldPathShape.Codec.dec_Record_SpecShape a0
+      let x1 ← TsLeanCorpus.Apps.FieldPathShape.Codec.dec_Record_SpecShape a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.FieldPathShape.compareShapes (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/field-path-shape.ts#isStrictPrefix`. -/
@@ -56,7 +44,7 @@ def entry_4 : TsLean.Oracle.Entry
 def entry_5 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decStr a0
-      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.FieldPathShape.enc_Record_SpecShape TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.FieldPathShape.shapeOf (ε := Empty) x0))
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.FieldPathShape.Codec.enc_Record_SpecShape TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.FieldPathShape.shapeOf (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/

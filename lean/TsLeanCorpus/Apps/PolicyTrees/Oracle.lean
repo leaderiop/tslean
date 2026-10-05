@@ -6,23 +6,10 @@ import TsLeanCorpus.Apps.PolicyTrees
 
 namespace TsLeanCorpus.Oracle.Apps.PolicyTrees
 
-mutual
-  /-- `PChain` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_PChain (x : TsLeanCorpus.Apps.PolicyTrees.Record_PChain) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("op", TsLean.Oracle.encStr x.op)] ++ [("bound", TsLean.Oracle.encNum x.bound)] ++ [("left", (TsLean.Oracle.encOption TsLeanCorpus.Oracle.Apps.PolicyTrees.enc_Record_PChain) x.left)])
-  /-- `{rec}` → `PChain`: declared fields only, required fields present. -/
-  partial def dec_Record_PChain (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PolicyTrees.Record_PChain := do
-    let fields ← TsLean.Oracle.recFields ["op", "bound", "left"] v
-    let f0 ← TsLean.Oracle.reqField fields "op" TsLean.Oracle.decStr
-    let f1 ← TsLean.Oracle.reqField fields "bound" TsLean.Oracle.decNum
-    let f2 ← TsLean.Oracle.reqField fields "left" (TsLean.Oracle.decOption TsLeanCorpus.Oracle.Apps.PolicyTrees.dec_Record_PChain)
-    pure ({ op := f0, bound := f1, left := f2 } : TsLeanCorpus.Apps.PolicyTrees.Record_PChain)
-end
-
 /-- `v:apps/policy-trees.ts#evalChain`. -/
 def entry_0 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← (TsLean.Oracle.decOption TsLeanCorpus.Oracle.Apps.PolicyTrees.dec_Record_PChain) a0
+      let x0 ← (TsLean.Oracle.decOption TsLeanCorpus.Apps.PolicyTrees.Codec.dec_Record_PChain) a0
       let x1 ← TsLean.Oracle.decNum a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PolicyTrees.evalChain (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args

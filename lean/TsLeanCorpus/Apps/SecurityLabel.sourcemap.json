@@ -33,7 +33,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SecurityLabel.compareLabels",
-      "leanLine": 29,
+      "leanLine": 42,
       "spanSource": "tsir",
       "ts": {
         "column": 30,
@@ -47,7 +47,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SecurityLabel.covers",
-      "leanLine": 20,
+      "leanLine": 33,
       "spanSource": "tsir",
       "ts": {
         "column": 16,
@@ -61,7 +61,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SecurityLabel.join",
-      "leanLine": 52,
+      "leanLine": 65,
       "spanSource": "tsir",
       "ts": {
         "column": 21,
@@ -75,7 +75,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SecurityLabel.labelDominates",
-      "leanLine": 56,
+      "leanLine": 69,
       "spanSource": "tsir",
       "ts": {
         "column": 31,
@@ -89,7 +89,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.SecurityLabel.meet",
-      "leanLine": 61,
+      "leanLine": 74,
       "spanSource": "tsir",
       "ts": {
         "column": 21,

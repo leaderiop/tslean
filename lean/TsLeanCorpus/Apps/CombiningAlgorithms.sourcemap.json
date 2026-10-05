@@ -25,7 +25,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.CombiningAlgorithms.batchDecide",
-      "leanLine": 23,
+      "leanLine": 36,
       "spanSource": "tsir",
       "ts": {
         "column": 28,
@@ -39,7 +39,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.CombiningAlgorithms.denyOverrides",
-      "leanLine": 29,
+      "leanLine": 42,
       "spanSource": "tsir",
       "ts": {
         "column": 30,
@@ -53,7 +53,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.CombiningAlgorithms.firstApplicable",
-      "leanLine": 42,
+      "leanLine": 55,
       "spanSource": "tsir",
       "ts": {
         "column": 32,
@@ -67,7 +67,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.CombiningAlgorithms.soloDecision",
-      "leanLine": 18,
+      "leanLine": 31,
       "spanSource": "tsir",
       "ts": {
         "column": 29,

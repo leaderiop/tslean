@@ -15,6 +15,19 @@ abbrev Enum_EnumActedNotActedUnknown := TsLean.JsString
 abbrev Record_ErrorCode := TsLeanCorpus.Shapes.Shape_code_tag_e261c9a4
 end TsLeanCorpus.Apps.EvaluatorKernels
 
+namespace TsLeanCorpus.Apps.EvaluatorKernels.Codec
+  -- codecs of apps/evaluator-kernels.ts's records and unions (T-VAL-05) — do not edit
+  /-- `ErrorCode` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_ErrorCode (x : TsLeanCorpus.Apps.EvaluatorKernels.Record_ErrorCode) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("tag", TsLean.Oracle.encStr x.tag)] ++ [("code", TsLean.Oracle.encNum x.code)])
+  /-- `{rec}` → `ErrorCode`: declared fields only, required fields present. -/
+  def dec_Record_ErrorCode (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.EvaluatorKernels.Record_ErrorCode := do
+    let fields ← TsLean.Oracle.recFields ["tag", "code"] v
+    let f0 ← TsLean.Oracle.reqField fields "tag" TsLean.Oracle.decStr
+    let f1 ← TsLean.Oracle.reqField fields "code" TsLean.Oracle.decNum
+    pure ({ tag := f0, code := f1 } : TsLeanCorpus.Apps.EvaluatorKernels.Record_ErrorCode)
+end TsLeanCorpus.Apps.EvaluatorKernels.Codec
+
 namespace TsLeanCorpus.Apps.EvaluatorKernels
 -- generated from apps/evaluator-kernels.ts — do not edit
 def historyUnknown : TsLeanCorpus.Apps.EvaluatorKernels.Enum_EnumActedNotActedUnknown := (TsLean.JsString.ofUtf16 "Unknown")

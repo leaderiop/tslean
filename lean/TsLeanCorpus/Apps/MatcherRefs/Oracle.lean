@@ -6,23 +6,10 @@ import TsLeanCorpus.Apps.MatcherRefs
 
 namespace TsLeanCorpus.Oracle.Apps.MatcherRefs
 
-mutual
-  /-- `MNode` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_MNode (x : TsLeanCorpus.Apps.MatcherRefs.Record_MNode) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("tag", TsLean.Oracle.encStr x.tag)] ++ [("refTag", TsLean.Oracle.encStr x.refTag)] ++ [("inner", (TsLean.Oracle.encOption TsLeanCorpus.Oracle.Apps.MatcherRefs.enc_Record_MNode) x.inner)])
-  /-- `{rec}` → `MNode`: declared fields only, required fields present. -/
-  partial def dec_Record_MNode (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.MatcherRefs.Record_MNode := do
-    let fields ← TsLean.Oracle.recFields ["tag", "refTag", "inner"] v
-    let f0 ← TsLean.Oracle.reqField fields "tag" TsLean.Oracle.decStr
-    let f1 ← TsLean.Oracle.reqField fields "refTag" TsLean.Oracle.decStr
-    let f2 ← TsLean.Oracle.reqField fields "inner" (TsLean.Oracle.decOption TsLeanCorpus.Oracle.Apps.MatcherRefs.dec_Record_MNode)
-    pure ({ tag := f0, refTag := f1, inner := f2 } : TsLeanCorpus.Apps.MatcherRefs.Record_MNode)
-end
-
 /-- `v:apps/matcher-refs.ts#referencesTag`. -/
 def entry_0 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← (TsLean.Oracle.decOption TsLeanCorpus.Oracle.Apps.MatcherRefs.dec_Record_MNode) a0
+      let x0 ← (TsLean.Oracle.decOption TsLeanCorpus.Apps.MatcherRefs.Codec.dec_Record_MNode) a0
       let x1 ← TsLean.Oracle.decStr a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.MatcherRefs.referencesTag (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args

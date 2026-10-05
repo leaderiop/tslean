@@ -19,7 +19,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.InlineObjectParam.makeStamp",
-      "leanLine": 18,
+      "leanLine": 39,
       "spanSource": "tsir",
       "ts": {
         "column": 26,
@@ -33,7 +33,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.InlineObjectParam.stampLabel",
-      "leanLine": 21,
+      "leanLine": 42,
       "spanSource": "tsir",
       "ts": {
         "column": 27,

@@ -149,6 +149,18 @@ export function leanStringLiteral(s: string): string {
   return escapeString(s)
 }
 
+/** The Lean `TsLean.JsNum` term of a TS number literal (EL-COMP-006): the one writer of a number literal, for
+ * expressions and for the oracle's literal and key codecs alike. An integral value is exact (`JsNum.int`); any other
+ * finite value is the model's single `frac`. */
+export function leanNumLiteral(value: number): string {
+  if (Number.isNaN(value)) return "TsLean.JsNum.nan"
+  if (value === Infinity) return "TsLean.JsNum.posInf"
+  if (value === -Infinity) return "TsLean.JsNum.negInf"
+  if (!Number.isInteger(value)) return "TsLean.JsNum.frac"
+  const digits = BigInt(value).toString()
+  return `(TsLean.JsNum.int ${value < 0 ? `(${digits})` : digits})`
+}
+
 /** Source text shown inside a Lean doc comment: unchanged unless it would
  * change the comment. A lone surrogate is written `\u{D800}` (a file cannot
  * carry it; UTF-8 would write U+FFFD), and `/-` / `-/` (which open a nested

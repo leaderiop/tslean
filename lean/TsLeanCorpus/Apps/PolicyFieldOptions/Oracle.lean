@@ -6,47 +6,18 @@ import TsLeanCorpus.Apps.PolicyFieldOptions
 
 namespace TsLeanCorpus.Oracle.Apps.PolicyFieldOptions
 
-mutual
-  /-- `FieldOptions` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_FieldOptions (x : TsLeanCorpus.Apps.PolicyFieldOptions.Record_FieldOptions) : TsLean.TslValue :=
-    TsLean.TslValue.recV (TsLean.Oracle.optEnc "fields" (TsLean.Oracle.encList TsLean.Oracle.encStr) x.fields)
-  /-- `{rec}` → `FieldOptions`: declared fields only, required fields present. -/
-  partial def dec_Record_FieldOptions (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PolicyFieldOptions.Record_FieldOptions := do
-    let fields ← TsLean.Oracle.recFields ["fields"] v
-    let f0 ← TsLean.Oracle.optField fields "fields" (TsLean.Oracle.decList TsLean.Oracle.decStr)
-    pure ({ fields := f0 } : TsLeanCorpus.Apps.PolicyFieldOptions.Record_FieldOptions)
-  /-- `RolePolicy` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_RolePolicy (x : TsLeanCorpus.Apps.PolicyFieldOptions.Record_RolePolicy) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("role", TsLean.Oracle.encStr x.role)] ++ TsLean.Oracle.optEnc "fields" (TsLean.Oracle.encList TsLean.Oracle.encStr) x.fields)
-  /-- `{rec}` → `RolePolicy`: declared fields only, required fields present. -/
-  partial def dec_Record_RolePolicy (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PolicyFieldOptions.Record_RolePolicy := do
-    let fields ← TsLean.Oracle.recFields ["_tag", "role", "fields"] v
-    let f0 ← TsLean.Oracle.reqField fields "_tag" TsLean.Oracle.decStr
-    let f1 ← TsLean.Oracle.reqField fields "role" TsLean.Oracle.decStr
-    let f2 ← TsLean.Oracle.optField fields "fields" (TsLean.Oracle.decList TsLean.Oracle.decStr)
-    pure ({ _tag := f0, role := f1, fields := f2 } : TsLeanCorpus.Apps.PolicyFieldOptions.Record_RolePolicy)
-  /-- `RecordFields` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_RecordFields (x : TsLeanCorpus.Apps.PolicyFieldOptions.Record_RecordFields) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("fields", (TsLean.Oracle.encList TsLean.Oracle.encStr) x.fields)])
-  /-- `{rec}` → `RecordFields`: declared fields only, required fields present. -/
-  partial def dec_Record_RecordFields (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PolicyFieldOptions.Record_RecordFields := do
-    let fields ← TsLean.Oracle.recFields ["fields"] v
-    let f0 ← TsLean.Oracle.reqField fields "fields" (TsLean.Oracle.decList TsLean.Oracle.decStr)
-    pure ({ fields := f0 } : TsLeanCorpus.Apps.PolicyFieldOptions.Record_RecordFields)
-end
-
 /-- `v:apps/policy-field-options.ts#fieldsKey`. -/
 def entry_0 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← (TsLean.Oracle.decOption (TsLean.Oracle.decList TsLean.Oracle.decStr)) a0
-      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.PolicyFieldOptions.enc_Record_FieldOptions TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PolicyFieldOptions.fieldsKey (ε := Empty) x0))
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.PolicyFieldOptions.Codec.enc_Record_FieldOptions TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PolicyFieldOptions.fieldsKey (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/policy-field-options.ts#hasRole`. -/
 def entry_1 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decStr a0
-      let x1 ← (TsLean.Oracle.decOption TsLeanCorpus.Oracle.Apps.PolicyFieldOptions.dec_Record_FieldOptions) a1
-      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.PolicyFieldOptions.enc_Record_RolePolicy TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PolicyFieldOptions.hasRole (ε := Empty) x0 x1))
+      let x1 ← (TsLean.Oracle.decOption TsLeanCorpus.Apps.PolicyFieldOptions.Codec.dec_Record_FieldOptions) a1
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.PolicyFieldOptions.Codec.enc_Record_RolePolicy TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PolicyFieldOptions.hasRole (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/

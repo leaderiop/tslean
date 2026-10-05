@@ -13,6 +13,19 @@ abbrev Enum_EnumDenyPermit := TsLean.JsString
 abbrev Record_Rule := TsLeanCorpus.Shapes.Shape_applies_effect_1e7f5995
 end TsLeanCorpus.Apps.CombiningAlgorithms
 
+namespace TsLeanCorpus.Apps.CombiningAlgorithms.Codec
+  -- codecs of apps/combining-algorithms.ts's records and unions (T-VAL-05) — do not edit
+  /-- `Rule` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_Rule (x : TsLeanCorpus.Apps.CombiningAlgorithms.Record_Rule) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("applies", TsLean.Oracle.encBool x.applies)] ++ [("effect", TsLean.Oracle.encStr x.effect)])
+  /-- `{rec}` → `Rule`: declared fields only, required fields present. -/
+  def dec_Record_Rule (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.CombiningAlgorithms.Record_Rule := do
+    let fields ← TsLean.Oracle.recFields ["applies", "effect"] v
+    let f0 ← TsLean.Oracle.reqField fields "applies" TsLean.Oracle.decBool
+    let f1 ← TsLean.Oracle.reqField fields "effect" (TsLean.Oracle.decEnum ["Deny", "Permit"])
+    pure ({ applies := f0, effect := f1 } : TsLeanCorpus.Apps.CombiningAlgorithms.Record_Rule)
+end TsLeanCorpus.Apps.CombiningAlgorithms.Codec
+
 namespace TsLeanCorpus.Apps.CombiningAlgorithms
 -- generated from apps/combining-algorithms.ts — do not edit
 def soloDecision {ε : Type} (role : TsLean.JsString) : TsLean.JsResult ε TsLeanCorpus.Apps.CombiningAlgorithms.Enum_EnumDenyPermit :=

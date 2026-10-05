@@ -143,7 +143,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.depthKey",
-      "leanLine": 40,
+      "leanLine": 148,
       "spanSource": "tsir",
       "ts": {
         "column": 18,
@@ -157,7 +157,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.fieldsKey",
-      "leanLine": 48,
+      "leanLine": 156,
       "spanSource": "tsir",
       "ts": {
         "column": 19,
@@ -171,7 +171,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.hasRelationship",
-      "leanLine": 56,
+      "leanLine": 164,
       "spanSource": "tsir",
       "ts": {
         "column": 32,
@@ -185,7 +185,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.hasSignature",
-      "leanLine": 61,
+      "leanLine": 169,
       "spanSource": "tsir",
       "ts": {
         "column": 29,

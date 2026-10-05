@@ -6,23 +6,11 @@ import TsLeanCorpus.Apps.VoidAndReturnRecord
 
 namespace TsLeanCorpus.Oracle.Apps.VoidAndReturnRecord
 
--- no codec for Sink: a function value cannot cross the oracle boundary
-mutual
-  /-- `RecordFields` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_RecordFields (x : TsLeanCorpus.Apps.VoidAndReturnRecord.Record_RecordFields) : TsLean.TslValue :=
-    TsLean.TslValue.recV (TsLean.Oracle.optEnc "fields" (TsLean.Oracle.encList TsLean.Oracle.encStr) x.fields)
-  /-- `{rec}` → `RecordFields`: declared fields only, required fields present. -/
-  partial def dec_Record_RecordFields (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.VoidAndReturnRecord.Record_RecordFields := do
-    let fields ← TsLean.Oracle.recFields ["fields"] v
-    let f0 ← TsLean.Oracle.optField fields "fields" (TsLean.Oracle.decList TsLean.Oracle.decStr)
-    pure ({ fields := f0 } : TsLeanCorpus.Apps.VoidAndReturnRecord.Record_RecordFields)
-end
-
 /-- `v:apps/void-and-return-record.ts#fieldsKey`. -/
 def entry_0 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← (TsLean.Oracle.decOption (TsLean.Oracle.decList TsLean.Oracle.decStr)) a0
-      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.VoidAndReturnRecord.enc_Record_RecordFields TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.VoidAndReturnRecord.fieldsKey (ε := Empty) x0))
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.VoidAndReturnRecord.Codec.enc_Record_RecordFields TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.VoidAndReturnRecord.fieldsKey (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/

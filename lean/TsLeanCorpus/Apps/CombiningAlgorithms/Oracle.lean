@@ -6,18 +6,6 @@ import TsLeanCorpus.Apps.CombiningAlgorithms
 
 namespace TsLeanCorpus.Oracle.Apps.CombiningAlgorithms
 
-mutual
-  /-- `Rule` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_Rule (x : TsLeanCorpus.Apps.CombiningAlgorithms.Record_Rule) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("applies", TsLean.Oracle.encBool x.applies)] ++ [("effect", TsLean.Oracle.encStr x.effect)])
-  /-- `{rec}` → `Rule`: declared fields only, required fields present. -/
-  partial def dec_Record_Rule (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.CombiningAlgorithms.Record_Rule := do
-    let fields ← TsLean.Oracle.recFields ["applies", "effect"] v
-    let f0 ← TsLean.Oracle.reqField fields "applies" TsLean.Oracle.decBool
-    let f1 ← TsLean.Oracle.reqField fields "effect" (TsLean.Oracle.decEnum ["Deny", "Permit"])
-    pure ({ applies := f0, effect := f1 } : TsLeanCorpus.Apps.CombiningAlgorithms.Record_Rule)
-end
-
 /-- `v:apps/combining-algorithms.ts#batchDecide`. -/
 def entry_0 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
@@ -27,13 +15,13 @@ def entry_0 : TsLean.Oracle.Entry
 /-- `v:apps/combining-algorithms.ts#denyOverrides`. -/
 def entry_1 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← (TsLean.Oracle.decList TsLeanCorpus.Oracle.Apps.CombiningAlgorithms.dec_Record_Rule) a0
+      let x0 ← (TsLean.Oracle.decList TsLeanCorpus.Apps.CombiningAlgorithms.Codec.dec_Record_Rule) a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.CombiningAlgorithms.denyOverrides (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/combining-algorithms.ts#firstApplicable`. -/
 def entry_2 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← (TsLean.Oracle.decList TsLeanCorpus.Oracle.Apps.CombiningAlgorithms.dec_Record_Rule) a0
+      let x0 ← (TsLean.Oracle.decList TsLeanCorpus.Apps.CombiningAlgorithms.Codec.dec_Record_Rule) a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.CombiningAlgorithms.firstApplicable (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/combining-algorithms.ts#soloDecision`. -/

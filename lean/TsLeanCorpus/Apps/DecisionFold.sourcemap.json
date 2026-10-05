@@ -17,7 +17,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.DecisionFold.evalNode",
-      "leanLine": 20,
+      "leanLine": 38,
       "spanSource": "tsir",
       "ts": {
         "column": 25,

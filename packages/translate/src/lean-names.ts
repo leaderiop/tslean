@@ -307,6 +307,8 @@ export interface LeanNames {
   oracleModule(path: string): string
   /** `<Root>.Oracle.<M>` */
   oracleNamespace(path: string): string
+  /** The namespace of a module's record and union codecs, in the module's own file: `<Root>.<M>.Codec` (T-VAL-05). */
+  codecNamespace(path: string): string
   /** The file of a module's oracle, relative to the root directory: `<M>/Oracle.lean`. */
   oracleFile(path: string): string
   readonly oracleRoot: string
@@ -453,6 +455,7 @@ export function leanNames(index: ProgramIndex, root: string): LeanNames {
     module: (path) => moduleIdentity(path, root),
     oracleModule: (path) => `${namespacePrefix(path, root)}.Oracle`,
     oracleNamespace: (path) => `${root}.Oracle.${moduleNamespace(path)}`,
+    codecNamespace: (path) => `${namespacePrefix(path, root)}.Codec`,
     oracleFile: (path) => `${moduleNamespace(path).split(".").join("/")}/Oracle.lean`,
     oracleRoot: `${root}.Oracle`,
     external: `${root}.External`,

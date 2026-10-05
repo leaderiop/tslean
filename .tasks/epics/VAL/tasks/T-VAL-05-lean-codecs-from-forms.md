@@ -3,7 +3,7 @@ id: T-VAL-05
 title: "Lean codecs rendered from value forms; thrown values of every encodable type go through them"
 phase: VAL
 lane: translate
-status: claimed
+status: review
 owner: impl-VAL-05
 claimed_at: 2026-10-05T07:41Z
 size: L
@@ -21,6 +21,13 @@ touches:
   - "packages/translate/test/throw-values.test.ts"
   - "packages/translate/test/oracle.test.ts"
   - "lean/TsLean/Oracle.lean"
+  - "lean/TsLean/Tests/Oracle.lean"
+  - "packages/translate/src/codec.ts"
+  - "packages/translate/src/program.ts"
+  - "packages/translate/src/lean-names.ts"
+  - "packages/translate/test/codec-block.test.ts"
+  - "packages/translate/test/fixtures/throw-values/input.ts"
+  - "spec/README.md"
   - "lean/TsLeanCorpus/**"
   - ".reports/tsl/census/qadi-e2e.json"
   - "spec/components/009-drt-encoding.md"
@@ -222,3 +229,25 @@ export function codecBlock(mod: TsirModule, codec: ValueCodec, groups: TypeGroup
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T10:30Z · impl-VAL-05 · in-progress → review
+- Did: `ValueCodec.form` is now the only encodability rule in the translator. New `packages/translate/src/codec.ts` (a new file, so the `stmt.ts` -> codec edge does not close an import cycle through `funs.ts`): `leanCodec`/`leanEncoder`/`leanDecoder` render a `ValueForm` to `TsLean.Oracle` terms, `leanKeyKind` renders a `KeyForm`, `codecBlock(mod, view)` is the `namespace <Module>.Codec` block that `translation.ts` places between the types and the functions (plain `def`s in dependency order; one `mutual` block of `partial def`s per `groups.ts` SCC; `-- no codec for <name>: <reason>` for a refusal, the reason byte-equal to `ValueCodec`'s). `oracle.ts` lost `codec`, `tupleCodec`, `keyKind`, `resolveAlias`, `numLiteral`, `leanStr`, `CodecContext.aliases`, `declCodec`, `refusedDeclarations`; it renders entries that reference `<Module>.Codec.enc_/dec_` and imports the owner module files. `stmt.ts#tslValueEncoder` and `ORACLE` are deleted: `throwValue` asks `codec.form`; `raw` passes through, a form renders, no form is `TSL-E509` with the form's text. `print.ts` owns the one `leanNumLiteral` (`expr.ts#numLit` calls it) and the one string writer (`leanStringLiteral`). Lean: tuple combinators `encTupLast/encTupCons/encTuple/encTuple0` and `decTupLast/decTupCons/decTuple/decTuple0` (the allowed `encTuple` family, `#guard`ed in `Tests/Oracle.lean`) and `encTagged`.
+- Deviation 1 (soundness, found by running Node against Lean): a union thrown under the opaque carrier cannot be `{variant}`. The DRT captures an opaque throw with `encodeUntyped`, so Node's value is the variant's record WITH its tag field (the Lean variant record has no tag field). `throwValue` therefore uses the structural flavour: every union, and every record that holds one, also gets `encS_<decl>` (tag via `TsLean.Oracle.encTagged`); typed positions (oracle result, declared thrown types) keep `{variant}`. The spec text "`(<form enc> v)`" is read as this. Without it a union throw would be a spurious DRT divergence.
+- Deviation 2: `leanCodec(form, view)` takes a `CodecView` (program codec + names + lone-surrogate refusals + groups), not `(form, at)`; `at` was unused because names are fully qualified. `codecBlock(mod, view)` likewise. A Lean `String` cannot hold a lone surrogate, so a field name/tag/member holding one is a codec refusal added by the Lean spelling, closed over references like the forms' own (old `leanStr` did the same); encoders never spell literals, so `throw "\uD800x"` (a `lit` type) still encodes (`lone-surrogate-literals.test.ts` unchanged and green).
+- Deviation 3: the front end refuses tuple types (`TSL-E115`, until T-CHK-06), and refuses a function that throws several types (`TSL-E240`). So record/union throws under the opaque carrier are reached as lists of records/unions (the single thrown type is then not one declared record), and tuple throws are tested from hand-built TSIR in `throw-values.test.ts`. `touches` amended: `codec.ts`, `program.ts` (`ProgramFacts.codec`), `lean-names.ts` (`codecNamespace`), `Tests/Oracle.lean`, `codec-block.test.ts`, the throw-values fixture, `spec/README.md`.
+- Baselines (before -> after): `rg -c TSL-E509 lean/TsLeanCorpus` 0 -> 0; oracle entries 102 -> 102 (0 refused both); oracle files 32 -> 32; PROVEN 586 -> 586 (`verify --gate` verdict pass both); `tsl-census --translate` TSL-E509 count: 0 in the committed `qadi-e2e.json`; NOT re-run (it writes `../qadi/node_modules/.cache` and builds there, forbidden by the brief until T-TRK-16): the planner re-runs it at T-VAL-EXIT, no change expected from E509.
+- Corpus diff (generator only, 129 files): (a) codecs moved from `<M>/Oracle.lean` into `<M>.lean` (`namespace <M>.Codec`), non-recursive ones as plain `def`; (b) `encS_*` for unions/records holding unions; (c) source maps' `leanLine`s shift by the inserted block; (d) numeric-literal text of the one writer: `(JsNum.int (3))` is now `(JsNum.int 3)` in oracle literals, control characters in oracle strings `\x01` not `\u0001`. No proof file changed or broke (`lake build TsLeanProofs` ok, `check-lean-axioms` clean).
+- Acceptance:
+  - `rg -n 'tslValueEncoder|resolveAlias|function numLiteral|function leanStr|function codec\(|function tupleCodec|function keyKind' packages/translate/src` -> only `function leanStringLiteral` (print.ts, the surviving one writer; the pattern prefix-matches it; with `\b` no match)
+  - `rg -n 'def enc_|def dec_' lean/TsLeanCorpus --glob '*/Oracle.lean'` -> no match; `namespace .*\.Codec` is in every module with a record or union
+  - `node scripts/gen-corpus-lean.mjs --check` twice -> exit 0, 129 files byte-identical both; `gen-tsir-goldens --check` exit 0
+  - `lake build TsLeanCorpus TsLeanProofs tsl-oracle` -> exit 0; `lake build TsLean.Tests.Oracle` exit 0; `node scripts/check-lean-axioms.mjs TsLeanCorpus` -> exit 0
+  - `pnpm vitest run packages/translate packages/tsir packages/drt packages/cli/test/verify.test.ts tests/vitest-projects.test.ts tests/test-tree-purity.test.ts tests/check-translate-imports.test.ts` -> exit 0, 86 files, 2373 passed (the conformance test: 28 + 20 key/tuple fixed rows, 200 well-typed, 200 ill-typed samples, 0 disagreements over >= 400; record/union/list-of-record throws agree with Node; tuple throws agree)
+  - `pnpm ts-lean drt --profile pr --jobs 4 --out "$(mktemp -d)"` -> exit 0, PASS (16603 cases)
+  - `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` -> exit 0; the digest is BYTE-IDENTICAL to main's (claims diff empty: `diff <(git show main:... | jq ...) <(jq ...)` empty); 586/586 PROVEN
+  - `node spec/scripts/check-registries.mjs && check-links.mjs && check-ccr.mjs` -> exit 0 (spec 009 rev 1.7 §7.3, 008 rev 1.32 TSL-E509 row, README rev 1.200 CCR-EL-200)
+  - `pnpm typecheck:packages` -> exit 0; `node scripts/check-front-hygiene.mjs` -> ok
+  - `node scripts/check-plan.mjs` -> exit 1 with exactly 2 errors, both the same CCR-order rule: `T-CHK-12`/`T-RUN-03`: "CCR-EL-199/198 is not above the register high-water CCR-EL-200". That is exactly the T-TRK-17 hotfix (claimed, in flight) symptom: my reserved CCR-EL-200 is in the register while 198/199 are still reserved by open tasks. It clears when T-TRK-17 lands; `pnpm check` NOT run (the diff touches no scripts/**, vitest config, package.json, lockfile, lakefile, toolchain or schema.ts: cheap gate applies).
+- Mutations (14, run against codec-block + throw-values + lone-surrogate + the conformance test): killed 11: plain def -> partial (codec-block), tuple decoder arity (conformance tuple rows), structural -> typed in throw (throw-values union rows), optional+option not unwrapped (codec-block), lone-surrogate refusal removed (lone-surrogate + codec-block), no dependency-order descent (codec-block), refusal text changed (codec-block), map key kind -> any (conformance), tuple encoder order reversed (throw-values tuple), union `encS` drops the tag (throw-values), recursion detection off (codec-block). Survivors: `raw` thrown value wrapped in `encRaw` (equivalent: `encRaw` is the identity) and a one-member `strIn` rendered `decEnum [x]` instead of `decLitStr x` (equivalent: `decLitStr lit := decEnum [lit]`); the negative-literal parenthesisation survived the first set and got a direct unit test (`leanNumLiteral`, `leanKeyKind numIn`, `leanDecoder numLit`) which kills it.
+- Gaps to file (a separate filer files them): (1) key ORDER of an opaque-throw record: Node's `encodeUntyped` follows object insertion order, Lean emits declared order, and a union's tag position is assumed first; `compare.ts` compares record fields by name so the DRT is order-insensitive, but `encodeUntyped` of `-0`, an optional present-`undefined` field and key-order-sensitive consumers differ from typed capture by design; (2) the front end cannot produce a thrown tuple or a mixed-type throw (E115/E240), so the throw-side tuple rows are from hand-built TSIR until T-CHK-06/T-P2-06; (3) the TSL-E509 spec row says `throw [{...} as A]` is now accepted; no remaining front-end negative example for records; (4) `qadi-e2e.json` not regenerated (see above); (5) a module named `<m>/codec.ts` shares its Lean namespace with `<m>.ts`'s `Codec` block; not reserved (only a loud Lean "already declared" if a name clashes), flag for T-NAME if wanted.
+- Open: none blocking. Next: T-VAL-06 reads the refusal texts byte-equal; T-CHK-06 can add tuple throws to the fixture.

@@ -6,24 +6,6 @@ import TsLeanCorpus.Apps.ServicePort
 
 namespace TsLeanCorpus.Oracle.Apps.ServicePort
 
--- no codec for DatabaseService: a function value cannot cross the oracle boundary
--- no codec for AuditService: a function value cannot cross the oracle boundary
--- no codec for ServicesAuditDatabase: type AuditService has no codec: a function value cannot cross the oracle boundary
--- no codec for ServicesDatabase: type DatabaseService has no codec: a function value cannot cross the oracle boundary
--- no codec for ServicesAudit: type AuditService has no codec: a function value cannot cross the oracle boundary
-mutual
-  /-- `User` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_User (x : TsLeanCorpus.Apps.ServicePort.Record_User) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("id", TsLean.Oracle.encStr x.id)] ++ [("name", TsLean.Oracle.encStr x.name)] ++ [("active", TsLean.Oracle.encBool x.active)])
-  /-- `{rec}` → `User`: declared fields only, required fields present. -/
-  partial def dec_Record_User (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.ServicePort.Record_User := do
-    let fields ← TsLean.Oracle.recFields ["id", "name", "active"] v
-    let f0 ← TsLean.Oracle.reqField fields "id" TsLean.Oracle.decStr
-    let f1 ← TsLean.Oracle.reqField fields "name" TsLean.Oracle.decStr
-    let f2 ← TsLean.Oracle.reqField fields "active" TsLean.Oracle.decBool
-    pure ({ id := f0, name := f1, active := f2 } : TsLeanCorpus.Apps.ServicePort.Record_User)
-end
-
 /-- `v:apps/service-port.ts#inactiveUser` (a module constant). -/
 def entry_0 : TsLean.Oracle.Entry
   | [] => .ok (TsLean.Oracle.encStr TsLeanCorpus.Apps.ServicePort.inactiveUser)

@@ -1,0 +1,332 @@
+import { declEdges, declarationGroups } from "@ts-lean/tsir"
+import type { KeyForm, TsirModule, TsirTypeDecl, ValueCodec, ValueForm } from "@ts-lean/tsir"
+import { FORM_REFUSALS } from "@ts-lean/tsir"
+import type { LeanNames } from "./lean-names.ts"
+import { mangleIdent } from "./names.ts"
+import { docCommentText, isWellFormedUtf16, leanNumLiteral, leanStringLiteral, lineCommentText } from "./print.ts"
+import type { ProgramIndex } from "./program.ts"
+import { idModule } from "@ts-lean/tsir"
+
+/* ------------------------------------------------------------------ *
+ * Lean codecs rendered from value forms (T-VAL-05, D-04 Decision 5,
+ * EL-COMP-009 §7.3).
+ *
+ * The translator does not decide which types have a `tsl-value/0` encoding:
+ * `ValueCodec.form` (`@ts-lean/tsir`) does, once. This module only RENDERS a
+ * form into `TsLean.Oracle` combinator terms (`leanCodec`, `leanKeyKind`) and
+ * the per-declaration record and union codecs into the declaring module's own
+ * file (`codecBlock`, namespace `<Module>.Codec`). The DRT oracle
+ * (`oracle.ts`) and a thrown value under the opaque error carrier
+ * (`stmt.ts`) use the same terms, so the value a thrown record is encoded to
+ * is the value the oracle decodes and observes.
+ *
+ * The one refusal this module adds to the form's own: a Lean `String` cannot
+ * hold a lone surrogate, so a record field name, a union tag or a literal /
+ * enum member holding one has no Lean codec term (`lone surrogate`). It is
+ * closed over references exactly like the form's refusals.
+ * ------------------------------------------------------------------ */
+
+const O = "TsLean.Oracle"
+
+/** A form (or declaration) that has no Lean codec term, and why. */
+export class CodecRefused extends Error {}
+
+/** A Lean string literal for `s`; a lone surrogate has no Lean `Char`, so it is refused. */
+function leanLit(s: string): string {
+  if (!isWellFormedUtf16(s)) throw new CodecRefused(`the name ${JSON.stringify(s)} contains a lone surrogate`)
+  return leanStringLiteral(s)
+}
+
+/** The module path of a TSIR type id (`t:apps/x.ts#N` → `apps/x.ts`). */
+function ownerPath(id: string): string {
+  const path = idModule(id)
+  if (path === undefined) throw new Error(`ts-lean internal error: ${id} is not a declaration id`)
+  return path
+}
+
+type CodecDecl = Extract<TsirTypeDecl, { k: "record" | "union" }>
+const hasCodec = (d: TsirTypeDecl): d is CodecDecl => d.k === "record" || d.k === "union"
+
+/** What rendering needs of a program: the codec, the names and the declarations the Lean cannot hold a codec of. */
+export interface CodecView {
+  readonly codec: ValueCodec
+  readonly names: LeanNames
+  readonly decls: ReadonlyMap<string, TsirTypeDecl>
+  /** Declarations with a form but no Lean codec term (a lone surrogate in a name), closed over references. */
+  readonly refused: ReadonlyMap<string, string>
+  /** Strongly connected components of the declaration graph (`@ts-lean/tsir` `groups.ts`). */
+  readonly groups: ReadonlyMap<string, readonly string[]>
+  /** The declarations that also get a structural encoder `encS_<site>`: every union, and every record that holds
+   * one (through fields, tuples, lists, maps, options and other records). */
+  readonly structural: ReadonlySet<string>
+}
+
+const views = new WeakMap<ProgramIndex, CodecView>()
+
+/** The codec view of a program (memoised per index: one program, one codec, one set of names). */
+export function codecView(program: ProgramIndex, names: LeanNames): CodecView {
+  const hit = views.get(program)
+  if (hit !== undefined) return hit
+  const { codec, types } = program.facts
+  const refused = new Map<string, string>()
+  const structural = new Set<string>()
+  const view: CodecView = { codec, names, decls: types, refused, groups: declarationGroups(types), structural }
+  // Intrinsic refusals first, then closure: rendering a declaration consults `refused` for its references, so a
+  // declaration that mentions a refused one is refused too (a fixpoint; order does not matter).
+  for (let changed = true; changed; ) {
+    changed = false
+    for (const decl of types.values()) {
+      if (!hasCodec(decl) || refused.has(decl.id)) continue
+      try {
+        declCodec(decl, view)
+      } catch (error) {
+        if (!(error instanceof CodecRefused)) throw error
+        refused.set(decl.id, error.message)
+        changed = true
+      }
+    }
+  }
+  // The structural set: a union, or a record with a field that mentions a member (a fixpoint over the references).
+  for (const decl of types.values()) if (decl.k === "union" && !refused.has(decl.id)) structural.add(decl.id)
+  for (let changed = true; changed; ) {
+    changed = false
+    for (const decl of types.values()) {
+      if (decl.k !== "record" || refused.has(decl.id) || structural.has(decl.id)) continue
+      const shape = codec.recordForm(decl.id)
+      if (shape.fields !== undefined && shape.fields.some((f) => formDecls(f.form).some((id) => structural.has(id)))) {
+        structural.add(decl.id)
+        changed = true
+      }
+    }
+  }
+  views.set(program, view)
+  return view
+}
+
+/** The record and union declarations a form mentions (deep, by id). */
+function formDecls(form: ValueForm): readonly string[] {
+  switch (form.k) {
+    case "record": case "union": return [form.decl]
+    case "list": return formDecls(form.elem)
+    case "option": return formDecls(form.some)
+    case "tuple": return form.elems.flatMap(formDecls)
+    case "map": return formDecls(form.value)
+    default: return []
+  }
+}
+
+/** The `KeyKind` term of a `Map`/`Set` key form. */
+export function leanKeyKind(key: KeyForm): string {
+  switch (key.k) {
+    case "num": case "str": case "bool": case "any": return `${O}.KeyKind.${key.k}`
+    case "strIn": return `(${O}.KeyKind.strIn [${key.members.map(leanLit).join(", ")}])`
+    case "numIn": return `(${O}.KeyKind.numIn [${key.members.map(leanNumLiteral).join(", ")}])`
+    case "boolIn": return `(${O}.KeyKind.boolIn [${key.members.map(String).join(", ")}])`
+  }
+}
+
+/** The qualified Lean name of the encoder (`enc`) or decoder (`dec`) of a record or union declaration. */
+function codecName(id: string, kind: "record" | "union", dir: "enc" | "dec" | "encS", names: LeanNames): string {
+  return `${names.codecNamespace(ownerPath(id))}.${dir}_${names.site(id, kind)}`
+}
+
+/** `{ enc, dec }` Lean terms for a value form: `enc : α → TslValue`, `dec : TsLean.Oracle.Dec α`, where `α` is the
+ * Lean carrier of the type the form was made from. Throws `CodecRefused` for a form whose Lean spelling does not
+ * exist (a lone surrogate, or a reference to a declaration that has none). */
+export function leanCodec(form: ValueForm, view: CodecView): { readonly enc: string; readonly dec: string } {
+  return { enc: leanEncoder(form, view), dec: leanDecoder(form, view) }
+}
+
+/** The encoder term of a form. `mode: "structural"` is the encoder the unguided capture of Node produces
+ * (`ValueCodec.encodeUntyped`: a union value is its variant's record with its tag field, no `{variant}` wrapper), for
+ * a value thrown under the opaque error carrier, which nothing types on the Node side; `typed` is the guided one.
+ * An encoder never spells a literal, so only a reference to a declaration with no codec can refuse it. */
+export function leanEncoder(form: ValueForm, view: CodecView, mode: "typed" | "structural" = "typed"): string {
+  switch (form.k) {
+    case "num": case "numLit": return `${O}.encNum`
+    case "str": case "strIn": return `${O}.encStr`
+    case "bool": case "boolLit": return `${O}.encBool`
+    case "undef": return `${O}.encUnit`
+    case "list": return `(${O}.encList ${leanEncoder(form.elem, view, mode)})`
+    case "option": return `(${O}.encOption ${leanEncoder(form.some, view, mode)})`
+    case "map": return `(${O}.encMap ${leanEncoder(form.value, view, mode)})`
+    case "set": return `${O}.encSet`
+    case "tuple": return leanTupleEncoder(form.elems.map((e) => leanEncoder(e, view, mode)))
+    case "record":
+    case "union": {
+      refuseIfNoCodec(form.decl, view)
+      return codecName(form.decl, form.k, mode === "structural" && view.structural.has(form.decl) ? "encS" : "enc", view.names)
+    }
+    case "raw": return `${O}.encRaw`
+  }
+}
+
+/** The decoder term of a form. */
+export function leanDecoder(form: ValueForm, view: CodecView): string {
+  switch (form.k) {
+    case "num": return `${O}.decNum`
+    case "str": return `${O}.decStr`
+    case "bool": return `${O}.decBool`
+    case "undef": return `${O}.decUnit`
+    case "numLit": return `(${O}.decLitNum ${leanNumLiteral(form.value)})`
+    case "boolLit": return `(${O}.decLitBool ${form.value ? "true" : "false"})`
+    case "strIn": return form.members.length === 1 ? `(${O}.decLitStr ${leanLit(form.members[0]!)})` : `(${O}.decEnum [${form.members.map(leanLit).join(", ")}])`
+    case "list": return `(${O}.decList ${leanDecoder(form.elem, view)})`
+    case "option": return `(${O}.decOption ${leanDecoder(form.some, view)})`
+    case "map": return `(${O}.decMap ${leanKeyKind(form.key)} ${leanDecoder(form.value, view)})`
+    case "set": return `(${O}.decSet ${leanKeyKind(form.key)})`
+    case "tuple": return leanTupleDecoder(form.elems.map((e) => leanDecoder(e, view)))
+    case "record":
+    case "union":
+      refuseIfNoCodec(form.decl, view)
+      return codecName(form.decl, form.k, "dec", view.names)
+    case "raw": return `${O}.decRaw`
+  }
+}
+
+function refuseIfNoCodec(decl: string, view: CodecView): void {
+  const why = view.refused.get(decl)
+  if (why !== undefined) throw new CodecRefused(FORM_REFUSALS.noCodec(view.decls.get(decl)?.name ?? decl, why))
+}
+
+/** A tuple is an array on the JS side and a right-nested product in Lean (a one-element tuple is the element): the
+ * item codecs are chained with `encTupCons`/`decTupCons` and closed by `encTuple`/`decTuple n`, so no term needs
+ * the product type spelled out. */
+function leanTupleEncoder(parts: readonly string[]): string {
+  const n = parts.length
+  if (n === 0) return `${O}.encTuple0`
+  let items = `(${O}.encTupLast ${parts[n - 1]!})`
+  for (let i = n - 2; i >= 0; i -= 1) items = `(${O}.encTupCons ${parts[i]!} ${items})`
+  return `(${O}.encTuple ${items})`
+}
+
+function leanTupleDecoder(parts: readonly string[]): string {
+  const n = parts.length
+  if (n === 0) return `${O}.decTuple0`
+  let items = `(${O}.decTupLast ${parts[n - 1]!})`
+  for (let i = n - 2; i >= 0; i -= 1) items = `(${O}.decTupCons ${parts[i]!} ${items})`
+  return `(${O}.decTuple ${n} ${items})`
+}
+
+/** The Lean definitions of one record or union declaration's codec pair, `keyword` being `def` or `partial def`.
+ * Throws `CodecRefused` when the declaration has no codec. */
+function declCodec(decl: CodecDecl, view: CodecView, keyword: "def" | "partial def" = "def"): readonly string[] {
+  const { names, codec } = view
+  const lean = names.ref(decl.id, decl.k)
+  const enc = `enc_${names.site(decl.id, decl.k)}`
+  const dec = `dec_${names.site(decl.id, decl.k)}`
+  const encS = `encS_${names.site(decl.id, decl.k)}`
+  if (decl.k === "record") {
+    const shape = codec.recordForm(decl.id)
+    if (shape.fields === undefined) throw new CodecRefused((shape as { readonly refused: string }).refused)
+    const fields = shape.fields.map((f, i) => {
+      // `name?: T` and `name?: T | undefined` are both one `Option T` field in Lean (emit.ts `structureLines`).
+      const form = f.optional && f.form.k === "option" ? f.form.some : f.form
+      return { f, form, c: leanCodec(form, view), local: `f${i}`, name: leanLit(f.name), proj: mangleIdent(f.name) }
+    })
+    const encOf = (pick: (x: (typeof fields)[number]) => string): string => {
+      const parts = fields.map((x) => (x.f.optional ? `${O}.optEnc ${x.name} ${pick(x)} x.${x.proj}` : `[(${x.name}, ${pick(x)} x.${x.proj})]`))
+      return `TsLean.TslValue.recV (${parts.length === 0 ? "[]" : parts.join(" ++ ")})`
+    }
+    const lines = [
+      `  /-- \`${docCommentText(decl.name)}\` → \`{rec}\` in declaration order (§4); an absent optional field stays absent. -/`,
+      `  ${keyword} ${enc} (${fields.length === 0 ? "_x" : "x"} : ${lean}) : TsLean.TslValue :=`,
+      `    ${encOf((x) => x.c.enc)}`,
+      `  /-- \`{rec}\` → \`${docCommentText(decl.name)}\`: declared fields only, required fields present. -/`,
+      `  ${keyword} ${dec} (v : TsLean.TslValue) : Except ${O}.DecodeError ${lean} := do`,
+      `    let ${fields.length === 0 ? "_fields" : "fields"} ← ${O}.recFields [${fields.map((x) => x.name).join(", ")}] v`,
+      ...fields.map(({ f, c, local, name }) => `    let ${local} ← ${f.optional ? `${O}.optField` : `${O}.reqField`} fields ${name} ${c.dec}`),
+      `    pure ({ ${fields.map(({ local, proj }) => `${proj} := ${local}`).join(", ")} } : ${lean})`,
+    ]
+    if (view.structural.has(decl.id)) {
+      lines.push(
+        `  /-- \`${docCommentText(decl.name)}\` → the structural \`{rec}\` an unguided capture of the value gives (a union field is its variant's record). -/`,
+        `  ${keyword} ${encS} (x : ${lean}) : TsLean.TslValue :=`,
+        `    ${encOf((x) => leanEncoder(x.form, view, "structural"))}`,
+      )
+    }
+    return lines
+  }
+  const shape = codec.unionForm(decl.id)
+  if (shape.variants === undefined) throw new CodecRefused((shape as { readonly refused: string }).refused)
+  const variants = shape.variants.map((v) => {
+    const record = view.decls.get(v.record)
+    if (record === undefined || record.k !== "record") throw new CodecRefused(FORM_REFUSALS.noDeclaration(v.record))
+    const why = view.refused.get(record.id)
+    if (why !== undefined) throw new CodecRefused(`variant ${v.tag} of ${decl.name} has no codec: ${why}`)
+    return {
+      tag: leanLit(v.tag),
+      ctor: mangleIdent(v.tag),
+      enc: codecName(record.id, "record", "enc", names),
+      encS: codecName(record.id, "record", view.structural.has(record.id) ? "encS" : "enc", names),
+      dec: codecName(record.id, "record", "dec", names),
+    }
+  })
+  return [
+    `  /-- \`${docCommentText(decl.name)}\` → \`{variant: [tag, rec]}\` (§4; the tag is the constructor). -/`,
+    `  ${keyword} ${enc} : ${lean} → TsLean.TslValue`,
+    ...variants.map((v) => `    | .${v.ctor} r => TsLean.TslValue.variant ${v.tag} (${v.enc} r)`),
+    `  /-- \`{variant}\` → \`${docCommentText(decl.name)}\`: an undeclared tag is malformed. -/`,
+    `  ${keyword} ${dec} (v : TsLean.TslValue) : Except ${O}.DecodeError ${lean} :=`,
+    `    match v with`,
+    ...variants.map((v) => `    | .variant ${v.tag} r => ${lean}.${v.ctor} <$> ${v.dec} r`),
+    `    | v => ${O}.malformed ${leanLit(`a variant of ${decl.name}`)} v`,
+    `  /-- \`${docCommentText(decl.name)}\` → the structural encoding an unguided capture of the value gives: the variant's record with its tag field, no \`{variant}\` wrapper. -/`,
+    `  ${keyword} ${encS} : ${lean} → TsLean.TslValue`,
+    ...variants.map((v) => `    | .${v.ctor} r => ${O}.encTagged ${leanLit(shape.tagField ?? decl.tagField)} ${v.tag} (${v.encS} r)`),
+  ]
+}
+
+/** Why `decl` has no codec term, or `null`: the codec's own refusal text (byte-equal to `ValueCodec`'s), or the
+ * Lean spelling's. */
+export function declCodecRefusal(decl: TsirTypeDecl, view: CodecView): string | null {
+  if (!hasCodec(decl)) return null
+  const shape = decl.k === "record" ? view.codec.recordForm(decl.id) : view.codec.unionForm(decl.id)
+  if ("refused" in shape) return shape.refused
+  return view.refused.get(decl.id) ?? null
+}
+
+/** The `namespace <Module>.Codec` block of a module file: the encoder/decoder pair of every record and union the
+ * module declares, in dependency order, after the module's types and before its functions. A declaration outside a
+ * recursive group is a plain `def` pair (unfoldable, so a proof over a throw path can see through it); each
+ * recursive group (`groups.ts`: a strongly connected component of the declaration graph) is one `mutual … end`
+ * block of `partial def`s. A declaration with no codec gets a `-- no codec for <name>: <reason>` comment line.
+ * Empty when the module declares no record or union. */
+export function codecBlock(mod: TsirModule, view: CodecView): readonly string[] {
+  const own = mod.types.filter(hasCodec)
+  if (own.length === 0) return []
+  const namespace = view.names.codecNamespace(mod.path)
+  const live = new Set<string>()
+  const notes: string[] = []
+  for (const decl of own) {
+    const why = declCodecRefusal(decl, view)
+    if (why === null) live.add(decl.id)
+    else notes.push(`  -- no codec for ${lineCommentText(decl.name)}: ${lineCommentText(why)}`)
+  }
+  const order = new Map(own.map((d, i) => [d.id as string, i] as const))
+  const body: string[] = []
+  const visited = new Set<string>()
+  const visit = (id: string): void => {
+    if (visited.has(id)) return
+    const decl = view.decls.get(id)
+    if (decl === undefined) return
+    const group = view.groups.get(id) ?? [id]
+    for (const member of group) visited.add(member)
+    // Everything the group's codecs call is defined first (the group graph is acyclic).
+    for (const member of group) {
+      for (const edge of declEdges(view.decls.get(member)!)) if (!group.includes(edge.id)) visit(edge.id)
+    }
+    const members = group.filter((m) => live.has(m)).sort((a, b) => order.get(a)! - order.get(b)!)
+    if (members.length === 0) return
+    const recursive = group.length > 1 || declEdges(decl).some((edge) => edge.id === id)
+    if (recursive) {
+      body.push("  mutual")
+      for (const member of members) body.push(...declCodec(view.decls.get(member) as CodecDecl, view, "partial def").map((l) => `  ${l}`))
+      body.push("  end")
+    } else {
+      body.push(...declCodec(decl as CodecDecl, view))
+    }
+  }
+  for (const decl of own) visit(decl.id)
+  return [`namespace ${namespace}`, `  -- codecs of ${lineCommentText(mod.path)}'s records and unions (T-VAL-05) — do not edit`, ...notes, ...body, `end ${namespace}`]
+}

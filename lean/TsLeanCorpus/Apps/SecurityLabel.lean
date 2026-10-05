@@ -15,6 +15,19 @@ abbrev Record_SecurityLabel := TsLeanCorpus.Shapes.Shape_compartments_level_629e
 abbrev Enum_EnumDominatedByDominatesIncomparable := TsLean.JsString
 end TsLeanCorpus.Apps.SecurityLabel
 
+namespace TsLeanCorpus.Apps.SecurityLabel.Codec
+  -- codecs of apps/security-label.ts's records and unions (T-VAL-05) — do not edit
+  /-- `SecurityLabel` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_SecurityLabel (x : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("level", TsLean.Oracle.encNum x.level)] ++ [("compartments", (TsLean.Oracle.encList TsLean.Oracle.encStr) x.compartments)])
+  /-- `{rec}` → `SecurityLabel`: declared fields only, required fields present. -/
+  def dec_Record_SecurityLabel (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel := do
+    let fields ← TsLean.Oracle.recFields ["level", "compartments"] v
+    let f0 ← TsLean.Oracle.reqField fields "level" TsLean.Oracle.decNum
+    let f1 ← TsLean.Oracle.reqField fields "compartments" (TsLean.Oracle.decList TsLean.Oracle.decStr)
+    pure ({ level := f0, compartments := f1 } : TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel)
+end TsLeanCorpus.Apps.SecurityLabel.Codec
+
 namespace TsLeanCorpus.Apps.SecurityLabel
 -- generated from apps/security-label.ts — do not edit
 def covers {ε : Type} (wider : (List TsLean.JsString)) (narrower : (List TsLean.JsString)) : TsLean.JsResult ε Bool :=

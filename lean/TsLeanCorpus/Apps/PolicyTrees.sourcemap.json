@@ -17,7 +17,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PolicyTrees.evalChain",
-      "leanLine": 18,
+      "leanLine": 34,
       "spanSource": "tsir",
       "ts": {
         "column": 26,

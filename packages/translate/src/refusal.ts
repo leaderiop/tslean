@@ -23,7 +23,7 @@ export const TRANSLATOR_CODES = {
   "TSL-E506": "A `break` leaves a `switch` case from a position the translator cannot restructure.",
   "TSL-E507": "The declaration uses a function or constant the translator refused, or a declaration the translated program does not contain.",
   "TSL-E508": "A local is declared without an initialiser and its type has no `undefined`.",
-  "TSL-E509": "A thrown value has no exact `TslValue` encoding under the opaque error carrier.",
+  "TSL-E509": "A thrown value's type has no `tsl-value/0` form (null, bigint, a function, an option of null, an alias-only cycle, or a refused declaration).",
   "TSL-E511": "The declaration mentions a declaration of another module on the same import cycle; a Lean import cannot be cyclic.",
   "TSL-E512": "A value flows into a declared type the translation cannot convert to.",
 } as const

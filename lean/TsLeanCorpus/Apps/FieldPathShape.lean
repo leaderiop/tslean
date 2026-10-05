@@ -19,6 +19,19 @@ abbrev Enum_EnumBLessAIncomparable := TsLean.JsString
 abbrev Enum_EnumALessBIncomparable := TsLean.JsString
 end TsLeanCorpus.Apps.FieldPathShape
 
+namespace TsLeanCorpus.Apps.FieldPathShape.Codec
+  -- codecs of apps/field-path-shape.ts's records and unions (T-VAL-05) — do not edit
+  /-- `SpecShape` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_SpecShape (x : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("path", (TsLean.Oracle.encList TsLean.Oracle.encStr) x.path)] ++ [("reach", TsLean.Oracle.encNum x.reach)])
+  /-- `{rec}` → `SpecShape`: declared fields only, required fields present. -/
+  def dec_Record_SpecShape (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape := do
+    let fields ← TsLean.Oracle.recFields ["path", "reach"] v
+    let f0 ← TsLean.Oracle.reqField fields "path" (TsLean.Oracle.decList TsLean.Oracle.decStr)
+    let f1 ← TsLean.Oracle.reqField fields "reach" TsLean.Oracle.decNum
+    pure ({ path := f0, reach := f1 } : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape)
+end TsLeanCorpus.Apps.FieldPathShape.Codec
+
 namespace TsLeanCorpus.Apps.FieldPathShape
 -- generated from apps/field-path-shape.ts — do not edit
 def samePath {ε : Type} (a : (List TsLean.JsString)) (b : (List TsLean.JsString)) : TsLean.JsResult ε Bool :=

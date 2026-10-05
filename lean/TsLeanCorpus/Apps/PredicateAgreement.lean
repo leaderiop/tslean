@@ -19,6 +19,28 @@ abbrev Enum_EnumGteLtNeq := TsLean.JsString
 abbrev Enum_EnumGteLt := TsLean.JsString
 end TsLeanCorpus.Apps.PredicateAgreement
 
+namespace TsLeanCorpus.Apps.PredicateAgreement.Codec
+  -- codecs of apps/predicate-agreement.ts's records and unions (T-VAL-05) — do not edit
+  /-- `Compare` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_Compare (x : TsLeanCorpus.Apps.PredicateAgreement.Record_Compare) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("op", TsLean.Oracle.encStr x.op)] ++ [("bound", TsLean.Oracle.encNum x.bound)])
+  /-- `{rec}` → `Compare`: declared fields only, required fields present. -/
+  def dec_Record_Compare (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PredicateAgreement.Record_Compare := do
+    let fields ← TsLean.Oracle.recFields ["op", "bound"] v
+    let f0 ← TsLean.Oracle.reqField fields "op" (TsLean.Oracle.decEnum ["Eq", "Gte", "Lt", "Neq"])
+    let f1 ← TsLean.Oracle.reqField fields "bound" TsLean.Oracle.decNum
+    pure ({ op := f0, bound := f1 } : TsLeanCorpus.Apps.PredicateAgreement.Record_Compare)
+  /-- `RowFilter` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_RowFilter (x : TsLeanCorpus.Apps.PredicateAgreement.Record_RowFilter) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("op", TsLean.Oracle.encStr x.op)] ++ [("value", TsLean.Oracle.encNum x.value)])
+  /-- `{rec}` → `RowFilter`: declared fields only, required fields present. -/
+  def dec_Record_RowFilter (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PredicateAgreement.Record_RowFilter := do
+    let fields ← TsLean.Oracle.recFields ["op", "value"] v
+    let f0 ← TsLean.Oracle.reqField fields "op" (TsLean.Oracle.decEnum ["Eq", "Gte", "Lt", "Neq"])
+    let f1 ← TsLean.Oracle.reqField fields "value" TsLean.Oracle.decNum
+    pure ({ op := f0, value := f1 } : TsLeanCorpus.Apps.PredicateAgreement.Record_RowFilter)
+end TsLeanCorpus.Apps.PredicateAgreement.Codec
+
 namespace TsLeanCorpus.Apps.PredicateAgreement
 -- generated from apps/predicate-agreement.ts — do not edit
 def compileLeaf {ε : Type} (c : TsLeanCorpus.Apps.PredicateAgreement.Record_Compare) : TsLean.JsResult ε TsLeanCorpus.Apps.PredicateAgreement.Record_RowFilter :=

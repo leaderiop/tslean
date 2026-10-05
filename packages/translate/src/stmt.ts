@@ -3,7 +3,8 @@ import { leanDo, paren, raw } from "./leandoc.ts"
 import { print } from "./print.ts"
 import type { Emission } from "./expr.ts"
 import type { DeclarationScope } from "./scope.ts"
-import { declsOf, emitExpr, emitIndex, indentBlock, iterableList, testDoc, tyOf } from "./expr.ts"
+import { CodecRefused, codecView, leanEncoder } from "./codec.ts"
+import { emitExpr, emitIndex, indentBlock, iterableList, testDoc, tyOf } from "./expr.ts"
 import { isNilType, isOptionType } from "./types.ts"
 import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
 import { mangleIdent } from "./names.ts"
@@ -374,71 +375,34 @@ function emitKeptIndex(init: Extract<TsirExpr, { readonly k: "index" }>, declare
  *
  *  - Under the opaque carrier `TsLean.TslValue` (the thrown type is not a
  *    declared record/union): the value's `tsl-value/0` encoding, by the
- *    encoders the DRT oracle decodes and observes a throw with
- *    (`TsLean.Oracle.enc*`, EL-COMP-009), so the Lean throw is the JS one:
- *    `throw 7` is `throwJs (TsLean.Oracle.encNum (JsNum.int 7))`, i.e. `.int 7`.
- *    A value already of the carrier (a rethrown catch binding, an opaque
- *    library value) is thrown as it is. A value with no encoding in the
- *    library — a record or union (their codecs live in the oracle modules,
- *    not in the corpus), `null`, a `bigint`, a function, a tuple — is
- *    `TSL-E509`, never an ill-typed `throwJs`.
+ *    encoder the type's value form renders to (`ValueCodec.form`, `leanCodec`;
+ *    T-VAL-05) in its structural flavour - the DRT captures a throw under the
+ *    opaque carrier without a type (`ValueCodec.encodeUntyped`), so a union
+ *    value is its variant's record, not `{variant}` - so the Lean throw is the
+ *    JS one: `throw 7` is
+ *    `throwJs (TsLean.Oracle.encNum (JsNum.int 7))`, i.e. `.int 7`, and a
+ *    thrown record, union or tuple is encoded by its declaring module's
+ *    `<Module>.Codec.enc_<decl>`. A value already of the carrier (a rethrown
+ *    catch binding, an opaque library value: the `raw` form) is thrown as it
+ *    is. A type with no form (`null`, a `bigint`, a function, an option of
+ *    `null`, an alias-only cycle, a refused declaration) is `TSL-E509` with
+ *    the form's own reason, never an ill-typed `throwJs`.
  *  - Under a declared record or union: the value coerced to it (a variant
  *    record thrown where the union is declared takes its constructor). */
 function thrownValue(e: Emission, type: TsirType, ctx: DeclarationScope): Emission {
   if (ctx.errName === "TsLean.TslValue") {
-    const enc = tslValueEncoder(type, ctx, new Set())
-    if (enc === undefined) return refuse("TSL-E509", `a thrown \`${type.k}\` value has no exact \`tsl-value/0\` encoding under the opaque error carrier \`TsLean.TslValue\``)
-    if (enc === null) return e
-    return { bindings: e.bindings, doc: raw(`(${enc} ${renderDoc(paren(e.doc))})`) }
+    const outcome = ctx.program.facts.codec.form(type)
+    if ("refused" in outcome) return refuse("TSL-E509", outcome.refused)
+    if (outcome.form.k === "raw") return e
+    try {
+      return { bindings: e.bindings, doc: raw(`(${leanEncoder(outcome.form, codecView(ctx.program, ctx.lean), "structural")} ${renderDoc(paren(e.doc))})`) }
+    } catch (error) {
+      if (error instanceof CodecRefused) return refuse("TSL-E509", error.message)
+      throw error
+    }
   }
   // Under a declared record or union the value was converted at its flow site (`emitExpr`).
   return e
-}
-
-const ORACLE = "TsLean.Oracle"
-
-/** The `TsLean.Oracle` encoder of a value of `type` into `TslValue` (`null`:
- * the value is a `TslValue` already; `undefined`: no encoder). */
-function tslValueEncoder(type: TsirType, ctx: DeclarationScope, aliases: Set<string>): string | null | undefined {
-  switch (type.k) {
-    case "opaque":
-    case "lib":
-      return null
-    case "num":
-      return `${ORACLE}.encNum`
-    case "str":
-      return `${ORACLE}.encStr`
-    case "bool":
-      return `${ORACLE}.encBool`
-    case "undef":
-    case "void":
-      return `${ORACLE}.encUnit`
-    case "lit":
-      return typeof type.value === "number" ? `${ORACLE}.encNum` : typeof type.value === "string" ? `${ORACLE}.encStr` : `${ORACLE}.encBool`
-    case "array": {
-      const elem = tslValueEncoder(type.elem, ctx, aliases)
-      return elem === undefined ? undefined : `(${ORACLE}.encList ${elem ?? `${ORACLE}.encRaw`})`
-    }
-    case "option": {
-      if (type.none !== "undef") return undefined
-      const some = tslValueEncoder(type.some, ctx, aliases)
-      return some === undefined ? undefined : `(${ORACLE}.encOption ${some ?? `${ORACLE}.encRaw`})`
-    }
-    case "map": {
-      const value = tslValueEncoder(type.value, ctx, aliases)
-      return value === undefined ? undefined : `(${ORACLE}.encMap ${value ?? `${ORACLE}.encRaw`})`
-    }
-    case "set":
-      return `${ORACLE}.encSet`
-    case "ref": {
-      const decl = declsOf(ctx).get(type.decl)
-      if (decl?.k === "enum") return `${ORACLE}.encStr`
-      if (decl?.k === "alias" && !aliases.has(type.decl)) return tslValueEncoder(decl.target, ctx, new Set([...aliases, type.decl]))
-      return undefined
-    }
-    default:
-      return undefined
-  }
 }
 
 function emitSwitch(stmt: Extract<TsirStmt, { readonly k: "switch" }>, ctx: DeclarationScope, flow: Flow): readonly string[] {

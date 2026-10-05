@@ -69,7 +69,7 @@
     {
       "kind": "constant",
       "lean": "TsLeanCorpus.Apps.ServicePort.inactiveUser",
-      "leanLine": 26,
+      "leanLine": 45,
       "spanSource": "tsir",
       "ts": {
         "column": 1,

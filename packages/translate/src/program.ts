@@ -1,7 +1,7 @@
-import type { TsirConst, TsirFunction, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { TsirConst, TsirFunction, TsirModule, TsirType, TsirTypeDecl, ValueCodec } from "@ts-lean/tsir"
 import type { TypeDecls } from "./types.ts"
 import type { TranslatorCode } from "./refusal.ts"
-import { idModule, idName } from "@ts-lean/tsir"
+import { idModule, idName, typeTable, valueCodec } from "@ts-lean/tsir"
 
 /** The program reference graph (T-REF-01, D-05 Decision 3).
  *
@@ -44,6 +44,8 @@ export interface ProgramFacts {
   readonly functions: ReadonlyMap<string, { readonly params: readonly TsirType[]; readonly result: TsirType }>
   /** The functions (by `v:` id) that throw, closed over calls across modules. */
   readonly throwers: ReadonlySet<string>
+  /** The program's `tsl-value/0` codec (D-04): the one place that decides which types have a form. */
+  readonly codec: ValueCodec
 }
 
 /** A strongly connected component of a module's functions (ids). */
@@ -327,11 +329,13 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
   close(throwers)
   close(reach)
 
+  const types: TypeDecls = new Map(sorted.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
   const facts: ProgramFacts = {
-    types: new Map(sorted.flatMap((m) => m.types.map((d) => [d.id as string, d] as const))),
+    types,
     constants: new Map(sorted.flatMap((m) => m.constants.map((c) => [c.id as string, c.type] as const))),
     functions: new Map(sorted.flatMap((m) => m.functions.map((f) => [f.id as string, { params: f.params.map((p) => p.type), result: f.result }] as const))),
     throwers,
+    codec: valueCodec(typeTable(types)),
   }
 
   const orderMemo = new Map<string, readonly EmitGroup[]>()

@@ -34,6 +34,61 @@ def Union_UnionFailedTransferred.tsAs_Transferred : TsLeanCorpus.Apps.LedgerServ
   | _ => none
 end TsLeanCorpus.Apps.LedgerService
 
+namespace TsLeanCorpus.Apps.LedgerService.Codec
+  -- codecs of apps/ledger-service.ts's records and unions (T-VAL-05) — do not edit
+  /-- `Account` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_Account (x : TsLeanCorpus.Apps.LedgerService.Record_Account) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("account", TsLean.Oracle.encStr x.account)] ++ [("balance", TsLean.Oracle.encNum x.balance)])
+  /-- `{rec}` → `Account`: declared fields only, required fields present. -/
+  def dec_Record_Account (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.LedgerService.Record_Account := do
+    let fields ← TsLean.Oracle.recFields ["account", "balance"] v
+    let f0 ← TsLean.Oracle.reqField fields "account" TsLean.Oracle.decStr
+    let f1 ← TsLean.Oracle.reqField fields "balance" TsLean.Oracle.decNum
+    pure ({ account := f0, balance := f1 } : TsLeanCorpus.Apps.LedgerService.Record_Account)
+  /-- `TransferOutcome` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_TransferOutcome (x : TsLeanCorpus.Apps.LedgerService.Record_TransferOutcome) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("accounts", (TsLean.Oracle.encList TsLeanCorpus.Apps.LedgerService.Codec.enc_Record_Account) x.accounts)] ++ [("error", TsLean.Oracle.encStr x.error)])
+  /-- `{rec}` → `TransferOutcome`: declared fields only, required fields present. -/
+  def dec_Record_TransferOutcome (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.LedgerService.Record_TransferOutcome := do
+    let fields ← TsLean.Oracle.recFields ["_tag", "accounts", "error"] v
+    let f0 ← TsLean.Oracle.reqField fields "_tag" (TsLean.Oracle.decEnum ["Failed", "Transferred"])
+    let f1 ← TsLean.Oracle.reqField fields "accounts" (TsLean.Oracle.decList TsLeanCorpus.Apps.LedgerService.Codec.dec_Record_Account)
+    let f2 ← TsLean.Oracle.reqField fields "error" TsLean.Oracle.decStr
+    pure ({ _tag := f0, accounts := f1, error := f2 } : TsLeanCorpus.Apps.LedgerService.Record_TransferOutcome)
+  /-- `RecordFailed` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_RecordFailed (x : TsLeanCorpus.Apps.LedgerService.Record_RecordFailed) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("accounts", (TsLean.Oracle.encList TsLeanCorpus.Apps.LedgerService.Codec.enc_Record_Account) x.accounts)] ++ [("error", TsLean.Oracle.encStr x.error)])
+  /-- `{rec}` → `RecordFailed`: declared fields only, required fields present. -/
+  def dec_Record_RecordFailed (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.LedgerService.Record_RecordFailed := do
+    let fields ← TsLean.Oracle.recFields ["accounts", "error"] v
+    let f0 ← TsLean.Oracle.reqField fields "accounts" (TsLean.Oracle.decList TsLeanCorpus.Apps.LedgerService.Codec.dec_Record_Account)
+    let f1 ← TsLean.Oracle.reqField fields "error" TsLean.Oracle.decStr
+    pure ({ accounts := f0, error := f1 } : TsLeanCorpus.Apps.LedgerService.Record_RecordFailed)
+  /-- `RecordTransferred` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_RecordTransferred (x : TsLeanCorpus.Apps.LedgerService.Record_RecordTransferred) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("accounts", (TsLean.Oracle.encList TsLeanCorpus.Apps.LedgerService.Codec.enc_Record_Account) x.accounts)] ++ [("error", TsLean.Oracle.encStr x.error)])
+  /-- `{rec}` → `RecordTransferred`: declared fields only, required fields present. -/
+  def dec_Record_RecordTransferred (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.LedgerService.Record_RecordTransferred := do
+    let fields ← TsLean.Oracle.recFields ["accounts", "error"] v
+    let f0 ← TsLean.Oracle.reqField fields "accounts" (TsLean.Oracle.decList TsLeanCorpus.Apps.LedgerService.Codec.dec_Record_Account)
+    let f1 ← TsLean.Oracle.reqField fields "error" TsLean.Oracle.decStr
+    pure ({ accounts := f0, error := f1 } : TsLeanCorpus.Apps.LedgerService.Record_RecordTransferred)
+  /-- `UnionFailedTransferred` → `{variant: [tag, rec]}` (§4; the tag is the constructor). -/
+  def enc_Union_UnionFailedTransferred : TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferred → TsLean.TslValue
+    | .Failed r => TsLean.TslValue.variant "Failed" (TsLeanCorpus.Apps.LedgerService.Codec.enc_Record_RecordFailed r)
+    | .Transferred r => TsLean.TslValue.variant "Transferred" (TsLeanCorpus.Apps.LedgerService.Codec.enc_Record_RecordTransferred r)
+  /-- `{variant}` → `UnionFailedTransferred`: an undeclared tag is malformed. -/
+  def dec_Union_UnionFailedTransferred (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferred :=
+    match v with
+    | .variant "Failed" r => TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferred.Failed <$> TsLeanCorpus.Apps.LedgerService.Codec.dec_Record_RecordFailed r
+    | .variant "Transferred" r => TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferred.Transferred <$> TsLeanCorpus.Apps.LedgerService.Codec.dec_Record_RecordTransferred r
+    | v => TsLean.Oracle.malformed "a variant of UnionFailedTransferred" v
+  /-- `UnionFailedTransferred` → the structural encoding an unguided capture of the value gives: the variant's record with its tag field, no `{variant}` wrapper. -/
+  def encS_Union_UnionFailedTransferred : TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferred → TsLean.TslValue
+    | .Failed r => TsLean.Oracle.encTagged "_tag" "Failed" (TsLeanCorpus.Apps.LedgerService.Codec.enc_Record_RecordFailed r)
+    | .Transferred r => TsLean.Oracle.encTagged "_tag" "Transferred" (TsLeanCorpus.Apps.LedgerService.Codec.enc_Record_RecordTransferred r)
+end TsLeanCorpus.Apps.LedgerService.Codec
+
 namespace TsLeanCorpus.Apps.LedgerService
 -- generated from apps/ledger-service.ts — do not edit
 def applyCredit {ε : Type} (accounts : (List TsLeanCorpus.Apps.LedgerService.Record_Account)) (account : TsLean.JsString) (amount : TsLean.JsNum) : TsLean.JsResult ε (List TsLeanCorpus.Apps.LedgerService.Record_Account) :=

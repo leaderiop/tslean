@@ -21,6 +21,25 @@ abbrev Record_ServicesDatabase := TsLeanCorpus.Shapes.Shape_Database_c0e64d95
 abbrev Record_ServicesAudit := TsLeanCorpus.Shapes.Shape_Audit_a1fc5fe7
 end TsLeanCorpus.Apps.ServicePort
 
+namespace TsLeanCorpus.Apps.ServicePort.Codec
+  -- codecs of apps/service-port.ts's records and unions (T-VAL-05) — do not edit
+  -- no codec for DatabaseService: field findUser: a function value cannot cross the oracle boundary
+  -- no codec for AuditService: field record: a function value cannot cross the oracle boundary
+  -- no codec for ServicesAuditDatabase: field Audit: type AuditService has no codec: field record: a function value cannot cross the oracle boundary
+  -- no codec for ServicesDatabase: field Database: type DatabaseService has no codec: field findUser: a function value cannot cross the oracle boundary
+  -- no codec for ServicesAudit: field Audit: type AuditService has no codec: field record: a function value cannot cross the oracle boundary
+  /-- `User` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_User (x : TsLeanCorpus.Apps.ServicePort.Record_User) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("id", TsLean.Oracle.encStr x.id)] ++ [("name", TsLean.Oracle.encStr x.name)] ++ [("active", TsLean.Oracle.encBool x.active)])
+  /-- `{rec}` → `User`: declared fields only, required fields present. -/
+  def dec_Record_User (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.ServicePort.Record_User := do
+    let fields ← TsLean.Oracle.recFields ["id", "name", "active"] v
+    let f0 ← TsLean.Oracle.reqField fields "id" TsLean.Oracle.decStr
+    let f1 ← TsLean.Oracle.reqField fields "name" TsLean.Oracle.decStr
+    let f2 ← TsLean.Oracle.reqField fields "active" TsLean.Oracle.decBool
+    pure ({ id := f0, name := f1, active := f2 } : TsLeanCorpus.Apps.ServicePort.Record_User)
+end TsLeanCorpus.Apps.ServicePort.Codec
+
 namespace TsLeanCorpus.Apps.ServicePort
 -- generated from apps/service-port.ts — do not edit
 def inactiveUser : TsLean.JsString := (TsLean.JsString.ofUtf16 "InactiveUser")

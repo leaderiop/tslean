@@ -6,21 +6,9 @@ import TsLeanCorpus.Apps.EvaluatorKernels
 
 namespace TsLeanCorpus.Oracle.Apps.EvaluatorKernels
 
-mutual
-  /-- `ErrorCode` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_ErrorCode (x : TsLeanCorpus.Apps.EvaluatorKernels.Record_ErrorCode) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("tag", TsLean.Oracle.encStr x.tag)] ++ [("code", TsLean.Oracle.encNum x.code)])
-  /-- `{rec}` → `ErrorCode`: declared fields only, required fields present. -/
-  partial def dec_Record_ErrorCode (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.EvaluatorKernels.Record_ErrorCode := do
-    let fields ← TsLean.Oracle.recFields ["tag", "code"] v
-    let f0 ← TsLean.Oracle.reqField fields "tag" TsLean.Oracle.decStr
-    let f1 ← TsLean.Oracle.reqField fields "code" TsLean.Oracle.decNum
-    pure ({ tag := f0, code := f1 } : TsLeanCorpus.Apps.EvaluatorKernels.Record_ErrorCode)
-end
-
 /-- `v:apps/evaluator-kernels.ts#ERROR_CODES` (a module constant). -/
 def entry_0 : TsLean.Oracle.Entry
-  | [] => .ok ((TsLean.Oracle.encList TsLeanCorpus.Oracle.Apps.EvaluatorKernels.enc_Record_ErrorCode) TsLeanCorpus.Apps.EvaluatorKernels.ERROR_CODES)
+  | [] => .ok ((TsLean.Oracle.encList TsLeanCorpus.Apps.EvaluatorKernels.Codec.enc_Record_ErrorCode) TsLeanCorpus.Apps.EvaluatorKernels.ERROR_CODES)
   | args => TsLean.Oracle.arity 0 args
 /-- `v:apps/evaluator-kernels.ts#allOf`. -/
 def entry_1 : TsLean.Oracle.Entry

@@ -126,4 +126,24 @@ def lookup : String → Option Entry
 #guard (optEnc "a" encNum none).isEmpty
 #guard (optEnc "a" encNum (some (.int 2))).map (·.1) == ["a"]
 
+/-! ## Tuples (right-nested products) -/
+
+#guard (decTuple 2 (decTupCons decNum (decTupLast decBool)) (.arr [.int 3, .bool true])).toOption == some (JsNum.int 3, true)
+#guard (decTuple 2 (decTupCons decNum (decTupLast decBool)) (.arr [.int 3])).toOption == none
+#guard (decTuple 2 (decTupCons decNum (decTupLast decBool)) (.arr [.int 3, .bool true, .bool true])).toOption == none
+#guard (decTuple 2 (decTupCons decNum (decTupLast decBool)) (.arr [.int 3, .int 4])).toOption == none
+#guard (decTuple 3 (decTupCons decBool (decTupCons decBool (decTupLast decBool))) (.arr [.bool true, .bool false, .bool true])).toOption == some (true, false, true)
+#guard (decTuple 1 (decTupLast decBool) (.arr [.bool true])).toOption == some true
+#guard (decTuple 1 (decTupLast decBool) (.bool true)).toOption == none
+#guard (TslValue.toJson (encTuple (encTupCons encNum (encTupCons encBool (encTupLast encNum))) (JsNum.int 1, true, JsNum.int 2))).compress == "{\"arr\":[{\"int\":\"1\"},true,{\"int\":\"2\"}]}"
+#guard (TslValue.toJson (encTuple (encTupLast encBool) true)).compress == "{\"arr\":[true]}"
+#guard (TslValue.toJson (encTuple0 ())).compress == "{\"arr\":[]}"
+#guard (decTuple0 (.arr [])).toOption == some ()
+#guard (decTuple0 (.arr [.bool true])).toOption == none
+
+/-! ## Structural union encoding -/
+
+#guard (TslValue.toJson (encTagged "_tag" "A" (.recV [("n", .int 1)]))).compress == "{\"rec\":[[\"_tag\",\"A\"],[\"n\",{\"int\":\"1\"}]]}"
+#guard (TslValue.toJson (encTagged "kind" "B" (.recV []))).compress == "{\"rec\":[[\"kind\",\"B\"]]}"
+
 end TsLean.Tests.Oracle

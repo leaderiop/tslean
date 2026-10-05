@@ -17,7 +17,8 @@ import { lean, moduleText } from "./support/lean-probe.ts"
 import { arbitraryFor } from "../../drt/src/arbitrary.ts"
 import { openTsRunner } from "../../drt/src/tsrunner.ts"
 import type { TsOutcome } from "../../drt/src/tsrunner.ts"
-import { DEFAULT_LEAN_ROOT, moduleNamespace } from "../src/lean-names.ts"
+import { DEFAULT_LEAN_ROOT, leanNames, moduleNamespace } from "../src/lean-names.ts"
+import { indexProgram } from "../src/program.ts"
 
 /* T-P4-02: the Lean DRT oracle.
  *
@@ -608,8 +609,48 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
   }, 300000)
 })
 
-describe("oracle Set/Map key decoders agree with ValueCodec.inhabits (T-P4-11)", () => {
-  it("20 well-typed and 20 ill-typed set/map encodings get the same verdict from both", async () => {
+/** A single-point mutation of a well-typed encoding: the candidates (drop a required field, add an undeclared one,
+ * a wrong tag, a non-member enum string, a duplicate key, int <-> string) are listed over the whole value and one is
+ * picked by the seeded `rand`. Whether the mutant still inhabits the type is the codec's answer, not assumed. */
+function mutants(v: TslValue): TslValue[] {
+  const out: TslValue[] = []
+  switch (v.k) {
+    case "rec":
+      v.fields.forEach(([name, value], i) => {
+        out.push({ k: "rec", fields: v.fields.filter((_, j) => j !== i) })
+        for (const m of mutants(value)) out.push({ k: "rec", fields: v.fields.map((f, j) => (j === i ? [name, m] as const : f)) })
+      })
+      out.push({ k: "rec", fields: [...v.fields, ["zz_undeclared", { k: "int", digits: "1" }]] })
+      break
+    case "variant":
+      out.push({ k: "variant", tag: "zz_tag", value: v.value })
+      for (const m of mutants(v.value)) out.push({ k: "variant", tag: v.tag, value: m })
+      break
+    case "str":
+      out.push({ k: "str", value: "zz~" }, { k: "int", digits: "1" })
+      break
+    case "int":
+      out.push({ k: "str", value: v.digits })
+      break
+    case "arr":
+      v.items.forEach((item, i) => { for (const m of mutants(item)) out.push({ k: "arr", items: v.items.map((x, j) => (j === i ? m : x)) }) })
+      break
+    case "set":
+      if (v.values.length > 0) out.push({ k: "set", values: [...v.values, v.values[0]!] })
+      v.values.forEach((item, i) => { for (const m of mutants(item)) out.push({ k: "set", values: v.values.map((x, j) => (j === i ? m : x)) }) })
+      break
+    case "map":
+      if (v.entries.length > 0) out.push({ k: "map", entries: [...v.entries, [v.entries[0]![0], { k: "int", digits: "2" }] as const] })
+      v.entries.forEach(([key, value], i) => { for (const m of mutants(value)) out.push({ k: "map", entries: v.entries.map((e, j) => (j === i ? [key, m] as const : e)) }) })
+      break
+    default:
+      break
+  }
+  return out
+}
+
+describe("generated Lean decoders agree with ValueCodec.inhabits (T-P4-11, T-VAL-05)", () => {
+  it("the key-form rows, 200 well-typed and 200 ill-typed encodings over the corpus declarations get the same verdict from both", async () => {
     const modules = corpusModules()
     const mod = modules.find((m) => m.types.some((d) => d.k === "enum" && d.members.length >= 2))!
     const en = mod.types.find((d) => d.k === "enum" && d.members.length >= 2) as Extract<TsirTypeDecl, { k: "enum" }>
@@ -625,6 +666,21 @@ describe("oracle Set/Map key decoders agree with ValueCodec.inhabits (T-P4-11)",
     const str = (value: string): TslValue => ({ k: "str", value })
     const int = (n: number): TslValue => ({ k: "int", digits: String(n) })
     const units = (value: string): TslValue => ({ k: "str", value })
+    const tup = (...elems: TsirType[]): TsirType => ({ k: "tuple", elems, readonly: false })
+    const bool = (value: boolean): TslValue => ({ k: "bool", value })
+    const pair = tup(num, { k: "str" })
+    const nested = tup({ k: "bool" }, num, tup({ k: "str" }, { k: "bool" }))
+    const tupleRows: readonly (readonly [TsirType, TslValue])[] = [
+      // Well-typed.
+      [pair, { k: "arr", items: [int(3), str("x")] }], [nested, { k: "arr", items: [bool(true), int(1), { k: "arr", items: [str("y"), bool(false)] }] }],
+      [tup(num), { k: "arr", items: [int(2)] }], [tup(), { k: "arr", items: [] }], [{ k: "array", elem: pair, readonly: false }, { k: "arr", items: [{ k: "arr", items: [{ k: "nan" }, str("")] }] }],
+      [{ k: "option", some: pair, none: "undef" }, { k: "undef" }],
+      // Ill-typed: a short or long array, the elements in the wrong order, a non-array, a bad nested element.
+      [pair, { k: "arr", items: [int(3)] }], [pair, { k: "arr", items: [int(3), str("x"), int(1)] }], [pair, { k: "arr", items: [str("x"), int(3)] }],
+      [pair, { k: "rec", fields: [] }], [nested, { k: "arr", items: [bool(true), int(1), { k: "arr", items: [str("y"), int(0)] }] }],
+      [nested, { k: "arr", items: [bool(true), int(1), str("y")] }], [tup(num), int(2)], [tup(num), { k: "arr", items: [] }], [tup(), { k: "arr", items: [int(0)] }],
+      [{ k: "array", elem: pair, readonly: false }, { k: "arr", items: [{ k: "arr", items: [str("a"), str("b")] }] }],
+    ]
     const cases: readonly (readonly [TsirType, TslValue])[] = [
       // Well-typed.
       [setE, { k: "set", values: [] }], [setE, { k: "set", values: [str(a)] }], [setE, { k: "set", values: [str(a), str(b)] }],
@@ -644,20 +700,64 @@ describe("oracle Set/Map key decoders agree with ValueCodec.inhabits (T-P4-11)",
       [set3, { k: "set", values: [str("3")] }], [set3, { k: "set", values: [{ k: "nan" }] }], [setT, { k: "set", values: [{ k: "bool", value: false }] }],
       [map3, { k: "map", entries: [[int(2), str("v")]] }], [map3, { k: "map", entries: [[int(3), str("v")], [{ k: "negZero" }, str("w")]] }],
       [setE, { k: "arr", items: [str(a)] }], [{ k: "set", elem: num }, { k: "set", values: [int(0), { k: "negZero" }] }],
+      // Tuples (right-nested products in Lean): the arity, the order of the elements, and a nested tuple.
+      ...tupleRows,
+      // Outside the model: two fractional keys cannot be told apart (EL-COMP-009 §7), well-typed all the same.
+      [{ k: "set", elem: num }, { k: "set", values: [{ k: "frac", decimal: "0.5" }, { k: "frac", decimal: "1.5" }] }],
+      [{ k: "map", key: num, value: num }, { k: "map", entries: [[{ k: "frac", decimal: "0.5" }, int(1)], [{ k: "frac", decimal: "1.5" }, int(2)]] }],
     ]
     const codec = contextOf(modules)
-    const expected = cases.map(([t, v]) => codec.inhabits(v, t) === null)
-    expect(expected.filter((x) => x).length).toBe(20)
-    expect(expected.filter((x) => !x).length).toBe(20)
-    const program = ["import TsLean.Oracle", "open TsLean", ""]
-    cases.forEach(([t, v], k) => {
-      program.push(`#eval IO.println s!"KEYCASE ${k} {match TslValue.fromJsonString ${JSON.stringify(JSON.stringify(toJson(v)))} with | none => "noparse" | some v => match ${argumentDecoder(t, mod, modules, DEFAULT_LEAN_ROOT)} v with | .ok _ => "ok" | .error (.malformed _) => "malformed" | .error (.outside _) => "outside"}"`)
+    // The declarations of the corpus with a form, as types, and the samples drawn from them.
+    const declTypes: TsirType[] = modules.flatMap((m) => m.types.flatMap((d): TsirType[] => {
+      if (d.k !== "record" && d.k !== "union") return []
+      const ref: TsirType = { k: "ref", decl: d.id }
+      if (!("form" in codec.form(ref))) return []
+      try {
+        arbitraryFor(ref, codec.types)
+      } catch {
+        return []
+      }
+      return [ref]
+    }))
+    expect(declTypes.length).toBeGreaterThan(20)
+    const rand = mulberry32(SEED ^ 0x4005)
+    const wellTyped: (readonly [TsirType, TslValue])[] = []
+    declTypes.forEach((ty, k) => {
+      const share = Math.ceil(200 / declTypes.length)
+      for (const x of fc.sample(arbitraryFor(ty, codec.types), { seed: SEED + k, numRuns: share })) wellTyped.push([ty, codec.encode(x, ty)])
+    })
+    wellTyped.length = 200
+    const illTyped: (readonly [TsirType, TslValue])[] = []
+    for (let i = 0; illTyped.length < 200; i += 1) {
+      const [ty, v] = wellTyped[(i * 7) % wellTyped.length]!
+      const candidates = mutants(v)
+      if (candidates.length === 0) continue
+      illTyped.push([ty, candidates[Math.floor(rand() * candidates.length)]!])
+    }
+    const all = [...cases, ...wellTyped, ...illTyped]
+    // Only the key rows' inhabitation was fixed above; the sampled ones are decided by the codec alone.
+    const verdictOf = (t: TsirType, v: TslValue): string => (codec.outside(v, t) !== null ? "outside" : codec.inhabits(v, t) === null ? "ok" : "malformed")
+    const expected = all.map(([t, v]) => verdictOf(t, v))
+    expect(cases.map(([t, v]) => codec.inhabits(v, t) === null).filter((x) => x).length).toBe(28)
+    expect(expected.slice(0, cases.length).filter((x) => x === "outside").length).toBe(2)
+    // The sampled well-typed values inhabit by construction; the mutants must exercise rejection in earnest.
+    expect(expected.slice(cases.length, cases.length + 200).every((x) => x === "ok")).toBe(true)
+    expect(expected.slice(cases.length + 200).filter((x) => x === "malformed").length).toBeGreaterThan(120)
+    // Every declaration owner's module is imported: the decoders name `<Module>.Codec.dec_<decl>`.
+    const names = leanNames(indexProgram(modules), DEFAULT_LEAN_ROOT)
+    const owners = modules.filter((m) => m.types.some((d) => d.k === "record" || d.k === "union")).map((m) => names.module(m.path).lean)
+    const built = spawnSync(LAKE, ["build", ...owners], { encoding: "utf8", cwd: REPO, timeout: 540000 })
+    expect(built.status, `${built.stdout}${built.stderr}`).toBe(0)
+    const program = ["import TsLean.Oracle", ...owners.map((o) => `import ${o}`), "open TsLean", ""]
+    all.forEach(([t, v], k) => {
+      program.push(`#eval IO.println s!"KEYCASE ${k} {match TslValue.fromJsonString ${JSON.stringify(JSON.stringify(toJson(v)))} with | none => "noparse" | some v => match ${argumentDecoder(t, modules[0]!, modules, DEFAULT_LEAN_ROOT)} v with | .ok _ => "ok" | .error (.malformed _) => "malformed" | .error (.outside _) => "outside"}"`)
     })
     const r = await lean(`${program.join("\n")}\n`)
-    expect(r.status, r.output).toBe(0)
+    expect(r.status, r.output.slice(0, 4000)).toBe(0)
     const verdicts = new Map([...r.output.matchAll(/KEYCASE (\d+) (\w+)/g)].map((m) => [Number(m[1]), m[2]!]))
-    const disagreements = cases.flatMap(([t, v], k) => (verdicts.get(k) === "ok") === expected[k] ? [] : [`${k}: ${JSON.stringify(t)} ${JSON.stringify(toJson(v))} oracle=${verdicts.get(k)} inhabits=${expected[k]}`])
-    expect(verdicts.size).toBe(40)
+    const disagreements = all.flatMap(([t, v], k) => (verdicts.get(k) === expected[k] ? [] : [`${k}: ${JSON.stringify(t)} ${JSON.stringify(toJson(v))} oracle=${verdicts.get(k)} codec=${expected[k]}`]))
+    expect(verdicts.size).toBe(all.length)
     expect(disagreements).toEqual([])
-  }, 600000)
+    expect(all.length).toBeGreaterThanOrEqual(400)
+  }, 900000)
 })

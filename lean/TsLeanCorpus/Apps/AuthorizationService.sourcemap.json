@@ -39,7 +39,7 @@
     {
       "kind": "constant",
       "lean": "TsLeanCorpus.Apps.AuthorizationService.authorizationDenied",
-      "leanLine": 20,
+      "leanLine": 51,
       "spanSource": "tsir",
       "ts": {
         "column": 1,

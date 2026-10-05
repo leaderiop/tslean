@@ -5,11 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.6 |
+> | Revision | 1.7 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.6 (2026-10-04): §1, §3, §5, §6 — a string is one in-memory value (any UTF-16 unit sequence) and `{utf16}` is only its wire form; both decoders are strict and agree on a shared reject list; the two wire laws and the one ref substitution are stated normatively; the golden corpus pins both decoders with a `rejects` list mirrored into Lean; established by CCR-EL-186 (T-VAL-02). 1.5 (2026-10-04): §8.4 rewritten and the §8.1 harness row for an answer whose meaning the encoding leaves open deleted — the DRT harness no longer works around the sentinel spellings: the canonical encoding (§3) separates strings from numbers, so every JSON value has one reading and the comparator reads Lean answers without a type; there is no harness bucket for encoding ambiguity; the blind-spot entry about sentinel spellings is removed; established by CCR-EL-183 (T-VAL-01). 1.4 (2026-10-01): §8.7 — generator power (directed literal pools, correlated values, small integers, composite and high-BMP strings) and the harness mutation check (`scripts/drt-mutation.mjs`, `tsl-drt-mutation/0`); §8.5 — a confirmation that times out or crashes is re-run with six times the budget; established by CCR-EL-180 (T-P4-07). 1.3 (2026-10-01): §1, §3 — a string spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"` canonically encodes as `{utf16}`, never the plain JSON string, so it no longer shares its bare JSON with the matching number sentinel; a version policy paragraph distinguishes a canonical-form move (same name) from a decode-meaning change (`tsl-value/1`); §8.4 restricts the harness's typed re-reading to pre-1.3 artifacts. Established by CCR-EL-181 (T-BUG-03/T-P4-12). 1.2 (2026-09-30): §8 — the comparator and the DRT gate (the four buckets, value comparison rules, the Node-side observations, the sentinel-spelling reading, retry, confirmation and shrinking, the report and the gate verdict) are established by CCR-EL-174 (T-P4-05). 1.1 (2026-09-29): §7 — the Lean oracle protocol (request line, the five outcome shapes, the codec obligations and what the model cannot represent) is established by CCR-EL-153 (T-P4-02). 1.0 (2026-09-27): The `tsl-value/0` value forms, the number/string/comparison alignment with EL-COMP-006 and EL-COMP-014, the shared-reference envelope, and the comparator signed-zero rule are established by CCR-EL-109. |
+> | Change History | 1.7 (2026-10-05): CCR-EL-200 — §7.3: the Lean codecs are rendered from the value forms (`@ts-lean/tsir` `ValueCodec.form`), emitted in the declaring module's own file as `<Module>.Codec`, and used by both the oracle and thrown values. 1.6 (2026-10-04): §1, §3, §5, §6 — a string is one in-memory value (any UTF-16 unit sequence) and `{utf16}` is only its wire form; both decoders are strict and agree on a shared reject list; the two wire laws and the one ref substitution are stated normatively; the golden corpus pins both decoders with a `rejects` list mirrored into Lean; established by CCR-EL-186 (T-VAL-02). 1.5 (2026-10-04): §8.4 rewritten and the §8.1 harness row for an answer whose meaning the encoding leaves open deleted — the DRT harness no longer works around the sentinel spellings: the canonical encoding (§3) separates strings from numbers, so every JSON value has one reading and the comparator reads Lean answers without a type; there is no harness bucket for encoding ambiguity; the blind-spot entry about sentinel spellings is removed; established by CCR-EL-183 (T-VAL-01). 1.4 (2026-10-01): §8.7 — generator power (directed literal pools, correlated values, small integers, composite and high-BMP strings) and the harness mutation check (`scripts/drt-mutation.mjs`, `tsl-drt-mutation/0`); §8.5 — a confirmation that times out or crashes is re-run with six times the budget; established by CCR-EL-180 (T-P4-07). 1.3 (2026-10-01): §1, §3 — a string spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"` canonically encodes as `{utf16}`, never the plain JSON string, so it no longer shares its bare JSON with the matching number sentinel; a version policy paragraph distinguishes a canonical-form move (same name) from a decode-meaning change (`tsl-value/1`); §8.4 restricts the harness's typed re-reading to pre-1.3 artifacts. Established by CCR-EL-181 (T-BUG-03/T-P4-12). 1.2 (2026-09-30): §8 — the comparator and the DRT gate (the four buckets, value comparison rules, the Node-side observations, the sentinel-spelling reading, retry, confirmation and shrinking, the report and the gate verdict) are established by CCR-EL-174 (T-P4-05). 1.1 (2026-09-29): §7 — the Lean oracle protocol (request line, the five outcome shapes, the codec obligations and what the model cannot represent) is established by CCR-EL-153 (T-P4-02). 1.0 (2026-09-27): The `tsl-value/0` value forms, the number/string/comparison alignment with EL-COMP-006 and EL-COMP-014, the shared-reference envelope, and the comparator signed-zero rule are established by CCR-EL-109. |
 
 This document is the normative contract for the JSON encoding that carries
 captured TypeScript values between the differential-testing (DRT) TS runner,
@@ -211,21 +211,48 @@ fabricated for it.
 
 ### 7.3 Codecs
 
-Decoding is guided by the TSIR types of the declaration, not by the Lean type:
-numbers, strings, booleans and `undefined` decode into `JsNum`, `JsString`,
-`Bool` and `Unit`; arrays, tuples, `T | undefined`, `Map` and `Set` into
-`List`, products, `Option`, `JsMap` and `JsSet`; string-literal unions and
-literal types accept only their members; a record decodes from `{rec}` with
-declared fields only, each at most once and every required field present; a
+Decoding is guided by the TSIR types of the declaration, not by the Lean type,
+and the guide is the type's **value form** (`@ts-lean/tsir` `ValueCodec.form`,
+the one place that decides whether a type has a `tsl-value/0` encoding): the
+translator does not decide encodability, it renders the form. Numbers,
+strings, booleans and `undefined` decode into `JsNum`, `JsString`, `Bool` and
+`Unit`; arrays, tuples, `T | undefined`, `Map` and `Set` into `List`,
+products, `Option`, `JsMap` and `JsSet`; string-literal unions and literal
+types accept only their members; a record decodes from `{rec}` with declared
+fields only, each at most once and every required field present; a
 discriminated union decodes from `{variant}` by tag; a `lib`/`opaque` value
 passes through as `TslValue`. Encoding is the exact inverse and emits a record
-in the declaration's field order (§4). Because two record declarations of one
-structural shape are one Lean type (the canonical record shapes of `lean/TsLeanCorpus/Shapes.lean`) while
-their field orders may differ, the codecs are named per declaration, not
-type-class instances per Lean type. A declaration whose type has no
-`tsl-value/0` form (`null`, `bigint`, function values, an option whose `none`
-is `null`) has no oracle: its entry answers `{"error": "no oracle for <id>:
-<reason>"}`, and the generated dispatch table reports the reason.
+in the declaration's field order (§4). The Lean primitives (`encNum`/`decNum`
+..., the tuple combinators, `KeyKind`) are hand-written in
+`lean/TsLean/Oracle.lean`; `packages/translate/src/codec.ts` renders a form to
+terms over them.
+
+The record and union codecs are emitted **in the module's own Lean file**, in
+`namespace <Module>.Codec` after the module's types and before its functions:
+a plain `def` outside a recursive type group (so a proof over a throw path can
+unfold it), one `mutual` block of `partial def`s per recursive group
+(`@ts-lean/tsir` `groups.ts`). Because two record declarations of one
+structural shape are one Lean type (the canonical record shapes of
+`lean/TsLeanCorpus/Shapes.lean`) while their field orders may differ, the
+codecs are named per declaration (`<Module>.Codec.enc_<decl>`, `dec_<decl>`),
+not type-class instances per Lean type. The per-module oracle file references
+them and defines none. A declaration whose own codec is refused gets a
+`-- no codec for <name>: <reason>` line in the block, the reason being
+`ValueCodec`'s text byte for byte, and so does every declaration that mentions
+it. A Lean `String` cannot hold a lone surrogate, so a field name, a tag or a
+member holding one is the one refusal the Lean spelling adds to the form's.
+
+A declaration whose type has no `tsl-value/0` form (`null`, `bigint`,
+function values, an option whose `none` is `null`, an alias-only cycle, a
+refused declaration) has no oracle: its entry answers `{"error": "no oracle
+for <id>: <reason>"}`, and the generated dispatch table reports the reason.
+
+A value thrown under the opaque error carrier `TsLean.TslValue` is encoded by
+the same terms (a thrown record, a union, or a list, tuple, option or map of
+them is not refused). The Node side captures such a throw without a type
+(`ValueCodec.encodeUntyped`), so the Lean encoder is the structural flavour: a
+union value is its variant's record with the tag field (`TsLean.Oracle.encTagged`),
+not `{variant}`. A type with no form is `TSL-E509`.
 
 ### 7.4 What the model cannot represent
 

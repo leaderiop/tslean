@@ -6,38 +6,17 @@ import TsLeanCorpus.Apps.PermissionKey
 
 namespace TsLeanCorpus.Oracle.Apps.PermissionKey
 
-mutual
-  /-- `Permission` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_Permission (x : TsLeanCorpus.Apps.PermissionKey.Record_Permission) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("resource", TsLean.Oracle.encStr x.resource)] ++ [("action", TsLean.Oracle.encStr x.action)])
-  /-- `{rec}` → `Permission`: declared fields only, required fields present. -/
-  partial def dec_Record_Permission (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PermissionKey.Record_Permission := do
-    let fields ← TsLean.Oracle.recFields ["resource", "action"] v
-    let f0 ← TsLean.Oracle.reqField fields "resource" TsLean.Oracle.decStr
-    let f1 ← TsLean.Oracle.reqField fields "action" TsLean.Oracle.decStr
-    pure ({ resource := f0, action := f1 } : TsLeanCorpus.Apps.PermissionKey.Record_Permission)
-  /-- `Grant` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  partial def enc_Record_Grant (x : TsLeanCorpus.Apps.PermissionKey.Record_Grant) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("key", TsLean.Oracle.encStr x.key)] ++ [("allowed", TsLean.Oracle.encBool x.allowed)])
-  /-- `{rec}` → `Grant`: declared fields only, required fields present. -/
-  partial def dec_Record_Grant (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PermissionKey.Record_Grant := do
-    let fields ← TsLean.Oracle.recFields ["key", "allowed"] v
-    let f0 ← TsLean.Oracle.reqField fields "key" TsLean.Oracle.decStr
-    let f1 ← TsLean.Oracle.reqField fields "allowed" TsLean.Oracle.decBool
-    pure ({ key := f0, allowed := f1 } : TsLeanCorpus.Apps.PermissionKey.Record_Grant)
-end
-
 /-- `v:apps/permission-key.ts#grantOf`. -/
 def entry_0 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
-      let x0 ← TsLeanCorpus.Oracle.Apps.PermissionKey.dec_Record_Permission a0
+      let x0 ← TsLeanCorpus.Apps.PermissionKey.Codec.dec_Record_Permission a0
       let x1 ← TsLean.Oracle.decBool a1
-      pure (TsLean.Oracle.observe TsLeanCorpus.Oracle.Apps.PermissionKey.enc_Record_Grant TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PermissionKey.grantOf (ε := Empty) x0 x1))
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.PermissionKey.Codec.enc_Record_Grant TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PermissionKey.grantOf (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/permission-key.ts#permissionKey`. -/
 def entry_1 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
-      let x0 ← TsLeanCorpus.Oracle.Apps.PermissionKey.dec_Record_Permission a0
+      let x0 ← TsLeanCorpus.Apps.PermissionKey.Codec.dec_Record_Permission a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PermissionKey.permissionKey (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 

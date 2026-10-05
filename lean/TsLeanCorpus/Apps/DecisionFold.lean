@@ -15,6 +15,24 @@ structure Record_PNode where
   right : (Option TsLeanCorpus.Apps.DecisionFold.Record_PNode)
 end TsLeanCorpus.Apps.DecisionFold
 
+namespace TsLeanCorpus.Apps.DecisionFold.Codec
+  -- codecs of apps/decision-fold.ts's records and unions (T-VAL-05) — do not edit
+  mutual
+    /-- `PNode` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+    partial def enc_Record_PNode (x : TsLeanCorpus.Apps.DecisionFold.Record_PNode) : TsLean.TslValue :=
+      TsLean.TslValue.recV ([("tag", TsLean.Oracle.encStr x.tag)] ++ [("key", TsLean.Oracle.encStr x.key)] ++ [("bound", TsLean.Oracle.encNum x.bound)] ++ [("left", (TsLean.Oracle.encOption TsLeanCorpus.Apps.DecisionFold.Codec.enc_Record_PNode) x.left)] ++ [("right", (TsLean.Oracle.encOption TsLeanCorpus.Apps.DecisionFold.Codec.enc_Record_PNode) x.right)])
+    /-- `{rec}` → `PNode`: declared fields only, required fields present. -/
+    partial def dec_Record_PNode (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.DecisionFold.Record_PNode := do
+      let fields ← TsLean.Oracle.recFields ["tag", "key", "bound", "left", "right"] v
+      let f0 ← TsLean.Oracle.reqField fields "tag" TsLean.Oracle.decStr
+      let f1 ← TsLean.Oracle.reqField fields "key" TsLean.Oracle.decStr
+      let f2 ← TsLean.Oracle.reqField fields "bound" TsLean.Oracle.decNum
+      let f3 ← TsLean.Oracle.reqField fields "left" (TsLean.Oracle.decOption TsLeanCorpus.Apps.DecisionFold.Codec.dec_Record_PNode)
+      let f4 ← TsLean.Oracle.reqField fields "right" (TsLean.Oracle.decOption TsLeanCorpus.Apps.DecisionFold.Codec.dec_Record_PNode)
+      pure ({ tag := f0, key := f1, bound := f2, left := f3, right := f4 } : TsLeanCorpus.Apps.DecisionFold.Record_PNode)
+  end
+end TsLeanCorpus.Apps.DecisionFold.Codec
+
 namespace TsLeanCorpus.Apps.DecisionFold
 -- generated from apps/decision-fold.ts — do not edit
 def evalNode {ε : Type} (t : (Option TsLeanCorpus.Apps.DecisionFold.Record_PNode)) (permissions : (List TsLean.JsString)) (roles : (List TsLean.JsString)) (level : (Option TsLean.JsNum)) : TsLean.JsResult ε Bool :=

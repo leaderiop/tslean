@@ -25,7 +25,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.VoidAndReturnRecord.fieldsKey",
-      "leanLine": 18,
+      "leanLine": 31,
       "spanSource": "tsir",
       "ts": {
         "column": 26,
