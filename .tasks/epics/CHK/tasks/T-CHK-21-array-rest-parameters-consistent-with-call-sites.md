@@ -3,9 +3,9 @@ id: T-CHK-21
 title: "Array-typed rest parameters (`...xs: number[]`): the extracted function, its call sites and the DRT call agree, or the declaration is refused"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-CHK-21
+claimed_at: 2026-10-05T13:40Z
 size: S
 priority: critical-path
 depends_on: [T-CHK-06]
