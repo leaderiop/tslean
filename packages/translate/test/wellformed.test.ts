@@ -213,4 +213,31 @@ describe("declarations and ordering", () => {
     expect(text).toContain("return none")
     expect(text).toContain("return (some (TsLean.JsNum.int 1))")
   })
+
+  it("converts a thrown value to the function's declared thrown type: a record of another declaration is rebuilt (T-FLOW-07 reviewer: the `thrown` rule is pinned)", () => {
+    const rec = (name: string, withNote: boolean): TsirTypeDecl =>
+      ({ k: "record", id: `t:input.ts#${name}`, name, fields: [{ name: "a", type: NUM, optional: false }, ...(withNote ? [{ name: "note", type: STR, optional: true }] : [])], exact: false }) as TsirTypeDecl
+    const src: TsirType = { k: "ref", decl: "t:input.ts#Src" }
+    const dst: TsirType = { k: "ref", decl: "t:input.ts#Dst" }
+    const m = mod(
+      [fn("f", [{ k: "throw", value: e({ k: "var", ref: "l:s" }, src) }], { params: [["s", src]], throws: dst })],
+      { types: [rec("Src", false), rec("Dst", true)] },
+    )
+    const text = translateOne({ module: m }).declarationText
+    expect(text).toContain("note := none")
+  })
+
+  it("converts an array item to the element type: a record of another declaration is rebuilt (T-FLOW-07 reviewer: the `element` rule is pinned)", () => {
+    const rec = (name: string, withNote: boolean): TsirTypeDecl =>
+      ({ k: "record", id: `t:input.ts#${name}`, name, fields: [{ name: "a", type: NUM, optional: false }, ...(withNote ? [{ name: "note", type: STR, optional: true }] : [])], exact: false }) as TsirTypeDecl
+    const src: TsirType = { k: "ref", decl: "t:input.ts#Src" }
+    const dst: TsirType = { k: "ref", decl: "t:input.ts#Dst" }
+    const dsts: TsirType = { k: "array", elem: dst, readonly: true }
+    const items = [{ k: "item", value: e({ k: "var", ref: "l:s" }, src) }]
+    const m = mod(
+      [fn("f", [{ k: "return", value: e({ k: "array", items }, dsts) }], { params: [["s", src]], result: dsts })],
+      { types: [rec("Src", false), rec("Dst", true)] },
+    )
+    expect(translateOne({ module: m }).declarationText).toContain("note := none")
+  })
 })

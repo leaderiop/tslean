@@ -244,6 +244,40 @@ export function violationsIn(file: string, source: string): string[] {
   return found
 }
 
+/** The names each translator file may import from `convert.ts` (reviewer addition, T-FLOW-07). `occurrences` skips a
+ * member call (`cv.conversion(`) and cannot see an aliased import (`import { conversion as c }`), so R2 and R3 are
+ * closed under imports: a namespace import, a re-export, a dynamic import or an `as` alias of `convert.ts` is a
+ * violation, and a named import outside this list is too. */
+const CONVERT_IMPORTS: Readonly<Record<string, readonly string[]>> = {
+  "expr.ts": ["applyConversion", "conversion", "NARROW_FAIL", "siteOf", "spreadReadAt", "ConversionSite"],
+  "stmt.ts": ["declaredIndexKeepsOption", "keptIndexConversion", "siteOf"],
+}
+
+/** Violations of the import closure in one translator source file. */
+export function importViolationsIn(file: string, source: string): string[] {
+  const base = path.basename(file)
+  if (base === CONVERT) return []
+  const stripped = withoutComments(source)
+  const found: string[] = []
+  const allowed = CONVERT_IMPORTS[base] ?? []
+  const fromConvert = /\b(import|export)\s+(type\s+)?(\*(?:\s+as\s+\w+)?|\{[^}]*\}|\w+)\s+from\s+["'][^"']*\/convert(?:\.[cm]?[jt]s)?["']/g
+  for (const match of stripped.matchAll(fromConvert)) {
+    const where = `${file}:${lineOf(stripped, match.index ?? 0)}`
+    if (match[1] === "export") found.push(`${where}: import closure: re-export of convert.ts`)
+    else if (match[3]!.startsWith("*")) found.push(`${where}: import closure: namespace import of convert.ts`)
+    else if (!match[3]!.startsWith("{")) found.push(`${where}: import closure: default import of convert.ts`)
+    else {
+      for (const part of match[3]!.slice(1, -1).split(",").map((x) => x.trim()).filter((x) => x !== "")) {
+        const name = part.replace(/^type\s+/, "")
+        if (/\sas\s/.test(name)) found.push(`${where}: import closure: alias \`${name}\` of a convert.ts export`)
+        else if (!allowed.includes(name)) found.push(`${where}: import closure: ${base} may not import \`${name}\` from convert.ts`)
+      }
+    }
+  }
+  if (/\bimport\s*\(\s*["'][^"']*\/convert(?:\.[cm]?[jt]s)?["']/.test(stripped)) found.push(`${file}: import closure: dynamic import of convert.ts`)
+  return found
+}
+
 describe("one conversion point (T-FLOW-07, D-02 Decision 8c)", () => {
   const files = sourceFiles(srcRoot)
   const relative = (file: string): string => file.slice(srcRoot.length + 1)
@@ -301,5 +335,24 @@ describe("one conversion point (T-FLOW-07, D-02 Decision 8c)", () => {
       "const m = keptIndexConversion(k, e, d, s, c)",
     ].join("\n")
     expect(violationsIn("other.ts", clean)).toEqual([])
+  })
+
+  it("only expr.ts and stmt.ts import from convert.ts, by plain named import, none of the conversion API under an alias (import closure)", () => {
+    expect(files.flatMap((file) => importViolationsIn(relative(file), readFileSync(file, "utf8")))).toEqual([])
+    for (const [name, names] of Object.entries(CONVERT_IMPORTS)) {
+      const text = withoutComments(readFileSync(path.join(srcRoot, name), "utf8"))
+      for (const imported of names) expect(new RegExp(`\\b${imported}\\b`).test(text), `${name} imports ${imported}`).toBe(true)
+    }
+  })
+
+  it("the import closure flags a namespace import, an alias, a re-export, a dynamic import and an unlisted name", () => {
+    expect(importViolationsIn("other.ts", "import * as cv from './convert.ts'")).toHaveLength(1)
+    expect(importViolationsIn("other.ts", "import { conversion as c } from './convert.ts'").length).toBeGreaterThanOrEqual(1)
+    expect(importViolationsIn("expr.ts", "import { conversion as c } from './convert.ts'")).toHaveLength(1)
+    expect(importViolationsIn("other.ts", "export { conversion } from './convert.ts'")).toHaveLength(1)
+    expect(importViolationsIn("other.ts", "const m = await import('./convert.ts')")).toHaveLength(1)
+    expect(importViolationsIn("stmt.ts", "import { applyConversion } from './convert.ts'")).toHaveLength(1)
+    expect(importViolationsIn("stmt.ts", "import { siteOf } from './convert.ts'")).toEqual([])
+    expect(importViolationsIn("stmt.ts", "// import * as cv from './convert.ts'")).toEqual([])
   })
 })
