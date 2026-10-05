@@ -16,12 +16,12 @@
 | [RUN](epics/RUN/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 7 | 47 % |
-| [CHK](epics/CHK/README.md) | 8 | 2 | 0 | 0 | 0 | 0 | 13 | 0 | 23 | 65 % |
+| [CHK](epics/CHK/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 14 | 0 | 23 | 67 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 59 | 5 | 0 | 0 | 0 | 0 | 83 | 0 | 147 | 63 % |
+| **all** | 59 | 4 | 0 | 0 | 0 | 0 | 84 | 0 | 147 | 63 % |
 
-Sizes: S = 76, M = 50, L = 21 · remaining effort ≈ 73.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 76, M = 50, L = 21 · remaining effort ≈ 73 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -187,7 +187,7 @@ Sizes: S = 76, M = 50, L = 21 · remaining effort ≈ 73.5 agent-days (S = ½, M
 | C09.16 | **Soundness (recorded external narrower than the call).** An external rest typed as a tup… | T-CHK-19 (`done`) | closed |
 | C09.17 | **Test evidence.** The union-of-tuples rest branch of `externalParameters` has no discrim… | T-CHK-19 (`done`) | closed |
 | C09.18 | **Latent absolute-path id.** `types.ts#declIdFor` falls back to an absolute path when the… | T-CHK-11 (`claimed`) | open |
-| C09.19 | **Crash (whole program lost).** `export function emptyLit(): [] { return [] }` (and `cons… | T-CHK-20 (`claimed`) | open |
+| C09.19 | **Crash (whole program lost).** `export function emptyLit(): [] { return [] }` (and `cons… | T-CHK-20 (`done`) | closed |
 | C09.20 | **Silent disagreement risk.** A source function with an array-typed rest parameter (`...x… | T-CHK-21 (`todo`) | open |
 | C09.21 | **Invalid Lean on synthetic TSIR.** A `switch` with no cases and only a default emits a d… | T-CHK-22 (`todo`) | open |
 | C09.22 | **Crash (synthetic TSIR).** An index place into a heterogeneous tuple with a non-literal … | T-CHK-16 (`todo`) | open |
@@ -221,7 +221,7 @@ Sizes: S = 76, M = 50, L = 21 · remaining effort ≈ 73.5 agent-days (S = ½, M
 - **W11** — T-FLOW-07 ✓, T-BLT-05 ✓, T-VAL-05 ✓, T-PIPE-09 ✓, T-PIPE-10 ✓, T-CHK-17 ✓
 - **W12** — T-FLOW-19 ✓, T-BLT-06 ✓, T-BLT-17 ✓, T-RUN-03, T-CLAIM-02 ✓, T-CHK-18 ✓
 - **W13** — T-BLT-20, T-RUN-04, T-CLAIM-04, T-CLAIM-06 ✓, T-CHK-06 ✓
-- **W14** — T-FLOW-06, T-VAL-06, T-CLAIM-03, T-CHK-11, T-CHK-19 ✓, T-CHK-20, T-CHK-21
+- **W14** — T-FLOW-06, T-VAL-06, T-CLAIM-03, T-CHK-11, T-CHK-19 ✓, T-CHK-20 ✓, T-CHK-21
 - **W15** — T-FLOW-11, T-BLT-07, T-CLAIM-05
 - **W16** — T-FLOW-13, T-BLT-08, T-BLT-18, T-BLT-19, T-CLAIM-EXIT, T-OUT-05
 - **W17** — T-BLT-09, T-RUN-05, T-OUT-03, T-OUT-06, T-SRC-04
@@ -434,7 +434,7 @@ T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T
 | [T-CHK-17](epics/CHK/tasks/T-CHK-17-externals-params-fixtures.md) | Pin the recorded external parameters on the shapes the source fixture cannot reach: fixed-then-rest, tuple rest, `this`, destructured and default parameters | `done` | implementer-T-CHK-17 | S |  | W11 | T-CHK-08 | D-09 | C09.15 | — |
 | [T-CHK-18](epics/CHK/tasks/T-CHK-18-external-rest-shapes.md) | Record external rest parameters exactly: empty tuple rest, union-of-tuples rest, variadic-generic rest, and a path-independent destructured-parameter id | `done` | impl-T-CHK-18 | S |  | W12 | T-CHK-17 | D-09 | C09.15 | — |
 | [T-CHK-19](epics/CHK/tasks/T-CHK-19-external-rest-exactness.md) | Record external rest parameters exactly or refuse by kind: tuple-intersection, readonly and branded rests; a discriminating union-of-tuples case; one answer for an id listed with different params | `done` | impl-T-CHK-19 | M | soundness | W14 | T-CHK-18, T-P0-67, T-CHK-06 | D-09 | C09.16, C09.17 | — |
-| [T-CHK-20](epics/CHK/tasks/T-CHK-20-empty-tuple-literal-never-loses-the-program.md) | An empty tuple type `[]` or literal never loses the program: contain the trust scan's type query and refuse the one declaration by kind | `claimed` | impl-T-CHK-20 | S | soundness | W14 | T-CHK-06 | D-09 | C09.19 | — |
+| [T-CHK-20](epics/CHK/tasks/T-CHK-20-empty-tuple-literal-never-loses-the-program.md) | An empty tuple type `[]` or literal never loses the program: contain the trust scan's type query and refuse the one declaration by kind | `done` | impl-T-CHK-20 | S | soundness | W14 | T-CHK-06 | D-09 | C09.19 | — |
 | [T-CHK-21](epics/CHK/tasks/T-CHK-21-array-rest-parameters-consistent-with-call-sites.md) | Array-typed rest parameters (`...xs: number[]`): the extracted function, its call sites and the DRT call agree, or the declaration is refused | `todo` | — | S | soundness | W14 | T-CHK-06 | D-09 | C09.20 | — |
 | [T-CHK-22](epics/CHK/tasks/T-CHK-22-default-only-switch-never-dangles.md) | A `switch` with only a default arm emits well-formed Lean (no dangling `else`), whether or not the TSIR is synthetic | `todo` | — | S |  | W21 | T-CHK-06, T-BLT-08, T-BLT-15, T-OUT-03 | D-05 | C09.21 | — |
 | [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W27 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22 | D-09, D-10 | — | — |
