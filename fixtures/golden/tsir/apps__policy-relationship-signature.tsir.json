@@ -82,7 +82,7 @@
           "k": "return",
           "value": {
             "else": {
-              "decl": "t:apps/policy-relationship-signature.ts#RecordDepth",
+              "decl": "t:apps/policy-relationship-signature.ts#RecordDepth-ecd88799b936",
               "fields": [
                 {
                   "name": "depth",
@@ -111,7 +111,7 @@
                 "start": 2414
               },
               "type": {
-                "decl": "t:apps/policy-relationship-signature.ts#RecordDepth",
+                "decl": "t:apps/policy-relationship-signature.ts#RecordDepth-ecd88799b936",
                 "k": "ref"
               }
             },
@@ -244,7 +244,7 @@
           "k": "return",
           "value": {
             "else": {
-              "decl": "t:apps/policy-relationship-signature.ts#RecordFields",
+              "decl": "t:apps/policy-relationship-signature.ts#RecordFields-f15a707a244b",
               "fields": [
                 {
                   "name": "fields",
@@ -277,7 +277,7 @@
                 "start": 2535
               },
               "type": {
-                "decl": "t:apps/policy-relationship-signature.ts#RecordFields",
+                "decl": "t:apps/policy-relationship-signature.ts#RecordFields-f15a707a244b",
                 "k": "ref"
               }
             },
@@ -480,7 +480,7 @@
                           "k": "option",
                           "none": "undef",
                           "some": {
-                            "decl": "t:apps/policy-relationship-signature.ts#MergedDepthFields",
+                            "decl": "t:apps/policy-relationship-signature.ts#MergedDepthFields-49419af40a50",
                             "k": "ref"
                           }
                         }
@@ -538,7 +538,7 @@
                           "k": "option",
                           "none": "undef",
                           "some": {
-                            "decl": "t:apps/policy-relationship-signature.ts#MergedDepthFields",
+                            "decl": "t:apps/policy-relationship-signature.ts#MergedDepthFields-49419af40a50",
                             "k": "ref"
                           }
                         }
@@ -628,7 +628,7 @@
             "k": "option",
             "none": "undef",
             "some": {
-              "decl": "t:apps/policy-relationship-signature.ts#MergedDepthFields",
+              "decl": "t:apps/policy-relationship-signature.ts#MergedDepthFields-49419af40a50",
               "k": "ref"
             }
           }
@@ -950,7 +950,7 @@
               "start": 3763
             },
             "type": {
-              "decl": "t:apps/policy-relationship-signature.ts#Record_tagFieldsMeaningScopeSignerRole",
+              "decl": "t:apps/policy-relationship-signature.ts#Record_tagFieldsMeaningScopeSignerRole-cc054b5f2128",
               "k": "ref"
             }
           }
@@ -1195,9 +1195,9 @@
     {
       "exact": true,
       "fields": [],
-      "id": "t:apps/policy-relationship-signature.ts#Record",
+      "id": "t:apps/policy-relationship-signature.ts#Record-2d9b305be449",
       "k": "record",
-      "name": "Record"
+      "name": "Record-2d9b305be449"
     },
     {
       "exact": true,
@@ -1223,7 +1223,7 @@
             "k": "option",
             "none": "undef",
             "some": {
-              "decl": "t:apps/policy-relationship-signature.ts#Record",
+              "decl": "t:apps/policy-relationship-signature.ts#Record-2d9b305be449",
               "k": "ref"
             }
           }
@@ -1255,9 +1255,9 @@
           }
         }
       ],
-      "id": "t:apps/policy-relationship-signature.ts#RecordDepth",
+      "id": "t:apps/policy-relationship-signature.ts#RecordDepth-ecd88799b936",
       "k": "record",
-      "name": "RecordDepth"
+      "name": "RecordDepth-ecd88799b936"
     },
     {
       "exact": true,
@@ -1274,9 +1274,9 @@
           }
         }
       ],
-      "id": "t:apps/policy-relationship-signature.ts#RecordFields",
+      "id": "t:apps/policy-relationship-signature.ts#RecordFields-f15a707a244b",
       "k": "record",
-      "name": "RecordFields"
+      "name": "RecordFields-f15a707a244b"
     },
     {
       "exact": true,
@@ -1300,9 +1300,9 @@
           }
         }
       ],
-      "id": "t:apps/policy-relationship-signature.ts#MergedDepthFields",
+      "id": "t:apps/policy-relationship-signature.ts#MergedDepthFields-49419af40a50",
       "k": "record",
-      "name": "MergedDepthFields"
+      "name": "MergedDepthFields-49419af40a50"
     },
     {
       "exact": true,
@@ -1348,9 +1348,9 @@
           }
         }
       ],
-      "id": "t:apps/policy-relationship-signature.ts#Record_tagFieldsMeaningScopeSignerRole",
+      "id": "t:apps/policy-relationship-signature.ts#Record_tagFieldsMeaningScopeSignerRole-cc054b5f2128",
       "k": "record",
-      "name": "Record_tagFieldsMeaningScopeSignerRole"
+      "name": "Record_tagFieldsMeaningScopeSignerRole-cc054b5f2128"
     }
   ]
 }

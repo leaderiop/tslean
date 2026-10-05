@@ -60,43 +60,43 @@
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_MergedDepthFields",
+      "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_MergedDepthFieldsᵤ002D49419af40a50",
       "leanLine": 33,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/policy-relationship-signature.ts#MergedDepthFields"
+      "tsirId": "t:apps/policy-relationship-signature.ts#MergedDepthFields-49419af40a50"
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record",
-      "leanLine": 25,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/policy-relationship-signature.ts#Record"
-    },
-    {
-      "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_RecordDepth",
+      "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_RecordDepthᵤ002Decd88799b936",
       "leanLine": 29,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/policy-relationship-signature.ts#RecordDepth"
+      "tsirId": "t:apps/policy-relationship-signature.ts#RecordDepth-ecd88799b936"
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_RecordFields",
+      "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_RecordFieldsᵤ002Df15a707a244b",
       "leanLine": 31,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/policy-relationship-signature.ts#RecordFields"
+      "tsirId": "t:apps/policy-relationship-signature.ts#RecordFields-f15a707a244b"
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsMeaningScopeSignerRole",
+      "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsMeaningScopeSignerRoleᵤ002Dcc054b5f2128",
       "leanLine": 35,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/policy-relationship-signature.ts#Record_tagFieldsMeaningScopeSignerRole"
+      "tsirId": "t:apps/policy-relationship-signature.ts#Record_tagFieldsMeaningScopeSignerRole-cc054b5f2128"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Recordᵤ002D2d9b305be449",
+      "leanLine": 25,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/policy-relationship-signature.ts#Record-2d9b305be449"
     },
     {
       "kind": "type",

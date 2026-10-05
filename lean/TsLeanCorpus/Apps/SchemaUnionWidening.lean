@@ -7,31 +7,52 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.SchemaUnionWidening
 -- generated from apps/schema-union-widening.ts — do not edit
-/-- `Record_tagPath`: the canonical shape `Shape_tag_path_f11b7eb6` (structural identity, T-P2-09-F4). -/
-abbrev Record_Record_tagPath := TsLeanCorpus.Shapes.Shape_tag_path_f11b7eb6
-/-- `Record_tag`: the canonical shape `Shape_tag_807ba3e2` (structural identity, T-P2-09-F4). -/
-abbrev Record_Record_tag := TsLeanCorpus.Shapes.Shape_tag_807ba3e2
+/-- `Record_tagPath-06c415df1d35`: the canonical shape `Shape_tag_path_f11b7eb6` (structural identity, T-P2-09-F4). -/
+abbrev Record_Record_tagPathᵤ002D06c415df1d35 := TsLeanCorpus.Shapes.Shape_tag_path_f11b7eb6
+/-- `Record_tag-754cb9eb04ae`: the canonical shape `Shape_tag_807ba3e2` (structural identity, T-P2-09-F4). -/
+abbrev Record_Record_tagᵤ002D754cb9eb04ae := TsLeanCorpus.Shapes.Shape_tag_807ba3e2
+/-- `Record_tagPath-07d006181059`: the canonical shape `Shape_tag_path_f11b7eb6` (structural identity, T-P2-09-F4). -/
+abbrev Record_Record_tagPathᵤ002D07d006181059 := TsLeanCorpus.Shapes.Shape_tag_path_f11b7eb6
+/-- `Record_tag-5434a723f810`: the canonical shape `Shape_tag_807ba3e2` (structural identity, T-P2-09-F4). -/
+abbrev Record_Record_tagᵤ002D5434a723f810 := TsLeanCorpus.Shapes.Shape_tag_807ba3e2
 end TsLeanCorpus.Apps.SchemaUnionWidening
 
 namespace TsLeanCorpus.Apps.SchemaUnionWidening.Codec
   -- codecs of apps/schema-union-widening.ts's records and unions (T-VAL-05) — do not edit
-  /-- `Record_tagPath` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  def enc_Record_Record_tagPath (x : TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagPath) : TsLean.TslValue :=
+  /-- `Record_tagPath-06c415df1d35` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_Record_tagPathᵤ002D06c415df1d35 (x : TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagPathᵤ002D06c415df1d35) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("path", TsLean.Oracle.encStr x.path)])
-  /-- `{rec}` → `Record_tagPath`: declared fields only, required fields present. -/
-  def dec_Record_Record_tagPath (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagPath := do
+  /-- `{rec}` → `Record_tagPath-06c415df1d35`: declared fields only, required fields present. -/
+  def dec_Record_Record_tagPathᵤ002D06c415df1d35 (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagPathᵤ002D06c415df1d35 := do
+    let fields ← TsLean.Oracle.recFields ["_tag", "path"] v
+    let f0 ← TsLean.Oracle.reqField fields "_tag" (TsLean.Oracle.decLitStr "SubjectRef")
+    let f1 ← TsLean.Oracle.reqField fields "path" TsLean.Oracle.decStr
+    pure ({ _tag := f0, path := f1 } : TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagPathᵤ002D06c415df1d35)
+  /-- `Record_tag-754cb9eb04ae` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_Record_tagᵤ002D754cb9eb04ae (x : TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagᵤ002D754cb9eb04ae) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)])
+  /-- `{rec}` → `Record_tag-754cb9eb04ae`: declared fields only, required fields present. -/
+  def dec_Record_Record_tagᵤ002D754cb9eb04ae (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagᵤ002D754cb9eb04ae := do
+    let fields ← TsLean.Oracle.recFields ["_tag"] v
+    let f0 ← TsLean.Oracle.reqField fields "_tag" (TsLean.Oracle.decLitStr "SubjectIdRef")
+    pure ({ _tag := f0 } : TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagᵤ002D754cb9eb04ae)
+  /-- `Record_tagPath-07d006181059` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_Record_tagPathᵤ002D07d006181059 (x : TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagPathᵤ002D07d006181059) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("path", TsLean.Oracle.encStr x.path)])
+  /-- `{rec}` → `Record_tagPath-07d006181059`: declared fields only, required fields present. -/
+  def dec_Record_Record_tagPathᵤ002D07d006181059 (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagPathᵤ002D07d006181059 := do
     let fields ← TsLean.Oracle.recFields ["_tag", "path"] v
     let f0 ← TsLean.Oracle.reqField fields "_tag" (TsLean.Oracle.decLitStr "ResourceRef")
     let f1 ← TsLean.Oracle.reqField fields "path" TsLean.Oracle.decStr
-    pure ({ _tag := f0, path := f1 } : TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagPath)
-  /-- `Record_tag` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  def enc_Record_Record_tag (x : TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tag) : TsLean.TslValue :=
+    pure ({ _tag := f0, path := f1 } : TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagPathᵤ002D07d006181059)
+  /-- `Record_tag-5434a723f810` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_Record_tagᵤ002D5434a723f810 (x : TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagᵤ002D5434a723f810) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)])
-  /-- `{rec}` → `Record_tag`: declared fields only, required fields present. -/
-  def dec_Record_Record_tag (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tag := do
+  /-- `{rec}` → `Record_tag-5434a723f810`: declared fields only, required fields present. -/
+  def dec_Record_Record_tagᵤ002D5434a723f810 (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagᵤ002D5434a723f810 := do
     let fields ← TsLean.Oracle.recFields ["_tag"] v
     let f0 ← TsLean.Oracle.reqField fields "_tag" (TsLean.Oracle.decLitStr "ActionRef")
-    pure ({ _tag := f0 } : TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tag)
+    pure ({ _tag := f0 } : TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagᵤ002D5434a723f810)
 end TsLeanCorpus.Apps.SchemaUnionWidening.Codec
 
 namespace TsLeanCorpus.Apps.SchemaUnionWidening

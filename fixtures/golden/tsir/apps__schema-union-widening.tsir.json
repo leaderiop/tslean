@@ -86,6 +86,45 @@
           "optional": false,
           "type": {
             "k": "lit",
+            "value": "SubjectRef"
+          }
+        },
+        {
+          "name": "path",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/schema-union-widening.ts#Record_tagPath-06c415df1d35",
+      "k": "record",
+      "name": "Record_tagPath-06c415df1d35"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "SubjectIdRef"
+          }
+        }
+      ],
+      "id": "t:apps/schema-union-widening.ts#Record_tag-754cb9eb04ae",
+      "k": "record",
+      "name": "Record_tag-754cb9eb04ae"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
             "value": "ResourceRef"
           }
         },
@@ -97,9 +136,9 @@
           }
         }
       ],
-      "id": "t:apps/schema-union-widening.ts#Record_tagPath",
+      "id": "t:apps/schema-union-widening.ts#Record_tagPath-07d006181059",
       "k": "record",
-      "name": "Record_tagPath"
+      "name": "Record_tagPath-07d006181059"
     },
     {
       "exact": true,
@@ -113,9 +152,9 @@
           }
         }
       ],
-      "id": "t:apps/schema-union-widening.ts#Record_tag",
+      "id": "t:apps/schema-union-widening.ts#Record_tag-5434a723f810",
       "k": "record",
-      "name": "Record_tag"
+      "name": "Record_tag-5434a723f810"
     }
   ]
 }

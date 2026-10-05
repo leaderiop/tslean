@@ -16,11 +16,11 @@
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PolicyFieldOptions.Record_RecordFields",
+      "lean": "TsLeanCorpus.Apps.PolicyFieldOptions.Record_RecordFieldsᵤ002Df15a707a244b",
       "leanLine": 15,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/policy-field-options.ts#RecordFields"
+      "tsirId": "t:apps/policy-field-options.ts#RecordFields-f15a707a244b"
     },
     {
       "kind": "type",

@@ -661,7 +661,7 @@
                     {
                       "k": "item",
                       "value": {
-                        "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+                        "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt-2462a52e5fc4",
                         "fields": [
                           {
                             "name": "paymentId",
@@ -707,7 +707,7 @@
                           "start": 2718
                         },
                         "type": {
-                          "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+                          "decl": "t:apps/payment-service.ts#RecordPaymentIdReceipt-2462a52e5fc4",
                           "k": "ref"
                         }
                       }
@@ -958,9 +958,9 @@
           }
         }
       ],
-      "id": "t:apps/payment-service.ts#RecordStored",
+      "id": "t:apps/payment-service.ts#RecordStored-9d33eab881fa",
       "k": "record",
-      "name": "RecordStored"
+      "name": "RecordStored-9d33eab881fa"
     },
     {
       "exact": true,
@@ -988,22 +988,22 @@
           }
         }
       ],
-      "id": "t:apps/payment-service.ts#RecordCharged",
+      "id": "t:apps/payment-service.ts#RecordCharged-9d33eab881fa",
       "k": "record",
-      "name": "RecordCharged"
+      "name": "RecordCharged-9d33eab881fa"
     },
     {
-      "id": "t:apps/payment-service.ts#UnionStoredCharged",
+      "id": "t:apps/payment-service.ts#UnionStoredCharged-26d7909d9f6f",
       "k": "union",
-      "name": "UnionStoredCharged",
+      "name": "UnionStoredCharged-26d7909d9f6f",
       "tagField": "_tag",
       "variants": [
         {
-          "record": "t:apps/payment-service.ts#RecordStored",
+          "record": "t:apps/payment-service.ts#RecordStored-9d33eab881fa",
           "tag": "Stored"
         },
         {
-          "record": "t:apps/payment-service.ts#RecordCharged",
+          "record": "t:apps/payment-service.ts#RecordCharged-9d33eab881fa",
           "tag": "Charged"
         }
       ]
@@ -1026,9 +1026,9 @@
           }
         }
       ],
-      "id": "t:apps/payment-service.ts#RecordPaymentIdReceipt",
+      "id": "t:apps/payment-service.ts#RecordPaymentIdReceipt-2462a52e5fc4",
       "k": "record",
-      "name": "RecordPaymentIdReceipt"
+      "name": "RecordPaymentIdReceipt-2462a52e5fc4"
     }
   ]
 }

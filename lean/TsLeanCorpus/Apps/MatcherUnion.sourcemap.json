@@ -2,19 +2,27 @@
   "entries": [
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_Record_tag",
-      "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/matcher-union.ts#Record_tag"
-    },
-    {
-      "kind": "type",
-      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_Record_tagValue",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_Record_tagValueᵤ002D8ddf97767c64",
       "leanLine": 13,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/matcher-union.ts#Record_tagValue"
+      "tsirId": "t:apps/matcher-union.ts#Record_tagValue-8ddf97767c64"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_Record_tagValueᵤ002Da0b096392a82",
+      "leanLine": 15,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/matcher-union.ts#Record_tagValue-a0b096392a82"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.MatcherUnion.Record_Record_tagᵤ002D9795504c5970",
+      "leanLine": 11,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/matcher-union.ts#Record_tag-9795504c5970"
     }
   ],
   "module": "apps/matcher-union.ts",

@@ -11,8 +11,8 @@ namespace TsLeanCorpus.Apps.PolicyFieldOptions
 abbrev Record_FieldOptions := TsLeanCorpus.Shapes.Shape_fields_1c7206da
 /-- `RolePolicy`: the canonical shape `Shape_tag_fields_role_d716c316` (structural identity, T-P2-09-F4). -/
 abbrev Record_RolePolicy := TsLeanCorpus.Shapes.Shape_tag_fields_role_d716c316
-/-- `RecordFields`: the canonical shape `Shape_fields_9e3e1efa` (structural identity, T-P2-09-F4). -/
-abbrev Record_RecordFields := TsLeanCorpus.Shapes.Shape_fields_9e3e1efa
+/-- `RecordFields-f15a707a244b`: the canonical shape `Shape_fields_9e3e1efa` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordFieldsᵤ002Df15a707a244b := TsLeanCorpus.Shapes.Shape_fields_9e3e1efa
 end TsLeanCorpus.Apps.PolicyFieldOptions
 
 namespace TsLeanCorpus.Apps.PolicyFieldOptions.Codec
@@ -35,14 +35,14 @@ namespace TsLeanCorpus.Apps.PolicyFieldOptions.Codec
     let f1 ← TsLean.Oracle.reqField fields "role" TsLean.Oracle.decStr
     let f2 ← TsLean.Oracle.optField fields "fields" (TsLean.Oracle.decList TsLean.Oracle.decStr)
     pure ({ _tag := f0, role := f1, fields := f2 } : TsLeanCorpus.Apps.PolicyFieldOptions.Record_RolePolicy)
-  /-- `RecordFields` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  def enc_Record_RecordFields (x : TsLeanCorpus.Apps.PolicyFieldOptions.Record_RecordFields) : TsLean.TslValue :=
+  /-- `RecordFields-f15a707a244b` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_RecordFieldsᵤ002Df15a707a244b (x : TsLeanCorpus.Apps.PolicyFieldOptions.Record_RecordFieldsᵤ002Df15a707a244b) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("fields", (TsLean.Oracle.encList TsLean.Oracle.encStr) x.fields)])
-  /-- `{rec}` → `RecordFields`: declared fields only, required fields present. -/
-  def dec_Record_RecordFields (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PolicyFieldOptions.Record_RecordFields := do
+  /-- `{rec}` → `RecordFields-f15a707a244b`: declared fields only, required fields present. -/
+  def dec_Record_RecordFieldsᵤ002Df15a707a244b (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PolicyFieldOptions.Record_RecordFieldsᵤ002Df15a707a244b := do
     let fields ← TsLean.Oracle.recFields ["fields"] v
     let f0 ← TsLean.Oracle.reqField fields "fields" (TsLean.Oracle.decList TsLean.Oracle.decStr)
-    pure ({ fields := f0 } : TsLeanCorpus.Apps.PolicyFieldOptions.Record_RecordFields)
+    pure ({ fields := f0 } : TsLeanCorpus.Apps.PolicyFieldOptions.Record_RecordFieldsᵤ002Df15a707a244b)
 end TsLeanCorpus.Apps.PolicyFieldOptions.Codec
 
 namespace TsLeanCorpus.Apps.PolicyFieldOptions
@@ -53,7 +53,7 @@ def fieldsKey {ε : Type} (fields : (Option (List TsLean.JsString))) : TsLean.Js
         pure ({ fields := none } : TsLeanCorpus.Apps.PolicyFieldOptions.Record_FieldOptions)
       else do
         let fields_some_1 ← fields.getDM (TsLean.failModel TsLean.ModelError.unsupported)
-        pure (let x := ({ fields := fields_some_1 } : TsLeanCorpus.Apps.PolicyFieldOptions.Record_RecordFields); ({ fields := (some x.fields) } : TsLeanCorpus.Apps.PolicyFieldOptions.Record_FieldOptions))
+        pure (let x := ({ fields := fields_some_1 } : TsLeanCorpus.Apps.PolicyFieldOptions.Record_RecordFieldsᵤ002Df15a707a244b); ({ fields := (some x.fields) } : TsLeanCorpus.Apps.PolicyFieldOptions.Record_FieldOptions))
     return cond_2
 def hasRole {ε : Type} (role : TsLean.JsString) (options : (Option TsLeanCorpus.Apps.PolicyFieldOptions.Record_FieldOptions)) : TsLean.JsResult ε TsLeanCorpus.Apps.PolicyFieldOptions.Record_RolePolicy :=
   do

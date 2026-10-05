@@ -94,7 +94,7 @@
                 "start": 1438
               },
               "type": {
-                "decl": "t:apps/inline-object-param.ts#RecordCountId",
+                "decl": "t:apps/inline-object-param.ts#RecordCountId-0627b86fe527",
                 "k": "ref"
               }
             },
@@ -134,7 +134,7 @@
           "id": "l:config",
           "name": "config",
           "type": {
-            "decl": "t:apps/inline-object-param.ts#RecordCountId",
+            "decl": "t:apps/inline-object-param.ts#RecordCountId-0627b86fe527",
             "k": "ref"
           }
         }
@@ -176,7 +176,7 @@
                   "k": "option",
                   "none": "undef",
                   "some": {
-                    "decl": "t:apps/inline-object-param.ts#RecordLabel",
+                    "decl": "t:apps/inline-object-param.ts#RecordLabel-c9d2fa5039c9",
                     "k": "ref"
                   }
                 }
@@ -251,7 +251,7 @@
             "k": "option",
             "none": "undef",
             "some": {
-              "decl": "t:apps/inline-object-param.ts#RecordLabel",
+              "decl": "t:apps/inline-object-param.ts#RecordLabel-c9d2fa5039c9",
               "k": "ref"
             }
           }
@@ -292,9 +292,9 @@
           }
         }
       ],
-      "id": "t:apps/inline-object-param.ts#RecordCountId",
+      "id": "t:apps/inline-object-param.ts#RecordCountId-0627b86fe527",
       "k": "record",
-      "name": "RecordCountId"
+      "name": "RecordCountId-0627b86fe527"
     },
     {
       "exact": true,
@@ -307,9 +307,9 @@
           }
         }
       ],
-      "id": "t:apps/inline-object-param.ts#RecordLabel",
+      "id": "t:apps/inline-object-param.ts#RecordLabel-c9d2fa5039c9",
       "k": "record",
-      "name": "RecordLabel"
+      "name": "RecordLabel-c9d2fa5039c9"
     }
   ]
 }

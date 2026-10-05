@@ -82,7 +82,7 @@
           "k": "return",
           "value": {
             "else": {
-              "decl": "t:apps/policy-history-options.ts#RecordFields",
+              "decl": "t:apps/policy-history-options.ts#RecordFields-f15a707a244b",
               "fields": [
                 {
                   "name": "fields",
@@ -115,7 +115,7 @@
                 "start": 1294
               },
               "type": {
-                "decl": "t:apps/policy-history-options.ts#RecordFields",
+                "decl": "t:apps/policy-history-options.ts#RecordFields-f15a707a244b",
                 "k": "ref"
               }
             },
@@ -432,7 +432,7 @@
               "start": 1402
             },
             "type": {
-              "decl": "t:apps/policy-history-options.ts#Record_tagEventFieldsScope",
+              "decl": "t:apps/policy-history-options.ts#Record_tagEventFieldsScope-ef5e1012eff0",
               "k": "ref"
             }
           }
@@ -610,9 +610,9 @@
           }
         }
       ],
-      "id": "t:apps/policy-history-options.ts#RecordFields",
+      "id": "t:apps/policy-history-options.ts#RecordFields-f15a707a244b",
       "k": "record",
-      "name": "RecordFields"
+      "name": "RecordFields-f15a707a244b"
     },
     {
       "exact": true,
@@ -651,9 +651,9 @@
           }
         }
       ],
-      "id": "t:apps/policy-history-options.ts#Record_tagEventFieldsScope",
+      "id": "t:apps/policy-history-options.ts#Record_tagEventFieldsScope-ef5e1012eff0",
       "k": "record",
-      "name": "Record_tagEventFieldsScope"
+      "name": "Record_tagEventFieldsScope-ef5e1012eff0"
     }
   ]
 }

@@ -66,35 +66,35 @@
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PaymentService.Record_RecordCharged",
+      "lean": "TsLeanCorpus.Apps.PaymentService.Record_RecordChargedᵤ002D9d33eab881fa",
       "leanLine": 23,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/payment-service.ts#RecordCharged"
+      "tsirId": "t:apps/payment-service.ts#RecordCharged-9d33eab881fa"
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PaymentService.Record_RecordPaymentIdReceipt",
+      "lean": "TsLeanCorpus.Apps.PaymentService.Record_RecordPaymentIdReceiptᵤ002D2462a52e5fc4",
       "leanLine": 38,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/payment-service.ts#RecordPaymentIdReceipt"
+      "tsirId": "t:apps/payment-service.ts#RecordPaymentIdReceipt-2462a52e5fc4"
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PaymentService.Record_RecordStored",
+      "lean": "TsLeanCorpus.Apps.PaymentService.Record_RecordStoredᵤ002D9d33eab881fa",
       "leanLine": 21,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/payment-service.ts#RecordStored"
+      "tsirId": "t:apps/payment-service.ts#RecordStored-9d33eab881fa"
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PaymentService.Union_UnionStoredCharged",
+      "lean": "TsLeanCorpus.Apps.PaymentService.Union_UnionStoredChargedᵤ002D26d7909d9f6f",
       "leanLine": 25,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/payment-service.ts#UnionStoredCharged"
+      "tsirId": "t:apps/payment-service.ts#UnionStoredCharged-26d7909d9f6f"
     },
     {
       "kind": "function",

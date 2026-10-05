@@ -22,7 +22,7 @@ def entry_1 : TsLean.Oracle.Entry
 def entry_2 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decStr a0
-      let x1 ← (TsLean.Oracle.decOption TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec.dec_Record_MergedDepthFields) a1
+      let x1 ← (TsLean.Oracle.decOption TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec.dec_Record_MergedDepthFieldsᵤ002D49419af40a50) a1
       pure (TsLean.Oracle.observe TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec.enc_Record_RelationshipPolicy TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.PolicyRelationshipSignature.hasRelationship (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/policy-relationship-signature.ts#hasSignature`. -/

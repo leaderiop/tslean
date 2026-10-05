@@ -2,19 +2,35 @@
   "entries": [
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tag",
-      "leanLine": 13,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/schema-union-widening.ts#Record_tag"
-    },
-    {
-      "kind": "type",
-      "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagPath",
+      "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagPathᵤ002D06c415df1d35",
       "leanLine": 11,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/schema-union-widening.ts#Record_tagPath"
+      "tsirId": "t:apps/schema-union-widening.ts#Record_tagPath-06c415df1d35"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagPathᵤ002D07d006181059",
+      "leanLine": 15,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/schema-union-widening.ts#Record_tagPath-07d006181059"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagᵤ002D5434a723f810",
+      "leanLine": 17,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/schema-union-widening.ts#Record_tag-5434a723f810"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.SchemaUnionWidening.Record_Record_tagᵤ002D754cb9eb04ae",
+      "leanLine": 13,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/schema-union-widening.ts#Record_tag-754cb9eb04ae"
     }
   ],
   "module": "apps/schema-union-widening.ts",

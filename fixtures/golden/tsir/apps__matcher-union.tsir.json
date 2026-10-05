@@ -90,9 +90,32 @@
           }
         }
       ],
-      "id": "t:apps/matcher-union.ts#Record_tag",
+      "id": "t:apps/matcher-union.ts#Record_tag-9795504c5970",
       "k": "record",
-      "name": "Record_tag"
+      "name": "Record_tag-9795504c5970"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "lit",
+            "value": "Gte"
+          }
+        },
+        {
+          "name": "value",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/matcher-union.ts#Record_tagValue-8ddf97767c64",
+      "k": "record",
+      "name": "Record_tagValue-8ddf97767c64"
     },
     {
       "exact": true,
@@ -113,9 +136,9 @@
           }
         }
       ],
-      "id": "t:apps/matcher-union.ts#Record_tagValue",
+      "id": "t:apps/matcher-union.ts#Record_tagValue-a0b096392a82",
       "k": "record",
-      "name": "Record_tagValue"
+      "name": "Record_tagValue-a0b096392a82"
     }
   ]
 }

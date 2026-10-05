@@ -32,19 +32,19 @@
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.LedgerService.Record_RecordFailed",
+      "lean": "TsLeanCorpus.Apps.LedgerService.Record_RecordFailedᵤ002D4b8f0081922d",
       "leanLine": 19,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/ledger-service.ts#RecordFailed"
+      "tsirId": "t:apps/ledger-service.ts#RecordFailed-4b8f0081922d"
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.LedgerService.Record_RecordTransferred",
+      "lean": "TsLeanCorpus.Apps.LedgerService.Record_RecordTransferredᵤ002D4b8f0081922d",
       "leanLine": 21,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/ledger-service.ts#RecordTransferred"
+      "tsirId": "t:apps/ledger-service.ts#RecordTransferred-4b8f0081922d"
     },
     {
       "kind": "type",
@@ -62,11 +62,11 @@
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferred",
+      "lean": "TsLeanCorpus.Apps.LedgerService.Union_UnionFailedTransferredᵤ002D340a6276913a",
       "leanLine": 23,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/ledger-service.ts#UnionFailedTransferred"
+      "tsirId": "t:apps/ledger-service.ts#UnionFailedTransferred-340a6276913a"
     },
     {
       "kind": "function",

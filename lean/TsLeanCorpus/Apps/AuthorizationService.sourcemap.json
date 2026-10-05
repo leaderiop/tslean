@@ -30,11 +30,11 @@
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.AuthorizationService.Record_RecordPermissionUser",
+      "lean": "TsLeanCorpus.Apps.AuthorizationService.Record_RecordPermissionUserᵤ002Da289df7a718b",
       "leanLine": 15,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/authorization-service.ts#RecordPermissionUser"
+      "tsirId": "t:apps/authorization-service.ts#RecordPermissionUser-a289df7a718b"
     },
     {
       "kind": "constant",

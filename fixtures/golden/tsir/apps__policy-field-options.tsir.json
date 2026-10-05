@@ -82,7 +82,7 @@
           "k": "return",
           "value": {
             "else": {
-              "decl": "t:apps/policy-field-options.ts#RecordFields",
+              "decl": "t:apps/policy-field-options.ts#RecordFields-f15a707a244b",
               "fields": [
                 {
                   "name": "fields",
@@ -115,7 +115,7 @@
                 "start": 1433
               },
               "type": {
-                "decl": "t:apps/policy-field-options.ts#RecordFields",
+                "decl": "t:apps/policy-field-options.ts#RecordFields-f15a707a244b",
                 "k": "ref"
               }
             },
@@ -491,9 +491,9 @@
           }
         }
       ],
-      "id": "t:apps/policy-field-options.ts#RecordFields",
+      "id": "t:apps/policy-field-options.ts#RecordFields-f15a707a244b",
       "k": "record",
-      "name": "RecordFields"
+      "name": "RecordFields-f15a707a244b"
     }
   ]
 }

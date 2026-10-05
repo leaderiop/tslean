@@ -2,11 +2,19 @@
   "entries": [
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.VoidAndReturnRecord.Record_RecordFields",
+      "lean": "TsLeanCorpus.Apps.VoidAndReturnRecord.Record_RecordFieldsᵤ002D85e551a45c08",
       "leanLine": 13,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/void-and-return-record.ts#RecordFields"
+      "tsirId": "t:apps/void-and-return-record.ts#RecordFields-85e551a45c08"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.VoidAndReturnRecord.Record_RecordFieldsᵤ002Df15a707a244b",
+      "leanLine": 15,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/void-and-return-record.ts#RecordFields-f15a707a244b"
     },
     {
       "kind": "type",
@@ -25,7 +33,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.VoidAndReturnRecord.fieldsKey",
-      "leanLine": 31,
+      "leanLine": 41,
       "spanSource": "tsir",
       "ts": {
         "column": 26,

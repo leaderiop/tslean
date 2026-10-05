@@ -2,11 +2,11 @@
   "entries": [
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PermissionSupport.Record_RecordActionResource",
+      "lean": "TsLeanCorpus.Apps.PermissionSupport.Record_RecordActionResourceᵤ002Dde241a875725",
       "leanLine": 11,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/permission-support.ts#RecordActionResource"
+      "tsirId": "t:apps/permission-support.ts#RecordActionResource-de241a875725"
     }
   ],
   "module": "apps/permission-support.ts",

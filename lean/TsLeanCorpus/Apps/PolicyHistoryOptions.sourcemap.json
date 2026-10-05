@@ -52,19 +52,19 @@
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.Record_RecordFields",
+      "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.Record_RecordFieldsᵤ002Df15a707a244b",
       "leanLine": 19,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/policy-history-options.ts#RecordFields"
+      "tsirId": "t:apps/policy-history-options.ts#RecordFields-f15a707a244b"
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.Record_Record_tagEventFieldsScope",
+      "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.Record_Record_tagEventFieldsScopeᵤ002Def5e1012eff0",
       "leanLine": 21,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/policy-history-options.ts#Record_tagEventFieldsScope"
+      "tsirId": "t:apps/policy-history-options.ts#Record_tagEventFieldsScope-ef5e1012eff0"
     },
     {
       "kind": "function",

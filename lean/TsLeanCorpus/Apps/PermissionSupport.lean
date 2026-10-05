@@ -7,21 +7,21 @@ open TsLean
 
 namespace TsLeanCorpus.Apps.PermissionSupport
 -- generated from apps/permission-support.ts — do not edit
-/-- `RecordActionResource`: the canonical shape `Shape_action_resource_43287537` (structural identity, T-P2-09-F4). -/
-abbrev Record_RecordActionResource := TsLeanCorpus.Shapes.Shape_action_resource_43287537
+/-- `RecordActionResource-de241a875725`: the canonical shape `Shape_action_resource_43287537` (structural identity, T-P2-09-F4). -/
+abbrev Record_RecordActionResourceᵤ002Dde241a875725 := TsLeanCorpus.Shapes.Shape_action_resource_43287537
 end TsLeanCorpus.Apps.PermissionSupport
 
 namespace TsLeanCorpus.Apps.PermissionSupport.Codec
   -- codecs of apps/permission-support.ts's records and unions (T-VAL-05) — do not edit
-  /-- `RecordActionResource` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  def enc_Record_RecordActionResource (x : TsLeanCorpus.Apps.PermissionSupport.Record_RecordActionResource) : TsLean.TslValue :=
+  /-- `RecordActionResource-de241a875725` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_RecordActionResourceᵤ002Dde241a875725 (x : TsLeanCorpus.Apps.PermissionSupport.Record_RecordActionResourceᵤ002Dde241a875725) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("resource", TsLean.Oracle.encStr x.resource)] ++ [("action", TsLean.Oracle.encStr x.action)])
-  /-- `{rec}` → `RecordActionResource`: declared fields only, required fields present. -/
-  def dec_Record_RecordActionResource (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PermissionSupport.Record_RecordActionResource := do
+  /-- `{rec}` → `RecordActionResource-de241a875725`: declared fields only, required fields present. -/
+  def dec_Record_RecordActionResourceᵤ002Dde241a875725 (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PermissionSupport.Record_RecordActionResourceᵤ002Dde241a875725 := do
     let fields ← TsLean.Oracle.recFields ["resource", "action"] v
     let f0 ← TsLean.Oracle.reqField fields "resource" TsLean.Oracle.decStr
     let f1 ← TsLean.Oracle.reqField fields "action" TsLean.Oracle.decStr
-    pure ({ resource := f0, action := f1 } : TsLeanCorpus.Apps.PermissionSupport.Record_RecordActionResource)
+    pure ({ resource := f0, action := f1 } : TsLeanCorpus.Apps.PermissionSupport.Record_RecordActionResourceᵤ002Dde241a875725)
 end TsLeanCorpus.Apps.PermissionSupport.Codec
 
 namespace TsLeanCorpus.Apps.PermissionSupport
