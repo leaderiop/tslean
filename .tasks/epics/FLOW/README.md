@@ -37,6 +37,7 @@ D-02 **reopens a task-level choice, not an ADR**: T-P3-14 picked a black-box gua
 | C01.10 | The non-null assertion `x!` lowers to a comment, so `a[xs[0]!]` leaves an `Option` in an index position; the unwrap is total (`getDM`, model failure on `none`) | T-FLOW-05 (found by the T-BLT-10 reviewer) |
 | C01.11 | A call of a narrowed optional function local throws `ts-lean internal error` out of `extractProgram` (a crash on valid TS, not a refusal); the walk's internal-error sites are pinned by a sweep | T-FLOW-15 (found by the T-FLOW-05 reviewer) |
 | C01.12 | `xs[i] as number` (option to payload by `as`) is refused TSL-E512 after T-FLOW-05; lower it with the `!` semantics (model failure on none) | T-FLOW-16 (found by the T-FLOW-05 review) |
+| C01.13 | A call whose callee has an `Option` type (narrowed local, optional parameter, `for…of` binding, module constant, `g?.(x)`) emits ill-typed Lean with `0 refused`; unwrap with `getDM NARROW_FAIL`, short-circuit `g?.(x)`, refuse a detached library method, add a guard and the `flows.ts` opaque-callee symmetry | T-FLOW-17 (found by the T-FLOW-15 reviewer) |
 | C03.1 (part) | `ELEMENT_CONTAINERS` is one of the built-in fact tables | T-FLOW-11 |
 | C11.1 (part) | `flowExact` keeps its own pass-through list | T-FLOW-10 |
 
@@ -95,6 +96,8 @@ Later tasks that depend on FLOW:
 | T-TRK-EXIT | T-FLOW-EXIT | |
 
 **Later FLOW tasks** (filed under PROTOCOL §6.5 on 2026-10-05, `[claude-filer8]`, from the T-FLOW-05 reviews): **T-FLOW-15** (finding C01.11) has no dependency: it touches `packages/tsir/src/flows.ts` and new test files, which no other open `.tasks` task lists. **T-FLOW-16** (finding C01.12) is ordered after T-FLOW-05, T-FLOW-06 and T-OUT-08 (V8: `convert.ts`, `expr.ts`, `flow-conversions.test.ts`). The library-callback arity rule (a library `parameter` site does not eta-expand to the calling type; a callback with more parameters than the target is refused TSL-E512) was folded into **T-FLOW-06** (extends C01.4/C01.6; no new task, no new finding).
+
+**T-FLOW-17** (finding C01.13; filed under PROTOCOL §6.5 on 2026-10-05, `[claude-filer10]`, from the T-FLOW-15 reviewer) lowers a call on an `Option`-typed callee with the narrowing unwrap. It touches `packages/translate/src/expr.ts` and `packages/front/src/lower/expr.ts`, so it is ordered after T-FLOW-16, T-OUT-08, T-FLOW-07, T-BLT-14 and T-BLT-15 (V8). The reviewer's items (c) (detached `xs.indexOf`) and (d) (`flows.ts` opaque module-constant callee) are deliverables of this task: no open task owns a library method read as a value, and no open task touches `flows.ts`.
 
 ## Sequencing relative to other epics (D-10 §6–§8)
 

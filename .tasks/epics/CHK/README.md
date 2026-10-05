@@ -25,6 +25,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | C09.7 | `await using` in a function body lowers as `const`; found by T-CHK-01 | T-CHK-09 |
 | C09.8 | `for…of` heads: `var` refused only by accident (TSL-E213), a mutable `let` head extracted; found by T-CHK-09 | T-CHK-10 |
 | C09.9 | **Soundness.** Anonymous object types are keyed by field names only: `{a: number[]}` and `{a: string[]}` in one module share one record, the first wins and the declared Lean parameter type is wrong; found by T-BLT-10 | T-CHK-11 |
+| C09.10 | A project that includes or imports a file outside `repoRoot` throws `ts-lean internal error` from project and span loading instead of a located loader refusal (`TSL-E005`, CCR-EL-199); found by the T-FLOW-15 reviewer | T-CHK-12 |
 
 ## Tasks
 
@@ -41,6 +42,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | [T-CHK-09](tasks/T-CHK-09-refuse-await-using-in-bodies.md) ★ | Refuse `await using` in a function body instead of lowering it as `const` (found by T-CHK-01) | S |
 | [T-CHK-10](tasks/T-CHK-10-for-of-head-binding-kinds.md) | `for…of` heads decode their binding kind: `var` is TSL-E231, a mutable `let` head is proved or refused (found by T-CHK-09) | S |
 | [T-CHK-11](tasks/T-CHK-11-record-identity-by-structure.md) ★ | Record identity keyed by the full structural type (field names, types, `readonly`, optionality): distinct declarations with deterministic names, or a refusal; Node-vs-Lean regression tests (found by T-BLT-10; filed under PROTOCOL §6.5) | M |
+| [T-CHK-12](tasks/T-CHK-12-project-outside-repo-root.md) | A project outside the repository root is refused `TSL-E005` (located, CCR-EL-199) instead of throwing; sweep of project and span loading throws; ordered after T-CHK-07 and the open editors of spec 008 (V8) | S |
 | [T-CHK-EXIT](tasks/T-CHK-EXIT-chk-exit.md) | Exit gate, deletion check, test replacement, glossary | S |
 
 ★ `priority: critical-path` (soundness-bearing).
@@ -91,7 +93,8 @@ flowchart TD
   CHK01 --> CHK09[T-CHK-09 refuse await using ★]
   CHK09 --> CHK10[T-CHK-10 for-of head binding kinds]
   CHK06 --> CHK11[T-CHK-11 record identity by structure ★]
-  CHK01 & CHK02 & CHK03 & CHK04 & CHK05 & CHK06 & CHK07 & CHK08 & CHK09 & CHK10 & CHK11 --> EXIT
+  CHK07 --> CHK12[T-CHK-12 project outside repo root]
+  CHK01 & CHK02 & CHK03 & CHK04 & CHK05 & CHK06 & CHK07 & CHK08 & CHK09 & CHK10 & CHK11 & CHK12 --> EXIT
   subgraph ext_out[Other epics waiting on CHK]
     FLOW08[T-FLOW-08 lowerOpaqueCall]
     FLOW11[T-FLOW-11 total opaque relation]
@@ -156,6 +159,7 @@ T-CHK-02 was also resized from S to M for the eight-file construction-site migra
 
 - **Normally none:** these are behaviour-preserving migrations.
 - **T-CHK-06:** spec 005 (reachability of `tuple`), and spec 008 if the translator audit adds a refusal code. One CCR, reserved at claim.
+- **T-CHK-12:** registers `TSL-E005` in spec 008's loader block (CCR-EL-199, reserved at filing).
 - **T-CHK-07:** only if the reviewer asks for ADR-EL-003's Consequences to mention the adapter (D-09).
 
 ## Exit gate (T-CHK-EXIT, from D-09 "Verification")
