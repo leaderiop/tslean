@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 4 | 0 | 8 | 52 % |
+| [TRK](epics/TRK/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 8 | 57 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 15 | 54 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 12 | 31 % |
 | [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 8 | 50 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 52 | 5 | 0 | 0 | 0 | 0 | 52 | 0 | 109 | 49 % |
+| **all** | 52 | 4 | 0 | 0 | 0 | 0 | 53 | 0 | 109 | 50 % |
 
-Sizes: S = 49, M = 39, L = 21 · remaining effort ≈ 84.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 49, M = 39, L = 21 · remaining effort ≈ 84 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -67,7 +67,7 @@ _None._
 | T5 | Full `pnpm check` is flaky because a test writes inside the tree another test walks: `pac… | T-TRK-04 (`done`) | closed |
 | T6 | `main` went red when two merges crossed: `tests/check-translate-imports.test.ts` (T-OUT-0… | T-TRK-05 (`done`) | closed |
 | T7 | The `gherkin` vitest project was left at the 5000 ms default `testTimeout` when T-TRK-02 … | T-TRK-06 (`done`) | closed |
-| T8 | A BDD step rewrites a repository fixture in place: `features/step-definitions/PaymentStep… | T-TRK-07 (`claimed`) | open |
+| T8 | A BDD step rewrites a repository fixture in place: `features/step-definitions/PaymentStep… | T-TRK-07 (`done`) | closed |
 | B1 | `ts-lean analyze` crashes (exit 1, no report) on `f(x: number, u: bigint)` with an `ensur… | T-BUG-01 (`done`) | closed |
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
 | B3 | tsl-value/0 does not round-trip strings spelled `"NaN"`, `"+Inf"` or `"-Inf"`: `toJson` w… | T-BUG-03 (`done`) | closed |
@@ -170,7 +170,7 @@ _None._
 
 > wave(t) = 0 without `.tasks` dependencies, else 1 + the highest wave among them. `.plan` dependencies appear under External waits.
 
-- **W0** — T-TRK-01, T-TRK-02 ✓, T-TRK-04 ✓, T-TRK-05 ✓, T-TRK-07, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-PIPE-01 ✓, T-SRC-01 ✓
+- **W0** — T-TRK-01, T-TRK-02 ✓, T-TRK-04 ✓, T-TRK-05 ✓, T-TRK-07 ✓, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-PIPE-01 ✓, T-SRC-01 ✓
 - **W1** — T-TRK-06 ✓, T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01 ✓, T-BLT-01 ✓, T-PIPE-02 ✓
 - **W2** — T-BUG-EXIT ✓, T-FLOW-01 ✓, T-REF-EXIT ✓, T-VAL-01 ✓, T-PIPE-03 ✓, T-CLAIM-01 ✓
 - **W3** — T-FLOW-02 ✓, T-BLT-04 ✓, T-VAL-02 ✓, T-CHK-01 ✓, T-SRC-02 ✓
@@ -212,7 +212,7 @@ T-CHK-04 → T-CHK-05 → T-FLOW-08 → T-BLT-03 → T-BLT-05 → T-BLT-06 → T
 | [T-TRK-04](epics/TRK/tasks/T-TRK-04-test-tree-purity.md) | Stop tests writing into the tree other tests walk: move the specs.test.ts scratch files out of `packages/` and pin it | `done` | impl-T-TRK-04 | S |  | W0 | — | D-01 | T5 | — |
 | [T-TRK-05](epics/TRK/tasks/T-TRK-05-classify-translate-imports-test.md) | Hotfix: classify tests/check-translate-imports.test.ts as a spawning test (main is red on vitest-projects rule (d)) | `done` | impl-T-TRK-05 | S |  | W0 | — | D-01 | T6 | — |
 | [T-TRK-06](epics/TRK/tasks/T-TRK-06-gherkin-project-timeouts.md) | The gherkin vitest project times out at its 5 s default under load: characterize the slow steps, then bound or remove the slowness, and pin the project timeouts | `done` | impl-T-TRK-06 | S |  | W1 | T-TRK-05 | D-01 | T7 | — |
-| [T-TRK-07](epics/TRK/tasks/T-TRK-07-steps-mutate-copies.md) | BDD steps mutate a COPY of a repo fixture under a temp dir, never the fixture in place; extend the test-tree purity pin to features/** and fixtures/ | `claimed` | claude-impl7 | S |  | W0 | — | D-01 | T8 | — |
+| [T-TRK-07](epics/TRK/tasks/T-TRK-07-steps-mutate-copies.md) | BDD steps mutate a COPY of a repo fixture under a temp dir, never the fixture in place; extend the test-tree purity pin to features/** and fixtures/ | `done` | claude-impl7 | S |  | W0 | — | D-01 | T8 | — |
 | [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W22 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT | D-01, D-10, D-11, D-12 | — | — |
 
 ### [BUG — Confirmed bugs](epics/BUG/README.md)
