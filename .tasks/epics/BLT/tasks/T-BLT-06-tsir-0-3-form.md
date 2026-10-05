@@ -3,9 +3,9 @@ id: T-BLT-06
 title: "tsir/0.3: libCall.form records the selected call form, and 0.2 documents read losslessly"
 phase: BLT
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-BLT-06
+claimed_at: 2026-10-05T08:58Z
 size: M
 priority: normal
 depends_on: [T-BLT-05, T-FLOW-03]
@@ -29,7 +29,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-004, ADR-EL-005]
 evidence: []
-ccr: null
+ccr: CCR-EL-203
 decision: [D-03, D-10, D-11]
 findings: [C03.6]
 fulfils: []

@@ -10,7 +10,7 @@
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 12 | 0 | 19 | 67 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 17 | 63 % |
+| [BLT](epics/BLT/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 17 | 63 % |
 | [VAL](epics/VAL/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 56 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 18 | 50 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 56 | 1 | 0 | 0 | 0 | 0 | 73 | 0 | 130 | 58 % |
+| **all** | 55 | 2 | 0 | 0 | 0 | 0 | 73 | 0 | 130 | 58 % |
 
 Sizes: S = 60, M = 49, L = 21 · remaining effort ≈ 79 agent-days (S = ½, M = 1½, L = 4).
 
@@ -27,9 +27,7 @@ Sizes: S = 60, M = 49, L = 21 · remaining effort ≈ 79 agent-days (S = ½, M =
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-BLT-06](epics/BLT/tasks/T-BLT-06-tsir-0-3-form.md) | tsir/0.3: libCall.form records the selected call form, and 0.2 documents read losslessly |  | M | front | — |
+_None._
 
 ## 3. External waits
 
@@ -108,7 +106,7 @@ Sizes: S = 60, M = 49, L = 21 · remaining effort ≈ 79 agent-days (S = ½, M =
 | C03.3 | Owner aliases (Array/ReadonlyArray, Set/ReadonlySet, Map/ReadonlyMap, Object/ObjectConstr… | T-BLT-01 (`done`) | closed |
 | C03.4 | `ELEMENT_CALLBACKS` and `FOLD_CALLBACKS` match on the member name only and ignore the own… | T-BLT-02 (`done`) | closed |
 | C03.5 | Constructors sit outside the registry. `lib:es/Map#constructor` is created in `lower/expr… | T-BLT-08 (`todo`) | open |
-| C03.6 | The front end's shape checks (`unmodelledCallShape`, `typedShapeRejection`) and the trans… | T-BLT-03 (`done`), T-BLT-06 (`todo`), T-BLT-07 (`todo`), T-RUN-05 (`todo`) | open |
+| C03.6 | The front end's shape checks (`unmodelledCallShape`, `typedShapeRejection`) and the trans… | T-BLT-03 (`done`), T-BLT-06 (`claimed`), T-BLT-07 (`todo`), T-RUN-05 (`todo`) | open |
 | C03.7 | Adding one built-in touches two packages, the Lean library and the grids, across several … | T-BLT-09 (`todo`) | open |
 | C03.8 | Dead registry data: `LibraryModelEntry.arity` is never read, and six rows (`lib:es/Number… | T-BLT-03 (`done`) | closed |
 | C03.9 | **Soundness (R-Exact, ADR-EL-012).** `Object.hasOwn(p, "x")` and `Reflect.has(p, "x")` on… | T-BUG-05 (`done`), T-BLT-05 (`done`) | closed |
@@ -309,7 +307,7 @@ T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T
 | [T-BLT-03](epics/BLT/tasks/T-BLT-03-lowering-from-catalogue.md) | Lowering from the catalogue: forms selected once, constructors and constants are rows, the registry derives from the catalogue | `done` | impl-BLT-03 | L |  | W9 | T-BLT-02, T-FLOW-08, T-BUG-06, T-P2-56 | D-03, D-10, D-11 | C03.1, C03.6, C03.8 | — |
 | [T-BLT-04](epics/BLT/tasks/T-BLT-04-lib-classification-test.md) | Exhaustive lib classification: every member of every catalogued owner is classified against the pinned .d.ts | `done` | claude-impl-blt04 | M |  | W3 | T-BLT-01, T-FLOW-01 | D-03, D-10 | C03.1 | — |
 | [T-BLT-05](epics/BLT/tasks/T-BLT-05-reflective-and-realm-facts.md) | Reflective reads and realm refusals come from catalogue facts; the text-keyed tables are deleted | `done` | impl-T-BLT-05 | M |  | W11 | T-BLT-03, T-BUG-05, T-FLOW-05 | D-03, D-10, D-11 | C03.9, C03.10, C03.2 | — |
-| [T-BLT-06](epics/BLT/tasks/T-BLT-06-tsir-0-3-form.md) | tsir/0.3: libCall.form records the selected call form, and 0.2 documents read losslessly | `todo` | — | M |  | W12 | T-BLT-05, T-FLOW-03 | D-03, D-10, D-11 | C03.6 | — |
+| [T-BLT-06](epics/BLT/tasks/T-BLT-06-tsir-0-3-form.md) | tsir/0.3: libCall.form records the selected call form, and 0.2 documents read losslessly | `claimed` | impl-T-BLT-06 | M |  | W12 | T-BLT-05, T-FLOW-03 | D-03, D-10, D-11 | C03.6 | — |
 | [T-BLT-07](epics/BLT/tasks/T-BLT-07-facade-by-form.md) ★ | The translator and SMT emit by form: FACADE replaces the library tables | `todo` | — | M |  | W15 | T-BLT-06, T-FLOW-06, T-CHK-06, T-FLOW-09, T-FLOW-14, T-P2-55, T-PS-17 | D-03, D-10 | C03.1, C03.2, C03.6 | — |
 | [T-BLT-08](epics/BLT/tasks/T-BLT-08-constructor-forms.md) ★ | Constructor forms: new Map(m), new Map(entries) and new Set(s) are translated and agree with Node; other arguments are refused | `todo` | — | M |  | W16 | T-BLT-07, T-CHK-06, T-FLOW-06, T-P2-55 | D-03, D-10, D-11 | C03.5, C03.11 | T-P2-59 |
 | [T-BLT-09](epics/BLT/tasks/T-BLT-09-close-the-catalogue.md) | Close the catalogue: parity test deleted, an id-literal gate, a form-to-spec check, and the process documents updated | `todo` | — | S |  | W17 | T-TRK-17, T-BLT-08, T-TRK-01 | D-03, D-10 | C03.2, C03.7 | — |
