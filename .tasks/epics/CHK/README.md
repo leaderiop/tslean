@@ -29,6 +29,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | C09.11 | The bounded panic sweep misses 7 of 54 `certain` wraps; 17 reached survivors are argued, not disproved; the exhaustive run has no gate; found by the T-CHK-04 reviewer | T-CHK-13 |
 | C09.12 | `defaultOfType` reads `typeParameter.default`, TypeScript 7 names it `defaultType`: a defaulted generic always refuses `TSL-E122` (over-refusal); the fix changes acceptance; found by the T-CHK-05 implementer | T-CHK-14 |
 | C09.13 | The hygiene gate has surviving mutations (test-seam scope restricted to `/src/`, adapter exemption `startsWith("tsapi")`, optional `SymbolRef` brand) and uncaught evasions (dynamic/`typeof` imports, `as any`/Record views, `withApi` raw checker, computed seam access, `declare module` augmentation); the self-test rule list is hardcoded; found by the T-CHK-07 reviewer | T-CHK-15 |
+| C09.15 | Recorded external parameters are unpinned on fixed-then-rest, tuple rest, `this`, destructured and default parameters (a rest-index mutation survives); found by the T-CHK-08 reviewer | T-CHK-17 |
 
 ## Tasks
 
@@ -49,6 +50,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | [T-CHK-13](tasks/T-CHK-13-panic-sweep-hardening.md) | Panic-sweep hardening: name the 7 sites the bounded sweep misses, disprove or fix the 17 argued survivors, gate the exhaustive run (low priority; filed under PROTOCOL §6.5) | M |
 | [T-CHK-14](tasks/T-CHK-14-type-parameter-defaults.md) ★ | Type-parameter defaults are read through the adapter (`defaultType`), dependent defaults substituted; Node-vs-Lean rows; regenerated artifacts explained; fixes an over-refusal that changes acceptance (found by T-CHK-05; filed under PROTOCOL §6.5) | M |
 | [T-CHK-15](tasks/T-CHK-15-hygiene-seam-hardening.md) | Harden the hygiene seam: close the three surviving gate mutations and the pre-existing evasions; the self-test reads the script\'s real rule list (found by T-CHK-07; filed under PROTOCOL §6.5) | M |
+| [T-CHK-17](tasks/T-CHK-17-externals-params-fixtures.md) | Pin recorded external parameters on fixed-then-rest, tuple rest, `this`, destructured and default shapes (found by the T-CHK-08 reviewer; filed under PROTOCOL §6.5) | S |
 | [T-CHK-EXIT](tasks/T-CHK-EXIT-chk-exit.md) | Exit gate, deletion check, test replacement, glossary | S |
 
 ★ `priority: critical-path` (soundness-bearing).
@@ -102,7 +104,7 @@ flowchart TD
   CHK07 --> CHK12[T-CHK-12 project outside repo root]
   CHK05 & CHK07 & CHK13 --> CHK14[T-CHK-14 type-parameter defaults ★]
   CHK07 & CHK12 & CHK13 & CHK14 --> CHK15[T-CHK-15 hygiene seam hardening]
-  CHK01 & CHK02 & CHK03 & CHK04 & CHK05 & CHK06 & CHK07 & CHK08 & CHK09 & CHK10 & CHK11 & CHK12 & CHK13 & CHK14 & CHK15 --> EXIT
+  CHK01 & CHK02 & CHK03 & CHK04 & CHK05 & CHK06 & CHK07 & CHK08 & CHK09 & CHK10 & CHK11 & CHK12 & CHK13 & CHK14 & CHK15 & CHK17 --> EXIT
   subgraph ext_out[Other epics waiting on CHK]
     FLOW08[T-FLOW-08 lowerOpaqueCall]
     FLOW11[T-FLOW-11 total opaque relation]

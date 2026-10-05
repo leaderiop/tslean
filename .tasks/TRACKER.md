@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 17 | 56 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 8 | 0 | 0 | 0 | 0 | 1 | 10 | 0 | 19 | 49 % |
+| [FLOW](epics/FLOW/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 19 | 65 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 10 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 17 | 57 % |
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 56 % |
@@ -16,18 +16,23 @@
 | [RUN](epics/RUN/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 6 | 21 % |
-| [CHK](epics/CHK/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 17 | 49 % |
+| [CHK](epics/CHK/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 18 | 48 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 59 | 0 | 0 | 0 | 0 | 1 | 68 | 0 | 128 | 54 % |
+| **all** | 60 | 0 | 0 | 0 | 0 | 0 | 69 | 0 | 129 | 56 % |
 
-Sizes: S = 58, M = 49, L = 21 · remaining effort ≈ 85 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 59, M = 49, L = 21 · remaining effort ≈ 81.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-FLOW-07](epics/FLOW/tasks/T-FLOW-07-conversion-point-guard.md) | Replace the black-box widening guard with the conversion-point guard and recorded mutation checks |  | S | translate | — |
+| [T-BLT-05](epics/BLT/tasks/T-BLT-05-reflective-and-realm-facts.md) | Reflective reads and realm refusals come from catalogue facts; the text-keyed tables are deleted |  | M | front | — |
+| [T-VAL-05](epics/VAL/tasks/T-VAL-05-lean-codecs-from-forms.md) | Lean codecs rendered from value forms; thrown values of every encodable type go through them |  | L | translate | — |
+| [T-CHK-17](epics/CHK/tasks/T-CHK-17-externals-params-fixtures.md) | Pin the recorded external parameters on the shapes the source fixture cannot reach: fixed-then-rest, tuple rest, `this`, destructured and default parameters |  | S | front | — |
 
 ## 3. External waits
 
@@ -81,16 +86,16 @@ _None._
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
 | B3 | tsl-value/0 does not round-trip strings spelled `"NaN"`, `"+Inf"` or `"-Inf"`: `toJson` w… | T-BUG-03 (`done`) | closed |
 | B4 | The translator matches callees by bare name. A local lambda sharing a module declaration'… | T-BUG-04 (`done`) | closed |
-| C01.1 | Flow positions (where a value of type S meets a declared type T) are enumerated by five h… | T-FLOW-03 (`done`), T-FLOW-04 (`done`), T-FLOW-05 (`review`), T-FLOW-09 (`done`), T-FLOW-12 (`done`), T-FLOW-13 (`todo`), T-FLOW-14 (`done`) | open |
+| C01.1 | Flow positions (where a value of type S meets a declared type T) are enumerated by five h… | T-FLOW-03 (`done`), T-FLOW-04 (`done`), T-FLOW-05 (`done`), T-FLOW-09 (`done`), T-FLOW-12 (`done`), T-FLOW-13 (`todo`), T-FLOW-14 (`done`) | open |
 | C01.2 | `wideningFlows` and `lambdaResults` copy by hand the translator's `resultType`/`thrownTyp… | T-FLOW-03 (`done`), T-FLOW-04 (`done`) | closed |
 | C01.3 | `tsir-walk.ts` makes traversal total, but classifies fields only as `child` or `data`. No… | T-FLOW-01 (`done`), T-FLOW-02 (`done`) | closed |
 | C01.4 | Argument-to-parameter flows are checked in two places depending on the callee: same-progr… | T-FLOW-04 (`done`), T-FLOW-06 (`todo`) | open |
 | C01.5 | The lists are tied together only by `translate/test/widening-flows.test.ts`. It is a cros… | T-FLOW-07 (`todo`) | open |
-| C01.6 | Record flows the translator neither converts nor refuses emit ill-typed Lean: callback ty… | T-FLOW-05 (`review`), T-FLOW-06 (`todo`) | open |
+| C01.6 | Record flows the translator neither converts nor refuses emit ill-typed Lean: callback ty… | T-FLOW-05 (`done`), T-FLOW-06 (`todo`) | open |
 | C01.7 | `call-flows.ts` rebuilds TS assignability one type constructor at a time (`flowInto`, `si… | T-FLOW-11 (`todo`) | open |
 | C01.8 | `libraryCallFlowRefusal` is wired into `lowerCall` by hand at two sites, so a new library… | T-FLOW-08 (`done`) | closed |
 | C01.9 | Suspected, not yet reproduced: `structuralFlows` checks assignment only to a whole local,… | T-FLOW-04 (`done`) | closed |
-| C01.10 | **Miscompile (non-elaboration).** The non-null assertion `x!` lowers to `assumeCast` whos… | T-FLOW-05 (`review`) | open |
+| C01.10 | **Miscompile (non-elaboration).** The non-null assertion `x!` lowers to `assumeCast` whos… | T-FLOW-05 (`done`) | closed |
 | C01.11 | **Crash (internal error on valid TypeScript).** `ProgramFlowWalk#parameter` reads a local… | T-FLOW-15 (`done`) | closed |
 | C01.12 | The `as` assertion from an option to its payload (`xs[i] as number`, `m.get(k) as V`) is … | T-FLOW-16 (`todo`) | open |
 | C01.13 | **Ill-typed Lean, no refusal.** The translator's call emission applies `ctx.lean.ref(call… | T-FLOW-17 (`todo`) | open |
@@ -173,6 +178,7 @@ _None._
 | C09.12 | **Over-refusal; fix changes acceptance.** `mono.ts#defaultOfType` reads `typeParameter.de… | T-CHK-14 (`todo`) | open |
 | C09.13 | **Gate weaker than its header.** Three mutations of the hygiene gate survive (test-seam r… | T-CHK-15 (`todo`) | open |
 | C09.14 | **Crash (stack overflow / internal error on valid or ill-typed input).** `lower/extract.t… | T-CHK-16 (`todo`) | open |
+| C09.15 | **Test evidence.** The recorded external parameters (T-CHK-08) are pinned only on the sha… | T-CHK-17 (`todo`) | open |
 | C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`done`), T-OUT-02 (`done`), T-OUT-06 (`todo`), T-OUT-07 (`todo`) | open |
 | C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`done`) | closed |
 | C10.3 | `oracle.ts#translatorRefusals` re-runs the whole emission with a copied context to learn … | T-REF-01 (`done`), T-OUT-01 (`done`), T-OUT-04 (`done`) | closed |
@@ -199,8 +205,8 @@ _None._
 - **W7** — T-FLOW-10 ✓, T-FLOW-14 ✓, T-NAME-EXIT ✓, T-CHK-05 ✓, T-OUT-01 ✓
 - **W8** — T-FLOW-08 ✓, T-BLT-02 ✓, T-BLT-10 ✓, T-RUN-01 ✓, T-CHK-07 ✓, T-OUT-02 ✓, T-OUT-04 ✓
 - **W9** — T-BLT-03 ✓, T-BLT-13 ✓, T-RUN-08 ✓, T-PIPE-04 ✓
-- **W10** — T-FLOW-05, T-BLT-16 ✓, T-RUN-02 ✓, T-PIPE-05 ✓, T-PIPE-08 ✓, T-CHK-08 ✓
-- **W11** — T-FLOW-07, T-BLT-05, T-VAL-05, T-PIPE-09 ✓, T-PIPE-10 ✓
+- **W10** — T-FLOW-05 ✓, T-BLT-16 ✓, T-RUN-02 ✓, T-PIPE-05 ✓, T-PIPE-08 ✓, T-CHK-08 ✓
+- **W11** — T-FLOW-07, T-BLT-05, T-VAL-05, T-PIPE-09 ✓, T-PIPE-10 ✓, T-CHK-17
 - **W12** — T-BLT-06, T-RUN-03, T-CLAIM-02
 - **W13** — T-RUN-04, T-CLAIM-04, T-CHK-06
 - **W14** — T-FLOW-06, T-FLOW-11, T-VAL-06, T-CLAIM-03, T-CHK-11
@@ -224,9 +230,9 @@ _None._
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **40.5 agent-days** (★ in the tables).
+> Longest open chain by size weight: **36.5 agent-days** (★ in the tables).
 
-T-FLOW-05 → T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-PIPE-06 → T-TRK-03 → T-PIPE-07 → T-PIPE-EXIT → T-TRK-10 → T-TRK-EXIT
+T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-PIPE-06 → T-TRK-03 → T-PIPE-07 → T-PIPE-EXIT → T-TRK-10 → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -272,7 +278,7 @@ T-FLOW-05 → T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → 
 | [T-FLOW-02](epics/FLOW/tasks/T-FLOW-02-field-roles.md) | FIELD_ROLES: every field of every TSIR node kind is data, operand or a flow rule, checked by the compiler | `done` | claude-impl-flow02 | M |  | W3 | T-FLOW-01 | D-02, D-10 | C01.3 | — |
 | [T-FLOW-03](epics/FLOW/tasks/T-FLOW-03-program-flows.md) | programFlows: the one enumeration of flow sites and their targets, specified in spec 005 | `done` | claude-impl-flow03 | M |  | W4 | T-FLOW-02, T-SRC-01 | D-02, D-10 | C01.1, C01.2 | — |
 | [T-FLOW-04](epics/FLOW/tasks/T-FLOW-04-exactness-reads-sites.md) | Exactness checks every flow site; the four hand-kept lists are deleted | `done` | claude-impl-flow04 | L | soundness | W6 | T-FLOW-03, T-SRC-02, T-FLOW-12 | D-02, D-10, D-11 | C01.1, C01.2, C01.4, C01.9 | — |
-| [T-FLOW-05](epics/FLOW/tasks/T-FLOW-05-translator-conversion-point.md) ★ | The translator converts or refuses at every flow site through one conversion point | `review` | impl-T-FLOW-05 | L | soundness | W10 | T-FLOW-03, T-FLOW-04, T-OUT-01, T-BLT-10, T-BLT-13, T-P2-55 | D-02, D-10, D-11 | C01.1, C01.6, C01.10 | — |
+| [T-FLOW-05](epics/FLOW/tasks/T-FLOW-05-translator-conversion-point.md) | The translator converts or refuses at every flow site through one conversion point | `done` | impl-T-FLOW-05 | L | soundness | W10 | T-FLOW-03, T-FLOW-04, T-OUT-01, T-BLT-10, T-BLT-13, T-P2-55 | D-02, D-10, D-11 | C01.1, C01.6, C01.10 | — |
 | [T-FLOW-06](epics/FLOW/tasks/T-FLOW-06-library-flow-facts.md) ★ | Library flow facts from the built-in catalogue: library callbacks are converted and checked on both sides | `todo` | — | M |  | W14 | T-FLOW-04, T-FLOW-05, T-BLT-01, T-BLT-05, T-CHK-06, T-P2-55 | D-02, D-03, D-10, D-11 | C01.4, C01.6 | T-P2-57 |
 | [T-FLOW-07](epics/FLOW/tasks/T-FLOW-07-conversion-point-guard.md) | Replace the black-box widening guard with the conversion-point guard and recorded mutation checks | `todo` | — | S |  | W11 | T-FLOW-04, T-FLOW-05 | D-02, D-10 | C01.5 | — |
 | [T-FLOW-08](epics/FLOW/tasks/T-FLOW-08-lower-opaque-call.md) | lowerOpaqueCall: the one constructor of opaque call nodes always runs the resolved-signature relation | `done` | claude-impl-FLOW08 | S |  | W8 | T-CHK-05 | D-02, D-10 | C01.8 | — |
@@ -397,7 +403,8 @@ T-FLOW-05 → T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → 
 | [T-CHK-14](epics/CHK/tasks/T-CHK-14-type-parameter-defaults.md) | Read a type parameter's default through the checker adapter (TS7 names it defaultType): a defaulted generic is monomorphized with its default instead of always refusing TSL-E122 | `todo` | — | M | soundness | W25 | T-CHK-05, T-CHK-07, T-CHK-13, T-SRC-04 | D-09, D-11 | C09.12 | — |
 | [T-CHK-15](epics/CHK/tasks/T-CHK-15-hygiene-seam-hardening.md) | Harden the hygiene seam: close the planted-case gaps (non-src test seam, look-alike adapter file, optional brand) and the pre-existing evasions (dynamic imports, any-views, withApi raw checker, computed seam access, module augmentation); the self-test reads the script's real rule list | `todo` | — | M |  | W26 | T-CHK-07, T-CHK-12, T-CHK-13, T-CHK-14, T-FLOW-08 | D-09 | C09.13 | — |
 | [T-CHK-16](epics/CHK/tasks/T-CHK-16-scale-and-shape-never-crash.md) | The front and the flow walk never crash on a large or deeply shaped module: a size and shape sweep must give a result or a located refusal, never a stack overflow or an internal error | `todo` | — | M | soundness | W26 | T-FLOW-05, T-FLOW-17, T-FLOW-18, T-PIPE-04 | D-09 | C09.14 | — |
-| [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W27 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16 | D-09, D-10 | — | — |
+| [T-CHK-17](epics/CHK/tasks/T-CHK-17-externals-params-fixtures.md) | Pin the recorded external parameters on the shapes the source fixture cannot reach: fixed-then-rest, tuple rest, `this`, destructured and default parameters | `todo` | — | S |  | W11 | T-CHK-08 | D-09 | C09.15 | — |
+| [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W27 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17 | D-09, D-10 | — | — |
 
 ### [OUT — Per-declaration translator outcomes](epics/OUT/README.md)
 
@@ -408,7 +415,7 @@ T-FLOW-05 → T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → 
 | [T-OUT-03](epics/OUT/tasks/T-OUT-03-backward-mode.md) ★ | Backward functions as a mode of the main emitter; the dormant backward.ts is deleted | `todo` | — | L |  | W17 | T-OUT-01, T-BLT-08, T-P2-55 | D-05, D-10 | C05.6 | — |
 | [T-OUT-04](epics/OUT/tasks/T-OUT-04-spec-008-linking-producers.md) | Spec 008: name the real producers of TSL-E507 and TSL-E511 (the program reference graph), not the deleted per-module closure | `done` | claude-impl-out04 | S |  | W8 | T-OUT-01 | D-05 | C10.3 | — |
 | [T-OUT-05](epics/OUT/tasks/T-OUT-05-id-grammar-in-front-and-externals.md) | The last hand parses of a TSIR id (front end, externals) read idModule and idName | `todo` | — | S |  | W15 | T-NAME-01, T-FLOW-08, T-FLOW-11, T-CHK-05, T-CHK-07, T-CHK-08 | D-05, D-10 | C05.3 | — |
-| [T-OUT-06](epics/OUT/tasks/T-OUT-06-delete-dead-translator-modules.md) | Delete the translator code that has no production caller after OUT-01: guard.ts, the extern-template renderers, load.ts | `todo` | — | S |  | W16 | T-OUT-01, T-OUT-05 | D-05 | C10.1 | — |
+| [T-OUT-06](epics/OUT/tasks/T-OUT-06-delete-dead-translator-modules.md) | Decide and delete the translator code that has no production caller after OUT-01: guard.ts, the extern-template renderers (explicit decision), load.ts | `todo` | — | S |  | W16 | T-OUT-01, T-OUT-05 | D-05 | C10.1 | — |
 | [T-OUT-07](epics/OUT/tasks/T-OUT-07-delete-assemble-wrapper.md) | Delete translation.ts's transitional assemble() wrapper and module blocks (no caller after OUT-02) | `todo` | — | S |  | W19 | T-OUT-02, T-OUT-03, T-FLOW-05, T-FLOW-06, T-VAL-05, T-RUN-06 | D-05 | C10.1 | — |
 | [T-OUT-08](epics/OUT/tasks/T-OUT-08-emission-never-throws.md) ★ | translate() never throws an emitExpr invariant on valid TypeScript: a spread merge with an optional source lowers correctly, and the emission-throw sweep pins the class | `todo` | — | M | soundness | W21 | T-FLOW-05, T-FLOW-06, T-VAL-05, T-OUT-03, T-BLT-15 | D-05 | C10.7 | — |
 | [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W22 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06, T-OUT-07, T-OUT-08 | D-05, D-10 | — | — |
@@ -434,8 +441,8 @@ _None._
 | Artifact | Generator | Gate | Open tasks listing it |
 |---|---|---|---|
 | `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 | T-FLOW-11, T-BLT-05, T-BLT-06, T-CHK-06, T-CHK-14, T-SRC-04 |
-| `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-FLOW-05, T-FLOW-06, T-BLT-08, T-VAL-05, T-CHK-06, T-CHK-14, T-SRC-04 |
+| `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-FLOW-06, T-BLT-08, T-VAL-05, T-CHK-06, T-CHK-14, T-SRC-04 |
 | `lean/TsLeanCorpus.lean` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-CHK-14 |
-| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-FLOW-05, T-FLOW-06, T-FLOW-11, T-BLT-05, T-BLT-06, T-BLT-08, T-VAL-05, T-CLAIM-02, T-CHK-06, T-CHK-14, T-SRC-04 |
+| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-FLOW-06, T-FLOW-11, T-BLT-05, T-BLT-06, T-BLT-08, T-VAL-05, T-CLAIM-02, T-CHK-06, T-CHK-14, T-SRC-04 |
 | `.plan/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`) | — |
 | `.tasks/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`) | — |

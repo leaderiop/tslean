@@ -1,6 +1,6 @@
 ---
 id: T-OUT-06
-title: "Delete the translator code that has no production caller after OUT-01: guard.ts, the extern-template renderers, load.ts"
+title: "Decide and delete the translator code that has no production caller after OUT-01: guard.ts, the extern-template renderers (explicit decision), load.ts"
 phase: OUT
 lane: translate
 status: todo
@@ -16,6 +16,8 @@ touches:
   - "packages/translate/src/externals.ts"
   - "packages/translate/test/guard.test.ts"
   - "packages/translate/test/load.test.ts"
+  - "packages/translate/test/externals-template.test.ts"
+  - "packages/translate/test/fixtures/externals-template/**"
 kpis: []
 adrs: [ADR-EL-013]
 evidence: []
@@ -23,7 +25,7 @@ ccr: null
 decision: [D-05]
 findings: [C10.1]
 fulfils: []
-relates: [T-OUT-01, T-OUT-02]
+relates: [T-OUT-01, T-OUT-02, T-CHK-08, T-CHK-17]
 ---
 
 # T-OUT-06 — Delete the translator code that has no production caller after OUT-01
@@ -41,12 +43,20 @@ Found by T-OUT-01: with the three-file layout (`FunsExternal_Template.lean`) rem
 ## Deliverables
 - Delete the three modules' dead parts and `guard.test.ts` / `load.test.ts` with them (waste once nothing calls them). `externals.ts` keeps `collectExternalSignatures`, `externalSignature` and `renderExternalsFile`.
 
+- **Explicit decision on `renderExternalTemplate` / `renderExternal` (added 2026-10-05 [claude-filer20] from the T-CHK-08 reviewer, items b, c, d).** T-CHK-08 made `renderExternal` print the recorded parameters (`A → B → R`, a rest parameter as a list type), but its only caller is `guard.test.ts`; no committed gate elaborates the rendered template with `lake env lean`. The task decides, in the claim and the handoff, between:
+  1. **Delete (default):** the two renderers go, with `renderTsirType` if no one else calls it; `guard.test.ts` goes with `guard.ts`.
+  2. **Keep and gate:** if a consumer has appeared since (re-run the `rg`), add a committed `externals-template.test.ts` that renders the template for the golden externals plus a fixed-then-rest and a generic case and elaborates it with `lake env lean` (skipped like the other `lake` tests where the toolchain is absent).
+  Whichever is chosen, the handoff says why. Never leave a renderer that nothing calls and nothing elaborates.
+- **Stale comment** at `packages/translate/src/externals.ts:42-47` (it says the goldens' `externals[].params` are empty; since T-CHK-08 they are recorded): deleted with the renderer, or rewritten to say that `externalSignature` derives from the call site for the corpus and `params` is recorded for the checker-resolved view. Folded here because the comment documents the renderer's input.
+- **Accepted limit, recorded (item d):** the template maps every unmappable type of one external's origin to the same universe variable (in `map`, the callback result, `thisArg: any` and the element type all become `α0`). This is harmless for an opaque declaration (nothing is applied at the template's types) and is not fixed here; if option 2 is chosen, the doc comment of `renderExternalTemplate` states it, and the elaboration test pins that the `map` external still elaborates.
+
 ## Instructions
 1. Re-run the `rg` above on main; if a consumer appeared, keep what it uses and say so in the handoff.
 2. Delete, run `pnpm vitest run packages/translate/test`, `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`.
 
 ## Acceptance criteria
-- [ ] Deletion check: `rg -n "withHeader|splitHeader|bodyMatchesHeader|renderExternalTemplate|loadProgram" packages scripts tests` → no match
+- [ ] The renderer decision (delete or keep-and-gate) is recorded in the handoff; with 'keep', `pnpm vitest run packages/translate/test/externals-template.test.ts` elaborates the template with `lake env lean`; the stale comment at `externals.ts:42-47` no longer exists as written
+- [ ] Deletion check (option 1; with option 2 drop `renderExternalTemplate` from the pattern): `rg -n "withHeader|splitHeader|bodyMatchesHeader|renderExternalTemplate|loadProgram" packages scripts tests` → no match
 - [ ] Corpus byte-identical: `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [ ] `pnpm check` exits 0
 - [ ] `node .tasks/tracker.mjs` exits 0

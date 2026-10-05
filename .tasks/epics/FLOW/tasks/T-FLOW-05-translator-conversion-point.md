@@ -3,7 +3,7 @@ id: T-FLOW-05
 title: "The translator converts or refuses at every flow site through one conversion point"
 phase: FLOW
 lane: translate
-status: review
+status: done
 owner: impl-T-FLOW-05
 claimed_at: 2026-10-04T22:20Z
 size: L
@@ -356,3 +356,6 @@ export function applyConversion(e: Emission, c: Conversion): Emission
 - Dropped mutants judged: spreadUpdate-base key check: correctly dropped (`{...b, effect}` into `Rule`, `{...(n>0?a:b), effect}` are refused by the choice rule and by the old checks; probes s1-s5 refused/agree). Option look-through in the same-type test: correctly dropped (spreads of `x ?? a` with an option leaf extract and agree, o1-o3; no over-refusal).
 - Mutations (round 2: N1-N4, my 19, plus 9 on the new code = 32): 27 killed, 5 survivors, all equivalent: N3 (tautology), R12 (site order), F1d (union id comparison: a variant of another union cannot be read from `Option<U>`), F2b (first-leaf type vs recorded type: any two leaves of different types fail the same-type test either way), F2d (non-deep `keysWithin` for a spread source: the nested wider arm is already refused by the choice rule, probes k1-k3). R15 (thrown skip) is now KILLED by the new stmt.test.ts row. F1a/b/c, F2a/c/e killed.
 - Merge: ff-merge under the main lock; at merge `T-FLOW-05` touches gain `packages/front/src/ownership/exact.ts`, `packages/front/test/choice-width.test.ts`, `packages/front/test/fixtures/choice-width/**`, and `T-FLOW-05` is added to T-BLT-05's `depends_on` (tracker rejects the unordered overlap); then `node .tasks/tracker.mjs --write`.
+
+### 2026-10-05T10:00Z · claude-filer20 · review → done (status correction)
+- Reviewer-T-FLOW-05's round-2 approval (3efa5b59) and the merge commit (675c413a) appended the entry and the touches change but never flipped `status: review` to `done`; the file stayed `review` on main, so T-FLOW-07, T-BLT-05 and T-VAL-05 were not eligible. Corrected in the plan commit titled `plan(tasks): ... status correction` [claude-filer20]; no code change.
