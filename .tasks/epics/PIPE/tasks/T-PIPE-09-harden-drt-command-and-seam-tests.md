@@ -3,7 +3,7 @@ id: T-PIPE-09
 title: "Harden the tests T-PIPE-05 left with surviving mutations: the drt command's oracle-build exit code, the profile arithmetic, and seam rule (c); refresh two stale comments"
 phase: PIPE
 lane: evidence
-status: review
+status: done
 owner: impl-T-PIPE-09
 claimed_at: 2026-10-05T00:17Z
 size: S
@@ -125,3 +125,9 @@ No change. Tests call `runDrtCommand(argv): Promise<number>`, `profileCases`, `c
 - Deviations: (1) the `stub lake` tests set `TSL_LAKE` through `globalThis.process.env` (the cli test tsconfig has no node `process` typing), restored in `afterEach`. (2) M10 decision: no removal. `../../cli/./src/x.ts` and `../../cli/test/../src/x.ts` resolve into `packages/cli/src/` but contain neither `packages/cli/src` nor `cli/src/`, so the resolved-path branch is live; tests pin it. (3) Stale comment in `drt.test.ts` named `check-step 80-drt-pr` as the other place the gate runs, kept.
 - Open: gap, no filing needed: `runnable` in `commands/drt.ts` is only exercised through a mocked corpus because the translator refuses mutating functions; if that guard is ever the only one, nothing else tests it end to end. Not a defect.
 - Next: T-PIPE-06 may empty `EXEMPT_UNTIL`; the new guard does not pin its content.
+
+### 2026-10-05T03:00Z · rev-T-PIPE-09 · review → done
+- Verdict: APPROVED. Diff matches Deliverables 1-4; out of scope untouched (no production code, `check-lean-seam.mjs` unchanged, only the 3 touches files plus this task file). Tests assert exact exit code 2, exact message prefixes and the problem text, literal numbers (333_333, 500_000, 999_999, 1_000_000); the stub-lake tests also pin that a wrong version attempts no build; the doMock test replaces only the corpus's `refused`/`mutatesParams` and `runDrt`, leaving the command's own `runnable` filter and header under test. `TSL_LAKE` restored in `afterEach`, scratch dirs removed, doMocks undone in `finally`.
+- Acceptance (re-run, real exit codes): vitest on the two files -> exit 0, 58 passed; with `TSL_LAKE=/nonexistent` -> exit 0, 58 passed; `node scripts/check-lean-seam.mjs` -> 0; `pnpm typecheck:packages` -> 0; `node scripts/check-front-hygiene.mjs` -> 0; `node scripts/check-plan.mjs` -> 0; `node .tasks/tracker.mjs` -> 1 on the branch only because the status changed (TRACKER regenerated on main at merge; 0 on main before).
+- Mutations: M1-M12 all KILLED. Own: ceil->floor, withParams+1, `cases` override ignored, exit 2->1 (both branches), rule (c) skipping `/./` spellings, `packages/drt/test/` added to EXEMPT_UNTIL: all KILLED. Survivor: dropping `Math.max(0, ...)` in `profileCases` (equivalent below 10^6 nullary declarations; unreachable, not a defect).
+- Full gate: main == base 836581ef (rebase a no-op); `pnpm check` -> exit 0, "all steps passed", exactly 3 KNOWN-FAILURE lines (evaluate-decision.differential); load 38-50 during the run; the tsrunner property test passed (124 s). baseline-only: yes.
