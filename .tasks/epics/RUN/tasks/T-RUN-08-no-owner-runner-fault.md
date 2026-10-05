@@ -3,7 +3,7 @@ id: T-RUN-08
 title: "Decide and implement what a runner fault with no owning call becomes (an unhandled rejection after a call returned must not turn the next call into `runner: died`)"
 phase: RUN
 lane: drt
-status: review
+status: done
 owner: impl-RUN08
 claimed_at: 2026-10-04T23:03Z
 size: M
@@ -92,7 +92,7 @@ The cause (`packages/drt/src/tsrunner.ts`, `worker.on("error")` at about `:281`,
 - [x] Mutation expectations, recorded with KILLED or SURVIVED and a reason for any survivor: (M1) attribute the fault to the head call again (queue position instead of the policy's rule) KILLED by the reproduction row; (M2) drop the fault surfacing KILLED by the faults assertion; (M3) drop the sequence check on an in-band fault KILLED by the rejection-during-next-call row; (M4) treat `process.exit` as a no-owner fault KILLED by the `died` rows; (M5) lose a reply when the fault arrives first KILLED by the reproduction row.
 - [x] `ts-lean drt --profile pr` output is byte-identical to the committed `.reports/tsl/drt/pr.json` (`cmp`), and `.reports/tsl/drt/nightly.json` likewise if run.
 - [x] If Amendment A1 changes normative text in `spec/components/009-drt-encoding.md` or `010-*`: a CCR reserved in the claim commit (`ccr:`) and `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0; otherwise `ccr: null` stays and the handoff says why none is needed.
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0
 - [x] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`)
 
 ## Pitfalls
@@ -170,3 +170,15 @@ The cause (`packages/drt/src/tsrunner.ts`, `worker.on("error")` at about `:281`,
 - Deviations: (1) handlers are re-installed after each call (beyond the review's ask), which makes `removeAllListeners` inside a call harmless; the residual case (removal from a later turn) is stated in A1 Limits. (2) N13 and N16 accepted as equivalent.
 - Open: none new; T-RUN-03 decision above.
 - Next: reviewer re-runs steps 1 to 4 and the full gate.
+
+### 2026-10-05T03:45Z · reviewer-RUN08 · review → done (approved, round 2)
+- Did: re-reviewed ae248fce (F1 to F4) rebased onto main a58d6326. Added one row of my own (fixtures `throws-during-load.ts` plus a test in tsrunner.test.ts: a timer that throws during a top-level await is a fault before ready) to kill N13/N16, which were not equivalent (without the initial handler install the worker dies at load: `runner: died`, verified by probe). Re-install of the handlers after every call: no attribution change (it runs before the yield, in the same turn as the call's synchronous part; a rejection raised by an async call that removed the handlers mid-await is still the stated limit), cost is two `listeners()` copies per call; accepted.
+- Acceptance (exit codes, no tails):
+  - `pnpm exec vitest run packages/drt packages/smt packages/cli/test/replay-target.test.ts packages/cli/test/analyze-bigint.test.ts` exit 0, 400 passed (24 files)
+  - property test x9 under 8 busy loops (load 32 to 57): 9/9 exit 0, 33 to 34 s; my loops killed by pid
+  - 200-batch myself: new per-module 200/200, per-call 200/200 (old: 0/200, 180/200)
+  - `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs` 0; `drt --profile pr` 0 cmp identical; `--profile nightly` (last) 0, nightly.json and divergences.json cmp identical
+  - full `pnpm check` on the rebased tree: exit 0, exactly the 3 evaluate-decision KNOWN-FAILURE lines (plus the control test line), load 36 to 48. baseline-only: yes
+- Probes: F1 and 17 broader patch probes (delete/replace Promise.prototype.then, setTimeout, clearTimeout, queueMicrotask, structuredClone, JSON, MessageChannel, process.exit, process.on/listeners, freeze globalThis, freeze prototypes, Set/Map/Object undefined, Error.prototype.message, remove handlers then reject in the same call, async patch of setImmediate and Promise) x both isolations, compared against the old runner: every value outcome exact; nothing worse than the old runner. Residual (pre-existing, user breaks the worker's own machinery): patching Array.prototype methods or Set/Map/Object makes later replies `uncloneable`/`timeout` (old: `uncloneable`/`died`); a later call whose own drain throws is now `timeout` instead of `died` (still loud in DRT as `timeout/ok`, `failed` in replay).
+  - Mutations round 2 (external timeout 120, --bail 1): M8 KILLED in 30 s by assertion (was a hang), N11 KILLED in 30 s, N3 KILLED, N4b KILLED, M5 KILLED, R1 (defer through the patchable global) KILLED, R2 (no re-install per call) KILLED, R3 (no re-install of unhandledRejection) KILLED; N13 and N16 survived the implementer's rows, KILLED by the reviewer's new row. Round 1 survivors left: N9 equivalent for Error reasons (now has a non-Error row), N12 killed by the copy test. 31 mutations total over both rounds, 0 unexplained survivors.
+- Tree: see merge commit. Deviations: none beyond round 1 (accepted). Open: T-RUN-03 to decide whether a fault is a DRT observation (CCR) or a warning, and replay to print it (coordinator extends T-RUN-03).
