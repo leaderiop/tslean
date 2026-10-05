@@ -3,7 +3,7 @@ id: T-FLOW-07
 title: "Replace the black-box widening guard with the conversion-point guard and recorded mutation checks"
 phase: FLOW
 lane: translate
-status: review
+status: done
 owner: impl-T-FLOW-07
 claimed_at: 2026-10-05T07:41:10Z
 size: S
@@ -97,8 +97,8 @@ No production interface. The test interface is `violationsIn(file, source): stri
 - [x] Guard green — `pnpm vitest run packages/translate/test/conversion-point-guard.test.ts` → all pass, including non-vacuity
 - [x] Mutations — the handoff records M1–M4, each red with the named gate and each reverted (`git diff --stat` empty after the last revert)
 - [x] Coverage mapping — the handoff maps every position class of the old test to its replacement test (Instruction 1)
-- [ ] `pnpm check` exits 0 (not run: cheap gate per brief)
-- [ ] `node .tasks/tracker.mjs` exits 0 (exit 1: CCR-EL-198/199 reservations below the new high-water, Deviation 1)
+- [x] `pnpm check` exits 0 (merge-closer run on the rebased tree: exit 0, 3 KNOWN-FAILURE lines)
+- [x] `node scripts/check-plan.mjs` exits 0 on the rebased tree (T-TRK-17 merged)
 
 ## Pitfalls
 - **A too-strict R1 regex** fires on unrelated Lean structure literals, such as structure updates `{ x with … }` in `spreadUpdate` or oracle codecs. Match the rebuild form precisely: a `let`-bound term then an ascribed anonymous structure. Allow-list, with a reason, any other file that legitimately builds a record literal (for example `oracle.ts` codec rendering after T-VAL-05). The allow list is part of the test and is reviewed.
@@ -160,3 +160,8 @@ No production interface. The test interface is `violationsIn(file, source): stri
 - Guard hardening: `importViolationsIn` rejects namespace/default imports, re-exports, dynamic imports, `as` aliases of `convert.ts`, and named imports outside a per-file allow list (closes `cv.conversion(` and `import { conversion as c }` evasions). Documented residual limits: rebuild split across string pieces/join; arrow/class-method helpers hidden from the top-level function parser (the count pin still catches a second call in `emitExpr`).
 - Mutations: M1-M4 killed; rule-skip mutations (place, declared, self, parameter, result, slot, thrown, element) all killed after the two new tests; import-closure mutations killed.
 - Acceptance: all exit 0 (vitest 7 files 1704 passed, typecheck, hygiene, registries, links, ccr) except `node scripts/check-plan.mjs` exit 1 (CCR-EL-198/199 `todo` reservations below the high-water 202); waiting on the validator hotfix. Full `pnpm check` not yet run.
+
+### 2026-10-05T10:40Z · merge-closer-T-FLOW-07 · review → done
+- Rebased onto main 57f85cd1 (clean). Re-verified: rule-skip mutations in `emitExpr` for place, declared, self, parameter, result, slot, thrown, element each fail a retained test (place/declared/parameter: `flow-conversions.test.ts` real-compiler probe; self: 2 tests; result/slot/thrown/element: `wellformed.test.ts`); tree restored. vitest 7 files 1704 passed (exit 0); typecheck:packages, check-front-hygiene, spec registries/links/ccr all exit 0; CCR-EL-202 appears once in `spec/README.md`; `node scripts/check-plan.mjs` exit 0 (only stale-tracker warnings, fixed by `--write` in the merge).
+- Full `pnpm check` on the rebased tree: exit 0, exactly 3 KNOWN-FAILURE lines (qadi differential). No flake.
+- Gap filed: `vitest.config.ts:134` timing-history comment still names `widening-flows.test.ts` (comment-only cleanup, left per brief).
