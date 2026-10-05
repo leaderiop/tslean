@@ -12,6 +12,7 @@ depends_on: [T-FLOW-06, T-P2-57, T-BLT-07, T-BLT-08, T-OUT-05, T-SRC-04, T-P3-13
 human_gate: null
 touches:
   - "packages/front/src/ownership/exact.ts"
+  - "packages/tsir/src/builtins/flow-facts.ts"
   - "packages/front/test/ownership-exact.test.ts"
   - "packages/front/test/fixtures/ownership-exact/**"
 kpis: []
@@ -28,6 +29,8 @@ relates: [T-FLOW-04, T-FLOW-06, T-FLOW-11, T-BLT-02]
 
 > **Filed 2026-10-05 under PROTOCOL §6.5** from the T-FLOW-06 reviewer's report (`[claude-filer21]`). Pre-existing on main; T-FLOW-06 is claimed and is not amended: this task depends on it (V8/V10, it edits the same `exact.ts`).
 
+> **Amended 2026-10-05 (filer, stale text only; intent unchanged):** `wideningFlows`/`lambdaResults` were deleted (T-FLOW-04, T-FLOW-13). Flow sites now come from `programFlows` (`packages/tsir/src/flows.ts`, library callback relations from `packages/tsir/src/builtins/flow-facts.ts`, calls lowered through `packages/front/src/lower/call-flows.ts`) and `exact.ts` only checks each `FlowSite`. "Relate the callback result to `R.elem`" therefore means: the `flatMap` callback's result site (currently `callback.result` for a `spread` callback, flow-facts.ts:67-68) must carry the arm-by-arm relation to the result element, so that `exact.ts`'s existing `missingOnWidening`/`nonRecordFlow` checks see it. Add `flow-facts.ts` to the files you edit if the relation is produced there.
+
 ## Goal
 `rs.flatMap<NotedRule>((r) => [r])`, `rs.flatMap<NotedRule>((r) => others)` (`others: Rule[]`) and `rs.flatMap<NotedRule>((r) => r)` with `rs: Rule[]` are each either refused with the widening code exactness uses for a record flow, or converted so the emitted Lean elaborates. None is accepted silently.
 
@@ -41,7 +44,7 @@ The `flatMap` callback result keeps the callback's own declared type and is neve
 - D-02 (flow sites are related in exactness, one rule per position) and D-03 (the catalogue's `spread: "arrayOrElement"` fact says which callbacks flatten). No new decision.
 
 ## Read first
-- `packages/front/src/ownership/exact.ts`: the element-callback case (`R.elem` for `map`, the callback's own declared result otherwise), `wideningFlows`, `lambdaResults`.
+- `packages/front/src/lower/call-flows.ts` (the call's flow relation, T-FLOW-11) and `packages/tsir/src/builtins/flow-facts.ts` (the element-callback case: `resultElement` for `map`, the callback's own declared result otherwise, and `spread: "arrayOrElement"`), and `packages/front/src/ownership/exact.ts` (`R-Exact` over `programFlows`: `missingOnWidening`/`nonRecordFlow` at every `FlowSite`). `wideningFlows` and `lambdaResults` were deleted by T-FLOW-04/T-FLOW-13 and no longer exist.
 - `packages/tsir/src/builtins/**` `flatMap` row (`CallbackFlow.spread`), `.tasks/epics/FLOW/tasks/T-FLOW-04-*.md` (the element-callbacks table row) and T-FLOW-06 (its handoff, once it lands: it edits the same function).
 - `packages/front/test/ownership-exact.test.ts` and `fixtures/ownership-exact/`.
 

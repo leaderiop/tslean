@@ -42,6 +42,8 @@ Consumers read outcomes instead of re-parsing Lean or deep-importing translator 
 | [T-OUT-04](tasks/T-OUT-04-spec-008-linking-producers.md) | S | | Spec 008 prose names the real TSL-E507/E511 producers (`program.ts` `link`, `translate()`), not the deleted `programFacts` (found by T-REF-EXIT) |
 | [T-OUT-05](tasks/T-OUT-05-id-grammar-in-front-and-externals.md) | S | | The last hand parses of a TSIR id (front `extract.ts`, `module-init.ts`, `context.ts`; translator `externals.ts`) read `idModule`/`idName` (found by T-NAME-EXIT) |
 | [T-OUT-08](tasks/T-OUT-08-emission-never-throws.md) | M | critical-path | `{...optional, ...required}` spread merge lowers (last supplying source wins); every `throw new Error(` of `packages/translate/src` classified reachable (fixed) or unreachable (pinned by a test); filed from the T-FLOW-05 reviewer, ordered after T-FLOW-05/06, T-VAL-05, T-OUT-03, T-BLT-15 (V8: `expr.ts`) |
+| [T-OUT-09](tasks/T-OUT-09-receiver-mutation-reads-idname.md) | S | | `receiver-mutation.ts:87` reads `idName` (a numbered local `l:x#2` was reported as "the local `2`"), pinned by a message-text test; the OUT exit greps cover `.indexOf(":")` parses in `front/src` and `smt/src` (found by the T-OUT-05 implementer; V8 after T-BLT-08/11, T-SRC-04) |
+| [T-OUT-10](tasks/T-OUT-10-smt-symbol-vs-tsir-id-review.md) | S | critical-path | Review: `smt/names.ts decodeSymbol` (SMT symbol text) can never confuse a TSIR id with an SMT symbol: round-trip property test over golden and adversarial ids; fix if not (V8 after T-RUN-05) |
 | [T-OUT-EXIT](tasks/T-OUT-EXIT-out-exit.md) | S | | Exit gate over REF+NAME+OUT, residuals gone, DRT post-state gap owned (T-RUN-06), glossary |
 
 ```mermaid

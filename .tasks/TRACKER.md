@@ -17,11 +17,11 @@
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 7 | 47 % |
 | [CHK](epics/CHK/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 16 | 0 | 28 | 58 % |
-| [OUT](epics/OUT/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
+| [OUT](epics/OUT/README.md) | 7 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 11 | 41 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 60 | 4 | 0 | 0 | 0 | 0 | 90 | 0 | 154 | 63 % |
+| **all** | 62 | 4 | 0 | 0 | 0 | 0 | 90 | 0 | 156 | 62 % |
 
-Sizes: S = 80, M = 52, L = 22 · remaining effort ≈ 77 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 82, M = 52, L = 22 · remaining effort ≈ 78 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -133,7 +133,7 @@ _None._
 | C04.8 | The T-VAL-05 throw-values fixture and test still state that tuples are refused until T-CH… | T-VAL-07 (`todo`) | open |
 | C05.1 | A `var` reference to another module's declaration is printed unqualified through `refLean… | T-NAME-01 (`done`) | closed |
 | C05.2 | `layout.ts` holds a module-global `leanRoot` that `namespacePrefix`, `isEmitterVocabulary… | T-NAME-01 (`done`) | closed |
-| C05.3 | Callers re-spell qualified names by hand (`oracle.ts:448,470`; `sourcemap.ts:145,154`). `… | T-NAME-01 (`done`), T-OUT-02 (`done`), T-OUT-05 (`claimed`) | open |
+| C05.3 | Callers re-spell qualified names by hand (`oracle.ts:448,470`; `sourcemap.ts:145,154`). `… | T-NAME-01 (`done`), T-OUT-02 (`done`), T-OUT-05 (`claimed`), T-OUT-09 (`todo`), T-OUT-10 (`todo`) | open |
 | C05.4 | Callers must keep a naming call order (`withEmissionNames` → `declarationNames` on the re… | T-NAME-01 (`done`) | closed |
 | C05.5 | `types.leanName` is a pure pass-through to `mangleIdent`, and `declName` has its own `ᵤXX… | T-NAME-01 (`done`) | closed |
 | C05.6 | `backward.ts` is a dormant second emitter with a third naming scheme (unmangled `def ${fn… | T-OUT-03 (`todo`) | open |
@@ -228,19 +228,19 @@ _None._
 - **W15** — T-FLOW-11 ✓, T-BLT-07, T-CLAIM-05, T-CHK-24, T-CHK-27 ✓
 - **W16** — T-FLOW-13 ✓, T-BLT-08, T-BLT-18, T-BLT-19, T-CLAIM-EXIT, T-OUT-05
 - **W17** — T-BLT-09, T-RUN-05, T-OUT-03, T-OUT-06, T-SRC-04
-- **W18** — T-TRK-12, T-FLOW-21, T-BLT-11, T-BLT-12, T-RUN-06, T-CHK-12, T-SRC-EXIT
+- **W18** — T-TRK-12, T-FLOW-21, T-BLT-11, T-BLT-12, T-RUN-06, T-CHK-12, T-OUT-10, T-SRC-EXIT
 - **W19** — T-BLT-14, T-OUT-07
 - **W20** — T-BLT-15
 - **W21** — T-BLT-EXIT, T-CHK-22, T-OUT-08
-- **W22** — T-FLOW-16, T-OUT-EXIT
+- **W22** — T-FLOW-16
 - **W23** — T-FLOW-17, T-FLOW-20
 - **W24** — T-CHK-13
 - **W25** — T-FLOW-18, T-PIPE-06, T-CHK-14
 - **W26** — T-TRK-03, T-CHK-15, T-CHK-16
 - **W27** — T-TRK-19, T-FLOW-22, T-PIPE-07
 - **W28** — T-TRK-14, T-FLOW-EXIT, T-VAL-07, T-PIPE-EXIT, T-CHK-23, T-CHK-25
-- **W29** — T-TRK-16, T-VAL-EXIT, T-CHK-26
-- **W30** — T-CHK-EXIT
+- **W29** — T-TRK-16, T-VAL-EXIT, T-CHK-26, T-OUT-09
+- **W30** — T-CHK-EXIT, T-OUT-EXIT
 - **W31** — T-RUN-07
 - **W32** — T-TRK-09, T-RUN-EXIT
 - **W33** — T-TRK-10, T-TRK-15
@@ -462,7 +462,9 @@ T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-
 | [T-OUT-06](epics/OUT/tasks/T-OUT-06-delete-dead-translator-modules.md) | Decide and delete the translator code that has no production caller after OUT-01: guard.ts, the extern-template renderers (explicit decision), load.ts | `todo` | — | S |  | W17 | T-OUT-01, T-OUT-05, T-P2-57 | D-05 | C10.1 | — |
 | [T-OUT-07](epics/OUT/tasks/T-OUT-07-delete-assemble-wrapper.md) | Delete translation.ts's transitional assemble() wrapper and module blocks (no caller after OUT-02) | `todo` | — | S |  | W19 | T-OUT-02, T-OUT-03, T-FLOW-05, T-FLOW-06, T-VAL-05, T-RUN-06 | D-05 | C10.1 | — |
 | [T-OUT-08](epics/OUT/tasks/T-OUT-08-emission-never-throws.md) ★ | translate() never throws an emitExpr invariant on valid TypeScript: a spread merge with an optional source lowers correctly, and the emission-throw sweep pins the class | `todo` | — | M | soundness | W21 | T-FLOW-05, T-FLOW-06, T-VAL-05, T-OUT-03, T-BLT-15 | D-05 | C10.7 | — |
-| [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W22 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06, T-OUT-07, T-OUT-08 | D-05, D-10 | — | — |
+| [T-OUT-09](epics/OUT/tasks/T-OUT-09-receiver-mutation-reads-idname.md) | receiver-mutation.ts names a local through idName (the numbered-local message defect), and the T-OUT exit greps cover .indexOf(":") parses | `todo` | — | S |  | W29 | T-OUT-05, T-BLT-08, T-BLT-11, T-SRC-04, T-PIPE-07, T-CHK-23 | D-05, D-10 | C05.3 | — |
+| [T-OUT-10](epics/OUT/tasks/T-OUT-10-smt-symbol-vs-tsir-id-review.md) | Verify that smt/names.ts decodeSymbol can never confuse a TSIR id with an SMT symbol (round-trip property test, fix if not) | `todo` | — | S | soundness | W18 | T-OUT-05, T-RUN-05 | D-05, D-10 | C05.3 | — |
+| [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W30 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06, T-OUT-07, T-OUT-08, T-OUT-09, T-OUT-10 | D-05, D-10 | — | — |
 
 ### [SRC — Value sources](epics/SRC/README.md)
 

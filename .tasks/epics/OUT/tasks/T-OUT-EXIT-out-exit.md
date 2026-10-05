@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06, T-OUT-07, T-OUT-08]
+depends_on: [T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06, T-OUT-07, T-OUT-08, T-OUT-09, T-OUT-10]
 human_gate: null
 touches:
   - ".tasks/reports/OUT-exit.md"
@@ -95,6 +95,8 @@ Every task of OUT is done. This task writes `.tasks/reports/OUT-exit.md` with fi
    - `rg -n "findDeclLine|REFUSAL_COMMENT" packages/translate/src` → no match.
    - `rg -n "@deprecated transitional" packages/translate/src` → no match.
    - `rg -n "moduleFiles|FunsExternal_Template|translateProgram|translateModules|oracleTable|moduleIdentity|withLeanRoot|currentLeanRoot" packages scripts --glob '!**/node_modules/**'` → no match.
+   - `rg --hidden -n -F -e '.indexOf(":")' -e '.replace(/^.*#/' packages/front/src packages/smt/src` → only `packages/smt/src/names.ts` (`decodeSymbol` parses SMT symbol text, verified apart from TSIR ids by T-OUT-10); no other hit parses a TSIR id (T-OUT-05, T-OUT-09).
+   - `rg --hidden -n 'ref\.slice\(ref\.indexOf' packages/front/src` → no match.
    - `test ! -e packages/translate/src/layout.ts && test ! -e packages/translate/src/backward.ts` → exit 0.
    - `rg -n "Object\.values\((view|value)|JSON\.stringify\([a-zA-Z]+, \(_?k" packages/translate/src` → `program.ts` only.
    - The export list of `packages/translate/src/index.ts`, pasted. It must equal D-05's interface plus `DEFAULT_LEAN_ROOT`.
