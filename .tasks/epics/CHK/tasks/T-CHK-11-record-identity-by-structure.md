@@ -3,9 +3,9 @@ id: T-CHK-11
 title: "Key anonymous record identity by the full structural type, so same-named fields with different types are never merged"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-CHK-11
+claimed_at: 2026-10-05T12:17Z
 size: M
 priority: critical-path
 depends_on: [T-CHK-06]
