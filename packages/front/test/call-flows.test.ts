@@ -593,3 +593,157 @@ describe("review round 1 of T-FLOW-11", () => {
     })
   })
 })
+
+describe("review round 2 of T-FLOW-11", () => {
+  const callback = "callback argument type the mapper refuses"
+  const unknownElements: TsirType = { k: "bool" }
+
+  describe("F5: the characters of a string-like argument are plain strings, not the argument's literal or enum type", () => {
+    it.each([
+      ["charsAbsorbedByEnum"],
+      ["charsAbsorbedByMember"],
+      ["charsAbsorbedByLiteral"],
+      ["charsAbsorbedByLiterals"],
+      ["arrayLikeAbsorbedByLiteral"],
+      ["fromAbsorbedByLiteral"],
+      ["setAbsorbedByLiteral"],
+    ])("%s: a constituent equal to the argument's own type does not absorb the flow of a string into `Len`", async (name) => {
+      await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+        expect(relationOf(name)).toMatchObject({ k: "flow", path: "[]", kind: "a string" })
+        expect(libraryCallFlowRefusal(ctx, callOf(name), "takes")?.code).toBe("TSL-E305")
+      })
+    })
+
+    it.each(["okCharsOfEnum", "okCharsOfLiteral", "okCharsOfLiterals", "okCharsOfString", "okCharsOfMember", "okArrayLikeOfLiteral"])(
+      "%s: a `string` constituent relates the characters whatever the argument's literal or enum type",
+      async (name) => {
+        await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+          expect(relationOf(name)).toEqual({ k: "related", rule: "R4" })
+          expect(libraryCallFlowRefusal(ctx, callOf(name), "takes")).toBeUndefined()
+        })
+      },
+    )
+  })
+
+  describe("F6: an argument that names its elements is related by them", () => {
+    it.each([
+      ["setOfNumbers"],
+      ["mutableSetOfNumbers"],
+      ["setOfStrings"],
+      ["arrayOfStrings"],
+      ["setOfStringArrays"],
+      ["mapOfStrings"],
+      ["mutableMapOfStrings"],
+      ["okMapOfRecords"],
+    ])("%s is related, not over-refused", async (name) => {
+      await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+        expect(relationOf(name)).toEqual({ k: "related", rule: "R4" })
+        expect(libraryCallFlowRefusal(ctx, callOf(name), "takes")).toBeUndefined()
+      })
+    })
+
+    it.each([
+      ["setOfArrays", "[]", "an array"],
+      ["arraysOfArrays", "[]", "an array"],
+      ["mapOfArrays", "[]", "an array"],
+      ["mapOfArraysAtRecord", "[].[]", "an array"],
+    ])("%s still refuses a non-record value that lands at `Len`: arrays never land there", async (name, path, kind) => {
+      await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+        expect(relationOf(name)).toMatchObject({ k: "flow", path, kind })
+        expect(libraryCallFlowRefusal(ctx, callOf(name), "takes")?.code).toBe("TSL-E305")
+      })
+    })
+
+    it("a Map's entries and a generator's elements come from the checker types of the argument when its TSIR type names none", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        expect(relationOf("entriesOfStrings", 0, unknownElements)).toEqual({ k: "related", rule: "R4" })
+        expect(relationOf("okGenerated", 0, unknownElements)).toEqual({ k: "related", rule: "R4" })
+        expect(relationOf("generatedArrays", 0, unknownElements)).toMatchObject({ k: "flow", path: "[]", kind: "an array" })
+      })
+    })
+  })
+
+  describe("F7: containers of different kinds are not related by their element types", () => {
+    it.each([
+      ["mapAsSet"],
+      ["recordMapAsSet"],
+    ])("%s is a residual (R9b): a Map iterates entries, a Set's elements are `Len`s", async (name) => {
+      await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+        expect(relationOf(name)).toEqual({ k: "residual", kind: "set type whose argument is a map", typeText: "ReadonlySet<Len>" })
+        const found = libraryCallFlowRefusal(ctx, callOf(name), "takesSetOfLen")
+        expect(found?.code).toBe("TSL-E305")
+        expect(found?.message).toContain("the parameter type `ReadonlySet<Len>` of takesSetOfLen (a set type whose argument is a map) cannot be related to argument 1")
+      })
+    })
+
+    it("is a residual through an option on both sides", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        expect(relationOf("optionalMapAsSet")).toEqual({ k: "residual", kind: "set type whose argument is a map", typeText: "ReadonlySet<Len> | undefined" })
+        expect(relationOf("okOptionalSetAsSet")).toEqual({ k: "related", rule: "R1" })
+      })
+    })
+
+    it("a tuple at an array parameter is the same kind of container (R1)", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        expect(relationOf("tupleAtArray")).toEqual({ k: "related", rule: "R1" })
+        expect(relationOf("tupleOfArraysAtArray")).toMatchObject({ k: "flow", path: "[]", kind: "an array" })
+      })
+    })
+
+    it("an array at `Record<number, Len>` is related by the index rule (R7), not refused as a container of another kind", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        expect(relationOf("okArrayAtNumberRecord")).toEqual({ k: "related", rule: "R7" })
+        expect(relationOf("arrayAtNumberRecord")).toMatchObject({ k: "flow", path: "[]", kind: "an array" })
+      })
+    })
+
+    it.each(["okSetAsSet", "okMutableSetAsSet"])("%s, a Set at a Set, is related by R1", async (name) => {
+      await callFlowsFixture(({ relationOf }) => {
+        expect(relationOf(name)).toEqual({ k: "related", rule: "R1" })
+      })
+    })
+  })
+
+  describe("F8: the survivors of round 2", () => {
+    it("a callee passes a value of a numeric enum the project does not declare (the mapper has no declaration for it) (facts: a union and inert enum facts): it is not inert and may land at a record", async () => {
+      await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+        // The lambda `(_l: any) => undefined` does not map (its `any` parameter): the supplied type is the function taking a `Len`.
+        const len = { k: "ref", decl: "t:packages/front/test/fixtures/call-flows/input.ts#Len" }
+        const takesLen = { k: "fn", params: [len], result: { k: "prim", name: "unit" }, throws: null } as unknown as TsirType
+        expect(relationOf("flagsAtRecord", 0, takesLen)).toEqual({ k: "residual", kind: callback, typeText: "ElementFlags" })
+        expect(relationOf("okFlagsAtNumber")).toEqual({ k: "related", rule: "R6" })
+        expect(libraryCallFlowRefusal(ctx, callOf("okFlagsAtNumber"), "takesFlagsCallable")).toBeUndefined()
+      })
+    })
+
+    it("a record argument whose checker type is a union has no single type for a field: the field is related by every constituent", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        // `a` is an array in one record and a `Len` in the other: an array lands at `Len` (conservatively refused).
+        expect(relationOf("recordUnionAtIndex")).toMatchObject({ k: "flow", path: "a", kind: "an array" })
+      })
+    })
+  })
+
+  describe("F9: a rest function type reaches the relation end to end", () => {
+    it("`s.replace(\"a\", h)` with `h: (m: string, ...rest: ReadonlyArray<Len>) => string` is refused TSL-E305 at the function", async () => {
+      await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+        expect(relationOf("restFunctionType", 1)).toEqual({ k: "residual", kind: "callback argument type the mapper refuses", typeText: "any" })
+        const found = libraryCallFlowRefusal(ctx, callOf("restFunctionType"), "replace")
+        expect(found?.code).toBe("TSL-E305")
+        expect(found === undefined ? undefined : ctx.sf.text.slice(found.span.start, found.span.end)).toBe("h")
+      })
+    })
+  })
+
+  describe("a generic constraint (reviewer gap 3)", () => {
+    it("is related through the instantiated parameter, which is the argument's own type: a KNOWN limit (a package callee only; no catalogue callee has one)", async () => {
+      await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+        // `T extends Iterable<Len>` is instantiated at `Xss`, so the relation sees `Xss` against `Xss`. Relating through the constraint
+        // needs the uninstantiated signature and the base constraint of its type parameter, which the closed adapter does not offer.
+        // Flip this expectation when it does: arrays then land at `Len`.
+        expect(relationOf("constrainedParam")).toEqual({ k: "related", rule: "R1" })
+        expect(libraryCallFlowRefusal(ctx, callOf("constrainedParam"), "takesConstrained")).toBeUndefined()
+      })
+    })
+  })
+})

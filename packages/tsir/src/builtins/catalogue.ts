@@ -353,7 +353,7 @@ for (const owner of ["Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array
 
 
 /** The lib container types whose first type argument is the element they supply (the table behind `libTypeFacts`). */
-const ELEMENT_ARGUMENT_OWNERS: ReadonlySet<string> = new Set(["ArrayLike", "Iterable", "IterableIterator", "Iterator", "ArrayIterator", "SetIterator", "ConcatArray", "ReadonlyArray", "Array", "AsyncIterable"])
+const ELEMENT_ARGUMENT_OWNERS: ReadonlySet<string> = new Set(["ArrayLike", "Iterable", "IterableIterator", "Iterator", "ArrayIterator", "SetIterator", "ConcatArray", "ReadonlyArray", "Array", "AsyncIterable", "Set", "ReadonlySet", "MapIterator", "Generator"])
 
 export function libTypeFacts(name: string): { readonly elementArg: number } | undefined {
   return ELEMENT_ARGUMENT_OWNERS.has(name) ? { elementArg: 0 } : undefined

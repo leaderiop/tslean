@@ -68,13 +68,10 @@ const NOT_APPLICABLE = Symbol("not applicable")
 type Verdict = Settled | typeof NOT_APPLICABLE
 
 /** What the supplied side of a relation is: its TSIR type, and the checker type of the value when the
- * argument's own type names it (a union parameter keeps the constituents that checker type is assignable to).
- * `parts` are the checker types of the members of a tuple-valued site that has no checker type of its own
- * (a Map's `[key, value]` entry). */
+ * argument's own type names it (a union parameter keeps the constituents that checker type is assignable to). */
 interface Site {
   readonly mapped: TsirType
   readonly source: CheckerType | undefined
-  readonly parts?: readonly (CheckerType | undefined)[]
 }
 
 interface Walk {
@@ -177,15 +174,35 @@ function relate(walk: Walk, site: Site, param: CheckerType, depth: number): Sett
   return residualOf(walk, param)
 }
 
+/** The container kinds `nonRecordFlow` compares element-wise: it has no case for two different kinds, and a
+ * `ReadonlyMap<string, number[]>` is structurally a `ReadonlySet<Len>` (F7). A tuple has no kind of its own: TypeScript accepts
+ * it only where an array is (and no tuple where a Set or a Map is), so there is no mismatch to find. */
+const containerKind = (type: TsirType, table: ReadonlyMap<string, TsirTypeDecl>): "array" | "set" | "map" | undefined => {
+  const value = unaliased(type, table)
+  if (value.k === "option") return containerKind(value.some, table)
+  return value.k === "array" || value.k === "set" || value.k === "map" ? value.k : undefined
+}
+
+/** What the argument and the parameter are when they are containers of different kinds, else undefined. */
+function containerMismatch(argument: TsirType, param: TsirType, table: ReadonlyMap<string, TsirTypeDecl>): string | undefined {
+  const given = containerKind(argument, table)
+  const taken = containerKind(param, table)
+  return given === undefined || taken === undefined || given === taken ? undefined : `${taken} type whose argument is a ${given}`
+}
+
 /** R1: a parameter type the mapper takes is related by the non-record flow of the
- * mapped types; an index-signature Map mapping also receives a record argument's fields. */
+ * mapped types; an index-signature Map mapping also receives a record argument's fields. Two containers of
+ * different kinds (a Map given where a Set is taken: it iterates entries, not elements) are not related by
+ * their element types: a residual (R9b, or vacuous by R9a). */
 function mappedRule(walk: Walk, site: Site, param: CheckerType, depth: number): Verdict {
   const mapped = walk.scratch.map(param, walk.at)
   if (mapped === undefined) return NOT_APPLICABLE
   const found = nonRecordFlow(site.mapped, mapped, decls(walk))
   if (found !== undefined) return { k: "flow", to: mapped, ...found }
   const viaIndex = indexRule(walk, site, param, depth)
-  return viaIndex !== NOT_APPLICABLE && viaIndex.k === "flow" ? viaIndex : related("R1")
+  if (viaIndex !== NOT_APPLICABLE) return viaIndex.k === "flow" ? viaIndex : related("R1")
+  const mismatch = containerMismatch(site.mapped, mapped, decls(walk))
+  return mismatch === undefined ? related("R1") : residualOf(walk, param, mismatch)
 }
 
 /** R2: a union is related by the constituents the argument is assignable to. The argument is split first into its
@@ -281,10 +298,24 @@ function elementArgument(walk: Walk, param: CheckerType): CheckerType | typeof N
   return element === undefined ? NOT_APPLICABLE : element
 }
 
-/** The checker type of the elements of `source`, when it is a catalogue container reference. */
+/** The checker type of the elements of `source`, when it is a catalogue container reference. A Map's elements are its
+ * entries: the checker's own `[K, V]` tuple, read as the element of what its `entries()` returns. */
 function elementSource(walk: Walk, source: CheckerType | undefined): CheckerType | undefined {
-  const element = source === undefined ? NOT_APPLICABLE : elementArgument(walk, source)
+  if (source === undefined) return undefined
+  const name = certain(() => walk.adapter.referenceName(source))
+  if (name === "Map" || name === "ReadonlyMap") return elementSource(walk, returnTypeOf(walk, memberSource(walk, source, "entries")))
+  const element = elementArgument(walk, source)
   return element === NOT_APPLICABLE ? undefined : element
+}
+
+/** The checker type `string` a character of a string-like value has: the value's own type when it is `string`, else the
+ * return type of its `charAt`, read through the apparent type. NOT the value's own literal or enum type: a character
+ * is a plain string, so a constituent equal to the literal or the enum must not absorb its flow (F5). */
+function characterSource(walk: Walk, source: CheckerType | undefined): CheckerType | undefined {
+  if (source === undefined) return undefined
+  const facts = walk.adapter.typeFacts(source)
+  if (facts.has("union")) return characterSource(walk, certain(() => walk.adapter.unionParts(source))[0])
+  return returnTypeOf(walk, memberSource(walk, source, "charAt"))
 }
 
 /** The elements a source argument of a catalogue container type supplies, from its
@@ -296,8 +327,8 @@ function elementsOfChecker(walk: Walk, site: Site): readonly Site[] | "unknown" 
 }
 
 /** The elements `supplied` by an argument, each with its checker type where the argument's own type names it: an
- * array's or a Set's element argument, a tuple's slots, a string's or a string enum's own type (its characters are
- * strings). Elsewhere (a Map's entries, a record's index fields) there is none, and a union parameter then
+ * array's or a Set's element argument, a Map's entry tuple, a tuple's slots, `string` for the characters of a string,
+ * a string literal or a string enum. Elsewhere (a record's index fields) there is none, and a union parameter then
  * relates by every constituent (F2). */
 function suppliedSites(walk: Walk, site: Site, supplied: readonly TsirType[]): readonly Site[] {
   const value = unaliased(site.mapped, decls(walk))
@@ -307,26 +338,20 @@ function suppliedSites(walk: Walk, site: Site, supplied: readonly TsirType[]): r
     switch (value.k) {
       case "array":
       case "set":
+      case "map":
         return elementSource(walk, source)
       case "tuple":
         return slots?.length === value.elems.length ? slots[i]?.type : undefined
       case "str":
       case "lit":
-        return source
+        return characterSource(walk, source)
       case "ref":
-        return isEnumDecl(walk, value.decl) ? source : undefined
+        return isEnumDecl(walk, value.decl) ? characterSource(walk, source) : undefined
       default:
         return undefined
     }
   }
-  const entry = value.k === "map" ? mapEntryParts(walk, source) : undefined
-  return supplied.map((mapped, i) => ({ mapped, source: sourceAt(i), ...(entry === undefined ? {} : { parts: entry }) }))
-}
-
-/** The key and value type arguments of a `Map` or `ReadonlyMap` reference: the checker types of its entries' members. */
-function mapEntryParts(walk: Walk, source: CheckerType | undefined): readonly CheckerType[] | undefined {
-  const name = source === undefined ? undefined : certain(() => walk.adapter.referenceName(source))
-  return source === undefined || (name !== "Map" && name !== "ReadonlyMap") ? undefined : certain(() => walk.adapter.typeArguments(source))
+  return supplied.map((mapped, i) => ({ mapped, source: sourceAt(i) }))
 }
 
 /** The checker type of the member `name` of an object type. */
@@ -370,11 +395,10 @@ function tupleRule(walk: Walk, site: Site, param: CheckerType, depth: number): V
   return combine(verdicts, "R5", "[]")
 }
 
-/** The checker types of the members of a tuple-valued site: its own `parts`, else the slots of its checker type
+/** The checker types of the members of a tuple-valued site: the slots of its checker type
  * when they match the mapped tuple one to one. */
 function tupleParts(walk: Walk, site: Site, arg: TsirType): readonly (CheckerType | undefined)[] | undefined {
   if (arg.k !== "tuple") return undefined
-  if (site.parts !== undefined) return site.parts
   const source = site.source
   const slots = source === undefined ? undefined : certain(() => walk.adapter.tupleElements(source))
   return slots?.length === arg.elems.length ? slots.map((slot) => slot.type) : undefined

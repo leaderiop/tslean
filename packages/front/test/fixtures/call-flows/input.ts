@@ -2,6 +2,7 @@
 // declaration per case (T-P3-15 and its two reviews). `libraryCallFlowRefusal`
 // relates each argument to the parameter type of the checker's resolved
 // signature; the first call or `new` of a declaration is the one asked about.
+import type { ElementFlags } from "typescript/unstable/sync"
 export interface Len { readonly length: number }
 
 // Refused: a non-record value reaches a record-typed parameter.
@@ -398,3 +399,91 @@ export const flowAndResidual = (v: Xss | boolean): void => {
   // @ts-expect-error a boolean is not iterable: only the relation of each constituent is under test
   takesIterUndef(v)
 }
+
+// T-FLOW-11 review round 2.
+// F5: the characters of a string-like argument are plain `string`s. A union constituent equal to the argument's own
+// literal or enum type must not absorb their flow into `Len` (a character is no `"abc"` and no `Letter`).
+declare function takesLenOrLetter(x: Iterable<Len | Letter>): void
+export const charsAbsorbedByEnum = (e: Letter): void => takesLenOrLetter(e)
+declare function takesLenOrLetterA(x: Iterable<Len | Letter.A>): void
+export const charsAbsorbedByMember = (): void => takesLenOrLetterA(Letter.A)
+declare function takesLenOrAbc(x: Iterable<Len | "abc">): void
+export const charsAbsorbedByLiteral = (s: "abc"): void => takesLenOrAbc(s)
+declare function takesLenOrAB(x: Iterable<Len | "a" | "b">): void
+export const charsAbsorbedByLiterals = (k: "a" | "b"): void => takesLenOrAB(k)
+export const okCharsOfLiterals = (k: "a" | "b"): void => takesLenOrString(k)
+declare function takesArrayLikeLenOrAbc(x: ArrayLike<Len | "abc">): void
+export const arrayLikeAbsorbedByLiteral = (s: "abc"): void => takesArrayLikeLenOrAbc(s)
+export const fromAbsorbedByLiteral = (): ReadonlyArray<Len | "ab"> => Array.from<Len | "ab">("ab")
+export const setAbsorbedByLiteral = (): ReadonlySet<Len | "ab"> => new Set<Len | "ab">("ab")
+// The characters are strings: a `string` constituent relates them, whatever the argument's literal or enum type.
+declare function takesLenOrString(x: Iterable<Len | string>): void
+export const okCharsOfEnum = (e: Letter): void => takesLenOrString(e)
+export const okCharsOfLiteral = (s: "abc"): void => takesLenOrString(s)
+export const okCharsOfString = (s: string): void => takesLenOrString(s)
+export const okCharsOfMember = (): void => takesLenOrString(Letter.B)
+declare function takesArrayLikeLenOrString(x: ArrayLike<Len | string>): void
+export const okArrayLikeOfLiteral = (s: "abc"): void => takesArrayLikeLenOrString(s)
+
+// F6: an argument that names its elements (a Set's, a Map's entries, a generator's) is related by them, not refused for the
+// constituents they cannot be assigned to.
+declare function takesLenOrNumber(x: Iterable<Len | number>): void
+export const setOfNumbers = (s: ReadonlySet<number>): void => takesLenOrNumber(s)
+export const mutableSetOfNumbers = (s: Set<number>): void => takesLenOrNumber(s)
+export const setOfArrays = (s: ReadonlySet<ReadonlyArray<number>>): void => takesLenOrNumber(s)
+export const arraysOfArrays = (xss: Xss): void => takesLenOrNumber(xss)
+export const setOfStrings = (s: ReadonlySet<string>): void => takesLenOrString(s)
+export const arrayOfStrings = (xs: ReadonlyArray<string>): void => takesLenOrString(xs)
+declare function takesNestedStrings(x: Iterable<Iterable<Len | string>>): void
+export const setOfStringArrays = (s: ReadonlySet<ReadonlyArray<string>>): void => takesNestedStrings(s)
+declare function takesPairOrLen(x: Iterable<readonly [string, string] | Len>): void
+export const mapOfStrings = (m: ReadonlyMap<string, string>): void => takesPairOrLen(m)
+export const mutableMapOfStrings = (m: Map<string, string>): void => takesPairOrLen(m)
+export const entriesOfStrings = (m: ReadonlyMap<string, string>): void => takesPairOrLen(m.entries())
+export const mapOfArrays = (m: ReadonlyMap<string, ReadonlyArray<number>>): void => takesPairOrLen(m)
+declare function takesRecordEntries(x: Iterable<readonly [string, Len]>): void
+export const mapOfArraysAtRecord = (m: ReadonlyMap<string, ReadonlyArray<number>>): void => takesRecordEntries(m)
+export const okMapOfRecords = (m: ReadonlyMap<string, Len>): void => takesRecordEntries(m)
+declare function takesGenerated(x: Iterable<Len | number>): void
+function* numbersGenerated(): Generator<number> { yield 1 }
+function* arraysGenerated(): Generator<ReadonlyArray<number>> { yield [1] }
+export const okGenerated = (): void => takesGenerated(numbersGenerated())
+export const generatedArrays = (): void => takesGenerated(arraysGenerated())
+
+// F7: a Map given where a Set is taken is not related by its element types: it iterates entries.
+declare function takesSetOfLen(x: ReadonlySet<Len>): void
+export const mapAsSet = (m: ReadonlyMap<string, ReadonlyArray<number>>): void => takesSetOfLen(m)
+export const recordMapAsSet = (m: ReadonlyMap<string, Len>): void => takesSetOfLen(m)
+export const okSetAsSet = (s: ReadonlySet<Len>): void => takesSetOfLen(s)
+export const okMutableSetAsSet = (s: Set<Len>): void => takesSetOfLen(s)
+
+// F8: a callee passes a value of a numeric enum the project does not declare (a package's: the mapper has no declaration for
+// it): its facts mix a union with inert enum facts, it is not inert, and it lands at the `any` the function takes.
+declare function takesFlagsCallable(f: { (x: ElementFlags, ...rest: any[]): void }): void
+export const flagsAtRecord = (): void => takesFlagsCallable((_l: any) => undefined)
+export const okFlagsAtNumber = (): void => takesFlagsCallable((_l: number) => undefined)
+// F8: a record argument whose checker type is a union of records: a field of it has no single type.
+export interface TagA { readonly kind: "a"; readonly a: ReadonlyArray<number> }
+export interface TagB { readonly kind: "b"; readonly a: Len }
+declare function takesIndexedUnion(x: { readonly [k: string]: Len | Iterable<number> | string; readonly meta?: any }): void
+export const recordUnionAtIndex = (b: TagA | TagB): void => takesIndexedUnion(b)
+// F9: a rest FUNCTION TYPE (an array-typed rest lambda is refused TSL-E230) passed to `replace`.
+export const restFunctionType = (s: string): string => {
+  const h: (m: string, ...rest: ReadonlyArray<Len>) => string = (m) => m
+  return s.replace("a", h)
+}
+// A generic constraint (`T extends Iterable<Len>`): the relation sees the instantiated parameter (`T` is the argument's own type).
+declare function takesConstrained<T extends Iterable<Len>>(x: T): void
+export const constrainedParam = (xss: Xss): void => takesConstrained(xss)
+// F7: an array at a `Record<number, Len>` is related by the index rule (R7), not refused as another kind of container.
+declare function takesNumberRecord(x: Record<number, Len>): void
+export const okArrayAtNumberRecord = (ls: ReadonlyArray<Len>): void => takesNumberRecord(ls)
+export const arrayAtNumberRecord = (xss: Xss): void => takesNumberRecord(xss)
+// F7: through an option on both sides.
+declare function takesOptionalSet(x: ReadonlySet<Len> | undefined): void
+export const optionalMapAsSet = (m: ReadonlyMap<string, ReadonlyArray<number>> | undefined): void => takesOptionalSet(m)
+export const okOptionalSetAsSet = (s: ReadonlySet<Len> | undefined): void => takesOptionalSet(s)
+// F7: a tuple is an array of its elements' union: a tuple at an array parameter is not a container of another kind.
+declare function takesLens(x: ReadonlyArray<Len>): void
+export const tupleAtArray = (pair: readonly [Len, Len]): void => takesLens(pair)
+export const tupleOfArraysAtArray = (pair: readonly [Xss, Xss]): void => takesLens(pair)
