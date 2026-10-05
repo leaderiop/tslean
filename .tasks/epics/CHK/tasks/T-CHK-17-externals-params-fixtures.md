@@ -3,7 +3,7 @@ id: T-CHK-17
 title: "Pin the recorded external parameters on the shapes the source fixture cannot reach: fixed-then-rest, tuple rest, `this`, destructured and default parameters"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: implementer-T-CHK-17
 claimed_at: 2026-10-05T07:41Z
 size: S
@@ -96,3 +96,11 @@ The T-CHK-08 reviewer ran 14 mutations of the implementation: 13 killed, 1 survi
 
 ### 2026-10-05T10:05Z · implementer-T-CHK-17 · review → review (addendum)
 - Deviation 5 (V8): the panic fixture addition made `check-plan` fail "unordered overlap: T-CHK-13 and T-CHK-17" on `fixtures/panic*/**`. Resolved by adding `T-CHK-17` to T-CHK-13's `depends_on` (front matter line only, T-CHK-13 is todo/unclaimed); `check-plan.mjs` -> exit 0 (only the expected stale-tracker warnings on a branch). The reviewer must merge this edit with the rest; T-CHK-13 then waits on T-CHK-17. The lower-panic reach scan needed a rest-parameter external in a swept fixture (every sweep fixture is T-CHK-13's), so there was no other ordering-free option.
+
+### 2026-10-05T10:20Z · reviewer-T-CHK-17 · review → done
+- Verdict: APPROVED, merged ff-only. Plan edit (T-CHK-13 `depends_on` += T-CHK-17) accepted: T-CHK-17 depends only on T-CHK-08, no cycle, `check-plan` exit 0, T-CHK-13's other deps untouched.
+- Independent tuple-rest evidence (throwaway package `.d.ts` through `extractProgram`, probe not committed): overloads resolve per call (`ov(1)` -> [num], `ov("a",true)` -> [str,bool]); named tuple `[x: number, y?: string]` -> [num, option<str>]; `readonly [number, string]` -> [num, str]; `[number?, string?]` -> [option<num>, option<str>]. The expansion is `certain`-wrapped (`typeOfSymbol`, `tupleElements`); removing either `certain` fails lower-panic's source scan (2 mutations killed), and `fixtures/panic/input.ts#rawJoin` reaches the rest-position reads (lower-panic 84 passed).
+- Downstream: the only consumer of external `params` is `translate/src/externals.ts` (`renderExternal`, T-OUT-06); flows, ownership, DRT do not read them. Goldens, Lean corpus unchanged; census `.reports/tsl/census/qadi.json` byte-identical (cmp) between clean main (68a51937 worktree) and the branch. The census wrote only `../qadi/node_modules/.cache/tsl-census/<file>.ts.json` (43 per-file tsconfigs, rewritten idempotently; 42 of them touched in this run, none created new, nothing else under ../qadi; other agents write the same cache).
+- Acceptance re-run, real exit codes: the two vitest files 0 (6 passed); `pnpm vitest run packages/front` 0 (59 files, 4149 passed); `pnpm typecheck:packages` 0; `check-front-hygiene` 0; `check-plan` 0 (stale-tracker warnings only on the branch); `gen-tsir-goldens --check` 0; `gen-corpus-lean --check` 0.
+- Mutations: 12 of mine on `externalParameters` + 3 (destructured dropped, optional/default dropped, `this` counted) + 2 `certain`-removal mutations on the panic scan = 17 run, 17 killed, 0 survivors (rest at index 0, rest guard removed, loop short by one, tuple branch off, inner rest as plain element, array rest readonly, inner rest readonly, tuple reversed, mapOf always opaque, tuple first element only, wrong rest symbol, inner rest element opaque).
+- Gaps (for the filer): (1) an EMPTY tuple rest `...a: []` is recorded `[array<opaque>]` (arity 0 expected): `tupleElements` answers undefined for the empty tuple, so the array fallback fires. (2) a rest typed as a UNION of tuples `...a: [number] | [string, boolean]` is recorded `[array<opaque>]` (fallback; positional arity is not one list). (3) a variadic-generic rest (`...a: [...T, string]`, `...a: T`) yields no external at all (call not lowered), so it is unpinned. (4) the destructured-parameter ref id `t:input.ts#RecordAB` is name- and path-dependent (the implementer's note). All four are rare shapes in the corpus; none is reachable by a corpus or qadi program (goldens and census unchanged).
