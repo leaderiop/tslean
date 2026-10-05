@@ -11,7 +11,7 @@
 | [FLOW](epics/FLOW/README.md) | 7 | 1 | 0 | 0 | 0 | 0 | 12 | 0 | 20 | 65 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 10 | 1 | 0 | 0 | 0 | 0 | 9 | 0 | 20 | 64 % |
-| [VAL](epics/VAL/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 56 % |
+| [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 7 | 85 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
@@ -19,15 +19,19 @@
 | [CHK](epics/CHK/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 10 | 0 | 19 | 49 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 59 | 4 | 0 | 0 | 0 | 0 | 75 | 0 | 138 | 58 % |
+| **all** | 59 | 3 | 0 | 0 | 0 | 0 | 76 | 0 | 138 | 60 % |
 
-Sizes: S = 68, M = 49, L = 21 · remaining effort ≈ 81 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 68, M = 49, L = 21 · remaining effort ≈ 77 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-RUN-03](epics/RUN/tasks/T-RUN-03-replay-on-lean-oracle.md) | Replay on the real TS and the Lean oracle: the differential probe, --oracle and --lean-replay, and translation-divergence findings | soundness | L | drt | — |
+| [T-CLAIM-02](epics/CLAIM/tasks/T-CLAIM-02-verify-reads-claims.md) | verify reads every level from claims; tsl-report/1 records module hashes; each register entry is ASSUMED | soundness | M | evidence | — |
+| [T-CHK-06](epics/CHK/tasks/T-CHK-06-admit-fixed-tuples.md) | Admit fixed tuples: optional, rest and variadic members refused by kind, and every tuple the translator now sees modelled or refused | soundness | L | front | T-P0-67 |
 
 ## 3. External waits
 
@@ -121,11 +125,11 @@ _None._
 | C03.16 | Nested option. For `xs: (W \ | T-BLT-15 (`todo`) | open |
 | C03.17 | Test gap (soundness-adjacent). Nothing pins the evaluation order of the two operands of a… | T-BLT-16 (`done`) | closed |
 | C04.1 | Because of B3, three consumers each patch around the codec: DRT's `unambiguousJson`, `ana… | T-BUG-03 (`done`), T-VAL-01 (`done`) | closed |
-| C04.2 | "Is type T encodable, and how?" has three owners that disagree: the oracle's `codec()`; `… | T-VAL-03 (`done`), T-VAL-04 (`done`), T-VAL-05 (`claimed`), T-VAL-06 (`todo`) | open |
+| C04.2 | "Is type T encodable, and how?" has three owners that disagree: the oracle's `codec()`; `… | T-VAL-03 (`done`), T-VAL-04 (`done`), T-VAL-05 (`done`), T-VAL-06 (`todo`) | open |
 | C04.3 | Alias resolution is implemented five times (`compare.resolveType`, `reify.recordOf`, `enc… | T-VAL-04 (`done`), T-SRC-01 (`done`) | closed |
 | C04.4 | Converting a string to UTF-16 units is re-implemented five times. | T-VAL-02 (`done`) | closed |
-| C04.5 | `oracle.ts#numLiteral` duplicates `expr.ts#numLit`, and `oracle.ts#leanStr` is a second L… | T-VAL-05 (`claimed`) | open |
-| C04.6 | The TS codec and the generated Lean oracle decoders agree only as far as real-Lean tests … | T-VAL-02 (`done`), T-VAL-05 (`claimed`) | open |
+| C04.5 | `oracle.ts#numLiteral` duplicates `expr.ts#numLit`, and `oracle.ts#leanStr` is a second L… | T-VAL-05 (`done`) | closed |
+| C04.6 | The TS codec and the generated Lean oracle decoders agree only as far as real-Lean tests … | T-VAL-02 (`done`), T-VAL-05 (`done`) | closed |
 | C04.7 | Latent codec defects confirmed by probe, none of which changes a corpus result today: a M… | T-VAL-03 (`done`) | closed |
 | C05.1 | A `var` reference to another module's declaration is printed unqualified through `refLean… | T-NAME-01 (`done`) | closed |
 | C05.2 | `layout.ts` holds a module-global `leanRoot` that `namespacePrefix`, `isEmitterVocabulary… | T-NAME-01 (`done`) | closed |
@@ -204,7 +208,7 @@ _None._
 - **W8** — T-FLOW-08 ✓, T-BLT-02 ✓, T-BLT-10 ✓, T-RUN-01 ✓, T-CHK-07 ✓, T-OUT-02 ✓, T-OUT-04 ✓
 - **W9** — T-BLT-03 ✓, T-BLT-13 ✓, T-RUN-08 ✓, T-PIPE-04 ✓
 - **W10** — T-FLOW-05 ✓, T-BLT-16 ✓, T-RUN-02 ✓, T-PIPE-05 ✓, T-PIPE-08 ✓, T-CHK-08 ✓
-- **W11** — T-FLOW-07 ✓, T-BLT-05 ✓, T-VAL-05, T-PIPE-09 ✓, T-PIPE-10 ✓, T-CHK-17 ✓
+- **W11** — T-FLOW-07 ✓, T-BLT-05 ✓, T-VAL-05 ✓, T-PIPE-09 ✓, T-PIPE-10 ✓, T-CHK-17 ✓
 - **W12** — T-FLOW-19, T-BLT-06 ✓, T-BLT-17, T-RUN-03, T-CLAIM-02, T-CHK-18
 - **W13** — T-RUN-04, T-CLAIM-04, T-CHK-06
 - **W14** — T-FLOW-06, T-FLOW-11, T-VAL-06, T-CLAIM-03, T-CHK-11
@@ -229,9 +233,9 @@ _None._
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **37 agent-days** (★ in the tables).
+> Longest open chain by size weight: **33 agent-days** (★ in the tables).
 
-T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-PIPE-06 → T-TRK-03 → T-PIPE-07 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
+T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-PIPE-06 → T-TRK-03 → T-PIPE-07 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -338,7 +342,7 @@ T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T
 | [T-VAL-02](epics/VAL/tasks/T-VAL-02-one-string-strict-decoders.md) | One in-memory string, strict decoders and the wire laws, in TS and Lean | `done` | claude-impl-val02 | M | soundness | W3 | T-VAL-01, T-SRC-01, T-P4-07, T-PS-17 | D-04, D-10 | C04.4, C04.6 | — |
 | [T-VAL-03](epics/VAL/tasks/T-VAL-03-value-codec.md) | ValueCodec: one owner of encodability, with exact encode, decode and inhabits through the declaration lens | `done` | claude-impl-val03 | M | soundness | W4 | T-VAL-02, T-SRC-01 | D-04, D-10 | C04.2, C04.7 | — |
 | [T-VAL-04](epics/VAL/tasks/T-VAL-04-consumers-through-codec.md) | Every consumer encodes and decodes through ValueCodec; ValueTypeContext and the alias walks are deleted | `done` | claude-impl-val04 | L |  | W5 | T-VAL-03, T-BUG-01, T-PIPE-01, T-P4-07, T-PS-17 | D-04, D-09, D-10 | C04.2, C04.3 | — |
-| [T-VAL-05](epics/VAL/tasks/T-VAL-05-lean-codecs-from-forms.md) ★ | Lean codecs rendered from value forms; thrown values of every encodable type go through them | `claimed` | impl-VAL-05 | L |  | W11 | T-VAL-04, T-FLOW-05, T-RUN-01, T-P2-55 | D-04, D-10, D-11 | C04.2, C04.5, C04.6 | — |
+| [T-VAL-05](epics/VAL/tasks/T-VAL-05-lean-codecs-from-forms.md) | Lean codecs rendered from value forms; thrown values of every encodable type go through them | `done` | impl-VAL-05 | L |  | W11 | T-VAL-04, T-FLOW-05, T-RUN-01, T-P2-55 | D-04, D-10, D-11 | C04.2, C04.5, C04.6 | — |
 | [T-VAL-06](epics/VAL/tasks/T-VAL-06-drt-generator-through-forms.md) | The DRT generator derives inputs through value forms; a declaration without a form is not run, with its oracle refusal text | `todo` | — | M |  | W14 | T-VAL-05, T-CLAIM-04, T-P4-07 | D-04, D-10 | C04.2 | — |
 | [T-VAL-EXIT](epics/VAL/tasks/T-VAL-EXIT-val-exit.md) | Close VAL: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W15 | T-VAL-01, T-VAL-02, T-VAL-03, T-VAL-04, T-VAL-05, T-VAL-06 | D-04, D-09, D-10 | — | — |
 
@@ -449,8 +453,8 @@ _None._
 | Artifact | Generator | Gate | Open tasks listing it |
 |---|---|---|---|
 | `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 | T-FLOW-11, T-BLT-18, T-CHK-06, T-CHK-14, T-SRC-04 |
-| `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-FLOW-06, T-BLT-08, T-BLT-18, T-VAL-05, T-CHK-06, T-CHK-14, T-SRC-04 |
+| `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-FLOW-06, T-BLT-08, T-BLT-18, T-CHK-06, T-CHK-14, T-SRC-04 |
 | `lean/TsLeanCorpus.lean` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-BLT-18, T-CHK-14 |
-| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-TRK-19, T-FLOW-06, T-FLOW-11, T-BLT-08, T-BLT-18, T-VAL-05, T-CLAIM-02, T-CHK-06, T-CHK-14, T-SRC-04 |
+| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-TRK-19, T-FLOW-06, T-FLOW-11, T-BLT-08, T-BLT-18, T-CLAIM-02, T-CHK-06, T-CHK-14, T-SRC-04 |
 | `.plan/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`) | — |
 | `.tasks/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`) | — |
