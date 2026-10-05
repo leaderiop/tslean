@@ -1,7 +1,7 @@
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { readTsirGoldens } from "./support/goldens.ts"
+import { readTsirGoldens } from "./support/golden-source.ts"
 import { DEFAULT_LEAN_ROOT, translate } from "../src/index.ts"
 import type { DeclarationOutcome } from "../src/index.ts"
 import { emissionLog } from "../src/translation.ts"

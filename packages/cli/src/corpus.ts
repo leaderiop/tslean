@@ -22,17 +22,14 @@
 import { lstatSync, mkdirSync, readFileSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import type { ExtractResult } from "@ts-lean/front"
-import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
-import { SCHEMA_VERSION, decodeTsirModule, idModule, toCanonicalJson } from "@ts-lean/tsir"
+import type { GoldenManifest, SourceSpan, TsirModule } from "@ts-lean/tsir"
+import { GOLDEN_VERSION, GoldenError, PROGRAM_INDEX, SCHEMA_VERSION, decodeGoldens, goldenFileName, idModule, toCanonicalJson } from "@ts-lean/tsir"
 import { buildSourceMap, renderSourceMap, translate } from "@ts-lean/translate"
 import type { Translation } from "@ts-lean/translate"
 import { CORPUS } from "./pipeline/layout.ts"
 
-export const GOLDEN_VERSION = "tsir-goldens/1"
-
-/** The program index `ts-lean extract --out` writes next to the module
- * documents (`writeProgram`); never a module document. */
-export const PROGRAM_INDEX = "program.tsir.json"
+export { GOLDEN_VERSION, PROGRAM_INDEX, goldenFileName }
+export type { GoldenManifest }
 
 /** A located diagnostic of a whole-project refusal (EL-COMP-008 row). */
 export interface LocatedDiagnostic {
@@ -68,24 +65,6 @@ export const LAYOUT_CODE = "TSL-E510"
 export const CYCLE_CODE = "TSL-E511"
 
 const moduleSpan = (modulePath: string): SourceSpan => ({ file: modulePath, start: 0, end: 0, line: 1, column: 1 })
-
-export interface GoldenManifest {
-  readonly goldenVersion: string
-  readonly schemaVersion: string
-  readonly source: string
-  readonly scope: string
-  readonly modules: readonly string[]
-  readonly refused: readonly { readonly decl: string; readonly codes: readonly string[]; readonly span?: SourceSpan | undefined }[]
-  readonly typeSpans: readonly { readonly decl: string; readonly span: SourceSpan }[]
-  readonly errorDiagnostics: readonly { readonly code: string; readonly span: SourceSpan }[]
-  readonly realmReliances: readonly { readonly decl: string; readonly assumption: string; readonly id: string; readonly span: SourceSpan }[]
-}
-
-/** Golden file name for one module path (`apps/ledger-service.ts` →
- * `apps__ledger-service.tsir.json`, the canonical module file pattern). */
-export function goldenFileName(modulePath: string): string {
-  return `${modulePath.replaceAll("/", "__").replace(/\.ts$/, "")}.tsir.json`
-}
 
 /** The TSIR goldens of an extraction (T-P0-14): one canonical JSON per module
  * whose path starts with `prefix`, plus a manifest carrying the declaration
@@ -153,86 +132,16 @@ export function tsirGoldenFiles(
   return { files, manifest }
 }
 
-/** The manifest, decoded as strictly as the modules (EL-COMP-005 §8.2): every
- * key it and its rows declare, of the declared type, and no other key at any
- * depth (a row key a reader does not know would be dropped without a word). */
-function decodeManifest(at: string, data: unknown): GoldenManifest {
-  const fail = (path: string, why: string): never => {
-    throw new Error(`${at}: ${path}: ${why}`)
-  }
-  const record = (path: string, v: unknown, required: readonly string[], optional: readonly string[] = []): Record<string, unknown> => {
-    if (typeof v !== "object" || v === null || Array.isArray(v)) return fail(path, "not an object")
-    const o = v as Record<string, unknown>
-    for (const k of required) if (!Object.hasOwn(o, k)) fail(path, `missing key ${JSON.stringify(k)}`)
-    for (const k of Object.keys(o)) if (!required.includes(k) && !optional.includes(k)) fail(path, `undeclared key ${JSON.stringify(k)}`)
-    return o
-  }
-  const str = (path: string, v: unknown): void => {
-    if (typeof v !== "string") fail(path, "not a string")
-  }
-  const arr = (path: string, v: unknown, each: (p: string, x: unknown) => void): void => {
-    if (!Array.isArray(v)) return fail(path, "not an array")
-    v.forEach((x, i) => each(`${path}[${i}]`, x))
-  }
-  const span = (path: string, v: unknown): void => {
-    const o = record(path, v, ["file", "start", "end", "line", "column"])
-    str(`${path}.file`, o.file)
-    for (const k of ["start", "end", "line", "column"]) if (!Number.isInteger(o[k])) fail(`${path}.${k}`, "not an integer")
-  }
-  const m = record("manifest", data, ["goldenVersion", "schemaVersion", "source", "scope", "modules", "refused", "typeSpans", "errorDiagnostics", "realmReliances"])
-  for (const k of ["goldenVersion", "schemaVersion", "source", "scope"]) str(k, m[k])
-  arr("modules", m.modules, str)
-  arr("refused", m.refused, (p, x) => {
-    const o = record(p, x, ["decl", "codes"], ["span"])
-    str(`${p}.decl`, o.decl)
-    arr(`${p}.codes`, o.codes, str)
-    if (o.span !== undefined) span(`${p}.span`, o.span)
-  })
-  arr("typeSpans", m.typeSpans, (p, x) => {
-    const o = record(p, x, ["decl", "span"])
-    str(`${p}.decl`, o.decl)
-    span(`${p}.span`, o.span)
-  })
-  arr("errorDiagnostics", m.errorDiagnostics, (p, x) => {
-    const o = record(p, x, ["code", "span"])
-    str(`${p}.code`, o.code)
-    span(`${p}.span`, o.span)
-  })
-  arr("realmReliances", m.realmReliances, (p, x) => {
-    const o = record(p, x, ["decl", "assumption", "id", "span"])
-    for (const k of ["decl", "assumption", "id"]) str(`${p}.${k}`, o[k])
-    span(`${p}.span`, o.span)
-  })
-  return m as unknown as GoldenManifest
-}
-
-/** Read committed goldens strictly. The manifest is decoded strictly, every
- * module named by it is decoded with the manifest's declared version; a module
- * document the manifest does not name is an error (an orphan would be
- * silently ignored). */
+/** Read committed goldens strictly: the fs adapter over `decodeGoldens`
+ * (`@ts-lean/tsir`, T-PIPE-10), which owns every check. Its refusals carry
+ * the file name inside the directory; this prefixes them with `dir`. */
 export function readTsirGoldens(dir: string): { readonly manifest: GoldenManifest; readonly modules: readonly TsirModule[] } {
-  const manifest = decodeManifest(`${dir}/manifest.json`, JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")))
-  if (manifest.goldenVersion !== GOLDEN_VERSION) {
-    throw new Error(`${dir}/manifest.json: golden format ${JSON.stringify(manifest.goldenVersion)} is not ${GOLDEN_VERSION}`)
+  try {
+    return decodeGoldens({ list: () => readdirSync(dir), read: (name) => readFileSync(join(dir, name), "utf8") })
+  } catch (e) {
+    if (e instanceof GoldenError) throw new Error(`${dir}/${e.message}`)
+    throw e
   }
-  const named = new Set(manifest.modules.map(goldenFileName))
-  for (const f of readdirSync(dir)) {
-    // `extract --out` writes the program index next to the modules; no
-    // module document can have its name (`tsirGoldenFiles` refuses it).
-    if (f === PROGRAM_INDEX && !named.has(f)) continue
-    if (f.endsWith(".tsir.json") && !named.has(f)) throw new Error(`${dir}/${f}: module document not named by manifest.json`)
-  }
-  const modules = manifest.modules.map((path) => {
-    const file = join(dir, goldenFileName(path))
-    try {
-      const mod = decodeTsirModule(manifest.schemaVersion, JSON.parse(readFileSync(file, "utf8")))
-      if (mod.path !== path) throw new Error(`holds module ${mod.path}, manifest names ${path}`)
-      return mod
-    } catch (e) {
-      throw new Error(`${file}: ${e instanceof Error ? e.message : String(e)}`)
-    }
-  })
-  return { manifest, modules }
 }
 
 /** The Lean corpus of decoded modules (T-P2-09): paths are relative to the
