@@ -288,12 +288,15 @@ describe("fixed tuples through the translator (T-CHK-06, T-P0-67)", () => {
     const rows = [...guards(genericOf(emitted)), ...thrownGuards(), ...throwingGuards()]
     expect(rows.length).toBeGreaterThan(300)
     // `entrySum`/`entryKeys` (`Object.entries`) and `lookupPair` (`Map#get`) read a tuple an opaque external returned: they
-    // must elaborate (no value to compare); so must the opaque-external positions of refused.ts (`Array.from(m)`, `concat`).
+    // must elaborate (no value to compare); so must the opaque-external position of refused.ts (`Array.from(m)`). The
+    // `concat` with a tuple argument is no longer one: the catalogue types its argument at the result (T-FLOW-06) and a
+    // tuple has no conversion to an array, so it is refused TSL-E512 below.
     expect(emitted).toMatch(/def entrySum[^]*?total e\.2/)
     expect(emitted).toMatch(/def entryKeys[^]*?\(fun \(e : \(TsLean\.JsString × TsLean\.JsNum\)\)[^]*?e\.1/)
     expect(emitted).toMatch(/def lookupPair[^]*?e_some_\d+\.1/)
     const refusedText = moduleText(refused).join("\n")
-    for (const name of ["mapArrayFrom", "concatTuple"]) expect(refusedText, name).toMatch(new RegExp(`def ${name}[^]*?ext_es_`))
+    expect(refusedText, "mapArrayFrom").toMatch(/def mapArrayFrom[^]*?ext_es_/)
+    expect(refusedText, "concatTuple").toContain("-- TSL-E512: function concatTuple:")
     const text = `${header([input])}\n${emitted}\nopen ${translate([input]).modules.get(input.path)!.lean}\n${rows.join("\n")}\n`
     const result = await lean(text)
     expect(result.output).not.toMatch(/\berror:/)
@@ -413,13 +416,19 @@ describe("refused tuple positions carry a located code", () => {
     }
   })
 
-  it("the positions the opaque-external fallback keeps are listed (Array.from(map), concat with a tuple argument)", async () => {
+  it("the positions the opaque-external fallback keeps are listed (Array.from(map)); concat with a tuple argument is refused (T-FLOW-06)", async () => {
     const { refused, modules } = await extract()
     const translation = translate(modules)
-    for (const name of ["mapArrayFrom", "concatTuple"]) {
-      expect(refused.functions.some((f) => f.name === name), name).toBe(true)
-      expect(translation.declarations.get(`v:${REFUSED}#${name}`)?.status, name).toBe("emitted")
-    }
+    expect(refused.functions.some((f) => f.name === "mapArrayFrom")).toBe(true)
+    expect(translation.declarations.get(`v:${REFUSED}#mapArrayFrom`)?.status).toBe("emitted")
+    // The catalogue types `concat`'s array and tuple arguments at the result, and a tuple has no conversion to an array:
+    // JavaScript spreads a tuple's members, so the opaque external's `xs t` was the wrong shape (the libCall form
+    // refuses the same case, TSL-E500).
+    expect(refused.functions.some((f) => f.name === "concatTuple")).toBe(true)
+    const concat = translation.declarations.get(`v:${REFUSED}#concatTuple`)
+    expect(concat).toMatchObject({ status: "refused", code: "TSL-E512" })
+    expect((concat as { detail: string }).detail).toContain("parameter at ")
+    expect((concat as { detail: string }).detail).toContain("has no conversion")
   })
 
   it("no function of refused.ts is silently dropped: every function is accounted for", async () => {

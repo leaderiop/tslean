@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { missingOnWidening } from "../../front/src/ownership/exact.ts"
 import { applyConversion, conversion, declaredIndexKeepsOption, spreadReadAt } from "../src/convert.ts"
 import type { Conversion, ConversionSite } from "../src/convert.ts"
@@ -9,7 +9,7 @@ import { print } from "../src/print.ts"
 import { indexProgram } from "../src/program.ts"
 import { TranslatorRefusal } from "../src/refusal.ts"
 import type { DeclarationScope } from "../src/scope.ts"
-import { functionOf, moduleOf } from "./support/translate-one.ts"
+import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 
 /** T-FLOW-05 (D-02 Decision 6): the conversion catalogue of `convert.ts`, one row per (rule, from, to), with the Lean
  * term the conversion applies to a value `v` (or the refusal), and, for every row that fills a field with `none`, the
@@ -110,9 +110,13 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
     { name: "array of variants into an array of the union", from: array(R("VarA")), to: array(R("Tag")), lean: "(_root_.List.map (fun x => (TsLeanCorpus.Input.Union_Tag.A x)) v)", absent: [] },
     // functions
     { name: "fn: a 1-parameter value at a 1-parameter calling type, parameter contravariant", from: fn([R("Dst")], NUM), to: fn([R("Src")], NUM), lean: `(fun p_1 => v (let x := p_1; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst)))`, absent: ["(param 1).note"] },
-    { name: "fn: the result is covariant", from: fn([], R("Src")), to: fn([], R("Dst")), lean: `(fun () => do let r_1 ← v (); pure (let x := r_1; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst)))`, absent: ["(result).note"] },
+    { name: "fn: the result is covariant", from: fn([], R("Src")), to: fn([], R("Dst")), lean: `(fun () => v () >>= fun r_1 => pure (let x := r_1; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst)))`, absent: ["(result).note"] },
     { name: "fn: two parameters, the second converts", from: fn([NUM, R("Dst")], NUM), to: fn([NUM, R("Src")], NUM), lean: `(fun p_1 p_2 => v p_1 (let x := p_2; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst)))`, absent: ["(param 2).note"] },
     { name: "fn: a 1-parameter value at a 3-parameter calling type is converted over ONE parameter (never expanded to 3)", from: fn([R("Dst")], NUM), to: fn([R("Src"), NUM, array(R("Src"))], NUM), lean: `(fun p_1 => v (let x := p_1; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst)))`, absent: ["(param 1).note"] },
+    // T-FLOW-06: the calling types the catalogue gives library callbacks (`BUILTIN_FLOW_FACTS`), with the parity of the front
+    { name: "library map: the callback's result lands in the result's element (Src → Dst fills note)", from: fn([R("Src")], R("Src")), to: fn([R("Src"), NUM, array(R("Src"))], R("Dst")), lean: `(fun p_1 => v p_1 >>= fun r_2 => pure (let x := r_2; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst)))`, absent: ["(result).note"] },
+    { name: "library reduce: the accumulator parameter narrows, the result widens to the accumulator", from: fn([R("Src"), R("Src")], R("Src")), to: fn([R("Dst"), R("Src"), NUM, array(R("Src"))], R("Dst")), lean: `(fun p_1 p_2 => v (let x := p_1; ({ a := x.a } : TsLeanCorpus.Input.Record_Src)) p_2 >>= fun r_3 => pure (let x := r_3; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst)))`, absent: ["(result).note"] },
+    { name: "library forEach over a Map: the value parameter is converted, key and map are the callback's own or absent", from: fn([R("Dst"), STR], NUM), to: fn([R("Src"), STR, array(R("Src"))], NUM), lean: `(fun p_1 p_2 => v (let x := p_1; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst)) p_2)`, absent: ["(param 1).note"] },
     { name: "fn: three parameters, the third is an array", from: fn([NUM, NUM, array(R("Dst"))], NUM), to: fn([NUM, NUM, array(R("Src"))], NUM), lean: `(fun p_1 p_2 p_3 => v p_1 p_2 (_root_.List.map (fun x => (let x := x; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst))) p_3))`, absent: ["(param 3).[].note"] },
   ]
 
@@ -257,5 +261,67 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
     expect(declaredIndexKeepsOption(index)).toBe(true)
     expect(declaredIndexKeepsOption(optional)).toBe(false)
     expect(declaredIndexKeepsOption({ k: "lit", value: 0, type: NUM } as never)).toBe(false)
+  })
+})
+
+/** T-FLOW-06 (extended under PROTOCOL 6.5): `calling` is a property of the CALLEE of the site. A same-program callee's
+ * declared parameter type is its own Lean parameter type (a function value is adapted to its arity); a library
+ * callee's parameter type is the calling type the member passes, and the facade applies the callback to what the chosen
+ * form passes (`mapM` or `mapIdxM`): the callback keeps its own arity. */
+describe("a library callback argument keeps its arity (libCall / extCall `parameter` sites)", () => {
+  const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
+  const variable = (name: string, type: TsirType): TsirExpr => ({ k: "var", ref: `l:${name}`, type, span: SPAN }) as unknown as TsirExpr
+  const call = (model: string, args: readonly TsirExpr[], type: TsirType, receiver: TsirExpr | null): TsirExpr => ({ k: "libCall", model, form: null, receiver, args, type, span: SPAN }) as unknown as TsirExpr
+  const extCall = (ext: string, args: readonly TsirExpr[], type: TsirType, receiver: TsirExpr): TsirExpr => ({ k: "extCall", ext, receiver, args, type, span: SPAN }) as unknown as TsirExpr
+  /** Dst elements, so a callback declared at `Src` converts without an absent slot. */
+  const DST_XS = array(R("Dst"))
+  const map = (callback: TsirType, model = "lib:es/Array#prototype.map") => translateOne({ expr: call(model, [variable("f", callback)], array(NUM), variable("xs", DST_XS)) }, { types: TYPES, params: { xs: DST_XS, f: callback } })
+
+  it("a 1-parameter function value is converted over ONE parameter: calling is false at a library parameter site", () => {
+    const { outcome, declarationText } = map(fn([R("Src")], NUM))
+    expect(outcome.status, declarationText).toBe("emitted")
+    expect(declarationText).toMatch(/TsLean\.Array\.mapM \(fun p_(\d+) => f \(let x := p_\1; \(\{ a := x\.a \} : TsLeanCorpus\.Input\.Record_Src\)\)\) xs/)
+    expect(declarationText).not.toMatch(/fun p_\d+ p_\d+/)
+  })
+
+  it("a 1-parameter function value that needs no conversion is passed as it is (identity, never expanded to the 3-parameter calling type)", () => {
+    const { outcome, declarationText } = map(fn([R("Dst")], NUM))
+    expect(outcome.status, declarationText).toBe("emitted")
+    expect(declarationText).toContain("TsLean.Array.mapM f xs")
+    expect(declarationText).not.toContain("fun p_")
+  })
+
+  it("a 2-parameter function value keeps its 2 binders (the index form), the parameter converted", () => {
+    const { outcome, declarationText } = map(fn([R("Src"), NUM], NUM))
+    expect(outcome.status, declarationText).toBe("emitted")
+    expect(declarationText).toMatch(/TsLean\.Array\.mapIdxM \(fun p_(\d+) p_(\d+) => f \(let x := p_\1; \(\{ a := x\.a \} : TsLeanCorpus\.Input\.Record_Src\)\) p_\2\) xs/)
+    expect(declarationText).not.toMatch(/fun p_\d+ p_\d+ p_\d+/)
+  })
+
+  it("an external call (extCall) argument keeps its arity too", () => {
+    const callback = fn([R("Src")], BOOL)
+    const { outcome, declarationText } = translateOne(
+      { expr: extCall("x:es/Array#prototype.findLast", [variable("f", callback)], option(R("Dst")), variable("xs", DST_XS)) },
+      { types: TYPES, params: { xs: DST_XS, f: callback } },
+    )
+    expect(outcome.status, declarationText).toBe("emitted")
+    expect(declarationText).toMatch(/\(fun p_(\d+) => f \(let x := p_\1; /)
+    expect(declarationText).not.toMatch(/fun p_\d+ p_\d+/)
+  })
+
+  it("a function value with MORE parameters than the library slot is refused TSL-E512 at the argument (never padded)", () => {
+    const { outcome, text } = map(fn([R("Dst"), NUM, DST_XS, NUM], NUM))
+    expect(outcome).toMatchObject({ status: "refused", code: "TSL-E512" })
+    expect((outcome as { detail: string }).detail).toBe("parameter at body[0].value.args[0]: (Dst, num, Dst[], num) => num → (Dst, num, Dst[]) => num has no conversion")
+    expect(text).toContain("-- TSL-E512: function probe: parameter at body[0].value.args[0]")
+  })
+
+  it("a same-program callee is the contrast: its parameter type is the callee's own Lean type, so the function value IS adapted to its arity", () => {
+    const g = functionOf("input.ts", "g", { params: { h: fn([NUM, NUM, NUM], NUM) }, result: NUM, body: [{ k: "return", value: { k: "lit", value: 0, type: NUM, span: SPAN } } as never] })
+    const callback = fn([NUM], NUM)
+    const sameProgram = { k: "call", callee: "v:input.ts#g", args: [variable("f", callback)], type: NUM, span: SPAN } as unknown as TsirExpr
+    const { outcome, declarationText } = translateOne({ expr: sameProgram }, { types: TYPES, params: { f: callback }, functions: [g] })
+    expect(outcome.status, declarationText).toBe("emitted")
+    expect(declarationText).toMatch(/g \(fun p_\d+ p_\d+ p_\d+ => f p_\d+\)/)
   })
 })

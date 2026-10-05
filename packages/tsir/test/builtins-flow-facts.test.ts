@@ -1,0 +1,250 @@
+import { describe, expect, it } from "vitest"
+import type { TsirExpr, TsirType } from "../src/index.ts"
+import { BUILTIN_FLOW_FACTS, builtinCallOf, catalogueRows } from "../src/builtins/index.ts"
+
+/** T-FLOW-06 (D-02 Decision 4, D-10 §2): `BUILTIN_FLOW_FACTS.parameterTypes` maps a built-in call's catalogue row
+ * (`callbacks`, `valueArgs`) to the types its arguments are called at. Rows per `FlowSource`, per value-argument
+ * target, the opaque cases, and one exhaustive table over every catalogued instance member of the owners whose
+ * receivers TSIR types (`Array`/`ReadonlyArray`, `Map`/`ReadonlyMap`, `Set`/`ReadonlySet`).
+ *
+ * Parity with the T-FLOW-04 interim provider (`interimLibraryFlowFacts`, deleted by this task) was checked before
+ * the deletion, over every catalogued member and the array, homogeneous tuple, heterogeneous tuple, map and set
+ * receivers, with four argument shapes and three result types (2364 synthetic calls): the typed positions and types
+ * were byte-identical for every member except the ones in {@link TYPED_BEYOND_THE_INTERIM}. The table below is the
+ * direct expectation that replaced the parity cases. */
+
+const span = { file: "a.ts", line: 1, column: 1, start: 0, end: 1 } as never
+const STR: TsirType = { k: "str" }
+const NUM: TsirType = { k: "num" }
+const BOOL: TsirType = { k: "bool" }
+const REC: TsirType = { k: "ref", decl: "t:rec" as never }
+const OTHER: TsirType = { k: "ref", decl: "t:other" as never }
+const arr = (elem: TsirType, readonly = false): TsirType => ({ k: "array", elem, readonly })
+const tuple = (...elems: TsirType[]): TsirType => ({ k: "tuple", elems, readonly: true }) as never
+const mapOf = (key: TsirType, value: TsirType): TsirType => ({ k: "map", key, value, readonly: false }) as never
+const setOf = (elem: TsirType): TsirType => ({ k: "set", elem, readonly: false }) as never
+const fnT = (params: TsirType[], result: TsirType): TsirType => ({ k: "fn", params, result, throws: null })
+const v = (id: string, type: TsirType): TsirExpr => ({ k: "var", ref: id as never, type, span })
+
+type Call = Extract<TsirExpr, { k: "libCall" | "extCall" }>
+const modelOf = (owner: string, member: string, placement: "instance" | "static" = "instance"): string => `lib:es/${owner}#${placement === "instance" ? "prototype." : ""}${member}`
+const libCall = (owner: string, member: string, receiver: TsirExpr | null, args: readonly TsirExpr[], type: TsirType): Call =>
+  ({ k: "libCall", model: modelOf(owner, member, receiver === null ? "static" : "instance"), form: null, receiver, args, type, span }) as unknown as Call
+const typesOf = (call: Call): readonly (TsirType | undefined)[] | undefined => BUILTIN_FLOW_FACTS.parameterTypes(call)
+
+const SELF = arr(REC, true)
+const MAP = mapOf(STR, REC)
+const SET = setOf(REC)
+const CB = v("cb", fnT([REC], STR))
+
+describe("callback calling types, one row per FlowSource", () => {
+  it("element, index and receiver: Array#forEach passes (element, number, array)", () => {
+    expect(typesOf(libCall("ReadonlyArray", "forEach", v("xs", SELF), [CB], { k: "void" }))?.[0]).toEqual(fnT([REC, NUM, SELF], STR))
+  })
+
+  it("key and value: Map#forEach passes (value, key, map); the element of a Map is its value", () => {
+    expect(typesOf(libCall("Map", "forEach", v("m", MAP), [CB], { k: "void" }))?.[0]).toEqual(fnT([REC, STR, MAP], STR))
+  })
+
+  it("element and receiver of a Set: Set#forEach passes (element, element, set)", () => {
+    expect(typesOf(libCall("Set", "forEach", v("s", SET), [CB], { k: "void" }))?.[0]).toEqual(fnT([REC, REC, SET], STR))
+  })
+
+  it("accumulator: a fold's callback takes the call's type, and returns it (even when the callback declares another result)", () => {
+    const callback = v("cb", fnT([REC, REC], arr(NUM)))
+    expect(typesOf(libCall("Array", "reduce", v("xs", SELF), [callback], REC))).toEqual([fnT([REC, REC, NUM, SELF], REC)])
+  })
+
+  it("result: Map#getOrInsertComputed's callback takes the key and returns the call's type", () => {
+    expect(typesOf(libCall("Map", "getOrInsertComputed", v("m", MAP), [v("k", STR), v("cb", fnT([STR], REC))], REC))).toEqual([STR, fnT([STR], REC)])
+  })
+
+  it("resultElement: map's callback result is the call's element; a call that is no array keeps the callback's own result", () => {
+    const callback = v("cb", fnT([REC], NUM))
+    expect(typesOf(libCall("Array", "map", v("xs", SELF), [callback], arr(REC)))?.[0]).toEqual(fnT([REC, NUM, SELF], REC))
+    expect(typesOf(libCall("Array", "map", v("xs", SELF), [callback], NUM))?.[0]).toEqual(fnT([REC, NUM, SELF], NUM))
+  })
+
+  it("result null: the callback's own declared result stays (no result site)", () => {
+    const callback = v("cb", fnT([REC], arr(NUM)))
+    expect(typesOf(libCall("Array", "filter", v("xs", SELF), [callback], SELF))?.[0]).toEqual(fnT([REC, NUM, SELF], arr(NUM)))
+    expect(typesOf(libCall("Array", "sort", v("xs", arr(REC)), [v("cmp", fnT([REC, REC], NUM))], arr(REC)))?.[0]).toEqual(fnT([REC, REC], NUM))
+  })
+
+  it("spread: flatMap's callback result is flattened into the result, so it keeps its own declared result", () => {
+    const callback = v("cb", fnT([REC], arr(REC)))
+    expect(typesOf(libCall("Array", "flatMap", v("xs", SELF), [callback], arr(REC)))?.[0]).toEqual(fnT([REC, NUM, SELF], arr(REC)))
+  })
+
+  it("the calling type keeps the callback's thrown type", () => {
+    const callback = v("cb", { k: "fn", params: [REC], result: STR, throws: OTHER })
+    expect(typesOf(libCall("Array", "map", v("xs", SELF), [callback], arr(STR)))?.[0]).toEqual({ k: "fn", params: [REC, NUM, SELF], result: STR, throws: OTHER })
+  })
+
+  it("a callback argument that is not a function type has no calling type", () => {
+    expect(typesOf(libCall("Array", "map", v("xs", SELF), [v("x", NUM)], arr(STR)))).toEqual([undefined])
+  })
+})
+
+describe("value arguments, one row per target", () => {
+  it("accumulator: a fold's seed is the call's type; no seed, no site", () => {
+    const callback = v("cb", fnT([REC, REC], REC))
+    expect(typesOf(libCall("Array", "reduceRight", v("xs", SELF), [callback, v("seed", REC)], REC))).toEqual([fnT([REC, REC, NUM, SELF], REC), REC])
+    expect(typesOf(libCall("Array", "reduceRight", v("xs", SELF), [callback], REC))).toEqual([fnT([REC, REC, NUM, SELF], REC)])
+  })
+
+  it("resultElement with a spread: concat's array and tuple arguments are the result, any other the result's element", () => {
+    const result = arr(REC)
+    expect(typesOf(libCall("Array", "concat", v("xs", SELF), [v("ys", arr(REC)), v("z", REC), v("t", tuple(REC))], result))).toEqual([result, REC, result])
+    expect(typesOf(libCall("Array", "concat", v("xs", SELF), [v("z", REC)], REC))).toEqual([undefined])
+  })
+
+  it("element (rest): every pushed or unshifted item is the receiver's element; fill's value too", () => {
+    const items = [v("a", OTHER), v("b", OTHER)]
+    expect(typesOf(libCall("Array", "push", v("xs", arr(REC)), items, NUM))).toEqual([REC, REC])
+    expect(typesOf(libCall("Array", "unshift", v("xs", arr(REC)), items, NUM))).toEqual([REC, REC])
+    expect(typesOf(libCall("Array", "fill", v("xs", arr(REC)), [v("a", OTHER), v("from", NUM)], arr(REC)))).toEqual([REC, undefined])
+  })
+
+  it("element (rest from argument 2): splice's items, not its start and delete count", () => {
+    expect(typesOf(libCall("Array", "splice", v("xs", arr(REC)), [v("s", NUM), v("d", NUM), v("a", OTHER), v("b", OTHER)], arr(REC)))).toEqual([undefined, undefined, REC, REC])
+  })
+
+  it("resultElement without a spread: toSpliced's items and with's value are the result's element", () => {
+    expect(typesOf(libCall("Array", "toSpliced", v("xs", SELF), [v("s", NUM), v("d", NUM), v("a", OTHER)], arr(REC)))).toEqual([undefined, undefined, REC])
+    expect(typesOf(libCall("Array", "with", v("xs", SELF), [v("i", NUM), v("a", OTHER)], arr(REC)))).toEqual([undefined, REC])
+    // A result that is no array has no element to name.
+    expect(typesOf(libCall("Array", "with", v("xs", SELF), [v("i", NUM), v("a", OTHER)], NUM))).toEqual([undefined, undefined])
+  })
+
+  it("key and value: Map#set and getOrInsert store (key, value); Set#add stores an element", () => {
+    expect(typesOf(libCall("Map", "set", v("m", MAP), [v("k", OTHER), v("x", OTHER)], MAP))).toEqual([STR, REC])
+    expect(typesOf(libCall("Map", "getOrInsert", v("m", MAP), [v("k", OTHER), v("x", OTHER)], REC))).toEqual([STR, REC])
+    expect(typesOf(libCall("Set", "add", v("s", SET), [v("x", OTHER)], SET))).toEqual([REC])
+  })
+})
+
+describe("receivers", () => {
+  it("a homogeneous tuple's element is the common type; a heterogeneous tuple has none, so its callback stays opaque", () => {
+    const callback = v("cb", fnT([REC], STR))
+    const homogeneous = tuple(REC, REC)
+    expect(typesOf(libCall("ReadonlyArray", "map", v("t", homogeneous), [callback], arr(STR)))?.[0]).toEqual(fnT([REC, NUM, homogeneous], STR))
+    expect(typesOf(libCall("ReadonlyArray", "map", v("t", tuple(REC, STR)), [callback], arr(STR)))).toEqual([undefined])
+  })
+
+  it("the owner decides: an Array row on a Map receiver, and a Map row on an array receiver, type nothing", () => {
+    const callback = v("cb", fnT([REC], STR))
+    expect(typesOf(libCall("Array", "map", v("m", MAP), [callback], arr(STR)))).toEqual([undefined])
+    expect(typesOf(libCall("Map", "forEach", v("xs", SELF), [callback], { k: "void" }))).toEqual([undefined])
+  })
+
+  it("a receiver TSIR does not type (a typed array, an iterator, a string) leaves every argument opaque", () => {
+    const callback = v("cb", fnT([NUM], NUM))
+    expect(typesOf(libCall("Uint8Array", "map", v("ta", { k: "lib", model: "lib:es/Uint8Array", args: [] } as never), [callback], NUM))).toEqual([undefined])
+    expect(typesOf(libCall("Array", "map", v("s", STR), [callback], NUM))).toEqual([undefined])
+  })
+})
+
+describe("opaque callees", () => {
+  it("a static (receiver-less) call and a constructor have no facts here (T-BLT-08's forms)", () => {
+    expect(typesOf(libCall("Array", "from", null, [v("xs", SELF), v("cb", fnT([REC], STR))], arr(STR)))).toBeUndefined()
+    expect(typesOf(libCall("Array", "of", null, [v("x", REC)], arr(REC)))).toBeUndefined()
+  })
+
+  it("an id that is not an ES built-in (a package or Effect adapter id) is opaque", () => {
+    const call = { k: "libCall", model: "lib:ts/Foo#bar", form: null, receiver: v("xs", SELF), args: [CB], type: arr(STR), span } as unknown as Call
+    expect(builtinCallOf(call)).toBeUndefined()
+    expect(typesOf(call)).toBeUndefined()
+    const effect = { k: "extCall", ext: "x:effect/Array#map", receiver: v("xs", SELF), args: [CB], type: arr(STR), span } as unknown as Call
+    expect(typesOf(effect)).toBeUndefined()
+  })
+
+  it("an ES external id (x:es/…) reads the same row as a libCall", () => {
+    const call = { k: "extCall", ext: "x:es/ReadonlyArray#prototype.map", receiver: v("xs", SELF), args: [CB], type: arr(STR), span } as unknown as Call
+    expect(typesOf(call)?.[0]).toEqual(fnT([REC, NUM, SELF], STR))
+  })
+
+  it("a member the catalogue gives no flow fact leaves its arguments opaque", () => {
+    expect(typesOf(libCall("Array", "includes", v("xs", SELF), [v("x", REC)], BOOL))).toEqual([undefined])
+    expect(typesOf(libCall("Array", "slice", v("xs", SELF), [v("a", NUM), v("b", NUM)], SELF))).toEqual([undefined, undefined])
+  })
+})
+
+/** Members whose arguments the T-FLOW-04 interim provider left untyped and the catalogue types (the `valueArgs`
+ * T-BLT-01 carries: ECMA-262 §23.1.3.7 `copyWithin`/§23.1.3.6 `fill` value, §23.1.3.23 `push`, §23.1.3.35 `unshift`,
+ * §23.1.3.32 `splice`, §23.1.3.34 `toSpliced`, §23.1.3.39 `with`; §24.1.3.9 `Map#set`, TC39 proposal-upsert
+ * `getOrInsert`/`getOrInsertComputed`, §24.2.3.1 `Set#add`). Intended: a stored item is a flow into the element slot. */
+const TYPED_BEYOND_THE_INTERIM = new Set(["Array#fill", "Array#push", "Array#splice", "Array#toSpliced", "Array#unshift", "Array#with", "Map#set", "Map#getOrInsert", "Map#getOrInsertComputed", "Set#add"])
+
+/** Every catalogued instance member of a typed receiver, the argument positions it types (arrays, a map and a set
+ * receiver; four function-typed arguments; an array result). Positions at a callback or a value argument only. */
+const EXPECTED_TYPED_POSITIONS: Readonly<Record<string, readonly number[]>> = {
+  "Array#map": [0],
+  "Array#filter": [0],
+  "Array#find": [0],
+  "Array#some": [0],
+  "Array#every": [0],
+  "Array#reduce": [0, 1],
+  "Array#concat": [0, 1, 2, 3],
+  "ReadonlyArray#map": [0],
+  "ReadonlyArray#filter": [0],
+  "ReadonlyArray#find": [0],
+  "ReadonlyArray#some": [0],
+  "ReadonlyArray#every": [0],
+  "ReadonlyArray#reduce": [0, 1],
+  "ReadonlyArray#concat": [0, 1, 2, 3],
+  "Array#sort": [0],
+  "Array#reduceRight": [0, 1],
+  "Array#fill": [0],
+  "Array#findIndex": [0],
+  "Array#findLast": [0],
+  "Array#findLastIndex": [0],
+  "Array#flatMap": [0],
+  "Array#forEach": [0],
+  "Array#push": [0, 1, 2, 3],
+  "Array#splice": [2, 3],
+  "Array#toSorted": [0],
+  "Array#toSpliced": [2, 3],
+  "Array#unshift": [0, 1, 2, 3],
+  "Array#with": [1],
+  "Map#forEach": [0],
+  "Map#set": [0, 1],
+  "Map#getOrInsert": [0, 1],
+  "Map#getOrInsertComputed": [0, 1],
+  "Set#add": [0],
+  "Set#forEach": [0],
+}
+
+describe("the catalogue, member by member", () => {
+  const receivers: Readonly<Record<string, TsirType>> = { Array: arr(REC), ReadonlyArray: arr(REC, true), Map: MAP, ReadonlyMap: MAP, Set: SET, ReadonlySet: SET }
+
+  it("the typed argument positions of every catalogued instance member are exactly the expected table", () => {
+    const actual: Record<string, number[]> = {}
+    for (const row of catalogueRows()) {
+      const receiver = receivers[row.ref.owner]
+      if (receiver === undefined || row.ref.placement !== "instance") continue
+      const call = libCall(row.ref.owner, row.ref.member, v("r", receiver), [0, 1, 2, 3].map((i) => v(`a${i}`, fnT([STR], BOOL))), arr(NUM))
+      const positions = (typesOf(call) ?? []).flatMap((t, i) => (t === undefined ? [] : [i]))
+      if (positions.length > 0) actual[`${row.ref.owner}#${row.ref.member}`] = positions
+    }
+    expect(actual).toEqual(EXPECTED_TYPED_POSITIONS)
+  })
+
+  it("every flow the catalogue lists is typed: no callback or value argument of a row is silently dropped", () => {
+    // A row's callbacks and valueArgs name argument positions; every one the owner's receiver can type appears above
+    // (a `constructor`/`resultSelf` target, a spread over a typed array and a heterogeneous tuple are the opaque ones).
+    for (const row of catalogueRows()) {
+      const receiver = receivers[row.ref.owner]
+      if (receiver === undefined || row.ref.placement !== "instance") continue
+      const key = `${row.ref.owner}#${row.ref.member}`
+      const named = row.facts.callbacks.length + row.facts.valueArgs.filter((f) => f.into !== "resultEntries" && f.into !== "resultValues" && f.into !== "resultSelf").length
+      if (named > 0) expect(Object.keys(EXPECTED_TYPED_POSITIONS), `${key} names a flow fact, so it types an argument`).toContain(key)
+    }
+  })
+
+  it("the members typed beyond the interim provider are exactly the listed value-argument writers", () => {
+    const interimKnown = new Set(["map", "filter", "find", "some", "every", "reduce", "reduceRight", "concat", "sort", "toSorted", "findIndex", "findLast", "findLastIndex", "flatMap", "forEach"])
+    const beyond = Object.keys(EXPECTED_TYPED_POSITIONS).filter((key) => !(interimKnown.has(key.split("#")[1] as string) && (key.startsWith("Array#") || key.startsWith("ReadonlyArray#") || key === "Map#forEach" || key === "Set#forEach")))
+    expect(new Set(beyond)).toEqual(TYPED_BEYOND_THE_INTERIM)
+  })
+})

@@ -246,7 +246,7 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
   return undefined
 }
 
-/** `fn` → `fn`: `fun p₁ … pₙ => do let r ← f (conv p₁) … ; pure (conv r)` over the `n` parameters the VALUE
+/** `fn` → `fn`: `fun p₁ … pₙ => f (conv p₁) … >>= fun r => pure (conv r)` over the `n` parameters the VALUE
  * declares. A parameter is converted from the target's parameter type (what the caller passes) to the value's
  * (contravariant); the result from the value's to the target's (covariant). A value that declares more parameters
  * than the calling type has none to convert.
@@ -281,7 +281,9 @@ function etaFunction(src: Extract<TsirType, { readonly k: "fn" }>, dst: Extract<
       const call = `${term} ${args}`
       if (result === "identity") return `(fun ${binder} => ${call})`
       const r = scope.names.fresh("r")
-      return `(fun ${binder} => do let ${r} ← ${call}; pure ${result.apply(r)})`
+      // `>>=`, not a one-line `do let r ← …; pure …`: a lambda value is a multi-line term whose continuation lines sit
+      // left of the `let`'s column, which ends a `do` item (Lean's layout rule). Parenthesised, a term has no layout.
+      return `(fun ${binder} => ${call} >>= fun ${r} => pure ${result.apply(r)})`
     },
     absent,
   }

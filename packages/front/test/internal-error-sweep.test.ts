@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from "vitest"
 import { programFlows, type TsirProgram, type TsirType } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import type { DeclarationOutcome } from "../src/extract.ts"
-import { interimLibraryFlowFacts } from "../src/ownership/exact.ts"
+import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
 
 /** T-FLOW-15 (C01.11, D-02): `extractProgram` never throws `ts-lean internal error` on type-valid TypeScript.
  * The class found in the field was a call of a narrowed optional function local (`const g = gs[0]; g === undefined ? -1 : g(n, 1)`):
@@ -365,7 +365,7 @@ describe("a call of a narrowed optional function lands its arguments at the call
 
   it("types the parameter sites from the fn arm of the option: the record argument lands at Rec, the numbers at num", async () => {
     const { program } = await extractProgram(`${FIXTURE}/tsconfig.json`, { repoRoot: REPO })
-    const flows = programFlows(program, interimLibraryFlowFacts)
+    const flows = programFlows(program, BUILTIN_FLOW_FACTS)
     const landed = Object.fromEntries(
       program.modules
         .flatMap((m) => m.functions)

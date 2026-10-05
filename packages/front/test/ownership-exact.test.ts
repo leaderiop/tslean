@@ -2,7 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { analyzeExactness, interimLibraryFlowFacts, missingOnWidening, nonRecordFlow } from "../src/ownership/exact.ts"
+import { analyzeExactness, missingOnWidening, nonRecordFlow } from "../src/ownership/exact.ts"
+import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
 import { extractProgram, type ExtractResult } from "../src/extract.ts"
 import { REALM_ASSUMPTIONS } from "../src/ownership/realm.ts"
 import { blockHosts, exprPositions, fieldPositions, stmtPositions, syntheticProgram, meta, lit } from "../../tsir/test/support/positions.ts"
@@ -415,10 +416,10 @@ describe("realm assumption 6 and enforced R-Exact (T-P3-11)", () => {
     ["a6WidenedLater", "widening of a spreadUpdate expression to NotedRule reads `note`"],
     ["widenedParam", "widening of l:r to NotedRule reads `note`"],
     ["castWidened", "widening of l:r to NotedRule reads `note`"],
-    ["castWidenedOption", "widening of l:r to option reads `note`"],
+    ["castWidenedOption", "widening of l:r to NotedRule | undefined reads `note`"],
     ["spreadNarrowedWidened", "widening of l:r to NotedRule reads `note`"],
     ["spreadNarrowedNested", "widening of l:h to NotedHolder reads `r.note`"],
-    ["spreadNarrowedArray", "widening of l:xs to array reads `[].note`"],
+    ["spreadNarrowedArray", "widening of l:xs to NotedRule[] reads `[].note`"],
     ["spreadNarrowedKeys", "reflective operation on the result of v:packages/front/test/fixtures/ownership-exact/input.ts#spreadNarrowedResult"],
     ["a6ErrorView", "the result field `message` is copied from ErrorView, whose value may be an instance of an Error-derived data class"],
   ])("%s is refused with TSL-E305 (%s)", async (name, why) => {
@@ -851,6 +852,14 @@ describe("a non-record value flowing into a declared record type (T-P3-15)", () 
     expect(structural(type, (p) => letLen(p))).toEqual([expect.stringContaining(`the value there is ${kind}`)])
   })
 
+  it("a tuple-typed flow is refused and the message names the tuple type, not `tuple`", () => {
+    const into: unknown = { k: "tuple", elems: [LEN, { k: "str" }], readonly: true }
+    const from: unknown = { k: "tuple", elems: [{ k: "num" }, { k: "str" }], readonly: true }
+    expect(structural(from, (p) => letLen(p, into))).toEqual([
+      expect.stringContaining("structural flow of l:f_p into readonly [Len, string] at `[]`: the value there is a number, not an object record"),
+    ])
+  })
+
   it("an option, a nil into an option of the record, and a record are not non-record flows", () => {
     expect(structural(LEN, (p) => letLen(p))).toEqual([])
     expect(structural({ k: "undef" }, (p) => letLen(p, { k: "option", some: LEN, none: "undef" }))).toEqual([])
@@ -1082,7 +1091,7 @@ describe("R-Exact at every flow site: the per-field sweep (T-FLOW-04, D-02 Decis
   const arrayPaths = new Set(["item.spread.value", "expr.libCall.args", "expr.extCall.args"])
   const varOf = (ref: string, type: TsirType) => ({ k: "var", ref, type, span: meta.span }) as unknown as TsirExpr
   const dsReceiver = varOf("l:ds", DSTS)
-  /** `concat`'s arguments: the interim facts type them at the result (an array) or its element. */
+  /** `concat`'s arguments: the catalogue facts type them at the result (an array) or its element. */
   const customBuilders: Readonly<Record<string, (c: TsirExpr) => TsirStmt>> = {
     "expr.libCall.args": (c) => exprStmt({ k: "libCall", model: "lib:es/ReadonlyArray#prototype.concat", receiver: dsReceiver, args: [c], type: DSTS, span: meta.span } as never),
     "expr.extCall.args": (c) => exprStmt({ k: "extCall", ext: "x:es/ReadonlyArray#prototype.concat", receiver: dsReceiver, args: [c], type: DSTS, span: meta.span } as never),
@@ -1268,7 +1277,7 @@ describe("missingOnWidening: every conversion that fills a field with `none` (T-
   })
 })
 
-describe("interimLibraryFlowFacts: today's library rules as parameter types (T-FLOW-04; deleted by T-FLOW-06)", () => {
+describe("BUILTIN_FLOW_FACTS: the catalogue rows as the parameter types library arguments are called at (T-FLOW-04, T-FLOW-06)", () => {
   const STR: TsirType = { k: "str" }
   const Len: TsirType = refTo("Len")
   const array = (elem: TsirType): TsirType => ({ k: "array", elem, readonly: true })
@@ -1276,7 +1285,7 @@ describe("interimLibraryFlowFacts: today's library rules as parameter types (T-F
   const v = (id: string, type: TsirType): TsirExpr => ({ k: "var", ref: id, type, span: meta.span }) as unknown as TsirExpr
   const call = (member: string, receiver: TsirExpr | null, args: readonly TsirExpr[], type: TsirType, kind: "libCall" | "extCall" = "libCall", owner = "ReadonlyArray") =>
     ({ k: kind, ...(kind === "libCall" ? { model: `lib:es/${owner}#prototype.${member}` } : { ext: `x:es/${owner}#prototype.${member}` }), receiver, args, type, span: meta.span }) as unknown as Extract<TsirExpr, { k: "libCall" | "extCall" }>
-  const typesOf = (c: Extract<TsirExpr, { k: "libCall" | "extCall" }>) => interimLibraryFlowFacts.parameterTypes(c)
+  const typesOf = (c: Extract<TsirExpr, { k: "libCall" | "extCall" }>) => BUILTIN_FLOW_FACTS.parameterTypes(c)
   const self = array(Len)
 
   it.each(["map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "forEach", "flatMap"])("%s: the callback is called with (element, index, array)", (member) => {

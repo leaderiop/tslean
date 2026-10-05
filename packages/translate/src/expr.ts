@@ -365,6 +365,9 @@ export interface ConversionOverride {
   readonly to?: TsirType
   /** The operand of a non-null assertion (the assumption id `a:nonNull.N`): the one site where `Option T` becomes `T`. */
   readonly nonNull?: string
+  /** Whether the target is the Lean type of the place the value lands in (a function value is then adapted to the
+   * target's arity). Default: true. A library callee's argument is `false` (see {@link emitArgs}). */
+  readonly calling?: boolean
 }
 
 /** The value of `expr` at the type of the flow site it lands in (`convert.ts`: the one place a conversion is
@@ -375,7 +378,8 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope, override: Conver
   const site = siteOf(ctx.flows, expr)
   if (site === undefined || (site.rule === "thrown" && ctx.errName === "TsLean.TslValue")) return emitted
   // `calling`: the target is the Lean type of the place the value lands in, so a function value is adapted to its arity.
-  const at: ConversionSite = { rule: site.rule, path: site.path, calling: true, ...(override.nonNull === undefined ? {} : { nonNull: override.nonNull }) }
+  // A library callee's argument is the exception ({@link emitArgs}).
+  const at: ConversionSite = { rule: site.rule, path: site.path, calling: override.calling ?? true, ...(override.nonNull === undefined ? {} : { nonNull: override.nonNull }) }
   const converted = conversion(expr.type, override.to ?? site.to, at, ctx)
   if (converted instanceof TranslatorRefusal) throw converted
   return applyConversion(emitted, converted, ctx)
@@ -681,7 +685,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         return refuse("TSL-E500", `the library call \`${expr.model}\` with a tuple argument has no emission (JavaScript spreads a tuple's members; the row appends a list)`)
       }
       const receiver = expr.receiver === null ? null : emitExpr(expr.receiver, ctx)
-      const { bindings, argDocs } = emitArgs(expr.args, ctx)
+      const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
       let args = argDocs.map(arg)
       if (expr.model === "lib:es/String#prototype.split") {
         // split (s) (sep : Option JsString) (limit : Option JsNum)
@@ -728,7 +732,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       }
       const receiver = expr.receiver === undefined ? null : emitExpr(expr.receiver, ctx)
       const sig = externalSignature(expr.ext, expr.args.map((a) => a.type), expr.type, expr.receiver?.type)
-      const { bindings, argDocs } = emitArgs(expr.args, ctx)
+      const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
       const applied = [`${ctx.lean.external}.${sig.name}`, ...(receiver === null ? [] : [arg(receiver.doc)]), ...argDocs.map(arg)].join(" ")
       const bound = bindMonadic(sig.name.replace(/_[0-9a-f]{8}$/, "").replace(/^ext_/, ""), applied, ctx)
       return { bindings: [...(receiver?.bindings ?? []), ...bindings, bound.binding], doc: ident(bound.name) }
@@ -1353,14 +1357,21 @@ function moduleFunctionSig(id: string, ctx: DeclarationScope): { readonly params
 function emitArgs(
   args: readonly TsirExpr[],
   ctx: DeclarationScope,
+  callee: "program" | "library" = "program",
 ): { readonly bindings: readonly string[]; readonly argDocs: readonly LeanDoc[] } {
+  // `calling` is a property of the CALLEE (T-FLOW-06): a same-program callee's declared parameter type is its own
+  // Lean parameter type, so a function value is adapted to the target's arity; a library callee's parameter type is
+  // the calling type the member passes (`element, index, array`), while the facade applies the callback to what the
+  // chosen form passes (`mapM` or `mapIdxM`, `libCall.form`): the callback keeps its own arity, only its parameter
+  // and result types are converted.
+  const override: ConversionOverride = { calling: callee === "program" }
   // Left-to-right binding order is the JS evaluation order (task
   // instruction 1): each argument's bindings land before the next
   // argument's, even when the final term could reorder them.
   const bindings: string[] = []
   const argDocs: LeanDoc[] = []
   args.forEach((a) => {
-    const emitted = emitExpr(a, ctx)
+    const emitted = emitExpr(a, ctx, override)
     bindings.push(...emitted.bindings)
     argDocs.push(emitted.doc)
   })

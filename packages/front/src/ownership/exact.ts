@@ -1,5 +1,5 @@
-import { fieldValueType, isPrimitiveType, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type LibraryFlowFacts, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
-import { builtinCallOf } from "@ts-lean/tsir/builtins"
+import { fieldValueType, isPrimitiveType, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
 import { isFreshTemporary } from "../lower/receiver-mutation.ts"
 import { identitySources, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
@@ -63,7 +63,7 @@ import { REALM_ASSUMPTIONS } from "./realm.ts"
  * (every site of `programFlows`, spec 005 §6.1: the widening flows, an
  * assignment to any place, every literal field and item, a logical operand, a
  * call of a local function value, the flows inside an array / Map / Set method
- * call, `interimLibraryFlowFacts`), whatever the value's
+ * call, the catalogue's `BUILTIN_FLOW_FACTS`), whatever the value's
  * origin: the record's fields are not own enumerable data properties of it
  * (`length`, `name` own but non-enumerable; `size`, `toFixed` inherited), so
  * a spread copies none of them, and the translation has no conversion. With
@@ -749,6 +749,8 @@ export function describeType(type: TsirType, decls: ReadonlyMap<string, TsirType
       return `${describeType(type.elem, decls, depth + 1)}[]`
     case "option":
       return `${describeType(type.some, decls, depth + 1)} | ${type.none === "null" ? "null" : "undefined"}`
+    case "tuple":
+      return `${type.readonly ? "readonly " : ""}[${type.elems.map((e) => describeType(e, decls, depth + 1)).join(", ")}]`
     case "fn":
       return `(${type.params.map((p) => describeType(p, decls, depth + 1)).join(", ")}) => ${describeType(type.result, decls, depth + 1)}`
     case "lit":
@@ -767,95 +769,6 @@ export function describeType(type: TsirType, decls: ReadonlyMap<string, TsirType
       return type.k
   }
 }
-
-// --- Interim library flow facts (T-FLOW-04; deleted by T-FLOW-06) ---------------
-// The library rules of T-P3-15 as the parameter types the model calls its callbacks
-// and operands at. Since T-BLT-02 they are the catalogue row's `callbacks` and
-// `valueArgs` facts, read per canonical OWNER (C03.4: an `Array`, a `Map` and a `Set`
-// `forEach` pass different parameters; the rules used to be keyed by the member name
-// alone). T-FLOW-06 moves this reader into `@ts-lean/tsir`'s `builtins/flow-facts.ts`.
-
-type FnType = Extract<TsirType, { readonly k: "fn" }>
-
-/** What a receiver of an owner gives the callback parameters: its element (an array's, a tuple's
- * when they all agree, a Set's, a Map's value) and its key (a Map's key, a Set's element). An owner
- * whose receiver is not of the matching TSIR kind (a typed array, an iterator) has none: its
- * callbacks stay opaque, related at lowering against the resolved signature (`lower/call-flows.ts`). */
-function receiverParts(owner: string, self: TsirType): { readonly element: TsirType | undefined; readonly value: TsirType | undefined; readonly key: TsirType | undefined } | undefined {
-  if (owner === "Array" && (self.k === "array" || self.k === "tuple")) {
-    // A tuple whose elements differ has no single element type: its callback stays opaque.
-    const element = self.k === "array" ? self.elem : self.elems.every((e) => typeKey(e) === typeKey(self.elems[0] as TsirType)) ? self.elems[0] : undefined
-    return { element, value: undefined, key: undefined }
-  }
-  if (owner === "Map" && self.k === "map") return { element: self.value, value: self.value, key: self.key }
-  if (owner === "Set" && self.k === "set") return { element: self.elem, value: undefined, key: self.elem }
-  return undefined
-}
-
-/** The calling types of a library call's arguments (T-P3-15), from the catalogue row of the
- * call: a callback receives what its `callbacks` fact names (`element`, `key`, `value`, `index`
- * (a number), `receiver`, `accumulator` (the call's result)); `map`'s callback result is an element
- * of the result, a fold's accumulator is the call's result, and its seed (`valueArgs` into
- * `accumulator`) flows into it; `concat`'s arguments (`valueArgs` into `resultElement` with a
- * `spread`) are arrays of the result. A callback is typed by its `fn` calling type (the callback
- * may be a lambda or any function value); its result is the callback's own declared one wherever
- * the member relates it to nothing (and for `flatMap`, whose callback result is flattened into
- * the result: not an element). Every other argument and member is `undefined`: opaque, related at
- * lowering against the resolved signature (`lower/call-flows.ts`). */
-function interimParameterTypes(call: Extract<TsirExpr, { k: "libCall" | "extCall" }>): readonly (TsirType | undefined)[] | undefined {
-  const builtin = builtinCallOf(call)
-  const receiver = (call as { readonly receiver?: TsirExpr | null }).receiver ?? null
-  if (builtin === undefined || receiver === null) return undefined
-  const self = typeOf(receiver)
-  if (self === undefined) return undefined
-  const out: (TsirType | undefined)[] = call.args.map(() => undefined)
-  const parts = receiverParts(builtin.ref.owner, self)
-  if (parts === undefined) return out
-  const result = call.type
-  const { callbacks, valueArgs } = builtin.row.facts
-  for (const flow of callbacks) {
-    const arg = call.args[flow.arg]
-    const callback = arg === undefined ? undefined : typeOf(arg)
-    if (callback?.k !== "fn") continue
-    const params: TsirType[] = []
-    for (const source of flow.params) {
-      const type =
-        source === "element" ? parts.element
-        : source === "value" ? parts.value
-        : source === "key" ? parts.key
-        : source === "index" ? ({ k: "num" } as TsirType)
-        : source === "receiver" ? self
-        : result // "accumulator" and "result": the call's result
-      if (type === undefined) break
-      params.push(type)
-    }
-    if (params.length !== flow.params.length) continue
-    const calling: FnType = {
-      k: "fn",
-      params,
-      result: flow.spread !== undefined || flow.result === null ? callback.result : flow.result === "resultElement" ? (result.k === "array" ? result.elem : callback.result) : result,
-      throws: callback.throws,
-    }
-    out[flow.arg] = calling
-  }
-  for (const flow of valueArgs) {
-    if (flow.into === "accumulator") {
-      if (call.args[flow.arg] !== undefined) out[flow.arg] = result
-    } else if (flow.into === "resultElement" && flow.spread !== undefined) {
-      // `concat` flattens an array argument one level and appends any other.
-      const item = result.k === "array" ? result.elem : undefined
-      call.args.forEach((arg, i) => {
-        if (i < flow.arg || (!flow.rest && i > flow.arg)) return
-        const t = typeOf(arg)
-        out[i] = t === undefined ? undefined : t.k === "array" || t.k === "tuple" ? result : item
-      })
-    }
-  }
-  return out
-}
-
-/** Interim (T-FLOW-04, deleted by T-FLOW-06): the T-P3-15 library rules as parameter types. */
-export const interimLibraryFlowFacts: LibraryFlowFacts = { parameterTypes: interimParameterTypes }
 
 /** The declaration ids a body references: calls and function values. */
 function referencedDecls(visit: (visitor: TsirVisitor) => void): { readonly id: DeclId; readonly span: SourceSpan }[] {
@@ -888,7 +801,7 @@ export function analyzeExactness(
 
   // Every place a value lands in a declared type, enumerated ONCE for the whole program (the `v:` signature
   // table spans modules): exactness has no position list of its own (T-FLOW-04, D-02 Decision 5).
-  const flows = programFlows(program, interimLibraryFlowFacts)
+  const flows = programFlows(program, BUILTIN_FLOW_FACTS)
   const sitesOf = (decl: DeclId): readonly FlowSite[] => flows.get(decl)?.sites ?? []
 
   /** Check every reflective read and every spread in one body, and both predicates at every flow site. */
@@ -948,7 +861,7 @@ export function analyzeExactness(
       }
       const missing = missingOnWidening(site.value.type, site.to, decls)
       if (missing === undefined || flowExact(site.value, undefined, missing.nested ? deepCtx : shallowCtx)) continue
-      const target = site.to.k === "ref" ? decls.get(site.to.decl)?.name ?? site.to.decl : site.to.k
+      const target = describeType(site.to, decls)
       report(`widening of ${describeValue(site.value)} to ${target} reads \`${missing.path}\`, which the value's declared type does not have: an excess own key of the value would supply it (spec 007 R-Exact)`)
     }
     // One total walk: every reflective call and every spread construction,

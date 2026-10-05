@@ -3,7 +3,7 @@ id: T-FLOW-06
 title: "Library flow facts from the built-in catalogue: library callbacks are converted and checked on both sides"
 phase: FLOW
 lane: front
-status: claimed
+status: in-progress
 owner: impl-T-FLOW-06
 claimed_at: 2026-10-05T12:17:47Z
 size: M
@@ -19,6 +19,13 @@ touches:
   - "packages/front/src/ownership/exact.ts"
   - "packages/front/test/ownership-exact.test.ts"
   - "packages/translate/src/convert.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/funs.ts"
+  - "packages/tsir/src/builtins/index.ts"
+  - "packages/front/test/library-callback-facts.test.ts"
+  - "packages/front/test/internal-error-sweep.test.ts"
+  - "packages/translate/test/tuples.test.ts"
+  - "vitest.config.ts"
   - "packages/translate/src/translation.ts"
   - "packages/translate/test/convert.test.ts"
   - "packages/translate/test/library-callback-flows.test.ts"

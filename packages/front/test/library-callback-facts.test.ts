@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { walkStmts, type TsirExpr, type TsirProgram, type TsirType } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
-import { interimLibraryFlowFacts } from "../src/ownership/exact.ts"
+import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
 
 /** C03.4 (T-BLT-02): the callback parameters a library call passes are the catalogue row's
  * `callbacks` fact, per OWNER. The T-P3-15 rules were keyed by the member name alone, so a `Map#forEach`
@@ -43,7 +43,7 @@ function libraryCalls(program: TsirProgram, name: string): Extract<TsirExpr, { k
   return calls
 }
 
-const callingTypes = (call: Extract<TsirExpr, { k: "libCall" | "extCall" }>): readonly (TsirType | undefined)[] | undefined => interimLibraryFlowFacts.parameterTypes(call)
+const callingTypes = (call: Extract<TsirExpr, { k: "libCall" | "extCall" }>): readonly (TsirType | undefined)[] | undefined => BUILTIN_FLOW_FACTS.parameterTypes(call)
 const callbackOf = (types: readonly (TsirType | undefined)[] | undefined, index = 0) => {
   const t = types?.[index]
   return t?.k === "fn" ? t : undefined

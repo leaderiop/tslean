@@ -65,6 +65,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/index-semantics.test.ts",
   "packages/translate/test/lean-reserved-names.test.ts",
   "packages/translate/test/libcall-rows.test.ts",
+  "packages/translate/test/library-callback-flows.test.ts",
   "packages/translate/test/libconst-rows.test.ts",
   "packages/translate/test/literal-node-text.test.ts",
   "packages/translate/test/local-types-scope.test.ts",
