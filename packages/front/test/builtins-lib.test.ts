@@ -309,19 +309,19 @@ describe("every fact kind is internally consistent (c)", () => {
   })
 
   // D-03 §7's list (Reflect.get/set/has/ownKeys, Object.defineProperty/setPrototypeOf, Proxy) is the
-  // minimum; `realm.ts`'s table also refuses the other reflected mutations (Reflect.defineProperty/
-  // setPrototypeOf/deleteProperty, Object.defineProperties). These twelve are pinned below.
-  const REALM_REFUSED_IDS: readonly string[] = [
+  // minimum; the catalogue's `facts.realm` also refuses the other reflected mutations (Reflect.defineProperty/
+  // setPrototypeOf/deleteProperty, Object.defineProperties). These twelve are the expected set, pinned below.
+  const EXPECTED_REFUSED_REALM_OPS: readonly string[] = [
     "Proxy#constructor", "Proxy#revocable", "Reflect#get", "Reflect#set", "Reflect#has", "Reflect#ownKeys", "Reflect#defineProperty",
     "Reflect#setPrototypeOf", "Reflect#deleteProperty", "Object#defineProperty", "Object#defineProperties", "Object#setPrototypeOf",
   ]
-  it("`realm: refused` is exactly the realm table's twelve operations", () => {
+  it("`realm: refused` is exactly the twelve expected operations", () => {
     const refused = new Set(
       entries
         .filter((e) => e.row.facts.realm === "refused")
         .map((e) => `${e.ref.owner}#${e.ref.placement === "constructor" ? "constructor" : e.libMember}`),
     )
-    expect([...refused].sort()).toEqual([...REALM_REFUSED_IDS].sort())
+    expect([...refused].sort()).toEqual([...EXPECTED_REFUSED_REALM_OPS].sort())
   })
 
   it("`throws` is decided for every member: a writer always throws; `never` means a non-retaining read; the rules are named", () => {

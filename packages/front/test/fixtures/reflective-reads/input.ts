@@ -19,7 +19,7 @@ export const enumerable = (p: P): boolean => {
 /** `Object.getOwnPropertyDescriptor`'s v0 signature takes `o: any` (lib.es5),
  * so the call refuses with `TSL-E100` before extraction ever reaches the
  * reflective-read check — independent of this task, probed on `main`
- * (handoff). The `REFLECTIVE_READERS` row stays, for when that gate lifts. */
+ * (handoff). The catalogue row `facts.reflects` of `es/Object#getOwnPropertyDescriptor` stays, for when that gate lifts. */
 export const descriptor = (p: P): boolean => {
   return Object.getOwnPropertyDescriptor(p, "x") !== undefined;
 };

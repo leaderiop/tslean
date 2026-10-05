@@ -3,7 +3,7 @@ id: T-BLT-20
 title: "Reword the stale REFLECTIVE_READERS comment in the reflective-reads fixture and the local REALM_REFUSED_IDS name in builtins-lib.test.ts"
 phase: BLT
 lane: front
-status: claimed
+status: review
 owner: impl-T-BLT-20
 claimed_at: 2026-10-05T13:40Z
 size: S
@@ -44,12 +44,25 @@ T-BLT-05 deleted the text-keyed tables; the catalogue (`facts.reflects`, `facts.
 - `builtins-lib.test.ts`: rename the local `REALM_REFUSED_IDS` (for example `EXPECTED_REALM_REFUSED`) and reword the comment above it; behaviour unchanged.
 
 ## Acceptance criteria
-- [ ] `rg -n "REFLECTIVE_READERS|REALM_REFUSED" packages/front/test` -> no match
-- [ ] `pnpm vitest run packages/front/test/builtins-lib.test.ts packages/front/test/lowering-catalogue-mutants.test.ts` passes
-- [ ] Cheap gate (typecheck:packages, check-front-hygiene, check-plan, generators `--check`); no golden, corpus or digest change
+- [x] `rg -n "REFLECTIVE_READERS|REALM_REFUSED" packages/front/test` -> no match
+- [x] `pnpm vitest run packages/front/test/builtins-lib.test.ts packages/front/test/lowering-catalogue-mutants.test.ts` passes
+- [x] Cheap gate (typecheck:packages, check-front-hygiene, check-plan, generators `--check`); no golden, corpus or digest change
 
 ## Out of scope
 - Stale comments in `packages/tsir/src/builtins/catalogue.ts` (T-BLT-17).
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T15:50Z · impl-T-BLT-20 · claimed → review
+- Did: `reflective-reads/input.ts` comment (line 22) now names the catalogue row `facts.reflects` of `es/Object#getOwnPropertyDescriptor`, same line count; `builtins-lib.test.ts` local `REALM_REFUSED_IDS` renamed `EXPECTED_REFUSED_REALM_OPS` (not `EXPECTED_REALM_REFUSED`, which would still match the acceptance regex `REALM_REFUSED`), comment above reworded to `facts.realm`, `it` title no longer says "realm table". Behaviour unchanged.
+- Acceptance: `rg -n "REFLECTIVE_READERS|REALM_REFUSED" packages/front/test` exit 1 (no match); `pnpm vitest run packages/front/test/builtins-lib.test.ts packages/front/test/lowering-catalogue-mutants.test.ts` exit 0 (2 files, 49 tests); `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0; all five `scripts/gen-*.mjs --check` exit 0; `reflective-reads.test.ts` exit 0.
+- Tree: see commit; base 4c5370b5.
+- Baseline-only: no
+- Probes: 2 mutations. Dropping `Proxy#revocable` from the expected list: killed by builtins-lib.test.ts. Adding a line after the fixture comment (shifts later spans): survived `lowering-catalogue-mutants.test.ts` (it asserts lines 11 and 15, before the comment) but killed by `reflective-reads.test.ts` (asserts later lines).
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: commit on tsl/T-BLT-20-stale-realm-and-reflective-names
+- Deviations: 1. Renamed constant to `EXPECTED_REFUSED_REALM_OPS`, since the task's example name still matches the acceptance regex; accepted.
+- Open: none
+- Next: none
