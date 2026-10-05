@@ -19,6 +19,8 @@ touches:
   - ".reports/tsl/census/qadi.json"
   - "spec/components/007-ownership-tier1.md"
   - "packages/front/test/lower-panic.test.ts"
+  - "packages/tsir/src/builtins/catalogue.ts"
+  - "packages/tsir/test/builtins-catalogue.test.ts"
 kpis: []
 adrs: []
 evidence: []

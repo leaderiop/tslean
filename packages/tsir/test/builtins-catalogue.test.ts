@@ -96,7 +96,7 @@ describe("builtins/catalogue — totality and invariants", () => {
     expect(builtinConstants().length).toBeGreaterThan(0)
   })
 
-  it("libTypeFacts covers every name of ELEMENT_CONTAINERS", () => {
+  it("libTypeFacts gives elementArg 0 to every lib container type", () => {
     for (const name of ["ArrayLike", "Iterable", "IterableIterator", "Iterator", "ArrayIterator", "SetIterator", "ConcatArray", "ReadonlyArray", "Array", "AsyncIterable"]) {
       expect(libTypeFacts(name)).toEqual({ elementArg: 0 })
     }

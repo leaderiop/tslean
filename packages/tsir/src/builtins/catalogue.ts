@@ -352,11 +352,11 @@ for (const owner of ["Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array
 }
 
 
-/** Type-level facts of lib container types (T-FLOW-11 replaces `ELEMENT_CONTAINERS`). */
-const ELEMENT_CONTAINERS: ReadonlySet<string> = new Set(["ArrayLike", "Iterable", "IterableIterator", "Iterator", "ArrayIterator", "SetIterator", "ConcatArray", "ReadonlyArray", "Array", "AsyncIterable"])
+/** The lib container types whose first type argument is the element they supply (the table behind `libTypeFacts`). */
+const ELEMENT_ARGUMENT_OWNERS: ReadonlySet<string> = new Set(["ArrayLike", "Iterable", "IterableIterator", "Iterator", "ArrayIterator", "SetIterator", "ConcatArray", "ReadonlyArray", "Array", "AsyncIterable"])
 
 export function libTypeFacts(name: string): { readonly elementArg: number } | undefined {
-  return ELEMENT_CONTAINERS.has(name) ? { elementArg: 0 } : undefined
+  return ELEMENT_ARGUMENT_OWNERS.has(name) ? { elementArg: 0 } : undefined
 }
 
 // ---------------------------------------------------------------------------
