@@ -73,3 +73,8 @@ T-FLOW-04 deleted the four hand-kept lists and rewrote every comment that named 
 - Deviations: none (full pnpm check not run: no gate-triggering path touched)
 - Open: none
 - Next: merge, then regenerate trackers on main
+
+### 2026-10-05 · rev-T-FLOW-13 · review → done (approved)
+- Verified: diff vs main is the call-flows.ts header comment plus this file; `git diff -w` of packages has no non-comment line; `programFlows` exists (packages/tsir/src/flows.ts:727), is read by exact.ts:804, spec 005 §6.1 "Flow positions" describes it. rg over packages exit 1. typecheck:packages, check-front-hygiene, check-plan, five gen-*.mjs --check all exit 0. tracker.mjs exits 1 on the branch (stale tracker by design), checked on main after regeneration.
+- Mutation: none applicable; breaking the referenced name in the comment is caught by nothing, by design (comment-only).
+- Gaps (not filed): .tasks/epics/FLOW/tasks/T-FLOW-21 line 44 (touches list) still names the deleted `wideningFlows`/`lambdaResults`; other hits are historical decision/plan/task text and the spec/README change history.
