@@ -3,7 +3,7 @@ id: T-CHK-07
 title: "Close the seam: checker types stop being exported, the ratchet goes, a hygiene self-test, census wall time within 10 %"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: claude-impl-CHK07
 claimed_at: 2026-10-05T04:13Z
 size: S
@@ -16,6 +16,8 @@ touches:
   - "packages/front/src/project.ts"
   - "scripts/check-front-hygiene.mjs"
   - "packages/front/test/front-hygiene.test.ts"
+  - "packages/front/test/tsapi.test.ts"
+  - "packages/front/test/call-flows.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -163,3 +165,14 @@ export function checkerAdapter(checker: TsChecker): CheckerAdapter   // project.
   5. T-CHK-01's recorded baseline (23448 / 36615 ms) is a loaded-machine number; the gate was evaluated against a fresh same-machine baseline instead (both are far above the after medians).
 - Open (needs filing on main, by the filer): none. Possible CCR only if the reviewer asks for ADR-EL-003's Consequences to mention the adapter (task Out of scope).
 - Next: reviewer: re-run the mutation on another `lower/*.ts`, re-run the bench against a clean main worktree if the numbers matter, and confirm the prototype-patching tests really inject (they do: the three call-flows panic cases and the `certain` case assert the panic). The CHK epic exit can now run the deletion check.
+
+### 2026-10-05T07:15Z · claude-rev-CHK07 · review -> done
+- Verdict: APPROVED. `touches` amended by the reviewer (PROTOCOL 6.3): `tsapi.test.ts` and `call-flows.test.ts` (forced edits; no other open task lists them; T-FLOW-08 edits `call-flows.test.ts` in another region and will rebase over the `panicking` helper).
+- Diff vs Deliverables/Out of scope/Pitfalls: matches. Brands closed, `Checker`/`SymbolFlags`/`TypeFlags` unexported, `rawChecker`, `LoadedProject.checker`, `LowerContext.checker` deleted, ratchet gone (`rg ratchet scripts docs spec` finds only unrelated run-check/idiom-freeze ratchets). ADR-EL-003 already states the adapter rule: no CCR needed.
+- Acceptance re-run (real exit codes): all five `rg` checks no match (exit 1; test-seam rg only tsapi.ts); `pnpm typecheck:packages` 0; `check-front-hygiene` 0 `front hygiene: ok`; `pnpm vitest run packages/front tests/vitest-projects.test.ts` 0 (58 files, 4110 passed); goldens `--check` 0 (48), corpus `--check` 0 (129); census `cmp` of qadi.json clean main (13750d4f) vs branch: identical (../qadi read only); `node scripts/check-plan.mjs` 0.
+- Bench (reviewer, interleaved main/branch, 3 each, load 4-8): fixtures.totalMs main 7917/8165/8472 (median 8165), branch 7894/8058/9486 (8058), ratio 0.99; qadi.totalMs main 8288/8680/12578 (8680, one outlier), branch 8287/9223/9300 (9223), ratio 1.06 (<=1.10; mins equal). Vs T-CHK-01 baseline the ratios are far below 1. Methodology (fresh same-machine baseline) accepted; the implementer's 0.83 is flattered by baseline noise, the true ratio is about 1.0 to 1.06.
+- Deviations: (1) accepted: `Checker.prototype` patch hits the same native methods the adapter's `contain` calls, with the same argument lists, restored (call-flows `afterEach`, tsapi `finally`); the deleted case asserted only the bridge, memoisation is now unobservable and effectively vestigial (one `checkerAdapter` call per checker). (2) accepted, no caller passed options. (3) accepted. (4) accepted. (5) accepted. (6) accepted (rule (d) passes).
+- Mutations (hygiene self-test file, 21 run): rule removed x7 (ts-import, checker, api-view, flag-enum, flag-mask, bridge, test-seam) killed 7/7; test-seam exemption widened to packages/front/ killed; rule only in front/src killed; exempt lower/ killed; ratchet-style exemption of lower/context.ts killed; TypeRef reopened to native Type killed; SignatureRef reopened killed; `export type { Checker }`, `TypeFlags`, `Symbol`, `NodeFlags` re-exported killed x4; `rawChecker` restored killed; task mutation (probeNativeReads in lower/expr.ts) gate exit 1. SURVIVORS (3, all test-completeness, code is correct): (a) test-seam restricted to `/src/` paths of any package survives (no planted case outside a `src/` dir); (b) adapter exemption widened to `startsWith("packages/front/src/tsapi")` survives (no look-alike `tsapi2.ts` case); (c) `SymbolRef` brand made optional survives (weak-type check still rejects the planted assignments; the rg acceptance catches it textually, the test does not).
+- Evasion probes (scratch plants, hygiene + tsc): caught: `.checker`, flag enums/masks via `any`, `export * from "typescript..."`, test-seam via re-export, alias, namespace, bracket literal, dynamic import, other packages, tsapi/ dir, .d.ts, .mjs; tsc blocks raw type/enum imports from tsapi, module augmentation, `import = require`. NOT caught (pre-existing lexical limits, not regressions): `import("typescript/unstable/sync").Checker` / dynamic `import("typescript...")` (ts-import needs `from`); `(t as any).flags`, `as unknown as Record<..>` reads (api-view needs a `{` literal); raw checker via exported `withApi` then `project["checker"]` or `const { checker: c } = project`; `t["probe"+"NativeReads"]` and `declare module "../tsapi.ts" { export type Checker = ... }`. These need a follow-up hardening task (filer): widen ts-import to any `typescript` specifier incl. `import(`/`require(`/`typeof import`, ban `as any` on refs, and add the three survivor cases above.
+- Full gate: `pnpm check` on the rebased tree (HEAD ac128a86 code, base 13750d4f, load 4-8) -> exit 0, "run-check: all steps passed", 7566 tests, 0 unexpected, exactly 3 `KNOWN-FAILURE` lines (`evaluate-decision.differential`). Baseline-only: yes.
+- Regenerated artifacts: unchanged; digest untouched. No flakes.
