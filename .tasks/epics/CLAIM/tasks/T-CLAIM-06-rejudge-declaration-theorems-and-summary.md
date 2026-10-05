@@ -3,9 +3,9 @@ id: T-CLAIM-06
 title: "claimInvariants re-judges every per-declaration theorem status and recomputes the tsl-report/1 summary counts from the recorded evidence"
 phase: CLAIM
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: implementer-T-CLAIM-06
+claimed_at: 2026-10-05T11:15Z
 size: S
 priority: critical-path
 depends_on: [T-CLAIM-02]
