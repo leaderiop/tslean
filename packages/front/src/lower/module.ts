@@ -19,6 +19,7 @@ import type {
 } from "@ts-lean/tsir"
 import { walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
 import { certain, SyntaxKind, bindingKind } from "../tsapi.ts"
+import type { TypeRef } from "../tsapi.ts"
 import type { Node, SignatureRef, SourceFile, VariableStatement } from "../tsapi.ts"
 import { CODES, type DiagnosticCode } from "../diagnostics.ts"
 import { resolveOrigin } from "../origin.ts"
@@ -1392,24 +1393,51 @@ function collectExternals(ctx: LowerContext, node: Node, lowered: unknown): Tsir
 }
 
 /** The checker-resolved parameter types of an external's signature at its call
- * (spec 005 §2; T-CHK-08): one entry per declared parameter of the RESOLVED
- * signature, so a generic callee's type parameters are already instantiated
- * (`map<U>` at `string[]`). A parameter
- * type the mapper does not take stays `opaque` (as the result does); a rest
- * parameter is recorded as its list type, so `params.length` always equals the
- * signature's parameter count. The receiver of a member call is not a
- * parameter of the signature and is not listed here (`extCall.receiver`). */
+ * (spec 005 §2; T-CHK-08, T-CHK-17): one entry per positional parameter of the
+ * RESOLVED signature, so a generic callee's type parameters are already
+ * instantiated (`map<U>` at `string[]`). A parameter type the mapper does not
+ * take stays `opaque` (as the result does); an optional or defaulted parameter
+ * is its `option`. A rest parameter is recorded as one list-typed entry, last
+ * (`...xs: T[]`). A TUPLE rest (`...args: [A, B?]`) is the checker's positional
+ * view: `getParameterType(signature, rest index)` answers only the FIRST tuple
+ * element (observed: `...args: [number, string]` gave `number`, so recording
+ * one `array` of it was wrong), so the rest symbol's tuple type is expanded to
+ * one entry per element (an optional element is its `option`, a rest element in the tuple a
+ * trailing list). Hence `params.length` is the positional arity, not
+ * `shape.parameters.length`. The receiver of a member call and a `this`
+ * parameter are not parameters of the signature and are not listed here
+ * (`extCall.receiver`); a destructured parameter is its one declared type. */
 function externalParameters(ctx: LowerContext, signature: SignatureRef, at: Node, origin: Origin): TsirType[] {
   const shape = ctx.adapter.signatureShape(signature)
-  const count = certain(() => shape.parameters.length) ?? 0
+  const parameters = certain(() => shape.parameters) ?? []
+  const count = parameters.length
   const rest = certain(() => shape.rest) ?? false
+  const opaque: TsirType = { k: "opaque", origin }
+  const mapOf = (type: TypeRef | undefined): TsirType => {
+    const mapped = type === undefined ? undefined : mapType(ctx.types, type, at, 0)
+    return mapped === undefined || "code" in mapped ? opaque : mapped
+  }
   const params: TsirType[] = []
   for (let index = 0; index < count; index++) {
-    // `getParameterType` at the rest position answers the ELEMENT type.
-    const type = certain(() => ctx.adapter.parameterType(signature, index))
-    const mapped = type === undefined ? undefined : mapType(ctx.types, type, at, 0)
-    const element: TsirType = mapped === undefined || "code" in mapped ? { k: "opaque", origin } : mapped
-    params.push(rest && index === count - 1 ? { k: "array", elem: element, readonly: false } : element)
+    if (rest && index === count - 1) {
+      const restSymbol = parameters[index]
+      const restType = restSymbol === undefined ? undefined : certain(() => ctx.adapter.typeOfSymbol(restSymbol))
+      const tuple = restType === undefined ? undefined : certain(() => ctx.adapter.tupleElements(restType))
+      if (tuple !== undefined) {
+        for (const element of tuple) {
+          const mapped = mapOf(element.type)
+          // `TupleElementKind` is a tuple element role, not a syntax kind
+          const trailing = element.kind.startsWith("rest")
+          // an optional element's checker type already carries `undefined`, so it maps to its `option`
+          params.push(trailing ? { k: "array", elem: mapped, readonly: false } : mapped)
+        }
+        continue
+      }
+      // `getParameterType` at the rest position answers the ELEMENT type of an array rest.
+      params.push({ k: "array", elem: mapOf(certain(() => ctx.adapter.parameterType(signature, index))), readonly: false })
+      continue
+    }
+    params.push(mapOf(certain(() => ctx.adapter.parameterType(signature, index))))
   }
   return params
 }

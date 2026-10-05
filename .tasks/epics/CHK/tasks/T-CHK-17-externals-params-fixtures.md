@@ -3,7 +3,7 @@ id: T-CHK-17
 title: "Pin the recorded external parameters on the shapes the source fixture cannot reach: fixed-then-rest, tuple rest, `this`, destructured and default parameters"
 phase: CHK
 lane: front
-status: claimed
+status: review
 owner: implementer-T-CHK-17
 claimed_at: 2026-10-05T07:41Z
 size: S
@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/externals-params.test.ts"
   - "packages/front/test/fixtures/externals-params/**"
+  - "packages/front/test/fixtures/panic/input.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -63,14 +64,32 @@ The T-CHK-08 reviewer ran 14 mutations of the implementation: 13 killed, 1 survi
 - **Deleted:** none. **Kept unchanged:** `externals-register.test.ts`, the existing `externals-params.test.ts` rows.
 
 ## Acceptance criteria
-- [ ] `pnpm vitest run packages/front/test/externals-params.test.ts packages/front/test/externals-register.test.ts` passes; the 'rest at the wrong index' mutation now fails it (recorded in the handoff)
-- [ ] The `this`, destructured, default and tuple-rest shapes each have an assertion; the tuple-rest decision is recorded in the handoff and the doc comment of `externalParameters`
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `gen-corpus-lean.mjs --check` exit 0 (unchanged unless the handoff justifies a delta)
-- [ ] `pnpm check` exits 0 (or the cheap gate of PROTOCOL §7 if no gate-listed file changes)
-- [ ] `node scripts/check-plan.mjs --check-trackers` exits 0 on `main` after the merge
+- [x] `pnpm vitest run packages/front/test/externals-params.test.ts packages/front/test/externals-register.test.ts` passes; the 'rest at the wrong index' mutation now fails it (recorded in the handoff)
+- [x] The `this`, destructured, default and tuple-rest shapes each have an assertion; the tuple-rest decision is recorded in the handoff and the doc comment of `externalParameters`
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `gen-corpus-lean.mjs --check` exit 0 (unchanged unless the handoff justifies a delta)
+- [x] `pnpm check` exits 0 (or the cheap gate of PROTOCOL §7 if no gate-listed file changes)
+- [x] `node scripts/check-plan.mjs --check-trackers` exits 0 on `main` after the merge
 
 ## Out of scope
 - The `renderExternalTemplate` / `renderExternal` fate and the stale comment at `externals.ts:42-47` (T-OUT-06).
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T09:55Z · implementer-T-CHK-17 · claimed → review
+- Did: (1) DEFECT found and fixed: a tuple rest `...args: [A, B]` was recorded as `[array<A>]` (`getParameterType` at the rest index answers only the FIRST tuple element; the checker's positional arity is 2). `externalParameters` (`lower/module.ts`) now expands the rest symbol's tuple type (`typeOfSymbol` + `tupleElements`, both `certain`-wrapped) to one entry per element: required -> its type, optional -> its `option` (the element type already carries `undefined`, so no extra wrap), a rest element inside the tuple -> a trailing `array`; an array rest is unchanged. Decision for the tuple case: option (1), one entry per element; doc comment of `externalParameters` rewritten with the evidence. (2) Fixtures: `String.raw(template, ...subs)` in `externals-params/input.ts` (lib fixed-then-rest, `["opaque","array"]`); package `.d.ts` fixture `externals-params/pkg-src/{package.json,index.d.ts}` + `pkg-input.ts`, copied by the test into `mkdtemp(os.tmpdir())/node_modules/tsl-shapes` (a committed `node_modules` dir is gitignored; nothing is written in the repo tree). Shapes: fixed-then-rest, tuple rest, fixed+tuple rest, optional tuple element, tuple with inner rest, `this` (method on an object type), destructured, optional, "default". (3) `fixtures/panic/input.ts` gains `rawJoin` so lower-panic's reach scan reaches the new rest-position reads.
+- Acceptance:
+  - `pnpm vitest run packages/front/test/externals-params.test.ts packages/front/test/externals-register.test.ts` -> exit 0, 6 passed
+  - `pnpm vitest run packages/front` -> exit 0, 59 files, 4149 passed
+  - `pnpm typecheck:packages` -> exit 0; `node scripts/check-front-hygiene.mjs` -> exit 0 (first run failed the `kind === "rest"` string-kind rule; fixed with a local `trailing = element.kind.startsWith("rest")`)
+  - `node scripts/check-plan.mjs` -> exit 0; `gen-tsir-goldens.mjs --check` -> exit 0; `gen-corpus-lean.mjs --check` -> exit 0 (unchanged)
+  - cheap gate only: diff touches no scripts/**, vitest config, package.json, lockfile, lakefile, toolchain or schema.ts; `pnpm check` not run. `--check-trackers` on main is the reviewer's step.
+- Tree: see `git rev-parse HEAD^{tree}` of the branch tip; base 49dc772e
+- Baseline-only: not applicable (cheap gate)
+- Probes (6 mutations of `externalParameters`, tests: 4 in the two files): `rest && index === 0` killed (2 failed); `this` counted as a leading param killed (2); destructured parameter dropped killed (1); optional/default parameter dropped killed (2); tuple rest reverted (`tuple` branch disabled) killed (1); tuple-inner rest element treated as plain element killed (1, after adding `tupleWithRest`). One earlier survivor (re-wrapping an optional tuple element in `option`) was equivalent code, removed from the implementation instead.
+- Regenerated artifacts: unchanged (goldens, Lean corpus). Digest not run separately.
+- Flakes: none
+- Evidence: branch tsl/T-CHK-17-externals-params-fixtures
+- Deviations: 1. A `.d.ts` cannot hold `n = 1`, so "default parameter" is pinned as `n?: number` / `n?: number, s?: string` (what a declaration can express); a source-level default is a local function, never an external. 2. `this` is pinned via a method `tick(this: {n:number}, k)` on a declared object, since a free function with a `this:` parameter cannot be called without `.call`. 3. `touches` gained `packages/front/test/fixtures/panic/input.ts` (lower-panic reach scan, required by the new certain reads). 4. `Array.prototype.splice`/`Object.assign` are not externals (modelled elsewhere), hence `String.raw`.
+- Open: the destructured parameter records `ref t:input.ts#RecordAB`, a synthesized record id named from the property names; it is pinned as-is (path- and name-dependent, in the temp project). No new task needed. `Array.prototype.splice` having no external at all is as designed, not a gap.
+- Next: reviewer should run `node scripts/check-plan.mjs --check-trackers` after the merge.

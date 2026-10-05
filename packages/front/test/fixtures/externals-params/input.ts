@@ -20,3 +20,9 @@ export function mapWithThis(xs: readonly number[], f: (n: number) => number): re
 export function pin(n: number): void {
   expect.assertions(n)
 }
+
+// T-CHK-17 (C09.15): a fixed parameter followed by a rest parameter,
+// `String.raw(template, ...substitutions)`: the rest entry is LAST, not first.
+export function viaRaw(t: { raw: readonly string[] }): string {
+  return String.raw(t, 1, 2)
+}

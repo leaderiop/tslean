@@ -47,3 +47,6 @@ export const lit = (): P => ({ a: 1, c: 2 })
 
 // A callback whose result flows into a record result type (the signature's return type decides).
 export const fromCallbackResult = (xs: ReadonlyArray<number>): ReadonlyArray<Len> => Array.from<number, Len>(xs, (x: number) => [x])
+
+// T-CHK-17: an external whose signature ends in a rest parameter reaches the rest-position reads of `externalParameters`.
+export const rawJoin = (t: { readonly raw: ReadonlyArray<string> }): string => String.raw(t, 1, 2)
