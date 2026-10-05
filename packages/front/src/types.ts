@@ -20,7 +20,7 @@ import type {
   UnionTypeNode,
   VariableStatement,
 } from "./tsapi.ts"
-import type { TypeNode } from "./tsapi.ts"
+import type { TupleElementKind, TypeNode } from "./tsapi.ts"
 import { SyntaxKind, certain } from "./tsapi.ts"
 import { findEmbeddedDiagnostic } from "./lower/context.ts"
 import { cookQuotedLiteral, exactLiteralText } from "./lower/literal-text.ts"
@@ -1345,6 +1345,14 @@ function mapIntersection(
   return { k: "ref", decl: id }
 }
 
+/** The refusal's phrase for the kind of the first offending tuple member (`required` is never refused). */
+const TUPLE_MEMBER_PHRASE: Readonly<Record<TupleElementKind, string>> = {
+  required: "a required",
+  optional: "an optional",
+  rest: "a rest",
+  variadic: "a variadic",
+}
+
 function mapTuple(
   ctx: TypeMapContext,
   type: CheckerType,
@@ -1355,19 +1363,19 @@ function mapTuple(
   if (args === undefined || args.length === 0) {
     return typeDiagnostic(ctx, "TSL-E115", at, "tuple without element types")
   }
-  // The adapter decodes the element kinds (required, optional, rest, variadic).
-  // Fixed tuples stay refused until T-CHK-06 audits the translator for them.
+  // The adapter decodes the element kinds from `ElementFlags` (required, optional,
+  // rest, variadic). Only a fixed tuple (every member required) is admitted; the
+  // first offending member is refused by kind and index. Kinds that cannot be read
+  // are a refusal, never a guess: an unaudited reading is not admitted (T-P0-67).
   const kinds = certain(() => ctx.adapter.tupleElements(type))
-  if (kinds !== undefined) {
-    return typeDiagnostic(
-      ctx,
-      "TSL-E115",
-      at,
-      `tuple types are admitted by T-CHK-06 (members: ${kinds.map((element) => element.kind).join(", ")})`,
-    )
+  if (kinds === undefined) {
+    return typeDiagnostic(ctx, "TSL-E115", at, "tuple whose member kinds cannot be read")
   }
-  // Kinds that cannot be decoded (`undefined`): today's element-wise mapping,
-  // exactly as when the flags were not materialised.
+  const offending = kinds.findIndex((element) => element.kind !== "required")
+  if (offending >= 0) {
+    const kind = kinds[offending]!.kind
+    return typeDiagnostic(ctx, "TSL-E115", at, `tuple with ${TUPLE_MEMBER_PHRASE[kind]} member (member index ${offending})`)
+  }
   const elems: TsirType[] = []
   for (let i = 0; i < args.length; i += 1) {
     const mapped = mapType(ctx, args[i]!, at, depth + 1)

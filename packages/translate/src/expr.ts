@@ -12,6 +12,7 @@ import { applyConversion, conversion, NARROW_FAIL, siteOf, spreadReadAt } from "
 import type { ConversionSite } from "./convert.ts"
 import { assertNever, refuse, TranslatorRefusal } from "./refusal.ts"
 import { assignedOuterLocals } from "./loops.ts"
+import { unaliased } from "@ts-lean/tsir"
 import type { ObjectSource, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
@@ -219,6 +220,8 @@ export function isMonadic(expr: TsirExpr): boolean {
     case "extCall":
       return true
     case "index":
+      // A tuple read is the pure projection of a product (`emitIndex`): it binds only through its operands.
+      if (expr.arr.type.k === "tuple") return isMonadic(expr.arr) || isMonadic(expr.index)
       // The read itself is pure (`getIndex` / `get`: an `Option`). It binds only through
       // its operands, or through the narrowing of the option to the element type
       // (`getDM`, which can fail) when the node's type is not itself optional.
@@ -515,6 +518,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
           doc: value,
         }
       }
+      if (receiverTuple(expr.l.type, ctx) !== undefined || receiverTuple(expr.r.type, ctx) !== undefined) {
+        return refuse("TSL-E500", "`===` / `!==` on a tuple compares identity in JavaScript, and a Lean product has none: no emission")
+      }
       return { bindings, doc: binop(expr.negate ? "!=" : "==", l.doc, r.doc) }
     }
     case "not": {
@@ -590,6 +596,16 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         return pure(raw(jsStringTerm(narrowedTag.tag)))
       }
       const obj = emitExpr(expr.obj, ctx)
+      // A tuple is a Lean product, not a list or a record: its `length` is the constant arity (a built-in member row,
+      // D-03), and it has no other member the model reads (T-CHK-06 audit rows 3, 7).
+      const tupleReceiver = receiverTuple(expr.obj.type, ctx)
+      if (tupleReceiver !== undefined) {
+        if (expr.optionalChain || expr.obj.type.k === "option") {
+          return refuse("TSL-E500", `\`.${expr.name}\` of an optional tuple (\`t?.${expr.name}\`) has no emission (a tuple is a product, not a list)`)
+        }
+        if (expr.name !== "length") return refuse("TSL-E500", `the member \`.${expr.name}\` of a tuple has no emission (a tuple is a product; only \`length\` and literal-index reads are modelled)`)
+        return { bindings: obj.bindings, doc: numLit(tupleReceiver.elems.length) }
+      }
       // `o?.f` maps the projection over the option. A link after the `?.` one
       // (`o?.a.f`) is the same walk: the checker accepts a plain `.f` on the
       // chain's `T | undefined` only because the chain short-circuits, and the
@@ -650,6 +666,18 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       if (expr.receiver !== null && expr.receiver.type.k === "option") {
         return refuse("TSL-E500", `the library call \`${expr.model}\` on an optional-chain receiver (\`o?.a.f(…)\`, \`a?.f(…)\`) has no emission`)
       }
+      if (expr.receiver !== null && receiverTuple(expr.receiver.type, ctx) !== undefined) {
+        return refuse("TSL-E500", `the library call \`${expr.model}\` on a tuple receiver has no emission (a tuple is a product, not a list: the array rows do not apply)`)
+      }
+      // `xs.flat()` flattens the members that are arrays, and a tuple is an array in JavaScript: the row takes a
+      // `List (List a)`, so over tuple elements it has no emission (T-CHK-06 audit, array methods over tuples).
+      if ((expr.model === "lib:es/Array#prototype.flat" || expr.model === "lib:es/ReadonlyArray#prototype.flat") && expr.receiver !== null && expr.receiver.type.k === "array" && tupleOf(expr.receiver.type.elem, ctx) !== undefined) {
+        return refuse("TSL-E500", `the library call \`${expr.model}\` over tuple elements has no emission (JavaScript flattens a tuple's members; the row takes a list of lists)`)
+      }
+      // `xs.concat(t)` spreads an array argument and a tuple is one: the row appends a list, never a product.
+      if ((expr.model === "lib:es/Array#prototype.concat" || expr.model === "lib:es/ReadonlyArray#prototype.concat") && expr.args.some((a) => tupleOf(a.type, ctx) !== undefined)) {
+        return refuse("TSL-E500", `the library call \`${expr.model}\` with a tuple argument has no emission (JavaScript spreads a tuple's members; the row appends a list)`)
+      }
       const receiver = expr.receiver === null ? null : emitExpr(expr.receiver, ctx)
       const { bindings, argDocs } = emitArgs(expr.args, ctx)
       let args = argDocs.map(arg)
@@ -693,6 +721,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       if (expr.receiver !== undefined && expr.receiver.type.k === "option") {
         return refuse("TSL-E500", `the external call \`${expr.ext}\` on an optional-chain receiver (\`o?.a.f(…)\`, \`a?.f(…)\`) has no emission`)
       }
+      if (expr.receiver !== undefined && receiverTuple(expr.receiver.type, ctx) !== undefined) {
+        return refuse("TSL-E500", `the external call \`${expr.ext}\` on a tuple receiver has no emission (a tuple is a product, not a list)`)
+      }
       const receiver = expr.receiver === undefined ? null : emitExpr(expr.receiver, ctx)
       const sig = externalSignature(expr.ext, expr.args.map((a) => a.type), expr.type, expr.receiver?.type)
       const { bindings, argDocs } = emitArgs(expr.args, ctx)
@@ -724,6 +755,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       return { bindings, doc: raw(`(${body} : ${tyOf({ k: "ref", decl: expr.decl }, ctx)})`) }
     }
     case "spreadUpdate": {
+      if (tupleOf(expr.base.type, ctx) !== undefined) return refuse("TSL-E500", "the spread of a tuple into an object literal has no emission (a tuple is a product, not a record)")
       const base = emitExpr(expr.base, ctx)
       const emissions = expr.fields.map((f) => ({ name: f.name, emitted: emitExpr(f.value, ctx) }))
       const bindings = [...base.bindings, ...emissions.flatMap((f) => f.emitted.bindings)]
@@ -734,6 +766,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
     case "spreadMerge":
       return emitSpreadMerge(expr, ctx)
     case "array": {
+      if (tupleOf(expr.type, ctx) !== undefined) return emitTupleLiteral(expr, ctx)
       const bindings: string[] = []
       const segments: string[] = []
       let run: string[] = []
@@ -796,6 +829,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         // Already narrowed to a variant: the answer is static.
         const narrowed = variantOf(expr.arg.type, declsOf(ctx))
         if (narrowed !== undefined) return pure(ident(narrowed.tag === wanted ? "true" : "false"))
+        if (tupleOf(expr.arg.type, ctx) !== undefined) return refuse("TSL-E500", "a `_tag` test of a tuple has no emission (a tuple is a product, not a record)")
         // A plain record with a `_tag` field: an ordinary string comparison.
         const subject = emitExpr(expr.arg, ctx)
         return { bindings: subject.bindings, doc: paren(binop("==", proj(subject.doc, "_tag"), literal)) }
@@ -915,6 +949,7 @@ function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>,
         items.push({ k: "props", fields })
       } else if (source.k === "spread") {
         const decl = recordDecl(source.value.type, ctx)
+        if (decl === undefined && tupleOf(source.value.type, ctx) !== undefined) return refuse("TSL-E500", "the spread of a tuple into an object literal has no emission (a tuple is a product, not a record)")
         if (decl === undefined) throw new Error("emitExpr: spreadMerge spread of a non-record")
         const e = emitExpr(source.value, ctx)
         bindings.push(...e.bindings)
@@ -1091,6 +1126,8 @@ function stringPart(term: string, type: TsirType, ctx: DeclarationScope, aliases
  * front-end assigned; without it the option is kept (`const x = a[i]; if (x ===
  * undefined) …` compares the option itself). */
 export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx: DeclarationScope, unwrap: boolean): Emission {
+  const tuple = receiverTuple(expr.arr.type, ctx)
+  if (tuple !== undefined) return emitTupleRead(expr, tuple, ctx)
   const arr = emitExpr(expr.arr, ctx)
   const idx = emitExpr(expr.index, ctx)
   // `o?.a[i]`: the receiver is the chain's `T | undefined` (the checker accepts
@@ -1124,6 +1161,53 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
   if (!unwrap || isOptionType(expr.type) || isNilType(expr.type)) return { bindings, doc: read }
   const some = bindMonadic("idx_some", `${arg(read)}.getDM (${NARROW_FAIL})`, ctx)
   return { bindings: [...bindings, some.binding], doc: ident(some.name) }
+}
+
+type TupleType = Extract<TsirType, { readonly k: "tuple" }>
+
+/** The tuple a type is, looking through aliases (`undefined` when it is not one; an option of a tuple is not). */
+function tupleOf(type: TsirType, ctx: DeclarationScope): TupleType | undefined {
+  const resolved = unaliased(type, declsOf(ctx))
+  return resolved.k === "tuple" ? resolved : undefined
+}
+
+/** The tuple an optional-chain-aware receiver holds: the tuple itself, or the payload of an option of one. */
+function receiverTuple(type: TsirType, ctx: DeclarationScope): TupleType | undefined {
+  return tupleOf(type.k === "option" ? type.some : type, ctx)
+}
+
+/** The component `i` of `n` of a right-nested product `A × B × C` (a one-component tuple is its component):
+ * `p.1`, `p.2.1`, `p.2.2`. */
+export function tupleProjection(term: string, i: number, n: number): string {
+  if (n === 1) return term
+  return `${term}${".2".repeat(i)}${i === n - 1 ? "" : ".1"}`
+}
+
+/** `t[k]` on a tuple (T-CHK-06 audit rows 1, 2): the projection of the product, for a literal in-range `k`. A tuple's
+ * members have their own types, so a computed index has no single element type, and an optional-chain receiver is an
+ * `Option` of a product: both are refused. The read is pure and cannot miss, so it binds only through its receiver. */
+function emitTupleRead(expr: Extract<TsirExpr, { readonly k: "index" }>, tuple: TupleType, ctx: DeclarationScope): Emission {
+  if (expr.arr.type.k === "option") return refuse("TSL-E500", "a read `t?.[k]` of an optional tuple has no emission (a tuple is a product, not a list)")
+  const k = expr.index.k === "lit" && typeof expr.index.value === "number" ? expr.index.value : undefined
+  if (k === undefined || !Number.isInteger(k)) {
+    return refuse("TSL-E500", "a tuple read at a computed index (`t[i]`) has no emission: the members have different types, so the read has no single element type (a literal index reads a member)")
+  }
+  if (k < 0 || k >= tuple.elems.length) return refuse("TSL-E500", `a tuple read at index ${k} is outside the ${tuple.elems.length} members of the tuple`)
+  const arr = emitExpr(expr.arr, ctx)
+  return { bindings: arr.bindings, doc: raw(tupleProjection(arg(arr.doc), Object.is(k, -0) ? 0 : k, tuple.elems.length)) }
+}
+
+/** A tuple literal `[a, b]` whose contextual type is a tuple: the product `(a, b)` (a one-member tuple is the member).
+ * Each member is converted at its own flow site by `emitExpr`; a spread member has no fixed arity and is refused. */
+function emitTupleLiteral(expr: Extract<TsirExpr, { readonly k: "array" }>, ctx: DeclarationScope): Emission {
+  const tuple = tupleOf(expr.type, ctx)!
+  if (expr.items.some((item) => item.k === "spread")) return refuse("TSL-E500", "a spread inside a tuple literal (`[...xs, y]`) has no emission: the arity of the product is not fixed")
+  if (expr.items.length !== tuple.elems.length || expr.items.length === 0) {
+    return refuse("TSL-E500", `a tuple literal of ${expr.items.length} members at a tuple of ${tuple.elems.length} has no emission`)
+  }
+  const members = expr.items.map((item) => emitExpr(item.value, ctx))
+  const bindings = members.flatMap((m) => m.bindings)
+  return { bindings, doc: raw(members.length === 1 ? arg(members[0]!.doc) : `(${members.map((m) => render(m.doc)).join(", ")})`) }
 }
 
 /** A field name as a structure-field / projection identifier. */

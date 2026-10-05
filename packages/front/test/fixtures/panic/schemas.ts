@@ -23,6 +23,8 @@ export interface Idx { readonly [k: number]: number }
 export const useIdx = (i: Idx): number => i[0] ?? 0
 export type Tup = readonly [number, string]
 export const useTup = (t: Tup): number => t[0]
+export type OptTup = readonly [number, string?]
+export const useOptTup = (t: OptTup): number => t[0]
 export type Ctor = new (n: number) => number
 export const useCtor = (c: Ctor): number => (c ? 1 : 0)
 export type U1 = number | string

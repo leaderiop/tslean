@@ -436,9 +436,9 @@ describe("realm assumption 6 and enforced R-Exact (T-P3-11)", () => {
     },
   )
 
-  it("Object.entries over the result: the lowering refuses its tuple type first (TSL-E115); the analysis refuses the read itself", async () => {
+  it("Object.entries over the result: the entries are fixed tuples (T-CHK-06), so the lowering no longer refuses their type and the exactness analysis refuses the read itself (TSL-E305)", async () => {
     const result = await enforcedResult()
-    expect(outcomeOf(result, "a6EntriesOfResult")).toEqual({ status: "refused", codes: ["TSL-E115"] })
+    expect(outcomeOf(result, "a6EntriesOfResult")).toEqual({ status: "refused", codes: ["TSL-E305"] })
     // The same read in TSIR: an `Object.entries` of a first-position spread of a parameter.
     const rule = { k: "ref", decl: "t:input.ts#Rec" } as const
     const param = { k: "var", ref: "l:f_x", ...meta, type: rule } as unknown as TsirExpr
@@ -940,9 +940,9 @@ describe("a non-record value handed to a library or external call expecting a re
     expect(effect.program.diagnostics.find((d) => d.code === "TSL-E305" && d.span.line === 9)?.message).toContain("structural flow of argument 2 of Effect.map ((Len) => Len) into its parameter type Len at `(param 1)`: the value there is an array")
   }, 60_000)
 
-  it("Object.fromEntries and structuredClone are refused by earlier rules (a tuple entry, an ambient callee)", async () => {
+  it("Object.fromEntries is refused at the non-record flow of its tuple entry (TSL-E305, T-CHK-06: the tuple type is mapped), structuredClone by an earlier rule (an ambient callee)", async () => {
     const result = await enforcedResult()
-    expect(outcomeOf(result, "nrExtFromEntries")).toEqual({ status: "refused", codes: ["TSL-E115"] })
+    expect(outcomeOf(result, "nrExtFromEntries")).toEqual({ status: "refused", codes: ["TSL-E305"] })
     expect(outcomeOf(result, "nrExtStructuredClone")).toEqual({ status: "refused", codes: ["TSL-E213"] })
   })
 

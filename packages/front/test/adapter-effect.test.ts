@@ -151,9 +151,9 @@ describe("T-P5-02 admitted rows lower to the EL-COMP-011 §10 encoding", () => {
       expect((lowered as TsirExpr & { k: "libCall" }).args[0]).toMatchObject({ k: "array" })
       expect(lowered.type).toEqual(effectType({ k: "tuple", elems: [{ k: "num" }, { k: "str" }], readonly: false }, NEVER, NEVER))
     })
-    // The declaration itself refuses: its declared `[number, string]` meets the
-    // type mapper's tuple refusal (T-P0-53), not an adapter rule.
-    expect(outcomeOf(await keptFixture(), "rows.ts", "allRow")).toMatchObject({ status: "refused", codes: ["TSL-E115"] })
+    // The declaration itself extracts: its declared `[number, string]` is a fixed tuple (T-CHK-06; the type mapper
+    // refused every tuple before, T-P0-53). The translator has no row for `Effect.all`, which is its own refusal.
+    expect(outcomeOf(await keptFixture(), "rows.ts", "allRow")).toMatchObject({ status: "extracted", codes: [] })
   })
 })
 

@@ -110,7 +110,7 @@ describe("T-P0-30 front-end", async () => {
       },
     )
 
-    it("a rest-parameter literal is refused by the type mapper (a tuple with a rest member), never lowered", () => {
+    it("a rest-parameter literal is refused (its rest tuple would be one tuple-typed parameter, T-CHK-06), never lowered", () => {
       expect(status("mapLiteralRest")?.status).toBe("refused")
     })
 

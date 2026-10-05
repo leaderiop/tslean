@@ -63,6 +63,8 @@ export interface ConversionSite {
  * narrow it. This is not a conversion of the element to its declared type but the one place the declared type is
  * deliberately NOT applied, so it is named here and the `let` asks for it ({@link keptIndexConversion}). */
 export function declaredIndexKeepsOption(init: TsirExpr): boolean {
+  // A tuple member read is the product's projection: it always exists, so there is no `Option` to keep.
+  if (init.k === "index" && init.arr.type.k === "tuple") return false
   return init.k === "index" && !isOptionType(init.type) && !isNilType(init.type)
 }
 

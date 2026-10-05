@@ -257,19 +257,10 @@ describe("mapType collections", () => {
 })
 
 describe("mapType through the checker adapter (T-CHK-03)", () => {
-  it("a fixed tuple is refused, naming T-CHK-06 and its member kinds (until T-CHK-06)", () => {
-    typesFixture(({ mapParameterType }) => {
-      // `(p: [number, string]) => p[0]`: both members are decoded as required.
-      const refusal = expectDiag(mapParameterType("firstOf", 0), "TSL-E115")
-      expect(refusal.message).toContain("tuple types are admitted by T-CHK-06")
-      expect(refusal.message).toContain("members: required, required")
-    })
-  })
-
-  it("a tuple with optional and rest members is refused with its decoded kinds", () => {
+  it("a tuple with optional and rest members is refused naming the first offending kind (T-CHK-06)", () => {
     typesFixture(({ mapParameterType }) => {
       const refusal = expectDiag(mapParameterType("lastOf", 0), "TSL-E115")
-      expect(refusal.message).toContain("members: required, optional, rest")
+      expect(refusal.message).toContain("tuple with an optional member (member index 1)")
     })
   })
 

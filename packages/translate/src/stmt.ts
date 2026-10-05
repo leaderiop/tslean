@@ -4,7 +4,7 @@ import { print } from "./print.ts"
 import type { Emission } from "./expr.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { CodecRefused, codecView, leanEncoder } from "./codec.ts"
-import { emitExpr, emitIndex, indentBlock, iterableList, testDoc, tyOf } from "./expr.ts"
+import { emitExpr, emitIndex, indentBlock, iterableList, testDoc, tupleProjection, tyOf } from "./expr.ts"
 import { isNilType, isOptionType } from "./types.ts"
 import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
 import { mangleIdent } from "./names.ts"
@@ -495,8 +495,7 @@ const tuple = (names: readonly string[]): string => (names.length === 0 ? "()" :
 
 /** The projection of the `i`-th of `n` components of a right-nested tuple. */
 function projection(state: string, i: number, n: number): string {
-  if (n === 1) return state
-  return `${state}${".2".repeat(i)}${i === n - 1 ? "" : ".1"}`
+  return tupleProjection(state, i, n)
 }
 
 /** The `Loop.run` call: rebinding the state, the iteration lines, and after

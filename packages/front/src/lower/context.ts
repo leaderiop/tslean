@@ -275,6 +275,13 @@ export function refuseExpr(
   return diagnostic
 }
 
+/** A REST parameter typed by a (fixed) tuple (`(...a: [number, string]) => …`) is refused (T-P0-67): the call passes the
+ * members as separate arguments, and the lowered function has ONE tuple-typed parameter, a different function (the
+ * type mapper refused every such tuple until fixed tuples were admitted, so this refusal keeps that behaviour). */
+export function refuseTupleRestParameter(ctx: LowerContext, parameter: Node, name: string): Diagnostic {
+  return refuseExpr(ctx, "TSL-E230", parameter, `tuple-typed rest parameter \`...${name}\`: the call passes its members as separate arguments`)
+}
+
 /** A parameter with a default value (`(a: T = d)`) is refused, never lowered
  * with the initializer dropped: `f(undefined)` and `f()` select the default in
  * JavaScript, the Lean parameter would take the caller's `undefined` (an

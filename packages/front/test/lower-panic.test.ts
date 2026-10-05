@@ -326,7 +326,10 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     expect(named("fromCallbackResult")).toBe("refused:TSL-E305")
     expect(named("useNullableKey")).toBe("refused:TSL-E123")
     expect(named("useIdx")).toBe("refused:TSL-E104")
-    expect(named("useTup")).toBe("refused:TSL-E115")
+    // A fixed tuple is mapped (T-CHK-06); one with an optional member is refused, and so is a tuple whose kinds a contained
+    // panic made unreadable (the sweep below runs both: a panic never accepts `useOptTup`).
+    expect(named("useTup")).toBe("extracted:")
+    expect(named("useOptTup")).toBe("refused:TSL-E115")
     expect(named("useCtor")).toBe("refused:TSL-E107")
     expect(named("area")).toBe("extracted:")
     expect(named("arrayOf")).toBe("refused:TSL-E305")

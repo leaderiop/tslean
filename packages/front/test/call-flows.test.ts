@@ -76,7 +76,7 @@ describe("libraryCallFlowRefusal (T-P3-15)", () => {
     ["mapSet", "set", "xs", "argument 2 of set (number[]) into its parameter type Len: the value there is an array"],
     ["fromString", "Array.from", "s", "argument 1 of Array.from (string) into its parameter type Len at `[]`: the value there is a string"],
     ["fromMapCallback", "Array.from", "m", "argument 1 of Array.from (Map<string, number>) into its parameter type Len at `[]`: the value there is an array"],
-    ["mapFromMap", "Map", "m", "argument 1 of Map (Map<string, number[]>) into its parameter type Len at `[].[]`: the value there is an array"],
+    ["mapFromMap", "Map", "m", "argument 1 of Map (Map<string, number[]>) into its parameter type tuple at `[].[]`: the value there is an array"],
     ["values", "Object.values", "{ field: xs }", "argument 1 of Object.values (RecordField) into its parameter type Len at `field`: the value there is an array"],
     ["replaceCallback", "replace", "(m: Len) => `${({ ...m }).length}`", "argument 2 of replace ((Len) => string) into its parameter type Len at `(param 1)`: the value there is a string"],
   ])("%s is refused with TSL-E305, located at the argument", async (name, callee, argument, flow) => {
