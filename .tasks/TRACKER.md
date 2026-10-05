@@ -16,10 +16,10 @@
 | [RUN](epics/RUN/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 6 | 21 % |
-| [CHK](epics/CHK/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 19 | 49 % |
+| [CHK](epics/CHK/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 10 | 0 | 19 | 49 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 61 | 3 | 0 | 0 | 0 | 0 | 74 | 0 | 138 | 57 % |
+| **all** | 60 | 4 | 0 | 0 | 0 | 0 | 74 | 0 | 138 | 57 % |
 
 Sizes: S = 68, M = 49, L = 21 · remaining effort ≈ 81.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -30,7 +30,6 @@ Sizes: S = 68, M = 49, L = 21 · remaining effort ≈ 81.5 agent-days (S = ½, M
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-BLT-17](epics/BLT/tasks/T-BLT-17-reflect-readers-comments-and-real-shape.md) | Fix the stale reflective-table comments in the catalogue and drive ownership-exact from the real extCall shape, deleting the arg0 receiver fallback |  | S | front | — |
-| [T-CHK-18](epics/CHK/tasks/T-CHK-18-external-rest-shapes.md) | Record external rest parameters exactly: empty tuple rest, union-of-tuples rest, variadic-generic rest, and a path-independent destructured-parameter id |  | S | front | — |
 
 ## 3. External waits
 
@@ -179,7 +178,7 @@ Sizes: S = 68, M = 49, L = 21 · remaining effort ≈ 81.5 agent-days (S = ½, M
 | C09.12 | **Over-refusal; fix changes acceptance.** `mono.ts#defaultOfType` reads `typeParameter.de… | T-CHK-14 (`todo`) | open |
 | C09.13 | **Gate weaker than its header.** Three mutations of the hygiene gate survive (test-seam r… | T-CHK-15 (`todo`) | open |
 | C09.14 | **Crash (stack overflow / internal error on valid or ill-typed input).** `lower/extract.t… | T-CHK-16 (`todo`) | open |
-| C09.15 | **Test evidence.** The recorded external parameters (T-CHK-08) are pinned only on the sha… | T-CHK-17 (`done`), T-CHK-18 (`todo`) | open |
+| C09.15 | **Test evidence.** The recorded external parameters (T-CHK-08) are pinned only on the sha… | T-CHK-17 (`done`), T-CHK-18 (`claimed`) | open |
 | C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`done`), T-OUT-02 (`done`), T-OUT-06 (`todo`), T-OUT-07 (`todo`) | open |
 | C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`done`) | closed |
 | C10.3 | `oracle.ts#translatorRefusals` re-runs the whole emission with a copied context to learn … | T-REF-01 (`done`), T-OUT-01 (`done`), T-OUT-04 (`done`) | closed |
@@ -414,7 +413,7 @@ T-VAL-05 → T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T
 | [T-CHK-15](epics/CHK/tasks/T-CHK-15-hygiene-seam-hardening.md) | Harden the hygiene seam: close the planted-case gaps (non-src test seam, look-alike adapter file, optional brand) and the pre-existing evasions (dynamic imports, any-views, withApi raw checker, computed seam access, module augmentation); the self-test reads the script's real rule list | `todo` | — | M |  | W26 | T-CHK-07, T-CHK-12, T-CHK-13, T-CHK-14, T-FLOW-08 | D-09 | C09.13 | — |
 | [T-CHK-16](epics/CHK/tasks/T-CHK-16-scale-and-shape-never-crash.md) | The front and the flow walk never crash on a large or deeply shaped module: a size and shape sweep must give a result or a located refusal, never a stack overflow or an internal error | `todo` | — | M | soundness | W26 | T-FLOW-05, T-FLOW-17, T-FLOW-18, T-PIPE-04 | D-09 | C09.14 | — |
 | [T-CHK-17](epics/CHK/tasks/T-CHK-17-externals-params-fixtures.md) | Pin the recorded external parameters on the shapes the source fixture cannot reach: fixed-then-rest, tuple rest, `this`, destructured and default parameters | `done` | implementer-T-CHK-17 | S |  | W11 | T-CHK-08 | D-09 | C09.15 | — |
-| [T-CHK-18](epics/CHK/tasks/T-CHK-18-external-rest-shapes.md) | Record external rest parameters exactly: empty tuple rest, union-of-tuples rest, variadic-generic rest, and a path-independent destructured-parameter id | `todo` | — | S |  | W12 | T-CHK-17 | D-09 | C09.15 | — |
+| [T-CHK-18](epics/CHK/tasks/T-CHK-18-external-rest-shapes.md) | Record external rest parameters exactly: empty tuple rest, union-of-tuples rest, variadic-generic rest, and a path-independent destructured-parameter id | `claimed` | impl-T-CHK-18 | S |  | W12 | T-CHK-17 | D-09 | C09.15 | — |
 | [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W27 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18 | D-09, D-10 | — | — |
 
 ### [OUT — Per-declaration translator outcomes](epics/OUT/README.md)

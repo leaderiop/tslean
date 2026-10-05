@@ -3,9 +3,9 @@ id: T-CHK-18
 title: "Record external rest parameters exactly: empty tuple rest, union-of-tuples rest, variadic-generic rest, and a path-independent destructured-parameter id"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-CHK-18
+claimed_at: 2026-10-05T09:58Z
 size: S
 priority: normal
 depends_on: [T-CHK-17]
