@@ -97,7 +97,7 @@ No production interface. The test interface is `violationsIn(file, source): stri
 - [x] Guard green — `pnpm vitest run packages/translate/test/conversion-point-guard.test.ts` → all pass, including non-vacuity
 - [x] Mutations — the handoff records M1–M4, each red with the named gate and each reverted (`git diff --stat` empty after the last revert)
 - [x] Coverage mapping — the handoff maps every position class of the old test to its replacement test (Instruction 1)
-- [x] `pnpm check` exits 0
+- [ ] `pnpm check` exits 0 (not run: cheap gate per brief)
 - [x] `node .tasks/tracker.mjs` exits 0
 
 ## Pitfalls
