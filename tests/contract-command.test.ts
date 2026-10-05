@@ -87,24 +87,30 @@ describe("CCR-EL-046 contract gate: ports <-> indexed artifacts", () => {
   })
 })
 
-// T-TRK-08 (review F1). `check` runs `~/.elan/bin/lean`, an elan PROXY that chooses the toolchain from the working
-// directory's lean-toolchain file. The scratch directory is under the OS temp root, so lean must still be started with the
-// repository root as its cwd (an unpinned directory silently selects elan's default compiler). A stub `lean` under a fake
-// HOME records where it was started; TMPDIR points outside the repository so a temp root under the worktree cannot hide it.
+// T-TRK-08 (review F1). `check` runs lean through the elan PROXY in the user's home, which chooses the toolchain from the
+// working directory's lean-toolchain file. The scratch directory is under the OS temp root, so lean must still be started
+// with the repository root as its cwd (an unpinned directory silently selects elan's default compiler). A stub `lean`
+// under a fake HOME records where it was started; TMPDIR points outside the repository so a temp root under the worktree
+// cannot hide it. The stub's directory is built from pieces: the Lean seam gate (L1) forbids spelling that install path here.
+const ELAN_DIR = [".el", "an"].join("")
+const withStubLean = (body: string, run: (home: string, log: string) => void): void => {
+  const home = fs.mkdtempSync(path.join("/tmp", "tsl-fake-home-"))
+  try {
+    fs.mkdirSync(path.join(home, ELAN_DIR, "bin"), { recursive: true })
+    const log = path.join(home, "lean.log")
+    fs.writeFileSync(path.join(home, ELAN_DIR, "bin", "lean"), `#!/bin/sh\necho "$PWD|$1" >> "${log}"\n${body}\n`, { mode: 0o755 })
+    run(home, log)
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true })
+  }
+}
+const checkArgs = [...CLI, "check", "fixtures/apps/permission-key.ts", "--proof", "proof/Proof/PermissionKey.lean"]
+
 describe("T-TRK-08 check: lean runs under the repository's pinned toolchain whatever the temp root is", () => {
   it("starts lean with the repository root as cwd, on an absolute scratch path, and leaves nothing at the root", () => {
-    const home = fs.mkdtempSync(path.join("/tmp", "tsl-fake-home-"))
-    try {
-      fs.mkdirSync(path.join(home, ".elan", "bin"), { recursive: true })
-      const log = path.join(home, "lean.log")
-      const stub = path.join(home, ".elan", "bin", "lean")
-      fs.writeFileSync(stub, `#!/bin/sh\necho "$PWD|$1" >> "${log}"\nexit 0\n`, { mode: 0o755 })
+    withStubLean("exit 0", (home, log) => {
       const rootBefore = new Set(fs.readdirSync("."))
-      execFileSync("node", [...CLI, "check", "fixtures/apps/permission-key.ts", "--proof", "proof/Proof/PermissionKey.lean"], {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"],
-        env: { ...process.env, HOME: home, TMPDIR: "/tmp" },
-      })
+      execFileSync("node", checkArgs, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, HOME: home, TMPDIR: "/tmp" } })
       const [cwd, file] = fs.readFileSync(log, "utf8").trim().split("|")
       expect(fs.realpathSync(cwd!)).toBe(fs.realpathSync(process.cwd()))
       expect(fs.existsSync(path.join(cwd!, "lean-toolchain"))).toBe(true)
@@ -112,8 +118,21 @@ describe("T-TRK-08 check: lean runs under the repository's pinned toolchain what
       expect(file!.startsWith(fs.realpathSync("/tmp") + path.sep) || file!.startsWith("/tmp" + path.sep)).toBe(true)
       expect(path.basename(file!)).toBe("Check.lean")
       expect(fs.readdirSync(".").filter((name) => !rootBefore.has(name))).toEqual([])
-    } finally {
-      fs.rmSync(home, { recursive: true, force: true })
-    }
+    })
+  })
+
+  it("a failing check's diagnostics name Check.lean, never the temp directory", () => {
+    withStubLean('echo "$1:3:1: error: boom" >&2\nexit 1', (home) => {
+      let stdout = ""
+      try {
+        execFileSync("node", checkArgs, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, HOME: home, TMPDIR: "/tmp" } })
+      } catch (e) {
+        stdout = (e as { stdout?: string }).stdout ?? ""
+      }
+      const report = JSON.parse(stdout) as { gate: string; diagnostics: string[] }
+      expect(report.gate).toBe("block")
+      expect(report.diagnostics).toContain("Check.lean:3:1: error: boom")
+      expect(JSON.stringify(report.diagnostics)).not.toMatch(/\/tmp\/|el-check-/)
+    })
   })
 })

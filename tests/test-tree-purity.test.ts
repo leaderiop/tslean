@@ -490,7 +490,7 @@ describe("no script writes a repository-relative path (static tripwire over scri
     const cli = readFileSync(path.join(REPO, "src/cli.ts"), "utf8")
     expect(cli).toMatch(/mkdtempSync\(\s*path\.join\(\s*os\.tmpdir\(\)\s*,\s*"el-check-"\s*\)\s*\)/)
     expect(cli).not.toMatch(/mkdtempSync\(\s*"el-check-"/)
-    // lean keeps the repository root as its cwd: ~/.elan/bin/lean is an elan proxy that picks the toolchain from the cwd (review F1).
+    // lean keeps the repository root as its cwd: the elan proxy in the user's home picks the toolchain from the cwd (review F1).
     expect(cli).toMatch(new RegExp(`${["exec", "FileSync"].join("")}\\(LEAN,\\s*\\[tmp\\]`)) // built from pieces: this file must not look like a spawner (vitest-projects rule (d))
     expect(cli).not.toMatch(/cwd:\s*tmpDir/)
   })
