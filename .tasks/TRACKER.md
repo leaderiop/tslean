@@ -13,13 +13,13 @@
 | [BLT](epics/BLT/README.md) | 10 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 20 | 66 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 7 | 85 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [RUN](epics/RUN/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
+| [RUN](epics/RUN/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 37 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 6 | 21 % |
 | [CHK](epics/CHK/README.md) | 7 | 2 | 0 | 0 | 0 | 0 | 10 | 0 | 19 | 49 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 9 | 44 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 57 | 4 | 0 | 0 | 0 | 0 | 77 | 0 | 138 | 60 % |
+| **all** | 56 | 5 | 0 | 0 | 0 | 0 | 77 | 0 | 138 | 60 % |
 
 Sizes: S = 68, M = 49, L = 21 · remaining effort ≈ 76.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -27,9 +27,7 @@ Sizes: S = 68, M = 49, L = 21 · remaining effort ≈ 76.5 agent-days (S = ½, M
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-RUN-03](epics/RUN/tasks/T-RUN-03-replay-on-lean-oracle.md) | Replay on the real TS and the Lean oracle: the differential probe, --oracle and --lean-replay, and translation-divergence findings | soundness | L | drt | — |
+_None._
 
 ## 3. External waits
 
@@ -137,7 +135,7 @@ Sizes: S = 68, M = 49, L = 21 · remaining effort ≈ 76.5 agent-days (S = ½, M
 | C05.6 | `backward.ts` is a dormant second emitter with a third naming scheme (unmangled `def ${fn… | T-OUT-03 (`todo`) | open |
 | C06.1 | Two TypeScript runners behave differently. `runTs` starts a fresh worker per call; `Modul… | T-RUN-01 (`done`), T-RUN-07 (`todo`) | open |
 | C06.2 | Replay turns JS values into tsl-value and back into JS through a second decoder, `tslToJs… | T-RUN-01 (`done`) | closed |
-| C06.3 | Replay never asks the Lean oracle, although ADR-EL-015 says counterexamples are "replayed… | T-RUN-03 (`todo`), T-RUN-04 (`todo`) | open |
+| C06.3 | Replay never asks the Lean oracle, although ADR-EL-015 says counterexamples are "replayed… | T-RUN-03 (`claimed`), T-RUN-04 (`todo`) | open |
 | C06.4 | `@ts-lean/smt` imports the DRT runner, although ARCHITECTURE §3 and ADR-EL-002 limit smt … | T-RUN-02 (`done`) | closed |
 | C06.5 | A stack overflow in the real TS confirms a counterexample; it should count as out of mode… | T-RUN-02 (`done`) | closed |
 | C06.6 | The encoder and `reify` share a wire contract that no module owns. `__result` is spelled … | T-RUN-05 (`todo`) | open |
@@ -357,7 +355,7 @@ T-CHK-06 → T-FLOW-06 → T-BLT-07 → T-BLT-08 → T-OUT-03 → T-BLT-12 → T
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-RUN-01](epics/RUN/tasks/T-RUN-01-one-total-runner.md) | One total TS runner (openTsRunner): every call resolves to an outcome; runTs and tslToJs are deleted | `done` | impl-RUN01 | L | soundness | W8 | T-BUG-01, T-VAL-04, T-OUT-01, T-P4-07, T-PS-17, T-FLOW-09 | D-06, D-10 | C06.1, C06.2 | — |
 | [T-RUN-02](epics/RUN/tasks/T-RUN-02-replay-target-port.md) | smt's ReplayTarget port: smt no longer depends on drt, and the confirmation rules live on the port | `done` | impl-RUN02 | M | soundness | W10 | T-RUN-01, T-PIPE-04, T-PS-17 | D-06, D-10 | C06.4, C06.5 | — |
-| [T-RUN-03](epics/RUN/tasks/T-RUN-03-replay-on-lean-oracle.md) | Replay on the real TS and the Lean oracle: the differential probe, --oracle and --lean-replay, and translation-divergence findings | `todo` | — | L | soundness | W12 | T-RUN-02, T-RUN-08, T-PIPE-05, T-VAL-05, T-CLAIM-01, T-P4-07, T-PS-17 | D-06, D-08, D-10 | C06.3 | — |
+| [T-RUN-03](epics/RUN/tasks/T-RUN-03-replay-on-lean-oracle.md) | Replay on the real TS and the Lean oracle: the differential probe, --oracle and --lean-replay, and translation-divergence findings | `claimed` | impl-T-RUN-03 | L | soundness | W12 | T-RUN-02, T-RUN-08, T-PIPE-05, T-VAL-05, T-CLAIM-01, T-P4-07, T-PS-17 | D-06, D-08, D-10 | C06.3 | — |
 | [T-RUN-04](epics/RUN/tasks/T-RUN-04-replay-project-and-bench.md) | Lean replay for --project and --bench through the pipeline's oracle build | `todo` | — | M | soundness | W13 | T-RUN-03, T-PIPE-05 | D-06, D-07, D-10 | C06.3 | — |
 | [T-RUN-05](epics/RUN/tasks/T-RUN-05-encoder-replay-contract.md) | One owner of the encoder–replay wire contract: __result and parameters are bound by id only | `todo` | — | M |  | W17 | T-CLAIM-03, T-BLT-07, T-NAME-01, T-FLOW-01, T-PS-17, T-PS-18, T-PS-22, T-BLT-08 | D-06, D-10, D-03 | C06.6, C03.6 | — |
 | [T-RUN-06](epics/RUN/tasks/T-RUN-06-drt-post-state-channel.md) | The DRT oracle protocol carries post-state: backward functions are run and compared on result and on every mutated argument, on both the return and the throw path | `todo` | — | L | soundness | W18 | T-OUT-03, T-CLAIM-04, T-RUN-04, T-VAL-06, T-P4-07, T-P2-55 | D-05, D-06, D-10 | C06.7 | — |

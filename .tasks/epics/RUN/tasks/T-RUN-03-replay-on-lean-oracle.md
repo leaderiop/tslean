@@ -3,9 +3,9 @@ id: T-RUN-03
 title: "Replay on the real TS and the Lean oracle: the differential probe, --oracle and --lean-replay, and translation-divergence findings"
 phase: RUN
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-RUN-03
+claimed_at: 2026-10-05T10:28Z
 size: L
 priority: critical-path
 depends_on: [T-RUN-02, T-RUN-08, T-PIPE-05, T-VAL-05, T-CLAIM-01, T-P4-07, T-PS-17]
