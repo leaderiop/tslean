@@ -16,6 +16,17 @@ const fixtureDir = mkdtempSync(path.join(tmpdir(), "tsl-tsrunner-prop-"))
 for (const fixture of FIXTURES) writeFileSync(path.join(fixtureDir, fixture.name), fixture.source)
 const BEHAVIOURS = path.join(fixtureDir, "behaviours.ts")
 
+// A runner that loses a reply fails an assertion within 30 s (naming the sequence) instead of hanging the suite.
+async function watched<T>(work: Promise<T>, label: string, ms = 30000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const dog = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`watchdog: ${label} did not resolve within ${ms} ms`)), ms) })
+  try {
+    return await Promise.race([work, dog])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 interface Emitter {
   on(event: string, listener: (e: unknown) => void): void
   off(event: string, listener: (e: unknown) => void): void
@@ -99,7 +110,7 @@ describe("openTsRunner: totality", () => {
             const chosen = picks.map((i) => BEHAVIOURS_TABLE[i]!)
             const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 120000, isolation, loadTimeoutMs: 120000 })
             try {
-              const outs = await runner.run(chosen.map((b) => (b.kinds.includes("timeout") ? { ...b.call, timeoutMs: 150 } : b.call)))
+              const outs = await watched(runner.run(chosen.map((b) => (b.kinds.includes("timeout") ? { ...b.call, timeoutMs: 150 } : b.call))), `sequence ${chosen.map((b) => b.call.exportName).join(",")} (${isolation})`)
               expect(outs).toHaveLength(chosen.length)
               outs.forEach((out, i) => expect(chosen[i]!.kinds, `call ${i} (${chosen[i]!.call.exportName}) gave ${out.k}`).toContain(out.k))
             } finally {
@@ -107,7 +118,7 @@ describe("openTsRunner: totality", () => {
             }
           },
         ),
-        { numRuns: 250, seed },
+        { numRuns: 250, seed, endOnFailure: true },
       )
       await Promise.all([20261004, 20261005, 20261006, 20261007].map(stream))
     } finally {
@@ -115,5 +126,5 @@ describe("openTsRunner: totality", () => {
       proc.off("unhandledRejection", onUncaught)
     }
     expect(uncaught).toEqual([])
-  }, 1200000)
+  }, 180000)
 })

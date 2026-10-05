@@ -9,6 +9,7 @@ export const FIXTURES: readonly FixtureFile[] = [
   {
     name: "behaviours.ts",
     source: `
+import { parentPort } from "node:worker_threads"
 export function add(a: number, b: number): number { return a + b }
 export function negZero(): number { return -0 }
 export function big(): bigint { return 2n ** 70n }
@@ -84,6 +85,15 @@ export function leakyThenNever(): Promise<number> { void Promise.reject(new Erro
 export function leakyThenExit(): number { void Promise.reject(new Error("before exit")); setTimeout(() => process.exit(4), 30); return 1 }
 export function floodRejections(): number { for (let i = 0; i < 200; i += 1) void Promise.reject(new Error("flood " + i)); return 1 }
 export function leakyHostile(): number { void Promise.reject({ toString(): string { throw new Error("no") } }); return 1 }
+export function longReason(): number { void Promise.reject(new Error("y".repeat(1000))); return 1 }
+export function twoRejections(): number { void Promise.reject(new Error("r1")); void Promise.reject(new Error("r2")); return 1 }
+export function plainReasons(): number { void Promise.reject("plain string"); return 1 }
+export function patchImmediateUndefined(): number { (globalThis as { setImmediate: unknown }).setImmediate = undefined; return 11 }
+export function patchImmediateNoop(): number { (globalThis as { setImmediate: unknown }).setImmediate = () => 0; return 12 }
+export function patchPromise(): number { (globalThis as { Promise: unknown }).Promise = class Fake { constructor() { throw new Error("fake promise") } }; return 13 }
+export function patchProcessOn(): number { (process as unknown as { on: unknown }).on = () => process; return 14 }
+export function patchPostMessage(): number { (parentPort as unknown as { postMessage: unknown }).postMessage = () => {}; return 15 }
+export function removeAllThenReject(): number { process.removeAllListeners("unhandledRejection"); process.removeAllListeners("uncaughtException"); void Promise.reject(new Error("after removal")); return 16 }
 export const answer = 42
 export const notCallable = 7
 let calls = 0

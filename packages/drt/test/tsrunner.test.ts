@@ -28,6 +28,17 @@ const call = (exportName: string, ...args: unknown[]): TsCall => ({ exportName, 
 const asyncCall = (exportName: string, ...args: unknown[]): TsCall => ({ exportName, kind: "function", async: true, args })
 const constant = (exportName: string): TsCall => ({ exportName, kind: "constant", async: false, args: [] })
 
+// Every run in a loop is raced against a watchdog, so a runner that loses a reply fails an assertion naming the iteration instead of hanging the suite.
+async function watched<T>(work: Promise<T>, label: string, ms = 20000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const dog = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`watchdog: ${label} did not resolve within ${ms} ms`)), ms) })
+  try {
+    return await Promise.race([work, dog])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 const opened: { close(): void }[] = []
 async function runOnce(modulePath: string, calls: readonly TsCall[], options: Partial<TsRunnerOptions> = {}): Promise<TsOutcome[]> {
   const runner = openTsRunner(modulePath, { timeoutMs: 5000, isolation: "per-module", ...options })
@@ -403,19 +414,26 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
     return r
   }
 
+  it("a call's own timeoutMs replaces the runner's budget for that call only (no call: a fault, so it sits in this describe)", async () => {
+    const runner = open("per-module", 60000)
+    const outs = await watched(runner.run([call("countCall"), { ...call("hang"), timeoutMs: 200 }, call("countCall")]), "per-call budget", 15000)
+    expect(outs[1]).toEqual({ k: "timeout", ms: 200 })
+    expect(values([outs[0]!, outs[2]!])).toEqual([1, 1])
+  }, 30000)
+
   for (const isolation of ["per-module", "per-call"] as const) {
     it(`[count, leaky, count, count] gives the real results in 200 of 200 runs (${isolation}), and one fault naming the rejection per run`, async () => {
       const expected = isolation === "per-module" ? [1, 9, 2, 3] : [1, 9, 1, 1]
       for (let i = 0; i < 200; i += 1) {
         const runner = open(isolation)
-        const outs = await runner.run([call("countCall"), call("leaky"), call("countCall"), call("countCall")])
+        const outs = await watched(runner.run([call("countCall"), call("leaky"), call("countCall"), call("countCall")]), `iteration ${i} (${isolation})`)
         expect(values(outs), `iteration ${i}`).toEqual(expected)
         // The fault precedes the reply of the call that raised it (one macrotask), so it is already recorded: after call 0, before call 1's reply.
         expect(runner.faults(), `iteration ${i}`).toEqual([{ message: "rej", afterCall: 0 }])
         expect(runner.restarts).toBe(0)
         runner.close()
       }
-    }, 300000)
+    }, 90000)
   }
 
   it("a timer that throws after the call returned is a fault, not the death of the next call (per-module)", async () => {
@@ -518,9 +536,11 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
     expect(values([outs[1]!])).toEqual([1])
   })
 
-  it("an unhandled rejection at module load is a fault, not a load failure: the calls run", async () => {
-    const outs = await runOnce(fixturePath("rejects-on-load.ts"), [call("f")])
-    expect(outs).toMatchObject([{ k: "returned", value: 1 }])
+  it("an unhandled rejection at module load is a fault (afterCall -1), not a load failure: the calls run", async () => {
+    const runner = openTsRunner(fixturePath("rejects-on-load.ts"), { timeoutMs: 5000, isolation: "per-module" })
+    opened.push(runner)
+    expect(await runner.run([call("f")])).toMatchObject([{ k: "returned", value: 1 }])
+    expect(runner.faults()).toEqual([{ message: "at load", afterCall: -1 }])
   })
 
   it("a flood of rejections is bounded; a rejection with an unprintable reason is still a fault", async () => {
@@ -535,4 +555,58 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
     expect(values(await runner.run([call("emitUncaught")]))).toEqual([1])
     expect(runner.faults()).toEqual([{ message: "fake", afterCall: -1 }])
   })
+
+  it("two rejections between the same replies share their afterCall, in raising order", async () => {
+    const runner = open("per-module")
+    expect(values(await runner.run([call("countCall"), call("twoRejections"), call("countCall")]))).toEqual([1, 1, 2])
+    expect(runner.faults()).toEqual([{ message: "r1", afterCall: 0 }, { message: "r2", afterCall: 0 }])
+  })
+
+  it("a flood of 200 rejections leaves exactly 64 faults (the worker's bound)", async () => {
+    const runner = open("per-module")
+    expect(values(await runner.run([call("floodRejections"), call("countCall")]))).toEqual([1, 1])
+    expect(runner.faults()).toHaveLength(64)
+  })
+
+  it("a rejection whose reason is not an Error is a fault carrying the reason (the unhandledRejection handler, not the uncaught one)", async () => {
+    const runner = open("per-module")
+    expect(values(await runner.run([call("plainReasons"), call("countCall")]))).toEqual([1, 1])
+    expect(runner.faults()).toEqual([{ message: "plain string", afterCall: -1 }])
+  })
+
+  it("a fault message is cut at 500 characters", async () => {
+    const runner = open("per-module")
+    expect(values(await runner.run([call("longReason")]))).toEqual([1])
+    expect(runner.faults()).toEqual([{ message: "y".repeat(500), afterCall: -1 }])
+  })
+
+  it("faults() returns a copy: changing it changes nothing", async () => {
+    const runner = open("per-module")
+    await runner.run([call("leaky")])
+    ;(runner.faults() as { message: string; afterCall: number }[]).push({ message: "forged", afterCall: 7 })
+    expect(runner.faults()).toEqual([{ message: "rej", afterCall: -1 }])
+  })
+
+  // F1: a call that patches the globals the worker itself uses cannot change its own outcome or its neighbours'.
+  for (const [name, value] of [["patchImmediateUndefined", 11], ["patchImmediateNoop", 12], ["patchPromise", 13], ["patchProcessOn", 14], ["patchPostMessage", 15]] as const) {
+    it(`${name}: the call returns its value, the neighbours theirs, no restart`, async () => {
+      for (const isolation of ["per-module", "per-call"] as const) {
+        const runner = open(isolation)
+        const outs = await watched(runner.run([call("countCall"), call(name), call("countCall"), call("countCall")]), name, 20000)
+        expect(values(outs), `${name} ${isolation}`).toEqual(isolation === "per-module" ? [1, value, 2, 3] : [1, value, 1, 1])
+        expect(runner.restarts, `${name} ${isolation}`).toBe(0)
+      }
+    }, 60000)
+  }
+
+  it("a call that removes the worker's handlers and then rejects still returns, and the rejection is a fault (the handlers are put back after every call)", async () => {
+    for (const isolation of ["per-module", "per-call"] as const) {
+      for (let i = 0; i < 20; i += 1) {
+        const runner = open(isolation)
+        const outs = await watched(runner.run([call("countCall"), call("removeAllThenReject"), call("countCall"), call("leaky")]), `removeAll ${isolation} ${i}`)
+        expect(values(outs), `${isolation} ${i}`).toEqual(isolation === "per-module" ? [1, 16, 2, 9] : [1, 16, 1, 9])
+        expect(runner.faults().map((f) => f.message), `${isolation} ${i}`).toEqual(["after removal", "rej"])
+      }
+    }
+  }, 90000)
 })

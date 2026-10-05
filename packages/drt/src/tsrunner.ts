@@ -98,6 +98,12 @@ const MAX_FAULT_LOG = 1000
  * classifies what only it can see before the structured clone erases it. */
 const WORKER_SOURCE = `
 const { workerData, parentPort } = require("node:worker_threads")
+// Everything the worker needs after user code has run is captured here, before the module is imported: a call that patches a global (setImmediate, Promise, process.on, postMessage) must not change its own outcome.
+const NativePromise = Promise
+const defer = setImmediate
+const post = parentPort.postMessage.bind(parentPort)
+const onProcess = process.on.bind(process)
+const listenersOf = process.listeners.bind(process)
 const PLAIN = new Set([Object.prototype, Array.prototype, Map.prototype, Set.prototype, null])
 const MAX_FACTS = 8
 const MAX_NODES = 50000
@@ -147,10 +153,16 @@ let faultsSent = 0
 function reportFault(failure) {
   if (faultsSent >= MAX_FAULTS) return
   faultsSent += 1
-  try { parentPort.postMessage({ fault: describe(failure).slice(0, 500) }) } catch {}
+  try { post({ fault: describe(failure).slice(0, 500) }) } catch {}
 }
-process.on("unhandledRejection", reportFault)
-process.on("uncaughtException", reportFault)
+// User code can remove the handlers (process.removeAllListeners): they are put back after every call, before the yield that precedes its reply.
+function ensureHandlers() {
+  try {
+    if (!listenersOf("unhandledRejection").includes(reportFault)) onProcess("unhandledRejection", reportFault)
+    if (!listenersOf("uncaughtException").includes(reportFault)) onProcess("uncaughtException", reportFault)
+  } catch {}
+}
+ensureHandlers()
 let mod
 let loadError = null
 const queue = []
@@ -189,19 +201,20 @@ async function drain() {
       }
     }
     // One macrotask before the reply: a rejection raised by this call's synchronous or microtask part is reported (as a fault) before its reply, so the position of the fault among the replies does not depend on thread scheduling.
-    await new Promise((resolve) => setImmediate(resolve))
+    ensureHandlers()
+    await new NativePromise((resolve) => defer(resolve))
     try {
-      parentPort.postMessage(reply)
+      post(reply)
     } catch (failure) {
-      parentPort.postMessage({ id: call.id, runner: "uncloneable", message: describe(failure) })
+      post({ id: call.id, runner: "uncloneable", message: describe(failure) })
     }
   }
   busy = false
 }
 parentPort.on("message", (call) => { queue.push(call); void drain() })
 import(workerData.moduleUrl).then(
-  (m) => { mod = m; parentPort.postMessage({ ready: true }) },
-  (failure) => { loadError = "cannot load module: " + describe(failure); parentPort.postMessage({ ready: true }) },
+  (m) => { mod = m; ensureHandlers(); post({ ready: true }) },
+  (failure) => { loadError = "cannot load module: " + describe(failure); ensureHandlers(); post({ ready: true }) },
 )
 `
 
