@@ -3,7 +3,7 @@ id: T-FLOW-08
 title: "lowerOpaqueCall: the one constructor of opaque call nodes always runs the resolved-signature relation"
 phase: FLOW
 lane: front
-status: review
+status: done
 owner: claude-impl-FLOW08
 claimed_at: 2026-10-05T04:13:27Z
 size: S
@@ -254,3 +254,16 @@ export function lowerOpaqueCall(ctx: LowerContext, site: OpaqueCallSite, node: O
 - Deviations: guard is a hand-written tokenizer scan, not an AST scan (accepted in principle by the reviewer).
 - Open: the `Effect.gen<never, Len>` hole stays to be filed separately.
 - Next: reviewer: re-run steps 1-4 and the full gate once.
+
+### 2026-10-05T07:30Z · claude-reviewer-FLOW08 · review → done
+- Did: round 3 review of 9e0d8d98 (G1 real tokenizer, G2 whole-value scan), rebased onto main 7565f69d (T-CHK-07 landed: same package), merged ff-only.
+- Acceptance (real exit codes, before and after the rebase):
+  - guard `opaque-call-guard.test.ts` 32 passed; `pnpm vitest run packages/front packages/tsir` exit 0, 77 files, 5717 passed (pre-rebase); post-rebase guard + call-flows + front-hygiene exit 0
+  - `gen-tsir-goldens --check` exit 0 (48); `gen-corpus-lean --check` exit 0 (129); `pnpm typecheck:packages` exit 0; `check-front-hygiene.mjs` exit 0; `check-plan.mjs` exit 0; `rg libraryCallFlowRefusal packages/front/src` -> definition + one call in call-flows.ts
+  - census `qadi.json` cmp identical to a clean base worktree (read-only ../qadi)
+  - full `pnpm check` on the rebased tree (HEAD tree 612f5a1442762399d43ac0fce60d04977208f4a4): exit 0, "all steps passed", exactly 3 KNOWN-FAILURE lines (tests/differential/evaluate-decision.differential.test.ts, INV-QD-018 x3); load < 10. An earlier full run on the pre-rebase tree also exit 0 with the same 3.
+- Tokenizer judgment: accepted. 27 hand probes (division after `}`, `)`, `a++ / b`, chained division, regex after return/typeof/case/=>/${, template in a regex class, `/*` in string and regex, `<!--`, unicode escapes, #private, numeric separators, `?.[`, nested templates, JSX text) all behave (a wrong regex guess on a division throws loudly at the newline; same-line wrong guesses lex benignly). I lexed 611 files (packages, scripts, tests, src; .ts/.tsx/.mjs/.js) with the guard's `lex`: 0 failures, so extending the all-files test beyond packages/*/src .ts is not needed. Residual limits (documented): `{ k }`, `k: KIND`, built tags; loud over-flagging of single-property object types.
+- Probes (mutations): killed M1, M4, M5, M6, M8, M9, M10, N1, N2, N8, N9, N11, N11b, N12 (in situ after the backtick-regex function), N13 (ternary tag). Survivor: M7 (gen.ts block owner as synthesized; unobservable by inference, accepted). Round 1/2 N5/N6/N7 killed earlier; translate-package literal survives by design.
+- Tree: 612f5a1442762399d43ac0fce60d04977208f4a4. Baseline-only: yes. Regenerated artifacts: unchanged. Flakes: none.
+- Deviations: all accepted (node shape, call-flows.test import, refusal-order 3a/3b sound via programFlows, T-FLOW-13 kept, token scan instead of AST, justified: no usable parser). Pre-existing Effect.gen explicit-type-argument hole is filed by the coordinator as T-FLOW-18.
+- Open: none new.
