@@ -3,7 +3,7 @@ id: T-CHK-05
 title: "The Effect library adapter and mono through the checker adapter"
 phase: CHK
 lane: adapters
-status: claimed
+status: review
 owner: impl-chk05
 claimed_at: 2026-10-05T02:38Z
 size: M
@@ -15,6 +15,10 @@ touches:
   - "packages/front/src/mono.ts"
   - "packages/front/test/adapter-effect.test.ts"
   - "packages/front/test/mono.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/fixtures/mono/**"
+  - "packages/front/test/fixtures/panic-packages/**"
+  - "packages/front/test/fixtures/effect-alias/**"
   - "scripts/check-front-hygiene.mjs"
 kpis: []
 adrs: []
@@ -108,3 +112,35 @@ No new interface. The public entry points keep T-CHK-01's adapter-taking signatu
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T05:50Z · impl-chk05 · claimed → review
+- Did: `mono.ts` and `adapters/effect.ts` read only through `CheckerAdapter` (no `rawChecker`, `.checker`, flag enum, handle view). Every read is `certain(...)` (T-CHK-04 doctrine: a contained panic refuses the declaration/call site instead of reading as "nothing there"), except pure decodes (`typeFacts` flag facts, `symbolFacts`, `symbolName`, `symbolId`, `typeId`, `declarationPaths`). Details: mono keys `seen`/`collected` by `typeId`/`symbolId` (was handle identity); `typeArgumentsOf` -> `adapter.typeArguments ?? []`; `propertiesOf` -> `properties` + `typeOfSymbol`; the alias step -> `symbolFacts.has("alias")` + `canonicalSymbol`; the dead `getResolvedSignature` read in the call walk is dropped (its result was unused). effect.ts: `serviceTable`/`typeFacts` caches keyed by the adapter (stable per project), `effectNameOfSymbol`/`identityOfType` use `declarationPaths[0]` + `symbolName`, `dataClassOfType` uses `symbolFacts.has("class")` + `primaryDeclaration`, `typeToString` -> `typeText`, union reads -> `unionParts` gated on the `union` fact, `stringLiteral`/`memberKey` take the adapter (`sourceFileOf`), `ctx.checker` reads -> `ctx.adapter`. Ratchet in `scripts/check-front-hygiene.mjs` is down to the `lower/context.ts` entry. New cases: adapter-effect "a renamed/re-exported Effect import is recognised through the adapter's canonical symbol" (new fixture `effect-alias`), mono "instances are keyed by type id, not by handle identity" (fixture `mono` gains `same`, `sameFromA`, `sameFromB`). `lower-panic.test.ts` sweeps two more fixtures (`mono`, `effect-adapter` with `keepEffectComputations`), `panic-packages` gains two same-identity ports (reaches the "names several ports" refusal); one `UNREACHED` entry (below). `touches` amended with those test/fixture paths (no in-flight task owns them).
+- Acceptance:
+  - `rg -n -e "<acceptance regex>" packages/front/src/adapters/effect.ts packages/front/src/mono.ts` -> no match (the task's command spells `rg -nE`, which ripgrep reads as an encoding flag; `-e` used); the `as unknown as {...}` multiline rg -> no match
+  - `rg -ln "checker\.[A-Za-z]+\(|rawChecker\(" packages/front/src` -> `lower/context.ts`, `tsapi.ts` only
+  - `node scripts/check-front-hygiene.mjs` -> exit 0 (`front hygiene: ok`); ratchet has only the `lower/context.ts` entry
+  - `pnpm typecheck:packages` -> exit 0
+  - `pnpm vitest run packages/front/test/adapter-effect.test.ts mono.test.ts origin.test.ts effects-trust.test.ts front-hygiene.test.ts` -> exit 0 (192 passed before the two new cases; new cases pass, mono 8, adapter-effect incl. T-CHK-05 case)
+  - `pnpm vitest run packages/front/test/lower-panic.test.ts` -> exit 0, 84 passed (about 75 s at load 5-12)
+  - `node scripts/gen-tsir-goldens.mjs --check` -> exit 0 (48 byte-identical); `node scripts/gen-corpus-lean.mjs --check` -> exit 0 (129)
+  - census: `node scripts/tsl-census.mjs` on a clean main worktree (@ e4dd735f) vs this branch, `cmp qadi.json` -> IDENTICAL (qadi.json restored both sides; `../qadi` read only)
+  - `pnpm check` (required: the diff touches `scripts/check-front-hygiene.mjs`) -> exit 0, `run-check: all steps passed`, exactly 3 KNOWN-FAILURE lines (evaluate-decision.differential), 7508 passed / 3 known failed
+  - `node scripts/check-plan.mjs` -> see the closing line of this entry
+- Tree: rebased onto main `e4dd735f` (no conflicts); tree id in the commit.
+- Baseline-only: yes (the 3 known failures).
+- Probes (census tools in the implementer scratchpad, not committed; each `certain(() => X)` -> `(X)`, one at a time, 41 wraps: 13 in `mono.ts`, 28 in `effect.ts`):
+  - Source scan (`every contained read ... is certain`): **41/41 killed**.
+  - Fault injection alone (`PANIC_STATIC=0`, `PANIC_SITE` + `PANIC_SITE_ALL=1`, every read of the site one-shot and recurring, on the fixtures that reach it): **16/41 killed** (bounded default picks: 6). 25 survive injection, all pinned by the scan, each by equivalence: `mono.ts` (12): an undefined/empty read gives a null tuple or an unpaired type, so the call site binds nothing and the generic keeps TSL-E122 (the same refusal `certain` produces; a mutant differs only for the polymorphic-recursion self-call message); `effect.ts:489, 493, 533, 572` (`typeText`): only the wording of a refusal raised either way (could be BARE message-only; kept `certain`, stricter); `effect.ts:101, 343, 109, 131, 156` and `692, 771, 826, 964`: a miss reads as "not an Effect/port/data class" or yields the type-less internal error, and every such declaration is refused or its fragment is unchanged under both fault models on `effect-adapter` and `panic-packages`.
+  - New test cases: mutation of `effectNameOfSymbol`'s canonical-symbol step is covered by the scan and by the adapter-effect alias case (renamed re-export maps to the Effect lib type); the mono case pins one instance per type.
+- Regenerated artifacts: unchanged (goldens, corpus; no digest regenerated).
+- Flakes: none.
+- Evidence: none under `.reports/`.
+- Deviations:
+  1. `mono.ts` drops the unused `getResolvedSignature(node)` read (outputs identical per goldens and census). A panic there used to skip the call site; it cannot happen now.
+  2. On a native panic, mono now refuses the call site (or the whole plan for the collection phase) where `typeArgumentsOf`/`unionConstituents`/`propertiesOf` used to degrade to "no arguments"/"not a union"/`[]`: stricter, never more accepting.
+  3. `declarationPaths(symbol)[0]` replaces `declarations?.[0]?.path`: differs only for a symbol with no declaration but a value declaration, which TS does not produce.
+  4. `touches` amended (above); acceptance regex typo `rg -nE` noted.
+- Open (needs filing on main, by the filer):
+  1. **Latent defect in `mono.ts` `defaultOfType`**: it reads `typeParameter.default`, but the TypeScript 7 AST names the property `defaultType`, so a generic whose type parameter has a default (`function f<T = string>(v?: T)`, called as `f()`) always refuses TSL-E122 ("no monomorphic call site resolved"). Fixing it changes accepted programs (not byte-identical), so it is a separate task with its own goldens/census delta. Pinned in `UNREACHED` of `lower-panic.test.ts` (`mono.ts` `defaultType` read) with this reason; the entry must be removed by the fix.
+  2. The same file keeps `LowerContext.checker` (T-CHK-07 as planned).
+- Next: T-CHK-07 removes `lower/context.ts`'s checker and the bridge. T-FLOW-08/BLT-03 edit `adapters/effect.ts` against the adapter-only reads; new reads there must be `certain` and reached by a sweep fixture or the scan test fails.
