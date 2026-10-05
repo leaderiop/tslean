@@ -3,8 +3,10 @@ import { moduleHash, programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
 import { solveQueries } from "@ts-lean/smt"
 import { replayCounterexample, type ReplayEvidence, type ReplayStatus } from "@ts-lean/smt/reify.ts"
 import type { LeanReplay, ReplayFault, ReplayFinding, ReplayTarget } from "@ts-lean/smt"
+import { ORACLE_START_FAILURE } from "@ts-lean/drt"
 import type { DrtFunction, OracleCommand } from "@ts-lean/drt"
 import { openReplayTarget, type ReplayTargetOptions } from "../replay-target.ts"
+import { statSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { formatDiagnostic, ProjectRefused } from "../corpus.ts"
 import { corpusOracle, corpusFunctions } from "../pipeline/drt-corpus.ts"
@@ -130,11 +132,17 @@ A translation divergence carries the tsl-value/0 request line and a
 \`pnpm ts-lean drt --only <fn>\` replay command; stdout prints one line per
 finding. A Lean side is skipped, with its reason, when the function has no
 oracle entry, an argument has no tsl-value/0 form (a bigint), the oracle is
-unavailable (the toolchain or the build, with the first error) or replay is
-off. \`replayStatus\` (ok | thrown | outside | failed | timeout) is the TS
+unavailable (the toolchain or the build, with the first error, or an
+executable that cannot be started) or replay is off; \`diverge\` holds exactly
+when the row has a translation-divergence finding (a TS timeout against a
+Lean value is \`outside\`). \`replayStatus\` (ok | thrown | outside | failed | timeout) is the TS
 side of the replay, the only thing to branch on; \`faults\` lists the
 unhandled promise rejections and uncaught timer exceptions the module left
-during the replay (never a change of verdict, always printed as \`fault:\`).
+during the replay (never a change of verdict, printed as \`fault:\`). Only
+a fault the runner observes is listed: one raised before the call's reply, or
+by a timer or I/O request the module still holds then that completes within
+100 ms; a later timer, an unref()ed timer and anything raised after the
+replay ends are not observable.
 
 smt-analyze/3: no timestamps and no times — the report content is a pure
 function of the corpus and the flags, byte-identical across runs. \`modules\`
@@ -556,6 +564,14 @@ export function findingLines(row: QueryVerdict): string[] {
 /** The Lean side of a project's or the bench's replays until T-RUN-04 builds an oracle for them. */
 export const PROJECT_BENCH_ORACLE = "project/bench oracle build: T-RUN-04"
 
+const isFile = (path: string): boolean => {
+  try {
+    return !statSync(path).isDirectory()
+  } catch {
+    return false
+  }
+}
+
 /** `--oracle <exe>`: an executable, or a script (`.mjs`, `.js`, `.cjs`) run under the current node. */
 export function oracleCommandOf(path: string, cwd: string): OracleCommand {
   const abs = resolve(path)
@@ -723,11 +739,15 @@ export async function runAnalyze(
       return corpusMode || args.oracle !== undefined ? tableOf().get(fnId) : undefined
     },
     oracle: () => {
-      if (args.oracle !== undefined) return oracleCommandOf(args.oracle, repoRoot)
+      if (args.oracle !== undefined) {
+        // A path that does not exist is reported up front the way a spawn failure is (a skip with its cause, not a Lean crash).
+        if (!isFile(resolve(args.oracle))) return { unavailable: `oracle unavailable: ${ORACLE_START_FAILURE}${args.oracle}: no such file` }
+        return oracleCommandOf(args.oracle, repoRoot)
+      }
       if (!corpusMode) return { unavailable: PROJECT_BENCH_ORACLE }
       const started = process.hrtime.bigint()
       try {
-        return corpusOracle(resolve("."))
+        return corpusOracle(repoRoot)
       } finally {
         oracleBuildMs = (oracleBuildMs ?? 0) + Number(process.hrtime.bigint() - started) / 1e6
       }
@@ -820,6 +840,12 @@ export async function runAnalyze(
   const replayed = rows.filter((r) => r.replay !== undefined)
   const skippedBy = new Map<string, number>()
   for (const r of replayed) if (r.replay!.lean.k === "skipped") skippedBy.set(skipClass(r.replay!.lean.reason), (skippedBy.get(skipClass(r.replay!.lean.reason)) ?? 0) + 1)
+  const leanCount = (k: LeanReplay["k"]): number => replayed.filter((r) => r.replay!.lean.k === k).length
+  const outsideBy = new Map<string, number>()
+  for (const r of replayed) {
+    const lean = r.replay!.lean
+    if (lean.k === "outside") outsideBy.set(lean.reason, (outsideBy.get(lean.reason) ?? 0) + 1)
+  }
   const statusCount = (status: ReplayStatus): number => replayed.filter((r) => r.replay!.status === status).length
   const summary = {
     functions: perFunction.length,
@@ -832,6 +858,10 @@ export async function runAnalyze(
     translationDivergences: replayed.reduce((n, r) => n + r.replay!.findings.filter((f) => f.json.k === "translation-divergence").length, 0),
     // Rows whose Lean side was skipped, per reason class (sorted: the report is deterministic).
     leanSkipped: Object.fromEntries([...skippedBy].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+    // The Lean side of every replayed row by outcome (every key present, so an oracle that crashes on every attempt is
+    // visible as `outside` beside `agree`), and the `outside` rows by reason (a crash, a timeout, a Lean `fail`).
+    leanOutcomes: { agree: leanCount("agree"), diverge: leanCount("diverge"), outside: leanCount("outside"), harness: leanCount("harness"), skipped: leanCount("skipped") },
+    leanOutside: Object.fromEntries([...outsideBy].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
     replayOutside: statusCount("outside"),
     replayFailed: statusCount("failed"),
     replayTimeout: statusCount("timeout"),

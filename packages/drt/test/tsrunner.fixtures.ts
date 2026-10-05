@@ -80,6 +80,11 @@ export function emitUncaught(): number { process.emit("uncaughtException" as nev
 export function leaky(): number { Promise.reject(new Error("rej")); return 9 }
 export function leakyTimer(): number { setTimeout(() => { throw new Error("t") }, 0); return 9 }
 export function leakyIn(ms: number): number { setTimeout(() => { void Promise.reject(new Error("mid")) }, ms); return 1 }
+export function leakyTimerIn(ms: number): number { setTimeout(() => { throw new Error("late " + ms) }, ms); return 9 }
+export function leakyRejectIn(ms: number): number { setTimeout(() => { void Promise.reject(new Error("late rejection " + ms)) }, ms); return 9 }
+export function leakyChain(): number { setTimeout(() => { setTimeout(() => { throw new Error("chained") }, 20) }, 20); return 9 }
+export function leakyUnref(): number { const t = setTimeout(() => { throw new Error("unref") }, 5); t.unref(); return 9 }
+export function leakyInterval(): number { setInterval(() => {}, 10); return 1 }
 export async function slow(ms: number): Promise<number> { await new Promise<void>((r) => setTimeout(r, ms)); return ms }
 export function leakyThenNever(): Promise<number> { void Promise.reject(new Error("own")); return new Promise<number>(() => {}) }
 export function leakyThenExit(): number { void Promise.reject(new Error("before exit")); setTimeout(() => process.exit(4), 30); return 1 }

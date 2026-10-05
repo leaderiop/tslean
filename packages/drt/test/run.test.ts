@@ -5,8 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { LeanAnswer, NodeCapture } from "../src/compare.ts"
-import { captureNode, classifyCase, makeCase, mergeReports, runDrt } from "../src/run.ts"
-import type { DrtFunction, DrtOptions } from "../src/run.ts"
+import { captureNode, classifyCase, makeCase, mergeReports, placeFaults, runDrt } from "../src/run.ts"
+import type { CallLedger, DrtCase, DrtFunction, DrtOptions } from "../src/run.ts"
 
 /* T-P4-05: Node-side observations against a hand-written fake oracle, and
  * `captureNode`. Nothing here needs the corpus or the real `tsl-oracle`; the
@@ -316,4 +316,39 @@ describe("captureNode: a bigint the call left behind (T-RUN-01, deviation 5)", (
     expect(v.slice(0, 2)).toEqual(["$: an instance of K (the model has plain values only)", "$.b: a bigint value"])
   })
 
+})
+
+/* ---------------- runner faults: which case's window each one surfaced in (D-06 A1; T-RUN-03 review F4) ---------------- */
+
+describe("placeFaults: a fault is placed on the case of the call after the one whose reply preceded it", () => {
+  const caseAt = (index: number): DrtCase => ({ index, args: [], request: `r${index}`, illTyped: false, illTypedReason: null, outside: null })
+  const fnNamed = (name: string): DrtFunction => ({ key: `v:m.ts#${name}`, module: "m.ts", name } as unknown as DrtFunction)
+  const a = fnNamed("a")
+  const b = fnNamed("b")
+  // Two spans of one module's runner: `a`'s three cases are calls 0-2, `b`'s two cases are calls 3-4.
+  const ledger: CallLedger = { issued: 5, spans: [{ base: 0, fn: a, cases: [caseAt(0), caseAt(1), caseAt(2)] }, { base: 3, fn: b, cases: [caseAt(0), caseAt(1)] }] }
+  const placed = (afterCall: number): [string, number] => {
+    const [p] = placeFaults(ledger, [{ message: "m", afterCall }])
+    return [p!.fn.name, p!.first.index]
+  }
+
+  it("inside the first span, across the span boundary, and in the second span", () => {
+    expect(placed(-1)).toEqual(["a", 0])
+    expect(placed(0)).toEqual(["a", 1])
+    expect(placed(1)).toEqual(["a", 2])
+    // After call 2 (a's last) the window is call 3: the FIRST case of the second span, which belongs to another function.
+    expect(placed(2)).toEqual(["b", 0])
+    expect(placed(3)).toEqual(["b", 1])
+  })
+
+  it("after the last reply (no later call) the fault belongs to the module's LAST case, in the last span", () => {
+    expect(placed(4)).toEqual(["b", 1])
+    expect(placed(40)).toEqual(["b", 1])
+  })
+
+  it("keeps the fault's own text and afterCall, and an empty or missing ledger places nothing", () => {
+    expect(placeFaults(ledger, [{ message: "boom", afterCall: 0 }])[0]).toMatchObject({ message: "boom", afterCall: 0 })
+    expect(placeFaults(undefined, [{ message: "m", afterCall: 0 }])).toEqual([])
+    expect(placeFaults({ issued: 0, spans: [] }, [{ message: "m", afterCall: 0 }])).toEqual([])
+  })
 })

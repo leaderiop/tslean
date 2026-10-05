@@ -6,7 +6,7 @@ import { typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
 import { openDifferentialProbe } from "../src/probe.ts"
 import type { ProbeEnv } from "../src/probe.ts"
-import { makeCase } from "../src/run.ts"
+import { ORACLE_START_FAILURE, makeCase, oracleStartFailure } from "../src/run.ts"
 import type { DrtFunction, OracleCommand } from "../src/run.ts"
 
 /* T-RUN-03 (D-06 Decision 6): the differential probe, one input on both sides, against a hand-written fake
@@ -26,6 +26,10 @@ export function withBig(x: number, u: bigint): number { return x }
 export function boom(n: number): number { throw new TypeError("too big") }
 export function leakyRejection(n: number): number { Promise.reject(new Error("rej")); return 9 }
 export function leakyTimer(n: number): number { setTimeout(() => { throw new Error("tick") }, 0); return 9 }
+export function lateTimer(n: number): number { setTimeout(() => { throw new Error("late tick") }, 50); return 9 }
+export function lateRejection(n: number): number { setTimeout(() => { void Promise.reject(new Error("late rej")) }, 30); return 9 }
+export function tooLateTimer(n: number): number { setTimeout(() => { throw new Error("too late") }, 600); return 9 }
+export function twice(n: number): number { return n }
 export async function leakyTimerAsync(n: number): Promise<number> { setTimeout(() => { throw new Error("tick") }, 0); await new Promise((r) => setTimeout(r, 30)); return 9 }
 let calls = 0
 export function counter(n: number): number { calls += 1; return calls }
@@ -44,6 +48,10 @@ const models = {
   leakyRejection: () => ({ ok: { int: "9" } }),
   leakyTimer: () => ({ ok: { int: "9" } }),
   leakyTimerAsync: () => ({ ok: { int: "9" } }),
+  lateTimer: () => ({ ok: { int: "9" } }),
+  lateRejection: () => ({ ok: { int: "9" } }),
+  tooLateTimer: () => ({ ok: { int: "9" } }),
+  twice: () => [{ ok: { int: "0" } }, { ok: { int: "0" } }],
   counter: () => ({ ok: { int: "1" } }),
 }
 let buf = ""
@@ -55,7 +63,7 @@ process.stdin.on("data", (chunk) => {
     const req = JSON.parse(buf.slice(0, nl)); buf = buf.slice(nl + 1)
     const model = models[req.fn.slice(req.fn.indexOf("#") + 1)]
     const out = model === undefined ? { error: "unknown function " + req.fn } : model(req.args)
-    process.stdout.write((out === null ? "not json" : JSON.stringify(out)) + "\\n")
+    for (const line of Array.isArray(out) ? out : [out]) process.stdout.write((line === null ? "not json" : JSON.stringify(line)) + "\\n")
   }
 })
 `
@@ -168,7 +176,13 @@ describe("the differential probe (T-RUN-03, D-06 Decision 6)", () => {
       expect(reason).toMatch(/^argument u \(.*\): .*bigint/)
       expect(run.request).toBeNull()
       expect(run.verdict).toBeNull()
+      // The call that could not be encoded has no TS capture to compare: its node is a harness note naming the argument,
+      // never the value the real call returned (the placeholder case is ill-typed by construction).
+      expect(run.node).toEqual({ k: "harness", message: reason })
       expect(asked).toBe(0)
+      // A caller's skip of a well-typed call keeps the real capture.
+      const kept = await probe.run(fn("inc"), [1], "caller")
+      expect(kept.node).toMatchObject({ k: "ok" })
       // The argument's position is named when the declaration carries no names.
       const { paramNames: _names, ...nameless } = fn("withBig", [NUM, BIGINT])
       const unnamed = await probe.run(nameless, [3, 0n])
@@ -212,6 +226,11 @@ describe("the differential probe (T-RUN-03, D-06 Decision 6)", () => {
       const run = await dead.run(fn("inc"), [1])
       expect(run.ts).toMatchObject({ k: "returned", value: 2 })
       expect(run.verdict).toEqual({ bucket: "outside", reason: "crash" })
+      // The probe keeps the comparator's word (DRT counts it as a crash); the cause is carried, so the replay adapter can
+      // tell a process that never started from a Lean crash mid-run (T-RUN-03 review F2).
+      const cause = run.lean.k === "answered" ? oracleStartFailure(run.lean.answer) : null
+      expect(cause).not.toBeNull()
+      expect(cause!.startsWith(ORACLE_START_FAILURE)).toBe(true)
     } finally {
       dead.close()
     }
@@ -294,13 +313,53 @@ describe("the differential probe (T-RUN-03, D-06 Decision 6)", () => {
       }, 60000)
     }
 
-    it("a timer fault raised after the reply is unobservable per-call (A1 item 6): the run is clean, the fault is never invented", async () => {
+    // T-RUN-03 review F1: the settle. Real timers firing well after the old 10 ms window, per-call (what `analyze` uses)
+    // and per-module; the results and the verdict never move.
+    for (const isolation of ["per-call", "per-module"] as const) {
+      for (const [name, message] of [["leakyTimer", "tick"], ["lateRejection", "late rej"], ["lateTimer", "late tick"]] as const) {
+        it(`${isolation}: ${name} (a timer that fires after the reply) is observed in ProbeRun.faults; the call's outcome and verdict are untouched`, async () => {
+          const probe = openDifferentialProbe(env(), isolation)
+          try {
+            const run = await probe.run(fn(name), [1])
+            expect(run.ts).toMatchObject({ k: "returned", value: 9 })
+            expect(run.verdict).toEqual({ bucket: "agree", outcome: "ok" })
+            // A per-call worker settles before its reply (placed before call 0's reply); a per-module worker is settled after it (placed after call 0).
+            expect(run.faults).toEqual([{ message, afterCall: isolation === "per-call" ? -1 : 0 }])
+            expect((await probe.run(fn("inc"), [1])).faults).toEqual([])
+          } finally {
+            probe.close()
+          }
+        }, 60000)
+      }
+    }
+
+    it("LIMIT: a timer later than the settle bound (100 ms) is not observed; the run is clean and the fault is never invented", async () => {
+      for (const isolation of ["per-call", "per-module"] as const) {
+        const probe = openDifferentialProbe(env(), isolation)
+        try {
+          const run = await probe.run(fn("tooLateTimer"), [1])
+          expect(run.ts).toMatchObject({ k: "returned", value: 9 })
+          expect(run.verdict).toEqual({ bucket: "agree", outcome: "ok" })
+          expect(run.faults, isolation).toEqual([])
+        } finally {
+          probe.close()
+        }
+      }
+    }, 60000)
+  })
+
+  describe("answers that cannot be paired with requests (EL-COMP-009 section 7.1)", () => {
+    it("an oracle line with no request pending is counted on the run that read it, once; the answer itself is still the paired one", async () => {
       const probe = openDifferentialProbe(env(), "per-call")
       try {
-        const run = await probe.run(fn("leakyTimer"), [1])
-        expect(run.ts).toMatchObject({ k: "returned", value: 9 })
+        const run = await probe.run(fn("twice"), [0])
+        expect(run.unsolicited).toBe(1)
         expect(run.verdict).toEqual({ bucket: "agree", outcome: "ok" })
-        expect(run.faults.length).toBeLessThanOrEqual(1)
+        // Reported once: the next call, whose answer is clean, carries none (the stray line of THAT call is its own).
+        const next = await probe.run(fn("inc"), [1])
+        expect(next.unsolicited).toBe(0)
+        const skipped = await probe.run(fn("inc", [NUM], { refused: "r" }), [1])
+        expect(skipped.unsolicited).toBe(0)
       } finally {
         probe.close()
       }

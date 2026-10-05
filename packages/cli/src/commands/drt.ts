@@ -285,9 +285,17 @@ async function runShards(args: DrtArgs, argv: readonly string[], root: string, o
   }
 }
 
-function printSummary(report: DrtReport, floorMet: boolean): void {
+/** The `drt:` totals line. `totals.divergences` counts cases; a runner fault belongs to none, so it is counted
+ * beside it (the gate fails on it all the same). */
+export function summaryLine(report: DrtReport): string {
   const t = report.totals
-  console.log(`drt: ${t.functions} functions, ${t.cases} cases: agree ${t.agree} (ok ${t.ok}, throw ${t.throw}), outside the model ${t.outOfModel} ${JSON.stringify(t.outside)}, divergences ${t.divergences}, flaky ${t.flaky}, harness ${t.harness}`)
+  const runnerFaults = report.divergences.filter((d) => d.kind === "fault").length
+  return `drt: ${t.functions} functions, ${t.cases} cases: agree ${t.agree} (ok ${t.ok}, throw ${t.throw}), outside the model ${t.outOfModel} ${JSON.stringify(t.outside)}, divergences ${t.divergences}${runnerFaults === 0 ? "" : ` (+ ${runnerFaults} runner fault(s): module behaviour that belongs to no case, a record beside the counts)`}, flaky ${t.flaky}, harness ${t.harness}`
+}
+
+function printSummary(report: DrtReport, floorMet: boolean): void {
+  console.log(summaryLine(report))
+  const t = report.totals
   for (const n of report.notRun) console.log(`drt: not run: ${n.key}: ${n.reason}`)
   for (const w of report.warnings) console.log(`drt: warning: ${w}`)
   for (const d of report.divergences) {

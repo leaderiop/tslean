@@ -530,7 +530,7 @@ export interface ReplayEvidence {
   /** The oracle request line (tsl-value/0) of the reported attempt, when its arguments were encodable. */
   readonly request: string | null
   /** The runner faults of every attempt, in order, one entry per message per attempt (the runner bounds the
-   * list; spec 010 §7: a replay that left faults is never reported as a clean confirmation). Never part of the verdict. */
+   * list; spec 010 §7: a fault the runner observes is reported wherever the replay is; its settle bound is the limit, EL-COMP-009 §8.3). Never part of the verdict. */
   readonly faults: readonly ReplayFault[]
   /** REFUTED only when the replay CONFIRMED the violation. */
   readonly verdict: ReplayVerdict
@@ -721,9 +721,10 @@ const capFaults = (faults: readonly ReplayFault[]): readonly ReplayFault[] => (f
 function attemptExtras(args: readonly unknown[], result: ReplayRun): Pick<ReplayEvidence, "lean" | "request" | "findings" | "faults"> {
   const { lean } = result
   const findings: ReplayFinding[] = []
-  // A divergence stands only against a TS value that was captured: when the call did not finish (timeout) there is
-  // none, so "timeout/ok" is the runner's story, told by the replay status, not a translation defect (Decision 7, row 7).
-  if (lean.k === "diverge" && !lean.kind.startsWith("timeout/")) {
+  // One rule (T-RUN-03 review F3): the Lean side of an attempt is `diverge` exactly when the attempt carries a
+  // translation-divergence finding, so the row's `lean`, its `findings` and the summary count never disagree. A target
+  // that has no TypeScript value to compare (the call timed out) reports `outside`, not `diverge` (the cli adapter does).
+  if (lean.k === "diverge") {
     findings.push({ k: "translation-divergence", args, request: result.request, kind: lean.kind, ts: lean.ts, lean: lean.lean })
   } else if (lean.k === "harness") {
     findings.push({ k: "harness", args, detail: lean.detail })

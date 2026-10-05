@@ -41,6 +41,12 @@ touches:
   - "packages/smt/test/support/scripted-target.ts"
   - "packages/smt/test/support/in-process-target.ts"
   - "packages/smt/test/reify.test.ts"
+  # review F1 (the settle: the runner waits for pending timers before a worker ends) and the review gaps (PROTOCOL 6.3):
+  - "packages/drt/src/tsrunner.ts"
+  - "packages/drt/test/tsrunner.test.ts"
+  - "packages/drt/test/tsrunner.fixtures.ts"
+  - "packages/cli/src/commands/drt.ts"
+  - "fixtures/README.md"
 kpis: [TSL-S8, TSL-S3]
 adrs: [ADR-EL-015, ADR-EL-014]
 evidence: []

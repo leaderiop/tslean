@@ -68,6 +68,9 @@ export interface TsRunnerOptions {
   readonly isolation: "per-call" | "per-module"
   /** Budget for importing the module (default 60000 ms). */
   readonly loadTimeoutMs?: number
+  /** The settle bound (ms, default `DEFAULT_SETTLE_MS`): how long a module's pending timers and I/O requests are
+   * waited for after a call returned, so that a fault they raise is observed. See `TsRunner.faults` for the exact limit. */
+  readonly settleMs?: number
 }
 
 /** A fault the user's module raised that belongs to no call: an unhandled rejection or an uncaught exception
@@ -85,13 +88,24 @@ export interface TsRunner {
   /** Workers replaced after a fault (a timeout, a death). */
   readonly restarts: number
   /** Faults that belong to no call, in arrival order (bounded: the first 1000). A call's outcome never depends on them.
-   * In `per-call` isolation the worker ends with its call, so a fault raised after the reply is not observable. */
+   *
+   * What is observable (the settle, T-RUN-03 review F1). A fault is observed when it is raised before its call's reply,
+   * or by a timer, immediate or I/O request that the module still held when the call returned and that completes within
+   * `settleMs` of that moment (a chain of them counts as one wait). A `per-call` worker settles before every reply; a
+   * `per-module` worker settles when `settle()` is called, once, after the last call, and a fault raised after a call
+   * replied and before the next one is placed after the first. NOT observable: a timer or request that completes later than
+   * `settleMs`, an `unref()`ed timer (the event loop does not hold it), and anything raised after `settle()`/`close()`. */
   faults(): readonly TsFault[]
+  /** Resolves when the module holds no pending timer or request, or `settleMs` after it was called: the faults it raised
+   * by then are in `faults()`. A no-op for `per-call` (every call settled before its reply) and after `close`. Never rejects. */
+  settle(): Promise<void>
   /** Pending calls resolve to `runner: died`; a `run` after `close` does the same without starting a worker. */
   close(): void
 }
 
 export const DEFAULT_LOAD_TIMEOUT_MS = 60000
+/** The default settle bound (ms). A timer armed with a delay below it is observed; one above it is not (see `TsRunner.faults`). */
+export const DEFAULT_SETTLE_MS = 100
 const MAX_FAULT_LOG = 1000
 
 /** The worker: imports the module once, then runs calls in arrival order. It
@@ -103,6 +117,9 @@ const NativePromise = Promise
 const defer = setImmediate
 const post = parentPort.postMessage.bind(parentPort)
 const onProcess = process.on.bind(process)
+const resourcesOf = process.getActiveResourcesInfo.bind(process)
+const pause = setTimeout
+const clock = performance.now.bind(performance)
 const listenersOf = process.listeners.bind(process)
 const PLAIN = new Set([Object.prototype, Array.prototype, Map.prototype, Set.prototype, null])
 const MAX_FACTS = 8
@@ -163,6 +180,19 @@ function ensureHandlers() {
   } catch {}
 }
 ensureHandlers()
+// The settle (T-RUN-03 review F1): after the user's code returned, wait until the worker holds no pending timer, immediate or I/O request, or until \`ms\` have passed. A fault raised by anything armed in time is then reported before the reply, not lost with the worker. It looks at what is armed, not at the clock: only a timer within the poll granularity of the bound is scheduling-dependent.
+// The worker's own port (the one the calls arrive on) is always held and is not the module's.
+const pending = () => resourcesOf().filter((kind) => kind !== "MessagePort").length
+async function settle(ms) {
+  const deadline = clock() + ms
+  for (;;) {
+    ensureHandlers() // user timers may remove them (process.removeAllListeners) while the worker settles
+    await new NativePromise((resolve) => defer(resolve))
+    if (pending() === 0) return
+    if (clock() >= deadline) return
+    await new NativePromise((resolve) => pause(resolve, 1))
+  }
+}
 let mod
 let loadError = null
 const queue = []
@@ -175,6 +205,8 @@ async function drain() {
     let reply
     if (loadError !== null) {
       reply = { id: call.id, runner: "load", message: loadError }
+    } else if (call.kind === "settle") {
+      reply = { id: call.id, ok: true, value: undefined, args: [], erased: [] }
     } else {
       let outcome
       try {
@@ -201,7 +233,11 @@ async function drain() {
       }
     }
     // One macrotask before the reply: a rejection raised by this call's synchronous or microtask part is reported (as a fault) before its reply, so the position of the fault among the replies does not depend on thread scheduling.
+    // A per-call worker ends with its reply, so it settles first (workerData.settleMs); a per-module worker settles on request, once, after its last call (a \`settle\` call).
     ensureHandlers()
+    if (call.kind === "settle") await settle(call.settleMs)
+    else if (workerData.settleMs > 0) await settle(workerData.settleMs)
+    ensureHandlers() // the module's own timers may have removed them again while it settled
     await new NativePromise((resolve) => defer(resolve))
     try {
       post(reply)
@@ -232,9 +268,16 @@ interface WorkerReply {
   readonly erased?: readonly Erased[]
 }
 
+/** The runner's own request to a per-module worker: settle, then reply (it consumes no call id and settles no call). */
+interface SettleCall {
+  readonly kind: "settle"
+  readonly settleMs: number
+  readonly timeoutMs: number
+}
+
 interface QueuedCall {
   readonly id: number
-  readonly call: TsCall
+  readonly call: TsCall | SettleCall
   readonly done: (r: TsOutcome) => void
 }
 
@@ -268,12 +311,15 @@ class Runner implements TsRunner {
   private readonly timeoutMs: number
   private readonly loadTimeoutMs: number
   private readonly perCall: boolean
+  private readonly settleMs: number
+  private nextSettleId = -1
 
   constructor(modulePath: string, options: TsRunnerOptions) {
     this.moduleUrl = pathToFileURL(isAbsolute(modulePath) ? modulePath : resolve(modulePath)).href
     this.timeoutMs = options.timeoutMs
     this.loadTimeoutMs = options.loadTimeoutMs ?? DEFAULT_LOAD_TIMEOUT_MS
     this.perCall = options.isolation === "per-call"
+    this.settleMs = options.settleMs ?? DEFAULT_SETTLE_MS
   }
 
   faults(): readonly TsFault[] {
@@ -298,7 +344,7 @@ class Runner implements TsRunner {
     this.ready = false
     let worker: Worker
     try {
-      worker = new Worker(WORKER_SOURCE, { eval: true, workerData: { moduleUrl: this.moduleUrl } })
+      worker = new Worker(WORKER_SOURCE, { eval: true, workerData: { moduleUrl: this.moduleUrl, settleMs: this.perCall ? this.settleMs : 0 } })
     } catch (failure) {
       this.worker = null
       this.failAll({ k: "runner", cause: "died", message: `cannot start the worker: ${messageOf(failure)}` })
@@ -332,7 +378,7 @@ class Runner implements TsRunner {
         }
         const head = this.queue[0]
         if (head === undefined || head.id !== reply.id) return
-        this.lastReplied = head.id
+        if (head.id >= 0) this.lastReplied = head.id
         this.queue.shift()
         head.done(outcomeOf(reply))
         if (this.perCall) this.recycle()
@@ -386,11 +432,12 @@ class Runner implements TsRunner {
     if (this.queue.length === 0) return
     const gen = this.generation
     const budget = this.queue[0]!.call.timeoutMs ?? this.timeoutMs
+    // A per-call worker settles before its reply: the settle is not the call's time.
     this.timer = setTimeout(() => {
       this.guarded(gen, () => {
         if (gen === this.generation) this.fault({ k: "timeout", ms: budget })
       })
-    }, budget)
+    }, budget + (this.perCall ? this.settleMs : 0))
   }
 
   private stop(): void {
@@ -420,7 +467,7 @@ class Runner implements TsRunner {
       return
     }
     const head = this.queue.shift()
-    if (head !== undefined) this.lastReplied = head.id
+    if (head !== undefined && head.id >= 0) this.lastReplied = head.id
     this.restarts += 1
     this.stop()
     head?.done(outcome)
@@ -449,6 +496,22 @@ class Runner implements TsRunner {
       return Promise.all(results)
     } catch (failure) {
       return Promise.resolve(calls.map((): TsOutcome => ({ k: "runner", cause: "died", message: `runner failure: ${messageOf(failure)}` })))
+    }
+  }
+
+  settle(): Promise<void> {
+    try {
+      if (this.closed || this.perCall || this.worker === null) return Promise.resolve()
+      const call: SettleCall = { kind: "settle", settleMs: this.settleMs, timeoutMs: this.settleMs + this.timeoutMs }
+      const done = new Promise<void>((resolve) => {
+        const q: QueuedCall = { id: this.nextSettleId--, call, done: () => resolve() }
+        this.queue.push(q)
+        if (this.ready) this.send(q)
+        if (this.queue.length === 1) this.armTimer()
+      })
+      return done
+    } catch {
+      return Promise.resolve()
     }
   }
 

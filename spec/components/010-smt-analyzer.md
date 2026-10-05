@@ -9,7 +9,7 @@
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.6 (2026-10-05): CCR-EL-198 — T-RUN-03 (C06.3, C06.8; D-06 Decisions 6, 7 and Amendment A1) revises §7: every replay attempt runs on the real TypeScript and on the Lean oracle, through drt's differential probe, in the port's words (`LeanReplay`); the Lean side never changes a verdict (the TS/Lean table), a TS/Lean disagreement is a translation-divergence finding carrying the tsl-value/0 request line and a `ts-lean drt --only` replay command, a comparator that cannot classify is a harness finding, and every skipped Lean side records its reason; `ts-lean analyze` takes `--oracle` and `--lean-replay`; the report is `smt-analyze/3` (`modules`, per row `lean`, `findings`, `replayStatus`, `faults`, summary counts); `replayStatus` names the TS side of the replay (`ok`, `thrown`, `outside`, `failed`, `timeout`), `failed` replacing the evidence value `error`, and a timeout is its own status. A runner fault (an unhandled promise rejection or an uncaught timer exception of the module, D-06 A1) is recorded in the evidence, the row and on stdout, never changes a verdict and is never reported as a clean confirmation. |
+> | Change History | 1.6 (2026-10-05): CCR-EL-198 — T-RUN-03 (C06.3, C06.8; D-06 Decisions 6, 7 and Amendment A1) revises §7: every replay attempt runs on the real TypeScript and on the Lean oracle, through drt's differential probe, in the port's words (`LeanReplay`); the Lean side never changes a verdict (the TS/Lean table), a TS/Lean disagreement is a translation-divergence finding carrying the tsl-value/0 request line and a `ts-lean drt --only` replay command, a comparator that cannot classify is a harness finding, and every skipped Lean side records its reason; `ts-lean analyze` takes `--oracle` and `--lean-replay`; the report is `smt-analyze/3` (`modules`, per row `lean`, `findings`, `replayStatus`, `faults`, summary counts); `replayStatus` names the TS side of the replay (`ok`, `thrown`, `outside`, `failed`, `timeout`), `failed` replacing the evidence value `error`, and a timeout is its own status. A runner fault (an unhandled promise rejection or an uncaught timer exception of the module, D-06 A1) is recorded in the evidence, the row and on stdout when the runner observes it (before the reply, or within its 100 ms settle bound: later timers are not observable), and never changes a verdict. One rule ties the row together: the Lean side is `diverge` exactly when the attempt has a translation-divergence finding (a TS timeout against a Lean value is `outside`); an oracle that cannot be started is `skipped: oracle unavailable: oracle could not start: …`, an oracle that dies mid-run is `outside: crash`; an oracle that writes an answer line with no request pending is a harness finding; the summary gains `leanOutcomes` and `leanOutside`. |
 > | Change History | 1.5 (2026-10-05): CCR-EL-197 — T-RUN-02 (C06.4, C06.5; D-06 Decisions 4, 5, 8) puts replay behind a port. Replay runs through `ReplayTarget` (`packages/smt/src/replay-target.ts`), which smt owns and the cli composes, so smt imports no execution code and no longer depends on the drt package; the confirmation rules (§7) are stated over the port's `TsReplay` and tested without spawning a process. Behaviour change: an engine call-stack `RangeError` used to be reported as a throw and so CONFIRMED a counterexample; stack overflow is excluded by the declared realm assumption "bounded recursion depth" (ADR-EL-012), so it is now `outside` the model and never confirms (a counterexample that only confirmed through a stack overflow becomes unconfirmed; no corpus or bench function recurses). A result, or an argument left behind by the call, carrying facts the structured clone erases (class instance, accessor, symbol keys, array hole) is likewise `outside`, and a runner failure or a timeout is `failed`; both are unconfirmed with a reason (`outside the model: …`, `replay failed: …`). |
 > | Change History | 1.4 (2026-09-30): CCR-EL-178 — T-PS-17 gives fractions their exact value. `jsFrac` carried only an identity witness, so an order question over a fraction was an uninterpreted `hv_le` with totality and partial antisymmetry but no transitivity (`a < b && b < c && c <= a` had unconfirmable havoc models), a fraction literal was not ordered against the integers (`x > -0.5` held for `x = -2^53`), and replay decoded fractions only to fixed representatives while re-solving blocked every fraction at a position, so a counterexample needing another magnitude (`0.25 < x < 0.5`) was never confirmed. Now `jsFrac` is the value split at its floor, `(jsFrac (fint Int) (fpart Real))` with the part in (0, 1) (§2): the failing order rows compare exact values (the real order, total and transitive, asked only of finite non-NaN operands, so NaN stays unordered), a literal is its exact binary64 value, negation is exact, a non-divisible quotient of safe integers has the quotient's floor, and `Math.floor/ceil/trunc/round` of a fraction are exact. Integers and reals never share a constraint (Z3 does not decide mixed ones such as `k < p < k + 1` over cast integers). Inputs and havoc results are well-formed (§2). Replay decodes a fraction first to the binary64 number nearest the model's value, then to the representative sets, and the re-solve block fixes the exact values (§7), so a second magnitude is tried. Implementation finding: a negative literal's part computed in binary64 (`-0.1 + 1` rounds) would misorder `-0.1` against the next double (a false BOUNDED, pinned by the harness shape `negLit`); it is computed over the rationals. |
 > | Change History | 1.3 (2026-09-30): CCR-EL-165 — T-PS-15 sharpens answers that were sound but unconfirmed or unknown. The order havoc is one function, `hv_le`: on the failing rows `a < b` is `!(b <= a)` and a fractional `a === b` is `a <= b && b <= a`, with totality and (a fraction against a non-fraction) antisymmetry asserted per application (§2); independent `hv_lt`/`hv_le` values let `!(a < b) && !(a >= b)` hold for a fraction and a number, a counterexample replay never confirmed. `Math.floor`, `Math.ceil`, `Math.trunc` and `Math.round` of one number are encoded (§2; they were unsupported, so `unknown`). Record inputs are decoded for replay and have defaults (§7; they were an "encoder bug"), and a record's number field read is a model failure when it is an unsafe integer (§6). An unconfirmed havoc counterexample is blocked and its query re-solved, a bounded number of rounds (§7). |
@@ -246,14 +246,24 @@ the Lean oracle); `packages/smt/src/reify.ts` implements it.
   model defect whether or not the TS side confirms the violation. The Lean
   side is `LeanReplay`: `agree`; `diverge` (the comparator's kind and both
   sides' text); `outside` (a Lean `fail`, `none`, timeout or crash, or a
-  Node call-stack overflow, ADR-EL-014); `harness` (the comparator could
-  not classify the pair, never agreement); or `skipped` with a reason.
+  Node call-stack overflow, ADR-EL-014, or a TypeScript call that timed out
+  where the model answered a value: no TypeScript value was captured to
+  disagree with, and a timeout is the machine's as much as the program's);
+  `harness` (the comparator could not classify the pair, or the oracle wrote
+  an answer line with no request pending, EL-COMP-009 §7.2; never
+  agreement); or `skipped` with a reason. **One rule:** the Lean side of an
+  attempt is `diverge` exactly when the attempt has a translation-divergence
+  finding, so a row's `lean`, its `findings` and the summary count never
+  disagree.
 - **Skips.** A Lean side is `skipped`, with its reason recorded, when the
   function has no oracle entry (`no oracle entry: <the translator's
   refusal>`), when an argument has no `tsl-value/0` form (`argument <name>
   (<path>): <why>`, for example `u: bigint`; the TS side still runs), when
   the oracle is unavailable (`oracle unavailable: <the toolchain problem or
-  the build's first error>`; `project/bench oracle build: T-RUN-04` until
+  the build's first error>`, or, for an executable that cannot be started,
+  `oracle unavailable: oracle could not start: <the system's message>`; an
+  `--oracle` path that does not exist is reported the same way up front. An
+  oracle that started and died mid-run is `outside: crash`, not a skip; `project/bench oracle build: T-RUN-04` until
   that task gives a project and the bench an oracle), when replay was
   disabled (`disabled`), or when the attempt never reached the target (`the
   replay did not run`). In corpus mode `tsl-oracle` is built lazily, once,
@@ -271,7 +281,8 @@ the Lean oracle); `packages/smt/src/reify.ts` implements it.
   | confirms | `skipped` | REFUTED | none (reason recorded) |
   | does not confirm | `diverge` | unconfirmed | translation divergence |
   | does not confirm | anything else | unconfirmed | as before |
-  | `outside` / `failed` / `timeout` | any | unconfirmed | a divergence only when Lean diverges from a captured TS value (a timeout is none) |
+  | `outside` / `failed` | any | unconfirmed | a divergence only when Lean diverges from a captured TS value |
+  | `timeout` | answers a value | unconfirmed | none (no TS value was captured: Lean side `outside`, reason `timeout/ok: …`) |
   | any | `harness` | as by the TS side | harness finding |
 
 - **Findings.** `ReplayEvidence.findings` holds, in attempt order, the
@@ -285,10 +296,17 @@ the Lean oracle); `packages/smt/src/reify.ts` implements it.
   The port carries the faults of each attempt (`ReplayRun.faults`);
   `ReplayEvidence.faults` lists them across attempts, one entry per message
   per attempt, and each is also a `fault` finding. A fault never changes the
-  verdict or the reason (a confirmed counterexample is still true), but a
-  replay that left faults is never reported as a clean confirmation: they
-  are reported wherever the replay is (the evidence, the report row and
-  stdout).
+  verdict or the reason (a confirmed counterexample is still true), and a
+  fault the runner observes is reported wherever the replay is (the
+  evidence, the report row and stdout), so such a replay is not reported as
+  a clean confirmation. **Limit.** Only a fault the runner observes is
+  reported (EL-COMP-009 §8.3): one raised before the reply of the call, or
+  by a timer, immediate or I/O request the module still holds when the call
+  returns and that completes within the runner's 100 ms settle bound (replay
+  runs every attempt in a fresh worker, which settles before its reply). A
+  timer later than the bound, an `unref()`ed timer and anything raised after
+  the attempt ends are not observable, so a replay whose module leaves only
+  such a fault carries none and is reported as it would be without it.
 - **Confirmation.** The module export is called once per attempt.
   - `threw` confirms (the bounded encoding has no throwing path).
   - `returned` is judged: for `spec` the real result must violate an
@@ -338,6 +356,9 @@ the Lean oracle); `packages/smt/src/reify.ts` implements it.
   `replayStatus`, and `faults` (`[{message, afterCall}]`, present only when
   the replay left some); and in `summary`, beside `queries`,
   `translationDivergences`, `leanSkipped` (rows per skip-reason class),
+  `leanOutcomes` (rows per Lean side: `agree`, `diverge`, `outside`,
+  `harness`, `skipped`, every key present) and `leanOutside` (the `outside`
+  rows per reason, so an oracle that crashes on every attempt is visible),
   `replayOutside`, `replayFailed`, `replayTimeout` and `replayFaults`. The
   report holds no time (the one-time `lake build tsl-oracle` goes to the
   timings file) and stays byte-identical across runs. stdout prints one line

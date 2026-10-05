@@ -9,6 +9,7 @@ import type { TsirType } from "@ts-lean/tsir"
 import { readTsirGoldens } from "../src/corpus.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { CORPUS } from "../src/pipeline/layout.ts"
+import { summaryLine } from "../src/commands/drt.ts"
 import { buildOracle, corpusFunctions, isOracleCommand } from "../src/pipeline/drt-corpus.ts"
 
 /* T-P4-05, moved here by T-PIPE-05 (C07.7): the DRT gate's own soundness
@@ -315,7 +316,8 @@ describe("a runner fault fails the gate as a `fault` divergence (D-06 A1)", () =
     expect(found[0]).toMatchObject({ key: "v:src/m.ts#leakyRejection", kind: "fault", status: "confirmed" })
     expect(found[0]!.detail).toContain("rej")
     expect(found[0]!.detail).toContain("may originate from an earlier call or a timer")
-    expect(found[0]!.occurrences).toBeGreaterThanOrEqual(1)
+    // One fault per call of the 20: the record counts every one of them (not a constant).
+    expect(found[0]!.occurrences).toBe(20)
     expect(found[0]!.minimal).not.toBeNull()
     expect(found[0]!.minimal!.node).toBe("fault: rej")
     // The fault is an additional observation beside the case verdicts: every case is still agree or outside, in the report's own counts.
@@ -337,6 +339,37 @@ describe("a runner fault fails the gate as a `fault` divergence (D-06 A1)", () =
     expect(found[0]!.detail).toContain("tick")
     expect(report.totals).toMatchObject({ cases: 20, divergences: 0, harness: 0 })
     expect(report.totals.agree + report.totals.outOfModel).toBe(20)
+  }, 120000)
+
+  // T-RUN-03 review F1: timers that fire long after the old 10 ms window. The module's runner settles (waits for the
+  // timers the module still holds, up to its bound) before its faults are read, so none of these passes.
+  for (const [name, cases, message] of [["leakyLate50", 20, "late50"], ["leakyRejectLate30", 20, "late30"], ["leakyLate15", 1, "late15"]] as const) {
+    it(`${name} (${cases} case(s)): a timer firing after the reply fails the gate as a \`fault\` divergence naming it`, async () => {
+      const report = await run([fnOf("m.ts", name)], cases)
+      expect(report.verdict).toBe("fail")
+      expect(faults(report)).toHaveLength(1)
+      expect(faults(report)[0]!.detail).toContain(message)
+      expect(report.totals).toMatchObject({ cases, divergences: 0, harness: 0 })
+    }, 120000)
+  }
+
+  it("a module of per-call isolation (mutatesCaptures) is settled before every reply: its late timer fails the gate too", async () => {
+    const report = await run([fnOf("m.ts", "leakyLate50", { mutatesCaptures: true }), fnOf("m.ts", "leakyTimer", { mutatesCaptures: true })], 3)
+    expect(report.verdict).toBe("fail")
+    expect(faults(report).map((d) => d.key)).toEqual(["v:src/m.ts#leakyLate50", "v:src/m.ts#leakyTimer"])
+  }, 120000)
+
+  it("LIMIT: a timer later than the settle bound (100 ms; here 600 ms) is not observed, so the gate passes: the documented limit (spec 009 section 8.3)", async () => {
+    const report = await run([fnOf("m.ts", "leakyLate600")], 3)
+    expect(faults(report)).toEqual([])
+    expect(report.verdict).toBe("pass")
+  }, 120000)
+
+  it("the summary line counts runner faults beside the case divergences (totals.divergences counts cases and stays 0)", async () => {
+    const report = await run([fnOf("m.ts", "leakyRejection")], 3)
+    expect(report.totals.divergences).toBe(0)
+    expect(summaryLine(report)).toContain("divergences 0 (+ 1 runner fault(s)")
+    expect(summaryLine(await run([fnOf("m.ts", "clean")], 3))).not.toContain("runner fault")
   }, 120000)
 
   it("a rejection raised when the module is imported belongs to the first case of its first function, and reproduces on every fresh worker", async () => {

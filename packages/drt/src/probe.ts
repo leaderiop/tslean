@@ -48,6 +48,10 @@ export interface ProbeRun {
   /** The runner faults (D-06 A1) that surfaced while this call ran: unhandled rejections and uncaught
    * exceptions of the module, which belong to no call. A fault never changes `ts`, `node` or `verdict`. */
   readonly faults: readonly TsFault[]
+  /** Answer lines the oracle process wrote with no request pending since the previous call of this probe (EL-COMP-009
+   * section 7.1: answers cannot then be paired with requests, so the Lean side of this call is suspect). Always 0 when
+   * the Lean side was skipped. */
+  readonly unsolicited: number
 }
 
 export interface DifferentialProbe {
@@ -73,6 +77,7 @@ export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "pe
   let oracle: OracleProcess | null = null
   let source: OracleCommand | { readonly unavailable: string } | undefined
   let closed = false
+  let attributed = 0 // stray oracle lines already reported on an earlier run
 
   const runnerOf = (fn: DrtFunction): TsRunner => {
     let runner = runners.get(fn.modulePath)
@@ -112,11 +117,16 @@ export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "pe
     }
     const call = { ...nodeCall(fn, c, env.codec), args: [...tsArgs] }
     const [leanSide, outcomes] = await Promise.all([lean, runner.run([call])])
+    await runner.settle() // per-module: the faults of what the call left pending (per-call settled before its reply)
     const ts = outcomes[0]!
     const wellTyped = skip === null || !c.illTyped
     const node: NodeCapture = wellTyped ? captureNode(fn, c, ts, env.codec) : { k: "harness", message: skip ?? "the arguments have no tsl-value/0 form" }
     const verdict = leanSide.k === "answered" ? classifyCase(c, node, leanSide.answer, signatureOf(fn), env.codec) : null
-    return { ts, node, lean: leanSide, verdict, request, faults: runner.faults().slice(faultsBefore) }
+    // A stray line is read when it arrives (the answer and a stray line in one chunk arrive together): one that comes
+    // later is reported by the next run.
+    const strays = oracle === null || leanSide.k !== "answered" ? 0 : oracle.unsolicited - attributed
+    attributed += strays
+    return { ts, node, lean: leanSide, verdict, request, faults: runner.faults().slice(faultsBefore), unsolicited: strays }
   }
 
   /** A probe whose own machinery failed is still a result: the call died, the Lean side did not run. */
@@ -127,6 +137,7 @@ export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "pe
     verdict: null,
     request: null,
     faults: [],
+    unsolicited: 0,
   })
 
   const closedRun = (): ProbeRun => ({
@@ -136,6 +147,7 @@ export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "pe
     verdict: null,
     request: null,
     faults: [],
+    unsolicited: 0,
   })
 
   return {

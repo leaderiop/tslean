@@ -110,6 +110,32 @@ describe("leanReplayOf: every Verdict bucket and LeanSide variant maps to the ri
     expect(leanReplayOf(skipped, { bucket: "agree", outcome: "ok" }, node)).toEqual({ k: "skipped", reason: "no oracle entry: refused" })
   })
 
+  it("a process that could not be started is a skip with its cause; a Lean crash mid-run stays outside (review F2)", () => {
+    const never: LeanSide = { k: "answered", answer: { k: "crash", detail: "oracle could not start: spawn /x/tsl-oracle ENOENT" } }
+    const verdict: Verdict = { bucket: "outside", reason: "crash" }
+    expect(leanReplayOf(never, verdict, node)).toEqual({ k: "skipped", reason: "oracle unavailable: oracle could not start: spawn /x/tsl-oracle ENOENT" })
+    const crashed: LeanSide = { k: "answered", answer: { k: "crash", detail: "oracle exited (code 1, signal null)" } }
+    expect(leanReplayOf(crashed, verdict, node)).toEqual({ k: "outside", reason: "crash" })
+  })
+
+  it("a TS timeout against a Lean value is outside, never a divergence without a finding (review F3); every other kind stays a divergence", () => {
+    for (const kind of ["timeout/ok", "timeout/throw"] as const) {
+      const lean = leanReplayOf(answered, { bucket: "divergence", kind, detail: "d" }, { k: "timeout", ms: 5000 } as unknown as NodeCapture)
+      expect(lean.k).toBe("outside")
+      expect(lean.k === "outside" ? lean.reason : "").toContain(`${kind}: the TypeScript call timed out`)
+    }
+    expect(leanReplayOf(answered, { bucket: "divergence", kind: "ok/throw", detail: "d" }, node).k).toBe("diverge")
+  })
+
+  it("answers with no request pending make the Lean side a harness finding, never agreement, whatever the pair says (review gap)", () => {
+    for (const verdict of [{ bucket: "agree", outcome: "ok" }, { bucket: "divergence", kind: "ok/ok", detail: "d" }, { bucket: "outside", reason: "crash" }] as const) {
+      expect(leanReplayOf(answered, verdict, node, 2)).toEqual({ k: "harness", detail: "the oracle wrote 2 answer line(s) with no request pending: answers cannot be paired with requests (EL-COMP-009 §7.1)" })
+    }
+    expect(leanReplayOf(answered, { bucket: "agree", outcome: "ok" }, node, 0)).toEqual({ k: "agree" })
+    // A skipped side ran no oracle: nothing to pair.
+    expect(leanReplayOf(skipped, null, node, 3)).toEqual({ k: "skipped", reason: "no oracle entry: refused" })
+  })
+
   it("an answered side with no verdict is a harness finding, never agreement", () => {
     expect(leanReplayOf(answered, null, node)).toEqual({ k: "harness", detail: "the oracle answered but the pair was not classified" })
   })
@@ -127,6 +153,7 @@ describe("leanReplayOf: every Verdict bucket and LeanSide variant maps to the ri
       verdict: { bucket: "agree", outcome: "ok" },
       request: '{"fn":"v:m.ts#f","args":[]}',
       faults: [{ message: "rej", afterCall: -1 }],
+      unsolicited: 0,
     }
     expect(replayRunOf(run)).toEqual({ ts: { k: "returned", value: 3 }, lean: { k: "agree" }, request: run.request, faults: [{ message: "rej", afterCall: -1 }] })
   })

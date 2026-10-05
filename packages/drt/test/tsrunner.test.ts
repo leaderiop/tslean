@@ -446,14 +446,116 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
     expect(values(await runner.run([call("countCall")]))).toEqual([4])
   })
 
-  it("a timer that throws in a per-call worker cannot hurt any call (the fault dies with the worker, or is recorded; never a call outcome)", async () => {
+  it("a timer that throws in a per-call worker is a fault of its call's window, never a call outcome (the worker settles before its reply)", async () => {
     for (let i = 0; i < 20; i += 1) {
       const runner = open("per-call")
       const outs = await runner.run([call("countCall"), call("leakyTimer"), call("countCall"), call("countCall")])
       expect(values(outs), `iteration ${i}`).toEqual([1, 9, 1, 1])
-      expect(runner.faults().length).toBeLessThanOrEqual(1)
+      expect(runner.faults(), `iteration ${i}`).toEqual([{ message: "t", afterCall: 0 }])
       runner.close()
     }
+  })
+
+  // T-RUN-03 review F1: the settle. Real timers firing well after the old 10 ms window; the exact limit is pinned.
+  describe("the settle: what is observable after a call returned", () => {
+    const leak = (name: string, ms?: number): TsCall[] => [call("countCall"), call(name, ...(ms === undefined ? [] : [ms])), call("countCall")]
+    for (const isolation of ["per-module", "per-call"] as const) {
+      for (const [name, ms, message] of [["leakyTimerIn", 15, "late 15"], ["leakyTimerIn", 50, "late 50"], ["leakyRejectIn", 30, "late rejection 30"], ["leakyRejectIn", 90, "late rejection 90"]] as const) {
+        it(`${name}(${ms}) is observed (${isolation}): a fault after the call, results unchanged`, async () => {
+          const runner = open(isolation)
+          const outs = await runner.run(leak(name, ms))
+          await runner.settle()
+          expect(values(outs)).toEqual(isolation === "per-module" ? [1, 9, 2] : [1, 9, 1])
+          expect(runner.faults().map((f) => f.message)).toEqual([message])
+          expect(runner.restarts).toBe(0)
+          runner.close()
+        })
+      }
+      it(`a chain of two timers (20 ms each) is one wait, observed (${isolation})`, async () => {
+        const runner = open(isolation)
+        await runner.run(leak("leakyChain"))
+        await runner.settle()
+        expect(runner.faults().map((f) => f.message)).toEqual(["chained"])
+        runner.close()
+      })
+    }
+
+    it("per-module: the fault of a timer is read after settle() only; the settle consumes no call id (the next call is still id 3)", async () => {
+      const runner = open("per-module")
+      await runner.run(leak("leakyTimerIn", 40))
+      await runner.settle()
+      expect(runner.faults()).toEqual([{ message: "late 40", afterCall: 2 }])
+      await runner.run([call("leaky")])
+      expect(runner.faults()).toEqual([{ message: "late 40", afterCall: 2 }, { message: "rej", afterCall: 2 }])
+      runner.close()
+    })
+
+    it("LIMIT: a timer later than the settle bound is not observed (the bound is the documented limit, widening it is a deliberate change)", async () => {
+      for (const isolation of ["per-module", "per-call"] as const) {
+        const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation, settleMs: 40 })
+        opened.push(runner)
+        const outs = await runner.run(leak("leakyTimerIn", 300))
+        await runner.settle()
+        expect(values(outs), isolation).toEqual(isolation === "per-module" ? [1, 9, 2] : [1, 9, 1])
+        expect(runner.faults(), isolation).toEqual([])
+        runner.close()
+      }
+    })
+
+    it("LIMIT: an unref()ed timer is not held by the event loop and is not observed", async () => {
+      const runner = open("per-call")
+      await runner.run(leak("leakyUnref"))
+      expect(runner.faults()).toEqual([])
+      runner.close()
+    })
+
+    it("a pending interval makes the settle last its bound and no longer; the call result is untouched", async () => {
+      const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation: "per-module", settleMs: 60 })
+      opened.push(runner)
+      const outs = await runner.run([call("leakyInterval")])
+      expect(values(outs)).toEqual([1])
+      const t = Date.now()
+      await runner.settle()
+      const took = Date.now() - t
+      expect(took).toBeGreaterThanOrEqual(50)
+      expect(took).toBeLessThan(2000)
+      expect(runner.faults()).toEqual([])
+      runner.close()
+    })
+
+    it("a clean module settles at once: the worker's own port is not something the module holds", async () => {
+      for (const isolation of ["per-module", "per-call"] as const) {
+        const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation, settleMs: 5000 })
+        opened.push(runner)
+        const started = Date.now()
+        await runner.run([call("countCall"), call("countCall")])
+        await runner.settle()
+        // A settle that waited on the port would last the whole 5000 ms bound.
+        expect(Date.now() - started, isolation).toBeLessThan(2500)
+        runner.close()
+      }
+    })
+
+    it("a per-call worker's settle is not the call's time: the call budget does not run out while the worker settles", async () => {
+      const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 100, isolation: "per-call", settleMs: 400 })
+      opened.push(runner)
+      const outs = await runner.run([call("leakyTimerIn", 250)])
+      expect(values(outs)).toEqual([9])
+      expect(runner.faults()).toEqual([{ message: "late 250", afterCall: -1 }])
+      runner.close()
+    })
+
+    it("settle() after close, on a runner that never started, and in per-call isolation resolves at once", async () => {
+      const unopened = open("per-module")
+      await unopened.settle()
+      const perCall = open("per-call")
+      await perCall.run([call("countCall")])
+      await perCall.settle()
+      const closed = open("per-module")
+      await closed.run([call("countCall")])
+      closed.close()
+      await closed.settle()
+    })
   })
 
   it("a rejection that fires while the NEXT call is running does not touch that call (it returns; the fault sits after the leaky call)", async () => {
@@ -461,8 +563,8 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
       const runner = open(isolation)
       const outs = await runner.run([call("countCall"), call("leakyIn", 30), asyncCall("slow", 200), call("countCall")])
       expect(values(outs), isolation).toEqual(isolation === "per-module" ? [1, 1, 200, 2] : [1, 1, 200, 1])
-      // A per-call worker ends with its call, so the timer never fires there.
-      expect(runner.faults(), isolation).toEqual(isolation === "per-module" ? [{ message: "mid", afterCall: 1 }] : [])
+      // Per-module: the 30 ms timer fires while the NEXT call runs, so it is placed after call 1. Per-call: the worker settles before call 1's reply, so the timer is observed there (placed after call 0, before call 1's reply).
+      expect(runner.faults(), isolation).toEqual([{ message: "mid", afterCall: isolation === "per-module" ? 1 : 0 }])
       expect(runner.restarts, isolation).toBe(0)
     }
   })

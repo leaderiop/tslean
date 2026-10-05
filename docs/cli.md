@@ -49,7 +49,10 @@ information and never changes a verdict.
   toolchain above (so nothing is built when no counterexample reaches
   replay; the one-time build is in `<out>.timings.json` as `oracleBuildMs`,
   never in the report). `--project` and `--bench` have no built oracle yet
-  (T-RUN-04): their Lean side is skipped with that reason.
+  (T-RUN-04): their Lean side is skipped with that reason. A path that does
+  not exist, or a file that cannot be executed, makes every Lean side
+  `skipped: "oracle unavailable: oracle could not start: ..."` (the oracle
+  never ran); an oracle that starts and dies is `outside: crash`.
 - `--lean-replay auto|off` (default `auto`): `off` skips the Lean side of
   every row with the reason `disabled`; the TypeScript replay still runs. Any
   other value is a usage error (exit 2).
@@ -60,10 +63,13 @@ The report is `smt-analyze/3` (no timestamps; byte-identical across runs):
 - On every REFUTED or unconfirmed row, after the existing `result`:
   - `lean`: `{k: "agree"}`, `{k: "diverge", kind, ts, lean}`,
     `{k: "outside", reason}`, `{k: "harness", detail}` or
-    `{k: "skipped", reason}`; a skip names why (`no oracle entry: <the
+    `{k: "skipped", reason}`. `diverge` holds exactly when the row has a
+    `translation-divergence` finding (a TypeScript timeout against a Lean
+    value is `outside`, reason `timeout/ok: ...`); a stray answer line from
+    the oracle is `harness`. A skip names why (`no oracle entry: <the
     translator's refusal>`, `argument <name> (...)` for an argument with no
     tsl-value form such as `u: bigint`, `oracle unavailable: <first
-    error>`, `disabled`, `project/bench oracle build: T-RUN-04`);
+    error>` (or `... oracle could not start: <message>`), `disabled`, `project/bench oracle build: T-RUN-04`);
   - `findings`: every attempt's `translation-divergence` (the TS and Lean
     sides disagree at an attempted input: a translator or model defect; it
     carries the tsl-value/0 `args`, the oracle `request` line and `replay:
@@ -74,9 +80,16 @@ The report is `smt-analyze/3` (no timestamps; byte-identical across runs):
   - `faults`: `[{message, afterCall}]`, present only when the replay left
     runner faults (an unhandled promise rejection or an uncaught timer
     exception of the module). A fault never changes the verdict or the exit
-    code, and a replay that left one is never printed without it.
+    code, and a fault the runner observes is printed with its replay. The
+    runner observes a fault raised before the call's reply, or by a timer or
+    I/O request the module still holds when the call returns and that
+    completes within 100 ms (a settle bound). A later timer, an `unref()`ed
+    timer, and anything raised after the replay ends are NOT observable: a
+    module that leaves only such a fault carries none.
 - `summary` gains `translationDivergences`, `leanSkipped` (rows per skip
-  class), `replayOutside`, `replayFailed`, `replayTimeout` and
+  class), `leanOutcomes` (rows per Lean side, every key present) and
+  `leanOutside` (`outside` rows per reason, so an oracle that crashes on every
+  attempt shows), `replayOutside`, `replayFailed`, `replayTimeout` and
   `replayFaults`.
 
 stdout prints one line per finding under its row: `  translation
@@ -84,7 +97,11 @@ divergence [kind]: TS ..., Lean ...  input {...}  request ...  replay: ...`,
 `  harness finding: ...` and, for a fault, `  fault: <message>`.
 
 `ts-lean drt` fails the gate for a module that leaves a runner fault: a
-divergence of kind `fault` whose reason names the message (EL-COMP-009 §8.3).
+divergence of kind `fault` whose reason names the message (EL-COMP-009 §8.3),
+under the same observability limit (a fault raised before a reply or within the
+100 ms settle bound; a later timer is not observed). `totals.divergences`
+counts cases, so the `drt:` summary line adds `(+ N runner fault(s) ...)` when
+the gate failed through fault records.
 
 ## Proof check units
 

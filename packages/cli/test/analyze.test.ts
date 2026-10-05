@@ -9,6 +9,7 @@ import {
   benchSet,
   counterexampleJson,
   counterexampleLine,
+  findingLines,
   formatTsl,
   NO_QUERY_REASON,
   parseAnalyzeArgs,
@@ -766,5 +767,22 @@ describe("the report parses as T-CLAIM-01's AnalyzeReportView (T-RUN-03)", () =>
     check(report)
     expect(report.modules.length).toBeGreaterThan(10)
     expect(report.modules.every((m) => m.path.startsWith("apps/"))).toBe(true)
+  })
+})
+
+describe("findingLines: the stdout lines under a replayed row (T-RUN-03)", () => {
+  const row = (texts: string[]): QueryVerdict => ({ verdict: "REFUTED", replay: { findings: texts.map((text) => ({ json: {}, text })) } }) as unknown as QueryVerdict
+
+  it("prints one line per distinct finding text, in order: the same fault leaked by several attempts is named once", () => {
+    expect(findingLines(row(["fault: rej", "translation divergence [ok/ok]: x", "fault: rej", "fault: other", "fault: rej"]))).toEqual([
+      "  fault: rej",
+      "  translation divergence [ok/ok]: x",
+      "  fault: other",
+    ])
+  })
+
+  it("a row with no replay or no findings prints nothing", () => {
+    expect(findingLines({ verdict: "BOUNDED" } as unknown as QueryVerdict)).toEqual([])
+    expect(findingLines(row([]))).toEqual([])
   })
 })

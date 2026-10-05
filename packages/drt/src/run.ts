@@ -246,6 +246,13 @@ interface Pending {
   readonly done: (answer: LeanAnswer) => void
 }
 
+/** The text a crash answer starts with when the oracle executable could not be started at all (missing, not
+ * executable): the model did not leave its fragment, there was no model to ask (T-RUN-03 review F2). */
+export const ORACLE_START_FAILURE = "oracle could not start: "
+
+/** The start failure carried by a `crash` answer (`oracle could not start: <message>`), or `null`. */
+export const oracleStartFailure = (answer: LeanAnswer): string | null => (answer.k === "crash" && answer.detail.startsWith(ORACLE_START_FAILURE) ? answer.detail : null)
+
 /** A long-lived `tsl-oracle` process answering pipelined requests in order.
  * A request with no answer within `timeoutMs` of becoming the head of the
  * queue is `div?`; a process that exits with requests pending answers the
@@ -307,7 +314,7 @@ export class OracleProcess {
       // never an uncaught `error` event (the probe never rejects, and neither does the process).
       if (gen !== this.generation) return
       this.child = null
-      if (this.queue.length > 0) this.fault({ k: "crash", detail: `oracle could not start: ${failure.message}` })
+      if (this.queue.length > 0) this.fault({ k: "crash", detail: `${ORACLE_START_FAILURE}${failure.message}` })
     })
   }
 
@@ -660,7 +667,7 @@ interface FunctionRun {
 /** The calls issued to one module's runner, in the order the runner numbered them (ids are assigned at `run`,
  * synchronously, so a span's `base` is exactly its first call's id). A runner fault names the id of the last
  * call whose reply preceded it (`afterCall`); the ledger turns that into the case whose window it surfaced in. */
-interface CallLedger {
+export interface CallLedger {
   issued: number
   readonly spans: { readonly base: number; readonly fn: DrtFunction; readonly cases: readonly DrtCase[] }[]
 }
@@ -701,7 +708,7 @@ export interface PlacedFault {
  * before the next reply, so the case of call `afterCall + 1` is the window; a fault after the last reply (or in
  * a module that served no later call) is attributed to the module's last case. It names the window only: the
  * runner cannot say which call, or timer, raised it. */
-function placeFaults(ledger: CallLedger | undefined, faults: readonly TsFault[]): PlacedFault[] {
+export function placeFaults(ledger: CallLedger | undefined, faults: readonly TsFault[]): PlacedFault[] {
   if (ledger === undefined || ledger.spans.length === 0) return []
   const last = ledger.spans[ledger.spans.length - 1]!
   return faults.map((fault): PlacedFault => {
@@ -723,9 +730,6 @@ export const FAULT_SEVERITY: "divergence" | "warning" = "divergence"
 export function describeFault(message: string, afterCall: number): string {
   return `the module left a runner fault: ${JSON.stringify(message)} (surfaced after call ${afterCall}; may originate from an earlier call or a timer)`
 }
-
-/** How long a per-module runner is given, after its last call, to report a fault raised right after that call's reply (ms). */
-const FAULT_SETTLE_MS = 10
 
 /** The prefix of the warning a fault becomes when `FAULT_SEVERITY` is `warning` (`mergeReports` keeps them). */
 const FAULT_WARNING = "runner fault: "
@@ -1026,10 +1030,9 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
           if (left === 0) {
             // The module's runner is done: read its faults (never a call outcome) before it closes.
             const runner = lane.workers.get(fn.module)
-            // A timer exception raised right after the last reply reaches the parent a moment later (a per-module
-            // runner outlives its calls); one macrotask-sized pause keeps it from being missed. Per-call modules end
-            // their worker with the reply, so there is nothing to wait for (A1 item 6).
-            if (runner !== undefined && !isolateModules.has(fn.module)) await new Promise<void>((done) => setTimeout(done, FAULT_SETTLE_MS))
+            // A timer or request the module still holds after its last call is waited for (the runner's settle bound,
+            // `TsRunner.faults` states the limit); a per-call runner settled before every reply.
+            if (runner !== undefined) await runner.settle()
             if (runner !== undefined) {
               for (const placed of placeFaults(lane.ledgers.get(fn.module), runner.faults())) runs.get(placed.fn.key)?.faults.push(placed)
             }

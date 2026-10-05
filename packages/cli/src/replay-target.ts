@@ -12,7 +12,7 @@
 // take, builds nothing.
 
 import { resolve } from "node:path"
-import { describeLean, describeNode, openDifferentialProbe } from "@ts-lean/drt"
+import { describeLean, describeNode, openDifferentialProbe, oracleStartFailure } from "@ts-lean/drt"
 import type { DifferentialProbe, DrtFunction, Erased, LeanSide, NodeCapture, OracleCommand, ProbeRun, TsOutcome, Verdict } from "@ts-lean/drt"
 import type { LeanReplay, ReplayRequest, ReplayRun, ReplayTarget, TsReplay } from "@ts-lean/smt"
 import { programTypeTable, valueCodec } from "@ts-lean/tsir"
@@ -60,13 +60,25 @@ export function tsReplayOf(outcome: TsOutcome): TsReplay {
  * for the pair, in the port's words. A skipped side keeps its reason; an answered one is `agree`, a divergence
  * (kind and both sides' text), `outside` (Lean fail / none / timeout / crash, or a Node call-stack overflow: ADR-EL-014)
  * or `harness` (the comparator could not classify, never agreement). Total over `Verdict` and `LeanSide`. */
-export function leanReplayOf(lean: LeanSide, verdict: Verdict | null, node: NodeCapture): LeanReplay {
+export function leanReplayOf(lean: LeanSide, verdict: Verdict | null, node: NodeCapture, unsolicited = 0): LeanReplay {
   if (lean.k === "skipped") return { k: "skipped", reason: lean.reason }
+  // An oracle that could not be started never ran: the model did not leave its fragment, there was none to ask (a
+  // skip with the cause, not `outside: crash`, which is a real Lean crash mid-run).
+  const startFailure = oracleStartFailure(lean.answer)
+  if (startFailure !== null) return { k: "skipped", reason: `oracle unavailable: ${startFailure}` }
   if (verdict === null) return { k: "harness", detail: "the oracle answered but the pair was not classified" }
+  // Answers that cannot be paired with requests (EL-COMP-009 section 7.1) make every pairing suspect, as in DRT:
+  // never agreement, whatever the paired answer says.
+  if (unsolicited > 0) return { k: "harness", detail: `the oracle wrote ${unsolicited} answer line(s) with no request pending: answers cannot be paired with requests (EL-COMP-009 §7.1)` }
   switch (verdict.bucket) {
     case "agree":
       return { k: "agree" }
     case "divergence":
+      // The call did not finish where the model returned: no TypeScript value was captured, so there is nothing to
+      // disagree with (D-06 Decision 7: a divergence stands only against a captured TS value, and a timeout is the
+      // machine's as much as the program's). It is `outside`, with the comparator's words, never `diverge` without a
+      // finding (T-RUN-03 review F3: `lean.k === "diverge"` holds exactly when the attempt has a translation-divergence finding).
+      if (verdict.kind.startsWith("timeout/")) return { k: "outside", reason: `${verdict.kind}: the TypeScript call timed out, so no TypeScript value was captured to compare with the model's answer (${describeLean(lean.answer)})` }
       return { k: "diverge", kind: verdict.kind, ts: describeNode(node), lean: describeLean(lean.answer) }
     case "outside":
       return { k: "outside", reason: verdict.reason }
@@ -81,7 +93,7 @@ export function leanReplayOf(lean: LeanSide, verdict: Verdict | null, node: Node
 
 /** One probe run as a replay run: the TS side, the Lean side, the oracle request line and the runner faults. */
 export function replayRunOf(run: ProbeRun): ReplayRun {
-  return { ts: tsReplayOf(run.ts), lean: leanReplayOf(run.lean, run.verdict, run.node), request: run.request, faults: run.faults.map((f) => ({ message: f.message, afterCall: f.afterCall })) }
+  return { ts: tsReplayOf(run.ts), lean: leanReplayOf(run.lean, run.verdict, run.node, run.unsolicited), request: run.request, faults: run.faults.map((f) => ({ message: f.message, afterCall: f.afterCall })) }
 }
 
 /** The probe's view of a TSIR function, for a program that is not the corpus (a `--project`, the bench's scratch

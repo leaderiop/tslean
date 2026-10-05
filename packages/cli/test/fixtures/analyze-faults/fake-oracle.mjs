@@ -1,6 +1,6 @@
 // A JSON-lines tsl-oracle stand-in (EL-COMP-009 §7.2) for the analyze-faults fixture: a faithful model of every
 // function (so the Lean side agrees with the real TypeScript): `bad`, `badLeaky` and `clean` are the integer
-// successor (`bad` and `badLeaky` answer 0 at 3), `leakyRejection` and `leakyTimer` answer 9. A fraction, an integer
+// successor (`bad` and `badLeaky` answer 0 at 3), `leakyRejection`, `leakyTimer` and the `leakyLate*` functions answer 9. A fraction, an integer
 // beyond 2^53 and a -0 are outside its model (`fail`).
 let buffer = ""
 const models = {
@@ -9,6 +9,10 @@ const models = {
   clean: (n) => n + 1n,
   leakyRejection: () => 9n,
   leakyTimer: () => 9n,
+  leakyLate50: () => 9n,
+  leakyRejectLate30: () => 9n,
+  leakyLate15: () => 9n,
+  leakyLate600: () => 9n,
 }
 const SAFE = BigInt(Number.MAX_SAFE_INTEGER)
 const answerOf = (fn, arg) => {

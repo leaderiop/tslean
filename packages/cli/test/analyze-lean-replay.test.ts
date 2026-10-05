@@ -113,7 +113,12 @@ describe("analyze --oracle <fake>: a translation divergence is a finding, never 
     expect(noFail.verdict).toBe("REFUTED")
     expect(noFail.lean).toEqual({ k: "agree" })
     expect(noFail.findings).toEqual([])
-    expect(r.report.summary).toMatchObject({ translationDivergences: 1, leanSkipped: {}, replayOutside: 0, replayFailed: 0, replayTimeout: 0, replayFaults: 0 })
+    expect(r.report.summary).toMatchObject({ translationDivergences: 1, leanSkipped: {}, leanOutcomes: { agree: 1, diverge: 1, outside: 0, harness: 0, skipped: 0 }, leanOutside: {}, replayOutside: 0, replayFailed: 0, replayTimeout: 0, replayFaults: 0 })
+    // One rule for the row, its findings and the summary (review F3): `lean` is `diverge` exactly when the row has a
+    // translation-divergence finding, and the summary counts those.
+    const replayed = r.report.functions.filter((row) => row.lean !== undefined)
+    for (const row of replayed) expect(row.lean!.k === "diverge", `${row.fn} [${row.query}]`).toBe(row.findings!.some((f) => f["k"] === "translation-divergence"))
+    expect(r.report.summary["translationDivergences"]).toBe(replayed.filter((row) => row.lean!.k === "diverge").length)
     const lines = r.stdout.split("\n").filter((l) => l.includes("translation divergence"))
     expect(lines).toHaveLength(1)
     expect(lines[0]).toContain("[ok/ok]")
@@ -129,6 +134,71 @@ describe("analyze --oracle <fake>: a translation divergence is a finding, never 
     expect(r.report.modules.map((m) => m.path)).toEqual(["src/leaky.ts", "src/m.ts"])
     for (const m of r.report.modules) expect(m.tsirHash).toMatch(/^[0-9a-f]{64}$/)
     expect(r.report.modules[0]!.tsirHash).not.toBe(r.report.modules[1]!.tsirHash)
+  })
+})
+
+describe("an oracle that never ran is a skip with its cause; one that ran and died is the model leaving its fragment (review F2)", { timeout: 120000 }, () => {
+  const project = ["--project", join(LEAN_REPLAY, "tsconfig.json")]
+  const replayedRows = (report: Report): Row[] => report.functions.filter((r) => r.verdict === "REFUTED" || r.verdict === "unconfirmed")
+  const strip = (rows: Row[]) => rows.map(({ lean: _l, findings: _f, ...rest }) => rest)
+
+  it("--oracle <a path that does not exist>: lean skipped `oracle unavailable: oracle could not start: ...` on every replayed row, verdicts and exit code unchanged", () => {
+    const r = analyze([...project, "--oracle", "/does/not/exist"])
+    const off = analyze([...project, "--lean-replay", "off"])
+    expect(r.code).toBe(0)
+    const rows = replayedRows(r.report)
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) expect(row.lean).toEqual({ k: "skipped", reason: "oracle unavailable: oracle could not start: /does/not/exist: no such file" })
+    expect(r.report.summary).toMatchObject({ leanSkipped: { "oracle unavailable": rows.length }, leanOutcomes: { outside: 0, skipped: rows.length }, translationDivergences: 0 })
+    expect(strip(r.report.functions)).toEqual(strip(off.report.functions))
+  })
+
+  it("--oracle <a file that exists but cannot be executed>: the spawn error is the same skip, with the system's message", () => {
+    const file = join(tmp(), "not-executable")
+    writeFileSync(file, "not a program\n", { mode: 0o644 })
+    const r = analyze([...project, "--oracle", file])
+    expect(r.code).toBe(0)
+    for (const row of replayedRows(r.report)) {
+      expect(row.lean?.k).toBe("skipped")
+      expect(row.lean?.reason).toMatch(/^oracle unavailable: oracle could not start: .*EACCES/)
+    }
+  })
+
+  it("an oracle that starts and dies at once is `outside: crash` on every row, visible in the summary (a Lean crash is the model's, not a skip)", () => {
+    const dead = join(tmp(), "dies.mjs")
+    writeFileSync(dead, "process.exit(3)\n")
+    const r = analyze([...project, "--oracle", dead])
+    expect(r.code).toBe(0)
+    const rows = replayedRows(r.report)
+    for (const row of rows) expect(row.lean).toEqual({ k: "outside", reason: "crash" })
+    expect(r.report.summary).toMatchObject({ leanSkipped: {}, leanOutcomes: { agree: 0, diverge: 0, outside: rows.length, harness: 0, skipped: 0 }, leanOutside: { crash: rows.length } })
+  })
+
+  it("an oracle that writes a stray answer line is a harness finding on the row, as in DRT, never agreement (review gap)", () => {
+    const stray = join(tmp(), "stray.mjs")
+    writeFileSync(stray, `
+let buf = ""
+process.stdin.setEncoding("utf8")
+process.stdin.on("data", (chunk) => {
+  buf += chunk
+  let nl
+  while ((nl = buf.indexOf("\\n")) >= 0) {
+    buf = buf.slice(nl + 1)
+    const line = JSON.stringify({ ok: { int: "0" } }) + "\\n"
+    process.stdout.write(line + line)
+  }
+})
+`)
+    const r = analyze([...project, "--oracle", stray])
+    expect(r.code).toBe(0)
+    const rows = replayedRows(r.report)
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) {
+      expect(row.lean?.k).toBe("harness")
+      expect(row.lean?.detail).toContain("answer line(s) with no request pending")
+      expect(row.findings?.some((f) => f["k"] === "harness")).toBe(true)
+    }
+    expect(r.report.summary).toMatchObject({ leanOutcomes: { harness: rows.length, agree: 0 }, translationDivergences: 0 })
   })
 })
 

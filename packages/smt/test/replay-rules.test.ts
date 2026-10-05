@@ -341,9 +341,11 @@ describe("the TS/Lean table (D-06 Decision 7): the verdict is the TS side's alon
     ["failed / diverge from a captured value", { k: "failed", reason: "died" }, diverge("shape"), "unconfirmed", "translation-divergence"],
     ["outside / agree", { k: "outside", reason: "erased" }, { k: "agree" }, "unconfirmed", "none"],
     ["failed / skipped", { k: "failed", reason: "died" }, { k: "skipped", reason: "x" }, "unconfirmed", "none"],
-    // A timeout is no captured TS value: the Lean answer cannot be said to diverge from it.
-    ["timeout / diverge (timeout/ok)", { k: "timeout", reason: "timed out" }, diverge("timeout/ok"), "unconfirmed", "none"],
-    ["failed / diverge (timeout/throw)", { k: "failed", reason: "died" }, diverge("timeout/throw"), "unconfirmed", "none"],
+    // One rule (review F3): `lean` is `diverge` exactly when the attempt has a translation-divergence finding. A target
+    // with no TS value to compare (the call timed out) reports `outside` (the cli adapter does), which records none.
+    ["timeout / diverge (timeout/ok) is still a divergence finding", { k: "timeout", reason: "timed out" }, diverge("timeout/ok"), "unconfirmed", "translation-divergence"],
+    ["failed / diverge (timeout/throw) is still a divergence finding", { k: "failed", reason: "died" }, diverge("timeout/throw"), "unconfirmed", "translation-divergence"],
+    ["timeout / outside (what the adapter reports for timeout/ok)", { k: "timeout", reason: "timed out" }, { k: "outside", reason: "timeout/ok: the TypeScript call timed out, so no TypeScript value was captured to compare with the model's answer" }, "unconfirmed", "none"],
     ["confirms / harness", confirms, { k: "harness", detail: "oracle protocol violation" }, "REFUTED", "harness"],
     ["does not confirm / harness", satisfies, { k: "harness", detail: "ambiguity" }, "unconfirmed", "harness"],
     ["failed / harness", { k: "failed", reason: "died" }, { k: "harness", detail: "node runner: died" }, "unconfirmed", "harness"],
@@ -358,6 +360,8 @@ describe("the TS/Lean table (D-06 Decision 7): the verdict is the TS side's alon
       expect(evidence.lean).toEqual(lean)
       expect(evidence.request).toBe(REQUEST)
       expect(evidence.findings.map((f) => f.k)).toEqual(finding === "none" ? [] : [finding])
+      // The row's `lean` and its findings never disagree: diverge <=> a translation-divergence finding.
+      expect(lean.k === "diverge").toBe(evidence.findings.some((f) => f.k === "translation-divergence"))
       if (finding === "translation-divergence" && lean.k === "diverge") {
         expect(evidence.findings[0]).toEqual({ k: "translation-divergence", args: [0], request: REQUEST, kind: lean.kind, ts: lean.ts, lean: lean.lean })
       }
