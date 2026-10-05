@@ -50,7 +50,6 @@ const TASKS_REQUIRED_FIELDS = [
 const TASKS_ARRAY_FIELDS = ["depends_on", "touches", "kpis", "adrs", "evidence", "decision", "findings", "fulfils", "relates"]
 
 const ACTIVE_STATUSES = new Set(["claimed", "in-progress", "review"])
-const PENDING_CCR_OK = new Set(["claimed", "in-progress", "review", "blocked", "needs-human"])
 const LANES = new Set(["process", "front", "lean", "translate", "drt", "smt", "adapters", "evidence", "legacy"])
 const SIZES = new Set(["S", "M", "L"])
 const PRIORITIES = new Set(["critical-path", "normal"])
@@ -230,13 +229,19 @@ export function loadPlan(root = process.cwd()) {
     }
   }
 
+  // CCR reservations are order-free (T-TRK-17): the register high-water is informational only. A register entry that
+  // names its task (`CCR-EL-NNN — T-ID (…`) pins that number to that task, so another task reserving it is a collision.
   let ccrHighWater = 0
   const registeredCcrs = new Set()
+  const registeredCcrOwners = new Map()
   try {
     const register = readFileSync(path.join(root, "spec", "README.md"), "utf8")
     for (const match of register.matchAll(/CCR-EL-(\d+)/g)) {
       registeredCcrs.add(match[0])
       ccrHighWater = Math.max(ccrHighWater, Number(match[1]))
+    }
+    for (const match of register.matchAll(/(CCR-EL-\d+) — (T-[A-Z0-9]+-(?:\d+[a-z]*(?:-F\d+)?|EXIT))\b/g)) {
+      if (!registeredCcrOwners.has(match[1])) registeredCcrOwners.set(match[1], match[2])
     }
   } catch (error) {
     if (error?.code !== "ENOENT") errors.push(`spec/README.md: ${error.message}`)
@@ -254,6 +259,7 @@ export function loadPlan(root = process.cwd()) {
     hasTasksRoot: own.present,
     ccrHighWater,
     registeredCcrs,
+    registeredCcrOwners,
     errors,
     tasksErrors: own.errors,
   }
@@ -367,17 +373,16 @@ export function validatePlan(plan) {
   const resolvedGates = plan.resolvedGates ?? new Set()
   const epics = plan.epics ?? new Map()
 
-  const checkCcr = (task, report, notAbove) => {
+  // A reservation must be well formed, unique across both roots, and not already registered by ANOTHER task. It need not
+  // exceed the register high-water: independent tasks reserve concurrently and merge in any order (T-TRK-17).
+  const checkCcr = (task, report) => {
     if (task.ccr === undefined || task.ccr === null) return
-    const match = /^CCR-EL-(\d{3})$/.exec(task.ccr)
-    if (match === null) report(`invalid ccr ${JSON.stringify(task.ccr)}`)
+    if (!/^CCR-EL-\d{3}$/.test(task.ccr)) report(`invalid ccr ${JSON.stringify(task.ccr)}`)
     else if (ccrOwners.has(task.ccr)) report(`duplicate ccr ${task.ccr} (also ${ccrOwners.get(task.ccr)})`)
     else {
       ccrOwners.set(task.ccr, task.id)
-      const number = Number(match[1])
-      if (number <= plan.ccrHighWater && !plan.registeredCcrs.has(task.ccr) && !PENDING_CCR_OK.has(task.status)) {
-        report(notAbove(`CCR-EL-${String(plan.ccrHighWater).padStart(3, "0")}`))
-      }
+      const registeredBy = plan.registeredCcrOwners?.get(task.ccr)
+      if (registeredBy !== undefined && registeredBy !== task.id) report(`${task.ccr} is already registered by ${registeredBy}`)
     }
   }
 
@@ -418,7 +423,7 @@ export function validatePlan(plan) {
     if (task.status === "needs-human" && (typeof task.human_gate !== "string" || task.human_gate.length === 0)) {
       planErrors.push(errorFor(task, "needs-human tasks must have a human_gate"))
     }
-    checkCcr(task, (message) => planErrors.push(errorFor(task, message)), (highWater) => `${task.ccr} is not higher than register high-water ${highWater}`)
+    checkCcr(task, (message) => planErrors.push(errorFor(task, message)))
   }
 
   // ── `.tasks` tasks: V1 schema · V2 unique ids and CCRs ──
@@ -448,7 +453,7 @@ export function validatePlan(plan) {
     if (Array.isArray(task.decision) && task.decision.length === 0) at("decision must cite at least one D-NN")
     const isExit = typeof task.id === "string" && task.id.endsWith("-EXIT")
     if (Array.isArray(task.findings) && task.findings.length === 0 && !isExit) at("findings must name at least one finding (only EXIT tasks may be empty)")
-    checkCcr(task, at, (highWater) => `${task.ccr} is not above the register high-water ${highWater}`)
+    checkCcr(task, at)
   }
 
   const union = new Map([...planById, ...own])

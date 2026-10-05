@@ -3,7 +3,7 @@ id: T-TRK-17
 title: "CCR reservations are unique but order-free: check-plan no longer forces independent tasks to merge in CCR order"
 phase: TRK
 lane: process
-status: claimed
+status: review
 owner: impl-T-TRK-17
 claimed_at: 2026-10-05
 size: S
@@ -57,3 +57,16 @@ Independent tasks reserve CCR numbers at claim time and merge in arbitrary order
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-05T10:10Z · impl-T-TRK-17 · claimed → review
+- Did: `scripts/check-plan.mjs` `checkCcr` no longer compares a reservation with the register high-water (`PENDING_CCR_OK` deleted); it keeps malformed/duplicate checks and adds "already registered by <other task>" from register entries of the form `CCR-EL-NNN — <task-id>`. `.plan/PROTOCOL.md` §5 CCR row states reservations are order-free. `tests/check-plan.test.ts`: the old high-water test replaced by four out-of-order scenarios. Filing: finding T18, TRK README, T-TRK-EXIT edge, V8 edges on T-TRK-10, T-TRK-12, T-BLT-09.
+- Acceptance: `pnpm vitest run tests/check-plan.test.ts` exit 0, 94 passed; `node scripts/check-plan.mjs` exit 0 (410 tasks valid); `pnpm check` exit 0 with 3 KNOWN-FAILURE lines (evaluate-decision differential); `--check-trackers` exit 0 on main after the claim commit 47002e02.
+- Tree: see commit; base 47002e02.
+- Baseline-only: no
+- Probes: M1 restore high-water check (killed, 1), M2 drop other-owner check (killed, 1), M3 owner check ignores id equality (killed, 2), M4 drop duplicate check (killed, 3). Survivors: none.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: scratch-clone dry run: old validator gives "CCR-EL-199 is not above the register high-water CCR-EL-201" (also T-RUN-03 198, status todo); new gives no CCR error.
+- Deviations: none. Register entries naming no task id are not owner-checked (only duplicates among tasks apply).
+- Open: none
+- Next: merge, then rebase the in-flight branches (T-BLT-05, T-FLOW-07, T-VAL-05, T-RUN-03, T-CHK-12 and any claimant of 196-202); no renumbering is needed.

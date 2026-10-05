@@ -306,11 +306,36 @@ describe("check-plan federation: V2 unique ids and CCRs across roots", () => {
     expect(errorsOf(root)).toContainEqual(expect.stringContaining("duplicate ccr CCR-EL-901 (also T-M0-01)"))
   })
 
-  it("rejects a .tasks CCR at or below the register high-water mark", () => {
-    const root = makePlan([], own({ id: "T-TRK-01", ccr: "CCR-EL-005", status: "done" }))
+  const withRegister = (root: string, text: string) => {
     mkdirSync(path.join(root, "spec"), { recursive: true })
-    writeFileSync(path.join(root, "spec", "README.md"), "CCR-EL-010 is registered\n")
-    expect(errorsOf(root)).toContainEqual(expect.stringContaining("CCR-EL-005 is not above the register high-water CCR-EL-010"))
+    writeFileSync(path.join(root, "spec", "README.md"), text)
+  }
+  const ccrErrors = (root: string) => errorsOf(root).filter((message) => message.includes("ccr") || message.includes("CCR-EL"))
+
+  it("accepts a reservation below the register high-water mark in every status (out-of-order merges)", () => {
+    for (const status of ["todo", "claimed", "review", "done"]) {
+      const root = makePlan([], own({ id: "T-TRK-01", ccr: "CCR-EL-199", status, owner: "a", claimed_at: "2026-10-01" }))
+      withRegister(root, "CCR-EL-201 — T-BLT-05 (registered first)\n")
+      expect(ccrErrors(root)).toEqual([])
+    }
+  })
+
+  it("accepts a reservation equal to a registered number whose entry names the same task", () => {
+    const root = makePlan([], own({ id: "T-TRK-01", ccr: "CCR-EL-199", status: "done" }))
+    withRegister(root, "CCR-EL-201 — T-BLT-05 (x)\nCCR-EL-199 — T-TRK-01 (own entry)\n")
+    expect(ccrErrors(root)).toEqual([])
+  })
+
+  it("rejects a reservation already registered by another task", () => {
+    const root = makePlan([], own({ id: "T-TRK-01", ccr: "CCR-EL-199", status: "review", owner: "a", claimed_at: "2026-10-01" }))
+    withRegister(root, "CCR-EL-199 — T-CHK-12 (someone else)\n")
+    expect(errorsOf(root)).toContainEqual(expect.stringContaining("CCR-EL-199 is already registered by T-CHK-12"))
+  })
+
+  it("still rejects a duplicate reservation below the high-water mark", () => {
+    const root = makePlan([], own({ id: "T-TRK-01", ccr: "CCR-EL-199" }, { id: "T-TRK-02", ccr: "CCR-EL-199" }))
+    withRegister(root, "CCR-EL-201 — T-BLT-05 (x)\n")
+    expect(errorsOf(root)).toContainEqual(expect.stringContaining("duplicate ccr CCR-EL-199 (also T-TRK-01)"))
   })
 })
 
