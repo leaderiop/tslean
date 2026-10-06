@@ -6,11 +6,11 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 12 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 23 | 53 % |
+| [TRK](epics/TRK/README.md) | 13 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 24 | 51 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 16 | 0 | 23 | 71 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 10 | 1 | 0 | 0 | 0 | 0 | 13 | 0 | 24 | 70 % |
+| [BLT](epics/BLT/README.md) | 13 | 1 | 0 | 0 | 0 | 0 | 13 | 0 | 27 | 67 % |
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 8 | 82 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 4 | 0 | 9 | 58 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 16 | 0 | 28 | 58 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 11 | 48 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 61 | 3 | 0 | 0 | 0 | 0 | 96 | 0 | 160 | 65 % |
+| **all** | 65 | 3 | 0 | 0 | 0 | 0 | 96 | 0 | 164 | 65 % |
 
-Sizes: S = 86, M = 52, L = 22 · remaining effort ≈ 72.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 90, M = 52, L = 22 · remaining effort ≈ 74.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -29,6 +29,7 @@ Sizes: S = 86, M = 52, L = 22 · remaining effort ≈ 72.5 agent-days (S = ½, M
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
+| [T-TRK-23](epics/TRK/tasks/T-TRK-23-probe-unsolicited-line-assertion-deterministic.md) | The probe test for an unsolicited oracle line awaits an explicit event instead of a time window, and a real regression still fails it |  | S | drt | — |
 | [T-VAL-06](epics/VAL/tasks/T-VAL-06-drt-generator-through-forms.md) | The DRT generator derives inputs through value forms; a declaration without a form is not run, with its oracle refusal text |  | M | drt | — |
 
 ## 3. External waits
@@ -85,6 +86,7 @@ Sizes: S = 86, M = 52, L = 22 · remaining effort ≈ 72.5 agent-days (S = ½, M
 | T20 | PROTOCOL §7 says the cheap gate runs "the `--check` form of every generator whose output … | T-TRK-20 (`todo`) | open |
 | T21 | `packages/smt/test/replay-inputs.test.ts` ("a * a + b * b + 1 ... the NaN counterexample … | T-TRK-22 (`todo`) | open |
 | T22 | PROTOCOL §7/§9 leave three process gaps: (a) nothing says an acceptance box may be ticked… | T-TRK-20 (`todo`) | open |
+| T23 | Test stability. `packages/drt/test/probe.test.ts` "an oracle line with no request pending… | T-TRK-23 (`todo`) | open |
 | B1 | `ts-lean analyze` crashes (exit 1, no report) on `f(x: number, u: bigint)` with an `ensur… | T-BUG-01 (`done`) | closed |
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
 | B3 | tsl-value/0 does not round-trip strings spelled `"NaN"`, `"+Inf"` or `"-Inf"`: `toJson` w… | T-BUG-03 (`done`) | closed |
@@ -131,6 +133,12 @@ Sizes: S = 86, M = 52, L = 22 · remaining effort ≈ 72.5 agent-days (S = ½, M
 | C03.19 | Test gap. T-BLT-07 deleted `libcall-rows.test.ts` and with it the pins that specific regi… | T-BLT-21 (`todo`) | open |
 | C03.20 | Evidence gap. The `pkg:` libCall `form: null` goldens (T-BLT-18) live in `packages/tsir/t… | T-BLT-22 (`todo`) | open |
 | C03.21 | Soundness-adjacent latent fragility. `findCallRefusal` does not reject `libCall` nodes in… | T-BLT-23 (`todo`) | open |
+| C03.22 | Latent type confusion. `lower/expr.ts#typeAt` casts a lowering `Diagnostic` to `TsirType`… | T-BLT-24 (`todo`) | open |
+| C03.23 | Ill-typed Lean (loud, not silent). The `Set.new:array` accepts rule does not compare the … | T-BLT-24 (`todo`) | open |
+| C03.24 | Coverage gap. The Map entries form refuses enum and literal-union keys (`new Map<Color, V… | T-BLT-25 (`todo`) | open |
+| C03.25 | Loud Lean failure (pre-existing). `new Map<K, V>()` and `new Map(new Map<K, V>())` emit a… | T-BLT-25 (`todo`) | open |
+| C03.26 | Diagnostic quality. When the constructor's result type is unmapped (`new Map(null)`, `new… | T-BLT-24 (`todo`) | open |
+| C03.27 | Test gap. The exported standalone `TsirExpr` codec skips `validateForms` (only `decodeTsi… | T-BLT-26 (`todo`) | open |
 | C04.1 | Because of B3, three consumers each patch around the codec: DRT's `unambiguousJson`, `ana… | T-BUG-03 (`done`), T-VAL-01 (`done`) | closed |
 | C04.2 | "Is type T encodable, and how?" has three owners that disagree: the oracle's `codec()`; `… | T-VAL-03 (`done`), T-VAL-04 (`done`), T-VAL-05 (`done`), T-VAL-06 (`todo`) | open |
 | C04.3 | Alias resolution is implemented five times (`compare.resolveType`, `reify.recordOf`, `enc… | T-VAL-04 (`done`), T-SRC-01 (`done`) | closed |
@@ -175,6 +183,7 @@ Sizes: S = 86, M = 52, L = 22 · remaining effort ≈ 72.5 agent-days (S = ½, M
 | C08.6 | No report combines PROVEN, BOUNDED, TESTED, REFUTED and ASSUMED per property; the rule "n… | T-CLAIM-05 (`todo`) | open |
 | C08.7 | Evidence documents (`tsl-report/0`, `smt-analyze/2`, the DRT report) do not record which … | T-CLAIM-01 (`done`), T-CLAIM-02 (`done`), T-CLAIM-03 (`todo`), T-CLAIM-04 (`done`), T-CLAIM-05 (`todo`) | open |
 | C08.8 | `claimInvariants` prints a recorded non-finite summary count (NaN, Infinity) as "recorded… | T-CLAIM-05 (`todo`) | open |
+| C08.9 | Spec/diagnostic gap. T-CLAIM-04 cites "EL-COMP-013 §7" for `judgeFidelity` and EL-COMP-00… | T-CLAIM-05 (`todo`) | open |
 | C09.1 | `tsapi.ts` only re-exports. About 113 checker calls are spread over 11 front files: `type… | T-CHK-01 (`done`), T-CHK-03 (`done`), T-CHK-04 (`done`), T-CHK-05 (`done`), T-CHK-07 (`done`) | closed |
 | C09.2 | Checker API shapes are adapted outside the adapter: `as unknown as` casts (`call-flows.ts… | T-CHK-03 (`done`), T-CHK-04 (`done`), T-CHK-06 (`done`) | closed |
 | C09.3 | `call-flows.ts#withScratch` snapshots and rolls back the type mapper's private caches fro… | T-CHK-02 (`done`) | closed |
@@ -231,7 +240,7 @@ Sizes: S = 86, M = 52, L = 22 · remaining effort ≈ 72.5 agent-days (S = ½, M
 - **W10** — T-FLOW-05 ✓, T-BLT-16 ✓, T-RUN-02 ✓, T-PIPE-05 ✓, T-PIPE-08 ✓, T-CHK-08 ✓
 - **W11** — T-FLOW-07 ✓, T-BLT-05 ✓, T-VAL-05 ✓, T-PIPE-09 ✓, T-PIPE-10 ✓, T-CHK-17 ✓
 - **W12** — T-FLOW-19 ✓, T-BLT-06 ✓, T-BLT-17 ✓, T-RUN-03 ✓, T-CLAIM-02 ✓, T-CHK-18 ✓
-- **W13** — T-BLT-20 ✓, T-RUN-04, T-CLAIM-04 ✓, T-CLAIM-06 ✓, T-CHK-06 ✓
+- **W13** — T-TRK-23, T-BLT-20 ✓, T-RUN-04, T-CLAIM-04 ✓, T-CLAIM-06 ✓, T-CHK-06 ✓
 - **W14** — T-FLOW-06 ✓, T-VAL-06, T-CLAIM-03, T-CHK-11, T-CHK-19 ✓, T-CHK-20 ✓, T-CHK-21 ✓
 - **W15** — T-FLOW-11 ✓, T-BLT-07 ✓, T-CLAIM-05, T-CHK-24, T-CHK-27 ✓
 - **W16** — T-FLOW-13 ✓, T-BLT-08, T-BLT-18 ✓, T-BLT-19, T-CLAIM-EXIT, T-OUT-05 ✓
@@ -247,8 +256,8 @@ Sizes: S = 86, M = 52, L = 22 · remaining effort ≈ 72.5 agent-days (S = ½, M
 - **W26** — T-TRK-03, T-CHK-15, T-CHK-16
 - **W27** — T-TRK-19, T-FLOW-22, T-PIPE-07
 - **W28** — T-TRK-14, T-FLOW-EXIT, T-VAL-07, T-PIPE-EXIT, T-CHK-23, T-CHK-25
-- **W29** — T-TRK-16, T-VAL-EXIT, T-CHK-26, T-OUT-09
-- **W30** — T-BLT-21, T-CHK-EXIT, T-OUT-EXIT
+- **W29** — T-TRK-16, T-BLT-24, T-VAL-EXIT, T-CHK-26, T-OUT-09
+- **W30** — T-BLT-21, T-BLT-25, T-BLT-26, T-CHK-EXIT, T-OUT-EXIT
 - **W31** — T-BLT-EXIT
 - **W32** — T-RUN-07
 - **W33** — T-TRK-09, T-RUN-EXIT
@@ -258,9 +267,9 @@ Sizes: S = 86, M = 52, L = 22 · remaining effort ≈ 72.5 agent-days (S = ½, M
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **30 agent-days** (★ in the tables).
+> Longest open chain by size weight: **30.5 agent-days** (★ in the tables).
 
-T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-CHK-26 → T-CHK-EXIT → T-RUN-07 → T-RUN-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
+T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-EXIT → T-RUN-07 → T-RUN-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -290,7 +299,8 @@ T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-
 | [T-TRK-20](epics/TRK/tasks/T-TRK-20-protocol-cheap-gate-lists-all-generators.md) ★ | PROTOCOL §7 cheap gate names every generator --check a translator or tsir change can move | `todo` | — | S |  | W35 | T-TRK-10, T-TRK-12, T-BLT-09 | D-01 | T20, T22 | — |
 | [T-TRK-21](epics/TRK/tasks/T-TRK-21-ccr-shape-boundary-rows.md) | Pin the checkCcr shape boundaries: a two-digit and a five-digit CCR are rejected as malformed | `todo` | — | S |  | W35 | T-TRK-18, T-TRK-10 | D-01 | T18 | — |
 | [T-TRK-22](epics/TRK/tasks/T-TRK-22-smt-replay-solver-timeout-under-load.md) | The smt replay-inputs NaN-counterexample test bounds its solver per test, so Z3 `unknown` at high load cannot flake it and a real `unknown` is still a failure | `todo` | — | S |  | W18 | T-TRK-06, T-RUN-05 | D-01 | T21 | — |
-| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W36 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22 | D-01, D-10, D-11, D-12 | — | — |
+| [T-TRK-23](epics/TRK/tasks/T-TRK-23-probe-unsolicited-line-assertion-deterministic.md) | The probe test for an unsolicited oracle line awaits an explicit event instead of a time window, and a real regression still fails it | `todo` | — | S |  | W13 | T-RUN-03 | D-01 | T23 | — |
+| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W36 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23 | D-01, D-10, D-11, D-12 | — | — |
 
 ### [BUG — Confirmed bugs](epics/BUG/README.md)
 
@@ -366,7 +376,10 @@ T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-
 | [T-BLT-21](epics/BLT/tasks/T-BLT-21-opaque-entries-pin.md) | A catalogue-level pin that the formerly pinned opaque built-ins stay opaque: no form, an opaque external from the facade/translator, one real-Lean elaboration | `todo` | — | S |  | W30 | T-BLT-07, T-BLT-09, T-TRK-14, T-TRK-16, T-PIPE-07 | D-03 | C03.19 | — |
 | [T-BLT-22](epics/BLT/tasks/T-BLT-22-pkg-goldens-follow-the-e400-gate.md) | When T-P5-03b lifts the TSL-E400 gate, move or supersede the pkg: libCall adapter goldens into the corpus and re-point their tests | `todo` | — | S |  | W17 | T-BLT-18, T-CHK-11, T-P5-03b | D-03 | C03.20 | — |
 | [T-BLT-23](epics/BLT/tasks/T-BLT-23-spec-libcall-guard.md) | Guard libCall nodes in spec expressions: findCallRefusal refuses them by kind (or accepts them deliberately), with a test | `todo` | — | S | soundness | W18 | T-BLT-18, T-RUN-05, T-P3-13 | D-03 | C03.21 | — |
-| [T-BLT-EXIT](epics/BLT/tasks/T-BLT-EXIT-blt-exit.md) | Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W31 | T-BLT-01, T-BLT-02, T-BLT-03, T-BLT-04, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-BLT-09, T-BLT-10, T-BLT-11, T-BLT-12, T-BLT-13, T-BLT-14, T-BLT-15, T-BLT-16, T-BLT-17, T-BLT-18, T-BLT-19, T-BLT-20, T-BLT-21, T-BLT-22, T-BLT-23 | D-03, D-09, D-10 | — | — |
+| [T-BLT-24](epics/BLT/tasks/T-BLT-24-constructor-forms-refusals-by-kind.md) ★ | Constructor forms refuse by kind: typeAt returns an explicit refusal, Set.new:array compares element types, and TSL-E205 names the argument kind | `todo` | — | S | soundness | W29 | T-BLT-08, T-FLOW-17, T-CHK-13, T-CHK-25, T-RUN-05 | D-03 | C03.22, C03.23, C03.26 | — |
+| [T-BLT-25](epics/BLT/tasks/T-BLT-25-map-empty-annotation-and-enum-keys.md) ★ | Constructor forms in Lean: annotate the empty Map/Set so Lean synthesizes the key type, and decide enum and literal-union keys of the entries form | `todo` | — | S |  | W30 | T-BLT-08, T-BLT-24, T-FLOW-16, T-FLOW-17, T-BLT-12, T-BLT-14, T-BLT-15, T-CHK-25, T-OUT-03, T-OUT-08, T-RUN-05 | D-03 | C03.24, C03.25 | — |
+| [T-BLT-26](epics/BLT/tasks/T-BLT-26-standalone-tsirexpr-codec-validates-forms.md) | The exported standalone TsirExpr codec runs validateForms (or is not exported), with a test | `todo` | — | S |  | W30 | T-BLT-08, T-BLT-24, T-CHK-25 | D-03 | C03.27 | — |
+| [T-BLT-EXIT](epics/BLT/tasks/T-BLT-EXIT-blt-exit.md) ★ | Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W31 | T-BLT-01, T-BLT-02, T-BLT-03, T-BLT-04, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-BLT-09, T-BLT-10, T-BLT-11, T-BLT-12, T-BLT-13, T-BLT-14, T-BLT-15, T-BLT-16, T-BLT-17, T-BLT-18, T-BLT-19, T-BLT-20, T-BLT-21, T-BLT-22, T-BLT-23, T-BLT-24, T-BLT-25, T-BLT-26 | D-03, D-09, D-10 | — | — |
 
 ### [VAL — Round-trip-safe tsl-value/0 codec](epics/VAL/README.md)
 
@@ -426,7 +439,7 @@ T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-
 | [T-CLAIM-02](epics/CLAIM/tasks/T-CLAIM-02-verify-reads-claims.md) | verify reads every level from claims; tsl-report/1 records module hashes; each register entry is ASSUMED | `done` | T-CLAIM-02-implementer | M | soundness | W12 | T-CLAIM-01, T-PIPE-04, T-P2-55, T-VAL-05 | D-08, D-10, D-11 | C08.1, C08.2, C08.5, C08.7 | — |
 | [T-CLAIM-03](epics/CLAIM/tasks/T-CLAIM-03-analyze-reads-claims.md) | analyze and smt report raw facts; claims judges BOUNDED and REFUTED; the SMT ladder has one owner | `todo` | — | M | soundness | W14 | T-CLAIM-01, T-CLAIM-06, T-RUN-04, T-PS-17 | D-08, D-10 | C08.3, C08.7 | — |
 | [T-CLAIM-04](epics/CLAIM/tasks/T-CLAIM-04-drt-report-hashes.md) | DRT reports record module hashes, and TESTED(K, seed) is defined as agreeing cases | `done` | implementer-claim04 | S |  | W13 | T-CLAIM-01, T-RUN-03, T-PIPE-05, T-P4-07 | D-08, D-10 | C08.4, C08.7 | — |
-| [T-CLAIM-05](epics/CLAIM/tasks/T-CLAIM-05-report-command.md) | ts-lean report: the combined per-property claims report and its gate (TSL-S8) | `todo` | — | M | soundness | W15 | T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-06, T-OUT-02 | D-08, D-10 | C08.8, C08.4, C08.5, C08.6, C08.7 | T-PS-07 |
+| [T-CLAIM-05](epics/CLAIM/tasks/T-CLAIM-05-report-command.md) | ts-lean report: the combined per-property claims report and its gate (TSL-S8) | `todo` | — | M | soundness | W15 | T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-06, T-OUT-02 | D-08, D-10 | C08.8, C08.4, C08.5, C08.6, C08.7, C08.9 | T-PS-07 |
 | [T-CLAIM-06](epics/CLAIM/tasks/T-CLAIM-06-rejudge-declaration-theorems-and-summary.md) | claimInvariants re-judges every per-declaration theorem status and recomputes the tsl-report/1 summary counts from the recorded evidence | `done` | implementer-T-CLAIM-06 | S | soundness | W13 | T-CLAIM-02 | D-08 | C08.1 | — |
 | [T-CLAIM-EXIT](epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W16 | T-CLAIM-01, T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-05, T-CLAIM-06 | D-08, D-10 | — | — |
 
@@ -459,9 +472,9 @@ T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-
 | [T-CHK-23](epics/CHK/tasks/T-CHK-23-trust-scan-survivor-tests.md) | Pin the trust scan's unknown-node behaviour: an any below a panicked node is recorded; the outcome-holder refusal is reached or removed | `todo` | — | S |  | W28 | T-CHK-20, T-CHK-12, T-PIPE-07, T-OUT-05, T-FLOW-11 | D-09 | C09.23 | — |
 | [T-CHK-24](epics/CHK/tasks/T-CHK-24-refuse-rest-function-types.md) | A function type with a rest parameter is refused by kind in the type mapper, not mapped to a one-list function type | `todo` | — | S | soundness | W15 | T-CHK-21, T-CHK-06, T-CHK-11 | D-09 | C09.25 | — |
 | [T-CHK-25](epics/CHK/tasks/T-CHK-25-rest-parameter-support.md) ★ | Real rest-parameter support: a TSIR rest flag, packing at call sites, spreading in the DRT call, Lean emission, and the TSL-E230 refusals lifted | `todo` | — | L |  | W28 | T-CHK-24, T-CHK-21, T-FLOW-22, T-BLT-06, T-BLT-07, T-FLOW-17, T-CHK-13, T-OUT-05, T-FLOW-18, T-BLT-19, T-VAL-06, T-RUN-03, T-RUN-05, T-RUN-06, T-CLAIM-04, T-CHK-14, T-CHK-16 | D-09 | C09.24 | — |
-| [T-CHK-26](epics/CHK/tasks/T-CHK-26-refused-enum-refuses-by-kind.md) ★ | A refused non-string enum refuses by kind in the type mapper, even when the enum is declared in the project | `todo` | — | S |  | W29 | T-CHK-11, T-CHK-13, T-CHK-24, T-CHK-25 | D-09 | C09.26 | — |
+| [T-CHK-26](epics/CHK/tasks/T-CHK-26-refused-enum-refuses-by-kind.md) | A refused non-string enum refuses by kind in the type mapper, even when the enum is declared in the project | `todo` | — | S |  | W29 | T-CHK-11, T-CHK-13, T-CHK-24, T-CHK-25 | D-09 | C09.26 | — |
 | [T-CHK-27](epics/CHK/tasks/T-CHK-27-tuples-test-pins-rest-call-code.md) | Repair the translate tuples test that still pins TSL-E217 for a call of a rest signature (main is red) | `done` | impl-T-CHK-27 | S | soundness | W15 | T-CHK-21 | D-09 | C09.27 | — |
-| [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) ★ | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W30 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27 | D-09, D-10 | — | — |
+| [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W30 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27 | D-09, D-10 | — | — |
 
 ### [OUT — Per-declaration translator outcomes](epics/OUT/README.md)
 

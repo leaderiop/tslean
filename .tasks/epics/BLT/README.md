@@ -35,6 +35,12 @@ When BLT is done, adding a built-in means one catalogue row, one `FACADE` entry,
 | C03.19 | The formerly pinned opaque built-ins are no longer pinned opaque | T-BLT-21 |
 | C03.20 | The `pkg:` libCall adapter goldens must follow the TSL-E400 gate when T-P5-03b lifts it | T-BLT-22 |
 | C03.21 | `findCallRefusal` does not reject `libCall` in spec positions (latent; shielded by E262) | T-BLT-23 |
+| C03.22 | `typeAt` casts a lowering Diagnostic to `TsirType` (latent; E103 also refuses) | T-BLT-24 |
+| C03.23 | `Set.new:array` does not compare element type with result type | T-BLT-24 |
+| C03.24 | The Map entries form refuses enum and literal-union keys (coverage) | T-BLT-25 |
+| C03.25 | Unannotated `JsMap.empty` for `new Map<K,V>()` / `new Map(new Map<K,V>())` | T-BLT-25 |
+| C03.26 | TSL-E205 reason does not name the argument kind when the result type is unmapped | T-BLT-24 |
+| C03.27 | The standalone `TsirExpr` codec skips `validateForms` | T-BLT-26 |
 
 ## Decisions
 - **D-03, the catalogue design (Option A′).**

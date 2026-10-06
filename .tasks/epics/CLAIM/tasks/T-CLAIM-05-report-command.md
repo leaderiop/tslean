@@ -27,7 +27,7 @@ adrs: [ADR-EL-015, ADR-EL-014]
 evidence: []
 ccr: null
 decision: [D-08, D-10]
-findings: [C08.8, C08.4, C08.5, C08.6, C08.7]
+findings: [C08.8, C08.4, C08.5, C08.6, C08.7, C08.9]
 fulfils: [T-PS-07]
 relates: [T-PS-09, T-P6-03a, T-P6-03b, T-P6-03c]
 ---
@@ -232,6 +232,12 @@ export function combineClaims(verify: VerifyReportView, smt: AnalyzeReportView, 
 ## Amendment (2026-10-05, `[claude-filer21]`): non-finite counts and the declaration-row status binding (C08.8)
 - **NaN and infinite summary counts.** The summary comparisons of `claimInvariants` (`packages/cli/src/claims.ts`, the two `summary.<k>: recorded <JSON.stringify(...)>` messages, about :403 and :496) print a recorded `NaN` or `Infinity` as `null` (`JSON.stringify`), indistinguishable from a recorded null. Render the recorded value with one helper that prints non-finite numbers as `NaN` / `Infinity` / `-Infinity` and everything else through `JSON.stringify`. Test in `claims.test.ts`: a hand-built document with `summary.proven = NaN` and one with `Infinity` report "recorded NaN" / "recorded Infinity", and a `null` reports "recorded null". Mutation: revert the helper and the NaN case fails by name.
 - **Per-declaration row statuses bound to the evidence.** The C08.7 amendment above binds `modules[].tsirHash` to the declarations' module paths and (gate, no-argument mode) to a fresh extraction. It does not state that each declaration row's extraction, translation and build status is bound to the recorded verify steps and TSIR module hashes. Extend the deliverables: `combineClaims` and the `tsl-claims/0` invariants re-derive, for every declaration row, the extraction, translation and build status from verify's recorded `steps` and `declarations[]` entries (the module's step status and the declaration's refusal or outcome) and require equality with the recorded row; a row claiming extracted / translated / built for a module with no `modules[]` hash entry, or whose verify step failed or was skipped, is a located violation. Tests: a hand-built document with one row's status flipped from refused to translated, and a build status ok under a failed build step, is rejected by name in `claims.test.ts` and through the gate with a path argument; mutation: skip the row re-derivation and both fail. (T-CLAIM-06 re-judges per-declaration theorem statuses and the summary counts only.)
+
+## Amendment (2026-10-06, `[claude-filer22]`): spec 013 §7 cites the TESTED definition; old DRT reports are refused with a hint (C08.9)
+T-CLAIM-04 (merged) cites "EL-COMP-013 §7" for `judgeFidelity`, and EL-COMP-009 §8.6 defines `TESTED(K, seed)` as the agreeing cases (ok and throw) with the DRT report's `modules` scope being every `apps/` module even under `--only`. Section 013 §7 does not exist yet; this task creates it, so it owes those citations.
+- **`spec/components/013-tsl-report.md` §7 (explicit line):** §7 must cite EL-COMP-009 §8.6 and restate the `TESTED(K, seed)` definition (K = agreeing cases, ok and throw; seed from the report), and the DRT report `modules` scope rule (every `apps/` module is recorded, even when the run used `--only`, so freshness is judged against all of them). The two citations must agree with 009 §8.6 word for word on K and on the scope; check with `rg -n "TESTED\(K, seed\)" spec/components/009-*.md spec/components/013-tsl-report.md`.
+- **Old DRT document refusal (`packages/cli/src/claims.ts` and `report.ts`):** a `tsl-drt-report/0` document must be refused with an actionable message: `unsupported document: tsl-drt-report/0 (regenerate the report: ts-lean drt --profile pr --out <dir>)`. Today `claimInvariants` says only `unsupported document: tsl-drt-report/0`. The same hint applies to any DRT format other than `tsl-drt-report/1`; `report` exits 2 (wrong format), the gate exits 1.
+- **Tests:** `claims.test.ts` and `report.test.ts`: a hand-built `tsl-drt-report/0` document is refused with the message containing `regenerate the report`; a document of another unknown format likewise. Mutation: drop the hint and both fail by name. A test also pins that 013 §7 mentions `9 §8.6`, `TESTED(K, seed)` and `modules` (a text check over the spec file, in `report.test.ts`).
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
