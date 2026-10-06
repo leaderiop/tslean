@@ -18,6 +18,8 @@ export const APPEND_ONLY = [
   "spec/process/definitions-of-done.md",
   // D-10 §10: the export block of @ts-lean/tsir, like the Lean import blocks.
   "packages/tsir/src/index.ts",
+  // D-03 / T-BLT-09: the import block of the ES built-in catalogue's area files (`builtins/es/<area>.ts`).
+  "packages/tsir/src/builtins/es/index.ts",
 ]
 
 /** D-11: deterministic outputs of in-repo generators whose staleness a `pnpm check` gate catches. Listed in

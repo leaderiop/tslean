@@ -47,6 +47,7 @@ Match the surrounding code. When this file is silent, follow the repo's existing
 - Component doc file numbers (`spec/components/0NN-*`) are ordering hints; the identifier is `SPEC-EL-<slug>` (EL-PROC-01 §2). This plan reserves 005 tsir-v0 · 006 jsnum · 007 ownership · 008 tsl-diagnostics · 009 drt-encoding · 010 smt-analyzer · 011 effect-adapter · 012 jsstring · 013 tsl-report · 014 jsarray · 015 jscollections · 016 construct-coverage.
 - New DoD merge-gate rows are numbered from **14** upward (the planned-gates table reserves 8–13; CC-P7).
 - ADRs follow template T-5; the title **is** the decision sentence.
+- A built-in call form (`FormId`, `packages/tsir/src/builtins/forms.ts`) is named in backticks in EL-COMP-014 §6.3, EL-COMP-015 or EL-COMP-012 §6, and a call form those texts name is a `FormId` (`scripts/check-builtin-ids.mjs`, check step 83).
 
 ## 5. Diagnostics (refusal codes)
 
@@ -80,7 +81,8 @@ A diagnostic is `{ code, message, span, hint? }`, where `span` = `{ file, start,
 | Extension point | How to add | Why |
 |---|---|---|
 | A `pnpm check` gate | a new `scripts/check-steps/NN-<slug>.mjs` exporting `{ title, run }`; bands 10–19 static, 40–49 Lean prep, 50–59 Lean builds, 60–69 packages, 70–79 front-end/TSIR, 80–89 DRT/SMT, 90–99 reports (T-M0-13) | no task edits `scripts/run-check.mjs` |
-| A library model (front-end) | a new `packages/front/src/registry/<area>.ts` (auto-loaded) | adapters don't collide |
+| A built-in model (ES catalogue) | a new `packages/tsir/src/builtins/es/<area>.ts` (one file per area) plus one import line in `packages/tsir/src/builtins/es/index.ts` (append-only); a modelled built-in form is a catalogue form + a `FACADE` row + the Lean facade + a grid row | areas don't collide; `check-builtin-ids` (step 83) keeps `builtins/ref.ts` the only id parser |
+| A library adapter (front-end) | a new `packages/front/src/registry/<area>.ts` (auto-loaded), for library adapters only (Effect, ADR-EL-016) | adapters don't collide |
 | A CLI subcommand | a new `packages/cli/src/commands/<name>.ts` (auto-loaded by `main.ts`) | extract/translate/verify/drt/analyze evolve independently |
 | A Lean grid area | a new `scripts/grids/<area>.mjs` + `lean/TsLean/Tests/Grid<Area>.lean` + one import line in `lean/TsLean/Tests.lean` | grids are built by `lake build TsLean.Tests` (step 51); a test not imported there never runs |
 | A Lean lib/exe | append a new stanza to `lakefile.toml`; use `~/.elan/bin/lake` in commands (as run-check does) | — |

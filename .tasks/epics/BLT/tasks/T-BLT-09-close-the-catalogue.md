@@ -19,10 +19,14 @@ touches:
   - "scripts/check-plan.mjs"
   - ".plan/PROTOCOL.md"
   - ".plan/CONVENTIONS.md"
+  - "packages/tsir/src/builtins/ref.ts"
+  - "packages/front/src/registry/index.ts"
+  - "spec/components/012-jsstring-semantics.md"
+  - "spec/README.md"
 kpis: []
 adrs: [ADR-EL-005]
 evidence: []
-ccr: null
+ccr: CCR-EL-216
 decision: [D-03, D-10]
 findings: [C03.2, C03.7]
 fulfils: []
