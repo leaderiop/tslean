@@ -3,9 +3,9 @@ id: T-BLT-19
 title: "Fix the stale tsir/0.3 text: spec 005 §8.2 last sentence, the spec 013 report example, and state what a migrated document's contentHash means"
 phase: BLT
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-BLT-19
+claimed_at: 2026-10-06T07:38Z
 size: S
 priority: normal
 depends_on: [T-BLT-06, T-CLAIM-02, T-CLAIM-05, T-CHK-06]
