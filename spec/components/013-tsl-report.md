@@ -515,6 +515,17 @@ located violation, never an exception (a defect of the checker itself would
 still fail closed as one `claims: internal error` violation). `summary` may
 hold only the claim levels, as own keys.
 
+**Size limits.** The checker is total on the size of a document too: it never spreads
+an array into a call (`push(...x)`, `Math.min(...x)` overflow the stack at about 120,000
+elements, a 1.5 MB document), so an array of 300,000 elements at any position of the
+five documents (claims, verify, smt, drt, divergences) is judged, not thrown on, and the
+gate reports its violations. `recorded` (every value a message prints) is cut after 200
+characters with a `...[truncated]` marker, so naming a 1,000,000-key object costs a
+bounded walk. `ts-lean report` refuses an input document with an array longer than
+`MAX_DOCUMENT_ARRAY` = 50,000 elements (the corpus has 327 declarations and 47 modules),
+or nested deeper than 256 levels, with a located exit 2 naming the flag, the path and
+the length, before combining anything.
+
 **By design (D-08).** An `unconfirmed` headline (a counterexample the replay
 did not confirm: an encoder bug, TSL-S8) is never a claim and is printed as
 "not a confirmed bug"; it does not fail the combined verdict, and

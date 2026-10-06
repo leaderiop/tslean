@@ -138,7 +138,7 @@ export function judgeSpec(queries: readonly QueryEvidence[]): Judgement {
       depths.push(q.depth)
     }
   }
-  return unconfirmed ?? unknown ?? { level: "BOUNDED", depth: Math.min(...depths) }
+  return unconfirmed ?? unknown ?? { level: "BOUNDED", depth: minOf(depths) }
 }
 
 /**
@@ -215,7 +215,7 @@ export function theoremBoundaries(
     if (seen.has(id)) continue
     seen.add(id)
     if (fidelity.get(id)?.level === "REFUTED") return [FIDELITY_REFUTED_BOUNDARY]
-    stack.push(...(deps.get(id) ?? []))
+    pushAll(stack, deps.get(id) ?? [])
   }
   return []
 }
@@ -324,6 +324,30 @@ export function excessiveDepth(doc: unknown): { readonly path: string } | undefi
   return undefined
 }
 
+/** No evidence document has an array this long (the corpus: 327 declarations, 47 modules); `ts-lean report` refuses an
+ * input with a longer one as a located exit 2 instead of combining 100,000s of rows into a report that violates its
+ * own invariants. `claimInvariants` itself has no cap: it is total on any width (its loops never spread an array into
+ * a call), so the gate and the fuzz still judge a wide document. */
+export const MAX_DOCUMENT_ARRAY = 50_000
+
+/** The path and length of the first array longer than MAX_DOCUMENT_ARRAY elements, or undefined (iterative; run it
+ * only on a value already known to be within MAX_DOCUMENT_DEPTH). */
+export function oversizedArray(doc: unknown): { readonly path: string; readonly length: number } | undefined {
+  type Node = { readonly v: unknown; readonly parent: Node | undefined; readonly key: string | number }
+  const stack: Node[] = [{ v: doc, parent: undefined, key: "" }]
+  for (let n = stack.pop(); n !== undefined; n = stack.pop()) {
+    if (typeof n.v !== "object" || n.v === null) continue
+    if (Array.isArray(n.v) && n.v.length > MAX_DOCUMENT_ARRAY) {
+      const parts: (string | number)[] = []
+      for (let at: Node | undefined = n; at !== undefined && at.parent !== undefined; at = at.parent) parts.unshift(at.key)
+      return { path: parts.join("."), length: n.v.length }
+    }
+    if (Array.isArray(n.v)) for (let i = 0; i < n.v.length; i++) stack.push({ v: n.v[i], parent: n, key: i })
+    else for (const key of Object.keys(n.v)) stack.push({ v: (n.v as Record<string, unknown>)[key], parent: n, key })
+  }
+  return undefined
+}
+
 /** The refusal of a document whose format is not one the claims know; a DRT report of another format names the
  * command that regenerates it (C08.9). */
 export function unsupportedDocument(named: unknown): string {
@@ -331,19 +355,113 @@ export function unsupportedDocument(named: unknown): string {
   return `unsupported document: ${text}${typeof named === "string" && /^tsl-drt-report\//.test(named) ? " (regenerate the report: ts-lean drt --profile pr --out <dir>)" : ""}`
 }
 
+/** The longest `recorded` text: a message names a value, it does not reprint it (a 1e6-key object in a document
+ * must not cost seconds to name, nor fill the output). */
+export const MAX_RECORDED_CHARS = 200
+const TRUNCATION_MARK = "...[truncated]"
+
+/** Append to a bounded buffer: past the bound the print stops (the sentinel is caught by `recorded`). */
+class RecordedStop extends Error {}
+
+/** Whether a value cut off by the print bound is nested deeper than MAX_DOCUMENT_DEPTH (the cut can hide it: 200
+ * opening brackets fill the bound at depth 200). Bounded: at most RECORDED_PROBE_NODES nodes are visited. */
+const RECORDED_PROBE_NODES = 20_000
+function nestedPastLimit(v: unknown): boolean {
+  const stack: [unknown, number][] = [[v, 0]]
+  for (let seen = 0, n = stack.pop(); n !== undefined && seen < RECORDED_PROBE_NODES; n = stack.pop(), seen++) {
+    const [x, depth] = n
+    if (typeof x !== "object" || x === null) continue
+    if (depth > MAX_DOCUMENT_DEPTH) return true
+    if (Array.isArray(x)) for (let i = 0; i < x.length && i < 64; i++) stack.push([x[i], depth + 1])
+    else {
+      let k = 0
+      for (const key in x) {
+        if (k++ >= 64) break
+        if (Object.hasOwn(x, key)) stack.push([(x as Record<string, unknown>)[key], depth + 1])
+      }
+    }
+  }
+  return false
+}
+
 /** A recorded value as a message prints it: `JSON.stringify` prints NaN and the infinities as `null`, which a
- * recorded `null` is not (C08.8), so non-finite numbers are named. */
+ * recorded `null` is not (C08.8), so non-finite numbers are named. The text is JSON, cut after MAX_RECORDED_CHARS
+ * characters with a truncation marker; the walk stops at the cut (its cost is bounded by the bound, not by the size
+ * of the value), and a value nested deeper than MAX_DOCUMENT_DEPTH on the way is named as too deep. */
 export function recorded(v: unknown): string {
   if (typeof v === "number" && !Number.isFinite(v)) return String(v)
-  if (excessiveDepth(v) !== undefined) return "<a value nested too deeply to print>"
+  let buf = ""
+  const put = (t: string): void => {
+    buf += t
+    if (buf.length > MAX_RECORDED_CHARS) throw new RecordedStop()
+  }
+  const walk = (x: unknown, depth: number): void => {
+    if (depth > MAX_DOCUMENT_DEPTH) throw new TypeError("deep")
+    if (x === null) return put("null")
+    switch (typeof x) {
+      case "string":
+        return put(JSON.stringify(x.length > MAX_RECORDED_CHARS + 2 ? x.slice(0, MAX_RECORDED_CHARS + 2) : x))
+      case "number":
+        return put(Number.isFinite(x) ? JSON.stringify(x) : "null")
+      case "boolean":
+        return put(x ? "true" : "false")
+      case "bigint":
+        throw new TypeError("unserializable")
+      case "object": {
+        if (Array.isArray(x)) {
+          put("[")
+          for (let i = 0; i < x.length; i++) {
+            if (i > 0) put(",")
+            const e: unknown = x[i]
+            if (e === undefined || typeof e === "function" || typeof e === "symbol") put("null")
+            else walk(e, depth + 1)
+          }
+          return put("]")
+        }
+        put("{")
+        let first = true
+        for (const k in x) {
+          if (!Object.hasOwn(x, k)) continue
+          const e: unknown = (x as Record<string, unknown>)[k]
+          if (e === undefined || typeof e === "function" || typeof e === "symbol") continue
+          if (!first) put(",")
+          first = false
+          put(JSON.stringify(k.length > MAX_RECORDED_CHARS + 2 ? k.slice(0, MAX_RECORDED_CHARS + 2) : k))
+          put(":")
+          walk(e, depth + 1)
+        }
+        return put("}")
+      }
+      default:
+        throw new TypeError("unserializable")
+    }
+  }
   try {
-    return String(JSON.stringify(v))
-  } catch {
+    if (v === undefined) return "undefined"
+    walk(v, 0)
+    return buf
+  } catch (e) {
+    if (e instanceof RecordedStop) return (nestedPastLimit(v) ? "<a value nested too deeply to print>" : buf.slice(0, MAX_RECORDED_CHARS) + TRUNCATION_MARK)
+    if (e instanceof TypeError && e.message === "deep") return "<a value nested too deeply to print>"
     // a value JSON cannot serialize (a BigInt): named, never thrown (the gate's contract is a located violation,
     // never an exception)
     return "<a value that is not serializable>"
   }
 }
+
+/** Push every element of `items` onto `target`. Never `target.push(...items)`: a call spread of an untrusted array
+ * puts every element on the stack, and an array of ~120k elements (a 1.5 MB document) throws RangeError. */
+export function pushAll<T>(target: T[], items: readonly T[]): void {
+  for (let i = 0; i < items.length; i++) target.push(items[i]!)
+}
+
+/** The least of a list of numbers (`Math.min(...xs)` overflows the stack on a long list); Infinity when empty. */
+export function minOf(xs: readonly number[]): number {
+  let m = Infinity
+  for (let i = 0; i < xs.length; i++) if (xs[i]! < m) m = xs[i]!
+  return m
+}
+
 const HEX64 = /^[0-9a-f]{64}$/
 const LEVEL_WORDS: ReadonlySet<string> = new Set(Object.keys(CLAIM_LEVEL_DEFINITIONS))
 
@@ -460,7 +578,7 @@ function verifyViolations(doc: Readonly<Record<string, unknown>>): string[] {
   const project = obj(doc.project) ? doc.project : undefined
   if (project === undefined) out.push("project: missing")
   else {
-    out.push(...modulesViolations("project.modules", project.modules, doc.verdict === "pass"))
+    pushAll(out, modulesViolations("project.modules", project.modules, doc.verdict === "pass"))
     const levels = obj(project.claimLevels) ? project.claimLevels : {}
     const sameKeys = Object.keys(levels).sort().join("\u0000") === Object.keys(CLAIM_LEVEL_DEFINITIONS).sort().join("\u0000")
     if (!sameKeys || Object.entries(CLAIM_LEVEL_DEFINITIONS).some(([k, v]) => levels[k] !== v)) out.push("project.claimLevels: not CLAIM_LEVEL_DEFINITIONS")
@@ -484,7 +602,7 @@ function verifyViolations(doc: Readonly<Record<string, unknown>>): string[] {
       if (!Array.isArray(t.boundaries) || !t.boundaries.every((b) => typeof b === "string")) out.push(`${at}.boundaries: not a string array`)
     })
   }
-  out.push(...declarationViolations(doc))
+  pushAll(out, declarationViolations(doc))
   if (!Array.isArray(doc.assumptions)) out.push("assumptions: missing or not an array")
   else {
     doc.assumptions.forEach((a, i) => {
@@ -527,7 +645,7 @@ function benchViolations(bench: unknown): string[] {
     }
     if (e.verdict === "unconfirmed" && typeof e.reason !== "string") out.push(`${at}: unconfirmed without a reason`)
     if (e.verdict === "BOUNDED" && (e.input !== undefined || e.result !== undefined)) out.push(`${at}: BOUNDED carries a replay record`)
-    out.push(...replayStatusViolations(at, e))
+    pushAll(out, replayStatusViolations(at, e))
   })
   if (bench.confirmedCount !== confirmed) out.push(`bench.confirmedCount: recorded ${recorded(bench.confirmedCount)}, re-judged ${confirmed}`)
   return out
@@ -545,7 +663,7 @@ function analyzeViolations(doc: Readonly<Record<string, unknown>>): string[] {
     groups.set(key, list)
     const query = row.query === "no-fail" ? "no-fail" : "spec"
     const hasReplay = row.input !== undefined && row.result !== undefined
-    out.push(...replayStatusViolations(at, row))
+    pushAll(out, replayStatusViolations(at, row))
     switch (row.verdict) {
       case "REFUTED":
       case "unconfirmed": {
@@ -586,7 +704,7 @@ function analyzeViolations(doc: Readonly<Record<string, unknown>>): string[] {
       if (doc.summary[k] !== n) out.push(`summary.${k}: recorded ${recorded(doc.summary[k])}, re-judged ${n}`)
     }
   }
-  out.push(...benchViolations(doc.bench))
+  pushAll(out, benchViolations(doc.bench))
   return out
 }
 
@@ -922,7 +1040,7 @@ export function combineClaims(
       for (let k = 0; k < depth; k++) {
         const source = [perQuery.spec[k], perQuery["no-fail"][k]].filter((x) => x !== undefined)
         sources.push(source.map((x) => x!.e))
-        refs.push(...source.map((x) => x!.i))
+        pushAll(refs, source.map((x) => x!.i))
       }
       const staleReason = staleOf("smt", module)
       const j = staleReason !== null ? { headline: staleJudgement("smt", staleReason), supporting: [], contradiction: false } : judgeSpecProperty(sources)
@@ -987,6 +1105,7 @@ export function combineClaims(
   }
   const rowOf = new Map(decls.map((d) => [d.id, d]))
   const mutable = new Map<string, TheoremClaim[]>()
+  const attributed = new Set<string>()
   for (const { t, i } of verifyTheorems) {
     const about = [...new Set(strs(t.about))].sort(byString)
     const evidence: TheoremEvidence = {
@@ -1003,19 +1122,22 @@ export function combineClaims(
       if (!rowOf.has(id)) continue
       const list = mutable.get(id) ?? []
       mutable.set(id, list)
-      if (!list.some((x) => x.name === claim.name)) list.push(claim)
+      if (!attributed.has(`${id}\u0000${claim.name}`)) {
+        attributed.add(`${id}\u0000${claim.name}`)
+        list.push(claim)
+      }
     }
   }
   const declarations: DeclarationClaims[] = decls.map((d) => ({ ...d, theorems: (mutable.get(d.id) ?? []).sort((a, b) => byString(a.name, b.name)) }))
 
   // --- the theorems' trust lists bound to the register and the declarations (F3)
-  reasons.push(...theoremBindingViolations(declarations, registerKind, (di, ti) => declarations[di]!.theorems[ti]!.ref))
+  pushAll(reasons, theoremBindingViolations(declarations, registerKind, (di, ti) => declarations[di]!.theorems[ti]!.ref))
   // --- the rows' statuses bound to the recorded steps and module hashes (C08.8)
   declarations.forEach((d, i) => {
     for (const v of rowStatusViolations(`declarations[${i}] (${d.id})`, d, stepMap, moduleSet)) reasons.push(v)
   })
   // --- C08.7: the modules cover exactly the declarations' modules
-  reasons.push(...moduleCoverageViolations(modules, declarations, registerModules))
+  pushAll(reasons, moduleCoverageViolations(modules, declarations, registerModules))
 
   const summary = summarize(declarations)
   const contradictions = contradictionsOf(declarations)
@@ -1029,7 +1151,7 @@ export function combineClaims(
   }
   findings.sort((a, b) => byString(a.id, b.id) || byString(a.kind, b.kind) || byString(a.detail, b.detail))
   for (const f of findings) reasons.push(`${f.id}: replay finding (${f.kind}): ${f.detail}`)
-  reasons.push(...divergencesFileViolations(divergences, ddoc))
+  pushAll(reasons, divergencesFileViolations(divergences, ddoc))
   const unique = [...new Set(reasons)]
   return {
     format: "tsl-claims/0",
@@ -1093,6 +1215,13 @@ function theoremBindingViolations(
   const out: string[] = []
   const rowById = new Map(declarations.map((d) => [d.id, d]))
   const first = new Map<string, { readonly text: string; readonly where: string }>()
+  // the theorem names of each row, built once (a `row.theorems.some(...)` per theorem is quadratic in the width)
+  const namesOfRow = new Map<DeclarationClaims, ReadonlySet<string>>()
+  const listsTheorem = (row: DeclarationClaims, name: string): boolean => {
+    let names = namesOfRow.get(row)
+    if (names === undefined) namesOfRow.set(row, (names = new Set(row.theorems.map((x) => x.name))))
+    return names.has(name)
+  }
   let modelFaultUsed = false
   declarations.forEach((d, di) => {
     d.theorems.forEach((t, ti) => {
@@ -1105,7 +1234,7 @@ function theoremBindingViolations(
       for (const id of t.about) {
         const row = rowById.get(id)
         if (row === undefined) out.push(`${here}.about: ${id} is not a declaration of this document`)
-        else if (!row.theorems.some((x) => x.name === t.name)) out.push(`${here}: about ${id}, whose row does not list theorem ${t.name}`)
+        else if (!listsTheorem(row, t.name)) out.push(`${here}: about ${id}, whose row does not list theorem ${t.name}`)
       }
       for (const b of t.boundaries) if (!TRUST_BOUNDARIES.has(b)) out.push(`${here}.boundaries: ${b} is not model-fault or ${FIDELITY_REFUTED_BOUNDARY}`)
       const reach = new Set<string>(t.about)
@@ -1140,7 +1269,7 @@ const propertyShape = (at: string, p: unknown): string[] => {
   if (!obj(p)) return [`${at}: not a property record`]
   const out = judgementShape(`${at}.headline`, p.headline)
   if (!Array.isArray(p.supporting)) out.push(`${at}.supporting: not an array`)
-  else p.supporting.forEach((j, i) => out.push(...judgementShape(`${at}.supporting[${i}]`, j)))
+  else p.supporting.forEach((j, i) => pushAll(out, judgementShape(`${at}.supporting[${i}]`, j)))
   if (typeof p.contradiction !== "boolean") out.push(`${at}.contradiction: not a boolean`)
   if (typeof p.ref !== "string" || p.ref === "") out.push(`${at}.ref: missing`)
   if (p.evidence === undefined || !serializable(p.evidence)) out.push(`${at}.evidence: missing or not serializable`)
@@ -1159,8 +1288,8 @@ function declarationShapeViolations(declarations: readonly unknown[]): string[] 
     if (typeof d.build !== "string") out.push(`${at}.build: not a string`)
     if (d.modelFault !== "none" && d.modelFault !== "possible" && d.modelFault !== "not-determined") out.push(`${at}.modelFault: ${recorded(d.modelFault)} is not none, possible or not-determined`)
     if (!isStrArr(d.deps)) out.push(`${at}.deps: not a string array`)
-    if (d.spec !== null) out.push(...propertyShape(`${at}.spec`, d.spec))
-    if (d.fidelity !== null) out.push(...propertyShape(`${at}.fidelity`, d.fidelity))
+    if (d.spec !== null) pushAll(out, propertyShape(`${at}.spec`, d.spec))
+    if (d.fidelity !== null) pushAll(out, propertyShape(`${at}.fidelity`, d.fidelity))
     if (!Array.isArray(d.assumed)) out.push(`${at}.assumed: not an array`)
     else d.assumed.forEach((a, j) => (obj(a) && typeof a.register === "string" && typeof a.kind === "string" && serializable(a) ? undefined : out.push(`${at}.assumed[${j}]: not an ASSUMED entry`)))
     if (!Array.isArray(d.theorems)) out.push(`${at}.theorems: not an array`)
@@ -1168,7 +1297,7 @@ function declarationShapeViolations(declarations: readonly unknown[]): string[] 
       d.theorems.forEach((t, j) => {
         const here = `${at}.theorems[${j}]`
         if (!obj(t) || typeof t.name !== "string") return void out.push(`${here}: not a theorem record`)
-        out.push(...propertyShape(here, t))
+        pushAll(out, propertyShape(here, t))
         for (const k of ["about", "boundaries", "assumed"]) if (!isStrArr(t[k])) out.push(`${here}.${k}: not a string array`)
         const ev = t.evidence
         if (!obj(ev) || typeof ev.name !== "string" || typeof ev.kernelChecked !== "boolean" || !isStrArr(ev.axioms)) out.push(`${here}.evidence: not {name, kernelChecked, axioms} of ${t.name}`)
@@ -1275,7 +1404,7 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
     if (!isHashList((inputs.drt as Readonly<Record<string, unknown>>).modules)) out.push("inputs.drt.modules: not a {path, tsirHash} list")
   }
   const verdictPass = doc.verdict === "pass"
-  out.push(...modulesViolations("modules", doc.modules, verdictPass))
+  pushAll(out, modulesViolations("modules", doc.modules, verdictPass))
   const levels = obj(doc.claimLevels) ? doc.claimLevels : {}
   const sameKeys = Object.keys(levels).sort().join("\u0000") === Object.keys(CLAIM_LEVEL_DEFINITIONS).sort().join("\u0000")
   if (!sameKeys || Object.entries(CLAIM_LEVEL_DEFINITIONS).some(([k, v]) => levels[k] !== v)) out.push("claimLevels: not CLAIM_LEVEL_DEFINITIONS")
@@ -1297,7 +1426,7 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
     })
   }
   if (!Array.isArray(doc.declarations)) return [...out, "declarations: missing or not an array"]
-  out.push(...declarationShapeViolations(doc.declarations))
+  pushAll(out, declarationShapeViolations(doc.declarations))
   if (out.length > 0) return out
   // freshness, re-derived from the hashes the evidence recorded
   if (inputs !== undefined && isHashList((inputs.smt as Readonly<Record<string, unknown>>)?.modules) && isHashList((inputs.drt as Readonly<Record<string, unknown>>)?.modules) && isHashList(doc.modules)) {
@@ -1324,7 +1453,7 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
     else if (previous !== undefined && !(previous < d.id)) out.push(`${at}: ${d.id} is out of order (sorted by id)`)
     seen.add(d.id)
     previous = d.id
-    out.push(...rowStatusViolations(at, { module: d.module, extraction: d.extraction, translation: d.translation, build: d.build }, steps, moduleSet))
+    pushAll(out, rowStatusViolations(at, { module: d.module, extraction: d.extraction, translation: d.translation, build: d.build }, steps, moduleSet))
     depsOf.set(d.id, strs(d.deps))
     if (!Array.isArray(d.deps)) out.push(`${at}.deps: not an array`)
     decls.push(d as unknown as DeclarationClaims)
@@ -1334,11 +1463,11 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
       if (!obj(sp) || !Array.isArray(sp.evidence) || !sp.evidence.every(Array.isArray)) out.push(`${at}.spec.evidence: not a list of sources`)
       else {
         const bad = sp.evidence.flatMap((src: unknown, a: number) => (src as unknown[]).flatMap((e, b) => queryEvidenceViolations(`${at}.spec.evidence[${a}][${b}]`, e)))
-        out.push(...bad)
+        pushAll(out, bad)
         if (bad.length === 0) {
           const reason = staleOf("smt", d.module)
           const j = reason !== null ? { headline: staleJudgement("smt", reason), supporting: [], contradiction: false } : judgeSpecProperty(sp.evidence as QueryEvidence[][])
-          out.push(...propertyMismatch(`${at}.spec`, sp, j))
+          pushAll(out, propertyMismatch(`${at}.spec`, sp, j))
         }
       }
       if (obj(sp) && (typeof sp.ref !== "string" || sp.ref === "")) out.push(`${at}.spec.ref: missing`)
@@ -1349,11 +1478,11 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
       if (!obj(f)) out.push(`${at}.fidelity: not a property record`)
       else {
         const bad = fidelityEvidenceViolations(`${at}.fidelity.evidence`, f.evidence)
-        out.push(...bad)
+        pushAll(out, bad)
         if (bad.length === 0) {
           const reason = staleOf("drt", d.module)
           const j = reason !== null ? { headline: staleJudgement("drt", reason), supporting: [], contradiction: false } : judgeFidelityProperty(f.evidence as Parameters<typeof judgeFidelityProperty>[0])
-          out.push(...propertyMismatch(`${at}.fidelity`, f, j))
+          pushAll(out, propertyMismatch(`${at}.fidelity`, f, j))
         }
         if (typeof f.ref !== "string" || f.ref === "") out.push(`${at}.fidelity.ref: missing`)
         if (obj(f.headline)) fidelityHeads.set(d.id, f.headline as unknown as Judgement)
@@ -1388,7 +1517,7 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
       if (!obj(ev) || !Array.isArray(ev.axioms) || !ev.axioms.every((a) => typeof a === "string") || typeof ev.kernelChecked !== "boolean" || ev.name !== t.name) {
         return void out.push(`${here}.evidence: not {name, kernelChecked, axioms} of ${t.name}`)
       }
-      out.push(...propertyMismatch(here, t, headline([judgeTheorem({ name: t.name, kernelChecked: ev.kernelChecked, axioms: ev.axioms as string[] })])))
+      pushAll(out, propertyMismatch(here, t, headline([judgeTheorem({ name: t.name, kernelChecked: ev.kernelChecked, axioms: ev.axioms as string[] })])))
       const about = Array.isArray(t.about) && t.about.every((a) => typeof a === "string") ? (t.about as string[]) : undefined
       if (about === undefined) return void out.push(`${here}.about: not a string array`)
       if (!about.includes(d.id as string)) out.push(`${here}: not about declaration ${JSON.stringify(d.id)}`)
@@ -1405,10 +1534,10 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
       if (typeof t.ref !== "string" || t.ref === "") out.push(`${here}.ref: missing`)
     })
   })
-  out.push(...theoremBindingViolations(decls, registerKind, (di, ti) => `declarations[${di}].theorems[${ti}]`))
+  pushAll(out, theoremBindingViolations(decls, registerKind, (di, ti) => `declarations[${di}].theorems[${ti}]`))
   // C08.7: the modules cover exactly the declarations' modules
   const shaped = decls.filter((d) => typeof d.module === "string" && obj(d.extraction))
-  out.push(...moduleCoverageViolations(modules, shaped, registerModules))
+  pushAll(out, moduleCoverageViolations(modules, shaped, registerModules))
   // summary, contradictions: re-derived
   if (obj(doc.summary)) {
     const want = summarize(decls.filter((d) => obj(d)))

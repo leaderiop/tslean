@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { toCanonicalJson } from "@ts-lean/tsir"
-import { MAX_DOCUMENT_DEPTH, combineClaims, claimInvariants, excessiveDepth, unsupportedDocument } from "../claims.ts"
+import { MAX_DOCUMENT_ARRAY, MAX_DOCUMENT_DEPTH, combineClaims, claimInvariants, excessiveDepth, oversizedArray, unsupportedDocument } from "../claims.ts"
 import type { AnalyzeReportView, ClaimsDocument, ClaimsInputs, DrtReportView, VerifyReportView } from "../claims.ts"
 
 /** `ts-lean report` (T-CLAIM-05, D-08 Decisions 3, 6, 7, 8; EL-COMP-013 §7): the combined per-property claims
@@ -63,7 +63,7 @@ Options:
   --help, -h            Show this help
 
 Exit codes: 0 the combined verdict is pass; 1 it is fail (the report is still written); 2 usage, an unreadable
-input or an input of the wrong format.
+input, an input of the wrong format, or an input nested deeper than 256 levels or with an array of more than 50000 elements.
 Gate: node scripts/check-report-claims.mjs [<tsl-claims.json>] re-judges every level of the document (no argument:
 builds the corpus's combined report first).`
 
@@ -86,6 +86,8 @@ function readJson(flag: string, path: string): { readonly doc: unknown; readonly
   }
   const deep = excessiveDepth(doc)
   if (deep !== undefined) throw new InputError(`${flag} ${path}: ${deep.path === "" ? "document" : deep.path} is nested deeper than ${MAX_DOCUMENT_DEPTH} levels (no evidence document is; not an output of ts-lean)`)
+  const wide = oversizedArray(doc)
+  if (wide !== undefined) throw new InputError(`${flag} ${path}: ${wide.path === "" ? "document" : wide.path} is an array of ${wide.length} elements, more than ${MAX_DOCUMENT_ARRAY} (no evidence document has one; not an output of ts-lean)`)
   return { doc, sha: sha256(text) }
 }
 

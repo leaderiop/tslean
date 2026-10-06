@@ -20,7 +20,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { moduleHash } from "../packages/tsir/src/index.ts"
-import { claimInvariants, recorded } from "../packages/cli/src/claims.ts"
+import { claimInvariants, pushAll, recorded } from "../packages/cli/src/claims.ts"
 import { readTsirGoldens } from "../packages/cli/src/corpus.ts"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -32,7 +32,8 @@ const txt = (x) => (typeof x === "string" ? x : recorded(x))
 
 /** The violations of a combined-report document (a parsed JSON value), and whether its verdict passes. */
 export function checkClaims(doc) {
-  const violations = [...claimInvariants(doc)]
+  const violations = []
+  pushAll(violations, claimInvariants(doc))
   if (doc === null || typeof doc !== "object" || doc.format !== "tsl-claims/0") violations.push("not a tsl-claims/0 document")
   else if (doc.verdict !== "pass") {
     violations.push(`verdict is ${recorded(doc.verdict)}, not pass`)
@@ -166,8 +167,8 @@ function gateCorpus() {
     if (doc === undefined) return 1
     const violations = checkClaims(doc)
     const fresh = readTsirGoldens(`${tmp}/tsir`).modules.map((m) => ({ path: m.path, tsirHash: moduleHash(m) }))
-    violations.push(...freshHashViolations(doc, fresh))
-    violations.push(...rowViolations(doc, readDoc(`${tmp}/verify.json`)))
+    pushAll(violations, freshHashViolations(doc, fresh))
+    pushAll(violations, rowViolations(doc, readDoc(`${tmp}/verify.json`)))
     const recorded = Array.isArray(doc.modules) ? doc.modules : []
     const code = finish(violations)
     if (code === 0) console.log(`check-report-claims: ok (${doc.declarations.length} declarations, ${recorded.length} module hashes re-derived from a fresh extraction)`)

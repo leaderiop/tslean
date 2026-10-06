@@ -1,10 +1,11 @@
+import { spawnSync } from "node:child_process"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { combineClaims } from "../src/claims.ts"
+import { MAX_DOCUMENT_ARRAY, MAX_RECORDED_CHARS, claimInvariants, combineClaims, recorded } from "../src/claims.ts"
 import { runReport } from "../src/commands/report.ts"
 import { combine, plain, resum, world } from "./support/claims-world.ts"
 import type { World } from "./support/claims-world.ts"
@@ -475,3 +476,186 @@ function sortKeys(v: unknown): unknown {
   if (v !== null && typeof v === "object") return Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys((v as Record<string, unknown>)[k])]))
   return v
 }
+
+describe("F6: a wide input (300,000 array elements) is a located violation or a refusal, never a RangeError", () => {
+  const WIDE = 300_000
+  const kinds = (n: number): unknown[][] => [
+    Array.from({ length: n }, (_, i) => `s${i}`),
+    Array.from({ length: n }, (_, i) => i),
+    Array.from({ length: n }, () => null),
+    Array.from({ length: n }, (_, i) => ({ id: `d${i}` })),
+  ]
+  const set = (doc: any, path: (string | number)[], v: unknown): void => {
+    const parent = path.slice(0, -1).reduce((a, k) => a[k], doc)
+    parent[path[path.length - 1]!] = v
+  }
+
+  it("the three positions the reviewer found (declarations, declarations[].theorems, project.modules) through combineClaims, claimInvariants and checkClaims", () => {
+    for (const [name, mutate] of [
+      ["declarations", (v: any, wide: unknown[]) => (v.declarations = wide)],
+      ["declarations[].theorems", (v: any, wide: unknown[]) => (v.declarations[0].theorems = wide)],
+      ["project.modules", (v: any, wide: unknown[]) => (v.project.modules = wide)],
+    ] as const) {
+      for (const wide of [kinds(WIDE)[0]!, kinds(WIDE)[3]!]) {
+        const w = world()
+        mutate(w.verify as any, wide)
+        let doc: any
+        expect(() => claimInvariants(w.verify), `${name} claimInvariants`).not.toThrow()
+        expect(claimInvariants(w.verify).length, `${name} claimInvariants`).toBeGreaterThan(0)
+        expect(() => (doc = plain(combine(w))), `${name} combine`).not.toThrow()
+        expect(doc.verdict, name).toBe("fail")
+        expect(doc.verdictReasons.length, name).toBeGreaterThan(0)
+        // the combined document itself, widened at its own arrays
+        const clean = plain(combine(world()))
+        for (const [at, field] of [["declarations", "declarations"], ["modules", "modules"], ["verdictReasons", "verdictReasons"]] as const) {
+          const d = structuredClone(clean)
+          d[field] = wide
+          expect(() => gate.checkClaims(d), `${at} checkClaims`).not.toThrow()
+          expect(gate.checkClaims(d).length, `${at}`).toBeGreaterThan(0)
+        }
+        const d2 = structuredClone(clean)
+        d2.declarations.find((x: any) => x.theorems.length > 0).theorems = wide
+        expect(gate.checkClaims(d2).length).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  /* Vitest workers have a larger stack than a `node` process, where a call spread of ~120k elements overflows: the
+   * tests that must kill a restored `push(...x)` run in a child process with node's default stack. */
+  const mutators: Record<string, string> = {
+    declarations: "(v, w) => { v.declarations = w }",
+    theorems: "(v, w) => { v.declarations[0].theorems = w }",
+    modules: "(v, w) => { v.project.modules = w }",
+  }
+  for (const [name, fn] of Object.entries(mutators)) {
+    for (const kind of [0, 3]) {
+      it(`default-stack child: claimInvariants, combineClaims and the CLI on ${name} with 300,000 elements (kind ${kind}) neither throw nor crash`, () => {
+        const w = world()
+        ;(w.verify as any).declarations ??= []
+        const wide = kinds(WIDE)[kind]!
+        const mutate = eval(fn) as (v: any, w: unknown[]) => void
+        mutate(w.verify, wide)
+        const f = files(w)
+        const probe = `
+          import { claimInvariants } from ${JSON.stringify(pathToFileURL(join(process.cwd(), "packages/cli/src/claims.ts")).href)}
+          import { readFileSync } from "node:fs"
+          const v = JSON.parse(readFileSync(${JSON.stringify(f.verify)}, "utf8"))
+          console.log(claimInvariants(v).length)`
+        const r = spawnSync(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", probe], { encoding: "utf8", maxBuffer: 1 << 28 })
+        expect(r.stderr.replace(/\(node:\d+\)[^\n]*\n/g, ""), `${name} claimInvariants`).not.toMatch(/RangeError/)
+        expect(r.status, `${name} claimInvariants exit`).toBe(0)
+        expect(Number(r.stdout.trim())).toBeGreaterThan(0)
+        const cli = spawnSync(process.execPath, ["--experimental-strip-types", "packages/cli/src/main.ts", "report", "--verify", f.verify, "--smt", f.smt, "--drt", f.drt, "--divergences", f.divergences, "--out", join(dir, "child-claims.json")], { encoding: "utf8", maxBuffer: 1 << 28 })
+        expect(cli.stderr, `${name} CLI stderr`).not.toMatch(/RangeError|Maximum call stack/)
+        expect(cli.status, `${name} CLI exit (2: the located refusal)`).toBe(2)
+        expect(cli.stderr).toMatch(/--verify .*: (declarations|declarations\.0\.theorems|project\.modules) is an array of 300000 elements, more than 50000/)
+        expect(cli.stderr.length).toBeLessThan(5000)
+      }, 120_000)
+    }
+  }
+
+  for (const field of ["declarations", "modules"]) {
+    it(`default-stack child: the gate (path mode) on a claims document with 300,000 ${field} is exit 1 with violations, not a crash`, () => {
+      const d = structuredClone(plain(combine(world())))
+      d[field] = kinds(WIDE)[0]
+      const file = put(`wide-${field}.json`, d)
+      const r = spawnSync(process.execPath, ["--experimental-strip-types", "scripts/check-report-claims.mjs", file], { encoding: "utf8", maxBuffer: 1 << 28 })
+      expect(r.stderr, field).not.toMatch(/RangeError|Maximum call stack/)
+      expect(r.status, field).toBe(1)
+    }, 120_000)
+  }
+  for (const name of ["claims.theorems", "claims.declarations.theorems.strings", "verify.theorems", "verify.theorems.about", "verify.modules.valid", "smt.functions.bounded", "judgeSpec.bounded", "drt.functions.strings"]) {
+    it(`default-stack child (${name}): 300,000 elements at the position are judged without a RangeError`, () => {
+      const r = spawnSync(process.execPath, ["--experimental-strip-types", join(process.cwd(), "packages/cli/test/support/wide-child.ts"), name], { encoding: "utf8", maxBuffer: 1 << 28 })
+      expect(r.stderr.replace(/\(node:\d+\)[^\n]*\n/g, ""), name).not.toMatch(/RangeError|Maximum call stack/)
+      expect(r.stdout, name).toMatch(/^ok \d+/)
+      expect(r.status, name).toBe(0)
+    }, 120_000)
+  }
+  it("ts-lean report refuses a 300,000-element array at any position with a located exit 2 (the cap is MAX_DOCUMENT_ARRAY = 50,000); a real-sized one is not refused", async () => {
+    expect(MAX_DOCUMENT_ARRAY).toBeGreaterThan(10_000)
+    for (const [which, mutate] of [
+      ["verify", (v: any) => (v.declarations = kinds(WIDE)[0])],
+      ["verify", (v: any) => (v.declarations[0].theorems = kinds(WIDE)[3])],
+      ["verify", (v: any) => (v.project.modules = kinds(WIDE)[0])],
+      ["smt", (v: any) => (v.modules = kinds(WIDE)[1])],
+      ["drt", (v: any) => (v.functions = kinds(WIDE)[2])],
+      ["divergences", (v: any) => (v.divergences = kinds(WIDE)[0])],
+    ] as const) {
+      const w = world()
+      mutate((w as any)[which])
+      err.length = 0
+      expect(await report(w), which).toBe(2)
+      expect(err.join("\n")).toMatch(/is an array of 300000 elements, more than 50000/)
+    }
+    const w = world()
+    w.verify.declarations = [...w.verify.declarations, ...Array.from({ length: 60 }, (_, i) => ({ ...w.verify.declarations[0], id: `v:z.ts#g${i}` }))]
+    expect(await report(w)).not.toBe(2)
+  })
+  it("the gate in path mode on a document with 300,000-element arrays is exit 1 (violations), not an exception", () => {
+    const clean = plain(combine(world()))
+    for (const field of ["declarations", "modules"]) {
+      const d = structuredClone(clean)
+      d[field] = kinds(WIDE)[0]
+      expect(checkFile(d), field).toBe(1)
+    }
+  })
+
+  it("seeded wide sweep: 150k-300k elements at every array path (depth <= 3) of all five documents never throws", () => {
+    const t0 = Date.now()
+    let n = 0
+    let state = 0x2545f491
+    const rnd = (): number => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 2 ** 32)
+    const base = world()
+    const arrayPaths = (v: unknown, at: (string | number)[], out: (string | number)[][]): void => {
+      if (at.length > 3) return
+      if (Array.isArray(v)) {
+        out.push(at)
+        // one representative element per array: the walk stays bounded
+        if (v.length > 0) arrayPaths(v[0], [...at, 0], out)
+      } else if (typeof v === "object" && v !== null) for (const [k, x] of Object.entries(v)) arrayPaths(x, [...at, k], out)
+    }
+    const names = ["verify", "smt", "drt", "divergences"] as const
+    const claims = plain(combine(base))
+    for (const name of [...names, "claims"] as const) {
+      const src = name === "claims" ? claims : plain(base[name as (typeof names)[number]])
+      const paths: (string | number)[][] = []
+      arrayPaths(src, [], paths)
+      for (const p of paths.filter((x) => x.length > 0)) {
+        const size = 150_000 + Math.floor(rnd() * 150_000)
+        const wide = kinds(size)[Math.floor(rnd() * 4)]!
+        n++
+        if (name === "claims") {
+          const d = structuredClone(src)
+          set(d, p, wide)
+          expect(() => gate.checkClaims(d), `${name} ${p.join(".")}`).not.toThrow()
+        } else {
+          const w = world()
+          set((w as any)[name], p, wide)
+          expect(() => combine(w), `${name} ${p.join(".")}`).not.toThrow()
+        }
+      }
+    }
+    expect(n).toBeGreaterThan(20)
+    expect(Date.now() - t0, `${n} wide mutations`).toBeLessThan(10_000)
+  })
+
+  it("recorded() is bounded: a 1,000,000-key object is named in a short text, quickly, and short values print unchanged", () => {
+    const big: Record<string, number> = {}
+    for (let i = 0; i < 1_000_000; i++) big[`k${i}`] = i
+    const t0 = Date.now()
+    const text = recorded(big)
+    expect(Date.now() - t0).toBeLessThan(500)
+    expect(text.length).toBeLessThanOrEqual(MAX_RECORDED_CHARS + "...[truncated]".length)
+    expect(text.endsWith("...[truncated]")).toBe(true)
+    expect(recorded("x".repeat(1_500_000)).length).toBeLessThanOrEqual(MAX_RECORDED_CHARS + 14)
+    expect(recorded({ a: [1, "b", null, true], c: {} })).toBe('{"a":[1,"b",null,true],"c":{}}')
+    expect(recorded([undefined, 1])).toBe("[null,1]")
+    expect(recorded(5n)).toBe("<a value that is not serializable>")
+    expect(recorded(Number.NaN)).toBe("NaN")
+    const d = structuredClone(plain(combine(world())))
+    d.verdict = "fail"
+    d.verdictReasons = [big]
+    expect(gate.checkClaims(d).join("\n")).toContain("...[truncated]")
+  })
+})
