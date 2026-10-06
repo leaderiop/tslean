@@ -14,6 +14,11 @@ touches:
   - "packages/front/src/types.ts"
   - "packages/front/test/rest-function-types.test.ts"
   - "packages/front/test/fixtures/rest-function-types/**"
+  - "packages/front/test/rest-params.test.ts"
+  - "packages/front/test/tuple-types.test.ts"
+  - "packages/front/test/fixtures/tuple-types/**"
+  - "packages/front/test/block-lambda.test.ts"
+  - "packages/front/test/call-flows.test.ts"
 kpis: []
 adrs: []
 evidence: []
