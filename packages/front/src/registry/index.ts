@@ -2,7 +2,7 @@ import { readdirSync } from "node:fs"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import path from "node:path"
 import type { LibModelId, Origin } from "@ts-lean/tsir"
-import { builtinRef, builtinRefOfOrigin, builtinRow, catalogueOwners, catalogueRows } from "@ts-lean/tsir/builtins"
+import { builtinRef, builtinRefOfOrigin, builtinRow, canonicalModelId, catalogueOwners, catalogueRows } from "@ts-lean/tsir/builtins"
 import type { BuiltinError, BuiltinRef } from "@ts-lean/tsir/builtins"
 
 export interface LibraryModelEntry {
@@ -56,7 +56,7 @@ function isCataloguedOwner(ref: BuiltinRef): boolean {
 /** One canonical derived entry per catalogued row, in catalogue order. */
 function derivedEntries(): ReadonlyArray<LibraryModelEntry> {
   return catalogueRows().map(({ ref, forms }) => ({
-    id: `lib:es/${ref.owner}#${ref.placement === "instance" ? "prototype." : ""}${ref.member}` as LibModelId,
+    id: canonicalModelId(ref),
     kind: kindOfPlacement(ref.placement),
     status: forms.length > 0 ? "modelled" : "opaque",
   }))

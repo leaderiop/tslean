@@ -81,3 +81,8 @@ export function constructorOriginName(owner: string): string {
 export function constructorModelId(owner: "Map" | "Set"): LibModelId {
   return `lib:${constructorOriginName(owner)}`
 }
+
+/** The only speller of canonical ES model ids from a catalogue ref: `"lib:es/Array#prototype.map"`. */
+export function canonicalModelId(ref: BuiltinRef): LibModelId {
+  return `lib:es/${ref.owner}#${ref.placement === "instance" ? "prototype." : ""}${ref.member}` as LibModelId
+}
