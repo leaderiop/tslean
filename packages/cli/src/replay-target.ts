@@ -168,8 +168,12 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
       if (closed) return { ts: { k: "failed", reason: "the replay target was closed" }, lean: { k: "skipped", reason: "the replay target was closed" }, request: null, faults: [] }
       const found = options.functions?.(request.fn.id as string, request) ?? drtFunctionOf(request)
       const fn = "refused" in found ? { ...drtFunctionOf(request), refused: found.refused } : "skipLean" in found ? drtFunctionOf(request) : found
-      const skipLean = "skipLean" in found ? found.skipLean : undefined
-      const run = replayRunOf(await probeOf(request).run({ ...fn, modulePath: resolve(request.modulePath) }, request.args, skipLean))
+      // The translator's refusal is `no oracle entry: <reason>`; an argument with no tsl-value form is the more specific
+      // reason for THIS attempt (it names the argument), so it is checked first: the refusal is the skip the probe applies
+      // to an attempt whose arguments all encode, verbatim, as `skipLean` does.
+      const refusal = fn.refused === null ? undefined : `no oracle entry: ${fn.refused}`
+      const skipLean = "skipLean" in found ? found.skipLean : refusal
+      const run = replayRunOf(await probeOf(request).run({ ...fn, refused: null, modulePath: resolve(request.modulePath) }, request.args, skipLean))
       // `--lean-replay off` is the reason whatever else would have skipped the Lean side.
       return off ? { ...run, lean: { k: "skipped", reason: "disabled" } } : run
     },

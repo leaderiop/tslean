@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from "vitest"
 
 import type { Erased, LeanAnswer, LeanSide, NodeCapture, OutsideReason, ProbeRun, TsOutcome, Verdict } from "@ts-lean/drt"
 import type { LeanReplay, ReplayRequest, TsReplay } from "@ts-lean/smt"
+import { programTypeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
 import { drtFunctionOf, erasedReason, leanReplayOf, NO_ORACLE, openReplayTarget, replayRunOf, tsReplayOf } from "../src/replay-target.ts"
 
@@ -247,6 +248,11 @@ describe("openReplayTarget: the real module through drt's probe", () => {
       expect(big.lean.k).toBe("skipped")
       expect(big.lean.k === "skipped" ? big.lean.reason : "").toMatch(/^argument p1 \(.*\): .*bigint/)
       expect(big.request).toBeNull()
+      // An argument with no tsl-value form is named before the refusal (the more specific reason for this attempt); a refusal
+      // is still the reason when every argument encodes, and the oracle is asked in neither case.
+      const refusedBig = await refused.replay(request(path, "big", [1, 0n], [NUM, BIG]))
+      expect(refusedBig.lean.k === "skipped" ? refusedBig.lean.reason : "").toMatch(/^argument p1 \(.*\): .*bigint/)
+      expect(refusedBig.request).toBeNull()
       expect((await none.replay(request(path, "inc", [1]))).lean).toEqual({ k: "skipped", reason: NO_ORACLE })
       const disabled = await off.replay(request(path, "inc", [1]))
       expect(disabled.lean).toEqual({ k: "skipped", reason: "disabled" })
@@ -263,6 +269,34 @@ describe("openReplayTarget: the real module through drt's probe", () => {
       refused.close()
       none.close()
       off.close()
+    }
+  }, 60_000)
+
+  it("a scope gives each group of requests its own oracle, resolved lazily and once per scope (the program's and the bench's)", async () => {
+    const path = moduleFile(SOURCE)
+    const asked: string[] = []
+    const target = openReplayTarget({
+      timeoutMs: 5000,
+      codec: valueCodec(programTypeTable([mod])),
+      scope: (r) => (r.fn.name === "inc" ? "program" : "bench"),
+      oracle: (scope) => {
+        asked.push(scope)
+        return { unavailable: `oracle unavailable: ${scope}` }
+      },
+    })
+    try {
+      expect(asked).toEqual([])
+      const reason = async (name: string): Promise<string> => {
+        const lean = (await target.replay(request(path, name, [1]))).lean
+        return lean.k === "skipped" ? lean.reason : lean.k
+      }
+      expect(await reason("inc")).toBe("oracle unavailable: program")
+      expect(await reason("inc")).toBe("oracle unavailable: program")
+      expect(await reason("wrong")).toBe("oracle unavailable: bench")
+      expect(await reason("wrong")).toBe("oracle unavailable: bench")
+      expect(asked).toEqual(["program", "bench"])
+    } finally {
+      target.close()
     }
   }, 60_000)
 
