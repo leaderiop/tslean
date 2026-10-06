@@ -15,11 +15,11 @@
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 10 | 64 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
-| [CLAIM](epics/CLAIM/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 7 | 93 % |
+| [CLAIM](epics/CLAIM/README.md) | 0 | 1 | 0 | 0 | 0 | 0 | 6 | 0 | 7 | 93 % |
 | [CHK](epics/CHK/README.md) | 13 | 0 | 0 | 0 | 0 | 0 | 18 | 0 | 31 | 61 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 11 | 48 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 64 | 2 | 0 | 0 | 0 | 0 | 103 | 0 | 169 | 68 % |
+| **all** | 63 | 3 | 0 | 0 | 0 | 0 | 103 | 0 | 169 | 68 % |
 
 Sizes: S = 95, M = 52, L = 22 · remaining effort ≈ 68.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -27,9 +27,7 @@ Sizes: S = 95, M = 52, L = 22 · remaining effort ≈ 68.5 agent-days (S = ½, M
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-CLAIM-EXIT](epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms |  | S | process | — |
+_None._
 
 ## 3. External waits
 
@@ -449,7 +447,7 @@ T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-
 | [T-CLAIM-04](epics/CLAIM/tasks/T-CLAIM-04-drt-report-hashes.md) | DRT reports record module hashes, and TESTED(K, seed) is defined as agreeing cases | `done` | implementer-claim04 | S |  | W13 | T-CLAIM-01, T-RUN-03, T-PIPE-05, T-P4-07 | D-08, D-10 | C08.4, C08.7 | — |
 | [T-CLAIM-05](epics/CLAIM/tasks/T-CLAIM-05-report-command.md) | ts-lean report: the combined per-property claims report and its gate (TSL-S8) | `done` | impl-T-CLAIM-05 | M | soundness | W15 | T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-06, T-OUT-02 | D-08, D-10 | C08.8, C08.4, C08.5, C08.6, C08.7, C08.9 | T-PS-07 |
 | [T-CLAIM-06](epics/CLAIM/tasks/T-CLAIM-06-rejudge-declaration-theorems-and-summary.md) | claimInvariants re-judges every per-declaration theorem status and recomputes the tsl-report/1 summary counts from the recorded evidence | `done` | implementer-T-CLAIM-06 | S | soundness | W13 | T-CLAIM-02 | D-08 | C08.1 | — |
-| [T-CLAIM-EXIT](epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W16 | T-CLAIM-01, T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-05, T-CLAIM-06 | D-08, D-10 | — | — |
+| [T-CLAIM-EXIT](epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | impl-T-CLAIM-EXIT | S |  | W16 | T-CLAIM-01, T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-05, T-CLAIM-06 | D-08, D-10 | — | — |
 
 ### [CHK — The checker adapter](epics/CHK/README.md)
 

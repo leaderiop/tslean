@@ -3,9 +3,9 @@ id: T-CLAIM-EXIT
 title: "Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: CLAIM
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-CLAIM-EXIT
+claimed_at: 2026-10-06T07:38:05Z
 size: S
 priority: normal
 depends_on: [T-CLAIM-01, T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-05, T-CLAIM-06]
