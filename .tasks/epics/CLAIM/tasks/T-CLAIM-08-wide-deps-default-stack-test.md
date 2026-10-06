@@ -3,9 +3,9 @@ id: T-CLAIM-08
 title: "Pin theoremBoundaries against a spread of a 300,000-element deps list with a default-stack child test"
 phase: CLAIM
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-CLAIM-08
+claimed_at: 2026-10-06T08:02Z
 size: S
 priority: normal
 depends_on: [T-CLAIM-06]
