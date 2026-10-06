@@ -300,6 +300,30 @@ export interface DrtReportView extends ModuleHashes {
 
 const obj = (v: unknown): v is Readonly<Record<string, unknown>> => typeof v === "object" && v !== null && !Array.isArray(v)
 
+/** The deepest nesting any evidence or claims document legitimately has is a dozen levels; a value nested deeper
+ * (valid JSON, a few thousand levels) overflows every recursive walk and print, and makes the ones that catch the
+ * overflow quadratic, so a document with one is refused as a located violation before anything walks it. */
+export const MAX_DOCUMENT_DEPTH = 256
+
+/** The path of the first value nested deeper than MAX_DOCUMENT_DEPTH levels, or undefined (iterative: total on any
+ * JSON value, however deep). */
+export function excessiveDepth(doc: unknown): { readonly path: string } | undefined {
+  type Node = { readonly v: unknown; readonly depth: number; readonly parent: Node | undefined; readonly key: string | number }
+  const stack: Node[] = [{ v: doc, depth: 0, parent: undefined, key: "" }]
+  for (let n = stack.pop(); n !== undefined; n = stack.pop()) {
+    if (typeof n.v !== "object" || n.v === null) continue
+    if (n.depth > MAX_DOCUMENT_DEPTH) {
+      const parts: (string | number)[] = []
+      for (let at: Node | undefined = n; at !== undefined && at.parent !== undefined; at = at.parent) parts.unshift(at.key)
+      // the path to the first value past the limit, cut to its first levels (the rest is the nesting itself)
+      return { path: parts.slice(0, 12).join(".") }
+    }
+    const entries: [string | number, unknown][] = Array.isArray(n.v) ? n.v.map((x, i) => [i, x]) : Object.entries(n.v)
+    for (const [key, v] of entries) stack.push({ v, depth: n.depth + 1, parent: n, key })
+  }
+  return undefined
+}
+
 /** The refusal of a document whose format is not one the claims know; a DRT report of another format names the
  * command that regenerates it (C08.9). */
 export function unsupportedDocument(named: unknown): string {
@@ -310,7 +334,15 @@ export function unsupportedDocument(named: unknown): string {
 /** A recorded value as a message prints it: `JSON.stringify` prints NaN and the infinities as `null`, which a
  * recorded `null` is not (C08.8), so non-finite numbers are named. */
 export function recorded(v: unknown): string {
-  return typeof v === "number" && !Number.isFinite(v) ? String(v) : String(JSON.stringify(v))
+  if (typeof v === "number" && !Number.isFinite(v)) return String(v)
+  if (excessiveDepth(v) !== undefined) return "<a value nested too deeply to print>"
+  try {
+    return String(JSON.stringify(v))
+  } catch {
+    // a value JSON cannot serialize (a BigInt): named, never thrown (the gate's contract is a located violation,
+    // never an exception)
+    return "<a value that is not serializable>"
+  }
 }
 const HEX64 = /^[0-9a-f]{64}$/
 const LEVEL_WORDS: ReadonlySet<string> = new Set(Object.keys(CLAIM_LEVEL_DEFINITIONS))
@@ -1428,6 +1460,8 @@ export const CLAIMS_INTERNAL = "claims: internal error while re-judging the docu
  * names the command that regenerates it, C08.9).
  */
 export function claimInvariants(doc: unknown): readonly string[] {
+  const deep = excessiveDepth(doc)
+  if (deep !== undefined) return [`${deep.path === "" ? "document" : deep.path}: nested deeper than ${MAX_DOCUMENT_DEPTH} levels (no evidence document nests that deep; it is not walked or printed)`]
   if (obj(doc)) {
     if (doc.format === "tsl-report/1") return verifyViolations(doc)
     if (doc.reportVersion === "smt-analyze/3") return analyzeViolations(doc)

@@ -20,19 +20,23 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { moduleHash } from "../packages/tsir/src/index.ts"
-import { claimInvariants } from "../packages/cli/src/claims.ts"
+import { claimInvariants, recorded } from "../packages/cli/src/claims.ts"
 import { readTsirGoldens } from "../packages/cli/src/corpus.ts"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const say = (line) => console.error(`check-report-claims: ${line}`)
+
+/** An untrusted JSON value as message text: a string as itself, anything else through the bounded `recorded` (a
+ * template literal or `String(x)` on a 3000-deep nested array overflows the stack: an exception, not a violation). */
+const txt = (x) => (typeof x === "string" ? x : recorded(x))
 
 /** The violations of a combined-report document (a parsed JSON value), and whether its verdict passes. */
 export function checkClaims(doc) {
   const violations = [...claimInvariants(doc)]
   if (doc === null || typeof doc !== "object" || doc.format !== "tsl-claims/0") violations.push("not a tsl-claims/0 document")
   else if (doc.verdict !== "pass") {
-    violations.push(`verdict is ${JSON.stringify(doc.verdict)}, not pass`)
-    for (const r of Array.isArray(doc.verdictReasons) ? doc.verdictReasons : []) violations.push(`  because: ${r}`)
+    violations.push(`verdict is ${recorded(doc.verdict)}, not pass`)
+    for (const r of Array.isArray(doc.verdictReasons) ? doc.verdictReasons : []) violations.push(`  because: ${txt(r)}`)
   }
   return violations
 }
@@ -44,17 +48,17 @@ export function freshHashViolations(doc, fresh) {
   const recorded = Array.isArray(doc?.modules) ? doc.modules.filter(isObj) : []
   const have = new Map(recorded.map((m) => [m.path, m.tsirHash]))
   for (const m of fresh) {
-    if (!have.has(m.path)) out.push(`modules: ${m.path} is in the fresh extraction but has no entry`)
-    else if (have.get(m.path) !== m.tsirHash) out.push(`modules: ${m.path} tsirHash ${have.get(m.path)} is not the fresh extraction's ${m.tsirHash}`)
+    if (!have.has(m.path)) out.push(`modules: ${txt(m.path)} is in the fresh extraction but has no entry`)
+    else if (have.get(m.path) !== m.tsirHash) out.push(`modules: ${txt(m.path)} tsirHash ${txt(have.get(m.path))} is not the fresh extraction's ${m.tsirHash}`)
   }
   const freshPaths = new Set(fresh.map((m) => m.path))
-  for (const m of recorded) if (!freshPaths.has(m.path)) out.push(`modules: ${m.path} is not a module of the fresh extraction`)
+  for (const m of recorded) if (!freshPaths.has(m.path)) out.push(`modules: ${txt(m.path)} is not a module of the fresh extraction`)
   return out
 }
 
 const isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v)
 const list = (v) => (Array.isArray(v) ? v : [])
-const sortedUnique = (v) => [...new Set(list(v))].sort()
+const sortedUnique = (v) => [...new Set(list(v))].sort((a, b) => (txt(a) < txt(b) ? -1 : txt(a) > txt(b) ? 1 : 0))
 
 /** Every declaration row of the document equals the verify report's row (extraction, translation, build,
  * modelFault, deps, assumptions) and every theorem of the document equals the verify report's theorem
@@ -72,30 +76,30 @@ export function rowViolations(doc, verify) {
     }
     const v = byId.get(d.id)
     if (v === undefined) {
-      out.push(`declarations[${i}]: ${String(d.id)} is not a declaration of the verify report`)
+      out.push(`declarations[${i}]: ${txt(d.id)} is not a declaration of the verify report`)
       continue
     }
-    if (JSON.stringify([v.extraction, v.translation, v.build]) !== JSON.stringify([d.extraction, d.translation, d.build])) out.push(`declarations[${i}]: ${d.id} statuses differ from the verify report's row`)
-    if (v.modelFault !== d.modelFault) out.push(`declarations[${i}]: ${d.id} modelFault ${JSON.stringify(d.modelFault)} is not the verify report's ${JSON.stringify(v.modelFault)}`)
-    if (JSON.stringify(sortedUnique(v.deps)) !== JSON.stringify(list(d.deps))) out.push(`declarations[${i}]: ${d.id} deps differ from the verify report's row`)
-    if (JSON.stringify(sortedUnique(v.assumptions)) !== JSON.stringify(list(d.assumed).map((a) => (isObj(a) ? a.register : null)))) out.push(`declarations[${i}]: ${d.id} assumptions differ from the verify report's row`)
-    const want = list(v.theorems).map((t) => `${t?.name}=${t?.status}`).sort().join("\u0000")
-    const have = list(d.theorems).map((t) => `${t?.name}=${t?.headline?.level}`).sort().join("\u0000")
+    if (recorded([v.extraction, v.translation, v.build]) !== recorded([d.extraction, d.translation, d.build])) out.push(`declarations[${i}]: ${d.id} statuses differ from the verify report's row`)
+    if (v.modelFault !== d.modelFault) out.push(`declarations[${i}]: ${d.id} modelFault ${recorded(d.modelFault)} is not the verify report's ${recorded(v.modelFault)}`)
+    if (recorded(sortedUnique(v.deps)) !== recorded(list(d.deps))) out.push(`declarations[${i}]: ${d.id} deps differ from the verify report's row`)
+    if (recorded(sortedUnique(v.assumptions)) !== recorded(list(d.assumed).map((a) => (isObj(a) ? a.register : null)))) out.push(`declarations[${i}]: ${d.id} assumptions differ from the verify report's row`)
+    const want = list(v.theorems).map((t) => `${txt(t?.name)}=${txt(t?.status)}`).sort().join("\u0000")
+    const have = list(d.theorems).map((t) => `${txt(t?.name)}=${txt(t?.headline?.level)}`).sort().join("\u0000")
     if (want !== have) out.push(`declarations[${i}]: ${d.id} theorems differ from the verify report's row`)
     for (const [j, t] of list(d.theorems).entries()) {
       const here = `declarations[${i}].theorems[${j}]`
       const vt = isObj(t) ? theoremByName.get(t.name) : undefined
       if (vt === undefined) {
-        out.push(`${here}: ${String(t?.name)} is not a theorem of the verify report`)
+        out.push(`${here}: ${txt(t?.name)} is not a theorem of the verify report`)
         continue
       }
-      const sort = (x) => JSON.stringify(sortedUnique(x))
-      if (sort(vt.about) !== JSON.stringify(list(t.about))) out.push(`${here}: ${vt.name} about differs from the verify report's`)
-      if (sort(vt.assumptions) !== JSON.stringify(list(t.assumed))) out.push(`${here}: ${vt.name} assumed differs from the verify report's assumptions`)
+      const sort = (x) => recorded(sortedUnique(x))
+      if (sort(vt.about) !== recorded(list(t.about))) out.push(`${here}: ${vt.name} about differs from the verify report's`)
+      if (sort(vt.assumptions) !== recorded(list(t.assumed))) out.push(`${here}: ${vt.name} assumed differs from the verify report's assumptions`)
       const bounds = list(t.boundaries).filter((b) => b !== "fidelity-refuted")
-      if (sort(vt.boundaries) !== JSON.stringify(bounds)) out.push(`${here}: ${vt.name} boundaries differ from the verify report's (apart from the derived fidelity-refuted)`)
-      if (vt.kernelChecked !== t.evidence?.kernelChecked || JSON.stringify(vt.axioms) !== JSON.stringify(t.evidence?.axioms)) out.push(`${here}: ${vt.name} kernelChecked or axioms differ from the verify report's`)
-      if (vt.status !== t.headline?.level) out.push(`${here}: ${vt.name} status ${JSON.stringify(t.headline?.level)} is not the verify report's ${JSON.stringify(vt.status)}`)
+      if (sort(vt.boundaries) !== recorded(bounds)) out.push(`${here}: ${vt.name} boundaries differ from the verify report's (apart from the derived fidelity-refuted)`)
+      if (vt.kernelChecked !== t.evidence?.kernelChecked || recorded(vt.axioms) !== recorded(t.evidence?.axioms)) out.push(`${here}: ${vt.name} kernelChecked or axioms differ from the verify report's`)
+      if (vt.status !== t.headline?.level) out.push(`${here}: ${vt.name} status ${recorded(t.headline?.level)} is not the verify report's ${recorded(vt.status)}`)
     }
   }
   if (byId.size !== rows.length) out.push(`declarations: ${rows.length} rows for ${byId.size} verify declarations`)

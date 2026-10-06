@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { toCanonicalJson } from "@ts-lean/tsir"
-import { combineClaims, claimInvariants, unsupportedDocument } from "../claims.ts"
+import { MAX_DOCUMENT_DEPTH, combineClaims, claimInvariants, excessiveDepth, unsupportedDocument } from "../claims.ts"
 import type { AnalyzeReportView, ClaimsDocument, ClaimsInputs, DrtReportView, VerifyReportView } from "../claims.ts"
 
 /** `ts-lean report` (T-CLAIM-05, D-08 Decisions 3, 6, 7, 8; EL-COMP-013 §7): the combined per-property claims
@@ -78,11 +78,15 @@ function readJson(flag: string, path: string): { readonly doc: unknown; readonly
   } catch (e) {
     throw new InputError(`${flag} ${path}: cannot read: ${e instanceof Error ? e.message : String(e)}`)
   }
+  let doc: unknown
   try {
-    return { doc: JSON.parse(text), sha: sha256(text) }
+    doc = JSON.parse(text)
   } catch {
     throw new InputError(`${flag} ${path}: not valid JSON`)
   }
+  const deep = excessiveDepth(doc)
+  if (deep !== undefined) throw new InputError(`${flag} ${path}: ${deep.path === "" ? "document" : deep.path} is nested deeper than ${MAX_DOCUMENT_DEPTH} levels (no evidence document is; not an output of ts-lean)`)
+  return { doc, sha: sha256(text) }
 }
 
 const formatOf = (doc: unknown): unknown => (typeof doc === "object" && doc !== null ? ((doc as Record<string, unknown>).format ?? (doc as Record<string, unknown>).reportVersion) : undefined)

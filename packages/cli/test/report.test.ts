@@ -370,6 +370,86 @@ describe("scripts/check-report-claims.mjs without an argument: the hashes and ro
   })
 })
 
+describe("F5: a value nested thousands of levels deep is a located violation in the gate and the command, never an exception", () => {
+  const nested = (depth: number): unknown => {
+    let v: unknown = []
+    for (let i = 0; i < depth; i++) v = [v]
+    return v
+  }
+  const DEPTHS = [3000, 6000, 15000, 40000]
+  it("a verdictReasons entry (or the verdict) that is a deep array is printed bounded, in path mode and in checkClaims", () => {
+    for (const depth of DEPTHS) {
+      const deep = nested(depth)
+      const d = plain(combine(world()))
+      d.verdict = "fail"
+      d.verdictReasons = [deep, "a string reason"]
+      expect(() => gate.checkClaims(d), `reason ${depth}`).not.toThrow()
+      const lines: string[] = gate.checkClaims(d)
+      expect(lines.some((l) => l.startsWith("  because: <a value nested too deeply to print>") || l.startsWith("  because: [")), `reason ${depth}`).toBe(true)
+      expect(lines.every((l) => l.length < 100_000)).toBe(true)
+      expect(lines).toContain("  because: a string reason")
+      // path mode on a file that carries the deep reason (JSON.stringify itself overflows here: write the text)
+      const withReason = plain(combine(world()))
+      withReason.verdict = "fail"
+      withReason.verdictReasons = ["@@DEEP@@", "a string reason"]
+      err.length = 0
+      out.length = 0
+      expect(gate.main([put(`deep-${depth}.json`, JSON.stringify(withReason).replace('"@@DEEP@@"', "[".repeat(depth) + "]".repeat(depth)))]), `path mode ${depth}`).toBe(1)
+      expect(err.join("\n")).toContain("check-report-claims:   because: a string reason")
+      expect(err.join("\n")).toContain("check-report-claims: FAIL")
+      const e = plain(combine(world()))
+      e.verdict = deep
+      expect(() => gate.checkClaims(e), `verdict ${depth}`).not.toThrow()
+      expect(gate.checkClaims(e).join("\n")).toContain("verdict is <a value nested too deeply to print>, not pass")
+    }
+  })
+  it("the gate's row and hash comparisons print a deep recorded value bounded too", () => {
+    const w = world()
+    const v = plain(w.verify)
+    for (const depth of DEPTHS) {
+      const deep = nested(depth)
+      const mutate = (f: (d: any) => void): string[] => {
+        const d = plain(combine(w))
+        f(d)
+        return gate.rowViolations(d, v)
+      }
+      for (const f of [
+        (d: any) => (decl(d, "v:a.ts#f").modelFault = deep),
+        (d: any) => (decl(d, "v:a.ts#f").extraction = deep),
+        (d: any) => (decl(d, "v:a.ts#f").deps = [deep]),
+        (d: any) => (decl(d, "v:a.ts#f").assumed = [{ register: deep }]),
+        (d: any) => (decl(d, "v:a.ts#f").theorems[0].name = deep),
+        (d: any) => (decl(d, "v:a.ts#f").theorems[0].about = [deep]),
+        (d: any) => (decl(d, "v:a.ts#f").theorems[0].assumed = [deep]),
+        (d: any) => (decl(d, "v:a.ts#f").theorems[0].boundaries = [deep]),
+        (d: any) => (decl(d, "v:a.ts#f").theorems[0].headline = { level: deep }),
+        (d: any) => (decl(d, "v:a.ts#f").theorems[0].evidence.axioms = deep),
+        (d: any) => (d.declarations[0].id = deep),
+      ]) {
+        expect(() => mutate(f), `${depth} ${f}`).not.toThrow()
+        expect(mutate(f).length, `${depth} ${f}`).toBeGreaterThan(0)
+      }
+      const doc = { modules: [{ path: deep, tsirHash: deep }, { path: "a.ts", tsirHash: deep }] }
+      expect(() => gate.freshHashViolations(doc, [{ path: "a.ts", tsirHash: "a".repeat(64) }, { path: deep as any, tsirHash: "b" }])).not.toThrow()
+      expect(gate.freshHashViolations(doc, [{ path: "a.ts", tsirHash: "a".repeat(64) }]).every((l: string) => l.length < 100_000)).toBe(true)
+    }
+  })
+  it("ts-lean report refuses a deep input document with a located exit 2 (the document is never walked)", async () => {
+    for (const depth of [6000, 40000]) {
+      for (const which of ["verify", "smt", "drt", "divergences"] as const) {
+        const w = world()
+        const doc: any = structuredClone(plain(w[which]))
+        doc.verdict = "@@DEEP@@"
+        const f = files(w, { [which]: JSON.stringify(doc).replace('"@@DEEP@@"', "[".repeat(depth) + "]".repeat(depth)) })
+        err.length = 0
+        const code = await runReport(["--verify", f.verify, "--smt", f.smt, "--drt", f.drt, "--divergences", f.divergences, "--out", join(dir, "claims.json")])
+        expect(code, `${which} ${depth}`).toBe(2)
+        expect(err.join("\n")).toMatch(/is nested deeper than 256 levels/)
+      }
+    }
+  })
+})
+
 describe("EL-COMP-013 section 7", () => {
   const spec = readFileSync("spec/components/013-tsl-report.md", "utf8").replace(/\s+/g, " ")
   const drtSpec = readFileSync("spec/components/009-drt-encoding.md", "utf8").replace(/\s+/g, " ")

@@ -172,7 +172,8 @@ every level of that document from the evidence it records and exits 1 on any
 violation (a PROVEN depending on `sorryAx`, a REFUTED without a confirming
 replay record, a stale module, a forged row status, ...); it says that the TSIR
 hashes were not re-derived. A malformed document is a located violation, never an
-exception, and a theorem's `about`, `boundaries` and `assumed` are bound to the
+exception (a value nested deeper than 256 levels is one violation, and `ts-lean report`
+refuses an input document that deep with exit 2), and a theorem's `about`, `boundaries` and `assumed` are bound to the
 rows and the register (EL-COMP-013 §7). Without an argument it builds the corpus's report
 in a temporary directory (`verify --gate`, `analyze`, `drt --profile pr`,
 `report`), recomputes each module's hash from a fresh extraction, compares every

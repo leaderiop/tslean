@@ -462,20 +462,20 @@ same whatever `--only`, `--jobs` or `--shard` selects: `--only` narrows the
 declarations run, never the scope, so a replay records the list of the full
 run. `mergeReports` refuses shards whose `modules` differ, like any other
 difference of run parameters. A consumer that combines the report with
-evidence about other TSIR (EL-COMP-013 §3, `claims.freshness`) compares the
+evidence about other TSIR (EL-COMP-013 §7, `claims.freshness`) compares the
 hashes per module path, so a path in one list and not the other is a scope
 difference, never a stale hash.
 
 **TESTED(K, seed).** The claim a DRT run supports for one declaration, judged
 by `claims.judgeFidelity` (`packages/cli/src/claims.ts`; the level is defined
-in EL-COMP-013 §3 and ADR-EL-015): K is the declaration's agreeing cases
+in EL-COMP-013 §3 and §7 and ADR-EL-015): K is the declaration's agreeing cases
 (`ok + throw`), never its out-of-model ones (those are printed as a
 parameter of the claim); the seed is the run seed; it requires K ≥ 1 and no
 confirmed or flaky divergence and no harness failure for that declaration. A
 confirmed divergence makes the declaration's fidelity REFUTED. The report
 itself names no claim level: it holds the counts, `modules` and the gate
 verdict (`pass`/`fail`, which is about the health of the harness), and the
-judgement is made where the evidence is combined (EL-COMP-013 §3).
+judgement is made where the evidence is combined (EL-COMP-013 §7).
 
 ### 8.7 Generator power and the harness mutation check
 

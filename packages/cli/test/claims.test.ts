@@ -1,3 +1,5 @@
+import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 
 import { HASH_A, build, combine, plain, resum, world } from "./support/claims-world.ts"
@@ -24,6 +26,8 @@ import {
   type QueryEvidence,
   type ReplayOutcome,
 } from "../src/claims.ts"
+
+const gateModule: any = await import(pathToFileURL(join(process.cwd(), "scripts/check-report-claims.mjs")).href)
 
 const replay = (over: Partial<ReplayOutcome> = {}): ReplayOutcome => ({ confirmed: true, input: [{ int: "1" }], ts: { actual: 0 }, ...over })
 const bounded = (query: "spec" | "no-fail", depth: number): QueryEvidence => ({ query, tier: "bounded", depth })
@@ -1028,6 +1032,23 @@ describe("F1: a malformed tsl-claims/0 document is a located violation, never an
       expect(has(v, CLAIMS_INTERNAL)).toBe(false)
     }
   })
+  it("F5: a value nested past 256 levels is ONE located violation (quickly), at every depth, and recorded() names it", () => {
+    for (const depth of [3000, 6000, 15000, 40000]) {
+      let deep: unknown = []
+      for (let i = 0; i < depth; i++) deep = [deep]
+      const d = cleanDoc()
+      d.declarations[1].spec.headline.depth = deep
+      const t = Date.now()
+      const v = claimInvariants(d)
+      expect(v).toHaveLength(1)
+      // the path is cut to its first 12 keys (the rest is the nesting itself)
+      expect(v[0]).toBe("declarations.1.spec.headline.depth.0.0.0.0.0.0.0: nested deeper than 256 levels (no evidence document nests that deep; it is not walked or printed)")
+      expect(Date.now() - t).toBeLessThan(2000)
+      expect(recorded(deep)).toBe("<a value nested too deeply to print>")
+    }
+    expect(recorded(10n)).toBe("<a value that is not serializable>")
+    expect(recorded({ a: [1, 2] })).toBe('{"a":[1,2]}')
+  })
   it("a value that is not serializable (a BigInt, a top-level undefined) is located", () => {
     const d = cleanDoc()
     d.declarations[1].spec.headline.depth = 10n
@@ -1058,6 +1079,13 @@ describe("F1: a malformed tsl-claims/0 document is a located violation, never an
           (Array.isArray(x?.theorems) ? x.theorems : []).map((t: any) => [t?.name, t?.headline, t?.about, t?.boundaries, t?.assumed]),
         ]),
     })
+  /** `[[[...[]...]]]`, valid JSON that overflows any recursive print or walk (built iteratively). */
+  const nested = (depth: number): unknown => {
+    let v: unknown = []
+    for (let i = 0; i < depth; i++) v = [v]
+    return v
+  }
+  const DEEP = [6000, 15000, 40000].map(nested)
   const bases = (): [string, any][] => {
     const refuted = world()
     withRows([refutedRow(), { module: "a.ts", fn: "f", verdict: "BOUNDED", query: "no-fail", depth: 2 }])(refuted)
@@ -1080,9 +1108,14 @@ describe("F1: a malformed tsl-claims/0 document is a located violation, never an
     const bad: string[] = []
     for (const [name, base] of bases()) {
       expect(claimInvariants(base), name).toEqual([])
+      if (name === "refuted+contradiction") {
+        // the failing-verdict base: the gate prints a reason per verdictReasons entry
+        expect(base.verdict).toBe("fail")
+        expect(base.verdictReasons.length).toBeGreaterThan(0)
+      }
       const want = projection(base)
       for (const p of pathsOf(base).filter((x) => x.length > 0)) {
-        for (const op of ["delete", "replace", "duplicate", "swap"] as const) {
+        for (const op of ["delete", "replace", "duplicate", "swap", "deep0", "deep1", "deep2"] as const) {
           const d = JSON.parse(JSON.stringify(base))
           const parent = at(d, p.slice(0, -1))
           const k = p[p.length - 1]!
@@ -1096,11 +1129,12 @@ describe("F1: a malformed tsl-claims/0 document is a located violation, never an
               const sib = Object.keys(parent)
               parent[k] = JSON.parse(JSON.stringify(parent[sib[Math.floor(rnd() * sib.length)]!] ?? null))
             }
-          } else {
+          } else if (op.startsWith("deep")) parent[k] = DEEP[Number(op.slice(4))]
+          else {
             const cur = parent[k]
             parent[k] = typeof cur === "string" ? 7 : typeof cur === "number" ? String(cur) : typeof cur === "boolean" ? "true" : Array.isArray(cur) ? {} : cur === null ? [] : []
           }
-          if (JSON.stringify(d) === JSON.stringify(base)) continue
+          if (!op.startsWith("deep") && JSON.stringify(d) === JSON.stringify(base)) continue
           total++
           let v: readonly string[] = []
           try {
@@ -1109,10 +1143,25 @@ describe("F1: a malformed tsl-claims/0 document is a located violation, never an
             bad.push(`${name} ${op} ${p.join(".")}: THROWS ${String(e)}`)
             continue
           }
+          // the merge gate itself (verdict, reasons, every printed value) is under the fuzz too, not only claimInvariants
+          try {
+            const g: unknown = gateModule.checkClaims(d)
+            if (!Array.isArray(g) || g.some((x) => typeof x !== "string")) bad.push(`${name} ${op} ${p.join(".")}: checkClaims is not a list of strings`)
+            else if (v.length === 0 && (d as any).verdict !== "pass" && g.length === 0) bad.push(`${name} ${op} ${p.join(".")}: the gate passed a verdict that is not pass`)
+          } catch (e) {
+            bad.push(`${name} ${op} ${p.join(".")}: checkClaims THROWS ${String(e)}`)
+            continue
+          }
           if (v.some((x) => x.startsWith(CLAIMS_INTERNAL))) bad.push(`${name} ${op} ${p.join(".")}: internal error ${v[0]}`)
           if (v.length === 0) {
             accepted++
-            if (projection(d) !== want) bad.push(`${name} ${op} ${p.join(".")}: ACCEPTED a changed claim`)
+            let changed = true
+            try {
+              changed = projection(d) !== want
+            } catch {
+              // a deep value inside a claimed field cannot be printed: it is a changed claim
+            }
+            if (changed) bad.push(`${name} ${op} ${p.join(".")}: ACCEPTED a changed claim`)
           }
         }
       }
@@ -1120,6 +1169,7 @@ describe("F1: a malformed tsl-claims/0 document is a located violation, never an
     if (process.env.FUZZ_STATS !== undefined) console.log(`fuzz: ${total} mutations, ${accepted} accepted with the claims unchanged`)
     expect(bad).toEqual([])
     expect(total).toBeGreaterThanOrEqual(1500)
+    // the failing base's verdictReasons are among the fuzzed paths, each replaced by a 6000/15000/40000-deep array
     // most mutations are refused (the rest are reorderings or edits of text no claim is read from)
     expect(accepted).toBeLessThan(total / 3)
   })
