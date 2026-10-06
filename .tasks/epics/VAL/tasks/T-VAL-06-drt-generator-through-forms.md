@@ -3,9 +3,9 @@ id: T-VAL-06
 title: "The DRT generator derives inputs through value forms; a declaration without a form is not run, with its oracle refusal text"
 phase: VAL
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-VAL-06
+claimed_at: 2026-10-06T02:06Z
 size: M
 priority: normal
 depends_on: [T-VAL-05, T-CLAIM-04, T-P4-07]
