@@ -193,6 +193,10 @@ const FUNCTIONS: readonly TsirFunction[] = [
     let_("f", FN, lambda([], [ret(call("bump", [local("c", COUNTER)], NUM))], ["c"])),
     ret(call("f", [], NUM, "l:")),
   ]),
+  // Row 20: the argument at a mutated position is an array element
+  fn("bumpElement", [["xs", { k: "array", elem: COUNTER, readonly: false } as TsirType]], NUM, [
+    ret(call("bump", [e("index", COUNTER, { arr: local("xs", { k: "array", elem: COUNTER, readonly: false } as TsirType), index: lit(0) })], NUM)),
+  ]),
   // Row 16: a forward function passes its own parameter at a mutated position
   fn("passThrough", C, NUM, [ret(call("bump", [local("c", COUNTER)], NUM))]),
 ]
@@ -211,7 +215,6 @@ const refusal = (name: string): { readonly code: string; readonly detail: string
   return o
 }
 const file = translation.files[translation.modules.get(REL)!.file]!
-if (process.env["DUMP_BACKWARD"] !== undefined) (await import("node:fs")).writeFileSync(process.env["DUMP_BACKWARD"], file)
 /** The Lean text of one declaration, from its `def` line to the next top-level `def` / `end`. */
 const declText = (name: string): string => {
   const lines = file.split("\n")
@@ -372,6 +375,12 @@ describe("backward mode: what stays refused", () => {
     expect(r.code).toBe("TSL-E500")
     expect(r.detail).toContain("inside a lambda")
     expect(r.detail).toContain("`c`")
+  })
+
+  it("row 20: a mutated argument that is an array element has no write-back: TSL-E500", () => {
+    const r = refusal("bumpElement")
+    expect(r.code).toBe("TSL-E500")
+    expect(r.detail).toContain("array element")
   })
 
   it("a user of a refused backward function is refused with it (TSL-E507), never emitted against a forward shape", () => {
