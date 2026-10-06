@@ -116,6 +116,34 @@ describe("anonymous record identity is the full structural type (T-CHK-11)", () 
     expect(x.paramDecl("shapeOther")).not.toBe(circle)
   })
 
+  it("closer: `{a: number[]}`, `{a: Len | undefined}` and `{a: Len}` are three declarations (T-FLOW-11 repro, Node witness)", async () => {
+    const x = await extract(DIR)
+    const ids = [x.paramDecl("sumNums"), x.paramDecl("lenOpt"), x.paramDecl("lenReq")]
+    expect(new Set(ids).size).toBe(3)
+    expect(new Set(ids.map(nameOf)).size).toBe(3)
+    const opt = record(x, "lenOpt").fields[0]!
+    expect(opt).toMatchObject({ name: "a", optional: false })
+    expect(opt.type).not.toEqual(record(x, "sumNums").fields[0]!.type)
+    expect(opt.type).not.toEqual(record(x, "lenReq").fields[0]!.type)
+  })
+
+  it("closer: the order of the fields inside one record is not part of its identity, the field types in each position are", async () => {
+    const x = await extract(DIR)
+    expect(x.paramDecl("orderAB")).toBe(x.paramDecl("orderBA"))
+    expect(x.paramDecl("orderBAother")).not.toBe(x.paramDecl("orderAB"))
+  })
+
+  it("closer: case-different field names (`{bc}` vs `{Bc}`, one base name `RecordBc`) are two declarations with distinct names", async () => {
+    const x = await extract(DIR)
+    const lower = record(x, "caseLower")
+    const upper = record(x, "caseUpper")
+    expect(lower.id).not.toBe(upper.id)
+    expect(lower.name).not.toBe(upper.name)
+    expect(nameOf(lower.id).split("-")[0]).toBe(nameOf(upper.id).split("-")[0])
+    expect(lower.fields.map((f) => f.name)).toEqual(["bc"])
+    expect(upper.fields.map((f) => f.name)).toEqual(["Bc"])
+  })
+
   it("Schema.Struct text path: same names, different types, two declarations", async () => {
     const x = await extract(`${DIR}/schema`)
     expect(x.paramDecl("pairNum")).not.toBe(x.paramDecl("pairStr"))
@@ -140,7 +168,7 @@ describe("anonymous record identity is the full structural type (T-CHK-11)", () 
     const leafNames = (x: Extracted) => [...x.decls.values()].filter(leaf).map((d) => d.name).sort()
     expect(leafNames(forward).length).toBeGreaterThan(8)
     expect(leafNames(reversed)).toEqual(leafNames(forward))
-    for (const fn of ["sumNums", "joinStrs", "roNums", "optField", "numField", "bigField", "strField", "mergedNum", "mergedStr", "namedOther", "shapeOther"]) {
+    for (const fn of ["sumNums", "joinStrs", "roNums", "optField", "numField", "bigField", "strField", "mergedNum", "mergedStr", "namedOther", "shapeOther", "orderAB", "orderBAother", "caseLower", "caseUpper"]) {
       expect(nameOf(reversed.paramDecl(fn)), fn).toBe(nameOf(forward.paramDecl(fn)))
     }
   })
@@ -196,7 +224,7 @@ describe("anonymous record identity is the full structural type (T-CHK-11)", () 
       // Nothing a detached mapping did is left behind (no cache entry leaks).
       expect(JSON.stringify([...declarations(ctx)])).toBe(before)
     })
-    for (const fn of ["sumNums", "joinStrs", "sumNumsAgain", "roNums", "numField", "bigField", "strField", "optField", "nestNum", "nestStr", "mergedNum", "mergedStr", "namedOther", "shapeOther"]) {
+    for (const fn of ["sumNums", "joinStrs", "sumNumsAgain", "roNums", "numField", "bigField", "strField", "optField", "nestNum", "nestStr", "mergedNum", "mergedStr", "namedOther", "shapeOther", "orderAB", "orderBAother", "caseLower", "caseUpper"]) {
       expect(detached[fn], fn).toBe(x.paramDecl(fn))
     }
   })

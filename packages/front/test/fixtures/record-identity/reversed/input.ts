@@ -69,4 +69,26 @@ export function joinStrs(o: { readonly a: string[] }): number {
 }
 export function sumNums(o: { readonly a: number[] }): number {
   return o.a.length
+}// closer rows, in the opposite source order
+export function caseUpper(o: { Bc: number }): number {
+  return o.Bc
+}
+export function caseLower(o: { bc: number }): number {
+  return o.bc
+}
+export function orderBAother(o: { b: number; a: number }): number {
+  return o.a + o.b
+}
+export function orderBA(o: { b: string; a: number }): number {
+  return o.a + o.b.length
+}
+export function orderAB(o: { a: number; b: string }): number {
+  return o.a + o.b.length
+}
+export interface Len { readonly length: number }
+export function lenReq(o: { readonly a: Len }): number {
+  return o.a.length
+}
+export function lenOpt(o: { readonly a: Len | undefined }): number {
+  return o.a === undefined ? 0 : o.a.length
 }

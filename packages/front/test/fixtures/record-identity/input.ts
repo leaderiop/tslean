@@ -69,3 +69,29 @@ export function shapeOther(s: { readonly kind: "circle"; readonly r: string }): 
 export function useShape(s: Shape): number {
   return s.kind === "circle" ? s.r : s.w
 }
+// closer rows (T-CHK-11 round 2). The T-FLOW-11 repro: `{a: number[]}` and `{a: Len | undefined}`.
+export interface Len { readonly length: number }
+export function lenOpt(o: { readonly a: Len | undefined }): number {
+  return o.a === undefined ? 0 : o.a.length
+}
+export function lenReq(o: { readonly a: Len }): number {
+  return o.a.length
+}
+// field order inside one record does not matter; the same types in two orders are one declaration
+export function orderAB(o: { a: number; b: string }): number {
+  return o.a + o.b.length
+}
+export function orderBA(o: { b: string; a: number }): number {
+  return o.a + o.b.length
+}
+// the same fields in two orders, with one type different, are two declarations
+export function orderBAother(o: { b: number; a: number }): number {
+  return o.a + o.b
+}
+// case-different field names share the base name `RecordBc` and are told apart only by the key
+export function caseLower(o: { bc: number }): number {
+  return o.bc
+}
+export function caseUpper(o: { Bc: number }): number {
+  return o.Bc
+}
