@@ -3,9 +3,9 @@ id: T-CHK-24
 title: "A function type with a rest parameter is refused by kind in the type mapper, not mapped to a one-list function type"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-CHK-24
+claimed_at: 2026-10-06T02:23Z
 size: S
 priority: critical-path
 depends_on: [T-CHK-21, T-CHK-06, T-CHK-11]
