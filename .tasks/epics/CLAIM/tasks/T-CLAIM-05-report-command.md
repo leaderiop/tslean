@@ -3,9 +3,9 @@ id: T-CLAIM-05
 title: "ts-lean report: the combined per-property claims report and its gate (TSL-S8)"
 phase: CLAIM
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-CLAIM-05
+claimed_at: 2026-10-06T04:19Z
 size: M
 priority: critical-path
 depends_on: [T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-06, T-OUT-02]
@@ -25,7 +25,7 @@ touches:
 kpis: [TSL-S8, TSL-S4]
 adrs: [ADR-EL-015, ADR-EL-014]
 evidence: []
-ccr: null
+ccr: CCR-EL-215
 decision: [D-08, D-10]
 findings: [C08.8, C08.4, C08.5, C08.6, C08.7, C08.9]
 fulfils: [T-PS-07]

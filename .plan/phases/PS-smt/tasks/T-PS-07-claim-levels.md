@@ -3,9 +3,9 @@ id: T-PS-07
 title: "Claim levels in reports + the report-claims gate"
 phase: PS
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-CLAIM-05
+claimed_at: 2026-10-06T04:19Z
 size: M
 priority: critical-path
 depends_on: [T-PS-04, T-PS-10, T-PS-12, T-PS-20, T-P2-10, T-P4-05]
