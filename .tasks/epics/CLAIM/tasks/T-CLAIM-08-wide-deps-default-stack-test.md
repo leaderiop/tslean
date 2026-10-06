@@ -3,7 +3,7 @@ id: T-CLAIM-08
 title: "Pin theoremBoundaries against a spread of a 300,000-element deps list with a default-stack child test"
 phase: CLAIM
 lane: evidence
-status: review
+status: done
 owner: impl-T-CLAIM-08
 claimed_at: 2026-10-06T08:02Z
 size: S
@@ -89,3 +89,11 @@ The shipped code (`pushAll`) is correct, but the pin is missing: the restored sp
 - Open: none
 - Next: reviewer re-run the mutation; `ls ../qadi` untouched (census not run, nothing written under ../qadi).
 - Final gate: full `pnpm check` on the committed tree (HEAD before this line): exit 0, `run-check: all steps passed`, exactly 3 KNOWN-FAILURE test lines (evaluate-decision differential; a 4th grep hit is the control test name), step 90 ok; load 4.8 at start, 4.5 at end, no other run-check in `ps`.
+
+### 2026-10-06T10:40Z · reviewer · review -> done (approved)
+- Verified: diff is test-only (wide-child.ts `wideDeps()` + 2 cases, 2 names in report.test.ts list, task file); no claims.ts edit; children are plain `node --experimental-strip-types` with no --stack-size; nothing written in the repo tree.
+- Mutations (own, in the review worktree, restored via git checkout): `pushAll(stack, deps.get(id) ?? [])` -> `stack.push(...(deps.get(id) ?? []))` at claims.ts:218: exit 1, exactly the 2 new tests failed (RangeError; second via claimInvariants:1527 caller of the shared function), 16 existing child tests passed. Survivors: none. The 1527 caller shares `theoremBoundaries`, so one restored spread kills both callers; the claims case isolates it because only claimInvariants sees the wide deps.
+- Audit of call spreads (rg --hidden) in claims.ts, commands/report.ts, check-report-claims.mjs: only fixed-argv `spawnSync(..., ...args)` (check-report-claims.mjs:136) and object/array-literal spreads; pushAll/min helpers already in place. Imports: tsir canonical.ts has only object spreads; walk.ts:62 `out.push(...)` spreads TSIR expression children (not reachable from claims documents). None uncovered.
+- Runtime: the 2 new children ~0.4 s each (300k), far below the 120 s timeout.
+- Re-run green: `pnpm vitest run packages/cli` 22 files/710 tests exit 0; typecheck:packages, check-front-hygiene, check-plan, spec registries/links/ccr/dod-table, five gen-*.mjs --check all exit 0. Main had not moved (3c7ad9bf); implementer's full `pnpm check` exit 0 stands for a test-only diff.
+- baseline-only: no
