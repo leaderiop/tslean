@@ -3,7 +3,7 @@ id: T-VAL-06
 title: "The DRT generator derives inputs through value forms; a declaration without a form is not run, with its oracle refusal text"
 phase: VAL
 lane: drt
-status: in-progress
+status: review
 owner: impl-T-VAL-06
 claimed_at: 2026-10-06T02:06Z
 size: M
@@ -124,12 +124,12 @@ export function heapShapedFor(elemTy: TsirType, codec: ValueCodec, options?: Arb
 
 ## Acceptance criteria
 
-- [ ] `diff <(jq 'del(.notRun)' /tmp/drt0/pr.json) <(jq 'del(.notRun)' /tmp/drt1/pr.json)` → empty (same samples, same verdicts)
-- [ ] `node scripts/drt-mutation.mjs` → 100 % detected, with the same killed/equivalent/uncompared/outside-only counts as the baseline
-- [ ] `pnpm vitest run packages/drt` → green, including refusal parity over every corpus declaration and key-form membership
-- [ ] `pnpm ts-lean drt --profile nightly --jobs 8` → ≥ 1 000 000 cases, 0 divergences, 0 harness failures; `git diff .reports/tsl/drt` touches only `notRun` reasons
-- [ ] `rg -n "bigint.*no tsl-value|function collectDecls|ctx\.resolve" packages/drt/src/arbitrary.ts` → no match
-- [ ] `pnpm check` exits 0
+- [x] `diff <(jq 'del(.notRun)' /tmp/drt0/pr.json) <(jq 'del(.notRun)' /tmp/drt1/pr.json)` → empty (same samples, same verdicts)
+- [x] `node scripts/drt-mutation.mjs` → 100 % detected, with the same killed/equivalent/uncompared/outside-only counts as the baseline
+- [x] `pnpm vitest run packages/drt` → green, including refusal parity over every corpus declaration and key-form membership
+- [x] `pnpm ts-lean drt --profile nightly --jobs 8` → ≥ 1 000 000 cases, 0 divergences, 0 harness failures; `git diff .reports/tsl/drt` touches only `notRun` reasons
+- [x] `rg -n "bigint.*no tsl-value|function collectDecls|ctx\.resolve" packages/drt/src/arbitrary.ts` → no match
+- [x] `pnpm check` exits 0
 - [ ] `node .tasks/tracker.mjs` exits 0
 
 ## Pitfalls
@@ -145,3 +145,38 @@ export function heapShapedFor(elemTy: TsirType, codec: ValueCodec, options?: Arb
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-06T04:05Z · impl-T-VAL-06 · in-progress → review
+- Did:
+  - `packages/drt/src/arbitrary.ts`: `arbitraryFor(ty, codec, options)`, `argumentsArbitrary(params, codec, ...)`, `heapShapedFor(elemTy, codec, ...)`, `correlate(args, params, codec, ...)` now take a `ValueCodec`.
+  - The root is asked `codec.form(ty)` first. A refused form throws `TslValueError(<refused text>)` (read `.reason` for the bare text). A raw form throws `Error("no generator for a raw position")` (`RAW_POSITION`). A map/set key form `any` (key type that is no primitive, literal or enum) throws `NO_KEY_GENERATOR`. "No finite value" is kept as before.
+  - `collectDecls` is replaced by `declGraph`, which enters records and unions through `recordForm`/`unionForm` (declared fields and variants only). Alias and enum declarations stay nodes of the `fc.letrec` knot, so an alias still costs one depth level and every sample stream is unchanged.
+  - Map/set keys are drawn from the `KeyForm` (`keyArb`): `num`/`str`/`bool` as the same leaf as before (literal pools included), `strIn`/`numIn`/`boolIn` draw only members. Leaves are decided by `form` (`num`, `str`, `bool`, `undef`, `numLit`, `boolLit`, `strIn`).
+  - Deleted: the private `bigint`/`fn`/`lib`/`opaque` refusal texts, `noneOf`'s `null` branches (an option whose none is `null` has no form), the key walk of the declaration collector.
+  - `packages/drt/src/run.ts`: `caseArbitrary` passes the codec; the not-run reason is `no oracle: <codec's refused text>` when the generator throws a `TslValueError`, else `no generator: ...` (raw position, no finite value).
+  - Tests: `arbitrary.test.ts` rewired to `arbitraryFor(ty, codec)`; the old private-text refusal test is replaced by refusal-text tests (codec text, raw position, key without generator); new corpus parity (generator refusal == `codec.form` refusal for every corpus parameter); new key-form membership tests (1000 samples each for enum, literal string, number and boolean literal keys, an alias of a literal, plus primitive keys encode). `run.test.ts`: not-run reasons (`no oracle:` / `no generator:`). `packages/cli/test/drt.test.ts`: generator vs the translator's oracle table over the corpus (`corpusFunctions`; `@ts-lean/drt` may not import `translate`), including every corpus first parameter replaced by a type without a form (bigint, null, fn, null-none option, array of bigint, tuple with fn): `fn.refused` byte-equal to the generator's reason (more than 100 entries compared) and the raw case. `packages/translate/test/oracle.test.ts`: three call sites now pass `codec`.
+- Acceptance:
+  - `pnpm ts-lean drt --profile pr --jobs 4 --out .tmp/drt0` (main, before) → exit 0; `... --out .tmp/drt1` and again `.tmp/drt1b` (after the final code) → exit 0; `diff <(jq 'del(.notRun)' drt0/pr.json) <(jq 'del(.notRun)' drt1b/pr.json)` → exit 0, empty; `cmp drt0/pr.json drt1b/pr.json` → exit 0 (byte-identical, notRun too: the corpus has only the 16 `not exported` entries); `cmp divergences.json` → exit 0
+  - same samples, stronger: a throwaway vitest (deleted) compared the old `arbitraryFor`/`argumentsArbitrary` (from `git show HEAD:...`) against the new over every corpus function's parameters, 3 seeds x 300 samples, and over 10 hand-built keyed types (enum, literal, alias keys, tuple of literals/void), 2 seeds x 200: all equal (`toEqual`, plus a NaN/-0/Map/Set-aware JSON comparison for the corpus)
+  - `node scripts/drt-mutation.mjs` baseline (main) and after: both exit 0, both `290 mutants: killed 234, survived 0, equivalent 6, uncompared 28, outside-only 20, unreachable 2, stillborn 0, errors 0; score 100 %, kill rate 82.98 %`; the written `.reports/tsl/drt/mutation.json` is byte-identical between the two runs (`cmp`). NOTE: the mutation.json COMMITTED on main differs from what the harness writes on main (corpus hash `7c12d5afec6e30dd` vs `4478613053d2a73a`, equivalent 8 vs 6, outside-only 18 vs 20, kill rate 83.57 vs 82.98): main's committed file was already stale before this task. I restored the committed file (`git checkout`), not in touches, not regenerated here.
+  - `pnpm vitest run packages/drt` → 8 files passed, then after test edits `packages/drt/test/arbitrary.test.ts` (53), `run.test.ts`, `packages/cli/test/drt.test.ts` (24) green; the full `pnpm check` (below) runs the whole vitest suite (8266 tests)
+  - `pnpm ts-lean drt --profile pr --jobs 4` then `pnpm ts-lean drt --profile nightly --jobs 8` (D-11 order, twice: on the claim base and again after rebasing onto main `dfd49b84`) → exit 0 both times; nightly 1000070 cases, 0 divergences, 0 harness; `git status --short .reports` → clean after nightly (pr.json, nightly.json, divergences.json byte-identical to committed; divergences.json flips `profile` after pr and is restored by nightly). `git diff .reports/tsl/drt` is therefore empty; the criterion "touches only notRun reasons" holds vacuously: no corpus declaration reaches the generator with a form-less parameter (the oracle table already refuses them first)
+  - `rg -n "bigint.*no tsl-value|function collectDecls|ctx\.resolve" packages/drt/src/arbitrary.ts` → exit 1 (no match)
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0
+  - every `scripts/gen-*.mjs --check` (gen-corpus-lean, gen-lean-grids, gen-lean-tokens, gen-loop-examples, gen-tsir-goldens) → exit 0 each, before and after the rebase
+  - `pnpm check` on the final tree (HEAD `7678503c` plus this entry) → exit 0, `ratchet: 8266 tests, 0 unexpected failure(s), 3 known failure(s) still failing` (the evaluate-decision differential), `run-check: all steps passed`. A first full run (before moving the parity test into `drt.test.ts`) FAILED one test, `tests/vitest-projects.test.ts` rule (d): the new `packages/cli/test/drt-generator-parity.test.ts` reached `lean/toolchain.ts`; fixed by putting its tests in the already-spawning `packages/cli/test/drt.test.ts`
+  - `node scripts/check-plan.mjs` → exit 0 (on the branch the two trackers are stale by design, 3 warnings); `node .tasks/tracker.mjs` → exit 1 on the branch only because `.tasks/TRACKER.md` is stale (status flip; PROTOCOL §2). Not ticked as a branch result: the reviewer regenerates and runs it on main.
+- Tree: `54d3dc0c4472dd0c5af862fc632eee1a4b3387b0` (code commit `7678503c`); base: main `dfd49b84`
+- Baseline-only: yes (the only failing tests are the 3 known evaluate-decision differential)
+- Probes: 12 mutants of the new code (run against `arbitrary.test.ts`, `run.test.ts`, `drt.test.ts`): key `strIn`/`numIn`/`boolIn` drawn random (killed), numeric key ignores members (killed), map key from a random string (killed), refusal text altered (killed), raw not refused in `formAt` (killed), raw message changed (killed), `any` key not refused (killed), run.ts form refusal reported as `no generator` (killed), record field type index wrong (killed), optional field always present (killed). First round had 3 survivors (raw refusal duplicated in `declGraph` and `formAt`; `any` key refused in both `keyFormAt` and `keyArb`): the duplicates were deleted, then the remaining guards killed. 0 survivors.
+- Regenerated artifacts: unchanged (pr.json, nightly.json, divergences.json, TSIR goldens, Lean corpus, digest: no input changed; every `gen-*.mjs --check` exit 0). Digest claims part: not regenerated, nothing to diff.
+- Flakes: none (load 8 to 140 across the session, mostly other agents; the smt NaN and drt oracle-line flakes did not occur)
+- Evidence: `.reports/tsl/drt/{pr,nightly}.json` (unchanged), commit `7678503c`
+- Deviations:
+  1. `touches` amended (PROTOCOL §6.3): added `packages/drt/test/run.test.ts`, `packages/cli/test/drt.test.ts` (parity test against the oracle table, because `@ts-lean/drt` may not import `translate` and rule (d) forbids a new non-listed spawning test; I did not touch `vitest.config.ts`), `packages/translate/test/oracle.test.ts` (3 call sites of `arbitraryFor`). The overlap with T-PIPE-06 (and transitively T-TRK-03, T-PIPE-07 through their dependency chain) was ordered with one plan commit on main, `dfd49b84`: T-PIPE-06 `depends_on += T-VAL-06`. It was not denied.
+  2. `type Tree = Tree[]` (an alias of a structural type that mentions itself) used to be generated as `[]` by the old generator alone; the codec refuses it (`type alias Tree is recursive through aliases only`, the oracle's text), so the generator now refuses it with that text. No corpus declaration has such a type (reports byte-identical); the old test that sampled `[]` for it now asserts the refusal. This is the intended consequence of one encodability rule.
+  3. "arbitraryFor refuses iff the oracle entry is refused" is stated per parameter: an oracle entry may also be refused for the result or thrown type or by the translator; the test asserts: generator refuses with a form text iff some parameter has no form; then the oracle entry carries the byte-equal text unless the translator refused the declaration first.
+  4. No census `cmp` and no `../qadi` write (the task has no census criterion; I ran no census).
+  5. Not ticked in this entry's claims: `node .tasks/tracker.mjs` on the branch (see above).
+- Open: gap for the planner: committed `.reports/tsl/drt/mutation.json` on main is stale against the harness's own output (details above); suggest regenerating it in a task that lists it. Not filed.
+- Next: the generator now takes `codec` everywhere (`caseArbitrary` already did). A map/set whose key type is a record/array/etc. is a "no generator" refusal (`NO_KEY_GENERATOR`), not an ill-typed sample. Reviewer: regenerate trackers on main, run `node .tasks/tracker.mjs`.
