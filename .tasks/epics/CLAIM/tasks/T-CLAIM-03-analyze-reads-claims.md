@@ -3,7 +3,7 @@ id: T-CLAIM-03
 title: "analyze and smt report raw facts; claims judges BOUNDED and REFUTED; the SMT ladder has one owner"
 phase: CLAIM
 lane: smt
-status: claimed
+status: review
 owner: impl-T-CLAIM-03
 claimed_at: 2026-10-06T03:00Z
 size: M
@@ -19,6 +19,9 @@ touches:
   - "packages/smt/src/reify.ts"
   - "packages/smt/test/reify.test.ts"
   - "spec/components/010-smt-analyzer.md"
+  - "spec/README.md"
+  - "packages/cli/test/smt-differential.test.ts"
+  - "packages/smt/test/**"
 kpis: [TSL-S8]
 adrs: [ADR-EL-015]
 evidence: []
@@ -129,13 +132,13 @@ export async function benchEntryVerdict(solved: readonly SolvedQuery[], replay: 
   - T-RUN-03's `analyze-lean-replay.test.ts`.
 
 ## Acceptance criteria
-- [ ] `cmp /tmp/a-before.json /tmp/a-after.json && cmp /tmp/b-before.json /tmp/b-after.json` → identical (no format change: D-10 §8).
-- [ ] `pnpm vitest run packages/cli/test/analyze.test.ts packages/smt/test` → all pass.
-- [ ] `rg -nE '"(PROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/smt/src packages/drt/src` → no match (D-08 Verification).
-- [ ] `rg -nE '(level|verdict|status):\s*"(PROVEN|UNPROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/cli/src/commands/analyze.ts` → no match.
-- [ ] Deletion check: `rg -n 'function aggregateVerdict|type Verdict =|ReplayVerdict|NO_QUERY_REASON = ' packages/cli/src/commands packages/smt/src` → no match.
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0.
-- [ ] `pnpm check` exits 0.
+- [x] `cmp /tmp/a-before.json /tmp/a-after.json && cmp /tmp/b-before.json /tmp/b-after.json` → identical (no format change: D-10 §8).
+- [x] `pnpm vitest run packages/cli/test/analyze.test.ts packages/smt/test` → all pass.
+- [x] `rg -nE '"(PROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/smt/src packages/drt/src` → no match (D-08 Verification).
+- [x] `rg -nE '(level|verdict|status):\s*"(PROVEN|UNPROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/cli/src/commands/analyze.ts` → no match.
+- [x] Deletion check: `rg -n 'function aggregateVerdict|type Verdict =|ReplayVerdict|NO_QUERY_REASON = ' packages/cli/src/commands packages/smt/src` → no match.
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0.
+- [x] `pnpm check` exits 0.
 - [ ] `node .tasks/tracker.mjs` exits 0.
 
 ## Pitfalls
@@ -151,3 +154,25 @@ export async function benchEntryVerdict(solved: readonly SolvedQuery[], replay: 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-06T06:00Z · impl-T-CLAIM-03 · in-progress → review
+- Did: **smt** (`reify.ts`): `ReplayVerdict` deleted; `ReplayEvidence.verdict` is `confirmed: boolean` (every `"REFUTED"` site is `confirmed: true`, every `"unconfirmed"` `confirmed: false`; reasons unchanged); comments in `reify.ts` and `solve.ts` speak of confirmation and tiers (`solve.ts` carried only comment words). **analyze** (`commands/analyze.ts`): `Verdict`, `aggregateVerdict`, `queryVerdict`, `replayedVerdict`, its `NO_QUERY_REASON` and the old `QueryVerdict` are gone. New: `queryEvidence(s, replay, subject?)` (solved query + replay to claims' `QueryEvidence`; `confirmed` is the record's own AND `replayStatus` in `ok`/`thrown`, read in one place, `isConfirmed`), `replayedRow(evidence, fn, mod)` (the row's replay facts: input, defaulted, result, lean, findings, replayStatus, faults, no level), `AnsweredQuery {judgement, query?, depth?, reason?, counterexample?, replay?}`. Every row level is `judgeSpec([that query's evidence])`, every function level `judgeSpec(all its evidence)` (a solve that threw is `judgeSpec([unknown(message)])`, no queries is `judgeSpec([])`), every bench label `benchEntryVerdict` = spec first, stop at the first `confirmed`, return `judgeSpec(seen)` plus the deciding query (the first query whose own judgement has the entry's level) and its replay record for the entry's facts. `summarizeQueries` counts judgements; the TSL-E5 median entries are `benchConfirmedMs` (judgement REFUTED and query `spec`). `run(argv, analyze = runAnalyze)` (test seam) runs `claimInvariants(report)` before writing: a problem prints `ts-lean internal error: invalid smt-analyze/3: <problems>` to stderr, exit 1, report and timings not written. **claims** (`claims.ts`): `AnalyzeRowView.replayStatus?`; `claimInvariants` adds, for function rows AND bench entries: unknown `replayStatus`; a REFUTED row whose status is not `ok`/`thrown`; an `outside`/`failed`/`timeout` row whose level is not `unconfirmed`; and (beyond the task text) validates `bench.entries` (level words, REFUTED needs input and result, unconfirmed needs a reason, BOUNDED carries no record) and re-judges `bench.confirmedCount`. **Tests:** `smt/test/*` retargeted (`.verdict` to `.confirmed`; replay-rules tables take a boolean); `analyze.test.ts`: bench-entry cases kept as orchestration over `ReplayEvidence` stubs + new (a record saying `confirmed` with status `outside`/`failed`/`timeout` never confirms; first deciding query; keep going past an unconfirmed spec; `queryEvidence` table; `benchConfirmedMs`; the self-check describe: genuine report written, REFUTED row without input, REFUTED with `outside`, bad module hash, summary mismatch, each exit 1 with nothing written); the `aggregateVerdict` describe is deleted (the T-PS-21 table lives only in `claims.test.ts`); `claims.test.ts`: `replayStatus` (5 cases) and `bench` (4 cases). **Spec:** EL-COMP-010 rev 1.8 (§6 "BOUNDED is judged by `claims.judgeSpec`", §7 "REFUTED is `claims`' judgement of a confirmed replay record") and `spec/README.md` rev 1.212, CCR-EL-214.
+- Acceptance (unpiped, final tree HEAD 384df166 + handoff):
+  - `cmp` before/after on three captures: before = `main` (stash of the work) at base 08b5d63b, after = final tree: `pnpm ts-lean analyze --out` (corpus) exit 0/0 `cmp` identical; `analyze --bench --out` exit 0/0 identical (4 entries REFUTED); `analyze --project packages/cli/test/fixtures/analyze-lean-replay/tsconfig.json --out` exit 0/0 identical (REFUTED rows with `lean: agree`, real oracle); `--lean-replay off` project run identical too. stdout identical but for the written paths and times (diff taken with times masked). Reports are time-free, so this is byte identity.
+  - `pnpm vitest run packages/cli/test/analyze.test.ts packages/smt/test` exit 0; also with claims, smt-differential, analyze-lean-replay, analyze-bigint, analyze-type-valid: 21 files, 489 tests passed (before the last test additions; the last full run is inside `pnpm check`).
+  - `rg -n '"(PROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/smt/src packages/drt/src` exit 1 (no match). The task text spells it `rg -nE`: in this ripgrep `-E` is `--encoding`, so the command as written errors; run without `-E` (default regex).
+  - `rg -n '(level|verdict|status):\s*"(PROVEN|UNPROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/cli/src/commands/analyze.ts` exit 1. (analyze.ts still READS level words: `judgement.level === "REFUTED"` for the stdout filter, the median, the summary counts; it constructs none.)
+  - `rg -n 'function aggregateVerdict|type Verdict =|ReplayVerdict|NO_QUERY_REASON = ' packages/cli/src/commands packages/smt/src` exit 1.
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0 (check-ccr: 208 registered, 208 cited).
+  - `pnpm check` exit 0, "run-check: all steps passed", load 12 at start, no other run-check running; vitest 8264 passed, 3 failed = exactly the 3 KNOWN-FAILURE evaluate-decision lines, `ratchet: ... 0 unexpected failure(s)`; the whole cli, smt, drt, translate, front and tsir suites are in it.
+  - `node scripts/gen-{corpus-lean,tsir-goldens,loop-examples,lean-grids,lean-tokens}.mjs --check` all exit 0 (before the commit and inside the full check); `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (trackers stale by design on a branch).
+  - `node .tasks/tracker.mjs` exit 1 only for the stale `.tasks/TRACKER.md` (a branch never edits a tracker): left unticked; the merge regenerates it.
+- Tree: HEAD 384df166 (code, spec, tests), base 08b5d63b (claim commit); branch tsl/T-CLAIM-03-analyze-reads-claims.
+- Baseline-only: yes.
+- Probes (mutations, each must fail a named test; first pass 17 of 20 killed, the 3 survivors were test gaps and got tests, then killed): isConfirmed ignores status; bench does not stop at confirmed; bench not spec-first; summarize miscounts; no self-check; self-check exits 0; median counts any query (survived, now `benchConfirmedMs` test); function level from the last evidence only; deciding query picks last (survived, now a test); fallback reason from raw `confirmed`; `rounds` dropped; `exact` inverted (survived, now a test); claims: REFUTED-status rule, non-run-level rule, unknown-status rule, bench count, bench REFUTED record, bench not wired; smt: thrown `confirmed` flipped; block-and-re-solve ignoring `confirmed`. 20 of 20 KILLED, no survivor.
+- Regenerated artifacts: unchanged (no translator, tsir, front or drt source changed; every gen `--check` exit 0; the golden digest test passes in the full check; DRT reports were not regenerated and cannot move). Census `cmp` not required (no translator, tsir or front change). ../qadi: the full check's census step reads and writes `../qadi/node_modules/.cache/tsl-census*` as before (known, T-TRK-16); I ran no census by hand.
+- Flakes: none.
+- Single-owner attack (soundness): analyze consumes `ReplayEvidence`/solver tiers only through `answerQuery`, which produces `QueryEvidence`; there is no other reader of `evidence.confirmed` or of a level word in `packages/*/src` outside claims (`rg 'replayCounterexample|ReplayEvidence|\.confirmed' packages/*/src scripts`: reify.ts, analyze.ts, claims.ts only; the one extra `.confirmed` read in analyze is the bench's stop rule, orchestration). A forged record (`confirmed: true` with status `outside`/`failed`/`timeout`) is unconfirmed and gets no "replay-confirmed" text; a REFUTED row that lost its record, or whose status cannot confirm, or a bad module hash or summary, or a bench entry with the same defects, is refused by the self-check before any byte is written, and T-CLAIM-05 can re-check the written file. Residual: `claimInvariants` cannot re-derive that a REFUTED row's recorded `input`/`result` actually violate the spec (that is the replay's job and its own tests); `exact` is carried in the evidence but `judgeSpec` does not read it.
+- Deviations: (1) `queryEvidence` and `benchEntryVerdict` take an optional third argument `subject {fn, mod}` (the interface names two): the evidence's `input`/`ts` are tsl-value/0 JSON, which needs the function's types; without it `input` is `[]`. (2) `replayStatus` and bench entries: the task asked for the three status problems; the bench-entry validation and `confirmedCount` re-judging are additions in the same spirit (a bench REFUTED without a record is the same TSL-S8 hole). (3) `touches` amended (section 6.3, no open task overlaps): `spec/README.md` (CCR-EL-214 register), `packages/cli/test/smt-differential.test.ts` and `packages/smt/test/**` (they read `evidence.verdict`; retargeted to `confirmed`). (4) The acceptance `rg -nE` form does not run on this ripgrep (-E is `--encoding`); run as `rg -n`. (5) `run(argv, analyze = runAnalyze)` is a new optional parameter (test seam for the self-check); main.ts still calls `run(argv)`. (6) `rounds` of the witness is `refinements + 1` (the number of models replayed); D-08 does not define it and the report does not carry it.
+- Open: none filed. Gaps: bench entries have no `module`/`fn` so claims cannot name them beyond `bench.entries[i]`; `analyze` still prints the level words in its stdout (display of judgements, unchanged).
+- Next: T-RUN-05 (encoder and wire contract on `reify.ts`) can build on `confirmed`; T-CLAIM-05 reads `smt-analyze/3` through `claimInvariants` (now also validating `replayStatus` and `bench`). A merge after T-CLAIM-04-style README bumps must keep both Change History entries (README 1.212 is mine, EL-COMP-010 1.8).
