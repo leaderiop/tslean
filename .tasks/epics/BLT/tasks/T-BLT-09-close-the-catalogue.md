@@ -3,9 +3,9 @@ id: T-BLT-09
 title: "Close the catalogue: parity test deleted, an id-literal gate, a form-to-spec check, and the process documents updated"
 phase: BLT
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-BLT-09
+claimed_at: 2026-10-06T09:44:26Z
 size: S
 priority: normal
 depends_on: [T-TRK-17, T-BLT-08, T-TRK-01]

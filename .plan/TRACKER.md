@@ -359,4 +359,5 @@ Sizes: S = 107, M = 135, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
+| [T-BLT-09](../.tasks/epics/BLT/tasks/T-BLT-09-close-the-catalogue.md) | Close the catalogue: parity test deleted, an id-literal gate, a form-to-spec check, and the process documents updated | `claimed` | impl-T-BLT-09 | `packages/front/test/builtins-parity.test.ts`, `scripts/check-builtin-ids.mjs`, `scripts/check-steps/83-builtin-ids.mjs`, `tests/check-builtin-ids.test.ts`, `spec/process/definitions-of-done.md`, `scripts/check-plan.mjs`, `.plan/PROTOCOL.md`, `.plan/CONVENTIONS.md` |
 | [T-CLAIM-EXIT](../.tasks/epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | impl-T-CLAIM-EXIT | `.tasks/reports/CLAIM-exit.md`, `.plan/GLOSSARY.md` |
