@@ -17,9 +17,9 @@
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 65 % |
 | [CHK](epics/CHK/README.md) | 13 | 0 | 0 | 0 | 0 | 0 | 18 | 0 | 31 | 61 % |
-| [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 11 | 48 % |
+| [OUT](epics/OUT/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 11 | 48 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 65 | 2 | 0 | 0 | 0 | 0 | 106 | 0 | 173 | 68 % |
+| **all** | 64 | 3 | 0 | 0 | 0 | 0 | 106 | 0 | 173 | 68 % |
 
 Sizes: S = 97, M = 54, L = 22 · remaining effort ≈ 70 agent-days (S = ½, M = 1½, L = 4).
 
@@ -31,7 +31,6 @@ Sizes: S = 97, M = 54, L = 22 · remaining effort ≈ 70 agent-days (S = ½, M =
 |---|---|---|---|---|---|
 | [T-SRC-04](epics/SRC/tasks/T-SRC-04-freshness-through-sources.md) | Freshness and unique ownership through value sources; every newly admitted shape agrees with Node | soundness | L | front | — |
 | [T-RUN-05](epics/RUN/tasks/T-RUN-05-encoder-replay-contract.md) | One owner of the encoder–replay wire contract: __result and parameters are bound by id only |  | M | smt | — |
-| [T-OUT-03](epics/OUT/tasks/T-OUT-03-backward-mode.md) | Backward functions as a mode of the main emitter; the dormant backward.ts is deleted |  | L | translate | — |
 
 ## 3. External waits
 
@@ -155,7 +154,7 @@ Sizes: S = 97, M = 54, L = 22 · remaining effort ≈ 70 agent-days (S = ½, M =
 | C05.3 | Callers re-spell qualified names by hand (`oracle.ts:448,470`; `sourcemap.ts:145,154`). `… | T-NAME-01 (`done`), T-OUT-02 (`done`), T-OUT-05 (`done`), T-OUT-09 (`todo`), T-OUT-10 (`todo`) | open |
 | C05.4 | Callers must keep a naming call order (`withEmissionNames` → `declarationNames` on the re… | T-NAME-01 (`done`) | closed |
 | C05.5 | `types.leanName` is a pure pass-through to `mangleIdent`, and `declName` has its own `ᵤXX… | T-NAME-01 (`done`) | closed |
-| C05.6 | `backward.ts` is a dormant second emitter with a third naming scheme (unmangled `def ${fn… | T-OUT-03 (`todo`) | open |
+| C05.6 | `backward.ts` is a dormant second emitter with a third naming scheme (unmangled `def ${fn… | T-OUT-03 (`claimed`) | open |
 | C06.1 | Two TypeScript runners behave differently. `runTs` starts a fresh worker per call; `Modul… | T-RUN-01 (`done`), T-RUN-07 (`todo`) | open |
 | C06.2 | Replay turns JS values into tsl-value and back into JS through a second decoder, `tslToJs… | T-RUN-01 (`done`) | closed |
 | C06.3 | Replay never asks the Lean oracle, although ADR-EL-015 says counterexamples are "replayed… | T-RUN-03 (`done`), T-RUN-04 (`done`) | closed |
@@ -504,7 +503,7 @@ T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-OUT-01](epics/OUT/tasks/T-OUT-01-translate-outcomes.md) | translate(): one interface returning per-declaration outcomes; DeclarationScope replaces EmitContext | `done` | claude-impl-out01 | L |  | W7 | T-NAME-01, T-FLOW-01, T-P2-55, T-P2-56, T-FLOW-04 | D-05, D-10 | C10.1, C10.3, C10.4, C10.5, C02.5 | — |
 | [T-OUT-02](epics/OUT/tasks/T-OUT-02-consumers-read-outcomes.md) | Consumers read outcomes: source maps, corpus, drt, verify and scripts stop re-parsing Lean or deep-importing the translator | `done` | impl-OUT02 | M |  | W8 | T-OUT-01, T-VAL-04, T-P2-55 | D-05, D-10 | C10.1, C10.2, C10.6, C05.3 | — |
-| [T-OUT-03](epics/OUT/tasks/T-OUT-03-backward-mode.md) ★ | Backward functions as a mode of the main emitter; the dormant backward.ts is deleted | `todo` | — | L |  | W18 | T-OUT-01, T-BLT-08, T-P2-55 | D-05, D-10 | C05.6 | — |
+| [T-OUT-03](epics/OUT/tasks/T-OUT-03-backward-mode.md) ★ | Backward functions as a mode of the main emitter; the dormant backward.ts is deleted | `claimed` | impl-T-OUT-03 | L |  | W18 | T-OUT-01, T-BLT-08, T-P2-55 | D-05, D-10 | C05.6 | — |
 | [T-OUT-04](epics/OUT/tasks/T-OUT-04-spec-008-linking-producers.md) | Spec 008: name the real producers of TSL-E507 and TSL-E511 (the program reference graph), not the deleted per-module closure | `done` | claude-impl-out04 | S |  | W8 | T-OUT-01 | D-05 | C10.3 | — |
 | [T-OUT-05](epics/OUT/tasks/T-OUT-05-id-grammar-in-front-and-externals.md) | The last hand parses of a TSIR id (front end, externals) read idModule and idName | `done` | impl-T-OUT-05 | S |  | W16 | T-NAME-01, T-FLOW-08, T-FLOW-11, T-CHK-05, T-CHK-07, T-CHK-08, T-CHK-20, T-CHK-21 | D-05, D-10 | C05.3 | — |
 | [T-OUT-06](epics/OUT/tasks/T-OUT-06-delete-dead-translator-modules.md) | Decide and delete the translator code that has no production caller after OUT-01: guard.ts, the extern-template renderers (explicit decision), load.ts | `done` | implementer-T-OUT-06 | S |  | W17 | T-OUT-01, T-OUT-05, T-P2-57 | D-05 | C10.1 | — |

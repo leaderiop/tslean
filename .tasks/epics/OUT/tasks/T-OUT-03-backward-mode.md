@@ -3,9 +3,9 @@ id: T-OUT-03
 title: "Backward functions as a mode of the main emitter; the dormant backward.ts is deleted"
 phase: OUT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-OUT-03
+claimed_at: 2026-10-06T09:45:00Z
 size: L
 priority: normal
 depends_on: [T-OUT-01, T-BLT-08, T-P2-55]
@@ -29,7 +29,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-012, ADR-EL-007]
 evidence: []
-ccr: null
+ccr: CCR-EL-216
 decision: [D-05, D-10]
 findings: [C05.6]
 fulfils: []
