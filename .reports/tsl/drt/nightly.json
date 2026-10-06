@@ -3,11 +3,11 @@
   "modules": [
     {
       "path": "apps/authorization-service.ts",
-      "tsirHash": "f24bbd2f6f3f79ed8b5708acd9c3f052f498cea59f780784e9cb9b469f292f66"
+      "tsirHash": "4ea06816188c1830127fa52726a2de5d4b6b2afaf564d58d8007490bbd41d398"
     },
     {
       "path": "apps/class-service-port.ts",
-      "tsirHash": "d7b508e0c9d859eff012530dc36e81c2a991470e3aa527578c4c371614f5962a"
+      "tsirHash": "c27975d1c157015c228697fd41d3307d107cd9e4aa5ea89acaedde1e86df518d"
     },
     {
       "path": "apps/combining-algorithms.ts",
@@ -47,7 +47,7 @@
     },
     {
       "path": "apps/inline-object-param.ts",
-      "tsirHash": "566e8646a378c51d8a5134c7233f0986c9e5ee29c8018a053f6cf66a278e87be"
+      "tsirHash": "3aaa7263b819b7a574f369d10c49fcab10fe2601218353faee7c7bfd7d693733"
     },
     {
       "path": "apps/iterative-json-depth-guard.ts",
@@ -75,7 +75,7 @@
     },
     {
       "path": "apps/ledger-service.ts",
-      "tsirHash": "c404e6444ae4293b6187eb0f16db96351b8ca3067d0d7ba7cae082d1bbac42f3"
+      "tsirHash": "31d9f40fc8cc33dbdef644bce62f258e9670df05af6987be483124f9368e547a"
     },
     {
       "path": "apps/matcher-eval.ts",
@@ -87,7 +87,7 @@
     },
     {
       "path": "apps/matcher-union.ts",
-      "tsirHash": "b4d9e6220e6d86838669e0ac7db7642367fbc427f8537e2994a8621b19726c6d"
+      "tsirHash": "7c45d3aecca99cc19ea8eb28ac25f64b756add265cc775979e5ed7b253204e0b"
     },
     {
       "path": "apps/number-guard-erasure.ts",
@@ -95,11 +95,11 @@
     },
     {
       "path": "apps/payment-port.ts",
-      "tsirHash": "c5278127e8840b9dc6dae544c6cbb6b222f673c94948ac616250ac1f05eda057"
+      "tsirHash": "98e830681a3e5a33d4063a5f6a177691715a5844628cab825f155d8458cbd10c"
     },
     {
       "path": "apps/payment-service.ts",
-      "tsirHash": "ec3ae4f39ed09e3da779a68d7f176939aaa9e54ad0f67daaa2590de904b115d1"
+      "tsirHash": "7805800fbc2c80449398437624238f535c937c32121b35612a5b0f2f84fbaf4e"
     },
     {
       "path": "apps/permission-key.ts",
@@ -111,19 +111,19 @@
     },
     {
       "path": "apps/permission-support.ts",
-      "tsirHash": "d07724b61703473c5319eb4f0b9e41f34c0885ca46ade8cd779ce2897394c3e7"
+      "tsirHash": "b140134a8eb84940f7cc0417651961689bc1a551394b6c5eeea745f98a813ec3"
     },
     {
       "path": "apps/policy-field-options.ts",
-      "tsirHash": "c89524a48d97f10eb0e16919bd864c9c354fcb208440d93c536bb5f230b27924"
+      "tsirHash": "40b2182d281e51d8f0d9e9794b976d38d8cf0c8be4d2f9b96f865585700a60ea"
     },
     {
       "path": "apps/policy-history-options.ts",
-      "tsirHash": "5a83ea597842deb0b12c8d1f418b965f9c833df4544d421479c7cb9ad70f7a92"
+      "tsirHash": "7ab685ed148f283213b6cbcc6abba82fbd9c770d3e864fc778ba75f24f969237"
     },
     {
       "path": "apps/policy-relationship-signature.ts",
-      "tsirHash": "6703063a3dc97223e2b83a59404fc885e783e383764fa214aad2ce6511395ce6"
+      "tsirHash": "bc8c0a3bdb2034bacda13de1e1928818eb219ce1f9f1a6c077c562f5e562d444"
     },
     {
       "path": "apps/policy-trees.ts",
@@ -159,7 +159,7 @@
     },
     {
       "path": "apps/schema-union-widening.ts",
-      "tsirHash": "d6c045162f31b0d070ff23a24ee1d1a53e87ad2a5d9e5244c6c701b9ae2a9d5d"
+      "tsirHash": "b540ba0a51c9926c7644fc9abf82e4d0467eeceffc15509e45ab43267366e5e8"
     },
     {
       "path": "apps/security-label.ts",
@@ -167,11 +167,11 @@
     },
     {
       "path": "apps/service-port.ts",
-      "tsirHash": "e42a50ecd60b651343a153f3a8de6477e82bf332e17b3fa42e36d7cbd7fefc5a"
+      "tsirHash": "960d310129bc8b46f61b1b6a28e5eb2adfa2f907994d3217fcfa08b3b240bae1"
     },
     {
       "path": "apps/signature-history.ts",
-      "tsirHash": "14209933dc43405fc937402d4bdef567da258aeccd75905e9c0259d556d4a676"
+      "tsirHash": "b98d32a42d22bcdcf12c91a75f2e26c09cb08912d1ad74ba6ec4ac1eb2a32d37"
     },
     {
       "path": "apps/simplify-policy.ts",
@@ -187,7 +187,7 @@
     },
     {
       "path": "apps/void-and-return-record.ts",
-      "tsirHash": "cfe814dff61c34f7305daa95d7e8abf919ff99e6ee3cf25b7f2aedbd13bab3c0"
+      "tsirHash": "26e1b44353fa02399e2f781121f2e79be283b3b665a2095de577aad360d8494c"
     }
   ],
   "profile": "nightly",
