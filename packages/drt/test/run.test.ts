@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { typeTable, valueCodec } from "@ts-lean/tsir"
+import { FORM_REFUSALS, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { LeanAnswer, NodeCapture } from "../src/compare.ts"
 import { captureNode, classifyCase, makeCase, mergeReports, placeFaults, runDrt } from "../src/run.ts"
@@ -175,6 +175,26 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     // A process shard reports it once (shard 0), so merged shards equal one process.
     const shards = await Promise.all([0, 1].map((index) => runDrt({ functions: [fn("mutateArg", [{ k: "array", elem: NUM, readonly: false }], NUM, { mutatesParams: [0] })], codec, oracle, modules: MODULES, seed: SEED, casesPerFunction: 5, timeoutMs: 2000, profile: "test", shard: { index, count: 2 } })))
     expect(JSON.stringify(mergeReports(shards))).toBe(JSON.stringify(report))
+  }, 120000)
+
+  it("a declaration whose parameter has no form is not run with the codec's refusal text (`no oracle: ...`); a raw position and a type with no finite value keep `no generator: ...` (T-VAL-06)", async () => {
+    const LOOP = "t:fx#Loop" as TypeId
+    const loopCodec = valueCodec(typeTable([...decls, { k: "record", id: LOOP, name: "Loop", exact: true, fields: [{ name: "next", type: { k: "ref", decl: LOOP }, optional: false }] } as unknown as TsirTypeDecl]))
+    const report = await runDrt({
+      functions: [
+        fn("echo", [{ k: "bigint" }], NUM), fn("quarter", [{ k: "fn", params: [], result: NUM, throws: null }], NUM),
+        fn("negZero", [{ k: "option", some: NUM, none: "null" }], NUM), fn("typeError", [{ k: "opaque", origin: "unknown" as never }], NUM),
+        fn("counter", [{ k: "ref", decl: LOOP }], NUM),
+      ],
+      codec: loopCodec, oracle, modules: MODULES, seed: SEED, casesPerFunction: 5, timeoutMs: 2000, profile: "test",
+    })
+    const reason = (name: string): string | undefined => report.notRun.find((n) => n.key === `v:fx.ts#${name}`)?.reason
+    expect(reason("echo")).toBe(`no oracle: ${FORM_REFUSALS.bigint}`)
+    expect(reason("quarter")).toBe(`no oracle: ${FORM_REFUSALS.fn}`)
+    expect(reason("negZero")).toBe(`no oracle: ${FORM_REFUSALS.option("null")}`)
+    expect(reason("typeError")).toBe("no generator: no generator for a raw position")
+    expect(reason("counter")).toMatch(/^no generator: tsl-value: type Loop has no finite value/)
+    expect(report.totals.cases).toBe(0)
   }, 120000)
 
   it("the report is tsl-drt-report/1: it records the modules it read, sorted by path, and names no claim level (T-CLAIM-04)", async () => {

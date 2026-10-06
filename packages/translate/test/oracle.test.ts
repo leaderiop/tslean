@@ -354,7 +354,7 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
         const cases = entry.kind === "constant" ? 1 : CASES_PER_FUNCTION
         const derived = entry.params.length === 0
           ? []
-          : fc.sample(fc.tuple(...entry.params.map((p) => arbitraryFor(p, codec.types))), { seed: SEED, numRuns: cases / 2 })
+          : fc.sample(fc.tuple(...entry.params.map((p) => arbitraryFor(p, codec))), { seed: SEED, numRuns: cases / 2 })
         for (let c = 0; c < cases; c += 1) {
           const raw = c < derived.length ? derived[c]! : entry.params.map((p) => gen(p, 3))
           // T-P4-10: every generated sample inhabits its declared types (the
@@ -713,7 +713,7 @@ describe("generated Lean decoders agree with ValueCodec.inhabits (T-P4-11, T-VAL
       const ref: TsirType = { k: "ref", decl: d.id }
       if (!("form" in codec.form(ref))) return []
       try {
-        arbitraryFor(ref, codec.types)
+        arbitraryFor(ref, codec)
       } catch {
         return []
       }
@@ -724,7 +724,7 @@ describe("generated Lean decoders agree with ValueCodec.inhabits (T-P4-11, T-VAL
     const wellTyped: (readonly [TsirType, TslValue])[] = []
     declTypes.forEach((ty, k) => {
       const share = Math.ceil(200 / declTypes.length)
-      for (const x of fc.sample(arbitraryFor(ty, codec.types), { seed: SEED + k, numRuns: share })) wellTyped.push([ty, codec.encode(x, ty)])
+      for (const x of fc.sample(arbitraryFor(ty, codec), { seed: SEED + k, numRuns: share })) wellTyped.push([ty, codec.encode(x, ty)])
     })
     wellTyped.length = 200
     const illTyped: (readonly [TsirType, TslValue])[] = []

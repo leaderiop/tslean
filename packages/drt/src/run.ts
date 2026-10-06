@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process"
 import type { DrtChild, DrtSpawn } from "node:child_process"
 import * as fc from "fast-check"
-import { fromJson, toJson } from "@ts-lean/tsir"
+import { TslValueError, fromJson, toJson } from "@ts-lean/tsir"
 import type { TslValue, TsirModule, TsirType, ValueCodec } from "@ts-lean/tsir"
 import { argumentsArbitrary } from "./arbitrary.ts"
 import type { LeafPool, LiteralPools } from "./arbitrary.ts"
@@ -243,9 +243,9 @@ export function functionSeed(seed: number, key: string): number {
  * parameter-directed pools and correlated values (`argumentsArbitrary`,
  * T-P4-07). */
 export function caseArbitrary(fn: DrtFunction, codec: ValueCodec, literals: LiteralPools | undefined): fc.Arbitrary<unknown[]> {
-  if (literals === undefined) return argumentsArbitrary(fn.params, codec.types)
+  if (literals === undefined) return argumentsArbitrary(fn.params, codec)
   const paramPools = literals.params?.[fn.key]
-  return argumentsArbitrary(fn.params, codec.types, paramPools === undefined ? { literals } : { literals, paramPools })
+  return argumentsArbitrary(fn.params, codec, paramPools === undefined ? { literals } : { literals, paramPools })
 }
 
 /* ---------------- the Lean side: a pipelined oracle process ---------------- */
@@ -1012,7 +1012,10 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
         if (fn.params.length > 0) caseArbitrary(fn, opts.codec, opts.literals?.get(fn.module))
         runnable.push(fn)
       } catch (failure) {
-        notRun.push({ key: fn.key, reason: `no generator: ${failure instanceof Error ? failure.message : String(failure)}` })
+        // A parameter type without a form (T-VAL-06): the codec's refusal text, which the
+        // translator's oracle entry carries for the same type; the generator's own
+        // refusals (a raw position, no finite value) keep their wording.
+        notRun.push({ key: fn.key, reason: failure instanceof TslValueError ? `no oracle: ${failure.reason}` : `no generator: ${failure instanceof Error ? failure.message : String(failure)}` })
       }
     }
   }

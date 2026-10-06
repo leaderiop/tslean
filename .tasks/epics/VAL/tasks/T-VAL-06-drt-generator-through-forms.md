@@ -3,7 +3,7 @@ id: T-VAL-06
 title: "The DRT generator derives inputs through value forms; a declaration without a form is not run, with its oracle refusal text"
 phase: VAL
 lane: drt
-status: claimed
+status: in-progress
 owner: impl-T-VAL-06
 claimed_at: 2026-10-06T02:06Z
 size: M
@@ -14,6 +14,9 @@ touches:
   - "packages/drt/src/arbitrary.ts"
   - "packages/drt/src/run.ts"
   - "packages/drt/test/arbitrary.test.ts"
+  - "packages/drt/test/run.test.ts"
+  - "packages/cli/test/drt.test.ts"
+  - "packages/translate/test/oracle.test.ts"
   - ".reports/tsl/drt/pr.json"
   - ".reports/tsl/drt/nightly.json"
 kpis: [TSL-S3]

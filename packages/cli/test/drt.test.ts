@@ -2,7 +2,10 @@ import { execFileSync } from "node:child_process"
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
+import { caseArbitrary } from "@ts-lean/drt"
 import type { DrtFunction } from "@ts-lean/drt"
+import { TslValueError } from "@ts-lean/tsir"
+import type { TsirType } from "@ts-lean/tsir"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_SEED, parseDrtArgs, runDrtCommand } from "../src/commands/drt.ts"
 import { readTsirGoldens } from "../src/corpus.ts"
@@ -298,4 +301,100 @@ describe("buildOracle: the one way to build the oracle (T-PIPE-05)", () => {
   it("any other error is a defect and propagates", () => withRoot((root) => {
     expect(() => buildOracle(memory(new TypeError("bug")), root)).toThrow("bug")
   }))
+})
+
+/* T-VAL-06: the DRT generator and the translator's oracle refuse the same
+ * types, with the same text. Both ask `ValueCodec.form`; this test is the
+ * proof over the whole DRT corpus (the oracle table is `translate`'s, which
+ * `@ts-lean/drt` may not import, hence the test lives with the corpus in the
+ * cli). */
+
+/** The oracle's refusal for a translator refusal comes before any parameter. */
+const TRANSLATOR_REFUSED = /^the translator refused it \(/
+
+describe("the DRT generator refuses what the oracle refuses (T-VAL-06)", () => {
+  const modules = readTsirGoldens(join(REPO, "fixtures/golden/tsir")).modules.filter((m) => m.path.startsWith("apps/"))
+  const { functions, codec, literals } = corpusFunctions(modules, join(REPO, "fixtures"))
+
+  it("for every corpus declaration: the generator refuses with a form refusal iff a parameter has no form, and then the oracle entry carries the same text", () => {
+    let refusedByForm = 0
+    let oracleRefusedOther = 0
+    let compared = 0
+    for (const fn of functions) {
+      const firstRefused = fn.params.map((p) => codec.form(p)).find((o) => "refused" in o)
+      let thrown: unknown
+      try { caseArbitrary(fn, codec, literals.get(fn.module)) } catch (error) { thrown = error }
+      const formRefusal = thrown instanceof TslValueError ? thrown.reason : undefined
+      // The generator refuses with the codec's text iff some parameter has no form.
+      expect(formRefusal, fn.key).toBe(firstRefused === undefined ? undefined : (firstRefused as { refused: string }).refused)
+      // Nothing else makes a corpus declaration unrunnable for the generator.
+      if (thrown !== undefined && formRefusal === undefined) expect((thrown as Error).message, fn.key).toMatch(/^(no generator for a raw position|tsl-value: type .* has no finite value)/)
+      if (formRefusal !== undefined) {
+        refusedByForm += 1
+        // The oracle entry's refusal is the same text, unless the translator refused the declaration first.
+        expect(fn.refused, fn.key).not.toBeNull()
+        if (!TRANSLATOR_REFUSED.test(fn.refused!)) expect(fn.refused, fn.key).toBe(formRefusal)
+      } else if (fn.refused !== null) oracleRefusedOther += 1
+      compared += 1
+    }
+    console.log(`[drt] generator/oracle parity: ${compared} declarations, ${refusedByForm} refused through a parameter form, ${oracleRefusedOther} oracle-refused for another reason`)
+    expect(compared).toBeGreaterThan(100)
+  })
+
+  it("an oracle entry refused with a codec text is refused by the generator when the text is a parameter's", () => {
+    for (const fn of functions) {
+      if (fn.refused === null || TRANSLATOR_REFUSED.test(fn.refused)) continue
+      const texts = new Set(fn.params.flatMap((p) => { const o = codec.form(p); return "refused" in o ? [o.refused] : [] }))
+      let thrown: unknown
+      try { caseArbitrary(fn, codec, literals.get(fn.module)) } catch (error) { thrown = error }
+      if (texts.has(fn.refused)) expect(thrown, fn.key).toBeInstanceOf(TslValueError)
+    }
+  })
+
+  it("the same holds with every first parameter replaced by a type without a form: equal text, in the oracle table and in the generator", () => {
+    const refusals: readonly TsirType[] = [
+      { k: "bigint" },
+      { k: "null" },
+      { k: "fn", params: [], result: { k: "num" }, throws: null },
+      { k: "option", some: { k: "num" }, none: "null" },
+      { k: "array", elem: { k: "bigint" }, readonly: true },
+      { k: "tuple", elems: [{ k: "num" }, { k: "fn", params: [], result: { k: "num" }, throws: null }], readonly: true },
+    ]
+    let equal = 0
+    for (const replacement of refusals) {
+      const patched = modules.map((m) => ({
+        ...m,
+        functions: m.functions.map((f) => (f.params.length === 0 ? f : { ...f, params: [{ ...f.params[0]!, type: replacement }, ...f.params.slice(1)] })),
+      }))
+      const { functions: fns, codec: c, literals: pools } = corpusFunctions(patched, join(REPO, "fixtures"))
+      const expected = (c.form(replacement) as { refused: string }).refused
+      for (const fn of fns.filter((f) => f.kind === "function" && f.params.length > 0)) {
+        let thrown: unknown
+        try { caseArbitrary(fn, c, pools.get(fn.module)) } catch (error) { thrown = error }
+        expect(thrown, `${replacement.k} ${fn.key}`).toBeInstanceOf(TslValueError)
+        expect((thrown as TslValueError).reason, fn.key).toBe(expected)
+        expect(fn.refused, fn.key).not.toBeNull()
+        if (!TRANSLATOR_REFUSED.test(fn.refused!)) {
+          expect(fn.refused, fn.key).toBe(expected)
+          equal += 1
+        }
+      }
+    }
+    expect(equal, "entries compared byte for byte").toBeGreaterThan(100)
+  })
+
+  it("a raw first parameter (library model, opaque) has no generator for a raw position", () => {
+    const raw: TsirType = { k: "opaque", origin: "unknown" as never }
+    const patched = modules.map((m) => ({
+      ...m,
+      functions: m.functions.map((f) => (f.params.length === 0 ? f : { ...f, params: [{ ...f.params[0]!, type: raw }, ...f.params.slice(1)] })),
+    }))
+    const { functions: fns, codec: c, literals: pools } = corpusFunctions(patched, join(REPO, "fixtures"))
+    let checked = 0
+    for (const fn of fns.filter((f) => f.kind === "function" && f.params.length > 0)) {
+      expect(() => caseArbitrary(fn, c, pools.get(fn.module)), fn.key).toThrow("no generator for a raw position")
+      checked += 1
+    }
+    expect(checked).toBeGreaterThan(50)
+  })
 })

@@ -1,5 +1,6 @@
 import * as fc from "fast-check"
-import type { TsirType, TsirTypeDecl, TypeId, TypeTable } from "@ts-lean/tsir"
+import { TslValueError } from "@ts-lean/tsir"
+import type { KeyForm, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec, ValueForm } from "@ts-lean/tsir"
 
 /** Arbitrary-derivation options. `maxDepth` bounds how deeply `{ref}` types
  * are expanded (P4-03: recursive types via `fc.letrec` with a depth bound);
@@ -125,47 +126,81 @@ function stringArb(): fc.Arbitrary<string> {
   )
 }
 
-/** Walk a type and collect every referenced declaration, so `fc.letrec` can
- * tie the whole recursion graph in one knot. */
-function collectDecls(
+/** The refusal for a raw position (`lib`/`opaque`): the form says a value
+ * crosses the oracle boundary untyped, so there is nothing to generate. */
+export const RAW_POSITION = "no generator for a raw position"
+
+/** The refusal for a map/set key whose form admits no value the generator
+ * can name (`KeyForm` `any`: a key type that is not a primitive, a literal
+ * or an enum). */
+export const NO_KEY_GENERATOR = "no generator for a map/set key that is not a primitive, a literal or an enum"
+
+/** The form of the type at a generated position. A refused form (never
+ * reached once `arbitraryFor` has accepted the root, because a refusal of
+ * a part refuses the whole) throws the codec's own refusal text; a raw
+ * position has no generator. */
+function formAt(ty: TsirType, codec: ValueCodec): ValueForm {
+  const outcome = codec.form(ty)
+  if ("refused" in outcome) throw new TslValueError(outcome.refused, "$")
+  if (outcome.form.k === "raw") throw new Error(RAW_POSITION)
+  return outcome.form
+}
+
+/** A key form the generator can draw from: every one but `any`. */
+type DrawnKeyForm = { readonly k: "num" | "str" | "bool" } | Extract<KeyForm, { readonly k: "strIn" | "numIn" | "boolIn" }>
+
+/** The key form of a map/set position; `any` (a key type that is no
+ * primitive, literal or enum) has no generator. */
+function keyFormAt(ty: Extract<TsirType, { k: "map" | "set" }>, codec: ValueCodec): DrawnKeyForm {
+  const form = formAt(ty, codec)
+  if (form.k !== "map" && form.k !== "set") throw new Error(`ts-lean internal error: form of a ${ty.k} is ${form.k}`)
+  if (form.key.k === "any") throw new Error(NO_KEY_GENERATOR)
+  return form.key as DrawnKeyForm
+}
+
+/** Every declaration the generated values of `ty` go through, collected so
+ * `fc.letrec` can tie the whole recursion graph in one knot. A record or a
+ * union is entered through its form (`recordForm`/`unionForm`: declared
+ * fields and variants only); an alias and an enum are nodes of the knot as
+ * well (an alias costs one level of depth, as it always did). Map and set
+ * KEYS are not walked: a key form admits only primitives. */
+function declGraph(
   ty: TsirType,
-  types: TypeTable,
+  codec: ValueCodec,
   into: Map<TypeId, TsirTypeDecl>,
 ): void {
+  const types = codec.types
   const visit = (t: TsirType): void => {
-    if (t.k === "ref") {
-      if (into.has(t.decl)) return
-      const decl = types.decl(t.decl)
-      if (decl === undefined) throw new Error(`tsl-value: unresolved declaration ${t.decl}`)
-      into.set(t.decl, decl)
-      visitDecl(decl)
-    } else if (t.k === "array") {
-      visit(t.elem)
-    } else if (t.k === "tuple") {
-      t.elems.forEach(visit)
-    } else if (t.k === "option") {
-      visit(t.some)
-    } else if (t.k === "map") {
-      visit(t.key)
-      visit(t.value)
-    } else if (t.k === "set") {
-      visit(t.elem)
-    } else if (t.k === "fn") {
-      t.params.forEach(visit)
-      visit(t.result)
-    } else if (t.k === "lib") {
-      t.args.forEach(visit)
+    switch (t.k) {
+      case "ref": {
+        if (into.has(t.decl)) return
+        const decl = types.decl(t.decl)
+        if (decl === undefined) throw new TslValueError(`type ${t.decl} has no declaration`, "$")
+        into.set(t.decl, decl)
+        visitDecl(decl)
+        return
+      }
+      case "array": return visit(t.elem)
+      case "tuple": return t.elems.forEach(visit)
+      case "option": return visit(t.some)
+      case "map": return visit(t.value)
+      default: return
     }
   }
-  // The declaration graph (aliases are nodes of the letrec knot, not resolved away): dispatch on the kind.
   const visitDecl = (decl: TsirTypeDecl): void => {
     switch (decl.k) {
-      case "record":
+      case "record": {
+        const form = codec.recordForm(decl.id)
+        if (form.fields === undefined) throw new TslValueError("refused" in form ? form.refused : `type ${decl.name} has no record form`, "$")
         decl.fields.forEach((field) => visit(field.type))
         return
-      case "union":
-        decl.variants.forEach((variant) => visit({ k: "ref", decl: variant.record }))
+      }
+      case "union": {
+        const form = codec.unionForm(decl.id)
+        if (form.variants === undefined) throw new TslValueError("refused" in form ? form.refused : `type ${decl.name} has no union form`, "$")
+        form.variants.forEach((variant) => visit({ k: "ref", decl: variant.record }))
         return
+      }
       case "alias":
         visit(decl.target)
         return
@@ -195,8 +230,8 @@ const refKey = (id: string, level: number): string => `${id}#${level}`
  * fixpoint every required field and every smallest variant of a ranked
  * declaration has a strictly lower rank, so the smallest-value construction
  * (`smallestDecl`) descends and terminates. Function, library-model, opaque
- * and bigint types count as rank 0 here: the builders refuse them with their
- * own reason. */
+ * and bigint types count as rank 0 here: `arbitraryFor` has refused them (by
+ * their form) before any rank is read. */
 function finiteRanks(decls: ReadonlyMap<TypeId, TsirTypeDecl>): ReadonlyMap<TypeId, number> {
   let ranks = new Map<TypeId, number>()
   const declRank = (decl: TsirTypeDecl, at: ReadonlyMap<TypeId, number>): number | undefined => {
@@ -259,6 +294,7 @@ function typeRank(ty: TsirType, ranks: ReadonlyMap<TypeId, number>): number | un
 /** Everything the builders share: the tie of `fc.letrec`, the finiteness
  * ranks, and the memoized smallest-value arbitraries. */
 interface Builder {
+  readonly codec: ValueCodec
   readonly tie: (id: string) => fc.Arbitrary<unknown>
   readonly decls: ReadonlyMap<TypeId, TsirTypeDecl>
   readonly ranks: ReadonlyMap<TypeId, number>
@@ -312,36 +348,54 @@ const emptyArray = (): fc.Arbitrary<unknown> => fc.constant(0).map(() => [])
 const emptySet = (): fc.Arbitrary<unknown> => fc.constant(0).map(() => new Set())
 const emptyMap = (): fc.Arbitrary<unknown> => fc.constant(0).map(() => new Map())
 
-function noneOf(ty: Extract<TsirType, { k: "option" }>): fc.Arbitrary<unknown> {
-  return ty.none === "undef"
-    ? fc.constant(undefined)
-    : ty.none === "null"
-      ? fc.constant(null)
-      : fc.constantFrom(undefined, null)
+/** The absent side of an option: `undefined` (the only none with a form;
+ * an option whose none is `null` has none and never reaches a builder). */
+const noneOf = (): fc.Arbitrary<unknown> => fc.constant(undefined)
+
+/** The values a key form admits, and only those (`KeyForm`): the primitive
+ * kinds draw as a leaf of that kind (literal pools included), the `*In`
+ * kinds draw their members. */
+function keyArb(key: DrawnKeyForm, b: Builder): fc.Arbitrary<unknown> {
+  switch (key.k) {
+    case "num": return withPool(numberArb(), b.literals.numbers)
+    case "str": return withPool(stringArb(), b.literals.strings, LITERAL_WEIGHT, composite(b.literals.strings, b.literals.compared))
+    case "bool": return fc.boolean()
+    case "strIn": case "numIn": case "boolIn": return fc.constantFrom<unknown[]>(...key.members)
+  }
 }
 
-/** A leaf's arbitrary: random, mixed with the module pool, and (for a field
- * or parameter the code compares against literals) with its directed pool. */
+/** A leaf's arbitrary, from the form of its type: random, mixed with the
+ * module pool, and (for a field or parameter the code compares against
+ * literals) with its directed pool. A structural type (list, tuple, option,
+ * map, set) and a reference to a declaration are not leaves. */
 function leafArb(ty: TsirType, b: Builder, pool?: LeafPool): fc.Arbitrary<unknown> | undefined {
-  switch (ty.k) {
+  if (ty.k === "ref") return undefined
+  const form = formAt(ty, b.codec)
+  switch (form.k) {
     case "num": return withPool(withPool(numberArb(), b.literals.numbers), pool?.numbers, DIRECTED_WEIGHT)
     case "str": return withPool(withPool(stringArb(), b.literals.strings, LITERAL_WEIGHT, composite(b.literals.strings, b.literals.compared)), pool?.strings, DIRECTED_WEIGHT)
     case "bool": return fc.boolean()
     case "undef": return fc.constant(undefined)
-    case "null": return fc.constant(null)
-    case "void": return fc.constant(undefined)
-    case "lit": return fc.constant(ty.value)
-    case "bigint":
-      // tsl-value/0 carries no bigint form today; the merged encoder refuses
-      // it, so generating one would only produce cases the oracle rejects.
-      throw new Error("tsl-value: bigint values are outside DRT generation (EL-COMP-009)")
-    case "fn":
-    case "lib":
-    case "opaque":
-      throw new Error(`tsl-value: type kind "${ty.k}" is outside DRT generation`)
-    default:
-      return undefined
+    case "numLit": return fc.constant(form.value)
+    case "boolLit": return fc.constant(form.value)
+    case "strIn": return fc.constantFrom(...form.members)
+    default: return undefined
   }
+}
+
+/** A union's tag field and variants, from its form (`unionForm`). */
+function unionFormOf(decl: Extract<TsirTypeDecl, { readonly k: "union" }>, b: Builder): { readonly tagField: string; readonly variants: readonly { readonly tag: string; readonly record: TypeId }[] } {
+  const form = b.codec.unionForm(decl.id)
+  if (form.tagField === undefined || form.variants === undefined) throw new TslValueError("refused" in form ? form.refused : `type ${decl.name} has no union form`, "$")
+  return { tagField: form.tagField, variants: form.variants }
+}
+
+/** A record's declared fields in declaration order, from its form
+ * (`recordForm`: name, optionality), with the declared type of each. */
+function recordFieldsOf(decl: Extract<TsirTypeDecl, { readonly k: "record" }>, b: Builder): readonly { readonly name: string; readonly optional: boolean; readonly type: TsirType }[] {
+  const form = b.codec.recordForm(decl.id)
+  if (form.fields === undefined) throw new TslValueError("refused" in form ? form.refused : `type ${decl.name} has no record form`, "$")
+  return form.fields.map((field, i) => ({ name: field.name, optional: field.optional, type: decl.fields[i]!.type }))
 }
 
 /** The smallest values of a type: what a `{ref}` at the depth bound yields.
@@ -354,7 +408,7 @@ function smallestType(ty: TsirType, b: Builder, pool?: LeafPool): fc.Arbitrary<u
     case "array": return emptyArray()
     case "set": return emptySet()
     case "map": return emptyMap()
-    case "option": return noneOf(ty)
+    case "option": return noneOf()
     case "tuple": return fc.tuple(...ty.elems.map((elem) => smallestType(elem, b)))
     case "ref": return smallestDecl(ty.decl, b)
     default: throw new Error(`ts-lean internal error: no smallest value for ${ty.k}`)
@@ -380,16 +434,17 @@ function smallestDecl(id: TypeId, b: Builder): fc.Arbitrary<unknown> {
       arb = smallestType(decl.target, b)
       break
     case "union": {
-      const lowest = decl.variants.filter((variant) => b.ranks.get(variant.record) === rank - 1)
+      const form = unionFormOf(decl, b)
+      const lowest = form.variants.filter((variant) => b.ranks.get(variant.record) === rank - 1)
       arb = fc.oneof(...lowest.map((variant) =>
         smallestDecl(variant.record, b).map(
-          (inner) => ({ [decl.tagField]: variant.tag, ...(inner as Record<string, unknown>) }),
+          (inner) => ({ [form.tagField]: variant.tag, ...(inner as Record<string, unknown>) }),
         )))
       break
     }
     case "record": {
       const model: Record<string, fc.Arbitrary<unknown>> = {}
-      for (const field of decl.fields) {
+      for (const field of recordFieldsOf(decl, b)) {
         if (!field.optional) model[field.name] = smallestType(field.type, b, b.literals.fields?.[field.name])
       }
       arb = fc.record(model)
@@ -415,20 +470,24 @@ function buildTypeAt(ty: TsirType, level: number, b: Builder, pool?: LeafPool): 
     case "tuple":
       return fc.tuple(...ty.elems.map((elem) => buildTypeAt(elem, level, b)))
     case "option":
-      if (!finite(ty.some, b)) return noneOf(ty)
+      if (!finite(ty.some, b)) return noneOf()
       // The present side twice as often (T-P4-07): a recursive structure
       // behind options (`left?: Node`) is otherwise mostly empty.
-      return fc.oneof({ weight: 1, arbitrary: noneOf(ty) }, { weight: 2, arbitrary: buildTypeAt(ty.some, level, b, pool) })
-    case "map":
-      if (!finite(ty.key, b) || !finite(ty.value, b)) return emptyMap()
+      return fc.oneof({ weight: 1, arbitrary: noneOf() }, { weight: 2, arbitrary: buildTypeAt(ty.some, level, b, pool) })
+    case "map": {
+      const key = keyArb(keyFormAt(ty, b.codec), b)
+      if (!finite(ty.value, b)) return emptyMap()
+      // A `Map` keeps one entry per SameValueZero key, as the key forms require.
       return fc
-        .array(fc.tuple(buildTypeAt(ty.key, level, b), buildTypeAt(ty.value, level, b)), { minLength: 0, maxLength: b.maxLength })
+        .array(fc.tuple(key, buildTypeAt(ty.value, level, b)), { minLength: 0, maxLength: b.maxLength })
         .map((entries) => new Map(entries))
-    case "set":
-      if (!finite(ty.elem, b)) return emptySet()
+    }
+    case "set": {
+      const key = keyArb(keyFormAt(ty, b.codec), b)
       return fc
-        .array(buildTypeAt(ty.elem, level, b), { minLength: 0, maxLength: b.maxLength })
+        .array(key, { minLength: 0, maxLength: b.maxLength })
         .map((values) => new Set(values))
+    }
     case "ref":
       if (!finite(ty, b)) throw noFiniteValue(ty, b.decls)
       if (level <= 0) return smallestDecl(ty.decl, b)
@@ -453,12 +512,13 @@ function buildDeclAt(decl: TsirTypeDecl, level: number, b: Builder): fc.Arbitrar
 }
 
 function buildUnionAt(decl: Extract<TsirTypeDecl, { readonly k: "union" }>, level: number, b: Builder): fc.Arbitrary<unknown> {
+  const form = unionFormOf(decl, b)
   // A variant whose record has no finite value is never generated.
-  const tagged = decl.variants
+  const tagged = form.variants
     .filter((variant) => b.ranks.has(variant.record))
     .map((variant) =>
       b.tie(refKey(variant.record, level)).map(
-        (inner) => ({ [decl.tagField]: variant.tag, ...(inner as Record<string, unknown>) }),
+        (inner) => ({ [form.tagField]: variant.tag, ...(inner as Record<string, unknown>) }),
       ))
   return fc.oneof(...tagged)
 }
@@ -466,7 +526,7 @@ function buildUnionAt(decl: Extract<TsirTypeDecl, { readonly k: "union" }>, leve
 function buildRecordAt(decl: Extract<TsirTypeDecl, { readonly k: "record" }>, level: number, b: Builder): fc.Arbitrary<unknown> {
   const model: Record<string, fc.Arbitrary<unknown>> = {}
   const required: string[] = []
-  for (const field of decl.fields) {
+  for (const field of recordFieldsOf(decl, b)) {
     const pool = b.literals.fields?.[field.name]
     if (field.optional) {
       // An optional field with no finite value is always absent.
@@ -495,25 +555,38 @@ function buildRecordAt(decl: Extract<TsirTypeDecl, { readonly k: "record" }>, le
  * inhabits `ty`. Random expansion never exceeds `maxDepth` hops; the
  * smallest-value tail adds at most the declaration's finite rank.
  *
- * Refused (thrown `tsl-value:` errors, never an ill-typed sample): function,
- * library-model, opaque and bigint types (bigints have no tsl-value/0 form
- * yet), and a type with no finite value (a declaration recursive through
- * required fields only). For identity aliasing use `heapShapedFor`. */
+ * Every decision comes from `codec.form` (T-VAL-06): a type without a form
+ * (`null`, `bigint`, a function, an option whose none is `null`, an
+ * unresolved or ill-formed declaration) throws `TslValueError(<the form's
+ * refusal>)` and is never sampled, the text being the translator oracle's
+ * refusal for the same type; a raw position (`lib`/`opaque`) and a map/set
+ * key that is no primitive, literal or enum have no generator
+ * (`RAW_POSITION`, `NO_KEY_GENERATOR`); a type with no finite value (a
+ * declaration recursive through required fields only) is refused too. Map
+ * and set keys draw only what their key form admits; records and unions
+ * have the declared fields and variants only. For identity aliasing use
+ * `heapShapedFor`.
+ *
+ * Invariant: every value yielded satisfies `codec.encodeAt(x, ty).ok` and
+ * `codec.inhabits(codec.encode(x, ty), ty) === null`. */
 export function arbitraryFor(
   ty: TsirType,
-  types: TypeTable,
+  codec: ValueCodec,
   options: ArbitraryOptions = {},
 ): fc.Arbitrary<unknown> {
   const maxDepth = options.maxDepth ?? DEFAULT_MAX_DEPTH
   const maxLength = options.maxLength ?? DEFAULT_MAX_LENGTH
+  // The form decides first: a type without one is refused with the codec's own
+  // text (the oracle's refusal, byte for byte), a raw position has no generator.
+  formAt(ty, codec)
   const decls = new Map<TypeId, TsirTypeDecl>()
-  collectDecls(ty, types, decls)
+  declGraph(ty, codec, decls)
   const ranks = finiteRanks(decls)
   if (typeRank(ty, ranks) === undefined) throw noFiniteValue(ty, decls)
   return fc
     .letrec(
       (tie) => {
-        const b: Builder = { tie, decls, ranks, smallest: new Map(), maxLength, literals: options.literals ?? {} }
+        const b: Builder = { codec, tie, decls, ranks, smallest: new Map(), maxLength, literals: options.literals ?? {} }
         const nodes: Record<string, fc.Arbitrary<unknown>> & {
           __root: fc.Arbitrary<unknown>
         } = { __root: fc.constant(undefined) }
@@ -583,7 +656,8 @@ interface Slot {
  * a deterministic pre-order. Not positions: literal types, map keys and set
  * members (overwriting them could merge entries), the tag field of a union
  * member, and absent optional parts. */
-function slotsOf(args: unknown[], params: readonly TsirType[], types: TypeTable, fields: LiteralPools["fields"]): Slot[] {
+function slotsOf(args: unknown[], params: readonly TsirType[], codec: ValueCodec, fields: LiteralPools["fields"]): Slot[] {
+  const types: TypeTable = codec.types
   const out: Slot[] = []
   const visit = (x: unknown, ty: TsirType, get: () => unknown, set: (v: unknown) => void, depth: number, field?: string): void => {
     if (depth > 64 || x === undefined || x === null) return
@@ -655,12 +729,12 @@ function slotsOf(args: unknown[], params: readonly TsirType[], types: TypeTable,
  * unpinned position of a leaf group for a broadcast; a number is shifted by
  * `delta`. The result inhabits the same types: a position only receives a
  * value of its own type. */
-export function correlate(args: readonly unknown[], params: readonly TsirType[], types: TypeTable, ties: readonly Tie[], literals?: LiteralPools): unknown[] {
+export function correlate(args: readonly unknown[], params: readonly TsirType[], codec: ValueCodec, ties: readonly Tie[], literals?: LiteralPools): unknown[] {
   if (ties.length === 0) return [...args]
   const value = structuredClone(args) as unknown[]
   for (const tie of ties) {
     const groups = new Map<string, Slot[]>()
-    for (const slot of slotsOf(value, params, types, literals?.fields)) groups.set(slot.key, [...(groups.get(slot.key) ?? []), slot])
+    for (const slot of slotsOf(value, params, codec, literals?.fields)) groups.set(slot.key, [...(groups.get(slot.key) ?? []), slot])
     const choices = [...groups.values()].filter((g) => g.length >= 2 && g.some((s) => !s.pinned)).flatMap((g) => Array.from({ length: GROUP_WEIGHT[g[0]!.key] ?? (g[0]!.leaf ? 2 : 1) }, () => g))
     if (choices.length === 0) break
     const group = choices[tie.group % choices.length]!
@@ -689,19 +763,19 @@ export function correlate(args: readonly unknown[], params: readonly TsirType[],
  * ties toward none. */
 export function argumentsArbitrary(
   params: readonly TsirType[],
-  types: TypeTable,
+  codec: ValueCodec,
   options: ArbitraryOptions & { readonly paramPools?: readonly (LeafPool | null)[] } = {},
 ): fc.Arbitrary<unknown[]> {
   const { paramPools, ...base } = options
   const each = params.map((p, i) => {
     const pool = paramPools?.[i]
-    return arbitraryFor(p, types, pool === null || pool === undefined ? base : { ...base, pool })
+    return arbitraryFor(p, codec, pool === null || pool === undefined ? base : { ...base, pool })
   })
   const ties = fc.oneof(
     { weight: 100 - TIE_WEIGHT, arbitrary: fc.constant<Tie[]>([]) },
     { weight: TIE_WEIGHT, arbitrary: fc.array(tieArb, { minLength: 1, maxLength: MAX_TIES }) },
   )
-  return fc.tuple(fc.tuple(...each), ties).map(([args, t]) => correlate(args as unknown[], params, types, t, base.literals))
+  return fc.tuple(fc.tuple(...each), ties).map(([args, t]) => correlate(args as unknown[], params, codec, t, base.literals))
 }
 
 /** Heap-shaped generator for array-of-records types: the second element of
@@ -709,10 +783,10 @@ export function argumentsArbitrary(
  * which is what exercises P3's escape and identity refusals. */
 export function heapShapedFor(
   elemTy: TsirType,
-  types: TypeTable,
+  codec: ValueCodec,
   options: ArbitraryOptions = {},
 ): fc.Arbitrary<unknown> {
-  const inner = arbitraryFor(elemTy, types, options)
+  const inner = arbitraryFor(elemTy, codec, options)
   return inner.map((value) => {
     if (Array.isArray(value) && value.length >= 2 && typeof value[0] === "object" && value[0] !== null) {
       const shared = value[0] as object
