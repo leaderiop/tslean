@@ -111,11 +111,12 @@ describe("T-P0-30 front-end", async () => {
     )
 
     // A function declared with a rest parameter is refused where it is declared (T-CHK-21, TSL-E230): the lowered function would
-    // take ONE list while every call spreads its arguments, so the declaration naming it (a refused callee, TSL-E217) is refused. An inline rest
-    // lambda is refused too (TSL-E230, lower-expr.test.ts `everyWithRest`).
+    // take ONE list while every call spreads its arguments. The declaration naming it (`xs.map(restArgs)`) is refused TSL-E230 too
+    // since T-CHK-24: the function's type is a rest function type, refused where it is mapped (it was TSL-E217, a refused callee).
+    // An inline rest lambda is refused as well (TSL-E230, lower-expr.test.ts `everyWithRest`).
     it("mapRest is refused with its rest-parameter callback declaration (T-CHK-21)", () => {
       expect(status("mapRest")?.status).toBe("refused")
-      expect(status("mapRest")?.codes).toEqual(["TSL-E217"])
+      expect(status("mapRest")?.codes).toEqual(["TSL-E230"])
     })
 
     it("a rest-parameter literal is refused (its rest tuple would be one tuple-typed parameter, T-CHK-06), never lowered", () => {

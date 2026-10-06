@@ -15,6 +15,14 @@ function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string): 
   return "code" in built ? built : undefined
 }
 
+/** The function type the mapper gave an argument with a rest parameter BEFORE T-CHK-24 (`(a: string, ...rest: E[]) => R`, one
+ * list parameter). The mapper now refuses such a type (TSL-E230), so these relation pins hand it in: they pin the relation's own
+ * reading of a rest argument for a mapper that admits one again (T-CHK-25); the program-level refusal is pinned in
+ * `rest-function-types.test.ts`. */
+const restArgument = (elem: TsirType, result: TsirType = { k: "str" }): TsirType =>
+  ({ k: "fn", params: [{ k: "str" }, { k: "array", elem, readonly: true }], result, throws: null }) as unknown as TsirType
+const LEN = { k: "ref", decl: "t:packages/front/test/fixtures/call-flows/input.ts#Len" } as unknown as TsirType
+
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 }
@@ -424,24 +432,31 @@ describe("review round 1 of T-FLOW-11", () => {
       ["okReviverNumbers", 1, "R2"],
       ["okReplaceNumber", 1, "R6"],
       ["okAnyPassed", 0, "R6"],
-      ["okReplaceRest", 1, "R6"],
     ] as const)("%s, whose parameters reach no declared record, is related by %s", async (name, index, rule) => {
       await callFlowsFixture(({ relationOf }) => {
         expect(relationOf(name, index)).toEqual({ k: "related", rule })
       })
     })
 
+    it("okReplaceRest, a rest argument of numbers (handed in: the mapper refuses it, T-CHK-24), is related by R6", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        expect(relationOf("okReplaceRest", 1, restArgument({ k: "num" }))).toEqual({ k: "related", rule: "R6" })
+      })
+    })
+
     it("a rest parameter of the argument function receives every remaining argument, each of the element type", async () => {
       await callFlowsFixture(({ ctx, callOf, relationOf }) => {
         // `String#replace`'s callback passes `...args: any[]`: a rest parameter of records is reached.
-        expect(relationOf("replaceRest", 1)).toEqual({ k: "residual", kind: callback, typeText: "any" })
-        expect(libraryCallFlowRefusal(ctx, callOf("replaceRest"), "replace")?.code).toBe("TSL-E305")
+        expect(relationOf("replaceRest", 1, restArgument(LEN))).toEqual({ k: "residual", kind: callback, typeText: "any" })
+        // The mapper refuses the rest argument (T-CHK-24), so the opaque-call relation has no mapped argument to relate and
+        // adds nothing: the program is refused TSL-E230 where the rest type is mapped (`rest-function-types.test.ts`).
+        expect(libraryCallFlowRefusal(ctx, callOf("replaceRest"), "replace")).toBeUndefined()
         ctx.diagnostics.length = 0
-        // Numbers reach no record.
-        expect(libraryCallFlowRefusal(ctx, callOf("okReplaceRest"), "replace")).toBeUndefined()
-        // A callee that passes strings through a mapped rest parameter: a string lands at the element `Len`.
-        expect(relationOf("restOfStrings")).toMatchObject({ k: "flow", path: "(param 2).[]", kind: "a string" })
-        expect(relationOf("okRestOfStrings")).toEqual({ k: "related", rule: "R1" })
+        // A callee that passes strings through a rest parameter: a string lands at the rest list (`(param 2)`: the callee's own
+        // parameter type is a rest function type, which the mapper refuses since T-CHK-24, so the flow is reported at the rest
+        // parameter and no longer one level deeper at its element `.[]`, and the clean control is related by R6, no longer R1).
+        expect(relationOf("restOfStrings", 0, restArgument(LEN, { k: "prim", name: "void" } as unknown as TsirType))).toMatchObject({ k: "flow", path: "(param 2)", kind: "a string" })
+        expect(relationOf("okRestOfStrings", 0, restArgument({ k: "str" }, { k: "prim", name: "void" } as unknown as TsirType))).toEqual({ k: "related", rule: "R6" })
       })
     })
   })
@@ -501,9 +516,10 @@ describe("review round 1 of T-FLOW-11", () => {
 
     it("arguments the callee passes beyond the function's own parameters reach its rest element", async () => {
       await callFlowsFixture(({ relationOf }) => {
-        expect(relationOf("restBeyond")).toMatchObject({ k: "flow", path: "(param 2)", kind: "a string" })
-        expect(relationOf("restBeyondLate")).toMatchObject({ k: "flow", path: "(param 3)", kind: "a string" })
-        expect(relationOf("okRestBeyond")).toEqual({ k: "related", rule: "R6" })
+        const v = { k: "prim", name: "void" } as unknown as TsirType
+        expect(relationOf("restBeyond", 0, restArgument(LEN, v))).toMatchObject({ k: "flow", path: "(param 2)", kind: "a string" })
+        expect(relationOf("restBeyondLate", 0, restArgument(LEN, v))).toMatchObject({ k: "flow", path: "(param 3)", kind: "a string" })
+        expect(relationOf("okRestBeyond", 0, restArgument({ k: "str" }, v))).toEqual({ k: "related", rule: "R6" })
       })
     })
 
@@ -729,10 +745,10 @@ describe("review round 2 of T-FLOW-11", () => {
   describe("F9: a rest function type reaches the relation end to end", () => {
     it("`s.replace(\"a\", h)` with `h: (m: string, ...rest: ReadonlyArray<Len>) => string` is refused TSL-E305 at the function", async () => {
       await callFlowsFixture(({ ctx, callOf, relationOf }) => {
-        expect(relationOf("restFunctionType", 1)).toEqual({ k: "residual", kind: "callback argument type the mapper refuses", typeText: "any" })
-        const found = libraryCallFlowRefusal(ctx, callOf("restFunctionType"), "replace")
-        expect(found?.code).toBe("TSL-E305")
-        expect(found === undefined ? undefined : ctx.sf.text.slice(found.span.start, found.span.end)).toBe("h")
+        expect(relationOf("restFunctionType", 1, restArgument(LEN))).toEqual({ k: "residual", kind: "callback argument type the mapper refuses", typeText: "any" })
+        // T-CHK-24: the mapper refuses the rest function type itself, so `h` never maps and the opaque-call relation has nothing to
+        // relate; the program is refused TSL-E230 at `h`'s declaration instead (`rest-function-types.test.ts`).
+        expect(libraryCallFlowRefusal(ctx, callOf("restFunctionType"), "replace")).toBeUndefined()
       })
     })
   })

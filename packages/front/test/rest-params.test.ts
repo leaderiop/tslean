@@ -47,10 +47,10 @@ describe("array rest parameters agree with their call sites, or the declaration 
     })
   }
 
-  it("a call of a rest-typed function parameter is refused at the call (TSL-E230)", () => {
+  it("a rest-typed function parameter is refused where its type is mapped, before any call of it (TSL-E230, T-CHK-24)", () => {
     expect(outcome("fnParam")?.status).toBe("refused")
     expect(outcome("fnParam")?.codes).toEqual(["TSL-E230"])
-    expect(program.diagnostics.some((d) => d.code === "TSL-E230" && d.message.includes("whose signature has a rest parameter") && d.span.line === 37)).toBe(true)
+    expect(program.diagnostics.some((d) => d.code === "TSL-E230" && d.message.includes("a function type with a rest parameter `...xs`") && d.span.line === 36)).toBe(true)
   })
 
   it("a rest lambda that is called in place is refused at the lambda (TSL-E230)", () => {

@@ -200,9 +200,9 @@ describe("a function type with a tuple-typed rest parameter is refused TSL-E230 
     })
   })
 
-  it("controls: an array-typed rest parameter and a plain tuple parameter of a function type map as before", () => {
+  it("an array-typed rest parameter of a function type is refused too (T-CHK-24); a plain tuple parameter maps as before", () => {
     tupleFixture(({ mapParameter }) => {
-      expect(asType(mapParameter("passArrayRestCb"))).toEqual({ k: "fn", params: [{ k: "array", elem: { k: "num" }, readonly: false }], result: { k: "num" }, throws: null })
+      expect(e230(mapParameter("passArrayRestCb")).message).toContain("a function type with a rest parameter `...xs`")
       expect(asType(mapParameter("passTupleParamCb"))).toEqual({ k: "fn", params: [PAIR], result: { k: "num" }, throws: null })
     })
   })

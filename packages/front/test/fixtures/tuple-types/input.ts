@@ -71,7 +71,7 @@ export function passMixedCb(cb: (a: number, ...r: [string, boolean]) => number):
   return cb(1, "a", true)
 }
 
-// Controls: an ARRAY-typed rest parameter and a plain tuple parameter of a function type are not this refusal.
+// An ARRAY-typed rest parameter is refused too (T-CHK-24, generic message); a plain tuple parameter of a function type is not.
 export function passArrayRestCb(cb: (...xs: number[]) => number): number {
   return cb(1, 2)
 }

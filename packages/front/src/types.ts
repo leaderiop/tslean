@@ -1816,11 +1816,21 @@ function mapSignature(
     }
     const mapped = mapType(ctx, type, at, depth + 1)
     if (isDiagnostic(mapped)) return mapped
-    // A REST parameter typed by a fixed tuple (`(...a: [number, string]) => …`) takes its members as separate arguments:
-    // mapped as ONE tuple parameter it would be a different function type (T-P0-67; the declaration and lambda cases
-    // are refused in the lowering, `refuseTupleRestParameter`).
-    if (rest && index === parameters.length - 1 && mapped.k === "tuple") {
-      return typeDiagnostic(ctx, "TSL-E230", at, `a function type with a tuple-typed rest parameter \`...${ctx.adapter.symbolName(parameter)}\`: a call passes its members as separate arguments`)
+    // A REST parameter takes its arguments as separate values (`f(1, 2)` for `(...xs: number[]) => …`, its members for a
+    // tuple): mapped as ONE list or tuple parameter it would be a different function type than the fixed-arity function a
+    // caller supplies. TSIR carries no rest flag, so every function type with a rest parameter is refused by kind, whatever
+    // its type (T-P0-67 tuple, T-CHK-24 array, readonly array, `Array<T>`, `T[]`); the declaration, lambda and call cases are
+    // refused in the lowering (T-CHK-21, `refuseTupleRestParameter`, `refuseArrayRestParameter`).
+    if (rest && index === parameters.length - 1) {
+      const name = ctx.adapter.symbolName(parameter)
+      return typeDiagnostic(
+        ctx,
+        "TSL-E230",
+        at,
+        mapped.k === "tuple"
+          ? `a function type with a tuple-typed rest parameter \`...${name}\`: a call passes its members as separate arguments`
+          : `a function type with a rest parameter \`...${name}\`: a call passes its arguments separately, but TSIR has no rest flag to type them as one list`,
+      )
     }
     parameterTypes.push(mapped)
   }
