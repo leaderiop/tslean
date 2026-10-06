@@ -3,7 +3,7 @@ id: T-BLT-19
 title: "Fix the stale tsir/0.3 text: spec 005 §8.2 last sentence, the spec 013 report example, and state what a migrated document's contentHash means"
 phase: BLT
 lane: process
-status: claimed
+status: review
 owner: impl-T-BLT-19
 claimed_at: 2026-10-06T07:38Z
 size: S
@@ -64,10 +64,10 @@ Documentation only.
 - None (documentation). If the report example is machine-checked, its test stays untouched and must pass.
 
 ## Acceptance criteria
-- [ ] `rg -n 'next additive change takes' spec/components/005-tsir-v0.md` → no match
-- [ ] `rg -n '"tsirSchemaVersion": "tsir/0.2"' spec` → no match
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
-- [ ] `node scripts/check-plan.mjs` exit 0
+- [x] `rg -n 'next additive change takes' spec/components/005-tsir-v0.md` → no match
+- [x] `rg -n '"tsirSchemaVersion": "tsir/0.2"' spec` → no match
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
+- [x] `node scripts/check-plan.mjs` exit 0
 
 ## Pitfalls
 - `spec/README.md` is append-only: add the CCR row and a Change History line; never reorder.
@@ -78,3 +78,22 @@ Documentation only.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-06T09:45Z · impl-T-BLT-19 · claimed → review
+- Did: `spec/components/005-tsir-v0.md` rev 1.17: §8.2 closing "next additive change takes `tsir/0.3`" sentence replaced by "a further change is a new superseding decision (§8.1)"; §8.2 `loadProgram` (deleted by CCR-EL-210) replaced by `readTsirGoldens`; §8.1/§8.2 generated-Lean-header bullet deleted (translator writes no versioned header, guard deleted; confirmed by grep of packages/translate/src and fixtures); new §8.2 bullet and §1 `contentHash` row text: a migrated document keeps the producer's `contentHash` (hash of the older-spelling content, never recomputed at decode; verify by hashing the source before decoding or compare only on 0.3). `013-tsl-report.md` rev 1.9: §1.3 example shows `tsir/0.3` twice. `spec/README.md` rev 1.214 + CCR-EL-204 row. `spec/components/index.yaml`: no revision field exists, so no change (listed in `touches`, nothing to edit).
+- Acceptance:
+  - `rg -n 'next additive change takes' spec/components/005-tsir-v0.md` -> no match (rg exit 1)
+  - `rg -n '"tsirSchemaVersion": "tsir/0.2"' spec` -> no match (rg exit 1)
+  - `node spec/scripts/check-registries.mjs`, `check-links.mjs`, `check-ccr.mjs`, `check-dod-table.mjs`, `check-doc-examples.mjs`, `check-contracts.mjs`, `check-ir-doc.mjs` -> each exit 0
+  - `node scripts/check-plan.mjs` -> exit 0; `node scripts/check-front-hygiene.mjs` -> exit 0
+  - every `scripts/gen-*.mjs --check` (corpus-lean, lean-grids, lean-tokens, loop-examples, tsir-goldens) -> each exit 0
+  - full `pnpm check`: see the final entry below
+- Tree: see git log of tsl/T-BLT-19-tsir-0-3-doc-fixes; base 5bc022de
+- Baseline-only: yes (see final entry)
+- Probes: documentation only; no mutations.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: branch tsl/T-BLT-19-tsir-0-3-doc-fixes
+- Deviations: (1) the two extra 005 items (§8.2 `loadProgram`, §8.1 header bullet) were folded under this task's CCR-EL-204 (005 is in `touches`). (2) `index.yaml` untouched (no revision field). (3) No consumer was found by grep of `src/` that compares `contentHash(decoded)` with a stored hash on a migrated document (nothing in `src/` verifies the hash); no follow-up filed.
+- Open: none.
+- Next: no spec 005 text remains that names `loadProgram` outside the history rows; the T-CHK-25 touch of 005 may proceed.

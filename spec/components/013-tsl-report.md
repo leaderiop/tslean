@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.8 |
+> | Revision | 1.9 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.9 (2026-10-06): CCR-EL-204 — T-BLT-19 (C03.6): the §1.3 report example shows `tsir/0.3` in `tsirSchemaVersion` and `tsirProducedVersion`, the version a current producer writes (`SCHEMA_VERSION`); no other change. |
 > | Change History | 1.8 (2026-10-06): CCR-EL-215 — T-CLAIM-05 (C08.4, C08.5, C08.6, C08.7, C08.8, C08.9; D-08 Decisions 3, 6, 7, 8, 9; fulfils T-PS-07): §7 is the combined claims report `tsl-claims/0` (`ts-lean report`, `combineClaims`): per declaration the spec (BOUNDED(N) / REFUTED), the fidelity (TESTED(K, seed) / REFUTED, defined by EL-COMP-009 §8.6), the theorems (PROVEN) and the trust points (ASSUMED), the combination rules (weakest by parts, strongest headline, contradiction), the `fidelity-refuted` boundary, per-module freshness (the DRT `modules` scope is every `apps/` module even under `--only`), `modules` bound to the declarations and to a fresh extraction, every row's statuses bound to verify's steps, the verdict, the exit codes, a `tsl-drt-report/0` (or any other DRT format) refused with the command that regenerates it, and the gate `scripts/check-report-claims.mjs` (check step 90). |
 > | Change History | 1.7 (2026-10-05): CCR-EL-207 — T-CLAIM-02 (C08.1, C08.2, C08.5, C08.7; D-08 Decisions 2, 7, 8) moves the report to `tsl-report/1`. `ts-lean verify` decides no claim level: a theorem is PROVEN or UNPROVEN as `judgeTheorem` (`packages/cli/src/claims.ts`) judges its recorded evidence, every register entry carries `level: "ASSUMED"` (`judgeAssumption`), `project.claimLevels` prints all ten definitions (`CLAIM_LEVEL_DEFINITIONS`), and `project.modules` names each verified module by the sha256 of its canonical TSIR (`moduleHash`), so a combined report can refuse evidence about another TSIR (§2, §3, §4). `validateReport` re-judges every level through `claimInvariants` and refuses any other format, a `tsl-report/0` included, with the message to regenerate (§6). The verdict, the steps, the summary and every theorem's status are unchanged: only the format, the claim-level text, the module hashes and the per-entry level are new. |
 > | Change History | 1.6 (2026-10-04): CCR-EL-187 — T-PIPE-02: §1.2 step 4 and §1.3 step 4 name the Lean audit as one function, `auditLibrary` (`packages/cli/src/lean/audit.ts`), which returns typed findings (the kernel audit, the lakefile check and the lexer-faithful source scan); `ts-lean verify` reads them in process instead of running a script and parsing its console text, and `scripts/check-lean-axioms.mjs` runs the same audit and prints its findings. The verdict, the claim levels and the report shape are unchanged; an audit that did not complete now reports the last lines of what Lean printed in its failure message. |
@@ -198,7 +199,7 @@ serialized):
   "format": "tsl-report/1",
   "verdict": "pass",
   "project": { "tsconfig": "fixtures/tsconfig.json", "sourceRoot": "fixtures", "scope": "fixtures/apps",
-               "tsirSchemaVersion": "tsir/0.2", "tsirProducedVersion": "tsir/0.2",
+               "tsirSchemaVersion": "tsir/0.3", "tsirProducedVersion": "tsir/0.3",
                "leanToolchain": "leanprover/lean4:4.34.0", "proofLibrary": "TsLeanProofs",
                "modules": [ { "path": "apps/simplify-policy.ts", "tsirHash": "<64 hex digits>" } ],
                "claimLevels": { "PROVEN": "…", "UNPROVEN": "…", "BOUNDED": "…", "TESTED": "…", "REFUTED": "…", "ASSUMED": "…",

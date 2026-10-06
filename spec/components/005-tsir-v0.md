@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.16 |
+> | Revision | 1.17 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.17 (2026-10-06): CCR-EL-204 — T-BLT-19 (C03.6; D-03) removes the text that the `tsir/0.3` step (CCR-EL-203) and the deletion of the translator's `loadProgram` and generated-file header guard (CCR-EL-210) left stale, and states what `contentHash` means on a document of an older spelling. §1 and §8.2: a decoded document of an older version keeps the producer's `contentHash`; it is the hash of the older-spelling content the producer wrote, not a function of the decoded tree (the decoder adds `libCall.form`), so a verifier hashes the source document before decoding and compares only there; the stored hash is never recomputed at decode time, so one produced artifact has one hash. §8.2 names `readTsirGoldens` (the golden reader of the translator tests) instead of the deleted `loadProgram`, drops the generated-file-header bullet (the translator writes no versioned header and no regeneration guard reads one; the guard is the corpus byte-compare), and replaces the closing sentence that promised a `tsir/0.3` that has since been taken with the rule that a further schema change is a new superseding decision (as §8.1 says). No key, node, kind or decoder behaviour changes. |
 > | Change History | 1.16 (2026-10-05): CCR-EL-206 — T-CHK-06 (C09.2; T-P0-67) documents which tuples reach TSIR. The `tuple` type of §4 is produced for a FIXED tuple, every member required (`ElementFlags.Required`); a tuple with an optional, rest or variadic member is refused `TSL-E115` and never reaches TSIR. A read at a literal in-range index has the member's type, like the in-range literal index of §6; the translator's treatment of every position a tuple reaches is in EL-COMP-008 revision 1.34. No key, node or kind changes. |
 > | Change History | 1.15 (2026-10-05): CCR-EL-203 — T-BLT-06 (C03.6; D-03 §6, D-10 §5) moves the spelling to `tsir/0.3`: `libCall` gains `form: FormId | null`, the call form the front-end selected from the built-in catalogue (EL-COMP-014 §6.3, EL-COMP-015 §2–§4), so the decision is recorded once instead of re-derived by every consumer. §6.2 states the rule: an ES model (`lib:es/…`) carries a `FormId` of its catalogue row with the argument count inside the form's bounds, any other model (`pkg:…`) carries `null`, and the decoder checks both on every `tsir/0.3` document, so an impossible `libCall` is refused at the TSIR boundary with its span and model. §7 names the catalogue (`@ts-lean/tsir/builtins`) as the vocabulary of `libCall.model` and `form`. §8.1 records the 0.3 entry and §8.2 the accepted range (`tsir/0.3`, `tsir/0.2`, `tsir/0.1`, `tsir/0`) and the lossless reading rule: a document of an older version never carries `form` (the key is refused), and the decoder derives each ES `libCall`'s form with `selectForm` over its TSIR types alone and sets it, so every decoded document satisfies the 0.3 contract; an older `libCall` that no form accepts (a constructor shape that was never translatable, such as `new Map(m)`) fails decoding naming the call. The corpus goldens prove the derivation agrees with the front-end's checker-assisted selection on every corpus call. This is the only TSIR version bump of the built-in programme; a further schema change is a new superseding decision. |
 > | Change History | 1.14 (2026-10-04): CCR-EL-192 — T-FLOW-04 states in §6.1 how a `place` site is typed below an option: TypeScript reaches a field or element below an optional value only after narrowing it (`if (o.opt !== undefined) o.opt.n = 1`), and TSIR keeps the base place's declared `Option T` type, so the base of a field or index place is looked through to its payload (the assigned place itself keeps its option type). A property of a value that is no record has no declared slot: an array's `length` is a `num`, any other lands at the opaque type. Before, `programFlows` threw an internal error on such places (a real lowered `a.length = 0` and `first.f = xs` after a narrowing). No key, node or kind changes, so the spelling is unchanged by it (§8). |
@@ -43,7 +44,7 @@ A `TsirProgram` has these required fields:
 | `dependencies` | string-to-string map | Package versions occur once here; origins never carry versions. |
 | `modules` | `TsirModule[]` | Sorted by `path` by the producer. |
 | `diagnostics` | `Diagnostic[]` | Located refusals and advisories. |
-| `contentHash` | 64 lowercase hex characters | SHA-256 of canonical JSON for the envelope with this field omitted. |
+| `contentHash` | 64 lowercase hex characters | SHA-256 of canonical JSON for the envelope with this field omitted, as the producer wrote it. A decoded document of an older version keeps the producer's value (§8.2). |
 
 Canonical JSON recursively sorts object keys, preserves array order, uses two
 spaces for indentation, and ends with exactly one LF. Paths are non-empty,
@@ -538,7 +539,7 @@ cast; a dedicated kind would be a version step, T-P3-13).
 ### 8.2 Accepted range
 
 Producers write `tsir/0.3`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
-`decodeTsirModule`), and through them the translator (`loadProgram`), the corpus
+`decodeTsirModule`), and through them the translator (its tests read the corpus goldens with `readTsirGoldens`), the corpus
 generator (which also writes the corpus source maps and DRT oracles) and the source-map
 gate, accepts exactly `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
 `packages/tsir/src/version.ts` (`SCHEMA_VERSION`, `ACCEPTED_SCHEMA_VERSIONS`), and every
@@ -592,9 +593,13 @@ other producer or consumer names them through it.
   extract` writes next to `program.tsir.json`) has no `schemaVersion`; its container
   states it (the golden `manifest.json` key `schemaVersion`, the program index), and a
   reader passes that version to `decodeTsirModule`, which applies the same rules.
-- **Generated Lean files** carry the producer's spelling in their header
-  (`GENERATED by ts-lean translate (tsir/0.3)`); the regeneration guard recognises a
-  header naming any accepted version, since the header's hash covers the body only.
+- **A migrated document keeps the producer's `contentHash`.** `contentHash` identifies the document as
+  its producer wrote it (§1). Decoding a `tsir/0.2` (or older) document adds `libCall.form` to its ES
+  calls, so the decoded tree no longer hashes to the stored value: the stored value is the hash of the
+  older-spelling content, not a function of the decoded tree. The decoder does not recompute it (a
+  recomputed value would give one produced artifact two hashes and leave a `tsir/0.2` report's recorded
+  hash unverifiable against its own bytes). A verifier that wants to check it hashes the source document
+  before decoding, or compares `contentHash` only on `tsir/0.3` documents; nothing in `src/` checks it today.
 
-The next additive change takes `tsir/0.3` and is appended to the range only if every
-earlier document reads losslessly under it; otherwise it is a `tsir/1` change.
+A further change to the schema is a new superseding decision (§8.1): its version is appended to the range
+only if every earlier document reads losslessly under it, otherwise it is a `tsir/1` change.
