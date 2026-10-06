@@ -3,7 +3,7 @@ id: T-CLAIM-04
 title: "DRT reports record module hashes, and TESTED(K, seed) is defined as agreeing cases"
 phase: CLAIM
 lane: drt
-status: review
+status: done
 owner: implementer-claim04
 claimed_at: 2026-10-06T00:30Z
 size: S
@@ -144,3 +144,10 @@ export interface DrtReport {
 - Deviations: (1) The task text cites "EL-COMP-013 §7" for `judgeFidelity`; that section does not exist yet (the per-property report is T-CLAIM-05), so §8.6 cites EL-COMP-013 §3 (claim levels) and ADR-EL-015, and says the judgement is made where evidence is combined. T-CLAIM-05 should add the §7 pointer when it writes that section. (2) A fresh worktree `cp -Rc .lake` nests when `.lake/config` is tracked; I copied only `.lake/build`.
 - Open: none. The README/009 CCR row is CCR-EL-212 (reserved at claim; 211 is T-BLT-08's).
 - Next: T-VAL-06 regenerates the two reports again (the modules block stays). T-CLAIM-05 reads `modules` through `DrtReportView` and `claims.freshness`.
+
+### 2026-10-06T03:50Z · reviewer-claim04 · review → done
+- Verdict: approved. Rebased on main c215ffdc (only plan/tracker commits moved; no conflicts).
+- Verified independently (unpiped exit codes): vitest run.test.ts + drt-gate.test.ts + drt.test.ts exit 0 (76 tests); `jq del` diff of pr.json and nightly.json vs main exit 0 (format and modules only), divergences.json and bench.json cmp-identical; `.modules | length` = 47 for both; `rg -n '"(PROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/drt/src` exit 1; spec check-registries, check-links, check-ccr exit 0; five `gen-*.mjs --check` exit 0; typecheck:packages 0; check-front-hygiene 0; check-plan 0; `pnpm check` exit 0 on the rebased tree (8206 tests, exactly the 3 evaluate-decision KNOWN-FAILURE lines; load 43 at start, 22 at end).
+- Regenerated pr then nightly (`--jobs 4`, 1 000 070 cases, 22.9 s at load ~7) with the generator: cmp-identical to committed. Real runs: full pr, `--only <one decl>`, `--only --jobs 2`, `--jobs 2`, `--shard 0/3` and `1/3` all record the same `modules` (md5 equal); `ts-lean verify --gate` report `project.modules` is byte-identical to the DRT `modules` (same `moduleHash`, same path sort). No reader of `tsl-drt-report/` hard-codes /0; `claimInvariants` of an old /0 report returns "unsupported document" (refused); claimInvariants of the new report is `[]`.
+- Mutations (8): mergeReports ignores modules, modules unsorted, format /0, empty modules, merge compares only length, report keeps only one module, CLI narrows modules under --only, CLI corrupts hash: 8 killed, 0 survivors; sources restored (cmp).
+- Gaps: T-CLAIM-05 task text creates spec 013 §7 but does not say it must cite 009 §8.6 / the TESTED(K, seed) definition (deviation 1; 009 cites 013 §3 meanwhile, no dangling reference).
