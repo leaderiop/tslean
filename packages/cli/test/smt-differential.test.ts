@@ -935,7 +935,7 @@ async function check(label: string, fnName: string, c: Case): Promise<void> {
       }, { target: replayTarget })
       const args = evidence.args
       const out = evidence.replay.detail
-      const confirmed = evidence.verdict === "REFUTED"
+      const confirmed = evidence.confirmed
       if (confirmed && evidence.replay.status === "ok") {
         // Independent re-check of the confirmation with the harness evaluator.
         expect(requiresHold(target, args) && !goalHolds(result.name, target, args, out), `${label}/${result.name}: replay confirmed what the harness evaluator does not`).toBe(true)

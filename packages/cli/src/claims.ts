@@ -276,6 +276,8 @@ export interface AnalyzeRowView {
   /** The replay record (T-PS-20 fields). */
   readonly input?: unknown
   readonly result?: unknown
+  /** The TS side of the replay (T-RUN-03): `ok` | `thrown` | `outside` | `failed` | `timeout`. Only `ok` and `thrown` can confirm. */
+  readonly replayStatus?: string
 }
 
 export interface AnalyzeReportView extends ModuleHashes {
@@ -444,6 +446,45 @@ function verifyViolations(doc: Readonly<Record<string, unknown>>): string[] {
   return out
 }
 
+const REPLAY_STATUSES: ReadonlySet<string> = new Set(["ok", "thrown", "outside", "failed", "timeout"])
+
+/** A replayed row's `replayStatus` against its level (D-06 §7/§8): an unknown value is a problem; a REFUTED row needs
+ * a replay that ran (`ok` or `thrown`); a replay that did not run to an outcome (`outside`, `failed`, `timeout`) can
+ * only be `unconfirmed`. Absent is allowed (documents from before T-RUN-03 have none). */
+function replayStatusViolations(at: string, row: Readonly<Record<string, unknown>>): string[] {
+  const status = row.replayStatus
+  if (status === undefined) return []
+  if (typeof status !== "string" || !REPLAY_STATUSES.has(status)) return [`${at}: replayStatus ${JSON.stringify(status)} is not ok, thrown, outside, failed or timeout`]
+  const ran = status === "ok" || status === "thrown"
+  if (row.verdict === "REFUTED" && !ran) return [`${at}: REFUTED but its replayStatus is ${status} (only ok or thrown confirm)`]
+  if (!ran && row.verdict !== "unconfirmed") return [`${at}: replayStatus ${status} but the level is ${JSON.stringify(row.verdict)}, not unconfirmed`]
+  return []
+}
+
+/** The seeded-bug bench of an `--bench` report: each entry is one query's judgement (no module, function or depth),
+ * and a REFUTED one carries its replay record like a function row. `confirmedCount` is the entries REFUTED by `spec`. */
+function benchViolations(bench: unknown): string[] {
+  if (bench === undefined) return []
+  if (!obj(bench) || !Array.isArray(bench.entries)) return ["bench.entries: missing or not an array"]
+  const out: string[] = []
+  let confirmed = 0
+  bench.entries.forEach((e, i) => {
+    const at = `bench.entries[${i}]`
+    if (!obj(e) || typeof e.verdict !== "string") return void out.push(`${at}: not a {bug, verdict} entry`)
+    if (!["REFUTED", "unconfirmed", "BOUNDED", "unknown"].includes(e.verdict)) return void out.push(`${at}: verdict ${JSON.stringify(e.verdict)} is not REFUTED, unconfirmed, BOUNDED or unknown`)
+    const hasReplay = e.input !== undefined && e.result !== undefined
+    if (e.verdict === "REFUTED") {
+      if (!hasReplay) out.push(`${at}: REFUTED without the replay record (input and result)`)
+      if (e.query === "spec") confirmed++
+    }
+    if (e.verdict === "unconfirmed" && typeof e.reason !== "string") out.push(`${at}: unconfirmed without a reason`)
+    if (e.verdict === "BOUNDED" && (e.input !== undefined || e.result !== undefined)) out.push(`${at}: BOUNDED carries a replay record`)
+    out.push(...replayStatusViolations(at, e))
+  })
+  if (bench.confirmedCount !== confirmed) out.push(`bench.confirmedCount: recorded ${JSON.stringify(bench.confirmedCount)}, re-judged ${confirmed}`)
+  return out
+}
+
 function analyzeViolations(doc: Readonly<Record<string, unknown>>): string[] {
   const out: string[] = modulesViolations("modules", doc.modules, false)
   if (!Array.isArray(doc.functions)) return [...out, "functions: missing or not an array"]
@@ -456,6 +497,7 @@ function analyzeViolations(doc: Readonly<Record<string, unknown>>): string[] {
     groups.set(key, list)
     const query = row.query === "no-fail" ? "no-fail" : "spec"
     const hasReplay = row.input !== undefined && row.result !== undefined
+    out.push(...replayStatusViolations(at, row))
     switch (row.verdict) {
       case "REFUTED":
       case "unconfirmed": {
@@ -496,6 +538,7 @@ function analyzeViolations(doc: Readonly<Record<string, unknown>>): string[] {
       if (doc.summary[k] !== n) out.push(`summary.${k}: recorded ${JSON.stringify(doc.summary[k])}, re-judged ${n}`)
     }
   }
+  out.push(...benchViolations(doc.bench))
   return out
 }
 

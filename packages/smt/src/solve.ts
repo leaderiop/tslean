@@ -178,8 +178,8 @@ async function solveOne(
 /** One more model of a query's havoc tier with extra assertions (the
  * replay's block-and-re-solve, T-PS-15): the model text when sat, undefined
  * when unsat, unknown, or the query is not encodable. Only a candidate:
- * nothing it returns is a verdict until replay confirms it, and unsat here
- * says nothing about BOUNDED (the blocks remove models). */
+ * nothing it returns counts until replay confirms it, and unsat here
+ * says nothing about a bounded tier (the blocks remove models). */
 export async function solveBlocked(
   tsir: TsirModule,
   fnName: string,

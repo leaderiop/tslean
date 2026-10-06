@@ -439,6 +439,61 @@ describe("claimInvariants: smt-analyze/3", () => {
     expect(claimInvariants(analyzeDoc([], {}, [{ path: "a.ts", tsirHash: "short" }]))[0]).toContain("modules[0]")
     expect(claimInvariants(analyzeDoc([], {}, null))[0]).toContain("modules")
   })
+
+  // T-CLAIM-03: the TS side of the replay (T-RUN-03's `replayStatus`) is validated against the level of its row.
+  describe("replayStatus", () => {
+    const refuted = (status: unknown) => ({ module: "a.ts", fn: "f", verdict: "REFUTED", query: "spec", input: { x: 1 }, result: { actual: 0 }, replayStatus: status })
+    const unconfirmed = (status: unknown) => ({ module: "a.ts", fn: "f", verdict: "unconfirmed", query: "spec", reason: "r", replayStatus: status })
+    it("accepts a REFUTED row whose replay ran (ok or thrown) and an unconfirmed row of any status", () => {
+      for (const status of ["ok", "thrown"]) expect(claimInvariants(analyzeDoc([refuted(status)], { functions: 1, refuted: 1 })), status).toEqual([])
+      for (const status of ["ok", "thrown", "outside", "failed", "timeout"]) expect(claimInvariants(analyzeDoc([unconfirmed(status)], { functions: 1, unconfirmed: 1 })), status).toEqual([])
+    })
+    it("accepts a row with no replayStatus (a document from before T-RUN-03)", () => {
+      expect(claimInvariants(analyzeDoc([refuted(undefined)], { functions: 1, refuted: 1 }))).toEqual([])
+    })
+    it("rejects an unknown replayStatus", () => {
+      expect(claimInvariants(analyzeDoc([unconfirmed("crashed")], { functions: 1, unconfirmed: 1 }))).toEqual(['functions[0]: replayStatus "crashed" is not ok, thrown, outside, failed or timeout'])
+      expect(claimInvariants(analyzeDoc([unconfirmed(3)], { functions: 1, unconfirmed: 1 }))).toEqual(["functions[0]: replayStatus 3 is not ok, thrown, outside, failed or timeout"])
+    })
+    it("rejects a REFUTED row whose replay did not run to an outcome", () => {
+      for (const status of ["outside", "failed", "timeout"]) {
+        expect(claimInvariants(analyzeDoc([refuted(status)], { functions: 1, refuted: 1 })), status).toEqual([`functions[0]: REFUTED but its replayStatus is ${status} (only ok or thrown confirm)`])
+      }
+    })
+    it("rejects an outside, failed or timeout row whose level is not unconfirmed", () => {
+      for (const status of ["outside", "failed", "timeout"]) {
+        for (const verdict of ["BOUNDED", "unknown"]) {
+          const r = row({ verdict, replayStatus: status, reason: "r" })
+          const problems = claimInvariants(analyzeDoc([r], { functions: 1, [verdict === "BOUNDED" ? "bounded" : "unknown"]: 1 }))
+          expect(problems, `${verdict} ${status}`).toContain(`functions[0]: replayStatus ${status} but the level is "${verdict}", not unconfirmed`)
+        }
+      }
+    })
+  })
+
+  // T-CLAIM-03: the seeded-bug bench is judged like the rows: a REFUTED entry has its replay record.
+  describe("bench", () => {
+    const entry = (over: Record<string, unknown>) => ({ bug: "b", verdict: "REFUTED", query: "spec", input: { x: 1 }, result: { actual: 0 }, replayStatus: "ok", ...over })
+    const withBench = (entries: unknown[], confirmedCount: number) => ({ ...analyzeDoc([], {}), bench: { entries, confirmedCount } })
+    it("accepts consistent entries", () => {
+      expect(claimInvariants(withBench([entry({}), entry({ verdict: "BOUNDED", query: undefined, input: undefined, result: undefined, replayStatus: undefined }), entry({ verdict: "unconfirmed", reason: "r", input: undefined, result: undefined, replayStatus: "outside" })], 1))).toEqual([])
+    })
+    it("rejects a REFUTED entry without its replay record, and a count that disagrees with the entries", () => {
+      expect(claimInvariants(withBench([entry({ input: undefined })], 1))).toEqual(["bench.entries[0]: REFUTED without the replay record (input and result)"])
+      expect(claimInvariants(withBench([entry({})], 0))).toEqual(["bench.confirmedCount: recorded 0, re-judged 1"])
+      expect(claimInvariants(withBench([entry({ query: "no-fail" })], 1))).toEqual(["bench.confirmedCount: recorded 1, re-judged 0"])
+    })
+    it("applies the replayStatus rules, an unconfirmed reason and the level words to entries", () => {
+      expect(claimInvariants(withBench([entry({ replayStatus: "timeout" })], 1))).toEqual(["bench.entries[0]: REFUTED but its replayStatus is timeout (only ok or thrown confirm)"])
+      expect(claimInvariants(withBench([entry({ verdict: "unconfirmed", reason: undefined, input: undefined, result: undefined })], 0))).toEqual(["bench.entries[0]: unconfirmed without a reason"])
+      expect(claimInvariants(withBench([entry({ verdict: "PROVEN" })], 0))[0]).toContain("is not REFUTED")
+      expect(claimInvariants(withBench([entry({ verdict: "BOUNDED" })], 0))).toEqual(["bench.entries[0]: BOUNDED carries a replay record"])
+    })
+    it("a bench that is not an entry list is a violation", () => {
+      expect(claimInvariants({ ...analyzeDoc([], {}), bench: {} })).toEqual(["bench.entries: missing or not an array"])
+      expect(claimInvariants(withBench([null], 0))).toEqual(["bench.entries[0]: not a {bug, verdict} entry"])
+    })
+  })
 })
 
 describe("claimInvariants: tsl-drt-report/1", () => {

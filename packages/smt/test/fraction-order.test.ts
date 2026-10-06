@@ -113,7 +113,7 @@ describe("NaN is unordered: no order fact reaches it (no false BOUNDED)", () => 
     const requires = [and(op("gt", v("a"), lit(0)), op("lt", v("a"), lit(1)), op("gt", v("c"), lit(1)), op("lt", v("c"), lit(2)))]
     const tsir = moduleOf("transNaN", ["a", "b", "c"], earlyMinusOne(and(not(op("lt", v("a"), v("b"))), not(op("lt", v("b"), v("c"))), op("lt", v("a"), v("c")))), [op("gt", R, lit(0))], requires)
     const { evidence } = await refuted(tsir, "export function transNaN(a: number, b: number, c: number): number {\n  if (!(a < b) && !(b < c) && a < c) return -1\n  return 1\n}\n")
-    expect(evidence.verdict).toBe("REFUTED")
+    expect(evidence.confirmed).toBe(true)
     expect(Number.isNaN(evidence.args[1])).toBe(true)
   }, 120_000)
 
@@ -122,13 +122,13 @@ describe("NaN is unordered: no order fact reaches it (no false BOUNDED)", () => 
     const tsir = moduleOf("totalNaN", ["a", "b"], earlyMinusOne(and(not(op("le", v("a"), v("b"))), not(op("le", v("b"), v("a"))))), [op("gt", R, lit(0))])
     const { spec, evidence } = await refuted(tsir, "export function totalNaN(a: number, b: number): number {\n  if (!(a <= b) && !(b <= a)) return -1\n  return 1\n}\n")
     expect(spec.exact).toBe(true)
-    expect(evidence.verdict).toBe("REFUTED")
+    expect(evidence.confirmed).toBe(true)
   }, 120_000)
 
   it("x <= x fails only for NaN: REFUTED at NaN, never BOUNDED", async () => {
     const tsir = moduleOf("leSelfNaN", ["x"], earlyMinusOne(not(op("le", v("x"), v("x")))), [op("gt", R, lit(0))])
     const { evidence } = await refuted(tsir, "export function leSelfNaN(x: number): number {\n  if (!(x <= x)) return -1\n  return 1\n}\n")
-    expect(evidence.verdict).toBe("REFUTED")
+    expect(evidence.confirmed).toBe(true)
     expect(evidence.args).toEqual([Number.NaN])
   }, 120_000)
 })
@@ -147,7 +147,7 @@ describe("fraction literals against integers (item 3)", () => {
     const tsir = moduleOf("gap", ["x"], earlyMinusOne(and(op("gt", v("x"), lit(0.1)), op("lt", v("x"), lit(0.10000000000000002)))), [op("gt", R, lit(0))])
     const { spec, evidence } = await refuted(tsir, "export function gap(x: number): number {\n  if (x > 0.1 && x < 0.10000000000000002) return -1\n  return 1\n}\n")
     expect(spec.exact).toBe(false)
-    expect(evidence.verdict).toBe("unconfirmed")
+    expect(evidence.confirmed).toBe(false)
   }, 120_000)
 })
 
@@ -155,7 +155,7 @@ describe("exact rounding, negation and quotients", () => {
   it("Math.round(x) for 0.25 < x < 0.5 is 0: the model's magnitude is replayed (Node: Math.round(0.375) === 0), REFUTED", async () => {
     const tsir = moduleOf("roundQuarter", ["x"], [ret(math("round", v("x")))], [op("ne", R, lit(0))], [and(op("gt", v("x"), lit(0.25)), op("lt", v("x"), lit(0.5)))])
     const { evidence } = await refuted(tsir, "export function roundQuarter(x: number): number {\n  return Math.round(x)\n}\n")
-    expect(evidence.verdict).toBe("REFUTED")
+    expect(evidence.confirmed).toBe(true)
     const [x] = evidence.args as [number]
     expect(x > 0.25 && x < 0.5).toBe(true)
   }, 120_000)
@@ -212,7 +212,7 @@ describe("edge values of the exact fraction facts (T-PS-17 review)", () => {
   it("the same quotient above its ceiling is false: R > −3002399751580330 is REFUTED at a = 2^53 − 1", async () => {
     const tsir = moduleOf("quotEdgeCtl", ["a"], [ret(op("div", v("a"), lit(-3)))], [op("gt", R, lit(-3002399751580330))], [op("eq", v("a"), lit(MAX_SAFE))])
     const { evidence } = await refuted(tsir, "export function quotEdgeCtl(a: number): number {\n  return a / -3\n}\n")
-    expect(evidence.verdict).toBe("REFUTED")
+    expect(evidence.confirmed).toBe(true)
     expect(evidence.args).toEqual([MAX_SAFE])
   }, 120_000)
 
@@ -222,7 +222,7 @@ describe("edge values of the exact fraction facts (T-PS-17 review)", () => {
     for (const [lo, hi, name] of [[-4503599627370496, -4503599627370495, "nearNeg"], [4503599627370495, 4503599627370496, "nearPos"]] as const) {
       const tsir = moduleOf(name, ["x"], earlyMinusOne(and(op("gt", v("x"), lit(lo)), op("lt", v("x"), lit(hi)))), [op("gt", R, lit(0))])
       const { evidence } = await refuted(tsir, `export function ${name}(x: number): number {\n  if (x > ${lo} && x < ${hi}) return -1\n  return 1\n}\n`)
-      expect(evidence.verdict).toBe("REFUTED")
+      expect(evidence.confirmed).toBe(true)
       expect(evidence.args).toEqual([lo + 0.5])
     }
   }, 240_000)
@@ -244,7 +244,7 @@ describe("edge values of the exact fraction facts (T-PS-17 review)", () => {
   it("the negative subnormal literal is reachable: x === −5e−324 is REFUTED at x = −5e−324 (an ill-formed literal would make it a vacuous BOUNDED)", async () => {
     const tsir = moduleOf("subnormalLit", ["x"], earlyMinusOne(op("eq", v("x"), lit(-5e-324))), [op("gt", R, lit(0))])
     const { evidence } = await refuted(tsir, "export function subnormalLit(x: number): number {\n  if (x === -5e-324) return -1\n  return 1\n}\n")
-    expect(evidence.verdict).toBe("REFUTED")
+    expect(evidence.confirmed).toBe(true)
     expect(evidence.args).toEqual([-5e-324])
   }, 120_000)
 })

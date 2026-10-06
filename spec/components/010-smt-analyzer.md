@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-010 |
-> | Revision | 1.7 |
+> | Revision | 1.8 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.8 (2026-10-06): CCR-EL-214 — T-CLAIM-03 (C08.3, C08.7; D-08 Decisions 1, 3 and 5, D-10 §8) gives the SMT verdict ladder one owner. `smt` and `ts-lean analyze` report raw facts; the level of every query, function and bench entry is `claims.judgeSpec`'s judgement (§6, §7). `ReplayEvidence.verdict` (`REFUTED` | `unconfirmed`) is replaced by `confirmed: boolean`, `ReplayVerdict` and every level literal in `packages/smt/src` are gone, and `analyze` no longer has its own `Verdict`, aggregation, level mapping or no-query reason. `confirmed` is read from `replayStatus` (only `ok` and `thrown` can confirm), and `claimInvariants` rejects, in a function row or a bench entry, an unknown `replayStatus`, a REFUTED row whose status is not `ok`/`thrown`, and an `outside`/`failed`/`timeout` row that is not `unconfirmed`; the bench's `confirmedCount` is re-judged. `ts-lean analyze` runs `claimInvariants` on its `smt-analyze/3` document before writing it: a document that fails is `ts-lean internal error: invalid smt-analyze/3: …` on stderr, exit 1, nothing written. No format change: the report bytes are identical for identical inputs. |
 > | Change History | 1.7 (2026-10-06): CCR-EL-213 — T-RUN-04 (C06.3, second half; D-06 Decision 6 and Consequences 4, D-07) revises §7: `--project` and `--bench` replay on the Lean oracle too. The oracle is built from exactly the analyzed program (all its modules, translated as one program) or from the bench's seeded functions (translated together), in a generated Lake workspace with a `tsl-oracle` executable stanza written by `prepareWorkspace`, once per run and lazily at the first attempt that can reach the Lean side; the placeholder skip `project/bench oracle build: T-RUN-04` is retired. A build that fails (no toolchain, a program the translator refuses, a Lean error) is `skipped: oracle unavailable: <first error>` on every row that needed it, never a change of verdict or exit code; `--oracle` replaces the oracle in every mode; `--lean-replay off` builds nothing; `--keep-workspace` keeps the generated workspaces; `--root` names the repository providing `TsLean` (corpus mode built the oracle in the project directory, which has no lakefile, so no corpus row could ever reach `tsl-oracle`). The one-time build is `oracleBuildMs` (and `bench.oracleBuildMs`) in the timings file, outside every function's and entry's time, so the TSL-E5 median stays the replay time (which now includes the Lean side of each replay: the bench median moved from about 86 ms, TypeScript only, to about 180 ms); the report stays byte-identical across runs (a scratch directory reads `<workspace>` or `<bench>`). |
 > | Change History | 1.6 (2026-10-05): CCR-EL-198 — T-RUN-03 (C06.3, C06.8; D-06 Decisions 6, 7 and Amendment A1) revises §7: every replay attempt runs on the real TypeScript and on the Lean oracle, through drt's differential probe, in the port's words (`LeanReplay`); the Lean side never changes a verdict (the TS/Lean table), a TS/Lean disagreement is a translation-divergence finding carrying the tsl-value/0 request line and a `ts-lean drt --only` replay command, a comparator that cannot classify is a harness finding, and every skipped Lean side records its reason; `ts-lean analyze` takes `--oracle` and `--lean-replay`; the report is `smt-analyze/3` (`modules`, per row `lean`, `findings`, `replayStatus`, `faults`, summary counts); `replayStatus` names the TS side of the replay (`ok`, `thrown`, `outside`, `failed`, `timeout`), `failed` replacing the evidence value `error`, and a timeout is its own status. A runner fault (an unhandled promise rejection or an uncaught timer exception of the module, D-06 A1) is recorded in the evidence, the row and on stdout when the runner observes it (before the reply, or within its 100 ms settle bound: later timers are not observable), and never changes a verdict. One rule ties the row together: the Lean side is `diverge` exactly when the attempt has a translation-divergence finding (a TS timeout against a Lean value is `outside`); an oracle that cannot be started is `skipped: oracle unavailable: oracle could not start: …`, an oracle that dies mid-run is `outside: crash`; an oracle that writes an answer line with no request pending is a harness finding; the summary gains `leanOutcomes` and `leanOutside` (over the function rows: the `--bench` entries are not counted). The runner's settle never changes an attempt's outcome (a timer that exits or blocks the worker leaves the TS side `returned` and is a fault), and its 100 ms bound runs from the start of the settle. |
 > | Change History | 1.5 (2026-10-05): CCR-EL-197 — T-RUN-02 (C06.4, C06.5; D-06 Decisions 4, 5, 8) puts replay behind a port. Replay runs through `ReplayTarget` (`packages/smt/src/replay-target.ts`), which smt owns and the cli composes, so smt imports no execution code and no longer depends on the drt package; the confirmation rules (§7) are stated over the port's `TsReplay` and tested without spawning a process. Behaviour change: an engine call-stack `RangeError` used to be reported as a throw and so CONFIRMED a counterexample; stack overflow is excluded by the declared realm assumption "bounded recursion depth" (ADR-EL-012), so it is now `outside` the model and never confirms (a counterexample that only confirmed through a stack overflow becomes unconfirmed; no corpus or bench function recurses). A result, or an argument left behind by the call, carrying facts the structured clone erases (class instance, accessor, symbol keys, array hole) is likewise `outside`, and a runner failure or a timeout is `failed`; both are unconfirmed with a reason (`outside the model: …`, `replay failed: …`). |
@@ -203,12 +204,25 @@ input with holes, such as `new Array<number>(2)`, reads `undefined`, which
 the element sort cannot hold: it is outside the analyzed domain). It is not
 a proof for unbounded inputs, and Z3 is never part of a PROVEN claim (ADR-EL-015).
 
-## 7. Replay (the only way to REFUTED)
+The driver reports the tier of each query (`counterexample`, `bounded`,
+`unknown`) and nothing else: **BOUNDED is judged by `claims.judgeSpec`**
+(`packages/cli/src/claims.ts`, D-08), over the tiers of every query of the
+function. It is BOUNDED only when every query is bounded (and at least one),
+at the smallest depth; a counterexample the replay did not confirm, or an
+unknown query, beside bounded ones is never BOUNDED (T-PS-21). Neither the
+driver nor `ts-lean analyze` keeps a copy of that rule.
+
+## 7. Replay (the only way to a confirmed counterexample)
 
 A counterexample becomes evidence only after replay on the real TypeScript
 (TSL-S8, ADR-EL-015), and the same input is asked of the Lean oracle on every
 attempt (ADR-EL-015: counterexamples are replayed on the real TypeScript and
-the Lean oracle); `packages/smt/src/reify.ts` implements it.
+the Lean oracle); `packages/smt/src/reify.ts` implements it. The replay
+reports `confirmed: boolean` and the facts behind it (the `replay` status, the
+reason, the inputs, the Lean side); **REFUTED is `claims`' judgement of a
+confirmed replay record** (`judgeSpec`), never a replay's own label. `ts-lean
+analyze` maps the record to claims' evidence (`confirmed` is true only for the
+statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
 
 - **Decoding.** A parameter the model does not bind is unconstrained by
   the query: it gets its type's deterministic default (`0`, `""`, `false`,

@@ -83,7 +83,7 @@ describe("replay of unconstrained and non-integer inputs (T-PS-11)", () => {
     const source = "export function score(a: number, b: number): number {\n  if (a === 6546435456) { return -1 } else { return 1 }\n}\n"
     const { tsir, path } = fixture("score", ["a", "b"], body, source)
     const { evidence } = await refute(tsir, path, "score")
-    expect(evidence.verdict).toBe("REFUTED")
+    expect(evidence.confirmed).toBe(true)
     expect(evidence.args).toEqual([6546435456, 0])
     expect(evidence.defaulted).toEqual(["b"])
     expect(evidence.replay).toEqual({ status: "ok", detail: -1 })
@@ -98,7 +98,7 @@ describe("replay of unconstrained and non-integer inputs (T-PS-11)", () => {
     const { tsir, path } = fixture("score", ["a", "b"], body, source)
     const { spec, evidence } = await refute(tsir, path, "score")
     expect(spec.exact).toBe(true)
-    expect(evidence.verdict).toBe("REFUTED")
+    expect(evidence.confirmed).toBe(true)
   }, 60_000)
 
   it("a fraction counterexample is replayed with the model's own magnitude and confirmed (T-PS-17)", async () => {
@@ -108,7 +108,7 @@ describe("replay of unconstrained and non-integer inputs (T-PS-11)", () => {
     const { tsir, path } = fixture("unit", ["a"], body, source)
     const { spec, evidence } = await refute(tsir, path, "unit")
     expect(spec.exact).toBe(false)
-    expect(evidence.verdict).toBe("REFUTED")
+    expect(evidence.confirmed).toBe(true)
     const [a] = evidence.args as [number]
     expect(a > 0 && a < 1).toBe(true)
     expect(evidence.fractions).toEqual([`a=${a}`])
@@ -122,7 +122,7 @@ describe("replay of unconstrained and non-integer inputs (T-PS-11)", () => {
     const source = "export function unitNeg(a: number): number {\n  if (a < 0 && a > -1) return -1\n  return 1\n}\n"
     const { tsir, path } = fixture("unitNeg", ["a"], body, source)
     const evidence = await replayCounterexample(path, tsir, "unitNeg", { model: "(define-fun |v:l:a| () JsNum (jsFrac 3 (/ 1.0 2.0)))", depth: 1, query: "spec", exact: false }, { target, refine: 0 })
-    expect(evidence.verdict).toBe("REFUTED")
+    expect(evidence.confirmed).toBe(true)
     expect(evidence.args).toEqual([-0.5])
     expect(evidence.fractions).toEqual(["a=-0.5"])
   }, 60_000)
@@ -159,7 +159,7 @@ describe("the expected value of a violated equality ensures (T-PS-20)", () => {
     const source = "export function wrongOp(a: number): number {\n  return a * a\n}\n"
     const { tsir, path } = fixture("wrongOp", ["a"], body, source, [op("eq", R, op("add", v("a"), v("a")))])
     const { evidence } = await refute(tsir, path, "wrongOp")
-    expect(evidence.verdict).toBe("REFUTED")
+    expect(evidence.confirmed).toBe(true)
     const a = evidence.args[0] as number
     expect(evidence.replay).toEqual({ status: "ok", detail: a * a })
     expect(evidence.expected).toEqual({ value: a + a })

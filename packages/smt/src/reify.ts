@@ -3,10 +3,10 @@
 // becomes evidence only after it is reified into real argument values,
 // replayed through the `ReplayTarget` port (real TypeScript in production),
 // and the violation CONFIRMED on the real TypeScript. Unconfirmed counterexamples are logged as encoder bugs —
-// never reported as REFUTED.
+// never reported as `confirmed`. A confirmation is a raw fact; which level it earns is `claims`' judgement.
 //
 // Evidence contract: `ReplayEvidence` records BOTH the SMT model and the
-// replay results, so an auditor can re-derive the verdict.
+// replay results, so an auditor can re-derive the judgement.
 
 import type { TsirExpr, TsirFunction, TsirModule, TsirParam, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { DeclTable } from "@ts-lean/tsir"
@@ -500,8 +500,6 @@ function asNum(v: unknown, op: string): number {
   return v
 }
 
-export type ReplayVerdict = "REFUTED" | "unconfirmed"
-
 /** The TS side of one replay, the machine-readable form a consumer may branch on (spec 010 §7). */
 export type ReplayStatus = "ok" | "thrown" | "outside" | "failed" | "timeout"
 
@@ -522,7 +520,7 @@ export interface ReplayEvidence {
    * statuses that can confirm. (T-RUN-03 renames the old `error` to `failed`.) */
   readonly replay: { readonly status: ReplayStatus; readonly detail: unknown }
   /** What the Lean oracle said about the reported attempt's input (D-06 Decision 6): it never changes the
-   * verdict (Decision 7); `skipped` carries why the Lean side did not answer. */
+   * judgement (Decision 7); `skipped` carries why the Lean side did not answer. */
   readonly lean: LeanReplay
   /** Translation-divergence, harness and fault findings of EVERY attempt (every fraction set, every
    * block-and-re-solve round), in attempt order. */
@@ -530,14 +528,15 @@ export interface ReplayEvidence {
   /** The oracle request line (tsl-value/0) of the reported attempt, when its arguments were encodable. */
   readonly request: string | null
   /** The runner faults of every attempt, in order, one entry per message per attempt (the runner bounds the
-   * list; spec 010 §7: a fault the runner observes is reported wherever the replay is; its settle bound is the limit, EL-COMP-009 §8.3). Never part of the verdict. */
+   * list; spec 010 §7: a fault the runner observes is reported wherever the replay is; its settle bound is the limit, EL-COMP-009 §8.3). Never part of the confirmation. */
   readonly faults: readonly ReplayFault[]
-  /** REFUTED only when the replay CONFIRMED the violation. */
-  readonly verdict: ReplayVerdict
+  /** Whether the replay CONFIRMED the violation: a raw fact, never a level. Only `ok` and `thrown` can
+   * confirm. Which level a confirmed replay is worth is `claims.judgeSpec`'s judgement (D-08), not smt's. */
+  readonly confirmed: boolean
   /** Why a counterexample is unconfirmed, or what confirmed it. */
   readonly reason?: string
   /** Block-and-re-solve rounds run after the first model did not confirm
-   * (T-PS-15); a REFUTED with rounds carries the model that confirmed. */
+   * (T-PS-15); a confirmed replay with rounds carries the model that confirmed. */
   readonly refinements?: number
   /** The value the first violated ensures demands (T-PS-20): present only
    * when that clause is an equality `__result === e` (either side) and `e`
@@ -597,7 +596,7 @@ type Attempt =
 
 /** Reify one localized counterexample and replay it against the real
  * TypeScript module export (spec 010 §7). The decoded inputs must satisfy
- * the requires under real JavaScript; REFUTED then requires confirmation:
+ * the requires under real JavaScript; a confirmation then requires that
  * the real run throws, or (spec) the real result violates an ensures, or
  * (no-fail) the real result is not a safe integer. A model with fractions
  * is replayed with each fraction decoding (FRACTION_DECODINGS: the model's
@@ -625,7 +624,7 @@ export async function replayCounterexample(
   const first = await replayModel(target, modulePath, tsir, fn, cex, query)
   // An exact counterexample must confirm as it is: re-solving would hide an
   // encoder bug behind another model.
-  if (first.verdict === "REFUTED" || cex.exact !== false) return first
+  if (first.confirmed || cex.exact !== false) return first
   // Findings and faults are those of EVERY attempt (spec 010 §7), in order; the reported attempt
   // (its input, its Lean side, its request line) is the confirming one, else the first model's.
   let findings: readonly ReplayFinding[] = first.findings
@@ -634,7 +633,7 @@ export async function replayCounterexample(
   // over-approximation while another model of the same query is a real bug.
   // Each round excludes the class of models that decode to inputs already
   // replayed (inputClass) and asks the query again at the counterexample's
-  // depth; only a replay that confirms makes REFUTED. Unsat, unknown or an
+  // depth; only a replay that confirms is `confirmed`. Unsat, unknown or an
   // exhausted budget leaves the first answer, unconfirmed.
   const budget = options.refine ?? REFINE_ROUNDS
   const timeoutMs = options.timeoutMs ?? 5000
@@ -652,7 +651,7 @@ export async function replayCounterexample(
     const evidence = await replayModel(target, modulePath, tsir, fn, { ...cex, model }, query)
     findings = [...findings, ...evidence.findings]
     faults = capFaults([...faults, ...evidence.faults])
-    if (evidence.verdict === "REFUTED") return { ...evidence, findings, faults, refinements: rounds }
+    if (evidence.confirmed) return { ...evidence, findings, faults, refinements: rounds }
   }
   if (rounds === 0) return first
   return { ...first, findings, faults, refinements: rounds, reason: `${first.reason ?? "unconfirmed"} (${rounds} further model(s) re-solved with the replayed inputs blocked, none confirmed)` }
@@ -715,8 +714,8 @@ async function replayModel(
 export const MAX_REPLAY_FAULTS = 1000
 const capFaults = (faults: readonly ReplayFault[]): readonly ReplayFault[] => (faults.length > MAX_REPLAY_FAULTS ? faults.slice(0, MAX_REPLAY_FAULTS) : faults)
 
-/** What one attempt adds to its evidence besides the TS verdict: the Lean side, the request line, the findings
- * of the Decision 7 table (the Lean side never changes the verdict, it only adds a finding) and the runner
+/** What one attempt adds to its evidence besides the TS side's confirmation: the Lean side, the request line, the findings
+ * of the Decision 7 table (the Lean side never changes `confirmed`, it only adds a finding) and the runner
  * faults, one per message (an attempt that leaks the same rejection twice names it once). */
 function attemptExtras(args: readonly unknown[], result: ReplayRun): Pick<ReplayEvidence, "lean" | "request" | "findings" | "faults"> {
   const { lean } = result
@@ -824,26 +823,26 @@ async function replayOnce(
   const ran = await target.replay({ module: tsir, fn, modulePath: resolve(modulePath), args })
   const run: TsReplay = ran.ts
   const extras = attemptExtras(args, ran)
-  // The verdict below is the TS side's alone; `extras` only adds what the Lean side and the runner reported.
+  // `confirmed` below is the TS side's alone; `extras` only adds what the Lean side and the runner reported.
   if (run.k === "failed" || run.k === "timeout") {
-    return { kind: "unconfirmed", evidence: { ...base(cex, args), ...recorded, ...extras, replay: { status: run.k, detail: run.reason }, verdict: "unconfirmed", reason: `replay failed: ${run.reason}` } }
+    return { kind: "unconfirmed", evidence: { ...base(cex, args), ...recorded, ...extras, replay: { status: run.k, detail: run.reason }, confirmed: false, reason: `replay failed: ${run.reason}` } }
   }
   if (run.k === "outside") {
     // Out of model (a call-stack overflow, erased facts): neither a throw nor a
     // value the spec evaluator can judge, so it never confirms (C06.5).
-    return { kind: "unconfirmed", evidence: { ...base(cex, args), ...recorded, ...extras, replay: { status: "outside", detail: run.reason }, verdict: "unconfirmed", reason: `outside the model: ${run.reason}` } }
+    return { kind: "unconfirmed", evidence: { ...base(cex, args), ...recorded, ...extras, replay: { status: "outside", detail: run.reason }, confirmed: false, reason: `outside the model: ${run.reason}` } }
   }
   if (run.k === "threw") {
     // The bounded encoding has no throwing path: a real throw on inputs the
     // requires admit is a divergence the query's violation stands for.
-    return { kind: "confirmed", evidence: { ...base(cex, args), ...recorded, ...extras, replay: { status: "thrown", detail: run.message }, verdict: "REFUTED" } }
+    return { kind: "confirmed", evidence: { ...base(cex, args), ...recorded, ...extras, replay: { status: "thrown", detail: run.message }, confirmed: true } }
   }
   const result = run.value
   if (query === "no-fail") {
     if (typeof result === "number" && Number.isSafeInteger(result)) {
       return { kind: "unconfirmed", evidence: { ...unconfirmed(cex, `the real result ${String(result)} is a safe integer`), args, ...recorded, ...extras, replay: { status: "ok", detail: result } } }
     }
-    return { kind: "confirmed", evidence: { ...base(cex, args), ...recorded, ...extras, replay: { status: "ok", detail: result }, verdict: "REFUTED", reason: `the real result ${String(result)} is not a safe integer` } }
+    return { kind: "confirmed", evidence: { ...base(cex, args), ...recorded, ...extras, replay: { status: "ok", detail: result }, confirmed: true, reason: `the real result ${String(result)} is not a safe integer` } }
   }
   bindings.set("__result", result)
   let violated: TsirExpr | undefined
@@ -858,9 +857,9 @@ async function replayOnce(
     return { kind: "unconfirmed", evidence: { ...unconfirmed(cex, "the real result satisfies every ensures (the encoding disagrees with real TypeScript)"), args, ...recorded, ...extras, replay: { status: "ok", detail: result } } }
   }
   // What the first violated clause demands, when it is an equality on the
-  // result (T-PS-20). Reporting only: it does not affect the verdict.
+  // result (T-PS-20). Reporting only: it does not affect `confirmed`.
   const expected = expectedOf(violated, bindings)
-  return { kind: "confirmed", evidence: { ...base(cex, args), ...recorded, ...extras, replay: { status: "ok", detail: result }, verdict: "REFUTED", reason: "an ensures clause is violated by the real result", ...(expected === undefined ? {} : { expected }) } }
+  return { kind: "confirmed", evidence: { ...base(cex, args), ...recorded, ...extras, replay: { status: "ok", detail: result }, confirmed: true, reason: "an ensures clause is violated by the real result", ...(expected === undefined ? {} : { expected }) } }
 }
 
 function base(cex: { readonly model: string; readonly depth: number }, args: readonly unknown[]): { readonly model: string; readonly depth: number; readonly args: readonly unknown[] } {
@@ -880,7 +879,7 @@ function unconfirmed(cex: ReplayCounterexample, reason: string): ReplayEvidence 
     findings: [],
     request: null,
     faults: [],
-    verdict: "unconfirmed",
+    confirmed: false,
     // An exact counterexample that execution does not confirm is an encoder
     // bug; a havoc one may be an over-approximation artifact.
     reason: cex.exact === false ? `not confirmed (havoc over-approximation): ${reason}` : `encoder bug: ${reason}`,

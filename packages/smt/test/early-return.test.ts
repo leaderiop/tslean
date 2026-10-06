@@ -104,7 +104,7 @@ describe("early returns guard the rest of the body (T-PS-10)", () => {
     tempDirs.push(dir)
     writeFileSync(join(dir, "index.ts"), "export function earlyReturn(a: number, b: number): number {\n  if (a === 6546435456) return -1\n  return 1\n}\n")
     const evidence = await replayCounterexample(join(dir, "index.ts"), earlyReturn([gt0]), "earlyReturn", { model: spec.model, depth: spec.depth }, { target })
-    expect(evidence.verdict).toBe("REFUTED")
+    expect(evidence.confirmed).toBe(true)
     expect(evidence.args).toEqual([6546435456, 0])
     expect(evidence.replay).toEqual({ status: "ok", detail: -1 })
   }, 60_000)

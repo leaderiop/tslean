@@ -2,32 +2,33 @@ import { execFileSync } from "node:child_process"
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import {
-  aggregateVerdict,
+  benchConfirmedMs,
   benchEntryVerdict,
   benchSet,
   counterexampleJson,
   counterexampleLine,
   findingLines,
   formatTsl,
-  NO_QUERY_REASON,
   parseAnalyzeArgs,
   redactBenchLabel,
-  replayedVerdict,
+  queryEvidence,
+  replayedRow,
+  run,
   runAnalyze,
   showValue,
   summarizeQueries,
   timingsPath,
-  type QueryVerdict,
+  type AnsweredQuery,
   type SolvedQuery,
 } from "../src/commands/analyze.ts"
 import { decodeNumber, fromJson, typeTable, valueCodec, type TsirFunction, type TsirModule, type TslValue } from "@ts-lean/tsir"
-import type { ReplayEvidence } from "@ts-lean/smt/reify.ts"
+import type { ReplayEvidence, ReplayStatus } from "@ts-lean/smt/reify.ts"
 import type { ReplayRequest, ReplayRun, TsReplay } from "@ts-lean/smt"
 import { openReplayTarget } from "../src/replay-target.ts"
-import { claimInvariants } from "../src/claims.ts"
-import type { AnalyzeReportView, ReplayOutcome } from "../src/claims.ts"
+import { claimInvariants, judgeSpec, NO_QUERY_REASON } from "../src/claims.ts"
+import type { AnalyzeReportView, QueryEvidence, ReplayOutcome } from "../src/claims.ts"
 
 const codec = valueCodec(typeTable([]))
 /** The untyped reading of a tsl-value/0 report value: numbers as numbers, strings as strings. */
@@ -36,6 +37,36 @@ const readBack = (v: TslValue): unknown =>
     : v.k === "arr" ? v.items.map(readBack)
       : v.k === "rec" ? Object.fromEntries(v.fields.map(([k, x]) => [k, readBack(x)]))
         : decodeNumber(v)
+
+/** A replay record as smt reports it: raw facts only (`confirmed`, never a level). */
+const REPLAYED: ReplayEvidence = {
+  model: "(model)",
+  depth: 1,
+  args: [],
+  replay: { status: "ok", detail: 0 },
+  lean: { k: "skipped", reason: "scripted" },
+  findings: [],
+  request: null,
+  faults: [],
+  confirmed: false,
+}
+
+/** One counterexample query's evidence, as claims reads it. */
+const cexOutcome = (confirmed: boolean, reason?: string): QueryEvidence => ({
+  query: "spec",
+  tier: "counterexample",
+  exact: true,
+  replay: { confirmed, ...(reason === undefined ? {} : { reason }), input: [], ts: null },
+})
+
+const existsSync = (path: string): boolean => {
+  try {
+    readFileSync(path, "utf8")
+    return true
+  } catch {
+    return false
+  }
+}
 
 const CLI = join(import.meta.dirname, "../src/main.ts")
 const NODE = process.execPath
@@ -363,105 +394,151 @@ describe("bench entry verdict", () => {
   const specBounded: SolvedQuery = { name: "spec", kind: "bounded", depth: 3 }
   const noFailBounded: SolvedQuery = { name: "no-fail", kind: "bounded", depth: 3 }
   const cex = (name: string): SolvedQuery => ({ name, kind: "counterexample", model: `(model ${name})`, depth: 1, exact: true })
-  const replayAs = (verdict: "REFUTED" | "unconfirmed", reason?: string) => {
+  // The replay stubs return the smt's raw record: `confirmed` and nothing about a level.
+  const replayAs = (confirmed: boolean, reason?: string, status: ReplayStatus = "ok") => {
     const calls: string[] = []
-    const replay = async (c: { readonly name: string }): Promise<QueryVerdict> => {
+    const replay = async (c: { readonly name: string }): Promise<ReplayEvidence> => {
       calls.push(c.name)
-      return { verdict, ...(reason === undefined ? {} : { reason }) }
+      return { ...REPLAYED, replay: { status, detail: 0 }, confirmed, ...(reason === undefined ? {} : { reason }) }
     }
     return { calls, replay }
   }
-  const neverReplay = async (): Promise<QueryVerdict> => {
+  const neverReplay = async (): Promise<ReplayEvidence> => {
     throw new Error("no counterexample to replay")
+  }
+  const levelOf = async (solved: readonly SolvedQuery[], replay: (c: { readonly name: string }) => Promise<ReplayEvidence>) => {
+    const { judgement, query } = await benchEntryVerdict(solved, replay as never)
+    return { level: judgement.level, query, reason: "reason" in judgement ? judgement.reason : undefined }
   }
 
   it("is not BOUNDED when the spec query is unknown and the no-fail query is bounded", async () => {
-    expect(await benchEntryVerdict([TIMEOUT, noFailBounded], neverReplay)).toEqual({
-      verdict: "unknown",
-      query: "spec",
-      reason: "timeout after 2000ms",
-    })
+    expect(await levelOf([TIMEOUT, noFailBounded], neverReplay)).toEqual({ level: "unknown", query: "spec", reason: "timeout after 2000ms" })
   })
 
   it("is not BOUNDED when the no-fail query is unknown and the spec query is bounded", async () => {
     const noFailUnknown: SolvedQuery = { name: "no-fail", kind: "unknown", reason: "solver error: boom" }
-    expect(await benchEntryVerdict([specBounded, noFailUnknown], neverReplay)).toEqual({
-      verdict: "unknown",
-      query: "no-fail",
-      reason: "solver error: boom",
-    })
+    expect(await levelOf([specBounded, noFailUnknown], neverReplay)).toEqual({ level: "unknown", query: "no-fail", reason: "solver error: boom" })
   })
 
   it("replays a no-fail counterexample beside a bounded spec instead of folding it into BOUNDED", async () => {
-    const unconfirmed = replayAs("unconfirmed", "havoc artifact")
-    expect(await benchEntryVerdict([specBounded, cex("no-fail")], unconfirmed.replay)).toEqual({
-      verdict: "unconfirmed",
-      query: "no-fail",
-      reason: "havoc artifact",
-    })
+    const unconfirmed = replayAs(false, "havoc artifact")
+    expect(await levelOf([specBounded, cex("no-fail")], unconfirmed.replay)).toEqual({ level: "unconfirmed", query: "no-fail", reason: "havoc artifact" })
     expect(unconfirmed.calls).toEqual(["no-fail"])
-    const refuted = replayAs("REFUTED")
-    expect(await benchEntryVerdict([specBounded, cex("no-fail")], refuted.replay)).toEqual({ verdict: "REFUTED", query: "no-fail" })
+    const refuted = replayAs(true)
+    expect(await levelOf([specBounded, cex("no-fail")], refuted.replay)).toEqual({ level: "REFUTED", query: "no-fail", reason: undefined })
   })
 
-  it("is BOUNDED when every query is bounded", async () => {
-    expect(await benchEntryVerdict([specBounded, noFailBounded], neverReplay)).toEqual({ verdict: "BOUNDED", depth: 3 })
+  it("is BOUNDED when every query is bounded, at the smallest depth, naming no deciding query", async () => {
+    const r = await benchEntryVerdict([specBounded, { ...noFailBounded, depth: 2 }], neverReplay)
+    expect(r).toEqual({ judgement: { level: "BOUNDED", depth: 2 } })
   })
 
   it("stops at a replay-confirmed spec counterexample, deciding spec first", async () => {
-    const refuted = replayAs("REFUTED")
-    expect(await benchEntryVerdict([cex("no-fail"), cex("spec")], refuted.replay)).toEqual({ verdict: "REFUTED", query: "spec" })
+    const refuted = replayAs(true)
+    expect(await levelOf([cex("no-fail"), cex("spec")], refuted.replay)).toMatchObject({ level: "REFUTED", query: "spec" })
     expect(refuted.calls).toEqual(["spec"])
   })
 
+  it("keeps going past an unconfirmed spec counterexample, and a later confirmed one still refutes", async () => {
+    const seq: boolean[] = [false, true]
+    const calls: string[] = []
+    const replay = async (c: { readonly name: string }): Promise<ReplayEvidence> => {
+      calls.push(c.name)
+      return { ...REPLAYED, confirmed: seq.shift()!, reason: `r-${c.name}` }
+    }
+    const r = await benchEntryVerdict([cex("no-fail"), cex("spec")], replay as never)
+    expect(calls).toEqual(["spec", "no-fail"])
+    expect(r.judgement.level).toBe("REFUTED")
+    expect(r.query).toBe("no-fail")
+    expect(r.evidence?.reason).toBe("r-no-fail")
+  })
+
+  it("names the FIRST query of the entry's level as the deciding one, with its replay record", async () => {
+    const seen: string[] = []
+    const replay = async (c: { readonly name: string }): Promise<ReplayEvidence> => {
+      seen.push(c.name)
+      return { ...REPLAYED, confirmed: false, reason: `r-${c.name}` }
+    }
+    const r = await benchEntryVerdict([cex("no-fail"), cex("spec")], replay as never)
+    expect(seen).toEqual(["spec", "no-fail"])
+    expect(r.judgement).toMatchObject({ level: "unconfirmed", reason: "r-spec" })
+    expect(r.query).toBe("spec")
+    expect(r.evidence?.reason).toBe("r-spec")
+  })
+
   it("keeps an unconfirmed spec counterexample over a bounded no-fail", async () => {
-    const unconfirmed = replayAs("unconfirmed", "encoder bug")
-    expect(await benchEntryVerdict([cex("spec"), noFailBounded], unconfirmed.replay)).toEqual({
-      verdict: "unconfirmed",
-      query: "spec",
-      reason: "encoder bug",
-    })
+    const unconfirmed = replayAs(false, "encoder bug")
+    expect(await levelOf([cex("spec"), noFailBounded], unconfirmed.replay)).toEqual({ level: "unconfirmed", query: "spec", reason: "encoder bug" })
   })
 
   it("is unknown when no query was answered", async () => {
-    expect(await benchEntryVerdict([], neverReplay)).toEqual({ verdict: "unknown", reason: NO_QUERY_REASON })
+    expect((await benchEntryVerdict([], neverReplay)).judgement).toEqual({ level: "unknown", reason: "no query planned: the function has no `//@ ensures` and its result is not a number" })
+  })
+
+  it("a replay record that says `confirmed` with a status that did not run never confirms (the replayStatus is read)", async () => {
+    for (const status of ["outside", "failed", "timeout"] as const) {
+      const lying = replayAs(true, "forged", status)
+      const r = await benchEntryVerdict([cex("spec")], lying.replay)
+      expect(r.judgement.level, status).toBe("unconfirmed")
+    }
+    for (const status of ["ok", "thrown"] as const) {
+      expect((await benchEntryVerdict([cex("spec")], replayAs(true, undefined, status).replay)).judgement.level, status).toBe("REFUTED")
+    }
   })
 })
 
-describe("aggregateVerdict", () => {
-  const B = (query: string, depth: number): QueryVerdict => ({ verdict: "BOUNDED", query, depth })
-  it("needs every query bounded for BOUNDED, at the smallest depth", () => {
-    expect(aggregateVerdict([B("spec", 3), B("no-fail", 2)])).toEqual({ verdict: "BOUNDED", depth: 2 })
-    expect(aggregateVerdict([B("spec", 3), { verdict: "unknown", query: "no-fail", reason: "r" }])).toEqual({
-      verdict: "unknown",
-      query: "no-fail",
-      reason: "r",
-    })
-  })
-  it("lets one replay-confirmed query refute, and prefers unconfirmed to unknown", () => {
-    const refuted: QueryVerdict = { verdict: "REFUTED", query: "no-fail" }
-    const unconfirmed: QueryVerdict = { verdict: "unconfirmed", query: "no-fail", reason: "u" }
-    const unknown: QueryVerdict = { verdict: "unknown", query: "spec", reason: "t" }
-    expect(aggregateVerdict([unknown, B("x", 1), refuted])).toBe(refuted)
-    expect(aggregateVerdict([unknown, unconfirmed])).toBe(unconfirmed)
-  })
-  it("is unknown over no query", () => {
-    expect(aggregateVerdict([])).toEqual({ verdict: "unknown", reason: NO_QUERY_REASON })
+describe("TSL-E5 median entries (T-CLAIM-03)", () => {
+  it("counts only the entries REFUTED by the spec query, in ascending time", () => {
+    const refuted = (query: string): Pick<AnsweredQuery, "judgement" | "query"> => ({ judgement: judgeSpec([cexOutcome(true)]), query })
+    const entries = [
+      { label: refuted("spec"), ms: 30 },
+      { label: refuted("no-fail"), ms: 1 },
+      { label: { judgement: judgeSpec([cexOutcome(false, "u")]), query: "spec" }, ms: 2 },
+      { label: { judgement: { level: "BOUNDED" as const, depth: 3 } }, ms: 3 },
+      { label: refuted("spec"), ms: 10 },
+    ]
+    expect(benchConfirmedMs(entries)).toEqual([10, 30])
   })
 })
+
+describe("queryEvidence: raw facts for claims, no level (T-CLAIM-03)", () => {
+  const cexQuery: SolvedQuery = { name: "spec", kind: "counterexample", model: "(m)", depth: 2, exact: false }
+  it("maps a bounded and an unknown query to its tier", async () => {
+    const never = async (): Promise<ReplayEvidence> => {
+      throw new Error("no replay")
+    }
+    expect(await queryEvidence({ name: "no-fail", kind: "bounded", depth: 4 }, never)).toEqual({ query: "no-fail", tier: "bounded", depth: 4 })
+    expect(await queryEvidence({ name: "spec", kind: "unknown", reason: "t" }, never)).toEqual({ query: "spec", tier: "unknown", reason: "t" })
+  })
+  it("maps a counterexample with its replay outcome: `exact` and `confirmed` come from the solver and the replayStatus", async () => {
+    for (const [status, confirmed] of [["ok", true], ["thrown", true], ["outside", false], ["failed", false], ["timeout", false]] as const) {
+      const e = await queryEvidence(cexQuery, async () => ({ ...REPLAYED, confirmed: true, replay: { status, detail: "d" }, refinements: 2 }))
+      expect(e, status).toMatchObject({ query: "spec", tier: "counterexample", exact: false, replay: { confirmed, rounds: 3 } })
+    }
+    for (const [exact, want] of [[true, true], [false, false], [undefined, true]] as const) {
+      const { exact: _exact, ...noExact } = cexQuery as SolvedQuery & { exact: boolean }
+      const e = await queryEvidence({ ...noExact, ...(exact === undefined ? {} : { exact }) } as never, async () => ({ ...REPLAYED, confirmed: true }))
+      expect(e, String(exact)).toMatchObject({ exact: want })
+    }
+    const unconfirmed = await queryEvidence(cexQuery, async () => ({ ...REPLAYED, confirmed: false, reason: "why" }))
+    expect(unconfirmed).toMatchObject({ replay: { confirmed: false, reason: "why", lean: { k: "skipped", reason: "scripted" } } })
+  })
+})
+
+// The T-PS-21 table (aggregate verdicts) lives only in claims.test.ts, where `judgeSpec` is judged.
 
 // T-PS-21 review: the per-function summary hides an unconfirmed
 // counterexample beside a REFUTED query of the same function (the function
 // is REFUTED), yet TSL-S8 counts every unconfirmed counterexample. The
 // summary's `queries` keeps the per-query counts.
 describe("summarizeQueries", () => {
-  it("counts every answered query, including an unconfirmed one a REFUTED function hides", () => {
-    const rows: QueryVerdict[] = [
-      { verdict: "REFUTED", query: "spec" },
-      { verdict: "unconfirmed", query: "no-fail", reason: "encoder bug" },
-      { verdict: "unknown", reason: NO_QUERY_REASON },
+  it("counts every answered query by its judgement, including an unconfirmed one a REFUTED function hides", () => {
+    const rows: AnsweredQuery[] = [
+      { judgement: judgeSpec([cexOutcome(true)]), query: "spec" },
+      { judgement: judgeSpec([cexOutcome(false, "encoder bug")]), query: "no-fail", reason: "encoder bug" },
+      { judgement: judgeSpec([]) },
     ]
-    expect(aggregateVerdict(rows.slice(0, 2)).verdict).toBe("REFUTED")
+    expect(judgeSpec([cexOutcome(true), cexOutcome(false)]).level).toBe("REFUTED")
     expect(summarizeQueries(rows)).toEqual({ total: 2, refuted: 1, unconfirmed: 1, bounded: 0, unknown: 0 })
   })
 })
@@ -523,7 +600,7 @@ describe("counterexample inputs in the report (T-PS-20)", () => {
     depth: 1,
     args: [Number.NaN, Number.POSITIVE_INFINITY, -0, "NaN"],
     replay: { status: "ok", detail: -0 },
-    verdict: "REFUTED",
+    confirmed: true,
     reason: "an ensures clause is violated by the real result",
     lean: { k: "skipped", reason: "scripted" },
     findings: [],
@@ -533,8 +610,7 @@ describe("counterexample inputs in the report (T-PS-20)", () => {
   })
 
   it("encodes NaN, the infinities and -0 as tsl-value/0, unambiguous beside a string \"NaN\"", () => {
-    const v = replayedVerdict(evidence({ expected: { value: Number.NEGATIVE_INFINITY }, defaulted: ["c"] }), fn, mod)
-    expect(v.verdict).toBe("REFUTED")
+    const v = replayedRow(evidence({ expected: { value: Number.NEGATIVE_INFINITY }, defaulted: ["c"] }), fn, mod)
     expect(counterexampleJson(v.counterexample!)).toEqual({
       // Parameter order, not sorted. The string "NaN" is written in units:
       // it canonically shares its bare JSON with the number sentinel
@@ -544,7 +620,7 @@ describe("counterexample inputs in the report (T-PS-20)", () => {
       result: { actual: { negZero: true }, expected: "-Inf" },
     })
     expect(Object.keys(counterexampleJson(v.counterexample!).input!)).toEqual(["a", "b", "c", "s"])
-    expect(counterexampleLine({ module: "m.ts", fn: "f", query: "spec", ...v })).toBe(
+    expect(counterexampleLine({ module: "m.ts", fn: "f", query: "spec", judgement: judgeSpec([cexOutcome(true)]), ...v })).toBe(
       '  m.ts f  REFUTED [spec]  input {a: NaN, b: Infinity, c: -0 (unconstrained), s: "NaN"}  returned -0, expected -Infinity',
     )
     // Every value reads back with the untyped tsl-value/0 decoder alone: the
@@ -570,49 +646,53 @@ describe("counterexample inputs in the report (T-PS-20)", () => {
 
   it("names the bench scratch directory as <bench>, so a runner error does not change the report between runs", () => {
     const label = redactBenchLabel({
-      verdict: "unconfirmed",
+      judgement: judgeSpec([cexOutcome(false, "x")]),
       reason: "replay failed: Cannot find module '/private/var/folders/x/T/tslean-bench-a1B2c3/wrong-arithmetic-op.ts' imported from file:///var/folders/x/T/tslean-bench-a1B2c3/x.ts",
       counterexample: { result: { kind: "threw", message: "Error: at /tmp/tslean-bench-Zz9_-0/m.ts" } },
     })
     expect(label.reason).toBe("replay failed: Cannot find module '<bench>/wrong-arithmetic-op.ts' imported from <bench>/x.ts")
     expect(label.counterexample?.result).toEqual({ kind: "threw", message: "Error: at <bench>/m.ts" })
-    expect(redactBenchLabel({ verdict: "BOUNDED", depth: 3 })).toEqual({ verdict: "BOUNDED", depth: 3 })
+    expect(redactBenchLabel({ judgement: { level: "BOUNDED", depth: 3 }, depth: 3 })).toEqual({ judgement: { level: "BOUNDED", depth: 3 }, depth: 3 })
   })
 
   it("reports a throw as the result", () => {
     const { reason: _reason, ...thrown } = evidence({ replay: { status: "thrown", detail: "RangeError: boom" } })
-    const v = replayedVerdict(thrown, fn, mod)
+    const v = replayedRow(thrown, fn, mod)
     expect(v.reason).toBe("replay-confirmed on real TypeScript")
     expect(counterexampleJson(v.counterexample!).result).toEqual({ threw: "RangeError: boom" })
-    expect(counterexampleLine({ module: "m.ts", fn: "f", ...v })).toContain("threw RangeError: boom")
+    expect(counterexampleLine({ module: "m.ts", fn: "f", judgement: judgeSpec([cexOutcome(true)]), ...v })).toContain("threw RangeError: boom")
+  })
+
+  it("a record that says `confirmed` with a status that did not run gets no confirmation text (the replayStatus is read)", () => {
+    const { reason: _reason, ...forged } = evidence({ confirmed: true, replay: { status: "outside", detail: "call-stack RangeError" } })
+    expect(replayedRow(forged, fn, mod).reason).toBeUndefined()
+    expect(replayedRow({ ...forged, replay: { status: "thrown", detail: "boom" } }, fn, mod).reason).toBe("replay-confirmed on real TypeScript")
   })
 
   it("labels an unconfirmed model as such, never as a bug", () => {
-    const v = replayedVerdict(
-      evidence({ verdict: "unconfirmed", reason: "encoder bug: the real result satisfies every ensures", args: [1, 2, 3, ""], replay: { status: "ok", detail: 4 } }),
+    const v = replayedRow(
+      evidence({ confirmed: false, reason: "encoder bug: the real result satisfies every ensures", args: [1, 2, 3, ""], replay: { status: "ok", detail: 4 } }),
       fn,
       mod,
     )
-    expect(v.verdict).toBe("unconfirmed")
-    const line = counterexampleLine({ module: "m.ts", fn: "f", query: "spec", ...v })
+    const line = counterexampleLine({ module: "m.ts", fn: "f", query: "spec", judgement: judgeSpec([cexOutcome(false)]), ...v })
     expect(line).toContain("unconfirmed model — not a confirmed bug (encoder bug: the real result satisfies every ensures)")
     expect(line).not.toContain("REFUTED")
     expect(line).toContain('input {a: 1, b: 2, c: 3, s: ""}  returned 4')
   })
 
   it("records no input when replay did not decode one, and no result when nothing ran", () => {
-    const v = replayedVerdict(
-      evidence({ verdict: "unconfirmed", reason: "encoder bug: model sort not decodable", args: [], replay: { status: "failed", detail: "x" } }),
+    const v = replayedRow(
+      evidence({ confirmed: false, reason: "encoder bug: model sort not decodable", args: [], replay: { status: "failed", detail: "x" } }),
       fn,
       mod,
     )
     expect(counterexampleJson(v.counterexample!)).toEqual({})
-    const timedOut = replayedVerdict(evidence({ verdict: "unconfirmed", reason: "replay failed: timed out after 5000 ms", replay: { status: "timeout", detail: "timed out after 5000 ms" } }), fn, mod)
+    const timedOut = replayedRow(evidence({ confirmed: false, reason: "replay failed: timed out after 5000 ms", replay: { status: "timeout", detail: "timed out after 5000 ms" } }), fn, mod)
     expect(counterexampleJson(timedOut.counterexample!)).not.toHaveProperty("result")
     expect(counterexampleJson(timedOut.counterexample!)).toHaveProperty("input")
     // A run outside the model (a call-stack overflow) records no result either.
-    const outside = replayedVerdict(evidence({ verdict: "unconfirmed", reason: "outside the model: call-stack RangeError: bounded recursion is a realm assumption", replay: { status: "outside", detail: "call-stack RangeError: bounded recursion is a realm assumption" } }), fn, mod)
-    expect(outside.verdict).toBe("unconfirmed")
+    const outside = replayedRow(evidence({ confirmed: false, reason: "outside the model: call-stack RangeError: bounded recursion is a realm assumption", replay: { status: "outside", detail: "call-stack RangeError: bounded recursion is a realm assumption" } }), fn, mod)
     expect(outside.reason).toMatch(/^outside the model: /)
     expect(counterexampleJson(outside.counterexample!)).not.toHaveProperty("result")
   })
@@ -702,9 +782,9 @@ describe("replayStatus: the TS side of every replay, machine-readable (T-RUN-03,
   }
 
   it("`replayStatus` is independent of `lean`: a Lean side that is `outside` does not make the TS replay outside", () => {
-    const v = replayedVerdict(
+    const v = replayedRow(
       {
-        model: "(model)", depth: 1, args: [1, 2, 3, ""], replay: { status: "ok", detail: 4 }, verdict: "REFUTED", reason: "an ensures clause is violated by the real result",
+        model: "(model)", depth: 1, args: [1, 2, 3, ""], replay: { status: "ok", detail: 4 }, confirmed: true, reason: "an ensures clause is violated by the real result",
         lean: { k: "outside", reason: "none:external" }, findings: [], request: null, faults: [],
       },
       { id: "v:m.ts#f", name: "f", params: [{ id: "l:a", name: "a", type: { k: "num" } }, { id: "l:b", name: "b", type: { k: "num" } }, { id: "l:c", name: "c", type: { k: "num" } }, { id: "l:s", name: "s", type: { k: "str" } }], result: { k: "num" } } as unknown as TsirFunction,
@@ -776,7 +856,7 @@ describe("the report parses as T-CLAIM-01's AnalyzeReportView (T-RUN-03)", () =>
 })
 
 describe("findingLines: the stdout lines under a replayed row (T-RUN-03)", () => {
-  const row = (texts: string[]): QueryVerdict => ({ verdict: "REFUTED", replay: { findings: texts.map((text) => ({ json: {}, text })) } }) as unknown as QueryVerdict
+  const row = (texts: string[]): AnsweredQuery => ({ judgement: judgeSpec([cexOutcome(true)]), replay: { findings: texts.map((text) => ({ json: {}, text })) } }) as unknown as AnsweredQuery
 
   it("prints one line per distinct finding text, in order: the same fault leaked by several attempts is named once", () => {
     expect(findingLines(row(["fault: rej", "translation divergence [ok/ok]: x", "fault: rej", "fault: other", "fault: rej"]))).toEqual([
@@ -787,7 +867,81 @@ describe("findingLines: the stdout lines under a replayed row (T-RUN-03)", () =>
   })
 
   it("a row with no replay or no findings prints nothing", () => {
-    expect(findingLines({ verdict: "BOUNDED" } as unknown as QueryVerdict)).toEqual([])
+    expect(findingLines({ depth: 1 })).toEqual([])
     expect(findingLines(row([]))).toEqual([])
+  })
+})
+
+// T-CLAIM-03 (TSL-S8, C08.7): analyze checks its own document before writing it. A REFUTED row without its replay
+// record, a replayStatus that cannot confirm, or a malformed module hash is an internal error, never a silent report.
+describe("analyze checks its report with claims.claimInvariants before writing it (T-CLAIM-03)", () => {
+  const scripted = (ts: TsReplay) => () => ({
+    async replay(): Promise<ReplayRun> {
+      return { ts, lean: { k: "skipped", reason: "scripted" }, request: null, faults: [] }
+    },
+    close(): void {},
+  })
+  const realRun = async () => runAnalyze({ ...BASE_ARGS, project: join(LEAN_FIXTURE, "tsconfig.json") }, scripted({ k: "returned", value: 0 }))
+  type Doc = { report: Record<string, unknown>; timings: Record<string, unknown>; stdout: string }
+  const tamper = (result: Doc, edit: (rows: Array<Record<string, unknown>>, report: Record<string, unknown>) => void): Doc => {
+    const report = structuredClone(result.report)
+    edit(report["functions"] as Array<Record<string, unknown>>, report)
+    return { ...result, report }
+  }
+  const argvTo = (out: string) => ["--project", join(LEAN_FIXTURE, "tsconfig.json"), "--out", out]
+  const runWith = async (doc: Doc) => {
+    const out = join(makeTempDir(), "r.json")
+    const err = vi.spyOn(console, "error").mockImplementation(() => {})
+    const log = vi.spyOn(console, "log").mockImplementation(() => {})
+    try {
+      const code = await run(argvTo(out), async () => doc)
+      return { code, out, stderr: err.mock.calls.map((c) => String(c[0])).join("\n"), stdout: log.mock.calls.map((c) => String(c[0])).join("\n") }
+    } finally {
+      err.mockRestore()
+      log.mockRestore()
+    }
+  }
+
+  it("writes a genuine report (the same seam, untampered): exit 0, report and timings written", { timeout: 60000 }, async () => {
+    const r = await runWith(await realRun())
+    expect(r.code).toBe(0)
+    expect(existsSync(r.out)).toBe(true)
+    expect(existsSync(timingsPath(r.out))).toBe(true)
+  })
+
+  it("a REFUTED row that lost its input: exit 1, the problem named, nothing written", { timeout: 60000 }, async () => {
+    const real = await realRun()
+    expect(claimInvariants(real.report)).toEqual([])
+    const bad = tamper(real, (rows) => {
+      const refuted = rows.find((x) => x["verdict"] === "REFUTED")!
+      delete refuted["input"]
+    })
+    expect(claimInvariants(bad.report)).toEqual([expect.stringMatching(/^functions\[\d+\]: REFUTED without the replay record/)])
+    const r = await runWith(bad)
+    expect(r.code).toBe(1)
+    expect(r.stderr).toMatch(/^ts-lean internal error: invalid smt-analyze\/3: functions\[\d+\]: REFUTED without the replay record/)
+    expect(existsSync(r.out)).toBe(false)
+    expect(existsSync(timingsPath(r.out))).toBe(false)
+    expect(r.stdout).not.toContain("report written")
+  })
+
+  it("a REFUTED row whose replayStatus is outside, and a malformed module hash: exit 1, nothing written", { timeout: 60000 }, async () => {
+    const real = await realRun()
+    const status = await runWith(tamper(real, (rows) => void (rows.find((x) => x["verdict"] === "REFUTED")!["replayStatus"] = "outside")))
+    expect(status.code).toBe(1)
+    expect(status.stderr).toContain("REFUTED but its replayStatus is outside")
+    expect(existsSync(status.out)).toBe(false)
+    const hash = await runWith(tamper(real, (_rows, report) => void ((report["modules"] as Array<Record<string, unknown>>)[0]!["tsirHash"] = "nope")))
+    expect(hash.code).toBe(1)
+    expect(hash.stderr).toContain("tsirHash")
+    expect(existsSync(hash.out)).toBe(false)
+  })
+
+  it("a summary that disagrees with the rows is refused too (the level of a function is claims' judgement of its rows)", { timeout: 60000 }, async () => {
+    const real = await realRun()
+    const r = await runWith(tamper(real, (_rows, report) => void ((report["summary"] as Record<string, unknown>)["bounded"] = 99)))
+    expect(r.code).toBe(1)
+    expect(r.stderr).toContain("summary.bounded: recorded 99")
+    expect(existsSync(r.out)).toBe(false)
   })
 })

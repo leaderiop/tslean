@@ -257,7 +257,7 @@ describe("replayCounterexample", () => {
     const ensures = [{ k: "num", op: "ge", args: [numVar("__result"), numVar("x")], type: BOOL, span: SPAN }]
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
     const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1 }, { target })
-    expect(evidence.verdict).toBe("REFUTED")
+    expect(evidence.confirmed).toBe(true)
     expect(evidence.args).toEqual([0])
     expect(evidence.replay.status).toBe("ok")
     expect(evidence.replay.detail).toBe(-1)
@@ -268,7 +268,7 @@ describe("replayCounterexample", () => {
     const ensures = [{ k: "num", op: "le", args: [numVar("__result"), numVar("x")], type: BOOL, span: SPAN }]
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
     const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1 }, { target })
-    expect(evidence.verdict).toBe("unconfirmed")
+    expect(evidence.confirmed).toBe(false)
     expect(evidence.reason).toContain("encoder bug")
   })
 
@@ -278,7 +278,7 @@ describe("replayCounterexample", () => {
       null,
     )
     const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1, query: "no-fail" }, { target })
-    expect(evidence.verdict).toBe("REFUTED")
+    expect(evidence.confirmed).toBe(true)
     expect(evidence.replay.status).toBe("thrown")
     // The real message, not the "[object Object]" a tsl-value printed as (D-06, T-RUN-01).
     expect(evidence.replay.detail).toBe("x must be positive")
@@ -290,7 +290,7 @@ describe("replayCounterexample", () => {
     expect(thrown.replay).toEqual({ status: "thrown", detail: "zero" })
     const big = makeModule("export function dec(x: number): number {\n  return BigInt(x) as unknown as number\n}\n", null)
     const result = await replayCounterexample(join(big.dir, "index.ts"), big.tsir, "dec", { model: MODEL, depth: 1, query: "no-fail" }, { target })
-    expect(result.verdict).toBe("REFUTED")
+    expect(result.confirmed).toBe(true)
     expect(result.replay.detail).toBe(BigInt(0))
   })
 
@@ -300,7 +300,7 @@ describe("replayCounterexample", () => {
       const ensures = [{ k: "num", op: "ge", args: [numVar("__result"), numVar("x")], type: BOOL, span: SPAN }]
       const mod = query === "spec" ? makeModule("export function dec(x: number): number {\n  return dec(x + 1)\n}\n", ensures) : { dir, tsir }
       const evidence = await replayCounterexample(join(mod.dir, "index.ts"), mod.tsir, "dec", { model: MODEL, depth: 1, query }, { target })
-      expect(evidence.verdict).toBe("unconfirmed")
+      expect(evidence.confirmed).toBe(false)
       expect(evidence.replay.status).toBe("outside")
       expect(evidence.reason).toMatch(/^outside the model: call-stack RangeError/)
     }
@@ -319,7 +319,7 @@ describe("replayCounterexample", () => {
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
     const badModel = "(define-fun |v:l:index.ts_dec_x| () JsNum\n  (jsWeird 1))"
     const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: badModel, depth: 1 }, { target })
-    expect(evidence.verdict).toBe("unconfirmed")
+    expect(evidence.confirmed).toBe(false)
     expect(evidence.reason).toContain("encoder bug")
     expect(evidence.reason).toContain("not a JsNum value")
   })
@@ -328,7 +328,7 @@ describe("replayCounterexample", () => {
     const ensures = [{ k: "num", op: "ge", args: [numVar("__result"), numVar("x")], type: BOOL, span: SPAN }]
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
     const evidence = await replayCounterexample(join(dir, "missing.ts"), tsir, "dec", { model: MODEL, depth: 1 }, { target })
-    expect(evidence.verdict).toBe("unconfirmed")
+    expect(evidence.confirmed).toBe(false)
     expect(evidence.replay.status).toBe("failed")
     expect(evidence.reason).toContain("cannot load module")
   })
@@ -336,10 +336,10 @@ describe("replayCounterexample", () => {
   it("confirms a no-fail counterexample only when the real result is not a safe integer", async () => {
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", null)
     const nan = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: "(define-fun |v:l:index.ts_dec_x| () JsNum\n  jsNaN)", depth: 1, query: "no-fail" }, { target })
-    expect(nan.verdict).toBe("REFUTED")
+    expect(nan.confirmed).toBe(true)
     expect(nan.replay).toEqual({ status: "ok", detail: Number.NaN })
     const safe = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1, query: "no-fail", exact: false }, { target })
-    expect(safe.verdict).toBe("unconfirmed")
+    expect(safe.confirmed).toBe(false)
     expect(safe.reason).toContain("not confirmed (havoc over-approximation)")
   })
 
@@ -349,14 +349,14 @@ describe("replayCounterexample", () => {
     const fn = tsir.functions[0]!
     const withRequires = { ...tsir, functions: [{ ...fn, specs: { requires: [{ k: "num", op: "gt", args: [numVar("x"), lit(5)], type: BOOL, span: SPAN }], ensures } }] } as unknown as TsirModule
     const evidence = await replayCounterexample(join(dir, "index.ts"), withRequires, "dec", { model: MODEL, depth: 1 }, { target })
-    expect(evidence.verdict).toBe("unconfirmed")
+    expect(evidence.confirmed).toBe(false)
     expect(evidence.reason).toContain("violate the requires")
   })
 
   it("records a missing ensures as unconfirmable", async () => {
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", null)
     const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1 }, { target })
-    expect(evidence.verdict).toBe("unconfirmed")
+    expect(evidence.confirmed).toBe(false)
     expect(evidence.reason).toContain("no ensures")
   })
 })
