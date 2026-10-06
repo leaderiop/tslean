@@ -1,0 +1,201 @@
+import { execFileSync } from "node:child_process"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import type { TsirModule } from "@ts-lean/tsir"
+import { extractTypeValid } from "../src/pipeline/extract.ts"
+import { buildProgramOracle, processProgramOracle, unavailableBecause } from "../src/pipeline/oracle-build.ts"
+import { SCENARIO_FORMAT, processToolchain, recordedToolchain, resolveLake } from "../src/lean/index.ts"
+import type { LeanRun, LeanScenario, LeanToolchain, RecordedCall } from "../src/lean/index.ts"
+
+/* T-RUN-04 (D-06 Decision 6, D-07): `buildProgramOracle` translates a program, writes it with its oracle files into a
+ * generated workspace (the `tsl-oracle` stanza written by `prepareWorkspace`) and builds it through the Lean toolchain
+ * seam. The recorded adapter (T-PIPE-03) shows the exact port calls without Lean; one test builds the real oracle and
+ * asks it. */
+
+const REPO = resolve(import.meta.dirname, "../../..")
+
+const existsSync = (path: string): boolean => {
+  try {
+    readFileSync(path, "utf8")
+    return true
+  } catch {
+    return false
+  }
+}
+
+const ENV = (globalThis as unknown as { readonly process: { env: Record<string, string | undefined> } }).process.env
+
+const scratch: string[] = []
+const temp = (prefix = "tsl-oracle-build-"): string => {
+  const dir = mkdtempSync(join(tmpdir(), prefix))
+  scratch.push(dir)
+  return dir
+}
+afterAll(() => {
+  for (const d of scratch) rmSync(d, { recursive: true, force: true })
+})
+
+/** A two-module program: `b` imports `a`. */
+const SOURCES: Readonly<Record<string, string>> = {
+  "src/a.ts": "export function inc(x: number): number { return x + 1 }\n",
+  "src/b.ts": 'import { inc } from "./a"\nexport function twice(x: number): number { return inc(inc(x)) }\n',
+}
+let modules: readonly TsirModule[] = []
+beforeAll(async () => {
+  const project = temp("tsl-oracle-build-project-")
+  mkdirSync(join(project, "src"))
+  writeFileSync(join(project, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./src/**/*.ts"] }))
+  for (const [path, text] of Object.entries(SOURCES)) writeFileSync(join(project, path), text)
+  modules = (await extractTypeValid("tsconfig.json", project)).program.modules
+}, 120000)
+
+/** A repository stand-in: the Lake package `effect-lean` providing `TsLean`, pinned to Lean 4.34.0. */
+const fakeRepository = (): string => {
+  const repo = temp("tsl-oracle-build-repo-")
+  writeFileSync(join(repo, "lean-toolchain"), "leanprover/lean4:v4.34.0\n")
+  writeFileSync(join(repo, "lakefile.toml"), 'name = "effect-lean"\n\n[[lean_lib]]\nname = "TsLean"\nsrcDir = "lean"\n')
+  return repo
+}
+
+const RUN_OK: LeanRun = { exit: 0, diagnostics: [], lines: ["Build completed successfully."] }
+const VERSION = "Lean (version 4.34.0, arm64-apple-darwin, commit 000000000000, Release)"
+const scenario = (calls: readonly RecordedCall[]): LeanScenario => ({ format: SCENARIO_FORMAT, name: "oracle-build", description: "a program oracle build", driver: "none", args: null, toolchain: "leanprover/lean4:v4.34.0\n", files: {}, calls })
+/** The recorded adapter, and the calls it was asked (in order). */
+const recorded = (dir: string, calls: readonly RecordedCall[]): { readonly tc: LeanToolchain; readonly asked: string[] } => {
+  const inner = recordedToolchain(scenario(calls), dir, { repo: REPO })
+  const asked: string[] = []
+  return {
+    asked,
+    tc: {
+      id: inner.id,
+      build: (workspace, targets) => (asked.push(`build ${targets.join(" ")}`), inner.build(workspace, targets)),
+      elaborate: (workspace, program) => (asked.push(`elaborate ${program.name}`), inner.elaborate(workspace, program)),
+      version: (workspace) => (asked.push("version"), inner.version(workspace)),
+    },
+  }
+}
+
+describe("buildProgramOracle through the recorded toolchain (no Lean)", () => {
+  it("translates the program, writes the module and oracle files and the oracle stanza, and builds `tsl-oracle` once", () => {
+    const repository = fakeRepository()
+    const dir = temp()
+    const { tc, asked } = recorded(dir, [
+      { op: "version", workspace: ".", result: VERSION },
+      { op: "build", workspace: ".", targets: ["tsl-oracle"], result: RUN_OK },
+    ])
+    const built = buildProgramOracle(tc, { modules, repository }, dir)
+    expect(built).toEqual({ command: join(dir, ".lake/build/bin/tsl-oracle"), args: [], cwd: dir })
+    // The version check, then ONE build of the one target.
+    expect(asked).toEqual(["version", "build tsl-oracle"])
+    // The generated lakefile: the repository requirement, the library, and the oracle executable of the project's root.
+    const lakefile = readFileSync(join(dir, "lakefile.toml"), "utf8")
+    expect(lakefile.split("\n")[0]).toBe("# Generated by `ts-lean verify --project` (T-P2-43); do not edit.")
+    expect(lakefile).toContain(`[[require]]\nname = "effect-lean"\npath = ${JSON.stringify(repository)}\n`)
+    expect(lakefile).toContain('[[lean_lib]]\nname = "TsLeanProject"\nsrcDir = "."\n')
+    expect(lakefile).toContain('\n[[lean_exe]]\nname = "tsl-oracle"\nroot = "TsLeanProject.Oracle"\n')
+    expect(readFileSync(join(dir, "lean-toolchain"), "utf8")).toBe("leanprover/lean4:v4.34.0\n")
+    // The translated tree: the root module importing every module, one Lean module per TS module, and the oracle.
+    expect(existsSync(join(dir, "TsLeanProject.lean"))).toBe(true)
+    const root = readFileSync(join(dir, "TsLeanProject.lean"), "utf8")
+    expect(root).toContain("import TsLeanProject.Src.A")
+    expect(root).toContain("import TsLeanProject.Src.B")
+    const oracle = readFileSync(join(dir, "TsLeanProject/Oracle.lean"), "utf8")
+    expect(oracle).toContain("import TsLeanProject.Src.A.Oracle")
+    expect(oracle).toContain("import TsLeanProject.Src.B.Oracle")
+    expect(oracle).toContain("namespace TsLeanProject.Oracle")
+    expect(existsSync(join(dir, "TsLeanProject/Src/A.lean"))).toBe(true)
+    expect(existsSync(join(dir, "TsLeanProject/Src/B.lean"))).toBe(true)
+  })
+
+  it("a failing Lean build is `unavailable` with the first error, never a throw", () => {
+    const repository = fakeRepository()
+    const dir = temp()
+    const failing: LeanRun = {
+      exit: 1,
+      diagnostics: [
+        { file: "TsLeanProject/Src/B.lean", line: 7, column: 3, severity: "error", message: "unknown identifier 'x'" },
+        { file: "TsLeanProject/Src/A.lean", line: 2, column: 1, severity: "error", message: "second error" },
+      ],
+      lines: ["error: build failed"],
+    }
+    const { tc } = recorded(dir, [
+      { op: "version", workspace: ".", result: VERSION },
+      { op: "build", workspace: ".", targets: ["tsl-oracle"], result: failing },
+    ])
+    const built = buildProgramOracle(tc, { modules, repository }, dir)
+    expect(built).toEqual({ unavailable: "oracle unavailable: lake build tsl-oracle failed (exit 1): - error: TsLeanProject/Src/B.lean:7:3: unknown identifier 'x'" })
+  })
+
+  it("a toolchain that is not the pinned Lean is `unavailable` with the mismatch, and nothing is built", () => {
+    const repository = fakeRepository()
+    const dir = temp()
+    const { tc, asked } = recorded(dir, [{ op: "version", workspace: ".", result: "Lean (version 4.0.0, x, commit 0, Release)" }])
+    const built = buildProgramOracle(tc, { modules, repository }, dir)
+    expect(built).toMatchObject({ unavailable: expect.stringMatching(/^oracle unavailable: the Lean toolchain is not the pinned version: lean-toolchain pins 4\.34\.0/) })
+    expect(asked).toEqual(["version"])
+  })
+
+  it("is `unavailable` without a build when the repository is not one, or the workspace is not a generated one", () => {
+    const dir = temp()
+    const { tc, asked } = recorded(dir, [])
+    expect(buildProgramOracle(tc, { modules, repository: temp() }, dir)).toMatchObject({ unavailable: expect.stringMatching(/^oracle unavailable: --root .* has no lakefile\.toml/) })
+    const noTsLean = temp()
+    writeFileSync(join(noTsLean, "lakefile.toml"), 'name = "other"\n')
+    expect(buildProgramOracle(tc, { modules, repository: noTsLean }, dir)).toMatchObject({ unavailable: expect.stringMatching(/does not declare the TsLean library/) })
+    // A directory with a foreign lakefile.toml is never overwritten.
+    const foreign = temp()
+    writeFileSync(join(foreign, "lakefile.toml"), 'name = "mine"\n')
+    expect(buildProgramOracle(tc, { modules, repository: fakeRepository() }, foreign)).toMatchObject({ unavailable: expect.stringMatching(/would be overwritten/) })
+    expect(readFileSync(join(foreign, "lakefile.toml"), "utf8")).toBe('name = "mine"\n')
+    expect(asked).toEqual([])
+  })
+
+  it("a program the translator refuses is `unavailable` with its reason, and nothing is written or built", () => {
+    // A module the generated layout reserves (`<Root>.Oracle`) is a layout refusal (TSL-E510).
+    const clash = [{ ...modules[0]!, path: "src/oracle.ts" }] as unknown as readonly TsirModule[]
+    const dir = temp()
+    const { tc, asked } = recorded(dir, [])
+    const built = buildProgramOracle(tc, { modules: clash, repository: fakeRepository() }, dir)
+    expect(built).toMatchObject({ unavailable: expect.stringMatching(/^oracle unavailable: the program does not translate: TSL-E510 module src\/oracle\.ts maps to the Lean module/) })
+    expect(asked).toEqual([])
+    expect(existsSync(join(dir, "lakefile.toml"))).toBe(false)
+  })
+
+  it("`unavailableBecause` keeps the first two non-empty lines", () => {
+    expect(unavailableBecause(["", "a", "  ", "b", "c"])).toEqual({ unavailable: "oracle unavailable: a - b" })
+  })
+})
+
+describe("processProgramOracle: a toolchain that is missing is the reason, not a throw", () => {
+  it("TSL_LAKE=/nonexistent", () => {
+    const env = ENV
+    const saved = env["TSL_LAKE"]
+    env["TSL_LAKE"] = "/nonexistent"
+    try {
+      expect(processProgramOracle({ modules, repository: REPO }, temp())).toMatchObject({ unavailable: expect.stringMatching(/^oracle unavailable: .*TSL_LAKE=\/nonexistent/) })
+    } finally {
+      if (saved === undefined) delete env["TSL_LAKE"]
+      else env["TSL_LAKE"] = saved
+    }
+  })
+})
+
+describe("the real toolchain: the built oracle answers `{fn, args}` lines", { timeout: 900000 }, () => {
+  /** The answer lines of the oracle process to these request lines (it exits at the end of its input). */
+  const ask = (command: { readonly command: string; readonly args: readonly string[]; readonly cwd: string }, ...lines: string[]): string[] => {
+    const requests = join(temp(), "requests.jsonl")
+    writeFileSync(requests, `${lines.join("\n")}\n`)
+    const out = execFileSync("/bin/sh", ["-c", '"$0" "$@" < "$REQUESTS"', command.command, ...command.args], { cwd: command.cwd, encoding: "utf8", env: { ...ENV, REQUESTS: requests } })
+    return out.split("\n").filter((l) => l !== "")
+  }
+
+  it("builds the program's own tsl-oracle in a generated workspace; `twice` calls `inc` across the two modules", () => {
+    const dir = temp()
+    const built = buildProgramOracle(processToolchain(resolveLake()), { modules, repository: REPO }, dir)
+    if ("unavailable" in built) throw new Error(built.unavailable)
+    expect(built.command).toBe(join(dir, ".lake/build/bin/tsl-oracle"))
+    expect(ask(built, '{"fn":"v:src/b.ts#twice","args":[{"int":"3"}]}', '{"fn":"v:src/a.ts#inc","args":[{"int":"41"}]}')).toEqual(['{"ok":{"int":"5"}}', '{"ok":{"int":"42"}}'])
+  })
+})

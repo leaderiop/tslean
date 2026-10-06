@@ -3,7 +3,7 @@ id: T-RUN-04
 title: "Lean replay for --project and --bench through the pipeline's oracle build"
 phase: RUN
 lane: drt
-status: claimed
+status: in-progress
 owner: impl-T-RUN-04
 claimed_at: 2026-10-06T00:30Z
 size: M
@@ -17,6 +17,13 @@ touches:
   - "packages/cli/src/lean/**"
   - "packages/cli/test/oracle-build.test.ts"
   - "packages/cli/test/analyze-lean-replay.test.ts"
+  - "packages/cli/src/pipeline/target.ts"
+  - "packages/cli/test/pipeline.test.ts"
+  - "packages/cli/test/analyze.test.ts"
+  - "packages/cli/test/replay-target.test.ts"
+  - "vitest.config.ts"
+  - "spec/components/010-smt-analyzer.md"
+  - "spec/README.md"
   - "docs/cli.md"
 kpis: [TSL-S8, TSL-E5]
 adrs: [ADR-EL-015]

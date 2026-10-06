@@ -750,12 +750,13 @@ describe("the report parses as T-CLAIM-01's AnalyzeReportView (T-RUN-03)", () =>
     expect(check(report)).toBeGreaterThan(0)
     const leans = (report.functions as ReadonlyArray<{ lean?: { k: string } }>).flatMap((x) => (x.lean === undefined ? [] : [x.lean.k]))
     expect(new Set(leans)).toEqual(new Set(["agree", "diverge"]))
-    // The bench's scratch modules have no oracle until T-RUN-04: skipped with that reason, and the entries carry the same keys.
+    // `--oracle` replaces the oracle in every mode (T-RUN-04), the bench's included: the fake knows no seeded function, so
+    // each entry's Lean side is the oracle's own refusal, a harness finding (never the retired placeholder skip).
     expect(report.bench.entries).toHaveLength(4)
     for (const entry of report.bench.entries) {
-      expect(entry["lean"], JSON.stringify(entry)).toEqual({ k: "skipped", reason: "project/bench oracle build: T-RUN-04" })
+      expect(entry["lean"], JSON.stringify(entry)).toMatchObject({ k: "harness", detail: expect.stringContaining("fake oracle: unknown function v:bench.ts#") })
       expect(entry["replayStatus"]).toBe("ok")
-      expect(entry["findings"]).toEqual([])
+      expect(entry["findings"]).toEqual([expect.objectContaining({ k: "harness" })])
     }
     // Gap B (T-RUN-03 review): the summary counts function rows only. The four bench entries' Lean skips are NOT in `leanSkipped` (stated in EL-COMP-010 section 7); the project's own rows were not skipped, so it is empty.
     const summary = (report as unknown as { summary: { leanSkipped: Record<string, number>; leanOutcomes: { skipped: number } } }).summary

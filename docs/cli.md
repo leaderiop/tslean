@@ -36,23 +36,53 @@ the two versions), and writes no report. Install elan or set `TSL_LAKE`.
 ## `ts-lean analyze`: replay on the real TypeScript and the Lean oracle
 
 `ts-lean analyze [--bench] [--project <tsconfig>] [--out <file>] [--depth n]
-[--timeout ms] [--oracle <exe>] [--lean-replay auto|off]` solves each
+[--timeout ms] [--oracle <exe>] [--lean-replay auto|off] [--root <dir>]
+[--keep-workspace]` solves each
 function's queries and replays every counterexample before it is reported
 (a replay is the only way to REFUTED). Every replay attempt asks **both
 sides**, the real TypeScript and the Lean oracle; the Lean side adds
 information and never changes a verdict.
 
-- `--oracle <exe>` is the oracle every replay asks: an executable, or a
-  `.mjs`/`.js` script run under node (the test seam for a fake one). Without
-  it, corpus mode (no `--project`) builds `tsl-oracle` with `lake build
-  tsl-oracle` at the first replay that can reach it, through the Lean
-  toolchain above (so nothing is built when no counterexample reaches
-  replay; the one-time build is in `<out>.timings.json` as `oracleBuildMs`,
-  never in the report). `--project` and `--bench` have no built oracle yet
-  (T-RUN-04): their Lean side is skipped with that reason. A path that does
-  not exist, or a file that cannot be executed, makes every Lean side
-  `skipped: "oracle unavailable: oracle could not start: ..."` (the oracle
-  never ran); an oracle that starts and dies is `outside: crash`.
+- `--oracle <exe>` is the oracle every replay asks, in every mode: an
+  executable, or a `.mjs`/`.js` script run under node (the test seam for a
+  fake one; a fake that does not know the seeded functions answers them with
+  a harness finding). A path that does not exist, or a file that cannot be
+  executed, makes every Lean side `skipped: "oracle unavailable: oracle could
+  not start: ..."` (the oracle never ran); an oracle that starts and dies is
+  `outside: crash`.
+- Without `--oracle`, the oracle is built from exactly the program being
+  replayed, through the Lean toolchain above, **once per run and lazily** at
+  the first replay that can reach it (so nothing is built when no
+  counterexample reaches replay, and `--lean-replay off` builds nothing):
+  - corpus mode (no `--project`): the repository's own `tsl-oracle`
+    (`lake build tsl-oracle` in `--root`, default `.`);
+  - `--project <tsconfig>`: the translation of the analyzed program (every
+    module, as one program), written with its generated oracle into a
+    temporary Lake workspace (the generated workspace of `verify --project`,
+    with a `tsl-oracle` executable stanza) that requires `--root` for
+    `TsLean`; `lake build tsl-oracle` there. A function the translator
+    refuses is skipped with the translator's reason;
+  - `--bench`: the seeded bench functions, translated together and built in
+    a workspace of their own. A run with both `--project` and `--bench`
+    builds two oracles, each lazily.
+- If an oracle cannot be built (no toolchain, the wrong Lean version, a
+  program the translator refuses, a Lean error in the generated code), every
+  Lean side that needed it is `skipped: "oracle unavailable: <first
+  error>"` and the run goes on (exit 0, verdicts unchanged). A scratch
+  directory never appears in the report (it reads `<workspace>` or
+  `<bench>`).
+- `oracleBuildMs`: the one-time build is timed apart in
+  `<out>.timings.json`, as `oracleBuildMs` (corpus and `--project`) and
+  `bench.oracleBuildMs` (`--bench`). It is never in the report and never
+  inside any function's or bench entry's `ms`, so the TSL-E5 median stays
+  the replay time.
+- `--keep-workspace`: the generated workspaces (`--project`, `--bench`) are
+  temporary directories removed when the run ends; with this flag they and
+  their `.lake` are kept and stdout names each (`analyze: oracle workspace
+  kept: <dir>`). A later run never reuses a kept workspace: it always
+  generates a new one.
+- `--root <dir>` (default `.`): the repository providing `TsLean` and
+  `tsl-oracle`, as for `verify` and `drt`.
 - `--lean-replay auto|off` (default `auto`): `off` skips the Lean side of
   every row with the reason `disabled`; the TypeScript replay still runs. Any
   other value is a usage error (exit 2).
@@ -69,7 +99,7 @@ The report is `smt-analyze/3` (no timestamps; byte-identical across runs):
     the oracle is `harness`. A skip names why (`no oracle entry: <the
     translator's refusal>`, `argument <name> (...)` for an argument with no
     tsl-value form such as `u: bigint`, `oracle unavailable: <first
-    error>` (or `... oracle could not start: <message>`), `disabled`, `project/bench oracle build: T-RUN-04`);
+    error>` (or `... oracle could not start: <message>`), `disabled`);
   - `findings`: every attempt's `translation-divergence` (the TS and Lean
     sides disagree at an attempted input: a translator or model defect; it
     carries the tsl-value/0 `args`, the oracle `request` line and `replay:

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
@@ -18,6 +18,14 @@ import { CORPUS } from "../src/pipeline/layout.ts"
  * toolchain are skip reasons, never a change of verdict or exit code. */
 
 const REPO = resolve(import.meta.dirname, "../../..")
+const existsSync = (path: string): boolean => {
+  try {
+    readFileSync(path, "utf8")
+    return true
+  } catch {
+    return false
+  }
+}
 const CLI = join(import.meta.dirname, "../src/main.ts")
 const NODE = process.execPath
 const LEAN_REPLAY = join(import.meta.dirname, "fixtures/analyze-lean-replay")
@@ -216,16 +224,21 @@ describe("--lean-replay off, an unavailable toolchain, and a project: every skip
     expect(r.report.summary).toMatchObject({ leanSkipped: { disabled: replayed.length }, translationDivergences: 0 })
   })
 
-  it("a --project run with no --oracle: the Lean side is skipped until T-RUN-04, whatever TSL_LAKE says, and the exit code is unchanged", () => {
+  it("a --project run with no --oracle builds the program's oracle through the toolchain: with no toolchain every row is `oracle unavailable: ...` (verdicts and exit code unchanged), and the attempt is timed", () => {
     const withLake = analyze(["--project", join(LEAN_REPLAY, "tsconfig.json")], { TSL_LAKE: "/nonexistent" })
     const without = analyze(["--project", join(LEAN_REPLAY, "tsconfig.json"), "--lean-replay", "off"])
     expect(withLake.code).toBe(0)
     expect(withLake.code).toBe(without.code)
-    for (const row of withLake.report.functions.filter((x) => x.verdict === "REFUTED")) {
-      expect(row.lean).toEqual({ k: "skipped", reason: "project/bench oracle build: T-RUN-04" })
+    const refuted = withLake.report.functions.filter((x) => x.verdict === "REFUTED")
+    expect(refuted).toHaveLength(2)
+    for (const row of refuted) {
+      expect(row.lean).toMatchObject({ k: "skipped", reason: expect.stringMatching(/^oracle unavailable: .*TSL_LAKE=\/nonexistent/) })
+      expect(JSON.stringify(row.lean)).not.toContain("T-RUN-04")
     }
-    expect(withLake.report.summary).toMatchObject({ leanSkipped: { "project/bench oracle build": 2 } })
-    expect(withLake.timings).not.toHaveProperty("oracleBuildMs")
+    expect(withLake.report.summary).toMatchObject({ leanSkipped: { "oracle unavailable": 2 } })
+    expect(typeof withLake.timings["oracleBuildMs"]).toBe("number")
+    // `--lean-replay off` builds nothing: no build time.
+    expect(without.timings).not.toHaveProperty("oracleBuildMs")
   })
 
   it("a corpus oracle that cannot be built (TSL_LAKE=/nonexistent) is `oracle unavailable: ...` on every row, the verdicts unchanged", async () => {
@@ -255,7 +268,7 @@ describe("--lean-replay off, an unavailable toolchain, and a project: every skip
     const args: AnalyzeArgs = { bench: false, depth: 3, timeoutMs: 2000, leanReplay: "auto", help: false }
     const seen: Array<{ functionsOf: (id: string) => unknown }> = []
     const run = await runAnalyze(args, (env) => {
-      const target = openReplayTarget({ ...env, oracle: () => { oracleCalls += 1; return env.oracle!() } })
+      const target = openReplayTarget({ ...env, oracle: () => { oracleCalls += 1; return env.oracle!("program") } })
       seen.push({ functionsOf: (id) => env.functions!(id, { module: { path: "apps/x.ts" } as never, fn: { id } as never, modulePath: "/x", args: [] }) })
       return target
     })
@@ -296,6 +309,174 @@ describe("the real tsl-oracle (built once through the toolchain port): a corpus 
     expect(row.lean).toEqual({ k: "agree" })
     expect(row.findings).toEqual([])
     expect(r.report.summary).toMatchObject({ translationDivergences: 0, leanSkipped: {} })
+  })
+})
+
+/** A `lake` stand-in on `TSL_LAKE` (T-RUN-04): `lake env lean --version` reports the pinned version after `versionDelayS`
+ * seconds, and `lake build` runs `buildBody` (a shell fragment; `$PWD` is the generated workspace). No Lean runs. */
+function fakeLake(dir: string, buildBody: string, versionDelayS = 0): string {
+  const pinned = /(\d+\.\d+\.\d+)/.exec(readFileSync(join(REPO, "lean-toolchain"), "utf8"))![1]!
+  const path = join(dir, "lake")
+  writeFileSync(path, `#!/bin/sh\nif [ "$1" = "env" ]; then sleep ${versionDelayS}; echo "Lean (version ${pinned}, aarch64-apple-darwin, commit 0, Release)"; exit 0; fi\n${buildBody}\n`)
+  execFileSync("chmod", ["755", path])
+  return path
+}
+
+describe("the oracle of --project and --bench is built from the analyzed program, once, lazily, timed apart (T-RUN-04)", { timeout: 120000 }, () => {
+  const project = ["--project", join(LEAN_REPLAY, "tsconfig.json")]
+  /** A private TMPDIR for the CLI under test: what it leaves there is what the run leaked. */
+  const privateTmp = (): string => tmp()
+  const leftBehind = (dir: string): string[] => readdirSync(dir).filter((n) => n.startsWith("tslean-analyze-") || n.startsWith("tslean-bench-"))
+
+  it("a failing oracle build is `skipped: oracle unavailable: <first error>` on every row of the project and of the bench; exit 0, report written, verdicts as with the Lean side off", () => {
+    const lake = fakeLake(tmp(), 'echo "error: $PWD/TsLeanProject/Oracle.lean: boom"; exit 1')
+    const r = analyze([...project, "--bench"], { TSL_LAKE: lake, TMPDIR: privateTmp() })
+    const off = analyze([...project, "--bench", "--lean-replay", "off"])
+    expect(r.code).toBe(0)
+    const rows = r.report.functions.filter((x) => x.verdict === "REFUTED")
+    expect(rows).toHaveLength(2)
+    for (const row of rows) expect(row.lean).toEqual({ k: "skipped", reason: "oracle unavailable: lake build tsl-oracle failed (exit 1): - error: <workspace>/TsLeanProject/Oracle.lean: boom" })
+    const bench = (r.report as unknown as { bench: { entries: Array<{ bug: string; verdict: string; lean: { k: string; reason?: string } }> } }).bench
+    expect(bench.entries).toHaveLength(4)
+    for (const entry of bench.entries) {
+      expect(entry.verdict).toBe("REFUTED")
+      expect(entry.lean).toEqual({ k: "skipped", reason: "oracle unavailable: lake build tsl-oracle failed (exit 1): - error: <workspace>/TsLeanProject/Oracle.lean: boom" })
+    }
+    // No scratch path in the report: it is a pure function of the corpus and the flags.
+    expect(JSON.stringify(r.report)).not.toMatch(/tslean-(?:bench|analyze)-/)
+    const strip = (rep: Report) => JSON.stringify(rep, (k, v: unknown) => (k === "lean" || k === "findings" || k === "leanSkipped" || k === "leanOutcomes" ? undefined : v))
+    expect(strip(r.report)).toBe(strip(off.report))
+    const again = analyze([...project, "--bench"], { TSL_LAKE: lake, TMPDIR: privateTmp() })
+    expect(JSON.stringify(again.report)).toBe(JSON.stringify(r.report))
+  })
+
+  it("the one-time build is `oracleBuildMs` beside the median and outside every function's and entry's time", () => {
+    // `lake env lean --version` takes 4 s: the whole build step of the run, project (once) and bench (once, its own).
+    const lake = fakeLake(tmp(), "exit 1", 4)
+    const r = analyze([...project, "--bench"], { TSL_LAKE: lake, TMPDIR: privateTmp() })
+    expect(r.code).toBe(0)
+    const timings = r.timings as { oracleBuildMs: number; functions: Array<{ ms: number }>; bench: { oracleBuildMs: number; entries: Array<{ bug: string; ms: number }>; medianMs: number; confirmedCount: number } }
+    expect(timings.oracleBuildMs).toBeGreaterThanOrEqual(4000)
+    expect(timings.bench.oracleBuildMs).toBeGreaterThanOrEqual(4000)
+    // Without the exclusion the first function and the first entry (which trigger the lazy builds) would each include 4 s.
+    for (const f of timings.functions) expect(f.ms).toBeLessThan(3500)
+    for (const e of timings.bench.entries) expect(e.ms).toBeLessThan(3500)
+    expect(timings.bench.medianMs).toBeLessThan(3500)
+    expect(timings.bench.confirmedCount).toBe(4)
+    // The report itself carries no time.
+    expect(JSON.stringify(r.report)).not.toContain("oracleBuildMs")
+  })
+
+  it("--lean-replay off builds nothing and creates no workspace; a run whose analysis never reaches replay builds nothing either", () => {
+    const lake = fakeLake(tmp(), "exit 1", 4)
+    const home = privateTmp()
+    const off = analyze([...project, "--bench", "--lean-replay", "off"], { TSL_LAKE: lake, TMPDIR: home })
+    expect(off.code).toBe(0)
+    expect(off.timings).not.toHaveProperty("oracleBuildMs")
+    expect((off.timings as { bench: Record<string, unknown> }).bench).not.toHaveProperty("oracleBuildMs")
+    expect(leftBehind(home)).toEqual([])
+    // A project with no counterexample: nothing reaches replay, so nothing is built (and no workspace is made).
+    const ok = tmp()
+    mkdirSync(join(ok, "src"))
+    writeFileSync(join(ok, "tsconfig.json"), readFileSync(join(LEAN_REPLAY, "tsconfig.json"), "utf8"))
+    writeFileSync(join(ok, "src/m.ts"), "//@ ensures __result === x\nexport function same(x: boolean): boolean { return x }\n")
+    const none = analyze(["--project", join(ok, "tsconfig.json")], { TSL_LAKE: lake, TMPDIR: home })
+    expect(none.code).toBe(0)
+    expect(none.report.functions.filter((x) => x.verdict === "REFUTED")).toEqual([])
+    expect(none.timings).not.toHaveProperty("oracleBuildMs")
+    expect(leftBehind(home)).toEqual([])
+  })
+
+  it("the generated workspace is removed when the run ends, unless --keep-workspace (stdout names it; it holds the generated lakefile with the oracle stanza and the translated program)", () => {
+    const lake = fakeLake(tmp(), "exit 1")
+    const removed = privateTmp()
+    const a = analyze(project, { TSL_LAKE: lake, TMPDIR: removed })
+    expect(a.code).toBe(0)
+    expect(a.stdout).not.toContain("oracle workspace kept")
+    expect(leftBehind(removed)).toEqual([])
+    const kept = privateTmp()
+    const b = analyze([...project, "--keep-workspace"], { TSL_LAKE: lake, TMPDIR: kept })
+    expect(b.code).toBe(0)
+    const left = leftBehind(kept)
+    expect(left).toHaveLength(1)
+    const dir = join(kept, left[0]!)
+    expect(b.stdout).toContain(`analyze: oracle workspace kept: ${dir}`)
+    expect(readFileSync(join(dir, "lakefile.toml"), "utf8")).toContain('[[lean_exe]]\nname = "tsl-oracle"\nroot = "TsLeanProject.Oracle"\n')
+    expect(existsSync(join(dir, "TsLeanProject/Oracle.lean"))).toBe(true)
+    expect(existsSync(join(dir, "TsLeanProject/Src/M.lean"))).toBe(true)
+    // The report does not name it.
+    expect(JSON.stringify(b.report)).not.toContain(dir)
+    // The bench workspace is kept the same way.
+    const benchKept = privateTmp()
+    const c = analyze(["--bench", "--lean-replay", "auto", "--keep-workspace"], { TSL_LAKE: lake, TMPDIR: benchKept })
+    expect(c.code).toBe(0)
+    expect(leftBehind(benchKept).filter((n) => n.startsWith("tslean-bench-"))).toHaveLength(1)
+    expect(c.stdout).toMatch(/analyze: oracle workspace kept: .*tslean-bench-/)
+  })
+})
+
+describe("the corpus oracle is built in the repository, not in the project directory (T-RUN-04)", { timeout: 120000 }, () => {
+  it("`--root` (default `.`) is where `lake` runs: the corpus' source root `fixtures/` has no lakefile", async () => {
+    const dir = tmp()
+    const log = join(dir, "cwd.log")
+    const lake = fakeLake(dir, `pwd >> ${log}; exit 1`)
+    const saved = ENV["TSL_LAKE"]
+    ENV["TSL_LAKE"] = lake
+    try {
+      let built: unknown
+      const args: AnalyzeArgs = { bench: false, depth: 3, timeoutMs: 2000, leanReplay: "auto", help: false, root: REPO }
+      await runAnalyze(args, (env) => {
+        built = env.oracle!("program")
+        return openReplayTarget(env)
+      })
+      expect(built).toMatchObject({ unavailable: expect.stringMatching(/^oracle unavailable: lake build tsl-oracle failed/) })
+      // The one build ran in the repository, and so did nothing else of the oracle's.
+      expect(readFileSync(log, "utf8").trim().split("\n")).toEqual([REPO])
+    } finally {
+      if (saved === undefined) delete ENV["TSL_LAKE"]
+      else ENV["TSL_LAKE"] = saved
+    }
+  })
+})
+
+describe("the real program oracle: --project and --bench replay on the Lean oracle the run built (T-RUN-04)", { timeout: 900000 }, () => {
+  const project = ["--project", join(LEAN_REPLAY, "tsconfig.json")]
+
+  it("(e) --project <fixture> with a false ensures: the program's own built oracle answers what the TypeScript returned, `lean: agree`, no finding", () => {
+    const r = analyze(project)
+    expect(r.code).toBe(0)
+    const replayed = r.report.functions.filter((x) => x.verdict === "REFUTED")
+    expect(replayed.map((x) => x.query)).toEqual(["spec", "no-fail"])
+    for (const row of replayed) {
+      expect(row.lean, JSON.stringify(row)).toEqual({ k: "agree" })
+      expect(row.findings).toEqual([])
+    }
+    expect(rowOf(r.report, "wrong")).toMatchObject({ input: { x: { int: "3" } }, result: { actual: { int: "0" } } })
+    expect(r.report.summary).toMatchObject({ translationDivergences: 0, leanSkipped: {}, leanOutcomes: { agree: 2, skipped: 0 } })
+    // The build happened once, and is timed apart.
+    expect(typeof r.timings["oracleBuildMs"]).toBe("number")
+  })
+
+  it("(f) --bench: every REFUTED bench entry has a Lean side that is no skip (the seeded functions' oracle), `oracleBuildMs` is timed apart, and two runs give byte-identical reports", () => {
+    const a = analyze(["--bench"])
+    const b = analyze(["--bench"])
+    expect(a.code).toBe(0)
+    const bench = (a.report as unknown as { bench: { entries: Array<{ bug: string; verdict: string; lean?: { k: string; reason?: string }; findings?: unknown[] }> } }).bench
+    expect(bench.entries.map((e) => e.verdict)).toEqual(["REFUTED", "REFUTED", "REFUTED", "REFUTED"])
+    for (const entry of bench.entries) {
+      expect(entry.lean, JSON.stringify(entry)).toBeDefined()
+      expect(["agree", "diverge", "outside", "harness"]).toContain(entry.lean!.k)
+      expect(JSON.stringify(entry.lean)).not.toContain("T-RUN-04")
+    }
+    // The seeded functions translate faithfully: the real TypeScript and the Lean oracle agree on every counterexample.
+    expect(bench.entries.map((e) => e.lean)).toEqual([{ k: "agree" }, { k: "agree" }, { k: "agree" }, { k: "agree" }])
+    const timings = a.timings as { bench: { oracleBuildMs: number; entries: Array<{ ms: number }>; medianMs: number } }
+    expect(typeof timings.bench.oracleBuildMs).toBe("number")
+    expect(timings.bench.entries).toHaveLength(4)
+    // The median is the replay time: the entries' times sum to less than the run's wall time plus nothing of the build.
+    expect(timings.bench.medianMs).toBe([...timings.bench.entries.map((e) => e.ms)].sort((x, y) => x - y)[2])
+    expect(JSON.stringify(a.report)).toBe(JSON.stringify(b.report))
+    expect(JSON.stringify(a.report)).not.toContain("oracleBuildMs")
   })
 })
 
@@ -361,7 +542,6 @@ describe("flags", () => {
     expect(skipClass("oracle unavailable: x")).toBe("oracle unavailable")
     expect(skipClass("no oracle entry: TSL-E500")).toBe("no oracle entry")
     expect(skipClass("argument u ($): bigint")).toBe("argument has no tsl-value form")
-    expect(skipClass("project/bench oracle build: T-RUN-04")).toBe("project/bench oracle build")
     expect(skipClass("the replay did not run")).toBe("replay did not run")
     expect(skipClass("something else")).toBe("other")
   })

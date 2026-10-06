@@ -6,11 +6,13 @@ import type { LeanReplay, ReplayFault, ReplayFinding, ReplayTarget } from "@ts-l
 import { ORACLE_START_FAILURE } from "@ts-lean/drt"
 import type { DrtFunction, OracleCommand } from "@ts-lean/drt"
 import { openReplayTarget, type ReplayTargetOptions } from "../replay-target.ts"
-import { statSync } from "node:fs"
-import { dirname, resolve } from "node:path"
+import { mkdtempSync, realpathSync, rmSync, statSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join, resolve } from "node:path"
 import { formatDiagnostic, ProjectRefused } from "../corpus.ts"
 import { corpusOracle, corpusFunctions } from "../pipeline/drt-corpus.ts"
 import { extractTypeValid } from "../pipeline/extract.ts"
+import { processProgramOracle } from "../pipeline/oracle-build.ts"
 import { CORPUS, projectLayout } from "../pipeline/layout.ts"
 
 /** Exit codes: 0 report written; 2 usage/project problems. */
@@ -28,6 +30,10 @@ export interface AnalyzeArgs {
   oracle?: string
   /** `--lean-replay auto|off` (default `auto`). */
   leanReplay: "auto" | "off"
+  /** `--root <dir>`: the repository providing `TsLean` and `tsl-oracle` (default `.`, as `verify` and `drt`). */
+  root?: string
+  /** `--keep-workspace`: keep the generated oracle workspaces of the run (and print where) instead of removing them. */
+  keepWorkspace?: boolean
   /** A usage error found while parsing (exit 2). */
   usageError?: string
   help: boolean
@@ -59,7 +65,12 @@ export function parseAnalyzeArgs(argv: readonly string[]): AnalyzeArgs {
       const v = argv[++i]
       if (v === "auto" || v === "off") args.leanReplay = v
       else args.usageError = "--lean-replay needs auto or off"
-    } else if (a === "--help" || a === "-h") args.help = true
+    } else if (a === "--root") {
+      const v = argv[++i]
+      if (v === undefined || v === "") args.usageError = "--root needs a directory"
+      else args.root = v
+    } else if (a === "--keep-workspace") args.keepWorkspace = true
+    else if (a === "--help" || a === "-h") args.help = true
     i++
   }
   return args
@@ -70,6 +81,7 @@ export const ANALYZE_HELP = `ts-lean analyze — bounded SMT analysis over a cor
 Usage: ts-lean analyze [--bench] [--project <tsconfig>] [--out file]
                       [--depth n] [--timeout ms]
                       [--oracle <exe>] [--lean-replay auto|off]
+                      [--root <dir>] [--keep-workspace]
 
 Options:
   --bench                Also run the TSL-E5 seeded-bug bench (T-P4-07's
@@ -85,11 +97,22 @@ Options:
                          .mjs/.js script runs under node). Default in corpus
                          mode: tsl-oracle, built lazily by \`lake build
                          tsl-oracle\` at the first replay that can reach it.
-                         --project and --bench have no built oracle yet
-                         (T-RUN-04): their Lean side is skipped.
+                         --project builds the oracle of the analyzed
+                         program, and --bench the oracle of the bench's
+                         seeded functions, each in a generated Lake
+                         workspace (a temporary directory), once per run,
+                         lazily, at the first replay that can reach it.
   --lean-replay <m>      auto (default): replay asks the Lean oracle too;
                          off: the Lean side of every row is skipped
-                         ("disabled"); the TypeScript replay still runs.
+                         ("disabled"); the TypeScript replay still runs
+                         and no oracle is built.
+  --root <dir>           The repository providing TsLean and tsl-oracle
+                         (default .): the corpus oracle is built there, and
+                         the generated workspaces of --project and --bench
+                         require it.
+  --keep-workspace       Keep the generated oracle workspaces (and their
+                         .lake) instead of removing them when the run ends;
+                         stdout names each one. Never reused implicitly.
 
 Exit codes:
   0  report written
@@ -119,7 +142,7 @@ unconstrained: any value works, replay used the type's default) and
 \`"-Inf"\`; a string spelled like a sentinel is written as \`{"utf16":
 […]}\`, so every value reads back without the signature. \`expected\` is
 omitted when \`e\` is NaN (no value is \`===\` NaN). Bench reasons name
-the scratch directory as \`<bench>\`. stdout prints one line per such row;
+the scratch directory as \`<bench>\`, and so do the oracle build's. stdout prints one line per such row;
 an unconfirmed model is labelled as one, not as a bug.
 
 Every replay attempt runs on BOTH sides, the real TypeScript and the Lean
@@ -147,8 +170,9 @@ replay ends are not observable.
 smt-analyze/3: no timestamps and no times — the report content is a pure
 function of the corpus and the flags, byte-identical across runs. \`modules\`
 lists each analyzed module with its TSIR hash. Times go to the timings file
-beside it (\`<out>.timings.json\`: per function, total, the oracle build, and
-the TSL-E5 bench times and median).`
+beside it (\`<out>.timings.json\`: per function, total, the one-time oracle
+build \`oracleBuildMs\`, and the TSL-E5 bench times, its own \`oracleBuildMs\`
+and median; no per-function or per-entry time includes an oracle build).`
 
 const NUM: TsirType = { k: "num" }
 const SPAN = { file: "bench.ts", start: 0, end: 0, line: 1, column: 1 }
@@ -561,9 +585,6 @@ export function findingLines(row: QueryVerdict): string[] {
   return lines.filter((line, i) => lines.indexOf(line) === i)
 }
 
-/** The Lean side of a project's or the bench's replays until T-RUN-04 builds an oracle for them. */
-export const PROJECT_BENCH_ORACLE = "project/bench oracle build: T-RUN-04"
-
 const isFile = (path: string): boolean => {
   try {
     return !statSync(path).isDirectory()
@@ -584,7 +605,6 @@ export function skipClass(reason: string): string {
   if (reason.startsWith("oracle unavailable")) return "oracle unavailable"
   if (reason.startsWith("no oracle entry")) return "no oracle entry"
   if (reason.startsWith("argument")) return "argument has no tsl-value form"
-  if (reason === PROJECT_BENCH_ORACLE) return "project/bench oracle build"
   if (reason === "the replay did not run") return "replay did not run"
   return "other"
 }
@@ -599,11 +619,14 @@ async function analyzeModule(
   depth: number,
   timeoutMs: number,
   target: ReplayTarget,
+  /** The milliseconds spent building an oracle so far: a function's time excludes what was built during it. */
+  building: () => number,
 ): Promise<{ readonly rows: QueryRow[]; readonly functions: Array<QueryVerdict & { readonly module: string; readonly fn: string; readonly ms: number }> }> {
   const rows: QueryRow[] = []
   const functions: Array<QueryVerdict & { readonly module: string; readonly fn: string; readonly ms: number }> = []
   for (const fn of mod.functions) {
     const started = process.hrtime.bigint()
+    const buildingBefore = building()
     let parts: QueryVerdict[] = []
     try {
       const solved = await solveQueries(mod, fn.name, depth, { timeoutMs })
@@ -626,7 +649,7 @@ async function analyzeModule(
     } catch (error) {
       parts = [{ verdict: "unknown", reason: error instanceof Error ? error.message : String(error) }]
     }
-    const ms = Number(process.hrtime.bigint() - started) / 1e6
+    const ms = Math.max(0, Number(process.hrtime.bigint() - started) / 1e6 - (building() - buildingBefore))
     rows.push(...parts.map((p) => ({ module: mod.path, fn: fn.name, ...p })))
     functions.push({ ...aggregateVerdict(parts), module: mod.path, fn: fn.name, ms })
   }
@@ -708,49 +731,82 @@ export async function runAnalyze(
     specDiagnostics.push({ code: d.code, file: d.span.file, line: d.span.line, column: d.span.column, message: d.message })
   }
   let bench: Record<string, unknown> | undefined
-  let benchTimings: { readonly entries: ReadonlyArray<{ readonly bug: string; readonly ms: number }>; readonly confirmedCount: number; readonly medianMs: number | null; readonly target: string } | undefined
+  let benchTimings: { readonly entries: ReadonlyArray<{ readonly bug: string; readonly ms: number }>; readonly confirmedCount: number; readonly medianMs: number | null; readonly oracleBuildMs?: number; readonly target: string } | undefined
 
-  // The replay environment (D-06 Decisions 5 and 6). Corpus mode: the oracle table of the analyzed corpus
-  // (refusals included) and `tsl-oracle`, built lazily by the toolchain port at the first attempt that can reach
-  // the Lean side. `--oracle` replaces the oracle in every mode (and brings the table to a project). `--project` and
-  // the bench's scratch modules have no built oracle yet (T-RUN-04): their Lean side is skipped.
+  // The replay environment (D-06 Decisions 5 and 6). Every analyzed function has the oracle table of its program
+  // (translator refusals included), and the Lean side asks an oracle built lazily by the toolchain port at the first
+  // attempt that can reach it, once per run and per scope:
+  //   - corpus mode: the repository's own `tsl-oracle`;
+  //   - `--project`: the oracle of the analyzed program, generated and built in a temporary workspace;
+  //   - the bench: the oracle of the seeded functions, in a temporary workspace of its own.
+  // `--oracle` replaces the oracle in every mode; `--lean-replay off` builds nothing.
   const corpusMode = !explicit
+  const repository = resolve(args.root ?? ".")
+  const keepWorkspace = args.keepWorkspace === true
   const inProgram = new Set<TsirModule>(program.modules)
-  let table: ReadonlyMap<string, DrtFunction> | undefined
-  const tableOf = (): ReadonlyMap<string, DrtFunction> => {
-    if (table === undefined) {
-      try {
-        const scope = corpusMode ? program.modules.filter((m) => m.path.startsWith(CORPUS.scopePrefix)) : program.modules
-        table = new Map(corpusFunctions(scope, repoRoot).functions.map((f) => [f.key, f] as const))
-      } catch {
-        // A program the translator cannot read gives no table: every function is derived from its TSIR.
-        table = new Map()
-      }
+  const benchEntries = args.bench ? benchSet() : []
+  const benchModule = benchEntries.length === 0 ? undefined : { ...benchEntries[0]!.tsir, functions: benchEntries.flatMap((e) => e.tsir.functions) }
+  const tableFor = (scope: readonly TsirModule[]): ReadonlyMap<string, DrtFunction> => {
+    try {
+      return new Map(corpusFunctions(scope, repoRoot).functions.map((f) => [f.key, f] as const))
+    } catch {
+      // A program the translator cannot read gives no table: every function is derived from its TSIR.
+      return new Map()
     }
-    return table
   }
-  let oracleBuildMs: number | null = null
+  let table: ReadonlyMap<string, DrtFunction> | undefined
+  const tableOf = (): ReadonlyMap<string, DrtFunction> => (table ??= tableFor(corpusMode ? program.modules.filter((m) => m.path.startsWith(CORPUS.scopePrefix)) : program.modules))
+  let benchTable: ReadonlyMap<string, DrtFunction> | undefined
+  const benchTableOf = (): ReadonlyMap<string, DrtFunction> => (benchTable ??= tableFor(benchModule === undefined ? [] : [benchModule]))
+  // The one-time builds, timed apart from the replay (TSL-E5's median is replay time) and kept out of every function's and entry's time.
+  const buildMs: { program: number | null; bench: number | null } = { program: null, bench: null }
+  let spentBuilding = 0
+  const timedBuild = <T>(which: "program" | "bench", build: () => T): T => {
+    const started = process.hrtime.bigint()
+    try {
+      return build()
+    } finally {
+      const ms = Number(process.hrtime.bigint() - started) / 1e6
+      buildMs[which] = (buildMs[which] ?? 0) + ms
+      spentBuilding += ms
+    }
+  }
+  // The generated workspaces of the run: removed in `finally` unless `--keep-workspace`.
+  const workspaces: string[] = []
+  const workspace = (prefix: string): string => {
+    const dir = mkdtempSync(join(tmpdir(), prefix))
+    workspaces.push(dir)
+    return dir
+  }
+  // A reason names no random temp directory: the report is a pure function of the corpus and the flags.
+  const redactWorkspace = (reason: string, dir: string): string => {
+    let real = dir
+    try {
+      real = realpathSync(dir)
+    } catch {
+      // not there: only the given spelling
+    }
+    return [...new Set([real, dir])].sort((a, b) => b.length - a.length).reduce((text, d) => text.split(d).join("<workspace>"), reason)
+  }
+  const programOracle = (modules: readonly TsirModule[], prefix: string): OracleCommand | { readonly unavailable: string } => {
+    const dir = workspace(prefix)
+    const built = processProgramOracle({ modules, repository }, dir)
+    return "unavailable" in built ? { unavailable: redactWorkspace(built.unavailable, dir) } : built
+  }
   const env: ReplayTargetOptions = {
     timeoutMs: REPLAY_CALL_TIMEOUT_MS,
     codec: valueCodec(programTypeTable(program.modules)),
     leanReplay: args.leanReplay,
-    functions: (fnId, request) => {
-      if (!inProgram.has(request.module)) return { skipLean: PROJECT_BENCH_ORACLE }
-      return corpusMode || args.oracle !== undefined ? tableOf().get(fnId) : undefined
-    },
-    oracle: () => {
+    scope: (request) => (inProgram.has(request.module) ? "program" : "bench"),
+    functions: (fnId, request) => (inProgram.has(request.module) ? tableOf() : benchTableOf()).get(fnId),
+    oracle: (scope) => {
       if (args.oracle !== undefined) {
         // A path that does not exist is reported up front the way a spawn failure is (a skip with its cause, not a Lean crash).
         if (!isFile(resolve(args.oracle))) return { unavailable: `oracle unavailable: ${ORACLE_START_FAILURE}${args.oracle}: no such file` }
         return oracleCommandOf(args.oracle, repoRoot)
       }
-      if (!corpusMode) return { unavailable: PROJECT_BENCH_ORACLE }
-      const started = process.hrtime.bigint()
-      try {
-        return corpusOracle(repoRoot)
-      } finally {
-        oracleBuildMs = (oracleBuildMs ?? 0) + Number(process.hrtime.bigint() - started) / 1e6
-      }
+      if (scope === "bench") return timedBuild("bench", () => programOracle(benchModule === undefined ? [] : [benchModule], "tslean-bench-"))
+      return timedBuild("program", () => (corpusMode ? corpusOracle(repository) : programOracle(program.modules, "tslean-analyze-")))
     },
   }
   // One replay target for the whole run (the module loop and the bench): its
@@ -762,7 +818,7 @@ export async function runAnalyze(
       // Default corpus scope: the apps fixtures. An explicit --project
       // analyzes everything it contains.
       if (!explicit && !mod.path.startsWith(CORPUS.scopePrefix)) continue
-      const analyzed = await analyzeModule(mod, repoRoot, args.depth, args.timeoutMs, target)
+      const analyzed = await analyzeModule(mod, repoRoot, args.depth, args.timeoutMs, target, () => spentBuilding)
       analyzedModules.push(mod)
       rows.push(...analyzed.rows)
       perFunction.push(...analyzed.functions)
@@ -777,8 +833,9 @@ export async function runAnalyze(
       const { tmpdir } = await import("node:os")
       const benchDir = mkdtempSync(resolve(tmpdir(), "tslean-bench-"))
       try {
-        for (const { bug, tsir, source } of benchSet()) {
+        for (const { bug, tsir, source } of benchEntries) {
           const started = process.hrtime.bigint()
+          const buildingBefore = spentBuilding
           let label: QueryVerdict
           try {
             const fn = tsir.functions[0]!
@@ -799,7 +856,8 @@ export async function runAnalyze(
           } catch (error) {
             label = { verdict: "unknown", reason: error instanceof Error ? error.message : String(error) }
           }
-          entries.push({ bug, label: redactBenchLabel(label), ms: Number(process.hrtime.bigint() - started) / 1e6 })
+          // The entry's time is its replay: the one-time oracle build (lazy, so inside the first entry that reached Lean) is not part of it.
+          entries.push({ bug, label: redactBenchLabel(label), ms: Math.max(0, Number(process.hrtime.bigint() - started) / 1e6 - (spentBuilding - buildingBefore)) })
         }
       } finally {
         rmSync(benchDir, { recursive: true, force: true })
@@ -825,12 +883,15 @@ export async function runAnalyze(
         entries: entries.map(({ bug, ms }) => ({ bug, ms })),
         confirmedCount: confirmed.length,
         medianMs: median,
+        // The one-time `lake build tsl-oracle` of the bench's seeded functions: beside the median, never in it.
+        ...(buildMs.bench === null ? {} : { oracleBuildMs: Math.round(buildMs.bench) }),
         // TSL-E5 soft target: median < 1000 ms.
         target: "median < 1000 ms (soft)",
       }
     }
   } finally {
     target.close()
+    if (!keepWorkspace) for (const dir of workspaces) rmSync(dir, { recursive: true, force: true })
   }
 
   // Per function, not per row (T-PS-21): a function is BOUNDED only when all
@@ -884,8 +945,9 @@ export async function runAnalyze(
   const timings = {
     reportVersion: "smt-analyze-timings/1",
     totalMs,
-    // The one-time `lake build tsl-oracle` of a corpus run (the first replay that reached the oracle), never in the report.
-    ...(oracleBuildMs === null ? {} : { oracleBuildMs: Math.round(oracleBuildMs) }),
+    // The one-time oracle build of the analyzed program (`lake build tsl-oracle` in the repository for the corpus, in a
+    // generated workspace for `--project`; at the first replay that reached the oracle), never in the report and never in a time below.
+    ...(buildMs.program === null ? {} : { oracleBuildMs: Math.round(buildMs.program) }),
     functions: perFunction.map((f) => ({ module: f.module, fn: f.fn, ms: f.ms })),
     ...(benchTimings === undefined ? {} : { bench: benchTimings }),
   }
@@ -899,6 +961,7 @@ export async function runAnalyze(
     `TSL-C6 bounded share: ${boundedShare}% of analyzed functions`,
     `TSL-S8 unconfirmed counterexamples: ${summary.queries.unconfirmed} of ${summary.queries.total} answered queries`,
     ...specDiagnostics.map((d) => `spec annotation: ${d.file}:${d.line}:${d.column} ${d.code} ${d.message}`),
+    ...(keepWorkspace ? workspaces.map((dir) => `analyze: oracle workspace kept: ${dir}`) : []),
     ...(benchTimings === undefined ? [] : [`TSL-E5 bench median: ${String(benchTimings.medianMs)} ms over ${benchTimings.confirmedCount} confirmed seeded bug(s)`]),
   ].join("\n")
   return { report, timings, stdout }

@@ -7,7 +7,7 @@
 // over between attempts); `close()` closes the runners and the oracle process. `analyze` opens one target per run
 // (the module loop and the bench) and closes it in `finally`.
 //
-// The oracle is resolved LAZILY (`options.oracle`, called at most once, and only when an attempt reaches the Lean
+// The oracle is resolved LAZILY (`options.oracle`, called at most once per scope, and only when an attempt reaches the Lean
 // side: no refusal, every argument encodable), so a run that never replays, or replays only inputs the oracle cannot
 // take, builds nothing.
 
@@ -133,7 +133,11 @@ export interface ReplayTargetOptions {
   /** Lazy: called at most once, at the first attempt that can reach the Lean side. `{ unavailable }` is the reason
    * every Lean side is then `skipped` (the oracle did not build, the toolchain is missing, a project has no oracle).
    * Default: no oracle (every Lean side is skipped). */
-  readonly oracle?: () => OracleCommand | { readonly unavailable: string }
+  readonly oracle?: (scope: string) => OracleCommand | { readonly unavailable: string }
+  /** Which oracle a request asks: requests of the same scope share one probe and one oracle process, and
+   * `oracle` is called once per scope. Default: one scope, `""`. `analyze` has two: the analyzed program, and the
+   * bench's scratch modules, which have an oracle of their own. */
+  readonly scope?: (request: ReplayRequest) => string
   /** `off`: the Lean side is `skipped: "disabled"` on every attempt (`--lean-replay off`); the TS side still runs. */
   readonly leanReplay?: "auto" | "off"
 }
@@ -147,11 +151,12 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
   // One probe (one oracle process) per run when the codec is given; else one per module, each with its own table.
   const probes = new Map<unknown, DifferentialProbe>()
   const probeOf = (request: ReplayRequest): DifferentialProbe => {
-    const key = options.codec ?? request.module
+    const scope = options.scope?.(request) ?? ""
+    const key = options.codec === undefined ? request.module : scope
     let probe = probes.get(key)
     if (probe === undefined) {
       const codec = options.codec ?? valueCodec(programTypeTable([request.module]))
-      probe = openDifferentialProbe({ codec, timeoutMs: options.timeoutMs, oracle: off ? { unavailable: "disabled" } : oracle }, "per-call")
+      probe = openDifferentialProbe({ codec, timeoutMs: options.timeoutMs, oracle: off ? { unavailable: "disabled" } : () => oracle(scope) }, "per-call")
       probes.set(key, probe)
     }
     return probe

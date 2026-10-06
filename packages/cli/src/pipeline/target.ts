@@ -207,7 +207,7 @@ export function projectTarget(root: string, tsconfig: string, options: {
         return step("translate", "fail", `TSIR refused: ${error instanceof Error ? error.message : String(error)}`)
       }
     },
-    prepare: () => prepareWorkspace(workspace, { repository: root, packageName, root: leanRoot, proofs: proofs === null || proofDir === null ? null : { lib: proofs.lib, dir: proofDir } }),
+    prepare: () => prepareWorkspace(workspace, { repository: root, packageName, root: leanRoot, proofs: proofs === null || proofDir === null ? null : { lib: proofs.lib, dir: proofDir }, oracle: null }),
     builds: [{ cwd: workspace, targets: libs }],
     audits: libs.map((lib) => ({ cwd: workspace, lib })),
     proofs: proofs === null ? null : proofs.lib,
