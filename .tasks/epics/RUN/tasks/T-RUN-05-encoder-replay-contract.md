@@ -3,9 +3,9 @@ id: T-RUN-05
 title: "One owner of the encoder–replay wire contract: __result and parameters are bound by id only"
 phase: RUN
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-RUN-05
+claimed_at: 2026-10-06T09:44Z
 size: M
 priority: normal
 depends_on: [T-CLAIM-03, T-BLT-07, T-NAME-01, T-FLOW-01, T-PS-17, T-PS-18, T-PS-22, T-BLT-08]
