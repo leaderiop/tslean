@@ -97,3 +97,9 @@ Documentation only.
 - Deviations: (1) the two extra 005 items (§8.2 `loadProgram`, §8.1 header bullet) were folded under this task's CCR-EL-204 (005 is in `touches`). (2) `index.yaml` untouched (no revision field). (3) No consumer was found by grep of `src/` that compares `contentHash(decoded)` with a stored hash on a migrated document (nothing in `src/` verifies the hash); no follow-up filed.
 - Open: none.
 - Next: no spec 005 text remains that names `loadProgram` outside the history rows; the T-CHK-25 touch of 005 may proceed.
+
+### 2026-10-06T10:20Z · impl-T-BLT-19 · review → review (final gate)
+- Did: ran the full gate on the final tree (a61e09b2 content; this entry is the only later change).
+- Acceptance: `pnpm check` -> exit 0 ("run-check: all steps passed", 11:20 wall, load < 10 at start), exactly 3 KNOWN-FAILURE lines (evaluate-decision differential: agrees, denies, boundary); the 4th grep hit is the harness control test title. Includes typecheck, hygiene, check-plan and all generators.
+- Baseline-only: yes
+- Open: none. ../qadi: no explicit write by this task; any census write inside `pnpm check` is the known node_modules/.cache one (T-TRK-16).
