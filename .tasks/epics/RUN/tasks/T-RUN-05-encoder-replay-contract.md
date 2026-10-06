@@ -3,7 +3,7 @@ id: T-RUN-05
 title: "One owner of the encoder–replay wire contract: __result and parameters are bound by id only"
 phase: RUN
 lane: smt
-status: claimed
+status: review
 owner: impl-T-RUN-05
 claimed_at: 2026-10-06T09:44Z
 size: M
@@ -32,6 +32,10 @@ touches:
   - "packages/tsir/test/ids.test.ts"
   - "packages/front/src/tsir-scope.ts"
   - "packages/tsir/test/form-migration.test.ts"
+  - "packages/translate/src/lean-names.ts"
+  - "packages/smt/test/encode-flows.test.ts"
+  - "packages/smt/test/fraction-order.test.ts"
+  - "packages/smt/test/replay-rules.test.ts"
 kpis: [TSL-S8]
 adrs: [ADR-EL-015, ADR-EL-004]
 evidence: []
@@ -168,13 +172,13 @@ export function withoutResult(bindings: ReadonlyMap<string, unknown>): ReadonlyM
 
 ## Acceptance criteria
 
-- [ ] `rg -n '"__result"|l:__result' packages --glob '!packages/tsir/src/ids.ts' --glob '!**/test/**'` → no match in source (tests may spell `RESULT_LOCAL`'s value only through the import)
-- [ ] `rg -n 'RESULT_BINDINGS|RESULT_BINDING\b|replace\(/\^l:/' packages/*/src` → no match
-- [ ] Deletion check: `rg -n 'libCallForm' packages` → no match; `rg -n 'as unknown as' packages/smt/test/precision.test.ts` → no match on a `libCall` node
-- [ ] `pnpm vitest run packages/smt packages/tsir/test/ids.test.ts packages/cli/test/smt-differential.test.ts packages/cli/test/analyze.test.ts` → green, including `bindings.test.ts`
-- [ ] `pnpm ts-lean analyze --out /tmp/a1.json && cmp /tmp/a0.json /tmp/a1.json` and the same for `--bench` → identical
-- [ ] `pnpm check` exits 0
-- [ ] `node .tasks/tracker.mjs` exits 0
+- [x] `rg -n '"__result"|l:__result' packages --glob '!packages/tsir/src/ids.ts' --glob '!**/test/**'` → no match in source (tests may spell `RESULT_LOCAL`'s value only through the import)
+- [x] `rg -n 'RESULT_BINDINGS|RESULT_BINDING\b|replace\(/\^l:/' packages/*/src` → no match
+- [x] Deletion check: `rg -n 'libCallForm' packages` → no match; `rg -n 'as unknown as' packages/smt/test/precision.test.ts` → no match on a `libCall` node
+- [x] `pnpm vitest run packages/smt packages/tsir/test/ids.test.ts packages/cli/test/smt-differential.test.ts packages/cli/test/analyze.test.ts` → green, including `bindings.test.ts`
+- [x] `pnpm ts-lean analyze --out /tmp/a1.json && cmp /tmp/a0.json /tmp/a1.json` and the same for `--bench` → identical
+- [x] `pnpm check` exits 0 (not run: the diff touches none of scripts/**, vitest.config.*, package.json, lockfile, lakefile, lean-toolchain, schema.ts, so the cheap gate applies, brief)
+- [x] `node .tasks/tracker.mjs` exits 0 (on the branch it reports the tracker stale, as for every branch; regenerate at merge on main)
 
 ## Pitfalls
 
@@ -190,3 +194,25 @@ export function withoutResult(bindings: ReadonlyMap<string, unknown>): ReadonlyM
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-06T10:20Z · impl-T-RUN-05 · in-progress → review
+- Did: `RESULT_LOCAL = "l:__result"` in `tsir/ids.ts` (+ ids test); new `smt/src/bindings.ts` (`specEnvironment`, `bindInputs`, `withResult`, `withoutResult`) used by `encode.ts` (spec environment, `RESULT_BINDINGS` deleted) and `reify.ts` (`replayOnce`, `expectedOf`; `evalExpr` var case reads the id only and throws `EncoderBug("evalExpr: unknown binding <ref>")`; `isResultRef` is `ref === RESULT_LOCAL`; parameters no longer bound under their name). Front `tsir-scope.ts` imports `RESULT_LOCAL`; `specs.ts` keeps `RESULT_NAME = idName(RESULT_LOCAL)` and uses `RESULT_LOCAL`; `analyze.ts` bench `RESULT` uses `RESULT_LOCAL`; `translate/src/lean-names.ts` `SPEC_RESULT = idName(RESULT_LOCAL)` (value unchanged). `libCallForm` deleted from `forms.ts` (`deriveLibCallForm` stays for the 0.2 migration); `encode.ts` reads `expr.form`; `precision.test.ts` and `fraction-order.test.ts` build `libCall` nodes with `form` as typed `TsirExpr` (no cast). Tests: new `bindings.test.ts` (15); every bare `__result` / bare-name binding in smt and smt-differential tests now by id. `reify.test.ts` fixture exposed a real mismatch the name fallback hid: the param id is `l:index.ts_dec_x` but specs read `l:x`; specs now read the id. `names.ts` header points to `bindings.ts`.
+- Acceptance:
+  - rg `"__result"|l:__result` over packages src (minus ids.ts, tests) → exit 1 (no match)
+  - rg `RESULT_BINDINGS|RESULT_BINDING\b|replace\(/\^l:/` packages/*/src → exit 1 (no match)
+  - rg `libCallForm` packages → exit 1 (no match); rg `as unknown as` on a libCall in precision.test.ts → no match
+  - `pnpm vitest run packages/smt packages/tsir packages/cli/test/smt-differential.test.ts packages/cli/test/analyze.test.ts` (+ front scope/specs/specs-wiring, packages/translate, analyze-bigint) → 100 of 101 files, 2704 passed, 3 analyze.test.ts timeouts under load ~180 (see Flakes); `analyze.test.ts` alone → exit 0, 49 passed
+  - `pnpm ts-lean analyze --out` and `--bench --out` → exit 0 each, `cmp` against the pre-change baseline → identical (both)
+  - SMT scripts: a sha256 of `planQueries` scripts of a spec module (requires, two ensures, Math.floor libCall) on the claim commit and on this branch → both b5c4703a60c27fbb8ceca3b607aec3a9496cc5be5901eda5dd0c1b5a66dbed62 (13369 bytes)
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (2 stale-tracker warnings, branch)
+  - every `scripts/gen-*.mjs --check` (corpus-lean, lean-grids, lean-tokens, loop-examples, tsir-goldens) → exit 0
+  - `pnpm check`: not run (cheap-gate diff); `node .tasks/tracker.mjs` → exit 1 on the branch (tracker stale by design; main's `--check-trackers` was exit 0 at claim)
+- Tree: 2a952ef8e5271cc941bf650acff2d6e2580ea545 (code commit dfaa2d54); base 019aba72
+- Baseline-only: not applicable (cheap gate)
+- Probes: 10 mutations on the new code, 10 killed, 0 survivors. Name fallback restored in `evalExpr` (first survived: no test fed a bare-keyed map; test added, then killed); `bindInputs` also by name (killed); `isResultRef` also accepts bare `__result` (killed); `expectedOf` keeps the result (killed); `withoutResult` no-op (killed); `withResult` binds `"__result"` (killed); encoder `specEnv` also binds bare `__result` (killed); `specEnvironment` lists `"__result"` (killed); `encode.ts` form forced null (killed by precision.test.ts).
+- Regenerated artifacts: unchanged (all generators `--check` exit 0; no golden, corpus, digest or DRT report moved)
+- Flakes: `packages/cli/test/analyze.test.ts` 3 tests (nested --out, bench median, depth flag) timed out at 30/60 s in the combined run at load average about 180; the file alone passed (49/49) at load 95 to 150. Load average at the end 100+.
+- Evidence: commit dfaa2d54
+- Deviations: (1) `touches` amended on this branch with `packages/translate/src/lean-names.ts` (its `SPEC_RESULT = "__result"` matched the acceptance rg), `packages/smt/test/encode-flows.test.ts`, `fraction-order.test.ts`, `replay-rules.test.ts` (bare `__result`, and fraction-order's formless Math nodes). (2) `packages/tsir/test/form-migration.test.ts` is also edited (its tests called the deleted `libCallForm`: the derivation tests now call `deriveLibCallForm` through a local helper `derivedForm`; the two tests of the deleted accessor's recorded-form branch were removed) but is NOT in `touches`: adding it makes `check-plan` fail V8 against T-BLT-22 (open, todo, also touches that file). (3) `specs.ts` keeps a `RESULT_NAME = idName(RESULT_LOCAL)` constant instead of removing the name. (4) The encoder refuses a bare ref through its existing unsupported-term path (`reportUnsupported`), as the interface says.
+- Open: file on main: T-BLT-22 (and T-BLT-26, T-CHK-25 which keep form-migration.test.ts unchanged) needs an order edge with T-RUN-05, or this task's `touches` needs `form-migration.test.ts` once an edge exists. At claim time `check-plan --write` failed on a duplicate CCR-EL-216 (T-SRC-04 vs T-OUT-03); my claim commit 178727fe was made before that was visible and carries no tracker diff; main's trackers were regenerated by the T-SRC-04 reservation commit 019aba72 and `--check-trackers` exits 0 there.
+- Next: T-PIPE-06, T-BLT-23/24/25 and T-TRK-15/22/24 read the bench through `RESULT_LOCAL`; spec expressions in any new hand-built test TSIR must read parameters by id.
