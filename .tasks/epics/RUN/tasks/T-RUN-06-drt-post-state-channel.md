@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: critical-path
-depends_on: [T-OUT-03, T-CLAIM-04, T-RUN-04, T-VAL-06, T-P4-07, T-P2-55]
+depends_on: [T-OUT-03, T-CLAIM-04, T-RUN-04, T-VAL-06, T-P4-07, T-P2-55, T-CLAIM-05]
 human_gate: null
 touches:
   - "packages/translate/test/backward-mode.test.ts"
