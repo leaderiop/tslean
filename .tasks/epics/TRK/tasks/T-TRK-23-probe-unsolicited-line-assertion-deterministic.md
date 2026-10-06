@@ -3,9 +3,9 @@ id: T-TRK-23
 title: "The probe test for an unsolicited oracle line awaits an explicit event instead of a time window, and a real regression still fails it"
 phase: TRK
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-TRK-23
+claimed_at: 2026-10-06T02:07Z
 size: S
 priority: normal
 depends_on: [T-RUN-03]
