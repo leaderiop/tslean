@@ -3,7 +3,7 @@ id: T-TRK-23
 title: "The probe test for an unsolicited oracle line awaits an explicit event instead of a time window, and a real regression still fails it"
 phase: TRK
 lane: drt
-status: claimed
+status: review
 owner: impl-T-TRK-23
 claimed_at: 2026-10-06T02:07Z
 size: S
@@ -51,10 +51,10 @@ The assertion failed once (expected 1, got 0) in a targeted run at load 6, and p
 - **New:** none (one case rewritten). **Kept unchanged:** the other 15 probe cases.
 
 ## Acceptance criteria
-- [ ] `pnpm vitest run packages/drt/test/probe.test.ts` exit 0, and 30 consecutive runs of the case exit 0
-- [ ] `rg -n "setTimeout|sleep" packages/drt/test/probe.test.ts` shows no timing window in the case
-- [ ] Three mutations killed
-- [ ] `node scripts/check-plan.mjs` exit 0
+- [x] `pnpm vitest run packages/drt/test/probe.test.ts` exit 0, and 30 consecutive runs of the case exit 0
+- [x] `rg -n "setTimeout|sleep" packages/drt/test/probe.test.ts` shows no timing window in the case
+- [x] Three mutations killed
+- [x] `node scripts/check-plan.mjs` exit 0
 
 ## Pitfalls
 - Do not raise a timeout to hide the flake (T-TRK-02/T-TRK-22). A new process-spawning test goes in SPAWNING_TESTS; this one uses the fake oracle and should not need it.
@@ -65,3 +65,16 @@ The assertion failed once (expected 1, got 0) in a targeted run at load 6, and p
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-06T04:20Z · impl-T-TRK-23 · claimed → review
+- Did: `packages/drt/test/probe.test.ts` only. Root cause: the fake oracle wrote the answer and the unsolicited line as two `write` calls; under load the probe could read them as two chunks, resolve the run on the first, and count the stray line on the NEXT run (expected 1, got 0). The fake now writes all lines of one reply in a single `write` (one chunk, read by the probe's single `data` handler before the run resolves). The case itself is unchanged: no timer, no sleep, no raised timeout; a hang is bounded by the per-test vitest timeout only.
+- Acceptance: `pnpm vitest run packages/drt/test/probe.test.ts` exit 0 (25 passed); 30 consecutive `-t "no request pending"` runs all exit 0 (load 60 to 65); `rg -n "setTimeout|sleep" packages/drt/test/probe.test.ts` matches only lines 28-35, the fixture functions of OTHER cases (leakyTimer, lateTimer, ...); none in the case or the fake oracle; three mutations killed; `node scripts/check-plan.mjs` exit 0; typecheck:packages 0; check-front-hygiene 0; gen-corpus-lean, gen-tsir-goldens, gen-loop-examples, gen-lean-grids, gen-lean-tokens `--check` all 0; `pnpm vitest run packages/drt` 0 (260), `packages/smt` 0 (229), `packages/cli` 0 (561). Full `pnpm check` not run: the diff touches no gate-triggering path.
+- Tree: see `git rev-parse HEAD^{tree}` of the review commit; base 6a81b582.
+- Baseline-only: no
+- Probes: in packages/drt/src/probe.ts (reverted): not counted (strays * 0) killed (expected 0 to be 1); counted twice (2 *) killed (expected 2 to be 1); attributed to the next run (one-run lag) killed (expected 0 to be 1). Survivors: none.
+- Regenerated artifacts: unchanged (no DRT report moved; nothing regenerated).
+- Flakes: the old flake did not reproduce: 20 runs of the case before the change and 30 after, at load 60 to 68, all passed. The mechanism is argued from run.ts (answer then stray line handled per `data` chunk) and probe.ts (`strays` read when the run resolves), not observed.
+- Evidence: commit on branch tsl/T-TRK-23-probe-unsolicited-deterministic.
+- Deviations: 1. The task suggests a promise/barrier or a following request; the single-write ordering guarantee is used instead, since the probe exposes no hook for a test-side barrier and a following request would legitimately attribute a late line to that next run. Accepted by the implementer; reviewer to confirm.
+- Open: none
+- Next: none

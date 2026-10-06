@@ -67,7 +67,10 @@ process.stdin.on("data", (chunk) => {
     const req = JSON.parse(buf.slice(0, nl)); buf = buf.slice(nl + 1)
     const model = models[req.fn.slice(req.fn.indexOf("#") + 1)]
     const out = model === undefined ? { error: "unknown function " + req.fn } : model(req.args)
-    for (const line of Array.isArray(out) ? out : [out]) process.stdout.write((line === null ? "not json" : JSON.stringify(line)) + "\\n")
+    // ONE write per request: the answer and any unsolicited line behind it reach the probe in one chunk, so the probe has
+    // read the stray line before it resolves the run (two writes may split across two reads, and the stray line would then
+    // be counted by the NEXT run: the load-dependent flake of T-TRK-23).
+    process.stdout.write((Array.isArray(out) ? out : [out]).map((line) => (line === null ? "not json" : JSON.stringify(line)) + "\\n").join(""))
   }
 })
 `
