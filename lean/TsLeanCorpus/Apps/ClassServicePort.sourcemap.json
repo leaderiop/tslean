@@ -16,11 +16,11 @@
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.ClassServicePort.Record_ServicesQadi_Directory",
+      "lean": "TsLeanCorpus.Apps.ClassServicePort.Record_ServicesQadi_Directoryᵤ002D4831b4de3c9d",
       "leanLine": 15,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/class-service-port.ts#ServicesQadi_Directory"
+      "tsirId": "t:apps/class-service-port.ts#ServicesQadi_Directory-4831b4de3c9d"
     },
     {
       "kind": "type",

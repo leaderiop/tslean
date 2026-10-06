@@ -57,7 +57,7 @@
                                   "model": "lib:ts/never#type"
                                 },
                                 {
-                                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock",
+                                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock-aaa7638bd46f",
                                   "k": "ref"
                                 }
                               ],
@@ -229,7 +229,7 @@
                                   "k": "str"
                                 },
                                 {
-                                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+                                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store-43988f804761",
                                   "k": "ref"
                                 }
                               ],
@@ -332,7 +332,7 @@
                         "k": "str"
                       },
                       {
-                        "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_ClockApp_Store",
+                        "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_ClockApp_Store-f46362258fcf",
                         "k": "ref"
                       }
                     ],
@@ -363,7 +363,7 @@
                   "k": "str"
                 },
                 {
-                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_ClockApp_Store",
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_ClockApp_Store-f46362258fcf",
                   "k": "ref"
                 }
               ],
@@ -406,7 +406,7 @@
             "k": "str"
           },
           {
-            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_ClockApp_Store",
+            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_ClockApp_Store-f46362258fcf",
             "k": "ref"
           }
         ],
@@ -471,7 +471,7 @@
                       "model": "lib:ts/never#type"
                     },
                     {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock",
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock-aaa7638bd46f",
                       "k": "ref"
                     }
                   ],
@@ -566,7 +566,7 @@
                   "model": "lib:ts/never#type"
                 },
                 {
-                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock",
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock-aaa7638bd46f",
                   "k": "ref"
                 }
               ],
@@ -602,7 +602,7 @@
             "model": "lib:ts/never#type"
           },
           {
-            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock",
+            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock-aaa7638bd46f",
             "k": "ref"
           }
         ],
@@ -674,7 +674,7 @@
                                   "model": "lib:ts/never#type"
                                 },
                                 {
-                                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock",
+                                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock-aaa7638bd46f",
                                   "k": "ref"
                                 }
                               ],
@@ -831,7 +831,7 @@
                         "model": "lib:ts/never#type"
                       },
                       {
-                        "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock",
+                        "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock-aaa7638bd46f",
                         "k": "ref"
                       }
                     ],
@@ -864,7 +864,7 @@
                   "model": "lib:ts/never#type"
                 },
                 {
-                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock",
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock-aaa7638bd46f",
                   "k": "ref"
                 }
               ],
@@ -901,7 +901,7 @@
             "model": "lib:ts/never#type"
           },
           {
-            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock",
+            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock-aaa7638bd46f",
             "k": "ref"
           }
         ],
@@ -967,7 +967,7 @@
                                   "k": "str"
                                 },
                                 {
-                                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+                                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store-43988f804761",
                                   "k": "ref"
                                 }
                               ],
@@ -1017,7 +1017,7 @@
                         "k": "str"
                       },
                       {
-                        "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+                        "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store-43988f804761",
                         "k": "ref"
                       }
                     ],
@@ -1048,7 +1048,7 @@
                   "k": "str"
                 },
                 {
-                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store-43988f804761",
                   "k": "ref"
                 }
               ],
@@ -1089,7 +1089,7 @@
             "k": "str"
           },
           {
-            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store-43988f804761",
             "k": "ref"
           }
         ],
@@ -1154,7 +1154,7 @@
                       "model": "lib:ts/never#type"
                     },
                     {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store-43988f804761",
                       "k": "ref"
                     }
                   ],
@@ -1331,7 +1331,7 @@
                   "k": "str"
                 },
                 {
-                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store-43988f804761",
                   "k": "ref"
                 }
               ],
@@ -1374,7 +1374,7 @@
             "k": "str"
           },
           {
-            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store-43988f804761",
             "k": "ref"
           }
         ],
@@ -1439,7 +1439,7 @@
                       "model": "lib:ts/never#type"
                     },
                     {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store-43988f804761",
                       "k": "ref"
                     }
                   ],
@@ -1616,7 +1616,7 @@
                   "k": "str"
                 },
                 {
-                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store-43988f804761",
                   "k": "ref"
                 }
               ],
@@ -1659,7 +1659,7 @@
             "k": "str"
           },
           {
-            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+            "decl": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store-43988f804761",
             "k": "ref"
           }
         ],
@@ -1773,9 +1773,9 @@
           }
         }
       ],
-      "id": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store",
+      "id": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store-43988f804761",
       "k": "record",
-      "name": "ServicesApp_Store"
+      "name": "ServicesApp_Store-43988f804761"
     },
     {
       "exact": true,
@@ -1789,9 +1789,9 @@
           }
         }
       ],
-      "id": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock",
+      "id": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock-aaa7638bd46f",
       "k": "record",
-      "name": "ServicesApp_Clock"
+      "name": "ServicesApp_Clock-aaa7638bd46f"
     },
     {
       "exact": true,
@@ -1813,9 +1813,9 @@
           }
         }
       ],
-      "id": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_ClockApp_Store",
+      "id": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_ClockApp_Store-f46362258fcf",
       "k": "record",
-      "name": "ServicesApp_ClockApp_Store"
+      "name": "ServicesApp_ClockApp_Store-f46362258fcf"
     }
   ]
 }

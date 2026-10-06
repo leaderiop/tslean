@@ -72,11 +72,11 @@
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PaymentPort.Record_ServicesGateway",
+      "lean": "TsLeanCorpus.Apps.PaymentPort.Record_ServicesGatewayᵤ002D2f4efb4dc8c1",
       "leanLine": 21,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/payment-port.ts#ServicesGateway"
+      "tsirId": "t:apps/payment-port.ts#ServicesGateway-2f4efb4dc8c1"
     },
     {
       "kind": "function",

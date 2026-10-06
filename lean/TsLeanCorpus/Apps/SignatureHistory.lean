@@ -13,14 +13,14 @@ abbrev Record_SignatureQuery := TsLeanCorpus.Shapes.Shape_resourceId_subjectId_9
 abbrev Record_SignatureHistoryShape := TsLeanCorpus.Shapes.Shape_name_signaturesFor_a762628d
 /-- `SignatureInput`: the canonical shape `Shape_meaning_resourceId_subjectId_5bf6a62e` (structural identity, T-P2-09-F4). -/
 abbrev Record_SignatureInput := TsLeanCorpus.Shapes.Shape_meaning_resourceId_subjectId_5bf6a62e
-/-- `ServicesQadi_SignatureHistory`: the canonical shape `Shape_qadiSignatureHistory_0ca88b55` (structural identity, T-P2-09-F4). -/
-abbrev Record_ServicesQadi_SignatureHistory := TsLeanCorpus.Shapes.Shape_qadiSignatureHistory_0ca88b55
+/-- `ServicesQadi_SignatureHistory-ccbf1342dc46`: the canonical shape `Shape_qadiSignatureHistory_0ca88b55` (structural identity, T-P2-09-F4). -/
+abbrev Record_ServicesQadi_SignatureHistoryᵤ002Dccbf1342dc46 := TsLeanCorpus.Shapes.Shape_qadiSignatureHistory_0ca88b55
 end TsLeanCorpus.Apps.SignatureHistory
 
 namespace TsLeanCorpus.Apps.SignatureHistory.Codec
   -- codecs of apps/signature-history.ts's records and unions (T-VAL-05) — do not edit
   -- no codec for SignatureHistoryShape: field signaturesFor: a function value cannot cross the oracle boundary
-  -- no codec for ServicesQadi_SignatureHistory: field qadi/SignatureHistory: type SignatureHistoryShape has no codec: field signaturesFor: a function value cannot cross the oracle boundary
+  -- no codec for ServicesQadi_SignatureHistory-ccbf1342dc46: field qadi/SignatureHistory: type SignatureHistoryShape has no codec: field signaturesFor: a function value cannot cross the oracle boundary
   /-- `SignatureQuery` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_SignatureQuery (x : TsLeanCorpus.Apps.SignatureHistory.Record_SignatureQuery) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("subjectId", TsLean.Oracle.encStr x.subjectId)] ++ [("resourceId", (TsLean.Oracle.encOption TsLean.Oracle.encStr) x.resourceId)])

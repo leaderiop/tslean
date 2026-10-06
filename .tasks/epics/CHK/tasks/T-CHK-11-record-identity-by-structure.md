@@ -12,6 +12,9 @@ depends_on: [T-CHK-06, T-CHK-19, T-FLOW-11]
 human_gate: null
 touches:
   - "packages/front/src/types.ts"
+  - "packages/front/src/adapters/effect.ts"
+  - "packages/front/test/services-record-identity.test.ts"
+  - "packages/front/test/fixtures/services-identity/**"
   - "packages/front/test/record-identity.test.ts"
   - "packages/front/test/fixtures/record-identity/**"
   - "packages/translate/test/record-identity.test.ts"
@@ -26,6 +29,7 @@ touches:
   - "proof/TsLeanProofs/VoidAndReturnRecord.lean"
   - "vitest.config.ts"
   - "fixtures/golden/tsir/**"
+  - "packages/tsir/test/fixtures/effect-adapter/**"
   - "lean/TsLeanCorpus/**"
   - "packages/cli/test/golden/corpus.report.digest.json"
 kpis: []

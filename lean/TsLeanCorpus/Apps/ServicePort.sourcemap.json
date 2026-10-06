@@ -30,27 +30,27 @@
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.ServicePort.Record_ServicesAudit",
-      "leanLine": 21,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/service-port.ts#ServicesAudit"
-    },
-    {
-      "kind": "type",
-      "lean": "TsLeanCorpus.Apps.ServicePort.Record_ServicesAuditDatabase",
+      "lean": "TsLeanCorpus.Apps.ServicePort.Record_ServicesAuditDatabaseᵤ002D5ba0254e660d",
       "leanLine": 17,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/service-port.ts#ServicesAuditDatabase"
+      "tsirId": "t:apps/service-port.ts#ServicesAuditDatabase-5ba0254e660d"
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.ServicePort.Record_ServicesDatabase",
+      "lean": "TsLeanCorpus.Apps.ServicePort.Record_ServicesAuditᵤ002D5e9d267232aa",
+      "leanLine": 21,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/service-port.ts#ServicesAudit-5e9d267232aa"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.ServicePort.Record_ServicesDatabaseᵤ002Dbb36a52372b5",
       "leanLine": 19,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/service-port.ts#ServicesDatabase"
+      "tsirId": "t:apps/service-port.ts#ServicesDatabase-bb36a52372b5"
     },
     {
       "kind": "type",

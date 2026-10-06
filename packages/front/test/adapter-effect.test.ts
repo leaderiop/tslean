@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import { Context, Data, Effect, Exit, Option, Result } from "effect"
-import type { TsirExpr, TsirProgram, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { TsirExpr, TsirProgram, TsirStmt, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import { decodeTsirProgram } from "@ts-lean/tsir"
 import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node } from "../src/tsapi.ts"
@@ -44,6 +44,12 @@ const outcomeOf = (x: Extraction, file: string, name: string) => x.outcomes.find
 const functionOf = (x: Extraction, file: string, name: string) =>
   x.program.modules.find((m) => m.path === `${DIR}/${file}`)?.functions.find((f) => f.name === name)
 const typesOf = (x: Extraction, file: string): readonly TsirTypeDecl[] => x.program.modules.find((m) => m.path === `${DIR}/${file}`)?.types ?? []
+/** The id of the services record whose synthesized base name is `base`: the base, `-`, then 12 hex digits of the structural digest. */
+const servicesId = (x: Extraction, base: string): TypeId => {
+  const found = typesOf(x, "services.ts").filter((d) => new RegExp(`#${base}-[0-9a-f]{12}$`).test(d.id))
+  expect(found.map((d) => d.id)).toHaveLength(1)
+  return found[0]!.id
+}
 const messageAt = (x: Extraction, file: string, code: string, line: number): string | undefined =>
   x.program.diagnostics.find((d) => d.code === code && d.span.file === `${DIR}/${file}` && d.span.line === line)?.message
 
@@ -162,7 +168,8 @@ describe("T-P5-02 service ports (EL-COMP-011 §5)", () => {
   it("reads a port with `yield* Tag` and applies its operations", async () => {
     const x = await keptFixture()
     const fn = functionOf(x, "services.ts", "readClock")!
-    const services = `t:${DIR}/services.ts#ServicesApp_Clock`
+    // The services record is named by the structural identity digest (T-CHK-11): `ServicesApp_Clock-<12 hex>`.
+    const services = servicesId(x, "ServicesApp_Clock")
     expect(fn.result).toEqual(effectType({ k: "num" }, NEVER, { k: "ref", decl: services }))
     const [read] = libCalls(fn.body, "pkg:effect/Context#Service")
     expect(read?.args).toMatchObject([{ k: "lit", value: "app/Clock" }])
@@ -172,14 +179,14 @@ describe("T-P5-02 service ports (EL-COMP-011 §5)", () => {
     expect(op?.args).toEqual([])
     // The services record: one field per port KEY, typed by the port's operations.
     expect(typesOf(x, "services.ts").find((d) => d.id === services)).toEqual({
-      k: "record", id: services, name: "ServicesApp_Clock", exact: true,
+      k: "record", id: services, name: services.slice(services.indexOf("#") + 1), exact: true,
       fields: [{ name: "app/Clock", type: { k: "ref", decl: `t:${DIR}/services.ts#Clock` }, optional: false }],
     })
   })
 
   it("keeps one record field per key when a block needs two ports", async () => {
     const x = await keptFixture()
-    const id = `t:${DIR}/services.ts#ServicesApp_ClockApp_Store`
+    const id = servicesId(x, "ServicesApp_ClockApp_Store")
     expect(functionOf(x, "services.ts", "both")?.result).toEqual(effectType({ k: "num" }, { k: "str" }, { k: "ref", decl: id }))
     const record = typesOf(x, "services.ts").find((d) => d.id === id)
     expect(record?.k === "record" ? record.fields.map((f) => f.name) : []).toEqual(["app/Clock", "app/Store"])
@@ -208,7 +215,7 @@ describe("T-P5-02 service ports (EL-COMP-011 §5)", () => {
     const x = await keptFixture()
     const [map] = libCalls(functionOf(x, "services.ts", "clockLabel")?.body, "pkg:effect/Effect#map")
     expect(map?.args[0]).toMatchObject({ model: "pkg:effect/Context#Service" })
-    expect(map?.type).toEqual(effectType({ k: "str" }, NEVER, { k: "ref", decl: `t:${DIR}/services.ts#ServicesApp_Clock` }))
+    expect(map?.type).toEqual(effectType({ k: "str" }, NEVER, { k: "ref", decl: servicesId(x, "ServicesApp_Clock") }))
   })
 })
 

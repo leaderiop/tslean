@@ -31,7 +31,7 @@ import { certain, SyntaxKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { refuse, type DiagnosticCode } from "../diagnostics.ts"
 import { spanOf } from "../span.ts"
-import { declIdFor, declarations, mapType, registerDeclaration, typeArgumentsOf, type CheckerType, type TypeMapContext } from "../types.ts"
+import { declarations, mapType, registerAnonymousRecord, typeArgumentsOf, type CheckerType, type TypeMapContext } from "../types.ts"
 import type { LowerContext } from "../lower/context.ts"
 import { localOf, refuseExpr, valueDeclId } from "../lower/context.ts"
 import { lowerExpr, qualifiedText, type Lowered } from "../lower/expr.ts"
@@ -457,9 +457,11 @@ export function servicesRecord(ctx: TypeMapContext, ports: readonly ServicePort[
     if (isDiagnostic(shape)) return shape
     fields.push({ name: key, type: shape, optional: false })
   }
-  const name = `Services${keys.map((k) => capitalize(sanitize(k))).join("")}`
-  const id: TypeId = declIdFor(ctx, ctx.sourceFile, name)
-  registerDeclaration(ctx, { k: "record", id, name, fields, exact: true })
+  // Identity is the structural key (port keys with their operations records), like any anonymous record:
+  // two ports with one key and different shapes get two declarations, never one.
+  const registered = registerAnonymousRecord(ctx, "Services", keys.map(sanitize), fields, at)
+  if ("code" in registered) return registered
+  const id: TypeId = registered.id
   return { k: "ref", decl: id }
 }
 

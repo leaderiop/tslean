@@ -381,7 +381,7 @@
                       "k": "num"
                     },
                     {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                       "k": "ref"
                     },
                     {
@@ -411,7 +411,7 @@
                           "start": 987
                         },
                         "type": {
-                          "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                          "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                           "k": "ref"
                         }
                       },
@@ -468,7 +468,7 @@
                     "id": "l:e",
                     "name": "e",
                     "type": {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                       "k": "ref"
                     }
                   }
@@ -484,7 +484,7 @@
                   "k": "fn",
                   "params": [
                     {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                       "k": "ref"
                     }
                   ],
@@ -568,7 +568,7 @@
                 "k": "num"
               },
               {
-                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                 "k": "ref"
               },
               {
@@ -632,7 +632,7 @@
                       "k": "num"
                     },
                     {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                       "k": "ref"
                     },
                     {
@@ -763,7 +763,7 @@
                   "k": "num"
                 },
                 {
-                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                   "k": "ref"
                 },
                 {
@@ -802,7 +802,7 @@
                 "k": "num"
               },
               {
-                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                 "k": "ref"
               },
               {
@@ -822,7 +822,7 @@
             "k": "num"
           },
           {
-            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
             "k": "ref"
           },
           {
@@ -862,7 +862,7 @@
                   "start": 323
                 },
                 "type": {
-                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                   "k": "ref"
                 }
               }
@@ -886,7 +886,7 @@
                   "model": "lib:ts/never#type"
                 },
                 {
-                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                   "k": "ref"
                 },
                 {
@@ -919,7 +919,7 @@
           "id": "l:e",
           "name": "e",
           "type": {
-            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
             "k": "ref"
           }
         }
@@ -930,7 +930,7 @@
             "k": "num"
           },
           {
-            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
             "k": "ref"
           },
           {
@@ -975,7 +975,7 @@
                       "k": "num"
                     },
                     {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                       "k": "ref"
                     },
                     {
@@ -1133,7 +1133,7 @@
                   "k": "num"
                 },
                 {
-                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                   "k": "ref"
                 },
                 {
@@ -1172,7 +1172,7 @@
                 "k": "num"
               },
               {
-                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                 "k": "ref"
               },
               {
@@ -1192,7 +1192,7 @@
             "k": "num"
           },
           {
-            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
             "k": "ref"
           },
           {
@@ -1244,7 +1244,7 @@
                                   "k": "num"
                                 },
                                 {
-                                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                                   "k": "ref"
                                 },
                                 {
@@ -1341,7 +1341,7 @@
                                       "start": 1759
                                     },
                                     "type": {
-                                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                                       "k": "ref"
                                     }
                                   }
@@ -1365,7 +1365,7 @@
                                       "model": "lib:ts/never#type"
                                     },
                                     {
-                                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                                       "k": "ref"
                                     },
                                     {
@@ -1470,7 +1470,7 @@
                         "k": "num"
                       },
                       {
-                        "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                        "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                         "k": "ref"
                       },
                       {
@@ -1503,7 +1503,7 @@
                   "k": "num"
                 },
                 {
-                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                   "k": "ref"
                 },
                 {
@@ -1542,7 +1542,7 @@
                 "k": "num"
               },
               {
-                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                 "k": "ref"
               },
               {
@@ -1559,7 +1559,7 @@
           "id": "l:onNegative",
           "name": "onNegative",
           "type": {
-            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
             "k": "ref"
           }
         }
@@ -1570,7 +1570,7 @@
             "k": "num"
           },
           {
-            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
             "k": "ref"
           },
           {
@@ -1615,7 +1615,7 @@
                       "k": "num"
                     },
                     {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                       "k": "ref"
                     },
                     {
@@ -1723,7 +1723,7 @@
                   "k": "num"
                 },
                 {
-                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                  "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                   "k": "ref"
                 },
                 {
@@ -1761,7 +1761,7 @@
                 "k": "num"
               },
               {
-                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                 "k": "ref"
               },
               {
@@ -1781,7 +1781,7 @@
             "k": "num"
           },
           {
-            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+            "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
             "k": "ref"
           },
           {
@@ -1826,7 +1826,7 @@
                       "k": "num"
                     },
                     {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                       "k": "ref"
                     },
                     {
@@ -1902,7 +1902,7 @@
                 "k": "num"
               },
               {
-                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                 "k": "ref"
               },
               {
@@ -1974,7 +1974,7 @@
                       "k": "num"
                     },
                     {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                       "k": "ref"
                     },
                     {
@@ -2110,7 +2110,7 @@
                 "k": "num"
               },
               {
-                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                 "k": "ref"
               },
               {
@@ -2199,7 +2199,7 @@
                       "k": "num"
                     },
                     {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                       "k": "ref"
                     },
                     {
@@ -2232,7 +2232,7 @@
                       "k": "num"
                     },
                     {
-                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                      "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                       "k": "ref"
                     }
                   ],
@@ -2279,7 +2279,7 @@
                 "k": "num"
               },
               {
-                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                 "k": "ref"
               },
               {
@@ -2301,7 +2301,7 @@
                 "k": "num"
               },
               {
-                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+                "decl": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
                 "k": "ref"
               }
             ],
@@ -2612,9 +2612,9 @@
           }
         }
       ],
-      "id": "t:packages/front/test/fixtures/effect-adapter/rows.ts#RecordInvalid",
+      "id": "t:packages/front/test/fixtures/effect-adapter/rows.ts#RecordInvalid-90a3d12b6235",
       "k": "record",
-      "name": "RecordInvalid"
+      "name": "RecordInvalid-90a3d12b6235"
     },
     {
       "exact": true,
@@ -2627,22 +2627,22 @@
           }
         }
       ],
-      "id": "t:packages/front/test/fixtures/effect-adapter/rows.ts#RecordNotFound",
+      "id": "t:packages/front/test/fixtures/effect-adapter/rows.ts#RecordNotFound-9ae93b45dbbb",
       "k": "record",
-      "name": "RecordNotFound"
+      "name": "RecordNotFound-9ae93b45dbbb"
     },
     {
-      "id": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound",
+      "id": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
       "k": "union",
-      "name": "UnionInvalidNotFound",
+      "name": "UnionInvalidNotFound-6c3a041de961",
       "tagField": "_tag",
       "variants": [
         {
-          "record": "t:packages/front/test/fixtures/effect-adapter/rows.ts#RecordInvalid",
+          "record": "t:packages/front/test/fixtures/effect-adapter/rows.ts#RecordInvalid-90a3d12b6235",
           "tag": "Invalid"
         },
         {
-          "record": "t:packages/front/test/fixtures/effect-adapter/rows.ts#RecordNotFound",
+          "record": "t:packages/front/test/fixtures/effect-adapter/rows.ts#RecordNotFound-9ae93b45dbbb",
           "tag": "NotFound"
         }
       ]

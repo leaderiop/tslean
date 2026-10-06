@@ -11,14 +11,14 @@ namespace TsLeanCorpus.Apps.ClassServicePort
 abbrev Record_User := TsLeanCorpus.Shapes.Shape_id_name_3fd87da5
 /-- `DirectoryShape`: the canonical shape `Shape_findUser_bfa2ca86` (structural identity, T-P2-09-F4). -/
 abbrev Record_DirectoryShape := TsLeanCorpus.Shapes.Shape_findUser_bfa2ca86
-/-- `ServicesQadi_Directory`: the canonical shape `Shape_qadiDirectory_dd1136cc` (structural identity, T-P2-09-F4). -/
-abbrev Record_ServicesQadi_Directory := TsLeanCorpus.Shapes.Shape_qadiDirectory_dd1136cc
+/-- `ServicesQadi_Directory-4831b4de3c9d`: the canonical shape `Shape_qadiDirectory_dd1136cc` (structural identity, T-P2-09-F4). -/
+abbrev Record_ServicesQadi_Directoryᵤ002D4831b4de3c9d := TsLeanCorpus.Shapes.Shape_qadiDirectory_dd1136cc
 end TsLeanCorpus.Apps.ClassServicePort
 
 namespace TsLeanCorpus.Apps.ClassServicePort.Codec
   -- codecs of apps/class-service-port.ts's records and unions (T-VAL-05) — do not edit
   -- no codec for DirectoryShape: field findUser: a function value cannot cross the oracle boundary
-  -- no codec for ServicesQadi_Directory: field qadi/Directory: type DirectoryShape has no codec: field findUser: a function value cannot cross the oracle boundary
+  -- no codec for ServicesQadi_Directory-4831b4de3c9d: field qadi/Directory: type DirectoryShape has no codec: field findUser: a function value cannot cross the oracle boundary
   /-- `User` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_User (x : TsLeanCorpus.Apps.ClassServicePort.Record_User) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("id", TsLean.Oracle.encStr x.id)] ++ [("name", TsLean.Oracle.encStr x.name)])

@@ -388,20 +388,9 @@ function relativeDeclFile(ctx: TypeMapContext, sourceFile: SourceFile): string |
   return sourceFile.fileName.startsWith(root) ? sourceFile.fileName.slice(root.length) : undefined
 }
 
-/** The id of the declaration `name` of `sourceFile`. A file outside the
- * repository root has no id: the mapper's own paths use {@link declIdOrRefusal}
- * (a located TSL-E116), and this entry point throws rather than ever return an
- * absolute path. */
-export function declIdFor(ctx: TypeMapContext, sourceFile: SourceFile, name: string): TypeId {
-  const file = relativeDeclFile(ctx, sourceFile)
-  if (file === undefined) {
-    throw new Error(`ts-lean internal error: ${sourceFile.fileName} is outside the repository root ${ctx.repoRoot}, so it has no declaration id`)
-  }
-  return `t:${file}#${name}`
-}
-
-/** {@link declIdFor} as the mapper uses it: a file outside the repository root
- * is refused with a located TSL-E116 at `at`, never given an absolute-path id. */
+/** The id of the declaration `name` of `sourceFile`: a file outside the repository
+ * root is refused with a located TSL-E116 at `at`, never given an absolute-path id
+ * (the one id constructor: there is no throwing variant). */
 function declIdOrRefusal(ctx: TypeMapContext, sourceFile: SourceFile, name: string, at: Node): TypeId | Diagnostic {
   const file = relativeDeclFile(ctx, sourceFile)
   if (file === undefined) {
@@ -445,7 +434,7 @@ const structuralName = (base: string, key: string): string =>
  * the id would be an existing, different declaration (a digest collision: never merged). */
 function anonymousRecordIdentity(
   ctx: TypeMapContext,
-  kind: "Record" | "Merged",
+  kind: "Record" | "Merged" | "Services",
   parts: readonly string[],
   fields: readonly TsirField[],
   at: Node,
@@ -463,10 +452,11 @@ function anonymousRecordIdentity(
 
 /** The one way an anonymous record is registered: by {@link recordKey}. The first
  * registration of a key wins and every later one with an equal key is that
- * declaration. */
-function registerAnonymousRecord(
+ * declaration. Also the services record of an Effect requirement set (T-CHK-11):
+ * its fields are the port keys, each typed by the port's operations record. */
+export function registerAnonymousRecord(
   ctx: TypeMapContext,
-  kind: "Record" | "Merged",
+  kind: "Record" | "Merged" | "Services",
   parts: readonly string[],
   fields: readonly TsirField[],
   at: Node,

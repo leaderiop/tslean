@@ -5,7 +5,7 @@ import { extractProgram } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import { SyntaxKind } from "../src/tsapi.ts"
 import type { Node, SourceFile } from "../src/tsapi.ts"
-import { collectTypeDecls, createTypeMapContext, declIdFor, declarationDiagnostics, declarations, mapType, mapTypeDetached } from "../src/types.ts"
+import { collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarations, mapType, mapTypeDetached } from "../src/types.ts"
 
 /** T-CHK-11 (C09.9, C09.18): the identity of an anonymous record is its full structural type. */
 
@@ -237,7 +237,7 @@ describe("anonymous record identity is the full structural type (T-CHK-11)", () 
   })
 })
 
-describe("declIdFor never yields an absolute path (C09.18)", () => {
+describe("no declaration id is an absolute path (C09.18)", () => {
   it("a files-gathered declaration outside the repository root is refused, and no id is absolute", () => {
     withProject({ repoRoot: REPO, tsconfig: `${DIR}/tsconfig.json` }, ({ adapter, sourceFiles }) => {
       const sourceFile = sourceFiles.find((f: SourceFile) => f.fileName.endsWith("/record-identity/input.ts")) as SourceFile
@@ -257,11 +257,12 @@ describe("declIdFor never yields an absolute path (C09.18)", () => {
       const mapped = mapType(outside, adapter.typeAt(nameNode)!, nameNode, 0)
       expect(mapped).toMatchObject({ code: "TSL-E116" })
       expect([...declarations(outside).keys()].filter((id) => /^t:\//.test(id))).toEqual([])
-      // The exported entry point throws rather than return an absolute path.
-      expect(() => declIdFor(outside, sourceFile, "X")).toThrow(/outside the repository root/)
-      // Inside the root the id is relative.
+      // There is no throwing id constructor: every id comes from the refusing one, so nothing here threw.
+      // Inside the root the same program maps with relative ids only.
       const inside = createTypeMapContext({ adapter, sourceFile, sourceFiles, repoRoot: REPO })
-      expect(declIdFor(inside, sourceFile, "X")).toBe(`t:${DIR}/input.ts#X`)
+      const mappedInside = mapType(inside, adapter.typeAt(nameNode)!, nameNode, 0)
+      expect(mappedInside).not.toMatchObject({ code: expect.anything() })
+      expect([...declarations(inside).keys()].every((id) => id.startsWith(`t:${DIR}/`))).toBe(true)
     })
   })
 })

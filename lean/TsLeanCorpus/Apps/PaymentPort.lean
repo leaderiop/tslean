@@ -17,14 +17,14 @@ abbrev Record_PaymentOutcome := TsLeanCorpus.Shapes.Shape_tag_chargesIssued_rece
 abbrev Record_GatewayResult := TsLeanCorpus.Shapes.Shape_authCode_bdf0ab41
 /-- `GatewayService`: the canonical shape `Shape_charge_7d8469bd` (structural identity, T-P2-09-F4). -/
 abbrev Record_GatewayService := TsLeanCorpus.Shapes.Shape_charge_7d8469bd
-/-- `ServicesGateway`: the canonical shape `Shape_Gateway_725416f6` (structural identity, T-P2-09-F4). -/
-abbrev Record_ServicesGateway := TsLeanCorpus.Shapes.Shape_Gateway_725416f6
+/-- `ServicesGateway-2f4efb4dc8c1`: the canonical shape `Shape_Gateway_725416f6` (structural identity, T-P2-09-F4). -/
+abbrev Record_ServicesGatewayᵤ002D2f4efb4dc8c1 := TsLeanCorpus.Shapes.Shape_Gateway_725416f6
 end TsLeanCorpus.Apps.PaymentPort
 
 namespace TsLeanCorpus.Apps.PaymentPort.Codec
   -- codecs of apps/payment-port.ts's records and unions (T-VAL-05) — do not edit
   -- no codec for GatewayService: field charge: a function value cannot cross the oracle boundary
-  -- no codec for ServicesGateway: field Gateway: type GatewayService has no codec: field charge: a function value cannot cross the oracle boundary
+  -- no codec for ServicesGateway-2f4efb4dc8c1: field Gateway: type GatewayService has no codec: field charge: a function value cannot cross the oracle boundary
   /-- `Charge` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_Charge (x : TsLeanCorpus.Apps.PaymentPort.Record_Charge) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("paymentId", TsLean.Oracle.encStr x.paymentId)] ++ [("receipt", TsLean.Oracle.encStr x.receipt)])

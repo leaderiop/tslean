@@ -2,11 +2,11 @@
   "entries": [
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.SignatureHistory.Record_ServicesQadi_SignatureHistory",
+      "lean": "TsLeanCorpus.Apps.SignatureHistory.Record_ServicesQadi_SignatureHistoryᵤ002Dccbf1342dc46",
       "leanLine": 17,
       "spanSource": null,
       "ts": null,
-      "tsirId": "t:apps/signature-history.ts#ServicesQadi_SignatureHistory"
+      "tsirId": "t:apps/signature-history.ts#ServicesQadi_SignatureHistory-ccbf1342dc46"
     },
     {
       "kind": "type",

@@ -39,9 +39,9 @@
     "h:TsLeanProofs.NumberGuardErasure.Specs": "external-hypothesis"
   },
   "report": {
-    "bytes": 1097507,
+    "bytes": 1101691,
     "format": "tsl-report/1",
-    "sha256": "97adc7221813e3c9ca3d583ccb95a18b4f931531e23b21251d6ba02436efd3c4"
+    "sha256": "47bf1ef42bba21ed5e2248f2e42ee08fe0cacaea742fdd0bc4dd744f5c4e51a7"
   },
   "steps": {
     "audit": "pass",
@@ -51,16 +51,16 @@
     "translate": "pass"
   },
   "summary": {
-    "built": 248,
-    "declarations": 323,
+    "built": 252,
+    "declarations": 327,
     "declarationsWithProvenTheorems": 155,
-    "extracted": 248,
+    "extracted": 252,
     "extractionRefused": 75,
     "proven": 586,
     "theorems": 586,
     "theoremsAboutNoDeclaration": 116,
     "theoremsWithExternalHypotheses": 20,
-    "translated": 248,
+    "translated": 252,
     "translationRefused": 0,
     "unproven": 0
   },
