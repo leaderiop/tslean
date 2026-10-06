@@ -3,9 +3,9 @@ id: T-CLAIM-03
 title: "analyze and smt report raw facts; claims judges BOUNDED and REFUTED; the SMT ladder has one owner"
 phase: CLAIM
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-CLAIM-03
+claimed_at: 2026-10-06T03:00Z
 size: M
 priority: critical-path
 depends_on: [T-CLAIM-01, T-CLAIM-06, T-RUN-04, T-PS-17]
@@ -22,7 +22,7 @@ touches:
 kpis: [TSL-S8]
 adrs: [ADR-EL-015]
 evidence: []
-ccr: null
+ccr: CCR-EL-214
 decision: [D-08, D-10]
 findings: [C08.3, C08.7]
 fulfils: []

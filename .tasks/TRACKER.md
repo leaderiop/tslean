@@ -15,11 +15,11 @@
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 9 | 66 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
-| [CLAIM](epics/CLAIM/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 53 % |
+| [CLAIM](epics/CLAIM/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 4 | 0 | 7 | 53 % |
 | [CHK](epics/CHK/README.md) | 10 | 1 | 0 | 0 | 0 | 0 | 17 | 0 | 28 | 62 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 11 | 48 % |
 | [SRC](epics/SRC/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 62 | 3 | 0 | 0 | 0 | 0 | 99 | 0 | 164 | 66 % |
+| **all** | 61 | 4 | 0 | 0 | 0 | 0 | 99 | 0 | 164 | 66 % |
 
 Sizes: S = 90, M = 52, L = 22 · remaining effort ≈ 71 agent-days (S = ½, M = 1½, L = 4).
 
@@ -27,9 +27,7 @@ Sizes: S = 90, M = 52, L = 22 · remaining effort ≈ 71 agent-days (S = ½, M =
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-CLAIM-03](epics/CLAIM/tasks/T-CLAIM-03-analyze-reads-claims.md) | analyze and smt report raw facts; claims judges BOUNDED and REFUTED; the SMT ladder has one owner | soundness | M | smt | — |
+_None._
 
 ## 3. External waits
 
@@ -176,11 +174,11 @@ Sizes: S = 90, M = 52, L = 22 · remaining effort ≈ 71 agent-days (S = ½, M =
 | C07.14 | The TSIR golden layout has two owners: `goldenFileName` is defined in `cli/src/corpus.ts`… | T-PIPE-10 (`done`) | closed |
 | C08.1 | The PROVEN rule (kernel replay passes and every axiom is allowed) is written four times. | T-CLAIM-01 (`done`), T-CLAIM-02 (`done`), T-CLAIM-06 (`done`) | closed |
 | C08.2 | `ALLOWED_AXIOMS` is re-declared in `verify.ts` instead of imported from `kernel-audit.ts`… | T-PIPE-02 (`done`), T-CLAIM-02 (`done`) | closed |
-| C08.3 | The SMT verdict ladder is split over three modules: `solveOne` (query tiers), `replayOnce… | T-CLAIM-03 (`todo`) | open |
+| C08.3 | The SMT verdict ladder is split over three modules: `solveOne` (query tiers), `replayOnce… | T-CLAIM-03 (`claimed`) | open |
 | C08.4 | No component produces TESTED(K, seed), although ADR-EL-015 and ARCHITECTURE §6 define it. | T-CLAIM-04 (`done`), T-CLAIM-05 (`todo`) | open |
 | C08.5 | No component produces ASSUMED, although the front end records an assumption register in T… | T-CLAIM-02 (`done`), T-CLAIM-05 (`todo`) | open |
 | C08.6 | No report combines PROVEN, BOUNDED, TESTED, REFUTED and ASSUMED per property; the rule "n… | T-CLAIM-05 (`todo`) | open |
-| C08.7 | Evidence documents (`tsl-report/0`, `smt-analyze/2`, the DRT report) do not record which … | T-CLAIM-01 (`done`), T-CLAIM-02 (`done`), T-CLAIM-03 (`todo`), T-CLAIM-04 (`done`), T-CLAIM-05 (`todo`) | open |
+| C08.7 | Evidence documents (`tsl-report/0`, `smt-analyze/2`, the DRT report) do not record which … | T-CLAIM-01 (`done`), T-CLAIM-02 (`done`), T-CLAIM-03 (`claimed`), T-CLAIM-04 (`done`), T-CLAIM-05 (`todo`) | open |
 | C08.8 | `claimInvariants` prints a recorded non-finite summary count (NaN, Infinity) as "recorded… | T-CLAIM-05 (`todo`) | open |
 | C08.9 | Spec/diagnostic gap. T-CLAIM-04 cites "EL-COMP-013 §7" for `judgeFidelity` and EL-COMP-00… | T-CLAIM-05 (`todo`) | open |
 | C09.1 | `tsapi.ts` only re-exports. About 113 checker calls are spread over 11 front files: `type… | T-CHK-01 (`done`), T-CHK-03 (`done`), T-CHK-04 (`done`), T-CHK-05 (`done`), T-CHK-07 (`done`) | closed |
@@ -436,7 +434,7 @@ T-BLT-08 → T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-CLAIM-01](epics/CLAIM/tasks/T-CLAIM-01-claims-module.md) | claims.ts: the one judgement from evidence to claim level, with moduleHash for freshness | `done` | claude-impl-claim01 | M | soundness | W2 | T-PIPE-02 | D-08, D-10 | C08.1, C08.7 | — |
 | [T-CLAIM-02](epics/CLAIM/tasks/T-CLAIM-02-verify-reads-claims.md) | verify reads every level from claims; tsl-report/1 records module hashes; each register entry is ASSUMED | `done` | T-CLAIM-02-implementer | M | soundness | W12 | T-CLAIM-01, T-PIPE-04, T-P2-55, T-VAL-05 | D-08, D-10, D-11 | C08.1, C08.2, C08.5, C08.7 | — |
-| [T-CLAIM-03](epics/CLAIM/tasks/T-CLAIM-03-analyze-reads-claims.md) | analyze and smt report raw facts; claims judges BOUNDED and REFUTED; the SMT ladder has one owner | `todo` | — | M | soundness | W14 | T-CLAIM-01, T-CLAIM-06, T-RUN-04, T-PS-17 | D-08, D-10 | C08.3, C08.7 | — |
+| [T-CLAIM-03](epics/CLAIM/tasks/T-CLAIM-03-analyze-reads-claims.md) | analyze and smt report raw facts; claims judges BOUNDED and REFUTED; the SMT ladder has one owner | `claimed` | impl-T-CLAIM-03 | M | soundness | W14 | T-CLAIM-01, T-CLAIM-06, T-RUN-04, T-PS-17 | D-08, D-10 | C08.3, C08.7 | — |
 | [T-CLAIM-04](epics/CLAIM/tasks/T-CLAIM-04-drt-report-hashes.md) | DRT reports record module hashes, and TESTED(K, seed) is defined as agreeing cases | `done` | implementer-claim04 | S |  | W13 | T-CLAIM-01, T-RUN-03, T-PIPE-05, T-P4-07 | D-08, D-10 | C08.4, C08.7 | — |
 | [T-CLAIM-05](epics/CLAIM/tasks/T-CLAIM-05-report-command.md) | ts-lean report: the combined per-property claims report and its gate (TSL-S8) | `todo` | — | M | soundness | W15 | T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-06, T-OUT-02 | D-08, D-10 | C08.8, C08.4, C08.5, C08.6, C08.7, C08.9 | T-PS-07 |
 | [T-CLAIM-06](epics/CLAIM/tasks/T-CLAIM-06-rejudge-declaration-theorems-and-summary.md) | claimInvariants re-judges every per-declaration theorem status and recomputes the tsl-report/1 summary counts from the recorded evidence | `done` | implementer-T-CLAIM-06 | S | soundness | W13 | T-CLAIM-02 | D-08 | C08.1 | — |
