@@ -3,9 +3,9 @@ id: T-CLAIM-04
 title: "DRT reports record module hashes, and TESTED(K, seed) is defined as agreeing cases"
 phase: CLAIM
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: implementer-claim04
+claimed_at: 2026-10-06T00:30Z
 size: S
 priority: normal
 depends_on: [T-CLAIM-01, T-RUN-03, T-PIPE-05, T-P4-07]
@@ -21,7 +21,7 @@ touches:
 kpis: [TSL-S3]
 adrs: [ADR-EL-014, ADR-EL-015]
 evidence: []
-ccr: null
+ccr: CCR-EL-212
 decision: [D-08, D-10]
 findings: [C08.4, C08.7]
 fulfils: []
