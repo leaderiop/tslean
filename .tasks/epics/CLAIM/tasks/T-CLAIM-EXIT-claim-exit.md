@@ -8,7 +8,7 @@ owner: impl-T-CLAIM-EXIT
 claimed_at: 2026-10-06T07:38:05Z
 size: S
 priority: normal
-depends_on: [T-CLAIM-01, T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-05, T-CLAIM-06]
+depends_on: [T-CLAIM-01, T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-05, T-CLAIM-06, T-CLAIM-07, T-CLAIM-08, T-CLAIM-09, T-CLAIM-10]
 human_gate: null
 touches:
   - ".tasks/reports/CLAIM-exit.md"

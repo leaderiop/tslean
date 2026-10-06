@@ -26,8 +26,16 @@
 | C08.6 | No report combines the five levels per property; the "never PROVEN on BOUNDED/TESTED evidence" rule has no single enforcement point (T-PS-07) | T-CLAIM-05 (`fulfils: [T-PS-07]`) |
 | C08.7 | Evidence documents do not record module hashes, so stale evidence cannot be detected | T-CLAIM-01 (`moduleHash`, `stale`), T-CLAIM-02 (`tsl-report/1`), T-CLAIM-03 (the `smt-analyze/3` hashes, validated), T-CLAIM-04 (`tsl-drt-report/1`) |
 | C08.8 | A non-finite summary count prints as "recorded null"; per-declaration row statuses are not bound to the recorded steps and hashes | T-CLAIM-05 |
+| C08.10 | No default-stack child test pins `theoremBoundaries` against a 300,000-element `deps` (exit residual R2) | T-CLAIM-08 |
+| C08.11 | Analyze bench entries are anonymous, so the combined report ignores them (R3) | T-CLAIM-09 |
+| C08.12 | `QueryEvidence.exact` is declared and set, never read (R4) | T-CLAIM-07 |
+| C08.13 | The corpus has no `//@ ensures`: BOUNDED and REFUTED are not exercised end to end (R6) | T-CLAIM-10 |
 
 **T-CLAIM-06** (finding C08.1; filed 2026-10-05, `[claude-filer20]`, from the T-CLAIM-02 review): `claimInvariants` did not re-judge `declarations[].theorems[].status` or the `summary` counts (a tampered report passed `validateReport`). Placed right after T-CLAIM-02 and before T-CLAIM-03 and T-CLAIM-05, which also edit `claims.ts` (V8). T-CLAIM-05 is also amended to bind `project.modules[].tsirHash` to the declarations (C08.7).
+
+## Known limits (residuals of the CLAIM exit report, filed 2026-10-06)
+
+`.tasks/reports/CLAIM-exit.md` section 8 listed four residuals with no owning task. They are filed as T-CLAIM-07 (R4, `exact`, critical-path), T-CLAIM-08 (R2, wide `deps` pin), T-CLAIM-09 (R3, bench entry ids) and T-CLAIM-10 (R6, BOUNDED and REFUTED in the corpus, critical-path). The id grammar allows one `T-CLAIM-EXIT`, so there is no second exit task: **the CLAIM epic closes only when T-CLAIM-07, T-CLAIM-08, T-CLAIM-09 and T-CLAIM-10 are `done`**. The validator enforces this through the epic-exit rule: `T-CLAIM-EXIT` depends on them, so it cannot be `done` earlier, and `T-TRK-EXIT` reaches them through it. Order among them (V8): T-CLAIM-07 and T-CLAIM-08 first, then T-CLAIM-09 (needs T-RUN-05, T-RUN-09), then T-CLAIM-10 (needs T-RUN-05/06/09, T-SRC-04, T-BLT-22, T-CHK-14 and regenerates goldens, Lean corpus, digest and the DRT reports last, D-11).
 
 ## Task graph
 
@@ -56,6 +64,12 @@ flowchart TD
   OUT02["T-OUT-02"] --> CLAIM05
   CLAIM05 --> PIPE06["T-PIPE-06"]
   CLAIM05 --> EXIT["T-CLAIM-EXIT"]
+  CLAIM06 --> CLAIM07["T-CLAIM-07<br/>exact (R4)"]
+  CLAIM06 --> CLAIM08["T-CLAIM-08<br/>wide deps pin (R2)"]
+  CLAIM07 --> CLAIM09["T-CLAIM-09<br/>bench ids (R3)"]
+  CLAIM08 --> CLAIM09
+  CLAIM09 --> CLAIM10["T-CLAIM-10<br/>corpus BOUNDED/REFUTED (R6)"]
+  CLAIM10 --> EXIT
   CLAIM05 -.unblocks.-> PS09[".plan T-PS-09, T-P6-03a/b/c"]
   CLAIM04 --> VAL06["T-VAL-06"]
   CLAIM03 --> RUN05["T-RUN-05"]
