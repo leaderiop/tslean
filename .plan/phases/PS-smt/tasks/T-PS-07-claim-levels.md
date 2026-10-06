@@ -3,7 +3,7 @@ id: T-PS-07
 title: "Claim levels in reports + the report-claims gate"
 phase: PS
 lane: evidence
-status: review
+status: in-progress
 owner: impl-T-CLAIM-05
 claimed_at: 2026-10-06T04:19Z
 size: M
@@ -69,3 +69,6 @@ PRD §57: 'Lean kernel checks theorem' is fundamentally different from 'tool say
 ### 2026-10-06T07:00Z · impl-T-CLAIM-05 · claimed → review (delivered by .tasks T-CLAIM-05, D-01 §3)
 - Did: the combined claims report and its gate are delivered in full by `.tasks` T-CLAIM-05 on branch `tsl/T-CLAIM-05-report-command` (`ts-lean report`, `scripts/check-report-claims.mjs`, check step 90, spec 013 §7, CCR-EL-215 in `spec/README.md`). The three acceptance lines are the three of T-CLAIM-05 (exit 0 on the corpus report: `node scripts/check-report-claims.mjs` exit 0; tampered `sorryAx` PROVEN: exit 1; `pnpm check` exit 0, three KNOWN-FAILURE lines): commands and results are in T-CLAIM-05's handoff entry of the same date.
 - Next: the reviewer merges both tasks in one `--ff-only` merge, sets both `done` and regenerates both trackers; T-PS-09 and T-P6-03a/b/c unblock.
+
+### 2026-10-06T07:10Z · rev-T-CLAIM-05 · review → in-progress (changes requested on the delivering task)
+- The delivering `.tasks` T-CLAIM-05 was bounced with findings F1-F4 (validator throws on malformed claims documents, prototype-key summary check, theorem trust lists unbound, two surviving mutations); see its handoff. Acceptance of this task is otherwise met on the corpus (gate exit 0; tampered sorryAx exit 1). Nothing merged.
