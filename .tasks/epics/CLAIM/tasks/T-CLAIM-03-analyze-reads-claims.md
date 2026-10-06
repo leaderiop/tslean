@@ -3,7 +3,7 @@ id: T-CLAIM-03
 title: "analyze and smt report raw facts; claims judges BOUNDED and REFUTED; the SMT ladder has one owner"
 phase: CLAIM
 lane: smt
-status: review
+status: done
 owner: impl-T-CLAIM-03
 claimed_at: 2026-10-06T03:00Z
 size: M
@@ -139,7 +139,7 @@ export async function benchEntryVerdict(solved: readonly SolvedQuery[], replay: 
 - [x] Deletion check: `rg -n 'function aggregateVerdict|type Verdict =|ReplayVerdict|NO_QUERY_REASON = ' packages/cli/src/commands packages/smt/src` → no match.
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0.
 - [x] `pnpm check` exits 0.
-- [ ] `node .tasks/tracker.mjs` exits 0.
+- [x] `node .tasks/tracker.mjs` exits 0.
 
 ## Pitfalls
 - **T-PS-21's bug class.** A function BOUNDED beside an unknown or unconfirmed query must not come back. The whole table is in `claims.test.ts`, and the bench-entry orchestration tests stay here.
@@ -176,3 +176,12 @@ export async function benchEntryVerdict(solved: readonly SolvedQuery[], replay: 
 - Deviations: (1) `queryEvidence` and `benchEntryVerdict` take an optional third argument `subject {fn, mod}` (the interface names two): the evidence's `input`/`ts` are tsl-value/0 JSON, which needs the function's types; without it `input` is `[]`. (2) `replayStatus` and bench entries: the task asked for the three status problems; the bench-entry validation and `confirmedCount` re-judging are additions in the same spirit (a bench REFUTED without a record is the same TSL-S8 hole). (3) `touches` amended (section 6.3, no open task overlaps): `spec/README.md` (CCR-EL-214 register), `packages/cli/test/smt-differential.test.ts` and `packages/smt/test/**` (they read `evidence.verdict`; retargeted to `confirmed`). (4) The acceptance `rg -nE` form does not run on this ripgrep (-E is `--encoding`); run as `rg -n`. (5) `run(argv, analyze = runAnalyze)` is a new optional parameter (test seam for the self-check); main.ts still calls `run(argv)`. (6) `rounds` of the witness is `refinements + 1` (the number of models replayed); D-08 does not define it and the report does not carry it.
 - Open: none filed. Gaps: bench entries have no `module`/`fn` so claims cannot name them beyond `bench.entries[i]`; `analyze` still prints the level words in its stdout (display of judgements, unchanged).
 - Next: T-RUN-05 (encoder and wire contract on `reify.ts`) can build on `confirmed`; T-CLAIM-05 reads `smt-analyze/3` through `claimInvariants` (now also validating `replayStatus` and `bench`). A merge after T-CLAIM-04-style README bumps must keep both Change History entries (README 1.212 is mine, EL-COMP-010 1.8).
+
+### 2026-10-06T06:20Z · reviewer (independent) · review → done
+- Verdict: APPROVED, merged ff-only after rebase onto dfd49b84 (clean; only plan commits had moved; no README/spec conflicts, CCR-EL-214 / README 1.212 / EL-COMP-010 1.8 unchanged).
+- Single owner: rg --hidden over packages, scripts, tests, docs, spec, features finds no `ReplayVerdict`, `aggregateVerdict`, `queryVerdict`, `replayedVerdict` (only change-history prose and a test comment); no level literal assigned outside claims in packages/*/src (scripts `*-pack` read Lean theorem statuses; analyze's only literal uses are reads/stdout label). A record with `confirmed: true` and status outside/failed/timeout comes out unconfirmed (`isConfirmed`); a REFUTED row/bench entry without its record, with a non-running status, a bad module hash or summary is refused by `claimInvariants` before any write.
+- Byte identity: main (dfd49b84) vs branch: corpus, `--bench`, `--project analyze-lean-replay`, and `--lean-replay off` reports cmp identical; stdout identical modulo pnpm banner path.
+- Bench validation and `confirmedCount` re-judge: judged within the soundness intent (same TSL-S8 hole on bench entries), sound, not over-reach.
+- Independent mutations: 8 of 8 killed (isConfirmed ignores status; no stop at confirmed; REFUTED-status rule; non-run rule; bench count; bench spec filter; self-check disabled; spec-first order).
+- Full `pnpm check` on the rebased tree: exit 0, 3 KNOWN-FAILURE lines, 8264 passed; load 7.0 at start, 10.1 at end.
+- Gaps (not filed): see the reviewer report (exact unread by judgeSpec is not a soundness gap; claims cannot re-derive input-violates-spec).
