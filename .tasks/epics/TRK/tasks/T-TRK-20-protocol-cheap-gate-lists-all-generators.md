@@ -56,6 +56,8 @@ PROTOCOL §7's cheap-gate bullet says "the `--check` form of every generator who
   2. **Deleting or rewiring tasks run the full gate.** §7: a task that DELETES or REWIRES code (a removed module or table, a call site moved to a new owner, an import graph change) must run the full `pnpm check` and the complete suites of every package it touched or whose code it imported from, on the final tree, regardless of the cheap-gate rule (T-CHK-21 merged on a cheap gate and broke two translate tests, T-CHK-27). The "not required to run the full `pnpm check`" sentence gains this exception.
   3. **Load flakes.** §7/§9: the "rerun alone" rule for a load-sensitive failure requires the handoff to record `uptime` (1-minute load) at the failing run and at the passing rerun, and the test's file and name; a failure that repeats alone at low load is not a flake.
 
+- **PROTOCOL §9 (merge step; added 2026-10-06, `[claude-filer]`; finding T22).** The T-TRK-23 merge showed a driver script that merged although a check failed after the rebase. §9 gains the sentence: "a post-rebase failure stops the merge: investigate and rerun BEFORE merging, not after". A driver script that merges must exit before the merge on any non-zero post-rebase command. Acceptance: `grep -n 'post-rebase failure stops the merge' .plan/PROTOCOL.md` shows it in §9.
+
 ## Interface
 Documentation only.
 
@@ -71,6 +73,7 @@ Documentation only.
 - [ ] each listed command exits 0 on a clean tree
 - [ ] §14 carries both notes (skipped full check is stated and blocks the merge; worktree hygiene and the orchestrator's stale `tsl-*` listing) — `grep -n 'TSL_MIN_FREE_GB\|stale' .plan/PROTOCOL.md` shows them in §14
 - [ ] §7 and §9 carry the three evidence rules (ticks cite a run and exit code; delete/rewire tasks run the full gate; load flakes record load averages) — `grep -n 'exit code\|DELETES or REWIRES\|load average' .plan/PROTOCOL.md` shows each in §7 or §9
+- [ ] §9 carries the post-rebase rule — `grep -n 'post-rebase failure stops the merge' .plan/PROTOCOL.md` shows it in §9
 - [ ] `pnpm vitest run tests/check-plan.test.ts` exit 0; `node scripts/check-plan.mjs` exit 0
 
 ## Pitfalls
