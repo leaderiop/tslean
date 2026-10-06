@@ -83,6 +83,6 @@ export function constructorModelId(owner: "Map" | "Set"): LibModelId {
 }
 
 /** The only speller of canonical ES model ids from a catalogue ref: `"lib:es/Array#prototype.map"`. */
-export function canonicalModelId(ref: BuiltinRef): LibModelId {
+export function canonicalModelId(ref: Pick<BuiltinRef, "owner" | "member" | "placement">): LibModelId {
   return `lib:es/${ref.owner}#${ref.placement === "instance" ? "prototype." : ""}${ref.member}` as LibModelId
 }
