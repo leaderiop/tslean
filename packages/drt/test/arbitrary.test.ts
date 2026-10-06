@@ -648,3 +648,38 @@ describe("generator power: correlated values and directed pools (T-P4-07)", () =
     expect(disagree.length).toBeGreaterThan(0)
   })
 })
+
+/* ---------------- reviewer pins (T-VAL-06: survivors of the reviewer's mutations) ---------------- */
+
+describe("the form-driven builders keep their positions typed (T-VAL-06 review)", () => {
+  const g = graph([
+    rec("t:v#Loop", [["next", ref("t:v#Loop"), false]]),
+    rec("t:v#Leaf", [["n", numTy, false]]),
+    rec("t:v#Holder", [
+      ["byName", { k: "map", key: strTy, value: ref("t:v#Leaf") }, false],
+      ["maybeLoop", { k: "option", some: ref("t:v#Loop"), none: "undef" }, false],
+      ["yes", { k: "lit", value: true }, false],
+      ["no", { k: "lit", value: false }, false],
+      ["three", { k: "lit", value: 3 }, false],
+    ]),
+  ])
+
+  it("a declaration reached only through a map VALUE is generated (not an empty map), and the boolean literals are exact", () => {
+    const samples = fc.sample(arbitraryFor(ref("t:v#Holder"), g), { numRuns: 200, seed: SEED }) as Record<string, unknown>[]
+    expect(samples.some((h) => (h.byName as Map<string, unknown>).size > 0)).toBe(true)
+    for (const h of samples) {
+      expect(h.yes).toBe(true)
+      expect(h.no).toBe(false)
+      expect(h.three).toBe(3)
+      // An option over a type with no finite value is always none.
+      expect(h.maybeLoop).toBeUndefined()
+    }
+    expect(illTyped(samples, ref("t:v#Holder"), g)).toEqual([])
+  })
+
+  it("a boolean key draws both values", () => {
+    const keys = new Set<unknown>()
+    for (const s of fc.sample(arbitraryFor({ k: "set", elem: { k: "bool" } }, g), { numRuns: 200, seed: SEED }) as Set<unknown>[]) for (const k of s) keys.add(k)
+    expect(keys).toEqual(new Set([true, false]))
+  })
+})
