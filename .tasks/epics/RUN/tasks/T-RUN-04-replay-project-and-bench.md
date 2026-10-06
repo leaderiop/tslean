@@ -3,9 +3,9 @@ id: T-RUN-04
 title: "Lean replay for --project and --bench through the pipeline's oracle build"
 phase: RUN
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-RUN-04
+claimed_at: 2026-10-06T00:30Z
 size: M
 priority: critical-path
 depends_on: [T-RUN-03, T-PIPE-05]
