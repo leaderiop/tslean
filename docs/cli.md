@@ -75,7 +75,10 @@ information and never changes a verdict.
   `<out>.timings.json`, as `oracleBuildMs` (corpus and `--project`) and
   `bench.oracleBuildMs` (`--bench`). It is never in the report and never
   inside any function's or bench entry's `ms`, so the TSL-E5 median stays
-  the replay time.
+  the replay time. That time now covers the Lean side as well as the
+  TypeScript side of each replay (the bench median moved from about 86 ms,
+  TypeScript only, to about 180 ms): compare it only with runs of this
+  version.
 - `--keep-workspace`: the generated workspaces (`--project`, `--bench`) are
   temporary directories removed when the run ends; with this flag they and
   their `.lake` are kept and stdout names each (`analyze: oracle workspace
