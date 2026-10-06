@@ -3,7 +3,7 @@ id: T-TRK-23
 title: "The probe test for an unsolicited oracle line awaits an explicit event instead of a time window, and a real regression still fails it"
 phase: TRK
 lane: drt
-status: review
+status: done
 owner: impl-T-TRK-23
 claimed_at: 2026-10-06T02:07Z
 size: S
@@ -78,3 +78,9 @@ The assertion failed once (expected 1, got 0) in a targeted run at load 6, and p
 - Deviations: 1. The task suggests a promise/barrier or a following request; the single-write ordering guarantee is used instead, since the probe exposes no hook for a test-side barrier and a following request would legitimately attribute a late line to that next run. Accepted by the implementer; reviewer to confirm.
 - Open: none
 - Next: none
+
+### 2026-10-06T04:30Z · reviewer-T-TRK-23 · review → done
+- Verdict: approved. Diff is one test file plus task file; main unchanged since the claim (6a81b582), no rebase needed.
+- Mechanism confirmed real: on the old two-write shape (answer, then the stray line from a setTimeout of 400 ms or 3000 ms) the unchanged test body fails `expected +0 to be 1`; with 0 ms (setImmediate-like) or 30 ms it still passes, because the TS side takes longer than that to settle (the run resolves on Promise.all of both sides). The branch's single write passes. Guarantee: one write(2) of a few dozen bytes is atomic (below PIPE_BUF) and arrives in one `data` chunk; OracleProcess handles all lines of a chunk synchronously (stray counted before any promise continuation of the answer), so the stray is counted on the run that read it. A reply larger than PIPE_BUF could in principle split; the fixture is far below. Spec: probe.ts documents late lines as reported by the next run (T-RUN-03), so the test asserts exactly the same-chunk property the implementation guarantees; late attribution stays legitimate and is not asserted.
+- Acceptance re-run: case 30/30 pass (load 32 to 33); mutations in probe.ts: not counted, counted twice, one-run lag all killed, no survivors; `rg setTimeout|sleep` matches only other cases' fixtures (lines 28 to 35); drt 260, smt 229, cli 561 pass; five gen-*.mjs --check, typecheck:packages, check-front-hygiene, check-plan exit 0. Full pnpm check not run (no gate-triggering path).
+- Gap (not filed): no test where the stray line is genuinely late; the delayed-write reproduction depends on a >=400 ms delay and was not added.
