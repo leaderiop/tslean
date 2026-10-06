@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 76 |
-| `claimed` | 2 |
+| `claimed` | 1 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 199 |
+| `done` | 200 |
 | `dropped` | 3 |
 | **total** | **280** |
 
@@ -282,7 +282,7 @@ Sizes: S = 107, M = 135, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-PS-04](phases/PS-smt/tasks/T-PS-04-smt-replay.md) | Counterexample reification and replay on real TS | smt | M |  | T-PS-03, T-P4-04 |  | `done` | omp-lean-p1-04 |
 | [T-PS-05](phases/PS-smt/tasks/T-PS-05-smt-inputs.md) | SMT-generated DRT inputs for preconditions | smt | S |  | T-PS-03, T-P4-03 |  | `done` | omp-lean-p1-06 |
 | [T-PS-06](phases/PS-smt/tasks/T-PS-06-lean-smt-eval.md) | Evaluate lean-smt (cvc5) for kernel-checked SMT goals | lean | M |  | T-P1-09 |  | `done` | omp-lean-p1-06 |
-| [T-PS-07](phases/PS-smt/tasks/T-PS-07-claim-levels.md) | Claim levels in reports + the report-claims gate | evidence | M | ★ | T-PS-04, T-PS-10, T-PS-12, T-PS-20, T-P2-10, T-P4-05 |  | `claimed` | impl-T-CLAIM-05 |
+| [T-PS-07](phases/PS-smt/tasks/T-PS-07-claim-levels.md) | Claim levels in reports + the report-claims gate | evidence | M | ★ | T-PS-04, T-PS-10, T-PS-12, T-PS-20, T-P2-10, T-P4-05 |  | `done` | impl-T-CLAIM-05 |
 | [T-PS-08](phases/PS-smt/tasks/T-PS-08-analyze-cli.md) | `ts-lean analyze` CLI, bench and analyze report | smt | M |  | T-PS-04, T-PS-05 |  | `done` | omp-lean-p1-04 |
 | [T-PS-09](phases/PS-smt/tasks/T-PS-09-ps09-normative.md) | Normative layer for ADR-EL-015 | evidence | S |  | T-PS-07 |  | `todo` | — |
 | [T-PS-10](phases/PS-smt/tasks/T-PS-10-early-return-encoding.md) | SMT encoder: early returns guard the rest of the body (a false BOUNDED today) | smt | M | ★ | T-PS-03 |  | `done` | omp-smt |
@@ -360,4 +360,3 @@ Sizes: S = 107, M = 135, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
 | [T-BLT-08](../.tasks/epics/BLT/tasks/T-BLT-08-constructor-forms.md) | Constructor forms: new Map(m), new Map(entries) and new Set(s) are translated and agree with Node; other arguments are refused | `claimed` | impl-T-BLT-08 | `packages/cli/test/golden/corpus.report.digest.json`, `packages/tsir/src/builtins/forms.ts`, `packages/tsir/src/builtins/es/collections.ts`, `packages/tsir/src/schema.ts`, `packages/tsir/test/builtins-forms.test.ts`, `packages/tsir/test/walk.test.ts`, `packages/tsir/test/support/positions.ts`, `packages/front/src/lower/expr.ts`, `packages/front/test/collection-constructors.test.ts`, `packages/front/test/ownership-exact.test.ts`, `packages/front/test/ownership-local.test.ts`, `packages/front/test/ownership-params.test.ts`, `packages/front/test/receiver-mutation.test.ts`, `packages/translate/src/facade.ts`, `packages/translate/src/expr.ts`, `packages/translate/test/collection-constructors.test.ts`, `packages/translate/test/fixtures/collection-constructors/**`, `packages/translate/test/expr.test.ts`, `packages/translate/test/stmt.test.ts`, `packages/translate/test/recursive.test.ts`, `lean/TsLean/Map.lean`, `lean/TsLean/Set.lean`, `lean/TsLean/Tests/GridCollections.lean`, `scripts/grids/collections.mjs`, `lean/TsLeanCorpus/**`, `spec/components/015-jscollections-semantics.md`, `spec/components/016-construct-coverage.md`, `spec/components/008-tsl-diagnostics.md`, `packages/front/test/lower-panic.test.ts` |
-| [T-CLAIM-05](../.tasks/epics/CLAIM/tasks/T-CLAIM-05-report-command.md) | ts-lean report: the combined per-property claims report and its gate (TSL-S8) | `claimed` | impl-T-CLAIM-05 | `packages/cli/src/commands/report.ts`, `packages/cli/test/report.test.ts`, `packages/cli/src/claims.ts`, `packages/cli/test/claims.test.ts`, `scripts/check-report-claims.mjs`, `scripts/check-steps/90-report-claims.mjs`, `spec/process/definitions-of-done.md`, `.plan/KPI-GATES.md`, `spec/components/013-tsl-report.md`, `.plan/ARCHITECTURE.md`, `docs/cli.md` |

@@ -3,7 +3,7 @@ id: T-CLAIM-05
 title: "ts-lean report: the combined per-property claims report and its gate (TSL-S8)"
 phase: CLAIM
 lane: evidence
-status: review
+status: done
 owner: impl-T-CLAIM-05
 claimed_at: 2026-10-06T04:19Z
 size: M
@@ -319,3 +319,7 @@ T-CLAIM-04 (merged) cites "EL-COMP-013 §7" for `judgeFidelity`, and EL-COMP-009
 - Commands (unpiped, exit codes) on the final tree: `gen-corpus-lean`, `gen-tsir-goldens`, `gen-loop-examples`, `gen-lean-grids`, `gen-lean-tokens` `--check`: 0 each; `tsc -p packages/tsconfig.json`: 0; `check-front-hygiene`: 0; `spec/scripts/check-registries`, `check-links`, `check-ccr`, `check-dod-table`: 0; `check-plan`: 0; vitest packages/cli 708, smt 229, drt 274, translate 578, front 4463, tsir 1667 tests: exit 0 each; `node scripts/check-report-claims.mjs` (no argument): exit 0 (327 declarations, 47 module hashes). Full `pnpm check`: see the final line of this entry.
 - Deviations: wide fuzz as its own test (above); cap at the command (50,000) rather than in `claimInvariants`. Gaps: a combined `verdictReasons` list can still hold 300,000 entries when `combineClaims` is called as a library on a wide document (the command refuses first; no cap on reasons). Writes under ../qadi: none (census not run).
 - Final gate: full `pnpm check` on the committed tree (HEAD before this line): exit 0, `run-check: all steps passed`, exactly 3 KNOWN-FAILURE lines (the evaluate-decision differential), step 90 ok; uptime at the end 9:14, load 5.17 5.71 5.05 (started at load ~4; no other run-check in `ps`).
+
+### 2026-10-06T09:40Z · rev-T-CLAIM-05 · review → done (APPROVED, round 4; paired T-PS-07 done; merged ff at 907c54fa)
+- F6 verified independently: no call spread of an untrusted array on the report/gate path (only `...args` of fixed size and array/object literal spreads); default-stack `node` probes (not vitest) at every array path to depth 3 of the claims/verify/smt/drt/divergences documents, 7 element kinds, 300k and 1e6 elements, through claimInvariants and checkClaims: 88 child runs, no exception, slowest 8.7 s; the gate (path mode) and `ts-lean report` on 176 wide inputs: report exit 2 (located, bounded stderr), gate exit 0/1, none >2 s, no RangeError. Cap MAX_DOCUMENT_ARRAY = 50,000 stated in spec 013 §7, docs/cli.md and `report --help`. `recorded` bounded (214 chars incl. marker). Mutations: pushAll spread restored -> 10 child tests fail; minOf `Math.min(...xs)` -> 2 fail. Full `pnpm check` on the final tree exit 0, 3 KNOWN-FAILURE lines, step 90 ok.
+- Gap (not filed): restoring `stack.push(...(deps.get(id) ?? []))` in `theoremBoundaries` (claims.ts:218) survives all 16 child tests although a 300,000-element `declarations[].deps` makes it throw RangeError; the shipped code is correct (pushAll). A child case with a wide `deps` would pin it.

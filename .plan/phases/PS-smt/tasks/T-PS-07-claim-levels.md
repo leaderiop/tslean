@@ -3,7 +3,7 @@ id: T-PS-07
 title: "Claim levels in reports + the report-claims gate"
 phase: PS
 lane: evidence
-status: review
+status: done
 owner: impl-T-CLAIM-05
 claimed_at: 2026-10-06T04:19Z
 size: M
