@@ -3,7 +3,7 @@ id: T-VAL-06
 title: "The DRT generator derives inputs through value forms; a declaration without a form is not run, with its oracle refusal text"
 phase: VAL
 lane: drt
-status: review
+status: done
 owner: impl-T-VAL-06
 claimed_at: 2026-10-06T02:06Z
 size: M
@@ -130,7 +130,7 @@ export function heapShapedFor(elemTy: TsirType, codec: ValueCodec, options?: Arb
 - [x] `pnpm ts-lean drt --profile nightly --jobs 8` → ≥ 1 000 000 cases, 0 divergences, 0 harness failures; `git diff .reports/tsl/drt` touches only `notRun` reasons
 - [x] `rg -n "bigint.*no tsl-value|function collectDecls|ctx\.resolve" packages/drt/src/arbitrary.ts` → no match
 - [x] `pnpm check` exits 0
-- [ ] `node .tasks/tracker.mjs` exits 0
+- [x] `node .tasks/tracker.mjs` exits 0
 
 ## Pitfalls
 
@@ -180,3 +180,13 @@ export function heapShapedFor(elemTy: TsirType, codec: ValueCodec, options?: Arb
   5. Not ticked in this entry's claims: `node .tasks/tracker.mjs` on the branch (see above).
 - Open: gap for the planner: committed `.reports/tsl/drt/mutation.json` on main is stale against the harness's own output (details above); suggest regenerating it in a task that lists it. Not filed.
 - Next: the generator now takes `codec` everywhere (`caseArbitrary` already did). A map/set whose key type is a record/array/etc. is a "no generator" refusal (`NO_KEY_GENERATOR`), not an ill-typed sample. Reviewer: regenerate trackers on main, run `node .tasks/tracker.mjs`.
+
+### 2026-10-06T07:30Z · rev-T-VAL-06 · review → done (approved)
+- Verdict: approve. Reviewer pins added (commit after the implementer's): four mutation survivors pinned in `packages/drt/test/arbitrary.test.ts`.
+- Differential (throwaway, deleted): old generator (`git show main:packages/drt/src/arbitrary.ts`) vs new, `argumentsArbitrary` over every corpus function's parameters x 5 seeds (1592606800, 1, 20260927, 42, 7777) x 300 samples: 480 streams, all EQUAL (NaN, -0, Map, Set aware); 12 hand-built keyed types (enum, alias-of-literal, alias-of-enum, string/number/boolean literal keys, nested map/set, recursive record through Map values, array of it) x 5 seeds x 300: EQUAL. Key membership over 1000 samples: enum, literal, alias keys only draw members. Real witness on main: old `Set<[num]>`, `Set<null>`, `Set<undef>`, `Set<option>` sampled ill-typed (75/100 and 43/100 samples fail `encodeAt`: "a map/set key must be a primitive ..."); now `NO_KEY_GENERATOR`. `Set<bigint>` old: private bigint text, new: `NO_KEY_GENERATOR`. A `Set<tuple of literals>` also refuses now (form key `any`; old sampled it, ill-typed by the same rule).
+- Deviation 2 (`type Tree = Tree[]` refused): accepted, one encodability rule; no corpus declaration affected. Deviation 3 (parity per parameter; result/thrown/translator refusals not covered): accepted, the translator-refusal prefix is skipped explicitly and the replaced-first-parameter test proves byte equality over 100+ oracle entries; result/thrown refusals are not parameters of the generator.
+- Mutations (14 of mine, over arbitrary/run + the four test files): killed 9 (run.ts prefix, root form check, strIn leaf, truncated key members, optional never undefined, NO_KEY removed, union rank filter, raw check removed, and equivalent-by-construction `declGraph` record refusal which survives because `recordFieldsOf` throws the same text later: equivalent). Survivors: 5, of which 4 killed by the new pins (bool key constant, declaration only reachable through a map value silently an empty map, option over a type with no finite value, boolean literal field random) and 1 not pinned: swapping the option none/some weights (1:2) changes only the sample stream, which the DRT `pr` report and `drt-mutation` guard (the report is byte-identical).
+- Acceptance (final tree after rebase onto `ba7547b9`, unpiped exit codes): gen-corpus-lean, gen-tsir-goldens, gen-loop-examples, gen-lean-grids, gen-lean-tokens `--check` all 0; `pnpm typecheck:packages` 0; `check-front-hygiene` 0; `check-plan` 0; `rg` acceptance no match (1); `pnpm vitest run packages/drt packages/cli packages/translate packages/smt packages/front packages/tsir` 0 (191 files, 7811 tests); `pnpm ts-lean drt --profile pr --jobs 4` 0 then `--profile nightly --jobs 8` 0 (1000070 cases, 0 divergences, PASS seed 1592606800), `git status .reports` clean (reports byte-identical to committed); `node scripts/drt-mutation.mjs` 0: 290 mutants, killed 234, survived 0, equivalent 6, uncompared 28, outside-only 20, unreachable 2, score 100 % (identical to baseline); its `mutation.json` write was reverted (main's committed file is stale: T-RUN-07's).
+- Full `pnpm check` (uptime before 7:03 load 7.98 / after 7:15 load 13.74) on the pre-rebase tree: exit 0, `ratchet: 8293 tests, 0 unexpected, 3 known failure(s)`; rerun on the rebased final tree recorded in the merge report.
+- Plan edit `dfd49b84` (T-PIPE-06 depends_on += T-VAL-06) and the `touches` amendments are legitimate (V8 on `oracle.test.ts`); `check-plan` clean.
+- Gaps (not filed): `slotsOf` (correlate) still walks `types.resolve` for refs and enum/union layouts instead of the forms (not a refusal rule, but a second type walk); stale committed `.reports/tsl/drt/mutation.json` (T-RUN-07).
