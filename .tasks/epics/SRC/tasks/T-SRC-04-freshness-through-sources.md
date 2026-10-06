@@ -3,9 +3,9 @@ id: T-SRC-04
 title: "Freshness and unique ownership through value sources; every newly admitted shape agrees with Node"
 phase: SRC
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-SRC-04
+claimed_at: 2026-10-06T09:44:34Z
 size: L
 priority: critical-path
 depends_on: [T-SRC-03, T-BLT-02, T-BLT-08, T-FLOW-11, T-P2-55, T-BLT-17]
@@ -32,7 +32,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-216
 decision: [D-09, D-10, D-11]
 findings: [C11.1, C11.4]
 fulfils: []
