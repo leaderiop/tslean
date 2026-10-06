@@ -904,3 +904,86 @@ describe("interior aliases of a held value (T-P0-44)", () => {
     expect(analysis([letXs, loop(values, []), pushXs, ret(XS, ARR)])).toEqual([])
   })
 })
+
+/** T-SRC-04: "locally allocated" is `isFreshStorage` (`value-sources.ts`), not a hand-listed set of node kinds. Each
+ * shape below was refused with TSL-E300 only because the old allocation predicate did not list it (a conditional, a cast, a logical
+ * expression, a fresh-container result of a library call, a returns-the-operand mutator over a fresh operand); each
+ * fails on `main` and passes here. Extracted with `keepReceiverMutation` (production still refuses a receiver mutation
+ * on a local at TSL-E313; the ownership passes are exercised on the IR they will see). */
+describe("T-SRC-04 locally allocated is fresh storage (TSL-E300)", () => {
+  const FRESH_SHAPES = "packages/front/test/fixtures/fresh-shapes/tsconfig.json"
+  let cached: ReturnType<typeof extractProgram> | undefined
+  const extractedFreshShapes = () => (cached ??= extractProgram(FRESH_SHAPES, { repoRoot: repositoryRoot(), keepReceiverMutation: true }))
+  const outcomeOf = async (name: string) => (await extractedFreshShapes()).outcomes.find((o) => o.decl === `v:packages/front/test/fixtures/fresh-shapes/input.ts#${name}`)
+
+  const ADMITTED: ReadonlyArray<readonly [string, string]> = [
+    ["const t = c ? [] : []; t.push(1)", "condFresh"],
+    ["const t = xs.slice(); t.push(1)", "sliceFresh"],
+    ["const t = [1, 2] as number[]; t.push(3)", "castFresh"],
+    ["const t = xs.slice() || [1]; t.push(2)", "logicFresh"],
+    ["const t = a.concat(b); t.push(1)", "concatFresh"],
+    ["const t = xs.map((x) => x + 1); t.push(1)", "mapFresh"],
+    ["const t = [3, 1, 2].sort(); t.push(4)", "sortFresh"],
+    ["t = c ? [] : [1]; t.push(2) (every reaching definition allocates)", "reassignFresh"],
+    ["const o = { ...(t ? { a: 1 } : {}) }; t.push(1) (a `when` test is read, not stored)", "whenTestRead"],
+  ]
+  for (const [shape, name] of ADMITTED) {
+    it(`admits ${shape} (T-SRC-04; was TSL-E300)`, async () => {
+      expect(await outcomeOf(name), name).toMatchObject({ status: "extracted", codes: [] })
+    })
+  }
+
+  it("the admitted locals are owned: the facts the translator reads", async () => {
+    const { program } = await extractProgram(FRESH_SHAPES, { repoRoot: repositoryRoot(), keepReceiverMutation: true, reportOwnershipOnly: true })
+    const analysis = analyzeLocalMutation(program)
+    for (const [, name] of ADMITTED) {
+      const found = fnResult(program, analysis, name)
+      expect(found.violations, name).toEqual([])
+      expect(found.ownership?.ownedLocals.length, `${name} owns its local`).toBeGreaterThan(0)
+    }
+  })
+
+  it("control: a literal stays accepted", async () => {
+    expect(await outcomeOf("literalFresh")).toMatchObject({ status: "extracted" })
+  })
+
+  for (const [shape, name] of [
+    ["const t = c ? xs : [0]; t.push(1): a conditional with a shared arm", "condShared"],
+    ["const t = xs.sort(); t.push(1): sort returns its (shared) operand", "sortShared"],
+    ["const t = xs as number[]; t.push(1): a cast of a shared value", "castShared"],
+    ["t = c ? [0] : xs; t.push(2): a rebinding to a shared value", "reassignShared"],
+    ["const t = items.slice(); t[0].n = 1: the copy holds its source's elements", "sliceElementWrite"],
+    ["const o = [t ? t : t]; t.push(1): the branch VALUE of a conditional is kept", "condArmKept"],
+    ["const e = o.a; o.a.n = 7: a field read hands out a value the root holds", "fieldReadAlias"],
+  ] as const) {
+    it(`keeps refusing ${shape} (T-SRC-04 negative control)`, async () => {
+      const outcome = await outcomeOf(name)
+      expect(outcome, name).toMatchObject({ status: "refused" })
+      expect(outcome?.codes, name).toContain("TSL-E300")
+    })
+  }
+
+  it("a conditional's test is read, its branch value is kept (synthetic: the lowering refuses a non-boolean test, TSL-E103)", () => {
+    const NUMS: TsirType = { k: "array", elem: { k: "num" }, readonly: false }
+    const xsId = "l:f_xs"
+    const yId = "l:f_y"
+    const literal: TsirExpr = { k: "array", items: [], type: NUMS, span }
+    const letXs: TsirStmt = { k: "let", id: xsId as never, name: "xs", type: NUMS, mutable: false, init: literal }
+    const xs: TsirExpr = { k: "var", ref: xsId as never, type: NUMS, span }
+    const bindY = (value: TsirExpr): TsirStmt => ({ k: "let", id: yId as never, name: "y", type: NUMS, mutable: false, init: value })
+    const push: TsirStmt = { k: "expr", expr: { k: "extCall", ext: "x:es/Array#prototype.push" as never, receiver: xs, args: [{ k: "lit", value: 1, type: { k: "num" }, span }], type: { k: "num" }, span } }
+    const codes = (body: readonly TsirStmt[]) => analyzeLocalMutation(syntheticProgram([{ name: "f", body }])).violations.map((x) => x.code)
+    const cond = (test: TsirExpr, then: TsirExpr, other: TsirExpr): TsirExpr => ({ k: "cond", test, then, else: other, type: NUMS, span })
+    // `xs` is only TESTED: it is not stored in `y`, so it has not escaped when it is pushed to.
+    expect(codes([letXs, bindY(cond(xs, literal, literal)), push])).toEqual([])
+    // Control: `xs` is a BRANCH value, so `y` holds it and the push is refused.
+    expect(codes([letXs, bindY(cond({ k: "lit", value: 1, type: { k: "bool" }, span } as never, xs, literal)), push])).toEqual(["TSL-E300"])
+  })
+
+  it("a returned-operand alias still reaches the root: the write through the alias is refused, not the fresh chain", async () => {
+    const { program } = await extractProgram(FRESH_SHAPES, { repoRoot: repositoryRoot(), keepReceiverMutation: true, reportOwnershipOnly: true })
+    const analysis = analyzeLocalMutation(program)
+    expect(fnResult(program, analysis, "sortShared").violations.map((x) => x.code)).toContain("TSL-E300")
+    expect(fnResult(program, analysis, "sortFresh").violations).toEqual([])
+  })
+})

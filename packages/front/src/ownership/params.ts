@@ -3,7 +3,8 @@ import { paramMutationFacts } from "../effects.ts"
 import { builtinCallOf, builtinRef, builtinRow, libCallThrows, type TypeResolver } from "@ts-lean/tsir/builtins"
 import { programTypeResolver } from "../throws.ts"
 import type { LibraryRegistry } from "../registry/index.ts"
-import { argumentOwnershipOracle, holdsSharedValue, type ArgumentOwnership } from "./local.ts"
+import { argumentOwnershipOracle, type ArgumentOwnership } from "./local.ts"
+import { isUniquelyOwned } from "../value-sources.ts"
 
 /** Owned-parameter mutation: call-site uniqueness and the throw-path rule
  * (T-P3-05, spec 007 §4 R-UniqueParam and §8 R-ThrowPath).
@@ -84,16 +85,6 @@ interface CallSite {
   /** `local@spanStart` keys of the argument references themselves — the
    * call site's own reads do not count against last-use. */
   readonly argRefs: Set<string>
-}
-
-/** Allocations in the caller: fresh values no other reference can reach. A
- * literal that HOLDS another name's value (`{ inner: a }`, `[a]`, `{ ...p }`) is
- * fresh storage around a shared value: a write below the argument's own slots
- * reaches `a`, while the backward function's updated literal is dropped
- * (reviewer of T-P0-44; the local-argument case is T-P0-43's `holdsShared`). */
-function isFreshAllocation(expr: TsirExpr): boolean {
-  const literal = expr.k === "object" || expr.k === "array" || expr.k === "spreadUpdate" || expr.k === "spreadMerge"
-  return literal && !holdsSharedValue(expr)
 }
 
 function collectCallSites(fn: TsirFunction, sites: CallSite[], localSpans: Map<LocalId, number[]>): void {
@@ -575,7 +566,10 @@ export function analyzeParamOwnership(
           })
           continue
         }
-        if (isFreshAllocation(arg)) continue
+        // A fresh allocation holding nothing another name reaches (`isUniquelyOwned`, `value-sources.ts`): a
+        // literal, a constructor, a conditional or a cast of those. `{ inner: a }` is fresh storage around a
+        // shared value (55baac12) and is not owned: a write below the argument reaches `a`.
+        if (isUniquelyOwned(arg)) continue
         // Last use: the argument local's final reference in the caller is
         // this call's argument position.
         if (arg.k === "var") {

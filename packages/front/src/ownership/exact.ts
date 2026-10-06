@@ -1,7 +1,6 @@
 import { fieldValueType, isPrimitiveType, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
-import { isFreshTemporary } from "../lower/receiver-mutation.ts"
-import { identitySources, valueShape, writeCallOf } from "../value-sources.ts"
+import { identitySources, isFreshStorage, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
 
 /** Exactness analysis for reflective operations (T-P3-04, spec 007 §6).
@@ -361,7 +360,7 @@ function writesObjects(fn: TsirFunction, mutators: ReadonlySet<string>, deep: bo
     },
     expr: (expr) => {
       const call = writeCallOf(expr)
-      if (call !== undefined && !(call.operand !== null && isFreshTemporary(call.operand))) writes = true
+      if (call !== undefined && !(call.operand !== null && isFreshStorage(call.operand))) writes = true
       if (expr.k === "call" && mutators.has(String(expr.callee))) writes = true
     },
   })

@@ -44,7 +44,7 @@ type ResultRelation =
 
 /** The ONLY place in this module that reads built-in facts: the catalogue row's `result`
  * relation (`@ts-lean/tsir/builtins`, T-BLT-02). `part`, `value` and `opaque` are all "may be, or
- * be part of, any operand" here: narrowing `part` to its receiver is T-SRC-04's, with probes. */
+ * be part of, any operand" here (a sound over-approximation: loud, never silent). */
 function resultRelation(expr: Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>): ResultRelation {
   const call = builtinCallOf(expr)
   if (call === undefined) return { k: "other" }
@@ -112,15 +112,15 @@ function operands(expr: TsirExpr, except?: TsirExpr): TsirExpr[] {
   return out
 }
 
-/** The values an object-source list stores. A `when` test is counted too: it is
- * read, not stored, but the pre-T-SRC-03 analyses counted it (`holdsSharedValue`,
- * `valueFlow`), so it stays a held operand until T-SRC-04 probes narrowing it. */
+/** The values an object-source list stores. A `when` test is read, not stored
+ * (`...(opts ? a : b)` tests `opts`' truthiness and copies one of the branches), so it
+ * is not one of the merge's values (T-SRC-04 narrowed it: before, the test was counted
+ * as held, as the old shared-contents predicate and `valueFlow` did). */
 function sourceValues(list: readonly ObjectSource[], out: TsirExpr[]): void {
   for (const source of list) {
     if (source.k === "props") for (const field of source.fields) out.push(field.value)
     else if (source.k === "spread") out.push(source.value)
     else {
-      out.push(source.test)
       sourceValues(source.then, out)
       sourceValues(source.else, out)
     }
@@ -134,6 +134,19 @@ const part = (children: readonly TsirExpr[]): ValueSource[] => children.filter((
 
 function assertNever(value: never): never {
   throw new Error(`ts-lean internal error: value sources reached an unhandled node ${JSON.stringify(value)}`)
+}
+
+/** A fresh container built by a callback (`xs.map(f)`, `Array.from(xs, f)`, `xs.flatMap(f)`) holds what
+ * the callback RETURNS. A callback value does not say what it returns (a closure's captures are its only
+ * sources; the module constants and calls in its body are not), so a callback with a non-primitive result
+ * makes the container hold a value of unknown origin. A callback returning a primitive stores nothing. */
+function callbackResults(expr: TsirExpr): ValueSource[] {
+  const returnsReference = exprParts(expr).some((part) => {
+    if (Array.isArray(part)) return false
+    const type = (part as TsirExpr).type
+    return type.k === "fn" && !isPrimitiveType(type.result)
+  })
+  return returnsReference ? [{ k: "opaque" }] : []
 }
 
 /** How the value of `expr` relates to the values of its direct operands: one
@@ -189,7 +202,7 @@ export function valueShape(expr: TsirExpr): ValueShape {
       const relation = resultRelation(expr)
       switch (relation.k) {
         case "fresh":
-          return shape(true, held(operands(expr)))
+          return shape(true, [...held(operands(expr)), ...callbackResults(expr)])
         case "operand":
           return shape(false, [{ k: "is", of: relation.operand, retyped: false }, ...part(operands(expr, relation.operand))])
         case "view":
@@ -226,7 +239,8 @@ type MutableRoots = { same: Set<LocalId>; part: Set<LocalId>; view: Set<LocalId>
 
 const emptyRoots = (): MutableRoots => ({ same: new Set(), part: new Set(), view: new Set(), held: new Set(), opaque: false })
 
-const everyRoot = (roots: ValueRoots): Set<LocalId> => new Set([...roots.same, ...roots.part, ...roots.view, ...roots.held])
+/** Every local a value reaches, whatever the class. */
+export const everyRoot = (roots: ValueRoots): Set<LocalId> => new Set([...roots.same, ...roots.part, ...roots.view, ...roots.held])
 
 /** The roots of the value of `expr`, folding {@link valueShape} transitively. */
 export function valueRoots(expr: TsirExpr): ValueRoots {
@@ -292,12 +306,52 @@ export function isFreshStorage(expr: TsirExpr): boolean {
 }
 
 /** Fresh storage that holds no value another name can reach: no local held (a
- * fresh literal around a shared value is not uniquely owned, 55baac12) and no
- * value of unknown origin. */
+ * fresh literal around a shared value is not uniquely owned, 55baac12), no value of
+ * unknown origin, and no local reached through a `part` source. The last is what the
+ * other operands of a returns-operand mutator are (`new Map().set(k, a)`, `[].fill(a)`):
+ * the call stores them into the fresh operand, so the container now holds `a`. A
+ * `part` root of a fresh value is therefore a held value, never a harmless one. */
 export function isUniquelyOwned(expr: TsirExpr): boolean {
   if (!isFreshStorage(expr)) return false
   const roots = valueRoots(expr)
-  return roots.held.size === 0 && !roots.opaque
+  return roots.held.size === 0 && roots.part.size === 0 && roots.view.size === 0 && !roots.opaque
+}
+
+/** Why `expr` is not fresh storage: a one-line human reason naming the source that makes it
+ * so (`the local \`xs\``, `the result of a call`), or `undefined` when it is fresh. The
+ * reason follows the `is` sources (a conditional, a cast, a returned operand) down to the
+ * first value that is not fresh. `params` are the ids of the function's parameters; they
+ * only sharpen the wording of a local. */
+export function freshnessWitness(expr: TsirExpr, params: ReadonlySet<string> = new Set()): string | undefined {
+  if (isFreshStorage(expr)) return undefined
+  const stale = valueShape(expr).sources.filter(isSource).find((source) => !isFreshStorage(source.of))
+  if (stale !== undefined) return freshnessWitness(stale.of, params)
+  return describeValue(expr, params)
+}
+
+/** A value that is not an allocation, described by where it comes from. */
+function describeValue(expr: TsirExpr, params: ReadonlySet<string>): string {
+  switch (expr.k) {
+    case "var": {
+      const ref = String(expr.ref)
+      const name = ref.slice(ref.indexOf(":") + 1).replace(/^.*#/, "")
+      if (ref.startsWith("v:")) return `the module constant \`${name}\``
+      return params.has(ref) ? `the parameter \`${name}\`` : `the local \`${name}\``
+    }
+    case "field":
+      return `the field \`${expr.name}\` of ${describeValue(expr.obj, params)}`
+    case "index":
+      return `an element of ${describeValue(expr.arr, params)}`
+    case "call":
+      return "the result of a call"
+    case "libCall":
+    case "extCall":
+      return "the result of a call"
+    case "libConst":
+      return "a library constant"
+    default:
+      return "a value that is not fresh storage"
+  }
 }
 
 /** The leaf expressions whose value `expr` evaluates to, following `is` sources

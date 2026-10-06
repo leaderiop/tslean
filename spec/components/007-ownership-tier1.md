@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.12 |
-> | Effective Date | 2026-10-05 |
+> | Revision | 1.13 |
+> | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.13 (2026-10-06): CCR-EL-217 — T-SRC-04 (C11.1, C11.4; D-09, D-10 §7, D-11) defines the freshness of a value by ONE rule and widens acceptance to match. §1 gains **fresh storage** and **uniquely owned**; **locally allocated** is now "every reaching definition is fresh storage". §4 (R-UniqueParam) accepts an argument that is uniquely owned, and §4a (R-ReceiverMutation) a mutated operand that is fresh storage, where each listed its own cases (`isAllocation` had no conditional, logical expression, cast or fresh-container result; `isFreshTemporary` no logical expression and no opaque constructor; `isFreshAllocation` no constructor, conditional, cast or fresh-container result). Behaviour change, an acceptance widening and never a new refusal: `const t = c ? [] : []; t.push(1)`, `const t = xs.slice(); t.push(1)`, `const t = [1, 2] as number[]; t.push(3)` (TSL-E300); `(xs.slice() || [1]).push(2)` (TSL-E313); `touch(new Map())`, `touch(c ? [] : [1])`, `touch([1] as number[])` (TSL-E301) are no longer refused for freshness. Every one is a fresh top-level allocation (and, for §4, one that holds only fresh or primitive values) and agrees with Node (`packages/translate/test/fresh-shapes.test.ts`). Not widened: `touch({ inner: a })` and every fresh value that holds a shared one (`new Map().set(k, a)`, `[].fill(a)`, `[b].concat(a)`, `xs.slice()`: the copy holds its source's elements), which stay refused (55baac12). A closure is fresh storage holding its captures; a container built by a callback that returns a reference holds a value of unknown origin. A `when` test, a conditional's test and an index key are read, not held. No diagnostic code is added. |
 > | Change History | 1.12 (2026-10-05): CCR-EL-208 — T-FLOW-11 (C01.7, C03.1; D-02, D-10 §7) makes the relation at an opaque call site total. §6 *Non-record values* replaces the open-ended list of constructors ("a parameter type none of these … is not related; such a call's argument is then an opaque value to the model") by the rule table R1 to R9 over the checker adapter's decoded types, the catalogue's `libTypeFacts` replacing the `ELEMENT_CONTAINERS` name table: a union, an intersection, an iterable-like reference, a tuple, a callable type and an index-signature type are related by a named rule, a type no declared record is reachable in is related vacuously (R8), and any other parameter type is a residual that is related vacuously when the argument holds no non-record value (R9a) and otherwise refused `TSL-E305` (R9b); no residual kind is ASSUMED (R9c has no producer). Behaviour change: a call whose parameter type was silently left unrelated (an intersection or tuple the mapper refuses, a type parameter, a mapped or conditional type) is now related or refused. No diagnostic code is added. Review round 2 (same revision): the characters of a string-like argument are typed `string`, never the argument's literal or enum type (an equal union constituent no longer absorbs their flow); a `Set`'s and a generator's element and a `Map`'s entry tuple have checker types, so such arguments are related, not over-refused; two containers of different kinds at R1 are a residual; the catalogue's `libTypeFacts` also names `Set`, `ReadonlySet`, `MapIterator` and `Generator`. Known limit: a generic constraint (`<T extends Iterable<Len>>(x: T)`) is related through the instantiated parameter, the argument's own type; only a package callee can have one and relating through it needs the uninstantiated signature and the base constraint of its type parameter, which the closed adapter does not offer. Review round 1 (same revision): an argument union is split into its own constituents and a union parameter's constituents the value is not assignable to never absorb a flow (nested sites carry checker types; elsewhere every constituent must be related); a value the callee passes that the mapper does not take is related to the function's parameter at any depth (`reachesRecord`), and a rest parameter's element is modelled; template-literal and string-mapping parameters are inert. |
 > | Change History | 1.11 (2026-10-05): CCR-EL-201 — T-BLT-05 (C03.9, C03.10, C03.2; D-03 §7, D-10 §3) re-expresses R-Exact's reflective list (§6) and the refused realm operations (§10) as catalogue facts and deletes the text-keyed tables. §4a names the built-in catalogue (`packages/tsir/src/builtins/`, `facts.writes`) instead of the receiver-mutation table T-BLT-02 deleted from `packages/front/src`. §6's reflective reads are the catalogue rows whose `facts.reflects` is set — `Object.keys`/`values`/`entries`/`getOwnPropertyNames`/`getOwnPropertyDescriptors`/`getOwnPropertyDescriptor`/`getOwnPropertySymbols`/`hasOwn`, `Object.assign` (its sources), `Object.prototype.hasOwnProperty`/`propertyIsEnumerable`, `Reflect.has`/`get`/`ownKeys`/`getOwnPropertyDescriptor` and `JSON.stringify` (deep) — read by `ownership/exact.ts#reflectiveReads` through `builtinCallOf`; `ownership/exact.ts` no longer keeps `OWN_KEY_READERS`, the loose `Object`/`JSON` owner test or T-BUG-05's `REFLECTIVE_READERS`. §10's refused operations are the rows whose `facts.realm` is `refused` (twelve: `Reflect.get`/`set`/`has`/`ownKeys`/`defineProperty`/`setPrototypeOf`/`deleteProperty`, `Object.defineProperty`/`defineProperties`/`setPrototypeOf`, `new Proxy`, `Proxy.revocable`), recognised in `lower/expr.ts#lowerCall` by resolved origin; `ownership/realm.ts#realmOperationRefusal(ref)` spells the message from the ref and `REALM_REFUSED`/`REFLECTED_OPERATIONS`/`reflectedOperationRefusal` are gone. No rule changes: the refused set and the diagnostics are T-BUG-05's. `structuredClone` is a global function with no catalogue member (a bare global identifier has no owner symbol); it is refused earlier (TSL-E213) and is not a row. |
 > | Change History | 1.10 (2026-10-05): CCR-EL-202 — T-FLOW-07 (C01.5; D-02 Decision 8) replaces the black-box `widening-flows.test.ts` with the source guard `conversion-point-guard.test.ts`; §6 now names the guard, which keeps the translator to one conversion point (`convert.ts`, applied once in `emitExpr`). No rule changes.
@@ -45,7 +46,20 @@ JavaScript counterexample showing what the functional model would get wrong with
   literal, a `Map`/`Set` construction, a string or number literal, or a call to a
   constructor of an exact record. A value introduced by a `let` in the same function has
   the allocation site of its initializer.
-- **Locally allocated** — a local whose every reaching definition allocates in the
+- **Fresh storage** — a value no other reference reaches because the expression that
+  produces it creates it: an allocation site, a closure, the result of a built-in that
+  allocates its result (`slice`, `map`, `filter`, `concat`, `Object.keys`, a constructor, …),
+  or an expression that IS fresh storage: a conditional or a logical expression of fresh
+  storage, a cast of it, or a built-in that returns its operand (`sort`, `Map#set`,
+  `Object.assign`) over it. One rule, `isFreshStorage` of `packages/front/src/value-sources.ts`
+  (D-09): the ownership analyses (§3, §4, §4a) and the exactness and effect passes read it
+  instead of each listing node kinds. Only the TOP-LEVEL storage is fresh: a copy
+  (`xs.slice()`) holds its source's elements, and `{ inner: a }` holds `a`.
+- **Uniquely owned** — fresh storage that holds no value another name, or the outside,
+  reaches: no local, parameter or capture it holds, no value of unknown origin (a call
+  result, a module constant, what a callback returns), and none stored into it by a mutator
+  that returns it (`new Map().set(k, a)`, `[].fill(a)`). `isUniquelyOwned`, same module.
+- **Locally allocated** — a local whose every reaching definition is fresh storage in the
   analyzed function. A parameter is **never** locally allocated: its owner is the caller.
 - **Owner** — the unique party entitled to mutate a value: the allocation site's function
   for locally allocated values, the caller for parameters.
@@ -119,9 +133,12 @@ move is a use-after-move and refused with `TSL-E300` as well.
 ## 4. Uniqueness at call sites
 **R-UniqueParam.** Precondition: a parameter is mutated (declared in the function's
 `EffectSummary.mutatesParams`) only if the analysis proves, for **every** call site of the
-function, that the argument expression is uniquely owned at the call: a fresh allocation,
-or a last use (no other reference is reachable afterwards, including in the caller's
-later statements). Refusal when any call site fails: `TSL-E301`.
+function, that the argument expression is uniquely owned at the call: **uniquely owned fresh
+storage** (§1: a literal, a `Map`/`Set` construction, a conditional, a logical expression or
+a cast of those, a returns-operand mutator over one, holding nothing shared), or a last use
+(no other reference is reachable afterwards, including in the caller's later statements).
+Fresh storage around a shared value (`touch({ inner: a })`) is not uniquely owned: a write
+below the argument's own slots reaches `a`. Refusal when any call site fails: `TSL-E301`.
 
 The translation is then the backward function: the callee returns the updated value and
 the caller rebinds it. Call sites that pass a borrow (read-only, no mutation anywhere in
@@ -145,20 +162,24 @@ unknown-owner argument somewhere is refused — not downgraded per site.
 `Map`/`Set`/`WeakMap`/`WeakSet` `set`, `add`, `delete`, `clear`, `getOrInsert*`; typed
 array, `Date`, `DataView`, `ArrayBuffer` writers; iterator advance; and the statics
 `Object.assign`/`defineProperty`/`freeze`/… and `Reflect`/`Atomics` writers, whose
-mutated operand is the FIRST argument) is admitted only when the mutated operand is a
-**fresh temporary**: an expression that allocates the value the call mutates, so no
-name, parameter, field or other expression can observe the update. The table is
+mutated operand is the FIRST argument) is admitted only when the mutated operand is
+**fresh storage** (§1; the older text called it a *fresh temporary*): an expression that allocates
+the value the call mutates, or is it, so no name, parameter, field or other expression can observe
+the update. The table is
 the built-in catalogue (`packages/tsir/src/builtins/`, the `facts.writes` of each row), checked member by member against the TypeScript
 lib declarations. Every other operand (a local, a parameter, a field or element reached
 through either, a module constant, the result of a call, a conditional with a shared arm)
 is refused: `TSL-E313`.
 
-The fresh temporaries are an array literal (spread included), an object literal or
-spread, `new Map()`/`new Set()`, the result of a built-in that allocates its result
-(`slice`, `map`, `filter`, `concat`, `flat`, `split`, `Object.keys`, `Array.from`, the
-`to*` copies, …), a cast of one, and a chain of mutators that return their operand over
-one (`[...xs].sort().reverse()`). A local that holds a fresh value is not tracked: it is a
-local receiver.
+The fresh storage an operand may be is, by the one rule of §1: an array literal (spread
+included), an object literal or spread, `new Map()`/`new Set()`, the result of a built-in
+that allocates its result (`slice`, `map`, `filter`, `concat`, `flat`, `split`,
+`Object.keys`, `Array.from`, the `to*` copies, …), a conditional or a logical expression of
+fresh storage (`c ? [] : [1]`, `xs.slice() || [1]`), a cast of one, and a chain of mutators
+that return their operand over one (`[...xs].sort().reverse()`). A local that holds a fresh
+value is not tracked: it is a local receiver. The diagnostic names the source that makes the
+operand not fresh (`freshnessWitness`: `the local \`out\``, `the parameter \`p\``, `the result
+of a call`).
 
 *Why a refusal and not R-Escape/R-UniqueParam.* Those rules describe when an update may be
 carried by a backward function. The translator does not thread the update today

@@ -1,7 +1,11 @@
+import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { LocalId, TsirExpr, TsirType } from "@ts-lean/tsir"
-import { identitySources, isFreshStorage, isUniquelyOwned, valueRoots, valueShape, type ValueSource } from "../src/value-sources.ts"
-import { lit, local, meta, span } from "../../tsir/test/support/positions.ts"
+import { walkStmts, type LocalId, type TsirExpr, type TsirStmt, type TsirType } from "@ts-lean/tsir"
+import { builtinCallOf } from "@ts-lean/tsir/builtins"
+import { freshnessWitness, identitySources, isFreshStorage, isUniquelyOwned, valueRoots, valueShape, type ValueSource } from "../src/value-sources.ts"
+import { exprPositions, lit, local, meta, span } from "../../tsir/test/support/positions.ts"
+import { extractCached } from "./support/extract-cache.ts"
+import { paramMutationFacts } from "../src/effects.ts"
 
 // Synthetic TSIR. `local`, `lit` and `meta` come from the shared position helpers
 // (T-FLOW-01); every reference-carrying node here has a non-primitive type.
@@ -102,7 +106,7 @@ const table: { readonly [K in TsirExpr["k"]]: readonly Case[] } = {
   ],
   spreadMerge: [
     {
-      name: "fresh storage holding every source value, a conditional spread included",
+      name: "fresh storage holding every source value, a conditional spread included; its test is only read",
       expr: {
         k: "spreadMerge",
         sources: [
@@ -112,9 +116,9 @@ const table: { readonly [K in TsirExpr["k"]]: readonly Case[] } = {
         ...ref,
       },
       allocates: true,
-      // The `when` test is counted as held (pre-T-SRC-03 `holdsSharedValue` / `valueFlow` did), until T-SRC-04.
-      sources: [`held(${a})`, "held(l:t)", `held(${b})`],
-      roots: { held: [a, "l:t", b] },
+      // The `when` test is read, not stored (T-SRC-04 narrowed it: before, it was counted as held).
+      sources: [`held(${a})`, `held(${b})`],
+      roots: { held: [a, b] },
     },
   ],
   array: [
@@ -261,5 +265,284 @@ describe("identitySources", () => {
   it("a returns-operand mutator and valueOf are their operand", () => {
     expect(identitySources(ext("x:es/Array#prototype.sort", xs, [ys]), within)).toEqual([xs])
     expect(identitySources(ext("x:es/Object#prototype.valueOf", xs), within)).toEqual([xs])
+  })
+})
+
+// --- T-SRC-04: the freshness predicates are these two queries ------------------------------------
+
+const logic = (op: "or" | "and", l: TsirExpr, r: TsirExpr): TsirExpr => ({ k: "logic", op, l, r, ...ref })
+const ctor = (owner: "Map" | "Set", args: TsirExpr[] = []): TsirExpr => lib(`lib:es/${owner}#constructor`, null, args)
+const fnOf = (result: TsirType): TsirType => ({ k: "fn", params: [], result, throws: null })
+const callback = (result: TsirType): TsirExpr => ({ k: "lambda", params: [], body: [], captures: [], type: fnOf(result), span })
+const callbackVar = (name: string, result: TsirType): TsirExpr => ({ k: "var", ref: local(name), type: fnOf(result), span })
+
+interface Admission {
+  readonly name: string
+  readonly expr: TsirExpr
+  /** `isFreshStorage` / `isUniquelyOwned` now, and (`was`) under the three predicates this task replaced. */
+  readonly fresh: boolean
+  readonly owned: boolean
+  readonly was: { readonly allocation: boolean; readonly temporary: boolean; readonly freshArg: boolean }
+}
+const A = (allocation: boolean, temporary: boolean, freshArg: boolean) => ({ allocation, temporary, freshArg })
+
+/** One row per shape T-SRC-04 admits, its negative controls, and the conservative clauses it removed. `was` is
+ * what the old allocation predicate (TSL-E300), the old fresh-temporary predicate (TSL-E313) and the old fresh-argument predicate (TSL-E301) answered. */
+const ADMISSIONS: readonly Admission[] = [
+  // The admitted set (each also has a front test in ownership-local / receiver-mutation / ownership-params).
+  { name: "c ? [] : [] (a conditional of allocations)", expr: cond(v("t"), arrayOf(), arrayOf()), fresh: true, owned: true, was: A(false, true, false) },
+  { name: "xs.slice() (a fresh-container result): fresh, but it holds xs", expr: ext("x:es/Array#prototype.slice", xs), fresh: true, owned: false, was: A(false, true, false) },
+  { name: "[1, 2] as number[] (a cast of an allocation)", expr: cast(arrayOf(lit(1), lit(2))), fresh: true, owned: true, was: A(false, true, false) },
+  { name: "[] as number[] || [1] (a logical expression of allocations)", expr: logic("or", cast(arrayOf()), arrayOf(lit(1))), fresh: true, owned: true, was: A(false, false, false) },
+  { name: "xs.slice() && [1] (a logical expression of a fresh-container result)", expr: logic("and", ext("x:es/Array#prototype.slice", xs), arrayOf(lit(1))), fresh: true, owned: false, was: A(false, false, false) },
+  { name: "new Map() (a modelled constructor)", expr: ctor("Map"), fresh: true, owned: true, was: A(true, true, false) },
+  { name: "new Set() (a modelled constructor)", expr: ctor("Set"), fresh: true, owned: true, was: A(true, true, false) },
+  { name: "an opaque constructor (extCall) is fresh: the catalogue says it allocates", expr: ext("x:es/Map#constructor", undefined), fresh: true, owned: true, was: A(false, false, false) },
+  { name: "[3, 1].sort() (a returns-operand mutator over a fresh operand)", expr: ext("x:es/Array#prototype.sort", arrayOf(lit(3), lit(1))), fresh: true, owned: true, was: A(false, true, false) },
+  { name: "new Map().set(k, 1) over a primitive value", expr: ext("x:es/Map#prototype.set", lib("lib:es/Map#constructor", null), [lit(1), lit(2)]), fresh: true, owned: true, was: A(false, true, false) },
+  { name: "[1].map(x => x + 1): the callback returns a primitive, nothing is stored", expr: lib("lib:es/Array#prototype.map", arrayOf(lit(1)), [callback({ k: "num" })]), fresh: true, owned: true, was: A(false, true, false) },
+  { name: "Object.freeze({}) returns its fresh operand", expr: ext("x:es/ObjectConstructor#freeze", undefined, [objectOf()]), fresh: true, owned: true, was: A(false, true, false) },
+  { name: "a closure is a fresh allocation holding its captures", expr: { k: "lambda", params: [], body: [], captures: [], ...ref }, fresh: true, owned: true, was: A(false, false, false) },
+  // Negative controls: stay refused / not owned.
+  { name: "{ inner: a } holds the shared local (55baac12)", expr: objectOf(xs), fresh: true, owned: false, was: A(true, true, false) },
+  { name: "c ? xs : [] has a shared arm", expr: cond(v("t"), xs, arrayOf()), fresh: false, owned: false, was: A(false, false, false) },
+  { name: "xs as number[] is a cast of a shared value", expr: cast(xs), fresh: false, owned: false, was: A(false, false, false) },
+  { name: "xs || [1]: the left operand is shared", expr: logic("or", xs, arrayOf(lit(1))), fresh: false, owned: false, was: A(false, false, false) },
+  { name: "xs.sort() IS the shared xs", expr: ext("x:es/Array#prototype.sort", xs), fresh: false, owned: false, was: A(false, false, false) },
+  { name: "xs.sort(cmp) still IS xs", expr: ext("x:es/Array#prototype.sort", xs, [callbackVar("cmp", { k: "num" })]), fresh: false, owned: false, was: A(false, false, false) },
+  { name: "new Map().set(k, a): the fresh map now HOLDS the shared a (a part source of a returns-operand mutator)", expr: ext("x:es/Map#prototype.set", lib("lib:es/Map#constructor", null), [lit(1), xs]), fresh: true, owned: false, was: A(false, true, false) },
+  { name: "[].fill(a) stores the shared a", expr: ext("x:es/Array#prototype.fill", arrayOf(), [xs]), fresh: true, owned: false, was: A(false, true, false) },
+  { name: "[b].concat(a) copies the shared a and b", expr: lib("lib:es/Array#prototype.concat", arrayOf(ys), [xs]), fresh: true, owned: false, was: A(false, true, false) },
+  { name: "[1].map(f) with a shared callback f returning a reference holds what f returns", expr: lib("lib:es/Array#prototype.map", arrayOf(lit(1)), [callbackVar("f", ARR)]), fresh: true, owned: false, was: A(false, true, false) },
+  { name: "[1].map(() => table) with a callback returning a reference may hold a module constant", expr: lib("lib:es/Array#prototype.map", arrayOf(lit(1)), [callback(ARR)]), fresh: true, owned: false, was: A(false, true, false) },
+  { name: "[[b]] nests the shared b", expr: arrayOf(arrayOf(ys)), fresh: true, owned: false, was: A(true, true, false) },
+  { name: "[f()] holds a call result", expr: arrayOf({ k: "call", callee: "v:input.ts#f" as never, args: [], ...ref }), fresh: true, owned: false, was: A(true, true, false) },
+  { name: "a closure capturing a holds a", expr: { k: "lambda", params: [], body: [], captures: [local("a")], ...ref }, fresh: true, owned: false, was: A(false, false, false) },
+  // The conservative clauses removed: an operand that is only READ is not held.
+  { name: "{ ...(t ? a : b) }: the `when` test is read, not stored", expr: { k: "spreadMerge", sources: [{ k: "when", test: v("t"), then: [{ k: "spread", value: arrayOf() }], else: [] }], ...ref }, fresh: true, owned: true, was: A(true, true, false) },
+  { name: "[xs[i]]: the index key is read, the array is held", expr: arrayOf({ k: "index", arr: xs, index: ys, ...ref }), fresh: true, owned: false, was: A(true, true, false) },
+]
+
+describe("T-SRC-04 isFreshStorage / isUniquelyOwned, one row per admitted shape and control", () => {
+  for (const row of ADMISSIONS) {
+    it(row.name, () => {
+      expect(isFreshStorage(row.expr), "isFreshStorage").toBe(row.fresh)
+      expect(isUniquelyOwned(row.expr), "isUniquelyOwned").toBe(row.owned)
+      expect(freshnessWitness(row.expr) === undefined, "freshnessWitness is undefined exactly when fresh").toBe(row.fresh)
+    })
+  }
+
+  it("widens acceptance and never narrows it: every row the old predicates accepted is still accepted", () => {
+    for (const row of ADMISSIONS) {
+      if (row.was.allocation) expect(isFreshStorage(row.expr), `${row.name} (allocation)`).toBe(true)
+      if (row.was.temporary) expect(isFreshStorage(row.expr), `${row.name} (temporary)`).toBe(true)
+      if (row.was.freshArg) expect(isUniquelyOwned(row.expr), `${row.name} (fresh argument)`).toBe(true)
+    }
+    const widened = ADMISSIONS.filter((row) => (row.fresh && !row.was.allocation) || (row.fresh && !row.was.temporary) || (row.owned && !row.was.freshArg))
+    expect(widened.length).toBeGreaterThan(10)
+  })
+})
+
+describe("freshnessWitness names the source that makes a value non-fresh", () => {
+  it("a local, a module constant, a field, an element, a call result", () => {
+    expect(freshnessWitness(xs)).toBe("the local `a`")
+    expect(freshnessWitness(moduleConst)).toBe("the module constant `table`")
+    expect(freshnessWitness(field(xs))).toBe("the field `inner` of the local `a`")
+    expect(freshnessWitness({ k: "index", arr: xs, index: lit(0), ...ref })).toBe("an element of the local `a`")
+    expect(freshnessWitness({ k: "call", callee: "v:input.ts#f" as never, args: [], ...ref })).toBe("the result of a call")
+    expect(freshnessWitness(ext("x:es/Array#prototype.find", arrayOf(), [ys]))).toBe("the result of a call")
+  })
+  it("the parameters sharpen the wording of a local", () => {
+    expect(freshnessWitness(xs, new Set(["l:a"]))).toBe("the parameter `a`")
+    expect(freshnessWitness(field(xs), new Set(["l:a"]))).toBe("the field `inner` of the parameter `a`")
+  })
+  it("follows a conditional, a logical expression, a cast and a returned operand to the shared source", () => {
+    expect(freshnessWitness(cond(v("t"), arrayOf(), xs))).toBe("the local `a`")
+    expect(freshnessWitness(logic("or", arrayOf(), cast(ys)))).toBe("the local `b`")
+    expect(freshnessWitness(ext("x:es/Array#prototype.sort", xs))).toBe("the local `a`")
+    expect(freshnessWitness(cond(v("t"), arrayOf(), arrayOf()))).toBeUndefined()
+  })
+  it("a primitive has no storage to be fresh", () => {
+    expect(freshnessWitness(lit(1))).toBe("a value that is not fresh storage")
+  })
+})
+
+// --- the position sweep (D-09 Open risks, T-P3-14 style) --------------------------------------------
+
+const PROBES = { fresh: { k: "array", items: [], type: ARR, span } as TsirExpr, shared: v("a") } as const
+const retype = (e: TsirExpr): TsirExpr => ({ ...e, type: ARR }) as TsirExpr
+/** Every `lit` leaf of the expression replaced by `probe` (every value position holds the probe at once). */
+function fill(node: unknown, probe: TsirExpr): unknown {
+  if (Array.isArray(node)) return node.map((child) => fill(child, probe))
+  if (node === null || typeof node !== "object") return node
+  const record = node as Record<string, unknown>
+  if (record.k === "lit") return probe
+  return Object.fromEntries(Object.entries(record).map(([key, value]) => [key, key === "type" || key === "span" ? value : fill(value, probe)]))
+}
+
+/** `[freshProbe: fresh, owned; sharedProbe: fresh, owned]` for the probe in ONE position of a kind (the siblings
+ * are the number literals the position table fixes). A new expression kind fails to compile here. */
+type Row = readonly [boolean, boolean, boolean, boolean]
+const NEVER: Row = [false, false, false, false]
+const HOLDS: Row = [true, true, true, false] // allocates; owned only when the probe is fresh
+const SWEEP: { readonly [K in TsirExpr["k"]]: Readonly<Record<string, Row>> } = {
+  lit: {},
+  libConst: {},
+  var: {},
+  field: { field: NEVER },
+  index: { index: NEVER, "index.index": NEVER },
+  call: { call: NEVER },
+  libCall: { libCall: NEVER, "libCall.args": NEVER },
+  extCall: { extCall: NEVER, "extCall.args": NEVER },
+  num: { num: NEVER },
+  strConcat: { strConcat: NEVER },
+  eq: { eq: NEVER, "eq.l": NEVER },
+  not: { not: NEVER },
+  typeTest: { typeTest: NEVER },
+  yieldStar: { yieldStar: NEVER },
+  // A conditional and a logical expression are fresh only when EVERY value operand is: the sibling is a number literal.
+  logic: { logic: NEVER, "logic.l": NEVER },
+  cond: { cond: NEVER, "cond.then": NEVER, "cond.test": NEVER },
+  // The cast is the probe.
+  assumeCast: { assumeCast: [true, true, false, false] },
+  object: { object: HOLDS, "exprField.value": HOLDS },
+  spreadUpdate: { spreadUpdate: HOLDS, "spreadUpdate.base": HOLDS },
+  // A `when` test is read, never held: the shared probe in it leaves the merge uniquely owned.
+  spreadMerge: {
+    spreadMerge: HOLDS,
+    "spreadMerge.props": HOLDS,
+    "spreadMerge.spread": HOLDS,
+    "spreadMerge.when.test": [true, true, true, true],
+    "spreadMerge.when.then": HOLDS,
+    "source.when.else": HOLDS,
+  },
+  array: { "expr.array.items": HOLDS, "array.item": HOLDS, array: HOLDS },
+  // A closure holds its captures; the probe in its body is not a capture.
+  lambda: { lambda: [true, true, true, true], "lambda.stmt-body": [true, true, true, true] },
+}
+
+/** The same, with the probe in EVERY value position at once (`fill`): a conditional and a logical expression are the probe. */
+const FILLED: { readonly [K in TsirExpr["k"]]: Row | undefined } = {
+  lit: undefined,
+  libConst: undefined,
+  var: undefined,
+  field: [false, false, false, false],
+  index: [false, false, false, false],
+  call: [false, false, false, false],
+  libCall: [false, false, false, false],
+  extCall: [false, false, false, false],
+  num: [false, false, false, false],
+  strConcat: [false, false, false, false],
+  eq: [false, false, false, false],
+  not: [false, false, false, false],
+  typeTest: [false, false, false, false],
+  yieldStar: [false, false, false, false],
+  logic: [true, true, false, false],
+  cond: [true, true, false, false],
+  assumeCast: [true, true, false, false],
+  object: [true, true, true, false],
+  spreadUpdate: [true, true, true, false],
+  spreadMerge: [true, true, true, false],
+  array: [true, true, true, false],
+  lambda: [true, true, true, true],
+}
+
+describe("the position sweep: a fresh literal and a shared local in every position of the position table", () => {
+  it("every position has an expectation, and every expectation a position", () => {
+    const seen = new Set<string>()
+    for (const [name, wrap] of exprPositions) {
+      const kind = wrap(PROBES.fresh).k
+      expect(Object.hasOwn(SWEEP[kind], name), `no expectation for position ${name} (kind ${kind})`).toBe(true)
+      seen.add(`${kind}/${name}`)
+    }
+    const expected = Object.entries(SWEEP).flatMap(([kind, rows]) => Object.keys(rows).map((name) => `${kind}/${name}`))
+    expect([...seen].sort()).toEqual(expected.sort())
+  })
+
+  for (const [name, wrap] of exprPositions) {
+    it(`position ${name}: one probe, siblings are literals`, () => {
+      const kind = wrap(PROBES.fresh).k
+      const [freshFresh, freshOwned, sharedFresh, sharedOwned] = SWEEP[kind][name] as Row
+      const withFresh = retype(wrap(PROBES.fresh))
+      const withShared = retype(wrap(PROBES.shared))
+      expect([isFreshStorage(withFresh), isUniquelyOwned(withFresh)], `${name} with a fresh literal`).toEqual([freshFresh, freshOwned])
+      expect([isFreshStorage(withShared), isUniquelyOwned(withShared)], `${name} with a shared local`).toEqual([sharedFresh, sharedOwned])
+    })
+  }
+
+  it("with the probe in every value position at once, the kind's rule is visible: a conditional / logical expression / cast IS its operand", () => {
+    const kinds = new Set<TsirExpr["k"]>()
+    for (const [name, wrap] of exprPositions) {
+      const kind = wrap(PROBES.fresh).k
+      const expectation = FILLED[kind]
+      if (expectation === undefined) continue
+      kinds.add(kind)
+      for (const [probeName, probe] of [["fresh", PROBES.fresh], ["shared", PROBES.shared]] as const) {
+        const filled = retype(fill(wrap(lit(7)), probe) as TsirExpr)
+        const [fresh, owned] = probeName === "fresh" ? [expectation[0], expectation[1]] : [expectation[2], expectation[3]]
+        expect([isFreshStorage(filled), isUniquelyOwned(filled)], `${name} filled with a ${probeName} probe`).toEqual([fresh, owned])
+      }
+    }
+    expect([...kinds].sort()).toEqual(Object.entries(FILLED).filter(([, row]) => row !== undefined).map(([kind]) => kind).sort())
+  })
+})
+
+// --- the corpus census (moved from receiver-mutation.test.ts) ---------------------------------------------
+
+describe("every receiver-mutating call of every extracted corpus declaration is on fresh storage", () => {
+  it("accounts for each call of the fixtures corpus (T-P0-47): the same walk the lowering uses leaves none", async () => {
+    const { program } = await extractCached("tsconfig.json", resolve(decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, "")), "fixtures"))
+    const census: string[] = []
+    const inspect = (decl: string, body: readonly TsirStmt[] | TsirExpr): void => {
+      const visit = (e: TsirExpr): void => {
+        if (e.k !== "extCall" && e.k !== "libCall") return
+        const id = e.k === "extCall" ? e.ext : e.model
+        const written = builtinCallOf(e)
+        if (written === undefined || written.row.facts.writes === null) return
+        const operand = written.row.facts.writes.operand === "receiver" ? e.receiver : e.args[0]
+        census.push(`${decl} ${id} ${operand === undefined || operand === null ? "none" : isFreshStorage(operand) ? "fresh" : "SHARED"}`)
+      }
+      if (Array.isArray(body)) walkStmts(body as readonly TsirStmt[], { expr: visit })
+      else visit(body as TsirExpr)
+    }
+    for (const module of program.modules) {
+      for (const fn of module.functions) inspect(fn.id, fn.body)
+    }
+    expect(census.filter((line) => !line.endsWith(" fresh"))).toEqual([])
+    // The one mutating call the corpus keeps: the sort of a spread copy in visible-fields,
+    // a facade call since T-P2-29 (`TsLean.Array.sortDefaultStr`).
+    expect(census).toEqual(["v:apps/visible-fields.ts#unionFields lib:es/Array#prototype.sort fresh"])
+  })
+})
+
+// --- the parameter-mutation flow reads the relation class by class (T-SRC-04 removed the "part of every operand" clause) ---
+
+describe("paramMutationFacts reads a returned operand as the operand, not as part of everything it holds", () => {
+  const P = local("p") as LocalId
+  const Q = local("q") as LocalId
+  const T = local("t") as LocalId
+  const binding = (id: LocalId, name: string, init: TsirExpr): TsirStmt => ({ k: "let", id, name, type: ARR, mutable: false, init })
+  const p = v("p")
+  const q = v("q")
+  const t = v("t")
+  const writeT: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: T }, name: "n" }, value: lit(1) }
+  const assign = ext("x:es/ObjectConstructor#assign", undefined, [q, objectOf()])
+
+  it("`const q = { inner: p }; const t = Object.assign(q, {}); t.n = 1` writes q's own slot, never p", () => {
+    // `t` IS `q`: a write to its own slot is a write to `q`. `q` merely HOLDS `p`, so `p` is not mutated.
+    const facts = paramMutationFacts([binding(Q, "q", objectOf(p)), binding(T, "t", assign), writeT], [P])
+    expect(facts.direct).toEqual([])
+  })
+
+  it("control: a write BELOW t's own slots reaches what q holds, `p`", () => {
+    const deep: TsirStmt = { k: "assign", target: { k: "field", base: { k: "field", base: { k: "local", local: T }, name: "inner" }, name: "n" }, value: lit(1) }
+    const facts = paramMutationFacts([binding(Q, "q", objectOf(p)), binding(T, "t", assign), deep], [P])
+    expect(facts.direct).toEqual([P])
+  })
+
+  it("control: a part of the parameter (a field read) is written through its own slots", () => {
+    const facts = paramMutationFacts([binding(T, "t", field(p)), writeT], [P])
+    expect(facts.direct).toEqual([P])
+    expect(t.k).toBe("var")
   })
 })

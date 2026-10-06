@@ -3,7 +3,7 @@ id: T-SRC-04
 title: "Freshness and unique ownership through value sources; every newly admitted shape agrees with Node"
 phase: SRC
 lane: front
-status: claimed
+status: in-progress
 owner: impl-T-SRC-04
 claimed_at: 2026-10-06T09:44:34Z
 size: L
@@ -29,6 +29,7 @@ touches:
   - "lean/TsLeanCorpus/**"
   - ".reports/tsl/census/qadi.json"
   - "spec/components/007-ownership-tier1.md"
+  - "spec/README.md"
 kpis: []
 adrs: []
 evidence: []

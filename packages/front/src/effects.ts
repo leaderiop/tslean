@@ -1,6 +1,5 @@
 import { exprParts, walkStmts, type DeclId, type LocalId, type Place, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt } from "@ts-lean/tsir"
-import { isFreshTemporary } from "./lower/receiver-mutation.ts"
-import { valueRoots, valueShape, writeCallOf, type ValueRoots } from "./value-sources.ts"
+import { isFreshStorage, valueRoots, writeCallOf, type ValueRoots } from "./value-sources.ts"
 
 /** Refine every function's `EffectSummary.throws` to a fixpoint over the
  * module-local call graph (T-P0-10): a function throws if its body throws,
@@ -107,25 +106,10 @@ const rootsOf = (reach: Reach): Set<LocalId> => union(reach.same, reach.part, re
 
 const project = (roots: ValueRoots): Reach => ({ same: roots.same, part: union(roots.part, roots.view), holds: roots.held })
 
-/** The value flow of `expr` (see {@link Reach}).
- *
- * Kept conservative until T-SRC-04 (probe first): a built-in that returns one
- * of its operands (`xs.sort()`, `o.valueOf()`) is `is` its operand in
- * `value-sources.ts`, but this pass has always read such a result as a PART of
- * every operand (a callee may hand back a part of what it was given), so a
- * result reached through `cond`/`logic`/`assumeCast` is taken from the whole
- * operand set, not class by class. */
-function flowOf(expr: TsirExpr): Reach {
-  const terminals: Reach[] = []
-  const visit = (node: TsirExpr): void => {
-    const identical = valueShape(node).sources.filter((source) => source.k === "is")
-    if (identical.length === 0) terminals.push(project(valueRoots(node)))
-    else if (node.k === "libCall" || node.k === "extCall") terminals.push({ same: NONE, part: rootsOf(project(valueRoots(node))), holds: NONE })
-    else for (const source of identical) visit(source.of)
-  }
-  visit(expr)
-  return { same: union(...terminals.map((t) => t.same)), part: union(...terminals.map((t) => t.part)), holds: union(...terminals.map((t) => t.holds)) }
-}
+/** The value flow of `expr` (see {@link Reach}): its {@link valueRoots}, class by class. A
+ * built-in that returns one of its operands (`xs.sort()`, `o.valueOf()`) is `is` that operand, so
+ * its result is the operand's `same` roots and only the OTHER operands (a comparator) are parts. */
+const flowOf = (expr: TsirExpr): Reach => project(valueRoots(expr))
 
 function placeRootAndDepth(place: Place): { readonly root: LocalId; readonly depth: number } {
   let depth = 0
@@ -275,7 +259,7 @@ export function paramMutationFacts(statements: readonly TsirStmt[], paramIds: re
     },
     expr: (expr) => {
       const call = writeCallOf(expr)
-      if (call !== undefined && call.indirect !== true && call.operand !== null && !isFreshTemporary(call.operand)) {
+      if (call !== undefined && call.indirect !== true && call.operand !== null && !isFreshStorage(call.operand)) {
         mark(expr, resolve(flowOf(call.operand)).is)
       }
       if (expr.k === "call" && String(expr.callee).startsWith("v:")) {

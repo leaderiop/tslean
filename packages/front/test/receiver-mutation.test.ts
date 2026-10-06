@@ -1,10 +1,9 @@
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import { walkStmts, type TsirExpr, type TsirStmt } from "@ts-lean/tsir"
-import { builtinCallOf } from "@ts-lean/tsir/builtins"
+import type { TsirExpr } from "@ts-lean/tsir"
 import { WRITERS, writerOf, type Writer } from "./support/writers.ts"
-import { findReceiverMutations, isFreshTemporary, refuseReceiverMutation } from "../src/lower/receiver-mutation.ts"
+import { findReceiverMutations, refuseReceiverMutation } from "../src/lower/receiver-mutation.ts"
 import { extractProgram } from "../src/extract.ts"
 import { extractCached } from "./support/extract-cache.ts"
 import { exprPositions, lit, meta, stmtPositions } from "../../tsir/test/support/positions.ts"
@@ -162,24 +161,9 @@ describe("T-P0-47 the corpus", async () => {
     for (const d of diagnostics) expect(d.message).toContain("`Map#set` mutates its receiver, the local `groups`")
   })
 
-  it("accounts for every receiver-mutating call of every extracted declaration: each is on a fresh temporary", () => {
-    // The census over the emitted IR, unfiltered: a mutating call with its operand kind.
-    const census: string[] = []
-    const inspect = (decl: string, body: readonly TsirStmt[] | TsirExpr): void => {
-      const visit = (e: TsirExpr): void => {
-        if (e.k !== "extCall" && e.k !== "libCall") return
-        const id = e.k === "extCall" ? e.ext : e.model
-        const written = builtinCallOf(e)
-        if (written === undefined || written.row.facts.writes === null) return
-        const operand = written.row.facts.writes.operand === "receiver" ? e.receiver : e.args[0]
-        census.push(`${decl} ${id} ${operand === undefined || operand === null ? "none" : isFreshTemporary(operand) ? "fresh" : "SHARED"}`)
-      }
-      if (Array.isArray(body)) walkStmts(body as readonly TsirStmt[], { expr: visit })
-      else visit(body as TsirExpr)
-    }
+  it("finds no receiver mutation left in any extracted declaration (the census of fresh storage is in value-sources.test.ts)", () => {
     for (const module of program.modules) {
       for (const fn of module.functions) {
-        inspect(fn.id, fn.body)
         // The same walk the lowering uses must agree that nothing is left.
         expect(findReceiverMutations(fn.body), fn.id).toEqual([])
         expect(refuseReceiverMutation(fn.body), fn.id).toBeUndefined()
@@ -188,10 +172,6 @@ describe("T-P0-47 the corpus", async () => {
         expect(findReceiverMutations(constant.value), constant.id).toEqual([])
       }
     }
-    expect(census.filter((line) => !line.endsWith(" fresh"))).toEqual([])
-    // The one mutating call the corpus keeps: the sort of a spread copy in visible-fields,
-    // a facade call since T-P2-29 (`TsLean.Array.sortDefaultStr`).
-    expect(census).toEqual(["v:apps/visible-fields.ts#unionFields lib:es/Array#prototype.sort fresh"])
   })
 })
 
@@ -199,8 +179,12 @@ describe("T-P0-47 the corpus", async () => {
 
 const idOf = (member: Writer): string => member.id
 
+/** Storage-typed metadata: `valueShape` reads a primitive-typed node as carrying no reference, so a
+ * synthetic container operand must not be typed `num`. */
+const container = { type: { k: "array", elem: { k: "num" }, readonly: false } as const, span: meta.span }
+
 const varOf = (ref: string): TsirExpr => ({ k: "var", ref: ref as never, ...meta })
-const freshArray: TsirExpr = { k: "array", items: [{ k: "spread", value: varOf("l:src") }], ...meta }
+const freshArray: TsirExpr = { k: "array", items: [{ k: "spread", value: varOf("l:src") }], ...container }
 const call = (id: string, operand: TsirExpr, member: Writer): TsirExpr =>
   member.operand === "receiver"
     ? { k: "extCall", ext: id as never, receiver: operand, args: [lit(1)], ...meta }
@@ -210,22 +194,26 @@ const PARAMS = new Set(["l:p"])
 const SHARED_OPERANDS: ReadonlyArray<readonly [string, TsirExpr, string]> = [
   ["local", varOf("l:out"), "the local `out`"],
   ["parameter", varOf("l:p"), "the parameter `p`"],
-  ["field of parameter", { k: "field", obj: varOf("l:p"), name: "items", optionalChain: false, ...meta }, "the field `items` of the parameter `p`"],
-  ["element of local", { k: "index", arr: varOf("l:out"), index: lit(0), ...meta }, "an element of the local `out`"],
+  ["field of parameter", { k: "field", obj: varOf("l:p"), name: "items", optionalChain: false, ...container }, "the field `items` of the parameter `p`"],
+  ["element of local", { k: "index", arr: varOf("l:out"), index: lit(0), ...container }, "an element of the local `out`"],
   ["module constant", varOf("v:input.ts#shared"), "the module constant `shared`"],
-  ["user call result", { k: "call", callee: "v:input.ts#f" as never, args: [], ...meta }, "the result of a call"],
-  ["conditional with a shared arm", { k: "cond", test: lit(1), then: freshArray, else: varOf("l:out"), ...meta }, "a value that is not a fresh temporary"],
-  ["cast of a local", { k: "assumeCast", arg: varOf("l:out"), to: { k: "num" }, assumption: "a:1" as never, ...meta }, "the local `out`"],
+  ["user call result", { k: "call", callee: "v:input.ts#f" as never, args: [], ...container }, "the result of a call"],
+  ["conditional with a shared arm", { k: "cond", test: lit(1), then: freshArray, else: varOf("l:out"), ...container }, "the local `out`"],
+  ["logical expression with a shared operand", { k: "logic", op: "or", l: varOf("l:p"), r: freshArray, ...container }, "the parameter `p`"],
+  ["cast of a local", { k: "assumeCast", arg: varOf("l:out"), to: { k: "num" }, assumption: "a:1" as never, ...container }, "the local `out`"],
 ]
 const FRESH_OPERANDS: ReadonlyArray<readonly [string, TsirExpr]> = [
   ["array literal", freshArray],
-  ["object literal", { k: "object", decl: "t:r" as never, fields: [], ...meta }],
-  ["spread update", { k: "spreadUpdate", base: varOf("l:p"), fields: [], ...meta }],
-  ["new Map", { k: "libCall", model: "lib:es/Map#constructor" as never, form: "Map.new", receiver: null, args: [], ...meta }],
-  ["slice copy", { k: "extCall", ext: "x:es/ReadonlyArray#prototype.slice" as never, receiver: varOf("l:p"), args: [], ...meta }],
-  ["map result", { k: "libCall", model: "lib:es/ReadonlyArray#prototype.map" as never, form: "Array.map", receiver: varOf("l:p"), args: [], ...meta }],
-  ["cast of a literal", { k: "assumeCast", arg: freshArray, to: { k: "num" }, assumption: "a:1" as never, ...meta }],
-  ["conditional of literals", { k: "cond", test: lit(1), then: freshArray, else: freshArray, ...meta }],
+  ["object literal", { k: "object", decl: "t:r" as never, fields: [], ...container }],
+  ["spread update", { k: "spreadUpdate", base: varOf("l:p"), fields: [], ...container }],
+  ["new Map", { k: "libCall", model: "lib:es/Map#constructor" as never, form: "Map.new", receiver: null, args: [], ...container }],
+  ["slice copy", { k: "extCall", ext: "x:es/ReadonlyArray#prototype.slice" as never, receiver: varOf("l:p"), args: [], ...container }],
+  ["map result", { k: "libCall", model: "lib:es/ReadonlyArray#prototype.map" as never, form: "Array.map", receiver: varOf("l:p"), args: [], ...container }],
+  ["cast of a literal", { k: "assumeCast", arg: freshArray, to: { k: "num" }, assumption: "a:1" as never, ...container }],
+  ["conditional of literals", { k: "cond", test: lit(1), then: freshArray, else: freshArray, ...container }],
+  ["logical expression of literals (T-SRC-04; was TSL-E313)", { k: "logic", op: "or", l: freshArray, r: freshArray, ...container }],
+  ["logical expression of a cast and a fresh copy (T-SRC-04)", { k: "logic", op: "and", l: { k: "assumeCast", arg: freshArray, to: { k: "num" }, assumption: "a:1" as never, ...container }, r: { k: "extCall", ext: "x:es/ReadonlyArray#prototype.slice" as never, receiver: varOf("l:p"), args: [], ...container }, ...container }],
+  ["opaque constructor (extCall): the catalogue says it allocates (T-SRC-04)", { k: "extCall", ext: "x:es/Map#constructor" as never, args: [], ...container }],
 ]
 
 describe("T-P0-47 the check over TSIR: every catalogue writer x operand kind", () => {
@@ -275,23 +263,14 @@ describe("T-P0-47 the check over TSIR: every catalogue writer x operand kind", (
   })
 
   it("keeps a fresh receiver fresh through the mutators that return it, and no further", () => {
-    const sort = (operand: TsirExpr): TsirExpr => ({ k: "extCall", ext: "x:es/Array#prototype.sort" as never, receiver: operand, args: [], ...meta })
-    const reverse = (operand: TsirExpr): TsirExpr => ({ k: "extCall", ext: "x:es/Array#prototype.reverse" as never, receiver: operand, args: [], ...meta })
+    const sort = (operand: TsirExpr): TsirExpr => ({ k: "extCall", ext: "x:es/Array#prototype.sort" as never, receiver: operand, args: [], ...container })
+    const reverse = (operand: TsirExpr): TsirExpr => ({ k: "extCall", ext: "x:es/Array#prototype.reverse" as never, receiver: operand, args: [], ...container })
     const pop = (operand: TsirExpr): TsirExpr => ({ k: "extCall", ext: "x:es/Array#prototype.pop" as never, receiver: operand, args: [], ...meta })
     expect(findReceiverMutations(reverse(sort(freshArray)))).toEqual([])
     // Both calls mutate the shared local: sort's receiver, and reverse's (the local itself, returned by sort).
     expect(findReceiverMutations(reverse(sort(varOf("l:out"))))).toHaveLength(2)
     // `pop` returns an ELEMENT, not the array: reversing what it returned is not on a fresh array.
     expect(findReceiverMutations(reverse(pop(freshArray)))).toHaveLength(1)
-  })
-
-  it("a modelled constructor (libCall) is a fresh temporary; an opaque extCall constructor is not proven fresh (T-BLT-11 widens)", () => {
-    const ctor = (k: "libCall" | "extCall"): TsirExpr =>
-      (k === "libCall"
-        ? { k, model: "lib:es/Map#constructor", args: [], ...meta }
-        : { k, ext: "x:es/Map#constructor", args: [], ...meta }) as unknown as TsirExpr
-    expect(isFreshTemporary(ctor("libCall"))).toBe(true)
-    expect(isFreshTemporary(ctor("extCall"))).toBe(false)
   })
 
   it("does not flag reads of a local or parameter, or a package external", () => {
@@ -353,5 +332,44 @@ describe("T-P0-47 the test-only opt-out", () => {
     // The plumbing (option, context field, wrapper) and nothing else.
     expect(users.sort()).toEqual(["packages/front/src/extract.ts", "packages/front/src/lower/context.ts", "packages/front/src/lower/module.ts"])
     expect(reportUsers.sort()).toEqual(["packages/front/src/extract.ts"])
+  })
+})
+
+/** T-SRC-04: the TSL-E313 check calls `isFreshStorage` (`value-sources.ts`). A logical expression of fresh operands was
+ * refused only because the old fresh-temporary predicate did not list `logic`; each admission below fails on `main` and passes here.
+ * Extracted as production does, no test flag. */
+describe("T-SRC-04 a mutation of fresh storage (TSL-E313)", async () => {
+  const { program, outcomes } = await extractCached("packages/front/test/fixtures/fresh-shapes/tsconfig.json", repositoryRoot())
+  const outcome = (name: string) => outcomes.find((o) => o.decl === `v:packages/front/test/fixtures/fresh-shapes/input.ts#${name}`)
+
+  it("admits (xs.slice() || [1]).push(2) (T-SRC-04; was TSL-E313)", () => {
+    expect(outcome("logicTemp")).toMatchObject({ status: "extracted", codes: [] })
+  })
+  it("admits (xs.slice() || [0]).sort() (T-SRC-04; was TSL-E313)", () => {
+    expect(outcome("logicTempSorted")).toMatchObject({ status: "extracted", codes: [] })
+  })
+  it("admits (xs.slice() && xs.slice().reverse()).sort() (T-SRC-04; was TSL-E313)", () => {
+    expect(outcome("logicAndTempSorted")).toMatchObject({ status: "extracted", codes: [] })
+  })
+  it("admits a mutation of fresh storage in a function that reflects on an object: it writes no object `o` is exact against (exact.ts reads isFreshStorage)", () => {
+    expect(outcome("exactAfterFreshMutation")).toMatchObject({ status: "extracted", codes: [] })
+  })
+  it("controls stay accepted: (c ? [0] : [1]).push(2) was accepted (a conditional), and so is a cast of a literal", () => {
+    expect(outcome("condTemp")).toMatchObject({ status: "extracted" })
+    expect(outcome("castTemp")).toMatchObject({ status: "extracted" })
+  })
+  it("controls stay refused: a conditional or a logical expression with a shared operand, and a returned operand that is shared", () => {
+    for (const name of ["condSharedTemp", "logicSharedTemp", "sortSharedTemp"]) {
+      expect(outcome(name), name).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
+    }
+  })
+  it("names the shared source, not a generic reason", () => {
+    const source = readFileSync(resolve(repositoryRoot(), "packages/front/test/fixtures/fresh-shapes/input.ts"), "utf8").split("\n")
+    for (const name of ["condSharedTemp", "logicSharedTemp", "sortSharedTemp"]) {
+      const line = source.findIndex((l) => l.startsWith(`export const ${name} `)) + 1
+      const found = program.diagnostics.filter((d) => d.code === "TSL-E313" && d.span.line === line)
+      expect(found, name).toHaveLength(1)
+      expect(found[0]?.message, name).toContain("the parameter `xs`")
+    }
   })
 })

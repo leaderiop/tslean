@@ -1910,7 +1910,11 @@
           "l:c#2",
           "l:c#3"
         ],
-        "ownedLocals": []
+        "ownedLocals": [
+          "l:results",
+          "l:results#2",
+          "l:results#3"
+        ]
       },
       "params": [
         {

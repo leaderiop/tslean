@@ -9,8 +9,7 @@ import type {
   TsirType,
 } from "@ts-lean/tsir"
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
-import { valueRoots, valueShape, writeCallOf, type WriteCall } from "../value-sources.ts"
-import { isFreshTemporary } from "../lower/receiver-mutation.ts"
+import { everyRoot, isFreshStorage, valueRoots, valueShape, writeCallOf, type WriteCall } from "../value-sources.ts"
 import { PRIMITIVE_KINDS, exprParts, placeExprs, stmtParts, walkExpr, walkStmts, type TsirPart, type TsirVisitor } from "@ts-lean/tsir"
 
 /** The ownership codes this analysis emits. They are registered
@@ -129,11 +128,10 @@ const isPrimitiveExpr = (expr: TsirExpr): boolean => {
   return type !== undefined && PRIMITIVE_KINDS.has(type.k)
 }
 
-const isAllocation = (expr: TsirExpr): boolean => {
-  if (expr.k === "array" || expr.k === "object" || expr.k === "spreadUpdate" || expr.k === "spreadMerge") return true
-  if (expr.k === "libCall") return builtinCallOf(expr)?.ref.placement === "constructor"
-  return false
-}
+/** The node kinds whose value is built of their operands: `scanExpr` reads their sources. */
+const isValueBuilder = (expr: TsirExpr): boolean =>
+  expr.k === "cond" || expr.k === "logic" || expr.k === "assumeCast" || expr.k === "array" || expr.k === "object" ||
+  expr.k === "spreadUpdate" || expr.k === "spreadMerge" || expr.k === "lambda"
 
 const isFunctionValue = (expr: TsirExpr): boolean => (expr as { readonly type?: TsirType }).type?.k === "fn"
 
@@ -220,37 +218,11 @@ function joinContents(all: readonly Contents[], unknown = false): Contents {
 /** The contents a value of `expr` brings into the storage it is stored in: every
  * local its value is, is part of, views or holds (`valueRoots` of
  * `value-sources.ts`), the captures of a closure, and "unknown" for anything
- * whose origin the function cannot see. */
+ * whose origin the function cannot see. An operand that is only READ (a `cond`
+ * test, an index key, a `when` test) brings nothing: it is not a source of the value. */
 function valueContents(expr: TsirExpr): Contents {
   const roots = valueRoots(expr)
-  return joinContents([{ locals: new Set([...roots.same, ...roots.part, ...roots.view, ...roots.held]), unknown: roots.opaque }, keptConservativeContents(expr)])
-}
-
-/** What the pre-T-SRC-03 `contentsOf` counted that the value-sources relation
- * does not (kept conservative until T-SRC-04 (probe first); each clause only
- * ever ADDS contents, so the answer is never narrower than before):
- *  - an operand that is read but is not a source of the value: a `cond` test and
- *    an `index` key (a non-primitive one holds a reference too);
- *  - a result that is a returned operand (`xs.sort()`, `o.valueOf()`) or a live
- *    view (`xs.values()`) is of unknown origin, like any built-in call that
- *    allocates nothing.
- * Nothing under a primitive, a `var`, a `lit`, a `libConst` or a closure counts. */
-function keptConservativeContents(expr: TsirExpr): Contents {
-  if (isPrimitiveExpr(expr) || expr.k === "var" || expr.k === "lit" || expr.k === "libConst" || expr.k === "lambda") return NO_CONTENTS
-  const shape = valueShape(expr)
-  const sourced = new Set<TsirExpr>(shape.sources.flatMap((source) => ("of" in source ? [source.of] : [])))
-  const children = exprParts(expr).filter((part): part is TsirExpr => !Array.isArray(part))
-  const retained = (expr.k === "libCall" || expr.k === "extCall") && shape.sources.some((source) => source.k === "is" || source.k === "view")
-  return joinContents(children.map((child) => (sourced.has(child) ? keptConservativeContents(child) : valueContents(child))), retained)
-}
-
-/** Whether a value of `expr` may hold, by reference, a value another name (or
- * the outside) also holds: a local, a closure's capture, a call result, a
- * module constant (T-P0-42 contents). R-UniqueParam asks it of a fresh literal
- * argument (reviewer of T-P0-44): `touch({ inner: a })` hands the callee `a`. */
-export function holdsSharedValue(expr: TsirExpr): boolean {
-  const held = valueContents(expr)
-  return held.locals.size > 0 || held.unknown
+  return { locals: everyRoot(roots), unknown: roots.opaque }
 }
 
 /** Field / index steps from an operand expression to its root local. */
@@ -497,34 +469,25 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
       else scanCalls(expr, except)
       return
     }
-    if (expr.k === "var") {
-      const ref = String(expr.ref)
-      if (ref.startsWith("l:") && ref !== except) escape(ref as LocalId, anchor ?? expr)
+    // A local, or a place rooted at one (`o.a`, `xs[i]`, `p.items[0]`): the value is the root's value, or a
+    // part of it, so every root `valueRoots` reports escapes with it. A non-primitive read hands out a value
+    // the root HOLDS (primitive reads returned above): `const e = o.a` aliases `o`'s interior, so a later
+    // `o.a.n = 7` is seen through `e` (T-P3-08; a value built inside the root's own initializer,
+    // `let o = { a: { n: 1 } }`, is not escaped by its own construction). The index key and any call in the
+    // place are still examined (`store(item).inner`, `xs[f(y)]`). A part of a value that is not a place of a
+    // local (`find(xs).inner`, `pick(o)[0]`) is kept, so whatever that value may alias is kept with it (T-P0-44).
+    if (expr.k === "var" || ((expr.k === "field" || expr.k === "index") && exprRoot(expr) !== undefined)) {
+      for (const root of everyRoot(valueRoots(expr))) if (root !== except) escape(root, anchor ?? expr)
+      if (expr.k !== "var") scanCalls(expr, except)
       return
     }
-    if (expr.k === "field" || expr.k === "index") {
-      // A non-primitive read hands out a value the root HOLDS (primitive reads
-      // returned above): `const e = o.a` aliases `o`'s interior, so a later
-      // `o.a.n = 7` is seen through `e` (T-P3-08; the old comment assumed the
-      // read value had escaped when it was stored, which is false for a value
-      // built inside the root's own initializer: `let o = { a: { n: 1 } }`).
-      // The root escapes like the value itself would. The object / array /
-      // index sub-expressions still run: a call in them is examined
-      // (`store(item).inner`).
-      const root = exprRoot(expr)
-      if (root !== undefined) {
-        if (root !== except) escape(root, anchor ?? expr)
-        scanCalls(expr, except)
-        return
-      }
-      // A part of a value that is not a place of a local (`find(xs).inner`,
-      // `pick(o)[0]`): the part is kept, so whatever that value may alias is
-      // kept with it (T-P0-44).
-      if (expr.k === "field") scanExpr(expr.obj, except)
-      else {
-        scanExpr(expr.arr, except)
-        scanCalls(expr.index, except)
-      }
+    if (expr.k === "field") {
+      scanExpr(expr.obj, except)
+      return
+    }
+    if (expr.k === "index") {
+      scanExpr(expr.arr, except)
+      scanCalls(expr.index, except)
       return
     }
     if (expr.k === "extCall") {
@@ -562,12 +525,28 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
       })
       if (!unknownCallee) return
     }
-    if (expr.k === "lambda") {
-      for (const captured of expr.captures) {
-        if (captured !== except) escape(captured, expr)
+    // A value built of other values: the operands its `valueShape` says the value IS (a conditional's arms, a
+    // logical expression's operands, a cast's argument) or HOLDS (an item, a field, a spread source) escape
+    // with it; a closure's captures escape at its creation. An operand that is only READ (a `cond` or `when`
+    // test, an index key) is a source of nothing: the calls in it run, nothing in it is kept.
+    if (isValueBuilder(expr)) {
+      const sourced = new Set<TsirExpr>()
+      for (const source of valueShape(expr).sources) {
+        if (source.k === "captured") {
+          if (source.local !== except) escape(source.local, expr)
+        } else if (source.k === "is" || source.k === "held") {
+          sourced.add(source.of)
+          scanExpr(source.of, except)
+        }
       }
-      if (Array.isArray(expr.body)) walk(expr.body as readonly TsirStmt[])
-      else scanExpr(expr.body as TsirExpr, except)
+      for (const part of exprParts(expr)) {
+        if (Array.isArray(part)) walk(part as readonly TsirStmt[])
+        else if (!sourced.has(part as TsirExpr)) {
+          // A function value's expression body is its result, kept like any value.
+          if (expr.k === "lambda") scanExpr(part as TsirExpr, except)
+          else scanCalls(part as TsirExpr, except)
+        }
+      }
       return
     }
     scanChildren(expr, except)
@@ -643,7 +622,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
     if (statement.k === "let") {
       locals.add(statement.id)
       if (statement.init !== null) {
-        if (isAllocation(statement.init)) {
+        if (isFreshStorage(statement.init)) {
           allocated.add(statement.id)
           allocatedInit.add(statement.id)
           store(statement.id, valueContents(statement.init), statement)
@@ -664,7 +643,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
           store(root, valueContents(statement.value), statement)
         } else {
           reassigned.add(root)
-          if (isAllocation(statement.value)) {
+          if (isFreshStorage(statement.value)) {
             store(root, valueContents(statement.value), statement)
           } else {
             reboundElsewhere.add(root)
@@ -756,7 +735,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
         // written below its own slots (the indirect invocation is R-External).
         // A fresh temporary (`[...new Set([...a, ...b])].sort()`) is written, not
         // what it was built from.
-        if (call.indirect === true || call.operand === null || isFreshTemporary(call.operand)) return
+        if (call.indirect === true || call.operand === null || isFreshStorage(call.operand)) return
         for (const reached of valueContents(call.operand).locals) {
           deepMutations.push({ root: reached, via: "call", depth: 2, anchor: expr })
         }
@@ -894,7 +873,7 @@ function hasMutatingCall(body: readonly TsirStmt[], loopRoot: LocalId): boolean 
       // A fresh temporary (`[...xs].sort()`) is a copy nothing else holds: it
       // is not the iterated array (T-P3-08: this refused `sortedCopyInLoop`
       // once the pass ran in extraction). An indirect invocation stays refused.
-      if (call.indirect !== true && call.operand !== null && isFreshTemporary(call.operand)) return
+      if (call.indirect !== true && call.operand !== null && isFreshStorage(call.operand)) return
       const root = mutatedLocalOf(call)
       if (root === undefined || root === loopRoot) found = true
     },

@@ -1,0 +1,263 @@
+import { describe, expect, it } from "vitest"
+import type { TsirModule } from "@ts-lean/tsir"
+import { extractProgram } from "../../front/src/extract.ts"
+import { collectExternalSignatures } from "../src/externals.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
+import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import * as js from "./fixtures/fresh-shapes/input.ts"
+import * as shapes from "../../front/test/fixtures/fresh-shapes/input.ts"
+
+const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
+
+/** T-SRC-04 (D-09): the shapes the freshness predicates stopped refusing agree with Node.
+ *
+ * The three predicates (`isAllocation`, `isFreshTemporary`, `isFreshAllocation`) became
+ * `isFreshStorage` / `isUniquelyOwned` of `value-sources.ts`; every shape they now admit is run here, two ways.
+ *
+ * (1) Node-vs-Lean. The admissions that reach the emitted Lean in production are the TSL-E313 ones: a
+ *     mutating call on fresh storage reached through `||`, `&&`, `?:` or `as`. Their expected values are
+ *     computed HERE by running `fixtures/fresh-shapes/input.ts` in Node and `#guard`ed against the emitted
+ *     Lean (at least three rows per shape, an empty input among them). `Map#set` and `Set#add` lower to opaque
+ *     externals; the probe defines each on the `JsMap` / `JsSet` model (their real behaviour, as
+ *     `collection-constructors.test.ts` does), so the translated STRUCTURE (`||`, `&&`, `?:`, the mutation of the
+ *     fresh receiver, the read of the result) is what the guard checks.
+ * (2) Node-vs-claim. A mutation of a LOCAL or a PARAMETER (the TSL-E300 / TSL-E301 admissions) is still
+ *     refused at lowering by TSL-E313 / TSL-E314 in production (the Lean value semantics has no in-place update,
+ *     T-P0-47), so no Lean exists to disagree with Node: each such shape is asserted refused with no emission,
+ *     and the ownership claim itself is checked against Node on the front fixture: an admitted shape leaves
+ *     every other name untouched, and the aliases a refused control would corrupt are visible in Node.
+ *
+ * A shape whose Lean disagrees with Node is never waived (D-09): its widening is reverted. */
+
+const DIR = "packages/translate/test/fixtures/fresh-shapes"
+const INPUT = `${DIR}/input.ts`
+const FRONT_DIR = "packages/front/test/fixtures/fresh-shapes"
+
+const isFrac = (v: number): boolean => Number.isFinite(v) && !Number.isInteger(v)
+
+function num(v: number): string {
+  if (Number.isNaN(v)) return ".nan"
+  if (v === Infinity) return ".posInf"
+  if (v === -Infinity) return ".negInf"
+  if (isFrac(v)) return ".frac"
+  expect(Number.isSafeInteger(v)).toBe(true)
+  return `(.int (${Object.is(v, -0) ? 0 : v}))`
+}
+const nums = (xs: readonly number[]): string => `([${xs.map(num).join(", ")}] : List JsNum)`
+function str(s: string): string {
+  const units: number[] = []
+  for (let i = 0; i < s.length; i += 1) units.push(s.charCodeAt(i))
+  return `(JsString.ofUnits #[${units.join(", ")}])`
+}
+const strs = (xs: readonly string[]): string => `([${xs.map(str).join(", ")}] : List JsString)`
+const bool = (b: boolean): string => (b ? "true" : "false")
+
+const ok = (call: string, expected: string): string => `#guard match (${call}).run with | some (.ok r) => r == ${expected} | _ => false`
+
+const NUM_ROWS: readonly (readonly number[])[] = [[], [0], [7], [3, 1, 2], [5, -1, 0, 5], [10, 9, 1], [-3, -2, -1], [2, 2, 2], [1, 0, 3, 0, 9]]
+const STR_ROWS: readonly (readonly [readonly string[], readonly string[]])[] = [
+  [[], []],
+  [["b"], []],
+  [[], ["b"]],
+  [["b", "a"], ["c"]],
+  [["b", "a", "b"], ["a", "c"]],
+  [["10", "9", "1"], ["2"]],
+  [["😀", "\ud800", ""], ["a"]],
+]
+
+/** The `#guard` rows of every guardable shape. */
+function guards(): string[] {
+  const out: string[] = []
+  const e = "(ε := Empty)"
+  for (const xs of NUM_ROWS) {
+    out.push(ok(`logicSortNums ${e} ${nums(xs)}`, nums(js.logicSortNums(xs))))
+    out.push(ok(`logicCastSorted ${e} ${nums(xs)}`, nums(js.logicCastSorted(xs))))
+    out.push(ok(`logicSliceSorted ${e} ${nums(xs)}`, nums(js.logicSliceSorted(xs))))
+    out.push(ok(`logicFilterSorted ${e} ${nums(xs)}`, nums(js.logicFilterSorted(xs))))
+    out.push(ok(`castSortNums ${e} ${nums(xs)}`, nums(js.castSortNums(xs))))
+    for (const ys of [[], [4], [9, 8], [1, 1]]) {
+      out.push(ok(`logicAndSortNums ${e} ${nums(xs)} ${nums(ys)}`, nums(js.logicAndSortNums(xs, ys))))
+      out.push(ok(`logicConcatSorted ${e} ${nums(xs)} ${nums(ys)}`, nums(js.logicConcatSorted(xs, ys))))
+      for (const c of [true, false]) {
+        out.push(ok(`logicNested ${e} ${bool(c)} ${nums(xs)} ${nums(ys)}`, nums(js.logicNested(c, xs, ys))))
+        out.push(ok(`condSortNums ${e} ${bool(c)} ${nums(xs)} ${nums(ys)}`, nums(js.condSortNums(c, xs, ys))))
+      }
+    }
+  }
+  // `Map#set` / `Set#add` are externals: the function's error type is the `TslValue` channel, not a parameter.
+  for (const k of ["", "a", "😀"]) {
+    for (const v of [0, 5, -1]) {
+      for (const c of [true, false]) out.push(ok(`condMapSize ${bool(c)} ${str(k)} ${num(v)}`, num(js.condMapSize(c, k, v))))
+      out.push(ok(`chainMapSize ${str(k)} ${num(v)}`, num(js.chainMapSize(k, v))))
+    }
+  }
+  for (const x of [0, -0, 1, 7, NaN]) for (const c of [true, false]) out.push(ok(`condSetSize ${bool(c)} ${num(x)}`, num(js.condSetSize(c, x))))
+  for (const [a, b] of STR_ROWS) {
+    out.push(ok(`logicSortStrs ${e} ${strs(a)} ${strs(b)}`, strs(js.logicSortStrs(a, b))))
+    out.push(ok(`logicFilterStrs ${e} ${strs(a)} ${strs(b)}`, strs(js.logicFilterStrs(a, b))))
+  }
+  return out
+}
+
+async function extract(): Promise<{ readonly input: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string; readonly codes: readonly string[] }[] }> {
+  const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  return { input: program.modules.find((m) => m.path === INPUT) as TsirModule, outcomes }
+}
+
+describe("T-SRC-04 admitted shapes agree with Node", () => {
+  it("every TSL-E313 admission extracts, lowers to the facade and matches Node in the real compiler", { timeout: 600000 }, async () => {
+    const { input, outcomes } = await extract()
+    expect(outcomes.filter((o) => o.decl.startsWith(`v:${INPUT}#`) && o.status !== "extracted")).toEqual([])
+    const emitted = moduleText(input).join("\n")
+    // The sort rows are the facade (evaluable); only Map#set / Set#add stay opaque externals (no guard for them).
+    expect(emitted).toContain("TsLean.Array.sort ")
+    expect(emitted).toContain("TsLean.Array.sortDefaultStr ")
+    expect(emitted).not.toContain("ext_es_Array_prototype")
+    const externals = collectExternalSignatures([input])
+    expect([...new Set(externals.map((sig) => sig.name.replace(/_[0-9a-f]{8}$/, "")))].sort()).toEqual(["ext_es_Map_prototype_set", "ext_es_Set_prototype_add"])
+    const rows = guards()
+    expect(rows.length).toBeGreaterThan(250)
+    // Every guardable shape has at least three rows, an empty input among them.
+    const emptyInput = (name: string): RegExp => (name.endsWith("Size") ? /\(JsString\.ofUnits #\[\]\)|\(\.int \(0\)\)/ : /\(\[\] : List/)
+    for (const fn of input.functions) {
+      const own = rows.filter((r) => r.includes(`(${fn.name} `))
+      expect(own.length, fn.name).toBeGreaterThanOrEqual(3)
+      expect(own.some((r) => emptyInput(fn.name).test(r)), `${fn.name} has an empty-input row`).toBe(true)
+    }
+    // The two externals, implemented on the model (their real behaviour: `JsMap.set`, `JsSet.add`).
+    const defined = externals.map((sig) => {
+      const body = sig.name.startsWith("ext_es_Map_prototype_set_") ? "pure (p0.set (.str p1) p2)" : sig.name.startsWith("ext_es_Set_prototype_add_") ? "pure (p0.add (.num p1))" : undefined
+      if (body === undefined) throw new Error(`unexpected external ${sig.name}`)
+      return `${sig.decl.replace(/^opaque /, "def ")} := ${body}`
+    })
+    const header = HEADER([input]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")
+    const text = `${header}\nnamespace TsLeanCorpus.External\n${defined.join("\n")}\nend TsLeanCorpus.External\n${emitted}\nopen ${namespacePrefix(INPUT)}\n${rows.join("\n")}\n`
+    const result = await lean(text)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("control: a wrong expectation is rejected by the same probe", { timeout: 600000 }, async () => {
+    const { input } = await extract()
+    // `[10, 9, 1].sort()` of strings, `(a, b) => a - b` of numbers: sorted ascending, never the input order.
+    expect(js.logicSortNums([3, 1, 2])).toEqual([1, 2, 3])
+    expect(js.logicSortStrs(["b", "a"], [])).toEqual(["a", "b"])
+    const wrong = [
+      ok(`logicSortNums (ε := Empty) ${nums([3, 1, 2])}`, nums([3, 1, 2])),
+      ok(`logicSortStrs (ε := Empty) ${strs(["b", "a"])} ${strs([])}`, strs(["b", "a"])),
+      // `||` returns its (truthy) left operand: sorting the right one is a different program.
+      ok(`logicSortNums (ε := Empty) ${nums([3, 1, 2])}`, nums([0])),
+    ]
+    for (const row of wrong) {
+      const result = await lean(`${HEADER([input])}\n${moduleText(input).join("\n")}\nopen ${namespacePrefix(INPUT)}\n${row}\n`)
+      expect(result.status, row).not.toBe(0)
+    }
+  })
+
+  it("every local and parameter admission is still refused at lowering in production: no Lean is emitted for it", async () => {
+    const { outcomes } = await extractProgram(`${FRONT_DIR}/tsconfig.json`, { repoRoot: REPO })
+    const outcome = (name: string) => outcomes.find((o) => o.decl === `v:${FRONT_DIR}/input.ts#${name}`)
+    const refusedBy = new Map<string, readonly string[]>([
+      ...["condFresh", "sliceFresh", "castFresh", "logicFresh", "concatFresh", "mapFresh", "sortFresh", "reassignFresh", "literalFresh"].map((n) => [n, ["TSL-E313"]] as const),
+      // The caller of a parameter-mutating callee: the callee is refused (TSL-E313 / TSL-E314), so the caller is too (TSL-E217).
+      ...["ctorArg", "condArg", "castArg", "logicArg", "sortArg", "setArg", "literalArg"].map((n) => [n, ["TSL-E217"]] as const),
+    ])
+    for (const [name, codes] of refusedBy) expect(outcome(name), name).toMatchObject({ status: "refused", codes })
+    // The TSL-E313 admissions DO extract (this is where the widening reaches the Lean).
+    for (const name of ["logicTemp", "logicTempSorted", "logicAndTempSorted", "condTemp", "castTemp"]) expect(outcome(name), name).toMatchObject({ status: "extracted" })
+  })
+})
+
+/** The ownership claim against Node: an admitted shape leaves every name the caller holds untouched. */
+describe("T-SRC-04 the ownership claim, run in Node", () => {
+  const ROWS: readonly (readonly number[])[] = [[], [1], [3, 1, 2], [0, 0]]
+  const copy = <T>(xs: readonly T[]): T[] => [...xs]
+
+  it("TSL-E300 admissions write only storage no other name holds", () => {
+    for (const xs of ROWS) {
+      for (const c of [true, false]) {
+        const input = copy(xs)
+        expect(shapes.condFresh(c), "condFresh").toEqual([1])
+        expect(shapes.reassignFresh(c)).toEqual(c ? [2] : [1, 2])
+        expect(shapes.sliceFresh(input)).toEqual([...xs, 1])
+        expect(input, "sliceFresh left its source alone").toEqual(xs)
+      }
+      const a = copy(xs)
+      const b = copy(xs)
+      expect(shapes.concatFresh(a, b)).toEqual([...xs, ...xs, 1])
+      expect([a, b], "concatFresh left both sources alone").toEqual([xs, xs])
+      const m = copy(xs)
+      expect(shapes.mapFresh(m)).toEqual([...xs.map((x) => x + 1), 1])
+      expect(m, "mapFresh left its source alone").toEqual(xs)
+    }
+    expect(shapes.castFresh()).toEqual([1, 2, 3])
+    for (const xs of ROWS) {
+      const input = copy(xs)
+      expect(shapes.logicFresh(input)).toEqual([...xs, 2])
+      expect(input, "logicFresh left its source alone").toEqual(xs)
+    }
+    expect(shapes.sortFresh()).toEqual([1, 2, 3, 4])
+    expect(shapes.literalFresh()).toEqual([1])
+  })
+
+  it("TSL-E300 controls: the aliases a refused shape would corrupt are real", () => {
+    // A conditional with a shared arm, a returned operand, a cast, a rebinding: the write reaches the caller's array.
+    const xs = [3, 1]
+    shapes.condShared(true, xs)
+    expect(xs, "condShared wrote the caller's array").toEqual([3, 1, 1])
+    const ys = [3, 1, 2]
+    shapes.sortShared(ys)
+    expect(ys, "sortShared sorted the caller's array in place and pushed onto it").toEqual([1, 2, 3, 1])
+    const zs = [5]
+    shapes.castShared(zs)
+    expect(zs).toEqual([5, 1])
+    const ws = [5]
+    shapes.reassignShared(false, ws)
+    expect(ws).toEqual([5, 2])
+    // A fresh copy of a container still holds its source's ELEMENTS: writing through one writes the other.
+    const items = [{ n: 0 }]
+    shapes.sliceElementWrite(items, { n: 5 })
+    expect(items[0]!.n, "sliceElementWrite wrote the element `items` still holds").toBe(1)
+  })
+
+  it("TSL-E313 admissions and controls", () => {
+    expect(shapes.logicTemp([5, 6])).toBe(3)
+    expect(shapes.logicTemp([])).toBe(1)
+    const xs = [3, 1, 2]
+    expect(shapes.logicTempSorted(xs)).toEqual([1, 2, 3])
+    expect(shapes.logicAndTempSorted(xs)).toEqual([1, 2, 3])
+    expect(xs, "the sorted array is a copy").toEqual([3, 1, 2])
+    expect(shapes.castTemp()).toEqual([1, 2, 3])
+    expect(shapes.condTemp(true)).toBe(2)
+    // Controls: the mutated operand is the caller's array.
+    const shared = [2, 1]
+    shapes.condSharedTemp(true, shared)
+    expect(shared).toEqual([2, 1, 1])
+    shapes.logicSharedTemp(shared)
+    expect(shared).toEqual([2, 1, 1, 2])
+    const sorted = [3, 1]
+    shapes.sortSharedTemp(sorted)
+    expect(sorted).toEqual([1, 3, 1])
+  })
+
+  it("TSL-E301 admissions pass nothing the caller holds; the controls that alias corrupt it", () => {
+    for (const run of [shapes.ctorArg, shapes.setArg, shapes.sortArg, shapes.castArg, shapes.logicArg, shapes.literalArg]) expect(run()).toBe(1)
+    expect(shapes.condArg(true)).toBe(1)
+    expect(shapes.condArg(false)).toBe(1)
+    // wrapArg: `touchWrap({ inner: a })` writes `a`.
+    const a = { n: 0 }
+    expect(shapes.wrapArg(a)).toBe(1)
+    expect(a.n, "the fresh wrapper held the caller's item").toBe(1)
+    // A conditional / cast of a shared array: the callee pushes onto the caller's array.
+    const xs = [0]
+    expect(shapes.condSharedArg(true, xs)).toBe(2)
+    expect(shapes.castSharedArg(xs)).toBe(3)
+    // Conservative controls: the shared value is held, but the callee's write is to the container's own slots, so
+    // Node shows no aliasing here (an over-refusal, loud: D-09 "every divergence over-refuses").
+    const held = { n: 7 }
+    expect(shapes.mapSetHoldsArg(held)).toBe(7)
+    expect(shapes.fillHoldsArg(held)).toBe(7)
+    expect(shapes.sliceHoldsArg([{ n: 1 }])).toBe(1)
+    expect(shapes.concatHoldsArg([1], [2])).toBe(1)
+  })
+})

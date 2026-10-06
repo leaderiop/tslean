@@ -291,7 +291,7 @@ describe("param ownership walk reaches every position (T-P0-38)", () => {
     syntheticProgram([
       { name: "boom", exported: false, throws: true, body: [{ k: "throw", value: { k: "lit", value: 1, type: num, span: at(1) } }] },
       { name: "mut", exported: false, params: [{ name: "p" }], mutated: ["p"], body },
-      { name: "caller", exported: true, params: [{ name: "q" }], body: [{ k: "expr", expr: { k: "call", callee: "v:input.ts#mut" as never, args: [{ k: "object", decl: "t:input.ts#Rec" as never, fields: [], type: num, span: at(200) }], type: num, span: at(199) } }] },
+      { name: "caller", exported: true, params: [{ name: "q" }], body: [{ k: "expr", expr: { k: "call", callee: "v:input.ts#mut" as never, args: [{ k: "object", decl: "t:input.ts#Rec" as never, fields: [], type: { k: "ref", decl: "t:input.ts#Rec" as never }, span: at(200) }], type: num, span: at(199) } }] },
     ])
   const store: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: "l:mut_p" as never }, name: "f" }, value: { k: "lit", value: 1, type: num, span: at(20) } }
 
@@ -794,4 +794,60 @@ describe("uniqueness of a last-use argument (T-P0-43)", () => {
   it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("a retaining store of the argument in expression position %s before the call: TSL-E301", (_name, mk) => {
     expect(codes([letX, letBag, { k: "expr", expr: mk(push(x(10), 9)) }, touchCall([x(50), obj(52)], 49)])).toEqual(["TSL-E301"])
   })
+})
+
+/** T-SRC-04: R-UniqueParam's fresh case is `isUniquelyOwned` (`value-sources.ts`), not a hand-listed set of literals. A
+ * constructor, a conditional and a cast of fresh values holding nothing another name reaches were refused only because
+ * the old fresh-argument predicate did not list them; each admission fails on `main` and passes here. The call-site argument
+ * `{ inner: a }` stays refused (55baac12), and so do the fresh values that now HOLD a shared one. */
+describe("T-SRC-04 a uniquely owned argument (TSL-E301)", () => {
+  const FRESH_SHAPES = "packages/front/test/fixtures/fresh-shapes/tsconfig.json"
+  const FILE = "packages/front/test/fixtures/fresh-shapes/input.ts"
+  const root = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+  let cached: ReturnType<typeof extractProgram> | undefined
+  const extracted = () => (cached ??= extractProgram(FRESH_SHAPES, { repoRoot: root, keepReceiverMutation: true }))
+  const outcomeOf = async (name: string) => (await extracted()).outcomes.find((o) => o.decl === `v:${FILE}#${name}`)
+
+  const ADMITTED: ReadonlyArray<readonly [string, string, string]> = [
+    ["touch(new Map())", "ctorArg", "touchCtor"],
+    ["touch(c ? [0] : [1])", "condArg", "touchCond"],
+    ["touch([1] as number[])", "castArg", "touchCast"],
+    ["touch([3, 1].sort() || [0])", "logicArg", "touchLogic"],
+    ["touch([3, 1].sort())", "sortArg", "touchSort"],
+    ["touch(new Map().set(\"a\", 1))", "setArg", "touchSet"],
+  ]
+  for (const [shape, caller, callee] of ADMITTED) {
+    it(`admits ${shape} (T-SRC-04; was TSL-E301)`, async () => {
+      expect(await outcomeOf(caller), caller).toMatchObject({ status: "extracted", codes: [] })
+      expect(await outcomeOf(callee), callee).toMatchObject({ status: "extracted", codes: [] })
+    })
+  }
+
+  it("the admitted callees are backward functions: every call site passes a uniquely owned argument", async () => {
+    const { program } = await extractProgram(FRESH_SHAPES, { repoRoot: root, keepReceiverMutation: true, reportOwnershipOnly: true })
+    const analysis = analyzeParamOwnership(program)
+    const id = (name: string) => program.modules.flatMap((m) => m.functions).find((f) => f.name === name)!.id
+    for (const [, , callee] of ADMITTED) expect(analysis.backwardFns.has(id(callee)), callee).toBe(true)
+  })
+
+  it("control: a literal argument stays accepted", async () => {
+    expect(await outcomeOf("literalArg")).toMatchObject({ status: "extracted" })
+  })
+
+  for (const [shape, caller, callee] of [
+    ["touch({ inner: a }): fresh storage around a shared value (55baac12)", "wrapArg", "touchWrap"],
+    ["touch(c ? xs : [0]): a conditional with a shared arm", "condSharedArg", "touchCondShared"],
+    ["touch(xs as number[]): a cast of a shared value", "castSharedArg", "touchCastShared"],
+    ["touch(xs.slice()): the copy holds its source's elements", "sliceHoldsArg", "touchSlice"],
+    ["touch(new Map().set(k, a)): the fresh map holds the shared a", "mapSetHoldsArg", "touchMapSet"],
+    ["touch([{ n: 0 }].fill(a)): fill stores the shared a", "fillHoldsArg", "touchFill"],
+    ["touch([b].concat([a])): concat copies the shared a", "concatHoldsArg", "touchConcat"],
+  ] as const) {
+    it(`keeps refusing ${shape} (T-SRC-04 negative control)`, async () => {
+      const callOutcome = await outcomeOf(callee)
+      expect(callOutcome, callee).toMatchObject({ status: "refused" })
+      expect(callOutcome?.codes, callee).toContain("TSL-E301")
+      expect(await outcomeOf(caller), caller).toMatchObject({ status: "refused" })
+    })
+  }
 })
