@@ -21,7 +21,7 @@ touches:
 kpis: [TSL-S8, TSL-E5]
 adrs: [ADR-EL-015]
 evidence: []
-ccr: null
+ccr: CCR-EL-213
 decision: [D-06, D-07, D-10]
 findings: [C06.3]
 fulfils: []
