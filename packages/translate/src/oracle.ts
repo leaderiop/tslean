@@ -2,6 +2,7 @@ import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
 import { codecView, CodecRefused, leanCodec } from "./codec.ts"
 import type { CodecView } from "./codec.ts"
 import { errorTypeOf } from "./funs.ts"
+import { backwardModeOf } from "./backward-mode.ts"
 import { indexProgram, referencedTypes } from "./program.ts"
 import type { Linked, ProgramIndex } from "./program.ts"
 import { idModule } from "@ts-lean/tsir"
@@ -154,6 +155,9 @@ function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): reado
     }
     try {
       translatorRefused(item.id)
+      // A backward function answers `R × P` (and `E × P` on its throw channel): the result codec of the entry would not
+      // match, and the protocol has no post-state to compare (T-OUT-03; T-RUN-06 extends it).
+      if (backwardModeOf(fn).k === "backward") throw new Refused("backward function: the tsl-oracle protocol answers no post-state (EL-COMP-009 §7.2, ADR-EL-014)")
       const params = fn.params.map((p) => codecOf(p.type, ctx))
       const result = codecOf(fn.result, ctx)
       const encErr = thrown === null ? `${O}.encEmpty` : thrown === "opaque" ? `${O}.encRaw` : codecOf(thrown, ctx).enc

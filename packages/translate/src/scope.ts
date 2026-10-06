@@ -1,6 +1,7 @@
 import type { DeclFlows, TsirType } from "@ts-lean/tsir"
 import type { DeclarationNames, LeanNames } from "./lean-names.ts"
 import type { ProgramIndex } from "./program.ts"
+import type { BackwardState } from "./backward-mode.ts"
 
 /** Everything the emission of ONE declaration (a function or a module constant) reads (D-05 Decision 6).
  *
@@ -19,6 +20,12 @@ export interface DeclarationScope {
   /** The error type in scope: `ε` for a function that never throws, else the Lean name of its error type
    * (`TsLean.TslValue`, or the declared thrown type's). */
   readonly errName: string
+  /** `null` in forward mode. In backward mode (T-OUT-03, `backward-mode.ts`) the declaration returns its mutated
+   * parameters with the result and on the throw channel, and `errName` is the paired error type `(E × P)`. */
+  readonly backward: BackwardState | null
+  /** The ids of the locals a call of a backward function writes back to anywhere in the declaration: Lean needs them
+   * `let mut` even when the TSIR `let` is `mutable: false` (that describes JavaScript's binding, not the object). */
+  readonly writtenBack: ReadonlySet<string>
   /** The declared thrown type when `errName` is the Lean name of a declared record or union: a thrown value is
    * coerced to it. `null` when the error type is `ε` or the opaque `TsLean.TslValue`. */
   readonly thrownType: TsirType | null

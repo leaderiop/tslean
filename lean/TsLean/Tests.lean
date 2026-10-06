@@ -12,6 +12,7 @@ import TsLean.Tests.Effect
 import TsLean.Tests.MathCallee
 import TsLean.Tests.Oracle
 import TsLean.Tests.Loop
+import TsLean.Tests.Backward
 
 /-!
 Import-only aggregator for TsLean test modules.

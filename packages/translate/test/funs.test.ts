@@ -251,7 +251,7 @@ describe("a parameter-mutating function is refused, not emitted forward (T-P3-08
     const user = fn("user", [{ k: "return", value: call("touch", X) }])
     const text = translateOne({ module: module([touched, user]) }).text
     expect(text.split("\n").some((l) => l.startsWith("def "))).toBe(false)
-    expect(text).toMatch(/^-- TSL-E501: function touch: writes its parameter l:touch_x/m)
+    expect(text).toMatch(/^-- TSL-E501: function touch: writes its parameter `x` \(l:touch_x\), which is not proven uniquely owned/m)
     expect(text).toMatch(/^-- TSL-E507: function user: uses touch, which the translator refused \(TSL-E501\)$/m)
     const both = translate([module([touched, user])]).declarations
     expect(both.get("v:input.ts#touch")).toMatchObject({ status: "refused", code: "TSL-E501" })

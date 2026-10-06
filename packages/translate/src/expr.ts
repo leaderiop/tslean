@@ -3,7 +3,7 @@ import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.t
 import { jsStringTerm, leanNumLiteral, leanStringLiteral, print } from "./print.ts"
 import { externalSignature } from "./externals.ts"
 import { libraryArgTypes } from "./library-args.ts"
-import { emitStmts, unreachableEnd } from "./stmt.ts"
+import { assignPlace, emitStmts, unreachableEnd } from "./stmt.ts"
 import { isNilType, isOptionType, leanType, tupleOfType, tupleReadNarrows } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { mangleIdent } from "./names.ts"
@@ -13,9 +13,10 @@ import { applyConversion, conversion, NARROW_FAIL, siteOf, spreadReadAt } from "
 import type { ConversionSite } from "./convert.ts"
 import { assertNever, refuse, TranslatorRefusal } from "./refusal.ts"
 import { assignedOuterLocals } from "./loops.ts"
+import { backwardCallee, postTerm, thrownErrName, writeBacksOf } from "./backward-mode.ts"
 import { FACADE, facadeMonadic, setKey } from "./facade.ts"
 import { builtinConstant, declResolver } from "@ts-lean/tsir/builtins"
-import type { ObjectSource, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { ObjectSource, Place, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
  * `do` (T-P2-04, ADR-EL-007/008; well-formedness fixes T-P2-09-F3).
@@ -210,7 +211,7 @@ export interface ConversionOverride {
 export function emitExpr(expr: TsirExpr, ctx: DeclarationScope, override: ConversionOverride = {}): Emission {
   const emitted = emitExprInner(expr, ctx)
   const site = siteOf(ctx.flows, expr)
-  if (site === undefined || (site.rule === "thrown" && ctx.errName === "TsLean.TslValue")) return emitted
+  if (site === undefined || (site.rule === "thrown" && thrownErrName(ctx) === "TsLean.TslValue")) return emitted
   // `calling`: the target is the Lean type of the place the value lands in, so a function value is adapted to its arity.
   // A library callee's argument is the exception ({@link emitArgs}).
   const at: ConversionSite = { rule: site.rule, path: site.path, calling: override.calling ?? true, ...(override.nonNull === undefined ? {} : { nonNull: override.nonNull }) }
@@ -493,7 +494,14 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // argument it is applied to `()` (a module function of no parameter is
       // a `def` with no binder, called as it is; T-P2-38).
       const unit = expr.args.length === 0 && String(expr.callee).startsWith("l:") ? ["()"] : []
-      const bound = bindMonadic(name, [ctx.lean.ref(String(expr.callee)), ...argDocs.map(arg), ...unit].join(" "), ctx)
+      const applied = [ctx.lean.ref(String(expr.callee)), ...argDocs.map(arg), ...unit].join(" ")
+      // A callee emitted in backward mode returns its mutated parameters: settle the call, write them back (T-OUT-03).
+      if (backwardCallee(String(expr.callee), ctx.program) !== undefined) {
+        return emitSettledCall(applied, name, bindings, writeBacksOf(expr, ctx.program), ctx)
+      }
+      // Inside a backward function a forward call that can throw carries the function's post-state on its throw.
+      const lifted = ctx.backward !== null && String(expr.callee).startsWith("v:") && ctx.program.throws(String(expr.callee))
+      const bound = bindMonadic(name, lifted ? `TsLean.Backward.lift (${applied}) ${postTerm(ctx.backward!, ctx)}` : applied, ctx)
       return { bindings: [...bindings, bound.binding], doc: ident(bound.name) }
     }
     case "libCall": {
@@ -626,13 +634,22 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const locals = new Map(ctx.locals)
       expr.params.forEach((p) => locals.set(String(p.id), p.type))
       const result = expr.type.k === "fn" ? expr.type.result : undefined
-      const inner: DeclarationScope = { ...ctx, locals, resultType: result ?? ctx.resultType }
+      // A lambda's `return` is its own; its `throw` still carries the post-state its enclosing backward function has.
+      const inner: DeclarationScope = { ...ctx, locals, resultType: result ?? ctx.resultType, backward: ctx.backward === null ? null : { ...ctx.backward, returns: false } }
       const lines: string[] = []
       if (Array.isArray(expr.body)) {
         // A parameter the body reassigns is a mutable local (a Lean
         // parameter is not); the front-end refuses it today (TSL-E230).
         const body = expr.body as readonly TsirStmt[]
-        const reassigned = new Set(assignedOuterLocals(body, ctx.lean.local))
+        const writeBacks = (call: Extract<TsirExpr, { readonly k: "call" }>): readonly (Place | null)[] => writeBacksOf(call, ctx.program)
+        const reassigned = new Set(assignedOuterLocals(body, ctx.lean.local, writeBacks))
+        // A call of a backward function inside a lambda would write back to a local of the enclosing scope (a Lean
+        // closure cannot assign it): outside the emission.
+        const plain = new Set(assignedOuterLocals(body, ctx.lean.local))
+        const captured = [...reassigned].filter((n) => !plain.has(n) && !names.includes(n))
+        if (captured.length > 0) {
+          refuse("TSL-E500", `a call of a backward function inside a lambda writes back to ${captured.map((n) => `\`${n}\``).join(", ")}, a local of the enclosing scope (a closure cannot assign it)`)
+        }
         lines.push(...names.filter((n) => reassigned.has(n)).map((n) => `let mut ${mangleIdent(n)} := ${mangleIdent(n)}`))
         lines.push(...emitStmts(body, inner).lines, ...unreachableEnd(body, result))
       } else {
@@ -1168,6 +1185,36 @@ function isOptionFieldOf(type: TsirType, name: string, ctx: DeclarationScope): b
 function moduleFunctionSig(id: string, ctx: DeclarationScope): { readonly params: readonly TsirType[]; readonly result: TsirType } | undefined {
   if (!id.startsWith("v:")) return undefined
   return ctx.program.facts.functions.get(id)
+}
+
+/** A call of a backward function (T-OUT-03, `backward-mode.ts`): `TsLean.Backward.settle` turns its completion and its
+ * JavaScript throw into values carrying the callee's post-state, which is written back into each argument that is a
+ * place (a fresh allocation or a literal is not one: nobody can observe its update). Then the call continues with the
+ * result, or rethrows the error: in a backward caller with the caller's own post-state (`throwJs (e, post)`). */
+function emitSettledCall(applied: string, base: string, argumentBindings: readonly string[], writes: readonly (Place | null)[], ctx: DeclarationScope): Emission {
+  const settled = ctx.names.fresh("out")
+  const result = ctx.names.fresh(base.replaceAll(/[^a-zA-Z0-9_]/g, "_"))
+  const value = ctx.names.fresh("res")
+  const error = ctx.names.fresh("err")
+  const pattern = (): string => {
+    const names = writes.map((place) => (place === null ? "_" : ctx.names.fresh("post")))
+    return names.length === 1 ? names[0]! : `(${names.join(", ")})`
+  }
+  const arm = (constructor: string, first: string, post: string, last: string): readonly string[] => {
+    const names = post.startsWith("(") ? post.slice(1, -1).split(", ") : [post]
+    const written = writes.flatMap((place, i) => (place === null ? [] : [assignPlace(place, names[i]!, ctx)]))
+    return [`  | ${constructor} (${first}, ${post}) => do`, ...[...written, last].map((l) => `      ${l}`)]
+  }
+  const okPost = pattern()
+  const errPost = pattern()
+  const rethrow = ctx.backward === null ? `throwJs ${error}` : `throwJs (${error}, ${postTerm(ctx.backward, ctx)})`
+  const binding = [
+    `let ${settled} ← TsLean.Backward.settle (${applied})`,
+    `let ${result} ← match ${settled} with`,
+    ...arm(".ok", value, okPost, `pure ${value}`),
+    ...arm(".error", error, errPost, rethrow),
+  ].join("\n")
+  return { bindings: [...argumentBindings, binding], doc: ident(result) }
 }
 
 function emitArgs(

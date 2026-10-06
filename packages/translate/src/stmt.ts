@@ -10,6 +10,7 @@ import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert
 import { mangleIdent } from "./names.ts"
 import { assignedOuterLocals, declaredName } from "./loops.ts"
 import { assertNever, refuse } from "./refusal.ts"
+import { thrownErrName, withPost, writeBacksOf } from "./backward-mode.ts"
 import type { Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 
 const NUM: TsirType = { k: "num" }
@@ -125,13 +126,16 @@ function placeRoot(place: Place, ctx: DeclarationScope): string {
 
 /** `a.b.c := v` as a whole-value update of the root local:
  * `a := { a with b := { a.b with c := v } }`. */
-function assignPlace(place: Place, value: string, ctx: DeclarationScope): string {
+export function assignPlace(place: Place, value: string, ctx: DeclarationScope): string {
   if (place.k === "local") return `${placeText(place, ctx)} := ${value}`
   if (place.k === "index") return placeText(place, ctx)
   const update = (p: Place, v: string): string =>
     p.k === "field" ? update(p.base, `{ ${placeText(p.base, ctx)} with ${mangleIdent(p.name)} := ${v} }`) : v
   return `${placeRoot(place, ctx)} := ${update(place, value)}`
 }
+
+/** The locals `stmts` assign or write back to (a call of a backward function) that are declared outside it. */
+const outerWrites = (stmts: readonly TsirStmt[], ctx: DeclarationScope): readonly string[] => assignedOuterLocals(stmts, ctx.lean.local, (call) => writeBacksOf(call, ctx.program))
 
 /* ------------------------------------------------------------------ *
  * Frames and jump targets
@@ -180,7 +184,10 @@ const newFrame = (kind: Frame["kind"], owner: Target | null = null, state = "()"
 /** Emit a statement list to `do` lines (a function or lambda body: a new
  * frame, loops numbered from 1). */
 export function emitStmts(stmts: readonly TsirStmt[], ctx: DeclarationScope): StmtEmission {
-  const flow: Flow = { frame: newFrame("fn"), targets: [], counter: { next: 1 }, retType: tyOf(ctx.resultType, ctx) }
+  // A backward function completes with `(result, post)`: that pair is what a `return` leaves a frame with.
+  const result = tyOf(ctx.resultType, ctx)
+  const retType = ctx.backward?.returns === true ? `(${result} × ${ctx.backward.postType})` : result
+  const flow: Flow = { frame: newFrame("fn"), targets: [], counter: { next: 1 }, retType }
   return emitIn(stmts, ctx, flow)
 }
 
@@ -301,7 +308,8 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow): readonly s
     case "let": {
       const name = ctx.lean.local(String(stmt.id)) || stmt.name
       const lean = mangleIdent(name)
-      const keyword = stmt.mutable ? "let mut" : "let"
+      // A local a backward call writes back to is `let mut` whatever its JavaScript binding is (`ctx.writtenBack`).
+      const keyword = stmt.mutable || ctx.writtenBack.has(String(stmt.id)) ? "let mut" : "let"
       if (stmt.init === null) {
         if (!isOptionType(stmt.type) && !isNilType(stmt.type)) {
           return refuse("TSL-E508", `\`let ${stmt.name}\` has no initialiser and its type has no \`undefined\` to start from`)
@@ -347,13 +355,22 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow): readonly s
     case "continue":
       return jumpLines({ k: "cont", target: targetOf("continue", stmt.label, flow) }, flow)
     case "return": {
-      if (stmt.value === null) return jumpLines({ k: "ret", value: "()", arg: "()" }, flow)
+      // In a backward function the value leaves with the parameters' post-state (`(v, post)`).
+      const completes = (value: string, argument: string): Jump => {
+        if (ctx.backward?.returns !== true) return { k: "ret", value, arg: argument }
+        const pair = withPost(value, ctx.backward, ctx)
+        return { k: "ret", value: pair, arg: pair }
+      }
+      if (stmt.value === null) return jumpLines(completes(isOptionType(ctx.resultType) ? "none" : "()", isOptionType(ctx.resultType) ? "none" : "()"), flow)
       const e = emitExpr(stmt.value, ctx)
-      return [...e.bindings, ...jumpLines({ k: "ret", value: renderDoc(e.doc), arg: renderDoc(paren(e.doc)) }, flow)]
+      return [...e.bindings, ...jumpLines(completes(renderDoc(e.doc), renderDoc(paren(e.doc))), flow)]
     }
     case "throw": {
       const e = thrownValue(emitExpr(stmt.value, ctx), stmt.value.type, ctx)
-      return [...e.bindings, `throwJs ${renderDoc(e.doc).startsWith("(") ? renderDoc(e.doc) : `(${renderDoc(e.doc)})`}`]
+      // In a backward function the thrown value travels with the post-state: `throwJs (v, post)` (spec 007 §8 R-ThrowPath).
+      const thrown = renderDoc(e.doc)
+      if (ctx.backward !== null) return [...e.bindings, `throwJs ${withPost(thrown, ctx.backward, ctx)}`]
+      return [...e.bindings, `throwJs ${thrown.startsWith("(") ? thrown : `(${thrown})`}`]
     }
     case "try":
       return emitTry(stmt, ctx, flow)
@@ -390,7 +407,7 @@ function emitKeptIndex(init: Extract<TsirExpr, { readonly k: "index" }>, declare
  *  - Under a declared record or union: the value coerced to it (a variant
  *    record thrown where the union is declared takes its constructor). */
 function thrownValue(e: Emission, type: TsirType, ctx: DeclarationScope): Emission {
-  if (ctx.errName === "TsLean.TslValue") {
+  if (thrownErrName(ctx) === "TsLean.TslValue") {
     const outcome = ctx.program.facts.codec.form(type)
     if ("refused" in outcome) return refuse("TSL-E509", outcome.refused)
     if (outcome.form.k === "raw") return e
@@ -541,7 +558,7 @@ function emitLoop(stmt: Extract<TsirStmt, { readonly k: "loop" }>, ctx: Declarat
   const initOther = stmt.init.filter((s) => s.k !== "let")
   lines.push(...emitIn(initOther, ctx, flow).lines)
   const initNames = initLets.map((s) => mangleIdent(declaredName(String(s.id), s.name, ctx.lean.local)))
-  const carriedOuter = assignedOuterLocals([stmt], ctx.lean.local).map(mangleIdent)
+  const carriedOuter = outerWrites([stmt], ctx).map(mangleIdent)
   const stateVars = [...carriedOuter, ...initNames.filter((n) => !carriedOuter.includes(n))]
   let state0 = tuple(carriedOuter)
   if (initLets.length > 0) {
@@ -609,7 +626,7 @@ function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: Declar
   if (elem !== undefined) ctx.locals.set(String(stmt.binding), elem)
   // `for (let x of xs) { x = … }`: the binding is a mutable local of the
   // iteration (a Lean `for` binder is not).
-  const copy = assignedOuterLocals(stmt.body, ctx.lean.local).includes(name) ? [`let mut ${mangleIdent(name)} := ${mangleIdent(name)}`] : []
+  const copy = outerWrites(stmt.body, ctx).includes(name) ? [`let mut ${mangleIdent(name)} := ${mangleIdent(name)}`] : []
   const id = flow.counter.next++
   if (stmt.label === null || !labelledJumpFromNestedLoop(stmt.body, stmt.label, false)) {
     // Lean's `for` over the list: its `break`/`continue` are the loop's own.
@@ -624,7 +641,7 @@ function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: Declar
   // A labelled jump from a nested loop leaves this loop: `Loop.run` over the
   // rest of the list, so the jump is an outcome like any other.
   const base = ctx.names.fresh("loop")
-  const carriedOuter = assignedOuterLocals([stmt], ctx.lean.local).map(mangleIdent)
+  const carriedOuter = outerWrites([stmt], ctx).map(mangleIdent)
   const rest = `${base}_rest`
   const stateVars = [...carriedOuter, `${base}_xs`]
   const state = tuple([...carriedOuter, rest])
@@ -650,7 +667,7 @@ function emitTry(stmt: Extract<TsirStmt, { readonly k: "try" }>, ctx: Declaratio
   // The body, the handler and the finalizer are separate `do` terms: they
   // cannot assign the enclosing block's locals, and an assignment made before
   // a throw would be lost on the throw path.
-  const writes = assignedOuterLocals([stmt], ctx.lean.local)
+  const writes = outerWrites([stmt], ctx)
   if (writes.length > 0) return refuse("TSL-E505", `the \`try\` statement assigns ${writes.map((w) => `\`${w}\``).join(", ")}, declared outside it`)
   const frame = newFrame("try")
   const inner: Flow = { ...flow, frame }
@@ -669,7 +686,10 @@ function emitTry(stmt: Extract<TsirStmt, { readonly k: "try" }>, ctx: Declaratio
   // `catch { … }` binds nothing: a named binder (`e`) would shadow a user
   // local of that name in the handler (`catch { return e.code }` returned the
   // THROWN value's field; reviewer finding, T-P2-32).
-  const binding = stmt.catchBinding === null ? "_" : mangleIdent(ctx.lean.local(String(stmt.catchBinding)))
+  // In a backward function the caught value is the `E` component of the thrown `(E, post)`; the post-state is the
+  // parameters' values at the `try` (an assignment to one inside it is TSL-E505), which are still in scope.
+  const caught_ = stmt.catchBinding === null ? "_" : mangleIdent(ctx.lean.local(String(stmt.catchBinding)))
+  const binding = ctx.backward === null ? caught_ : `(${caught_}, _)`
   // `TsLean.tryCatch (do body) (fun e => do handler)`, wrapped in
   // `TsLean.tryFinally … (do finalizer)` when there is a finalizer.
   const caught: readonly string[] = handlerLines === null

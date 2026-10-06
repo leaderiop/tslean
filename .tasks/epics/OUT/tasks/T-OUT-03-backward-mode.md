@@ -3,7 +3,7 @@ id: T-OUT-03
 title: "Backward functions as a mode of the main emitter; the dormant backward.ts is deleted"
 phase: OUT
 lane: translate
-status: claimed
+status: in-progress
 owner: impl-T-OUT-03
 claimed_at: 2026-10-06T09:45:00Z
 size: L
@@ -17,6 +17,14 @@ touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/stmt.ts"
   - "packages/translate/src/oracle.ts"
+  - "packages/translate/src/backward-mode.ts"
+  - "packages/translate/src/loops.ts"
+  - "packages/translate/src/scope.ts"
+  - "packages/translate/src/refusal.ts"
+  - "packages/translate/test/convert.test.ts"
+  - "packages/translate/test/funs.test.ts"
+  - "vitest.config.ts"
+  - "scripts/check-lean-seam.mjs"
   - "packages/translate/test/backward.test.ts"
   - "packages/translate/test/backward-mode.test.ts"
   - "packages/translate/test/fixtures/backward/**"

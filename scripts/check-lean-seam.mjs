@@ -41,7 +41,6 @@ const SOURCE = /\.(?:ts|mts|mjs|js|cjs)$/
  * T-PIPE-06. A `/`-terminated entry is a directory prefix. */
 export const EXEMPT_UNTIL = new Map([
   ["src/", "P7 (the legacy src/ is deleted at P7)"],
-  ["packages/translate/test/backward.test.ts", "T-PIPE-06"],
   ["packages/translate/test/oracle.test.ts", "T-PIPE-06"],
   ["packages/translate/test/permission-provenance.test.ts", "T-PIPE-06"],
   ["packages/translate/test/recursive.test.ts", "T-PIPE-06"],

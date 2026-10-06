@@ -15,7 +15,7 @@ import { lineCommentText } from "./print.ts"
 
 export const TRANSLATOR_CODES = {
   "TSL-E500": "The translator has no emission for this TSIR construct.",
-  "TSL-E501": "The function writes into a parameter's value; a forward definition would drop the update.",
+  "TSL-E501": "The function writes into a parameter that is not proven uniquely owned (or that escapes), or passes its own parameter at a mutated position of a backward function without returning it: the update cannot be returned to the caller.",
   "TSL-E502": "A module constant has a fallible initialiser (it is not a pure term).",
   "TSL-E503": "A type alias recurses through aliases and containers only; it denotes no inductive family.",
   "TSL-E504": "`return`, `break` or `continue` inside a `finally` block.",

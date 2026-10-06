@@ -64,7 +64,7 @@ function scope(): DeclarationScope {
   const program = indexProgram([module])
   const lean = leanNames(program, DEFAULT_LEAN_ROOT)
   const names = lean.forDeclaration(PROBE)
-  return { program, lean, names, errName: "ε", thrownType: null, resultType: NUM, locals: new Map(), flows: { sites: [], opaque: [], targetOf: () => undefined } }
+  return { program, lean, names, errName: "ε", backward: null, writtenBack: new Set(), thrownType: null, resultType: NUM, locals: new Map(), flows: { sites: [], opaque: [], targetOf: () => undefined } }
 }
 
 const SITE: ConversionSite = { rule: "declared", path: "body[0].init" }

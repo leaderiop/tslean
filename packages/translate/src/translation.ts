@@ -74,6 +74,9 @@ export type DeclarationOutcome =
       readonly errorType?: ErrorType
       /** Functions only: self- or mutually recursive (`partial_fixpoint`). */
       readonly recursive?: boolean
+      /** Functions only, present exactly for a function emitted in backward mode (T-OUT-03, `backward-mode.ts`): the
+       * ids of the parameters it returns with its result (and on its throw channel), in parameter order. */
+      readonly backward?: { readonly mutated: readonly string[] }
       /** The names the declaration's supply invented, in order. */
       readonly invented: readonly string[]
     })
@@ -303,7 +306,7 @@ export function assemble(modules: readonly TsirModule[], root: string): Assemble
         continue
       }
       const emitted = (emission.functions.get(id) as { readonly emitted: FunctionEmission }).emitted
-      declarations.set(id, { ...base, status: "emitted", lean: lean.ref(id), errorType: emitted.errorType, recursive: recursive.get(id)!, invented: emitted.invented })
+      declarations.set(id, { ...base, status: "emitted", lean: lean.ref(id), errorType: emitted.errorType, recursive: recursive.get(id)!, ...(emitted.backward === null ? {} : { backward: { mutated: emitted.backward } }), invented: emitted.invented })
     }
   }
 

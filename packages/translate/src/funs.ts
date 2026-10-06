@@ -1,7 +1,7 @@
 import { constantFlows, functionFlows } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
 import type { ProgramFlowContext, TsirConst, TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
-import { emitStmts, unreachableEnd } from "./stmt.ts"
+import { completesNormally, emitStmts, unreachableEnd } from "./stmt.ts"
 import { emitExpr, tyOf } from "./expr.ts"
 import { print } from "./print.ts"
 import { mangleIdent } from "./names.ts"
@@ -11,6 +11,9 @@ import { assignedOuterLocals } from "./loops.ts"
 import type { LeanNames } from "./lean-names.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { refuse } from "./refusal.ts"
+import { backwardModeOf, callsOf, placeRootId, postTerm, writeBacksOf } from "./backward-mode.ts"
+import type { BackwardState } from "./backward-mode.ts"
+import { isNilType, isOptionType } from "./types.ts"
 
 /** Declaration emission (T-P2-06, ADR-EL-007/010): ONE function or module constant at a time.
  *
@@ -35,6 +38,9 @@ export interface FunctionEmission {
   /** The `def`/`partial_fixpoint` lines, in placement order. */
   readonly lines: readonly string[]
   readonly errorType: ErrorType
+  /** The ids of the mutated parameters, in parameter order, when the function is emitted in backward mode (T-OUT-03);
+   * `null` for a forward function. */
+  readonly backward: readonly string[] | null
   /** The names the declaration's supply handed out, in order. */
   readonly invented: readonly string[]
 }
@@ -72,33 +78,50 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
   // Every local is emitted under a name no visible binding shares (T-P0-58).
   const names = lean.forDeclaration(source.id as string)
   const fn = names.source as TsirFunction
-  // The effect summary is the ownership contract the translator consumes
-  // (T-P3-08, spec 007 §4): a write into a parameter's value is an update the
-  // caller observes in JavaScript, which a forward `def` returning only the
-  // result would drop. The backward emission (`backward.ts`, T-P3-05) carries
-  // it once the front-end admits such a function (T-P2-31 / T-P0-48 narrow
-  // TSL-E313/E314); until then any producer that hands one over gets a loud
-  // refusal (`TSL-E501`, and `TSL-E507` for its users), never a silent
-  // forward def. (`mutatesCaptures` is not consulted: the front-end sets it
-  // for any local reassignment, and R-Capture is enforced at lowering,
-  // TSL-E302.)
-  if (fn.effects.mutatesParams.length > 0) {
-    const writes = fn.effects.mutatesParams.map((p) => `its parameter ${String(p)}`)
-    refuse("TSL-E501", `writes ${writes.join(", ")}; the forward emission would drop the update (spec 007 §4, backward functions)`)
+  // The effect summary is the ownership contract the translator consumes (T-P3-08, T-OUT-03, spec 007 §4): a write
+  // into a parameter's value is an update the caller observes in JavaScript, which a forward `def` returning only the
+  // result would drop. A function whose every written parameter is proven uniquely owned (and does not escape) is
+  // emitted in BACKWARD mode (`backward-mode.ts`): it returns the parameters with the result and on the throw
+  // channel. Any other producer of a written parameter gets a loud refusal (`TSL-E501`, and `TSL-E507` for its
+  // users), never a silent forward def. (`mutatesCaptures` is not consulted: the front-end sets it for any local
+  // reassignment, and R-Capture is enforced at lowering, TSL-E302.)
+  const mode = backwardModeOf(fn)
+  if (mode.k === "refused") refuse("TSL-E501", mode.detail)
+  const mutated = mode.k === "backward" ? mode.mutated : []
+  // The locals a call of a backward function writes back to (the caller's `let mut`s), and the parameters among them:
+  // a parameter the function writes back to but does not return would lose the update to its own caller.
+  const writtenBack = new Set<string>()
+  for (const call of callsOf(fn.body, true)) {
+    for (const place of writeBacksOf(call, program)) if (place !== null) writtenBack.add(placeRootId(place))
+  }
+  for (const p of fn.params) {
+    if (writtenBack.has(String(p.id)) && !mutated.includes(String(p.id))) {
+      refuse("TSL-E501", `passes its parameter \`${p.name}\` (${String(p.id)}) at a mutated position of a backward function, but is not itself a backward function over it: the update would not reach its caller (spec 007 §4)`)
+    }
   }
   // A parameter the body reassigns (`n = n - 1`) is a JS local: it becomes a
-  // `let mut` copy (a Lean parameter is immutable).
+  // `let mut` copy (a Lean parameter is immutable). So is a parameter a backward call writes back to, and each
+  // mutated parameter (rebound at entry, the value the function returns).
   const paramNames = new Set(fn.params.map((p) => names.local(String(p.id)) || p.name))
-  const reassigned = assignedOuterLocals(fn.body, names.local).filter((name) => paramNames.has(name))
+  const reassigned = assignedOuterLocals(fn.body, names.local, (call) => writeBacksOf(call, program)).filter((name) => paramNames.has(name))
+  const mutatedNames = mutated.map((id) => names.local(id) || fn.params.find((p) => String(p.id) === id)!.name)
   const locals = new Map<string, TsirType>()
   const kind = errorTypeOf(fn, program.throws(fn.id as string))
   const errorType = errorTypeText(kind, program, lean)
+  // Backward mode: the throw channel carries the parameters' post-state, `E × P`, and the result is `R × P`.
+  const postType = mutated
+    .map((id) => leanType(fn.params.find((p) => String(p.id) === id)!.type, { decls: program.facts.types, names: lean, err: errorType ?? "ε" }))
+    .map((t) => (/\s/.test(t) ? `(${t})` : t))
+    .join(" × ")
+  const backward: BackwardState | null = mode.k === "backward" ? { mutated, errBase: errorType ?? "ε", postType, returns: true } : null
   // Invented names avoid every name of the declaration (T-P2-40): `names.fresh`.
   const scope: DeclarationScope = {
     program,
     lean,
     names,
-    errName: errorType ?? "ε",
+    errName: backward === null ? (errorType ?? "ε") : `(${errorType ?? "ε"} × ${postType})`,
+    backward,
+    writtenBack,
     thrownType: typeof kind === "object" ? kind.declared : null,
     resultType: fn.result,
     locals,
@@ -111,19 +134,29 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
   })
   const binder = errorType === null ? "{ε : Type} " : ""
   const resultType = tyOf(fn.result, scope)
-  const signature = `def ${lean.site(fn.id as string)} ${binder}${params.map((p) => p.text).join(" ")}${params.length === 0 ? "" : " "}: TsLean.JsResult ${errorType ?? "ε"} ${resultType} :=`
+  const signature = backward === null
+    ? `def ${lean.site(fn.id as string)} ${binder}${params.map((p) => p.text).join(" ")}${params.length === 0 ? "" : " "}: TsLean.JsResult ${errorType ?? "ε"} ${resultType} :=`
+    : `def ${lean.site(fn.id as string)} ${binder}${params.map((p) => p.text).join(" ")}${params.length === 0 ? "" : " "}: TsLean.JsResult ${scope.errName} (${resultType} × ${postType}) :=`
   const lines: string[] = [signature.replace(/ +:/, " :")]
-  if (fn.body.length === 0) {
+  // The end of the body, where control can reach it: forward, the unreachable-end failure (or nothing for a void
+  // body); backward, a void body completes with `((), post)`.
+  const closing = (): readonly string[] => {
+    if (backward === null) return unreachableEnd(fn.body, fn.result)
+    if (!completesNormally(fn.body)) return []
+    if (isNilType(fn.result) || isOptionType(fn.result)) return [`pure (${isOptionType(fn.result) ? "none" : "()"}, ${postTerm(backward, scope)})`]
+    return ["TsLean.failModel TsLean.ModelError.unsupported"]
+  }
+  if (fn.body.length === 0 && backward === null) {
     lines.push("  pure ()")
   } else {
     lines.push("  do")
     const body = emitStmts(fn.body, scope)
-    const closing = unreachableEnd(fn.body, fn.result)
-    const copies = reassigned.map((n) => `let mut ${mangleIdent(n)} := ${mangleIdent(n)}`)
-    for (const line of body.lines.length === 0 ? ["pure ()"] : [...copies, ...body.lines, ...closing]) lines.push(`    ${line}`)
+    const copies = [...new Set([...mutatedNames, ...reassigned])].map((n) => `let mut ${mangleIdent(n)} := ${mangleIdent(n)}`)
+    const all = [...copies, ...body.lines, ...closing()]
+    for (const line of all.length === 0 ? ["pure ()"] : all) lines.push(`    ${line}`)
   }
   if (recursive) lines.push("partial_fixpoint")
-  return { name: fn.name, lines, errorType: kind, invented: [...names.invented] }
+  return { name: fn.name, lines, errorType: kind, backward: backward === null ? null : mutated, invented: [...names.invented] }
 }
 
 /** The pure-vs-monadic emission discipline from T-P2-04 carries: a
@@ -140,7 +173,7 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   const value = source.value
   // A constant has no enclosing function to `return` from: its scope's result is `void` (what a lambda inheriting it
   // coerces to is nothing), exactly the "no result type" an unset field used to mean.
-  const scope: DeclarationScope = { program, lean, names, errName: "ε", thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(source, flowContext, BUILTIN_FLOW_FACTS) }
+  const scope: DeclarationScope = { program, lean, names, errName: "ε", backward: null, writtenBack: new Set(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(source, flowContext, BUILTIN_FLOW_FACTS) }
   const emitted = emitExpr(value, scope)
   if (emitted.bindings.length > 0) refuse("TSL-E502", "has a fallible initialiser (not a pure term)")
   return { lines: [`def ${lean.site(constant.id as string)} : ${tyOf(constant.type, scope)} := ${print(emitted.doc)}`], invented: [...names.invented] }
