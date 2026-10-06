@@ -9,7 +9,7 @@
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.2 (2026-10-06): CCR-EL-216 — T-BLT-09 (C03.2; D-03) §6 names the call form of the `split` row, the `FormId` `String.split` (`libCall.form`, EL-COMP-005 §6.2), so that `scripts/check-builtin-ids.mjs` (check-step 83) can hold the catalogue's form list and this specification in agreement. Documentation only: no behaviour changes. |
+> | Change History | 1.2 (2026-10-06): CCR-EL-218 — T-BLT-09 (C03.2; D-03) §6 names the call form of the `split` row, the `FormId` `String.split` (`libCall.form`, EL-COMP-005 §6.2), so that `scripts/check-builtin-ids.mjs` (check-step 83) can hold the catalogue's form list and this specification in agreement. Documentation only: no behaviour changes. |
 > | Change History | 1.1 (2026-09-30): CCR-EL-171 — T-P2-29 completes the order laws of §2 in the library: `lt_trans`, `le_trans` and `le_antisymm` join `lt_irrefl`, `lt_asym`, `lt_total` and `le_iff_lt_or_eq`, so the code-unit order is a strict total order by theorem, and the comparator-less `sort()` of a string array (EL-COMP-014 §7, `TsLean.Array.sortDefaultStr`) is proved a unique sorted permutation. |
 > | Change History | 1.0 (2026-09-27): CCR-EL-103 — The `JsString` domain, UTF-16 code-unit representation, scalar-value construction boundary, code-unit total order, the `ToIntegerOrInfinity` index model with its `frac` failure policy, indexing and slicing, string search with the empty-pattern rows, `split` with the code-unit separator, the `trim` whitespace set, `repeat`/padding with the engine-length boundary, GetSubstitution for string-pattern replacement, and the ASCII-only case-mapping model are established. |
 
