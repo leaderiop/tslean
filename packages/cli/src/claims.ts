@@ -11,6 +11,7 @@
  * independent evidence for one property is headlined by the strongest sound
  * level (`headline`); ASSUMED is what a property rests on, never a headline.
  */
+import { toCanonicalJson } from "@ts-lean/tsir"
 import { ALLOWED_AXIOMS } from "./lean/index.ts"
 
 export type Claim =
@@ -59,6 +60,8 @@ export interface ReplayOutcome {
     | { readonly k: "harness"; readonly detail: string }
     | { readonly k: "skipped"; readonly reason: string }
   readonly rounds?: number
+  /** The TS side of the replay (`ok` | `thrown` | `outside` | `failed` | `timeout`); only `ok` and `thrown` can confirm. */
+  readonly status?: string
 }
 
 export type QueryEvidence =
@@ -296,6 +299,19 @@ export interface DrtReportView extends ModuleHashes {
 /* ---------------- claimInvariants ---------------- */
 
 const obj = (v: unknown): v is Readonly<Record<string, unknown>> => typeof v === "object" && v !== null && !Array.isArray(v)
+
+/** The refusal of a document whose format is not one the claims know; a DRT report of another format names the
+ * command that regenerates it (C08.9). */
+export function unsupportedDocument(named: unknown): string {
+  const text = typeof named === "string" ? named : "no format or reportVersion"
+  return `unsupported document: ${text}${typeof named === "string" && /^tsl-drt-report\//.test(named) ? " (regenerate the report: ts-lean drt --profile pr --out <dir>)" : ""}`
+}
+
+/** A recorded value as a message prints it: `JSON.stringify` prints NaN and the infinities as `null`, which a
+ * recorded `null` is not (C08.8), so non-finite numbers are named. */
+export function recorded(v: unknown): string {
+  return typeof v === "number" && !Number.isFinite(v) ? String(v) : String(JSON.stringify(v))
+}
 const HEX64 = /^[0-9a-f]{64}$/
 const LEVEL_WORDS: ReadonlySet<string> = new Set(Object.keys(CLAIM_LEVEL_DEFINITIONS))
 
@@ -402,7 +418,7 @@ function declarationViolations(doc: Readonly<Record<string, unknown>>): string[]
     theoremsWithExternalHypotheses: count(theorems, (t) => obj(t) && Array.isArray(t.hypotheses) && t.hypotheses.some((h) => obj(h) && h.kind === "external")),
   }
   for (const [k, n] of Object.entries(rejudged)) {
-    if (doc.summary[k] !== n) out.push(`summary.${k}: recorded ${JSON.stringify(doc.summary[k])}, re-judged ${n}`)
+    if (doc.summary[k] !== n) out.push(`summary.${k}: recorded ${recorded(doc.summary[k])}, re-judged ${n}`)
   }
   return out
 }
@@ -481,7 +497,7 @@ function benchViolations(bench: unknown): string[] {
     if (e.verdict === "BOUNDED" && (e.input !== undefined || e.result !== undefined)) out.push(`${at}: BOUNDED carries a replay record`)
     out.push(...replayStatusViolations(at, e))
   })
-  if (bench.confirmedCount !== confirmed) out.push(`bench.confirmedCount: recorded ${JSON.stringify(bench.confirmedCount)}, re-judged ${confirmed}`)
+  if (bench.confirmedCount !== confirmed) out.push(`bench.confirmedCount: recorded ${recorded(bench.confirmedCount)}, re-judged ${confirmed}`)
   return out
 }
 
@@ -535,7 +551,7 @@ function analyzeViolations(doc: Readonly<Record<string, unknown>>): string[] {
   if (!obj(doc.summary)) out.push("summary: missing")
   else {
     for (const [k, n] of Object.entries(counts)) {
-      if (doc.summary[k] !== n) out.push(`summary.${k}: recorded ${JSON.stringify(doc.summary[k])}, re-judged ${n}`)
+      if (doc.summary[k] !== n) out.push(`summary.${k}: recorded ${recorded(doc.summary[k])}, re-judged ${n}`)
     }
   }
   out.push(...benchViolations(doc.bench))
@@ -559,19 +575,738 @@ function drtViolations(doc: Readonly<Record<string, unknown>>): string[] {
   return out
 }
 
+/* ---------------- tsl-claims/0: the combined per-property report (T-CLAIM-05) ---------------- */
+
+/** One property of one declaration: the headline, the weaker evidence beside it, and the exact evidence judged. */
+export interface PropertyClaim {
+  readonly headline: Judgement
+  readonly supporting: readonly Judgement[]
+  readonly contradiction: boolean
+  /** The exact evidence judged: spec = `QueryEvidence[][]` (one array per independent source), fidelity =
+   * `{drt: FidelityEvidence, oracle: ReplayOutcome[]}`, theorem = `TheoremEvidence`. */
+  readonly evidence: unknown
+  /** Where the evidence came from, e.g. `smt:functions[3,4]`, `drt:functions[12]`, `verify:theorems[7]`. */
+  readonly ref: string
+}
+
+export type TheoremClaim = PropertyClaim & {
+  readonly name: string
+  /** The declarations the theorem is about (verify's attribution, never matched by name). */
+  readonly about: readonly string[]
+  /** verify's boundaries plus `fidelity-refuted` when the theorem reaches a declaration whose fidelity is REFUTED. */
+  readonly boundaries: readonly string[]
+  /** The register ids the theorem rests on. */
+  readonly assumed: readonly string[]
+}
+
+export interface DeclarationClaims {
+  readonly id: string
+  readonly module: string
+  /** verify's recorded row statuses; bound to verify's steps and the TSIR module hashes (C08.8). */
+  readonly extraction: { readonly status: string; readonly codes: readonly string[] }
+  readonly translation: { readonly status: string; readonly codes: readonly string[]; readonly lean: string | null }
+  readonly build: string
+  /** The declarations this one reaches (verify's `deps`): what `fidelity-refuted` follows. */
+  readonly deps: readonly string[]
+  readonly spec: PropertyClaim | null
+  readonly fidelity: PropertyClaim | null
+  readonly theorems: readonly TheoremClaim[]
+  readonly assumed: readonly Extract<Claim, { level: "ASSUMED" }>[]
+}
+
+export interface ClaimsInputs {
+  readonly verify: { readonly format: string; readonly sha256: string; readonly verdict: string }
+  readonly smt: { readonly format: string; readonly sha256: string; readonly modules: readonly { readonly path: string; readonly tsirHash: string }[] }
+  readonly drt: {
+    readonly format: string
+    readonly sha256: string
+    readonly profile: string
+    readonly seed: number
+    readonly verdict: string
+    readonly modules: readonly { readonly path: string; readonly tsirHash: string }[]
+  }
+  readonly divergences: { readonly sha256: string } | null
+}
+
+export interface ClaimsDocument {
+  readonly format: "tsl-claims/0"
+  readonly inputs: ClaimsInputs
+  /** The verified TSIR (verify's `project.modules`). */
+  readonly modules: readonly { readonly path: string; readonly tsirHash: string }[]
+  /** verify's recorded step statuses: what each declaration row's statuses are bound to. */
+  readonly steps: readonly { readonly step: string; readonly status: string }[]
+  /** The assumption register (verify's): what ASSUMED entries name. */
+  readonly register: readonly (RegisterEntry & { readonly modules: readonly string[] })[]
+  readonly claimLevels: typeof CLAIM_LEVEL_DEFINITIONS
+  readonly declarations: readonly DeclarationClaims[]
+  readonly summary: Readonly<Record<Judgement["level"], number>>
+  readonly contradictions: readonly { readonly id: string; readonly property: string; readonly levels: readonly string[] }[]
+  readonly stale: readonly { readonly source: "smt" | "drt"; readonly module: string; readonly reason: string }[]
+  readonly findings: readonly { readonly id: string; readonly kind: "translation-divergence" | "harness"; readonly detail: string }[]
+  readonly verdict: "pass" | "fail"
+  readonly verdictReasons: readonly string[]
+}
+
+const byString = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+const arr = (v: unknown): readonly unknown[] => (Array.isArray(v) ? v : [])
+const strs = (v: unknown): string[] => arr(v).filter((x): x is string => typeof x === "string")
+const same = (a: unknown, b: unknown): boolean => toCanonicalJson(a) === toCanonicalJson(b)
+const moduleOfId = (id: string): string => id.slice(2, id.includes("#") ? id.indexOf("#") : undefined)
+
+/** Every stale module of `evidence` against the verified program (the per-module form of `freshness`):
+ * `reason` is the text without the source prefix. Sorted by module path. */
+export function staleModules(expected: ModuleHashes, evidence: ModuleHashes): readonly { readonly module: string; readonly reason: string }[] {
+  const have = new Map(evidence.modules.map((m) => [m.path, m.tsirHash]))
+  const want = new Map(expected.modules.map((m) => [m.path, m.tsirHash]))
+  const out: { module: string; reason: string }[] = []
+  for (const [path, hash] of want) {
+    const got = have.get(path)
+    if (got === undefined) out.push({ module: path, reason: `no evidence for module ${path}` })
+    else if (got !== hash) out.push({ module: path, reason: `module ${path} changed since the evidence was produced (${got} is not ${hash})` })
+  }
+  for (const path of have.keys()) if (!want.has(path)) out.push({ module: path, reason: `evidence about module ${path}, which is not in the verified program` })
+  return out.sort((a, b) => byString(a.module, b.module))
+}
+
+/** The spec property: every independent source is judged by `judgeSpec` (the weakest rule inside one source) and
+ * the sources are headlined by the strongest sound level (a REFUTED beside a BOUNDED is a contradiction). */
+export function judgeSpecProperty(sources: readonly (readonly QueryEvidence[])[]): { readonly headline: Judgement; readonly supporting: readonly Judgement[]; readonly contradiction: boolean } {
+  return headline(sources.map((s) => judgeSpec(s)))
+}
+
+const staleJudgement = (source: string, reason: string): NoClaim => ({ level: "stale", reason: `${source}: ${reason}` })
+
+/** Fidelity of one declaration: DRT evidence plus the oracle replays of its smt rows. */
+export function judgeFidelityProperty(e: { readonly drt: FidelityEvidence; readonly oracle: readonly ReplayOutcome[] }): { readonly headline: Judgement; readonly supporting: readonly Judgement[]; readonly contradiction: boolean } {
+  return headline([judgeFidelity(e.drt, e.oracle)])
+}
+
+/** The per-declaration statuses bound to the recorded verify steps and the TSIR module hashes (C08.8): every
+ * message is located at `at`. */
+export function rowStatusViolations(
+  at: string,
+  row: { readonly module: string; readonly extraction: unknown; readonly translation: unknown; readonly build: unknown },
+  steps: ReadonlyMap<string, string>,
+  moduleHashes: ReadonlySet<string>,
+): string[] {
+  const out: string[] = []
+  const ex = obj(row.extraction) ? row.extraction : {}
+  const tr = obj(row.translation) ? row.translation : {}
+  const exStatus = ex.status
+  const trStatus = tr.status
+  const build = row.build
+  const exCodes = arr(ex.codes)
+  const trCodes = arr(tr.codes)
+  if (exStatus !== "extracted" && exStatus !== "refused") out.push(`${at}.extraction.status: ${recorded(exStatus)} is not extracted or refused`)
+  if (!["translated", "refused", "not-reached", "missing"].includes(String(trStatus))) out.push(`${at}.translation.status: ${recorded(trStatus)} is not translated, refused, not-reached or missing`)
+  if (!["built", "missing", "not-reached", "not-determined"].includes(String(build))) out.push(`${at}.build: ${recorded(build)} is not built, missing, not-reached or not-determined`)
+  if (out.length > 0) return out
+  const stepStatus = (name: string): string => steps.get(name) ?? "absent"
+  const needStep = (what: string, name: string): void => {
+    if (stepStatus(name) !== "pass") out.push(`${at}: ${what} but the recorded verify step ${name} is ${stepStatus(name)}`)
+  }
+  if (exStatus === "extracted") {
+    if (!moduleHashes.has(row.module)) out.push(`${at}: extracted but module ${row.module} has no modules[] hash entry`)
+    needStep("extracted", "extract")
+    if (exCodes.length > 0) out.push(`${at}.extraction: extracted with refusal codes`)
+    if (trStatus === "not-reached") out.push(`${at}.translation.status: not-reached for an extracted declaration`)
+  } else {
+    if (exCodes.length === 0) out.push(`${at}.extraction: refused without a refusal code`)
+    if (trStatus !== "not-reached") out.push(`${at}.translation.status: ${recorded(trStatus)} for a declaration the front end refused (must be not-reached)`)
+    if (build !== "not-reached") out.push(`${at}.build: ${recorded(build)} for a declaration the front end refused (must be not-reached)`)
+  }
+  if (trStatus === "translated") {
+    if (!moduleHashes.has(row.module)) out.push(`${at}: translated but module ${row.module} has no modules[] hash entry`)
+    needStep("translated", "translate")
+    if (typeof tr.lean !== "string" || tr.lean === "") out.push(`${at}.translation: translated without a Lean name`)
+    if (trCodes.length > 0) out.push(`${at}.translation: translated with refusal codes`)
+    if (build === "not-reached") out.push(`${at}.build: not-reached for a translated declaration`)
+  } else {
+    if (tr.lean !== null && tr.lean !== undefined) out.push(`${at}.translation: ${recorded(trStatus)} with a Lean name`)
+    if (build !== "not-reached") out.push(`${at}.build: ${recorded(build)} for a declaration that was not translated (must be not-reached)`)
+    if (trStatus === "refused" && trCodes.length === 0) out.push(`${at}.translation: refused without a refusal code`)
+    if (trStatus !== "refused" && trCodes.length > 0) out.push(`${at}.translation: ${recorded(trStatus)} with refusal codes`)
+  }
+  if (build === "built" || build === "missing") {
+    if (!moduleHashes.has(row.module)) out.push(`${at}: ${build} but module ${row.module} has no modules[] hash entry`)
+    needStep(`build ${build}`, "build")
+  }
+  if (build === "not-determined" && stepStatus("build") === "pass") out.push(`${at}.build: not-determined but the recorded verify step build is pass`)
+  return out
+}
+
+interface RowFields {
+  readonly module: string
+  readonly fn: string
+  readonly verdict: string
+  readonly query?: unknown
+  readonly depth?: unknown
+  readonly reason?: unknown
+  readonly input?: unknown
+  readonly result?: unknown
+  readonly replayStatus?: unknown
+  readonly lean?: unknown
+  readonly findings?: unknown
+}
+
+const asRow = (v: unknown): RowFields | undefined =>
+  obj(v) && typeof v.module === "string" && typeof v.fn === "string" && typeof v.verdict === "string" ? (v as unknown as RowFields) : undefined
+
+function rowEvidence(row: RowFields): QueryEvidence | undefined {
+  const query = row.query === "no-fail" ? "no-fail" : "spec"
+  switch (row.verdict) {
+    case "REFUTED":
+    case "unconfirmed":
+      return {
+        query,
+        tier: "counterexample",
+        exact: true,
+        replay: {
+          confirmed: row.verdict === "REFUTED",
+          ...(typeof row.reason === "string" ? { reason: row.reason } : {}),
+          input: Array.isArray(row.input) ? row.input : row.input === undefined ? [] : [row.input],
+          ts: row.result,
+          ...(typeof row.replayStatus === "string" ? { status: row.replayStatus } : {}),
+          ...(obj(row.lean) ? { lean: row.lean as unknown as NonNullable<ReplayOutcome["lean"]> } : {}),
+        },
+      }
+    case "BOUNDED":
+      return { query, tier: "bounded", depth: typeof row.depth === "number" ? row.depth : 0 }
+    case "unknown":
+      return { query, tier: "unknown", reason: typeof row.reason === "string" ? row.reason : "" }
+    default:
+      return undefined
+  }
+}
+
+const oracleReplay = (row: RowFields): ReplayOutcome | undefined =>
+  obj(row.lean) && typeof row.lean.k === "string"
+    ? { confirmed: row.verdict === "REFUTED", input: Array.isArray(row.input) ? row.input : row.input === undefined ? [] : [row.input], ts: row.result, lean: row.lean as unknown as NonNullable<ReplayOutcome["lean"]> }
+    : undefined
+
+/**
+ * The combined per-property report. Pure: no I/O, no clock. Verdict is pass iff verify's and drt's own verdicts
+ * pass, no input document violates `claimInvariants`, no evidence is stale, no property contradicts itself, no
+ * headline is REFUTED, no theorem carries `fidelity-refuted`, no replay finding exists and every declaration row's
+ * statuses agree with verify's recorded steps and the TSIR module hashes.
+ * The inputs are read defensively: a malformed document yields a located reason, never a throw.
+ */
+export function combineClaims(
+  verify: VerifyReportView,
+  smt: AnalyzeReportView,
+  drt: DrtReportView & { readonly functions: readonly unknown[] },
+  divergences: unknown | null,
+  inputs: ClaimsInputs,
+): ClaimsDocument {
+  const reasons: string[] = []
+  for (const [name, doc] of [["verify", verify], ["smt", smt], ["drt", drt]] as const) {
+    for (const v of claimInvariants(doc)) reasons.push(`${name} input: ${v}`)
+  }
+  if (verify.verdict !== "pass") reasons.push("the verify report's own verdict is not pass")
+  const drtVerdict = (drt as unknown as { verdict?: unknown }).verdict
+  if (drtVerdict !== "pass") reasons.push("the drt report's own verdict is not pass")
+  const vdoc = verify as unknown as Readonly<Record<string, unknown>>
+  const ddoc = drt as unknown as Readonly<Record<string, unknown>>
+  const project = obj(vdoc.project) ? vdoc.project : {}
+  const modules = arr(project.modules).filter(obj).map((m) => ({ path: String(m.path), tsirHash: String(m.tsirHash) }))
+  const moduleSet = new Set(modules.map((m) => m.path))
+  const steps = arr(vdoc.steps).filter(obj).map((s) => ({ step: String(s.step), status: String(s.status) }))
+  const stepMap = new Map(steps.map((s) => [s.step, s.status]))
+  const register = arr(vdoc.assumptions)
+    .filter(obj)
+    .map((a) => ({ id: String(a.id), kind: String(a.kind), modules: [...new Set(strs(a.modules))].sort(byString) }))
+    .sort((a, b) => byString(a.id, b.id))
+  const registerModules = new Set(register.flatMap((r) => r.modules))
+  const registerKind = new Map(register.map((r) => [r.id, r.kind]))
+
+  // --- freshness (per module, per source)
+  const stale: { source: "smt" | "drt"; module: string; reason: string }[] = []
+  const smtModules = { modules: inputs.smt.modules }
+  const drtModules = { modules: inputs.drt.modules }
+  for (const s of staleModules({ modules }, smtModules)) stale.push({ source: "smt", ...s })
+  for (const s of staleModules({ modules }, drtModules)) stale.push({ source: "drt", ...s })
+  const staleOf = (source: "smt" | "drt", module: string): string | null => stale.find((s) => s.source === source && s.module === module)?.reason ?? null
+
+  // --- the evidence by declaration id
+  const smtRows = arr((smt as unknown as Readonly<Record<string, unknown>>).functions).map((r, i) => ({ row: asRow(r), i })).filter((x): x is { row: RowFields; i: number } => x.row !== undefined)
+  const rowsOf = new Map<string, { row: RowFields; i: number }[]>()
+  for (const x of smtRows) {
+    const id = `v:${x.row.module}#${x.row.fn}`
+    const list = rowsOf.get(id) ?? []
+    rowsOf.set(id, list)
+    list.push(x)
+  }
+  const drtFns = new Map<string, { f: Readonly<Record<string, unknown>>; i: number }>()
+  arr(ddoc.functions).forEach((f, i) => {
+    if (obj(f) && typeof f.key === "string") drtFns.set(f.key, { f, i })
+  })
+  const notRun = new Map<string, string>()
+  for (const n of arr(ddoc.notRun)) if (obj(n) && typeof n.key === "string") notRun.set(n.key, String(n.reason))
+  const divs = arr(ddoc.divergences).filter(obj)
+
+  // --- the declarations
+  const verifyRows = new Map<string, Readonly<Record<string, unknown>>>()
+  for (const d of arr(vdoc.declarations)) if (obj(d) && typeof d.id === "string" && !verifyRows.has(d.id)) verifyRows.set(d.id, d)
+  for (const id of [...rowsOf.keys(), ...drtFns.keys(), ...notRun.keys()]) {
+    if (!verifyRows.has(id)) reasons.push(`${id}: evidence about a declaration the verify report does not list`)
+  }
+  const verifyTheorems = arr(vdoc.theorems).map((t, i) => ({ t, i })).filter((x): x is { t: Readonly<Record<string, unknown>>; i: number } => obj(x.t) && typeof x.t.name === "string")
+  const decls: DeclarationClaims[] = []
+  const findings: { id: string; kind: "translation-divergence" | "harness"; detail: string }[] = []
+  for (const id of [...verifyRows.keys()].sort(byString)) {
+    const v = verifyRows.get(id)!
+    const module = typeof v.module === "string" ? v.module : moduleOfId(id)
+    const ex = obj(v.extraction) ? v.extraction : {}
+    const tr = obj(v.translation) ? v.translation : {}
+    const rows = rowsOf.get(id) ?? []
+    // spec: one source per occurrence index of a query (the weakest rule joins a source's queries)
+    let spec: PropertyClaim | null = null
+    if (rows.length > 0) {
+      const perQuery = { spec: [] as { e: QueryEvidence; i: number }[], "no-fail": [] as { e: QueryEvidence; i: number }[] }
+      for (const x of rows) {
+        const e = rowEvidence(x.row)
+        if (e !== undefined) perQuery[e.query].push({ e, i: x.i })
+      }
+      const depth = Math.max(perQuery.spec.length, perQuery["no-fail"].length)
+      const sources: QueryEvidence[][] = []
+      const refs: number[] = []
+      for (let k = 0; k < depth; k++) {
+        const source = [perQuery.spec[k], perQuery["no-fail"][k]].filter((x) => x !== undefined)
+        sources.push(source.map((x) => x!.e))
+        refs.push(...source.map((x) => x!.i))
+      }
+      const staleReason = staleOf("smt", module)
+      const j = staleReason !== null ? { headline: staleJudgement("smt", staleReason), supporting: [], contradiction: false } : judgeSpecProperty(sources)
+      spec = { ...j, evidence: sources, ref: `smt:functions[${refs.join(",")}]` }
+    }
+    // fidelity
+    let fidelity: PropertyClaim | null = null
+    const oracle = rows.map((x) => oracleReplay(x.row)).filter((r): r is ReplayOutcome => r !== undefined)
+    const run = drtFns.get(id)
+    const kind = typeof v.kind === "string" ? v.kind : ""
+    if (run !== undefined || notRun.has(id) || oracle.length > 0 || (kind === "function" && tr.status === "translated")) {
+      let drtEvidence: FidelityEvidence
+      if (run !== undefined) {
+        drtEvidence = {
+          run: true,
+          profile: inputs.drt.profile,
+          seed: inputs.drt.seed,
+          agree: (typeof run.f.ok === "number" ? run.f.ok : 0) + (typeof run.f.throw === "number" ? run.f.throw : 0),
+          outOfModel: typeof run.f.outOfModel === "number" ? run.f.outOfModel : 0,
+          divergences: divs
+            .filter((d) => d.key === id)
+            .map((d) => ({ kind: String(d.kind), status: d.status === "flaky" ? "flaky" : "confirmed", input: arr(d.input), replay: String(d.replay) })),
+          harness: typeof run.f.harness === "number" ? run.f.harness : 0,
+        }
+      } else {
+        drtEvidence = { run: false, reason: notRun.get(id) ?? "the drt report has no entry for this declaration" }
+      }
+      const staleReason = staleOf("drt", module)
+      const j = staleReason !== null ? { headline: staleJudgement("drt", staleReason), supporting: [], contradiction: false } : judgeFidelityProperty({ drt: drtEvidence, oracle })
+      fidelity = { ...j, evidence: { drt: drtEvidence, oracle }, ref: run !== undefined ? `drt:functions[${run.i}]` : `drt:notRun[${id}]` }
+    }
+    for (const x of rows) {
+      for (const f of arr(x.row.findings)) {
+        if (!obj(f) || (f.k !== "translation-divergence" && f.k !== "harness")) continue
+        findings.push({ id, kind: f.k, detail: f.k === "harness" ? String(f.detail) : `${String(f.kind)}: TypeScript ${String(f.ts)}, Lean ${String(f.lean)}` })
+      }
+    }
+    decls.push({
+      id,
+      module,
+      extraction: { status: String(ex.status), codes: strs(ex.codes) },
+      translation: { status: String(tr.status), codes: strs(tr.codes), lean: typeof tr.lean === "string" ? tr.lean : null },
+      build: String(v.build),
+      deps: [...new Set(strs(v.deps))].sort(byString),
+      spec,
+      fidelity,
+      theorems: [],
+      assumed: [...new Set(strs(v.assumptions))]
+        .sort(byString)
+        .map((rid) => judgeAssumption({ id: rid, kind: registerKind.get(rid) ?? "unregistered" })),
+    })
+    for (const rid of strs(v.assumptions)) if (!registerKind.has(rid)) reasons.push(`${id}: rests on ${rid}, which is not in the assumption register`)
+  }
+
+  // --- theorems, attributed by verify's `about` and bounded by the declarations they reach
+  const fidelityOf = new Map<string, Judgement>()
+  const depsOf = new Map<string, readonly string[]>()
+  for (const d of decls) {
+    depsOf.set(d.id, d.deps)
+    if (d.fidelity !== null) fidelityOf.set(d.id, d.fidelity.headline)
+  }
+  const rowOf = new Map(decls.map((d) => [d.id, d]))
+  const mutable = new Map<string, TheoremClaim[]>()
+  for (const { t, i } of verifyTheorems) {
+    const about = strs(t.about)
+    const evidence: TheoremEvidence = {
+      name: String(t.name),
+      kernelChecked: t.kernelChecked === true,
+      axioms: strs(t.axioms),
+    }
+    const fid = theoremBoundaries(about, depsOf, fidelityOf)
+    const boundaries = [...new Set([...strs(t.boundaries), ...fid])].sort(byString)
+    const j = headline([judgeTheorem(evidence)])
+    const claim: TheoremClaim = { ...j, evidence, ref: `verify:theorems[${i}]`, name: evidence.name, about, boundaries, assumed: [...new Set(strs(t.assumptions))].sort(byString) }
+    for (const rid of claim.assumed) if (!registerKind.has(rid)) reasons.push(`theorems[${i}]: rests on ${rid}, which is not in the assumption register`)
+    for (const id of about) {
+      if (!rowOf.has(id)) continue
+      const list = mutable.get(id) ?? []
+      mutable.set(id, list)
+      if (!list.some((x) => x.name === claim.name)) list.push(claim)
+    }
+  }
+  const declarations: DeclarationClaims[] = decls.map((d) => ({ ...d, theorems: (mutable.get(d.id) ?? []).sort((a, b) => byString(a.name, b.name)) }))
+
+  // --- the rows' statuses bound to the recorded steps and module hashes (C08.8)
+  declarations.forEach((d, i) => {
+    for (const v of rowStatusViolations(`declarations[${i}] (${d.id})`, d, stepMap, moduleSet)) reasons.push(v)
+  })
+  // --- C08.7: the modules cover exactly the declarations' modules
+  reasons.push(...moduleCoverageViolations(modules, declarations, registerModules))
+
+  const summary = summarize(declarations)
+  const contradictions = contradictionsOf(declarations)
+  for (const c of contradictions) reasons.push(`${c.id}: contradiction in ${c.property} (${c.levels.join(", ")})`)
+  for (const s of stale) reasons.push(`stale ${s.source} evidence: ${s.reason}`)
+  for (const d of declarations) {
+    if (d.spec?.headline.level === "REFUTED") reasons.push(`${d.id}: spec is REFUTED`)
+    if (d.fidelity?.headline.level === "REFUTED") reasons.push(`${d.id}: fidelity is REFUTED`)
+    for (const t of d.theorems) if (t.boundaries.includes(FIDELITY_REFUTED_BOUNDARY)) reasons.push(`${d.id}: theorem ${t.name} carries the boundary ${FIDELITY_REFUTED_BOUNDARY}`)
+    for (const t of d.theorems) if (t.headline.level !== "PROVEN") reasons.push(`${d.id}: theorem ${t.name} is ${t.headline.level}`)
+  }
+  findings.sort((a, b) => byString(a.id, b.id) || byString(a.kind, b.kind) || byString(a.detail, b.detail))
+  for (const f of findings) reasons.push(`${f.id}: replay finding (${f.kind}): ${f.detail}`)
+  reasons.push(...divergencesFileViolations(divergences, ddoc))
+  const unique = [...new Set(reasons)]
+  return {
+    format: "tsl-claims/0",
+    inputs,
+    modules,
+    steps,
+    register,
+    claimLevels: CLAIM_LEVEL_DEFINITIONS,
+    declarations,
+    summary,
+    contradictions,
+    stale: stale.sort((a, b) => byString(a.source, b.source) || byString(a.module, b.module)),
+    findings,
+    verdict: unique.length === 0 ? "pass" : "fail",
+    verdictReasons: unique,
+  }
+}
+
+/** The optional divergences file must be the one of the DRT report it accompanies. */
+function divergencesFileViolations(file: unknown | null, drt: Readonly<Record<string, unknown>>): string[] {
+  if (file === null) return []
+  if (!obj(file) || file.format !== "tsl-drt-divergences/0") return [`divergences: not a tsl-drt-divergences/0 document`]
+  const out: string[] = []
+  if (file.profile !== drt.profile || file.seed !== drt.seed) out.push(`divergences: profile/seed ${recorded(file.profile)}/${recorded(file.seed)} differ from the DRT report's ${recorded(drt.profile)}/${recorded(drt.seed)}`)
+  if (!same(file.divergences ?? null, drt.divergences ?? null)) out.push("divergences: the file's divergences differ from the DRT report's")
+  if (!same(file.harness ?? null, drt.harness ?? null)) out.push("divergences: the file's harness records differ from the DRT report's")
+  return out
+}
+
+/** C08.7: `modules` names exactly the module paths the declarations refer to. */
+function moduleCoverageViolations(
+  modules: readonly { readonly path: string }[],
+  declarations: readonly { readonly module: string; readonly extraction: { readonly status: string } }[],
+  registerModules: ReadonlySet<string>,
+): string[] {
+  const out: string[] = []
+  const have = new Set(modules.map((m) => m.path))
+  const used = new Set(declarations.map((d) => d.module))
+  for (const m of [...used].sort(byString)) if (!have.has(m)) out.push(`modules: a declaration refers to module ${m}, which has no modules[] entry`)
+  if (declarations.some((d) => d.extraction.status === "extracted")) {
+    // A module with no declaration at all (a supporting module of the corpus) is still named by the assumption
+    // register's realm entries, which verify records per module: that reference counts.
+    for (const m of modules) if (!used.has(m.path) && !registerModules.has(m.path)) out.push(`modules: ${m.path} is referred to by no declaration, smt row, DRT function or register entry`)
+  }
+  return out
+}
+
+function summarize(declarations: readonly DeclarationClaims[]): Record<Judgement["level"], number> {
+  const summary = Object.fromEntries(Object.keys(CLAIM_LEVEL_DEFINITIONS).map((k) => [k, 0])) as Record<Judgement["level"], number>
+  for (const d of declarations) {
+    if (d.spec !== null) summary[d.spec.headline.level]++
+    if (d.fidelity !== null) summary[d.fidelity.headline.level]++
+    for (const t of d.theorems) summary[t.headline.level]++
+    summary.ASSUMED += d.assumed.length
+  }
+  return summary
+}
+
+function contradictionsOf(declarations: readonly DeclarationClaims[]): { id: string; property: string; levels: string[] }[] {
+  const out: { id: string; property: string; levels: string[] }[] = []
+  for (const d of declarations) {
+    const add = (property: string, p: PropertyClaim | null): void => {
+      if (p?.contradiction === true) out.push({ id: d.id, property, levels: [...new Set([p.headline, ...p.supporting].map((j) => j.level))].sort(byString) })
+    }
+    add("spec", d.spec)
+    add("fidelity", d.fidelity)
+    for (const t of d.theorems) add(`theorem ${t.name}`, t)
+  }
+  return out
+}
+
+/* ---- tsl-claims/0 invariants ---- */
+
+function queryEvidenceViolations(at: string, e: unknown): string[] {
+  if (!obj(e) || (e.query !== "spec" && e.query !== "no-fail")) return [`${at}: not a {query, tier} evidence record`]
+  if (e.tier === "bounded") return typeof e.depth === "number" ? [] : [`${at}: bounded without a depth`]
+  if (e.tier === "unknown") return typeof e.reason === "string" ? [] : [`${at}: unknown without a reason`]
+  if (e.tier !== "counterexample") return [`${at}: tier ${recorded(e.tier)} is not bounded, unknown or counterexample`]
+  const r = e.replay
+  if (!obj(r) || typeof r.confirmed !== "boolean") return [`${at}.replay: not a replay outcome with a boolean confirmed`]
+  const out: string[] = []
+  if (!Array.isArray(r.input) || r.ts === undefined) {
+    out.push(`${at}.replay: ${r.confirmed ? "REFUTED" : "unconfirmed"} without the replay record (input and result)`)
+  }
+  if (r.confirmed && r.status !== undefined && r.status !== "ok" && r.status !== "thrown") out.push(`${at}.replay: confirmed but its replayStatus is ${recorded(r.status)} (only ok or thrown confirm)`)
+  return out
+}
+
+function fidelityEvidenceViolations(at: string, e: unknown): string[] {
+  if (!obj(e) || !obj(e.drt) || !Array.isArray(e.oracle)) return [`${at}: not a {drt, oracle} evidence record`]
+  const out: string[] = []
+  const d = e.drt
+  if (d.run === true) {
+    const counts = ["seed", "agree", "outOfModel", "harness"].filter((k) => typeof d[k] !== "number" || !Number.isInteger(d[k]) || (d[k] as number) < 0)
+    if (typeof d.profile !== "string") counts.push("profile")
+    for (const k of counts) out.push(`${at}.drt.${k}: missing or not a non-negative integer/string`)
+    if (!Array.isArray(d.divergences)) out.push(`${at}.drt.divergences: not an array`)
+    else {
+      d.divergences.forEach((x, i) => {
+        if (!obj(x) || typeof x.kind !== "string" || (x.status !== "confirmed" && x.status !== "flaky") || !Array.isArray(x.input) || typeof x.replay !== "string" || x.replay === "") {
+          out.push(`${at}.drt.divergences[${i}]: not a {kind, status, input, replay} record (a confirmed divergence needs its input and replay command)`)
+        }
+      })
+    }
+  } else if (d.run === false) {
+    if (typeof d.reason !== "string") out.push(`${at}.drt.reason: missing`)
+  } else out.push(`${at}.drt.run: not a boolean`)
+  e.oracle.forEach((r, i) => {
+    if (!obj(r) || typeof r.confirmed !== "boolean" || !Array.isArray(r.input)) return void out.push(`${at}.oracle[${i}]: not a replay outcome`)
+    if (r.lean === undefined) return
+    if (!obj(r.lean) || typeof r.lean.k !== "string") return void out.push(`${at}.oracle[${i}].lean: not a {k} record`)
+    if (r.lean.k === "diverge" && (typeof r.lean.kind !== "string" || typeof r.lean.ts !== "string" || typeof r.lean.lean !== "string")) out.push(`${at}.oracle[${i}].lean: diverge without kind, ts and lean`)
+    if (r.lean.k === "harness" && typeof r.lean.detail !== "string") out.push(`${at}.oracle[${i}].lean: harness without a detail`)
+  })
+  return out
+}
+
+/** Compare a recorded property with its re-judgement. */
+function propertyMismatch(at: string, p: Readonly<Record<string, unknown>>, j: { readonly headline: Judgement; readonly supporting: readonly Judgement[]; readonly contradiction: boolean }): string[] {
+  const out: string[] = []
+  const level = (x: unknown): string => (obj(x) ? String(x.level) : "none")
+  if (!same(p.headline, j.headline)) out.push(`${at}.headline: recorded ${level(p.headline)} ${toCanonicalJson(p.headline).replace(/\s+/g, " ").trim()}, re-judged ${j.headline.level} ${toCanonicalJson(j.headline).replace(/\s+/g, " ").trim()}`)
+  if (!same(p.supporting, j.supporting)) out.push(`${at}.supporting: recorded ${toCanonicalJson(p.supporting).replace(/\s+/g, " ").trim()}, re-judged ${toCanonicalJson(j.supporting).replace(/\s+/g, " ").trim()}`)
+  if (p.contradiction !== j.contradiction) out.push(`${at}.contradiction: recorded ${recorded(p.contradiction)}, re-judged ${j.contradiction}`)
+  return out
+}
+
+const isHashList = (v: unknown): v is readonly { readonly path: string; readonly tsirHash: string }[] =>
+  Array.isArray(v) && v.every((m) => obj(m) && typeof m.path === "string" && typeof m.tsirHash === "string")
+
+function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
+  const out: string[] = []
+  const inputs = obj(doc.inputs) ? doc.inputs : undefined
+  if (inputs === undefined || !obj(inputs.verify) || !obj(inputs.smt) || !obj(inputs.drt)) out.push("inputs: missing verify, smt or drt")
+  else {
+    for (const k of ["verify", "smt", "drt"] as const) {
+      const x = inputs[k] as Readonly<Record<string, unknown>>
+      if (typeof x.format !== "string" || typeof x.sha256 !== "string" || !HEX64.test(x.sha256)) out.push(`inputs.${k}: format or sha256 missing or malformed`)
+    }
+    if (inputs.divergences !== null && (!obj(inputs.divergences) || typeof inputs.divergences.sha256 !== "string" || !HEX64.test(inputs.divergences.sha256))) out.push("inputs.divergences: not null or {sha256}")
+    if (!isHashList((inputs.smt as Readonly<Record<string, unknown>>).modules)) out.push("inputs.smt.modules: not a {path, tsirHash} list")
+    if (!isHashList((inputs.drt as Readonly<Record<string, unknown>>).modules)) out.push("inputs.drt.modules: not a {path, tsirHash} list")
+  }
+  const verdictPass = doc.verdict === "pass"
+  out.push(...modulesViolations("modules", doc.modules, verdictPass))
+  const levels = obj(doc.claimLevels) ? doc.claimLevels : {}
+  const sameKeys = Object.keys(levels).sort().join("\u0000") === Object.keys(CLAIM_LEVEL_DEFINITIONS).sort().join("\u0000")
+  if (!sameKeys || Object.entries(CLAIM_LEVEL_DEFINITIONS).some(([k, v]) => levels[k] !== v)) out.push("claimLevels: not CLAIM_LEVEL_DEFINITIONS")
+  const modules = isHashList(doc.modules) ? doc.modules : []
+  const moduleSet = new Set(modules.map((m) => m.path))
+  const steps = new Map<string, string>()
+  if (!Array.isArray(doc.steps)) out.push("steps: missing or not an array")
+  else doc.steps.forEach((s, i) => (obj(s) && typeof s.step === "string" && typeof s.status === "string" ? steps.set(s.step, s.status) : out.push(`steps[${i}]: not a {step, status} record`)))
+  const registerKind = new Map<string, string>()
+  const registerModules = new Set<string>()
+  if (!Array.isArray(doc.register)) out.push("register: missing or not an array")
+  else {
+    doc.register.forEach((r, i) => {
+      if (!obj(r) || typeof r.id !== "string" || typeof r.kind !== "string" || !Array.isArray(r.modules) || !r.modules.every((m) => typeof m === "string")) {
+        return void out.push(`register[${i}]: not a {id, kind, modules} record`)
+      }
+      registerKind.set(r.id, r.kind)
+      for (const m of r.modules as string[]) registerModules.add(m)
+    })
+  }
+  if (!Array.isArray(doc.declarations)) return [...out, "declarations: missing or not an array"]
+  // freshness, re-derived from the hashes the evidence recorded
+  if (inputs !== undefined && isHashList((inputs.smt as Readonly<Record<string, unknown>>)?.modules) && isHashList((inputs.drt as Readonly<Record<string, unknown>>)?.modules) && isHashList(doc.modules)) {
+    const expected = [
+      ...staleModules({ modules }, { modules: (inputs.smt as unknown as ClaimsInputs["smt"]).modules }).map((s) => ({ source: "smt", ...s })),
+      ...staleModules({ modules }, { modules: (inputs.drt as unknown as ClaimsInputs["drt"]).modules }).map((s) => ({ source: "drt", ...s })),
+    ].sort((a, b) => byString(a.source, b.source) || byString(a.module, b.module))
+    if (!same(doc.stale ?? null, expected)) out.push(`stale: recorded ${toCanonicalJson(doc.stale ?? null).replace(/\s+/g, " ").trim()}, re-derived ${toCanonicalJson(expected).replace(/\s+/g, " ").trim()}`)
+  } else out.push("stale: cannot be re-derived (inputs.smt.modules, inputs.drt.modules or modules malformed)")
+  const staleOf = (source: string, module: string): string | null => {
+    const hit = arr(doc.stale).find((s) => obj(s) && s.source === source && s.module === module)
+    return obj(hit) && typeof hit.reason === "string" ? hit.reason : null
+  }
+  // the declarations
+  const decls: DeclarationClaims[] = []
+  const seen = new Set<string>()
+  let previous: string | undefined
+  const fidelityHeads = new Map<string, Judgement>()
+  const depsOf = new Map<string, readonly string[]>()
+  doc.declarations.forEach((d, i) => {
+    const at = `declarations[${i}]`
+    if (!obj(d) || typeof d.id !== "string" || typeof d.module !== "string") return void out.push(`${at}: not an {id, module} record`)
+    if (seen.has(d.id)) out.push(`${at}: duplicate declaration id ${JSON.stringify(d.id)}`)
+    else if (previous !== undefined && !(previous < d.id)) out.push(`${at}: ${d.id} is out of order (sorted by id)`)
+    seen.add(d.id)
+    previous = d.id
+    out.push(...rowStatusViolations(at, { module: d.module, extraction: d.extraction, translation: d.translation, build: d.build }, steps, moduleSet))
+    depsOf.set(d.id, strs(d.deps))
+    if (!Array.isArray(d.deps)) out.push(`${at}.deps: not an array`)
+    decls.push(d as unknown as DeclarationClaims)
+    // spec
+    if (d.spec !== null && d.spec !== undefined) {
+      const sp = d.spec
+      if (!obj(sp) || !Array.isArray(sp.evidence) || !sp.evidence.every(Array.isArray)) out.push(`${at}.spec.evidence: not a list of sources`)
+      else {
+        const bad = sp.evidence.flatMap((src: unknown, a: number) => (src as unknown[]).flatMap((e, b) => queryEvidenceViolations(`${at}.spec.evidence[${a}][${b}]`, e)))
+        out.push(...bad)
+        if (bad.length === 0) {
+          const reason = staleOf("smt", d.module)
+          const j = reason !== null ? { headline: staleJudgement("smt", reason), supporting: [], contradiction: false } : judgeSpecProperty(sp.evidence as QueryEvidence[][])
+          out.push(...propertyMismatch(`${at}.spec`, sp, j))
+        }
+      }
+      if (obj(sp) && (typeof sp.ref !== "string" || sp.ref === "")) out.push(`${at}.spec.ref: missing`)
+    }
+    // fidelity
+    if (d.fidelity !== null && d.fidelity !== undefined) {
+      const f = d.fidelity
+      if (!obj(f)) out.push(`${at}.fidelity: not a property record`)
+      else {
+        const bad = fidelityEvidenceViolations(`${at}.fidelity.evidence`, f.evidence)
+        out.push(...bad)
+        if (bad.length === 0) {
+          const reason = staleOf("drt", d.module)
+          const j = reason !== null ? { headline: staleJudgement("drt", reason), supporting: [], contradiction: false } : judgeFidelityProperty(f.evidence as Parameters<typeof judgeFidelityProperty>[0])
+          out.push(...propertyMismatch(`${at}.fidelity`, f, j))
+        }
+        if (typeof f.ref !== "string" || f.ref === "") out.push(`${at}.fidelity.ref: missing`)
+        if (obj(f.headline)) fidelityHeads.set(d.id, f.headline as unknown as Judgement)
+      }
+    }
+    // assumed
+    if (!Array.isArray(d.assumed)) out.push(`${at}.assumed: not an array`)
+    else {
+      let last: string | undefined
+      d.assumed.forEach((a, j) => {
+        const here = `${at}.assumed[${j}]`
+        if (!obj(a) || typeof a.register !== "string" || typeof a.kind !== "string") return void out.push(`${here}: not an ASSUMED entry`)
+        if (!same(a, judgeAssumption({ id: a.register, kind: a.kind }))) out.push(`${here}: not the ASSUMED judgement of ${a.register}`)
+        if (registerKind.get(a.register) !== a.kind) out.push(`${here}: ${a.register} is ${registerKind.has(a.register) ? `a ${registerKind.get(a.register)}, not a ${a.kind}` : "not in the register"}`)
+        if (last !== undefined && !(last < a.register)) out.push(`${here}: ${a.register} is out of order or duplicated`)
+        last = a.register
+      })
+    }
+  })
+  // theorems (after every fidelity headline is known)
+  doc.declarations.forEach((d, i) => {
+    if (!obj(d) || typeof d.id !== "string") return
+    const at = `declarations[${i}]`
+    if (!Array.isArray(d.theorems)) return void out.push(`${at}.theorems: not an array`)
+    let last: string | undefined
+    d.theorems.forEach((t, j) => {
+      const here = `${at}.theorems[${j}]`
+      if (!obj(t) || typeof t.name !== "string") return void out.push(`${here}: not a theorem record`)
+      if (last !== undefined && !(last < t.name)) out.push(`${here}: ${t.name} is out of order or duplicated`)
+      last = t.name
+      const ev = t.evidence
+      if (!obj(ev) || !Array.isArray(ev.axioms) || !ev.axioms.every((a) => typeof a === "string") || typeof ev.kernelChecked !== "boolean" || ev.name !== t.name) {
+        return void out.push(`${here}.evidence: not {name, kernelChecked, axioms} of ${t.name}`)
+      }
+      out.push(...propertyMismatch(here, t, headline([judgeTheorem({ name: t.name, kernelChecked: ev.kernelChecked, axioms: ev.axioms as string[] })])))
+      const about = Array.isArray(t.about) && t.about.every((a) => typeof a === "string") ? (t.about as string[]) : undefined
+      if (about === undefined) return void out.push(`${here}.about: not a string array`)
+      if (!about.includes(d.id as string)) out.push(`${here}: not about declaration ${JSON.stringify(d.id)}`)
+      const bounds = Array.isArray(t.boundaries) && t.boundaries.every((b) => typeof b === "string") ? (t.boundaries as string[]) : undefined
+      if (bounds === undefined) out.push(`${here}.boundaries: not a string array`)
+      else {
+        const want = theoremBoundaries(about, depsOf, fidelityHeads).length > 0
+        if (bounds.includes(FIDELITY_REFUTED_BOUNDARY) !== want) out.push(`${here}.boundaries: ${want ? "missing" : "carries"} ${FIDELITY_REFUTED_BOUNDARY} (re-judged from the fidelity of what it reaches)`)
+        if (new Set(bounds).size !== bounds.length || bounds.join("\u0000") !== [...bounds].sort(byString).join("\u0000")) out.push(`${here}.boundaries: not sorted and unique`)
+      }
+      const assumed = Array.isArray(t.assumed) && t.assumed.every((a) => typeof a === "string") ? (t.assumed as string[]) : undefined
+      if (assumed === undefined) out.push(`${here}.assumed: not a string array`)
+      else for (const r of assumed) if (!registerKind.has(r)) out.push(`${here}.assumed: ${r} is not in the register`)
+      if (typeof t.ref !== "string" || t.ref === "") out.push(`${here}.ref: missing`)
+    })
+  })
+  // C08.7: the modules cover exactly the declarations' modules
+  const shaped = decls.filter((d) => typeof d.module === "string" && obj(d.extraction))
+  out.push(...moduleCoverageViolations(modules, shaped, registerModules))
+  // summary, contradictions: re-derived
+  if (obj(doc.summary)) {
+    const want = summarize(decls.filter((d) => obj(d)))
+    for (const [k, n] of Object.entries(want)) {
+      if (doc.summary[k] !== n) out.push(`summary.${k}: recorded ${recorded(doc.summary[k])}, re-judged ${n}`)
+    }
+    for (const k of Object.keys(doc.summary)) if (!(k in want)) out.push(`summary.${k}: not a claim level`)
+  } else out.push("summary: missing")
+  const wantContradictions = contradictionsOf(decls.filter((d) => obj(d)))
+  if (!same(doc.contradictions ?? null, wantContradictions)) out.push(`contradictions: recorded ${toCanonicalJson(doc.contradictions ?? null).replace(/\s+/g, " ").trim()}, re-derived ${toCanonicalJson(wantContradictions).replace(/\s+/g, " ").trim()}`)
+  // findings: shape; the verdict
+  if (!Array.isArray(doc.findings)) out.push("findings: missing or not an array")
+  else {
+    doc.findings.forEach((f, i) => {
+      if (!obj(f) || typeof f.id !== "string" || (f.kind !== "translation-divergence" && f.kind !== "harness") || typeof f.detail !== "string") out.push(`findings[${i}]: not an {id, kind, detail} replay finding`)
+      else if (!seen.has(f.id)) out.push(`findings[${i}]: ${f.id} is not a declaration of this document`)
+    })
+  }
+  if (!Array.isArray(doc.verdictReasons) || !doc.verdictReasons.every((r) => typeof r === "string")) out.push("verdictReasons: not a string array")
+  if (doc.verdict !== "pass" && doc.verdict !== "fail") out.push(`verdict: ${recorded(doc.verdict)} is not pass or fail`)
+  else if (Array.isArray(doc.verdictReasons) && (doc.verdict === "pass") !== (doc.verdictReasons.length === 0)) out.push(`verdict: ${doc.verdict} with ${doc.verdictReasons.length} reason(s) (pass iff there are none)`)
+  if (doc.verdict === "pass") {
+    const must: string[] = []
+    if (inputs !== undefined && obj(inputs.verify) && inputs.verify.verdict !== "pass") must.push("the verify report's own verdict is not pass")
+    if (inputs !== undefined && obj(inputs.drt) && inputs.drt.verdict !== "pass") must.push("the drt report's own verdict is not pass")
+    if (arr(doc.contradictions).length > 0) must.push("a contradiction is recorded")
+    if (arr(doc.stale).length > 0) must.push("stale evidence is recorded")
+    if (arr(doc.findings).length > 0) must.push("a replay finding is recorded")
+    for (const d of decls) {
+      if (!obj(d)) continue
+      if (d.spec?.headline?.level === "REFUTED") must.push(`${d.id}: spec is REFUTED`)
+      if (d.fidelity?.headline?.level === "REFUTED") must.push(`${d.id}: fidelity is REFUTED`)
+      for (const t of arr(d.theorems)) if (obj(t) && (arr(t.boundaries).includes(FIDELITY_REFUTED_BOUNDARY) || (obj(t.headline) && t.headline.level !== "PROVEN"))) must.push(`${d.id}: theorem ${String(t.name)} is not a clean PROVEN`)
+    }
+    for (const m of must) out.push(`verdict: pass but ${m}`)
+  }
+  return out
+}
+
 /**
  * Re-judge every level the document records from the evidence it records;
  * each string is a located violation ("theorems[3]: ..."). Recognizes
  * tsl-report/1, smt-analyze/3 and tsl-drt-report/1 by `format` /
- * `reportVersion`; any other document is one "unsupported document" violation.
- * T-CLAIM-05 adds tsl-claims/0.
+ * `reportVersion`, and tsl-claims/0 (the combined report); any other document
+ * is one "unsupported document" violation (a DRT report of another format
+ * names the command that regenerates it, C08.9).
  */
 export function claimInvariants(doc: unknown): readonly string[] {
   if (obj(doc)) {
     if (doc.format === "tsl-report/1") return verifyViolations(doc)
     if (doc.reportVersion === "smt-analyze/3") return analyzeViolations(doc)
     if (doc.format === "tsl-drt-report/1") return drtViolations(doc)
+    if (doc.format === "tsl-claims/0") return claimsViolations(doc)
   }
   const named = obj(doc) ? (doc.format ?? doc.reportVersion) : undefined
-  return [`unsupported document: ${typeof named === "string" ? named : "no format or reportVersion"}`]
+  return [unsupportedDocument(named)]
 }

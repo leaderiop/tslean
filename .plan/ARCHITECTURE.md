@@ -46,7 +46,7 @@ effect-lean/                       (renamed ts-lean at P7, human gate H-3)
 │   ├── translate/   @ts-lean/translate  TSIR → Lean (LeanDoc AST + printer)        (P2)
 │   ├── drt/         @ts-lean/drt        arbitraries, TS runner, oracle client, diff (P4)
 │   ├── smt/         @ts-lean/smt        Z3 analyzer (z3-solver, pinned)             (PS)
-│   └── cli/         @ts-lean/cli        `ts-lean` binary: extract|translate|verify|drt|analyze|report
+│   └── cli/         @ts-lean/cli        `ts-lean` binary: extract|translate|verify|drt|analyze|report (report: T-CLAIM-05)
 ├── lean/
 │   ├── EffectLean/ …              LEGACY library (deleted in P7)
 │   ├── TsLean.lean, TsLean/       NEW library: Result, Num, String, Array, Map, Set, Math, Spec, Lib/Effect… (P1, P5)
@@ -116,10 +116,10 @@ The legacy pipeline keeps `pnpm check` green **until P7**, and the new pipeline 
 
 | Level | Meaning | Producer |
 |---|---|---|
-| **PROVEN** | Lean kernel-checked theorem; axioms ⊆ {propext, Classical.choice, Quot.sound} | lake + evidence |
-| **BOUNDED(N)** | no counterexample up to bound N | smt |
-| **TESTED(K, seed)** | K DRT cases, 0 divergences | drt |
-| **REFUTED** | confirmed counterexample (replayed on the real TS) | smt / drt |
-| **ASSUMED** | trust point in the assumption register (type assertion, external contract, realm assumption) | front |
+| **PROVEN** | Lean kernel-checked theorem; axioms ⊆ {propext, Classical.choice, Quot.sound} | lake evidence (kernel replay, axioms), judged by `claims` |
+| **BOUNDED(N)** | no counterexample up to bound N | smt tiers and replay, judged by `claims` |
+| **TESTED(K, seed)** | K DRT cases, 0 divergences | drt evidence, judged by `claims` |
+| **REFUTED** | confirmed counterexample (replayed on the real TS) | smt tiers and replay / drt divergences, judged by `claims` |
+| **ASSUMED** | trust point in the assumption register (type assertion, external contract, realm assumption) | the register `verify` builds from the front end's TSIR assumptions |
 
-A report may **never** print PROVEN for a property that relies on BOUNDED/TESTED evidence. That's the PRD §57 distinction.
+A report may **never** print PROVEN for a property that relies on BOUNDED/TESTED evidence. That's the PRD §57 distinction. `ts-lean report` (EL-COMP-013 §7) is the one place where the levels of a property meet, and `scripts/check-report-claims.mjs` (check step 90) is its enforcement point.

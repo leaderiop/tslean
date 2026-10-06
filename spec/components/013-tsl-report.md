@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.7 |
+> | Revision | 1.8 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.8 (2026-10-06): CCR-EL-215 — T-CLAIM-05 (C08.4, C08.5, C08.6, C08.7, C08.8, C08.9; D-08 Decisions 3, 6, 7, 8, 9; fulfils T-PS-07): §7 is the combined claims report `tsl-claims/0` (`ts-lean report`, `combineClaims`): per declaration the spec (BOUNDED(N) / REFUTED), the fidelity (TESTED(K, seed) / REFUTED, defined by EL-COMP-009 §8.6), the theorems (PROVEN) and the trust points (ASSUMED), the combination rules (weakest by parts, strongest headline, contradiction), the `fidelity-refuted` boundary, per-module freshness (the DRT `modules` scope is every `apps/` module even under `--only`), `modules` bound to the declarations and to a fresh extraction, every row's statuses bound to verify's steps, the verdict, the exit codes, a `tsl-drt-report/0` (or any other DRT format) refused with the command that regenerates it, and the gate `scripts/check-report-claims.mjs` (check step 90). |
 > | Change History | 1.7 (2026-10-05): CCR-EL-207 — T-CLAIM-02 (C08.1, C08.2, C08.5, C08.7; D-08 Decisions 2, 7, 8) moves the report to `tsl-report/1`. `ts-lean verify` decides no claim level: a theorem is PROVEN or UNPROVEN as `judgeTheorem` (`packages/cli/src/claims.ts`) judges its recorded evidence, every register entry carries `level: "ASSUMED"` (`judgeAssumption`), `project.claimLevels` prints all ten definitions (`CLAIM_LEVEL_DEFINITIONS`), and `project.modules` names each verified module by the sha256 of its canonical TSIR (`moduleHash`), so a combined report can refuse evidence about another TSIR (§2, §3, §4). `validateReport` re-judges every level through `claimInvariants` and refuses any other format, a `tsl-report/0` included, with the message to regenerate (§6). The verdict, the steps, the summary and every theorem's status are unchanged: only the format, the claim-level text, the module hashes and the per-entry level are new. |
 > | Change History | 1.6 (2026-10-04): CCR-EL-187 — T-PIPE-02: §1.2 step 4 and §1.3 step 4 name the Lean audit as one function, `auditLibrary` (`packages/cli/src/lean/audit.ts`), which returns typed findings (the kernel audit, the lakefile check and the lexer-faithful source scan); `ts-lean verify` reads them in process instead of running a script and parsing its console text, and `scripts/check-lean-axioms.mjs` runs the same audit and prints its findings. The verdict, the claim levels and the report shape are unchanged; an audit that did not complete now reports the last lines of what Lean printed in its failure message. |
 > | Change History | 1.5 (2026-10-04): CCR-EL-184 — T-PIPE-01: §1.2 exit 2 also covers a Lean toolchain that is missing or is not the version `lean-toolchain` pins (`ts-lean verify` and `ts-lean drt` print which places were tried, or the two versions, and write no report), and states how `lake` is found (`TSL_LAKE`, then `$ELAN_HOME`, then `~/.elan`, then `PATH`). The report itself is unchanged. |
@@ -411,3 +412,106 @@ proof that does not check fails the build at the TypeScript source line;
 that `translate` reads `extract --out` under a root namespace of its own,
 removes what it no longer generates and refuses to touch a file it does not
 generate; and that modules the layout cannot hold are refused (`TSL-E510`).
+
+## 7. The combined claims report (`tsl-claims/0`)
+
+`ts-lean report --verify <tsl-report/1> --smt <smt-analyze/3> --drt <tsl-drt-report/1> [--divergences <file>] --out <file>`
+(`packages/cli/src/commands/report.ts`; the pure combination is `combineClaims`,
+`packages/cli/src/claims.ts`) is the one place where the levels of one property
+meet (ADR-EL-015, D-08 Decisions 3, 6, 7, 8 and 9). It reads the three evidence
+documents, judges every property of every declaration through `claims`, and
+writes the canonical `tsl-claims/0` (sorted keys, no timestamp: identical
+inputs give identical bytes).
+
+**Inputs and freshness.** Each input is refused unless its format is the
+expected one: a `tsl-report/0`, an `smt-analyze/2` or a `tsl-drt-report/0`
+document is answered with `unsupported document: <format> (regenerate the
+report: <command>)`, and a DRT report of any format other than
+`tsl-drt-report/1` is answered with `unsupported document: tsl-drt-report/0
+(regenerate the report: ts-lean drt --profile pr --out <dir>)` (spelled for
+the format it was given): `report` exits 2 and the gate (below) exits 1. The
+TSIR that was verified is `project.modules` of the verify report. The smt and
+DRT reports record the hash of every module they read; evidence whose hash of
+a module differs, or that is missing for a verified module, or that names a
+module that is not in the verified program, is `stale` per module (`stale[]`
+lists source, module and reason; the properties it feeds are `stale`, never a
+claim, and the verdict fails). The DRT report records every `apps/` module
+even when the run used `--only` (EL-COMP-009 §8.6: `--only` narrows the
+declarations run, never the scope), so freshness is judged against all of
+them.
+
+**The modules are bound to the declarations.** `modules` must name exactly
+the module paths the document's declarations, smt rows and DRT functions
+refer to: a declaration of a module with no entry is a violation, and so is
+an entry that nothing refers to (the assumption register's per-module realm
+entries count as a reference: a supporting module that declares nothing is
+still named there). With the gate's no-argument mode each hash is also
+recomputed from a freshly extracted corpus (below).
+
+**Per declaration.** `declarations[]` (sorted by TSIR id: verify's declaration
+id, the smt row's `v:<module>#<fn>`, the DRT `key`) carries:
+
+- `extraction`, `translation` and `build`: verify's recorded row statuses,
+  bound to verify's recorded `steps` (a row claiming extracted, translated or
+  built needs the module's hash entry and a passing `extract`, `translate`
+  or `build` step; a refused declaration is `not-reached` after it) and to
+  the codes and Lean name of the row;
+- `spec`: the judgement of the declaration's smt queries. The `spec` and
+  `no-fail` queries of one source combine by the weakest (`judgeSpec`:
+  BOUNDED(N) only when every query is bounded, REFUTED as soon as one replay
+  confirmed); independent sources of the same property are headlined by the
+  strongest sound level (REFUTED over PROVEN over BOUNDED(N) over
+  TESTED(K, seed)), the weaker ones are `supporting`, and a REFUTED beside a
+  BOUNDED or PROVEN is a contradiction (`contradictions[]`), never resolved
+  silently;
+- `fidelity`: TESTED(K, seed) or REFUTED (`judgeFidelity`) from the DRT
+  counts and divergence records of the declaration and from the oracle
+  replays of its smt rows (a replay where the Lean oracle disagreed with the
+  real TypeScript refutes the fidelity), otherwise `untested` with its
+  reason (not run, flaky, harness failure, every case outside the model).
+  TESTED(K, seed) is defined by EL-COMP-009 §8.6: K is the declaration's
+  agreeing cases (`ok + throw`), never its out-of-model ones (printed as a
+  parameter), the seed is the run seed, and it requires K ≥ 1 and no
+  confirmed or flaky divergence and no harness failure for that declaration;
+- `theorems[]`: verify's theorems about the declaration (its `about`
+  attribution, never a match by name) judged by `judgeTheorem` (PROVEN or
+  UNPROVEN) with the register ids they rest on and their boundaries; a
+  theorem about a declaration that reaches (through verify's `deps`) a
+  declaration whose fidelity is REFUTED keeps PROVEN and gains the boundary
+  `fidelity-refuted`, and the verdict fails (ARCHITECTURE §6);
+- `assumed[]`: the trust points the declaration rests on, each ASSUMED
+  (`judgeAssumption`), never a headline.
+
+Every property embeds the exact evidence it judged and a reference into its
+source document (`smt:functions[3,4]`, `drt:functions[12]`,
+`verify:theorems[7]`). `summary` counts the headlines per level (ASSUMED
+counts entries), `findings[]` copies the D-06 replay findings
+(`translation-divergence`, `harness`).
+
+**Verdict and exit codes.** `verdict` is `pass` iff the verify and DRT
+reports' own verdicts pass, no input violates `claimInvariants`, nothing is
+stale, there is no contradiction, no REFUTED headline, no `fidelity-refuted`
+boundary, no replay finding and every row's statuses agree with verify's
+steps; `verdictReasons` lists each cause (empty iff `pass`). `ts-lean report`
+exits 0 on pass, 1 on fail (the document is written) or when the combined
+document violates its own invariants (an internal error: nothing is
+written), and 2 on usage, an unreadable input or an input of the wrong
+format.
+
+**The gate (TSL-S8).** `node scripts/check-report-claims.mjs <tsl-claims.json>`
+decodes the document, re-judges every level from the evidence it records
+(`claimInvariants`: a PROVEN whose axioms include `sorryAx` or whose kernel
+replay is missing, a REFUTED without a replay record (input and result) or
+with a replay that did not confirm, a BOUNDED over a non-bounded query, a
+TESTED with a divergence or K = 0, a forged contradiction, freshness, summary
+or row status, a `pass` beside any cause of failure) and requires
+`verdict` = `pass`; each violation is printed as `check-report-claims:
+<located violation>` and the exit code is 1. With a path it cannot recompute
+a TSIR hash from the document and says so (the hashes were not re-derived).
+Without an argument it builds the corpus's combined report in a temporary
+directory (`verify --gate`, `analyze`, `drt --profile pr`, `report`), extracts
+the corpus afresh and requires every `modules[].tsirHash` to equal the hash of
+the freshly extracted module and every row to equal verify's: a hash edited
+in the document, or evidence produced for another TSIR, fails. A failing
+sub-command fails the gate with its exit code and output; nothing is skipped.
+Check step `90-report-claims.mjs` runs this mode.

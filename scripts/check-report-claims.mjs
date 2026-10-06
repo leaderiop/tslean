@@ -1,0 +1,159 @@
+/* The claims merge gate (TSL-S8, T-PS-07 / T-CLAIM-05, D-08 Decision 9, EL-COMP-013 §7):
+ *
+ *   node scripts/check-report-claims.mjs <tsl-claims.json>   check that document
+ *   node scripts/check-report-claims.mjs                     build the corpus's combined report, then check it
+ *
+ * Either way every level the document records is re-judged from the evidence it records (`claimInvariants`,
+ * packages/cli/src/claims.ts) and the verdict must be pass; any violation prints
+ * `check-report-claims: <located violation>` and exits 1. A PROVEN whose axioms include `sorryAx`, a REFUTED
+ * without a confirming replay record, a stale module, a contradiction, a forged row status all fail here.
+ *
+ * With a path argument the document alone cannot recompute a module's TSIR hash: the gate checks the
+ * declaration/module coverage and SAYS that the hashes were not re-derived (never a silent pass). Without an
+ * argument it runs verify, analyze and drt on the corpus in a temporary directory (nothing tracked is written),
+ * extracts the corpus afresh and requires `modules[].tsirHash` to equal the hash of each freshly extracted
+ * module and every declaration row to equal the verify report's row. A failing sub-command fails the gate with
+ * its exit code and output; nothing is skipped. */
+import { spawnSync } from "node:child_process"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+import { moduleHash } from "../packages/tsir/src/index.ts"
+import { claimInvariants } from "../packages/cli/src/claims.ts"
+import { readTsirGoldens } from "../packages/cli/src/corpus.ts"
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+const say = (line) => console.error(`check-report-claims: ${line}`)
+
+/** The violations of a combined-report document (a parsed JSON value), and whether its verdict passes. */
+export function checkClaims(doc) {
+  const violations = [...claimInvariants(doc)]
+  if (doc === null || typeof doc !== "object" || doc.format !== "tsl-claims/0") violations.push("not a tsl-claims/0 document")
+  else if (doc.verdict !== "pass") {
+    violations.push(`verdict is ${JSON.stringify(doc.verdict)}, not pass`)
+    for (const r of Array.isArray(doc.verdictReasons) ? doc.verdictReasons : []) violations.push(`  because: ${r}`)
+  }
+  return violations
+}
+
+/** `modules[].tsirHash` against the hash of each freshly extracted module (a hash edited in the document, or
+ * evidence produced for another TSIR, fails): `fresh` is `[{path, tsirHash}]`. */
+export function freshHashViolations(doc, fresh) {
+  const out = []
+  const recorded = Array.isArray(doc?.modules) ? doc.modules : []
+  const have = new Map(recorded.map((m) => [m.path, m.tsirHash]))
+  for (const m of fresh) {
+    if (!have.has(m.path)) out.push(`modules: ${m.path} is in the fresh extraction but has no entry`)
+    else if (have.get(m.path) !== m.tsirHash) out.push(`modules: ${m.path} tsirHash ${have.get(m.path)} is not the fresh extraction's ${m.tsirHash}`)
+  }
+  const freshPaths = new Set(fresh.map((m) => m.path))
+  for (const m of recorded) if (!freshPaths.has(m.path)) out.push(`modules: ${m.path} is not a module of the fresh extraction`)
+  return out
+}
+
+/** Every declaration row of the document equals the verify report's row (extraction, translation, build and the
+ * theorems with their status): a dropped or added theorem fails. */
+export function rowViolations(doc, verify) {
+  const out = []
+  const byId = new Map((verify?.declarations ?? []).map((d) => [d.id, d]))
+  const rows = Array.isArray(doc?.declarations) ? doc.declarations : []
+  for (const [i, d] of rows.entries()) {
+    const v = byId.get(d.id)
+    if (v === undefined) out.push(`declarations[${i}]: ${d.id} is not a declaration of the verify report`)
+    else {
+      if (JSON.stringify([v.extraction, v.translation, v.build]) !== JSON.stringify([d.extraction, d.translation, d.build])) out.push(`declarations[${i}]: ${d.id} statuses differ from the verify report's row`)
+      const want = (v.theorems ?? []).map((t) => `${t.name}=${t.status}`).sort().join("\u0000")
+      const have = (d.theorems ?? []).map((t) => `${t.name}=${t.headline?.level}`).sort().join("\u0000")
+      if (want !== have) out.push(`declarations[${i}]: ${d.id} theorems differ from the verify report's row`)
+    }
+  }
+  if (byId.size !== rows.length) out.push(`declarations: ${rows.length} rows for ${byId.size} verify declarations`)
+  return out
+}
+
+function readDoc(file) {
+  let text
+  try {
+    text = readFileSync(file, "utf8")
+  } catch (e) {
+    say(`cannot read ${file}: ${e instanceof Error ? e.message : String(e)}`)
+    return undefined
+  }
+  try {
+    return JSON.parse(text)
+  } catch {
+    say(`${file} is not valid JSON`)
+    return undefined
+  }
+}
+
+function finish(violations) {
+  for (const v of violations) say(v)
+  if (violations.length > 0) {
+    say(`FAIL: ${violations.length} violation(s)`)
+    return 1
+  }
+  return 0
+}
+
+function cli(args) {
+  const r = spawnSync(process.execPath, ["--experimental-strip-types", "packages/cli/src/main.ts", ...args], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 })
+  if (r.error !== undefined) throw r.error
+  return { code: r.status ?? 1, text: `${r.stdout ?? ""}${r.stderr ?? ""}` }
+}
+
+/** The corpus pipeline in a temporary directory; returns the combined-report path's violations. */
+function gateCorpus() {
+  const tmp = mkdtempSync(path.join(tmpdir(), "tsl-report-claims-"))
+  try {
+    const steps = [
+      ["verify", ["verify", "--gate", "--report", `${tmp}/verify.json`], [0]],
+      ["analyze", ["analyze", "--out", `${tmp}/smt.json`], [0]],
+      ["drt", ["drt", "--profile", "pr", "--out", `${tmp}/drt`], [0]],
+      // extract exits 1 when the front end refuses declarations (the corpus has refusals); 2 is a refused project
+      ["extract", ["extract", "--project", "fixtures/tsconfig.json", "--out", `${tmp}/tsir`], [0, 1]],
+      [
+        "report",
+        ["report", "--verify", `${tmp}/verify.json`, "--smt", `${tmp}/smt.json`, "--drt", `${tmp}/drt/pr.json`, "--divergences", `${tmp}/drt/divergences.json`, "--out", `${tmp}/claims.json`],
+        // 1 is a failing verdict: the document is written and the checks below print its reasons
+        [0, 1],
+      ],
+    ]
+    for (const [name, args, ok] of steps) {
+      const r = cli(args)
+      if (!ok.includes(r.code)) {
+        process.stderr.write(r.text)
+        say(`FAIL: ts-lean ${name} exited ${r.code} (the combined report cannot be built; nothing is skipped)`)
+        return Math.max(1, r.code)
+      }
+    }
+    const doc = readDoc(`${tmp}/claims.json`)
+    if (doc === undefined) return 1
+    const violations = checkClaims(doc)
+    const fresh = readTsirGoldens(`${tmp}/tsir`).modules.map((m) => ({ path: m.path, tsirHash: moduleHash(m) }))
+    violations.push(...freshHashViolations(doc, fresh))
+    violations.push(...rowViolations(doc, readDoc(`${tmp}/verify.json`)))
+    const recorded = Array.isArray(doc.modules) ? doc.modules : []
+    const code = finish(violations)
+    if (code === 0) console.log(`check-report-claims: ok (${doc.declarations.length} declarations, ${recorded.length} module hashes re-derived from a fresh extraction)`)
+    return code
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+}
+
+export function main(argv) {
+  if (argv.length > 1 || argv[0]?.startsWith("--")) {
+    say("usage: node scripts/check-report-claims.mjs [<tsl-claims.json>]")
+    return 2
+  }
+  if (argv.length === 0) return gateCorpus()
+  const doc = readDoc(argv[0])
+  if (doc === undefined) return 1
+  const code = finish(checkClaims(doc))
+  if (code === 0) console.log(`check-report-claims: ok (${argv[0]}; the module hashes were NOT re-derived: a document alone cannot recompute a TSIR hash, run the gate without an argument for that)`)
+  return code
+}
+
+if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2))

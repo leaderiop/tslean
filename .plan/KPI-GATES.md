@@ -97,7 +97,7 @@ A phase exit task (`T-<phase>-EXIT`) measures every row of its gate, writes the 
 
 | # | KPI | Target | Hard? | Command |
 |---|---|---|---|---|
-| 1 | TSL-S8 | 0 unconfirmed counterexamples in reports | hard | `node scripts/check-report-claims.mjs` |
+| 1 | TSL-S8 | 0 SMT counterexamples in reports not replayed on the real TypeScript (every REFUTED carries a confirming replay record, re-judged by `claims`) | hard | `node scripts/check-report-claims.mjs` |
 | 2 | TSL-E5 | median < 1 s from false property to confirmed counterexample on the seeded-bug set (T-P4-07's list) | soft | `pnpm ts-lean analyze --bench` (T-PS-08) |
 | 3 | TSL-C6 | BOUNDED result for ≥ 80 % of corpus functions | soft | `.reports/tsl/smt/analyze.json` (T-PS-08) |
 

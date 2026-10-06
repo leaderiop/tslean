@@ -144,6 +144,40 @@ counts such modules; it changes no verdict. `totals.divergences`
 counts cases, so the `drt:` summary line adds `(+ N runner fault(s) ...)` when
 the gate failed through fault records.
 
+## `ts-lean report`: the combined per-property claims report
+
+```
+ts-lean report --verify <tsl-report/1> --smt <smt-analyze/3> --drt <tsl-drt-report/1> [--divergences <file>] --out <file>
+```
+
+Reads the three evidence documents (`ts-lean verify --gate --report <file>`,
+`ts-lean analyze --out <file>`, `ts-lean drt --profile pr --out <dir>` whose
+report is `<dir>/pr.json` and whose `divergences.json` is the optional fourth)
+and writes the canonical `tsl-claims/0` (EL-COMP-013 section 7). For every
+declaration it prints the spec (BOUNDED(N) or REFUTED), the fidelity
+(TESTED(K, seed) or REFUTED), the theorems (PROVEN) and the trust points
+(ASSUMED), each with the evidence it was judged from. It refuses evidence
+produced for another TSIR (stale, per module), lists contradictions and the
+`fidelity-refuted` boundary, and fails its verdict on any of them. Two runs on
+the same inputs write identical bytes.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | the combined verdict is `pass` |
+| 1 | the verdict is `fail` (the document is still written, each reason is printed), or the document violated its own invariants (an internal error, nothing written) |
+| 2 | usage, an unreadable input, or an input of the wrong format (a `tsl-drt-report/0` is answered with `regenerate the report: ts-lean drt --profile pr --out <dir>`) |
+
+**The gate.** `node scripts/check-report-claims.mjs <tsl-claims.json>` re-judges
+every level of that document from the evidence it records and exits 1 on any
+violation (a PROVEN depending on `sorryAx`, a REFUTED without a confirming
+replay record, a stale module, a forged row status, ...); it says that the TSIR
+hashes were not re-derived. Without an argument it builds the corpus's report
+in a temporary directory (`verify --gate`, `analyze`, `drt --profile pr`,
+`report`), recomputes each module's hash from a fresh extraction, and checks
+the result; check step `90-report-claims.mjs` runs that mode in `pnpm check`
+(it needs the Lean toolchain, like `verify` and `drt`, and takes about half a
+minute on a warm build).
+
 ## Proof check units
 
 A check unit = generated model ++ optional prelude ++ hand-authored proof.

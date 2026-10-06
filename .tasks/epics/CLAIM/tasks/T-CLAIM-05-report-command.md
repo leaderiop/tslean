@@ -3,7 +3,7 @@ id: T-CLAIM-05
 title: "ts-lean report: the combined per-property claims report and its gate (TSL-S8)"
 phase: CLAIM
 lane: evidence
-status: claimed
+status: review
 owner: impl-T-CLAIM-05
 claimed_at: 2026-10-06T04:19Z
 size: M
@@ -22,6 +22,8 @@ touches:
   - "spec/components/013-tsl-report.md"
   - ".plan/ARCHITECTURE.md"
   - "docs/cli.md"
+  - "vitest.config.ts"
+  - "packages/cli/test/support/claims-world.ts"
 kpis: [TSL-S8, TSL-S4]
 adrs: [ADR-EL-015, ADR-EL-014]
 evidence: []
@@ -203,20 +205,20 @@ export function combineClaims(verify: VerifyReportView, smt: AnalyzeReportView, 
 - **Kept unchanged (regression guards):** `verify.test.ts`, `analyze.test.ts`, the DRT gate tests, and checks 76/80 (step 90 reuses their products only through fresh runs).
 
 ## Acceptance criteria
-- [ ] **T-PS-07 acceptance, verbatim:** "`node scripts/check-report-claims.mjs` exits 0 on the corpus report".
-- [ ] **T-PS-07 acceptance, verbatim:** "a tampered report (PROVEN with `sorryAx`) makes it exit 1". This is `report.test.ts`, plus a manual run on a tampered copy, recorded in the handoff.
-- [ ] **T-PS-07 acceptance, verbatim:** "`pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied".
-- [ ] `pnpm vitest run packages/cli/test/report.test.ts packages/cli/test/claims.test.ts` → all pass.
-- [ ] `node spec/scripts/check-dod-table.mjs` → exit 0 (step 90 has its row).
-- [ ] The corpus combined report (from step 6) shows:
+- [x] **T-PS-07 acceptance, verbatim:** "`node scripts/check-report-claims.mjs` exits 0 on the corpus report".
+- [x] **T-PS-07 acceptance, verbatim:** "a tampered report (PROVEN with `sorryAx`) makes it exit 1". This is `report.test.ts`, plus a manual run on a tampered copy, recorded in the handoff.
+- [x] **T-PS-07 acceptance, verbatim:** "`pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied".
+- [x] `pnpm vitest run packages/cli/test/report.test.ts packages/cli/test/claims.test.ts` → all pass.
+- [x] `node spec/scripts/check-dod-table.mjs` → exit 0 (step 90 has its row).
+- [x] The corpus combined report (from step 6) shows:
   - TESTED(K, seed) for every declaration DRT ran;
   - a BOUNDED, REFUTED or unknown headline for every analyzed function;
   - PROVEN theorems with their ASSUMED entries.
 
   Paste `jq '.summary'` of it in the handoff (D-08 Verification).
-- [ ] `rg -nE '(level|verdict|status):\s*"(PROVEN|UNPROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/cli/src --glob '!claims.ts'` → no match (D-08: only `claims.ts` produces level words).
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0.
-- [ ] `node .tasks/tracker.mjs` exits 0; T-PS-07 is `done` in the merge commit.
+- [x] `rg -nE '(level|verdict|status):\s*"(PROVEN|UNPROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/cli/src --glob '!claims.ts'` → no match (D-08: only `claims.ts` produces level words).
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0.
+- [ ] `node .tasks/tracker.mjs` exits 0; T-PS-07 is `done` in the merge commit. (`node .tasks/tracker.mjs` → exit 1 on the branch only because `.tasks/TRACKER.md` is stale by design (PROTOCOL 5: trackers are regenerated on main, `node scripts/check-plan.mjs` exits 0 here); T-PS-07 `done` and the tracker regeneration are the reviewer's merge commit, so this box is left for the reviewer.)
 
 ## Pitfalls
 - **A skipped gate is a failed gate** (D-08 Open risks). If a sub-command fails in the no-argument mode, step 90 fails with its output; never "skip because Lean is missing".
@@ -241,3 +243,24 @@ T-CLAIM-04 (merged) cites "EL-COMP-013 §7" for `judgeFidelity`, and EL-COMP-009
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-06T07:00Z · impl-T-CLAIM-05 · claimed → review (claimed together with `.plan` T-PS-07, one commit, same owner; CCR-EL-215)
+- Did: `claims.ts` gains the `tsl-claims/0` view (`PropertyClaim`, `TheoremClaim`, `DeclarationClaims`, `ClaimsInputs`, `ClaimsDocument`), `combineClaims` (pure), `staleModules`, `judgeSpecProperty`/`judgeFidelityProperty`, `rowStatusViolations`, `recorded`, `unsupportedDocument`, and `claimInvariants` for `tsl-claims/0` (re-judges every headline, supporting list, contradiction flag, boundary, stale list from the recorded hashes, summary, contradictions, row statuses against the recorded steps, module coverage, verdict). `commands/report.ts` (I/O only; `runReport(argv, combine)` has a seam so the self-check is testable). `scripts/check-report-claims.mjs` (path mode and corpus mode, exports `checkClaims`, `freshHashViolations`, `rowViolations`, `main`) and `scripts/check-steps/90-report-claims.mjs`. Spec 013 §7, DoD row 46, KPI-GATES TSL-S8 target, ARCHITECTURE §6/§2, `docs/cli.md`, `spec/README.md` CCR-EL-215. Tests: `claims.test.ts` (+29), new `report.test.ts` (27), support `claims-world.ts` (hand-built three-document world, no process).
+- Corpus measurement (instruction 2), before writing the gate: `analyze` 96 functions, 0 REFUTED, 0 unconfirmed, 0 BOUNDED, 96 unknown (no `//@ ensures` in the corpus); `drt --profile pr` 86 functions run, 16 not run, 0 divergences, 0 flaky, 0 harness; so a failing-by-REFUTED corpus did not arise and the gate was not weakened. Step 90 cost: `time node scripts/check-report-claims.mjs` 33.3 s wall (warm `.lake`, load ~6-25), `STEP 90-report-claims 30039 ms` inside `pnpm check`.
+- Corpus combined report (`jq -c .summary`): `{"ASSUMED":2003,"BOUNDED":0,"PROVEN":1142,"REFUTED":0,"TESTED":82,"UNPROVEN":0,"stale":0,"unconfirmed":0,"unknown":96,"untested":20}`; 327 declarations, 47 modules, verdict pass; TESTED(K, seed) for each of the 82 declarations DRT ran with agreeing cases, `untested` for the 16 not-run and the 4 whose every case was outside the model; unknown (no query planned) for every analyzed function; 1142 PROVEN theorem entries (a theorem about two declarations is listed in each) with their ASSUMED ids.
+- Acceptance (commands run in `/Users/mohammadalmechkor/Projects/Perso/tsl-T-CLAIM-05`, exit codes unpiped):
+  - `node scripts/check-report-claims.mjs` → exit 0 ("ok (327 declarations, 47 module hashes re-derived from a fresh extraction)"), 33 s.
+  - tampered copy: `.tmp/forge/sorry.json` (corpus claims with `sorryAx` pushed into a PROVEN theorem's axioms) → `node scripts/check-report-claims.mjs .tmp/forge/sorry.json` exit 1 ("declarations[6].theorems[0].headline: recorded PROVEN ..., re-judged UNPROVEN ... depends on sorryAx"). Same for kernelChecked=false, a flipped row, a failed build step, a dropped/extra module, a forged stale hash, a REFUTED headline without its record, TESTED with K=0, a forged summary, a flipped input verdict, a dropped declaration: all exit 1 (see "Attacks").
+  - `pnpm check` (full, TMPDIR=.tmp, load 5-8, no other run-check) → exit 0, "run-check: all steps passed", 251 test files / 8353 tests, exactly 3 KNOWN-FAILURE lines (the evaluate-decision differential), `baseline-only: yes`; step 90 `ok` 30039 ms.
+  - `pnpm vitest run packages/cli/test/report.test.ts packages/cli/test/claims.test.ts` → exit 0, 146 passed.
+  - `node spec/scripts/check-dod-table.mjs` → exit 0 (40 rows, 27 modules, planned 6).
+  - `rg -n '(level|verdict|status):\s*"(PROVEN|UNPROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/cli/src --glob '!claims.ts'` → exit 1 (no match; the task's `-nE` form is `--encoding` in this ripgrep, as T-CLAIM-03 noted).
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (209 registered, 209 cited).
+  - `node scripts/check-plan.mjs` → exit 0 (the trackers are stale by design on a branch); `node scripts/check-front-hygiene.mjs` → exit 0 (the word "covers" in a comment tripped it once: reworded); `pnpm typecheck:packages` → exit 0.
+  - Generators `--check` (gen-corpus-lean, gen-tsir-goldens, gen-loop-examples, gen-lean-grids, gen-lean-tokens) → all exit 0; nothing regenerated: neither the digest nor any golden, DRT report or Lean file changed (verify.ts, drt, analyze untouched), so no jq claims-part diff is owed. `rg -n "TESTED\(K, seed\)" spec/components/009-*.md spec/components/013-tsl-report.md` → both state it; the two phrases "K is the declaration's agreeing cases (`ok + throw`), never its out-of-model ones" and "`--only` narrows the declarations run, never the scope" are pinned word for word in `report.test.ts`.
+  - Census `cmp`: not required by this task, not run. `pnpm check`'s census e2e step wrote under `../qadi/node_modules/.cache` as before (T-TRK-16): the existing `tsl-census`, `tsl-census-e2e` and `tsl-probe` directories; nothing else of mine touches `../qadi`.
+- Attacks on my own implementation (forged documents, every one refused; commands in the session): claims document with sorryAx / no kernel replay / REFUTED headline over no record / TESTED K=0 / forged summary (NaN prints "recorded NaN") / flipped row refused→translated (+built) / build status under a failed build step / `translate` step skipped / module entry dropped (declaration without hash entry) / ghost module entry / smt or drt module hash edited without the stale list / contradiction list emptied / pass over stale evidence / pass with reasons deleted / failed input verdict under pass / dropped declaration: all `check-report-claims.mjs <doc>` exit 1. Through the command: stale smt (one hash), stale drt, a verify report attesting another TSIR (both sources stale) → verdict fail, exit 1; `tsl-report/0` and `tsl-drt-report/0` inputs → exit 2 with the regeneration message; missing `--drt` file → exit 2; verify report with `sorryAx` under PROVEN → exit 1 and the theorem judged UNPROVEN; a divergences file of another run → exit 1. Corpus mode re-derives every `modules[].tsirHash` from a fresh `extract` (exit 0 or 1 accepted: the corpus has front refusals; 2 fails) and equates every row (statuses, theorem names and status) with verify's; unit-tested through `freshHashViolations`/`rowViolations`.
+- Mutations (claims.ts, check-report-claims.mjs, report.ts; each applied alone, the two test files run, restored): killed 27/27 after two test additions: M1 coverage check dropped, M2 gate recomputation dropped, M3 gate compares shape only, M4/M4b row re-derivation skipped (invariants; combine — M4b survived first, killed by the new "verify row whose statuses disagree" test), M5 `recorded` reverted (NaN cases), M6 DRT hint dropped, M7 headline comparison skipped, M8 stale re-derivation skipped, M9 pass-beside-failure skipped, M10 boundary, M11 contradictions, M12 combine ignores boundary, M13 combine ignores staleness, M14 summary, M15 replay record not required, M16 replay status unchecked, M17 gate ignores verdict, M18 gate row compare dropped, M19 findings dropped, M20 oracle replays ignored; report.ts R1 DRT format check skipped, R2 exit 0 on fail, R3 self-check skipped (survived until `runReport` got the `combine` seam and a test), R4 non-canonical write, R5 divergences not passed, R6 smt format check skipped. Survivors: none.
+- Deviations: (1) `touches` amended (PROTOCOL 6.3; check-plan exit 0, no V8/V10 error): `vitest.config.ts` (`report.test.ts` reaches `lean/toolchain.ts` through `claims.ts`, so rule (d) requires a SPAWNING_TESTS line; the in-process test spawns nothing) and `packages/cli/test/support/claims-world.ts`. Several open `todo` tasks also list `vitest.config.ts`; the edit is one line next to `claims.test.ts`. (2) The tsl-claims view differs from the Interface sketch: `DeclarationClaims` adds `extraction`, `translation`, `build`, `deps`; `TheoremClaim` adds `about`; the document adds `steps`, `register` (`{id, kind, modules}`), and `inputs` gains `verify.verdict`, `smt.modules`, `drt.verdict`, `drt.modules`, so the gate re-derives freshness, the boundary and the row bindings from the document alone (C08.7, C08.8 need them). `ReplayOutcome` gains an optional `status` (the replayStatus). (3) C08.7 "an entry that no declaration, smt row or DRT function refers to" cannot hold literally on the corpus: `apps/identity-schema.ts` is a real TSIR module with no declaration (a supporting module, 0 functions/constants/types), so the assumption register's per-module realm entries count as references; without them an unreferenced entry is still a violation (tested both ways). (4) Spec/README numbering: DoD row 46 (rows 40-45 are reserved by the planned-gates table; `check-dod-table` rejects a collision). (5) Several independent sources of one spec property are the k-th occurrence of each query kind of a function's smt rows (the smt report has one row per query, so a second row for the same query kind is the only way a hand-built or merged report can supply "another source"); within one source `judgeSpec` applies. (6) Theorems about no declaration (116 lemmas) are not per-declaration properties and are not in `declarations[]`; they remain in the verify report and its counts. (7) `report` runs `claimInvariants` on all three inputs and turns every violation into a located `verdictReasons` entry (exit 1), rather than refusing them with exit 2; exit 2 is for unreadable documents and wrong formats. (8) A corpus `drt` input is read as `<dir>/pr.json` plus `<dir>/divergences.json`; a divergences file that differs from the report's own records is a verdict reason. (9) The gate corpus mode accepts `report` exit 1 so the document and its reasons are printed. (10) 009 §8.6 still cites 013 §3; its pointer to §7 is not updated (009 is not in `touches`): optional follow-up for T-VAL-06 or a filer.
+- Open: gaps for a filer: (a) 009 §8.6 and EL-COMP-010 could cite 013 §7 now that it exists; (b) the document is 1.7 MB (every PROVEN theorem is listed under each declaration it is about, with its ASSUMED ids): if size matters a later task can share theorem evidence by name; (c) `bench` entries have no module/fn so the combined report ignores them (T-CLAIM-03's gap); (d) the corpus has no `//@ ensures` so the spec level is `unknown` everywhere, BOUNDED/REFUTED on the corpus is only exercised by the hand-built tests (T-PS-08 territory); (e) `pnpm check` census e2e writes under `../qadi` (T-TRK-16).
+- Next: reviewer rebases (main had not moved at the time: base ba7547b9), reruns the generators' `--check`, `pnpm check` once (vitest.config.ts, scripts/** in the diff), merges this pair together with `.plan` T-PS-07 (`done`, both trackers). T-PS-09 and T-P6-03a/b/c unblock on T-PS-07.

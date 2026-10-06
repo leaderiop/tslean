@@ -3,7 +3,7 @@ id: T-PS-07
 title: "Claim levels in reports + the report-claims gate"
 phase: PS
 lane: evidence
-status: claimed
+status: review
 owner: impl-T-CLAIM-05
 claimed_at: 2026-10-06T04:19Z
 size: M
@@ -50,9 +50,9 @@ PRD §57: 'Lean kernel checks theorem' is fundamentally different from 'tool say
 
 ## Acceptance criteria
 
-- [ ] `node scripts/check-report-claims.mjs` exits 0 on the corpus report
-- [ ] a tampered report (PROVEN with `sorryAx`) makes it exit 1
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `node scripts/check-report-claims.mjs` exits 0 on the corpus report
+- [x] a tampered report (PROVEN with `sorryAx`) makes it exit 1
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -65,3 +65,7 @@ PRD §57: 'Lean kernel checks theorem' is fundamentally different from 'tool say
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-10-06T07:00Z · impl-T-CLAIM-05 · claimed → review (delivered by .tasks T-CLAIM-05, D-01 §3)
+- Did: the combined claims report and its gate are delivered in full by `.tasks` T-CLAIM-05 on branch `tsl/T-CLAIM-05-report-command` (`ts-lean report`, `scripts/check-report-claims.mjs`, check step 90, spec 013 §7, CCR-EL-215 in `spec/README.md`). The three acceptance lines are the three of T-CLAIM-05 (exit 0 on the corpus report: `node scripts/check-report-claims.mjs` exit 0; tampered `sorryAx` PROVEN: exit 1; `pnpm check` exit 0, three KNOWN-FAILURE lines): commands and results are in T-CLAIM-05's handoff entry of the same date.
+- Next: the reviewer merges both tasks in one `--ff-only` merge, sets both `done` and regenerates both trackers; T-PS-09 and T-P6-03a/b/c unblock.

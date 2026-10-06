@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest"
 
+import { HASH_A, build, combine, plain, resum, world } from "./support/claims-world.ts"
+import type { World } from "./support/claims-world.ts"
+
 import {
   CLAIM_LEVEL_DEFINITIONS,
   FIDELITY_REFUTED_BOUNDARY,
   NO_QUERY_REASON,
   claimInvariants,
+  recorded,
+  staleModules,
+  unsupportedDocument,
   freshness,
   headline,
   judgeAssumption,
@@ -524,5 +530,340 @@ describe("claimInvariants: unsupported documents", () => {
     expect(claimInvariants({ reportVersion: "smt-analyze/2" })).toEqual(["unsupported document: smt-analyze/2"])
     expect(claimInvariants(null)).toEqual(["unsupported document: no format or reportVersion"])
     expect(claimInvariants([])).toEqual(["unsupported document: no format or reportVersion"])
+  })
+})
+
+/* ---------------- tsl-claims/0 (T-CLAIM-05) ---------------- */
+
+const has = (violations: readonly string[], text: string): boolean => violations.some((v) => v.includes(text))
+const refutedRow = (over: Record<string, unknown> = {}) => ({ module: "a.ts", fn: "f", verdict: "REFUTED", query: "spec", input: { x: { int: "1" } }, result: { k: "ok" }, replayStatus: "ok", ...over })
+const decl = (doc: any, id: string): any => doc.declarations.find((d: any) => d.id === id)
+const withRows = (rows: any[], more?: (w: World) => void) => (w: World): void => {
+  w.smt.functions = rows
+  more?.(w)
+  resum(w)
+}
+
+describe("combineClaims: every level of every property", () => {
+  const clean = combine(world())
+  it("is pass on the clean world and its own invariants hold", () => {
+    expect(clean.verdict).toBe("pass")
+    expect(clean.verdictReasons).toEqual([])
+    expect(claimInvariants(plain(clean))).toEqual([])
+  })
+  it("prints BOUNDED(N) for a spec, TESTED(K, seed) with outOfModel for a fidelity, PROVEN with its ASSUMED entries", () => {
+    const f = decl(clean, "v:a.ts#f")
+    expect(f.spec.headline).toEqual({ level: "BOUNDED", depth: 3 })
+    expect(f.fidelity.headline).toEqual({ level: "TESTED", cases: 10, seed: 7, profile: "pr", outOfModel: 1 })
+    expect(f.theorems[0]).toMatchObject({ name: "thm_f", headline: { level: "PROVEN" }, assumed: ["a:1"], boundaries: ["model-fault"], about: ["v:a.ts#f"] })
+    expect(f.assumed).toEqual([{ level: "ASSUMED", register: "a:1", kind: "realm" }])
+    expect(f.spec.ref).toBe("smt:functions[0]")
+    expect(f.fidelity.ref).toBe("drt:functions[0]")
+    expect(f.theorems[0].ref).toBe("verify:theorems[0]")
+  })
+  it("prints the non-claims: unknown (no query), untested (not run), and no property where there is no evidence", () => {
+    expect(decl(clean, "v:a.ts#g").spec.headline.level).toBe("unknown")
+    expect(decl(clean, "v:b.ts#h").fidelity.headline).toEqual({ level: "untested", reason: "not exported: Node cannot call it" })
+    expect(decl(clean, "v:b.ts#h").spec).toBeNull()
+    expect(decl(clean, "t:a.ts#T").fidelity).toBeNull()
+    expect(decl(clean, "v:b.ts#r").fidelity).toBeNull()
+  })
+  it("counts headlines per level (ASSUMED counts entries) and names the modules", () => {
+    expect(clean.summary).toMatchObject({ PROVEN: 1, BOUNDED: 1, TESTED: 2, unknown: 1, untested: 1, ASSUMED: 1, REFUTED: 0 })
+    expect(clean.modules.map((m) => m.path)).toEqual(["a.ts", "b.ts"])
+  })
+  it("prints an unconfirmed spec as unconfirmed and a REFUTED one with its witness, failing the verdict", () => {
+    const u = build(withRows([refutedRow({ verdict: "unconfirmed", reason: "did not reproduce", replayStatus: "ok" })]))
+    expect(decl(u, "v:a.ts#f").spec.headline).toEqual({ level: "unconfirmed", reason: "did not reproduce" })
+    expect(u.verdict).toBe("pass")
+    const r = build(withRows([refutedRow()]))
+    expect(decl(r, "v:a.ts#f").spec.headline).toMatchObject({ level: "REFUTED", witness: { source: "smt-replay", query: "spec", input: [{ x: { int: "1" } }], outcome: { k: "ok" } } })
+    expect(r.verdict).toBe("fail")
+    expect(r.verdictReasons).toContain("v:a.ts#f: spec is REFUTED")
+    expect(claimInvariants(plain(r))).toEqual([])
+  })
+  it("a confirmed DRT divergence makes the fidelity REFUTED (witness: kind, input, replay) and the document fails", () => {
+    const d = build((w) => {
+      w.drt.divergences = [{ key: "v:a.ts#g", kind: "value", status: "confirmed", input: [{ int: "3" }], replay: "ts-lean drt --only v:a.ts#g" }]
+      w.drt.functions[1].divergences = 1
+      w.drt.verdict = "fail"
+      w.divergences.divergences = w.drt.divergences
+      resum(w)
+    })
+    expect(decl(d, "v:a.ts#g").fidelity.headline).toMatchObject({ level: "REFUTED", witness: { source: "drt", kind: "value", replay: "ts-lean drt --only v:a.ts#g" } })
+    expect(d.verdict).toBe("fail")
+    expect(claimInvariants(plain(d))).toEqual([])
+  })
+  it("is deterministic: two combinations of the same inputs are the same value", () => {
+    expect(JSON.stringify(combine(world()))).toBe(JSON.stringify(combine(world())))
+  })
+})
+
+describe("combineClaims: contradictions, freshness, the cross-property boundary, findings", () => {
+  it("a REFUTED spec beside a BOUNDED from another source is a contradiction, listed and failing", () => {
+    const d = build(withRows([{ module: "a.ts", fn: "f", verdict: "BOUNDED", query: "spec", depth: 3 }, refutedRow()]))
+    const spec = decl(d, "v:a.ts#f").spec
+    expect(spec.headline.level).toBe("REFUTED")
+    expect(spec.supporting).toEqual([{ level: "BOUNDED", depth: 3 }])
+    expect(spec.contradiction).toBe(true)
+    expect(d.contradictions).toEqual([{ id: "v:a.ts#f", property: "spec", levels: ["BOUNDED", "REFUTED"] }])
+    expect(d.verdict).toBe("fail")
+    expect(claimInvariants(plain(d))).toEqual([])
+  })
+  it("a stale smt module (hash differs): stale lists it, the spec is stale (never a claim), the verdict fails", () => {
+    const d = build((w) => {
+      w.smt.modules = [{ path: "a.ts", tsirHash: "c".repeat(64) }, w.smt.modules[1]]
+      resum(w)
+    })
+    expect(d.stale).toEqual([{ source: "smt", module: "a.ts", reason: expect.stringContaining("module a.ts changed since the evidence was produced") }])
+    expect(decl(d, "v:a.ts#f").spec.headline.level).toBe("stale")
+    expect(decl(d, "v:a.ts#f").fidelity.headline.level).toBe("TESTED")
+    expect(d.verdict).toBe("fail")
+    expect(claimInvariants(plain(d))).toEqual([])
+  })
+  it("a DRT report missing a module, or naming one not in the verified program, is stale per module", () => {
+    expect(staleModules({ modules: [{ path: "a.ts", tsirHash: HASH_A }] }, { modules: [] })).toEqual([{ module: "a.ts", reason: "no evidence for module a.ts" }])
+    const d = build((w) => {
+      w.drt.modules = [w.drt.modules[0], { path: "z.ts", tsirHash: "d".repeat(64) }]
+      resum(w)
+    })
+    expect(d.stale.map((s) => `${s.source}:${s.module}`)).toEqual(["drt:b.ts", "drt:z.ts"])
+    expect(decl(d, "v:b.ts#h").fidelity.headline.level).toBe("stale")
+  })
+  it("a theorem about f whose dependency g has REFUTED fidelity keeps PROVEN, gains fidelity-refuted, and the verdict fails", () => {
+    const d = build((w) => {
+      w.drt.divergences = [{ key: "v:a.ts#g", kind: "value", status: "confirmed", input: [], replay: "r" }]
+      w.drt.functions[1].divergences = 1
+      w.divergences.divergences = w.drt.divergences
+      resum(w)
+    })
+    const t = decl(d, "v:a.ts#f").theorems[0]
+    expect(t.headline).toEqual({ level: "PROVEN" })
+    expect(t.boundaries).toEqual([FIDELITY_REFUTED_BOUNDARY, "model-fault"])
+    expect(d.verdictReasons.some((r) => r.includes(`carries the boundary ${FIDELITY_REFUTED_BOUNDARY}`))).toBe(true)
+    expect(claimInvariants(plain(d))).toEqual([])
+  })
+  it("copies D-06 replay findings, and an oracle replay that diverged makes the fidelity REFUTED (smt-replay-oracle)", () => {
+    const d = build(
+      withRows([
+        refutedRow({
+          lean: { k: "diverge", kind: "value", ts: "1", lean: "2" },
+          findings: [{ k: "translation-divergence", kind: "value", ts: "1", lean: "2", replay: "cmd" }],
+        }),
+      ]),
+    )
+    expect(d.findings).toEqual([{ id: "v:a.ts#f", kind: "translation-divergence", detail: "value: TypeScript 1, Lean 2" }])
+    expect(decl(d, "v:a.ts#f").fidelity.headline).toMatchObject({ level: "REFUTED", witness: { source: "smt-replay-oracle", ts: "1", lean: "2" } })
+    expect(d.verdict).toBe("fail")
+    expect(claimInvariants(plain(d))).toEqual([])
+  })
+  it("fails when an input's own verdict is fail, and names every input invariant violation", () => {
+    const f = build((w) => {
+      w.verify.verdict = "fail"
+      resum(w)
+    })
+    expect(f.verdictReasons).toContain("the verify report's own verdict is not pass")
+    const forged = build((w) => {
+      w.verify.theorems[0].axioms = ["propext", "sorryAx"]
+      resum(w)
+    })
+    expect(forged.verdict).toBe("fail")
+    expect(forged.verdictReasons.some((r) => r.startsWith("verify input: theorems[0]"))).toBe(true)
+    expect(decl(forged, "v:a.ts#f").theorems[0].headline).toEqual({ level: "UNPROVEN", reason: "depends on sorryAx" })
+    expect(claimInvariants(plain(forged))).toEqual([])
+  })
+  it("a verify row whose statuses disagree with verify's own steps fails the verdict with a located reason (C08.8)", () => {
+    const flipped = build((w) => {
+      w.verify.steps.find((s: any) => s.step === "build").status = "fail"
+      w.verify.verdict = "fail"
+      resum(w)
+    })
+    expect(flipped.verdict).toBe("fail")
+    expect(flipped.verdictReasons.some((r) => r.includes("built but the recorded verify step build is fail"))).toBe(true)
+    const translatedWithoutStep = build((w) => {
+      w.verify.steps.find((s: any) => s.step === "translate").status = "skipped"
+      resum(w)
+    })
+    expect(translatedWithoutStep.verdictReasons.some((r) => r.includes("translated but the recorded verify step translate is skipped"))).toBe(true)
+    const noHash = build((w) => {
+      w.verify.project.modules = w.verify.project.modules.filter((m: any) => m.path !== "b.ts")
+      resum(w)
+    })
+    expect(noHash.verdictReasons.some((r) => r.includes("has no modules[] hash entry"))).toBe(true)
+  })
+  it("a declaration of a module absent from modules, and an entry nothing refers to, are reasons of combineClaims (C08.7)", () => {
+    const d = build((w) => {
+      w.verify.project.modules = [...w.verify.project.modules, { path: "zz.ts", tsirHash: "e".repeat(64) }]
+      w.smt.modules = w.verify.project.modules
+      w.drt.modules = w.verify.project.modules
+      resum(w)
+    })
+    expect(d.verdictReasons).toContain("modules: zz.ts is referred to by no declaration, smt row, DRT function or register entry")
+    const e = build((w) => {
+      w.verify.declarations.push({ ...w.verify.declarations[0], id: "t:q.ts#Q", module: "q.ts" })
+      resum(w)
+    })
+    expect(e.verdictReasons).toContain("modules: a declaration refers to module q.ts, which has no modules[] entry")
+  })
+  it("a divergences file of another run (profile, seed or content) is a reason", () => {
+    const d = build((w) => {
+      w.divergences.seed = 8
+      w.divergences.divergences = [{ key: "x" }]
+    })
+    expect(d.verdictReasons.some((r) => r.startsWith("divergences: profile/seed"))).toBe(true)
+    expect(d.verdictReasons.some((r) => r.includes("the file's divergences differ"))).toBe(true)
+  })
+  it("evidence about a declaration the verify report does not list is a reason", () => {
+    const d = build(withRows([{ module: "a.ts", fn: "ghost", verdict: "unknown", reason: "x" }]))
+    expect(d.verdictReasons).toContain("v:a.ts#ghost: evidence about a declaration the verify report does not list")
+  })
+})
+
+describe("tsl-claims/0 invariants refuse forged documents", () => {
+  const forge = (mutate: (d: any) => void, base: World | undefined = undefined): readonly string[] => {
+    const d = plain(base === undefined ? combine(world()) : combine(base))
+    mutate(d)
+    return claimInvariants(d)
+  }
+  const refutedWorld = (): World => {
+    const w = world()
+    withRows([refutedRow()])(w)
+    return w
+  }
+  it("PROVEN with sorryAx in its axioms (T-PS-07 tampering) is refused", () => {
+    const v = forge((d) => (decl(d, "v:a.ts#f").theorems[0].evidence.axioms = ["propext", "sorryAx"]))
+    expect(has(v, "declarations[1].theorems[0].headline: recorded PROVEN")).toBe(true)
+    expect(has(v, "re-judged UNPROVEN")).toBe(true)
+  })
+  it("PROVEN without the kernel replay is refused", () => {
+    expect(has(forge((d) => (decl(d, "v:a.ts#f").theorems[0].evidence.kernelChecked = false)), "re-judged UNPROVEN")).toBe(true)
+  })
+  it("a REFUTED spec whose replay record lacks input or result, or is not confirmed, is refused (TSL-S8)", () => {
+    const noInput = forge((d) => delete decl(d, "v:a.ts#f").spec.evidence[0][0].replay.input, refutedWorld())
+    expect(has(noInput, "without the replay record (input and result)")).toBe(true)
+    const noResult = forge((d) => delete decl(d, "v:a.ts#f").spec.evidence[0][0].replay.ts, refutedWorld())
+    expect(has(noResult, "without the replay record (input and result)")).toBe(true)
+    const unconfirmed = forge((d) => (decl(d, "v:a.ts#f").spec.evidence[0][0].replay.confirmed = false), refutedWorld())
+    expect(has(unconfirmed, "spec.headline: recorded REFUTED")).toBe(true)
+    const timeout = forge((d) => (decl(d, "v:a.ts#f").spec.evidence[0][0].replay.status = "timeout"), refutedWorld())
+    expect(has(timeout, "only ok or thrown confirm")).toBe(true)
+  })
+  it("a BOUNDED headline over an unknown query, or a deeper bound than the evidence, is refused", () => {
+    expect(has(forge((d) => (decl(d, "v:a.ts#f").spec.evidence[0][0] = { query: "spec", tier: "unknown", reason: "timeout" })), "spec.headline: recorded BOUNDED")).toBe(true)
+    expect(has(forge((d) => (decl(d, "v:a.ts#f").spec.headline.depth = 99)), "spec.headline")).toBe(true)
+  })
+  it("a TESTED headline with a divergence in its evidence, or with K = 0, is refused", () => {
+    const div = forge((d) => decl(d, "v:a.ts#f").fidelity.evidence.drt.divergences.push({ kind: "value", status: "confirmed", input: [], replay: "r" }))
+    expect(has(div, "fidelity.headline: recorded TESTED")).toBe(true)
+    expect(has(forge((d) => (decl(d, "v:a.ts#f").fidelity.evidence.drt.agree = 0)), "fidelity.headline: recorded TESTED")).toBe(true)
+    expect(has(forge((d) => (decl(d, "v:a.ts#f").fidelity.evidence.drt.harness = 2)), "fidelity.headline: recorded TESTED")).toBe(true)
+    expect(has(forge((d) => (decl(d, "v:a.ts#f").fidelity.evidence.drt.divergences.push({ kind: "value", status: "confirmed", input: [] }))), "needs its input and replay command")).toBe(true)
+  })
+  it("a theorem without the fidelity-refuted boundary it must carry (or carrying it without cause) is refused", () => {
+    const w = world()
+    w.drt.divergences = [{ key: "v:a.ts#g", kind: "value", status: "confirmed", input: [], replay: "r" }]
+    w.drt.functions[1].divergences = 1
+    w.divergences.divergences = w.drt.divergences
+    resum(w)
+    expect(has(forge((d) => (decl(d, "v:a.ts#f").theorems[0].boundaries = ["model-fault"]), w), "missing fidelity-refuted")).toBe(true)
+    expect(has(forge((d) => decl(d, "v:a.ts#f").theorems[0].boundaries.push(FIDELITY_REFUTED_BOUNDARY)), "carries fidelity-refuted")).toBe(true)
+  })
+  it("a contradiction removed from the list, or a contradiction flag cleared, is refused", () => {
+    const w = world()
+    withRows([{ module: "a.ts", fn: "f", verdict: "BOUNDED", query: "spec", depth: 3 }, refutedRow()])(w)
+    expect(has(forge((d) => (d.contradictions = []), w), "contradictions: recorded [], re-derived")).toBe(true)
+    expect(has(forge((d) => (decl(d, "v:a.ts#f").spec.contradiction = false), w), "spec.contradiction: recorded false, re-judged true")).toBe(true)
+  })
+  it("a pass verdict beside stale evidence, a REFUTED headline, a finding or a failed input verdict is refused", () => {
+    const stale = world()
+    stale.smt.modules = [{ path: "a.ts", tsirHash: "c".repeat(64) }, stale.smt.modules[1]]
+    resum(stale)
+    const doc = (w: World, mutate: (d: any) => void) => forge(mutate, w)
+    expect(has(doc(stale, (d) => ((d.verdict = "pass"), (d.verdictReasons = []))), "verdict: pass but stale evidence is recorded")).toBe(true)
+    expect(has(doc(refutedWorld(), (d) => ((d.verdict = "pass"), (d.verdictReasons = []))), "spec is REFUTED")).toBe(true)
+    expect(has(forge((d) => ((d.verdict = "fail"), (d.verdictReasons = []))), "pass iff there are none")).toBe(true)
+    expect(has(forge((d) => (d.inputs.verify.verdict = "fail")), "the verify report's own verdict is not pass")).toBe(true)
+    expect(has(forge((d) => d.findings.push({ id: "v:a.ts#f", kind: "harness", detail: "x" })), "a replay finding is recorded")).toBe(true)
+  })
+  it("stale entries that disagree with the recorded hashes are refused (a forged freshness)", () => {
+    const stale = world()
+    stale.smt.modules = [{ path: "a.ts", tsirHash: "c".repeat(64) }, stale.smt.modules[1]]
+    resum(stale)
+    expect(has(forge((d) => (d.stale = []), stale), "stale: recorded [], re-derived")).toBe(true)
+    expect(has(forge((d) => (d.inputs.smt.modules[0].tsirHash = "c".repeat(64))), "stale: recorded [], re-derived")).toBe(true)
+  })
+  it("summary counts that are wrong are refused, naming NaN, Infinity and null distinctly (C08.8)", () => {
+    expect(has(forge((d) => (d.summary.PROVEN = 99)), "summary.PROVEN: recorded 99, re-judged 1")).toBe(true)
+    const nan = claimInvariants({ ...plain(combine(world())), summary: { ...combine(world()).summary, PROVEN: Number.NaN } })
+    expect(has(nan, "summary.PROVEN: recorded NaN, re-judged 1")).toBe(true)
+    const inf = claimInvariants({ ...plain(combine(world())), summary: { ...combine(world()).summary, PROVEN: Number.POSITIVE_INFINITY } })
+    expect(has(inf, "summary.PROVEN: recorded Infinity, re-judged 1")).toBe(true)
+    expect(has(forge((d) => (d.summary.PROVEN = null)), "summary.PROVEN: recorded null, re-judged 1")).toBe(true)
+    expect(has(forge((d) => (d.summary.bogus = 1)), "summary.bogus: not a claim level")).toBe(true)
+  })
+  it("recorded() prints non-finite numbers by name and everything else as JSON; the verify and smt summaries use it", () => {
+    expect([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, null, 3, "x"].map(recorded)).toEqual(["NaN", "Infinity", "-Infinity", "null", "3", '"x"'])
+    const v = plain(world().verify)
+    v.summary.proven = Number.NaN
+    expect(has(claimInvariants(v), "summary.proven: recorded NaN, re-judged 1")).toBe(true)
+    const s = plain(world().smt)
+    s.summary.bounded = Number.POSITIVE_INFINITY
+    expect(has(claimInvariants(s), "summary.bounded: recorded Infinity")).toBe(true)
+  })
+  it("a row status flipped from refused to translated, and a build status under a failed build step, are refused by name (C08.8)", () => {
+    const flip = forge((d) => (decl(d, "v:b.ts#r").translation.status = "translated"))
+    expect(has(flip, "(must be not-reached)") || has(flip, "translated without a Lean name")).toBe(true)
+    expect(has(flip, "translation.status")).toBe(true)
+    const extractedFlip = forge((d) => (decl(d, "v:b.ts#r").extraction = { status: "extracted", codes: [] }))
+    expect(has(extractedFlip, "translation.status: not-reached for an extracted declaration")).toBe(true)
+    const failedBuild = forge((d) => (d.steps.find((s: any) => s.step === "build").status = "fail"))
+    expect(has(failedBuild, "built but the recorded verify step build is fail")).toBe(true)
+    const skipped = forge((d) => (d.steps.find((s: any) => s.step === "translate").status = "skipped"))
+    expect(has(skipped, "translated but the recorded verify step translate is skipped")).toBe(true)
+    const undetermined = forge((d) => (decl(d, "v:a.ts#g").build = "not-determined"))
+    expect(has(undetermined, "not-determined but the recorded verify step build is pass")).toBe(true)
+    const noHash = forge((d) => {
+      d.modules = d.modules.filter((m: any) => m.path !== "b.ts")
+    })
+    expect(has(noHash, "extracted but module b.ts has no modules[] hash entry")).toBe(true)
+    expect(has(forge((d) => (decl(d, "v:a.ts#g").translation.lean = null)), "translated without a Lean name")).toBe(true)
+  })
+  it("the modules must cover exactly the declarations' modules (C08.7)", () => {
+    const missing = forge((d) => (decl(d, "v:a.ts#f").module = "c.ts"))
+    expect(has(missing, "a declaration refers to module c.ts, which has no modules[] entry")).toBe(true)
+    const extra = forge((d) => d.modules.push({ path: "zz.ts", tsirHash: "e".repeat(64) }))
+    expect(has(extra, "zz.ts is referred to by no declaration, smt row, DRT function or register entry")).toBe(true)
+  })
+  it("a supporting module with no declaration is covered by the register's realm entries; without them it is refused", () => {
+    const w = world()
+    w.verify.project.modules = [...w.verify.project.modules, { path: "s.ts", tsirHash: "e".repeat(64) }]
+    w.smt.modules = w.verify.project.modules
+    w.drt.modules = w.verify.project.modules
+    w.verify.assumptions[0].modules = ["a.ts", "b.ts", "s.ts"]
+    resum(w)
+    expect(claimInvariants(plain(combine(w)))).toEqual([])
+    w.verify.assumptions[0].modules = ["a.ts", "b.ts"]
+    expect(has(claimInvariants(plain(combine(w))), "s.ts is referred to by no declaration")).toBe(true)
+  })
+  it("other malformations: duplicate or unsorted declarations, a bad format, claimLevels, an ASSUMED outside the register", () => {
+    expect(has(forge((d) => d.declarations.push(d.declarations[0])), "duplicate declaration id")).toBe(true)
+    expect(has(forge((d) => d.declarations.reverse()), "out of order")).toBe(true)
+    expect(has(forge((d) => (d.claimLevels.PROVEN = "x")), "claimLevels: not CLAIM_LEVEL_DEFINITIONS")).toBe(true)
+    expect(has(forge((d) => (decl(d, "v:a.ts#f").assumed[0].kind = "other")), "is a realm, not a other")).toBe(true)
+    expect(has(forge((d) => delete d.register), "register: missing")).toBe(true)
+    expect(has(forge((d) => (d.declarations = null)), "declarations: missing or not an array")).toBe(true)
+  })
+})
+
+describe("unsupported documents name their regeneration (C08.9)", () => {
+  it("a tsl-drt-report/0 and any other DRT format are refused with the command that regenerates the report", () => {
+    expect(claimInvariants({ format: "tsl-drt-report/0" })).toEqual(["unsupported document: tsl-drt-report/0 (regenerate the report: ts-lean drt --profile pr --out <dir>)"])
+    expect(claimInvariants({ format: "tsl-drt-report/9" })[0]).toContain("regenerate the report: ts-lean drt --profile pr --out <dir>")
+    expect(unsupportedDocument("tsl-drt-report/0")).toContain("regenerate the report")
+  })
+  it("another unknown format has no hint", () => {
+    expect(claimInvariants({ format: "tsl-report/0" })).toEqual(["unsupported document: tsl-report/0"])
+    expect(claimInvariants({})).toEqual(["unsupported document: no format or reportVersion"])
+    expect(claimInvariants(null)).toEqual(["unsupported document: no format or reportVersion"])
   })
 })
