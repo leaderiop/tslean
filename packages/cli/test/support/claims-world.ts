@@ -84,7 +84,7 @@ export function world(): World {
     steps: ["extract", "translate", "build", "audit", "theorems"].map((step) => ({ step, status: "pass", detail: "", failures: [] })),
     declarations: [
       row("t:a.ts#T", "a.ts", "type"),
-      row("v:a.ts#f", "a.ts", "function", { deps: ["v:a.ts#g"], assumptions: ["a:1"], theorems: [{ name: "thm_f", status: "PROVEN" }] }),
+      row("v:a.ts#f", "a.ts", "function", { modelFault: "possible", deps: ["v:a.ts#g"], assumptions: ["a:1"], theorems: [{ name: "thm_f", status: "PROVEN" }] }),
       row("v:a.ts#g", "a.ts", "function"),
       row("v:b.ts#h", "b.ts", "function"),
       row("v:b.ts#r", "b.ts", "value", { extraction: { status: "refused", codes: ["TSL-E101"] }, translation: { status: "not-reached", codes: [], lean: null }, build: "not-reached" }),
@@ -92,7 +92,10 @@ export function world(): World {
     theorems: [
       { name: "thm_f", status: "PROVEN", kernelChecked: true, axioms: ["propext"], about: ["v:a.ts#f"], boundaries: ["model-fault"], assumptions: ["a:1"], hypotheses: [] },
     ],
-    assumptions: [{ id: "a:1", kind: "realm", level: "ASSUMED", modules: ["a.ts", "b.ts"], decls: [] }],
+    assumptions: [
+      { id: "a:1", kind: "realm", level: "ASSUMED", modules: ["a.ts", "b.ts"], decls: [] },
+      { id: "b:model-fault", kind: "model-boundary", level: "ASSUMED", modules: [], decls: [] },
+    ],
     summary: {},
   }
   const smt = { reportVersion: "smt-analyze/3", modules, summary: {}, functions: smtRows }

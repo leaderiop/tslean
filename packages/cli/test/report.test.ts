@@ -279,6 +279,24 @@ describe("scripts/check-report-claims.mjs <document>", () => {
     expect(gate.main([put("bad.json", "{")])).toBe(1)
     expect(gate.main(["--what"])).toBe(2)
   })
+  it("F1: documents that used to make the gate throw are located violations with exit 1", () => {
+    const cases: [(d: any) => void, string][] = [
+      [(d) => delete decl(d, "v:a.ts#f").theorems, "declarations[1].theorems: not an array"],
+      [(d) => delete decl(d, "v:a.ts#f").spec.supporting, "declarations[1].spec.supporting: not an array"],
+      [(d) => delete decl(d, "v:a.ts#f").fidelity.headline, "declarations[1].fidelity.headline: not a judgement with a claim level"],
+      [(d) => delete decl(d, "v:a.ts#f").assumed, "declarations[1].assumed: not an array"],
+      [(d) => (decl(d, "v:a.ts#f").spec = { level: "PROVEN" }), "declarations[1].spec.headline: not a judgement with a claim level"],
+      [(d) => (d.summary.constructor = 0), "summary.constructor: not a claim level"],
+    ]
+    for (const [mutate, text] of cases) {
+      const d = plain(combine(world()))
+      mutate(d)
+      err.length = 0
+      expect(checkFile(d)).toBe(1)
+      expect(err.join("\n")).toContain(`check-report-claims: ${text}`)
+      expect(err.join("\n")).not.toContain("internal error")
+    }
+  })
   it("the combined documents of the report command pass the gate when their verdict passes", async () => {
     await report(world())
     expect(gate.main([join(dir, "claims.json")])).toBe(0)
@@ -314,6 +332,41 @@ describe("scripts/check-report-claims.mjs without an argument: the hashes and ro
     const extra = plain(combine(w))
     extra.declarations[0].id = "t:a.ts#Other"
     expect(gate.rowViolations(extra, plain(w.verify))[0]).toContain("is not a declaration of the verify report")
+  })
+  it("F3: an edited theorem trust list, modelFault, deps or assumptions differs from the verify report (fresh-extraction mode)", () => {
+    const w = world()
+    const v = plain(w.verify)
+    const edit = (mutate: (d: any) => void): string[] => {
+      const d = plain(combine(w))
+      mutate(d)
+      return gate.rowViolations(d, v)
+    }
+    const thm = (d: any): any => decl(d, "v:a.ts#f").theorems[0]
+    expect(edit((d) => (thm(d).about = ["v:a.ts#f", "v:a.ts#g"]))).toEqual(["declarations[1].theorems[0]: thm_f about differs from the verify report's"])
+    expect(edit((d) => (thm(d).assumed = []))).toEqual(["declarations[1].theorems[0]: thm_f assumed differs from the verify report's assumptions"])
+    expect(edit((d) => (thm(d).boundaries = []))).toEqual(["declarations[1].theorems[0]: thm_f boundaries differ from the verify report's (apart from the derived fidelity-refuted)"])
+    expect(edit((d) => (thm(d).boundaries = ["fidelity-refuted", "model-fault"]))).toEqual([])
+    expect(edit((d) => (thm(d).evidence.axioms = ["Classical.choice"]))).toEqual(["declarations[1].theorems[0]: thm_f kernelChecked or axioms differ from the verify report's"])
+    expect(edit((d) => (thm(d).evidence.kernelChecked = false))).toEqual(["declarations[1].theorems[0]: thm_f kernelChecked or axioms differ from the verify report's"])
+    expect(edit((d) => (thm(d).headline = { level: "UNPROVEN" }))).toEqual([
+      "declarations[1]: v:a.ts#f theorems differ from the verify report's row",
+      'declarations[1].theorems[0]: thm_f status "UNPROVEN" is not the verify report\'s "PROVEN"',
+    ])
+    expect(edit((d) => (thm(d).name = "ghost")).some((x) => x.includes("ghost is not a theorem of the verify report"))).toBe(true)
+    expect(edit((d) => (decl(d, "v:a.ts#f").modelFault = "none"))).toEqual(['declarations[1]: v:a.ts#f modelFault "none" is not the verify report\'s "possible"'])
+    expect(edit((d) => (decl(d, "v:a.ts#f").deps = []))).toEqual(["declarations[1]: v:a.ts#f deps differ from the verify report's row"])
+    expect(edit((d) => (decl(d, "v:a.ts#f").assumed = []))).toEqual(["declarations[1]: v:a.ts#f assumptions differ from the verify report's row"])
+  })
+  it("the gate's derivations are total: malformed documents give violations, never an exception", () => {
+    const w = world()
+    const v = plain(w.verify)
+    for (const bad of [null, 1, "x", [], {}, { declarations: [null, 1, "x", []] }, { declarations: [{ id: "v:a.ts#f", theorems: [null, 3, { name: 4 }], assumed: [null] }] }, { modules: [null, 4] }]) {
+      expect(() => gate.rowViolations(bad, v)).not.toThrow()
+      expect(() => gate.freshHashViolations(bad, [{ path: "a.ts", tsirHash: "a".repeat(64) }])).not.toThrow()
+      expect(() => gate.checkClaims(bad)).not.toThrow()
+    }
+    expect(() => gate.rowViolations(plain(combine(w)), null)).not.toThrow()
+    expect(() => gate.rowViolations(plain(combine(w)), { declarations: [null], theorems: [3] })).not.toThrow()
   })
 })
 

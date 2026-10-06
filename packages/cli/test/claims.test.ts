@@ -5,6 +5,7 @@ import type { World } from "./support/claims-world.ts"
 
 import {
   CLAIM_LEVEL_DEFINITIONS,
+  CLAIMS_INTERNAL,
   FIDELITY_REFUTED_BOUNDARY,
   NO_QUERY_REASON,
   claimInvariants,
@@ -865,5 +866,273 @@ describe("unsupported documents name their regeneration (C08.9)", () => {
     expect(claimInvariants({ format: "tsl-report/0" })).toEqual(["unsupported document: tsl-report/0"])
     expect(claimInvariants({})).toEqual(["unsupported document: no format or reportVersion"])
     expect(claimInvariants(null)).toEqual(["unsupported document: no format or reportVersion"])
+  })
+})
+
+/* ---------------- F1-F4 (review of T-CLAIM-05): structure first, prototype keys, bound trust lists ---------------- */
+
+/** thm_f is about f AND g (two rows), f reaches g; a model-fault on f. */
+const twoRowWorld = (): World => {
+  const w = world()
+  w.verify.theorems[0].about = ["v:a.ts#f", "v:a.ts#g"]
+  w.verify.declarations.find((d: any) => d.id === "v:a.ts#g").theorems = [{ name: "thm_f", status: "PROVEN" }]
+  resum(w)
+  return w
+}
+const forge2 = (mutate: (d: any) => void, w: World = world()): readonly string[] => {
+  const d = plain(combine(w))
+  mutate(d)
+  return claimInvariants(d)
+}
+const theoremOf = (d: any, id = "v:a.ts#f"): any => decl(d, id).theorems[0]
+
+describe("F2: no prototype key is a claim level, a key or a lookup hit", () => {
+  it("extra summary keys named like Object.prototype members are refused (not accepted by `in`)", () => {
+    for (const k of ["constructor", "toString", "hasOwnProperty", "valueOf", "isPrototypeOf", "toLocaleString"]) {
+      expect(has(forge2((d) => (d.summary[k] = 0)), `summary.${k}: not a claim level`)).toBe(true)
+    }
+    const hostile = JSON.parse(JSON.stringify(plain(combine(world()))).replace('"summary":{', '"summary":{"__proto__":0,'))
+    expect(Object.hasOwn(hostile.summary, "__proto__")).toBe(true)
+    expect(has(claimInvariants(hostile), "summary.__proto__: not a claim level")).toBe(true)
+  })
+  it("a headline level naming a prototype member is a structural violation, never a summary increment", () => {
+    for (const level of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+      const v = forge2((d) => (decl(d, "v:a.ts#f").spec.headline.level = level))
+      expect(has(v, "declarations[1].spec.headline: not a judgement with a claim level")).toBe(true)
+    }
+  })
+  it("claimLevels with an extra prototype key, and a missing level, are refused", () => {
+    expect(has(forge2((d) => (d.claimLevels.constructor = "x")), "claimLevels: not CLAIM_LEVEL_DEFINITIONS")).toBe(true)
+    expect(has(forge2((d) => delete d.claimLevels.PROVEN), "claimLevels: not CLAIM_LEVEL_DEFINITIONS")).toBe(true)
+  })
+  it("a declaration, theorem or register id named like a prototype member behaves as any other id", () => {
+    const w = world()
+    w.verify.assumptions.push({ id: "constructor", kind: "k", level: "ASSUMED", modules: ["a.ts"], decls: [] })
+    const d = plain(combine(w))
+    expect(has(claimInvariants(d), "constructor")).toBe(false)
+    theoremOf(d).assumed.push("toString")
+    expect(has(claimInvariants(d), "toString is not an assumption")).toBe(true)
+  })
+})
+
+describe("F3: a theorem's trust lists are bound to the document and the register", () => {
+  it("the clean documents (one row, two rows) pass", () => {
+    expect(forge2(() => undefined)).toEqual([])
+    expect(forge2(() => undefined, twoRowWorld())).toEqual([])
+  })
+  it("a ghost id in `about`, an unsorted or duplicated `about` and a missing row listing are refused", () => {
+    expect(has(forge2((d) => theoremOf(d).about.push("v:ghost.ts#x")), "about: v:ghost.ts#x is not a declaration of this document")).toBe(true)
+    expect(has(forge2((d) => (theoremOf(d, "v:a.ts#f").about = ["v:a.ts#g", "v:a.ts#f"]), twoRowWorld()), "about: not sorted and unique")).toBe(true)
+    expect(has(forge2((d) => theoremOf(d).about.push("v:a.ts#f")), "about: not sorted and unique")).toBe(true)
+    // about g, whose row does not list it
+    expect(has(forge2((d) => (theoremOf(d).about = ["v:a.ts#f", "v:a.ts#g"])), "about v:a.ts#g, whose row does not list theorem thm_f")).toBe(true)
+    // listed under g but not about g (the pre-existing check, killed separately below)
+    expect(has(forge2((d) => decl(d, "v:a.ts#g").theorems.push(JSON.parse(JSON.stringify(theoremOf(d))))), "not about declaration \"v:a.ts#g\"")).toBe(true)
+  })
+  it("the same theorem must be identical in every row (an edited copy in one row is refused)", () => {
+    const edits: ((t: any) => void)[] = [
+      (t) => (t.boundaries = []),
+      (t) => (t.assumed = []),
+      (t) => (t.about = ["v:a.ts#f", "v:a.ts#g", "v:zzz"]),
+      (t) => (t.ref = "verify:theorems[9]"),
+      (t) => (t.evidence.axioms = ["propext", "Classical.choice"]),
+    ]
+    for (const edit of edits) {
+      const v = forge2((d) => edit(theoremOf(d, "v:a.ts#g")), twoRowWorld())
+      expect(has(v, "differs from the same theorem at declarations[1].theorems[0]")).toBe(true)
+    }
+  })
+  it("model-fault is re-derived from the modelFault of what the theorem reaches", () => {
+    expect(has(forge2((d) => (theoremOf(d).boundaries = [])), "boundaries: missing model-fault")).toBe(true)
+    expect(has(forge2((d) => (decl(d, "v:a.ts#f").modelFault = "none")), "boundaries: carries model-fault")).toBe(true)
+    expect(has(forge2((d) => (theoremOf(d).boundaries = ["model-fault", "zzz"])), "boundaries: zzz is not model-fault or fidelity-refuted")).toBe(true)
+    // a fault in a dependency counts (verify's reach is the theorem's declarations and their direct deps)
+    const w = world()
+    w.verify.declarations.find((d: any) => d.id === "v:a.ts#f").modelFault = "none"
+    w.verify.declarations.find((d: any) => d.id === "v:a.ts#g").modelFault = "possible"
+    expect(forge2(() => undefined, w)).toEqual([])
+    expect(has(forge2((d) => (theoremOf(d).boundaries = [])), "missing model-fault")).toBe(true)
+    // the register must hold the boundary a theorem carries
+    expect(has(forge2((d) => (d.register = d.register.filter((r: any) => r.id !== "b:model-fault"))), "no model-boundary entry b:model-fault")).toBe(true)
+  })
+  it("assumed is the union of the assumptions of what the theorem reaches (plus theorem-scoped hypotheses)", () => {
+    expect(has(forge2((d) => (theoremOf(d).assumed = [])), "assumed: missing a:1")).toBe(true)
+    expect(has(forge2((d) => (theoremOf(d).assumed = ["b:model-fault"])), "assumed: b:model-fault is not an assumption of any declaration it reaches")).toBe(true)
+    expect(has(forge2((d) => (theoremOf(d).assumed = ["a:1", "a:1"])), "assumed: not sorted and unique")).toBe(true)
+    // an external-hypothesis register entry is theorem-scoped: allowed (it cannot be bound, EL-COMP-013 §7)
+    expect(forge2((d) => {
+      d.register.push({ id: "h:x", kind: "external-hypothesis", modules: [] })
+      theoremOf(d).assumed.push("h:x")
+    })).toEqual([])
+  })
+  it("combineClaims itself fails the verdict on a verify report whose theorem trust lists are inconsistent", () => {
+    const ghost = combine((() => { const w = world(); w.verify.theorems[0].about.push("v:ghost.ts#x"); w.verify.theorems[0].about.sort(); resum(w); return w })())
+    expect(ghost.verdict).toBe("fail")
+    expect(ghost.verdictReasons.some((r) => r.includes("about: v:ghost.ts#x is not a declaration of this document"))).toBe(true)
+    const noFault = combine((() => { const w = world(); w.verify.theorems[0].boundaries = []; resum(w); return w })())
+    expect(noFault.verdictReasons.some((r) => r.includes("boundaries: missing model-fault"))).toBe(true)
+    const missing = combine((() => { const w = world(); w.verify.theorems[0].assumptions = []; resum(w); return w })())
+    expect(missing.verdictReasons.some((r) => r.includes("assumed: missing a:1"))).toBe(true)
+  })
+})
+
+describe("F1: the shape of the row fields the derivations read", () => {
+  it("modelFault must be none, possible or not-determined, and a property's contradiction must be a boolean", () => {
+    for (const bad of ["bogus", 3, null]) expect(has(forge2((d) => (decl(d, "v:a.ts#f").modelFault = bad)), "declarations[1].modelFault:")).toBe(true)
+    expect(has(forge2((d) => delete decl(d, "v:a.ts#f").modelFault), "declarations[1].modelFault:")).toBe(true)
+    expect(forge2((d) => (decl(d, "v:a.ts#f").modelFault = "not-determined"))).not.toContain(expect.stringContaining("modelFault:"))
+    expect(has(forge2((d) => (decl(d, "v:a.ts#f").spec.contradiction = "yes")), "declarations[1].spec.contradiction: not a boolean")).toBe(true)
+    expect(has(forge2((d) => delete decl(d, "v:a.ts#f").fidelity.contradiction), "declarations[1].fidelity.contradiction: not a boolean")).toBe(true)
+  })
+  it("combineClaims sorts and de-duplicates the `about` of a theorem it copies from verify", () => {
+    const w = twoRowWorld()
+    w.verify.theorems[0].about = ["v:a.ts#g", "v:a.ts#f", "v:a.ts#g"]
+    const d = plain(combine(w))
+    expect(theoremOf(d).about).toEqual(["v:a.ts#f", "v:a.ts#g"])
+    expect(claimInvariants(d)).toEqual([])
+  })
+})
+
+describe("F4: the boundaries check detects duplicates, and `not about declaration` is a check of its own", () => {
+  it("a sorted but duplicated boundaries list is refused by the uniqueness half", () => {
+    expect(has(forge2((d) => (theoremOf(d).boundaries = ["model-fault", "model-fault"])), "boundaries: not sorted and unique")).toBe(true)
+  })
+  it("an unsorted boundaries list is refused by the ordering half", () => {
+    expect(has(forge2((d) => (theoremOf(d).boundaries = ["model-fault", "fidelity-refuted"])), "boundaries: not sorted and unique")).toBe(true)
+  })
+  it("a theorem listed in a row it is not about is refused as such", () => {
+    const v = forge2((d) => (theoremOf(d).about = ["v:a.ts#g"]))
+    expect(has(v, "declarations[1].theorems[0]: not about declaration \"v:a.ts#f\"")).toBe(true)
+  })
+})
+
+describe("F1: a malformed tsl-claims/0 document is a located violation, never an exception", () => {
+  const cleanDoc = (): any => plain(combine(world()))
+  it("the reviewer's reproductions are located violations", () => {
+    const cases: [string, (d: any) => void, string][] = [
+      ["theorems deleted", (d) => delete d.declarations[1].theorems, "declarations[1].theorems: not an array"],
+      ["supporting deleted", (d) => delete d.declarations[1].spec.supporting, "declarations[1].spec.supporting: not an array"],
+      ["spec.headline deleted", (d) => delete d.declarations[1].spec.headline, "declarations[1].spec.headline: not a judgement"],
+      ["fidelity.headline deleted", (d) => delete d.declarations[1].fidelity.headline, "declarations[1].fidelity.headline: not a judgement"],
+      ["theorem headline deleted", (d) => delete d.declarations[1].theorems[0].headline, "declarations[1].theorems[0].headline: not a judgement"],
+      ["assumed deleted", (d) => delete d.declarations[1].assumed, "declarations[1].assumed: not an array"],
+      ["spec replaced by an object", (d) => (d.declarations[1].spec = { x: 1 }), "declarations[1].spec.headline: not a judgement"],
+      ["fidelity replaced by the spec", (d) => (d.declarations[1].fidelity = d.declarations[1].spec), "declarations[1].fidelity.evidence"],
+      ["theorem replaced by a spec", (d) => (d.declarations[1].theorems[0] = d.declarations[1].spec), "declarations[1].theorems[0]: not a theorem record"],
+    ]
+    for (const [name, mutate, text] of cases) {
+      const d = cleanDoc()
+      mutate(d)
+      const v = claimInvariants(d)
+      expect(has(v, text), `${name}: ${JSON.stringify(v)}`).toBe(true)
+      expect(has(v, CLAIMS_INTERNAL)).toBe(false)
+    }
+  })
+  it("a value that is not serializable (a BigInt, a top-level undefined) is located", () => {
+    const d = cleanDoc()
+    d.declarations[1].spec.headline.depth = 10n
+    expect(has(claimInvariants(d), "declarations[1].spec.headline: not a judgement")).toBe(true)
+    const e = cleanDoc()
+    e.declarations[1].fidelity.evidence = undefined
+    expect(has(claimInvariants(e), "declarations[1].fidelity.evidence: missing or not serializable")).toBe(true)
+  })
+
+  /* the seeded fuzz: every path of real combined documents, four operations, never a throw, never a changed claim accepted */
+  // What a document CLAIMS: the verdict, the summary, and for every declaration that carries a property, its
+  // headlines and trust lists. (A row with no property, and the evidence behind an unchanged headline, are bound
+  // only by the gate's fresh-extraction mode: a document alone cannot know the verify report's row list, EL-COMP-013 §7.)
+  const projection = (d: any): string =>
+    JSON.stringify({
+      verdict: d.verdict,
+      summary: d.summary,
+      contradictions: d.contradictions,
+      declarations: (Array.isArray(d.declarations) ? d.declarations : [])
+        .filter((x: any) => x?.spec !== null || x?.fidelity !== null || (Array.isArray(x?.theorems) && x.theorems.length > 0) || (Array.isArray(x?.assumed) && x.assumed.length > 0))
+        .map((x: any) => [
+          x?.id,
+          x?.spec?.headline,
+          x?.spec?.supporting,
+          x?.fidelity?.headline,
+          x?.fidelity?.supporting,
+          x?.assumed,
+          (Array.isArray(x?.theorems) ? x.theorems : []).map((t: any) => [t?.name, t?.headline, t?.about, t?.boundaries, t?.assumed]),
+        ]),
+    })
+  const bases = (): [string, any][] => {
+    const refuted = world()
+    withRows([refutedRow(), { module: "a.ts", fn: "f", verdict: "BOUNDED", query: "no-fail", depth: 2 }])(refuted)
+    return [["clean", plain(combine(twoRowWorld()))], ["refuted+contradiction", plain(combine(refuted))]]
+  }
+  const pathsOf = (v: unknown, at: (string | number)[] = [], out: (string | number)[][] = []): (string | number)[][] => {
+    out.push(at)
+    if (Array.isArray(v)) v.forEach((x, i) => pathsOf(x, [...at, i], out))
+    else if (typeof v === "object" && v !== null) for (const [k, x] of Object.entries(v)) pathsOf(x, [...at, k], out)
+    return out
+  }
+  const at = (d: any, p: (string | number)[]): any => p.reduce((a, k) => a[k], d)
+  let state = 0x9e3779b1
+  const rnd = (): number => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 2 ** 32)
+  const junk = [null, 0, -1, 1e308, "PROVEN", "TESTED", "BOUNDED", "REFUTED", "stale", "", "constructor", "__proto__", "pass", "fail", true, false, [], {}, [null], { level: "PROVEN" }, "a".repeat(64)]
+
+  it("at least 1500 seeded mutations (delete, replace, duplicate, type-swap at every path): none throws, none accepts a changed claim", () => {
+    let total = 0
+    let accepted = 0
+    const bad: string[] = []
+    for (const [name, base] of bases()) {
+      expect(claimInvariants(base), name).toEqual([])
+      const want = projection(base)
+      for (const p of pathsOf(base).filter((x) => x.length > 0)) {
+        for (const op of ["delete", "replace", "duplicate", "swap"] as const) {
+          const d = JSON.parse(JSON.stringify(base))
+          const parent = at(d, p.slice(0, -1))
+          const k = p[p.length - 1]!
+          if (op === "delete") {
+            if (Array.isArray(parent)) parent.splice(k as number, 1)
+            else delete parent[k]
+          } else if (op === "replace") parent[k] = junk[Math.floor(rnd() * junk.length)]
+          else if (op === "duplicate") {
+            if (Array.isArray(parent)) parent.splice(k as number, 0, JSON.parse(JSON.stringify(parent[k as number])))
+            else {
+              const sib = Object.keys(parent)
+              parent[k] = JSON.parse(JSON.stringify(parent[sib[Math.floor(rnd() * sib.length)]!] ?? null))
+            }
+          } else {
+            const cur = parent[k]
+            parent[k] = typeof cur === "string" ? 7 : typeof cur === "number" ? String(cur) : typeof cur === "boolean" ? "true" : Array.isArray(cur) ? {} : cur === null ? [] : []
+          }
+          if (JSON.stringify(d) === JSON.stringify(base)) continue
+          total++
+          let v: readonly string[] = []
+          try {
+            v = claimInvariants(d)
+          } catch (e) {
+            bad.push(`${name} ${op} ${p.join(".")}: THROWS ${String(e)}`)
+            continue
+          }
+          if (v.some((x) => x.startsWith(CLAIMS_INTERNAL))) bad.push(`${name} ${op} ${p.join(".")}: internal error ${v[0]}`)
+          if (v.length === 0) {
+            accepted++
+            if (projection(d) !== want) bad.push(`${name} ${op} ${p.join(".")}: ACCEPTED a changed claim`)
+          }
+        }
+      }
+    }
+    if (process.env.FUZZ_STATS !== undefined) console.log(`fuzz: ${total} mutations, ${accepted} accepted with the claims unchanged`)
+    expect(bad).toEqual([])
+    expect(total).toBeGreaterThanOrEqual(1500)
+    // most mutations are refused (the rest are reorderings or edits of text no claim is read from)
+    expect(accepted).toBeLessThan(total / 3)
+  })
+  it("extra prototype-named keys at every object of the document never change what is accepted", () => {
+    for (const [, base] of bases()) {
+      const want = projection(base)
+      for (const p of pathsOf(base)) {
+        if (typeof at(base, p) !== "object" || at(base, p) === null || Array.isArray(at(base, p))) continue
+        const d = JSON.parse(JSON.stringify(base))
+        for (const k of ["constructor", "toString", "hasOwnProperty", "valueOf"]) at(d, p)[k] = 0
+        const v = claimInvariants(d)
+        if (v.length === 0) expect(projection(d)).toBe(want)
+      }
+    }
   })
 })

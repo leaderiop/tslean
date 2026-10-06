@@ -606,6 +606,8 @@ export interface DeclarationClaims {
   readonly extraction: { readonly status: string; readonly codes: readonly string[] }
   readonly translation: { readonly status: string; readonly codes: readonly string[]; readonly lean: string | null }
   readonly build: string
+  /** verify's `modelFault` (none | possible | not-determined): what a theorem's `model-fault` boundary is re-derived from. */
+  readonly modelFault: string
   /** The declarations this one reaches (verify's `deps`): what `fidelity-refuted` follows. */
   readonly deps: readonly string[]
   readonly spec: PropertyClaim | null
@@ -650,7 +652,22 @@ export interface ClaimsDocument {
 const byString = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 const arr = (v: unknown): readonly unknown[] => (Array.isArray(v) ? v : [])
 const strs = (v: unknown): string[] => arr(v).filter((x): x is string => typeof x === "string")
-const same = (a: unknown, b: unknown): boolean => toCanonicalJson(a) === toCanonicalJson(b)
+/** Canonical text of an untrusted value, or a marker when it is not serializable (never throws). */
+const canon = (v: unknown): string => {
+  try {
+    return toCanonicalJson(v).replace(/\s+/g, " ").trim()
+  } catch {
+    return "<not serializable>"
+  }
+}
+/** Canonical equality of untrusted values; a value that is not serializable equals nothing. */
+const same = (a: unknown, b: unknown): boolean => {
+  try {
+    return toCanonicalJson(a) === toCanonicalJson(b)
+  } catch {
+    return false
+  }
+}
 const moduleOfId = (id: string): string => id.slice(2, id.includes("#") ? id.indexOf("#") : undefined)
 
 /** Every stale module of `evidence` against the verified program (the per-module form of `freshness`):
@@ -917,6 +934,7 @@ export function combineClaims(
       extraction: { status: String(ex.status), codes: strs(ex.codes) },
       translation: { status: String(tr.status), codes: strs(tr.codes), lean: typeof tr.lean === "string" ? tr.lean : null },
       build: String(v.build),
+      modelFault: typeof v.modelFault === "string" ? v.modelFault : "not-determined",
       deps: [...new Set(strs(v.deps))].sort(byString),
       spec,
       fidelity,
@@ -938,7 +956,7 @@ export function combineClaims(
   const rowOf = new Map(decls.map((d) => [d.id, d]))
   const mutable = new Map<string, TheoremClaim[]>()
   for (const { t, i } of verifyTheorems) {
-    const about = strs(t.about)
+    const about = [...new Set(strs(t.about))].sort(byString)
     const evidence: TheoremEvidence = {
       name: String(t.name),
       kernelChecked: t.kernelChecked === true,
@@ -958,6 +976,8 @@ export function combineClaims(
   }
   const declarations: DeclarationClaims[] = decls.map((d) => ({ ...d, theorems: (mutable.get(d.id) ?? []).sort((a, b) => byString(a.name, b.name)) }))
 
+  // --- the theorems' trust lists bound to the register and the declarations (F3)
+  reasons.push(...theoremBindingViolations(declarations, registerKind, (di, ti) => declarations[di]!.theorems[ti]!.ref))
   // --- the rows' statuses bound to the recorded steps and module hashes (C08.8)
   declarations.forEach((d, i) => {
     for (const v of rowStatusViolations(`declarations[${i}] (${d.id})`, d, stepMap, moduleSet)) reasons.push(v)
@@ -1022,6 +1042,107 @@ function moduleCoverageViolations(
     // register's realm entries, which verify records per module: that reference counts.
     for (const m of modules) if (!used.has(m.path) && !registerModules.has(m.path)) out.push(`modules: ${m.path} is referred to by no declaration, smt row, DRT function or register entry`)
   }
+  return out
+}
+
+const TRUST_BOUNDARIES: ReadonlySet<string> = new Set(["model-fault", FIDELITY_REFUTED_BOUNDARY])
+
+/** F3: a theorem's trust lists are bound to what the document records. `about` names declarations of the document,
+ * the same theorem is identical in every row it appears in and every row it is about lists it, `boundaries` are
+ * `model-fault` / `fidelity-refuted` only (`model-fault` iff a declaration the theorem reaches has a modelFault),
+ * `assumed` is the union of the assumptions of the declarations it reaches plus theorem-scoped
+ * `external-hypothesis` register entries. The latter cannot be bound: the document does not embed the Lean
+ * hypotheses of a theorem (EL-COMP-013 §7). `declarations` must be structurally valid. */
+function theoremBindingViolations(
+  declarations: readonly DeclarationClaims[],
+  registerKind: ReadonlyMap<string, string>,
+  at: (declaration: number, theorem: number) => string,
+): string[] {
+  const out: string[] = []
+  const rowById = new Map(declarations.map((d) => [d.id, d]))
+  const first = new Map<string, { readonly text: string; readonly where: string }>()
+  let modelFaultUsed = false
+  declarations.forEach((d, di) => {
+    d.theorems.forEach((t, ti) => {
+      const here = at(di, ti)
+      const text = canon(t)
+      const seenAt = first.get(t.name)
+      if (seenAt === undefined) first.set(t.name, { text, where: here })
+      else if (seenAt.text !== text) out.push(`${here}: theorem ${t.name} differs from the same theorem at ${seenAt.where}`)
+      if (new Set(t.about).size !== t.about.length || t.about.join("\u0000") !== [...t.about].sort(byString).join("\u0000")) out.push(`${here}.about: not sorted and unique`)
+      for (const id of t.about) {
+        const row = rowById.get(id)
+        if (row === undefined) out.push(`${here}.about: ${id} is not a declaration of this document`)
+        else if (!row.theorems.some((x) => x.name === t.name)) out.push(`${here}: about ${id}, whose row does not list theorem ${t.name}`)
+      }
+      for (const b of t.boundaries) if (!TRUST_BOUNDARIES.has(b)) out.push(`${here}.boundaries: ${b} is not model-fault or ${FIDELITY_REFUTED_BOUNDARY}`)
+      const reach = new Set<string>(t.about)
+      for (const id of t.about) for (const dep of rowById.get(id)?.deps ?? []) reach.add(dep)
+      const reached = [...reach].map((id) => rowById.get(id)).filter((r): r is DeclarationClaims => r !== undefined)
+      const fault = reached.some((r) => r.modelFault !== "none")
+      if (t.boundaries.includes("model-fault") !== fault) out.push(`${here}.boundaries: ${fault ? "missing" : "carries"} model-fault (re-derived from the modelFault of the declarations it reaches)`)
+      if (t.boundaries.includes("model-fault")) modelFaultUsed = true
+      if (new Set(t.assumed).size !== t.assumed.length || t.assumed.join("\u0000") !== [...t.assumed].sort(byString).join("\u0000")) out.push(`${here}.assumed: not sorted and unique`)
+      const want = new Set(reached.flatMap((r) => r.assumed.map((a) => a.register)))
+      const have = new Set(t.assumed.filter((a) => registerKind.get(a) !== "external-hypothesis"))
+      for (const a of [...want].sort(byString)) if (!have.has(a)) out.push(`${here}.assumed: missing ${a} (an assumption of a declaration it reaches)`)
+      for (const a of [...have].sort(byString)) if (!want.has(a)) out.push(`${here}.assumed: ${a} is not an assumption of any declaration it reaches`)
+    })
+  })
+  if (modelFaultUsed && registerKind.get("b:model-fault") !== "model-boundary") out.push("register: a theorem carries model-fault but the register has no model-boundary entry b:model-fault")
+  return out
+}
+
+const isStrArr = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string")
+const serializable = (v: unknown): boolean => {
+  try {
+    toCanonicalJson(v)
+    return true
+  } catch {
+    return false
+  }
+}
+const judgementShape = (at: string, j: unknown): string[] =>
+  obj(j) && typeof j.level === "string" && Object.hasOwn(CLAIM_LEVEL_DEFINITIONS, j.level) && serializable(j) ? [] : [`${at}: not a judgement with a claim level`]
+const propertyShape = (at: string, p: unknown): string[] => {
+  if (!obj(p)) return [`${at}: not a property record`]
+  const out = judgementShape(`${at}.headline`, p.headline)
+  if (!Array.isArray(p.supporting)) out.push(`${at}.supporting: not an array`)
+  else p.supporting.forEach((j, i) => out.push(...judgementShape(`${at}.supporting[${i}]`, j)))
+  if (typeof p.contradiction !== "boolean") out.push(`${at}.contradiction: not a boolean`)
+  if (typeof p.ref !== "string" || p.ref === "") out.push(`${at}.ref: missing`)
+  if (p.evidence === undefined || !serializable(p.evidence)) out.push(`${at}.evidence: missing or not serializable`)
+  return out
+}
+
+/** Structure first (F1): every record that a later derivation reads has the shape the derivation needs; the
+ * derivations run only when this returns nothing, so a malformed document is a located violation, never a throw. */
+function declarationShapeViolations(declarations: readonly unknown[]): string[] {
+  const out: string[] = []
+  declarations.forEach((d, i) => {
+    const at = `declarations[${i}]`
+    if (!obj(d) || typeof d.id !== "string" || typeof d.module !== "string") return void out.push(`${at}: not an {id, module} record`)
+    if (!obj(d.extraction) || typeof d.extraction.status !== "string" || !isStrArr(d.extraction.codes)) out.push(`${at}.extraction: not a {status, codes} record`)
+    if (!obj(d.translation) || typeof d.translation.status !== "string" || !isStrArr(d.translation.codes) || (d.translation.lean !== null && typeof d.translation.lean !== "string")) out.push(`${at}.translation: not a {status, codes, lean} record`)
+    if (typeof d.build !== "string") out.push(`${at}.build: not a string`)
+    if (d.modelFault !== "none" && d.modelFault !== "possible" && d.modelFault !== "not-determined") out.push(`${at}.modelFault: ${recorded(d.modelFault)} is not none, possible or not-determined`)
+    if (!isStrArr(d.deps)) out.push(`${at}.deps: not a string array`)
+    if (d.spec !== null) out.push(...propertyShape(`${at}.spec`, d.spec))
+    if (d.fidelity !== null) out.push(...propertyShape(`${at}.fidelity`, d.fidelity))
+    if (!Array.isArray(d.assumed)) out.push(`${at}.assumed: not an array`)
+    else d.assumed.forEach((a, j) => (obj(a) && typeof a.register === "string" && typeof a.kind === "string" && serializable(a) ? undefined : out.push(`${at}.assumed[${j}]: not an ASSUMED entry`)))
+    if (!Array.isArray(d.theorems)) out.push(`${at}.theorems: not an array`)
+    else {
+      d.theorems.forEach((t, j) => {
+        const here = `${at}.theorems[${j}]`
+        if (!obj(t) || typeof t.name !== "string") return void out.push(`${here}: not a theorem record`)
+        out.push(...propertyShape(here, t))
+        for (const k of ["about", "boundaries", "assumed"]) if (!isStrArr(t[k])) out.push(`${here}.${k}: not a string array`)
+        const ev = t.evidence
+        if (!obj(ev) || typeof ev.name !== "string" || typeof ev.kernelChecked !== "boolean" || !isStrArr(ev.axioms)) out.push(`${here}.evidence: not {name, kernelChecked, axioms} of ${t.name}`)
+      })
+    }
+  })
   return out
 }
 
@@ -1099,8 +1220,8 @@ function fidelityEvidenceViolations(at: string, e: unknown): string[] {
 function propertyMismatch(at: string, p: Readonly<Record<string, unknown>>, j: { readonly headline: Judgement; readonly supporting: readonly Judgement[]; readonly contradiction: boolean }): string[] {
   const out: string[] = []
   const level = (x: unknown): string => (obj(x) ? String(x.level) : "none")
-  if (!same(p.headline, j.headline)) out.push(`${at}.headline: recorded ${level(p.headline)} ${toCanonicalJson(p.headline).replace(/\s+/g, " ").trim()}, re-judged ${j.headline.level} ${toCanonicalJson(j.headline).replace(/\s+/g, " ").trim()}`)
-  if (!same(p.supporting, j.supporting)) out.push(`${at}.supporting: recorded ${toCanonicalJson(p.supporting).replace(/\s+/g, " ").trim()}, re-judged ${toCanonicalJson(j.supporting).replace(/\s+/g, " ").trim()}`)
+  if (!same(p.headline, j.headline)) out.push(`${at}.headline: recorded ${level(p.headline)} ${canon(p.headline)}, re-judged ${j.headline.level} ${canon(j.headline)}`)
+  if (!same(p.supporting, j.supporting)) out.push(`${at}.supporting: recorded ${canon(p.supporting)}, re-judged ${canon(j.supporting)}`)
   if (p.contradiction !== j.contradiction) out.push(`${at}.contradiction: recorded ${recorded(p.contradiction)}, re-judged ${j.contradiction}`)
   return out
 }
@@ -1144,13 +1265,15 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
     })
   }
   if (!Array.isArray(doc.declarations)) return [...out, "declarations: missing or not an array"]
+  out.push(...declarationShapeViolations(doc.declarations))
+  if (out.length > 0) return out
   // freshness, re-derived from the hashes the evidence recorded
   if (inputs !== undefined && isHashList((inputs.smt as Readonly<Record<string, unknown>>)?.modules) && isHashList((inputs.drt as Readonly<Record<string, unknown>>)?.modules) && isHashList(doc.modules)) {
     const expected = [
       ...staleModules({ modules }, { modules: (inputs.smt as unknown as ClaimsInputs["smt"]).modules }).map((s) => ({ source: "smt", ...s })),
       ...staleModules({ modules }, { modules: (inputs.drt as unknown as ClaimsInputs["drt"]).modules }).map((s) => ({ source: "drt", ...s })),
     ].sort((a, b) => byString(a.source, b.source) || byString(a.module, b.module))
-    if (!same(doc.stale ?? null, expected)) out.push(`stale: recorded ${toCanonicalJson(doc.stale ?? null).replace(/\s+/g, " ").trim()}, re-derived ${toCanonicalJson(expected).replace(/\s+/g, " ").trim()}`)
+    if (!same(doc.stale ?? null, expected)) out.push(`stale: recorded ${canon(doc.stale ?? null)}, re-derived ${canon(expected)}`)
   } else out.push("stale: cannot be re-derived (inputs.smt.modules, inputs.drt.modules or modules malformed)")
   const staleOf = (source: string, module: string): string | null => {
     const hit = arr(doc.stale).find((s) => obj(s) && s.source === source && s.module === module)
@@ -1250,6 +1373,7 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
       if (typeof t.ref !== "string" || t.ref === "") out.push(`${here}.ref: missing`)
     })
   })
+  out.push(...theoremBindingViolations(decls, registerKind, (di, ti) => `declarations[${di}].theorems[${ti}]`))
   // C08.7: the modules cover exactly the declarations' modules
   const shaped = decls.filter((d) => typeof d.module === "string" && obj(d.extraction))
   out.push(...moduleCoverageViolations(modules, shaped, registerModules))
@@ -1259,10 +1383,10 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
     for (const [k, n] of Object.entries(want)) {
       if (doc.summary[k] !== n) out.push(`summary.${k}: recorded ${recorded(doc.summary[k])}, re-judged ${n}`)
     }
-    for (const k of Object.keys(doc.summary)) if (!(k in want)) out.push(`summary.${k}: not a claim level`)
+    for (const k of Object.keys(doc.summary)) if (!Object.hasOwn(want, k)) out.push(`summary.${k}: not a claim level`)
   } else out.push("summary: missing")
   const wantContradictions = contradictionsOf(decls.filter((d) => obj(d)))
-  if (!same(doc.contradictions ?? null, wantContradictions)) out.push(`contradictions: recorded ${toCanonicalJson(doc.contradictions ?? null).replace(/\s+/g, " ").trim()}, re-derived ${toCanonicalJson(wantContradictions).replace(/\s+/g, " ").trim()}`)
+  if (!same(doc.contradictions ?? null, wantContradictions)) out.push(`contradictions: recorded ${canon(doc.contradictions ?? null)}, re-derived ${canon(wantContradictions)}`)
   // findings: shape; the verdict
   if (!Array.isArray(doc.findings)) out.push("findings: missing or not an array")
   else {
@@ -1292,6 +1416,9 @@ function claimsViolations(doc: Readonly<Record<string, unknown>>): string[] {
   return out
 }
 
+/** The prefix of the one violation a defect of `claimsViolations` itself would produce (never expected). */
+export const CLAIMS_INTERNAL = "claims: internal error while re-judging the document"
+
 /**
  * Re-judge every level the document records from the evidence it records;
  * each string is a located violation ("theorems[3]: ..."). Recognizes
@@ -1305,7 +1432,15 @@ export function claimInvariants(doc: unknown): readonly string[] {
     if (doc.format === "tsl-report/1") return verifyViolations(doc)
     if (doc.reportVersion === "smt-analyze/3") return analyzeViolations(doc)
     if (doc.format === "tsl-drt-report/1") return drtViolations(doc)
-    if (doc.format === "tsl-claims/0") return claimsViolations(doc)
+    if (doc.format === "tsl-claims/0") {
+      try {
+        return claimsViolations(doc)
+      } catch (e) {
+        // Unreachable by construction (the structure is validated first); kept so a bug here fails closed with a
+        // located violation instead of an exception, and named so the fuzz test can prove it never fires.
+        return [`${CLAIMS_INTERNAL}: ${e instanceof Error ? e.message : String(e)}`]
+      }
+    }
   }
   const named = obj(doc) ? (doc.format ?? doc.reportVersion) : undefined
   return [unsupportedDocument(named)]

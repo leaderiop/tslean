@@ -171,10 +171,12 @@ the same inputs write identical bytes.
 every level of that document from the evidence it records and exits 1 on any
 violation (a PROVEN depending on `sorryAx`, a REFUTED without a confirming
 replay record, a stale module, a forged row status, ...); it says that the TSIR
-hashes were not re-derived. Without an argument it builds the corpus's report
+hashes were not re-derived. A malformed document is a located violation, never an
+exception, and a theorem's `about`, `boundaries` and `assumed` are bound to the
+rows and the register (EL-COMP-013 §7). Without an argument it builds the corpus's report
 in a temporary directory (`verify --gate`, `analyze`, `drt --profile pr`,
-`report`), recomputes each module's hash from a fresh extraction, and checks
-the result; check step `90-report-claims.mjs` runs that mode in `pnpm check`
+`report`), recomputes each module's hash from a fresh extraction, compares every
+row and theorem (trust lists included) with verify's, and checks the result; check step `90-report-claims.mjs` runs that mode in `pnpm check`
 (it needs the Lean toolchain, like `verify` and `drt`, and takes about half a
 minute on a warm build).
 

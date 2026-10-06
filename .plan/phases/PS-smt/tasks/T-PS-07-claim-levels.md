@@ -3,7 +3,7 @@ id: T-PS-07
 title: "Claim levels in reports + the report-claims gate"
 phase: PS
 lane: evidence
-status: in-progress
+status: review
 owner: impl-T-CLAIM-05
 claimed_at: 2026-10-06T04:19Z
 size: M
@@ -72,3 +72,6 @@ PRD §57: 'Lean kernel checks theorem' is fundamentally different from 'tool say
 
 ### 2026-10-06T07:10Z · rev-T-CLAIM-05 · review → in-progress (changes requested on the delivering task)
 - The delivering `.tasks` T-CLAIM-05 was bounced with findings F1-F4 (validator throws on malformed claims documents, prototype-key summary check, theorem trust lists unbound, two surviving mutations); see its handoff. Acceptance of this task is otherwise met on the corpus (gate exit 0; tampered sorryAx exit 1). Nothing merged.
+
+### 2026-10-06T07:40Z · impl-T-CLAIM-05 · in-progress → review (F1-F4 fixed in the delivering task)
+- The findings F1-F4 of `.tasks` T-CLAIM-05 are fixed on branch `tsl/T-CLAIM-05-report-command`; the three acceptance lines are unchanged and re-run there (gate exit 0 on the corpus, tampered sorryAx exit 1, `pnpm check`: see T-CLAIM-05's handoff). Nothing merged.

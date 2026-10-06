@@ -482,6 +482,45 @@ id, the smt row's `v:<module>#<fn>`, the DRT `key`) carries:
 - `assumed[]`: the trust points the declaration rests on, each ASSUMED
   (`judgeAssumption`), never a headline.
 
+**The trust lists are bound.** A theorem is copied into the row of every
+declaration it is about and must be IDENTICAL in each of them; its `about`
+(sorted, unique) names only declarations of the document and each such row
+lists it. Its `boundaries` are `model-fault` and `fidelity-refuted` only:
+`model-fault` is present iff a declaration it reaches (its `about` and their
+direct `deps`, verify's rule) has a `modelFault` other than `none` (every
+declaration row records verify's `modelFault`), and the register then holds the
+`model-boundary` entry `b:model-fault`; `fidelity-refuted` is re-derived from
+the fidelity headlines of what it reaches. Its `assumed` (sorted, unique, all
+in the register) is exactly the union of the `assumed` register ids of the
+declarations it reaches plus theorem-scoped `external-hypothesis` entries.
+`combineClaims` applies the same checks to what verify recorded (an
+inconsistent verify report fails the verdict) and `claimInvariants` applies
+them to the document. What a document alone CANNOT bind, stated exactly: (1)
+the `external-hypothesis` ids of a theorem, because the document does not embed
+the theorem's Lean hypotheses (an id can be added or dropped without
+detection by the path mode; the no-argument gate compares them with verify's
+`assumptions`); (2) verify's own record: `about`, `deps`, `modelFault`,
+`kernelChecked`, `axioms`, a row without any property and the verify report's
+row list are as recorded; only the gate's no-argument mode compares them with
+the freshly produced verify report (`rowViolations`: statuses, `modelFault`,
+`deps`, assumptions, and per theorem `status`, `about`, `assumptions`,
+`boundaries` apart from the derived `fidelity-refuted`, `kernelChecked` and
+`axioms`).
+
+**Structure first.** `claimInvariants` validates the shape of every record a
+derivation reads (declarations, properties, judgements, theorems, assumed
+entries, the levels as own keys of `claimLevels`, never a prototype member such
+as `constructor`) before any derivation runs; a malformed document is a
+located violation, never an exception (a defect of the checker itself would
+still fail closed as one `claims: internal error` violation). `summary` may
+hold only the claim levels, as own keys.
+
+**By design (D-08).** An `unconfirmed` headline (a counterexample the replay
+did not confirm: an encoder bug, TSL-S8) is never a claim and is printed as
+"not a confirmed bug"; it does not fail the combined verdict, and
+`ts-lean analyze` exits 0 with it (it counts it in its summary and in the KPI
+TSL-S8). Only a REFUTED, which carries its confirming replay record, fails.
+
 Every property embeds the exact evidence it judged and a reference into its
 source document (`smt:functions[3,4]`, `drt:functions[12]`,
 `verify:theorems[7]`). `summary` counts the headlines per level (ASSUMED
