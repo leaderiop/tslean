@@ -564,7 +564,7 @@ describe("F6: a wide input (300,000 array elements) is a located violation or a 
       expect(r.status, field).toBe(1)
     }, 120_000)
   }
-  for (const name of ["claims.theorems", "claims.declarations.theorems.strings", "verify.theorems", "verify.theorems.about", "verify.modules.valid", "smt.functions.bounded", "judgeSpec.bounded", "drt.functions.strings"]) {
+  for (const name of ["claims.theorems", "claims.declarations.theorems.strings", "verify.theorems", "verify.theorems.about", "verify.modules.valid", "smt.functions.bounded", "judgeSpec.bounded", "drt.functions.strings", "verify.declarations.deps", "claims.declarations.deps"]) {
     it(`default-stack child (${name}): 300,000 elements at the position are judged without a RangeError`, () => {
       const r = spawnSync(process.execPath, ["--experimental-strip-types", join(process.cwd(), "packages/cli/test/support/wide-child.ts"), name], { encoding: "utf8", maxBuffer: 1 << 28 })
       expect(r.stderr.replace(/\(node:\d+\)[^\n]*\n/g, ""), name).not.toMatch(/RangeError|Maximum call stack/)

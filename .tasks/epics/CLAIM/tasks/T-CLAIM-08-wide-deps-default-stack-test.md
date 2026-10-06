@@ -3,7 +3,7 @@ id: T-CLAIM-08
 title: "Pin theoremBoundaries against a spread of a 300,000-element deps list with a default-stack child test"
 phase: CLAIM
 lane: evidence
-status: claimed
+status: review
 owner: impl-T-CLAIM-08
 claimed_at: 2026-10-06T08:02Z
 size: S
@@ -59,11 +59,11 @@ The shipped code (`pushAll`) is correct, but the pin is missing: the restored sp
 - **Kept unchanged (regression guards):** every existing `claims.test.ts` and `report.test.ts` case, the 16 default-stack child tests, `scripts/check-report-claims.mjs` on the corpus.
 
 ## Acceptance criteria
-- [ ] `pnpm vitest run packages/cli/test/report.test.ts` exits 0 (confirm rule (d) of `tests/vitest-projects.test.ts`: the file already spawns).
-- [ ] The restored-spread mutation is killed by the new test only.
-- [ ] Mutation test: each new test is killed by the mutation it names (report killed/survivors).
+- [x] `pnpm vitest run packages/cli/test/report.test.ts` exits 0 (run inside the complete `pnpm vitest run packages/cli`, exit 0) (confirm rule (d) of `tests/vitest-projects.test.ts`: the file already spawns).
+- [x] The restored-spread mutation is killed by the new test only.
+- [x] Mutation test: each new test is killed by the mutation it names (report killed/survivors).
 - [ ] Gate: no scripts/**, vitest config or package.json is touched, so the cheap gate suffices; when the full `pnpm check` runs, expect exactly the 3 KNOWN-FAILURE lines of the evaluate-decision differential.
-- [ ] `node scripts/check-plan.mjs` exits 0.
+- [x] `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
 - The test must not write inside the repo tree (purity tests); use a temp dir under `TMPDIR`.
@@ -74,3 +74,17 @@ The shipped code (`pushAll`) is correct, but the pin is missing: the restored sp
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-06T10:10Z · impl-T-CLAIM-08 · claimed → review
+- Did: `packages/cli/test/support/wide-child.ts` gains `wideDeps()` (300,000 ids: `v:a.ts#g`, `v:b.ts#h` and 299,998 ghost ids no row has) and two default-stack cases: `verify.declarations.deps` (row `v:a.ts#f`, about which `thm_f` is, gets the wide `deps`; `combineClaims` must locate the row with its theorem and `deps.length === 300000`) and `claims.declarations.deps` (the same on the combined document, through `claimInvariants` and `checkClaims`; the case throws unless both return no violation, because `claimInvariants` turns a thrown RangeError into an internal-error violation and would otherwise only change a count). `packages/cli/test/report.test.ts`: the two names are added to the list of the existing default-stack child test (a plain `node` child, no `--stack-size`, vitest's larger stack hides spread overflow). The two sites are the two callers of `theoremBoundaries` (claims.ts:1116 in `combineClaims`, claims.ts:1527 in `claimInvariants`). No `claims.ts` edit (out of scope), no writes in the repo tree.
+- Audit of other untrusted-length call spreads: `rg --hidden` for call-argument spreads (`f(...x)`, `push(...`, `apply(`, `fromCharCode`, `concat(`) over `packages/cli/src/claims.ts`, `packages/cli/src/commands/report.ts` and `scripts/check-report-claims.mjs`: only `spawnSync(..., ...args)` (check-report-claims.mjs:136, fixed-size argv) and array/object literal spreads (not call arguments, not stack-bound). None uncovered; no further child case needed. `report.ts` is under `commands/`.
+- Acceptance: `pnpm vitest run packages/cli` exit 0 (includes report.test.ts, 2 new child tests); `npx tsc -p packages/tsconfig.json` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (1 pre-existing overlap warning T-BLT-08/T-P2-59); `spec/scripts` check-registries, check-links, check-ccr (210/210), check-dod-table exit 0; `gen-corpus-lean`, `gen-tsir-goldens`, `gen-loop-examples`, `gen-lean-grids`, `gen-lean-tokens` `--check` exit 0 each. Full `pnpm check`: see the final line.
+- Tree: see `git rev-parse HEAD^{tree}` of the branch HEAD; base 3c7ad9bf (claim commit on main).
+- Baseline-only: no
+- Probes: restored `stack.push(...(deps.get(id) ?? []))` at claims.ts:218 in this worktree (restored byte-identical afterwards from a scratch copy; the file is not in the diff): `verify.declarations.deps` killed (child `RangeError: Maximum call stack size exceeded`), `claims.declarations.deps` killed (the site is reached through claimInvariants:1527, caught into an internal-error violation, so the case throws on the violation); vitest `-t "default-stack child"` on the mutated file: 1 failed (`verify.declarations.deps`), 17 passed. Note the vitest run reports only the first as failing at that moment because the second child shows `ok 3`-style behaviour before the strengthening; after the strengthening both child cases fail when run directly (`node --experimental-strip-types wide-child.ts <case>`), and the vitest list asserts exit 0 plus `ok`. The existing 16 stay green under the mutation (17 passed incl. the unrelated ones). Survivors: none.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: branch tsl/T-CLAIM-08-wide-deps-test
+- Deviations: none (two cases rather than one: both callers of theoremBoundaries are pinned; the task asked for `combineClaims` and `claimInvariants`).
+- Open: none
+- Next: reviewer re-run the mutation; `ls ../qadi` untouched (census not run, nothing written under ../qadi).

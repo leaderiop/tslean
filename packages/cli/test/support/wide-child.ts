@@ -8,6 +8,8 @@ const checkClaims = gate.checkClaims
 const N = Number(process.env.WIDE_N ?? 300_000)
 const strings = (): string[] => Array.from({ length: N }, (_, i) => `s${i}`)
 const bounded = (): unknown[] => Array.from({ length: N }, (_, i) => ({ module: "a.ts", fn: "f", verdict: "BOUNDED", query: `q${i}`, depth: 2 }))
+/** 300,000 dependency ids of one declaration: the two existing declarations of the world plus ghosts no row has. */
+const wideDeps = (): string[] => ["v:a.ts#g", "v:b.ts#h", ...Array.from({ length: N - 2 }, (_, i) => `v:ghost.ts#d${String(i).padStart(7, "0")}`)]
 const theoremRow = (i: number): unknown => ({ name: `T${i}`, headline: { level: "PROVEN" } })
 
 const cases: Record<string, () => number> = {
@@ -49,6 +51,23 @@ const cases: Record<string, () => number> = {
   "judgeSpec.bounded": () => {
     const j = judgeSpec(Array.from({ length: N }, (_, i) => ({ query: `q${i}`, tier: "bounded", depth: 2 + (i % 7) }) as never)) as { level: string; depth: number }
     if (j.level !== "BOUNDED" || j.depth !== 2) throw new Error(`wrong judgement ${JSON.stringify(j)}`)
+    return 1
+  },
+  // theoremBoundaries walks `deps` of the declaration a theorem is about (combineClaims, then claimInvariants on the result)
+  "verify.declarations.deps": () => {
+    const w = world()
+    w.verify.declarations.find((x: any) => x.id === "v:a.ts#f").deps = wideDeps()
+    const d = combineClaims(w.verify, w.smt, w.drt, w.divergences, w.inputs)
+    const f = d.declarations.find((x) => x.id === "v:a.ts#f")
+    if (f === undefined || f.deps.length !== N || f.theorems.length !== 1) throw new Error("the wide-deps row was not located with its theorem")
+    return d.verdictReasons.length + 1
+  },
+  "claims.declarations.deps": () => {
+    const d = plain(combine(world()))
+    d.declarations.find((x: any) => x.id === "v:a.ts#f").deps = wideDeps()
+    // claimInvariants turns a thrown error into a violation, so a clean document (ghost deps are legal) must have none
+    const violations = [...claimInvariants(d), ...checkClaims(d)]
+    if (violations.length > 0) throw new Error(`wide deps are a well-formed claims document, got: ${violations.slice(0, 3).join(" | ")}`)
     return 1
   },
   "drt.functions.strings": () => {
