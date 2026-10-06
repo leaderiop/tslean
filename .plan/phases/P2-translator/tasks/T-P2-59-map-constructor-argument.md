@@ -3,7 +3,7 @@ id: T-P2-59
 title: "`new Map(entries)` with an argument is extracted, and its row `TsLean.JsMap.empty` is applied to the argument: the emitted Lean does not elaborate"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: impl-T-BLT-08
 claimed_at: 2026-10-05T21:37:46Z
 size: S

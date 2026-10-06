@@ -3,7 +3,7 @@ id: T-BLT-08
 title: "Constructor forms: new Map(m), new Map(entries) and new Set(s) are translated and agree with Node; other arguments are refused"
 phase: BLT
 lane: translate
-status: review
+status: done
 owner: impl-T-BLT-08
 claimed_at: 2026-10-05T21:37:46Z
 size: M
@@ -271,3 +271,10 @@ This task's own acceptance:
 - Reviewed: diff, forms/facade/Lean/grid/spec, deviations 1-6 (all accepted; deviation 1 follows the task, BLT README and T-RUN-05), real-compiler probes of every constructor shape, Node-vs-Lean differential, 15 independent mutations (13 killed by the tsir/facade/front tests, `SPAWNING_TESTS` and the panic fixture killed by their own guards; the alias `types.resolve` in `translate/src/expr.ts`/`facade.ts` survives, see gaps).
 - Rebased over main a0eea8cc (T-OUT-06 landed at README 1.208): the Change History entry is now 1.209 (CCR-EL-211), revision 1.209.
 - Blocker: `node scripts/check-plan.mjs` exits 1 on this branch with `unordered overlap: T-BLT-08 and T-BLT-22 both touch packages/tsir/test/form-migration.test.ts (D-01 V8)`. T-BLT-22 was filed on main after this branch's base. The fix is `depends_on: [T-BLT-08, T-BLT-18, T-P5-03b]` in T-BLT-22 (it is a todo that waits for T-P5-03b; T-BLT-08 merges first). Until it lands, check step 10 and four tests (`tests/check-plan.test.ts`, three in `tests/check-step-10-plan-lint.test.ts`) fail; every other test (8099) passes with the 3 known failures.
+
+### 2026-10-06T11:50Z · closer-T-BLT-08 · review -> done (merged with T-P2-59)
+- Rebased 4 commits over main 85260b75 (one conflict, spec/README.md Change History: kept 1.214..1.208, this task's entry renumbered 1.209 -> 1.215, revision 1.215; specs 008/015/016 revisions 1.35/1.4/1.4 are +1 over main and did not conflict; the earlier "1.209" note above is historical). Post-rebase `pnpm typecheck:packages` exit 0, no hand-built libCall literal needed a further `form`.
+- Regenerated in D-11 order after the rebase: gen-tsir-goldens exit 0 (no diff), gen-corpus-lean exit 0 (no diff), `ts-lean verify --gate --digest` exit 0 (digest byte-identical; claims part jq-identical to main, sha b1139d9b), gen-lean-grids exit 0 (no diff). DRT `--profile pr` then `--profile nightly` last, both exit 0: `.reports/tsl/drt/*` unchanged, `modules` hashes did not move. `lake build TsLean.Tests.GridCollections` exit 0; `#print axioms` of `JsMap.copy_eq` and `JsSet.copy_eq`: no axioms.
+- Gates: three acceptance greps exit 1 (no match); five `gen-*.mjs --check` exit 0; check-front-hygiene exit 0; check-plan exit 0 (only the expected T-BLT-08/T-P2-59 overlap warning plus stale trackers, before --write); nine `spec/scripts/check-*.mjs` exit 0 (incl. check-dod-table); `vitest run packages/{front,tsir,translate,smt,drt,cli}` exit 0, 194 files, 7962 tests; census qadi.json cmp-identical between the branch and a fresh clean main worktree (note: both differ from main's committed `.reports/tsl/census/qadi.json` because the ../qadi checkout moved since it was committed; the committed file is not touched by this task and was restored). Census wrote only ../qadi/node_modules/.cache/{tsl-census,tsl-census-e2e,tsl-probe} (known T-TRK-16).
+- Full `pnpm check` on the rebased final tree (HEAD 727e5be6): exit 0, `run-check: all steps passed`, exactly 3 KNOWN-FAILURE lines (evaluate-decision differential), ratchet "8461 tests, 0 unexpected failure(s), 3 known failure(s)", step 90 ok. Load 17 at start, 104 at end (other agents). No flakes.
+- Merged `--ff-only` under .git/tsl-main.lock; T-BLT-08 and T-P2-59 flipped to done together, criteria ticked, both trackers regenerated.
