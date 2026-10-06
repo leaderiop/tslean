@@ -74,8 +74,17 @@ export interface OracleCommand {
   readonly cwd: string
 }
 
+/** One TSIR module the run read: its path and `moduleHash` (EL-COMP-009 §8.6). */
+export interface DrtModuleHash {
+  readonly path: string
+  readonly tsirHash: string
+}
+
 export interface DrtOptions {
   readonly functions: readonly DrtFunction[]
+  /** The TSIR modules the run read (the corpus scope the caller filtered to), with their `moduleHash`; recorded in
+   * the report so a consumer can tell which TSIR was tested. Order does not matter: the report sorts them by path. */
+  readonly modules: readonly DrtModuleHash[]
   /** The one encoder, decoder and inhabitation judge of the run, built from the program's type table. */
   readonly codec: ValueCodec
   readonly oracle: OracleCommand
@@ -613,7 +622,9 @@ export interface HarnessRecord {
 }
 
 export interface DrtReport {
-  readonly format: "tsl-drt-report/0"
+  readonly format: "tsl-drt-report/1"
+  /** The TSIR modules the run read, sorted by path. */
+  readonly modules: readonly DrtModuleHash[]
   readonly profile: string
   readonly seed: number
   readonly casesPerFunction: number
@@ -1089,12 +1100,16 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   return finalizeReport(opts, functions, notRun, divergenceRecords, harness, faultWarnings)
 }
 
+/** The modules as the report records them: sorted by path, each a fresh `{path, tsirHash}` record. */
+const sortedModules = (modules: readonly DrtModuleHash[]): readonly DrtModuleHash[] =>
+  modules.map((m) => ({ path: m.path, tsirHash: m.tsirHash })).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+
 const byKey = <T extends { readonly key: string }>(a: T, b: T): number => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
 
 /** The report from its parts: totals, warnings and the verdict are derived,
  * never carried, so a merged report equals the single-process one. */
 function finalizeReport(
-  opts: Pick<DrtOptions, "profile" | "seed" | "casesPerFunction" | "timeoutMs">,
+  opts: Pick<DrtOptions, "profile" | "seed" | "casesPerFunction" | "timeoutMs" | "modules">,
   functions: readonly FunctionReport[],
   notRun: readonly { readonly key: string; readonly reason: string }[],
   divergences: readonly DivergenceRecord[],
@@ -1126,7 +1141,8 @@ function finalizeReport(
   // A `fault` divergence belongs to no case, so the case counts stay as they were and the record itself fails the gate.
   const pass = divergences.length === 0 && totals.divergences === 0 && totals.harness === 0 && flaky === 0 && totals.cases === totals.agree + totals.outOfModel + totals.divergences + sum((f) => f.harness)
   return {
-    format: "tsl-drt-report/0",
+    format: "tsl-drt-report/1",
+    modules: sortedModules(opts.modules),
     profile: opts.profile,
     seed: opts.seed,
     casesPerFunction: opts.casesPerFunction,
@@ -1148,7 +1164,7 @@ export function mergeReports(parts: readonly DrtReport[]): DrtReport {
   const first = parts[0]
   if (first === undefined) throw new Error("drt: no shard reports to merge")
   for (const p of parts) {
-    if (p.profile !== first.profile || p.seed !== first.seed || p.casesPerFunction !== first.casesPerFunction || p.timeoutMs !== first.timeoutMs) throw new Error("drt: shard reports of different runs")
+    if (p.profile !== first.profile || p.seed !== first.seed || p.casesPerFunction !== first.casesPerFunction || p.timeoutMs !== first.timeoutMs || JSON.stringify(p.modules) !== JSON.stringify(first.modules)) throw new Error("drt: shard reports of different runs")
   }
   const functions = parts.flatMap((p) => p.functions).sort(byKey)
   if (new Set(functions.map((f) => f.key)).size !== functions.length) throw new Error("drt: shards overlap")

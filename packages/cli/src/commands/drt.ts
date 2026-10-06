@@ -3,6 +3,7 @@ import type { DrtSpawn } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
+import { moduleHash } from "@ts-lean/tsir"
 import type { TsirModule } from "@ts-lean/tsir"
 import { isObservabilityWarning, mergeReports, runDrt } from "@ts-lean/drt"
 import type { DrtReport } from "@ts-lean/drt"
@@ -191,8 +192,11 @@ export async function runDrtCommand(argv: readonly string[]): Promise<number> {
   // From the whole corpus, not the `--only` selection: a replay runs exactly
   // the cases the full run gave that declaration.
   const casesPerFunction = profileCases(args.profile, args.cases, corpus.functions)
+  // Every module of the `apps/` scope the run read, not only those of the `--only` selection: a replay and the full run
+  // record the same list, and a combined report compares it per path with the modules `verify` covered.
   const options = {
     functions,
+    modules: modules.map((m) => ({ path: m.path as string, tsirHash: moduleHash(m) })),
     codec: corpus.codec,
     literals: corpus.literals,
     oracle: { command: oracle, args: [], cwd: root },

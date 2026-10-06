@@ -3,7 +3,7 @@ id: T-CLAIM-04
 title: "DRT reports record module hashes, and TESTED(K, seed) is defined as agreeing cases"
 phase: CLAIM
 lane: drt
-status: claimed
+status: in-progress
 owner: implementer-claim04
 claimed_at: 2026-10-06T00:30Z
 size: S

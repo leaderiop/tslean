@@ -1,15 +1,16 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { argsFromJson, classify, compareValues, makeCase, mergeReports, openDifferentialProbe, runDrt } from "@ts-lean/drt"
 import type { DrtFunction, DrtOptions, DrtReport } from "@ts-lean/drt"
-import { typeTable, valueCodec } from "@ts-lean/tsir"
+import { moduleHash, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
+import { claimInvariants } from "../src/claims.ts"
 import { readTsirGoldens } from "../src/corpus.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { CORPUS } from "../src/pipeline/layout.ts"
-import { summaryLine } from "../src/commands/drt.ts"
+import { runDrtCommand, summaryLine } from "../src/commands/drt.ts"
 import { buildOracle, corpusFunctions, isOracleCommand } from "../src/pipeline/drt-corpus.ts"
 
 /* T-P4-05, moved here by T-PIPE-05 (C07.7): the DRT gate's own soundness
@@ -88,10 +89,10 @@ child.on("exit", (code) => process.exit(code ?? 1))
 `
 
 let dir: string
-const corpus = (() => {
-  const modules = readTsirGoldens(join(REPO, CORPUS.goldens)).modules.filter((m) => m.path.startsWith(CORPUS.scopePrefix))
-  return corpusFunctions(modules, join(REPO, CORPUS.sourceRoot))
-})()
+const scopeModules = readTsirGoldens(join(REPO, CORPUS.goldens)).modules.filter((m) => m.path.startsWith(CORPUS.scopePrefix))
+/** What `ts-lean drt` records (T-CLAIM-04): every module of the `apps/` scope with its `moduleHash`. */
+const MODULES: DrtOptions["modules"] = scopeModules.map((m) => ({ path: m.path as string, tsirHash: moduleHash(m) }))
+const corpus = corpusFunctions(scopeModules, join(REPO, CORPUS.sourceRoot))
 const pick = (...keys: string[]): DrtFunction[] => keys.map((k) => {
   const f = corpus.functions.find((x) => x.key === k)
   if (f === undefined) throw new Error(`no corpus function ${k}`)
@@ -105,7 +106,7 @@ function proxied(mutation: string, target: string): DrtOptions["oracle"] {
 }
 
 const baseOptions = (functions: DrtFunction[], oracle: DrtOptions["oracle"], cases = 30, timeoutMs = 5000): DrtOptions => ({
-  functions, codec: corpus.codec, literals: corpus.literals, oracle, seed: SEED, casesPerFunction: cases, timeoutMs, profile: "test", maxShrinks: 60,
+  functions, codec: corpus.codec, literals: corpus.literals, oracle, modules: MODULES, seed: SEED, casesPerFunction: cases, timeoutMs, profile: "test", maxShrinks: 60,
 })
 
 const RULE_COUNT = "v:apps/rule-policy-mutual.ts#ruleCount"
@@ -288,6 +289,40 @@ describe("determinism", () => {
     const parts = await Promise.all([0, 1, 2].map((index) => runDrt({ ...baseOptions(fns, { command: ORACLE, args: [], cwd: REPO }, 40), shard: { index, count: 3 } })))
     expect(parts.reduce((n, p) => n + p.functions.length, 0)).toBe(a.functions.length)
     expect(JSON.stringify(mergeReports(parts))).toBe(JSON.stringify(a))
+    // T-CLAIM-04: the recorded modules are the same across lane counts and shards, and are the whole `apps/` scope.
+    expect(a.format).toBe("tsl-drt-report/1")
+    expect(a.modules.length).toBe(scopeModules.length)
+    expect(a.modules.every((m) => m.path.startsWith(CORPUS.scopePrefix) && /^[0-9a-f]{64}$/.test(m.tsirHash))).toBe(true)
+    expect(b.modules).toEqual(a.modules)
+    for (const p of parts) expect(p.modules).toEqual(a.modules)
+    expect(mergeReports(parts).modules).toEqual(a.modules)
+    // The claims module's view is satisfied: sorted, unique, 64-hex hashes and no level word anywhere.
+    expect(claimInvariants(JSON.parse(JSON.stringify(a)))).toEqual([])
+  }, 300000)
+})
+
+describe("ts-lean drt writes the modules it read (T-CLAIM-04)", () => {
+  it("`<out>/pr.json` records every apps/ module with its moduleHash, for one process, for --jobs and for an --only replay", async () => {
+    const runWith = async (name: string, extra: string[]): Promise<DrtReport> => {
+      const out = join(dir, name)
+      const log = vi.spyOn(console, "log").mockImplementation(() => {})
+      try {
+        expect(await runDrtCommand(["--root", REPO, "--oracle", ORACLE, "--no-build", "--cases", "4", "--out", out, ...extra])).toBe(0)
+      } finally {
+        log.mockRestore()
+      }
+      return JSON.parse(readFileSync(join(out, "pr.json"), "utf8")) as DrtReport
+    }
+    const whole = await runWith("cli-whole", ["--only", EVAL_TREE, "--only", RULE_COUNT])
+    expect(whole.format).toBe("tsl-drt-report/1")
+    expect(whole.modules).toEqual([...MODULES].sort((a, b) => (a.path < b.path ? -1 : 1)))
+    // `--only` narrows the declarations, never the recorded scope; `--jobs` shards record the same list.
+    const replay = await runWith("cli-only", ["--only", EVAL_TREE])
+    expect(replay.modules).toEqual(whole.modules)
+    expect(replay.functions.length).toBeLessThan(whole.functions.length)
+    const jobs = await runWith("cli-jobs", ["--only", EVAL_TREE, "--only", RULE_COUNT, "--jobs", "2"])
+    expect(jobs.modules).toEqual(whole.modules)
+    expect(claimInvariants(whole)).toEqual([])
   }, 300000)
 })
 
@@ -307,7 +342,7 @@ describe("a runner fault fails the gate as a `fault` divergence (D-06 A1)", () =
   /** A function of the DRT-only module `drt/settle.ts` (outside the analyzer's tsconfig). */
   const settleFn = (name: string, extra: Partial<DrtFunction> = {}): DrtFunction => ({ ...fnOf("m.ts", name, extra), key: `v:drt/settle.ts#${name}`, module: "drt/settle.ts", modulePath: join(FIX, "drt", "settle.ts"), ...extra })
   const run = (functions: DrtFunction[], cases = 20, over: Partial<DrtOptions> = {}): Promise<DrtReport> =>
-    runDrt({ functions, codec: faultCodec, oracle: fake, seed: SEED, casesPerFunction: cases, timeoutMs: 5000, profile: "test", maxShrinks: 20, ...over })
+    runDrt({ functions, codec: faultCodec, oracle: fake, modules: [], seed: SEED, casesPerFunction: cases, timeoutMs: 5000, profile: "test", maxShrinks: 20, ...over })
   const faults = (r: DrtReport) => r.divergences.filter((d) => d.kind === "fault")
 
   it("a rejection raised by a call: one confirmed `fault` divergence naming the message, the gate fails, no other case is touched", async () => {

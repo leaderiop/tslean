@@ -15,6 +15,11 @@ import type { CallLedger, DrtCase, DrtFunction, DrtOptions } from "../src/run.ts
 
 const ENV = (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>>; readonly execPath: string } }).process
 const SEED = 0x5eed4051
+/** Deliberately unsorted: the report must sort `modules` by path (T-CLAIM-04). */
+const MODULES: DrtOptions["modules"] = [
+  { path: "apps/zeta.ts", tsirHash: "b".repeat(64) },
+  { path: "apps/alpha.ts", tsirHash: "a".repeat(64) },
+]
 
 /* ---------------- 2. Node-side observations against a fake oracle ---------------- */
 
@@ -110,7 +115,7 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
   afterAll(() => rmSync(fixtureDir, { recursive: true, force: true }))
 
   const run = (functions: DrtFunction[], cases = 40, timeoutMs = 2000) =>
-    runDrt({ functions, codec, oracle, seed: SEED, casesPerFunction: cases, timeoutMs, profile: "test", maxShrinks: 40 })
+    runDrt({ functions, codec, oracle, modules: MODULES, seed: SEED, casesPerFunction: cases, timeoutMs, profile: "test", maxShrinks: 40 })
 
   it("the granted equivalences agree: -0, fraction magnitudes, lone surrogates, thrown records", async () => {
     const report = await run([
@@ -168,8 +173,27 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     expect(report.harness[0]!.detail).toContain("post-state")
     expect(report.notRun.map((n) => n.key)).toEqual(["v:fx.ts#mutateArg"])
     // A process shard reports it once (shard 0), so merged shards equal one process.
-    const shards = await Promise.all([0, 1].map((index) => runDrt({ functions: [fn("mutateArg", [{ k: "array", elem: NUM, readonly: false }], NUM, { mutatesParams: [0] })], codec, oracle, seed: SEED, casesPerFunction: 5, timeoutMs: 2000, profile: "test", shard: { index, count: 2 } })))
+    const shards = await Promise.all([0, 1].map((index) => runDrt({ functions: [fn("mutateArg", [{ k: "array", elem: NUM, readonly: false }], NUM, { mutatesParams: [0] })], codec, oracle, modules: MODULES, seed: SEED, casesPerFunction: 5, timeoutMs: 2000, profile: "test", shard: { index, count: 2 } })))
     expect(JSON.stringify(mergeReports(shards))).toBe(JSON.stringify(report))
+  }, 120000)
+
+  it("the report is tsl-drt-report/1: it records the modules it read, sorted by path, and names no claim level (T-CLAIM-04)", async () => {
+    const report = await run([fn("quarter", [NUM], NUM)], 5)
+    expect(report.format).toBe("tsl-drt-report/1")
+    expect(report.modules).toEqual([{ path: "apps/alpha.ts", tsirHash: "a".repeat(64) }, { path: "apps/zeta.ts", tsirHash: "b".repeat(64) }])
+    expect(Object.keys(report).slice(0, 3)).toEqual(["format", "modules", "profile"])
+    expect(MODULES.map((m) => m.path)).toEqual(["apps/zeta.ts", "apps/alpha.ts"])
+  }, 120000)
+
+  it("mergeReports refuses shards whose module lists differ, and keeps the list when they agree (T-CLAIM-04)", async () => {
+    const fns = [fn("quarter", [NUM], NUM), fn("negZero", [NUM], NUM)]
+    const shard = (index: number, modules: DrtOptions["modules"]) => runDrt({ functions: fns, codec, oracle, modules, seed: SEED, casesPerFunction: 3, timeoutMs: 2000, profile: "test", shard: { index, count: 2 } })
+    const [a, b] = await Promise.all([shard(0, MODULES), shard(1, MODULES)])
+    expect(mergeReports([a!, b!]).modules).toEqual(a!.modules)
+    const other = await shard(1, [{ path: "apps/alpha.ts", tsirHash: "c".repeat(64) }, MODULES[0]!])
+    expect(() => mergeReports([a!, other])).toThrow("drt: shard reports of different runs")
+    const fewer = await shard(1, [MODULES[0]!])
+    expect(() => mergeReports([a!, fewer])).toThrow("drt: shard reports of different runs")
   }, 120000)
 
   it("a call that does not terminate while the model answers is a divergence (timeout/ok), not a pass", async () => {
