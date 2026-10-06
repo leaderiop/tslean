@@ -62,7 +62,7 @@ The shipped code (`pushAll`) is correct, but the pin is missing: the restored sp
 - [x] `pnpm vitest run packages/cli/test/report.test.ts` exits 0 (run inside the complete `pnpm vitest run packages/cli`, exit 0) (confirm rule (d) of `tests/vitest-projects.test.ts`: the file already spawns).
 - [x] The restored-spread mutation is killed by the new test only.
 - [x] Mutation test: each new test is killed by the mutation it names (report killed/survivors).
-- [ ] Gate: no scripts/**, vitest config or package.json is touched, so the cheap gate suffices; when the full `pnpm check` runs, expect exactly the 3 KNOWN-FAILURE lines of the evaluate-decision differential.
+- [x] Gate: no scripts/**, vitest config or package.json is touched, so the cheap gate suffices; when the full `pnpm check` runs, expect exactly the 3 KNOWN-FAILURE lines of the evaluate-decision differential.
 - [x] `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
@@ -88,3 +88,4 @@ The shipped code (`pushAll`) is correct, but the pin is missing: the restored sp
 - Deviations: none (two cases rather than one: both callers of theoremBoundaries are pinned; the task asked for `combineClaims` and `claimInvariants`).
 - Open: none
 - Next: reviewer re-run the mutation; `ls ../qadi` untouched (census not run, nothing written under ../qadi).
+- Final gate: full `pnpm check` on the committed tree (HEAD before this line): exit 0, `run-check: all steps passed`, exactly 3 KNOWN-FAILURE test lines (evaluate-decision differential; a 4th grep hit is the control test name), step 90 ok; load 4.8 at start, 4.5 at end, no other run-check in `ps`.
