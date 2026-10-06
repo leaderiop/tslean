@@ -3,7 +3,7 @@ id: T-RUN-03
 title: "Replay on the real TS and the Lean oracle: the differential probe, --oracle and --lean-replay, and translation-divergence findings"
 phase: RUN
 lane: drt
-status: review
+status: done
 owner: impl-T-RUN-03
 claimed_at: 2026-10-05T10:28Z
 size: L
@@ -279,24 +279,24 @@ export function openReplayTarget(options: {
 
 ## Acceptance criteria
 
-- [ ] `rg -n 'runSingle' packages` → no match
-- [ ] `pnpm ts-lean drt --profile pr --jobs 4 --out /tmp/drt1 && cmp /tmp/drt0/pr.json /tmp/drt1/pr.json` → identical
-- [ ] **Fault surfacing, DRT.** The fixture module that leaves an unhandled rejection fails `ts-lean drt --only <fn>` (exit non-zero) with a `fault` divergence whose reason contains the rejection message (`jq '[.divergences[] | select(.kind=="fault")] | length' <out>/divergences.json` → at least 1); a clean module's report is byte-identical to the baseline (`cmp`).
-- [ ] **Fault surfacing, replay.** `analyze` over the false-`ensures` fixture that also leaks a rejection prints a `fault:` line, its row has non-empty `faults` and `findings` has a `k:"fault"` entry, `summary.replayFaults` ≥ 1, verdict and exit code are as without the leak. With `--lean-replay off` the row still carries `faults`.
-- [ ] **Mutation proof (recorded in the handoff with mutations run and survivors, 0 survivors).** Each of these makes at least one named test fail: (m1) `describeFault` returns no divergence (the faults list is not read in `run.ts`); (m2) the probe drops `ProbeRun.faults` (always `[]`); (m3) `reify.ts` stops appending faults after the first attempt; (m4) `rowJson` omits `faults`; (m5) stdout omits the `fault:` line; (m6) the `fault` divergence is demoted to a warning (gate passes); (m7) a fault changes a neighbour case's verdict (`died`). `node scripts/drt-mutation.mjs` stays 100 % (the harness catalogue is T-RUN-07's; this task adds no mutant to the script).
-- [ ] Spec 009 §8.3 and 010 §7 carry the fault text, CCR-EL-198 is in `spec/README.md` Change History and cited in 009 and 010: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
-- [ ] `pnpm vitest run packages/drt/test/probe.test.ts packages/smt/test/replay-rules.test.ts packages/cli/test/replay-target.test.ts packages/cli/test/analyze-lean-replay.test.ts packages/cli/test/analyze-bigint.test.ts packages/cli/test/analyze.test.ts` → green
-- [ ] `pnpm ts-lean analyze --out /tmp/a1.json` → `reportVersion` is `smt-analyze/3`; `modules` lists every analyzed module with its `tsirHash`; every REFUTED and unconfirmed row has a `lean` field (a jq check in the handoff: `jq '[.functions[] | select(.verdict=="REFUTED" or .verdict=="unconfirmed") | select(.lean == null)] | length'` → `0`)
-- [ ] `replayStatus`: a test in `analyze.test.ts` (and `replay-rules.test.ts` for the rename) drives one row of each status through the scripted target and asserts the report row's `replayStatus` and unchanged `reason` text; `jq '[.functions[] | select(.verdict=="REFUTED" or .verdict=="unconfirmed") | select(.replayStatus == null)] | length' /tmp/a1.json` → `0`; mutation: mapping `outside` to `failed` in `rowJson` is caught.
-- [ ] T-CLAIM-01's view parses a RUN-03 report. A test in `packages/cli/test/analyze.test.ts`:
+- [x] `rg -n 'runSingle' packages` → no match
+- [x] `pnpm ts-lean drt --profile pr --jobs 4 --out /tmp/drt1 && cmp /tmp/drt0/pr.json /tmp/drt1/pr.json` → identical
+- [x] **Fault surfacing, DRT.** The fixture module that leaves an unhandled rejection fails `ts-lean drt --only <fn>` (exit non-zero) with a `fault` divergence whose reason contains the rejection message (`jq '[.divergences[] | select(.kind=="fault")] | length' <out>/divergences.json` → at least 1); a clean module's report is byte-identical to the baseline (`cmp`).
+- [x] **Fault surfacing, replay.** `analyze` over the false-`ensures` fixture that also leaks a rejection prints a `fault:` line, its row has non-empty `faults` and `findings` has a `k:"fault"` entry, `summary.replayFaults` ≥ 1, verdict and exit code are as without the leak. With `--lean-replay off` the row still carries `faults`.
+- [x] **Mutation proof (recorded in the handoff with mutations run and survivors, 0 survivors).** Each of these makes at least one named test fail: (m1) `describeFault` returns no divergence (the faults list is not read in `run.ts`); (m2) the probe drops `ProbeRun.faults` (always `[]`); (m3) `reify.ts` stops appending faults after the first attempt; (m4) `rowJson` omits `faults`; (m5) stdout omits the `fault:` line; (m6) the `fault` divergence is demoted to a warning (gate passes); (m7) a fault changes a neighbour case's verdict (`died`). `node scripts/drt-mutation.mjs` stays 100 % (the harness catalogue is T-RUN-07's; this task adds no mutant to the script).
+- [x] Spec 009 §8.3 and 010 §7 carry the fault text, CCR-EL-198 is in `spec/README.md` Change History and cited in 009 and 010: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
+- [x] `pnpm vitest run packages/drt/test/probe.test.ts packages/smt/test/replay-rules.test.ts packages/cli/test/replay-target.test.ts packages/cli/test/analyze-lean-replay.test.ts packages/cli/test/analyze-bigint.test.ts packages/cli/test/analyze.test.ts` → green
+- [x] `pnpm ts-lean analyze --out /tmp/a1.json` → `reportVersion` is `smt-analyze/3`; `modules` lists every analyzed module with its `tsirHash`; every REFUTED and unconfirmed row has a `lean` field (a jq check in the handoff: `jq '[.functions[] | select(.verdict=="REFUTED" or .verdict=="unconfirmed") | select(.lean == null)] | length'` → `0`)
+- [x] `replayStatus`: a test in `analyze.test.ts` (and `replay-rules.test.ts` for the rename) drives one row of each status through the scripted target and asserts the report row's `replayStatus` and unchanged `reason` text; `jq '[.functions[] | select(.verdict=="REFUTED" or .verdict=="unconfirmed") | select(.replayStatus == null)] | length' /tmp/a1.json` → `0`; mutation: mapping `outside` to `failed` in `rowJson` is caught.
+- [x] T-CLAIM-01's view parses a RUN-03 report. A test in `packages/cli/test/analyze.test.ts`:
   - types the parsed `/tmp/a1.json` (and a `--bench` report) as `AnalyzeReportView` (a compile-time check: the test file imports the type from `packages/cli/src/claims.ts`);
   - asserts `claimInvariants(report)` → `[]`;
   - asserts every REFUTED/unconfirmed row's `lean` satisfies T-CLAIM-01's `ReplayOutcome["lean"]` union exactly, `k` included.
-- [ ] Two runs of `pnpm ts-lean analyze --bench --out …` → byte-identical reports
-- [ ] `node scripts/drt-mutation.mjs` → 100 % detected (the probe did not weaken confirmation)
-- [ ] Spec 010 §7 and 009 §7 revised; spec scripts → exit 0; `docs/cli.md` documents the flags
-- [ ] `pnpm check` exits 0
-- [ ] `node .tasks/tracker.mjs` exits 0
+- [x] Two runs of `pnpm ts-lean analyze --bench --out …` → byte-identical reports
+- [x] `node scripts/drt-mutation.mjs` → 100 % detected (the probe did not weaken confirmation)
+- [x] Spec 010 §7 and 009 §7 revised; spec scripts → exit 0; `docs/cli.md` documents the flags
+- [x] `pnpm check` exits 0
+- [x] `node .tasks/tracker.mjs` exits 0
 
 ## Pitfalls
 
@@ -448,3 +448,12 @@ export function openReplayTarget(options: {
 - Green on the final tree (all unpiped, exit 0): gen-tsir-goldens, gen-corpus-lean, `verify --gate --digest` in D-11 order (no file changed, so the digest claims part equals main); five `gen-*.mjs --check`; `rg -n runSingle packages` exit 1; typecheck:packages; check-front-hygiene; check-plan; nine spec/scripts/check-*; `analyze --out` (47 modules); two `analyze --bench` cmp identical; drt-mutation (290 mutants, killed 234, survived 0, equivalent 6, 100 %); `drt --profile pr` cmp identical, `drt --profile nightly` LAST, nightly.json and divergences.json cmp identical.
 - Full `pnpm check`: exit 1. Vitest: 7959 tests, 3 known evaluate-decision failures plus 2 UNEXPECTED: `packages/translate/test/array-index-callbacks.test.ts` (restParams expects TSL-E101, gets TSL-E230) and `packages/translate/test/tuples.test.ts` (callRestTuple expects TSL-E217, gets TSL-E230). Rerun alone: the same 2 fail, deterministic, not load flakes. The same 2 fail identically on a plain main 5c26a178 (primary checkout, vitest run of those two files), and this task's diff does not touch packages/translate or packages/check. Cause: T-CHK-06 (tuple rest) and T-CHK-21 (E230 for rest function types) merged without reconciling these two tests. Not this task's. No merge done; the task stays `review`.
 - Needs: a fix on main for those two tests (the T-CHK-24/25 plan items or a repair task), then re-run the closer steps (rebase no-op or trivial, `pnpm check` once, merge).
+
+### 2026-10-06T02:30Z · closer2-T-RUN-03 · review → done (merged)
+- Did: second merge-closer (not the implementer, a reviewer or the first closer). Main had moved: T-CHK-27 hotfix, T-FLOW-06, T-FLOW-11, T-BLT-07, T-FLOW-13, T-OUT-05, T-BLT-18, T-OUT-06. Rebased three times as main kept moving (final base a0eea8cc). spec/README and fixtures/README Change History / table rows kept both sides; this task's entry is CCR-EL-198 at README revision 1.209 (main: 1.206 CCR-EL-208, 1.207 CCR-EL-209, 1.208 CCR-EL-210); 009 stays 1.8 and 010 stays 1.6 (their own revisions, unchanged); no other file cited the README revision.
+- Regeneration in D-11 order on the rebased tree (all exit 0): gen-tsir-goldens, gen-corpus-lean, `verify --gate --digest`: no file changed, so goldens, corpus and digest equal main and the digest claims part diff is empty.
+- Green on the first rebased tree (base 203ce6e9; all unpiped exit 0): five `gen-*.mjs --check`; `rg -n runSingle packages` exit 1; typecheck:packages; check-front-hygiene; check-plan; nine spec/scripts/check-*; `analyze --out` (smt-analyze/3, 0 REFUTED/unconfirmed rows without `lean` or `replayStatus`); two `analyze --bench` cmp identical; targeted vitest (drt, smt, drt-gate, replay-target, analyze*, tsrunner, probe, vitest-projects; 619 tests) exit 0; drt-mutation exit 0 (290 mutants, killed 234, survived 0, equivalent 6, 100 %; it rewrites the committed `.reports/tsl/drt/mutation.json` for the corpus hash only, restored with git checkout, not this task's); `drt --profile pr` then `--profile nightly` LAST exit 0, pr.json, nightly.json and divergences.json cmp identical to committed.
+- Full `pnpm check` on that tree: exit 0, 8208 passed, exactly 3 KNOWN-FAILURE lines (evaluate-decision), load 24 at start (1-min), the T-BLT-08 and T-OUT-06 agents' checks were not running at its start except a T-OUT-06 run-check already hours old. An earlier full check on the b3b11f07 base also exit 0 with the same 3.
+- After the later rebases (T-OUT-05/-06, T-BLT-18, a0eea8cc; they touch translate deletions, tsir goldens, check-steps, spec text, none of drt/smt/cli) re-ran only what they can affect, all exit 0: goldens/corpus/digest regeneration (no diff), five gen --check, typecheck, hygiene, check-plan, spec checks, analyze + two bench cmp, targeted vitest (615 tests). One FLAKE: in the first targeted run alongside the other files, `packages/drt/test/probe.test.ts` "an oracle line with no request pending is counted on the run that read it, once" failed once (expected 0 to be 1; load was 6 but the project runs spawning tests in parallel); alone 3 of 3 passes and the whole targeted set rerun passes (615/615); it also passed in both full checks. Note for T-TRK: a timing-sensitive stray-line assertion in probe.test.ts.
+- Qadi: nothing written under ../qadi by this closer (no census run).
+- Gaps: none new.
