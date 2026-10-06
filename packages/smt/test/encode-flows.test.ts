@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { FlowRule, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { FLOW_RULES } from "@ts-lean/tsir"
+import { FLOW_RULES, RESULT_LOCAL } from "@ts-lean/tsir"
 import { encodeFunction } from "../src/encode.ts"
 import { solveQueries } from "../src/solve.ts"
 
@@ -24,7 +24,7 @@ const e = (k: string, fields: Record<string, unknown>, type: TsirType): TsirExpr
 const x = e("var", { ref: "l:x" }, NUM)
 const s = e("var", { ref: "l:s" }, STR)
 const one = e("lit", { value: 1 }, NUM)
-const ensures = [e("num", { op: "eq", args: [e("var", { ref: "__result" }, NUM), one] }, BOOL)]
+const ensures = [e("num", { op: "eq", args: [e("var", { ref: RESULT_LOCAL }, NUM), one] }, BOOL)]
 const ret = (value: TsirExpr): TsirStmt => ({ k: "return", value }) as TsirStmt
 const stmtExpr = (expr: TsirExpr): TsirStmt => ({ k: "expr", expr }) as TsirStmt
 const letOf = (id: string, type: TsirType, init: TsirExpr, mutable = false): TsirStmt => ({ k: "let", id: `l:${id}`, name: id, type, mutable, init }) as TsirStmt

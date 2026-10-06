@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
+import { RESULT_LOCAL } from "@ts-lean/tsir"
 import { planQueries } from "../src/plan.ts"
 import { solveQueries } from "../src/solve.ts"
 
@@ -49,7 +50,7 @@ function numModule(
 
 const BOOL = { k: "bool" } as TsirType
 const X = { k: "var", ref: "l:x", type: NUM } as unknown as TsirExpr
-const RESULT = { k: "var", ref: "__result", type: NUM } as unknown as TsirExpr
+const RESULT = { k: "var", ref: RESULT_LOCAL, type: NUM } as unknown as TsirExpr
 const lit = (n: number) => ({ k: "lit", value: n, type: NUM }) as unknown as TsirExpr
 const numOp = (op: string, ...args: readonly TsirExpr[]) =>
   ({ k: "num", op, args, type: ["lt", "le", "gt", "ge", "eq", "ne"].includes(op) ? BOOL : NUM }) as unknown as TsirExpr

@@ -10,8 +10,9 @@
 
 import type { TsirExpr, TsirFunction, TsirModule, TsirParam, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { DeclTable } from "@ts-lean/tsir"
-import { programTypeTable, recordOf } from "@ts-lean/tsir"
+import { RESULT_LOCAL, programTypeTable, recordOf } from "@ts-lean/tsir"
 import { resolve } from "node:path"
+import { bindInputs, withResult, withoutResult } from "./bindings.ts"
 import { recordDeclsOf, selectorOf, smtName } from "./encode.ts"
 import { canonicalSymbol, recordCtorSymbol, sameSymbol } from "./names.ts"
 import type { LeanReplay, ReplayFault, ReplayFinding, ReplayRun, ReplayTarget, TsReplay } from "./replay-target.ts"
@@ -426,14 +427,10 @@ export function evalExpr(expr: TsirExpr, bindings: ReadonlyMap<string, unknown>)
   switch (expr.k) {
     case "lit": return expr.value
     case "var": {
-      // Bindings are keyed by parameter id and by name.
-      const raw = String(expr.ref)
-      if (bindings.has(raw)) return bindings.get(raw)
-      const name = raw.replace(/^l:/, "").replace(/^.*[#/]/, "")
-      if (!bindings.has(name)) {
-        throw new EncoderBug(`evalExpr: unknown binding ${name}`)
-      }
-      return bindings.get(name)
+      // Bindings are keyed by TSIR id only (`bindings.ts`): a bare name reads nothing.
+      const ref = String(expr.ref)
+      if (!bindings.has(ref)) throw new EncoderBug(`evalExpr: unknown binding ${ref}`)
+      return bindings.get(ref)
     }
     case "num": {
       const vals = expr.args.map((a) => asNum(evalExpr(a, bindings), expr.op))
@@ -545,10 +542,9 @@ export interface ReplayEvidence {
   readonly expected?: { readonly value: unknown }
 }
 
-/** Whether a spec expression is the reserved `__result` binding (the
- * front end spells it `__result`, possibly with a local-id prefix). */
+/** Whether a spec expression is the reserved result binding, `RESULT_LOCAL`. */
 function isResultRef(expr: TsirExpr): boolean {
-  return expr.k === "var" && String(expr.ref).replace(/^l:/, "").replace(/^.*[#/]/, "") === "__result"
+  return expr.k === "var" && expr.ref === RESULT_LOCAL
 }
 
 /** What an equality ensures `__result === e` or `e === __result` (`num`
@@ -565,11 +561,9 @@ export function expectedOf(clause: TsirExpr, inputs: ReadonlyMap<string, unknown
   const [l, r] = sides
   const other = isResultRef(l) ? r : isResultRef(r) ? l : undefined
   if (other === undefined) return undefined
-  const withoutResult = new Map(inputs)
-  withoutResult.delete("__result")
   let value: unknown
   try {
-    value = evalExpr(other, withoutResult)
+    value = evalExpr(other, withoutResult(inputs))
   } catch {
     return undefined
   }
@@ -802,11 +796,7 @@ async function replayOnce(
   }
   const { args } = inputs
   const recorded = { defaulted: inputs.defaulted, fractions: inputs.fractions }
-  const bindings = new Map<string, unknown>()
-  fn.params.forEach((p, i) => {
-    bindings.set(p.id, args[i])
-    bindings.set(p.name, args[i])
-  })
+  const bindings = bindInputs(fn, args)
   // A counterexample is evidence only for inputs the requires admit.
   try {
     for (const requires of fn.specs?.requires ?? []) {
@@ -844,11 +834,11 @@ async function replayOnce(
     }
     return { kind: "confirmed", evidence: { ...base(cex, args), ...recorded, ...extras, replay: { status: "ok", detail: result }, confirmed: true, reason: `the real result ${String(result)} is not a safe integer` } }
   }
-  bindings.set("__result", result)
+  const resultBindings = withResult(bindings, result)
   let violated: TsirExpr | undefined
   try {
     for (const clause of fn.specs?.ensures ?? []) {
-      if (!evalEnsures(clause, bindings) && violated === undefined) violated = clause
+      if (!evalEnsures(clause, resultBindings) && violated === undefined) violated = clause
     }
   } catch (error) {
     return { kind: "unconfirmed", evidence: { ...unconfirmed(cex, error instanceof Error ? error.message : String(error)), args, ...recorded, ...extras } }

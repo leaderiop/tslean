@@ -446,24 +446,13 @@ export function declResolver(decls: DeclTable): TypeResolver {
 type LibCall = Extract<TsirExpr, { readonly k: "libCall" }>
 
 /** The form `selectForm` derives for an ES `libCall` from its TSIR types alone (no checker facts): the
- * ONLY derivation path, shared by the `tsir/0.2` migration (`schema.ts`) and the fallback of `libCallForm`.
+ * ONLY derivation path, used by the `tsir/0.2` migration (`schema.ts`).
  * `undefined` when the model is not an ES built-in (a `pkg:` model has no form). */
 export function deriveLibCallForm(expr: LibCall, types: TypeResolver): ReturnType<typeof selectForm> | undefined {
   const ref = builtinRef(expr.model)
   if (ref === undefined) return undefined
   const call: FormCall = { receiver: expr.receiver === null ? null : expr.receiver.type, args: expr.args.map((a) => a.type), result: expr.type }
   return selectForm(builtinRow(ref), call, types)
-}
-
-/** The call form of a `libCall`: the recorded `form` (the field is required since T-BLT-08; `tsir/0.3` documents and
- * decoded older ones always carry it). The derivation behind it survives for exactly ONE caller: `smt/src/encode.ts`,
- * whose `precision.test.ts` builds `Math.floor` nodes by hand, cast through `unknown`, with no `form` (the test is shared
- * with T-RUN-02 and T-RUN-05, so it is not edited here). T-RUN-05 adds `form: "Math.floor"` to those nodes, switches
- * `encode.ts` to `expr.form` and deletes this function. Nothing in `translate` or `front` calls it. */
-export function libCallForm(expr: LibCall, types: TypeResolver): FormId | null {
-  if ((expr as { readonly form?: FormId | null }).form !== undefined) return expr.form
-  const derived = deriveLibCallForm(expr, types)
-  return derived !== undefined && derived.k === "form" ? derived.form.id : null
 }
 
 /** Whether a lowered ES `libCall` throws, and which named error: its recorded form's. `"unknown"` for a model that is

@@ -1,5 +1,5 @@
 import type { TsirConst, TsirFunction, TsirModule, TsirTypeDecl } from "@ts-lean/tsir"
-import { idModule, idName } from "@ts-lean/tsir"
+import { RESULT_LOCAL, idModule, idName } from "@ts-lean/tsir"
 import { mangleIdent } from "./names.ts"
 import { mentionedIds } from "./program.ts"
 import type { ProgramIndex } from "./program.ts"
@@ -334,7 +334,7 @@ export interface LeanNames {
 }
 
 /** The name a spec reads the result of its function by. */
-const SPEC_RESULT = "__result"
+const SPEC_RESULT = idName(RESULT_LOCAL)
 
 const bug = (message: string): never => {
   throw new Error(`ts-lean internal error: ${message}`)

@@ -10,6 +10,9 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { RESULT_LOCAL } from "@ts-lean/tsir"
+import { FORM_IDS } from "@ts-lean/tsir/builtins"
+import type { FormId } from "@ts-lean/tsir/builtins"
 import { inputClass, reifyInputs, replayCounterexample } from "../src/reify.ts"
 import { solveQueries } from "../src/solve.ts"
 import { inProcessTarget } from "./support/in-process-target.ts"
@@ -30,8 +33,10 @@ const or = (l: TsirExpr, r: TsirExpr): TsirExpr => ({ k: "logic", op: "or", l, r
 const not = (arg: TsirExpr): TsirExpr => ({ k: "not", arg, type: BOOL, span: SP }) as unknown as TsirExpr
 const field = (obj: TsirExpr, name: string, type: TsirType = NUM): TsirExpr => ({ k: "field", obj, name, optionalChain: false, type, span: SP }) as unknown as TsirExpr
 const strEq = (l: TsirExpr, r: TsirExpr): TsirExpr => ({ k: "eq", l, r, negate: false, type: BOOL, span: SP }) as unknown as TsirExpr
-const math = (member: string, arg: TsirExpr): TsirExpr => ({ k: "libCall", model: `lib:es/Math#${member}`, receiver: null, args: [arg], type: NUM, span: SP }) as unknown as TsirExpr
-const R = { k: "var", ref: "__result", type: NUM, span: SP } as unknown as TsirExpr
+/** A `Math.<member>` libCall as the front records it: the form is the call's `FormId` (`FORM_IDS`), null for none (T-RUN-05). */
+const mathForm = (member: string): FormId | null => FORM_IDS.find((f) => f === `Math.${member}`) ?? null
+const math = (member: string, arg: TsirExpr): TsirExpr => ({ k: "libCall", model: `lib:es/Math#${member}`, form: mathForm(member), receiver: null, args: [arg], type: NUM, span: SP })
+const R = { k: "var", ref: RESULT_LOCAL, type: NUM, span: SP } as unknown as TsirExpr
 const ret = (value: TsirExpr): TsirStmt => ({ k: "return", value }) as TsirStmt
 const iff = (cond: TsirExpr, then: TsirStmt[]): TsirStmt => ({ k: "if", cond, then, else: [] }) as TsirStmt
 const earlyMinusOne = (cond: TsirExpr): TsirStmt[] => [iff(cond, [ret(neg(1))]), ret(lit(1))]
@@ -218,7 +223,8 @@ describe("Math.floor / ceil / trunc / round of one number (item 4)", () => {
     expect(noFail).toMatchObject({ kind: "bounded" })
   }, 120_000)
   it("Math.floor on a non-number or with another arity stays unsupported", async () => {
-    const two = { k: "libCall", model: "lib:es/Math#floor", receiver: null, args: [x, x], type: NUM, span: SP } as unknown as TsirExpr
+    // Two arguments: no form accepts the call, so the front records `form: null`.
+    const two: TsirExpr = { k: "libCall", model: "lib:es/Math#floor", form: null, receiver: null, args: [x, x], type: NUM, span: SP }
     expect(await specOf(moduleOf("floor2", [{ name: "x" }], [ret(two)], [op("le", R, x)]))).toMatchObject({ kind: "unknown" })
     expect(await specOf(moduleOf("absX", [{ name: "x" }], [ret(math("abs", x))], [op("ge", R, lit(0))]))).toMatchObject({ kind: "unknown" })
   }, 120_000)

@@ -31,3 +31,8 @@ export function idName(id: string): string {
   if (idModule(id) !== undefined) return id.slice(id.indexOf("#") + 1)
   return id.replace(/^.*[/#]/, "")
 }
+
+/** The reserved spec binding of a function's result (EL-COMP-005 §2, T-RUN-05): the local id `ensures` expressions
+ * read the result by. Its source name is `idName(RESULT_LOCAL)` (`__result`; a parameter of that name is TSL-E263).
+ * It is spelled here and nowhere else: the front end binds it, the SMT encoder and replay read it by this id. */
+export const RESULT_LOCAL = "l:__result" as const

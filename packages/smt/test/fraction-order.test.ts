@@ -12,6 +12,9 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
+import { RESULT_LOCAL } from "@ts-lean/tsir"
+import { FORM_IDS } from "@ts-lean/tsir/builtins"
+import type { FormId } from "@ts-lean/tsir/builtins"
 import { replayCounterexample } from "../src/reify.ts"
 import { solveQueries } from "../src/solve.ts"
 import { inProcessTarget } from "./support/in-process-target.ts"
@@ -27,8 +30,10 @@ const op = (o: string, ...args: TsirExpr[]): TsirExpr => ({ k: "num", op: o, arg
 const and = (...xs: TsirExpr[]): TsirExpr => xs.reduce((l, r) => ({ k: "logic", op: "and", l, r, type: BOOL, span: SP }) as unknown as TsirExpr)
 const or = (l: TsirExpr, r: TsirExpr): TsirExpr => ({ k: "logic", op: "or", l, r, type: BOOL, span: SP }) as unknown as TsirExpr
 const not = (arg: TsirExpr): TsirExpr => ({ k: "not", arg, type: BOOL, span: SP }) as unknown as TsirExpr
-const math = (member: string, arg: TsirExpr): TsirExpr => ({ k: "libCall", model: `lib:es/Math#${member}`, receiver: null, args: [arg], type: NUM, span: SP }) as unknown as TsirExpr
-const R = { k: "var", ref: "__result", type: NUM, span: SP } as unknown as TsirExpr
+/** A `Math.<member>` libCall as the front records it: the form is the call's `FormId` (`FORM_IDS`), null for none (T-RUN-05). */
+const mathForm = (member: string): FormId | null => FORM_IDS.find((f) => f === `Math.${member}`) ?? null
+const math = (member: string, arg: TsirExpr): TsirExpr => ({ k: "libCall", model: `lib:es/Math#${member}`, form: mathForm(member), receiver: null, args: [arg], type: NUM, span: SP })
+const R = { k: "var", ref: RESULT_LOCAL, type: NUM, span: SP } as unknown as TsirExpr
 const ret = (value: TsirExpr): TsirStmt => ({ k: "return", value }) as TsirStmt
 const iff = (cond: TsirExpr, then: TsirStmt[]): TsirStmt => ({ k: "if", cond, then, else: [] }) as TsirStmt
 const earlyMinusOne = (cond: TsirExpr): TsirStmt[] => [iff(cond, [ret(op("neg", lit(1)))]), ret(lit(1))]

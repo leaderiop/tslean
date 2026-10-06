@@ -28,6 +28,7 @@ import { pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
+import { RESULT_LOCAL } from "@ts-lean/tsir"
 import { extractProgram } from "@ts-lean/front"
 import { replayCounterexample, solveQueries } from "@ts-lean/smt"
 import { openReplayTarget } from "../src/replay-target.ts"
@@ -893,7 +894,7 @@ afterAll(() => {
 })
 
 function specEnv(fn: TsirFunction, args: readonly unknown[], result?: unknown): Map<string, unknown> {
-  const env = new Map<string, unknown>([["__result", result], ["l:__result", result]])
+  const env = new Map<string, unknown>([[RESULT_LOCAL, result]])
   fn.params.forEach((p, i) => env.set(p.id, args[i]))
   return env
 }

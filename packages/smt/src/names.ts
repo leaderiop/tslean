@@ -33,7 +33,10 @@
  * so the function was `unknown`), and reify looked a parameter up under its
  * bare source name when its symbol was missing, so a parameter named
  * `result` or `g_4` read the value of the encoder's `result` or guard
- * constant (a real bug replayed as an "encoder bug"). */
+ * constant (a real bug replayed as an "encoder bug").
+ *
+ * The spec evaluation environment follows the same rule: a spec reads TSIR
+ * ids only, parameters and the reserved result (`bindings.ts` owns which). */
 
 export type SymbolKind = "v" | "rec" | "mk" | "sel"
 

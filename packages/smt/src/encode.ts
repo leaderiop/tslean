@@ -1,7 +1,7 @@
-import { NO_LIBRARY_FACTS, functionFlows, programFlowContext, programTypeTable } from "@ts-lean/tsir"
-import { declResolver, libCallForm } from "@ts-lean/tsir/builtins"
+import { NO_LIBRARY_FACTS, RESULT_LOCAL, functionFlows, programFlowContext, programTypeTable } from "@ts-lean/tsir"
 import type { FormId } from "@ts-lean/tsir/builtins"
 import type { DeclFlows, FlowSite, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TypeTable } from "@ts-lean/tsir"
+import { specEnvironment } from "./bindings.ts"
 import { localCopySymbol, localSymbol, recordCtorSymbol, recordSortSymbol, selectorSymbol } from "./names.ts"
 
 /** The SMT-LIB encoding of one TSIR function, bounded to depth `N`
@@ -79,9 +79,6 @@ const ROUNDING: ReadonlyMap<FormId, RoundKind> = new Map<FormId, RoundKind>([
   ["Math.trunc", "trunc"],
   ["Math.round", "round"],
 ])
-
-/** The reserved spec binding for the function's result (T-PS-02). */
-const RESULT_BINDINGS: readonly string[] = ["__result", "l:__result"]
 
 const PA = "(payload a)"
 const PB = "(payload b)"
@@ -413,10 +410,10 @@ class Encoder {
     const ensures: string[] = []
     if (specs !== undefined) {
       // Specs read the parameters' entry values and the reserved result.
-      const specEnv = new Map<string, Val>()
-      for (const param of fn.params) specEnv.set(param.id, env.get(param.id)!)
+      // The ids a spec may read are `bindings.ts`'s (parameters by id, `RESULT_LOCAL`).
       const resultVal: Val = { t: "result", s: this.resultSort }
-      for (const name of RESULT_BINDINGS) specEnv.set(name, resultVal)
+      const specEnv = new Map<string, Val>()
+      for (const id of specEnvironment(fn)) specEnv.set(id, id === RESULT_LOCAL ? resultVal : env.get(id)!)
       const path: Path = { g: "true", env: specEnv }
       for (const req of specs.requires) requires.push(this.truthy(this.expr(req, path), "requires"))
       for (const ens of specs.ensures) ensures.push(this.truthy(this.expr(ens, path), "ensures"))
@@ -1203,7 +1200,7 @@ class Encoder {
         this.reportUnsupported(`call to ${String(expr.callee)}`)
         return OPAQUE
       case "libCall": {
-        const form = libCallForm(expr, declResolver({ resolve: (id) => this.types.decl(id) }))
+        const form = expr.form
         const rounding = form === null ? undefined : ROUNDING.get(form)
         if (rounding !== undefined && expr.receiver === null && expr.args.length === 1) {
           const arg = this.expr(expr.args[0]!, path)

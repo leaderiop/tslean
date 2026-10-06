@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { idModule, idName } from "../src/ids.ts"
+import { RESULT_LOCAL, idModule, idName } from "../src/ids.ts"
 
 describe("the id grammar (EL-COMP-005 §2, §5.1)", () => {
   it("reads the module of a declaration id and of a type id", () => {
@@ -41,5 +41,13 @@ describe("the id grammar (EL-COMP-005 §2, §5.1)", () => {
   it("falls back, for a malformed id, to the text after its last `#` or `/`", () => {
     expect(idName("v:src/a.ts")).toBe("a.ts")
     expect(idName("v:a.ts#k#2")).toBe("2")
+  })
+})
+
+describe("the reserved result local (T-RUN-05)", () => {
+  it("is a local id whose source name is __result and which names no module", () => {
+    expect(RESULT_LOCAL).toBe("l:__result")
+    expect(idName(RESULT_LOCAL)).toBe("__result")
+    expect(idModule(RESULT_LOCAL)).toBeUndefined()
   })
 })

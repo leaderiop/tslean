@@ -1,5 +1,5 @@
 import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TslValue, ValueCodec } from "@ts-lean/tsir"
-import { moduleHash, programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
+import { RESULT_LOCAL, moduleHash, programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
 import { solveQueries } from "@ts-lean/smt"
 import { replayCounterexample, type ReplayEvidence, type ReplayStatus } from "@ts-lean/smt/reify.ts"
 import type { LeanReplay, ReplayFault, ReplayFinding, ReplayTarget } from "@ts-lean/smt"
@@ -205,9 +205,9 @@ function benchFn(name: string, paramId: string, body: readonly unknown[], ensure
 }
 
 // Bench expression variables must reference the encoder's declared symbols:
-// the param id `l:bench.ts_<fn>_x` and the reserved `__result`.
+// the param id `l:bench.ts_<fn>_x` and the reserved `RESULT_LOCAL`.
 const benchVar = (id: string) => ({ k: "var", ref: id, type: NUM, span: SPAN }) as unknown as TsirExpr
-const RESULT = { k: "var", ref: "__result", type: NUM, span: SPAN } as unknown as TsirExpr
+const RESULT = { k: "var", ref: RESULT_LOCAL, type: NUM, span: SPAN } as unknown as TsirExpr
 const lit = (n: number) => ({ k: "lit", value: n, type: NUM, span: SPAN }) as unknown as TsirExpr
 const numOp = (op: string, ...args: readonly TsirExpr[]) =>
   ({ k: "num", op, args, type: NUM, span: SPAN }) as unknown as TsirExpr

@@ -10,6 +10,7 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
+import { RESULT_LOCAL } from "@ts-lean/tsir"
 import { expectedOf, replayCounterexample } from "../src/reify.ts"
 import { solveQueries } from "../src/solve.ts"
 import { inProcessTarget } from "./support/in-process-target.ts"
@@ -26,7 +27,7 @@ const n = (value: number): TsirExpr =>
     : { k: "lit", value, type: NUM, span: SP }) as unknown as TsirExpr
 const op = (o: string, ...args: TsirExpr[]): TsirExpr => ({ k: "num", op: o, args, type: ["lt", "le", "gt", "ge", "eq", "ne"].includes(o) ? BOOL : NUM, span: SP }) as unknown as TsirExpr
 const and = (l: TsirExpr, r: TsirExpr): TsirExpr => ({ k: "logic", op: "and", l, r, type: BOOL, span: SP }) as unknown as TsirExpr
-const R = { k: "var", ref: "l:__result", type: NUM, span: SP } as unknown as TsirExpr
+const R = { k: "var", ref: RESULT_LOCAL, type: NUM, span: SP } as unknown as TsirExpr
 const ret = (value: TsirExpr): TsirStmt => ({ k: "return", value }) as TsirStmt
 const iff = (cond: TsirExpr, then: TsirStmt[], otherwise: TsirStmt[] = []): TsirStmt => ({ k: "if", cond, then, else: otherwise }) as TsirStmt
 
@@ -135,7 +136,7 @@ describe("the expected value of a violated equality ensures (T-PS-20)", () => {
 
   it("is the other side of `__result === e`, on either side, evaluated without reading the result", () => {
     const e = op("add", v("a"), v("a"))
-    const inputs = new Map<string, unknown>([["l:a", 3], ["a", 3], ["__result", 9]])
+    const inputs = new Map<string, unknown>([["l:a", 3], [RESULT_LOCAL, 9]])
     expect(expectedOf(op("eq", R, e), inputs)).toEqual({ value: 6 })
     expect(expectedOf(op("eq", e, R), inputs)).toEqual({ value: 6 })
     expect(expectedOf(eqNeg(R, e, false), inputs)).toEqual({ value: 6 })

@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirFunction, TsirModule } from "@ts-lean/tsir"
+import { RESULT_LOCAL } from "@ts-lean/tsir"
 import { runCheck } from "../src/check.ts"
 import {
   EncoderBug,
@@ -174,21 +175,21 @@ describe("reifyArgs", () => {
 
 describe("evalEnsures", () => {
   const bindings = new Map<string, unknown>([
-    ["x", 4],
-    ["__result", 3],
+    ["l:x", 4],
+    [RESULT_LOCAL, 3],
   ])
 
   it("evaluates num relations over replayed bindings", () => {
-    const lt: TsirExpr = { k: "num", op: "lt", args: [numVar("__result"), numVar("x")], type: BOOL, span: SPAN } as unknown as TsirExpr
+    const lt: TsirExpr = { k: "num", op: "lt", args: [resultVar(), numVar("x")], type: BOOL, span: SPAN } as unknown as TsirExpr
     expect(evalEnsures(lt, bindings)).toBe(true)
-    const ge: TsirExpr = { k: "num", op: "ge", args: [numVar("__result"), numVar("x")], type: BOOL, span: SPAN } as unknown as TsirExpr
+    const ge: TsirExpr = { k: "num", op: "ge", args: [resultVar(), numVar("x")], type: BOOL, span: SPAN } as unknown as TsirExpr
     expect(evalEnsures(ge, bindings)).toBe(false)
   })
 
   it("evaluates strict equality with negation", () => {
-    const eq: TsirExpr = { k: "eq", strict: true, negate: false, l: numVar("__result"), r: lit(3), type: BOOL, span: SPAN } as unknown as TsirExpr
+    const eq: TsirExpr = { k: "eq", strict: true, negate: false, l: resultVar(), r: lit(3), type: BOOL, span: SPAN } as unknown as TsirExpr
     expect(evalEnsures(eq, bindings)).toBe(true)
-    const ne: TsirExpr = { k: "eq", strict: true, negate: true, l: numVar("__result"), r: lit(3), type: BOOL, span: SPAN } as unknown as TsirExpr
+    const ne: TsirExpr = { k: "eq", strict: true, negate: true, l: resultVar(), r: lit(3), type: BOOL, span: SPAN } as unknown as TsirExpr
     expect(evalEnsures(ne, bindings)).toBe(false)
   })
 
@@ -206,6 +207,9 @@ describe("evalEnsures", () => {
 const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
 function numVar(name: string): TsirExpr {
   return { k: "var", ref: `l:${name}`, type: { k: "num" }, span: SPAN } as unknown as TsirExpr
+}
+function resultVar(): TsirExpr {
+  return { k: "var", ref: RESULT_LOCAL, type: { k: "num" }, span: SPAN } as unknown as TsirExpr
 }
 function lit(value: number): TsirExpr {
   return { k: "lit", value, type: { k: "num" }, span: SPAN } as unknown as TsirExpr
@@ -254,7 +258,7 @@ describe("replayCounterexample", () => {
     // dec(x) = x - 1; ensures: __result < x. The model says x = 0: real
     // result -1 violates nothing less-than... actually -1 < 0 HOLDS — so
     // this fixture instead ensures __result >= x, violated by -1.
-    const ensures = [{ k: "num", op: "ge", args: [numVar("__result"), numVar("x")], type: BOOL, span: SPAN }]
+    const ensures = [{ k: "num", op: "ge", args: [resultVar(), numVar("index.ts_dec_x")], type: BOOL, span: SPAN }]
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
     const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1 }, { target })
     expect(evidence.confirmed).toBe(true)
@@ -265,7 +269,7 @@ describe("replayCounterexample", () => {
   })
 
   it("marks a counterexample unconfirmed when the real result satisfies every ensures", async () => {
-    const ensures = [{ k: "num", op: "le", args: [numVar("__result"), numVar("x")], type: BOOL, span: SPAN }]
+    const ensures = [{ k: "num", op: "le", args: [resultVar(), numVar("index.ts_dec_x")], type: BOOL, span: SPAN }]
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
     const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1 }, { target })
     expect(evidence.confirmed).toBe(false)
@@ -297,7 +301,7 @@ describe("replayCounterexample", () => {
   it("a call-stack overflow is outside the model, not a throw: it never confirms (C06.5)", async () => {
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return dec(x + 1)\n}\n", null)
     for (const query of ["no-fail", "spec"] as const) {
-      const ensures = [{ k: "num", op: "ge", args: [numVar("__result"), numVar("x")], type: BOOL, span: SPAN }]
+      const ensures = [{ k: "num", op: "ge", args: [resultVar(), numVar("index.ts_dec_x")], type: BOOL, span: SPAN }]
       const mod = query === "spec" ? makeModule("export function dec(x: number): number {\n  return dec(x + 1)\n}\n", ensures) : { dir, tsir }
       const evidence = await replayCounterexample(join(mod.dir, "index.ts"), mod.tsir, "dec", { model: MODEL, depth: 1, query }, { target })
       expect(evidence.confirmed).toBe(false)
@@ -315,7 +319,7 @@ describe("replayCounterexample", () => {
   })
 
   it("records reification failure as an unconfirmed encoder bug", async () => {
-    const ensures = [{ k: "num", op: "ge", args: [numVar("__result"), numVar("x")], type: BOOL, span: SPAN }]
+    const ensures = [{ k: "num", op: "ge", args: [resultVar(), numVar("index.ts_dec_x")], type: BOOL, span: SPAN }]
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
     const badModel = "(define-fun |v:l:index.ts_dec_x| () JsNum\n  (jsWeird 1))"
     const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: badModel, depth: 1 }, { target })
@@ -325,7 +329,7 @@ describe("replayCounterexample", () => {
   })
 
   it("never confirms against a module that does not load (the runner's error is not a throw)", async () => {
-    const ensures = [{ k: "num", op: "ge", args: [numVar("__result"), numVar("x")], type: BOOL, span: SPAN }]
+    const ensures = [{ k: "num", op: "ge", args: [resultVar(), numVar("index.ts_dec_x")], type: BOOL, span: SPAN }]
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
     const evidence = await replayCounterexample(join(dir, "missing.ts"), tsir, "dec", { model: MODEL, depth: 1 }, { target })
     expect(evidence.confirmed).toBe(false)
@@ -344,10 +348,10 @@ describe("replayCounterexample", () => {
   })
 
   it("does not confirm inputs the requires exclude", async () => {
-    const ensures = [{ k: "num", op: "ge", args: [numVar("__result"), numVar("x")], type: BOOL, span: SPAN }]
+    const ensures = [{ k: "num", op: "ge", args: [resultVar(), numVar("index.ts_dec_x")], type: BOOL, span: SPAN }]
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
     const fn = tsir.functions[0]!
-    const withRequires = { ...tsir, functions: [{ ...fn, specs: { requires: [{ k: "num", op: "gt", args: [numVar("x"), lit(5)], type: BOOL, span: SPAN }], ensures } }] } as unknown as TsirModule
+    const withRequires = { ...tsir, functions: [{ ...fn, specs: { requires: [{ k: "num", op: "gt", args: [numVar("index.ts_dec_x"), lit(5)], type: BOOL, span: SPAN }], ensures } }] } as unknown as TsirModule
     const evidence = await replayCounterexample(join(dir, "index.ts"), withRequires, "dec", { model: MODEL, depth: 1 }, { target })
     expect(evidence.confirmed).toBe(false)
     expect(evidence.reason).toContain("violate the requires")

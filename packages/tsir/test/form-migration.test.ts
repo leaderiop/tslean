@@ -2,9 +2,16 @@ import { readFileSync, readdirSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 
-import { FORM_IDS, builtinRef, builtinRow, declResolver, libCallForm, libCallThrows } from "../src/builtins/index.ts"
+import { FORM_IDS, builtinRef, builtinRow, declResolver, deriveLibCallForm, libCallThrows } from "../src/builtins/index.ts"
 import { SCHEMA_VERSION, TSIR_0_2, decodeTsirModule, decodeTsirProgram } from "../src/index.ts"
 import type { TsirExpr } from "../src/index.ts"
+import type { TypeResolver } from "../src/builtins/index.ts"
+
+/** The form the checker-free derivation selects (the migration's rule), `null` for a `pkg:` model or no accepting form. */
+const derivedForm = (expr: Extract<TsirExpr, { readonly k: "libCall" }>, types: TypeResolver) => {
+  const derived = deriveLibCallForm(expr, types)
+  return derived !== undefined && derived.k === "form" ? derived.form.id : null
+}
 
 /* T-BLT-06 (D-03 §6, EL-COMP-005 §8.2): `tsir/0.3` records the selected call form on every `libCall`; a
  * `tsir/0.2` document reads losslessly because the decoder derives each ES form with `selectForm` over the
@@ -281,30 +288,19 @@ describe("(d') too few arguments, and the `{ types }` context of a module decode
   })
 })
 
-describe("libCallForm reads the recorded form and derives only for a hand-built node without one (the one smt caller)", () => {
+describe("libCallThrows reads the recorded form", () => {
   type LibCall = Extract<TsirExpr, { readonly k: "libCall" }>
   const setHas = (): LibCall => {
     const module = decodeTsirModule(SCHEMA_VERSION, goldens.get("apps__security-label.tsir.json"))
     const call = libCalls(module).find((c) => c["model"] === "lib:es/Set#prototype.has")!
     return call as unknown as LibCall
   }
-  /** A node as `smt/test/precision.test.ts` builds them: by hand, cast through `unknown`, with no `form` (the type requires
-   * it since T-BLT-08; T-RUN-05 gives those nodes theirs and deletes the derivation). */
-  const formless = (call: LibCall): LibCall => {
-    const { form: _recorded, ...bare } = call
-    return bare as unknown as LibCall
-  }
   const types = declResolver(new Map(allTypes.map((decl: { readonly id: string }) => [decl.id, decl] as const)) as never)
 
-  it("returns the recorded form, even when the types would select another", () => {
-    const call = { ...setHas(), form: "Set.new" as const }
-    expect(libCallForm(call, types)).toBe("Set.new")
-  })
-
-  it("derives the form of a node without one, and null for a pkg: model", () => {
-    const bare = formless(setHas())
-    expect(libCallForm(bare, types)).toBe("Set.has")
-    expect(libCallForm({ ...bare, model: "pkg:effect/Effect#succeed" }, types)).toBeNull()
+  it("the derivation selects the form of a Set.has call, and none for a pkg: model", () => {
+    const call = setHas()
+    expect(derivedForm(call, types)).toBe("Set.has")
+    expect(derivedForm({ ...call, model: "pkg:effect/Effect#succeed" }, types)).toBeNull()
   })
 
   it("libCallThrows is \"unknown\", not null, for an ES call whose recorded form is null (no form accepts it)", () => {
@@ -327,8 +323,8 @@ describe("the derivation resolves declared types like the front-end does", () =>
     const span = { file: "src/a.ts", start: 0, end: 1, line: 1, column: 1 }
     const cmp = { k: "var", ref: "l:cmp", span, type: { k: "fn", params: [ref, ref], result: { k: "num" } } }
     const call = (elem: unknown): never => ({ k: "libCall", model: "lib:es/Array#prototype.sort", receiver: { k: "var", ref: "l:xs", span, type: { k: "array", elem } }, args: [cmp], span, type: { k: "array", elem } }) as never
-    expect(libCallForm(call(ref), declResolver(new Map([[record.id, record]]) as never))).toBe("Array.sort:cmp")
-    expect(libCallForm(call(ref), declResolver(new Map() as never))).toBeNull()
+    expect(derivedForm(call(ref), declResolver(new Map([[record.id, record]]) as never))).toBe("Array.sort:cmp")
+    expect(derivedForm(call(ref), declResolver(new Map() as never))).toBeNull()
   })
 
   it("an element type that is an alias is followed to its target: alias of a plain type, alias chain to a record, alias of undefined", () => {
@@ -348,9 +344,9 @@ describe("the derivation resolves declared types like the front-end does", () =>
       const cmp = { k: "var", ref: "l:cmp", span, type: { k: "fn", params: [elem, elem], result: { k: "num" } } }
       return { k: "libCall", model: "lib:es/Array#prototype.sort", receiver: { k: "var", ref: "l:xs", span, type: { k: "array", elem } }, args: [cmp], span, type: { k: "array", elem } } as never
     }
-    expect(libCallForm(sortOf(ref("t:src/a.ts#Score")), resolver)).toBe("Array.sort:cmp")
-    expect(libCallForm(sortOf(ref("t:src/a.ts#Alias1")), resolver)).toBe("Array.sort:cmp")
-    expect(libCallForm(sortOf(ref("t:src/a.ts#Gap")), resolver)).toBeNull()
+    expect(derivedForm(sortOf(ref("t:src/a.ts#Score")), resolver)).toBe("Array.sort:cmp")
+    expect(derivedForm(sortOf(ref("t:src/a.ts#Alias1")), resolver)).toBe("Array.sort:cmp")
+    expect(derivedForm(sortOf(ref("t:src/a.ts#Gap")), resolver)).toBeNull()
     expect(resolver.resolve(ref("t:src/a.ts#Alias1") as never)).toEqual(ref(record.id))
     expect(resolver.resolve(ref("t:src/a.ts#Score") as never)).toEqual({ k: "num" })
   })

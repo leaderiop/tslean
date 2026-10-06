@@ -4,7 +4,7 @@ import * as crypto from "node:crypto"
 import { join, resolve } from "node:path"
 import * as os from "node:os"
 import * as workerThreads from "node:worker_threads"
-import { withContentHash } from "@ts-lean/tsir"
+import { RESULT_LOCAL, idName, withContentHash } from "@ts-lean/tsir"
 import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirType } from "@ts-lean/tsir"
 import { SyntaxKind } from "./tsapi.ts"
 import type { Node, SourceFile } from "./tsapi.ts"
@@ -162,7 +162,7 @@ export function specWrapperInputs(
   parameters: readonly SpecParameter[],
   result: TsirType,
 ): readonly SpecParameter[] {
-  return [{ name: "__result", type: result }, ...parameters]
+  return [{ name: RESULT_NAME, type: result }, ...parameters]
 }
 
 /** Placeholder keeping the type imports meaningful for the lowered specs'
@@ -233,7 +233,7 @@ interface AnnotationBlock {
   readonly span: SourceSpan
 }
 
-const RESULT_NAME = "__result"
+const RESULT_NAME = idName(RESULT_LOCAL)
 
 function specDiagnostic(code: `TSL-E${string}`, message: string, span: SourceSpan, hint: string): Diagnostic {
   return { code, category: "error", message, span, hint }
@@ -634,7 +634,7 @@ export async function attachSpecAnnotations(
             const lowered = withLocalScope(ctx, () => {
               parameterNames.forEach((nameNode, i) => {
                 const param = i === 0 ? undefined : w.fn.params[i - 1]!
-                const expected = param === undefined ? `l:${RESULT_NAME}` : param.id
+                const expected = param === undefined ? RESULT_LOCAL : param.id
                 const id = bindLocal(ctx, nameNode, param === undefined ? RESULT_NAME : param.name)
                 if (id !== expected) bug(`spec wrapper ${w.name} binds ${id}, the function's parameter is ${expected}`)
               })

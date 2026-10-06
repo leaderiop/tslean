@@ -7,6 +7,7 @@ import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
+import { RESULT_LOCAL } from "@ts-lean/tsir"
 import { replayCounterexample } from "../src/reify.ts"
 import type { LeanReplay, TsReplay } from "../src/replay-target.ts"
 import type { ReplayStatus } from "../src/reify.ts"
@@ -16,6 +17,7 @@ const SPAN = { file: "index.ts", start: 0, end: 0, line: 1, column: 1 }
 const NUM: TsirType = { k: "num" }
 const BOOL: TsirType = { k: "bool" }
 const numVar = (name: string): TsirExpr => ({ k: "var", ref: `l:${name}`, type: NUM, span: SPAN }) as unknown as TsirExpr
+const resultVar = { k: "var", ref: RESULT_LOCAL, type: NUM, span: SPAN } as unknown as TsirExpr
 const lit = (value: number): TsirExpr => ({ k: "lit", value, type: NUM, span: SPAN }) as unknown as TsirExpr
 const num = (op: string, ...args: TsirExpr[]): TsirExpr => ({ k: "num", op, args, type: BOOL, span: SPAN }) as unknown as TsirExpr
 
@@ -50,7 +52,7 @@ function moduleOf(name: string, ensures: readonly TsirExpr[] | null, requires: r
 }
 
 // dec(x) with `ensures __result >= x`; the model says x = 0.
-const GE = [num("ge", numVar("__result"), numVar("x"))]
+const GE = [num("ge", resultVar, numVar("x"))]
 const dec = moduleOf("dec", GE)
 const row = (ts: TsReplay, args: readonly unknown[] = [0]): ScriptedRow => ({ fn: "dec", args, ts })
 
@@ -144,7 +146,7 @@ describe("the TS side of replay (D-06 Decision 8)", () => {
     })
 
     it("an equality ensures records what it demanded (T-PS-20)", async () => {
-      const eq = moduleOf("dec", [num("eq", numVar("__result"), num("add", numVar("x"), lit(1)))])
+      const eq = moduleOf("dec", [num("eq", resultVar, num("add", numVar("x"), lit(1)))])
       const target = scriptedTarget([row({ k: "returned", value: 7 })])
       const evidence = await replayCounterexample(MODULE_PATH, eq, "dec", { model: MODEL, depth: 1 }, { target })
       expect(evidence.confirmed).toBe(true)
@@ -183,7 +185,7 @@ describe("the TS side of replay (D-06 Decision 8)", () => {
 
     it("the ensures are evaluated on the very value the target returned (no copy)", async () => {
       const live = { n: 1 }
-      const field = { k: "field", obj: numVar("__result"), name: "n", optionalChain: false, type: NUM, span: SPAN } as unknown as TsirExpr
+      const field = { k: "field", obj: resultVar, name: "n", optionalChain: false, type: NUM, span: SPAN } as unknown as TsirExpr
       const mod = moduleOf("dec", [num("eq", field, lit(2))])
       const target = scriptedTarget([row({ k: "returned", value: live })])
       const evidence = await replayCounterexample(MODULE_PATH, mod, "dec", { model: MODEL, depth: 1 }, { target })
@@ -260,7 +262,7 @@ describe("block and re-solve continues past anything that does not confirm", () 
   const ret = (value: TsirExpr): TsirStmt => ({ k: "return", value }) as TsirStmt
   const neg1 = { k: "num", op: "neg", args: [lit(1)], type: NUM, span: SP } as unknown as TsirExpr
   const f = {
-    ...moduleOf("f", [num("gt", numVar("__result"), lit(0))], [], [{ k: "if", cond: num("gt", numVar("a"), lit(0)), then: [ret(neg1)], else: [] } as TsirStmt, ret(lit(1))]),
+    ...moduleOf("f", [num("gt", resultVar, lit(0))], [], [{ k: "if", cond: num("gt", numVar("a"), lit(0)), then: [ret(neg1)], else: [] } as TsirStmt, ret(lit(1))]),
   } as unknown as TsirModule
   const withParam = {
     ...f,
@@ -413,7 +415,7 @@ describe("findings and faults accumulate across every attempt (fraction sets and
 
   it("block-and-re-solve rounds keep adding findings; the reported attempt stays the first model's when none confirms", async () => {
     const f = {
-      ...moduleOf("f", [num("gt", numVar("__result"), lit(0))], [], [{ k: "if", cond: num("gt", numVar("a"), lit(0)), then: [{ k: "return", value: { k: "num", op: "neg", args: [lit(1)], type: NUM, span: SPAN } } as TsirStmt], else: [] } as TsirStmt, { k: "return", value: lit(1) } as TsirStmt]),
+      ...moduleOf("f", [num("gt", resultVar, lit(0))], [], [{ k: "if", cond: num("gt", numVar("a"), lit(0)), then: [{ k: "return", value: { k: "num", op: "neg", args: [lit(1)], type: NUM, span: SPAN } } as TsirStmt], else: [] } as TsirStmt, { k: "return", value: lit(1) } as TsirStmt]),
     } as unknown as TsirModule
     const withParam = { ...f, functions: [{ ...f.functions[0]!, params: [{ id: "l:a", name: "a", type: NUM }] } as unknown as TsirFunction] } as unknown as TsirModule
     const target = scriptedTarget([
@@ -478,7 +480,7 @@ describe("runner faults (D-06 A1) are recorded and never change a verdict (spec 
     expect(fractions.findings.map((f) => (f.k === "fault" ? f.message : f.k))).toEqual(["first", "second"])
 
     const ret = (value: TsirExpr): TsirStmt => ({ k: "return", value }) as TsirStmt
-    const f = moduleOf("f", [num("gt", numVar("__result"), lit(0))], [], [{ k: "if", cond: num("gt", numVar("a"), lit(0)), then: [ret({ k: "num", op: "neg", args: [lit(1)], type: NUM, span: SPAN } as unknown as TsirExpr)], else: [] } as TsirStmt, ret(lit(1))])
+    const f = moduleOf("f", [num("gt", resultVar, lit(0))], [], [{ k: "if", cond: num("gt", numVar("a"), lit(0)), then: [ret({ k: "num", op: "neg", args: [lit(1)], type: NUM, span: SPAN } as unknown as TsirExpr)], else: [] } as TsirStmt, ret(lit(1))])
     const withParam = { ...f, functions: [{ ...f.functions[0]!, params: [{ id: "l:a", name: "a", type: NUM }] } as unknown as TsirFunction] } as unknown as TsirModule
     const target = scriptedTarget([(request, nth) => ({ fn: "f", args: request.args, ts: { k: "outside", reason: "stack" }, faults: [{ message: `leak ${nth}`, afterCall: nth - 1 }] })])
     const rounds = await replayCounterexample(MODULE_PATH, withParam, "f", { model: "(define-fun |v:l:a| () JsNum\n  (jsInt (- 3)))", depth: 3, query: "spec", exact: false }, { target })

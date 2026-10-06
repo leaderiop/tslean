@@ -10,6 +10,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
+import { RESULT_LOCAL } from "@ts-lean/tsir"
 import { solveQueries } from "../src/solve.ts"
 
 const SP = { file: "index.ts", start: 0, end: 0, line: 1, column: 1 }
@@ -20,7 +21,7 @@ const v = (name: string, type: TsirType = NUM): TsirExpr => ({ k: "var", ref: `l
 const lit = (value: number): TsirExpr => ({ k: "lit", value, type: NUM, span: SP }) as unknown as TsirExpr
 const op = (o: string, ...args: TsirExpr[]): TsirExpr => ({ k: "num", op: o, args, type: ["lt", "le", "gt", "ge", "eq", "ne"].includes(o) ? BOOL : NUM, span: SP }) as unknown as TsirExpr
 const and = (l: TsirExpr, r: TsirExpr): TsirExpr => ({ k: "logic", op: "and", l, r, type: BOOL, span: SP }) as unknown as TsirExpr
-const R = { k: "var", ref: "__result", type: NUM, span: SP } as unknown as TsirExpr
+const R = { k: "var", ref: RESULT_LOCAL, type: NUM, span: SP } as unknown as TsirExpr
 const ret = (value: TsirExpr): TsirStmt => ({ k: "return", value }) as TsirStmt
 const iff = (cond: TsirExpr, then: TsirStmt[], otherwise: TsirStmt[] = []): TsirStmt => ({ k: "if", cond, then, else: otherwise }) as TsirStmt
 const assign = (name: string, value: TsirExpr): TsirStmt => ({ k: "assign", target: { k: "local", local: `l:${name}` }, value }) as TsirStmt

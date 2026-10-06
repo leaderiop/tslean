@@ -11,6 +11,7 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { RESULT_LOCAL } from "@ts-lean/tsir"
 import { runCheck } from "../src/check.ts"
 import { encodeFunction } from "../src/encode.ts"
 import {
@@ -38,7 +39,7 @@ const v = (name: string, type: TsirType = NUM): TsirExpr => local(`l:${name}`, t
 const lit = (value: number): TsirExpr => ({ k: "lit", value, type: NUM, span: SP }) as unknown as TsirExpr
 const op = (o: string, ...args: TsirExpr[]): TsirExpr => ({ k: "num", op: o, args, type: ["lt", "le", "gt", "ge", "eq", "ne"].includes(o) ? BOOL : NUM, span: SP }) as unknown as TsirExpr
 const field = (obj: TsirExpr, name: string, type: TsirType = NUM): TsirExpr => ({ k: "field", obj, name, optionalChain: false, type, span: SP }) as unknown as TsirExpr
-const R = { k: "var", ref: "__result", type: NUM, span: SP } as unknown as TsirExpr
+const R = { k: "var", ref: RESULT_LOCAL, type: NUM, span: SP } as unknown as TsirExpr
 const ret = (value: TsirExpr): TsirStmt => ({ k: "return", value }) as TsirStmt
 const letS = (id: string, init: TsirExpr, type: TsirType = NUM): TsirStmt => ({ k: "let", id, name: id.replace(/^l:/, "").replace(/#.*$/, ""), type, init, mutable: false, span: SP }) as unknown as TsirStmt
 const assign = (id: string, value: TsirExpr): TsirStmt => ({ k: "assign", target: { k: "local", local: id }, value, span: SP }) as unknown as TsirStmt

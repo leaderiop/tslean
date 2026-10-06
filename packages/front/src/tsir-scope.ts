@@ -1,4 +1,4 @@
-import { exprParts, placeExprs, type LocalId, type SourceSpan, type TsirExpr, type TsirProgram, type TsirStmt } from "@ts-lean/tsir"
+import { RESULT_LOCAL, exprParts, placeExprs, type LocalId, type SourceSpan, type TsirExpr, type TsirProgram, type TsirStmt } from "@ts-lean/tsir"
 
 /** TSIR well-scopedness (T-P0-54, EL-COMP-005 §5.1).
  *
@@ -36,9 +36,6 @@ export interface ScopeViolation {
 
 type Env = ReadonlySet<string>
 
-/** The reserved spec binding (EL-COMP-005 §2): bound in `ensures` expressions. */
-const RESULT_BINDING = "l:__result"
-
 export function scopeViolations(program: TsirProgram): readonly ScopeViolation[] {
   const present = new Set<string>()
   for (const module of program.modules) {
@@ -53,7 +50,7 @@ export function scopeViolations(program: TsirProgram): readonly ScopeViolation[]
       const params = new Set<string>(fn.params.map((p) => p.id))
       check.stmts(fn.body, params)
       if (fn.specs !== null) {
-        const specEnv = new Set<string>([...params, RESULT_BINDING])
+        const specEnv = new Set<string>([...params, RESULT_LOCAL])
         // The spec expressions are lowered apart from the body (their own
         // lowering context, `specs.ts`): their lambda parameters are numbered
         // apart too, so they are checked as a declaration of their own.
