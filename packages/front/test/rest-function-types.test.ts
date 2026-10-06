@@ -36,6 +36,11 @@ describe("a function type with a rest parameter is refused by kind (T-CHK-24, C0
     expect(names).not.toContain("callTake")
   })
 
+  it("a diagnostic from mapping the rest parameter's own type wins over the rest refusal (TSL-E115, not TSL-E230)", () => {
+    expect(outcome("takeOptionalTupleRest")?.status).toBe("refused")
+    expect(outcome("takeOptionalTupleRest")?.codes).toEqual(["TSL-E115"])
+  })
+
   it("a generic callee with a rest callback is refused (the generic is not a monomorphic instance: TSL-E122), never extracted", () => {
     expect(outcome("takeGenericRest")?.status).toBe("refused")
     expect(names).not.toContain("takeGenericRest")

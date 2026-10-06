@@ -48,6 +48,11 @@ export function returnsRest(): (...xs: number[]) => number {
   return (...xs: number[]) => xs.length
 }
 
+// The rest parameter's own type is refused first (an optional tuple member, TSL-E115): that diagnostic wins over the rest refusal.
+export function takeOptionalTupleRest(f: (...r: [number, string?]) => number): number {
+  return 0
+}
+
 // Siblings: a non-rest function type, an optional parameter, and a type used by a refused declaration.
 export function takeArrayParam(f: (a: number[]) => number): number {
   return f([1, 2])
