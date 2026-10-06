@@ -49,7 +49,7 @@ const num = (op: string, ...args: TsirExpr[]): TsirExpr => e("num", ["lt", "le",
 const strictEq = (l: TsirExpr, r: TsirExpr): TsirExpr => e("eq", BOOL, { strict: true, negate: false, l, r })
 const call = (name: string, args: TsirExpr[], type: TsirType, scope: "v:" | "l:" = "v:"): TsirExpr =>
   e("call", type, { callee: scope === "v:" ? `v:${REL}#${name}` : `l:${name}`, args })
-const FN: TsirType = { k: "fn", params: [], result: NUM } as TsirType
+const FN: TsirType = { k: "fn", params: [], result: NUM, throws: null }
 const lambda = (params: readonly never[], body: readonly TsirStmt[], captures: readonly string[]): TsirExpr =>
   e("lambda", FN, { params, body, captures: captures.map((c) => `l:${c}`) })
 const object = (decl: string, fields: readonly [string, TsirExpr][]): TsirExpr => e("object", rec(decl), { decl: tid(decl), fields: fields.map(([name, value]) => ({ name, value })) })
