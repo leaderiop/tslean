@@ -3,9 +3,9 @@ id: T-BLT-27
 title: "Harden the built-in id gate: regex literals after ) and }, split-string ids, and four named tests for the surviving mutants"
 phase: BLT
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-BLT-27
+claimed_at: 2026-10-07T14:58Z
 size: M
 priority: normal
 depends_on: [T-BLT-09]
