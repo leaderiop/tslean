@@ -18,8 +18,8 @@
 | [CLAIM](epics/CLAIM/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 65 % |
 | [CHK](epics/CHK/README.md) | 13 | 0 | 0 | 0 | 0 | 0 | 18 | 0 | 31 | 61 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 79 % |
-| [SRC](epics/SRC/README.md) | 1 | 1 | 0 | 0 | 0 | 0 | 4 | 0 | 6 | 79 % |
-| **all** | 61 | 6 | 0 | 0 | 0 | 0 | 118 | 0 | 185 | 71 % |
+| [SRC](epics/SRC/README.md) | 0 | 2 | 0 | 0 | 0 | 0 | 4 | 0 | 6 | 79 % |
+| **all** | 60 | 7 | 0 | 0 | 0 | 0 | 118 | 0 | 185 | 71 % |
 
 Sizes: S = 104, M = 59, L = 22 · remaining effort ≈ 66 agent-days (S = ½, M = 1½, L = 4).
 
@@ -32,7 +32,6 @@ Sizes: S = 104, M = 59, L = 22 · remaining effort ≈ 66 agent-days (S = ½, M 
 | [T-RUN-06](epics/RUN/tasks/T-RUN-06-drt-post-state-channel.md) | The DRT oracle protocol carries post-state: backward functions are run and compared on result and on every mutated argument, on both the return and the throw path | soundness | L | drt | — |
 | [T-BLT-12](epics/BLT/tasks/T-BLT-12-optional-chain-method-calls.md) | Lower method calls on an optional-chain receiver (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.get(k)`) instead of refusing them |  | M | translate | — |
 | [T-CHK-12](epics/CHK/tasks/T-CHK-12-project-outside-repo-root.md) | A project that includes or imports a file outside the repository root is refused with a located loader code instead of throwing an internal error; sweep the project and span loading throws |  | S | front | — |
-| [T-SRC-05](epics/SRC/tasks/T-SRC-05-front-finishes-one-alias-resolver.md) | Finish D-10's one alias resolver in the front: two hand-written alias lookups in lower/expr.ts and the depth-8 alias walk of the spec wrapper go through the declaration lens, and a comment stops naming a deleted helper |  | M | front | — |
 
 ## 3. External waits
 
@@ -248,9 +247,9 @@ Sizes: S = 104, M = 59, L = 22 · remaining effort ≈ 66 agent-days (S = ½, M 
 | C11.2 | The set of primitive type kinds is declared four times. | T-SRC-02 (`done`) | closed |
 | C11.3 | TSIR alias, record and field lookups are duplicated: `exact.ts` (`unaliased`, `recordOf`,… | T-SRC-01 (`done`), T-SRC-02 (`done`) | closed |
 | C11.4 | The helpers disagree, so programs are refused more often than needed. Example: `const t =… | T-SRC-04 (`done`) | closed |
-| C11.5 | Gap against D-10's "one alias resolver (`decls.ts`)" (behaviour-preserving). Two hand-wri… | T-SRC-05 (`todo`) | open |
-| C11.6 | An alias walk with a depth cut-off survives (a looser type, not an unsound translation). … | T-SRC-05 (`todo`) | open |
-| C11.7 | Gate wording. The deletion `rg` of T-SRC-EXIT (`valueFlow | T-SRC-05 (`todo`) | open |
+| C11.5 | Gap against D-10's "one alias resolver (`decls.ts`)" (behaviour-preserving). Two hand-wri… | T-SRC-05 (`claimed`) | open |
+| C11.6 | An alias walk with a depth cut-off survives (a looser type, not an unsound translation). … | T-SRC-05 (`claimed`) | open |
+| C11.7 | Gate wording. The deletion `rg` of T-SRC-EXIT (`valueFlow | T-SRC-05 (`claimed`) | open |
 
 ## 6. Waves
 
@@ -551,7 +550,7 @@ T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → 
 | [T-SRC-02](epics/SRC/tasks/T-SRC-02-front-reads-lens.md) | Front ownership passes read the declaration lens: one primitive-kind set, one record and field lookup | `done` | claude-impl-src02 | S |  | W3 | T-SRC-01, T-FLOW-01 | D-09, D-10 | C11.2, C11.3 | — |
 | [T-SRC-03](epics/SRC/tasks/T-SRC-03-value-sources-module.md) | value-sources.ts: one module decides which children become an expression's value | `done` | claude-impl-src03 | M |  | W4 | T-SRC-02 | D-09, D-10 | C11.1 | — |
 | [T-SRC-04](epics/SRC/tasks/T-SRC-04-freshness-through-sources.md) | Freshness and unique ownership through value sources; every newly admitted shape agrees with Node | `done` | impl-T-SRC-04 | L | soundness | W18 | T-SRC-03, T-BLT-02, T-BLT-08, T-FLOW-11, T-P2-55, T-BLT-17 | D-09, D-10, D-11 | C11.1, C11.4 | — |
-| [T-SRC-05](epics/SRC/tasks/T-SRC-05-front-finishes-one-alias-resolver.md) | Finish D-10's one alias resolver in the front: two hand-written alias lookups in lower/expr.ts and the depth-8 alias walk of the spec wrapper go through the declaration lens, and a comment stops naming a deleted helper | `todo` | — | M |  | W19 | T-SRC-02, T-SRC-03, T-SRC-04 | D-09, D-10 | C11.5, C11.6, C11.7 | — |
+| [T-SRC-05](epics/SRC/tasks/T-SRC-05-front-finishes-one-alias-resolver.md) | Finish D-10's one alias resolver in the front: two hand-written alias lookups in lower/expr.ts and the depth-8 alias walk of the spec wrapper go through the declaration lens, and a comment stops naming a deleted helper | `claimed` | impl-T-SRC-05 | M |  | W19 | T-SRC-02, T-SRC-03, T-SRC-04 | D-09, D-10 | C11.5, C11.6, C11.7 | — |
 | [T-SRC-EXIT](epics/SRC/tasks/T-SRC-EXIT-src-exit.md) | Close SRC: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | impl-T-SRC-EXIT | S |  | W20 | T-SRC-01, T-SRC-02, T-SRC-03, T-SRC-04, T-SRC-05 | D-04, D-09, D-10 | — | — |
 
 ## 9. Warnings

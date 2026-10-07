@@ -3,9 +3,9 @@ id: T-SRC-05
 title: "Finish D-10's one alias resolver in the front: two hand-written alias lookups in lower/expr.ts and the depth-8 alias walk of the spec wrapper go through the declaration lens, and a comment stops naming a deleted helper"
 phase: SRC
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-SRC-05
+claimed_at: 2026-10-07T17:38Z
 size: M
 priority: normal
 depends_on: [T-SRC-02, T-SRC-03, T-SRC-04]
