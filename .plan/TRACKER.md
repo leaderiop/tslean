@@ -359,7 +359,6 @@ Sizes: S = 107, M = 135, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
-| [T-TRK-24](../.tasks/epics/TRK/tasks/T-TRK-24-tsrunner-settle-tests-load-tolerant.md) | The drt tsrunner settle and timer-chain tests have load-tolerant bounds that still fail on a real regression | `claimed` | impl-T-TRK-24 | `packages/drt/test/tsrunner.test.ts` |
 | [T-TRK-31](../.tasks/epics/TRK/tasks/T-TRK-31-dod-table-resolves-step-imports.md) | check-dod-table direction A counts what a step runs, not what its comments say: comments are dropped from the executed surface and each step's import closure is added to it | `claimed` | impl-T-TRK-31 | `spec/scripts/check-dod-table.mjs`, `scripts/check-steps/83-builtin-ids.mjs`, `tests/check-dod-table.test.ts`, `spec/README.md` |
 | [T-BLT-28](../.tasks/epics/BLT/tasks/T-BLT-28-gate-postfix-slash-and-grouped-operands.md) | Close two false greens of the built-in id gate: a slash after a postfix !, ++ or -- is read both ways, and literals inside groups, indexed arrays and template substitutions are assembled | `claimed` | impl-T-BLT-28 | `scripts/check-builtin-ids.mjs`, `tests/check-builtin-ids.test.ts` |
 | [T-CLAIM-EXIT](../.tasks/epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | impl-T-CLAIM-EXIT | `.tasks/reports/CLAIM-exit.md`, `.plan/GLOSSARY.md` |
