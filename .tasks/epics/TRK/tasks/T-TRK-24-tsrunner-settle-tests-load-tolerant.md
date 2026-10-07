@@ -3,12 +3,12 @@ id: T-TRK-24
 title: "The drt tsrunner settle and timer-chain tests have load-tolerant bounds that still fail on a real regression"
 phase: TRK
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-TRK-24
+claimed_at: 2026-10-07T13:41:58Z
 size: S
 priority: normal
-depends_on: [T-TRK-06, T-RUN-05]
+depends_on: [T-TRK-06]
 human_gate: null
 touches:
   - "packages/drt/test/tsrunner.test.ts"

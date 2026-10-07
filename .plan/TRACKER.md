@@ -359,6 +359,7 @@ Sizes: S = 107, M = 135, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
+| [T-TRK-24](../.tasks/epics/TRK/tasks/T-TRK-24-tsrunner-settle-tests-load-tolerant.md) | The drt tsrunner settle and timer-chain tests have load-tolerant bounds that still fail on a real regression | `claimed` | impl-T-TRK-24 | `packages/drt/test/tsrunner.test.ts` |
 | [T-TRK-25](../.tasks/epics/TRK/tasks/T-TRK-25-report-wide-input-bounds-not-wall-clock.md) | The report wide-input tests (F6 seeded sweep and recorded()) prove boundedness by operation count or a same-process ratio, not by absolute wall-clock bounds, and still fail on a quadratic or unbounded walk | `claimed` | impl-T-TRK-25 | `packages/cli/test/report.test.ts` |
 | [T-BLT-09](../.tasks/epics/BLT/tasks/T-BLT-09-close-the-catalogue.md) | Close the catalogue: parity test deleted, an id-literal gate, a form-to-spec check, and the process documents updated | `claimed` | impl-T-BLT-09 | `packages/front/test/builtins-parity.test.ts`, `scripts/check-builtin-ids.mjs`, `scripts/check-steps/83-builtin-ids.mjs`, `tests/check-builtin-ids.test.ts`, `spec/process/definitions-of-done.md`, `scripts/check-plan.mjs`, `.plan/PROTOCOL.md`, `.plan/CONVENTIONS.md` |
 | [T-CLAIM-EXIT](../.tasks/epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | impl-T-CLAIM-EXIT | `.tasks/reports/CLAIM-exit.md`, `.plan/GLOSSARY.md` |
