@@ -3,9 +3,9 @@ id: T-TRK-25
 title: "The report wide-input tests (F6 seeded sweep and recorded()) prove boundedness by operation count or a same-process ratio, not by absolute wall-clock bounds, and still fail on a quadratic or unbounded walk"
 phase: TRK
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-TRK-25
+claimed_at: 2026-10-07T13:27Z
 size: S
 priority: normal
 depends_on: [T-TRK-06, T-RUN-05]
