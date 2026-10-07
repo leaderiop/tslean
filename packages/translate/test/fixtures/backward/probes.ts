@@ -14,6 +14,10 @@ export interface Inner {
 export interface Outer {
   inner: Inner
 }
+export interface Pair {
+  l: Inner
+  r: Inner
+}
 
 /** Row 1: a mutated parameter is returned with the result; the caller rebinds it. */
 export function bump(c: Counter): number {
@@ -189,4 +193,223 @@ export function lambdaWriteBack(): number {
   const c: Counter = { n: 0 }
   const f = (): number => bump(c)
   return f()
+}
+
+/** Row 21: a lambda that throws is built BEFORE a later write to the mutated parameter and called after it: JavaScript throws with
+ * `c.n === 5`, but a Lean closure carries the post-state at its creation (`c.n === 0`): refused (TSL-E500). */
+export function lamLate(c: Counter): number {
+  const f = (): number => {
+    throw "z"
+  }
+  c.n = c.n + 5
+  return f()
+}
+
+/** Row 21, through a lambda that calls a throwing forward function (`lift`): the same refusal. */
+export function lamLate2(c: Counter): number {
+  const f = (): number => fail()
+  c.n = c.n + 5
+  return f()
+}
+
+/** Row 21, a write in a loop that also builds the lambda: the second iteration's write reaches a lambda built in the first. */
+export function lamLoop(c: Counter): number {
+  let i = 0
+  while (i < 3) {
+    const f = (): number => {
+      throw "w"
+    }
+    c.n = c.n + 1
+    if (c.n === 2) {
+      return f()
+    }
+    i = i + 1
+  }
+  return 0
+}
+
+/** Row 21, a lambda built in one iteration and called after the next iteration's write (no write follows its creation in the body). */
+export function lamCarry(c: Counter): number {
+  let g = (): number => 0
+  let i = 0
+  while (i < 3) {
+    c.n = c.n + 1
+    if (i === 1) {
+      return g()
+    }
+    g = (): number => {
+      throw "w"
+    }
+    i = i + 1
+  }
+  return 0
+}
+
+/** Row 21, the write is inside the lambda: it happens when the lambda is called, after the post-state was captured. */
+export function lamInside(c: Counter): number {
+  const f = (): number => {
+    c.n = c.n + 1
+    throw "q"
+  }
+  return f()
+}
+
+/** Row 21, a lambda whose body calls a BACKWARD function (settled, then rethrown with the caller's post-state). */
+export function lamBackward(c: Counter): number {
+  const f = (): number => {
+    bumpThenThrow({ n: 0 })
+    return 0
+  }
+  c.n = c.n + 5
+  return f()
+}
+
+/** Row 21, a lambda stored by one branch of an `if` and called after a write that follows the `if`. */
+export function lamBranchThen(c: Counter): number {
+  let g = (): number => 0
+  if (c.n >= 0) {
+    g = (): number => {
+      throw "z"
+    }
+  }
+  c.n = c.n + 5
+  return g()
+}
+export function lamBranchElse(c: Counter): number {
+  let g = (): number => 0
+  if (c.n < 0) {
+    c.n = 0
+  } else {
+    g = (): number => {
+      throw "z"
+    }
+  }
+  c.n = c.n + 5
+  return g()
+}
+
+/** Row 21, a lambda stored in a `switch` case and called after a write that follows the `switch`. */
+export function lamSwitch(c: Counter): number {
+  let g = (): number => 0
+  switch (c.n) {
+    case 0:
+      g = (): number => {
+        throw "z"
+      }
+      break
+    default:
+      break
+  }
+  c.n = c.n + 5
+  return g()
+}
+
+/** Row 22, in a branch: built after the branch's own write, with nothing written after it. */
+export function lamIfAfter(c: Counter): number {
+  if (c.n >= 0) {
+    c.n = c.n + 1
+    const f = (): number => fail()
+    return f()
+  }
+  return 0
+}
+
+/** Row 22: a throwing lambda built AFTER the last write is exact (`lift` inside it carries the post-state at creation). */
+export function lamAfter(c: Counter): number {
+  c.n = c.n + 5
+  c.n = c.n + 1
+  const f = (): number => fail()
+  return f()
+}
+
+/** Row 23: a lambda that cannot throw captures no post-state: a later write is fine. */
+export function lamPureLate(c: Counter): number {
+  const f = (): number => 5
+  c.n = c.n + 1
+  return f() + c.n
+}
+
+/** Row 24: a lambda's `return` is its own, not the backward function's. */
+export function lambdaRet(c: Counter): number {
+  c.n = c.n + 1
+  const f = (): number => {
+    return 5
+  }
+  return f() + c.n
+}
+
+/** Row 25: `return;` in a backward function whose result is optional is `none`, with the post-state. */
+export function optRet(c: Counter): number | undefined {
+  c.n = c.n + 1
+  return
+}
+
+/** Row 26: a backward call in a loop CONDITION carries its write-back from one iteration to the next. */
+export function whileCond(): number {
+  const c: Counter = { n: 0 }
+  let i = 0
+  while (bump(c) < 4) {
+    i = i + 1
+  }
+  return c.n * 100 + i
+}
+
+/** Row 27: a backward call in a `let` initialiser inside a loop body carries its write-back too. */
+export function loopLet(): number {
+  const c: Counter = { n: 0 }
+  let s = 0
+  let i = 0
+  while (i < 3) {
+    const r = bump(c)
+    s = s + r
+    i = i + 1
+  }
+  return s * 100 + c.n
+}
+
+/** Row 28: one local at two mutated positions: both updates reach the one object (11), but two write-backs would overwrite
+ * one another (10): refused (TSL-E500). */
+export function twoWrites(a: Counter, b: Counter): void {
+  a.n = a.n + 1
+  b.n = b.n + 10
+}
+export function alias(): number {
+  const c: Counter = { n: 0 }
+  twoWrites(c, c)
+  return c.n
+}
+
+/** Row 28, the overlapping pair is not the first one (positions 1 and 3 of three). */
+export function threeWrites(a: Counter, b: Counter, d: Counter): void {
+  a.n = a.n + 1
+  b.n = b.n + 10
+  d.n = d.n + 100
+}
+export function alias3(): number {
+  const c: Counter = { n: 0 }
+  const e: Counter = { n: 0 }
+  threeWrites(c, e, c)
+  return c.n
+}
+
+/** Row 28, a place inside another (`o` and `o.inner`): refused too. */
+export function twoPlaces(o: Outer, i: Inner): void {
+  o.inner.v = o.inner.v + 1
+  i.v = i.v + 10
+}
+export function nested(): number {
+  const o: Outer = { inner: { v: 0 } }
+  twoPlaces(o, o.inner)
+  return o.inner.v
+}
+
+/** Row 28, control: two DISJOINT places of one local are fine. */
+export function setTwoInner(a: Inner, b: Inner): void {
+  a.v = 1
+  b.v = 2
+}
+export function usePair(): number {
+  const p: Pair = { l: { v: 0 }, r: { v: 0 } }
+  setTwoInner(p.l, p.r)
+  return p.l.v * 10 + p.r.v
 }

@@ -11,7 +11,7 @@ import { assignedOuterLocals } from "./loops.ts"
 import type { LeanNames } from "./lean-names.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { refuse } from "./refusal.ts"
-import { backwardModeOf, callsOf, placeRootId, postTerm, writeBacksOf } from "./backward-mode.ts"
+import { backwardModeOf, callsOf, placeRootId, postTerm, refuseLateWriteLambdas, writeBacksOf } from "./backward-mode.ts"
 import type { BackwardState } from "./backward-mode.ts"
 import { isNilType, isOptionType } from "./types.ts"
 
@@ -88,6 +88,8 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
   const mode = backwardModeOf(fn)
   if (mode.k === "refused") refuse("TSL-E501", mode.detail)
   const mutated = mode.k === "backward" ? mode.mutated : []
+  // A lambda that can throw carries the post-state at its creation: refused when a write can come after it.
+  if (mode.k === "backward") refuseLateWriteLambdas(fn, mutated, program)
   // The locals a call of a backward function writes back to (the caller's `let mut`s), and the parameters among them:
   // a parameter the function writes back to but does not return would lose the update to its own caller.
   const writtenBack = new Set<string>()

@@ -1,4 +1,4 @@
-import type { Place, TsirExpr, TsirFunction } from "@ts-lean/tsir"
+import type { Place, TsirExpr, TsirFunction, TsirStmt } from "@ts-lean/tsir"
 import { assertNever, refuse } from "./refusal.ts"
 import type { ProgramIndex } from "./program.ts"
 import type { DeclarationScope } from "./scope.ts"
@@ -114,10 +114,45 @@ function placeOf(expr: TsirExpr): Place | null {
 export function writeBacksOf(call: CallExpr, program: ProgramIndex): readonly (Place | null)[] {
   const callee = backwardCallee(String(call.callee), program)
   if (callee === undefined) return []
-  return callee.mutated.map((position) => {
+  const places = callee.mutated.map((position) => {
     const argument = call.args[position]
     return argument === undefined ? null : placeOf(argument)
   })
+  refuseOverlap(places)
+  return places
+}
+
+/** The names from the root local down: `o.inner.v` is `[o, inner, v]`. */
+function placePath(place: Place): readonly string[] {
+  switch (place.k) {
+    case "local":
+      return [String(place.local)]
+    case "field":
+      return [...placePath(place.base), place.name]
+    case "index":
+      return placePath(place.base)
+    default:
+      return assertNever(place, "place")
+  }
+}
+
+/** Two write-back places of one call that are the same place, or one inside the other (`f(c, c)`, `f(o, o.inner)`):
+ * both post-states are written back in turn and the later overwrites the earlier, where JavaScript has one object that
+ * both updates reached (`a.n += 1; b.n += 10` on one object is 11, not 10). R-UniqueParam (spec 007 §4) forbids such a
+ * call site, and a producer that does not enforce it is caught here, the last line (TSL-E500). */
+function refuseOverlap(places: readonly (Place | null)[]): void {
+  const paths = places.flatMap((place) => (place === null ? [] : [placePath(place)]))
+  for (let i = 0; i < paths.length; i++) {
+    for (let j = i + 1; j < paths.length; j++) {
+      const a = paths[i]!
+      const b = paths[j]!
+      const shared = Math.min(a.length, b.length)
+      if (a.slice(0, shared).every((name, k) => name === b[k])) {
+        const spell = (path: readonly string[]): string => `\`${[path[0]!.replace(/^l:/, ""), ...path.slice(1)].join(".")}\``
+        refuse("TSL-E500", `a call of a backward function passes overlapping places (${spell(a)} and ${spell(b)}) at two of its mutated positions: the two post-states would overwrite one another (spec 007 §4 R-UniqueParam)`)
+      }
+    }
+  }
 }
 
 /** The calls of the subtree `node`. A lambda's body is skipped unless `intoLambdas`: the walks over the statements of a
@@ -146,4 +181,120 @@ export function placeRootId(place: Place): string {
     default:
       return assertNever(place, "place")
   }
+}
+
+/* ------------------------------------------------------------------ *
+ * A lambda that carries the post-state it was created with
+ * ------------------------------------------------------------------ */
+
+/** Does evaluating `node` (lambda bodies included) write a mutated parameter, by an assignment to a place below it or
+ * by a call of a backward function writing it back? The roots written are added to `out`. */
+function writtenRoots(node: unknown, mutated: ReadonlySet<string>, program: ProgramIndex, out: Set<string> = new Set()): Set<string> {
+  if (Array.isArray(node)) {
+    for (const item of node) writtenRoots(item, mutated, program, out)
+    return out
+  }
+  if (typeof node !== "object" || node === null) return out
+  const record = node as Readonly<Record<string, unknown>>
+  if (record.k === "assign" && "target" in record) {
+    const root = placeRootId(record.target as Place)
+    if (mutated.has(root)) out.add(root)
+  } else if (record.k === "call" && "callee" in record) {
+    for (const place of writeBacksOf(record as unknown as CallExpr, program)) {
+      if (place !== null && mutated.has(placeRootId(place))) out.add(placeRootId(place))
+    }
+  }
+  for (const [key, value] of Object.entries(record)) if (key !== "type" && key !== "span") writtenRoots(value, mutated, program, out)
+  return out
+}
+
+/** Does a lambda's body (a nested lambda's too) end in a JavaScript throw that the emission pairs with the enclosing
+ * backward function's post-state: a `throw`, or a call of a function that throws (`lift`, or a backward one
+ * settled and rethrown with the caller's post-state)? */
+function throwsWithPost(lambdaNode: unknown, program: ProgramIndex): boolean {
+  const found = (node: unknown): boolean => {
+    if (Array.isArray(node)) return node.some(found)
+    if (typeof node !== "object" || node === null) return false
+    const record = node as Readonly<Record<string, unknown>>
+    if (record.k === "throw" && "value" in record) return true
+    // A backward callee can only rethrow when it throws itself: that one test decides both.
+    if (record.k === "call" && "callee" in record && String(record.callee).startsWith("v:") && program.throws(String(record.callee))) return true
+    return Object.entries(record).some(([key, value]) => key !== "type" && key !== "span" && found(value))
+  }
+  return found(lambdaNode)
+}
+
+const STATEMENT_KINDS: ReadonlySet<string> = new Set(["let", "assign", "expr", "if", "switch", "forOf", "loop", "break", "continue", "return", "throw", "try", "genBlock"])
+
+/** A non-empty list of statements (a block of a compound statement), as opposed to an expression position. */
+const isStatementList = (value: unknown): value is readonly TsirStmt[] =>
+  Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === "object" && item !== null && STATEMENT_KINDS.has((item as { readonly k: string }).k))
+
+/** The outermost lambdas of an expression position (a nested lambda is decided with the one around it). */
+function lambdasIn(node: unknown, out: unknown[] = []): readonly unknown[] {
+  if (Array.isArray(node)) {
+    for (const item of node) lambdasIn(item, out)
+    return out
+  }
+  if (typeof node !== "object" || node === null) return out
+  const record = node as Readonly<Record<string, unknown>>
+  if (record.k === "lambda") {
+    out.push(record)
+    return out
+  }
+  for (const [key, value] of Object.entries(record)) if (key !== "type" && key !== "span") lambdasIn(value, out)
+  return out
+}
+
+/** A lambda inside a backward function throws with the post-state the function had where the lambda was BUILT: Lean
+ * captures the value then. JavaScript keeps the mutation made after the closure is created and before it is called, so
+ * a lambda that ends in a throw is refused (`TSL-E500`) when a mutated parameter can be written between its creation and
+ * a call: a write in a statement that follows it (in the block or an enclosing one), in the same statement, or anywhere
+ * in a loop that also creates it. A lambda that cannot throw captures nothing of the post-state; one built after the
+ * last write is exact. Over-approximate by design (a write before the lambda in a loop body, or in the same `try`, also
+ * refuses it): a refusal is the sound minimum. */
+export function refuseLateWriteLambdas(fn: TsirFunction, mutated: readonly string[], program: ProgramIndex): void {
+  const roots = new Set(mutated)
+  const nameOf = (id: string): string => `\`${fn.params.find((p) => String(p.id) === id)?.name ?? id}\``
+  const check = (expr: unknown, later: ReadonlySet<string>): void => {
+    for (const lambda of lambdasIn(expr)) {
+      if (!throwsWithPost(lambda, program)) continue
+      if (later.size === 0) continue
+      refuse(
+        "TSL-E500",
+        `a lambda that can throw is built inside a backward function before a write to its mutated parameter ${[...later].map(nameOf).join(", ")}: the throw would carry the post-state at the lambda's creation, not the one JavaScript has when it is called`,
+      )
+    }
+  }
+  const block = (stmts: readonly TsirStmt[], later: ReadonlySet<string>): void => {
+    // `after[i]`: the roots written by the statements that follow stmts[i] in this block, and after the block.
+    const after: Set<string>[] = []
+    let running = new Set(later)
+    for (let i = stmts.length - 1; i >= 0; i--) {
+      after[i] = running
+      running = new Set([...running, ...writtenRoots(stmts[i], roots, program)])
+    }
+    stmts.forEach((stmt, i) => statement(stmt, after[i]!))
+  }
+  const statement = (stmt: TsirStmt, later: ReadonlySet<string>): void => {
+    // Within the statement itself anything may be written after the lambda is built (its own body included): its own
+    // writes count. A nested block is a loop's, a `try`'s, a `switch`'s: it may run again, or after the lambda is built,
+    // so the statement's writes count there too; a branch of an `if` runs once, and `block` sees the writes after the
+    // lambda inside it.
+    const here = new Set([...later, ...writtenRoots(stmt, roots, program)])
+    const headers: unknown[] = []
+    const blocks: (readonly TsirStmt[])[] = []
+    for (const [key, value] of Object.entries(stmt)) {
+      if (key === "cases") {
+        for (const c of value as readonly { readonly match: unknown; readonly body: readonly TsirStmt[] }[]) {
+          headers.push(c.match)
+          blocks.push(c.body)
+        }
+      } else if (isStatementList(value)) blocks.push(value)
+      else headers.push(value)
+    }
+    check(headers, here)
+    for (const list of blocks) block(list, stmt.k === "if" ? later : here)
+  }
+  block(fn.body, new Set())
 }

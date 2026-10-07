@@ -39,7 +39,8 @@ const NUMS: TsirType = { k: "array", elem: NUM, readonly: false } as TsirType
 
 const record = (name: string, fields: readonly [string, TsirType][]): TsirTypeDecl =>
   ({ k: "record", id: tid(name), name, fields: fields.map(([n, type]) => ({ name: n, type, optional: false })), exact: true }) as TsirTypeDecl
-const TYPES = [record("Counter", [["n", NUM]]), record("Inner", [["v", NUM]]), record("Outer", [["inner", INNER]])]
+const PAIR = rec("Pair")
+const TYPES = [record("Counter", [["n", NUM]]), record("Inner", [["v", NUM]]), record("Outer", [["inner", INNER]]), record("Pair", [["l", INNER], ["r", INNER]])]
 
 const e = (k: string, type: TsirType, rest: Record<string, unknown>): TsirExpr => ({ k, type, span: SPAN, ...rest }) as unknown as TsirExpr
 const lit = (value: number | string | boolean): TsirExpr => e("lit", typeof value === "number" ? NUM : typeof value === "string" ? STR : BOOL, { value })
@@ -97,6 +98,11 @@ function fn(name: string, params: readonly (readonly [string, TsirType])[], resu
 const cn = (c: string): TsirExpr => field(local(c, COUNTER), "n", NUM)
 const bumpCounter = (c: string): TsirStmt => assign(sub(at(c), "n"), num("add", cn(c), lit(1)))
 const C = [["c", COUNTER]] as const
+const OPT: TsirType = { k: "option", some: NUM, none: "undef" } as TsirType
+const kk = (name: string): TsirExpr => local(name, NUM)
+const B = (name: string): TsirExpr => call("bump", [local(name, COUNTER)], NUM)
+const counterOf = (k: number): TsirExpr => object("Counter", [["n", lit(k)]])
+const innerOf = (k: number): TsirExpr => object("Inner", [["v", lit(k)]])
 
 /** The hand-built TSIR of `fixtures/backward/probes.ts`, one function per probe row (see that file). */
 const FUNCTIONS: readonly TsirFunction[] = [
@@ -199,6 +205,145 @@ const FUNCTIONS: readonly TsirFunction[] = [
   ]),
   // Row 16: a forward function passes its own parameter at a mutated position
   fn("passThrough", C, NUM, [ret(call("bump", [local("c", COUNTER)], NUM))]),
+  // Row 21: a lambda that throws is built before a write to the mutated parameter and called after it
+  fn("lamLate", C, NUM, [
+    let_("f", FN, lambda([], [thr(lit("z"))], [])),
+    assign(sub(at("c"), "n"), num("add", cn("c"), lit(5))),
+    ret(call("f", [], NUM, "l:")),
+  ], { mutates: ["c"], throws: STR }),
+  fn("lamLate2", C, NUM, [
+    let_("f", FN, lambda([], [ret(call("fail", [], NUM))], [])),
+    assign(sub(at("c"), "n"), num("add", cn("c"), lit(5))),
+    ret(call("f", [], NUM, "l:")),
+  ], { mutates: ["c"], throws: STR }),
+  fn("lamLoop", C, NUM, [
+    let_("i", NUM, lit(0), true),
+    loop(num("lt", kk("i"), lit(3)), [
+      let_("f", FN, lambda([], [thr(lit("w"))], [])),
+      bumpCounter("c"),
+      when(strictEq(cn("c"), lit(2)), [ret(call("f", [], NUM, "l:"))]),
+      assign(at("i"), num("add", kk("i"), lit(1))),
+    ]),
+    ret(lit(0)),
+  ], { mutates: ["c"], throws: STR }),
+  fn("lamCarry", C, NUM, [
+    let_("g", FN, lambda([], [ret(lit(0))], []), true),
+    let_("i", NUM, lit(0), true),
+    loop(num("lt", kk("i"), lit(3)), [
+      bumpCounter("c"),
+      when(strictEq(kk("i"), lit(1)), [ret(call("g", [], NUM, "l:"))]),
+      assign(at("g"), lambda([], [thr(lit("w"))], [])),
+      assign(at("i"), num("add", kk("i"), lit(1))),
+    ]),
+    ret(lit(0)),
+  ], { mutates: ["c"], throws: STR }),
+  fn("lamInside", C, NUM, [
+    let_("f", FN, lambda([], [bumpCounter("c"), thr(lit("q"))], ["c"])),
+    ret(call("f", [], NUM, "l:")),
+  ], { mutates: ["c"], throws: STR }),
+  fn("lamBackward", C, NUM, [
+    let_("f", FN, lambda([], [run(call("bumpThenThrow", [counterOf(0)], VOID)), ret(lit(0))], [])),
+    assign(sub(at("c"), "n"), num("add", cn("c"), lit(5))),
+    ret(call("f", [], NUM, "l:")),
+  ], { mutates: ["c"], throws: STR }),
+  fn("lamBranchThen", C, NUM, [
+    let_("g", FN, lambda([], [ret(lit(0))], []), true),
+    when(num("ge", cn("c"), lit(0)), [assign(at("g"), lambda([], [thr(lit("z"))], []))]),
+    assign(sub(at("c"), "n"), num("add", cn("c"), lit(5))),
+    ret(call("g", [], NUM, "l:")),
+  ], { mutates: ["c"], throws: STR }),
+  fn("lamBranchElse", C, NUM, [
+    let_("g", FN, lambda([], [ret(lit(0))], []), true),
+    when(num("lt", cn("c"), lit(0)), [assign(sub(at("c"), "n"), lit(0))], [assign(at("g"), lambda([], [thr(lit("z"))], []))]),
+    assign(sub(at("c"), "n"), num("add", cn("c"), lit(5))),
+    ret(call("g", [], NUM, "l:")),
+  ], { mutates: ["c"], throws: STR }),
+  fn("lamSwitch", C, NUM, [
+    let_("g", FN, lambda([], [ret(lit(0))], []), true),
+    { k: "switch", scrutinee: cn("c"), cases: [{ match: { k: "literal", values: [0] }, body: [assign(at("g"), lambda([], [thr(lit("z"))], []))], fallsThrough: false }], default: [] } as unknown as TsirStmt,
+    assign(sub(at("c"), "n"), num("add", cn("c"), lit(5))),
+    ret(call("g", [], NUM, "l:")),
+  ], { mutates: ["c"], throws: STR }),
+  fn("lamIfAfter", C, NUM, [
+    when(num("ge", cn("c"), lit(0)), [
+      bumpCounter("c"),
+      let_("f", FN, lambda([], [ret(call("fail", [], NUM))], [])),
+      ret(call("f", [], NUM, "l:")),
+    ]),
+    ret(lit(0)),
+  ], { mutates: ["c"] }),
+  // Row 22: a throwing lambda built after the last write
+  fn("lamAfter", C, NUM, [
+    assign(sub(at("c"), "n"), num("add", cn("c"), lit(5))),
+    assign(sub(at("c"), "n"), num("add", cn("c"), lit(1))),
+    let_("f", FN, lambda([], [ret(call("fail", [], NUM))], [])),
+    ret(call("f", [], NUM, "l:")),
+  ], { mutates: ["c"] }),
+  // Row 23: a lambda that cannot throw, built before a write
+  fn("lamPureLate", C, NUM, [
+    let_("f", FN, lambda([], [ret(lit(5))], [])),
+    bumpCounter("c"),
+    ret(num("add", call("f", [], NUM, "l:"), cn("c"))),
+  ], { mutates: ["c"] }),
+  // Row 24: a lambda's `return` inside a backward function
+  fn("lambdaRet", C, NUM, [
+    bumpCounter("c"),
+    let_("f", FN, lambda([], [ret(lit(5))], [])),
+    ret(num("add", call("f", [], NUM, "l:"), cn("c"))),
+  ], { mutates: ["c"] }),
+  // Row 25: `return;` with an optional result
+  fn("optRet", C, OPT, [bumpCounter("c"), ret(null)], { mutates: ["c"] }),
+  // Row 26: a backward call in a loop condition
+  fn("whileCond", [], NUM, [
+    let_("c", COUNTER, counterOf(0)),
+    let_("i", NUM, lit(0), true),
+    loop(num("lt", B("c"), lit(4)), [assign(at("i"), num("add", kk("i"), lit(1)))]),
+    ret(num("add", num("mul", cn("c"), lit(100)), kk("i"))),
+  ]),
+  // Row 27: a backward call in a `let` initialiser inside a loop body
+  fn("loopLet", [], NUM, [
+    let_("c", COUNTER, counterOf(0)),
+    let_("s", NUM, lit(0), true),
+    let_("i", NUM, lit(0), true),
+    loop(num("lt", kk("i"), lit(3)), [let_("r", NUM, B("c")), assign(at("s"), num("add", kk("s"), kk("r"))), assign(at("i"), num("add", kk("i"), lit(1)))]),
+    ret(num("add", num("mul", kk("s"), lit(100)), cn("c"))),
+  ]),
+  // Row 28: overlapping write-back places
+  fn("twoWrites", [["a", COUNTER], ["b", COUNTER]], VOID, [
+    assign(sub(at("a"), "n"), num("add", cn("a"), lit(1))),
+    assign(sub(at("b"), "n"), num("add", cn("b"), lit(10))),
+  ], { mutates: ["a", "b"] }),
+  fn("alias", [], NUM, [
+    let_("c", COUNTER, counterOf(0)),
+    run(call("twoWrites", [local("c", COUNTER), local("c", COUNTER)], VOID)),
+    ret(cn("c")),
+  ]),
+  fn("threeWrites", [["a", COUNTER], ["b", COUNTER], ["d", COUNTER]], VOID, [
+    assign(sub(at("a"), "n"), num("add", cn("a"), lit(1))),
+    assign(sub(at("b"), "n"), num("add", cn("b"), lit(10))),
+    assign(sub(at("d"), "n"), num("add", cn("d"), lit(100))),
+  ], { mutates: ["a", "b", "d"] }),
+  fn("alias3", [], NUM, [
+    let_("c", COUNTER, counterOf(0)),
+    let_("e", COUNTER, counterOf(0)),
+    run(call("threeWrites", [local("c", COUNTER), local("e", COUNTER), local("c", COUNTER)], VOID)),
+    ret(cn("c")),
+  ]),
+  fn("twoPlaces", [["o", OUTER], ["i", INNER]], VOID, [
+    assign(sub(sub(at("o"), "inner"), "v"), num("add", field(field(local("o", OUTER), "inner", INNER), "v", NUM), lit(1))),
+    assign(sub(at("i"), "v"), num("add", field(local("i", INNER), "v", NUM), lit(10))),
+  ], { mutates: ["o", "i"] }),
+  fn("nested", [], NUM, [
+    let_("o", OUTER, object("Outer", [["inner", innerOf(0)]])),
+    run(call("twoPlaces", [local("o", OUTER), field(local("o", OUTER), "inner", INNER)], VOID)),
+    ret(field(field(local("o", OUTER), "inner", INNER), "v", NUM)),
+  ]),
+  fn("setTwoInner", [["a", INNER], ["b", INNER]], VOID, [assign(sub(at("a"), "v"), lit(1)), assign(sub(at("b"), "v"), lit(2))], { mutates: ["a", "b"] }),
+  fn("usePair", [], NUM, [
+    let_("p", PAIR, object("Pair", [["l", innerOf(0)], ["r", innerOf(0)]])),
+    run(call("setTwoInner", [field(local("p", PAIR), "l", INNER), field(local("p", PAIR), "r", INNER)], VOID)),
+    ret(num("add", num("mul", field(field(local("p", PAIR), "l", INNER), "v", NUM), lit(10)), field(field(local("p", PAIR), "r", INNER), "v", NUM))),
+  ]),
 ]
 
 const MODULE: TsirModule = moduleOf(REL, { types: TYPES, functions: FUNCTIONS })
@@ -384,6 +529,46 @@ describe("backward mode: what stays refused", () => {
     expect(r.detail).toContain("array element")
   })
 
+  it("row 21: a lambda that can throw, built before a write to a mutated parameter, is TSL-E500 (it would carry the creation-time post-state)", async () => {
+    for (const name of ["lamLate", "lamLate2", "lamLoop", "lamCarry", "lamInside", "lamBackward", "lamBranchThen", "lamBranchElse", "lamSwitch"]) {
+      const r = refusal(name)
+      expect(r.code, name).toBe("TSL-E500")
+      expect(r.detail, name).toContain("a lambda that can throw is built inside a backward function before a write to its mutated parameter `c`")
+    }
+    // What the refusal protects: Node keeps the mutation made after the closure is built (a Lean closure would carry 0, 0 and 1).
+    const js = await node()
+    const thrown = { lamLate: "z", lamLate2: "y", lamLoop: "w", lamCarry: "w", lamInside: "q", lamBackward: "x", lamBranchThen: "z", lamBranchElse: "z", lamSwitch: "z" }
+    for (const [name, expected] of [["lamLate", 5], ["lamLate2", 5], ["lamLoop", 2], ["lamCarry", 2], ["lamInside", 1], ["lamBackward", 5], ["lamBranchThen", 5], ["lamBranchElse", 5], ["lamSwitch", 5]] as const) {
+      const c = { n: 0 }
+      expect(observe(js[name]!, c).thrown, name).toBe(thrown[name])
+      expect(c.n, name).toBe(expected)
+    }
+  })
+
+  it("row 21 (limits): a lambda that cannot throw, or one built after the last write, is not refused", () => {
+    for (const name of ["lamPureLate", "lamAfter", "lamIfAfter", "lambdaThrow", "lambdaRet"]) expect(outcome(name).status, name).toBe("emitted")
+  })
+
+  it("row 28: a call passing the same local, or a place inside another, at two mutated positions is TSL-E500; disjoint places are not", () => {
+    for (const name of ["alias", "nested", "alias3"]) {
+      const r = refusal(name)
+      expect(r.code, name).toBe("TSL-E500")
+      expect(r.detail, name).toContain("overlapping places")
+    }
+    expect(refusal("alias").detail).toContain("`c` and `c`")
+    expect(refusal("nested").detail).toContain("`o` and `o.inner`")
+    // The callee itself is a perfectly good backward function; only the call site is refused (and so is its user: TSL-E507 is for users of a refused callee).
+    expect(outcome("twoWrites").status).toBe("emitted")
+    expect(outcome("usePair").status).toBe("emitted")
+  })
+
+  it("row 29: an effect summary that writes something that is not a parameter is TSL-E501", () => {
+    const m = moduleOf(REL, { types: TYPES, functions: [fn("stray", C, NUM, [ret(lit(0))], { mutates: ["zz"], owned: ["zz"] })] })
+    const o = translate([m]).declarations.get(`v:${REL}#stray`)!
+    expect(o.status === "refused" && o.code).toBe("TSL-E501")
+    expect(o.status === "refused" && o.detail).toContain("which is not a parameter")
+  })
+
   it("a user of a refused backward function is refused with it (TSL-E507), never emitted against a forward shape", () => {
     const m = moduleOf(REL, {
       types: TYPES,
@@ -514,6 +699,18 @@ describe("backward mode: the translation agrees with Node in the real Lean compi
       expect([observe(js.lambdaThrow!, c).thrown, c.n]).toEqual(["z", 1])
       throwsWith("lambdaThrow (counter 0)", "z", c.n)
     }
+    // Row 22: a throwing lambda built after the last write carries the final post-state.
+    {
+      const c = { n: 0 }
+      expect([observe(js.lamAfter!, c).thrown, c.n]).toEqual(["y", 6])
+      throwsWith("lamAfter (counter 0)", "y", c.n)
+    }
+    // Row 22, in a branch: built after the branch's own write, nothing written after it.
+    {
+      const c = { n: 0 }
+      expect([observe(js.lamIfAfter!, c).thrown, c.n]).toEqual(["y", 1])
+      throwsWith("lamIfAfter (counter 0)", "y", c.n)
+    }
     // Row 15: a forward caller lets the throw through (the post-state has nobody to reach).
     expect(observe(js.useThrow!).thrown).toBe("x")
     guards.push(guardOf("useThrow", `some (.error (.thrown (.str t))) => t == s "x"`))
@@ -522,7 +719,51 @@ describe("backward mode: the translation agrees with Node in the real Lean compi
     const result = await lean(text)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
-    expect(guards.length).toBe(9)
+    expect(guards.length).toBe(11)
+  })
+
+  it("rows 23-27 and 28 (control): lambdas, an optional `return;`, backward calls in a loop condition and a loop `let`, disjoint places", { timeout: 600000 }, async () => {
+    const js = await node()
+    const guards: string[] = []
+    const ok = (call: string, expected: unknown): number => guards.push(guardOf(call, `some (.ok v) => v == n (${expected})`))
+    // Row 23: a lambda that cannot throw, built before a write: f() + c.n = 5 + 1, post-state 1.
+    {
+      const c = { n: 0 }
+      const r = js.lamPureLate!(c) as number
+      expect(r).toBe(6)
+      guards.push(guardOf("lamPureLate (ε := Empty) (counter 0)", `some (.ok (v, p)) => v == n (${r}) && p.n == n (${c.n})`))
+    }
+    // Row 24: a lambda's `return` is its own: the result pairs with the post-state once, at the function's return.
+    {
+      const c = { n: 0 }
+      const r = js.lambdaRet!(c) as number
+      expect(r).toBe(6)
+      guards.push(guardOf("lambdaRet (ε := Empty) (counter 0)", `some (.ok (v, p)) => v == n (${r}) && p.n == n (${c.n})`))
+    }
+    // Row 25: `return;` with an optional result is `none`, and the post-state is the mutated one.
+    {
+      const c = { n: 4 }
+      expect(js.optRet!(c)).toBeUndefined()
+      guards.push(guardOf("optRet (ε := Empty) (counter 4)", `some (.ok (v, p)) => v.isNone && p.n == n (${c.n})`))
+    }
+    // Row 26: bump(c) < 4 as a loop condition: the write-back reaches the next test and the loop body: n = 4, i = 3.
+    expect(js.whileCond!()).toBe(403)
+    ok("whileCond (ε := Empty)", js.whileCond!())
+    // Row 27: `const r = bump(c)` in a loop body: s = 1 + 2 + 3, c.n = 3.
+    expect(js.loopLet!()).toBe(603)
+    ok("loopLet (ε := Empty)", js.loopLet!())
+    // Row 28 (control): disjoint places of one local are both written back.
+    expect(js.usePair!()).toBe(12)
+    ok("usePair (ε := Empty)", js.usePair!())
+    // Row 28 (what the refusal protects): one object reached twice is 11 in JavaScript; two write-backs would give 10.
+    expect(js.alias!()).toBe(11)
+    expect(js.nested!()).toBe(11)
+    expect(js.alias3!()).toBe(101)
+    const text = [header(), moduleText(MODULE).join("\n"), ...prelude, ...guards].join("\n")
+    const result = await lean(text)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+    expect(guards.length).toBe(6)
   })
 
   it("control: a guard that contradicts Node fails (the throw path carries the mutated value, not the entry value)", { timeout: 600000 }, async () => {
