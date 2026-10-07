@@ -1,9 +1,11 @@
-import { spawnSync } from "node:child_process"
+import { main } from "../check-builtin-ids.mjs"
 
 export const title = "built-in ids parsed only by the catalogue"
 
-export function run() {
-  const result = spawnSync(process.execPath, ["scripts/check-builtin-ids.mjs"], { stdio: "inherit" })
-  if (result.error !== undefined) throw result.error
-  return result.status ?? 1
+/**
+ * Runs the gate in this process (no child process, no cwd-relative path) and returns its exit status.
+ * @param {string[]} [argv] the gate's arguments (`--root <dir>`, `--self-test`); the runner passes none
+ */
+export function run(argv = []) {
+  return main(argv)
 }

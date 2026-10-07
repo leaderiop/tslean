@@ -726,6 +726,41 @@ describe("PROTOCOL §8 and the exported lists", () => {
     for (const entry of APPEND_ONLY) expect(section8, entry).toContain(entry)
   })
 
+  // PROTOCOL §8 "Append-only files": the backticked tokens that name a file. Templated tokens (`<area>`, `NN-<slug>`) are
+  // extension points: each is a family of NEW files, so it overlaps nothing and is not an APPEND_ONLY entry.
+  const appendOnlyParagraph = section8.slice(section8.indexOf("**Append-only files**"), section8.indexOf("**Regenerated artifacts**"))
+  const namedFiles = [...appendOnlyParagraph.matchAll(/`([^`\s]+)`/g)]
+    .map((match) => match[1] as string)
+    .filter((token) => token.includes("/") || /\.(?:md|lean|toml|yaml|ts|mjs|json)$/.test(token))
+  const TEMPLATED_EXTENSION_POINTS: Record<string, string> = {
+    // one file per area, each new: two areas never edit the same file (the shared edit is the import line in es/index.ts, an entry)
+    "packages/tsir/src/builtins/es/<area>.ts": "a new file per area of the ES catalogue",
+    // library adapters, one new file per area, auto-loaded: no shared line
+    "packages/front/src/registry/<area>.ts": "a new file per library area, auto-loaded",
+    // one new file per CLI command, auto-loaded
+    "packages/cli/src/commands/<name>.ts": "a new file per command, auto-loaded",
+    // one new module per gate, auto-discovered by name (scripts/run-check.mjs is never edited)
+    "scripts/check-steps/NN-<slug>.mjs": "a new module per gate, auto-discovered",
+    // one new grid file per area
+    "scripts/grids/<area>.mjs": "a new file per grid area",
+  }
+
+  it("every concrete append-only path PROTOCOL §8 names is an APPEND_ONLY entry", () => {
+    expect(appendOnlyParagraph.length).toBeGreaterThan(200)
+    expect(namedFiles.length).toBeGreaterThan(15)
+    const concrete = namedFiles.filter((token) => !token.includes("<"))
+    expect(concrete).toContain("packages/tsir/src/builtins/es/index.ts")
+    for (const token of concrete) expect(APPEND_ONLY, token).toContain(token)
+    // the allow-list is exactly the templated tokens §8 names: no rot in either direction
+    expect(namedFiles.filter((token) => token.includes("<")).sort()).toEqual(Object.keys(TEMPLATED_EXTENSION_POINTS).sort())
+    for (const token of Object.keys(TEMPLATED_EXTENSION_POINTS)) expect(APPEND_ONLY, token).not.toContain(token)
+  })
+
+  it("the catalogue index is an APPEND_ONLY entry", () => {
+    expect(APPEND_ONLY).toContain("packages/tsir/src/builtins/es/index.ts")
+    expect(section8).toContain("packages/tsir/src/builtins/es/index.ts")
+  })
+
   it("lists exactly the six regenerated globs of D-11 and names each glob and generator in §8", () => {
     expect(REGENERATED.map((entry) => entry.glob)).toEqual([
       "fixtures/golden/tsir/**",
