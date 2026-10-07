@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 12 | 2 | 0 | 0 | 0 | 0 | 13 | 0 | 27 | 52 % |
+| [TRK](epics/TRK/README.md) | 12 | 1 | 0 | 0 | 0 | 0 | 14 | 0 | 27 | 55 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 16 | 0 | 23 | 71 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 13 | 0 | 0 | 0 | 0 | 0 | 18 | 0 | 31 | 61 % |
 | [OUT](epics/OUT/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 11 | 48 % |
 | [SRC](epics/SRC/README.md) | 1 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 63 | 5 | 0 | 0 | 0 | 0 | 109 | 0 | 177 | 68 % |
+| **all** | 63 | 4 | 0 | 0 | 0 | 0 | 110 | 0 | 177 | 68 % |
 
-Sizes: S = 99, M = 56, L = 22 · remaining effort ≈ 71.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 99, M = 56, L = 22 · remaining effort ≈ 71 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -90,7 +90,7 @@ Sizes: S = 99, M = 56, L = 22 · remaining effort ≈ 71.5 agent-days (S = ½, M
 | T22 | PROTOCOL §7/§9 leave three process gaps: (a) nothing says an acceptance box may be ticked… | T-TRK-20 (`todo`) | open |
 | T23 | Test stability. `packages/drt/test/probe.test.ts` "an oracle line with no request pending… | T-TRK-23 (`done`) | closed |
 | T24 | Test stability. `packages/drt/test/tsrunner.test.ts` settle and timer-chain tests (the "a… | T-TRK-24 (`claimed`) | open |
-| T25 | Test stability. `packages/cli/test/report.test.ts` F6 asserts absolute wall-clock bounds:… | T-TRK-25 (`claimed`) | open |
+| T25 | Test stability. `packages/cli/test/report.test.ts` F6 asserts absolute wall-clock bounds:… | T-TRK-25 (`done`) | closed |
 | T26 | Test stability. The smt and cli tests that run a real Z3 solve or re-solve and were not c… | T-TRK-26 (`todo`) | open |
 | B1 | `ts-lean analyze` crashes (exit 1, no report) on `f(x: number, u: bigint)` with an `ensur… | T-BUG-01 (`done`) | closed |
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
@@ -262,7 +262,7 @@ Sizes: S = 99, M = 56, L = 22 · remaining effort ≈ 71.5 agent-days (S = ½, M
 - **W16** — T-FLOW-13 ✓, T-BLT-18 ✓, T-BLT-19 ✓, T-CHK-11 ✓, T-OUT-05 ✓
 - **W17** — T-BLT-08 ✓, T-CHK-24 ✓, T-CHK-28, T-OUT-06 ✓
 - **W18** — T-BLT-09 ✓, T-RUN-05 ✓, T-OUT-03, T-SRC-04
-- **W19** — T-TRK-12, T-TRK-22 ✓, T-TRK-25, T-FLOW-21, T-BLT-11, T-BLT-12, T-BLT-22, T-BLT-23, T-BLT-27, T-RUN-06, T-CHK-12, T-OUT-10, T-SRC-EXIT
+- **W19** — T-TRK-12, T-TRK-22 ✓, T-TRK-25 ✓, T-FLOW-21, T-BLT-11, T-BLT-12, T-BLT-22, T-BLT-23, T-BLT-27, T-RUN-06, T-CHK-12, T-OUT-10, T-SRC-EXIT
 - **W20** — T-BLT-14, T-OUT-07
 - **W21** — T-BLT-15
 - **W22** — T-CHK-22, T-OUT-08
@@ -319,7 +319,7 @@ T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T
 | [T-TRK-22](epics/TRK/tasks/T-TRK-22-smt-replay-solver-timeout-under-load.md) | The smt replay-inputs NaN-counterexample test bounds its solver per test, so Z3 `unknown` at high load cannot flake it and a real `unknown` is still a failure | `done` | T-TRK-22-impl | S |  | W19 | T-TRK-06, T-RUN-05 | D-01 | T21 | — |
 | [T-TRK-23](epics/TRK/tasks/T-TRK-23-probe-unsolicited-line-assertion-deterministic.md) | The probe test for an unsolicited oracle line awaits an explicit event instead of a time window, and a real regression still fails it | `done` | impl-T-TRK-23 | S |  | W13 | T-RUN-03 | D-01 | T23 | — |
 | [T-TRK-24](epics/TRK/tasks/T-TRK-24-tsrunner-settle-tests-load-tolerant.md) | The drt tsrunner settle and timer-chain tests have load-tolerant bounds that still fail on a real regression | `claimed` | impl-T-TRK-24 | S |  | W2 | T-TRK-06 | D-01 | T24 | — |
-| [T-TRK-25](epics/TRK/tasks/T-TRK-25-report-wide-input-bounds-not-wall-clock.md) | The report wide-input tests (F6 seeded sweep and recorded()) prove boundedness by operation count or a same-process ratio, not by absolute wall-clock bounds, and still fail on a quadratic or unbounded walk | `claimed` | impl-T-TRK-25 | S |  | W19 | T-TRK-06, T-RUN-05 | D-01 | T25 | — |
+| [T-TRK-25](epics/TRK/tasks/T-TRK-25-report-wide-input-bounds-not-wall-clock.md) | The report wide-input tests (F6 seeded sweep and recorded()) prove boundedness by operation count or a same-process ratio, not by absolute wall-clock bounds, and still fail on a quadratic or unbounded walk | `done` | impl-T-TRK-25 | S |  | W19 | T-TRK-06, T-RUN-05 | D-01 | T25 | — |
 | [T-TRK-26](epics/TRK/tasks/T-TRK-26-smt-tests-bound-solver-per-call.md) | The remaining smt and cli tests that run a real Z3 solve or re-solve pass an explicit solver bound from one shared test constant, so Z3 `unknown` at high load cannot flake them and a real `unknown` is still a failure | `todo` | — | S |  | W29 | T-TRK-22, T-PIPE-07 | D-01 | T26 | — |
 | [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W38 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26 | D-01, D-10, D-11, D-12 | — | — |
 
