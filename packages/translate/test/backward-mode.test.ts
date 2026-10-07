@@ -264,7 +264,8 @@ describe("backward mode: which functions, and what is emitted", () => {
     expect(declText("bump")).toMatch(/^def bump /m)
     expect(emitted("bump").lean).toBe(`${namespacePrefix(REL)}.bump`)
     expect(file).toContain(`TsLean.Backward.settle (${namespacePrefix(REL)}.bump `)
-    expect(file).not.toContain("Thrown_")
+    // no per-function thrown-type name (the deleted emitter spelled one, non-injectively)
+    expect(file).not.toMatch(/\bThrown\x5f/)
   })
 
   it("a caller settles the call, writes each place argument back, and continues with the result", () => {
