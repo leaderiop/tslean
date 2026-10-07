@@ -593,25 +593,25 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
  * are not primitive. Exported for `alias-chains.test.ts` only. */
 export function primitiveDeclaration(ctx: LowerContext, id: string): boolean {
   const types = typeTable(declarations(ctx.types))
-  // A recursion guard, not an alias walk (the lens does every resolution): an option can hold a ref back
-  // to its own alias (`X = option(ref X)`, or a ring `A = option(ref B)`, `B = option(ref A)`), which the
-  // decoder accepts. An id met again while it is being decided is not primitive.
-  const deciding = new Set<string>()
-  const decide = (next: string): boolean => {
-    if (deciding.has(next)) return false
-    deciding.add(next)
-    try {
-      const resolved = types.resolve({ k: "ref", decl: next as TypeId })
-      switch (resolved.k) {
-        case "decl": return resolved.decl.k === "enum"
-        case "type": return isPrimitiveIdentityType(resolved.ty, { isEnumDecl: decide })
-        case "unresolved": return false
-      }
-    } finally {
-      deciding.delete(next)
-    }
+  // Iterative, so a chain or a ring of any number of declarations is total (a recursion per declaration
+  // overflows the stack at a few thousand). The lens does every alias resolution; this loop only follows
+  // what a resolved structural type holds: an option peels to its payload, and a reference payload is one
+  // more declaration to decide. It is not an alias walk (no declaration is read here). An option can hold a
+  // ref back to its own alias (`X = option(ref X)`, or a ring `A = option(ref B)`, `B = option(ref A)`),
+  // which the decoder accepts: an id met again is not primitive.
+  const decided = new Set<string>()
+  let next = id
+  for (;;) {
+    if (decided.has(next)) return false
+    decided.add(next)
+    const resolved = types.resolve({ k: "ref", decl: next as TypeId })
+    if (resolved.k === "decl") return resolved.decl.k === "enum"
+    if (resolved.k === "unresolved") return false
+    let held: TsirType = resolved.ty
+    while (held.k === "option") held = held.some
+    if (held.k !== "ref") return isPrimitiveIdentityType(held)
+    next = held.decl
   }
-  return decide(id)
 }
 
 /** `typeof x === "…"` and `x._tag === "…"` lower to typeTest nodes; numeric

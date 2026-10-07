@@ -18,7 +18,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { isPrimitiveType, resolveDecl, typeTable, unaliased } from "@ts-lean/tsir"
 import type { Diagnostic, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
-import { WRAPPER_TYPE_MAX_NESTING, WRAPPER_TYPE_MAX_NODES, attachSpecAnnotations, renderWrapperType } from "../src/specs.ts"
+import { WRAPPER_TYPE_MAX_CHARS, WRAPPER_TYPE_MAX_NESTING, WRAPPER_TYPE_MAX_NODES, attachSpecAnnotations, renderWrapperType, wrapperDeclarations } from "../src/specs.ts"
 import { declaredHolder, primitiveDeclaration, recordElementKey } from "../src/lower/expr.ts"
 import { makeLowerContext, type LowerContext } from "../src/lower/context.ts"
 import { checkIdentityEquality, isPrimitiveIdentityType } from "../src/ownership/identity.ts"
@@ -33,6 +33,15 @@ function repositoryRoot(): string {
 }
 
 const CHAIN_LENGTHS = [1, 8, 9, 16, 40] as const
+
+/** The CPU time this thread has used, in milliseconds: a bound on work that a loaded machine (the suite shares
+ * its cores with other agents' checks) does not stretch the way a wall clock is. Falls back to the wall clock
+ * where `process.threadCpuUsage` is missing. */
+function cpuMillis(): number {
+  const read = (process as unknown as { readonly threadCpuUsage?: () => { readonly user: number; readonly system: number } }).threadCpuUsage
+  const usage = typeof read === "function" ? read() : undefined
+  return usage === undefined ? Date.now() : (usage.user + usage.system) / 1000
+}
 
 // ---------------------------------------------------------------------------------------------
 // Synthetic TSIR: alias chains and modules.
@@ -222,6 +231,21 @@ describe("spec wrapper (T-SRC-05)", () => {
       for (let i = 1; i <= levels; i++) decls.push(alias(`D${i}`, tuple(ref(`D${i - 1}`), ref(`D${i - 1}`))))
       return decls
     }
+    // Interleaved: every level holds an array, an option and a bare reference to the level below.
+    const interleaved = (levels: number): TsirTypeDecl[] => {
+      const decls = [alias("I0", NUM)]
+      for (let i = 1; i <= levels; i++) {
+        const below = ref(`I${i - 1}`)
+        decls.push(alias(`I${i}`, tuple({ k: "array", elem: below, readonly: false }, { k: "option", some: below, none: "null" }, below)))
+      }
+      return decls
+    }
+    // Arrays only: Jk = [Jk-1[], Jk-1[]].
+    const arrayDoubling = (levels: number): TsirTypeDecl[] => {
+      const decls = [alias("J0", NUM)]
+      for (let i = 1; i <= levels; i++) decls.push(alias(`J${i}`, tuple({ k: "array", elem: ref(`J${i - 1}`), readonly: false }, { k: "array", elem: ref(`J${i - 1}`), readonly: false })))
+      return decls
+    }
     const cases: ReadonlyArray<readonly [string, readonly TsirTypeDecl[], string]> = [
       ["T = [T, T]", [alias("T", tuple(ref("T"), ref("T")))], "T"],
       ["T = [T, T, T]", [alias("T", tuple(ref("T"), ref("T"), ref("T")))], "T"],
@@ -232,6 +256,8 @@ describe("spec wrapper (T-SRC-05)", () => {
       ["a doubling DAG of 20 declarations", doubling(20), "D20"],
       ["a doubling DAG of 40 declarations", doubling(40), "D40"],
       ["a doubling DAG of 40 declarations behind a 40-alias chain", [...doubling(40), ...aliasChain("H", 40, ref("D40"))], "H40"],
+      ["an interleaved array/option/tuple doubling DAG of 40 declarations", interleaved(40), "I40"],
+      ["an array-only doubling DAG of 40 declarations", arrayDoubling(40), "J40"],
     ]
     for (const [name, decls, start] of cases) {
       const module = moduleOf(decls)
@@ -253,6 +279,99 @@ describe("spec wrapper (T-SRC-05)", () => {
     expect(renderWrapperType(ref("D10"), dag)).toBe(ten)
   })
 
+  it("spec wrapper: the work budget is exact, shared by every descent, and counts the lens's alias hops", () => {
+    const none = moduleOf([])
+    const tupleOf = (width: number, elem: TsirType = NUM): TsirType => ({ k: "tuple", elems: Array.from({ length: width }, () => elem), readonly: false })
+    const arrayOf = (elem: TsirType): TsirType => ({ k: "array", elem, readonly: false })
+    const optionOf = (some: TsirType): TsirType => ({ k: "option", some, none: "undef" })
+    // One unit per type visited: a tuple costs 1 + its width. 9 999 numbers fit the budget exactly, 10 000 do not.
+    const fits = renderWrapperType(tupleOf(WRAPPER_TYPE_MAX_NODES - 1), none)
+    expect(fits).toBeDefined()
+    expect(fits?.length).toBe(2 + 6 * (WRAPPER_TYPE_MAX_NODES - 1) + 2 * (WRAPPER_TYPE_MAX_NODES - 2))
+    expect(renderWrapperType(tupleOf(WRAPPER_TYPE_MAX_NODES), none)).toBeUndefined()
+    expect(renderWrapperType(tupleOf(WRAPPER_TYPE_MAX_NODES + 1), none)).toBeUndefined()
+    // The budget is shared by the enclosing array, option and tuple: one level more takes the same tuple over.
+    expect(renderWrapperType(arrayOf(tupleOf(WRAPPER_TYPE_MAX_NODES - 2)), none)).toBeDefined()
+    expect(renderWrapperType(arrayOf(tupleOf(WRAPPER_TYPE_MAX_NODES - 1)), none)).toBeUndefined()
+    expect(renderWrapperType(optionOf(tupleOf(WRAPPER_TYPE_MAX_NODES - 2)), none)).toBeDefined()
+    expect(renderWrapperType(optionOf(tupleOf(WRAPPER_TYPE_MAX_NODES - 1)), none)).toBeUndefined()
+    expect(renderWrapperType({ k: "tuple", elems: [tupleOf(WRAPPER_TYPE_MAX_NODES - 2)], readonly: false }, none)).toBeDefined()
+    expect(renderWrapperType({ k: "tuple", elems: [tupleOf(WRAPPER_TYPE_MAX_NODES - 1)], readonly: false }, none)).toBeUndefined()
+    expect(renderWrapperType({ k: "tuple", elems: [NUM, tupleOf(WRAPPER_TYPE_MAX_NODES - 2)], readonly: false }, none)).toBeUndefined()
+    // The lens's hops are charged to the same budget: a tuple (1) over a chain of N aliases (N lookups) ending
+    // at a number (1) costs N + 2.
+    const chain = (length: number): TsirModule => moduleOf(aliasChain("C", length, NUM))
+    expect(renderWrapperType(tupleOf(1, head("C", WRAPPER_TYPE_MAX_NODES - 2)), chain(WRAPPER_TYPE_MAX_NODES - 2))).toBe("[number]")
+    expect(renderWrapperType(tupleOf(1, head("C", WRAPPER_TYPE_MAX_NODES - 1)), chain(WRAPPER_TYPE_MAX_NODES - 1))).toBeUndefined()
+    // Two references to a chain pay for it twice (a chain of 4 000 aliases three times fits, five times does not).
+    expect(renderWrapperType(tupleOf(2, head("C", 4_000)), chain(4_000))).toBe("[number, number]")
+    expect(renderWrapperType(tupleOf(3, head("C", 4_000)), chain(4_000))).toBeUndefined()
+  })
+
+  it("spec wrapper: the lens's alias hops are bounded, however many references reach a long chain", () => {
+    const tuple = (elems: TsirType[]): TsirType => ({ k: "tuple", elems, readonly: false })
+    const timed = (name: string, type: TsirType, module: TsirModule): string | undefined => {
+      const began = cpuMillis()
+      const text = renderWrapperType(type, module)
+      expect(cpuMillis() - began, name).toBeLessThan(1000)
+      return text
+    }
+    // 10 000 references to the head of a 10 000-alias chain (a stall of tens of seconds without the charge).
+    const long = moduleOf(aliasChain("C", 10_000, NUM))
+    expect(timed("10 000 refs to a 10 000 chain", tuple(Array.from({ length: 10_000 }, () => head("C", 10_000))), long)).toBeUndefined()
+    // ... the same under an array, an option and a single reference.
+    expect(timed("array of a 10 000 chain", { k: "array", elem: head("C", 10_000), readonly: false }, long)).toBeUndefined()
+    expect(timed("10 000 chain", head("C", 10_000), long)).toBeUndefined()
+    // 10 000 DISTINCT heads of one 10 000-chain: the sum of their lengths is about 5 x 10^7 lookups.
+    expect(timed("10 000 distinct heads", tuple(Array.from({ length: 10_000 }, (_, i) => head("C", i + 1))), long)).toBeUndefined()
+    expect(timed("array of 10 000 distinct heads, deepest first", tuple(Array.from({ length: 10_000 }, (_, i) => head("C", 10_000 - i))), long)).toBeUndefined()
+    // 1 000-chain variants: a tuple of 10 000 references, then 10 000 distinct heads of the chain.
+    const medium = moduleOf(aliasChain("M", 1_000, NUM))
+    expect(timed("10 000 refs to a 1 000 chain", tuple(Array.from({ length: 10_000 }, () => head("M", 1_000))), medium)).toBeUndefined()
+    expect(timed("1 000 distinct heads of a 1 000 chain", tuple(Array.from({ length: 1_000 }, (_, i) => head("M", i + 1))), medium)).toBeUndefined()
+    expect(timed("5 refs to a 1 000 chain", tuple(Array.from({ length: 5 }, () => head("M", 1_000))), medium)).toBe("[number, number, number, number, number]")
+    // A chain nearly as long as the budget still renders (the lookups are the only cost), alone.
+    expect(timed("a 9 000 chain", head("M", 1_000), medium)).toBe("number")
+    expect(timed("a 9 000 chain", head("C", 9_000), long)).toBe("number")
+    // The same chain walked by an alias cycle of 10 000, and a tuple of references to it.
+    const ring = moduleOf(aliasChain("R", 10_000, ref("R10000")))
+    expect(timed("a 10 000 alias cycle", head("R", 10_000), ring)).toBeUndefined()
+    expect(timed("10 000 refs to a 10 000 alias cycle", tuple(Array.from({ length: 10_000 }, () => head("R", 10_000))), ring)).toBeUndefined()
+  })
+
+  it("spec wrapper: the rendered text is bounded in size", () => {
+    expect(WRAPPER_TYPE_MAX_CHARS).toBe(1_048_576)
+    const none = moduleOf([])
+    const literal = (length: number): TsirType => ({ k: "lit", value: "x".repeat(length) })
+    // Pinned from both sides: a literal of MAX - 2 characters is MAX with its quotes, and fits.
+    expect(renderWrapperType(literal(WRAPPER_TYPE_MAX_CHARS - 2), none)?.length).toBe(WRAPPER_TYPE_MAX_CHARS)
+    expect(renderWrapperType(literal(WRAPPER_TYPE_MAX_CHARS - 1), none)).toBeUndefined()
+    expect(renderWrapperType(literal(5 * WRAPPER_TYPE_MAX_CHARS), none)).toBeUndefined()
+    // A shared doubling DAG over a large literal: a few visits, a string that would not fit in memory.
+    // D0 = a 128 KiB literal, Dk = [Dk-1, Dk-1]: D1 fits, D2 is over, and so is everything above,
+    // without a throw (`RangeError: Invalid string length`) and without the seconds it took to get there.
+    const alias = (name: string, target: TsirType): TsirTypeDecl => ({ k: "alias", id: typeId(name), name, target })
+    const decls: TsirTypeDecl[] = [alias("D0", literal(WRAPPER_TYPE_MAX_CHARS / 8))]
+    for (let i = 1; i <= 12; i++) decls.push(alias(`D${i}`, { k: "tuple", elems: [ref(`D${i - 1}`), ref(`D${i - 1}`)], readonly: false }))
+    const module = moduleOf(decls)
+    const began = cpuMillis()
+    expect(renderWrapperType(ref("D0"), module)).toBeDefined()
+    expect(renderWrapperType(ref("D1"), module)).toBeDefined()
+    for (let i = 2; i <= 12; i++) expect(renderWrapperType(ref(`D${i}`), module), `D${i}`).toBeUndefined()
+    // A megabyte literal at the bottom of 40 levels, with arrays and options between.
+    const big: TsirTypeDecl[] = [alias("E0", literal(WRAPPER_TYPE_MAX_CHARS - 2))]
+    for (let i = 1; i <= 40; i++) {
+      const below = ref(`E${i - 1}`)
+      big.push(alias(`E${i}`, { k: "tuple", elems: [{ k: "array", elem: below, readonly: false }, { k: "option", some: below, none: "undef" }], readonly: false }))
+    }
+    expect(renderWrapperType(ref("E40"), moduleOf(big))).toBeUndefined()
+    expect(cpuMillis() - began).toBeLessThan(1000)
+    // The text is bounded in total, not per piece: small pieces add up.
+    const pieces = (count: number): TsirType => ({ k: "tuple", elems: Array.from({ length: count }, () => literal(1000)), readonly: false })
+    expect(renderWrapperType(pieces(500), none)?.length).toBeGreaterThan(500_000)
+    expect(renderWrapperType(pieces(1000), none)).toBeUndefined()
+  })
+
   it("spec wrapper: a chain ending at a record, union, enum or unknown id stays unknown", () => {
     const base: TsirTypeDecl[] = [recordDecl("Rec"), recordDecl("Variant"), unionDecl("Uni", "Variant"), enumDecl("En")]
     for (const [name, end] of [["Rec", ref("Rec")], ["Uni", ref("Uni")], ["En", ref("En")], ["Missing", ref("Missing")]] as const) {
@@ -269,9 +388,9 @@ describe("spec wrapper (T-SRC-05)", () => {
     }
     // A structural type next to the declarations is unaffected.
     expect(renderWrapperType(NUM, moduleOf(base))).toBe("number")
-    // The type table is an optional argument: the same answer with a prebuilt one.
+    // The declarations are an optional argument: the same answer with a prebuilt table.
     const module = moduleOf([...base, ...aliasChain("C", 9, NUM)])
-    expect(renderWrapperType(head("C", 9), module, typeTable(module.types))).toBe("number")
+    expect(renderWrapperType(head("C", 9), module, wrapperDeclarations(module))).toBe("number")
   })
 
   it("spec wrapper: nesting deeper than eight from TypeScript source keeps its spec types", async () => {
@@ -486,6 +605,39 @@ describe("front lowering reads the declaration lens (T-SRC-05)", () => {
       expect(primitiveDeclaration(ctx, typeId("RingA"))).toBe(false)
       // The holder of these is still the lens's answer: no declaration.
       for (const name of ["SelfOpt", "RingA", "Ring40_1"]) expect(declaredHolder(ctx, ref(name)), name).toBeUndefined()
+    })
+  }, 60_000)
+
+  it("front lowering: primitiveDeclaration is total on option chains and rings of any size", async () => {
+    // Each declaration of an option chain holds the next one: a recursion per declaration overflows the
+    // stack at a few thousand, so the descent is iterative and the lens does every resolution.
+    const dir = project(ELEMENT_SOURCE)
+    await withLowering(join(dir, "tsconfig.json"), dir, undefined, ({ ctx, decls }) => {
+      const mode = declByName(decls, "Mode")
+      const option = (target: TsirType, none: "undef" | "null" = "undef"): TsirType => ({ k: "option", some: target, none })
+      const add = (name: string, target: TsirType): void => {
+        decls.set(typeId(name), { k: "alias", id: typeId(name), name, target })
+      }
+      for (const size of [5_000, 50_000, 200_000]) {
+        // `Chain<size>_k = option(Chain<size>_k-1)`, `_0 = option(Mode)`; a ring closes `_1` back to `_size`; a
+        // mixed chain alternates an option with a pure alias of the next declaration.
+        add(`Chain${size}_0`, option({ k: "ref", decl: mode.id }))
+        for (let i = 1; i <= size; i++) add(`Chain${size}_${i}`, option(ref(`Chain${size}_${i - 1}`), i % 2 === 0 ? "null" : "undef"))
+        for (let i = 1; i <= size; i++) add(`Ring${size}_${i}`, option(ref(`Ring${size}_${i % size + 1}`)))
+        add(`Mixed${size}_0`, { k: "ref", decl: mode.id })
+        for (let i = 1; i <= size; i++) add(`Mixed${size}_${i}`, i % 2 === 0 ? ref(`Mixed${size}_${i - 1}`) : option(ref(`Mixed${size}_${i - 1}`)))
+        for (const [name, expected] of [[`Chain${size}_${size}`, true], [`Chain${size}_0`, true], [`Ring${size}_1`, false], [`Ring${size}_${size}`, false], [`Mixed${size}_${size}`, true]] as const) {
+          const began = cpuMillis()
+          expect(primitiveDeclaration(ctx, typeId(name)), name).toBe(expected)
+          expect(cpuMillis() - began, name).toBeLessThan(1000)
+        }
+        // The equality over a ring is refused, over a chain that ends at an enum it lowers.
+        const identity = (name: string) => checkIdentityEquality(ref(name), ref(name), { isEnumDecl: (id) => primitiveDeclaration(ctx, id) })
+        expect(identity(`Chain${size}_${size}`).ok).toBe(true)
+        const refused = identity(`Ring${size}_1`)
+        expect(refused.ok).toBe(false)
+        if (!refused.ok) expect(refused.code).toBe("TSL-E303")
+      }
     })
   }, 60_000)
 

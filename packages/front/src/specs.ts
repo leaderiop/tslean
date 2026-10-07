@@ -5,7 +5,7 @@ import { join, resolve } from "node:path"
 import * as os from "node:os"
 import * as workerThreads from "node:worker_threads"
 import { RESULT_LOCAL, idName, typeTable, withContentHash } from "@ts-lean/tsir"
-import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirType, TypeTable } from "@ts-lean/tsir"
+import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
 import { SyntaxKind } from "./tsapi.ts"
 import type { Node, SourceFile } from "./tsapi.ts"
 import { lowerExpr } from "./lower/expr.ts"
@@ -408,39 +408,77 @@ export function collectExactBoundaries(program: TsirProgram, repoRoot: string): 
  * structurally, so this bound is what ends it. 64 is the structural bound `@ts-lean/drt` uses. */
 export const WRAPPER_TYPE_MAX_NESTING = 64
 
-/** How many types one `renderWrapperType` call may visit before it gives up and renders `unknown`. The
- * nesting bound limits depth, not work: a branching alias (`type T = [T, T]`) or a shared doubling DAG
- * (`D1 = [D0, D0]`, `D2 = [D1, D1]`, ...) is small to write and exponential to expand. Rendering `unknown`
- * is always sound (the wrapper only loses precision), and 10 000 visits admit a ten-level doubling tuple
- * (2 047 visits) with room to spare. Precedent: `@ts-lean/drt`'s `MAX_NODES`. */
+/** How much work one `renderWrapperType` call may do before it gives up and renders `unknown`: one unit per
+ * type visited (a reference is charged instead by the declarations the lens looks up to resolve it, so a
+ * chain of N aliases costs N, not 1). The nesting bound limits depth, not work: a branching alias
+ * (`type T = [T, T]`), a shared doubling DAG (`D1 = [D0, D0]`, `D2 = [D1, D1]`, ...) or a tuple of thousands
+ * of references to a long alias chain is small to write and expensive to expand. Rendering `unknown` is
+ * always sound (the wrapper only loses precision), and 10 000 units admit a ten-level doubling tuple (4 094
+ * units) with room to spare. Precedent: `@ts-lean/drt`'s `MAX_NODES`. */
 export const WRAPPER_TYPE_MAX_NODES = 10_000
+
+/** How many characters one `renderWrapperType` call may produce, summed over every piece of text it builds,
+ * before it gives up and renders `unknown`. The work budget counts types, not their size: a doubling DAG
+ * over a one-megabyte literal is a few visits and a string that does not fit in memory. This bound makes the
+ * rendered text, and the copying that builds it, a constant (1 MiB); the largest wrapper type any golden
+ * needs is under a hundred characters. */
+export const WRAPPER_TYPE_MAX_CHARS = 1_048_576
+
+interface WrapperBudget {
+  /** Types visited plus alias-chain declarations looked up. */
+  visited: number
+  /** Characters of text produced so far. */
+  chars: number
+}
+
+/** The declarations of a module by id, for `renderWrapperType` (built once per module by the caller). */
+export function wrapperDeclarations(module: TsirModule): ReadonlyMap<string, TsirTypeDecl> {
+  return new Map(module.types.map((decl) => [decl.id, decl]))
+}
 
 /** The TypeScript text of a TSIR type for a spec wrapper's parameter, or `undefined` when the wrapper
  * falls back to `unknown`: a record, union or enum declaration, an unknown id, an alias cycle, an
- * unsupported kind, nesting beyond `WRAPPER_TYPE_MAX_NESTING`, or more than `WRAPPER_TYPE_MAX_NODES`
- * types visited. Aliases resolve through the declaration lens (`types`, built once per module by the
- * caller; defaults to the module's own table). Exported for `alias-chains.test.ts` only, not from the
- * package index. */
-export function renderWrapperType(type: TsirType, module: TsirModule, types: TypeTable = typeTable(module.types)): string | undefined {
-  return renderNested(type, types, 0, { visited: 0 })
+ * unsupported kind, nesting beyond `WRAPPER_TYPE_MAX_NESTING`, more than `WRAPPER_TYPE_MAX_NODES` units
+ * of work, or more than `WRAPPER_TYPE_MAX_CHARS` characters of text. Aliases resolve through the declaration
+ * lens over `decls` (a module's declarations by id, built once per module by the caller; defaults to
+ * the module's own), and the lens's every declaration lookup is charged to the work budget. Exported for
+ * `alias-chains.test.ts` only, not from the package index. */
+export function renderWrapperType(type: TsirType, module: TsirModule, decls: ReadonlyMap<string, TsirTypeDecl> = wrapperDeclarations(module)): string | undefined {
+  const budget: WrapperBudget = { visited: 0, chars: 0 }
+  // The lens asks this table for one declaration per alias hop: charging here bounds the lens's work by the
+  // budget (over budget, the lookup finds nothing and the lens stops, an unresolved reference).
+  const types = typeTable({ resolve: (id) => (++budget.visited > WRAPPER_TYPE_MAX_NODES ? undefined : decls.get(id)) })
+  return renderNested(type, types, 0, budget)
 }
 
-function renderNested(type: TsirType, types: TypeTable, depth: number, budget: { visited: number }): string | undefined {
+/** Count the characters of a piece of text against the budget: the text, or `undefined` over `WRAPPER_TYPE_MAX_CHARS`. */
+function emit(budget: WrapperBudget, text: string): string | undefined {
+  budget.chars += text.length
+  return budget.chars > WRAPPER_TYPE_MAX_CHARS ? undefined : text
+}
+
+function renderNested(type: TsirType, types: TypeTable, depth: number, budget: WrapperBudget): string | undefined {
   if (depth > WRAPPER_TYPE_MAX_NESTING) return undefined
+  if (type.k === "ref") {
+    // An alias chain costs no depth, and its cost in work is the declarations the lens looks up (charged
+    // by the table): only the structure it ends at is rendered.
+    const resolved = types.resolve(type)
+    return resolved.k === "type" ? renderNested(resolved.ty, types, depth, budget) : undefined
+  }
   budget.visited++
   if (budget.visited > WRAPPER_TYPE_MAX_NODES) return undefined
   switch (type.k) {
-    case "num": return "number"
-    case "bigint": return "bigint"
-    case "str": return "string"
-    case "bool": return "boolean"
-    case "undef": return "undefined"
-    case "null": return "null"
-    case "void": return "void"
-    case "lit": return JSON.stringify(type.value)
+    case "num": return emit(budget, "number")
+    case "bigint": return emit(budget, "bigint")
+    case "str": return emit(budget, "string")
+    case "bool": return emit(budget, "boolean")
+    case "undef": return emit(budget, "undefined")
+    case "null": return emit(budget, "null")
+    case "void": return emit(budget, "void")
+    case "lit": return emit(budget, JSON.stringify(type.value))
     case "array": {
       const elem = renderNested(type.elem, types, depth + 1, budget)
-      return elem === undefined ? undefined : `${type.readonly ? "readonly " : ""}(${elem})[]`
+      return elem === undefined ? undefined : emit(budget, `${type.readonly ? "readonly " : ""}(${elem})[]`)
     }
     case "tuple": {
       const elems: string[] = []
@@ -449,18 +487,13 @@ function renderNested(type: TsirType, types: TypeTable, depth: number, budget: {
         if (text === undefined) return undefined
         elems.push(text)
       }
-      return `${type.readonly ? "readonly " : ""}[${elems.join(", ")}]`
+      return emit(budget, `${type.readonly ? "readonly " : ""}[${elems.join(", ")}]`)
     }
     case "option": {
       const some = renderNested(type.some, types, depth + 1, budget)
       if (some === undefined) return undefined
       const none = type.none === "undef" ? "undefined" : type.none === "null" ? "null" : "undefined | null"
-      return `(${some}) | ${none}`
-    }
-    case "ref": {
-      const resolved = types.resolve(type)
-      // An alias chain costs no depth: only the structure it ends at is rendered.
-      return resolved.k === "type" ? renderNested(resolved.ty, types, depth, budget) : undefined
+      return emit(budget, `(${some}) | ${none}`)
     }
     default:
       return undefined
@@ -576,12 +609,12 @@ export async function attachSpecAnnotations(
   if (annotated.length > 0) {
     const wrappers: Wrapper[] = []
     let content = ""
-    const tables = new Map<TsirModule, TypeTable>()
+    const tables = new Map<TsirModule, ReadonlyMap<string, TsirTypeDecl>>()
     for (const entry of annotated) {
       specs.set(entry.fn, { requires: [], ensures: [], failed: false })
-      // The declaration lens of a module, built once for all of its annotated functions.
+      // The declarations of a module by id, built once for all of its annotated functions.
       let types = tables.get(entry.module)
-      if (types === undefined) tables.set(entry.module, (types = typeTable(entry.module.types)))
+      if (types === undefined) tables.set(entry.module, (types = wrapperDeclarations(entry.module)))
       const resultType = renderWrapperType(entry.fn.result, entry.module, types) ?? "unknown"
       const params = [`${RESULT_NAME}: ${resultType}`, ...entry.fn.params.map((p) => `${p.name}: ${renderWrapperType(p.type, entry.module, types) ?? "unknown"}`)]
       for (const annotation of entry.lines) {
