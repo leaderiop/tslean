@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { afterAll, describe, expect, it, vi } from "vitest"
 
-import { catalogueImportFindings, findAll, main, formSpecFindings, idLiteralFindings, lex, lexBoth, parseFormIds, selfTest, SPEC_SOURCES } from "../scripts/check-builtin-ids.mjs"
+import { catalogueImportFindings, findAll, main, formSpecFindings, idLiteralFindings, lex, lexBoth, MAX_NEST, MAX_READINGS, parseFormIds, selfTest, SPEC_SOURCES } from "../scripts/check-builtin-ids.mjs"
 import { run as runStep83, title as step83Title } from "../scripts/check-steps/83-builtin-ids.mjs"
 
 const REPO = resolve(import.meta.dirname, "..")
@@ -529,6 +529,31 @@ describe("built-in id gate (scripts/check-builtin-ids.mjs, check step 83)", () =
     // the covered list names the spellings of both gaps
     const covered = bullet("Covered spellings", "Closed residue")
     for (const spelling of ["b! / 2", "x++ / 2", "f()! / 2", '("x:" + kind) + "es/"', '"x:" + (kind + "es/")', '"lib:" + ["es/"][0]', '`${"lib:"}${"es/"}`', '`#${"constructor"}`']) expect(covered, spelling).toContain(spelling)
+  })
+
+  it("rule (a): the bounds are exact, a number is an operand of a chain, an unclosed call is read as no call", () => {
+    const f = "packages/cli/src/x.ts"
+    // review (T-BLT-28): MAX_NEST is the nesting the reader follows; one level more is a finding of its own, on harmless text too
+    expect(MAX_NEST).toBe(64)
+    expect(MAX_READINGS).toBe(64)
+    expect(idLiteralFindings(f, `const a = ${"(".repeat(MAX_NEST)}"x"${")".repeat(MAX_NEST)} + "y"\n`)).toEqual([])
+    const deep = idLiteralFindings(f, `const a = ${"(".repeat(MAX_NEST + 1)}"x"${")".repeat(MAX_NEST + 1)} + "y"\n`)
+    expect(deep).toHaveLength(1)
+    expect(deep[0]).toMatch(/^packages\/cli\/src\/x\.ts:1: id-literal: .*cannot read/)
+    // the line of a "cannot read" finding is the line of the operand that made the chain unreadable
+    const table = (n: number) => `[${Array.from({ length: n }, (_, k) => `"v${k}"`).join(", ")}][i]`
+    const crowded = idLiteralFindings(f, `const a = 1\nconst b = ${table(20)} +\n  ${table(20)}\n`)
+    expect(crowded).toHaveLength(1)
+    expect(crowded[0]).toMatch(/^packages\/cli\/src\/x\.ts:3: id-literal: .*cannot read/)
+    // a number is an operand that reads as empty, like a name: the chain goes on after it
+    for (const text of ['"lib:" + 1 + "es/"', '"x:" + 1.5 + "es/"', '"lib:" + 0x10 + n + "es/"']) expect(idLiteralFindings(f, `const a = ${text}\n`), text).toHaveLength(1)
+    // a call, a join or a group that is never closed is not a call: total, no finding where no fragment completes
+    for (const text of ['"lib:".concat("es/"', '["lib:"].join(', '"lib:".concat(', '"lib:" + ["es/"', '("lib:" + "es/"']) {
+      const found = idLiteralFindings(f, `const a = ${text}\n`)
+      expect(Array.isArray(found), text).toBe(true)
+    }
+    expect(idLiteralFindings(f, 'const a = "lib:".concat("es/"\n')).toEqual([])
+    expect(idLiteralFindings(f, 'const a = ["lib:"].join(\n')).toEqual([])
   })
 
   it("rule (a): the new readings run in a planted file of the sandbox gate", () => {
