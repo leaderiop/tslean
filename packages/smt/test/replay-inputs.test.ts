@@ -72,10 +72,23 @@ function fixture(
   return { tsir, path: join(dir, "index.ts") }
 }
 
+// T-TRK-22: the solver's own bound (Z3 `(set-option :timeout)`, wall-clock), not vitest's per-test
+// timeout, decided the NaN-counterexample test at high load. solve.ts and reify.ts default to 5000 ms
+// per solver call; `solveQueries` of the NaN test takes 2.1 to 2.6 s at idle (load average 14 to 15,
+// 3 runs, see the T-TRK-22 handoff), so a loaded machine (load average about 180) pushed a call past
+// 5000 ms, Z3 answered `unknown` and the test failed although it passes alone. 30_000 ms gives each call six times
+// the default and stays below the 60_000 ms per-test timeouts of this file, which still bound a hang.
+// It is a bound, not a retry: an `unknown` that persists at 30_000 ms makes `refute` throw below, so a
+// real inability to decide still fails the test. Never raise it to hide a verdict that is not REFUTED.
+const SOLVER_TIMEOUT_MS = 30_000
+
 async function refute(tsir: TsirModule, path: string, name: string) {
-  const [spec] = await solveQueries(tsir, name, 3)
+  const [spec] = await solveQueries(tsir, name, 3, { timeoutMs: SOLVER_TIMEOUT_MS })
   if (spec?.kind !== "counterexample") throw new Error(`expected a counterexample, got ${JSON.stringify(spec)}`)
-  return { spec, evidence: await replayCounterexample(path, tsir, name, { model: spec.model, depth: spec.depth, query: "spec", exact: spec.exact }, { target }) }
+  return {
+    spec,
+    evidence: await replayCounterexample(path, tsir, name, { model: spec.model, depth: spec.depth, query: "spec", exact: spec.exact }, { target, timeoutMs: SOLVER_TIMEOUT_MS }),
+  }
 }
 
 describe("replay of unconstrained and non-integer inputs (T-PS-11)", () => {
