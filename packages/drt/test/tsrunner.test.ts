@@ -647,8 +647,10 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
         expect(outs[1]).toMatchObject({ k: "returned", value: 1 })
         expect(runner.faults()).toHaveLength(1)
         expect(runner.faults()[0]!.message).toMatch(/blocked the worker for more than \d+ ms/)
-        // A settle that ran on the call budget (60 s) would take a minute; the bound is settleMs + SETTLE_SLACK_MS (1000 ms). Half the budget is the bound on that hang, whatever the load.
-        expect(took).toBeLessThan(30000)
+        // A settle that ran on the call budget (60 s) would take a minute; the bound is settleMs + SETTLE_SLACK_MS (1000 ms, written out here
+        // on purpose: the bound must not move with a changed constant). The load margin on top is scaled and still far below the budget, so neither a settle on the
+        // budget nor a slack grown to many seconds passes.
+        expect(took).toBeLessThan(scaled(50) + 1000 + scaled(1000))
         expect(runner.restarts).toBe(1)
         runner.close()
       }, scaled(40000))
