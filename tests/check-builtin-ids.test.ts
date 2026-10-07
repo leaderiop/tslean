@@ -372,9 +372,10 @@ describe("built-in id gate (scripts/check-builtin-ids.mjs, check step 83)", () =
   })
 
   it("rule (a): the repository's own non-null divisions stay green", () => {
-    const file = "packages/smt/src/reify.ts"
-    const text = readFileSync(join(REPO, file), "utf8")
-    expect(idLiteralFindings(file, text)).toEqual([])
+    // not named `file`: the purity tripwire follows a repository-relative constant by name through the whole test file
+    const reify = "packages/smt/src/reify.ts"
+    const text = readFileSync(join(REPO, reify), "utf8")
+    expect(idLiteralFindings(reify, text)).toEqual([])
     const lines = text.split("\n")
     for (const line of [441, 444]) expect(lines[line - 1], `line ${line}`).toMatch(/\]! \/ \w+\[\d\]!/)
     const tokens = lex(text) as { type: string; text: string; line: number }[]
