@@ -11,23 +11,38 @@
  *     TypeScript parser reads them: string, template and regular-expression literals count; comments never do, so a
  *     comment may cite `x:es/ObjectConstructor#keys`. Tests, goldens and scripts are not scanned (they spell real ids to test
  *     the parser). `pkg:` ids are not covered (Effect adapter rows spell them).
- *     Covered spellings, beyond one literal holding the fragment (T-BLT-27):
+ *     Covered spellings, beyond one literal holding the fragment (T-BLT-27, T-BLT-28):
  *     - a regular expression literal after a statement header `)` (`if (ok) /^lib:es\//.test(id)`, `while`, `for`,
  *       `for await`, `with`) and after a block `}` (a function, class or control-flow body), which the lexer tells
  *       from a division (`(a + b) / 2`, `xs[i] / 2`, `{ a: 1 }.a / 2`, `` `${a}` / 2 ``) by what the bracket closed;
+ *     - a slash after a postfix `!`, `++` or `--` that follows an expression on the same line (`b! / 2`, `x++ / 2`,
+ *       `f()! / 2`, `vals[0]! / vals[1]!`) is a division, which the lexer tells from a prefix operator before a regular
+ *       expression (`!/^lib:es\//.test(s)`, `if (ok) !/x:es\//.test(s)`, `x = !/re/`, and `x\n++/re/`, `x\n!/re/` where the
+ *       line break ends the statement) by the token before the operator and its line; `!=` and `!==` are not postfix;
  *     - text assembled from pieces, each reported as "assembled" at the line of its first piece: a `+` chain of string
  *       and template literals (an operand that is not a literal reads as empty: `"x:" + kind + "es/"` is `x:es/`), a
  *       template literal's chunks across its substitutions (`` `lib:${p}es/` ``), `"lib:".concat("es/")` (any number of
- *       `.concat`s) and `["x:", "es/"].join("")` (a separator that is not a literal reads as empty).
+ *       `.concat`s) and `["x:", "es/"].join("")` (a separator that is not a literal reads as empty);
+ *     - the same text assembled through a parenthesised group (`("x:" + kind) + "es/"`, `"x:" + (kind + "es/")`,
+ *       `("lib:") + ("es/")`, `("lib:").concat("es/")`), an indexed array (`"lib:" + ["es/"][0]`: the indexed element
+ *       when the index is a number, every element otherwise; an array added to a string or `.join`ed reads as its
+ *       elements joined), a literal or a chain inside a template substitution (`` `${"lib:"}${"es/"}` ``,
+ *       `` `#${"constructor"}` ``; a substitution holding an identifier or a call reads as empty) and a conditional or
+ *       logical operand (`(c ? "x:" : "y:") + "es/"`, `(x || "lib:") + "es/"`: every branch is one reading, the condition
+ *       before a `?` is not a value), to any depth up to 64 levels and 64 readings at once; a chain nested deeper or
+ *       reading more ways is itself a finding, not a hang.
  *     Closed residue (stated, not hidden):
  *     - a `/` after a `)` or `}` the lexer cannot classify (a `{` after `:`, which is `case 1: {` or an object value, an
  *       unbalanced bracket) is read BOTH ways, as a regular expression and, from that slash on, as a division, and a
  *       fragment found in either reading is reported (fail closed: a false red is fixed by rewording; a false green is
  *       the bug). More than 16 such slashes in one file is itself a finding, not a hang. An undecided slash inside a
- *       template substitution is read as a regular expression only. A postfix `x++ / 2` is read as a regular expression.
+ *       template substitution is read as a regular expression only.
+ *     - operands the reader does not read, each pinned green by a test: a call's arguments (`"lib:" + f("es/")`), the
+ *       result of a method (`"lib:" + g("es/").trim()`, `"lib:".trim() + "es/"`), a spread (`"lib:" + [..."es/"]`), a
+ *       property read from an object literal (`"lib:" + { k: "es/" }.k`) and a literal held by a name
+ *       (`const a = "es/"; "lib:" + a`: values read from other statements or modules).
  *     - outside the gate's reach (it catches the idiom, not an adversary): `String.fromCharCode`, `.split().reverse()`,
- *       character arithmetic, `eval`-built text, `s += "es/"` across statements, other string methods on a literal,
- *       and values read from other modules.
+ *       character arithmetic, `eval`-built text, `s += "es/"` across statements, and other string methods on a literal.
  *     The assembled-text check does not run inside `packages/tsir/src/builtins/**`, which spells ids on purpose.
  * (b) `form-id`: `FORM_IDS` (`packages/tsir/src/builtins/forms.ts`) and the specifications agree both ways. Every
  *     `FormId` is named in backticks in EL-COMP-014 §6.3, EL-COMP-015 or EL-COMP-012 §6 (`Array.<member>[:variant]`
@@ -89,6 +104,9 @@ function isHeaderParen(tokens) {
   return prev.text === "await" && before?.text === "for"
 }
 
+/** The operators that are postfix after an expression and prefix elsewhere (`!` is the non-null assertion; `++` and `--` are one token each). */
+const POSTFIX_OPERATORS = new Set(["!", "++", "--"])
+
 /** How a `/` after `prev` reads: a regular expression (`re`), a division (`div`) or `either` (an undecidable closing bracket). */
 function slashReading(prev) {
   if (prev === undefined) return "re"
@@ -98,6 +116,23 @@ function slashReading(prev) {
   if (prev.text === "]") return "div"
   if (prev.text === ")" || prev.text === "}") return prev.ends === "stmt" ? "re" : prev.ends === "expr" ? "div" : "either"
   return "re"
+}
+
+/**
+ * How a `/` placed right after `tokens[k]` reads (`slashReading` of that token, looking through postfix operators).
+ * A `!`, `++` or `--` is postfix when it follows, on the same line, a token that ends an expression, and then the slash
+ * reads as that token's slash does (`b! / 2`, `x++ / 2`, `f()! / 2`: a division); on a new line (`x\n++/re/`, `x\n!/re/`: the
+ * parser starts a new statement, TypeScript included) or after a token that does not end an expression (`if (ok) !/re/`,
+ * `x = !/re/`, `a, !/re/`) it is a prefix operator, and a prefix operator is followed by an operand: a regex. The walk
+ * back over a run of operators (`a!! / 2`) crosses each operator once.
+ */
+function slashAfter(tokens, k) {
+  let m = k
+  while (m >= 0 && tokens[m].type === "p" && POSTFIX_OPERATORS.has(tokens[m].text)) {
+    if (tokens[m].nl === true || m === 0) return "re"
+    m--
+  }
+  return slashReading(tokens[m])
 }
 
 /** Pops the innermost `open` bracket (and anything left open above it) off `stack`; returns its kind, `unknown` when none is open. */
@@ -144,7 +179,15 @@ export function lexBoth(text) {
   /** One reading of `text` from `begin`; only the primary reading (`canFork`) forks. */
   function reading(begin, canFork, seed) {
     const tokens = seed === undefined ? [] : [seed]
-    const push = (type, start, end, extra) => tokens.push({ type, text: text.slice(start, end), line: lineAt(start), ...extra })
+    /** The line the previous token ends on (0 before the first); a token on a later line carries `nl`. */
+    let endLine = seed === undefined ? 0 : lineAt(begin - 1)
+    const push = (type, start, end, extra) => {
+      const line = lineAt(start)
+      const token = { type, text: text.slice(start, end), line, ...extra }
+      if (endLine > 0 && line > endLine) token.nl = true
+      endLine = type === "tpl" || type === "str" ? lineAt(Math.max(start, end - 1)) : line
+      tokens.push(token)
+    }
     /** Lexes code from `i`; with `untilBrace`, stops after the `}` that closes the enclosing `${`. */
     function code(i, untilBrace, depth) {
       const stack = []
@@ -163,7 +206,7 @@ export function lexBoth(text) {
         }
         if (c === "`") { i = template(i, depth); continue }
         if (c === "/") {
-          const how = slashReading(tokens[tokens.length - 1])
+          const how = slashAfter(tokens, tokens.length - 1)
           let asRegex = how === "re"
           if (how === "either") {
             asRegex = canFork
@@ -189,6 +232,7 @@ export function lexBoth(text) {
         if (/[A-Za-z_$#]/.test(c)) { let j = i + 1; while (j < text.length && /[A-Za-z0-9_$]/.test(text[j])) j++; push("id", i, j); i = j; continue }
         if (/[0-9]/.test(c)) { let j = i + 1; while (j < text.length && /[0-9A-Za-z_.]/.test(text[j])) j++; push("num", i, j); i = j; continue }
         if (c === "}" && untilBrace && counts["{"] === 0) return i + 1
+        if ((c === "+" || c === "-") && next === c) { push("p", i, i + 2); i += 2; continue }
         if (c === "(") open("(", isHeaderParen(tokens) ? "header" : "expr")
         else if (c === "[") open("[", "expr")
         else if (c === "{") open("{", braceKind(tokens[tokens.length - 1]))
@@ -231,8 +275,13 @@ export function lex(text) {
 
 const CLOSER = { "(": ")", "[": "]", "{": "}" }
 const isLiteralStart = (token) => token !== undefined && (token.type === "str" || (token.type === "tpl" && token.first))
-const isLiteralEnd = (token) => token !== undefined && (token.type === "str" || (token.type === "tpl" && token.last))
 const isPunct = (token, text) => token !== undefined && token.type === "p" && token.text === text
+/** The tokens that end one value of an expression inside a group, an array or a substitution: `a ? b : c`, `a || b`, `a, b`. */
+const VALUE_SEPARATORS = new Set(["?", ":", "|", "&", ","])
+/** A group, array, argument list or substitution nested deeper than this is not read; the file gets a finding instead (the reader recurses once per level). */
+export const MAX_NEST = 64
+/** A chain that reads more than this many ways at once (every conditional operand doubles them) is not read; the file gets a finding instead. */
+export const MAX_READINGS = 64
 /** The text a string token or a template chunk holds, without its delimiters. */
 function inner(token) {
   let s = token.text
@@ -246,15 +295,25 @@ function inner(token) {
 }
 
 /**
- * The texts the code of one token list assembles from literal pieces, each `{ line, text, pieces }` (`pieces` are the
- * single string tokens and template chunks it is made of, `line` is the line of the first):
- * - a `+` chain of one or more literals: string and template literals joined, a template literal contributing its
- *   chunks across the substitutions (`` `lib:${p}es/` `` is `lib:es/`); any other operand (an identifier, a member or call
- *   chain, a parenthesised or indexed expression) is empty (`"x:" + kind + "es/"` is `x:es/`);
- * - `<literal>.concat(...)` (any number of times): the receiver and the literals of the arguments, joined;
- * - `[...].join(sep)`: the literals of each element, joined by the literal `sep` (no argument: `,`; a `sep` that is not a
- *   literal is empty).
- * Brackets are matched in one pass; nested groups are opaque.
+ * The texts the code of one token list assembles from literal pieces. Each is `{ chain, line, text, pieces }` (`chain`
+ * is the token the chain starts at, shared by the readings of one chain; `pieces` are the single string tokens and
+ * template chunks it is made of, `line` is the line of the first), or `{ line, unreadable }`
+ * for an expression the reader gave up on (nested deeper than MAX_NEST, or read more than MAX_READINGS ways).
+ *
+ * A chain is operands joined by `+`; it starts at any operand that is not itself a later operand of a chain read from
+ * further left. An operand reads as:
+ * - a string or template literal: its text; a template contributes its chunks and, between them, what its substitutions
+ *   read as (`` `lib:${"es/"}` `` is `lib:es/`; a substitution holding an identifier or a call reads as empty);
+ *   `<literal>.concat(...)` (any number of times) appends the arguments;
+ * - a parenthesised group: what its content reads as. The content is a list of values separated by `?`, `:`, `||`, `&&`,
+ *   `??`, `,`; each value is itself a chain, and every value is one way the group reads (so `(c ? "x:" : "y:") + "es/"`
+ *   is `x:es/` and `y:es/`); the condition before a `?` is not a value;
+ * - an array literal: followed by an index `[i]`, the indexed element when `i` is a number, every element otherwise
+ *   (the index is not evaluated); followed by `.join(sep)`, its elements joined by `sep` (no argument: `,`; a `sep` that
+ *   is not a literal reads as empty); alone, its elements joined by `,` (an array added to a string);
+ * - anything else (an identifier, a number, a call, a member or a group with any other suffix, an object literal): empty,
+ *   and the chain goes on after it (`"x:" + kind + "es/"` is `x:es/`).
+ * A chain with at least two pieces is recorded once for each way it reads. Brackets are matched in one pass.
  */
 function assembledTexts(tokens) {
   const out = []
@@ -270,73 +329,177 @@ function assembledTexts(tokens) {
     } else if (token.type === "p" && token.text in CLOSER) openStack.push(i)
     else if (token.type === "p" && openStack.length > 0 && CLOSER[tokens[openStack[openStack.length - 1]].text] === token.text) match[openStack.pop()] = i
   })
-  const literalAt = (j) => {
-    if (tokens[j].type === "str") return { parts: [inner(tokens[j])], next: j + 1 }
-    const chunks = chunksOf.get(tokens[j].tid)
-    return { parts: chunks.map((k) => inner(tokens[k])), next: chunks[chunks.length - 1] + 1 }
+  const unreadable = new Set()
+  /** One way an expression reads: the pieces, in order, and the line of the first. */
+  const blank = () => ({ p: [], line: 0 })
+  const piece = (text, line) => ({ p: [text], line })
+  const append = (a, b) => {
+    if (a.p.length === 0) a.line = b.line
+    for (const text of b.p) a.p.push(text)
   }
-  /** The literal pieces at the top level of tokens `[from, to)` (nested groups are skipped). */
-  const literalsIn = (from, to) => {
-    const parts = []
-    for (let k = from; k < to; k++) {
-      if (isLiteralStart(tokens[k])) { const lit = literalAt(k); parts.push(...lit.parts); k = lit.next - 1 }
-      else if (tokens[k].type === "p" && tokens[k].text in CLOSER && match[k] >= 0) k = match[k]
-    }
-    return parts
+  /** Every reading of `a` followed by every reading of `b`; the readings of `a` are extended in place when `b` reads one way. Only a product of two or more readings with two or more is bounded (by MAX_READINGS); one reading times a long table is not. */
+  const cross = (a, b, line) => {
+    if (b.length === 1) { for (const r of a) append(r, b[0]); return a }
+    if (a.length === 1 && a[0].p.length === 0) return b
+    let list = b
+    if (a.length > 1 && a.length * b.length > MAX_READINGS) { unreadable.add(line); list = b.slice(0, Math.max(1, Math.floor(MAX_READINGS / a.length))) }
+    if (list.length === 1) { for (const r of a) append(r, list[0]); return a }
+    const product = []
+    for (const r of a) for (const q of list) { const c = { p: r.p.slice(), line: r.line }; append(c, q); product.push(c) }
+    return product
   }
-  /** The index after an operand that is not a literal (an identifier or number, a group, and `.name`, call and index suffixes), or -1. */
-  const skipOperand = (j) => {
-    const token = tokens[j]
-    let k
-    if (token === undefined) return -1
-    if (token.type === "id" || token.type === "num") k = j + 1
-    else if ((isPunct(token, "(") || isPunct(token, "[")) && match[j] >= 0) k = match[j] + 1
-    else return -1
+  const isMemberCall = (j, name) => isPunct(tokens[j], ".") && tokens[j + 1]?.type === "id" && tokens[j + 1].text === name && isPunct(tokens[j + 2], "(") && match[j + 2] >= 0
+  /** The index after the `.name`, call and index suffixes that start at `k`. */
+  const suffixEnd = (k) => {
     for (;;) {
       if (isPunct(tokens[k], ".") && tokens[k + 1]?.type === "id") k += 2
       else if ((isPunct(tokens[k], "(") || isPunct(tokens[k], "[")) && match[k] >= 0) k = match[k] + 1
       else return k
     }
   }
-  const isMemberCall = (j, name) => isPunct(tokens[j], ".") && tokens[j + 1]?.type === "id" && tokens[j + 1].text === name && isPunct(tokens[j + 2], "(") && match[j + 2] >= 0
-  const record = (line, text, pieces) => out.push({ line, text, pieces })
-
-  for (let i = 0; i < n; i++) {
-    const token = tokens[i]
-    if (isLiteralStart(token) && !(isPunct(tokens[i - 1], "+") && isLiteralEnd(tokens[i - 2]))) {
-      const pieces = []
-      let j = i
-      for (;;) {
-        if (isLiteralStart(tokens[j])) {
-          const lit = literalAt(j)
-          pieces.push(...lit.parts)
-          j = lit.next
-          while (isMemberCall(j, "concat")) { pieces.push(...literalsIn(j + 3, match[j + 2])); j = match[j + 2] + 1 }
-        } else {
-          const k = skipOperand(j)
-          if (k < 0) break
-          j = k
-        }
-        if (isPunct(tokens[j], "+")) j++
-        else break
-      }
-      if (pieces.length > 1) record(token.line, pieces.join(""), pieces)
-    }
-    if (isPunct(token, "[") && match[i] >= 0 && isMemberCall(match[i] + 1, "join")) {
-      const close = match[i]
-      const call = close + 3
-      const separatorParts = literalsIn(call + 1, match[call])
-      const separator = match[call] === call + 1 ? "," : separatorParts.join("")
-      const elements = []
-      let from = i + 1
-      for (let k = i + 1; k <= close; k++) {
-        if (k === close || isPunct(tokens[k], ",")) { elements.push(literalsIn(from, k)); from = k + 1 }
-        else if (tokens[k].type === "p" && tokens[k].text in CLOSER && match[k] >= 0) k = match[k]
-      }
-      if (elements.length > 1 && elements[elements.length - 1].length === 0 && isPunct(tokens[close - 1], ",")) elements.pop()
-      record(token.line, elements.map((parts) => parts.join("")).join(separator), [...elements.flat(), ...separatorParts])
-    }
+  /** The index to continue from after a bracket or template at `k` (a bracket jumps to its closer, a template to its last chunk), or `k` itself. */
+  const skipNested = (k) => {
+    const token = tokens[k]
+    if (token.type === "p" && token.text in CLOSER && match[k] >= 0) return match[k]
+    if (token.type === "tpl" && token.first) return chunksOf.get(token.tid)[chunksOf.get(token.tid).length - 1]
+    return k
   }
+  /** The `[from, to)` ranges of the comma-separated elements of an array or argument list (a trailing comma adds none). */
+  const elementsOf = (from, to) => {
+    const ranges = []
+    let start = from
+    for (let k = from; k < to; k++) {
+      if (isPunct(tokens[k], ",")) { ranges.push([start, k]); start = k + 1 } else k = skipNested(k)
+    }
+    ranges.push([start, to])
+    if (ranges.length > 1 && start === to) ranges.pop()
+    return ranges
+  }
+
+  /** The ways the expression in `[from, to)` reads: one for each of its values (see the header). */
+  function readContent(from, to, depth, line) {
+    if (depth > MAX_NEST) { unreadable.add(line); return [blank()] }
+    const result = []
+    const seen = new Set()
+    const take = (start, end, condition) => {
+      if (condition) return
+      for (const r of readChain(start, end, depth, undefined)) {
+        const key = r.p.join("\u0000")
+        if (!seen.has(key)) { seen.add(key); result.push(r) }
+      }
+    }
+    let start = from
+    for (let k = from; k < to; k++) {
+      const token = tokens[k]
+      if (token.type === "p" && VALUE_SEPARATORS.has(token.text)) { take(start, k, token.text === "?"); start = k + 1 } else k = skipNested(k)
+    }
+    take(start, to, false)
+    return result.length === 0 ? [blank()] : result
+  }
+  /** The ways the chain that starts at `from` reads (it stops before `limit` or at the first token that is not an operand or a `+`). */
+  function readChain(from, limit, depth, covered) {
+    let alts = [blank()]
+    let k = from
+    while (k < limit) {
+      const op = readOperand(k, depth)
+      if (op === null) break
+      if (covered !== undefined && k > from) covered[k] = 1
+      alts = cross(alts, op.alts, tokens[k].line)
+      k = op.next
+      if (k < limit && isPunct(tokens[k], "+")) k++
+      else break
+    }
+    return alts
+  }
+  /** The ways a template chunk list reads: the chunks with what each substitution reads between them. */
+  function readTemplate(j, depth) {
+    const chunks = chunksOf.get(tokens[j].tid)
+    const line = tokens[j].line
+    let alts = [piece(inner(tokens[chunks[0]]), tokens[chunks[0]].line)]
+    for (let c = 1; c < chunks.length; c++) {
+      alts = cross(alts, readContent(chunks[c - 1] + 1, chunks[c], depth + 1, line), line)
+      alts = cross(alts, [piece(inner(tokens[chunks[c]]), tokens[chunks[c]].line)], line)
+    }
+    return { alts, next: chunks[chunks.length - 1] + 1 }
+  }
+  /** Appends the arguments of a call (`from`, `to` are the tokens inside the parentheses) to every reading. */
+  function readArguments(from, to, depth, line) {
+    let alts = [blank()]
+    for (const [a, b] of elementsOf(from, to)) alts = cross(alts, readContent(a, b, depth + 1, line), line)
+    return alts
+  }
+  /** The elements of the array literal at `open`, joined by the separator readings `sep`. */
+  function joinElements(open, sep, depth, line) {
+    const ranges = elementsOf(open + 1, match[open])
+    let alts = readContent(ranges[0][0], ranges[0][1], depth + 1, line)
+    for (let r = 1; r < ranges.length; r++) {
+      alts = cross(alts, sep, line)
+      alts = cross(alts, readContent(ranges[r][0], ranges[r][1], depth + 1, line), line)
+    }
+    return alts
+  }
+  /** `[...][i]`: the element a literal number picks, every element otherwise. */
+  function indexElements(open, indexOpen, depth, line) {
+    const ranges = elementsOf(open + 1, match[open])
+    const index = tokens[indexOpen + 1]
+    if (match[indexOpen] === indexOpen + 2 && index.type === "num" && /^\d+$/.test(index.text)) {
+      const range = ranges[Number(index.text)]
+      return range === undefined ? [blank()] : readContent(range[0], range[1], depth + 1, line)
+    }
+    const alts = []
+    for (const [a, b] of ranges) alts.push(...readContent(a, b, depth + 1, line))
+    return alts
+  }
+  /** The operand at `j`: `{ alts, next }` (the readings and the index after it), or null when `j` starts no operand. */
+  function readOperand(j, depth) {
+    const token = tokens[j]
+    if (token === undefined) return null
+    const line = token.line
+    if (isLiteralStart(token) || (isPunct(token, "(") && match[j] >= 0)) {
+      let alts
+      let k
+      if (isLiteralStart(token)) {
+        if (token.type === "str") { alts = [piece(inner(token), line)]; k = j + 1 } else { const t = readTemplate(j, depth); alts = t.alts; k = t.next }
+      } else { alts = readContent(j + 1, match[j], depth + 1, line); k = match[j] + 1 }
+      while (isMemberCall(k, "concat")) { alts = cross(alts, readArguments(k + 3, match[k + 2], depth, line), line); k = match[k + 2] + 1 }
+      const end = suffixEnd(k)
+      return end === k ? { alts, next: k } : { alts: [blank()], next: end }
+    }
+    if (isPunct(token, "[") && match[j] >= 0) {
+      const close = match[j]
+      let alts
+      let k = close + 1
+      if (isPunct(tokens[k], "[") && match[k] >= 0) { alts = indexElements(j, k, depth, line); k = match[k] + 1 }
+      else if (isMemberCall(k, "join")) {
+        const call = k + 2
+        const sep = match[call] === call + 1 ? [piece(",", line)] : readContent(call + 1, match[call], depth + 1, line)
+        alts = joinElements(j, sep, depth, line)
+        k = match[call] + 1
+      } else alts = joinElements(j, [piece(",", line)], depth, line)
+      const end = suffixEnd(k)
+      return end === k ? { alts, next: k } : { alts: [blank()], next: end }
+    }
+    if (token.type === "id" || token.type === "num") return { alts: [blank()], next: suffixEnd(j + 1) }
+    return null
+  }
+
+  /** Whether a `(` or `[` at `i` stands where an operand can start (not as a call or an index of the token before it). */
+  const operandPosition = (i) => i === 0 || slashAfter(tokens, i - 1) !== "div" || (tokens[i - 1].type === "id" && tokens[i - 1].text === "default")
+  /** Whether a chain can start at token `i`: a literal, an identifier or number that is not a member name, a group or array in operand position. */
+  const startsChain = (i) => {
+    const token = tokens[i]
+    if (isLiteralStart(token)) return true
+    if (token.type === "id" || token.type === "num") return !(isPunct(tokens[i - 1], ".") && !isPunct(tokens[i - 2], "."))
+    if (isPunct(token, "(")) return match[i] >= 0 && operandPosition(i)
+    if (isPunct(token, "[")) return match[i] >= 0 && (operandPosition(i) || isMemberCall(match[i] + 1, "join"))
+    return false
+  }
+  const covered = new Uint8Array(n)
+  for (let i = 0; i < n; i++) {
+    if (covered[i] === 1 || !startsChain(i)) continue
+    for (const r of readChain(i, n, 0, covered)) if (r.p.length > 1) out.push({ chain: i, line: r.line, text: r.p.join(""), pieces: r.p })
+  }
+  for (const line of unreadable) out.push({ line, unreadable: true })
   return out
 }
 
@@ -358,9 +521,12 @@ export function idLiteralFindings(file, text) {
       const fragment = ID_FRAGMENTS.find((candidate) => token.text.includes(candidate))
       if (fragment !== undefined) report(token.line, `\`${fragment}\` in code; ${owners}`)
     }
+    const chains = new Set()
     for (const assembled of assembledTexts(tokens)) {
+      if (assembled.unreadable === true) { report(assembled.line, `an expression here nests more than ${MAX_NEST} levels or reads more than ${MAX_READINGS} ways, so the gate cannot read the text it assembles; split it into smaller statements`); continue }
+      if (chains.has(assembled.chain)) continue
       const fragment = ID_FRAGMENTS.find((candidate) => assembled.text.includes(candidate) && !assembled.pieces.some((piece) => piece.includes(candidate)))
-      if (fragment !== undefined) report(assembled.line, `\`${fragment}\` assembled from string pieces in code; ${owners}`)
+      if (fragment !== undefined) { chains.add(assembled.chain); report(assembled.line, `\`${fragment}\` assembled from string pieces in code; ${owners}`) }
     }
   }
   if (lexed.truncated) report(lexed.truncatedLine, `more than ${MAX_FORKS} slashes in this file are ambiguous between a regular expression and a division, so the gate cannot read it; reword the code around this slash (parenthesise the division, or put the regular expression in a const after a semicolon)`)
@@ -561,6 +727,19 @@ export function selfTest() {
   expect("a: id split by join", idLiteralFindings(A, `const id = ["x:", "es/"].join("")\n`).length, 1)
   expect("a: assembled line is the first piece", idLiteralFindings(A, `const id =\n  "lib:" +\n  "es/"\n`)[0]?.startsWith(`${A}:2:`), true)
   expect("a: harmless pieces", idLiteralFindings(A, `const m = "a" + "b" + ["c", "d"].join("-") + "lib:" + name\n`).length, 0)
+  expect("a: a slash after a postfix ! is a division", idLiteralFindings(A, `const v = b! / 2 + "x/y" + "lib:es/m"\n`).length, 1)
+  expect("a: a slash after a postfix ++ is a division", idLiteralFindings(A, `const v = x++ / 2 + "a/b" + "x:es/c"\n`).length, 1)
+  expect("a: a division after a postfix operator is not a regex", idLiteralFindings(A, `const v = a! / b!, w = i-- / 2 // "lib:es/"\n`).length, 0)
+  expect("a: a regex after a prefix ! stays a regex", idLiteralFindings(A, `if (ok) !/^lib:es\\//.test(s)\n`).length, 1)
+  expect("a: a regex after ++ on a new line stays a regex", idLiteralFindings(A, `x\n++/^x:es\\//.test(y)\n`).length, 1)
+  expect("a: id split through a group", idLiteralFindings(A, `const id = ("x:" + kind) + "es/"\n`).length, 1)
+  expect("a: an unrelated group", idLiteralFindings(A, `const id = "a" + (b + "c")\n`).length, 0)
+  expect("a: id split through an indexed array", idLiteralFindings(A, `const id = "lib:" + ["es/"][0]\n`).length, 1)
+  expect("a: the indexed element only", idLiteralFindings(A, `const id = "lib:" + ["x:", "es/"][0]\n`).length, 0)
+  expect("a: id split through template substitutions", idLiteralFindings(A, "const id = `${\"lib:\"}${\"es/\"}`\n").length, 1)
+  expect("a: a substitution that holds a name", idLiteralFindings(A, "const id = `${name}es/`\n").length, 0)
+  expect("a: id split through a conditional", idLiteralFindings(A, `const id = (c ? "x:" : "y:") + "es/"\n`).length, 1)
+  expect("a: a call's arguments are not read", idLiteralFindings(A, `const id = "lib:" + f("es/")\n`).length, 0)
   expect("a: assembled text is exempt in the catalogue", idLiteralFindings("packages/tsir/src/builtins/ref.ts", `const s = "lib:" + "es/"\n`).length, 0)
   expect("a: tests are not scanned", idLiteralFindings("packages/front/test/x.test.ts", `const id = "lib:es/Math#max"\n`).length, 0)
   const B = "packages/tsir/src/builtins/es/x.ts"

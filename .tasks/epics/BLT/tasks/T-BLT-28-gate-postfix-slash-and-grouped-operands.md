@@ -3,7 +3,7 @@ id: T-BLT-28
 title: "Close two false greens of the built-in id gate: a slash after a postfix !, ++ or -- is read both ways, and literals inside groups, indexed arrays and template substitutions are assembled"
 phase: BLT
 lane: process
-status: claimed
+status: in-progress
 owner: impl-T-BLT-28
 claimed_at: 2026-10-07T17:31Z
 size: M
