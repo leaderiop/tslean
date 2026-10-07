@@ -1,5 +1,3 @@
-// Check step 83 is DoD merge-gate 47: `node scripts/check-builtin-ids.mjs`, run here in process (scripts/check-builtin-ids.mjs
-// exports `main`, whose return value is the process exit code of that command).
 import { main } from "../check-builtin-ids.mjs"
 
 export const title = "built-in ids parsed only by the catalogue"

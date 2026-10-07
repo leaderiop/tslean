@@ -3,7 +3,7 @@ id: T-TRK-31
 title: "check-dod-table direction A counts what a step runs, not what its comments say: comments are dropped from the executed surface and each step's import closure is added to it"
 phase: TRK
 lane: process
-status: claimed
+status: in-progress
 owner: impl-T-TRK-31
 claimed_at: 2026-10-07T17:31Z
 size: S
@@ -12,9 +12,11 @@ depends_on: [T-BLT-27]
 human_gate: null
 touches:
   - "spec/scripts/check-dod-table.mjs"
+  - "spec/scripts/lib/executed-surface.mjs"
   - "scripts/check-steps/83-builtin-ids.mjs"
   - "tests/check-dod-table.test.ts"
   - "spec/README.md"
+  - "spec/process/definitions-of-done.md"
 kpis: []
 adrs: []
 evidence: []
