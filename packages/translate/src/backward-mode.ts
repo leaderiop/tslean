@@ -1,4 +1,5 @@
-import type { Place, TsirExpr, TsirFunction, TsirStmt } from "@ts-lean/tsir"
+import { exprParts, stmtParts } from "@ts-lean/tsir"
+import type { Place, TsirExpr, TsirFunction, TsirPart, TsirStmt } from "@ts-lean/tsir"
 import { assertNever, refuse } from "./refusal.ts"
 import type { ProgramIndex } from "./program.ts"
 import type { DeclarationScope } from "./scope.ts"
@@ -155,18 +156,41 @@ function refuseOverlap(places: readonly (Place | null)[]): void {
   }
 }
 
+const STATEMENT_KINDS: ReadonlySet<string> = new Set(["let", "assign", "expr", "if", "switch", "forOf", "loop", "break", "continue", "return", "throw", "try", "genBlock"])
+
+/** A node of the TSIR bodies: an expression, a statement, or a block. */
+type Node = TsirExpr | TsirStmt | readonly TsirStmt[] | null | undefined
+
+/** Visit the subtree of `node` through the one total TSIR walk (`stmtParts` / `exprParts`, `tsir/walk.ts`). `onExpr`
+ * returns `false` to prune an expression's children (a lambda's body, for the walks that stop at it). */
+function descend(node: Node, onStmt: (stmt: TsirStmt) => void, onExpr: (expr: TsirExpr) => boolean | void): void {
+  const part = (p: TsirPart): void => {
+    if (Array.isArray(p)) for (const stmt of p as readonly TsirStmt[]) statement(stmt)
+    else expression(p as TsirExpr)
+  }
+  const statement = (stmt: TsirStmt): void => {
+    onStmt(stmt)
+    for (const child of stmtParts(stmt)) part(child)
+  }
+  const expression = (expr: TsirExpr): void => {
+    if (onExpr(expr) === false) return
+    for (const child of exprParts(expr)) part(child)
+  }
+  if (node === null || node === undefined) return
+  if (Array.isArray(node)) for (const stmt of node as readonly TsirStmt[]) statement(stmt)
+  else if (STATEMENT_KINDS.has((node as { readonly k: string }).k)) statement(node as TsirStmt)
+  else expression(node as TsirExpr)
+}
+
 /** The calls of the subtree `node`. A lambda's body is skipped unless `intoLambdas`: the walks over the statements of a
  * block (the locals a loop carries, a `try` assigns) stop at a lambda, which its own emission scans. */
-export function callsOf(node: unknown, intoLambdas = false, out: CallExpr[] = []): readonly CallExpr[] {
-  if (Array.isArray(node)) {
-    for (const item of node) callsOf(item, intoLambdas, out)
-    return out
-  }
-  if (typeof node !== "object" || node === null) return out
-  const record = node as Readonly<Record<string, unknown>>
-  if (record.k === "lambda" && !intoLambdas) return out
-  if (record.k === "call" && "callee" in record) out.push(record as unknown as CallExpr)
-  for (const [key, value] of Object.entries(record)) if (key !== "type" && key !== "span") callsOf(value, intoLambdas, out)
+export function callsOf(node: Node, intoLambdas = false): readonly CallExpr[] {
+  const out: CallExpr[] = []
+  descend(node, () => {}, (expr) => {
+    if (expr.k === "lambda" && !intoLambdas) return false
+    if (expr.k === "call") out.push(expr)
+    return true
+  })
   return out
 }
 
@@ -187,62 +211,50 @@ export function placeRootId(place: Place): string {
  * A lambda that carries the post-state it was created with
  * ------------------------------------------------------------------ */
 
-/** Does evaluating `node` (lambda bodies included) write a mutated parameter, by an assignment to a place below it or
- * by a call of a backward function writing it back? The roots written are added to `out`. */
-function writtenRoots(node: unknown, mutated: ReadonlySet<string>, program: ProgramIndex, out: Set<string> = new Set()): Set<string> {
-  if (Array.isArray(node)) {
-    for (const item of node) writtenRoots(item, mutated, program, out)
-    return out
-  }
-  if (typeof node !== "object" || node === null) return out
-  const record = node as Readonly<Record<string, unknown>>
-  if (record.k === "assign" && "target" in record) {
-    const root = placeRootId(record.target as Place)
-    if (mutated.has(root)) out.add(root)
-  } else if (record.k === "call" && "callee" in record) {
-    for (const place of writeBacksOf(record as unknown as CallExpr, program)) {
-      if (place !== null && mutated.has(placeRootId(place))) out.add(placeRootId(place))
-    }
-  }
-  for (const [key, value] of Object.entries(record)) if (key !== "type" && key !== "span") writtenRoots(value, mutated, program, out)
+/** The mutated parameters `node` writes (lambda bodies included): by an assignment to a place below one, or by a call of
+ * a backward function writing it back. */
+function writtenRoots(node: Node, mutated: ReadonlySet<string>, program: ProgramIndex): Set<string> {
+  const out = new Set<string>()
+  descend(
+    node,
+    (stmt) => {
+      if (stmt.k === "assign" && mutated.has(placeRootId(stmt.target))) out.add(placeRootId(stmt.target))
+    },
+    (expr) => {
+      if (expr.k !== "call") return true
+      for (const place of writeBacksOf(expr, program)) if (place !== null && mutated.has(placeRootId(place))) out.add(placeRootId(place))
+      return true
+    },
+  )
   return out
 }
 
 /** Does a lambda's body (a nested lambda's too) end in a JavaScript throw that the emission pairs with the enclosing
- * backward function's post-state: a `throw`, or a call of a function that throws (`lift`, or a backward one
- * settled and rethrown with the caller's post-state)? */
-function throwsWithPost(lambdaNode: unknown, program: ProgramIndex): boolean {
-  const found = (node: unknown): boolean => {
-    if (Array.isArray(node)) return node.some(found)
-    if (typeof node !== "object" || node === null) return false
-    const record = node as Readonly<Record<string, unknown>>
-    if (record.k === "throw" && "value" in record) return true
-    // A backward callee can only rethrow when it throws itself: that one test decides both.
-    if (record.k === "call" && "callee" in record && String(record.callee).startsWith("v:") && program.throws(String(record.callee))) return true
-    return Object.entries(record).some(([key, value]) => key !== "type" && key !== "span" && found(value))
-  }
-  return found(lambdaNode)
+ * backward function's post-state: a `throw`, or a call of a function that throws (`lift`, or a backward one settled and
+ * rethrown with the caller's post-state: that one test decides both)? */
+function throwsWithPost(lambda: TsirExpr, program: ProgramIndex): boolean {
+  let found = false
+  descend(
+    lambda,
+    (stmt) => {
+      if (stmt.k === "throw") found = true
+    },
+    (expr) => {
+      if (expr.k === "call" && String(expr.callee).startsWith("v:") && program.throws(String(expr.callee))) found = true
+      return true
+    },
+  )
+  return found
 }
 
-const STATEMENT_KINDS: ReadonlySet<string> = new Set(["let", "assign", "expr", "if", "switch", "forOf", "loop", "break", "continue", "return", "throw", "try", "genBlock"])
-
-/** A non-empty list of statements (a block of a compound statement), as opposed to an expression position. */
-const isStatementList = (value: unknown): value is readonly TsirStmt[] =>
-  Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === "object" && item !== null && STATEMENT_KINDS.has((item as { readonly k: string }).k))
-
 /** The outermost lambdas of an expression position (a nested lambda is decided with the one around it). */
-function lambdasIn(node: unknown, out: unknown[] = []): readonly unknown[] {
-  if (Array.isArray(node)) {
-    for (const item of node) lambdasIn(item, out)
-    return out
-  }
-  if (typeof node !== "object" || node === null) return out
-  const record = node as Readonly<Record<string, unknown>>
-  if (record.k === "lambda") {
-    out.push(record)
-    return out
-  }
-  for (const [key, value] of Object.entries(record)) if (key !== "type" && key !== "span") lambdasIn(value, out)
+function lambdasIn(node: Node): readonly TsirExpr[] {
+  const out: TsirExpr[] = []
+  descend(node, () => {}, (expr) => {
+    if (expr.k !== "lambda") return true
+    out.push(expr)
+    return false
+  })
   return out
 }
 
@@ -256,7 +268,7 @@ function lambdasIn(node: unknown, out: unknown[] = []): readonly unknown[] {
 export function refuseLateWriteLambdas(fn: TsirFunction, mutated: readonly string[], program: ProgramIndex): void {
   const roots = new Set(mutated)
   const nameOf = (id: string): string => `\`${fn.params.find((p) => String(p.id) === id)?.name ?? id}\``
-  const check = (expr: unknown, later: ReadonlySet<string>): void => {
+  const check = (expr: TsirExpr, later: ReadonlySet<string>): void => {
     for (const lambda of lambdasIn(expr)) {
       if (!throwsWithPost(lambda, program)) continue
       if (later.size === 0) continue
@@ -282,19 +294,10 @@ export function refuseLateWriteLambdas(fn: TsirFunction, mutated: readonly strin
     // so the statement's writes count there too; a branch of an `if` runs once, and `block` sees the writes after the
     // lambda inside it.
     const here = new Set([...later, ...writtenRoots(stmt, roots, program)])
-    const headers: unknown[] = []
-    const blocks: (readonly TsirStmt[])[] = []
-    for (const [key, value] of Object.entries(stmt)) {
-      if (key === "cases") {
-        for (const c of value as readonly { readonly match: unknown; readonly body: readonly TsirStmt[] }[]) {
-          headers.push(c.match)
-          blocks.push(c.body)
-        }
-      } else if (isStatementList(value)) blocks.push(value)
-      else headers.push(value)
+    for (const part of stmtParts(stmt)) {
+      if (Array.isArray(part)) block(part as readonly TsirStmt[], stmt.k === "if" ? later : here)
+      else check(part as TsirExpr, here)
     }
-    check(headers, here)
-    for (const list of blocks) block(list, stmt.k === "if" ? later : here)
   }
   block(fn.body, new Set())
 }

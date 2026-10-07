@@ -644,11 +644,12 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         const writeBacks = (call: Extract<TsirExpr, { readonly k: "call" }>): readonly (Place | null)[] => writeBacksOf(call, ctx.program)
         const reassigned = new Set(assignedOuterLocals(body, ctx.lean.local, writeBacks))
         // A call of a backward function inside a lambda would write back to a local of the enclosing scope (a Lean
-        // closure cannot assign it): outside the emission.
+        // closure cannot assign it), or to a parameter of the lambda (its caller's object is updated in JavaScript; the
+        // lambda's copy is all Lean updates): outside the emission.
         const plain = new Set(assignedOuterLocals(body, ctx.lean.local))
-        const captured = [...reassigned].filter((n) => !plain.has(n) && !names.includes(n))
+        const captured = [...reassigned].filter((n) => !plain.has(n))
         if (captured.length > 0) {
-          refuse("TSL-E500", `a call of a backward function inside a lambda writes back to ${captured.map((n) => `\`${n}\``).join(", ")}, a local of the enclosing scope (a closure cannot assign it)`)
+          refuse("TSL-E500", `a call of a backward function inside a lambda writes back to ${captured.map((n) => `\`${n}\``).join(", ")}, a local of the enclosing scope or a parameter of the lambda (a closure cannot assign the first; the update to the second would not reach the lambda's caller)`)
         }
         lines.push(...names.filter((n) => reassigned.has(n)).map((n) => `let mut ${mangleIdent(n)} := ${mangleIdent(n)}`))
         lines.push(...emitStmts(body, inner).lines, ...unreachableEnd(body, result))

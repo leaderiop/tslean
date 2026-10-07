@@ -48,7 +48,7 @@ function walkBlock(list: readonly TsirStmt[], outer: ReadonlySet<string>, out: S
 }
 
 /** The writes the calls of an expression position make (evaluated before the statement's own effects). */
-function walkCalls(node: unknown, scope: ReadonlySet<string>, out: Set<string>, walk: Walk): void {
+function walkCalls(node: TsirExpr | null, scope: ReadonlySet<string>, out: Set<string>, walk: Walk): void {
   for (const call of callsOf(node)) {
     for (const place of walk.writeBacks(call)) {
       if (place === null) continue

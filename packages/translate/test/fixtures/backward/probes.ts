@@ -413,3 +413,11 @@ export function usePair(): number {
   setTwoInner(p.l, p.r)
   return p.l.v * 10 + p.r.v
 }
+
+/** Row 19, a lambda PARAMETER: JavaScript updates the object the lambda's caller passed; Lean would update the lambda's own copy. */
+export function lamParamBump(): number {
+  const c: Counter = { n: 0 }
+  const f = (x: Counter): number => bump(x)
+  f(c)
+  return c.n
+}

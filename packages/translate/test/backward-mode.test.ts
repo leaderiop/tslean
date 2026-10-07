@@ -199,6 +199,13 @@ const FUNCTIONS: readonly TsirFunction[] = [
     let_("f", FN, lambda([], [ret(call("bump", [local("c", COUNTER)], NUM))], ["c"])),
     ret(call("f", [], NUM, "l:")),
   ]),
+  // Row 19: a backward call writes back to a PARAMETER of the lambda
+  fn("lamParamBump", [], NUM, [
+    let_("c", COUNTER, counterOf(0)),
+    let_("f", { k: "fn", params: [COUNTER], result: NUM, throws: null } as TsirType, e("lambda", { k: "fn", params: [COUNTER], result: NUM, throws: null } as TsirType, { params: [{ id: "l:x", name: "x", type: COUNTER }], body: [ret(call("bump", [local("x", COUNTER)], NUM))], captures: [] })),
+    run(call("f", [local("c", COUNTER)], NUM, "l:")),
+    ret(cn("c")),
+  ]),
   // Row 20: the argument at a mutated position is an array element
   fn("bumpElement", [["xs", { k: "array", elem: COUNTER, readonly: false } as TsirType]], NUM, [
     ret(call("bump", [e("index", COUNTER, { arr: local("xs", { k: "array", elem: COUNTER, readonly: false } as TsirType), index: lit(0) })], NUM)),
@@ -521,6 +528,15 @@ describe("backward mode: what stays refused", () => {
     expect(r.code).toBe("TSL-E500")
     expect(r.detail).toContain("inside a lambda")
     expect(r.detail).toContain("`c`")
+  })
+
+  it("row 19 (variant): a call of a backward function inside a lambda that writes back to the lambda's own parameter is TSL-E500 too", async () => {
+    const r = refusal("lamParamBump")
+    expect(r.code).toBe("TSL-E500")
+    expect(r.detail).toContain("a parameter of the lambda")
+    expect(r.detail).toContain("`x`")
+    // What the refusal protects: JavaScript updates the caller's object (Lean would update the lambda's copy: 0).
+    expect((await node()).lamParamBump!()).toBe(1)
   })
 
   it("row 20: a mutated argument that is an array element has no write-back: TSL-E500", () => {
