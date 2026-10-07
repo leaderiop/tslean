@@ -10,7 +10,7 @@
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 16 | 0 | 23 | 71 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 16 | 0 | 28 | 71 % |
+| [BLT](epics/BLT/README.md) | 10 | 2 | 0 | 0 | 0 | 0 | 16 | 0 | 28 | 71 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 8 | 93 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 11 | 67 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 13 | 0 | 0 | 0 | 0 | 0 | 18 | 0 | 31 | 61 % |
 | [OUT](epics/OUT/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 6 | 0 | 11 | 52 % |
 | [SRC](epics/SRC/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 5 | 94 % |
-| **all** | 60 | 5 | 0 | 0 | 0 | 0 | 114 | 0 | 179 | 70 % |
+| **all** | 59 | 6 | 0 | 0 | 0 | 0 | 114 | 0 | 179 | 70 % |
 
 Sizes: S = 101, M = 56, L = 22 · remaining effort ≈ 66.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -29,7 +29,6 @@ Sizes: S = 101, M = 56, L = 22 · remaining effort ≈ 66.5 agent-days (S = ½, 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-BLT-11](epics/BLT/tasks/T-BLT-11-constructor-throw-and-freshness-widening.md) | Admit modelled-form constructors: `new Map()`/`new Set(xs)` are no throw site, an opaque `new X()` is a fresh temporary |  | S | front | — |
 | [T-SRC-EXIT](epics/SRC/tasks/T-SRC-EXIT-src-exit.md) | Close SRC: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms |  | S | process | — |
 
 ## 3. External waits
@@ -118,7 +117,7 @@ Sizes: S = 101, M = 56, L = 22 · remaining effort ≈ 66.5 agent-days (S = ½, 
 | C02.3 | Throwers and TSL-E507 refusal reach are closed per module, so a call to another module's … | T-REF-01 (`done`) | closed |
 | C02.4 | `externalReach` misses functions passed as values. | T-REF-01 (`done`) | closed |
 | C02.5 | Each declaration is emitted up to three times (module emission, `oracle.ts#translatorRefu… | T-REF-01 (`done`), T-OUT-01 (`done`) | closed |
-| C03.1 | Facts about built-ins sit in about 19 tables across front-end lowering, four ownership pa… | T-FLOW-11 (`done`), T-BLT-01 (`done`), T-BLT-02 (`done`), T-BLT-03 (`done`), T-BLT-04 (`done`), T-BLT-07 (`done`), T-BLT-11 (`todo`) | open |
+| C03.1 | Facts about built-ins sit in about 19 tables across front-end lowering, four ownership pa… | T-FLOW-11 (`done`), T-BLT-01 (`done`), T-BLT-02 (`done`), T-BLT-03 (`done`), T-BLT-04 (`done`), T-BLT-07 (`done`), T-BLT-11 (`claimed`) | open |
 | C03.2 | At least six places parse model id strings by hand: regexes such as `(?:Readonly)?Array#p… | T-BLT-01 (`done`), T-BLT-05 (`done`), T-BLT-07 (`done`), T-BLT-09 (`done`), T-BLT-17 (`done`) | closed |
 | C03.3 | Owner aliases (Array/ReadonlyArray, Set/ReadonlySet, Map/ReadonlyMap, Object/ObjectConstr… | T-BLT-01 (`done`) | closed |
 | C03.4 | `ELEMENT_CALLBACKS` and `FOLD_CALLBACKS` match on the member name only and ignore the own… | T-BLT-02 (`done`) | closed |
@@ -388,7 +387,7 @@ T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T
 | [T-BLT-08](epics/BLT/tasks/T-BLT-08-constructor-forms.md) | Constructor forms: new Map(m), new Map(entries) and new Set(s) are translated and agree with Node; other arguments are refused | `done` | impl-T-BLT-08 | M |  | W17 | T-BLT-07, T-CHK-06, T-FLOW-06, T-P2-55, T-BLT-17, T-CHK-21, T-FLOW-11, T-BLT-18 | D-03, D-10, D-11 | C03.5, C03.11 | T-P2-59 |
 | [T-BLT-09](epics/BLT/tasks/T-BLT-09-close-the-catalogue.md) | Close the catalogue: parity test deleted, an id-literal gate, a form-to-spec check, and the process documents updated | `done` | impl-T-BLT-09 | S |  | W18 | T-TRK-17, T-BLT-08, T-TRK-01 | D-03, D-10 | C03.2, C03.7 | — |
 | [T-BLT-10](epics/BLT/tasks/T-BLT-10-optional-chain-length.md) | Lower `.length` under an optional chain through the built-in length rows | `done` | impl-T-BLT-10 | S |  | W8 | T-FLOW-04, T-OUT-01 | D-03 | C03.13 | — |
-| [T-BLT-11](epics/BLT/tasks/T-BLT-11-constructor-throw-and-freshness-widening.md) | Admit modelled-form constructors: `new Map()`/`new Set(xs)` are no throw site, an opaque `new X()` is a fresh temporary | `todo` | — | S |  | W19 | T-BLT-02, T-SRC-04 | D-03 | C03.1 | — |
+| [T-BLT-11](epics/BLT/tasks/T-BLT-11-constructor-throw-and-freshness-widening.md) | Admit modelled-form constructors: `new Map()`/`new Set(xs)` are no throw site, an opaque `new X()` is a fresh temporary | `claimed` | impl-T-BLT-11 | S |  | W19 | T-BLT-02, T-SRC-04 | D-03 | C03.1 | — |
 | [T-BLT-12](epics/BLT/tasks/T-BLT-12-optional-chain-method-calls.md) ★ | Lower method calls on an optional-chain receiver (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.get(k)`) instead of refusing them | `todo` | — | M |  | W19 | T-BLT-10, T-BLT-08, T-OUT-03, T-CHK-11 | D-03 | C03.14 | — |
 | [T-BLT-13](epics/BLT/tasks/T-BLT-13-bracket-index-is-not-at.md) | Bracket indexing `xs[i]` / `s[i]` gets its own semantics (negative, fractional, NaN, out-of-range are `undefined`), no longer `.at()`'s | `done` | impl-T-BLT-13 | M | soundness | W9 | T-BLT-10 | D-03 | C03.15 | — |
 | [T-BLT-14](epics/BLT/tasks/T-BLT-14-at-call-row.md) ★ | `xs.at(i)` and `s.at(i)` get their own lowering row: negative counts from the end, through `atIndex` / `atIdx` | `todo` | — | M |  | W20 | T-BLT-13, T-BLT-07, T-BLT-08, T-BLT-12, T-OUT-03, T-BLT-17 | D-03 | C03.15 | — |
