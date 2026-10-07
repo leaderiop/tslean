@@ -3,9 +3,9 @@ id: T-TRK-34
 title: "The report F6 default-stack child cases carry a hang detector (spawn timeout, no assertion carries time) instead of 120 s per-test timeouts, and still fail on a naive recursive implementation"
 phase: TRK
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-TRK-34
+claimed_at: 2026-10-07T21:52Z
 size: S
 priority: normal
 depends_on: [T-TRK-25]
