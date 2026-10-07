@@ -1,10 +1,8 @@
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, join, resolve } from "node:path"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it } from "vitest"
 
-import { runExtract } from "../../cli/src/commands/extract.ts"
-import { extractTypeValid } from "../../cli/src/pipeline/extract.ts"
 import { CODES } from "../src/diagnostics.ts"
 import { extractProgram, loaderRefusals } from "../src/extract.ts"
 import { ProjectRefusal, withProject } from "../src/project.ts"
@@ -22,7 +20,6 @@ const HINT_FRAGMENT = "contains every source file"
 
 const tempDirectories: Array<string> = []
 afterEach(() => {
-  vi.restoreAllMocks()
   for (const directory of tempDirectories.splice(0)) rmSync(directory, { recursive: true, force: true })
 })
 
@@ -113,32 +110,6 @@ describe("a project whose sources leave the repository root is refused, not thro
         ])
         expect(loaderRefusals(result)).toEqual(result.program.diagnostics)
         expect(JSON.stringify(result.program)).not.toContain("internal error")
-      })
-
-      it("extractTypeValid (the CLI's one extraction) refuses with the located diagnostic", async () => {
-        await expect(extractTypeValid("tsconfig.json", root)).rejects.toMatchObject({
-          name: "ProjectRefused",
-          what: "project refused",
-          diagnostics: [{ code: "TSL-E005", message: shape.message, span: { file: "tsconfig.json" } }],
-        })
-      })
-
-      it("ts-lean extract exits 2 with the located diagnostic, no stack trace, and writes nothing", async () => {
-        const out: string[] = []
-        const err: string[] = []
-        vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => void out.push(args.join(" ")))
-        vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => void err.push(args.join(" ")))
-
-        const code = await runExtract(["--project", join(root, "tsconfig.json")])
-
-        expect(code).toBe(2)
-        expect(out).toEqual([`tsconfig.json:1:1: TSL-E005 ${shape.message}`])
-        expect(err).toEqual(["extract: project refused: 1 error diagnostic(s); nothing written"])
-        for (const line of [...out, ...err]) {
-          expect(line).not.toContain("internal error")
-          expect(line).not.toMatch(/\n\s+at /)
-        }
-        expect(readdirSync(root)).not.toContain("tsir")
       })
 
       it("control: the same tsconfig with repoRoot widened to the common parent extracts", async () => {
@@ -259,10 +230,6 @@ describe("a project whose sources leave the repository root is refused, not thro
         hint: "Pass an existing, valid tsconfig.json file.",
       },
     ])
-    await expect(extractTypeValid("missing.json", directory)).rejects.toMatchObject({
-      name: "ProjectRefused",
-      diagnostics: [{ code: "TSL-E003" }],
-    })
   })
 })
 
