@@ -14,7 +14,7 @@ import type {
   TsirTypeDecl,
   TypeId,
 } from "@ts-lean/tsir"
-import { unaliased } from "@ts-lean/tsir"
+import { typeTable, unaliased } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
@@ -345,18 +345,13 @@ export function recordElementKey(ctx: LowerContext, node: Node, obj: TsirExpr, k
 }
 
 /** The record, union or enum declaration a value of `type` is (through
- * aliases), or `undefined` for anything else (an array, a string, a map…). */
-function declaredHolder(ctx: LowerContext, type: TsirType): Exclude<TsirTypeDecl, { readonly k: "alias" }> | undefined {
-  const seen = new Set<string>()
-  let current = type
-  while (current.k === "ref" && !seen.has(current.decl)) {
-    seen.add(current.decl)
-    const decl = declarations(ctx.types).get(current.decl)
-    if (decl === undefined) return undefined
-    if (decl.k !== "alias") return decl
-    current = decl.target
-  }
-  return undefined
+ * aliases of any length), or `undefined` for anything else (an array, a
+ * string, a map, an unknown id, an alias cycle…). The alias walk is the
+ * declaration lens's (`@ts-lean/tsir` `decls.ts`, D-10); exported for
+ * `alias-chains.test.ts` only, not from the package index. */
+export function declaredHolder(ctx: LowerContext, type: TsirType): Exclude<TsirTypeDecl, { readonly k: "alias" }> | undefined {
+  const resolved = typeTable(declarations(ctx.types)).resolve(type)
+  return resolved.k === "decl" ? resolved.decl : undefined
 }
 
 /** The ES constructor a `new X` target names: `X` is a bare identifier that is the library's own
@@ -591,15 +586,18 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
 }
 
 /** A declared type whose values are primitives for R-Identity: a string enum,
- * or an alias of a primitive (`type UserId = string`). Object-like
- * declarations are compared by reference in JavaScript, which the functional
- * translation cannot reproduce (spec 007 §5). */
-function primitiveDeclaration(ctx: LowerContext, id: string, seen: ReadonlySet<string> = new Set()): boolean {
-  const decl = declarations(ctx.types).get(id as TypeId)
-  if (decl === undefined || seen.has(id)) return false
-  if (decl.k === "enum") return true
-  if (decl.k !== "alias") return false
-  return isPrimitiveIdentityType(decl.target, { isEnumDecl: (next) => primitiveDeclaration(ctx, next, new Set([...seen, id])) })
+ * or an alias of a primitive (`type UserId = string`), through alias chains of
+ * any length (the lens resolves them). Object-like declarations are compared
+ * by reference in JavaScript, which the functional translation cannot
+ * reproduce (spec 007 §5). A record, a union, an unknown id and an alias cycle
+ * are not primitive. Exported for `alias-chains.test.ts` only. */
+export function primitiveDeclaration(ctx: LowerContext, id: string): boolean {
+  const resolved = typeTable(declarations(ctx.types)).resolve({ k: "ref", decl: id as TypeId })
+  switch (resolved.k) {
+    case "decl": return resolved.decl.k === "enum"
+    case "type": return isPrimitiveIdentityType(resolved.ty, { isEnumDecl: (next) => primitiveDeclaration(ctx, next) })
+    case "unresolved": return false
+  }
 }
 
 /** `typeof x === "…"` and `x._tag === "…"` lower to typeTest nodes; numeric

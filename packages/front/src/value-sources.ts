@@ -115,7 +115,7 @@ function operands(expr: TsirExpr, except?: TsirExpr): TsirExpr[] {
 /** The values an object-source list stores. A `when` test is read, not stored
  * (`...(opts ? a : b)` tests `opts`' truthiness and copies one of the branches), so it
  * is not one of the merge's values (T-SRC-04 narrowed it: before, the test was counted
- * as held, as the old shared-contents predicate and `valueFlow` did). */
+ * as held, as the old shared-contents predicate did). */
 function sourceValues(list: readonly ObjectSource[], out: TsirExpr[]): void {
   for (const source of list) {
     if (source.k === "props") for (const field of source.fields) out.push(field.value)
