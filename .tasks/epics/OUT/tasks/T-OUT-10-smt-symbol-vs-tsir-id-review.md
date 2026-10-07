@@ -3,9 +3,9 @@ id: T-OUT-10
 title: "Verify that smt/names.ts decodeSymbol can never confuse a TSIR id with an SMT symbol (round-trip property test, fix if not)"
 phase: OUT
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-OUT-10
+claimed_at: 2026-10-07T14:58Z
 size: S
 priority: critical-path
 depends_on: [T-OUT-05, T-RUN-05]
