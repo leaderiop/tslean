@@ -3,7 +3,7 @@ id: T-TRK-27
 title: "PROTOCOL §11 rule 9 allows the §5 plan commits, the §9 merge snippet guards a failed ff-only merge, and a branch-side tracker edit is a reviewer bounce"
 phase: TRK
 lane: process
-status: claimed
+status: review
 owner: impl-T-TRK-27
 claimed_at: 2026-10-07T15:28Z
 size: S
@@ -69,13 +69,13 @@ Documentation only.
 - None. `tests/check-plan.test.ts` asserts PROTOCOL §8 names the exported lists; it does not assert §9 or §11 text. Keep it passing.
 
 ## Acceptance criteria
-- [ ] §11 rule 9 names the §5 plan commits — `grep -n 'Never edit a file in the primary checkout except in a plan commit under the §5 lock' .plan/PROTOCOL.md` shows one line in §11, and `grep -c 'except the claim commit' .plan/PROTOCOL.md` prints 0
-- [ ] the §9 merge snippet guards a failed fast-forward — `grep -n 'git merge --ff-only tsl/<task-id>-<slug> ||' .plan/PROTOCOL.md` shows one line, and it contains `rmdir .git/tsl-main.lock` and `exit 1`
-- [ ] the guard releases the lock in a scratch repo (step 3): exit 1, `.git/tsl-main.lock` absent, cited in the handoff
-- [ ] §9 step 2 carries the reviewer command — `grep -n 'git diff --name-only main...<branch> -- .plan/TRACKER.md .tasks/TRACKER.md' .plan/PROTOCOL.md` shows it in §9; step 4 outputs cited (empty on a clean branch, non-empty on a tracker-editing branch)
-- [ ] §9 step 3 and §7 state the tracker commit is on `main` after the merge and that trackers are not branch `touches` — `grep -n 'never on the branch\|do not change on a branch' .plan/PROTOCOL.md` shows each
-- [ ] only those hunks changed — `git diff main -- .plan/PROTOCOL.md | grep -c '^@@'` is at most 5; `git diff --stat main...HEAD` lists `.plan/PROTOCOL.md` and the task file only
-- [ ] `pnpm vitest run tests/check-plan.test.ts` exit 0; `node scripts/check-plan.mjs` exit 0
+- [x] §11 rule 9 names the §5 plan commits — `grep -n 'Never edit a file in the primary checkout except in a plan commit under the §5 lock' .plan/PROTOCOL.md` shows one line in §11, and `grep -c 'except the claim commit' .plan/PROTOCOL.md` prints 0
+- [x] the §9 merge snippet guards a failed fast-forward — `grep -n 'git merge --ff-only tsl/<task-id>-<slug> ||' .plan/PROTOCOL.md` shows one line, and it contains `rmdir .git/tsl-main.lock` and `exit 1`
+- [x] the guard releases the lock in a scratch repo (step 3): exit 1, `.git/tsl-main.lock` absent, cited in the handoff
+- [x] §9 step 2 carries the reviewer command — `grep -n 'git diff --name-only main...<branch> -- .plan/TRACKER.md .tasks/TRACKER.md' .plan/PROTOCOL.md` shows it in §9; step 4 outputs cited (empty on a clean branch, non-empty on a tracker-editing branch)
+- [x] §9 step 3 and §7 state the tracker commit is on `main` after the merge and that trackers are not branch `touches` — `grep -n 'never on the branch\|do not change on a branch' .plan/PROTOCOL.md` shows each
+- [x] only those hunks changed — `git diff main -- .plan/PROTOCOL.md | grep -c '^@@'` is at most 5; `git diff --stat main...HEAD` lists `.plan/PROTOCOL.md` and the task file only
+- [x] `pnpm vitest run tests/check-plan.test.ts` exit 0; `node scripts/check-plan.mjs` exit 0
 
 ## Pitfalls
 - T-TRK-10 and T-TRK-20 also edit `.plan/PROTOCOL.md`. T-TRK-10 depends on this task (the filing commit added the edge), and T-TRK-20 is after T-TRK-10. If a rebase conflicts in §9, keep both sides' sentences.
@@ -89,3 +89,25 @@ Documentation only.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-07T17:35Z · impl-T-TRK-27 · claimed → review
+- Did: `.plan/PROTOCOL.md` only (text; no heading or anchor moved; §5 claim snippet, §9 squash note, every other §11 rule untouched). §11 rule 9 reworded to the §5 plan commits. §9 merge snippet: the `git merge --ff-only` line carries the `|| { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "ff-only failed: ..."; exit 1; }` guard (trailing `fulfils` comment kept), and one sentence after the snippet names `main` moving after the full run as the usual cause and points to the "If `main` moved" rule. §9 step 2.1: the reviewer command and the bounce rule. §9 step 3 Approved: the tracker commit is made on `main` after the merge, never on the branch. §7 "no files changed outside `touches`": the two TRACKER files never count as `touches`.
+- Acceptance:
+  - `grep -n 'Never edit a file in the primary checkout except in a plan commit under the §5 lock' .plan/PROTOCOL.md` -> one line (230, §11); `grep -c 'except the claim commit' .plan/PROTOCOL.md` -> 0
+  - `grep -n 'git merge --ff-only tsl/<task-id>-<slug> ||' .plan/PROTOCOL.md` -> one line (201); it contains `rmdir .git/tsl-main.lock` and `exit 1` (grep -c of both on that line = 1)
+  - scratch repo (`mktemp -d` under TMPDIR, deleted after; `main` and a non-descendant branch `tsl/x-y`), the snippet's four lines run with `bash -c`: `git merge --ff-only` fatal "Not possible to fast-forward", guard message printed, snippet exit 1, `ls .git/tsl-main.lock` -> "No such file or directory" (lock released)
+  - reviewer command in the same scratch repo: clean branch -> empty output; branch whose last commit edits `.tasks/TRACKER.md` -> prints `.tasks/TRACKER.md`
+  - `grep -n 'git diff --name-only main...<branch> -- .plan/TRACKER.md .tasks/TRACKER.md' .plan/PROTOCOL.md` -> one line (186, §9); `grep -n 'never on the branch\|do not change on a branch' .plan/PROTOCOL.md` -> lines 146 (§7) and 194 (§9)
+  - `git diff main -- .plan/PROTOCOL.md | grep -c '^@@'` -> 4 (<= 5); `git diff --stat main...HEAD` lists `.plan/PROTOCOL.md` and this task file only
+  - `pnpm vitest run tests/check-plan.test.ts` -> exit 0 (97 passed); `node scripts/check-plan.mjs` -> exit 0 (458 tasks valid)
+  - cheap gate: `node scripts/check-front-hygiene.mjs` -> exit 0; `pnpm typecheck:packages` -> exit 0; no generator input touched, so no `--check` form is relevant
+  - `node scripts/check-plan.mjs --check-trackers` on the merge result -> NOT run here (trackers are stale on a branch by design, §5); the reviewer runs it after the merge snippet
+- Tree: `d3f90ca2417a2083f763f51be48d3994198c8fad`; base fd0dd42c (the claim commit on main, which already regenerated both trackers and passed `--check-trackers` exit 0)
+- Baseline-only: no full `pnpm check` (diff touches only .plan/PROTOCOL.md and a task file; §7 does not require it); cheap gate only
+- Probes: doc mutations. M1 revert rule 9 to "except the claim commit": the `grep -c` acceptance reports 1 (killed). M2 drop `exit 1` from the guard: the scratch run would continue to `--write` and the `grep` containing-`exit 1` check fails (killed by the grep). M3 drop the `rmdir` from the guard: the scratch run leaves `.git/tsl-main.lock` present (killed by the proof; the same command without the `rm -f/rmdir` was reasoned, not re-run). M4 reviewer command run against a tracker-editing branch prints a path (killed: the check detects the defect). No mutation survivors for text that is exercised by a grep or the scratch run; the two prose sentences (post-snippet sentence, §7 clause) are covered only by the `never on the branch` / `do not change on a branch` greps.
+- Regenerated artifacts: unchanged (no generator input touched; trackers untouched on the branch)
+- Flakes: none; load average 48 at the gate run (vitest, check-plan, hygiene, typecheck all exit 0)
+- Evidence: commit of this entry on tsl/T-TRK-27-protocol-primary-checkout-rule
+- Deviations: (1) the task says "§6.5"; PROTOCOL has no such heading, nothing edited there. (2) the first `git diff -U0` hunk count is 6 but the acceptance form (default context) is 4, within the limit. (3) the post-snippet sentence also explains that the guard stops `--write` from running on an unchanged `main` (small addition to the required wording).
+- Open: none
+- Next: reviewer: rebase onto main, run the §9 merge snippet from the primary checkout (the new guarded form), `node scripts/check-plan.mjs --check-trackers` must exit 0 on the merge result. T-TRK-10 (which depends on this task) edits the same file at other lines; on a conflict in §9 keep both sides' sentences.

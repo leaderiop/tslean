@@ -143,7 +143,7 @@ A task may move to `review` only when **all** of the following are true, **and**
 - [ ] `node scripts/check-plan.mjs` exits 0 (once T-M0-12 has landed);
 - [ ] if any file under `spec/` changed: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0, and a **CCR-EL row** was added (§8);
 - [ ] new user-visible behaviour has a test that fails if it regresses (repo DoD: "done when a test would fail if the behaviour regressed");
-- [ ] no files changed outside `touches` (check with `git diff --stat main...HEAD`);
+- [ ] no files changed outside `touches` (check with `git diff --stat main...HEAD`); the two TRACKER files never count as `touches`: they do not change on a branch (§5);
 - [ ] no `axiom`, `sorry`, `admit`, `native_decide` in Lean library, generated or proof code: `node scripts/check-lean-axioms.mjs <Lib>` exits 0 (from T-P1-01 on; it ignores comments, unlike a plain grep);
 - [ ] deterministic outputs: re-running the task's generator twice produces byte-identical files;
 - [ ] the handoff entry is appended (template: [templates/HANDOFF-ENTRY.md](templates/HANDOFF-ENTRY.md)).
@@ -183,7 +183,7 @@ Both TRACKER files are regenerated artifacts of every plan commit on `main`: a c
 
 1. The implementer sets `status: review` and pushes nothing. The branch stays local; the reviewer uses the same machine or clone.
 2. A **different** agent reviews, in this order, so a bounce never wastes a full check:
-   1. reads the diff against *Deliverables*, *Out of scope* and *Pitfalls*, and checks §7;
+   1. reads the diff against *Deliverables*, *Out of scope* and *Pitfalls*, and checks §7; `git diff --name-only main...<branch> -- .plan/TRACKER.md .tasks/TRACKER.md` must print nothing, and a tracker edit on the branch is a bounce (restore with `git checkout main -- .plan/TRACKER.md .tasks/TRACKER.md`, commit, and let the merge snippet regenerate them on `main`);
    2. re-runs **every** acceptance command from a clean checkout of the branch (never trusts the implementer's log);
    3. runs independent probes: mutation of the implementation and of its new tests (record mutations run and survivors), throwaway probes at the task's public interface, and for generators a comparison against a clean `main` worktree;
    4. runs the cheap gate set from §7 as a gate. A failure here is a bounce;
@@ -191,19 +191,21 @@ Both TRACKER files are regenerated artifacts of every plan commit on `main`: a c
    **Reviewer duty R4 (regenerated artifacts, §8).** After rebasing onto `main`, re-run the generator of every regenerated artifact the task lists, in the order TSIR goldens → Lean corpus → digest. Commit any change as `<id>: regenerate <artifact> after rebase`. Compare the digest's claims part (`verdict`, `steps`, `summary`, `register`, `theorems`) against the rebased `main` and require a handoff justification for every change. Then run `pnpm check`. A diff that includes changes the handoff does not explain is resolved by regenerating from the rebased inputs, never by hand-editing the artifact.
    **Fulfilled `.plan` tasks.** If the task has `fulfils: [...]`, also re-run the fulfilled `.plan` task's acceptance commands, and merge the pair together (one `--ff-only` merge, both statuses `done`, both trackers regenerated with `node scripts/check-plan.mjs --write` and committed (`.plan/TRACKER.md` and `.tasks/TRACKER.md`, by path) in the merge snippet below).
 3. Outcome, written as a handoff entry by the reviewer:
-   - **Approved:** merge with `git merge --ff-only` immediately after the full run in step 5 (or squash if the history is noisy; message `T-P0-04: <summary> (CCR-EL-NNN)`), set `status: done` (task file and handoff entry, edited in the task's worktree before the merge), then merge from the primary checkout under the §5 lock and regenerate both trackers (below), then remove the worktree. If `main` moved between that run and the merge, the reviewer re-runs only what the new commits can affect (the generators' `--check`, typecheck, and the vitest files in the packages those commits touched) and states that in the handoff, or re-runs the full gate if the new commits touch the same package as the task.
+   - **Approved:** merge with `git merge --ff-only` immediately after the full run in step 5 (or squash if the history is noisy; message `T-P0-04: <summary> (CCR-EL-NNN)`), set `status: done` (task file and handoff entry, edited in the task's worktree before the merge), then merge from the primary checkout under the §5 lock and regenerate both trackers (below; the tracker commit is made on `main` after the merge, never on the branch, so a reviewer does not add "trackers" to the last branch commit), then remove the worktree. If `main` moved between that run and the merge, the reviewer re-runs only what the new commits can affect (the generators' `--check`, typecheck, and the vitest files in the packages those commits touched) and states that in the handoff, or re-runs the full gate if the new commits touch the same package as the task.
      The merge and its tracker commit are one plan operation, under the §5 lock, from the primary checkout (hold it for seconds, never during a check):
 
      ```sh
      until mkdir .git/tsl-main.lock 2>/dev/null; do sleep 2; done
      echo "<agent> merge $(date +%s)" > .git/tsl-main.lock/owner
      git switch main
-     git merge --ff-only tsl/<task-id>-<slug>            # the branch already carries `status: done` and the handoff entry; for a `fulfils` pair, merge both
+     git merge --ff-only tsl/<task-id>-<slug> || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "ff-only failed: rebase onto main and redo the §9 step 5 checks"; exit 1; }   # the branch already carries `status: done` and the handoff entry; for a `fulfils` pair, merge both
      node scripts/check-plan.mjs --write                  # regenerates BOTH trackers
      git commit -m "<task-id>: regenerate both trackers (done)" -- .plan/TRACKER.md .tasks/TRACKER.md   # after `git merge --squash` use `git add .plan/TRACKER.md .tasks/TRACKER.md` and a plain `git commit -m "<task-id>: <summary> (CCR-EL-NNN)"` here: `-- <paths>` would commit only the two trackers and leave the squashed changes staged
      node scripts/check-plan.mjs --check-trackers         # must exit 0 on the merge result (check-step 10 on `main` fails otherwise)
      rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock
      ```
+
+     If the `--ff-only` merge fails, `main` moving after the full run is the usual cause; the guard releases the lock this agent created before `--write` can regenerate trackers for an unchanged `main`, and the reviewer follows the "If `main` moved" rule above.
 
    - **Changes requested:** set `status: in-progress`, list the findings as a checklist in the handoff log.
 4. `main` must stay green. If a merge breaks `pnpm check`, the merger reverts immediately and reopens the task.
@@ -225,7 +227,7 @@ Both TRACKER files are regenerated artifacts of every plan commit on `main`: a c
 6. Never `git push`, `git reset --hard`, `git clean -fd`, `git branch -D` or force-push without explicit human instruction.
 7. Keep secrets out of the repo, logs and handoff entries.
 8. Never remove, edit or `rmdir` `.git/tsl-main.lock` by hand (release only a lock you created, with the snippet in §5), and never take it from inside a worktree (inside a worktree `.git` is a file; take it from the primary checkout). Hold it for the claim commit and for the final merge only, never while a check is running. Write the holder into it right after `mkdir`: `echo "<agent> <operation> $(date +%s)" > .git/tsl-main.lock/owner`. A lock older than 10 minutes whose holder has no live process is reported to the human owner, not removed.
-9. Never edit a file in the primary checkout except the claim commit. All task-file, handoff and status edits happen in the task's worktree.
+9. Never edit a file in the primary checkout except in a plan commit under the §5 lock (claim, filing, merge tracker regeneration, stale-claim release). Task-file, handoff and status edits for your own task happen in its worktree.
 10. Never approve with an unexplained failing test. A failure outside the known baseline is re-run alone once; if it passes alone, say so in the handoff with the machine load average.
 
 ## 12. Handoff log format
