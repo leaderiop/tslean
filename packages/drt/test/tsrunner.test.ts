@@ -1,10 +1,11 @@
 import * as nodeFs from "node:fs"
 import { mkdtempSync, writeFileSync } from "node:fs"
+import * as nodeOs from "node:os"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 
-import { openTsRunner } from "../src/tsrunner.ts"
+import { DEFAULT_LOAD_TIMEOUT_MS, DEFAULT_SETTLE_MS, openTsRunner } from "../src/tsrunner.ts"
 import type { TsCall, TsOutcome, TsRunnerOptions } from "../src/tsrunner.ts"
 import { FIXTURES } from "./tsrunner.fixtures.ts"
 
@@ -14,10 +15,25 @@ import { FIXTURES } from "./tsrunner.fixtures.ts"
 const fixtureDir = mkdtempSync(path.join(tmpdir(), "tsl-tsrunner-"))
 for (const fixture of FIXTURES) writeFileSync(path.join(fixtureDir, fixture.name), fixture.source)
 const fixturePath = (name: string): string => path.join(fixtureDir, name)
+// A fixture whose delay is a parameter (tsrunner.fixtures.ts has `leakyUnref` at a fixed 5 ms, which a loaded host can reach inside a settle).
+writeFileSync(path.join(fixtureDir, "scaled-behaviours.ts"), "export function leakyUnrefIn(ms: number): number { const t = setTimeout(() => { throw new Error(\"unref\") }, ms); t.unref(); return 9 }\n")
 const BEHAVIOURS = fixturePath("behaviours.ts")
 
 // The repository's Node typings are a narrow shim; the marker-file tests read through this view.
 const { existsSync, readFileSync } = nodeFs as unknown as { existsSync(p: string): boolean; readFileSync(p: string, encoding: string): string }
+const { loadavg, cpus } = nodeOs as unknown as { loadavg(): number[]; cpus(): unknown[] }
+
+// T-TRK-24: every bound this file puts on the runner's clock (a call budget, a settle bound, a sleep, a timer chain) is
+// stretched by ONE factor, so the ORDER the test depends on survives a loaded machine (a 1-minute load of 200 on 12 cores
+// stalls a worker thread for hundreds of ms). The factor is the load per core at file start, between a generous floor of 4
+// and a cap of 16. A runner and its timers are scaled together, never one without the other: a window that is only widened
+// moves the flake to a higher load. Where a test can wait for an event (a fault recorded, a worker's death seen) it waits for
+// the event, with `HANG_BOUND_MS` as the bound on a hang only.
+const LOAD_FACTOR = Math.min(16, Math.max(4, Math.ceil(loadavg()[0]! / cpus().length)))
+const scaled = (ms: number): number => ms * LOAD_FACTOR
+/** The bound on a hang (not a measurement): an event that has not happened by then never will. */
+const HANG_BOUND_MS = scaled(20000)
+
 interface Emitter {
   on(event: string, listener: (e: unknown) => void): void
   off(event: string, listener: (e: unknown) => void): void
@@ -29,7 +45,7 @@ const asyncCall = (exportName: string, ...args: unknown[]): TsCall => ({ exportN
 const constant = (exportName: string): TsCall => ({ exportName, kind: "constant", async: false, args: [] })
 
 // Every run in a loop is raced against a watchdog, so a runner that loses a reply fails an assertion naming the iteration instead of hanging the suite.
-async function watched<T>(work: Promise<T>, label: string, ms = 20000): Promise<T> {
+async function watched<T>(work: Promise<T>, label: string, ms = HANG_BOUND_MS): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const dog = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`watchdog: ${label} did not resolve within ${ms} ms`)), ms) })
   try {
@@ -38,6 +54,17 @@ async function watched<T>(work: Promise<T>, label: string, ms = 20000): Promise<
     clearTimeout(timer)
   }
 }
+
+/** Poll (every 5 ms) until `done()`, an event the runner will produce; the bound is on a hang only. */
+async function until(what: string, done: () => boolean, ms = HANG_BOUND_MS): Promise<void> {
+  const deadline = Date.now() + ms
+  while (!done()) {
+    if (Date.now() > deadline) throw new Error(`watchdog: ${what} did not happen within ${ms} ms`)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+}
+/** A runner's worker is dropped (`null`) once it died while idle: the death has been seen and the next run starts a fresh one. */
+const workerGone = (runner: object): boolean => (runner as { worker: unknown }).worker === null
 
 const opened: { close(): void }[] = []
 async function runOnce(modulePath: string, calls: readonly TsCall[], options: Partial<TsRunnerOptions> = {}): Promise<TsOutcome[]> {
@@ -122,10 +149,10 @@ describe("openTsRunner: returned and threw", () => {
   })
 
   it("an uncaught exception raised while a call that never resolves is pending belongs to no call: the call times out on its own, and the exception is a fault", async () => {
-    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 400, isolation: "per-module" })
+    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: scaled(400), isolation: "per-module" })
     opened.push(runner)
     const outs = await runner.run([asyncCall("asyncCrash")])
-    expect(outs).toEqual([{ k: "timeout", ms: 400 }])
+    expect(outs).toEqual([{ k: "timeout", ms: scaled(400) }])
     expect(runner.faults()).toEqual([{ message: "kaput", afterCall: -1 }])
   })
 
@@ -140,11 +167,11 @@ describe("openTsRunner: returned and threw", () => {
 
 describe("openTsRunner: faults", () => {
   it("terminates a hang as timeout, and the next call succeeds after the restart", async () => {
-    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 400, isolation: "per-module" })
+    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: scaled(400), isolation: "per-module" })
     opened.push(runner)
     const outs = await runner.run([call("add", 1, 1), call("hang"), call("add", 2, 2)])
     expect(outs.map((o) => o.k)).toEqual(["returned", "timeout", "returned"])
-    expect(outs[1]).toEqual({ k: "timeout", ms: 400 })
+    expect(outs[1]).toEqual({ k: "timeout", ms: scaled(400) })
     expect(outs[2]).toMatchObject({ value: 4 })
     expect(runner.restarts).toBe(1)
     // And in a later run on the same runner.
@@ -163,7 +190,8 @@ describe("openTsRunner: faults", () => {
     const started = Date.now()
     const outs = await runOnce(fixturePath("hangs-on-load.ts"), [call("f"), call("f")], { loadTimeoutMs: 200 })
     expect(outs).toMatchObject([{ k: "runner", cause: "load-timeout" }, { k: "runner", cause: "load-timeout" }])
-    expect(Date.now() - started).toBeLessThan(4000)
+    // The option was honoured, not the 60 s default: a bound on a hang, with room for a loaded machine.
+    expect(Date.now() - started).toBeLessThan(DEFAULT_LOAD_TIMEOUT_MS / 3)
   })
 
   it("reports a non-function export as runner: not-callable, and keeps serving", async () => {
@@ -234,11 +262,12 @@ describe("openTsRunner: the runner's own faults", () => {
   const countOf = (o: TsOutcome | undefined): unknown => (o?.k === "returned" ? o.value : o)
 
   it("a call whose arguments cannot be cloned leaves no timer behind: the idle worker is not killed and keeps its state", async () => {
-    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 250, isolation: "per-module" })
+    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: scaled(250), isolation: "per-module" })
     opened.push(runner)
     expect(countOf((await runner.run([call("countCall")]))[0])).toBe(1)
     expect(await runner.run([call("add", () => 1, 2)])).toMatchObject([{ k: "runner", cause: "uncloneable" }])
-    await new Promise((resolve) => setTimeout(resolve, 900))
+    // Long enough for a stale budget timer to fire (the budget is scaled with the sleep).
+    await new Promise((resolve) => setTimeout(resolve, scaled(900)))
     expect(countOf((await runner.run([call("countCall")]))[0])).toBe(2)
     expect(runner.restarts).toBe(0)
   })
@@ -253,19 +282,23 @@ describe("openTsRunner: the runner's own faults", () => {
   })
 
   it("a second run joining a pending head does not restart the head's clock", async () => {
-    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 900, isolation: "per-module" })
+    const budget = scaled(300)
+    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: budget, isolation: "per-module" })
     opened.push(runner)
     await runner.run([call("countCall")])
-    const started = Date.now()
-    const first = runner.run([call("hang")])
-    await new Promise((resolve) => setTimeout(resolve, 600))
+    let firstDone = false
+    const first = runner.run([call("hang")]).then((outs) => { firstDone = true; return outs })
+    await new Promise((resolve) => setTimeout(resolve, (budget * 2) / 3))
     void runner.run([call("countCall")])
+    // Order, not elapsed time: the head's budget timer expires at `budget`, a clock restarted by the join at 2/3 budget + `budget`.
+    // This sleep expires between the two, and Node fires timers in expiry order however loaded the host is.
+    await new Promise((resolve) => setTimeout(resolve, budget * 1.4 - (budget * 2) / 3))
+    expect(firstDone, "the head timed out on its original clock").toBe(true)
     expect(await first).toMatchObject([{ k: "timeout" }])
-    expect(Date.now() - started).toBeLessThan(1400)
   })
 
   it("an uncloneable head in a pipelined batch hands the clock to the next call, which then times out on its own budget", async () => {
-    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 300, isolation: "per-module" })
+    const runner = openTsRunner(BEHAVIOURS, { timeoutMs: scaled(300), isolation: "per-module" })
     opened.push(runner)
     await runner.run([call("countCall")])
     const outs = await runner.run([call("add", () => 1, 2), call("hang"), call("countCall")])
@@ -348,7 +381,7 @@ describe("openTsRunner: exotic values and faults (D-06 totality table)", () => {
       proc.on("uncaughtException", onUncaught)
       proc.on("unhandledRejection", onUncaught)
       try {
-        const runner = openTsRunner(BEHAVIOURS, { timeoutMs: row.state === "fresh" ? 500 : 20000, isolation: "per-module" })
+        const runner = openTsRunner(BEHAVIOURS, { timeoutMs: row.state === "fresh" ? scaled(500) : 20000, isolation: "per-module" })
         opened.push(runner)
         const outs = await runner.run([call("countCall"), row.call, call("countCall")])
         expect(outs).toHaveLength(3)
@@ -357,7 +390,7 @@ describe("openTsRunner: exotic values and faults (D-06 totality table)", () => {
         expect(countOf(outs[2])).toBe(row.state === "kept" ? 2 : 1)
         expect(runner.restarts).toBe(row.state === "kept" ? 0 : 1)
         // The same row on a per-call runner is as total.
-        const isolated = openTsRunner(BEHAVIOURS, { timeoutMs: row.state === "fresh" ? 500 : 20000, isolation: "per-call" })
+        const isolated = openTsRunner(BEHAVIOURS, { timeoutMs: row.state === "fresh" ? scaled(500) : 20000, isolation: "per-call" })
         opened.push(isolated)
         expect(await isolated.run([row.call])).toMatchObject([row.expect])
         await new Promise((resolve) => setTimeout(resolve, 50))
@@ -366,7 +399,7 @@ describe("openTsRunner: exotic values and faults (D-06 totality table)", () => {
         proc.off("unhandledRejection", onUncaught)
       }
       expect(uncaught).toEqual([])
-    }, 60000)
+    }, scaled(60000))
   }
 
   function countOf(o: TsOutcome | undefined): unknown {
@@ -377,7 +410,8 @@ describe("openTsRunner: exotic values and faults (D-06 totality table)", () => {
     const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation: "per-module" })
     opened.push(runner)
     expect(await runner.run([call("exitLater")])).toMatchObject([{ k: "returned", value: 1 }])
-    await new Promise((resolve) => setTimeout(resolve, 400))
+    // Wait for the exit itself (the idle worker's death, seen by the runner), not for a guess of how long a 20 ms timer takes.
+    await until("the exit of the idle worker", () => workerGone(runner))
     expect(await runner.run([call("add", 1, 2)])).toMatchObject([{ k: "returned", value: 3 }])
     expect(runner.faults()).toEqual([])
   })
@@ -414,12 +448,21 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
     return r
   }
 
+  // A settle bound for the tests where a timer must be observed: a worker stalled by the host for longer than the margin between the timer and the
+  // bound would end the settle first, so the bound is scaled (the default, 100 ms, is pinned by DEFAULT_SETTLE_MS and the use-site tests below).
+  const SETTLE_MS = scaled(100)
+  const openSettling = (isolation: "per-call" | "per-module"): ReturnType<typeof openTsRunner> => {
+    const r = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation, settleMs: SETTLE_MS })
+    opened.push(r)
+    return r
+  }
+
   it("a call's own timeoutMs replaces the runner's budget for that call only (no call: a fault, so it sits in this describe)", async () => {
     const runner = open("per-module", 60000)
-    const outs = await watched(runner.run([call("countCall"), { ...call("hang"), timeoutMs: 200 }, call("countCall")]), "per-call budget", 15000)
+    const outs = await watched(runner.run([call("countCall"), { ...call("hang"), timeoutMs: 200 }, call("countCall")]), "per-call budget")
     expect(outs[1]).toEqual({ k: "timeout", ms: 200 })
     expect(values([outs[0]!, outs[2]!])).toEqual([1, 1])
-  }, 30000)
+  }, scaled(30000))
 
   for (const isolation of ["per-module", "per-call"] as const) {
     it(`[count, leaky, count, count] gives the real results in 200 of 200 runs (${isolation}), and one fault naming the rejection per run`, async () => {
@@ -433,14 +476,16 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
         expect(runner.restarts).toBe(0)
         runner.close()
       }
-    }, 90000)
+    }, scaled(90000))
   }
 
   it("a timer that throws after the call returned is a fault, not the death of the next call (per-module)", async () => {
     const runner = open("per-module")
     const outs = await runner.run([call("countCall"), call("leakyTimer"), call("countCall"), call("countCall")])
     expect(values(outs)).toEqual([1, 9, 2, 3])
-    await settle(150)
+    // The timer (0 ms) fires on the worker's own schedule, in band with the replies: wait for the fault, not for a sleep.
+    await until("the fault of the timer", () => runner.faults().length >= 1)
+    await settle(150) // a grace for a duplicate fault: it can only pass vacuously, never fail on a slow host
     expect(runner.faults().map((f) => f.message)).toEqual(["t"])
     expect(runner.restarts).toBe(0)
     expect(values(await runner.run([call("countCall")]))).toEqual([4])
@@ -448,7 +493,7 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
 
   it("a timer that throws in a per-call worker is a fault of its call's window, never a call outcome (the worker settles before its reply)", async () => {
     for (let i = 0; i < 20; i += 1) {
-      const runner = open("per-call")
+      const runner = openSettling("per-call")
       const outs = await runner.run([call("countCall"), call("leakyTimer"), call("countCall"), call("countCall")])
       expect(values(outs), `iteration ${i}`).toEqual([1, 9, 1, 1])
       expect(runner.faults(), `iteration ${i}`).toEqual([{ message: "t", afterCall: 0 }])
@@ -462,7 +507,7 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
     for (const isolation of ["per-module", "per-call"] as const) {
       for (const [name, ms, message] of [["leakyTimerIn", 15, "late 15"], ["leakyTimerIn", 50, "late 50"], ["leakyRejectIn", 30, "late rejection 30"], ["leakyRejectIn", 90, "late rejection 90"]] as const) {
         it(`${name}(${ms}) is observed (${isolation}): a fault after the call, results unchanged`, async () => {
-          const runner = open(isolation)
+          const runner = openSettling(isolation)
           const outs = await runner.run(leak(name, ms))
           await runner.settle()
           expect(values(outs)).toEqual(isolation === "per-module" ? [1, 9, 2] : [1, 9, 1])
@@ -472,7 +517,8 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
         })
       }
       it(`a chain of two timers (20 ms each) is one wait, observed (${isolation})`, async () => {
-        const runner = open(isolation)
+        // The second timer is armed by the first, when the worker gets to run it: on a loaded host that can be late, so the bound is scaled.
+        const runner = openSettling(isolation)
         await runner.run(leak("leakyChain"))
         await runner.settle()
         expect(runner.faults().map((f) => f.message)).toEqual(["chained"])
@@ -480,8 +526,19 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
       })
     }
 
+    // The tests of this describe pass a scaled settle bound (a timer's margin to the bound is what a stalled worker eats), so the default is pinned
+    // here by value and by use, not by a timing race: a runner opened without `settleMs` carries DEFAULT_SETTLE_MS, in both isolations.
+    it("the settle bound defaults to DEFAULT_SETTLE_MS (100 ms), in both isolations", () => {
+      expect(DEFAULT_SETTLE_MS).toBe(100)
+      for (const isolation of ["per-module", "per-call"] as const) {
+        const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation })
+        opened.push(runner)
+        expect((runner as unknown as { settleMs: number }).settleMs, isolation).toBe(DEFAULT_SETTLE_MS)
+      }
+    })
+
     it("per-module: the fault of a timer is read after settle() only; the settle consumes no call id (the next call is still id 3)", async () => {
-      const runner = open("per-module")
+      const runner = openSettling("per-module")
       await runner.run(leak("leakyTimerIn", 40))
       await runner.settle()
       expect(runner.faults()).toEqual([{ message: "late 40", afterCall: 2 }])
@@ -492,9 +549,9 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
 
     it("LIMIT: a timer later than the settle bound is not observed (the bound is the documented limit, widening it is a deliberate change)", async () => {
       for (const isolation of ["per-module", "per-call"] as const) {
-        const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation, settleMs: 40 })
+        const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation, settleMs: scaled(40) })
         opened.push(runner)
-        const outs = await runner.run(leak("leakyTimerIn", 300))
+        const outs = await runner.run(leak("leakyTimerIn", scaled(300)))
         await runner.settle()
         expect(values(outs), isolation).toEqual(isolation === "per-module" ? [1, 9, 2] : [1, 9, 1])
         expect(runner.faults(), isolation).toEqual([])
@@ -503,14 +560,17 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
     })
 
     it("LIMIT: an unref()ed timer is not held by the event loop and is not observed", async () => {
-      const runner = open("per-call")
-      await runner.run(leak("leakyUnref"))
+      // The timer is due well inside the settle bound (half of it): a settle that counted it would wait for it and observe its fault.
+      const runner = openTsRunner(fixturePath("scaled-behaviours.ts"), { timeoutMs: 5000, isolation: "per-call", settleMs: SETTLE_MS })
+      opened.push(runner)
+      expect(values(await runner.run([call("leakyUnrefIn", SETTLE_MS / 2)]))).toEqual([9])
       expect(runner.faults()).toEqual([])
       runner.close()
     })
 
     it("a pending interval makes the settle last its bound and no longer; the call result is untouched", async () => {
-      const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation: "per-module", settleMs: 60 })
+      // The call budget is far above the settle bound: a settle that ran on the budget would last it, and the bound on `took` is half of it.
+      const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 60000, isolation: "per-module", settleMs: 60 })
       opened.push(runner)
       const outs = await runner.run([call("leakyInterval")])
       expect(values(outs)).toEqual([1])
@@ -518,36 +578,37 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
       await runner.settle()
       const took = Date.now() - t
       expect(took).toBeGreaterThanOrEqual(50)
-      expect(took).toBeLessThan(2000)
+      expect(took).toBeLessThan(30000)
       expect(runner.faults()).toEqual([])
       runner.close()
     })
 
     it("a clean module settles at once: the worker's own port is not something the module holds", async () => {
       for (const isolation of ["per-module", "per-call"] as const) {
-        const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation, settleMs: 5000 })
+        const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 60000, isolation, settleMs: 60000 })
         opened.push(runner)
         const started = Date.now()
         await runner.run([call("countCall"), call("countCall")])
         await runner.settle()
-        // A settle that waited on the port would last the whole 5000 ms bound.
-        expect(Date.now() - started, isolation).toBeLessThan(2500)
+        // A settle that waited on the port would last the whole 60 s bound; half of it is the bound on that hang, whatever the load.
+        expect(Date.now() - started, isolation).toBeLessThan(30000)
         runner.close()
       }
     })
 
     it("a per-call worker's settle is not the call's time: the call budget does not run out while the worker settles", async () => {
-      const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 100, isolation: "per-call", settleMs: 400 })
+      // Budget < timer < settle bound, all scaled together: the order is what the test depends on.
+      const runner = openTsRunner(BEHAVIOURS, { timeoutMs: scaled(100), isolation: "per-call", settleMs: scaled(400) })
       opened.push(runner)
-      const outs = await runner.run([call("leakyTimerIn", 250)])
+      const outs = await runner.run([call("leakyTimerIn", scaled(250))])
       expect(values(outs)).toEqual([9])
-      expect(runner.faults()).toEqual([{ message: "late 250", afterCall: -1 }])
+      expect(runner.faults()).toEqual([{ message: `late ${scaled(250)}`, afterCall: -1 }])
       runner.close()
     })
 
     // T-RUN-03 review F6: the call's outcome survives its own settle. Real timers, real worker.
     describe("F6: the outcome of a call never depends on its settle", () => {
-      const fresh = (isolation: "per-call" | "per-module", settleMs = 60): ReturnType<typeof openTsRunner> => {
+      const fresh = (isolation: "per-call" | "per-module", settleMs = scaled(60)): ReturnType<typeof openTsRunner> => {
         const r = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation, settleMs })
         opened.push(r)
         return r
@@ -577,19 +638,20 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
         runner.close()
       })
       it("per-call: a timer that spins during the settle: the call is `returned 7`, the block is a fault, the settle ends at the slack bound, not the call budget", async () => {
-        const runner = fresh("per-call", 50)
+        const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 60000, isolation: "per-call", settleMs: scaled(50) })
+        opened.push(runner)
         const started = Date.now()
-        const outs = await watched(runner.run([call("spinT"), call("countCall")]), "spinT", 30000)
+        const outs = await watched(runner.run([call("spinT"), call("countCall")]), "spinT", scaled(30000))
         const took = Date.now() - started
         expect(outs[0]).toEqual({ k: "returned", value: 7, argsAfter: [], erased: [] })
         expect(outs[1]).toMatchObject({ k: "returned", value: 1 })
         expect(runner.faults()).toHaveLength(1)
         expect(runner.faults()[0]!.message).toMatch(/blocked the worker for more than \d+ ms/)
-        // A settle that ran on the call budget (5000 ms) would take 5 s; the bound is settleMs + SETTLE_SLACK_MS (1000 ms).
-        expect(took).toBeLessThan(3500)
+        // A settle that ran on the call budget (60 s) would take a minute; the bound is settleMs + SETTLE_SLACK_MS (1000 ms). Half the budget is the bound on that hang, whatever the load.
+        expect(took).toBeLessThan(30000)
         expect(runner.restarts).toBe(1)
         runner.close()
-      }, 40000)
+      }, scaled(40000))
       it("a thrown value is kept too: exit after a throw is `threw boom`, plus the fault (per-call)", async () => {
         const runner = fresh("per-call")
         const outs = await runner.run([call("exitThenThrow")])
@@ -605,6 +667,7 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
         runner.close()
       })
       it("a nested timer (20 ms then 20 ms) that exits is the same: returned, one fault", async () => {
+        // The inner timer is armed by the outer one, when the worker gets to run it: the settle bound is scaled, the fixture's 20 ms are not.
         const runner = fresh("per-call")
         const outs = await runner.run([call("exitNested")])
         expect(outs[0]).toMatchObject({ k: "returned", value: 7 })
@@ -613,7 +676,8 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
       })
       it("a fault thrown by a timer after the return is still recorded and the outcome unchanged (both isolations), nested 30+30", async () => {
         for (const isolation of ["per-call", "per-module"] as const) {
-          const runner = fresh(isolation, 100)
+          // The inner timer is armed by the outer one, when the worker gets to run it: the bound is scaled, the fixture's 30 ms are not.
+          const runner = fresh(isolation, SETTLE_MS)
           const outs = await runner.run([call("throwThenSpin")])
           await runner.settle()
           expect(outs[0], isolation).toMatchObject({ k: "returned", value: 9 })
@@ -624,9 +688,9 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
       })
       // T-RUN-03 review round 3, F8: the held outcome of a settle that ended in a death belongs to that call only.
       it("F8: a call after a settle death is not affected by the dead call's held outcome: a slow call returns its own value, a never-returning call is a timeout", async () => {
-        const runner = fresh("per-call", 60)
+        const runner = fresh("per-call")
         const never: TsCall = { ...asyncCall("neverResolves"), timeoutMs: 400 }
-        const outs = await watched(runner.run([call("exitT"), asyncCall("slow", 1300), call("exitT"), never]), "F8 held", 30000)
+        const outs = await watched(runner.run([call("exitT"), asyncCall("slow", 1300), call("exitT"), never]), "F8 held", scaled(30000))
         // A stale held outcome would make the next call's deadline the settle bound (1060 ms), swallow its timeout and answer `returned 7`.
         expect(outs[0]).toMatchObject({ k: "returned", value: 7 })
         expect(outs[1]).toMatchObject({ k: "returned", value: 1300 })
@@ -634,10 +698,10 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
         expect(outs[3]).toEqual({ k: "timeout", ms: 400 })
         expect(runner.faults()).toHaveLength(2)
         runner.close()
-      }, 40000)
+      }, scaled(40000))
       for (const isolation of ["per-call", "per-module"] as const) {
         it(`F8: a call that returns an uncloneable value and arms a throwing timer is runner: uncloneable and the timer's fault is recorded (${isolation})`, async () => {
-          const runner = fresh(isolation, 100)
+          const runner = fresh(isolation, SETTLE_MS)
           const outs = await watched(runner.run([call("lateUnclone"), call("countCall")]), `lateUnclone ${isolation}`)
           await runner.settle()
           expect(outs[0]).toMatchObject({ k: "runner", cause: "uncloneable" })
@@ -648,7 +712,7 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
       }
       // T-RUN-03 review round 3, F9: the settle of a per-module worker is the runner's own call; a death or a block in it is a fault like per-call.
       it("F9: per-module, a timer that exits the worker during the final settle is a fault and changes no outcome", async () => {
-        const runner = fresh("per-module", 60)
+        const runner = fresh("per-module")
         const outs = await watched(runner.run([call("countCall"), call("exitT")]), "F9 exit")
         await watched(runner.settle(), "F9 exit settle")
         expect(values(outs)).toEqual([1, 7])
@@ -659,17 +723,17 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
         runner.close()
       })
       it("F9: per-module, a timer that spins during the final settle is a fault (a block) and changes no outcome", async () => {
-        const runner = fresh("per-module", 50)
-        const outs = await watched(runner.run([call("spinT")]), "F9 spin", 30000)
+        const runner = fresh("per-module")
+        const outs = await watched(runner.run([call("spinT")]), "F9 spin", scaled(30000))
         const started = Date.now()
-        await watched(runner.settle(), "F9 spin settle", 30000)
+        await watched(runner.settle(), "F9 spin settle", scaled(30000))
         expect(outs[0]).toEqual({ k: "returned", value: 7, argsAfter: [], erased: [] })
         expect(runner.faults()).toHaveLength(1)
         expect(runner.faults()[0]!.message).toMatch(/blocked the worker for more than \d+ ms/)
         expect(runner.restarts).toBe(1)
-        expect(Date.now() - started).toBeLessThan(30000)
+        expect(Date.now() - started).toBeLessThan(scaled(30000))
         runner.close()
-      }, 40000)
+      }, scaled(40000))
       it("an exit at the very end of nothing: a module that does not exit has no fault and restarts 0 (the hold changes nothing for a clean call)", async () => {
         const runner = fresh("per-call")
         const outs = await runner.run([call("countCall"), call("countCall")])
@@ -681,7 +745,10 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
     })
 
     // T-RUN-03 review F7: the deadline runs from the start of the settle.
+    // The bound and both links are scaled together: a chain is cut when its total passes the bound, each link alone does not.
+    // The cut chain is 0.8 + 0.8 of the bound (0.6 of it to spare either side of 1), the observed one 0.3 + 0.3.
     describe("F7: a chain of timers is cut where the settle bound falls", () => {
+      const bound = scaled(100)
       const chain = (isolation: "per-call" | "per-module", a: number, b: number, settleMs: number): Promise<string[]> => {
         const runner = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation, settleMs })
         opened.push(runner)
@@ -693,9 +760,11 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
         })
       }
       for (const isolation of ["per-call", "per-module"] as const) {
-        it(`60 + 60 ms against a 100 ms bound is not observed; 30 + 30 is (${isolation})`, async () => {
-          expect(await chain(isolation, 60, 60, 100)).toEqual([])
-          expect(await chain(isolation, 30, 30, 100)).toEqual(["chain 30+30"])
+        it(`0.8 + 0.8 of a settle bound is not observed; 0.3 + 0.3 of it is (${isolation})`, async () => {
+          const long = Math.round(bound * 0.8)
+          const short = Math.round(bound * 0.3)
+          expect(await chain(isolation, long, long, bound)).toEqual([])
+          expect(await chain(isolation, short, short, bound)).toEqual([`chain ${short}+${short}`])
         })
       }
     })
@@ -725,14 +794,14 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
         })
       }
       it("a timer that completes within the bound is not pending at it; one that outlasts it is", async () => {
-        const within = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation: "per-call", settleMs: 100 })
+        const within = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation: "per-call", settleMs: SETTLE_MS })
         opened.push(within)
         await within.run([call("leakyTimerIn", 20)])
         expect(within.pendingAtBound()).toBe(0)
         within.close()
-        const beyond = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation: "per-call", settleMs: 40 })
+        const beyond = openTsRunner(BEHAVIOURS, { timeoutMs: 5000, isolation: "per-call", settleMs: scaled(40) })
         opened.push(beyond)
-        await beyond.run([call("leakyTimerIn", 400)])
+        await beyond.run([call("leakyTimerIn", scaled(400))])
         expect(beyond.pendingAtBound()).toBe(1)
         beyond.close()
       })
@@ -753,7 +822,7 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
 
   it("a rejection that fires while the NEXT call is running does not touch that call (it returns; the fault sits after the leaky call)", async () => {
     for (const isolation of ["per-module", "per-call"] as const) {
-      const runner = open(isolation)
+      const runner = openSettling(isolation)
       const outs = await runner.run([call("countCall"), call("leakyIn", 30), asyncCall("slow", 200), call("countCall")])
       expect(values(outs), isolation).toEqual(isolation === "per-module" ? [1, 1, 200, 2] : [1, 1, 200, 1])
       // Per-module: the 30 ms timer fires while the NEXT call runs, so it is placed after call 1. Per-call: the worker settles before call 1's reply, so the timer is observed there (placed after call 0, before call 1's reply).
@@ -785,17 +854,17 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
 
   it("a rejection created by a call that then times out: the timeout owns the call, the rejection is a fault, the neighbours are untouched", async () => {
     for (const isolation of ["per-module", "per-call"] as const) {
-      const runner = open(isolation, 300)
+      const runner = open(isolation, scaled(300))
       const outs = await runner.run([call("countCall"), asyncCall("leakyThenNever"), call("countCall")])
       expect(outs.map((o) => o.k), isolation).toEqual(["returned", "timeout", "returned"])
-      expect(outs[1]).toEqual({ k: "timeout", ms: 300 })
+      expect(outs[1]).toEqual({ k: "timeout", ms: scaled(300) })
       expect(runner.faults(), isolation).toEqual([{ message: "own", afterCall: 0 }])
       expect(runner.restarts).toBe(1)
     }
   })
 
   it("afterCall counts a call that timed out as settled: a fault after it is placed after it", async () => {
-    const runner = open("per-module", 300)
+    const runner = open("per-module", scaled(300))
     const outs = await runner.run([asyncCall("leakyThenNever"), call("leaky")])
     expect(outs.map((o) => o.k)).toEqual(["timeout", "returned"])
     expect(runner.faults()).toEqual([{ message: "own", afterCall: -1 }, { message: "rej", afterCall: 0 }])
@@ -805,7 +874,8 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
     const runner = open("per-module")
     expect(await runner.run([call("leakyThenExit")])).toMatchObject([{ k: "returned", value: 1 }])
     expect(runner.faults()).toEqual([{ message: "before exit", afterCall: -1 }])
-    await settle(300)
+    // The module's own timer (30 ms) exits the idle worker: wait for the runner to have seen that death, then the next call is on a fresh worker.
+    await until("the exit of the idle worker", () => workerGone(runner))
     expect(values(await runner.run([call("countCall")]))).toEqual([1])
   })
 
@@ -894,11 +964,11 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
     it(`${name}: the call returns its value, the neighbours theirs, no restart`, async () => {
       for (const isolation of ["per-module", "per-call"] as const) {
         const runner = open(isolation)
-        const outs = await watched(runner.run([call("countCall"), call(name), call("countCall"), call("countCall")]), name, 20000)
+        const outs = await watched(runner.run([call("countCall"), call(name), call("countCall"), call("countCall")]), name)
         expect(values(outs), `${name} ${isolation}`).toEqual(isolation === "per-module" ? [1, value, 2, 3] : [1, value, 1, 1])
         expect(runner.restarts, `${name} ${isolation}`).toBe(0)
       }
-    }, 60000)
+    }, scaled(60000))
   }
 
   it("a call that removes the worker's handlers and then rejects still returns, and the rejection is a fault (the handlers are put back after every call)", async () => {
@@ -910,5 +980,5 @@ describe("openTsRunner: a fault that belongs to no call (D-06 A1, C06.8)", () =>
         expect(runner.faults().map((f) => f.message), `${isolation} ${i}`).toEqual(["after removal", "rej"])
       }
     }
-  }, 90000)
+  }, scaled(90000))
 })
