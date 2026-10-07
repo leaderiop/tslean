@@ -31,6 +31,7 @@ touches:
   - "packages/tsir/src/ids.ts"
   - "packages/tsir/test/ids.test.ts"
   - "packages/front/src/tsir-scope.ts"
+  - "packages/tsir/test/form-migration.test.ts"
 kpis: [TSL-S8]
 adrs: [ADR-EL-015, ADR-EL-004]
 evidence: []
