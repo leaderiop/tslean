@@ -3,7 +3,7 @@ id: T-TRK-22
 title: "The smt replay-inputs NaN-counterexample test bounds its solver per test, so Z3 `unknown` at high load cannot flake it and a real `unknown` is still a failure"
 phase: TRK
 lane: smt
-status: review
+status: done
 owner: T-TRK-22-impl
 claimed_at: 2026-10-07T13:27:15Z
 size: S
@@ -86,3 +86,12 @@ Test-only; no `packages/smt/src` change.
 - Deviations: none. The bound is set for every test of the file through the helper (the task allowed this test only or the whole file); the fourth test calls `replayCounterexample` directly with `refine: 0` and runs no solver call.
 - Open: other smt test files call `solveQueries`/`replayCounterexample` with the 5000 ms default (review-soundness, names, plan, early-return, replay-rules, fraction-order, precision, reify, and cli smt-differential); none was observed flaking, none was measured at high load. Out of scope here; a filer should decide whether to bound them (they can fail the same way at load >= 180 if any solve takes more than about 2 s idle). No new task created by me.
 - Next: reviewer re-runs `pnpm vitest run packages/smt/test/replay-inputs.test.ts` and may reproduce T21 by setting `SOLVER_TIMEOUT_MS = 5000` under load of about 200.
+
+### 2026-10-07T13:45Z · T-TRK-22-review · review → done
+- Verdict: approved. Diff is test-only (`packages/smt/test/replay-inputs.test.ts`: `SOLVER_TIMEOUT_MS = 30_000` passed to `solveQueries` and `replayCounterexample` inside `refute`; no retry; every assertion untouched; no `packages/smt/src`, no tracker edit on the branch). Branch base equals main (`ba441fff`), no rebase needed. 30_000 is below the file's 60_000 per-test timeouts and the unit project's 30_000 default is overridden per test as before.
+- Acceptance re-run by the reviewer: `pnpm vitest run packages/smt/test/replay-inputs.test.ts` exit 0 (6 passed, load average 63); `node scripts/check-plan.mjs` exit 0 (454 valid; only the expected stale-tracker warning on the branch).
+- Cheap gate: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `pnpm vitest run packages/smt/test/replay-inputs.test.ts tests/vitest-projects.test.ts` exit 0 (13 passed, load average about 155). No generator `--check` (no translator/tsir/schema change); no full `pnpm check` (test-only diff, per the brief).
+- Mutations (reviewer): (1) `SOLVER_TIMEOUT_MS = 1`: exit 1, 4 of 6 fail with `expected a counterexample, got {"name":"spec","kind":"unknown","reason":"timeout after 1ms"}` including the NaN test; a real `unknown` is not masked. KILLED. (2) drop `timeoutMs` from the `replayCounterexample` options: exit 0, 6 passed. SURVIVOR, justified: every test in the file either confirms an exact counterexample (no re-solve) or uses `refine: 0`, so the replay-side bound is unreachable here; it is a belt for a future havoc test, not an observable. Assertions are unchanged (diff shows none touched).
+- Load reproduction (reviewer, own loaders `nice -n 19 yes`, 60 then 80 pids, killed by pid after each batch, 0 left): old bound 5000 did NOT fail for me (exit 0 at load average 94 to 189, test 7 to 25 s) and new 30_000 passed; so the T21 failure was not independently reproduced here. The implementer's 3 of 3 failures at load 178 to 222 with 110 loaders stand as their evidence only. The bound is a no-op at idle and 1 ms proves non-masking; accepted.
+- Findings: (a) 30_000 is per solver call, not per test: `solveOne` can make havoc, exact and localization calls, so a pathological chain of calls could exceed the 60_000 per-test vitest timeout; it still fails (not masks), only with a vitest timeout message instead of the `unknown` message. Not worth a task. (b) Gap, other smt tests on the 5000 ms default: see the final report; recommendation recorded there.
+- Merge: ff-only into main under `.git/tsl-main.lock`, then both trackers regenerated.
