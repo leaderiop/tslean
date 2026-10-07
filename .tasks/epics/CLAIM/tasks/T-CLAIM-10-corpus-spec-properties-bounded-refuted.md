@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: critical-path
-depends_on: [T-CLAIM-07, T-CLAIM-08, T-CLAIM-09, T-RUN-05, T-RUN-06, T-RUN-09, T-SRC-04, T-BLT-22, T-CHK-14]
+depends_on: [T-CLAIM-07, T-CLAIM-08, T-CLAIM-09, T-RUN-05, T-RUN-06, T-RUN-09, T-SRC-04, T-BLT-22, T-CHK-14, T-TRK-34]
 human_gate: null
 touches:
   - "fixtures/apps/spec-claims.ts"

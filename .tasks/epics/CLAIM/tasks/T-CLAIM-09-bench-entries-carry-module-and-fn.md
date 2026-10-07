@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-CLAIM-07, T-CLAIM-08, T-RUN-05, T-RUN-09, T-TRK-25]
+depends_on: [T-CLAIM-07, T-CLAIM-08, T-RUN-05, T-RUN-09, T-TRK-25, T-TRK-34]
 human_gate: null
 touches:
   - "packages/cli/src/commands/analyze.ts"
