@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 14 | 1 | 0 | 0 | 0 | 0 | 19 | 0 | 34 | 55 % |
+| [TRK](epics/TRK/README.md) | 14 | 0 | 0 | 0 | 0 | 0 | 20 | 0 | 34 | 57 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 16 | 0 | 23 | 71 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 12 | 1 | 0 | 0 | 0 | 0 | 18 | 0 | 31 | 61 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 79 % |
 | [SRC](epics/SRC/README.md) | 0 | 2 | 0 | 0 | 0 | 0 | 4 | 0 | 6 | 79 % |
-| **all** | 61 | 6 | 0 | 0 | 0 | 0 | 120 | 0 | 187 | 71 % |
+| **all** | 61 | 5 | 0 | 0 | 0 | 0 | 121 | 0 | 187 | 71 % |
 
-Sizes: S = 106, M = 59, L = 22 · remaining effort ≈ 66 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 106, M = 59, L = 22 · remaining effort ≈ 65.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -97,7 +97,7 @@ Sizes: S = 106, M = 59, L = 22 · remaining effort ≈ 66 agent-days (S = ½, M 
 | T28 | Four snippet gaps found by the T-TRK-27 review (G1 to G3) and its filer (G4): (G1) `git s… | T-TRK-28 (`done`) | closed |
 | T29 | The census and check-step 14-determinism read the live `../qadi` working tree, which anot… | T-TRK-29 (`todo`) | open |
 | T30 | Two gaps left by the T-TRK-28 review (its G5): (a) the snippet rules T-TRK-28 wrote (own-… | T-TRK-30 (`done`) | closed |
-| T31 | Gate gap (false green). Direction A of `spec/scripts/check-dod-table.mjs` (check-step 11,… | T-TRK-31 (`claimed`) | open |
+| T31 | Gate gap (false green). Direction A of `spec/scripts/check-dod-table.mjs` (check-step 11,… | T-TRK-31 (`done`) | closed |
 | T32 | Known limits of the snippet lint (`scripts/lib/plan-lint-snippets.mjs`, merged by T-TRK-3… | T-TRK-32 (`todo`) | open |
 | T33 | Test stability, residue of T24. (a) `packages/drt/test/tsrunner.fixtures.ts` keeps fixed … | T-TRK-33 (`todo`) | open |
 | B1 | `ts-lean analyze` crashes (exit 1, no report) on `f(x: number, u: bigint)` with an `ensur… | T-BUG-01 (`done`) | closed |
@@ -278,7 +278,7 @@ Sizes: S = 106, M = 59, L = 22 · remaining effort ≈ 66 agent-days (S = ½, M 
 - **W17** — T-BLT-08 ✓, T-CHK-24 ✓, T-CHK-28, T-OUT-06 ✓
 - **W18** — T-BLT-09 ✓, T-RUN-05 ✓, T-OUT-03 ✓, T-SRC-04 ✓
 - **W19** — T-TRK-12 ✓, T-TRK-22 ✓, T-TRK-25 ✓, T-FLOW-21, T-BLT-11 ✓, T-BLT-12, T-BLT-22, T-BLT-27 ✓, T-RUN-06, T-CHK-12, T-OUT-10 ✓, T-SRC-05
-- **W20** — T-TRK-27 ✓, T-TRK-31, T-BLT-14, T-BLT-23, T-BLT-28, T-OUT-07, T-SRC-EXIT
+- **W20** — T-TRK-27 ✓, T-TRK-31 ✓, T-BLT-14, T-BLT-23, T-BLT-28, T-OUT-07, T-SRC-EXIT
 - **W21** — T-TRK-28 ✓, T-BLT-15, T-BLT-29
 - **W22** — T-TRK-30 ✓, T-CHK-22, T-OUT-08
 - **W23** — T-TRK-32, T-FLOW-16
@@ -340,7 +340,7 @@ T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → 
 | [T-TRK-28](epics/TRK/tasks/T-TRK-28-protocol-snippets-guard-switch-main-run-as-script.md) | The PROTOCOL and .tasks/README claim, filing and merge snippets guard `git switch main`, carry no executable or unparseable comments, and are stated to be run as a script, never pasted | `done` | impl-T-TRK-28 | S |  | W21 | T-TRK-12, T-TRK-27 | D-01 | T28 | — |
 | [T-TRK-29](epics/TRK/tasks/T-TRK-29-census-reads-pinned-qadi-commit.md) | Every census run reads a pinned qadi commit exported from git into a scratch directory, so step 14-determinism and every `census cmp` acceptance line are deterministic and ../qadi drift stops being a failure | `todo` | — | M |  | W32 | T-TRK-16, T-PIPE-07, T-TRK-14, T-BLT-21, T-CLAIM-10, T-CHK-14 | D-01 | T29 | — |
 | [T-TRK-30](epics/TRK/tasks/T-TRK-30-check-plan-lints-protocol-and-readme-sh-snippets.md) | check-plan lints every sh fence of PROTOCOL and .tasks/README: no unsafe comment character, no trailing comment, every git switch main guarded; the README claim guard prints a message | `done` | impl-T-TRK-30 | S |  | W22 | T-TRK-28 | D-01 | T30 | — |
-| [T-TRK-31](epics/TRK/tasks/T-TRK-31-dod-table-resolves-step-imports.md) | check-dod-table direction A counts what a step runs, not what its comments say: comments are dropped from the executed surface and each step's import closure is added to it | `claimed` | impl-T-TRK-31 | S |  | W20 | T-BLT-27 | D-01 | T31 | — |
+| [T-TRK-31](epics/TRK/tasks/T-TRK-31-dod-table-resolves-step-imports.md) | check-dod-table direction A counts what a step runs, not what its comments say: comments are dropped from the executed surface and each step's import closure is added to it | `done` | impl-T-TRK-31 | S |  | W20 | T-BLT-27 | D-01 | T31 | — |
 | [T-TRK-32](epics/TRK/tasks/T-TRK-32-snippet-lint-parses-quoting-and-heredocs.md) | The snippet lint parses shell quoting and heredocs, matches git switch main in every spelling, lints every fence spelling, is total on any input and linear on a long guard line | `todo` | — | S |  | W23 | T-TRK-30 | D-01 | T32 | — |
 | [T-TRK-33](epics/TRK/tasks/T-TRK-33-tsrunner-fixtures-scaled-and-negative-proofs-event-driven.md) | The tsrunner test fixtures take a scale factor or wait for events, and the negative-proof sleeps become event-based or ratio proofs that cannot pass vacuously under load | `todo` | — | S |  | W3 | T-TRK-24 | D-01 | T33 | — |
 | [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W38 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33 | D-01, D-10, D-11, D-12 | — | — |
