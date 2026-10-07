@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 13 | 0 | 0 | 0 | 0 | 0 | 12 | 0 | 25 | 53 % |
+| [TRK](epics/TRK/README.md) | 14 | 0 | 0 | 0 | 0 | 0 | 12 | 0 | 26 | 51 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 16 | 0 | 23 | 71 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 13 | 0 | 0 | 0 | 0 | 0 | 18 | 0 | 31 | 61 % |
 | [OUT](epics/OUT/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 11 | 48 % |
 | [SRC](epics/SRC/README.md) | 1 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 62 | 4 | 0 | 0 | 0 | 0 | 107 | 0 | 173 | 69 % |
+| **all** | 63 | 4 | 0 | 0 | 0 | 0 | 107 | 0 | 174 | 68 % |
 
-Sizes: S = 97, M = 54, L = 22 · remaining effort ≈ 68.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 98, M = 54, L = 22 · remaining effort ≈ 69 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -32,6 +32,7 @@ Sizes: S = 97, M = 54, L = 22 · remaining effort ≈ 68.5 agent-days (S = ½, M
 | [T-OUT-10](epics/OUT/tasks/T-OUT-10-smt-symbol-vs-tsir-id-review.md) | Verify that smt/names.ts decodeSymbol can never confuse a TSIR id with an SMT symbol (round-trip property test, fix if not) | soundness | S | smt | — |
 | [T-TRK-22](epics/TRK/tasks/T-TRK-22-smt-replay-solver-timeout-under-load.md) | The smt replay-inputs NaN-counterexample test bounds its solver per test, so Z3 `unknown` at high load cannot flake it and a real `unknown` is still a failure |  | S | smt | — |
 | [T-TRK-24](epics/TRK/tasks/T-TRK-24-tsrunner-settle-tests-load-tolerant.md) | The drt tsrunner settle and timer-chain tests have load-tolerant bounds that still fail on a real regression |  | S | drt | — |
+| [T-TRK-25](epics/TRK/tasks/T-TRK-25-report-wide-input-bounds-not-wall-clock.md) | The report wide-input tests (F6 seeded sweep and recorded()) prove boundedness by operation count or a same-process ratio, not by absolute wall-clock bounds, and still fail on a quadratic or unbounded walk |  | S | evidence | — |
 
 ## 3. External waits
 
@@ -90,6 +91,7 @@ Sizes: S = 97, M = 54, L = 22 · remaining effort ≈ 68.5 agent-days (S = ½, M
 | T22 | PROTOCOL §7/§9 leave three process gaps: (a) nothing says an acceptance box may be ticked… | T-TRK-20 (`todo`) | open |
 | T23 | Test stability. `packages/drt/test/probe.test.ts` "an oracle line with no request pending… | T-TRK-23 (`done`) | closed |
 | T24 | Test stability. `packages/drt/test/tsrunner.test.ts` settle and timer-chain tests (the "a… | T-TRK-24 (`todo`) | open |
+| T25 | Test stability. `packages/cli/test/report.test.ts` F6 asserts absolute wall-clock bounds:… | T-TRK-25 (`todo`) | open |
 | B1 | `ts-lean analyze` crashes (exit 1, no report) on `f(x: number, u: bigint)` with an `ensur… | T-BUG-01 (`done`) | closed |
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
 | B3 | tsl-value/0 does not round-trip strings spelled `"NaN"`, `"+Inf"` or `"-Inf"`: `toJson` w… | T-BUG-03 (`done`) | closed |
@@ -257,7 +259,7 @@ Sizes: S = 97, M = 54, L = 22 · remaining effort ≈ 68.5 agent-days (S = ½, M
 - **W16** — T-FLOW-13 ✓, T-BLT-18 ✓, T-BLT-19 ✓, T-CHK-11 ✓, T-OUT-05 ✓
 - **W17** — T-BLT-08 ✓, T-CHK-24 ✓, T-CHK-28, T-OUT-06 ✓
 - **W18** — T-BLT-09, T-RUN-05 ✓, T-OUT-03, T-SRC-04
-- **W19** — T-TRK-12, T-TRK-22, T-TRK-24, T-FLOW-21, T-BLT-11, T-BLT-12, T-BLT-22, T-BLT-23, T-RUN-06, T-CHK-12, T-OUT-10, T-SRC-EXIT
+- **W19** — T-TRK-12, T-TRK-22, T-TRK-24, T-TRK-25, T-FLOW-21, T-BLT-11, T-BLT-12, T-BLT-22, T-BLT-23, T-RUN-06, T-CHK-12, T-OUT-10, T-SRC-EXIT
 - **W20** — T-BLT-14, T-OUT-07
 - **W21** — T-BLT-15
 - **W22** — T-CHK-22, T-OUT-08
@@ -314,7 +316,8 @@ T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T
 | [T-TRK-22](epics/TRK/tasks/T-TRK-22-smt-replay-solver-timeout-under-load.md) | The smt replay-inputs NaN-counterexample test bounds its solver per test, so Z3 `unknown` at high load cannot flake it and a real `unknown` is still a failure | `todo` | — | S |  | W19 | T-TRK-06, T-RUN-05 | D-01 | T21 | — |
 | [T-TRK-23](epics/TRK/tasks/T-TRK-23-probe-unsolicited-line-assertion-deterministic.md) | The probe test for an unsolicited oracle line awaits an explicit event instead of a time window, and a real regression still fails it | `done` | impl-T-TRK-23 | S |  | W13 | T-RUN-03 | D-01 | T23 | — |
 | [T-TRK-24](epics/TRK/tasks/T-TRK-24-tsrunner-settle-tests-load-tolerant.md) | The drt tsrunner settle and timer-chain tests have load-tolerant bounds that still fail on a real regression | `todo` | — | S |  | W19 | T-TRK-06, T-RUN-05 | D-01 | T24 | — |
-| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W38 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24 | D-01, D-10, D-11, D-12 | — | — |
+| [T-TRK-25](epics/TRK/tasks/T-TRK-25-report-wide-input-bounds-not-wall-clock.md) | The report wide-input tests (F6 seeded sweep and recorded()) prove boundedness by operation count or a same-process ratio, not by absolute wall-clock bounds, and still fail on a quadratic or unbounded walk | `todo` | — | S |  | W19 | T-TRK-06, T-RUN-05 | D-01 | T25 | — |
+| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W38 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25 | D-01, D-10, D-11, D-12 | — | — |
 
 ### [BUG — Confirmed bugs](epics/BUG/README.md)
 
@@ -458,7 +461,7 @@ T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T
 | [T-CLAIM-06](epics/CLAIM/tasks/T-CLAIM-06-rejudge-declaration-theorems-and-summary.md) | claimInvariants re-judges every per-declaration theorem status and recomputes the tsl-report/1 summary counts from the recorded evidence | `done` | implementer-T-CLAIM-06 | S | soundness | W13 | T-CLAIM-02 | D-08 | C08.1 | — |
 | [T-CLAIM-07](epics/CLAIM/tasks/T-CLAIM-07-exact-evidence-read-or-deleted.md) | Give QueryEvidence.exact a meaning in judgeSpec, or delete the dead field with a rationale | `todo` | — | S | soundness | W29 | T-CLAIM-06, T-TRK-19, T-BLT-19 | D-08, D-11 | C08.12 | — |
 | [T-CLAIM-08](epics/CLAIM/tasks/T-CLAIM-08-wide-deps-default-stack-test.md) | Pin theoremBoundaries against a spread of a 300,000-element deps list with a default-stack child test | `done` | impl-T-CLAIM-08 | S |  | W14 | T-CLAIM-06 | D-08, D-11 | C08.10 | — |
-| [T-CLAIM-09](epics/CLAIM/tasks/T-CLAIM-09-bench-entries-carry-module-and-fn.md) | Name every analyze bench entry (module and function) so the combined report and claimInvariants can address it, or record that bench stays outside the report | `todo` | — | M |  | W30 | T-CLAIM-07, T-CLAIM-08, T-RUN-05, T-RUN-09 | D-08, D-11 | C08.11 | — |
+| [T-CLAIM-09](epics/CLAIM/tasks/T-CLAIM-09-bench-entries-carry-module-and-fn.md) | Name every analyze bench entry (module and function) so the combined report and claimInvariants can address it, or record that bench stays outside the report | `todo` | — | M |  | W30 | T-CLAIM-07, T-CLAIM-08, T-RUN-05, T-RUN-09, T-TRK-25 | D-08, D-11 | C08.11 | — |
 | [T-CLAIM-10](epics/CLAIM/tasks/T-CLAIM-10-corpus-spec-properties-bounded-refuted.md) | Add a corpus module with real //@ requires/ensures (one BOUNDED, one REFUTED by a real counterexample) so the combined report, analyze, DRT and gate 90 exercise both end to end | `todo` | — | M | soundness | W31 | T-CLAIM-07, T-CLAIM-08, T-CLAIM-09, T-RUN-05, T-RUN-06, T-RUN-09, T-SRC-04, T-BLT-22, T-CHK-14 | D-08, D-11 | C08.13 | — |
 | [T-CLAIM-EXIT](epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | impl-T-CLAIM-EXIT | S |  | W32 | T-CLAIM-01, T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-05, T-CLAIM-06, T-CLAIM-07, T-CLAIM-08, T-CLAIM-09, T-CLAIM-10 | D-08, D-10 | — | — |
 
