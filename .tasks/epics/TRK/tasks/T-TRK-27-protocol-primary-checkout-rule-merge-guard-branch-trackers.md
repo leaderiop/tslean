@@ -3,9 +3,9 @@ id: T-TRK-27
 title: "PROTOCOL §11 rule 9 allows the §5 plan commits, the §9 merge snippet guards a failed ff-only merge, and a branch-side tracker edit is a reviewer bounce"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-TRK-27
+claimed_at: 2026-10-07T15:28Z
 size: S
 priority: normal
 depends_on: [T-TRK-12]
