@@ -3,9 +3,9 @@ id: T-TRK-31
 title: "check-dod-table direction A counts what a step runs, not what its comments say: comments are dropped from the executed surface and each step's import closure is added to it"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-TRK-31
+claimed_at: 2026-10-07T17:31Z
 size: S
 priority: normal
 depends_on: [T-BLT-27]
@@ -18,7 +18,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-219
 decision: [D-01]
 findings: [T31]
 fulfils: []
