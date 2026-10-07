@@ -68,6 +68,7 @@ describe("built-in id gate (scripts/check-builtin-ids.mjs, check step 83)", () =
       'if (id.includes("#prototype.")) {}',
       "const a = /^Array#/",
       "const a = `${one}${`nested lib:es/ ${two}`}`",
+      "function g(id: string) { return /^(lib|x):es\\//.test(id) }",
     ]
     for (const text of red) expect(idLiteralFindings(f, `${text}\n`), text).toHaveLength(1)
     const green = [
@@ -105,6 +106,14 @@ describe("built-in id gate (scripts/check-builtin-ids.mjs, check step 83)", () =
     const red = gate(root)
     expect(red.status).toBe(1)
     expect(red.stderr).toMatch(new RegExp(`${SPEC_014}:\\d+: form-id: \`Array\\.flatten\``))
+  })
+
+  it("rule (b): a sibling section of the same level is not read", () => {
+    const forms = [{ id: "Array.map", line: 1 }, { id: "Math.max", line: 2 }]
+    const text = ["### 6.3 Rows", "", "`Math.max` is a call form.", "", "### 6.4 Other", "", "`Array.map` is a call form.", ""].join("\n")
+    const found = formSpecFindings("forms.ts", forms, [{ file: "s.md", heading: /^###\s+6\.3\b/, text }])
+    expect(found).toHaveLength(1)
+    expect(found[0]).toContain("`Array.map`")
   })
 
   it("rule (b): the placeholder row, a missing spec and a missing section are read honestly", () => {
