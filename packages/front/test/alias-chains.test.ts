@@ -18,7 +18,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { isPrimitiveType, resolveDecl, typeTable, unaliased } from "@ts-lean/tsir"
 import type { Diagnostic, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
-import { WRAPPER_TYPE_MAX_NESTING, attachSpecAnnotations, renderWrapperType } from "../src/specs.ts"
+import { WRAPPER_TYPE_MAX_NESTING, WRAPPER_TYPE_MAX_NODES, attachSpecAnnotations, renderWrapperType } from "../src/specs.ts"
 import { declaredHolder, primitiveDeclaration, recordElementKey } from "../src/lower/expr.ts"
 import { makeLowerContext, type LowerContext } from "../src/lower/context.ts"
 import { checkIdentityEquality, isPrimitiveIdentityType } from "../src/ownership/identity.ts"
@@ -212,6 +212,47 @@ describe("spec wrapper (T-SRC-05)", () => {
     expect(Date.now() - started).toBeLessThan(1000)
   })
 
+  it("spec wrapper: branching recursion and shared doubling DAGs are bounded in work", () => {
+    expect(WRAPPER_TYPE_MAX_NODES).toBe(10_000)
+    const tuple = (...elems: TsirType[]): TsirType => ({ k: "tuple", elems, readonly: false })
+    const alias = (name: string, target: TsirType): TsirTypeDecl => ({ k: "alias", id: typeId(name), name, target })
+    // A doubling DAG: D0 = number, Dk = [Dk-1, Dk-1]. Dk visits 2^(k+1) - 1 types and expands to 2^k leaves.
+    const doubling = (levels: number): TsirTypeDecl[] => {
+      const decls = [alias("D0", NUM)]
+      for (let i = 1; i <= levels; i++) decls.push(alias(`D${i}`, tuple(ref(`D${i - 1}`), ref(`D${i - 1}`))))
+      return decls
+    }
+    const cases: ReadonlyArray<readonly [string, readonly TsirTypeDecl[], string]> = [
+      ["T = [T, T]", [alias("T", tuple(ref("T"), ref("T")))], "T"],
+      ["T = [T, T, T]", [alias("T", tuple(ref("T"), ref("T"), ref("T")))], "T"],
+      ["A = [B, B], B = [A, A]", [alias("A", tuple(ref("B"), ref("B"))), alias("B", tuple(ref("A"), ref("A")))], "A"],
+      ["T = [number, T, T]", [alias("T", tuple(NUM, ref("T"), ref("T")))], "T"],
+      ["T = [T, T] | undefined", [alias("T", { k: "option", some: tuple(ref("T"), ref("T")), none: "undef" })], "T"],
+      ["T = (T, T) behind a 40-alias chain", [alias("T", tuple(ref("S40"), ref("S40"))), ...aliasChain("S", 40, ref("T"))], "T"],
+      ["a doubling DAG of 20 declarations", doubling(20), "D20"],
+      ["a doubling DAG of 40 declarations", doubling(40), "D40"],
+      ["a doubling DAG of 40 declarations behind a 40-alias chain", [...doubling(40), ...aliasChain("H", 40, ref("D40"))], "H40"],
+    ]
+    for (const [name, decls, start] of cases) {
+      const module = moduleOf(decls)
+      const began = Date.now()
+      expect(renderWrapperType(ref(start), module), name).toBeUndefined()
+      expect(renderWrapperType({ k: "array", elem: ref(start), readonly: false }, module), `array of ${name}`).toBeUndefined()
+      expect(Date.now() - began, name).toBeLessThan(1000)
+    }
+    // The budget is per call and pinned from both sides. A reference and the type it resolves to are one visit
+    // each, so Dk costs 2^(k+2) - 2 visits: D10 (4 094) and D11 (8 190) render in full, D12 (16 382) exceeds
+    // the budget, and the call after an over-budget call starts afresh.
+    const dag = moduleOf(doubling(13))
+    const ten = renderWrapperType(ref("D10"), dag)
+    expect(ten).toBeDefined()
+    expect(ten?.split("number").length).toBe(1025)
+    expect(renderWrapperType(ref("D11"), dag)).toBeDefined()
+    expect(renderWrapperType(ref("D12"), dag)).toBeUndefined()
+    expect(renderWrapperType(ref("D13"), dag)).toBeUndefined()
+    expect(renderWrapperType(ref("D10"), dag)).toBe(ten)
+  })
+
   it("spec wrapper: a chain ending at a record, union, enum or unknown id stays unknown", () => {
     const base: TsirTypeDecl[] = [recordDecl("Rec"), recordDecl("Variant"), unionDecl("Uni", "Variant"), enumDecl("En")]
     for (const [name, end] of [["Rec", ref("Rec")], ["Uni", ref("Uni")], ["En", ref("En")], ["Missing", ref("Missing")]] as const) {
@@ -232,6 +273,29 @@ describe("spec wrapper (T-SRC-05)", () => {
     const module = moduleOf([...base, ...aliasChain("C", 9, NUM)])
     expect(renderWrapperType(head("C", 9), module, typeTable(module.types))).toBe("number")
   })
+
+  it("spec wrapper: nesting deeper than eight from TypeScript source keeps its spec types", async () => {
+    // Reachable from source (an alias chain is not: the mapper keeps no alias declaration; it bounds nesting at 32 itself, TSL-E118). On `main` the
+    // `depth > 8` cut-off rendered the wrapper parameter `unknown`, so `x.length` was TSL-E262 (TS18046).
+    const arrays = (levels: number): string => `number${"[]".repeat(levels)}`
+    let source = ""
+    for (const levels of [9, 12, 20, 30]) {
+      source += `type A${levels} = ${arrays(levels)}\n//@ requires x.length >= 0\n//@ ensures __result.length >= 0\nexport const a${levels} = (x: A${levels}): A${levels} => x\n`
+    }
+    // A ten-level doubling tuple alias chain: D0 = number, Dk = [Dk-1, Dk-1].
+    source += "type D0 = number\n"
+    for (let i = 1; i <= 10; i++) source += `type D${i} = [D${i - 1}, D${i - 1}]\n`
+    source += "//@ requires x[0] !== undefined\n//@ ensures __result[1] !== undefined\nexport const d10 = (x: D10): D10 => x\n"
+    // Nested options and a readonly nesting.
+    source += "type O10 = (((((((((((number | undefined)[])[])[])[])[])[])[])[])[])[])\n//@ requires x.length >= 0\nexport const o10 = (x: O10): O10 => x\n"
+    const dir = project(source)
+    const extracted = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+    expect(extracted.program.diagnostics.map((d) => `${d.code} ${d.message}`)).toEqual([])
+    const functions = extracted.program.modules.flatMap((m) => m.functions)
+    expect(functions.map((fn) => fn.name).sort()).toEqual(["a12", "a20", "a30", "a9", "d10", "o10"])
+    for (const fn of functions) expect(fn.specs?.requires, `${fn.name} requires`).toHaveLength(1)
+    for (const name of ["a9", "a12", "a20", "a30", "d10"]) expect(functions.find((fn) => fn.name === name)?.specs?.ensures, `${name} ensures`).toHaveLength(1)
+  }, 120_000)
 })
 
 // ---------------------------------------------------------------------------------------------
@@ -381,6 +445,47 @@ describe("front lowering reads the declaration lens (T-SRC-05)", () => {
       expect(primitiveDeclaration(ctx, mode.id)).toBe(true)
       expect(primitiveDeclaration(ctx, point.id)).toBe(false)
       expect(primitiveDeclaration(ctx, typeId("NoSuchType"))).toBe(false)
+    })
+  }, 60_000)
+
+  it("front lowering: primitiveDeclaration terminates on an option through an alias cycle", async () => {
+    // The decoder accepts `X = option(X)` and an option ring, and the lens reports a cycle only when
+    // aliases alias aliases. The old code carried a `seen` set; the guard is on-stack, not an alias walk.
+    const dir = project(ELEMENT_SOURCE)
+    await withLowering(join(dir, "tsconfig.json"), dir, undefined, ({ ctx, decls }) => {
+      const mode = declByName(decls, "Mode")
+      const option = (target: TsirType, none: "undef" | "null" = "undef"): TsirType => ({ k: "option", some: target, none })
+      const add = (name: string, target: TsirType): void => {
+        decls.set(typeId(name), { k: "alias", id: typeId(name), name, target })
+      }
+      add("SelfOpt", option(ref("SelfOpt")))
+      add("RingA", option(ref("RingB")))
+      add("RingB", option(ref("RingA"), "null"))
+      add("ModeOpt", option({ k: "ref", decl: mode.id }))
+      add("MixedA", option(ref("MixedB")))
+      add("MixedB", option(ref("MixedA")))
+      for (const length of [1, 9, 40]) {
+        for (let i = 1; i <= length; i++) add(`Ring${length}_${i}`, option(ref(`Ring${length}_${i % length + 1}`)))
+        // An option chain that ends at an enum: no cycle, so the verdict is decided by the enum.
+        add(`Exit${length}_0`, option({ k: "ref", decl: mode.id }))
+        for (let i = 1; i <= length; i++) add(`Exit${length}_${i}`, option(ref(`Exit${length}_${i - 1}`)))
+      }
+      for (const name of ["SelfOpt", "RingA", "RingB", "MixedA", "MixedB", "Ring1_1", "Ring9_1", "Ring9_5", "Ring40_1", "Ring40_40"]) {
+        expect(primitiveDeclaration(ctx, typeId(name)), name).toBe(false)
+      }
+      // A ring is not primitive, and an equality over it is refused like any non-primitive.
+      const identity = (type: TsirType) => checkIdentityEquality(type, type, { isEnumDecl: (id) => primitiveDeclaration(ctx, id) })
+      for (const name of ["SelfOpt", "RingA", "Ring40_1"]) {
+        const verdict = identity(ref(name))
+        expect(verdict.ok, name).toBe(false)
+        if (!verdict.ok) expect(verdict.code).toBe("TSL-E303")
+      }
+      // The guard is per call and per path: a declaration met twice on different paths is still decided.
+      expect(primitiveDeclaration(ctx, typeId("ModeOpt"))).toBe(true)
+      for (const length of [1, 9, 40]) expect(primitiveDeclaration(ctx, typeId(`Exit${length}_${length}`)), `exit ${length}`).toBe(true)
+      expect(primitiveDeclaration(ctx, typeId("RingA"))).toBe(false)
+      // The holder of these is still the lens's answer: no declaration.
+      for (const name of ["SelfOpt", "RingA", "Ring40_1"]) expect(declaredHolder(ctx, ref(name)), name).toBeUndefined()
     })
   }, 60_000)
 

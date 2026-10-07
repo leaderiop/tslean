@@ -408,17 +408,27 @@ export function collectExactBoundaries(program: TsirProgram, repoRoot: string): 
  * structurally, so this bound is what ends it. 64 is the structural bound `@ts-lean/drt` uses. */
 export const WRAPPER_TYPE_MAX_NESTING = 64
 
+/** How many types one `renderWrapperType` call may visit before it gives up and renders `unknown`. The
+ * nesting bound limits depth, not work: a branching alias (`type T = [T, T]`) or a shared doubling DAG
+ * (`D1 = [D0, D0]`, `D2 = [D1, D1]`, ...) is small to write and exponential to expand. Rendering `unknown`
+ * is always sound (the wrapper only loses precision), and 10 000 visits admit a ten-level doubling tuple
+ * (2 047 visits) with room to spare. Precedent: `@ts-lean/drt`'s `MAX_NODES`. */
+export const WRAPPER_TYPE_MAX_NODES = 10_000
+
 /** The TypeScript text of a TSIR type for a spec wrapper's parameter, or `undefined` when the wrapper
  * falls back to `unknown`: a record, union or enum declaration, an unknown id, an alias cycle, an
- * unsupported kind, or nesting beyond `WRAPPER_TYPE_MAX_NESTING`. Aliases resolve through the
- * declaration lens (`types`, built once per module by the caller; defaults to the module's own table).
- * Exported for `alias-chains.test.ts` only, not from the package index. */
+ * unsupported kind, nesting beyond `WRAPPER_TYPE_MAX_NESTING`, or more than `WRAPPER_TYPE_MAX_NODES`
+ * types visited. Aliases resolve through the declaration lens (`types`, built once per module by the
+ * caller; defaults to the module's own table). Exported for `alias-chains.test.ts` only, not from the
+ * package index. */
 export function renderWrapperType(type: TsirType, module: TsirModule, types: TypeTable = typeTable(module.types)): string | undefined {
-  return renderNested(type, types, 0)
+  return renderNested(type, types, 0, { visited: 0 })
 }
 
-function renderNested(type: TsirType, types: TypeTable, depth: number): string | undefined {
+function renderNested(type: TsirType, types: TypeTable, depth: number, budget: { visited: number }): string | undefined {
   if (depth > WRAPPER_TYPE_MAX_NESTING) return undefined
+  budget.visited++
+  if (budget.visited > WRAPPER_TYPE_MAX_NODES) return undefined
   switch (type.k) {
     case "num": return "number"
     case "bigint": return "bigint"
@@ -429,16 +439,20 @@ function renderNested(type: TsirType, types: TypeTable, depth: number): string |
     case "void": return "void"
     case "lit": return JSON.stringify(type.value)
     case "array": {
-      const elem = renderNested(type.elem, types, depth + 1)
+      const elem = renderNested(type.elem, types, depth + 1, budget)
       return elem === undefined ? undefined : `${type.readonly ? "readonly " : ""}(${elem})[]`
     }
     case "tuple": {
-      const elems = type.elems.map((elem) => renderNested(elem, types, depth + 1))
-      if (elems.some((elem) => elem === undefined)) return undefined
+      const elems: string[] = []
+      for (const elem of type.elems) {
+        const text = renderNested(elem, types, depth + 1, budget)
+        if (text === undefined) return undefined
+        elems.push(text)
+      }
       return `${type.readonly ? "readonly " : ""}[${elems.join(", ")}]`
     }
     case "option": {
-      const some = renderNested(type.some, types, depth + 1)
+      const some = renderNested(type.some, types, depth + 1, budget)
       if (some === undefined) return undefined
       const none = type.none === "undef" ? "undefined" : type.none === "null" ? "null" : "undefined | null"
       return `(${some}) | ${none}`
@@ -446,7 +460,7 @@ function renderNested(type: TsirType, types: TypeTable, depth: number): string |
     case "ref": {
       const resolved = types.resolve(type)
       // An alias chain costs no depth: only the structure it ends at is rendered.
-      return resolved.k === "type" ? renderNested(resolved.ty, types, depth) : undefined
+      return resolved.k === "type" ? renderNested(resolved.ty, types, depth, budget) : undefined
     }
     default:
       return undefined

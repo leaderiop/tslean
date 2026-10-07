@@ -592,12 +592,26 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
  * reproduce (spec 007 §5). A record, a union, an unknown id and an alias cycle
  * are not primitive. Exported for `alias-chains.test.ts` only. */
 export function primitiveDeclaration(ctx: LowerContext, id: string): boolean {
-  const resolved = typeTable(declarations(ctx.types)).resolve({ k: "ref", decl: id as TypeId })
-  switch (resolved.k) {
-    case "decl": return resolved.decl.k === "enum"
-    case "type": return isPrimitiveIdentityType(resolved.ty, { isEnumDecl: (next) => primitiveDeclaration(ctx, next) })
-    case "unresolved": return false
+  const types = typeTable(declarations(ctx.types))
+  // A recursion guard, not an alias walk (the lens does every resolution): an option can hold a ref back
+  // to its own alias (`X = option(ref X)`, or a ring `A = option(ref B)`, `B = option(ref A)`), which the
+  // decoder accepts. An id met again while it is being decided is not primitive.
+  const deciding = new Set<string>()
+  const decide = (next: string): boolean => {
+    if (deciding.has(next)) return false
+    deciding.add(next)
+    try {
+      const resolved = types.resolve({ k: "ref", decl: next as TypeId })
+      switch (resolved.k) {
+        case "decl": return resolved.decl.k === "enum"
+        case "type": return isPrimitiveIdentityType(resolved.ty, { isEnumDecl: decide })
+        case "unresolved": return false
+      }
+    } finally {
+      deciding.delete(next)
+    }
   }
+  return decide(id)
 }
 
 /** `typeof x === "…"` and `x._tag === "…"` lower to typeTest nodes; numeric
