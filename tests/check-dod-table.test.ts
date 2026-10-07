@@ -1,9 +1,11 @@
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { fileURLToPath } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
+import { Worker } from "node:worker_threads"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { checkDodTable } from "../spec/scripts/check-dod-table.mjs"
+import { relativeSpecifiers, stripComments } from "../spec/scripts/lib/executed-surface.mjs"
 
 /**
  * T-TRK-31. Direction A of the DoD-table meta-gate counts what a check step runs, not what its comments say: comments are
@@ -73,6 +75,32 @@ function build(files: Tree, options: { rows?: string[]; planned?: string[] } = {
 const failuresOf = (step: string, more: Tree = {}): string[] =>
   checkDodTable({ root: build({ "scripts/check-steps/10-a.mjs": step, ...more }) }).failures
 
+  /**
+   * Runs `checkDodTable` in a worker thread that the test can terminate: a closure walk that loops forever is synchronous, so
+   * no timer of this thread (and no vitest timeout) can interrupt it. A regression of the cycle guard must fail, not hang.
+   */
+  function inWorker(root: string, deadlineMs: number): Promise<{ failures: string[] } | "hung"> {
+    const gate = pathToFileURL(path.join(repoRoot, "spec/scripts/check-dod-table.mjs")).href
+    const code = `const { parentPort, workerData } = require("node:worker_threads")
+import(workerData.gate).then((m) => parentPort.postMessage(m.checkDodTable({ root: workerData.root })))`
+    return new Promise((resolve, reject) => {
+      const worker = new Worker(code, { eval: true, workerData: { gate, root } })
+      const timer = setTimeout(() => {
+        void worker.terminate()
+        resolve("hung")
+      }, deadlineMs)
+      worker.once("message", (result) => {
+        clearTimeout(timer)
+        void worker.terminate()
+        resolve(result)
+      })
+      worker.once("error", (error) => {
+        clearTimeout(timer)
+        reject(error)
+      })
+    })
+  }
+
 describe("check-dod-table direction A on a scratch tree", () => {
   it("direction A: a comment that cites a row's command does not execute it", () => {
     const body = "export const run = () => 0\n"
@@ -111,7 +139,7 @@ describe("check-dod-table direction A on a scratch tree", () => {
     }
   })
 
-  it("direction A: an imported file's path and code execute a row", () => {
+  it("direction A: an imported file's path and code execute a row", async () => {
     const run = "export const run = () => main()\n"
     // one hop: the import edge alone, with no comment anywhere
     expect(failuresOf(`import { main } from "../foo.mjs"\n${run}`)).toEqual([])
@@ -145,11 +173,17 @@ describe("check-dod-table direction A on a scratch tree", () => {
     ]
     for (const [specifier, file, inner] of extensionless) expect(failuresOf(`import "${specifier}"\n`, { [file]: `import "${inner}"\n` }), file).toEqual([])
     expect(failuresOf(`import "../lib/x.js"\n`, { "scripts/lib/x.ts": 'import "../foo.mjs"\n' })).toEqual([])
-    // a cycle terminates, with and without the command at the end of it
+    // a cycle terminates, with and without the command at the end of it (in a worker thread the test can terminate: a
+    // closure walk that loops forever is synchronous, so a regression of the cycle guard must fail here, not hang the run)
     const cycle = { "scripts/lib/a.mjs": 'import "./b.mjs"\nexport const a = 1\n', "scripts/lib/b.mjs": 'import "./a.mjs"\nexport const b = 1\n' }
-    expect(failuresOf(`import "../lib/a.mjs"\n`, cycle)).toEqual([NOT_EXECUTED])
-    expect(failuresOf(`import "../lib/a.mjs"\n`, { ...cycle, "scripts/lib/b.mjs": 'import "./a.mjs"\nimport "../foo.mjs"\n' })).toEqual([])
-    expect(failuresOf(`import "../check-steps/10-a.mjs"\nimport "../foo.mjs"\n`)).toEqual([])
+    const inCycle = async (step: string, more: Tree): Promise<unknown> => {
+      const result = await inWorker(build({ "scripts/check-steps/10-a.mjs": step, ...more }), 15_000)
+      expect(result, "the closure walk did not terminate: the cycle guard is gone").not.toBe("hung")
+      return (result as { failures: string[] }).failures
+    }
+    expect(await inCycle(`import "../lib/a.mjs"\n`, cycle)).toEqual([NOT_EXECUTED])
+    expect(await inCycle(`import "../lib/a.mjs"\n`, { ...cycle, "scripts/lib/b.mjs": 'import "./a.mjs"\nimport "../foo.mjs"\n' })).toEqual([])
+    expect(await inCycle(`import "../check-steps/10-a.mjs"\nimport "../foo.mjs"\n`, {})).toEqual([])
     // bare and node: specifiers are ignored (a directory of that name is not followed), as are missing files and files outside the root
     const outside = { "../outside.mjs": 'export const cmd = "scripts/foo.mjs"\n', "node_modules/effect/index.mjs": 'export const cmd = "scripts/foo.mjs"\n', "node:fs": 'export const cmd = "scripts/foo.mjs"\n' }
     expect(failuresOf(`import fs from "node:fs"\nimport { Effect } from "effect"\nimport "@scope/pkg"\nexport const run = () => [fs, Effect]\n`, outside)).toEqual([NOT_EXECUTED])
@@ -158,6 +192,10 @@ describe("check-dod-table direction A on a scratch tree", () => {
     expect(failuresOf(`import "../missing.mjs"\nexport * from "./nowhere"\nexport const m = import("../also-missing.mjs")\n`)).toEqual([NOT_EXECUTED])
     expect(failuresOf(`import "../../../outside.mjs"\nimport "../../../../etc/hosts"\n`, outside)).toEqual([NOT_EXECUTED])
     expect(failuresOf(`import "../check-steps"\nimport "../nolib"\n`, { "scripts/nolib/other.mjs": 'export const cmd = "scripts/foo.mjs"\n' })).toEqual([NOT_EXECUTED])
+    // `.import(...)` on an object is a method call, not a module import
+    expect(failuresOf(`const o = { import: () => 0 }\nexport const m = o.import("../foo.mjs")\n`)).toEqual([NOT_EXECUTED])
+    // a slash the lexer cannot classify does not hide an import that follows it: every reading is searched
+    expect(failuresOf(`const o = { k: {} / 2, m: import("../foo.mjs") }\nexport const run = () => o\n`)).toEqual([])
     // only a literal specifier is followed
     expect(failuresOf(`const spec = "../foo.mjs"\nexport const m = import(spec)\n`)).toEqual([NOT_EXECUTED])
     expect(failuresOf("export const m = import(`../foo.mjs`)\n")).toEqual([NOT_EXECUTED])
@@ -222,6 +260,42 @@ describe("check-dod-table direction A on a scratch tree", () => {
   })
 })
 
+describe("check-dod-table termination and totality", () => {
+  it("direction A: an import cycle, a self import and a diamond terminate in a bounded time", async () => {
+    const files: Tree = {
+      "scripts/check-steps/10-a.mjs": 'import "../lib/a.mjs"\nimport "./10-a.mjs"\nexport const run = () => 0\n',
+      "scripts/lib/a.mjs": 'import "./b.mjs"\nimport "./c.mjs"\nimport "./a.mjs"\n',
+      "scripts/lib/b.mjs": 'import "./a.mjs"\nimport "./d.mjs"\n',
+      "scripts/lib/c.mjs": 'import "./a.mjs"\nimport "./d.mjs"\n',
+      "scripts/lib/d.mjs": 'import "./a.mjs"\nimport "./b.mjs"\nimport "../check-steps/10-a.mjs"\nimport "../run-check.mjs"\n',
+    }
+    const result = await inWorker(build(files), 15_000)
+    expect(result, "the closure walk did not terminate: the cycle guard is gone").not.toBe("hung")
+    expect((result as { failures: string[] }).failures).toEqual([NOT_EXECUTED])
+    // with the command at the end of the cycle the row is executed
+    const reached = await inWorker(build({ ...files, "scripts/lib/d.mjs": `${files["scripts/lib/d.mjs"]}import "../foo.mjs"\n` }), 15_000)
+    expect(reached).not.toBe("hung")
+    expect((reached as { failures: string[] }).failures).toEqual([])
+  }, 30_000)
+
+  it("the lexer wrapper is total: a failing lexer yields no code and no edge, and a hostile text is bounded", () => {
+    // `lexBoth` throws on a non-string; the wrapper turns that into the empty text, which can only turn a row red
+    expect(stripComments(undefined as never)).toBe("")
+    expect(relativeSpecifiers(undefined as never)).toEqual([])
+    // comments dropped, literals kept, in the wrapper itself
+    expect(stripComments('// a\nconst s = "// b" /* c */')).toContain('"// b"')
+    expect(stripComments('// a\nconst s = "// b" /* c */')).not.toMatch(/\b[ac]\b/)
+    expect(relativeSpecifiers('import a from "./x.mjs"; import b from "pkg"; export * from "../y"; import("./z"); import(w)')).toEqual(["./x.mjs", "../y", "./z"])
+    // hostile texts finish quickly
+    const started = Date.now()
+    for (const hostile of ["`${".repeat(5000), "/*".repeat(5000), '"'.repeat(5000), "a / b /".repeat(20_000), "import(".repeat(5000)]) {
+      expect(() => stripComments(hostile)).not.toThrow()
+      expect(() => relativeSpecifiers(hostile)).not.toThrow()
+    }
+    expect(Date.now() - started).toBeLessThan(20_000)
+  })
+})
+
 describe("check-dod-table on the repository", () => {
   /** A scratch copy of every file the gate reads for the repository: the table, `scripts/**` and `spec/scripts/**`. */
   function copyOfRepository(): string {
@@ -236,8 +310,15 @@ describe("check-dod-table on the repository", () => {
     return root
   }
 
-  it("the repository's table agrees with its chain, and row 47 is carried by the import edge alone", () => {
-    const real = checkDodTable({ root: repoRoot })
+  /** The gate on `root` in a terminable worker: the repository has import cycles, so an unguarded walk would hang here. */
+  const gate = async (root: string): Promise<{ failures: string[]; rows: number; steps: number }> => {
+    const result = await inWorker(root, 20_000)
+    expect(result, "the closure walk did not terminate: the cycle guard is gone").not.toBe("hung")
+    return result as { failures: string[]; rows: number; steps: number }
+  }
+
+  it("the repository's table agrees with its chain, and row 47 is carried by the import edge alone", async () => {
+    const real = await gate(repoRoot)
     expect(real.failures).toEqual([])
     expect(real.rows).toBeGreaterThan(40)
     expect(real.steps).toBeGreaterThan(20)
@@ -249,22 +330,22 @@ describe("check-dod-table on the repository", () => {
     expect(original).toContain(importLine)
     // the committed step carries no comment that cites the command
     expect(original).not.toMatch(/\/\/.*check-builtin-ids/)
-    expect(checkDodTable({ root }).failures).toEqual([])
+    expect((await gate(root)).failures).toEqual([])
 
     const row47 = (failures: string[]): string[] => failures.filter((failure) => failure.startsWith("DoD 47 "))
     const without = original.replace(importLine, "")
     expect(without).not.toBe(original)
     writeFileSync(stepPath, without)
-    const removed = row47(checkDodTable({ root }).failures)
+    const removed = row47((await gate(root)).failures)
     expect(removed).toHaveLength(1)
     expect(removed[0]).toContain("is not executed by the chain")
 
     // the old compensating comment, with the import still removed, carries nothing
     writeFileSync(stepPath, `// Check step 83 is DoD merge-gate 47: \`node scripts/check-builtin-ids.mjs\`, run here in process.\n${without}`)
-    expect(row47(checkDodTable({ root }).failures)).toHaveLength(1)
+    expect(row47((await gate(root)).failures)).toHaveLength(1)
 
     // the import present and no comment: green again
     writeFileSync(stepPath, original)
-    expect(checkDodTable({ root }).failures).toEqual([])
+    expect((await gate(root)).failures).toEqual([])
   })
 })
