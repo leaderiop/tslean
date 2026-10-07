@@ -21,7 +21,7 @@ ccr: null
 decision: [D-01]
 findings: [T17]
 fulfils: []
-relates: [T-SRC-04, T-TRK-08, T-P0-13]
+relates: [T-SRC-04, T-TRK-08, T-P0-13, T-TRK-29]
 ---
 
 # T-TRK-16 — The census does not write inside ../qadi
@@ -62,7 +62,7 @@ The repository rule is that `../qadi` is read-only (the owner decided not to tou
 - [ ] `pnpm check` exits 0
 - [ ] `node scripts/check-plan.mjs --check-trackers` exits 0 on `main` after the merge
 
-- **Who refreshes `qadi.json`, and when (added 2026-10-06, `[claude-filer]`, from the T-CHK-11 implementer's gap 4; finding T17).** The committed `.reports/tsl/census/qadi.json` is stale against the current `../qadi` (it was produced at qadi c75220e; a newer qadi checkout gives a different file on main too), so the census `cmp` acceptance of any task compares against an out-of-date baseline. This task states, in `docs/` (or the script's header comment, and PROTOCOL §7 if it lists the census) AND in its handoff, who refreshes `qadi.json` and when: the proposal is "the task that first changes census output (translator, front or registry behaviour) regenerates it in its own diff, and the T-TRK-EXIT run regenerates it once against the then-current `../qadi` after recording the qadi commit in the file's provenance"; the census run records the qadi `HEAD` it measured, and a mismatch between that and `../qadi` is reported by the script as a warning, never a silent success. Checked first: no open task (T-SRC-04, T-BLT-05, T-CHK-06, T-FLOW-11 only regenerate it) covers the staleness; the refresh itself stays out of scope here (the owning task regenerates, never hand-edited).
+- **Who refreshes `qadi.json`, and when: moved to T-TRK-29 (amended 2026-10-07, `[claude-gapfiller]`).** The staleness described in the bullet this replaces (the committed `qadi.json` was produced at qadi c75220e while `../qadi` has moved on, and the live tree carries another session's uncommitted edits) is not fixed by recording the `HEAD` and warning on a mismatch: the census would still read a dirty working tree, so two runs differ and check-step 14-determinism flakes. T-TRK-29 (`depends_on` this task) makes the census read a pinned qadi commit exported with `git archive` into a scratch directory, records the pin (sha and tree) in the output, and states who refreshes `qadi.json` and when. This task keeps its own scope (the cache location, the read-only fixture test) and adds no warning, no `HEAD` recording and no refresh rule.
 
 ## Out of scope
 - Regenerating `qadi.json` (the owning BLT/SRC tasks do). Any change to what the census measures.
