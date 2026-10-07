@@ -13,6 +13,7 @@
 | **Carrier** | The "box" every translated function's result lives in | `JsResult ε α := ExceptT (JsFault ε) Option α` |
 | **CCR-EL-NNN** | A dated line in the change diary | Change control record in `spec/README.md`'s Document History (harness CC-P1) |
 | **Census** | Counting how much real code we can handle | Per-declaration extraction statistics over a real codebase (qadi core; the generality corpus) |
+| **Declaration lens** | "The one place that looks up a type name" | `@ts-lean/tsir` `decls.ts` (`typeTable`, `TypeTable`, `resolveDecl`, `unaliased`, `recordOf`, `recordsOf`): follows alias chains of any length, names an alias cycle (`unresolved`, `alias-cycle`) instead of giving up, and never returns an alias. Every package reads declarations through it; no depth cut-off survives (D-10) |
 | **DRT** | "Run both and compare" | Differential random testing: the same generated inputs run through the real TS and the Lean oracle; any mismatch is a translator bug |
 | **Divergence** | The two answers differ | TS and Lean results differ on the same input (not counting Lean `fail`/`div`, which are out of model) |
 | **ELIR** | The old intermediate language | Legacy IR in `src/elir.ts` (deleted at P7) |
@@ -21,6 +22,7 @@
 | **Externals register** | "The list of calls we trust without translating" | `module.externals` in TSIR: exactly the opaque `extCall` ids a module calls, each an ASSUMED trust point (spec 005 §2, CCR-EL-185) |
 | **Facade (`TsLean.Spec`)** | One stable door to Lean's proof machinery | Wrapper tactics and spec lemmas so user proofs survive Lean API churn (R-1) |
 | **fail vs throw** | "The program threw" vs "we left the safe zone" | `throw` = a JS exception, modelled faithfully and catchable. `fail` = the model can't represent the result (e.g. unsafe integer); proving `≠ fail` is an obligation |
+| **Fresh storage** | "A value nobody else can hold yet" | `isFreshStorage` (`@ts-lean/front` `value-sources.ts`): the expression allocates new top-level storage, or every one of its identity (`is`) sources is fresh storage; a function value is fresh storage but has no slots. The one rule behind a locally allocated value (TSL-E300) and a mutable receiver (TSL-E313), spec 007 section 1 |
 | **Front-end** | The part that reads TypeScript | `@ts-lean/front`: TS 7 checker → TSIR |
 | **Grid test** | A big table of "JS says X" checks | Node computes results for a grid of inputs; a script turns them into Lean `#guard`s, so `lake build` fails on any disagreement |
 | **Id grammar** | "How a name is written inside a TSIR id, and who may read it" | `v:<path>#<name>` (a value), `t:<path>#<Name>` (a type), `l:<name>[#<n>]` (a local; `#n`, n ≥ 2, marks a later binding of the same source name). Parsed only by `@ts-lean/tsir` `idModule` (the module path) and `idName` (the SOURCE name; the emitted Lean local of `l:x#2` is `«x#2»`, not `x`). No other module uses a regular expression, `slice` or `indexOf("#")` on an id (D-10 §2) |
@@ -46,3 +48,5 @@
 | **TSIR** | The clean simple list | TypeScript IR: typed, versioned JSON (`tsir/0`) between front-end and translator |
 | **TSL-E###** | Refusal codes | New-pipeline diagnostic codes (CONVENTIONS §5) |
 | **TSL-xN (KPI ids)** | Scoreboard numbers | KPIs defined in `.research/09-kpis.md` (S = soundness, C = coverage, M = maintainability, P = performance, E = economics) |
+| **Uniquely owned** | "Fresh, and holding nothing shared" | `isUniquelyOwned` (`value-sources.ts`): fresh storage that holds no `held`, `part`, `view` or `opaque` source, so no other name can reach what it holds (`{ inner: a }`, `new Map().set(k, a)` and `[].fill(a)` are fresh but not uniquely owned). R-UniqueParam's fresh case: the argument passed to a mutated parameter (TSL-E301), spec 007 section 4 |
+| **Value source** | "Where an expression's value comes from" | `ValueSource` of `value-sources.ts` (`valueShape` is total over the 22 `TsirExpr` kinds): `is` (the value is that operand; `retyped` marks a cast, where exactness stops and aliasing and freshness look through), `part` (a piece of it), `view` (a live iterator over its storage), `held` (fresh storage holding its value), `local`, `captured` (a lambda capture) or `opaque` (unknown origin). Effects, locality, parameter ownership and freshness all read it |
