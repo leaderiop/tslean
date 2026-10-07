@@ -3,7 +3,7 @@ id: T-TRK-12
 title: "Update claim/merge snippets for federated trackers (PROTOCOL §5/§9 and .tasks/README.md)"
 phase: TRK
 lane: process
-status: claimed
+status: review
 owner: claude-impl-TRK12
 claimed_at: 2026-10-07T15:17Z
 size: S
@@ -62,14 +62,14 @@ Every command an agent copies from PROTOCOL or the `.tasks` README for a claim, 
 4. **G2 text.** In PROTOCOL §5, §6.5 and §8 (the views table or the paragraph after it): every plan commit on `main` (claim, filing, merge, status change, stale-claim reclaim) runs `node scripts/check-plan.mjs --write` and commits **both** `.plan/TRACKER.md` and `.tasks/TRACKER.md` by explicit path, and `node scripts/check-plan.mjs --check-trackers` must exit 0 afterwards; a plan commit that skips it makes the next `pnpm check` on `main` fail. Include the §6.5 "file a discovered gap" steps (new task file, finding row, epic README, `T-<EPIC>-EXIT` `depends_on`, `--write`, commit by path with the `plan(tasks): ... [<your-id>]` shape), in the same wording as the `.tasks/README.md` filing snippet.
 
 ## Acceptance criteria
-- [ ] `rg -n "regenerate TRACKER|regenerate the tracker|add it to TRACKER" .plan/PROTOCOL.md .tasks/README.md` finds no unqualified instruction: each one names `node scripts/check-plan.mjs --write` and both tracker paths (or says "both trackers" next to the command).
-- [ ] `.tasks/README.md` has a merge/status-commit snippet; every snippet in PROTOCOL §5/§9 and the README passes the scratch-clone dry run, exit codes recorded.
-- [ ] `git diff main --stat` lists only `.plan/PROTOCOL.md`, `.tasks/README.md` and the task file; `git diff` shows no change to lines 129, 244 (README 79) beyond renumbering-free context.
-- [ ] `rg -n "TSL_CHECK_TRACKERS=1" .plan/PROTOCOL.md` finds the detached-worktree instruction in §14 or §15 and in the §9 sentinel text (G1).
-- [ ] PROTOCOL §5, §6.5 and §8 each say that every plan commit on `main` runs `--write` and commits both trackers; the §6.5 filing steps are complete and copy-pasteable (G2); the scratch-clone dry run covers a filing commit.
-- [ ] **Acceptance wording note.** T-TRK-11's criterion "the reviewer runs step 10 on the rebased branch with `TSL_CHECK_TRACKERS=1`" can only exit 0 **after** the merge, because trackers are stale by design on a branch (PROTOCOL §5 forbids editing them there). The PROTOCOL/README text must therefore tell a reviewer to run the strict form on the merge result (after `--write`), not on the branch before it; say so in one line next to the `TSL_CHECK_TRACKERS=1` instruction.
-- [ ] `node scripts/check-plan.mjs --check-trackers` exits 0 on the merge commit.
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `rg -n "regenerate TRACKER|regenerate the tracker|add it to TRACKER" .plan/PROTOCOL.md .tasks/README.md` finds no unqualified instruction: each one names `node scripts/check-plan.mjs --write` and both tracker paths (or says "both trackers" next to the command).
+- [x] `.tasks/README.md` has a merge/status-commit snippet; every snippet in PROTOCOL §5/§9 and the README passes the scratch-clone dry run, exit codes recorded.
+- [x] `git diff main --stat` lists only `.plan/PROTOCOL.md`, `.tasks/README.md` and the task file; `git diff` shows no change to lines 129, 244 (README 79) beyond renumbering-free context.
+- [x] `rg -n "TSL_CHECK_TRACKERS=1" .plan/PROTOCOL.md` finds the detached-worktree instruction in §14 or §15 and in the §9 sentinel text (G1).
+- [x] PROTOCOL §5, §6.5 and §8 each say that every plan commit on `main` runs `--write` and commits both trackers; the §6.5 filing steps are complete and copy-pasteable (G2); the scratch-clone dry run covers a filing commit.
+- [x] **Acceptance wording note.** T-TRK-11's criterion "the reviewer runs step 10 on the rebased branch with `TSL_CHECK_TRACKERS=1`" can only exit 0 **after** the merge, because trackers are stale by design on a branch (PROTOCOL §5 forbids editing them there). The PROTOCOL/README text must therefore tell a reviewer to run the strict form on the merge result (after `--write`), not on the branch before it; say so in one line next to the `TSL_CHECK_TRACKERS=1` instruction.
+- [ ] `node scripts/check-plan.mjs --check-trackers` exits 0 on the merge commit. (reviewer, after the merge snippet)
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - **No behaviour claims beyond what T-TRK-11 merged.** If T-TRK-11 changed the override name, use the merged name.
@@ -81,3 +81,22 @@ Every command an agent copies from PROTOCOL or the `.tasks` README for a claim, 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-07T17:30Z · claude-impl-TRK12 · claimed → review
+- Did: `.plan/PROTOCOL.md` and `.tasks/README.md` only (text, no behaviour change; no heading or anchor moved; lines 129 and 244 and README 79, the shim citations, untouched). §2: the gate wording (check-step 10 strict only when the branch is exactly `main`, advisory on any other branch and on a detached HEAD, `TSL_CHECK_TRACKERS=1|0` overrides, read from the merged `scripts/lib/plan-lint-trackers.mjs`). §5: `--check-trackers` line in the claim snippet, the general rule bullet (every plan commit on `main` runs `--write` and commits both trackers by path), the stale-claim reclaim commit shape. §6 step 5: the filing snippet (`git add` of the new file, `--write`, `plan(tasks): ... [<your-id>]` commit of both trackers, `--check-trackers`). §8: gate cells of the two tracker rows plus a paragraph stating the rule. §9: Approved step names `--write` and both tracker paths, a merge snippet, the fulfils paragraph aligned, G1 text with the "run the strict form on the merge result, not on the branch" line in the sentinel interim rule. §14: detached-worktree bullet (G1). `.tasks/README.md`: claim snippet gains `--check-trackers`; new merge, filing and stale-reclaim snippets; the Tracking bullets state the branch-advisory behaviour and the override.
+- Acceptance:
+  - `rg -n "regenerate TRACKER|regenerate the tracker|add it to TRACKER" .plan/PROTOCOL.md .tasks/README.md` -> exit 1 (no match)
+  - `rg -n "TSL_CHECK_TRACKERS=1" .plan/PROTOCOL.md` -> exit 0, lines 20 (gate), 171-172 (table cells use `1\|0`), 210 (§9 sentinel), 255 (§14)
+  - scratch-clone dry run (`scratchpad/dryrun.sh`, clone of main with deps, task fixture made claimable; the clone and its worktree are outside the repo): claim snippet `--write` exit 0, commit exit 0, `--check-trackers` exit 0; branch `check-plan` exit 0, branch `--check-trackers` exit 1 (stale by design), branch step 10 default exit 0 and with `TSL_CHECK_TRACKERS=1` exit 1; merge snippet `merge --ff-only` exit 0, `--check-trackers` before `--write` exit 1, `--write` exit 0, tracker commit exit 0, `--check-trackers` exit 0; filing snippet (new task file, FINDINGS row, epic README row, `T-TRK-EXIT` `depends_on`) `--write` exit 0, `git add` exit 0, commit exit 0, `--check-trackers` exit 0; stale-reclaim snippet `--write` exit 0, commit exit 0, `--check-trackers` exit 0
+  - `git diff main --stat` -> `.plan/PROTOCOL.md`, `.tasks/README.md`, this task file only; `git diff main -U0` has no `tracker.mjs` line
+  - `node scripts/check-plan.mjs` -> exit 0 (457 tasks valid); `node scripts/check-front-hygiene.mjs` -> exit 0; `pnpm typecheck:packages` -> exit 0; `pnpm vitest run tests/check-plan.test.ts` -> exit 0
+  - `node scripts/check-plan.mjs --check-trackers` on the merge result -> NOT run here: trackers are stale on a branch by design (§5); the reviewer runs it after the merge snippet (merge-snippet dry run above: exit 0)
+- Tree: `08d65c2ae9b75f168eabe9fec97bc413596ab69c` (commit 309fdd6b, base b51ee6a8 = the claim commit on main)
+- Baseline-only: no full `pnpm check` (diff touches neither scripts/**, vitest.config.*, package.json, lockfile, lakefile, lean-toolchain nor schema.ts, so §7 does not require it); cheap gate only
+- Probes: doc mutations. M1 reintroduce an unqualified "regenerate TRACKER" in §9: the acceptance `rg` finds it (killed). M3 drop the `git add <new task file>` line: the first dry run of the filing snippet without it failed (`git commit -- <new file>`: "pathspec did not match", exit 1), which is why the line exists (killed by the dry run). M2 replace one `TSL_CHECK_TRACKERS=1` instruction in the §9 sentinel line: survivor of the plain `rg -c` count, because the same line also carries `TSL_CHECK_TRACKERS=1 pnpm check`; the criterion is checked by line position instead (210 is in §9, 255 in §14)
+- Regenerated artifacts: unchanged (no generator input touched; trackers untouched on the branch)
+- Flakes: none; load average 13.19 at the gate run
+- Evidence: scratchpad `dryrun.sh` output quoted above; commit 309fdd6b
+- Deviations: (1) the task says "§6.5" but PROTOCOL has no such heading; the filing step is §6 step 5, edited in place with no renumbering. (2) the filing snippet adds `git add <new task file>` (not in the task text): required by the dry run, `git commit -- <path>` rejects an untracked file. (3) the G2 filing steps are the same in PROTOCOL and the README but not word-for-word (PROTOCOL has one code block with comments, the README has prose plus a block). (4) in the throwaway scratch clone I ran `git reset --hard HEAD~4` once to rewind a failed fixture; the clone was deleted and recreated, nothing in the repo or ../qadi was touched
+- Open: PROTOCOL §11 rule 9 literally allows primary-checkout edits only for "the claim commit", while §5 (lock covers merges, status flips, tracker regeneration) and the repo history (`plan(tasks): file ...`, `... regenerate both trackers (done)`) show filing and merge tracker commits on main; the new text follows the history and the lock rule and changes no rule, but a PROTOCOL §10 finding to reword rule 9 may be worth filing (a separate filer files it). T-TRK-10 still owns the shim citations at PROTOCOL lines 129, 244 and README 79
+- Next: reviewer: rebase, run `node scripts/check-plan.mjs --write` in the merge snippet, commit both trackers, `node scripts/check-plan.mjs --check-trackers` must exit 0; no full check required by the diff paths. T-TRK-10 may now claim once its other dependencies are done.
