@@ -18,10 +18,10 @@
 | [CLAIM](epics/CLAIM/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 65 % |
 | [CHK](epics/CHK/README.md) | 13 | 0 | 0 | 0 | 0 | 0 | 18 | 0 | 31 | 61 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 79 % |
-| [SRC](epics/SRC/README.md) | 0 | 1 | 0 | 0 | 0 | 0 | 4 | 0 | 5 | 94 % |
-| **all** | 60 | 6 | 0 | 0 | 0 | 0 | 118 | 0 | 184 | 72 % |
+| [SRC](epics/SRC/README.md) | 1 | 1 | 0 | 0 | 0 | 0 | 4 | 0 | 6 | 79 % |
+| **all** | 61 | 6 | 0 | 0 | 0 | 0 | 118 | 0 | 185 | 71 % |
 
-Sizes: S = 104, M = 58, L = 22 · remaining effort ≈ 64.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 104, M = 59, L = 22 · remaining effort ≈ 66 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -32,6 +32,7 @@ Sizes: S = 104, M = 58, L = 22 · remaining effort ≈ 64.5 agent-days (S = ½, 
 | [T-RUN-06](epics/RUN/tasks/T-RUN-06-drt-post-state-channel.md) | The DRT oracle protocol carries post-state: backward functions are run and compared on result and on every mutated argument, on both the return and the throw path | soundness | L | drt | — |
 | [T-BLT-12](epics/BLT/tasks/T-BLT-12-optional-chain-method-calls.md) | Lower method calls on an optional-chain receiver (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.get(k)`) instead of refusing them |  | M | translate | — |
 | [T-CHK-12](epics/CHK/tasks/T-CHK-12-project-outside-repo-root.md) | A project that includes or imports a file outside the repository root is refused with a located loader code instead of throwing an internal error; sweep the project and span loading throws |  | S | front | — |
+| [T-SRC-05](epics/SRC/tasks/T-SRC-05-front-finishes-one-alias-resolver.md) | Finish D-10's one alias resolver in the front: two hand-written alias lookups in lower/expr.ts and the depth-8 alias walk of the spec wrapper go through the declaration lens, and a comment stops naming a deleted helper |  | M | front | — |
 
 ## 3. External waits
 
@@ -247,6 +248,9 @@ Sizes: S = 104, M = 58, L = 22 · remaining effort ≈ 64.5 agent-days (S = ½, 
 | C11.2 | The set of primitive type kinds is declared four times. | T-SRC-02 (`done`) | closed |
 | C11.3 | TSIR alias, record and field lookups are duplicated: `exact.ts` (`unaliased`, `recordOf`,… | T-SRC-01 (`done`), T-SRC-02 (`done`) | closed |
 | C11.4 | The helpers disagree, so programs are refused more often than needed. Example: `const t =… | T-SRC-04 (`done`) | closed |
+| C11.5 | Gap against D-10's "one alias resolver (`decls.ts`)" (behaviour-preserving). Two hand-wri… | T-SRC-05 (`todo`) | open |
+| C11.6 | An alias walk with a depth cut-off survives (a looser type, not an unsound translation). … | T-SRC-05 (`todo`) | open |
+| C11.7 | Gate wording. The deletion `rg` of T-SRC-EXIT (`valueFlow | T-SRC-05 (`todo`) | open |
 
 ## 6. Waves
 
@@ -271,8 +275,8 @@ Sizes: S = 104, M = 58, L = 22 · remaining effort ≈ 64.5 agent-days (S = ½, 
 - **W16** — T-FLOW-13 ✓, T-BLT-18 ✓, T-BLT-19 ✓, T-CHK-11 ✓, T-OUT-05 ✓
 - **W17** — T-BLT-08 ✓, T-CHK-24 ✓, T-CHK-28, T-OUT-06 ✓
 - **W18** — T-BLT-09 ✓, T-RUN-05 ✓, T-OUT-03 ✓, T-SRC-04 ✓
-- **W19** — T-TRK-12 ✓, T-TRK-22 ✓, T-TRK-25 ✓, T-FLOW-21, T-BLT-11 ✓, T-BLT-12, T-BLT-22, T-BLT-23, T-BLT-27 ✓, T-RUN-06, T-CHK-12, T-OUT-10 ✓, T-SRC-EXIT
-- **W20** — T-TRK-27 ✓, T-TRK-31, T-BLT-14, T-BLT-28, T-OUT-07
+- **W19** — T-TRK-12 ✓, T-TRK-22 ✓, T-TRK-25 ✓, T-FLOW-21, T-BLT-11 ✓, T-BLT-12, T-BLT-22, T-BLT-27 ✓, T-RUN-06, T-CHK-12, T-OUT-10 ✓, T-SRC-05
+- **W20** — T-TRK-27 ✓, T-TRK-31, T-BLT-14, T-BLT-23, T-BLT-28, T-OUT-07, T-SRC-EXIT
 - **W21** — T-TRK-28 ✓, T-BLT-15, T-BLT-29
 - **W22** — T-TRK-30, T-CHK-22, T-OUT-08
 - **W23** — T-FLOW-16
@@ -369,7 +373,7 @@ T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → 
 | [T-FLOW-14](epics/FLOW/tasks/T-FLOW-14-one-program-flow-context.md) | One ProgramFlowContext builder, exported from tsir and read by the SMT encoder | `done` | claude-impl-flow14 | S |  | W7 | T-FLOW-09, T-FLOW-12 | D-02 | C01.1 | — |
 | [T-FLOW-15](epics/FLOW/tasks/T-FLOW-15-flow-walk-never-throws.md) | The flow enumeration never throws an internal error on valid TypeScript: a call of a narrowed optional function local lowers, and the internal-error sweep pins the class | `done` | claude-impl-flow15 | M | soundness | W0 | — | D-02 | C01.11 | — |
 | [T-FLOW-16](epics/FLOW/tasks/T-FLOW-16-as-option-unwrap.md) ★ | Lower `x as T` from an option to its payload with the same total semantics as `x!` (model failure on none), instead of refusing it | `todo` | — | M |  | W23 | T-FLOW-05, T-FLOW-06, T-OUT-08, T-FLOW-19 | D-02 | C01.12 | — |
-| [T-FLOW-17](epics/FLOW/tasks/T-FLOW-17-option-callee-unwrap.md) ★ | A call whose callee has an Option type unwraps it with the narrowing unwrap (`getDM NARROW_FAIL`), `g?.(x)` short-circuits, a detached library method is refused, and the translator can never emit a call on an Option-typed callee | `todo` | — | M | soundness | W24 | T-FLOW-16, T-OUT-08, T-FLOW-07, T-BLT-14, T-BLT-15, T-CHK-21 | D-02 | C01.13 | — |
+| [T-FLOW-17](epics/FLOW/tasks/T-FLOW-17-option-callee-unwrap.md) ★ | A call whose callee has an Option type unwraps it with the narrowing unwrap (`getDM NARROW_FAIL`), `g?.(x)` short-circuits, a detached library method is refused, and the translator can never emit a call on an Option-typed callee | `todo` | — | M | soundness | W24 | T-FLOW-16, T-OUT-08, T-FLOW-07, T-BLT-14, T-BLT-15, T-CHK-21, T-SRC-05 | D-02 | C01.13 | — |
 | [T-FLOW-18](epics/FLOW/tasks/T-FLOW-18-gen-explicit-type-arguments-are-flow-sites.md) | Explicit type arguments and declared return types of Effect.gen blocks are flow sites: `Effect.gen<never, Len>(function* () { return xs })` is related, converted, or refused with a located code | `todo` | — | M | soundness | W26 | T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-CHK-13, T-BLT-06 | D-02, D-10 | C01.14 | — |
 | [T-FLOW-19](epics/FLOW/tasks/T-FLOW-19-conversion-rule-probes.md) | Fix the stale timing comment in vitest.config.ts and add end-to-end probes for the result, thrown, slot and element conversion rules | `done` | impl-T-FLOW-19 | S |  | W12 | T-FLOW-07 | D-02 | C01.5 | — |
 | [T-FLOW-20](epics/FLOW/tasks/T-FLOW-20-convert-rule-probes-spread-castto.md) | End-to-end probes that kill a castTo rule-skip and a spreadReadAt identity-skip, and a tripwire for the thrown conversion rule | `todo` | — | S |  | W24 | T-FLOW-16, T-FLOW-19, T-OUT-08 | D-02, D-10 | C01.5 | — |
@@ -410,7 +414,7 @@ T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → 
 | [T-BLT-20](epics/BLT/tasks/T-BLT-20-stale-realm-and-reflective-names.md) | Reword the stale REFLECTIVE_READERS comment in the reflective-reads fixture and the local REALM_REFUSED_IDS name in builtins-lib.test.ts | `done` | impl-T-BLT-20 | S |  | W13 | T-BLT-17, T-P0-67 | D-03 | C03.18 | — |
 | [T-BLT-21](epics/BLT/tasks/T-BLT-21-opaque-entries-pin.md) | A catalogue-level pin that the formerly pinned opaque built-ins stay opaque: no form, an opaque external from the facade/translator, one real-Lean elaboration | `todo` | — | S |  | W31 | T-BLT-07, T-BLT-09, T-TRK-14, T-TRK-16, T-PIPE-07 | D-03 | C03.19 | — |
 | [T-BLT-22](epics/BLT/tasks/T-BLT-22-pkg-goldens-follow-the-e400-gate.md) | When T-P5-03b lifts the TSL-E400 gate, move or supersede the pkg: libCall adapter goldens into the corpus and re-point their tests | `todo` | — | S |  | W19 | T-BLT-08, T-BLT-18, T-CHK-11, T-P5-03b, T-RUN-05 | D-03 | C03.20 | — |
-| [T-BLT-23](epics/BLT/tasks/T-BLT-23-spec-libcall-guard.md) | Guard libCall nodes in spec expressions: findCallRefusal refuses them by kind (or accepts them deliberately), with a test | `todo` | — | S | soundness | W19 | T-BLT-18, T-RUN-05, T-P3-13 | D-03 | C03.21 | — |
+| [T-BLT-23](epics/BLT/tasks/T-BLT-23-spec-libcall-guard.md) | Guard libCall nodes in spec expressions: findCallRefusal refuses them by kind (or accepts them deliberately), with a test | `todo` | — | S | soundness | W20 | T-BLT-18, T-RUN-05, T-P3-13, T-SRC-05 | D-03 | C03.21 | — |
 | [T-BLT-24](epics/BLT/tasks/T-BLT-24-constructor-forms-refusals-by-kind.md) | Constructor forms refuse by kind: typeAt returns an explicit refusal, Set.new:array compares element types, and TSL-E205 names the argument kind | `todo` | — | S | soundness | W30 | T-BLT-08, T-FLOW-17, T-CHK-13, T-CHK-25, T-RUN-05 | D-03 | C03.22, C03.23, C03.26 | — |
 | [T-BLT-25](epics/BLT/tasks/T-BLT-25-map-empty-annotation-and-enum-keys.md) | Constructor forms in Lean: annotate the empty Map/Set so Lean synthesizes the key type, and decide enum and literal-union keys of the entries form | `todo` | — | S |  | W31 | T-BLT-08, T-BLT-24, T-FLOW-16, T-FLOW-17, T-BLT-12, T-BLT-14, T-BLT-15, T-CHK-25, T-OUT-03, T-OUT-08, T-RUN-05 | D-03 | C03.24, C03.25 | — |
 | [T-BLT-26](epics/BLT/tasks/T-BLT-26-standalone-tsirexpr-codec-validates-forms.md) | The exported standalone TsirExpr codec runs validateForms (or is not exported), with a test | `todo` | — | S |  | W31 | T-BLT-08, T-BLT-24, T-CHK-25 | D-03 | C03.27 | — |
@@ -547,7 +551,8 @@ T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → 
 | [T-SRC-02](epics/SRC/tasks/T-SRC-02-front-reads-lens.md) | Front ownership passes read the declaration lens: one primitive-kind set, one record and field lookup | `done` | claude-impl-src02 | S |  | W3 | T-SRC-01, T-FLOW-01 | D-09, D-10 | C11.2, C11.3 | — |
 | [T-SRC-03](epics/SRC/tasks/T-SRC-03-value-sources-module.md) | value-sources.ts: one module decides which children become an expression's value | `done` | claude-impl-src03 | M |  | W4 | T-SRC-02 | D-09, D-10 | C11.1 | — |
 | [T-SRC-04](epics/SRC/tasks/T-SRC-04-freshness-through-sources.md) | Freshness and unique ownership through value sources; every newly admitted shape agrees with Node | `done` | impl-T-SRC-04 | L | soundness | W18 | T-SRC-03, T-BLT-02, T-BLT-08, T-FLOW-11, T-P2-55, T-BLT-17 | D-09, D-10, D-11 | C11.1, C11.4 | — |
-| [T-SRC-EXIT](epics/SRC/tasks/T-SRC-EXIT-src-exit.md) | Close SRC: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | impl-T-SRC-EXIT | S |  | W19 | T-SRC-01, T-SRC-02, T-SRC-03, T-SRC-04 | D-04, D-09, D-10 | — | — |
+| [T-SRC-05](epics/SRC/tasks/T-SRC-05-front-finishes-one-alias-resolver.md) | Finish D-10's one alias resolver in the front: two hand-written alias lookups in lower/expr.ts and the depth-8 alias walk of the spec wrapper go through the declaration lens, and a comment stops naming a deleted helper | `todo` | — | M |  | W19 | T-SRC-02, T-SRC-03, T-SRC-04 | D-09, D-10 | C11.5, C11.6, C11.7 | — |
+| [T-SRC-EXIT](epics/SRC/tasks/T-SRC-EXIT-src-exit.md) | Close SRC: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | impl-T-SRC-EXIT | S |  | W20 | T-SRC-01, T-SRC-02, T-SRC-03, T-SRC-04, T-SRC-05 | D-04, D-09, D-10 | — | — |
 
 ## 9. Warnings
 

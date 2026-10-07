@@ -8,7 +8,7 @@ owner: impl-T-SRC-EXIT
 claimed_at: 2026-10-07T16:06Z
 size: S
 priority: normal
-depends_on: [T-SRC-01, T-SRC-02, T-SRC-03, T-SRC-04]
+depends_on: [T-SRC-01, T-SRC-02, T-SRC-03, T-SRC-04, T-SRC-05]
 human_gate: null
 touches:
   - ".tasks/reports/SRC-exit.md"
