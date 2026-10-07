@@ -943,6 +943,13 @@ describe("T-SRC-04 locally allocated is fresh storage (TSL-E300)", () => {
     }
   })
 
+  it("a closure is fresh storage but not an owned local: a function value has no slots a write reaches", async () => {
+    const { program } = await extractProgram(FRESH_SHAPES, { repoRoot: repositoryRoot(), keepReceiverMutation: true, reportOwnershipOnly: true })
+    const found = fnResult(program, analyzeLocalMutation(program), "closureLocal")
+    expect(found.violations).toEqual([])
+    expect(found.ownership?.ownedLocals).toEqual([])
+  })
+
   it("control: a literal stays accepted", async () => {
     expect(await outcomeOf("literalFresh")).toMatchObject({ status: "extracted" })
   })

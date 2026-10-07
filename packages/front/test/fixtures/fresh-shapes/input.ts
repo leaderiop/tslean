@@ -91,6 +91,12 @@ export const condArmKept = (): number[][] => {
   return o
 }
 
+/** Control (stays NOT owned): a closure is fresh storage, but a function value has no slots a write reaches. */
+export const closureLocal = (): number => {
+  const f = (x: number): number => x + 1
+  return f(1)
+}
+
 /** Control (stays accepted): a literal. */
 export const literalFresh = (): number[] => {
   const t: number[] = []

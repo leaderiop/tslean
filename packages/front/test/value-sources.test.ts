@@ -351,6 +351,7 @@ describe("freshnessWitness names the source that makes a value non-fresh", () =>
     expect(freshnessWitness({ k: "index", arr: xs, index: lit(0), ...ref })).toBe("an element of the local `a`")
     expect(freshnessWitness({ k: "call", callee: "v:input.ts#f" as never, args: [], ...ref })).toBe("the result of a call")
     expect(freshnessWitness(ext("x:es/Array#prototype.find", arrayOf(), [ys]))).toBe("the result of a call")
+    expect(freshnessWitness({ k: "libConst", model: "lib:es/Probe#c" as never, ...ref })).toBe("a library constant")
   })
   it("the parameters sharpen the wording of a local", () => {
     expect(freshnessWitness(xs, new Set(["l:a"]))).toBe("the parameter `a`")

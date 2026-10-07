@@ -135,6 +135,11 @@ const isValueBuilder = (expr: TsirExpr): boolean =>
 
 const isFunctionValue = (expr: TsirExpr): boolean => (expr as { readonly type?: TsirType }).type?.k === "fn"
 
+/** "Locally allocated" (spec 007 §1) is `isFreshStorage` (`value-sources.ts`) of a value with slots a write can reach. A function
+ * value is fresh storage too (a closure holds its captures), but it has no slots: no write through a local reaches it, and a
+ * local naming it is not an owned container, so it never makes its local allocated. */
+const allocatesStorage = (expr: TsirExpr): boolean => isFreshStorage(expr) && !isFunctionValue(expr)
+
 /** Whether a kept result of this receiver call reaches the receiver's own slots:
  * a live view (`xs.values()`), or `valueOf`, which returns an object receiver
  * itself (a returns-operand mutator hands the operand over instead, which the
@@ -622,7 +627,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
     if (statement.k === "let") {
       locals.add(statement.id)
       if (statement.init !== null) {
-        if (isFreshStorage(statement.init)) {
+        if (allocatesStorage(statement.init)) {
           allocated.add(statement.id)
           allocatedInit.add(statement.id)
           store(statement.id, valueContents(statement.init), statement)
@@ -643,7 +648,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
           store(root, valueContents(statement.value), statement)
         } else {
           reassigned.add(root)
-          if (isFreshStorage(statement.value)) {
+          if (allocatesStorage(statement.value)) {
             store(root, valueContents(statement.value), statement)
           } else {
             reboundElsewhere.add(root)

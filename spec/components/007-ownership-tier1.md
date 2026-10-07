@@ -59,8 +59,10 @@ JavaScript counterexample showing what the functional model would get wrong with
   reaches: no local, parameter or capture it holds, no value of unknown origin (a call
   result, a module constant, what a callback returns), and none stored into it by a mutator
   that returns it (`new Map().set(k, a)`, `[].fill(a)`). `isUniquelyOwned`, same module.
-- **Locally allocated** — a local whose every reaching definition is fresh storage in the
-  analyzed function. A parameter is **never** locally allocated: its owner is the caller.
+- **Locally allocated** — a local whose every reaching definition is fresh storage with slots
+  a write can reach (a function value is fresh storage, a closure holding its captures, but has
+  no slots and never makes its local allocated) in the analyzed function. A parameter is
+  **never** locally allocated: its owner is the caller.
 - **Owner** — the unique party entitled to mutate a value: the allocation site's function
   for locally allocated values, the caller for parameters.
 - **Unique ownership** — the state in which exactly one reference to a value is reachable
