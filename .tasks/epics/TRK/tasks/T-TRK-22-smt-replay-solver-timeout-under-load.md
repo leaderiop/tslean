@@ -3,9 +3,9 @@ id: T-TRK-22
 title: "The smt replay-inputs NaN-counterexample test bounds its solver per test, so Z3 `unknown` at high load cannot flake it and a real `unknown` is still a failure"
 phase: TRK
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: T-TRK-22-impl
+claimed_at: 2026-10-07T13:27:15Z
 size: S
 priority: normal
 depends_on: [T-TRK-06, T-RUN-05]
