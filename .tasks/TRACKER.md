@@ -13,15 +13,15 @@
 | [BLT](epics/BLT/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 15 | 0 | 27 | 73 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 8 | 93 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [RUN](epics/RUN/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 10 | 72 % |
+| [RUN](epics/RUN/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 11 | 67 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 65 % |
 | [CHK](epics/CHK/README.md) | 13 | 0 | 0 | 0 | 0 | 0 | 18 | 0 | 31 | 61 % |
 | [OUT](epics/OUT/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 11 | 48 % |
 | [SRC](epics/SRC/README.md) | 1 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 61 | 5 | 0 | 0 | 0 | 0 | 108 | 0 | 174 | 69 % |
+| **all** | 62 | 5 | 0 | 0 | 0 | 0 | 108 | 0 | 175 | 68 % |
 
-Sizes: S = 98, M = 54, L = 22 · remaining effort ≈ 68.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 98, M = 55, L = 22 · remaining effort ≈ 70 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -165,6 +165,7 @@ Sizes: S = 98, M = 54, L = 22 · remaining effort ≈ 68.5 agent-days (S = ½, M
 | C06.7 | The DRT oracle protocol has no post-state channel. The Lean oracle answers only a declara… | T-RUN-06 (`todo`) | open |
 | C06.8 | A fault that belongs to no call (an unhandled rejection or timer throw after a call retur… | T-RUN-08 (`done`) | closed |
 | C06.9 | Oracle-build robustness of `analyze` (found by the T-RUN-04 review): (a) the oracle `lake… | T-RUN-09 (`todo`) | open |
+| C06.10 | **Soundness (silent wrong BOUNDED).** A `string` parameter is a `(Seq (_ BitVec 16))` ass… | T-RUN-10 (`todo`) | open |
 | C07.1 | Pipeline steps (extract, translate, build, audit) are wired separately in each command. N… | T-PIPE-04 (`done`) | closed |
 | C07.2 | The Lean toolchain path is hard-coded: 24 `…/.elan/bin/lake` spellings in 24 files, plus … | T-PIPE-01 (`done`), T-PIPE-03 (`done`), T-PIPE-06 (`todo`) | open |
 | C07.3 | `verify` spawns `node scripts/check-lean-axioms.mjs` and regex-parses its stdout, althoug… | T-PIPE-02 (`done`) | closed |
@@ -269,7 +270,7 @@ Sizes: S = 98, M = 54, L = 22 · remaining effort ≈ 68.5 agent-days (S = ½, M
 - **W28** — T-TRK-19, T-FLOW-22, T-PIPE-07
 - **W29** — T-TRK-14, T-FLOW-EXIT, T-VAL-07, T-PIPE-EXIT, T-CLAIM-07, T-CHK-23, T-CHK-25
 - **W30** — T-TRK-16, T-BLT-24, T-VAL-EXIT, T-CLAIM-09, T-CHK-26, T-OUT-09
-- **W31** — T-BLT-21, T-BLT-25, T-BLT-26, T-CLAIM-10, T-CHK-29, T-OUT-EXIT
+- **W31** — T-BLT-21, T-BLT-25, T-BLT-26, T-RUN-10, T-CLAIM-10, T-CHK-29, T-OUT-EXIT
 - **W32** — T-BLT-EXIT, T-CLAIM-EXIT, T-CHK-30
 - **W33** — T-CHK-EXIT
 - **W34** — T-RUN-07
@@ -429,7 +430,8 @@ T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T
 | [T-RUN-07](epics/RUN/tasks/T-RUN-07-regenerate-drt-mutation-report.md) ★ | Regenerate the committed DRT mutation report once the corpus text is final (stale since T-OUT-01), and gate its staleness | `todo` | — | S |  | W34 | T-RUN-01, T-BLT-EXIT, T-FLOW-EXIT, T-OUT-EXIT, T-CHK-EXIT, T-VAL-EXIT, T-CLAIM-EXIT, T-NAME-EXIT, T-SRC-EXIT, T-REF-EXIT, T-BUG-EXIT | D-06 | C06.1 | — |
 | [T-RUN-08](epics/RUN/tasks/T-RUN-08-no-owner-runner-fault.md) | Decide and implement what a runner fault with no owning call becomes (an unhandled rejection after a call returned must not turn the next call into `runner: died`) | `done` | impl-RUN08 | M |  | W9 | T-RUN-01 | D-06 | C06.8 | — |
 | [T-RUN-09](epics/RUN/tasks/T-RUN-09-oracle-build-robustness.md) | The analyze oracle build is bounded, cleans its workspace on SIGINT/SIGTERM, and its argument-versus-refusal order and --root default are specified | `todo` | — | S |  | W27 | T-RUN-04, T-RUN-05, T-CLAIM-03, T-P3-13, T-PIPE-06 | D-06, D-07 | C06.9 | — |
-| [T-RUN-EXIT](epics/RUN/tasks/T-RUN-EXIT-run-exit.md) ★ | Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W35 | T-RUN-01, T-RUN-02, T-RUN-03, T-RUN-04, T-RUN-05, T-RUN-06, T-RUN-07, T-RUN-08, T-RUN-09, T-P4-07 | D-06, D-07, D-08, D-10 | — | — |
+| [T-RUN-10](epics/RUN/tasks/T-RUN-10-string-inputs-bounded-by-literals-not-depth.md) | A string parameter's length bound covers the literals the function compares it with, so a buggy function is never reported BOUNDED because its string literal is longer than --depth | `todo` | — | M | soundness | W31 | T-CHK-25, T-CLAIM-09, T-RUN-09 | D-06, D-08 | C06.10 | — |
+| [T-RUN-EXIT](epics/RUN/tasks/T-RUN-EXIT-run-exit.md) ★ | Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W35 | T-RUN-01, T-RUN-02, T-RUN-03, T-RUN-04, T-RUN-05, T-RUN-06, T-RUN-07, T-RUN-08, T-RUN-09, T-RUN-10, T-P4-07 | D-06, D-07, D-08, D-10 | — | — |
 
 ### [PIPE — CLI pipeline and Lean toolchain seam](epics/PIPE/README.md)
 
