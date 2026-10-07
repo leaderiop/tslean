@@ -86,17 +86,24 @@ Among eligible tasks, prefer: (a) `priority: critical-path`, then (b) the lowest
 Git on `main` is the lock. In the **primary checkout** (not a worktree):
 
 ```sh
-until mkdir .git/tsl-main.lock 2>/dev/null; do sleep 2; done   # atomic mutex for ANY mutation of main
-echo "<agent> claim $(date +%s)" > .git/tsl-main.lock/owner      # record the holder (§11 rule 8)
-git switch main
+# atomic mutex for ANY mutation of main
+until mkdir .git/tsl-main.lock 2>/dev/null; do sleep 2; done
+# record the holder (§11 rule 8)
+echo "<agent> claim $(date +%s)" > .git/tsl-main.lock/owner
+git switch main || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "git switch main failed: clean or stash the primary checkout, then redo from the top"; exit 1; }
 grep -q '^status: todo$' <task-file> || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "not claimable"; exit 1; }
 # edit ONLY <task-file>: status: claimed, owner, claimed_at, and ccr: <next free CCR-EL-NNN> if it will touch spec/
-node scripts/check-plan.mjs --write      # regenerates BOTH trackers (.plan/TRACKER.md and .tasks/TRACKER.md)
+# regenerates BOTH trackers (.plan/TRACKER.md and .tasks/TRACKER.md)
+node scripts/check-plan.mjs --write
 git commit -m "plan(claim): <task-id> <title> [<your-id>]" -- <task-file> .plan/TRACKER.md .tasks/TRACKER.md
 git show HEAD~1:<task-file> | grep -q '^status: todo$' || echo "RACE: revert your claim and re-pick"
-node scripts/check-plan.mjs --check-trackers   # must exit 0 before you release the lock (both trackers fresh)
-rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock   # release only a lock you created
+# must exit 0 before you release the lock (both trackers fresh)
+node scripts/check-plan.mjs --check-trackers
+# release only a lock you created
+rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock
 ```
+
+Every shell snippet in this protocol and in `.tasks/README.md` is run as a script (`bash -c '...'`, `zsh -c '...'`, or a saved file), never pasted into a long-lived interactive shell: `exit 1` in a guard would close that shell, and an interactive zsh without `interactive_comments` treats a `#` comment as arguments (a parse error on a guard line, a backticked comment executed).
 
 - Commit **explicit paths only** (`git commit -- <paths>`). Never `git add .plan/`, which would stage another agent's half-made edits (review B2).
 - The lock `.git/tsl-main.lock` also protects **every** other mutation of `main`: merges, status flips, TRACKER regeneration. Hold it for seconds, not minutes.
@@ -112,8 +119,10 @@ rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock   # release only a lock
    ```sh
    git worktree add ../tsl-T-P0-04 -b tsl/T-P0-04-origin-registry main
    cd ../tsl-T-P0-04
-   pnpm install --offline --frozen-lockfile     # each worktree needs its own node_modules
-   ~/.elan/bin/lake build                        # and its own .lake build (first build is slow)
+   # each worktree needs its own node_modules
+   pnpm install --offline --frozen-lockfile
+   # and its own .lake build (first build is slow)
+   ~/.elan/bin/lake build
    ```
 
    **Never run `pnpm check` in the primary checkout.** It rewrites tracked files (e.g. `.reports/data/extraction-dashboard.json`), which dirties `main` and blocks claims. Run it in your worktree.
@@ -124,14 +133,19 @@ rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock   # release only a lock
 5. If you discover missing work, **don't silently expand scope**. File it, add it to your `depends_on` if it blocks you, and log it. Filing is a plan commit on `main`, taken under the §5 lock from the primary checkout (never on your task branch, where a tracker must not change), and, like every plan commit on `main` (§5, §8), it regenerates and commits both trackers:
 
    ```sh
-   # 1. create the new task file from the template (next free id in its phase or epic, `status: todo`)
-   # 2. `.tasks` root only: add the finding row to .tasks/FINDINGS.md, list the task in .tasks/epics/<EPIC>/README.md,
-   #    and add it to the `depends_on` of T-<EPIC>-EXIT
-   node scripts/check-plan.mjs --write      # regenerates BOTH trackers (.plan/TRACKER.md and .tasks/TRACKER.md)
-   git add <new task file>                  # a new file must be added by path first: `git commit -- <path>` rejects an untracked one
+   # 1. create the new task file from the template (next free id in its phase or epic, status: todo)
+   # 2. .tasks root only: add the finding row to .tasks/FINDINGS.md, list the task in .tasks/epics/<EPIC>/README.md,
+   #    and add it to the depends_on of T-<EPIC>-EXIT
+   # regenerates BOTH trackers (.plan/TRACKER.md and .tasks/TRACKER.md)
+   node scripts/check-plan.mjs --write
+   # a new file must be added by path first (see the sentence after this block)
+   git add <new task file>
    git commit -m "plan(tasks): <what you filed> [<your-id>]" -- <new task file> <every other file you edited in steps 1 and 2> .plan/TRACKER.md .tasks/TRACKER.md
-   node scripts/check-plan.mjs --check-trackers   # must exit 0 before you release the lock
+   # must exit 0 before you release the lock
+   node scripts/check-plan.mjs --check-trackers
    ```
+
+   `git commit -- <path>` rejects an untracked path, which is why the new task file is added by path first.
 
 ## 7. Definition of Done for a task
 
@@ -197,13 +211,17 @@ Both TRACKER files are regenerated artifacts of every plan commit on `main`: a c
      ```sh
      until mkdir .git/tsl-main.lock 2>/dev/null; do sleep 2; done
      echo "<agent> merge $(date +%s)" > .git/tsl-main.lock/owner
-     git switch main
-     git merge --ff-only tsl/<task-id>-<slug> || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "ff-only failed: rebase onto main and redo the §9 step 5 checks"; exit 1; }   # the branch already carries `status: done` and the handoff entry; for a `fulfils` pair, merge both
-     node scripts/check-plan.mjs --write                  # regenerates BOTH trackers
-     git commit -m "<task-id>: regenerate both trackers (done)" -- .plan/TRACKER.md .tasks/TRACKER.md   # after `git merge --squash` use `git add .plan/TRACKER.md .tasks/TRACKER.md` and a plain `git commit -m "<task-id>: <summary> (CCR-EL-NNN)"` here: `-- <paths>` would commit only the two trackers and leave the squashed changes staged
-     node scripts/check-plan.mjs --check-trackers         # must exit 0 on the merge result (check-step 10 on `main` fails otherwise)
+     git switch main || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "git switch main failed: clean or stash the primary checkout, then redo from the top"; exit 1; }
+     git merge --ff-only tsl/<task-id>-<slug> || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "ff-only failed: rebase onto main and redo the §9 step 5 checks"; exit 1; }
+     # regenerates BOTH trackers
+     node scripts/check-plan.mjs --write
+     git commit -m "<task-id>: regenerate both trackers (done)" -- .plan/TRACKER.md .tasks/TRACKER.md
+     # must exit 0 on the merge result (check-step 10 on main fails otherwise)
+     node scripts/check-plan.mjs --check-trackers
      rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock
      ```
+
+     The branch already carries `status: done` and the handoff entry; for a `fulfils` pair, merge both. After `git merge --squash` use `git add .plan/TRACKER.md .tasks/TRACKER.md` and a plain `git commit -m "<task-id>: <summary> (CCR-EL-NNN)"` in place of the commit line: `-- <paths>` would commit only the two trackers and leave the squashed changes staged. Run the snippet as a script, never pasted (see §5).
 
      If the `--ff-only` merge fails, `main` moving after the full run is the usual cause; the guard releases the lock this agent created before `--write` can regenerate trackers for an unchanged `main`, and the reviewer follows the "If `main` moved" rule above.
 
