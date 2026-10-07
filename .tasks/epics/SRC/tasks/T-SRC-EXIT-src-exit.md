@@ -3,9 +3,9 @@ id: T-SRC-EXIT
 title: "Close SRC: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: SRC
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-SRC-EXIT
+claimed_at: 2026-10-07T16:06Z
 size: S
 priority: normal
 depends_on: [T-SRC-01, T-SRC-02, T-SRC-03, T-SRC-04]
