@@ -517,9 +517,13 @@ describe("symbols versus TSIR ids", () => {
     expect(decodeSymbol("x:es/JSON#stringify")).toBeUndefined()
     expect(decodeSymbol("|x:es/JSON#stringify|")).toBeUndefined()
     // Malformed spellings of the program family decode to nothing: half-quoted, a leading-zero or extra copy part, a wrong part count.
-    for (const bad of ["|v:a", "v:a|", "|", "||", "|v:a/01|", "|v:a/1/2|", "|v:a/b|", "|v:|/1|", "|rec:a/b|", "|mk:a/1|", "|sel:a|", "|sel:a/b/c|", "|v:a%41|", "|v:a/1.5|", "|v:a/18446744073709551616|", "|x:a|"]) {
+    for (const bad of ["|v:a", "v:a|", "|", "||", "|v:a/01|", "|v:a/1/2|", "|v:a/b|", "|v:|/1|", "|rec:a/b|", "|mk:a/1|", "|sel:a|", "|sel:a/b/c|", "|v:a%41|", "|v:a/1.5|", "|v:a/18446744073709551616|", "|x:a|", "Xv:a|", "v:v:a|", "Xrec:a|", "|v:%d800|", "|v:%00e9|"]) {
       expect(decodeSymbol(bad), bad).toBeUndefined()
     }
+    // Half-quoted text (reviewer): a lone bar is not a quoted symbol, so it is its own canonical form.
+    expect(canonicalSymbol("|")).toBe("|")
+    expect(canonicalSymbol("v:a|")).toBe("v:a|")
+    expect(canonicalSymbol("|v:a")).toBe("|v:a")
     // The symbol of the id `v:app#f` and of the local `l:x#2` and its third copy are not those texts.
     expect(localSymbol("v:app#f")).toBe("|v:v:app#f|")
     expect(localCopySymbol("l:x#2", 3)).toBe("|v:l:x#2/3|")
