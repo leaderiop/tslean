@@ -10,7 +10,7 @@
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 16 | 0 | 23 | 71 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 18 | 0 | 29 | 74 % |
+| [BLT](epics/BLT/README.md) | 10 | 1 | 0 | 0 | 0 | 0 | 18 | 0 | 29 | 74 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 8 | 93 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 11 | 67 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 13 | 0 | 0 | 0 | 0 | 0 | 18 | 0 | 31 | 61 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 79 % |
 | [SRC](epics/SRC/README.md) | 0 | 1 | 0 | 0 | 0 | 0 | 4 | 0 | 5 | 94 % |
-| **all** | 61 | 4 | 0 | 0 | 0 | 0 | 118 | 0 | 183 | 72 % |
+| **all** | 60 | 5 | 0 | 0 | 0 | 0 | 118 | 0 | 183 | 72 % |
 
 Sizes: S = 103, M = 58, L = 22 · remaining effort ≈ 64 agent-days (S = ½, M = 1½, L = 4).
 
@@ -32,7 +32,6 @@ Sizes: S = 103, M = 58, L = 22 · remaining effort ≈ 64 agent-days (S = ½, M 
 | [T-RUN-06](epics/RUN/tasks/T-RUN-06-drt-post-state-channel.md) | The DRT oracle protocol carries post-state: backward functions are run and compared on result and on every mutated argument, on both the return and the throw path | soundness | L | drt | — |
 | [T-TRK-31](epics/TRK/tasks/T-TRK-31-dod-table-resolves-step-imports.md) | check-dod-table direction A counts what a step runs, not what its comments say: comments are dropped from the executed surface and each step's import closure is added to it |  | S | process | — |
 | [T-BLT-12](epics/BLT/tasks/T-BLT-12-optional-chain-method-calls.md) | Lower method calls on an optional-chain receiver (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.get(k)`) instead of refusing them |  | M | translate | — |
-| [T-BLT-28](epics/BLT/tasks/T-BLT-28-gate-postfix-slash-and-grouped-operands.md) | Close two false greens of the built-in id gate: a slash after a postfix !, ++ or -- is read both ways, and literals inside groups, indexed arrays and template substitutions are assembled |  | M | process | — |
 | [T-CHK-12](epics/CHK/tasks/T-CHK-12-project-outside-repo-root.md) | A project that includes or imports a file outside the repository root is refused with a located loader code instead of throwing an internal error; sweep the project and span loading throws |  | S | front | — |
 
 ## 3. External waits
@@ -153,8 +152,8 @@ Sizes: S = 103, M = 58, L = 22 · remaining effort ≈ 64 agent-days (S = ½, M 
 | C03.27 | Test gap. The exported standalone `TsirExpr` codec skips `validateForms` (only `decodeTsi… | T-BLT-26 (`todo`) | open |
 | C03.28 | Gate gap (neither present in the tree). Rule (a) of `scripts/check-builtin-ids.mjs` lexes… | T-BLT-27 (`done`) | closed |
 | C03.29 | Test gap (four surviving mutants of the T-BLT-09 gate). Dropping the `@effect/` import-pr… | T-BLT-27 (`done`) | closed |
-| C03.30 | Gate gap (false green; benign in the tree today). `scripts/check-builtin-ids.mjs` reads a… | T-BLT-28 (`todo`) | open |
-| C03.31 | Gate gap (false green). The assembled-text rule of `scripts/check-builtin-ids.mjs` treats… | T-BLT-28 (`todo`) | open |
+| C03.30 | Gate gap (false green; benign in the tree today). `scripts/check-builtin-ids.mjs` reads a… | T-BLT-28 (`claimed`) | open |
+| C03.31 | Gate gap (false green). The assembled-text rule of `scripts/check-builtin-ids.mjs` treats… | T-BLT-28 (`claimed`) | open |
 | C04.1 | Because of B3, three consumers each patch around the codec: DRT's `unambiguousJson`, `ana… | T-BUG-03 (`done`), T-VAL-01 (`done`) | closed |
 | C04.2 | "Is type T encodable, and how?" has three owners that disagree: the oracle's `codec()`; `… | T-VAL-03 (`done`), T-VAL-04 (`done`), T-VAL-05 (`done`), T-VAL-06 (`done`) | closed |
 | C04.3 | Alias resolution is implemented five times (`compare.resolveType`, `reify.recordOf`, `enc… | T-VAL-04 (`done`), T-SRC-01 (`done`) | closed |
@@ -416,7 +415,7 @@ T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → 
 | [T-BLT-25](epics/BLT/tasks/T-BLT-25-map-empty-annotation-and-enum-keys.md) | Constructor forms in Lean: annotate the empty Map/Set so Lean synthesizes the key type, and decide enum and literal-union keys of the entries form | `todo` | — | S |  | W31 | T-BLT-08, T-BLT-24, T-FLOW-16, T-FLOW-17, T-BLT-12, T-BLT-14, T-BLT-15, T-CHK-25, T-OUT-03, T-OUT-08, T-RUN-05 | D-03 | C03.24, C03.25 | — |
 | [T-BLT-26](epics/BLT/tasks/T-BLT-26-standalone-tsirexpr-codec-validates-forms.md) | The exported standalone TsirExpr codec runs validateForms (or is not exported), with a test | `todo` | — | S |  | W31 | T-BLT-08, T-BLT-24, T-CHK-25 | D-03 | C03.27 | — |
 | [T-BLT-27](epics/BLT/tasks/T-BLT-27-harden-builtin-id-gate.md) | Harden the built-in id gate: regex literals after ) and }, split-string ids, and four named tests for the surviving mutants | `done` | impl-T-BLT-27 | M |  | W19 | T-BLT-09 | D-03 | C03.28, C03.29 | — |
-| [T-BLT-28](epics/BLT/tasks/T-BLT-28-gate-postfix-slash-and-grouped-operands.md) | Close two false greens of the built-in id gate: a slash after a postfix !, ++ or -- is read both ways, and literals inside groups, indexed arrays and template substitutions are assembled | `todo` | — | M |  | W20 | T-BLT-27 | D-03 | C03.30, C03.31 | — |
+| [T-BLT-28](epics/BLT/tasks/T-BLT-28-gate-postfix-slash-and-grouped-operands.md) | Close two false greens of the built-in id gate: a slash after a postfix !, ++ or -- is read both ways, and literals inside groups, indexed arrays and template substitutions are assembled | `claimed` | impl-T-BLT-28 | M |  | W20 | T-BLT-27 | D-03 | C03.30, C03.31 | — |
 | [T-BLT-EXIT](epics/BLT/tasks/T-BLT-EXIT-blt-exit.md) | Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W32 | T-BLT-01, T-BLT-02, T-BLT-03, T-BLT-04, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-BLT-09, T-BLT-10, T-BLT-11, T-BLT-12, T-BLT-13, T-BLT-14, T-BLT-15, T-BLT-16, T-BLT-17, T-BLT-18, T-BLT-19, T-BLT-20, T-BLT-21, T-BLT-22, T-BLT-23, T-BLT-24, T-BLT-25, T-BLT-26, T-BLT-27, T-BLT-28 | D-03, D-09, D-10 | — | — |
 
 ### [VAL — Round-trip-safe tsl-value/0 codec](epics/VAL/README.md)
