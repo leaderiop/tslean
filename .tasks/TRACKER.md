@@ -16,10 +16,10 @@
 | [RUN](epics/RUN/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 11 | 67 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 65 % |
-| [CHK](epics/CHK/README.md) | 13 | 0 | 0 | 0 | 0 | 0 | 18 | 0 | 31 | 61 % |
+| [CHK](epics/CHK/README.md) | 12 | 1 | 0 | 0 | 0 | 0 | 18 | 0 | 31 | 61 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 79 % |
 | [SRC](epics/SRC/README.md) | 0 | 2 | 0 | 0 | 0 | 0 | 4 | 0 | 6 | 79 % |
-| **all** | 60 | 6 | 0 | 0 | 0 | 0 | 119 | 0 | 185 | 71 % |
+| **all** | 59 | 7 | 0 | 0 | 0 | 0 | 119 | 0 | 185 | 71 % |
 
 Sizes: S = 104, M = 59, L = 22 · remaining effort ≈ 65.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -31,7 +31,6 @@ Sizes: S = 104, M = 59, L = 22 · remaining effort ≈ 65.5 agent-days (S = ½, 
 |---|---|---|---|---|---|
 | [T-RUN-06](epics/RUN/tasks/T-RUN-06-drt-post-state-channel.md) | The DRT oracle protocol carries post-state: backward functions are run and compared on result and on every mutated argument, on both the return and the throw path | soundness | L | drt | — |
 | [T-BLT-12](epics/BLT/tasks/T-BLT-12-optional-chain-method-calls.md) | Lower method calls on an optional-chain receiver (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.get(k)`) instead of refusing them |  | M | translate | — |
-| [T-CHK-12](epics/CHK/tasks/T-CHK-12-project-outside-repo-root.md) | A project that includes or imports a file outside the repository root is refused with a located loader code instead of throwing an internal error; sweep the project and span loading throws |  | S | front | — |
 
 ## 3. External waits
 
@@ -215,7 +214,7 @@ Sizes: S = 104, M = 59, L = 22 · remaining effort ≈ 65.5 agent-days (S = ½, 
 | C09.7 | `lower/stmt.ts#lowerDeclarationList` lowers `await using x = …` inside a function body as… | T-CHK-09 (`done`) | closed |
 | C09.8 | `lower/stmt.ts#lowerForOf` reads the `for…of` head's declaration list without decoding it… | T-CHK-10 (`done`) | closed |
 | C09.9 | **Soundness (record identity).** Anonymous object types are named and keyed by their sort… | T-CHK-11 (`done`) | closed |
-| C09.10 | **Crash (internal error on valid input).** A tsconfig that includes (or whose files impor… | T-CHK-12 (`todo`) | open |
+| C09.10 | **Crash (internal error on valid input).** A tsconfig that includes (or whose files impor… | T-CHK-12 (`claimed`) | open |
 | C09.11 | **Test evidence.** The bounded panic sweep does not kill 7 of the 54 round-4 `certain` wr… | T-CHK-13 (`todo`) | open |
 | C09.12 | **Over-refusal; fix changes acceptance.** `mono.ts#defaultOfType` reads `typeParameter.de… | T-CHK-14 (`todo`) | open |
 | C09.13 | **Gate weaker than its header.** Three mutations of the hygiene gate survive (test-seam r… | T-CHK-15 (`todo`) | open |
@@ -505,7 +504,7 @@ T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → 
 | [T-CHK-09](epics/CHK/tasks/T-CHK-09-refuse-await-using-in-bodies.md) | Refuse `await using` inside a function body instead of lowering it as `const` | `done` | claude-impl-chk09 | S | soundness | W4 | T-CHK-01 | D-09, D-10 | C09.7 | — |
 | [T-CHK-10](epics/CHK/tasks/T-CHK-10-for-of-head-binding-kinds.md) | Decode the binding kind of a `for…of` head: `var` is TSL-E231, a mutable `let` head is modelled or refused | `done` | claude-impl-chk10 | S | soundness | W5 | T-CHK-09 | D-09 | C09.8 | — |
 | [T-CHK-11](epics/CHK/tasks/T-CHK-11-record-identity-by-structure.md) | Key anonymous record identity by the full structural type, so same-named fields with different types are never merged | `done` | impl-T-CHK-11 | M | soundness | W16 | T-CHK-06, T-CHK-19, T-FLOW-11 | D-09 | C09.9, C09.18 | — |
-| [T-CHK-12](epics/CHK/tasks/T-CHK-12-project-outside-repo-root.md) | A project that includes or imports a file outside the repository root is refused with a located loader code instead of throwing an internal error; sweep the project and span loading throws | `todo` | — | S |  | W19 | T-CHK-07, T-FLOW-05, T-OUT-03, T-VAL-05, T-BLT-08, T-CHK-06 | D-09 | C09.10 | — |
+| [T-CHK-12](epics/CHK/tasks/T-CHK-12-project-outside-repo-root.md) | A project that includes or imports a file outside the repository root is refused with a located loader code instead of throwing an internal error; sweep the project and span loading throws | `claimed` | impl-T-CHK-12 | S |  | W19 | T-CHK-07, T-FLOW-05, T-OUT-03, T-VAL-05, T-BLT-08, T-CHK-06 | D-09 | C09.10 | — |
 | [T-CHK-13](epics/CHK/tasks/T-CHK-13-panic-sweep-hardening.md) ★ | Panic-sweep hardening: name the 7 survivors of the bounded sweep, disprove or fix the 17 argued survivors, gate the exhaustive run | `todo` | — | M |  | W25 | T-CHK-20, T-CHK-04, T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-BLT-03, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-CHK-06, T-CHK-11, T-CHK-17, T-CHK-21, T-CHK-24 | D-09 | C09.11 | — |
 | [T-CHK-14](epics/CHK/tasks/T-CHK-14-type-parameter-defaults.md) ★ | Read a type parameter's default through the checker adapter (TS7 names it defaultType): a defaulted generic is monomorphized with its default instead of always refusing TSL-E122 | `todo` | — | M | soundness | W26 | T-CHK-05, T-CHK-07, T-CHK-13, T-SRC-04 | D-09, D-11 | C09.12 | — |
 | [T-CHK-15](epics/CHK/tasks/T-CHK-15-hygiene-seam-hardening.md) ★ | Harden the hygiene seam: close the planted-case gaps (non-src test seam, look-alike adapter file, optional brand) and the pre-existing evasions (dynamic imports, any-views, withApi raw checker, computed seam access, module augmentation); the self-test reads the script's real rule list | `todo` | — | M |  | W27 | T-CHK-07, T-CHK-12, T-CHK-13, T-CHK-14, T-FLOW-08 | D-09 | C09.13 | — |

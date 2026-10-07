@@ -3,9 +3,9 @@ id: T-CHK-12
 title: "A project that includes or imports a file outside the repository root is refused with a located loader code instead of throwing an internal error; sweep the project and span loading throws"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-CHK-12
+claimed_at: 2026-10-07T17:48Z
 size: S
 priority: normal
 depends_on: [T-CHK-07, T-FLOW-05, T-OUT-03, T-VAL-05, T-BLT-08, T-CHK-06]
