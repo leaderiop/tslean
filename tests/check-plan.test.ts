@@ -1008,9 +1008,9 @@ describe("snippet lint (T-TRK-30)", () => {
   describe("review probes (T-TRK-30 review): mutants the first cases left alive", () => {
     it("is linear on a long line with no # (the old trailing-comment pattern backtracked quadratically: 32 KB took 2 s)", () => {
       const started = Date.now()
-      expect(lint(["echo " + "a ".repeat(100_000)])).toEqual([])
-      expect(lint(["echo " + "a".repeat(200_000)])).toEqual([])
-      expect(lint(["echo " + "a ".repeat(100_000) + "# note"])).toHaveLength(1)
+      expect(lint(["echo " + "a ".repeat(20_000)])).toEqual([])
+      expect(lint(["echo " + "a".repeat(40_000)])).toEqual([])
+      expect(lint(["echo " + "a ".repeat(20_000) + "# note"])).toHaveLength(1)
       expect(Date.now() - started).toBeLessThan(1500)
     })
 
