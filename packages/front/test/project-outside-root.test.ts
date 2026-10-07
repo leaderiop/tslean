@@ -259,6 +259,16 @@ describe("controls: files that are outside the root by construction are not proj
     expect(result.program.modules.map((module) => module.path)).toEqual(["input.ts"])
   })
 
+  it("the filesystem root as the repository root contains every project: no false refusal (T-CHK-12 review)", async () => {
+    const directory = temporaryDirectory()
+    write(join(directory, "input.ts"), "export function id(n: number): number {\n  return n\n}\n")
+    write(join(directory, "tsconfig.json"), JSON.stringify({ compilerOptions: COMPILER_OPTIONS, files: ["input.ts"] }))
+
+    const errors = withProject({ repoRoot: "/", tsconfig: join(directory, "tsconfig.json") }, (loaded) => loaded.errors)
+
+    expect(errors).toEqual([])
+  })
+
   it("a directory symlinked into the root keeps its in-root name (identity is the lexical path, the root is not widened)", async () => {
     const directory = temporaryDirectory()
     write(join(directory, "real", "linked.ts"), "export function id(n: number): number {\n  return n\n}\n")
@@ -312,5 +322,13 @@ describe("invariants the refusal makes unreachable (spans)", () => {
     expect(relativeToRoot("C:/Repo/a.ts", "D:/Repo")).toBeUndefined()
     // A POSIX path is case-sensitive.
     expect(relativeToRoot("/Work/proj/a.ts", "/work/proj")).toBeUndefined()
+  })
+
+  it("relativeToRoot with the filesystem root as the repository root: every absolute file is inside it, the root itself is not", () => {
+    expect(relativeToRoot("/work/proj/a.ts", "/")).toBe("work/proj/a.ts")
+    expect(relativeToRoot("/a.ts", "/")).toBe("a.ts")
+    expect(relativeToRoot("/", "/")).toBeUndefined()
+    expect(relativeToRoot("C:/a.ts", "C:/")).toBe("a.ts")
+    expect(spanOf(nodeAt, sourceFileAt("/work/a.ts"), "/")).toEqual({ file: "work/a.ts", start: 0, end: 1, line: 1, column: 1 })
   })
 })

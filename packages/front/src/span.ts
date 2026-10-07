@@ -25,7 +25,10 @@ export function relativeToRoot(fileName: string, repoRoot: string): string | und
   const insensitive = /^[A-Za-z]:\//.test(file) || /^[A-Za-z]:\//.test(root)
   const comparedFile = insensitive ? file.toLowerCase() : file
   const comparedRoot = insensitive ? root.toLowerCase() : root
-  return comparedFile.startsWith(`${comparedRoot}/`) ? file.slice(root.length + 1) : undefined
+  // The filesystem root ("/") already ends in the separator; every other root gets one.
+  const prefix = comparedRoot.endsWith("/") ? comparedRoot : `${comparedRoot}/`
+  const relative = comparedFile.startsWith(prefix) ? file.slice(prefix.length) : undefined
+  return relative === "" ? undefined : relative
 }
 
 function relativeFile(fileName: string, repoRoot: string): string {
