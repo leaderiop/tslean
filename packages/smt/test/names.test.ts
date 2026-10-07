@@ -5,16 +5,18 @@
 // missing from the model. Each `describe` below failed on that code with a
 // wrong verdict or a lost one (recorded per test).
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { fileURLToPath } from "node:url"
 import { afterEach, describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { RESULT_LOCAL } from "@ts-lean/tsir"
+import { RESULT_LOCAL, decodeGoldens, walkStmts } from "@ts-lean/tsir"
 import { runCheck } from "../src/check.ts"
 import { encodeFunction } from "../src/encode.ts"
 import {
+  type DecodedSymbol,
   canonicalSymbol,
   decodeSymbol,
   escapeName,
@@ -126,7 +128,9 @@ describe("a parameter and a numbered local that spelled one symbol (T-P0-58 ids)
     const symbols = declaredSymbols(encoded.script)
     expectDistinct(symbols)
     for (const p of params) expect(symbols).toContain(canonicalSymbol(localSymbol(`l:${p.name}`)))
-    expect(symbols.filter((s) => decodeSymbol(s)?.kind === "v" && (decodeSymbol(s) as { id: string }).id === "l:x#2")).not.toHaveLength(0)
+    // `declaredSymbols` is canonical (bars dropped); a program symbol decodes in its quoted form only (T-OUT-10).
+    const decoded = symbols.map((s) => decodeSymbol(`|${s}|`))
+    expect(decoded.filter((d) => d?.kind === "v" && d.id === "l:x#2")).not.toHaveLength(0)
   })
 
   it("is REFUTED (x_2_1 <= 0), confirmed on the real TypeScript", async () => {
@@ -330,4 +334,224 @@ describe("injectivity over adversarial names (property)", () => {
     })
     expect(misread).toEqual([])
   }, 60_000)
+})
+
+// T-OUT-10: `decodeSymbol` parses SMT symbol text only. A TSIR id (`v:<module>#<name>`, `l:<name>[#<n>]`, `t:`, `x:`,
+// `pkg:`) shares the `v:` prefix and the `#`, `:` characters with a program symbol; this block proves the two apart.
+// Before the fix `decodeSymbol("v:app#f")` decoded to the local named `app#f` (the bare text of any declaration id of a
+// module path without `/`), because the bars were optional. The round-trip properties (1, 2, 4) held already.
+
+const GOLDEN_DIR = fileURLToPath(new URL("../../../fixtures/golden/tsir", import.meta.url))
+const ID_KINDS = ["v:", "l:", "t:", "x:"] as const
+const isIdText = (text: string): boolean => ID_KINDS.some((kind) => text.startsWith(kind))
+
+/** Every string leaf of a JSON-like value that is a TSIR id text, whatever the key (no id parse: a prefix test). */
+function idLeaves(value: unknown, into: Set<string>): void {
+  if (typeof value === "string") {
+    if (isIdText(value)) into.add(value)
+  } else if (Array.isArray(value)) {
+    for (const item of value) idLeaves(item, into)
+  } else if (typeof value === "object" && value !== null) {
+    for (const item of Object.values(value)) idLeaves(item, into)
+  }
+}
+
+/** The ids of the committed goldens: every id any decoded module or the manifest holds (a structural walk of the
+ * decoded program, never a text scan), plus the ids the TSIR walker reaches in the bodies (a cross-check). */
+function goldenIds(): { readonly pool: ReadonlySet<string>; readonly walked: ReadonlySet<string>; readonly raw: ReadonlySet<string> } {
+  const files = readdirSync(GOLDEN_DIR).filter((f) => f.endsWith(".json"))
+  const { manifest, modules } = decodeGoldens({ list: () => files, read: (name) => readFileSync(join(GOLDEN_DIR, name), "utf8") })
+  const pool = new Set<string>()
+  idLeaves(manifest, pool)
+  idLeaves(modules, pool)
+  const walked = new Set<string>()
+  const take = (id: unknown): void => {
+    if (typeof id === "string" && isIdText(id)) walked.add(id)
+  }
+  for (const m of modules) {
+    for (const fn of m.functions) {
+      take(fn.id)
+      for (const p of fn.params) take(p.id)
+      walkStmts(fn.body, {
+        stmt: (st) => {
+          if (st.k === "let") take(st.id)
+          if (st.k === "forOf") take(st.binding)
+        },
+        expr: (e) => {
+          if (e.k === "var") take(e.ref)
+          if (e.k === "call") take(e.callee)
+          if (e.k === "object") take(e.decl)
+        },
+      })
+    }
+    for (const t of m.types) take(t.id)
+    for (const c of m.constants) take(c.id)
+    for (const x of m.externals) take(x.id)
+  }
+  // The independent count: every id-shaped string leaf of every golden JSON file as written (what the acceptance `rg` counts).
+  const raw = new Set<string>()
+  for (const f of files) idLeaves(JSON.parse(readFileSync(join(GOLDEN_DIR, f), "utf8")) as unknown, raw)
+  return { pool, walked, raw }
+}
+
+/** The adversarial id pool: ids with every character the encodings treat specially, built (never read) so that lone
+ * surrogates survive. */
+const SYNTHETIC_PIECES = [
+  "#", ":", "/", "%", "|", "\\", " ", "\t", "\n", "(", ")", "\"", ";", "_", ".", "$", "@", "-", "é", "π",
+  "\u{1F600}", "\uD83D", "\uDE00", "%0041", "%005F", "%00", "%", "#2", "#12", "/1", "/0", "v", "rec", "mk", "sel", "v:", "l:", "t:", "x:", "pkg:", "x:es/JSON#stringify", "app", "f",
+]
+const SYNTHETIC_PREFIXES = ["", "", "v:", "l:", "t:", "x:", "pkg:", "lib:", "v:app#", "l:x#", "|", "|v:"]
+
+function syntheticIds(): readonly string[] {
+  const ids = new Set<string>(["", "v", "rec", "mk", "sel", "v:app#f", "v:index.ts#f", "v:src/a.ts#k", "l:x", "l:x#2", "l:x#2/3", "t:m.ts#R", "x:es/JSON#stringify", "pkg:effect/Effect#gen", "%0041", "a%0041b", "\uD800", "\uDC00", "\uD83D\uDE00", "\uDE00\uD83D", "|v:l:x|", "|l:x#2/3|", "v:%0041#f", "v:a/1", "v:a/1#2"])
+  const random = lcg(0x0a710)
+  for (let i = 0; ids.size < 3000; i += 1) {
+    const length = 1 + Math.floor(random() * 9)
+    let id = SYNTHETIC_PREFIXES[Math.floor(random() * SYNTHETIC_PREFIXES.length)]!
+    for (let j = 0; j < length; j += 1) id += SYNTHETIC_PIECES[Math.floor(random() * SYNTHETIC_PIECES.length)]!
+    if (random() < 0.3) id += `#${Math.floor(random() * 40)}`
+    ids.add(id)
+  }
+  return [...ids]
+}
+
+const COPIES = [0, 1, 2, 7, 12, 123, 4_294_967_296]
+/** Every encoder spelling of `id`, with the decode it must have. A record id is the same string space as a local id, so
+ * each id is run as a local, as a record, and as a field of a partner record and of itself. */
+function spellings(id: string, partner: string): ReadonlyArray<{ readonly what: string; readonly symbol: string; readonly decoded: DecodedSymbol }> {
+  return [
+    { what: "local", symbol: localSymbol(id), decoded: { kind: "v", id } },
+    ...COPIES.map((n) => ({ what: `copy ${n}`, symbol: localCopySymbol(id, n), decoded: { kind: "v", id, copy: n } }) as const),
+    { what: "rec", symbol: recordSortSymbol(id), decoded: { kind: "rec", record: id } },
+    { what: "mk", symbol: recordCtorSymbol(id), decoded: { kind: "mk", record: id } },
+    { what: "sel(id, partner)", symbol: selectorSymbol(id, partner), decoded: { kind: "sel", record: id, field: partner } },
+    { what: "sel(partner, id)", symbol: selectorSymbol(partner, id), decoded: { kind: "sel", record: partner, field: id } },
+    { what: "sel(id, id)", symbol: selectorSymbol(id, id), decoded: { kind: "sel", record: id, field: id } },
+  ]
+}
+
+const SPELLINGS_PER_ID = 1 + COPIES.length + 5
+
+/** The encoder spelling of a decode (the inverse direction, to check a decode against). */
+function encodeDecoded(d: DecodedSymbol): string {
+  switch (d.kind) {
+    case "v":
+      return d.copy === undefined ? localSymbol(d.id) : localCopySymbol(d.id, d.copy)
+    case "rec":
+      return recordSortSymbol(d.record)
+    case "mk":
+      return recordCtorSymbol(d.record)
+    case "sel":
+      return selectorSymbol(d.record, d.field)
+  }
+}
+
+function roundTripProblems(ids: readonly string[]): { readonly problems: string[]; readonly cases: number } {
+  const problems: string[] = []
+  let cases = 0
+  for (const [i, id] of ids.entries()) {
+    const partner = ids[(i * 13 + 5) % ids.length]!
+    for (const { what, symbol, decoded } of spellings(id, partner)) {
+      cases += 1
+      const got = decodeSymbol(symbol)
+      if (JSON.stringify(got) !== JSON.stringify(decoded)) problems.push(`${what} of ${JSON.stringify(id)}: ${symbol} decodes to ${JSON.stringify(got)}`)
+    }
+  }
+  return { problems, cases }
+}
+
+describe("symbols versus TSIR ids", () => {
+  const golden = goldenIds()
+  const goldenList = [...golden.pool].sort()
+  const synthetic = syntheticIds()
+
+  it("the golden pool holds every id of the goldens (the rg count), every kind, and the TSIR walker's ids", () => {
+    expect(golden.pool.size).toBeGreaterThanOrEqual(golden.raw.size)
+    expect(golden.pool.size).toBeGreaterThan(400)
+    for (const kind of ID_KINDS) expect(goldenList.some((id) => id.startsWith(kind)), kind).toBe(true)
+    expect([...golden.walked].filter((id) => !golden.pool.has(id))).toEqual([])
+    expect(golden.walked.size).toBeGreaterThan(100)
+  })
+
+  it("1. every program symbol spelled from a golden id decodes back to exactly that id (local, copies, record sort, constructor, selector)", () => {
+    const { problems, cases } = roundTripProblems(goldenList)
+    expect(problems.slice(0, 10)).toEqual([])
+    expect(cases).toBe(goldenList.length * SPELLINGS_PER_ID)
+    expect(cases).toBeGreaterThan(4_000)
+  })
+
+  it("2. the same over a seeded adversarial pool: `# : / % | \\`, whitespace, brackets, quotes, emoji, lone surrogates, `%0041`, a `#<n>` suffix, kind names, the empty id", () => {
+    expect(synthetic.length).toBeGreaterThanOrEqual(2000)
+    expect(synthetic).toContain("")
+    expect(synthetic.some((id) => /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(id))).toBe(true)
+    expect(synthetic.some((id) => id.includes("\u{1F600}"))).toBe(true)
+    expect(synthetic.some((id) => id.includes("%0041"))).toBe(true)
+    const { problems, cases } = roundTripProblems(synthetic)
+    expect(problems.slice(0, 10)).toEqual([])
+    expect(cases).toBe(synthetic.length * SPELLINGS_PER_ID)
+  })
+
+  it("3. a TSIR id is never read as a program symbol: bare, it decodes to nothing; bar-quoted, it decodes only as the symbol of the text after its kind", () => {
+    const ids = [...goldenList, ...synthetic.filter(isIdText), "v:app#f", "v:index.ts#f", "l:x#2", "x:es/JSON#stringify", "pkg:effect/Effect#gen"]
+    const problems: string[] = []
+    for (const id of ids) {
+      const bare = decodeSymbol(id)
+      if (bare !== undefined) problems.push(`the id ${JSON.stringify(id)} decodes as the symbol ${JSON.stringify(bare)}`)
+      const quoted = decodeSymbol(`|${id}|`)
+      if (quoted === undefined) continue
+      // A quoted id is a symbol of its payload, never of the id itself, and re-spells exactly the text it came from.
+      if (id.startsWith("v:") === false) problems.push(`|${id}| decodes to ${JSON.stringify(quoted)}`)
+      if (encodeDecoded(quoted) !== `|${id}|`) problems.push(`|${id}| decodes to ${JSON.stringify(quoted)}, which spells ${encodeDecoded(quoted)}`)
+      if (JSON.stringify(quoted) === JSON.stringify(decodeSymbol(localSymbol(id)))) problems.push(`|${id}| is the symbol of the id itself`)
+    }
+    // The bars are optional only in SMT-LIB's own comparison: the unquoted spelling of a program symbol is not one.
+    for (const id of [...goldenList, ...synthetic]) {
+      for (const { what, symbol } of spellings(id, id)) if (decodeSymbol(canonicalSymbol(symbol)) !== undefined) problems.push(`${what} of ${JSON.stringify(id)}: bare ${canonicalSymbol(symbol)} decodes`)
+    }
+    expect(problems.slice(0, 10)).toEqual([])
+    // The named cases of the task: a declaration id, a numbered local, a copy of one, a path-like external.
+    expect(decodeSymbol("v:app#f")).toBeUndefined()
+    expect(decodeSymbol("l:x#2")).toBeUndefined()
+    expect(decodeSymbol("|l:x#2/3|")).toBeUndefined()
+    expect(decodeSymbol("l:x#2/3")).toBeUndefined()
+    expect(decodeSymbol("x:es/JSON#stringify")).toBeUndefined()
+    expect(decodeSymbol("|x:es/JSON#stringify|")).toBeUndefined()
+    // Malformed spellings of the program family decode to nothing: half-quoted, a leading-zero or extra copy part, a wrong part count.
+    for (const bad of ["|v:a", "v:a|", "|", "||", "|v:a/01|", "|v:a/1/2|", "|v:a/b|", "|v:|/1|", "|rec:a/b|", "|mk:a/1|", "|sel:a|", "|sel:a/b/c|", "|v:a%41|", "|v:a/1.5|", "|v:a/18446744073709551616|", "|x:a|"]) {
+      expect(decodeSymbol(bad), bad).toBeUndefined()
+    }
+    // The symbol of the id `v:app#f` and of the local `l:x#2` and its third copy are not those texts.
+    expect(localSymbol("v:app#f")).toBe("|v:v:app#f|")
+    expect(localCopySymbol("l:x#2", 3)).toBe("|v:l:x#2/3|")
+    expect(decodeSymbol("|v:l:x#2/3|")).toEqual({ kind: "v", id: "l:x#2", copy: 3 })
+    // Golden payloads are never ids of the golden pool (the decode of a quoted `v:` id is not a TSIR id).
+    for (const id of goldenList.filter((g) => g.startsWith("v:"))) {
+      const quoted = decodeSymbol(`|${id}|`)
+      expect(quoted?.kind === "v" && golden.pool.has(quoted.id), id).toBe(false)
+    }
+    expect(ids.length).toBeGreaterThan(400)
+  })
+
+  it("a copy counter that is not a natural number is refused, so no copy spelling is ambiguous with a part", () => {
+    for (const n of [-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53]) expect(() => localCopySymbol("l:x", n), String(n)).toThrow(/not a natural number/)
+  })
+
+  it("4. no two (kind, parts) tuples over the golden and synthetic pools spell one canonical symbol", () => {
+    const owner = new Map<string, string>()
+    const problems: string[] = []
+    const pool = [...goldenList, ...synthetic]
+    for (const [i, id] of pool.entries()) {
+      const partner = pool[(i * 11 + 7) % pool.length]!
+      for (const { symbol, decoded } of spellings(id, partner)) {
+        // The (kind, parts) tuple is the decode it must have: two different tuples never spell one symbol.
+        const key = canonicalSymbol(symbol)
+        const who = JSON.stringify(decoded)
+        const before = owner.get(key)
+        if (before !== undefined && before !== who) problems.push(`${who} and ${before} both spell ${symbol}`)
+        owner.set(key, who)
+      }
+    }
+    expect(problems.slice(0, 10)).toEqual([])
+    expect(owner.size).toBeGreaterThan(pool.length * 10)
+  })
 })

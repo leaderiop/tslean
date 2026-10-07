@@ -27,6 +27,19 @@
  * (`|s|` and `s` are the same SMT-LIB symbol, so this is the separation
  * that matters, not the bars).
  *
+ * A program symbol is never a TSIR id, and no TSIR id is read as one
+ * (T-OUT-10). `:` and `#` are not SMT-LIB simple-symbol characters, so every
+ * program symbol is a *quoted* symbol in any script or model (`parseModel`
+ * returns Z3's own spelling) and `decodeSymbol` accepts only that quoted form.
+ * The bare text of a TSIR id (`v:app#f`, a declaration id) is therefore not a
+ * symbol of anything; before the fix `decodeSymbol("v:app#f")` decoded to the
+ * local named `app#f` (every `v:` id whose module path has no `/`). A
+ * bar-quoted id is still a symbol, of the text after its kind: `|v:app#f|`
+ * spells the name `app#f`, and the symbol of the id `v:app#f` itself is
+ * `|v:v:app#f|`.
+ * `decodeSymbol` parses this encoding only and never a TSIR id (D-10 §2;
+ * `packages/tsir/src/ids.ts` is the only parser of ids).
+ *
  * Before T-PS-16, `smtName` mapped `:` and `#` to `_` and fresh copies
  * appended `_<n>`: a parameter `x_2_3` and the third copy of the numbered
  * local `l:x#2` both spelled `l_x_2_3` (Z3 rejects the second declaration,
@@ -110,9 +123,13 @@ export function selectorSymbol(recordId: string, field: string): string {
   return programSymbol("sel", [escapeName(recordId), escapeName(field)])
 }
 
+function isQuoted(symbol: string): boolean {
+  return symbol.length >= 2 && symbol.startsWith("|") && symbol.endsWith("|")
+}
+
 /** A symbol as SMT-LIB compares it: `|s|` and `s` are the same symbol. */
 export function canonicalSymbol(symbol: string): string {
-  return symbol.length >= 2 && symbol.startsWith("|") && symbol.endsWith("|") ? symbol.slice(1, -1) : symbol
+  return isQuoted(symbol) ? symbol.slice(1, -1) : symbol
 }
 
 /** Whether two symbol spellings denote the same SMT-LIB symbol. */
@@ -126,9 +143,12 @@ export type DecodedSymbol =
   | { readonly kind: "sel"; readonly record: string; readonly field: string }
 
 /** The program name a symbol spells (the reverse map of the functions
- * above), or undefined for an internal symbol or any other spelling. */
+ * above), or undefined for an internal symbol or any other spelling. Only the
+ * quoted form `|<kind>:…|` is a program symbol: the same text without bars
+ * (`v:app#f`, a TSIR declaration id) is not (T-OUT-10). */
 export function decodeSymbol(symbol: string): DecodedSymbol | undefined {
-  const text = canonicalSymbol(symbol)
+  if (!isQuoted(symbol)) return undefined
+  const text = symbol.slice(1, -1)
   const colon = text.indexOf(":")
   if (colon < 0) return undefined
   const kind = text.slice(0, colon)
