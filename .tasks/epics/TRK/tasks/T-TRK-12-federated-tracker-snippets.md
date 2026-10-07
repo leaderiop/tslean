@@ -3,9 +3,9 @@ id: T-TRK-12
 title: "Update claim/merge snippets for federated trackers (PROTOCOL §5/§9 and .tasks/README.md)"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-TRK12
+claimed_at: 2026-10-07T15:17Z
 size: S
 priority: normal
 depends_on: [T-TRK-17, T-BLT-09, T-TRK-11]
