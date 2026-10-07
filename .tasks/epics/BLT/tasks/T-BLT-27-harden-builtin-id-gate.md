@@ -1,0 +1,117 @@
+---
+id: T-BLT-27
+title: "Harden the built-in id gate: regex literals after ) and }, split-string ids, and four named tests for the surviving mutants"
+phase: BLT
+lane: process
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-BLT-09]
+human_gate: null
+touches:
+  - "scripts/check-builtin-ids.mjs"
+  - "tests/check-builtin-ids.test.ts"
+  - "scripts/check-steps/83-builtin-ids.mjs"
+  - "tests/check-plan.test.ts"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+decision: [D-03]
+findings: [C03.28, C03.29]
+fulfils: []
+relates: [T-BLT-09]
+---
+
+# T-BLT-27 — Harden the built-in id gate: regex literals after ) and }, split-string ids, and four named tests for the surviving mutants
+
+> **Filed 2026-10-07 under PROTOCOL §6.5** from the T-BLT-09 reviewers' gaps (handoff log, "Open" and the reviewer mutation survivors). **Checked first:** `rg -n "check-builtin-ids|83-builtin-ids|id-literal" .tasks .plan` finds only T-BLT-09 (done), T-BLT-EXIT (reads the gate's outcome) and `.plan/CONVENTIONS.md` (prose); no open task edits the gate, its test or its step module. V8 order: `tests/check-plan.test.ts` is also touched by open T-TRK-10, T-TRK-20 and T-TRK-21; each already depends (directly or through T-TRK-10) on T-BLT-EXIT, which depends on this task, so they run after it and no direct edge is added (an edge from this task to them would be a dependency cycle). `scripts/check-plan.mjs` is deliberately NOT in `touches`: the work needs no edit to it (see Decision 3); if the reverse check below finds a real discrepancy in the `APPEND_ONLY` list, fix the discrepancy in `scripts/check-plan.mjs`, add it to `touches` and the open editors of that file to `depends_on` in the same commit (check with `node scripts/check-plan.mjs`). Pre-existing on `main`; none of the gaps is present in the tree today.
+
+## Goal
+`scripts/check-builtin-ids.mjs` rule (a) can no longer be dodged by two spellings the T-BLT-09 lexer cannot see, and each of the four mutants of the gate and its wiring that survived review is killed by a named test.
+
+## Why
+- **The lexer misreads a regex literal after `)` or `}` as a division.** `lex` treats `/` after `)`, `]` or `}` as division (`check-builtin-ids.mjs`, the `divides` test in `code`). `if (ok) /^lib:es\//.test(id)` and `}\n/^x:es\//.test(id)` are regular-expression literals; read as divisions, the regex text is lexed as identifiers and punctuation and its id fragment is never a literal token, so rule (a) misses an id-shape regex, the exact idiom D-03 forbids. Also, the wrongly-lexed text can swallow a real string or comment after it. Not present in the tree.
+- **A split string is invisible.** `"lib:" + "es/" + owner` never holds `lib:es/` inside one token. Not present in the tree; a refactor that "avoids the literal" would pass the gate while spelling ids outside `ref.ts`.
+- **Four mutants survive** (T-BLT-09 reviewers, 30+ probes): (1) dropping the `@effect/` prefix check of rule (c): no sample or test imports `@effect/...`; (2) forcing `main(["--self-test"])` to exit 0: the failure path has no test because the samples cannot be made to fail from outside; (3) deleting the `packages/tsir/src/builtins/es/index.ts` entry of `APPEND_ONLY` in `scripts/check-plan.mjs`: `tests/check-plan.test.ts` only checks that every entry is named in PROTOCOL §8, not that §8's files are entries; (4) `scripts/check-steps/83-builtin-ids.mjs` returning 0 unconditionally: nothing runs the step module, so the wiring of check step 83 is untested. (The `":es/"` fragment survivor is equivalent and stays; the `dist` skip and `.d.ts` exclusion are benign.)
+
+## Findings addressed
+- C03.28 (lexer gaps of rule (a)): closed in full.
+- C03.29 (four surviving mutants / test gaps): closed in full.
+
+## Decision
+No new decision; D-03 "Consequences" and D-10 §2 (the gate) stand. Choices this filing makes so the implementer does not re-litigate them:
+1. **Handle both lexer gaps; do not refuse concatenation.** Refusing `+` of literals would flag legitimate code (`"a" + "b"` messages) and still not catch `["lib:", "es/"].join("")`; the gate instead reads what the code assembles.
+   - **Regex after `)` and `}`.** The lexer keeps a stack of open `(`, `[` and `{` with, for each, what it opened. A `)` that closes a parenthesis opened right after `if`, `while`, `for` or `with` ends a statement header, so a `/` after it starts a regular expression; any other `)` ends an expression, so `/` divides. A `}` that closes a block (a `{` opened after `)`, `=>`'s body, `else`, `try`, `finally`, `do`, a statement start or `;`, or a class or function body) ends a statement, so `/` after it starts a regular expression; a `}` that closes an object literal or a template `${` ends an expression. Where the heuristic still cannot decide (the documented, closed residue), the lexer reads the ambiguous `/ ... /` BOTH ways and rule (a) reports a fragment found in either reading (fail closed: a false red is fixed by rewording the code, a false green is the bug). The residue is stated in the file header and pinned by tests.
+   - **Split strings.** Rule (a) additionally tests the assembled text of: a maximal `+` chain of string and template literals (identifiers and substitutions between them count as empty, so `"lib:" + kind + "es/"` is read as `lib:es/`); a template literal's chunks joined across its substitutions (`` `lib:${a}es/` ``); `<string literal>.concat(...)` and an array literal of string literals followed by `.join(...)`, with the same joining. Not covered, stated in the header as outside the gate's reach (it catches the idiom, not an adversary): `String.fromCharCode`, `.split().reverse()`, character arithmetic, `eval`-built text, values read from other modules.
+   - A finding of the assembled text is reported as `id-literal` with the line of the first piece and the word "assembled".
+2. **Self-test failure path.** `main` takes an optional third argument of injected dependencies (`{ selfTest }`, default the real one) so a test can run `main(["--self-test"], io, { selfTest: () => ["boom"] })` and see exit 1 with the failure on `io.err`, and the real one exit 0. No `process.exit`, no env switch.
+3. **APPEND_ONLY reverse check in `tests/check-plan.test.ts` only.** The new test parses the "Append-only files" paragraph of PROTOCOL §8, collects the backticked tokens that name a file, and asserts each concrete path (no `<...>`, no `*`, no prose-only token) is an `APPEND_ONLY` entry, while the templated extension points (`packages/tsir/src/builtins/es/<area>.ts`, `packages/front/src/registry/<area>.ts`, `packages/cli/src/commands/<name>.ts`, `scripts/check-steps/NN-<slug>.mjs`, `scripts/grids/<area>.mjs`) are held in a small named allow-list in the test with one comment each stating why they are not entries (the file is new, so it overlaps nothing). The test also pins, by name, that `packages/tsir/src/builtins/es/index.ts` is an `APPEND_ONLY` entry.
+4. **Step module testable in process.** `83-builtin-ids.mjs` exports `run(argv = [])`, calls `main(argv)` from `check-builtin-ids.mjs` in the same process (no child process, no cwd-relative script path) and returns its status. The runner calls `run()` with no argument, so behaviour is unchanged.
+
+## Read first
+- `scripts/check-builtin-ids.mjs` (`lex`, `idLiteralFindings`, `catalogueImportFindings`, `selfTest`, `main`) and `tests/check-builtin-ids.test.ts` (the `run`/`gate`/`sandbox` helpers; the lexer test near "every spelling of the idiom is caught").
+- `scripts/check-steps/README.md` (module contract) and `scripts/check-steps/83-builtin-ids.mjs`.
+- `tests/vitest-projects.test.ts` rule (d): a test file that spawns a process goes in the spawning project; the in-process step module keeps the new test in the unit project.
+- T-BLT-09 handoff log (reviewer mutation lists).
+- `.plan/PROTOCOL.md` §8 "Append-only files" paragraph and `APPEND_ONLY` in `scripts/check-plan.mjs`; `tests/check-plan.test.ts` "PROTOCOL §8 and the exported lists".
+
+## Deliverables
+- `scripts/check-builtin-ids.mjs`: Decision 1 (statement-header-aware lexer with the both-readings fallback; assembled-text check of `+` chains, template chunks, `.concat`, array `.join`), Decision 2 (`main` third argument). The header comment lists the covered spellings and the closed residue. `lex` and rules (b), (c) keep their exports.
+- `scripts/check-steps/83-builtin-ids.mjs`: Decision 4.
+- `tests/check-builtin-ids.test.ts`, with these NAMED tests (each is the kill for one mutant or gap):
+  - `rule (a): a regular expression literal after ) or } is a literal, a division is not`: red for `if (ok) /^lib:es\//.test(id)`, `while (x) /#prototype\./.test(s)`, `for (;;) /x:es\//.test(s)`, a regex at the start of a statement after a block `}` and after a function-body `}`; green for `(a + b) / 2 / c`, `xs[i] / 2`, `({ a: 1 }).a / 2`, `` `${a}` / 2 `` and a division followed on the same line by a real string with an id (still one finding). Kills: restoring the `)`/`}` divides rule.
+  - `rule (a): an id split across string pieces is read as assembled`: red for `"lib:" + "es/" + o`, `"x:" + kind + "es/"`, `` `lib:${p}es/` ``, `"lib:".concat("es/")`, `["x:", "es/"].join("")`; green for `"a" + "b"`, `"lib:" + name` (no fragment completes), a `+` chain in a comment, and an assembled text that holds a fragment in the catalogue directory (exempt). Kills: dropping the assembled-text check, checking only `+` and not template chunks, `.concat` or `.join`.
+  - `rule (c): an @effect/ import inside the catalogue exits 1`: `import { Effect } from "@effect/platform"`, `export * from "@effect/vitest"`, a dynamic `import("@effect/cli")` are each one `catalogue-import` finding; `"@effect-ish/x"` and `"effects"` are green. Add the same plant to the sandbox-level gate run. Kills: dropping the `@effect/` prefix test.
+  - `main --self-test: a failing self-test exits 1 and names the failure, a passing one exits 0 and says ok`: with the injected `selfTest`. Kills: forcing the `--self-test` exit to 0 (or to 1), printing the failure to stdout.
+  - `check step 83: the module returns the gate's status`: imports `run` and `title` from `scripts/check-steps/83-builtin-ids.mjs`; `run([])` is 0 on the repository; `run(["--root", <sandbox with a planted id literal>])` is 1 (the sandbox helper of the file); `title` is non-empty. Kills: step 83 returning 0 unconditionally, returning 1 unconditionally, ignoring the status.
+- `tests/check-plan.test.ts`, inside "PROTOCOL §8 and the exported lists":
+  - `every concrete append-only path PROTOCOL §8 names is an APPEND_ONLY entry`: Decision 3. Kills: deleting any `APPEND_ONLY` entry that §8 names, `builtins/es/index.ts` included.
+  - `the catalogue index is an APPEND_ONLY entry`: the explicit pin of Decision 3's last sentence.
+- Mutation report in the handoff: re-run every mutant listed in "Why" (the five lexer/assembly mutants of the gate included), and a fresh probe set of at least 15 mutations of the final state of `check-builtin-ids.mjs` (stack push/pop dropped, the `if`/`while`/`for`/`with` header set shrunk, the both-readings fallback off, template chunks joined without substitutions, `.join` or `.concat` arm removed, the `+` chain broken at identifiers, line of the first piece changed, `main`'s dependency default swapped), each KILLED by a named test or justified as equivalent.
+
+## Interface
+```ts
+// scripts/check-builtin-ids.mjs
+export function main(argv: string[], io?: { out(l: string): void; err(l: string): void }, deps?: { selfTest(): string[] }): number
+// scripts/check-steps/83-builtin-ids.mjs
+export const title: string
+export function run(argv?: string[]): number
+// lex, idLiteralFindings, catalogueImportFindings, parseFormIds, specTokens, formSpecFindings, findAll, selfTest: unchanged signatures.
+```
+
+## Instructions
+1. Write the five gate tests and the two `check-plan` tests first; confirm each is red against the T-BLT-09 file (the regex-after-`)` and split-string ones red because the gate misses them, the `main`/step ones red for the missing seams) and that the two `check-plan` tests are green today (they pin existing behaviour; their value is the mutants).
+2. Implement Decision 4 and Decision 2 (small), then Decision 1.
+3. Run the repository through the gate: it must stay green with no source change in `packages/*`. If the stronger lexer or the assembled-text rule flags real code in `packages/*/src`, that is a genuine id spelling or a false positive: fix the code by moving the spelling to `ref.ts` (never loosen the gate) and say so in the handoff.
+4. Extend `selfTest` with one red and one green sample for each of the two new capabilities (the `--self-test` mode is what step 83 does not run, but `pnpm check` runs both through the vitest file).
+5. Mutation-test the final state as listed above.
+
+## Tests replaced (deleted / moved)
+- **New:** the named tests above.
+- **Kept unchanged:** every existing test of `tests/check-builtin-ids.test.ts` and `tests/check-plan.test.ts`; the lexer test "every spelling of the idiom is caught" stays (it is the baseline the new regex test extends).
+- **Deleted:** none.
+
+## Acceptance criteria
+- [ ] `npx vitest run tests/check-builtin-ids.test.ts tests/check-plan.test.ts` exit 0.
+- [ ] `node scripts/check-builtin-ids.mjs` exit 0 and `node scripts/check-builtin-ids.mjs --self-test` exit 0.
+- [ ] Each of the seven named tests is red against its mutant (list: each mutant, the test that killed it).
+- [ ] Mutation of the final state: at least 15 probes, every survivor justified as equivalent.
+- [ ] `node scripts/check-plan.mjs` exit 0; `node scripts/check-plan.mjs --check-trackers` exit 0.
+- [ ] `pnpm check` exits 0 (the diff touches a check step and a test under `tests/`).
+
+## Pitfalls
+- `/` after `)`: `if (x) /re/.test(y)` is a regex but `foo(x) / 2` is a division; only the opener of the paren tells them apart. `}` after a template `${ ... }` is not a block end.
+- Keep `lex` linear and total on any input (an unterminated string or regex must not loop); the existing lexer test pins no hang, extend it.
+- The assembled-text rule must skip comments and must not run inside `packages/tsir/src/builtins/**`.
+- `main`'s third argument must default to the real `selfTest`; `node scripts/check-builtin-ids.mjs --self-test` stays the command the DoD row and PROTOCOL cite.
+- Do not edit `scripts/run-check.mjs`; the step is discovered by name.
+
+## Out of scope
+- Rules (b) and (c) beyond the `@effect/` test; `pkg:` ids (Effect adapter rows spell them); scanning tests, goldens and scripts for ids.
+- Switching the lexer to the `typescript` package: the repository pins `typescript` 7 and no script imports it; a gate that must run before `pnpm install` finishes its builds stays dependency-free.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

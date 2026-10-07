@@ -41,6 +41,8 @@ When BLT is done, adding a built-in means one catalogue row, one `FACADE` entry,
 | C03.25 | Unannotated `JsMap.empty` for `new Map<K,V>()` / `new Map(new Map<K,V>())` | T-BLT-25 |
 | C03.26 | TSL-E205 reason does not name the argument kind when the result type is unmapped | T-BLT-24 |
 | C03.27 | The standalone `TsirExpr` codec skips `validateForms` | T-BLT-26 |
+| C03.28 | The id-literal gate misreads a regex literal after `)` / `}` and cannot see a split-string id | T-BLT-27 |
+| C03.29 | Four surviving mutants of the T-BLT-09 gate and its wiring (the `@effect/` import prefix, the `--self-test` exit, the `APPEND_ONLY` catalogue-index entry, the step 83 module) | T-BLT-27 |
 
 ## Decisions
 - **D-03, the catalogue design (Option A′).**
