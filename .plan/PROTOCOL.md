@@ -17,7 +17,7 @@
 ## 2. Source of truth and the tracker
 
 - **The task file's YAML front matter is the source of truth** for status, owner and dependencies.
-- [`TRACKER.md`](TRACKER.md) is a **generated view** of the `.plan` tasks; [`../.tasks/TRACKER.md`](../.tasks/TRACKER.md) is the generated view of the `.tasks` root (§15). One command, `node scripts/check-plan.mjs --write`, regenerates **both** (only when there are no errors). `node scripts/check-plan.mjs` reports a stale tracker as a warning; `node scripts/check-plan.mjs --check-trackers` makes it an error, and plan commits and reviewers run that form on `main`. On a task branch the trackers are stale by design (the branch flips the task's status and §5 forbids editing a tracker there), which is why the default is a warning.
+- [`TRACKER.md`](TRACKER.md) is a **generated view** of the `.plan` tasks; [`../.tasks/TRACKER.md`](../.tasks/TRACKER.md) is the generated view of the `.tasks` root (§15). One command, `node scripts/check-plan.mjs --write`, regenerates **both** (only when there are no errors). `node scripts/check-plan.mjs` reports a stale tracker as a warning; `node scripts/check-plan.mjs --check-trackers` makes it an error, and plan commits and reviewers run that form on `main`. On a task branch the trackers are stale by design (the branch flips the task's status and §5 forbids editing a tracker there), which is why the default is a warning. **The gate** is check-step 10 of `pnpm check`: it passes `--check-trackers` when the current branch (`git rev-parse --abbrev-ref HEAD`) is exactly `main`, and runs the advisory form on every other branch, including a detached HEAD. `TSL_CHECK_TRACKERS=1` forces the strict form and `TSL_CHECK_TRACKERS=0` the advisory one, on any branch; any other value leaves the branch rule in force. A task branch is therefore advisory, and a stale tracker fails only on `main` (or under `=1`).
 - Task IDs are **permanent**. Never renumber, never reuse. New tasks take the next free number in their phase (e.g. `T-P0-23`). Dropped tasks keep their file, with `status: dropped` and a reason in the handoff log.
 
 ### Front-matter schema
@@ -94,13 +94,15 @@ grep -q '^status: todo$' <task-file> || { rm -f .git/tsl-main.lock/owner; rmdir 
 node scripts/check-plan.mjs --write      # regenerates BOTH trackers (.plan/TRACKER.md and .tasks/TRACKER.md)
 git commit -m "plan(claim): <task-id> <title> [<your-id>]" -- <task-file> .plan/TRACKER.md .tasks/TRACKER.md
 git show HEAD~1:<task-file> | grep -q '^status: todo$' || echo "RACE: revert your claim and re-pick"
+node scripts/check-plan.mjs --check-trackers   # must exit 0 before you release the lock (both trackers fresh)
 rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock   # release only a lock you created
 ```
 
 - Commit **explicit paths only** (`git commit -- <paths>`). Never `git add .plan/`, which would stage another agent's half-made edits (review B2).
 - The lock `.git/tsl-main.lock` also protects **every** other mutation of `main`: merges, status flips, TRACKER regeneration. Hold it for seconds, not minutes.
-- `TRACKER.md` is edited **only on `main`** (claim/merge/status commits), never on task branches.
-- **Stale claims:** re-claimable only if the task branch `tsl/<id>-*` has had **no commit** for `max(48 h, 2 × size)` (S = ½ d, M = 2 d, L = 5 d), checked with `git log -1 --format=%ct tsl/<id>-*`, or if no branch exists 48 h after `claimed_at`. Append a handoff entry `stale-claim released by <id>` on `main` first.
+- `.plan/TRACKER.md` and `.tasks/TRACKER.md` are edited **only on `main`** (claim, filing, merge, status and stale-claim commits), never on task branches.
+- **Every plan commit on `main` regenerates both trackers.** A claim, a filing (§6 step 5), a merge (§9), a status change and a stale-claim reclaim each run `node scripts/check-plan.mjs --write` and commit **both** `.plan/TRACKER.md` and `.tasks/TRACKER.md` by explicit path (`git commit -m "..." -- <the files you edited> .plan/TRACKER.md .tasks/TRACKER.md`); `node scripts/check-plan.mjs --check-trackers` must exit 0 afterwards. A plan commit that skips it leaves `main` stale, and the next `pnpm check` on `main` fails in check-step 10 (§2).
+- **Stale claims:** re-claimable only if the task branch `tsl/<id>-*` has had **no commit** for `max(48 h, 2 × size)` (S = ½ d, M = 2 d, L = 5 d), checked with `git log -1 --format=%ct tsl/<id>-*`, or if no branch exists 48 h after `claimed_at`. Append a handoff entry `stale-claim released by <id>` on `main` first, as a plan commit under the lock with the snippet above: edit the task file (the entry, and `status: todo`, `owner: null`, `claimed_at: null`; a reclaimed `.tasks` task is edited the same way), run `node scripts/check-plan.mjs --write`, commit the task file plus `.plan/TRACKER.md` and `.tasks/TRACKER.md` by path (`plan(release): <task-id> stale-claim released by <id>`), and check `node scripts/check-plan.mjs --check-trackers` exits 0; then claim it with the snippet above.
 - Claim **one task at a time** per agent, unless a task says it must be paired with another.
 
 ## 6. Doing the work
@@ -119,7 +121,17 @@ rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock   # release only a lock
 2. Set `status: in-progress` in the task file on your branch. It's merged later.
 3. Follow the task's **Instructions**. Stay inside `touches`. If you must touch another path, first check §3 rule 4 against in-progress tasks, then add the path to `touches` and say why in the handoff log.
 4. Commit early and often, with messages `T-P0-04: <imperative summary>`.
-5. If you discover missing work, **don't silently expand scope**. Create a new task file (next free id in the phase, `status: todo`), add it to TRACKER, add it to your `depends_on` if it blocks you, and log it.
+5. If you discover missing work, **don't silently expand scope**. File it, add it to your `depends_on` if it blocks you, and log it. Filing is a plan commit on `main`, taken under the §5 lock from the primary checkout (never on your task branch, where a tracker must not change), and, like every plan commit on `main` (§5, §8), it regenerates and commits both trackers:
+
+   ```sh
+   # 1. create the new task file from the template (next free id in its phase or epic, `status: todo`)
+   # 2. `.tasks` root only: add the finding row to .tasks/FINDINGS.md, list the task in .tasks/epics/<EPIC>/README.md,
+   #    and add it to the `depends_on` of T-<EPIC>-EXIT
+   node scripts/check-plan.mjs --write      # regenerates BOTH trackers (.plan/TRACKER.md and .tasks/TRACKER.md)
+   git add <new task file>                  # a new file must be added by path first: `git commit -- <path>` rejects an untracked one
+   git commit -m "plan(tasks): <what you filed> [<your-id>]" -- <new task file> <every other file you edited in steps 1 and 2> .plan/TRACKER.md .tasks/TRACKER.md
+   node scripts/check-plan.mjs --check-trackers   # must exit 0 before you release the lock
+   ```
 
 ## 7. Definition of Done for a task
 
@@ -156,8 +168,10 @@ A task may move to `review` only when **all** of the following are true, **and**
 | `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 |
 | `lean/TsLeanCorpus.lean` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 |
 | `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | `packages/cli/test/verify.test.ts` |
-| `.plan/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`) |
-| `.tasks/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`) |
+| `.plan/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`; `TSL_CHECK_TRACKERS=1\|0` forces the strict or advisory form, §2) |
+| `.tasks/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`; `TSL_CHECK_TRACKERS=1\|0` forces the strict or advisory form, §2) |
+
+Both TRACKER files are regenerated artifacts of every plan commit on `main`: a claim, a filing (§6 step 5), a merge, a status change and a stale-claim reclaim each run `node scripts/check-plan.mjs --write`, commit **both** `.plan/TRACKER.md` and `.tasks/TRACKER.md` by explicit path, and need `node scripts/check-plan.mjs --check-trackers` to exit 0 afterwards (§5). Skipping it makes the next `pnpm check` on `main` fail in check-step 10.
 
 - **R1.** A task lists a regenerated artifact in `touches` when its Deliverables expect it to change. A task that promises byte-identity does not list it; its `--check` acceptance proves it. If a byte-identical task finds the artifact changes, add the path (a §6.3 scope amendment, no edge) and justify it in the handoff.
 - **R2.** A task that lists one carries an acceptance criterion naming the generator and the gate.
@@ -175,12 +189,25 @@ A task may move to `review` only when **all** of the following are true, **and**
    4. runs the cheap gate set from §7 as a gate. A failure here is a bounce;
    5. only when the outcome will be *approve*: rebases onto `main`, applies **reviewer duty R4** (below), and runs the full gate **once** on that tree. After a change request, the next review repeats steps 1 to 4 for the new diff, runs the finding-specific tests and mutations, and runs the full gate once on the final tree.
    **Reviewer duty R4 (regenerated artifacts, §8).** After rebasing onto `main`, re-run the generator of every regenerated artifact the task lists, in the order TSIR goldens → Lean corpus → digest. Commit any change as `<id>: regenerate <artifact> after rebase`. Compare the digest's claims part (`verdict`, `steps`, `summary`, `register`, `theorems`) against the rebased `main` and require a handoff justification for every change. Then run `pnpm check`. A diff that includes changes the handoff does not explain is resolved by regenerating from the rebased inputs, never by hand-editing the artifact.
-   **Fulfilled `.plan` tasks.** If the task has `fulfils: [...]`, also re-run the fulfilled `.plan` task's acceptance commands, and merge the pair together (one `--ff-only` merge, both statuses `done`, both trackers regenerated in the merge commit).
+   **Fulfilled `.plan` tasks.** If the task has `fulfils: [...]`, also re-run the fulfilled `.plan` task's acceptance commands, and merge the pair together (one `--ff-only` merge, both statuses `done`, both trackers regenerated with `node scripts/check-plan.mjs --write` and committed (`.plan/TRACKER.md` and `.tasks/TRACKER.md`, by path) in the merge snippet below).
 3. Outcome, written as a handoff entry by the reviewer:
-   - **Approved:** merge with `git merge --ff-only` immediately after the full run in step 5 (or squash if the history is noisy; message `T-P0-04: <summary> (CCR-EL-NNN)`), set `status: done`, regenerate TRACKER, remove the worktree. If `main` moved between that run and the merge, the reviewer re-runs only what the new commits can affect (the generators' `--check`, typecheck, and the vitest files in the packages those commits touched) and states that in the handoff, or re-runs the full gate if the new commits touch the same package as the task.
+   - **Approved:** merge with `git merge --ff-only` immediately after the full run in step 5 (or squash if the history is noisy; message `T-P0-04: <summary> (CCR-EL-NNN)`), set `status: done` (task file and handoff entry, edited in the task's worktree before the merge), then merge from the primary checkout under the §5 lock and regenerate both trackers (below), then remove the worktree. If `main` moved between that run and the merge, the reviewer re-runs only what the new commits can affect (the generators' `--check`, typecheck, and the vitest files in the packages those commits touched) and states that in the handoff, or re-runs the full gate if the new commits touch the same package as the task.
+     The merge and its tracker commit are one plan operation, under the §5 lock, from the primary checkout (hold it for seconds, never during a check):
+
+     ```sh
+     until mkdir .git/tsl-main.lock 2>/dev/null; do sleep 2; done
+     echo "<agent> merge $(date +%s)" > .git/tsl-main.lock/owner
+     git switch main
+     git merge --ff-only tsl/<task-id>-<slug>            # the branch already carries `status: done` and the handoff entry; for a `fulfils` pair, merge both
+     node scripts/check-plan.mjs --write                  # regenerates BOTH trackers
+     git commit -m "<task-id>: regenerate both trackers (done)" -- .plan/TRACKER.md .tasks/TRACKER.md   # a squash merge puts these two paths in its one commit instead
+     node scripts/check-plan.mjs --check-trackers         # must exit 0 on the merge result (check-step 10 on `main` fails otherwise)
+     rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock
+     ```
+
    - **Changes requested:** set `status: in-progress`, list the findings as a checklist in the handoff log.
 4. `main` must stay green. If a merge breaks `pnpm check`, the merger reverts immediately and reopens the task.
-5. **Interim rule (until a sentinel exists):** one session runs a full check on `main` HEAD after every third merge, by hand, and reports or reverts a culprit per step 4. This is the guard for a defect that needs two merges to show.
+5. **Interim rule (until a sentinel exists):** one session runs a full check on `main` HEAD after every third merge, by hand, and reports or reverts a culprit per step 4. This is the guard for a defect that needs two merges to show. If the session checks `main` HEAD from a **detached** worktree (for example `../tsl-sentinel`, where `git rev-parse --abbrev-ref HEAD` prints `HEAD`), check-step 10 runs the advisory form, so a stale tracker would pass: export `TSL_CHECK_TRACKERS=1` (`TSL_CHECK_TRACKERS=1 pnpm check`; `=1` forces the strict form, `=0` the advisory one, §2). The strict form belongs on the merge result, after `--write`, not on a task branch before it: trackers are stale on a branch by design (§5), so a reviewer's `TSL_CHECK_TRACKERS=1` run on the rebased branch fails until the merge commit exists.
 
 ## 10. Blocked, human gates, and escalation
 
@@ -225,6 +252,7 @@ Each phase ends with an **exit task** (`T-<phase>-EXIT`, the last id in the phas
 - Run only one heavy command at a time in a worktree. During development run the affected tests; run the full gate only where §7 and §9 require it.
 - `export TMPDIR=$PWD/.tmp` in worktree shells, and remove the worktree after landing.
 - Before a long run check `df -h /System/Volumes/Data`; stop and report below 5 GiB free.
+- **Checking `main` from a detached worktree.** Run the full check or check-step 10 with `TSL_CHECK_TRACKERS=1` exported (`TSL_CHECK_TRACKERS=1 pnpm check`; the strict form alone is `node scripts/check-plan.mjs --check-trackers`). A detached HEAD makes check-step 10 choose the advisory form (§2), so without it a stale tracker passes; `=1` forces the strict form and `=0` the advisory one. Run it on the merge result (after `--write`), not on a task branch: the trackers are stale on a branch by design (§5).
 - A new worktree may clone a warm `.lake` with `cp -Rc <primary>/.lake ./.lake` (APFS clone, about 0.25 s) instead of a cold Lake build (about 69 s wall, 300 CPU-seconds). Do not enable Lake's artifact cache.
 
 ## 15. Federated task roots (binding)

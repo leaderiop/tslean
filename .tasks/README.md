@@ -39,7 +39,7 @@
 
 ## Working a task
 
-The claim, worktree, review and merge steps are exactly `.plan/PROTOCOL.md` §3–§9 (lock and holder rules: §11 rules 8–9; review order and the single full run: §9; machine limits: §14). Substitute the task path, and regenerate `.tasks/TRACKER.md` where the protocol regenerates `.plan/TRACKER.md`:
+The claim, worktree, review and merge steps are exactly `.plan/PROTOCOL.md` §3–§9 (lock and holder rules: §11 rules 8–9; review order and the single full run: §9; machine limits: §14). Substitute the task path. One command, `node scripts/check-plan.mjs --write`, regenerates **both** `.plan/TRACKER.md` and `.tasks/TRACKER.md`, and every plan commit on `main` (claim, filing, merge, status change, stale-claim reclaim) commits both by explicit path and needs `node scripts/check-plan.mjs --check-trackers` to exit 0 afterwards; a plan commit that skips it makes the next `pnpm check` on `main` fail (check-step 10). Never edit either tracker on a task branch. The claim:
 
 ```sh
 until mkdir .git/tsl-main.lock 2>/dev/null; do sleep 2; done   # from the PRIMARY checkout, never from a worktree
@@ -50,9 +50,34 @@ grep -q '^status: todo$' .tasks/epics/<EPIC>/tasks/<id>-*.md || { rm -f .git/tsl
 # if the task has `fulfils: [T-…]`, set that .plan task to claimed with the SAME owner in the same commit
 node scripts/check-plan.mjs --write      # regenerates both trackers
 git commit -m "plan(claim): <id> <title> [<your-id>]" -- <task-file> [<fulfilled .plan task file>] .plan/TRACKER.md .tasks/TRACKER.md
+node scripts/check-plan.mjs --check-trackers   # must exit 0
 rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock   # release only a lock you created; never remove another agent's
 git worktree add ../tsl-<id> -b tsl/<id>-<slug> main
 ```
+
+The merge (the reviewer, after the full run of PROTOCOL §9; the branch already carries `status: done` and the handoff entry, edited in the worktree; for a `fulfils` pair both tasks are `done` and merge together):
+
+```sh
+until mkdir .git/tsl-main.lock 2>/dev/null; do sleep 2; done   # from the PRIMARY checkout
+echo "<your-id> merge $(date +%s)" > .git/tsl-main.lock/owner
+git switch main
+git merge --ff-only tsl/<id>-<slug>
+node scripts/check-plan.mjs --write      # regenerates both trackers
+git commit -m "<id>: regenerate both trackers (done)" -- .plan/TRACKER.md .tasks/TRACKER.md
+node scripts/check-plan.mjs --check-trackers   # must exit 0 on the merge result
+rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock
+```
+
+Filing a gap you discovered (a plan commit on `main`, never on your task branch; PROTOCOL §6 step 5): create the task file from `templates/TASK.md` (next free number in its epic, `status: todo`), add the finding row to `FINDINGS.md`, list the task in `epics/<EPIC>/README.md`, add it to the `depends_on` of `T-<EPIC>-EXIT`, then, under the same lock:
+
+```sh
+node scripts/check-plan.mjs --write      # regenerates both trackers
+git add <new task file>                  # a new file must be added by path first: `git commit -- <path>` rejects an untracked one
+git commit -m "plan(tasks): <what you filed> [<your-id>]" -- <new task file> .tasks/FINDINGS.md .tasks/epics/<EPIC>/README.md .tasks/epics/<EPIC>/tasks/T-<EPIC>-EXIT-*.md .plan/TRACKER.md .tasks/TRACKER.md
+node scripts/check-plan.mjs --check-trackers   # must exit 0
+```
+
+A stale-claim reclaim is the same shape (PROTOCOL §5): edit the task file (the `stale-claim released by <id>` entry, `status: todo`, `owner: null`, `claimed_at: null`), `--write`, commit the task file and both trackers by path, `--check-trackers` exits 0, then claim as above.
 
 ## What differs from `.plan/PROTOCOL.md` (D-01)
 
@@ -73,7 +98,7 @@ git worktree add ../tsl-<id> -b tsl/<id>-<slug> main
 
 `.tasks` is a federated root of the `.plan` check (PROTOCOL §15): one loader, one graph, one validator, two rendered trackers. `pnpm check` runs it (check-step 10).
 
-- `node scripts/check-plan.mjs` validates both roots: schema, ids, dependencies across the roots, cycles, decisions, finding coverage, `fulfils`, shared-file ordering (V8), active overlaps (V9), in-flight waits (V10). It exits 1 on any error. A stale tracker (either file) is a warning, because a task branch flips its own status and PROTOCOL §5 forbids editing a tracker there.
-- `node scripts/check-plan.mjs --check-trackers` is the same check with a stale tracker as an error. Plan commits and reviewers run it on `main`.
+- `node scripts/check-plan.mjs` validates both roots: schema, ids, dependencies across the roots, cycles, decisions, finding coverage, `fulfils`, shared-file ordering (V8), active overlaps (V9), in-flight waits (V10). It exits 1 on any error. A stale tracker (either file) is a warning, because a task branch flips its own status and PROTOCOL §5 forbids editing a tracker there. In `pnpm check`, check-step 10 uses the strict form only when the current branch is `main`, so a task branch is advisory; `TSL_CHECK_TRACKERS=1` forces the strict form (a detached worktree of `main`, such as a sentinel's, needs it) and `TSL_CHECK_TRACKERS=0` the advisory one.
+- `node scripts/check-plan.mjs --check-trackers` is the same check with a stale tracker as an error. Plan commits and reviewers run it on `main`, on the merge result after `--write` (a task branch's trackers are stale by design, so the strict form exits non-zero there until the merge).
 - `node scripts/check-plan.mjs --write` regenerates [`TRACKER.md`](TRACKER.md) (totals and % done per epic, **eligible now**, external waits on `.plan`, the fulfils ledger, findings coverage, waves, the critical path, per-epic tables, warnings, regenerated artifacts) and `.plan/TRACKER.md` (which gains an "Active in .tasks" section while a `.tasks` task is claimed, in progress or in review). Nothing is written while there are errors.
 - `node .tasks/tracker.mjs [--write]` is a compatibility shim for task files and prompts that still cite it. It runs only the `.tasks` half and prints its historical `tracker:` output. Use `scripts/check-plan.mjs` in new text.
