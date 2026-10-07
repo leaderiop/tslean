@@ -3,9 +3,9 @@ id: T-TRK-28
 title: "The PROTOCOL and .tasks/README claim, filing and merge snippets guard `git switch main`, carry no executable or unparseable comments, and are stated to be run as a script, never pasted"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-TRK-28
+claimed_at: 2026-10-07T15:38Z
 size: S
 priority: normal
 depends_on: [T-TRK-12, T-TRK-27]
