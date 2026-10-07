@@ -485,11 +485,14 @@ function assembledTexts(tokens) {
 
   /** Whether a `(` or `[` at `i` stands where an operand can start (not as a call or an index of the token before it). */
   const operandPosition = (i) => i === 0 || slashAfter(tokens, i - 1) !== "div" || (tokens[i - 1].type === "id" && tokens[i - 1].text === "default")
-  /** Whether a chain can start at token `i`: a literal, an identifier or number that is not a member name, a group or array in operand position. */
+  /**
+   * Whether a chain can start at token `i`: a literal, a group or an array in operand position (or an array that is
+   * `.join`ed). An operand that reads as empty (a name, a call) starts none: the chain after it is read from its next
+   * operand that holds a piece, and the pieces before it are read from its own start.
+   */
   const startsChain = (i) => {
     const token = tokens[i]
     if (isLiteralStart(token)) return true
-    if (token.type === "id" || token.type === "num") return !(isPunct(tokens[i - 1], ".") && !isPunct(tokens[i - 2], "."))
     if (isPunct(token, "(")) return match[i] >= 0 && operandPosition(i)
     if (isPunct(token, "[")) return match[i] >= 0 && (operandPosition(i) || isMemberCall(match[i] + 1, "join"))
     return false
