@@ -18,10 +18,10 @@
 | [CLAIM](epics/CLAIM/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 65 % |
 | [CHK](epics/CHK/README.md) | 13 | 0 | 0 | 0 | 0 | 0 | 18 | 0 | 31 | 61 % |
 | [OUT](epics/OUT/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 6 | 0 | 11 | 52 % |
-| [SRC](epics/SRC/README.md) | 1 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 61 | 5 | 0 | 0 | 0 | 0 | 113 | 0 | 179 | 68 % |
+| [SRC](epics/SRC/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 5 | 94 % |
+| **all** | 61 | 4 | 0 | 0 | 0 | 0 | 114 | 0 | 179 | 70 % |
 
-Sizes: S = 101, M = 56, L = 22 · remaining effort ≈ 70.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 101, M = 56, L = 22 · remaining effort ≈ 66.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -30,6 +30,8 @@ Sizes: S = 101, M = 56, L = 22 · remaining effort ≈ 70.5 agent-days (S = ½, 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-TRK-28](epics/TRK/tasks/T-TRK-28-protocol-snippets-guard-switch-main-run-as-script.md) | The PROTOCOL and .tasks/README claim, filing and merge snippets guard `git switch main`, carry no executable or unparseable comments, and are stated to be run as a script, never pasted |  | S | process | — |
+| [T-BLT-11](epics/BLT/tasks/T-BLT-11-constructor-throw-and-freshness-widening.md) | Admit modelled-form constructors: `new Map()`/`new Set(xs)` are no throw site, an opaque `new X()` is a fresh temporary |  | S | front | — |
+| [T-SRC-EXIT](epics/SRC/tasks/T-SRC-EXIT-src-exit.md) | Close SRC: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms |  | S | process | — |
 
 ## 3. External waits
 
@@ -235,10 +237,10 @@ Sizes: S = 101, M = 56, L = 22 · remaining effort ≈ 70.5 agent-days (S = ½, 
 | C10.5 | Translator unit tests pass `{fresh}` only and assert substrings; about 20 test files spaw… | T-OUT-01 (`done`) | closed |
 | C10.6 | Packages and scripts deep-import `packages/translate/src/*`: `cli/corpus.ts`, `cli/comman… | T-OUT-02 (`done`) | closed |
 | C10.7 | **Crash (emitter throw on valid TypeScript).** `emitSpreadMerge` folds the sources left t… | T-OUT-08 (`todo`) | open |
-| C11.1 | Four ownership helpers decide differently which subexpressions pass a value through: `isA… | T-FLOW-10 (`done`), T-SRC-03 (`done`), T-SRC-04 (`claimed`) | open |
+| C11.1 | Four ownership helpers decide differently which subexpressions pass a value through: `isA… | T-FLOW-10 (`done`), T-SRC-03 (`done`), T-SRC-04 (`done`) | closed |
 | C11.2 | The set of primitive type kinds is declared four times. | T-SRC-02 (`done`) | closed |
 | C11.3 | TSIR alias, record and field lookups are duplicated: `exact.ts` (`unaliased`, `recordOf`,… | T-SRC-01 (`done`), T-SRC-02 (`done`) | closed |
-| C11.4 | The helpers disagree, so programs are refused more often than needed. Example: `const t =… | T-SRC-04 (`claimed`) | open |
+| C11.4 | The helpers disagree, so programs are refused more often than needed. Example: `const t =… | T-SRC-04 (`done`) | closed |
 
 ## 6. Waves
 
@@ -262,7 +264,7 @@ Sizes: S = 101, M = 56, L = 22 · remaining effort ≈ 70.5 agent-days (S = ½, 
 - **W15** — T-FLOW-11 ✓, T-BLT-07 ✓, T-CLAIM-05 ✓, T-CHK-27 ✓
 - **W16** — T-FLOW-13 ✓, T-BLT-18 ✓, T-BLT-19 ✓, T-CHK-11 ✓, T-OUT-05 ✓
 - **W17** — T-BLT-08 ✓, T-CHK-24 ✓, T-CHK-28, T-OUT-06 ✓
-- **W18** — T-BLT-09 ✓, T-RUN-05 ✓, T-OUT-03, T-SRC-04
+- **W18** — T-BLT-09 ✓, T-RUN-05 ✓, T-OUT-03, T-SRC-04 ✓
 - **W19** — T-TRK-12 ✓, T-TRK-22 ✓, T-TRK-25 ✓, T-FLOW-21, T-BLT-11, T-BLT-12, T-BLT-22, T-BLT-23, T-BLT-27, T-RUN-06, T-CHK-12, T-OUT-10 ✓, T-SRC-EXIT
 - **W20** — T-TRK-27 ✓, T-BLT-14, T-OUT-07
 - **W21** — T-TRK-28, T-BLT-15
@@ -533,7 +535,7 @@ T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T
 | [T-SRC-01](epics/SRC/tasks/T-SRC-01-declaration-lens.md) | The TSIR declaration lens: one alias resolver and type table for every package | `done` | claude-impl-src01 | M |  | W0 | — | D-09, D-04, D-10 | C11.3, C04.3 | — |
 | [T-SRC-02](epics/SRC/tasks/T-SRC-02-front-reads-lens.md) | Front ownership passes read the declaration lens: one primitive-kind set, one record and field lookup | `done` | claude-impl-src02 | S |  | W3 | T-SRC-01, T-FLOW-01 | D-09, D-10 | C11.2, C11.3 | — |
 | [T-SRC-03](epics/SRC/tasks/T-SRC-03-value-sources-module.md) | value-sources.ts: one module decides which children become an expression's value | `done` | claude-impl-src03 | M |  | W4 | T-SRC-02 | D-09, D-10 | C11.1 | — |
-| [T-SRC-04](epics/SRC/tasks/T-SRC-04-freshness-through-sources.md) | Freshness and unique ownership through value sources; every newly admitted shape agrees with Node | `claimed` | impl-T-SRC-04 | L | soundness | W18 | T-SRC-03, T-BLT-02, T-BLT-08, T-FLOW-11, T-P2-55, T-BLT-17 | D-09, D-10, D-11 | C11.1, C11.4 | — |
+| [T-SRC-04](epics/SRC/tasks/T-SRC-04-freshness-through-sources.md) | Freshness and unique ownership through value sources; every newly admitted shape agrees with Node | `done` | impl-T-SRC-04 | L | soundness | W18 | T-SRC-03, T-BLT-02, T-BLT-08, T-FLOW-11, T-P2-55, T-BLT-17 | D-09, D-10, D-11 | C11.1, C11.4 | — |
 | [T-SRC-EXIT](epics/SRC/tasks/T-SRC-EXIT-src-exit.md) | Close SRC: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W19 | T-SRC-01, T-SRC-02, T-SRC-03, T-SRC-04 | D-04, D-09, D-10 | — | — |
 
 ## 9. Warnings
@@ -546,9 +548,9 @@ _None._
 
 | Artifact | Generator | Gate | Open tasks listing it |
 |---|---|---|---|
-| `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 | T-CLAIM-10, T-CHK-14, T-CHK-25, T-SRC-04 |
-| `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-CLAIM-10, T-CHK-14, T-CHK-25, T-SRC-04 |
+| `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 | T-CLAIM-10, T-CHK-14, T-CHK-25 |
+| `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-CLAIM-10, T-CHK-14, T-CHK-25 |
 | `lean/TsLeanCorpus.lean` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-CLAIM-10, T-CHK-14 |
-| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-TRK-19, T-CLAIM-10, T-CHK-14, T-CHK-25, T-SRC-04 |
+| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-TRK-19, T-CLAIM-10, T-CHK-14, T-CHK-25 |
 | `.plan/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`) | — |
 | `.tasks/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`) | — |
