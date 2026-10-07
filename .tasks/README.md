@@ -47,7 +47,7 @@ until mkdir .git/tsl-main.lock 2>/dev/null; do sleep 2; done
 # record the holder
 echo "<your-id> claim $(date +%s)" > .git/tsl-main.lock/owner
 git switch main || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "git switch main failed: clean or stash the primary checkout, then redo from the top"; exit 1; }
-grep -q '^status: todo$' .tasks/epics/<EPIC>/tasks/<id>-*.md || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; exit 1; }
+grep -q '^status: todo$' .tasks/epics/<EPIC>/tasks/<id>-*.md || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "not claimable: the task is not status todo (claimed by someone else, or the id is wrong)"; exit 1; }
 # edit ONLY the task file (status: claimed, owner, claimed_at, ccr if spec/ changes)
 # if the task has a fulfils list (fulfils: [T-…]), set that .plan task to claimed with the SAME owner in the same commit
 # regenerates both trackers
@@ -55,7 +55,7 @@ node scripts/check-plan.mjs --write
 git commit -m "plan(claim): <id> <title> [<your-id>]" -- <task-file> [<fulfilled .plan task file>] .plan/TRACKER.md .tasks/TRACKER.md
 # must exit 0
 node scripts/check-plan.mjs --check-trackers
-# release only a lock you created; never remove a lock another agent holds
+# release only a lock you created, and never remove a lock another agent holds
 rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock
 git worktree add ../tsl-<id> -b tsl/<id>-<slug> main
 ```

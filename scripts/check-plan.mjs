@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import yaml from "js-yaml"
+import { lintSnippets } from "./lib/plan-lint-snippets.mjs"
 
 export const PHASE_ORDER = ["M0", "P0", "P1", "P2", "P3", "P4", "PS", "P5", "P6", "P7", "P8"]
 export const STATUS_ORDER = ["todo", "claimed", "in-progress", "blocked", "needs-human", "review", "done", "dropped"]
@@ -908,8 +909,13 @@ export function renderTracker(plan) {
 }
 
 
+/** The two files whose `sh` fences the snippet lint covers (T-TRK-30); one missing under a fixture root is skipped. */
+export const SNIPPET_FILES = [".plan/PROTOCOL.md", ".tasks/README.md"]
+
 /** Loads, validates and (with `write`) regenerates both trackers. A stale tracker is reported in `stale`
- * (relative paths) and never in `errors`: the caller decides (see `main`). */
+ * (relative paths) and never in `errors`: the caller decides (see `main`). Snippet-lint errors (T-TRK-30) are reported
+ * in `snippetErrors`, not in `errors`: `errors` feed `.tasks/tracker.mjs` and gate the render, and a doc edit must
+ * never stop a claim from writing the trackers. */
 export function checkPlan({ root = process.cwd(), write = false } = {}) {
   const plan = loadPlan(root)
   const validation = validatePlan(plan)
@@ -924,7 +930,12 @@ export function checkPlan({ root = process.cwd(), write = false } = {}) {
       else if (!existsSync(absolute) || readFileSync(absolute, "utf8") !== rendered) stale.push(file)
     }
   }
-  return { ...plan, ...validation, stale }
+  const snippetErrors = []
+  for (const file of SNIPPET_FILES) {
+    const absolute = path.join(root, file)
+    if (existsSync(absolute)) snippetErrors.push(...lintSnippets(readFileSync(absolute, "utf8"), file))
+  }
+  return { ...plan, ...validation, stale, snippetErrors }
 }
 
 export function main(argv = process.argv.slice(2), root = process.cwd()) {
@@ -937,7 +948,7 @@ export function main(argv = process.argv.slice(2), root = process.cwd()) {
   const result = checkPlan({ root, write: argv.includes("--write") })
   const staleMessages = result.stale.map((file) => `${file} is stale; run \`node scripts/check-plan.mjs --write\``)
   const warnings = [...result.warnings, ...(strictTrackers ? [] : staleMessages)]
-  const errors = [...result.errors, ...(strictTrackers ? staleMessages : [])]
+  const errors = [...result.errors, ...(strictTrackers ? staleMessages : []), ...result.snippetErrors]
   for (const warning of warnings) console.warn(`check-plan: warning: ${warning}`)
   for (const error of errors) console.error(`check-plan: error: ${error}`)
   if (errors.length > 0) return 1

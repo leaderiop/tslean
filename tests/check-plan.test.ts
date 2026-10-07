@@ -16,6 +16,7 @@ import {
   renderTracker,
   validatePlan,
 } from "../scripts/check-plan.mjs"
+import { lintSnippets } from "../scripts/lib/plan-lint-snippets.mjs"
 
 const roots: string[] = []
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -843,5 +844,182 @@ describe("tracker.mjs shim: reviewer-pinned mutants (T-TRK-01 review)", () => {
     const planBroken = makePlan([{ id: "T-M0-01", depends_on: ["T-M0-99"] }], own({ id: "T-TRK-01" }))
     capture(() => trackerShimMain(["--write"], planBroken))
     expect(capture(() => trackerShimMain([], planBroken))).toEqual({ code: 0, out: ["log tracker: 2 tasks, 1 findings, 1 decisions valid"] })
+  })
+})
+
+describe("snippet lint (T-TRK-30)", () => {
+  const TICKS = "`".repeat(3)
+  /** A fenced block of the given language, each line verbatim. */
+  const fenced = (lines: string[], language = "sh") => [`${TICKS}${language}`, ...lines, TICKS].join("\n")
+  const lint = (lines: string[], language = "sh") => lintSnippets(fenced(lines, language), "doc.md")
+  const GUARD = "git switch main || { rm -f a; rmdir b; echo \"no\"; exit 1; }"
+
+  it("accepts a clean fence: own-line comments and a guarded git switch main", () => {
+    expect(lint(["# from the primary checkout", "until mkdir a 2>/dev/null; do sleep 2; done", GUARD, "# release", "rm -f a; rmdir b"])).toEqual([])
+    expect(lintSnippets("", "doc.md")).toEqual([])
+    expect(lintSnippets("no fence here # a trailing; `comment`\ngit switch main\n", "doc.md")).toEqual([])
+  })
+
+  describe("rule (a): comment characters", () => {
+    const hazards: Array<[string, string, string]> = [
+      ["backtick", "# run `date` first", "backtick"],
+      ["apostrophe", "# don't paste this", "apostrophe"],
+      ["double quote", '# say "hi"', "double quote"],
+      ["$(", "# value $(date)", "$("],
+      ["semicolon", "# one; two", "semicolon (;)"],
+      ["ampersand", "# one & two", "ampersand (&)"],
+      ["pipe", "# one | two", "pipe (|)"],
+      ["less-than", "# one < two", "less-than (<)"],
+      ["greater-than", "# one > two", "greater-than (>)"],
+    ]
+    for (const [label, comment, named] of hazards) {
+      it(`rejects ${label} in a comment line, naming it and the 1-based line`, () => {
+        const errors = lint(["echo ok", comment])
+        expect(errors).toHaveLength(1)
+        expect(errors[0]).toMatch(/^doc\.md:3: /)
+        expect(errors[0]).toContain(named)
+      })
+    }
+
+    it("reports one error per offending comment line, naming every character on it", () => {
+      const errors = lint(["# a ; b < c"])
+      expect(errors).toHaveLength(1)
+      expect(errors[0]).toContain("semicolon (;)")
+      expect(errors[0]).toContain("less-than (<)")
+    })
+
+    it("flags an indented comment, and does not flag the same characters in code", () => {
+      expect(lint(["   # one; two"])).toHaveLength(1)
+      expect(lint(["git status; git log", "rm -f a; rmdir b", "echo a | cat > b < c & wait", 'echo "x" \'y\' `z` $(w)'])).toEqual([])
+    })
+  })
+
+  describe("rule (b): trailing comment", () => {
+    it("rejects a trailing comment but not a comment-only line or a # with no space before it", () => {
+      const errors = lint(["node x.mjs # note"])
+      expect(errors).toHaveLength(1)
+      expect(errors[0]).toMatch(/^doc\.md:2: .*trailing comment/)
+      expect(lint(["# note"])).toEqual([])
+      expect(lint(["    # note"])).toEqual([])
+      expect(lint(["echo ${#x}", "echo a#b"])).toEqual([])
+    })
+
+    it("rejects a tab before the # and ignores blank lines", () => {
+      expect(lint(["echo x\t# note"])).toHaveLength(1)
+      expect(lint(["", "   ", "echo x"])).toEqual([])
+    })
+  })
+
+  describe("rule (c): git switch main", () => {
+    it("rejects a bare switch and a guard without a brace, accepts a braced guard with exit 1", () => {
+      const bare = lint(["git switch main"])
+      expect(bare).toHaveLength(1)
+      expect(bare[0]).toMatch(/^doc\.md:2: git switch main must be guarded/)
+      expect(lint(["git switch main || exit 1"])).toHaveLength(1)
+      expect(lint(["git switch main || { rm -f a; echo no; }"])).toHaveLength(1)
+      expect(lint(["git switch main || { rm -f a; exit 1; }"])).toEqual([])
+      expect(lint(["  " + GUARD])).toEqual([])
+    })
+
+    it("does not match another switch, and ignores a switch outside any fence", () => {
+      expect(lint(["git switch -c topic", "git switch mainline", "git switch main-old", "git switch main/x"])).toEqual([])
+      expect(lintSnippets(`git switch main\n${fenced(["echo ok"])}\ngit switch main\n`, "doc.md")).toEqual([])
+    })
+  })
+
+  describe("fences", () => {
+    it("lints sh, bash, zsh and shell fences, not other languages", () => {
+      for (const language of ["sh", "bash", "zsh", "shell"]) expect(lint(["git switch main"], language), language).toHaveLength(1)
+      for (const language of ["ts", "text", "shx", ""]) expect(lint(["git switch main", "# a; b"], language), language).toEqual([])
+    })
+
+    it("lints a fence indented under a list item and closes it at an indented closing fence", () => {
+      const text = ["1. step", "", `   ${TICKS}sh`, "   # a; b", `   ${TICKS}`, "   git switch main"].join("\n")
+      expect(lintSnippets(text, "doc.md")).toEqual([expect.stringMatching(/^doc\.md:4: .*semicolon/)])
+    })
+
+    it("ends the scan at the closing fence and scans a later fence again", () => {
+      const text = [fenced(["echo ok"]), "# a; b `c`", "git switch main", fenced(["# x < y"])].join("\n")
+      expect(lintSnippets(text, "doc.md")).toEqual([expect.stringMatching(/^doc\.md:7: .*less-than/)])
+    })
+
+    it("reports an unclosed fence at its opening line", () => {
+      expect(lintSnippets(`intro\n${TICKS}sh\necho ok\n`, "doc.md")).toEqual(["doc.md:2: unclosed sh fence opened at line 2"])
+      expect(lintSnippets(`${TICKS}bash\necho ok`, "doc.md")).toEqual(["doc.md:1: unclosed bash fence opened at line 1"])
+    })
+
+    it("handles CRLF files", () => {
+      expect(lintSnippets(fenced(["# a; b"]).replaceAll("\n", "\r\n"), "doc.md")).toHaveLength(1)
+      expect(lintSnippets(fenced(["echo ok"]).replaceAll("\n", "\r\n"), "doc.md")).toEqual([])
+    })
+  })
+
+  describe("wired into check-plan", () => {
+    const badReadme = `# Tasks\n\n${fenced(["# one; two", "git switch main"])}\n`
+    const badProtocol = `# Protocol\n\n${fenced(["echo x # note"])}\n`
+    const withDocs = (readme?: string, protocol?: string) => {
+      const root = makePlan([{ id: "T-M0-01" }], own({ id: "T-TRK-01" }))
+      if (readme !== undefined) writeFileSync(path.join(root, ".tasks", "README.md"), readme)
+      if (protocol !== undefined) writeFileSync(path.join(root, ".plan", "PROTOCOL.md"), protocol)
+      return root
+    }
+
+    it("returns snippetErrors with the file names, reads both files, and is [] when they are absent or clean", () => {
+      expect(checkPlan({ root: withDocs() }).snippetErrors).toEqual([])
+      expect(checkPlan({ root: withDocs(fenced(["echo ok"]), fenced(["echo ok"])) }).snippetErrors).toEqual([])
+      const both = checkPlan({ root: withDocs(badReadme, badProtocol) })
+      expect(both.snippetErrors).toEqual([
+        expect.stringMatching(/^\.plan\/PROTOCOL\.md:4: .*trailing comment/),
+        expect.stringMatching(/^\.tasks\/README\.md:4: .*semicolon/),
+        expect.stringMatching(/^\.tasks\/README\.md:5: git switch main must be guarded/),
+      ])
+      expect(checkPlan({ root: withDocs(badReadme) }).snippetErrors.map((error) => error.split(":")[0])).toEqual([".tasks/README.md", ".tasks/README.md"])
+    })
+
+    it("keeps snippet errors out of errors, so the tracker shim and the render are unchanged", () => {
+      const root = withDocs(badReadme, badProtocol)
+      expect(checkPlan({ root }).errors).toEqual([])
+      expect(capture(() => trackerShimMain(["--write"], root)).code).toBe(0)
+      expect(capture(() => trackerShimMain([], root)).code).toBe(0)
+    })
+
+    it("main exits 1 with one check-plan error line per snippet error, and still writes both trackers with --write", () => {
+      const root = withDocs(badReadme, badProtocol)
+      const run = capture(() => checkPlanMain(["--write"], root))
+      expect(run.code).toBe(1)
+      expect(run.out).toHaveLength(3)
+      expect(run.out.every((line) => line.startsWith("error check-plan: error: "))).toBe(true)
+      expect(run.out.join("\n")).not.toContain("tasks valid")
+      const plan = loadPlan(root)
+      expect(readFileSync(path.join(root, ".plan", "TRACKER.md"), "utf8")).toBe(renderTracker(plan))
+      expect(readFileSync(path.join(root, ".tasks", "TRACKER.md"), "utf8")).toBe(renderTasksTracker(plan, validatePlan(plan)))
+      // the same run on the clean fixture succeeds, so the exit 1 above is the snippet lint alone
+      expect(capture(() => checkPlanMain(["--write"], withDocs(fenced(["echo ok"]), fenced(["echo ok"]))))).toEqual({ code: 0, out: ["log check-plan: 3 tasks valid"] })
+    })
+
+    it("main without --write also exits 1 on a snippet error", () => {
+      const root = withDocs(badReadme)
+      capture(() => checkPlanMain(["--write"], withDocs()))
+      expect(capture(() => checkPlanMain([], root)).code).toBe(1)
+      expect(capture(() => checkPlanMain(["--check-trackers"], root)).code).toBe(1)
+    })
+  })
+
+  describe("the real docs", () => {
+    it("PROTOCOL.md and .tasks/README.md pass the lint, with sh fences present (the guard that fails the next bad edit)", () => {
+      for (const file of [".plan/PROTOCOL.md", ".tasks/README.md"]) {
+        const text = readFileSync(path.join(repoRoot, file), "utf8")
+        expect(text.length, file).toBeGreaterThan(1000)
+        expect(text.split(`${TICKS}sh`).length - 1, file).toBeGreaterThanOrEqual(2)
+        expect(lintSnippets(text, file), file).toEqual([])
+      }
+    })
+
+    it("the README claim guard prints a message before it exits", () => {
+      const readme = readFileSync(path.join(repoRoot, ".tasks", "README.md"), "utf8")
+      const guard = readme.split("\n").filter((line) => line.startsWith("grep -q '^status: todo$'"))
+      expect(guard).toHaveLength(1)
+      expect(guard[0]).toMatch(/echo "not claimable: the task is not status todo[^"]*"; exit 1; \}$/)
+    })
   })
 })

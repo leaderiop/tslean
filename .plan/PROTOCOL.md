@@ -92,7 +92,7 @@ until mkdir .git/tsl-main.lock 2>/dev/null; do sleep 2; done
 echo "<agent> claim $(date +%s)" > .git/tsl-main.lock/owner
 git switch main || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "git switch main failed: clean or stash the primary checkout, then redo from the top"; exit 1; }
 grep -q '^status: todo$' <task-file> || { rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock; echo "not claimable"; exit 1; }
-# edit ONLY <task-file>: status: claimed, owner, claimed_at, and ccr: <next free CCR-EL-NNN> if it will touch spec/
+# edit ONLY the task file: status: claimed, owner, claimed_at, and ccr (the next free CCR-EL-NNN) if it will touch spec/
 # regenerates BOTH trackers (.plan/TRACKER.md and .tasks/TRACKER.md)
 node scripts/check-plan.mjs --write
 git commit -m "plan(claim): <task-id> <title> [<your-id>]" -- <task-file> .plan/TRACKER.md .tasks/TRACKER.md
@@ -134,8 +134,8 @@ Every shell snippet in this protocol and in `.tasks/README.md` is run as a scrip
 
    ```sh
    # 1. create the new task file from the template (next free id in its phase or epic, status: todo)
-   # 2. .tasks root only: add the finding row to .tasks/FINDINGS.md, list the task in .tasks/epics/<EPIC>/README.md,
-   #    and add it to the depends_on of T-<EPIC>-EXIT
+   # 2. .tasks root only: add the finding row to .tasks/FINDINGS.md, list the task in the epic README under .tasks/epics,
+   #    and add it to the depends_on of the epic EXIT task
    # regenerates BOTH trackers (.plan/TRACKER.md and .tasks/TRACKER.md)
    node scripts/check-plan.mjs --write
    # a new file must be added by path first (see the sentence after this block)
