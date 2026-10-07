@@ -200,7 +200,7 @@ Both TRACKER files are regenerated artifacts of every plan commit on `main`: a c
      git switch main
      git merge --ff-only tsl/<task-id>-<slug>            # the branch already carries `status: done` and the handoff entry; for a `fulfils` pair, merge both
      node scripts/check-plan.mjs --write                  # regenerates BOTH trackers
-     git commit -m "<task-id>: regenerate both trackers (done)" -- .plan/TRACKER.md .tasks/TRACKER.md   # a squash merge puts these two paths in its one commit instead
+     git commit -m "<task-id>: regenerate both trackers (done)" -- .plan/TRACKER.md .tasks/TRACKER.md   # after `git merge --squash` use `git add .plan/TRACKER.md .tasks/TRACKER.md` and a plain `git commit -m "<task-id>: <summary> (CCR-EL-NNN)"` here: `-- <paths>` would commit only the two trackers and leave the squashed changes staged
      node scripts/check-plan.mjs --check-trackers         # must exit 0 on the merge result (check-step 10 on `main` fails otherwise)
      rm -f .git/tsl-main.lock/owner; rmdir .git/tsl-main.lock
      ```
