@@ -1005,6 +1005,44 @@ describe("snippet lint (T-TRK-30)", () => {
     })
   })
 
+  describe("review probes (T-TRK-30 review): mutants the first cases left alive", () => {
+    it("is linear on a long line with no # (the old trailing-comment pattern backtracked quadratically: 32 KB took 2 s)", () => {
+      const started = Date.now()
+      expect(lint(["echo " + "a ".repeat(100_000)])).toEqual([])
+      expect(lint(["echo " + "a".repeat(200_000)])).toEqual([])
+      expect(lint(["echo " + "a ".repeat(100_000) + "# note"])).toHaveLength(1)
+      expect(Date.now() - started).toBeLessThan(1500)
+    })
+
+    it("closes a fence at a closing line that ends in a carriage return (CRLF), and reports bad lines of the CRLF fence only", () => {
+      const text = [`${TICKS}sh`, "echo ok", TICKS, "# a; outside", `${TICKS}sh`, "# b; inside", TICKS].join("\r\n") + "\r\n"
+      expect(lintSnippets(text, "doc.md")).toEqual([expect.stringMatching(/^doc\.md:6: .*semicolon/)])
+    })
+
+    it("reports errors of two separate fences, and of one fence in order", () => {
+      const text = [fenced(["# a; b"]), "prose", fenced(["echo x # y", "git switch main"])].join("\n")
+      expect(lintSnippets(text, "doc.md").map((error) => error.split(":")[1])).toEqual(["2", "6", "7"])
+    })
+
+    it("accepts a second # inside a comment line, and $ or ${x} (no paren) in a comment", () => {
+      expect(lint(["# note # more", "# value $HOME and ${x} and $1"])).toEqual([])
+      expect(lint(["# value $(date)"])).toHaveLength(1)
+    })
+
+    it("accepts ${var#prefix}, $# and ${#arr} in code, and a # inside quotes is a documented rule (b) false positive", () => {
+      expect(lint(["echo ${var#prefix} ${var##*/} $# ${#arr[@]}", 'if [ $# -eq 0 ]; then echo ${#1}; fi'])).toEqual([])
+      expect(lint(['echo "a # b"'])).toHaveLength(1)
+    })
+
+    it("a snippet error is reported even when the plan itself has validation errors (the two checks are independent)", () => {
+      const root = makePlan([{ id: "T-M0-01", depends_on: ["T-M0-99"] }], own({ id: "T-TRK-01" }))
+      writeFileSync(path.join(root, ".tasks", "README.md"), fenced(["# one; two"]))
+      const result = checkPlan({ root })
+      expect(result.errors.length).toBeGreaterThan(0)
+      expect(result.snippetErrors).toHaveLength(1)
+    })
+  })
+
   describe("the real docs", () => {
     it("PROTOCOL.md and .tasks/README.md pass the lint, with sh fences present (the guard that fails the next bad edit)", () => {
       for (const file of [".plan/PROTOCOL.md", ".tasks/README.md"]) {
