@@ -1024,6 +1024,20 @@ describe("snippet lint (T-TRK-30)", () => {
       expect(lintSnippets(text, "doc.md").map((error) => error.split(":")[1])).toEqual(["2", "6", "7"])
     })
 
+    it("keeps a fence open at a fence-like line that carries an info string (only a bare closing fence closes it)", () => {
+      expect(lintSnippets([`${TICKS}sh`, `${TICKS}ts`, "# a; b", TICKS].join("\n"), "doc.md")).toEqual([expect.stringMatching(/^doc\.md:3: .*semicolon/)])
+    })
+
+    it("flags a trailing comment with no space after the # and reports a nested fence-open line as content of the open fence", () => {
+      expect(lint(["echo x #note", "echo y #"])).toHaveLength(2)
+      expect(lintSnippets([`${TICKS}sh`, "echo ok", `${TICKS}sh`].join("\n"), "doc.md")).toEqual(["doc.md:1: unclosed sh fence opened at line 1"])
+    })
+
+    it("requires exit 1 in the guard, not any exit", () => {
+      expect(lint(['git switch main || { echo "no"; exit 2; }'])).toHaveLength(1)
+      expect(lint(['git switch main || { echo "no"; exit; }'])).toHaveLength(1)
+    })
+
     it("accepts a second # inside a comment line, and $ or ${x} (no paren) in a comment", () => {
       expect(lint(["# note # more", "# value $HOME and ${x} and $1"])).toEqual([])
       expect(lint(["# value $(date)"])).toHaveLength(1)

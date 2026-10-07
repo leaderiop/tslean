@@ -14,8 +14,8 @@
 const FENCE_OPEN = /^\s*```(sh|bash|zsh|shell)\s*$/
 const FENCE_CLOSE = /^\s*```\s*$/
 const COMMENT_LINE = /^\s*#/
-// Linear: `/\S.*\s#/` backtracks quadratically on a long line with no `#` (a 32 KB line took 2 s). The first character after
-// the indentation is non-space, so a whitespace + `#` pair anywhere in the rest is exactly a `#` after non-space text.
+// Linear: `/\S.*\s#/` backtracks quadratically on a long line with no `#` (a 32 KB line took 2 s). This runs only on a line
+// that is not a comment line, so its first non-space character is not `#` and any whitespace + `#` pair follows non-space text.
 const TRAILING_COMMENT = /\s#/
 const SWITCH_MAIN = /git switch main(?![\w./-])/
 const GUARDED_SWITCH = /git switch main \|\| \{.*exit 1/
@@ -56,7 +56,7 @@ export function lintSnippets(text, file) {
     if (COMMENT_LINE.test(line)) {
       const hits = COMMENT_HAZARDS.filter((hazard) => hazard.test(line)).map((hazard) => hazard.name)
       if (hits.length > 0) report(`a comment line must not contain ${hits.join(", ")} (a pasted comment can run or redirect); reword it`)
-    } else if (TRAILING_COMMENT.test(line.trimStart())) {
+    } else if (TRAILING_COMMENT.test(line)) {
       report("a trailing comment: put the comment on its own line above the command")
     }
     if (SWITCH_MAIN.test(line) && !GUARDED_SWITCH.test(line)) {
