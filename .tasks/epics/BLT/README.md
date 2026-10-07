@@ -43,6 +43,8 @@ When BLT is done, adding a built-in means one catalogue row, one `FACADE` entry,
 | C03.27 | The standalone `TsirExpr` codec skips `validateForms` | T-BLT-26 |
 | C03.28 | The id-literal gate misreads a regex literal after `)` / `}` and cannot see a split-string id | T-BLT-27 |
 | C03.29 | Four surviving mutants of the T-BLT-09 gate and its wiring (the `@effect/` import prefix, the `--self-test` exit, the `APPEND_ONLY` catalogue-index entry, the step 83 module) | T-BLT-27 |
+| C03.30 | The id-literal gate reads a `/` after a postfix `!`, `++`, `--` as a regular expression, so an id after it is missed | T-BLT-28 |
+| C03.31 | The id-literal gate's assembled-text rule cannot see literals inside parentheses, an indexed array or a template substitution | T-BLT-28 |
 
 ## Decisions
 - **D-03, the catalogue design (Option A′).**
