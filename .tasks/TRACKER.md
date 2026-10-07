@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 12 | 2 | 0 | 0 | 0 | 0 | 16 | 0 | 30 | 53 % |
+| [TRK](epics/TRK/README.md) | 12 | 1 | 0 | 0 | 0 | 0 | 17 | 0 | 30 | 55 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 16 | 0 | 23 | 71 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 13 | 0 | 0 | 0 | 0 | 0 | 18 | 0 | 31 | 61 % |
 | [OUT](epics/OUT/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 6 | 0 | 11 | 52 % |
 | [SRC](epics/SRC/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 5 | 94 % |
-| **all** | 60 | 5 | 0 | 0 | 0 | 0 | 115 | 0 | 180 | 70 % |
+| **all** | 60 | 4 | 0 | 0 | 0 | 0 | 116 | 0 | 180 | 71 % |
 
-Sizes: S = 101, M = 57, L = 22 · remaining effort ≈ 66.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 101, M = 57, L = 22 · remaining effort ≈ 66 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -91,7 +91,7 @@ Sizes: S = 101, M = 57, L = 22 · remaining effort ≈ 66.5 agent-days (S = ½, 
 | T25 | Test stability. `packages/cli/test/report.test.ts` F6 asserts absolute wall-clock bounds:… | T-TRK-25 (`done`) | closed |
 | T26 | Test stability. The smt and cli tests that run a real Z3 solve or re-solve and were not c… | T-TRK-26 (`todo`) | open |
 | T27 | Three PROTOCOL text gaps found by the T-TRK-12 review: (a) §11 rule 9 ('Never edit a file… | T-TRK-27 (`done`) | closed |
-| T28 | Four snippet gaps found by the T-TRK-27 review (G1 to G3) and its filer (G4): (G1) `git s… | T-TRK-28 (`claimed`) | open |
+| T28 | Four snippet gaps found by the T-TRK-27 review (G1 to G3) and its filer (G4): (G1) `git s… | T-TRK-28 (`done`) | closed |
 | T29 | The census and check-step 14-determinism read the live `../qadi` working tree, which anot… | T-TRK-29 (`todo`) | open |
 | B1 | `ts-lean analyze` crashes (exit 1, no report) on `f(x: number, u: bigint)` with an `ensur… | T-BUG-01 (`done`) | closed |
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
@@ -266,7 +266,7 @@ Sizes: S = 101, M = 57, L = 22 · remaining effort ≈ 66.5 agent-days (S = ½, 
 - **W18** — T-BLT-09 ✓, T-RUN-05 ✓, T-OUT-03, T-SRC-04 ✓
 - **W19** — T-TRK-12 ✓, T-TRK-22 ✓, T-TRK-25 ✓, T-FLOW-21, T-BLT-11, T-BLT-12, T-BLT-22, T-BLT-23, T-BLT-27 ✓, T-RUN-06, T-CHK-12, T-OUT-10 ✓, T-SRC-EXIT
 - **W20** — T-TRK-27 ✓, T-BLT-14, T-OUT-07
-- **W21** — T-TRK-28, T-BLT-15
+- **W21** — T-TRK-28 ✓, T-BLT-15
 - **W22** — T-CHK-22, T-OUT-08
 - **W23** — T-FLOW-16
 - **W24** — T-FLOW-17, T-FLOW-20
@@ -324,7 +324,7 @@ T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T
 | [T-TRK-25](epics/TRK/tasks/T-TRK-25-report-wide-input-bounds-not-wall-clock.md) | The report wide-input tests (F6 seeded sweep and recorded()) prove boundedness by operation count or a same-process ratio, not by absolute wall-clock bounds, and still fail on a quadratic or unbounded walk | `done` | impl-T-TRK-25 | S |  | W19 | T-TRK-06, T-RUN-05 | D-01 | T25 | — |
 | [T-TRK-26](epics/TRK/tasks/T-TRK-26-smt-tests-bound-solver-per-call.md) | The remaining smt and cli tests that run a real Z3 solve or re-solve pass an explicit solver bound from one shared test constant, so Z3 `unknown` at high load cannot flake them and a real `unknown` is still a failure | `todo` | — | S |  | W29 | T-TRK-22, T-PIPE-07 | D-01 | T26 | — |
 | [T-TRK-27](epics/TRK/tasks/T-TRK-27-protocol-primary-checkout-rule-merge-guard-branch-trackers.md) | PROTOCOL §11 rule 9 allows the §5 plan commits, the §9 merge snippet guards a failed ff-only merge, and a branch-side tracker edit is a reviewer bounce | `done` | impl-T-TRK-27 | S |  | W20 | T-TRK-12 | D-01 | T27 | — |
-| [T-TRK-28](epics/TRK/tasks/T-TRK-28-protocol-snippets-guard-switch-main-run-as-script.md) | The PROTOCOL and .tasks/README claim, filing and merge snippets guard `git switch main`, carry no executable or unparseable comments, and are stated to be run as a script, never pasted | `claimed` | impl-T-TRK-28 | S |  | W21 | T-TRK-12, T-TRK-27 | D-01 | T28 | — |
+| [T-TRK-28](epics/TRK/tasks/T-TRK-28-protocol-snippets-guard-switch-main-run-as-script.md) | The PROTOCOL and .tasks/README claim, filing and merge snippets guard `git switch main`, carry no executable or unparseable comments, and are stated to be run as a script, never pasted | `done` | impl-T-TRK-28 | S |  | W21 | T-TRK-12, T-TRK-27 | D-01 | T28 | — |
 | [T-TRK-29](epics/TRK/tasks/T-TRK-29-census-reads-pinned-qadi-commit.md) | Every census run reads a pinned qadi commit exported from git into a scratch directory, so step 14-determinism and every `census cmp` acceptance line are deterministic and ../qadi drift stops being a failure | `todo` | — | M |  | W32 | T-TRK-16, T-PIPE-07, T-TRK-14, T-BLT-21, T-CLAIM-10, T-CHK-14 | D-01 | T29 | — |
 | [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W38 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29 | D-01, D-10, D-11, D-12 | — | — |
 
