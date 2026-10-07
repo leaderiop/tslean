@@ -3,7 +3,7 @@ id: T-BLT-27
 title: "Harden the built-in id gate: regex literals after ) and }, split-string ids, and four named tests for the surviving mutants"
 phase: BLT
 lane: process
-status: in-progress
+status: review
 owner: impl-T-BLT-27
 claimed_at: 2026-10-07T14:58Z
 size: M
@@ -95,12 +95,12 @@ export function run(argv?: string[]): number
 - **Deleted:** none.
 
 ## Acceptance criteria
-- [ ] `npx vitest run tests/check-builtin-ids.test.ts tests/check-plan.test.ts` exit 0.
-- [ ] `node scripts/check-builtin-ids.mjs` exit 0 and `node scripts/check-builtin-ids.mjs --self-test` exit 0.
-- [ ] Each of the seven named tests is red against its mutant (list: each mutant, the test that killed it).
-- [ ] Mutation of the final state: at least 15 probes, every survivor justified as equivalent.
-- [ ] `node scripts/check-plan.mjs` exit 0; `node scripts/check-plan.mjs --check-trackers` exit 0.
-- [ ] `pnpm check` exits 0 (the diff touches a check step and a test under `tests/`).
+- [x] `npx vitest run tests/check-builtin-ids.test.ts tests/check-plan.test.ts` exit 0.
+- [x] `node scripts/check-builtin-ids.mjs` exit 0 and `node scripts/check-builtin-ids.mjs --self-test` exit 0.
+- [x] Each of the seven named tests is red against its mutant (list: each mutant, the test that killed it).
+- [x] Mutation of the final state: at least 15 probes, every survivor justified as equivalent.
+- [x] `node scripts/check-plan.mjs` exit 0; `node scripts/check-plan.mjs --check-trackers` exit 0.
+- [x] `pnpm check` exits 0 (the diff touches a check step and a test under `tests/`).
 
 ## Pitfalls
 - `/` after `)`: `if (x) /re/.test(y)` is a regex but `foo(x) / 2` is a division; only the opener of the paren tells them apart. `}` after a template `${ ... }` is not a block end.
@@ -115,3 +115,23 @@ export function run(argv?: string[]): number
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-07T15:30Z · impl-T-BLT-27 · in-progress → review
+- Did: `scripts/check-builtin-ids.mjs`: the lexer keeps a stack of open brackets and classifies each closing `)` / `}` (`header`/`block` end a statement, so a `/` after them is a regex; `expr`/`object` end an expression, so it divides; `{` after `:` or an unbalanced close is `unknown`); an undecidable slash is read both ways (`lexBoth` returns `{ tokens, alts, truncated, truncatedLine }`, at most 16 forks per file, the 17th is an `id-literal` finding saying "ambiguous", never a hang; `lex` keeps its signature and returns the primary reading); a regex at the start of a `${` substitution is now a regex (two real files in the tree, `ownership/exact.ts:171` and `translate/stmt.ts:620`, were read as divisions before; both still clean); template recursion capped at depth 64. Rule (a) also reads assembled text: `+` chains of literals (non-literal operands empty), template chunks across substitutions (through the chain reader: a lone template is a chain of its chunks), `.concat(...)` chains, `[...].join(sep)`, reported as "assembled" at the line of the first piece, once per distinct fragment, never for a fragment a single piece already holds. `main(argv, io, deps = { selfTest })`. Header documents covered spellings and the closed residue. selfTest gained 13 samples. `scripts/check-steps/83-builtin-ids.mjs` exports `run(argv = [])` which returns `main(argv)` in process, and cites `node scripts/check-builtin-ids.mjs` in a comment because `check-dod-table` (DoD 47) looks for that command in the module text. `tests/check-builtin-ids.test.ts`: the five named tests (plus the undecided-slash test, the lexer-totality test and a sandbox gate run of the assembled rule); `tests/check-plan.test.ts`: the two named §8 tests (allow-list of the five templated extension points, asserted equal to the templated tokens §8 names).
+- Acceptance:
+  - red-first: against the T-BLT-09 file the regex, split-string, undecided-slash, totality, `main` and step-83 tests were red (7 of 16), the `@effect/` test and both `check-plan` tests green (they pin existing behaviour; their value is the mutants)
+  - `npx vitest run tests/check-builtin-ids.test.ts tests/check-plan.test.ts` -> exit 0, 2 files, 115 passed
+  - `node scripts/check-builtin-ids.mjs` -> exit 0; `node scripts/check-builtin-ids.mjs --self-test` -> exit 0 (no source change in `packages/*`; the gate stays green on the repository)
+  - `node spec/scripts/check-dod-table.mjs` -> exit 0 (first full-check run failed at step 11 here, fixed in 7e8c264f)
+  - `node scripts/check-plan.mjs` -> exit 0 (457 tasks; the two tracker warnings are the branch status flip, PROTOCOL §5). `node scripts/check-plan.mjs --check-trackers` -> exit 0 on the claim commit on main (3873b58c); exit 1 on the branch (stale trackers, expected: the status flip is not written on a branch)
+  - full `pnpm check` on 7e8c264f (the diff touches scripts/**), started at 1-minute load 23, exit 0, `run-check: all steps passed`, exactly 3 KNOWN-FAILURE lines (evaluate-decision differential), vitest 8488 passed / 3 failed (the baseline 3), step 83 ok in 200 ms, `check-builtin-ids.test.ts` 16 tests passed in the run
+  - mutants of "Why": drop `@effect/` prefix -> killed by the @effect test (and the self-test sample); `--self-test` forced to exit 0 -> killed by the `main --self-test` test; delete `builtins/es/index.ts` from APPEND_ONLY -> killed by both new check-plan tests; step 83 returning 0 / returning 1 / ignoring argv -> killed by the step-83 test; restoring the `)`/`}` divides rule -> killed by the regex test; dropping the assembled-text check, the `.concat` arm, the `.join` arm, the `+` chain -> killed by the split-string test
+- Tree: `19710f90797b4e5aea59ac7f4ccbf443accc4e7b` (7e8c264f; base 81903229, main after the T-OUT-10 claim)
+- Baseline-only: yes (the 3 evaluate-decision differential tests; nothing else failed)
+- Probes: 11 "Why" mutants (10 killed; the 11th, dropping the template-chunk record, survived and was an equivalent dead path: a lone template is already a one-element `+` chain, so the record was deleted) + 58 fresh probes of the near-final file (stack push dropped, header set minus each of if/while/for/with, `for await` header gone, both-readings off, primary read as division, alt reading regex, alt may fork, MAX_FORKS 15/17, truncation flag gone, chain broken at identifiers/groups/member/call suffix, first-piece line shifted, join line shifted, main default deps swapped / ignored, `:`-brace as object/block, id-before-brace as object, object-after-punct emptied, undefined-prev brace, each ENDS entry flipped, counts not popped, kind ignored on close, template non-last/last, `]` as regex, join default separator, separator ignored, trailing-comma pop gone, piece de-dup gone, chain start always / never after `+`, sort gone, report de-dup gone, alts not scanned, truncation not reported, string/template inner delimiters, `}` of `${` by stack length, depth guard gone, concat arg groups, dotted `if(`, `...{`, seed line, regex flags, regex after regex). First run: 44 killed, 14 survived. Each survivor got a test or a change: P02 (template `next`) -> `"x:" + `${a}` + "es/"` and `` `lib:${a}` + "es/" ``; P11 (alt reads second undecided slash as regex) -> the `[ ) / ``` plant; P21 -> multi-line `.join`; P28 -> `{` at file start; P38 -> `.join()` default separator; P42 -> one chain is one finding at its first line; P44 -> findings in line order; P50 -> `` `${(}lib:es/` ``; P51 -> 50000 nested `${` (stack overflow without the guard); P53 -> `o.if(x) / 2`; P54 -> `{ ...{ a: 1 } / 2`; P57 -> regex token text with flags; P58 -> `/a/ / 2`; P56 (seed line) was equivalent (never read) so the field was removed. All 13 retested: killed. Final state differs from the probed file by that one removed field and the new tests; every one of the 69 mutants is killed or removed as equivalent, no survivor.
+- Regenerated artifacts: unchanged (no translator, tsir, schema or fixture change; the generators were not run, `pnpm check` step 72/74/77 and the DRT gates passed on the tree)
+- Flakes: none seen (test-tree-purity passed in the full run)
+- Evidence: commits 468e7b6e, 7e8c264f on `tsl/T-BLT-27-harden-builtin-id-gate`; log `.tmp/pnpm-check.log` in the worktree (untracked)
+- Deviations: 1. `lexBoth` and `MAX_FORKS` are new exports (the interface block says existing signatures are unchanged; additions only). 2. Template literals as such have no separate rule: they are assembled through the chain reader (same behaviour, one path). 3. A file with more than 16 undecidable slashes yields a finding instead of an unread tail; the task text says "fail closed" and does not give the bound. 4. `pnpm check` ran the qadi census, which writes `../qadi/node_modules/.cache/tsl-census/**` (known T-TRK-16); nothing else under ../qadi. 5. Step 83 gained a comment citing the DoD 47 command (DoD table check reads module text); the spec row was not edited.
+- Open: none filed. Residue (documented in the header, not in a task): `x++ / 2` is read as a regex; an undecided slash inside a `${}` substitution is read as a regex only; `s += "es/"` across statements, `String.fromCharCode`, `.split().reverse()` and other string methods are outside the gate. A reviewer may want a task for statement-level string accumulation if the idiom ever appears.
+- Next: the reviewer re-runs the full `pnpm check` once; nothing is regenerated. Tracker regeneration and the status flip to done happen on main after merge.
