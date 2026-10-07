@@ -359,7 +359,6 @@ Sizes: S = 107, M = 135, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
-| [T-TRK-12](../.tasks/epics/TRK/tasks/T-TRK-12-federated-tracker-snippets.md) | Update claim/merge snippets for federated trackers (PROTOCOL §5/§9 and .tasks/README.md) | `claimed` | claude-impl-TRK12 | `.plan/PROTOCOL.md`, `.tasks/README.md` |
 | [T-TRK-24](../.tasks/epics/TRK/tasks/T-TRK-24-tsrunner-settle-tests-load-tolerant.md) | The drt tsrunner settle and timer-chain tests have load-tolerant bounds that still fail on a real regression | `claimed` | impl-T-TRK-24 | `packages/drt/test/tsrunner.test.ts` |
 | [T-BLT-27](../.tasks/epics/BLT/tasks/T-BLT-27-harden-builtin-id-gate.md) | Harden the built-in id gate: regex literals after ) and }, split-string ids, and four named tests for the surviving mutants | `claimed` | impl-T-BLT-27 | `scripts/check-builtin-ids.mjs`, `tests/check-builtin-ids.test.ts`, `scripts/check-steps/83-builtin-ids.mjs`, `tests/check-plan.test.ts` |
 | [T-CLAIM-EXIT](../.tasks/epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | impl-T-CLAIM-EXIT | `.tasks/reports/CLAIM-exit.md`, `.plan/GLOSSARY.md` |
