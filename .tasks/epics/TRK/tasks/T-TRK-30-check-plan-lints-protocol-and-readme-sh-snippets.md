@@ -3,9 +3,9 @@ id: T-TRK-30
 title: "check-plan lints every sh fence of PROTOCOL and .tasks/README: no unsafe comment character, no trailing comment, every git switch main guarded; the README claim guard prints a message"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-TRK-30
+claimed_at: 2026-10-07T16:06Z
 size: S
 priority: normal
 depends_on: [T-TRK-28]
