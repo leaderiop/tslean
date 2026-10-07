@@ -10,7 +10,7 @@
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 16 | 0 | 23 | 71 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 15 | 0 | 27 | 73 % |
+| [BLT](epics/BLT/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 16 | 0 | 27 | 74 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 8 | 93 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 11 | 67 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 13 | 0 | 0 | 0 | 0 | 0 | 18 | 0 | 31 | 61 % |
 | [OUT](epics/OUT/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 11 | 48 % |
 | [SRC](epics/SRC/README.md) | 1 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 44 % |
-| **all** | 62 | 6 | 0 | 0 | 0 | 0 | 108 | 0 | 176 | 68 % |
+| **all** | 62 | 5 | 0 | 0 | 0 | 0 | 109 | 0 | 176 | 68 % |
 
-Sizes: S = 99, M = 55, L = 22 · remaining effort ≈ 70.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 99, M = 55, L = 22 · remaining effort ≈ 70 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -30,6 +30,7 @@ Sizes: S = 99, M = 55, L = 22 · remaining effort ≈ 70.5 agent-days (S = ½, M
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-OUT-10](epics/OUT/tasks/T-OUT-10-smt-symbol-vs-tsir-id-review.md) | Verify that smt/names.ts decodeSymbol can never confuse a TSIR id with an SMT symbol (round-trip property test, fix if not) | soundness | S | smt | — |
+| [T-TRK-12](epics/TRK/tasks/T-TRK-12-federated-tracker-snippets.md) | Update claim/merge snippets for federated trackers (PROTOCOL §5/§9 and .tasks/README.md) |  | S | process | — |
 
 ## 3. External waits
 
@@ -116,12 +117,12 @@ Sizes: S = 99, M = 55, L = 22 · remaining effort ≈ 70.5 agent-days (S = ½, M
 | C02.4 | `externalReach` misses functions passed as values. | T-REF-01 (`done`) | closed |
 | C02.5 | Each declaration is emitted up to three times (module emission, `oracle.ts#translatorRefu… | T-REF-01 (`done`), T-OUT-01 (`done`) | closed |
 | C03.1 | Facts about built-ins sit in about 19 tables across front-end lowering, four ownership pa… | T-FLOW-11 (`done`), T-BLT-01 (`done`), T-BLT-02 (`done`), T-BLT-03 (`done`), T-BLT-04 (`done`), T-BLT-07 (`done`), T-BLT-11 (`todo`) | open |
-| C03.2 | At least six places parse model id strings by hand: regexes such as `(?:Readonly)?Array#p… | T-BLT-01 (`done`), T-BLT-05 (`done`), T-BLT-07 (`done`), T-BLT-09 (`claimed`), T-BLT-17 (`done`) | open |
+| C03.2 | At least six places parse model id strings by hand: regexes such as `(?:Readonly)?Array#p… | T-BLT-01 (`done`), T-BLT-05 (`done`), T-BLT-07 (`done`), T-BLT-09 (`done`), T-BLT-17 (`done`) | closed |
 | C03.3 | Owner aliases (Array/ReadonlyArray, Set/ReadonlySet, Map/ReadonlyMap, Object/ObjectConstr… | T-BLT-01 (`done`) | closed |
 | C03.4 | `ELEMENT_CALLBACKS` and `FOLD_CALLBACKS` match on the member name only and ignore the own… | T-BLT-02 (`done`) | closed |
 | C03.5 | Constructors sit outside the registry. `lib:es/Map#constructor` is created in `lower/expr… | T-BLT-08 (`done`) | closed |
 | C03.6 | The front end's shape checks (`unmodelledCallShape`, `typedShapeRejection`) and the trans… | T-BLT-03 (`done`), T-BLT-06 (`done`), T-BLT-07 (`done`), T-BLT-18 (`done`), T-BLT-19 (`done`), T-RUN-05 (`done`) | closed |
-| C03.7 | Adding one built-in touches two packages, the Lean library and the grids, across several … | T-BLT-09 (`claimed`) | open |
+| C03.7 | Adding one built-in touches two packages, the Lean library and the grids, across several … | T-BLT-09 (`done`) | closed |
 | C03.8 | Dead registry data: `LibraryModelEntry.arity` is never read, and six rows (`lib:es/Number… | T-BLT-03 (`done`) | closed |
 | C03.9 | **Soundness (R-Exact, ADR-EL-012).** `Object.hasOwn(p, "x")` and `Reflect.has(p, "x")` on… | T-BUG-05 (`done`), T-BLT-05 (`done`) | closed |
 | C03.10 | **Soundness (realm assumptions, spec 007 §10).** TSL-E310 is never enforced. `reflectedOp… | T-BUG-05 (`done`), T-BLT-05 (`done`) | closed |
@@ -257,7 +258,7 @@ Sizes: S = 99, M = 55, L = 22 · remaining effort ≈ 70.5 agent-days (S = ½, M
 - **W15** — T-FLOW-11 ✓, T-BLT-07 ✓, T-CLAIM-05 ✓, T-CHK-27 ✓
 - **W16** — T-FLOW-13 ✓, T-BLT-18 ✓, T-BLT-19 ✓, T-CHK-11 ✓, T-OUT-05 ✓
 - **W17** — T-BLT-08 ✓, T-CHK-24 ✓, T-CHK-28, T-OUT-06 ✓
-- **W18** — T-BLT-09, T-RUN-05 ✓, T-OUT-03, T-SRC-04
+- **W18** — T-BLT-09 ✓, T-RUN-05 ✓, T-OUT-03, T-SRC-04
 - **W19** — T-TRK-12, T-TRK-22 ✓, T-TRK-25, T-FLOW-21, T-BLT-11, T-BLT-12, T-BLT-22, T-BLT-23, T-RUN-06, T-CHK-12, T-OUT-10, T-SRC-EXIT
 - **W20** — T-BLT-14, T-OUT-07
 - **W21** — T-BLT-15
@@ -378,7 +379,7 @@ T-OUT-03 → T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T
 | [T-BLT-06](epics/BLT/tasks/T-BLT-06-tsir-0-3-form.md) | tsir/0.3: libCall.form records the selected call form, and 0.2 documents read losslessly | `done` | impl-T-BLT-06 | M |  | W12 | T-BLT-05, T-FLOW-03 | D-03, D-10, D-11 | C03.6 | — |
 | [T-BLT-07](epics/BLT/tasks/T-BLT-07-facade-by-form.md) | The translator and SMT emit by form: FACADE replaces the library tables | `done` | implementer-T-BLT-07 | M |  | W15 | T-BLT-06, T-FLOW-06, T-CHK-06, T-FLOW-09, T-FLOW-14, T-P2-55, T-PS-17, T-CHK-21 | D-03, D-10 | C03.1, C03.2, C03.6 | — |
 | [T-BLT-08](epics/BLT/tasks/T-BLT-08-constructor-forms.md) | Constructor forms: new Map(m), new Map(entries) and new Set(s) are translated and agree with Node; other arguments are refused | `done` | impl-T-BLT-08 | M |  | W17 | T-BLT-07, T-CHK-06, T-FLOW-06, T-P2-55, T-BLT-17, T-CHK-21, T-FLOW-11, T-BLT-18 | D-03, D-10, D-11 | C03.5, C03.11 | T-P2-59 |
-| [T-BLT-09](epics/BLT/tasks/T-BLT-09-close-the-catalogue.md) | Close the catalogue: parity test deleted, an id-literal gate, a form-to-spec check, and the process documents updated | `claimed` | impl-T-BLT-09 | S |  | W18 | T-TRK-17, T-BLT-08, T-TRK-01 | D-03, D-10 | C03.2, C03.7 | — |
+| [T-BLT-09](epics/BLT/tasks/T-BLT-09-close-the-catalogue.md) | Close the catalogue: parity test deleted, an id-literal gate, a form-to-spec check, and the process documents updated | `done` | impl-T-BLT-09 | S |  | W18 | T-TRK-17, T-BLT-08, T-TRK-01 | D-03, D-10 | C03.2, C03.7 | — |
 | [T-BLT-10](epics/BLT/tasks/T-BLT-10-optional-chain-length.md) | Lower `.length` under an optional chain through the built-in length rows | `done` | impl-T-BLT-10 | S |  | W8 | T-FLOW-04, T-OUT-01 | D-03 | C03.13 | — |
 | [T-BLT-11](epics/BLT/tasks/T-BLT-11-constructor-throw-and-freshness-widening.md) | Admit modelled-form constructors: `new Map()`/`new Set(xs)` are no throw site, an opaque `new X()` is a fresh temporary | `todo` | — | S |  | W19 | T-BLT-02, T-SRC-04 | D-03 | C03.1 | — |
 | [T-BLT-12](epics/BLT/tasks/T-BLT-12-optional-chain-method-calls.md) ★ | Lower method calls on an optional-chain receiver (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.get(k)`) instead of refusing them | `todo` | — | M |  | W19 | T-BLT-10, T-BLT-08, T-OUT-03, T-CHK-11 | D-03 | C03.14 | — |

@@ -3,7 +3,7 @@ id: T-BLT-09
 title: "Close the catalogue: parity test deleted, an id-literal gate, a form-to-spec check, and the process documents updated"
 phase: BLT
 lane: front
-status: review
+status: done
 owner: impl-T-BLT-09
 claimed_at: 2026-10-06T09:44:26Z
 size: S
@@ -118,14 +118,14 @@ node scripts/check-builtin-ids.mjs --self-test  # runs rules (a)–(c) on built-
 - **Kept unchanged (regression guards):** every catalogue, facade and e2e suite.
 
 ## Acceptance criteria
-- [ ] Gate green: `node scripts/check-builtin-ids.mjs` exits 0 on the repository, and `node scripts/check-builtin-ids.mjs --self-test` exits 0.
-- [ ] Gate red on a plant: `pnpm vitest run tests/check-builtin-ids.test.ts` → pass. The test plants `"x:es/Array#prototype.map"` in a temp copy of a `packages/front/src` file and expects exit 1 with that `file:line`.
-- [ ] Form-to-spec: rule (b) passes, and removing one `FormId` from spec 014 §6.3 makes it fail (shown in the test).
-- [ ] Parity test gone: `test ! -e packages/front/test/builtins-parity.test.ts` exits 0.
-- [ ] Step wired: `pnpm check` runs step 83 (visible in its output) and exits 0. `check-dod-table` accepts the new merge-gate row.
-- [ ] Process docs: `rg -n "packages/front/src/registry/<area>.ts" .plan/PROTOCOL.md .plan/CONVENTIONS.md` shows the line qualified as "library adapters only". `rg -n "builtins/es/<area>.ts" .plan/PROTOCOL.md .plan/CONVENTIONS.md` → matches in both.
-- [ ] C03.7 measured: the handoff records the dry-run's `git diff --stat` (expected: 1 catalogue data file, `facade.ts`, 1 Lean facade file, 1 grid script, plus generated grid output and tests).
-- [ ] `node scripts/check-plan.mjs` exits 0.
+- [x] Gate green: `node scripts/check-builtin-ids.mjs` exits 0 on the repository, and `node scripts/check-builtin-ids.mjs --self-test` exits 0.
+- [x] Gate red on a plant: `pnpm vitest run tests/check-builtin-ids.test.ts` → pass. The test plants `"x:es/Array#prototype.map"` in a temp copy of a `packages/front/src` file and expects exit 1 with that `file:line`.
+- [x] Form-to-spec: rule (b) passes, and removing one `FormId` from spec 014 §6.3 makes it fail (shown in the test).
+- [x] Parity test gone: `test ! -e packages/front/test/builtins-parity.test.ts` exits 0.
+- [x] Step wired: `pnpm check` runs step 83 (visible in its output) and exits 0. `check-dod-table` accepts the new merge-gate row.
+- [x] Process docs: `rg -n "packages/front/src/registry/<area>.ts" .plan/PROTOCOL.md .plan/CONVENTIONS.md` shows the line qualified as "library adapters only". `rg -n "builtins/es/<area>.ts" .plan/PROTOCOL.md .plan/CONVENTIONS.md` → matches in both.
+- [x] C03.7 measured: the handoff records the dry-run's `git diff --stat` (expected: 1 catalogue data file, `facade.ts`, 1 Lean facade file, 1 grid script, plus generated grid output and tests).
+- [x] `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
 - **Tests and goldens are exempt on purpose.** They must spell real ids to test the parser (D-03's gate wording: "outside … tests and goldens"). Scan only `packages/*/src`.
@@ -162,3 +162,16 @@ node scripts/check-builtin-ids.mjs --self-test  # runs rules (a)–(c) on built-
 ### 2026-10-06T13:50Z · reviewer-T-BLT-09 · review (pre-merge notes)
 - CCR renumbered: 216 is held by T-OUT-03 and 217 by T-SRC-04 (`grep -rn 'CCR-EL-21[6-9]' .tasks`), so this task's CCR is CCR-EL-218 in the task file, spec/README (revision 1.216 kept), EL-COMP-012 1.2 and EL-PROC-02 1.105. The implementer's entry above says 216 (historical; now 218).
 - Reviewer mutations (13 more): survivors `:es/` fragment dropped (equivalent: `lib:es/` also matches), `@effect/` import prefix dropped (no sample in self-test or test), `dist` skip and `.d.ts` exclusion (benign). Probe gaps of the lexer heuristic: a regex literal after `)` (`if (x) /lib:es\//.test(y)`) or after `}` is read as a division, and a split string (`"lib:" + "es/"`) is invisible; neither exists in the tree.
+
+### 2026-10-07T12:55Z · reviewer-T-BLT-09-2 · review → done
+- Did: independent review and merge. Rebased onto main 0b8a7702 (only plan amendments since the base, no conflicts, no spec/README conflict). Added two review tests (a `return /…/` regex literal in rule (a); a same-level sibling section is not read by rule (b)) that kill two lexer/section mutants. Ticked the acceptance criteria. CCR numbering verified consistent: `ccr: CCR-EL-218` here, `spec/README.md` 1.216, EL-COMP-012 1.2, EL-PROC-02 1.105 all say 218; 216 is T-OUT-03's and 217 T-SRC-04's; the implementer's earlier entry that says 216 is historical.
+- Acceptance: `node scripts/check-builtin-ids.mjs` exit 0; `--self-test` exit 0; `pnpm vitest run tests/check-builtin-ids.test.ts tests/vitest-projects.test.ts` exit 0; `test ! -e packages/front/test/builtins-parity.test.ts` exit 0; `node scripts/check-plan.mjs` exit 0; `node spec/scripts/check-dod-table.mjs` exit 0; the two `rg` process-doc checks match; all five `scripts/gen-*.mjs --check` exit 0; full `pnpm check` on the rebased tree: see the merge report.
+- Tree: see the merge commit; base main 0b8a7702.
+- Baseline-only: no.
+- Probes: 30+ gate mutations (previous reviewer 13, implementer 15, reviewer 2: 25 more). Survivors: dropping the `"x:es/"` fragment (equivalent, `":es/"` covers it); `@effect/` import prefix (no sample); `selfTest` exit code forced 0 (`main --self-test` exit path has no negative test, because the samples cannot be made to fail from outside); `APPEND_ONLY` entry for `builtins/es/index.ts` deleted (tests/check-plan.test.ts only checks entries are named in PROTOCOL §8, not the reverse); step module 83 returning 0 (no test runs the step module). Killed after the review tests: `return /re/` regex, same-level sibling section. `canonicalModelId` mutated (`prototype.` to `proto.`) is killed by `packages/front/test/origin.test.ts`.
+- Regenerated artifacts: unchanged.
+- Flakes: see the merge report (full check run at quiet load).
+- Evidence: commits on the branch.
+- Deviations: (1) EL-COMP-012 sentence + CCR-EL-218: accepted (rule (b) cannot pass without naming `String.split`; documentation only). (2) `touches` amended: accepted, the overlaps are real files the diff changes and `check-plan` is clean. (3) extra gate fragments (`:es/`, `Array#`): accepted, the grammar regex of `ref.ts` spells `/^(lib|x):es\//`. (4) tests call `main()` in process: accepted (avoids SPAWNING_TESTS and V8 against T-TRK-14/16, T-PIPE-07); the exit status is the one the script returns.
+- Open: known lexer heuristic gaps of rule (a), none present in the tree: a regex literal after `)` or `}` is read as a division, and a split string (`"lib:" + "es/"`) is invisible. Candidate hardening for a later gate task; not filed here.
+- Next: T-BLT-EXIT takes the C03.7 dry-run numbers from the implementer's entry (8 files, 25 insertions, 1 deletion).
