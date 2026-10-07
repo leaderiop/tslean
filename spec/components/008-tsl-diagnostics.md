@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.36 |
+> | Revision | 1.37 |
 > | Effective Date | 2026-10-04 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.37 (2026-10-07): CCR-EL-199 — T-CHK-12 (C09.10; D-09) registers `TSL-E005` in the loader block (it was reserved). A project whose configuration or source graph leaves the repository root (the tsconfig itself, an `include` or `files` entry, a relative import, a `paths`-mapped import) used to stop the run with `ts-lean internal error: source file is outside repository root` (or `project path is outside repository root`) from the first span built; the root is the unit of path identity (spans, source maps, declaration ids are repository-relative), so it is never widened silently and the project is refused at load instead, located at the tsconfig, naming each offending file relative to the root's parent. Library and `node_modules` files are not project sources and stay filtered. `TSL-E003` is now emitted for a tsconfig TypeScript could not open (it was `ts-lean internal error: TypeScript did not open project`). `TSL-E004` (a requested file outside the project) is the opposite direction and is unchanged. `TSL-E006`–`TSL-E009` stay reserved. |
 > | Change History | 1.36 (2026-10-06): CCR-EL-216 — T-OUT-03 (C05.6; D-05 Decision 7, D-10 §9) rebuilds backward functions as a mode of the main emitter and deletes the dormant `backward.ts`, so `TSL-E501` narrows to what the mode still refuses: a mutated parameter that is not proven uniquely owned (spec 007 §4) or that escapes (§3), and a function that passes its own parameter at a mutated position of a backward function without being a backward function over it. The fix column no longer promises that in-place updates are carried "once backward functions land": a function whose written parameters are all owned is emitted, and its caller writes the parameters back (an index write stays `TSL-E500`, a write-back inside a `try` stays `TSL-E505`). Review of the same change adds `TSL-E500` refusals at the call and lambda level (and widens the lambda write-back refusal to the lambda's own parameter, whose update would not reach the lambda's caller), no new code: a lambda that can throw, built inside a backward function before a write to a mutated parameter (its throw would carry the post-state at its creation, where JavaScript keeps the later write), and a call of a backward function that passes the same local, or a place inside another, at two mutated positions (the two write-backs would overwrite one another). |
 > | Change History | 1.35 (2026-10-06): CCR-EL-211 — T-BLT-08 (C03.5, C03.11; fulfils T-P2-59) adds the constructor-argument details of `TSL-E205`: `new Map(...)` and `new Set(...)` with an argument that is not a modelled form (a string, an iterator or other non-array iterable, an undefined/null/optional argument, a mismatched element type) are refused with the argument's kind in the message. |
 > | Change History | 1.34 (2026-10-05): CCR-EL-206 — T-CHK-06 (C09.2; T-P0-67) admits fixed tuples. `TSL-E115` now refuses exactly the tuples with an optional, rest or variadic member (its message names the first such member's kind and index) and a tuple whose member kinds cannot be read; a fixed tuple is mapped. `TSL-E500` is the refusal of the positions where a tuple meets an operation that would treat it as a list or a record: a read at a computed index (the members have different types), a `for…of`, an array row or external with a tuple receiver, `concat` with a tuple argument, `flat` over tuple elements, `===`/`!==`, a spread inside a tuple literal or of a tuple into an object, `.member` other than `length`, and `?.` over a tuple. A tuple converting to an array, or to a tuple of other member types, is `TSL-E512` (no conversion). A rest parameter typed by a fixed tuple (a declaration, a lambda, or a function type `(...a: [A, B]) => R`) is `TSL-E230`: a call passes the members as separate arguments. No new code. |
@@ -75,6 +76,17 @@ as a `compilerOption` assumption. API-backed checker and program handles are
 valid only inside the synchronous project callback; the loader closes their
 native process on both normal and exceptional callback exits.
 
+The repository root is the unit of path identity: spans, source maps and
+declaration ids are repository-relative. The loader therefore never widens it.
+A project whose `tsconfig.json`, or any source file of its program (an
+`include`/`files` entry, a relative or `paths`-mapped import), lies outside the
+root is refused with `TSL-E005` located at the project config, before any span is
+built; the message names each offending file relative to the root's parent (at
+most five, then a count). Default-library and `node_modules` files are not
+project sources and are not refused. A `tsconfig.json` TypeScript cannot open
+is `TSL-E003`. Neither refusal is an internal error: `extractProgram` returns a
+program with no modules and the located diagnostic, and the CLI exits 2.
+
 ## Loader block (`TSL-E001`–`TSL-E010`)
 
 | Code | Block | Meaning | Example | Fix hint |
@@ -83,7 +95,7 @@ native process on both normal and exceptional callback exits.
 | `TSL-E002` | loader | A required compiler option is missing or disabled. | `strict must be enabled.` | Enable `strict` and every required strictness option in `tsconfig.json`. |
 | `TSL-E003` | loader | The selected `tsconfig.json` is missing or invalid. | `Cannot read tsconfig.json.` | Pass an existing, valid `tsconfig.json` file. |
 | `TSL-E004` | loader | A requested file is outside the selected TypeScript project. | `src/example.ts is not included by the project.` | Include the file in the selected project or select its owning `tsconfig.json`. |
-| `TSL-E005` | loader | Reserved. | — | Do not emit. |
+| `TSL-E005` | loader | The project's configuration or a source file of its graph lies outside the repository root: the `tsconfig.json` itself, an `include` or `files` entry, or a relative or `paths`-mapped import. Library and `node_modules` files are not project sources. | `Project source outside the repository root: shared/a.ts (named by the tsconfig include or files)` | Select a `tsconfig.json` in a directory that contains every source file of the project, or keep the project's include, files, paths and imports inside its own directory. |
 | `TSL-E006` | loader | Reserved. | — | Do not emit. |
 | `TSL-E007` | loader | Reserved. | — | Do not emit. |
 | `TSL-E008` | loader | Reserved. | — | Do not emit. |

@@ -1,7 +1,8 @@
 // @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
-import { isAbsolute, relative, resolve } from "node:path"
+import { basename, dirname, relative, resolve } from "node:path"
 import type { Assumption, Diagnostic, SourceSpan } from "@ts-lean/tsir"
 
+import { relativeToRoot } from "./span.ts"
 import {
   DiagnosticCategory,
   checkerAdapter,
@@ -19,8 +20,24 @@ export interface ProjectInput {
 }
 
 export interface ProjectError extends Diagnostic {
-  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003"
+  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005"
   readonly typescriptCode?: number
+}
+
+/**
+ * A loader refusal that stops `withProject` before there is a project to hand to the callback: the tsconfig is
+ * outside the repository root (TSL-E005) or TypeScript did not open it (TSL-E003). It is a located refusal, never
+ * an internal error: `extractProgram` turns it into a program with no modules and the diagnostic; a caller of
+ * `withProject` catches it by class.
+ */
+export class ProjectRefusal extends Error {
+  readonly refusal: ProjectError
+
+  constructor(refusal: ProjectError) {
+    super(`${refusal.code}: ${refusal.message}`)
+    this.name = "ProjectRefusal"
+    this.refusal = refusal
+  }
 }
 
 export interface ProjectAdvisory {
@@ -69,12 +86,23 @@ function slash(path: string): string {
   return path.replaceAll("\\", "/")
 }
 
-function repoRelative(path: string, repoRoot: string): string {
-  const result = slash(relative(repoRoot, path))
-  if (result === "" || result === ".." || result.startsWith("../") || isAbsolute(result)) {
-    throw new Error(`ts-lean internal error: project path is outside repository root: ${path}`)
-  }
-  return result
+/** A path as a loader message names it: relative to the root's parent, so the root's own name is visible and no
+ * machine-specific prefix is printed. */
+function fromRootParent(path: string, repoRoot: string): string {
+  return slash(relative(dirname(repoRoot), path))
+}
+
+/** Where a diagnostic about `path` is located: the file when it is under the root, else the tsconfig (the only
+ * in-root place a diagnostic about a file outside the root can point at). */
+function locatedFile(path: string, repoRoot: string, tsconfig: string): string {
+  return relativeToRoot(slash(path), slash(repoRoot)) ?? configFile(tsconfig, repoRoot)
+}
+
+/** The repository-relative name of the tsconfig. A tsconfig outside the root is refused (TSL-E005) before any
+ * diagnostic is built; its refusal is located at the basename, the only repository-relative name left, and the
+ * message carries the path from the root's parent. */
+function configFile(tsconfig: string, repoRoot: string): string {
+  return relativeToRoot(slash(tsconfig), slash(repoRoot)) ?? basename(tsconfig)
 }
 
 function positionSpan(
@@ -87,13 +115,21 @@ function positionSpan(
   const sourceFile = diagnostic.fileName === undefined ? undefined : program.getSourceFile(diagnostic.fileName)
   const start = Math.max(0, diagnostic.pos)
   const position = sourceFile?.getLineAndCharacterOfPosition(start)
+  const inside = relativeToRoot(slash(fileName), slash(repoRoot)) !== undefined
   return {
-    file: repoRelative(fileName, repoRoot),
-    start,
-    end: Math.max(start, diagnostic.end),
-    line: (position?.line ?? 0) + 1,
-    column: (position?.character ?? 0) + 1,
+    file: locatedFile(fileName, repoRoot, tsconfig),
+    // A diagnostic about a file outside the root is located at the tsconfig, so its offsets would point into the wrong file.
+    start: inside ? start : 0,
+    end: inside ? Math.max(start, diagnostic.end) : 0,
+    line: inside ? (position?.line ?? 0) + 1 : 1,
+    column: inside ? (position?.character ?? 0) + 1 : 1,
   }
+}
+
+/** ` (in <path>, outside the repository root)` for a diagnostic about a file the root does not contain, else nothing. */
+function outsideNote(diagnostic: TypeScriptDiagnostic, repoRoot: string): string {
+  if (diagnostic.fileName === undefined || relativeToRoot(slash(diagnostic.fileName), slash(repoRoot)) !== undefined) return ""
+  return ` (in ${fromRootParent(diagnostic.fileName, repoRoot)}, outside the repository root)`
 }
 
 function messageText(diagnostic: TypeScriptDiagnostic): string {
@@ -110,7 +146,7 @@ function errorFromTypeScript(
   return {
     code: "TSL-E001",
     category: "error",
-    message: `Ill-typed file: TS${diagnostic.code}: ${messageText(diagnostic)}`,
+    message: `Ill-typed file: TS${diagnostic.code}: ${messageText(diagnostic)}${outsideNote(diagnostic, repoRoot)}`,
     span: positionSpan(diagnostic, program, repoRoot, tsconfig),
     hint: "Fix every error-category TypeScript diagnostic before extraction.",
     typescriptCode: diagnostic.code,
@@ -125,13 +161,13 @@ function advisoryFromTypeScript(
 ): ProjectAdvisory {
   return {
     typescriptCode: diagnostic.code,
-    message: messageText(diagnostic),
+    message: `${messageText(diagnostic)}${outsideNote(diagnostic, repoRoot)}`,
     span: positionSpan(diagnostic, program, repoRoot, tsconfig),
   }
 }
 
 function configSpan(tsconfig: string, repoRoot: string): SourceSpan {
-  return { file: repoRelative(tsconfig, repoRoot), start: 0, end: 0, line: 1, column: 1 }
+  return { file: configFile(tsconfig, repoRoot), start: 0, end: 0, line: 1, column: 1 }
 }
 
 function compilerOptionAssumptions(
@@ -165,6 +201,52 @@ function strictOptionError(options: CompilerOptions, tsconfig: string, repoRoot:
   }
 }
 
+/** At most this many offending files are named in the TSL-E005 message (the rest are counted). */
+const NAMED_OUTSIDE_FILES = 5
+
+interface OutsideFile {
+  readonly path: string
+  /** `root`: named by the tsconfig `include`/`files`; `import`: reached through an import. */
+  readonly via: "root" | "import"
+}
+
+/** The project's own source files that lie outside the repository root, sorted by path. Library and
+ * `node_modules` files are not project sources (`withProject` has already filtered them out of `sourceFiles`). */
+function outsideRootFiles(
+  sourceFiles: ReadonlyArray<SourceFile>,
+  rootFiles: ReadonlyArray<string>,
+  repoRoot: string,
+): ReadonlyArray<OutsideFile> {
+  const named = new Set(rootFiles.map(slash))
+  return sourceFiles
+    .filter((file) => relativeToRoot(slash(file.fileName), slash(repoRoot)) === undefined)
+    .map((file): OutsideFile => ({ path: file.fileName, via: named.has(slash(file.fileName)) ? "root" : "import" }))
+    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+}
+
+const OUTSIDE_HINT =
+  "Select a tsconfig.json in a directory that contains every source file of the project, or keep the project's include, files, paths and imports inside its own directory."
+
+/** TSL-E005 at the tsconfig: the project's source graph leaves the repository root. The root is the unit of path
+ * identity (spans, source maps, declaration ids), so it is never widened silently; the project is refused. */
+function outsideRootError(
+  outside: ReadonlyArray<OutsideFile>,
+  tsconfig: string,
+  repoRoot: string,
+): ProjectError {
+  const shown = outside.slice(0, NAMED_OUTSIDE_FILES).map((file) =>
+    `${fromRootParent(file.path, repoRoot)} (${file.via === "root" ? "named by the tsconfig include or files" : "imported by the project"})`,
+  )
+  const more = outside.length > shown.length ? `; and ${outside.length - shown.length} more` : ""
+  return {
+    code: "TSL-E005",
+    category: "error",
+    message: `Project source outside the repository root: ${shown.join("; ")}${more}`,
+    span: configSpan(tsconfig, repoRoot),
+    hint: OUTSIDE_HINT,
+  }
+}
+
 function collectProjectDiagnostics(
   program: Program,
   sourceFiles: ReadonlyArray<SourceFile>,
@@ -190,12 +272,28 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
   const repoRoot = resolve(input.repoRoot)
   const tsconfig = resolve(repoRoot, input.tsconfig)
 
+  if (relativeToRoot(slash(tsconfig), slash(repoRoot)) === undefined) {
+    throw new ProjectRefusal({
+      code: "TSL-E005",
+      category: "error",
+      message: `Project source outside the repository root: the tsconfig ${fromRootParent(tsconfig, repoRoot)} is not under the root`,
+      span: configSpan(tsconfig, repoRoot),
+      hint: OUTSIDE_HINT,
+    })
+  }
+
   return withApi(repoRoot, (api) => {
     const openStarted = performance.now()
     const snapshot = api.updateSnapshot({ openProjects: [tsconfig] })
     const project = snapshot.getProject(tsconfig) ?? snapshot.getProjects()[0]
     if (project === undefined) {
-      throw new Error(`ts-lean internal error: TypeScript did not open project ${tsconfig}`)
+      throw new ProjectRefusal({
+        code: "TSL-E003",
+        category: "error",
+        message: `Invalid TypeScript project configuration: TypeScript did not open ${fromRootParent(tsconfig, repoRoot)}`,
+        span: configSpan(tsconfig, repoRoot),
+        hint: "Pass an existing, valid tsconfig.json file.",
+      })
     }
     const programOpenMs = performance.now() - openStarted
     const { program, checker } = project
@@ -211,12 +309,15 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     const diagnosticsStarted = performance.now()
     const partitioned = partitionDiagnostics(collectProjectDiagnostics(program, sourceFiles))
     const diagnosticsMs = performance.now() - diagnosticsStarted
+    const outside = outsideRootFiles(sourceFiles, project.rootFiles, repoRoot)
+    const outsideError = outside.length === 0 ? [] : [outsideRootError(outside, tsconfig, repoRoot)]
     const strictError = strictOptionError(options, tsconfig, repoRoot)
     const loaded: LoadedProject = {
       program,
       adapter: checkerAdapter(checker),
       sourceFiles,
       errors: [
+        ...outsideError,
         ...(strictError === undefined ? [] : [strictError]),
         ...partitioned.errors.map((diagnostic) => errorFromTypeScript(diagnostic, program, repoRoot, tsconfig)),
       ],

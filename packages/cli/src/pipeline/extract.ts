@@ -1,4 +1,4 @@
-import { extractProgram } from "@ts-lean/front"
+import { extractProgram, loaderRefusals } from "@ts-lean/front"
 import type { ExtractResult } from "@ts-lean/front"
 import { ProjectRefused } from "../corpus.ts"
 
@@ -12,7 +12,7 @@ import { ProjectRefused } from "../corpus.ts"
  * command extracts through here, and `pipeline.test.ts` fails if another
  * file of `packages/cli/src` imports `extractProgram`. */
 export async function extractTypeValid(tsconfig: string, projectDir: string): Promise<ExtractResult> {
-  return extractProgram(tsconfig, {
+  const result = await extractProgram(tsconfig, {
     repoRoot: projectDir,
     onLoaded: (project) => {
       if (project.errors.length > 0) {
@@ -20,4 +20,11 @@ export async function extractTypeValid(tsconfig: string, projectDir: string): Pr
       }
     },
   })
+  // A project the loader could not even open for extraction (a source file or the tsconfig outside the root,
+  // TSL-E005; an unopened project, TSL-E003) comes back as a program with no modules and the located refusal.
+  const refusals = loaderRefusals(result)
+  if (refusals.length > 0) {
+    throw new ProjectRefused("project refused", refusals.map((d) => ({ code: d.code, message: d.message, span: d.span })))
+  }
+  return result
 }

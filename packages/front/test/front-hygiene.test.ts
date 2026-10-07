@@ -132,7 +132,10 @@ describe("the raw checker types are not exported by tsapi.ts", () => {
       }),
     )
     writeFileSync(path.join(root, "planted.ts"), source.replaceAll("<tsapi>", adapterModule))
-    return withProject({ repoRoot: root, tsconfig: "tsconfig.json" }, ({ errors }) => errors.map((error) => error.message))
+    // The planted file imports the real `tsapi.ts` from outside its temporary root, which the loader refuses as a
+    // project (TSL-E005, T-CHK-12; project-outside-root.test.ts). This test is about the checker's type errors, so
+    // that one refusal is not one of them.
+    return withProject({ repoRoot: root, tsconfig: "tsconfig.json" }, ({ errors }) => errors.filter((error) => error.code !== "TSL-E005").map((error) => error.message))
   }
 
   it("a planted file that uses only the adapter surface compiles (positive control)", () => {

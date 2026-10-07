@@ -24,6 +24,11 @@ export const CODES = {
     title: "File outside the project",
     hint: "Include the file in the selected TypeScript project or select its owning tsconfig.json.",
   },
+  "TSL-E005": {
+    block: "loader",
+    title: "Project source outside the repository root",
+    hint: "Select a tsconfig.json in a directory that contains every source file of the project, or keep the project's include, files, paths and imports inside its own directory.",
+  },
   "TSL-E200": {
     block: "expr",
     title: "Loose equality is outside the verified subset",

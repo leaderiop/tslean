@@ -25,7 +25,7 @@ import { CODES, type DiagnosticCode } from "../diagnostics.ts"
 import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { libraryRegistry, type LibraryRegistry } from "../registry/index.ts"
-import { withProject, type LoadedProject } from "../project.ts"
+import { ProjectRefusal, withProject, type LoadedProject, type ProjectError } from "../project.ts"
 import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarations, mapType, rollbackTypeMap, type CheckerType, type TypeMapContext } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe } from "../mono.ts"
 import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseArrayRestParameter, refuseDefaultParameter, refuseExpr, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
@@ -134,20 +134,51 @@ export async function extractProgram(
   const registry = await libraryRegistry
   const repoRoot = options?.repoRoot
   if (repoRoot === undefined) throw new Error("extractProgram: options.repoRoot is required")
-  return withProject({ repoRoot, tsconfig: tsconfigPath }, (project) => {
-    options?.onLoaded?.(project)
-    const result = buildProgram(project, registry, tsconfigPath, repoRoot, options?.onlyModule, options?.keepReceiverMutation === true, options?.keepEffectComputations === true)
-    // What code the model does not run can write is refused (T-P2-56). The
-    // production wrapper does it inside `annotate`, after the ownership
-    // refusals (a refused initializer is unmodelled code too).
-    if (options?.annotate === undefined) refuseUnmodelledModuleState(result.program, project, result.outcomes as DeclarationOutcome[], repoRoot)
-    options?.annotate?.(result.program, project, result.outcomes as DeclarationOutcome[])
-    // Every extraction result is well-scoped TSIR (T-P0-54, EL-COMP-005 §5.1):
-    // a violation is a front-end bug and fails the extraction, never an
-    // `extracted` outcome whose Lean names a binding it does not have.
-    assertWellScoped(result.program)
-    return { program: withContentHash(result.program), outcomes: result.outcomes }
-  })
+  try {
+    return withProject({ repoRoot, tsconfig: tsconfigPath }, (project) => {
+      options?.onLoaded?.(project)
+      // A project whose source files leave the root has no program to build: every span is repository-relative
+      // (TSL-E005), so the refusal is the whole result, not a throw from the first span.
+      const unextractable = project.errors.filter((error) => error.code === "TSL-E005")
+      if (unextractable.length > 0) return refusedExtraction(tsconfigPath, project.options, unextractable)
+      const result = buildProgram(project, registry, tsconfigPath, repoRoot, options?.onlyModule, options?.keepReceiverMutation === true, options?.keepEffectComputations === true)
+      // What code the model does not run can write is refused (T-P2-56). The
+      // production wrapper does it inside `annotate`, after the ownership
+      // refusals (a refused initializer is unmodelled code too).
+      if (options?.annotate === undefined) refuseUnmodelledModuleState(result.program, project, result.outcomes as DeclarationOutcome[], repoRoot)
+      options?.annotate?.(result.program, project, result.outcomes as DeclarationOutcome[])
+      // Every extraction result is well-scoped TSIR (T-P0-54, EL-COMP-005 §5.1):
+      // a violation is a front-end bug and fails the extraction, never an
+      // `extracted` outcome whose Lean names a binding it does not have.
+      assertWellScoped(result.program)
+      return { program: withContentHash(result.program), outcomes: result.outcomes }
+    })
+  } catch (error) {
+    // The loader refused before there was a project (the tsconfig is outside the root, or TypeScript did not open it).
+    if (error instanceof ProjectRefusal) return refusedExtraction(tsconfigPath, {}, [error.refusal])
+    throw error
+  }
+}
+
+/** The result for a project the loader refused and could not extract: no modules, no outcomes, and the located
+ * refusals as program diagnostics (`loaderRefusals` reads them back). */
+function refusedExtraction(
+  tsconfigPath: string,
+  compilerOptions: object,
+  refusals: ReadonlyArray<ProjectError>,
+): ExtractResult {
+  const program: Omit<TsirProgram, "contentHash"> = {
+    schemaVersion: SCHEMA_VERSION,
+    project: {
+      tsconfig: tsconfigPath,
+      compilerOptions: serializableOptions(compilerOptions as Record<string, unknown>),
+      typescriptVersion: TYPESCRIPT_VERSION,
+    },
+    dependencies: {},
+    modules: [],
+    diagnostics: refusals.map(({ code, category, message, span, hint }) => ({ code, category, message, span, ...(hint === undefined ? {} : { hint }) })),
+  }
+  return { program: withContentHash(program), outcomes: [] }
 }
 
 function identifierText(node: Node): string | undefined {

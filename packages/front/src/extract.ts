@@ -6,7 +6,7 @@
  * (`@ts-ignore`/`@ts-expect-error` comments, `any` values, number inputs,
  * casts, non-null assertions) is an explicit assumption (T-P0-10, TSL-S4). */
 import { writeFileSync } from "node:fs"
-import type { DiagnosticCode } from "./diagnostics.ts"
+import { CODES, type DiagnosticCode } from "./diagnostics.ts"
 import { idModule, idName } from "@ts-lean/tsir"
 import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import type { LoadedProject } from "./project.ts"
@@ -196,6 +196,13 @@ export async function extractProgram(
     options.repoRoot,
     registry,
   )
+}
+
+/** The loader refusals (the `loader` block of spec 008) a result carries: a project the loader refused and could not
+ * extract (TSL-E003 unopened, TSL-E005 outside the repository root) is a program with no modules and the located
+ * diagnostic. A caller that must not proceed past a refused project (the CLI's `extractTypeValid`) reads them here. */
+export function loaderRefusals(result: ExtractResult): readonly Diagnostic[] {
+  return result.program.diagnostics.filter((d) => (CODES as Record<string, { readonly block: string }>)[d.code]?.block === "loader")
 }
 
 /** The `any` walk of every module of the program (by module path). */

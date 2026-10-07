@@ -14,9 +14,22 @@ function isAbsolute(path: string): boolean {
   return path.startsWith("/") || /^[A-Za-z]:\//.test(path)
 }
 
-function relativeFile(fileName: string, repoRoot: string): string {
+/**
+ * The repository-relative form of an absolute file name, or `undefined` when the file lies outside `repoRoot`
+ * (the one rule `relativeFile` throws on, and the one the loader refuses a project for, TSL-E005). Windows-style
+ * paths compare case-insensitively. A relative input has no root to be inside of: callers pass absolute names.
+ */
+export function relativeToRoot(fileName: string, repoRoot: string): string | undefined {
   const file = slash(fileName)
   const root = withoutTrailingSlash(slash(repoRoot))
+  const insensitive = /^[A-Za-z]:\//.test(file) || /^[A-Za-z]:\//.test(root)
+  const comparedFile = insensitive ? file.toLowerCase() : file
+  const comparedRoot = insensitive ? root.toLowerCase() : root
+  return comparedFile.startsWith(`${comparedRoot}/`) ? file.slice(root.length + 1) : undefined
+}
+
+function relativeFile(fileName: string, repoRoot: string): string {
+  const file = slash(fileName)
 
   if (!isAbsolute(file)) {
     if (file === "" || file.split("/").some((part) => part === "..")) {
@@ -25,15 +38,13 @@ function relativeFile(fileName: string, repoRoot: string): string {
     return file.replace(/^\.\//, "")
   }
 
-  const insensitive = /^[A-Za-z]:\//.test(file) || /^[A-Za-z]:\//.test(root)
-  const comparedFile = insensitive ? file.toLowerCase() : file
-  const comparedRoot = insensitive ? root.toLowerCase() : root
-  const prefix = `${comparedRoot}/`
-  if (!comparedFile.startsWith(prefix)) {
+  // Invariant: the loader (project.ts) refuses a project whose source files leave the root (TSL-E005)
+  // before any span is built, so no lowering code reaches this throw (project-outside-root.test.ts).
+  const relative = relativeToRoot(fileName, repoRoot)
+  if (relative === undefined) {
     throw new Error(`ts-lean internal error: source file is outside repository root: ${fileName}`)
   }
-
-  return file.slice(root.length + 1)
+  return relative
 }
 
 /** Convert a native TypeScript node span to the stable TSIR source contract. */
