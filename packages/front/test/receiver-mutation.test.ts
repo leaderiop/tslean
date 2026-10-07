@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr } from "@ts-lean/tsir"
+import { catalogueRows } from "@ts-lean/tsir/builtins"
 import { WRITERS, writerOf, type Writer } from "./support/writers.ts"
 import { findReceiverMutations, refuseReceiverMutation } from "../src/lower/receiver-mutation.ts"
 import { extractProgram } from "../src/extract.ts"
@@ -259,6 +260,49 @@ describe("T-P0-47 the check over TSIR: every catalogue writer x operand kind", (
       for (const [kind, operand] of FRESH_OPERANDS) {
         expect(findReceiverMutations([{ k: "expr", expr: call(idOf(member), operand, member) }], PARAMS), `${member.owner}.${member.member} on ${kind}`).toEqual([])
       }
+    }
+  })
+
+  // T-BLT-11: a constructor is a fresh temporary whichever node spells it. The front lowers `new Map` / `new Set` to a modelled
+  // `libCall` (one per form, with its argument), but an `extCall` constructor (the opaque `new X()`) allocates its result too: the
+  // catalogue row of every constructor says `fresh`, so no owner is judged by name and none is a shared operand.
+  const CONSTRUCTOR_FORMS: ReadonlyArray<readonly [string, string, readonly TsirExpr[]]> = [
+    ["lib:es/Map#constructor", "Map.new", []],
+    ["lib:es/Map#constructor", "Map.new:copy", [varOf("l:p")]],
+    ["lib:es/Map#constructor", "Map.new:entries", [freshArray]],
+    ["lib:es/Set#constructor", "Set.new", []],
+    ["lib:es/Set#constructor", "Set.new:array", [varOf("l:p")]],
+    ["lib:es/Set#constructor", "Set.new:copy", [varOf("l:p")]],
+  ]
+  const constructors = catalogueRows().filter((row) => row.ref.placement === "constructor")
+
+  it("accepts each mutating member on a modelled constructor of every form, whatever it was built from", () => {
+    for (const member of WRITERS.filter((m) => !m.indirect)) {
+      for (const [model, form, args] of CONSTRUCTOR_FORMS) {
+        const operand: TsirExpr = { k: "libCall", model: model as never, form: form as never, receiver: null, args, ...container }
+        expect(findReceiverMutations([{ k: "expr", expr: call(idOf(member), operand, member) }], PARAMS), `${member.owner}.${member.member} on ${form}`).toEqual([])
+      }
+    }
+  })
+
+  it("accepts each mutating member on an opaque constructor (an extCall) of every catalogue owner and of an owner the catalogue does not list", () => {
+    expect(constructors.length).toBeGreaterThan(20)
+    const ids = [...constructors.map((row) => `x:es/${row.ref.owner}#constructor`), "x:es/Unlisted#constructor"]
+    for (const member of WRITERS.filter((m) => !m.indirect)) {
+      for (const id of ids) {
+        for (const args of [[], [varOf("l:p")]]) {
+          const operand: TsirExpr = { k: "extCall", ext: id as never, args, ...container }
+          expect(findReceiverMutations([{ k: "expr", expr: call(idOf(member), operand, member) }], PARAMS), `${member.owner}.${member.member} on new ${id}`).toEqual([])
+        }
+      }
+    }
+  })
+
+  it("controls: the same ids spelled as members are not fresh (a method of a Map or Set, a static of an unlisted owner)", () => {
+    const push = WRITERS.find((m) => m.owner === "Array" && m.member === "push")!
+    for (const id of ["x:es/Map#prototype.get", "x:es/Set#prototype.has", "x:es/Unlisted#prototype.make", "x:es/UnlistedConstructor#make"]) {
+      const operand: TsirExpr = { k: "extCall", ext: id as never, receiver: varOf("l:p"), args: [], ...container }
+      expect(findReceiverMutations([{ k: "expr", expr: call(idOf(push), operand, push) }], PARAMS), id).toHaveLength(1)
     }
   })
 

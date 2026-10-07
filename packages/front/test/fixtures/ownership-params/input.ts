@@ -71,3 +71,57 @@ export const safeCallbackAfterMut = (b: Bag, xs: number[]): number[] => {
   b.n = 1
   return xs.map((x) => x + 1)
 }
+
+// --- constructors of modelled form after the mutation (T-BLT-11) --------------
+//
+// `new Map()`, `new Set()`, `new Set(array)` and the copy / entries forms allocate and read
+// their argument, and ECMA-262 §24.1.1.1 / §24.2.1.1 gives them no throw path for a well-typed
+// argument (the front admits no other argument: an iterator or a string is refused TSL-E205), so a
+// constructor after the first mutation is not a throw site. Node agrees: each function below
+// returns normally and keeps its write.
+
+export const emptySetAfterMut = (b: Bag): number => {
+  b.n = 1
+  return new Set<number>().size
+}
+
+export const emptyMapAfterMut = (b: Bag): number => {
+  b.n = 1
+  return new Map<string, number>().size
+}
+
+export const setOfArrayAfterMut = (b: Bag, xs: number[]): number => {
+  b.n = 1
+  return new Set(xs).size
+}
+
+export const setCopyAfterMut = (b: Bag, s: ReadonlySet<number>): number => {
+  b.n = 1
+  return new Set(s).size
+}
+
+export const mapCopyAfterMut = (b: Bag, m: ReadonlyMap<string, number>): number => {
+  b.n = 1
+  return new Map(m).size
+}
+
+export const mapEntriesAfterMut = (b: Bag, kvs: [string, number][]): number => {
+  b.n = 1
+  return new Map(kvs).size
+}
+
+/** In a loop: the constructor is in the repeated region, with the mutation. */
+export const setInLoopAfterMut = (b: Bag, xs: number[]): number => {
+  let total = 0
+  for (const x of xs) {
+    b.n = x
+    total += new Set(xs).size
+  }
+  return total
+}
+
+/** Control: a constructor next to a real throw site is still refused. */
+export const setThenRepeatAfterMut = (b: Bag, xs: number[], s: string, k: number): number => {
+  b.n = 1
+  return new Set(xs).size + s.repeat(k).length
+}

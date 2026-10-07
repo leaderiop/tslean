@@ -3,7 +3,7 @@ id: T-BLT-11
 title: "Admit modelled-form constructors: `new Map()`/`new Set(xs)` are no throw site, an opaque `new X()` is a fresh temporary"
 phase: BLT
 lane: front
-status: claimed
+status: in-progress
 owner: impl-T-BLT-11
 claimed_at: 2026-10-07T15:39Z
 size: S

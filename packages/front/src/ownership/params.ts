@@ -1,6 +1,6 @@
 import { PRIMITIVE_KINDS, exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts, type DeclId, type LocalId, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { paramMutationFacts } from "../effects.ts"
-import { builtinCallOf, builtinRef, builtinRow, libCallThrows, type TypeResolver } from "@ts-lean/tsir/builtins"
+import { builtinCallOf, builtinRef, libCallThrows, type TypeResolver } from "@ts-lean/tsir/builtins"
 import { programTypeResolver } from "../throws.ts"
 import type { LibraryRegistry } from "../registry/index.ts"
 import { argumentOwnershipOracle, type ArgumentOwnership } from "./local.ts"
@@ -225,7 +225,7 @@ function stringifiesWithoutUserCode(type: TsirType | undefined): boolean {
  * Decision (recorded in the T-P0-41 handoff, T-BLT-02): an ES built-in call
  * (`x:es/…`, or a `lib:es/…` model) throws as its catalogue row says
  * (`@ts-lean/tsir/builtins`: the `throws` rule of an `extCall`'s row, the selected
- * form's named error for an ES `libCall`, `libCallThrows`); a package model
+ * form's named error for an ES `libCall`, `libCallThrows`, which a modelled constructor (`new Set(xs)`) follows too: T-BLT-11); a package model
  * (`pkg:…` `libCall`) throws exactly when its registry entry records `throws`
  * (T-P0-18), and every library call is a throw site when no registry is
  * supplied or the registry does not know the model; every other external (a package export,
@@ -242,9 +242,9 @@ export function externalMayThrow(expr: Extract<TsirExpr, { k: "extCall" | "libCa
     if (entry === undefined) return true
     const ref = builtinRef(expr.model)
     if (ref === undefined) return entry.throws !== undefined
-    // A constructor (`new Map()` / `new Set(xs)`) is a throw site by its row's own throw rule (it allocates and may
-    // run user code): admitting it by its call form, which records no error, would loosen TSL-E307.
-    if (ref.placement === "constructor") return builtinRow(ref).facts.throws.k !== "never"
+    // The selected FORM decides, a constructor included (T-BLT-11): `new Map()`, `new Set(xs)`, `new Map(m)` record no
+    // error, so they are no throw site (ECMA-262 §24.1.1.1 / §24.2.1.1 on the argument kinds the forms accept). A call no
+    // form accepts (`form: null`) is `"unknown"`: a throw site.
     return libCallThrows(expr, sites.types) !== null
   }
   const call = builtinCallOf(expr)

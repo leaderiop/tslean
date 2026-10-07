@@ -585,14 +585,45 @@ describe("throw sites: externals, library models, function values (T-P0-41)", ()
     expect(codes([store, expr(lib(silent.id, 50))])).toEqual(["TSL-E307"])
   })
 
-  it("an ES constructor libCall (`new Map()`, `new Set(xs)`) is a throw site by its row, though the registry now has an entry for it (T-BLT-03)", async () => {
+  // T-BLT-11: a modelled constructor is judged by its selected FORM, like every other ES `libCall`
+  // (`libCallThrows`): no form of `Map` / `Set` records an error (ECMA-262 §24.1.1.1 / §24.2.1.1 on the
+  // argument kinds the forms accept), so building one after the first mutation is no throw site. Node
+  // agrees (the `ownership-params` fixture's `*AfterMut` constructors run to completion and keep the write).
+  const CONSTRUCTOR_FORMS: ReadonlyArray<readonly [string, string]> = [
+    ["lib:es/Map#constructor", "Map.new"],
+    ["lib:es/Map#constructor", "Map.new:copy"],
+    ["lib:es/Map#constructor", "Map.new:entries"],
+    ["lib:es/Set#constructor", "Set.new"],
+    ["lib:es/Set#constructor", "Set.new:array"],
+    ["lib:es/Set#constructor", "Set.new:copy"],
+  ]
+  const construct = (model: string, form: string | null, start: number): TsirExpr =>
+    ({ k: "libCall", model: model as never, form: form as never, receiver: null, args: [], type: num, span: at(start) }) as TsirExpr
+
+  it.each(CONSTRUCTOR_FORMS)("%s of form %s after the first mutation is not a throw site (T-BLT-11; was TSL-E307)", async (model, form) => {
     const registry = await libraryRegistry
-    for (const model of ["lib:es/Map#constructor", "lib:es/Set#constructor"]) {
-      expect(registry.get(model as never)?.status, model).toBe("modelled")
-      const construct: TsirExpr = { k: "libCall", model: model as never, form: model === "lib:es/Map#constructor" ? "Map.new" : "Set.new", receiver: null, args: [], type: num, span: at(50) }
-      expect(codes([store, expr(construct)], registry), model).toEqual(["TSL-E307"])
-      expect(codes([expr(construct), store], registry), model).toEqual([])
+    expect(registry.get(model as never)?.status, model).toBe("modelled")
+    expect(codes([store, expr(construct(model, form, 50))], registry)).toEqual([])
+    expect(codes([expr(construct(model, form, 5)), store], registry)).toEqual([])
+    // The loop back-edge: the constructor is in the repeated region, with the mutation.
+    expect(codes([whileLoop([store, expr(construct(model, form, 50))])], registry)).toEqual([])
+  })
+
+  it("a constructor next to a real throw site is still refused; the form is what decides", async () => {
+    const registry = await libraryRegistry
+    for (const [model, form] of CONSTRUCTOR_FORMS) {
+      expect(codes([store, expr(construct(model, form, 50)), expr(ext("x:es/JSON#parse", 60, [lit(1, 61)], undefined))], registry), form).toEqual(["TSL-E307"])
     }
+    // A constructor call no form accepts (`form: null`) is a throw site, as is every ES libCall without a form...
+    for (const model of ["lib:es/Map#constructor", "lib:es/Set#constructor", "lib:es/Date#constructor"]) {
+      expect(codes([store, expr(construct(model, null, 50))], registry), model).toEqual(["TSL-E307"])
+    }
+    // ... a model the registry does not know, and the same call without a registry.
+    expect(codes([store, expr(construct("lib:es/Nowhere#constructor", "Map.new", 50))], registry)).toEqual(["TSL-E307"])
+    expect(codes([store, expr(construct("lib:es/Map#constructor", "Map.new", 50))])).toEqual(["TSL-E307"])
+    // The opaque form of the same constructor (an `extCall`) keeps the row's `always`: nothing says which argument it got.
+    expect(codes([store, expr(ext("x:es/Map#constructor", 50, [], undefined))], registry)).toEqual(["TSL-E307"])
+    expect(codes([store, expr(ext("x:es/Set#constructor", 50, [lit(1, 51)], undefined))], registry)).toEqual(["TSL-E307"])
     // Control: a modelled ES method whose selected form throws nothing is not one.
     const arr = { k: "array", elem: num, readonly: false } as const
     const flat: TsirExpr = { k: "libCall", model: "lib:es/Array#prototype.flat" as never, form: "Array.flat", receiver: { k: "var", ref: "l:mut_p" as never, type: arr, span: at(50) }, args: [], type: arr, span: at(50) }
@@ -676,6 +707,29 @@ describe("throw sites: externals, library models, function values (T-P0-41)", ()
     expect(codes([expr(ext("x:es/ArrayConstructor#from", 5, [lit(1, 6)], undefined)), store])).toEqual([])
   })
 
+  // Node agrees with the verdicts above (T-BLT-11): each constructor after a mutation runs to completion and the
+  // write survives (JavaScript keeps it); the control, which the front still refuses, throws and keeps it too.
+  it("Node: a modelled constructor after the first mutation never throws, and the write is kept", async () => {
+    const fixture = (await import("./fixtures/ownership-params/input.ts")) as unknown as Record<string, (...args: any[]) => unknown>
+    const bag = () => ({ n: 0, items: [] as number[] })
+    const run = (name: string, ...args: unknown[]): { result: unknown; n: number } => {
+      const b = bag()
+      const result = fixture[name]!(b, ...args)
+      return { result, n: b.n }
+    }
+    expect(run("emptySetAfterMut")).toEqual({ result: 0, n: 1 })
+    expect(run("emptyMapAfterMut")).toEqual({ result: 0, n: 1 })
+    expect(run("setOfArrayAfterMut", [3, 1, 3])).toEqual({ result: 2, n: 1 })
+    expect(run("setCopyAfterMut", new Set([1, 2]))).toEqual({ result: 2, n: 1 })
+    expect(run("mapCopyAfterMut", new Map([["a", 1]]))).toEqual({ result: 1, n: 1 })
+    expect(run("mapEntriesAfterMut", [["a", 1], ["a", 2]])).toEqual({ result: 1, n: 1 })
+    expect(run("setInLoopAfterMut", [1, 2, 2])).toEqual({ result: 6, n: 2 })
+    // The control: the `repeat` throws (RangeError) after the first write, which JavaScript keeps.
+    const b = bag()
+    expect(() => fixture.setThenRepeatAfterMut!(b, [1], "x", -1)).toThrow(RangeError)
+    expect(b.n).toBe(1)
+  })
+
   it("the extracted probes", async () => {
     const root = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
     const { program: extracted } = await extractProgram("packages/front/test/fixtures/ownership-params/tsconfig.json", { repoRoot: root, keepReceiverMutation: true, reportOwnershipOnly: true })
@@ -689,6 +743,9 @@ describe("throw sites: externals, library models, function values (T-P0-41)", ()
     }
     for (const name of ["repeatAfterMut", "fnValueAfterMut", "callbackValueAfterMut", "callbackRegion"]) expect(codesOf(name), name).toEqual(["TSL-E307"])
     for (const name of ["extAfterMut", "repeatBeforeMut", "pureReadsAfterMut", "safeCallbackAfterMut"]) expect(codesOf(name), name).toEqual([])
+    // T-BLT-11: a modelled constructor after the first mutation is no throw site; next to a real one it is still refused.
+    for (const name of ["emptySetAfterMut", "emptyMapAfterMut", "setOfArrayAfterMut", "setCopyAfterMut", "mapCopyAfterMut", "mapEntriesAfterMut", "setInLoopAfterMut"]) expect(codesOf(name), name).toEqual([])
+    expect(codesOf("setThenRepeatAfterMut")).toEqual(["TSL-E307"])
   })
 })
 
