@@ -179,6 +179,18 @@ describe("built-in id gate (scripts/check-builtin-ids.mjs, check step 83)", () =
     expect(idLiteralFindings("packages/cli/src/x.ts", "const a = `${(}lib:es/`\n")).toHaveLength(1)
   })
 
+  it("lex: a stray } is undecided, a } inside a ${ closes it only when no { is open there, a multi-line template is one chain", () => {
+    const f = "packages/cli/src/x.ts"
+    // an unbalanced `}` closes nothing: the slash after it is read both ways (as a division only, the id regex would be hidden)
+    expect(idLiteralFindings(f, "}\n/^x:es\\//.test(s)\n")).toHaveLength(1)
+    // the `}` of an object literal inside a substitution does not end the substitution: the backtick string inside it is a string
+    expect(idLiteralFindings(f, 'const t = `${ ({ a: 1 }), "`", "lib:es/x" }`\n')).toHaveLength(1)
+    // a template spread over lines is one chain, reported once at the line of its first chunk
+    const multi = idLiteralFindings(f, "const b = `x:${\n  p\n}es/`\n")
+    expect(multi).toHaveLength(1)
+    expect(multi[0]).toMatch(/^packages\/cli\/src\/x\.ts:1: /)
+  })
+
   it("rule (a): an id split across string pieces is read as assembled", () => {
     const f = "packages/cli/src/x.ts"
     const red = [
