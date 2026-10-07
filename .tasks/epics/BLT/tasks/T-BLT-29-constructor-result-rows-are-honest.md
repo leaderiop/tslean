@@ -1,0 +1,100 @@
+---
+id: T-BLT-29
+title: "Make the constructor rows' `result` honest: a constructor that can return an existing reference (`Object`, `Proxy`, a typed-array or `DataView` view of a buffer, a `RegExp` of a `RegExp`) is no longer `fresh`, and a catalogue invariant keeps it so"
+phase: BLT
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-BLT-14]
+human_gate: null
+touches:
+  - "packages/tsir/src/builtins/catalogue.ts"
+  - "packages/tsir/test/builtins-catalogue.test.ts"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+decision: [D-03]
+findings: [C03.32]
+fulfils: []
+relates: [T-BLT-05, T-BLT-08, T-BLT-11, T-BLT-24]
+---
+
+# T-BLT-29 — Make the constructor rows' `result` honest
+
+> **Filed 2026-10-07 under PROTOCOL §6 step 5 / §10** from the T-BLT-11 reviewer report (merged on `main` @ e60d93c4; handoff in `.tasks/epics/BLT/tasks/T-BLT-11-constructor-throw-and-freshness-widening.md`, the two "Open" / "Noted for T-BLT-05/T-BLT-08" lines; `[claude-gapfiller]`). **Checked first (PROTOCOL §6.5):** T-BLT-05 and T-BLT-08 (the two tasks the reviewer named) are `done` and did not change the rule; no open task (T-BLT-12 .. T-BLT-26, T-P3-10) edits the constructor-result derivation of `packages/tsir/src/builtins/catalogue.ts` or asserts a constructor row's `result`. **V8 order:** `depends_on: [T-BLT-14]` (the one open task that shares a file with this one, `packages/tsir/src/builtins/catalogue.ts`: it adds the `at` row, a different region of the file; `check-plan` reports the pair as an unordered overlap without the edge). No other open task touches `catalogue.ts` or `packages/tsir/test/builtins-catalogue.test.ts`. T-BLT-EXIT depends on this task. The same reviewer report's other gaps went to the existing task T-P3-10 (the `pkg:` throws branch of `externalMayThrow`, the spec 007 section 13 rewrite and the throwing-function-value note), not here.
+
+## Goal
+No constructor row of the built-in catalogue claims `result: fresh` when the constructor's runtime behaviour can return, or alias, an object that already existed, and a catalogue test fails the day one does.
+
+## Why
+`catalogue.ts`'s fact derivation (`factsFor`, the `result` binding, comment "Every constructor allocates the object it returns (`new Map()`, `new Set(xs)`)") gives every row with `placement === "constructor"` the relation `{ k: "fresh" }`. That is true for `Map`, `Set`, `WeakMap`, `WeakSet`, `Date`, `Array`, `Error` and the like. It is false for at least:
+- **`x:es/Object#constructor`** (ECMA-262 §20.1.1.1): `new Object(o)` and `Object(o)` return `o` itself when `o` is an object. The relation is `operand arg0` (or opaque), not `fresh`.
+- **`x:es/Proxy#constructor`** (§28.2.1): a Proxy wraps its target; a write through the proxy is a write of the target. Not fresh (opaque is the honest relation: an alias of arg0 with a trap that can run user code).
+- Suspects the implementer must audit, not assume: the typed-array constructors on a buffer (`new Uint8Array(buffer)` is a view that shares the buffer's storage, §23.2.5.1), `DataView(buffer)` (§25.3.2.1), and `RegExp(re)` called without `new` (§22.2.4.1 returns `re` itself when `re.constructor === RegExp`); `Function`, `Promise` and the wrapper constructors (`Number`, `String`, `Boolean`) allocate, but their call form without `new` returns a primitive, for which `fresh` is harmless (no identity): state the judgement per owner in the test.
+
+Both named rows are **unreachable today** (`new Object(...)` is TSL-E205, `new Proxy(...)` is TSL-E310 upstream, probes pObj and pProxy of the T-BLT-11 review), so nothing is wrong in a verdict now. The rows are wrong before any such constructor gets a form (T-BLT-08 gave `Map` and `Set` theirs; T-BLT-24 and T-BLT-25 extend the constructor forms), and `fresh` is the relation that lets the ownership passes treat the result as a unique temporary: an unreachable lie in a table that is the single source of ownership facts (D-03) is a future silent unsoundness, and the T-BLT-11 handoff says so ("fix the rows before giving them a form").
+
+## Findings addressed
+- C03.32 (the constructor rows `x:es/Object#constructor` and `x:es/Proxy#constructor` say `result: fresh` though the runtime returns or wraps an existing reference; no test says a constructor row may only be `fresh` when it allocates): closed in full.
+
+## Decision
+No new decision; D-03 "Consequences" (every ownership fact is one catalogue row) stands. Choices this filing makes so the implementer does not re-litigate them:
+1. **The rule moves from "every constructor is fresh" to a closed table.** `factsFor` keeps `fresh` as the default of a constructor row, and a small exported-for-test table (a `ReadonlyMap<owner, ResultRelation>`, next to `FRESH_RESULTS`) lists the owners whose constructor result is NOT fresh, each with the relation and a one-line spec citation. `Object` is `operand arg0`; `Proxy` is `opaque`; typed arrays, `DataView` and `RegExp` are decided by the audit (a view of arg0 is `opaque`, since `view` is restricted to a receiver operand; say why in the table).
+2. **Conservative direction only.** Changing a row from `fresh` to a weaker relation can only make the ownership passes refuse more, never accept more. The implementer re-runs the corpus and the goldens: since the rows are unreachable, no golden, census or digest may change. If one does, a constructor is reachable that the reports said was not: stop and report it in the handoff, do not edit the golden.
+3. **The invariant is a hand-written table, not a derived one.** The test lists every constructor row of the catalogue (every `owner#constructor` the catalogue holds) against an explicit judgement (`allocates` / `may return or alias arg0`) with the ECMA-262 clause; a constructor row absent from the table fails the test, so a new constructor cannot be added without a decision (the same fail-closed shape as `builtins-lib.test.ts`'s classification).
+
+## Read first
+- `packages/tsir/src/builtins/catalogue.ts`: `factsFor` (the `result` binding and its comment), `FRESH_RESULTS`, `REFUSED_REALM_ROWS` (the realm-refused `Proxy#constructor`), `ResultRelation`.
+- `packages/tsir/src/builtins/es/object.ts:41`, `es/misc.ts:23`, `es/typed-arrays.ts:38,53,59,61`, `es/date-regexp.ts:23,27`: the constructor rows and their `spec` strings.
+- `packages/tsir/test/builtins-catalogue.test.ts` (how rows are asserted today, e.g. the "Map/Set constructors" test) and `packages/front/test/builtins-lib.test.ts` (the classification test that lists `Proxy#constructor`).
+- The T-BLT-11 handoff (reviewer entry, the soundness argument and the `Object` / `Proxy` note).
+
+## Deliverables
+- `packages/tsir/src/builtins/catalogue.ts`: the non-fresh constructor table (Decision 1) and `factsFor` reading it; the stale comment reworded.
+- `packages/tsir/test/builtins-catalogue.test.ts`, with these NAMED tests:
+  - `constructor rows: only an allocating constructor is fresh`: the table of Decision 3; asserts `builtinRow(ref("x:es/Object#constructor")).facts.result` is not `fresh` (and equals the table's relation), the same for `Proxy`, and for every other constructor row of the catalogue its judged relation; fails for a constructor row missing from the table (plant a synthetic row in a scratch catalogue if the API allows, otherwise assert the table's key set equals the catalogue's constructor owners).
+  - `constructor rows: Map, Set, WeakMap, WeakSet, Date, Array and Error stay fresh`: a regression guard so the fix does not demote an allocating constructor (the ownership of `new Map()` / `new Set(xs)` is the T-BLT-11 verdict).
+- Mutation report in the handoff: at least 6 fresh mutations of the final state of `catalogue.ts` (restore the unconditional `fresh`; drop `Object` from the table; drop `Proxy`; swap `operand arg0` for `fresh`; demote `Map` to opaque; empty the table), each KILLED by a named test or justified as equivalent.
+
+## Interface
+```ts
+// packages/tsir/src/builtins/catalogue.ts
+// A constructor row's `facts.result` is `{ k: "fresh" }` unless its owner is in the table of constructors that can return
+// or alias an existing reference; additions only to the exports (a table export for the test is allowed).
+```
+
+## Instructions
+1. Write the two named tests first; confirm the first is red on `main` for the right reason (`Object#constructor` and `Proxy#constructor` read `fresh`).
+2. Audit every constructor row of `es/*.ts` against its ECMA-262 clause (Decision 1); fill the table; change `factsFor`.
+3. Run `pnpm --filter @ts-lean/tsir test` (or `npx vitest run packages/tsir packages/front/test/builtins-lib.test.ts packages/front/test/ownership-params.test.ts`) and the front golden tests: nothing else may change (Decision 2).
+4. Mutation-test the final state as listed.
+
+## Tests replaced (deleted / moved)
+- **New:** the two named tests above.
+- **Kept unchanged:** every existing test of `builtins-catalogue.test.ts`, `builtins-lib.test.ts`, `ownership-params.test.ts` (the `Map` / `Set` constructor freshness tests of T-BLT-11 are the regression guard).
+- **Deleted:** none.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/tsir/test/builtins-catalogue.test.ts` exit 0, the two named tests among them.
+- [ ] `x:es/Object#constructor` and `x:es/Proxy#constructor` are not `result: fresh` (cite the test output).
+- [ ] No golden, digest or census file changes (`git diff --stat` over `fixtures/`, `packages/*/test/golden/`, `.reports/` is empty).
+- [ ] Mutation of the final state: at least 6 probes, every survivor justified as equivalent.
+- [ ] `node scripts/check-plan.mjs` exit 0.
+- [ ] `pnpm check` exits 0 (the diff touches `packages/tsir`).
+
+## Pitfalls
+- `fresh` for a constructor that returns a primitive when called without `new` (`Number(x)`, `String(x)`, `Boolean(x)`, `Date()`) is harmless; do not weaken those rows, say in the table that the judgement is about identity.
+- `Proxy#constructor` is also in `REFUSED_REALM_ROWS` (`realm: "refused"`): the realm pass refuses it before ownership reads the result. Keep both; the result relation is for the day the realm refusal is lifted.
+- A weaker relation can turn a currently accepted corpus function into a refusal only if a constructor of that owner is reachable; the front refuses them all today (TSL-E205 / TSL-E310), so a changed golden means a reachability the reports got wrong.
+
+## Out of scope
+- Giving `Object`, `Proxy` or a typed array a constructor form (T-BLT-24 / T-BLT-25 own the forms), or lifting the TSL-E205 / TSL-E310 refusals.
+- The `pkg:` throws branch of `externalMayThrow`, the spec 007 section 13 rewrite and the throwing-function-value note: T-P3-10 (amended at the same filing).
+- Any change to the `Map` / `Set` constructor forms or their throw rule (T-BLT-11, done).
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

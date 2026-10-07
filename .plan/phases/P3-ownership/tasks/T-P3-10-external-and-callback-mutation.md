@@ -41,12 +41,21 @@ T-P0-47's check is exact for the ES built-ins the table names. Three sources of 
 - wire R-External (E309) for package externals: an uncontracted external that receives a non-fresh mutable value is refused; contracted `modifies` clauses feed the backward function;
 - a decision per non-ES receiver (add to the table with its lib origin, or refuse as unmodelled);
 - a call whose callee is a function value receives its arguments as escaping/possibly-mutated unless the value is statically known (T-P3-06);
-- probes for each, a corpus census (the 47 apps have no such call: verify).
+- probes for each, a corpus census (the 47 apps have no such call: verify);
+- **a test for the `pkg:` throws branch of `externalMayThrow`** (`packages/front/src/ownership/params.ts`, the `if (ref === undefined) return entry.throws !== undefined` line, reached by a `libCall` whose model has no ES built-in ref): a mutation of that line (R6 of the T-BLT-11 review: ignoring the registry's `throws`) survived the whole suite, because `ownership-params.test.ts` finds a `loud` entry in the real registry only `if (loud !== undefined)` and the real registry holds no throwing `pkg:` entry. Add a synthetic registry (the pattern of `packages/front/test/throws.test.ts`: `new LibraryRegistry([{ id: "pkg:probe/mod#boom", kind: "fn", status: "modelled", throws: "TypeError" }, { id: "pkg:probe/mod#calm", kind: "fn", status: "modelled" }])`) and assert, through `analyzeParamOwnership`, that a write of an owned parameter followed by the throwing `pkg:` model is `TSL-E307`, the silent one is not, and an unknown `pkg:` id or an absent registry is a throw site; kill the mutations "ignore `throws`" (always false), "always a throw site" and "inverted test";
+- **rewrite EL-COMP-007 section 13** (`spec/components/007-ownership-tier1.md`, about line 662): its sentence that a function with `mutatesParams` is refused "until backward functions are emitted" is superseded by CCR-EL-216 (T-OUT-03: a function whose written parameters are all proven uniquely owned is emitted as a backward function; see the 1.218 row of `spec/README.md` and EL-COMP-008 revision 1.36) and was left for "the next task that edits that document", which is this one. State the current rule (which functions are backward, which refuse: `TSL-E500` / `TSL-E501`), add the `spec/README.md` change-history row, and **reserve the CCR number at claim** (`ccr:` is `null` until then; PROTOCOL section 8).
 
 ## Acceptance criteria
 
 - [ ] each probe is refused with a registered code or carried by a backward function
+- [ ] the `pkg:` throws-branch test of `externalMayThrow` kills the three listed mutations (cite them in the handoff)
+- [ ] EL-COMP-007 section 13 no longer says "until backward functions are emitted" (`rg "until backward functions are emitted" spec/` → no match) and `spec/README.md` carries the change row
 - [ ] `pnpm check` exits 0
+
+## Pitfalls
+
+- **A throwing function-typed value crossing a backward boundary is a loud Lean type mismatch, not a translator refusal** (T-OUT-03 reviewer notes, `.tasks/epics/OUT/tasks/T-OUT-03-backward-mode.md`; filed by `[claude-gapfiller]` 2026-10-07). A backward function is emitted as `def f ... : JsResult (E x P) (R x P)`, its throw channel carries the post-state `P`. A function value whose body can throw is typed over the plain error `E`, so each of these elaborates to `E x P` against `E` and fails in Lean: (1) a callback PARAMETER that throws, called inside a backward function; (2) a returned throwing lambda; (3) a throwing lambda passed to a forward module function from a backward one. The front end cannot produce any of them today (the T-OUT-03 probes), so nothing is silently wrong, but this task widens what a function value may do (item 3 of the Goal) and must NOT let one through: it either refuses each shape with a registered code (`TSL-E500` is the existing one for "a throwing lambda built inside a backward function before a write to a mutated parameter") or models it (a lambda over `E x P`, or `TsLean.Backward.lift`), with a test per shape and one real-Lean elaboration of whichever is chosen.
+- **R1 may be sharpened, not loosened.** The R1 over-approximation (a lambda is assumed to run after any later write) is exact for a lambda that is only an immediate call argument (`xs.map(x => ...)` called before the next write) or called before the next write; if the refusal is narrowed to the lambdas that can really run after a write, say so in the handoff with a probe per shape that stays refused.
 
 ## Handoff log
 
