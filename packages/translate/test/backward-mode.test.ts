@@ -351,6 +351,41 @@ const FUNCTIONS: readonly TsirFunction[] = [
     run(call("setTwoInner", [field(local("p", PAIR), "l", INNER), field(local("p", PAIR), "r", INNER)], VOID)),
     ret(num("add", num("mul", field(field(local("p", PAIR), "l", INNER), "v", NUM), lit(10)), field(field(local("p", PAIR), "r", INNER), "v", NUM))),
   ]),
+  // Row 30: mutated parameters that are not the first, and not adjacent
+  fn("mix", [["a", COUNTER], ["x", NUM], ["b", COUNTER]], NUM, [
+    assign(sub(at("a"), "n"), num("add", cn("a"), kk("x"))),
+    assign(sub(at("b"), "n"), num("add", cn("b"), num("mul", kk("x"), lit(100)))),
+    ret(lit(7)),
+  ], { mutates: ["a", "b"] }),
+  fn("useMix", [], NUM, [
+    let_("p", COUNTER, counterOf(1)),
+    let_("q", COUNTER, counterOf(2)),
+    run(call("mix", [local("q", COUNTER), lit(5), local("p", COUNTER)], NUM)),
+    ret(num("add", num("mul", cn("p"), lit(1000)), cn("q"))),
+  ]),
+  fn("onlyB", [["a", COUNTER], ["b", COUNTER]], VOID, [assign(sub(at("a"), "n"), num("add", cn("a"), lit(0))), assign(sub(at("b"), "n"), lit(99))], { mutates: ["b"] }),
+  fn("useOnlyB", [], NUM, [
+    let_("p", COUNTER, counterOf(1)),
+    let_("q", COUNTER, counterOf(2)),
+    run(call("onlyB", [local("p", COUNTER), local("q", COUNTER)], VOID)),
+    ret(num("add", num("mul", cn("p"), lit(1000)), cn("q"))),
+  ]),
+  // Row 31: a lambda that can throw, then a CALL of a backward function that writes the mutated parameter back
+  fn("lamBumpLate", C, NUM, [
+    let_("f", FN, lambda([], [thr(lit("z"))], [])),
+    run(call("bump", [local("c", COUNTER)], NUM)),
+    ret(call("f", [], NUM, "l:")),
+  ], { mutates: ["c"], throws: STR }),
+  // Row 32: a write to a local that is not a mutated parameter, after the lambda is built
+  fn("lamLocalWrite", C, NUM, [
+    bumpCounter("c"),
+    let_("f", FN, lambda([], [thr(lit("z"))], [])),
+    let_("i", NUM, lit(0), true),
+    assign(at("i"), num("add", kk("i"), lit(1))),
+    ret(num("add", call("f", [], NUM, "l:"), kk("i"))),
+  ], { mutates: ["c"], throws: STR }),
+  // Row 33: the argument at a mutated position is read through an optional chain: no write-back
+  fn("setVOpt", [["o", OUTER]], VOID, [run(call("setV", [e("field", INNER, { obj: local("o", OUTER), name: "inner", optionalChain: true })], VOID))], { mutates: ["o"] }),
 ]
 
 const MODULE: TsirModule = moduleOf(REL, { types: TYPES, functions: FUNCTIONS })
@@ -578,6 +613,22 @@ describe("backward mode: what stays refused", () => {
     expect(outcome("usePair").status).toBe("emitted")
   })
 
+  it("row 31: a lambda that can throw, built before a CALL of a backward function that writes the mutated parameter back, is TSL-E500 (review)", async () => {
+    const r = refusal("lamBumpLate")
+    expect(r.code).toBe("TSL-E500")
+    expect(r.detail).toContain("a lambda that can throw is built inside a backward function before a write to its mutated parameter `c`")
+    // What the refusal protects: Node throws with the write-back already made.
+    const c = { n: 0 }
+    expect(observe((await node()).lamBumpLate!, c).thrown).toBe("z")
+    expect(c.n).toBe(1)
+  })
+
+  it("row 33: a mutated argument read through an optional chain has no write-back: TSL-E500 (review)", () => {
+    const r = refusal("setVOpt")
+    expect(r.code).toBe("TSL-E500")
+    expect(r.detail).toContain("optional chain")
+  })
+
   it("row 29: an effect summary that writes something that is not a parameter is TSL-E501", () => {
     const m = moduleOf(REL, { types: TYPES, functions: [fn("stray", C, NUM, [ret(lit(0))], { mutates: ["zz"], owned: ["zz"] })] })
     const o = translate([m]).declarations.get(`v:${REL}#stray`)!
@@ -780,6 +831,26 @@ describe("backward mode: the translation agrees with Node in the real Lean compi
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
     expect(guards.length).toBe(6)
+  })
+
+  it("rows 30 and 32 (review): mutated parameters not first and not adjacent; a write to an unrelated local after a throwing lambda is not refused", { timeout: 600000 }, async () => {
+    const js = await node()
+    const guards: string[] = []
+    // Row 30: `mix(q, 5, p)` writes q (position 0) and p (position 2); `onlyB(p, q)` writes only q (position 1).
+    const mix = js.useMix!() as number
+    expect(mix).toBe(501007)
+    guards.push(guardOf("useMix (ε := Empty)", `some (.ok v) => v == n (${mix})`))
+    const only = js.useOnlyB!() as number
+    expect(only).toBe(1099)
+    guards.push(guardOf("useOnlyB (ε := Empty)", `some (.ok v) => v == n (${only})`))
+    // Row 32: Node throws "z" with the mutation made before the lambda: n = 1.
+    const c = { n: 0 }
+    expect(observe(js.lamLocalWrite!, c).thrown).toBe("z")
+    guards.push(guardOf("lamLocalWrite (counter 0)", `some (.error (.thrown (.str t, p))) => t == s "z" && p.n == n (${c.n})`))
+    expect(c.n).toBe(1)
+    const result = await lean([header(), moduleText(MODULE).join("\n"), ...prelude, ...guards].join("\n"))
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
   })
 
   it("control: a guard that contradicts Node fails (the throw path carries the mutated value, not the entry value)", { timeout: 600000 }, async () => {

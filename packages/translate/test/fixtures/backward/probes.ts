@@ -421,3 +421,47 @@ export function lamParamBump(): number {
   f(c)
   return c.n
 }
+
+/** Row 30: the mutated parameters are not the first, and not adjacent; the write-backs follow the callee's parameter positions. */
+export function mix(a: Counter, x: number, b: Counter): number {
+  a.n = a.n + x
+  b.n = b.n + x * 100
+  return 7
+}
+export function useMix(): number {
+  const p: Counter = { n: 1 }
+  const q: Counter = { n: 2 }
+  mix(q, 5, p)
+  return p.n * 1000 + q.n
+}
+/** Row 30, only the SECOND parameter is mutated: the first argument is never written back. */
+export function onlyB(a: Counter, b: Counter): void {
+  a.n = a.n + 0
+  b.n = 99
+}
+export function useOnlyB(): number {
+  const p: Counter = { n: 1 }
+  const q: Counter = { n: 2 }
+  onlyB(p, q)
+  return p.n * 1000 + q.n
+}
+
+/** Row 31: the write is a CALL of a backward function (a write-back), after the lambda that can throw is built. */
+export function lamBumpLate(c: Counter): number {
+  const f = (): number => {
+    throw "z"
+  }
+  bump(c)
+  return f()
+}
+
+/** Row 32: a write to a local that is NOT a mutated parameter after the lambda is built does not refuse it. */
+export function lamLocalWrite(c: Counter): number {
+  c.n = c.n + 1
+  const f = (): number => {
+    throw "z"
+  }
+  let i = 0
+  i = i + 1
+  return f() + i
+}
