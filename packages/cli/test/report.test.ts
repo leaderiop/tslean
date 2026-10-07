@@ -490,6 +490,36 @@ describe("F6: a wide input (300,000 array elements) is a located violation or a 
     parent[path[path.length - 1]!] = v
   }
 
+  /* T-TRK-25: boundedness is proved by an operation count, never by the clock (a bound on the machine flaked at load
+   * 120-300 and says nothing about the code). `counting` puts a counting getter on the first, the middle and the last
+   * element of a wide array. A walk that makes P passes over the array reads each of those P times; a quadratic walk
+   * (`indexOf` or `includes` per element, a re-scan per element, a `find` per row) reads one of them about width times
+   * (150,000 to 300,000 here). The corpus code makes at most 9 passes at any position of the sweep (measured on
+   * 2026-10-07 over the 40 mutations); PASS_BUDGET = 32 leaves room for a few new passes and is still three orders of
+   * magnitude under the cheapest quadratic. The getter throws at the first read over the budget, so a quadratic walk
+   * fails fast with a message, it does not hang for minutes. The count is independent of the load, the CPU and the
+   * run: it is the same number on every machine. */
+  const PASS_BUDGET = 32
+  /* The vitest timeout of the in-process wide cases is a hang detector, not a bound (D-01): their work is the same at
+   * any load, but it runs 15-30 times slower at a 1-minute load of 200 (the default 30 s expired at load 100-170, 120 s
+   * at 200), so it is generous. It is no part of any assertion about boundedness. */
+  const HANG_MS = 600_000
+  const counting = <T>(wide: T[], label: string): { readonly reads: readonly number[]; readonly wide: T[] } => {
+    const reads = [0, 0, 0]
+    ;[0, wide.length >> 1, wide.length - 1].forEach((at, s) => {
+      const value = wide[at]
+      Object.defineProperty(wide, at, {
+        enumerable: true,
+        configurable: true,
+        get() {
+          if (++reads[s]! > PASS_BUDGET) throw new RangeError(`${label}: element ${at} of ${wide.length} read more than ${PASS_BUDGET} times (a bounded walk makes a few passes; this one is not linear)`)
+          return value
+        },
+      })
+    })
+    return { reads, wide }
+  }
+
   it("the three positions the reviewer found (declarations, declarations[].theorems, project.modules) through combineClaims, claimInvariants and checkClaims", () => {
     for (const [name, mutate] of [
       ["declarations", (v: any, wide: unknown[]) => (v.declarations = wide)],
@@ -518,7 +548,7 @@ describe("F6: a wide input (300,000 array elements) is a located violation or a 
         expect(gate.checkClaims(d2).length).toBeGreaterThan(0)
       }
     }
-  })
+  }, HANG_MS)
 
   /* Vitest workers have a larger stack than a `node` process, where a call spread of ~120k elements overflows: the
    * tests that must kill a restored `push(...x)` run in a child process with node's default stack. */
@@ -602,8 +632,9 @@ describe("F6: a wide input (300,000 array elements) is a located violation or a 
   })
 
   it("seeded wide sweep: 150k-300k elements at every array path (depth <= 3) of all five documents never throws", () => {
-    const t0 = Date.now()
     let n = 0
+    let walked = 0
+    let mostPasses = 0
     let state = 0x2545f491
     const rnd = (): number => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 2 ** 32)
     const base = world()
@@ -623,29 +654,45 @@ describe("F6: a wide input (300,000 array elements) is a located violation or a 
       arrayPaths(src, [], paths)
       for (const p of paths.filter((x) => x.length > 0)) {
         const size = 150_000 + Math.floor(rnd() * 150_000)
-        const wide = kinds(size)[Math.floor(rnd() * 4)]!
+        const at = `${name} ${p.join(".")}`
+        const { reads, wide } = counting(kinds(size)[Math.floor(rnd() * 4)]!, at)
         n++
         if (name === "claims") {
           const d = structuredClone(src)
           set(d, p, wide)
-          expect(() => gate.checkClaims(d), `${name} ${p.join(".")}`).not.toThrow()
+          expect(() => gate.checkClaims(d), at).not.toThrow()
         } else {
           const w = world()
           set((w as any)[name], p, wide)
-          expect(() => combine(w), `${name} ${p.join(".")}`).not.toThrow()
+          expect(() => combine(w), at).not.toThrow()
         }
+        const passes = Math.max(...reads)
+        expect(passes, `${at}: passes over ${wide.length} elements`).toBeLessThanOrEqual(PASS_BUDGET)
+        mostPasses = Math.max(mostPasses, passes)
+        if (passes > 0) walked++
       }
     }
     expect(n).toBeGreaterThan(20)
-    expect(Date.now() - t0, `${n} wide mutations`).toBeLessThan(10_000)
-  })
+    // the counting is live: the code does walk the wide arrays (a count that never moves proves nothing)
+    expect(walked, `${n} wide mutations, ${walked} walked`).toBeGreaterThan(n / 2)
+    expect(mostPasses).toBeGreaterThan(1)
+  }, HANG_MS)
 
-  it("recorded() is bounded: a 1,000,000-key object is named in a short text, quickly, and short values print unchanged", () => {
+  it("recorded() is bounded: a 1,000,000-key object is named in a short text, by reading a bounded number of its values, and short values print unchanged", () => {
+    /* T-TRK-25: the bound is on the work, not on the clock. The object has 1,000,000 plain keys and counting getters
+     * at keys 100, 1,000, 10,000, 100,000 and 999,999. `recorded` stops at MAX_RECORDED_CHARS = 200 characters, and
+     * every key it prints costs at least four of them (`"k":`), so it reads at most 50 values, all of them among the
+     * first 50 keys: no getter (the first is key 100) is ever read. A walk that does not stop at the bound (the early
+     * stop removed, or a `JSON.stringify` of the whole value) reads every getter. The count is the same on every
+     * machine; the old assertion (under 500 ms) failed at 756-1080 ms at load 120-300 with the code unchanged. */
     const big: Record<string, number> = {}
     for (let i = 0; i < 1_000_000; i++) big[`k${i}`] = i
-    const t0 = Date.now()
+    const reached: number[] = []
+    for (const at of [100, 1_000, 10_000, 100_000, 999_999]) {
+      Object.defineProperty(big, `k${at}`, { enumerable: true, configurable: true, get: () => (reached.push(at), at) })
+    }
     const text = recorded(big)
-    expect(Date.now() - t0).toBeLessThan(500)
+    expect(reached, "keys past the 100th that recorded() read").toEqual([])
     expect(text.length).toBeLessThanOrEqual(MAX_RECORDED_CHARS + "...[truncated]".length)
     expect(text.endsWith("...[truncated]")).toBe(true)
     expect(recorded("x".repeat(1_500_000)).length).toBeLessThanOrEqual(MAX_RECORDED_CHARS + 14)
@@ -657,5 +704,5 @@ describe("F6: a wide input (300,000 array elements) is a located violation or a 
     d.verdict = "fail"
     d.verdictReasons = [big]
     expect(gate.checkClaims(d).join("\n")).toContain("...[truncated]")
-  })
+  }, HANG_MS)
 })
