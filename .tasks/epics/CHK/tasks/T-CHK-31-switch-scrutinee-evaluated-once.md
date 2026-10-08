@@ -3,7 +3,7 @@ id: T-CHK-31
 title: "A `switch` with case arms evaluates its scrutinee once, exactly as JavaScript does, and compares the bound value"
 phase: CHK
 lane: translate
-status: in-progress
+status: review
 owner: claude-chk31-implementer
 claimed_at: 2026-10-08T11:03:33Z
 size: S
@@ -67,13 +67,33 @@ emits `let check_88 ← …check x` (unused), `let check_89 ← …check x` befo
 3. Run the five `gen-*.mjs --check` (the corpus may hold a case-ful switch over a call: if it moves, regenerate in D-11 order and justify each change), typecheck, hygiene, `stmt`/`loops`/`switch-*` tests, and `pnpm check` once (the diff changes the translator).
 
 ## Acceptance criteria
-- [ ] The repro binds the call once; `npx vitest run packages/translate/test/switch-scrutinee-once.test.ts packages/translate/test/switch-default-only.test.ts` exit 0.
-- [ ] Mutation: re-emit the scrutinee in the first arm only, in every arm, bind it twice, compare the expression instead of the bound name, drop the bound name for an option scrutinee: each fails a named test; report killed/survivors.
-- [ ] Goldens, corpus and digest unchanged, or each change justified (R3); the five generators `--check` exit 0.
-- [ ] `node scripts/check-plan.mjs` exits 0.
+- [x] The repro binds the call once; `npx vitest run packages/translate/test/switch-scrutinee-once.test.ts packages/translate/test/switch-default-only.test.ts` exit 0.
+- [x] Mutation: re-emit the scrutinee in the first arm only, in every arm, bind it twice, compare the expression instead of the bound name, drop the bound name for an option scrutinee: each fails a named test; report killed/survivors.
+- [x] Goldens, corpus and digest unchanged, or each change justified (R3); the five generators `--check` exit 0.
+- [x] `node scripts/check-plan.mjs` exits 0.
 
 ## Out of scope
 - A default-only switch (T-CHK-22, done). A default in the middle that falls through (T-CHK-32). A case label that is not a literal (refused `TSL-E235`).
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-08T13:35Z · claude-chk31-implementer · in-progress → review
+- Did: `packages/translate/src/stmt.ts`: new `boundScrutinee` + `emitSwitch` builds every arm test over a `var` of the bound value. A local or a literal scrutinee is atomic and stays as it was; any other scrutinee is bound once (the name its own last binding already is when that is one of our fresh names, else `let switch_<n> := <doc>`) and the tests read that name at the scrutinee's type; no case arm: nothing is bound (T-CHK-22's default-only path unchanged). `==`/`strictEq` decision documented in the code: every label the front end admits is a non-negative integer literal (`JsNum.int n`; `NaN`, `Infinity`, `-0`, negative, fractional, `undefined` and bigint labels are refused `TSL-E235`, probed), and `nan`/`frac`/the infinities equal no `int`, so `JsNum` `==` is JavaScript `===` for every admitted label; an optional number keeps `JsNum.strictEq` (T-P0-35). New `switch-scrutinee-once.test.ts` (27 tests, no process spawn): the reproduction from source, hand-built TSIR with a number, string, boolean and optional-number scrutinee at 1, 2, 3 and 5 arms with and without default, a grouped arm, zero arms (default-only and bare), a non-identifier scrutinee (string concatenation), a narrowed optional local, a `none` constant, atomic controls. `switch-default-only.test.ts` + fixture: 11 new functions (`swRepro`, `swThrowing`, `swPure`, `swString`, `swNumber`, `swNegZero`, `swOptional`, `swOptString`, `swNullish`, `swBoolean`, `swThenCode`) with Node-vs-Lean `#guard` rows (NaN, +/-Infinity, `-0` via `x * -1`, undefined, a throwing scrutinee; Node 1 call, Lean 1 call); the shape test now partitions default-only from case-ful functions. `lean/TsLeanCorpus/Apps/{SimplifyPolicy,TaggedDataUnion}.lean` and `TaggedDataUnion.sourcemap.json` regenerated (touches amended, R1).
+- Acceptance:
+  - reproduction on `main` (before the change), `multiEval`: `let check_2 ← …check x` (dead), `let check_3 ← …check x` before the first `if`, `let check_4 ← …check x` in the `else` of arm 2: 3 calls; after: 1 call `check_2`, both tests read it
+  - `npx vitest run packages/translate/test/switch-scrutinee-once.test.ts packages/translate/test/switch-default-only.test.ts` -> exit 0, 2 files, 39 passed (final tree, 3.3 s; the Lean rows ran in the real compiler)
+  - `npx vitest run packages/translate tests/vitest-projects.test.ts` -> exit 0, 66 files, 707 passed
+  - `pnpm typecheck:packages` -> exit 0; `node scripts/check-front-hygiene.mjs` -> exit 0; `node scripts/check-plan.mjs` -> exit 0 (479 tasks; trackers stale on the branch by design)
+  - `node --experimental-strip-types scripts/gen-{tsir-goldens,corpus-lean,loop-examples,lean-grids,lean-tokens}.mjs --check` -> all exit 0 (after regenerating the corpus; before: 3 stale files)
+  - `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` -> exit 0, verdict pass, 586/586 PROVEN, lake build of TsLeanCorpus ok with the regenerated Lean
+  - `pnpm check` (one full run, load 19-33) -> exit 0 with exactly 3 KNOWN-FAILURE lines (the evaluate-decision differential); no §11.10 load timeout occurred
+- Tree: 1bc83c8442628a50dfc3412f2c8342aa56d692c9 (base 3059461d, branched from main c8a08b41)
+- Baseline-only: yes (the 3 known evaluate-decision failures, nothing else)
+- Probes: 13 mutants of `stmt.ts` run against the two test files: first arm re-emits the scrutinee, every arm re-emits it, `let` twice, subject bindings twice, compare the expression with the `let` kept, option scrutinee not bound, atomic var rebound, always-fresh `let` (no name reuse), bind with zero arms, var with narrowing bindings not rebound, literal rebound, drop the "name is ours" check, wrong type on the bound var. 13 killed, 0 survivors (one survivor, the "name is ours" check, was killed by adding the `none` constant test). The control is real: with `stmt.ts` restored to `main`, 22 of the 24 tests of the first version of the new file fail (the 2 passing are the atomic and zero-arm controls). The Lean rows are live: changing the expected value makes both Lean-running tests fail.
+- Regenerated artifacts: changed, corpus only. `lean/TsLeanCorpus/Apps/SimplifyPolicy.lean` (`simplify` switches over a union tag: the `tsTag policy` call is bound once as `switch_11`, each of the 9 arm tests reads it; the fresh counter shifts by one for the rest of the function), `TaggedDataUnion.lean` + `.sourcemap.json` (same, 3 lines). TSIR goldens unchanged. Corpus digest: file byte-identical after the digest generator; claims part (`verdict, steps, summary, register, theorems`) identical to main. Lake builds the regenerated Lean.
+- Flakes: none
+- Evidence: commit 3059461d on `tsl/T-CHK-31-switch-scrutinee-once`
+- Deviations: (1) `touches` gained the three regenerated corpus files (PROTOCOL §8 R1), accepted. (2) The brief's note "no `vitest.config.ts` edit" holds: the new test is Lean-free (own `moduleText` over `translate()`, not `support/lean-probe.ts`), so it is in the `unit` project. (3) The arm literal keeps the fixed `num` type it had (only its value is read; a string or boolean value is emitted from the value); not changed.
+- Open: filed T-CHK-33 / C09.33 (normal): `case -1:` is refused `TSL-E235` as a non-literal (sound, but a common shape; `-0`, NaN, Infinity, undefined, bigint labels are correctly refused). Hand-built only, not filed: a `lit null` case label over a NON-optional number scrutinee compares with `JsNum.nan` (`nan == nan` is structurally true); the front cannot produce it (TypeScript rejects `case null` over `number`). `let switch_n := none` for a bare `undefined` constant scrutinee would not elaborate (no type); the shape is vacuous (`switch (undefined)`), unchanged in kind from before.
+- Next: reviewer: re-run the two test files, the five generators `--check`, `pnpm ts-lean verify --gate` for the digest claims, then rebase and one `pnpm check`. T-CHK-32 (front) is claimed by another agent and disjoint; if it lands first the rebase is clean (no shared file).
