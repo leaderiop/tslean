@@ -12,7 +12,9 @@ depends_on: [T-CLAIM-06, T-BLT-19]
 human_gate: null
 touches:
   - "packages/cli/src/claims.ts"
+  - "packages/cli/src/commands/analyze.ts"
   - "packages/cli/test/claims.test.ts"
+  - "packages/cli/test/analyze.test.ts"
   - "spec/components/013-tsl-report.md"
 kpis: [TSL-S8]
 adrs: [ADR-EL-015]
