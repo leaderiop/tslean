@@ -321,12 +321,12 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
  * (`length`) and a static member are not this (T-FLOW-17). */
 function detachedLibraryMethod(ctx: LowerContext, node: Node): string | undefined {
   const origin = resolveOrigin(ctx.adapter, ctx.program, node)
-  if (origin?.k !== "lib" || !origin.name.includes("#prototype.")) return undefined
+  const ref = origin === undefined ? undefined : builtinRefOfOrigin(origin)
+  if (ref === undefined || ref.placement !== "instance") return undefined
   const at = certain(() => ctx.adapter.symbolAt((node as unknown as { name: Node }).name))
   const symbol = at === undefined ? undefined : certain(() => ctx.adapter.canonicalSymbol(at))
   if (symbol === undefined || !ctx.adapter.symbolFacts(symbol).has("method")) return undefined
-  const member = origin.name.split("#prototype.")[1]!
-  return `\`.${member}\` read as a value: a built-in method is bound to its receiver only at the call, so a detached method has no meaning in the model`
+  return `\`.${ref.member}\` read as a value: a built-in method is bound to its receiver only at the call, so a detached method has no meaning in the model`
 }
 
 function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
