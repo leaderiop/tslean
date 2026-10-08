@@ -23,14 +23,19 @@ const REL = `${DIR}/input.ts`
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 type Fn = (...args: unknown[]) => unknown
+type Arg = number | boolean | string | undefined
 interface Row {
   readonly fn: string
-  readonly args: readonly (number | boolean)[]
+  readonly args: readonly Arg[]
 }
+/** The functions of the fixture whose number parameter is `number | undefined` (a Lean `Option JsNum`). */
+const OPTIONAL_PARAM = new Set(["swOptional", "swOptString", "swNullish"])
+/** T-CHK-31: the fixture functions with case arms (the rest are the default-only ones of T-CHK-22). */
+const CASED = ["swThrowing", "swPure", "swString", "swNumber", "swNegZero", "swOptional", "swOptString", "swNullish", "swBoolean", "swThenCode", "swRepro"]
 
 const XS = [-1, 0, 1, 2, 5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]
 const NS = [0, 1, 2, 3, 4, 7]
-const over = (fn: string, xs: readonly number[]): Row[] => xs.map((x) => ({ fn, args: [x] }))
+const over = (fn: string, xs: readonly Arg[]): Row[] => xs.map((x) => ({ fn, args: [x] }))
 const withFlag = (fn: string): Row[] => XS.flatMap((x) => [true, false].map((flag) => ({ fn, args: [x, flag] })))
 
 const ROWS: Row[] = [
@@ -46,13 +51,34 @@ const ROWS: Row[] = [
   ...over("effectfulScrutinee", [0, 1, 5, Number.NaN]), // a scrutinee that can throw: the success side ...
   ...over("nested", XS),
   ...withFlag("afterIf"), // the default is NOT the `else` of the `if` before it
+  // T-CHK-31: case arms over a scrutinee evaluated once. NaN and the infinities match no integer label.
+  ...over("swThrowing", [0, 1, 2, 3, 4, Number.NaN, Number.POSITIVE_INFINITY]), // the call succeeds: first label, last label, the default
+  ...over("swPure", [0, 1, 2, 3, 4, -1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]), // 2x: labels 2, then 4 | 6, then the default
+  ...over("swString", ["a", "b", "c", "d", "", "a!"]),
+  ...over("swNumber", XS),
+  ...over("swNegZero", [0, -1, 1, 2, Number.NaN, Number.POSITIVE_INFINITY]), // `0 * -1` is `-0`, and `-0 === 0`
+  ...over("swOptional", [undefined, 0, 1, 2, 3, Number.NaN, Number.POSITIVE_INFINITY]),
+  ...over("swOptString", [undefined, "", "q", "x"]),
+  ...over("swNullish", [undefined, 0, 1, 4, Number.NaN]),
+  ...over("swBoolean", XS),
+  ...over("swThenCode", [0, 1, 2, 3, Number.NaN]),
+  ...withFlag("swRepro").filter((row) => (row.args[0] as number) >= 0 || Number.isNaN(row.args[0])),
 ]
 /** The scrutinee throws for a negative: Node throws, Lean fails with an error (not a value). */
-const THROWING: Row[] = over("effectfulScrutinee", [-1, -5, Number.NEGATIVE_INFINITY])
+const THROWING: Row[] = [
+  ...over("effectfulScrutinee", [-1, -5, Number.NEGATIVE_INFINITY]),
+  ...[-1, Number.NEGATIVE_INFINITY].flatMap((x) => [true, false].map((flag) => ({ fn: "swRepro", args: [x, flag] }))),
+  ...over("swThrowing", [-1, -5, Number.NEGATIVE_INFINITY]), // T-CHK-31: the scrutinee throws before any label is compared
+]
 
 const num = (n: number): string =>
   Number.isNaN(n) ? "TsLean.JsNum.nan" : n === Infinity ? "TsLean.JsNum.posInf" : n === -Infinity ? "TsLean.JsNum.negInf" : `(TsLean.JsNum.int ${n < 0 ? `(${n})` : n})`
-const arg = (v: number | boolean): string => (typeof v === "boolean" ? String(v) : num(v))
+const arg = (v: Arg, optional = false): string => {
+  if (typeof v === "boolean") return String(v)
+  if (typeof v === "string") return optional ? `(some (TsLean.JsString.ofUtf16 ${JSON.stringify(v)}))` : `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
+  if (v === undefined) return "none"
+  return optional ? `(some ${num(v)})` : num(v)
+}
 const shown = (v: unknown): string => (typeof v === "number" && !Number.isFinite(v) ? String(v) : (JSON.stringify(v) ?? "undefined"))
 
 function guardOf(row: Row, call: string, outcome: { readonly returned: number } | { readonly threw: true }): string {
@@ -66,7 +92,7 @@ function guardsFor(mod: TsirModule, rows: readonly Row[], run: (row: Row) => { r
     const o = translation.declarations.get(f.id as string)
     return o?.status === "emitted" && o.errorType === "generic"
   }).map((f) => f.name))
-  return rows.map((row) => guardOf(row, `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map(arg).join(" ")})`, run(row)))
+  return rows.map((row) => guardOf(row, `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a) => arg(a, OPTIONAL_PARAM.has(row.fn))).join(" ")})`, run(row)))
 }
 
 async function fixture(): Promise<TsirModule> {
@@ -110,21 +136,36 @@ describe("a default-only switch from source (T-CHK-22)", () => {
     expect(f.inLoop!(4)).toBe(304) // 0+100, 1+100, i=2 continues (no `+= i`, no `+= 100`), 3+100
     expect(f.breaksLoop!(7)).toBe(0 + 1 + 2)
     expect(() => f.effectfulScrutinee!(-1)).toThrow()
+    // T-CHK-31: the facts the case-ful rows rely on
+    expect(() => f.swThrowing!(-1)).toThrow()
+    expect(f.swNegZero!(0)).toBe(1) // `0 * -1` is `-0`, and `-0 === 0` selects the `case 0` arm
+    expect(f.swNumber!(Number.NaN)).toBe(4) // NaN matches no label
+    expect(f.swPure!(Number.POSITIVE_INFINITY)).toBe(3)
+    expect(f.swPure!(3)).toBe(2) // 6 is the second label of its arm
+    expect(f.swOptional!(undefined)).toBe(3)
+    expect(f.swString!("c")).toBe(2)
+    expect(f.swNullish!(undefined)).toBe(2)
   })
 
   it("the front end lowers it to a `switch` with no case and a default: the shapes are reachable, not only synthetic", async () => {
     const mod = await fixture()
-    const shapes: string[] = []
-    const walk = (node: unknown): void => {
-      if (Array.isArray(node)) return void node.forEach(walk)
-      if (typeof node !== "object" || node === null) return
-      const n = node as { k?: unknown; cases?: unknown[]; default?: unknown }
-      if (n.k === "switch") shapes.push(`${n.cases!.length}/${n.default === null ? "null" : "default"}`)
-      Object.values(node).forEach(walk)
+    const shapesOf = (cased: boolean): string[] => {
+      const shapes: string[] = []
+      const walk = (node: unknown): void => {
+        if (Array.isArray(node)) return void node.forEach(walk)
+        if (typeof node !== "object" || node === null) return
+        const n = node as { k?: unknown; cases?: unknown[]; default?: unknown }
+        if (n.k === "switch") shapes.push(`${n.cases!.length === 0 ? 0 : "n"}/${n.default === null ? "null" : "default"}`)
+        Object.values(node).forEach(walk)
+      }
+      mod.functions.filter((f) => CASED.includes(f.name) === cased).forEach((f) => walk(f.body))
+      return shapes
     }
-    mod.functions.forEach((f) => walk(f.body))
-    expect(shapes.length).toBeGreaterThanOrEqual(12)
-    expect(new Set(shapes)).toEqual(new Set(["0/default"]))
+    const defaultOnly = shapesOf(false)
+    expect(defaultOnly.length).toBeGreaterThanOrEqual(12)
+    expect(new Set(defaultOnly)).toEqual(new Set(["0/default"]))
+    // T-CHK-31: the case-ful functions really lower to arms (with and without a default)
+    expect(new Set(shapesOf(true))).toEqual(new Set(["n/default", "n/null"]))
   })
 
   it("no emitted function holds a dangling `else`, and the default's text is in place", async () => {

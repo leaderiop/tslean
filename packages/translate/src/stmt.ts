@@ -422,17 +422,40 @@ function thrownValue(e: Emission, type: TsirType, ctx: DeclarationScope): Emissi
   return e
 }
 
+/** The expression the arm tests of a `switch` compare against the case literals (T-CHK-31, C09.31). JavaScript evaluates
+ * `switch (e)` once and compares that one value with each case, in order; an arm test built over `e` itself re-emitted
+ * `e` (and every call in it) once per arm. `subject` is `e` emitted once, its bindings already in `lines`: a local or a
+ * literal is atomic (reading it again evaluates nothing, and no arm body runs before a later arm's test), so it stays
+ * as it is; any other scrutinee has its value bound to a fresh name (`let switch_n := …`, or the name its own last
+ * binding already is) and the tests read a `var` of that name at the scrutinee's type. */
+function boundScrutinee(scrutinee: TsirExpr, subject: Emission, lines: string[], ctx: DeclarationScope): TsirExpr {
+  if (scrutinee.k === "lit" || (scrutinee.k === "var" && subject.bindings.length === 0)) return scrutinee
+  const text = renderDoc(subject.doc)
+  let name = text
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(text) || !ctx.names.invented.has(text)) {
+    name = ctx.names.fresh("switch")
+    lines.push(`let ${name} := ${text}`)
+  }
+  return { k: "var", ref: `l:${name}`, type: scrutinee.type, span: SPAN_LOCAL } as unknown as TsirExpr
+}
+
 function emitSwitch(stmt: Extract<TsirStmt, { readonly k: "switch" }>, ctx: DeclarationScope, flow: Flow): readonly string[] {
   // SwitchCase matches are literal (CaseMatch k: literal) — Lean's match
   // needs constructor patterns, so the chain is if/else.
   const subject = emitExpr(stmt.scrutinee, ctx)
   const lines: string[] = [...subject.bindings]
+  const scrutinee = stmt.cases.some((c) => c.match.values.length > 0) ? boundScrutinee(stmt.scrutinee, subject, lines, ctx) : stmt.scrutinee
   // An unlabeled `break` left inside a case (after `stripSwitchBreaks`) names
   // the switch: `jumpLines` refuses it.
   const inner: Flow = { ...flow, targets: [...flow.targets, { id: 0, label: null, kind: "switch", frame: flow.frame }] }
+  // The comparison is the `eq` emission's strict equality of the scrutinee's type (`expr.ts`): a number goes through
+  // `JsNum` `==`, which is JavaScript's `===` here because every label the front end admits is a non-negative
+  // integer literal (`JsNum.int n`; `NaN`, `Infinity`, `-0`, a negative or fractional label and `undefined` are refused
+  // TSL-E235) and `nan`, `frac` and the infinities equal no `int`; an optional number goes through `JsNum.strictEq`
+  // (T-P0-35). `switch-default-only.test.ts` holds the Node-vs-Lean rows (NaN, infinities, `-0` as scrutinee).
   const arms = stmt.cases.map((c) => {
     const tests = c.match.values.map((v) =>
-      emitExpr({ k: "eq", strict: true, negate: false, l: stmt.scrutinee, r: { k: "lit", value: v, type: NUM, span: SPAN_LOCAL } } as unknown as TsirExpr, ctx),
+      emitExpr({ k: "eq", strict: true, negate: false, l: scrutinee, r: { k: "lit", value: v, type: NUM, span: SPAN_LOCAL } } as unknown as TsirExpr, ctx),
     )
     return {
       // A test may bind (an optional number compares through `JsNum.strictEq`,

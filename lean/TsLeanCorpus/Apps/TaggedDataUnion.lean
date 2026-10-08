@@ -275,11 +275,12 @@ namespace TsLeanCorpus.Apps.TaggedDataUnion
 -- generated from apps/tagged-data-union.ts — do not edit
 def errorCode {ε : Type} (self : TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError) : TsLean.JsResult ε TsLean.JsString :=
   do
-    if ((TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError.tsTag self) == (TsLean.JsString.ofUtf16 "MissingResource")) then
+    let switch_1 := (TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError.tsTag self)
+    if (switch_1 == (TsLean.JsString.ofUtf16 "MissingResource")) then
       return (TsLean.JsString.ofUtf16 "ACL001")
-    else if ((TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError.tsTag self) == (TsLean.JsString.ofUtf16 "CircularRoleInheritance")) then
+    else if (switch_1 == (TsLean.JsString.ofUtf16 "CircularRoleInheritance")) then
       return (TsLean.JsString.ofUtf16 "ACL002")
-    else if ((TsLeanCorpus.Apps.TaggedDataUnion.Union_QadiError.tsTag self) == (TsLean.JsString.ofUtf16 "InvalidBoundedPermits")) then
+    else if (switch_1 == (TsLean.JsString.ofUtf16 "InvalidBoundedPermits")) then
       return (TsLean.JsString.ofUtf16 "ACL003")
     TsLean.failModel TsLean.ModelError.unsupported
 def isAllow {ε : Type} (self : TsLeanCorpus.Apps.TaggedDataUnion.Union_Decision) : TsLean.JsResult ε Bool :=

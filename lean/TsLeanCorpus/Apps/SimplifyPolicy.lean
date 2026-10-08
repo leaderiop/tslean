@@ -259,68 +259,69 @@ def flattenAnyOf {ε : Type} (policies : (List TsLeanCorpus.Apps.SimplifyPolicy.
     return (TsLean.Array.flat mapM_10)
 def simplify {ε : Type} (policy : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy) : TsLean.JsResult ε TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy :=
   do
-    if ((TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsTag policy) == (TsLean.JsString.ofUtf16 "HasPermission")) then
-      let policy_HasPermission_11 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_HasPermission policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
-      return (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.HasPermission policy_HasPermission_11)
-    else if ((TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsTag policy) == (TsLean.JsString.ofUtf16 "HasRole")) then
-      let policy_HasRole_12 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_HasRole policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
-      return (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.HasRole policy_HasRole_12)
-    else if ((TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsTag policy) == (TsLean.JsString.ofUtf16 "Not")) then
-      let policy_Not_13 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_Not policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
-      let simplify_14 ← TsLeanCorpus.Apps.SimplifyPolicy.simplify policy_Not_13.policy
-      return (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Not ({ policy := simplify_14 } : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyNot))
-    else if ((TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsTag policy) == (TsLean.JsString.ofUtf16 "Labeled")) then
-      let policy_Labeled_15 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_Labeled policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+    let switch_11 := (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsTag policy)
+    if (switch_11 == (TsLean.JsString.ofUtf16 "HasPermission")) then
+      let policy_HasPermission_12 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_HasPermission policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+      return (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.HasPermission policy_HasPermission_12)
+    else if (switch_11 == (TsLean.JsString.ofUtf16 "HasRole")) then
+      let policy_HasRole_13 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_HasRole policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+      return (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.HasRole policy_HasRole_13)
+    else if (switch_11 == (TsLean.JsString.ofUtf16 "Not")) then
+      let policy_Not_14 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_Not policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+      let simplify_15 ← TsLeanCorpus.Apps.SimplifyPolicy.simplify policy_Not_14.policy
+      return (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Not ({ policy := simplify_15 } : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyNot))
+    else if (switch_11 == (TsLean.JsString.ofUtf16 "Labeled")) then
       let policy_Labeled_16 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_Labeled policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
-      let simplify_17 ← TsLeanCorpus.Apps.SimplifyPolicy.simplify policy_Labeled_16.policy
-      return (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Labeled ({ label := policy_Labeled_15.label, policy := simplify_17 } : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyLabeled))
-    else if ((TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsTag policy) == (TsLean.JsString.ofUtf16 "Obliged")) then
-      let policy_Obliged_18 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_Obliged policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+      let policy_Labeled_17 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_Labeled policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+      let simplify_18 ← TsLeanCorpus.Apps.SimplifyPolicy.simplify policy_Labeled_17.policy
+      return (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Labeled ({ label := policy_Labeled_16.label, policy := simplify_18 } : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyLabeled))
+    else if (switch_11 == (TsLean.JsString.ofUtf16 "Obliged")) then
       let policy_Obliged_19 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_Obliged policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
-      let simplify_20 ← TsLeanCorpus.Apps.SimplifyPolicy.simplify policy_Obliged_19.policy
-      return (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Obliged ({ obligation := policy_Obliged_18.obligation, policy := simplify_20 } : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyObliged))
-    else if ((TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsTag policy) == (TsLean.JsString.ofUtf16 "Rules")) then
-      let policy_Rules_21 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_Rules policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
-      let mapM_23 ← TsLean.Array.mapM (fun (rule : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyRule) => do
-          let simplify_22 ← TsLeanCorpus.Apps.SimplifyPolicy.simplify rule.condition
-          pure ({ rule with condition := simplify_22 } : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyRule)) policy_Rules_21.rules
-      let rules := mapM_23
-      let policy_Rules_24 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_Rules policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
-      return (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Rules ({ rules := rules, combining := policy_Rules_24.combining } : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyRules))
-    else if ((TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsTag policy) == (TsLean.JsString.ofUtf16 "AllOf")) then
-      let policy_AllOf_25 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_AllOf policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
-      let mapM_27 ← TsLean.Array.mapM (fun (child : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy) => do
-          let simplify_26 ← TsLeanCorpus.Apps.SimplifyPolicy.simplify child
-          pure simplify_26) policy_AllOf_25.policies
-      let simplified := mapM_27
-      let policy_AllOf_28 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_AllOf policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
-      let flattenAllOf_29 ← TsLeanCorpus.Apps.SimplifyPolicy.flattenAllOf simplified policy_AllOf_28.fieldStrategy
-      let flattened := flattenAllOf_29
-      let eq_30 ← TsLean.JsNum.strictEq (TsLean.Array.length flattened) (TsLean.JsNum.int 1)
-      let cond_33 ← if eq_30 then do
-          let idx_some_31 ← (TsLean.Array.getIndex flattened (TsLean.JsNum.int 0)).getDM (TsLean.failModel TsLean.ModelError.unsupported)
-          pure idx_some_31
+      let policy_Obliged_20 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_Obliged policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+      let simplify_21 ← TsLeanCorpus.Apps.SimplifyPolicy.simplify policy_Obliged_20.policy
+      return (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Obliged ({ obligation := policy_Obliged_19.obligation, policy := simplify_21 } : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyObliged))
+    else if (switch_11 == (TsLean.JsString.ofUtf16 "Rules")) then
+      let policy_Rules_22 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_Rules policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+      let mapM_24 ← TsLean.Array.mapM (fun (rule : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyRule) => do
+          let simplify_23 ← TsLeanCorpus.Apps.SimplifyPolicy.simplify rule.condition
+          pure ({ rule with condition := simplify_23 } : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyRule)) policy_Rules_22.rules
+      let rules := mapM_24
+      let policy_Rules_25 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_Rules policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+      return (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.Rules ({ rules := rules, combining := policy_Rules_25.combining } : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyRules))
+    else if (switch_11 == (TsLean.JsString.ofUtf16 "AllOf")) then
+      let policy_AllOf_26 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_AllOf policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+      let mapM_28 ← TsLean.Array.mapM (fun (child : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy) => do
+          let simplify_27 ← TsLeanCorpus.Apps.SimplifyPolicy.simplify child
+          pure simplify_27) policy_AllOf_26.policies
+      let simplified := mapM_28
+      let policy_AllOf_29 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_AllOf policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+      let flattenAllOf_30 ← TsLeanCorpus.Apps.SimplifyPolicy.flattenAllOf simplified policy_AllOf_29.fieldStrategy
+      let flattened := flattenAllOf_30
+      let eq_31 ← TsLean.JsNum.strictEq (TsLean.Array.length flattened) (TsLean.JsNum.int 1)
+      let cond_34 ← if eq_31 then do
+          let idx_some_32 ← (TsLean.Array.getIndex flattened (TsLean.JsNum.int 0)).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+          pure idx_some_32
         else do
-          let policy_AllOf_32 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_AllOf policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
-          pure (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.AllOf ({ policies := flattened, fieldStrategy := policy_AllOf_32.fieldStrategy } : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyAllOf))
-      return cond_33
-    else if ((TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsTag policy) == (TsLean.JsString.ofUtf16 "AnyOf")) then
-      let policy_AnyOf_34 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_AnyOf policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
-      let mapM_36 ← TsLean.Array.mapM (fun (child : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy) => do
-          let simplify_35 ← TsLeanCorpus.Apps.SimplifyPolicy.simplify child
-          pure simplify_35) policy_AnyOf_34.policies
-      let simplified := mapM_36
-      let policy_AnyOf_37 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_AnyOf policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
-      let flattenAnyOf_38 ← TsLeanCorpus.Apps.SimplifyPolicy.flattenAnyOf simplified policy_AnyOf_37.fieldStrategy
-      let flattened := flattenAnyOf_38
-      let eq_39 ← TsLean.JsNum.strictEq (TsLean.Array.length flattened) (TsLean.JsNum.int 1)
-      let cond_42 ← if eq_39 then do
-          let idx_some_40 ← (TsLean.Array.getIndex flattened (TsLean.JsNum.int 0)).getDM (TsLean.failModel TsLean.ModelError.unsupported)
-          pure idx_some_40
+          let policy_AllOf_33 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_AllOf policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+          pure (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.AllOf ({ policies := flattened, fieldStrategy := policy_AllOf_33.fieldStrategy } : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyAllOf))
+      return cond_34
+    else if (switch_11 == (TsLean.JsString.ofUtf16 "AnyOf")) then
+      let policy_AnyOf_35 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_AnyOf policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+      let mapM_37 ← TsLean.Array.mapM (fun (child : TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy) => do
+          let simplify_36 ← TsLeanCorpus.Apps.SimplifyPolicy.simplify child
+          pure simplify_36) policy_AnyOf_35.policies
+      let simplified := mapM_37
+      let policy_AnyOf_38 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_AnyOf policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+      let flattenAnyOf_39 ← TsLeanCorpus.Apps.SimplifyPolicy.flattenAnyOf simplified policy_AnyOf_38.fieldStrategy
+      let flattened := flattenAnyOf_39
+      let eq_40 ← TsLean.JsNum.strictEq (TsLean.Array.length flattened) (TsLean.JsNum.int 1)
+      let cond_43 ← if eq_40 then do
+          let idx_some_41 ← (TsLean.Array.getIndex flattened (TsLean.JsNum.int 0)).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+          pure idx_some_41
         else do
-          let policy_AnyOf_41 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_AnyOf policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
-          pure (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.AnyOf ({ policies := flattened, fieldStrategy := policy_AnyOf_41.fieldStrategy } : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyAnyOf))
-      return cond_42
+          let policy_AnyOf_42 ← (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsAs_AnyOf policy).getDM (TsLean.failModel TsLean.ModelError.unsupported)
+          pure (TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.AnyOf ({ policies := flattened, fieldStrategy := policy_AnyOf_42.fieldStrategy } : TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyAnyOf))
+      return cond_43
     TsLean.failModel TsLean.ModelError.unsupported
 partial_fixpoint
 end TsLeanCorpus.Apps.SimplifyPolicy

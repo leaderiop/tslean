@@ -161,3 +161,162 @@ export const afterIf = (x: number, c: boolean): number => {
   }
   return r
 }
+
+/* T-CHK-31: a switch WITH case arms evaluates its scrutinee once and compares the bound value with each label. */
+
+/** A scrutinee that throws is evaluated once, before the first label is compared. */
+export const swThrowing = (x: number): number => {
+  let r = 0
+  switch (check(x)) {
+    case 1:
+      r = 10
+      break
+    case 2:
+      r = 20
+      break
+    case 3:
+      r = 30
+      break
+    default:
+      r = 99
+  }
+  return r
+}
+
+const twice = (x: number): number => x * 2
+
+/** A pure call as the scrutinee; one arm groups two labels (`case 4: case 6:`). */
+export const swPure = (x: number): number => {
+  switch (twice(x)) {
+    case 2:
+      return 1
+    case 4:
+    case 6:
+      return 2
+    default:
+      return 3
+  }
+}
+
+/** A string scrutinee: a concatenation (not a local), compared with string labels. */
+export const swString = (s: string): number => {
+  switch (s + "!") {
+    case "a!":
+      return 1
+    case "b!":
+    case "c!":
+      return 2
+    default:
+      return 3
+  }
+}
+
+/** A number scrutinee that is a local, with zero and positive labels (a negative label is not a literal, TSL-E235):
+ * NaN, the infinities and -1 match no label. */
+export const swNumber = (x: number): number => {
+  switch (x) {
+    case 0:
+      return 2
+    case 1:
+      return 3
+    case 7:
+      return 1
+    default:
+      return 4
+  }
+}
+
+/** `x * -1` is `-0` for `x = 0`: JavaScript's `===` has `-0 === 0`, so the arm for `0` runs. */
+export const swNegZero = (x: number): number => {
+  switch (x * -1) {
+    case 0:
+      return 1
+    case 1:
+      return 2
+    default:
+      return 3
+  }
+}
+
+/** An optional number scrutinee: `undefined` matches no number label. */
+export const swOptional = (x: number | undefined): number => {
+  switch (x) {
+    case 1:
+      return 1
+    case 2:
+      return 2
+    default:
+      return 3
+  }
+}
+
+/** An optional string scrutinee: `undefined` matches no label, and the empty string is a label. */
+export const swOptString = (x: string | undefined): number => {
+  switch (x) {
+    case "":
+      return 1
+    case "q":
+      return 4
+    default:
+      return 2
+  }
+}
+
+/** A computed optional scrutinee (`x ?? 4`) with the same arms. */
+export const swNullish = (x: number | undefined): number => {
+  switch (x ?? 4) {
+    case 1:
+      return 1
+    case 4:
+      return 2
+    default:
+      return 3
+  }
+}
+
+/** A boolean scrutinee (a comparison): both labels. */
+export const swBoolean = (x: number): number => {
+  switch (x > 0) {
+    case true:
+      return 1
+    case false:
+      return 2
+  }
+  return 0
+}
+
+/** A scrutinee whose call is after another effect-free statement, the switch followed by code. */
+export const swThenCode = (x: number): number => {
+  let r = 0
+  switch (twice(x)) {
+    case 2:
+      r = 1
+      break
+    case 4:
+      r = 2
+      break
+    default:
+      r = 3
+  }
+  return r * 10 + 1
+}
+
+/** The T-CHK-31 reproduction: `check(x)` ran three times for one `switch` (the first result unused, then once in the
+ * first arm's test, and once more in the `else` of the second arm's). */
+export const swRepro = (x: number, c: boolean): number => {
+  let r = 0
+  switch (check(x)) {
+    case 1:
+      r = 1
+      break
+    case 2:
+      r = 2
+      break
+    default:
+      r = 3
+  }
+  if (c) {
+    r += 1
+  }
+  return r
+}

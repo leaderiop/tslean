@@ -3,7 +3,7 @@ id: T-CHK-31
 title: "A `switch` with case arms evaluates its scrutinee once, exactly as JavaScript does, and compares the bound value"
 phase: CHK
 lane: translate
-status: claimed
+status: in-progress
 owner: claude-chk31-implementer
 claimed_at: 2026-10-08T11:03:33Z
 size: S
@@ -15,6 +15,9 @@ touches:
   - "packages/translate/test/switch-scrutinee-once.test.ts"
   - "packages/translate/test/switch-default-only.test.ts"
   - "packages/translate/test/fixtures/switch-default-only/input.ts"
+  - "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean"
+  - "lean/TsLeanCorpus/Apps/TaggedDataUnion.lean"
+  - "lean/TsLeanCorpus/Apps/TaggedDataUnion.sourcemap.json"
 kpis: []
 adrs: []
 evidence: []
