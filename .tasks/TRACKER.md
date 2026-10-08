@@ -18,10 +18,10 @@
 | [CLAIM](epics/CLAIM/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 65 % |
 | [CHK](epics/CHK/README.md) | 12 | 0 | 0 | 0 | 0 | 0 | 19 | 0 | 31 | 63 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 79 % |
-| [SRC](epics/SRC/README.md) | 0 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 6 | 95 % |
-| **all** | 59 | 5 | 0 | 0 | 0 | 0 | 126 | 0 | 190 | 73 % |
+| [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
+| **all** | 59 | 4 | 0 | 0 | 0 | 0 | 127 | 0 | 190 | 73 % |
 
-Sizes: S = 108, M = 60, L = 22 · remaining effort ≈ 63.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 108, M = 60, L = 22 · remaining effort ≈ 63 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -282,7 +282,7 @@ Sizes: S = 108, M = 60, L = 22 · remaining effort ≈ 63.5 agent-days (S = ½, 
 - **W17** — T-BLT-08 ✓, T-CHK-24 ✓, T-CHK-28, T-OUT-06 ✓
 - **W18** — T-BLT-09 ✓, T-RUN-05 ✓, T-OUT-03 ✓, T-SRC-04 ✓
 - **W19** — T-TRK-12 ✓, T-TRK-22 ✓, T-TRK-25 ✓, T-FLOW-21, T-BLT-11 ✓, T-BLT-12, T-BLT-22, T-BLT-27 ✓, T-RUN-06, T-CHK-12 ✓, T-OUT-10 ✓, T-SRC-05 ✓
-- **W20** — T-TRK-27 ✓, T-TRK-31 ✓, T-TRK-34 ✓, T-BLT-14, T-BLT-23, T-BLT-28 ✓, T-OUT-07, T-SRC-EXIT
+- **W20** — T-TRK-27 ✓, T-TRK-31 ✓, T-TRK-34 ✓, T-BLT-14, T-BLT-23, T-BLT-28 ✓, T-OUT-07, T-SRC-EXIT ✓
 - **W21** — T-TRK-28 ✓, T-BLT-15, T-BLT-29, T-BLT-30
 - **W22** — T-TRK-30 ✓, T-CHK-22, T-OUT-08
 - **W23** — T-TRK-32 ✓, T-FLOW-16
@@ -563,7 +563,7 @@ T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → 
 | [T-SRC-03](epics/SRC/tasks/T-SRC-03-value-sources-module.md) | value-sources.ts: one module decides which children become an expression's value | `done` | claude-impl-src03 | M |  | W4 | T-SRC-02 | D-09, D-10 | C11.1 | — |
 | [T-SRC-04](epics/SRC/tasks/T-SRC-04-freshness-through-sources.md) | Freshness and unique ownership through value sources; every newly admitted shape agrees with Node | `done` | impl-T-SRC-04 | L | soundness | W18 | T-SRC-03, T-BLT-02, T-BLT-08, T-FLOW-11, T-P2-55, T-BLT-17 | D-09, D-10, D-11 | C11.1, C11.4 | — |
 | [T-SRC-05](epics/SRC/tasks/T-SRC-05-front-finishes-one-alias-resolver.md) | Finish D-10's one alias resolver in the front: two hand-written alias lookups in lower/expr.ts and the depth-8 alias walk of the spec wrapper go through the declaration lens, and a comment stops naming a deleted helper | `done` | impl-T-SRC-05 | M |  | W19 | T-SRC-02, T-SRC-03, T-SRC-04 | D-09, D-10 | C11.5, C11.6, C11.7 | — |
-| [T-SRC-EXIT](epics/SRC/tasks/T-SRC-EXIT-src-exit.md) | Close SRC: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | impl-T-SRC-EXIT | S |  | W20 | T-SRC-01, T-SRC-02, T-SRC-03, T-SRC-04, T-SRC-05 | D-04, D-09, D-10 | — | — |
+| [T-SRC-EXIT](epics/SRC/tasks/T-SRC-EXIT-src-exit.md) | Close SRC: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `done` | impl-T-SRC-EXIT | S |  | W20 | T-SRC-01, T-SRC-02, T-SRC-03, T-SRC-04, T-SRC-05 | D-04, D-09, D-10 | — | — |
 
 ## 9. Warnings
 
