@@ -3,9 +3,9 @@ id: T-RUN-12
 title: "Close the T-RUN-11 gaps in the post-state mutant class: a `post-long` mutant, a spawn test for `main()`'s `0 targets` exit (also under `--list`) and the `error` status of a non-compiling post mutant, the corpus path run for real, and the per-class synthetic fallback decided"
 phase: RUN
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-run12-implementer
+claimed_at: 2026-10-08T11:03:32Z
 size: M
 priority: normal
 depends_on: [T-RUN-11]
