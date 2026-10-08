@@ -269,8 +269,8 @@ describe("strings spelled like number sentinels (T-P4-12)", () => {
       // The same answer compared with a NUMBER NaN on the Node side is never agreement.
       const r = await probe.runCase(fn!, makeCase(fn!, ["a.NaN"], 0, corpus.codec))
       if (r.lean.k !== "answered") throw new Error("the oracle did not answer")
-      const forged = { k: "ok", value: { k: "arr", items: [{ k: "str", value: "a" }, { k: "nan" }] }, violations: [] } as const
-      expect(classify(forged, r.lean.answer, { result: fn!.result, throws: fn!.throws }, corpus.codec.types).bucket).toBe("divergence")
+      const forged = { k: "ok", value: { k: "arr", items: [{ k: "str", value: "a" }, { k: "nan" }] }, post: [], violations: [] } as const
+      expect(classify(forged, r.lean.answer, { result: fn!.result, throws: fn!.throws, mutated: [] }, corpus.codec.types).bucket).toBe("divergence")
     } finally {
       probe.close()
     }

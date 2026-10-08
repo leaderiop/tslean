@@ -40,6 +40,51 @@ def lookup : String → Option Entry
 #guard (Outcome.toJson (observe encNum encEmpty false noneRun)).compress == "{\"none\":\"divergence\"}"
 #guard (Outcome.toJson (observe encNum encEmpty true noneRun)).compress == "{\"none\":\"external\"}"
 
+/-! ## Backward mode: the post-state travels with the answer (T-RUN-06, ADR-EL-012) -/
+
+/-- A backward-mode fixture per outcome class: one mutated parameter (`P := JsNum`). -/
+def bwOk : JsResult (Empty × JsNum) (JsNum × JsNum) := pure (.int 7, .int 8)
+def bwThrow : JsResult (JsString × JsNum) (JsNum × JsNum) := throwJs (JsString.ofString "boom", .int 3)
+def bwFail : JsResult (Empty × JsNum) (JsNum × JsNum) := failModel .nonIntegral
+def bwNone : JsResult (Empty × JsNum) (JsNum × JsNum) := ExceptT.mk none
+/-- Two mutated parameters (`P := JsNum × Bool`), in parameter order. -/
+def bw2Ok : JsResult (Empty × (JsNum × Bool)) (JsNum × (JsNum × Bool)) := pure (.int 1, (.int 2, true))
+def bw2Throw : JsResult (JsString × (JsNum × Bool)) (JsNum × (JsNum × Bool)) := throwJs (JsString.ofString "e", (.int 5, false))
+/-- Three mutated parameters, the last two equal (the post-state is positional, not a set). -/
+def bw3Ok : JsResult (Empty × (JsNum × Bool × Bool)) (Unit × (JsNum × Bool × Bool)) := pure ((), (.int 9, true, true))
+
+def encP1 : JsNum → List TslValue := fun p => [encNum p]
+def encP2 : JsNum × Bool → List TslValue := fun (p, q) => [encNum p, encBool q]
+def encP3 : JsNum × Bool × Bool → List TslValue := fun (p, q, r) => [encNum p, encBool q, encBool r]
+
+#guard (Outcome.toJson (observeBackward encNum encEmpty encP1 false bwOk)).compress == "{\"okPost\":[{\"int\":\"7\"},[{\"int\":\"8\"}]]}"
+-- The throw path carries the post-state too: JavaScript preserves a partial mutation.
+#guard (Outcome.toJson (observeBackward encNum encStr encP1 false bwThrow)).compress == "{\"throwPost\":[\"boom\",[{\"int\":\"3\"}]]}"
+#guard (Outcome.toJson (observeBackward encNum encEmpty encP2 false bw2Ok)).compress == "{\"okPost\":[{\"int\":\"1\"},[{\"int\":\"2\"},true]]}"
+#guard (Outcome.toJson (observeBackward encNum encStr encP2 false bw2Throw)).compress == "{\"throwPost\":[\"e\",[{\"int\":\"5\"},false]]}"
+#guard (Outcome.toJson (observeBackward encUnit encEmpty encP3 false bw3Ok)).compress == "{\"okPost\":[{\"undef\":true},[{\"int\":\"9\"},true,true]]}"
+-- A model fault and a divergence carry no post-state: the same `fail`/`none` answers as a forward run.
+#guard (Outcome.toJson (observeBackward encNum encEmpty encP1 false bwFail)).compress == "{\"fail\":\"nonIntegral\"}"
+#guard (Outcome.toJson (observeBackward encNum encEmpty encP1 false bwNone)).compress == "{\"none\":\"divergence\"}"
+#guard (Outcome.toJson (observeBackward encNum encEmpty encP1 true bwNone)).compress == "{\"none\":\"external\"}"
+-- Each constructor is its own variant, never another: a backward answer is not an `ok`, a forward one has no post.
+#guard match observeBackward encNum encEmpty encP1 false bwOk with | .okPost _ [_] => true | _ => false
+#guard match observeBackward encNum encStr encP1 false bwThrow with | .thrownPost _ [_] => true | _ => false
+#guard match observeBackward encNum encEmpty encP1 false bwFail with | .fail "nonIntegral" => true | _ => false
+#guard match observe encNum encEmpty false okRun with | .ok _ => true | _ => false
+-- An empty post-state is still a post answer (zero mutated parameters is a forward entry, but the shape is total).
+#guard (Outcome.toJson (.okPost (encNum (.int 1)) [])).compress == "{\"okPost\":[{\"int\":\"1\"},[]]}"
+-- A backward entry behind the line protocol: decode, run, classify; a request error is still `error`.
+def bwEntry : Entry
+  | [a] => runDecoded do
+      let x ← decNum a
+      pure (observeBackward encNum encEmpty encP1 false (do
+        let r ← JsNum.add (ε := Empty × JsNum) x (.int 1)
+        pure (r, x)))
+  | args => arity 1 args
+#guard answer (fun k => if k == "v:t.ts#bw" then some bwEntry else none) "{\"fn\":\"v:t.ts#bw\",\"args\":[{\"int\":\"2\"}]}" == "{\"okPost\":[{\"int\":\"3\"},[{\"int\":\"2\"}]]}"
+#guard answer (fun k => if k == "v:t.ts#bw" then some bwEntry else none) "{\"fn\":\"v:t.ts#bw\",\"args\":[]}" == "{\"error\":\"arity: expected 1 argument(s), got 0\"}"
+
 /-! ## The line protocol -/
 
 #guard answer lookup "{\"fn\":\"v:t.ts#add\",\"args\":[{\"int\":\"2\"},{\"int\":\"40\"}]}" == "{\"ok\":{\"int\":\"42\"}}"

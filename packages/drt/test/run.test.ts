@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { FORM_REFUSALS, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { LeanAnswer, NodeCapture } from "../src/compare.ts"
-import { captureNode, classifyCase, makeCase, mergeReports, placeFaults, runDrt } from "../src/run.ts"
+import { captureNode, classifyCase, makeCase, mergeReports, placeFaults, runDrt, signatureOf } from "../src/run.ts"
 import type { CallLedger, DrtCase, DrtFunction, DrtOptions } from "../src/run.ts"
 
 /* T-P4-05: Node-side observations against a hand-written fake oracle, and
@@ -39,6 +39,16 @@ export function throwsRecord(n: number): number { if (n > 0) throw { code: n }; 
 export function nanString(n: number): string { return "NaN" }
 export function throwNanString(n: number): number { throw "NaN" }
 export function throwNan(n: number): number { throw Number.NaN }
+export function bump(c: P): number { c.a = c.a + 1; return c.a }
+export function bumpWrongPost(c: P): number { c.a = c.a + 1; return c.a }
+export function bumpNoPost(c: P): number { c.a = c.a + 1; return c.a }
+export function bumpThenThrow(c: P): number { c.a = c.a + 1; throw "x" }
+export function bumpThenThrowWrongPost(c: P): number { c.a = c.a + 1; throw "x" }
+export function bumpAt(n: number, c: P): number { c.a = c.a + n; return n }
+export function bumpBoth(a: P, b: P): number { a.a = a.a + 1; b.a = b.a + 10; return 0 }
+export function bumpBothWrongSecond(a: P, b: P): number { a.a = a.a + 1; b.a = b.a + 10; return 0 }
+export function bumpUndeclaredSecond(a: P, b: P): number { a.a = a.a + 1; b.a = b.a + 1; return 0 }
+export function pureButPosted(n: number): number { return n }
 let calls = 0
 export function counter(n: number): number { calls += 1; return calls }
 `
@@ -74,6 +84,23 @@ const models = {
   throwNanString: () => ({ throw: { utf16: [78, 97, 78] } }),
   throwNan: () => ({ throw: "NaN" }),
 }
+// Backward-mode models (T-RUN-06): the answer carries the post-state of each mutated parameter. A non-integer input
+// is outside the model (the fake only knows integers).
+const intOf = (r) => { const n = num(r.rec[0][1]); return n !== null && Number.isSafeInteger(n) ? n : null }
+const recA = (n) => ({ rec: [["a", { int: String(n) }]] })
+const withInt = (arg, f) => { const n = intOf(arg); return n === null ? { fail: "nonIntegral" } : f(n) }
+Object.assign(models, {
+  bump: ([c]) => withInt(c, (n) => ({ okPost: [{ int: String(n + 1) }, [recA(n + 1)]] })),
+  bumpWrongPost: ([c]) => withInt(c, (n) => ({ okPost: [{ int: String(n + 1) }, [recA(n)]] })),
+  bumpNoPost: ([c]) => withInt(c, (n) => ({ ok: { int: String(n + 1) } })),
+  bumpThenThrow: ([c]) => withInt(c, (n) => ({ throwPost: ["x", [recA(n + 1)]] })),
+  bumpThenThrowWrongPost: ([c]) => withInt(c, (n) => ({ throwPost: ["x", [recA(n)]] })),
+  bumpAt: ([v, c]) => { const k = num(v); return k === null || !Number.isSafeInteger(k) ? { fail: "nonIntegral" } : withInt(c, (n) => ({ okPost: [v, [recA(n + k)]] })) },
+  bumpBoth: ([a, b]) => withInt(a, (x) => withInt(b, (y) => ({ okPost: [zero, [recA(x + 1), recA(y + 10)]] }))),
+  bumpBothWrongSecond: ([a, b]) => withInt(a, (x) => withInt(b, (y) => ({ okPost: [zero, [recA(x + 1), recA(y)]] }))),
+  bumpUndeclaredSecond: ([a, b]) => withInt(a, (x) => withInt(b, (y) => ({ okPost: [zero, [recA(x + 1)]] }))),
+  pureButPosted: ([v]) => ({ okPost: [v, [v]] }),
+})
 let buf = ""
 process.stdin.setEncoding("utf8")
 process.stdin.on("data", (chunk) => {
@@ -162,20 +189,69 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     expect(detail("typeError").replay).toContain("--cases 40")
   }, 300000)
 
-  it("a declaration whose effect summary declares a mutated parameter is a harness failure, never run: its post-state cannot be compared", async () => {
-    // The oracle protocol answers no post-state (EL-COMP-009 §7.2), so comparing
-    // only the result would silently skip the update the caller observes.
-    const report = await run([fn("mutateArg", [{ k: "array", elem: NUM, readonly: false }], NUM, { mutatesParams: [0] })], 5)
-    expect(report.verdict).toBe("fail")
-    expect(report.totals.agree).toBe(0)
-    expect(report.totals.cases).toBe(0)
-    expect(report.totals.harness).toBe(1)
-    expect(report.harness[0]!.detail).toContain("post-state")
-    expect(report.notRun.map((n) => n.key)).toEqual(["v:fx.ts#mutateArg"])
-    // A process shard reports it once (shard 0), so merged shards equal one process.
-    const shards = await Promise.all([0, 1].map((index) => runDrt({ functions: [fn("mutateArg", [{ k: "array", elem: NUM, readonly: false }], NUM, { mutatesParams: [0] })], codec, oracle, modules: MODULES, seed: SEED, casesPerFunction: 5, timeoutMs: 2000, profile: "test", shard: { index, count: 2 } })))
-    expect(JSON.stringify(mergeReports(shards))).toBe(JSON.stringify(report))
-  }, 120000)
+  describe("backward-mode declarations run and are compared on result and post-state (T-RUN-06)", () => {
+    const rec: TsirType = { k: "ref", decl: P }
+    const bw = (name: string, params: TsirType[], mutatesParams: number[], extra: Partial<DrtFunction> = {}) => fn(name, params, NUM, { mutatesParams, ...extra })
+    const kindsOf = (report: Awaited<ReturnType<typeof run>>) => Object.fromEntries(report.divergences.map((d) => [d.key.slice(d.key.indexOf("#") + 1), [d.kind, d.status]]))
+
+    it("a declared-mutated function is RUN (not a harness failure): the right post-state on the return and on the throw path agrees", async () => {
+      const report = await run([bw("bump", [rec], [0]), bw("bumpThenThrow", [rec], [0], { throws: "opaque" }), bw("bumpAt", [NUM, rec], [1]), bw("bumpBoth", [rec, rec], [0, 1])], 60)
+      expect(report.divergences).toEqual([])
+      expect(report.harness).toEqual([])
+      expect(report.notRun).toEqual([])
+      expect(report.verdict).toBe("pass")
+      const byKey = new Map(report.functions.map((f) => [f.key.slice(f.key.indexOf("#") + 1), f]))
+      expect(byKey.get("bump")!.ok).toBeGreaterThan(5)
+      expect(byKey.get("bumpThenThrow")!.throw).toBeGreaterThan(5)
+      expect(byKey.get("bumpAt")!.ok).toBeGreaterThan(5)
+      expect(byKey.get("bumpBoth")!.ok).toBeGreaterThan(5)
+      expect(report.totals.cases).toBe(240)
+    }, 300000)
+
+    it("a wrong post-state is a confirmed post/ok or post/throw divergence naming the argument, shrunk", async () => {
+      const report = await run([bw("bumpWrongPost", [rec], [0]), bw("bumpThenThrowWrongPost", [rec], [0], { throws: "opaque" }), bw("bumpBothWrongSecond", [rec, rec], [0, 1])], 40)
+      expect(report.verdict).toBe("fail")
+      expect(kindsOf(report)).toEqual({
+        bumpWrongPost: ["post/ok", "confirmed"],
+        bumpThenThrowWrongPost: ["post/throw", "confirmed"],
+        bumpBothWrongSecond: ["post/ok", "confirmed"],
+      })
+      const detail = (name: string) => report.divergences.find((d) => d.key === `v:fx.ts#${name}`)!
+      expect(detail("bumpWrongPost").detail).toMatch(/^post-state \$arg0\.a: number/)
+      expect(detail("bumpThenThrowWrongPost").detail).toMatch(/^post-state \$arg0\.a: number/)
+      expect(detail("bumpBothWrongSecond").detail).toMatch(/^post-state \$arg1\.a: number/)
+      // The minimal input still shows both sides' post-state.
+      const minimal = detail("bumpWrongPost").minimal!
+      expect(minimal.node).toContain("post [")
+      expect(minimal.lean).toContain('"okPost"')
+      expect(detail("bumpThenThrowWrongPost").minimal!.lean).toContain('"throwPost"')
+    }, 300000)
+
+    it("an oracle that answers no post-state for a declared-mutated parameter is a harness failure, never agreement", async () => {
+      const report = await run([bw("bumpNoPost", [rec], [0])], 20)
+      expect(report.verdict).toBe("fail")
+      expect(report.divergences).toEqual([])
+      expect(report.totals.agree).toBe(0)
+      expect(report.totals.harness).toBeGreaterThan(0)
+      expect(report.harness[0]!.detail).toContain("answered no post-state for a declaration with declared-mutated parameters ($arg0)")
+    }, 120000)
+
+    it("an oracle that answers a post-state for a declaration with no declared-mutated parameter is a harness failure", async () => {
+      const report = await run([fn("pureButPosted", [NUM], NUM)], 20)
+      expect(report.verdict).toBe("fail")
+      expect(report.totals.agree).toBe(0)
+      expect(report.harness[0]!.detail).toContain("no declared-mutated parameter")
+    }, 120000)
+
+    it("a mutation of an argument the effect summary does not declare mutated is still a shape divergence", async () => {
+      // `b` is written by the call but only `a` is declared: the post-state of `a` agrees, `b`'s update has no counterpart.
+      const report = await run([bw("bumpUndeclaredSecond", [rec, rec], [0])], 30)
+      expect(report.verdict).toBe("fail")
+      expect(kindsOf(report)).toEqual({ bumpUndeclaredSecond: ["shape", "confirmed"] })
+      expect(report.divergences[0]!.detail).toContain("$arg1: argument mutated by the call")
+      expect(report.divergences[0]!.detail).not.toContain("$arg0")
+    }, 300000)
+  })
 
   it("a declaration whose parameter has no form is not run with the codec's refusal text (`no oracle: ...`); a raw position and a type with no finite value keep `no generator: ...` (T-VAL-06)", async () => {
     const LOOP = "t:fx#Loop" as TypeId
@@ -271,8 +347,8 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     const f = fn("size", [setNum], NUM)
     const declined: LeanAnswer = { k: "fail", reason: "input:nonIntegral" }
     const answered: LeanAnswer = { k: "ok", value: { k: "int", digits: "2" } }
-    const node: NodeCapture = { k: "ok", value: { k: "int", digits: "2" }, violations: [] }
-    const sig = { result: NUM, throws: null } as const
+    const node: NodeCapture = { k: "ok", value: { k: "int", digits: "2" }, post: [], violations: [] }
+    const sig = { result: NUM, throws: null, mutated: [] } as const
     const outside = makeCase(f, [new Set([0.5, 0.25])], 0, codec)
     const inside = makeCase(f, [new Set([1, 2])], 0, codec)
     expect(classifyCase(outside, node, declined, sig, codec)).toEqual({ bucket: "outside", reason: "fail:input:nonIntegral" })
@@ -360,6 +436,56 @@ describe("captureNode: a bigint the call left behind (T-RUN-01, deviation 5)", (
     expect(v.slice(0, 2)).toEqual(["$: an instance of K (the model has plain values only)", "$.b: a bigint value"])
   })
 
+  describe("the post-state of a declared-mutated parameter (T-RUN-06)", () => {
+    const rec = { k: "ref", decl: P } as unknown as TsirType
+    const two = (mutatesParams: number[]): DrtFunction => ({ ...fn, params: [rec, rec], mutatesParams })
+    const args = (a: number, b: number): unknown[] => [{ a }, { a: b }]
+    const caseOf = (f: DrtFunction, raw: unknown[]) => ({ ...c, args: f.params.map((p, i) => { const e = rcodec.encodeAt(raw[i], p); return e.ok ? e.value : (undefined as never) }) })
+    const recV = (n: number) => ({ k: "rec", fields: [["a", { k: "int", digits: String(n) }]] })
+    const capture = (f: DrtFunction, raw: unknown[], outcome: Parameters<typeof captureNode>[2]) => captureNode(f, caseOf(f, raw), outcome, rcodec) as unknown as { k: string; post: unknown[]; violations: string[]; what?: string; message?: string }
+
+    it("is encoded at the parameter's type, in parameter order, on the return path and on the throw path, with no violation", () => {
+      const f = two([0, 1])
+      const returned = capture(f, args(1, 2), { k: "returned", value: 0, argsAfter: [{ a: 11 }, { a: 22 }], erased: [] })
+      expect(returned).toMatchObject({ k: "ok", post: [recV(11), recV(22)], violations: [] })
+      const threw = capture(f, args(1, 2), { k: "threw", thrown: { k: "value", value: 7 }, argsAfter: [{ a: 12 }, { a: 2 }], erased: [] })
+      expect(threw).toMatchObject({ k: "throw", post: [recV(12), recV(2)], violations: [] })
+      // An unchanged declared parameter is still part of the post-state (the oracle answers every declared one).
+      expect(capture(f, args(1, 2), { k: "returned", value: 0, argsAfter: [{ a: 1 }, { a: 2 }], erased: [] }).post).toEqual([recV(1), recV(2)])
+    })
+
+    it("only the declared parameters: an undeclared one has no post entry, and its mutation stays a shape violation", () => {
+      const f = two([1])
+      const out = capture(f, args(1, 2), { k: "returned", value: 0, argsAfter: [{ a: 99 }, { a: 5 }], erased: [] })
+      expect(out.post).toEqual([recV(5)])
+      expect(out.violations).toHaveLength(1)
+      expect(out.violations[0]).toContain("$arg0: argument mutated by the call")
+      expect(capture(f, args(1, 2), { k: "returned", value: 0, argsAfter: [{ a: 1 }, { a: 5 }], erased: [] }).violations).toEqual([])
+    })
+
+    it("a post-state that leaves its declared type is unencodable (what \"post\"), naming the argument and the path", () => {
+      const f = two([0])
+      const out = capture(f, args(1, 2), { k: "returned", value: 0, argsAfter: [{ a: "text" }, { a: 2 }], erased: [] })
+      expect(out).toMatchObject({ k: "unencodable", what: "post" })
+      expect(out.message).toMatch(/^\$arg0\.a: /)
+    })
+
+    it("an undeclared field or a bigint in a declared-mutated parameter is still a Node-side violation", () => {
+      const f = two([0])
+      const extra = capture(f, args(1, 2), { k: "returned", value: 0, argsAfter: [{ a: 1, zz: 2 }, { a: 2 }], erased: [] })
+      expect(extra.post).toEqual([recV(1)])
+      expect(extra.violations).toEqual(["$arg0.zz: undeclared field on the Node value"])
+      const big = capture(f, args(1, 2), { k: "returned", value: 0, argsAfter: [{ a: 3n }, { a: 2 }], erased: [] })
+      expect(big).toMatchObject({ k: "unencodable", what: "post" })
+    })
+
+    it("signatureOf lists the declared-mutated parameters in parameter order, once, with their types", () => {
+      expect(signatureOf(two([1, 0, 1])).mutated).toEqual([{ index: 0, type: rec }, { index: 1, type: rec }])
+      expect(signatureOf(two([])).mutated).toEqual([])
+      expect(signatureOf(two([5])).mutated).toEqual([]) // not a parameter: nothing to compare
+      expect(signatureOf({ ...two([1]), result: num, throws: "opaque" })).toEqual({ result: num, throws: "opaque", mutated: [{ index: 1, type: rec }] })
+    })
+  })
 })
 
 /* ---------------- runner faults: which case's window each one surfaced in (D-06 A1; T-RUN-03 review F4) ---------------- */

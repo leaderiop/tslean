@@ -3,7 +3,7 @@ id: T-RUN-06
 title: "The DRT oracle protocol carries post-state: backward functions are run and compared on result and on every mutated argument, on both the return and the throw path"
 phase: RUN
 lane: drt
-status: claimed
+status: in-progress
 owner: claude-impl-T-RUN-06
 claimed_at: 2026-10-08T04:01Z
 size: L
@@ -28,6 +28,13 @@ touches:
   - ".reports/tsl/drt/pr.json"
   - ".reports/tsl/drt/nightly.json"
   - "spec/components/009-drt-encoding.md"
+  - "spec/README.md"
+  - "packages/translate/test/support/backward-module.ts"
+  - "packages/cli/src/commands/drt.ts"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
+  - "packages/cli/test/drt.test.ts"
+  - "packages/cli/test/replay-target.test.ts"
+  - "vitest.config.ts"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014, ADR-EL-012]
 evidence: []

@@ -39,10 +39,13 @@ import type { TslValue, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
 
 /** One Lean oracle answer (EL-COMP-009 §7.2), plus the harness-side
  * outcomes: no answer within the per-call timeout (`div?`), a process that
- * died answering, and a line that is not one of the five protocol shapes. */
+ * died answering, and a line that is not one of the protocol shapes.
+ *
+ * `post` is the post-state of each mutated parameter, in parameter order, and is present exactly on the answers of
+ * a backward-mode declaration (`okPost` / `throwPost`, T-RUN-06, ADR-EL-012): `undefined` on `ok` / `throw`. */
 export type LeanAnswer =
-  | { readonly k: "ok"; readonly value: TslValue }
-  | { readonly k: "throw"; readonly value: TslValue }
+  | { readonly k: "ok"; readonly value: TslValue; readonly post?: readonly TslValue[] }
+  | { readonly k: "throw"; readonly value: TslValue; readonly post?: readonly TslValue[] }
   | { readonly k: "fail"; readonly reason: string }
   | { readonly k: "none"; readonly reason: "external" | "divergence" }
   | { readonly k: "error"; readonly message: string }
@@ -60,19 +63,20 @@ export interface JsErrorInfo {
   readonly message: string
 }
 
-/** The Node side of one case (the real TypeScript function). */
+/** The Node side of one case (the real TypeScript function). `post` is the post-state of each parameter the
+ * effect summary declares mutated, encoded at that parameter's type, in parameter order (empty when none is). */
 export type NodeCapture =
-  | { readonly k: "ok"; readonly value: TslValue; readonly violations: readonly string[] }
-  | { readonly k: "throw"; readonly value: TslValue; readonly violations: readonly string[] }
+  | { readonly k: "ok"; readonly value: TslValue; readonly post: readonly TslValue[]; readonly violations: readonly string[] }
+  | { readonly k: "throw"; readonly value: TslValue; readonly post: readonly TslValue[]; readonly violations: readonly string[] }
   | { readonly k: "error"; readonly error: JsErrorInfo }
   /** The engine's own call-stack limit (`RangeError: Maximum call stack size
    * exceeded`): not ECMAScript semantics (EL-COMP-009 §7.4). */
   | { readonly k: "stack" }
   | { readonly k: "timeout"; readonly ms: number }
-  /** The result/thrown value has no `tsl-value/0` form at its declared type
-   * (a `num`-typed result that is a string, a record missing a required
-   * field, a function value): the program left its declared type. */
-  | { readonly k: "unencodable"; readonly what: "result" | "thrown"; readonly message: string }
+  /** The result/thrown value, or the post-state of a mutated parameter, has no `tsl-value/0` form at its declared
+   * type (a `num`-typed result that is a string, a record missing a required field, a function value): the program
+   * left its declared type. */
+  | { readonly k: "unencodable"; readonly what: "result" | "thrown" | "post"; readonly message: string }
   /** The runner could not run the call (module load, missing export, a
    * result the structured clone cannot copy). */
   | { readonly k: "harness"; readonly message: string }
@@ -84,7 +88,20 @@ const onlyKey = (o: Record<string, unknown>): string | undefined => {
   return keys.length === 1 ? keys[0] : undefined
 }
 
-/** Parse one oracle answer line strictly: exactly one of the five §7.2
+/** Parse a `[value, [post…]]` payload (`okPost`, `throwPost`): a value and an array of values, each a well-formed
+ * `tsl-value/0`. */
+function parsePostPayload(payload: unknown): { readonly value: TslValue; readonly post: readonly TslValue[] } | string {
+  if (!Array.isArray(payload) || payload.length !== 2) return "a post answer is [value, [post-state…]]"
+  const [first, rest] = payload as [unknown, unknown]
+  if (!Array.isArray(rest)) return "the post-state of a post answer is an array"
+  try {
+    return { value: resolveShared(fromJson(first)), post: rest.map((p) => resolveShared(fromJson(p))) }
+  } catch (failure) {
+    return `malformed tsl-value/0 payload: ${failure instanceof Error ? failure.message : String(failure)}`
+  }
+}
+
+/** Parse one oracle answer line strictly: exactly one of the §7.2
  * shapes, with a well-formed `tsl-value/0` payload. Anything else is
  * `garbled` (a harness defect), never a value. */
 export function parseLeanLine(line: string): LeanAnswer {
@@ -109,6 +126,12 @@ export function parseLeanLine(line: string): LeanAnswer {
         return { k: "garbled", line, problem: `malformed tsl-value/0 payload: ${failure instanceof Error ? failure.message : String(failure)}` }
       }
       return key === "ok" ? { k: "ok", value } : { k: "throw", value }
+    }
+    case "okPost":
+    case "throwPost": {
+      const parsed = parsePostPayload(payload)
+      if (typeof parsed === "string") return { k: "garbled", line, problem: parsed }
+      return key === "okPost" ? { k: "ok", value: parsed.value, post: parsed.post } : { k: "throw", value: parsed.value, post: parsed.post }
     }
     case "fail":
       return typeof payload === "string" && payload !== "" ? { k: "fail", reason: payload } : { k: "garbled", line, problem: "fail reason must be a non-empty string" }
@@ -333,6 +356,10 @@ export type DivergenceKind =
   | "timeout/throw"
   | "unencodable/ok"
   | "unencodable/throw"
+  /** Both completed the same way with equal values, but the post-state of a mutated parameter differs (T-RUN-06): on
+   * the return path, or on the throw path (a throw preserves the partial mutation, ADR-EL-012). */
+  | "post/ok"
+  | "post/throw"
   | "shape"
   /** The module left a runner fault (an unhandled rejection or an uncaught timer exception, D-06 A1): an
    * observation the Lean model has no counterpart for, found beside the case verdicts, never by `classify`. */
@@ -350,10 +377,35 @@ export interface CompareSignature {
   /** The declared thrown record/union, `"opaque"` (a structural `TslValue`),
    * or `null` (the function cannot throw: run at `ε := Empty`). */
   readonly throws: TsirType | "opaque" | null
+  /** The parameters the effect summary declares mutated, in parameter order, with their declared types: the
+   * post-state the oracle must answer and Node must capture (empty for a forward declaration). */
+  readonly mutated: readonly { readonly index: number; readonly type: TsirType }[]
 }
 
 const errorText = (e: JsErrorInfo): string =>
   `${e.ctor}${e.name !== e.ctor ? ` (name ${JSON.stringify(e.name)})` : ""}: ${JSON.stringify(e.message)}`
+
+/** The post-state comparison of two completions that agree on the value: `null` when the declared-mutated parameters
+ * agree, a `harness` verdict when the oracle's post-state does not match what the declaration declares (a missing,
+ * an unexpected or a wrongly sized `post` is a protocol defect, never agreement), or a `post/ok` / `post/throw`
+ * divergence naming the first argument that differs. */
+function comparePost(node: Extract<NodeCapture, { readonly k: "ok" | "throw" }>, lean: Extract<LeanAnswer, { readonly k: "ok" | "throw" }>, sig: CompareSignature, types: TypeTable): Verdict | null {
+  if (lean.post === undefined) {
+    return sig.mutated.length === 0
+      ? null
+      : { bucket: "harness", detail: `the oracle answered no post-state for a declaration with declared-mutated parameters (${sig.mutated.map((m) => `$arg${m.index}`).join(", ")})` }
+  }
+  if (sig.mutated.length === 0) return { bucket: "harness", detail: `the oracle answered a post-state for a declaration with no declared-mutated parameter (${lean.post.length} value(s))` }
+  if (lean.post.length !== sig.mutated.length || node.post.length !== sig.mutated.length) {
+    return { bucket: "harness", detail: `post-state of the wrong size: ${sig.mutated.length} declared-mutated parameter(s), the oracle answered ${lean.post.length} value(s), Node captured ${node.post.length}` }
+  }
+  for (let i = 0; i < sig.mutated.length; i += 1) {
+    const { index, type } = sig.mutated[i]!
+    const compared = compareValues(node.post[i]!, lean.post[i]!, type, types)
+    if (compared !== null) return { bucket: "divergence", kind: node.k === "ok" ? "post/ok" : "post/throw", detail: `post-state ${compared.replace(/^\$/, () => `$arg${index}`)}` }
+  }
+  return null
+}
 
 /** Put one case in exactly one bucket (EL-COMP-009 §8). */
 export function classify(node: NodeCapture, lean: LeanAnswer, sig: CompareSignature, types: TypeTable): Verdict {
@@ -378,6 +430,9 @@ export function classify(node: NodeCapture, lean: LeanAnswer, sig: CompareSignat
   const ty = node.k === "ok" ? sig.result : sig.throws === "opaque" || sig.throws === null ? null : sig.throws
   const compared = compareValues(node.value, lean.value, ty, types)
   if (compared !== null) return { bucket: "divergence", kind: node.k === "ok" ? "ok/ok" : "throw/throw", detail: compared }
+  // 3b. Equal values: the post-state of each declared-mutated parameter (ADR-EL-012, ADR-EL-014), on both paths.
+  const post = comparePost(node, lean, sig, types)
+  if (post !== null) return post
   // 4. Equal values, but Node did something the model has no counterpart for
   //    (an undeclared field, a class instance, an unmodelled argument mutation).
   if (node.violations.length > 0) return { bucket: "divergence", kind: "shape", detail: node.violations.join("; ") }

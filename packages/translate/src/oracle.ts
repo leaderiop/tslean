@@ -53,6 +53,10 @@ export interface OracleEntry {
    * record, `null` for a function that cannot throw (run at `ε := Empty`),
    * or `"opaque"` when the thrown value is an uninterpreted `TslValue`. */
   readonly throws: TsirType | "opaque" | null
+  /** The parameter indices whose post-state the entry answers (`{"okPost"}` / `{"throwPost"}`, T-RUN-06): the mutated
+   * parameters of a backward-mode declaration (T-OUT-03), in parameter order. Empty for a forward declaration, a
+   * constant and a refused entry. The DRT harness compares them with the effect summary's `mutatesParams`. */
+  readonly post: readonly number[]
   /** The call closure reaches an unmodelled external: a returned `none` is
    * reported `{"none": "external"}` (else `{"none": "divergence"}`). */
   readonly reachesExternal: boolean
@@ -110,6 +114,15 @@ interface RenderedEntry {
   readonly lines: readonly string[]
 }
 
+/** The post-state encoder of a backward-mode entry: `P → List TslValue`, one encoded value per mutated parameter in
+ * parameter order. `P` is the parameter's own type for one mutated parameter and a right-nested product for several
+ * (`A × B × C`), which a tuple pattern takes apart. */
+function encPost(encs: readonly string[]): string {
+  if (encs.length === 1) return `(fun p0 => [${encs[0]} p0])`
+  const names = encs.map((_, i) => `p${i}`)
+  return `(fun (${names.join(", ")}) => [${encs.map((e, i) => `${e} ${names[i]}`).join(", ")}])`
+}
+
 function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): readonly RenderedEntry[] {
   const out: RenderedEntry[] = []
   const items = [
@@ -128,7 +141,7 @@ function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): reado
     ]
     if (item.kind === "constant") {
       const c = item.c
-      const base: OracleEntry = { key: item.id, module: mod.path, name: c.name, kind: "constant", exported: c.exported, params: [], result: c.type, throws: null, reachesExternal: false, refused: null }
+      const base: OracleEntry = { key: item.id, module: mod.path, name: c.name, kind: "constant", exported: c.exported, params: [], result: c.type, throws: null, post: [], reachesExternal: false, refused: null }
       try {
         translatorRefused(item.id)
         const r = codecOf(c.type, ctx)
@@ -151,26 +164,32 @@ function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): reado
     const thrown = thrownOf(fn, view)
     const base: OracleEntry = {
       key: item.id, module: mod.path, name: fn.name, kind: "function", exported: fn.exported,
-      params: fn.params.map((p) => p.type), result: fn.result, throws: thrown, reachesExternal: view.index.reachesExternal(fn.id as string), refused: null,
+      params: fn.params.map((p) => p.type), result: fn.result, throws: thrown, post: [], reachesExternal: view.index.reachesExternal(fn.id as string), refused: null,
     }
     try {
       translatorRefused(item.id)
-      // A backward function answers `R × P` (and `E × P` on its throw channel): the result codec of the entry would not
-      // match, and the protocol has no post-state to compare (T-OUT-03; T-RUN-06 extends it).
-      if (backwardModeOf(fn).k === "backward") throw new Refused("backward function: the tsl-oracle protocol answers no post-state (EL-COMP-009 §7.2, ADR-EL-014)")
       const params = fn.params.map((p) => codecOf(p.type, ctx))
       const result = codecOf(fn.result, ctx)
       const encErr = thrown === null ? `${O}.encEmpty` : thrown === "opaque" ? `${O}.encRaw` : codecOf(thrown, ctx).enc
       const args = params.map((_, i) => `a${i}`)
       const call = `${ctx.view.names.ref(fn.id as string)}${thrown === null ? " (ε := Empty)" : ""}${params.map((_, i) => ` x${i}`).join("")}`
+      const external = view.index.reachesExternal(fn.id as string) ? "true" : "false"
+      // A backward-mode declaration (T-OUT-03) answers `R × P` and throws `E × P`, `P` the mutated parameters' values
+      // (one value, or a right-nested product, in parameter order): `observeBackward` answers the result and the
+      // post-state of each mutated parameter, encoded through that parameter's own value form (T-RUN-06, ADR-EL-012).
+      const mode = backwardModeOf(fn)
+      const mutated = mode.k === "backward" ? mode.mutated.map((id) => fn.params.findIndex((p) => String(p.id) === id)) : []
+      const observe = mode.k !== "backward"
+        ? `${O}.observe ${result.enc} ${encErr} ${external} (${call})`
+        : `${O}.observeBackward ${result.enc} ${encErr} ${encPost(mutated.map((i) => params[i]!.enc))} ${external} (${call})`
       out.push({
-        entry: base,
+        entry: { ...base, post: mutated },
         lines: [
-          `/-- \`${docCommentText(item.id)}\`. -/`,
+          `/-- \`${docCommentText(item.id)}\`${mode.k === "backward" ? " (backward mode: the answer carries the post-state of the mutated parameters)" : ""}. -/`,
           `def ${name} : ${O}.Entry`,
           `  | [${args.join(", ")}] => ${O}.runDecoded do`,
           ...params.map((p, i) => `      let x${i} ← ${p.dec} a${i}`),
-          `      pure (${O}.observe ${result.enc} ${encErr} ${view.index.reachesExternal(fn.id as string) ? "true" : "false"} (${call}))`,
+          `      pure (${observe})`,
           `  | args => ${O}.arity ${params.length} args`,
         ],
       })

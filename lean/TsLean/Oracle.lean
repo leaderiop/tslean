@@ -18,7 +18,9 @@ This module is the hand-written runtime the generated oracles share:
   records and unions (`packages/translate/src/oracle.ts`);
 * the outcome classification of a `JsResult` run: a value, a thrown value,
   a model failure, or a returned `none` — each a **different** outcome, so a
-  model failure or a bottom is never coerced into a value;
+  model failure or a bottom is never coerced into a value; a backward-mode
+  declaration (T-OUT-03) answers its value or thrown value together with the
+  post-state of each mutated parameter (`okPost`/`throwPost`, T-RUN-06);
 * the line protocol (`serve`): one JSON request per stdin line, one JSON
   outcome per stdout line, flushed after every line, one process for many
   requests (T-P4-02 instruction 2).
@@ -311,6 +313,13 @@ inductive Outcome where
   | ok (value : TslValue)
   /-- A JavaScript exception with this thrown value (`{"throw": v}`). -/
   | thrown (value : TslValue)
+  /-- Normal completion of a backward-mode declaration (T-OUT-03, ADR-EL-012): the value and the post-state of each
+  mutated parameter, in parameter order (`{"okPost": [v, [p₁, …, pₖ]]}`). -/
+  | okPost (value : TslValue) (post : List TslValue)
+  /-- A JavaScript exception thrown by a backward-mode declaration: the thrown value and the post-state of each
+  mutated parameter at the throw, in parameter order (`{"throwPost": [e, [p₁, …, pₖ]]}`). JavaScript preserves a
+  partial mutation, so the post-state on the throw path is part of the function (ADR-EL-012). -/
+  | thrownPost (value : TslValue) (post : List TslValue)
   /-- Execution left the verified model (`{"fail": "<ModelError>"}`), or an
   argument could not enter it (`{"fail": "input:<reason>"}`). -/
   | fail (reason : String)
@@ -342,6 +351,18 @@ def observe {ε α : Type} (enc : α → TslValue) (encErr : ε → TslValue) (r
   | some (.error (.model m)) => .fail (modelErrorName m)
   | none => .bottom (if reachesExternal then "external" else "divergence")
 
+/-- Classify one run of a translated BACKWARD-mode computation (T-OUT-03, ADR-EL-012): it completes with the result
+paired with the mutated parameters' post-state, or throws the error paired with it. `encPost` encodes the post-state
+`P` as one value per mutated parameter, in parameter order. A model fault and divergence carry no post-state
+(ADR-EL-007, ADR-EL-014): they are `fail` and `none`, exactly as for `observe`. -/
+def observeBackward {ε α P : Type} (enc : α → TslValue) (encErr : ε → TslValue) (encPost : P → List TslValue)
+    (reachesExternal : Bool) (computation : JsResult (ε × P) (α × P)) : Outcome :=
+  match computation.run with
+  | some (.ok (value, post)) => .okPost (enc value) (encPost post)
+  | some (.error (.thrown (e, post))) => .thrownPost (encErr e) (encPost post)
+  | some (.error (.model m)) => .fail (modelErrorName m)
+  | none => .bottom (if reachesExternal then "external" else "divergence")
+
 /-- A decode failure as an outcome: malformed input is a request error;
 input outside the model is a model failure tagged `input:`. -/
 def ofDecodeError : DecodeError → Outcome
@@ -363,6 +384,8 @@ def encEmpty (e : Empty) : TslValue := nomatch e
 def Outcome.toJson : Outcome → Json
   | .ok v => Json.mkObj [("ok", TslValue.toJson v)]
   | .thrown v => Json.mkObj [("throw", TslValue.toJson v)]
+  | .okPost v post => Json.mkObj [("okPost", .arr #[TslValue.toJson v, .arr (post.map TslValue.toJson).toArray])]
+  | .thrownPost v post => Json.mkObj [("throwPost", .arr #[TslValue.toJson v, .arr (post.map TslValue.toJson).toArray])]
   | .fail r => Json.mkObj [("fail", .str r)]
   | .bottom r => Json.mkObj [("none", .str r)]
   | .error m => Json.mkObj [("error", .str m)]

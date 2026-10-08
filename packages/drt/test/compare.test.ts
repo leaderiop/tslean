@@ -265,15 +265,15 @@ describe("parseLeanLine: exactly the five §7.2 shapes", () => {
 
 /* ---------------- classification ---------------- */
 
-const SIG: CompareSignature = { result: NUM, throws: "opaque" }
-const okNode = (json: unknown, violations: string[] = []): NodeCapture => ({ k: "ok", value: v(json), violations })
+const SIG: CompareSignature = { result: NUM, throws: "opaque", mutated: [] }
+const okNode = (json: unknown, violations: string[] = []): NodeCapture => ({ k: "ok", value: v(json), post: [], violations })
 const okLean = (json: unknown): LeanAnswer => ({ k: "ok", value: v(json) })
 const label = (node: NodeCapture, lean: LeanAnswer, sig = SIG) => verdictLabel(classify(node, lean, sig, types))
 
 describe("classify: four buckets, never a hidden mismatch", () => {
   it("agreement", () => {
     expect(label(okNode({ int: "1" }), okLean({ int: "1" }))).toBe("agree:ok")
-    expect(label({ k: "throw", value: v("boom"), violations: [] }, { k: "throw", value: v("boom") })).toBe("agree:throw")
+    expect(label({ k: "throw", value: v("boom"), post: [], violations: [] }, { k: "throw", value: v("boom") })).toBe("agree:throw")
   })
 
   it("Lean outside the model is outside whatever Node did — a third bucket, not a pass", () => {
@@ -297,9 +297,9 @@ describe("classify: four buckets, never a hidden mismatch", () => {
 
   it("every outcome-pair mismatch is a divergence of its own kind", () => {
     expect(label(okNode({ int: "1" }), okLean({ int: "2" }))).toBe("divergence:ok/ok")
-    expect(label({ k: "throw", value: v("a"), violations: [] }, { k: "throw", value: v("b") })).toBe("divergence:throw/throw")
+    expect(label({ k: "throw", value: v("a"), post: [], violations: [] }, { k: "throw", value: v("b") })).toBe("divergence:throw/throw")
     expect(label(okNode({ int: "1" }), { k: "throw", value: v({ int: "1" }) })).toBe("divergence:ok/throw")
-    expect(label({ k: "throw", value: v({ int: "1" }), violations: [] }, okLean({ int: "1" }))).toBe("divergence:throw/ok")
+    expect(label({ k: "throw", value: v({ int: "1" }), post: [], violations: [] }, okLean({ int: "1" }))).toBe("divergence:throw/ok")
     expect(label({ k: "timeout", ms: 5 }, okLean({ int: "1" }))).toBe("divergence:timeout/ok")
     expect(label({ k: "timeout", ms: 5 }, { k: "throw", value: v("x") })).toBe("divergence:timeout/throw")
     expect(label({ k: "unencodable", what: "result", message: "num-typed value is not a number" }, okLean({ int: "1" }))).toBe("divergence:unencodable/ok")
@@ -319,10 +319,143 @@ describe("classify: four buckets, never a hidden mismatch", () => {
   })
 
   it("thrown values compare at the declared thrown type; results at the result type", () => {
-    const sig: CompareSignature = { result: STR, throws: R }
-    const thrownN: NodeCapture = { k: "throw", value: v({ rec: [["a", { int: "1" }], ["u", { undef: true }]] }), violations: [] }
+    const sig: CompareSignature = { result: STR, throws: R, mutated: [] }
+    const thrownN: NodeCapture = { k: "throw", value: v({ rec: [["a", { int: "1" }], ["u", { undef: true }]] }), post: [], violations: [] }
     expect(label(thrownN, { k: "throw", value: v({ rec: [["a", { int: "1" }], ["opt", { undef: true }], ["u", { undef: true }]] }) }, sig)).toBe("agree:throw")
     expect(label(thrownN, { k: "throw", value: v({ rec: [["a", { int: "2" }], ["u", { undef: true }]] }) }, sig)).toBe("divergence:throw/throw")
+  })
+})
+
+describe("the post-state channel: okPost / throwPost (T-RUN-06, ADR-EL-012, ADR-EL-014)", () => {
+  const postOf = (line: string): readonly TslValue[] | undefined => (parseLeanLine(line) as Extract<LeanAnswer, { k: "ok" | "throw" }>).post
+
+  it("parses okPost and throwPost into an ok / throw answer carrying the post-state, in order", () => {
+    expect(parseLeanLine('{"okPost":[{"int":"3"},[{"int":"4"}]]}')).toEqual({ k: "ok", value: { k: "int", digits: "3" }, post: [{ k: "int", digits: "4" }] })
+    expect(parseLeanLine('{"throwPost":["x",[{"int":"1"},true,"y"]]}')).toEqual({ k: "throw", value: { k: "str", value: "x" }, post: [{ k: "int", digits: "1" }, { k: "bool", value: true }, { k: "str", value: "y" }] })
+    expect(postOf('{"okPost":[{"int":"1"},[]]}')).toEqual([]) // an empty post-state is still a post answer
+    // The forward shapes are unchanged: no post at all, not an empty one.
+    expect("post" in parseLeanLine('{"ok":{"int":"3"}}')).toBe(false)
+    expect("post" in parseLeanLine('{"throw":"x"}')).toBe(false)
+  })
+
+  it("resolves a shared envelope in the value and in each post-state value", () => {
+    const shared = '{"shared":{"slots":[{"arr":[{"int":"1"}]}],"root":{"arr":[{"ref":0},{"ref":0}]}}}'
+    const a = parseLeanLine(`{"okPost":[${shared},[${shared}]]}`) as Extract<LeanAnswer, { k: "ok" }>
+    expect(a.value).toEqual({ k: "arr", items: [{ k: "arr", items: [{ k: "int", digits: "1" }] }, { k: "arr", items: [{ k: "int", digits: "1" }] }] })
+    expect(a.post).toEqual([a.value])
+  })
+
+  it("a malformed post payload is garbled, never a value", () => {
+    const bad = [
+      '{"okPost":null}', '{"okPost":1}', '{"okPost":{"int":"1"}}', '{"okPost":[]}', '{"okPost":[{"int":"1"}]}',
+      '{"okPost":[{"int":"1"},[],[]]}', '{"throwPost":[{"int":"1"},{"int":"2"}]}', '{"throwPost":[{"int":"1"},"x"]}',
+      '{"okPost":[{"int":"1.5"},[]]}', '{"okPost":[{"int":"1"},[{"int":"1.5"}]]}', '{"throwPost":[{"int":"1"},[true,null]]}',
+      '{"okPost":[{"ref":0},[]]}', '{"okPost":[{"int":"1"},[{"ref":0}]]}',
+      // exactly one key per answer (`onlyKey`): a post answer next to another key is a protocol violation
+      '{"okPost":[{"int":"1"},[]],"ok":{"int":"1"}}', '{"okPost":[{"int":"1"},[]],"throwPost":[{"int":"1"},[]]}',
+    ]
+    for (const line of bad) expect(parseLeanLine(line).k, line).toBe("garbled")
+    expect(parseLeanLine('{"okPost":[{"int":"1"}]}')).toMatchObject({ k: "garbled", problem: expect.stringContaining("[value, [post-state") })
+    expect(parseLeanLine('{"okPost":[{"int":"1"},[{"int":"1.5"}]]}')).toMatchObject({ problem: expect.stringContaining("malformed tsl-value/0 payload") })
+  })
+
+  const sigOf = (...mutated: [number, TsirType][]): CompareSignature => ({ result: NUM, throws: "opaque", mutated: mutated.map(([index, type]) => ({ index, type })) })
+  const SIG1 = sigOf([0, NUM])
+  const okN = (post: unknown[], violations: string[] = [], value: unknown = { int: "1" }): NodeCapture => ({ k: "ok", value: v(value), post: post.map(v), violations })
+  const throwN = (post: unknown[], violations: string[] = []): NodeCapture => ({ k: "throw", value: v("e"), post: post.map(v), violations })
+  const okL = (post: unknown[] | undefined, value: unknown = { int: "1" }): LeanAnswer => (post === undefined ? { k: "ok", value: v(value) } : { k: "ok", value: v(value), post: post.map(v) })
+  const throwL = (post: unknown[] | undefined): LeanAnswer => (post === undefined ? { k: "throw", value: v("e") } : { k: "throw", value: v("e"), post: post.map(v) })
+  const detail = (node: NodeCapture, lean: LeanAnswer, sig: CompareSignature): string => {
+    const verdict = classify(node, lean, sig, types)
+    return verdict.bucket === "divergence" || verdict.bucket === "harness" ? verdict.detail : verdict.bucket
+  }
+
+  it("agreement needs equal post-state on the return path AND on the throw path", () => {
+    expect(label(okN([{ int: "5" }]), okL([{ int: "5" }]), SIG1)).toBe("agree:ok")
+    expect(label(throwN([{ int: "5" }]), throwL([{ int: "5" }]), SIG1)).toBe("agree:throw")
+  })
+
+  it("a differing post-state is a post/ok or post/throw divergence naming the argument", () => {
+    expect(label(okN([{ int: "5" }]), okL([{ int: "6" }]), SIG1)).toBe("divergence:post/ok")
+    expect(label(throwN([{ int: "5" }]), throwL([{ int: "6" }]), SIG1)).toBe("divergence:post/throw")
+    expect(detail(okN([{ int: "5" }]), okL([{ int: "6" }]), SIG1)).toBe('post-state $arg0: number {"k":"int","digits":"5"} vs {"k":"int","digits":"6"}')
+    // The Node update that the translation dropped: Lean answers the entry value.
+    expect(label(throwN([{ int: "1" }]), throwL([{ int: "0" }]), SIG1)).toBe("divergence:post/throw")
+  })
+
+  it("names the declared parameter index, not the position in the post-state, and a field path below it", () => {
+    const sig = sigOf([1, NUM], [3, R])
+    const rec = (a: string) => ({ rec: [["a", { int: a }], ["u", { undef: true }]] })
+    expect(label(okN([{ int: "1" }, rec("1")]), okL([{ int: "1" }, rec("1")]), sig)).toBe("agree:ok")
+    expect(detail(okN([{ int: "1" }, rec("1")]), okL([{ int: "2" }, rec("1")]), sig)).toMatch(/^post-state \$arg1: number/)
+    expect(detail(okN([{ int: "1" }, rec("1")]), okL([{ int: "1" }, rec("2")]), sig)).toMatch(/^post-state \$arg3\.a: number/)
+    // The first differing parameter is reported.
+    expect(detail(okN([{ int: "1" }, rec("1")]), okL([{ int: "2" }, rec("2")]), sig)).toMatch(/\$arg1/)
+  })
+
+  it("a missing post-state for a declaration with declared-mutated parameters is a harness failure, never agreement", () => {
+    expect(label(okN([{ int: "5" }]), okL(undefined), SIG1)).toBe("harness")
+    expect(label(throwN([{ int: "5" }]), throwL(undefined), SIG1)).toBe("harness")
+    expect(detail(okN([{ int: "5" }]), okL(undefined), SIG1)).toBe("the oracle answered no post-state for a declaration with declared-mutated parameters ($arg0)")
+    expect(detail(okN([{ int: "5" }, { int: "5" }]), okL(undefined), sigOf([0, NUM], [2, NUM]))).toContain("($arg0, $arg2)")
+  })
+
+  it("an unexpected post-state for a declaration with none declared is a harness failure", () => {
+    expect(label(okN([]), okL([{ int: "5" }]), SIG)).toBe("harness")
+    expect(label(okN([]), okL([]), SIG)).toBe("harness") // even an empty one: the declaration is a forward one
+    expect(detail(okN([]), okL([{ int: "5" }]), SIG)).toContain("no declared-mutated parameter")
+    expect(label(okN([]), okL(undefined), SIG)).toBe("agree:ok") // the forward answer is unchanged
+  })
+
+  it("a wrongly sized post-state (either side) is a harness failure", () => {
+    const sig = sigOf([0, NUM], [1, NUM])
+    expect(label(okN([{ int: "1" }, { int: "2" }]), okL([{ int: "1" }]), sig)).toBe("harness")
+    expect(label(okN([{ int: "1" }, { int: "2" }]), okL([{ int: "1" }, { int: "2" }, { int: "3" }]), sig)).toBe("harness")
+    expect(label(okN([{ int: "1" }]), okL([{ int: "1" }, { int: "2" }]), sig)).toBe("harness") // Node captured one
+    expect(label(okN([]), okL([{ int: "1" }, { int: "2" }]), sig)).toBe("harness")
+    expect(label(okN([{ int: "1" }]), okL([]), SIG1)).toBe("harness")
+    expect(detail(okN([{ int: "1" }, { int: "2" }]), okL([{ int: "1" }]), sig)).toBe("post-state of the wrong size: 2 declared-mutated parameter(s), the oracle answered 1 value(s), Node captured 2")
+  })
+
+  it("post-state equivalences are the value equivalences: -0 = 0, a Lean fraction without digits, absent = undefined optional", () => {
+    expect(label(okN([{ negZero: true }]), okL([{ int: "0" }]), SIG1)).toBe("agree:ok")
+    expect(label(throwN([{ int: "0" }]), throwL([{ negZero: true }]), SIG1)).toBe("agree:throw")
+    expect(label(okN([{ frac: "1.5" }]), okL([{ frac: "" }]), SIG1)).toBe("agree:ok")
+    expect(label(okN([{ int: "2" }]), okL([{ frac: "" }]), SIG1)).toBe("divergence:post/ok")
+    const sig = sigOf([0, R])
+    const withOpt = { rec: [["a", { int: "1" }], ["opt", { undef: true }], ["u", { undef: true }]] }
+    const without = { rec: [["a", { int: "1" }], ["u", { undef: true }]] }
+    expect(label(okN([withOpt]), okL([without]), sig)).toBe("agree:ok")
+    expect(label(throwN([without]), throwL([withOpt]), sig)).toBe("agree:throw")
+    // A required field is not optional: absent on one side only is a post divergence.
+    expect(label(okN([{ rec: [["u", { undef: true }]] }]), okL([without]), sig)).toBe("divergence:post/ok")
+    // …and the guide is the PARAMETER type: the same pair at `null` compares structurally
+    expect(label(okN([withOpt]), okL([without]), sigOf([0, { k: "lib", name: "X", args: [] } as unknown as TsirType]))).toBe("agree:ok")
+  })
+
+  it("the value is compared before the post-state, the post-state before a Node shape violation", () => {
+    expect(label(okN([{ int: "5" }]), okL([{ int: "6" }], { int: "2" }), SIG1)).toBe("divergence:ok/ok")
+    expect(label(okN([{ int: "5" }], ["$arg1: argument mutated by the call"]), okL([{ int: "6" }]), SIG1)).toBe("divergence:post/ok")
+    expect(label(okN([{ int: "5" }], ["$arg1: argument mutated by the call"]), okL([{ int: "5" }]), SIG1)).toBe("divergence:shape")
+    expect(label(throwN([{ int: "5" }], ["x"]), throwL([{ int: "6" }]), SIG1)).toBe("divergence:post/throw")
+  })
+
+  it("outcome-pair mismatches and out-of-model answers need no post-state (a model fault / divergence carries none)", () => {
+    expect(label(okN([{ int: "5" }]), throwL([{ int: "5" }]), SIG1)).toBe("divergence:ok/throw")
+    expect(label(throwN([{ int: "5" }]), okL([{ int: "5" }]), SIG1)).toBe("divergence:throw/ok")
+    for (const lean of [{ k: "fail", reason: "nonIntegral" }, { k: "none", reason: "external" }, { k: "none", reason: "divergence" }, { k: "timeout", ms: 5 }, { k: "crash", detail: "x" }] as const) {
+      expect(verdictLabel(classify(okN([{ int: "5" }]), lean as LeanAnswer, SIG1, types)), lean.k).toMatch(/^outside:/)
+    }
+    expect(label({ k: "stack" }, okL([{ int: "5" }]), SIG1)).toBe("outside:node-stack")
+    // A Node-side Error is still the error/* divergence, post-state or not.
+    expect(label({ k: "error", error: { ctor: "TypeError", name: "TypeError", message: "m" } }, throwL([{ int: "5" }]), SIG1)).toBe("divergence:error/throw")
+  })
+
+  it("a Node post-state that does not encode at its type is an unencodable divergence naming the post-state", () => {
+    const node: NodeCapture = { k: "unencodable", what: "post", message: "$arg0: expected a number, got a string" }
+    expect(label(node, okL([{ int: "5" }]), SIG1)).toBe("divergence:unencodable/ok")
+    expect(label(node, throwL([{ int: "5" }]), SIG1)).toBe("divergence:unencodable/throw")
+    expect(detail(node, okL([{ int: "5" }]), SIG1)).toContain("the Node post leaves its declared type")
   })
 })
 
@@ -360,13 +493,13 @@ describe("the canonical wire: sentinel-spelled strings and the sentinel numbers 
   })
 
   it("at an opaque thrown position a string/number sentinel mix-up is a divergence, never a harness failure", () => {
-    const sig: CompareSignature = { result: NUM, throws: "opaque" }
+    const sig: CompareSignature = { result: NUM, throws: "opaque", mutated: [] }
     const lean = { k: "throw", value: leanJson('"NaN"') } as Extract<LeanAnswer, { k: "throw" }>
-    const v1 = classify({ k: "throw", value: nanString, violations: [] }, lean, sig, types)
+    const v1 = classify({ k: "throw", value: nanString, post: [], violations: [] }, lean, sig, types)
     expect(v1.bucket).toBe("divergence")
-    const v2 = classify({ k: "throw", value: { k: "nan" }, violations: [] }, lean, sig, types)
+    const v2 = classify({ k: "throw", value: { k: "nan" }, post: [], violations: [] }, lean, sig, types)
     expect(v2).toEqual({ bucket: "agree", outcome: "throw" })
-    const v3 = classify({ k: "throw", value: nanString, violations: [] }, { k: "throw", value: nanUtf16 }, sig, types)
+    const v3 = classify({ k: "throw", value: nanString, post: [], violations: [] }, { k: "throw", value: nanUtf16 }, sig, types)
     expect(v3).toEqual({ bucket: "agree", outcome: "throw" })
   })
 

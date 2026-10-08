@@ -87,7 +87,7 @@ describe("tsReplayOf: every TsOutcome variant maps to the right TsReplay", () =>
 })
 
 describe("leanReplayOf: every Verdict bucket and LeanSide variant maps to the right LeanReplay (D-06 Decision 6)", () => {
-  const node: NodeCapture = { k: "ok", value: { k: "int", digits: "0" }, violations: [] }
+  const node: NodeCapture = { k: "ok", value: { k: "int", digits: "0" }, post: [], violations: [] }
   const answer: LeanAnswer = { k: "ok", value: { k: "int", digits: "4" } }
   const answered: LeanSide = { k: "answered", answer }
   const skipped: LeanSide = { k: "skipped", reason: "no oracle entry: refused" }
@@ -149,7 +149,7 @@ describe("leanReplayOf: every Verdict bucket and LeanSide variant maps to the ri
   it("replayRunOf maps both sides, the request line and the faults of one probe run", () => {
     const run: ProbeRun = {
       ts: { k: "returned", value: 3, argsAfter: [], erased: [] },
-      node: { k: "ok", value: { k: "int", digits: "3" }, violations: [] },
+      node: { k: "ok", value: { k: "int", digits: "3" }, post: [], violations: [] },
       lean: { k: "answered", answer: { k: "ok", value: { k: "int", digits: "3" } } },
       verdict: { bucket: "agree", outcome: "ok" },
       request: '{"fn":"v:m.ts#f","args":[]}',
