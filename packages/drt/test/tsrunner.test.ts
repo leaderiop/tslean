@@ -4,7 +4,7 @@ import * as nodeOs from "node:os"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { Worker } from "node:worker_threads"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import { DEFAULT_LOAD_TIMEOUT_MS, DEFAULT_SETTLE_MS, openTsRunner } from "../src/tsrunner.ts"
 import type { TsCall, TsOutcome, TsRunnerOptions } from "../src/tsrunner.ts"
@@ -68,16 +68,23 @@ const workerGone = (runner: object): boolean => (runner as { worker: unknown }).
 // T-TRK-33: every worker the runner terminates, as the promise `terminate()` returned. That promise settles on the worker's 'exit' event,
 // which is delivered after every message and error the worker still had queued for the host, so "the worker is gone and nothing it said
 // reached the host as an uncaught exception" is an EVENT to wait for, not a sleep to guess (the totality rows used a fixed 50 ms grace).
+// The wrapper is installed by the beforeAll of the one describe that needs it and restored by the afterAll of the same describe (T-TRK-33 review:
+// at file scope it was installed on import and restored by a file-level afterAll, which vitest does not run when `-t` skips every test of the
+// file; the unit project runs with `isolate: false` on threads, so the wrapper then stayed on `Worker.prototype` for the next file of the thread).
 const terminations: Promise<unknown>[] = []
 const realTerminate = Worker.prototype.terminate
-Worker.prototype.terminate = function (this: Worker): Promise<number> {
-  const done = realTerminate.call(this)
-  terminations.push(done)
-  return done
+function recordTerminations(): void {
+  terminations.splice(0)
+  Worker.prototype.terminate = function (this: Worker): Promise<number> {
+    const done = realTerminate.call(this)
+    terminations.push(done)
+    return done
+  }
 }
-afterAll(() => {
+function stopRecordingTerminations(): void {
   Worker.prototype.terminate = realTerminate
-})
+  terminations.splice(0)
+}
 async function terminationsDelivered(): Promise<void> {
   await watched((async () => {
     while (terminations.length > 0) await Promise.all(terminations.splice(0))
@@ -389,6 +396,9 @@ describe("openTsRunner: the runner's own faults", () => {
 })
 
 describe("openTsRunner: exotic values and faults (D-06 totality table)", () => {
+  beforeAll(recordTerminations)
+  afterAll(stopRecordingTerminations)
+
   interface Row {
     readonly name: string
     readonly call: TsCall
