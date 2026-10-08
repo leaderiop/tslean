@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-PIPE-06, T-TRK-02]
+depends_on: [T-PIPE-06, T-TRK-02, T-OUT-07]
 human_gate: null
 touches:
   - "packages/cli/test/verify.test.ts"
