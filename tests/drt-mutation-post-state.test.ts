@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -280,6 +280,15 @@ describe("the report's corpus digest covers the synthetic program", () => {
     }
     return root
   }
+
+  it("PROGRAM_SOURCES is every file of the fixture directory (the program is defined by nothing else)", () => {
+    expect(PROGRAM_SOURCES).toEqual([
+      "packages/cli/test/fixtures/drt-post-state/backward.ts",
+      "packages/cli/test/fixtures/drt-post-state/module.ts",
+      "packages/cli/test/fixtures/drt-post-state/tsconfig.json",
+    ])
+    expect(readdirSync(join(REPO, "packages/cli/test/fixtures/drt-post-state")).sort()).toEqual(PROGRAM_SOURCES.map((f) => f.split("/").pop()!).sort())
+  })
 
   it("corpusFiles lists the program's sources and its generated Lean, marked, after the corpus; leanCorpus drops them", () => {
     const root = makeRoot()
