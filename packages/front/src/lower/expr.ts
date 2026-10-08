@@ -323,8 +323,7 @@ function detachedLibraryMethod(ctx: LowerContext, node: Node): string | undefine
   const origin = resolveOrigin(ctx.adapter, ctx.program, node)
   const ref = origin === undefined ? undefined : builtinRefOfOrigin(origin)
   if (ref === undefined || ref.placement !== "instance") return undefined
-  const at = certain(() => ctx.adapter.symbolAt((node as unknown as { name: Node }).name))
-  const symbol = at === undefined ? undefined : certain(() => ctx.adapter.canonicalSymbol(at))
+  const symbol = certain(() => ctx.adapter.symbolAt((node as unknown as { name: Node }).name))
   if (symbol === undefined || !ctx.adapter.symbolFacts(symbol).has("method")) return undefined
   return `\`.${ref.member}\` read as a value: a built-in method is bound to its receiver only at the call, so a detached method has no meaning in the model`
 }
