@@ -1479,7 +1479,7 @@
   ],
   "blindSpots": [
     "record field order: both encoders emit declaration order (EL-COMP-009 §4), so a JavaScript object whose own-key order differs from the declaration is not detected",
-    "post-state of a parameter the effect summary declares mutated: the oracle protocol answers no post-state (EL-COMP-009 §7), so such a declaration is not run and is a harness failure (the translator refuses it today, TSL-E501); a mutation of any argument of a declaration that is run IS detected",
+    "post-state is compared only for the parameters the effect summary declares mutated (the oracle answers okPost / throwPost for a backward-mode declaration, EL-COMP-009 §7.2, ADR-EL-012); any other argument mutation is a shape divergence",
     "fraction magnitudes: the Lean model erases them ({\"frac\": \"\"} agrees with every TS fraction, EL-COMP-009 §7.4)",
     "the sign of zero: -0 and 0 compare equal (EL-COMP-009 §2); sign-observing operations are refused by the translator",
     "an optional record field that is absent and one holding undefined compare equal (EL-COMP-009 §7.4)",
