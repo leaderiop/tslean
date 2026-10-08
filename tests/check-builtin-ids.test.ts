@@ -647,6 +647,22 @@ describe("built-in id gate (scripts/check-builtin-ids.mjs, check step 83)", () =
     expect(deep).toHaveLength(1)
     expect(deep[0]).toMatch(/^packages\/cli\/src\/x\.ts:2: id-literal: .*cannot read/)
     expect(deep[0]).not.toMatch(/ways|readings/)
+    // the same bound for template substitutions and array elements: 64 nested levels are read, the 65th is a finding
+    const nested: [string, (n: number) => string][] = [
+      ["arrays", (n) => `${"[".repeat(n)}"x"${"]".repeat(n)}`],
+      ["groups in arrays", (n) => `${"[(".repeat(Math.floor(n / 2))}"x"${")]".repeat(Math.floor(n / 2))}`],
+      // (the lexer reads a template nested deeper than 64 levels as text, so substitutions share the bound with the groups inside them)
+      ["substitutions and groups", (n) => `${"`${".repeat(n / 2)}${"(".repeat(n / 2)}"x"${")".repeat(n / 2)}${"}`".repeat(n / 2)}`],
+    ]
+    for (const [name, make] of nested) {
+      expect(idLiteralFindings(f, `const a = ${make(MAX_NEST)} + "y"\n`), `${name}: ${MAX_NEST} levels`).toEqual([])
+      const over = idLiteralFindings(f, `const a = ${make(MAX_NEST + 2)} + "y"\n`)
+      expect(over, `${name}: ${MAX_NEST + 2} levels`).toHaveLength(1)
+      expect(over[0], name).toMatch(/cannot read/)
+    }
+    // a condition before `?` is not a value, and `?.5` is a conditional, not an optional chain
+    expect(idLiteralFindings(f, 'const a = ("lib:" + c ?.5 : "x") + "es/"\n')).toEqual([])
+    expect(idLiteralFindings(f, 'const a = ("lib:" + c?.d : "x") + "es/"\n')).toHaveLength(1)
   })
 
   it("rule (a): the cost is linear in the nesting, on every hostile shape", () => {
