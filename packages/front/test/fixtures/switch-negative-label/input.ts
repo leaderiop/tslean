@@ -1,8 +1,8 @@
 // T-CHK-33 fixture: a negative integer `case` label.
 //
 // `case -1:` is a prefix minus over the numeric literal 1, which JavaScript compares with `===` exactly like `case 1:`.
-// The front end folds `-n` (n an integer literal, after the parentheses, `as const` and `satisfies` the expression
-// lowering already erases) into the label -n; `-0` is the label 0 (`-0 === 0`). Every other shape stays refused TSL-E235.
+// The front end folds `-n` (n an integer literal, after the parentheses and `satisfies` the expression lowering erases;
+// `as const` is a cast and stays refused, as for a positive label) into the label -n; `-0` is the label 0 (`-0 === 0`). Every other shape stays refused TSL-E235.
 // Functions named `refused*` are the refusals; every other function is extracted, and the translate-side rows
 // (packages/translate/test/loops.test.ts) run it in Node and in real Lean.
 
