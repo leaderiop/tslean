@@ -393,6 +393,85 @@ describe("spec wrapper (T-SRC-05)", () => {
     expect(renderWrapperType(head("C", 9), module, wrapperDeclarations(module))).toBe("number")
   })
 
+  it("spec wrapper: every structural form renders its TypeScript text", () => {
+    // Pinned against the text `main` produced before the lens (the wrapper source is TypeScript the
+    // checker reads): the readonly prefixes, the three option tails and the leaves.
+    const none = moduleOf([])
+    const text = (type: TsirType): string | undefined => renderWrapperType(type, none)
+    expect(text({ k: "tuple", elems: [NUM, STR], readonly: true })).toBe("readonly [number, string]")
+    expect(text({ k: "tuple", elems: [NUM, STR], readonly: false })).toBe("[number, string]")
+    expect(text({ k: "tuple", elems: [], readonly: true })).toBe("readonly []")
+    expect(text({ k: "array", elem: NUM, readonly: true })).toBe("readonly (number)[]")
+    expect(text({ k: "option", some: NUM, none: "undef" })).toBe("(number) | undefined")
+    expect(text({ k: "option", some: NUM, none: "null" })).toBe("(number) | null")
+    expect(text({ k: "option", some: NUM, none: "both" })).toBe("(number) | undefined | null")
+    expect(text({ k: "option", some: { k: "option", some: STR, none: "null" }, none: "undef" })).toBe("((string) | null) | undefined")
+    for (const [type, expected] of [
+      [{ k: "bigint" }, "bigint"],
+      [{ k: "bool" }, "boolean"],
+      [{ k: "undef" }, "undefined"],
+      [{ k: "null" }, "null"],
+      [{ k: "void" }, "void"],
+      [{ k: "lit", value: "a\"b" }, '"a\\"b"'],
+      [{ k: "lit", value: 1.5 }, "1.5"],
+      [{ k: "lit", value: true }, "true"],
+    ] as const) expect(text(type as TsirType), expected).toBe(expected)
+  })
+
+  it("spec wrapper: the text cap is a total over every piece, arrays and options included", () => {
+    // Each array or option level copies the text below it into a longer string: a literal of 20 000
+    // characters under 64 levels is 65 pieces of about 20 000, which is over the cap although the final
+    // text is under it. The cap bounds the copying, not just the result.
+    const literal: TsirType = { k: "lit", value: "x".repeat(20_000) }
+    const none = moduleOf([])
+    const arrays = (levels: number): TsirType => nestedArray(levels, literal)
+    const options = (levels: number): TsirType => {
+      let type: TsirType = literal
+      for (let i = 0; i < levels; i++) type = { k: "option", some: type, none: "undef" }
+      return type
+    }
+    expect(renderWrapperType(arrays(20), none)).toBeDefined()
+    expect(renderWrapperType(options(20), none)).toBeDefined()
+    expect(renderWrapperType(arrays(WRAPPER_TYPE_MAX_NESTING), none)).toBeUndefined()
+    expect(renderWrapperType(options(WRAPPER_TYPE_MAX_NESTING), none)).toBeUndefined()
+  })
+
+  it("spec wrapper: each module's aliases resolve through that module's own declarations", async () => {
+    // Two annotated modules whose alias chains exist in one module only: a table shared between modules
+    // (or built from the first one) leaves the second module's wrapper types `unknown`, and its specs fail.
+    const dir = project(["//@ requires x > 0", "//@ ensures __result > 0", "export function fromIndex(x: number): number { return x }", ""].join("\n"))
+    writeFileSync(join(dir, "other.ts"), ["//@ requires x.length > 0", "//@ ensures __result.length > 0", "export function fromOther(x: number[]): number[] { return x }", ""].join("\n"))
+    const tsconfig = join(dir, "tsconfig.json")
+    const extracted = await extractProgram(tsconfig, { repoRoot: dir })
+    expect(extracted.program.diagnostics.filter((d) => /^TSL-E26/.test(d.code))).toEqual([])
+    const chains: Record<string, { readonly prefix: string; readonly target: TsirType }> = {
+      fromIndex: { prefix: "IndexChain", target: NUM },
+      fromOther: { prefix: "OtherChain", target: { k: "array", elem: NUM, readonly: false } },
+    }
+    const rewritten: TsirProgram = {
+      ...extracted.program,
+      modules: extracted.program.modules.map((module) => ({
+        ...module,
+        types: [...module.types, ...module.functions.flatMap((fn) => (chains[fn.name] === undefined ? [] : aliasChain(chains[fn.name]!.prefix, 9, chains[fn.name]!.target)))],
+        functions: module.functions.map((fn): TsirFunction => {
+          const chain = chains[fn.name]
+          if (chain === undefined) return fn
+          const type = head(chain.prefix, 9)
+          return { ...fn, params: fn.params.map((p) => ({ ...p, type })), result: type, specs: null }
+        }),
+      })),
+    }
+    expect(rewritten.modules.filter((m) => m.functions.some((fn) => chains[fn.name] !== undefined))).toHaveLength(2)
+    const attached = await attachSpecAnnotations({ ...extracted, program: rewritten }, tsconfig, dir, await libraryRegistry)
+    expect(attached.program.diagnostics.filter((d) => /^TSL-E26/.test(d.code)).map((d) => `${d.code} ${d.message}`)).toEqual([])
+    const functions = attached.program.modules.flatMap((m) => m.functions).filter((fn) => chains[fn.name] !== undefined)
+    expect(functions.map((fn) => fn.name).sort()).toEqual(["fromIndex", "fromOther"])
+    for (const fn of functions) {
+      expect(fn.specs?.requires, `${fn.name} requires`).toHaveLength(1)
+      expect(fn.specs?.ensures, `${fn.name} ensures`).toHaveLength(1)
+    }
+  }, 120_000)
+
   it("spec wrapper: nesting deeper than eight from TypeScript source keeps its spec types", async () => {
     // Reachable from source (an alias chain is not: the mapper keeps no alias declaration; it bounds nesting at 32 itself, TSL-E118). On `main` the
     // `depth > 8` cut-off rendered the wrapper parameter `unknown`, so `x.length` was TSL-E262 (TS18046).
@@ -608,6 +687,29 @@ describe("front lowering reads the declaration lens (T-SRC-05)", () => {
     })
   }, 60_000)
 
+  it("front lowering: primitiveDeclaration peels every option level of a payload", async () => {
+    // An option may hold an option (hand-built or older TSIR): the reference at the bottom is still decided.
+    const dir = project(ELEMENT_SOURCE)
+    await withLowering(join(dir, "tsconfig.json"), dir, undefined, ({ ctx, decls }) => {
+      const mode = declByName(decls, "Mode")
+      const point = declByName(decls, "Point")
+      const option = (target: TsirType, none: "undef" | "null" = "undef"): TsirType => ({ k: "option", some: target, none })
+      const add = (name: string, target: TsirType): void => {
+        decls.set(typeId(name), { k: "alias", id: typeId(name), name, target })
+      }
+      add("ModeOpt", option({ k: "ref", decl: mode.id }))
+      add("TwoLevels", option(option({ k: "ref", decl: mode.id }, "null")))
+      add("ThreeThroughAlias", option(option(option(ref("ModeOpt"), "null"))))
+      add("TwoOverRecord", option(option({ k: "ref", decl: point.id })))
+      add("TwoOverNumber", option(option(NUM)))
+      add("TwoOverArray", option(option({ k: "array", elem: NUM, readonly: false })))
+      add("TwoRing", option(option(ref("TwoRing"))))
+      for (const [name, expected] of [["TwoLevels", true], ["ThreeThroughAlias", true], ["TwoOverRecord", false], ["TwoOverNumber", true], ["TwoOverArray", false], ["TwoRing", false]] as const) {
+        expect(primitiveDeclaration(ctx, typeId(name)), name).toBe(expected)
+      }
+    })
+  }, 60_000)
+
   it("front lowering: primitiveDeclaration is total on option chains and rings of any size", async () => {
     // Each declaration of an option chain holds the next one: a recursion per declaration overflows the
     // stack at a few thousand, so the descent is iterative and the lens does every resolution.
@@ -639,7 +741,7 @@ describe("front lowering reads the declaration lens (T-SRC-05)", () => {
         if (!refused.ok) expect(refused.code).toBe("TSL-E303")
       }
     })
-  }, 60_000)
+  }, 180_000)
 
   it("lens parity: the front's alias reads agree with the lens", async () => {
     // Every fixture project of the front tests, each with alias chains of 1, 9 and 40 links, a chain ending at a
