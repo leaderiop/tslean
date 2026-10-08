@@ -370,6 +370,35 @@ export const refusedUndefined = (x: number | undefined): number => {
   }
 }
 
+/** `-"1"` is the number -1 in JavaScript (and valid TypeScript); the front end does not evaluate it. */
+export const refusedNegString = (x: number): number => {
+  switch (x) {
+    case -"1":
+      return 1
+    default:
+      return 0
+  }
+}
+
+export const refusedNegBoolean = (x: number): number => {
+  switch (x) {
+    case -true:
+      return 1
+    default:
+      return 0
+  }
+}
+
+/** A call over a literal lowers to a one-argument `num` node too: only the unary minus folds. */
+export const refusedMathCall = (x: number): number => {
+  switch (x) {
+    case Math.floor(2):
+      return 1
+    default:
+      return 0
+  }
+}
+
 /** A cast is an assumption (TSL-S4), not a literal, with or without the minus. */
 export const refusedCast = (x: number): number => {
   switch (x) {

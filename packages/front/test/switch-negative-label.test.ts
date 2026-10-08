@@ -41,7 +41,7 @@ describe("T-CHK-33 a negative integer case label", async () => {
   it("the fixture holds the shapes the task names (a guard against an emptied fixture)", () => {
     expect(REFUSED).toEqual([
       "refusedConstant", "refusedVariable", "refusedDoubleNegation", "refusedNegatedNegation", "refusedNegatedSum", "refusedFraction", "refusedNegInfinity",
-      "refusedInfinity", "refusedNaN", "refusedNegNaN", "refusedPlus", "refusedBitNot", "refusedBigint", "refusedUndefined", "refusedCast",
+      "refusedInfinity", "refusedNaN", "refusedNegNaN", "refusedPlus", "refusedBitNot", "refusedBigint", "refusedUndefined", "refusedNegString", "refusedNegBoolean", "refusedMathCall", "refusedCast",
     ])
     expect(EXTRACTED).toEqual([
       "signCode", "groups", "mixed", "onlyNegative", "negZero", "zeroThenNegZero", "negZeroThenZero", "spelled", "radix", "defaultFirst",
@@ -86,7 +86,7 @@ describe("T-CHK-33 a negative integer case label", async () => {
     }
   })
 
-  it("refuses a minus over a constant, a minus, a sum, and `+1`, `~1`, `NaN`, the infinities, `undefined`, a bigint, a cast and a fraction (TSL-E235)", () => {
+  it("refuses a minus over a constant, a minus, a sum, a string or a boolean, a call, and `+1`, `~1`, `NaN`, the infinities, `undefined`, a bigint, a cast and a fraction (TSL-E235)", () => {
     for (const name of REFUSED) {
       expect(outcomeOf(name), name).toMatchObject({ status: "refused", codes: ["TSL-E235"] })
     }

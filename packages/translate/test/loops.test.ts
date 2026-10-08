@@ -362,7 +362,7 @@ describe("a negative integer case label, against fresh Node runs in the real Lea
     const { program, outcomes } = await extractProgram(`${NEG_DIR}/tsconfig.json`, { repoRoot: REPO })
     const mine = outcomes.filter((o) => o.decl.startsWith(`v:${NEG_REL}#`))
     // the refusals are not in the module: only the extracted functions reach Lean
-    expect(mine.filter((o) => o.decl.includes("#refused")).map((o) => o.status)).toEqual(new Array(15).fill("refused"))
+    expect(mine.filter((o) => o.decl.includes("#refused")).map((o) => o.status)).toEqual(new Array(18).fill("refused"))
     expect(mine.filter((o) => !o.decl.includes("#refused") && o.status !== "extracted")).toEqual([])
     const mod = program.modules.find((m) => m.path === NEG_REL) as TsirModule
     expect(mod.functions.some((f) => f.name.startsWith("refused"))).toBe(false)
@@ -384,6 +384,9 @@ describe("a negative integer case label, against fresh Node runs in the real Lea
     expect(f.refusedPlus!(1)).toBe(1)
     expect(f.refusedBitNot!(-2)).toBe(1)
     expect(f.refusedNegInfinity!(-Infinity)).toBe(1)
+    expect(f.refusedNegString!(-1)).toBe(1) // `-"1"` is -1
+    expect(f.refusedNegBoolean!(-1)).toBe(1) // `-true` is -1
+    expect(f.refusedMathCall!(2)).toBe(1)
     expect(f.refusedNaN!(NaN)).toBe(0) // `NaN === NaN` is false: no scrutinee ever matches this label
     expect(f.refusedFraction!(-0.5)).toBe(1)
     // and the extracted ones: `-0 === 0`, the first matching case wins, a repeated label is harmless
