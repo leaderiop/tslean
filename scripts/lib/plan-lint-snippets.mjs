@@ -16,7 +16,7 @@
  *  - quoting: `'...'` (no escapes), `"..."` (a backslash escapes the next character) and an unquoted backslash escape.
  *    A `#` inside a quote, escaped, or glued to a word (`a#b`, `$#`, `${#x}`) is not a comment. An unbalanced quote at the
  *    end of a line falls back to the T-TRK-30 reading (any `#` after whitespace is a trailing comment): stricter is safe.
- *  - heredocs: `<<W`, `<<-W`, `<<'W'`, `<<"W"` and `<<\W` (outside quotes, not `<<<`) open a heredoc whose body, up to the
+ *  - heredocs: `<<W`, `<<-W`, `<<'W'`, `<<"W"` and `<<\W` (outside quotes; a here-string `<<<` has no delimiter word) open a heredoc whose body, up to the
  *    line that is exactly `W` (leading tabs trimmed for `<<-`), is data: no rule applies to the body or the terminator.
  *    An unterminated heredoc at the closing fence is its own error.
  *  - rule (c) looks at the code part only: the text of a comment line, the text after a trailing comment and the text
@@ -69,14 +69,17 @@ function scanLine(line) {
   let unbalanced = false
   let index = 0
   let plainFrom = 0
+  let boundary = true // the previous character was an unescaped blank (or there is none): a # here starts a comment
   const flush = (to) => {
     if (to > plainFrom) parts.push(line.slice(plainFrom, to))
   }
   while (index < line.length) {
     const char = line[index]
     if (char === "\\") {
+      boundary = false
       index += 2
     } else if (char === "'" || char === '"') {
+      boundary = false
       flush(index)
       let end = -1
       if (char === "'") {
@@ -95,14 +98,11 @@ function scanLine(line) {
       if (end === -1) unbalanced = true
       index = stop
       plainFrom = stop
-    } else if (char === "#" && (index === 0 || isBlank(line[index - 1]))) {
+    } else if (char === "#" && boundary) {
       comment = true
       break
     } else if (char === "<" && line[index + 1] === "<") {
-      if (line[index + 2] === "<") {
-        index += 3
-        continue
-      }
+      boundary = false
       HEREDOC_MARK.lastIndex = index + 2
       const mark = HEREDOC_MARK.exec(line)
       if (mark !== null) {
@@ -112,6 +112,7 @@ function scanLine(line) {
         index += 2
       }
     } else {
+      boundary = isBlank(char)
       index += 1
     }
   }

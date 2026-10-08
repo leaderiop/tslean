@@ -1090,6 +1090,8 @@ describe("snippet lint, quoting and spellings (T-TRK-32)", () => {
       expect(lint(["echo 'a # b'"])).toEqual([])
       expect(lint(['printf "%s" "x # y"'])).toEqual([])
       expect(lint(["echo a \\# b"])).toEqual([])
+      expect(lint(["echo a\\ #b", "echo a\\ # b"])).toEqual([])
+      expect(lint(['echo \\" "x # y"', "echo \\' \"x # y\""])).toEqual([])
       expect(lint(['echo "say \\" # still inside"'])).toEqual([])
       expect(lint(["echo 'one' \"two # three\" 'four # five'"])).toEqual([])
     })
@@ -1171,8 +1173,9 @@ describe("snippet lint, quoting and spellings (T-TRK-32)", () => {
 
     it("<<< (a here-string) and << inside quotes or after a comment open no heredoc", () => {
       expect(lint(['cat <<< "word"', "echo x # y"])).toHaveLength(1)
-      expect(lint(['echo "<<EOF"', "echo x # y"])).toHaveLength(1)
-      expect(lint(["echo '<<EOF'", "echo x # y"])).toHaveLength(1)
+      expect(lint(['echo "<<EOF"', "echo x # y"]).map(lineOf)).toEqual([3])
+      expect(lint(["echo '<<EOF'", "echo x # y"]).map(lineOf)).toEqual([3])
+      expect(lint(["cat <<<EOF", "echo x # y"]).map(lineOf)).toEqual([3])
       expect(lint(["echo x # <<EOF", "echo x # y"]).map(lineOf)).toEqual([2, 3])
       expect(lint(["# cat <<EOF", "echo x # y"]).map(lineOf)).toEqual([2, 3])
       expect(lint(["echo $((1 << 2))", "echo x # y"])).toHaveLength(1)
@@ -1241,6 +1244,8 @@ describe("snippet lint, quoting and spellings (T-TRK-32)", () => {
       expect(lint(['git switch main || { echo "exit 1"; }'])).toHaveLength(1)
       expect(lint(["git switch main || { echo no; exit 1; } # ok"])).toHaveLength(1)
       expect(lint(["git switch main # || { exit 1; }"])).toHaveLength(2)
+      expect(lint(["echo ok # git switch main"])).toHaveLength(1)
+      expect(lint(["git switch main || { exit 1; } # git switch main"])).toHaveLength(1)
       expect(lint(["git switch main || { exit 10; }"])).toHaveLength(1)
       expect(lint(["git switch main || { exit1; }", "git switch main || { xexit 1; }", "git switch main || { exit 1a; }"])).toHaveLength(3)
       expect(lint(["git switch main ||{ exit 1; }"])).toHaveLength(1)
@@ -1329,6 +1334,7 @@ describe("snippet lint, quoting and spellings (T-TRK-32)", () => {
 
     it("an inline triple-backtick span is not a fence", () => {
       expect(lintSnippets("```sh``` then echo x # y\n```ts\n", "doc.md")).toEqual([])
+      expect(lintSnippets(["```sh``` opens a shell fence", fenced(["echo x # y"])].join("\n"), "doc.md").map(lineOf)).toEqual([3])
     })
   })
 
@@ -1371,16 +1377,19 @@ describe("snippet lint, quoting and spellings (T-TRK-32)", () => {
     const measure = (unit: string) => {
       const run = (reps: number) => {
         const text = fenced([unit.repeat(reps)])
-        const started = performance.now()
+        // CPU time of this process (user + system), not wall time: on a host at a load of 100 or more a run is descheduled
+        // for 100 ms or more, which wall time would count; a ratio of CPU times is still a ratio, never a budget
+        const started = process.cpuUsage()
         const result = lintSnippets(text, "doc.md")
-        return { ms: performance.now() - started, result }
+        const spent = process.cpuUsage(started)
+        return { ms: (spent.user + spent.system) / 1000, result }
       }
       // N: the smallest doubling of 1000 repeats whose run takes at least 20 ms, capped at about 100 KB of input (4N is
       // then 400 KB: a size where a quadratic pattern takes seconds, and the heap effects of multi-megabyte strings stay out)
       let reps = 1000
       while (reps * unit.length < 100_000 && run(reps).ms < 20) reps *= 2
-      // Alternating runs, minimum of each. At least three; more (up to nine, or 2 s in all) only while the ratio has not held:
-      // on a host at a load of 100 or more a run can be descheduled for 100 ms, and the minimum filters that out.
+      // Alternating runs, minimum of each. At least three; more (up to nine, or 3 s in all) only while the ratio has not held:
+      // the minimum filters out a garbage-collection pause.
       let small = Infinity
       let large = Infinity
       let sample: string[] = []
@@ -1390,7 +1399,7 @@ describe("snippet lint, quoting and spellings (T-TRK-32)", () => {
         const big = run(reps * 4)
         large = Math.min(large, big.ms)
         sample = big.result
-        if (round >= 2 && (large < 8 * small + 50 || performance.now() - begun > 2000)) break
+        if (round >= 2 && (large < 8 * small + 50 || performance.now() - begun > 3000)) break
       }
       return { small, large, sample }
     }
