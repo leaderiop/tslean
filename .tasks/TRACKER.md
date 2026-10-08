@@ -13,13 +13,13 @@
 | [BLT](epics/BLT/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 19 | 0 | 31 | 74 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 8 | 93 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [RUN](epics/RUN/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 11 | 67 % |
+| [RUN](epics/RUN/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 6 | 0 | 11 | 67 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 65 % |
 | [CHK](epics/CHK/README.md) | 12 | 0 | 0 | 0 | 0 | 0 | 19 | 0 | 31 | 63 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 79 % |
 | [SRC](epics/SRC/README.md) | 0 | 2 | 0 | 0 | 0 | 0 | 4 | 0 | 6 | 79 % |
-| **all** | 60 | 6 | 0 | 0 | 0 | 0 | 124 | 0 | 190 | 72 % |
+| **all** | 59 | 7 | 0 | 0 | 0 | 0 | 124 | 0 | 190 | 72 % |
 
 Sizes: S = 108, M = 60, L = 22 · remaining effort ≈ 65.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -29,7 +29,6 @@ Sizes: S = 108, M = 60, L = 22 · remaining effort ≈ 65.5 agent-days (S = ½, 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-RUN-06](epics/RUN/tasks/T-RUN-06-drt-post-state-channel.md) | The DRT oracle protocol carries post-state: backward functions are run and compared on result and on every mutated argument, on both the return and the throw path | soundness | L | drt | — |
 | [T-BLT-30](epics/BLT/tasks/T-BLT-30-gate-readings-bound-operands-and-lexer-misreads.md) | Harden the built-in id gate again: no false red from the 64-readings bound, linear worst-case time, chains read through unary, postfix and optional-chain operands, a keyword after a dot is a property name, and the last lexer misreads fixed or pinned |  | M | process | — |
 
 ## 3. External waits
@@ -182,7 +181,7 @@ Sizes: S = 108, M = 60, L = 22 · remaining effort ≈ 65.5 agent-days (S = ½, 
 | C06.4 | `@ts-lean/smt` imports the DRT runner, although ARCHITECTURE §3 and ADR-EL-002 limit smt … | T-RUN-02 (`done`) | closed |
 | C06.5 | A stack overflow in the real TS confirms a counterexample; it should count as out of mode… | T-RUN-02 (`done`) | closed |
 | C06.6 | The encoder and `reify` share a wire contract that no module owns. `__result` is spelled … | T-RUN-05 (`done`) | closed |
-| C06.7 | The DRT oracle protocol has no post-state channel. The Lean oracle answers only a declara… | T-RUN-06 (`todo`) | open |
+| C06.7 | The DRT oracle protocol has no post-state channel. The Lean oracle answers only a declara… | T-RUN-06 (`claimed`) | open |
 | C06.8 | A fault that belongs to no call (an unhandled rejection or timer throw after a call retur… | T-RUN-08 (`done`) | closed |
 | C06.9 | Oracle-build robustness of `analyze` (found by the T-RUN-04 review): (a) the oracle `lake… | T-RUN-09 (`todo`) | open |
 | C06.10 | **Soundness (silent wrong BOUNDED).** A `string` parameter is a `(Seq (_ BitVec 16))` ass… | T-RUN-10 (`todo`) | open |
@@ -464,7 +463,7 @@ T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → 
 | [T-RUN-03](epics/RUN/tasks/T-RUN-03-replay-on-lean-oracle.md) | Replay on the real TS and the Lean oracle: the differential probe, --oracle and --lean-replay, and translation-divergence findings | `done` | impl-T-RUN-03 | L | soundness | W12 | T-RUN-02, T-RUN-08, T-PIPE-05, T-VAL-05, T-CLAIM-01, T-P4-07, T-PS-17 | D-06, D-08, D-10 | C06.3 | — |
 | [T-RUN-04](epics/RUN/tasks/T-RUN-04-replay-project-and-bench.md) | Lean replay for --project and --bench through the pipeline's oracle build | `done` | impl-T-RUN-04 | M | soundness | W13 | T-RUN-03, T-PIPE-05 | D-06, D-07, D-10 | C06.3 | — |
 | [T-RUN-05](epics/RUN/tasks/T-RUN-05-encoder-replay-contract.md) | One owner of the encoder–replay wire contract: __result and parameters are bound by id only | `done` | impl-T-RUN-05 | M |  | W18 | T-CLAIM-03, T-BLT-07, T-NAME-01, T-FLOW-01, T-PS-17, T-PS-18, T-PS-22, T-BLT-08 | D-06, D-10, D-03 | C06.6, C03.6 | — |
-| [T-RUN-06](epics/RUN/tasks/T-RUN-06-drt-post-state-channel.md) | The DRT oracle protocol carries post-state: backward functions are run and compared on result and on every mutated argument, on both the return and the throw path | `todo` | — | L | soundness | W19 | T-OUT-03, T-CLAIM-04, T-RUN-04, T-VAL-06, T-P4-07, T-P2-55, T-CLAIM-05 | D-05, D-06, D-10 | C06.7 | — |
+| [T-RUN-06](epics/RUN/tasks/T-RUN-06-drt-post-state-channel.md) | The DRT oracle protocol carries post-state: backward functions are run and compared on result and on every mutated argument, on both the return and the throw path | `claimed` | claude-impl-T-RUN-06 | L | soundness | W19 | T-OUT-03, T-CLAIM-04, T-RUN-04, T-VAL-06, T-P4-07, T-P2-55, T-CLAIM-05 | D-05, D-06, D-10 | C06.7 | — |
 | [T-RUN-07](epics/RUN/tasks/T-RUN-07-regenerate-drt-mutation-report.md) ★ | Regenerate the committed DRT mutation report once the corpus text is final (stale since T-OUT-01), and gate its staleness | `todo` | — | S |  | W34 | T-RUN-01, T-BLT-EXIT, T-FLOW-EXIT, T-OUT-EXIT, T-CHK-EXIT, T-VAL-EXIT, T-CLAIM-EXIT, T-NAME-EXIT, T-SRC-EXIT, T-REF-EXIT, T-BUG-EXIT | D-06 | C06.1 | — |
 | [T-RUN-08](epics/RUN/tasks/T-RUN-08-no-owner-runner-fault.md) | Decide and implement what a runner fault with no owning call becomes (an unhandled rejection after a call returned must not turn the next call into `runner: died`) | `done` | impl-RUN08 | M |  | W9 | T-RUN-01 | D-06 | C06.8 | — |
 | [T-RUN-09](epics/RUN/tasks/T-RUN-09-oracle-build-robustness.md) | The analyze oracle build is bounded, cleans its workspace on SIGINT/SIGTERM, and its argument-versus-refusal order and --root default are specified | `todo` | — | S |  | W27 | T-RUN-04, T-RUN-05, T-CLAIM-03, T-P3-13, T-PIPE-06 | D-06, D-07 | C06.9 | — |

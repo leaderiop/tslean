@@ -3,9 +3,9 @@ id: T-RUN-06
 title: "The DRT oracle protocol carries post-state: backward functions are run and compared on result and on every mutated argument, on both the return and the throw path"
 phase: RUN
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-impl-T-RUN-06
+claimed_at: 2026-10-08T04:01Z
 size: L
 priority: critical-path
 depends_on: [T-OUT-03, T-CLAIM-04, T-RUN-04, T-VAL-06, T-P4-07, T-P2-55, T-CLAIM-05]
@@ -31,7 +31,7 @@ touches:
 kpis: [TSL-S3]
 adrs: [ADR-EL-014, ADR-EL-012]
 evidence: []
-ccr: null
+ccr: CCR-EL-220
 decision: [D-05, D-06, D-10]
 findings: [C06.7]
 fulfils: []
