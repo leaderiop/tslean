@@ -3,9 +3,9 @@ id: T-TRK-33
 title: "The tsrunner test fixtures take a scale factor or wait for events, and the negative-proof sleeps become event-based or ratio proofs that cannot pass vacuously under load"
 phase: TRK
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-TRK-33
+claimed_at: 2026-10-08T00:05:54Z
 size: S
 priority: normal
 depends_on: [T-TRK-24]
