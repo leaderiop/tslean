@@ -1,12 +1,15 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
-import { describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
+import { generateSweep, hasTryLeavingOnlyByLoopJump } from "../../front/test/fixtures/switch-clause-exits/sweep-generator.ts"
 
 /** T-CHK-22: a `switch` with only a `default` arm emits well-formed Lean. The arm loop used to write `else` for the default
  * unconditionally, so a default-only switch began with an `else` and no `if`: a Lean parse error, or, worse, an `else`
@@ -302,5 +305,194 @@ describe("a default-only switch from hand-built TSIR (T-CHK-22)", () => {
     const result = await run(mod, "input.ts", guards.join("\n"))
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// T-CHK-34: a switch clause whose every path leaves is not a fall-through. The front-end fixtures
+// (`packages/front/test/fixtures/switch-clause-exits`) and the sweep generator are pinned in
+// packages/front/test/switch-clause-exits.test.ts; this half runs every EXTRACTED function in Node and in the real Lean
+// compiler, so a clause the predicate wrongly accepted (a fall-through the model cannot say) shows as a different value.
+// ---------------------------------------------------------------------------
+
+const EXITS_DIR = "packages/front/test/fixtures/switch-clause-exits"
+const EXITS_REL = `${EXITS_DIR}/input.ts`
+
+type ClauseOutcome = { readonly value: number } | { readonly thrown: string }
+
+/** A hand-written function takes `(x, y)`; a sweep function `(x, p, q, s)`. */
+interface ClauseRow {
+  readonly fn: string
+  readonly args: readonly (number | boolean)[]
+}
+
+const clauseTerm = (v: number | boolean): string => (typeof v === "boolean" ? String(v) : `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`)
+
+function clauseNode(exports: Record<string, unknown>, row: ClauseRow): ClauseOutcome {
+  try {
+    return { value: (exports[row.fn] as (...a: unknown[]) => number)(...row.args) }
+  } catch (error) {
+    return { thrown: (error as { _tag: string })._tag }
+  }
+}
+
+function clauseGuard(row: ClauseRow, node: ClauseOutcome, generic: ReadonlySet<string>): string {
+  const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map(clauseTerm).join(" ")})`
+  const doc = `-- ${row.fn}(${row.args.join(", ")}) — Node: ${"value" in node ? node.value : `throws ${node.thrown}`}`
+  // A `match` rather than `=`: a thrown record type has no `DecidableEq`.
+  if ("thrown" in node) return `${doc}\n#guard (match ${call}.run with | some (.error (.thrown r)) => r._tag == TsLean.JsString.ofUtf16 ${JSON.stringify(node.thrown)} | _ => false)`
+  return `${doc}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${clauseTerm(node.value)}) | _ => false)`
+}
+
+const genericOf = (mod: TsirModule): ReadonlySet<string> => {
+  const translation = translate([mod])
+  return new Set(mod.functions.filter((f) => {
+    const o = translation.declarations.get(f.id as string)
+    return o?.status === "emitted" && o.errorType === "generic"
+  }).map((f) => f.name))
+}
+
+describe("a switch clause whose every path leaves, against fresh Node runs in the real Lean compiler (T-CHK-34)", () => {
+  async function exitsFixture(): Promise<{ readonly mod: TsirModule; readonly names: readonly string[] }> {
+    const { program, outcomes } = await extractProgram(`${EXITS_DIR}/tsconfig.json`, { repoRoot: REPO })
+    const mine = outcomes.filter((o) => o.decl.startsWith(`v:${EXITS_REL}#`))
+    // the refusals are not in the module: only the extracted functions reach Lean
+    expect(mine.filter((o) => o.decl.includes("#refused")).every((o) => o.status === "refused")).toBe(true)
+    expect(mine.filter((o) => !o.decl.includes("#refused") && o.status !== "extracted" && o.status !== "typeOnly")).toEqual([])
+    const mod = program.modules.find((m) => m.path === EXITS_REL) as TsirModule
+    expect(mod.functions.some((f) => f.name.startsWith("refused"))).toBe(false)
+    return { mod, names: mod.functions.map((f) => f.name).filter((n) => n !== "guard" && n !== "items") }
+  }
+
+  const EXITS_ROWS = (names: readonly string[]): ClauseRow[] =>
+    names.flatMap((fn) => [1, 2, 3].flatMap((x) => [0, 1, 2].map((y) => ({ fn, args: [x, y] }))))
+
+  it("the Node facts the refusals protect: a clause that can reach its end runs the next clause in JavaScript", async () => {
+    const f = (await import(pathToFileURL(join(REPO, EXITS_REL)).href)) as Record<string, (...a: unknown[]) => number>
+    for (const [name, y] of [["refusedTryCatchFalls", 0], ["refusedTryBodyFalls", 1], ["refusedNestedNoDefault", 2], ["refusedNestedBreakClause", 1], ["refusedNestedLastFalls", 2], ["refusedWhileTrueBreak", 1], ["refusedWhileCond", 1]] as const) {
+      expect(f[name]!(1, y), `${name}(1, ${y}) falls into case 2`).toBeGreaterThanOrEqual(777)
+    }
+    // the conservative refusal is not a fall-through in JavaScript (the predicate does not decide a `do … while (false)`)
+    for (const y of [0, 1, 2]) expect(f.refusedDoWhileFalse!(1, y)).toBe(y)
+  })
+
+  it("every extracted shape agrees with Node: a try that returns on every path, a finally that returns, a nested switch, a loop only a jump leaves", { timeout: 900000 }, async () => {
+    const { mod, names } = await exitsFixture()
+    expect(names.length).toBe(29)
+    // The translator refuses three of the extracted shapes by name (a `break` out of a `try` inside a switch case, TSL-E506;
+    // a `return` inside a `finally`, TSL-E504, twice): they are not in the Lean module, and say so rather than translate wrongly.
+    const emittedText = moduleText(mod).join("\n")
+    const translatorRefused = [...emittedText.matchAll(/^-- (TSL-E\d+): function (\w+):/gm)].map((m) => `${m[2]}:${m[1]}`).sort()
+    expect(translatorRefused).toEqual(["tryBreakBoth:TSL-E506", "tryFinallyReturns:TSL-E504", "whileTrueFinallyOverridesBreak:TSL-E504"])
+    const emitted = names.filter((n) => !translatorRefused.some((r) => r.startsWith(`${n}:`)))
+    const exports = (await import(pathToFileURL(join(REPO, EXITS_REL)).href)) as Record<string, unknown>
+    const generic = genericOf(mod)
+    const outcomes = new Set<string>()
+    const guards = EXITS_ROWS(emitted).map((row) => {
+      const node = clauseNode(exports, row)
+      outcomes.add("value" in node ? "value" : "thrown")
+      return clauseGuard(row, node, generic)
+    })
+    expect(guards.length).toBe(26 * 9)
+    expect(outcomes).toEqual(new Set(["value", "thrown"])) // a throwing clause is a row, not only a value
+    expect(emittedText).not.toMatch(/-- loop:/)
+    const result = await lean(`${HEADER([mod])}\n${emittedText}\nopen ${namespacePrefix(EXITS_REL)}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("control: the answers a clause that fell through would give are rejected by the same probe", { timeout: 900000 }, async () => {
+    const { mod } = await exitsFixture()
+    const emitted = moduleText(mod).join("\n")
+    const guard = (fn: string, x: number, y: number, answer: number): string =>
+      `#guard (match (${fn} (ε := Empty) (TsLean.JsNum.int ${x}) (TsLean.JsNum.int ${y})).run with | some (.ok v) => decide (v = TsLean.JsNum.int ${answer}) | _ => false)`
+    // nestedAllReturn(1, 1) = 11 (the nested `case 1`) and whileTrueReturn(1, 0) = 4; 7020 and 7004 are `case 2`'s marker after a fall
+    const rights = [guard("nestedAllReturn", 1, 1, 11), guard("whileTrueReturn", 1, 0, 4)]
+    const wrongs = [guard("nestedAllReturn", 1, 1, 7020), guard("nestedAllReturn", 1, 1, 12), guard("whileTrueReturn", 1, 0, 7004)]
+    for (const wrong of wrongs) {
+      const bad = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(EXITS_REL)}\n${wrong}\n`)
+      expect(bad.status, wrong).not.toBe(0)
+    }
+    const good = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(EXITS_REL)}\n${rights.join("\n")}\n`)
+    expect(good.output).not.toContain("error")
+    expect(good.status).toBe(0)
+  })
+
+  // --- the generated sweep (packages/front/test/fixtures/switch-clause-exits/sweep-generator.ts) -------------------------------
+
+  const sweepDirs: string[] = []
+  afterAll(() => {
+    for (const dir of sweepDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+  })
+
+  async function sweepFixture() {
+    const { functions, source } = generateSweep()
+    const dir = mkdtempSync(join(tmpdir(), "tslean-switch-clause-exits-lean-"))
+    sweepDirs.push(dir)
+    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({
+      compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], allowImportingTsExtensions: true },
+      files: ["sweep.ts"],
+    }))
+    writeFileSync(join(dir, "sweep.ts"), source)
+    const { program, outcomes } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+    const mod = program.modules.find((m) => m.path === "sweep.ts") as TsirModule
+    const translation = translate([mod])
+    const emitted = new Set(mod.functions.filter((f) => translation.declarations.get(f.id as string)?.status === "emitted").map((f) => f.name))
+    const exports = (await import(pathToFileURL(join(dir, "sweep.ts")).href)) as Record<string, (...a: unknown[]) => number>
+    return { functions, mod, outcomes, emitted, exports, generic: genericOf(mod) }
+  }
+
+  const HELPERS = new Set(["boom", "sel"])
+  const slice = (mod: TsirModule, names: ReadonlySet<string>): TsirModule => ({ ...mod, functions: mod.functions.filter((f) => names.has(f.name) || HELPERS.has(f.name)) })
+  const SWEEP_OPEN = `open ${namespacePrefix("sweep.ts")}`
+
+  it("every extracted clause the translator emits agrees with Node in the real Lean compiler: all eight flag combinations of the clause's entry, and the two other entries of the switch", { timeout: 1800000 }, async () => {
+    const { functions, mod, outcomes, emitted, exports, generic } = await sweepFixture()
+    const accepted = functions.filter((f) => outcomes.find((o) => o.decl === `v:sweep.ts#${f.name}`)?.status === "extracted")
+    expect(accepted.length).toBeGreaterThanOrEqual(800)
+    // The translator refuses some extracted shapes by name and loudly (a `break` out of a `try` in a case, TSL-E506; a jump
+    // or `return` out of a `finally`, TSL-E504; a `try` that assigns an outer variable, TSL-E505): they are not in the Lean module.
+    const text = moduleText(mod).join("\n")
+    const refusedCodes = new Set([...text.matchAll(/^-- (TSL-E\d+): function \w+:/gm)].map((m) => m[1]))
+    expect(refusedCodes).toEqual(new Set(["TSL-E504", "TSL-E505", "TSL-E506"]))
+    const translated = accepted.filter((f) => emitted.has(f.name))
+    expect(translated.length).toBeGreaterThanOrEqual(300)
+    // A `try` that leaves only by `break`/`continue` of a loop emits Lean that does not elaborate (the translator gap, T-CHK-36); the probe leaves those out.
+    const probed = translated.filter((f) => !hasTryLeavingOnlyByLoopJump(f.clause))
+    expect(probed.length).toBeGreaterThanOrEqual(250)
+    const flags = [false, true]
+    const rowsOf = (f: (typeof functions)[number]): (number | boolean)[][] => [
+      ...flags.flatMap((p) => flags.flatMap((q) => flags.map((s) => [f.entry, p, q, s]))),
+      [2, false, false, false], // `case 2` itself: its marker is reached directly
+      [0, false, false, false], // the other clause of the switch
+    ]
+    const nodes = new Set<string>()
+    const guardOf = (f: (typeof functions)[number], args: (number | boolean)[]): string => {
+      const row: ClauseRow = { fn: f.name, args }
+      const node = clauseNode(exports, row)
+      nodes.add("thrown" in node ? "thrown" : node.value >= 7000 ? "marker" : "value")
+      return clauseGuard(row, node, generic)
+    }
+    const CHUNK = 40
+    for (let i = 0; i < probed.length; i += CHUNK) {
+      const chunk = probed.slice(i, i + CHUNK)
+      const sub = slice(mod, new Set(chunk.map((f) => f.name)))
+      const guards = chunk.flatMap((f) => rowsOf(f).map((args) => guardOf(f, args)))
+      const result = await lean(`${HEADER([sub])}\n${moduleText(sub).join("\n")}\n${SWEEP_OPEN}\n${guards.join("\n")}\n`)
+      expect(result.output, `functions ${chunk[0]!.name}..${chunk[chunk.length - 1]!.name}`).not.toContain("error")
+      expect(result.status).toBe(0)
+    }
+    // the rows are not all one outcome: returns, throws, and a row that enters `case 2` directly (its marker)
+    expect(nodes).toEqual(new Set(["value", "thrown", "marker"]))
+  })
+
+  it("the translator gap the probe leaves out is real: a `try` that leaves only by `break`/`continue` does not elaborate in Lean (T-CHK-36)", { timeout: 600000 }, async () => {
+    const { functions, mod, outcomes, emitted } = await sweepFixture()
+    const hostile = functions.filter((f) => f.template === "case" && emitted.has(f.name) && outcomes.find((o) => o.decl === `v:sweep.ts#${f.name}`)?.status === "extracted" && hasTryLeavingOnlyByLoopJump(f.clause))
+    expect(hostile.length).toBeGreaterThan(20)
+    const sub = slice(mod, new Set([hostile[0]!.name]))
+    const result = await lean(`${HEADER([sub])}\n${moduleText(sub).join("\n")}\n`)
+    expect(result.status).not.toBe(0)
+    expect(result.output).toContain("This pattern contains metavariables")
   })
 })

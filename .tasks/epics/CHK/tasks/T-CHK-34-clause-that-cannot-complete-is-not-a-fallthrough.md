@@ -3,7 +3,7 @@ id: T-CHK-34
 title: "A switch clause whose every path leaves (a `try` that returns in both arms, a nested `switch` whose clauses all jump) is not refused as a fall-through"
 phase: CHK
 lane: front
-status: claimed
+status: in-progress
 owner: claude-chk34-implementer
 claimed_at: 2026-10-08T13:35:18Z
 size: S
@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/lower/stmt.ts"
   - "packages/front/test/switch-clause-exits.test.ts"
   - "packages/front/test/fixtures/switch-clause-exits/**"
+  - "packages/translate/test/switch-default-only.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
 kpis: []
