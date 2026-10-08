@@ -1,7 +1,7 @@
 // Corpus Lean generation (T-P2-09, TSL-S5/S6, ADR-EL-013).
 //
 // Default mode: load the committed TSIR goldens (T-P0-14), translate each
-// covered app module through `translateProgram`, and write
+// covered app module through `translate()`, and write
 // `lean/TsLeanCorpus/<Module>.lean` (namespace-wrapped, deterministic, no
 // timestamps). The corpus covers every apps module with a golden.
 //

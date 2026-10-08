@@ -3,7 +3,7 @@ id: T-OUT-07
 title: "Delete translation.ts's transitional assemble() wrapper and module blocks (no caller after OUT-02)"
 phase: OUT
 lane: translate
-status: claimed
+status: in-progress
 owner: impl-T-OUT-07
 claimed_at: 2026-10-08T07:40:06Z
 size: S
@@ -12,6 +12,16 @@ depends_on: [T-OUT-02, T-OUT-03, T-FLOW-05, T-FLOW-06, T-VAL-05, T-RUN-06]
 human_gate: null
 touches:
   - "packages/translate/src/translation.ts"
+  - "packages/translate/src/sourcemap.ts"
+  - "packages/translate/src/index.ts"
+  - "packages/translate/test/sourcemap.test.ts"
+  - "packages/translate/test/program.test.ts"
+  - "packages/cli/src/corpus.ts"
+  - "scripts/gen-corpus-lean.mjs"
+  - "scripts/gen-loop-examples.mjs"
+  - "lean/TsLean/Examples/EmittedLoops.lean"
+  - "spec/README.md"
+  - "spec/process/definitions-of-done.md"
 kpis: []
 adrs: [ADR-EL-013]
 evidence: []

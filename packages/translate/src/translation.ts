@@ -1,5 +1,5 @@
 import { programFlowContext } from "@ts-lean/tsir"
-import type { ProgramFlowContext, TsirModule } from "@ts-lean/tsir"
+import type { ProgramFlowContext, SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { codecBlock, codecClashProblems, codecView } from "./codec.ts"
 import { collectExternalSignatures, renderExternalsFile } from "./externals.ts"
 import { emitConstant, emitFunction } from "./funs.ts"
@@ -63,6 +63,9 @@ interface OutcomeBase {
   readonly kind: "function" | "constant" | "type"
   /** 1-based line in the module's file: the declaration, or (refused) its refusal comment. */
   readonly leanLine: number
+  /** Functions and constants: the declaration's own TSIR span, UTF-16 offsets, as the TSIR declares it (source maps read
+   * it here). Absent for a type: TSIR type declarations carry none; the statement span is a front-end fact. */
+  readonly span?: SourceSpan
 }
 
 export type DeclarationOutcome =
@@ -103,31 +106,11 @@ export interface Translation {
   readonly oracle: readonly OracleEntry[]
 }
 
-/** The namespace blocks of a module file, as the file holds them (each ends with a newline). */
-export interface ModuleBlocks {
-  readonly types: string
-  /** The `<Module>.Codec` block (T-VAL-05): empty when the module declares no record or union. */
-  readonly codecs: string
-  readonly funs: string
-  readonly externals: string
-}
-
 /** Every declaration the emitter attempted, in order, since the last {@link resetEmissionLog}: the single-emission
  * counter. Test-only: exported from this module, never from the package. */
 export const emissionLog: string[] = []
 export function resetEmissionLog(): void {
   emissionLog.length = 0
-}
-
-/** Translate `modules` as one program. */
-export function translate(modules: readonly TsirModule[], options: TranslateOptions = {}): Translation {
-  return assemble(modules, options.root ?? DEFAULT_LEAN_ROOT).translation
-}
-
-export interface Assembled {
-  readonly translation: Translation
-  /** By TS module path. */
-  readonly blocks: ReadonlyMap<string, ModuleBlocks>
 }
 
 /** A call of a function the program does not contain is the declaration's `TSL-E507` refusal (`ProgramIndex.link`),
@@ -213,13 +196,13 @@ const namespaceBlock = (prefix: string, body: readonly string[]): readonly strin
 const headerLine = (comment: string): string => `-- ${lineCommentText(comment)}`
 const text = (lines: readonly string[]): string => `${lines.join("\n")}\n`
 
-const refusedTranslation = (root: string, projectRefusals: readonly ProjectRefusal[]): Assembled => ({
-  translation: { root, projectRefusals, files: {}, modules: new Map(), declarations: new Map(), oracle: [] },
-  blocks: new Map(),
-})
+const refusedTranslation = (root: string, projectRefusals: readonly ProjectRefusal[]): Translation => (
+  { root, projectRefusals, files: {}, modules: new Map(), declarations: new Map(), oracle: [] }
+)
 
-/** {@link translate}, with the module blocks the transitional `translateProgram` view returns. */
-export function assemble(modules: readonly TsirModule[], root: string): Assembled {
+/** Translate `modules` as one program. */
+export function translate(modules: readonly TsirModule[], options: TranslateOptions = {}): Translation {
+  const root = options.root ?? DEFAULT_LEAN_ROOT
   const program = indexProgram(modules)
   // Throws when `root` cannot be a root namespace.
   const lean = leanNames(program, root)
@@ -252,7 +235,6 @@ export function assemble(modules: readonly TsirModule[], root: string): Assemble
   const files: Record<string, string> = {}
   const outcomes = new Map<string, ModuleOutcome>()
   const declarations = new Map<string, DeclarationOutcome>()
-  const blocks = new Map<string, ModuleBlocks>()
   const codecs = codecView(program, lean)
   for (const module of program.modules) {
     const emission = emissions.get(module.path)!
@@ -274,7 +256,6 @@ export function assemble(modules: readonly TsirModule[], root: string): Assemble
     const funsAt = codecAt + (codecLines.length === 0 ? 0 : codecLines.length + 1)
     const fileLines = [...head, ...typeBlock, "", ...(codecLines.length === 0 ? [] : [...codecLines, ""]), ...funBlock, "", ...externalBlock]
     files[identity.file] = text(fileLines)
-    blocks.set(module.path, { types: text(typeBlock), codecs: codecLines.length === 0 ? "" : text(codecLines), funs: text(funBlock), externals: text(externalBlock) })
     outcomes.set(module.path, { path: module.path, lean: prefix, file: identity.file, imports })
 
     // Inside a namespace block: `namespace` and the header comment come first.
@@ -290,7 +271,7 @@ export function assemble(modules: readonly TsirModule[], root: string): Assemble
     }
     for (const constant of module.constants) {
       const id = constant.id as string
-      const base: OutcomeBase = { id, module: module.path, kind: "constant", leanLine: funBase + functions.sites.get(id)! + 1 }
+      const base: OutcomeBase = { id, module: module.path, kind: "constant", leanLine: funBase + functions.sites.get(id)! + 1, span: constant.span }
       const refusal = linked.refusal(id)
       declarations.set(id, refusal !== undefined
         ? { ...base, status: "refused", code: refusal.code, detail: refusal.detail, ...(refusal.because === undefined ? {} : { because: refusal.because }) }
@@ -299,7 +280,7 @@ export function assemble(modules: readonly TsirModule[], root: string): Assemble
     const recursive = new Map(emission.order.flatMap((group) => group.members.map((id) => [id, group.recursive] as const)))
     for (const fn of module.functions) {
       const id = fn.id as string
-      const base: OutcomeBase = { id, module: module.path, kind: "function", leanLine: funBase + functions.sites.get(id)! + 1 }
+      const base: OutcomeBase = { id, module: module.path, kind: "function", leanLine: funBase + functions.sites.get(id)! + 1, span: fn.span }
       const refusal = linked.refusal(id)
       if (refusal !== undefined) {
         declarations.set(id, { ...base, status: "refused", code: refusal.code, detail: refusal.detail, ...(refusal.because === undefined ? {} : { because: refusal.because }) })
@@ -320,5 +301,5 @@ export function assemble(modules: readonly TsirModule[], root: string): Assemble
   const paths = program.modules.map((m) => m.path)
   const rootImports = [`import ${lean.external}`, `import ${lean.shapes}`, ...paths.map((m) => `import ${lean.module(m).lean}`)]
   files[`${root}.lean`] = text(rootImports)
-  return { translation: { root, projectRefusals: [], files, modules: outcomes, declarations, oracle: oracle.table }, blocks }
+  return { root, projectRefusals: [], files, modules: outcomes, declarations, oracle: oracle.table }
 }

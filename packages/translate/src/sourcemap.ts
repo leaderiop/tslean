@@ -68,17 +68,9 @@ export interface TypeStatementSpan {
   readonly span: SourceSpan
 }
 
-/** The TSIR span of a function or constant declaration. */
-export interface DeclSpan {
-  readonly decl: string
-  readonly span: SourceSpan
-}
-
-/** What the translation does not hold about a module: the TS spans (outcomes carry Lean facts only), and what only the
- * front end knows, the refusals it reported and the statement spans of its named types. */
+/** What the translation does not hold about a module: what only the front end knows, the refusals it reported and the
+ * statement spans of its named types (a function's or constant's TSIR span is on its outcome). */
 export interface FrontFacts {
-  /** The `span` of each function and constant of this module, as its TSIR declares it. */
-  readonly declSpans: ReadonlyArray<DeclSpan>
   /** Manifest rows of this module (front-end refusals). */
   readonly refused: ReadonlyArray<FrontRefusal>
   /** Statement spans of the module's named type declarations. */
@@ -93,19 +85,19 @@ const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/
 
 /** The tsl-map/1 map of one module of `t`, from its outcomes: an emitted declaration is an entry at its `leanLine`
  * with its `lean` name, a refused one is a translator refusal at its `leanLine` with its code and detail; the spans
- * (TSIR for a function or constant, the statement for a type) and the front end's refusals come from `front`. Nothing
- * is read back from the Lean text. Throws (internal error) when `module` is not a module of `t` (a refused project has
- * none), when a function or constant has no span in `front`, or when two declarations map to one Lean name. */
+ * (the outcome's TSIR span for a function or constant, the statement span in `front` for a type) and the front end's
+ * refusals come from `front`. Nothing is read back from the Lean text. Throws (internal error) when `module` is not a
+ * module of `t` (a refused project has none), when a function or constant outcome has no span, or when two declarations
+ * map to one Lean name. */
 export function buildSourceMap(t: Translation, module: string, front: FrontFacts): ModuleSourceMap {
   if (!t.modules.has(module)) bug(`source map: module ${module} is not a module of the translation`)
   const typeSpanById = new Map(front.typeSpans.map((s) => [s.decl, s.span]))
-  const declSpanById = new Map(front.declSpans.map((s) => [s.decl, s.span]))
   const entries: SourceMapEntry[] = []
   const refused: RefusedEntry[] = []
   const seen = new Set<string>()
   for (const outcome of t.declarations.values()) {
     if (outcome.module !== module) continue
-    const ts = outcome.kind === "type" ? (typeSpanById.get(outcome.id) ?? null) : (declSpanById.get(outcome.id) ?? bug(`source map: ${outcome.kind} ${outcome.id} has no TSIR span in the front facts`))
+    const ts = outcome.kind === "type" ? (typeSpanById.get(outcome.id) ?? null) : (outcome.span ?? bug(`source map: ${outcome.kind} ${outcome.id} has no TSIR span on its outcome`))
     if (outcome.status === "refused") {
       refused.push({ tsirId: outcome.id, reporter: "translator", codes: [outcome.code], ts, message: outcome.detail, leanLine: outcome.leanLine })
       continue

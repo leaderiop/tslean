@@ -43,7 +43,7 @@ const mini: TsirModule = {
   }),
 }
 const translation: Translation = translate([mini])
-const FRONT = { declSpans: [{ decl: "v:apps/mini.ts#twice", span: fnSpan }, { decl: "v:apps/mini.ts#broken", span: brokenSpan }, { decl: "v:apps/mini.ts#limit", span: constSpan }], refused: [{ decl: "v:apps/mini.ts#nope", codes: ["TSL-E101"], span: fnSpan }], typeSpans: [{ decl: "t:apps/mini.ts#Point", span: typeSpan }] }
+const FRONT = { refused: [{ decl: "v:apps/mini.ts#nope", codes: ["TSL-E101"], span: fnSpan }], typeSpans: [{ decl: "t:apps/mini.ts#Point", span: typeSpan }] }
 const ns = `TsLeanCorpus.Apps.Mini`
 const leanText = translation.files[translation.modules.get("apps/mini.ts")!.file]!
 const env = { prefix: translation.modules.get("apps/mini.ts")!.lean, leanFile: leanText, readSource: (f: string) => (f === "apps/mini.ts" ? SOURCE : undefined) }
@@ -90,13 +90,25 @@ describe("buildSourceMap", () => {
   })
 
   it("is deterministic and canonical", () => {
-    const again = renderSourceMap(buildSourceMap(translate([mini]), "apps/mini.ts", { declSpans: [...FRONT.declSpans], refused: [...FRONT.refused], typeSpans: [...FRONT.typeSpans] }))
+    const again = renderSourceMap(buildSourceMap(translate([mini]), "apps/mini.ts", { refused: [...FRONT.refused], typeSpans: [...FRONT.typeSpans] }))
     expect(again).toBe(renderSourceMap(map))
     expect(again.endsWith("}\n")).toBe(true)
   })
 
-  it("an internal error, not a span-less entry, when a function has no span in the front facts", () => {
-    expect(() => buildSourceMap(translation, "apps/mini.ts", { ...FRONT, declSpans: FRONT.declSpans.filter((d) => !d.decl.endsWith("#twice")) })).toThrow(/ts-lean internal error.*twice/)
+  it("a function's and a constant's TSIR span is on its outcome (emitted or refused); a type's is not", () => {
+    expect(translation.declarations.get("v:apps/mini.ts#twice")?.span).toBe(fnSpan)
+    expect(translation.declarations.get("v:apps/mini.ts#broken")).toMatchObject({ status: "refused", span: brokenSpan })
+    expect(translation.declarations.get("v:apps/mini.ts#limit")?.span).toBe(constSpan)
+    expect(translation.declarations.get("t:apps/mini.ts#Point")?.span).toBeUndefined()
+    expect(map.entries.find((e) => e.tsirId === "v:apps/mini.ts#twice")).toMatchObject({ ts: fnSpan, spanSource: "tsir" })
+    expect(map.refused.find((r) => r.reporter === "translator")).toMatchObject({ tsirId: "v:apps/mini.ts#broken", ts: brokenSpan })
+  })
+
+  it("an internal error, not a span-less entry, when a function outcome has no span", () => {
+    const declarations = new Map(translation.declarations)
+    const { span: _span, ...twice } = declarations.get("v:apps/mini.ts#twice")!
+    declarations.set("v:apps/mini.ts#twice", twice as never)
+    expect(() => buildSourceMap({ ...translation, declarations }, "apps/mini.ts", FRONT)).toThrow(/ts-lean internal error.*twice/)
   })
 
   it("an internal error, not an empty map, for a module the translation does not hold", () => {
@@ -179,7 +191,7 @@ describe("corpus source maps (47 modules)", () => {
   const modules = golden.modules.filter((m) => m.path.startsWith("apps/"))
   const corpus = translate(modules, { root: "TsLeanCorpus" })
   const ofModule = (path: string) => (row: { decl: string }) => idModule(row.decl) === path
-  const built = (path: string) => buildSourceMap(corpus, path, { declSpans: [...modules.find((m) => m.path === path)!.functions, ...modules.find((m) => m.path === path)!.constants].map((d) => ({ decl: d.id as string, span: d.span })), refused: golden.manifest.refused.filter(ofModule(path)), typeSpans: golden.manifest.typeSpans.filter(ofModule(path)) })
+  const built = (path: string) => buildSourceMap(corpus, path, { refused: golden.manifest.refused.filter(ofModule(path)), typeSpans: golden.manifest.typeSpans.filter(ofModule(path)) })
   const committedOf = (path: string) => {
     const identity = corpus.modules.get(path)!
     return { identity, leanText: readFileSync(join(REPO, "lean", identity.file), "utf8"), committed: readFileSync(join(REPO, "lean", identity.file.replace(/\.lean$/, ".sourcemap.json")), "utf8") }

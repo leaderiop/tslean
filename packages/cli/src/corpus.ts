@@ -176,13 +176,12 @@ export function leanCorpusTranslation(
   const files: Record<string, string> = { ...translation.files }
   for (const mod of covered) {
     const identity = translation.modules.get(mod.path)!
-    // Functions and constants carry their span in TSIR; type declarations carry
-    // none, the manifest's statement spans locate the named ones. Refused
-    // declarations come from the same manifest.
+    // Functions and constants carry their TSIR span on their outcome; type
+    // declarations carry none, the manifest's statement spans locate the named
+    // ones. Refused declarations come from the same manifest.
     const ofModule = (row: { readonly decl: string }): boolean => idModule(row.decl) === mod.path
     files[identity.file.replace(/\.lean$/, ".sourcemap.json")] = renderSourceMap(
       buildSourceMap(translation, mod.path, {
-        declSpans: [...mod.functions, ...mod.constants].map((d) => ({ decl: d.id as string, span: d.span })),
         refused: manifest.refused.filter(ofModule),
         typeSpans: manifest.typeSpans.filter(ofModule),
       }),
