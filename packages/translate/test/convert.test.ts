@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
-import type { TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { DeclFlows, FlowSite, TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { FormId } from "@ts-lean/tsir/builtins"
 import { missingOnWidening } from "../../front/src/ownership/exact.ts"
-import { applyConversion, conversion, declaredIndexKeepsOption, spreadReadAt } from "../src/convert.ts"
+import { applyConversion, conversion, declaredIndexKeepsOption, siteOf, spreadReadAt } from "../src/convert.ts"
 import type { Conversion, ConversionSite } from "../src/convert.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
 import { ident } from "../src/leandoc.ts"
@@ -274,6 +274,13 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
       expect(spreadReadAt("src.n", field("n", NUM), field("n", NUM, true), s)).toBe("(some src.n)")
     })
 
+    it("a required nested record into an optional slot of another declaration is rebuilt, then `some` (T-FLOW-20)", () => {
+      expect(spreadReadAt("src.inner", field("inner", R("Dst")), field("inner", R("Src"), true), scope())).toBe("(some (let x := src.inner; ({ a := x.a } : TsLeanCorpus.Input.Record_Src)))")
+      expect(spreadReadAt("src.inner", field("inner", R("Src")), field("inner", R("Src"), true), scope())).toBe("(some src.inner)")
+      // an alias or a twin declaration of the same shape is the read itself
+      expect(spreadReadAt("src.inner", field("inner", R("SrcTwin")), field("inner", R("Src")), scope())).toBe("src.inner")
+    })
+
     it("a nested record rebuilt without filling a field converts", () => {
       expect(spreadReadAt("src.inner", field("inner", R("Dst")), field("inner", R("Src")), scope())).toBe("(let x := src.inner; ({ a := x.a } : TsLeanCorpus.Input.Record_Src))")
     })
@@ -283,7 +290,26 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
     })
 
     it("a field with no conversion is refused", () => {
-      expect(() => spreadReadAt("src.n", field("n", STR), field("n", NUM), scope())).toThrow(/TSL-E512/)
+      expect(() => spreadReadAt("src.n", field("n", STR), field("n", NUM), scope())).toThrow(/TSL-E512: slot at sources\.spread\.n: str → num has no conversion/)
+    })
+  })
+
+  describe("siteOf: the site that converts a value (T-FLOW-20)", () => {
+    const value = { k: "lit", value: 0, type: NUM } as unknown as TsirExpr
+    const span = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
+    const site = (rule: FlowSite["rule"], to: TsirType, checkOnly: boolean): FlowSite => ({ value, to, rule, path: "body[0]", span, checkOnly })
+    const flowsOf = (sites: readonly FlowSite[]): DeclFlows => ({ sites, opaque: [], targetOf: () => undefined })
+
+    it("is the non-check-only site, whichever order the value's sites are enumerated in", () => {
+      const self = site("self", NUM, false)
+      const castTo = site("castTo", STR, true)
+      expect(siteOf(flowsOf([self, castTo]), value)).toBe(self)
+      expect(siteOf(flowsOf([castTo, self]), value)).toBe(self)
+    })
+
+    it("is undefined for a value whose only site is check-only", () => {
+      expect(siteOf(flowsOf([site("castTo", STR, true)]), value)).toBeUndefined()
+      expect(siteOf(flowsOf([]), value)).toBeUndefined()
     })
   })
 

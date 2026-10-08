@@ -1,9 +1,11 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirModule } from "@ts-lean/tsir"
+import { NO_LIBRARY_FACTS, programFlows } from "@ts-lean/tsir"
+import type { TsirModule, TsirProgram, TsirType } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
+import { siteOf } from "../src/convert.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
@@ -163,10 +165,10 @@ function guardFor(row: Row, f: Fn): string {
   return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(outcome.value) ?? "undefined"}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${expected}) | _ => false)`
 }
 
-async function extracted(dir = DIR): Promise<{ readonly mod: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string; readonly codes?: readonly string[] }[] }> {
+async function extracted(dir = DIR): Promise<{ readonly program: TsirProgram; readonly mod: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string; readonly codes?: readonly string[] }[] }> {
   const rel = `${dir}/input.ts`
   const { program, outcomes } = await extractProgram(`${dir}/tsconfig.json`, { repoRoot: REPO })
-  return { mod: program.modules.find((m) => m.path === rel) as TsirModule, outcomes: outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`)) }
+  return { program, mod: program.modules.find((m) => m.path === rel) as TsirModule, outcomes: outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`)) }
 }
 
 /** The probes the front-end refuses, with the code (R-Exact: the conversion would read `none` where Node reads an
@@ -410,5 +412,197 @@ describe("the result, thrown, slot and element rules convert end to end (T-FLOW-
     const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${open}\n${guards.join("\n")}\n`)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
+  })
+})
+
+// ---------------------------------------------------------------------------------------------------------------
+// T-FLOW-20: the `castTo` rule, the `spreadReadAt` slot emitter, and the `thrown` equivalence.
+//
+// Each probe below runs in a Lean module of its own (the extracted module reduced to the one function, `isolate`), so a
+// skipped rule fails only its probe, and asserts its emitted text before the Lean step.
+
+const idOf = (name: string): string => `v:${RULES_REL}#${name}`
+const ruleType = (name: string): TsirType => ({ k: "ref", decl: `t:${RULES_REL}#${name}` }) as TsirType
+
+/** The extracted module reduced to one function (same types, same constants): its Lean module holds that probe alone. */
+function isolate(mod: TsirModule, name: string): { readonly emitted: string; readonly compile: (guards: readonly string[]) => Promise<void> } {
+  const only = { ...mod, functions: mod.functions.filter((f) => f.name === name) } as TsirModule
+  expect(only.functions.map((f) => f.name), `${name} is extracted`).toEqual([name])
+  expect(translate([only]).declarations.get(idOf(name)), `${name} is emitted`).toMatchObject({ status: "emitted" })
+  const emitted = moduleText(only).join("\n")
+  return {
+    emitted,
+    compile: async (guards) => {
+      const result = await lean(`${HEADER([only])}\n${emitted}\nopen ${namespacePrefix(RULES_REL)}\n${guards.join("\n")}\n`)
+      expect(result.output).not.toContain("error")
+      expect(result.status).toBe(0)
+    },
+  }
+}
+
+/** Every `assumeCast` of a value, deeply, with `to` replaced: the TSIR a front end that distinguished the cast's target
+ * from its type would produce. */
+function retargetCasts<T>(value: T, to: TsirType): T {
+  if (Array.isArray(value)) return value.map((v) => retargetCasts(v, to)) as T
+  if (typeof value !== "object" || value === null) return value
+  const entries = Object.entries(value).map(([k, v]) => [k, retargetCasts(v, to)] as const)
+  const copy = Object.fromEntries(entries) as Record<string, unknown>
+  if (copy.k === "assumeCast") copy.to = to
+  return copy as T
+}
+
+/** Every flow site of the program whose rule is `castTo`: its declaration, the value's expression kind and target. */
+function castToSites(program: TsirProgram): readonly string[] {
+  const sites: string[] = []
+  for (const [decl, flows] of programFlows(program, NO_LIBRARY_FACTS)) {
+    for (const site of flows.sites) if (site.rule === "castTo") sites.push(`${decl}: ${site.value.k} → ${JSON.stringify(site.to)} (checkOnly ${site.checkOnly})`)
+  }
+  return sites
+}
+
+const MUST_REPLACE_CASTTO = "a castTo site now arises from real TypeScript: replace the TSIR-retarget castTo probe in this file with a real-TypeScript probe (T-FLOW-20)"
+
+const optNum = (v: number | undefined): string => (v === undefined ? "none" : `(some ${num(v)})`)
+const ruleTerm = (r: { condition: string; effect: string }): string => `{ condition := ${str(r.condition)}, effect := ${str(r.effect)} }`
+/** `v.rule` is `some` of a `Rule` with these fields, or `none`; `v.k` is `k`. */
+const isHolder = (v: { rule?: { condition: string; effect: string }; k: number }): string =>
+  `(decide (v.k = ${num(v.k)}) && (match v.rule with | some r => ${v.rule === undefined ? "false" : `decide (r.condition = ${str(v.rule.condition)} ∧ r.effect = ${str(v.rule.effect)})`} | none => ${v.rule === undefined ? "true" : "false"}))`
+
+describe("castTo, spreadReadAt and the thrown equivalence (T-FLOW-20)", () => {
+  it("castTo: no real-TypeScript program has a castTo site (tripwire), and the forms nearest to one convert at the cast's type", { timeout: 900000 }, async () => {
+    // `x!` and `x as T` are lowered with `type` equal to `to` (both the type mapped at the node), so `castTo` (the check-only
+    // second site of an `assumeCast` operand, present only when `to` differs from `type`) never exists in an extracted
+    // program. The fixtures below hold `!` and `as` over options, records and arrays, with and without
+    // `noUncheckedIndexedAccess`.
+    const { program, mod } = await extracted(RULES_DIR)
+    const sites: string[] = [...castToSites(program)]
+    for (const dir of [DIR, UNCHECKED_DIR]) sites.push(...castToSites((await extracted(dir)).program))
+    expect(sites, MUST_REPLACE_CASTTO).toEqual([])
+
+    // The nearest real forms: the operand lands at the cast's type by the unwrap (the `self` site), then the value lands at the result.
+    const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
+    const guards: string[] = []
+    for (const fn of ["castBang", "castRecord"]) {
+      const { emitted, compile } = isolate(mod, fn)
+      expect(declOf(emitted, fn)).toMatch(new RegExp(String.raw`let nonNull_\d+ ← nr\.getDM \(TsLean\.failModel TsLean\.ModelError\.unsupported\)\n\s+-- assumeCast a:(?:nonNull|cast)\.\d+\n\s+return \(let x := nonNull_\d+; \(\{ condition := x\.condition, effect := x\.effect \} : \S+\.Record_Rule\)\)`))
+      guards.length = 0
+      for (const nr of [noted("c", "e"), noted("c", "e", "n")]) {
+        const value = (exports[fn] as Fn)(nr) as { condition: string; effect: string }
+        expect(value).toBe(nr)
+        guards.push(OK(`(${fn} (ε := Empty) (some ${notedTerm(nr)}))`, isRule(value)))
+      }
+      // The ASSUMED fact violated: Node returns `undefined`, Lean fails as a model failure.
+      expect((exports[fn] as Fn)(undefined)).toBeUndefined()
+      guards.push(`#guard (match (${fn} (ε := Empty) none).run with | some (.ok _) => false | _ => true)`)
+      await compile(guards)
+    }
+  })
+
+  it("castTo: a cast whose target differs from its type is checked, never converted at (TSIR re-targeted)", { timeout: 900000 }, async () => {
+    // The front end cannot produce this (above); the TSIR is edited after extraction so that `to` is `Rule` while the
+    // operand's cast type stays `NotedRule`: `programFlows` then enumerates a check-only `castTo` site on the operand
+    // beside its `self` site, and the translator must ignore the first and convert at the second.
+    const { program, mod, outcomes } = await extracted(RULES_DIR)
+    expect(outcomes.find((o) => o.decl === idOf("castBang"))?.status).toBe("extracted")
+    const baseline = declOf(isolate(mod, "castBang").emitted, "castBang")
+    const retargeted = { ...mod, functions: mod.functions.map((f) => (f.name === "castBang" ? retargetCasts(f, ruleType("Rule")) : f)) } as TsirModule
+    const edited = { ...program, modules: program.modules.map((m) => (m.path === mod.path ? retargeted : m)) } as TsirProgram
+    const sites = programFlows(edited, NO_LIBRARY_FACTS).get(idOf("castBang"))?.sites.filter((s) => s.rule === "castTo" || (s.rule === "self" && s.value.k === "var")) ?? []
+    expect(sites.map((s) => [s.rule, s.value.k, (s.to as { decl?: string }).decl?.split("#")[1], s.checkOnly])).toEqual([["self", "var", "NotedRule", false], ["castTo", "var", "Rule", true]])
+
+    const { emitted, compile } = isolate(retargeted, "castBang")
+    expect(declOf(emitted, "castBang")).toBe(baseline)
+    const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
+    const nr = noted("c", "e", "n")
+    expect((exports.castBang as Fn)(nr)).toBe(nr)
+    await compile([OK(`(castBang (ε := Empty) (some ${notedTerm(nr)}))`, isRule(nr)), `#guard (match (castBang (ε := Empty) none).run with | some (.ok _) => false | _ => true)`])
+  })
+
+  it("castTo: siteOf never offers a check-only site to the conversion", async () => {
+    // The unit under the probes above: the conversion looks a value up by `siteOf`, which skips `checkOnly`, so the
+    // `castTo` site of an operand is never a conversion target (the `self` site is).
+    const { program, mod } = await extracted(RULES_DIR)
+    const retargeted = { ...mod, functions: mod.functions.map((f) => (f.name === "castBang" ? retargetCasts(f, ruleType("Rule")) : f)) } as TsirModule
+    const edited = { ...program, modules: program.modules.map((m) => (m.path === mod.path ? retargeted : m)) } as TsirProgram
+    const flows = programFlows(edited, NO_LIBRARY_FACTS).get(idOf("castBang"))!
+    const castTo = flows.sites.find((s) => s.rule === "castTo")
+    expect(castTo?.checkOnly).toBe(true)
+    expect(siteOf(flows, castTo!.value)).toMatchObject({ rule: "self", checkOnly: false })
+  })
+
+  it("thrown (tripwire): two distinct thrown types are still refused TSL-E240, so the `thrown` rule is the identity on real TypeScript", async () => {
+    // A function's thrown type is the union of its thrown value types, and a union of two declarations is refused. While
+    // that holds, a skipped `thrown` conversion is an equivalent mutant on real TypeScript, and the `thrown` probe of
+    // T-FLOW-19 re-targets the extracted TSIR.
+    const { outcomes } = await extracted(RULES_DIR)
+    const o = outcomes.find((x) => x.decl === idOf("thrownTwo"))
+    expect(
+      o?.status === "refused" && o.codes?.includes("TSL-E240") === true,
+      `two thrown types are now accepted (thrownTwo: ${o?.status} ${JSON.stringify(o?.codes)}): replace the TSIR-retarget thrown probe in this file with a real-TypeScript probe (T-FLOW-20)`,
+    ).toBe(true)
+  })
+
+  it("spreadReadAt: a required source field into the merged record's optional slot is `some`, in a conditional spread", { timeout: 900000 }, async () => {
+    const { mod } = await extracted(RULES_DIR)
+    const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
+    const { emitted, compile } = isolate(mod, "spreadSome")
+    expect(declOf(emitted, "spreadSome")).toMatch(/return \(if c then \(let spread_\d+ := a; \(\{ n := \(some spread_\d+\.n\) \} : \S+\.Record_OptCounter\)\) else \(\(\{ n := none \} : \S+\.Record_OptCounter\)\)\)/)
+    const guards: string[] = []
+    for (const [c, n] of [[true, 3], [true, 0], [true, -1], [false, 7]] as const) {
+      const v = (exports.spreadSome as Fn)(c, { n }) as { n?: number }
+      guards.push(`-- spreadSome(${c}, {n: ${n}}) — Node: ${JSON.stringify(v)}\n${OK(`(spreadSome (ε := Empty) ${c} { n := ${num(n)} })`, `decide (v.n = ${optNum(v.n)})`)}`)
+    }
+    await compile(guards)
+  })
+
+  it("spreadReadAt: a required NotedRule field into an optional Rule slot is rebuilt under `some`, in a conditional spread", { timeout: 900000 }, async () => {
+    const { mod } = await extracted(RULES_DIR)
+    const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
+    const { emitted, compile } = isolate(mod, "spreadRebuild")
+    expect(declOf(emitted, "spreadRebuild")).toMatch(/\(\{ rule := \(some \(let x := spread_\d+\.rule; \(\{ condition := x\.condition, effect := x\.effect \} : \S+\.Record_Rule\)\)\), k := spread_\d+\.k \} : \S+\.Record_Holder\)\)/)
+    const guards: string[] = []
+    for (const [c, nr, k] of [[true, noted("c", "e", "n"), 1], [true, noted("c", "e"), 2], [false, noted("c", "e"), 3]] as const) {
+      const v = (exports.spreadRebuild as Fn)(c, { rule: nr, k }) as { rule?: { condition: string; effect: string }; k: number }
+      guards.push(`-- spreadRebuild(${c}, ${JSON.stringify({ rule: nr, k })}) — Node: ${JSON.stringify(v)}; Lean: the rule without its note\n${OK(`(spreadRebuild (ε := Empty) ${c} { rule := ${notedTerm(nr)}, k := ${num(k)} })`, isHolder(v.rule === undefined ? { k: v.k } : { rule: { condition: v.rule.condition, effect: v.rule.effect }, k: v.k }))}`)
+    }
+    await compile(guards)
+  })
+
+  it("spreadReadAt: in a multi-source merge the required base is rebuilt, and a later optional source refines it", { timeout: 900000 }, async () => {
+    const { mod } = await extracted(RULES_DIR)
+    const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
+    const { emitted, compile } = isolate(mod, "spreadRebuildMulti")
+    expect(declOf(emitted, "spreadRebuildMulti")).toMatch(/\| none => \(let x := spread_\d+\.rule; \(\{ condition := x\.condition, effect := x\.effect \} : \S+\.Record_Rule\)\)\), k := spread_\d+\.k \}/)
+    const guards: string[] = []
+    const refined = { condition: "r", effect: "f" }
+    for (const [nr, o, k] of [[noted("c", "e", "n"), {}, 1], [noted("c", "e"), { rule: refined }, 2], [noted("c", "e", "n"), { rule: refined }, 3]] as const) {
+      const v = (exports.spreadRebuildMulti as Fn)({ rule: nr, k }, o) as { rule: { condition: string; effect: string }; k: number }
+      const rule = { condition: v.rule.condition, effect: v.rule.effect }
+      const optRule = "rule" in o ? `(some ${ruleTerm(o.rule)})` : "none"
+      guards.push(`-- spreadRebuildMulti(${JSON.stringify({ rule: nr, k })}, ${JSON.stringify(o)}) — Node: ${JSON.stringify(v)}\n${OK(`(spreadRebuildMulti (ε := Empty) { rule := ${notedTerm(nr)}, k := ${num(k)} } { rule := ${optRule} })`, isHolder({ rule, k: v.k }))}`)
+    }
+    await compile(guards)
+  })
+
+  it("spreadReadAt: two required sources of one type is the read itself", { timeout: 900000 }, async () => {
+    const { mod } = await extracted(RULES_DIR)
+    const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
+    const { emitted, compile } = isolate(mod, "spreadSame")
+    expect(declOf(emitted, "spreadSame")).toMatch(/\(\{ n := spread_\d+\.n \} : \S+\.Record_Counter\)/)
+    const guards: string[] = []
+    for (const [a, b] of [[1, 2], [5, -5], [0, 0]] as const) {
+      const v = (exports.spreadSame as Fn)({ n: a }, { n: b }) as { n: number }
+      guards.push(OK(`(spreadSame (ε := Empty) { n := ${num(a)} } { n := ${num(b)} })`, `decide (v.n = ${num(v.n)})`))
+    }
+    await compile(guards)
+  })
+
+  it("spreadReadAt: a field whose rebuild would fill an optional slot with `none` is refused TSL-E512 at the spread", async () => {
+    // `Rule` into an optional `NotedRule` slot: the rebuild reads `none` where Node reads an excess own key, and the spread's key set is
+    // checked at the spread, not at the field (exactness cannot refuse it: the parameter is exact).
+    const { mod, outcomes } = await extracted(RULES_DIR)
+    expect(outcomes.find((o) => o.decl === idOf("spreadAbsent"))?.status).toBe("extracted")
+    expect(translate([mod]).declarations.get(idOf("spreadAbsent"))).toMatchObject({ status: "refused", code: "TSL-E512" })
+    expect(JSON.stringify(translate([mod]).declarations.get(idOf("spreadAbsent")))).toContain("slot at sources.spread.rule: the spread's field converts through a position nothing checks for an excess key (note)")
   })
 })
