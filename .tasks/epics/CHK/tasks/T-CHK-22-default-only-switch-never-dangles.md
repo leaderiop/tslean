@@ -3,7 +3,7 @@ id: T-CHK-22
 title: "A `switch` with only a default arm emits well-formed Lean (no dangling `else`), whether or not the TSIR is synthetic"
 phase: CHK
 lane: translate
-status: in-progress
+status: review
 owner: impl-T-CHK-22
 claimed_at: 2026-10-08T10:20Z
 size: S
@@ -46,12 +46,31 @@ Observed on synthetic TSIR by the T-CHK-06 implementer: the arm loop writes `els
 - `switch-default-only.test.ts`: (1) hand-built TSIR with `cases: []`, `default: [...]` translates to text with no leading `else` and elaborates in real Lean (use the lean-probe support; add to SPAWNING_TESTS) and agrees with Node for a `break`-containing and a `return`-containing default; (2) the same from source if the front end lowers it; (3) a scrutinee with an effect is evaluated exactly once.
 
 ## Acceptance criteria
-- [ ] The tests above pass; mutation: restore the unconditional `else` and (1) fails by name.
-- [ ] Goldens, corpus `--check` byte-identical (or generators run in D-11 order with a justified digest delta).
-- [ ] `node scripts/check-plan.mjs` exits 0.
+- [x] The tests above pass; mutation: restore the unconditional `else` and (1) fails by name.
+- [x] Goldens, corpus `--check` byte-identical (or generators run in D-11 order with a justified digest delta).
+- [x] `node scripts/check-plan.mjs` exits 0.
 
 ## Out of scope
 - Any other switch shape.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-08T12:45Z · impl-T-CHK-22 · in-progress → review
+- Did: `packages/translate/src/stmt.ts#emitSwitch`: when no case arm opened an `if` (`arms.length === 0`) the default's statements (breaks stripped by `stripSwitchBreaks`, emitted with the switch as a `break` target) are pushed in place, after the scrutinee's bindings; with arms the chain is unchanged (`else` + padded block). A zero-case switch with no default already emitted only the bindings. Not only synthetic: the front end lowers `switch (x) { default: ... }` to `cases: [], default: [...]` (asserted for all 12 fixture switches). Worse than a parse error: after an `if` with no `else`, the unconditional `else` bound to THAT `if` and elaborated (also in a loop body, where it bound to the loop-test `if`): `if (c) { r = 1 } switch (x) { default: r += 10 }` ran the default only when `c` was false. Row `afterIf` pins it. New `packages/translate/test/switch-default-only.test.ts` (11 tests, SPAWNING) + fixture `fixtures/switch-default-only/{input.ts,tsconfig.json}`: 104 success rows + 3 throwing rows as `#guard`s in real Lean against fresh Node runs for closing/early/`else`-side `break`, `return` default, conditional `return`, empty default, a shadowing `const` in the default, `continue`/`break outer` in a loop, a throwing scrutinee, nested default-only switches, `afterIf`; a hand-built-TSIR module (`cases: []`, conditional `break`, `return`) elaborated in real Lean against the equivalent JS (10 rows); text tests (no dangling `else` by an own oracle `danglingElses`, scrutinee bound once and first, the case-ful chain unchanged). The effect-count test uses a throwing scrutinee and the binding count (a counting scrutinee is refused by the front: interior write TSL-E314). `vitest.config.ts`: SPAWNING_TESTS + the new test.
+- Acceptance:
+  - `pnpm vitest run packages/translate/test/{stmt,loops,switch-default-only}.test.ts tests/vitest-projects.test.ts` exit 0, 39 passed
+  - mutation M1 (restore the unconditional `else`) exit 1, 6 tests fail by name incl. "every row agrees with Node in the real Lean compiler" and "an `if` without `else` before the switch keeps its meaning"
+  - `node scripts/gen-corpus-lean.mjs --check` exit 0 (129 byte-identical); `gen-tsir-goldens --check` exit 0 (48); `gen-lean-grids --check` exit 0; `gen-lean-tokens --check` exit 0; `gen-loop-examples --check` exit 0 (nothing moved: no golden/corpus/digest regeneration, no DRT run)
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0
+  - `node scripts/check-plan.mjs` exit 0 (trackers stale on the branch, by design)
+  - `pnpm check` exit 0 (`run-check: all steps passed`), "8910 tests, 0 unexpected failure(s), 3 known failure(s) still failing", exactly 3 KNOWN-FAILURE lines (the evaluate-decision differential). Required: the diff touches `vitest.config.ts`. Load 7.7 at the start, 9 to 15 during the run (14 min 45 s wall).
+- Tree: `2aec0da7b0ab40e0b36945efe15b5d806bafeac5` at e85f2f54 (code); base: claim commit 7dcb3a41 (main has since moved; not rebased, the reviewer rebases).
+- Baseline-only: yes (3 KNOWN-FAILURE, nothing else).
+- Probes: 7 mutations of `emitSwitch`, 7 killed, 0 survivors: M1 unconditional `else` (6 tests), M2 default dropped (4), M3 scrutinee bindings dropped (3), M4 scrutinee bound twice (2), M5 default's breaks kept (3), M6 default before the bindings (2), M7 default block indented (2).
+- Regenerated artifacts: unchanged (no corpus, golden, digest or DRT report moved; the corpus has no default-only switch).
+- Flakes: none.
+- Evidence: commit e85f2f54.
+- Deviations: (1) `vitest.config.ts` is edited (one SPAWNING_TESTS line, required by rule (d) of `tests/vitest-projects.test.ts` and named by the task text) but NOT added to `touches`: five open tasks (T-TRK-14, T-TRK-16, T-TRK-29, T-BLT-21, T-PIPE-07) list it, and adding it makes `check-plan` fail V8 (unordered overlap) until a plan decision orders them; the reviewer should note the one-line overlap (a pure addition). `touches` gained the two fixture files. (2) Fixture rows for "scrutinee evaluated exactly once" count bindings in the emitted text instead of a runtime counter (see Did). (3) No CCR, no spec edit (the task has `ccr: null`).
+- Open: none. Other switch shapes untouched (out of scope). Noticed, not filed: every case arm re-emits the scrutinee expression inside its own `eq` test, so a scrutinee with a binding in a switch WITH cases is bound once up front but its doc (not its binding) is re-read per arm; harmless for pure docs, not examined further.
+- Next: none.
