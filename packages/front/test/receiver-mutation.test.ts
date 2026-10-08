@@ -263,9 +263,11 @@ describe("T-P0-47 the check over TSIR: every catalogue writer x operand kind", (
     }
   })
 
-  // T-BLT-11: a constructor is a fresh temporary whichever node spells it. The front lowers `new Map` / `new Set` to a modelled
-  // `libCall` (one per form, with its argument), but an `extCall` constructor (the opaque `new X()`) allocates its result too: the
-  // catalogue row of every constructor says `fresh`, so no owner is judged by name and none is a shared operand.
+  // T-BLT-11: an ALLOCATING constructor is a fresh temporary whichever node spells it. The front lowers `new Map` / `new Set` to a
+  // modelled `libCall` (one per form, with its argument), but an `extCall` constructor (the opaque `new X()`) allocates its result
+  // too: the catalogue row of such a constructor says `fresh`, so no owner is judged by name. T-BLT-29: a constructor that can
+  // return or alias an existing reference (`Object(o)`, `Proxy`, a typed array or `DataView` on a buffer, `RegExp(re)`) is NOT
+  // fresh in the catalogue, so a write through it is a write of a shared operand and the check refuses it.
   const CONSTRUCTOR_FORMS: ReadonlyArray<readonly [string, string, readonly TsirExpr[]]> = [
     ["lib:es/Map#constructor", "Map.new", []],
     ["lib:es/Map#constructor", "Map.new:copy", [varOf("l:p")]],
@@ -285,14 +287,29 @@ describe("T-P0-47 the check over TSIR: every catalogue writer x operand kind", (
     }
   })
 
-  it("accepts each mutating member on an opaque constructor (an extCall) of every catalogue owner and of an owner the catalogue does not list", () => {
+  it("accepts each mutating member on an opaque allocating constructor (an extCall) of every catalogue owner that allocates and of an owner the catalogue does not list", () => {
     expect(constructors.length).toBeGreaterThan(20)
-    const ids = [...constructors.map((row) => `x:es/${row.ref.owner}#constructor`), "x:es/Unlisted#constructor"]
+    const allocating = constructors.filter((row) => row.facts.result.k === "fresh")
+    expect(allocating.length).toBeGreaterThan(10)
+    const ids = [...allocating.map((row) => `x:es/${row.ref.owner}#constructor`), "x:es/Unlisted#constructor"]
     for (const member of WRITERS.filter((m) => !m.indirect)) {
       for (const id of ids) {
         for (const args of [[], [varOf("l:p")]]) {
           const operand: TsirExpr = { k: "extCall", ext: id as never, args, ...container }
           expect(findReceiverMutations([{ k: "expr", expr: call(idOf(member), operand, member) }], PARAMS), `${member.owner}.${member.member} on new ${id}`).toEqual([])
+        }
+      }
+    }
+  })
+
+  it("refuses each mutating member on a constructor that can return or alias an existing reference (T-BLT-29: Object, Proxy, a typed array, DataView, RegExp)", () => {
+    const aliasing = constructors.filter((row) => row.facts.result.k !== "fresh")
+    expect(aliasing.map((row) => row.ref.owner)).toEqual(expect.arrayContaining(["Object", "Proxy", "DataView", "RegExp", "Uint8Array"]))
+    for (const member of WRITERS.filter((m) => !m.indirect)) {
+      for (const row of aliasing) {
+        for (const args of [[], [varOf("l:p")]]) {
+          const operand: TsirExpr = { k: "extCall", ext: `x:es/${row.ref.owner}#constructor` as never, args, ...container }
+          expect(findReceiverMutations([{ k: "expr", expr: call(idOf(member), operand, member) }], PARAMS), `${member.owner}.${member.member} on new ${row.ref.owner}`).toHaveLength(1)
         }
       }
     }
