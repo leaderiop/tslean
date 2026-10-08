@@ -1,6 +1,6 @@
 ---
 id: T-BLT-34
-title: "Valid TypeScript that translates but Lean rejects: `xs[i] ?? d` with `d: number | undefined`, `reduce<number | undefined>((a, x) => x ?? a, undefined)` (TSL-E512) and `xs.filter(x => x !== undefined)` (inferred type predicate) lower with the JavaScript semantics, with Node-vs-Lean rows; and a new element-reading FACADE row cannot forget `elementResult`"
+title: "Valid TypeScript that translates but Lean rejects: `xs[i] ?? d` with `d: number | undefined`, `reduce<number | undefined>((a, x) => x ?? a, undefined)` (TSL-E512) and `xs.filter(x => x !== undefined)` (inferred type predicate) lower with the JavaScript semantics, with Node-vs-Lean rows; an optional chain over a literal `undefined`/`null` receiver (`(undefined as {n: number} | undefined)?.n`) gets a typed `none`; and a new element-reading FACADE row cannot forget `elementResult`"
 phase: BLT
 lane: translate
 status: todo
@@ -21,7 +21,7 @@ adrs: []
 evidence: []
 ccr: null
 decision: [D-03]
-findings: [C03.41, C03.42]
+findings: [C03.41, C03.42, C03.43]
 fulfils: []
 relates: [T-BLT-12, T-BLT-14, T-BLT-15, T-BLT-31, T-BLT-32, T-FLOW-05, T-FLOW-16, T-OUT-08]
 ---
@@ -37,6 +37,8 @@ relates: [T-BLT-12, T-BLT-14, T-BLT-15, T-BLT-31, T-BLT-32, T-FLOW-05, T-FLOW-16
    - `xs.filter(x => x !== undefined)` over `(number | undefined)[]`, declared `number[]`: TypeScript infers the type predicate `x is number`, so the result elements are the present values, in order.
 2. A new FACADE row whose Lean result is `Option E` for the receiver's element `E` cannot be added without deciding `elementResult` (T-BLT-15's reviewer mutant M13: a pure, non-monadic element-reading row that forgets `elementResult: true` is NOT killed by any test today, because every current element reader (`find`, `find:idx`, `at`) is monadic and the pin in `facade.test.ts` is a hard-coded list).
 
+4. An optional chain (or any `Option.map`/`Option.bind` call) whose receiver is the bare literal `undefined`/`null` translates to Lean that elaborates: `(undefined as {n: number} | undefined)?.n` must not emit `Option.map (fun o => o.n) none` with an untyped `none`.
+
 ## Why
 Reproduced on `main` @ c1f16e31 (scratch fixture, `extractProgram` + `translate()`, then `lake env lean`; all three functions extract and translate without a refusal at the project level):
 
@@ -50,11 +52,25 @@ export function filterDefined(xs: (number | undefined)[]): number[] { return xs.
 - `reduceOpt` is emitted as `-- TSL-E512: function reduceOpt: self at body[0].value.args[0].body.r: num | undefined → num has no conversion`: the callback's result is typed from the receiver's element (`num`) instead of the accumulator type argument (`num | undefined`), so the conversion point (T-FLOW-05) refuses the flow. Sound (a located refusal), but a valid program with a total meaning.
 - `filterDefined` emits `let filterM_1 ← TsLean.Array.filterM (fun (x : Option JsNum) => do pure (!(x).isNone)) xs; return filterM_1`; Lean: `Type mismatch filterM_1 has type List (Option JsNum) but is expected to have type List JsNum`. The front records the call's type as `number[]` (the predicate narrowed it) but the row returns the receiver's own element type.
 - The silent-wrong class around these shapes is closed by T-BLT-15 (`xs[i] === undefined` over optional elements); these three are the loud remainder it reported.
+- Item 4 (**filed 2026-10-08 under PROTOCOL §6.5 from the T-CHK-31 reviewer's unfiled probe, finding C03.43; `[claude-gapfiller4]`**; reproduced on `main` @ fcd33bfd, scratch fixture, `extractProgram` + `translate()`, then `lake env lean`; the project translates with no refusal; unrelated to `switch`, `main`'s `stmt.ts`/`expr.ts` fail identically):
+
+```ts
+export function optLit(): number | undefined { return (undefined as { n: number } | undefined)?.n }
+export function litNone(): number | undefined { const o = undefined as { n: number } | undefined; return o?.n }
+export function litNull(): number | undefined { return (null as { n: number } | null)?.n ?? undefined }
+export function litNum(): number | undefined { return (undefined as number[] | undefined)?.length }
+// control, elaborates today (the receiver is a typed parameter):
+export function optProp(o: { n: number } | undefined): number | undefined { return o?.n }
+```
+
+  `optLit` emits `return (_root_.Option.map (fun o => o.n) none)`; Lean: `error(lean.invalidField): Invalid field notation: Type of o is not known; cannot resolve field n`. `litNone` (the `const` is inlined) fails the same way; `litNull` wraps the same term in `Logic.nullish`; `litNum` emits `Option.map TsLean.Array.length none` and Lean reports `don't know how to synthesize implicit argument α` (x3). A loud elaboration failure, never a silent wrong value. Cause: `undefinedDoc` (`packages/translate/src/expr.ts`, "The value of `undefined` at a type position") returns the bare `ident("none")` for an option type, and the optional-chain emission (`Option.map` / `Option.bind` around line 1319, and the `length` row at line 472) uses the receiver's document as an argument whose type Lean must infer from `none` alone; with a typed receiver (a parameter, a call result) the argument fixes `α`, with a literal one nothing does. The fix is a typed `none` at the receiver position (an ascription `(none : Option T)` built from the receiver's recorded type) or, equivalently, the chain's constant-fold of a statically-`none` receiver to its `undefined` result; the implementer picks, the rows pin the behaviour and the controls stay byte-identical.
+  **Interaction with T-FLOW-16** (`x as T` from an option to its payload, claimed, same `expr.ts`/`convert.ts`): the cast `undefined as {n: number} | undefined` is option to option, so it is NOT an unwrap and keeps lowering to `none` under T-FLOW-16; the reachable shapes after T-FLOW-16 merges are (a) the same rows above (the receiver is still a literal), and (b) the new unwrap shapes `(undefined as {n: number})?.n` / `(xs[i] as {n: number} | undefined)?.n`, where the cast of a literal `undefined` to the payload type becomes a model failure (`getDM failModel`) before the chain runs and so no bare `none` reaches `Option.map`. This task must therefore re-run the rows after T-FLOW-16 (it is not in `depends_on`: T-FLOW-16 does not change the literal-`undefined`-at-option-type emission, so the failure reproduces with or without it; if T-FLOW-16 merges first and moves the emitted text of `optLit`, the rows are re-recorded, not the task re-scoped).
 - Item 3 reproduces as a mutation: add `pureAt: { ...receiverFirst("TsLean.Array.atPure"), optionalResult: true }` to a scratch `FACADE` (no `elementResult`) and `pnpm exec vitest run packages/translate/test/facade.test.ts` stays green; the element would be read unjoined over `(W | undefined)[]` (a nested option, the T-BLT-15 class).
 
 ## Findings addressed
 - C03.41: closed in full (the three shapes).
 - C03.42: closed.
+- C03.43: closed in full (a literal `undefined`/`null` receiver of an optional chain or an `Option.map`-lowered call).
 
 ## Decision
 - **Semantics (ECMA-262 §13.13.2 `??`, §23.1.3.8 `Array.prototype.filter`, §23.1.3.24 `reduce`, no new spec text):** `a ?? b` is `a` unless `a` is `null` or `undefined`, in which case it is `b`; `b` is evaluated only on that path. `filter` keeps the elements for which the callback is truthy, in order. `reduce` threads the accumulator, whose type is the type argument (or the initial value's type).
@@ -70,12 +86,13 @@ export function filterDefined(xs: (number | undefined)[]): number[] { return xs.
 - T-BLT-15's handoff (audit table, "Open", reviewer's own probes) and `packages/translate/test/nested-option.test.ts` + `fixtures/nested-option/` (the harness: `guardsOf`, `guardFor`, `lean()`).
 
 ## Deliverables
-1. `packages/translate/src/expr.ts` (and `facade.ts` or the row that types the `reduce` callback result, as found): the three lowerings in Decision. `lean/TsLean` is NOT changed (an `Option`-right-operand `match` needs no new library function; if one is genuinely needed, stop under PROTOCOL §10 and file it, do not add an axiom).
+1. `packages/translate/src/expr.ts` (and `facade.ts` or the row that types the `reduce` callback result, as found): the three lowerings in Decision, and the typed `none` at a literal `undefined`/`null` receiver of an optional chain (Why, item 4). `lean/TsLean` is NOT changed (an `Option`-right-operand `match` needs no new library function; if one is genuinely needed, stop under PROTOCOL §10 and file it, do not add an axiom).
 2. `packages/translate/test/fixtures/nested-option/gaps/{input.ts,tsconfig.json}`: the three functions above plus the row functions below; the fixture's `tsconfig.json` is the one of `fixtures/nested-option` (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`).
 3. A new describe in `packages/translate/test/nested-option.test.ts` (already in `SPAWNING_TESTS`, so `vitest.config.ts` is not touched), one reproduction fixture per gap, Node vs Lean through the existing harness. Rows (Node values fresh; `u` is `undefined`; indexes {0, 1, 2, 3, -1, -4, NaN, 1.5}):
    - `nullishUndef(xs, i, d)` over `xs` in {`[]`, `[1]`, `[1, 2, 3]`} x `d` in {`u`, 0, 7}; `nullishChain` (`o?.xs[i] ?? d` with `o` absent / present); `nullishOpt` over `(number | undefined)[]` (`ys[i] ?? d`, an element `u` takes `d`); `nullishNum` (a non-option `d`: control, emitted text byte-identical to `main`); evaluation order: `nullishLazy(xs, i, x)` with `d` replaced by a model-faulting expression (`x + 0.5 > 1 ? 1 : u`): not evaluated when the left is present (Lean `.ok`), evaluated otherwise (Lean must not be `.ok`); a control whose contradicting `#guard` is rejected.
    - `reduceOpt(xs)` over `[]` (returns `undefined`), `[1]`, `[1, 2]`; `reduceOptInit(xs, d)` with a present initial value; `reduceNum` (`reduce<number>`: control, byte-identical); a callback that returns the accumulator unchanged on a miss.
    - `filterDefined(ys)` over `[]`, `[u]`, `[1, u, 2]`, `[u, u]`; `filterExplicit(ys)` with `(x): x is number => x !== undefined`; `filterLie(ys)` with a predicate that claims `x is number` for `x !== 3` over `[u]` (the lying explicit predicate: Lean must be a model failure, never a list containing an absent value; Node returns `[undefined]`, labelled `lean: "model fault"`); `filterPlain` (no predicate: control, byte-identical); callback evaluation count (a counting callback through a captured array is refused by the front, so use `filterOrder` whose callback faults on one element).
+   - Item 4 (a describe of its own, one fixture): `optLit`, `litNone`, `litNull`, `litNum` (each returns `undefined` in Node; the Lean `#guard` is `.ok none`, which only runs if the module elaborates, so the row fails on `main` with the Lean error of Why); the control `optProp` over `undefined` and `{n: 1}` (emitted text byte-identical to `main`); a literal receiver in a call position (`(undefined as {f(): number} | undefined)?.f()`, the chain-call form T-BLT-12 lowers with `Option.bind`/`match`, if the front extracts it; otherwise record the verdict in the handoff); and an emitted-text assertion that no `Option.map`/`Option.bind` argument is a bare `none` (`rg -n "Option\.(map|bind) [^)]*\) none\b"` on the new module finds nothing).
 4. `packages/translate/test/facade.test.ts`: the derived pin of Decision "Item 3 spelling": every `optionalResult` row declares `elementResult` or is in the allow-list with a reason; the allow-list has no entry that is not an `optionalResult` row (no dead entries); a test-local table with a pure `optionalResult` row lacking `elementResult` fails the checker (the checker is a small exported pure function in `facade.ts` or a test helper, so the mutation is observable without editing `FACADE`).
 5. `.tasks/epics/BLT/README.md` is updated by the filing commit, not by this task.
 
@@ -103,7 +120,7 @@ export function filterDefined(xs: (number | undefined)[]): number[] { return xs.
 
 ## Acceptance criteria
 - [ ] `pnpm exec vitest run packages/translate/test/nested-option.test.ts packages/translate/test/facade.test.ts` exits 0; on `main` the new rows fail as in Why (the `??` and `filter` rows with a Lean type mismatch, the `reduce` row with `TSL-E512`), and the Node-vs-Lean rows of the Instructions agree on every cell after the change (the grid is recorded in the handoff with the row counts).
-- [ ] Mutation probes, each recorded KILLED or SURVIVED with the killing row: (M1) `??` with an option right operand falls back to `Logic.nullish` → KILLED by `nullishUndef` elaboration; (M2) the arms swapped → KILLED by every cell; (M3) the right operand's bindings placed before the `match` → KILLED by `nullishLazy`; (M4) the result wrapped `some (…)` (a nested option) → KILLED by `nullishOpt` with an element `u`; (M5) a non-option right operand takes the new `match` → KILLED by the byte-identical control `nullishNum`; (M6) the `reduce` callback result converted to the element type again → KILLED by `reduceOpt`; (M7) the `filter` unwrap keeps absent payloads or reverses the order → KILLED by `filterDefined` `[1, u, 2]`; (M8) the lying explicit predicate yields a list with an absent value → KILLED by `filterLie`; (M9) a `filter` without a predicate unwraps → KILLED by the control `filterPlain`; (M10, was T-BLT-15's M13) a scratch pure `optionalResult` row without `elementResult` → KILLED by the derived pin; (M11) a dead allow-list entry → KILLED by the no-dead-entries row; (M12) the allow-list reason removed → KILLED by the reason check.
+- [ ] Mutation probes, each recorded KILLED or SURVIVED with the killing row: (M1) `??` with an option right operand falls back to `Logic.nullish` → KILLED by `nullishUndef` elaboration; (M2) the arms swapped → KILLED by every cell; (M3) the right operand's bindings placed before the `match` → KILLED by `nullishLazy`; (M4) the result wrapped `some (…)` (a nested option) → KILLED by `nullishOpt` with an element `u`; (M5) a non-option right operand takes the new `match` → KILLED by the byte-identical control `nullishNum`; (M6) the `reduce` callback result converted to the element type again → KILLED by `reduceOpt`; (M7) the `filter` unwrap keeps absent payloads or reverses the order → KILLED by `filterDefined` `[1, u, 2]`; (M8) the lying explicit predicate yields a list with an absent value → KILLED by `filterLie`; (M9) a `filter` without a predicate unwraps → KILLED by the control `filterPlain`; (M10, was T-BLT-15's M13) a scratch pure `optionalResult` row without `elementResult` → KILLED by the derived pin; (M11) a dead allow-list entry → KILLED by the no-dead-entries row; (M12) the allow-list reason removed → KILLED by the reason check; (M13) `undefinedDoc` reverted to the bare `none` at a chain receiver → KILLED by `optLit`/`litNone`/`litNum` (Lean elaboration error); (M14) the typed `none` applied to every `none` (including the typed-receiver control) → KILLED by the byte-identical control `optProp`; (M15) the ascription's type taken from the chain's RESULT type instead of the receiver's → KILLED by `optLit` (Lean type mismatch).
 - [ ] `rg -n "Option \(Option" packages/translate/test/fixtures/nested-option/gaps` finds nothing, and the emitted text of every new module has none (asserted).
 - [ ] The five `gen-*.mjs --check` generators exit 0 (byte-identical), or each change is justified; `lake build TsLean TsLeanCorpus TsLeanProofs` exits 0 (no Lean library change expected); DRT `pr` 0 divergences.
 - [ ] `pnpm check` exits 0
@@ -115,10 +132,12 @@ export function filterDefined(xs: (number | undefined)[]): number[] { return xs.
 - **Do not widen refusals.** `a ?? b` with a union result, a non-option left operand (`0 ?? d`) and every shape T-P2-41 refuses keep their current verdict.
 - **A type predicate is not a cast.** An inferred predicate is proved by the checker; an explicit one is an author claim (recorded), and a false claim must fail the model, never produce a list that violates its own type.
 - **`T-BLT-31` and `T-BLT-32` edit the same files.** Whoever merges second rebases; the order edges make this task the third.
+- **A typed `none` must not change typed receivers.** `o?.n` with `o` a parameter, a call result or a `const` initialised from one stays byte-identical (goldens, corpus); the ascription is only for a receiver that is the literal. Do not ascribe with a type the front recorded as `unknown`/`never`; a literal `undefined` receiver of type `undefined` alone (no payload type) has no field to read and is not this shape.
 
 ## Out of scope
 - `c || p` / `c && p` with an `Option Bool` operand (T-BLT-32), form selection on an option receiver (T-BLT-31), the spec 008 notes (T-BLT-33).
 - Generics instantiated with `T | undefined` (T-BLT-15 refuses the monomorphised body TSL-E500 and the callers TSL-E507, by design).
+- `switch` lowering (the T-CHK-31 reviewer's probe was found there but is independent of it), and the T-FLOW-16 unwrap itself (the cast of an option to its payload).
 - A Lean-side `Nullish` instance for an option right operand (rejected: the instance class has the payload as an `outParam`, one instance per left type).
 
 ## Handoff log
