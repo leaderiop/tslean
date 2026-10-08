@@ -626,6 +626,7 @@ describe("combineClaims: every level of every property", () => {
   it("a REFUTED row carrying `exact: false` (a havoc model) is refuted all the same, and its replay record is still required", () => {
     const r = build(withRows([refutedRow({ exact: false })]))
     expect(decl(r, "v:a.ts#f").spec.headline.level).toBe("REFUTED")
+    expect(claimInvariants(analyzeDoc([refutedRow({ exact: false })], { functions: 1, refuted: 1 }))).toEqual([])
     expect(claimInvariants(analyzeDoc([refutedRow({ exact: false, result: undefined })], { functions: 1, refuted: 1 }))).toEqual(["functions[0]: REFUTED without the replay record (input and result)"])
   })
   it("a confirmed DRT divergence makes the fidelity REFUTED (witness: kind, input, replay) and the document fails", () => {
