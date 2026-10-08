@@ -550,7 +550,7 @@ function assembledTexts(tokens, stats = { steps: 0 }) {
   const isPrefix = (k) => {
     const token = tokens[k]
     if (token.type === "p") return PREFIX_PUNCT.has(token.text)
-    return token.type === "id" && PREFIX_WORDS.has(token.text) && !isPropName(tokens, k)
+    return token.type === "id" && PREFIX_WORDS.has(token.text) && !isPropName(tokens, k) && !(token.text === "new" && isPunct(tokens[k + 1], "."))
   }
   /** The index after the body of the `function` or `class` keyword at `k`, or -1 when the keyword has no body in `[k, limit)`. */
   const bodyEnd = (k, limit) => {

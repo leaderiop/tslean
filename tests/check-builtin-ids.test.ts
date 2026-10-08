@@ -965,6 +965,26 @@ describe("built-in id gate (scripts/check-builtin-ids.mjs, check step 83)", () =
     for (const spelling of ['"lib:" + kind! + "es/"', "o.in / 2", "export default /re/", "x = class {} / 2", "x = function () {} / 2"]) expect(covered, spelling).toContain(spelling)
   })
 
+  it("rule (a): review pins: a fragment completed through a failure link or after a long piece, a numeric index of two digits, and a declaration after a line end", () => {
+    const f = "packages/cli/src/x.ts"
+    const red = (text: string) => expect(idLiteralFindings(f, `const a = ${text}\n`), text).toHaveLength(1)
+    // the matcher falls back along a failure link: `lib:es` cannot continue with a backslash, its suffix `:es` can (`:es\/`)
+    red(String.raw`"lib:es" + "\/"`)
+    red(String.raw`"x:es:es" + "\/"`)
+    // only the last characters of a long piece matter, and all of the fragment prefix that is there: `#proto` is six, the piece is 24
+    red('"zzzzzzzzzzzzzzzzzz#proto" + "type"')
+    red('`zzzzzzzzzzzzzzzzzz#constr${"uctor"}`')
+    // `new.target` is a member of a meta property, not the prefix operator `new`
+    red('"lib:" + new.target + "es/"')
+    // an index of two digits picks one element, it is not read as "every element"
+    const table = (index: number) => `"lib:" + ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "es/", "x"][${index}]`
+    red(table(10))
+    expect(idLiteralFindings(f, `const a = ${table(11)}\n`)).toEqual([])
+    // a function declaration after a line end (`]`, or a property named like a keyword) is a statement: the slash after its body is a regex
+    for (const text of ["[1]\nfunction f() {}\n/x:es\\//.test(s)", "o.return\nfunction f() {}\n/x:es\\//.test(s)"]) expect(idLiteralFindings(f, `${text}\n`), text).toHaveLength(1)
+  })
+
+
   it("rule (a): the new readings run in a planted file of the sandbox gate", () => {
     const conditionals = (n: number) => Array.from({ length: n }, () => '(c ? "a" : "b")').join(" + ")
     const red = [
