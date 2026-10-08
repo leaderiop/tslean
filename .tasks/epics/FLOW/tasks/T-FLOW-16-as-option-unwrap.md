@@ -3,9 +3,9 @@ id: T-FLOW-16
 title: "Lower `x as T` from an option to its payload with the same total semantics as `x!` (model failure on none), instead of refusing it"
 phase: FLOW
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-FLOW-16
+claimed_at: 2026-10-08T11:33:09Z
 size: M
 priority: normal
 depends_on: [T-FLOW-05, T-FLOW-06, T-OUT-08, T-FLOW-19]
@@ -20,7 +20,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-225
 decision: [D-02]
 findings: [C01.12]
 fulfils: []
