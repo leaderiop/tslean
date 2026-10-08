@@ -155,6 +155,12 @@ describe("`xs.at(i)` / `s.at(i)` are their own row, in the real Lean compiler ag
     expect(JSON.stringify(mod.functions.find((f) => f.name === "bothArr")!.body)).toContain('"k":"index"')
   })
 
+  it("an array whose elements may be undefined keeps the opaque external (the row would be a silently wrong nested option; T-BLT-15 flattens)", async () => {
+    const mod = await fixture(`${DIR}/optional/input.ts`)
+    expect(callsOf(mod, "optionalElements").map((c) => c.k)).toEqual(["extCall"])
+    expect(callsOf(mod, "plainElements").map((c) => (c.k === "libCall" ? c.form : c.k))).toEqual(["Array.at"])
+  })
+
   it("every plain row agrees with Node (the fractional rows fail nonIntegral, labelled)", { timeout: 900000 }, async () => {
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
     // The headline rows are real: Node counts from the end for `.at()` and not for `[]`.

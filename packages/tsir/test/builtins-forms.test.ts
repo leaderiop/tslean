@@ -60,6 +60,12 @@ describe("builtins/forms — spec 014 §6.3 / 015 §2-4 call shapes", () => {
       expect(selectForm(row, { receiver: numArray, args: [num, num], result: option(num) }, identity).k, id).toBe("unmodelled")
       expect(selectForm(row, { receiver: { k: "tuple", elems: [num, num], readonly: false }, args: [num], result: option(num) }, identity).k, id).toBe("unmodelled")
       expect(selectForm(row, { receiver: option(numArray), args: [num], result: option(num) }, identity).k, id).toBe("unmodelled")
+      // review: an element type that may be undefined would make the row's Lean result a nested `Option (Option W)`
+      // (silently wrong for `xs.at(i) === undefined`); it stays the opaque external until T-BLT-15's flatten.
+      for (const elem of [option(num), { k: "undef" } as TsirType, { k: "option", some: str, none: "null" } as TsirType]) {
+        expect(selectForm(row, { receiver: { k: "array", elem, readonly: false }, args: [num], result: option(elem) }, identity).k, `${id} ${elem.k}`).toBe("unmodelled")
+      }
+      expect(selectForm(row, { receiver: { k: "array", elem: str, readonly: false }, args: [num], result: option(str) }, identity).k, id).toBe("form")
     }
     const string = rowOf("lib:es/String#prototype.at")
     expect(string.forms.map((f) => f.id)).toEqual(["String.at"])

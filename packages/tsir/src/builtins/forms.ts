@@ -279,8 +279,14 @@ const FORMS: Record<FormId, CallForm> = {
   "Array.at": {
     id: "Array.at",
     args: { min: 1, max: 1 },
-    accepts: (call) => {
+    accepts: (call, types) => {
       if (call.receiver === null || call.receiver.k !== "array") return "the receiver is not an array value"
+      // `Option (Option W)`: for `(W | undefined)[]` the row's Lean result would be `Option (Option W)` while an element
+      // `undefined` and an index out of range are one JavaScript value. Emitted, `xs.at(i) === undefined` would be
+      // `isNone` of the outer option (silently wrong for an element `undefined`) and a returned result would not
+      // elaborate. The shape stays the opaque external until the flatten lands (T-BLT-15).
+      const elem = types.resolve(call.receiver.elem)
+      if (elem.k === "option" || mayHoldUndefined(elem, types)) return "an element type that may be undefined (the missing-index `undefined` and an element `undefined` would be a nested option)"
       return call.args[0] !== undefined && isNumType(call.args[0]) ? undefined : "an `at` index that is not a plain number"
     },
   },
