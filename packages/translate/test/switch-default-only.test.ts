@@ -31,7 +31,7 @@ interface Row {
 /** The functions of the fixture whose number parameter is `number | undefined` (a Lean `Option JsNum`). */
 const OPTIONAL_PARAM = new Set(["swOptional", "swOptString", "swNullish"])
 /** T-CHK-31: the fixture functions with case arms (the rest are the default-only ones of T-CHK-22). */
-const CASED = ["swThrowing", "swPure", "swString", "swNumber", "swNegZero", "swOptional", "swOptString", "swNullish", "swBoolean", "swThenCode", "swRepro"]
+const CASED = ["swThrowing", "swPure", "swString", "swNumber", "swNegZero", "swOptional", "swOptString", "swNullish", "swBoolean", "swThenCode", "swRepro", "swDerived"]
 
 const XS = [-1, 0, 1, 2, 5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]
 const NS = [0, 1, 2, 3, 4, 7]
@@ -62,6 +62,7 @@ const ROWS: Row[] = [
   ...over("swNullish", [undefined, 0, 1, 4, Number.NaN]),
   ...over("swBoolean", XS),
   ...over("swThenCode", [0, 1, 2, 3, Number.NaN]),
+  ...over("swDerived", [-1, 0, 1, 2, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]), // the bound scrutinee reads the call bound before it
   ...withFlag("swRepro").filter((row) => (row.args[0] as number) >= 0 || Number.isNaN(row.args[0])),
 ]
 /** The scrutinee throws for a negative: Node throws, Lean fails with an error (not a value). */

@@ -145,6 +145,18 @@ describe("a case-ful switch binds its scrutinee once (hand-built TSIR)", () => {
     expect(bodyLines.filter((l) => /\b(if|else if) /.test(l) && /\bs\b/.test(l))).toEqual([])
   })
 
+  it("a scrutinee that reads a call's result is bound AFTER that call (the `let switch_n` is not hoisted above the binding it uses)", () => {
+    const derived = expr({ k: "strConcat", parts: [callOf(CALLEES.str), lit("!", STR)], type: STR })
+    const lines = body([sw(derived, [arm("a!", 1), arm("b!", 2)])])
+    const call = lines.findIndex((l) => /^\s*let (\w+) ← .*Input\.g x$/.test(l))
+    const [, callName] = lines[call]!.match(/^\s*let (\w+) ←/)!
+    const bind = lines.findIndex((l) => /^\s*let switch_\d+ := /.test(l))
+    expect(call).toBeGreaterThanOrEqual(0)
+    expect(bind).toBeGreaterThan(call)
+    expect(lines[bind]).toContain(callName!)
+    expect(calls(lines, "g")).toBe(1)
+  })
+
   it("control: an atomic scrutinee (a local, a literal) is not rebound and the tests read it as before", () => {
     const local = body([sw(X, [arm(1, 1), arm(2, 2)])])
     expect(local.some((l) => l.includes("switch_"))).toBe(false)

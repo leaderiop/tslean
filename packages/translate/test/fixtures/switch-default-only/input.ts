@@ -320,3 +320,18 @@ export const swRepro = (x: number, c: boolean): number => {
   }
   return r
 }
+
+const sign = (x: number): string => (x > 0 ? "pos" : x < 0 ? "neg" : "zero")
+
+/** A scrutinee that is no bare name AND reads a call's result (reviewer, T-CHK-31): `let switch_n := …` must come after
+ * the `let sign_n ← sign x` it reads, or the Lean does not elaborate (the unbound `sign_n`). */
+export const swDerived = (x: number): number => {
+  switch (sign(x) + "!") {
+    case "pos!":
+      return 1
+    case "neg!":
+      return 2
+    default:
+      return 3
+  }
+}
