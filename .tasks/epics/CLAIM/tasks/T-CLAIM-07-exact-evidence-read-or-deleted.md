@@ -3,7 +3,7 @@ id: T-CLAIM-07
 title: "Give QueryEvidence.exact a meaning in judgeSpec, or delete the dead field with a rationale"
 phase: CLAIM
 lane: evidence
-status: in-progress
+status: review
 owner: claude-claim07-implementer
 claimed_at: 2026-10-08T11:04:20Z
 size: S
@@ -64,11 +64,11 @@ relates: [T-CLAIM-EXIT, T-CLAIM-03, T-CLAIM-05]
 - **Kept unchanged (regression guards):** every existing `claims.test.ts` and `report.test.ts` case, the 16 default-stack child tests, `scripts/check-report-claims.mjs` on the corpus.
 
 ## Acceptance criteria
-- [ ] `rg -n 'exact' packages/cli/src/claims.ts` shows the field read in a judgement (option A) or no declaration and no assignment (option B), never declared and unread.
-- [ ] `node scripts/check-report-claims.mjs` exits 0 on the corpus and the corpus `claims.json` summary is unchanged.
-- [ ] Mutation test: each new test is killed by the mutation it names (report killed/survivors).
-- [ ] Gate: the cheap gate (typecheck:packages, check-front-hygiene, check-plan, generators --check, claims/report/analyze vitest) suffices unless a CCR or script changes; when the full `pnpm check` runs, expect exactly the 3 KNOWN-FAILURE lines of the evaluate-decision differential.
-- [ ] `node scripts/check-plan.mjs` exits 0.
+- [x] `rg -n 'exact' packages/cli/src/claims.ts` shows the field read in a judgement (option A) or no declaration and no assignment (option B), never declared and unread.
+- [x] `node scripts/check-report-claims.mjs` exits 0 on the corpus and the corpus `claims.json` summary is unchanged.
+- [x] Mutation test: each new test is killed by the mutation it names (report killed/survivors).
+- [x] Gate: the cheap gate (typecheck:packages, check-front-hygiene, check-plan, generators --check, claims/report/analyze vitest) suffices unless a CCR or script changes; when the full `pnpm check` runs, expect exactly the 3 KNOWN-FAILURE lines of the evaluate-decision differential.
+- [x] `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
 - `exact: false` must never produce REFUTED or BOUNDED; do not touch the replay rule.
@@ -79,3 +79,26 @@ relates: [T-CLAIM-EXIT, T-CLAIM-03, T-CLAIM-05]
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-08T13:35Z · claude-claim07-implementer · in-progress → review
+- Decision (option B, delete; evidence-based): the smt side does carry exactness (`QueryResult.exact`, packages/smt/src/solve.ts), but option A as the task words it (`exact: false` judged `unknown`, "never REFUTED") contradicts spec 010 section 7: a havoc counterexample that no decoding confirms is re-solved by block-and-re-solve, and "only a confirming execution makes REFUTED"; a confirmed havoc model is a real counterexample and the replay is the only criterion (TSL-S8). Making it `unknown` would turn true REFUTEDs (fractions, bench) into unknown. The other half of option A is already true without the field: an unconfirmed counterexample (exact or not) is `unconfirmed`, never BOUNDED (judgeSpec keeps it beside a bounded query). The exactness fact is fully spent in the replay (`reify.ts`: an exact cex is never re-solved; the unconfirmed reason says "encoder bug" or "havoc over-approximation"), so a flag in the evidence was redundant with `replay.confirmed` + `replay.reason`. The document rows (`smt-analyze/3`) do not carry `exact` either, so the two claims.ts producers could only ever invent the constant true, and giving the field meaning would have needed a row-shape change (CCR) for no level change.
+- Did: `QueryEvidence` counterexample arm loses `exact` (doc comment records why); both claims.ts producers (claimsViolations groups, rowEvidence) stop setting it; `commands/analyze.ts` answerQuery (third producer) stops setting it (the solver's `exact` still reaches `replayCounterexample`, which uses it); claims.test.ts + analyze.test.ts updated; 013 section 7 gets the paragraph "Exactness is not evidence" (no CCR: no normative rule changes, the behaviour is 010 section 7 as implemented; the embedded record is {query, tier, replay}; a document carrying a stray `exact` is accepted and it is ignored, as before).
+- Scope amendment (PROTOCOL 6.3, done on main before the claim): touches gained `packages/cli/src/commands/analyze.ts` and `packages/cli/test/analyze.test.ts` (the third producer). V8 edges added in plan commit b96b12ab: T-P3-13 and T-RUN-09 now depend on T-CLAIM-07 (T-CLAIM-09 already did). Earlier plan commit af2c212b flipped the 013-only ordering edge: T-CLAIM-07 no longer depends on T-TRK-19, T-TRK-19 and T-CLAIM-09 gained edges (T-TRK-19 after T-CLAIM-07, T-CLAIM-09 after T-TRK-19; the old transitive order TRK-19 < 07 < 09 kept).
+- Acceptance:
+  - `rg -n 'exact' packages/cli/src/claims.ts` -> only the doc comment on QueryEvidence and unrelated "exactly"/"exact evidence" prose; no declaration, no assignment, nothing reads it
+  - `node scripts/check-report-claims.mjs` exit 0 (327 declarations, 47 module hashes re-derived); corpus summary unchanged: the corpus has no counterexample query (T-CLAIM-10 adds them) and no verify/digest code changed (verify.test.ts passes, digest untouched)
+  - `pnpm vitest run packages/cli/test/claims.test.ts packages/cli/test/report.test.ts packages/cli/test/analyze.test.ts` exit 0, 249 passed; `pnpm vitest run packages/cli/test/analyze-lean-replay.test.ts packages/cli/test/drt-gate.test.ts packages/cli/test/pipeline.test.ts packages/cli/test/verify.test.ts` exit 0, 138 passed
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (only the two by-design stale-tracker warnings on a branch)
+  - `node spec/scripts/check-registries.mjs`, `check-links.mjs`, `check-ccr.mjs` exit 0
+  - all `scripts/gen-*.mjs --check` (corpus-lean, lean-grids, lean-tokens, loop-examples, tsir-goldens) exit 0
+  - `rg -n '"(PROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/smt/src packages/drt/src` exit 1 (empty), claims.ts is still the only judge
+  - control: new tests against main's `claims.ts`/`analyze.ts` -> exit 1, 2 failed (the claims embed test: keys were [exact, query, replay, tier]; the analyze test: evidence has `exact`)
+- Tree: a595d50f2ed4f4da331e646e39dcbb9059816a81 (code HEAD f47290ae; base 624c58da, the claim commit)
+- Baseline-only: not applicable (cheap gate; the diff touches no scripts/**, vitest config, package.json, lockfile, lakefile, lean-toolchain or tsir schema, so no full `pnpm check` was required)
+- Probes: 6 mutations, 6 killed, 0 survivors. M1 judgeSpec treats `exact === false` as unknown "inexact model": killed by the two new judgeSpec cases and the embed test. M2 rowEvidence sets `exact: true`: killed by the embed test (key set). M3 claimsViolations producer reads `row.exact` and the judge reads it: killed by 4 tests including the "REFUTED row carrying exact:false" test. M4 validator rejects an `exact` key: killed by the old-document acceptance in the embed test. M5 analyze answerQuery re-adds `exact`: killed by the analyze test. M6 analyze hands replay a copy of the solver result: killed by the analyze test (`toBe(solved)`). Not observable by a test and covered by `tsc` instead: re-adding an `exact` literal to the claimsViolations producer with the type left alone (typecheck:packages fails).
+- Regenerated artifacts: unchanged (no TSIR golden, Lean corpus or digest input changed; all generator `--check` forms byte-identical)
+- Flakes: none observed (load 25 to 32 during the runs; all green first time)
+- Evidence: branch tsl/T-CLAIM-07-exact-evidence; plan commits af2c212b, b96b12ab, claim 624c58da
+- Deviations: (1) option B instead of the task's preferred A, reasons above; the task text allows it ("otherwise delete with a recorded rationale") and its Pitfall "exact:false must never produce REFUTED" is read as the Decision states it: REFUTED stays gated by a confirmed replay, exactness never gates it. (2) touches amended with analyze.ts and analyze.test.ts (accepted, edges filed above). (3) No CCR reserved (ccr stays null): 013 gained an explanatory paragraph only; check-ccr 220/220.
+- Open: (a) `.tasks/decisions/D-08-claim-levels.md` line 274 still sketches `QueryEvidence` with `exact: boolean`; a decision record is not edited by an implementer; the sketch is now stale (the code is the authority, D-08 Decision 1 stands). A reviewer or the CLAIM-EXIT owner may add a one-line supersession note. (b) `.tasks/reports/CLAIM-exit.md` residual R4 (in the T-CLAIM-EXIT worktree, status review) says "OPEN"; T-CLAIM-EXIT depends on this task, so it should record R4 closed by T-CLAIM-07 (option B) when it finalises. No new task filed.
+- Next: T-CLAIM-09 and T-CLAIM-10 edit claims.ts and claims.test.ts after this; a REFUTED or unconfirmed row now embeds `{query, tier, replay}` only.
