@@ -545,12 +545,10 @@ interface Ran {
  * program, built from the real translation, does not). `tmp` is the child's TMPDIR: whatever the script makes (a
  * scratch tree for a build) lands there. */
 function runScript(args: readonly string[], options: { readonly program?: "empty" | "broken"; readonly tmp?: string } = {}): Promise<Ran> {
-  let entry = SCRIPT
-  if (options.program !== undefined) {
-    const dir = mkdtempSync(join(tmpdir(), "tsl-drt-mutation-wrapper-"))
-    scratch.push(dir)
-    entry = join(dir, "run.mjs")
-    writeFileSync(entry, [
+  const wrapperDir = options.program === undefined ? null : mkdtempSync(join(tmpdir(), "tsl-drt-mutation-wrapper-"))
+  if (wrapperDir !== null) {
+    scratch.push(wrapperDir)
+    writeFileSync(join(wrapperDir, "run.mjs"), [
       `import { main } from ${JSON.stringify(SCRIPT)}`,
       `import * as real from ${JSON.stringify(SUPPORT)}`,
       "const stub = " + (options.program === "empty"
@@ -561,7 +559,7 @@ function runScript(args: readonly string[], options: { readonly program?: "empty
     ].join("\n"))
   }
   return new Promise((done) => {
-    const child = spawn(process.execPath, [entry, ...args], { env: { ...process.env, ...(options.tmp === undefined ? {} : { TMPDIR: options.tmp }) }, stdio: ["ignore", "pipe", "pipe"] })
+    const child = spawn(process.execPath, [wrapperDir === null ? SCRIPT : join(wrapperDir, "run.mjs"), ...args], { env: { ...process.env, ...(options.tmp === undefined ? {} : { TMPDIR: options.tmp }) }, stdio: ["ignore", "pipe", "pipe"] })
     let stdout = ""
     let stderr = ""
     child.stdout.on("data", (c) => { stdout += c })
