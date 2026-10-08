@@ -3,9 +3,9 @@ id: T-CHK-35
 title: "A numeric literal past the double range (`1e999`) is lowered or refused by name, not a checker panic (TSL-E241)"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-chk35-implementer
+claimed_at: 2026-10-08T13:41:05Z
 size: S
 priority: normal
 depends_on: []
