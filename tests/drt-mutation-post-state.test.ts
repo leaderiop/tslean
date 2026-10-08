@@ -1,9 +1,11 @@
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { spawn } from "node:child_process"
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import {
   POST_OPS,
+  POST_SHAPES,
   backwardDecls,
   corpusFiles,
   digest,
@@ -15,11 +17,15 @@ import {
   postMutantTexts,
   postTargets,
 } from "../scripts/drt-mutation.mjs"
-import { PROGRAM_SOURCES, programLean } from "../packages/cli/test/support/drt-post-state-program.ts"
+import { PROGRAM_SOURCES, appCorpus, makeAppRoot, programLean } from "../packages/cli/test/support/drt-post-state-program.ts"
 
-/* T-RUN-11 (T-RUN-06 follow-up, ADR-EL-012, ADR-EL-014): the post-state mutant class of `scripts/drt-mutation.mjs`.
- * PURE: no Lean is spawned. The real run (the oracle rebuilt per mutant, the DRT gate against it) is
- * `node scripts/drt-mutation.mjs --only post-` and is recorded in the task's handoff.
+/* T-RUN-11 (T-RUN-06 follow-up, ADR-EL-012, ADR-EL-014) and T-RUN-12: the post-state mutant class of
+ * `scripts/drt-mutation.mjs`.
+ *
+ * The first four describes are PURE: no process is spawned. The last three spawn the script as a process (T-RUN-12):
+ * `main()` against a stubbed empty program and against corpus-shaped roots (cheap: nothing is built), and the real runs,
+ * the oracle rebuilt per mutant and the DRT gate against it, over the synthetic program as a fallback, as an app of a
+ * corpus-shaped root, and with a mutant that does not compile.
  *
  * The program is the synthetic backward program of T-RUN-06 (`packages/cli/test/support/drt-post-state-program.ts`),
  * translated in this process: its generated module and oracle are the text the mutants edit. */
@@ -54,16 +60,21 @@ describe("the post-state mutants of the synthetic backward program (enumeration 
     expect(MUTANTS.map((m) => m.id)).toEqual([
       "post-ok-stale:backward.ts#bump:c",
       "post-short:backward.ts#bump",
+      "post-long:backward.ts#bump",
       "post-ok-stale:backward.ts#bumpGuarded:c",
       "post-throw-stale:backward.ts#bumpGuarded:c",
       "post-short:backward.ts#bumpGuarded",
+      "post-long:backward.ts#bumpGuarded",
       "post-ok-stale:backward.ts#drain:src",
       "post-ok-stale:backward.ts#drain:dst",
       "post-swapped:backward.ts#drain:src+dst",
       "post-short:backward.ts#drain",
+      "post-long:backward.ts#drain",
       "post-ok-stale:backward.ts#setLevel:o",
       "post-short:backward.ts#setLevel",
+      "post-long:backward.ts#setLevel",
     ])
+    expect(POST_OPS).toEqual(["post-ok-stale", "post-throw-stale", "post-swapped", "post-short", "post-long"])
     expect(new Set(MUTANTS.map((m) => m.id)).size).toBe(MUTANTS.length)
     // `peek` (reads only) and `useBump` (a forward caller whose own variable is written back) are not targets.
     expect(MUTANTS.filter((m) => /#(peek|useBump)\b/.test(m.id))).toEqual([])
@@ -129,6 +140,24 @@ describe("the post-state mutants of the synthetic backward program (enumeration 
     expect(d.added[0]).toContain("(fun (p0, p1) => [TsLeanProject.Backward.Codec.enc_Record_Counter p0])")
     d = changedLines(orig(ORACLE_FILE), postMutantTexts(byId("post-short:backward.ts#bump"), BY_FILE).get(ORACLE_FILE)!)
     expect(d.added[0]).toContain("(fun p0 => [])")
+
+    // post-long (T-RUN-12): the oracle's post list gains one value (the last again); the generated module is not touched,
+    // and the line differs from the original at exactly that site (the list grows, nothing else moves).
+    const enc = "TsLeanProject.Backward.Codec.enc_Record_Counter"
+    const long = postMutantTexts(byId("post-long:backward.ts#drain"), BY_FILE)
+    expect([...long.keys()]).toEqual([ORACLE_FILE])
+    d = changedLines(orig(ORACLE_FILE), long.get(ORACLE_FILE)!)
+    expect(d.removed).toHaveLength(1)
+    expect(d.added).toEqual([d.removed[0]!.replace(`${enc} p1])`, `${enc} p1, ${enc} p1])`)])
+    expect(d.added[0]).toContain(`(fun (p0, p1) => [${enc} p0, ${enc} p1, ${enc} p1])`)
+    d = changedLines(orig(ORACLE_FILE), postMutantTexts(byId("post-long:backward.ts#bump"), BY_FILE).get(ORACLE_FILE)!)
+    expect(d.added[0]).toContain(`(fun p0 => [${enc} p0, ${enc} p0])`)
+    // The value count of the entry grows by exactly one, whatever the declaration.
+    const values = (line: string) => line.match(/enc_Record_/g)!.length
+    for (const m of MUTANTS.filter((x) => x.op === "post-long")) {
+      expect(m.edits, m.id).toHaveLength(1)
+      expect(values(m.edits[0]!.mutated), m.id).toBe(values(m.edits[0]!.original) + 1)
+    }
   })
 
   it("every mutant changes the text of every file it edits, and only those files", () => {
@@ -274,7 +303,7 @@ describe("an empty post class fails loudly (never a silent pass)", () => {
     expect(post).toEqual({ program: "synthetic", mutants: [] })
     expect(emptyPostClasses(post.mutants)).toEqual([...POST_OPS])
     const messages = emptyPostMessages(post)
-    expect(messages).toHaveLength(4)
+    expect(messages).toHaveLength(5)
     for (const op of POST_OPS) expect(messages.find((m) => m.includes(`${op}: 0 targets`)), op).toBeDefined()
   })
 
@@ -283,6 +312,32 @@ describe("an empty post class fails loudly (never a silent pass)", () => {
     expect(emptyPostClasses(withoutThrow)).toEqual(["post-throw-stale"])
     expect(emptyPostMessages({ program: "synthetic", mutants: withoutThrow })).toEqual([expect.stringContaining("post-throw-stale: 0 targets")])
     expect(emptyPostMessages({ program: "synthetic", mutants: MUTANTS })).toEqual([])
+  })
+
+  it("a corpus that has backward functions but no throwing one keeps the corpus as the target: the class stays EMPTY (T-RUN-12, option (a))", () => {
+    // The fallback rule: the synthetic program stands in for the corpus as a whole, never for one class.
+    const app = appCorpus((name) => name !== "bumpGuarded").lean
+    const corpus = [
+      { file: "lean/TsLeanCorpus/Apps/Backward.lean", text: app["TsLeanCorpus/Apps/Backward.lean"]! },
+      { file: "lean/TsLeanCorpus/Apps/Backward/Oracle.lean", text: app["TsLeanCorpus/Apps/Backward/Oracle.lean"]! },
+    ]
+    const post = postTargets({ corpus, synthetic: LEAN })
+    expect(post.program).toBe("corpus")
+    expect(post.mutants.every((m) => m.program === "corpus")).toBe(true)
+    expect(emptyPostClasses(post.mutants)).toEqual(["post-throw-stale"])
+    expect(post.mutants.some((m) => m.op === "post-throw-stale")).toBe(false)
+    // The synthetic program HAS a throwing function, and it is not used for that class.
+    expect(MUTANTS.some((m) => m.op === "post-throw-stale")).toBe(true)
+    const messages = emptyPostMessages(post)
+    expect(messages).toEqual([expect.stringContaining("post-throw-stale: 0 targets in the corpus")])
+    expect(messages[0]).toContain(POST_SHAPES["post-throw-stale"])
+    expect(messages[0]).toContain("synthetic program does not stand in")
+  })
+
+  it("every class names the shape of function it needs", () => {
+    expect(Object.keys(POST_SHAPES)).toEqual([...POST_OPS])
+    expect(new Set(Object.values(POST_SHAPES)).size).toBeGreaterThan(2)
+    expect(emptyPostMessages({ program: "corpus", mutants: [] }).map((m) => POST_OPS.some((op) => m.includes(`${op}: 0 targets in the corpus`)))).toEqual([true, true, true, true, true])
   })
 
   it("the corpus is the target while it has a backward function; the synthetic program only while it has none", () => {
@@ -359,7 +414,7 @@ describe("the report's corpus digest covers the synthetic program", () => {
 })
 
 describe("judgePost: a mutant is killed only by the divergence its class expects, on the mutated declaration itself", () => {
-  const mutant = (op: "post-ok-stale" | "post-throw-stale" | "post-swapped" | "post-short") => byId(op === "post-ok-stale" ? "post-ok-stale:backward.ts#bump:c" : op === "post-throw-stale" ? "post-throw-stale:backward.ts#bumpGuarded:c" : op === "post-swapped" ? "post-swapped:backward.ts#drain:src+dst" : "post-short:backward.ts#bump")
+  const mutant = (op: "post-ok-stale" | "post-throw-stale" | "post-swapped" | "post-short" | "post-long") => byId(op === "post-ok-stale" ? "post-ok-stale:backward.ts#bump:c" : op === "post-throw-stale" ? "post-throw-stale:backward.ts#bumpGuarded:c" : op === "post-swapped" ? "post-swapped:backward.ts#drain:src+dst" : op === "post-short" ? "post-short:backward.ts#bump" : "post-long:backward.ts#bump")
   const div = (key: string, kind: string, status = "confirmed", caseIndex = 3) => ({ key, kind, status, caseIndex, occurrences: 2, input: [1], detail: `${kind} detail`, minimal: null })
   const report = (divergences: ReturnType<typeof div>[], harness: { key: string; caseIndex: number; input: unknown; detail: string }[] = []) => ({ divergences, harness })
 
@@ -407,4 +462,259 @@ describe("judgePost: a mutant is killed only by the divergence its class expects
     expect(judgePost(m, report([div("v:backward.ts#bump", "post/ok")])).status).toBe("survived")
     expect(judgePost(m, report([], [])).status).toBe("survived")
   })
+
+  it("post-long (T-RUN-12) is killed by a harness failure of the declaration and by nothing else: a divergence alone, or agreement, is a survivor", () => {
+    const m = mutant("post-long")
+    expect(m.expected).toEqual(["harness"])
+    const harness = [{ key: "v:backward.ts#bump", caseIndex: 1, input: [{ n: 1 }], detail: "post-state of the wrong size: 1 declared-mutated parameter(s), the oracle answered 2 value(s), Node captured 1" }]
+    const killed = judgePost(m, report([], harness))
+    expect(killed).toMatchObject({ status: "killed", killedBy: { key: "v:backward.ts#bump", kind: "harness", casesToDetect: 2, occurrences: 1 } })
+    expect(killed.killedBy!.detail).toContain("wrong size")
+    // A divergence (of any kind, even the expected post kinds of the other classes) never kills a post-long mutant.
+    for (const kind of ["post/ok", "post/throw", "ok/ok"]) expect(judgePost(m, report([div("v:backward.ts#bump", kind)])).status, kind).toBe("survived")
+    expect(judgePost(m, report([div("v:backward.ts#bump", "post/ok")])).detail).toContain("no harness of v:backward.ts#bump was reported")
+    // Another declaration's harness record, or no record at all, is agreement (the harness took the extra value).
+    expect(judgePost(m, report([], [{ ...harness[0]!, key: "v:backward.ts#peek" }])).status).toBe("survived")
+    expect(judgePost(m, report([], [])).status).toBe("survived")
+  })
+})
+
+/* ------------------------------------------------------------------------------------------------------------------ */
+/* T-RUN-12: the script as a process.                                                                                  */
+/* ------------------------------------------------------------------------------------------------------------------ */
+
+const SCRIPT = join(REPO, "scripts/drt-mutation.mjs")
+const SUPPORT = join(REPO, "packages/cli/test/support/drt-post-state-program.ts")
+
+interface Ran {
+  readonly code: number | null
+  readonly stdout: string
+  readonly stderr: string
+}
+
+/** Runs `node <script> <args>` (or, with `program`, a wrapper that calls the script's `main(argv, { program })` with a
+ * stub of the synthetic program: `empty` has no function and no source file, `broken` is the real program whose
+ * generated module has a Lean error appended, so every mutant of that module fails to compile while the unmutated
+ * program, built from the real translation, does not). `tmp` is the child's TMPDIR: whatever the script makes (a
+ * scratch tree for a build) lands there. */
+function runScript(args: readonly string[], options: { readonly program?: "empty" | "broken"; readonly tmp?: string } = {}): Promise<Ran> {
+  let entry = SCRIPT
+  if (options.program !== undefined) {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-drt-mutation-wrapper-"))
+    scratch.push(dir)
+    entry = join(dir, "run.mjs")
+    writeFileSync(entry, [
+      `import { main } from ${JSON.stringify(SCRIPT)}`,
+      `import * as real from ${JSON.stringify(SUPPORT)}`,
+      "const stub = " + (options.program === "empty"
+        ? "{ ...real, PROGRAM_SOURCES: [], programLean: () => [] }"
+        : '{ ...real, programLean: () => real.programLean().map((f, i) => (i === 0 ? { ...f, text: `${f.text}\\ndef broken : Nat := "not a number"\\n` } : f)) }'),
+      "process.exit(await main(process.argv.slice(2), { program: stub }))",
+      "",
+    ].join("\n"))
+  }
+  return new Promise((done) => {
+    const child = spawn(process.execPath, [entry, ...args], { env: { ...process.env, ...(options.tmp === undefined ? {} : { TMPDIR: options.tmp }) }, stdio: ["ignore", "pipe", "pipe"] })
+    let stdout = ""
+    let stderr = ""
+    child.stdout.on("data", (c) => { stdout += c })
+    child.stderr.on("data", (c) => { stderr += c })
+    child.on("close", (code) => done({ code, stdout, stderr }))
+  })
+}
+
+const lines = (text: string, re: RegExp): string[] => text.split("\n").filter((l) => re.test(l))
+const privateTmp = (): string => {
+  const dir = mkdtempSync(join(tmpdir(), "tsl-drt-mutation-tmp-"))
+  scratch.push(dir)
+  return dir
+}
+/** A light corpus-shaped root (nothing to build) holding the program's functions `keep` selects as an app. */
+const lightRoot = (keep?: (name: string) => boolean): string => {
+  const root = makeAppRoot(keep === undefined ? {} : { keep })
+  scratch.push(root)
+  return root
+}
+/** A root a real run can use (the Lean library and its warm build cloned). */
+const heavyRoot = (options: { readonly keep?: (name: string) => boolean; readonly poison?: boolean } = {}): string => {
+  const root = makeAppRoot({ ...options, heavy: true })
+  scratch.push(root)
+  return root
+}
+
+describe("main(): a post class with 0 targets fails before any build, also under --list (T-RUN-12)", () => {
+  // A corpus with no backward function (one forward app function) and a stubbed program with no function and no source.
+  const root = lightRoot((name) => name === "peek")
+
+  it("--list exits 1 and names EVERY empty class with `0 targets`; the mutants are still listed", async () => {
+    const ran = await runScript(["--root", root, "--list"], { program: "empty" })
+    expect(ran.code).toBe(1)
+    const messages = lines(ran.stderr, /drt-mutation: post-/)
+    expect(messages).toHaveLength(POST_OPS.length)
+    for (const op of POST_OPS) expect(messages.find((m) => m.startsWith(`drt-mutation: ${op}: 0 targets`)), op).toBeDefined()
+    expect(ran.stdout).toMatch(/^drt-mutation: \d+ mutant\(s\)$/m)
+    expect(lines(ran.stdout, /^post-/)).toEqual([])
+  })
+
+  it("a run exits 1 with the same messages and starts NOTHING: no banner, no scratch tree, no build", async () => {
+    const tmp = privateTmp()
+    const ran = await runScript(["--root", root, "--only", "post-", "--jobs", "2"], { program: "empty", tmp })
+    expect(ran.code).toBe(1)
+    const messages = lines(ran.stderr, /drt-mutation: post-/)
+    expect(messages.map((m) => /^drt-mutation: (post-[a-z-]+): 0 targets/.exec(m)?.[1])).toEqual([...POST_OPS])
+    // The banner and every record come after the check, and the check is before makeScratch: nothing was created in the
+    // child's temp dir (a scratch Lean tree, a program workspace, a report directory) and nothing in the root.
+    expect(ran.stdout).toBe("")
+    expect(readdirSync(tmp)).toEqual([])
+    expect(existsSync(join(root, ".lake"))).toBe(false)
+    expect(existsSync(join(root, ".reports"))).toBe(false)
+  })
+
+  it("the control: the real program (unstubbed) fills every class, so the same root lists the synthetic mutants and exits 0", async () => {
+    const ran = await runScript(["--root", root, "--list"])
+    expect(ran.code).toBe(0)
+    expect(ran.stderr).toBe("")
+    const post = lines(ran.stdout, /^post-/)
+    expect(post).toHaveLength(MUTANTS.length)
+    expect(post.every((l) => l.endsWith("(synthetic)"))).toBe(true)
+    expect(post.map((l) => l.split(/\s/)[0])).toEqual(MUTANTS.map((m) => m.id))
+    expect(lines(ran.stdout, /^post-long:/)).toHaveLength(4)
+  })
+
+  it("a class that is selected out is still checked: --only post-long on an empty program exits 1 for all five", async () => {
+    const ran = await runScript(["--root", root, "--list", "--only", "post-long"], { program: "empty" })
+    expect(ran.code).toBe(1)
+    expect(lines(ran.stderr, /0 targets/)).toHaveLength(POST_OPS.length)
+  })
+})
+
+describe("main(): --root chooses the corpus (T-RUN-12)", () => {
+  it("a directory that is not a repository-shaped tree is refused with exit 2, before anything is read", async () => {
+    const empty = privateTmp()
+    const ran = await runScript(["--root", empty, "--list"])
+    expect(ran.code).toBe(2)
+    expect(ran.stderr).toContain("not a repository-shaped tree")
+    expect(ran.stderr).toContain(empty)
+    expect(ran.stdout).toBe("")
+  })
+
+  it("--root without a value is a usage error (exit 2)", async () => {
+    const ran = await runScript(["--list", "--root"])
+    expect(ran.code).toBe(2)
+    expect(ran.stderr).toContain("--root needs a directory")
+  })
+
+  it("the corpus read is the one under --root: a root whose corpus holds the program as an app lists its mutants as `(corpus)`, not `(synthetic)`", async () => {
+    const ran = await runScript(["--root", lightRoot(), "--list"])
+    expect(ran.code).toBe(0)
+    const post = lines(ran.stdout, /^post-/)
+    expect(post).toHaveLength(MUTANTS.length)
+    expect(post.every((l) => l.endsWith("(corpus)"))).toBe(true)
+    expect(post.map((l) => l.split(/\s/)[0])).toEqual(MUTANTS.map((m) => m.id.replace("backward.ts", "apps/backward.ts")))
+    // The edits are the corpus files' lines.
+    expect(post.every((l) => l.includes("lean/TsLeanCorpus/Apps/Backward"))).toBe(true)
+  })
+
+  it("the default root is this repository (its corpus has no backward function today: the synthetic program is the target)", async () => {
+    const ran = await runScript(["--list", "--only", "post-long"])
+    // Whatever the repository's corpus holds, the class is listed and nothing is refused as a root.
+    expect(ran.code).toBe(0)
+    expect(lines(ran.stdout, /^post-long:/).length).toBeGreaterThan(0)
+  })
+})
+
+describe("the fallback rule: the corpus is authoritative, an empty class of a non-empty corpus fails loudly (T-RUN-12, option (a))", () => {
+  it("a corpus with backward functions but none that throws: --list exits 1 on `post-throw-stale` alone, and no class falls back to the synthetic program", async () => {
+    const ran = await runScript(["--root", lightRoot((name) => name !== "bumpGuarded"), "--list"])
+    expect(ran.code).toBe(1)
+    const messages = lines(ran.stderr, /drt-mutation: post-/)
+    expect(messages).toHaveLength(1)
+    expect(messages[0]).toContain("post-throw-stale: 0 targets in the corpus")
+    expect(messages[0]).toContain(POST_SHAPES["post-throw-stale"])
+    const post = lines(ran.stdout, /^post-/)
+    expect(post.length).toBeGreaterThan(0)
+    expect(post.every((l) => l.endsWith("(corpus)"))).toBe(true)
+    expect(post.some((l) => l.startsWith("post-throw-stale"))).toBe(false)
+    expect(ran.stdout).not.toContain("(synthetic)")
+  })
+
+  it("a run of that corpus exits 1 before any build, with the same message", async () => {
+    const tmp = privateTmp()
+    const ran = await runScript(["--root", lightRoot((name) => name !== "bumpGuarded"), "--only", "post-", "--jobs", "2"], { tmp })
+    expect(ran.code).toBe(1)
+    expect(lines(ran.stderr, /drt-mutation: post-/)).toEqual([expect.stringContaining("post-throw-stale: 0 targets in the corpus")])
+    expect(ran.stdout).toBe("")
+    expect(readdirSync(tmp)).toEqual([])
+  })
+})
+
+describe("the real runs of the post-state class (T-RUN-12; each builds the oracle once per mutant)", () => {
+  const HEAVY = 900_000
+  const report = (path: string) => JSON.parse(readFileSync(path, "utf8")) as {
+    postState: { program: string; targets: Record<string, number> }
+    totals: { mutants: number; killed: number; survived: number; errors: number; stillborn: number }
+    mutants: { id: string; op: string; status: string; program: string; detail?: string; killedBy?: { kind: string; key: string } }[]
+  }
+  const outFile = (): string => join(privateTmp(), "mutation.json")
+  const KILLERS: Record<string, string[]> = { "post-ok-stale": ["post/ok"], "post-throw-stale": ["post/throw"], "post-swapped": ["post/ok", "post/throw"], "post-short": ["harness"], "post-long": ["harness"] }
+
+  it("the synthetic program (a corpus with no backward function): every post mutant, the four post-long among them, is killed, by the kind its class expects", async () => {
+    const out = outFile()
+    const ran = await runScript(["--root", heavyRoot({ keep: (name) => name === "peek" }), "--only", "post-", "--jobs", "2", "--out", out])
+    expect(ran.stderr).toBe("")
+    expect(ran.code).toBe(0)
+    const r = report(out)
+    expect(r.postState).toEqual({ program: "synthetic", targets: { "post-ok-stale": 5, "post-throw-stale": 1, "post-swapped": 1, "post-short": 4, "post-long": 4 } })
+    expect(r.totals).toMatchObject({ mutants: 15, killed: 15, survived: 0, errors: 0, stillborn: 0 })
+    expect(r.mutants.every((m) => m.program === "synthetic" && m.status === "killed")).toBe(true)
+    for (const m of r.mutants) expect(KILLERS[m.op], m.id).toContain(m.killedBy!.kind)
+    expect(r.mutants.filter((m) => m.op === "post-long").map((m) => m.killedBy!.kind)).toEqual(["harness", "harness", "harness", "harness"])
+  }, HEAVY)
+
+  it("the corpus path: the program as an app of a corpus-shaped root; every post mutant is killed through runMutant (multi-file edits, judgePost)", async () => {
+    const out = outFile()
+    const ran = await runScript(["--root", heavyRoot(), "--only", "post-", "--jobs", "2", "--out", out])
+    expect(ran.stderr).toBe("")
+    expect(ran.code).toBe(0)
+    const r = report(out)
+    expect(r.postState).toEqual({ program: "corpus", targets: { "post-ok-stale": 5, "post-throw-stale": 1, "post-swapped": 1, "post-short": 4, "post-long": 4 } })
+    expect(r.totals).toMatchObject({ mutants: 15, killed: 15, survived: 0, errors: 0, stillborn: 0 })
+    expect(r.mutants.every((m) => m.program === "corpus" && m.status === "killed")).toBe(true)
+    expect(r.mutants.map((m) => m.id)).toEqual(MUTANTS.map((m) => m.id.replace("backward.ts", "apps/backward.ts")))
+    for (const m of r.mutants) expect(KILLERS[m.op], m.id).toContain(m.killedBy!.kind)
+    // The two-file mutants really ran: the oracle edits (post-short / post-long) are judged by their own declaration.
+    expect(r.mutants.filter((m) => m.op === "post-long").every((m) => m.killedBy!.kind === "harness" && m.killedBy!.key.startsWith("v:apps/backward.ts#"))).toBe(true)
+  }, HEAVY)
+
+  it("a single oracle-only class on the corpus path runs (its edit reaches no module through the import graph: the mutant's own module is the run)", async () => {
+    const out = outFile()
+    const ran = await runScript(["--root", heavyRoot(), "--only", "post-long", "--jobs", "1", "--out", out])
+    expect(ran.stderr).toBe("")
+    expect(ran.code).toBe(0)
+    expect(report(out).totals).toMatchObject({ mutants: 4, killed: 4, errors: 0 })
+  }, HEAVY)
+
+  it("a post mutant that does not compile is status `error` (never `stillborn`) and fails the run (exit 1), on the corpus path", async () => {
+    const out = outFile()
+    // `stale_c` is a Lean token of this module: the unmutated module builds, every mutant that binds `stale_c` does not parse.
+    const ran = await runScript(["--root", heavyRoot({ poison: true }), "--only", "post-ok-stale:apps/backward.ts#bump:c", "--out", out])
+    expect(ran.code).toBe(1)
+    const r = report(out)
+    expect(r.mutants).toHaveLength(1)
+    expect(r.mutants[0]).toMatchObject({ id: "post-ok-stale:apps/backward.ts#bump:c", status: "error" })
+    expect(r.mutants[0]!.detail).toContain("the mutant does not compile")
+    expect(r.totals).toMatchObject({ mutants: 1, killed: 0, survived: 0, errors: 1, stillborn: 0 })
+    expect(ran.stdout).toContain("errors 1")
+  }, HEAVY)
+
+  it("... and on the synthetic path (the generated module of the program does not compile once edited)", async () => {
+    const out = outFile()
+    const ran = await runScript(["--root", heavyRoot({ keep: (name) => name === "peek" }), "--only", "post-ok-stale:backward.ts#bump:c", "--out", out], { program: "broken" })
+    expect(ran.code).toBe(1)
+    const r = report(out)
+    expect(r.mutants).toHaveLength(1)
+    expect(r.mutants[0]).toMatchObject({ id: "post-ok-stale:backward.ts#bump:c", status: "error", program: "synthetic" })
+    expect(r.mutants[0]!.detail).toContain("the mutant does not compile")
+    expect(r.totals).toMatchObject({ errors: 1, stillborn: 0, killed: 0 })
+  }, HEAVY)
 })

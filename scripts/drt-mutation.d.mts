@@ -39,7 +39,7 @@ export interface PostEdit {
   readonly mutated: string
 }
 
-export type PostOp = "post-ok-stale" | "post-throw-stale" | "post-swapped" | "post-short"
+export type PostOp = "post-ok-stale" | "post-throw-stale" | "post-swapped" | "post-short" | "post-long"
 
 export interface PostStateMutant {
   readonly id: string
@@ -78,7 +78,7 @@ export function enumerateModel(files: readonly CorpusFile[]): ModelMutant[]
 /** file → the TypeScript modules whose declarations can reach it. */
 export function reachers(files: readonly CorpusFile[]): (file: string) => string[]
 
-/** The four post-state mutant classes, in report order. */
+/** The five post-state mutant classes, in report order. */
 export const POST_OPS: readonly PostOp[]
 /** The divergence kinds (or `harness`) that kill each class. */
 export const POST_EXPECTED: Readonly<Record<PostOp, readonly string[]>>
@@ -90,6 +90,8 @@ export function enumeratePostState(files: readonly CorpusFile[]): PostStateMutan
 export function postMutantTexts(mutant: { readonly id: string; readonly edits: readonly PostEdit[] }, byFile: ReadonlyMap<string, string>): Map<string, string>
 /** The post classes without a mutant. */
 export function emptyPostClasses(mutants: readonly { readonly op: string }[]): PostOp[]
+/** The shape of backward function each class needs a target of. */
+export const POST_SHAPES: Readonly<Record<PostOp, string>>
 /** One loud line per post class without a target. */
 export function emptyPostMessages(post: { readonly program: "corpus" | "synthetic"; readonly mutants: readonly { readonly op: string }[] }): string[]
 /** The post-state targets: the corpus's backward functions, else the synthetic program's. */
@@ -99,8 +101,31 @@ export function judgePost(
   mutant: { readonly key: string; readonly expected: readonly string[] },
   report: { readonly divergences: readonly { readonly key: string; readonly kind: string; readonly status: string; readonly caseIndex: number; readonly occurrences?: number; readonly input?: unknown; readonly detail?: string; readonly minimal?: { readonly input?: unknown; readonly node?: string; readonly lean?: string; readonly detail?: string } | null }[]; readonly harness: readonly { readonly key: string; readonly caseIndex: number; readonly input: unknown; readonly detail: string }[] },
 ): { readonly status: "killed" | "survived"; readonly killedBy?: { readonly key: string; readonly kind: string; readonly casesToDetect: number; readonly detail?: string }; readonly detail?: string }
+/** The synthetic backward program as the script uses it (the shared module of `packages/cli/test/support`, or a stub of it). */
+export interface SyntheticProgram {
+  readonly PROGRAM_SOURCES: readonly string[]
+  readonly programLean: () => readonly { readonly file: string; readonly text: string }[]
+  readonly [member: string]: unknown
+}
+/** The parsed command line. */
+export interface MutationArgs {
+  readonly root: string | null
+  readonly profile: "pr" | "nightly"
+  readonly seed: string | null
+  readonly cases: string | null
+  readonly only: readonly string[]
+  readonly jobs: number
+  readonly out: string
+  readonly list: boolean
+  readonly keep: boolean
+}
+/** Parses the arguments after the script name (throws on a usage error). */
+export function parseArgs(argv: readonly string[]): MutationArgs
+/** The script: resolves to its exit code (0 all killed, 1 a survivor / an empty post class / an error, 2 usage or build).
+ * `deps.program` replaces the synthetic backward program (a test seam). */
+export function main(argv: readonly string[], deps?: { readonly program?: SyntheticProgram }): Promise<number>
 /** The corpus files the report's digest covers: the generated Lean and the synthetic program (sources and generated Lean). */
-export function corpusFiles(root: string): CorpusFile[]
+export function corpusFiles(root: string, program?: SyntheticProgram): CorpusFile[]
 /** `corpusFiles` without the synthetic program's entries. */
 export function leanCorpus(files: readonly CorpusFile[]): CorpusFile[]
 /** The oracle files of the generated corpus. */
