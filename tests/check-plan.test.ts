@@ -1043,9 +1043,9 @@ describe("snippet lint (T-TRK-30)", () => {
       expect(lint(["# value $(date)"])).toHaveLength(1)
     })
 
-    it("accepts ${var#prefix}, $# and ${#arr} in code, and a # inside quotes is a documented rule (b) false positive", () => {
+    it("accepts ${var#prefix}, $# and ${#arr} in code, and a # inside quotes (T-TRK-32: no longer a rule (b) false positive)", () => {
       expect(lint(["echo ${var#prefix} ${var##*/} $# ${#arr[@]}", 'if [ $# -eq 0 ]; then echo ${#1}; fi'])).toEqual([])
-      expect(lint(['echo "a # b"'])).toHaveLength(1)
+      expect(lint(['echo "a # b"'])).toEqual([])
     })
 
     it("a snippet error is reported even when the plan itself has validation errors (the two checks are independent)", () => {
@@ -1073,5 +1073,350 @@ describe("snippet lint (T-TRK-30)", () => {
       expect(guard).toHaveLength(1)
       expect(guard[0]).toMatch(/echo "not claimable: the task is not status todo[^"]*"; exit 1; \}$/)
     })
+  })
+})
+
+describe("snippet lint, quoting and spellings (T-TRK-32)", () => {
+  const TICKS = "`".repeat(3)
+  const fenced = (lines: string[], language = "sh", mark = TICKS, close = mark) => [`${mark}${language}`, ...lines, close].join("\n")
+  const lint = (lines: string[], language = "sh") => lintSnippets(fenced(lines, language), "doc.md")
+  const GUARD_TAIL = "|| { rm -f a; rmdir b; echo \"no\"; exit 1; }"
+  const TRAILING = "a trailing comment: put the comment on its own line above the command"
+  const lineOf = (error: string) => Number(error.split(":")[1])
+
+  describe("quoting: a # inside a quote or escaped is not a comment", () => {
+    it("echo \"a # b\", echo 'a # b', printf \"%s\" \"x # y\" and an escaped \\# are not flagged", () => {
+      expect(lint(['echo "a # b"'])).toEqual([])
+      expect(lint(["echo 'a # b'"])).toEqual([])
+      expect(lint(['printf "%s" "x # y"'])).toEqual([])
+      expect(lint(["echo a \\# b"])).toEqual([])
+      expect(lint(['echo "say \\" # still inside"'])).toEqual([])
+      expect(lint(["echo 'one' \"two # three\" 'four # five'"])).toEqual([])
+    })
+
+    it("a real trailing comment is still flagged: after a bare word, after a closed quote, after two closed quotes", () => {
+      expect(lint(["echo ok # note"])).toEqual([`doc.md:2: ${TRAILING}`])
+      expect(lint(['echo "q" # note'])).toHaveLength(1)
+      expect(lint(["echo 'q' # note"])).toHaveLength(1)
+      expect(lint(["echo 'a' \"b\" # c"])).toHaveLength(1)
+      expect(lint(['echo "a # b" # c'])).toHaveLength(1)
+    })
+
+    it("a single quote does not honour a backslash (it closes at the next quote), a double quote does", () => {
+      expect(lint(["echo 'a\\' # b"])).toHaveLength(1)
+      expect(lint(['echo "a\\" # b"'])).toEqual([])
+      expect(lint(['echo "a\\\\" # b'])).toHaveLength(1)
+    })
+
+    it("an unbalanced quote at the end of the line is flagged when a # follows whitespace (the stricter T-TRK-30 reading)", () => {
+      expect(lint(['echo "a # b'])).toHaveLength(1)
+      expect(lint(["echo 'a # b"])).toHaveLength(1)
+      expect(lint(["echo it's # b"])).toHaveLength(1)
+      expect(lint(["echo it's fine", 'echo "open'])).toEqual([])
+    })
+
+    it("${#x}, $#, ${v#p} and a#b are not comments (a # glued to a word)", () => {
+      expect(lint(["echo ${#x} $# ${v#p} a#b", 'echo "$#" \'${#x}\''])).toEqual([])
+    })
+
+    it("a # preceded by a tab, or at the start of the code after a quote, is a comment; a # inside a later quote is not", () => {
+      expect(lint(["echo x\t# note"])).toHaveLength(1)
+      expect(lint(['echo "a"# b'])).toEqual([])
+      expect(lint(['echo "a" "# b" # c'])).toHaveLength(1)
+    })
+
+    it("a comment line still refuses a quote whatever the quote state (rule (a) is unchanged)", () => {
+      expect(lint(['# echo "a # b"'])).toHaveLength(1)
+      expect(lint(["# it's"])).toHaveLength(1)
+    })
+  })
+
+  describe("heredocs: the body is data", () => {
+    it("a body line holding #, a quote, a backtick or git switch main is not linted, and the terminator ends the body", () => {
+      const body = ["a # b", "it's \"q\" `x`", "git switch main", "# a; b", "echo x # y", ""]
+      expect(lint(["cat <<EOF", ...body, "EOF", "echo after"])).toEqual([])
+      expect(lint(["cat <<'EOF'", ...body, "EOF"])).toEqual([])
+      expect(lint(['cat <<"EOF"', ...body, "EOF"])).toEqual([])
+      expect(lint(["cat <<\\EOF", ...body, "EOF"])).toEqual([])
+      expect(lint(["cat > f <<-EOF", ...body.map((line) => `\t${line}`), "\t\tEOF"])).toEqual([])
+    })
+
+    it("the line after the terminator is linted again (errors with its own line number)", () => {
+      for (const open of ["cat <<EOF", "cat <<'EOF'", 'cat <<"EOF"', "cat <<-EOF"]) {
+        const errors = lint([open, "a # b", "EOF", "echo x # y", "git switch main"])
+        expect(errors.map(lineOf), open).toEqual([5, 6])
+      }
+    })
+
+    it("<<- trims leading tabs of the terminator, plain << does not", () => {
+      expect(lint(["cat <<-EOF", "\tbody # x", "\t\tEOF", "echo ok"])).toEqual([])
+      expect(lint(["cat <<EOF", "\tEOF", "x # y"])).toEqual(["doc.md:2: unterminated heredoc EOF opened at line 2"])
+      expect(lint(["cat <<-EOF", "  EOF", "x # y"])).toEqual(["doc.md:2: unterminated heredoc EOF opened at line 2"])
+    })
+
+    it("the terminator is the whole line: a longer word or trailing text does not end the body", () => {
+      expect(lint(["cat <<EOF", "EOFX", "x # y", "EOF", "echo ok"])).toEqual([])
+      expect(lint(["cat <<EOF", "EOF ", "x # y", "EOF"])).toEqual([])
+      expect(lint(["cat <<EOF", "XEOF", "EOF # not a terminator", "EOF"])).toEqual([])
+    })
+
+    it("an unterminated heredoc at the closing fence is an error naming the delimiter and the opening line", () => {
+      expect(lint(["echo ok", "cat <<EOF", "body"])).toEqual(["doc.md:3: unterminated heredoc EOF opened at line 3"])
+      expect(lint(["cat <<'END'", "x"])).toEqual(["doc.md:2: unterminated heredoc END opened at line 2"])
+      const open = lintSnippets(`${TICKS}sh\ncat <<EOF\nbody\n`, "doc.md")
+      expect(open).toEqual(["doc.md:2: unterminated heredoc EOF opened at line 2", "doc.md:1: unclosed sh fence opened at line 1"])
+      // the heredoc does not leak into the next fence
+      expect(lintSnippets([fenced(["cat <<EOF", "x"]), fenced(["echo ok"])].join("\n"), "doc.md")).toHaveLength(1)
+    })
+
+    it("<<< (a here-string) and << inside quotes or after a comment open no heredoc", () => {
+      expect(lint(['cat <<< "word"', "echo x # y"])).toHaveLength(1)
+      expect(lint(['echo "<<EOF"', "echo x # y"])).toHaveLength(1)
+      expect(lint(["echo '<<EOF'", "echo x # y"])).toHaveLength(1)
+      expect(lint(["echo x # <<EOF", "echo x # y"]).map(lineOf)).toEqual([2, 3])
+      expect(lint(["# cat <<EOF", "echo x # y"]).map(lineOf)).toEqual([2, 3])
+      expect(lint(["echo $((1 << 2))", "echo x # y"])).toHaveLength(1)
+    })
+
+    it("two heredocs on one line end at their own terminators in order; the opening line is linted for itself", () => {
+      expect(lint(["cat <<A <<B", "a # 1", "A", "b # 2", "B", "echo x # y"]).map(lineOf)).toEqual([7])
+      expect(lint(["cat <<EOF # note", "x", "EOF"]).map(lineOf)).toEqual([2])
+      expect(lint(["git switch main <<EOF", "x", "EOF"]).map(lineOf)).toEqual([2])
+    })
+
+    it("a CRLF heredoc terminates", () => {
+      expect(lintSnippets(fenced(["cat <<EOF", "a # b", "EOF", "echo ok"]).replaceAll("\n", "\r\n"), "doc.md")).toEqual([])
+    })
+  })
+
+  describe("message when a quote or a heredoc is in play", () => {
+    const HINT = "inside it, the lint could not tell"
+    it("a flagged # on a line holding a quote or << carries the could-not-tell text and still says trailing comment", () => {
+      for (const line of ['echo "q" # note', "echo 'q' # note", 'echo "a # b', "cat <<EOF # note", "echo x # \"b\""]) {
+        const errors = lint(line.includes("<<") ? [line, "EOF"] : [line])
+        expect(errors, line).toHaveLength(1)
+        expect(errors[0], line).toContain(HINT)
+        expect(errors[0], line).toContain("a trailing comment")
+        expect(errors[0], line).toContain("put the comment on its own line above")
+      }
+    })
+
+    it("a plain trailing comment keeps the T-TRK-30 message exactly", () => {
+      expect(lint(["node x.mjs # note"])).toEqual([`doc.md:2: ${TRAILING}`])
+      expect(lint(["echo ${v} # note"])).toEqual([`doc.md:2: ${TRAILING}`])
+    })
+  })
+
+  describe("rule (c): git switch main in every spelling", () => {
+    const spellings = [
+      "git  switch  main",
+      "git\tswitch\tmain",
+      "git \t switch   main",
+      "git -C x switch main",
+      "git -C  ../some/dir  switch  main",
+      "git -c a=b switch main",
+      "git --no-pager switch main",
+      "git --git-dir=.git switch main",
+      "git --work-tree=. switch main",
+      "git --git-dir .git --work-tree . switch main",
+      "git -C x -c a=b --no-pager switch main",
+      "true && git switch main",
+      "true;git switch main",
+      "(git switch main",
+    ]
+    it("is an error when unguarded", () => {
+      for (const spelling of spellings) expect(lint([spelling]).map(lineOf), spelling).toEqual([2])
+    })
+
+    it("passes when guarded with the same spacing", () => {
+      for (const spelling of spellings) {
+        expect(lint([`${spelling} ${GUARD_TAIL}`]), spelling).toEqual([])
+        expect(lint([`${spelling}  ||\t{ rm -f a; exit 1; }`]), spelling).toEqual([])
+      }
+    })
+
+    it("a guard still needs || { and exit 1 on the same line, in the code and not in a quote or a comment", () => {
+      expect(lint(["git  switch  main || exit 1"])).toHaveLength(1)
+      expect(lint(["git -C x switch main || { rm -f a; }"])).toHaveLength(1)
+      expect(lint(['git switch main || { echo "exit 1"; }'])).toHaveLength(1)
+      expect(lint(["git switch main || { echo no; exit 1; } # ok"])).toHaveLength(1)
+      expect(lint(["git switch main # || { exit 1; }"])).toHaveLength(2)
+      expect(lint(["git switch main || { exit 10; }"])).toHaveLength(1)
+      expect(lint(["git switch main || { exit1; }", "git switch main || { xexit 1; }", "git switch main || { exit 1a; }"])).toHaveLength(3)
+      expect(lint(["git switch main ||{ exit 1; }"])).toHaveLength(1)
+      expect(lint(["git switch main||  { exit 1; }", "git switch main;"])).toHaveLength(1)
+      expect(lint(["git switch main || { echo \"a; b\"; exit 1; }"])).toEqual([])
+      expect(lint(["git switch main || { echo 'it'; exit 1 }"])).toEqual([])
+    })
+
+    it("every switch of a line needs its guard, and one error is reported per line", () => {
+      expect(lint([`git switch main ${GUARD_TAIL}; git -C x switch main`])).toHaveLength(1)
+      expect(lint([`git switch main ${GUARD_TAIL}; git  switch  main ${GUARD_TAIL}`])).toEqual([])
+    })
+
+    it("does not match another branch, another subcommand, another command or a longer word", () => {
+      expect(lint(["git switch mainline", "git switch main-x", "git switch main/x", "git switch main.y", "git switch -c main"])).toEqual([])
+      expect(lint(["git -C x switch topic", "git -C switch main2", "git status main", "mygit switch main", "git-x switch main", "git switch"])).toEqual([])
+      expect(lint(["git -C x git", "git -x switch main"])).toEqual([])
+    })
+
+    it("a git switch main in a comment line or inside quotes is not matched", () => {
+      expect(lint(["# git switch main"])).toEqual([])
+      expect(lint(["    # run git switch main by hand"])).toEqual([])
+      expect(lint(['echo "run git switch main by hand"'])).toEqual([])
+      expect(lint(["echo 'git switch main'"])).toEqual([])
+      expect(lint(['echo "a" \'b\' "git  switch  main"'])).toEqual([])
+    })
+
+    it("an unquoted git switch main after && on the same line is matched; one in a heredoc body is not", () => {
+      expect(lint(["cd x && git switch main"])).toHaveLength(1)
+      expect(lint(["cat <<EOF", "git switch main", "EOF"])).toEqual([])
+    })
+  })
+
+  describe("fences: every spelling", () => {
+    const bad = ["echo x # y"]
+    it("lints a ~~~sh fence, an info string with attributes, an uppercase or mixed-case name, a fence with a space before the name", () => {
+      expect(lintSnippets(fenced(bad, "sh", "~~~"), "doc.md")).toHaveLength(1)
+      expect(lintSnippets(fenced(bad, "sh title=x"), "doc.md")).toHaveLength(1)
+      expect(lintSnippets(fenced(bad, 'bash {1,3} title="a b"'), "doc.md")).toHaveLength(1)
+      for (const language of ["SH", "Bash", "ZSH", "Shell", "sH", " sh"]) expect(lintSnippets(fenced(bad, language), "doc.md"), language).toHaveLength(1)
+      expect(lintSnippets(fenced(bad, "sh title=x", "~~~~~"), "doc.md")).toHaveLength(1)
+    })
+
+    it("names the language in lower case in the unclosed error", () => {
+      expect(lintSnippets("```SH\necho ok", "doc.md")).toEqual(["doc.md:1: unclosed sh fence opened at line 1"])
+      expect(lintSnippets("~~~Bash title=x\necho ok", "doc.md")).toEqual(["doc.md:1: unclosed bash fence opened at line 1"])
+    })
+
+    it("does not lint shx, sh-less names or a backtick info string", () => {
+      for (const language of ["shx", "shellcheck", "ts", "text", "", "markdown", "json sh", "sh `x`"]) {
+        expect(lintSnippets(fenced([...bad, "git switch main"], language), "doc.md"), language).toEqual([])
+      }
+    })
+
+    it("a four-backtick outer sh fence is not closed by an inner three-backtick line, and a bad line after it still errors", () => {
+      const text = ["````sh", "echo ok", "```sh", "echo inner", "```", "echo x # y", "````", "echo outside # z"].join("\n")
+      expect(lintSnippets(text, "doc.md").map(lineOf)).toEqual([6])
+    })
+
+    it("is closed by at least as many fence characters, and a shorter run is content", () => {
+      expect(lintSnippets(["````sh", "```", "echo x # y", "````"].join("\n"), "doc.md").map(lineOf)).toEqual([3])
+      expect(lintSnippets(["```sh", "``", "echo x # y", "```"].join("\n"), "doc.md").map(lineOf)).toEqual([3])
+      expect(lintSnippets(["```sh", "echo ok", "`````", "echo x # y outside"].join("\n"), "doc.md")).toEqual([])
+      expect(lintSnippets(["~~~sh", "~~", "echo x # y", "~~~~", "echo x # y outside"].join("\n"), "doc.md").map(lineOf)).toEqual([3])
+    })
+
+    it("a ~~~ fence is not closed by a backtick line, and a backtick fence is not closed by ~~~", () => {
+      expect(lintSnippets(["~~~sh", "echo ok", TICKS, "echo x # y", "~~~"].join("\n"), "doc.md").map(lineOf)).toEqual([4])
+      expect(lintSnippets([`${TICKS}sh`, "~~~", "echo x # y", TICKS].join("\n"), "doc.md").map(lineOf)).toEqual([3])
+      expect(lintSnippets(["~~~sh", "echo ok"].join("\n"), "doc.md")).toEqual(["doc.md:1: unclosed sh fence opened at line 1"])
+    })
+
+    it("a three-backtick ts fence and a four-backtick markdown fence holding an sh example are not linted", () => {
+      expect(lintSnippets(fenced(["git switch main", "echo x # y"], "ts"), "doc.md")).toEqual([])
+      const outer = ["````markdown", "```sh", "git switch main", "echo x # y", "```", "````"].join("\n")
+      expect(lintSnippets(outer, "doc.md")).toEqual([])
+      const tilde = ["~~~text", "```sh", "git switch main", "```", "~~~"].join("\n")
+      expect(lintSnippets(tilde, "doc.md")).toEqual([])
+    })
+
+    it("an sh fence after a skipped fence is linted, and an unclosed non-shell fence reports nothing", () => {
+      const text = [fenced(["echo x # y"], "ts"), fenced(["echo ok"], "markdown", "````"), fenced(["echo x # z"])].join("\n")
+      expect(lintSnippets(text, "doc.md").map(lineOf)).toEqual([8])
+      expect(lintSnippets("```ts\necho x # y\n", "doc.md")).toEqual([])
+    })
+
+    it("an inline triple-backtick span is not a fence", () => {
+      expect(lintSnippets("```sh``` then echo x # y\n```ts\n", "doc.md")).toEqual([])
+    })
+  })
+
+  describe("totality: never throws", () => {
+    it("a non-string text returns one error naming the file and the type", () => {
+      expect(lintSnippets(null as never, "f")).toEqual(["f: lintSnippets needs a string, got object"])
+      expect(lintSnippets(undefined as never, "f")).toEqual(["f: lintSnippets needs a string, got undefined"])
+      expect(lintSnippets(42 as never, "f")).toEqual(["f: lintSnippets needs a string, got number"])
+      expect(lintSnippets({} as never, "f")).toEqual(["f: lintSnippets needs a string, got object"])
+      expect(lintSnippets(["x"] as never, "f")).toEqual(["f: lintSnippets needs a string, got object"])
+    })
+
+    it("a non-string file is rendered with String(file) and never throws", () => {
+      const text = fenced(["echo x # y"])
+      expect(lintSnippets(text, 42 as never)).toEqual([`42:2: ${TRAILING}`])
+      expect(lintSnippets(text, undefined as never)).toEqual([`undefined:2: ${TRAILING}`])
+      expect(lintSnippets(text, Symbol("s") as never)[0]).toContain("Symbol(s)")
+      expect(lintSnippets(null as never, undefined as never)).toEqual(["undefined: lintSnippets needs a string, got object"])
+      const hostile = { toString: () => { throw new Error("no") } }
+      expect(lintSnippets(text, hostile as never)).toHaveLength(1)
+      expect(lintSnippets(null as never, hostile as never)).toHaveLength(1)
+    })
+
+    it("arbitrary text returns an array of strings (pseudo-random lines over the shell metacharacters)", () => {
+      const alphabet = ["'", '"', "`", "#", "\\", "<<", "<", "-", "$", "(", ")", "{", "}", "|", ";", " ", "\t", "\r", "\n", "sh", "git", "switch", "main", "-C", "EOF", "exit 1", "||", "~~~", TICKS, "a"]
+      let seed = 12345
+      const next = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff)
+      for (let round = 0; round < 400; round += 1) {
+        let text = ""
+        for (let piece = 0; piece < 60; piece += 1) text += alphabet[next() % alphabet.length]
+        const result = lintSnippets(round % 2 === 0 ? `${TICKS}sh\n${text}\n${TICKS}\n` : text, "doc.md")
+        expect(Array.isArray(result)).toBe(true)
+        expect(result.every((error) => typeof error === "string")).toBe(true)
+      }
+    })
+  })
+
+  describe("linear time: the cost of doubling the input is a ratio, not a budget", () => {
+    /** Minimum of alternating runs for the sizes N and 4N; `unit` repeated N times builds one line. */
+    const measure = (unit: string) => {
+      const run = (reps: number) => {
+        const text = fenced([unit.repeat(reps)])
+        const started = performance.now()
+        const result = lintSnippets(text, "doc.md")
+        return { ms: performance.now() - started, result }
+      }
+      // N: the smallest doubling of 1000 repeats whose run takes at least 20 ms, capped at about 100 KB of input (4N is
+      // then 400 KB: a size where a quadratic pattern takes seconds, and the heap effects of multi-megabyte strings stay out)
+      let reps = 1000
+      while (reps * unit.length < 100_000 && run(reps).ms < 20) reps *= 2
+      // Alternating runs, minimum of each. At least three; more (up to nine, or 2 s in all) only while the ratio has not held:
+      // on a host at a load of 100 or more a run can be descheduled for 100 ms, and the minimum filters that out.
+      let small = Infinity
+      let large = Infinity
+      let sample: string[] = []
+      const begun = performance.now()
+      for (let round = 0; round < 9; round += 1) {
+        small = Math.min(small, run(reps).ms)
+        const big = run(reps * 4)
+        large = Math.min(large, big.ms)
+        sample = big.result
+        if (round >= 2 && (large < 8 * small + 50 || performance.now() - begun > 2000)) break
+      }
+      return { small, large, sample }
+    }
+    const shapes: Array<[string, string, number | undefined]> = [
+      ["git switch main || { repeated, no exit 1", "git switch main || { ", 1],
+      ["git switch main || { exit 1; } repeated", "git switch main || { exit 1; } ", 0],
+      ['echo " repeated (quotes pair up)', 'echo "', 0],
+      ["a followed by a blank, no #", "a ", 0],
+      ["200 KB-style run with no blank and no #", "abcdefgh", 0],
+      ["a quote opened and never closed", "x '", 0],
+      ["<< repeated", "<<", undefined],
+      ["<<' repeated", "<<'", undefined],
+      ["<< a repeated (each opens a heredoc)", "cat <<a ", undefined],
+      ["backslash repeated", "\\", undefined],
+      ["git -C git -C git repeated (option table)", "git -C ", undefined],
+      ["git -C x switch repeated, no main", "git -C x switch ", 0],
+      ["exit repeated with blanks", "exit   ", undefined],
+      ["git switch main repeated, guard far away", "git  switch  main ; ", 1],
+      ["a trailing comment repeated", "x # ", 1],
+    ]
+    for (const [label, unit, errors] of shapes) {
+      it(`${label}: 4N takes less than 8 times N plus 50 ms`, () => {
+        const { small, large, sample } = measure(unit)
+        if (errors !== undefined) expect(sample).toHaveLength(errors)
+        expect(large).toBeLessThan(8 * small + 50)
+      })
+    }
   })
 })
