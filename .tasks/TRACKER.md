@@ -10,7 +10,7 @@
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 16 | 0 | 23 | 71 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 18 | 0 | 30 | 73 % |
+| [BLT](epics/BLT/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 19 | 0 | 30 | 77 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 8 | 93 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 11 | 67 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 12 | 0 | 0 | 0 | 0 | 0 | 19 | 0 | 31 | 63 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 79 % |
 | [SRC](epics/SRC/README.md) | 0 | 2 | 0 | 0 | 0 | 0 | 4 | 0 | 6 | 79 % |
-| **all** | 60 | 6 | 0 | 0 | 0 | 0 | 123 | 0 | 189 | 72 % |
+| **all** | 60 | 5 | 0 | 0 | 0 | 0 | 124 | 0 | 189 | 72 % |
 
-Sizes: S = 108, M = 59, L = 22 · remaining effort ≈ 65.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 108, M = 59, L = 22 · remaining effort ≈ 64 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -154,8 +154,8 @@ Sizes: S = 108, M = 59, L = 22 · remaining effort ≈ 65.5 agent-days (S = ½, 
 | C03.27 | Test gap. The exported standalone `TsirExpr` codec skips `validateForms` (only `decodeTsi… | T-BLT-26 (`todo`) | open |
 | C03.28 | Gate gap (neither present in the tree). Rule (a) of `scripts/check-builtin-ids.mjs` lexes… | T-BLT-27 (`done`) | closed |
 | C03.29 | Test gap (four surviving mutants of the T-BLT-09 gate). Dropping the `@effect/` import-pr… | T-BLT-27 (`done`) | closed |
-| C03.30 | Gate gap (false green; benign in the tree today). `scripts/check-builtin-ids.mjs` reads a… | T-BLT-28 (`claimed`) | open |
-| C03.31 | Gate gap (false green). The assembled-text rule of `scripts/check-builtin-ids.mjs` treats… | T-BLT-28 (`claimed`) | open |
+| C03.30 | Gate gap (false green; benign in the tree today). `scripts/check-builtin-ids.mjs` reads a… | T-BLT-28 (`done`) | closed |
+| C03.31 | Gate gap (false green). The assembled-text rule of `scripts/check-builtin-ids.mjs` treats… | T-BLT-28 (`done`) | closed |
 | C03.32 | Dishonest catalogue rows (unreachable today, so no wrong verdict yet). `factsFor` gives e… | T-BLT-29 (`todo`) | open |
 | C04.1 | Because of B3, three consumers each patch around the codec: DRT's `unambiguousJson`, `ana… | T-BUG-03 (`done`), T-VAL-01 (`done`) | closed |
 | C04.2 | "Is type T encodable, and how?" has three owners that disagree: the oracle's `codec()`; `… | T-VAL-03 (`done`), T-VAL-04 (`done`), T-VAL-05 (`done`), T-VAL-06 (`done`) | closed |
@@ -278,7 +278,7 @@ Sizes: S = 108, M = 59, L = 22 · remaining effort ≈ 65.5 agent-days (S = ½, 
 - **W17** — T-BLT-08 ✓, T-CHK-24 ✓, T-CHK-28, T-OUT-06 ✓
 - **W18** — T-BLT-09 ✓, T-RUN-05 ✓, T-OUT-03 ✓, T-SRC-04 ✓
 - **W19** — T-TRK-12 ✓, T-TRK-22 ✓, T-TRK-25 ✓, T-FLOW-21, T-BLT-11 ✓, T-BLT-12, T-BLT-22, T-BLT-27 ✓, T-RUN-06, T-CHK-12 ✓, T-OUT-10 ✓, T-SRC-05
-- **W20** — T-TRK-27 ✓, T-TRK-31 ✓, T-TRK-34 ✓, T-BLT-14, T-BLT-23, T-BLT-28, T-OUT-07, T-SRC-EXIT
+- **W20** — T-TRK-27 ✓, T-TRK-31 ✓, T-TRK-34 ✓, T-BLT-14, T-BLT-23, T-BLT-28 ✓, T-OUT-07, T-SRC-EXIT
 - **W21** — T-TRK-28 ✓, T-BLT-15, T-BLT-29
 - **W22** — T-TRK-30 ✓, T-CHK-22, T-OUT-08
 - **W23** — T-TRK-32, T-FLOW-16
@@ -425,7 +425,7 @@ T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → 
 | [T-BLT-25](epics/BLT/tasks/T-BLT-25-map-empty-annotation-and-enum-keys.md) | Constructor forms in Lean: annotate the empty Map/Set so Lean synthesizes the key type, and decide enum and literal-union keys of the entries form | `todo` | — | S |  | W31 | T-BLT-08, T-BLT-24, T-FLOW-16, T-FLOW-17, T-BLT-12, T-BLT-14, T-BLT-15, T-CHK-25, T-OUT-03, T-OUT-08, T-RUN-05 | D-03 | C03.24, C03.25 | — |
 | [T-BLT-26](epics/BLT/tasks/T-BLT-26-standalone-tsirexpr-codec-validates-forms.md) | The exported standalone TsirExpr codec runs validateForms (or is not exported), with a test | `todo` | — | S |  | W31 | T-BLT-08, T-BLT-24, T-CHK-25 | D-03 | C03.27 | — |
 | [T-BLT-27](epics/BLT/tasks/T-BLT-27-harden-builtin-id-gate.md) | Harden the built-in id gate: regex literals after ) and }, split-string ids, and four named tests for the surviving mutants | `done` | impl-T-BLT-27 | M |  | W19 | T-BLT-09 | D-03 | C03.28, C03.29 | — |
-| [T-BLT-28](epics/BLT/tasks/T-BLT-28-gate-postfix-slash-and-grouped-operands.md) | Close two false greens of the built-in id gate: a slash after a postfix !, ++ or -- is read both ways, and literals inside groups, indexed arrays and template substitutions are assembled | `claimed` | impl-T-BLT-28 | M |  | W20 | T-BLT-27 | D-03 | C03.30, C03.31 | — |
+| [T-BLT-28](epics/BLT/tasks/T-BLT-28-gate-postfix-slash-and-grouped-operands.md) | Close two false greens of the built-in id gate: a slash after a postfix !, ++ or -- is read both ways, and literals inside groups, indexed arrays and template substitutions are assembled | `done` | impl-T-BLT-28 | M |  | W20 | T-BLT-27 | D-03 | C03.30, C03.31 | — |
 | [T-BLT-29](epics/BLT/tasks/T-BLT-29-constructor-result-rows-are-honest.md) | Make the constructor rows' `result` honest: a constructor that can return an existing reference (`Object`, `Proxy`, a typed-array or `DataView` view of a buffer, a `RegExp` of a `RegExp`) is no longer `fresh`, and a catalogue invariant keeps it so | `todo` | — | S |  | W21 | T-BLT-14 | D-03 | C03.32 | — |
 | [T-BLT-EXIT](epics/BLT/tasks/T-BLT-EXIT-blt-exit.md) | Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W32 | T-BLT-01, T-BLT-02, T-BLT-03, T-BLT-04, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-BLT-09, T-BLT-10, T-BLT-11, T-BLT-12, T-BLT-13, T-BLT-14, T-BLT-15, T-BLT-16, T-BLT-17, T-BLT-18, T-BLT-19, T-BLT-20, T-BLT-21, T-BLT-22, T-BLT-23, T-BLT-24, T-BLT-25, T-BLT-26, T-BLT-27, T-BLT-28, T-BLT-29 | D-03, D-09, D-10 | — | — |
 
