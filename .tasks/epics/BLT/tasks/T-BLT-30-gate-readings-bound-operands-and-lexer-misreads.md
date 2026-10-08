@@ -3,9 +3,9 @@ id: T-BLT-30
 title: "Harden the built-in id gate again: no false red from the 64-readings bound, linear worst-case time, chains read through unary, postfix and optional-chain operands, a keyword after a dot is a property name, and the last lexer misreads fixed or pinned"
 phase: BLT
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: implementer-T-BLT-30
+claimed_at: 2026-10-08T07:10Z
 size: M
 priority: normal
 depends_on: [T-BLT-28]

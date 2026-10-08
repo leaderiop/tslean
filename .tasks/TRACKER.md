@@ -10,7 +10,7 @@
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 16 | 0 | 23 | 71 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 19 | 0 | 31 | 74 % |
+| [BLT](epics/BLT/README.md) | 10 | 2 | 0 | 0 | 0 | 0 | 19 | 0 | 31 | 74 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 8 | 93 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 6 | 0 | 11 | 67 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 12 | 0 | 0 | 0 | 0 | 0 | 19 | 0 | 31 | 63 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 79 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 59 | 4 | 0 | 0 | 0 | 0 | 127 | 0 | 190 | 73 % |
+| **all** | 58 | 5 | 0 | 0 | 0 | 0 | 127 | 0 | 190 | 73 % |
 
 Sizes: S = 108, M = 60, L = 22 · remaining effort ≈ 63 agent-days (S = ½, M = 1½, L = 4).
 
@@ -27,9 +27,7 @@ Sizes: S = 108, M = 60, L = 22 · remaining effort ≈ 63 agent-days (S = ½, M 
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-BLT-30](epics/BLT/tasks/T-BLT-30-gate-readings-bound-operands-and-lexer-misreads.md) | Harden the built-in id gate again: no false red from the 64-readings bound, linear worst-case time, chains read through unary, postfix and optional-chain operands, a keyword after a dot is a property name, and the last lexer misreads fixed or pinned |  | M | process | — |
+_None._
 
 ## 3. External waits
 
@@ -156,11 +154,11 @@ Sizes: S = 108, M = 60, L = 22 · remaining effort ≈ 63 agent-days (S = ½, M 
 | C03.30 | Gate gap (false green; benign in the tree today). `scripts/check-builtin-ids.mjs` reads a… | T-BLT-28 (`done`) | closed |
 | C03.31 | Gate gap (false green). The assembled-text rule of `scripts/check-builtin-ids.mjs` treats… | T-BLT-28 (`done`) | closed |
 | C03.32 | Dishonest catalogue rows (unreachable today, so no wrong verdict yet). `factsFor` gives e… | T-BLT-29 (`todo`) | open |
-| C03.33 | Gate false red (new in T-BLT-28). The 64-readings bound of the assembled-text reader in `… | T-BLT-30 (`todo`) | open |
-| C03.34 | Gate worst-case time (new in T-BLT-28). 50,000 nested `"a" + (` take 3.3 s CPU (about 6 s… | T-BLT-30 (`todo`) | open |
-| C03.35 | Gate false green. The chain of the assembled-text rule stops at any operand that is not a… | T-BLT-30 (`todo`) | open |
-| C03.36 | Gate lexer misreads. A word after `.` or `?.` is read as the keyword (`o.in / 2 + "x/y" +… | T-BLT-30 (`todo`) | open |
-| C03.37 | Gate lexer misreads (negligible). `yield /re/` and `await /re/` where the word is a plain… | T-BLT-30 (`todo`) | open |
+| C03.33 | Gate false red (new in T-BLT-28). The 64-readings bound of the assembled-text reader in `… | T-BLT-30 (`claimed`) | open |
+| C03.34 | Gate worst-case time (new in T-BLT-28). 50,000 nested `"a" + (` take 3.3 s CPU (about 6 s… | T-BLT-30 (`claimed`) | open |
+| C03.35 | Gate false green. The chain of the assembled-text rule stops at any operand that is not a… | T-BLT-30 (`claimed`) | open |
+| C03.36 | Gate lexer misreads. A word after `.` or `?.` is read as the keyword (`o.in / 2 + "x/y" +… | T-BLT-30 (`claimed`) | open |
+| C03.37 | Gate lexer misreads (negligible). `yield /re/` and `await /re/` where the word is a plain… | T-BLT-30 (`claimed`) | open |
 | C04.1 | Because of B3, three consumers each patch around the codec: DRT's `unambiguousJson`, `ana… | T-BUG-03 (`done`), T-VAL-01 (`done`) | closed |
 | C04.2 | "Is type T encodable, and how?" has three owners that disagree: the oracle's `codec()`; `… | T-VAL-03 (`done`), T-VAL-04 (`done`), T-VAL-05 (`done`), T-VAL-06 (`done`) | closed |
 | C04.3 | Alias resolution is implemented five times (`compare.resolveType`, `reify.recordOf`, `enc… | T-VAL-04 (`done`), T-SRC-01 (`done`) | closed |
@@ -431,7 +429,7 @@ T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → 
 | [T-BLT-27](epics/BLT/tasks/T-BLT-27-harden-builtin-id-gate.md) | Harden the built-in id gate: regex literals after ) and }, split-string ids, and four named tests for the surviving mutants | `done` | impl-T-BLT-27 | M |  | W19 | T-BLT-09 | D-03 | C03.28, C03.29 | — |
 | [T-BLT-28](epics/BLT/tasks/T-BLT-28-gate-postfix-slash-and-grouped-operands.md) | Close two false greens of the built-in id gate: a slash after a postfix !, ++ or -- is read both ways, and literals inside groups, indexed arrays and template substitutions are assembled | `done` | impl-T-BLT-28 | M |  | W20 | T-BLT-27 | D-03 | C03.30, C03.31 | — |
 | [T-BLT-29](epics/BLT/tasks/T-BLT-29-constructor-result-rows-are-honest.md) | Make the constructor rows' `result` honest: a constructor that can return an existing reference (`Object`, `Proxy`, a typed-array or `DataView` view of a buffer, a `RegExp` of a `RegExp`) is no longer `fresh`, and a catalogue invariant keeps it so | `todo` | — | S |  | W21 | T-BLT-14 | D-03 | C03.32 | — |
-| [T-BLT-30](epics/BLT/tasks/T-BLT-30-gate-readings-bound-operands-and-lexer-misreads.md) | Harden the built-in id gate again: no false red from the 64-readings bound, linear worst-case time, chains read through unary, postfix and optional-chain operands, a keyword after a dot is a property name, and the last lexer misreads fixed or pinned | `todo` | — | M |  | W21 | T-BLT-28 | D-03 | C03.33, C03.34, C03.35, C03.36, C03.37 | — |
+| [T-BLT-30](epics/BLT/tasks/T-BLT-30-gate-readings-bound-operands-and-lexer-misreads.md) | Harden the built-in id gate again: no false red from the 64-readings bound, linear worst-case time, chains read through unary, postfix and optional-chain operands, a keyword after a dot is a property name, and the last lexer misreads fixed or pinned | `claimed` | implementer-T-BLT-30 | M |  | W21 | T-BLT-28 | D-03 | C03.33, C03.34, C03.35, C03.36, C03.37 | — |
 | [T-BLT-EXIT](epics/BLT/tasks/T-BLT-EXIT-blt-exit.md) | Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W32 | T-BLT-01, T-BLT-02, T-BLT-03, T-BLT-04, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-BLT-09, T-BLT-10, T-BLT-11, T-BLT-12, T-BLT-13, T-BLT-14, T-BLT-15, T-BLT-16, T-BLT-17, T-BLT-18, T-BLT-19, T-BLT-20, T-BLT-21, T-BLT-22, T-BLT-23, T-BLT-24, T-BLT-25, T-BLT-26, T-BLT-27, T-BLT-28, T-BLT-29, T-BLT-30 | D-03, D-09, D-10 | — | — |
 
 ### [VAL — Round-trip-safe tsl-value/0 codec](epics/VAL/README.md)
