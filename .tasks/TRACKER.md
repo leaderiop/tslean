@@ -15,13 +15,13 @@
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 13 | 81 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
-| [CLAIM](epics/CLAIM/README.md) | 2 | 2 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 65 % |
+| [CLAIM](epics/CLAIM/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 70 % |
 | [CHK](epics/CHK/README.md) | 13 | 2 | 0 | 0 | 0 | 0 | 20 | 0 | 35 | 61 % |
 | [OUT](epics/OUT/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 11 | 93 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 56 | 6 | 0 | 0 | 0 | 0 | 138 | 0 | 200 | 76 % |
+| **all** | 56 | 5 | 0 | 0 | 0 | 0 | 139 | 0 | 200 | 77 % |
 
-Sizes: S = 114, M = 64, L = 22 · remaining effort ≈ 57 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 114, M = 64, L = 22 · remaining effort ≈ 56.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -215,7 +215,7 @@ _None._
 | C08.9 | Spec/diagnostic gap. T-CLAIM-04 cites "EL-COMP-013 §7" for `judgeFidelity` and EL-COMP-00… | T-CLAIM-05 (`done`) | closed |
 | C08.10 | **Test gap (pin missing).** No default-stack child test sends a 300,000-element `declarat… | T-CLAIM-08 (`done`) | closed |
 | C08.11 | **Format gap (anonymous bench entries).** `smt-analyze/3` `bench.entries[i]` carry no `mo… | T-CLAIM-09 (`todo`) | open |
-| C08.12 | **Soundness-adjacent (dead evidence field).** `QueryEvidence.exact` is declared (`claims.… | T-CLAIM-07 (`claimed`) | open |
+| C08.12 | **Soundness-adjacent (dead evidence field).** `QueryEvidence.exact` is declared (`claims.… | T-CLAIM-07 (`done`) | closed |
 | C08.13 | **Coverage gap (headline claim untested end to end).** The fixtures corpus has no `//@ re… | T-CLAIM-10 (`todo`) | open |
 | C08.14 | **Test gap (wide VALID rows unexercised; copy-walk invisible).** The F6 sweep of `package… | T-CLAIM-09 (`todo`) | open |
 | C09.1 | `tsapi.ts` only re-exports. About 113 checker calls are spread over 11 front files: `type… | T-CHK-01 (`done`), T-CHK-03 (`done`), T-CHK-04 (`done`), T-CHK-05 (`done`), T-CHK-07 (`done`) | closed |
@@ -288,7 +288,7 @@ _None._
 - **W14** — T-FLOW-06 ✓, T-VAL-06 ✓, T-CLAIM-03 ✓, T-CLAIM-08 ✓, T-CHK-19 ✓, T-CHK-20 ✓, T-CHK-21 ✓
 - **W15** — T-FLOW-11 ✓, T-BLT-07 ✓, T-CLAIM-05 ✓, T-CHK-27 ✓
 - **W16** — T-FLOW-13 ✓, T-BLT-18 ✓, T-BLT-19 ✓, T-CHK-11 ✓, T-OUT-05 ✓
-- **W17** — T-BLT-08 ✓, T-CLAIM-07, T-CHK-24 ✓, T-CHK-28, T-OUT-06 ✓
+- **W17** — T-BLT-08 ✓, T-CLAIM-07 ✓, T-CHK-24 ✓, T-CHK-28, T-OUT-06 ✓
 - **W18** — T-BLT-09 ✓, T-RUN-05 ✓, T-OUT-03 ✓, T-SRC-04 ✓
 - **W19** — T-TRK-12 ✓, T-TRK-22 ✓, T-TRK-25 ✓, T-FLOW-21, T-BLT-11 ✓, T-BLT-12 ✓, T-BLT-22, T-BLT-27 ✓, T-RUN-06 ✓, T-CHK-12 ✓, T-OUT-10 ✓, T-SRC-05 ✓
 - **W20** — T-TRK-27 ✓, T-TRK-31 ✓, T-TRK-34 ✓, T-BLT-14 ✓, T-BLT-23, T-BLT-28 ✓, T-OUT-07 ✓, T-SRC-EXIT ✓
@@ -513,7 +513,7 @@ T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-CHK-14 → T-CHK-15 → T-FLOW-22 →
 | [T-CLAIM-04](epics/CLAIM/tasks/T-CLAIM-04-drt-report-hashes.md) | DRT reports record module hashes, and TESTED(K, seed) is defined as agreeing cases | `done` | implementer-claim04 | S |  | W13 | T-CLAIM-01, T-RUN-03, T-PIPE-05, T-P4-07 | D-08, D-10 | C08.4, C08.7 | — |
 | [T-CLAIM-05](epics/CLAIM/tasks/T-CLAIM-05-report-command.md) | ts-lean report: the combined per-property claims report and its gate (TSL-S8) | `done` | impl-T-CLAIM-05 | M | soundness | W15 | T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-06, T-OUT-02 | D-08, D-10 | C08.8, C08.4, C08.5, C08.6, C08.7, C08.9 | T-PS-07 |
 | [T-CLAIM-06](epics/CLAIM/tasks/T-CLAIM-06-rejudge-declaration-theorems-and-summary.md) | claimInvariants re-judges every per-declaration theorem status and recomputes the tsl-report/1 summary counts from the recorded evidence | `done` | implementer-T-CLAIM-06 | S | soundness | W13 | T-CLAIM-02 | D-08 | C08.1 | — |
-| [T-CLAIM-07](epics/CLAIM/tasks/T-CLAIM-07-exact-evidence-read-or-deleted.md) | Give QueryEvidence.exact a meaning in judgeSpec, or delete the dead field with a rationale | `claimed` | claude-claim07-implementer | S | soundness | W17 | T-CLAIM-06, T-BLT-19 | D-08, D-11 | C08.12 | — |
+| [T-CLAIM-07](epics/CLAIM/tasks/T-CLAIM-07-exact-evidence-read-or-deleted.md) | Give QueryEvidence.exact a meaning in judgeSpec, or delete the dead field with a rationale | `done` | claude-claim07-implementer | S | soundness | W17 | T-CLAIM-06, T-BLT-19 | D-08, D-11 | C08.12 | — |
 | [T-CLAIM-08](epics/CLAIM/tasks/T-CLAIM-08-wide-deps-default-stack-test.md) | Pin theoremBoundaries against a spread of a 300,000-element deps list with a default-stack child test | `done` | impl-T-CLAIM-08 | S |  | W14 | T-CLAIM-06 | D-08, D-11 | C08.10 | — |
 | [T-CLAIM-09](epics/CLAIM/tasks/T-CLAIM-09-bench-entries-carry-module-and-fn.md) | Name every analyze bench entry (module and function) so the combined report and claimInvariants can address it, or record that bench stays outside the report | `todo` | — | M |  | W29 | T-CLAIM-07, T-CLAIM-08, T-RUN-05, T-RUN-09, T-TRK-19, T-TRK-25, T-TRK-34 | D-08, D-11 | C08.11, C08.14 | — |
 | [T-CLAIM-10](epics/CLAIM/tasks/T-CLAIM-10-corpus-spec-properties-bounded-refuted.md) | Add a corpus module with real //@ requires/ensures (one BOUNDED, one REFUTED by a real counterexample) so the combined report, analyze, DRT and gate 90 exercise both end to end | `todo` | — | M | soundness | W30 | T-CLAIM-07, T-CLAIM-08, T-CLAIM-09, T-RUN-05, T-RUN-06, T-RUN-09, T-SRC-04, T-BLT-22, T-CHK-14, T-TRK-34 | D-08, D-11 | C08.13 | — |
