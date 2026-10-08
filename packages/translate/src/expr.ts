@@ -766,6 +766,11 @@ type MergeItem =
   | { readonly k: "props"; readonly fields: ReadonlyMap<string, { readonly doc: LeanDoc; readonly type: TsirType }> }
   | { readonly k: "spread"; readonly name: string; readonly decl: RecordDecl }
 
+/** One source's contribution to one slot of a `spreadMerge`: an explicit property's value, or a spread record's field. */
+type Supplier =
+  | { readonly k: "props"; readonly doc: LeanDoc }
+  | { readonly k: "spread"; readonly read: string; readonly source: RecordDecl["fields"][number] }
+
 /** `spreadMerge` (CCR-EL-142): an object literal with several sources, decided
  * key by key, later source wins (ECMA-262 §13.2.5.5 CopyDataProperties order).
  *
@@ -788,13 +793,13 @@ function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>,
   const mergeTerm = (items: readonly MergeItem[], lets: readonly string[]): LeanDoc => {
     const assigns = target.fields.map((slot) => {
       // The sources that supply this slot, in source order.
-      const suppliers = items.flatMap((item) => {
+      const suppliers = items.flatMap((item): readonly Supplier[] => {
         if (item.k === "props") {
           const f = item.fields.get(slot.name)
-          return f === undefined ? [] : [{ k: "props" as const, doc: f.doc }]
+          return f === undefined ? [] : [{ k: "props", doc: f.doc }]
         }
         const source = item.decl.fields.find((f) => f.name === slot.name)
-        return source === undefined ? [] : [{ k: "spread" as const, read: `${item.name}.${projName(slot.name)}`, source }]
+        return source === undefined ? [] : [{ k: "spread", read: `${item.name}.${projName(slot.name)}`, source }]
       })
       // The slot is decided by the LAST source that always supplies it (an explicit property, or a required key of a
       // spread record): everything before it is overwritten and never consulted (`{ ...opt, ...req }` is a
