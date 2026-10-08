@@ -8,7 +8,7 @@ owner: claude-impl-T-RUN-11
 claimed_at: 2026-10-08T08:52Z
 size: M
 priority: normal
-depends_on: [T-RUN-06]
+depends_on: [T-RUN-06, T-BLT-15]
 human_gate: null
 touches:
   - "scripts/drt-mutation.mjs"
