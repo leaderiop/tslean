@@ -119,6 +119,12 @@ export const CODES = {
     title: "This declaration depends on a declaration that is not extracted",
     hint: "Make the callee or constant extractable (it is refused for its own reason), or inline what this declaration needs from it.",
   },
+  // T-CHK-35 (CCR-EL-227, C09.35): the native checker cannot answer a query about the type of a literal whose value is infinite.
+  "TSL-E218": {
+    block: "expr",
+    title: "A numeric literal is not a finite double",
+    hint: "Write `Infinity` or `-Infinity`: JavaScript reads a literal past the double range (`1e999`, `2e308`) as an infinity, but the checker cannot answer a query about the type of such a literal, so the declaration that spells it is refused.",
+  },
   "TSL-E121": {
     block: "module",
     title: "Class is outside the v0 record+methods shape",

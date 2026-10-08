@@ -13,10 +13,11 @@ human_gate: null
 touches:
   - "packages/front/test/numeric-literal-range.test.ts"
   - "packages/front/test/fixtures/numeric-literal-range/**"
-  - "packages/front/src/lower/literal-range.ts"
+  - "packages/front/src/literal-range.ts"
   - "packages/front/src/lower/module.ts"
   - "packages/front/src/types.ts"
   - "packages/front/src/tsapi.ts"
+  - "packages/front/src/trust.ts"
   - "packages/front/src/diagnostics.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"

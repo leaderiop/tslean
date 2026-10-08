@@ -262,13 +262,33 @@ function contain<A>(read: () => A, fallback: A): A {
   try {
     nativeReadProbe?.()
     return read()
-  } catch {
+  } catch (error) {
     panics++
+    if (isInfiniteValuePanic(error)) infinitePanics++
     return fallback
   }
 }
 
 let panics = 0
+/** How many of `panics` were the native checker failing to write a type whose literal value is infinite. */
+let infinitePanics = 0
+
+/** The native checker cannot answer ANY query that returns the type of a numeric literal whose value is not a finite
+ * double (`1e999`, `2e308`; also a `const`, alias, parameter or member typed by one): its JSON response cannot carry
+ * `+Inf`, so the server panics writing it (`json: cannot marshal from Go float64 … unsupported value: +Inf`). The
+ * cause is known and permanent (T-CHK-35, C09.35), so it is named instead of reading as a generic panic. */
+function isInfiniteValuePanic(error: unknown): boolean {
+  return /unsupported value: [+-]?Inf\b/.test(error instanceof Error ? error.message : String(error))
+}
+
+/** What `certain` throws when a query it ran was the panic above: the answer exists (the program spells an infinite
+ * literal type) but cannot be read. A catcher that owns a declaration refuses it `TSL-E218` instead of `TSL-E241`. */
+export class InfiniteLiteralTypeError extends Error {
+  constructor() {
+    super("it involves a numeric literal type that is not a finite double (a constant, type alias, parameter, member or call result typed by `1e999`), and the checker cannot answer a query about it")
+    this.name = "InfiniteLiteralTypeError"
+  }
+}
 
 /** Run one adapter query whose `undefined` / empty answer a caller would read
  * as "nothing there, so nothing to refuse". A contained panic is the same
@@ -279,7 +299,9 @@ let panics = 0
  * non-reference) are called directly. */
 export function certain<A>(query: () => A): A {
   const before = panics
+  const beforeInfinite = infinitePanics
   const answer = query()
+  if (panics !== before && infinitePanics !== beforeInfinite) throw new InfiniteLiteralTypeError()
   if (panics !== before) throw new Error("the checker panicked on a query whose answer the lowering needs (a contained panic would read as 'nothing there')")
   return answer
 }

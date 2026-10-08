@@ -18,7 +18,7 @@ import type {
   TsirTypeDecl,
 } from "@ts-lean/tsir"
 import { walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
-import { certain, SyntaxKind, bindingKind } from "../tsapi.ts"
+import { certain, InfiniteLiteralTypeError, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { TupleElementKind, TypeRef } from "../tsapi.ts"
 import type { Node, SignatureRef, SourceFile, VariableStatement } from "../tsapi.ts"
 import { CODES, type DiagnosticCode } from "../diagnostics.ts"
@@ -32,6 +32,7 @@ import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, makeLowerCont
 import { assertWellScoped } from "../tsir-scope.ts"
 import { lowerExpr } from "./expr.ts"
 import { staticPropertyKey } from "./literal-text.ts"
+import { firstNonFiniteLiteral } from "../literal-range.ts"
 import { refuseInPlaceMutation } from "./receiver-mutation.ts"
 import { isAmbientStatement, isInstantiatedNamespace, moduleInitRefusals, presentDeclarations } from "./module-init.ts"
 import { paramMutationFacts } from "../effects.ts"
@@ -635,7 +636,10 @@ function containFailure(
     const message = error instanceof Error ? error.message : String(error)
     // The declared name (`statementKindLabel` reads `export const boom = …`).
     const declared = declarationName(statement) ?? statementKindLabel(statement)
-    const diagnostic = refuseStmt(ctx, "TSL-E241", statement, `the lowering of ${declared} failed: ${message.replace(/\s+/g, " ")}`)
+    // A query about an infinite literal type (a constant, alias or member typed by `1e999`) is a named refusal, not a lowering defect (T-CHK-35).
+    const diagnostic = error instanceof InfiniteLiteralTypeError
+      ? refuseStmt(ctx, "TSL-E218", statement, `${declared}: ${message}; write \`Infinity\` or \`-Infinity\``)
+      : refuseStmt(ctx, "TSL-E241", statement, `the lowering of ${declared} failed: ${message.replace(/\s+/g, " ")}`)
     const typeOnly = statement.kind === SyntaxKind.InterfaceDeclaration || statement.kind === SyntaxKind.TypeAliasDeclaration || statement.kind === SyntaxKind.EnumDeclaration
     return [{ decl: `${typeOnly ? "t" : "v"}:${rel}#${declared}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
   }
@@ -654,6 +658,9 @@ function lowerTopLevel(
   constants: TsirConst[],
   externals: TsirExternal[],
 ): DeclarationOutcome[] {
+  // A literal past the double range is named before any checker query about the declaration (T-CHK-35).
+  const nonFinite = nonFiniteDeclaration(ctx, statement, rel)
+  if (nonFinite !== undefined) return nonFinite
   // An ambient declaration (`declare …`, `declare module "m"`, `declare
   // global`) has no run-time code: the host provides its value, the program
   // does not (T-P2-56). Its types stay types; a value it declares is refused,
@@ -699,6 +706,31 @@ function lowerTopLevel(
     default:
       return refuseModuleStatement(ctx, statement, rel)
   }
+}
+
+/** The refusal of a numeric literal that is not a finite double (`1e999`: JavaScript's `Infinity`): `TSL-E218`, located at the
+ * literal (T-CHK-35, C09.35). The native checker cannot answer ANY query that returns the type of such a literal (its value
+ * `+Inf` does not survive the JSON response), so the declaration is refused before it asks. */
+function refuseNonFiniteLiteral(ctx: LowerContext, literal: Node, declared: string): Diagnostic {
+  return refuseStmt(
+    ctx,
+    "TSL-E218",
+    literal,
+    `\`${literal.getText()}\` in ${declared}: JavaScript reads it as an infinity, and the checker cannot answer a query about its type; write \`Infinity\` or \`-Infinity\``,
+  )
+}
+
+/** The refused outcome of a declaration statement (not a variable statement; those are judged per declarator, `lowerModuleConst`)
+ * that spells a non-finite numeric literal. The type collection skips the same statements (`collectTypeDecls`): asking `typeAt`
+ * of an alias, interface or enum that spells the literal used to end the extraction of the whole project in an uncaught panic. */
+function nonFiniteDeclaration(ctx: LowerContext, statement: Node, rel: string): DeclarationOutcome[] | undefined {
+  const typeLike = statement.kind === SyntaxKind.InterfaceDeclaration || statement.kind === SyntaxKind.TypeAliasDeclaration || statement.kind === SyntaxKind.EnumDeclaration || statement.kind === SyntaxKind.ClassDeclaration
+  if (!typeLike && statement.kind !== SyntaxKind.FunctionDeclaration) return undefined
+  const literal = firstNonFiniteLiteral(statement)
+  if (literal === undefined) return undefined
+  const name = declarationName(statement) ?? "<anonymous>"
+  const diagnostic = refuseNonFiniteLiteral(ctx, literal, name)
+  return [{ decl: `${typeLike ? "t" : "v"}:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
 }
 
 /** A top-level statement that is not a declaration runs when the module
@@ -1082,6 +1114,12 @@ function lowerModuleConst(
         status: "refused",
         codes: [refuseStmt(ctx, "TSL-E231", statement, `module-level \`${keyword} ${name}\` is mutable state — use a const, or wrap the state in a function`).code as DiagnosticCode],
       })
+      continue
+    }
+    // Before the first checker query about the declaration: the type of `1e999` cannot be read (T-CHK-35).
+    const nonFinite = firstNonFiniteLiteral(declaration)
+    if (nonFinite !== undefined) {
+      outcomes.push({ decl: id, status: "refused", codes: [refuseNonFiniteLiteral(ctx, nonFinite, name).code as DiagnosticCode] })
       continue
     }
     const initializer = (declaration as unknown as { initializer?: Node }).initializer

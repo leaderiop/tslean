@@ -22,8 +22,9 @@ import type {
   VariableStatement,
 } from "./tsapi.ts"
 import type { TupleElementKind, TypeNode } from "./tsapi.ts"
-import { SyntaxKind, certain } from "./tsapi.ts"
+import { InfiniteLiteralTypeError, SyntaxKind, certain } from "./tsapi.ts"
 import { findEmbeddedDiagnostic } from "./lower/context.ts"
+import { firstNonFiniteLiteral } from "./literal-range.ts"
 import { cookQuotedLiteral, exactLiteralText } from "./lower/literal-text.ts"
 import { dataClassOf, dataClassOfType, mapEffectType, registerDataClassRecord, serviceTable } from "./adapters/effect.ts"
 import { isEsLibraryPath } from "./origin.ts"
@@ -1852,6 +1853,56 @@ export function collectTypeDecls(
   ctx: TypeMapContext,
   files?: readonly SourceFile[],
 ): ReadonlyMap<string, TsirTypeDecl> {
+  // A declaration whose type is out of the checker's reach (it spells a numeric literal past the double range, or names
+  // something that does: `type U = T | string` with `type T = 1e999`) must not end the extraction of the project in an
+  // uncaught panic (T-CHK-35, C09.35). The pass that hit it is rolled back, the declaration is set aside, and the
+  // collection runs again without it; the set-aside declarations are refused `TSL-E218` once the pass succeeds. Each
+  // retry sets one more declaration aside, so the loop ends.
+  const asideKeys = new Set<string>()
+  const aside: { readonly statement: Node; readonly file: SourceFile }[] = []
+  const checkpoint = checkpointTypeMap(ctx)
+  for (;;) {
+    const progress: CollectProgress = { current: undefined }
+    try {
+      const collected = collectTypeDeclsOnce(ctx, files, asideKeys, progress)
+      for (const { statement, file } of aside) refuseUnreadableDeclaration(ctx, statement, file)
+      return collected
+    } catch (error) {
+      const culprit = progress.current
+      if (!(error instanceof InfiniteLiteralTypeError) || culprit === undefined) throw error
+      const key = declarationKey(culprit.statement, culprit.file)
+      if (asideKeys.has(key)) throw error
+      rollbackTypeMap(ctx, checkpoint)
+      asideKeys.add(key)
+      aside.push(culprit)
+    }
+  }
+}
+
+/** The declaration the collection is working on, so a panic out of a pass names the one to set aside. */
+interface CollectProgress {
+  current: { readonly statement: Node; readonly file: SourceFile } | undefined
+}
+
+const declarationKey = (statement: Node, file: SourceFile): string => `${file.fileName}:${statement.getStart(file)}:${statement.getEnd()}`
+
+/** The refusal of a declaration the collection set aside: located at the statement, so the lowering's outcome for it is refused
+ * with it (`surfaceTypeRefusals`). Its name needs no entry of its own: every reference to it asks the checker for the same
+ * unreadable type, and that query is the named refusal (`containFailure`). */
+function refuseUnreadableDeclaration(ctx: TypeMapContext, statement: Node, file: SourceFile): void {
+  const name = (statement as unknown as { readonly name?: { readonly text?: unknown } }).name?.text
+  const label = typeof name === "string" ? name : "this declaration"
+  caches(ctx).diagnostics.push(
+    refuse("TSL-E218", statement, file, `${label}: ${new InfiniteLiteralTypeError().message}; write \`Infinity\` or \`-Infinity\``, ctx.repoRoot),
+  )
+}
+
+function collectTypeDeclsOnce(
+  ctx: TypeMapContext,
+  files: readonly SourceFile[] | undefined,
+  asideKeys: ReadonlySet<string>,
+  progress: CollectProgress,
+): ReadonlyMap<string, TsirTypeDecl> {
   type Gathered = {
     kind: SyntaxKind
     declaration: InterfaceDeclaration | EnumDeclaration | ClassDeclaration | TypeAliasDeclaration
@@ -1873,6 +1924,10 @@ export function collectTypeDecls(
         kind === SyntaxKind.TypeAliasDeclaration ? (statement as TypeAliasDeclaration) :
         undefined
       if (declaration === undefined) continue
+      // The checker cannot answer for a type that spells `1e999` (T-CHK-35): the lowering refuses the statement `TSL-E218`
+      // (`nonFiniteDeclaration`), and asking `typeAt` of its name ended the extraction of the whole project.
+      if (firstNonFiniteLiteral(statement) !== undefined || asideKeys.has(declarationKey(statement, file))) continue
+      progress.current = { statement, file }
       const nameNode = declaration.name
       if (nameNode === undefined) continue
       const nameSymbol = certain(() => ctx.adapter.symbolAt(nameNode))
@@ -1898,12 +1953,15 @@ export function collectTypeDecls(
     }
   }
 
+  progress.current = undefined
+
   // Pass 1 — names: every interface and enum enters the symbol cache before
   // any mapping, so references from other declarations and alias targets
   // resolve to refs regardless of processing order. Index-signature
   // interfaces cache their refusal instead, and classes are refused.
   const namedAliases = caches(ctx).namedAliases
   for (const entry of gathered) {
+    progress.current = { statement: entry.declaration, file: entry.file }
     if (entry.kind === SyntaxKind.TypeAliasDeclaration && !isGenericDeclaration(entry.declaration)) {
       namedAliases.add(entry.name)
     }
@@ -1942,6 +2000,7 @@ export function collectTypeDecls(
   // Non-string enums register their name and member names as refused so a
   // member-literal value type re-refuses at the field site.
   for (const entry of gathered) {
+    progress.current = { statement: entry.declaration, file: entry.file }
     if (entry.kind !== SyntaxKind.EnumDeclaration) continue
     // The gathered union is narrowed by the kind guard above.
     const enumDecl = entry.declaration as EnumDeclaration
@@ -1974,6 +2033,7 @@ export function collectTypeDecls(
   // alias name (collection-position refusals surface as diagnostics and
   // cache entries). Aliases are transparent: they never become decls.
   for (const entry of gathered) {
+    progress.current = { statement: entry.declaration, file: entry.file }
     if (entry.kind !== SyntaxKind.TypeAliasDeclaration) continue
     // The gathered union is narrowed by the kind guard above.
     const aliasDecl = entry.declaration as TypeAliasDeclaration
@@ -1993,6 +2053,7 @@ export function collectTypeDecls(
   // (ports, not value types; EL-COMP-011 §5/§6, T-P5-02).
   const services = serviceTable(ctx.adapter, ctx.sourceFiles)
   for (const entry of gathered) {
+    progress.current = { statement: entry.declaration, file: entry.file }
     if (entry.kind === SyntaxKind.ClassDeclaration) {
       if (dataClassOf(ctx.adapter, entry.declaration) !== undefined || services.byDeclaration.has(entry.declaration)) continue
       caches(ctx).diagnostics.push(
@@ -2008,6 +2069,7 @@ export function collectTypeDecls(
   const refused = new Map<TypeId, Diagnostic>()
   const interfaces: Gathered[] = []
   for (const entry of gathered) {
+    progress.current = { statement: entry.declaration, file: entry.file }
     const data = entry.kind === SyntaxKind.ClassDeclaration ? dataClassOf(ctx.adapter, entry.declaration) : undefined
     if (entry.kind !== SyntaxKind.InterfaceDeclaration && (data === undefined || data.hasMembers)) continue
     if (isGenericDeclaration(entry.declaration)) continue
@@ -2051,6 +2113,8 @@ export function collectTypeDecls(
     caches(ctx).decls.set(entry.id, { k: "record", id: entry.id, name: entry.name, fields, exact: true })
     if (data !== undefined) registerDataClassRecord(ctx, entry.id, data)
   }
+
+  progress.current = undefined
 
   // Strict positivity of recursive groups (T-P0-29): a reference that closes
   // a cycle through a Map/Set value or a function type refuses the
