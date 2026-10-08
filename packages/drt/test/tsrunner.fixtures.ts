@@ -1,5 +1,18 @@
 // Fixture modules are written into a per-test temp directory (never into the
 // repository) and imported by the real runner under Node type stripping.
+//
+// T-TRK-33 — time in the fixtures. This file does NOT read the machine load: its sources are written into the temp
+// directory and imported by the worker, so they stay pure text, and the same text must run on an idle host and on a host
+// at a 1-minute load of 200. The scale factor is computed once, in the test file (`LOAD_FACTOR`, `scaled`), and reaches a
+// fixture as a CALL ARGUMENT. Every fixture that arms a timer takes its delay as a parameter (`exitT(ms)`, `chainOf(a, b)`,
+// `leakyIn(ms)` ...): the test passes `scaled(ms)` together with the runner bound the delay is ordered against, so the order
+// survives a loaded host (a delay is never widened without the bound it is compared with). The exceptions are listed here:
+//   - 0 ms timers (`asyncCrash`, `leakyTimer`): 0 is not an ordering assumption.
+//   - `leakyOnNext` + `slowUntilLeak`: an EVENT-ordered pair, no delay at all (see the comment on them).
+//   - `hangMarked(path)`: the call says it is running (a marker file) instead of the test guessing how long it takes to start.
+//   - `leakyInterval(ms)` / `leakyIntervalUnref(ms)`: the period is a parameter too, but an interval's callback is a no-op,
+//     so no test orders anything against it.
+//   - `throws-during-load.ts`: the load ends on the module's own uncaught exception (an event), not on a second timer.
 export interface FixtureFile {
   readonly name: string
   readonly source: string
@@ -10,6 +23,7 @@ export const FIXTURES: readonly FixtureFile[] = [
     name: "behaviours.ts",
     source: `
 import { parentPort } from "node:worker_threads"
+import { writeFileSync } from "node:fs"
 export function add(a: number, b: number): number { return a + b }
 export function negZero(): number { return -0 }
 export function big(): bigint { return 2n ** 70n }
@@ -64,8 +78,8 @@ export function sparseArray(): unknown { return new Array(3_000_000) }
 export function hugeStdout(): number { process.stdout.write("y".repeat(2_000_000) + "\\n"); return 1 }
 export async function asyncLoop(): Promise<number> { for (;;) await null }
 export async function asyncLoopMacro(): Promise<number> { for (;;) await new Promise<void>((r) => setImmediate(r)) }
-export function exitLater(): number { setTimeout(() => process.exit(5), 20); return 1 }
-export function lateThrow(): number { setTimeout(() => { throw new Error("late") }, 20); return 1 }
+export function exitLater(ms: number): number { setTimeout(() => process.exit(5), ms); return 1 }
+export function lateThrow(ms: number): number { setTimeout(() => { throw new Error("late") }, ms); return 1 }
 export function lateReject(): number { void Promise.reject(new Error("late reject")); return 1 }
 export function neverResolves(): Promise<number> { return new Promise<number>(() => {}) }
 export function thenable(): unknown { return { then(resolve: (v: number) => void): void { resolve(5) } } }
@@ -82,21 +96,40 @@ export function leakyTimer(): number { setTimeout(() => { throw new Error("t") }
 export function leakyIn(ms: number): number { setTimeout(() => { void Promise.reject(new Error("mid")) }, ms); return 1 }
 export function leakyTimerIn(ms: number): number { setTimeout(() => { throw new Error("late " + ms) }, ms); return 9 }
 export function leakyRejectIn(ms: number): number { setTimeout(() => { void Promise.reject(new Error("late rejection " + ms)) }, ms); return 9 }
-export function leakyChain(): number { setTimeout(() => { setTimeout(() => { throw new Error("chained") }, 20) }, 20); return 9 }
-export function leakyUnref(): number { const t = setTimeout(() => { throw new Error("unref") }, 5); t.unref(); return 9 }
-export function exitT(): number { setTimeout(() => process.exit(3), 10); return 7 }
-export function spinT(): number { setTimeout(() => { for (;;) { /* blocks the worker */ } }, 10); return 7 }
-export function lateUnclone(): unknown { setTimeout(() => { throw new Error("late-unclone") }, 10); return () => 1 }
-export function exitThenThrow(): number { setTimeout(() => process.exit(3), 10); throw new Error("boom") }
-export function exitNested(): number { setTimeout(() => { setTimeout(() => process.exit(3), 20) }, 20); return 7 }
-export async function exitAsync(): Promise<number> { setTimeout(() => process.exit(3), 10); await Promise.resolve(); return 7 }
-export function throwThenSpin(): number { setTimeout(() => { setTimeout(() => { throw new Error("nested 3x30") }, 30) }, 30); return 9 }
+export function leakyChain(ms: number): number { setTimeout(() => { setTimeout(() => { throw new Error("chained") }, ms) }, ms); return 9 }
+export function leakyUnref(ms: number): number { const t = setTimeout(() => { throw new Error("unref") }, ms); t.unref(); return 9 }
+export function exitT(ms: number): number { setTimeout(() => process.exit(3), ms); return 7 }
+export function spinT(ms: number): number { setTimeout(() => { for (;;) { /* blocks the worker */ } }, ms); return 7 }
+export function lateUnclone(ms: number): unknown { setTimeout(() => { throw new Error("late-unclone") }, ms); return () => 1 }
+export function exitThenThrow(ms: number): number { setTimeout(() => process.exit(3), ms); throw new Error("boom") }
+export function exitNested(ms: number): number { setTimeout(() => { setTimeout(() => process.exit(3), ms) }, ms); return 7 }
+export async function exitAsync(ms: number): Promise<number> { setTimeout(() => process.exit(3), ms); await Promise.resolve(); return 7 }
+export function throwThenSpin(ms: number): number { setTimeout(() => { setTimeout(() => { throw new Error("nested chain " + ms) }, ms) }, ms); return 9 }
 export function chainOf(a: number, b: number): number { setTimeout(() => { setTimeout(() => { throw new Error("chain " + a + "+" + b) }, b) }, a); return 9 }
-export function leakyIntervalUnref(): number { setInterval(() => {}, 10).unref(); return 1 }
-export function leakyInterval(): number { setInterval(() => {}, 10); return 1 }
+export function leakyIntervalUnref(ms: number): number { setInterval(() => {}, ms).unref(); return 1 }
+export function leakyInterval(ms: number): number { setInterval(() => {}, ms); return 1 }
 export async function slow(ms: number): Promise<number> { await new Promise<void>((r) => setTimeout(r, ms)); return ms }
+// "A rejection that fires while the NEXT call is running" (per-module), ordered by EVENTS, not by a delay: \`leakyOnNext\` arms a timer whose
+// rejection waits behind a gate, and only the NEXT call (\`slowUntilLeak\`) opens the gate, so the rejection cannot precede the leaky call's
+// reply however long the worker is stalled (the worker runs a call only after the previous reply was posted). \`slowUntilLeak\` ends on the
+// rejection's own unhandledRejection event (the runner's handler is registered first and has already posted the fault), so the order
+// "reply of call 1, fault, reply of call 2" holds by construction.
+let leakGate: (() => void) | null = null
+export function leakyOnNext(): number {
+  const open = new Promise<void>((resolve) => { leakGate = resolve })
+  setTimeout(() => { void open.then(() => { void Promise.reject(new Error("mid")) }) }, 0)
+  return 1
+}
+export async function slowUntilLeak(result: number): Promise<number> {
+  const seen = new Promise<void>((resolve) => { process.once("unhandledRejection", () => resolve()) })
+  leakGate!()
+  await seen
+  return result
+}
+// The call says it is running (a marker file written before it spins), so a test that acts on a running call waits for that event.
+export function hangMarked(marker: string): never { writeFileSync(marker, "running\\n"); for (;;) {} }
 export function leakyThenNever(): Promise<number> { void Promise.reject(new Error("own")); return new Promise<number>(() => {}) }
-export function leakyThenExit(): number { void Promise.reject(new Error("before exit")); setTimeout(() => process.exit(4), 30); return 1 }
+export function leakyThenExit(ms: number): number { void Promise.reject(new Error("before exit")); setTimeout(() => process.exit(4), ms); return 1 }
 export function floodRejections(): number { for (let i = 0; i < 200; i += 1) void Promise.reject(new Error("flood " + i)); return 1 }
 export function leakyHostile(): number { void Promise.reject({ toString(): string { throw new Error("no") } }); return 1 }
 export function longReason(): number { void Promise.reject(new Error("y".repeat(1000))); return 1 }
@@ -122,7 +155,8 @@ appendFileSync(new URL("./marks-on-load.log", import.meta.url), "loaded\\n")
 export function ping(): number { return 1 }
 `,
   },
-  { name: "throws-during-load.ts", source: "setTimeout(() => { throw new Error('during load') }, 5)\nawait new Promise((resolve) => setTimeout(resolve, 60))\nexport function f(): number { return 1 }\n" },
+  // The load ends on the uncaught exception itself (the runner's handler is registered first and has already posted the fault), not on a second timer.
+  { name: "throws-during-load.ts", source: "setTimeout(() => { throw new Error('during load') }, 0)\nawait new Promise((resolve) => process.once('uncaughtException', () => resolve(undefined)))\nexport function f(): number { return 1 }\n" },
   { name: "rejects-on-load.ts", source: "void Promise.reject(new Error('at load'))\nexport function f(): number { return 1 }\n" },
   { name: "syntax-error.ts", source: "export function f(: number { return 1 }\n" },
   { name: "throws-on-load.ts", source: "throw new Error('top-level')\nexport function f(): number { return 1 }\n" },

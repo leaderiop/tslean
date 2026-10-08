@@ -1,4 +1,5 @@
 import { mkdtempSync, writeFileSync } from "node:fs"
+import * as nodeOs from "node:os"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import * as fc from "fast-check"
@@ -16,8 +17,18 @@ const fixtureDir = mkdtempSync(path.join(tmpdir(), "tsl-tsrunner-prop-"))
 for (const fixture of FIXTURES) writeFileSync(path.join(fixtureDir, fixture.name), fixture.source)
 const BEHAVIOURS = path.join(fixtureDir, "behaviours.ts")
 
-// A runner that loses a reply fails an assertion within 30 s (naming the sequence) instead of hanging the suite.
-async function watched<T>(work: Promise<T>, label: string, ms = 30000): Promise<T> {
+// T-TRK-33: the bounds of this file are bounds on a HANG, and a hang bound is stretched by the same factor as tsrunner.test.ts (that file's
+// LOAD_FACTOR: the 1-minute load per core at file start, floor 4, cap 16). It is derived here again because the two files share nothing but the
+// fixtures, and the fixtures must not read the load. The property itself is unchanged: 1000 sequences, the same seeds, the same shrink behaviour;
+// the fixture delays of its rows (`lateThrow` 20, `leakyIn` 20, `slow` 40) are not ordered against any bound here (the expectation is the outcome
+// kind, which a late fault never changes), so they stay as they are. At a 1-minute load of 250 this file took 40 s alone and more than its
+// former fixed 180 s when the other importer ran beside it.
+const { loadavg, cpus } = nodeOs as unknown as { loadavg(): number[]; cpus(): unknown[] }
+const LOAD_FACTOR = Math.min(16, Math.max(4, Math.ceil(loadavg()[0]! / cpus().length)))
+const scaled = (ms: number): number => ms * LOAD_FACTOR
+
+// A runner that loses a reply fails an assertion within the hang bound (naming the sequence) instead of hanging the suite.
+async function watched<T>(work: Promise<T>, label: string, ms = scaled(30000)): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const dog = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`watchdog: ${label} did not resolve within ${ms} ms`)), ms) })
   try {
@@ -88,7 +99,7 @@ const BEHAVIOURS_TABLE: readonly Behaviour[] = [
   { call: call("leaky"), kinds: ["returned"] },
   { call: call("leakyTimer"), kinds: ["returned"] },
   { call: call("lateReject"), kinds: ["returned"] },
-  { call: call("lateThrow"), kinds: ["returned"] },
+  { call: call("lateThrow", 20), kinds: ["returned"] },
   { call: call("leakyHostile"), kinds: ["returned"] },
   { call: call("leakyIn", 20), kinds: ["returned"] },
   { call: { exportName: "slow", kind: "function", async: true, args: [40] }, kinds: ["returned"] },
@@ -126,5 +137,5 @@ describe("openTsRunner: totality", () => {
       proc.off("unhandledRejection", onUncaught)
     }
     expect(uncaught).toEqual([])
-  }, 180000)
+  }, scaled(180000))
 })
