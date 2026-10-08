@@ -287,9 +287,10 @@ const FORMS: Record<FormId, CallForm> = {
       // `undefined` in another way (`undefined`, `void`, `opaque`, `lib`, an unresolved `ref`) and an option of an option stay
       // the opaque external.
       const elem = types.resolve(call.receiver.elem)
-      const payload = elem.k === "option" && elem.none === "undef" ? types.resolve(elem.some) : elem
       if (elem.k === "option" && elem.none !== "undef") return "an element type `T | null` (`null` is not the missing-index `undefined`)"
-      if (payload.k === "option" || mayHoldUndefined(payload, types)) return "an element type that may be undefined in a way the one-level join does not cover"
+      // (`mayHoldUndefined` is true of an option payload: an option of an option is not joined either.)
+      const payload = elem.k === "option" ? types.resolve(elem.some) : elem
+      if (mayHoldUndefined(payload, types)) return "an element type that may be undefined in a way the one-level join does not cover"
       return call.args[0] !== undefined && isNumType(call.args[0]) ? undefined : "an `at` index that is not a plain number"
     },
   },
