@@ -498,13 +498,18 @@ function lowerSwitchCases(ctx: LowerContext, node: Node, scrutinee: TsirExpr, cl
   const cases: { match: { k: "literal"; values: (string | number | boolean | null)[] }; body: readonly TsirStmt[]; fallsThrough: false }[] = []
   let defaults: readonly TsirStmt[] | null = null
   let pending: (string | number | boolean | null)[] = []
-  for (const clause of clauses) {
+  for (const [index, clause] of clauses.entries()) {
     if (clause.kind === SyntaxKind.DefaultClause) {
       if (pending.length > 0) {
         return refuseStmt(ctx, "TSL-E235", clause, "this case falls through into default — every non-empty case ends with break/return")
       }
       const lowered = withLocalScope(ctx, () => lowerStmtList(ctx, (clause as unknown as { statements: readonly Node[] }).statements))
       if (isDiagnostic(lowered)) return lowered
+      // The TSIR `switch` has one `default` slot, read after every case: a default that is followed by another clause and
+      // can reach its end (an EMPTY body included) would continue into that clause in JavaScript, which the slot cannot say.
+      if (index < clauses.length - 1 && completesNormally(lowered)) {
+        return refuseStmt(ctx, "TSL-E235", clause, "this default falls through into the next case — end it with break, continue, return or throw, or move it last")
+      }
       defaults = lowered
       continue
     }

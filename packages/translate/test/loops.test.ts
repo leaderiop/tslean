@@ -244,3 +244,88 @@ describe("loops in the real Lean compiler against fresh Node runs (T-P2-32)", ()
     }
   })
 })
+
+// ---------------------------------------------------------------------------
+// T-CHK-32: a `default` that is not the last clause (front-end fixture; the refusals are pinned in
+// packages/front/test/switch-default-fallthrough.test.ts)
+// ---------------------------------------------------------------------------
+
+const MIDDLE_DIR = "packages/front/test/fixtures/switch-default-fallthrough"
+const MIDDLE_REL = `${MIDDLE_DIR}/input.ts`
+
+const XS = [-1, 0, 1, 2, 3, 5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]
+const FLAGS = [true, false]
+const over = (fn: string, xs: readonly number[]): Row[] => xs.map((x) => ({ fn, args: [x], node: null }))
+const withFlag = (fn: string): Row[] => XS.flatMap((x) => FLAGS.map((c) => ({ fn, args: [x, c], node: null })))
+
+/** `node` is filled from the fresh Node run; the rows only choose the inputs. */
+const MIDDLE_ROWS: readonly Row[] = [
+  ...over("lastWithBreak", XS),
+  ...over("lastWithoutBreak", XS), // the controls: a LAST default, with and without `break`
+  ...over("lastEmpty", [0, 1, 2]),
+  ...withFlag("middleBreak"),
+  ...over("middleReturn", XS),
+  ...over("middleContinue", [0, 1, 2, 3, 4, 6]), // the default `continue`s the enclosing loop; `case 1`/`case 3` break out of the switch only
+  ...over("middleThrow", [-1, 0, 1, 2, 3]),
+  ...withFlag("middleIfElse"),
+  ...[0, 2, 3].flatMap((x) => FLAGS.flatMap((c) => FLAGS.map((d) => ({ fn: "middleNestedIf", args: [x, c, d], node: null })))),
+  ...over("middleBetweenGroups", [-1, 0, 1, 2, 3, 4, 5]),
+  ...over("middleFirst", [0, 7, 8]),
+  ...[0, 1, 2, 3].flatMap((x) => [0, 1, 2].map((y) => ({ fn: "middleNestedSwitch", args: [x, y], node: null }))),
+]
+
+describe("a middle default that jumps, against fresh Node runs in the real Lean compiler (T-CHK-32)", () => {
+  async function middleFixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
+    const { program, outcomes } = await extractProgram(`${MIDDLE_DIR}/tsconfig.json`, { repoRoot: REPO })
+    const mine = outcomes.filter((o) => o.decl.startsWith(`v:${MIDDLE_REL}#`))
+    // the refusals are not in the module: only the controls reach Lean
+    expect(mine.filter((o) => o.decl.includes("#refused")).map((o) => o.status)).toEqual(new Array(6).fill("refused"))
+    expect(mine.filter((o) => !o.decl.includes("#refused") && o.status !== "extracted")).toEqual([])
+    const mod = program.modules.find((m) => m.path === MIDDLE_REL) as TsirModule
+    expect(mod.functions.some((f) => f.name.startsWith("refused"))).toBe(false)
+    const index = indexProgram([mod])
+    const generic = new Set(mod.functions.filter((f) => errorTypeOf(f, index.throws(f.id as string)) === "generic").map((f) => f.name))
+    return { mod, generic }
+  }
+
+  it("the Node facts the refusals protect: the default falls into the next case in JavaScript, and the model's default slot could not say so", async () => {
+    const f = (await import(pathToFileURL(join(REPO, MIDDLE_REL)).href)) as Record<string, (...a: unknown[]) => unknown>
+    expect(f.refusedMiddleFall!(-1, true)).toBe(1011) // Lean (the default slot alone) gave 1009
+    expect(f.refusedMiddleFall!(1, true)).toBe(1001)
+    expect(f.refusedMiddleFall!(2, true)).toBe(1002)
+    expect(f.refusedEmptyDefaultAbove!(0)).toBe(2) // the empty default runs `case 2`'s body for every x
+    expect(f.refusedIfCompletes!(0, false)).toBe(11)
+    expect(f.refusedIfCompletes!(0, true)).toBe(9)
+    expect(f.middleBreak!(-1, true)).toBe(1009) // the control the refusal must not touch
+  })
+
+  it("every extracted control agrees with Node: a last default, and a middle default ending in break, return, continue, throw, an if/else, nested ifs, between empty-case groups, first, around a nested switch", { timeout: 900000 }, async () => {
+    const { mod, generic } = await middleFixture()
+    const exports = (await import(pathToFileURL(join(REPO, MIDDLE_REL)).href)) as Record<string, unknown>
+    const outcomes = new Set<string>()
+    const guards = MIDDLE_ROWS.map((row) => {
+      const node = nodeOutcome(exports, row)
+      outcomes.add(typeof node === "object" && node !== null ? "thrown" : "value")
+      return guardFor(row, node, generic)
+    })
+    expect(guards.length).toBe(111)
+    expect(outcomes).toEqual(new Set(["value", "thrown"])) // a throwing default is a row, not only a value
+    const emitted = moduleText(mod).join("\n")
+    expect(emitted).not.toMatch(/-- (TSL-E|loop:)/)
+    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(MIDDLE_REL)}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("control: the answer a falling-through default would give (1011 for `middleBreak(-1, true)`) is rejected by the same probe", { timeout: 900000 }, async () => {
+    const { mod } = await middleFixture()
+    const wrong = "#guard (match (middleBreak (ε := Empty) (TsLean.JsNum.int (-1)) true).run with | some (.ok v) => decide (v = TsLean.JsNum.int 1011) | _ => false)"
+    const right = "#guard (match (middleBreak (ε := Empty) (TsLean.JsNum.int (-1)) true).run with | some (.ok v) => decide (v = TsLean.JsNum.int 1009) | _ => false)"
+    const emitted = moduleText(mod).join("\n")
+    const bad = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(MIDDLE_REL)}\n${wrong}\n`)
+    expect(bad.status).not.toBe(0)
+    const good = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(MIDDLE_REL)}\n${right}\n`)
+    expect(good.output).not.toContain("error")
+    expect(good.status).toBe(0)
+  })
+})
