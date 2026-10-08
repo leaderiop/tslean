@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 13 | 0 | 0 | 0 | 0 | 0 | 23 | 0 | 36 | 60 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 9 | 1 | 0 | 0 | 0 | 0 | 16 | 0 | 26 | 66 % |
+| [FLOW](epics/FLOW/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 17 | 0 | 26 | 70 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 24 | 0 | 35 | 82 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 8 | 93 % |
@@ -19,15 +19,18 @@
 | [CHK](epics/CHK/README.md) | 11 | 2 | 0 | 0 | 0 | 0 | 23 | 0 | 36 | 64 % |
 | [OUT](epics/OUT/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 11 | 93 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 57 | 4 | 0 | 0 | 0 | 0 | 143 | 0 | 204 | 77 % |
+| **all** | 57 | 3 | 0 | 0 | 0 | 0 | 144 | 0 | 204 | 77 % |
 
-Sizes: S = 117, M = 65, L = 22 · remaining effort ≈ 56.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 117, M = 65, L = 22 · remaining effort ≈ 55 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-FLOW-17](epics/FLOW/tasks/T-FLOW-17-option-callee-unwrap.md) | A call whose callee has an Option type unwraps it with the narrowing unwrap (`getDM NARROW_FAIL`), `g?.(x)` short-circuits, a detached library method is refused, and the translator can never emit a call on an Option-typed callee | soundness | M | translate | — |
+| [T-FLOW-20](epics/FLOW/tasks/T-FLOW-20-convert-rule-probes-spread-castto.md) | End-to-end probes that kill a castTo rule-skip and a spreadReadAt identity-skip, and a tripwire for the thrown conversion rule |  | S | translate | — |
 
 ## 3. External waits
 
@@ -112,7 +115,7 @@ _None._
 | C01.9 | Suspected, not yet reproduced: `structuralFlows` checks assignment only to a whole local,… | T-FLOW-04 (`done`) | closed |
 | C01.10 | **Miscompile (non-elaboration).** The non-null assertion `x!` lowers to `assumeCast` whos… | T-FLOW-05 (`done`) | closed |
 | C01.11 | **Crash (internal error on valid TypeScript).** `ProgramFlowWalk#parameter` reads a local… | T-FLOW-15 (`done`) | closed |
-| C01.12 | The `as` assertion from an option to its payload (`xs[i] as number`, `m.get(k) as V`) is … | T-FLOW-16 (`claimed`) | open |
+| C01.12 | The `as` assertion from an option to its payload (`xs[i] as number`, `m.get(k) as V`) is … | T-FLOW-16 (`done`) | closed |
 | C01.13 | **Ill-typed Lean, no refusal.** The translator's call emission applies `ctx.lean.ref(call… | T-FLOW-17 (`todo`) | open |
 | C01.14 | **Unchecked flow; silent wrong or ill-typed translation.** Explicit type arguments and de… | T-FLOW-18 (`todo`) | open |
 | C01.15 | **Widening-check hole; loud failure (ill-typed Lean), not a wrong value.** `rs.flatMap<No… | T-FLOW-21 (`todo`) | open |
@@ -299,7 +302,7 @@ _None._
 - **W20** — T-TRK-27 ✓, T-TRK-31 ✓, T-TRK-34 ✓, T-BLT-14 ✓, T-BLT-23, T-BLT-28 ✓, T-OUT-07 ✓, T-SRC-EXIT ✓
 - **W21** — T-TRK-28 ✓, T-BLT-15 ✓, T-BLT-29 ✓, T-BLT-30 ✓
 - **W22** — T-TRK-30 ✓, T-RUN-11 ✓, T-CHK-22 ✓, T-OUT-08 ✓
-- **W23** — T-TRK-32 ✓, T-FLOW-16, T-RUN-12 ✓, T-CHK-31 ✓, T-CHK-32 ✓
+- **W23** — T-TRK-32 ✓, T-FLOW-16 ✓, T-RUN-12 ✓, T-CHK-31 ✓, T-CHK-32 ✓
 - **W24** — T-FLOW-17, T-FLOW-20, T-CHK-33 ✓
 - **W25** — T-CHK-13, T-CHK-34
 - **W26** — T-FLOW-18, T-PIPE-06, T-CHK-14
@@ -321,9 +324,9 @@ _None._
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **23 agent-days** (★ in the tables).
+> Longest open chain by size weight: **21.5 agent-days** (★ in the tables).
 
-T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-EXIT → T-RUN-07 → T-RUN-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
+T-FLOW-17 → T-CHK-13 → T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-EXIT → T-RUN-07 → T-RUN-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -399,7 +402,7 @@ T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-CHK-14 → T-CHK-15 → T-FLOW-22 →
 | [T-FLOW-13](epics/FLOW/tasks/T-FLOW-13-stale-flow-list-pointer.md) | call-flows.ts stops pointing at the deleted exact.ts#structuralFlows | `done` | impl-T-FLOW-13 | S |  | W16 | T-FLOW-04, T-FLOW-08, T-FLOW-11, T-CHK-04 | D-02 | C01.1 | — |
 | [T-FLOW-14](epics/FLOW/tasks/T-FLOW-14-one-program-flow-context.md) | One ProgramFlowContext builder, exported from tsir and read by the SMT encoder | `done` | claude-impl-flow14 | S |  | W7 | T-FLOW-09, T-FLOW-12 | D-02 | C01.1 | — |
 | [T-FLOW-15](epics/FLOW/tasks/T-FLOW-15-flow-walk-never-throws.md) | The flow enumeration never throws an internal error on valid TypeScript: a call of a narrowed optional function local lowers, and the internal-error sweep pins the class | `done` | claude-impl-flow15 | M | soundness | W0 | — | D-02 | C01.11 | — |
-| [T-FLOW-16](epics/FLOW/tasks/T-FLOW-16-as-option-unwrap.md) ★ | Lower `x as T` from an option to its payload with the same total semantics as `x!` (model failure on none), instead of refusing it | `claimed` | impl-FLOW-16 | M |  | W23 | T-FLOW-05, T-FLOW-06, T-OUT-08, T-FLOW-19 | D-02 | C01.12 | — |
+| [T-FLOW-16](epics/FLOW/tasks/T-FLOW-16-as-option-unwrap.md) | Lower `x as T` from an option to its payload with the same total semantics as `x!` (model failure on none), instead of refusing it | `done` | impl-FLOW-16 | M |  | W23 | T-FLOW-05, T-FLOW-06, T-OUT-08, T-FLOW-19 | D-02 | C01.12 | — |
 | [T-FLOW-17](epics/FLOW/tasks/T-FLOW-17-option-callee-unwrap.md) ★ | A call whose callee has an Option type unwraps it with the narrowing unwrap (`getDM NARROW_FAIL`), `g?.(x)` short-circuits, a detached library method is refused, and the translator can never emit a call on an Option-typed callee | `todo` | — | M | soundness | W24 | T-FLOW-16, T-OUT-08, T-FLOW-07, T-BLT-14, T-BLT-15, T-CHK-21, T-SRC-05 | D-02 | C01.13 | — |
 | [T-FLOW-18](epics/FLOW/tasks/T-FLOW-18-gen-explicit-type-arguments-are-flow-sites.md) | Explicit type arguments and declared return types of Effect.gen blocks are flow sites: `Effect.gen<never, Len>(function* () { return xs })` is related, converted, or refused with a located code | `todo` | — | M | soundness | W26 | T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-CHK-13, T-BLT-06 | D-02, D-10 | C01.14 | — |
 | [T-FLOW-19](epics/FLOW/tasks/T-FLOW-19-conversion-rule-probes.md) | Fix the stale timing comment in vitest.config.ts and add end-to-end probes for the result, thrown, slot and element conversion rules | `done` | impl-T-FLOW-19 | S |  | W12 | T-FLOW-07 | D-02 | C01.5 | — |
