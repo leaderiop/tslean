@@ -128,7 +128,7 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
       return [...(v as Map<string, unknown>)].reduce((m, [k, x]) => `(TsLean.JsMap.set ${m} (TsLean.JsKey.str ${term(k, { k: "str" }, mod)}) ${term(x, type.value, mod)})`, "TsLean.JsMap.empty")
     case "set": {
       const key = type.elem.k === "num" ? "num" : "str"
-      return [...(v as Set<unknown>)].reduce((s, k) => `(TsLean.JsSet.add ${s} (TsLean.JsKey.${key} ${term(k, type.elem, mod)}))`, "TsLean.JsSet.empty")
+      return [...(v as Set<unknown>)].reduce<string>((s, k) => `(TsLean.JsSet.add ${s} (TsLean.JsKey.${key} ${term(k, type.elem, mod)}))`, "TsLean.JsSet.empty")
     }
     case "ref": {
       const decl = mod.types.find((t) => t.id === type.decl)
