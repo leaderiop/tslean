@@ -188,7 +188,7 @@ export async function runDrtCommand(argv: readonly string[]): Promise<number> {
     console.error(`drt: --only matches no declaration`)
     return 2
   }
-  const runnable = functions.filter((f) => f.exported && f.refused === null && f.mutatesParams.length === 0)
+  const runnable = functions.filter((f) => f.exported && f.refused === null)
   // From the whole corpus, not the `--only` selection: a replay runs exactly
   // the cases the full run gave that declaration.
   const casesPerFunction = profileCases(args.profile, args.cases, corpus.functions)

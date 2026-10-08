@@ -17,7 +17,7 @@ import { NIGHTLY_MIN_TOTAL, PR_CASES, buildOracle, corpusFunctions, isOracleComm
  * itself is exercised by packages/cli/test/drt-gate.test.ts and check-step
  * 80-drt-pr (T-PIPE-05 moved it there from packages/drt/test/run.test.ts).
  * T-PIPE-09: the command's exit code when the oracle cannot be built, the
- * profile arithmetic against literals, and `mutatesParams`. */
+ * profile arithmetic against literals, and `mutatesParams` (a declared-mutated function is run: T-RUN-06). */
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const ENV = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
@@ -96,16 +96,18 @@ describe("the case profile arithmetic, against literals (T-PIPE-09)", () => {
       decl("n1", { arity: 0 }), decl("k", { kind: "constant", arity: 0 }), // 2 runnable nullary (a function and a constant)
       decl("refused", { refused: "TSL-E999" }), // refused: counts for nothing
       decl("hidden", { exported: false }), // not exported: counts for nothing
-      decl("mut", { mutatesParams: [0] }), // not run: counts for nothing (neither with parameters nor nullary)
+      decl("mut", { mutatesParams: [0] }), // a backward-mode declaration is run (T-RUN-06): a fourth runnable one with parameters
     ]
-    expect(profileCases("nightly", null, corpus)).toBe(333_333) // ceil((1_000_000 - 2) / 3) = ceil(333332.67)
+    expect(profileCases("nightly", null, corpus)).toBe(250_000) // ceil((1_000_000 - 2) / 4) = ceil(249999.5)
   })
 
-  it("a declared-mutated function with parameters changes neither term; a nullary one that mutates is not a nullary case", () => {
+  it("a declared-mutated function is run (T-RUN-06): it counts as a runnable declaration with parameters, or as a nullary case, like any other", () => {
     const base = [decl("a"), decl("b")]
     expect(profileCases("nightly", null, base)).toBe(500_000)
-    expect(profileCases("nightly", null, [...base, decl("m", { mutatesParams: [1], arity: 2 })])).toBe(500_000)
-    expect(profileCases("nightly", null, [...base, decl("m", { mutatesParams: [0], arity: 0 })])).toBe(500_000)
+    expect(profileCases("nightly", null, [...base, decl("m", { mutatesParams: [1], arity: 2 })])).toBe(333_334) // ceil(1_000_000 / 3)
+    expect(profileCases("nightly", null, [decl("a"), decl("m", { mutatesParams: [0], arity: 0 })])).toBe(999_999) // one nullary case: ceil((1_000_000 - 1) / 1)
+    // …and a refused or unexported one still counts for nothing, mutated or not.
+    expect(profileCases("nightly", null, [...base, decl("r", { mutatesParams: [0], refused: "TSL-E501" }), decl("h", { mutatesParams: [0], exported: false })])).toBe(500_000)
   })
 
   it("a corpus with no function with parameters does not divide by zero", () => {
@@ -213,10 +215,10 @@ describe("runDrtCommand: the oracle cannot be built (T-PIPE-09)", () => {
   })
 })
 
-describe("runDrtCommand: a function with a mutated parameter is not counted as runnable (T-PIPE-09)", () => {
-  it("the `N functions` of the header counts the runnable declarations only, even when the translator did not refuse the mutating one", async () => {
-    // The translator refuses a mutating function today (funs.ts), so `refused` alone hides the command's own
-    // `mutatesParams` filter; the corpus is therefore wrapped to present the mutating function as accepted.
+describe("runDrtCommand: a function with a mutated parameter is counted as runnable (T-PIPE-09, T-RUN-06)", () => {
+  it("the `N functions` of the header counts the declarations the run runs: a declared-mutated one is run, since the oracle answers its post-state", async () => {
+    // The corpus has no backward-mode declaration yet (the front end admits none), so it is wrapped to present one
+    // that the translator accepted, with a declared-mutated parameter.
     vi.resetModules()
     vi.doMock("../src/pipeline/drt-corpus.ts", async (importOriginal) => {
       const real = await importOriginal<typeof import("../src/pipeline/drt-corpus.ts")>()
@@ -236,7 +238,7 @@ describe("runDrtCommand: a function with a mutated parameter is not counted as r
       vi.spyOn(console, "log").mockImplementation((...a: unknown[]) => { lines.push(a.join(" ")) })
       vi.spyOn(console, "error").mockImplementation(() => {})
       await expect(command(["--root", REPO, "--oracle", "/nonexistent/tsl-oracle", "--out", join(tmpdir(), "tsl-drt-mut-unused"), "--only", "v:apps/field-path-shape.ts#compareFieldPaths", "--only", "v:apps/field-path-shape.ts#compareShapes", "--timeout", "100"])).rejects.toThrow("stop after the header")
-      expect(lines.find((l) => l.startsWith("drt: profile pr"))).toMatch(/, 1 functions, /)
+      expect(lines.find((l) => l.startsWith("drt: profile pr"))).toMatch(/, 2 functions, /)
     } finally {
       vi.doUnmock("../src/pipeline/drt-corpus.ts")
       vi.doUnmock("@ts-lean/drt")

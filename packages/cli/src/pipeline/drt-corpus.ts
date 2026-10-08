@@ -56,7 +56,7 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
 export function profileCases(profile: "pr" | "nightly", cases: number | null, corpus: readonly DrtFunction[]): number {
   if (cases !== null) return cases
   if (profile === "pr") return PR_CASES
-  const runnable = corpus.filter((f) => f.exported && f.refused === null && f.mutatesParams.length === 0)
+  const runnable = corpus.filter((f) => f.exported && f.refused === null)
   const withParams = runnable.filter((f) => f.kind === "function" && f.params.length > 0).length
   const nullary = runnable.length - withParams
   return Math.ceil(Math.max(0, NIGHTLY_MIN_TOTAL - nullary) / Math.max(1, withParams))

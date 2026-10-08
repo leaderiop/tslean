@@ -5,11 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-009 |
-> | Revision | 1.9 |
+> | Revision | 1.10 |
 > | Effective Date | 2026-10-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.9 (2026-10-06): CCR-EL-212 — T-CLAIM-04 (C08.4, C08.7; D-08 Decisions 4, 7 and 8): §8.6 — the report is `tsl-drt-report/1`: it records `modules` (`{path, tsirHash}` for every TSIR module of the corpus scope the run read, sorted by path, the same under `--only`, `--jobs` and `--shard`), and `mergeReports` refuses shards whose `modules` differ; TESTED(K, seed) is defined: K is the declaration's agreeing cases (`ok + throw`), never out-of-model ones, judged by `claims.judgeFidelity`; the report itself names no claim level. Nothing else of the report moves (counts, divergences and warnings are byte-identical to `tsl-drt-report/0`). 1.8 (2026-10-05): CCR-EL-198 — T-RUN-03 (D-06 Decisions 6, 7 and Amendment A1): §7.5 states the differential probe, the one "one input on both sides" operation, used by DRT confirmation, shrinking and the time-sensitive retry and by SMT replay (EL-COMP-010 revision 1.6 §7); §8.3 adds the observation "the module left a runner fault" (an unhandled promise rejection or an uncaught exception from a timer, which the runner reports out of band because it belongs to no call), a divergence of kind `fault` that fails the gate (§8.6 is unchanged), with the attribution caveat, the §8.5 confirmation rule and the observability limit (a fault is observed when it surfaces before the reply or within the runner's 100 ms settle bound, measured from the start of the settle, which never changes a call's outcome; a later timer, an `unref()`ed timer and anything after the run ends are not observable; a module that still holds a pending timer or request at the bound gets a `warnings` entry); `tsl-drt-report/0` keeps its shape (a new divergence kind only). 1.7 (2026-10-05): CCR-EL-200 — §7.3: the Lean codecs are rendered from the value forms (`@ts-lean/tsir` `ValueCodec.form`), emitted in the declaring module's own file as `<Module>.Codec`, and used by both the oracle and thrown values; §7.4: compared without a declared record (an opaque throw), a Node field holding `undefined` that the Lean record lacks equals absent. 1.6 (2026-10-04): §1, §3, §5, §6 — a string is one in-memory value (any UTF-16 unit sequence) and `{utf16}` is only its wire form; both decoders are strict and agree on a shared reject list; the two wire laws and the one ref substitution are stated normatively; the golden corpus pins both decoders with a `rejects` list mirrored into Lean; established by CCR-EL-186 (T-VAL-02). 1.5 (2026-10-04): §8.4 rewritten and the §8.1 harness row for an answer whose meaning the encoding leaves open deleted — the DRT harness no longer works around the sentinel spellings: the canonical encoding (§3) separates strings from numbers, so every JSON value has one reading and the comparator reads Lean answers without a type; there is no harness bucket for encoding ambiguity; the blind-spot entry about sentinel spellings is removed; established by CCR-EL-183 (T-VAL-01). 1.4 (2026-10-01): §8.7 — generator power (directed literal pools, correlated values, small integers, composite and high-BMP strings) and the harness mutation check (`scripts/drt-mutation.mjs`, `tsl-drt-mutation/0`); §8.5 — a confirmation that times out or crashes is re-run with six times the budget; established by CCR-EL-180 (T-P4-07). 1.3 (2026-10-01): §1, §3 — a string spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"` canonically encodes as `{utf16}`, never the plain JSON string, so it no longer shares its bare JSON with the matching number sentinel; a version policy paragraph distinguishes a canonical-form move (same name) from a decode-meaning change (`tsl-value/1`); §8.4 restricts the harness's typed re-reading to pre-1.3 artifacts. Established by CCR-EL-181 (T-BUG-03/T-P4-12). 1.2 (2026-09-30): §8 — the comparator and the DRT gate (the four buckets, value comparison rules, the Node-side observations, the sentinel-spelling reading, retry, confirmation and shrinking, the report and the gate verdict) are established by CCR-EL-174 (T-P4-05). 1.1 (2026-09-29): §7 — the Lean oracle protocol (request line, the five outcome shapes, the codec obligations and what the model cannot represent) is established by CCR-EL-153 (T-P4-02). 1.0 (2026-09-27): The `tsl-value/0` value forms, the number/string/comparison alignment with EL-COMP-006 and EL-COMP-014, the shared-reference envelope, and the comparator signed-zero rule are established by CCR-EL-109. |
+> | Change History | 1.10 (2026-10-08): CCR-EL-220 — T-RUN-06 (C06.7; D-05, D-06, D-10; ADR-EL-012, ADR-EL-014): the oracle protocol carries post-state. §7.2: two new answers, `{"okPost": [v, [p…]]}` and `{"throwPost": [e, [p…]]}` (the result or thrown value, then the post-state of each mutated parameter in parameter order), emitted for a backward-mode declaration (EL-COMP-007 §4, T-OUT-03), compared on both paths; a model fault and a returned `none` carry none; every existing answer is unchanged, and an answer still has exactly one key. §7.3: the post codecs are the mutated parameters' own value forms. §8.1/§8.2: the post-state is compared with the §8.2 rules, a difference is a `divergence` of kind `post/ok` or `post/throw` naming the argument, and a missing, an unexpected or a wrongly sized post-state is a `harness` failure (the row that made every declaration with a declared-mutated parameter a harness failure, "not run", is deleted). §8.3: only an undeclared argument mutation is still a Node-side observation. §8.6: the blind-spot entry for post-state is rewritten. `tsl-drt-report/1` keeps its shape (a new divergence kind and a reworded blind spot only). 1.9 (2026-10-06): CCR-EL-212 — T-CLAIM-04 (C08.4, C08.7; D-08 Decisions 4, 7 and 8): §8.6 — the report is `tsl-drt-report/1`: it records `modules` (`{path, tsirHash}` for every TSIR module of the corpus scope the run read, sorted by path, the same under `--only`, `--jobs` and `--shard`), and `mergeReports` refuses shards whose `modules` differ; TESTED(K, seed) is defined: K is the declaration's agreeing cases (`ok + throw`), never out-of-model ones, judged by `claims.judgeFidelity`; the report itself names no claim level. Nothing else of the report moves (counts, divergences and warnings are byte-identical to `tsl-drt-report/0`). 1.8 (2026-10-05): CCR-EL-198 — T-RUN-03 (D-06 Decisions 6, 7 and Amendment A1): §7.5 states the differential probe, the one "one input on both sides" operation, used by DRT confirmation, shrinking and the time-sensitive retry and by SMT replay (EL-COMP-010 revision 1.6 §7); §8.3 adds the observation "the module left a runner fault" (an unhandled promise rejection or an uncaught exception from a timer, which the runner reports out of band because it belongs to no call), a divergence of kind `fault` that fails the gate (§8.6 is unchanged), with the attribution caveat, the §8.5 confirmation rule and the observability limit (a fault is observed when it surfaces before the reply or within the runner's 100 ms settle bound, measured from the start of the settle, which never changes a call's outcome; a later timer, an `unref()`ed timer and anything after the run ends are not observable; a module that still holds a pending timer or request at the bound gets a `warnings` entry); `tsl-drt-report/0` keeps its shape (a new divergence kind only). 1.7 (2026-10-05): CCR-EL-200 — §7.3: the Lean codecs are rendered from the value forms (`@ts-lean/tsir` `ValueCodec.form`), emitted in the declaring module's own file as `<Module>.Codec`, and used by both the oracle and thrown values; §7.4: compared without a declared record (an opaque throw), a Node field holding `undefined` that the Lean record lacks equals absent. 1.6 (2026-10-04): §1, §3, §5, §6 — a string is one in-memory value (any UTF-16 unit sequence) and `{utf16}` is only its wire form; both decoders are strict and agree on a shared reject list; the two wire laws and the one ref substitution are stated normatively; the golden corpus pins both decoders with a `rejects` list mirrored into Lean; established by CCR-EL-186 (T-VAL-02). 1.5 (2026-10-04): §8.4 rewritten and the §8.1 harness row for an answer whose meaning the encoding leaves open deleted — the DRT harness no longer works around the sentinel spellings: the canonical encoding (§3) separates strings from numbers, so every JSON value has one reading and the comparator reads Lean answers without a type; there is no harness bucket for encoding ambiguity; the blind-spot entry about sentinel spellings is removed; established by CCR-EL-183 (T-VAL-01). 1.4 (2026-10-01): §8.7 — generator power (directed literal pools, correlated values, small integers, composite and high-BMP strings) and the harness mutation check (`scripts/drt-mutation.mjs`, `tsl-drt-mutation/0`); §8.5 — a confirmation that times out or crashes is re-run with six times the budget; established by CCR-EL-180 (T-P4-07). 1.3 (2026-10-01): §1, §3 — a string spelled exactly `"NaN"`, `"+Inf"` or `"-Inf"` canonically encodes as `{utf16}`, never the plain JSON string, so it no longer shares its bare JSON with the matching number sentinel; a version policy paragraph distinguishes a canonical-form move (same name) from a decode-meaning change (`tsl-value/1`); §8.4 restricts the harness's typed re-reading to pre-1.3 artifacts. Established by CCR-EL-181 (T-BUG-03/T-P4-12). 1.2 (2026-09-30): §8 — the comparator and the DRT gate (the four buckets, value comparison rules, the Node-side observations, the sentinel-spelling reading, retry, confirmation and shrinking, the report and the gate verdict) are established by CCR-EL-174 (T-P4-05). 1.1 (2026-09-29): §7 — the Lean oracle protocol (request line, the five outcome shapes, the codec obligations and what the model cannot represent) is established by CCR-EL-153 (T-P4-02). 1.0 (2026-09-27): The `tsl-value/0` value forms, the number/string/comparison alignment with EL-COMP-006 and EL-COMP-014, the shared-reference envelope, and the comparator signed-zero rule are established by CCR-EL-109. |
 
 This document is the normative contract for the JSON encoding that carries
 captured TypeScript values between the differential-testing (DRT) TS runner,
@@ -196,9 +196,22 @@ An answer line is exactly one of:
 | --- | --- | --- |
 | `{"ok": v}` | normal completion with the encoded result | yes |
 | `{"throw": v}` | a JavaScript exception (`JsFault.thrown`) with the encoded thrown value | yes |
+| `{"okPost": [v, [p₁, …, pₖ]]}` | normal completion of a **backward-mode** declaration (one that writes parameters it uniquely owns, EL-COMP-007 §4; `JsResult (E × P) (R × P)`): the encoded result `v`, then the post-state of each of its `k` mutated parameters (the parameters its effect summary declares mutated), in parameter order, each encoded by that parameter's own value form (§7.3) | yes — the result and every `pᵢ` |
+| `{"throwPost": [e, [p₁, …, pₖ]]}` | a JavaScript exception thrown by a backward-mode declaration: the encoded thrown value, then the same post-state **as it is at the throw** (JavaScript preserves a partial mutation; the post-state on the throw path is part of the backward function, ADR-EL-012) | yes — the thrown value and every `pᵢ` |
 | `{"fail": "<reason>"}` | execution left the verified model (`JsFault.model`): `unsafeNumber`, `nonIntegral`, `signOfZero`, `unsupported`; or `input:<reason>` when an argument cannot enter the model faithfully (§7.4) | no — outside the model |
 | `{"none": "external" \| "divergence"}` | the run returned `none`: `external` when the function's call closure reaches an unmodelled library operation (an `opaque` whose compiled default is `none`; the model leaves the value undetermined), `divergence` otherwise (the model denotes ⊥) | no — outside the model |
 | `{"error": "<message>"}` | the request itself is wrong (unknown id, wrong arity, a malformed or ill-typed argument, a declaration with no oracle and why); nothing ran | never — a harness defect |
+
+A declaration is answered with `okPost` / `throwPost` exactly when it is a
+backward-mode declaration, and with `ok` / `throw` otherwise; the two never mix
+for one declaration, and the post-state is always `k ≥ 1` values (one per
+mutated parameter). The payload of a post answer is a two-element JSON array,
+`[value, [post…]]`, not a `tsl-value/0` value: each element of it is a value
+(§1). A `fail` and a `none` carry **no** post-state, on either path: a model
+fault or a divergence leaves the verified model, so the post-state of the
+partial run is not part of the model (ADR-EL-007, ADR-EL-014), and their absence
+is never a harness defect. The one-key rule holds for the new answers as for the
+old: `okPost` and `throwPost` are two more keys, never a second key beside `ok`.
 
 These shapes MUST stay distinct: a model failure, a returned `none` or a
 request error is never reported as a value. A divergence that the compiled
@@ -241,6 +254,15 @@ them and defines none. A declaration whose own codec is refused gets a
 `ValueCodec`'s text byte for byte, and so does every declaration that mentions
 it. A Lean `String` cannot hold a lone surrogate, so a field name, a tag or a
 member holding one is the one refusal the Lean spelling adds to the form's.
+
+**Post codecs.** The post-state of a mutated parameter is encoded by the
+codec of that parameter's declared type, the same term that decodes the
+argument (`TsLean.Oracle.observeBackward`'s `encPost` is the mutated parameters'
+encoders in parameter order, one value for one parameter and a tuple pattern for
+several). A mutated parameter whose type has no form refuses the declaration's
+entry with the form's refusal text, like any other parameter (below). The Node
+side encodes `argsAfter[i]` (the structured clone of the argument after the
+call, on the return and on the throw path alike) at the same type.
 
 A declaration whose type has no `tsl-value/0` form (`null`, `bigint`,
 function values, an option whose `none` is `null`, an alias-only cycle, a
@@ -321,10 +343,10 @@ never counted.
 
 | Bucket | When | Gate |
 | --- | --- | --- |
-| `agree` | both sides completed the same way (`ok`/`ok`, `throw`/`throw`) with values equal under §8.2, and Node showed nothing §8.3 lists | counted |
+| `agree` | both sides completed the same way (`ok`/`ok`, `throw`/`throw`) with values equal under §8.2 and, for a backward-mode declaration, the post-state of every declared-mutated parameter equal under §8.2, and Node showed nothing §8.3 lists | counted |
 | `outside` | the Lean answer is `fail`, `none`, no answer within the timeout (`div?`) or a dead process (`crash`), whatever Node did; or Lean answered and Node exhausted its call stack (`RangeError: Maximum call stack size exceeded`, §7.4) | counted, never a pass |
-| `divergence` | any other outcome pair: `ok`/`throw` either way; unequal values; a JavaScript `Error` object thrown by Node (the model has no Error value, so it equals no Lean value); a Node call that does not finish while Lean answers; a Node result or thrown value with no `tsl-value/0` form at its declared type; equal values with a §8.3 observation | fails |
-| `harness` | the oracle answered `error`, or a line that is not one of the §7.2 shapes; the Node runner could not run the call (module load, missing export); the sample does not inhabit its declared types; a declaration that declares a mutated parameter (§8.3) | fails |
+| `divergence` | any other outcome pair: `ok`/`throw` either way; unequal values; a JavaScript `Error` object thrown by Node (the model has no Error value, so it equals no Lean value); a Node call that does not finish while Lean answers; a Node result, thrown value or post-state with no `tsl-value/0` form at its declared type; equal values whose post-state of a declared-mutated parameter differs (`post/ok`, `post/throw`, §8.2); equal values with a §8.3 observation | fails |
+| `harness` | the oracle answered `error`, or a line that is not one of the §7.2 shapes; the Node runner could not run the call (module load, missing export); the sample does not inhabit its declared types; an oracle answer whose post-state does not match what the declaration declares (below) | fails |
 
 ### 8.2 Value comparison
 
@@ -342,18 +364,40 @@ duplicated or one-sided field is a mismatch, and without a declared record
 an absent field never equals `{"undef": true}`; a `{shared}` envelope is
 compared by its resolved root and an unresolved `{ref}` never agrees.
 
+**Post-state.** For a declaration whose effect summary declares the parameters
+`M` mutated, a case agrees only if both sides completed the same way, the values
+are equal, and for every `i ∈ M` the post-state of parameter `i` is equal under
+the rules above, at that parameter's declared type. The post-state is compared
+on the return path and on the throw path, after the value comparison (an
+unequal value is `ok/ok` or `throw/throw` first). A difference is a
+`divergence` of kind `post/ok` (both returned) or `post/throw` (both threw),
+whose detail names the argument and the path below it (`post-state $arg1.n:
+number …`). The comparison is the §8.2 one and nothing else: `-0` equals `0`,
+a Lean fraction without digits equals any fraction, an absent optional field
+equals one holding `undefined`. Three protocol defects are `harness` failures,
+never agreement: the oracle answered **no** post-state for a declaration with
+declared-mutated parameters ("the oracle answered no post-state for a
+declaration with declared-mutated parameters"); the oracle answered a
+post-state for a declaration with none ("… no declared-mutated parameter"); or
+the oracle's or Node's post-state does not have one value per declared-mutated
+parameter. A Lean `fail`, `none`, timeout or crash is outside the model with no
+post-state comparison, whatever Node did. A Node post-state with no
+`tsl-value/0` form at its parameter's type is an `unencodable` divergence (the
+program left its declared type, as for a result).
+
 ### 8.3 Node-side observations
 
 The model's records are exact and its values plain. A Node value (result,
 thrown value, or argument after the call) that holds an own field its
 declared record does not declare, an instance of a class, a function, a
 symbol key, an accessor or an array hole is a `divergence` even when the
-encoded values agree. Every argument must be unchanged by the call (compared
-kind-exactly). A declaration whose effect summary declares a mutated
-parameter is not run and is a `harness` failure: the caller observes the
-update (ADR-EL-014 compares post-state), but the protocol answers no
-post-state (§7.2), so a result-only comparison would pass it silently (the
-translator refuses such a declaration today, `TSL-E501`). A module whose function mutates captured
+encoded values agree. Every argument the effect summary does **not** declare
+mutated must be unchanged by the call (compared kind-exactly): the model has no
+post-state for it, so a mutation of it is a `shape` divergence, as it always
+was. A parameter the summary declares mutated is not unchanged by design: its
+post-state is compared (§8.2) and its erased facts (an undeclared field, a class
+instance, an accessor) are the same `shape` observations as for a result. A
+module whose function mutates captured
 state runs every call in a fresh worker; other modules share one worker per
 module.
 
@@ -444,7 +488,10 @@ in which order or on how many lanes. The report `<profile>.json`
 cases per declaration, the per-declaration counts (cases, distinct inputs, agreeing `ok` and `throw`,
 outside by reason, the out-of-model ratio, divergences, harness failures),
 the declarations not run, warnings (an out-of-model ratio above 50 %, or no
-agreement at all) and the blind spots; `divergences.json` lists each
+agreement at all) and the blind spots (among them: "post-state is compared only
+for the parameters the effect summary declares mutated; any other argument
+mutation is a shape divergence", since a backward-mode declaration's post-state is
+compared and nothing else of an argument is); `divergences.json` lists each
 divergence with its kind, status, occurrences, first input, minimal input,
 both sides' outcomes and a replay command (the run seed, the cases per
 declaration and the declaration: a declaration's cases per profile are
