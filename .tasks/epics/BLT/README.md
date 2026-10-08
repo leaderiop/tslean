@@ -46,6 +46,11 @@ When BLT is done, adding a built-in means one catalogue row, one `FACADE` entry,
 | C03.30 | The id-literal gate reads a `/` after a postfix `!`, `++`, `--` as a regular expression, so an id after it is missed | T-BLT-28 |
 | C03.31 | The id-literal gate's assembled-text rule cannot see literals inside parentheses, an indexed array or a template substitution | T-BLT-28 |
 | C03.32 | Constructor rows say `result: fresh` though `Object` returns its argument and `Proxy` wraps its target (a constructor may be `fresh` only when it allocates) | T-BLT-29 |
+| C03.33 | The id-literal gate's 64-readings bound is a false red on a long run of independent conditional values | T-BLT-30 |
+| C03.34 | The id-literal gate's assembled-text reader is super-linear on nested chain starts (3.3 s for 50,000 `"a" + (`) | T-BLT-30 |
+| C03.35 | The id-literal gate's chain stops at a unary, postfix, `typeof`, `void`, `await`, `new` or optional-chain operand | T-BLT-30 |
+| C03.36 | The id-literal gate reads a word after `.` / `?.` as a keyword and `export default /re/` as a division | T-BLT-30 |
+| C03.37 | Negligible lexer misreads of the id-literal gate (`yield`, `await`, `async function () {}`, `class {}`) | T-BLT-30 |
 
 ## Decisions
 - **D-03, the catalogue design (Option A′).**
