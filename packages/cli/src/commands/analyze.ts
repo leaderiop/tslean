@@ -472,6 +472,16 @@ function findingView(f: ReplayFinding, fn: TsirFunction, codec: ValueCodec): Rep
 export type SolvedQuery = Awaited<ReturnType<typeof solveQueries>>[number]
 type SolverCounterexample = Extract<SolvedQuery, { readonly kind: "counterexample" }>
 
+/**
+ * What the replay is asked about a solved counterexample: the model, its depth, which query it answers and the solver's
+ * `exact` flag. The flag lives here and nowhere in the evidence (C08.12): the replay spends it (an exact
+ * counterexample is never re-solved, a havoc one is block-and-re-solved, spec 010 section 7), and `claims` then judges
+ * the replay alone. The one mapping for the project run and the bench, so neither can drop it.
+ */
+export function replayRequestOf(s: SolverCounterexample): Parameters<typeof replayCounterexample>[3] {
+  return { model: s.model, depth: s.depth, query: s.name === "no-fail" ? "no-fail" : "spec", exact: s.exact }
+}
+
 /** The function a replay ran, when a caller wants the inputs and the outcome shown as tsl-value/0 JSON. */
 interface ReplaySubject {
   readonly fn: TsirFunction
@@ -665,12 +675,7 @@ async function analyzeModule(
     try {
       const solved = await solveQueries(mod, fn.name, depth, { timeoutMs })
       const replay = (s: SolverCounterexample): Promise<ReplayEvidence> =>
-        replayCounterexample(resolve(repoRoot, mod.path), mod, fn.name, {
-          model: s.model,
-          depth: s.depth,
-          query: s.name === "no-fail" ? "no-fail" : "spec",
-          exact: s.exact,
-        }, { target })
+        replayCounterexample(resolve(repoRoot, mod.path), mod, fn.name, replayRequestOf(s), { target })
       parts = []
       evidence = []
       for (const s of solved) {
@@ -896,12 +901,7 @@ export async function runAnalyze(
             const modulePath = resolve(benchDir, `${bug}.ts`)
             const entry = await benchEntryVerdict(solved, async (cex) => {
               writeFileSync(modulePath, source)
-              return replayCounterexample(modulePath, tsir, fn.name, {
-                model: cex.model,
-                depth: cex.depth,
-                query: cex.name === "no-fail" ? "no-fail" : "spec",
-                exact: cex.exact,
-              }, { target })
+              return replayCounterexample(modulePath, tsir, fn.name, replayRequestOf(cex), { target })
             }, { fn, mod: tsir })
             // The bench label carries no depth (a seeded bug's entry).
             const reason = reasonOf(entry.judgement)

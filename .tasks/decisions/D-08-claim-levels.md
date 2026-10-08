@@ -271,7 +271,12 @@ export interface ReplayOutcome {
 export type QueryEvidence =
   | { readonly query: "spec" | "no-fail"; readonly tier: "bounded"; readonly depth: number }
   | { readonly query: "spec" | "no-fail"; readonly tier: "unknown"; readonly reason: string }
-  | { readonly query: "spec" | "no-fail"; readonly tier: "counterexample"; readonly exact: boolean; readonly replay: ReplayOutcome }
+  | { readonly query: "spec" | "no-fail"; readonly tier: "counterexample"; readonly exact: boolean /* removed by T-CLAIM-07 (C08.12) */; readonly replay: ReplayOutcome }
+
+// T-CLAIM-07 (C08.12): the `exact` field above was deleted from the code. Exactness is spent in the replay (an exact
+// counterexample is never re-solved; a havoc one is block-and-re-solved, spec 010 section 7), and the level of a
+// counterexample rests on `replay.confirmed` alone. Decision 1 stands unchanged; the shipped `QueryEvidence` is
+// `{query, tier, replay}` for the counterexample tier.
 
 export type FidelityEvidence =
   | { readonly run: true; readonly profile: string; readonly seed: number; readonly agree: number; readonly outOfModel: number;

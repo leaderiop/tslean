@@ -16,6 +16,7 @@ touches:
   - "packages/cli/test/claims.test.ts"
   - "packages/cli/test/analyze.test.ts"
   - "spec/components/013-tsl-report.md"
+  - ".tasks/decisions/D-08-claim-levels.md"
 kpis: [TSL-S8]
 adrs: [ADR-EL-015]
 evidence: []

@@ -14,6 +14,7 @@ import {
   parseAnalyzeArgs,
   redactBenchLabel,
   queryEvidence,
+  replayRequestOf,
   replayedRow,
   run,
   runAnalyze,
@@ -529,6 +530,14 @@ describe("queryEvidence: raw facts for claims, no level (T-CLAIM-03)", () => {
       expect(seen, String(exact)).toBe(solved)
       expect(e, String(exact)).not.toHaveProperty("exact")
       expect(Object.keys(e).sort(), String(exact)).toEqual(["query", "replay", "tier"])
+    }
+  })
+  it("the replay request carries the solver's `exact`, the model, the depth and the query, for both the project run and the bench (C08.12: the flag is spent there)", () => {
+    for (const exact of [true, false]) {
+      for (const [name, query] of [["spec", "spec"], ["no-fail", "no-fail"], ["other", "spec"]] as const) {
+        const s = { name, kind: "counterexample", model: "(m)", depth: 2, exact } as const satisfies SolvedQuery
+        expect(replayRequestOf(s), `${name} ${String(exact)}`).toEqual({ model: "(m)", depth: 2, query, exact })
+      }
     }
   })
 })
