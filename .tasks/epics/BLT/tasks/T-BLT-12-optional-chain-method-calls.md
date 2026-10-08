@@ -13,6 +13,9 @@ human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/facade.ts"
+  - "packages/translate/src/externals.ts"
+  - "packages/translate/test/facade.test.ts"
+  - "vitest.config.ts"
   - "packages/translate/test/optional-length.test.ts"
   - "packages/translate/test/optional-chain-calls.test.ts"
   - "packages/translate/test/fixtures/optional-length/calls/**"
