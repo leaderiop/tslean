@@ -3,9 +3,9 @@ id: T-BLT-14
 title: "`xs.at(i)` and `s.at(i)` get their own lowering row: negative counts from the end, through `atIndex` / `atIdx`"
 phase: BLT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-BLT-14
+claimed_at: 2026-10-08T07:27:06Z
 size: M
 priority: normal
 depends_on: [T-BLT-13, T-BLT-07, T-BLT-08, T-BLT-12, T-OUT-03, T-BLT-17]
