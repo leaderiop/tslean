@@ -3,9 +3,9 @@ id: T-FLOW-17
 title: "A call whose callee has an Option type unwraps it with the narrowing unwrap (`getDM NARROW_FAIL`), `g?.(x)` short-circuits, a detached library method is refused, and the translator can never emit a call on an Option-typed callee"
 phase: FLOW
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-flow17-implementer
+claimed_at: 2026-10-08T13:43:23Z
 size: M
 priority: critical-path
 depends_on: [T-FLOW-16, T-OUT-08, T-FLOW-07, T-BLT-14, T-BLT-15, T-CHK-21, T-SRC-05]
