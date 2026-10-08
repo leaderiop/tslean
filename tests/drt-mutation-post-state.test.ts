@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
@@ -17,7 +17,7 @@ import {
   postMutantTexts,
   postTargets,
 } from "../scripts/drt-mutation.mjs"
-import { PROGRAM_SOURCES, appCorpus, makeAppRoot, programLean } from "../packages/cli/test/support/drt-post-state-program.ts"
+import { APP_PATH, PROGRAM_SOURCES, appCorpus, programLean } from "../packages/cli/test/support/drt-post-state-program.ts"
 
 /* T-RUN-11 (T-RUN-06 follow-up, ADR-EL-012, ADR-EL-014) and T-RUN-12: the post-state mutant class of
  * `scripts/drt-mutation.mjs`.
@@ -478,6 +478,53 @@ describe("judgePost: a mutant is killed only by the divergence its class expects
     expect(judgePost(m, report([], [])).status).toBe("survived")
   })
 })
+
+const CORPUS_GOLDENS = "fixtures/golden/tsir"
+const CORPUS_SOURCE_ROOT = "fixtures"
+const CORPUS_LEAN_DIR = "lean"
+
+/** `from` copied to `to` (an APFS clone where there is one: the Lean tree and its build are large). */
+function cloneTree(from: string, to: string): void {
+  mkdirSync(dirname(to), { recursive: true })
+  if (process.platform === "darwin" && spawnSync("cp", ["-cR", from, to]).status === 0) return
+  cpSync(from, to, { recursive: true })
+}
+
+/** A repository-shaped root (a fresh directory of the system temp dir, the caller removes it) whose corpus is
+ * {@link appCorpus} `(keep)`: `lean/TsLeanCorpus/**` and the program's source files (what `scripts/drt-mutation.mjs --root`
+ * reads). `heavy` also makes it a root a real run can use: the Lean library and its warm build cloned from `repository`
+ * (the committed corpus replaced by the program's), the lake files, the TSIR goldens and the TypeScript source of the app.
+ * `poison` adds a Lean token `stale_c` to the module, so that the `post-ok-stale` / `post-throw-stale` mutants of the
+ * parameter `c` (which bind that name) no longer parse while the unmutated module still builds. */
+function makeAppRoot(options: { readonly keep?: (name: string) => boolean; readonly heavy?: boolean; readonly poison?: boolean; readonly repository?: string } = {}): string {
+  const repository = options.repository ?? REPO
+  const root = mkdtempSync(join(tmpdir(), "tsl-drt-app-root-"))
+  const app = appCorpus(options.keep)
+  if (options.heavy === true) {
+    for (const entry of ["lean", "lakefile.toml", "lean-toolchain", "lake-manifest.json", ".lake"]) {
+      if (existsSync(join(repository, entry))) cloneTree(join(repository, entry), join(root, entry))
+    }
+    rmSync(join(root, "lean/TsLeanCorpus"), { recursive: true, force: true })
+    rmSync(join(root, "lean/TsLeanCorpus.lean"), { force: true })
+    for (const [name, text] of Object.entries(app.goldens)) {
+      mkdirSync(join(root, CORPUS_GOLDENS), { recursive: true })
+      writeFileSync(join(root, CORPUS_GOLDENS, name), text)
+    }
+    mkdirSync(join(root, CORPUS_SOURCE_ROOT, "apps"), { recursive: true })
+    writeFileSync(join(root, CORPUS_SOURCE_ROOT, APP_PATH), app.source)
+  }
+  for (const [rel, text] of Object.entries(app.lean)) {
+    const file = join(root, CORPUS_LEAN_DIR, rel)
+    mkdirSync(dirname(file), { recursive: true })
+    const poisoned = options.poison === true && rel === "TsLeanCorpus/Apps/Backward.lean" ? text.replace(/^namespace /m, 'syntax "stale_c" : term\n\nnamespace ') : text
+    writeFileSync(file, poisoned)
+  }
+  for (const rel of PROGRAM_SOURCES) {
+    mkdirSync(dirname(join(root, rel)), { recursive: true })
+    cpSync(join(repository, rel), join(root, rel))
+  }
+  return root
+}
 
 /* ------------------------------------------------------------------------------------------------------------------ */
 /* T-RUN-12: the script as a process.                                                                                  */

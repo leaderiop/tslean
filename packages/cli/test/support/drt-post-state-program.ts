@@ -1,7 +1,6 @@
-import { spawnSync } from "node:child_process"
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join, resolve } from "node:path"
+import { join, resolve } from "node:path"
 import type { TsirModule } from "@ts-lean/tsir"
 import { argsFromJson, openDifferentialProbe, runDrt } from "@ts-lean/drt"
 import type { DrtFunction, DrtOptions, DrtReport, OracleCommand } from "@ts-lean/drt"
@@ -86,49 +85,6 @@ export function appCorpus(keep: (name: string) => boolean = () => true): {
   const goldens = tsirGoldenFiles({ program: { modules: [module], diagnostics: [] }, outcomes: [], realmReliances: [] } as never, { prefix: CORPUS.scopePrefix, source: CORPUS.source, scope: CORPUS.scope }).files
   const lean = leanCorpusFiles({ refused: [], typeSpans: [] }, [module], { root: CORPUS.leanRoot })
   return { goldens, lean, source: readFileSync(join(FIXTURE, PATH), "utf8") }
-}
-
-/** `from` copied to `to` (an APFS clone where there is one: the Lean tree and its build are large). */
-function cloneTree(from: string, to: string): void {
-  mkdirSync(dirname(to), { recursive: true })
-  if (process.platform === "darwin" && spawnSync("cp", ["-cR", from, to]).status === 0) return
-  cpSync(from, to, { recursive: true })
-}
-
-/** A repository-shaped root (a fresh directory of the system temp dir, the caller removes it) whose corpus is
- * {@link appCorpus} `(keep)`: `lean/TsLeanCorpus/**` and the program's source files (what `scripts/drt-mutation.mjs --root`
- * reads). `heavy` also makes it a root a real run can use: the Lean library and its warm build cloned from `repository`
- * (the committed corpus replaced by the program's), the lake files, the TSIR goldens and the TypeScript source of the app.
- * `poison` adds a Lean token `stale_c` to the module, so that the `post-ok-stale` / `post-throw-stale` mutants of the
- * parameter `c` (which bind that name) no longer parse while the unmutated module still builds. */
-export function makeAppRoot(options: { readonly keep?: (name: string) => boolean; readonly heavy?: boolean; readonly poison?: boolean; readonly repository?: string } = {}): string {
-  const repository = options.repository ?? REPO
-  const root = mkdtempSync(join(tmpdir(), "tsl-drt-app-root-"))
-  const app = appCorpus(options.keep)
-  if (options.heavy === true) {
-    for (const entry of ["lean", "lakefile.toml", "lean-toolchain", "lake-manifest.json", ".lake"]) {
-      if (existsSync(join(repository, entry))) cloneTree(join(repository, entry), join(root, entry))
-    }
-    rmSync(join(root, "lean/TsLeanCorpus"), { recursive: true, force: true })
-    rmSync(join(root, "lean/TsLeanCorpus.lean"), { force: true })
-    for (const [name, text] of Object.entries(app.goldens)) {
-      mkdirSync(join(root, CORPUS.goldens), { recursive: true })
-      writeFileSync(join(root, CORPUS.goldens, name), text)
-    }
-    mkdirSync(join(root, CORPUS.sourceRoot, "apps"), { recursive: true })
-    writeFileSync(join(root, CORPUS.sourceRoot, APP_PATH), app.source)
-  }
-  for (const [rel, text] of Object.entries(app.lean)) {
-    const file = join(root, CORPUS.leanDir, rel)
-    mkdirSync(dirname(file), { recursive: true })
-    const poisoned = options.poison === true && rel === "TsLeanCorpus/Apps/Backward.lean" ? text.replace(/^namespace /m, 'syntax "stale_c" : term\n\nnamespace ') : text
-    writeFileSync(file, poisoned)
-  }
-  for (const rel of PROGRAM_SOURCES) {
-    mkdirSync(dirname(join(root, rel)), { recursive: true })
-    cpSync(join(repository, rel), join(root, rel))
-  }
-  return root
 }
 
 /** `rewrite` applied to the text of `def <name> ...` (up to the next blank line): it must change it (a seeded bug that
