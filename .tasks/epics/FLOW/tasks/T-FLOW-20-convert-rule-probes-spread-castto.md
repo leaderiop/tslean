@@ -3,9 +3,9 @@ id: T-FLOW-20
 title: "End-to-end probes that kill a castTo rule-skip and a spreadReadAt identity-skip, and a tripwire for the thrown conversion rule"
 phase: FLOW
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-flow20
+claimed_at: 2026-10-08T13:43:20Z
 size: S
 priority: normal
 depends_on: [T-FLOW-16, T-FLOW-19, T-OUT-08]
