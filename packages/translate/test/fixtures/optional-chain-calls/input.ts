@@ -20,6 +20,11 @@ export function has(o: { readonly st: Set<string> } | undefined, k: string): boo
   return o?.st.has(k)
 }
 
+// A set of numbers: the key kind is the element's, read on the payload (the row is the fallible `hasM`).
+export function hasNum(o: { readonly ns: Set<number> } | undefined, k: number): boolean | undefined {
+  return o?.ns.has(k)
+}
+
 export function slice(o: { readonly a: number[] } | undefined, from: number): number[] | undefined {
   return o?.a.slice(from)
 }

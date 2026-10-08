@@ -49,6 +49,9 @@ const ROWS: readonly Row[] = [
   { fn: "has", args: [{ st: new Set(["a"]) }, "a"] },
   { fn: "has", args: [{ st: new Set(["a"]) }, "b"] },
   { fn: "has", args: [undefined, "a"] },
+  { fn: "hasNum", args: [{ ns: new Set([1, 2]) }, 2] },
+  { fn: "hasNum", args: [{ ns: new Set([1, 2]) }, 3] },
+  { fn: "hasNum", args: [undefined, 3] },
   { fn: "slice", args: [{ a: [1, 2, 3] }, 1] },
   { fn: "slice", args: [{ a: [1, 2, 3] }, 5] },
   { fn: "slice", args: [undefined, 1] },
@@ -123,8 +126,10 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
       return v === undefined ? "none" : `(some ${term(v, type.some, mod)})`
     case "map":
       return [...(v as Map<string, unknown>)].reduce((m, [k, x]) => `(TsLean.JsMap.set ${m} (TsLean.JsKey.str ${term(k, { k: "str" }, mod)}) ${term(x, type.value, mod)})`, "TsLean.JsMap.empty")
-    case "set":
-      return [...(v as Set<string>)].reduce((s, k) => `(TsLean.JsSet.add ${s} (TsLean.JsKey.str ${term(k, { k: "str" }, mod)}))`, "TsLean.JsSet.empty")
+    case "set": {
+      const key = type.elem.k === "num" ? "num" : "str"
+      return [...(v as Set<unknown>)].reduce((s, k) => `(TsLean.JsSet.add ${s} (TsLean.JsKey.${key} ${term(k, type.elem, mod)}))`, "TsLean.JsSet.empty")
+    }
     case "ref": {
       const decl = mod.types.find((t) => t.id === type.decl)
       if (decl === undefined || decl.k !== "record") throw new Error(`not a record: ${type.decl}`)
@@ -184,7 +189,10 @@ function standIn(sig: { readonly name: string; readonly decl: string }): string 
   const body = (() => {
     if (sig.name.startsWith("ext_es_Array_prototype_map_")) return some("TsLean.Array.mapM p1 p0")
     if (sig.name.startsWith("ext_es_String_prototype_toUpperCase_")) return some("TsLean.JsString.toUpperCase p0")
-    if (sig.name.startsWith("ext_es_Set_prototype_has_")) return chain ? "pure (some (p0.has (.str p1)))" : "pure (p0.has (.str p1))"
+    if (sig.name.startsWith("ext_es_Set_prototype_has_")) {
+      if (sig.decl.includes("(p1 : TsLean.JsNum)")) return some("TsLean.JsSet.hasM p0 (TsLean.JsKey.num p1)")
+      return chain ? "pure (some (p0.has (.str p1)))" : "pure (p0.has (.str p1))"
+    }
     if (sig.name.startsWith("ext_es_Array_prototype_slice_")) return some(arity === 1 ? "TsLean.Array.slice p0 (TsLean.JsNum.int 0) (TsLean.Array.length p0)" : "TsLean.Array.slice p0 p1 (TsLean.Array.length p0)")
     if (sig.name.startsWith("ext_es_Array_prototype_includes_")) return some("TsLean.Array.includesM TsLean.Array.sameValueZeroNumM p0 p1")
     if (sig.name.startsWith("ext_es_Array_prototype_indexOf_")) return some("TsLean.Array.indexOfM TsLean.Array.strictNumM p0 p1")
@@ -230,7 +238,7 @@ function withForms(mod: TsirModule): TsirModule {
 }
 
 /** The functions whose calls all have a form, run against the `FACADE` rows. */
-const FORMED = new Set(["mapped", "has", "slice", "sliceAll", "includes", "indexOf", "found", "guarded", "lazyArg", "deep", "single", "viaAlias", "plain"])
+const FORMED = new Set(["mapped", "has", "hasNum", "slice", "sliceAll", "includes", "indexOf", "found", "guarded", "lazyArg", "deep", "single", "viaAlias", "plain"])
 
 describe("method calls on an optional chain, in the real Lean compiler against fresh Node runs (T-BLT-12)", () => {
   it("every extractor-recorded call agrees with Node (extCall rows, the members' models as externals)", { timeout: 900000 }, async () => {
