@@ -158,7 +158,8 @@ function term(v: unknown): string {
     if (v === Infinity) return "TsLean.JsNum.posInf"
     if (v === -Infinity) return "TsLean.JsNum.negInf"
     if (!Number.isInteger(v)) return "TsLean.JsNum.frac"
-    return `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
+    // `BigInt` prints the exact digits (`String(1e21)` is "1e+21", which is not a Lean literal).
+    return `(TsLean.JsNum.int ${v < 0 ? `(${BigInt(v)})` : BigInt(v)})`
   }
   if (Array.isArray(v)) return `[${v.map(term).join(", ")}]`
   throw new Error(`no Lean term for ${String(v)}`)
@@ -173,8 +174,9 @@ function nodeOutcome(exports: Record<string, unknown>, row: Row): unknown {
   }
 }
 
-function guardFor(row: Row, node: unknown, generic: ReadonlySet<string>): string {
-  const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map(term).join(" ")})`
+/** `argTerm` renders one argument of one function; the default is the model's term of the JS value. */
+function guardFor(row: Row, node: unknown, generic: ReadonlySet<string>, argTerm: (fn: string, arg: unknown) => string = (_, arg) => term(arg)): string {
+  const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a) => argTerm(row.fn, a)).join(" ")})`
   const doc = `-- ${row.fn}(${row.args.map((a) => JSON.stringify(a)).join(", ")}) — Node: ${JSON.stringify(node)}`
   // A `match` rather than `=`: a thrown record type has no `DecidableEq`.
   if (row.model !== undefined) return `${doc}; model: ${row.model}\n#guard (match ${call}.run with | some (.error (.model .${row.model})) => true | _ => false)`
@@ -326,6 +328,101 @@ describe("a middle default that jumps, against fresh Node runs in the real Lean 
     const bad = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(MIDDLE_REL)}\n${wrong}\n`)
     expect(bad.status).not.toBe(0)
     const good = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(MIDDLE_REL)}\n${right}\n`)
+    expect(good.output).not.toContain("error")
+    expect(good.status).toBe(0)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// T-CHK-33: a negative integer `case` label (front-end fixture; the extraction and the refusals are pinned in
+// packages/front/test/switch-negative-label.test.ts)
+// ---------------------------------------------------------------------------
+
+const NEG_DIR = "packages/front/test/fixtures/switch-negative-label"
+const NEG_REL = `${NEG_DIR}/input.ts`
+
+/** Every sign, `-0`, `NaN` and the infinities: the labels are integers, so the three non-integers equal no label. */
+const SCRUTINEES = [-5, -4, -3, -2, -1, 0, 1, 2, 3, -0, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]
+const rowsOver = (fns: readonly string[], xs: readonly number[]): Row[] => fns.flatMap((fn) => xs.map((x) => ({ fn, args: [x], node: null })))
+
+const NEG_ROWS: readonly Row[] = [
+  ...rowsOver(["signCode", "groups", "mixed", "onlyNegative", "negZero", "zeroThenNegZero", "negZeroThenZero", "defaultFirst", "negScrutinee", "shifted"], SCRUTINEES),
+  // finite non-integer scrutinees: `==` of `frac` and an `int` is false, so the default runs (as in Node)
+  ...rowsOver(["signCode", "groups", "negZero", "defaultFirst"], [0.5, -0.5, 1.5, -1.5]),
+  ...rowsOver(["spelled"], [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, Number.NaN]),
+  ...rowsOver(["radix"], [-1e21, -9007199254740993, -9007199254740992, -9007199254740991, -1000000, -1000, -16, -5, 5, 1000, 1e21, Number.NaN]),
+  // `undefined` equals no label; `JsNum.strictEq` of a `frac` and an `int` is false (only `frac === frac` fails `nonIntegral`)
+  ...[-1, 0, 1, undefined, Number.NaN, Number.NEGATIVE_INFINITY, 0.5, -0.5].map((x) => ({ fn: "optional", args: [x], node: null })),
+  ...[[], [1], [1, 2, 3]].map((xs) => ({ fn: "lengthOf", args: [xs], node: null })),
+  ...rowsOver(["sumSteps"], [-3, -2, -1, 0, 1, 2, 5, Number.NaN]),
+]
+
+describe("a negative integer case label, against fresh Node runs in the real Lean compiler (T-CHK-33)", () => {
+  async function negativeFixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
+    const { program, outcomes } = await extractProgram(`${NEG_DIR}/tsconfig.json`, { repoRoot: REPO })
+    const mine = outcomes.filter((o) => o.decl.startsWith(`v:${NEG_REL}#`))
+    // the refusals are not in the module: only the extracted functions reach Lean
+    expect(mine.filter((o) => o.decl.includes("#refused")).map((o) => o.status)).toEqual(new Array(15).fill("refused"))
+    expect(mine.filter((o) => !o.decl.includes("#refused") && o.status !== "extracted")).toEqual([])
+    const mod = program.modules.find((m) => m.path === NEG_REL) as TsirModule
+    expect(mod.functions.some((f) => f.name.startsWith("refused"))).toBe(false)
+    const index = indexProgram([mod])
+    const generic = new Set(mod.functions.filter((f) => errorTypeOf(f, index.throws(f.id as string)) === "generic").map((f) => f.name))
+    return { mod, generic }
+  }
+
+  // `optional` takes an `Option JsNum`: `undefined` is `none`, a number `some`.
+  const optionalArg = (fn: string, arg: unknown): string => (fn !== "optional" ? term(arg) : arg === undefined ? "none" : `(some ${term(arg)})`)
+
+  it("the Node facts the refusals protect: a constant, a double negation and a sum are labels in JavaScript too", async () => {
+    const f = (await import(pathToFileURL(join(REPO, NEG_REL)).href)) as Record<string, (...a: unknown[]) => unknown>
+    expect(f.refusedConstant!(-1)).toBe(1)
+    expect(f.refusedVariable!(-3, 3)).toBe(1)
+    expect(f.refusedDoubleNegation!(1)).toBe(1)
+    expect(f.refusedNegatedNegation!(1)).toBe(1)
+    expect(f.refusedNegatedSum!(-2)).toBe(1)
+    expect(f.refusedPlus!(1)).toBe(1)
+    expect(f.refusedBitNot!(-2)).toBe(1)
+    expect(f.refusedNegInfinity!(-Infinity)).toBe(1)
+    expect(f.refusedNaN!(NaN)).toBe(0) // `NaN === NaN` is false: no scrutinee ever matches this label
+    expect(f.refusedFraction!(-0.5)).toBe(1)
+    // and the extracted ones: `-0 === 0`, the first matching case wins, a repeated label is harmless
+    expect(f.negZero!(0)).toBe(1)
+    expect(f.negZero!(-0)).toBe(1)
+    expect(f.zeroThenNegZero!(-0)).toBe(1)
+    expect(f.negZeroThenZero!(0)).toBe(1)
+    expect(f.signCode!(-1)).toBe(100)
+    expect(f.signCode!(-0.5)).toBe(0)
+  })
+
+  it("every extracted function agrees with Node: signs, groups, `-0`, spellings, a default first, an optional, a length, a loop, a negated scrutinee", { timeout: 900000 }, async () => {
+    const { mod, generic } = await negativeFixture()
+    const exports = (await import(pathToFileURL(join(REPO, NEG_REL)).href)) as Record<string, unknown>
+    const outcomes = new Set<unknown>()
+    const guards = NEG_ROWS.map((row) => {
+      const node = nodeOutcome(exports, row)
+      outcomes.add(node)
+      return guardFor(row, node, generic, optionalArg)
+    })
+    expect(guards.length).toBe(192)
+    // a negative label MATCHES in some rows (100 is `case -1`'s answer, 5 and 4 are the negative-only arms'), and the default runs in others
+    expect(outcomes.has(100) && outcomes.has(5) && outcomes.has(4) && outcomes.has(0)).toBe(true)
+    const emitted = moduleText(mod).join("\n")
+    expect(emitted).not.toMatch(/-- (TSL-E|loop:)/)
+    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(NEG_REL)}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("control: the answers a dropped or sign-flipped label would give (signCode(-1) = 300, signCode(1) = 100) are rejected by the same probe", { timeout: 900000 }, async () => {
+    const { mod } = await negativeFixture()
+    const emitted = moduleText(mod).join("\n")
+    const guard = (x: number, answer: number): string => `#guard (match (signCode (ε := Empty) (TsLean.JsNum.int (${x}))).run with | some (.ok v) => decide (v = TsLean.JsNum.int ${answer}) | _ => false)`
+    for (const wrong of [guard(-1, 300), guard(1, 100), guard(-1, 0)]) {
+      const bad = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(NEG_REL)}\n${wrong}\n`)
+      expect(bad.status, wrong).not.toBe(0)
+    }
+    const good = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(NEG_REL)}\n${guard(-1, 100)}\n${guard(1, 300)}\n`)
     expect(good.output).not.toContain("error")
     expect(good.status).toBe(0)
   })

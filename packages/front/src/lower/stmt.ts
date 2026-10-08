@@ -514,16 +514,9 @@ function lowerSwitchCases(ctx: LowerContext, node: Node, scrutinee: TsirExpr, cl
       continue
     }
     const caseView = clause as unknown as { expression: Node; statements: readonly Node[] }
-    const literal = literalValue(ctx, caseView.expression)
-    if (literal === undefined) {
-      return refuseStmt(ctx, "TSL-E235", clause, "switch cases must be string/number/boolean literals — the IR matches literal values only")
-    }
-    // A fractional label would compare `frac` (the model's value-erased finite
-    // non-integer) with `frac` structurally: `x === 0.5` would hold for every
-    // fractional `x` (JsNum.strictEq fails `nonIntegral` there instead).
-    if (typeof literal === "number" && !Number.isInteger(literal)) {
-      return refuseStmt(ctx, "TSL-E235", clause, "a fractional number label cannot be compared exactly by the model (finite non-integers are value-erased) — compare with an integer or restructure the switch")
-    }
+    const label = caseLabel(ctx, caseView.expression)
+    if ("refusal" in label) return refuseStmt(ctx, "TSL-E235", clause, label.refusal)
+    const literal = label.value
     pending.push(literal)
     if (caseView.statements.length === 0) continue // empty-case grouping
     // Each TSIR case body is its own scope (JavaScript shares one across the
@@ -563,16 +556,37 @@ function completesNormally(stmts: readonly TsirStmt[]): boolean {
   }
 }
 
-/** Case expressions must be literal values; anything else is a shape the
- * IR's literal-match cannot represent. */
-function literalValue(ctx: LowerContext, node: Node): string | number | boolean | null | undefined {
+/** What a `case` expression says: the value the IR compares the scrutinee with, or the reason it says none. */
+type CaseLabel = { readonly value: string | number | boolean | null } | { readonly refusal: string }
+
+/** Case expressions must be literal values; anything else is a shape the IR's literal-match cannot represent.
+ *
+ * `case -1:` lowers to a prefix minus over the literal `1`, and JavaScript compares it with `===` like any literal, so a
+ * minus over an INTEGER literal folds into the negative label (T-CHK-33, C09.33) and `-0` into the label 0 (`-0 === 0`).
+ * The model compares an integer label with `JsNum` `==` (an `int` equals only the same `int`; `nan`, `frac` and the
+ * infinities equal no `int`), which is `===` for every integer label, negative or not. A minus over anything else (a
+ * constant, another minus, a sum) is not a literal; `NaN` and the infinities are names, not literals; a finite
+ * non-integer is refused by name. */
+function caseLabel(ctx: LowerContext, node: Node): CaseLabel {
   const lowered = lowerExpr(ctx, node)
-  if ("code" in lowered) return undefined
-  if (lowered.k !== "lit") return undefined
-  const value = lowered.value
-  if (value === null || typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value
-  return undefined
+  if ("code" in lowered) return { refusal: NOT_A_LABEL }
+  const negated = lowered.k === "num" && lowered.op === "neg" && lowered.args.length === 1
+  const operand = negated ? lowered.args[0]! : lowered
+  if (operand.k !== "lit") return { refusal: NOT_A_LABEL }
+  const value = operand.value
+  if (value === null || typeof value === "string" || typeof value === "boolean") return negated ? { refusal: NOT_A_LABEL } : { value }
+  if (typeof value !== "number") return { refusal: NOT_A_LABEL }
+  // A fractional label would compare `frac` (the model's value-erased finite
+  // non-integer) with `frac` structurally: `x === 0.5` would hold for every
+  // fractional `x` (JsNum.strictEq fails `nonIntegral` there instead).
+  if (!Number.isInteger(value)) {
+    return { refusal: "a fractional number label cannot be compared exactly by the model (finite non-integers are value-erased) — compare with an integer or restructure the switch" }
+  }
+  return { value: negated && value !== 0 ? -value : value }
 }
+
+const NOT_A_LABEL =
+  "a switch case label must be a string, boolean, null or integer literal (an integer may be written with a leading `-`) — this one is a name or a computed value (`NaN`, `Infinity`, `undefined`, a constant, a cast, `+1`, `~1`, `- -1`, `-(1 + 1)`); use an `if`/`else if` chain"
 
 // --- loops ------------------------------------------------------------------
 

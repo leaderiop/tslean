@@ -3,7 +3,7 @@ id: T-CHK-33
 title: "A negative integer `case` label (`case -1:`) is accepted as the label -1, not refused as a non-literal"
 phase: CHK
 lane: front
-status: claimed
+status: in-progress
 owner: claude-chk33-implementer
 claimed_at: 2026-10-08T12:25:11Z
 size: S
@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/lower/stmt.ts"
   - "packages/front/test/switch-negative-label.test.ts"
   - "packages/front/test/fixtures/switch-negative-label/**"
+  - "packages/translate/test/loops.test.ts"
 kpis: []
 adrs: []
 evidence: []
