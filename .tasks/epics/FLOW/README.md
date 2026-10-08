@@ -41,6 +41,9 @@ D-02 **reopens a task-level choice, not an ADR**: T-P3-14 picked a black-box gua
 | C01.14 | Explicit type arguments and declared return types of `Effect.gen` blocks are not flow sites: `Effect.gen<never, Len>(function* () { return xs })` with `xs: ReadonlyArray<number>` and `Len` a record is checked by neither the library relation nor exactness; found by the T-FLOW-08 reviewer | T-FLOW-18 |
 | C01.15 | A `flatMap` callback result (`T | readonly T[]`) is never related to the explicit result element: `rs.flatMap<NotedRule>((r) => [r])` is accepted and emits ill-typed Lean; found by the T-FLOW-06 reviewer | T-FLOW-21 |
 | C01.16 | A generic parameter `<T extends Iterable<Len>>(x: T)` is related as the instantiated type (R1), not through its constraint; found by the T-FLOW-11 review | T-FLOW-22 |
+| C01.17 | `<number>x` (`TypeAssertionExpression`) is `modelled` in spec 016 but `lowerExpr` refuses it TSL-E214; lower it through `lowerAsCast`; found by the T-FLOW-16 implementer | T-FLOW-23 |
+| C01.18 | The union-arm projection `u as Circle` is extracted and then refused at the translator (TSL-E512, `Shape → ShapeCircle has no conversion`); convert it with the total unwrap of `x!`; found by the T-FLOW-16 implementer | T-FLOW-24 |
+| C01.19 | `n ?? xs[i]!` with a non-option left operand and a fallible right operand emits `match n with \| some v` on a non-option (ill-typed Lean, 0 refused); found by the T-FLOW-16 reviewer | T-FLOW-25 |
 | C03.1 (part) | `ELEMENT_CONTAINERS` is one of the built-in fact tables | T-FLOW-11 |
 | C11.1 (part) | `flowExact` keeps its own pass-through list | T-FLOW-10 |
 
@@ -109,6 +112,8 @@ Later tasks that depend on FLOW:
 **T-FLOW-21** (finding C01.15; filed 2026-10-05, `[claude-filer21]`, from the T-FLOW-06 review): relates a `flatMap` callback result (`T | readonly T[]`) to the explicit result element in exactness, so `rs.flatMap<NotedRule>((r) => [r])` and its two siblings are refused or converted instead of emitting ill-typed Lean. Touches `exact.ts`, so it is ordered after T-FLOW-06, T-P2-57, T-BLT-07, T-BLT-08, T-OUT-05, T-SRC-04 and T-P3-13 (V8).
 
 **T-FLOW-22** (finding C01.16; filed 2026-10-05, `[filer-constraint]`, from the T-FLOW-11 review): two new adapter queries (uninstantiated signature, base constraint of a type parameter, `certain`-wrapped, sweep fixtures) so the opaque-site relation relates a constrained generic parameter through its constraint. Depends on T-FLOW-11 (in flight on `call-flows.ts`), T-FLOW-18 and T-CHK-13/14/15 (`call-flows.ts` and `tsapi.ts` order, V8); T-CHK-25 waits on it.
+
+**T-FLOW-23, T-FLOW-24, T-FLOW-25** (findings C01.17, C01.18, C01.19; filed 2026-10-08, `[claude-reviewer-T-FLOW-16]`, from the T-FLOW-16 implementation and review). None of the three blocks T-FLOW-17 (a call on an `Option`-typed callee involves neither a type assertion, a union-arm projection nor a `??` over a non-option); each is ordered after it because each shares a file with it (V8: `packages/front/src/lower/expr.ts` for T-FLOW-23, `packages/translate/src/expr.ts` and `convert.ts` for T-FLOW-24 and T-FLOW-25). **T-FLOW-23** lowers the angle-bracket assertion `<T>x` through `lowerAsCast` (spec 016 lists it modelled; the front refuses it TSL-E214). **T-FLOW-24** converts `u as Circle` (a union-arm projection, `tsAs_Circle` through `getDM`, ASSUMED; a CCR is reserved at claim). **T-FLOW-25** fixes the loud ill-typed `match` of `n ?? e` for a non-option `n` with a fallible `e`.
 
 ## Known limits
 
