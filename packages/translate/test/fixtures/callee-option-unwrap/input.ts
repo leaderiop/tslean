@@ -75,6 +75,9 @@ const CONSTANT: Fn | undefined = ENABLED ? (n: number): number => n : undefined
 const ABSENT: Fn | undefined = ENABLED ? undefined : (n: number): number => n
 export const viaConstant = (n: number): number => (CONSTANT === undefined ? -1 : CONSTANT(n))
 export const viaAbsentConstant = (n: number): number => (ABSENT === undefined ? -1 : ABSENT(n))
+// The constant narrowed and passed on (not called): the unwrap of a narrowed variable, on a constant.
+export const constantPassed = (n: number): number => (CONSTANT === undefined ? -1 : apply(CONSTANT, n))
+export const absentPassed = (n: number): number => (ABSENT === undefined ? -1 : apply(ABSENT, n))
 
 // ---- other spellings of the same type ---------------------------------------------------------------------------------
 export const viaNull = (g: Fn | null, n: number): number => (g === null ? -1 : g(n))

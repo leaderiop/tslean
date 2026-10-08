@@ -60,7 +60,7 @@ const ROWS: readonly Row[] = [
   // (6) for-of binding
   ...[3, 0].flatMap((n) => [{ fn: "forOfMixed", args: [n] }, { fn: "forOfNone", args: [n] }]),
   // (7) module constant
-  ...[3, 0].flatMap((n) => [{ fn: "viaConstant", args: [n] }, { fn: "viaAbsentConstant", args: [n] }]),
+  ...[3, 0].flatMap((n) => [{ fn: "viaConstant", args: [n] }, { fn: "viaAbsentConstant", args: [n] }, { fn: "constantPassed", args: [n] }, { fn: "absentPassed", args: [n] }]),
   // other spellings
   ...[3, 0].flatMap((n) => [{ fn: "nullPresent", args: [n] }, { fn: "nullAbsent", args: [n] }, { fn: "aliasPresent", args: [n] }, { fn: "aliasAbsent", args: [n] }]),
   // narrowing shapes
@@ -233,6 +233,8 @@ describe("a call whose callee has an Option type unwraps it with the narrowing u
     expect(bodyOf(emitted, "viaForOf")).toMatch(unwrapThenApply("g"))
     // A module constant of a function type carries its declared type (its `ε` is an auto-bound implicit of the definition).
     expect(bodyOf(emitted, "viaConstant")).toMatch(new RegExp(String.raw`let CONSTANT_some_\d+ ← \([\w.]*CONSTANT : \(Option \([^\n]*\)\)\)${GET_DM}\n\s+let CONSTANT_\d+ ← CONSTANT_some_\d+ n`))
+    // ... and a constant narrowed and passed on (not called) is unwrapped with its declared type too.
+    expect(bodyOf(emitted, "constantPassed")).toMatch(new RegExp(String.raw`let CONSTANT_some_\d+ ← \([\w.]*CONSTANT : \(Option \([^\n]*\)\)\)${GET_DM}`))
     expect(bodyOf(emitted, "viaNull")).toMatch(unwrapThenApply("g"))
     expect(bodyOf(emitted, "viaAlias")).toMatch(unwrapThenApply("g"))
     // The unwrap is NOT a default: no `getD`, `getDM` only with the model failure, `get!` never.

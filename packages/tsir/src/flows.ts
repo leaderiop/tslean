@@ -705,8 +705,8 @@ export function constantFlows(constant: TsirConst, context: ProgramFlowContext, 
 }
 
 /** The one place a `ProgramFlowContext` is built (D-02 Decision 3): same-program signatures by `v:` id (functions,
- *  and constants whose type resolves to a `fn`, or to a type TSIR cannot see into: an empty signature), and the discriminant field of every union variant record. Exactness,
- *  the translator and the SMT encoder all enumerate in this context, so they cannot disagree on a site's target.
+ *  and constants whose type resolves to a `fn`; a constant of a type TSIR cannot see into has an empty signature), and the
+ *  discriminant field of every union variant record. Exactness, the translator and the SMT encoder all enumerate in this context, so they cannot disagree on a site's target.
  *  `types` defaults to the table of `modules`; a caller that already holds that table may pass it. */
 export function programFlowContext(modules: ReadonlyArray<TsirModule>, types: TypeTable = programTypeTable(modules)): ProgramFlowContext {
   const signatures = new Map<string, readonly TsirType[]>()
