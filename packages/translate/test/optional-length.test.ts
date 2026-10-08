@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
+import { collectExternalSignatures } from "../src/externals.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
@@ -81,7 +82,7 @@ const ROWS: readonly Row[] = [
   { fn: "lazyIdx", arg: undefined, x: 3 },
   { fn: "lazyIdx", arg: { la: [1, 2, 3, 4] }, x: 3, lean: "error" },
   { fn: "eagerIdx", arg: { ea: [1, 2, 3, 4] }, x: 3, lean: "error" },
-  // A string receiver goes through `JsString.atIdx`, not the array function.
+  // A string receiver goes through `TsLean.JsString.get` (T-BLT-13), not the array function.
   { fn: "strIdx", arg: { ss: "hey" }, x: 1 },
   { fn: "strIdx", arg: { ss: "hey" }, x: 5 },
   { fn: "strIdx", arg: { ss: "" }, x: 0 },
@@ -164,15 +165,22 @@ describe("`.length` under an optional chain, in the real Lean compiler against f
     expect(result.status).not.toBe(0)
   })
 
-  it("a method call on a chain receiver (`o?.a.map(f)`) is refused TSL-E500, never emitted as ill-typed Lean", async () => {
+  it("a method call on a chain receiver (`o?.a.map(f)`) is emitted, no longer refused TSL-E500 (T-BLT-12; the Node-vs-Lean differential is optional-chain-calls.test.ts)", async () => {
     const calls = "packages/translate/test/fixtures/optional-length/calls/input.ts"
     const { program, outcomes } = await extractProgram("packages/translate/test/fixtures/optional-length/calls/tsconfig.json", { repoRoot: REPO })
     expect(outcomes.filter((o) => o.status !== "extracted")).toEqual([])
     const mod = program.modules.find((m) => m.path === calls) as TsirModule
     const declarations = translate([mod]).declarations
-    const refused = (name: string) => declarations.get(`v:${calls}#${name}`)
-    expect(refused("mapped")).toMatchObject({ status: "refused", code: "TSL-E500" })
-    expect(refused("upper")).toMatchObject({ status: "refused", code: "TSL-E500" })
-    expect(refused("plain")).toMatchObject({ status: "emitted" })
-  })
+    const outcome = (name: string) => declarations.get(`v:${calls}#${name}`)
+    expect(outcome("mapped")).toMatchObject({ status: "emitted" })
+    expect(outcome("upper")).toMatchObject({ status: "emitted" })
+    expect(outcome("plain")).toMatchObject({ status: "emitted" })
+    // ... and the emitted Lean elaborates (the externals the module calls are declared opaque, as `External.lean` does).
+    const header = HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")
+    const externals = collectExternalSignatures([mod]).map((sig) => sig.decl)
+    const text = [header, "namespace TsLeanCorpus.External", ...externals, "end TsLeanCorpus.External", moduleText(mod).join("\n")].join("\n")
+    const result = await lean(text)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  }, 600000)
 })

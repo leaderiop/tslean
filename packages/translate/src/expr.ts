@@ -15,17 +15,26 @@ import { assertNever, refuse, TranslatorRefusal } from "./refusal.ts"
 import { assignedOuterLocals } from "./loops.ts"
 import { backwardCallee, postTerm, thrownErrName, writeBacksOf } from "./backward-mode.ts"
 import { FACADE, facadeMonadic, setKey } from "./facade.ts"
+import type { FacadeEmission } from "./facade.ts"
 import { builtinConstant, declResolver } from "@ts-lean/tsir/builtins"
 import type { ObjectSource, Place, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { TypeResolver } from "@ts-lean/tsir/builtins"
 
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
  * `do` (T-P2-04, ADR-EL-007/008; well-formedness fixes T-P2-09-F3).
  *
- * Fallibility table (pure stays pure — R-6 keeps proofs small):
- *   monadic  num (checked JsNum ops), index, call, libCall (per model row),
- *            extCall
+ * Fallibility table (pure stays pure — R-6 keeps proofs small); it agrees with `isMonadic` below:
+ *   monadic  num (checked JsNum ops), call, libCall (per form row, `facadeMonadic`), extCall
+ *   pure unless an operand is monadic or the read is narrowed
+ *            index: the read itself is pure (`getIndex` / `JsString.get` return an `Option`, T-BLT-13). It is
+ *            monadic only when `arr` or `index` is, or when the read is narrowed: the node's type is neither an
+ *            option nor nil (`!(isOptionType(type) || isNilType(type))`), so the option is unwrapped with the failing
+ *            `getDM`. A tuple read is a projection, monadic through its operands or `tupleReadNarrows`.
  *   pure     lit, libConst, var, strConcat, eq, logic, not, cond, field,
  *            object, spreadUpdate, spreadMerge, array, typeTest, assumeCast, lambda
+ *
+ * A libCall or extCall on an optional-chain receiver (`o?.a.f(x)`) is bound when its row or an argument is fallible and an
+ * `Option` combinator otherwise (`emitOptionalChainCall`); either way it is evaluated only when the chain is present.
  *
  * ANF: a fallible sub-term is bound `let x ← e` and the term is the bound
  * name. Bindings are emitted in LEFT-TO-RIGHT JS evaluation order. A
@@ -510,18 +519,16 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const types = declResolver(declsOf(ctx))
       const form = expr.form
       if (form === null) return refuse("TSL-E500", `the library call \`${expr.model}\` has no facade row`)
-      // `o?.a.f(…)`: the receiver is the chain's `T | undefined`, and the row
-      // takes the value. Applying it to the `Option` is a Lean type error at
-      // best; refuse it here until the rows take an `Option` receiver (T-BLT-10 audit).
-      if (expr.receiver !== null && expr.receiver.type.k === "option") {
-        return refuse("TSL-E500", `the library call \`${expr.model}\` on an optional-chain receiver (\`o?.a.f(…)\`, \`a?.f(…)\`) has no emission`)
-      }
-      if (expr.receiver !== null && receiverTuple(expr.receiver.type, ctx) !== undefined) {
+      // `o?.a.f(…)`, `a?.f(…)`: the receiver is the chain's `T | undefined` and the row takes the value `T`. The row is
+      // applied to the payload inside the `some` branch (T-BLT-12); every check below reads the payload type.
+      const chain = expr.receiver === null ? undefined : chainPayload(expr.receiver.type, types)
+      const receiverType = chain ?? (expr.receiver === null ? null : types.resolve(expr.receiver.type))
+      if (receiverType !== null && receiverTuple(receiverType, ctx) !== undefined) {
         return refuse("TSL-E500", `the library call \`${expr.model}\` on a tuple receiver has no emission (a tuple is a product, not a list: the array rows do not apply)`)
       }
       // `xs.flat()` flattens the members that are arrays, and a tuple is an array in JavaScript: the row takes a
       // `List (List a)`, so over tuple elements it has no emission (T-CHK-06 audit, array methods over tuples).
-      if (form === "Array.flat" && expr.receiver !== null && expr.receiver.type.k === "array" && tupleOf(expr.receiver.type.elem, ctx) !== undefined) {
+      if (form === "Array.flat" && receiverType !== null && receiverType.k === "array" && tupleOf(receiverType.elem, ctx) !== undefined) {
         return refuse("TSL-E500", `the library call \`${expr.model}\` over tuple elements has no emission (JavaScript flattens a tuple's members; the row takes a list of lists)`)
       }
       // `xs.concat(t)` spreads an array argument and a tuple is one: the row appends a list, never a product.
@@ -530,19 +537,35 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       }
       const receiver = expr.receiver === null ? null : emitExpr(expr.receiver, ctx)
       const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
-      const emitted = FACADE[form].emit({
-        form,
-        receiver: receiver === null ? null : arg(receiver.doc),
-        args: argDocs.map(arg),
-        bareArgs: argDocs.map((d) => render(d)),
-        // The key of a Set or Map the form builds or reads is the key of the type it names, aliases followed (the form
-        // accepted the call by that resolved type).
-        receiverType: expr.receiver === null ? null : types.resolve(expr.receiver.type),
-        argTypes: expr.args.map((a) => a.type),
-        resultType: types.resolve(expr.type),
-      })
-      if (emitted instanceof TranslatorRefusal) throw emitted
-      const { fn, monadic, args: all } = emitted
+      // The row's result type: on a chain the node's type is `U | undefined`, and a row that does not itself return an
+      // option (every row but the `find` ones, `optionalResult`) has the payload `U` as its own.
+      const resultType = types.resolve(expr.type)
+      const wraps = chain !== undefined && FACADE[form].optionalResult !== true
+      const rowResult = wraps && resultType.k === "option" ? types.resolve(resultType.some) : resultType
+      const rowCall = (receiverTerm: string | null): FacadeEmission => {
+        const emitted = FACADE[form].emit({
+          form,
+          receiver: receiverTerm,
+          args: argDocs.map(arg),
+          bareArgs: argDocs.map((d) => render(d)),
+          // The key of a Set or Map the form builds or reads is the key of the type it names, aliases followed (the form
+          // accepted the call by that resolved type).
+          receiverType,
+          argTypes: expr.args.map((a) => a.type),
+          resultType: rowResult,
+        })
+        if (emitted instanceof TranslatorRefusal) throw emitted
+        return emitted
+      }
+      if (chain !== undefined) {
+        if (resultType.k !== "option") {
+          return refuse("TSL-E500", `the library call \`${expr.model}\` on an optional-chain receiver has a \`${resultType.k}\` result: the chain's value is \`T | undefined\`, an option`)
+        }
+        const payload = ctx.names.fresh("v")
+        const plain = rowCall(payload)
+        return emitOptionalChainCall(receiver!, bindings, { fn: plain.fn, monadic: plain.monadic, args: plain.args }, payload, wraps ? "wrap" : "flatten", ctx)
+      }
+      const { fn, monadic, args: all } = rowCall(receiver === null ? null : arg(receiver.doc))
       const applied = [fn, ...all].join(" ")
       const allBindings = [...(receiver?.bindings ?? []), ...bindings]
       if (!monadic) return { bindings: allBindings, doc: raw(all.length === 0 ? fn : `(${applied})`) }
@@ -552,16 +575,29 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
     case "extCall": {
       // The receiver of a member call is the external's first argument and is
       // evaluated first (JS order): `xs.find(f)` is `ext_…find_<hash> xs f`.
-      if (expr.receiver !== undefined && expr.receiver.type.k === "option") {
-        return refuse("TSL-E500", `the external call \`${expr.ext}\` on an optional-chain receiver (\`o?.a.f(…)\`, \`a?.f(…)\`) has no emission`)
-      }
-      if (expr.receiver !== undefined && receiverTuple(expr.receiver.type, ctx) !== undefined) {
+      const types = declResolver(declsOf(ctx))
+      const chain = expr.receiver === undefined ? undefined : chainPayload(expr.receiver.type, types)
+      const receiverType = chain ?? expr.receiver?.type
+      if (receiverType !== undefined && receiverTuple(receiverType, ctx) !== undefined) {
         return refuse("TSL-E500", `the external call \`${expr.ext}\` on a tuple receiver has no emission (a tuple is a product, not a list)`)
       }
       const receiver = expr.receiver === undefined ? null : emitExpr(expr.receiver, ctx)
+      // `externalSignature` takes the chain's payload as the receiver (`externals.ts`): the external is called only
+      // when the chain is present, so it is declared on the value, with the chain's own type as its result.
       const sig = externalSignature(expr.ext, libraryArgTypes(expr), expr.type, expr.receiver?.type)
       const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
-      const applied = [`${ctx.lean.external}.${sig.name}`, ...(receiver === null ? [] : [arg(receiver.doc)]), ...argDocs.map(arg)].join(" ")
+      const external = `${ctx.lean.external}.${sig.name}`
+      if (chain !== undefined) {
+        // The external's Lean result is the type TSIR records for the chain (`T | undefined`, or `undefined`): it is
+        // the whole chain's value once the receiver is present, so it is not wrapped again.
+        const resultType = types.resolve(expr.type)
+        if (resultType.k !== "option" && !isNilType(resultType)) {
+          return refuse("TSL-E500", `the external call \`${expr.ext}\` on an optional-chain receiver has a \`${resultType.k}\` result: the chain's value is \`T | undefined\``)
+        }
+        const payload = ctx.names.fresh("v")
+        return emitOptionalChainCall(receiver!, bindings, { fn: external, monadic: true, args: [payload, ...argDocs.map(arg)] }, payload, resultType.k === "option" ? "flatten" : "unit", ctx)
+      }
+      const applied = [external, ...(receiver === null ? [] : [arg(receiver.doc)]), ...argDocs.map(arg)].join(" ")
       const bound = bindMonadic(sig.name.replace(/_[0-9a-f]{8}$/, "").replace(/^ext_/, ""), applied, ctx)
       return { bindings: [...(receiver?.bindings ?? []), ...bindings, bound.binding], doc: ident(bound.name) }
     }
@@ -1177,6 +1213,58 @@ function lengthRowOf(type: TsirType): string | undefined {
 function isOptionFieldOf(type: TsirType, name: string, ctx: DeclarationScope): boolean {
   const field = recordDecl(type, ctx)?.fields.find((f) => f.name === name)
   return field !== undefined && (field.optional || isOptionType(field.type))
+}
+
+/** The payload of an optional-chain receiver: the type `T` of a receiver whose type is `T | undefined`, aliases
+ * followed, or `undefined` when the receiver is not an option (a plain member call). The chain starts at the `?.`
+ * link, but the value this reads is whatever the chain left: an option of the right depth, `o?.a?.b` included. */
+function chainPayload(type: TsirType, types: TypeResolver): TsirType | undefined {
+  const resolved = types.resolve(type)
+  return resolved.k === "option" ? types.resolve(resolved.some) : undefined
+}
+
+/** A call on the value of an optional chain (T-BLT-12, ECMA-262 §13.3.9): `o?.a.f(x)` evaluates `o`; when it is
+ * `null` or `undefined` the whole chain, the evaluation of `x` included, is skipped and the value is `undefined`;
+ * otherwise it is the plain call `o.a.f(x)`. So the arguments' bindings and the call are placed inside the `some`
+ * branch, never before the test.
+ *
+ * `receiver` is the chain's value, an `Option` (already of the right depth, never re-wrapped); `payload` is the name the
+ * unwrapped value goes by, which `call` already mentions (the row is applied to it, so an argument layout that reads the
+ * receiver, `slice`'s absent end or a set's key kind, reads the value). `result` is the call's relation to the chain's
+ * value: `wrap` (the call returns `U`, the chain `some U`), `flatten` (the call already returns the chain's `Option`:
+ * `undefined` from the call and from the short-circuit are one value, `none`) or `unit` (the chain's value is
+ * `undefined`, `()`). A pure call with pure arguments that wraps is `Option.map`; anything else binds in the effect
+ * monad, once, here, for both `libCall` and `extCall`. */
+function emitOptionalChainCall(
+  receiver: Emission,
+  argumentBindings: readonly string[],
+  call: { readonly fn: string; readonly monadic: boolean; readonly args: readonly string[] },
+  payload: string,
+  result: "wrap" | "flatten" | "unit",
+  ctx: DeclarationScope,
+): Emission {
+  const applied = [call.fn, ...call.args].join(" ")
+  const term = call.args.length === 0 ? call.fn : `(${applied})`
+  if (!call.monadic && argumentBindings.length === 0 && result === "wrap") {
+    // Lean core name, `_root_`-qualified (T-P2-55). A pure row that already returns an option (no such row today) takes
+    // the general form below: `pure` of its application.
+    return { bindings: receiver.bindings, doc: raw(`(_root_.Option.map (fun ${payload} => ${term}) ${arg(receiver.doc)})`) }
+  }
+  const bound = bindMonadic("chain", "", ctx)
+  const value = ctx.names.fresh("res")
+  const run = call.monadic ? [`let ${result === "unit" ? "_" : value} ← ${applied}`] : []
+  const plain = call.monadic ? value : term
+  const last = result === "unit" ? "pure ()" : result === "wrap" ? `pure (some ${plain})` : `pure ${plain}`
+  return {
+    bindings: [
+      ...receiver.bindings,
+      `${bound.binding}match ${render(receiver.doc)} with`,
+      `  | none => pure ${result === "unit" ? "()" : "none"}`,
+      `  | some ${payload} => do`,
+      ...indentBlock([...argumentBindings, ...run, last], 4),
+    ],
+    doc: ident(bound.name),
+  }
 }
 
 /** The signature of the module function a `v:` id names — of this module

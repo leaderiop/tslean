@@ -1,6 +1,8 @@
 // Call continuations of an optional chain: a method on `o?.a` has an `Option`
-// receiver, which no row accepts. The translator refuses these (TSL-E500)
-// instead of emitting Lean that does not elaborate.
+// receiver. The translator maps the call over it, inside the `some` branch
+// (T-BLT-12), instead of applying the call to the `Option`; the values are
+// compared with Node in `optional-chain-calls.test.ts`. T-BLT-10 refused these
+// shapes (TSL-E500) until then; `optional-length.test.ts` asserts they emit.
 export function mapped(o: { readonly a: number[] } | undefined): number[] | undefined {
   return o?.a.map((x) => x + 1)
 }

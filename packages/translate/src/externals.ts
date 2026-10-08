@@ -74,7 +74,12 @@ function generalisedType(type: TsirType, vars: Map<string, string>): string {
 }
 
 /** The signature-keyed external for one call site. `receiver` is the type of
- * the value a member call is called on; it becomes the first parameter. */
+ * the value a member call is called on; it becomes the first parameter. A
+ * receiver that is an option is an optional-chain receiver (`o?.a.f(x)`, T-BLT-12):
+ * the external runs only when the chain is present, so its parameter is the
+ * payload and its result is the type of the whole chain (`result`, already
+ * `T | undefined`). The emitter and `collectExternalSignatures` both call this,
+ * so the name a module calls is still the name `External.lean` declares. */
 export function externalSignature(
   id: string,
   args: readonly TsirType[],
@@ -82,7 +87,8 @@ export function externalSignature(
   receiver?: TsirType,
 ): ExternalSignature {
   const vars = new Map<string, string>()
-  const params = (receiver === undefined ? args : [receiver, ...args]).map((a, i) => `(p${i} : ${generalisedType(a, vars)})`)
+  const member = receiver !== undefined && receiver.k === "option" ? receiver.some : receiver
+  const params = (member === undefined ? args : [member, ...args]).map((a, i) => `(p${i} : ${generalisedType(a, vars)})`)
   const resultText = `TsLean.JsResult ε ${generalisedType(result, vars)}`
   const signature = `${params.join(" ")} : ${resultText}`.trim()
   const hash = createHash("sha256").update(signature).digest("hex").slice(0, 8)

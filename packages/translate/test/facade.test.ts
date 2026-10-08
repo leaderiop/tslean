@@ -3,7 +3,7 @@ import { FORM_IDS } from "@ts-lean/tsir/builtins"
 import type { FormId } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { isMonadic } from "../src/expr.ts"
-import { FACADE, facadeNames } from "../src/facade.ts"
+import { FACADE, facadeMonadic, facadeNames } from "../src/facade.ts"
 import type { FacadeCall, FacadeEmission } from "../src/facade.ts"
 import { TranslatorRefusal } from "../src/refusal.ts"
 import { pathToFileURL } from "node:url"
@@ -75,6 +75,21 @@ describe("FACADE is complete and keyed by form", () => {
         }
       }
     }
+  })
+})
+
+describe("rows that return an option (T-BLT-12: the optional-chain call flattens them instead of wrapping)", () => {
+  it("exactly the find forms declare optionalResult; every other row's application is wrapped in `some` under a chain", () => {
+    const withOption = FORM_IDS.filter((form) => FACADE[form].optionalResult === true)
+    expect(withOption).toEqual(["Array.find", "Array.find:idx"])
+  })
+
+  it("facadeMonadic reads the row on the payload of an optional-chain receiver (a number set is fallible, a string set is not)", () => {
+    const types = { resolve: (type: TsirType): TsirType => type }
+    const chainHas = (elem: TsirType): Extract<TsirExpr, { readonly k: "libCall" }> =>
+      ({ k: "libCall", model: "lib:es/Set#prototype.has", form: "Set.has", receiver: { k: "var", ref: "l:s", type: { k: "option", some: setOf(elem), none: "undef" } }, args: [{ k: "var", ref: "l:x", type: elem }], type: { k: "option", some: BOOL, none: "undef" } }) as unknown as Extract<TsirExpr, { readonly k: "libCall" }>
+    expect(facadeMonadic(chainHas(STR), types)).toBe(false)
+    expect(facadeMonadic(chainHas(NUM), types)).toBe(true)
   })
 })
 

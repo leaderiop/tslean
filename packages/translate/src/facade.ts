@@ -34,6 +34,11 @@ export interface FacadeRow {
   /** Every `TsLean` name `emit` may produce; `facade.test.ts` checks each one exists in real Lean. */
   readonly names: readonly string[]
   readonly emit: (call: FacadeCall) => FacadeEmission | TranslatorRefusal
+  /** The application's Lean result is itself an `Option` (`xs.find(f)` returns `T | undefined`). The call's TSIR type
+   * says the same on a plain receiver, but under an optional chain it is `T | undefined` whether or not the member
+   * returns an option (`undefined` is one value), so the chain lowering (`emitOptionalChainCall`, T-BLT-12) reads it
+   * here: a row that returns an option is flattened into the chain's value, any other is wrapped in `some`. */
+  readonly optionalResult?: true
 }
 
 const JS_KEY_NUM = "TsLean.JsKey.num"
@@ -82,8 +87,8 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Array.map:idx": receiverLast("TsLean.Array.mapIdxM"),
   "Array.filter": receiverLast("TsLean.Array.filterM"),
   "Array.filter:idx": receiverLast("TsLean.Array.filterIdxM"),
-  "Array.find": receiverLast("TsLean.Array.findM"),
-  "Array.find:idx": receiverLast("TsLean.Array.findIdxM"),
+  "Array.find": { ...receiverLast("TsLean.Array.findM"), optionalResult: true },
+  "Array.find:idx": { ...receiverLast("TsLean.Array.findIdxM"), optionalResult: true },
   "Array.some": receiverLast("TsLean.Array.someM"),
   "Array.some:idx": receiverLast("TsLean.Array.someIdxM"),
   "Array.every": receiverLast("TsLean.Array.everyM"),
@@ -202,12 +207,15 @@ export function facadeMonadic(call: Extract<TsirExpr, { readonly k: "libCall" }>
   const form = call.form
   if (form === null) return true
   const operands = call.args.map(() => "_")
+  // Under an optional chain the row is applied to the chain's payload (`o?.a.f(x)`: `f` runs on `o.a`).
+  const receiver = call.receiver === null ? null : types.resolve(call.receiver.type)
+  const receiverType = receiver !== null && receiver.k === "option" ? types.resolve(receiver.some) : receiver
   const emitted = FACADE[form].emit({
     form,
     receiver: call.receiver === null ? null : "_",
     args: operands,
     bareArgs: operands,
-    receiverType: call.receiver === null ? null : types.resolve(call.receiver.type),
+    receiverType,
     argTypes: call.args.map((a) => a.type),
     resultType: types.resolve(call.type),
   })
