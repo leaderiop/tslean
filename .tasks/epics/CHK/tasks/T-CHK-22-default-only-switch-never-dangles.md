@@ -3,7 +3,7 @@ id: T-CHK-22
 title: "A `switch` with only a default arm emits well-formed Lean (no dangling `else`), whether or not the TSIR is synthetic"
 phase: CHK
 lane: translate
-status: claimed
+status: in-progress
 owner: impl-T-CHK-22
 claimed_at: 2026-10-08T10:20Z
 size: S
@@ -13,6 +13,8 @@ human_gate: null
 touches:
   - "packages/translate/src/stmt.ts"
   - "packages/translate/test/switch-default-only.test.ts"
+  - "packages/translate/test/fixtures/switch-default-only/input.ts"
+  - "packages/translate/test/fixtures/switch-default-only/tsconfig.json"
 kpis: []
 adrs: []
 evidence: []

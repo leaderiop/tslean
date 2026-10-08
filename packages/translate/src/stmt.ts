@@ -458,8 +458,16 @@ function emitSwitch(stmt: Extract<TsirStmt, { readonly k: "switch" }>, ctx: Decl
     lines.push(...pad(arm.body))
   })
   if (stmt.default !== null) {
-    lines.push(...pad(["else"]))
-    lines.push(...pad(block(emitBlock(stripSwitchBreaks(stmt.default), ctx, inner).lines)))
+    const defaultLines = emitBlock(stripSwitchBreaks(stmt.default), ctx, inner).lines
+    // No arm opened an `if`: the default is the whole switch and its statements run in place (the scrutinee's
+    // bindings, emitted above, still run once, in order). An `else` here would dangle, or worse bind to the
+    // `if` the previous statement ended with. A binding the default declares is renamed apart from every
+    // visible one (`scoped-names.ts`), so it cannot capture a later read.
+    if (arms.length === 0) lines.push(...defaultLines)
+    else {
+      lines.push(...pad(["else"]))
+      lines.push(...pad(block(defaultLines)))
+    }
   }
   return lines
 }

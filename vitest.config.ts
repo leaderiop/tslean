@@ -97,6 +97,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/shadowing.test.ts",
   "packages/translate/test/shapes.test.ts",
   "packages/translate/test/spread-merge.test.ts",
+  "packages/translate/test/switch-default-only.test.ts",
   "packages/translate/test/throw-values.test.ts",
   "packages/translate/test/translation.test.ts",
   "packages/translate/test/tuples.test.ts",
