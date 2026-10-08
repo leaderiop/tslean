@@ -33,6 +33,7 @@
 | C06.7 | The DRT oracle protocol has no post-state channel, so declared-mutated declarations are harness failures and backward functions cannot be validated | **T-RUN-06** |
 | C06.8 | A fault that belongs to no call (an unhandled rejection or timer throw after a call returned) is attributed to the next head call as `runner: died` and a neighbour's completed reply can be lost; D-06 does not say what a no-owner fault becomes | **T-RUN-08** |
 | C06.11 | `scripts/drt-mutation.mjs` has no post-state mutant class (a dropped write-back, a stale throw-path post-state, swapped post-states, a short post list), and the committed corpus has no backward function to mutate | **T-RUN-11** |
+| C06.12 | The post-state mutant class has no `post-long` mutant, `main()`'s `0 targets` exit and the `error` status are untested, the corpus path never runs for real, and the per-class synthetic fallback is undecided | **T-RUN-12** |
 
 ## Task graph
 
@@ -85,6 +86,7 @@ flowchart LR
 - **T-RUN-07** (regenerate `.reports/tsl/drt/mutation.json`, filed 2026-10-04) now runs after every epic that can change the corpus text, because the full regeneration takes about 6 hours at `--jobs 3` and a report made before a later corpus change is stale again; it also carries the staleness gate (see its file). T-RUN-EXIT depends on it.
 - **T-RUN-08** (a fault that belongs to no call; D-06 Amendment A1 plus the runner change; filed 2026-10-05 from the T-RUN-01 reviewer's open D-06 question, previously prose in the T-RUN-01 handoff only) depends on T-RUN-01 and touches only `drt/src/tsrunner.ts` and its tests, so it overlaps no other open task. T-RUN-EXIT depends on it.
 - **T-RUN-11** (a post-state mutant class in `scripts/drt-mutation.mjs`, filed 2026-10-08 from the T-RUN-06 implementer's follow-ups) follows T-RUN-06 and precedes T-RUN-07, which regenerates the report and must hash the synthetic backward program the class targets; T-RUN-EXIT depends on it.
+- **T-RUN-12** (the T-RUN-11 gaps: a `post-long` mutant, a spawn test of `main()`'s `0 targets` exit and the `error` status, the corpus path run on a corpus-shaped root, the per-class fallback decided; filed 2026-10-08 from the T-RUN-11 reviewer's open items) follows T-RUN-11 and precedes T-RUN-07, which regenerates the report once the class set is final (`depends_on` edge added in the filing commit; T-RUN-12 touches only `scripts/drt-mutation.mjs`, its `.d.mts`, the already-spawning `tests/drt-mutation-post-state.test.ts` and the shared builder, so it adds no `vitest.config.ts` edge); T-RUN-EXIT depends on it.
 
 **Cross-epic edges (added by the planner):**
 - T-RUN-01 edits `packages/drt/test/run.test.ts` (in `touches`), which constructs `ModuleWorker` at `:131, :243, :259`. T-PIPE-05 later moves that file's corpus section into `packages/cli/test/drt-gate.test.ts`; the edge `T-PIPE-05 depends_on T-RUN-01` orders them (critical path unchanged).

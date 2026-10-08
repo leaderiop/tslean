@@ -53,7 +53,9 @@ When BLT is done, adding a built-in means one catalogue row, one `FACADE` entry,
 | C03.37 | Negligible lexer misreads of the id-literal gate (`yield`, `await`, `async function () {}`, `class {}`) | T-BLT-30 |
 | C03.38 | The front selects no call form on the payload of an option receiver (`o?.a.includes(x)` stays an opaque `extCall`); the chain-versus-member result is decided per row instead of once | T-BLT-31 |
 | C03.39 | `c \|\| p` with a boolean `c` and `p: boolean \| undefined` emits `if` over an `Option Bool` (Lean rejects it); `c && p` is refused | T-BLT-32 |
-| C03.40 | Spec notes: the in-chain `!` is absorbed by the chain (Node throws, Lean yields `undefined`); the two chain-call `TSL-E500` refusals are not in the spec 008 list | T-BLT-33 |
+| C03.40 | Spec notes: the in-chain `!` is absorbed by the chain (Node throws, Lean yields `undefined`); the `TSL-E500` refusals of T-BLT-12 (two chain-call) and T-BLT-15 (nested option, `T \| null` elements) are not in the spec 008 list | T-BLT-33 |
+| C03.41 | Valid TypeScript that translates but Lean rejects: `xs[i] ?? d` with `d: number \| undefined`, `reduce<number \| undefined>` with `??` (TSL-E512), `xs.filter(x => x !== undefined)` (inferred type predicate) | T-BLT-34 |
+| C03.42 | No test fails when a pure element-reading `FACADE` row forgets `elementResult` (T-BLT-15 mutant M13) | T-BLT-34 |
 
 ## Decisions
 - **D-03, the catalogue design (Option A′).**
@@ -158,6 +160,7 @@ Grey nodes are other epics or `.plan` tasks. Edges into grey nodes show which la
 - **Early start.** T-BLT-01 can start as soon as T-SRC-01 lands (wave 1). It changes no consumer, so it runs in parallel with the FLOW, CHK and SRC front work.
 - **T-BLT-18, T-BLT-19** (filed 2026-10-05 under PROTOCOL §6.5 from the T-BLT-06 handoff and review). T-BLT-18 adds a corpus module with a `pkg:` libCall expression so `form: null` is covered by a golden; T-BLT-19 fixes the stale `tsir/0.3` text in specs 005 and 013 (CCR-EL-204) and decides, by documenting it, that a migrated 0.2 document keeps the producer's `contentHash` (no re-hash). The T-BLT-06 test survivors (too-few arguments, `{types}`, alias-following `declResolver`, form-less `libCallThrows`) are an amendment of T-BLT-07.
 - **T-BLT-31, T-BLT-32, T-BLT-33** (filed 2026-10-08 under PROTOCOL §6.5 from the T-BLT-12 implementer's and reviewer's open items). T-BLT-31 is the front/catalogue half of T-BLT-12 (form selection on the payload of an option receiver, the chain-versus-member result decided once in `@ts-lean/tsir/builtins` with no schema change) and carries the reviewer's broad probe rows as committed test rows; it is ordered after every open task that touches `translate/src/expr.ts`, `front/src/lower/expr.ts`, `forms.ts`, `flow-facts.ts` or `catalogue.ts` (V8). T-BLT-32 (`c || p` / `c && p` with an `Option Bool` operand, pre-existing, loud) follows T-BLT-31 on `translate/src/expr.ts`. T-BLT-33 is a documentation task with one CCR (specs 016 and 008) and a pin test; it depends only on T-BLT-12. The optional-call callee (`f?.(x)`, a narrowed option callee) stays T-FLOW-17's, and `xs[i]?.[0]` over `(T[] | undefined)[]` was added to T-BLT-15's rows.
+- **T-BLT-33 amended, T-BLT-34 filed** (2026-10-08, PROTOCOL §6.5, from the T-BLT-15 reviewer's open items). T-BLT-33 (still `todo`, unclaimed) also names T-BLT-15's two `TSL-E500` refusals (a nested option, an array of `T | null`) in the spec 008 trigger list, same CCR; it now depends on T-BLT-15 as well. T-BLT-34 is the translator task for the three loud, pre-existing option shapes Lean rejects (`xs[i] ?? d` with an option `d`, `reduce` with an option accumulator, `filter` by an inferred type predicate), with Node-vs-Lean rows in `nested-option.test.ts` (already spawning, so no `vitest.config.ts` edge), plus the derived `elementResult` pin in `facade.test.ts` (M13). It follows T-BLT-31 and T-BLT-32 on `translate/src/expr.ts`, `facade.ts` and `facade.test.ts` (V8).
 
 ## Expected CCRs
 One CCR per spec-changing task, reserved at claim (PROTOCOL §8):
@@ -169,7 +172,7 @@ One CCR per spec-changing task, reserved at claim (PROTOCOL §8):
 | T-BLT-07 | `014-jsarray-semantics.md` §6.3 | The facade table is keyed by the recorded form |
 | T-BLT-19 | `005-tsir-v0.md` §1, §8.2; `013-tsl-report.md` example | CCR-EL-204: stale `tsir/0.3` text; migrated `contentHash` |
 | T-BLT-08 | `015-jscollections-semantics.md` §2/§3; `016-construct-coverage.md`; `008-tsl-diagnostics.md` (append-only) | Constructor forms; TSL-E205 details |
-| T-BLT-33 | `016-construct-coverage.md` (`NonNullExpression`); `008-tsl-diagnostics.md` (`TSL-E500` triggers) | The in-chain `!` is absorbed by the chain; the two chain-call refusals named |
+| T-BLT-33 | `016-construct-coverage.md` (`NonNullExpression`); `008-tsl-diagnostics.md` (`TSL-E500` triggers) | The in-chain `!` is absorbed by the chain; the two chain-call refusals and T-BLT-15's two (nested option, `T \| null` elements) named |
 
 T-BLT-09 edits only process documents (`.plan/PROTOCOL.md`, `.plan/CONVENTIONS.md`, a merge-gate row in `spec/process/definitions-of-done.md`). No ADR changes (D-03 "Spec and ADR impact").
 
