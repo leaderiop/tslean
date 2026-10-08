@@ -159,6 +159,38 @@ describe("the post-state mutants of the synthetic backward program (enumeration 
     expect(enumeratePostState([{ file: "Demo.lean", text }]).map((x) => x.op)).toEqual(["post-ok-stale", "post-ok-stale"])
   })
 
+  it("a swap of names of different lengths exchanges both ranges of the same line (offsets do not drift)", () => {
+    const text = [
+      "namespace Demo",
+      "-- generated from demo.ts — do not edit",
+      "def two (a : T) (longer_name : T) : TsLean.JsResult (E × T × T) (TsLean.JsNum × T × T) :=",
+      "  do",
+      "    let mut a := a",
+      "    let mut longer_name := longer_name",
+      "    return (v, (a, longer_name))",
+      '    throwJs ((enc "x"), (a, longer_name))',
+      "end Demo",
+    ].join("\n")
+    const swapped = enumeratePostState([{ file: "Demo.lean", text }]).find((m) => m.op === "post-swapped")!
+    const out = postMutantTexts(swapped, new Map([["Demo.lean", text]])).get("Demo.lean")!
+    expect(out).toContain("    return (v, (longer_name, a))")
+    expect(out).toContain('    throwJs ((enc "x"), (longer_name, a))')
+    expect(swapped.edits.map((e) => e.line)).toEqual([7, 8])
+  })
+
+  it("a tuple followed by more text is not the post-state of a return", () => {
+    const text = [
+      "namespace Demo",
+      "-- generated from demo.ts — do not edit",
+      "def tail (c : T) : TsLean.JsResult (E × T) (TsLean.JsNum × T) :=",
+      "  do",
+      "    let mut c := c",
+      "    return (c.n, c).fst",
+      "end Demo",
+    ].join("\n")
+    expect(enumeratePostState([{ file: "Demo.lean", text }])).toEqual([])
+  })
+
   it("a name is not a site: renaming the declarations and parameters changes no site count", () => {
     const renamed = LEAN.map((f) => ({ file: f.file, text: f.text.replaceAll("bump", "rename_a").replaceAll("drain", "rename_b").replaceAll(/\bc\b/g, "cc").replaceAll(/\bsrc\b/g, "from_").replaceAll("setLevel", "zz") }))
     const found = enumeratePostState(renamed)
@@ -345,6 +377,16 @@ describe("judgePost: a mutant is killed only by the divergence its class expects
     expect(caller.status).toBe("survived")
     expect(caller.detail).toContain("saw: confirmed ok/ok")
     expect(judgePost(m, report([])).status).toBe("survived")
+  })
+
+  it("a divergence of the right kind on ANOTHER declaration, or a harness record on a class that expects a divergence, is not a kill", () => {
+    expect(judgePost(mutant("post-ok-stale"), report([div("v:backward.ts#useBump", "post/ok")])).status).toBe("survived")
+    expect(judgePost(mutant("post-ok-stale"), report([div("v:backward.ts#bump", "post/throw"), div("v:backward.ts#peek", "post/ok")])).status).toBe("survived")
+    const record = { key: "v:backward.ts#bump", caseIndex: 0, input: [], detail: "harness" }
+    for (const op of ["post-ok-stale", "post-throw-stale", "post-swapped"] as const) {
+      const m = mutant(op)
+      expect(judgePost(m, report([], [{ ...record, key: m.key }])).status, op).toBe("survived")
+    }
   })
 
   it("post-throw-stale needs post/throw; post-swapped accepts either post kind", () => {
