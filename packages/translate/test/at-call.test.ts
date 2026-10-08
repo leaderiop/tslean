@@ -155,9 +155,9 @@ describe("`xs.at(i)` / `s.at(i)` are their own row, in the real Lean compiler ag
     expect(JSON.stringify(mod.functions.find((f) => f.name === "bothArr")!.body)).toContain('"k":"index"')
   })
 
-  it("an array whose elements may be undefined keeps the opaque external (the row would be a silently wrong nested option; T-BLT-15 flattens)", async () => {
+  it("an array whose elements may be undefined is the `Array.at` form too (T-BLT-15 joins the nested option; its rows are in nested-option.test.ts)", async () => {
     const mod = await fixture(`${DIR}/optional/input.ts`)
-    expect(callsOf(mod, "optionalElements").map((c) => c.k)).toEqual(["extCall"])
+    expect(callsOf(mod, "optionalElements").map((c) => (c.k === "libCall" ? c.form : c.k))).toEqual(["Array.at"])
     expect(callsOf(mod, "plainElements").map((c) => (c.k === "libCall" ? c.form : c.k))).toEqual(["Array.at"])
   })
 

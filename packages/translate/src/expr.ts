@@ -218,6 +218,9 @@ export interface ConversionOverride {
  * emitted). A value at no site, and an opaque thrown value (encoded by `thrownValue`, not converted), are emitted as
  * they are. */
 export function emitExpr(expr: TsirExpr, ctx: DeclarationScope, override: ConversionOverride = {}): Emission {
+  // The class guard (T-BLT-15): no expression has the Lean type `Option (Option _)`.
+  // (A node the translator synthesises, such as a `switch` arm's `eq`, carries no recorded type.)
+  if ((expr as { readonly type?: TsirType }).type !== undefined) assertNoNestedOption(expr.type, declResolver(declsOf(ctx)), `the \`${expr.k}\` expression`)
   const emitted = emitExprInner(expr, ctx)
   const site = siteOf(ctx.flows, expr)
   if (site === undefined || (site.rule === "thrown" && thrownErrName(ctx) === "TsLean.TslValue")) return emitted
@@ -537,6 +540,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       }
       const receiver = expr.receiver === null ? null : emitExpr(expr.receiver, ctx)
       const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
+      // An element-reading row (`find`, `at`) over `(W | undefined)[]` returns `Option (Option W)`: joined (T-BLT-15).
+      const elementOption = FACADE[form].elementResult === true && expr.receiver !== null ? elementOptionOf(expr.receiver.type, types, `the library call \`${expr.model}\``) : undefined
       // The row's result type: on a chain the node's type is `U | undefined`, and a row that does not itself return an
       // option (every row but the `find` ones, `optionalResult`) has the payload `U` as its own.
       const resultType = types.resolve(expr.type)
@@ -563,14 +568,14 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         }
         const payload = ctx.names.fresh("v")
         const plain = rowCall(payload)
-        return emitOptionalChainCall(receiver!, bindings, { fn: plain.fn, monadic: plain.monadic, args: plain.args }, payload, wraps ? "wrap" : "flatten", ctx)
+        return emitOptionalChainCall(receiver!, bindings, { fn: plain.fn, monadic: plain.monadic, args: plain.args }, payload, wraps ? "wrap" : "flatten", ctx, elementOption !== undefined)
       }
       const { fn, monadic, args: all } = rowCall(receiver === null ? null : arg(receiver.doc))
       const applied = [fn, ...all].join(" ")
       const allBindings = [...(receiver?.bindings ?? []), ...bindings]
-      if (!monadic) return { bindings: allBindings, doc: raw(all.length === 0 ? fn : `(${applied})`) }
+      if (!monadic) return { bindings: allBindings, doc: flattenOption(raw(all.length === 0 ? fn : `(${applied})`), elementOption) }
       const bound = bindMonadic(fn.split(".").pop() ?? "lib", applied, ctx)
-      return { bindings: [...allBindings, bound.binding], doc: ident(bound.name) }
+      return { bindings: [...allBindings, bound.binding], doc: flattenOption(ident(bound.name), elementOption) }
     }
     case "extCall": {
       // The receiver of a member call is the external's first argument and is
@@ -1016,15 +1021,19 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
   const chained = expr.arr.type.k === "option"
   const receiver = expr.arr.type.k === "option" ? expr.arr.type.some : expr.arr.type
   const fn = receiver.k === "str" ? "TsLean.JsString.get" : "TsLean.Array.getIndex"
+  // `xs: (W | undefined)[]`: `getIndex` is `Option (Option W)`, and an element `undefined` and an index out of range are
+  // one JavaScript value, so the read is joined here, once, for the plain, the chained and the effectful form below.
+  const elementOption = elementOptionOf(expr.arr.type, declResolver(declsOf(ctx)), "an array index read")
+  const element = (a: LeanDoc, i: LeanDoc): LeanDoc => flattenOption(app(ident(fn), a, i), elementOption)
   let bindings: readonly string[]
   let read: LeanDoc
   if (!chained) {
     bindings = [...arr.bindings, ...idx.bindings]
-    read = app(ident(fn), arr.doc, idx.doc)
+    read = element(arr.doc, idx.doc)
   } else if (idx.bindings.length === 0) {
     const present = ctx.names.fresh("present")
     bindings = arr.bindings
-    read = app(ident("Option.bind"), arr.doc, lambda([present], app(ident(fn), ident(present), idx.doc)))
+    read = app(ident("Option.bind"), arr.doc, lambda([present], element(ident(present), idx.doc)))
   } else {
     // The index has bindings (it can fail): they run only on a present receiver.
     const present = ctx.names.fresh("present")
@@ -1033,7 +1042,7 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
       ...arr.bindings,
       `${at.binding}match ${render(arr.doc)} with`,
       `  | some ${present} => do`,
-      ...indentBlock([...idx.bindings, `pure (${fn} ${present} ${arg(idx.doc)})`], 4),
+      ...indentBlock([...idx.bindings, `pure ${arg(element(ident(present), idx.doc))}`], 4),
       "  | none => pure none",
     ]
     read = ident(at.name)
@@ -1041,6 +1050,46 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
   if (!unwrap || isOptionType(expr.type) || isNilType(expr.type)) return { bindings, doc: read }
   const some = bindMonadic("idx_some", `${arg(read)}.getDM (${NARROW_FAIL})`, ctx)
   return { bindings: [...bindings, some.binding], doc: ident(some.name) }
+}
+
+/** T-BLT-15, the ONE place a nested option is decided: the element type of an array receiver (aliases followed, an
+ * optional-chain receiver looked through), when it is itself an option, as that option; `undefined` for any other receiver.
+ * The decision is made from the TSIR type, never from emitted text.
+ *
+ * JavaScript has one `undefined`: an element `undefined` and an index out of range (or a `find` that misses) are the same
+ * value, so the Lean read of an element, `Option (Option W)`, is joined to `Option W`. That is only sound when the element's
+ * own absent value IS `undefined`; an element `W | null` would conflate `null` with the absent index, so it is refused
+ * (the front never produces one: `W | null | undefined` is TSL-E123). A payload that is an option too is refused, loud:
+ * no path may emit a nested option. */
+function elementOptionOf(receiver: TsirType, types: TypeResolver, construct: string): Extract<TsirType, { readonly k: "option" }> | undefined {
+  const resolved = types.resolve(receiver)
+  const array = resolved.k === "option" ? types.resolve(resolved.some) : resolved
+  if (array.k !== "array") return undefined
+  const element = types.resolve(array.elem)
+  if (element.k !== "option") return undefined
+  if (element.none !== "undef") {
+    return refuse("TSL-E500", `${construct} over an array whose elements are \`T | ${element.none === "null" ? "null" : "null | undefined"}\` has no emission: \`null\` and the absent \`undefined\` would become one value`)
+  }
+  assertNoNestedOption(element, types, `${construct} over an array whose elements are options of options`)
+  return element
+}
+
+/** The structural guard of the class (T-BLT-15): a TSIR type whose Lean type would be `Option (Option _)` has no
+ * emission. `leanType` maps an `option` to `Option`, so an option of an option is the nested option; the front never
+ * records one (a union has one `undefined`), the flatten removes the ones a read creates, and this refuses any other path
+ * loudly, naming the construct. */
+function assertNoNestedOption(type: TsirType, types: TypeResolver, construct: string): void {
+  const resolved = types.resolve(type)
+  if (resolved.k === "option" && types.resolve(resolved.some).k === "option") {
+    refuse("TSL-E500", `${construct} has a nested option type (\`Option (Option _)\`): \`undefined\` is one value in JavaScript, so the model has one absent value per type`)
+  }
+}
+
+/** Join `Option (Option W)` into `Option W` (`_root_.Option.join`, T-P2-55) when the element read is nested
+ * ({@link elementOptionOf}); the read as it is otherwise. The single flatten point: `emitIndex`, the element-reader rows
+ * (`FacadeRow.elementResult`) and the optional-chain helper all go through it. */
+function flattenOption(read: LeanDoc, elementOption: TsirType | undefined): LeanDoc {
+  return elementOption === undefined ? read : app(ident("_root_.Option.join"), read)
 }
 
 type TupleType = Extract<TsirType, { readonly k: "tuple" }>
@@ -1242,6 +1291,8 @@ function emitOptionalChainCall(
   payload: string,
   result: "wrap" | "flatten" | "unit",
   ctx: DeclarationScope,
+  /** The row's own result is `Option (Option W)` (an element reader over `(W | undefined)[]): joined into the chain's value. */
+  joined = false,
 ): Emission {
   const applied = [call.fn, ...call.args].join(" ")
   const term = call.args.length === 0 ? call.fn : `(${applied})`
@@ -1254,7 +1305,7 @@ function emitOptionalChainCall(
   const value = ctx.names.fresh("res")
   const run = call.monadic ? [`let ${result === "unit" ? "_" : value} ← ${applied}`] : []
   const plain = call.monadic ? value : term
-  const last = result === "unit" ? "pure ()" : result === "wrap" ? `pure (some ${plain})` : `pure ${plain}`
+  const last = result === "unit" ? "pure ()" : result === "wrap" ? `pure (some ${plain})` : `pure ${joined ? `(_root_.Option.join ${plain})` : plain}`
   return {
     bindings: [
       ...receiver.bindings,

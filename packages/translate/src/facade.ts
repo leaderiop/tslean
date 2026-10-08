@@ -39,6 +39,11 @@ export interface FacadeRow {
    * returns an option (`undefined` is one value), so the chain lowering (`emitOptionalChainCall`, T-BLT-12) reads it
    * here: a row that returns an option is flattened into the chain's value, any other is wrapped in `some`. */
   readonly optionalResult?: true
+  /** The Lean result is `Option E` for `E` the receiver's ELEMENT (`xs.find(f)`, `xs.at(i)`: an element of the receiver or
+   * absent). When `E` is itself an option (`(W | undefined)[]`) that is `Option (Option W)` while an element `undefined`
+   * and an absent one are one JavaScript value, so the emitter joins it (`flattenOption`, T-BLT-15). Implies
+   * `optionalResult`; `String.at` is not one (a string's element is a string, never an option). */
+  readonly elementResult?: true
 }
 
 const JS_KEY_NUM = "TsLean.JsKey.num"
@@ -87,8 +92,8 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Array.map:idx": receiverLast("TsLean.Array.mapIdxM"),
   "Array.filter": receiverLast("TsLean.Array.filterM"),
   "Array.filter:idx": receiverLast("TsLean.Array.filterIdxM"),
-  "Array.find": { ...receiverLast("TsLean.Array.findM"), optionalResult: true },
-  "Array.find:idx": { ...receiverLast("TsLean.Array.findIdxM"), optionalResult: true },
+  "Array.find": { ...receiverLast("TsLean.Array.findM"), optionalResult: true, elementResult: true },
+  "Array.find:idx": { ...receiverLast("TsLean.Array.findIdxM"), optionalResult: true, elementResult: true },
   "Array.some": receiverLast("TsLean.Array.someM"),
   "Array.some:idx": receiverLast("TsLean.Array.someIdxM"),
   "Array.every": receiverLast("TsLean.Array.everyM"),
@@ -113,7 +118,7 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   // an index out of range is `undefined` (`none`), a fractional index fails `nonIntegral`. The ONLY row that reaches
   // `atIndex`: the bracket read `xs[i]` is `getIndex` (T-BLT-13). Fallible (`JsResult`); the Lean result is already
   // the `T | undefined` option.
-  "Array.at": { ...receiverFirst("TsLean.Array.atIndex"), optionalResult: true },
+  "Array.at": { ...receiverFirst("TsLean.Array.atIndex"), optionalResult: true, elementResult: true },
   // `xs.concat(ys)` for an array of the receiver's element type: pure `++`.
   "Array.concat": pureFirst("TsLean.Array.concat"),
   "Array.includes:num": withEquality("TsLean.Array.includesM", "TsLean.Array.sameValueZeroNumM"),

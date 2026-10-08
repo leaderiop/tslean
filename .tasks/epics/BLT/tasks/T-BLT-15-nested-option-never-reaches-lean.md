@@ -3,7 +3,7 @@ id: T-BLT-15
 title: "An `Option (Option T)` never reaches Lean: indexing an array of optionals and optional chains over it flatten (`undefined` is one value) or are refused"
 phase: BLT
 lane: translate
-status: claimed
+status: in-progress
 owner: impl-T-BLT-15
 claimed_at: 2026-10-08T08:53:27Z
 size: M

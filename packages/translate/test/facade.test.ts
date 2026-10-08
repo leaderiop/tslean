@@ -84,6 +84,13 @@ describe("rows that return an option (T-BLT-12: the optional-chain call flattens
     expect(withOption).toEqual(["Array.find", "Array.find:idx", "Array.at", "String.at"])
   })
 
+  it("exactly the rows that read an ELEMENT of the receiver declare elementResult (T-BLT-15: joined over `(W | undefined)[]`); String.at does not", () => {
+    const elementReaders = FORM_IDS.filter((form) => FACADE[form].elementResult === true)
+    expect(elementReaders).toEqual(["Array.find", "Array.find:idx", "Array.at"])
+    // an element row returns an option, so it is an optionalResult row too
+    for (const form of elementReaders) expect(FACADE[form].optionalResult, form).toBe(true)
+  })
+
   it("facadeMonadic reads the row on the payload of an optional-chain receiver (a number set is fallible, a string set is not)", () => {
     const types = { resolve: (type: TsirType): TsirType => type }
     const chainHas = (elem: TsirType): Extract<TsirExpr, { readonly k: "libCall" }> =>

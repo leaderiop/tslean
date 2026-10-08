@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-014 |
-> | Revision | 1.8 |
+> | Revision | 1.9 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.9 (2026-10-08): CCR-EL-224 — T-BLT-15 (C03.16; D-03) states the element-option rule of §3 and emits it. For an array whose elements are `W \| undefined`, `a[i]`, `a.at(i)` and `a.find(f)` read `Option W`, not `Option (Option W)`: an element `undefined` and an index out of range (or a `find` that misses) are the same JavaScript value, so the Lean read of an element, `Option (Option W)`, is joined (`Option.join`) at one point in the translator. Before this change the nested option was loud for a returned result, `?? d`, `x !== undefined` narrowing and a pair, but `const x = a[i]; x === undefined` and `a.at(i) === undefined` elaborated and were silently wrong for an element `undefined` (`isNone` of the outer option). The `Array.at` form is now selected over such an array (the T-BLT-14 refusal is lifted). An element `W \| null` stays outside the model (`null` is not the missing index) and an option of an option is refused TSL-E500. |
 > | Change History | 1.8 (2026-10-08): CCR-EL-223 — T-BLT-14 (C03.15; D-03) gives the `.at()` call its own translator row (§6.3): `xs.at(i)` over an array or a readonly array is the call form `Array.at`, emitted as `TsLean.Array.atIndex` (fallible: a fractional index fails `nonIntegral`), where it was the opaque external; the bracket read `xs[i]` stays `getIndex` and the two constructs are tested side by side on the same inputs (a negative index is `undefined` for `[]` and counts from the end for `.at()`). A tuple receiver, an index that is not a plain number and any other arity stay the opaque external. |
 > | Change History | 1.7 (2026-10-05): CCR-EL-209 — T-BLT-07 (C03.1, C03.2, C03.6; D-03 §8) replaces the registry/row agreement test of §6.3 by a structural guarantee: the translator's facade table (`packages/translate/src/facade.ts`) is keyed by the recorded call form (`libCall.form`) and is complete by type, so a form without a row is a compile error, and the translator no longer re-derives the call shape from the types. No modelled shape changes and the generated Lean is byte-identical. |
 > | Change History | 1.6 (2026-10-05): CCR-EL-203 — T-BLT-06 (C03.6; D-03 §6) names the call forms of every Array row in §6.3: the selected form is recorded on the `libCall` (`libCall.form`, EL-COMP-005 revision 1.15 §6.2, `tsir/0.3`), so the translator reads the shape the front-end modelled instead of re-deriving it from the types. No modelled shape changes. |
@@ -81,6 +82,15 @@ as absent, exactly like JavaScript's string-keyed property lookup missing.
 `slice` bounds and `at` reuse the `ToIntegerOrInfinity` boundary
 ([ECMA-262 §7.1.5](https://tc39.es/ecma262/#sec-tointegerorinfinity)): `nan`
 becomes `+0`, `frac` fails, the infinities clamp.
+
+**Element options.** JavaScript has one `undefined`. When the elements of `a` are
+`W | undefined`, an element `undefined` and an index out of range are the same value, so
+`a[i]` is `Option W`, never `Option (Option W)`: the read of the list, `getIndex` over
+`List (Option W)`, is joined (`Option.join`). The same holds for `a.at(i)` and `a.find(f)`
+(the rows that read an element of the receiver, §6.3). Only the immediate element option is
+joined: `a: (W | undefined)[][]` reads `a[i]` as `Option (List (Option W))`. An element
+`W | null` is not joined (`null` is not the missing index `undefined`, so one `none` would conflate
+them) and its read is refused TSL-E500, as is any other path that would emit `Option (Option _)`.
 
 ## 4. slice, concat, and join
 
@@ -191,7 +201,7 @@ records it on the `libCall` as `form` (EL-COMP-005 §6.2). The `FormId`s of the 
 | `reduce` | `reduce(f, init)`, `f` with two parameters `(accumulator, element)` (`reduceM`) or three `(accumulator, element, index)` with the index typed `number` (`reduceIdxM`); a left fold, the empty array yields `init` | no initial value (the empty-array TypeError is not representable at the facade's error type); a callback that declares `(acc, x, index, array)` |
 | `flat` | no argument (depth 1) | a depth argument |
 | `slice` | zero, one or two arguments of type `number` (an absent start is `0`, an absent end is `length`, §4) | more arguments; a bound typed `number \| undefined` |
-| `at` | exactly one argument of type `number` (`atIndex`: a negative integer counts from the end, `nan` reads the first element, an infinity or an index out of range is `none`, a `frac` index fails `nonIntegral`, §3); the receiver is an array or a readonly array | a tuple receiver (a product, not a list); an index that is not a plain number; no argument |
+| `at` | exactly one argument of type `number` (`atIndex`: a negative integer counts from the end, `nan` reads the first element, an infinity or an index out of range is `none`, a `frac` index fails `nonIntegral`, §3); the receiver is an array or a readonly array (an element type `W \| undefined` reads `Option W`: the row's `Option (Option W)` is joined, §3 element options) | a tuple receiver (a product, not a list); an index that is not a plain number; no argument |
 | `concat` | one argument that is an array of the receiver's element type | an element argument, several arguments, an array of another element type (TypeScript types `xs.concat(y)` with `y` an array as an element when the element type is itself an array, while JavaScript spreads it) |
 | `includes`, `indexOf` | one argument, number elements (`includesM sameValueZeroNumM`, `indexOfM strictNumM`, fallible on two `frac` operands, §5) | `fromIndex`; string, boolean or record elements (identity-keyed membership is refused, EL-COMP-007 R-Identity) |
 | `sort` | `sort()` over `string` elements (`sortDefaultStr`, pure) or `number` elements (`sortDefault`); `sort(cmp)` with a comparator of exactly two parameters over elements that cannot be `undefined` (`sort cmp`, receiver last, §7). The receiver must be a fresh temporary (`[...xs].sort()`), or the declaration is refused (TSL-E313), so the functional result is the whole effect | a comparator-less sort over any other element type (booleans, records, literal unions, aliases the IR does not resolve to `string` or `number`); a comparator with another arity, a rest parameter or no single call signature (an `undefined` comparator included); elements that may be `undefined` (sorted last without a comparison, ECMA-262 §23.1.3.30.1) |

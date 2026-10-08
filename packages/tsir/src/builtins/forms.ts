@@ -281,12 +281,15 @@ const FORMS: Record<FormId, CallForm> = {
     args: { min: 1, max: 1 },
     accepts: (call, types) => {
       if (call.receiver === null || call.receiver.k !== "array") return "the receiver is not an array value"
-      // `Option (Option W)`: for `(W | undefined)[]` the row's Lean result would be `Option (Option W)` while an element
-      // `undefined` and an index out of range are one JavaScript value. Emitted, `xs.at(i) === undefined` would be
-      // `isNone` of the outer option (silently wrong for an element `undefined`) and a returned result would not
-      // elaborate. The shape stays the opaque external until the flatten lands (T-BLT-15).
+      // `(W | undefined)[]` is modelled (T-BLT-15): the row's Lean result is `Option (Option W)` and the translator joins it
+      // (`flattenOption`), because an element `undefined` and an index out of range are one JavaScript value. An element
+      // whose absent value is not `undefined` (`W | null`: `null` is not the missing index), an element that may be
+      // `undefined` in another way (`undefined`, `void`, `opaque`, `lib`, an unresolved `ref`) and an option of an option stay
+      // the opaque external.
       const elem = types.resolve(call.receiver.elem)
-      if (elem.k === "option" || mayHoldUndefined(elem, types)) return "an element type that may be undefined (the missing-index `undefined` and an element `undefined` would be a nested option)"
+      const payload = elem.k === "option" && elem.none === "undef" ? types.resolve(elem.some) : elem
+      if (elem.k === "option" && elem.none !== "undef") return "an element type `T | null` (`null` is not the missing-index `undefined`)"
+      if (payload.k === "option" || mayHoldUndefined(payload, types)) return "an element type that may be undefined in a way the one-level join does not cover"
       return call.args[0] !== undefined && isNumType(call.args[0]) ? undefined : "an `at` index that is not a plain number"
     },
   },
