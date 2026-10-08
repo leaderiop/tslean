@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 13 | 2 | 0 | 0 | 0 | 0 | 21 | 0 | 36 | 57 % |
+| [TRK](epics/TRK/README.md) | 13 | 1 | 0 | 0 | 0 | 0 | 22 | 0 | 36 | 58 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 16 | 0 | 23 | 71 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 12 | 0 | 0 | 0 | 0 | 0 | 19 | 0 | 31 | 63 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 79 % |
 | [SRC](epics/SRC/README.md) | 0 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 6 | 95 % |
-| **all** | 59 | 6 | 0 | 0 | 0 | 0 | 125 | 0 | 190 | 72 % |
+| **all** | 59 | 5 | 0 | 0 | 0 | 0 | 126 | 0 | 190 | 73 % |
 
-Sizes: S = 108, M = 60, L = 22 · remaining effort ≈ 64 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 108, M = 60, L = 22 · remaining effort ≈ 63.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -95,7 +95,7 @@ Sizes: S = 108, M = 60, L = 22 · remaining effort ≈ 64 agent-days (S = ½, M 
 | T29 | The census and check-step 14-determinism read the live `../qadi` working tree, which anot… | T-TRK-29 (`todo`) | open |
 | T30 | Two gaps left by the T-TRK-28 review (its G5): (a) the snippet rules T-TRK-28 wrote (own-… | T-TRK-30 (`done`) | closed |
 | T31 | Gate gap (false green). Direction A of `spec/scripts/check-dod-table.mjs` (check-step 11,… | T-TRK-31 (`done`) | closed |
-| T32 | Known limits of the snippet lint (`scripts/lib/plan-lint-snippets.mjs`, merged by T-TRK-3… | T-TRK-32 (`claimed`) | open |
+| T32 | Known limits of the snippet lint (`scripts/lib/plan-lint-snippets.mjs`, merged by T-TRK-3… | T-TRK-32 (`done`) | closed |
 | T33 | Test stability, residue of T24. (a) `packages/drt/test/tsrunner.fixtures.ts` keeps fixed … | T-TRK-33 (`claimed`) | open |
 | T34 | Test stability, residue of T25. The 18 default-stack child cases of `packages/cli/test/re… | T-TRK-34 (`done`) | closed |
 | T35 | Test gap, residue of T34. The 4 default-stack child cases `claims.theorems`, `claims.decl… | T-TRK-35 (`todo`) | open |
@@ -285,7 +285,7 @@ Sizes: S = 108, M = 60, L = 22 · remaining effort ≈ 64 agent-days (S = ½, M 
 - **W20** — T-TRK-27 ✓, T-TRK-31 ✓, T-TRK-34 ✓, T-BLT-14, T-BLT-23, T-BLT-28 ✓, T-OUT-07, T-SRC-EXIT
 - **W21** — T-TRK-28 ✓, T-BLT-15, T-BLT-29, T-BLT-30
 - **W22** — T-TRK-30 ✓, T-CHK-22, T-OUT-08
-- **W23** — T-TRK-32, T-FLOW-16
+- **W23** — T-TRK-32 ✓, T-FLOW-16
 - **W24** — T-FLOW-17, T-FLOW-20
 - **W25** — T-CHK-13
 - **W26** — T-FLOW-18, T-PIPE-06, T-CHK-14
@@ -345,7 +345,7 @@ T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → 
 | [T-TRK-29](epics/TRK/tasks/T-TRK-29-census-reads-pinned-qadi-commit.md) | Every census run reads a pinned qadi commit exported from git into a scratch directory, so step 14-determinism and every `census cmp` acceptance line are deterministic and ../qadi drift stops being a failure | `todo` | — | M |  | W32 | T-TRK-16, T-PIPE-07, T-TRK-14, T-BLT-21, T-CLAIM-10, T-CHK-14 | D-01 | T29 | — |
 | [T-TRK-30](epics/TRK/tasks/T-TRK-30-check-plan-lints-protocol-and-readme-sh-snippets.md) | check-plan lints every sh fence of PROTOCOL and .tasks/README: no unsafe comment character, no trailing comment, every git switch main guarded; the README claim guard prints a message | `done` | impl-T-TRK-30 | S |  | W22 | T-TRK-28 | D-01 | T30 | — |
 | [T-TRK-31](epics/TRK/tasks/T-TRK-31-dod-table-resolves-step-imports.md) | check-dod-table direction A counts what a step runs, not what its comments say: comments are dropped from the executed surface and each step's import closure is added to it | `done` | impl-T-TRK-31 | S |  | W20 | T-BLT-27 | D-01 | T31 | — |
-| [T-TRK-32](epics/TRK/tasks/T-TRK-32-snippet-lint-parses-quoting-and-heredocs.md) | The snippet lint parses shell quoting and heredocs, matches git switch main in every spelling, lints every fence spelling, is total on any input and linear on a long guard line | `claimed` | impl-T-TRK-32 | S |  | W23 | T-TRK-30 | D-01 | T32 | — |
+| [T-TRK-32](epics/TRK/tasks/T-TRK-32-snippet-lint-parses-quoting-and-heredocs.md) | The snippet lint parses shell quoting and heredocs, matches git switch main in every spelling, lints every fence spelling, is total on any input and linear on a long guard line | `done` | impl-T-TRK-32 | S |  | W23 | T-TRK-30 | D-01 | T32 | — |
 | [T-TRK-33](epics/TRK/tasks/T-TRK-33-tsrunner-fixtures-scaled-and-negative-proofs-event-driven.md) | The tsrunner test fixtures take a scale factor or wait for events, and the negative-proof sleeps become event-based or ratio proofs that cannot pass vacuously under load | `claimed` | impl-T-TRK-33 | S |  | W3 | T-TRK-24 | D-01 | T33 | — |
 | [T-TRK-34](epics/TRK/tasks/T-TRK-34-report-default-stack-children-load-tolerant.md) | The report F6 default-stack child cases carry a hang detector (spawn timeout, no assertion carries time) instead of 120 s per-test timeouts, and still fail on a naive recursive implementation | `done` | impl-T-TRK-34 | S |  | W20 | T-TRK-25 | D-01 | T34 | — |
 | [T-TRK-35](epics/TRK/tasks/T-TRK-35-report-default-stack-children-fail-on-internal-error.md) | The report F6 default-stack child programs fail on a CLAIMS_INTERNAL violation (a swallowed RangeError), pin their expected violations, and the spawn hang detector gets killSignal in the node typings and more headroom | `todo` | — | S |  | W32 | T-TRK-34, T-CLAIM-09, T-CLAIM-10 | D-01 | T35 | — |
