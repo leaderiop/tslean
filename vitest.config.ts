@@ -31,6 +31,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/analyze-type-valid.test.ts",
   "packages/cli/test/analyze.test.ts",
   "packages/cli/test/axiom-audit.test.ts",
+  "packages/cli/test/cast-assumption-report.test.ts",
   "packages/cli/test/claims.test.ts",
   "packages/cli/test/cross-module-ref.test.ts",
   "packages/cli/test/drt-gate.test.ts",
