@@ -7,6 +7,7 @@ import { createInterface } from "node:readline"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { fromJson, programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
 import type { ValueCodec } from "@ts-lean/tsir"
+import { resolveLake } from "../../cli/src/lean/index.ts"
 import { openTsRunner } from "../../drt/src/tsrunner.ts"
 import type { TsOutcome } from "../../drt/src/tsrunner.ts"
 import { moduleNamespace } from "../src/lean-names.ts"
@@ -26,8 +27,7 @@ import { REPO, moduleText } from "./support/lean-probe.ts"
  * the real TypeScript gives, with the result, the thrown value and the post-state each encoded at their declared types
  * by `codec.encode`. The runner is the one DRT uses (`tsrunner.ts`): `argsAfter` is the post-state. */
 
-const ENV = (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>> } }).process.env
-const LAKE = join(ENV.HOME ?? "", ".elan/bin/lake")
+const LAKE = resolveLake().path
 const key = (name: string): string => `v:${REL}#${name}`
 
 /** A long-lived oracle process: one request line in, one answer line out. */
