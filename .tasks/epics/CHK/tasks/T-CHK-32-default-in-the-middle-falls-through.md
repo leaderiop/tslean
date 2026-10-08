@@ -3,9 +3,9 @@ id: T-CHK-32
 title: "A `default` that is not the last clause and can fall through into the next case is refused (TSL-E235), never silently cut off"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-chk32-implementer
+claimed_at: 2026-10-08T11:06Z
 size: S
 priority: critical-path
 depends_on: [T-CHK-22]
