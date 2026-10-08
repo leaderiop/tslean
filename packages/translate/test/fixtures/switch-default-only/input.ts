@@ -211,8 +211,8 @@ export const swString = (s: string): number => {
   }
 }
 
-/** A number scrutinee that is a local, with zero and positive labels (a negative label is not a literal, TSL-E235):
- * NaN, the infinities and -1 match no label. */
+/** A number scrutinee that is a local, with zero and positive labels (negative labels are in
+ * packages/front/test/fixtures/switch-negative-label, T-CHK-33): NaN, the infinities and -1 match no label. */
 export const swNumber = (x: number): number => {
   switch (x) {
     case 0:

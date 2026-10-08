@@ -449,10 +449,10 @@ function emitSwitch(stmt: Extract<TsirStmt, { readonly k: "switch" }>, ctx: Decl
   // the switch: `jumpLines` refuses it.
   const inner: Flow = { ...flow, targets: [...flow.targets, { id: 0, label: null, kind: "switch", frame: flow.frame }] }
   // The comparison is the `eq` emission's strict equality of the scrutinee's type (`expr.ts`): a number goes through
-  // `JsNum` `==`, which is JavaScript's `===` here because every label the front end admits is a non-negative
-  // integer literal (`JsNum.int n`; `NaN`, `Infinity`, `-0`, a negative or fractional label and `undefined` are refused
-  // TSL-E235) and `nan`, `frac` and the infinities equal no `int`; an optional number goes through `JsNum.strictEq`
-  // (T-P0-35). `switch-default-only.test.ts` holds the Node-vs-Lean rows (NaN, infinities, `-0` as scrutinee).
+  // `JsNum` `==`, which is JavaScript's `===` here because every label the front end admits is an integer literal, of
+  // either sign (`JsNum.int n`; `case -1` is the label -1 and `-0` the label 0, T-CHK-33; `NaN`, `Infinity`, a fractional
+  // label and `undefined` are refused TSL-E235) and `nan`, `frac` and the infinities equal no `int`; an optional number
+  // goes through `JsNum.strictEq` (T-P0-35). `switch-default-only.test.ts` holds the Node-vs-Lean rows (NaN, infinities, `-0` as scrutinee).
   const arms = stmt.cases.map((c) => {
     const tests = c.match.values.map((v) =>
       emitExpr({ k: "eq", strict: true, negate: false, l: scrutinee, r: { k: "lit", value: v, type: NUM, span: SPAN_LOCAL } } as unknown as TsirExpr, ctx),

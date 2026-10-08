@@ -15,6 +15,8 @@ touches:
   - "packages/front/test/switch-negative-label.test.ts"
   - "packages/front/test/fixtures/switch-negative-label/**"
   - "packages/translate/test/loops.test.ts"
+  - "packages/translate/src/stmt.ts"
+  - "packages/translate/test/fixtures/switch-default-only/input.ts"
 kpis: []
 adrs: []
 evidence: []
