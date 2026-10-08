@@ -3,9 +3,9 @@ id: T-TRK-32
 title: "The snippet lint parses shell quoting and heredocs, matches git switch main in every spelling, lints every fence spelling, is total on any input and linear on a long guard line"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-TRK-32
+claimed_at: 2026-10-08T00:05Z
 size: S
 priority: normal
 depends_on: [T-TRK-30]
