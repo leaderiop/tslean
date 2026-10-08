@@ -10,7 +10,7 @@
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 16 | 0 | 23 | 71 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 12 | 0 | 0 | 0 | 0 | 0 | 19 | 0 | 31 | 74 % |
+| [BLT](epics/BLT/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 19 | 0 | 31 | 74 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 8 | 93 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 11 | 67 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 12 | 0 | 0 | 0 | 0 | 0 | 19 | 0 | 31 | 63 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 79 % |
 | [SRC](epics/SRC/README.md) | 0 | 2 | 0 | 0 | 0 | 0 | 4 | 0 | 6 | 79 % |
-| **all** | 61 | 5 | 0 | 0 | 0 | 0 | 124 | 0 | 190 | 72 % |
+| **all** | 60 | 6 | 0 | 0 | 0 | 0 | 124 | 0 | 190 | 72 % |
 
 Sizes: S = 108, M = 60, L = 22 · remaining effort ≈ 65.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -30,7 +30,6 @@ Sizes: S = 108, M = 60, L = 22 · remaining effort ≈ 65.5 agent-days (S = ½, 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-RUN-06](epics/RUN/tasks/T-RUN-06-drt-post-state-channel.md) | The DRT oracle protocol carries post-state: backward functions are run and compared on result and on every mutated argument, on both the return and the throw path | soundness | L | drt | — |
-| [T-BLT-12](epics/BLT/tasks/T-BLT-12-optional-chain-method-calls.md) | Lower method calls on an optional-chain receiver (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.get(k)`) instead of refusing them |  | M | translate | — |
 | [T-BLT-30](epics/BLT/tasks/T-BLT-30-gate-readings-bound-operands-and-lexer-misreads.md) | Harden the built-in id gate again: no false red from the 64-readings bound, linear worst-case time, chains read through unary, postfix and optional-chain operands, a keyword after a dot is a property name, and the last lexer misreads fixed or pinned |  | M | process | — |
 
 ## 3. External waits
@@ -139,7 +138,7 @@ Sizes: S = 108, M = 60, L = 22 · remaining effort ≈ 65.5 agent-days (S = ½, 
 | C03.11 | `new Set(s)` with a set argument and `new Set("ab")` with a string argument extract and e… | T-BLT-08 (`done`) | closed |
 | C03.12 | **Soundness (ASSUMED register).** `module.externals` leaves out opaque `extCall`s whose i… | T-BUG-06 (`done`) | closed |
 | C03.13 | `.length` under an optional chain bypasses the built-in length rows. `xs[0]?.length ?? 0`… | T-BLT-10 (`done`) | closed |
-| C03.14 | Method calls on an optional-chain receiver (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.ge… | T-BLT-12 (`todo`) | open |
+| C03.14 | Method calls on an optional-chain receiver (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.ge… | T-BLT-12 (`claimed`) | open |
 | C03.15 | **Soundness (silent wrong answer).** The bracket `index` node lowers to `TsLean.Array.atI… | T-BLT-13 (`done`), T-BLT-14 (`todo`) | open |
 | C03.16 | Nested option. For `xs: (W \ | T-BLT-15 (`todo`) | open |
 | C03.17 | Test gap (soundness-adjacent). Nothing pins the evaluation order of the two operands of a… | T-BLT-16 (`done`) | closed |
@@ -415,7 +414,7 @@ T-BLT-12 → T-BLT-14 → T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → 
 | [T-BLT-09](epics/BLT/tasks/T-BLT-09-close-the-catalogue.md) | Close the catalogue: parity test deleted, an id-literal gate, a form-to-spec check, and the process documents updated | `done` | impl-T-BLT-09 | S |  | W18 | T-TRK-17, T-BLT-08, T-TRK-01 | D-03, D-10 | C03.2, C03.7 | — |
 | [T-BLT-10](epics/BLT/tasks/T-BLT-10-optional-chain-length.md) | Lower `.length` under an optional chain through the built-in length rows | `done` | impl-T-BLT-10 | S |  | W8 | T-FLOW-04, T-OUT-01 | D-03 | C03.13 | — |
 | [T-BLT-11](epics/BLT/tasks/T-BLT-11-constructor-throw-and-freshness-widening.md) | Admit modelled-form constructors: `new Map()`/`new Set(xs)` are no throw site, an opaque `new X()` is a fresh temporary | `done` | impl-T-BLT-11 | S |  | W19 | T-BLT-02, T-SRC-04 | D-03 | C03.1 | — |
-| [T-BLT-12](epics/BLT/tasks/T-BLT-12-optional-chain-method-calls.md) ★ | Lower method calls on an optional-chain receiver (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.get(k)`) instead of refusing them | `todo` | — | M |  | W19 | T-BLT-10, T-BLT-08, T-OUT-03, T-CHK-11 | D-03 | C03.14 | — |
+| [T-BLT-12](epics/BLT/tasks/T-BLT-12-optional-chain-method-calls.md) ★ | Lower method calls on an optional-chain receiver (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.get(k)`) instead of refusing them | `claimed` | impl-T-BLT-12 | M |  | W19 | T-BLT-10, T-BLT-08, T-OUT-03, T-CHK-11 | D-03 | C03.14 | — |
 | [T-BLT-13](epics/BLT/tasks/T-BLT-13-bracket-index-is-not-at.md) | Bracket indexing `xs[i]` / `s[i]` gets its own semantics (negative, fractional, NaN, out-of-range are `undefined`), no longer `.at()`'s | `done` | impl-T-BLT-13 | M | soundness | W9 | T-BLT-10 | D-03 | C03.15 | — |
 | [T-BLT-14](epics/BLT/tasks/T-BLT-14-at-call-row.md) ★ | `xs.at(i)` and `s.at(i)` get their own lowering row: negative counts from the end, through `atIndex` / `atIdx` | `todo` | — | M |  | W20 | T-BLT-13, T-BLT-07, T-BLT-08, T-BLT-12, T-OUT-03, T-BLT-17 | D-03 | C03.15 | — |
 | [T-BLT-15](epics/BLT/tasks/T-BLT-15-nested-option-never-reaches-lean.md) ★ | An `Option (Option T)` never reaches Lean: indexing an array of optionals and optional chains over it flatten (`undefined` is one value) or are refused | `todo` | — | M |  | W21 | T-BLT-13, T-BLT-14, T-BLT-12, T-FLOW-05 | D-03 | C03.16 | — |

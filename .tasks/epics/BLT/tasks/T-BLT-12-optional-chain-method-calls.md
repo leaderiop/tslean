@@ -3,9 +3,9 @@ id: T-BLT-12
 title: "Lower method calls on an optional-chain receiver (`o?.a.map(f)`, `o?.s.toUpperCase()`, `o?.m.get(k)`) instead of refusing them"
 phase: BLT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-BLT-12
+claimed_at: 2026-10-08T04:01:26Z
 size: M
 priority: normal
 depends_on: [T-BLT-10, T-BLT-08, T-OUT-03, T-CHK-11]
