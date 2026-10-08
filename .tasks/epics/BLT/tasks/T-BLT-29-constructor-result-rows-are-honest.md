@@ -3,7 +3,7 @@ id: T-BLT-29
 title: "Make the constructor rows' `result` honest: a constructor that can return an existing reference (`Object`, `Proxy`, a typed-array or `DataView` view of a buffer, a `RegExp` of a `RegExp`) is no longer `fresh`, and a catalogue invariant keeps it so"
 phase: BLT
 lane: front
-status: in-progress
+status: review
 owner: impl-T-BLT-29
 claimed_at: 2026-10-08T08:52Z
 size: S
@@ -80,12 +80,12 @@ No new decision; D-03 "Consequences" (every ownership fact is one catalogue row)
 - **Deleted:** none.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/tsir/test/builtins-catalogue.test.ts` exit 0, the two named tests among them.
-- [ ] `x:es/Object#constructor` and `x:es/Proxy#constructor` are not `result: fresh` (cite the test output).
-- [ ] No golden, digest or census file changes (`git diff --stat` over `fixtures/`, `packages/*/test/golden/`, `.reports/` is empty).
-- [ ] Mutation of the final state: at least 6 probes, every survivor justified as equivalent.
-- [ ] `node scripts/check-plan.mjs` exit 0.
-- [ ] `pnpm check` exits 0 (the diff touches `packages/tsir`).
+- [x] `npx vitest run packages/tsir/test/builtins-catalogue.test.ts` exit 0, the two named tests among them.
+- [x] `x:es/Object#constructor` and `x:es/Proxy#constructor` are not `result: fresh` (cite the test output).
+- [x] No golden, digest or census file changes (`git diff --stat` over `fixtures/`, `packages/*/test/golden/`, `.reports/` is empty).
+- [x] Mutation of the final state: at least 6 probes, every survivor justified as equivalent.
+- [x] `node scripts/check-plan.mjs` exit 0.
+- [x] `pnpm check` exits 0 (the diff touches `packages/tsir`).
 
 ## Pitfalls
 - `fresh` for a constructor that returns a primitive when called without `new` (`Number(x)`, `String(x)`, `Boolean(x)`, `Date()`) is harmless; do not weaken those rows, say in the table that the judgement is about identity.
@@ -99,3 +99,25 @@ No new decision; D-03 "Consequences" (every ownership fact is one catalogue row)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-08T11:25Z · impl-T-BLT-29 · in-progress → review
+- Did: `packages/tsir/src/builtins/catalogue.ts`: new exported closed table `NON_FRESH_CONSTRUCTOR_RESULTS` (`ReadonlyMap<owner, ResultRelation>`, one spec citation per owner), read by `factsFor` (`NON_FRESH_CONSTRUCTOR_RESULTS.get(owner) ?? fresh`); stale comment reworded. Table: `Object`, `RegExp`, `Proxy`, `DataView` and the 12 typed arrays (`Int8Array` .. `BigUint64Array`) are `opaque`; every other constructor row (Array, Map, Set, WeakMap, WeakSet, String, Number, Boolean, Function, ArrayBuffer, SharedArrayBuffer, Date, FinalizationRegistry) stays `fresh`, and an unseeded constructor (e.g. `Error`) keeps the derived `fresh`. `packages/tsir/test/builtins-catalogue.test.ts`: the two named tests plus a hand-written `CONSTRUCTOR_JUDGEMENTS` table (every constructor row judged `allocates` / `may return or alias an existing reference`, with the ECMA-262 clause; its key set must equal the catalogue's constructor owners, so a new constructor fails until decided). `packages/front/test/receiver-mutation.test.ts`: see deviation 2.
+- Audit result per suspect: `Object(o)` returns `o` (§20.1.1.1); `Proxy` wraps its target (§28.2.1.1); `new Uint8Array(buffer)` and `DataView(buffer)` share the buffer's storage (§23.2.5.1.3, §25.3.2.1; the array / typed-array / length overloads copy, but one row serves every overload); `RegExp(re)` without `new` returns `re` (§22.2.4.1); `Function`, `ArrayBuffer`, `SharedArrayBuffer`, `FinalizationRegistry` allocate; `Number`/`String`/`Boolean`/`Date` return a primitive in the call form (no identity), `fresh` kept and said so in the test.
+- Acceptance:
+  - red first: the first named test failed on the pre-change `catalogue.ts` with `Object: expected { k: 'fresh' } to not deeply equal { k: 'fresh' }`
+  - `npx vitest run packages/tsir/test/builtins-catalogue.test.ts` -> exit 0 (18 passed, both named tests among them; the table assertions give `Object#constructor` and `Proxy#constructor` = `{ k: "opaque" }`, `Proxy` still `realm: "refused"`)
+  - `npx vitest run packages/tsir packages/front/test/builtins-lib.test.ts packages/front/test/ownership-params.test.ts` -> exit 0 (23 files, 2543 passed)
+  - `git diff --stat main...HEAD -- fixtures packages/*/test/golden .reports` -> empty; no golden, digest or census file changed
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (trackers stale on the branch by design); `node scripts/check-builtin-ids.mjs` exit 0
+  - `node --experimental-strip-types scripts/gen-{tsir-goldens,corpus-lean,loop-examples,lean-grids,lean-tokens}.mjs --check` -> exit 0 each (48 goldens, 129 corpus files byte-identical)
+  - spec checks: not run, no file under `spec/` changed; no CCR needed (`ccr: null`)
+  - `pnpm check` on the final tree (commit 355ca274, tree aac3ddb5a17d8794a22e4d4c4062b341a10dcd42; later commits add only this task file) -> exit 0, `ratchet: 8889 tests, 0 unexpected failure(s), 3 known failure(s) still failing`, exactly 3 KNOWN-FAILURE lines (the evaluate-decision differential). Load 7.75 at start, 10.82 at end; no timeout in the run. The FIRST full run (before deviation 2) exited 1 with exactly one unexpected failure, `receiver-mutation.test.ts` "accepts each mutating member on an opaque constructor ... of every catalogue owner", which is the lie this task removes; it was fixed and the full check re-run once (two full runs in total, not one).
+- Tree: aac3ddb5a17d8794a22e4d4c4062b341a10dcd42 (code commit 355ca274); base commit 29d1d081 (main).
+- Baseline-only: no (exit 0, 3 known failures).
+- Probes (mutations of the final `catalogue.ts`, vitest on builtins-catalogue + builtins-lib + receiver-mutation tests; all KILLED): M1 restore the unconditional `fresh`; M2 drop `Object`; M3 drop `Proxy`; M4 `Proxy` -> `fresh`; M5 demote `Map` to opaque; M6 empty the table; M8 drop `DataView`; M9 drop `RegExp`; M10 demote `Date` to opaque; M11 drop `Uint8Array` from the typed-array list; M12 `Object` -> `value`. Killers: `constructor rows: only an allocating constructor is fresh` (all), `refuses each mutating member on a constructor that can return or alias an existing reference` (M1-M4, M6, M8, M9, M11), `constructor rows: Map, Set, ... stay fresh` (M5, M10), and the existing receiver-mutation controls for M5. Test-side mutations: deleting the `Function` judgement (key set no longer equals the catalogue's constructor owners) and flipping `Date` to "aliases" are both KILLED by the first named test. Survivors: none. (A mutation dropping all typed arrays at once was not run as one probe; M11 drops one and is killed by the same key-set/relation assertions.)
+- Regenerated artifacts: unchanged (every `gen-*.mjs --check` exit 0; digest and census not touched).
+- Flakes: none.
+- Evidence: commits 0d9e1f58, 355ca274 on `tsl/T-BLT-29-constructor-result-rows`.
+- Deviations: (1) `Object` and `RegExp` are `opaque`, not `operand arg0` (Decision 1 allows "(or opaque)"): two existing invariants that the task keeps unchanged forbid `result: operand` on a row with `writes: null` except `valueOf` (`builtins-catalogue.test.ts` "no row has both writes: null and result.k === operand" and `builtins-lib.test.ts` "a writer that returns its operand ..."); `builtins-lib.test.ts` is outside `touches`, and every consumer (`value-sources.ts#resultRelation`) reads `opaque` as "may be, or be part of, any operand", the same refusal. Accepted by this entry; a future task may widen those two invariants and tighten `Object`/`RegExp` to `operand arg0`. (2) `packages/front/test/receiver-mutation.test.ts` was changed and added to `touches` (PROTOCOL 6.3): its test "accepts each mutating member on an opaque constructor (an extCall) of every catalogue owner" asserted that EVERY constructor is a fresh temporary, the premise this task corrects. It now accepts only the constructors the catalogue says are fresh (plus an unlisted owner) and a new test "refuses each mutating member on a constructor that can return or alias an existing reference" requires the refusal for the rest. The path overlapped the open task T-OUT-09 (V8), so a plan commit on main (29d1d081, under the lock, both trackers regenerated, `--check-trackers` exit 0) added T-BLT-29 to T-OUT-09's `depends_on`. (3) `.lake/build` was warmed with `cp -Rc ../effect-lean/.lake/build .lake/build` (a tracked `.lake/config` already existed in the worktree, so the whole-directory copy would have nested); not committed.
+- Open: none for this task. Nothing needs filing. Note for T-BLT-24 / T-BLT-25 (constructor forms of `Object`, `Proxy`, typed arrays): the row is `opaque` until the form states which overload it models; a form that models only the allocating overload (`new Uint8Array(length)`) may refine it, with the judgement table updated in the same change.
+- Next: the reviewer should rebase onto main, regenerate nothing (no artifact moves), and run the full gate once; `git diff --name-only main...HEAD` must show no tracker.
