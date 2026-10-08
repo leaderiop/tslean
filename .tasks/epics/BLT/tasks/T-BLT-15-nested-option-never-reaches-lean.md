@@ -3,9 +3,9 @@ id: T-BLT-15
 title: "An `Option (Option T)` never reaches Lean: indexing an array of optionals and optional chains over it flatten (`undefined` is one value) or are refused"
 phase: BLT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-BLT-15
+claimed_at: 2026-10-08T08:53:27Z
 size: M
 priority: normal
 depends_on: [T-BLT-13, T-BLT-14, T-BLT-12, T-FLOW-05]
@@ -13,12 +13,20 @@ human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/stmt.ts"
+  - "packages/translate/src/facade.ts"
+  - "packages/tsir/src/builtins/forms.ts"
+  - "packages/tsir/test/builtins-forms.test.ts"
+  - "packages/translate/test/at-call.test.ts"
+  - "packages/translate/test/facade.test.ts"
+  - "vitest.config.ts"
+  - "spec/components/014-*.md"
+  - "spec/README.md"
   - "packages/translate/test/nested-option.test.ts"
   - "packages/translate/test/fixtures/nested-option/**"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-224
 decision: [D-03]
 findings: [C03.16]
 fulfils: []
@@ -27,7 +35,7 @@ relates: [T-BLT-10, T-BLT-12, T-BLT-13, T-BLT-14, T-FLOW-05]
 
 # T-BLT-15 — No nested option in emitted Lean
 
-> **Filed 2026-10-04 under PROTOCOL §6.5** from the T-BLT-10 reviewer's report (a pre-existing problem on `main`; loud, a Lean elaboration error, not a wrong value). It is a separate task from T-BLT-12 (which handles the call plumbing on a *single* option receiver and flattens a call result that is already an option) because the nested option originates earlier, at the `index` read and at element-returning rows, and applies to expressions with no chain at all.
+> **Filed 2026-10-04 under PROTOCOL §6.5** from the T-BLT-10 reviewer's report (a pre-existing problem on `main`; see the correction below: some shapes are a loud Lean elaboration error, others are SILENTLY WRONG). It is a separate task from T-BLT-12 (which handles the call plumbing on a *single* option receiver and flattens a call result that is already an option) because the nested option originates earlier, at the `index` read and at element-returning rows, and applies to expressions with no chain at all.
 
 ## Goal
 For `xs: (W | undefined)[]`, the expression `xs[i]` has the Lean type `Option W`, not `Option (Option W)`, and `xs[i]?.a` elaborates and agrees with Node: `undefined` the element and `undefined` the out-of-range read are the same JavaScript value and the same Lean value (`none`). The same invariant holds for every other construct that reads an optional element out of a container (`find`, `pop`, `shift`, `at`, `Map#get` of a `Map<K, V | undefined>`). Where a flatten cannot be done soundly, the construct is refused with a located diagnostic. A nested option never appears in emitted Lean.
@@ -37,7 +45,9 @@ TSIR types `xs[i]` as `W | undefined` (`option W`) both when `xs: W[]` (out of r
 
 The same nesting is possible at every row whose result is "an element or `undefined`" for a container whose element is optional (`ELEMENT_READERS` in the catalogue: `find`, `findLast`, `at`, `pop`, `shift`, `Map#get`). This task audits them as a class instead of fixing `index` alone.
 
-> **Updated 2026-10-08 under PROTOCOL §6.5** (T-BLT-12 implementer's open item 3, confirmed by a reproduction on `main` @ 4db179b9): an `index` read through an optional chain, `xs[i]?.[0]` with `xs: (number[] | undefined)[]`, is emitted as `Option.bind (TsLean.Array.getIndex xs i) (fun present_N => TsLean.Array.getIndex present_N (TsLean.JsNum.int 0))`: `getIndex xs i` is `Option (Option (List _))`, so the bind's function receives an `Option (List _)` where it expects a `List _` and Lean rejects it (loud, never a silent value). It is this task's nested option (the `index` case's chain branch, not the `field` case), so the chain rows below include it.
+> **Updated 2026-10-08 under PROTOCOL §6.5** (T-BLT-12 implementer's open item 3, confirmed by a reproduction on `main` @ 4db179b9): an `index` read through an optional chain, `xs[i]?.[0]` with `xs: (number[] | undefined)[]`, is emitted as `Option.bind (TsLean.Array.getIndex xs i) (fun present_N => TsLean.Array.getIndex present_N (TsLean.JsNum.int 0))`: `getIndex xs i` is `Option (Option (List _))`, so the bind's function receives an `Option (List _)` where it expects a `List _` and Lean rejects it (loud for this shape). It is this task's nested option (the `index` case's chain branch, not the `field` case), so the chain rows below include it.
+
+> **Corrected 2026-10-08 under PROTOCOL §6.5** (T-BLT-14 reviewer's finding, merged on `main`): the class is **not** "loud, never a wrong value". Over `(number | undefined)[]` the bracket read `xs[i]` is `Option (Option number)` in Lean; a returned result, `?? d`, `x !== undefined` narrowing and a pair do not elaborate (loud `Type mismatch`), but `const x = xs[i]; return x === undefined` and `xs[i] === undefined` **elaborate and are silently wrong** for an element `undefined` (`isNone` of the outer option: `[1, undefined][1] === undefined` is `true` in Node, `false` in Lean). The same holds for `.at()`: T-BLT-14's review made `FORMS["Array.at"].accepts` (`packages/tsir/src/builtins/forms.ts`) REFUSE an element type that may be undefined, so that call stays the opaque external (sound) until this task's flatten. This task therefore (a) flattens the bracket read and every element-reader row, (b) **lifts that `Array.at` refusal** and adds `.at()` rows over `(W | undefined)[]`, and (c) adds Node-vs-Lean rows for every silent-wrong shape (index read compared to `undefined`, narrowing `x !== undefined`, `?? d`, pair returns, `xs.at(i) === undefined`); all must agree with Node in real Lean. `packages/tsir/src/builtins/forms.ts` (and its tests, `facade.ts`, `at-call.test.ts`, `vitest.config.ts` for SPAWNING_TESTS) and one spec note (CCR-EL-224) are in `touches` for that.
 
 ## Findings addressed
 - **C03.16** (new, `.tasks/FINDINGS.md`): closed in full.
@@ -91,6 +101,7 @@ Tests (`nested-option.test.ts`, Lean-compiled through `lean()`; Node values comp
 - **Kept unchanged (regression guards):** `optional-length.test.ts`, `optional-chain-calls.test.ts` (T-BLT-12), `index-semantics.test.ts` (T-BLT-13), `convert.test.ts`/`flow-conversions.test.ts` (T-FLOW-05), the Node-vs-Lean suites, goldens, corpus.
 
 ## Acceptance criteria
+- [ ] Silent-wrong shapes pinned: every shape listed in the correction above (bracket and `.at()`; `=== undefined`, `!== undefined` narrowing, `?? d`, pair returns, returned value) has a Node-vs-Lean `#guard` row over `(number | undefined)[]` and agrees; `FORMS["Array.at"].accepts` no longer refuses an optional element and `at-call/optional` records the `libCall`.
 - [ ] `pnpm exec vitest run packages/translate/test/nested-option.test.ts` -> passes; every `#guard` agrees with the Node value (element `undefined` and out-of-range both `undefined`).
 - [ ] The test fails on the pre-change `expr.ts` with a Lean type mismatch on the nested option (control recorded in the handoff).
 - [ ] `rg -n "Option \\(Option" lean/TsLeanCorpus packages/translate/test/fixtures` -> no match in emitted Lean (a match only in a comment or a documented refusal test).
