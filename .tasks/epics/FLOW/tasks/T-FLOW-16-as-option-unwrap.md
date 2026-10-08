@@ -3,7 +3,7 @@ id: T-FLOW-16
 title: "Lower `x as T` from an option to its payload with the same total semantics as `x!` (model failure on none), instead of refusing it"
 phase: FLOW
 lane: translate
-status: claimed
+status: in-progress
 owner: impl-FLOW-16
 claimed_at: 2026-10-08T11:33:09Z
 size: M
@@ -17,6 +17,12 @@ touches:
   - "packages/translate/test/flow-conversions.test.ts"
   - "packages/translate/test/cast-option-unwrap.test.ts"
   - "packages/translate/test/fixtures/cast-option-unwrap/**"
+  - "packages/translate/test/fixtures/flow-conversions/input.ts"
+  - "packages/cli/test/cast-assumption-report.test.ts"
+  - "vitest.config.ts"
+  - "spec/README.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/016-construct-coverage.md"
 kpis: []
 adrs: []
 evidence: []
