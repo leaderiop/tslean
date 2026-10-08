@@ -234,6 +234,13 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
       expect(applied(c as Conversion, scope())).toBe("let nonNull_1 ← v.getDM (TsLean.failModel TsLean.ModelError.unsupported)\nnonNull_1")
     })
 
+    it("an optional function value unwraps, then is adapted to the arity of the place it lands in (site.calling reaches the payload)", () => {
+      const s = scope()
+      const c = conversion(option(fn([NUM], NUM)), fn([NUM, NUM], NUM), { ...ASSUMED_SITE, calling: true }, s)
+      expect(c).toMatchObject({ k: "unwrap", absent: [] })
+      expect(applied(c as Conversion, s)).toBe("let nonNull_1 ← v.getDM (TsLean.failModel TsLean.ModelError.unsupported)\n(fun p_2 p_3 => nonNull_1 p_2)")
+    })
+
     it("a value that is already a T is the identity: `x!` / `x as T` on a non-option is a comment only", () => {
       expect(conversion(NUM, NUM, ASSUMED_SITE, scope())).toEqual({ k: "identity" })
     })
