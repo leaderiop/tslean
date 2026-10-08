@@ -235,6 +235,11 @@ describe("every flow site converts or is refused (T-FLOW-05)", () => {
       { fn: "keptSame", args: [[RULE], 1] },
       { fn: "bangPlain", args: [[1, 2, 3], 1] },
       { fn: "bangPlain", args: [[1], 5], lean: "error", node: "undefined" },
+      // `xs[i] as T` without `noUncheckedIndexedAccess`: the read unwraps itself, exactly as under `!` (T-FLOW-16).
+      { fn: "castPlain", args: [[1, 2, 3], 1] },
+      { fn: "castPlain", args: [[1], 5], lean: "error", node: "undefined" },
+      { fn: "castKept", args: [[RULE], 0] },
+      { fn: "castKept", args: [[RULE], 3], lean: "error", node: "throws" },
     ]
     for (const name of new Set(rows.map((r) => r.fn))) expect({ name, status: outcomes.find((o) => o.decl === `v:${rel}#${name}`)?.status }).toEqual({ name, status: "extracted" })
     const emitted = moduleText(mod).join("\n")

@@ -30,3 +30,14 @@ export function keptSame(xs: Rule[], i: number): string {
 export function bangPlain(xs: number[], i: number): number {
   return xs[i]!
 }
+
+/** `as` over a number index read (`xs[i]` is already a `number` here): the read unwraps itself, the cast is the comment (T-FLOW-16). */
+export function castPlain(xs: number[], i: number): number {
+  return xs[i] as number
+}
+
+/** The same for a record element: the local is the record, not the kept `Option` (the initialiser is a cast, not the read). */
+export function castKept(xs: Rule[], i: number): string {
+  const r = xs[i] as Rule
+  return r.condition
+}
