@@ -278,7 +278,7 @@ Sizes: S = 117, M = 65, L = 22 · remaining effort ≈ 56.5 agent-days (S = ½, 
 
 > wave(t) = 0 without `.tasks` dependencies, else 1 + the highest wave among them. `.plan` dependencies appear under External waits.
 
-- **W0** — T-TRK-01 ✓, T-TRK-02 ✓, T-TRK-04 ✓, T-TRK-05 ✓, T-TRK-07 ✓, T-TRK-11 ✓, T-TRK-17 ✓, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-FLOW-15 ✓, T-PIPE-01 ✓, T-SRC-01 ✓
+- **W0** — T-TRK-01 ✓, T-TRK-02 ✓, T-TRK-04 ✓, T-TRK-05 ✓, T-TRK-07 ✓, T-TRK-11 ✓, T-TRK-17 ✓, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-FLOW-15 ✓, T-PIPE-01 ✓, T-CHK-35, T-SRC-01 ✓
 - **W1** — T-TRK-06 ✓, T-TRK-08 ✓, T-TRK-13 ✓, T-TRK-18 ✓, T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01 ✓, T-BLT-01 ✓, T-PIPE-02 ✓
 - **W2** — T-TRK-24 ✓, T-BUG-EXIT ✓, T-FLOW-01 ✓, T-REF-EXIT ✓, T-VAL-01 ✓, T-PIPE-03 ✓, T-CLAIM-01 ✓
 - **W3** — T-TRK-33 ✓, T-FLOW-02 ✓, T-BLT-04 ✓, T-VAL-02 ✓, T-CHK-01 ✓, T-SRC-02 ✓
@@ -303,7 +303,7 @@ Sizes: S = 117, M = 65, L = 22 · remaining effort ≈ 56.5 agent-days (S = ½, 
 - **W22** — T-TRK-30 ✓, T-RUN-11 ✓, T-CHK-22 ✓, T-OUT-08 ✓
 - **W23** — T-TRK-32 ✓, T-FLOW-16, T-RUN-12 ✓, T-CHK-31 ✓, T-CHK-32 ✓
 - **W24** — T-FLOW-17, T-FLOW-20, T-CHK-33 ✓
-- **W25** — T-CHK-13, T-CHK-34, T-CHK-35
+- **W25** — T-CHK-13, T-CHK-34
 - **W26** — T-FLOW-18, T-PIPE-06, T-CHK-14
 - **W27** — T-TRK-03, T-RUN-09, T-CHK-15, T-CHK-16
 - **W28** — T-TRK-19, T-FLOW-22, T-PIPE-07
@@ -546,7 +546,7 @@ T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-CHK-14 → T-CHK-15 → T-FLOW-22 →
 | [T-CHK-10](epics/CHK/tasks/T-CHK-10-for-of-head-binding-kinds.md) | Decode the binding kind of a `for…of` head: `var` is TSL-E231, a mutable `let` head is modelled or refused | `done` | claude-impl-chk10 | S | soundness | W5 | T-CHK-09 | D-09 | C09.8 | — |
 | [T-CHK-11](epics/CHK/tasks/T-CHK-11-record-identity-by-structure.md) | Key anonymous record identity by the full structural type, so same-named fields with different types are never merged | `done` | impl-T-CHK-11 | M | soundness | W16 | T-CHK-06, T-CHK-19, T-FLOW-11 | D-09 | C09.9, C09.18 | — |
 | [T-CHK-12](epics/CHK/tasks/T-CHK-12-project-outside-repo-root.md) | A project that includes or imports a file outside the repository root is refused with a located loader code instead of throwing an internal error; sweep the project and span loading throws | `done` | impl-T-CHK-12 | S |  | W19 | T-CHK-07, T-FLOW-05, T-OUT-03, T-VAL-05, T-BLT-08, T-CHK-06 | D-09 | C09.10 | — |
-| [T-CHK-13](epics/CHK/tasks/T-CHK-13-panic-sweep-hardening.md) ★ | Panic-sweep hardening: name the 7 survivors of the bounded sweep, disprove or fix the 17 argued survivors, gate the exhaustive run | `todo` | — | M |  | W25 | T-CHK-20, T-CHK-04, T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-BLT-03, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-CHK-06, T-CHK-11, T-CHK-17, T-CHK-21, T-CHK-24 | D-09 | C09.11 | — |
+| [T-CHK-13](epics/CHK/tasks/T-CHK-13-panic-sweep-hardening.md) ★ | Panic-sweep hardening: name the 7 survivors of the bounded sweep, disprove or fix the 17 argued survivors, gate the exhaustive run | `todo` | — | M |  | W25 | T-CHK-20, T-CHK-04, T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-BLT-03, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-CHK-06, T-CHK-11, T-CHK-17, T-CHK-21, T-CHK-24, T-CHK-35 | D-09 | C09.11 | — |
 | [T-CHK-14](epics/CHK/tasks/T-CHK-14-type-parameter-defaults.md) ★ | Read a type parameter's default through the checker adapter (TS7 names it defaultType): a defaulted generic is monomorphized with its default instead of always refusing TSL-E122 | `todo` | — | M | soundness | W26 | T-CHK-05, T-CHK-07, T-CHK-13, T-SRC-04 | D-09, D-11 | C09.12 | — |
 | [T-CHK-15](epics/CHK/tasks/T-CHK-15-hygiene-seam-hardening.md) ★ | Harden the hygiene seam: close the planted-case gaps (non-src test seam, look-alike adapter file, optional brand) and the pre-existing evasions (dynamic imports, any-views, withApi raw checker, computed seam access, module augmentation); the self-test reads the script's real rule list | `todo` | — | M |  | W27 | T-CHK-07, T-CHK-12, T-CHK-13, T-CHK-14, T-FLOW-08 | D-09 | C09.13 | — |
 | [T-CHK-16](epics/CHK/tasks/T-CHK-16-scale-and-shape-never-crash.md) | The front and the flow walk never crash on a large or deeply shaped module: a size and shape sweep must give a result or a located refusal, never a stack overflow or an internal error | `todo` | — | M | soundness | W27 | T-FLOW-05, T-FLOW-17, T-FLOW-18, T-PIPE-04 | D-09 | C09.22, C09.14 | — |
@@ -568,7 +568,7 @@ T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-CHK-14 → T-CHK-15 → T-FLOW-22 →
 | [T-CHK-32](epics/CHK/tasks/T-CHK-32-default-in-the-middle-falls-through.md) | A `default` that is not the last clause and can fall through into the next case is refused (TSL-E235), never silently cut off | `done` | claude-chk32-implementer | S | soundness | W23 | T-CHK-22 | D-05 | C09.32 | — |
 | [T-CHK-33](epics/CHK/tasks/T-CHK-33-negative-integer-case-label.md) | A negative integer `case` label (`case -1:`) is accepted as the label -1, not refused as a non-literal | `done` | claude-chk33-implementer | S |  | W24 | T-CHK-32 | D-05 | C09.33 | — |
 | [T-CHK-34](epics/CHK/tasks/T-CHK-34-clause-that-cannot-complete-is-not-a-fallthrough.md) | A switch clause whose every path leaves (a `try` that returns in both arms, a nested `switch` whose clauses all jump) is not refused as a fall-through | `claimed` | claude-chk34-implementer | S |  | W25 | T-CHK-33 | D-05 | C09.34 | — |
-| [T-CHK-35](epics/CHK/tasks/T-CHK-35-numeric-literal-past-double-range.md) | A numeric literal past the double range (`1e999`) is lowered or refused by name, not a checker panic (TSL-E241) | `todo` | — | S |  | W25 | T-CHK-33 | D-09 | C09.35 | — |
+| [T-CHK-35](epics/CHK/tasks/T-CHK-35-numeric-literal-past-double-range.md) | A numeric literal past the double range (`1e999`) is lowered or refused by name, not a checker panic (TSL-E241) | `todo` | — | S |  | W0 | — | D-09 | C09.35 | — |
 | [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W33 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-31, T-CHK-32, T-CHK-33, T-CHK-34, T-CHK-35 | D-09, D-10 | — | — |
 
 ### [OUT — Per-declaration translator outcomes](epics/OUT/README.md)

@@ -8,15 +8,22 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-CHK-33]
+depends_on: []
 human_gate: null
 touches:
   - "packages/front/test/numeric-literal-range.test.ts"
   - "packages/front/test/fixtures/numeric-literal-range/**"
+  - "packages/front/src/lower/literal-range.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/types.ts"
+  - "packages/front/src/tsapi.ts"
+  - "packages/front/src/diagnostics.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-227
 decision: [D-09]
 findings: [C09.35]
 fulfils: []

@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-CHK-20, T-CHK-04, T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-BLT-03, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-CHK-06, T-CHK-11, T-CHK-17, T-CHK-21, T-CHK-24]
+depends_on: [T-CHK-20, T-CHK-04, T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-BLT-03, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-CHK-06, T-CHK-11, T-CHK-17, T-CHK-21, T-CHK-24, T-CHK-35]
 human_gate: null
 touches:
   - "packages/front/test/lower-panic.test.ts"
