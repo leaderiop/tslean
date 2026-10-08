@@ -78,6 +78,8 @@ const ROWS: Row[] = [
   // `o?.a[i]`: an index read through a chain over an array of optionals
   ...NUMS.flatMap((a) => BRACKET_INDEXES.flatMap((i) => [{ fn: "throughChain", args: [{ a }, i] }, { fn: "throughChainIsUndef", args: [{ a }, i] }])),
   ...BRACKET_INDEXES.flatMap((i) => [{ fn: "throughChain", args: [undefined, i] }, { fn: "throughChainIsUndef", args: [undefined, i] }]),
+  // the same with a computed index (own bindings: matched inside the `some` branch)
+  ...[...NUMS.map((a) => ({ a })), undefined].flatMap((o) => INDEXES.flatMap((i) => ["throughChainComputed", "throughChainComputedIsUndef"].map((fn) => ({ fn, args: [o, i] })))),
 
   // `.at()` over an array of optionals (the T-BLT-14 refusal is lifted)
   ...[...over(NUMS, INDEXES, "atPlain"), ...over(NUMS, FRACTIONAL, "atPlain", "fractional")],
@@ -230,6 +232,8 @@ describe("an array of optionals never reaches Lean as a nested option (T-BLT-15)
     expect(emitted).toMatch(/_root_\.Option\.join findM_\d+/)
     // the chain whose receiver is an element read binds over the JOINED read (`firstOf`)
     expect(emitted).toMatch(/def firstOf [^\n]*\n\s+do\n\s+return Option\.bind \(_root_\.Option\.join \(TsLean\.Array\.getIndex xs i\)\) \(fun present_\d+ => TsLean\.Array\.getIndex present_\d+ \(TsLean\.JsNum\.int 0\)\)/)
+    // the effectful index form (the index can fail): the joined read is inside the `some` arm
+    expect(emitted).toMatch(/def throughChainComputed [^\n]*\n[^]*?\| some present_\d+ => do\n[^]*?pure \(_root_\.Option\.join \(TsLean\.Array\.getIndex present_\d+ add_\d+\)\)/)
     // the control rows (a non-optional element) are NOT joined: `Option.join` over `Option T` would not elaborate
     expect(emitted).toMatch(/def plainNum [^\n]*\n\s+do\n\s+return TsLean\.Array\.getIndex xs i\n/)
     // only the immediate element option is joined: `(T | undefined)[][]` reads `xs[i]` unjoined and the inner read joined

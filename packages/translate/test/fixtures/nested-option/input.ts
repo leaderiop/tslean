@@ -105,6 +105,15 @@ export function throughChainIsUndef(o: Holder | undefined, i: number): boolean {
   return o?.a[i] === undefined
 }
 
+// the index has its own (fallible) bindings, so the read is matched inside the `some` branch
+export function throughChainComputed(o: Holder | undefined, i: number): number | undefined {
+  return o?.a[i + 1]
+}
+
+export function throughChainComputedIsUndef(o: Holder | undefined, i: number): boolean {
+  return o?.a[i + 1] === undefined
+}
+
 // ---- `.at()` over an array of optionals (T-BLT-14 refused the form; this task lifts the refusal) -----------------------
 
 export function atPlain(xs: (number | undefined)[], i: number): number | undefined {
