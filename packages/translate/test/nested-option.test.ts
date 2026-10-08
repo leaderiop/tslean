@@ -278,6 +278,10 @@ function standIn(sig: { readonly name: string; readonly decl: string }): string 
     if (sig.name.startsWith("ext_es_Array_prototype_findLast_")) return unit ? "do let _ ← TsLean.Array.findM p1 p0.reverse; pure ()" : "do let r ← TsLean.Array.findM p1 p0.reverse; pure r.join"
     if (sig.name.startsWith("ext_es_Array_prototype_includes_")) return "TsLean.Array.includesM TsLean.Array.sameValueZeroNumM p0 p1"
     if (sig.name.startsWith("ext_es_Array_prototype_map_")) return "TsLean.Array.mapM p1 p0"
+    // an element reader on the payload: the chain's value is the ONE-level option, so over `List (Option W)` the model is joined
+    const optionalElements = sig.decl.includes("(p0 : (List (Option")
+    if (sig.name.startsWith("ext_es_Array_prototype_at_")) return optionalElements ? "do let r ← TsLean.Array.atIndex p0 p1; pure r.join" : "TsLean.Array.atIndex p0 p1"
+    if (sig.name.startsWith("ext_es_Array_prototype_find_")) return optionalElements ? "do let r ← TsLean.Array.findM p1 p0; pure r.join" : "TsLean.Array.findM p1 p0"
     throw new Error(`no stand-in for the external ${sig.name}`)
   })()
   const chain = / : TsLean\.JsResult ε \(Option /.test(sig.decl) && (sig.name.includes("_includes_") || sig.name.includes("_map_"))
@@ -330,11 +334,16 @@ describe("the element readers that stay opaque externals are typed by the TSIR r
 const CHAIN_ROWS: Row[] = [
   ...over(LISTS, [0, 1, 2, -1, 5], "chainMap"),
   ...LISTS.flatMap((xs) => [0, 1, 2, -1, 5].flatMap((i) => [1, 2].map((v) => ({ fn: "chainIncludes", args: [xs, i, v] })))),
+  // the flatten-mode rows: `xs[i]?.at(-1)` (a receiver that is an element read), and a chain over an array of OPTIONALS
+  ...over(LISTS, [0, 1, 2, -1, 5], "chainAtLast"),
+  ...[...NUMS.map((a) => ({ a })), undefined].flatMap((o) => [...INDEXES.flatMap((i) => ["chainAtOpt", "chainAtOptIsUndef"].map((fn) => ({ fn, args: [o, i] }))), { fn: "chainFindOpt", args: [o] }]),
 ]
 
 const FORMS: Readonly<Record<string, readonly [string, string]>> = {
   "x:es/Array#prototype.includes": ["lib:es/Array#prototype.includes", "Array.includes:num"],
   "x:es/Array#prototype.map": ["lib:es/Array#prototype.map", "Array.map"],
+  "x:es/Array#prototype.at": ["lib:es/Array#prototype.at", "Array.at"],
+  "x:es/Array#prototype.find": ["lib:es/Array#prototype.find", "Array.find"],
 }
 
 /** The module with every `extCall` of a member that has a form turned into the `libCall` a payload-selecting front end would
@@ -376,6 +385,11 @@ describe("a chain whose receiver is an element read does not re-wrap or double-m
     expect(JSON.stringify(formed)).toContain('"k":"libCall"')
     const formedText = moduleText(formed).join("\n")
     expect(formedText).not.toMatch(/Option \(Option/)
+    // a chain over an array of optionals joins the row's own `Option (Option W)` into the chain's value, once; a receiver that
+    // is an element read of non-optional elements is not joined again
+    expect(formedText).toMatch(/def chainAtOpt [^\n]*\n\s+do\n[^]*?pure \(_root_\.Option\.join res_\d+\)/)
+    expect(formedText).toMatch(/def chainFindOpt [^\n]*\n\s+do\n[^]*?pure \(_root_\.Option\.join res_\d+\)/)
+    expect(formedText).toMatch(/def chainAtLast [^\n]*\n\s+do\n[^]*?let res_\d+ ← TsLean\.Array\.atIndex v_\d+ [^\n]*\n\s+pure res_\d+/)
     const second = await lean([withoutOpaques(formed), formedText, `open ${namespacePrefix(rel)}`, ...(await guardsOf(dir, formed, CHAIN_ROWS))].join("\n"))
     expect(second.output).not.toContain("error")
     expect(second.status).toBe(0)
