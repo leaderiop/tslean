@@ -3,9 +3,9 @@ id: T-OUT-07
 title: "Delete translation.ts's transitional assemble() wrapper and module blocks (no caller after OUT-02)"
 phase: OUT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-OUT-07
+claimed_at: 2026-10-08T07:40:06Z
 size: S
 priority: normal
 depends_on: [T-OUT-02, T-OUT-03, T-FLOW-05, T-FLOW-06, T-VAL-05, T-RUN-06]
@@ -15,7 +15,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-013]
 evidence: []
-ccr: null
+ccr: CCR-EL-222
 decision: [D-05]
 findings: [C10.1]
 fulfils: []
