@@ -1374,7 +1374,7 @@ describe("snippet lint, quoting and spellings (T-TRK-32)", () => {
 
   describe("linear time: the cost of doubling the input is a ratio, not a budget", () => {
     /** Minimum of alternating runs for the sizes N and 4N; `unit` repeated N times builds one line. */
-    const measure = (unit: string) => {
+    const measure = (unit: string, cap: number) => {
       const run = (reps: number) => {
         const text = fenced([unit.repeat(reps)])
         // CPU time of this process (user + system), not wall time: on a host at a load of 100 or more a run is descheduled
@@ -1384,10 +1384,10 @@ describe("snippet lint, quoting and spellings (T-TRK-32)", () => {
         const spent = process.cpuUsage(started)
         return { ms: (spent.user + spent.system) / 1000, result }
       }
-      // N: the smallest doubling of 1000 repeats whose run takes at least 20 ms, capped at about 100 KB of input (4N is
-      // then 400 KB: a size where a quadratic pattern takes seconds, and the heap effects of multi-megabyte strings stay out)
+      // N: the smallest doubling of 1000 repeats whose run takes at least 20 ms, capped at `cap` characters (100 KB, so 4N is
+      // 400 KB: a size where a quadratic pattern takes seconds, and the heap effects of multi-megabyte strings stay out)
       let reps = 1000
-      while (reps * unit.length < 100_000 && run(reps).ms < 20) reps *= 2
+      while (reps * unit.length < cap && run(reps).ms < 20) reps *= 2
       // Alternating runs, minimum of each. At least three; more (up to nine, or 3 s in all) only while the ratio has not held:
       // the minimum filters out a garbage-collection pause.
       let small = Infinity
@@ -1403,16 +1403,19 @@ describe("snippet lint, quoting and spellings (T-TRK-32)", () => {
       }
       return { small, large, sample }
     }
-    const shapes: Array<[string, string, number | undefined]> = [
+    // A shape that allocates one object per few characters (a heredoc per `<<`) is capped lower: its 4N run is dominated by
+    // garbage collection of the objects it must return, not by the scan.
+    const HEAVY = 20_000
+    const shapes: Array<[string, string, number | undefined, number?]> = [
       ["git switch main || { repeated, no exit 1", "git switch main || { ", 1],
       ["git switch main || { exit 1; } repeated", "git switch main || { exit 1; } ", 0],
       ['echo " repeated (quotes pair up)', 'echo "', 0],
       ["a followed by a blank, no #", "a ", 0],
-      ["200 KB-style run with no blank and no #", "abcdefgh", 0],
+      ["a 200 KB run with no blank and no #", "abcdefgh", 0, 200_000],
       ["a quote opened and never closed", "x '", 0],
       ["<< repeated", "<<", undefined],
-      ["<<' repeated", "<<'", undefined],
-      ["<< a repeated (each opens a heredoc)", "cat <<a ", undefined],
+      ["<<' repeated (a quoted delimiter per three characters)", "<<'", undefined, HEAVY],
+      ["<< a repeated (each opens a heredoc)", "cat <<a ", undefined, HEAVY],
       ["backslash repeated", "\\", undefined],
       ["git -C git -C git repeated (option table)", "git -C ", undefined],
       ["git -C x switch repeated, no main", "git -C x switch ", 0],
@@ -1420,9 +1423,9 @@ describe("snippet lint, quoting and spellings (T-TRK-32)", () => {
       ["git switch main repeated, guard far away", "git  switch  main ; ", 1],
       ["a trailing comment repeated", "x # ", 1],
     ]
-    for (const [label, unit, errors] of shapes) {
+    for (const [label, unit, errors, cap = 100_000] of shapes) {
       it(`${label}: 4N takes less than 8 times N plus 50 ms`, () => {
-        const { small, large, sample } = measure(unit)
+        const { small, large, sample } = measure(unit, cap)
         if (errors !== undefined) expect(sample).toHaveLength(errors)
         expect(large).toBeLessThan(8 * small + 50)
       })

@@ -106,7 +106,7 @@ function scanLine(line) {
       HEREDOC_MARK.lastIndex = index + 2
       const mark = HEREDOC_MARK.exec(line)
       if (mark !== null) {
-        heredocs.push({ word: mark[2] ?? mark[3] ?? mark[4], strip: mark[1] === "-" })
+        heredocs.push({ word: mark[2] ?? mark[3] ?? mark[4], strip: mark[1] === "-", line: 0 })
         index = HEREDOC_MARK.lastIndex
       } else {
         index += 2
@@ -282,7 +282,10 @@ export function lintSnippets(text, file) {
             : "a trailing comment: put the comment on its own line above the command",
         )
       }
-      for (const heredoc of scanned.heredocs) pending.push({ ...heredoc, line: number })
+      for (const heredoc of scanned.heredocs) {
+        heredoc.line = number
+        pending.push(heredoc)
+      }
     }
     if (hasUnguardedSwitchMain(code)) {
       report("git switch main must be guarded on the same line: git switch main || { <release the lock>; echo \"<why>\"; exit 1; }")
