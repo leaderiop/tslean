@@ -52,3 +52,9 @@ export const fromCallbackResult = (xs: ReadonlyArray<number>): ReadonlyArray<Len
 
 // T-CHK-17: an external whose signature ends in a rest parameter reaches the rest-position reads of `externalParameters`.
 export const rawJoin = (t: { readonly raw: ReadonlyArray<string> }): string => String.raw(t, 1, 2)
+
+// T-FLOW-17: a built-in method read as a value is refused (the symbol's kind is a certain read); a panic on it refuses the declaration too.
+export const detachedMethod = (xs: ReadonlyArray<number>): number => {
+  const p = xs.indexOf
+  return p(1)
+}

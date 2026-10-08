@@ -342,6 +342,7 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     expect(named("useTup")).toBe("extracted:")
     expect(named("useOptTup")).toBe("refused:TSL-E115")
     expect(named("useCtor")).toBe("refused:TSL-E107")
+    expect(named("detachedMethod")).toBe("refused:TSL-E214")
     expect(named("area")).toBe("extracted:")
     expect(named("arrayOf")).toBe("refused:TSL-E305")
     expect(named("fromCallback")).toBe("refused:TSL-E305")

@@ -705,7 +705,7 @@ export function constantFlows(constant: TsirConst, context: ProgramFlowContext, 
 }
 
 /** The one place a `ProgramFlowContext` is built (D-02 Decision 3): same-program signatures by `v:` id (functions,
- *  and constants whose type resolves to a `fn`), and the discriminant field of every union variant record. Exactness,
+ *  and constants whose type resolves to a `fn`, or to a type TSIR cannot see into: an empty signature), and the discriminant field of every union variant record. Exactness,
  *  the translator and the SMT encoder all enumerate in this context, so they cannot disagree on a site's target.
  *  `types` defaults to the table of `modules`; a caller that already holds that table may pass it. */
 export function programFlowContext(modules: ReadonlyArray<TsirModule>, types: TypeTable = programTypeTable(modules)): ProgramFlowContext {
@@ -714,7 +714,9 @@ export function programFlowContext(modules: ReadonlyArray<TsirModule>, types: Ty
     for (const fn of module.functions) signatures.set(fn.id, fn.params.map((p) => p.type))
     for (const constant of module.constants) {
       const callable = callableOf(types, constant.type)
-      if (callable !== undefined && callable !== "unknown") signatures.set(constant.id, callable.params)
+      // A constant TSIR cannot type (`opaque`, `lib`) has no declared parameters, exactly as a local of such a type
+      // (`UNKNOWN_LOCAL`, `parameter`): its call lands its arguments at no site (T-FLOW-17).
+      if (callable !== undefined) signatures.set(constant.id, callable === "unknown" ? [] : callable.params)
     }
   }
   const tags = new Map<string, string>()

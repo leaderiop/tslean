@@ -164,4 +164,30 @@ describe("a call of a module constant whose declared type wraps a function (T-FL
     expect(programFlowContext([m]).signature("v:input.ts#G")).toBeUndefined()
     expect(() => programFlows(program(m), NO_LIBRARY_FACTS)).toThrow(/call of unknown function v:input.ts#G/)
   })
+
+  // T-FLOW-17 (item (d) of the T-FLOW-15 review): a constant whose type TSIR cannot see into (`opaque`, `lib`) is a callee
+  // like an opaque or library local (`parameter`, `UNKNOWN_LOCAL`): its arguments land at no site, not at an internal error.
+  const OPAQUE: TsirType = { k: "opaque", origin: { k: "lib", name: "es/Function" } }
+  const LIB: TsirType = { k: "lib", model: "lib:es/Map#constructor" as never, args: [] }
+  for (const [name, type] of [
+    ["opaque", OPAQUE],
+    ["lib", LIB],
+    ["opaque | undefined", optionOf(OPAQUE)],
+    ["an alias of an opaque", ALIAS("OpaqueFn")],
+  ] as const) {
+    it(`${name}: the constant has an empty signature and its call lands the arguments at no site`, () => {
+      const m = { ...module(type), types: [...decls, { k: "alias", id: "t:OpaqueFn" as never, name: "OpaqueFn", target: OPAQUE } as TsirTypeDecl] }
+      expect(programFlowContext([m]).signature("v:input.ts#G")).toEqual([])
+      const flows = programFlows(program(m), NO_LIBRARY_FACTS).get("v:input.ts#caller")!
+      const call = (m.functions[0]!.body[0] as { value: Extract<TsirExpr, { k: "call" }> }).value
+      expect(landed(flows, call.args)).toEqual([null, null])
+    })
+  }
+
+  it("a callee that is neither a function nor an opaque value keeps the internal error (the unknown function, and the non-callable)", () => {
+    // An id no declaration carries: still an internal error, whatever the other constants are.
+    const m = module(OPAQUE)
+    const stray = { ...m, functions: [{ ...m.functions[0]!, body: [ret(callOf("v:input.ts#Nowhere", [varOf("r", REC), varOf("n", NUM)]))] }] }
+    expect(() => programFlows(program(stray), NO_LIBRARY_FACTS)).toThrow(/call of unknown function v:input.ts#Nowhere/)
+  })
 })

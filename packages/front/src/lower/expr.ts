@@ -300,6 +300,10 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
   if (effectMember !== undefined) return effectMember
   const view = node as unknown as { expression: Node; name: Node; questionDotToken?: unknown }
   const optionalChain = view.questionDotToken !== undefined
+  // A property access reaches here only as a VALUE read: a call of a built-in method never lowers its callee as an expression
+  // (`lowerCall` reads the row), so a method of the library read here is a detached one (T-FLOW-17).
+  const detached = detachedLibraryMethod(ctx, node)
+  if (detached !== undefined) return refuseExpr(ctx, "TSL-E214", node, detached)
   const obj = lowerExpr(ctx, view.expression)
   if (isDiagnostic(obj)) return obj
   const name = (view.name as unknown as { text: string }).text
@@ -307,6 +311,22 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
   if (dataMember !== undefined) return dataMember
   const type = typeAt(ctx, node)
   return { k: "field", obj, name, optionalChain, type, span: ctxSpan(ctx, node) }
+}
+
+/** The reason `node` is refused when it names an instance METHOD of the ES library and is read as a value instead of
+ * called (`const p = xs.indexOf; p(1)`, `ys.map(xs.indexOf)`), or `undefined` when it is not one. JavaScript binds
+ * `this` at the call (`p(1)` throws a `TypeError`: `this` is undefined), the model has no receiver to bind, and the
+ * Lean projection `xs.indexOf` does not exist, so the read has no meaning to emit. Selected by the resolved origin
+ * and the symbol's kind, never by spelling: a user record's field of function type, a library property
+ * (`length`) and a static member are not this (T-FLOW-17). */
+function detachedLibraryMethod(ctx: LowerContext, node: Node): string | undefined {
+  const origin = resolveOrigin(ctx.adapter, ctx.program, node)
+  if (origin?.k !== "lib" || !origin.name.includes("#prototype.")) return undefined
+  const at = certain(() => ctx.adapter.symbolAt((node as unknown as { name: Node }).name))
+  const symbol = at === undefined ? undefined : certain(() => ctx.adapter.canonicalSymbol(at))
+  if (symbol === undefined || certain(() => ctx.adapter.symbolFacts(symbol))?.has("method") !== true) return undefined
+  const member = origin.name.split("#prototype.")[1]!
+  return `\`.${member}\` read as a value: a built-in method is bound to its receiver only at the call, so a detached method has no meaning in the model`
 }
 
 function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
@@ -573,16 +593,50 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     const declId = resolveModuleDecl(ctx, callee)
     if (declId !== undefined) {
       const type = typeAt(ctx, node)
-      return { k: "call", callee: declId, args, type, span: ctxSpan(ctx, node) }
+      return shortCircuitOptionalCall(ctx, node, { k: "call", callee: declId, args, type, span: ctxSpan(ctx, node) })
     }
     const local = localOf(ctx, callee)
     if (local !== undefined) {
       const type = typeAt(ctx, node)
-      return { k: "call", callee: local, args, type, span: ctxSpan(ctx, node) }
+      return shortCircuitOptionalCall(ctx, node, { k: "call", callee: local, args, type, span: ctxSpan(ctx, node) })
     }
     return refuseExpr(ctx, "TSL-E213", callee, unresolvedDetail(ctx, callee, undefined, `callee ${text}`))
   }
   return refuseExpr(ctx, "TSL-E213", callee, "callee does not resolve to a local or a collected declaration")
+}
+
+/** `g?.(x)` (ECMA-262 §13.3.9 OptionalExpression): when `g` is `null` or `undefined` the whole call, the evaluation of
+ * its arguments included, is skipped and the value is `undefined`; otherwise it is the plain call. TSIR has no
+ * optional-call marker (no schema change, T-FLOW-17), and the call node alone is the plain call typed `R | undefined`,
+ * which an emitter cannot tell from a narrowed call whose result is an option. So the front lowers it to the node the
+ * model already has for the same program, `g === undefined ? undefined : g(x)` (a `cond`: its arms are evaluated only
+ * on their own path, so the arguments are bound inside the present arm). The comparison is with the callee's own absent
+ * value (`null` for `F | null`, `undefined` for `F | undefined`: an option's `none` stands for exactly one of them).
+ * The call node of the present arm keeps the callee's function result as its type (the optional call's own type is
+ * that result or `undefined`, and the plain call returns the first).
+ *
+ * A callee the checker types as never nullish at this point (a function, a parameter that is not optional, a callee
+ * narrowed earlier) makes the `?.` a no-op: the plain call, whose type is the checker's own. A callee whose function
+ * type TSIR cannot see (an opaque or library value) is refused: the call node could not be typed. */
+function shortCircuitOptionalCall(ctx: LowerContext, node: Node, call: Extract<TsirExpr, { readonly k: "call" }>): Lowered {
+  if ((node as unknown as { readonly questionDotToken?: unknown }).questionDotToken === undefined) return call
+  const callee = (node as unknown as { readonly expression: Node }).expression
+  const value = lowerExpr(ctx, callee)
+  if (isDiagnostic(value)) return value
+  const types = typeResolverOf(ctx)
+  const held = types.resolve(value.type)
+  if (held.k !== "option") return call
+  const fn = types.resolve(held.some)
+  if (fn.k !== "fn") return refuseExpr(ctx, "TSL-E214", node, "an optional call `f?.(…)` of a callee whose function type the model cannot see")
+  if (held.none === "both") return refuseExpr(ctx, "TSL-E214", callee, "an optional callee that is both `null` and `undefined` has no Lean carrier (its type is refused earlier, TSL-E123)")
+  const span = ctxSpan(ctx, node)
+  const absent: TsirExpr = held.none === "null" ? { k: "lit", value: null, type: { k: "null" }, span } : libConstUndefined(span)
+  const test: TsirExpr = { k: "eq", strict: true, negate: false, l: value, r: absent, type: { k: "bool" }, span }
+  return { k: "cond", test, then: libConstUndefined(span), else: { ...call, type: fn.result }, type: call.type, span }
+}
+
+function libConstUndefined(span: SourceSpan): TsirExpr {
+  return { k: "libConst", model: constantBySpelling("undefined")!.id as never, type: { k: "undef" }, span }
 }
 
 /** A declared type whose values are primitives for R-Identity: a string enum,

@@ -163,6 +163,53 @@ function localType(id: string, ctx: DeclarationScope): TsirType | undefined {
   return id.startsWith("l:") ? ctx.locals.get(id) : ctx.program.facts.constants.get(id)
 }
 
+/** The Lean reference to `id` where its `Option` is tested or unwrapped. A module constant whose type holds a function
+ * type is emitted `def C : … JsResult ε … := …` with `ε` an auto-bound implicit, which `Option.isNone C` and
+ * `C.getDM …` cannot infer on their own (`don't know how to synthesize implicit argument`): the reference carries its
+ * declared type under the enclosing function's error type (T-FLOW-17). Anything else is the plain reference. */
+function optionRef(id: string, ctx: DeclarationScope): string {
+  const declared = id.startsWith("v:") ? ctx.program.facts.constants.get(id) : undefined
+  if (declared === undefined || !holdsFunction(declared, declResolver(declsOf(ctx)))) return ctx.lean.ref(id)
+  return `(${ctx.lean.ref(id)} : ${tyOf(declared, ctx)})`
+}
+
+/** Does `type` hold a function type (so that its Lean type mentions an error type)? Aliases are followed; a record or union
+ * declaration is not entered (its shape fixes the error type). */
+function holdsFunction(type: TsirType, types: TypeResolver): boolean {
+  const resolved = types.resolve(type)
+  switch (resolved.k) {
+    case "fn": return true
+    case "option": return holdsFunction(resolved.some, types)
+    case "array": return holdsFunction(resolved.elem, types)
+    case "set": return holdsFunction(resolved.elem, types)
+    case "map": return holdsFunction(resolved.key, types) || holdsFunction(resolved.value, types)
+    case "tuple": return resolved.elems.some((e) => holdsFunction(e, types))
+    default: return false
+  }
+}
+
+/** Does a call of `id` apply a value of an `Option` type (aliases followed)? Keyed by the DECLARED type of the callee,
+ * never by how it was initialised (T-FLOW-17): the type is what Lean elaborates. */
+function optionCallee(id: string, ctx: DeclarationScope): boolean {
+  const declared = localType(id, ctx)
+  return declared !== undefined && declResolver(declsOf(ctx)).resolve(declared).k === "option"
+}
+
+/** The invariant of the class (T-FLOW-17): no emitted application has an `Option` head. The head is the callee's
+ * declared type, unwrapped one layer when {@link optionCallee} bound the payload; whatever is still an option here
+ * (the unwrap was not applied, or the callee is an option of an option) would be `Function expected` in Lean, accepted
+ * at translate time and rejected only by `lake env lean`. */
+function assertCalleeApplicable(id: string, unwrapped: boolean, ctx: DeclarationScope): void {
+  const declared = localType(id, ctx)
+  if (declared === undefined) return
+  const types = declResolver(declsOf(ctx))
+  const resolved = types.resolve(declared)
+  const head = unwrapped && resolved.k === "option" ? types.resolve(resolved.some) : resolved
+  if (head.k === "option") {
+    throw new Error(`ts-lean internal error: the call of ${id} applies a value of an Option type${unwrapped ? " (an option of an option)" : " without unwrapping it"}`)
+  }
+}
+
 /** Local variables narrowed from an option: `x : Option T` used at `T`. */
 function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission | null {
   const declared = localType(id, ctx)
@@ -184,11 +231,11 @@ function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission 
   // were wrong. The local holds the union (its `let` was converted to the declared type, T-FLOW-05).
   const optionUnion = declared.k === "option" ? unionOf(declared.some, declsOf(ctx)) : undefined
   if (variant !== undefined && optionUnion !== undefined && variant.union.id === optionUnion.id) {
-    const unwrapped = bindMonadic(`${name}_some`, `${ctx.lean.ref(id)}.getDM (${NARROW_FAIL})`, ctx)
+    const unwrapped = bindMonadic(`${name}_some`, `${optionRef(id, ctx)}.getDM (${NARROW_FAIL})`, ctx)
     const bound = bindMonadic(`${name}_${variant.tag}`, `(${asFnName(ctx.lean, optionUnion, variant.tag)} ${unwrapped.name}).getDM (${NARROW_FAIL})`, ctx)
     return { bindings: [unwrapped.binding, bound.binding], doc: ident(bound.name) }
   }
-  const bound = bindMonadic(`${name}_some`, `${ctx.lean.ref(id)}.getDM (${NARROW_FAIL})`, ctx)
+  const bound = bindMonadic(`${name}_some`, `${optionRef(id, ctx)}.getDM (${NARROW_FAIL})`, ctx)
   return { bindings: [bound.binding], doc: ident(bound.name) }
 }
 
@@ -301,7 +348,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // the Lean option itself instead of unwrapping it first.
       const rawSide = (side: TsirExpr): Emission =>
         side.k === "var" && leanIsOption(side, ctx) && (lNil !== undefined || rNil !== undefined)
-          ? pure(raw(ctx.lean.ref(String(side.ref))))
+          ? pure(raw(optionRef(String(side.ref), ctx)))
           : emitExpr(side, ctx)
       const l = rawSide(expr.l)
       const r = rawSide(expr.r)
@@ -499,23 +546,32 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
     case "index":
       return emitIndex(expr, ctx, true)
     case "call": {
-      const name = ctx.lean.local(String(expr.callee))
+      const callee = String(expr.callee)
+      const name = ctx.lean.local(callee)
       // A local callee (`l:f`, a lambda bound in the body) is never a module
       // function, even when one has the same spelling (T-P0-54).
       const { bindings, argDocs } = emitArgs(expr.args, ctx)
+      // A callee of an `Option` type (an optional function parameter, a local read from an index, `Map#get`, `find`
+      // or a property, a `for…of` binding, a module constant) is applied only once the checker narrowed it to the
+      // function (`g === undefined ? -1 : g(n)`), and Lean's `Option` does not follow narrowing: it is unwrapped like
+      // a narrowed variable, so a wrong narrowing is a model failure, never a skipped call or a default (T-FLOW-17).
+      // The arguments are evaluated first: JavaScript evaluates them before it finds that the callee is not callable.
+      const unwrapped = optionCallee(callee, ctx) ? bindMonadic(`${name}_some`, `${optionRef(callee, ctx)}.getDM (${NARROW_FAIL})`, ctx) : undefined
+      assertCalleeApplicable(callee, unwrapped !== undefined, ctx)
+      const calleeBindings = unwrapped === undefined ? [] : [unwrapped.binding]
       // A local callee is a function VALUE (a lambda, a parameter): with no
       // argument it is applied to `()` (a module function of no parameter is
       // a `def` with no binder, called as it is; T-P2-38).
-      const unit = expr.args.length === 0 && String(expr.callee).startsWith("l:") ? ["()"] : []
-      const applied = [ctx.lean.ref(String(expr.callee)), ...argDocs.map(arg), ...unit].join(" ")
+      const unit = expr.args.length === 0 && callee.startsWith("l:") ? ["()"] : []
+      const applied = [unwrapped === undefined ? ctx.lean.ref(callee) : unwrapped.name, ...argDocs.map(arg), ...unit].join(" ")
       // A callee emitted in backward mode returns its mutated parameters: settle the call, write them back (T-OUT-03).
-      if (backwardCallee(String(expr.callee), ctx.program) !== undefined) {
-        return emitSettledCall(applied, name, bindings, writeBacksOf(expr, ctx.program), ctx)
+      if (backwardCallee(callee, ctx.program) !== undefined) {
+        return emitSettledCall(applied, name, [...bindings, ...calleeBindings], writeBacksOf(expr, ctx.program), ctx)
       }
       // Inside a backward function a forward call that can throw carries the function's post-state on its throw.
-      const lifted = ctx.backward !== null && String(expr.callee).startsWith("v:") && ctx.program.throws(String(expr.callee))
+      const lifted = ctx.backward !== null && callee.startsWith("v:") && ctx.program.throws(callee)
       const bound = bindMonadic(name, lifted ? `TsLean.Backward.lift (${applied}) ${postTerm(ctx.backward!, ctx)}` : applied, ctx)
-      return { bindings: [...bindings, bound.binding], doc: ident(bound.name) }
+      return { bindings: [...bindings, ...calleeBindings, bound.binding], doc: ident(bound.name) }
     }
     case "libCall": {
       // The form is the front end's recorded decision (`libCall.form`); the translator only looks its row up. `null`

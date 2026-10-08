@@ -3,7 +3,7 @@ id: T-FLOW-17
 title: "A call whose callee has an Option type unwraps it with the narrowing unwrap (`getDM NARROW_FAIL`), `g?.(x)` short-circuits, a detached library method is refused, and the translator can never emit a call on an Option-typed callee"
 phase: FLOW
 lane: translate
-status: claimed
+status: in-progress
 owner: claude-flow17-implementer
 claimed_at: 2026-10-08T13:43:23Z
 size: M
@@ -19,6 +19,9 @@ touches:
   - "packages/translate/test/call-callee-guard.test.ts"
   - "packages/translate/test/fixtures/callee-option-unwrap/**"
   - "packages/front/test/optional-call-lowering.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/fixtures/panic/input.ts"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
