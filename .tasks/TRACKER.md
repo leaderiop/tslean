@@ -17,11 +17,11 @@
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 70 % |
 | [CHK](epics/CHK/README.md) | 12 | 2 | 0 | 0 | 0 | 0 | 23 | 0 | 37 | 63 % |
-| [OUT](epics/OUT/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 11 | 93 % |
+| [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 14 | 84 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 56 | 5 | 0 | 0 | 0 | 0 | 144 | 0 | 205 | 77 % |
+| **all** | 59 | 5 | 0 | 0 | 0 | 0 | 144 | 0 | 208 | 77 % |
 
-Sizes: S = 118, M = 65, L = 22 · remaining effort ≈ 55.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 121, M = 65, L = 22 · remaining effort ≈ 57 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -265,6 +265,9 @@ _None._
 | C10.5 | Translator unit tests pass `{fresh}` only and assert substrings; about 20 test files spaw… | T-OUT-01 (`done`) | closed |
 | C10.6 | Packages and scripts deep-import `packages/translate/src/*`: `cli/corpus.ts`, `cli/comman… | T-OUT-02 (`done`) | closed |
 | C10.7 | **Crash (emitter throw on valid TypeScript).** `emitSpreadMerge` folds the sources left t… | T-OUT-08 (`done`) | closed |
+| C10.8 | **Ill-typed Lean, no refusal (loud).** A function that applies a function value read from… | T-OUT-11 (`todo`) | open |
+| C10.9 | **Wrong source-map line (no wrong value).** `assembleFunctions#place` records `sites.set(… | T-OUT-12 (`todo`) | open |
+| C10.10 | **Ill-typed Lean, no refusal (loud).** A module constant whose initialiser names a module… | T-OUT-13 (`todo`) | open |
 | C11.1 | Four ownership helpers decide differently which subexpressions pass a value through: `isA… | T-FLOW-10 (`done`), T-SRC-03 (`done`), T-SRC-04 (`done`) | closed |
 | C11.2 | The set of primitive type kinds is declared four times. | T-SRC-02 (`done`) | closed |
 | C11.3 | TSIR alias, record and field lookups are duplicated: `exact.ts` (`unaliased`, `recordOf`,… | T-SRC-01 (`done`), T-SRC-02 (`done`) | closed |
@@ -302,8 +305,8 @@ _None._
 - **W22** — T-TRK-30 ✓, T-RUN-11 ✓, T-CHK-22 ✓, T-OUT-08 ✓
 - **W23** — T-TRK-32 ✓, T-FLOW-16 ✓, T-RUN-12 ✓, T-CHK-31 ✓, T-CHK-32 ✓
 - **W24** — T-FLOW-17, T-FLOW-20, T-CHK-33 ✓
-- **W25** — T-CHK-13, T-CHK-34
-- **W26** — T-FLOW-18, T-PIPE-06, T-CHK-14, T-CHK-36
+- **W25** — T-CHK-13, T-CHK-34, T-OUT-11, T-OUT-12
+- **W26** — T-FLOW-18, T-PIPE-06, T-CHK-14, T-CHK-36, T-OUT-13
 - **W27** — T-TRK-03, T-RUN-09, T-CHK-15, T-CHK-16
 - **W28** — T-TRK-19, T-FLOW-22, T-PIPE-07
 - **W29** — T-TRK-14, T-TRK-26, T-VAL-07, T-PIPE-EXIT, T-CLAIM-09, T-CHK-23, T-CHK-25
@@ -585,7 +588,10 @@ T-FLOW-17 → T-CHK-13 → T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → 
 | [T-OUT-08](epics/OUT/tasks/T-OUT-08-emission-never-throws.md) | translate() never throws an emitExpr invariant on valid TypeScript: a spread merge with an optional source lowers correctly, and the emission-throw sweep pins the class | `done` | impl-T-OUT-08 | M | soundness | W22 | T-FLOW-05, T-FLOW-06, T-VAL-05, T-OUT-03, T-BLT-15 | D-05 | C10.7 | — |
 | [T-OUT-09](epics/OUT/tasks/T-OUT-09-receiver-mutation-reads-idname.md) | receiver-mutation.ts names a local through idName (the numbered-local message defect), and the T-OUT exit greps cover .indexOf(":") parses | `todo` | — | S |  | W30 | T-OUT-05, T-BLT-08, T-BLT-11, T-BLT-29, T-SRC-04, T-PIPE-07, T-CHK-23 | D-05, D-10 | C05.3 | — |
 | [T-OUT-10](epics/OUT/tasks/T-OUT-10-smt-symbol-vs-tsir-id-review.md) | Verify that smt/names.ts decodeSymbol can never confuse a TSIR id with an SMT symbol (round-trip property test, fix if not) | `done` | impl-T-OUT-10 | S | soundness | W19 | T-OUT-05, T-RUN-05 | D-05, D-10 | C05.3 | — |
-| [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W31 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06, T-OUT-07, T-OUT-08, T-OUT-09, T-OUT-10 | D-05, D-10 | — | — |
+| [T-OUT-11](epics/OUT/tasks/T-OUT-11-record-fn-field-error-type.md) | A function that calls a record field of function type is emitted generic in `ε` while the field's Lean type is `JsResult TslValue _`: Lean rejects it (`Type mismatch`), translation reports 0 refused | `todo` | — | S |  | W25 | T-FLOW-17 | D-05 | C10.8 | — |
+| [T-OUT-12](epics/OUT/tasks/T-OUT-12-multi-line-constant-line-sites.md) | A module constant whose initialiser needs a `do` block shifts the `leanLine` of every later declaration: the outcomes and the source map point into the constant's body | `todo` | — | S |  | W25 | T-FLOW-17 | D-05 | C10.9 | — |
+| [T-OUT-13](epics/OUT/tasks/T-OUT-13-constant-before-function-value.md) | A module constant that names a module function as a value (`const HANDLER = ENABLED ? dbl : undefined`) is emitted before the function: Lean `Unknown identifier`, translation reports 0 refused | `todo` | — | S |  | W26 | T-FLOW-17, T-OUT-11, T-OUT-12 | D-05 | C10.10 | — |
+| [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W31 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06, T-OUT-07, T-OUT-08, T-OUT-09, T-OUT-10, T-OUT-11, T-OUT-12, T-OUT-13 | D-05, D-10 | — | — |
 
 ### [SRC — Value sources](epics/SRC/README.md)
 
