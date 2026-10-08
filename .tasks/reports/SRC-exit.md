@@ -1,9 +1,9 @@
 # SRC exit report
 
-> **Task:** T-SRC-EXIT · **Measured:** 2026-10-07 on branch `tsl/T-SRC-EXIT-src-exit` (base: claim commit `53fc7d46` on `main`, all of T-SRC-01..04 `done`) · **Author:** impl-T-SRC-EXIT
-> **Verdict:** the exit gate holds, with two literal deviations from the task's expected output (section 3: one comment hit of the deletion `rg`; section 6: two alias lookups outside the lens that the task's own `rg` patterns do not match). Every check below was run for real on this tree and passes. No SRC finding (C11.1-C11.4, C04.3 single-resolver half) is reopened by a failing check; the residuals R1-R3 of section 6 are gaps against D-10's intent ("one alias resolver") that have **no owning task** and need filing. Nothing was fixed here (task Pitfalls, Out of scope).
+> **Task:** T-SRC-EXIT · **Measured:** 2026-10-08 on branch `tsl/T-SRC-EXIT-src-exit`, rebased onto `main` `a9b7910f` (T-SRC-01..05 all `done`; first measured 2026-10-07 on `53fc7d46`, refreshed and independently re-run by the closer after T-SRC-05 landed) · **Author:** impl-T-SRC-EXIT, refreshed by closer-T-SRC-EXIT
+> **Verdict:** the exit gate holds, with no deviation from the task's expected output. Every check below was re-run for real on the rebased tree and passes: one primitive-kind set, one alias resolver (definitions and, since T-SRC-05, every hand-written lookup), no alias walk with a depth cut-off, the deletion `rg` returns no match, 22 of 22 `TsirExpr` kinds covered. The two gaps the first measurement found (R1, R2, with R4) were filed as T-SRC-05 and are closed. The residuals that remain (section 6, R3 and R5-R9) are decisions or owned by other open tasks; none is an SRC criterion.
 
-All commands run from the worktree `../tsl-T-SRC-EXIT` (code identical to `main` at `53fc7d46`: the diff of this branch is the report, the glossary and the task file), `TMPDIR=$PWD/.tmp`, exit codes unpiped. The task's `rg -nE` form is `--encoding` in ripgrep 15.1.0 (found by T-SRC-02 and T-CLAIM-03/05 too), so the patterns were run with `rg -n -e` (ripgrep regexes are already extended); the pattern text is unchanged.
+All commands run from the worktree `../tsl-T-SRC-EXIT` (code identical to `main` at `a9b7910f`: the diff of this branch is the report, the glossary and the task file), `TMPDIR=$PWD/.tmp`, exit codes unpiped. The task's `rg -nE` form is `--encoding` in ripgrep 15.1.0 (found by T-SRC-02 and T-CLAIM-03/05 too), so the patterns were run with `rg -n -e` (ripgrep regexes are already extended); the pattern text is unchanged.
 
 ## 1. Gate results
 
@@ -35,21 +35,37 @@ Remaining `depth > 16` hits in `packages/*/src` (`rg -n 'depth\s*>\s*16' package
 | `front/src/ownership/exact.ts:537` | `missingOnWidening` | type-relation recursion (from/to pair), its `unaliased` call is the lens |
 | `front/src/ownership/exact.ts:676` | `nonRecordFlow` | type-relation recursion (from/to pair), its `unaliased` call is the lens |
 
-The old `depth > 16` alias cut-off is gone: `decls.ts` walks any chain length with a `seen` set and names a cycle (`unresolved`, `alias-cycle`, `A -> B -> A`). The other depth bounds in `packages/*/src` (for the record: `translate/convert.ts:103` `MAX_DEPTH = 16` for conversion planning, `front/mono.ts:154` `UNIFY_MAX_DEPTH = 16`, `front/lower/call-flows.ts:85` `MAX_DEPTH = 8`, `front/specs.ts:406` `depth > 8`, `drt` 64) are not `> 16` alias walks; one of them, `specs.ts:406`, walks alias chains with its cut-off and is residual R2.
+The old `depth > 16` alias cut-off is gone: `decls.ts` walks any chain length with a `seen` set and names a cycle (`unresolved`, `alias-cycle`, `A -> B -> A`). The wider sweep, T-SRC-05's criterion (`rg -n 'depth\s*(>|>=)\s*[0-9]+' packages/*/src`, exit 0), lists ten hits, the four above and six more, each classified; **none is an alias lookup**:
 
-PASS for the two checks as written. Residuals R1 and R2 (section 6) are alias lookups the patterns above cannot see.
+| Hit | Function | Kind |
+|---|---|---|
+| `drt/src/compare.ts:408` | `walk` (`depth > 64`) | structural walk of a value against its type (bound 64) |
+| `drt/src/tsrunner.ts:150` | `erasedIn` (`state.depth > 64`) | structural walk of a runtime value |
+| `drt/src/run.ts:491` | `bigintPaths` (`depth > 64`) | structural walk of a runtime value |
+| `drt/src/arbitrary.ts:663` | `visit` (`depth > 64`) | structural walk of a generated value |
+| `front/src/ownership/local.ts:646` | the `assign` case of the statement visitor (`depth > 0`) | place depth of an assignment target (`a.b.c = v` is depth 2), not a recursion bound |
+| `front/src/ownership/exact.ts:743` | `describeType` (`depth > 4`) | rendering bound of a diagnostic's type text |
+
+`front/src/specs.ts` no longer appears: T-SRC-05 replaced `renderWrapperType`'s `depth > 8` (an alias walk and a nesting bound in one counter) by the lens (`typeTable(...).resolve`, alias follows cost no depth) and three named bounds: `WRAPPER_TYPE_MAX_NESTING = 64` (`specs.ts:409`, structural descents only: array, tuple, option), `WRAPPER_TYPE_MAX_NODES = 10_000` (`:418`, work, the lens's declaration lookups included) and `WRAPPER_TYPE_MAX_CHARS = 1_048_576` (`:425`, rendered text). The other fixed bounds in `packages/*/src` (for the record: `translate/convert.ts:103` `MAX_DEPTH = 16` for conversion planning, `front/mono.ts:154` `UNIFY_MAX_DEPTH = 16`, `front/lower/call-flows.ts:85` `MAX_DEPTH = 8`) are not alias walks.
+
+No hand-written alias walk remains in the front (T-SRC-05 criterion): `rg -n -U 'while \([^)]*\.k === "ref"' packages/*/src` -> exit 1, no match; `rg -n 'seen' packages/front/src/lower/expr.ts` -> exit 1, no match. `declaredHolder` and `primitiveDeclaration` (`lower/expr.ts`) are one lens resolution each.
+
+PASS, for the two checks as written and for the stricter reading of D-10 ("one alias resolver", no lookup outside `decls.ts`).
 
 ### 1.3 Value sources are total, interface tests pass
 
 `TsirExpr` has **22** kinds (`packages/tsir/src/schema.ts`: lit, libConst, var, field, index, call, libCall, extCall, num, strConcat, eq, logic, not, cond, object, spreadUpdate, spreadMerge, array, lambda, typeTest, assumeCast, yieldStar). `packages/front/test/value-sources.test.ts` declares `const table: { readonly [K in TsirExpr["k"]]: readonly Case[] }`; a script reading both files lists 22 schema kinds, 22 table keys, none missing, none extra, 42 `name:` cases (plus the `SWEEP` and `FILLED` tables over the same 22 keys). A missing key is a compile error (T-SRC-03's review planted `dummyKind` in the union and saw `value-sources.ts(175)` "not assignable to never" and the missing table property).
 
 ```text
-$ pnpm vitest run packages/front/test/value-sources.test.ts packages/tsir/test/decls.test.ts packages/translate/test/fresh-shapes.test.ts
-Test Files  3 passed (3)   Tests  179 passed (179)      exit=0
+$ pnpm vitest run packages/front/test/value-sources.test.ts packages/tsir/test/decls.test.ts packages/translate/test/fresh-shapes.test.ts packages/front/test/alias-chains.test.ts
+Test Files  4 passed (4)   Tests  196 passed (196)      exit=0   (87 s at load ~100)
   front/test/value-sources.test.ts      151 passed
   tsir/test/decls.test.ts                21 passed
-  translate/test/fresh-shapes.test.ts     7 passed                        PASS
+  translate/test/fresh-shapes.test.ts     7 passed
+  front/test/alias-chains.test.ts        17 passed (T-SRC-05's)                  PASS
 ```
+
+The task's own three files alone are 179 tests (151 + 21 + 7), as first measured; `alias-chains.test.ts` is T-SRC-05's interface test for the lens's front reads (section 4).
 
 ### 1.4 Byte-identity held for the preserving tasks, every delta backed
 
@@ -67,47 +83,39 @@ $ node --experimental-strip-types scripts/gen-lean-grids.mjs --check      exit=0
 $ node --experimental-strip-types scripts/gen-lean-tokens.mjs --check     exit=0  223 identifier-like tokens, matches the toolchain
 ```
 
-**Census, back to back, the same live `../qadi`.** `../qadi` is a live drifting tree (HEAD `5ab2cc1` plus uncommitted edits of another session), so a committed `qadi.json` cannot be reproduced later (known; T-TRK-29 will pin it). To make the comparison valid the qadi state was fingerprinted before, between and after (`git -C ../qadi rev-parse`, `git diff HEAD | shasum`, untracked-file listing `shasum`): identical all three times (`5ab2cc1`, dirty hash `bbd3c65e2314`, untracked hash `6f513ca6b517`).
+**Census, back to back, the same live `../qadi`.** `../qadi` is a live drifting tree (it was at `5ab2cc1` on 2026-10-07 and at `a607c40` with no uncommitted tracked edit on 2026-10-08), so a committed `qadi.json` cannot be reproduced later (known; T-TRK-29 will pin it). To make the comparison valid the qadi state was fingerprinted before the branch run, between the runs and after the main run (`git -C ../qadi rev-parse`, `git diff HEAD | shasum`, `ls-files -o --exclude-standard | shasum`, `status --porcelain | shasum`): identical all three times (`a607c40`, tracked-diff hash `da39a3ee5e6b` = empty, untracked hash `1ca98398f8c2`, status hash `4e1406419132`).
 
 ```text
-$ node scripts/tsl-census.mjs        (branch worktree, 77.7 s wall, load ~40)    exit=0
-$ node scripts/tsl-census.mjs        (clean main worktree ../tsl-T-SRC-EXIT-main @ 53fc7d46, 42.0 s)   exit=0
-$ cmp .reports/tsl/census/qadi.json (main) .reports/tsl/census/qadi.json (branch)   exit=0   byte-identical
+$ node scripts/tsl-census.mjs        (branch worktree ../tsl-T-SRC-EXIT, rebased on a9b7910f)                       exit=0
+$ node scripts/tsl-census.mjs        (clean detached main worktree ../tsl-T-SRC-EXIT-main @ a9b7910f, run next)    exit=0
+$ cmp qadi.json(branch) qadi.json(main)      exit=0   byte-identical (sha256 c52f25ae0034...)
 ```
 
-The branch and `main` carry the same code, so that first comparison is a control; the informative one is the delta T-SRC-04 introduced, on the same qadi state:
-
-```text
-$ node scripts/tsl-census.mjs        (detached worktree at 53f3c47d^ = 37f0fe27, the tree just BEFORE T-SRC-04's code)    exit=0
-$ node scripts/tsl-census.mjs        (clean main worktree again)                                                          exit=0
-$ cmp census-pre-src04.json census-main.json      exit=0   byte-identical
-```
-
-So T-SRC-04's widening moves no declaration of the qadi census (the census extracts, it does not run a TSL-E300/E301/E313 flip on any qadi declaration). The committed `.reports/tsl/census/qadi.json` is for qadi sha `c75220e8` (42 modules, 560 declarations, 31 extracted) and so differs from every fresh run on the current qadi (62 modules, 890 declarations, 46 extracted, 611 refused): that is qadi drift, not an SRC delta, and the fresh files were discarded (`git checkout --` in each worktree; nothing census-related is on the branch).
+The census itself: qadi `packages/core/src` at `a607c405ee7b`, 70 modules, 972 declarations, 47 extracted, 250 type-only, 675 refused, 0 panics, 0 advisory. The branch and `main` carry the same package code (the branch diff is the report, the glossary and the task file), so this `cmp` is a control, and it confirms that no tracked artifact and no census row depends on the refreshed report. The informative comparisons are the ones that carry the code deltas of SRC, all on a fixed qadi state, quoted from the handoffs: T-SRC-02 and T-SRC-03 (clean `main` worktree vs branch, `cmp` exit 0, above), T-SRC-04 (branch vs clean main at the same qadi checkout `d913a459`, `cmp` exit 0; and on 2026-10-07 `53f3c47d^` = `37f0fe27`, the tree just before T-SRC-04's code, vs `main`, `cmp` exit 0: T-SRC-04's widening moves no declaration of the qadi census), and **T-SRC-05** (reviewer3: a detached worktree of `main` `9adb8b5a` then one of the branch HEAD `43e3ffdd`, back to back, `cmp` exit 0, 0 `extraction-failed`). The census extracts; it does not run a TSL-E300/E301/E313 flip on any qadi declaration. The committed `.reports/tsl/census/qadi.json` is for qadi sha `c75220e8` (42 modules, 560 declarations, 31 extracted) and so differs from every fresh run on the current qadi: that is qadi drift, not an SRC delta, and the fresh files were discarded (`git checkout --` of `.reports/tsl/census/qadi.json` in the branch worktree; the main worktree was removed with its copy; nothing census-related is on the branch).
 
 **Newly refused declarations:** none. The only fixtures/apps change in the programme since SRC-04 is the golden above, which gains owned locals (an acceptance widening). `gen-tsir-goldens --check` (48 byte-identical) and `gen-corpus-lean --check` (129) on this tree are the "no newly refused declaration" proof for the corpora; the census `cmp` is the proof for qadi.
 
 **Writes under `../qadi`** (known T-TRK-16): `node_modules/.cache/tsl-census/` only: the per-module tsconfig files (`<Module>.ts.json`, 62 files newer than my first command, all under that directory) rewritten by the four census runs and by the census e2e step of the full `pnpm check`. `tsl-census-e2e` (Sep 30 14:08) and `tsl-probe` (Sep 28 10:55): no file newer than my first command, top-level mtimes unchanged. The directory's own mtime (Oct 7 17:51) predates my runs, since only existing files were rewritten. Nothing else written by me, nothing removed (other files of `../qadi` change under another session: its HEAD, `pnpm-lock.yaml` and `.changeset/*` moved while I measured, which is why the qadi fingerprints above matter).
 
-### 1.5 DRT on `main`
+### 1.5 DRT on the rebased tree (code identical to `main`)
 
 ```text
-$ pnpm ts-lean drt --profile pr          exit=0   (8.5 s wall)
+$ pnpm ts-lean drt --profile pr          exit=0   (16 603 cases in 2.2 s)
 drt: 86 functions, 16603 cases: agree 14591 (ok 14591, throw 0), outside the model 2012 {"fail:nonIntegral":1005,"fail:unsafeNumber":207,"none:external":800}, divergences 0, flaky 0, harness 0
 drt: PASS (seed 1592606800)
-$ pnpm ts-lean drt --profile nightly     exit=0   (7 min 2 s wall, run LAST)
+$ pnpm ts-lean drt --profile nightly     exit=0   (56 s wall, run LAST; 7 min on 2026-10-07 under heavier load)
 drt: 86 functions, 1000070 cases: agree 878556 (ok 878556, throw 0), outside the model 121514 {...}, divergences 0, flaky 0, harness 0
 drt: PASS (seed 1592606800)
 ```
 
-`git status` after both: the tracked reports `.reports/tsl/drt/{pr,nightly,divergences}.json` are unchanged (the pr run alone flips `divergences.json`'s `profile` label to `pr`; running nightly last restores it, as D-11 prescribes). `v:apps/predicate-tree.ts#evalTree`, the function of the one golden delta, ran 200 cases in pr (191 ok, 9 outside the model, 0 divergences) and 12 049 in nightly (11 475 ok, 574 outside, 0 divergences).
+`git status` after both (pr first, nightly last, with the census pair and the interface tests in between): the tracked reports `.reports/tsl/drt/{pr,nightly,divergences}.json` are unchanged (the pr run alone flips `divergences.json`'s `profile` label to `pr`; running nightly last restores it, as D-11 prescribes). `v:apps/predicate-tree.ts#evalTree`, the function of the one golden delta, ran 200 cases in pr (191 ok, 9 outside the model, 0 divergences) and 12 049 in nightly (11 475 ok, 574 outside, 0 divergences).
 
 ### 1.6 Other gates
 
 ```text
 $ pnpm typecheck:packages                 exit=0
 $ node scripts/check-front-hygiene.mjs    exit=0   "front hygiene: ok"
-$ node scripts/check-plan.mjs             exit=0   "check-plan: 463 tasks valid"
+$ node scripts/check-plan.mjs             exit=0   "check-plan: 470 tasks valid" (two stale-tracker warnings: trackers regenerate on `main` at merge, never on the branch)
 $ rg -n "^\| \*\*(Declaration lens|Fresh storage|Uniquely owned|Value source)\*\*" .plan/GLOSSARY.md   → 4 matches   exit=0
 ```
 
@@ -133,36 +141,36 @@ Informational, not an SRC exit item: D-09's other Verification counts (CHK epic,
 | T-SRC-02 | `691619ec`, reviewed `2e72f4d5` (2026-10-04) | `done` | Front ownership passes read the lens: `effects.ts`, `ownership/{local,params,exact}.ts`, `lower/call-flows.ts` delete their primitive sets and `unaliased`/`recordOf`/`recordsOf`/`resolveDecl`/`fieldValue` copies (5 files, +14/-80, no test edited). Goldens, corpus, census byte-identical. |
 | T-SRC-03 | `63f82fb5`, reviewed `06b1707e` (2026-10-04) | `done` | `packages/front/src/value-sources.ts`: `valueShape` (exhaustive over the 22 kinds), `valueRoots`, `isFreshStorage`, `isUniquelyOwned`, `identitySources`, one private reader of built-in result facts; `valueFlow`, `contentsOf`, `liveViewRoot`, `resultSharesReceiverSlots` deleted; three conservative clauses kept until SRC-04. Parity probe: 0 effective divergences of 24 638. |
 | T-SRC-04 | `53f3c47d`, `34709907`, census restore `d74a07a4`, done `447b27ee`, trackers `52e78016` (2026-10-07) | `done` | `isAllocation`, `isFreshTemporary`, `isFreshAllocation`, `holdsSharedValue`, `chainsFresh` and the three conservative clauses deleted; `isFreshStorage`/`isUniquelyOwned`/`freshnessWitness` decide freshness for TSL-E300/E301/E313 and `exact.ts`; CCR-EL-217, spec 007 revision 1.13; 19 "admits ..." tests, `fresh-shapes.test.ts` (7), one golden delta, DRT 0 divergences. |
+| T-SRC-05 | `36858302` (code), review fixes `8a49049d`, `1e473f63`, review tests `ba70f1f5`, done `7e3b14d3`, trackers `4934d283` (2026-10-07/08; three reviews) | `done` | Filed from this report's R1, R2 and R4. `lower/expr.ts`: `declaredHolder` is one `typeTable(...).resolve` and `primitiveDeclaration` an iterative loop over lens resolutions (no `seen` set, no `while (... .k === "ref")`). `specs.ts`: `renderWrapperType` resolves aliases through the lens and bounds only structure and work (`WRAPPER_TYPE_MAX_NESTING = 64`, `_MAX_NODES = 10_000` including the lens's lookups, `_MAX_CHARS = 1_048_576`), table built once per module. `value-sources.ts:118` comment reworded. `alias-chains.test.ts` 17 tests; the third review's 26 mutants: 24 killed, 2 equivalent, 0 surviving. Goldens, corpus, census byte-identical; DRT pr 0 divergences. |
 
-`.tasks/TRACKER.md` section 5: C11.1-C11.4 and C04.3 are `closed` (C11.1 by T-FLOW-10, T-SRC-03, T-SRC-04; C11.2 by T-SRC-02; C11.3 by T-SRC-01, T-SRC-02; C11.4 by T-SRC-04; C04.3 by T-VAL-04 and T-SRC-01). The single-resolver half of C04.3 holds as section 1.2 measured it, with R1 and R2 below as gaps the closing tasks did not cover.
+`.tasks/TRACKER.md` section 5: C11.1-C11.4 and C04.3 are `closed` (C11.1 by T-FLOW-10, T-SRC-03, T-SRC-04; C11.2 by T-SRC-02; C11.3 by T-SRC-01, T-SRC-02; C11.4 by T-SRC-04; C04.3 by T-VAL-04 and T-SRC-01). C11.5 (R1), C11.6 (R2) and C11.7 (R4), the gaps this task's first measurement found in D-10's "one alias resolver", are `closed` by T-SRC-05. The single-resolver half of C04.3 holds as section 1.2 measured it.
 
 ## 3. Deletion check
 
 ```text
 $ rg -n "\b(valueFlow|contentsOf|liveViewRoot|resultSharesReceiverSlots|isAllocation|isFreshTemporary|isFreshAllocation|holdsSharedValue|chainsFresh|PRIMITIVE_RESULT|PRIMITIVE_TYPES|PRIMITIVE_TYPE_KINDS)\b" packages/front/src packages/front/test
-packages/front/src/value-sources.ts:118: * as held, as the old shared-contents predicate and `valueFlow` did). */
-exit=0
+exit=1   (no match)                                                                                   PASS, as the task text expects
 ```
 
-**One literal hit, a comment**, not a definition or a use: the doc comment of `spreadMerge`'s `when` handling in `value-sources.ts` names the old `valueFlow` to say the `when` test is no longer a held operand. The task text expects "no match"; the honest result is this one line (rewording it is a code edit, which an EXIT task may not make). Everything else is gone: no `function`/`const` of any listed name, no use in a test.
+The first measurement (2026-10-07) found one literal hit, a doc comment at `value-sources.ts:118` naming the old `valueFlow`; an EXIT task may not edit code, so it was recorded as R4 and filed. T-SRC-05 reworded the comment ("as the old shared-contents predicate did"), and the deletion `rg` is now literally empty. Every listed name is gone from `packages/front/src` and `packages/front/test`: no `function`/`const`, no use, no test.
 
-Beyond the task's scope, the same names over every package, script, test, spec and doc (`rg -n "\b(...)\b" packages scripts tests spec docs --glob '!**/node_modules/**'`), exit 0, five more hits, none a residual of the deleted code:
+Beyond the task's scope, the same names over every package, script, test, spec and doc (`rg -n "\b(...)\b" packages scripts tests spec docs --glob '!**/node_modules/**'`), exit 0, six hits, none a residual of the deleted code:
 
 | Hit | Why it is not a residual |
 |---|---|
-| `packages/tsir/src/builtins/catalogue.ts:223` `const PRIMITIVE_RESULT` | a different map (`owner -> members whose result is primitive`) in the catalogue, not a primitive-kind set; outside front. |
-| `spec/README.md:10`, `spec/components/007-ownership-tier1.md:12` | the CCR-EL-217 Change History rows, which name the three deleted predicates on purpose. |
+| `packages/tsir/src/builtins/catalogue.ts:223` (definition), `:435` (one use) `PRIMITIVE_RESULT` | a different map (`owner -> members whose result is primitive`) inside the built-in catalogue's `result` fact, not a primitive-kind set; outside front. |
+| `spec/README.md:13`, `spec/components/007-ownership-tier1.md:12` | the CCR-EL-217 Change History rows, which name the three deleted predicates on purpose. |
 | `packages/translate/test/fresh-shapes.test.ts:14`, `packages/translate/test/fixtures/fresh-shapes/input.ts:1` | comments that say what the fixture replaced. |
 
-Also gone: `rg -n "kept conservative until T-SRC-04|keptConservativeContents" packages` -> no match (exit 1); `LIVE_VIEW_OWNERS`/`LIVE_VIEW_MEMBERS` live on as `VIEW_OWNERS`/`VIEW_MEMBERS` in `value-sources.ts`.
+Also gone: `rg -n "kept conservative until T-SRC-04|keptConservativeContents" packages` -> exit 1, no match. The old `LIVE_VIEW_OWNERS`/`LIVE_VIEW_MEMBERS` tables are not in `value-sources.ts` (the first draft of this report said they were renamed there; that was wrong): they are in the built-in catalogue (`packages/tsir/src/builtins/catalogue.ts:214-215`), one more row of its `result` fact, which `value-sources.ts` reads through its one private reader of built-in facts (`rg -n "VIEW_OWNERS|LIVE_VIEW" packages/front` -> no match).
 
-A planted-violation control was run so the greps are known able to fail: a scratch file `packages/front/src/zz-probe-src-exit.ts` (since removed; `git status` clean of it) with a four-kind `new Set([...])`, `export function unaliased()` and `export function isFreshTemporary()` was hit by all three patterns (primitive-set `rg -l` listed it, the resolver `rg` printed it, the deletion `rg` printed it).
+A planted-violation control was run on this tree, so the greps are known able to fail: a scratch file `packages/front/src/zz-probe-src-exit.ts` (removed; `git status` clean of it) with a four-kind-plus `new Set([...])`, `export function unaliased()` and `export function isFreshTemporary()` was hit by all three patterns (the primitive-set `rg -l` listed it next to `decls.ts`, the resolver `rg` printed it, the deletion `rg` printed it).
 
 ## 4. Test replacement
 
 New interface tests (all present on `main`, all pass, section 1.3):
 
-- `packages/tsir/test/decls.test.ts` (21), `packages/front/test/value-sources.test.ts` (151), `packages/translate/test/fresh-shapes.test.ts` (7; in `SPAWNING_TESTS`, `vitest.config.ts:68`).
+- `packages/tsir/test/decls.test.ts` (21), `packages/front/test/value-sources.test.ts` (151), `packages/translate/test/fresh-shapes.test.ts` (7; in `SPAWNING_TESTS`, `vitest.config.ts:68`), and, for the alias half of D-10, `packages/front/test/alias-chains.test.ts` (17; T-SRC-05).
 - The "admits ..." outcome tests: `pnpm vitest run packages/front/test/{ownership-local,receiver-mutation,ownership-params,value-sources}.test.ts -t admits` -> exit 0, **19 passed** (`ownership-local` 9 for TSL-E300, `ownership-params` 6 for TSL-E301, `receiver-mutation` 4 for TSL-E313), each titled `admits <shape> (T-SRC-04; was TSL-E3xx)`.
 
 Deleted or moved (checked in `git show 53f3c47d -- packages/front/test/receiver-mutation.test.ts` and `git grep`):
@@ -191,17 +199,17 @@ Census and golden deltas of T-SRC-04, complete: census none (section 1.4); golde
 
 | # | Residual | Where found | Owner / decision |
 |---|---|---|---|
-| R1 | **A hand-written alias walk outside the lens.** `packages/front/src/lower/expr.ts:349-358` `declaredHolder` loops `while (current.k === "ref" && !seen.has(current.decl))` to the first non-alias declaration: `resolveDecl` of `decls.ts` in everything but name (it does not report a cycle). Its sibling `primitiveDeclaration` (`:595-603`) walks alias targets with its own `seen`. Neither definition is named in the task's `rg` pattern (`declaredHolder`, `primitiveDeclaration`), so section 1.2 passes while D-10's "one alias resolver (`decls.ts`)" is not literally true in the front. T-SRC-02 migrated only `effects.ts`, `ownership/*`, `lower/call-flows.ts`. | this measurement: `rg -n -U 'while \([^)]*\.k === "ref"'` | **OPEN, NEEDS FILING** (a behaviour-preserving S task: `declaredHolder` -> `resolveDecl` of the lens, `primitiveDeclaration` on `unaliased`; byte-identical goldens/census expected; next C11/C04 finding id). |
-| R2 | **An alias walk with a depth cut-off survives**, `packages/front/src/specs.ts:405-436` `renderWrapperType`: `depth > 8` returns `undefined`, and the alias case recurses with `depth + 1` over `module.types.find(...)`, so a chain of 9 aliases (or 9 levels of nesting) renders the wrapper type as `unknown` in the `//@` spec wrapper (`specs.ts:551-552`). The task's pattern is `depth > 16`, so it is not seen. Effect: a looser type in a generated spec wrapper, not an unsound translation. | this measurement: `rg -n 'depth\s*(>\|>=)\s*[0-9]+' packages/*/src` | **OPEN, NEEDS FILING** (same task as R1 can carry it: resolve the alias with the lens, bound only the structural nesting). |
-| R3 | `tsir/src/value.ts:531` (`buildRef`) loops over an alias chain to collect the chain ids for its alias-recursion refusal; it resolves through `types.resolve` of the lens first and only re-walks to find the ids. `translate/{convert,shapes,expr,type-decls,oracle}.ts`, `drt/arbitrary.ts`, `front/types.ts`, `tsir/groups.ts` fold over a type's structure and treat `alias` as one case (with `seen`/`stack` sets and no depth cut-off). These are type folds, not lookups; listed so a reviewer can see they were examined. | this measurement | **Decision, no task:** not resolvers; `unaliased`/`recordOf`/`recordsOf` calls in these packages already go through `decls.ts` (`rg` of all call sites: the only definitions are in `decls.ts`). |
-| R4 | The deletion `rg` has one literal comment hit (`value-sources.ts:118`, `valueFlow`). | section 3 | **Decision, no task:** a comment; rewording it is a code edit. Optional: fold into R1's task. |
+| R1 | **CLOSED by T-SRC-05 (C11.5).** First measurement: a hand-written alias walk outside the lens, `lower/expr.ts` `declaredHolder` (`while (current.k === "ref" && !seen.has(...))`) and `primitiveDeclaration` (its own `seen` set), neither named by the task's `rg` patterns. Now `declaredHolder` is one `typeTable(declarations(ctx.types)).resolve(type)` and `primitiveDeclaration` an iterative loop over lens resolutions; re-measured on the rebased tree: `rg -n -U 'while \([^)]*\.k === "ref"' packages/*/src` exit 1 (no match), `rg -n 'seen' packages/front/src/lower/expr.ts` exit 1. Reachability: the front never produces a TSIR `alias` declaration from TypeScript source (aliases are transparent in `types.ts`; 0 `"k": "alias"` in the 48 goldens; 0 alias declarations in the 581 declarations of the 155 modules of the 53 extracted projects (`fixtures/tsconfig.json` and the 52 front fixture projects), re-counted by a throwaway `extractProgram` probe on this tree), so R1 was never reachable from TypeScript input; it was a literal gap against D-10 and is closed as one. | `rg -n -U 'while \([^)]*\.k === "ref"'` | **Closed** (T-SRC-05, merged `4934d283`). |
+| R2 | **CLOSED by T-SRC-05 (C11.6).** First measurement: `specs.ts` `renderWrapperType` returned `undefined` at `depth > 8`, one counter for alias follows and structural nesting, so a wrapper type rendered `unknown`. The two halves differ in reachability. The **alias half was never reachable from TypeScript input** (aliases are transparent; the same 0 alias declarations as R1). The **nesting half was reachable from source** (nine nested arrays in a parameter type under a `//@` spec gave a wrapper type error) and is closed: aliases resolve through the lens at no depth cost, and three named bounds cap structure, work and text (nesting `WRAPPER_TYPE_MAX_NESTING = 64`, work `WRAPPER_TYPE_MAX_NODES = 10_000` including the lens's alias hops, text `WRAPPER_TYPE_MAX_CHARS = 1_048_576`; past a bound the wrapper type is `unknown`, as before, loudly: a spec that needs the type is refused TSL-E262). `rg -n 'depth\s*(>\|>=)\s*[0-9]+' packages/*/src` no longer lists `specs.ts` (section 1.2). | this measurement: `rg -n 'depth\s*(>\|>=)\s*[0-9]+' packages/*/src` | **Closed** (T-SRC-05). Recorded limit: an alias chain longer than about 9 998 links renders `unknown` (the lens hops share the 10 000 budget); no TypeScript input can produce one. |
+| R3 | `tsir/src/value.ts` `buildRef` (`:521`, the loop at `:530`) loops over an alias chain to collect the chain ids for its alias-recursion refusal; it resolves through `types.resolve` of the lens first and only re-walks to find the ids. `translate/{convert,shapes,expr,type-decls,oracle}.ts`, `drt/arbitrary.ts`, `front/types.ts`, `tsir/groups.ts` fold over a type's structure and treat `alias` as one case (with `seen`/`stack` sets and no depth cut-off). These are type folds, not lookups; listed so a reviewer can see they were examined. | this measurement | **Decision, no task:** not resolvers; `unaliased`/`recordOf`/`recordsOf` calls in these packages already go through `decls.ts` (`rg` of all call sites: the only definitions are in `decls.ts`). |
+| R4 | **CLOSED by T-SRC-05 (C11.7).** The deletion `rg` had one literal comment hit (`value-sources.ts:118`, `valueFlow`). The comment is reworded; the deletion `rg` over `packages/front/src packages/front/test` exits 1 with no match (section 3). | section 3 | **Closed** (T-SRC-05). |
 | R5 | **TSL-E300/E301 admissions have no Lean-vs-Node row**, only the TSL-E313 shapes (and the `Map#set`/`Set#add` structure rows) do, because production lowering refuses a mutation of a local or a parameter. | T-SRC-04 handoff gap (i), reviewer deviation (6) | **Decision:** recorded limit of D-09; revisit if a task lets a local or a parameter be mutated in the Lean semantics. No task. |
 | R6 | `isUniquelyOwned` stays conservative on primitive-element copies (`touch(xs.slice())`, `touch(Object.keys(o))` remain refused: the copy holds its source's elements as `part`). | T-SRC-04 reviewer gap (ii) | **Decision:** sound direction; a later widening needs a probe per shape (D-09 "SRC-03 widening is unsound somewhere" mitigations). No task. |
 | R7 | `tests/vitest-projects.test.ts` `SPAWNING_TESTS` is not alphabetical around `fresh-shapes`. | T-SRC-04 handoff | **Decision:** harmless, no task. |
-| R8 | The committed `.reports/tsl/census/qadi.json` is for qadi sha `c75220e8` and the live `../qadi` has moved to `5ab2cc1` plus uncommitted edits, so the committed census cannot be reproduced and every fresh run differs from it. The comparisons that matter (branch vs clean main, pre-SRC-04 vs main) are byte-identical on a fixed qadi state. | section 1.4 | **T-TRK-29** (pin qadi) and **T-TRK-16** (census writes under `../qadi/node_modules/.cache`). |
-| R9 | D-09's "Performance" bullet (qadi front-census wall time within 10 % of the pre-CHK baseline) belongs to T-CHK-05's handoff, not to SRC; this measurement saw 77.7 s (branch, load about 40) and 42.0 s (main, run right after) for two runs of the same code, so wall time on this shared machine is not a usable number. | section 1.4 | **T-CHK-EXIT** (not an SRC criterion). |
+| R8 | The committed `.reports/tsl/census/qadi.json` is for qadi sha `c75220e8` and the live `../qadi` has moved (`5ab2cc1` plus uncommitted edits on 2026-10-07, `a607c40` clean on 2026-10-08), so the committed census cannot be reproduced and every fresh run differs from it. The comparisons that matter (branch vs clean main, now and in each SRC handoff; pre-SRC-04 vs main; T-SRC-05's main-base vs branch) are byte-identical on a fixed qadi state. | section 1.4 | **T-TRK-29** (pin qadi) and **T-TRK-16** (census writes under `../qadi/node_modules/.cache`). |
+| R9 | D-09's "Performance" bullet (qadi front-census wall time within 10 % of the pre-CHK baseline) belongs to T-CHK-05's handoff, not to SRC; the first measurement saw 77.7 s (branch) and 42.0 s (main, run right after) for two runs of the same code, so wall time on this shared machine is not a usable number. | section 1.4 | **T-CHK-EXIT** (not an SRC criterion). |
 
-Findings to file (for a separate filer on `main`): R1 and R2 as one behaviour-preserving C11/C04-class task (next free id), carrying R4. The epic's own findings are closed; R1/R2 are gaps against D-10's stated verification, so if the reviewer judges the epic cannot close with them open, this task goes back to `in-progress` and the filed task becomes its dependency (PROTOCOL section 10).
+Findings to file: none. The first measurement's R1, R2 and R4 were filed as T-SRC-05 (findings C11.5, C11.6, C11.7) and are closed. R3 is a decision (type folds, not lookups). R5, R6, R7 are decisions with no task; R8 is owned by T-TRK-29 and T-TRK-16, R9 by T-CHK-EXIT. A gap discovered while refreshing this report: the first draft said `LIVE_VIEW_OWNERS`/`LIVE_VIEW_MEMBERS` live on as `VIEW_OWNERS`/`VIEW_MEMBERS` in `value-sources.ts`; they are catalogue rows in `tsir/src/builtins/catalogue.ts` (section 3), a wording error only, corrected.
 
 ## Glossary
 
