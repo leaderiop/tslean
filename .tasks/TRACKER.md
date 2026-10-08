@@ -13,13 +13,13 @@
 | [BLT](epics/BLT/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 22 | 0 | 34 | 80 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 8 | 93 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [RUN](epics/RUN/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 12 | 80 % |
+| [RUN](epics/RUN/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 7 | 0 | 12 | 80 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 65 % |
 | [CHK](epics/CHK/README.md) | 12 | 0 | 0 | 0 | 0 | 0 | 19 | 0 | 31 | 63 % |
 | [OUT](epics/OUT/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 83 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 59 | 2 | 0 | 0 | 0 | 0 | 133 | 0 | 194 | 76 % |
+| **all** | 58 | 3 | 0 | 0 | 0 | 0 | 133 | 0 | 194 | 76 % |
 
 Sizes: S = 110, M = 62, L = 22 · remaining effort ≈ 57.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -30,7 +30,6 @@ Sizes: S = 110, M = 62, L = 22 · remaining effort ≈ 57.5 agent-days (S = ½, 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-BLT-15](epics/BLT/tasks/T-BLT-15-nested-option-never-reaches-lean.md) | An `Option (Option T)` never reaches Lean: indexing an array of optionals and optional chains over it flatten (`undefined` is one value) or are refused |  | M | translate | — |
-| [T-RUN-11](epics/RUN/tasks/T-RUN-11-post-state-mutant-class.md) | The DRT harness mutation check seeds post-state bugs: a mutant class for a dropped write-back, a stale throw-path post-state, swapped post-states and a short post list, over the backward functions of the corpus or, until it has any, a synthetic backward program |  | M | drt | — |
 
 ## 3. External waits
 
@@ -189,7 +188,7 @@ Sizes: S = 110, M = 62, L = 22 · remaining effort ≈ 57.5 agent-days (S = ½, 
 | C06.8 | A fault that belongs to no call (an unhandled rejection or timer throw after a call retur… | T-RUN-08 (`done`) | closed |
 | C06.9 | Oracle-build robustness of `analyze` (found by the T-RUN-04 review): (a) the oracle `lake… | T-RUN-09 (`todo`) | open |
 | C06.10 | **Soundness (silent wrong BOUNDED).** A `string` parameter is a `(Seq (_ BitVec 16))` ass… | T-RUN-10 (`todo`) | open |
-| C06.11 | Test-evidence gap (T-RUN-06 follow-up). `scripts/drt-mutation.mjs` (the harness mutation … | T-RUN-11 (`todo`) | open |
+| C06.11 | Test-evidence gap (T-RUN-06 follow-up). `scripts/drt-mutation.mjs` (the harness mutation … | T-RUN-11 (`claimed`) | open |
 | C07.1 | Pipeline steps (extract, translate, build, audit) are wired separately in each command. N… | T-PIPE-04 (`done`) | closed |
 | C07.2 | The Lean toolchain path is hard-coded: 24 `…/.elan/bin/lake` spellings in 24 files, plus … | T-PIPE-01 (`done`), T-PIPE-03 (`done`), T-PIPE-06 (`todo`) | open |
 | C07.3 | `verify` spawns `node scripts/check-lean-axioms.mjs` and regex-parses its stdout, althoug… | T-PIPE-02 (`done`) | closed |
@@ -477,7 +476,7 @@ T-BLT-15 → T-OUT-08 → T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-CHK-14 → 
 | [T-RUN-08](epics/RUN/tasks/T-RUN-08-no-owner-runner-fault.md) | Decide and implement what a runner fault with no owning call becomes (an unhandled rejection after a call returned must not turn the next call into `runner: died`) | `done` | impl-RUN08 | M |  | W9 | T-RUN-01 | D-06 | C06.8 | — |
 | [T-RUN-09](epics/RUN/tasks/T-RUN-09-oracle-build-robustness.md) | The analyze oracle build is bounded, cleans its workspace on SIGINT/SIGTERM, and its argument-versus-refusal order and --root default are specified | `todo` | — | S |  | W27 | T-RUN-04, T-RUN-05, T-CLAIM-03, T-P3-13, T-PIPE-06, T-RUN-06 | D-06, D-07 | C06.9 | — |
 | [T-RUN-10](epics/RUN/tasks/T-RUN-10-string-inputs-bounded-by-literals-not-depth.md) | A string parameter's length bound covers the literals the function compares it with, so a buggy function is never reported BOUNDED because its string literal is longer than --depth | `todo` | — | M | soundness | W31 | T-CHK-25, T-CLAIM-09, T-RUN-09 | D-06, D-08 | C06.10 | — |
-| [T-RUN-11](epics/RUN/tasks/T-RUN-11-post-state-mutant-class.md) | The DRT harness mutation check seeds post-state bugs: a mutant class for a dropped write-back, a stale throw-path post-state, swapped post-states and a short post list, over the backward functions of the corpus or, until it has any, a synthetic backward program | `todo` | — | M |  | W20 | T-RUN-06 | D-06 | C06.11 | — |
+| [T-RUN-11](epics/RUN/tasks/T-RUN-11-post-state-mutant-class.md) | The DRT harness mutation check seeds post-state bugs: a mutant class for a dropped write-back, a stale throw-path post-state, swapped post-states and a short post list, over the backward functions of the corpus or, until it has any, a synthetic backward program | `claimed` | claude-impl-T-RUN-11 | M |  | W20 | T-RUN-06 | D-06 | C06.11 | — |
 | [T-RUN-EXIT](epics/RUN/tasks/T-RUN-EXIT-run-exit.md) ★ | Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W36 | T-RUN-01, T-RUN-02, T-RUN-03, T-RUN-04, T-RUN-05, T-RUN-06, T-RUN-07, T-RUN-08, T-RUN-09, T-RUN-10, T-RUN-11, T-P4-07 | D-06, D-07, D-08, D-10 | — | — |
 
 ### [PIPE — CLI pipeline and Lean toolchain seam](epics/PIPE/README.md)
