@@ -3,9 +3,9 @@ id: T-CHK-33
 title: "A negative integer `case` label (`case -1:`) is accepted as the label -1, not refused as a non-literal"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-chk33-implementer
+claimed_at: 2026-10-08T12:25:11Z
 size: S
 priority: normal
 depends_on: [T-CHK-32]
