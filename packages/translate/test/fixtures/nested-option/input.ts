@@ -200,3 +200,16 @@ export function foundDefined(xs: (string | undefined)[]): string | undefined {
 export function foundDefinedIsUndef(xs: (string | undefined)[]): boolean {
   return xs.find((x) => x !== undefined) === undefined
 }
+
+// ---- a readonly array of optionals is joined like an array (reviewer addition: the `readonly` flag of the array type)
+export function roRead(xs: readonly (number | undefined)[], i: number): boolean {
+  return xs[i] === undefined
+}
+
+export function roAt(xs: readonly (number | undefined)[], i: number): boolean {
+  return xs.at(i) === undefined
+}
+
+export function roFind(xs: ReadonlyArray<string | undefined>): string {
+  return xs.find((x) => x !== undefined && x !== "a") ?? "none"
+}

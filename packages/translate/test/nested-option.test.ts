@@ -93,6 +93,11 @@ const ROWS: Row[] = [
   ...over(STRS, INDEXES, "atStrings"),
   ...over(PLAIN, INDEXES, "atPlainNum"),
 
+  // a READONLY array of optionals is joined like an array
+  ...over(NUMS, BRACKET_INDEXES, "roRead"),
+  ...over(NUMS, INDEXES, "roAt"),
+  ...each(STRS, "roFind"),
+
   // `find` over an array of optionals
   ...each(STRS, "foundUndef"),
   ...each(STRS, "foundB"),
