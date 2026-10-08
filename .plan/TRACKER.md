@@ -359,5 +359,4 @@ Sizes: S = 107, M = 135, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
-| [T-BLT-14](../.tasks/epics/BLT/tasks/T-BLT-14-at-call-row.md) | `xs.at(i)` and `s.at(i)` get their own lowering row: negative counts from the end, through `atIndex` / `atIdx` | `claimed` | impl-T-BLT-14 | `packages/tsir/src/builtins/catalogue.ts`, `packages/translate/src/facade.ts`, `packages/translate/src/expr.ts`, `packages/translate/test/at-call.test.ts`, `packages/translate/test/fixtures/at-call/**`, `lean/TsLean/Tests/IndexSemantics.lean` |
 | [T-CLAIM-EXIT](../.tasks/epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | impl-T-CLAIM-EXIT | `.tasks/reports/CLAIM-exit.md`, `.plan/GLOSSARY.md` |
