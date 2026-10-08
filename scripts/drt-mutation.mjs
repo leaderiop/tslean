@@ -40,16 +40,26 @@
  *   `post-ok-stale` (one parameter's post-state on the normal-completion path
  *   is its entry value: the write-back dropped), `post-throw-stale` (the same on
  *   the throw path: ADR-EL-012, JavaScript preserves a partial mutation),
- *   `post-swapped` (two parameters of one type exchange their post-states) and
+ *   `post-swapped` (two parameters of one type exchange their post-states),
  *   `post-short` (the oracle's post list has one value fewer than the mutated
- *   parameters). The first three are killed by a confirmed `post/ok` /
- *   `post/throw` divergence of that declaration, `post-short` by a harness
- *   failure of it (a wrongly sized post is never agreement). The targets are
- *   the backward functions of the corpus and, while it has none (the front end
- *   admits no mutated parameter yet, T-P3-10), those of the synthetic program
- *   of T-RUN-06 (`packages/cli/test/support/drt-post-state-program.ts`), built
- *   in a scratch Lake workspace of its own. A post class with no target is a
- *   failure (exit 1), never a silent pass.
+ *   parameters) and `post-long` (T-RUN-12, its mirror: one value more). The
+ *   first three are killed by a confirmed `post/ok` / `post/throw` divergence
+ *   of that declaration, `post-short` and `post-long` by a harness failure of
+ *   it (a wrongly sized post is never agreement, in either direction). The
+ *   targets are the backward functions of the corpus and, while it has none
+ *   (the front end admits no mutated parameter yet, T-P3-10), those of the
+ *   synthetic program of T-RUN-06
+ *   (`packages/cli/test/support/drt-post-state-program.ts`), built in a scratch
+ *   Lake workspace of its own. A post class with no target is a failure
+ *   (exit 1), never a silent pass.
+ *   FALLBACK RULE (T-RUN-12, decision (a): the corpus is authoritative): the
+ *   synthetic program replaces the corpus as a WHOLE, and only while the corpus
+ *   has no backward function at all; it never stands in for one class. A corpus
+ *   with backward functions but none of some shape (say none that throws after
+ *   a write) has zero DRT coverage of that shape, and a per-class fallback
+ *   would score the harness on the synthetic program and report green, hiding
+ *   the hole the exit exists to show. The `0 targets` line names the shape the
+ *   class needs. A test pins it (`tests/drt-mutation-post-state.test.ts`).
  *
  * A mutant whose target does not occur in the corpus is `unreachable` (the
  * DRT gate can only see the corpus); one that does not compile is
@@ -983,7 +993,9 @@ const REPOSITORY = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 
 /** The script. `argv`: the arguments after the script name. `deps.program`: the synthetic backward program (default: the
  * shared one of `packages/cli/test/support/drt-post-state-program.ts`), the seam through which a test runs the whole
- * script against a stubbed program (T-RUN-12). Resolves to the exit code. */
+ * script against a stubbed program (T-RUN-12). `deps.equivalent`: the equivalence claims of the default root (default:
+ * {@link EQUIVALENT}), the seam through which a test shows a stale claim fails a run of the repository. Resolves to the
+ * exit code. */
 export async function main(argv, deps = {}) {
   const prog = deps.program ?? program
   let args
@@ -1000,7 +1012,7 @@ export async function main(argv, deps = {}) {
     return 2
   }
   // The equivalence claims are arguments about THIS repository's corpus: another `--root` has none (and none can be stale).
-  const claims = root === repo ? EQUIVALENT : {}
+  const claims = root === repo ? (deps.equivalent ?? EQUIVALENT) : {}
   const files = corpusFiles(root, prog)
   const lean = leanCorpus(files)
   const oracleFiles = corpusOracleFiles(root)

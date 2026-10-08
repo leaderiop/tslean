@@ -2,8 +2,9 @@ import { spawn, spawnSync } from "node:child_process"
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it, vi } from "vitest"
 import {
+  EQUIVALENT,
   POST_OPS,
   POST_SHAPES,
   backwardDecls,
@@ -14,6 +15,7 @@ import {
   enumeratePostState,
   judgePost,
   leanCorpus,
+  main,
   postMutantTexts,
   postTargets,
 } from "../scripts/drt-mutation.mjs"
@@ -337,6 +339,7 @@ describe("an empty post class fails loudly (never a silent pass)", () => {
   it("every class names the shape of function it needs", () => {
     expect(Object.keys(POST_SHAPES)).toEqual([...POST_OPS])
     expect(new Set(Object.values(POST_SHAPES)).size).toBeGreaterThan(2)
+    for (const op of POST_OPS) expect(POST_SHAPES[op].length, op).toBeGreaterThan(20)
     expect(emptyPostMessages({ program: "corpus", mutants: [] }).map((m) => POST_OPS.some((op) => m.includes(`${op}: 0 targets in the corpus`)))).toEqual([true, true, true, true, true])
   })
 
@@ -659,6 +662,33 @@ describe("main(): --root chooses the corpus (T-RUN-12)", () => {
     expect(post.map((l) => l.split(/\s/)[0])).toEqual(MUTANTS.map((m) => m.id.replace("backward.ts", "apps/backward.ts")))
     // The edits are the corpus files' lines.
     expect(post.every((l) => l.includes("lean/TsLeanCorpus/Apps/Backward"))).toBe(true)
+  })
+
+  it("the equivalence claims are the repository's: a stale claim fails a run of the DEFAULT root (exit 1) and is no claim of another root; the real claims are all current", async () => {
+    const run = async (argv: readonly string[], deps?: { readonly equivalent?: Record<string, string> }) => {
+      const out = join(privateTmp(), "report.json")
+      const log = vi.spyOn(console, "log").mockImplementation(() => {})
+      const error = vi.spyOn(console, "error").mockImplementation(() => {})
+      try {
+        const code = await main([...argv, "--only", "no-mutant-has-this-id", "--out", out], deps)
+        return { code, totals: (JSON.parse(readFileSync(out, "utf8")) as { totals: { mutants: number; staleEquivalenceClaims: number } }).totals, stdout: log.mock.calls.map((c) => String(c[0])).join("\n") }
+      } finally {
+        log.mockRestore()
+        error.mockRestore()
+      }
+    }
+    expect(Object.keys(EQUIVALENT).length).toBeGreaterThan(0)
+    // Nothing is selected, so nothing is built; the claims are still checked against the whole enumeration.
+    const real = await run([])
+    expect(real).toMatchObject({ code: 0, totals: { mutants: 0, staleEquivalenceClaims: 0 } })
+    const stale = { ...EQUIVALENT, "bogus:stale-claim": "stale on purpose" }
+    const onRepository = await run([], { equivalent: stale })
+    expect(onRepository.code).toBe(1)
+    expect(onRepository.totals.staleEquivalenceClaims).toBe(1)
+    expect(onRepository.stdout).toContain("STALE EQUIVALENCE CLAIM: bogus:stale-claim")
+    // Another root has no claims: the same deps change nothing there, and it does not fail on the repository's claims.
+    const elsewhere = await run(["--root", lightRoot()], { equivalent: stale })
+    expect(elsewhere).toMatchObject({ code: 0, totals: { mutants: 0, staleEquivalenceClaims: 0 } })
   })
 
   it("the default root is this repository (its corpus has no backward function today: the synthetic program is the target)", async () => {
