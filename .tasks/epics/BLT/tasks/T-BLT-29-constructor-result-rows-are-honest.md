@@ -3,7 +3,7 @@ id: T-BLT-29
 title: "Make the constructor rows' `result` honest: a constructor that can return an existing reference (`Object`, `Proxy`, a typed-array or `DataView` view of a buffer, a `RegExp` of a `RegExp`) is no longer `fresh`, and a catalogue invariant keeps it so"
 phase: BLT
 lane: front
-status: claimed
+status: in-progress
 owner: impl-T-BLT-29
 claimed_at: 2026-10-08T08:52Z
 size: S

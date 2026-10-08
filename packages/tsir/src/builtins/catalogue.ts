@@ -211,6 +211,28 @@ const FRESH_RESULTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["Set", new Set(["difference", "intersection", "symmetricDifference", "union"])],
   ["ReadonlySet", new Set(["difference", "intersection", "symmetricDifference", "union"])],
 ])
+/** The constructors whose result is NOT a fresh allocation (T-BLT-29, D-03): `new C(…)` / `C(…)` can return, wrap or
+ * share storage with an object that already existed, so the ownership passes must not treat the result as a unique
+ * temporary. Every other constructor row allocates what it returns (`new Map()`, `new Set(xs)`) and reads `fresh` in
+ * `factsFor`. A closed table, one line per owner: the invariant test in `builtins-catalogue.test.ts` judges EVERY
+ * constructor row by hand, so a new constructor fails there until it is decided. The relation can only be weaker
+ * than `fresh`, so a row here can make an ownership pass refuse more, never accept more. A row here is `opaque`, not
+ * `operand arg0`, though `Object(o)` returns `o` itself: the catalogue invariants reserve `operand` for a writer that
+ * returns its operand and for `valueOf` (`builtins-catalogue.test.ts`, `builtins-lib.test.ts`), and every consumer
+ * reads `opaque` as "may be, or be part of, any operand" (`value-sources.ts`). */
+export const NON_FRESH_CONSTRUCTOR_RESULTS: ReadonlyMap<string, ResultRelation> = new Map<string, ResultRelation>([
+  // ECMA-262 §20.1.1.1 step 3: `Object(o)` / `new Object(o)` returns ToObject(o), which is `o` itself for an object.
+  ["Object", { k: "opaque" }],
+  // §22.2.4.1 step 4.b: `RegExp(re)` WITHOUT `new` returns `re` itself when `re.constructor === RegExp`.
+  ["RegExp", { k: "opaque" }],
+  // §28.2.1.1 ProxyCreate: wraps its target (a write through the proxy is a write of the target) and a trap runs user code.
+  ["Proxy", { k: "opaque" }],
+  // §25.3.2.1: a DataView is a view of arg0's buffer storage. `view` is restricted to a receiver operand, so the honest relation is opaque.
+  ["DataView", { k: "opaque" }],
+  // §23.2.5.1.3: `new Uint8Array(buffer)` shares the buffer's storage (the array / typed-array / length overloads copy or allocate,
+  // but one row serves every overload); same relation as DataView.
+  ...["Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array", "Float16Array", "Float32Array", "Float64Array", "BigInt64Array", "BigUint64Array"].map((owner): [string, ResultRelation] => [owner, { k: "opaque" }]),
+])
 const LIVE_VIEW_OWNERS: ReadonlySet<string> = new Set(["Array", "ReadonlyArray", "Map", "ReadonlyMap", "Set", "ReadonlySet"])
 const LIVE_VIEW_MEMBERS: ReadonlySet<string> = new Set(["values", "keys", "entries"])
 const ELEMENT_READERS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
@@ -419,9 +441,10 @@ function conservativeFacts(ref: BuiltinRef): BuiltinFacts {
   else if (knownNonRetaining) throws = { k: "never" }
   else throws = { k: "always" }
   const result: ResultRelation =
-    // Every constructor allocates the object it returns (`new Map()`, `new Set(xs)`).
+    // A constructor allocates the object it returns (`new Map()`, `new Set(xs)`) unless its owner is in the closed
+    // `NON_FRESH_CONSTRUCTOR_RESULTS` table (`Object(o)` returns `o`, `Proxy` wraps its target, a typed array / `DataView` views a buffer).
     ref.placement === "constructor"
-      ? { k: "fresh" }
+      ? (NON_FRESH_CONSTRUCTOR_RESULTS.get(ref.owner) ?? { k: "fresh" })
       : writes !== null && writes.returnsOperand
       ? { k: "operand", operand: writes.operand }
       : ref.member === "valueOf" && ref.placement === "instance"
