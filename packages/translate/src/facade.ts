@@ -34,7 +34,7 @@ export interface FacadeRow {
   /** Every `TsLean` name `emit` may produce; `facade.test.ts` checks each one exists in real Lean. */
   readonly names: readonly string[]
   readonly emit: (call: FacadeCall) => FacadeEmission | TranslatorRefusal
-  /** The application's Lean result is itself an `Option` (`xs.find(f)` returns `T | undefined`). The call's TSIR type
+  /** The application's Lean result is itself an `Option` (`xs.find(f)`, `xs.at(i)` and `s.at(i)` return `T | undefined`). The call's TSIR type
    * says the same on a plain receiver, but under an optional chain it is `T | undefined` whether or not the member
    * returns an option (`undefined` is one value), so the chain lowering (`emitOptionalChainCall`, T-BLT-12) reads it
    * here: a row that returns an option is flattened into the chain's value, any other is wrapped in `some`. */
