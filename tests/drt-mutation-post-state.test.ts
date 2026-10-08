@@ -558,7 +558,8 @@ describe("main(): a post class with 0 targets fails before any build, also under
 
   it("a run exits 1 with the same messages and starts NOTHING: no banner, no scratch tree, no build", async () => {
     const tmp = privateTmp()
-    const ran = await runScript(["--root", root, "--only", "post-", "--jobs", "2"], { program: "empty", tmp })
+    // `--keep` leaves every scratch tree in place, so a tree made before the check would still be there.
+    const ran = await runScript(["--root", root, "--only", "post-", "--jobs", "2", "--keep"], { program: "empty", tmp })
     expect(ran.code).toBe(1)
     const messages = lines(ran.stderr, /drt-mutation: post-/)
     expect(messages.map((m) => /^drt-mutation: (post-[a-z-]+): 0 targets/.exec(m)?.[1])).toEqual([...POST_OPS])
@@ -640,7 +641,7 @@ describe("the fallback rule: the corpus is authoritative, an empty class of a no
 
   it("a run of that corpus exits 1 before any build, with the same message", async () => {
     const tmp = privateTmp()
-    const ran = await runScript(["--root", lightRoot((name) => name !== "bumpGuarded"), "--only", "post-", "--jobs", "2"], { tmp })
+    const ran = await runScript(["--root", lightRoot((name) => name !== "bumpGuarded"), "--only", "post-", "--jobs", "2", "--keep"], { tmp })
     expect(ran.code).toBe(1)
     expect(lines(ran.stderr, /drt-mutation: post-/)).toEqual([expect.stringContaining("post-throw-stale: 0 targets in the corpus")])
     expect(ran.stdout).toBe("")
@@ -653,7 +654,7 @@ describe("the real runs of the post-state class (T-RUN-12; each builds the oracl
   const report = (path: string) => JSON.parse(readFileSync(path, "utf8")) as {
     postState: { program: string; targets: Record<string, number> }
     totals: { mutants: number; killed: number; survived: number; errors: number; stillborn: number }
-    mutants: { id: string; op: string; status: string; program: string; detail?: string; killedBy?: { kind: string; key: string } }[]
+    mutants: { id: string; op: string; status: string; program: string; modules?: string[]; detail?: string; killedBy?: { kind: string; key: string } }[]
   }
   const outFile = (): string => join(privateTmp(), "mutation.json")
   const KILLERS: Record<string, string[]> = { "post-ok-stale": ["post/ok"], "post-throw-stale": ["post/throw"], "post-swapped": ["post/ok", "post/throw"], "post-short": ["harness"], "post-long": ["harness"] }
@@ -682,6 +683,10 @@ describe("the real runs of the post-state class (T-RUN-12; each builds the oracl
     expect(r.mutants.every((m) => m.program === "corpus" && m.status === "killed")).toBe(true)
     expect(r.mutants.map((m) => m.id)).toEqual(MUTANTS.map((m) => m.id.replace("backward.ts", "apps/backward.ts")))
     for (const m of r.mutants) expect(KILLERS[m.op], m.id).toContain(m.killedBy!.kind)
+    // A post mutant is run on the module of its own declaration: the oracle edits (post-short / post-long) reach no module
+    // through the import graph, which holds the module files only (they would run the whole corpus, and with only those
+    // selected no unmutated baseline would run at all).
+    expect(r.mutants.map((m) => m.modules)).toEqual(r.mutants.map(() => ["apps/backward.ts"]))
     // The two-file mutants really ran: the oracle edits (post-short / post-long) are judged by their own declaration.
     expect(r.mutants.filter((m) => m.op === "post-long").every((m) => m.killedBy!.kind === "harness" && m.killedBy!.key.startsWith("v:apps/backward.ts#"))).toBe(true)
   }, HEAVY)
@@ -691,7 +696,9 @@ describe("the real runs of the post-state class (T-RUN-12; each builds the oracl
     const ran = await runScript(["--root", heavyRoot(), "--only", "post-long", "--jobs", "1", "--out", out])
     expect(ran.stderr).toBe("")
     expect(ran.code).toBe(0)
-    expect(report(out).totals).toMatchObject({ mutants: 4, killed: 4, errors: 0 })
+    const r = report(out)
+    expect(r.totals).toMatchObject({ mutants: 4, killed: 4, errors: 0 })
+    expect(r.mutants.map((m) => m.modules)).toEqual(r.mutants.map(() => ["apps/backward.ts"]))
   }, HEAVY)
 
   it("a post mutant that does not compile is status `error` (never `stillborn`) and fails the run (exit 1), on the corpus path", async () => {
