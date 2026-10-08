@@ -1178,7 +1178,8 @@ describe("snippet lint, quoting and spellings (T-TRK-32)", () => {
       expect(lint(["cat <<<EOF", "echo x # y"]).map(lineOf)).toEqual([3])
       expect(lint(["echo x # <<EOF", "echo x # y"]).map(lineOf)).toEqual([2, 3])
       expect(lint(["# cat <<EOF", "echo x # y"]).map(lineOf)).toEqual([2, 3])
-      expect(lint(["echo $((1 << 2))", "echo x # y"])).toHaveLength(1)
+      expect(lint(["echo $((1 << 2))", "echo x # y"])).toEqual([`doc.md:3: ${TRAILING}`])
+      expect(lint(["echo $((1<<2))", "echo $((8 <<2))", "echo x # y"])).toEqual([`doc.md:4: ${TRAILING}`])
     })
 
     it("two heredocs on one line end at their own terminators in order; the opening line is linted for itself", () => {
@@ -1252,6 +1253,12 @@ describe("snippet lint, quoting and spellings (T-TRK-32)", () => {
       expect(lint(["git switch main||  { exit 1; }", "git switch main;"])).toHaveLength(1)
       expect(lint(["git switch main || { echo \"a; b\"; exit 1; }"])).toEqual([])
       expect(lint(["git switch main || { echo 'it'; exit 1 }"])).toEqual([])
+    })
+
+    it("the exit 1 must come after the switch: an earlier exit 1 on the line is no guard (review T-TRK-32)", () => {
+      expect(lint(["exit 1; git switch main || { echo no; }"])).toHaveLength(1)
+      expect(lint(["true || { exit 1; }; git -C x switch main || { rm -f a; }"])).toHaveLength(1)
+      expect(lint(["true || { exit 1; }; git switch main || { rm -f a; exit 1; }"])).toEqual([])
     })
 
     it("every switch of a line needs its guard, and one error is reported per line", () => {
@@ -1330,6 +1337,11 @@ describe("snippet lint, quoting and spellings (T-TRK-32)", () => {
       const text = [fenced(["echo x # y"], "ts"), fenced(["echo ok"], "markdown", "````"), fenced(["echo x # z"])].join("\n")
       expect(lintSnippets(text, "doc.md").map(lineOf)).toEqual([8])
       expect(lintSnippets("```ts\necho x # y\n", "doc.md")).toEqual([])
+    })
+
+    it("a run of two fence characters is not a fence (review T-TRK-32)", () => {
+      expect(lintSnippets("``sh\necho x # y\n``", "doc.md")).toEqual([])
+      expect(lintSnippets("~~sh\necho x # y\n~~", "doc.md")).toEqual([])
     })
 
     it("an inline triple-backtick span is not a fence", () => {
