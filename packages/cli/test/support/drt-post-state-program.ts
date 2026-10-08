@@ -1,0 +1,127 @@
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { argsFromJson, openDifferentialProbe, runDrt } from "@ts-lean/drt"
+import type { DrtFunction, DrtOptions, DrtReport, OracleCommand } from "@ts-lean/drt"
+import { translate } from "@ts-lean/translate"
+import { processToolchain, resolveLake } from "../../src/lean/index.ts"
+import type { LeanToolchain } from "../../src/lean/index.ts"
+import { corpusFunctions } from "../../src/pipeline/drt-corpus.ts"
+import { buildProgramOracle } from "../../src/pipeline/oracle-build.ts"
+import { PROJECT_LEAN_ROOT } from "../../src/pipeline/layout.ts"
+import { MODULE, PATH } from "../fixtures/drt-post-state/module.ts"
+
+/* The synthetic backward-mode program (T-RUN-06, ADR-EL-012, ADR-EL-014) and the one way to build it, translate it,
+ * build its oracle and run the DRT gate over it. Two clients:
+ *
+ * - `packages/cli/test/drt-post-state.test.ts` (T-RUN-06): the end-to-end agreement and its two seeded bugs;
+ * - `scripts/drt-mutation.mjs` (T-RUN-11): the post-state mutant class, which seeds its bugs into the program's
+ *   generated Lean when the corpus has no backward function (the front end admits none yet, T-P3-10, T-P0-48).
+ *
+ * The TSIR is built by hand (`fixtures/drt-post-state/module.ts`): neither client re-implements it. */
+
+export { MODULE, PATH }
+
+/** The repository root. */
+export const REPO = resolve(import.meta.dirname, "../../../..")
+/** The fixture directory: the TypeScript source (`backward.ts`) and its hand-built TSIR (`module.ts`). */
+export const FIXTURE = resolve(import.meta.dirname, "../fixtures/drt-post-state")
+/** The files the program is defined by, relative to the repository root. A change to one is a change to the program. */
+export const PROGRAM_SOURCES: readonly string[] = [
+  "packages/cli/test/fixtures/drt-post-state/backward.ts",
+  "packages/cli/test/fixtures/drt-post-state/module.ts",
+  "packages/cli/test/fixtures/drt-post-state/tsconfig.json",
+]
+export const SEED = 0x5eed4061
+export const CASES = 200
+const HASH = "0".repeat(64)
+
+/** The generated Lean of the program: the module and its oracle, keyed by the path inside a workspace. */
+export interface ProgramFiles {
+  /** The module's Lean file, relative to a workspace (`TsLeanProject/Backward.lean`). */
+  readonly moduleFile: string
+  /** The module's oracle file (`TsLeanProject/Backward/Oracle.lean`). */
+  readonly oracleFile: string
+  /** Every generated file, by path. */
+  readonly files: Readonly<Record<string, string>>
+}
+
+/** The program translated as ONE program under {@link PROJECT_LEAN_ROOT} (what `buildProgramOracle` writes). */
+export function programFiles(): ProgramFiles {
+  const translation = translate([MODULE], { root: PROJECT_LEAN_ROOT })
+  const moduleFile = translation.modules.get(PATH)!.file
+  const oracleFile = `${moduleFile.replace(/\.lean$/, "")}/Oracle.lean`
+  if (translation.files[oracleFile] === undefined) throw new Error(`the translation has no ${oracleFile}`)
+  return { moduleFile, oracleFile, files: translation.files }
+}
+
+/** The program's generated Lean files that carry its functions and their oracle entries, `[{ file, text }]`, in a
+ * fixed order (module first). */
+export function programLean(): { readonly file: string; readonly text: string }[] {
+  const { moduleFile, oracleFile, files } = programFiles()
+  return [moduleFile, oracleFile].map((file) => ({ file, text: files[file]! }))
+}
+
+/** `rewrite` applied to the text of `def <name> ...` (up to the next blank line): it must change it (a seeded bug that
+ * edits nothing would prove nothing). */
+export function inFunction(text: string, name: string, rewrite: (body: string) => string): string {
+  const start = text.indexOf(`\ndef ${name} `)
+  if (start < 0) throw new Error(`no generated def ${name}`)
+  const end = text.indexOf("\n\n", start + 1)
+  const body = text.slice(start, end < 0 ? text.length : end)
+  const changed = rewrite(body)
+  if (changed === body) throw new Error(`the seeded rewrite of ${name} changed nothing`)
+  return text.slice(0, start) + changed + text.slice(start + body.length)
+}
+
+/** Translates the program and builds its oracle in the (empty, caller-owned) directory `dir`, against `repository`
+ * (default: this repository); `patch` rewrites the generated module between the write and the Lake build. */
+export function buildOracleIn(dir: string, patch: ((moduleText: string) => string) | null, repository: string = REPO): OracleCommand {
+  const real = processToolchain(resolveLake())
+  const moduleFile = programFiles().moduleFile
+  const tc: LeanToolchain = patch === null ? real : {
+    id: real.id,
+    elaborate: (workspace, program) => real.elaborate(workspace, program),
+    version: (workspace) => real.version(workspace),
+    build: (workspace, targets) => {
+      const file = join(workspace, moduleFile)
+      writeFileSync(file, patch(readFileSync(file, "utf8")))
+      return real.build(workspace, targets)
+    },
+  }
+  const built = buildProgramOracle(tc, { modules: [MODULE], repository }, dir)
+  if ("unavailable" in built) throw new Error(built.unavailable)
+  return built
+}
+
+/** {@link buildOracleIn} in a fresh directory of the system temp dir; the caller removes the returned `dir`. */
+export function buildOracleOf(patch: ((moduleText: string) => string) | null, repository: string = REPO): { readonly oracle: OracleCommand; readonly dir: string } {
+  const dir = mkdtempSync(join(tmpdir(), "tsl-drt-post-"))
+  return { oracle: buildOracleIn(dir, patch, repository), dir }
+}
+
+/** The functions DRT runs over the program, with the codec and literal pools. */
+export const corpus = corpusFunctions([MODULE], FIXTURE)
+export const fnOf = (name: string): DrtFunction => corpus.functions.find((f) => f.name === name)!
+
+export const options = (oracle: OracleCommand, functions: readonly DrtFunction[], cases: number = CASES, seed: number = SEED): DrtOptions => ({
+  functions, codec: corpus.codec, literals: corpus.literals, oracle, modules: [{ path: PATH, tsirHash: HASH }],
+  seed, casesPerFunction: cases, timeoutMs: 8000, profile: "test", maxShrinks: 60,
+})
+
+/** The DRT gate over every function of the program against `oracle`. */
+export const runProgram = (oracle: OracleCommand, cases: number = CASES, seed: number = SEED): Promise<DrtReport> => runDrt(options(oracle, corpus.functions, cases, seed))
+
+/** Re-run a reported minimal input on fresh processes: it must diverge with the same kind. */
+export async function rerunMinimal(report: DrtReport, fn: DrtFunction, oracle: OracleCommand): Promise<string> {
+  const d = report.divergences.find((x) => x.key === fn.key)!
+  const args = argsFromJson(d.minimal!.input)
+  const c = { index: 0, args, request: JSON.stringify({ fn: fn.key, args: d.minimal!.input }), illTyped: false, illTypedReason: null, outside: null }
+  const probe = openDifferentialProbe({ codec: corpus.codec, timeoutMs: 8000, oracle }, "per-call")
+  try {
+    const { verdict } = await probe.runCase(fn, c)
+    return verdict!.bucket === "divergence" ? verdict!.kind : verdict!.bucket
+  } finally {
+    probe.close()
+  }
+}

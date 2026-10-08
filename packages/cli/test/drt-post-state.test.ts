@@ -1,16 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { rmSync } from "node:fs"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { argsFromJson, openDifferentialProbe, runDrt } from "@ts-lean/drt"
-import type { DrtFunction, DrtOptions, DrtReport, OracleCommand } from "@ts-lean/drt"
+import { openDifferentialProbe, runDrt } from "@ts-lean/drt"
+import type { OracleCommand } from "@ts-lean/drt"
 import { translate } from "@ts-lean/translate"
-import { processToolchain, resolveLake } from "../src/lean/index.ts"
-import type { LeanToolchain } from "../src/lean/index.ts"
 import { PROJECT_LEAN_ROOT } from "../src/pipeline/layout.ts"
-import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
-import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
-import { MODULE, PATH } from "./fixtures/drt-post-state/module.ts"
+import { CASES, MODULE, SEED, buildOracleOf as buildProgramOracleOf, corpus, fnOf, inFunction, options, rerunMinimal } from "./support/drt-post-state-program.ts"
 
 /* T-RUN-06 (C06.7, ADR-EL-012, ADR-EL-014): the DRT gate over backward-mode functions, end to end.
  *
@@ -28,72 +22,17 @@ import { MODULE, PATH } from "./fixtures/drt-post-state/module.ts"
  * The seeded variants are made here by rewriting one generated line of the module in the build workspace before Lake
  * compiles it; no committed file carries a bug. */
 
-const REPO = resolve(import.meta.dirname, "../../..")
-const FIXTURE = join(import.meta.dirname, "fixtures/drt-post-state")
-const SEED = 0x5eed4061
-const CASES = 200
-const HASH = "0".repeat(64)
-
 const scratch: string[] = []
 afterAll(() => {
   for (const d of scratch) rmSync(d, { recursive: true, force: true })
 })
 
-/** The module's generated Lean file, relative to a workspace. */
-const MODULE_FILE = translate([MODULE], { root: PROJECT_LEAN_ROOT }).modules.get(PATH)!.file
-
-/** `rewrite` applied to the text of `def <name> …` (up to the next blank line): it must change it (a seeded bug that
- * edits nothing would prove nothing). */
-function inFunction(text: string, name: string, rewrite: (body: string) => string): string {
-  const start = text.indexOf(`\ndef ${name} `)
-  if (start < 0) throw new Error(`no generated def ${name}`)
-  const end = text.indexOf("\n\n", start + 1)
-  const body = text.slice(start, end < 0 ? text.length : end)
-  const changed = rewrite(body)
-  if (changed === body) throw new Error(`the seeded rewrite of ${name} changed nothing`)
-  return text.slice(0, start) + changed + text.slice(start + body.length)
-}
-
-/** Translates and builds the fixture program's oracle; `patch` rewrites the generated module between the write and the
- * Lake build. */
+/** Translates and builds the fixture program's oracle (the shared builder, `support/drt-post-state-program.ts`);
+ * `patch` rewrites the generated module between the write and the Lake build. */
 function buildOracleOf(patch: ((moduleText: string) => string) | null): OracleCommand {
-  const dir = mkdtempSync(join(tmpdir(), "tsl-drt-post-"))
-  scratch.push(dir)
-  const real = processToolchain(resolveLake())
-  const tc: LeanToolchain = patch === null ? real : {
-    id: real.id,
-    elaborate: (workspace, program) => real.elaborate(workspace, program),
-    version: (workspace) => real.version(workspace),
-    build: (workspace, targets) => {
-      const file = join(workspace, MODULE_FILE)
-      writeFileSync(file, patch(readFileSync(file, "utf8")))
-      return real.build(workspace, targets)
-    },
-  }
-  const built = buildProgramOracle(tc, { modules: [MODULE], repository: REPO }, dir)
-  if ("unavailable" in built) throw new Error(built.unavailable)
-  return built
-}
-
-const corpus = corpusFunctions([MODULE], FIXTURE)
-const fnOf = (name: string): DrtFunction => corpus.functions.find((f) => f.name === name)!
-const options = (oracle: OracleCommand, functions: readonly DrtFunction[]): DrtOptions => ({
-  functions, codec: corpus.codec, literals: corpus.literals, oracle, modules: [{ path: PATH, tsirHash: HASH }],
-  seed: SEED, casesPerFunction: CASES, timeoutMs: 8000, profile: "test", maxShrinks: 60,
-})
-
-/** Re-run a reported minimal input on fresh processes: it must diverge with the same kind. */
-async function rerunMinimal(report: DrtReport, fn: DrtFunction, oracle: OracleCommand): Promise<string> {
-  const d = report.divergences.find((x) => x.key === fn.key)!
-  const args = argsFromJson(d.minimal!.input)
-  const c = { index: 0, args, request: JSON.stringify({ fn: fn.key, args: d.minimal!.input }), illTyped: false, illTypedReason: null, outside: null }
-  const probe = openDifferentialProbe({ codec: corpus.codec, timeoutMs: 8000, oracle }, "per-call")
-  try {
-    const { verdict } = await probe.runCase(fn, c)
-    return verdict!.bucket === "divergence" ? verdict!.kind : verdict!.bucket
-  } finally {
-    probe.close()
-  }
+  const built = buildProgramOracleOf(patch)
+  scratch.push(built.dir)
+  return built.oracle
 }
 
 const BACKWARD = ["bump", "bumpGuarded", "drain", "setLevel"] as const

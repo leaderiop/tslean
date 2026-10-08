@@ -27,6 +27,42 @@ export interface ModelMutant {
 export interface CorpusFile {
   readonly file: string
   readonly text: string
+  /** Set on the entries of the synthetic backward program (its sources and its generated Lean): hashed, not enumerated. */
+  readonly program?: true
+}
+
+/** One line edit of a post-state mutant: 1-based `line` of the ORIGINAL text, `mutated` may hold two lines. */
+export interface PostEdit {
+  readonly file: string
+  readonly line: number
+  readonly original: string
+  readonly mutated: string
+}
+
+export type PostOp = "post-ok-stale" | "post-throw-stale" | "post-swapped" | "post-short"
+
+export interface PostStateMutant {
+  readonly id: string
+  readonly kind: "post-state"
+  readonly op: PostOp
+  readonly file: string
+  readonly module: string
+  readonly decl: string
+  /** `v:<module>#<decl>`, the key of the declaration in a DRT report. */
+  readonly key: string
+  readonly target: string
+  readonly params: readonly string[]
+  /** The divergence kinds (or `harness`) that kill it. */
+  readonly expected: readonly string[]
+  readonly edits: readonly PostEdit[]
+  readonly program?: "corpus" | "synthetic"
+}
+
+export interface BackwardDecl {
+  readonly decl: string
+  readonly source: string
+  readonly key: string
+  readonly mutated: readonly { readonly name: string; readonly type: string }[]
 }
 
 /** The scratch-only Lean module holding the model mutants' buggy definitions. */
@@ -41,3 +77,33 @@ export function enumerateFile(text: string, file: string): TranslatorMutant[]
 export function enumerateModel(files: readonly CorpusFile[]): ModelMutant[]
 /** file → the TypeScript modules whose declarations can reach it. */
 export function reachers(files: readonly CorpusFile[]): (file: string) => string[]
+
+/** The four post-state mutant classes, in report order. */
+export const POST_OPS: readonly PostOp[]
+/** The divergence kinds (or `harness`) that kill each class. */
+export const POST_EXPECTED: Readonly<Record<PostOp, readonly string[]>>
+/** The backward-mode declarations of one generated module file, found by structure. */
+export function backwardDecls(text: string): BackwardDecl[]
+/** Every post-state mutant of one program's generated Lean files (module files and their oracle files). */
+export function enumeratePostState(files: readonly CorpusFile[]): PostStateMutant[]
+/** The mutated text of every file a post-state mutant edits. */
+export function postMutantTexts(mutant: { readonly id: string; readonly edits: readonly PostEdit[] }, byFile: ReadonlyMap<string, string>): Map<string, string>
+/** The post classes without a mutant. */
+export function emptyPostClasses(mutants: readonly { readonly op: string }[]): PostOp[]
+/** One loud line per post class without a target. */
+export function emptyPostMessages(post: { readonly program: "corpus" | "synthetic"; readonly mutants: readonly { readonly op: string }[] }): string[]
+/** The post-state targets: the corpus's backward functions, else the synthetic program's. */
+export function postTargets(files: { readonly corpus: readonly CorpusFile[]; readonly synthetic: readonly CorpusFile[] }): { readonly program: "corpus" | "synthetic"; readonly mutants: PostStateMutant[] }
+/** The status of a post-state mutant from the DRT report of its run. */
+export function judgePost(
+  mutant: { readonly key: string; readonly expected: readonly string[] },
+  report: { readonly divergences: readonly { readonly key: string; readonly kind: string; readonly status: string; readonly caseIndex: number; readonly occurrences?: number; readonly input?: unknown; readonly detail?: string; readonly minimal?: { readonly input?: unknown; readonly node?: string; readonly lean?: string; readonly detail?: string } | null }[]; readonly harness: readonly { readonly key: string; readonly caseIndex: number; readonly input: unknown; readonly detail: string }[] },
+): { readonly status: "killed" | "survived"; readonly killedBy?: { readonly key: string; readonly kind: string; readonly casesToDetect: number; readonly detail?: string }; readonly detail?: string }
+/** The corpus files the report's digest covers: the generated Lean and the synthetic program (sources and generated Lean). */
+export function corpusFiles(root: string): CorpusFile[]
+/** `corpusFiles` without the synthetic program's entries. */
+export function leanCorpus(files: readonly CorpusFile[]): CorpusFile[]
+/** The oracle files of the generated corpus. */
+export function corpusOracleFiles(root: string): CorpusFile[]
+/** The report's `corpus` digest of `files`. */
+export function digest(files: readonly CorpusFile[]): string

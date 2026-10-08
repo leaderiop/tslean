@@ -31,6 +31,26 @@
  *   right-to-left `find`. `lean/TsLean` itself is not rebuilt: its proofs are
  *   about the correct definitions and would stop the build.
  *
+ * - post-state mutants (T-RUN-11, ADR-EL-012, ADR-EL-014): one per backward-mode
+ *   declaration (a function that writes a parameter it owns: its Lean result is
+ *   `JsResult (E x P) (R x P)` and its oracle entry answers `okPost`/`throwPost`),
+ *   found BY STRUCTURE in the generated Lean (the `let mut p := p` of a written
+ *   parameter, the post-state component of every `return`/`throwJs` tuple, the
+ *   `observeBackward` list of the oracle entry), never by name:
+ *   `post-ok-stale` (one parameter's post-state on the normal-completion path
+ *   is its entry value: the write-back dropped), `post-throw-stale` (the same on
+ *   the throw path: ADR-EL-012, JavaScript preserves a partial mutation),
+ *   `post-swapped` (two parameters of one type exchange their post-states) and
+ *   `post-short` (the oracle's post list has one value fewer than the mutated
+ *   parameters). The first three are killed by a confirmed `post/ok` /
+ *   `post/throw` divergence of that declaration, `post-short` by a harness
+ *   failure of it (a wrongly sized post is never agreement). The targets are
+ *   the backward functions of the corpus and, while it has none (the front end
+ *   admits no mutated parameter yet, T-P3-10), those of the synthetic program
+ *   of T-RUN-06 (`packages/cli/test/support/drt-post-state-program.ts`), built
+ *   in a scratch Lake workspace of its own. A post class with no target is a
+ *   failure (exit 1), never a silent pass.
+ *
  * A mutant whose target does not occur in the corpus is `unreachable` (the
  * DRT gate can only see the corpus); one that does not compile is
  * `stillborn`. A surviving mutant is either listed in `EQUIVALENT` below with
@@ -47,7 +67,8 @@
  *          [--cases n] [--only <substring of a mutant id>]... [--jobs n]
  *          [--out file] [--list] [--keep]
  * Exit: 0 score 100 % (every applicable non-equivalent mutant killed, no
- * wrong equivalence claim); 1 otherwise; 2 usage / build / baseline error.
+ * wrong equivalence claim, every post class has a target); 1 otherwise; 2 usage /
+ * build / baseline error.
  */
 import { spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
@@ -56,6 +77,7 @@ import { tmpdir } from "node:os"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { resolveLake } from "../packages/cli/src/lean/index.ts"
+import * as program from "../packages/cli/test/support/drt-post-state-program.ts"
 
 const lakeBin = resolveLake().path
 const APPS = "lean/TsLeanCorpus/Apps"
@@ -346,6 +368,311 @@ export function enumerateModel(files) {
 }
 
 /* ------------------------------------------------------------------------ */
+/* Post-state mutants (T-RUN-11).                                            */
+/* ------------------------------------------------------------------------ */
+
+/** The four post-state mutant classes, in report order. */
+export const POST_OPS = ["post-ok-stale", "post-throw-stale", "post-swapped", "post-short"]
+
+/** The divergence kinds that kill each class: a confirmed divergence of the
+ * mutated declaration itself (`post-short`: a harness failure of it). */
+export const POST_EXPECTED = {
+  "post-ok-stale": ["post/ok"],
+  "post-throw-stale": ["post/throw"],
+  "post-swapped": ["post/ok", "post/throw"],
+  "post-short": ["harness"],
+}
+
+/** The end of the string literal opening at `s[i]` (index after its closing quote). */
+function skipString(s, i) {
+  for (let j = i + 1; j < s.length; j += 1) {
+    if (s[j] === "\\") j += 1
+    else if (s[j] === '"') return j + 1
+  }
+  return s.length
+}
+
+/** The index of the bracket closing the group opened at `s[open]` (`(`, `[`, `{`), skipping string literals; -1 if unbalanced. */
+function groupEnd(s, open) {
+  let depth = 0
+  for (let j = open; j < s.length; j += 1) {
+    const c = s[j]
+    if (c === '"') j = skipString(s, j) - 1
+    else if (c === "(" || c === "[" || c === "{") depth += 1
+    else if (c === ")" || c === "]" || c === "}") {
+      depth -= 1
+      if (depth === 0) return j
+    }
+  }
+  return -1
+}
+
+/** The trimmed items of `s[from, to)` split at the commas of bracket depth 0, as `{ start, end }` (end exclusive). */
+function splitTop(s, from, to) {
+  const items = []
+  let depth = 0
+  let start = from
+  const push = (end) => {
+    let a = start
+    let b = end
+    while (a < b && s[a] === " ") a += 1
+    while (b > a && s[b - 1] === " ") b -= 1
+    items.push({ start: a, end: b })
+  }
+  for (let j = from; j < to; j += 1) {
+    const c = s[j]
+    if (c === '"') j = skipString(s, j) - 1
+    else if (c === "(" || c === "[" || c === "{") depth += 1
+    else if (c === ")" || c === "]" || c === "}") depth -= 1
+    else if (c === "," && depth === 0) {
+      push(j)
+      start = j + 1
+    }
+  }
+  push(to)
+  return items
+}
+
+/** The components of a post-state in the tuple group `s[open..close]` of a `return` / `throwJs`
+ * (`(value, p)`, `(value, (p0, p1))` or `(value, p0, p1)`, `names` the mutated parameters in order),
+ * as ranges; `null` if the group is not exactly that post-state. */
+function postRanges(s, open, close, names) {
+  const items = splitTop(s, open + 1, close)
+  if (items.length < 2) return null
+  const flat = items.slice(1)
+  while (flat.length < names.length) {
+    const last = flat[flat.length - 1]
+    if (s[last.start] !== "(" || groupEnd(s, last.start) !== last.end - 1) return null
+    flat.splice(flat.length - 1, 1, ...splitTop(s, last.start + 1, last.end - 1))
+  }
+  if (flat.length !== names.length || !flat.every((r, i) => s.slice(r.start, r.end) === names[i])) return null
+  return flat
+}
+
+/** `line` with the `[{ start, end, text }]` replacements applied (ranges disjoint). */
+function replaceRanges(line, replacements) {
+  return [...replacements].sort((a, b) => b.start - a.start).reduce((acc, r) => `${acc.slice(0, r.start)}${r.text}${acc.slice(r.end)}`, line)
+}
+
+/** `def` blocks of a generated file: from the `def` line to the next line at column 0. */
+function defBlocks(lines) {
+  const blocks = []
+  lines.forEach((line, n) => {
+    const d = /^(?:private |partial |protected |noncomputable )*def\s+(\S+)(.*)$/.exec(line)
+    if (d === null) return
+    let end = n + 1
+    while (end < lines.length && (lines[end] === "" || /^\s/.test(lines[end]))) end += 1
+    blocks.push({ name: d[1].replace(/[«»]/g, ""), start: n, end })
+  })
+  return blocks
+}
+
+/** The explicit binders `(name : type)` of a `def` header (after its name) and its result type; `null` if it has no result type. */
+function parseHeader(rest) {
+  const params = []
+  let i = 0
+  while (i < rest.length) {
+    if (rest[i] === " ") i += 1
+    else if (rest[i] === "{" || rest[i] === "(" || rest[i] === "[") {
+      const e = groupEnd(rest, i)
+      if (e < 0) return null
+      if (rest[i] === "(") {
+        const inner = rest.slice(i + 1, e)
+        const at = inner.indexOf(" : ")
+        if (at >= 0) for (const name of inner.slice(0, at).trim().split(/\s+/)) params.push({ name, type: inner.slice(at + 3).trim() })
+      }
+      i = e + 1
+    } else if (rest.startsWith(": ", i)) return { params, result: rest.slice(i + 2).replace(/\s*:=\s*$/, "").trim() }
+    else return null
+  }
+  return null
+}
+
+/** The backward-mode declarations of one generated module file, in file order. A declaration is backward when its
+ * result is a `JsResult` and it re-binds a parameter it owns (`let mut p := p`): `mutated` are those parameters in
+ * parameter order, `ok` / `thrown` the `return`/`pure` and `throwJs` tuples whose post-state is exactly them. */
+export function backwardDecls(text) {
+  const lines = text.split("\n")
+  const source = /^-- generated from (\S+)/m.exec(text)?.[1] ?? null
+  if (source === null) return []
+  const found = []
+  for (const block of defBlocks(lines)) {
+    const header = /^(?:private |partial |protected |noncomputable )*def\s+\S+(.*)$/.exec(lines[block.start])
+    const parsed = parseHeader(header[1])
+    if (parsed === null || !/^(?:TsLean\.)?JsResult\s/.test(parsed.result)) continue
+    const body = lines.slice(block.start + 1, block.end)
+    const mutated = parsed.params.filter((p) => body.some((l) => l.trim() === `let mut ${p.name} := ${p.name}`))
+    if (mutated.length === 0) continue
+    const names = mutated.map((p) => p.name)
+    const ok = []
+    const thrown = []
+    body.forEach((line, k) => {
+      const n = block.start + 1 + k
+      const r = /^\s*(?:return|pure)\s+\(/.exec(line)
+      if (r !== null) {
+        const open = r[0].length - 1
+        const close = groupEnd(line, open)
+        const ranges = close < 0 || line.slice(close + 1).trim() !== "" ? null : postRanges(line, open, close, names)
+        if (ranges !== null) ok.push({ line: n, ranges })
+      }
+      for (const m of line.matchAll(/\bthrowJs\s+\(/g)) {
+        const open = m.index + m[0].length - 1
+        const close = groupEnd(line, open)
+        const ranges = close < 0 ? null : postRanges(line, open, close, names)
+        if (ranges !== null) thrown.push({ line: n, ranges })
+      }
+    })
+    const decl = block.name
+    found.push({ decl, source, key: `v:${source}#${decl}`, mutated, ok, thrown, blockStart: block.start, blockEnd: block.end, lines })
+  }
+  return found
+}
+
+/** A name for the entry value of `param` that the declaration does not use. */
+function staleName(decl, param) {
+  let name = `stale_${param}`
+  const body = decl.lines.slice(decl.blockStart, decl.blockEnd).join("\n")
+  while (new RegExp(`(?<![A-Za-z0-9_'.])${name}(?![A-Za-z0-9_'])`).test(body)) name += "_"
+  return name
+}
+
+/** Edits `[{ file, line, original, mutated }]` (1-based line; `mutated` may hold two lines) that make the post-state of
+ * `param` on the paths `sites` its entry value. */
+function staleEdits(file, decl, param, sites) {
+  const stale = staleName(decl, param.name)
+  const rebind = decl.lines.findIndex((l, n) => n > decl.blockStart && n < decl.blockEnd && l.trim() === `let mut ${param.name} := ${param.name}`)
+  const index = decl.mutated.findIndex((p) => p.name === param.name)
+  const indent = /^\s*/.exec(decl.lines[rebind])[0]
+  const edits = [{ file, line: rebind + 1, original: decl.lines[rebind], mutated: `${indent}let ${stale} := ${param.name}\n${decl.lines[rebind]}` }]
+  for (const site of sites) {
+    const original = decl.lines[site.line]
+    const r = site.ranges[index]
+    edits.push({ file, line: site.line + 1, original, mutated: replaceRanges(original, [{ start: r.start, end: r.end, text: stale }]) })
+  }
+  return edits
+}
+
+/** The `[{ file, line, original, mutated }]` that exchange the post-states of the parameters `a` and `b` on every path. */
+function swapEdits(file, decl, a, b) {
+  const ia = decl.mutated.findIndex((p) => p.name === a.name)
+  const ib = decl.mutated.findIndex((p) => p.name === b.name)
+  const byLine = new Map()
+  for (const site of [...decl.ok, ...decl.thrown]) byLine.set(site.line, [...(byLine.get(site.line) ?? []), site])
+  return [...byLine.entries()].sort((x, y) => x[0] - y[0]).map(([line, sites]) => {
+    const original = decl.lines[line]
+    const replacements = sites.flatMap((site) => {
+      const ra = site.ranges[ia]
+      const rb = site.ranges[ib]
+      return [{ start: ra.start, end: ra.end, text: original.slice(rb.start, rb.end) }, { start: rb.start, end: rb.end, text: original.slice(ra.start, ra.end) }]
+    })
+    return { file, line: line + 1, original, mutated: replaceRanges(original, replacements) }
+  })
+}
+
+/** The oracle edit that drops the last post value of `decl`'s entry: `[{ file, line, original, mutated }]`, or `[]` if
+ * no file holds a backward entry for it (`oracles`: `[{ file, text }]`). */
+function shortEdits(decl, oracles) {
+  for (const { file, text } of oracles) {
+    const lines = text.split("\n")
+    const doc = lines.findIndex((l) => l.startsWith("/--") && l.includes(`\`${decl.key}\``) && l.includes("backward mode"))
+    if (doc < 0) continue
+    for (let n = doc + 1; n < lines.length && !lines[n].startsWith("/--"); n += 1) {
+      const at = lines[n].indexOf("observeBackward")
+      if (at < 0) continue
+      const lambda = /\(fun [^]*? => \[/.exec(lines[n].slice(at))
+      if (lambda === null) return []
+      const open = at + lambda.index + lambda[0].length - 1
+      const close = groupEnd(lines[n], open)
+      if (close < 0) return []
+      const items = splitTop(lines[n], open + 1, close)
+      if (items.length !== decl.mutated.length) return []
+      const kept = items.slice(0, -1).map((r) => lines[n].slice(r.start, r.end)).join(", ")
+      return [{ file, line: n + 1, original: lines[n], mutated: `${lines[n].slice(0, open + 1)}${kept}${lines[n].slice(close)}` }]
+    }
+  }
+  return []
+}
+
+/** Every post-state mutant of one program's generated Lean `files` (`[{ file, text }]`: its module files and their
+ * oracle files), in file order, per declaration the classes in {@link POST_OPS} order. Ids are
+ * `<op>:<module>#<decl>:<parameter(s)>` (`post-short` has no parameter suffix). */
+export function enumeratePostState(files) {
+  const mutants = []
+  const oracles = files.filter((f) => f.text.includes("observeBackward"))
+  for (const { file, text } of files) {
+    for (const decl of backwardDecls(text)) {
+      const base = { kind: "post-state", file, module: decl.source, decl: decl.decl, key: decl.key, target: `${decl.source}#${decl.decl}` }
+      const add = (op, suffix, params, edits) => {
+        if (edits.length === 0) return
+        mutants.push({ ...base, id: `${op}:${base.target}${suffix}`, op, params, expected: POST_EXPECTED[op], edits })
+      }
+      if (decl.ok.length > 0) for (const p of decl.mutated) add("post-ok-stale", `:${p.name}`, [p.name], staleEdits(file, decl, p, decl.ok))
+      if (decl.thrown.length > 0) for (const p of decl.mutated) add("post-throw-stale", `:${p.name}`, [p.name], staleEdits(file, decl, p, decl.thrown))
+      for (let i = 0; i < decl.mutated.length; i += 1) {
+        for (let j = i + 1; j < decl.mutated.length; j += 1) {
+          const a = decl.mutated[i]
+          const b = decl.mutated[j]
+          // Exchanging post-states of different types does not compile; the same type is the bug class.
+          if (a.type === b.type) add("post-swapped", `:${a.name}+${b.name}`, [a.name, b.name], swapEdits(file, decl, a, b))
+        }
+      }
+      add("post-short", "", decl.mutated.map((p) => p.name), shortEdits(decl, oracles))
+    }
+  }
+  return mutants
+}
+
+/** The mutated text of every file a post-state mutant edits, `Map(file → text)`, from the original `byFile` texts. */
+export function postMutantTexts(mutant, byFile) {
+  const out = new Map()
+  // Every edit addresses a line of the ORIGINAL text (an edited line may become two): split once per file.
+  for (const file of new Set(mutant.edits.map((e) => e.file))) {
+    const text = byFile.get(file)
+    if (text === undefined) throw new Error(`no text for ${file}`)
+    const lines = text.split("\n")
+    for (const edit of mutant.edits.filter((e) => e.file === file)) {
+      if (lines[edit.line - 1] !== edit.original) throw new Error(`stale site ${mutant.id}`)
+      lines[edit.line - 1] = edit.mutated
+    }
+    out.set(file, lines.join("\n"))
+  }
+  return out
+}
+
+/** The post classes that have no mutant in `mutants`. */
+export const emptyPostClasses = (mutants) => POST_OPS.filter((op) => !mutants.some((m) => m.op === op))
+
+/** One loud line per post class without a target (`[]` when every class has one): the run fails on any (exit 1). */
+export const emptyPostMessages = (post) =>
+  emptyPostClasses(post.mutants).map((op) => `drt-mutation: ${op}: 0 targets in the ${post.program === "corpus" ? "corpus" : "synthetic backward program"}: the class measures nothing`)
+
+/** The post-state targets: the backward functions of the corpus (`corpus`: its generated Lean files and their oracle
+ * files) and, while the corpus has none, those of the synthetic program (`synthetic`: its generated module and oracle
+ * files). Each mutant records which (`program`). */
+export function postTargets({ corpus, synthetic }) {
+  const fromCorpus = enumeratePostState(corpus)
+  if (fromCorpus.length > 0) return { program: "corpus", mutants: fromCorpus.map((m) => ({ ...m, program: "corpus" })) }
+  return { program: "synthetic", mutants: enumeratePostState(synthetic).map((m) => ({ ...m, program: "synthetic" })) }
+}
+
+/** The status of a post-state mutant from the DRT report of the run against its oracle. KILLED only by a confirmed
+ * divergence of the kind its class expects on the mutated declaration itself (`post-short`: a harness failure of it): a
+ * divergence of a caller alone proves nothing about the post-state channel. */
+export function judgePost(mutant, report) {
+  const mine = report.divergences.filter((d) => d.key === mutant.key && d.status === "confirmed" && mutant.expected.includes(d.kind)).sort((a, b) => a.caseIndex - b.caseIndex)
+  if (mine.length > 0) {
+    const d = mine[0]
+    return { status: "killed", killedBy: { key: d.key, kind: d.kind, casesToDetect: d.caseIndex + 1, occurrences: d.occurrences, minimalInput: d.minimal?.input ?? d.input, node: d.minimal?.node ?? null, lean: d.minimal?.lean ?? null, detail: d.minimal?.detail ?? d.detail } }
+  }
+  const harness = report.harness.filter((h) => h.key === mutant.key).sort((a, b) => a.caseIndex - b.caseIndex)
+  if (mutant.expected.includes("harness") && harness.length > 0) {
+    return { status: "killed", killedBy: { key: harness[0].key, kind: "harness", casesToDetect: harness[0].caseIndex + 1, occurrences: harness.length, minimalInput: harness[0].input, node: null, lean: null, detail: harness[0].detail } }
+  }
+  const seen = [...report.divergences.filter((d) => d.key === mutant.key).map((d) => `${d.status} ${d.kind}`), ...harness.map((h) => `harness: ${h.detail}`)]
+  return { status: "survived", detail: `no ${mutant.expected.join(" / ")} of ${mutant.key} was reported${seen.length === 0 ? "" : ` (saw: ${seen.slice(0, 3).join("; ")})`}` }
+}
+
+/* ------------------------------------------------------------------------ */
 /* The corpus module graph.                                                   */
 /* ------------------------------------------------------------------------ */
 
@@ -396,12 +723,33 @@ function parseArgs(argv) {
   return a
 }
 
-function corpusFiles(root) {
+/** What the report's `corpus` digest covers: the generated corpus (`lean/TsLeanCorpus/Apps/*.lean`) and the synthetic
+ * backward program of the post-state class (T-RUN-11): its source files (as read under `root`) and the Lean the
+ * translator generates from them, which the post-state mutants edit. A program entry has `program: true`; the corpus
+ * enumerations see only {@link leanCorpus}. A change to any of them makes the committed report stale. */
+export function corpusFiles(root) {
   const dir = join(root, APPS)
-  return readdirSync(dir)
+  const lean = readdirSync(dir)
     .filter((f) => f.endsWith(".lean"))
     .sort()
     .map((f) => ({ file: `${APPS}/${f}`, text: readFileSync(join(dir, f), "utf8") }))
+  const sources = program.PROGRAM_SOURCES.map((file) => ({ file, text: readFileSync(join(root, file), "utf8"), program: true }))
+  const generated = program.programLean().map((f) => ({ file: `generated:${f.file}`, text: f.text, program: true }))
+  return [...lean, ...sources, ...generated]
+}
+
+/** The generated corpus Lean files of {@link corpusFiles} (the program's entries removed). */
+export const leanCorpus = (files) => files.filter((f) => f.program !== true)
+
+/** The oracle files of the generated corpus (`lean/TsLeanCorpus/Apps/<Module>/Oracle.lean`): where a backward entry's
+ * post list is. */
+export function corpusOracleFiles(root) {
+  const dir = join(root, APPS)
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && existsSync(join(dir, d.name, "Oracle.lean")))
+    .map((d) => d.name)
+    .sort()
+    .map((name) => ({ file: `${APPS}/${name}/Oracle.lean`, text: readFileSync(join(dir, name, "Oracle.lean"), "utf8") }))
 }
 
 /** A scratch Lean project: the repository's `lean/` and lake files, and a
@@ -453,10 +801,66 @@ function drt(root, dir, modules, args) {
   })
 }
 
+/** The first Lean errors of a failed build, the scratch path hidden. */
+const buildErrors = (log, dir) => log.split("\n").filter((l) => /error:/.test(l)).slice(0, 3).join(" | ").replaceAll(dir, "<scratch>")
+
+/** Run one post-state mutant of the synthetic program in its scratch workspace `dir` (built with `oracle`): the
+ * edited generated files are written, the oracle rebuilt, the program's DRT gate run in this process; the workspace is
+ * restored afterwards. */
+async function runSyntheticMutant(dir, oracle, mutant, originals, cases, seed) {
+  const texts = postMutantTexts(mutant, originals)
+  const modules = [program.PATH]
+  try {
+    for (const [file, text] of texts) writeFileSync(join(dir, file), text)
+    const b = await build(dir)
+    if (!b.ok) return { status: "error", modules, detail: `the mutant does not compile: ${buildErrors(b.log, dir)}` }
+    const report = await program.runProgram(oracle, cases, seed)
+    const t = report.totals
+    return { modules, run: { cases: t.cases, agree: t.agree, outside: t.outOfModel, divergences: t.divergences, flaky: t.flaky, harness: t.harness }, ...judgePost(mutant, report) }
+  } finally {
+    for (const file of texts.keys()) writeFileSync(join(dir, file), originals.get(file))
+  }
+}
+
+/** The post-state mutants of the synthetic backward program: `jobs` scratch workspaces (the program's own Lake
+ * workspace, built against a scratch clone of this repository, never the repository itself), the unmutated program
+ * first (it must pass the gate), then the mutants. */
+async function runSynthetic(root, base, mutants, args, record, trees) {
+  const originals = new Map(program.programLean().map((f) => [f.file, f.text]))
+  const cases = args.cases === null ? program.CASES : Number(args.cases)
+  const seed = args.seed === null ? program.SEED : Number(args.seed)
+  let repository = base
+  if (repository === null) {
+    repository = makeScratch(root)
+    trees.push(repository)
+  }
+  const workspaces = []
+  for (let i = 0; i < args.jobs; i += 1) {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-drt-mutation-program-"))
+    trees.push(dir)
+    try {
+      workspaces.push({ dir, oracle: program.buildOracleIn(dir, null, repository) })
+    } catch (e) {
+      return { error: `the unmutated synthetic backward program does not build: ${e instanceof Error ? e.message : String(e)}` }
+    }
+  }
+  const unmutated = await program.runProgram(workspaces[0].oracle, cases, seed)
+  if (unmutated.verdict !== "pass") return { error: `the UNMUTATED synthetic backward program fails the gate; mutants cannot be scored (${unmutated.totals.divergences} divergence(s), ${unmutated.totals.harness} harness failure(s))` }
+  let next = 0
+  await Promise.all(workspaces.map(async ({ dir, oracle }) => {
+    while (next < mutants.length) {
+      const m = mutants[next++]
+      record(m, await runSyntheticMutant(dir, oracle, m, originals, cases, seed))
+    }
+  }))
+  return { baseline: { seed, casesPerFunction: cases } }
+}
+
 const addImport = (text) => (text.includes(`import ${MUTANT_MODULE}\n`) ? text : text.replace(/^(import [^\n]+\n)(?!import )/m, `$1import ${MUTANT_MODULE}\n`))
 
 /** The edits of one mutant: [{ file, text }] (whole-file replacements). */
 function editsOf(mutant, byFile) {
+  if (mutant.kind === "post-state") return [...postMutantTexts(mutant, byFile)].map(([file, text]) => ({ file, text }))
   if (mutant.kind === "model") return mutant.edits.map((e) => ({ file: e.file, text: addImport(e.text) }))
   const lines = byFile.get(mutant.file).split("\n")
   if (lines[mutant.line - 1] !== mutant.original) throw new Error(`stale site ${mutant.id}`)
@@ -474,13 +878,15 @@ async function runMutant(root, dir, mutant, byFile, reach, args, baseline) {
     const b = await build(dir)
     if (!b.ok) {
       const error = b.log.split("\n").filter((l) => /error:/.test(l)).slice(0, 3).join(" | ").replaceAll(dir, "<scratch>")
-      return { status: "stillborn", modules, detail: error }
+      // A post-state mutant that does not compile is a defect of its enumeration, not an inapplicable mutant.
+      return { status: mutant.kind === "post-state" ? "error" : "stillborn", modules, detail: error }
     }
     const r = await drt(root, dir, modules, args)
     if (r.report === null) return { status: "error", modules, detail: `drt exited ${r.code} without a report: ${r.log.slice(-600)}` }
     const t = r.report.totals
     const confirmed = r.report.divergences.filter((d) => d.status === "confirmed")
     const summary = { cases: t.cases, agree: t.agree, outside: t.outOfModel, divergences: t.divergences, flaky: t.flaky, harness: t.harness }
+    if (mutant.kind === "post-state") return { modules, run: summary, ...judgePost(mutant, r.report) }
     if (confirmed.length > 0) {
       const first = [...confirmed].sort((a, b) => a.caseIndex - b.caseIndex || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))[0]
       return {
@@ -516,7 +922,7 @@ async function runMutant(root, dir, mutant, byFile, reach, args, baseline) {
   }
 }
 
-const digest = (files) => createHash("sha256").update(files.map((f) => `${f.file}\n${f.text}`).join("\0")).digest("hex").slice(0, 16)
+export const digest = (files) => createHash("sha256").update(files.map((f) => `${f.file}\n${f.text}`).join("\0")).digest("hex").slice(0, 16)
 
 async function main() {
   let args
@@ -528,55 +934,83 @@ async function main() {
   }
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..")
   const files = corpusFiles(root)
-  const byFile = new Map(files.map((f) => [f.file, f.text]))
-  const reach = reachers(files)
-  const all = [...files.flatMap((f) => enumerateFile(f.text, f.file)), ...enumerateModel(files)]
+  const lean = leanCorpus(files)
+  const oracleFiles = corpusOracleFiles(root)
+  const byFile = new Map([...lean, ...oracleFiles].map((f) => [f.file, f.text]))
+  const reach = reachers(lean)
+  const post = postTargets({ corpus: [...lean, ...oracleFiles], synthetic: program.programLean() })
+  const all = [...lean.flatMap((f) => enumerateFile(f.text, f.file)), ...enumerateModel(lean), ...post.mutants]
   const selected = args.only.length === 0 ? all : all.filter((m) => args.only.some((o) => m.id.includes(o)))
-  if (args.list) {
-    for (const m of selected) console.log(`${m.id}${m.kind === "model" ? ` (${m.edits.reduce((n, e) => n + e.hits, 0)} reference(s))` : `  ${m.file}:${m.line}`}`)
-    console.log(`drt-mutation: ${selected.length} mutant(s)`)
-    return 0
+  // A post class with no target is a failure, never a silent pass (the synthetic program is the fallback while the
+  // corpus has no backward function; if that is empty too, the class measures nothing).
+  const reportEmpty = () => {
+    const messages = emptyPostMessages(post)
+    for (const message of messages) console.error(message)
+    return messages.length > 0
   }
-  console.log(`drt-mutation: ${selected.length} mutant(s) (${all.length} enumerated), profile ${args.profile}, ${args.jobs} scratch tree(s)`)
-  // The null mutant: the unmutated scratch oracle must pass the gate, or no
-  // kill means anything.
-  const base = makeScratch(root)
-  const trees = [base]
+  if (args.list) {
+    for (const m of selected) console.log(`${m.id}${m.kind === "model" ? ` (${m.edits.reduce((n, e) => n + e.hits, 0)} reference(s))` : m.kind === "post-state" ? `  ${m.edits.map((e) => `${e.file}:${e.line}`).join(", ")} (${m.program})` : `  ${m.file}:${m.line}`}`)
+    console.log(`drt-mutation: ${selected.length} mutant(s)`)
+    return reportEmpty() ? 1 : 0
+  }
+  if (reportEmpty()) return 1
+  console.log(`drt-mutation: ${selected.length} mutant(s) (${all.length} enumerated), profile ${args.profile}, ${args.jobs} scratch tree(s); post-state targets: ${post.program}`)
+  const corpusSelected = selected.filter((m) => m.program !== "synthetic")
+  const syntheticSelected = selected.filter((m) => m.program === "synthetic")
+  const trees = []
+  const results = new Map()
+  let finished = 0
+  const record = (m, r) => {
+    results.set(m.id, r)
+    finished += 1
+    console.log(`drt-mutation: [${finished}/${selected.length}] ${m.id}: ${r.status}${r.killedBy ? ` (${r.killedBy.key} ${r.killedBy.kind}, case ${r.killedBy.casesToDetect})` : ""}${r.detail ? ` — ${r.detail}` : ""}`)
+  }
+  let baseline = null
+  let syntheticBaseline = null
   try {
-    const b = await build(base)
-    if (!b.ok) {
-      console.error(`drt-mutation: the unmutated scratch oracle does not build:\n${b.log.slice(-3000)}`)
-      return 2
-    }
-    const baselineModules = [...new Set(selected.flatMap((m) => (m.kind === "model" ? m.edits.flatMap((e) => reach(e.file)) : reach(m.file))))].sort()
-    const baseline = baselineModules.length === 0 ? null : await drt(root, base, baselineModules, args)
-    if (baseline !== null && (baseline.report === null || baseline.report.verdict !== "pass")) {
-      console.error(`drt-mutation: the UNMUTATED oracle fails the gate; mutants cannot be scored:\n${baseline.log.slice(-3000)}`)
-      return 2
-    }
-    for (let i = 1; i < args.jobs; i += 1) trees.push(makeScratch(root, base))
-    const results = new Map()
-    let next = 0
-    let finished = 0
-    await Promise.all(trees.map(async (dir) => {
-      while (next < selected.length) {
-        const m = selected[next++]
-        if (m.kind === "model" && m.edits.length === 0) {
-          results.set(m.id, { status: "unreachable", modules: [], detail: `no corpus reference to ${m.target}` })
-        } else {
-          results.set(m.id, await runMutant(root, dir, m, byFile, reach, args, baseline.report))
-        }
-        finished += 1
-        const r = results.get(m.id)
-        console.log(`drt-mutation: [${finished}/${selected.length}] ${m.id}: ${r.status}${r.killedBy ? ` (${r.killedBy.key} ${r.killedBy.kind}, case ${r.killedBy.casesToDetect})` : ""}${r.detail ? ` — ${r.detail}` : ""}`)
+    // The null mutant: the unmutated scratch oracle must pass the gate, or no
+    // kill means anything.
+    let base = null
+    if (corpusSelected.length > 0) {
+      base = makeScratch(root)
+      trees.push(base)
+      const b = await build(base)
+      if (!b.ok) {
+        console.error(`drt-mutation: the unmutated scratch oracle does not build:\n${b.log.slice(-3000)}`)
+        return 2
       }
-    }))
+      const baselineModules = [...new Set(corpusSelected.flatMap((m) => (m.kind === "model" ? m.edits.flatMap((e) => reach(e.file)) : m.kind === "post-state" ? m.edits.flatMap((e) => reach(e.file)) : reach(m.file))))].sort()
+      baseline = baselineModules.length === 0 ? null : await drt(root, base, baselineModules, args)
+      if (baseline !== null && (baseline.report === null || baseline.report.verdict !== "pass")) {
+        console.error(`drt-mutation: the UNMUTATED oracle fails the gate; mutants cannot be scored:\n${baseline.log.slice(-3000)}`)
+        return 2
+      }
+      for (let i = 1; i < args.jobs; i += 1) trees.push(makeScratch(root, base))
+      let next = 0
+      await Promise.all(trees.map(async (dir) => {
+        while (next < corpusSelected.length) {
+          const m = corpusSelected[next++]
+          if (m.kind === "model" && m.edits.length === 0) record(m, { status: "unreachable", modules: [], detail: `no corpus reference to ${m.target}` })
+          else record(m, await runMutant(root, dir, m, byFile, reach, args, baseline.report))
+        }
+      }))
+    }
+    if (syntheticSelected.length > 0) {
+      const synthetic = await runSynthetic(root, base, syntheticSelected, args, record, trees)
+      if (synthetic.error !== undefined) {
+        console.error(`drt-mutation: ${synthetic.error}`)
+        return 2
+      }
+      syntheticBaseline = synthetic.baseline
+    }
     const mutants = selected.map((m) => {
       const r = results.get(m.id)
       const equivalence = EQUIVALENT[m.id] ?? null
       const site = m.kind === "model"
         ? { bug: m.bug, target: m.target, references: m.edits.map((e) => ({ file: e.file, hits: e.hits })) }
-        : { file: m.file, line: m.line, original: m.original.trim(), mutated: m.mutated.trim() }
+        : m.kind === "post-state"
+          ? { target: m.target, program: m.program, params: m.params, expected: m.expected, edits: m.edits.map((e) => ({ file: e.file, line: e.line, original: e.original.trim(), mutated: e.mutated.trim() })) }
+          : { file: m.file, line: m.line, original: m.original.trim(), mutated: m.mutated.trim() }
       return { id: m.id, kind: m.kind, op: m.op, ...site, ...r, ...(r.status === "survived" || r.status === "killed" ? { equivalence } : {}) }
     })
     const count = (p) => mutants.filter(p).length
@@ -590,9 +1024,10 @@ async function main() {
     const report = {
       format: "tsl-drt-mutation/0",
       profile: args.profile,
-      seed: baseline?.report?.seed ?? null,
-      casesPerFunction: baseline?.report?.casesPerFunction ?? null,
+      seed: baseline?.report?.seed ?? syntheticBaseline?.seed ?? null,
+      casesPerFunction: baseline?.report?.casesPerFunction ?? syntheticBaseline?.casesPerFunction ?? null,
       corpus: digest(files),
+      postState: { program: post.program, targets: Object.fromEntries(POST_OPS.map((op) => [op, post.mutants.filter((m) => m.op === op).length])) },
       selection: args.only,
       totals: {
         mutants: mutants.length,

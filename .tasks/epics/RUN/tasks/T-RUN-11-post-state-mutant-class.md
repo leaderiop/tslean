@@ -3,7 +3,7 @@ id: T-RUN-11
 title: "The DRT harness mutation check seeds post-state bugs: a mutant class for a dropped write-back, a stale throw-path post-state, swapped post-states and a short post list, over the backward functions of the corpus or, until it has any, a synthetic backward program"
 phase: RUN
 lane: drt
-status: claimed
+status: in-progress
 owner: claude-impl-T-RUN-11
 claimed_at: 2026-10-08T08:52Z
 size: M
@@ -17,6 +17,9 @@ touches:
   - "packages/cli/test/support/drt-post-state-program.ts"
   - "packages/translate/test/oracle-post-state.test.ts"
   - "packages/translate/test/fixtures/backward/**"
+  - "packages/cli/test/drt-post-state.test.ts"
+  - "scripts/drt-mutation.d.mts"
+  - "vitest.config.ts"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014, ADR-EL-012]
 evidence: []

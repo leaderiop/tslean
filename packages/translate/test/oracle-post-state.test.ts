@@ -6,14 +6,15 @@ import { join } from "node:path"
 import { createInterface } from "node:readline"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { fromJson, programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
-import type { ValueCodec } from "@ts-lean/tsir"
+import type { TsirExpr, ValueCodec } from "@ts-lean/tsir"
 import { resolveLake } from "../../cli/src/lean/index.ts"
 import { openTsRunner } from "../../drt/src/tsrunner.ts"
 import type { TsOutcome } from "../../drt/src/tsrunner.ts"
 import { moduleNamespace } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import type { OracleEntry } from "../src/oracle.ts"
-import { MODULE, REL } from "./support/backward-module.ts"
+import { C, COUNTER, MODULE, REL, TYPES, bumpCounter, call, cn, e, fn, lit, local, ret } from "./support/backward-module.ts"
+import { moduleOf } from "./support/translate-one.ts"
 import { REPO, moduleText } from "./support/lean-probe.ts"
 
 /* T-RUN-06 (ADR-EL-012, ADR-EL-014, EL-COMP-009 §7.2): the generated oracle of a backward-mode declaration answers
@@ -240,5 +241,78 @@ describe("the generated oracle of a backward-mode declaration answers the post-s
     // The request errors are unchanged.
     expect(JSON.parse(await oracle.ask({ fn: entry.key, args: [] }))).toEqual({ error: "arity: expected 1 argument(s), got 0" })
     expect(String((JSON.parse(await oracle.ask({ fn: entry.key, args: [true] })) as { error?: string }).error)).toMatch(/^malformed argument: /)
+  }, 120000)
+})
+
+/* T-RUN-11 (T-RUN-06 review, survivor O3): the `reachesExternal` flag of a BACKWARD entry. A backward-mode declaration
+ * whose call closure reaches an unmodelled external (`extCall`) answers `{"none":"external"}` when the run is `none` (out
+ * of model, ADR-EL-014), exactly as a forward one; a flag hard-coded `false` in `oracle.ts` would answer
+ * `{"none":"divergence"}`, which the DRT gate counts as a different bucket.
+ *
+ * The program is its own tiny module, not a function of `support/backward-module.ts`: that module's Lean is compiled by
+ * `backward-mode.test.ts` against the committed `External.lean` of the corpus, which declares no new external. */
+describe("a backward-mode entry whose call closure reaches an external answers out of model, not divergence (T-RUN-11)", () => {
+  const external = (args: TsirExpr[]): TsirExpr => e("extCall", { k: "num" }, { ext: "x:test/backward#opaqueOp", args })
+  const EXT_MODULE = moduleOf(REL, {
+    types: TYPES,
+    functions: [
+      // Direct: the written parameter, then an external in the result.
+      fn("bumpExternal", C, { k: "num" }, [bumpCounter("c"), ret(external([cn("c")]))], { mutates: ["c"] }),
+      // Transitive: a backward caller of the above; the external is reached over a call edge.
+      fn("viaExternal", C, { k: "num" }, [ret(call("bumpExternal", [local("c", COUNTER)], { k: "num" }))], { mutates: ["c"] }),
+      // Control: a backward function that reaches no external.
+      fn("bump", C, { k: "num" }, [bumpCounter("c"), ret(cn("c"))], { mutates: ["c"] }),
+    ],
+  })
+  const translation = translate([EXT_MODULE])
+  const entryOf = (name: string): OracleEntry => translation.oracle.find((x) => x.key === key(name))!
+  let dir: string
+  let oracle: Oracle
+
+  beforeAll(() => {
+    const file = (rel: string): string => translation.files[`${translation.root}/${rel}`]!
+    const noImports = (t: string): string => t.split("\n").filter((l) => !l.startsWith("import ")).join("\n")
+    dir = mkdtempSync(join(tmpdir(), "tsl-oracle-post-ext-"))
+    writeFileSync(join(dir, "lean-toolchain"), readFileSync(join(REPO, "lean-toolchain"), "utf8"))
+    writeFileSync(join(dir, "lakefile.toml"), `name = "probe"\n\n[[require]]\nname = "effect-lean"\npath = ${JSON.stringify(REPO)}\n\n[[lean_exe]]\nname = "probe"\nroot = "Probe"\n`)
+    writeFileSync(join(dir, "Probe.lean"), [
+      "import TsLean", "import TsLean.Value", "import TsLean.Oracle", "open TsLean",
+      noImports(file("Shapes.lean")), noImports(file("External.lean")), ...moduleText(EXT_MODULE), noImports(file(`${moduleNamespace(EXT_MODULE.path).split(".").join("/")}/Oracle.lean`)), noImports(file("Oracle.lean")), "",
+    ].join("\n"))
+    const build = spawnSync(LAKE, ["build", "probe"], { cwd: dir, encoding: "utf8", timeout: 900000 })
+    expect(build.status, `${build.stdout}${build.stderr}`).toBe(0)
+    oracle = new Oracle(join(dir, ".lake/build/bin/probe"), dir)
+  }, 900000)
+  afterAll(() => {
+    oracle?.close()
+    if (dir !== undefined) rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("the entries are backward entries, and the translator knows which of them reach an external", () => {
+    for (const name of ["bumpExternal", "viaExternal", "bump"]) {
+      expect(entryOf(name).refused, name).toBeNull()
+      expect(entryOf(name).post, name).toEqual([0])
+    }
+    expect(entryOf("bumpExternal").reachesExternal).toBe(true)
+    expect(entryOf("viaExternal").reachesExternal).toBe(true)
+    expect(entryOf("bump").reachesExternal).toBe(false)
+  })
+
+  it("the generated Lean passes the flag to observeBackward: true for the closure that reaches an external, false for the control", () => {
+    const oracleText = translation.files[`${translation.root}/${moduleNamespace(EXT_MODULE.path).split(".").join("/")}/Oracle.lean`]!
+    const flag = (name: string): string => {
+      const line = oracleText.split("\n").find((l) => l.includes("observeBackward") && l.includes(`.${name} `) )
+      return /\) (true|false) \(/.exec(line ?? "")?.[1] ?? "none"
+    }
+    expect(flag("bumpExternal")).toBe("true")
+    expect(flag("viaExternal")).toBe("true")
+    expect(flag("bump")).toBe("false")
+  })
+
+  it("the run answers {\"none\":\"external\"} for a closure that reaches an external, and an ordinary okPost for the control", async () => {
+    const rec = { rec: [["n", { int: "4" }]] }
+    expect(JSON.parse(await oracle.ask({ fn: key("bumpExternal"), args: [rec] }))).toEqual({ none: "external" })
+    expect(JSON.parse(await oracle.ask({ fn: key("viaExternal"), args: [rec] }))).toEqual({ none: "external" })
+    expect(JSON.parse(await oracle.ask({ fn: key("bump"), args: [rec] }))).toEqual({ okPost: [{ int: "5" }, [{ rec: [["n", { int: "5" }]] }]] })
   }, 120000)
 })
