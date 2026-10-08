@@ -17,9 +17,9 @@
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 65 % |
 | [CHK](epics/CHK/README.md) | 12 | 0 | 0 | 0 | 0 | 0 | 19 | 0 | 31 | 63 % |
-| [OUT](epics/OUT/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 83 % |
+| [OUT](epics/OUT/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 83 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 57 | 2 | 0 | 0 | 0 | 0 | 135 | 0 | 194 | 76 % |
+| **all** | 56 | 3 | 0 | 0 | 0 | 0 | 135 | 0 | 194 | 76 % |
 
 Sizes: S = 110, M = 62, L = 22 · remaining effort ≈ 55.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -29,7 +29,6 @@ Sizes: S = 110, M = 62, L = 22 · remaining effort ≈ 55.5 agent-days (S = ½, 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-OUT-08](epics/OUT/tasks/T-OUT-08-emission-never-throws.md) | translate() never throws an emitExpr invariant on valid TypeScript: a spread merge with an optional source lowers correctly, and the emission-throw sweep pins the class | soundness | M | translate | — |
 | [T-CHK-22](epics/CHK/tasks/T-CHK-22-default-only-switch-never-dangles.md) | A `switch` with only a default arm emits well-formed Lean (no dangling `else`), whether or not the TSIR is synthetic |  | S | translate | — |
 
 ## 3. External waits
@@ -254,7 +253,7 @@ Sizes: S = 110, M = 62, L = 22 · remaining effort ≈ 55.5 agent-days (S = ½, 
 | C10.4 | `EmitContext` has 13 fields, 12 of them optional, and is built by hand in 9 places. Leavi… | T-OUT-01 (`done`) | closed |
 | C10.5 | Translator unit tests pass `{fresh}` only and assert substrings; about 20 test files spaw… | T-OUT-01 (`done`) | closed |
 | C10.6 | Packages and scripts deep-import `packages/translate/src/*`: `cli/corpus.ts`, `cli/comman… | T-OUT-02 (`done`) | closed |
-| C10.7 | **Crash (emitter throw on valid TypeScript).** `emitSpreadMerge` folds the sources left t… | T-OUT-08 (`todo`) | open |
+| C10.7 | **Crash (emitter throw on valid TypeScript).** `emitSpreadMerge` folds the sources left t… | T-OUT-08 (`claimed`) | open |
 | C11.1 | Four ownership helpers decide differently which subexpressions pass a value through: `isA… | T-FLOW-10 (`done`), T-SRC-03 (`done`), T-SRC-04 (`done`) | closed |
 | C11.2 | The set of primitive type kinds is declared four times. | T-SRC-02 (`done`) | closed |
 | C11.3 | TSIR alias, record and field lookups are duplicated: `exact.ts` (`unaliased`, `recordOf`,… | T-SRC-01 (`done`), T-SRC-02 (`done`) | closed |
@@ -559,7 +558,7 @@ T-OUT-08 → T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-CHK-14 → T-CHK-15 → 
 | [T-OUT-05](epics/OUT/tasks/T-OUT-05-id-grammar-in-front-and-externals.md) | The last hand parses of a TSIR id (front end, externals) read idModule and idName | `done` | impl-T-OUT-05 | S |  | W16 | T-NAME-01, T-FLOW-08, T-FLOW-11, T-CHK-05, T-CHK-07, T-CHK-08, T-CHK-20, T-CHK-21 | D-05, D-10 | C05.3 | — |
 | [T-OUT-06](epics/OUT/tasks/T-OUT-06-delete-dead-translator-modules.md) | Decide and delete the translator code that has no production caller after OUT-01: guard.ts, the extern-template renderers (explicit decision), load.ts | `done` | implementer-T-OUT-06 | S |  | W17 | T-OUT-01, T-OUT-05, T-P2-57 | D-05 | C10.1 | — |
 | [T-OUT-07](epics/OUT/tasks/T-OUT-07-delete-assemble-wrapper.md) | Delete translation.ts's transitional assemble() wrapper and module blocks (no caller after OUT-02) | `done` | impl-T-OUT-07 | S |  | W20 | T-OUT-02, T-OUT-03, T-FLOW-05, T-FLOW-06, T-VAL-05, T-RUN-06 | D-05 | C10.1 | — |
-| [T-OUT-08](epics/OUT/tasks/T-OUT-08-emission-never-throws.md) ★ | translate() never throws an emitExpr invariant on valid TypeScript: a spread merge with an optional source lowers correctly, and the emission-throw sweep pins the class | `todo` | — | M | soundness | W22 | T-FLOW-05, T-FLOW-06, T-VAL-05, T-OUT-03, T-BLT-15 | D-05 | C10.7 | — |
+| [T-OUT-08](epics/OUT/tasks/T-OUT-08-emission-never-throws.md) ★ | translate() never throws an emitExpr invariant on valid TypeScript: a spread merge with an optional source lowers correctly, and the emission-throw sweep pins the class | `claimed` | impl-T-OUT-08 | M | soundness | W22 | T-FLOW-05, T-FLOW-06, T-VAL-05, T-OUT-03, T-BLT-15 | D-05 | C10.7 | — |
 | [T-OUT-09](epics/OUT/tasks/T-OUT-09-receiver-mutation-reads-idname.md) | receiver-mutation.ts names a local through idName (the numbered-local message defect), and the T-OUT exit greps cover .indexOf(":") parses | `todo` | — | S |  | W30 | T-OUT-05, T-BLT-08, T-BLT-11, T-BLT-29, T-SRC-04, T-PIPE-07, T-CHK-23 | D-05, D-10 | C05.3 | — |
 | [T-OUT-10](epics/OUT/tasks/T-OUT-10-smt-symbol-vs-tsir-id-review.md) | Verify that smt/names.ts decodeSymbol can never confuse a TSIR id with an SMT symbol (round-trip property test, fix if not) | `done` | impl-T-OUT-10 | S | soundness | W19 | T-OUT-05, T-RUN-05 | D-05, D-10 | C05.3 | — |
 | [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W31 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06, T-OUT-07, T-OUT-08, T-OUT-09, T-OUT-10 | D-05, D-10 | — | — |
