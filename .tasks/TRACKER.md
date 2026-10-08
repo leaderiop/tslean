@@ -16,12 +16,12 @@
 | [RUN](epics/RUN/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 13 | 81 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 2 | 2 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 65 % |
-| [CHK](epics/CHK/README.md) | 12 | 2 | 0 | 0 | 0 | 0 | 20 | 0 | 34 | 61 % |
+| [CHK](epics/CHK/README.md) | 13 | 2 | 0 | 0 | 0 | 0 | 20 | 0 | 35 | 61 % |
 | [OUT](epics/OUT/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 11 | 93 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 55 | 6 | 0 | 0 | 0 | 0 | 138 | 0 | 199 | 77 % |
+| **all** | 56 | 6 | 0 | 0 | 0 | 0 | 138 | 0 | 200 | 76 % |
 
-Sizes: S = 113, M = 64, L = 22 · remaining effort ≈ 56.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 114, M = 64, L = 22 · remaining effort ≈ 57 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -251,6 +251,7 @@ _None._
 | C09.31 | **Soundness-adjacent (scrutinee evaluated N+1 times; latent).** `emitSwitch` binds the sc… | T-CHK-31 (`claimed`) | open |
 | C09.32 | **Silent wrong value.** `lowerSwitchCases` checks `completesNormally` for every case but … | T-CHK-32 (`claimed`) | open |
 | C09.33 | **Completeness (sound refusal, misleading message).** `lowerSwitchCases` takes a case lab… | T-CHK-33 (`todo`) | open |
+| C09.34 | **Completeness (sound refusal, wrong message).** `completesNormally` (`lowerSwitchCases`'… | T-CHK-34 (`todo`) | open |
 | C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`done`), T-OUT-02 (`done`), T-OUT-06 (`done`), T-OUT-07 (`done`) | closed |
 | C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`done`) | closed |
 | C10.3 | `oracle.ts#translatorRefusals` re-runs the whole emission with a copied context to learn … | T-REF-01 (`done`), T-OUT-01 (`done`), T-OUT-04 (`done`) | closed |
@@ -295,7 +296,7 @@ _None._
 - **W22** — T-TRK-30 ✓, T-RUN-11 ✓, T-CHK-22 ✓, T-OUT-08 ✓
 - **W23** — T-TRK-32 ✓, T-FLOW-16, T-RUN-12, T-CHK-31, T-CHK-32
 - **W24** — T-FLOW-17, T-FLOW-20, T-CHK-33
-- **W25** — T-CHK-13
+- **W25** — T-CHK-13, T-CHK-34
 - **W26** — T-FLOW-18, T-PIPE-06, T-CHK-14
 - **W27** — T-TRK-03, T-RUN-09, T-CHK-15, T-CHK-16
 - **W28** — T-TRK-19, T-FLOW-22, T-PIPE-07
@@ -555,7 +556,8 @@ T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-CHK-14 → T-CHK-15 → T-FLOW-22 →
 | [T-CHK-31](epics/CHK/tasks/T-CHK-31-switch-scrutinee-evaluated-once.md) | A `switch` with case arms evaluates its scrutinee once, exactly as JavaScript does, and compares the bound value | `claimed` | claude-chk31-implementer | S |  | W23 | T-CHK-22 | D-05 | C09.31 | — |
 | [T-CHK-32](epics/CHK/tasks/T-CHK-32-default-in-the-middle-falls-through.md) | A `default` that is not the last clause and can fall through into the next case is refused (TSL-E235), never silently cut off | `claimed` | claude-chk32-implementer | S | soundness | W23 | T-CHK-22 | D-05 | C09.32 | — |
 | [T-CHK-33](epics/CHK/tasks/T-CHK-33-negative-integer-case-label.md) | A negative integer `case` label (`case -1:`) is accepted as the label -1, not refused as a non-literal | `todo` | — | S |  | W24 | T-CHK-32 | D-05 | C09.33 | — |
-| [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W33 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-31, T-CHK-32, T-CHK-33 | D-09, D-10 | — | — |
+| [T-CHK-34](epics/CHK/tasks/T-CHK-34-clause-that-cannot-complete-is-not-a-fallthrough.md) | A switch clause whose every path leaves (a `try` that returns in both arms, a nested `switch` whose clauses all jump) is not refused as a fall-through | `todo` | — | S |  | W25 | T-CHK-33 | D-05 | C09.34 | — |
+| [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W33 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-31, T-CHK-32, T-CHK-33, T-CHK-34 | D-09, D-10 | — | — |
 
 ### [OUT — Per-declaration translator outcomes](epics/OUT/README.md)
 
