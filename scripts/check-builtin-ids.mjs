@@ -50,8 +50,9 @@
  *       that slash on, as a division, and a fragment found in either reading is reported (fail closed: a false red is fixed by
  *       rewording; a false green is the bug). More than 16 such slashes in one file is itself a finding, not a hang. An
  *       undecided slash inside a template substitution is read as a regular expression only.
- *     - the words yield and await used as plain identifiers (a script, never a module): `yield / 2` and `await / 2` are read
- *       as keywords, so the slash opens a regular expression; in a module, a generator and an async function they are keywords.
+ *     - the words yield, await and of used as plain identifiers (a script, never a module): `yield / 2`, `await / 2` and
+ *       `of / 2` are read as keywords, so the slash opens a regular expression; in a module, a generator, an async function
+ *       and a for-of head they are keywords.
  *     - operands the reader does not read, each pinned green by a test: a call's arguments (`"lib:" + f("es/")`), the
  *       result of a method (`"lib:" + g("es/").trim()`, `"lib:".trim() + "es/"`), a spread (`"lib:" + [..."es/"]`), a
  *       property read from an object literal (`"lib:" + { k: "es/" }.k`) and a literal held by a name

@@ -667,7 +667,7 @@ describe("built-in id gate (scripts/check-builtin-ids.mjs, check step 83)", () =
       const tokens = (lex(make(sizes[0]!)) as unknown[]).length
       // the counter is live and proportional to the input: at least one step per token pair, at most a small constant per token
       expect(n1, name).toBeGreaterThan(tokens / 4)
-      expect(n1, name).toBeLessThan(tokens * 12)
+      expect(n1, name).toBeLessThan(tokens * 6)
       // doubling the input at most about doubles the work, quadrupling at most about quadruples it
       expect(n2 / n1, `${name}: 2n / n`).toBeLessThan(2.5)
       expect(n4 / n1, `${name}: 4n / n`).toBeLessThan(5)
@@ -736,6 +736,22 @@ describe("built-in id gate (scripts/check-builtin-ids.mjs, check step 83)", () =
       '"lib:" + ["es/", kind!][0]',
       '"lib:" + (kind! + "es/")',
       '"lib:" + (x?.y) + "es/"',
+      // a chain inside a bracket the reader does not follow is still a chain of its own
+      'f("lib:" + "es/")',
+      '("x:" + "es/").length',
+      '({ k: "lib:" + "es/" })',
+      '!("lib:" + "es/")',
+      'x * ("lib:" + "es/")',
+      '[1, "lib:" + "es/"][0]',
+      'function () { return "lib:" + "es/" }',
+      // the left operand of ?? is a value too, a long first piece does not hide the end it leaves
+      '("lib:" ?? x) + "es/"',
+      `"${"x".repeat(100)} lib:" + "es/"`,
+      `"${"x".repeat(100)}" + "lib:" + "es/"`,
+      // a separator that reads several ways is applied to every state
+      '["lib:", "es/"].join(c ? "" : "-")',
+      '[c ? "li" : "x", "b:", "es/"].join(d ? "" : "-")',
+      '["l", "i", "b", ":", "e", "s", "/"].join(c ? "" : "-")',
     ]
     for (const text of red) {
       const found = idLiteralFindings(f, `const a = ${text}\n`)
@@ -905,12 +921,15 @@ describe("built-in id gate (scripts/check-builtin-ids.mjs, check step 83)", () =
       expect(lexBoth(text).alts, text).toHaveLength(1)
     }
     expect(lexBoth("case 1: function f() {}\n/re/.test(x)").alts).toHaveLength(1)
+    // a keyword that never gets a body (an overload signature) leaves nothing pending for the next statement
+    expect(lexBoth("lab: function f(): void;\nif (x) {}\n/re/.test(x)").alts).toHaveLength(0)
     // ... and a fragment behind either reading is found
     expect(idLiteralFindings("packages/cli/src/x.ts", "x = a ? b : function () {}\n/x:es\\//.test(s)\n")).toHaveLength(1)
     // the residue: yield and await as plain identifiers (a script, never a module) are read as keywords
     const residue: [string, string[], string[]][] = [
       ["yield / 2 / 3", ["/ 2 /"], []],
       ["await / 2 / 3", ["/ 2 /"], []],
+      ["of / 2 / 3", ["/ 2 /"], []],
     ]
     for (const [text, got, parser] of residue) {
       expect(regexes(text), text).toEqual(got)
@@ -920,8 +939,8 @@ describe("built-in id gate (scripts/check-builtin-ids.mjs, check step 83)", () =
     const header = readFileSync(join(REPO, "scripts/check-builtin-ids.mjs"), "utf8").split("\n").filter((line) => /^ \*/.test(line)).map((line) => line.replace(/^ \*\s*/, "")).join(" ")
     const bullet = (start: string, end: string) => header.slice(header.indexOf(start), header.indexOf(end))
     const named = (text: string) => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1])
-    const keywordBullet = bullet("- the words yield and await", "- operands the reader does not read")
-    expect(named(keywordBullet)).toEqual(["yield / 2", "await / 2"])
+    const keywordBullet = bullet("- the words yield, await and of", "- operands the reader does not read")
+    expect(named(keywordBullet)).toEqual(["yield / 2", "await / 2", "of / 2"])
     expect(residue.map(([text]) => text.replace(/ \/ 3$/, ""))).toEqual(named(keywordBullet))
     const residueText = bullet("Closed residue", "The assembled-text check does not run")
     for (const fixedSpelling of ["x = class {} / 2", "x = function () {} / 2", "async function () {}", "export default /", "o.in / 2", "o.return"]) expect(residueText, fixedSpelling).not.toContain(fixedSpelling)
