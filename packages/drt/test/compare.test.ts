@@ -357,6 +357,8 @@ describe("the post-state channel: okPost / throwPost (T-RUN-06, ADR-EL-012, ADR-
     for (const line of bad) expect(parseLeanLine(line).k, line).toBe("garbled")
     expect(parseLeanLine('{"okPost":[{"int":"1"}]}')).toMatchObject({ k: "garbled", problem: expect.stringContaining("[value, [post-state") })
     expect(parseLeanLine('{"okPost":[{"int":"1"},[{"int":"1.5"}]]}')).toMatchObject({ problem: expect.stringContaining("malformed tsl-value/0 payload") })
+    expect(parseLeanLine('{"throwPost":[{"int":"1"},{"int":"2"}]}')).toMatchObject({ k: "garbled", problem: "the post-state of a post answer is an array" })
+    expect(parseLeanLine('{"okPost":{"int":"1"}}')).toMatchObject({ k: "garbled", problem: expect.stringContaining("[value, [post-state") })
   })
 
   const sigOf = (...mutated: [number, TsirType][]): CompareSignature => ({ result: NUM, throws: "opaque", mutated: mutated.map(([index, type]) => ({ index, type })) })
