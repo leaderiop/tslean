@@ -3,9 +3,9 @@ id: T-CHK-34
 title: "A switch clause whose every path leaves (a `try` that returns in both arms, a nested `switch` whose clauses all jump) is not refused as a fall-through"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-chk34-implementer
+claimed_at: 2026-10-08T13:35:18Z
 size: S
 priority: normal
 depends_on: [T-CHK-33]
@@ -19,7 +19,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-226
 decision: [D-05]
 findings: [C09.34]
 fulfils: []

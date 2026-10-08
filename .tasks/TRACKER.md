@@ -16,10 +16,10 @@
 | [RUN](epics/RUN/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 13 | 88 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 70 % |
-| [CHK](epics/CHK/README.md) | 13 | 0 | 0 | 0 | 0 | 0 | 23 | 0 | 36 | 64 % |
+| [CHK](epics/CHK/README.md) | 12 | 1 | 0 | 0 | 0 | 0 | 23 | 0 | 36 | 64 % |
 | [OUT](epics/OUT/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 11 | 93 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 59 | 2 | 0 | 0 | 0 | 0 | 143 | 0 | 204 | 77 % |
+| **all** | 58 | 3 | 0 | 0 | 0 | 0 | 143 | 0 | 204 | 77 % |
 
 Sizes: S = 117, M = 65, L = 22 · remaining effort ≈ 56.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -29,7 +29,6 @@ Sizes: S = 117, M = 65, L = 22 · remaining effort ≈ 56.5 agent-days (S = ½, 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-CHK-34](epics/CHK/tasks/T-CHK-34-clause-that-cannot-complete-is-not-a-fallthrough.md) | A switch clause whose every path leaves (a `try` that returns in both arms, a nested `switch` whose clauses all jump) is not refused as a fall-through |  | S | front | — |
 | [T-CHK-35](epics/CHK/tasks/T-CHK-35-numeric-literal-past-double-range.md) | A numeric literal past the double range (`1e999`) is lowered or refused by name, not a checker panic (TSL-E241) |  | S | front | — |
 
 ## 3. External waits
@@ -258,7 +257,7 @@ Sizes: S = 117, M = 65, L = 22 · remaining effort ≈ 56.5 agent-days (S = ½, 
 | C09.31 | **Soundness-adjacent (scrutinee evaluated N+1 times; latent).** `emitSwitch` binds the sc… | T-CHK-31 (`done`) | closed |
 | C09.32 | **Silent wrong value.** `lowerSwitchCases` checks `completesNormally` for every case but … | T-CHK-32 (`done`) | closed |
 | C09.33 | **Completeness (sound refusal, misleading message).** `lowerSwitchCases` takes a case lab… | T-CHK-33 (`done`) | closed |
-| C09.34 | **Completeness (sound refusal, wrong message).** `completesNormally` (`lowerSwitchCases`'… | T-CHK-34 (`todo`) | open |
+| C09.34 | **Completeness (sound refusal, wrong message).** `completesNormally` (`lowerSwitchCases`'… | T-CHK-34 (`claimed`) | open |
 | C09.35 | **Completeness (sound refusal, wrong cause).** A numeric literal past the double range (`… | T-CHK-35 (`todo`) | open |
 | C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`done`), T-OUT-02 (`done`), T-OUT-06 (`done`), T-OUT-07 (`done`) | closed |
 | C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`done`) | closed |
@@ -568,7 +567,7 @@ T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-CHK-14 → T-CHK-15 → T-FLOW-22 →
 | [T-CHK-31](epics/CHK/tasks/T-CHK-31-switch-scrutinee-evaluated-once.md) | A `switch` with case arms evaluates its scrutinee once, exactly as JavaScript does, and compares the bound value | `done` | claude-chk31-implementer | S |  | W23 | T-CHK-22 | D-05 | C09.31 | — |
 | [T-CHK-32](epics/CHK/tasks/T-CHK-32-default-in-the-middle-falls-through.md) | A `default` that is not the last clause and can fall through into the next case is refused (TSL-E235), never silently cut off | `done` | claude-chk32-implementer | S | soundness | W23 | T-CHK-22 | D-05 | C09.32 | — |
 | [T-CHK-33](epics/CHK/tasks/T-CHK-33-negative-integer-case-label.md) | A negative integer `case` label (`case -1:`) is accepted as the label -1, not refused as a non-literal | `done` | claude-chk33-implementer | S |  | W24 | T-CHK-32 | D-05 | C09.33 | — |
-| [T-CHK-34](epics/CHK/tasks/T-CHK-34-clause-that-cannot-complete-is-not-a-fallthrough.md) | A switch clause whose every path leaves (a `try` that returns in both arms, a nested `switch` whose clauses all jump) is not refused as a fall-through | `todo` | — | S |  | W25 | T-CHK-33 | D-05 | C09.34 | — |
+| [T-CHK-34](epics/CHK/tasks/T-CHK-34-clause-that-cannot-complete-is-not-a-fallthrough.md) | A switch clause whose every path leaves (a `try` that returns in both arms, a nested `switch` whose clauses all jump) is not refused as a fall-through | `claimed` | claude-chk34-implementer | S |  | W25 | T-CHK-33 | D-05 | C09.34 | — |
 | [T-CHK-35](epics/CHK/tasks/T-CHK-35-numeric-literal-past-double-range.md) | A numeric literal past the double range (`1e999`) is lowered or refused by name, not a checker panic (TSL-E241) | `todo` | — | S |  | W25 | T-CHK-33 | D-09 | C09.35 | — |
 | [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W33 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-31, T-CHK-32, T-CHK-33, T-CHK-34, T-CHK-35 | D-09, D-10 | — | — |
 
