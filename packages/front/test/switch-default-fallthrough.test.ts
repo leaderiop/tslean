@@ -24,10 +24,10 @@ describe("T-CHK-32 a default that falls through into the next clause", async () 
   const fixtureLines = async (): Promise<string[]> => (await import("node:fs")).readFileSync(`${repositoryRoot()}/${REL}`, "utf8").split("\n")
 
   it("the fixture holds the shapes the task names (a guard against an emptied fixture)", () => {
-    expect(REFUSED).toEqual(["refusedMiddleFall", "refusedEmptyDefaultAbove", "refusedIfCompletes", "refusedIfNoElse", "refusedBeforeGroup", "refusedAfterTerminatingCase"])
+    expect(REFUSED).toEqual(["refusedMiddleFall", "refusedEmptyDefaultAbove", "refusedIfCompletes", "refusedIfNoElse", "refusedBeforeGroup", "refusedBlock", "refusedAfterTerminatingCase"])
     expect(EXTRACTED).toEqual([
       "lastWithBreak", "lastWithoutBreak", "lastEmpty",
-      "middleBreak", "middleReturn", "middleContinue", "middleThrow", "middleIfElse", "middleNestedIf", "middleBetweenGroups", "middleFirst", "middleNestedSwitch",
+      "middleBreak", "middleReturn", "middleContinue", "middleThrow", "middleIfElse", "middleNestedIf", "middleBetweenGroups", "middleFirst", "middleBlock", "middleNestedSwitch",
     ])
   })
 
@@ -37,8 +37,8 @@ describe("T-CHK-32 a default that falls through into the next clause", async () 
     }
   })
 
-  it("refuses an `if` without `else`, a default before an empty-case group, and a default after a terminating case", () => {
-    for (const name of ["refusedIfNoElse", "refusedBeforeGroup", "refusedAfterTerminatingCase"]) {
+  it("refuses an `if` without `else`, a default before an empty-case group, a braced default that completes, and a default after a terminating case", () => {
+    for (const name of ["refusedIfNoElse", "refusedBeforeGroup", "refusedBlock", "refusedAfterTerminatingCase"]) {
       expect(outcomeOf(name), name).toMatchObject({ status: "refused", codes: ["TSL-E235"] })
     }
   })

@@ -271,6 +271,7 @@ const MIDDLE_ROWS: readonly Row[] = [
   ...[0, 2, 3].flatMap((x) => FLAGS.flatMap((c) => FLAGS.map((d) => ({ fn: "middleNestedIf", args: [x, c, d], node: null })))),
   ...over("middleBetweenGroups", [-1, 0, 1, 2, 3, 4, 5]),
   ...over("middleFirst", [0, 7, 8]),
+  ...[1, 2, 3, 4].flatMap((x) => FLAGS.map((c) => ({ fn: "middleBlock", args: [x, c], node: null }))),
   ...[0, 1, 2, 3].flatMap((x) => [0, 1, 2].map((y) => ({ fn: "middleNestedSwitch", args: [x, y], node: null }))),
 ]
 
@@ -279,7 +280,7 @@ describe("a middle default that jumps, against fresh Node runs in the real Lean 
     const { program, outcomes } = await extractProgram(`${MIDDLE_DIR}/tsconfig.json`, { repoRoot: REPO })
     const mine = outcomes.filter((o) => o.decl.startsWith(`v:${MIDDLE_REL}#`))
     // the refusals are not in the module: only the controls reach Lean
-    expect(mine.filter((o) => o.decl.includes("#refused")).map((o) => o.status)).toEqual(new Array(6).fill("refused"))
+    expect(mine.filter((o) => o.decl.includes("#refused")).map((o) => o.status)).toEqual(new Array(7).fill("refused"))
     expect(mine.filter((o) => !o.decl.includes("#refused") && o.status !== "extracted")).toEqual([])
     const mod = program.modules.find((m) => m.path === MIDDLE_REL) as TsirModule
     expect(mod.functions.some((f) => f.name.startsWith("refused"))).toBe(false)
@@ -308,7 +309,7 @@ describe("a middle default that jumps, against fresh Node runs in the real Lean 
       outcomes.add(typeof node === "object" && node !== null ? "thrown" : "value")
       return guardFor(row, node, generic)
     })
-    expect(guards.length).toBe(111)
+    expect(guards.length).toBe(119)
     expect(outcomes).toEqual(new Set(["value", "thrown"])) // a throwing default is a row, not only a value
     const emitted = moduleText(mod).join("\n")
     expect(emitted).not.toMatch(/-- (TSL-E|loop:)/)

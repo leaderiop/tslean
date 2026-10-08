@@ -90,7 +90,21 @@ export const refusedBeforeGroup = (x: number): number => {
   return r
 }
 
-/** Only the first of two defaults-above-cases falls: the refusal is located on the clause that can fall. */
+/** A braced default that completes (the block form of the common shape) falls through the same way. */
+export const refusedBlock = (x: number): number => {
+  let r = 0
+  switch (x) {
+    default: {
+      r += 9
+    }
+    case 2:
+      r += 2
+      break
+  }
+  return r
+}
+
+/** A terminating case ahead of the default: the refusal is located on the default clause that can fall, not on the cases. */
 export const refusedAfterTerminatingCase = (x: number): number => {
   let r = 0
   switch (x) {
@@ -306,6 +320,26 @@ export const middleFirst = (x: number): number => {
     case 7:
       r = 7
       break
+  }
+  return r
+}
+
+/** A braced middle default that ends in `break` (the block form): a block is its statements, so it terminates. */
+export const middleBlock = (x: number, c: boolean): number => {
+  let r = 0
+  switch (x) {
+    case 1:
+      r = 1
+      break
+    default: {
+      const k = c ? x + 10 : x + 20
+      r += k
+      break
+    }
+    case 2: {
+      r = 2
+      break
+    }
   }
   return r
 }
