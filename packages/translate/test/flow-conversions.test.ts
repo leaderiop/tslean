@@ -44,6 +44,7 @@ function term(v: unknown): string {
 /** Which parameters are `T | undefined` (an `Option` in Lean), and whether the result is. */
 const OPTIONAL_PARAMS: Readonly<Record<string, readonly number[]>> = {
   qNonNull: [0],
+  castOption: [0],
   idxNonNullChain: [0],
   bangRecordDrop: [0],
   logicOperand: [0],
@@ -67,6 +68,9 @@ const ROWS: readonly Row[] = [
   // qNonNull
   { fn: "qNonNull", args: [RULE] },
   { fn: "qNonNull", args: [undefined], lean: "error", node: "throws" },
+  // castOption: `x as number` is the same unwrap as `x!` (T-FLOW-16, CCR-EL-225; refused TSL-E512 until then).
+  { fn: "castOption", args: [3] },
+  { fn: "castOption", args: [undefined], lean: "error", node: "undefined" },
   // idxNonNull: `a[xs[0]!]` (C01.10): the index is a JsNum, never an Option.
   { fn: "idxNonNull", args: [[10, 20, 30], [1]] },
   { fn: "idxNonNull", args: [[10, 20, 30], [0]] },
@@ -186,15 +190,6 @@ describe("every flow site converts or is refused (T-FLOW-05)", () => {
     }
   })
 
-  it("a cast from an option to its payload has no conversion: the declaration is refused TSL-E512 (only `!` unwraps)", async () => {
-    const { mod, outcomes } = await extracted()
-    expect(outcomes.find((x) => x.decl === `v:${REL}#castOption`)?.status).toBe("extracted")
-    const outcome = translate([mod]).declarations.get(`v:${REL}#castOption`)
-    expect(outcome).toMatchObject({ status: "refused", code: "TSL-E512" })
-    expect((outcome as { detail: string }).detail).toBe("self at body[0].value.arg: num | undefined → num has no conversion")
-    expect(moduleText(mod).join("\n")).toContain("-- TSL-E512: function castOption: self at body[0].value.arg: num | undefined → num has no conversion")
-  })
-
   it("every converting probe is extracted and agrees with Node in the real Lean compiler", { timeout: 900000 }, async () => {
     const { mod, outcomes } = await extracted()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
@@ -212,6 +207,8 @@ describe("every flow site converts or is refused (T-FLOW-05)", () => {
     // number is the comment alone.
     expect(emitted).toMatch(/let nonNull_\d+ ← \(TsLean\.Array\.getIndex xs \(TsLean\.JsNum\.int 0\)\)\.getDM \(TsLean\.failModel TsLean\.ModelError\.unsupported\)\n\s+-- assumeCast a:nonNull\.\d+\n\s+return TsLean\.Array\.getIndex a nonNull_\d+/)
     expect(emitted).toMatch(/def bangIdentity [^\n]*\n\s+do\n\s+-- assumeCast a:nonNull\.\d+\n\s+return x\n/)
+    // `x as number` over an option is the same unwrap, under the cast's own assumption id (T-FLOW-16).
+    expect(emitted).toMatch(/def castOption [^\n]*\n\s+do\n\s+let nonNull_\d+ ← x\.getDM \(TsLean\.failModel TsLean\.ModelError\.unsupported\)\n\s+-- assumeCast a:cast\.\d+\n\s+return nonNull_\d+\n/)
     // The variant injection rebuilds the separately declared record as the variant's record and injects it.
     expect(emitted).toMatch(/let u := \(\S+\.Union_Tag\.A \(let x := ra; \(\{ note := none \} : \S+\.Record_TagA\)\)\)/)
     // The whole-local assignment converts like a `let` does.

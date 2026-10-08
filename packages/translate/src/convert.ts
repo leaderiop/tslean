@@ -29,7 +29,8 @@ import { ctorName, unionOf, variantOf } from "./unions.ts"
  *  - array → array, element-wise (`List.map`);
  *  - `fn` → `fn`: parameters converted contravariantly, the result covariantly, over the parameters the VALUE
  *    declares (a 1-parameter callback at a 3-parameter calling type is never expanded to 3);
- *  - the non-null unwrap at an `assumeCast`, `Option T` → `T`, under its ASSUMED `nonNull` id.
+ *  - the unwrap at an `assumeCast`, `Option T` → `T`, under its ASSUMED id: the non-null assertion `x!` (`a:nonNull.N`) and
+ *    the cast `x as T` (`a:cast.N`) are one construct in the model and take the same total unwrap (T-FLOW-16).
  *
  * The same module owns the optional-slot wrap (an optional slot's flow site has the target `Option T`, so a value
  * lands in it by the `some` rule above) and the one named case that is NOT a conversion: a `let` initialised from an
@@ -43,16 +44,16 @@ export type Conversion =
   | { readonly k: "identity" }
   /** `apply` takes an argument-position term. `absent`: the field paths filled with `none`. */
   | { readonly k: "term"; readonly apply: (term: string) => string; readonly absent: readonly string[] }
-  /** The non-null unwrap: the value is `Option T`; it is bound through `getDM` (a model failure on `none`), then `then` converts the payload. */
+  /** The unwrap of an `assumeCast` (`x!`, `x as T`): the value is `Option T`; it is bound through `getDM` (a model failure on `none`), then `then` converts the payload. */
   | { readonly k: "unwrap"; readonly then: Conversion; readonly absent: readonly string[] }
 
 /** What a flow site is, for the conversion and its refusal. */
 export interface ConversionSite {
   readonly rule: FlowRule
   readonly path: string
-  /** The assumption id of the `assumeCast` whose operand this is, when it is a non-null assertion (`a:nonNull.N`):
-   * the only place an `Option T` becomes a `T`. */
-  readonly nonNull?: string
+  /** The assumption id of the `assumeCast` whose operand this is: `a:nonNull.N` for `x!`, `a:cast.N` for `x as T`
+   * (T-FLOW-16). The only place an `Option T` becomes a `T`. */
+  readonly assumed?: string
   /** The target is the Lean type of the place the value lands in, so a function value is adapted to its arity
    * (`etaFunction`). Default: the value's own arity. */
   readonly calling?: boolean
@@ -329,7 +330,7 @@ export function conversion(from: TsirType, to: TsirType, site: ConversionSite, s
   if (planned !== undefined) return { k: "term", apply: planned.apply, absent: planned.absent }
   const decls = scope.program.facts.types
   const src = unaliased(from, decls)
-  if (site.nonNull !== undefined && src.k === "option" && !isNilType(unaliased(to, decls)) && !isOptionType(unaliased(to, decls))) {
+  if (site.assumed !== undefined && src.k === "option" && !isNilType(unaliased(to, decls)) && !isOptionType(unaliased(to, decls))) {
     const payload = plan(src.some, to, scope, 0, calling)
     if (payload === "identity") return { k: "unwrap", then: { k: "identity" }, absent: [] }
     if (payload !== undefined) return { k: "unwrap", then: { k: "term", apply: payload.apply, absent: payload.absent }, absent: payload.absent }

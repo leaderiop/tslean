@@ -1,0 +1,113 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { extractProgram } from "@ts-lean/front"
+import type { ModuleSourceMap } from "@ts-lean/translate"
+import type { TsirModule } from "@ts-lean/tsir"
+import { leanCorpusTranslation } from "../src/corpus.ts"
+import { assembleReport, validateReport } from "../src/commands/verify.ts"
+import type { ReportStep } from "../src/commands/verify.ts"
+
+/* T-FLOW-16 (CCR-EL-225), Deliverable 4: `x as T` over an option lowers to the total unwrap of `x!`, and that does
+ * not make the value a proven one. The report of a function that uses the cast lists the cast's ASSUMED register
+ * entry (id, kind, source span), a theorem about that function rests on it, and `validateReport` rejects the entry
+ * at any level above ASSUMED. The register is assembled by the real `assembleReport` (the path `ts-lean verify`
+ * takes) over a really extracted and translated module; the pattern is the register block of `verify.test.ts`. */
+
+const SOURCE = [
+  "export function okAt(xs: number[], i: number): number {",
+  "  return xs[i] as number",
+  "}",
+  "export function plain(n: number): number {",
+  "  return n + 1",
+  "}",
+  "",
+].join("\n")
+
+type Report = {
+  verdict: string
+  declarations: { id: string; assumptions: string[]; translation: { status: string } }[]
+  assumptions: { id: string; kind: string; level: string; decls: string[]; source: { file: string; line: number; column: number } | null; statement: string }[]
+  theorems: { name: string; status: string; assumptions: string[]; about: string[] }[]
+}
+
+let dir = ""
+let mod: TsirModule
+let report: Report
+let ctx: Parameters<typeof assembleReport>[0]
+const steps: ReportStep[] = (["extract", "translate", "build", "audit", "theorems"] as const).map((s) => ({ step: s, status: "pass", detail: "", failures: [] }))
+
+beforeAll(async () => {
+  dir = mkdtempSync(join(tmpdir(), "tsl-cast-report-"))
+  mkdirSync(join(dir, "src"))
+  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({
+    compilerOptions: { strict: true, noUncheckedIndexedAccess: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", skipLibCheck: true, types: [], allowImportingTsExtensions: true },
+    include: ["src/**/*.ts"],
+  }))
+  writeFileSync(join(dir, "src/probe.ts"), SOURCE)
+  const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+  mod = program.modules.find((m) => m.path === "src/probe.ts") as TsirModule
+  const { files, translation } = leanCorpusTranslation({ refused: [], typeSpans: [] }, [mod], { root: "TsLeanCorpus", prefix: "" })
+  const maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
+  const lean = (name: string): string => maps[0]!.entries.find((e) => e.tsirId === `v:src/probe.ts#${name}`)!.lean
+  ctx = {
+    root: dir, lakeRoot: dir, proofs: "TsLeanProofs",
+    manifest: { goldenVersion: "tsir-goldens/1", schemaVersion: "tsir/0.1", source: "", scope: "", modules: ["src/probe.ts"], refused: [], typeSpans: [], errorDiagnostics: [], realmReliances: [] },
+    modules: [mod],
+    leanModules: new Map([...translation.modules].map(([path, m]) => [path, m.lean])),
+    maps,
+    intro: {
+      kernel: { ok: true, checked: 2, error: null },
+      decls: ["okAt", "plain"].map((n) => ({ lean: lean(n), present: true, deps: [], fault: false, opaques: [] })),
+      hypotheses: [],
+      theorems: [
+        { name: "TsLeanProofs.Probe.okAt_total", module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean("okAt")], statement: "okAt = okAt", hypotheses: [] },
+        { name: "TsLeanProofs.Probe.plain_total", module: "TsLeanProofs.Probe", line: 5, axioms: ["propext"], about: [lean("plain")], statement: "plain = plain", hypotheses: [] },
+      ],
+    },
+  } as unknown as Parameters<typeof assembleReport>[0]
+  report = assembleReport(ctx, steps) as Report
+}, 120_000)
+
+afterAll(() => {
+  if (dir !== "") rmSync(dir, { recursive: true, force: true })
+})
+
+describe("the cast over an option is an ASSUMED register entry, never a proven one (T-FLOW-16)", () => {
+  it("the function that uses the cast is translated (no longer refused TSL-E512) and the report is valid", () => {
+    expect(validateReport(report)).toEqual([])
+    expect(report.declarations.find((d) => d.id === "v:src/probe.ts#okAt")!.translation.status).toBe("translated")
+  })
+
+  it("lists the cast's assumption, ASSUMED, with its id, kind and the span of the `as` expression", () => {
+    const okAt = report.declarations.find((d) => d.id === "v:src/probe.ts#okAt")!
+    const castIds = okAt.assumptions.filter((a) => a.startsWith("a:cast."))
+    expect(castIds).toHaveLength(1)
+    const entry = report.assumptions.find((a) => a.id === castIds[0])!
+    expect(entry).toMatchObject({ kind: "cast", level: "ASSUMED", decls: ["v:src/probe.ts#okAt"] })
+    // The span is the `xs[i] as number` expression on line 2.
+    expect(entry.source).toMatchObject({ line: 2 })
+    expect(entry.statement).toMatch(/`as` cast/)
+    // A function without a cast has none.
+    expect(report.declarations.find((d) => d.id === "v:src/probe.ts#plain")!.assumptions.some((a) => a.startsWith("a:cast."))).toBe(false)
+  })
+
+  it("a theorem about the function rests on the cast; a theorem about the other function does not", () => {
+    const castId = report.declarations.find((d) => d.id === "v:src/probe.ts#okAt")!.assumptions.find((a) => a.startsWith("a:cast."))!
+    expect(report.theorems.find((t) => t.name === "TsLeanProofs.Probe.okAt_total")!.assumptions).toContain(castId)
+    expect(report.theorems.find((t) => t.name === "TsLeanProofs.Probe.plain_total")!.assumptions.some((a) => a.startsWith("a:cast."))).toBe(false)
+  })
+
+  it("the validator rejects the cast's entry at any level above ASSUMED, and a theorem naming a cast that is not in the register", () => {
+    const castId = report.declarations.find((d) => d.id === "v:src/probe.ts#okAt")!.assumptions.find((a) => a.startsWith("a:cast."))!
+    for (const level of ["PROVEN", "TESTED"]) {
+      const overstated = JSON.parse(JSON.stringify(report)) as Report
+      overstated.assumptions.find((a) => a.id === castId)!.level = level
+      expect(validateReport(overstated).join("\n"), level).toMatch(/level is not ASSUMED/)
+    }
+    const dropped = JSON.parse(JSON.stringify(report)) as Report
+    dropped.assumptions = dropped.assumptions.filter((a) => a.id !== castId)
+    expect(validateReport(dropped).join("\n")).toMatch(/not in the register/)
+  })
+})

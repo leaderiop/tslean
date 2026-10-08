@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.37 |
+> | Revision | 1.38 |
 > | Effective Date | 2026-10-04 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.38 (2026-10-08): CCR-EL-225 — T-FLOW-16 (C01.12; D-02 Decision 6) makes `x as T` over an option to its payload convert: the `assumeCast` unwrap of `TSL-E512` is no longer only the non-null assertion's. An `as` cast whose operand is `T | undefined` (or `T | null`) and whose target is `T` unwraps through `getDM` exactly like `x!`, so `none` is a model failure (`TsLean.failModel TsLean.ModelError.unsupported`) and the cast keeps its recorded `cast` assumption (ASSUMED). The example column no longer lists the `as` cast of an option as a refusal; an option flowing to its payload with no assertion is still refused. No code is added or removed. |
 > | Change History | 1.37 (2026-10-07): CCR-EL-199 — T-CHK-12 (C09.10; D-09) registers `TSL-E005` in the loader block (it was reserved). A project whose configuration or source graph leaves the repository root (the tsconfig itself, an `include` or `files` entry, a relative import, a `paths`-mapped import) used to stop the run with `ts-lean internal error: source file is outside repository root` (or `project path is outside repository root`) from the first span built; the root is the unit of path identity (spans, source maps, declaration ids are repository-relative), so it is never widened silently and the project is refused at load instead, located at the tsconfig, naming each offending file relative to the root's parent. Library and `node_modules` files are not project sources and stay filtered. `TSL-E003` is now emitted for a tsconfig TypeScript could not open (it was `ts-lean internal error: TypeScript did not open project`). `TSL-E004` (a requested file outside the project) is the opposite direction and is unchanged. `TSL-E006`–`TSL-E009` stay reserved. |
 > | Change History | 1.36 (2026-10-06): CCR-EL-216 — T-OUT-03 (C05.6; D-05 Decision 7, D-10 §9) rebuilds backward functions as a mode of the main emitter and deletes the dormant `backward.ts`, so `TSL-E501` narrows to what the mode still refuses: a mutated parameter that is not proven uniquely owned (spec 007 §4) or that escapes (§3), and a function that passes its own parameter at a mutated position of a backward function without being a backward function over it. The fix column no longer promises that in-place updates are carried "once backward functions land": a function whose written parameters are all owned is emitted, and its caller writes the parameters back (an index write stays `TSL-E500`, a write-back inside a `try` stays `TSL-E505`). Review of the same change adds `TSL-E500` refusals at the call and lambda level (and widens the lambda write-back refusal to the lambda's own parameter, whose update would not reach the lambda's caller), no new code: a lambda that can throw, built inside a backward function before a write to a mutated parameter (its throw would carry the post-state at its creation, where JavaScript keeps the later write), and a call of a backward function that passes the same local, or a place inside another, at two mutated positions (the two write-backs would overwrite one another). |
 > | Change History | 1.35 (2026-10-06): CCR-EL-211 — T-BLT-08 (C03.5, C03.11; fulfils T-P2-59) adds the constructor-argument details of `TSL-E205`: `new Map(...)` and `new Set(...)` with an argument that is not a modelled form (a string, an iterator or other non-array iterable, an undefined/null/optional argument, a mismatched element type) are refused with the argument's kind in the message. |
@@ -416,8 +417,10 @@ variant injected into its union (the variant record of the union itself, or a
 separately declared record rebuilt as the variant its discriminant names), an
 option (`some`, `none`, `Option.map`), an array element-wise, a function value
 adapted over the parameters it declares (parameters contravariant, the result
-covariant), and the non-null unwrap of an `assumeCast` whose assumption is
-`nonNull` (a model failure on `none`). Any other pair of types has no
+covariant), and the unwrap of an `assumeCast` over an option, `Option T` → `T`,
+whatever its assumption: the non-null assertion `x!` (`nonNull`) and the cast
+`x as T` (`cast`) are one construct in the model and take the same total unwrap
+(a model failure on `none`, CCR-EL-225). Any other pair of types has no
 conversion, and the declaration is refused rather than left to Lean's own
 unification, which elaborated some of those pairs and rejected others. The
 message names the site's rule and path and the two types, so the refusal is
@@ -431,7 +434,7 @@ Negative tests: `packages/translate/test/convert.test.ts` and
 
 | Code | Block | Meaning | Example | Fix hint |
 | --- | --- | --- | --- | --- |
-| `TSL-E512` | translate | A value flows into a declared type the translation cannot convert to: its type is neither the site's target type nor one the conversion catalogue (record, variant injection, option, array, function value, non-null unwrap) can turn into it. | `const x: Tuple = pair` with `pair` and `Tuple` tuples of different record types; an `assumeCast` (`as`) from `T \| undefined` to `T` (only the non-null assertion `x!` unwraps) | Give the value the declared type (build it where it is declared), or change the declared type. |
+| `TSL-E512` | translate | A value flows into a declared type the translation cannot convert to: its type is neither the site's target type nor one the conversion catalogue (record, variant injection, option, array, function value, the unwrap of `x!` or `x as T`) can turn into it. | `const x: Tuple = pair` with `pair` and `Tuple` tuples of different record types | Give the value the declared type (build it where it is declared), or change the declared type. |
 
 `TSL-E513`–`TSL-E599` are reserved for the translator lane and MUST NOT be
 emitted until registered here.

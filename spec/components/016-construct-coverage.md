@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-016 |
-> | Revision | 1.4 |
+> | Revision | 1.5 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.5 (2026-10-08): CCR-EL-225 — T-FLOW-16 (C01.12): the `AsExpression` row states the semantics of a cast from an option to its payload. `x as T` with `x: T \| undefined` is the same assumed unwrap as `x!`: the payload where the value is defined, and a model failure (`ModelError.unsupported`) where it is `undefined`, the cast's recorded `cast` assumption (ASSUMED) being violated. Node continues with `undefined` there; the divergence is the documented class "assumed cast violated", never a proven claim. |
 > | Change History | 1.4 (2026-10-06): CCR-EL-211 — T-BLT-08: the `NewExpression` row names the modelled constructor forms (`Map.new`, `Map.new:copy`, `Map.new:entries`, `Set.new`, `Set.new:array`, `Set.new:copy`); the `ForOfStatement` row states what the translator emits (arrays and sets; a string head is refused TSL-E500, `emitForOf`), the code-unit vs code-point decision being EL-COMP-012's. |
 > | Change History | 1.3 (2026-09-30): CCR-EL-176 — T-P2-56 adds the module-level statements section: a top-level statement that is not a declaration, a namespace with values, `export default <expr>` and a decorator are refused `TSL-E242`, an ambient value `TSL-E243`, and the state their code can write `TSL-E244` (EL-COMP-005 §2.1). |
 > | Change History | 1.2 (2026-09-29): CCR-EL-148 — T-P0-37: the `UnionType` row states that a union holding both `null` and `undefined` with a non-nullish member is refused (`TSL-E123`); `null` and `undefined` are different values and the option carries one. |
@@ -94,7 +95,7 @@ table of language constructs, never of project idioms (ADR-EL-001).
 | `YieldExpression` | refused (TSL-E252) | TSL-E252 bare yield inside owned blocks; TSL-E238 outside |
 | `ClassExpression` | refused (TSL-E214) | TSL-E214 — class expressions |
 | `OmittedExpression` | n/a | sparse array holes are outside the verified subset |
-| `AsExpression` | modelled | `assumeCast` with a recorded cast assumption |
+| `AsExpression` | modelled | `assumeCast` with a recorded cast assumption; over an option cast to its payload (`xs[i] as number`, `m.get(k) as V`, `r as Rule` for `r: Rule \| undefined`) the value is the payload and `undefined` is a model failure, as for `x!` (CCR-EL-225) |
 | `NonNullExpression` | modelled | `assumeCast` with a recorded nonNull assumption |
 | `SyntheticExpression` | n/a | synthetic; never appears in user code |
 | `SatisfiesExpression` | modelled | erased: satisfies only checks, never converts |

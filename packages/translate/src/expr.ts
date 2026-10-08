@@ -207,8 +207,9 @@ export interface ConversionOverride {
   /** The type the consumer takes the operand at, instead of its site's target: `a ?? b` and `a || b` take their left
    * operand as the `Option` they unwrap themselves, at the payload type of the result. */
   readonly to?: TsirType
-  /** The operand of a non-null assertion (the assumption id `a:nonNull.N`): the one site where `Option T` becomes `T`. */
-  readonly nonNull?: string
+  /** The operand of an `assumeCast` (the assumption id `a:nonNull.N` of `x!`, `a:cast.N` of `x as T`): the one site where
+   * `Option T` becomes `T`. */
+  readonly assumed?: string
   /** Whether the target is the Lean type of the place the value lands in (a function value is then adapted to the
    * target's arity). Default: true. A library callee's argument is `false` (see {@link emitArgs}). */
   readonly calling?: boolean
@@ -226,7 +227,7 @@ export function emitExpr(expr: TsirExpr, ctx: DeclarationScope, override: Conver
   if (site === undefined || (site.rule === "thrown" && thrownErrName(ctx) === "TsLean.TslValue")) return emitted
   // `calling`: the target is the Lean type of the place the value lands in, so a function value is adapted to its arity.
   // A library callee's argument is the exception ({@link emitArgs}).
-  const at: ConversionSite = { rule: site.rule, path: site.path, calling: override.calling ?? true, ...(override.nonNull === undefined ? {} : { nonNull: override.nonNull }) }
+  const at: ConversionSite = { rule: site.rule, path: site.path, calling: override.calling ?? true, ...(override.assumed === undefined ? {} : { assumed: override.assumed }) }
   const converted = conversion(expr.type, override.to ?? site.to, at, ctx)
   if (converted instanceof TranslatorRefusal) throw converted
   return applyConversion(emitted, converted, ctx)
@@ -747,10 +748,11 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // and carry the assumption id as a comment marker on the binding.
       // The value keeps its meaning at the cast's type: its flow site converts it
       // (a variant record cast to its union takes the union's constructor,
-      // T-P2-39), and a non-null assertion unwraps the `Option` it asserts away
-      // (`a[xs[0]!]` indexes with a `JsNum`; `none` is a model failure, the
-      // ASSUMED fact violated; T-FLOW-05).
-      const a = emitExpr(expr.arg, ctx, String(expr.assumption).startsWith("a:nonNull.") ? { nonNull: String(expr.assumption) } : {})
+      // T-P2-39), and an assertion of either kind (`x!`, `x as T`: one construct in
+      // the model, CCR-EL-225) unwraps the `Option` it asserts away (`a[xs[0]!]`,
+      // `a[xs[0] as number]` index with a `JsNum`; `none` is a model failure, the
+      // ASSUMED fact violated; T-FLOW-05, T-FLOW-16).
+      const a = emitExpr(expr.arg, ctx, { assumed: String(expr.assumption) })
       return { bindings: [...a.bindings, `-- assumeCast ${expr.assumption}`], doc: a.doc }
     }
     default:

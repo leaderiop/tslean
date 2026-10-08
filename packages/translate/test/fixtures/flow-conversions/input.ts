@@ -74,7 +74,7 @@ export function bangRecordDrop(r: NotedRule | undefined): string {
   return n.condition
 }
 
-/** An `as` cast does not unwrap: it is a different assumption, and the conversion is refused (TSL-E512). */
+/** An `as` cast unwraps like `!` (T-FLOW-16, CCR-EL-225): a model failure on `undefined`. Refused TSL-E512 until then. */
 export function castOption(x: number | undefined): number {
   return x as number
 }

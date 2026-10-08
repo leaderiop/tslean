@@ -192,7 +192,6 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
     { name: "a tuple of records into a tuple of other records", from: { k: "tuple", elems: [R("Src")], readonly: false }, to: { k: "tuple", elems: [R("Dst")], readonly: false }, detail: /\[Src\] → \[Dst\] has no conversion/ },
     { name: "a function value that declares more parameters than its calling type", from: fn([NUM, NUM], NUM), to: fn([NUM], NUM), detail: /\(num, num\) => num → \(num\) => num has no conversion/ },
     { name: "an option into its payload where no assertion unwraps it", from: option(R("Src")), to: R("Src"), detail: /Src \| undefined → Src has no conversion/ },
-    { name: "an `as` cast does not unwrap an option (only the non-null assertion does)", from: option(NUM), to: NUM, site: { rule: "self", path: "body[0].value.arg" }, detail: /self at body\[0\]\.value\.arg: num \| undefined → num has no conversion/ },
     { name: "a boolean into a number", from: BOOL, to: NUM, detail: /bool → num has no conversion/ },
   ]
 
@@ -205,35 +204,59 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
     // (The front may refuse more than the translator converts, never the other way: a refusal row has no term to pair.)
   })
 
-  describe("the non-null unwrap at an assumeCast (C01.10)", () => {
-    const NON_NULL: ConversionSite = { rule: "self", path: "body[0].value.arg", nonNull: "a:nonNull.1" }
+  // `x!` (`a:nonNull.N`) and `x as T` (`a:cast.N`) are one construct in the model (T-FLOW-16, CCR-EL-225): the same unwrap.
+  describe.each([
+    { assertion: "x!", id: "a:nonNull.1" },
+    { assertion: "x as T", id: "a:cast.1" },
+  ])("the unwrap at an assumeCast: $assertion (C01.10, C01.12)", ({ id }) => {
+    const ASSUMED_SITE: ConversionSite = { rule: "self", path: "body[0].value.arg", assumed: id }
 
     it("Option T → T binds the payload through getDM (a model failure on none)", () => {
       const s = scope()
-      const c = conversion(option(NUM), NUM, NON_NULL, s)
+      const c = conversion(option(NUM), NUM, ASSUMED_SITE, s)
       expect(c).toMatchObject({ k: "unwrap", absent: [] })
       expect(applied(c as Conversion, s)).toBe("let nonNull_1 ← v.getDM (TsLean.failModel TsLean.ModelError.unsupported)\nnonNull_1")
     })
 
     it("converts the payload after the unwrap, and parity holds", () => {
       const s = scope()
-      const c = conversion(option(R("Src")), R("Dst"), NON_NULL, s)
+      const c = conversion(option(R("Src")), R("Dst"), ASSUMED_SITE, s)
       expect(c).toMatchObject({ k: "unwrap", absent: ["note"] })
       expect(applied(c as Conversion, s)).toBe(`let nonNull_1 ← v.getDM (TsLean.failModel TsLean.ModelError.unsupported)\n(let x := nonNull_1; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst))`)
       expect(missingOnWidening(option(R("Src")), R("Dst"), DECLS)?.path).toBe("note")
     })
 
-    it("a value that is already a T is the identity: `x!` on a non-option is a comment only", () => {
-      expect(conversion(NUM, NUM, NON_NULL, scope())).toEqual({ k: "identity" })
+    it("an optional record and an optional array unwrap to the record and the array", () => {
+      const s = scope()
+      expect(applied(conversion(option(R("Dst")), R("Dst"), ASSUMED_SITE, s) as Conversion, s)).toBe("let nonNull_1 ← v.getDM (TsLean.failModel TsLean.ModelError.unsupported)\nnonNull_1")
+      const c = conversion(option(array(NUM)), array(NUM), ASSUMED_SITE, s)
+      expect(c).toMatchObject({ k: "unwrap", absent: [] })
+      expect(applied(c as Conversion, scope())).toBe("let nonNull_1 ← v.getDM (TsLean.failModel TsLean.ModelError.unsupported)\nnonNull_1")
     })
 
-    it("an option stays an option: `x!` at an optional target is not unwrapped", () => {
-      expect(conversion(option(NUM), option(NUM), NON_NULL, scope())).toEqual({ k: "identity" })
+    it("a value that is already a T is the identity: `x!` / `x as T` on a non-option is a comment only", () => {
+      expect(conversion(NUM, NUM, ASSUMED_SITE, scope())).toEqual({ k: "identity" })
+    })
+
+    it("an option stays an option: the assertion at an optional target is not unwrapped", () => {
+      expect(conversion(option(NUM), option(NUM), ASSUMED_SITE, scope())).toEqual({ k: "identity" })
+      const widen = conversion(NUM, option(NUM), ASSUMED_SITE, scope())
+      expect(widen).toMatchObject({ k: "term", absent: [] })
+      expect(applied(widen as Conversion, scope())).toBe("(some v)")
     })
 
     it("an unwrap whose payload has no conversion is refused", () => {
-      expect(conversion(option(STR), NUM, NON_NULL, scope())).toBeInstanceOf(TranslatorRefusal)
+      expect(conversion(option(STR), NUM, ASSUMED_SITE, scope())).toBeInstanceOf(TranslatorRefusal)
+      expect(conversion(option(NUM), NIL, ASSUMED_SITE, scope())).toBeInstanceOf(TranslatorRefusal)
     })
+  })
+
+  it("without an assertion nothing unwraps: the same pair at the same site is refused", () => {
+    for (const to of [NUM, R("Src")]) {
+      const refusal = conversion(option(to), to, { rule: "self", path: "body[0].value.arg" }, scope())
+      expect(refusal).toBeInstanceOf(TranslatorRefusal)
+      expect((refusal as TranslatorRefusal).code).toBe("TSL-E512")
+    }
   })
 
   describe("a required field of a spread source read into the merged record's slot (spreadReadAt)", () => {
