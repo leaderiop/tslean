@@ -359,4 +359,5 @@ Sizes: S = 107, M = 135, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
+| [T-BLT-29](../.tasks/epics/BLT/tasks/T-BLT-29-constructor-result-rows-are-honest.md) | Make the constructor rows' `result` honest: a constructor that can return an existing reference (`Object`, `Proxy`, a typed-array or `DataView` view of a buffer, a `RegExp` of a `RegExp`) is no longer `fresh`, and a catalogue invariant keeps it so | `claimed` | impl-T-BLT-29 | `packages/tsir/src/builtins/catalogue.ts`, `packages/tsir/test/builtins-catalogue.test.ts` |
 | [T-CLAIM-EXIT](../.tasks/epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | impl-T-CLAIM-EXIT | `.tasks/reports/CLAIM-exit.md`, `.plan/GLOSSARY.md` |
