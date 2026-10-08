@@ -533,6 +533,18 @@ did not confirm: an encoder bug, TSL-S8) is never a claim and is printed as
 `ts-lean analyze` exits 0 with it (it counts it in its summary and in the KPI
 TSL-S8). Only a REFUTED, which carries its confirming replay record, fails.
 
+**Exactness is not evidence (C08.12, T-CLAIM-07).** The solver says whether a
+model avoided every havoc value (`exact`, EL-COMP-010 section 6), and the replay
+spends that fact (EL-COMP-010 section 7: an exact counterexample is never
+re-solved; one that execution does not confirm is an encoder bug, a havoc one
+may be an over-approximation artifact; the reason records which). The evidence
+`claims` judges therefore has no `exact` flag, and the level of a counterexample
+rests on its replay alone: REFUTED iff the replay confirmed it (a havoc model
+that real TypeScript confirms is a real counterexample), `unconfirmed`
+otherwise, never BOUNDED, whatever the exactness. The embedded evidence record is
+`{query, tier, replay}`; a `tsl-claims/0` written with an `exact` key in it is
+accepted and the key is ignored.
+
 Every property embeds the exact evidence it judged and a reference into its
 source document (`smt:functions[3,4]`, `drt:functions[12]`,
 `verify:theorems[7]`). `summary` counts the headlines per level (ASSUMED

@@ -32,7 +32,7 @@ const gateModule: any = await import(pathToFileURL(join(process.cwd(), "scripts/
 const replay = (over: Partial<ReplayOutcome> = {}): ReplayOutcome => ({ confirmed: true, input: [{ int: "1" }], ts: { actual: 0 }, ...over })
 const bounded = (query: "spec" | "no-fail", depth: number): QueryEvidence => ({ query, tier: "bounded", depth })
 const unknown = (query: "spec" | "no-fail", reason: string): QueryEvidence => ({ query, tier: "unknown", reason })
-const cex = (query: "spec" | "no-fail", r: Partial<ReplayOutcome> = {}): QueryEvidence => ({ query, tier: "counterexample", exact: true, replay: replay(r) })
+const cex = (query: "spec" | "no-fail", r: Partial<ReplayOutcome> = {}): QueryEvidence => ({ query, tier: "counterexample", replay: replay(r) })
 
 describe("judgeTheorem", () => {
   const t = (axioms: string[], kernelChecked = true) => judgeTheorem({ name: "T", kernelChecked, axioms })
@@ -92,6 +92,28 @@ describe("judgeSpec", () => {
   })
   it("gives an unconfirmed counterexample without a reason a default one", () => {
     expect(judgeSpec([cex("spec", { confirmed: false })])).toMatchObject({ level: "unconfirmed" })
+  })
+})
+
+/**
+ * C08.12 (T-CLAIM-07): the evidence view has no `exactness`. The level of a counterexample rests on its replay alone
+ * (spec 010 section 7: a havoc model that real TypeScript confirms IS refuted; an exact one that it does not confirm is an
+ * encoder bug, unconfirmed). A stray `exact` flag, from a producer that still sets one or from a document an older
+ * build wrote, therefore moves no level, in either direction.
+ */
+describe("judgeSpec: exactness is not evidence (C08.12)", () => {
+  const withExact = (e: QueryEvidence, exact: boolean): QueryEvidence => ({ ...e, exact }) as unknown as QueryEvidence
+  it("keeps REFUTED for a replay-confirmed counterexample whatever its exact flag (a confirmed havoc model is a real counterexample)", () => {
+    for (const exact of [true, false]) {
+      expect(judgeSpec([withExact(cex("spec"), exact)]), String(exact)).toMatchObject({ level: "REFUTED", witness: { source: "smt-replay", query: "spec", rounds: 1 } })
+    }
+  })
+  it("keeps an unconfirmed counterexample unconfirmed (never BOUNDED, never a claim) whatever its exact flag", () => {
+    for (const exact of [true, false]) {
+      const unconfirmed = withExact(cex("spec", { confirmed: false, reason: "not confirmed (havoc over-approximation): x" }), exact)
+      expect(judgeSpec([unconfirmed]), String(exact)).toEqual({ level: "unconfirmed", reason: "not confirmed (havoc over-approximation): x" })
+      expect(judgeSpec([bounded("no-fail", 3), unconfirmed]).level, `beside a bounded query, exact ${String(exact)}`).toBe("unconfirmed")
+    }
   })
 })
 
@@ -586,6 +608,25 @@ describe("combineClaims: every level of every property", () => {
     expect(r.verdict).toBe("fail")
     expect(r.verdictReasons).toContain("v:a.ts#f: spec is REFUTED")
     expect(claimInvariants(plain(r))).toEqual([])
+  })
+  it("embeds a counterexample's evidence as {query, tier, replay} only: no exactness (C08.12), a stray one in a document is ignored", () => {
+    for (const row of [refutedRow(), refutedRow({ verdict: "unconfirmed", reason: "did not reproduce" })]) {
+      const doc = plain(build(withRows([row])))
+      const evidence = decl(doc, "v:a.ts#f").spec.evidence[0][0]
+      expect(Object.keys(evidence).sort(), String(row.verdict)).toEqual(["query", "replay", "tier"])
+      expect(claimInvariants(doc)).toEqual([])
+      // A document an older build wrote still carries `exact`: it is accepted and re-judged to the same levels.
+      for (const exact of [true, false]) {
+        const old = plain(build(withRows([row])))
+        decl(old, "v:a.ts#f").spec.evidence[0][0].exact = exact
+        expect(claimInvariants(old), `${String(row.verdict)} exact ${String(exact)}`).toEqual([])
+      }
+    }
+  })
+  it("a REFUTED row carrying `exact: false` (a havoc model) is refuted all the same, and its replay record is still required", () => {
+    const r = build(withRows([refutedRow({ exact: false })]))
+    expect(decl(r, "v:a.ts#f").spec.headline.level).toBe("REFUTED")
+    expect(claimInvariants(analyzeDoc([refutedRow({ exact: false, result: undefined })], { functions: 1, refuted: 1 }))).toEqual(["functions[0]: REFUTED without the replay record (input and result)"])
   })
   it("a confirmed DRT divergence makes the fidelity REFUTED (witness: kind, input, replay) and the document fails", () => {
     const d = build((w) => {

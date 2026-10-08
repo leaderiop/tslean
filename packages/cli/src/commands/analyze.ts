@@ -519,7 +519,7 @@ async function answerQuery(s: SolvedQuery, replay: (cex: SolverCounterexample) =
   if (s.kind === "bounded") return { evidence: { query, tier: "bounded", depth: s.depth } }
   if (s.kind === "unknown") return { evidence: { query, tier: "unknown", reason: s.reason } }
   const replayed = await replay(s)
-  return { evidence: { query, tier: "counterexample", exact: s.exact !== false, replay: replayOutcome(replayed, subject) }, replayed }
+  return { evidence: { query, tier: "counterexample", replay: replayOutcome(replayed, subject) }, replayed }
 }
 
 /** The facts of a row that answers no replay: a bounded query shows its depth, an unknown one its reason. */

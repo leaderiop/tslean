@@ -3,7 +3,7 @@ id: T-CLAIM-07
 title: "Give QueryEvidence.exact a meaning in judgeSpec, or delete the dead field with a rationale"
 phase: CLAIM
 lane: evidence
-status: claimed
+status: in-progress
 owner: claude-claim07-implementer
 claimed_at: 2026-10-08T11:04:20Z
 size: S

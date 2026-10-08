@@ -55,7 +55,6 @@ const REPLAYED: ReplayEvidence = {
 const cexOutcome = (confirmed: boolean, reason?: string): QueryEvidence => ({
   query: "spec",
   tier: "counterexample",
-  exact: true,
   replay: { confirmed, ...(reason === undefined ? {} : { reason }), input: [], ts: null },
 })
 
@@ -510,18 +509,27 @@ describe("queryEvidence: raw facts for claims, no level (T-CLAIM-03)", () => {
     expect(await queryEvidence({ name: "no-fail", kind: "bounded", depth: 4 }, never)).toEqual({ query: "no-fail", tier: "bounded", depth: 4 })
     expect(await queryEvidence({ name: "spec", kind: "unknown", reason: "t" }, never)).toEqual({ query: "spec", tier: "unknown", reason: "t" })
   })
-  it("maps a counterexample with its replay outcome: `exact` and `confirmed` come from the solver and the replayStatus", async () => {
+  it("maps a counterexample with its replay outcome: `confirmed` comes from the replayStatus", async () => {
     for (const [status, confirmed] of [["ok", true], ["thrown", true], ["outside", false], ["failed", false], ["timeout", false]] as const) {
       const e = await queryEvidence(cexQuery, async () => ({ ...REPLAYED, confirmed: true, replay: { status, detail: "d" }, refinements: 2 }))
-      expect(e, status).toMatchObject({ query: "spec", tier: "counterexample", exact: false, replay: { confirmed, rounds: 3 } })
-    }
-    for (const [exact, want] of [[true, true], [false, false], [undefined, true]] as const) {
-      const { exact: _exact, ...noExact } = cexQuery as SolvedQuery & { exact: boolean }
-      const e = await queryEvidence({ ...noExact, ...(exact === undefined ? {} : { exact }) } as never, async () => ({ ...REPLAYED, confirmed: true }))
-      expect(e, String(exact)).toMatchObject({ exact: want })
+      expect(e, status).toMatchObject({ query: "spec", tier: "counterexample", replay: { confirmed, rounds: 3 } })
     }
     const unconfirmed = await queryEvidence(cexQuery, async () => ({ ...REPLAYED, confirmed: false, reason: "why" }))
     expect(unconfirmed).toMatchObject({ replay: { confirmed: false, reason: "why", lean: { k: "skipped", reason: "scripted" } } })
+  })
+  it("the solver's `exact` reaches the replay (which uses it) and never the evidence (claims judges the replay alone, C08.12)", async () => {
+    for (const exact of [true, false, undefined]) {
+      const { exact: _exact, ...noExact } = cexQuery as SolvedQuery & { exact: boolean }
+      const solved = { ...noExact, ...(exact === undefined ? {} : { exact }) } as SolvedQuery
+      let seen: unknown
+      const e = await queryEvidence(solved, async (cex) => {
+        seen = cex
+        return { ...REPLAYED, confirmed: true }
+      })
+      expect(seen, String(exact)).toBe(solved)
+      expect(e, String(exact)).not.toHaveProperty("exact")
+      expect(Object.keys(e).sort(), String(exact)).toEqual(["query", "replay", "tier"])
+    }
   })
 })
 

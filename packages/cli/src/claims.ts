@@ -64,10 +64,18 @@ export interface ReplayOutcome {
   readonly status?: string
 }
 
+/**
+ * One solved query's evidence. There is deliberately no `exact` flag (C08.12): the SMT solver does say whether a
+ * model avoided every havoc value, but that fact is spent before claims sees it, by the replay that decides the
+ * counterexample (an exact one is never re-solved, an unconfirmed exact one is an encoder bug, a havoc one may be an
+ * over-approximation artifact; both are in `replay.reason`). The level then rests on `replay.confirmed` alone: a
+ * havoc model that real TypeScript confirms IS a counterexample (REFUTED), and one that it does not confirm is
+ * `unconfirmed` whatever its exactness, never BOUNDED and never a claim (spec 010 section 7, 013 section 7).
+ */
 export type QueryEvidence =
   | { readonly query: "spec" | "no-fail"; readonly tier: "bounded"; readonly depth: number }
   | { readonly query: "spec" | "no-fail"; readonly tier: "unknown"; readonly reason: string }
-  | { readonly query: "spec" | "no-fail"; readonly tier: "counterexample"; readonly exact: boolean; readonly replay: ReplayOutcome }
+  | { readonly query: "spec" | "no-fail"; readonly tier: "counterexample"; readonly replay: ReplayOutcome }
 
 export type FidelityEvidence =
   | {
@@ -673,7 +681,6 @@ function analyzeViolations(doc: Readonly<Record<string, unknown>>): string[] {
         list.push({
           query,
           tier: "counterexample",
-          exact: true,
           replay: { confirmed: row.verdict === "REFUTED", ...(typeof row.reason === "string" ? { reason: row.reason } : {}), input, ts: row.result },
         })
         break
@@ -927,7 +934,6 @@ function rowEvidence(row: RowFields): QueryEvidence | undefined {
       return {
         query,
         tier: "counterexample",
-        exact: true,
         replay: {
           confirmed: row.verdict === "REFUTED",
           ...(typeof row.reason === "string" ? { reason: row.reason } : {}),
