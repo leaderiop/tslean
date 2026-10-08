@@ -361,3 +361,61 @@ function chainModule(name: string, kind: "ext" | "lib", member: string, receiver
     assumptions: [],
   } as unknown as TsirModule
 }
+
+// Review (T-BLT-12 reviewer): cases the implementer's rows left open (each pinned a surviving mutant of
+// `emitOptionalChainCall`): the pure `Option.map` form must still bind the receiver's own bindings and refuse to drop an
+// argument's, a payload alias is followed before the row reads it, and the some-arm of the unit result is exactly `pure ()`.
+describe("review pins: the pure Option.map form and the unit result", () => {
+  const STR = { k: "str" } as const
+  const OPT_STR_SET = { k: "option", some: { k: "set", elem: STR }, none: "undef" } as const
+  const OPT_NUM_SET = { k: "option", some: { k: "set", elem: NUM }, none: "undef" } as const
+  const OPT_BOOL = { k: "option", some: { k: "bool" }, none: "undef" } as const
+  const key = { k: "var", ref: "l:k", type: STR } as unknown as TsirExpr
+  const numKey = { k: "var", ref: "l:k", type: NUM } as unknown as TsirExpr
+  const fallible = (type: TsirType): TsirExpr => ({ k: "extCall", ext: "x:t/fallible", args: [], type, span: SPAN }) as unknown as TsirExpr
+
+  /** `function f(a: <param>, k: <kType>) { return <call> }` where `receiver` is the call's receiver expression. */
+  function setHas(param: TsirType, kType: TsirType, receiver: TsirExpr, arg: TsirExpr, types: TsirModule["types"] = []): TsirModule {
+    const call = { k: "libCall", model: "lib:es/Set#prototype.has", form: "Set.has", receiver, args: [arg], type: OPT_BOOL, span: SPAN } as unknown as TsirExpr
+    const base = chainModule("f", "lib", "has", param, OPT_BOOL, [], "Set.has")
+    const fn = base.functions[0]!
+    return {
+      ...base,
+      types,
+      functions: [{ ...fn, params: [...fn.params, { id: "l:k", name: "k", type: kType }], body: [{ k: "return", value: call, span: SPAN }] }],
+    } as unknown as TsirModule
+  }
+  const emittedText = (mod: TsirModule): string => {
+    const t = translate([mod])
+    expect(t.declarations.get("v:t.ts#f")).toMatchObject({ status: "emitted" })
+    return t.files[t.modules.get("t.ts")!.file]!
+  }
+  const a = (type: TsirType): TsirExpr => ({ k: "var", ref: "l:a", type }) as unknown as TsirExpr
+
+  it("a pure row with pure arguments is Option.map; the receiver's own bindings stay before it", () => {
+    const text = emittedText(setHas(OPT_STR_SET, STR, fallible(OPT_STR_SET), key))
+    expect(text).toMatch(/let \w+ ← TsLeanCorpus\.External\.ext_t_fallible_[0-9a-f]{8}\n\s+return \(_root_\.Option\.map \(fun v_\d+ => \(TsLean\.JsSet\.has v_\d+ \(TsLean\.JsKey\.str k\)\)\) \w+\)/)
+  })
+
+  it("a pure row with a fallible argument binds inside the some branch (never Option.map, never before the test)", () => {
+    const text = emittedText(setHas(OPT_STR_SET, STR, a(OPT_STR_SET), fallible(STR)))
+    expect(text).not.toContain("_root_.Option.map (fun v")
+    expect(text).toMatch(/\| none => pure none\n\s+\| some v_\d+ => do\n\s+let \w+ ← TsLeanCorpus\.External\.ext_t_fallible_[0-9a-f]{8}\n\s+pure \(some \(TsLean\.JsSet\.has v_\d+ /)
+  })
+
+  it("the row reads the payload with aliases followed (a set alias keeps its key kind)", () => {
+    const alias = { k: "alias", id: "t:t.ts#NumSet", name: "NumSet", target: { k: "set", elem: NUM } } as unknown as TsirModule["types"][number]
+    const viaAlias = { k: "option", some: { k: "ref", decl: "t:t.ts#NumSet" }, none: "undef" } as unknown as TsirType
+    const text = emittedText(setHas(viaAlias, NUM, a(viaAlias), numKey, [alias]))
+    expect(text).toMatch(/TsLean\.JsSet\.hasM v_\d+ \(TsLean\.JsKey\.num k\)/)
+    expect(emittedText(setHas(OPT_NUM_SET, NUM, a(OPT_NUM_SET), numKey))).toMatch(/TsLean\.JsSet\.hasM v_\d+ \(TsLean\.JsKey\.num k\)/)
+  })
+
+  it("the unit result: both arms are the unit, the some arm runs the external and discards its value", () => {
+    const mod = chainModule("each", "ext", "forEach", OPT_ARR, UNDEF, [UNIT_FN])
+    const t = translate([mod])
+    const text = t.files[t.modules.get("t.ts")!.file]!
+    expect(text).toMatch(/\| none => pure \(\)\n\s+\| some v_(\d+) => do\n\s+let _ ← TsLeanCorpus\.External\.ext_es_Array_prototype_forEach_[0-9a-f]{8} v_\1 [^\n]*\n(?:[^\n]*\n)*?\s+pure \(\)\n/)
+    expect(text).not.toMatch(/pure \(some \(\)\)/)
+  })
+})
