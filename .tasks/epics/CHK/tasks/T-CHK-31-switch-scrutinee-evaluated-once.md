@@ -3,9 +3,9 @@ id: T-CHK-31
 title: "A `switch` with case arms evaluates its scrutinee once, exactly as JavaScript does, and compares the bound value"
 phase: CHK
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-chk31-implementer
+claimed_at: 2026-10-08T11:03:33Z
 size: S
 priority: normal
 depends_on: [T-CHK-22]

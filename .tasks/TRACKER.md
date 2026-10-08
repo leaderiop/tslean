@@ -16,10 +16,10 @@
 | [RUN](epics/RUN/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 13 | 81 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 7 | 0 | 11 | 65 % |
-| [CHK](epics/CHK/README.md) | 13 | 0 | 0 | 0 | 0 | 0 | 20 | 0 | 33 | 62 % |
+| [CHK](epics/CHK/README.md) | 12 | 1 | 0 | 0 | 0 | 0 | 20 | 0 | 33 | 62 % |
 | [OUT](epics/OUT/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 83 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 58 | 3 | 0 | 0 | 0 | 0 | 137 | 0 | 198 | 76 % |
+| **all** | 57 | 4 | 0 | 0 | 0 | 0 | 137 | 0 | 198 | 76 % |
 
 Sizes: S = 112, M = 64, L = 22 · remaining effort ≈ 57.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -31,7 +31,6 @@ Sizes: S = 112, M = 64, L = 22 · remaining effort ≈ 57.5 agent-days (S = ½, 
 |---|---|---|---|---|---|
 | [T-CLAIM-07](epics/CLAIM/tasks/T-CLAIM-07-exact-evidence-read-or-deleted.md) | Give QueryEvidence.exact a meaning in judgeSpec, or delete the dead field with a rationale | soundness | S | evidence | — |
 | [T-CHK-32](epics/CHK/tasks/T-CHK-32-default-in-the-middle-falls-through.md) | A `default` that is not the last clause and can fall through into the next case is refused (TSL-E235), never silently cut off | soundness | S | front | — |
-| [T-CHK-31](epics/CHK/tasks/T-CHK-31-switch-scrutinee-evaluated-once.md) | A `switch` with case arms evaluates its scrutinee once, exactly as JavaScript does, and compares the bound value |  | S | translate | — |
 
 ## 3. External waits
 
@@ -252,7 +251,7 @@ Sizes: S = 112, M = 64, L = 22 · remaining effort ≈ 57.5 agent-days (S = ½, 
 | C09.28 | Spec text is stale after T-CHK-11: `spec/components/011-effect-adapter.md` line 393 names… | T-CHK-28 (`todo`) | open |
 | C09.29 | **Soundness-adjacent (dropped signature).** A named interface or object type with a call … | T-CHK-29 (`todo`) | open |
 | C09.30 | **Soundness-adjacent (hidden overload).** `mapType` maps only `callSignatures[0]`, so an … | T-CHK-30 (`todo`) | open |
-| C09.31 | **Soundness-adjacent (scrutinee evaluated N+1 times; latent).** `emitSwitch` binds the sc… | T-CHK-31 (`todo`) | open |
+| C09.31 | **Soundness-adjacent (scrutinee evaluated N+1 times; latent).** `emitSwitch` binds the sc… | T-CHK-31 (`claimed`) | open |
 | C09.32 | **Silent wrong value.** `lowerSwitchCases` checks `completesNormally` for every case but … | T-CHK-32 (`todo`) | open |
 | C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`done`), T-OUT-02 (`done`), T-OUT-06 (`done`), T-OUT-07 (`done`) | closed |
 | C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`done`) | closed |
@@ -555,7 +554,7 @@ T-OUT-08 → T-FLOW-16 → T-FLOW-17 → T-CHK-13 → T-CHK-14 → T-CHK-15 → 
 | [T-CHK-28](epics/CHK/tasks/T-CHK-28-spec-011-services-record-name.md) | Spec 011 names the synthesized services record Services<Keys>-<12 hex>, as T-CHK-11 made it | `todo` | — | S |  | W17 | T-CHK-11, T-P5-05 | D-09 | C09.28 | — |
 | [T-CHK-29](epics/CHK/tasks/T-CHK-29-refuse-callable-object-types.md) | A named interface or object type with a call or construct signature is refused by kind, never mapped to an empty record that drops the signature | `todo` | — | S | soundness | W31 | T-CHK-24, T-CHK-13, T-CHK-25, T-CHK-26 | D-09 | C09.29 | — |
 | [T-CHK-30](epics/CHK/tasks/T-CHK-30-refuse-overloaded-function-types.md) | A type with more than one call signature (an overload set) is refused by kind in the type mapper, so a later rest overload is never hidden | `todo` | — | S | soundness | W32 | T-CHK-29, T-CHK-24, T-CHK-13, T-CHK-25, T-CHK-26 | D-09 | C09.30 | — |
-| [T-CHK-31](epics/CHK/tasks/T-CHK-31-switch-scrutinee-evaluated-once.md) | A `switch` with case arms evaluates its scrutinee once, exactly as JavaScript does, and compares the bound value | `todo` | — | S |  | W23 | T-CHK-22 | D-05 | C09.31 | — |
+| [T-CHK-31](epics/CHK/tasks/T-CHK-31-switch-scrutinee-evaluated-once.md) | A `switch` with case arms evaluates its scrutinee once, exactly as JavaScript does, and compares the bound value | `claimed` | claude-chk31-implementer | S |  | W23 | T-CHK-22 | D-05 | C09.31 | — |
 | [T-CHK-32](epics/CHK/tasks/T-CHK-32-default-in-the-middle-falls-through.md) | A `default` that is not the last clause and can fall through into the next case is refused (TSL-E235), never silently cut off | `todo` | — | S | soundness | W23 | T-CHK-22 | D-05 | C09.32 | — |
 | [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W33 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-31, T-CHK-32 | D-09, D-10 | — | — |
 
