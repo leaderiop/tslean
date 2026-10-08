@@ -15,6 +15,7 @@ touches:
   - "packages/translate/test/switch-default-only.test.ts"
   - "packages/translate/test/fixtures/switch-default-only/input.ts"
   - "packages/translate/test/fixtures/switch-default-only/tsconfig.json"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []

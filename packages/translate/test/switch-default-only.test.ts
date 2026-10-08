@@ -223,6 +223,18 @@ describe("a default-only switch from hand-built TSIR (T-CHK-22)", () => {
     expect(lines.filter((l) => l.startsWith("if "))).toHaveLength(1)
   })
 
+  it("a `break` the default cannot shed (inside a `try`) is refused TSL-E506 and never becomes the enclosing loop's `break` (reviewer: mutant `flow` for `inner` survived)", () => {
+    const inTry = stmt({ k: "try", body: [BREAK], catchBinding: null, handler: [], finalizer: null })
+    const loop = (inner: TsirStmt): TsirStmt => stmt({
+      k: "forOf", binding: "l:i", iterable: expr({ k: "var", ref: "l:xs", type: { k: "array", elem: NUM, readonly: true } }), label: null,
+      body: [sw([], [inner, BREAK])],
+    })
+    for (const stmts of [[loop(inTry)], [loop(stmt({ k: "if", cond: op("gt", X, lit(0)), then: [inTry], else: [] }))]]) {
+      const { outcome, bodyLines } = translateOne({ stmts: [...stmts, ret(lit(0))] }, { params: { x: NUM, xs: { k: "array", elem: NUM, readonly: true } }, result: NUM, functions: [F] })
+      expect(outcome.status === "refused" ? outcome.code : bodyLines.join("\n")).toBe("TSL-E506")
+    }
+  })
+
   it("an `if` without `else` before the switch keeps its meaning (the default is not its `else`)", () => {
     const lines = body([declareR, stmt({ k: "if", cond: op("gt", X, lit(0)), then: [setR(lit(1))], else: [] }), sw([], [setR(op("add", R, lit(10)))]), ret(R)])
     expect(lines.some((l) => l.trim() === "else")).toBe(false)
