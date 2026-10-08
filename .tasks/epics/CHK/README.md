@@ -47,6 +47,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | C09.32 | **Silent wrong value.** A non-last `default` that falls through into the next case is extracted without refusal; Lean never runs the next case | T-CHK-32 |
 | C09.33 | **Completeness.** A negative integer `case` label (`case -1:`) is refused `TSL-E235` as a non-literal | T-CHK-33 |
 | C09.34 | **Completeness.** `completesNormally` is too coarse: a clause that returns on every path through a `try` or a nested `switch` is refused `TSL-E235` as a fall-through | T-CHK-34 |
+| C09.35 | **Completeness.** A numeric literal past the double range (`1e999`) fails its declaration with a checker panic (`TSL-E241`) instead of being lowered or refused by name | T-CHK-35 |
 | C09.18 | `declIdFor` falls back to an absolute path outside the repository root (reachable for `files`-gathered declarations); found by the T-CHK-18 implementer | T-CHK-11 |
 
 ## Tasks
@@ -84,6 +85,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | [T-CHK-32](tasks/T-CHK-32-default-in-the-middle-falls-through.md) ★ | A non-last `default` that can fall through into the next case is refused `TSL-E235` (found by the T-CHK-22 reviewer; filed under PROTOCOL §6.5) | S |
 | [T-CHK-33](tasks/T-CHK-33-negative-integer-case-label.md) | A negative integer `case` label is accepted as the label (found by the T-CHK-31 implementer; filed under PROTOCOL §6.5) | S |
 | [T-CHK-34](tasks/T-CHK-34-clause-that-cannot-complete-is-not-a-fallthrough.md) | A switch clause that cannot reach its end through a `try` or a nested `switch` is not refused as a fall-through (found by the T-CHK-32 implementer; filed under PROTOCOL §6.5) | S |
+| [T-CHK-35](tasks/T-CHK-35-numeric-literal-past-double-range.md) | A numeric literal past the double range (`1e999`) is lowered or refused by name, not a checker panic (found by the T-CHK-33 implementer; filed under PROTOCOL §6.5) | S |
 | [T-CHK-EXIT](tasks/T-CHK-EXIT-chk-exit.md) | Exit gate, deletion check, test replacement, glossary | S |
 
 ★ `priority: critical-path` (soundness-bearing).
