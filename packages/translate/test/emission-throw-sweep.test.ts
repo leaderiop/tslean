@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest"
+import type { NumOp, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { NUM_OP_TABLE } from "../src/expr.ts"
+import { indexProgram } from "../src/program.ts"
+import { leanNames } from "../src/lean-names.ts"
+import { shapeOfRecord } from "../src/shapes.ts"
+import { moduleOf, functionOf, translateOne } from "./support/translate-one.ts"
+
+/** T-OUT-08, the sweep of every `throw new Error(` of `packages/translate/src`: the sites that are INVARIANTS (the front
+ * cannot construct the input that violates them) are pinned here by building, by hand, the TSIR the invariant forbids and
+ * asserting the exact `ts-lean internal error:` message, so the guard is real and a change that turns it into a silent
+ * wrong emission fails. The sites a valid TypeScript program CAN reach are not here: they are rows of
+ * `spread-merge-optional.test.ts` (the one reachable site, `emitSpreadMerge`) and their front-end exclusion is the
+ * handoff's table. D-05: the exception is reserved for a violated internal invariant. */
+
+const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
+const NUM: TsirType = { k: "num" }
+const e = (fields: Record<string, unknown>, type: TsirType = NUM): TsirExpr => ({ type, span: SPAN, ...fields }) as unknown as TsirExpr
+const num = (n: number): TsirExpr => e({ k: "lit", value: n })
+const record = (name: string, fields: readonly { name: string; type: TsirType; optional: boolean }[]): TsirTypeDecl =>
+  ({ k: "record", id: `t:input.ts#${name}`, name, fields, exact: true }) as TsirTypeDecl
+const ref = (name: string): TsirType => ({ k: "ref", decl: `t:input.ts#${name}` })
+const stmt = (fields: Record<string, unknown>): TsirStmt => ({ span: SPAN, ...fields }) as unknown as TsirStmt
+
+const OPT = record("Opt", [{ name: "p", type: NUM, optional: true }])
+const REQ = record("Req", [{ name: "p", type: NUM, optional: false }])
+const OUT = record("Out", [{ name: "p", type: NUM, optional: false }])
+const optVal = e({ k: "object", decl: "t:input.ts#Opt", fields: [] }, ref("Opt"))
+const merge = (type: TsirType, ...sources: unknown[]): TsirExpr => e({ k: "spreadMerge", sources }, type)
+
+describe("every remaining emission invariant of the translator is real (T-OUT-08)", () => {
+  it("expr.ts NumOp: every NumOp of the schema has a TsLean.JsNum row; a TSIR op without one is an internal error", () => {
+    const ops = { add: 1, sub: 1, mul: 1, div: 1, mod: 1, neg: 1, lt: 1, le: 1, gt: 1, ge: 1, eq: 1, ne: 1, floorDiv: 1 } satisfies Record<NumOp, 1>
+    for (const op of Object.keys(ops)) expect(NUM_OP_TABLE[op], op).toBeDefined()
+    expect(() => translateOne({ expr: e({ k: "num", op: "bogus", args: [num(1)] }) })).toThrow("ts-lean internal error: NumOp bogus has no TsLean.JsNum mapping")
+  })
+
+  it("expr.ts / types.ts option: an option whose none is both null and undefined has no carrier (the front refuses it first)", () => {
+    const both: TsirType = { k: "option", some: NUM, none: "both" }
+    expect(() => translateOne({ stmts: [] }, { params: { x: both } })).toThrow("ts-lean internal error: an option whose none is both null and undefined has no Lean carrier")
+    expect(() => translateOne({ expr: e({ k: "var", id: "l:x", name: "x" }, both) }, { params: { x: both }, result: both })).toThrow("ts-lean internal error: an option whose none is both")
+  })
+
+  it("expr.ts spreadMerge: a non-record literal type, a spread of a non-record, a required slot without a source or with only optional sources", () => {
+    const types = [OPT, REQ, OUT]
+    expect(() => translateOne({ expr: merge(NUM, { k: "props", fields: [] }) }, { types })).toThrow("ts-lean internal error: spreadMerge needs a record type")
+    expect(() => translateOne({ expr: merge(ref("Out"), { k: "spread", value: num(1) }) }, { types })).toThrow("ts-lean internal error: spreadMerge spread of a non-record")
+    expect(() => translateOne({ expr: merge(ref("Out"), { k: "props", fields: [] }) }, { types })).toThrow("ts-lean internal error: spreadMerge required field p has no source")
+    expect(() => translateOne({ expr: merge(ref("Out"), { k: "spread", value: optVal }) }, { types })).toThrow("ts-lean internal error: spreadMerge required field p has only optional sources")
+    // the reachable neighbour is no longer an exception: a later required source decides the slot
+    const req = e({ k: "object", decl: "t:input.ts#Req", fields: [{ name: "p", value: num(2) }] }, ref("Req"))
+    expect(translateOne({ expr: merge(ref("Out"), { k: "spread", value: optVal }, { k: "spread", value: req }) }, { types }).outcome.status).toBe("emitted")
+  })
+
+  it("refusal.ts assertNever: a node kind the schema does not have is an internal error, never a dropped node (D-05 Decision 1)", () => {
+    expect(() => translateOne({ expr: e({ k: "bogusKind" }) })).toThrow('ts-lean internal error: no emission for TSIR expression "bogusKind"')
+  })
+
+  it("stmt.ts: a `return` in a `for` update (an inline frame) has no Lean jump; the front lowers only expressions there", () => {
+    const loop = (update: TsirStmt[]): TsirStmt => stmt({ k: "loop", kind: "for", init: [], cond: null, update, body: [], label: null })
+    expect(() => translateOne({ stmts: [loop([stmt({ k: "return", value: null })])] })).toThrow("ts-lean internal error: `return` inside a `for` initialiser or update")
+  })
+
+  it("shapes.ts: one shape name for two different structures is an internal error (an 8-hex-digit collision), never a merge", () => {
+    const mod = moduleOf("input.ts", { types: [record("Point", [{ name: "x", type: NUM, optional: false }])], functions: [functionOf("input.ts", "f", { result: NUM, body: [] })] })
+    const names = leanNames(indexProgram([mod]), "TsLeanCorpus")
+    const decls = new Map(mod.types.map((d) => [d.id as string, d]))
+    const decl = mod.types[0] as Extract<TsirTypeDecl, { k: "record" }>
+    const first = shapeOfRecord(decl, decls, names)!
+    expect(first).toBeDefined()
+    const seeded = new Map([[first.name, { ...first, lines: [...first.lines, "  y : Unit"] }]])
+    expect(() => shapeOfRecord(decl, decls, names, [decl.id], seeded)).toThrow(`ts-lean internal error: record shape name ${first.name} denotes two different structures`)
+    // the same structure under the same name is the same shape
+    expect(shapeOfRecord(decl, decls, names, [decl.id], new Map([[first.name, first]]))).toBe(first)
+  })
+})

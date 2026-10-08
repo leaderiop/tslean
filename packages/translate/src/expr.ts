@@ -264,7 +264,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
     }
     case "num": {
       const fn = NUM_OP_TABLE[expr.op]
-      if (fn === undefined) throw new Error(`emitExpr: NumOp ${expr.op} has no TsLean.JsNum mapping`)
+      if (fn === undefined) throw new Error(`ts-lean internal error: NumOp ${expr.op} has no TsLean.JsNum mapping (every NumOp of the TSIR schema has a NUM_OP_TABLE row)`)
       const { bindings, argDocs } = emitArgs(expr.args, ctx)
       const bound = bindMonadic(expr.op, [fn, ...argDocs.map(arg)].join(" "), ctx)
       const value = expr.op === "ne" ? raw(`(!${bound.name})`) : ident(bound.name)
@@ -782,35 +782,47 @@ type MergeItem =
  * sources itself, so a fallible term of the untaken branch never runs. */
 function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>, ctx: DeclarationScope): Emission {
   const target = recordDecl(expr.type, ctx)
-  if (target === undefined) throw new Error("emitExpr: spreadMerge needs a record type")
+  if (target === undefined) throw new Error("ts-lean internal error: spreadMerge needs a record type (the front lowers an object literal only at a declared record type)")
   const type = tyOf(expr.type, ctx)
 
   const mergeTerm = (items: readonly MergeItem[], lets: readonly string[]): LeanDoc => {
     const assigns = target.fields.map((slot) => {
-      let acc: string | undefined
-      for (const item of items) {
+      // The sources that supply this slot, in source order.
+      const suppliers = items.flatMap((item) => {
         if (item.k === "props") {
           const f = item.fields.get(slot.name)
-          if (f !== undefined) acc = arg(f.doc)
-          continue
+          return f === undefined ? [] : [{ k: "props" as const, doc: f.doc }]
         }
         const source = item.decl.fields.find((f) => f.name === slot.name)
-        if (source === undefined) continue
-        const read = `${item.name}.${projName(slot.name)}`
-        if (!source.optional) {
-          acc = spreadReadAt(read, source, slot, ctx)
-        } else if (slot.optional) {
-          // Both sides are options of the same type: nothing earlier means the
-          // source's option is the value.
-          acc = acc === undefined ? read : `(match ${read} with | some v => some v | none => ${acc})`
+        return source === undefined ? [] : [{ k: "spread" as const, read: `${item.name}.${projName(slot.name)}`, source }]
+      })
+      // The slot is decided by the LAST source that always supplies it (an explicit property, or a required key of a
+      // spread record): everything before it is overwritten and never consulted (`{ ...opt, ...req }` is a
+      // well-typed `{ p: number }`). Only the optional sources AFTER it refine the value, in order (T-OUT-08).
+      let base = -1
+      suppliers.forEach((s, i) => {
+        if (s.k === "props" || !s.source.optional) base = i
+      })
+      let acc: string | undefined
+      if (base >= 0) {
+        const s = suppliers[base]!
+        acc = s.k === "props" ? arg(s.doc) : spreadReadAt(s.read, s.source, slot, ctx)
+      }
+      for (const s of suppliers.slice(base + 1)) {
+        // Only optional spread keys remain after the base.
+        if (s.k === "props") continue
+        if (slot.optional) {
+          // Both sides are options of the same type: nothing earlier means the source's option is the value.
+          acc = acc === undefined ? s.read : `(match ${s.read} with | some v => some v | none => ${acc})`
         } else if (acc === undefined) {
-          throw new Error(`emitExpr: spreadMerge required field ${slot.name} has only an optional source`)
+          // A required slot whose every source is optional: `{ ...opt }` assigned to `{ p: T }` is a type error.
+          throw new Error(`ts-lean internal error: spreadMerge required field ${slot.name} has only optional sources (the checker rejects a required slot no source always supplies)`)
         } else {
-          acc = `(match ${read} with | some v => v | none => ${acc})`
+          acc = `(match ${s.read} with | some v => v | none => ${acc})`
         }
       }
       if (acc === undefined) {
-        if (!slot.optional) throw new Error(`emitExpr: spreadMerge required field ${slot.name} has no source`)
+        if (!slot.optional) throw new Error(`ts-lean internal error: spreadMerge required field ${slot.name} has no source (the checker rejects an object literal that misses a required property)`)
         acc = "none"
       }
       return `${projName(slot.name)} := ${acc}`
@@ -835,7 +847,7 @@ function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>,
       } else if (source.k === "spread") {
         const decl = recordDecl(source.value.type, ctx)
         if (decl === undefined && tupleOf(source.value.type, ctx) !== undefined) return refuse("TSL-E500", "the spread of a tuple into an object literal has no emission (a tuple is a product, not a record)")
-        if (decl === undefined) throw new Error("emitExpr: spreadMerge spread of a non-record")
+        if (decl === undefined) throw new Error("ts-lean internal error: spreadMerge spread of a non-record (the front refuses a spread of anything but a declared record, TSL-E103/E104/E106/E216; a tuple is refused above)")
         const e = emitExpr(source.value, ctx)
         bindings.push(...e.bindings)
         if (e.doc.k === "ident") {

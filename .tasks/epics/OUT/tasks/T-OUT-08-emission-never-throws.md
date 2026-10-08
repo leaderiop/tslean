@@ -3,7 +3,7 @@ id: T-OUT-08
 title: "translate() never throws an emitExpr invariant on valid TypeScript: a spread merge with an optional source lowers correctly, and the emission-throw sweep pins the class"
 phase: OUT
 lane: translate
-status: claimed
+status: in-progress
 owner: impl-T-OUT-08
 claimed_at: 2026-10-08T10:20:14Z
 size: M
@@ -15,6 +15,7 @@ touches:
   - "packages/translate/test/emission-throw-sweep.test.ts"
   - "packages/translate/test/spread-merge-optional.test.ts"
   - "packages/translate/test/fixtures/spread-merge-optional/**"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
