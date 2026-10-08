@@ -3,7 +3,8 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { afterAll, describe, expect, it, vi } from "vitest"
 
-import { catalogueImportFindings, findAll, main, formSpecFindings, idLiteralFindings, lex, lexBoth, MAX_NEST, MAX_READINGS, parseFormIds, selfTest, SPEC_SOURCES } from "../scripts/check-builtin-ids.mjs"
+import * as builtinIds from "../scripts/check-builtin-ids.mjs"
+import { assembledStats, catalogueImportFindings, findAll, main, formSpecFindings, idLiteralFindings, lex, lexBoth, MAX_NEST, parseFormIds, selfTest, SPEC_SOURCES } from "../scripts/check-builtin-ids.mjs"
 import { run as runStep83, title as step83Title } from "../scripts/check-steps/83-builtin-ids.mjs"
 
 const REPO = resolve(import.meta.dirname, "..")
@@ -457,14 +458,14 @@ describe("built-in id gate (scripts/check-builtin-ids.mjs, check step 83)", () =
     expect(idLiteralFindings(f, `const a = ${table(100)}\n`)).toEqual([])
     expect(idLiteralFindings(f, `const a = ${table(100)} + "x"\n`)).toEqual([])
     expect(idLiteralFindings(f, `const a = "lib:" + ${table(100)}\n`)).toEqual([])
-    const crowded = idLiteralFindings(f, `const a = ${table(20)} + ${table(20)}\n`)
-    expect(crowded).toHaveLength(1)
-    expect(crowded[0]).toMatch(/^packages\/cli\/src\/x\.ts:1: id-literal: .*cannot read/)
-    // every conditional operand doubles the readings: six are read, a seventh makes the chain unreadable
+    // T-BLT-30: two lookup tables, and any number of conditional operands, are not a finding (the readings are a set of matcher states, never counted)
+    expect(idLiteralFindings(f, `const a = ${table(20)} + ${table(20)}\n`)).toEqual([])
+    expect(idLiteralFindings(f, `const a = ${table(20)} + ${table(20)} + "lib:" + "es/"\n`)).toHaveLength(1)
     const ternaries = (n: number) => Array.from({ length: n }, () => '(c ? "a" : "b")').join(" + ")
     expect(idLiteralFindings(f, `const a = ${ternaries(6)} + "x:" + "es/"\n`)).toHaveLength(1)
     expect(idLiteralFindings(f, `const a = ${ternaries(6)}\n`)).toEqual([])
-    expect(idLiteralFindings(f, `const a = ${ternaries(7)}\n`)[0]).toMatch(/cannot read/)
+    expect(idLiteralFindings(f, `const a = ${ternaries(7)}\n`)).toEqual([])
+    expect(idLiteralFindings(f, `const a = ${ternaries(7)} + "x:" + "es/"\n`)).toHaveLength(1)
     const green = [
       '"a" + (b + "c")',
       "`${\"a\"}${\"b\"}`",
@@ -535,16 +536,18 @@ describe("built-in id gate (scripts/check-builtin-ids.mjs, check step 83)", () =
     const f = "packages/cli/src/x.ts"
     // review (T-BLT-28): MAX_NEST is the nesting the reader follows; one level more is a finding of its own, on harmless text too
     expect(MAX_NEST).toBe(64)
-    expect(MAX_READINGS).toBe(64)
+    // T-BLT-30: the readings bound is gone (readings are a set of matcher states, so nothing can exceed a count); only the nesting bound is a finding
+    expect("MAX_READINGS" in builtinIds).toBe(false)
     expect(idLiteralFindings(f, `const a = ${"(".repeat(MAX_NEST)}"x"${")".repeat(MAX_NEST)} + "y"\n`)).toEqual([])
     const deep = idLiteralFindings(f, `const a = ${"(".repeat(MAX_NEST + 1)}"x"${")".repeat(MAX_NEST + 1)} + "y"\n`)
     expect(deep).toHaveLength(1)
     expect(deep[0]).toMatch(/^packages\/cli\/src\/x\.ts:1: id-literal: .*cannot read/)
     // the line of a "cannot read" finding is the line of the operand that made the chain unreadable
-    const table = (n: number) => `[${Array.from({ length: n }, (_, k) => `"v${k}"`).join(", ")}][i]`
-    const crowded = idLiteralFindings(f, `const a = 1\nconst b = ${table(20)} +\n  ${table(20)}\n`)
-    expect(crowded).toHaveLength(1)
-    expect(crowded[0]).toMatch(/^packages\/cli\/src\/x\.ts:3: id-literal: .*cannot read/)
+    // (the 65th group opens on line 3: the finding names that line, not the line the chain starts on)
+    const lined = idLiteralFindings(f, `const a = 1\nconst b = ${"(".repeat(MAX_NEST)}\n  ("x")${")".repeat(MAX_NEST)}\n`)
+    expect(lined).toHaveLength(1)
+    expect(lined[0]).toMatch(/^packages\/cli\/src\/x\.ts:3: id-literal: .*cannot read/)
+    expect(lined[0]).not.toContain("ways")
     // a number is an operand that reads as empty, like a name: the chain goes on after it
     for (const text of ['"lib:" + 1 + "es/"', '"x:" + 1.5 + "es/"', '"lib:" + 0x10 + n + "es/"']) expect(idLiteralFindings(f, `const a = ${text}\n`), text).toHaveLength(1)
     // a call, a join or a group that is never closed is not a call: total, no finding where no fragment completes
@@ -587,6 +590,379 @@ describe("built-in id gate (scripts/check-builtin-ids.mjs, check step 83)", () =
     expect(gate(root).status).toBe(0)
   })
 
+  it("rule (a): a long run of independent conditional or logical values is not a finding, and a fragment behind it still is", () => {
+    const f = "packages/cli/src/x.ts"
+    const on = '${c ? "ON" : "OFF"}'
+    const status = (n: number, before = "", after = "") => `\`${before}${Array.from({ length: n }, (_, k) => `s${k}: ${on};`).join(" ")}${after}\``
+    // green: ordinary status lines, 2^n readings each, no fragment anywhere
+    for (const n of [7, 30, 200]) {
+      expect(idLiteralFindings(f, `const a = ${status(n)}\n`), `${n} conditionals in a template`).toEqual([])
+      expect(idLiteralFindings(f, `const a = ${status(n)} + "tail"\n`), `${n} conditionals then a piece`).toEqual([])
+    }
+    const element = (k: number) => [`c${k} ? "x" : "y"`, `p${k} || "x"`, `q${k} ?? "y"`, `c${k} && "z"`][k % 4]
+    for (const n of [10, 100]) expect(idLiteralFindings(f, `const a = [${Array.from({ length: n }, (_, k) => element(k)).join(", ")}]\n`), `${n} elements`).toEqual([])
+    const operands = (n: number) => Array.from({ length: n }, (_, k) => (k % 2 === 0 ? `(p${k} || "x")` : `(q${k} ?? "y")`)).join(" + ")
+    expect(idLiteralFindings(f, `const a = "a" + ${operands(80)}\n`)).toEqual([])
+    // green: the shape of each of the five external expressions that went red under T-BLT-28 (one expression each, never their text)
+    const shapes = [
+      // deepseek-harness scripts/check-workspace-constraints.ts:222: an array of spread conditionals
+      `const files = [\n  "lib/index.js",\n  ...m.exports?.["./invariant"] ? ["lib/invariant.js"] : [],\n  ...m.bin ? ["lib/bin.js"] : [],\n${Array.from({ length: 10 }, (_, k) => `  ...pick(m, "./s${k}") === "./lib/s${k}.js" ? ["lib/s${k}.js"] : [],`).join("\n")}\n  ...extras,\n]`,
+      // deepseek-harness scripts/persistence-changes.ts:643: strings and templates with a conditional each
+      `const lines = ['---', \`description: \${JSON.stringify(zh ? 'a' : 'b')}\`, 'kind: x', '', \`# \${c.id}\`, zh ? \`[E](\${c.id}.md) | z\` : \`E | [z](\${c.id}.zh.md)\`, \`- [\${zh ? 'a' : 'b'}](#d)\`, \`- [\${comp}](#c)\`, \`## \${zh ? 'a' : 'b'}\`, p?.a ?? PLACEHOLDER, '## ' + (zh ? 'a' : 'b'), p?.b ?? OTHER, \`## \${zh ? 'c' : 'd'}\`, zh ? 'n' : 'm'].join('\\n')`,
+      // better-auth packages/better-auth/src/api/routes/error.ts:24: a template with a logical default in every declaration
+      `const html = \`<style>\n${Array.from({ length: 12 }, (_, k) => `  --v${k}: \${custom?.k${k}?.x || "d${k}"};`).join("\n")}\n</style>\``,
+      // opentui packages/examples/src/core-plugin-slots-demo.ts:159: an array of templates, each with an ON / OFF conditional
+      `const content = [\n  "Demo",\n  "",\n${Array.from({ length: 9 }, (_, k) => `  \`Plugin ${k}: \${enabled${k} ? "ON" : "OFF"} (press ${k})\`,`).join("\n")}\n  "Press x to reset.",\n].join("\\n")`,
+      // Sanofi genai-front-web src/lib/pdf.ts:152: a stylesheet template with a conditional declaration per rule
+      `const css = \`\n${Array.from({ length: 14 }, (_, k) => `  .r${k} { color: red; \${printOptimized ? 'page-break-inside: avoid;' : ''} }`).join("\n")}\n  \${customCSS}\`;`,
+    ]
+    for (const [k, shape] of shapes.entries()) expect(idLiteralFindings(f, `${shape}\n`), `external shape ${k + 1}`).toEqual([])
+    // red: the same runs with a piece that completes a fragment before, after or inside them, at the right line and as "assembled"
+    const redLine = (text: string, label: string) => {
+      const found = idLiteralFindings(f, `const x = 1\n${text}\n`)
+      expect(found, label).toHaveLength(1)
+      expect(found[0], label).toMatch(/^packages\/cli\/src\/x\.ts:2: id-literal: .* assembled/)
+    }
+    for (const n of [7, 30, 200]) {
+      redLine(`const a = "lib:" + ${status(n, "es/")}`, `${n} conditionals after a piece, fragment completed by the template start`)
+      redLine(`const a = ${status(n, "", " lib:")} + "es/"`, `${n} conditionals before a piece`)
+      redLine(`const a = \`lib:${Array.from({ length: n }, (_, k) => `\${c${k} ? "a" : ""}`).join("")}es/\``, `${n} conditionals between the pieces of one template`)
+    }
+    redLine(`const a = "lib:" + [${Array.from({ length: 100 }, (_, k) => `c${k} ? "es/" : "q"`).join(", ")}].join("") + "x"`, "fragment inside an array of 100 conditionals")
+    redLine(`const a = "lib:" + [${Array.from({ length: 100 }, (_, k) => (k === 0 ? 'c ? "es/" : "q"' : element(k))).join(", ")}]`, "array of 100 conditionals, the first completes")
+    redLine(`const a = "lib:" + ${operands(80)} + "es/"`, "80 logical operands between the pieces")
+    redLine(`const a = ${Array.from({ length: 100 }, () => '(c ? "a" : "b")').join(" + ")} + "lib:" + (c ? "es/" : "")`, "a completing conditional after 100 independent ones")
+    // a fragment reachable through exactly one of 2^n readings is found without enumerating them
+    const pad = Array.from({ length: 100 }, () => '(c ? "q" : "r")').join(" + ")
+    redLine(`const a = ${pad} + (c0 ? "li" : "x") + (c1 ? "b:" : "y") + (c2 ? "e" : "z") + (c3 ? "s/" : "w")`, "exactly one of 2^104 readings")
+    redLine(`const a = ${[..."lib:es/"].map((ch, k) => `(c${k} ? "${ch}" : "0")`).join(" + ")}`, "one character per conditional, exactly one of 2^7 readings")
+    redLine(`const a = ${pad} + ${[..."x:es/"].map((ch, k) => `(c${k} ? "${ch}" : "0")`).join(" + ")} + ${pad}`, "exactly one reading, padding on both sides")
+    // the completed flag is sticky and the matcher state survives separators: a fragment found early is not lost by later, longer readings
+    redLine(`const a = "lib:" + "es/" + ${Array.from({ length: 100 }, () => '(c ? "a" : "b")').join(" + ")}`, "a fragment completed early stays found")
+    // 100 conditionals that can never read empty keep the halves of a fragment apart
+    expect(idLiteralFindings(f, `const a = (c ? "lib:" : "") + ${pad} + (c ? "es/" : "")\n`)).toEqual([])
+    // nesting is the only thing that cannot be read: 65 levels is a finding on the right line, 64 levels is green
+    expect(idLiteralFindings(f, `const a = ${"(".repeat(MAX_NEST)}"x"${")".repeat(MAX_NEST)} + "y"\n`)).toEqual([])
+    const deep = idLiteralFindings(f, `const x = 1\nconst a = ${"(".repeat(MAX_NEST + 1)}"x"${")".repeat(MAX_NEST + 1)} + "y"\n`)
+    expect(deep).toHaveLength(1)
+    expect(deep[0]).toMatch(/^packages\/cli\/src\/x\.ts:2: id-literal: .*cannot read/)
+    expect(deep[0]).not.toMatch(/ways|readings/)
+  })
+
+  it("rule (a): the cost is linear in the nesting, on every hostile shape", () => {
+    const shapes: Record<string, (n: number) => string> = {
+      'nested "a" + (': (n) => `${'"a" + ('.repeat(n)}"b"${")".repeat(n)}`,
+      "nested conditional in a chain": (n) => `"a" + ${'(c ? "a" : '.repeat(n)}"b"${")".repeat(n)}`,
+      "nested [..].join": (n) => `${"[".repeat(n)}"a"${'].join("")'.repeat(n)}`,
+      "nested ${": (n) => `${"`${".repeat(n)}"a"${"}`".repeat(n)}`,
+      "nested f(": (n) => `${"f(".repeat(n)}"a"${")".repeat(n)}`,
+      "flat chain": (n) => `${'"a" + '.repeat(n)}"b"`,
+      "flat chain of non-null operands": (n) => `${'"a" + x! + '.repeat(n)}"b"`,
+      "flat chain of unary operands": (n) => `${'"a" + -x + !y + typeof z + '.repeat(n)}"b"`,
+      "long array joined by a long separator": (n) => `[${'"a", '.repeat(n)}"b"].join(${'"s" + '.repeat(50)}"t")`,
+    }
+    for (const [name, make] of Object.entries(shapes)) {
+      const sizes = name.startsWith("long array") ? [2000, 4000, 8000] : [1500, 3000, 6000]
+      const [n1, n2, n4] = sizes.map((n) => assembledStats(make(n)).steps)
+      const tokens = (lex(make(sizes[0]!)) as unknown[]).length
+      // the counter is live and proportional to the input: at least one step per token pair, at most a small constant per token
+      expect(n1, name).toBeGreaterThan(tokens / 4)
+      expect(n1, name).toBeLessThan(tokens * 12)
+      // doubling the input at most about doubles the work, quadrupling at most about quadruples it
+      expect(n2 / n1, `${name}: 2n / n`).toBeLessThan(2.5)
+      expect(n4 / n1, `${name}: 4n / n`).toBeLessThan(5)
+    }
+    // the work per token does not grow with the nesting depth either: 6000 levels cost no more per token than 1500
+    const per = (n: number) => assembledStats(shapes['nested "a" + ('](n)).steps / n
+    expect(per(6000) / per(1500)).toBeLessThan(1.5)
+  })
+
+  it("rule (a): a unary, postfix, typeof, void, await, new or optional-chain operand does not end the chain", () => {
+    const f = "packages/cli/src/x.ts"
+    const red = [
+      '"lib:" + kind! + "es/"',
+      '"lib:" + x++ + "es/"',
+      '"lib:" + !x + "es/"',
+      '"lib:" + -x + "es/"',
+      '"lib:" + void 0 + "es/"',
+      '"lib:" + await x + "es/"',
+      '"lib:" + new Foo() + "es/"',
+      '"lib:" + x?.y + "es/"',
+      '"lib:" + (x)! + "es/"',
+      '"lib:" + x.y!.z + "es/"',
+      '"lib:" + typeof x + "es/"',
+      // the other prefix and postfix operators
+      '"lib:" + ~x + "es/"',
+      '"lib:" + +x + "es/"',
+      '"lib:" + ++x + "es/"',
+      '"lib:" + --x + "es/"',
+      '"lib:" + x-- + "es/"',
+      '"lib:" + delete o.k + "es/"',
+      '"lib:" + - -x + "es/"',
+      '"lib:" + + +x + "es/"',
+      '"lib:" + x?.[0] + "es/"',
+      '"lib:" + x?.(1) + "es/"',
+      '"lib:" + x?.y?.z! + "es/"',
+      '"lib:" + this.k + "es/"',
+      '"lib:" + /re/.source + "es/"',
+      '"lib:" + `${x}`.length + "es/"',
+      '"lib:" + tag`t` + "es/"',
+      '"lib:" + x! + "es/" + y!',
+      // a product operand reads as empty and the chain goes on (Decision 3: * / % ** belong to the operand and make it opaque)
+      '"lib:" + x * 2 + "es/"',
+      '"lib:" + x / 2 + "es/"',
+      '"lib:" + x % 2 + "es/"',
+      '"lib:" + x ** 2 + "es/"',
+      '"lib:" + 2 * -x! + "es/"',
+      '"lib:" + { k: 1 }.k + "es/"',
+      '"lib:" + function () { return "es/" }() + "es/"',
+      '"lib:" + class {} + "es/"',
+      '"lib:" + a! + b?.c + "es/"',
+      // the operand is a literal or a group behind an assertion: still read
+      '"lib:" + "es/"!',
+      '"lib:" + ("es/")!',
+      '"lib:"! + "es/"',
+      // inside a template substitution, a group, .concat and .join arguments
+      "`lib:${kind!}es/`",
+      "`lib:${-x}es/`",
+      "`lib:${x?.y}es/`",
+      '("lib:" + kind! + "es/")',
+      '(c ? "lib:" + kind! + "es/" : "")',
+      '"lib:".concat(kind!, "es/")',
+      '"lib:".concat(x?.y + "es/")',
+      '["lib:", kind!, "es/"].join("")',
+      '["lib:", -x, "es/"].join("")',
+      '["lib:", "es/"].join(kind!)',
+      '"lib:" + ["es/", kind!][0]',
+      '"lib:" + (kind! + "es/")',
+      '"lib:" + (x?.y) + "es/"',
+    ]
+    for (const text of red) {
+      const found = idLiteralFindings(f, `const a = ${text}\n`)
+      expect(found, text).toHaveLength(1)
+      expect(found[0], text).toMatch(/^packages\/cli\/src\/x\.ts:1: id-literal: .* assembled/)
+    }
+    // the line is the line of the first piece
+    const lined = idLiteralFindings(f, 'const a = 1\nconst b =\n  "lib:" +\n  kind! +\n  "es/"\n')
+    expect(lined).toHaveLength(1)
+    expect(lined[0]).toMatch(/^packages\/cli\/src\/x\.ts:3: /)
+    const green = [
+      '"a" + kind! + "b"',
+      '"a" + x++ + "b"',
+      '"a" + !x + "b"',
+      '"a" + typeof x + "b"',
+      `"a" + ${Array.from({ length: 50 }, (_, k) => ["kind!", "x++", "!x", "-x", "void 0", "await x", "new Foo()", "x?.y", "(x)!", "typeof x"][k % 10]).join(" + ")} + "b"`,
+      // the call-argument residue stays: a call's arguments are never read
+      '"lib:" + f("es/")',
+      '"lib:" + f(x)! + "x"',
+      '"lib:" + x(1).y("es/") + "x"',
+      '"lib:" + new Foo("es/") + "x"',
+      // a lower-precedence operator ends the chain
+      '"lib:" + x - "es/"',
+      '"lib:" - x + "es/"',
+      '"lib:" + x < "es/"',
+      '"lib:" + x == "es/"',
+      '"lib:" + x && "es/"',
+      '"lib:" + x ? "es/" : "q"',
+      '"lib:" + x, "es/"',
+      'y = "lib:" + x; z = "es/"',
+      '"lib:" + x\n++y\nconst w = "es/"',
+      'f("lib:" + x != "es/")',
+      '"lib:" + x! != "es/"',
+      's += "lib:"; s += "es/"',
+    ]
+    for (const text of green) expect(idLiteralFindings(f, `const a = ${text}\n`), text).toEqual([])
+    // a prefix `++` on a new line starts a new statement: the chain ended before it
+    expect(idLiteralFindings(f, 'const a = "lib:" + x\n++y\n+ "es/"\n')).toEqual([])
+    // `+ +x` is a binary plus then a unary plus; `x++ + y` a postfix then a binary plus
+    expect(idLiteralFindings(f, 'const a = "lib:" + +x + "es/"\n')).toHaveLength(1)
+    expect(idLiteralFindings(f, 'const a = "lib:" + x++ + "es/"\n')).toHaveLength(1)
+    expect(idLiteralFindings(f, 'const a = "lib:" + x ++ + "es/"\n')).toHaveLength(1)
+  })
+
+  it("rule (a): a word after a dot is a property name, and export default starts a regular expression", () => {
+    const f = "packages/cli/src/x.ts"
+    const red = [
+      "export default /x:es\\//.test(s)",
+      'o.in / 2 + "x/y" + "lib:es/m"',
+      'a?.in / 2 + "x/y" + "lib:es/m"',
+      ...["of", "void", "typeof", "new", "delete", "await", "yield", "else", "return", "default", "in", "case", "throw", "instanceof", "do"].map((word) => `o.${word} / 2 + "x/y" + "lib:es/m"`),
+      ...["in", "of", "return", "typeof"].map((word) => `a?.${word} / 2 + "x/y" + "lib:es/m"`),
+      'o.in! / 2 + "x/y" + "lib:es/m"',
+      'o.return++ / 2 + "x/y" + "lib:es/m"',
+      'o.typeof(a) / 2 + "x/y" + "lib:es/m"',
+      'o.if(a) / 2 + "x/y" + "lib:es/m"',
+      'class A extends ns.default {\n}\n/x:es\\//.test(s)',
+      // the keywords that must keep reading a regular expression
+      "return /x:es\\//.test(s)",
+      "typeof /x:es\\//",
+      "case 1: /x:es\\//",
+      "else /x:es\\//.test(s)",
+      "a ? b : /x:es\\//.test(s)",
+      "void /x:es\\//",
+      "throw /x:es\\//",
+      "x = a in /x:es\\//",
+      "export default /x:es\\//",
+      "switch (a) { default: /x:es\\//.test(s) }",
+      "...[/x:es\\//]",
+      "a?.b + /x:es\\//.test(s)",
+    ]
+    for (const text of red) {
+      const found = idLiteralFindings(f, `${text}\n`)
+      expect(found.length, text).toBeGreaterThanOrEqual(1)
+      expect(found[0], text).toMatch(/^packages\/cli\/src\/x\.ts:\d+: id-literal: /)
+    }
+    // false reds: the slash after a property name divides, and the comment stays a comment
+    const green = [
+      'o.return / 2 // "lib:es/"',
+      'o.in / 2 // "x:es/m"',
+      'a?.in / 2 // "lib:es/"',
+      'o.of / 2 // "lib:es/"',
+      'o.typeof / 2 // "lib:es/"',
+      'o.default / 2 // "lib:es/"',
+      'o.if (x) / 2 // "lib:es/"',
+      'o.while (x) / 2 // "lib:es/"',
+      'o.for (x) / 2 // "lib:es/"',
+      'o.with (x) / 2 // "lib:es/"',
+      'o.in++ / 2 // "lib:es/"',
+      'o?.return / 2 // "lib:es/"',
+      // a conditional whose true branch is the number .5 is not an optional chain, and the number divides
+      'a ?.5 / 2 : 1 // "lib:es/"',
+      'a ?.5 : 1 / 2 // "lib:es/"',
+      // a spread of a keyword-looking name still reads its expression
+      'f(...await g() / 2) // "lib:es/"',
+    ]
+    for (const text of green) expect(idLiteralFindings(f, `const v = ${text}\n`), text).toEqual([])
+    // token level: the slash after a property name is punctuation, after a keyword a regular expression
+    const slashKinds = (text: string) => (lex(text) as { type: string; text: string }[]).filter((t) => t.text.startsWith("/")).map((t) => t.type)
+    expect(slashKinds("o.in / 2")).toEqual(["p"])
+    expect(slashKinds("a?.in / 2")).toEqual(["p"])
+    expect(slashKinds("o.default / 2")).toEqual(["p"])
+    expect(slashKinds("a ?.5 : 1 / 2")).toEqual(["p"])
+    expect(slashKinds("x in /a/")).toEqual(["re"])
+    expect(slashKinds("export default /a/")).toEqual(["re"])
+    expect(slashKinds("[...in / 2]")).toEqual(["re"])
+    // the optional chain is two tokens, `?.5` is a conditional and a number
+    expect((lex("a ?.5 : 1") as { text: string }[]).map((t) => t.text)).toEqual(["a", "?", ".", "5", ":", "1"])
+    expect((lex("a?.in") as { text: string }[]).map((t) => t.text)).toEqual(["a", "?", ".", "in"])
+    // a header keyword after a dot opens no header, and a block keyword after a dot opens no block
+    expect(slashKinds("o.if (a) /x/ 2")).toEqual(["p", "p"])
+    expect(slashKinds("if (a) /x/.test(b)")).toEqual(["re"])
+  })
+
+  it("rule (a): the lexer misreads that remain are fixed or listed in the header, and each is pinned", () => {
+    // the verdict of the TypeScript 5.9 parser (the regular-expression literals it reads) for each spelling, and the lexer's
+    const regexes = (text: string) => (lex(text) as { type: string; text: string }[]).filter((t) => t.type === "re").map((t) => t.text)
+    const fixed: [string, string[]][] = [
+      // a function or class expression is an expression: its `}` ends an expression, so the slash divides
+      ["x = async function () {}\n/re/.test(x)", []],
+      ["x = function () {}\n/re/.test(x)", []],
+      ["x = async function () {} / 2 / 3", []],
+      ["x = function () {} / 2 / 3", []],
+      ["x = function f() {} / 2 / 3", []],
+      ["x = class {} / 2 / 3", []],
+      ["x = class A {} / 2 / 3", []],
+      ["x = class A extends B {} / 2 / 3", []],
+      ["(function () {} / 2 / 3)", []],
+      ["f(function () {} / 2 / 3)", []],
+      ["x = [function () {} / 2 / 3]", []],
+      ["x = a || function () {} / 2 / 3", []],
+      ["return function () {} / 2 / 3", []],
+      ["new function () {} / 2 / 3", []],
+      ["new class {} / 2 / 3", []],
+      ["x = function (): { a: number } {} / 2 / 3", []],
+      ["x = function <T extends { a: 1 }>(): T {} / 2 / 3", []],
+      ["x = class A<T extends { a: 1 }> {} / 2 / 3", []],
+      ["x = class extends mixin({ a: 1 }) {} / 2 / 3", []],
+      ["x = { m() {} } / 2 / 3", []],
+      // a declaration ends a statement: the next line may start a regular expression
+      ["function f() {}\n/re/.test(x)", ["/re/"]],
+      ["function () {}\n/re/.test(x)", ["/re/"]],
+      ["async function () {}\n/re/.test(x)", ["/re/"]],
+      ["async function f() {}\n/re/.test(x)", ["/re/"]],
+      ["class {} / 2 / 3", ["/ 2 /"]],
+      ["class A {} / 2 / 3", ["/ 2 /"]],
+      ["class A {}\n/re/.test(x)", ["/re/"]],
+      ["export default async function () {}\n/re/.test(x)", ["/re/"]],
+      ["export default function () {}\n/re/.test(x)", ["/re/"]],
+      ["export default class {}\n/re/.test(x)", ["/re/"]],
+      ["export default function () {} / 2 / 3", ["/ 2 /"]],
+      ["export default (function () {}) / 2 / 3", []],
+      ["if (a) function f() {}\n/re/.test(x)", ["/re/"]],
+      ["export async function f() {}\n/re/.test(x)", ["/re/"]],
+      ["abstract class A {}\n/re/.test(x)", ["/re/"]],
+      ["declare function f(): void\n/re/.test(x)", ["/re/"]],
+      ["function f(): { a: number } {}\n/re/.test(x)", ["/re/"]],
+      ["{}\nfunction g() {}\n/re/.test(x)", ["/re/"]],
+      // yield and await are keywords in a generator, an async function and every module
+      ["function* g() { yield /re/ }", ["/re/"]],
+      ["async function f() { await /re/ }", ["/re/"]],
+      ["const f = async () => await /re/", ["/re/"]],
+    ]
+    for (const [text, want] of fixed) expect(regexes(text), text).toEqual(want)
+    // the lexer cannot know: a function after `:` is an expression (`k: function`, `a ? b : function`) or a declaration (`case 1: function`)
+    for (const text of ["x = a ? b : function () {} / 2 / 3", "o = { k: function () {} / 2 / 3 }", "x = a ? b : class {} / 2 / 3"]) {
+      expect(lexBoth(text).alts, text).toHaveLength(1)
+    }
+    expect(lexBoth("case 1: function f() {}\n/re/.test(x)").alts).toHaveLength(1)
+    // ... and a fragment behind either reading is found
+    expect(idLiteralFindings("packages/cli/src/x.ts", "x = a ? b : function () {}\n/x:es\\//.test(s)\n")).toHaveLength(1)
+    // the residue: yield and await as plain identifiers (a script, never a module) are read as keywords
+    const residue: [string, string[], string[]][] = [
+      ["yield / 2 / 3", ["/ 2 /"], []],
+      ["await / 2 / 3", ["/ 2 /"], []],
+    ]
+    for (const [text, got, parser] of residue) {
+      expect(regexes(text), text).toEqual(got)
+      expect(regexes(text), text).not.toEqual(parser)
+    }
+    // the header names exactly the residue and none of the fixed spellings
+    const header = readFileSync(join(REPO, "scripts/check-builtin-ids.mjs"), "utf8").split("\n").filter((line) => /^ \*/.test(line)).map((line) => line.replace(/^ \*\s*/, "")).join(" ")
+    const bullet = (start: string, end: string) => header.slice(header.indexOf(start), header.indexOf(end))
+    const named = (text: string) => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1])
+    const keywordBullet = bullet("- the words yield and await", "- operands the reader does not read")
+    expect(named(keywordBullet)).toEqual(["yield / 2", "await / 2"])
+    expect(residue.map(([text]) => text.replace(/ \/ 3$/, ""))).toEqual(named(keywordBullet))
+    const residueText = bullet("Closed residue", "The assembled-text check does not run")
+    for (const fixedSpelling of ["x = class {} / 2", "x = function () {} / 2", "async function () {}", "export default /", "o.in / 2", "o.return"]) expect(residueText, fixedSpelling).not.toContain(fixedSpelling)
+    // the covered list names the new capabilities
+    const covered = bullet("Covered spellings", "Closed residue")
+    for (const spelling of ['"lib:" + kind! + "es/"', "o.in / 2", "export default /re/", "x = class {} / 2", "x = function () {} / 2"]) expect(covered, spelling).toContain(spelling)
+  })
+
+  it("rule (a): the new readings run in a planted file of the sandbox gate", () => {
+    const conditionals = (n: number) => Array.from({ length: n }, () => '(c ? "a" : "b")').join(" + ")
+    const red = [
+      'export const h1 = "lib:" + kind! + "es/"',
+      'export default /x:es\\//.test(s)',
+      'export const h3 = o.in / 2 + "x/y" + "lib:es/m"',
+      `export const h4 = ${conditionals(100)} + "lib:" + (c ? "es/" : "")`,
+      'export const h5 = "lib:" + typeof x + "es/"',
+      'export const h6 = a?.return / 2 + "x/y" + "lib:es/m"',
+    ]
+    for (const plant of red) {
+      const root = sandbox()
+      const file = join(root, FRONT_FILE)
+      const before = readFileSync(file, "utf8")
+      writeFileSync(file, `${before}\n${plant}\n`)
+      const line = before.split("\n").length + 1
+      const result = gate(root)
+      expect(result.status, plant).toBe(1)
+      expect(result.stderr, plant).toContain(`${FRONT_FILE}:${line}: id-literal`)
+    }
+    const green = [
+      `export const k1 = \`${Array.from({ length: 30 }, (_, k) => `s${k}: \${c ? "ON" : "OFF"}`).join(" ")}\``,
+      'export const k2 = o.return / 2 // "lib:es/"',
+      'export const k3 = "a" + kind! + "b"',
+      `export const k4 = [${Array.from({ length: 100 }, (_, k) => `c${k} ? "x" : "y"`).join(", ")}]`,
+    ]
+    const root = sandbox()
+    const file = join(root, FRONT_FILE)
+    writeFileSync(file, `${readFileSync(file, "utf8")}\n${green.join("\n")}\n`)
+    const result = gate(root)
+    expect(result.status, result.stderr).toBe(0)
+  })
+
   it("self-test: every new capability has a red and a green sample", () => {
     const source = readFileSync(join(REPO, "scripts/check-builtin-ids.mjs"), "utf8")
     const samples = [...source.matchAll(/expect\("([^"]+)"/g)].map((m) => m[1])
@@ -604,6 +980,17 @@ describe("built-in id gate (scripts/check-builtin-ids.mjs, check step 83)", () =
       "a: a substitution that holds a name",
       "a: id split through a conditional",
       "a: a call's arguments are not read",
+      "a: many independent conditionals are not a finding",
+      "a: a fragment behind many conditionals is found",
+      "a: id split through a non-null operand",
+      "a: id split through a unary operand",
+      "a: a lower-precedence operator ends the chain",
+      "a: a keyword after a dot is a property name",
+      "a: a division after a keyword property name",
+      "a: export default starts a regular expression",
+      "a: a function expression is an expression",
+      "a: a class expression is an expression",
+      "a: a function declaration is a statement",
     ]) expect(samples, name).toContain(name)
     expect(selfTest()).toEqual([])
   })
