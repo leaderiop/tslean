@@ -32,6 +32,7 @@
 | C06.6 | The encoder and `reify` share a wire contract no module owns (`__result` spelled ×4, dual binding, bare-name fallback) | **T-RUN-05** |
 | C06.7 | The DRT oracle protocol has no post-state channel, so declared-mutated declarations are harness failures and backward functions cannot be validated | **T-RUN-06** |
 | C06.8 | A fault that belongs to no call (an unhandled rejection or timer throw after a call returned) is attributed to the next head call as `runner: died` and a neighbour's completed reply can be lost; D-06 does not say what a no-owner fault becomes | **T-RUN-08** |
+| C06.11 | `scripts/drt-mutation.mjs` has no post-state mutant class (a dropped write-back, a stale throw-path post-state, swapped post-states, a short post list), and the committed corpus has no backward function to mutate | **T-RUN-11** |
 
 ## Task graph
 
@@ -83,6 +84,7 @@ flowchart LR
 **Filed later (PROTOCOL §6.5).**
 - **T-RUN-07** (regenerate `.reports/tsl/drt/mutation.json`, filed 2026-10-04) now runs after every epic that can change the corpus text, because the full regeneration takes about 6 hours at `--jobs 3` and a report made before a later corpus change is stale again; it also carries the staleness gate (see its file). T-RUN-EXIT depends on it.
 - **T-RUN-08** (a fault that belongs to no call; D-06 Amendment A1 plus the runner change; filed 2026-10-05 from the T-RUN-01 reviewer's open D-06 question, previously prose in the T-RUN-01 handoff only) depends on T-RUN-01 and touches only `drt/src/tsrunner.ts` and its tests, so it overlaps no other open task. T-RUN-EXIT depends on it.
+- **T-RUN-11** (a post-state mutant class in `scripts/drt-mutation.mjs`, filed 2026-10-08 from the T-RUN-06 implementer's follow-ups) follows T-RUN-06 and precedes T-RUN-07, which regenerates the report and must hash the synthetic backward program the class targets; T-RUN-EXIT depends on it.
 
 **Cross-epic edges (added by the planner):**
 - T-RUN-01 edits `packages/drt/test/run.test.ts` (in `touches`), which constructs `ModuleWorker` at `:131, :243, :259`. T-PIPE-05 later moves that file's corpus section into `packages/cli/test/drt-gate.test.ts`; the edge `T-PIPE-05 depends_on T-RUN-01` orders them (critical path unchanged).

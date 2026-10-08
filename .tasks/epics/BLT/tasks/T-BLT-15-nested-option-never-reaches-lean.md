@@ -37,6 +37,8 @@ TSIR types `xs[i]` as `W | undefined` (`option W`) both when `xs: W[]` (out of r
 
 The same nesting is possible at every row whose result is "an element or `undefined`" for a container whose element is optional (`ELEMENT_READERS` in the catalogue: `find`, `findLast`, `at`, `pop`, `shift`, `Map#get`). This task audits them as a class instead of fixing `index` alone.
 
+> **Updated 2026-10-08 under PROTOCOL §6.5** (T-BLT-12 implementer's open item 3, confirmed by a reproduction on `main` @ 4db179b9): an `index` read through an optional chain, `xs[i]?.[0]` with `xs: (number[] | undefined)[]`, is emitted as `Option.bind (TsLean.Array.getIndex xs i) (fun present_N => TsLean.Array.getIndex present_N (TsLean.JsNum.int 0))`: `getIndex xs i` is `Option (Option (List _))`, so the bind's function receives an `Option (List _)` where it expects a `List _` and Lean rejects it (loud, never a silent value). It is this task's nested option (the `index` case's chain branch, not the `field` case), so the chain rows below include it.
+
 ## Findings addressed
 - **C03.16** (new, `.tasks/FINDINGS.md`): closed in full.
 
@@ -71,6 +73,7 @@ The same nesting is possible at every row whose result is "an element or `undefi
 Tests (`nested-option.test.ts`, Lean-compiled through `lean()`; Node values computed fresh):
 - `pick(xs: ({ readonly a: number } | undefined)[], i: number): number | undefined` = `xs[i]?.a`: element present, element `undefined`, index out of range, negative index (also pins T-BLT-13).
 - `plain(xs: (number | undefined)[], i: number)` = `xs[i]` and `xs[i] ?? 0`.
+- `firstOf(xs: (number[] | undefined)[], i: number): number | undefined` = `xs[i]?.[0]` (the index-on-chain-receiver spelling): element present with a first element, element present and empty, element `undefined`, index out of range, negative index; it must elaborate and agree with Node (on `main` Lean rejects the `Option.bind`).
 - `chainLen(xs: (number[] | undefined)[], i)` = `xs[i]?.length ?? 0` (T-BLT-10 composition) and `xs[i]?.map(f)` (T-BLT-12 composition, skipped with a pointer if T-BLT-12 is not merged).
 - `found(xs: (string | undefined)[])` = `xs.find(x => x === undefined)` and `xs.pop()`: the audited element-reader rows.
 - `lookup(m: Map<string, number | undefined>, k)` = `m.get(k)?.toFixed(0)` style: present-with-value, present-with-undefined, absent.
@@ -92,7 +95,7 @@ Tests (`nested-option.test.ts`, Lean-compiled through `lean()`; Node values comp
 - [ ] The test fails on the pre-change `expr.ts` with a Lean type mismatch on the nested option (control recorded in the handoff).
 - [ ] `rg -n "Option \\(Option" lean/TsLeanCorpus packages/translate/test/fixtures` -> no match in emitted Lean (a match only in a comment or a documented refusal test).
 - [ ] The audit table (Deliverable 3) is in the handoff, one test row per element-reader row.
-- [ ] Mutation expectations, each recorded with KILLED or SURVIVED and a reason for any survivor: (M1) remove the flatten in `emitIndex` KILLED by `pick`/`plain`; (M2) flatten when the element is not an option (`Option.join` on `Option T`) KILLED by Lean elaboration of the `number[]` rows in `plain`; (M3) flatten the chain a second time in the T-BLT-12 helper KILLED by the `xs[i]?.map(f)` row; (M4) drop the flatten for `find` KILLED by `found`; (M5) drop it for `Map#get` KILLED by `lookup`; (M6) delete the structural guard KILLED by the refusal row; (M7) distinguish element-`undefined` from absent (`some none`) KILLED by the element-`undefined` rows.
+- [ ] Mutation expectations, each recorded with KILLED or SURVIVED and a reason for any survivor: (M1) remove the flatten in `emitIndex` KILLED by `pick`/`plain`; (M2) flatten when the element is not an option (`Option.join` on `Option T`) KILLED by Lean elaboration of the `number[]` rows in `plain`; (M3) flatten the chain a second time in the T-BLT-12 helper KILLED by the `xs[i]?.map(f)` row; (M4) drop the flatten for `find` KILLED by `found`; (M5) drop it for `Map#get` KILLED by `lookup`; (M6) delete the structural guard KILLED by the refusal row; (M7) distinguish element-`undefined` from absent (`some none`) KILLED by the element-`undefined` rows; (M8) the chain branch of `index` binds over the unflattened read KILLED by `firstOf`.
 - [ ] `pnpm exec vitest run packages/translate` exits 0 and `git diff --stat` shows no change under `fixtures/golden/`, `lean/TsLeanCorpus/`, `packages/cli/test/golden/` (generators only, with the D-11 justification, if anything moves).
 - [ ] `pnpm check` exits 0
 - [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`)

@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-RUN-01, T-BLT-EXIT, T-FLOW-EXIT, T-OUT-EXIT, T-CHK-EXIT, T-VAL-EXIT, T-CLAIM-EXIT, T-NAME-EXIT, T-SRC-EXIT, T-REF-EXIT, T-BUG-EXIT]
+depends_on: [T-RUN-01, T-RUN-11, T-BLT-EXIT, T-FLOW-EXIT, T-OUT-EXIT, T-CHK-EXIT, T-VAL-EXIT, T-CLAIM-EXIT, T-NAME-EXIT, T-SRC-EXIT, T-REF-EXIT, T-BUG-EXIT]
 human_gate: null
 touches:
   - ".reports/tsl/drt/mutation.json"
@@ -39,6 +39,8 @@ Found by T-RUN-01 (gap per PROTOCOL 6.5). T-OUT-01 changed the corpus hash (`7c1
 T-BLT-13 (merged) re-pointed the bracket read from `atIndex`/`atIdx` to `getIndex`/`JsString.get`; this changed the generated text and hash of `FieldPathProject`, `FieldPathShape` and `SimplifyPolicy` (`lean/TsLeanCorpus/Apps/*`), and made `simplify:const-1:1` and `simplify:const-1:3` change from `survived (equivalent)` to `outside-only` (the mutated `flattened[-1]` fails the model while the original returns a value). T-BLT-13 removed the two now-false `EQUIVALENT` entries from `scripts/drt-mutation.mjs`. Measured by its implementer and reviewer with `--only` on the three modules (68 mutants, same ids): totals move equivalent 8 -> 6 and outside-only +2, killed unchanged, score stays 100 %. The committed report is therefore stale on three counts: the corpus hash (T-OUT-01 and T-BLT-13), the Lean record-type spelling (T-OUT-01), and `original`/`line` text of those modules.
 
 A full regeneration is 290 mutants and took about 6 hours at `--jobs 3` under load (T-BLT-13 started one and stopped it as too long). Any later task that changes the corpus text makes the result stale again, so this task is ordered after the exit task of every epic that can change it: BLT (bracket and optional-chain lowering, facade rows), FLOW (conversion points, flow facts), OUT (outcomes, linking), CHK (type mapping, record identity, tuples), VAL (codecs, generator), CLAIM (report hashes), and also NAME (Lean spelling), SRC (freshness, over-refusal), REF and BUG (refusals). Its place at the end of the corpus-changing work is decided by `depends_on`, not by whoever claims first.
+
+> **Extended 2026-10-08 under PROTOCOL §6.5** (T-RUN-06 follow-up; existing task extended, no new task): T-RUN-11 adds a post-state mutant class to `scripts/drt-mutation.mjs` and puts the synthetic backward program it targets into `corpusFiles`. This task therefore runs after T-RUN-11, regenerates the report with the new `post-*` mutants (record their statuses in the handoff), and its `--check-fresh` digest is whatever `corpusFiles` enumerates, so a change to that program makes the report stale. T-RUN-06 deliberately left the report alone (its acceptance says "same counts as before"); the staleness it did not touch is this task's.
 
 ## Findings addressed
 - C06.1: keeps the runner's mutation evidence current (T-RUN-01 acceptance "same counts as the baseline").
