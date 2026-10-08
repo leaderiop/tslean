@@ -64,6 +64,13 @@ const ROWS: readonly Row[] = [
   { fn: "whenReqOpt", args: [false, R(1), O(2), O()] },
   { fn: "whenReqOpt", args: [false, R(1), O(2), O(4)] },
   { fn: "whenReqOpt", args: [true, R(1), O(), O(4)] },
+  // two required sources: the later one wins (reviewer addition: kills "the first always-supplying source is the base")
+  { fn: "reqReq", args: [R(1), R(2)] },
+  { fn: "optReqReq", args: [O(5), R(1), R(2)] },
+  { fn: "optReqReq", args: [O(), R(1), R(2)] },
+  // an explicit property after an optional spread overrides it
+  { fn: "reqThenProps", args: [R(1), O(2)] },
+  { fn: "reqThenProps", args: [R(1), O()] },
   // a conditional spread of the required source after two optional ones
   { fn: "whenOptOptReq", args: [true, O(5), O(6), R(2), R(3)] },
   { fn: "whenOptOptReq", args: [false, O(), O(), R(2), R(3)] },

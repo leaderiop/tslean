@@ -87,3 +87,23 @@ export function whenReqOpt(c: boolean, a: Req, b: Opt, b2: Opt): Out {
 export function whenOptOptReq(c: boolean, a: Opt, b: Opt, c2: Req, d: Req): Out {
   return { ...a, ...(c ? b : b), ...(c ? c2 : d) }
 }
+
+// Reviewer addition (T-OUT-08 review): two REQUIRED sources, the later one wins (the base is the LAST always-supplying source).
+//@ exact a
+//@ exact b
+export function reqReq(a: Req, b: Req): Out {
+  return { ...a, ...b }
+}
+
+//@ exact a
+//@ exact b
+//@ exact c
+export function optReqReq(a: Opt, b: Req, c: Req): Out {
+  return { ...a, ...b, ...c }
+}
+
+//@ exact a
+//@ exact b
+export function reqThenProps(a: Req, b: Opt): Out {
+  return { ...a, ...b, p: 3 }
+}

@@ -61,6 +61,22 @@ describe("every remaining emission invariant of the translator is real (T-OUT-08
     expect(() => translateOne({ stmts: [loop([stmt({ k: "return", value: null })])] })).toThrow("ts-lean internal error: `return` inside a `for` initialiser or update")
   })
 
+  it("stmt.ts: a `break`/`continue` from a `for` update to an enclosing loop has no Lean jump; TypeScript has no statement in an update (reviewer addition)", () => {
+    const outer = (word: string): TsirStmt =>
+      stmt({
+        k: "loop",
+        kind: "for",
+        init: [],
+        cond: null,
+        update: [],
+        body: [stmt({ k: "loop", kind: "for", init: [], cond: null, update: [stmt({ k: word, label: "o" })], body: [], label: null })],
+        label: "o",
+      })
+    for (const word of ["break", "continue"]) {
+      expect(() => translateOne({ stmts: [outer(word)] }), word).toThrow(`ts-lean internal error: \`${word}\` to loop`)
+    }
+  })
+
   it("shapes.ts: one shape name for two different structures is an internal error (an 8-hex-digit collision), never a merge", () => {
     const mod = moduleOf("input.ts", { types: [record("Point", [{ name: "x", type: NUM, optional: false }])], functions: [functionOf("input.ts", "f", { result: NUM, body: [] })] })
     const names = leanNames(indexProgram([mod]), "TsLeanCorpus")
