@@ -3,9 +3,9 @@ id: T-CHK-22
 title: "A `switch` with only a default arm emits well-formed Lean (no dangling `else`), whether or not the TSIR is synthetic"
 phase: CHK
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-CHK-22
+claimed_at: 2026-10-08T10:20Z
 size: S
 priority: normal
 depends_on: [T-CHK-06, T-BLT-08, T-BLT-15, T-OUT-03]
