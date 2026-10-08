@@ -3,7 +3,7 @@ id: T-OUT-08
 title: "translate() never throws an emitExpr invariant on valid TypeScript: a spread merge with an optional source lowers correctly, and the emission-throw sweep pins the class"
 phase: OUT
 lane: translate
-status: in-progress
+status: review
 owner: impl-T-OUT-08
 claimed_at: 2026-10-08T10:20:14Z
 size: M
@@ -98,3 +98,33 @@ relates: [T-OUT-01, T-FLOW-05, T-P0-25, T-BLT-12, T-BLT-14]
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-08T10:50Z · impl-T-OUT-08 · in-progress → review
+- Did: `packages/translate/src/expr.ts` `emitSpreadMerge`: each record slot is decided by the LAST source that always supplies it (an explicit `props` entry or a required key of a spread record); sources before it are not consulted, optional spread keys after it refine in order (`match read with | some v => v | none => <earlier>`). The `lets`/`when` structure and binding order are untouched. The three remaining spreadMerge invariants (non-record type, spread of a non-record, required slot with no source / only optional sources) and the NumOp row throw now carry the `ts-lean internal error:` prefix; no `emitExpr:` throw is left (`rg -n 'throw new Error\("emitExpr:' packages/translate/src` -> no match). New: `test/spread-merge-optional.test.ts` + `fixtures/spread-merge-optional/{input.ts,tsconfig.json}` (30 Node-vs-Lean `#guard` rows, values from importing the fixture; fixtures use `//@ exact` because R-Exact refuses a non-first spread of a non-exact value); `test/emission-throw-sweep.test.ts` (6 tests). `vitest.config.ts`: the new Lean-spawning test added to SPAWNING_TESTS (rule (d)); the path was added to this task's `touches` (check-plan valid). No existing test pinned the old message (`rg "has only an optional source" packages` only finds a doc comment of the new test).
+- Acceptance: `pnpm exec vitest run packages/translate/test/spread-merge-optional.test.ts packages/translate/test/emission-throw-sweep.test.ts packages/translate/test/spread-merge.test.ts packages/front/test/spread-merge.test.ts` exit 0 (23 tests); control: with main's expr.ts the two new spread-merge-optional tests FAIL, `translate()` throws `emitExpr: spreadMerge required field p has only an optional source`; `gen-corpus-lean|gen-tsir-goldens|gen-loop-examples|gen-lean-grids|gen-lean-tokens --check` exit 0 x5 (byte-identical: no golden, corpus, digest or DRT report moves, so no DRT run); `node scripts/check-builtin-ids.mjs` exit 0; `pnpm typecheck:packages` exit 0 (after a first full check failed step 60 on a flatMap union type, fixed in b12505d1); ONE full `pnpm check` on HEAD b12505d1 exit 0, ratchet "8907 tests, 0 unexpected failure(s), 3 known failure(s)" (the 3 evaluate-decision differential KNOWN-FAILURE lines), steps 50-53 (lake library, tests+axiom audit, examples, loop examples) ok, load 9-23 during the run. `node scripts/check-plan.mjs` exit 0 (trackers stale on the branch by design).
+- Tree: ddec15011e70c08c20406f62cea932ce54743a30 (code tree at b12505d1; this commit adds only the task file); base 7dcb3a41 (main at worktree creation).
+- Baseline-only: no
+- Probes: spread-merge-optional (Node vs Lean): M1 restore the left-to-right early throw (main's expr.ts) KILLED; M2 an optional source before the required one wins (refine over every non-base supplier) KILLED; M3 ignore optional sources after the base KILLED (also by the old spread-merge.test.ts); M4 `when` else-branch emitted from the then-branch KILLED; an equivalent mutant (base = max(base,i)) SURVIVED by construction. Sweep: NumOp guard removed KILLED; non-record spread turned into a refusal KILLED; missing source defaulted to `none` KILLED. An extra mutant "first required supplier is the base" is caught only by the old `required overlap` row of spread-merge.test.ts (the new fixture has no required-required row; kept as is).
+- Regenerated artifacts: unchanged (all five generators byte-identical; corpus digest untouched). Census `cmp` NOT run: the default census is front-only and this diff touches neither packages/front nor packages/tsir (`git diff main --stat` lists only translate/src/expr.ts, tests, fixtures, vitest.config.ts, this file), so it is identical by construction; nothing was written under ../qadi. Lake: no Lean file changed; the lake library/tests/examples steps ran inside the full check (ok).
+- Flakes: none
+- Evidence: commits 703ffae4, b12505d1 on tsl/T-OUT-08-emission-never-throws.
+- Deviations: (1) `vitest.config.ts` added to `touches` (SPAWNING_TESTS rule (d)). (2) Census cmp skipped with the justification above. (3) Deliverable 2 sites in files outside `touches` were all classified unreachable/invariant or non-TS-input, so no file there changed and no follow-up task is needed. (4) The fix is a forward fold restricted to start at the last always-supplying source, equivalent to the backward fold of the task text.
+- Open: Deliverable 4 decision: NO containment. An internal-invariant throw still aborts `translate()` (a swallowed invariant would hide a front bug); every invariant below is pinned so it cannot be reached from the front. Gaps: stmt.ts:262 (`break`/`continue` crossing an inline frame with no Lean jump) and stmt.ts:282 (jump to unknown loop id) cannot be built by hand (targets are always frames of the flow stack), covered only by loops.test.ts positives; type-decls.ts:153 (non record/union member in a recursive group): an enum has no outgoing reference so it cannot be in a cycle, an alias is expanded away before, no hand-built TSIR can express it. C10.7 is closed by this task (fixture + sweep).
+  Throw inventory (rg "throw new Error\(" packages/translate/src; "pin" = test in emission-throw-sweep.test.ts):
+  | site | class | reached from valid TS? / test |
+  |---|---|---|
+  | expr.ts NumOp row (:267) | invariant | schema NumOps all in NUM_OP_TABLE; pin (and `satisfies Record<NumOp,1>` list) |
+  | expr.ts :315, :332, types.ts :72 (option none both) | invariant | front refuses it (TSL-E2xx); pin on a param type and an expression |
+  | expr.ts spreadMerge "only an optional source" | WAS REACHABLE (`{...opt, ...req}`, first position non-exact or exact params) | fixed; now internal error for a required slot with only optional sources (type error in TS); pin + 30 fixture rows |
+  | expr.ts spreadMerge "no source" / "needs a record type" / "spread of a non-record" | invariant | front refuses unions (E103), index signatures (E106), arrays (E104), generics (E122), `T|undefined`/string/function (E216), null/undefined (E100); a tuple is a translator refusal (E500). Probed through the front; pins for all three |
+  | refusal.ts assertNever (:55) | invariant (D-05: unknown node kind) | pin with an unknown expression kind |
+  | stmt.ts :239 return in for init/update | invariant | the front refuses a block lambda in a for head (TSL-E213, probed); pin |
+  | stmt.ts :262, :282 | invariant | see gaps |
+  | shapes.ts :133 shape name collision | invariant (2^-32 hash) | pin with a seeded sink |
+  | print.ts :148 lone surrogate in a Lean String literal | invariant | callers route through jsStringTerm (lone-surrogate-literals.test.ts); probed keys, case labels, tags, consts: emitted or refused, never thrown |
+  | type-decls.ts :153 | invariant | see gaps |
+  | oracle.ts :85, codec.ts :44 (not a declaration id) | invariant | ids come from the TSIR id constructors (branded types) |
+  | lean-names.ts :116 checkModuleCollision | test-only helper, not called by the product | n/a |
+  | lean-names.ts :340 `bug`, :347 root problem, sourcemap.ts :81 `bug` | invariant / caller configuration (invalid Lean root option, not TS input) | n/a |
+  backward.ts sites listed at filing no longer exist (T-OUT-03).
+- Next: reviewer: re-run the two new test files, the five generators, check-plan on main after merge; merge, regenerate both trackers, remove the worktree ../tsl-T-OUT-08.
