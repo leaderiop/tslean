@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: critical-path
-depends_on: [T-CLAIM-06, T-TRK-19, T-BLT-19]
+depends_on: [T-CLAIM-06, T-BLT-19]
 human_gate: null
 touches:
   - "packages/cli/src/claims.ts"
