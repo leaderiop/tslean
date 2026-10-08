@@ -43,6 +43,8 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | C09.27 | **Red main.** The translate tuples test pins `TSL-E217` for a call of a rest signature after T-CHK-21 made it `TSL-E230` (the cheap gate missed it) | T-CHK-27 |
 | C09.29 | **Soundness-adjacent.** A named interface or object type with a call or construct signature maps to a `ref` to an empty record and the signature is dropped | T-CHK-29 |
 | C09.30 | **Soundness-adjacent.** `mapType` maps only `callSignatures[0]`: a later (rest) overload is hidden | T-CHK-30 |
+| C09.31 | **Latent soundness.** A case-ful `switch` re-emits its scrutinee in every arm test (N+1 evaluations; `==`) | T-CHK-31 |
+| C09.32 | **Silent wrong value.** A non-last `default` that falls through into the next case is extracted without refusal; Lean never runs the next case | T-CHK-32 |
 | C09.18 | `declIdFor` falls back to an absolute path outside the repository root (reachable for `files`-gathered declarations); found by the T-CHK-18 implementer | T-CHK-11 |
 
 ## Tasks
@@ -76,6 +78,8 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | [T-CHK-27](tasks/T-CHK-27-tuples-test-pins-rest-call-code.md) ★ | Repair the translate tuples test that pins `TSL-E217` for a call of a rest signature (hotfix for a red main; filed under PROTOCOL §6.5) | S |
 | [T-CHK-29](tasks/T-CHK-29-refuse-callable-object-types.md) ★ | A named interface or object type with a call or construct signature is refused by kind, not mapped to an empty record (found by the T-CHK-24 review; filed under PROTOCOL §6.5) | S |
 | [T-CHK-30](tasks/T-CHK-30-refuse-overloaded-function-types.md) ★ | A type with more than one call signature is refused by kind, so a later rest overload is never hidden (found by the T-CHK-24 review; filed under PROTOCOL §6.5) | S |
+| [T-CHK-31](tasks/T-CHK-31-switch-scrutinee-evaluated-once.md) | A case-ful `switch` binds its scrutinee once and compares the bound value (found by the T-CHK-22 implementer and reviewer; filed under PROTOCOL §6.5) | S |
+| [T-CHK-32](tasks/T-CHK-32-default-in-the-middle-falls-through.md) ★ | A non-last `default` that can fall through into the next case is refused `TSL-E235` (found by the T-CHK-22 reviewer; filed under PROTOCOL §6.5) | S |
 | [T-CHK-EXIT](tasks/T-CHK-EXIT-chk-exit.md) | Exit gate, deletion check, test replacement, glossary | S |
 
 ★ `priority: critical-path` (soundness-bearing).
