@@ -431,6 +431,12 @@ describe("the structural guard: a nested option is refused loudly, never emitted
     const a = refusalOf(nestedRead, "plain")
     expect(a).toContain("TSL-E500")
     expect(a).toContain("nested option")
+    // (1b) the same over a NON-optional array: only the expression-level guard sees it (the elements are plain numbers)
+    const plainNum = mod.functions.find((f) => f.name === "plainNum")!
+    const nestedPlain = retyped(mod, "plainNum", JSON.stringify(plainNum.result), optionOf(optionOf(num)))
+    const a2 = refusalOf(nestedPlain, "plainNum")
+    expect(a2).toContain("TSL-E500")
+    expect(a2).toContain("the `index` expression has a nested option type")
     // (2) the array's elements are `number | null`: `null` is not the missing index, so the read has no join
     const nullElems = retyped(mod, "plain", JSON.stringify(plain.params[0]!.type), { k: "array", elem: optionOf(num, "null"), readonly: false })
     const b = refusalOf(nullElems, "plain")
