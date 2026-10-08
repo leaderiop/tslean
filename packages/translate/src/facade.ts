@@ -109,6 +109,11 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
       args: [...recv(call), call.args[0] ?? "(TsLean.JsNum.int 0)", call.args[1] ?? `(TsLean.Array.length ${call.receiver})`],
     }),
   },
+  // `xs.at(i)` (ECMA-262 §23.1.3.1): a negative integer counts from the end, NaN reads the first element, an infinity or
+  // an index out of range is `undefined` (`none`), a fractional index fails `nonIntegral`. The ONLY row that reaches
+  // `atIndex`: the bracket read `xs[i]` is `getIndex` (T-BLT-13). Fallible (`JsResult`); the Lean result is already
+  // the `T | undefined` option.
+  "Array.at": { ...receiverFirst("TsLean.Array.atIndex"), optionalResult: true },
   // `xs.concat(ys)` for an array of the receiver's element type: pure `++`.
   "Array.concat": pureFirst("TsLean.Array.concat"),
   "Array.includes:num": withEquality("TsLean.Array.includesM", "TsLean.Array.sameValueZeroNumM"),
@@ -139,6 +144,9 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
       args: [...recv(call), call.args[0] === undefined ? "none" : `(some ${call.args[0]})`, call.args[1] === undefined ? "none" : `(some ${call.args[1]})`],
     }),
   },
+  // `s.at(i)` (ECMA-262 §22.1.3.2): the same index rule over UTF-16 code units; one unit, as a one-unit string, or
+  // `none`. The only row that reaches `atIdx` (the bracket read `s[i]` is `JsString.get`, T-BLT-13).
+  "String.at": { ...receiverFirst("TsLean.JsString.atIdx"), optionalResult: true },
   // `max`/`min` take the argument LIST (variadic in JS).
   "Math.max": { names: ["TsLean.Math.max"], emit: (call) => ({ fn: "TsLean.Math.max", monadic: true, args: [`[${call.bareArgs.join(", ")}]`] }) },
   "Math.min": { names: ["TsLean.Math.min"], emit: (call) => ({ fn: "TsLean.Math.min", monadic: true, args: [`[${call.bareArgs.join(", ")}]`] }) },

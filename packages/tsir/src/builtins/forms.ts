@@ -21,6 +21,7 @@ export const FORM_IDS = [
   "Array.reduce:idx",
   "Array.flat",
   "Array.slice",
+  "Array.at",
   "Array.concat",
   "Array.includes:num",
   "Array.indexOf:num",
@@ -28,6 +29,7 @@ export const FORM_IDS = [
   "Array.sort:cmp",
   "Array.isArray",
   "String.split",
+  "String.at",
   "Math.max",
   "Math.min",
   "Math.floor",
@@ -270,6 +272,18 @@ const FORMS: Record<FormId, CallForm> = {
       return call.args.every(isNumType) ? undefined : "a `slice` bound that is not a plain number"
     },
   },
+  // `xs.at(i)` (ECMA-262 §23.1.3.1): one plain-number index, over an ARRAY (a tuple is a product, its members have
+  // different types, so the `T | undefined` of a list read does not describe it). Never a JavaScript throw: the index
+  // goes through `ToIntegerOrInfinity`, which a number cannot make throw; a fractional index is a MODEL failure
+  // (`nonIntegral`), not a throw, so the form has no `throws`.
+  "Array.at": {
+    id: "Array.at",
+    args: { min: 1, max: 1 },
+    accepts: (call) => {
+      if (call.receiver === null || call.receiver.k !== "array") return "the receiver is not an array value"
+      return call.args[0] !== undefined && isNumType(call.args[0]) ? undefined : "an `at` index that is not a plain number"
+    },
+  },
   "Array.concat": {
     id: "Array.concat",
     args: { min: 1, max: 1 },
@@ -330,6 +344,15 @@ const FORMS: Record<FormId, CallForm> = {
   "Array.isArray": { id: "Array.isArray", args: { min: 1, max: 1 }, accepts: () => undefined },
   // A string-literal-typed receiver (`s: "a,b"`, a `const` of literal type) is a string value: one rule, here.
   "String.split": { id: "String.split", args: { min: 0, max: 2 }, accepts: (call) => (call.receiver !== null && (call.receiver.k === "str" || (call.receiver.k === "lit" && typeof call.receiver.value === "string")) ? undefined : "the receiver is not a string value") },
+  // `s.at(i)` (ECMA-262 §22.1.3.2): the same, over a string value (a string-literal-typed receiver included).
+  "String.at": {
+    id: "String.at",
+    args: { min: 1, max: 1 },
+    accepts: (call) => {
+      if (call.receiver === null || !(call.receiver.k === "str" || (call.receiver.k === "lit" && typeof call.receiver.value === "string"))) return "the receiver is not a string value"
+      return call.args[0] !== undefined && isNumType(call.args[0]) ? undefined : "an `at` index that is not a plain number"
+    },
+  },
   "Math.max": { id: "Math.max", args: { min: 0, max: Infinity }, accepts: (call) => (call.args.every(isNumType) ? undefined : "a `Math.max` argument that is not a plain number") },
   "Math.min": { id: "Math.min", args: { min: 0, max: Infinity }, accepts: (call) => (call.args.every(isNumType) ? undefined : "a `Math.min` argument that is not a plain number") },
   "Math.floor": { id: "Math.floor", args: { min: 1, max: 1 }, accepts: (call) => (isNumType(call.args[0]!) ? undefined : "a `Math.floor` argument that is not a plain number") },

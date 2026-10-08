@@ -57,6 +57,7 @@ export const SPAWNING_TESTS = [
   "packages/front/test/specs-wiring.test.ts",
   "packages/translate/test/alias-groups.test.ts",
   "packages/translate/test/array-index-callbacks.test.ts",
+  "packages/translate/test/at-call.test.ts",
   "packages/translate/test/array-sort.test.ts",
   "packages/translate/test/backward-mode.test.ts",
   "packages/translate/test/block-lambda.test.ts",

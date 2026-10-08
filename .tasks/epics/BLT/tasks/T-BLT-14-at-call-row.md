@@ -3,7 +3,7 @@ id: T-BLT-14
 title: "`xs.at(i)` and `s.at(i)` get their own lowering row: negative counts from the end, through `atIndex` / `atIdx`"
 phase: BLT
 lane: translate
-status: claimed
+status: in-progress
 owner: impl-T-BLT-14
 claimed_at: 2026-10-08T07:27:06Z
 size: M
@@ -17,10 +17,19 @@ touches:
   - "packages/translate/test/at-call.test.ts"
   - "packages/translate/test/fixtures/at-call/**"
   - "lean/TsLean/Tests/IndexSemantics.lean"
+  - "packages/tsir/src/builtins/forms.ts"
+  - "packages/tsir/src/builtins/es/array.ts"
+  - "packages/tsir/src/builtins/es/string.ts"
+  - "packages/tsir/test/builtins-forms.test.ts"
+  - "packages/translate/test/facade.test.ts"
+  - "vitest.config.ts"
+  - "spec/components/012-jsstring-semantics.md"
+  - "spec/components/014-jsarray-semantics.md"
+  - "spec/README.md"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-221
 decision: [D-03]
 findings: [C03.15]
 fulfils: []

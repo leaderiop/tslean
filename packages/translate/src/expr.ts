@@ -1000,7 +1000,7 @@ function stringPart(term: string, type: TsirType, ctx: DeclarationScope, aliases
 /** `a[i]` / `s[i]` (T-BLT-13): the bracket read is a property lookup, so it is
  * `TsLean.Array.getIndex` / `TsLean.JsString.get` (pure `Option`: a negative,
  * fractional, `NaN`, infinite or out-of-range index is `undefined`), never the
- * `.at()` models `atIndex` / `atIdx` (a negative index counts from the end there).
+ * `.at()` models (a negative index counts from the end there; their rows are in `facade.ts`).
  * The read is pure, so it binds nothing itself; the operands keep their own
  * bindings. With `unwrap` the option is narrowed to the element type the
  * front-end assigned; without it the option is kept (`const x = a[i]; if (x ===

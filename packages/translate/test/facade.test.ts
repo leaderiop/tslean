@@ -79,9 +79,9 @@ describe("FACADE is complete and keyed by form", () => {
 })
 
 describe("rows that return an option (T-BLT-12: the optional-chain call flattens them instead of wrapping)", () => {
-  it("exactly the find forms declare optionalResult; every other row's application is wrapped in `some` under a chain", () => {
+  it("exactly the find and at forms declare optionalResult; every other row's application is wrapped in `some` under a chain", () => {
     const withOption = FORM_IDS.filter((form) => FACADE[form].optionalResult === true)
-    expect(withOption).toEqual(["Array.find", "Array.find:idx"])
+    expect(withOption).toEqual(["Array.find", "Array.find:idx", "Array.at", "String.at"])
   })
 
   it("facadeMonadic reads the row on the payload of an optional-chain receiver (a number set is fallible, a string set is not)", () => {
@@ -115,6 +115,15 @@ describe("per-form emission (no Lean)", () => {
   it("flat and concat are pure with the receiver first", () => {
     expect(emit(call("Array.flat", { receiver: R }))).toEqual({ fn: "TsLean.Array.flat", monadic: false, args: [R] })
     expect(emit(call("Array.concat", { receiver: R, args: ["(ys)"] }))).toEqual({ fn: "TsLean.Array.concat", monadic: false, args: [R, "(ys)"] })
+  })
+
+  it("at (T-BLT-14) is fallible with the receiver first: the array form reaches atIndex, the string form atIdx, nothing else does", () => {
+    expect(emit(call("Array.at", { receiver: R, args: ["(i)"], receiverType: arrayOf(NUM) }))).toEqual({ fn: "TsLean.Array.atIndex", monadic: true, args: [R, "(i)"] })
+    expect(emit(call("String.at", { receiver: R, args: ["(i)"], receiverType: STR }))).toEqual({ fn: "TsLean.JsString.atIdx", monadic: true, args: [R, "(i)"] })
+    const users = FORM_IDS.filter((form) => FACADE[form].names.some((n) => n === "TsLean.Array.atIndex" || n === "TsLean.JsString.atIdx"))
+    expect(users).toEqual(["Array.at", "String.at"])
+    const readers = FORM_IDS.filter((form) => FACADE[form].names.some((n) => n === "TsLean.Array.getIndex" || n === "TsLean.JsString.get"))
+    expect(readers).toEqual([])
   })
 
   it("slice makes both bounds explicit: an absent start is 0 and an absent end is the receiver's length", () => {
@@ -272,6 +281,12 @@ describe("a form the lists-only rows cannot take is refused before emission (T-C
     expect(out.outcome.status).toBe("refused")
     expect(out.declarationText).toContain("on a tuple receiver has no emission")
   })
+
+  it("`.at()` on a tuple receiver has no emission either (a hand-built libCall; the front never records one, the form accepts arrays only)", () => {
+    const out = translateOne({ expr: libCall("lib:es/Array#prototype.at", "Array.at", v("t", TUPLE), [v("i", NUM)], { k: "option", some: NUM, none: "undef" } as unknown as TsirType) }, { params: { t: TUPLE, i: NUM } })
+    expect(out.outcome.status).toBe("refused")
+    expect(out.declarationText).toContain("on a tuple receiver has no emission")
+  })
 })
 
 describe("isMonadic reads the form's row", () => {
@@ -289,6 +304,9 @@ describe("isMonadic reads the form's row", () => {
     expect(isMonadic(call("Array.sort:default", "lib:es/Array#prototype.sort", arrayOf(STR), [], arrayOf(STR)))).toBe(false)
     expect(isMonadic(call("Array.sort:default", "lib:es/Array#prototype.sort", arrayOf(NUM), [], arrayOf(NUM)))).toBe(true)
     expect(isMonadic(call("Math.floor", "lib:es/Math#floor", null, [NUM], NUM))).toBe(true)
+    // `atIndex` / `atIdx` are `JsResult`: a fractional index fails the model.
+    expect(isMonadic(call("Array.at", "lib:es/Array#prototype.at", arrayOf(NUM), [NUM], { k: "option", some: NUM, none: "undef" } as unknown as TsirType))).toBe(true)
+    expect(isMonadic(call("String.at", "lib:es/String#prototype.at", STR, [NUM], { k: "option", some: STR, none: "undef" } as unknown as TsirType))).toBe(true)
     expect(isMonadic(call(null, "pkg:effect#map", arrayOf(NUM), [], NUM))).toBe(true)
   })
 })

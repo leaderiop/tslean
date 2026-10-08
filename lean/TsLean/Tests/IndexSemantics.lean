@@ -10,7 +10,8 @@ IndexSemantics (T-BLT-13): bracket indexing `xs[i]` / `s[i]` is not `.at()`.
 negative, fractional, `NaN`, infinite or out-of-range index is `undefined`);
 `TsLean.Array.atIndex` and `TsLean.JsString.atIdx` are the `.at()` models (a
 negative index counts from the end). The translator emits the first pair for an
-`index` node. These rows pin the split; the generated grids pin each function
+`index` node and the second pair, through the `Array.at` / `String.at` call forms
+(T-BLT-14), for an `.at()` call. These rows pin the split; the generated grids pin each function
 on its own (`GridArray`, `GridString`).
 -/
 namespace TsLean.Tests.IndexSemantics
@@ -65,6 +66,37 @@ private def abc : JsString := JsString.ofUnits #[97, 98, 99]
 -- Strings: `s[-1]` is `undefined`, `s.at(-1)` is the last unit.
 #guard JsString.get abc (.int (-1)) = none
 #guard (JsString.atIdx abc (.int (-1)) : JsResult Empty (Option JsString)).run = some (.ok (some (JsString.ofUnits #[99])))
+-- T-BLT-14: the rest of the `.at()` index set, for arrays and strings (each row is the value Node gives; the
+-- fractional rows are the one place Node truncates and the model fails `nonIntegral`).
+-- Arrays: from the end, past the start, `NaN` as `+0`, the infinities, the empty array.
+#guard (Array.atIndex xs (.int (-4)) : JsResult Empty (Option JsNum)).run = some (.ok none)
+#guard (Array.atIndex xs (.int 2) : JsResult Empty (Option JsNum)).run = some (.ok (some (.int 30)))
+#guard (Array.atIndex xs .posInf : JsResult Empty (Option JsNum)).run = some (.ok none)
+#guard (Array.atIndex xs .negInf : JsResult Empty (Option JsNum)).run = some (.ok none)
+#guard (Array.atIndex ([] : List JsNum) (.int (-1)) : JsResult Empty (Option JsNum)).run = some (.ok none)
+#guard (Array.atIndex ([] : List JsNum) .nan : JsResult Empty (Option JsNum)).run = some (.ok none)
+#guard (Array.atIndex [JsNum.int 7] (.int (-1)) : JsResult Empty (Option JsNum)).run = some (.ok (some (.int 7)))
+#guard (match (Array.atIndex ([] : List JsNum) .frac : JsResult Empty (Option JsNum)).run with | some (.error (.model .nonIntegral)) => true | _ => false)
+-- Strings (`abc`): the whole index set of `s.at(i)`.
+#guard (JsString.atIdx abc (.int 0) : JsResult Empty (Option JsString)).run = some (.ok (some (JsString.ofUnits #[97])))
+#guard (JsString.atIdx abc (.int 2) : JsResult Empty (Option JsString)).run = some (.ok (some (JsString.ofUnits #[99])))
+#guard (JsString.atIdx abc (.int 3) : JsResult Empty (Option JsString)).run = some (.ok none)
+#guard (JsString.atIdx abc (.int (-3)) : JsResult Empty (Option JsString)).run = some (.ok (some (JsString.ofUnits #[97])))
+#guard (JsString.atIdx abc (.int (-4)) : JsResult Empty (Option JsString)).run = some (.ok none)
+#guard (JsString.atIdx abc .nan : JsResult Empty (Option JsString)).run = some (.ok (some (JsString.ofUnits #[97])))
+#guard (JsString.atIdx abc .posInf : JsResult Empty (Option JsString)).run = some (.ok none)
+#guard (JsString.atIdx abc .negInf : JsResult Empty (Option JsString)).run = some (.ok none)
+#guard (JsString.atIdx (JsString.ofUnits #[]) (.int (-1)) : JsResult Empty (Option JsString)).run = some (.ok none)
+#guard (JsString.atIdx (JsString.ofUnits #[]) .nan : JsResult Empty (Option JsString)).run = some (.ok none)
+#guard (match (JsString.atIdx abc .frac : JsResult Empty (Option JsString)).run with | some (.error (.model .nonIntegral)) => true | _ => false)
+-- `s[NaN]` is `undefined`, `s.at(NaN)` is the first unit; `s[-3]` is `undefined`, `s.at(-3)` the first unit.
+#guard JsString.get abc .nan = none
+#guard JsString.get abc (.int (-3)) = none
+-- UTF-16 units, not code points: `"a😀b"` is `a`, `D83D`, `DE00`, `b`; `.at(-2)` is the low surrogate alone.
+private def astral : JsString := JsString.ofUnits #[97, 0xD83D, 0xDE00, 98]
+#guard (JsString.atIdx astral (.int (-2)) : JsResult Empty (Option JsString)).run = some (.ok (some (JsString.ofUnits #[0xDE00])))
+#guard (JsString.atIdx astral (.int 1) : JsResult Empty (Option JsString)).run = some (.ok (some (JsString.ofUnits #[0xD83D])))
+#guard JsString.get astral (.int (-2)) = none
 -- Where they coincide: a non-negative integer.
 #guard (Array.atIndex xs (.int 1) : JsResult Empty (Option JsNum)).run = some (.ok (Array.getIndex xs (.int 1)))
 #guard (Array.atIndex xs (.int 3) : JsResult Empty (Option JsNum)).run = some (.ok (Array.getIndex xs (.int 3)))

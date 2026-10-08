@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-014 |
-> | Revision | 1.7 |
+> | Revision | 1.8 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.8 (2026-10-08): CCR-EL-221 — T-BLT-14 (C03.15; D-03) gives the `.at()` call its own translator row (§6.3): `xs.at(i)` over an array or a readonly array is the call form `Array.at`, emitted as `TsLean.Array.atIndex` (fallible: a fractional index fails `nonIntegral`), where it was the opaque external; the bracket read `xs[i]` stays `getIndex` and the two constructs are tested side by side on the same inputs (a negative index is `undefined` for `[]` and counts from the end for `.at()`). A tuple receiver, an index that is not a plain number and any other arity stay the opaque external. |
 > | Change History | 1.7 (2026-10-05): CCR-EL-209 — T-BLT-07 (C03.1, C03.2, C03.6; D-03 §8) replaces the registry/row agreement test of §6.3 by a structural guarantee: the translator's facade table (`packages/translate/src/facade.ts`) is keyed by the recorded call form (`libCall.form`) and is complete by type, so a form without a row is a compile error, and the translator no longer re-derives the call shape from the types. No modelled shape changes and the generated Lean is byte-identical. |
 > | Change History | 1.6 (2026-10-05): CCR-EL-203 — T-BLT-06 (C03.6; D-03 §6) names the call forms of every Array row in §6.3: the selected form is recorded on the `libCall` (`libCall.form`, EL-COMP-005 revision 1.15 §6.2, `tsir/0.3`), so the translator reads the shape the front-end modelled instead of re-deriving it from the types. No modelled shape changes. |
 > | Change History | 1.5 (2026-09-30): CCR-EL-175 — T-P2-30 models the index argument of the callback methods (§1, §6, §6.3): a callback that declares `(element, index)` (`reduce`: `(accumulator, element, index)`) lowers to the index-passing rows `mapIdxM`/`filterIdxM`/`findIdxM`/`someIdxM`/`everyIdxM`/`reduceIdxM`, which pass the position as `JsNum.int k` with the same order, short-circuiting, call count and fault propagation as the index-free rows (Node grid rows with a callback that throws at every position); the index parameter must be typed `number` and the array argument stays refused. A predicate (`filter`, `find`, `some`, `every`) must return a boolean: JavaScript tests any other result for truthiness, which no row models, so such a call is the opaque external (it previously reached the Boolean row and did not elaborate). The `ReadonlyArray` forms of `slice`, `concat`, `includes` and `indexOf` get the rows of the `Array` forms. |
@@ -178,6 +179,7 @@ records it on the `libCall` as `form` (EL-COMP-005 §6.2). The `FormId`s of the 
 | `reduce` | `Array.reduce`, `Array.reduce:idx` |
 | `flat` | `Array.flat` |
 | `slice` | `Array.slice` |
+| `at` | `Array.at` |
 | `concat` | `Array.concat` |
 | `includes`, `indexOf` | `Array.includes:num`, `Array.indexOf:num` |
 | `sort` | `Array.sort:default` (`sort()`), `Array.sort:cmp` (`sort(cmp)`) |
@@ -189,12 +191,13 @@ records it on the `libCall` as `form` (EL-COMP-005 §6.2). The `FormId`s of the 
 | `reduce` | `reduce(f, init)`, `f` with two parameters `(accumulator, element)` (`reduceM`) or three `(accumulator, element, index)` with the index typed `number` (`reduceIdxM`); a left fold, the empty array yields `init` | no initial value (the empty-array TypeError is not representable at the facade's error type); a callback that declares `(acc, x, index, array)` |
 | `flat` | no argument (depth 1) | a depth argument |
 | `slice` | zero, one or two arguments of type `number` (an absent start is `0`, an absent end is `length`, §4) | more arguments; a bound typed `number \| undefined` |
+| `at` | exactly one argument of type `number` (`atIndex`: a negative integer counts from the end, `nan` reads the first element, an infinity or an index out of range is `none`, a `frac` index fails `nonIntegral`, §3); the receiver is an array or a readonly array | a tuple receiver (a product, not a list); an index that is not a plain number; no argument |
 | `concat` | one argument that is an array of the receiver's element type | an element argument, several arguments, an array of another element type (TypeScript types `xs.concat(y)` with `y` an array as an element when the element type is itself an array, while JavaScript spreads it) |
 | `includes`, `indexOf` | one argument, number elements (`includesM sameValueZeroNumM`, `indexOfM strictNumM`, fallible on two `frac` operands, §5) | `fromIndex`; string, boolean or record elements (identity-keyed membership is refused, EL-COMP-007 R-Identity) |
 | `sort` | `sort()` over `string` elements (`sortDefaultStr`, pure) or `number` elements (`sortDefault`); `sort(cmp)` with a comparator of exactly two parameters over elements that cannot be `undefined` (`sort cmp`, receiver last, §7). The receiver must be a fresh temporary (`[...xs].sort()`), or the declaration is refused (TSL-E313), so the functional result is the whole effect | a comparator-less sort over any other element type (booleans, records, literal unions, aliases the IR does not resolve to `string` or `number`); a comparator with another arity, a rest parameter or no single call signature (an `undefined` comparator included); elements that may be `undefined` (sorted last without a comparison, ECMA-262 §23.1.3.30.1) |
 | `join` and the `String`/`Number`/`Object` entries | none yet | the opaque external |
 
-The `slice`, `concat`, `includes` and `indexOf` rows cover the `ReadonlyArray`
+The `slice`, `at`, `concat`, `includes` and `indexOf` rows cover the `ReadonlyArray`
 forms as well (a call on a `ReadonlyArray<T>` receiver resolves to that owner's
 declaration); the modelled shapes are the same.
 

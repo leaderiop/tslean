@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-012 |
-> | Revision | 1.2 |
+> | Revision | 1.3 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.3 (2026-10-08): CCR-EL-221 — T-BLT-14 (C03.15; D-03) gives `s.at(i)` its own translator row: the call form `String.at` (§6, a `FormId`), emitted as `TsLean.JsString.atIdx` (§4; fallible: a `frac` index fails `nonIntegral`), where the call was the opaque external. The bracket read `s[i]` stays `get`; the two are tested side by side on the same inputs. |
 > | Change History | 1.2 (2026-10-06): CCR-EL-218 — T-BLT-09 (C03.2; D-03) §6 names the call form of the `split` row, the `FormId` `String.split` (`libCall.form`, EL-COMP-005 §6.2), so that `scripts/check-builtin-ids.mjs` (check-step 83) can hold the catalogue's form list and this specification in agreement. Documentation only: no behaviour changes. |
 > | Change History | 1.1 (2026-09-30): CCR-EL-171 — T-P2-29 completes the order laws of §2 in the library: `lt_trans`, `le_trans` and `le_antisymm` join `lt_irrefl`, `lt_asym`, `lt_total` and `le_iff_lt_or_eq`, so the code-unit order is a strict total order by theorem, and the comparator-less `sort()` of a string array (EL-COMP-014 §7, `TsLean.Array.sortDefaultStr`) is proved a unique sorted permutation. |
 > | Change History | 1.0 (2026-09-27): CCR-EL-103 — The `JsString` domain, UTF-16 code-unit representation, scalar-value construction boundary, code-unit total order, the `ToIntegerOrInfinity` index model with its `frac` failure policy, indexing and slicing, string search with the empty-pattern rows, `split` with the code-unit separator, the `trim` whitespace set, `repeat`/padding with the engine-length boundary, GetSubstitution for string-pattern replacement, and the ASCII-only case-mapping model are established. |
@@ -116,6 +117,12 @@ separator is refused by the front-end and has no row here.
 
 The translator row of `split` is the call form `String.split` (a `FormId`, recorded on the
 `libCall` as `form`, EL-COMP-005 §6.2).
+
+The translator row of `at` (§4) is the call form `String.at`, recorded the same way: exactly one
+argument of type `number` over a string value. It emits `atIdx`, the only function the translator reaches for
+`s.at(i)`; the bracket read `s[i]` is `get`, never `atIdx` (a negative index is `undefined` for `s[i]` and counts from
+the end for `s.at(i)`). A receiver that is not a string value and an index that is not a plain number stay the opaque
+external.
 
 ## 7. `slice` and `substring`
 

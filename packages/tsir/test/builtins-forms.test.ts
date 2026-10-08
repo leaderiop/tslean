@@ -46,6 +46,37 @@ describe("builtins/forms — spec 014 §6.3 / 015 §2-4 call shapes", () => {
     expect(result.k).toBe("unmodelled")
   })
 
+  it("Array.at / String.at (T-BLT-14): one plain-number index over an array or a string value; a tuple, a non-number index and the wrong arity are not modelled", () => {
+    const option = (some: TsirType): TsirType => ({ k: "option", some, none: "undef" })
+    const lit1: TsirType = { k: "lit", value: 1 }
+    for (const id of ["lib:es/Array#prototype.at", "lib:es/ReadonlyArray#prototype.at"]) {
+      const row = rowOf(id)
+      expect(row.forms.map((f) => f.id), id).toEqual(["Array.at"])
+      expect(selectForm(row, { receiver: numArray, args: [num], result: option(num) }, identity), id).toEqual({ k: "form", form: expect.objectContaining({ id: "Array.at" }) })
+      expect(selectForm(row, { receiver: numArray, args: [lit1], result: option(num) }, identity).k, id).toBe("form")
+      expect(selectForm(row, { receiver: numArray, args: [str], result: option(num) }, identity).k, id).toBe("unmodelled")
+      expect(selectForm(row, { receiver: numArray, args: [option(num)], result: option(num) }, identity).k, id).toBe("unmodelled")
+      expect(selectForm(row, { receiver: numArray, args: [], result: option(num) }, identity).k, id).toBe("unmodelled")
+      expect(selectForm(row, { receiver: numArray, args: [num, num], result: option(num) }, identity).k, id).toBe("unmodelled")
+      expect(selectForm(row, { receiver: { k: "tuple", elems: [num, num], readonly: false }, args: [num], result: option(num) }, identity).k, id).toBe("unmodelled")
+      expect(selectForm(row, { receiver: option(numArray), args: [num], result: option(num) }, identity).k, id).toBe("unmodelled")
+    }
+    const string = rowOf("lib:es/String#prototype.at")
+    expect(string.forms.map((f) => f.id)).toEqual(["String.at"])
+    expect(selectForm(string, { receiver: str, args: [num], result: option(str) }, identity)).toEqual({ k: "form", form: expect.objectContaining({ id: "String.at" }) })
+    expect(selectForm(string, { receiver: { k: "lit", value: "abc" }, args: [num], result: option(str) }, identity).k).toBe("form")
+    expect(selectForm(string, { receiver: numArray, args: [num], result: option(str) }, identity).k).toBe("unmodelled")
+    expect(selectForm(string, { receiver: str, args: [str], result: option(str) }, identity).k).toBe("unmodelled")
+    // never a JavaScript throw for an admitted operand; the element-reader fact (ownership) is the catalogue's own, unchanged
+    for (const id of ["lib:es/Array#prototype.at", "lib:es/ReadonlyArray#prototype.at", "lib:es/String#prototype.at"]) {
+      const call: Extract<TsirExpr, { readonly k: "libCall" }> = { k: "libCall", model: id, form: id.endsWith("String#prototype.at") ? "String.at" : "Array.at", receiver: null, args: [], type: option(num) } as never
+      expect(libCallThrows(call), id).toBeNull()
+      expect(rowOf(id).facts.throws, id).toEqual({ k: "never" })
+    }
+    expect(rowOf("lib:es/Array#prototype.at").facts.result).toEqual({ k: "part", operand: "receiver" })
+    expect(rowOf("lib:es/ReadonlyArray#prototype.at").facts.result).toEqual({ k: "part", operand: "receiver" })
+  })
+
   it("Array.concat is modelled only for exactly one array argument of the same element type", () => {
     const row = rowOf("lib:es/Array#prototype.concat")
     expect(selectForm(row, { receiver: numArray, args: [numArray], result: numArray }, identity).k).toBe("form")

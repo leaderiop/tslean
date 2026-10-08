@@ -25,6 +25,8 @@ for (const owner of ["Array", "ReadonlyArray"] as const) {
     instance(owner, "reduce", ["Array.reduce", "Array.reduce:idx"], "ECMA-262 §23.1.3.24", REDUCE_CALLBACK),
     instance(owner, "flat", ["Array.flat"], "ECMA-262 §23.1.3.12"),
     instance(owner, "slice", ["Array.slice"], "ECMA-262 §23.1.3.27"),
+    // An element reader: the result relation is the catalogue's own (`ELEMENT_READERS`, an element of the receiver).
+    instance(owner, "at", ["Array.at"], "ECMA-262 §23.1.3.1"),
     instance(owner, "concat", ["Array.concat"], "ECMA-262 §23.1.3.2"),
     instance(owner, "includes", ["Array.includes:num"], "ECMA-262 §23.1.3.16"),
     instance(owner, "indexOf", ["Array.indexOf:num"], "ECMA-262 §23.1.3.17"),
@@ -47,7 +49,7 @@ registerArea(
       placement: "instance",
       spec: "ECMA-262 §23.1.3 Properties of the Array Prototype Object",
       names:
-        "at copyWithin entries fill findIndex findLast findLastIndex flatMap forEach join keys lastIndexOf pop push reverse shift splice toLocaleString toReversed toSorted toSpliced toString unshift values with",
+        "copyWithin entries fill findIndex findLast findLastIndex flatMap forEach join keys lastIndexOf pop push reverse shift splice toLocaleString toReversed toSorted toSpliced toString unshift values with",
     },
     { owner: "Array", placement: "instance", spec: "ECMA-262 §23.1.3 Properties of the Array Prototype Object", names: "length" },
     { owner: "Array", placement: "static", spec: "ECMA-262 §23.1.2 Properties of the Array Constructor", names: "of" },
