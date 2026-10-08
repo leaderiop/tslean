@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: normal
-depends_on: [T-CHK-12, T-CHK-27, T-PIPE-04, T-PIPE-06, T-TRK-03, T-TRK-06, T-OUT-05, T-FLOW-19, T-RUN-06, T-RUN-11]
+depends_on: [T-CHK-12, T-CHK-27, T-PIPE-04, T-PIPE-06, T-TRK-03, T-TRK-06, T-OUT-05, T-FLOW-19, T-RUN-06, T-RUN-11, T-CHK-22]
 human_gate: null
 touches:
   - "packages/front/src/extract.ts"
