@@ -15,10 +15,12 @@ touches:
   - "packages/translate/src/program.ts"
   - "packages/translate/test/constant-calls-function.test.ts"
   - "packages/translate/test/fixtures/constant-calls-function/**"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-232
 decision: [D-05]
 findings: [C10.15]
 fulfils: []
@@ -77,3 +79,6 @@ A module constant whose initialiser reads (directly, or through a chain of const
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-10T21:10Z · impl-out18 · claimed (plan amendment, PROTOCOL §6.3)
+- Why: the check refuses a pure-term constant (`C = LATER`) that the `TSL-E502` row of spec 008 does not describe (it speaks of a fallible initialiser), so the row must change: `spec/components/008-tsl-diagnostics.md` and the `spec/README.md` Change History are added to `touches`, and CCR-EL-232 is reserved (CCR-EL-231 is T-CHK-16's). `program.ts` stays listed but is not expected to change (the check lives in `funs.ts`).
