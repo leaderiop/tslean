@@ -189,12 +189,16 @@ function tsProject(files: Readonly<Record<string, string>>): string {
 const DOUBLE = "export function double(n: number): number {\n  return n * 2\n}\n"
 
 describe("ts-lean verify --project: any project, in a generated Lake workspace (T-P2-43)", () => {
-  it("a well-typed project: every step passes (exit 0), nothing claimed without a proof library; byte-deterministic", () => {
+  it("a well-typed project: every step passes (exit 0), nothing claimed without a proof library; byte-deterministic", async () => {
     const project = tsProject({ "index.ts": DOUBLE, "lib/is-pos.ts": "export function isPos(n: number): boolean {\n  return n > 0\n}\n" })
     const out = tempDir("tsl-verify-out-")
-    const run = (report: string) => runCli(["verify", "--gate", "--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--report", join(out, report)])
-    const r = run("a.json")
-    expect(r.code, `${r.stdout}${r.stderr}`).toBe(0)
+    // T-TRK-03: in this process, so the second run replays the first one's kernel audit and introspection (see keptElaborations).
+    const real = processToolchain(resolveLake())
+    checkToolchainVersion(real, REPO)
+    const lean = keptElaborations(real)
+    const run = (report: string, toolchain: LeanToolchain) => verifyInProcess(["--gate", "--root", REPO, "--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--report", join(out, report)], toolchain)
+    const r = await run("a.json", lean.recording)
+    expect(r.code, r.stdout).toBe(0)
     for (const s of ["extract", "translate", "build", "audit", "theorems"]) expect(r.stdout).toMatch(new RegExp(`verify: ${s}: pass`))
     expect(r.stdout).toContain("lake build TsLeanProject: ok")
     expect(r.stdout).toContain("check-lean-axioms TsLeanProject: clean")
@@ -219,7 +223,8 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
     expect(readFileSync(join(out, "ws/TsLeanProject.lean"), "utf8")).toContain("import TsLeanProject.Lib.IsPos")
     expect(readFileSync(join(out, "ws/lakefile.toml"), "utf8")).toContain(`path = ${JSON.stringify(REPO)}`)
     // A second run in the same workspace: byte-identical report.
-    expect(run("b.json").code).toBe(0)
+    expect((await run("b.json", lean.replay)).code).toBe(0)
+    expect(lean.unreplayed()).toEqual([])
     expect(readFileSync(join(out, "b.json"), "utf8")).toBe(text)
   }, 900000)
 
@@ -270,13 +275,17 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
     expect(failed.theorems).toEqual([])
   }, 900000)
 
-  it("a workspace whose lake-manifest.json pins another checkout is built against this repository (T-P2-58)", () => {
+  it("a workspace whose lake-manifest.json pins another checkout is built against this repository (T-P2-58)", async () => {
     const project = tsProject({ "index.ts": DOUBLE })
     const out = tempDir("tsl-verify-out-")
     const ws = join(out, "ws")
-    const run = (report: string) => runCli(["verify", "--gate", "--project", join(project, "tsconfig.json"), "--workspace", ws, "--report", join(out, report)])
-    const first = run("a.json")
-    expect(first.code, `${first.stdout}${first.stderr}`).toBe(0)
+    // T-TRK-03: in this process; the second run builds for real (that is what the manifest pin exercises) and replays the first one's audit.
+    const real = processToolchain(resolveLake())
+    checkToolchainVersion(real, REPO)
+    const lean = keptElaborations(real)
+    const run = (report: string, toolchain: LeanToolchain) => verifyInProcess(["--gate", "--root", REPO, "--project", join(project, "tsconfig.json"), "--workspace", ws, "--report", join(out, report)], toolchain)
+    const first = await run("a.json", lean.recording)
+    expect(first.code, first.stdout).toBe(0)
     // An earlier run from another checkout of this repository, since removed: Lake wrote its directory into the manifest.
     const manifest = join(ws, "lake-manifest.json")
     const written = JSON.parse(readFileSync(manifest, "utf8")) as { packages: { name: string; dir: string }[] }
@@ -284,8 +293,9 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
     expect(pinned.dir).toBe(REPO)
     pinned.dir = "/nonexistent/effect-lean"
     writeFileSync(manifest, JSON.stringify(written))
-    const second = run("b.json")
-    expect(second.code, `${second.stdout}${second.stderr}`).toBe(0)
+    const second = await run("b.json", lean.replay)
+    expect(second.code, second.stdout).toBe(0)
+    expect(lean.unreplayed()).toEqual([])
     expect(second.stdout).toMatch(/verify: build: pass — lake build TsLeanProject: ok/)
     expect(second.stdout).not.toContain("/nonexistent")
     // Built against this repository: the manifest Lake wrote anew pins it, and the report is the first run's.
