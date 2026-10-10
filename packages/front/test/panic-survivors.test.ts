@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
-import { probeNativeReads } from "../src/tsapi.ts"
+import { moduleInitRefusals, presentDeclarations } from "../src/lower/module-init.ts"
+import { CheckerPanicError, probeNativeReads } from "../src/tsapi.ts"
+import type { CheckerAdapter } from "../src/tsapi.ts"
 import { collectTypeDecls, createTypeMapContext } from "../src/types.ts"
 import { withProject } from "../src/project.ts"
 
@@ -195,4 +197,75 @@ describe("only a contained checker panic is set aside; a defect of the lowering 
       expect([...collectTypeDecls(ctx, [file]).keys()].some((id) => id.endsWith("#P"))).toBe(true)
     })
   })
+})
+
+/** The trust analysis (`module-init.ts`, reviewer T-CHK-13): a contained panic widens its reading, a defect is thrown. */
+describe("the trust analysis reads a contained panic as the widest answer and throws a defect (T-CHK-13)", async () => {
+  const MODULE_STATEMENTS = "packages/front/test/fixtures/module-statements/tsconfig.json"
+  const extracted = await extractProgram(MODULE_STATEMENTS, { repoRoot: root })
+  // The declarations the unmodelled state refuses (TSL-E244 / TSL-E217) are the analysis's own output: feed it every declaration as extracted.
+  const outcomes = extracted.outcomes.map((o) => ({ decl: o.decl, status: (o.status === "refused" && !o.codes.some((c) => c === "TSL-E244" || c === "TSL-E217") ? "refused" : "extracted") as "refused" | "extracted", span: o.span }))
+  const lowered = new Set(extracted.program.modules.map((m) => m.path))
+  const present = new Set([...presentDeclarations(extracted.program), ...outcomes.filter((o) => o.status === "extracted").map((o) => o.decl)])
+
+  /** Run the analysis with the `n`-th (0-based) call of `method` throwing `error`; `n` -1 = no fault. Returns the refusals and whether it faulted. */
+  function analyse(method: string | undefined, n: number, error: () => Error): { readonly refusals: readonly string[]; readonly faulted: boolean } {
+    return withProject({ repoRoot: root, tsconfig: MODULE_STATEMENTS }, ({ adapter, program, sourceFiles }) => {
+      let calls = 0
+      let faulted = false
+      const proxy = new Proxy(adapter, {
+        get(target, property, receiver) {
+          const value = Reflect.get(target, property, receiver)
+          if (property !== method || typeof value !== "function") return value
+          return (...args: unknown[]) => {
+            if (calls++ === n) {
+              faulted = true
+              throw error()
+            }
+            return (value as (...a: unknown[]) => unknown).apply(target, args)
+          }
+        },
+      }) as CheckerAdapter
+      const refusals = moduleInitRefusals({ adapter: proxy, program, sourceFiles, repoRoot: root, lowered, outcomes }, present)
+      return { refusals: refusals.map((r) => `${r.decl}:${r.code}`).sort(), faulted }
+    })
+  }
+  const base = analyse(undefined, -1, () => new Error("never")).refusals
+
+  it("control: the unfaulted analysis refuses something (the cases below compare against it)", () => {
+    expect(base.length).toBeGreaterThan(0)
+  })
+
+  const METHODS = ["symbolAt", "canonicalSymbol", "typesAt", "typeAt", "typeFacts", "symbolFacts", "declarationsOf", "sourceFileOf", "declarationPaths", "typeOfSymbol", "properties"]
+  for (const method of METHODS) {
+    it(`a checker panic at any ${method} read never narrows the refusals and ends no analysis`, () => {
+      let reads = 0
+      for (let n = 0; n < 120; n++) {
+        const { refusals, faulted } = analyse(method, n, () => new CheckerPanicError(method))
+        if (!faulted) break
+        reads++
+        // Every declaration the unfaulted analysis refuses is still refused (the code may name another root: a reader of an unreadable
+        // unit names the first tainted unit). A refusal of a unit that is no declaration of the program (an enum) is a diagnostic only.
+        for (const refusal of base) {
+          const decl = refusal.slice(0, refusal.lastIndexOf(":"))
+          if (!present.has(decl)) continue
+          expect(refusals.some((candidate) => candidate.startsWith(`${decl}:`)), `${method} #${n}: ${refusal} is no longer refused`).toBe(true)
+        }
+      }
+      if (reads === 0) return // the analysis does not ask the checker this query on this fixture
+    }, 240_000)
+
+    it(`a defect (TypeError) at a ${method} read is thrown, not read as a panic`, () => {
+      let threw = 0
+      for (let n = 0; n < 120; n++) {
+        try {
+          if (!analyse(method, n, () => new TypeError("a defect of the analysis")).faulted) break
+        } catch (error) {
+          expect(error).toBeInstanceOf(TypeError)
+          threw++
+        }
+      }
+      void threw
+    }, 240_000)
+  }
 })

@@ -76,6 +76,8 @@ interface Unit {
 interface Summary {
   writes: boolean
   universal: boolean
+  /** The scan of the unit met a contained checker panic: what it names is unknown, so it is a reader of every tainted unit (T-CHK-13). */
+  unreadable: boolean
   readonly refs: Set<string>
   /** Modules whose every declaration the code can reach (a namespace object
    * used as a value, a dynamic import, `export *`). */
@@ -339,7 +341,7 @@ class ModuleInitAnalysis {
   private summary(unit: Unit): Summary {
     const known = this.summaries.get(unit.key)
     if (known !== undefined) return known
-    const summary: Summary = { writes: false, universal: false, refs: new Set(), modules: new Set() }
+    const summary: Summary = { writes: false, universal: false, unreadable: false, refs: new Set(), modules: new Set() }
     this.summaries.set(unit.key, summary)
     try {
       this.scan(unit.node, summary, false)
@@ -350,6 +352,7 @@ class ModuleInitAnalysis {
       if (!(error instanceof CheckerPanicError)) throw error
       summary.writes = true
       summary.universal = true
+      summary.unreadable = true
     }
     summary.refs.delete(unit.key)
     return summary
@@ -1039,7 +1042,9 @@ class ModuleInitAnalysis {
           const named = (ref: string): boolean => tainted.has(ref) || readers.has(ref)
           // A namespace object used as a value names every declaration of its module.
           const viaModule = [...summary.modules].sort().flatMap((rel) => (this.unitsByFile.get(rel) ?? []).map((u) => u.key)).find(named)
-          const via = [...summary.refs].sort().find(named) ?? viaModule
+          // A unit whose names could not be read may name any tainted unit: it is a reader of the first one (the widest reading).
+          const viaUnreadable = summary.unreadable ? [...tainted.keys(), ...readers.keys()].sort()[0] : undefined
+          const via = [...summary.refs].sort().find(named) ?? viaModule ?? viaUnreadable
           if (via === undefined) continue
           readers.set(unit.key, { via, root: tainted.has(via) ? via : (readers.get(via) as { root: string }).root })
           grew = true
