@@ -359,5 +359,4 @@ Sizes: S = 107, M = 135, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
-| [T-FLOW-17](../.tasks/epics/FLOW/tasks/T-FLOW-17-option-callee-unwrap.md) | A call whose callee has an Option type unwraps it with the narrowing unwrap (`getDM NARROW_FAIL`), `g?.(x)` short-circuits, a detached library method is refused, and the translator can never emit a call on an Option-typed callee | `claimed` | claude-flow17-implementer | `packages/translate/src/expr.ts`, `packages/front/src/lower/expr.ts`, `packages/tsir/src/flows.ts`, `packages/tsir/test/flows-call-sites.test.ts`, `packages/translate/test/callee-option-unwrap.test.ts`, `packages/translate/test/call-callee-guard.test.ts`, `packages/translate/test/fixtures/callee-option-unwrap/**`, `packages/front/test/optional-call-lowering.test.ts` |
 | [T-CLAIM-EXIT](../.tasks/epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | impl-T-CLAIM-EXIT | `.tasks/reports/CLAIM-exit.md`, `.plan/GLOSSARY.md` |
