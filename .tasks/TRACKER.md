@@ -16,12 +16,12 @@
 | [RUN](epics/RUN/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 13 | 88 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 12 | 69 % |
 | [CLAIM](epics/CLAIM/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 70 % |
-| [CHK](epics/CHK/README.md) | 17 | 1 | 0 | 0 | 0 | 0 | 28 | 0 | 46 | 62 % |
+| [CHK](epics/CHK/README.md) | 16 | 1 | 0 | 0 | 0 | 0 | 28 | 0 | 45 | 63 % |
 | [OUT](epics/OUT/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 14 | 0 | 21 | 78 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 67 | 4 | 0 | 0 | 0 | 0 | 158 | 0 | 229 | 76 % |
+| **all** | 66 | 4 | 0 | 0 | 0 | 0 | 158 | 0 | 228 | 77 % |
 
-Sizes: S = 137, M = 70, L = 22 · remaining effort ≈ 61.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 136, M = 70, L = 22 · remaining effort ≈ 61 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -273,7 +273,7 @@ _None._
 | C09.44 | **Hygiene (verdict unchanged).** `scanAnyTypedValues` catches every error from its type q… | T-CHK-41 (`todo`) | open |
 | C09.45 | **Coverage (located refusal, misleading code).** A call whose callee reads a function-typ… | T-CHK-42 (`todo`) | open |
 | C09.46 | Planner inference differs from TypeScript's (found by the T-CHK-14 implementer; pre-exist… | T-CHK-43 (`todo`) | open |
-| C09.47 | **Crash (whole project, latent).** Nine `push(...list)` call spreads of `packages/front/s… | T-CHK-44 (`todo`) | open |
+| C09.47 | **Crash (whole project, latent).** Nine `push(...list)` call spreads of `packages/front/s… | T-CHK-16 (`claimed`) | open |
 | C09.48 | **Performance (quadratic in the declarations of a module).** `containFailure` takes a who… | T-CHK-45 (`todo`) | open |
 | C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`done`), T-OUT-02 (`done`), T-OUT-06 (`done`), T-OUT-07 (`done`) | closed |
 | C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`done`) | closed |
@@ -341,9 +341,9 @@ _None._
 - **W34** — T-BLT-31, T-BLT-33, T-CHK-30
 - **W35** — T-FLOW-23, T-BLT-32, T-CHK-38
 - **W36** — T-FLOW-24, T-BLT-34, T-CHK-39, T-CHK-42
-- **W37** — T-FLOW-25, T-CHK-44
-- **W38** — T-FLOW-26, T-CHK-45
-- **W39** — T-FLOW-27, T-FLOW-28, T-CHK-EXIT
+- **W37** — T-FLOW-25, T-CHK-45
+- **W38** — T-FLOW-26, T-CHK-EXIT
+- **W39** — T-FLOW-27, T-FLOW-28
 - **W40** — T-FLOW-EXIT, T-OUT-14
 - **W41** — T-BLT-35, T-OUT-EXIT
 - **W42** — T-BLT-EXIT
@@ -587,7 +587,7 @@ T-CHK-16 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T
 | [T-CHK-13](epics/CHK/tasks/T-CHK-13-panic-sweep-hardening.md) | Panic-sweep hardening: name the 7 survivors of the bounded sweep, disprove or fix the 17 argued survivors, gate the exhaustive run | `done` | claude-impl-chk13 | M |  | W25 | T-CHK-20, T-CHK-04, T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-BLT-03, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-CHK-06, T-CHK-11, T-CHK-17, T-CHK-21, T-CHK-24, T-CHK-35 | D-09 | C09.11, C09.37 | — |
 | [T-CHK-14](epics/CHK/tasks/T-CHK-14-type-parameter-defaults.md) | Read a type parameter's default through the checker adapter (TS7 names it defaultType): a defaulted generic is monomorphized with its default instead of always refusing TSL-E122 | `done` | impl-chk14 | M | soundness | W28 | T-CHK-05, T-CHK-07, T-CHK-13, T-SRC-04, T-OUT-15 | D-09, D-11 | C09.12 | — |
 | [T-CHK-15](epics/CHK/tasks/T-CHK-15-hygiene-seam-hardening.md) ★ | Harden the hygiene seam: close the planted-case gaps (non-src test seam, look-alike adapter file, optional brand) and the pre-existing evasions (dynamic imports, any-views, withApi raw checker, computed seam access, module augmentation); the self-test reads the script's real rule list | `todo` | — | M |  | W29 | T-CHK-07, T-CHK-12, T-CHK-13, T-CHK-14, T-FLOW-08, T-CHK-16 | D-09 | C09.13 | — |
-| [T-CHK-16](epics/CHK/tasks/T-CHK-16-scale-and-shape-never-crash.md) ★ | The front and the flow walk never crash on a large or deeply shaped module: a size and shape sweep must give a result or a located refusal, never a stack overflow or an internal error | `claimed` | impl-chk16 | M | soundness | W27 | T-FLOW-05, T-FLOW-17, T-FLOW-18, T-PIPE-04 | D-09 | C09.22, C09.14 | — |
+| [T-CHK-16](epics/CHK/tasks/T-CHK-16-scale-and-shape-never-crash.md) ★ | The front and the flow walk never crash on a large or deeply shaped module: a size and shape sweep must give a result or a located refusal, never a stack overflow or an internal error | `claimed` | impl-chk16 | M | soundness | W27 | T-FLOW-05, T-FLOW-17, T-FLOW-18, T-PIPE-04 | D-09 | C09.22, C09.14, C09.47 | — |
 | [T-CHK-17](epics/CHK/tasks/T-CHK-17-externals-params-fixtures.md) | Pin the recorded external parameters on the shapes the source fixture cannot reach: fixed-then-rest, tuple rest, `this`, destructured and default parameters | `done` | implementer-T-CHK-17 | S |  | W11 | T-CHK-08 | D-09 | C09.15 | — |
 | [T-CHK-18](epics/CHK/tasks/T-CHK-18-external-rest-shapes.md) | Record external rest parameters exactly: empty tuple rest, union-of-tuples rest, variadic-generic rest, and a path-independent destructured-parameter id | `done` | impl-T-CHK-18 | S |  | W12 | T-CHK-17 | D-09 | C09.15 | — |
 | [T-CHK-19](epics/CHK/tasks/T-CHK-19-external-rest-exactness.md) | Record external rest parameters exactly or refuse by kind: tuple-intersection, readonly and branded rests; a discriminating union-of-tuples case; one answer for an id listed with different params | `done` | impl-T-CHK-19 | M | soundness | W14 | T-CHK-18, T-P0-67, T-CHK-06 | D-09 | C09.16, C09.17 | — |
@@ -615,9 +615,8 @@ T-CHK-16 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T
 | [T-CHK-41](epics/CHK/tasks/T-CHK-41-trust-scan-catches-the-panic-not-everything.md) | scanAnyTypedValues contains a contained checker panic, not every error: a defect of the scan is thrown | `todo` | — | S |  | W33 | T-CHK-13, T-CHK-23, T-CHK-37 | D-09 | C09.44 | — |
 | [T-CHK-42](epics/CHK/tasks/T-CHK-42-field-callee-call.md) | Calling a function-typed record field directly (`h.run(n)`, `BOX.run(n)`) is refused TSL-E213 (callee does not resolve) although `const run = h.run; run(n)` extracts | `todo` | — | S |  | W36 | T-CHK-41, T-FLOW-23, T-BLT-24, T-BLT-31 | D-09 | C09.45 | — |
 | [T-CHK-43](epics/CHK/tasks/T-CHK-43-mono-inference-agrees-with-typescript.md) | Monomorphization inference differs from TypeScript's in three places (a union argument binds nothing, `T \| undefined` binds the whole union, an inferred literal stays a literal) | `todo` | — | M |  | W32 | T-CHK-14, T-CHK-25 | D-09 | C09.46 | — |
-| [T-CHK-44](epics/CHK/tasks/T-CHK-44-module-spreads.md) | lower/module.ts appends its per-function and per-module lists in a loop, never as a call spread (nine sites) | `todo` | — | S |  | W37 | T-CHK-14, T-CHK-16, T-CHK-25, T-CHK-37, T-CHK-39, T-OUT-16 | D-09 | C09.47 | — |
-| [T-CHK-45](epics/CHK/tasks/T-CHK-45-lowering-linear-in-declarations.md) | Lowering is linear in the number of declarations of a module: containFailure's whole-mapper checkpoint becomes a journal | `todo` | — | M |  | W38 | T-CHK-14, T-CHK-16, T-CHK-25, T-CHK-26, T-CHK-29, T-CHK-30, T-CHK-37, T-CHK-38, T-CHK-39, T-CHK-42, T-CHK-44, T-OUT-16, T-BLT-24, T-BLT-31, T-FLOW-23 | D-09 | C09.48 | — |
-| [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W39 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-31, T-CHK-32, T-CHK-33, T-CHK-34, T-CHK-35, T-CHK-36, T-CHK-37, T-CHK-38, T-CHK-39, T-CHK-40, T-CHK-41, T-CHK-42, T-CHK-43, T-CHK-44, T-CHK-45 | D-09, D-10 | — | — |
+| [T-CHK-45](epics/CHK/tasks/T-CHK-45-lowering-linear-in-declarations.md) | Lowering is linear in the number of declarations of a module: containFailure's whole-mapper checkpoint becomes a journal | `todo` | — | M |  | W37 | T-CHK-14, T-CHK-16, T-CHK-25, T-CHK-26, T-CHK-29, T-CHK-30, T-CHK-37, T-CHK-38, T-CHK-39, T-CHK-42, T-OUT-16, T-BLT-24, T-BLT-31, T-FLOW-23 | D-09 | C09.48 | — |
+| [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W38 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-31, T-CHK-32, T-CHK-33, T-CHK-34, T-CHK-35, T-CHK-36, T-CHK-37, T-CHK-38, T-CHK-39, T-CHK-40, T-CHK-41, T-CHK-42, T-CHK-43, T-CHK-45 | D-09, D-10 | — | — |
 
 ### [OUT — Per-declaration translator outcomes](epics/OUT/README.md)
 

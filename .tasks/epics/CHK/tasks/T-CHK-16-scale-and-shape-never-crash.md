@@ -21,7 +21,7 @@ adrs: []
 evidence: []
 ccr: CCR-EL-231
 decision: [D-09]
-findings: [C09.22, C09.14]
+findings: [C09.22, C09.14, C09.47]
 fulfils: []
 relates: [T-FLOW-15, T-OUT-08, T-CHK-13]
 ---
