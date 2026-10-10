@@ -120,6 +120,14 @@ const ROWS: readonly Row[] = [
   { fn: "optLoopAbsent", args: [4] },
   { fn: "optRecPresent", args: [4, 9] },
   { fn: "optRecAbsent", args: [4, 9] },
+  // a callback that returns `void`: called when present (its throw is Node's), not called when absent
+  { fn: "voidArgPresent", args: [0] },
+  { fn: "voidArgPresent", args: [5] },
+  { fn: "voidArgAbsent", args: [5] },
+  { fn: "voidNonePresent", args: [1] },
+  { fn: "voidNoneAbsent", args: [1] },
+  { fn: "voidKeptPresent", args: [1] },
+  { fn: "voidKeptAbsent", args: [1] },
   // the model failure: a lying type guard narrows what is not there
   { fn: "holePresent", args: [4] },
   { fn: "holeAbsent", args: [4], lean: "error" },
@@ -251,6 +259,10 @@ describe("a call whose callee has an Option type unwraps it with the narrowing u
     const emitted = moduleText(mod).join("\n")
     // The test, the `none` arm, then the present arm that evaluates the argument, unwraps and applies.
     expect(bodyOf(emitted, "optArgThrows")).toMatch(/if \(f\)\.isNone then do\n\s+pure none\n\s+else do\n\s+let thrower_\d+ ← [\w.]*thrower n\n\s+let f_some_\d+ ← f\.getDM[^\n]*\n\s+let f_\d+ ← f_some_\d+ thrower_\d+\n\s+pure \(some f_\d+\)/)
+    // A callback that returns `void`: both arms are the absent value, so the result type is ascribed (Lean cannot infer it).
+    for (const name of ["voidArg", "voidNone", "voidKept"]) {
+      expect(bodyOf(emitted, name), name).toMatch(/if \(cb\)\.isNone then do\n\s+pure \(none : \(Option Unit\)\)\n\s+else do\n(?:\s+let [^\n]*\n)+\s+pure \(none : \(Option Unit\)\)/)
+    }
     // A `?.` on a callee that cannot be nullish (a module function, a non-optional parameter, an already narrowed one) is the plain call.
     expect(bodyOf(emitted, "optPlain")).not.toContain("isNone")
     expect(bodyOf(emitted, "optLocal")).not.toContain("isNone")

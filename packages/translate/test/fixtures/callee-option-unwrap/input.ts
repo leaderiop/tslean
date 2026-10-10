@@ -226,6 +226,30 @@ export const optRecord = (g: ((r: Rec) => number) | undefined, w: Wide): number 
 export const optRecPresent = (n: number, m: number): number => optRecord(recN, { n, m })
 export const optRecAbsent = (n: number, m: number): number => optRecord(undefined, { n, m })
 
+// A callback that returns `void`: the optional call's value is always `undefined`, both arms of the conditional are the
+// absent value, and Lean has nothing to infer the payload type of the `Option` from (it is ascribed).
+const boom = (n: number): void => {
+  if (n > 0) throw 3
+}
+export const voidArg = (cb: ((n: number) => void) | undefined, n: number): number => {
+  cb?.(n)
+  return n + 10
+}
+export const voidArgPresent = (n: number): number => voidArg(boom, n)
+export const voidArgAbsent = (n: number): number => voidArg(undefined, n)
+export const voidNone = (cb: (() => void) | undefined): number => {
+  cb?.()
+  return 1
+}
+export const voidNonePresent = (n: number): number => voidNone(() => {})
+export const voidNoneAbsent = (n: number): number => voidNone(undefined)
+export const voidKept = (cb: (() => void) | undefined): number => {
+  const r = cb?.()
+  return r === undefined ? 1 : 2
+}
+export const voidKeptPresent = (n: number): number => voidKept(() => {})
+export const voidKeptAbsent = (n: number): number => voidKept(undefined)
+
 // ---- the model failure: a user type guard that lies narrows what is not there --------------------------------------------------
 const lying = (g: Fn | undefined): g is Fn => true
 export const hole = (g: Fn | undefined, n: number): number => (lying(g) ? g(n) : -1)

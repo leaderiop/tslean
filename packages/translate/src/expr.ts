@@ -475,8 +475,16 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const tested = emitExpr(expr.test, ctx)
       const t: Emission = { bindings: tested.bindings, doc: testDoc(tested.doc, expr.test.type, ctx) }
       // Each branch is a value of the conditional's type: its flow site converts it (`emitExpr`).
-      const a = emitExpr(expr.then, ctx)
-      const b = emitExpr(expr.else, ctx)
+      const arm0 = emitExpr(expr.then, ctx)
+      const arm1 = emitExpr(expr.else, ctx)
+      // A conditional whose arms are both the absent value (`cb?.()` over a callback that returns `void`: the present
+      // arm's value converts to `none` too) leaves the payload type of its `Option` to nothing: Lean cannot infer it, so
+      // the result type is ascribed (T-FLOW-17). Any other conditional has an arm that fixes the type, and is unchanged.
+      const absent = (e: Emission): boolean => render(e.doc) === "none"
+      const anchored = (e: Emission): Emission =>
+        absent(arm0) && absent(arm1) && declResolver(declsOf(ctx)).resolve(expr.type).k === "option" ? { bindings: e.bindings, doc: raw(`(none : ${tyOf(expr.type, ctx)})`) } : e
+      const a = anchored(arm0)
+      const b = anchored(arm1)
       if (a.bindings.length === 0 && b.bindings.length === 0) {
         return { bindings: t.bindings, doc: paren(leanIf(t.doc, a.doc, b.doc)) }
       }

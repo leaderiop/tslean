@@ -131,7 +131,7 @@ describe("no program the repository holds applies an Option-typed head (T-FLOW-1
     expect(translation.projectRefusals).toEqual([])
     const text = modules.map((m) => translation.files[translation.modules.get(m.path)!.file]).join("\n")
     // Exactly the call sites whose callee is declared optional (the plain calls of `apply`, `dbl`, `recN` … are not counted).
-    expect(unwrappedCallees(text)).toBe(39)
+    expect(unwrappedCallees(text)).toBe(42)
   })
 })
 
