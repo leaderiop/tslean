@@ -14,6 +14,11 @@ export interface MaybeHolder {
   readonly k: number
 }
 
+export interface Last {
+  readonly a: number
+  readonly z: Fn
+}
+
 export interface Many {
   readonly fs: ReadonlyArray<Fn>
 }
@@ -131,6 +136,30 @@ export const callsStore = (f: Fn, n: number): number => storeParam(f, n).k + 1
 export const storeLambda = (n: number): Holder => ({ g: (x) => x + n, k: 1 })
 export const storeModuleFn = (n: number): Holder => ({ g: inc, k: n })
 export const storeIntoArray = (f: Fn): ReadonlyArray<Fn> => [f, dbl]
+
+// ---- module constants -------------------------------------------------------------------------------------------------------------
+// (A constant that names a module function is emitted before it: T-OUT-13, so the values here are lambdas, and the lambda
+// is the last field of its record: a lambda that needs a `do` block before another field does not parse as a constant.)
+export const HOLDER: Last = { a: 1, z: (x) => x }
+// A constant of a function type is `_ → JsResult ε _` with an auto-bound `ε`: one that reads a field is typed under `TslValue`,
+// and so is everything that reads it.
+export const FROM_FIELD: Fn = HOLDER.z
+export const CHAINED: Fn = FROM_FIELD
+export const FIELDS: ReadonlyArray<Fn> = [HOLDER.z, HOLDER.z]
+export const MAKE: (f: Fn) => Holder = (f) => ({ g: f, k: 1 })
+export const PLAIN: Fn = (x) => x * 2
+export const viaFromField = (n: number): number => FROM_FIELD(n)
+export const viaChained = (n: number): number => CHAINED(n) + 1
+export const viaFields = (n: number): number => {
+  const f = FIELDS[1]
+  return f === undefined ? -1 : f(n)
+}
+export const viaMake = (n: number): number => {
+  const h = MAKE((x) => x)
+  const g = h.g
+  return g(n)
+}
+export const viaPlain = (n: number): number => PLAIN(n)
 
 // ---- the controls: no function-typed field is read -------------------------------------------------------------------------------
 export const readsOther = (o: Holder, n: number): number => o.k + n

@@ -403,10 +403,22 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
   close(reach)
 
   const types: TypeDecls = new Map(sorted.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
-  // Fixed error type: a thrower, or a function that meets a function-typed record field, closed over calls and reads (T-OUT-11).
+  // Fixed error type: a thrower, or a declaration (function or constant) that meets a function-typed record field,
+  // closed over calls and reads of functions AND constants: a constant of a function type is `_ → JsResult ε _` with an
+  // auto-bound `ε`, so a function that reads a fixed constant, and a constant that reads one, are fixed too (T-OUT-11).
   const fixed = new Set(throwers)
-  for (const m of sorted) for (const f of m.functions) if (meetsFunctionField(f, types)) fixed.add(f.id as string)
-  close(fixed)
+  const everyDeclaration = sorted.flatMap((m): readonly Declaration[] => [...m.functions, ...m.constants])
+  for (const decl of everyDeclaration) if (meetsFunctionField(decl, types)) fixed.add(decl.id as string)
+  for (let changed = true; changed; ) {
+    changed = false
+    for (const decl of everyDeclaration) {
+      const id = decl.id as string
+      if (!fixed.has(id) && callsAndReads(id).some((c) => fixed.has(c))) {
+        fixed.add(id)
+        changed = true
+      }
+    }
+  }
   const facts: ProgramFacts = {
     types,
     constants: new Map(sorted.flatMap((m) => m.constants.map((c) => [c.id as string, c.type] as const))),

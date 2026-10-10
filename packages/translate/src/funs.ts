@@ -178,7 +178,9 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   const value = source.value
   // A constant has no enclosing function to `return` from: its scope's result is `void` (what a lambda inheriting it
   // coerces to is nothing), exactly the "no result type" an unset field used to mean.
-  const scope: DeclarationScope = { program, lean, names, errName: "ε", backward: null, writtenBack: new Set(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(source, flowContext, BUILTIN_FLOW_FACTS) }
+  // A constant that meets a function-typed record field is typed under `TslValue`, not an auto-bound `ε` (T-OUT-11).
+  const errName = program.fixedError(constant.id as string) ? "TsLean.TslValue" : "ε"
+  const scope: DeclarationScope = { program, lean, names, errName, backward: null, writtenBack: new Set(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(source, flowContext, BUILTIN_FLOW_FACTS) }
   const emitted = emitExpr(value, scope)
   if (emitted.bindings.length > 0) refuse("TSL-E502", "has a fallible initialiser (not a pure term)")
   return { lines: [`def ${lean.site(constant.id as string)} : ${tyOf(constant.type, scope)} := ${print(emitted.doc)}`], invented: [...names.invented] }
