@@ -8,7 +8,7 @@ owner: impl-out18
 claimed_at: 2026-10-10T20:41Z
 size: S
 priority: critical-path
-depends_on: [T-OUT-15, T-OUT-17]
+depends_on: [T-OUT-15]
 human_gate: null
 touches:
   - "packages/translate/src/funs.ts"
