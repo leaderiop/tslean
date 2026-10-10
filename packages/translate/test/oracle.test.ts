@@ -6,7 +6,7 @@ import { join, resolve } from "node:path"
 import { createInterface } from "node:readline"
 import { pathToFileURL } from "node:url"
 import * as fc from "fast-check"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl, TslValue, ValueCodec } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, decodeTsirProgram, fromJson, programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
@@ -60,6 +60,28 @@ function corpusModules(): TsirModule[] {
     .filter((m) => m.path.startsWith("apps/"))
 }
 
+/** T-TRK-03: a request that outlived `FIRST_BUDGET_MS` where Node diverged too. The expected outcome is "no answer",
+ * but the old fixed wait gave the oracle `RETRY_BUDGET_MS` to answer (a translation that bounds a loop by fuel answers
+ * after seconds, not never), so its process is kept running, off to the side, until that deadline; an answer on it
+ * is a disagreement, reported by `settleDivergent`. */
+interface Watched {
+  readonly child: OracleChild
+  readonly request: string
+  answer: string | null
+  readonly deadline: Promise<void>
+}
+const watched: Watched[] = []
+
+/** Wait out the deadlines of every watched process, kill them, and fail on a late answer. */
+async function settleDivergent(): Promise<void> {
+  await Promise.all(watched.map((w) => w.deadline))
+  const all = watched.splice(0)
+  const late = all.filter((w) => w.answer !== null)
+  if (late.length > 0) {
+    throw new Error(`the oracle answered a request that Node diverged on, after the first ${FIRST_BUDGET_MS} ms: ${late.map((w) => `${w.request} -> ${w.answer}`).join("; ")}`)
+  }
+}
+
 /** A long-lived oracle process: one request line in, one outcome line out. */
 class Oracle {
   private child!: OracleChild
@@ -89,7 +111,11 @@ class Oracle {
     })
     child.stderr.resume()
     createInterface({ input: child.stdout }).on("line", (line: string) => {
-      if (this.child !== child) return
+      if (this.child !== child) {
+        const w = watched.find((x) => x.child === child)
+        if (w !== undefined && w.answer === null) w.answer = line
+        return
+      }
       if (this.waiter !== null) {
         const w = this.waiter
         this.waiter = null
@@ -106,14 +132,28 @@ class Oracle {
 
   /** T-TRK-03: ask within `FIRST_BUDGET_MS`. A request that outlives it is a
    * divergence only when the caller already knows the TypeScript side diverges
-   * (`expectTimeout`: the timeout is the expected outcome, no retry). Otherwise
+   * (`expectTimeout`: the timeout is the expected outcome, no retry; the busy
+   * process is kept watched until `RETRY_BUDGET_MS` after the request, see
+   * `settleDivergent`, and this oracle continues on a fresh one). Otherwise
    * the first budget may be a loaded machine, not a divergence: the process is
    * restarted (it is still busy) and the request is asked ONCE more, with
    * `RETRY_BUDGET_MS`. A second timeout is returned as `null`, i.e. a timeout
    * verdict that the caller's assertions reject for a case Node answered. */
   async askBudgeted(request: unknown, expectTimeout: boolean): Promise<string | null> {
     const first = await this.ask(request, FIRST_BUDGET_MS)
-    if (first !== null || expectTimeout) return first
+    if (first !== null) return first
+    if (expectTimeout) {
+      const child = this.child
+      const deadline = new Promise<void>((done) => {
+        setTimeout(() => {
+          child.kill("SIGKILL")
+          done()
+        }, RETRY_BUDGET_MS - FIRST_BUDGET_MS)
+      })
+      watched.push({ child, request: JSON.stringify(request), answer: null, deadline })
+      this.start()
+      return null
+    }
     this.restart()
     return this.ask(request, RETRY_BUDGET_MS)
   }
@@ -480,7 +520,11 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
     oracle = new Oracle(join(dir, ".lake/build/bin/probe"), [], dir)
     exports = (await import(pathToFileURL(join(REPO, FIXTURE)).href)) as Record<string, unknown>
   }, 900000)
+  afterEach(async () => {
+    await settleDivergent()
+  })
   afterAll(() => {
+    for (const w of watched.splice(0)) w.child.kill("SIGKILL")
     oracle?.close()
     if (dir !== undefined) rmSync(dir, { recursive: true, force: true })
   })

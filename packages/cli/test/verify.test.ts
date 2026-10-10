@@ -113,11 +113,13 @@ type Report = {
 }
 
 describe("ts-lean verify on the corpus (T-P2-10)", () => {
-  it("exits 0, writes a schema-valid report whose digest is the golden, and is byte-deterministic", async () => {
+  it("exits 0, writes a schema-valid report whose digest is the golden, and is byte-deterministic (the rerun redoes extract, translate and report assembly; Lean's audit and introspection answers are replayed)", async () => {
     const dir = tempDir("tsl-verify-")
     // T-TRK-03: both runs in this process. The second reruns everything but the kernel audit and the theorem
     // introspection (their Lean answers are replayed from the first), so it costs seconds, not a second gate.
-    // The Lean answers' own stability is the golden digest below (byte-identical to a report written at another time).
+    // What this rerun does NOT prove: that two real Lean elaborations agree. That is covered elsewhere: the golden digest
+    // below (the audit and introspection verdicts of a report written at another time) and the separate processes of
+    // check-steps 51/75/76 (check-lean-axioms on TsLean, TsLeanCorpus, TsLeanProofs) and 90 (a verify run of its own).
     const real = processToolchain(resolveLake())
     checkToolchainVersion(real, REPO)
     const lean = keptElaborations(real)
@@ -189,7 +191,7 @@ function tsProject(files: Readonly<Record<string, string>>): string {
 const DOUBLE = "export function double(n: number): number {\n  return n * 2\n}\n"
 
 describe("ts-lean verify --project: any project, in a generated Lake workspace (T-P2-43)", () => {
-  it("a well-typed project: every step passes (exit 0), nothing claimed without a proof library; byte-deterministic", async () => {
+  it("a well-typed project: every step passes (exit 0), nothing claimed without a proof library; byte-deterministic (Lean's audit and introspection answers replayed on the rerun)", async () => {
     const project = tsProject({ "index.ts": DOUBLE, "lib/is-pos.ts": "export function isPos(n: number): boolean {\n  return n > 0\n}\n" })
     const out = tempDir("tsl-verify-out-")
     // T-TRK-03: in this process, so the second run replays the first one's kernel audit and introspection (see keptElaborations).
