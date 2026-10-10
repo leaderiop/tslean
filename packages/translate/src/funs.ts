@@ -14,6 +14,7 @@ import { refuse } from "./refusal.ts"
 import { backwardModeOf, callsOf, placeRootId, postTerm, refuseLateWriteLambdas, writeBacksOf } from "./backward-mode.ts"
 import type { BackwardState } from "./backward-mode.ts"
 import { isNilType, isOptionType } from "./types.ts"
+import { checkConstant } from "./model-run.ts"
 
 /** Declaration emission (T-P2-06, ADR-EL-007/010): ONE function or module constant at a time.
  *
@@ -328,10 +329,13 @@ function evaluationBlocker(constant: TsirConst, program: ProgramIndex): string |
 }
 
 /** A module constant: `def NAME : T := <pure term>`. An initialiser that needs bindings (a call of a module function,
- * an operation that is a `JsResult`) is a value only when it is total and pure (T-OUT-15, {@link evaluationBlocker}):
- * the `def` then evaluates the `JsResult Empty` computation and extracts its value (`Option.get` of the run), and
- * Lean checks, by evaluation (`rfl` proves the run is `some`), that the computation completes normally; every other binding initialiser is refused
- * (`TSL-E502`), naming why. */
+ * an operation that is a `JsResult`) is a value only when it is total and pure (T-OUT-15, {@link evaluationBlocker})
+ * and its run stays inside the verified model (T-OUT-17, {@link checkConstant}): the `def` then evaluates the
+ * `JsResult Empty` computation and extracts its value (`Option.get` of the run), and Lean checks, by evaluation (`rfl`
+ * proves the run is `some`), that the computation completes normally; every other binding initialiser is refused
+ * (`TSL-E502`), naming why. The reference run refuses, located at the constant, what Lean's `rfl` would reject
+ * (`0.1 + 0.2`, `Math.floor(1.5)`, a product past 2^53 - 1, a loop past Lean's recursion depth), which used to make the
+ * whole module fail to elaborate; it never supplies the value, so a disagreement with Lean stays loud. */
 export function emitConstant(constant: TsirModule["constants"][number], program: ProgramIndex, lean: LeanNames, flowContext: ProgramFlowContext): ConstantEmission {
   const names = lean.forDeclaration(constant.id as string)
   const source = names.source as TsirConst
@@ -356,6 +360,11 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   // The computation runs in `JsResult Empty`: a function that never throws is generic in `ε`, so the calls unify with it.
   // A name of `ε` in the type or the emission (a function-typed value) would be unbound there.
   if ([type, ...emitted.bindings, print(emitted.doc)].some((t) => t.includes("ε"))) refusal("its type or emission holds a function (a value of it is not a closed computation)")
+  // The computation must complete inside the verified model (T-OUT-17): Lean checks it with the `rfl` below, and a computation
+  // that does not makes the whole module fail to elaborate, where every other uncoverable constant is a located refusal.
+  const verdict = checkConstant(source, program)
+  if (verdict.k === "fails") refuse("TSL-E502", `has an initialiser that leaves the verified model when the module loads: ${verdict.why}`)
+  if (verdict.k === "undecided") refuse("TSL-E502", `has an initialiser the translator cannot check against the verified model, so it does not emit a value Lean would have to evaluate: ${verdict.why}`)
   const inner = [...emitted.bindings, `pure ${print(emitted.doc)}`].flatMap((b) => b.split("\n")).map((l) => `      ${l}`)
   return {
     lines: [[

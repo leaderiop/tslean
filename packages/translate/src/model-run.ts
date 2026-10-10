@@ -1,0 +1,1271 @@
+import { builtinConstant, declResolver } from "@ts-lean/tsir/builtins"
+import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
+import type { Place, TsirConst, TsirExpr, TsirFunction, TsirParam, TsirStmt, TsirType } from "@ts-lean/tsir"
+import type { ProgramIndex } from "./program.ts"
+import { isNilType, isOptionType } from "./types.ts"
+import { unionOf } from "./unions.ts"
+
+/** The reference run of a module constant (T-OUT-17, C10.14).
+ *
+ * A constant whose initialiser needs bindings is emitted as `(Option.get (run) rfl)` (T-OUT-15): Lean evaluates the
+ * `JsResult Empty` computation and the `rfl` proof exists only when it completes with a value. A computation that leaves
+ * the verified model (`1 - 0.2`: a non-integral operand; `2 ** 60` through a product: an unsafe integer; `x / 0`), or that
+ * Lean's evaluator cannot finish (a recursion depth of a few hundred steps), made the WHOLE module fail to elaborate, where
+ * every other uncoverable constant is a located refusal. This module is the translator's own reference evaluation of the
+ * initialiser, over the TSIR, with the numeric rows of `lean/TsLean/Num.lean` (EL-COMP-006) and the library rows of
+ * `TsLean.Array` / `JsString` / `JsSet` / `JsMap` that the facade forms emit (`facade.ts`); it answers with a {@link Verdict}:
+ *
+ *  - `completes`: every operation it ran is inside the model and the run is shallow enough for Lean to finish it;
+ *  - `fails`: the run reaches a model failure (a `failModel` row: `nonIntegral`, `unsafeNumber`, `signOfZero`,
+ *    `unsupported`), a narrowing that cannot hold (`getDM` of an absent value), a uncaught `throw`, or more nesting than
+ *    {@link DEPTH_BUDGET} (an estimate of the depth Lean's evaluator reliably handles, calibrated on `rfl` probes);
+ *  - `undecided`: the run meets a form this evaluation has no row for. The caller refuses it as well: a constant is emitted
+ *    only when it is PROVEN to complete.
+ *
+ * It decides whether to emit and never what is emitted: the value Lean holds is still the one Lean computes. A divergence
+ * between this evaluation and Lean's therefore stays loud, never a different value: when this run says `completes` and Lean
+ * disagrees, Lean's `rfl` still fails (the pre-T-OUT-17 behaviour); when it says `fails` and Lean would have completed, the
+ * constant is refused without need (`constant-initialiser-17.test.ts` holds the Node-vs-real-Lean rows of both sides).
+ * The JavaScript semantics it follows for everything but the numeric and library rows are ECMA-262's, as the translation
+ * claims (`expr.ts`, `stmt.ts`). */
+
+export type Verdict =
+  | { readonly k: "completes"; readonly depth: number }
+  | { readonly k: "fails"; readonly why: string }
+  | { readonly k: "undecided"; readonly why: string }
+
+/* ------------------------------------------------------------------ *
+ * The depth estimate
+ * ------------------------------------------------------------------ */
+
+/** What Lean's `rfl` evaluation of the emitted `do` block costs in recursion depth, in units, measured with probes of the
+ * emitted shapes (`constant-initialiser-17.test.ts`, the depth family; 1250 constants, 150 of them rejected by Lean): a
+ * chain of `n` sequential binds, a `for…of` over `n` elements, `map`/`filter` over `n` elements, nested loops and `n`
+ * nested calls hit `maximum recursion depth has been reached` between 516 and 538 units of the weights below, but a
+ * function mixing nested conditionals, loops and many locals failed at 360 (the smallest estimate Lean rejected in all the
+ * probes), so the estimate is a heuristic with a spread of a third. The estimate counts the persistent chain of a block
+ * (each bind adds to the depth of everything after it), the nesting of calls and loops (additive along the nesting path)
+ * and nothing for sequential statements that finish. {@link DEPTH_BUDGET} is 0.7 of the smallest rejected estimate: a
+ * refusal is possible well below Lean's real limit, an emission was never above it in any probe. */
+export const BIND_COST = 9
+export const FRAME_COST = 9
+export const ELEMENT_COST = 8
+export const BUILD_COST = 16
+export const DEPTH_BUDGET = 250
+/** The most operations one run may perform (a run is shallow, so this only stops a pathological fan-out). */
+export const STEP_BUDGET = 200_000
+
+/** Test-only: the control of `constant-initialiser-17.test.ts`. With `enabled` false {@link checkConstant} answers
+ * `completes` for everything, which is the emission before T-OUT-17: the test elaborates it in real Lean to prove every
+ * refusal of the run is a computation Lean does fail, and every emission one it completes. Never set outside tests. */
+export const reference = { enabled: true, budget: DEPTH_BUDGET, letCost: 0, bindCost: BIND_COST, frameCost: FRAME_COST, elementCost: ELEMENT_COST, buildCost: BUILD_COST }
+
+/* ------------------------------------------------------------------ *
+ * The numeric model (lean/TsLean/Num.lean, EL-COMP-006)
+ * ------------------------------------------------------------------ */
+
+/** A modelled `number`: `int` is an integral value (not restricted to safe integers), `frac` any finite non-integral value
+ * with its value erased, `nan`, `pinf`, `ninf`. Both zeros are `int 0`. */
+export type Num =
+  | { readonly k: "int"; readonly v: bigint }
+  | { readonly k: "frac" }
+  | { readonly k: "nan" }
+  | { readonly k: "pinf" }
+  | { readonly k: "ninf" }
+
+const FRAC: Num = { k: "frac" }
+const NAN: Num = { k: "nan" }
+const PINF: Num = { k: "pinf" }
+const NINF: Num = { k: "ninf" }
+const int = (v: bigint): Num => ({ k: "int", v })
+const MAX_SAFE = 9007199254740991n
+const safeInt = (i: bigint): boolean => i >= -MAX_SAFE && i <= MAX_SAFE
+
+/** The number a JavaScript number literal is in the model (`print.ts#leanNumLiteral`). */
+export function numberOf(value: number): Num {
+  if (Number.isNaN(value)) return NAN
+  if (value === Infinity) return PINF
+  if (value === -Infinity) return NINF
+  if (!Number.isInteger(value)) return FRAC
+  return int(BigInt(value))
+}
+
+type ModelError = "unsafeNumber" | "nonIntegral" | "signOfZero" | "unsupported"
+
+const REASON: Readonly<Record<ModelError, string>> = {
+  unsafeNumber: "an integer beyond the safe range ±(2^53 - 1), where JavaScript would round",
+  nonIntegral: "a non-integral number, whose value the model erases",
+  signOfZero: "a division by zero, whose result depends on the sign of a zero the model folds",
+  unsupported: "an operation the model does not support",
+}
+
+/** The reference evaluation leaves the model, or the run cannot finish (a verdict `fails`). */
+class Fail extends Error {
+  readonly why: string
+  constructor(why: string) {
+    super(why)
+    this.why = why
+  }
+}
+
+/** The reference evaluation has no row for a form (a verdict `undecided`). */
+class Undecided extends Error {
+  readonly why: string
+  constructor(why: string) {
+    super(why)
+    this.why = why
+  }
+}
+
+/** The run reads a constant that itself fails or is undecided: that constant is refused (and so is this one, `TSL-E507`) or
+ * is a pure term that no operation of the model can fail. Not this constant's verdict. */
+class Poisoned extends Error {}
+
+/** A JavaScript `throw` inside the run (caught by a `try` of the run, or a load failure). */
+class Thrown extends Error {
+  readonly value: Value
+  constructor(value: Value) {
+    super("throw")
+    this.value = value
+  }
+}
+
+const fail = (error: ModelError, what: string): never => {
+  throw new Fail(`${what} leaves the verified model: ${REASON[error]}`)
+}
+
+const showNum = (n: Num): string => {
+  switch (n.k) {
+    case "int": return n.v.toString()
+    case "frac": return "<a non-integral number>"
+    case "nan": return "NaN"
+    case "pinf": return "Infinity"
+    case "ninf": return "-Infinity"
+  }
+}
+
+const flip = (a: Num): Num => (a.k === "int" ? int(-a.v) : a.k === "frac" ? FRAC : a.k === "nan" ? NAN : a.k === "pinf" ? NINF : PINF)
+
+function add(a: Num, b: Num): Num {
+  if (a.k === "nan" || b.k === "nan") return NAN
+  if ((a.k === "pinf" && b.k === "ninf") || (a.k === "ninf" && b.k === "pinf")) return NAN
+  if (a.k === "pinf" || b.k === "pinf") return PINF
+  if (a.k === "ninf" || b.k === "ninf") return NINF
+  if (a.k === "int" && b.k === "int") {
+    if (safeInt(a.v) && safeInt(b.v) && safeInt(a.v + b.v)) return int(a.v + b.v)
+    return fail("unsafeNumber", `\`${a.v} + ${b.v}\``)
+  }
+  return fail("nonIntegral", `\`${showNum(a)} + ${showNum(b)}\``)
+}
+
+function sub(a: Num, b: Num): Num {
+  try {
+    return add(a, flip(b))
+  } catch (error) {
+    if (error instanceof Fail) throw new Fail(error.why.replace(/`[^`]*`/, `\`${showNum(a)} - ${showNum(b)}\``))
+    throw error
+  }
+}
+
+function mul(a: Num, b: Num): Num {
+  if (a.k === "nan" || b.k === "nan") return NAN
+  if (a.k === "int" && b.k === "int") {
+    if (safeInt(a.v) && safeInt(b.v) && safeInt(a.v * b.v)) return int(a.v * b.v)
+    return fail("unsafeNumber", `\`${a.v} * ${b.v}\``)
+  }
+  const infinity = (x: Num): boolean => x.k === "pinf" || x.k === "ninf"
+  if (a.k === "int" && infinity(b)) return a.v === 0n ? NAN : (a.v > 0n) === (b.k === "pinf") ? PINF : NINF
+  if (b.k === "int" && infinity(a)) return b.v === 0n ? NAN : (b.v > 0n) === (a.k === "pinf") ? PINF : NINF
+  if (infinity(a) && infinity(b)) return a.k === b.k ? PINF : NINF
+  if ((a.k === "frac" && b.k === "int" && b.v === 0n) || (b.k === "frac" && a.k === "int" && a.v === 0n)) return int(0n)
+  return fail("nonIntegral", `\`${showNum(a)} * ${showNum(b)}\``)
+}
+
+/** The shared row of `div`, `floorDiv` and `truncDiv` for the non-integer operands; `null`: both are ints. */
+function divInfinite(a: Num, b: Num, what: string): Num | null {
+  if (a.k === "nan" || b.k === "nan") return NAN
+  if (a.k === "int" && b.k === "int") return null
+  const infinity = (x: Num): boolean => x.k === "pinf" || x.k === "ninf"
+  if (infinity(a) && infinity(b)) return NAN
+  if (infinity(a) && b.k === "int") {
+    if (b.v === 0n) return fail("signOfZero", what)
+    return (b.v > 0n) === (a.k === "pinf") ? PINF : NINF
+  }
+  if (a.k === "int" && infinity(b)) return int(0n)
+  return fail("nonIntegral", what)
+}
+
+function div(a: Num, b: Num): Num {
+  const what = `\`${showNum(a)} / ${showNum(b)}\``
+  const other = divInfinite(a, b, what)
+  if (other !== null) return other
+  const i = (a as { v: bigint }).v
+  const j = (b as { v: bigint }).v
+  if (!safeInt(i) || !safeInt(j)) return fail("unsafeNumber", what)
+  if (j === 0n) return i === 0n ? NAN : fail("signOfZero", what)
+  return i % j === 0n ? int(i / j) : FRAC
+}
+
+function floorDiv(a: Num, b: Num): Num {
+  const what = `\`Math.floor(${showNum(a)} / ${showNum(b)})\``
+  const other = divInfinite(a, b, what)
+  if (other !== null) return other
+  const i = (a as { v: bigint }).v
+  const j = (b as { v: bigint }).v
+  if (!safeInt(i) || !safeInt(j)) return fail("unsafeNumber", what)
+  if (j === 0n) return i === 0n ? NAN : fail("signOfZero", what)
+  const q = i / j
+  return int((i % j !== 0n) && ((i < 0n) !== (j < 0n)) ? q - 1n : q)
+}
+
+function truncDiv(a: Num, b: Num): Num {
+  const what = `\`Math.trunc(${showNum(a)} / ${showNum(b)})\``
+  const other = divInfinite(a, b, what)
+  if (other !== null) return other
+  const i = (a as { v: bigint }).v
+  const j = (b as { v: bigint }).v
+  if (!safeInt(i) || !safeInt(j)) return fail("unsafeNumber", what)
+  if (j === 0n) return i === 0n ? NAN : fail("signOfZero", what)
+  return int(i / j)
+}
+
+function mod(a: Num, b: Num): Num {
+  if (a.k === "nan" || b.k === "nan") return NAN
+  if (a.k === "int" && b.k === "int") return b.v === 0n ? NAN : int(a.v % b.v)
+  if (a.k === "pinf" || a.k === "ninf") return NAN
+  if (a.k === "int" && (b.k === "pinf" || b.k === "ninf")) return a
+  return fail("nonIntegral", `\`${showNum(a)} % ${showNum(b)}\``)
+}
+
+function pow(a: Num, b: Num): Num {
+  const what = `\`${showNum(a)} ** ${showNum(b)}\``
+  if (a.k === "int" && b.k === "int" && safeInt(a.v) && safeInt(b.v) && b.v >= 0n && (a.v === 0n || a.v === 1n || a.v === -1n || b.v < 53n)) {
+    if (a.v === 0n) return int(b.v === 0n ? 1n : 0n)
+    if (a.v === 1n) return int(1n)
+    if (a.v === -1n) return int(b.v % 2n === 0n ? 1n : -1n)
+    const exact = a.v ** b.v
+    return safeInt(exact) ? int(exact) : fail("unsupported", what)
+  }
+  return fail("unsupported", what)
+}
+
+/** `lt` and `le` share their table; `strict` is `<`. */
+function order(a: Num, b: Num, strict: boolean, what: string): boolean {
+  if (a.k === "nan" || b.k === "nan") return false
+  if (a.k === "frac" && b.k === "pinf") return true
+  if (a.k === "frac" && b.k === "ninf") return false
+  if (a.k === "pinf" && b.k === "frac") return false
+  if (a.k === "ninf" && b.k === "frac") return true
+  if (a.k === "frac" || b.k === "frac") return fail("nonIntegral", what)
+  if (a.k === "int" && b.k === "int") return strict ? a.v < b.v : a.v <= b.v
+  if (a.k === "ninf") return strict ? b.k !== "ninf" : true
+  if (a.k === "pinf") return strict ? false : b.k === "pinf"
+  return b.k === "pinf" ? true : false
+}
+
+function strictEq(a: Num, b: Num): boolean {
+  if (a.k === "nan" || b.k === "nan") return false
+  if (a.k === "frac" && b.k === "frac") return fail("nonIntegral", `\`${showNum(a)} === ${showNum(b)}\``)
+  if (a.k === "frac" || b.k === "frac") return false
+  if (a.k === "int" && b.k === "int") return a.v === b.v
+  return a.k === b.k
+}
+
+/** SameValueZero on numbers (`Array.sameValueZeroNumM`). */
+const sameValueZero = (a: Num, b: Num): boolean => (a.k === "nan" && b.k === "nan" ? true : strictEq(a, b))
+
+function toJsString(a: Num, what: string): string {
+  switch (a.k) {
+    case "int": return safeInt(a.v) ? a.v.toString() : fail("unsafeNumber", what)
+    case "frac": return fail("nonIntegral", what)
+    case "nan": return "NaN"
+    case "pinf": return "Infinity"
+    case "ninf": return "-Infinity"
+  }
+}
+
+/** `roundingLike`: `floor`, `ceil`, `trunc`, `round`. */
+function rounding(a: Num, name: string): Num {
+  if (a.k === "frac") return fail("nonIntegral", `\`Math.${name}(${showNum(a)})\``)
+  return a
+}
+
+function sign(a: Num): Num {
+  switch (a.k) {
+    case "int": return int(a.v === 0n ? 0n : a.v > 0n ? 1n : -1n)
+    case "frac": return fail("nonIntegral", "`Math.sign(<a non-integral number>)`")
+    case "nan": return NAN
+    case "pinf": return int(1n)
+    case "ninf": return int(-1n)
+  }
+}
+
+function abs(a: Num): Num {
+  switch (a.k) {
+    case "int": return a.v >= 0n ? a : int(-a.v)
+    case "frac": return FRAC
+    case "nan": return NAN
+    default: return PINF
+  }
+}
+
+/** `Math.max` / `Math.min`: NaN wins, then a non-integral number fails, then the fold over ints and infinities. */
+function extremum(numbers: readonly Num[], max: boolean): Num {
+  if (numbers.some((n) => n.k === "nan")) return NAN
+  if (numbers.some((n) => n.k === "frac")) return fail("nonIntegral", `\`Math.${max ? "max" : "min"}(…)\` over a non-integral number`)
+  let acc: Num = max ? NINF : PINF
+  for (const n of numbers) {
+    if (max) {
+      if (n.k === "pinf") acc = PINF
+      else if (acc.k === "pinf") continue
+      else if (n.k === "ninf") continue
+      else if (acc.k === "ninf") acc = n
+      else if (acc.k === "int" && n.k === "int") acc = acc.v <= n.v ? n : acc
+    } else {
+      if (n.k === "ninf") acc = NINF
+      else if (acc.k === "ninf") continue
+      else if (n.k === "pinf") continue
+      else if (acc.k === "pinf") acc = n
+      else if (acc.k === "int" && n.k === "int") acc = acc.v <= n.v ? acc : n
+    }
+  }
+  return acc
+}
+
+/** `ToUint32` of a number (`JsNum.toUint32`), used by `split`'s limit. */
+function toUint32(a: Num): bigint {
+  switch (a.k) {
+    case "int": return ((a.v % 4294967296n) + 4294967296n) % 4294967296n
+    case "frac": return fail("nonIntegral", "`ToUint32(<a non-integral number>)`")
+    default: return 0n
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Values
+ * ------------------------------------------------------------------ */
+
+interface Arr { readonly k: "arr"; readonly a: readonly Value[] }
+interface Rec { readonly k: "rec"; readonly f: ReadonlyMap<string, Value> }
+interface SetV { readonly k: "set"; readonly a: readonly Value[] }
+interface MapV { readonly k: "map"; readonly e: readonly (readonly [Value, Value])[] }
+interface Big { readonly k: "big"; readonly v: bigint }
+interface Fn {
+  readonly k: "fn"
+  readonly params: readonly TsirParam[]
+  readonly body: readonly TsirStmt[] | TsirExpr
+  readonly scope: Scope | null
+  readonly result: TsirType | undefined
+}
+export type Value = Num | string | boolean | undefined | null | Big | Arr | Rec | SetV | MapV | Fn
+
+const isNum = (v: Value): v is Num => typeof v === "object" && v !== null && (v.k === "int" || v.k === "frac" || v.k === "nan" || v.k === "pinf" || v.k === "ninf")
+const isNil = (v: Value): v is undefined | null => v === undefined || v === null
+const isArr = (v: Value): v is Arr => typeof v === "object" && v !== null && v.k === "arr"
+const isRec = (v: Value): v is Rec => typeof v === "object" && v !== null && v.k === "rec"
+const isSet = (v: Value): v is SetV => typeof v === "object" && v !== null && v.k === "set"
+const isMap = (v: Value): v is MapV => typeof v === "object" && v !== null && v.k === "map"
+const isFn = (v: Value): v is Fn => typeof v === "object" && v !== null && v.k === "fn"
+const arr = (a: readonly Value[]): Arr => ({ k: "arr", a })
+
+/** ECMA-262 ToBoolean (`expr.ts#truthiness`): a non-integral number is truthy, `0` and `NaN` are falsy. */
+function truthy(v: Value): boolean {
+  if (typeof v === "boolean") return v
+  if (typeof v === "string") return v.length > 0
+  if (v === undefined || v === null) return false
+  if (isNum(v)) return !(v.k === "nan" || (v.k === "int" && v.v === 0n))
+  if (v.k === "big") return v.v !== 0n
+  return true
+}
+
+/** Lean's structural `==` below the top level (derived `BEq`/`DecidableEq`): a `frac` equals a `frac`, a `nan` a `nan`. */
+function structuralEq(a: Value, b: Value): boolean {
+  if (isNum(a) && isNum(b)) return a.k === b.k && (a.k !== "int" || a.v === (b as { v: bigint }).v)
+  if (typeof a !== "object" || a === null || typeof b !== "object" || b === null) return a === b
+  if (a.k === "big" && b.k === "big") return a.v === b.v
+  if (isArr(a) && isArr(b)) return a.a.length === b.a.length && a.a.every((x, i) => structuralEq(x, b.a[i]))
+  if (isSet(a) && isSet(b)) return a.a.length === b.a.length && a.a.every((x, i) => structuralEq(x, b.a[i]))
+  if (isRec(a) && isRec(b)) {
+    const keys = new Set([...a.f.keys(), ...b.f.keys()])
+    return [...keys].every((k) => structuralEq(a.f.get(k), b.f.get(k)))
+  }
+  if (isMap(a) && isMap(b)) return a.e.length === b.e.length && a.e.every(([k, v], i) => structuralEq(k, b.e[i]![0]) && structuralEq(v, b.e[i]![1]))
+  return false
+}
+
+/** `a === b` as the `eq` node emits it: numbers go through `JsNum.strictEq` (a `frac` on both sides fails), anything else
+ * is Lean's `==`. */
+function strictEquals(a: Value, b: Value): boolean {
+  if (isNum(a) && isNum(b)) return strictEq(a, b)
+  if (isNum(a) || isNum(b)) return false
+  return structuralEq(a, b)
+}
+
+/* ------------------------------------------------------------------ *
+ * Scopes and frames
+ * ------------------------------------------------------------------ */
+
+interface Cell {
+  v: Value
+  /** The declared type, for the narrowing of an optional local read at its value type. */
+  readonly t: TsirType | undefined
+}
+
+class Scope {
+  readonly up: Scope | null
+  readonly cells = new Map<string, Cell>()
+  constructor(up: Scope | null) {
+    this.up = up
+  }
+  find(id: string): Cell | undefined {
+    for (let s: Scope | null = this; s !== null; s = s.up) {
+      const cell = s.cells.get(id)
+      if (cell !== undefined) return cell
+    }
+    return undefined
+  }
+}
+
+/** The chain of sequential binds of one `do` block, as an estimate of the recursion depth below it. */
+interface Frame {
+  depth: number
+}
+
+type Completion =
+  | { readonly k: "normal" }
+  | { readonly k: "return"; readonly v: Value }
+  | { readonly k: "break"; readonly label: string | null }
+  | { readonly k: "continue"; readonly label: string | null }
+
+const NORMAL: Completion = { k: "normal" }
+
+/* ------------------------------------------------------------------ *
+ * The run
+ * ------------------------------------------------------------------ */
+
+const at = (e: { readonly span: { readonly line: number; readonly column: number } }): string => `${e.span.line}:${e.span.column}`
+
+/** Mirrors `stmt.ts#labelledJumpFromNestedLoop`: a labelled `break`/`continue` naming `label` that sits inside a nested loop
+ * of `body` makes the `for…of` a `TsLean.Loop.run`, which Lean does not reduce. */
+function labelledJumpFromNestedLoop(body: readonly TsirStmt[], label: string, nested: boolean): boolean {
+  return body.some((s) => {
+    switch (s.k) {
+      case "break":
+      case "continue":
+        return nested && s.label === label
+      case "if":
+        return labelledJumpFromNestedLoop(s.then, label, nested) || labelledJumpFromNestedLoop(s.else, label, nested)
+      case "switch":
+        return s.cases.some((c) => labelledJumpFromNestedLoop(c.body, label, nested)) || (s.default !== null && labelledJumpFromNestedLoop(s.default, label, nested))
+      case "try":
+        return labelledJumpFromNestedLoop(s.body, label, nested) || (s.handler !== null && labelledJumpFromNestedLoop(s.handler, label, nested)) || (s.finalizer !== null && labelledJumpFromNestedLoop(s.finalizer, label, nested))
+      case "forOf":
+        return labelledJumpFromNestedLoop(s.body, label, true)
+      case "loop":
+        return labelledJumpFromNestedLoop([...s.init, ...s.update, ...s.body], label, true)
+      case "genBlock":
+        return labelledJumpFromNestedLoop(s.body, label, nested)
+      default:
+        return false
+    }
+  })
+}
+
+type Constants = Map<string, { readonly state: "running" } | { readonly state: "done"; readonly value: Value } | { readonly state: "blocked" }>
+
+class Run {
+  readonly program: ProgramIndex
+  readonly types: TypeResolver
+  readonly constants: Constants
+  steps = 0
+  peak = 0
+
+  constructor(program: ProgramIndex, constants: Constants) {
+    this.program = program
+    this.types = declResolver(program.facts.types)
+    this.constants = constants
+  }
+
+  /* -- accounting -------------------------------------------------- */
+
+  tick(): void {
+    if (++this.steps > STEP_BUDGET) throw new Undecided(`the run exceeds ${STEP_BUDGET} operations`)
+  }
+
+  note(depth: number): void {
+    if (depth > this.peak) this.peak = depth
+    if (depth > reference.budget) throw new Fail(`its evaluation nests more than ${reference.budget} steps deep, past what Lean's evaluator reliably handles (\`maximum recursion depth has been reached\`)`)
+  }
+
+  /** One monadic bind in the chain of `fr`: everything after it is nested one level deeper. */
+  bind(fr: Frame): void {
+    fr.depth += reference.bindCost
+    this.note(fr.depth)
+  }
+
+  /* -- constants and functions ------------------------------------- */
+
+  constantValue(id: string): Value {
+    const known = this.constants.get(id)
+    if (known !== undefined) {
+      if (known.state === "done") return known.value
+      throw known.state === "running" ? new Undecided(`\`${id.slice(id.indexOf("#") + 1)}\` is read while it is being evaluated`) : new Poisoned()
+    }
+    const decl = this.program.declaration(id)
+    if (decl === undefined || decl.kind !== "constant") throw new Undecided(`\`${id}\` is not a constant of the program`)
+    this.constants.set(id, { state: "running" })
+    try {
+      // A constant is its own run: its depth is not this run's (it was evaluated, to completion, when the module loaded).
+      const value = this.ev(decl.node.value, new Scope(null), { depth: 0 })
+      this.constants.set(id, { state: "done", value })
+      return value
+    } catch (error) {
+      this.constants.set(id, { state: "blocked" })
+      if (error instanceof Fail || error instanceof Undecided || error instanceof Thrown) throw new Poisoned()
+      throw error
+    }
+  }
+
+  functionValue(fn: TsirFunction): Fn {
+    return { k: "fn", params: fn.params, body: fn.body, scope: null, result: fn.result }
+  }
+
+  call(f: Fn, args: readonly Value[], fr: Frame): Value {
+    this.tick()
+    const inner: Frame = { depth: fr.depth + reference.frameCost }
+    this.note(inner.depth)
+    const scope = new Scope(f.scope)
+    f.params.forEach((p, i) => scope.cells.set(String(p.id), { v: args[i], t: p.type }))
+    let result: Value
+    if (Array.isArray(f.body)) {
+      const body = f.body as readonly TsirStmt[]
+      const done = this.block(body, scope, inner)
+      if (done.k === "return") result = done.v
+      else if (f.result === undefined || isNilType(f.result) || isOptionType(f.result)) result = undefined
+      else return fail("unsupported", "a function that ends without returning a value")
+    } else {
+      result = this.ev(f.body as TsirExpr, scope, inner)
+    }
+    this.bind(fr)
+    return result
+  }
+
+  /* -- statements -------------------------------------------------- */
+
+  block(stmts: readonly TsirStmt[], scope: Scope, fr: Frame): Completion {
+    const inner = new Scope(scope)
+    for (const s of stmts) {
+      const done = this.stmt(s, inner, fr)
+      if (done.k !== "normal") return done
+    }
+    return NORMAL
+  }
+
+  /** A nested block (a branch, a loop body) runs in a frame of its own, one bind below its statement. */
+  nested(stmts: readonly TsirStmt[], scope: Scope, fr: Frame, base = fr.depth + reference.bindCost): Completion {
+    const inner: Frame = { depth: base }
+    this.note(base)
+    return this.block(stmts, scope, inner)
+  }
+
+  stmt(s: TsirStmt, scope: Scope, fr: Frame): Completion {
+    this.tick()
+    switch (s.k) {
+      case "let": {
+        // `const x = a[i]` keeps the option the read returns; the uses narrow it (`convert.ts#declaredIndexKeepsOption`).
+        const keeps = s.init !== null && s.init.k === "index" && !isOptionType(s.init.type) && !isNilType(s.init.type)
+        const v = s.init === null ? undefined : keeps ? this.indexRead(s.init as Extract<TsirExpr, { readonly k: "index" }>, scope, fr, false) : this.ev(s.init, scope, fr)
+        scope.cells.set(String(s.id), { v, t: keeps ? { k: "option", some: s.type, none: "undef" } : s.type })
+        fr.depth += reference.letCost
+        return NORMAL
+      }
+      case "assign": {
+        const v = this.ev(s.value, scope, fr)
+        this.assign(s.target, v, scope)
+        fr.depth += reference.letCost
+        return NORMAL
+      }
+      case "expr":
+        this.ev(s.expr, scope, fr)
+        return NORMAL
+      case "if": {
+        const test = truthy(this.ev(s.cond, scope, fr))
+        const done = this.nested(test ? s.then : s.else, scope, fr)
+        this.bind(fr)
+        return done
+      }
+      case "switch": {
+        const subject = this.ev(s.scrutinee, scope, fr)
+        let chosen: readonly TsirStmt[] | null = null
+        for (const c of s.cases) {
+          if (c.match.values.some((label) => strictEquals(subject, label === null ? null : typeof label === "number" ? numberOf(label) : label))) {
+            chosen = c.body
+            break
+          }
+        }
+        chosen ??= s.default
+        let done: Completion = NORMAL
+        if (chosen !== null) {
+          done = this.nested(chosen, scope, fr)
+          // An unlabeled `break` leaves the `switch` (`stripSwitchBreaks`).
+          if (done.k === "break" && done.label === null) done = NORMAL
+        }
+        this.bind(fr)
+        return done
+      }
+      case "forOf": {
+        const iterable = this.ev(s.iterable, scope, fr)
+        const items = isArr(iterable) ? iterable.a : isSet(iterable) ? iterable.a : undefined
+        if (items === undefined) throw new Undecided("`for…of` over a value that is neither an array nor a set")
+        if (s.label !== null && labelledJumpFromNestedLoop(s.body, s.label, false)) {
+          throw new Fail("a `for…of` left by a labelled `break`/`continue` of a nested loop is a `TsLean.Loop.run`, which Lean's evaluator does not reduce")
+        }
+        let result: Completion = NORMAL
+        for (let i = 0; i < items.length; i++) {
+          this.tick()
+          const inner = new Scope(scope)
+          inner.cells.set(String(s.binding), { v: items[i], t: undefined })
+          const done = this.nested(s.body, inner, fr, fr.depth + reference.elementCost * (i + 1))
+          if (done.k === "break") {
+            if (done.label === null || done.label === s.label) break
+            result = done
+            break
+          }
+          if (done.k === "continue") {
+            if (done.label === null || done.label === s.label) continue
+            result = done
+            break
+          }
+          if (done.k === "return") {
+            result = done
+            break
+          }
+        }
+        this.bind(fr)
+        return result
+      }
+      case "loop":
+        throw new Fail("a `while`/`for(;;)`/`do…while` loop is a `TsLean.Loop.run`, which Lean's evaluator does not reduce")
+      case "break":
+        return { k: "break", label: s.label }
+      case "continue":
+        return { k: "continue", label: s.label }
+      case "return":
+        return { k: "return", v: s.value === null ? undefined : this.ev(s.value, scope, fr) }
+      case "throw":
+        throw new Thrown(this.ev(s.value, scope, fr))
+      case "try": {
+        let done: Completion
+        try {
+          done = this.nested(s.body, scope, fr)
+        } catch (error) {
+          if (!(error instanceof Thrown) || s.handler === null) {
+            if (s.finalizer !== null) this.nested(s.finalizer, scope, fr)
+            throw error
+          }
+          const inner = new Scope(scope)
+          if (s.catchBinding !== null) inner.cells.set(String(s.catchBinding), { v: error.value, t: undefined })
+          done = this.nested(s.handler, inner, fr)
+        }
+        if (s.finalizer !== null) {
+          const fin = this.nested(s.finalizer, scope, fr)
+          if (fin.k !== "normal") return fin
+        }
+        this.bind(fr)
+        return done
+      }
+      case "genBlock":
+        throw new Undecided("a generator block")
+    }
+  }
+
+  assign(target: Place, v: Value, scope: Scope): void {
+    const cellOf = (id: string): Cell => {
+      const cell = scope.find(id)
+      if (cell === undefined) throw new Undecided(`an assignment to the unknown local \`${id}\``)
+      return cell
+    }
+    if (target.k === "local") {
+      cellOf(String(target.local)).v = v
+      return
+    }
+    if (target.k === "index") throw new Undecided("an assignment to an array element")
+    // `a.b.c = v` is the whole-value update of the root local (`stmt.ts#assignPlace`).
+    const update = (place: Place, value: Value): void => {
+      if (place.k === "local") {
+        cellOf(String(place.local)).v = value
+        return
+      }
+      if (place.k === "index") throw new Undecided("an assignment through an array element")
+      const base = read(place.base)
+      if (!isRec(base)) throw new Undecided("a field assignment on a value that is not a record")
+      update(place.base, { k: "rec", f: new Map([...base.f, [place.name, value]]) })
+    }
+    const read = (place: Place): Value => {
+      if (place.k === "local") return cellOf(String(place.local)).v
+      if (place.k === "index") throw new Undecided("an assignment through an array element")
+      const base = read(place.base)
+      return isRec(base) ? base.f.get(place.name) : undefined
+    }
+    update(target, v)
+  }
+
+  /* -- expressions ------------------------------------------------- */
+
+  /** The narrowing of a value read at a type without `undefined`: Lean unwraps the option with `getDM`, which fails on `none`. */
+  narrowed(v: Value, at_: TsirType, declared: TsirType | undefined, what: string): Value {
+    if (isNil(v) && declared !== undefined && this.types.resolve(declared).k === "option" && !isOptionType(this.types.resolve(at_)) && !isNilType(this.types.resolve(at_))) {
+      return fail("unsupported", `${what} (an absent value narrowed to its value type)`)
+    }
+    return v
+  }
+
+  ev(e: TsirExpr, scope: Scope, fr: Frame): Value {
+    this.tick()
+    switch (e.k) {
+      case "lit": {
+        if (e.value === null) return e.type.k === "num" ? NAN : null
+        if (typeof e.value === "object") return { k: "big", v: BigInt(e.value.bigint) }
+        if (typeof e.value === "number") return numberOf(e.value)
+        return e.value
+      }
+      case "libConst": {
+        const constant = builtinConstant(e.model)
+        if (constant === undefined) throw new Undecided(`the library constant \`${e.model}\``)
+        return constant.value === "undefined" ? undefined : numberOf(constant.value)
+      }
+      case "var": {
+        const ref = String(e.ref)
+        if (ref.startsWith("l:")) {
+          const cell = scope.find(ref)
+          if (cell === undefined) throw new Undecided(`the unknown local \`${ref}\``)
+          return this.narrowed(cell.v, e.type, cell.t, `reading \`${ref.slice(2)}\` at ${at(e)}`)
+        }
+        const decl = this.program.declaration(ref)
+        if (decl === undefined) throw new Undecided(`the unknown declaration \`${ref}\``)
+        if (decl.kind === "function") return this.functionValue(decl.node)
+        if (decl.kind !== "constant") throw new Undecided(`the type \`${ref}\` read as a value`)
+        this.tick()
+        return this.narrowed(this.constantValue(ref), e.type, this.program.facts.constants.get(ref), `reading \`${ref.slice(ref.indexOf("#") + 1)}\` at ${at(e)}`)
+      }
+      case "num": {
+        const args = e.args.map((a) => this.ev(a, scope, fr))
+        const nums = args.map((a) => (isNum(a) ? a : undefined))
+        if (nums.some((n) => n === undefined)) throw new Undecided(`the \`${e.op}\` operation on a value that is not a number`)
+        const [a, b] = nums as [Num, Num]
+        this.bind(fr)
+        const at_ = `${at(e)}`
+        try {
+          switch (e.op) {
+            case "add": return add(a, b)
+            case "sub": return sub(a, b)
+            case "mul": return mul(a, b)
+            case "div": return div(a, b)
+            case "mod": return mod(a, b)
+            case "neg": return flip(a)
+            case "floorDiv": return floorDiv(a, b)
+            case "lt": return order(a, b, true, `\`${showNum(a)} < ${showNum(b)}\``)
+            case "le": return order(a, b, false, `\`${showNum(a)} <= ${showNum(b)}\``)
+            case "gt": return order(b, a, true, `\`${showNum(a)} > ${showNum(b)}\``)
+            case "ge": return order(b, a, false, `\`${showNum(a)} >= ${showNum(b)}\``)
+            case "eq": return strictEq(a, b)
+            case "ne": return !strictEq(a, b)
+          }
+        } catch (error) {
+          if (error instanceof Fail) throw new Fail(`${error.why} (at ${at_})`)
+          throw error
+        }
+        return undefined
+      }
+      case "strConcat": {
+        let out = ""
+        for (const part of e.parts) {
+          const v = this.ev(part, scope, fr)
+          if (typeof v === "string") out += v
+          else if (isNum(v)) {
+            this.bind(fr)
+            out += toJsString(v, `converting ${showNum(v)} to a string at ${at(part)}`)
+          } else if (typeof v === "boolean") out += v ? "true" : "false"
+          else if (v === undefined) out += "undefined"
+          else if (v === null) out += "null"
+          else if (typeof v === "object" && v.k === "big") out += v.v.toString()
+          else throw new Undecided("a string concatenation of an object")
+        }
+        return out
+      }
+      case "eq": {
+        const l = this.ev(e.l, scope, fr)
+        const r = this.ev(e.r, scope, fr)
+        try {
+          if (isNum(l) && isNum(r)) this.bind(fr)
+          const same = strictEquals(l, r)
+          return e.negate ? !same : same
+        } catch (error) {
+          if (error instanceof Fail) throw new Fail(`${error.why} (at ${at(e)})`)
+          throw error
+        }
+      }
+      case "not":
+        return !truthy(this.ev(e.arg, scope, fr))
+      case "logic": {
+        const l = this.ev(e.l, scope, fr)
+        if (e.op === "and") return truthy(l) ? this.branch(e.r, scope, fr) : l
+        if (e.op === "or") return truthy(l) ? l : this.branch(e.r, scope, fr)
+        return isNil(l) ? this.branch(e.r, scope, fr) : l
+      }
+      case "cond":
+        return truthy(this.ev(e.test, scope, fr)) ? this.branch(e.then, scope, fr) : this.branch(e.else, scope, fr)
+      case "field": {
+        const obj = this.ev(e.obj, scope, fr)
+        if (isNil(obj)) {
+          if (e.optionalChain || this.types.resolve(e.obj.type).k === "option") return undefined
+          return fail("unsupported", `reading \`.${e.name}\` of an absent value at ${at(e)}`)
+        }
+        if (e.name === "length" && (isArr(obj) || typeof obj === "string")) return int(BigInt(isArr(obj) ? obj.a.length : obj.length))
+        if (!isRec(obj)) throw new Undecided(`the member \`.${e.name}\` of a value that is not a record`)
+        const v = obj.f.get(e.name)
+        if (v === undefined && !isOptionType(this.types.resolve(e.type)) && !isNilType(this.types.resolve(e.type))) {
+          return fail("unsupported", `reading the absent field \`.${e.name}\` at ${at(e)}`)
+        }
+        return v
+      }
+      case "index":
+        return this.indexRead(e, scope, fr, true)
+      case "call": return this.callExpr(e, scope, fr)
+      case "libCall": return this.libCall(e, scope, fr)
+      case "extCall":
+        throw new Undecided("an external library operation")
+      case "object": {
+        const f = new Map<string, Value>()
+        for (const field of e.fields) f.set(field.name, this.ev(field.value, scope, fr))
+        return { k: "rec", f }
+      }
+      case "spreadUpdate": {
+        const base = this.ev(e.base, scope, fr)
+        if (!isRec(base)) throw new Undecided("a spread of a value that is not a record")
+        const f = new Map(base.f)
+        for (const field of e.fields) f.set(field.name, this.ev(field.value, scope, fr))
+        return { k: "rec", f }
+      }
+      case "spreadMerge": {
+        const f = new Map<string, Value>()
+        const apply = (sources: readonly (typeof e.sources)[number][]): void => {
+          for (const source of sources) {
+            if (source.k === "props") for (const field of source.fields) f.set(field.name, this.ev(field.value, scope, fr))
+            else if (source.k === "spread") {
+              const v = this.ev(source.value, scope, fr)
+              if (isNil(v)) continue
+              if (!isRec(v)) throw new Undecided("a spread of a value that is not a record")
+              for (const [k, x] of v.f) f.set(k, x)
+            } else apply(truthy(this.ev(source.test, scope, fr)) ? source.then : source.else)
+          }
+        }
+        apply(e.sources)
+        return { k: "rec", f }
+      }
+      case "array": {
+        const items: Value[] = []
+        for (const item of e.items) {
+          const v = this.ev(item.value, scope, fr)
+          if (item.k === "item") items.push(v)
+          else if (isArr(v) || isSet(v)) items.push(...v.a)
+          else throw new Undecided("a spread of a value that is neither an array nor a set")
+        }
+        return arr(items)
+      }
+      case "lambda":
+        return { k: "fn", params: e.params, body: e.body, scope, result: e.type.k === "fn" ? e.type.result : undefined }
+      case "typeTest": {
+        const v = this.ev(e.arg, scope, fr)
+        switch (e.op) {
+          case "isUndef": return v === undefined
+          case "isNull": return v === null
+          case "isArray": return isArr(v)
+          case "tagEq": {
+            const union = unionOf(this.types.resolve(e.arg.type), this.program.facts.types)
+            const tagField = union?.tagField ?? "_tag"
+            return isRec(v) && v.f.get(tagField) === e.value
+          }
+          case "typeof": {
+            const tag = v === undefined ? "undefined" : v === null ? "object" : typeof v === "string" ? "string" : typeof v === "boolean" ? "boolean" : isNum(v) ? "number" : v.k === "big" ? "bigint" : v.k === "fn" ? "function" : "object"
+            return tag === e.value
+          }
+        }
+        return undefined
+      }
+      case "assumeCast": {
+        const v = this.ev(e.arg, scope, fr)
+        const to = this.types.resolve(e.to)
+        if (isNil(v) && !isOptionType(to) && !isNilType(to)) {
+          this.bind(fr)
+          return fail("unsupported", `the assumed cast at ${at(e)} (\`${e.assumption}\`) is violated: the value is absent`)
+        }
+        return v
+      }
+      case "yieldStar":
+        throw new Undecided("`yield*`")
+    }
+  }
+
+  /** `a[i]` / `s[i]` (`expr.ts#emitIndex`): a property lookup, `undefined` out of range; read at a type without `undefined` it
+   * is narrowed with `getDM` (`unwrap`), which fails on the absent value. A `const x = a[i]` keeps the option instead. */
+  indexRead(e: Extract<TsirExpr, { readonly k: "index" }>, scope: Scope, fr: Frame, unwrap: boolean): Value {
+    const obj = this.ev(e.arr, scope, fr)
+    if (isNil(obj) && this.types.resolve(e.arr.type).k === "option") return undefined
+    const index = this.ev(e.index, scope, fr)
+    let v: Value
+    if (isArr(obj)) {
+      v = isNum(index) && index.k === "int" && index.v >= 0n && index.v < BigInt(obj.a.length) ? obj.a[Number(index.v)] : undefined
+    } else if (typeof obj === "string") {
+      v = isNum(index) && index.k === "int" && index.v >= 0n && index.v < BigInt(obj.length) ? obj[Number(index.v)] : undefined
+    } else if (isRec(obj) && typeof index === "string") {
+      v = obj.f.get(index)
+    } else {
+      throw new Undecided("an index read of a value that is neither an array, a string nor a record")
+    }
+    const resolved = this.types.resolve(e.type)
+    if (unwrap && v === undefined && !isOptionType(resolved) && !isNilType(resolved)) {
+      this.bind(fr)
+      return fail("unsupported", `the index read at ${at(e)} is out of range, where its type has no \`undefined\``)
+    }
+    return v
+  }
+
+  /** The branch of a short-circuit form, evaluated in a frame of its own when it binds. */
+  branch(e: TsirExpr, scope: Scope, fr: Frame): Value {
+    const inner: Frame = { depth: fr.depth + reference.bindCost }
+    this.note(inner.depth)
+    const v = this.ev(e, scope, inner)
+    if (inner.depth !== fr.depth + reference.bindCost) this.bind(fr)
+    return v
+  }
+
+  callExpr(e: Extract<TsirExpr, { readonly k: "call" }>, scope: Scope, fr: Frame): Value {
+    const args = e.args.map((a) => this.ev(a, scope, fr))
+    const callee = String(e.callee)
+    let f: Value
+    if (callee.startsWith("l:")) {
+      const cell = scope.find(callee)
+      if (cell === undefined) throw new Undecided(`the unknown local function \`${callee}\``)
+      f = cell.v
+      if (isNil(f)) return fail("unsupported", `calling an absent function at ${at(e)}`)
+    } else {
+      const decl = this.program.declaration(callee)
+      if (decl === undefined) throw new Undecided(`the unknown function \`${callee}\``)
+      f = decl.kind === "function" ? this.functionValue(decl.node) : decl.kind === "constant" ? this.constantValue(callee) : undefined
+    }
+    if (!isFn(f)) throw new Undecided(`a call of \`${callee}\`, which is not a function`)
+    return this.call(f, args, fr)
+  }
+
+  libCall(e: Extract<TsirExpr, { readonly k: "libCall" }>, scope: Scope, fr: Frame): Value {
+    const form: FormId | null = e.form
+    if (form === null) throw new Undecided(`the library call \`${e.model}\` (no facade form)`)
+    const receiver = e.receiver === null ? undefined : this.ev(e.receiver, scope, fr)
+    // `o?.f(x)`: an absent receiver skips the call and its arguments.
+    if (e.receiver !== null && isNil(receiver) && this.types.resolve(e.receiver.type).k === "option") return undefined
+    const args = e.args.map((a) => this.ev(a, scope, fr))
+    this.bind(fr)
+    const where = at(e)
+    const list = (): readonly Value[] => {
+      if (isArr(receiver)) return receiver.a
+      throw new Undecided(`the library call \`${form}\` on a value that is not an array`)
+    }
+    const callback = (i: number): Fn => {
+      const f = args[i]
+      if (!isFn(f)) throw new Undecided(`the library call \`${form}\` with a callback that is not a function value`)
+      return f
+    }
+    /** Run the callback over the list, charging `weight` per element on top of the call's own frame. */
+    const each = (f: Fn, xs: readonly Value[], weight: number, withIndex: boolean, extra: (x: Value, i: number) => readonly Value[], visit: (result: Value, x: Value, i: number) => boolean): void => {
+      for (let i = 0; i < xs.length; i++) {
+        const inner: Frame = { depth: fr.depth + weight * (i + 1) }
+        this.note(inner.depth)
+        const result = this.call(f, [...extra(xs[i], i), ...(withIndex ? [int(BigInt(i))] : [])], inner)
+        if (visit(result, xs[i], i)) return
+      }
+    }
+    const idx = form.endsWith(":idx")
+    switch (form) {
+      case "Array.map":
+      case "Array.map:idx": {
+        const out: Value[] = []
+        each(callback(0), list(), reference.buildCost, idx, (x) => [x], (r) => { out.push(r); return false })
+        return arr(out)
+      }
+      case "Array.filter":
+      case "Array.filter:idx": {
+        const out: Value[] = []
+        each(callback(0), list(), reference.buildCost, idx, (x) => [x], (r, x) => { if (truthy(r)) out.push(x); return false })
+        return arr(out)
+      }
+      case "Array.find":
+      case "Array.find:idx": {
+        let found: Value = undefined
+        each(callback(0), list(), reference.elementCost, idx, (x) => [x], (r, x) => { if (truthy(r)) { found = x; return true } return false })
+        return found
+      }
+      case "Array.some":
+      case "Array.some:idx": {
+        let hit = false
+        each(callback(0), list(), reference.elementCost, idx, (x) => [x], (r) => { if (truthy(r)) { hit = true; return true } return false })
+        return hit
+      }
+      case "Array.every":
+      case "Array.every:idx": {
+        let all = true
+        each(callback(0), list(), reference.elementCost, idx, (x) => [x], (r) => { if (!truthy(r)) { all = false; return true } return false })
+        return all
+      }
+      case "Array.reduce":
+      case "Array.reduce:idx": {
+        let acc: Value = args[1]
+        each(callback(0), list(), reference.elementCost, idx, (x) => [acc, x], (r) => { acc = r; return false })
+        return acc
+      }
+      case "Array.flat": {
+        const out: Value[] = []
+        for (const x of list()) {
+          if (isArr(x)) out.push(...x.a)
+          else out.push(x)
+        }
+        return arr(out)
+      }
+      case "Array.concat": {
+        const out = [...list()]
+        for (const x of args) {
+          if (isArr(x)) out.push(...x.a)
+          else out.push(x)
+        }
+        return arr(out)
+      }
+      case "Array.slice": {
+        const xs = list()
+        const bound = (v: Value | undefined, dflt: Num): bigint => {
+          const n = v === undefined ? dflt : v
+          if (!isNum(n)) throw new Undecided("a slice bound that is not a number")
+          const len = BigInt(xs.length)
+          switch (n.k) {
+            case "int": return n.v < 0n ? (len + n.v > 0n ? len + n.v : 0n) : (n.v < len ? n.v : len)
+            case "nan": return 0n
+            case "frac": return fail("nonIntegral", `\`slice(<a non-integral number>)\` at ${where}`)
+            case "pinf": return len
+            case "ninf": return 0n
+          }
+        }
+        const s = bound(args[0], int(0n))
+        const t = bound(args[1], int(BigInt(xs.length)))
+        return arr(xs.slice(Number(s), Number(t > s ? t : s)))
+      }
+      case "Array.at": {
+        const xs = list()
+        const i = args[0]
+        if (!isNum(i)) throw new Undecided("an `at` index that is not a number")
+        switch (i.k) {
+          case "int": {
+            const j = i.v < 0n ? BigInt(xs.length) + i.v : i.v
+            return j >= 0n && j < BigInt(xs.length) ? xs[Number(j)] : undefined
+          }
+          case "nan": return xs[0]
+          case "frac": return fail("nonIntegral", `\`at(<a non-integral number>)\` at ${where}`)
+          default: return undefined
+        }
+      }
+      case "Array.includes:num":
+      case "Array.indexOf:num": {
+        const x = args[0]
+        if (!isNum(x)) throw new Undecided("a search for a value that is not a number")
+        const xs = list()
+        for (let i = 0; i < xs.length; i++) {
+          const y = xs[i]
+          if (!isNum(y)) throw new Undecided("a search over a list that is not of numbers")
+          this.note(fr.depth + reference.elementCost * (i + 1))
+          const same = form === "Array.includes:num" ? sameValueZero(y, x) : strictEq(y, x)
+          if (same) return form === "Array.includes:num" ? true : int(BigInt(i))
+        }
+        return form === "Array.includes:num" ? false : int(-1n)
+      }
+      case "Math.floor": return rounding(this.num1(args, form), "floor")
+      case "Math.ceil": return rounding(this.num1(args, form), "ceil")
+      case "Math.trunc": return rounding(this.num1(args, form), "trunc")
+      case "Math.round": return rounding(this.num1(args, form), "round")
+      case "Math.abs": return abs(this.num1(args, form))
+      case "Math.sign": return sign(this.num1(args, form))
+      case "Math.pow": {
+        const [a, b] = this.nums(args, form)
+        return pow(a!, b!)
+      }
+      case "Math.max":
+      case "Math.min":
+        return extremum(this.nums(args, form), form === "Math.max")
+      case "Set.has": {
+        const set = receiver
+        if (!isSet(set)) throw new Undecided("`has` on a value that is not a set")
+        const key = args[0]
+        for (let i = 0; i < set.a.length; i++) {
+          this.note(fr.depth + reference.elementCost * (i + 1))
+          if (keyEq(set.a[i], key)) return true
+        }
+        return false
+      }
+      case "Set.new":
+        return { k: "set", a: [] }
+      case "Set.new:array": {
+        const src = args[0]
+        if (!isArr(src)) throw new Undecided("`new Set` of a value that is not an array")
+        return this.seed(src.a, fr)
+      }
+      case "Set.new:copy": {
+        const src = args[0]
+        if (!isSet(src)) throw new Undecided("`new Set` of a value that is not a set")
+        return src
+      }
+      case "Map.new":
+        return { k: "map", e: [] }
+      case "Map.new:copy": {
+        const src = args[0]
+        if (!isMap(src)) throw new Undecided("`new Map` of a value that is not a map")
+        return src
+      }
+      case "Map.new:entries": {
+        const src = args[0]
+        if (!isArr(src)) throw new Undecided("`new Map` of a value that is not an array")
+        const entries: [Value, Value][] = []
+        for (let i = 0; i < src.a.length; i++) {
+          const pair = src.a[i]
+          if (!isArr(pair) || pair.a.length !== 2) throw new Undecided("`new Map` of an entry that is not a pair")
+          this.note(fr.depth + reference.buildCost * (i + 1))
+          const at_ = entries.findIndex(([k]) => keyEq(k, pair.a[0]))
+          if (at_ >= 0) entries[at_] = [entries[at_]![0], pair.a[1]]
+          else entries.push([pair.a[0], pair.a[1]])
+        }
+        return { k: "map", e: entries }
+      }
+      case "String.at": {
+        const s = receiver
+        if (typeof s !== "string") throw new Undecided("`at` on a value that is not a string")
+        const i = args[0]
+        if (!isNum(i)) throw new Undecided("an `at` index that is not a number")
+        if (i.k === "frac") return fail("nonIntegral", `\`at(<a non-integral number>)\` at ${where}`)
+        if (i.k === "pinf" || i.k === "ninf") return undefined
+        const n = i.k === "nan" ? 0n : i.v
+        const k = n < 0n ? BigInt(s.length) + n : n
+        return k >= 0n && k < BigInt(s.length) ? s[Number(k)] : undefined
+      }
+      case "String.split": {
+        const s = receiver
+        if (typeof s !== "string") throw new Undecided("`split` on a value that is not a string")
+        const limit = args[1] === undefined ? 4294967295n : isNum(args[1]) ? toUint32(args[1]) : undefined
+        if (limit === undefined) throw new Undecided("a `split` limit that is not a number")
+        if (limit === 0n) return arr([])
+        const sep = args[0]
+        if (sep === undefined) return arr([s])
+        if (typeof sep !== "string") throw new Undecided("a `split` separator that is not a string")
+        return arr(s.split(sep, Number(limit)))
+      }
+      // `mergeSortWith` / `List.mergeSort` recurse by well-founded recursion, which `rfl` does not unfold: measured with real
+      // Lean, every `sort()` (numbers or strings, even of an empty array) fails, and `sort(cmp)` is reduced only for the
+      // lists `toSorted` answers without a merge (zero or one element).
+      case "Array.sort:default":
+        return fail("unsupported", `\`sort()\` at ${where} (its merge sort is a well-founded recursion that Lean's evaluator does not unfold)`)
+      case "Array.sort:cmp": {
+        const xs = list()
+        if (xs.length <= 1) return arr(xs)
+        return fail("unsupported", `\`sort(compare)\` of ${xs.length} elements at ${where} (its merge sort is a well-founded recursion that Lean's evaluator does not unfold)`)
+      }
+      case "Array.isArray":
+        throw new Undecided("`Array.isArray`")
+    }
+  }
+
+  num1(args: readonly Value[], form: string): Num {
+    const [a] = this.nums(args, form)
+    if (a === undefined) throw new Undecided(`\`${form}\` without an argument`)
+    return a
+  }
+
+  nums(args: readonly Value[], form: string): readonly Num[] {
+    return args.map((a) => {
+      if (!isNum(a)) throw new Undecided(`\`${form}\` over a value that is not a number`)
+      return a
+    })
+  }
+
+  /** `JsSet.ofValues(M)`: seed by `add`, a number key compared with `sameValueZeroM` (two `frac` keys fail). */
+  seed(values: readonly Value[], fr: Frame): SetV {
+    const out: Value[] = []
+    for (let i = 0; i < values.length; i++) {
+      this.note(fr.depth + reference.buildCost * (i + 1))
+      if (!out.some((x) => keyEq(x, values[i]))) out.push(values[i])
+    }
+    return { k: "set", a: out }
+  }
+}
+
+/** `JsKey.sameValueZeroM`: numbers by SameValueZero (two `frac` fail), strings and booleans exactly. */
+function keyEq(a: Value, b: Value): boolean {
+  if (isNum(a) && isNum(b)) return sameValueZero(a, b)
+  if (typeof a === "string" || typeof b === "string" || typeof a === "boolean" || typeof b === "boolean") return a === b
+  return false
+}
+
+const RUNS = new WeakMap<ProgramIndex, Constants>()
+
+
+/** What {@link evaluate} answers: the verdict and, when the run completed, the value of the initialiser. */
+export interface Evaluation {
+  readonly verdict: Verdict
+  readonly value?: Value
+}
+
+/** The reference evaluation of the initialiser of `constant` (see the header). */
+export function evaluate(constant: TsirConst, program: ProgramIndex): Evaluation {
+  if (!reference.enabled) return { verdict: { k: "completes", depth: 0 } }
+  let constants = RUNS.get(program)
+  if (constants === undefined) {
+    constants = new Map()
+    RUNS.set(program, constants)
+  }
+  const id = constant.id as string
+  const run = new Run(program, constants)
+  constants.set(id, { state: "running" })
+  try {
+    const value = run.ev(constant.value, new Scope(null), { depth: 0 })
+    constants.set(id, { state: "done", value })
+    return { verdict: { k: "completes", depth: run.peak }, value }
+  } catch (error) {
+    constants.set(id, { state: "blocked" })
+    if (error instanceof Fail) return { verdict: { k: "fails", why: error.why } }
+    if (error instanceof Undecided) return { verdict: { k: "undecided", why: error.why } }
+    if (error instanceof Thrown) return { verdict: { k: "fails", why: "its evaluation throws, which fails the load of the module" } }
+    // The constant reads one that fails or cannot be checked: that one is refused, so this one is `TSL-E507`'s.
+    if (error instanceof Poisoned) return { verdict: { k: "completes", depth: run.peak } }
+    throw error
+  }
+}
+
+export function checkConstant(constant: TsirConst, program: ProgramIndex): Verdict {
+  return evaluate(constant, program).verdict
+}
+
+/** A value as the tests write it: numbers as digits (`frac` for a non-integral one), strings quoted, arrays and sets in
+ * brackets, records in braces. */
+export function show(v: Value): string {
+  if (typeof v === "string") return JSON.stringify(v)
+  if (v === undefined) return "undefined"
+  if (v === null) return "null"
+  if (typeof v === "boolean") return String(v)
+  switch (v.k) {
+    case "int": return v.v.toString()
+    case "frac": return "frac"
+    case "nan": return "NaN"
+    case "pinf": return "Infinity"
+    case "ninf": return "-Infinity"
+    case "big": return `${v.v}n`
+    case "arr": return `[${v.a.map(show).join(", ")}]`
+    case "set": return `Set[${v.a.map(show).join(", ")}]`
+    case "map": return `Map[${v.e.map(([k, x]) => `${show(k)} => ${show(x)}`).join(", ")}]`
+    case "rec": return `{${[...v.f].map(([k, x]) => `${k}: ${show(x)}`).join(", ")}}`
+    case "fn": return "<function>"
+  }
+}
