@@ -360,3 +360,4 @@ Sizes: S = 107, M = 135, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
 | [T-CLAIM-EXIT](../.tasks/epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | impl-T-CLAIM-EXIT | `.tasks/reports/CLAIM-exit.md`, `.plan/GLOSSARY.md` |
+| [T-OUT-12](../.tasks/epics/OUT/tasks/T-OUT-12-multi-line-constant-line-sites.md) | A module constant whose initialiser needs a `do` block shifts the `leanLine` of every later declaration: the outcomes and the source map point into the constant's body | `claimed` | claude-out12-implementer | `packages/translate/src/translation.ts`, `packages/translate/test/constant-line-sites.test.ts`, `packages/translate/test/fixtures/constant-line-sites/**` |
