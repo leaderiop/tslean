@@ -50,6 +50,8 @@ Consumers read outcomes instead of re-parsing Lean or deep-importing translator 
 | [T-OUT-14](tasks/T-OUT-14-constant-record-lambda-field.md) | S | | A record literal with a block-bodied lambda field followed by another field parses in Lean or is refused in every position (module constant, call and method-call argument, array element, nested field, conditional arm, assignment); today Lean reports `unexpected identifier; expected '}'` with 0 refused (C10.11, found by the T-OUT-11 implementer, scope widened by the T-OUT-11 reviewer; after T-OUT-11) |
 | [T-OUT-15](tasks/T-OUT-15-constant-calls-function.md) | S | | A module constant that calls a module function is evaluated in the `def` or its `TSL-E502` refusal names the call (found by T-OUT-13) |
 | [T-OUT-EXIT](tasks/T-OUT-EXIT-out-exit.md) | S | | Exit gate over REF+NAME+OUT, residuals gone, DRT post-state gap owned (T-RUN-06), glossary |
+| [T-OUT-16](tasks/T-OUT-16-hoisted-function-below-constant.md) | S | | A constant that calls a hoisted `function` declared below it (valid JavaScript) is evaluated, not refused (found by T-OUT-15) |
+| [T-OUT-17](tasks/T-OUT-17-constant-model-failure-located.md) | S | | A constant that reaches a model failure is a located refusal, not a module elaboration error (found by T-OUT-15) |
 
 ```mermaid
 flowchart LR
