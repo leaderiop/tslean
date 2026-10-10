@@ -104,7 +104,24 @@ class Checker {
    * added), which only a loop's `init` list hands on. */
   stmts(list: readonly TsirStmt[], env: Env): Env {
     let current = env
-    for (const s of list) current = this.#stmt(s, current)
+    // A `let` adds one id to the environment of the rest of the list. The list copies the environment ONCE, at its first
+    // `let`, and adds in place after that: a copy per `let` is quadratic in the number of locals of a block (T-CHK-16:
+    // 10,000 `const`s in one function spent more time here than in the lowering). A nested list receives `current` and
+    // copies it at its own first `let`, so no scope sees a binding of one it is not inside.
+    let owned = false
+    for (const s of list) {
+      if (s.k !== "let") {
+        current = this.#stmt(s, current)
+        continue
+      }
+      if (s.init !== null) this.expr(s.init, current)
+      this.bind(s.id, s.init?.span)
+      if (!owned) {
+        current = new Set(current)
+        owned = true
+      }
+      ;(current as Set<string>).add(s.id)
+    }
     return current
   }
 

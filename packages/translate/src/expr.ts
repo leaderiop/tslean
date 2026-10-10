@@ -1,3 +1,4 @@
+import { pushAll } from "@ts-lean/tsir"
 import type { LeanDoc } from "./leandoc.ts"
 import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.ts"
 import { jsStringTerm, leanNumLiteral, leanStringLiteral, print } from "./print.ts"
@@ -322,7 +323,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const bindings: string[] = []
       const parts = expr.parts.map((part) => {
         const e = emitExpr(part, ctx)
-        bindings.push(...e.bindings)
+        pushAll(bindings, e.bindings)
         const s = stringPart(arg(e.doc), part.type, ctx)
         if (s === undefined) return refuse("TSL-E500", `a \`${part.type.k}\` value in a string concatenation has no exact ToString in the model`)
         if (s.monadic === undefined) return raw(s.pure)
@@ -717,7 +718,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       for (const item of expr.items) {
         // `[...set]` takes the set's values itself (below): the set is not converted to the array type.
         const e = emitExpr(item.value, ctx, item.k === "spread" && item.value.type.k === "set" ? { to: item.value.type } : {})
-        bindings.push(...e.bindings)
+        pushAll(bindings, e.bindings)
         if (item.k === "spread") {
           if (run.length > 0) flush()
           // `[...set]` iterates the set's values in insertion order: the
@@ -757,12 +758,14 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         if (captured.length > 0) {
           refuse("TSL-E500", `a call of a backward function inside a lambda writes back to ${captured.map((n) => `\`${n}\``).join(", ")}, a local of the enclosing scope or a parameter of the lambda (a closure cannot assign the first; the update to the second would not reach the lambda's caller)`)
         }
-        lines.push(...names.filter((n) => reassigned.has(n)).map((n) => `let mut ${mangleIdent(n)} := ${mangleIdent(n)}`))
-        lines.push(...emitStmts(body, inner).lines, ...unreachableEnd(body, result))
+        pushAll(lines, names.filter((n) => reassigned.has(n)).map((n) => `let mut ${mangleIdent(n)} := ${mangleIdent(n)}`))
+        pushAll(lines, emitStmts(body, inner).lines)
+        pushAll(lines, unreachableEnd(body, result))
       } else {
         const body = expr.body as TsirExpr
         const e = emitExpr(body, inner)
-        lines.push(...e.bindings, `pure ${arg(e.doc)}`)
+        pushAll(lines, e.bindings)
+        lines.push(`pure ${arg(e.doc)}`)
       }
       if (lines.length === 0) lines.push("pure ()")
       return pure(raw(`(fun ${params.length === 0 ? "()" : params.join(" ")} => do\n${indentBlock(lines, 4).join("\n")})`))
@@ -911,7 +914,7 @@ function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>,
         const fields = new Map<string, { readonly doc: LeanDoc; readonly type: TsirType }>()
         for (const f of source.fields) {
           const e = emitExpr(f.value, ctx)
-          bindings.push(...e.bindings)
+          pushAll(bindings, e.bindings)
           fields.set(f.name, { doc: e.doc, type: f.value.type })
         }
         items.push({ k: "props", fields })
@@ -920,7 +923,7 @@ function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>,
         if (decl === undefined && tupleOf(source.value.type, ctx) !== undefined) return refuse("TSL-E500", "the spread of a tuple into an object literal has no emission (a tuple is a product, not a record)")
         if (decl === undefined) throw new Error("ts-lean internal error: spreadMerge spread of a non-record (the front refuses a spread of anything but a declared record, TSL-E103/E104/E106/E216; a tuple is refused above)")
         const e = emitExpr(source.value, ctx)
-        bindings.push(...e.bindings)
+        pushAll(bindings, e.bindings)
         if (e.doc.k === "ident") {
           items.push({ k: "spread", name: render(e.doc), decl })
         } else {
@@ -930,7 +933,7 @@ function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>,
         }
       } else {
         const test = emitExpr(source.test, ctx)
-        bindings.push(...test.bindings)
+        pushAll(bindings, test.bindings)
         const rest = sources.slice(index + 1)
         const a = emitFrom([...source.then, ...rest], items, lets)
         const b = emitFrom([...source.else, ...rest], items, lets)
@@ -1458,7 +1461,7 @@ function emitArgs(
   const argDocs: LeanDoc[] = []
   args.forEach((a) => {
     const emitted = emitExpr(a, ctx, override)
-    bindings.push(...emitted.bindings)
+    pushAll(bindings, emitted.bindings)
     argDocs.push(emitted.doc)
   })
   return { bindings, argDocs }

@@ -1,3 +1,4 @@
+import { pushAll, maxOf, minOf } from "@ts-lean/tsir"
 import { spawn } from "node:child_process"
 import type { DrtChild, DrtSpawn } from "node:child_process"
 import * as fc from "fast-check"
@@ -218,7 +219,7 @@ export function literalPools(mod: TsirModule): LiteralPools {
     compared: [...directed.compared].sort(),
     fields: Object.fromEntries(byName(directed.fields).map(([name, pool]) => [name, freeze(pool)] as const)),
     params: Object.fromEntries(byName(directed.params).map(([fn, byIndex]) => {
-      const n = Math.max(...byIndex.keys()) + 1
+      const n = maxOf(byIndex.keys()) + 1
       return [fn, Array.from({ length: n }, (_, i) => (byIndex.has(i) ? freeze(byIndex.get(i)!) : null))] as const
     })),
   }
@@ -539,7 +540,7 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
   const bigints: string[] = []
   if (r.value !== undefined) bigintPaths(r.value, thrown ? "$<thrown>" : "$", bigints, 0)
   r.args.forEach((a, i) => bigintPaths(a, `$arg${i}`, bigints, 0))
-  violations.push(...bigints)
+  pushAll(violations, bigints)
   const ty = thrown ? (fn.throws === "opaque" || fn.throws === null ? null : fn.throws) : fn.result
   // Typed where the declaration guides; structural exactly where it does not (an opaque or non-throwing
   // `throws`, `ty === null`): forcing a type there would reject a correct translation.
@@ -555,7 +556,7 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
     if (!encoded.ok) return { k: "unencodable", what: thrown ? "thrown" : "result", message: `${encoded.path}: ${encoded.reason}` }
     value = encoded.value
   }
-  violations.push(...undeclaredFields(r.value, ty, codec.types, thrown ? "$<thrown>" : "$"))
+  pushAll(violations, undeclaredFields(r.value, ty, codec.types, thrown ? "$<thrown>" : "$"))
   // Post-state (ADR-EL-012, ADR-EL-014). A parameter the effect summary declares mutated is encoded at its type,
   // on the return AND on the throw path (JavaScript preserves a partial mutation): the oracle answers it and the
   // comparator compares it. Every other argument must be unchanged: a mutation the summary did not declare is a
@@ -566,7 +567,7 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
     const after = r.args?.[i]
     const extra = undeclaredFields(after, p, codec.types, `$arg${i}`)
     if (declared.has(i)) {
-      violations.push(...extra)
+      pushAll(violations, extra)
       return
     }
     let changed: string | null = null
@@ -574,7 +575,7 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
     if (!encoded.ok) changed = `it no longer encodes (${encoded.path}: ${encoded.reason})`
     else if (canonical(encoded.value) !== canonical(c.args[i]!)) changed = "its encoding changed"
     if (changed !== null) violations.push(`$arg${i}: argument mutated by the call (${changed}); the model has no post-state for it`)
-    violations.push(...extra)
+    pushAll(violations, extra)
   })
   for (const i of [...declared].sort((a, b) => a - b)) {
     const type = fn.params[i]
@@ -1003,7 +1004,7 @@ export function partitionModules(functions: readonly DrtFunction[], n: number): 
   const load = Array.from({ length: Math.max(1, n) }, () => 0)
   const parts = new Map<number, Set<string>>()
   for (const m of [...size.keys()].sort((a, b) => size.get(b)! - size.get(a)! || (a < b ? -1 : 1))) {
-    const part = load.indexOf(Math.min(...load))
+    const part = load.indexOf(minOf(load))
     load[part] = load[part]! + size.get(m)!
     parts.set(part, (parts.get(part) ?? new Set<string>()).add(m))
   }
@@ -1036,7 +1037,9 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
     // A process shard (`--jobs`): whole modules, partitioned over the FULL
     // runnable set, so the shards are disjoint and cover it.
     const mine = partitionModules(runnable, opts.shard.count).get(opts.shard.index) ?? new Set<string>()
-    runnable.splice(0, runnable.length, ...runnable.filter((f) => mine.has(f.module)))
+    const kept = runnable.filter((f) => mine.has(f.module))
+    runnable.length = 0
+    pushAll(runnable, kept)
   }
   const isolateModules = new Set(runnable.filter((f) => f.mutatesCaptures).map((f) => f.module))
   const jobs = Math.max(1, Math.min(opts.jobs ?? 1, runnable.length))
@@ -1140,7 +1143,7 @@ function finalizeReport(
     if (f.outOfModelRatio > 0.5) warnings.push(`${f.key}: ${Math.round(f.outOfModelRatio * 100)} % of the cases are outside the model (${Object.entries(f.outside).map(([r, c]) => `${r} ${c}`).join(", ")}): add preconditions or SMT inputs (T-PS-05)`)
     if (f.ok + f.throw === 0) warnings.push(`${f.key}: no case agreed on a value (nothing was compared)`)
   }
-  warnings.push(...[...faultWarnings].sort())
+  pushAll(warnings, [...faultWarnings].sort())
   const flaky = divergences.filter((d) => d.status === "flaky").length
   const totals = {
     functions: functions.length,

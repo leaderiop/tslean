@@ -1,3 +1,4 @@
+import { pushAll } from "@ts-lean/tsir"
 import type { Diagnostic, LocalId, Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { certain, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { BindingKind, Node, VariableDeclaration, VariableDeclarationList } from "../tsapi.ts"
@@ -113,7 +114,7 @@ export function lowerStmtList(ctx: LowerContext, statements: readonly Node[]): L
   for (const statement of statements) {
     const lowered = lowerStatement(ctx, statement)
     if (isDiagnostic(lowered)) return lowered
-    out.push(...lowered)
+    pushAll(out, lowered)
   }
   return out
 }

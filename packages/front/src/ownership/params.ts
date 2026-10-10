@@ -1,4 +1,4 @@
-import { PRIMITIVE_KINDS, exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts, type DeclId, type LocalId, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType } from "@ts-lean/tsir"
+import { PRIMITIVE_KINDS, maxOf, exprParts, stmtParts, walkExpr as walkTsirExpr, walkStmts, type DeclId, type LocalId, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { paramMutationFacts } from "../effects.ts"
 import { builtinCallOf, builtinRef, libCallThrows, type TypeResolver } from "@ts-lean/tsir/builtins"
 import { programTypeResolver } from "../throws.ts"
@@ -580,7 +580,7 @@ export function analyzeParamOwnership(
             const lastOther = occurrences.filter(
               (pos) => pos !== site.spanStart && !site.argRefs.has(`${local}@${pos}`),
             )
-            if (occurrences.length > 0 && site.spanStart >= Math.max(...lastOther, -1)) {
+            if (occurrences.length > 0 && site.spanStart >= Math.max(maxOf(lastOther), -1)) {
               const caller = byId.get(site.caller)
               const why = caller === undefined ? "its caller is unknown" : notUniqueAtCall(caller, site, paramDecls.indexOf(param), local, ownershipOf)
               if (why === undefined) continue

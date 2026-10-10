@@ -1,3 +1,4 @@
+import { pushAll } from "@ts-lean/tsir"
 import { kernelAuditProgram, parseKernelAudit } from "./kernel-audit.ts"
 import type { AuditFinding, AuditSummary } from "./kernel-audit.ts"
 import { auditPackages, readLakefile } from "./lakefile.ts"
@@ -117,15 +118,16 @@ export function auditLibrary(tc: LeanToolchain, workspace: string, library: stri
   if (failure === null && (run.exit !== 0 || summary === null)) failure = `the kernel audit of ${library} did not complete (exit ${run.exit}):\n${outputTail(run)}`
   if (failure !== null || summary === null) {
     // No module list without the audit: the library's own files are still scanned.
-    findings.push(...scanSources(libraryFiles, workspace), incomplete(failure ?? `the kernel audit of ${library} did not complete`))
+    pushAll(findings, scanSources(libraryFiles, workspace))
+    findings.push(incomplete(failure ?? `the kernel audit of ${library} did not complete`))
     return result(findings, null, libraryFiles.length)
   }
-  findings.push(...kernelFindings)
+  pushAll(findings, kernelFindings)
   // The library's own files and every module outside the toolchain it
   // imports (the environment says which; the scan reads their sources).
   const modules = moduleSources(summary.moduleNames, packages.packages, workspace)
-  findings.push(...modules.findings)
+  pushAll(findings, modules.findings)
   const files = [...new Set([...libraryFiles, ...modules.files])].sort()
-  findings.push(...scanSources(files, workspace))
+  pushAll(findings, scanSources(files, workspace))
   return result(findings, summary, files.length)
 }

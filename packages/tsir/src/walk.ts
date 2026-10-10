@@ -1,3 +1,4 @@
+import { pushAll } from "./bulk.ts"
 import { childFields, FIELD_ROLES, fieldShape, type RoleTable } from "./flows.ts"
 import type { ArrayItem, ExprField, ObjectSource, Place, SwitchCase, TsirExpr, TsirStmt } from "./schema.ts"
 
@@ -59,7 +60,7 @@ function pushField(table: RoleTables, kind: string | undefined, field: string, v
       out.push(value as readonly TsirStmt[])
       return
     case "exprs":
-      out.push(...(value as readonly TsirExpr[]))
+      pushAll(out, (value as readonly TsirExpr[]))
       return
     case "expr":
       out.push(value as TsirExpr)

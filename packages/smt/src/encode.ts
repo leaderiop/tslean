@@ -1,3 +1,4 @@
+import { pushAll } from "@ts-lean/tsir"
 import { NO_LIBRARY_FACTS, RESULT_LOCAL, functionFlows, programFlowContext, programTypeTable } from "@ts-lean/tsir"
 import type { FormId } from "@ts-lean/tsir/builtins"
 import type { DeclFlows, FlowSite, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TypeTable } from "@ts-lean/tsir"
@@ -329,6 +330,11 @@ interface Flow {
 const OPAQUE: Val = { t: "jsNaN", s: "" }
 
 function and(...terms: readonly string[]): string {
+  return andAll(terms)
+}
+
+/** `and` of a list (an input-sized list is never spread into a call: T-CHK-16). */
+function andAll(terms: readonly string[]): string {
   const parts = terms.filter((term) => term !== "true")
   if (parts.includes("false")) return "false"
   if (parts.length === 0) return "true"
@@ -337,6 +343,11 @@ function and(...terms: readonly string[]): string {
 }
 
 function or(...terms: readonly string[]): string {
+  return orAll(terms)
+}
+
+/** `or` of a list (an input-sized list is never spread into a call: T-CHK-16). */
+function orAll(terms: readonly string[]): string {
   const parts = terms.filter((term) => term !== "false")
   if (parts.includes("true")) return "true"
   if (parts.length === 0) return "false"
@@ -420,9 +431,9 @@ class Encoder {
     }
 
     this.declarations.push("(declare-const model-fail Bool)")
-    this.assertions.push(`(assert (= model-fail ${or(...this.failTerms)}))`)
+    this.assertions.push(`(assert (= model-fail ${orAll(this.failTerms)}))`)
     this.declarations.push("(declare-const model-escape Bool)")
-    this.assertions.push(`(assert (= model-escape ${or(...this.escapeTerms)}))`)
+    this.assertions.push(`(assert (= model-escape ${orAll(this.escapeTerms)}))`)
     if (this.unsupported.length > 0) this.assertions.push("(assert bound-exceeded)")
     const script = [PRELUDE, recordDeclsText(this.records), ...this.declarations, ...this.assertions]
       .filter((part) => part !== "")
@@ -509,7 +520,7 @@ class Encoder {
       const facts: string[] = []
       for (let i = 0; i < this.depth; i += 1) {
         const inner = this.wellFormed(`(seq.nth ${term} ${i})`, seq[1]!, nesting + 1)
-        if (inner.length > 0) facts.push(`(=> (< ${i} (seq.len ${term})) ${and(...inner)})`)
+        if (inner.length > 0) facts.push(`(=> (< ${i} (seq.len ${term})) ${andAll(inner)})`)
       }
       return facts
     }
@@ -600,8 +611,8 @@ class Encoder {
         break
       }
       const flow = this.exec(statement, current)
-      breaks.push(...flow.breaks)
-      continues.push(...flow.continues)
+      pushAll(breaks, flow.breaks)
+      pushAll(continues, flow.continues)
       current = flow.normal
     }
     const flow: Flow = { normal: current, breaks, continues }
@@ -716,7 +727,7 @@ class Encoder {
     const paths = candidates.filter((p): p is Path => p !== null && p.g !== "false")
     if (paths.length === 0) return null
     if (paths.length === 1) return paths[0]!
-    const g = this.guard(or(...paths.map((p) => p.g)))
+    const g = this.guard(orAll(paths.map((p) => p.g)))
     const env = new Map<string, Val>()
     for (const [name, first] of paths[0]!.env) {
       const values = paths.map((p) => p.env.get(name))
@@ -787,8 +798,8 @@ class Encoder {
         break
       }
       const update = this.execBlock(statement.update, next)
-      outerBreaks.push(...update.breaks)
-      outerContinues.push(...update.continues)
+      pushAll(outerBreaks, update.breaks)
+      pushAll(outerContinues, update.continues)
       current = update.normal
     }
     if (current !== null && current.g !== "false") {
@@ -861,7 +872,7 @@ class Encoder {
         if (jump.label === null) exits.push(jump.path)
         else outerBreaks.push(jump)
       }
-      outerContinues.push(...flow.continues)
+      pushAll(outerContinues, flow.continues)
     }
     for (const kase of statement.cases) {
       const matches = kase.match.values.map((value) => {
@@ -872,7 +883,7 @@ class Encoder {
         }
         return this.strictEq(scrutinee, lit, remaining)
       })
-      const m = this.guard(or(...matches))
+      const m = this.guard(orAll(matches))
       runCase(kase.body, this.guard(and(remaining, m)))
       remaining = this.guard(and(remaining, not(m)))
     }

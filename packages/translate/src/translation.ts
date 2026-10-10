@@ -1,3 +1,4 @@
+import { pushAll } from "@ts-lean/tsir"
 import { programFlowContext } from "@ts-lean/tsir"
 import type { ProgramFlowContext, SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { codecBlock, codecClashProblems, codecView } from "./codec.ts"
@@ -176,7 +177,7 @@ function assembleFunctions(emission: ModuleEmission, linked: Linked): { readonly
     // An element may hold a multi-line term (a constant whose initialiser needs a `do` block): every physical line is
     // one line of the file, so `lines.length` stays the 0-based line of the next declaration. The indent keeps going
     // to the first line of an element only (the bytes of the file do not change).
-    for (const line of text) lines.push(...`${indent}${line}`.split("\n"))
+    for (const line of text) pushAll(lines, `${indent}${line}`.split("\n"))
   }
   const names = new Map([...module.functions.map((f) => [f.id as string, f.name] as const), ...module.constants.map((c) => [c.id as string, c.name] as const)])
   const kinds = new Map([...module.functions.map((f) => [f.id as string, "function"] as const), ...module.constants.map((c) => [c.id as string, "constant"] as const)])

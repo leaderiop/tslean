@@ -1,5 +1,5 @@
 import * as fc from "fast-check"
-import { TslValueError } from "@ts-lean/tsir"
+import { TslValueError, minOf } from "@ts-lean/tsir"
 import type { KeyForm, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec, ValueForm } from "@ts-lean/tsir"
 
 /** Arbitrary-derivation options. `maxDepth` bounds how deeply `{ref}` types
@@ -246,7 +246,7 @@ function finiteRanks(decls: ReadonlyMap<TypeId, TsirTypeDecl>): ReadonlyMap<Type
         const variants = decl.variants
           .map((variant) => at.get(variant.record))
           .filter((rank): rank is number => rank !== undefined)
-        return variants.length === 0 ? undefined : Math.min(...variants) + 1
+        return variants.length === 0 ? undefined : minOf(variants) + 1
       }
       case "record": {
         let highest = 0

@@ -1,7 +1,9 @@
+import { pushAll } from "@ts-lean/tsir"
 // @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
 import { basename, dirname, relative, resolve } from "node:path"
 import type { Assumption, Diagnostic, SourceSpan } from "@ts-lean/tsir"
 
+import { MAX_SYNTAX_DEPTH, firstTooDeep } from "./nesting.ts"
 import { relativeToRoot } from "./span.ts"
 import {
   DiagnosticCategory,
@@ -20,13 +22,14 @@ export interface ProjectInput {
 }
 
 export interface ProjectError extends Diagnostic {
-  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005"
+  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006"
   readonly typescriptCode?: number
 }
 
 /**
  * A loader refusal that stops `withProject` before there is a project to hand to the callback: the tsconfig is
- * outside the repository root (TSL-E005) or TypeScript did not open it (TSL-E003). It is a located refusal, never
+ * outside the repository root (TSL-E005), TypeScript did not open it (TSL-E003), or a source nests deeper than the
+ * front reads (TSL-E006). It is a located refusal, never
  * an internal error: `extractProgram` turns it into a program with no modules and the diagnostic; a caller of
  * `withProject` catches it by class.
  */
@@ -247,6 +250,18 @@ function outsideRootError(
   }
 }
 
+function nestingRefusal(found: ReadonlyArray<{ readonly span: SourceSpan; readonly depth: number }>): ProjectError {
+  const first = found[0]!
+  const more = found.length > 1 ? `; ${found.length - 1} more source file${found.length > 2 ? "s" : ""} nest past it too` : ""
+  return {
+    code: "TSL-E006",
+    category: "error",
+    message: `Source nested deeper than ${MAX_SYNTAX_DEPTH} levels at ${first.span.file}:${first.span.line}:${first.span.column}${more}`,
+    span: first.span,
+    hint: "Name intermediate results with `const` bindings, or split a long chain, sum, ladder or literal into steps.",
+  }
+}
+
 function collectProjectDiagnostics(
   program: Program,
   sourceFiles: ReadonlyArray<SourceFile>,
@@ -258,8 +273,8 @@ function collectProjectDiagnostics(
   ]
   for (const sourceFile of sourceFiles) {
     // The TS 7 API accepts a DocumentIdentifier string here, never a SourceFile object.
-    diagnostics.push(...program.getSyntacticDiagnostics(sourceFile.fileName))
-    diagnostics.push(...program.getSemanticDiagnostics(sourceFile.fileName))
+    pushAll(diagnostics, program.getSyntacticDiagnostics(sourceFile.fileName))
+    pushAll(diagnostics, program.getSemanticDiagnostics(sourceFile.fileName))
   }
   return diagnostics
 }
@@ -305,6 +320,15 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
         !program.isSourceFileFromExternalLibrary(file) &&
         !program.isSourceFileDefaultLibrary(file),
       )
+
+    // Before the checker or any pass reads a source: a source nested past the bound overflows the stack of every
+    // recursive pass and takes the native checker cubic time (T-CHK-16), so the project is refused here, located.
+    const tooDeep = sourceFiles.flatMap((file) => {
+      if (relativeToRoot(slash(file.fileName), slash(repoRoot)) === undefined) return []
+      const found = firstTooDeep(file, repoRoot)
+      return found === undefined ? [] : [found]
+    })
+    if (tooDeep.length > 0) throw new ProjectRefusal(nestingRefusal(tooDeep))
 
     const diagnosticsStarted = performance.now()
     const partitioned = partitionDiagnostics(collectProjectDiagnostics(program, sourceFiles))

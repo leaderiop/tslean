@@ -29,6 +29,11 @@ export const CODES = {
     title: "Project source outside the repository root",
     hint: "Select a tsconfig.json in a directory that contains every source file of the project, or keep the project's include, files, paths and imports inside its own directory.",
   },
+  "TSL-E006": {
+    block: "loader",
+    title: "Source nested deeper than the front reads",
+    hint: "Name intermediate results with `const` bindings, or split a long chain, sum, ladder or literal into steps.",
+  },
   "TSL-E200": {
     block: "expr",
     title: "Loose equality is outside the verified subset",

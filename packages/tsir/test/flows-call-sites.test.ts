@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { functionFlows, NO_LIBRARY_FACTS, programFlowContext, programFlows, typeTable } from "../src/index.ts"
 import type { DeclFlows, ProgramFlowContext, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirStmt, TsirType, TsirTypeDecl } from "../src/index.ts"
-import { BOOM, NUM, local, meta, span } from "./support/positions.ts"
+import { BOOM, NUM, lit, local, meta, span } from "./support/positions.ts"
 
 /* T-FLOW-15 (C01.11, D-02): the flow walk types the parameters of a call of a local or a constant from the `fn` the value
  * holds, however the declared type wraps it. TSIR records the DECLARED type; TypeScript lets an optional function be called
@@ -189,5 +189,91 @@ describe("a call of a module constant whose declared type wraps a function (T-FL
     const m = module(OPAQUE)
     const stray = { ...m, functions: [{ ...m.functions[0]!, body: [ret(callOf("v:input.ts#Nowhere", [varOf("r", REC), varOf("n", NUM)]))] }] }
     expect(() => programFlows(program(stray), NO_LIBRARY_FACTS)).toThrow(/call of unknown function v:input.ts#Nowhere/)
+  })
+})
+
+/* T-CHK-16 (C09.14, C09.22): positions of no known type are sites nothing converts or checks at, never an internal error.
+ * Hand-built TSIR (a synthetic program, or an ill-typed one the loader reports as TSL-E001) can hold an index place into a
+ * heterogeneous tuple at no in-range literal, or an array literal whose type is no array; a type-valid program holds
+ * neither, so the walk answers with the opaque type (spec 005 §6.1, the `place` and `element` rows) instead of throwing. */
+
+const STR: TsirType = { k: "str" }
+const BOOL: TsirType = { k: "bool" }
+const OPAQUE_TARGET: TsirType = { k: "opaque", origin: { k: "lib", name: "unknown" } }
+
+const probeFn = (params: ReadonlyArray<{ readonly name: string; readonly type: TsirType }>, body: readonly TsirStmt[]): TsirFunction => ({
+  ...callOfParameter(NUM).fn,
+  id: "v:input.ts#synthetic" as never,
+  name: "synthetic",
+  params: params.map((p) => ({ id: local(p.name), name: p.name, type: p.type })),
+  body,
+})
+
+describe("an index place into a tuple at an index that is no in-range literal (T-CHK-16, C09.22)", () => {
+  const TUPLE: TsirType = { k: "tuple", elems: [STR, BOOL], readonly: false }
+  const HOMOGENEOUS: TsirType = { k: "tuple", elems: [NUM, NUM], readonly: false }
+  const assignAt = (tuple: TsirType, index: TsirExpr, value: TsirExpr) =>
+    functionFlows(
+      probeFn([{ name: "t", type: tuple }, { name: "i", type: NUM }], [{ k: "assign", target: { k: "index", base: { k: "local", local: local("t") }, index }, value }]),
+      context,
+      NO_LIBRARY_FACTS,
+    ).sites.filter((s) => s.rule === "place")
+
+  it("a literal in range lands at the element's type", () => {
+    expect(assignAt(TUPLE, lit(0), { k: "lit", value: "s", type: STR, span }).map((s) => s.to)).toEqual([STR])
+    expect(assignAt(TUPLE, lit(1), { k: "lit", value: true, type: BOOL, span }).map((s) => s.to)).toEqual([BOOL])
+  })
+
+  it("a non-literal index into a heterogeneous tuple lands at the opaque type: no throw", () => {
+    expect(assignAt(TUPLE, varOf("i", NUM), lit(1)).map((s) => s.to)).toEqual([OPAQUE_TARGET])
+  })
+
+  it("a literal one past the end, and a negative or fractional literal, land at the opaque type: no throw", () => {
+    for (const index of [2, 7, -1, 0.5]) expect(assignAt(TUPLE, lit(index), lit(1)).map((s) => s.to)).toEqual([OPAQUE_TARGET])
+  })
+
+  it("a non-literal index into a homogeneous tuple still lands at the common element type", () => {
+    expect(assignAt(HOMOGENEOUS, varOf("i", NUM), lit(1)).map((s) => s.to)).toEqual([NUM])
+  })
+})
+
+describe("an array literal whose type is no array, or a tuple literal past its tuple type (T-CHK-16, C09.14)", () => {
+  const walk = (type: TsirType, items: readonly { readonly k: "item" | "spread"; readonly value: TsirExpr }[]) => {
+    const literal: TsirExpr = { k: "array", items, type, span } as unknown as TsirExpr
+    return functionFlows(probeFn([{ name: "xs", type: { k: "array", elem: NUM, readonly: false } }], [{ k: "expr", expr: literal } as TsirStmt]), context, NO_LIBRARY_FACTS)
+  }
+
+  it("a literal typed at a string (an ill-typed library argument) has no element site: no throw", () => {
+    for (const type of [STR, NUM, REC, OPAQUE_TARGET]) {
+      const flows = walk(type, [{ k: "item", value: lit(1) }, { k: "spread", value: varOf("xs", { k: "array", elem: NUM, readonly: false }) }])
+      expect(flows.sites.filter((s) => s.rule === "element")).toEqual([])
+    }
+  })
+
+  it("an item past the end of a tuple type has no element site; the items inside it keep theirs", () => {
+    const tuple: TsirType = { k: "tuple", elems: [NUM], readonly: true }
+    const flows = walk(tuple, [{ k: "item", value: lit(1) }, { k: "item", value: lit(2) }])
+    expect(flows.sites.filter((s) => s.rule === "element").map((s) => s.to)).toEqual([NUM])
+  })
+
+  it("an array literal of an array type lands every item at the element type, a spread at the array type", () => {
+    const array: TsirType = { k: "array", elem: NUM, readonly: false }
+    const flows = walk(array, [{ k: "item", value: lit(1) }, { k: "spread", value: varOf("xs", array) }])
+    expect(flows.sites.filter((s) => s.rule === "element").map((s) => s.to)).toEqual([NUM, array])
+  })
+})
+
+describe("the walk is linear in the width of a record (T-CHK-16)", () => {
+  it("a literal of 150,000 fields of one record is walked in seconds, not as 150,000 scans of its slots", () => {
+    const width = 150_000
+    const fields = Array.from({ length: width }, (_, i) => ({ name: `k${i}`, type: NUM, optional: false }))
+    const wide: TsirTypeDecl = { k: "record", id: "t:wide" as never, name: "wide", fields, exact: true }
+    const wideContext: ProgramFlowContext = { types: typeTable([wide]), signature: () => undefined }
+    const literal = { k: "object", decl: "t:wide", fields: fields.map((f, i) => ({ name: f.name, value: lit(i) })), type: { k: "ref", decl: "t:wide" }, span } as unknown as TsirExpr
+    const started = Date.now()
+    const flows = functionFlows(probeFn([], [{ k: "return", value: literal } as TsirStmt]), wideContext, NO_LIBRARY_FACTS)
+    const elapsed = Date.now() - started
+    expect(flows.sites.filter((s) => s.rule === "slot")).toHaveLength(width)
+    expect(elapsed).toBeLessThan(10_000)
   })
 })

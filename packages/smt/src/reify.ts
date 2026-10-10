@@ -8,6 +8,7 @@
 // Evidence contract: `ReplayEvidence` records BOTH the SMT model and the
 // replay results, so an auditor can re-derive the judgement.
 
+import { pushAll, fromCharCodes } from "@ts-lean/tsir"
 import type { TsirExpr, TsirFunction, TsirModule, TsirParam, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { DeclTable } from "@ts-lean/tsir"
 import { RESULT_LOCAL, programTypeTable, recordOf } from "@ts-lean/tsir"
@@ -286,7 +287,7 @@ function sequenceItems(value: string, what: string): readonly string[] {
   while (i < t.length - 1) {
     const part = readSexpr(t, i)
     if (part.text === "") break
-    items.push(...sequenceItems(part.text, what))
+    pushAll(items, sequenceItems(part.text, what))
     i = part.end
   }
   return items
@@ -306,7 +307,7 @@ function decodeString(value: string, what: string): string {
     return value.slice(1, -1).replaceAll('\\"', '"').replaceAll("\\\\", "\\")
   }
   // The encoder's strings are Seq (_ BitVec 16): one UTF-16 unit each.
-  return String.fromCharCode(...sequenceItems(value, what).map((unit) => decodeCodeUnit(unit, what)))
+  return fromCharCodes(sequenceItems(value, what).map((unit) => decodeCodeUnit(unit, what)))
 }
 
 /** The SMT symbol the encoder declared for one parameter (`smtName(param.id)`,

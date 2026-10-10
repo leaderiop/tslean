@@ -1,3 +1,4 @@
+import { pushAll } from "@ts-lean/tsir"
 import { createHash } from "node:crypto"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { mangleIdent } from "./names.ts"
@@ -186,7 +187,10 @@ export function renderShapesFile(shapes: readonly RecordShape[], names: LeanName
     `namespace ${names.shapes}`,
     "",
   ]
-  for (const shape of shapes) lines.push(...shape.lines, "")
+  for (const shape of shapes) {
+    pushAll(lines, shape.lines)
+    lines.push("")
+  }
   lines.push(`end ${names.shapes}`)
   return `${lines.join("\n")}\n`
 }

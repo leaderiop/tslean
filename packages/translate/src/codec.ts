@@ -1,3 +1,4 @@
+import { pushAll } from "@ts-lean/tsir"
 import { declEdges, declarationGroups } from "@ts-lean/tsir"
 import type { KeyForm, TsirModule, TsirTypeDecl, ValueCodec, ValueForm } from "@ts-lean/tsir"
 import { FORM_REFUSALS } from "@ts-lean/tsir"
@@ -322,10 +323,10 @@ export function codecBlock(mod: TsirModule, view: CodecView): readonly string[] 
     const recursive = group.length > 1 || declEdges(decl).some((edge) => edge.id === id)
     if (recursive) {
       body.push("  mutual")
-      for (const member of members) body.push(...declCodec(view.decls.get(member) as CodecDecl, view, "partial def").map((l) => `  ${l}`))
+      for (const member of members) pushAll(body, declCodec(view.decls.get(member) as CodecDecl, view, "partial def").map((l) => `  ${l}`))
       body.push("  end")
     } else {
-      body.push(...declCodec(decl as CodecDecl, view))
+      pushAll(body, declCodec(decl as CodecDecl, view))
     }
   }
   for (const decl of own) visit(decl.id)

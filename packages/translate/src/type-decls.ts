@@ -1,3 +1,4 @@
+import { pushAll } from "@ts-lean/tsir"
 import { docCommentText, lineCommentText } from "./print.ts"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { leanType } from "./types.ts"
@@ -74,7 +75,7 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
           break
         }
         mark(decl.id)
-        lines.push(...structureLines(decl, "", true))
+        pushAll(lines, structureLines(decl, "", true))
         break
       }
       case "enum":
@@ -88,7 +89,8 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
         break
       case "union":
         mark(decl.id, UNION_SITE_LINE)
-        lines.push(...unionInductiveLines(names, decl), ...unionHelperLines(names, decl))
+        pushAll(lines, unionInductiveLines(names, decl))
+        pushAll(lines, unionHelperLines(names, decl))
         break
       default:
         assertNever(decl, "TSIR type declaration")
@@ -143,17 +145,17 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
     const nonAliases = ordered.filter((d) => d.k !== "alias").map((d) => (d.k === "record" ? { ...d, fields: d.fields.map((f) => ({ ...f, type: expandAliases(f.type, aliases) })) } : d))
     if (nonAliases.length === 1 && nonAliases[0]!.k === "record") {
       mark(nonAliases[0]!.id)
-      lines.push(...structureLines(nonAliases[0]!, "", false))
+      pushAll(lines, structureLines(nonAliases[0]!, "", false))
     } else if (nonAliases.length > 0) {
       lines.push("mutual")
       for (const member of nonAliases) {
         mark(member.id, member.k === "union" ? UNION_SITE_LINE : 0)
-        if (member.k === "record") lines.push(...structureLines(member, "  ", false))
-        else if (member.k === "union") lines.push(...unionInductiveLines(names, member, "  "))
+        if (member.k === "record") pushAll(lines, structureLines(member, "  ", false))
+        else if (member.k === "union") pushAll(lines, unionInductiveLines(names, member, "  "))
         else throw new Error(`ts-lean internal error: ${member.k} ${member.id} inside a recursive type group`)
       }
       lines.push("end")
-      for (const member of nonAliases) if (member.k === "union") lines.push(...unionHelperLines(names, member))
+      for (const member of nonAliases) if (member.k === "union") pushAll(lines, unionHelperLines(names, member))
     }
     for (const a of aliases.values()) {
       if (ordered.includes(a)) {

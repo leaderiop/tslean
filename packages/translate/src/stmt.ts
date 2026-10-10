@@ -1,3 +1,4 @@
+import { pushAll } from "@ts-lean/tsir"
 import type { LeanDoc } from "./leandoc.ts"
 import { leanDo, paren, raw } from "./leandoc.ts"
 import { print } from "./print.ts"
@@ -193,7 +194,7 @@ export function emitStmts(stmts: readonly TsirStmt[], ctx: DeclarationScope): St
 
 function emitIn(stmts: readonly TsirStmt[], ctx: DeclarationScope, flow: Flow): StmtEmission {
   const lines: string[] = []
-  for (const stmt of stmts) lines.push(...flat(emitStmt(stmt, ctx, flow)))
+  for (const stmt of stmts) pushAll(lines, flat(emitStmt(stmt, ctx, flow)))
   return { lines }
 }
 
@@ -274,13 +275,15 @@ function dispatch(ctl: string, escapes: ReadonlySet<string>, flow: Flow, targets
   for (const key of keys) {
     if (key === "ret") {
       const value = ctx.names.fresh("ret")
-      lines.push(`| .ret ${value} =>`, ...indentBlock(jumpLines({ k: "ret", value, arg: value }, flow), 4))
+      lines.push(`| .ret ${value} =>`)
+      pushAll(lines, indentBlock(jumpLines({ k: "ret", value, arg: value }, flow), 4))
       continue
     }
     const [kind, id] = key.split(":") as ["brk" | "cont", string]
     const target = targets.get(Number(id))
     if (target === undefined) throw new Error(`ts-lean internal error: jump to unknown loop ${id}`)
-    lines.push(`| .${kind} ${id} =>`, ...indentBlock(jumpLines({ k: kind, target }, flow), 4))
+    lines.push(`| .${kind} ${id} =>`)
+    pushAll(lines, indentBlock(jumpLines({ k: kind, target }, flow), 4))
   }
   lines.push("| _ => pure ()")
   return lines
@@ -471,14 +474,16 @@ function emitSwitch(stmt: Extract<TsirStmt, { readonly k: "switch" }>, ctx: Decl
   let depth = 0
   const pad = (ls: readonly string[]): string[] => ls.map((l) => "  ".repeat(depth) + l)
   arms.forEach((arm, i) => {
-    if (i === 0) lines.push(...arm.bindings, `if ${arm.joined} then`)
-    else if (arm.bindings.length === 0) lines.push(...pad([`else if ${arm.joined} then`]))
+    if (i === 0) {
+      pushAll(lines, arm.bindings)
+      lines.push(`if ${arm.joined} then`)
+    } else if (arm.bindings.length === 0) pushAll(lines, pad([`else if ${arm.joined} then`]))
     else {
-      lines.push(...pad(["else"]))
+      pushAll(lines, pad(["else"]))
       depth += 1
-      lines.push(...pad([...arm.bindings, `if ${arm.joined} then`]))
+      pushAll(lines, pad([...arm.bindings, `if ${arm.joined} then`]))
     }
-    lines.push(...pad(arm.body))
+    pushAll(lines, pad(arm.body))
   })
   if (stmt.default !== null) {
     const defaultLines = emitBlock(stripSwitchBreaks(stmt.default), ctx, inner).lines
@@ -486,10 +491,10 @@ function emitSwitch(stmt: Extract<TsirStmt, { readonly k: "switch" }>, ctx: Decl
     // bindings, emitted above, still run once, in order). An `else` here would dangle, or worse bind to the
     // `if` the previous statement ended with. A binding the default declares is renamed apart from every
     // visible one (`scoped-names.ts`), so it cannot capture a later read.
-    if (arms.length === 0) lines.push(...defaultLines)
+    if (arms.length === 0) pushAll(lines, defaultLines)
     else {
-      lines.push(...pad(["else"]))
-      lines.push(...pad(block(defaultLines)))
+      pushAll(lines, pad(["else"]))
+      pushAll(lines, pad(block(defaultLines)))
     }
   }
   return lines
@@ -587,7 +592,7 @@ function emitLoop(stmt: Extract<TsirStmt, { readonly k: "loop" }>, ctx: Declarat
   // declaration list is evaluated in a `do` term whose locals are the loop's.
   const initLets = stmt.init.filter((s): s is Extract<TsirStmt, { readonly k: "let" }> => s.k === "let")
   const initOther = stmt.init.filter((s) => s.k !== "let")
-  lines.push(...emitIn(initOther, ctx, flow).lines)
+  pushAll(lines, emitIn(initOther, ctx, flow).lines)
   const initNames = initLets.map((s) => mangleIdent(declaredName(String(s.id), s.name, ctx.lean.local)))
   const carriedOuter = outerWrites([stmt], ctx).map(mangleIdent)
   const stateVars = [...carriedOuter, ...initNames.filter((n) => !carriedOuter.includes(n))]
@@ -595,7 +600,9 @@ function emitLoop(stmt: Extract<TsirStmt, { readonly k: "loop" }>, ctx: Declarat
   if (initLets.length > 0) {
     state0 = `${base}_s0`
     const initFlow: Flow = { ...flow, frame: newFrame("inline") }
-    lines.push(`let ${state0} ← (do`, ...indentBlock([...emitIn(initLets, ctx, initFlow).lines, `pure ${tuple(stateVars)}`], 4), "  )")
+    lines.push(`let ${state0} ← (do`)
+    pushAll(lines, indentBlock([...emitIn(initLets, ctx, initFlow).lines, `pure ${tuple(stateVars)}`], 4))
+    lines.push("  )")
   }
   const state = tuple(stateVars)
   const cond = (): Emission | null => {
@@ -617,10 +624,13 @@ function emitLoop(stmt: Extract<TsirStmt, { readonly k: "loop" }>, ctx: Declarat
   const iteration: string[] = []
   if (stmt.kind !== "doWhile") {
     const c = cond()
-    if (c !== null) iteration.push(...c.bindings, `if !${renderDoc(paren(c.doc))} then`, `  return (TsLean.Loop.Step.done .normal ${state})`)
+    if (c !== null) {
+      pushAll(iteration, c.bindings)
+      iteration.push(`if !${renderDoc(paren(c.doc))} then`, `  return (TsLean.Loop.Step.done .normal ${state})`)
+    }
   }
-  iteration.push(...emitBlock(stmt.body, ctx, inner).lines)
-  if (completesNormally(stmt.body)) iteration.push(...tail("pure"))
+  pushAll(iteration, emitBlock(stmt.body, ctx, inner).lines)
+  if (completesNormally(stmt.body)) pushAll(iteration, tail("pure"))
   return [...lines, ...runLoop({ base }, state0, stateVars, carriedOuter, iteration, frame, ctx, flow)]
 }
 

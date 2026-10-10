@@ -7,7 +7,7 @@
  * casts, non-null assertions) is an explicit assumption (T-P0-10, TSL-S4). */
 import { writeFileSync } from "node:fs"
 import { CODES, type DiagnosticCode } from "./diagnostics.ts"
-import { idModule, idName } from "@ts-lean/tsir"
+import { idModule, idName, pushAll } from "@ts-lean/tsir"
 import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import type { LoadedProject } from "./project.ts"
 import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, type DeclarationOutcome as LoweredOutcome, type LateRefusal } from "./lower/module.ts"
@@ -179,13 +179,12 @@ export async function extractProgram(
       for (const module of program.modules) {
         const span: SourceSpan = { file: module.path, start: 0, end: 0, line: 1, column: 1 }
         const own = (id: string): boolean => idModule(id) === module.path
-        ;(module.assumptions as unknown as Assumption[]).push(
-          ...realmAssumptions(span),
-          ...records.filter((r) => own(r.decl)).map((r): Assumption => ({ id: r.id, k: "realm", span: r.span, note: r.note })),
-          ...module.functions.flatMap((fn) => boundaries.assumptions.get(fn.id) ?? []),
-        )
+        const assumptions = module.assumptions as unknown as Assumption[]
+        pushAll(assumptions, realmAssumptions(span))
+        pushAll(assumptions, records.filter((r) => own(r.decl)).map((r): Assumption => ({ id: r.id, k: "realm", span: r.span, note: r.note })))
+        pushAll(assumptions, module.functions.flatMap((fn) => boundaries.assumptions.get(fn.id) ?? []))
       }
-      ;(program.diagnostics as unknown as Diagnostic[]).push(...boundaries.diagnostics)
+      pushAll(program.diagnostics as unknown as Diagnostic[], boundaries.diagnostics)
     },
   })
   // T-PS-12: `//@ requires` / `//@ ensures` reach TsirFunction.specs (one
@@ -269,7 +268,7 @@ function annotateTrust(
       )
       if (numberInput !== null) trust.push(numberInput)
     }
-    ;(module.assumptions as unknown as Assumption[]).push(...trust)
+    pushAll(module.assumptions as unknown as Assumption[], trust)
   }
 }
 

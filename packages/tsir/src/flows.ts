@@ -1,5 +1,5 @@
 import { fieldValueType, programTypeTable, recordsOf } from "./decls.ts"
-import type { TypeTable } from "./decls.ts"
+import type { RecordDecl, TypeTable } from "./decls.ts"
 import type { ArrayItem, ExprField, ExternalId, LibModelId, ObjectSource, Place, SourceSpan, SwitchCase, TsirConst, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirStmt, TsirType } from "./schema.ts"
 
 /** Field roles of TSIR (T-FLOW-02, D-02 Decision 2): the one place that says,
@@ -620,13 +620,32 @@ class Enumeration {
     return resolved.k === "unresolved" ? type : resolved.ty
   }
 
+  /** A record's fields by name, built once per record: a literal with N properties looks N slots up, and a linear scan per
+   *  slot is quadratic in the record's width (T-CHK-16: a 20,000-field record took seconds in this scan alone). */
+  private readonly fieldIndex = new Map<RecordDecl, ReadonlyMap<string, readonly RecordDecl["fields"][number][]>>()
+
+  private fieldsNamed(decl: RecordDecl): ReadonlyMap<string, readonly RecordDecl["fields"][number][]> {
+    let index = this.fieldIndex.get(decl)
+    if (index === undefined) {
+      const built = new Map<string, RecordDecl["fields"][number][]>()
+      for (const field of decl.fields) {
+        const same = built.get(field.name)
+        if (same === undefined) built.set(field.name, [field])
+        else same.push(field)
+      }
+      index = built
+      this.fieldIndex.set(decl, index)
+    }
+    return index
+  }
+
   /** The declared type of a record slot; undefined for a union's discriminant (carried by the variant constructor). */
   private slotOf(record: TsirType, name: string): TsirType | undefined {
     const decl = this.shape(record)
     const named = decl.k === "ref" ? this.context.types.decl(decl.decl) : undefined
     if (named?.k === "union" && named.tagField === name) return undefined
     if (named?.k === "record" && this.context.variantTag?.(named.id) === name) return undefined
-    const fields = recordsOf(record, { resolve: (id) => this.context.types.decl(id) }).flatMap((decl) => decl.fields.filter((f) => f.name === name))
+    const fields = recordsOf(record, { resolve: (id) => this.context.types.decl(id) }).flatMap((decl) => this.fieldsNamed(decl).get(name) ?? [])
     const first = fields[0]
     if (first === undefined) return internal(`record slot ${name} not found in ${JSON.stringify(record)}`)
     const to = fieldValueType(first)
@@ -636,17 +655,24 @@ class Enumeration {
     return to
   }
 
-  private elementAt(array: TsirType, index: number): TsirType {
+  /** The type the item at `index` of an array literal of type `array` lands at; `undefined` when the literal's type holds
+   *  no such element. A type-valid program never gets there: the literal's type is an array or a tuple and the index is
+   *  in range. An ILL-typed argument does: `Number.parseFloat([["a", 1]])` types the literal at the parameter's `string`
+   *  (the lowering takes the contextual type when the literal's own type has no TSIR type), and a tuple literal can be
+   *  longer than its tuple type. The project loader reports the type error (TSL-E001) and the type-valid pipeline refuses
+   *  the project before any pass runs (T-PIPE-04), but `extractProgram` is a public entry too, so the position is a
+   *  site with no declared target (like a property of a value that is no record), never a throw (T-CHK-16, C09.14). */
+  private elementAt(array: TsirType, index: number): TsirType | undefined {
     const shape = this.shape(array)
     if (shape.k === "array") return shape.elem
-    if (shape.k === "tuple") return shape.elems[index] ?? internal(`tuple element ${index} out of range in ${JSON.stringify(array)}`)
-    return internal(`array literal of non-array type ${JSON.stringify(array)}`)
+    if (shape.k === "tuple") return shape.elems[index]
+    return undefined
   }
 
-  private arrayTarget(array: TsirType): TsirType {
+  /** The array type a spread item flows to, `undefined` when the literal is no array (see `elementAt`). */
+  private arrayTarget(array: TsirType): TsirType | undefined {
     const shape = this.shape(array)
-    if (shape.k !== "array" && shape.k !== "tuple") return internal(`array literal of non-array type ${JSON.stringify(array)}`)
-    return array
+    return shape.k === "array" || shape.k === "tuple" ? array : undefined
   }
 
   private elementOfIterable(iterable: TsirType): TsirType {
@@ -701,8 +727,12 @@ class Enumeration {
           const first = base.elems[0]
           if (first !== undefined && base.elems.every((e) => typeKey(e, false) === typeKey(first, false))) return first
         }
-        // A string, a library or an opaque value has no element type TSIR knows; a tuple that cannot be indexed is a bug.
-        return base.k === "tuple" ? internal(`index place into ${JSON.stringify(base)}`) : UNKNOWN_LOCAL
+        // A string, a library or an opaque value has no element type TSIR knows, and neither has a HETEROGENEOUS tuple at an
+        // index that is no in-range literal: the front refuses a non-literal tuple index (TSL-E115 family, T-CHK-06) and
+        // an out-of-range literal is a type error, so only hand-built or synthetic TSIR gets here. Like every other
+        // position of no known type (spec 005 §6.1, `place`: "any other ... has the opaque type") it is a site nothing
+        // converts or checks at, never a throw (T-CHK-16, C09.22).
+        return UNKNOWN_LOCAL
       }
     }
   }

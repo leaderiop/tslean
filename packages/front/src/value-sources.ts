@@ -1,3 +1,4 @@
+import { pushAll } from "@ts-lean/tsir"
 import { exprParts, isPrimitiveType, type ArrayItem, type LocalId, type ObjectSource, type TsirExpr } from "@ts-lean/tsir"
 import { builtinCallOf, type BuiltinRef } from "@ts-lean/tsir/builtins"
 
@@ -362,6 +363,6 @@ export function identitySources(expr: TsirExpr, options: { readonly acrossRetypi
   if (identical.length === 0) return [expr]
   if (!options.acrossRetyping && identical.some((source) => source.retyped)) return [expr]
   const leaves: TsirExpr[] = []
-  for (const source of identical) leaves.push(...identitySources(source.of, options))
+  for (const source of identical) pushAll(leaves, identitySources(source.of, options))
   return leaves
 }

@@ -1,3 +1,4 @@
+import { pushAll } from "@ts-lean/tsir"
 import type { ModuleSourceMap, SourceMapEntry } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import type { GoldenManifest } from "../corpus.ts"
@@ -70,7 +71,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       const failures: ReportFailure[] = []
       for (const b of target.builds) {
         const r = tc.build(b.cwd, b.targets)
-        if (r.exit !== 0) failures.push(...lakeFailures(r, b.cwd, index, layout))
+        if (r.exit !== 0) pushAll(failures, lakeFailures(r, b.cwd, index, layout))
       }
       const passed = failures.length === 0
       const detail = `lake build ${target.builds.flatMap((b) => b.targets).join(" ")}: ${passed ? "ok" : `${failures.length} error(s)`}`

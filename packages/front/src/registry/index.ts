@@ -1,3 +1,4 @@
+import { pushAll } from "@ts-lean/tsir"
 import { readdirSync } from "node:fs"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import path from "node:path"
@@ -128,7 +129,7 @@ export async function discoverAreaEntries(
 ): Promise<ReadonlyArray<LibraryModelEntry>> {
   const entries: LibraryModelEntry[] = []
   for (const file of discoverAreaFiles(directory)) {
-    entries.push(...(await importAreaEntries(file)))
+    pushAll(entries, (await importAreaEntries(file)))
   }
   return entries
 }

@@ -1,3 +1,4 @@
+import { pushAll } from "@ts-lean/tsir"
 import { fieldValueType, unaliased } from "@ts-lean/tsir"
 import type { DeclFlows, FlowRule, FlowSite, TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { ident, paren, raw } from "./leandoc.ts"
@@ -179,7 +180,7 @@ function rebuildRecord(source: RecordDecl, target: RecordDecl, into: string, sco
       continue
     }
     parts.push(`${projName(slot.name)} := ${inner.apply(read)}`)
-    absent.push(...inner.absent.map((p) => `${slot.name}.${p}`))
+    pushAll(absent, inner.absent.map((p) => `${slot.name}.${p}`))
   }
   return { apply: (term) => `(let x := ${term}; ({ ${parts.join(", ")} } : ${into}))`, absent }
 }
@@ -266,11 +267,11 @@ function etaFunction(src: Extract<TsirType, { readonly k: "fn" }>, dst: Extract<
     const p = plan(dst.params[i] as TsirType, src.params[i] as TsirType, scope, depth + 1, calling)
     if (p === undefined) return undefined
     params.push(p)
-    if (p !== "identity") absent.push(...p.absent.map((path) => `(param ${i + 1}).${path}`))
+    if (p !== "identity") pushAll(absent, p.absent.map((path) => `(param ${i + 1}).${path}`))
   }
   const result = plan(src.result, dst.result, scope, depth + 1, calling)
   if (result === undefined) return undefined
-  if (result !== "identity") absent.push(...result.absent.map((path) => `(result).${path}`))
+  if (result !== "identity") pushAll(absent, result.absent.map((path) => `(result).${path}`))
   if (result === "identity" && arity === n && params.every((p) => p === "identity")) return "identity"
   return {
     apply: (term) => {

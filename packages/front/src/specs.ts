@@ -1,3 +1,4 @@
+import { pushAll } from "@ts-lean/tsir"
 import * as fs from "node:fs"
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import * as crypto from "node:crypto"
@@ -576,7 +577,7 @@ export async function attachSpecAnnotations(
     }
     if (!text.includes("//@")) continue
     for (const block of scanSpecAnnotations(module.path, text)) {
-      diagnostics.push(...block.malformed)
+      pushAll(diagnostics, block.malformed)
       const fn = annotatedFunction(module, block)
       if (fn === undefined) {
         diagnostics.push(specDiagnostic(

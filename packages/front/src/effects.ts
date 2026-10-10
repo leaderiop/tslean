@@ -95,11 +95,12 @@ interface Reach {
 
 const NONE: ReadonlySet<LocalId> = new Set()
 
-const union = (...sets: readonly ReadonlySet<LocalId>[]): Set<LocalId> => {
+const unionAll = (sets: readonly ReadonlySet<LocalId>[]): Set<LocalId> => {
   const out = new Set<LocalId>()
   for (const set of sets) for (const item of set) out.add(item)
   return out
 }
+const union = (...sets: readonly ReadonlySet<LocalId>[]): Set<LocalId> => unionAll(sets)
 
 /** Every root a reach mentions. */
 const rootsOf = (reach: Reach): Set<LocalId> => union(reach.same, reach.part, reach.holds)
@@ -183,8 +184,8 @@ export function paramMutationFacts(statements: readonly TsirStmt[], paramIds: re
   const reachParams = (root: LocalId): ReadonlySet<LocalId> => (params.has(root) ? new Set([root]) : union(is.get(root) ?? NONE, holds.get(root) ?? NONE))
   /** A flow in terms of parameters: what the value is part of, what it holds. */
   const resolve = (flow: Reach): { readonly is: Set<LocalId>; readonly holds: Set<LocalId> } => ({
-    is: union(...[...flow.same].map(isParams), ...[...flow.part].map(reachParams)),
-    holds: union(...[...flow.same].map((r) => (params.has(r) ? NONE : (holds.get(r) ?? NONE))), ...[...flow.holds].map(reachParams)),
+    is: unionAll([...[...flow.same].map(isParams), ...[...flow.part].map(reachParams)]),
+    holds: unionAll([...[...flow.same].map((r) => (params.has(r) ? NONE : (holds.get(r) ?? NONE))), ...[...flow.holds].map(reachParams)]),
   })
   const bind = (local: LocalId, flow: Reach): void => {
     const resolved = resolve(flow)
@@ -228,12 +229,12 @@ export function paramMutationFacts(statements: readonly TsirStmt[], paramIds: re
           // The written operand may now hold every other operand of the call.
           const operand = rootsOf(flowOf(call.operand))
           const others = exprParts(expr).filter((part) => !Array.isArray(part) && part !== call.operand) as TsirExpr[]
-          const stored = union(...others.map((other) => reachOf(flowOf(other))))
+          const stored = unionAll(others.map((other) => reachOf(flowOf(other))))
           for (const root of operand) add(holds, root, stored)
         }
         if (expr.k === "lambda") {
           const host = directCallbacks.get(expr)
-          const received = host === undefined ? params : union(...exprParts(host).filter((part) => !Array.isArray(part)).map((part) => reachOf(flowOf(part as TsirExpr))))
+          const received = host === undefined ? params : unionAll(exprParts(host).filter((part) => !Array.isArray(part)).map((part) => reachOf(flowOf(part as TsirExpr))))
           for (const param of expr.params) add(is, param.id, received)
         }
       },

@@ -1,3 +1,4 @@
+import { pushAll } from "@ts-lean/tsir"
 import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TslValue, ValueCodec } from "@ts-lean/tsir"
 import { RESULT_LOCAL, moduleHash, programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
 import { solveQueries } from "@ts-lean/smt"
@@ -692,7 +693,7 @@ async function analyzeModule(
       parts = [unanswered(judgeSpec(evidence))]
     }
     const ms = Math.max(0, Number(process.hrtime.bigint() - started) / 1e6 - (building() - buildingBefore))
-    rows.push(...parts.map((p) => ({ module: mod.path, fn: fn.name, ...p })))
+    pushAll(rows, parts.map((p) => ({ module: mod.path, fn: fn.name, ...p })))
     functions.push({ judgement: judgeSpec(evidence), module: mod.path, fn: fn.name, ms })
   }
   return { rows, functions }
@@ -878,8 +879,8 @@ export async function runAnalyze(
       if (!explicit && !mod.path.startsWith(CORPUS.scopePrefix)) continue
       const analyzed = await analyzeModule(mod, repoRoot, args.depth, args.timeoutMs, target, () => spentBuilding)
       analyzedModules.push(mod)
-      rows.push(...analyzed.rows)
-      perFunction.push(...analyzed.functions)
+      pushAll(rows, analyzed.rows)
+      pushAll(perFunction, analyzed.functions)
     }
 
     if (args.bench) {

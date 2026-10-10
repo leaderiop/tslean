@@ -1,3 +1,4 @@
+import { pushAll } from "@ts-lean/tsir"
 import { createHash } from "node:crypto"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
@@ -585,7 +586,7 @@ export function validateReport(report: unknown): string[] {
     })
   })
   // The claim levels, re-judged from the recorded evidence (claims.ts, one rule).
-  problems.push(...claimInvariants(report))
+  pushAll(problems, claimInvariants(report))
   return problems
 }
 

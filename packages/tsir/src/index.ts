@@ -1,3 +1,4 @@
+export * from "./bulk.ts"
 export * from "./canonical.ts"
 export * from "./decls.ts"
 export * from "./groups.ts"

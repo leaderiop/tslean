@@ -325,3 +325,27 @@ describe("T-P0-58 every binding of a declaration has its own id", () => {
     })
   })
 })
+
+/** T-CHK-16: the environment of a statement list is copied once per list, not once per `let`. */
+describe("T-CHK-16 the scope check is linear in the number of locals of a block", () => {
+  it("100,000 `const`s in one function body are checked in seconds, and every one is in scope for the rest of the list", () => {
+    const n = 100_000
+    const body: TsirStmt[] = Array.from({ length: n }, (_, i) => letS(`l:v${i}`, i === 0 ? null : v(`l:v${i - 1}`)))
+    body.push(ret(v(`l:v${n - 1}`)))
+    const started = Date.now()
+    expect(scopeViolations(program(body))).toEqual([])
+    expect(Date.now() - started).toBeLessThan(10_000)
+  })
+
+  it("a `let` of an inner list does not leak into the outer list, however many `let`s precede it", () => {
+    const iff = (then: TsirStmt[]): TsirStmt => ({ k: "if", cond: v("l:a"), then, else: [] }) as unknown as TsirStmt
+    const p = program([letS("l:x", null), letS("l:y", null), iff([letS("l:inner", null), ret(v("l:inner"))]), letS("l:z", v("l:y")), ret(v("l:inner"))], ["l:a"])
+    expect(scopeViolations(p).map((violation) => violation.ref)).toEqual(["l:inner"])
+  })
+
+  it("a `let` after a nested list is not visible to the nested list that came before it", () => {
+    const iff = (then: TsirStmt[]): TsirStmt => ({ k: "if", cond: v("l:a"), then, else: [] }) as unknown as TsirStmt
+    const p = program([letS("l:x", null), iff([ret(v("l:late"))]), letS("l:late", null)], ["l:a"])
+    expect(scopeViolations(p).map((violation) => violation.ref)).toEqual(["l:late"])
+  })
+})
