@@ -18,10 +18,12 @@ touches:
   - "packages/front/test/fixtures/gen-type-arguments/**"
   - "packages/translate/test/gen-type-arguments.test.ts"
   - "packages/translate/test/fixtures/gen-type-arguments/**"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/README.md"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-229
 decision: [D-02, D-10]
 findings: [C01.14]
 fulfils: []
