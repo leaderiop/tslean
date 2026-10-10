@@ -31,6 +31,7 @@ Consumers read outcomes instead of re-parsing Lean or deep-importing translator 
 | C10.15 | A constant that reads a later-declared constant is emitted though Node throws at load | T-OUT-18 |
 | C10.16 | A callee using a pure library call makes the constant TSL-E502 | T-OUT-19 |
 | C10.17 | A constant that reads a later `const` function is emitted though Node throws at load | T-OUT-20 |
+| C10.18 | A function with about a hundred sequential statements fails to elaborate in Lean | T-OUT-21 |
 | C02.5 | Each declaration is emitted up to three times | T-REF-01 + T-OUT-01 |
 | C05.3 | Hand re-spellings (scripts, census, verify half) | T-NAME-01 + T-OUT-02 |
 | C05.6 | Dormant `backward.ts` with a third naming scheme | T-OUT-03 |
@@ -58,6 +59,7 @@ Consumers read outcomes instead of re-parsing Lean or deep-importing translator 
 | [T-OUT-18](tasks/T-OUT-18-constant-reads-later-constant.md) | S | critical-path | A constant that reads a constant declared after it (`C = LATER; LATER = 5`) is refused: Node throws a ReferenceError at load, Lean accepts it (found by the T-OUT-15 review) |
 | [T-OUT-19](tasks/T-OUT-19-constant-calls-library-using-function.md) | S | | A constant that calls a function using a pure library call (`Math.floor`, `reduce`, ...) is evaluated, not refused as a library effect (found by the T-OUT-15 review) |
 | [T-OUT-20](tasks/T-OUT-20-constant-reads-later-const-function.md) | S | critical-path | A constant that reads an arrow `const` function declared after it (`H = laterArrow`) is refused: Node throws a ReferenceError at load, Lean accepts it (found by T-OUT-18) |
+| [T-OUT-21](tasks/T-OUT-21-long-function-body-recursion-depth.md) | M | normal | A function with about a hundred sequential statements is a Lean elaboration error at the function (maximum recursion depth), not a located refusal (found by T-OUT-17) |
 
 ```mermaid
 flowchart LR
