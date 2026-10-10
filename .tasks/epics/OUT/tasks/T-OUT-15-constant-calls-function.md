@@ -3,9 +3,9 @@ id: T-OUT-15
 title: "A module constant whose initialiser calls a module function (`export const CALLED: number = dbl(21)`) is refused TSL-E502 as \"fallible\" although the call is total and pure"
 phase: OUT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-out15
+claimed_at: 2026-10-10T18:39Z
 size: S
 priority: normal
 depends_on: [T-OUT-13]
@@ -17,7 +17,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-228
 decision: [D-05]
 findings: [C10.12]
 fulfils: []
