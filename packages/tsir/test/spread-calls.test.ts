@@ -207,12 +207,20 @@ export function spreadCalls(source: string): SpreadCall[] {
 
 /** Calls that spread an array and are safe, by file and call text, with the bound. */
 const BOUNDED: ReadonlyArray<{ readonly file: string; readonly call: string; readonly why: string }> = [
-  { file: "packages/drt/src/tsrunner.ts", call: "target(...call.args)", why: "the arguments of one test call: at most the parameter count of one function" },
   { file: "packages/cli/src/corpus.ts", call: "leanCorpusTranslation(...args)", why: "forwards the parameters of leanCorpusFiles (a tuple of two)" },
   { file: "packages/translate/src/unions.ts", call: "lines.push(`def", why: "the spread is a conditional of at most one line (`union.variants.length > 1 ? [...] : []`)" },
   { file: "packages/cli/src/lean/discovery.ts", call: 'join(home, ...ELAN_REL.split("/"))', why: "the segments of a constant relative path" },
   { file: "packages/cli/src/lean/source-scan.ts", call: 'join(dir, ...module.split("."))', why: "the dotted components of one Lean module name, which is a file path" },
   { file: "packages/tsir/src/bulk.ts", call: "String.fromCharCode(...units.slice(i, i + CHUNK))", why: "at most CHUNK (4096) arguments by construction" },
+  // `packages/front/src/lower/module.ts` is T-CHK-14's file while it is in flight (PROTOCOL §3.4): its nine spreads of the
+  // per-function diagnostics and externals are converted by T-CHK-44 (C09.47), which depends on T-CHK-14.
+  ...[
+    "moduleDiagnostics.push(...lowered.diagnostics)",
+    "programDiagnostics.push(...moduleDiagnostics)",
+    "diagnostics.push(...ctx.diagnostics.slice(before))",
+    "externals.push(...lowered.externals)",
+    "externals.push(...constExternals)",
+  ].map((call) => ({ file: "packages/front/src/lower/module.ts", call, why: "pending T-CHK-44 (C09.47): per-function lists, converted when T-CHK-14 (the file's other open task) has merged" })),
   ...[
     "fc.constantFrom(...SPECIAL_NUMBERS)",
     "fc.constantFrom(...ASTRAL_CHARS)",

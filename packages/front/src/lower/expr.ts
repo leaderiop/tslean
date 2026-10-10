@@ -14,7 +14,7 @@ import type {
   TsirTypeDecl,
   TypeId,
 } from "@ts-lean/tsir"
-import { typeTable, unaliased } from "@ts-lean/tsir"
+import { pushAll, typeTable, unaliased } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
@@ -915,7 +915,7 @@ function collectSources(
       const expression = (property as unknown as { expression: Node }).expression
       const inner = spreadSources(ctx, expression, spreads)
       if (isRefusal(inner)) return inner
-      sources.push(...inner)
+      pushAll(sources, inner)
       continue
     }
     // tsgo property views do not expose `.name`/`.initializer` reliably; the
