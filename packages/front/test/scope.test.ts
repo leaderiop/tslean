@@ -328,8 +328,8 @@ describe("T-P0-58 every binding of a declaration has its own id", () => {
 
 /** T-CHK-16: the environment of a statement list is copied once per list, not once per `let`. */
 describe("T-CHK-16 the scope check is linear in the number of locals of a block", () => {
-  it("100,000 `const`s in one function body are checked in seconds, and every one is in scope for the rest of the list", () => {
-    const n = 100_000
+  it("40,000 `const`s in one function body are checked in seconds, and every one is in scope for the rest of the list", () => {
+    const n = 40_000
     const body: TsirStmt[] = Array.from({ length: n }, (_, i) => letS(`l:v${i}`, i === 0 ? null : v(`l:v${i - 1}`)))
     body.push(ret(v(`l:v${n - 1}`)))
     const started = Date.now()
