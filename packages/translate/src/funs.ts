@@ -1,6 +1,6 @@
-import { constantFlows, functionFlows } from "@ts-lean/tsir"
+import { constantFlows, functionFlows, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
-import type { ProgramFlowContext, TsirConst, TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
+import type { ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { completesNormally, emitStmts, unreachableEnd } from "./stmt.ts"
 import { emitExpr, tyOf } from "./expr.ts"
 import { print } from "./print.ts"
@@ -171,13 +171,14 @@ export function isPureBody(fn: TsirFunction): boolean {
   return fn.throws === null && fn.effects.throws === false && fn.effects.libEffects.length === 0
 }
 
-/** Does the TSIR value contain a node of one of these kinds (`k`)? */
-function containsKind(value: unknown, kinds: ReadonlySet<string>): boolean {
-  if (value === null || typeof value !== "object") return false
-  if (Array.isArray(value)) return value.some((v) => containsKind(v, kinds))
-  const node = value as Readonly<Record<string, unknown>>
-  if (typeof node.k === "string" && kinds.has(node.k)) return true
-  return Object.values(node).some((v) => containsKind(v, kinds))
+/** Does the statement list (a function body) or the expression (a constant's value, lambda bodies included) hold a
+ * statement of one of these kinds? The one TSIR walk (`@ts-lean/tsir`'s). */
+function containsStmtKind(root: readonly TsirStmt[] | TsirExpr, kinds: ReadonlySet<string>): boolean {
+  let found = false
+  const visitor = { stmt: (statement: TsirStmt): void => { if (kinds.has(statement.k)) found = true } }
+  if (Array.isArray(root)) walkStmts(root as readonly TsirStmt[], visitor)
+  else walkExpr(root as TsirExpr, visitor)
+  return found
 }
 
 /** `while`, `for (;;)` and `do … while` are `TsLean.Loop.run`, which Lean does not reduce; a `for…of` is a fold over the
@@ -201,7 +202,7 @@ const LOOP_KINDS: ReadonlySet<string> = new Set(["loop"])
  * order, is named. */
 function evaluationBlocker(constant: TsirConst, program: ProgramIndex): string | null {
   const id = constant.id as string
-  if (containsKind(constant.value, LOOP_KINDS)) return "its initialiser contains a while loop (Lean cannot compute it)"
+  if (containsStmtKind(constant.value, LOOP_KINDS)) return "its initialiser contains a while loop (Lean cannot compute it)"
   const local = (target: string): string => `\`${target.slice(target.indexOf("#") + 1)}\``
   const home = program.declaration(id)?.module
   const scanned = new Set<string>()
@@ -226,7 +227,7 @@ function evaluationBlocker(constant: TsirConst, program: ProgramIndex): string |
       if (program.reachesExternal(ref.target)) return `it calls ${name}, which reaches an external library operation that has no model`
       if (program.fixedError(ref.target)) return `it calls ${name}, whose error type is fixed to TslValue`
       if (fn.effects.mutatesParams.length > 0) return `it calls ${name}, which writes into its parameters`
-      if (containsKind(fn.body, LOOP_KINDS)) return `it calls ${name}, which contains a while loop (Lean cannot compute it)`
+      if (containsStmtKind(fn.body, LOOP_KINDS)) return `it calls ${name}, which contains a while loop (Lean cannot compute it)`
       if (!scanned.has(decl.module)) {
         scanned.add(decl.module)
         for (const group of program.emitOrder(decl.module)) if (group.recursive) for (const m of group.members) recursive.add(m)
