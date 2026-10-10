@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 12 | 1 | 0 | 0 | 0 | 0 | 23 | 0 | 36 | 60 % |
+| [TRK](epics/TRK/README.md) | 12 | 0 | 0 | 0 | 0 | 0 | 24 | 0 | 36 | 66 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 20 | 0 | 29 | 78 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,15 +19,17 @@
 | [CHK](epics/CHK/README.md) | 15 | 1 | 0 | 0 | 0 | 0 | 29 | 0 | 45 | 66 % |
 | [OUT](epics/OUT/README.md) | 7 | 1 | 0 | 0 | 0 | 0 | 14 | 0 | 22 | 73 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 66 | 4 | 0 | 0 | 0 | 0 | 159 | 0 | 229 | 77 % |
+| **all** | 66 | 3 | 0 | 0 | 0 | 0 | 160 | 0 | 229 | 77 % |
 
-Sizes: S = 136, M = 71, L = 22 · remaining effort ≈ 61 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 136, M = 71, L = 22 · remaining effort ≈ 59.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-TRK-19](epics/TRK/tasks/T-TRK-19-report-cites-deviation-row-by-id.md) | The corpus report cites a fixture-deviation row by its module id, not by its line in fixtures/README.md |  | S | evidence | — |
 
 ## 3. External waits
 
@@ -65,7 +67,7 @@ _None._
 | T1 | The `.tasks` root is validated by a stand-alone script outside `pnpm check`; `.plan` agen… | T-TRK-01 (`done`) | closed |
 | T2 | Phase exits would accept ADRs (EL-012, EL-014, EL-015) while the code violates them; noth… | T-TRK-01 (`done`) | closed |
 | T3 | `pnpm check` cannot run to the end: 3 tests of `tests/differential/evaluate-decision.diff… | T-TRK-02 (`done`) | closed |
-| T4 | `pnpm check` is slow and oversubscribes the machine: vitest is more than 80% of the chain… | T-TRK-02 (`done`), T-TRK-03 (`claimed`) | open |
+| T4 | `pnpm check` is slow and oversubscribes the machine: vitest is more than 80% of the chain… | T-TRK-02 (`done`), T-TRK-03 (`done`) | closed |
 | T5 | Full `pnpm check` is flaky because a test writes inside the tree another test walks: `pac… | T-TRK-04 (`done`) | closed |
 | T6 | `main` went red when two merges crossed: `tests/check-translate-imports.test.ts` (T-OUT-0… | T-TRK-05 (`done`) | closed |
 | T7 | The `gherkin` vitest project was left at the 5000 ms default `testTimeout` when T-TRK-02 … | T-TRK-06 (`done`) | closed |
@@ -332,7 +334,7 @@ _None._
 - **W24** — T-FLOW-17 ✓, T-FLOW-20 ✓, T-CHK-33 ✓
 - **W25** — T-CHK-13 ✓, T-CHK-34 ✓, T-OUT-11 ✓, T-OUT-12 ✓
 - **W26** — T-FLOW-18 ✓, T-PIPE-06 ✓, T-CHK-36 ✓, T-OUT-13 ✓
-- **W27** — T-TRK-03, T-CHK-16 ✓, T-OUT-15 ✓
+- **W27** — T-TRK-03 ✓, T-CHK-16 ✓, T-OUT-15 ✓
 - **W28** — T-TRK-19, T-BLT-23, T-RUN-09, T-CHK-14 ✓, T-OUT-18 ✓
 - **W29** — T-CLAIM-09, T-CHK-15, T-OUT-17
 - **W30** — T-FLOW-22, T-PIPE-07, T-CLAIM-10, T-OUT-16
@@ -369,7 +371,7 @@ T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T
 |---|---|---|---|---|---|---|---|---|---|---|
 | [T-TRK-01](epics/TRK/tasks/T-TRK-01-federate-tasks-root.md) | Federate `.tasks` into check-plan and pnpm check; order the .plan phase exits after the epics that restore their ADRs | `done` | impl-trk-01 | M |  | W0 | — | D-01, D-10, D-11, D-12 | T1, T2 | — |
 | [T-TRK-02](epics/TRK/tasks/T-TRK-02-faster-runnable-check.md) | Make `pnpm check` runnable to the end and parallel: vitest projects, a strict known-failures ratchet, pooled steps, a load cap | `done` | claude-impl-trk02 | L |  | W0 | — | D-01 | T3, T4 | — |
-| [T-TRK-03](epics/TRK/tasks/T-TRK-03-check-test-side-waste.md) | Remove the test-side waste of `pnpm check`: duplicate corpus gate, fixed oracle waits, sequential kill-timeout children | `claimed` | impl-trk03 | M |  | W27 | T-PIPE-06, T-TRK-02, T-OUT-07 | D-01, D-11 | T4 | — |
+| [T-TRK-03](epics/TRK/tasks/T-TRK-03-check-test-side-waste.md) | Remove the test-side waste of `pnpm check`: duplicate corpus gate, fixed oracle waits, sequential kill-timeout children | `done` | impl-trk03 | M |  | W27 | T-PIPE-06, T-TRK-02, T-OUT-07 | D-01, D-11 | T4 | — |
 | [T-TRK-04](epics/TRK/tasks/T-TRK-04-test-tree-purity.md) | Stop tests writing into the tree other tests walk: move the specs.test.ts scratch files out of `packages/` and pin it | `done` | impl-T-TRK-04 | S |  | W0 | — | D-01 | T5 | — |
 | [T-TRK-05](epics/TRK/tasks/T-TRK-05-classify-translate-imports-test.md) | Hotfix: classify tests/check-translate-imports.test.ts as a spawning test (main is red on vitest-projects rule (d)) | `done` | impl-T-TRK-05 | S |  | W0 | — | D-01 | T6 | — |
 | [T-TRK-06](epics/TRK/tasks/T-TRK-06-gherkin-project-timeouts.md) | The gherkin vitest project times out at its 5 s default under load: characterize the slow steps, then bound or remove the slowness, and pin the project timeouts | `done` | impl-T-TRK-06 | S |  | W1 | T-TRK-05 | D-01 | T7 | — |
