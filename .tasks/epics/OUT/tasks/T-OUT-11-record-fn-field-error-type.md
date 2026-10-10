@@ -3,7 +3,7 @@ id: T-OUT-11
 title: "A function that calls a record field of function type is emitted generic in `ε` while the field's Lean type is `JsResult TslValue _`: Lean rejects it (`Type mismatch`), translation reports 0 refused"
 phase: OUT
 lane: translate
-status: in-progress
+status: review
 owner: impl-T-OUT-11
 claimed_at: 2026-10-10T10:46Z
 size: S
@@ -62,11 +62,11 @@ Every function that applies a function value read from a record field elaborates
 - **New at the interface:** `record-fn-field-error-type.test.ts`. **Deleted:** none. **Kept:** `callee-option-unwrap.test.ts` (its `viaProperty` may then drop the `throw`), the generic-`ε` rows.
 
 ## Acceptance criteria
-- [ ] The shapes elaborate and agree with Node (or are refused, located) — `pnpm exec vitest run packages/translate/test/record-fn-field-error-type.test.ts`.
-- [ ] Mutation proof, KILLED/SURVIVED: the closure ignores the field read -> KILLED by the Lean rows; a function with no function-typed field becomes `TslValue` -> KILLED by the control row.
-- [ ] Corpus and TSIR goldens byte-identical or each change justified; DRT `pr` 0 divergences.
-- [ ] `pnpm check` exits 0
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] The shapes elaborate and agree with Node (or are refused, located) — `pnpm exec vitest run packages/translate/test/record-fn-field-error-type.test.ts`.
+- [x] Mutation proof, KILLED/SURVIVED: the closure ignores the field read -> KILLED by the Lean rows; a function with no function-typed field becomes `TslValue` -> KILLED by the control row.
+- [x] Corpus and TSIR goldens byte-identical or each change justified; DRT `pr` 0 divergences.
+- [x] `pnpm check` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - **Do not make every function opaque.** A generic `{ε}` function composes with every caller's error type; only a function that really meets the `TslValue` field type changes.
@@ -77,3 +77,18 @@ Every function that applies a function value read from a record field elaborates
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-10T11:30Z · impl-T-OUT-11 · in-progress → review
+- Did: **Choice (a)** of the Decision: the error type is derived from the program. `ProgramIndex.fixedError(fn)` (program.ts) is a superset of `throws`: a function or module constant is fixed to `TslValue` when it READS a value that mentions a function type out of a record field (`field` node whose type reaches a `fn` through array, tuple, option, map and aliases; a reference to a record or union does not count) or WRITES one typed under its own `ε` into a record literal (`object`, `spreadUpdate`, `spreadMerge` props whose function-typed value contains a local/parameter of function type or a call of one), closed over call and value edges across functions AND constants. `errorTypeOf(fn, fixed)` (funs.ts) takes that closure (one site that decides an error type; `oracle.ts#thrownOf` reads the same, so the DRT oracle reports `opaque` for the same functions); `emitConstant` types a fixed constant under `TsLean.TslValue` instead of the auto-bound `ε`. `throws` itself is unchanged (backward-mode lifting still reads it). Choice (b) (refusal) was not taken: it would refuse programs the front accepts.
+- Beyond the task text (same class, same decision site, reproduced in real Lean before the fix): (1) the WRITE direction (`storeParam = (f: Fn, n) => ({ g: f, k: n })`, an annotated local, a ternary, `{...o, g: f}`) is the mirror mismatch (`Type mismatch f : JsNum -> JsResult ε JsNum, expected ... TslValue`); (2) a MODULE CONSTANT of function type that reads a field (`const FROM_FIELD: Fn = HOLDER.z`) was emitted under the auto-bound `ε` while `HOLDER.z` is `TslValue`, and everything that reads it (`CHAINED`, `viaFromField`) inherits the fixed type; (3) array/tuple/option/map/alias-typed fields. A local lambda that closes over numbers only, a module function (`{ g: inc }`) and a local call whose NUMBER result is written (`{ k: f(n) }`) stay generic (controls).
+- Acceptance:
+  - `pnpm exec vitest run packages/translate/test/record-fn-field-error-type.test.ts` → exit 0, 7 passed (Node vs real Lean: 130+ `#guard` rows over reads via local/typed local/nested/closure/loop/optional narrowing (present and absent)/`xs.map(o.g)`/returned/array, tuple, alias, map fields/constants, writes via parameter/lambda/typed local/inferred local/ternary/spread update, thrown values compared with Node; control rows keep `{ε : Type}` text; two controls prove the pre-change signature of `viaLocal` and `storeParam` is rejected by Lean with `Type mismatch`; a hand-built-TSIR row pins the alias/cycle/record cases of the index).
+  - `pnpm exec vitest run packages/translate` → exit 0, 71 files / 774 tests (before the last test additions; the final tree is covered by the full run below).
+  - `pnpm typecheck:packages` → exit 0. `node scripts/check-plan.mjs` → exit 0 (the 2 stale-tracker warnings are the branch's, by design).
+  - Generators (`--check`): `gen-tsir-goldens` 48 byte-identical, `gen-corpus-lean` 129 byte-identical, `gen-lean-grids`, `gen-lean-tokens`, `gen-loop-examples` exit 0. No regeneration (D-11): the corpus holds no function that reads or writes a function-typed record field, so TSIR goldens, Lean corpus and the verify digest are unchanged; the digest test passes inside the full run.
+  - `pnpm check` (rebased tree, TMPDIR in the worktree) → exit 0, `run-check: all steps passed`, ratchet `9120 tests, 0 unexpected failure(s), 3 known failure(s) still failing` (exactly the 3 evaluate-decision KNOWN-FAILURE lines, `baseline-only: yes`); step 80 drt-pr ok (0 divergences). My first full run failed `tests/vitest-projects.test.ts` rule (d) (the new test reaches the Lean probe); fixed by the `vitest.config.ts` SPAWNING_TESTS line, then re-run green.
+- Mutations (21 run; all KILLED after strengthening; runner in the task scratch `mutate11*.py`, re-runnable over the new test file): M1 read branch off, M2 write branch off, M3 no closure, M4 constants not seeded, M5 constant `errName` always `ε`, M6 array / M7 tuple / M8 option / M17 map ignored, M9 alias ignored, M19 alias cycle guard removed, M20 record refs count, M10 every function fixed (control), M11 local callee ignored, M12 local var ignored, M15 any local var counts, M16 write ignores the field value type, M13 oracle ignores `fixedError`, M14 emitter ignores `fixedError`, M18 throwers not seeded. First run SURVIVED M9, M13, M16, M17, M18; each got a row (hand-built TSIR for alias/cycle/record, oracle `throws` assertion, `buildsFromCall`, `viaMapField`, `callsThrower`) and was KILLED on the re-run. M2, M9, M20 also fail `typecheck:packages` (unused code), noted.
+- Deviations (PROTOCOL §6.3): `touches` amended on `main` by plan commit `219a4ed7`: `packages/translate/src/oracle.ts` (reads the same closure), `vitest.config.ts` (SPAWNING_TESTS, rule (d); V8 against T-PIPE-07/T-TRK-14/T-TRK-16/T-TRK-29/T-BLT-21 resolved by making T-PIPE-07, the root of that chain, depend on T-OUT-11), `packages/translate/test/fixtures/callee-option-unwrap/input.ts` (`viaProperty` drops its `throw 7`, as the task allowed; `callee-option-unwrap.test.ts` passes untouched).
+- New gaps: **T-OUT-14 / C10.11** (filed by plan commit `f4b1e224` + `ccccb1be`): a module constant record literal with a block-bodied lambda field followed by another field (`const A: Holder = { g: (x) => x, k: 1 }`) is emitted `({ g := (fun x => do\n    pure x), k := ... })` and Lean says `unexpected identifier; expected '}'` (0 refused); a lambda that is the last field, a list of lambdas, and the same literal in a function body parse. Process note: that filing commit first landed with 8 unordered V8 overlaps on `expr.ts` (I committed before `--write` had refused) and `ccccb1be` fixed it two minutes later; `main` was invalid for that one commit. Known from the task files, not new: a constant that names a module function is T-OUT-13 (my fixture avoids it, with a comment); T-OUT-12 is the line bookkeeping.
+- Open: none for this task. Next: T-OUT-13 can rely on `fixedError` covering constants (a constant that reads a fixed constant or function is fixed; keep it a dependency order over both kinds). Reviewer: rebase, re-run `pnpm check`, remove `../tsl-T-OUT-11` after the merge.
+
