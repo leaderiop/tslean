@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: critical-path
-depends_on: [T-BLT-18, T-RUN-05, T-P3-13, T-SRC-05]
+depends_on: [T-BLT-18, T-RUN-05, T-P3-13, T-SRC-05, T-CHK-16]
 human_gate: null
 touches:
   - "packages/front/src/specs.ts"

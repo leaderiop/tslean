@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-CHK-20, T-CHK-12, T-PIPE-07, T-OUT-05, T-FLOW-11]
+depends_on: [T-CHK-20, T-CHK-12, T-PIPE-07, T-OUT-05, T-FLOW-11, T-CHK-16]
 human_gate: null
 touches:
   - "packages/front/test/empty-tuple.test.ts"

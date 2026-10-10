@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-CHK-07, T-CHK-12, T-CHK-13, T-CHK-14, T-FLOW-08]
+depends_on: [T-CHK-07, T-CHK-12, T-CHK-13, T-CHK-14, T-FLOW-08, T-CHK-16]
 human_gate: null
 touches:
   - "scripts/check-front-hygiene.mjs"

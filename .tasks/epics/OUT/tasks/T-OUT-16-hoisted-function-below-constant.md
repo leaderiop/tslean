@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-OUT-15, T-OUT-17, T-OUT-18, T-CHK-14]
+depends_on: [T-OUT-15, T-OUT-17, T-OUT-18, T-CHK-14, T-CHK-16]
 human_gate: null
 touches:
   - "packages/translate/src/funs.ts"
