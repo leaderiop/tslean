@@ -3,7 +3,7 @@ id: T-FLOW-20
 title: "End-to-end probes that kill a castTo rule-skip and a spreadReadAt identity-skip, and a tripwire for the thrown conversion rule"
 phase: FLOW
 lane: translate
-status: review
+status: done
 owner: impl-flow20
 claimed_at: 2026-10-08T13:43:20Z
 size: S
