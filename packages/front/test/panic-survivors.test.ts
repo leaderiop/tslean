@@ -204,7 +204,7 @@ describe("the trust analysis reads a contained panic as the widest answer and th
   const MODULE_STATEMENTS = "packages/front/test/fixtures/module-statements/tsconfig.json"
   const extracted = await extractProgram(MODULE_STATEMENTS, { repoRoot: root })
   // The declarations the unmodelled state refuses (TSL-E244 / TSL-E217) are the analysis's own output: feed it every declaration as extracted.
-  const outcomes = extracted.outcomes.map((o) => ({ decl: o.decl, status: (o.status === "refused" && !o.codes.some((c) => c === "TSL-E244" || c === "TSL-E217") ? "refused" : "extracted") as "refused" | "extracted", span: o.span }))
+  const outcomes = extracted.outcomes.map((o) => ({ decl: o.decl, status: (o.status === "refused" && !o.codes.some((c) => c === "TSL-E244" || c === "TSL-E217") ? "refused" : "extracted") as "refused" | "extracted", ...(o.span === undefined ? {} : { span: o.span }) }))
   const lowered = new Set(extracted.program.modules.map((m) => m.path))
   const present = new Set([...presentDeclarations(extracted.program), ...outcomes.filter((o) => o.status === "extracted").map((o) => o.decl)])
 
