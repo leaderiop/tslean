@@ -717,4 +717,197 @@ export const tryInForOf = (x: number, y: number): number => {
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
   })
+
+  // The ascribed type is the enclosing function's (or closure's) result type, whatever it is: an option, a tuple, a record,
+  // `void`, a string union, a closure whose result differs from its enclosing function's. A wrong ascription would not elaborate.
+  const RESULT_TYPES_SOURCE = `export interface Zero {
+  readonly _tag: "Zero"
+}
+export interface Rec {
+  readonly a: number
+  readonly b: number
+}
+export const guard = (i: number): number => {
+  if (i === 0) {
+    throw { _tag: "Zero" } as Zero
+  }
+  return i
+}
+export const optRet = (x: number, y: number): number | undefined => {
+  for (let i = 0; i < 3; i += 1) {
+    try {
+      guard(y - i)
+      break
+    } catch {
+      continue
+    }
+  }
+  if (x === 1) return undefined
+  return x + y
+}
+export const optRetIn = (x: number, y: number): number | undefined => {
+  while (true) {
+    try {
+      guard(y)
+      return x
+    } catch {
+      break
+    } finally {
+      guard(x)
+    }
+  }
+  return undefined
+}
+export const pairRet = (x: number, y: number): [number, number] => {
+  let s = 0
+  do {
+    s += 1
+    try {
+      guard(y)
+      break
+    } finally {
+      guard(x)
+    }
+  } while (s < 3)
+  return [s, x]
+}
+export const recRet = (x: number, y: number): Rec => {
+  let s = 0
+  for (const k of [1, 2, 3]) {
+    s += k
+    try {
+      guard(y - k + 1)
+      continue
+    } catch {
+      break
+    }
+  }
+  return { a: s, b: x }
+}
+export const voidRet = (x: number, y: number): void => {
+  while (true) {
+    try {
+      guard(y)
+      break
+    } finally {
+      guard(x)
+    }
+  }
+}
+export const strRet = (x: number, y: number): "a" | "b" => {
+  while (true) {
+    try {
+      guard(y)
+      break
+    } catch {
+      guard(x)
+      break
+    }
+  }
+  return x > 1 ? "a" : "b"
+}
+export const closureInside = (x: number, y: number): number => {
+  const f = (a: number): number | undefined => {
+    while (true) {
+      try {
+        guard(a)
+        break
+      } finally {
+        guard(x)
+      }
+    }
+    return a
+  }
+  const r = f(y)
+  return r === undefined ? 0 : r + 1
+}
+export const nestedClosures = (x: number, y: number): number => {
+  const outer = (a: number): [number, number] => {
+    const inner = (b: number): number | undefined => {
+      for (;;) {
+        try {
+          guard(b)
+          break
+        } catch {
+          break
+        }
+      }
+      return b > 1 ? b : undefined
+    }
+    for (;;) {
+      try {
+        guard(a)
+        break
+      } finally {
+        guard(x)
+      }
+    }
+    const r = inner(a)
+    return [a, r === undefined ? 0 : r]
+  }
+  while (true) {
+    try {
+      guard(y)
+      break
+    } finally {
+      guard(x)
+    }
+  }
+  const p = outer(y)
+  return p[0] * 10 + p[1]
+}
+`
+
+  type Shape = "opt" | "pair" | "rec" | "void" | "str" | "num"
+  const SHAPES: Readonly<Record<string, Shape>> = { optRet: "opt", optRetIn: "opt", pairRet: "pair", recRet: "rec", voidRet: "void", strRet: "str", closureInside: "num", nestedClosures: "num" }
+  const answer = (shape: Shape, v: unknown): string => {
+    switch (shape) {
+      case "num": return `decide (v = ${clauseTerm(v as number)})`
+      case "opt": return v === undefined ? "decide (v = none)" : `decide (v = some ${clauseTerm(v as number)})`
+      case "pair": return `decide (v.1 = ${clauseTerm((v as number[])[0]!)} \u2227 v.2 = ${clauseTerm((v as number[])[1]!)})`
+      case "rec": return `decide (v.a = ${clauseTerm((v as Record<string, number>).a!)} \u2227 v.b = ${clauseTerm((v as Record<string, number>).b!)})`
+      case "void": return "true"
+      case "str": return `decide (v = TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
+    }
+  }
+
+  it("the ascription is the result type of the enclosing function or closure: option, tuple, record, void, a string union, closures of another type", { timeout: 900000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tslean-try-result-types-"))
+    sweepDirs.push(dir)
+    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({
+      compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], allowImportingTsExtensions: true },
+      files: ["result.ts"],
+    }))
+    writeFileSync(join(dir, "result.ts"), RESULT_TYPES_SOURCE)
+    const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+    const mod = program.modules.find((m) => m.path === "result.ts") as TsirModule
+    expect(mod.functions.map((f) => f.name).filter((n) => n !== "guard").sort()).toEqual(Object.keys(SHAPES).sort())
+    const text = moduleText(mod).join("\n")
+    expect(text).not.toMatch(/^-- TSL-E\d+: function/m)
+    // every `let try_N` states the result type of ITS function: six distinct spellings
+    const ascribed = [...new Set([...text.matchAll(/let try_\d+ : TsLean\.Loop\.Ctl (.*?) \u2190/g)].map((m) => m[1]!))].sort()
+    expect(ascribed).toHaveLength(6)
+    for (const expected of ["(Option TsLean.JsNum)", "(TsLean.JsNum \u00d7 TsLean.JsNum)", "TsLean.JsNum", "Unit", "Record_Rec", "Enum_EnumAB"]) {
+      expect(ascribed.filter((a) => a === expected || (expected.includes("_") && a.endsWith(expected))), expected).toHaveLength(1)
+    }
+    const exports = (await import(pathToFileURL(join(dir, "result.ts")).href)) as Record<string, (...a: unknown[]) => unknown>
+    const generic = genericOf(mod)
+    const thrown = new Set<boolean>()
+    const guards = Object.entries(SHAPES).flatMap(([fn, shape]) => [0, 1, 2, 3].flatMap((x) => [0, 1, 2, 3].map((y) => {
+      const call = `(${fn}${generic.has(fn) ? " (\u03b5 := Empty)" : ""} ${clauseTerm(x)} ${clauseTerm(y)})`
+      let value: unknown
+      try {
+        value = exports[fn]!(x, y)
+        thrown.add(false)
+      } catch {
+        thrown.add(true)
+        return `-- ${fn}(${x}, ${y}) \u2014 Node: throws\n#guard (match ${call}.run with | some (.error _) => true | _ => false)`
+      }
+      return `-- ${fn}(${x}, ${y}) \u2014 Node: ${JSON.stringify(value) ?? "undefined"}\n#guard (match ${call}.run with | some (.ok v) => ${answer(shape, value)} | _ => false)`
+    })))
+    expect(thrown).toEqual(new Set([true, false]))
+    const result = await lean(`${HEADER([mod])}\n${text}\nopen ${namespacePrefix("result.ts")}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
 })
