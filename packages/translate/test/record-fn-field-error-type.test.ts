@@ -1,7 +1,7 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirModule } from "@ts-lean/tsir"
+import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
@@ -178,6 +178,39 @@ describe("a function that reads a function value out of a record field has the e
     const wrong = "#guard (match (localDbl (TsLean.JsNum.int 3)).run with | some (.ok v) => decide (v = TsLean.JsNum.int 7) | _ => false)"
     const result = await lean(program(mod, [wrong]))
     expect(result.status).not.toBe(0)
+  })
+
+  it("the index decides it on hand-built TSIR: through an alias (and a cyclic one), not through a record or a plain alias", () => {
+    const P = "p.ts"
+    const SPAN = { file: P, start: 0, end: 0, line: 1, column: 1 }
+    const FN: TsirType = { k: "fn", params: [{ k: "num" }], result: { k: "num" }, throws: null }
+    const ref = (name: string): TsirType => ({ k: "ref", decl: `t:${P}#${name}` }) as TsirType
+    const types = [
+      { k: "alias", id: `t:${P}#Callbacks`, name: "Callbacks", target: { k: "array", elem: FN, readonly: true } },
+      { k: "alias", id: `t:${P}#Nested`, name: "Nested", target: ref("Callbacks") },
+      { k: "alias", id: `t:${P}#Cycle`, name: "Cycle", target: ref("Cycle") },
+      { k: "alias", id: `t:${P}#Count`, name: "Count", target: { k: "num" } },
+      { k: "record", id: `t:${P}#Holder`, name: "Holder", fields: [{ name: "g", type: FN, optional: false }], exact: true },
+    ] as unknown as TsirTypeDecl[]
+    const read = (name: string, fieldType: TsirType): TsirModule["functions"][number] => {
+      const field = { k: "field", obj: { k: "var", ref: "l:o", type: ref("Holder"), span: SPAN }, name: "x", optionalChain: false, type: fieldType, span: SPAN } as unknown as TsirExpr
+      return {
+        id: `v:${P}#${name}`, name, exported: true, typeParams: [], params: [{ id: "l:o", name: "o", type: ref("Holder") }], result: { k: "num" }, throws: null,
+        effects: { throws: false, mutatesParams: [], mutatesCaptures: false, async: false, libEffects: [] }, ownership: null, body: [{ k: "let", id: "l:v", name: "v", mutable: false, init: field, type: fieldType, span: SPAN }, { k: "return", value: { k: "lit", value: 0, type: { k: "num" }, span: SPAN } }], span: SPAN, specs: null,
+      } as unknown as TsirModule["functions"][number]
+    }
+    const functions = [
+      read("fnField", FN), read("arrayField", { k: "array", elem: FN, readonly: false }), read("aliasField", ref("Callbacks")), read("aliasOfAliasField", ref("Nested")),
+      read("optionField", { k: "option", some: FN, none: "undefined" } as unknown as TsirType), read("tupleField", { k: "tuple", elems: [{ k: "num" }, FN], readonly: true }),
+      read("mapField", { k: "map", key: { k: "str" }, value: FN } as unknown as TsirType),
+      read("cycleField", ref("Cycle")), read("countField", ref("Count")), read("recordField", ref("Holder")), read("numField", { k: "num" }),
+    ]
+    const index = indexProgram([{ path: P, types, functions, constants: [], externals: [], assumptions: [] } as unknown as TsirModule])
+    const fixed = Object.fromEntries(functions.map((f) => [f.name, index.fixedError(f.id as string)]))
+    expect(fixed).toEqual({
+      fnField: true, arrayField: true, aliasField: true, aliasOfAliasField: true, optionField: true, tupleField: true, mapField: true,
+      cycleField: false, countField: false, recordField: false, numField: false,
+    })
   })
 
   it.each(["viaLocal", "storeParam"])("control: without the change `%s` would be generic in ε, and Lean rejects the module (Type mismatch)", { timeout: 900000 }, async (name) => {
