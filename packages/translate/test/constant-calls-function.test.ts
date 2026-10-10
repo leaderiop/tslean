@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
+import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
@@ -71,12 +72,12 @@ function forwardReferences(text: string, prefix: string): string[] {
 }
 
 /** What JavaScript does when the fixture is loaded: a fresh Node, so a load that throws is observed as the process does. */
-async function nodeLoad(dir: string): Promise<{ readonly status: number | null; readonly stderr: string }> {
+async function nodeLoad(dir: string, entry = "input.ts"): Promise<{ readonly status: number | null; readonly stderr: string }> {
   const cp = (await import("node:child_process")) as unknown as {
     spawnSync: (cmd: string, args: readonly string[], opts: { readonly encoding: "utf8"; readonly cwd: string }) => { readonly status: number | null; readonly stderr: string }
   }
   const proc = process as unknown as { readonly execPath: string }
-  const run = cp.spawnSync(proc.execPath, ["--experimental-strip-types", "--no-warnings", "-e", `import(${JSON.stringify(pathToFileURL(join(REPO, dir, "input.ts")).href)}).then(() => process.exit(0), (e) => { console.error(String(e)); process.exit(3) })`], { encoding: "utf8", cwd: REPO })
+  const run = cp.spawnSync(proc.execPath, ["--experimental-strip-types", "--no-warnings", "-e", `import(${JSON.stringify(pathToFileURL(join(REPO, dir, entry)).href)}).then(() => process.exit(0), (e) => { console.error(String(e)); process.exit(3) })`], { encoding: "utf8", cwd: REPO })
   return { status: run.status, stderr: run.stderr }
 }
 
@@ -303,4 +304,103 @@ describe("a constant whose JavaScript fails to load is never a Lean value (T-OUT
       expect(defLines(text).has(constant)).toBe(false)
     })
   }
+})
+
+describe("a constant that reaches a constant declared after it is refused TSL-E502 (T-OUT-18, C10.15)", () => {
+  // JavaScript initialises a `const` at its place in the module; a read of one that starts later is a ReferenceError that fails
+  // the load (the temporal dead zone). The front end does not refuse it, and the translator orders callee-first, which
+  // hides it: the judgement is by SOURCE position. Each module below fails to load in a fresh Node.
+  const deadZone = /^reads a constant declared after it \(temporal dead zone\): it reaches `\w+`, declared after it in the module/
+  const hazards: ReadonlyArray<readonly [dir: string, refused: readonly string[], readers: ReadonlyArray<readonly [reader: string, because: string]>, node: RegExp]> = [
+    ["dead-direct", ["C"], [], /ReferenceError.*LATER/],
+    ["dead-chain", ["C"], [["D", "C"]], /ReferenceError.*LATER/],
+    ["dead-record", ["R"], [], /ReferenceError.*LATER/],
+    ["dead-array", ["A"], [], /ReferenceError.*LATER/],
+    ["dead-operand", ["SUM"], [], /ReferenceError.*LATER/],
+    ["dead-function-body", ["C"], [], /ReferenceError.*LATER/],
+    ["dead-function-chain", ["C"], [], /ReferenceError.*'D'/],
+    ["dead-lambda-called", ["G"], [], /ReferenceError.*LATER/],
+    ["dead-lambda-mapped", ["C"], [], /ReferenceError.*LATER/],
+    ["dead-lambda-passed", ["C"], [], /ReferenceError.*LATER/],
+    ["dead-lambda-stored", ["C"], [], /ReferenceError.*LATER/],
+    ["dead-function-argument", ["C"], [], /ReferenceError.*LATER/],
+  ]
+  for (const [name, refused, readers, node] of hazards) {
+    it(`${name}: Node fails to load the module; ${refused.join(", ")} is refused TSL-E502, located at the reading constant`, async () => {
+      const dir = `${DIR}/${name}`
+      const loaded = await nodeLoad(dir)
+      expect({ dir, status: loaded.status }).toEqual({ dir, status: 3 })
+      expect(loaded.stderr).toMatch(node)
+      const mod = await extracted(dir)
+      for (const constant of refused) {
+        const o = outcomeOf(mod, constant, dir)
+        expect({ constant, status: o.status, code: o.code }).toEqual({ constant, status: "refused", code: "TSL-E502" })
+        expect(o.detail, constant).toMatch(deadZone)
+        const translation = translate([mod])
+        const text = translation.files[translation.modules.get(`${dir}/input.ts`)!.file]!
+        expect(text).toContain(`-- TSL-E502: constant ${constant}:`)
+        expect(defLines(text).has(constant)).toBe(false)
+      }
+      // A constant that reads a refused one is TSL-E507, as for any refused declaration.
+      for (const [reader, because] of readers) {
+        const o = outcomeOf(mod, reader, dir)
+        expect({ reader, status: o.status, code: o.code, because: o.because }).toEqual({ reader, status: "refused", code: "TSL-E507", because: id(because, dir) })
+      }
+      // Everything else of the module is untouched: the later constant, the functions, are emitted.
+      const others = [...translate([mod]).declarations.values()].filter((d) => d.kind !== "type" && !refused.includes(d.id.slice(d.id.indexOf("#") + 1)) && !readers.some(([r]) => d.id.endsWith(`#${r}`)))
+      expect(others.filter((d) => d.status !== "emitted").map((d) => d.id)).toEqual([])
+    })
+  }
+
+  it("the detail names the later constant, and the chain names the function it was reached through", async () => {
+    expect(outcomeOf(await extracted(`${DIR}/dead-direct`), "C", `${DIR}/dead-direct`).detail).toMatch(/reaches `LATER`, declared after it in the module \(JavaScript evaluates the initialiser at its place in the load, when `LATER` is not yet initialised: a ReferenceError\)/)
+    expect(outcomeOf(await extracted(`${DIR}/dead-function-chain`), "C", `${DIR}/dead-function-chain`).detail).toMatch(/reaches `D`.*reached through `viaD`/)
+  })
+
+  it("the source order decides, not the emit order: the translator would define LATER first, which is why Lean accepts what Node refuses", async () => {
+    const mod = await extracted(`${DIR}/dead-direct`)
+    const order = indexProgram([mod]).emitOrder(mod.path).flatMap((group) => group.members)
+    expect(order.indexOf(id("LATER", `${DIR}/dead-direct`))).toBeLessThan(order.indexOf(id("C", `${DIR}/dead-direct`)))
+    expect(mod.constants.find((c) => c.name === "LATER")!.span.start).toBeGreaterThan(mod.constants.find((c) => c.name === "C")!.span.start)
+  })
+
+  it("a constant that reads itself stays the reference cycle TSL-E500 (Node: ReferenceError)", async () => {
+    const dir = `${DIR}/dead-self`
+    expect((await nodeLoad(dir)).stderr).toMatch(/ReferenceError.*'S'/)
+    const o = outcomeOf(await extracted(dir), "S", dir)
+    expect({ status: o.status, code: o.code }).toEqual({ status: "refused", code: "TSL-E500" })
+  })
+
+  it("a constant in another module is initialised first: reading it is no dead zone, though it starts later in its file", async () => {
+    const dir = `${DIR}/dead-cross`
+    expect((await nodeLoad(dir, "a.ts")).status).toBe(0)
+    const { program } = await extractProgram(`${dir}/tsconfig.json`, { repoRoot: REPO })
+    const a = program.modules.find((m) => m.path === `${dir}/a.ts`)!
+    const b = program.modules.find((m) => m.path === `${dir}/b.ts`)!
+    expect(b.constants[0]!.span.start).toBeGreaterThan(a.constants[0]!.span.start)
+    const translation = translate(program.modules)
+    expect((translation.declarations.get(`v:${dir}/a.ts#C`) as unknown as Outcome).status).toBe("emitted")
+    expect((translation.declarations.get(`v:${dir}/b.ts#LATER`) as unknown as Outcome).status).toBe("emitted")
+  })
+
+  it("control: a lambda that is only stored (alone, in a record, behind an alias, a function behind an alias) reads LATER at call time, not at load: Node loads, every declaration is emitted", async () => {
+    const dir = `${DIR}/dead-deferred`
+    expect((await nodeLoad(dir)).status).toBe(0)
+    const mod = await extracted(dir)
+    const translation = translate([mod])
+    expect([...translation.declarations.values()].filter((d) => d.kind !== "type").map((d) => `${d.id.slice(d.id.indexOf("#") + 1)}:${d.status}`).sort()).toEqual(["F:emitted", "G:emitted", "H:emitted", "HOISTED_VALUE:emitted", "LATER:emitted", "REC:emitted", "addLater:emitted", "hoisted:emitted"])
+  })
+
+  it("control: what Node loads is emitted, and real Lean computes Node's values (a stored lambda called after LATER, a function not called at load, an untaken branch, declaration order)", { timeout: 900000 }, async () => {
+    const dir = `${DIR}/dead-ok`
+    expect((await nodeLoad(dir)).status).toBe(0)
+    const mod = await extracted(dir)
+    const translation = translate([mod])
+    expect([...translation.declarations.values()].filter((d) => d.status !== "emitted").map((d) => d.id)).toEqual([])
+    const exports = (await import(pathToFileURL(join(REPO, dir, "input.ts")).href)) as Record<string, unknown>
+    const guards = ["LATER", "PICK", "C", "D", "USE", "FROM_FN"].map((name) => `-- ${name} — Node: ${JSON.stringify(exports[name])}\n#guard decide (${name} = ${num(exports[name] as number)})`)
+    const result = await lean(program(mod, guards))
+    expect(result.output.split("\n").filter((l) => l.includes("error")).join("\n")).toBe("")
+    expect(result.status).toBe(0)
+  })
 })

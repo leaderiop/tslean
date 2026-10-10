@@ -1,6 +1,6 @@
-import { constantFlows, functionFlows, walkExpr, walkStmts } from "@ts-lean/tsir"
+import { constantFlows, exprParts, functionFlows, stmtParts, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
-import type { ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
+import type { ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirModule, TsirPart, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { completesNormally, emitStmts, unreachableEnd } from "./stmt.ts"
 import { emitExpr, tyOf } from "./expr.ts"
 import { print } from "./print.ts"
@@ -185,6 +185,90 @@ function containsStmtKind(root: readonly TsirStmt[] | TsirExpr, kinds: ReadonlyS
  * collection, which it does (T-OUT-15 measured both with `rfl`). */
 const LOOP_KINDS: ReadonlySet<string> = new Set(["loop"])
 
+/** T-OUT-18 (C10.15): the constant of the same module, declared AFTER `constant`, that its initialiser reads while the
+ * module loads (`null`: none). JavaScript initialises a `const` at its place in the module, so a read of one that starts
+ * later is a `ReferenceError` (the temporal dead zone) that fails the load, though Lean, which orders its `def`s
+ * callee-first ({@link ProgramIndex.emitOrder}), would define both and give a value. The judgement is therefore by
+ * SOURCE position (`span.start`), never by emit order, and it applies to every constant: a pure term (`C = LATER`) as well as
+ * one that needs bindings.
+ *
+ * What runs at load, and so counts, is decided by position:
+ *  - a variable read is an evaluation of that name, wherever it sits (an operand, a record field, an array item, a branch
+ *    of a conditional: the branch may be the one taken, so it counts);
+ *  - a lambda is DEFERRED where it is only stored (the constant's own value, a record field, an array item, a branch):
+ *    its body runs when something calls it, so a read in it is not a read at load (`F = (x) => x + LATER` loads);
+ *  - everything in the argument or receiver position of a call, a library call or an external call may be called by it,
+ *    and the callee of a call is called: a lambda there is walked, and a module declaration there is walked in full
+ *    (its body, with its lambdas), the same way. (A call of a local function value cannot sit outside a lambda: the
+ *    front end refuses an immediately-invoked lambda and a call of a field, so such a call is always inside a body that is
+ *    walked.)
+ *
+ * A declaration walked in full is followed through functions and constants alike (the chain `D = f(); f() reads LATER`).
+ * A constant that is only READ (not called, not passed on) is not walked: it was initialised at its own place, and is
+ * checked on its own. A declaration of another module is never in a dead zone (imports are ordered by the importer
+ * graph, cycles are `TSL-E511`); the constant itself is not either (that is the reference cycle, `TSL-E500`). */
+function deadZoneBlocker(constant: TsirConst, program: ProgramIndex): string | null {
+  const id = constant.id as string
+  const home = program.declaration(id)?.module
+  const local = (target: string): string => `\`${target.slice(target.indexOf("#") + 1)}\``
+  const walked = new Set<string>([id])
+  let hit: string | null = null
+  const reach = (target: string, deep: boolean, via: string | null): void => {
+    if (hit !== null || !target.startsWith("v:")) return
+    const decl = program.declaration(target)
+    if (decl === undefined || decl.kind === "type" || decl.module !== home || target === id) return
+    if (decl.kind === "constant" && decl.node.span.start > constant.span.start) {
+      hit = `it reaches ${local(target)}, declared after it in the module (JavaScript evaluates the initialiser at its place in the load, when ${local(target)} is not yet initialised: a ReferenceError${via === null ? "" : `; reached through ${via}`})`
+      return
+    }
+    if (!deep || walked.has(target)) return
+    walked.add(target)
+    if (decl.kind === "constant") expr(decl.node.value, true, local(target))
+    else part(decl.node.body, true, local(target))
+  }
+  const part = (p: TsirPart, eager: boolean, via: string | null): void => {
+    if (hit !== null) return
+    if (Array.isArray(p)) {
+      for (const s of p as readonly TsirStmt[]) for (const child of stmtParts(s)) part(child, eager, via)
+      return
+    }
+    expr(p as TsirExpr, eager, via)
+  }
+  const expr = (e: TsirExpr, eager: boolean, via: string | null): void => {
+    if (hit !== null) return
+    switch (e.k) {
+      case "var":
+        reach(String(e.ref), eager, via)
+        return
+      case "lambda":
+        if (!eager) return
+        break
+      case "call": {
+        const callee = String(e.callee)
+        reach(/^[vltx]:/.test(callee) ? callee : `v:${home}#${callee}`, true, via)
+        for (const child of exprParts(e)) part(child, true, via)
+        return
+      }
+      case "libCall":
+      case "extCall":
+        for (const child of exprParts(e)) part(child, true, via)
+        return
+      case "cond":
+        // A literal test decides the branch at once: the other is never evaluated (`true ? 1 : LATER` loads).
+        if (e.test.k === "lit" && typeof e.test.value === "boolean") {
+          expr(e.test.value ? e.then : e.else, eager, via)
+          return
+        }
+        break
+      default:
+        break
+    }
+    for (const child of exprParts(e)) part(child, eager, via)
+  }
+  expr(constant.value, false, null)
+  return hit
+}
+
 /** T-OUT-15 (C10.12): why the initialiser of constant `constant` cannot be evaluated to a value in its `def` (`null`: it
  * can). JavaScript evaluates the initialiser once, at module load, in source order. So the initialiser is a value only
  * when everything it reaches over call and value edges is
@@ -256,6 +340,9 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   const scope: DeclarationScope = { program, lean, names, errName, backward: null, writtenBack: new Set(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(source, flowContext, BUILTIN_FLOW_FACTS) }
   const emitted = emitExpr(value, scope)
   const name = lean.site(constant.id as string)
+  // Every constant, pure term or not, is read in source order by JavaScript (T-OUT-18): judged here, before the bindings branch.
+  const deadZone = deadZoneBlocker(source, program)
+  if (deadZone !== null) refuse("TSL-E502", `reads a constant declared after it (temporal dead zone): ${deadZone}`)
   if (emitted.bindings.length === 0) return { lines: [`def ${name} : ${tyOf(constant.type, scope)} := ${print(emitted.doc)}`], invented: [...names.invented] }
   const refusal = (why: string): never => refuse("TSL-E502", `has a fallible initialiser (not a pure term): ${why}`)
   const blocker = evaluationBlocker(source, program)
