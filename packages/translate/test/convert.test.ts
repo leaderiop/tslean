@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest"
+import { FLOW_RULES } from "@ts-lean/tsir"
 import type { DeclFlows, FlowSite, TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { FormId } from "@ts-lean/tsir/builtins"
 import { missingOnWidening } from "../../front/src/ownership/exact.ts"
 import { applyConversion, conversion, declaredIndexKeepsOption, siteOf, spreadReadAt } from "../src/convert.ts"
 import type { Conversion, ConversionSite } from "../src/convert.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
+import { emitExpr } from "../src/expr.ts"
 import { ident } from "../src/leandoc.ts"
 import { print } from "../src/print.ts"
 import { indexProgram } from "../src/program.ts"
@@ -310,6 +312,20 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
     it("is undefined for a value whose only site is check-only", () => {
       expect(siteOf(flowsOf([site("castTo", STR, true)]), value)).toBeUndefined()
       expect(siteOf(flowsOf([]), value)).toBeUndefined()
+    })
+
+    // `emitExpr` decides by `checkOnly`, never by the rule's name. No extracted program holds a non-check-only `castTo` site
+    // (`programFlows` makes every one check-only), so hand-built flows pin that a skip of any single rule in `emitExpr`
+    // is a defect, `castTo` included.
+    it("emitExpr converts at a non-check-only site of every rule, and at no check-only site", () => {
+      const s = scope()
+      const at = (sites: readonly FlowSite[]): string => print(emitExpr(value, { ...s, flows: flowsOf(sites) }).doc)
+      const plain = at([])
+      expect(plain).toBe("(TsLean.JsNum.int 0)")
+      for (const rule of FLOW_RULES) {
+        expect(at([site(rule, option(NUM), false)]), `rule ${rule}`).toBe(`(some ${plain})`)
+        expect(at([site(rule, option(NUM), true)]), `rule ${rule}, check-only`).toBe(plain)
+      }
     })
   })
 

@@ -597,6 +597,19 @@ describe("castTo, spreadReadAt and the thrown equivalence (T-FLOW-20)", () => {
     await compile(guards)
   })
 
+  it("spreadReadAt: two optional sources into an optional slot, the later `some` wins and otherwise the earlier stays", { timeout: 900000 }, async () => {
+    const { mod } = await extracted(RULES_DIR)
+    const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
+    const { emitted, compile } = isolate(mod, "spreadOptRefine")
+    expect(declOf(emitted, "spreadOptRefine")).toMatch(/n := \(match spread_\d+\.n with \| some v => some v \| none => spread_\d+\.n\)/)
+    const guards: string[] = []
+    for (const [a, o] of [[{ n: 1 }, {}], [{ n: 1 }, { n: 9 }], [{}, { n: 0 }], [{}, {}]] as const) {
+      const v = (exports.spreadOptRefine as Fn)(a, o) as { n?: number }
+      guards.push(`-- spreadOptRefine(${JSON.stringify(a)}, ${JSON.stringify(o)}) — Node: ${JSON.stringify(v)}\n${OK(`(spreadOptRefine (ε := Empty) { n := ${"n" in a ? `(some ${num(a.n)})` : "none"} } { n := ${"n" in o ? `(some ${num(o.n)})` : "none"} })`, `decide (v.n = ${optNum(v.n)})`)}`)
+    }
+    await compile(guards)
+  })
+
   it("spreadReadAt: a field whose rebuild would fill an optional slot with `none` is refused TSL-E512 at the spread", async () => {
     // `Rule` into an optional `NotedRule` slot: the rebuild reads `none` where Node reads an excess own key, and the spread's key set is
     // checked at the spread, not at the field (exactness cannot refuse it: the parameter is exact).

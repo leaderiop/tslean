@@ -140,6 +140,13 @@ export function spreadSame(a: Counter, b: Counter): Counter {
   return { ...a, ...b }
 }
 
+/** Two optional sources into an optional slot: the later one, when `some`, wins; otherwise the earlier stays. */
+//@ exact a
+//@ exact o
+export function spreadOptRefine(a: OptCounter, o: OptCounter): OptCounter {
+  return { ...a, ...o }
+}
+
 export interface OptNotedHolder {
   readonly rule?: NotedRule
   readonly k: number
