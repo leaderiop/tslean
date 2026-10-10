@@ -3,7 +3,7 @@ id: T-OUT-13
 title: "A module constant that names a module function as a value (`const HANDLER = ENABLED ? dbl : undefined`) is emitted before the function: Lean `Unknown identifier`, translation reports 0 refused"
 phase: OUT
 lane: translate
-status: in-progress
+status: review
 owner: impl-out13
 claimed_at: 2026-10-10T15:44Z
 size: S
@@ -59,11 +59,11 @@ A module constant whose initialiser mentions a module function (as a value) elab
 - **New at the interface:** `constant-names-function.test.ts`. **Deleted:** none. **Kept:** the order rows of `translation.test.ts`.
 
 ## Acceptance criteria
-- [ ] The shapes elaborate and agree with Node (or are refused, located) — `pnpm exec vitest run packages/translate/test/constant-names-function.test.ts`.
-- [ ] Mutation proof, KILLED/SURVIVED: the reference is ignored by the order -> KILLED; a constant without a reference moves after the functions -> KILLED by the control (byte-identity).
-- [ ] Corpus and TSIR goldens byte-identical or each change justified; DRT `pr` 0 divergences.
-- [ ] `pnpm check` exits 0
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] The shapes elaborate and agree with Node (or are refused, located) — `pnpm exec vitest run packages/translate/test/constant-names-function.test.ts`.
+- [x] Mutation proof, KILLED/SURVIVED: the reference is ignored by the order -> KILLED; a constant without a reference moves after the functions -> KILLED by the control (byte-identity).
+- [x] Corpus and TSIR goldens byte-identical or each change justified; DRT `pr` 0 divergences.
+- [x] `pnpm check` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - **A function that reads a constant** keeps the constant before it: the order is a dependency order over both kinds, and a cycle (a constant naming a function that reads that constant) is refused.
@@ -73,3 +73,15 @@ A module constant whose initialiser mentions a module function (as a value) elab
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-10T18:20Z · impl-out13 · in-progress → review
+- Did: **choice (a), dependency order, plus a located refusal for a cycle.** `program.ts#emitOrder` now orders the module's constants AND functions as one callee-first SCC order over call and value edges (a constant that reaches a function of its module, through constants too, is visited after the functions; every other constant keeps its place first, in source order, so a module with no such constant is emitted exactly as before: corpus and goldens byte-identical). `lean-names.ts#orderOf` and `translation.ts#emitModule/#assembleFunctions` follow `emitOrder` (the constants-first loops are gone). **Cycle, decided from evidence:** a constant on a reference cycle with a function (`const C: Fn | undefined = ON ? f : undefined; function f(){ … C … }`) or with itself/other constants cannot be a `mutual` member: Lean says `Incompatible termination hint … partial_fixpoint` for the constant, and with `partial_fixpoint` on it `Could not prove 'C' to be monotone in its recursive calls` (probed by hand, real Lean). It is refused `TSL-E500` naming the cycle (`is on a reference cycle with \`cyc\`: …`), and its readers `TSL-E507` (existing mechanism); the names are still handed out first so the emission order check holds. A recursive function group (`isEven`/`isOdd`) that a constant names is unchanged (mutual block emitted before the constant).
+- Acceptance:
+  - `pnpm exec vitest run packages/translate/test/constant-names-function.test.ts` → exit 0, 10 passed (spawning test, real `lake env lean`; 33 Node-vs-Lean `#guard` rows over a constant naming a function directly / through a conditional / in a lambda body / in an array / in a record field / through another constant / higher-order / a mutual pair, plus 4 optional-constant definedness rows; controls: the pre-fix order is rejected as `unknown identifier`, a wrong guard is rejected, a program with no such constant keeps constants-first byte order). Without the src change the same file fails 7 of 10.
+  - Mutations (16, all KILLED, run against constant-names-function + constant-line-sites + translation + program + lean-names tests): M1/M2/M3/M5 (dependent-constant partition dropped / function edge ignored / not transitive / no partition) by the index-order test (source order of independent constants); M4 (every constant deferred) by constant-line-sites and lean-names (9 tests); M6/M7/M11 (cycle constant or self-cycle not refused) by the cycle test and the Lean row; M8 (refusal code) ; M9 (refusal line kind); M10 (lean-names order back to constants-first, 7 tests); M12 (value edges dropped from the order, 5 tests incl. T-P2-38 and the Lean rows); M13 (mutual members unsorted); M14 (recursive flag dropped, 5 tests); M15 (constants have no outgoing edges: Lean rows); M16 (functions do not wait for constants they read: forward-reference and Lean rows). No survivors; note M1/M2/M3/M5 change only the position of independent constants (the DFS alone already respects every dependency), which is why the control is the byte-order test, not Lean.
+  - `node scripts/gen-corpus-lean.mjs --check` → 129 corpus files byte-identical; `gen-tsir-goldens --check` → 48 goldens byte-identical; `gen-lean-grids/tokens/loop-examples --check` → exit 0; `node scripts/check-determinism.mjs --lean` → 129 files byte-identical across two processes (reversed module order). D-11: nothing moved, so no regeneration, digest unchanged; DRT `pr` (step 80) → 86 functions, 16603 cases, divergences 0; DRT nightly not run (corpus bytes unchanged).
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` → 499 tasks valid.
+  - Full `pnpm check` (rebased tree, TMPDIR in the worktree) → exit 0, `run-check: all steps passed`, ratchet `9134 tests, 0 unexpected failure(s), 3 known failure(s) still failing` (exactly the 3 evaluate-decision KNOWN-FAILURE lines, `baseline-only: yes`). No load-only timeouts occurred in the final run. A first full run was ended by an external SIGTERM (`run-check: FAILED (exit 143)`, in the vitest phase, no test failure printed); the rerun above is the one that counts.
+- Deviations (PROTOCOL §6.3): `touches` amended on `main` by plan commit `f866522d`: `vitest.config.ts` (SPAWNING_TESTS, rule (d)); V8 against T-PIPE-07/T-TRK-14/T-TRK-16/T-TRK-29/T-BLT-21 resolved as for T-OUT-11, by making T-PIPE-07 (root of that chain) depend on T-OUT-13.
+- New gaps filed (plan commit on main): **C10.12 / T-OUT-15** (a constant that CALLS a module function, `const CALLED = dbl(21)`, is refused TSL-E502 "fallible initialiser" although the call is total and pure; unchanged here, asserted by the test) and **C09.45 / T-CHK-42** (a call whose callee reads a function-typed record field, `h.run(n)`, is refused TSL-E213 "callee does not resolve" while `const r = h.run; r(n)` extracts). Not filed: a constant on a cycle with a function stays a refusal (Lean has no mutual definition of a value; evidence above), the T-OUT-13 decision.
+- Open: none. Next: T-OUT-15 and T-OUT-14 (a constant record with a lambda field) read the new order.
