@@ -3,7 +3,7 @@ id: T-OUT-15
 title: "A module constant whose initialiser calls a module function (`export const CALLED: number = dbl(21)`) is refused TSL-E502 as \"fallible\" although the call is total and pure"
 phase: OUT
 lane: translate
-status: in-progress
+status: review
 owner: impl-out15
 claimed_at: 2026-10-10T18:39Z
 size: S
@@ -61,11 +61,11 @@ A module constant whose initialiser CALLS a module function (`export const CALLE
 - **New at the interface:** `constant-calls-function.test.ts`. **Kept:** `constant-names-function.test.ts` (its CALLED row is updated if the refusal goes away).
 
 ## Acceptance criteria
-- [ ] The shapes elaborate and agree with Node (or are refused with a detail naming the call) — `pnpm exec vitest run packages/translate/test/constant-calls-function.test.ts`.
-- [ ] Mutation proof, KILLED/SURVIVED, at least 10.
-- [ ] Corpus and TSIR goldens byte-identical or each change justified; DRT `pr` 0 divergences.
-- [ ] `pnpm check` exits 0
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] The shapes elaborate and agree with Node (or are refused with a detail naming the call) — `pnpm exec vitest run packages/translate/test/constant-calls-function.test.ts`.
+- [x] Mutation proof, KILLED/SURVIVED, at least 10.
+- [x] Corpus and TSIR goldens byte-identical or each change justified; DRT `pr` 0 divergences.
+- [x] `pnpm check` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - A constant evaluated at module load may throw in JavaScript: it must not become a total Lean value.
@@ -75,3 +75,18 @@ A module constant whose initialiser CALLS a module function (`export const CALLE
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-10T20:00Z · impl-out15 · in-progress → review
+- **Decision (D-05): option (a), with CCR-EL-228.** A constant whose initialiser needs bindings (a call of a module function; also arithmetic such as `PLAIN * 2`, the same class: every `JsNum` op is a `JsResult`) is a VALUE when everything the initialiser reaches over call and value edges is total and pure; otherwise it stays `TSL-E502` with a detail that names the call and the reason. The `def` is
+  `(_root_.Option.get (((do <bindings>; pure <doc>) : TsLean.JsResult _root_.Empty (T)).run.bind _root_.Except.toOption) _root_.rfl)`: the computation runs in `JsResult Empty`, and `rfl` is the proof that the run is `some`, so Lean (not the translator) rejects a computation that does not complete normally (a model failure, divergence). No value is ever invented (no `default`: `JsNum` is not `Inhabited`). `decide +kernel` was tried first; `rfl` was chosen because it adds no identifier (`decide`, `kernel`, `Empty`, `by` tripped `name-capture.test.ts`'s emitter vocabulary; `_root_.` heads are vocabulary already) and elaborates every shape of the positive fixture.
+  Evaluated only if every reachable function: has no `throws`/library effect/async/unmodelled external/fixed error/parameter write, is not recursive (`partial_fixpoint` does not reduce: measured), contains no `while`/`for(;;)`/`do…while` loop (`Loop.run` does not reduce: measured; `for…of` over arrays and sets does and is allowed: measured), and is declared before the constant when in the same module (TDZ, below). Constant type holds no function.
+- **Node-vs-Lean findings that shaped the rule.** (1) A thrower makes the module fail to load in Node (`throw 7` at load, observed with `node --experimental-strip-types`): refused, never a Lean value. (2) TDZ: `export const EARLY = readLate(); export const LATE = 5; function readLate(){return LATE}` is a ReferenceError at load in Node, while T-OUT-13's callee-first order would give Lean `EARLY = 5` (silent disagreement): refused when the initialiser reaches a same-module declaration that starts after the constant; this also refuses a hoisted `function` declared below the constant, which JS accepts (the TSIR does not distinguish hoisted from `const` arrows): conservative, filed as a gap below. (3) Cycles stay T-OUT-13's `TSL-E500` (Node: ReferenceError at load). (4) External/effectful callees refused.
+- Did: `funs.ts` (`emitConstant`, `evaluationBlocker`, `containsStmtKind` over the shared `walkStmts`/`walkExpr`); `constant-calls-function.test.ts` (16 tests; fixtures `constant-calls-function/{input.ts,refused,external,cross,thrower,late-constant,late-function,cycle}`); `constant-names-function` CALLED row updated (now emitted, with a Lean guard `CALLED = 42`); `cross-module-ref/a.ts` `BAD = LIMIT * 4` -> `BAD = checked(LIMIT)` (arithmetic is a value now; the test needs a refused constant); `vitest.config.ts` SPAWNING_TESTS gets the new test; spec 008 `TSL-E502` row + rev 1.41 and spec README rev 1.228 (CCR-EL-228, cited in both). Amended `touches` (plan commit 33694621 on main) and `depends_on: [.., T-FLOW-18]` because both list `vitest.config.ts` (V8); T-PIPE-07 depends on T-OUT-15 (transitively orders T-TRK-14/16/29 and T-BLT-21).
+- Acceptance:
+  - `pnpm exec vitest run packages/translate/test/constant-calls-function.test.ts` -> 16 passed (real Lean: every positive constant has Node's value via `#guard`; controls: a wrong value is rejected, and a `failModel`/divergent computation is rejected by the same def shape with `Application type mismatch`).
+  - `pnpm exec vitest run packages/translate` -> before the rfl/walk refactor: 804 passed, 2 expected failures fixed since (cross-module-ref BAD, name-capture vocabulary); the final tree is covered by `pnpm check`.
+  - `gen-tsir-goldens --check` (48 goldens byte-identical), `gen-corpus-lean --check` (129 files byte-identical), `gen-lean-grids`, `gen-lean-tokens`, `gen-loop-examples --check` all exit 0. No corpus/golden/digest change: no D-11 regeneration needed (the corpus holds no binding-initialiser constant).
+  - `pnpm typecheck:packages` ok; `node scripts/check-front-hygiene.mjs` ok; `node spec/scripts/check-{registries,links,ccr}.mjs` exit 0 (224 CCRs cited); `node scripts/check-plan.mjs` exit 0.
+  - `pnpm check` (final tree, after rebase onto main 33694621) -> exit 0, `run-check: all steps passed`, 9212 tests, exactly the 3 KNOWN-FAILURE `evaluate-decision` lines, 0 unexpected. No §11.10 tolerance was needed on the final run (an earlier run on the pre-rebase tree failed two guards that this change legitimately tripped, fixed: `tests/vitest-projects.test.ts` (new spawning test not listed) and `walk-guard.test.ts` (hand-rolled `Object.values` walk, replaced by the shared walk)).
+- Mutations of `funs.ts` (22; run against `constant-calls-function` + `constant-names-function`): KILLED 20 — throws check, libEffects, async, fixed-error callee, mutatesParams, callee `while` loop, initialiser loop, loop-kind set (forOf wrongly excluded), recursion, recursion-group scan, declared-after (removed and flipped), same-module test (cross-module callee wrongly refused), constant-level fixed error, function-typed result, direct-external edge, `rfl` proof replaced, blocker ignored, bindings guard, bindings order reversed. SURVIVED 2, both equivalent today: `program.reachesExternal(callee)` (every external op throws, so `throws` fires first) and the `decl.kind === "type"` skip (reference edges `call`/`value` only reach `v:` ids). The mutatesParams/async blockers are unreachable from source (the front end refuses such functions first): tested by setting the TSIR effect facts on the extracted module.
+- Open (new gaps, to be filed by the reviewer/orchestrator as plan commits): (a) the TSIR does not say whether a function is a hoisted `function` declaration or an arrow `const`, so a constant calling a hoisted function declared BELOW it (valid JS) is refused (`refused/HOISTED`); (b) a model failure inside a total-looking callee (e.g. unsafe integer overflow) surfaces as a Lean elaboration error at the constant instead of a located refusal (no static test decides it); (c) a call through a function-typed record field in a constant (`apply(HOLDER.run, 3)`) is refused (fixed error type). The local `.lake/config` copy was cloned with `cp -Rc` per §14.
