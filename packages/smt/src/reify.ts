@@ -8,10 +8,9 @@
 // Evidence contract: `ReplayEvidence` records BOTH the SMT model and the
 // replay results, so an auditor can re-derive the judgement.
 
-import { pushAll, fromCharCodes } from "@ts-lean/tsir"
 import type { TsirExpr, TsirFunction, TsirModule, TsirParam, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { DeclTable } from "@ts-lean/tsir"
-import { RESULT_LOCAL, programTypeTable, recordOf } from "@ts-lean/tsir"
+import { RESULT_LOCAL, fromCharCodes, programTypeTable, pushAll, recordOf } from "@ts-lean/tsir"
 import { resolve } from "node:path"
 import { bindInputs, withResult, withoutResult } from "./bindings.ts"
 import { recordDeclsOf, selectorOf, smtName } from "./encode.ts"
