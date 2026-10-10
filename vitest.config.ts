@@ -94,6 +94,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/oracle.test.ts",
   "packages/translate/test/permission-provenance.test.ts",
   "packages/translate/test/program.test.ts",
+  "packages/translate/test/record-fn-field-error-type.test.ts",
   "packages/translate/test/record-identity.test.ts",
   "packages/translate/test/recursive.test.ts",
   "packages/translate/test/set-has.test.ts",
