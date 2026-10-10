@@ -6,7 +6,7 @@ import { join, resolve } from "node:path"
 import { createInterface } from "node:readline"
 import { pathToFileURL } from "node:url"
 import * as fc from "fast-check"
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl, TslValue, ValueCodec } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, decodeTsirProgram, fromJson, programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
@@ -520,9 +520,6 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
     oracle = new Oracle(join(dir, ".lake/build/bin/probe"), [], dir)
     exports = (await import(pathToFileURL(join(REPO, FIXTURE)).href)) as Record<string, unknown>
   }, 900000)
-  afterEach(async () => {
-    await settleDivergent()
-  })
   afterAll(() => {
     for (const w of watched.splice(0)) w.child.kill("SIGKILL")
     oracle?.close()
@@ -692,6 +689,12 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
     console.log(`T-P0-52 oracle verdicts: ${JSON.stringify([...verdicts].sort())}`)
     expect(verdicts.get("agree")).toBeGreaterThan(100)
   }, 300000)
+
+  // Last of the file, so the windows of the watched processes (a Node-divergent request that outlived the first
+  // budget) have mostly elapsed while the tests above ran: the oracle answering one of them is a disagreement.
+  it("no request that Node diverged on was answered by the oracle within the old 20 s window (T-TRK-03)", async () => {
+    await settleDivergent()
+  }, 60000)
 })
 
 /** A single-point mutation of a well-typed encoding: the candidates (drop a required field, add an undeclared one,
