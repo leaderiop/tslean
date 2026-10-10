@@ -17,17 +17,19 @@
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 12 | 69 % |
 | [CLAIM](epics/CLAIM/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 70 % |
 | [CHK](epics/CHK/README.md) | 15 | 2 | 0 | 0 | 0 | 0 | 27 | 0 | 44 | 62 % |
-| [OUT](epics/OUT/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 12 | 0 | 18 | 83 % |
+| [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 18 | 86 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 64 | 5 | 0 | 0 | 0 | 0 | 155 | 0 | 224 | 77 % |
+| **all** | 64 | 4 | 0 | 0 | 0 | 0 | 156 | 0 | 224 | 77 % |
 
-Sizes: S = 134, M = 68, L = 22 · remaining effort ≈ 59.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 134, M = 68, L = 22 · remaining effort ≈ 59 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-OUT-16](epics/OUT/tasks/T-OUT-16-hoisted-function-below-constant.md) | A constant that calls a hoisted `function` declared below it is refused although JavaScript runs it |  | S | translate | — |
 
 ## 3. External waits
 
@@ -284,7 +286,7 @@ _None._
 | C10.9 | **Wrong source-map line (no wrong value).** `assembleFunctions#place` records `sites.set(… | T-OUT-12 (`done`) | closed |
 | C10.10 | **Ill-typed Lean, no refusal (loud).** A module constant whose initialiser names a module… | T-OUT-13 (`done`) | closed |
 | C10.11 | **Ill-typed Lean, no refusal (loud).** A record literal with a block-bodied lambda field … | T-OUT-14 (`todo`) | open |
-| C10.12 | **Coverage (located refusal).** A module constant whose initialiser calls a module functi… | T-OUT-15 (`claimed`) | open |
+| C10.12 | **Coverage (located refusal).** A module constant whose initialiser calls a module functi… | T-OUT-15 (`done`) | closed |
 | C10.13 | **Coverage (located refusal).** A module constant whose initialiser calls a hoisted `func… | T-OUT-16 (`todo`) | open |
 | C10.14 | **Loud failure (elaboration error, no value invented).** A constant that calls a callee w… | T-OUT-17 (`todo`) | open |
 | C11.1 | Four ownership helpers decide differently which subexpressions pass a value through: `isA… | T-FLOW-10 (`done`), T-SRC-03 (`done`), T-SRC-04 (`done`) | closed |
@@ -326,7 +328,7 @@ _None._
 - **W24** — T-FLOW-17 ✓, T-FLOW-20 ✓, T-CHK-33 ✓
 - **W25** — T-CHK-13 ✓, T-CHK-34 ✓, T-OUT-11 ✓, T-OUT-12 ✓
 - **W26** — T-FLOW-18 ✓, T-PIPE-06 ✓, T-CHK-36 ✓, T-OUT-13 ✓
-- **W27** — T-TRK-03, T-RUN-09, T-CHK-16, T-OUT-15
+- **W27** — T-TRK-03, T-RUN-09, T-CHK-16, T-OUT-15 ✓
 - **W28** — T-TRK-19, T-CHK-14, T-OUT-16
 - **W29** — T-PIPE-07, T-CLAIM-09, T-CHK-15, T-OUT-17
 - **W30** — T-TRK-14, T-TRK-26, T-FLOW-22, T-VAL-07, T-CLAIM-10, T-CHK-23
@@ -351,9 +353,9 @@ _None._
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **22.5 agent-days** (★ in the tables).
+> Longest open chain by size weight: **22 agent-days** (★ in the tables).
 
-T-OUT-15 → T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 → T-OUT-14 → T-BLT-35 → T-BLT-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
+T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 → T-OUT-14 → T-BLT-35 → T-BLT-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -630,7 +632,7 @@ T-OUT-15 → T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T
 | [T-OUT-12](epics/OUT/tasks/T-OUT-12-multi-line-constant-line-sites.md) | A module constant whose initialiser needs a `do` block shifts the `leanLine` of every later declaration: the outcomes and the source map point into the constant's body | `done` | claude-out12-implementer | S |  | W25 | T-FLOW-17 | D-05 | C10.9 | — |
 | [T-OUT-13](epics/OUT/tasks/T-OUT-13-constant-before-function-value.md) | A module constant that names a module function as a value (`const HANDLER = ENABLED ? dbl : undefined`) is emitted before the function: Lean `Unknown identifier`, translation reports 0 refused | `done` | impl-out13 | S |  | W26 | T-FLOW-17, T-OUT-11, T-OUT-12 | D-05 | C10.10 | — |
 | [T-OUT-14](epics/OUT/tasks/T-OUT-14-constant-record-lambda-field.md) ★ | A record literal whose block-bodied lambda field is followed by another field does not parse in Lean when it is a module constant, a call or method-call argument, an array element, a nested field, a conditional arm or an assigned value (`unexpected identifier; expected '}'`): translation reports 0 refused | `todo` | — | S |  | W40 | T-OUT-11, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-CHK-25, T-FLOW-25, T-FLOW-26, T-FLOW-27 | D-05 | C10.11 | — |
-| [T-OUT-15](epics/OUT/tasks/T-OUT-15-constant-calls-function.md) ★ | A module constant whose initialiser calls a module function (`export const CALLED: number = dbl(21)`) is refused TSL-E502 as "fallible" although the call is total and pure | `claimed` | impl-out15 | S |  | W27 | T-OUT-13, T-FLOW-18 | D-05 | C10.12 | — |
+| [T-OUT-15](epics/OUT/tasks/T-OUT-15-constant-calls-function.md) | A module constant whose initialiser calls a module function (`export const CALLED: number = dbl(21)`) is refused TSL-E502 as "fallible" although the call is total and pure | `done` | impl-out15 | S |  | W27 | T-OUT-13, T-FLOW-18 | D-05 | C10.12 | — |
 | [T-OUT-16](epics/OUT/tasks/T-OUT-16-hoisted-function-below-constant.md) | A constant that calls a hoisted `function` declared below it is refused although JavaScript runs it | `todo` | — | S |  | W28 | T-OUT-15 | D-05 | C10.13 | — |
 | [T-OUT-17](epics/OUT/tasks/T-OUT-17-constant-model-failure-located.md) | A total-looking callee that fails in the model (unsafe integer, non-integral) is a Lean elaboration error at the constant, not a located refusal | `todo` | — | S |  | W29 | T-OUT-15, T-OUT-16 | D-05 | C10.14 | — |
 | [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W41 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06, T-OUT-07, T-OUT-08, T-OUT-09, T-OUT-10, T-OUT-11, T-OUT-12, T-OUT-13, T-OUT-14, T-OUT-15, T-OUT-16, T-OUT-17 | D-05, D-10 | — | — |
@@ -648,7 +650,7 @@ T-OUT-15 → T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T
 
 ## 9. Warnings
 
-- active overlap: T-CHK-14 and T-OUT-15: vitest.config.ts
+_None._
 
 ## 10. Regenerated artifacts
 
