@@ -103,3 +103,9 @@ export function cr<T = number>(): T[] {
   return []
 }
 export const useCr = (): string[] => cr()
+
+// the same inference gap with T absent from the return type: only the occurrence rule (not the call-type check) refuses it
+export function au2<T = string>(r: { readonly v: T }): number {
+  return 1
+}
+export const useAu2 = (r: { readonly v: number } | { readonly v: number; readonly w: string }): number => au2(r)

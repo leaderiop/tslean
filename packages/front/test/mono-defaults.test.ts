@@ -58,8 +58,8 @@ describe("type parameter defaults (T-CHK-14)", () => {
     const refused = outcomes.filter((o) => o.decl.startsWith(`v:${INPUT}#`) && o.status === "refused").map((o) => o.decl.split("#")[1])
     // w (inference failure), bare (nothing to bind), au (an inference gap) and cr (the call's context decides T) are the refusals the
     // fixture holds, and the wrappers follow them.
-    expect(refused.sort()).toEqual(["au", "bare", "cr", "useAu", "useBare", "useCr", "useW", "w"])
-    expect(e122(program).filter((m) => m.includes("Generic declaration") && !/ (w|bare|au|cr|class Box|Pair) is generic/.test(m))).toEqual([])
+    expect(refused.sort()).toEqual(["au", "au2", "bare", "cr", "useAu", "useAu2", "useBare", "useCr", "useW", "w"])
+    expect(e122(program).filter((m) => m.includes("Generic declaration") && !/ (w|bare|au|au2|cr|class Box|Pair) is generic/.test(m))).toEqual([])
   })
 
   it("string default: `f()` is the instance T = string, the empty list typed List String", async () => {
@@ -140,6 +140,9 @@ describe("type parameter defaults (T-CHK-14)", () => {
     // occurrence rule `au(r)` would be the instance au__str: T = the default, where TypeScript infers number. Wrong binding, never accepted.
     expect(instancesOf(program, "au")).toEqual([])
     expect(refusalOf(program, "au")).toEqual([expect.stringContaining("type parameter T occurs in the type of a parameter that receives an argument")])
+    // T absent from the return type: the call-type check cannot see the gap, only the occurrence rule refuses it
+    expect(instancesOf(program, "au2")).toEqual([])
+    expect(refusalOf(program, "au2")).toEqual([expect.stringContaining("type parameter T occurs in the type of a parameter that receives an argument")])
   })
 
   it("TypeScript's own answer for the call decides when a default is used: the context `(): string[] => cr()` infers T = string, so the default (number) is not the instance", async () => {
