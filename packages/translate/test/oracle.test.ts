@@ -383,7 +383,6 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
     const table = translate(modules, { root: DEFAULT_LEAN_ROOT }).oracle.filter((e) => e.exported && e.refused === null)
     const verdicts: { key: string; verdict: Verdict; args: unknown; node: Outcome; lean: Outcome }[] = []
     const illTyped: string[] = []
-    const timedOut: string[] = []
     for (const mod of modules) {
       const entries = table.filter((e) => e.module === mod.path)
       if (entries.length === 0) continue
@@ -406,15 +405,10 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
           const args = values.map(toJson)
           // Node runs in-process here, so it never diverges: a timeout is retried once (askBudgeted), and a second one is a failure below.
           const line = await oracle.askBudgeted({ fn: entry.key, args }, false)
-          // EL-COMP-009 §7: a timed-out request leaves the process busy (or
-          // its late answer queued, answers carry no request id), so restart
-          // it; otherwise every later case would be read as `div?` or be
-          // paired with the previous request's answer (reviewer fix).
-          if (line === null) {
-            timedOut.push(`${entry.key} #${c}`)
-            oracle.close()
-            oracle = new Oracle(join(REPO, ".lake/build/bin/tsl-oracle"), [], REPO)
-          }
+          // EL-COMP-009 §7: a timed-out request leaves the process busy and its late answer would pair with the next
+          // request (answers carry no request id): askBudgeted restarts the process before its retry. Node answered
+          // in-process, so a request that timed out twice (5 s, then 20 s) is not agreement: stop here, not 24 x 25 s later.
+          if (line === null) throw new Error(`${entry.key} #${c}: the oracle gave no answer in ${FIRST_BUDGET_MS} ms nor in the retry's ${RETRY_BUDGET_MS} ms`)
           const lean = leanOutcome(line)
           const node = nodeOutcome(exports, entry, values.map((v) => fromJson(toJson(v))), codec)
           verdicts.push({ key: entry.key, verdict: classify(node, lean), args, node, lean })
@@ -437,8 +431,6 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
     }
     // Every generated case is well-typed and compared: none is skipped (T-P4-10).
     expect(illTyped).toEqual([])
-    // Node answered each of these in-process, so a request that timed out twice (5 s, then 20 s) is not agreement.
-    expect(timedOut).toEqual([])
     // The oracle never rejects a well-typed input, and never disagrees with Node.
     expect(verdicts.filter((v) => v.lean.k === "error")).toEqual([])
     expect(verdicts.filter((v) => v.verdict === "disagree")).toEqual([])
