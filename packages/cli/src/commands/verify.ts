@@ -194,19 +194,21 @@ const spanContains = (outer: SourceSpan, inner: SourceSpan): boolean =>
   outer.file === inner.file && outer.start <= inner.start && inner.end <= outer.end
 
 /** Fixture deviations (e.g. H-11 option A): provenance rows of
- * `fixtures/README.md` that say the fixture **Deviates from** its origin. */
-function fixtureDeviations(root: string, file: string): { module: string; gate: string | null; row: number }[] {
+ * `fixtures/README.md` that say the fixture **Deviates from** its origin. A row is identified by its module (the
+ * register id is `d:fixture.<module>`), never by its line: the README is hand-edited and append-only, so a line number
+ * would couple the report (and its committed digest) to every row added above (T-TRK-19). */
+export function fixtureDeviations(root: string, file: string): { module: string; gate: string | null }[] {
   let text: string
   try {
     text = readFileSync(join(root, file), "utf8")
   } catch {
     return []
   }
-  const out: { module: string; gate: string | null; row: number }[] = []
-  text.split("\n").forEach((line, i) => {
+  const out: { module: string; gate: string | null }[] = []
+  text.split("\n").forEach((line) => {
     const m = /^\|\s*`([^`]+\.ts)`\s*\|/.exec(line)
     if (m === null || !/\*\*Deviates from/.test(line)) return
-    out.push({ module: m[1]!, gate: /\bgate (H-\d+)/.exec(line)?.[1] ?? null, row: i + 1 })
+    out.push({ module: m[1]!, gate: /\bgate (H-\d+)/.exec(line)?.[1] ?? null })
   })
   return out
 }
@@ -325,7 +327,8 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
   const provenance = layout.provenance
   if (provenance !== null) for (const dev of fixtureDeviations(ctx.root, provenance)) {
     const id = `d:fixture.${dev.module}`
-    addRegister({ id, kind: "fixture-deviation", statement: `the fixture deviates from its origin (${provenance} provenance row${dev.gate === null ? "" : `, human gate ${dev.gate}`}): theorems about it are about the fixture as changed`, scope: "module", source: { file: provenance, line: dev.row, column: 1 } }, dev.module, null)
+    addRegister({ id, kind: "fixture-deviation", statement: `the fixture deviates from its origin (${provenance} provenance row${dev.gate === null ? "" : `, human gate ${dev.gate}`}): theorems about it are about the fixture as changed`, scope: "module", // File-level source: the row is cited by the id, the position is the file's start (`line` is required by the schema).
+      source: { file: provenance, line: 1, column: 1 } }, dev.module, null)
     for (const row of rows) if (row.module === dev.module) row.assumptions.push(id)
   }
   const hypDefs = new Map((ctx.intro?.hypotheses ?? []).map((h) => [h.constant, h]))

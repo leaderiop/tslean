@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -6,7 +7,7 @@ import { afterAll, describe, expect, it, vi } from "vitest"
 import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { moduleHash } from "@ts-lean/tsir"
 import { CLAIM_LEVEL_DEFINITIONS } from "../src/claims.ts"
-import { assembleReport, reportDigest, runVerify, validateReport } from "../src/commands/verify.ts"
+import { assembleReport, fixtureDeviations, reportDigest, runVerify, validateReport } from "../src/commands/verify.ts"
 import type { ReportStep } from "../src/commands/verify.ts"
 import { checkToolchainVersion, processToolchain, resolveLake } from "../src/lean/index.ts"
 import type { LeanProgram, LeanRun, LeanToolchain } from "../src/lean/index.ts"
@@ -543,6 +544,40 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
     // sorryAx: never PROVEN.
     expect(report.theorems.find((t) => t.name === "TsLeanProofs.Probe.g_sorry")!.status).toBe("UNPROVEN")
     expect(d("g").theorems).toEqual([{ name: "TsLeanProofs.Probe.g_sorry", status: "UNPROVEN" }])
+  })
+
+  /** T-TRK-19: the report cites a fixture-deviation row by its module id; a README edit above the row must not move it. */
+  const provenanceReport = (readme: string): { text: string; entry: Record<string, unknown> | undefined } => {
+    const root = tempDir("tsl-verify-provenance-")
+    mkdirSync(join(root, "fixtures"), { recursive: true })
+    writeFileSync(join(root, "fixtures/README.md"), readme)
+    const report = assembleReport({ ...ctx, root }, steps) as Report
+    expect(validateReport(report)).toEqual([])
+    return { text: JSON.stringify(report), entry: (report.assumptions as unknown as Record<string, unknown>[]).find((a) => a.id === `d:fixture.${path}`) }
+  }
+  const row = `| \`${path}\` | app | INV (CCR-EL-089); gate H-11 option A | pure fold. **Deviates from qadi**: reworked (gate H-11). |`
+  const readme = (above: number, text = row): string => `# Fixtures\n\n| Path | Kind | Origin | Notes |\n| --- | --- | --- | --- |\n${"| `other.ts` | app | x | a plain row |\n".repeat(above)}${text}\n`
+  const sha = (text: string): string => createHash("sha256").update(text).digest("hex")
+
+  it("cites a fixture-deviation row by its module id and the file, never by a line of the README", () => {
+    const base = provenanceReport(readme(1))
+    expect(base.entry).toMatchObject({ kind: "fixture-deviation", level: "ASSUMED", modules: [path], source: { file: "fixtures/README.md", line: 1, column: 1 } })
+    expect(base.entry!.statement).toContain("human gate H-11")
+    // Inserting lines above the row, in any number, leaves the report byte-identical.
+    for (const above of [0, 2, 17, 300]) expect(sha(provenanceReport(readme(above)).text), `${above} rows above`).toBe(sha(base.text))
+    // Control: the report is not blind to the README. A different row text (the human gate) changes it.
+    const changed = provenanceReport(readme(1, row.replace("gate H-11 option A", "gate H-12 option A")))
+    expect(sha(changed.text)).not.toBe(sha(base.text))
+    expect(changed.entry!.statement).toContain("human gate H-12")
+    // ... and so does a deviation row that is no longer one.
+    expect(provenanceReport(readme(1, row.replace("**Deviates from qadi**", "Derived from qadi"))).entry).toBeUndefined()
+  })
+
+  it("fixtureDeviations returns the module and gate of each Deviates-from row and nothing positional", () => {
+    const root = tempDir("tsl-verify-deviations-")
+    writeFileSync(join(root, "README.md"), `| \`a.ts\` | x | y | **Deviates from z**, gate H-3. |\n| \`b.ts\` | x | y | plain |\n| \`c/d.ts\` | x | y | **Deviates from w** |\n`)
+    expect(fixtureDeviations(root, "README.md")).toEqual([{ module: "a.ts", gate: "H-3" }, { module: "c/d.ts", gate: null }])
+    expect(fixtureDeviations(root, "missing.md")).toEqual([])
   })
 
   it("the validator rejects an overstated or malformed report", () => {

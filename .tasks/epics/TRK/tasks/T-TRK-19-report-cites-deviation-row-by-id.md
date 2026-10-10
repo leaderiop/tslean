@@ -3,7 +3,7 @@ id: T-TRK-19
 title: "The corpus report cites a fixture-deviation row by its module id, not by its line in fixtures/README.md"
 phase: TRK
 lane: evidence
-status: claimed
+status: in-progress
 owner: impl-T-TRK-19
 claimed_at: 2026-10-10T23:27Z
 size: S
