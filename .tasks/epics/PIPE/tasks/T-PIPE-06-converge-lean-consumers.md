@@ -3,7 +3,7 @@ id: T-PIPE-06
 title: "Every Lean consumer goes through the `cli/src/lean` leaf module; check step 82 enforces L1–L5"
 phase: PIPE
 lane: evidence
-status: in-progress
+status: review
 owner: impl-PIPE-06
 claimed_at: 2026-10-10T18:39Z
 size: S
@@ -151,3 +151,27 @@ export async function lean(text: string): Promise<{ readonly status: number | nu
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-10 · impl-PIPE-06 · in-progress → review
+- Did:
+  - `translate/test/support/lean-probe.ts` is a wrapper over `processToolchain(resolveLake())` with no spawn of its own: `lean(text, options)` (build, expect 0, elaborate), `leanBuild(workspace, targets, timeoutMs)`, `renderRun(run)` (`file:line:col: severity: message` rows, then the other lines, `\n`-terminated). Its 55 importers are untouched. Timeouts pass through unchanged (240/200 s default, 600/300 s, 900 s, 540 s, 100 s per site).
+  - Converted: `oracle.test.ts` (3 builds; `build(dir, ["probe"])` on the probe workspace), `permission-provenance.test.ts`, `spread-merge.test.ts`, `front/test/adapter-effect.test.ts`. `recursive.test.ts` and `shapes.test.ts` already used `lean()` on `main` (their task-file line numbers were stale).
+  - Scope amendment (§6.3, no open task touches them): the scan found three more private lake spawns that the gate could not see, because it matched literal spellings only: `translate/test/oracle-post-state.test.ts`, `cli/test/cross-module-ref.test.ts`, `cli/test/axiom-audit.test.ts` (`spawnSync(LAKE, …)`). Converted; plus `cli/test/lean-toolchain.test.ts` (3 new gate tests).
+  - `scripts/check-lean-seam.mjs`: `EXEMPT_UNTIL` = `src/` only; messages lead with the rule (`file:line: L3 imports "…" directly (behind the door); use index.ts`); L1 gains a variable-spawn scan under `packages/` (`spawnSync(LAKE|lake.path|resolveLake().path, …)`); L3's inside-the-module set (own `lean-*.test.ts`, `fixtures/lean/**`) was already in place.
+  - `.plan/ARCHITECTURE.md` §3: the "Lean toolchain: only …" row with D-12's revisit trigger.
+- Acceptance:
+  - `rg -n '\.elan/bin/(lake|lean)' packages scripts spec/scripts tests -g '!packages/cli/src/lean/**'` → no match (exit 1)
+  - spawn hits in `packages/*/test`: only `spawn(<oracle binary>)`, `spawnSync(process.execPath, …)`, and `node` scripts; none spawns lake or lean (inspected each)
+  - `node scripts/check-lean-seam.mjs` → exit 0 ("ok (1089 source files; 1 frozen exemptions)"); `EXEMPT_UNTIL` = `src/` only
+  - red proofs (scratch files, removed): L1 `packages/translate/test/tmp.test.ts:1: L1 spells an elan installation path…` exit 1; L1 variable `…:2: L1 spawns \`LAKE\`…` exit 1; L2 (`@ts-lean/tsir` import in `lean/version.ts`) `…version.ts:1: L2 imports "@ts-lean/tsir"…` exit 1; L3 (`scripts/tmp.mjs` importing `discovery.ts`) `L3 imports … directly (behind the door); use index.ts` exit 1; L4 (translate/src import of the module) `index.ts:15: L4 imports the Lean module; only …` exit 1; L5 (`drt/test/tmp.test.ts` importing `drt-corpus.ts`) `L5 imports …(rule (c))` exit 1; the same file importing only `cli/src/lean/index.ts` → exit 0. All pinned as tests in `lean-toolchain.test.ts` (labels, exemption list, variable spawn).
+  - L2: `rg -n "^import .* from ['\"]" packages/cli/src/lean | rg -v "from ['\"](node:|\./)"` → no match
+  - `pnpm vitest run packages/translate/test packages/front/test/adapter-effect.test.ts packages/cli/test` → 1596 passed, 0 failed. Per-file counts of the translate and front files equal the baseline (852 tests on a clean `main` worktree), except `oracle.test.ts`: the baseline run had its `beforeAll` cancel under load (10 passed, 2 skipped, suite failed); on the branch it passes alone (155 s) and in the full run (12 passed).
+  - `typecheck:packages` → 0; five `scripts/gen-*.mjs --check` → 0 each; `node scripts/check-plan.mjs` → valid
+  - `rg -n 'Lean toolchain: only' .plan/ARCHITECTURE.md` → line 86
+  - `pnpm check` (rebased tree, worktree) → "run-check: all steps passed", exit 0 with exactly 3 KNOWN-FAILURE `evaluate-decision.differential` lines; no load-only timeout occurred
+- Mutations (18 designed; 17 run):
+  - killed: M1 `renderRun` drops diagnostics; M2 `lean()` status forced 0; M3 `renderRun` drops plain lines (KEYCASE rows); M4 permission-provenance wrong build target; M5 oracle probe built in `REPO`; M6 cross-module probe elaborated in the wrong workspace; M16 axiom-audit wrong build target; M7 an `EXEMPT_UNTIL` entry re-added; M8 variable-spawn scan scoped away; M9 `LAKE_NAME` never matches; M15 variable-spawn regex matches nothing; M10 to M14 (L3, L4, L5, L2, L1 labels dropped); M17 module-own tests no longer inside.
+  - survivor: M18 `adapter-effect.test.ts` builds `TsLean` instead of the `TaggedDataUnion` target. Equivalent on a warm `.lake` (the corpus module is already built); it fails only on a cold tree. Not pinned.
+  - control: with the output rendering broken (M1/M3) the existing `toMatch` and KEYCASE assertions fail, so the `not.toContain("error")` checks are not vacuous.
+- Gap filed: **T-PIPE-11 / C07.15** (plan commit on `main`): nine scripts and check steps (`gen-lean-tokens`, `drt-mutation`, `extraction-dashboard`, check steps 50, 51, 52, 75, 76, 80) still spawn the resolved lake themselves; they stream output, so conversion needs care. The L1 variable scan covers `packages/` only until then.
+- Open: none for this task. D-11: no regenerated artifact moved (generators `--check` clean), so no regeneration order applied.
