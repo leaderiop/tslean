@@ -109,3 +109,18 @@ export function au2<T = string>(r: { readonly v: T }): number {
   return 1
 }
 export const useAu2 = (r: { readonly v: number } | { readonly v: number; readonly w: string }): number => au2(r)
+
+// a literal argument: the checker widens it (T = number) where the unifier keeps the literal, and the call-type check compares modulo literals
+export const useMLit = (): [number, number[]] => m(1)
+
+// a property NAMED like the type parameter is not an occurrence of it: T is inferable from nothing here, so the default is used
+export function sh<T = string>(r: { readonly T: number }): T[] {
+  return []
+}
+export const useSh = (): string[] => sh({ T: 1 })
+
+// a spread argument may supply any parameter (here y, which TypeScript infers T from): no default
+export function sp<T = string>(x: number, y?: T): number {
+  return x
+}
+export const useSp = (p: [number, number]): number => sp(...p)

@@ -16,3 +16,9 @@ export function violating<T extends string = 5>(): T[] {
   return []
 }
 export const useViolating = (): number[] => violating()
+
+// a default naming a later parameter that the call infers (TS2744 again): never read as that parameter's binding
+export function later2<T = U, U = string>(y: U): T[] {
+  return []
+}
+export const useLater2 = (): number[] => later2(5)
