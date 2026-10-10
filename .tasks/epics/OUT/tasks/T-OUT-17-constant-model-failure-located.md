@@ -12,8 +12,13 @@ depends_on: [T-OUT-15, T-OUT-18]
 human_gate: null
 touches:
   - "packages/translate/src/funs.ts"
+  - "packages/translate/src/model-run.ts"
   - "packages/translate/test/constant-initialiser-17.test.ts"
+  - "packages/translate/test/model-run.test.ts"
   - "packages/translate/test/fixtures/constant-initialiser-17/**"
+  - "vitest.config.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
 kpis: []
 adrs: []
 evidence: []
