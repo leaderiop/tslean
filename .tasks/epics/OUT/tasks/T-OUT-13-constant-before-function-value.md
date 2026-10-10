@@ -3,9 +3,9 @@ id: T-OUT-13
 title: "A module constant that names a module function as a value (`const HANDLER = ENABLED ? dbl : undefined`) is emitted before the function: Lean `Unknown identifier`, translation reports 0 refused"
 phase: OUT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-out13
+claimed_at: 2026-10-10T15:44Z
 size: S
 priority: normal
 depends_on: [T-FLOW-17, T-OUT-11, T-OUT-12]
