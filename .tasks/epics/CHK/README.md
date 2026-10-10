@@ -101,6 +101,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | [T-CHK-39](tasks/T-CHK-39-e218-guard-is-exact-ordered-and-worded.md) | The `TSL-E218` guard refuses only what the checker cannot answer, keeps the older refusal cause, and is worded right; spec 008 sentence fixed (found by the T-CHK-35 reviewer; filed under PROTOCOL §6.5) | M |
 | [T-CHK-40](tasks/T-CHK-40-relation-reads-pinned-by-the-sweep.md) | The relation walk's contained reads (`call-flows.ts`) get a fixture or a proof against the all-reads panic sweep (found by the T-CHK-13 census; filed under PROTOCOL §6.5) | S |
 | [T-CHK-41](tasks/T-CHK-41-trust-scan-catches-the-panic-not-everything.md) | `scanAnyTypedValues` catches the contained checker panic, not every error (found by the T-CHK-13 implementation; filed under PROTOCOL §6.5) | S |
+| [T-CHK-42](tasks/T-CHK-42-field-callee-call.md) | A call whose callee reads a function-typed record field (`h.run(n)`) is lowered, or refused with an accurate code instead of `TSL-E213` (found by T-OUT-13) | S |
 | [T-CHK-EXIT](tasks/T-CHK-EXIT-chk-exit.md) | Exit gate, deletion check, test replacement, glossary | S |
 
 ★ `priority: critical-path` (soundness-bearing).

@@ -48,6 +48,7 @@ Consumers read outcomes instead of re-parsing Lean or deep-importing translator 
 | [T-OUT-12](tasks/T-OUT-12-multi-line-constant-line-sites.md) | S | | `leanLine` of the declarations after a multi-line module constant is exact (outcomes, `declarationLines`, source map) (C10.9, found by the T-FLOW-17 implementer) |
 | [T-OUT-13](tasks/T-OUT-13-constant-before-function-value.md) | S | | A module constant that names a module function as a value is placed after the function or refused; today Lean reports `Unknown identifier` with 0 refused (C10.10, found by the T-FLOW-17 implementer; V8 after T-OUT-11 and T-OUT-12) |
 | [T-OUT-14](tasks/T-OUT-14-constant-record-lambda-field.md) | S | | A record literal with a block-bodied lambda field followed by another field parses in Lean or is refused in every position (module constant, call and method-call argument, array element, nested field, conditional arm, assignment); today Lean reports `unexpected identifier; expected '}'` with 0 refused (C10.11, found by the T-OUT-11 implementer, scope widened by the T-OUT-11 reviewer; after T-OUT-11) |
+| [T-OUT-15](tasks/T-OUT-15-constant-calls-function.md) | S | | A module constant that calls a module function is evaluated in the `def` or its `TSL-E502` refusal names the call (found by T-OUT-13) |
 | [T-OUT-EXIT](tasks/T-OUT-EXIT-out-exit.md) | S | | Exit gate over REF+NAME+OUT, residuals gone, DRT post-state gap owned (T-RUN-06), glossary |
 
 ```mermaid
