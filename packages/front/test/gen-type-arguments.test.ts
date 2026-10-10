@@ -243,6 +243,16 @@ describe("the block context of the enumeration", () => {
     expect(flows.sites.filter((s) => s.value === value).map((s) => s.to)).toEqual([NUM])
   })
 
+  it("only the Effect type (model `pkg:effect/Effect#Effect`, three arguments) names a success channel: any other result keeps the surrounding one", () => {
+    const other = { k: "lib", model: "pkg:effect/Layer#Layer", args: [STR, STR, STR] } as unknown as TsirType
+    const short = { k: "lib", model: "pkg:effect/Effect#Effect", args: [STR] } as unknown as TsirType
+    for (const result of [other, short]) {
+      const value = lit(1)
+      const flows = flowsOf(fnOf(result, [{ k: "genBlock", lib: "pkg:effect/Effect#gen" as never, body: [{ k: "return", value }] } as TsirStmt]))
+      expect(flows.sites.filter((s) => s.value === value).map((s) => s.to)).toEqual([result])
+    }
+  })
+
   it("a lambda inside a block sets its own result again; the block's channel does not leak into it", () => {
     const value = lit("x")
     const callback = { k: "lambda", params: [], body: [{ k: "return", value }], captures: [], type: { k: "fn", params: [], result: STR, throws: null }, span } as unknown as TsirExpr
