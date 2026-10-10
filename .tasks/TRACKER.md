@@ -14,14 +14,14 @@
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 8 | 93 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 13 | 88 % |
-| [PIPE](epics/PIPE/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 12 | 67 % |
+| [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 12 | 69 % |
 | [CLAIM](epics/CLAIM/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 70 % |
 | [CHK](epics/CHK/README.md) | 16 | 1 | 0 | 0 | 0 | 0 | 27 | 0 | 44 | 62 % |
 | [OUT](epics/OUT/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 12 | 0 | 18 | 83 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 66 | 4 | 0 | 0 | 0 | 0 | 154 | 0 | 224 | 77 % |
+| **all** | 66 | 3 | 0 | 0 | 0 | 0 | 155 | 0 | 224 | 77 % |
 
-Sizes: S = 134, M = 68, L = 22 · remaining effort ≈ 60 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 134, M = 68, L = 22 · remaining effort ≈ 59.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -30,6 +30,7 @@ Sizes: S = 134, M = 68, L = 22 · remaining effort ≈ 60 agent-days (S = ½, M 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-CHK-16](epics/CHK/tasks/T-CHK-16-scale-and-shape-never-crash.md) | The front and the flow walk never crash on a large or deeply shaped module: a size and shape sweep must give a result or a located refusal, never a stack overflow or an internal error | soundness | M | front | — |
+| [T-TRK-03](epics/TRK/tasks/T-TRK-03-check-test-side-waste.md) | Remove the test-side waste of `pnpm check`: duplicate corpus gate, fixed oracle waits, sequential kill-timeout children |  | M | process | — |
 
 ## 3. External waits
 
@@ -201,7 +202,7 @@ Sizes: S = 134, M = 68, L = 22 · remaining effort ≈ 60 agent-days (S = ½, M 
 | C06.11 | Test-evidence gap (T-RUN-06 follow-up). `scripts/drt-mutation.mjs` (the harness mutation … | T-RUN-11 (`done`) | closed |
 | C06.12 | Test-evidence gaps in the post-state mutant class (T-RUN-11 reviewer's Open 1 and 2, impl… | T-RUN-12 (`done`) | closed |
 | C07.1 | Pipeline steps (extract, translate, build, audit) are wired separately in each command. N… | T-PIPE-04 (`done`) | closed |
-| C07.2 | The Lean toolchain path is hard-coded: 24 `…/.elan/bin/lake` spellings in 24 files, plus … | T-PIPE-01 (`done`), T-PIPE-03 (`done`), T-PIPE-06 (`claimed`) | open |
+| C07.2 | The Lean toolchain path is hard-coded: 24 `…/.elan/bin/lake` spellings in 24 files, plus … | T-PIPE-01 (`done`), T-PIPE-03 (`done`), T-PIPE-06 (`done`) | closed |
 | C07.3 | `verify` spawns `node scripts/check-lean-axioms.mjs` and regex-parses its stdout, althoug… | T-PIPE-02 (`done`) | closed |
 | C07.4 | The lakefile is parsed in three places. | T-PIPE-02 (`done`) | closed |
 | C07.5 | Corpus conventions (`fixtures`, `apps/`, goldens paths) are restated in four places. | T-PIPE-04 (`done`) | closed |
@@ -327,7 +328,7 @@ Sizes: S = 134, M = 68, L = 22 · remaining effort ≈ 60 agent-days (S = ½, M 
 - **W23** — T-TRK-32 ✓, T-FLOW-16 ✓, T-RUN-12 ✓, T-CHK-31 ✓, T-CHK-32 ✓
 - **W24** — T-FLOW-17 ✓, T-FLOW-20 ✓, T-CHK-33 ✓
 - **W25** — T-CHK-13 ✓, T-CHK-34 ✓, T-OUT-11 ✓, T-OUT-12 ✓
-- **W26** — T-FLOW-18 ✓, T-PIPE-06, T-CHK-36 ✓, T-OUT-13 ✓
+- **W26** — T-FLOW-18 ✓, T-PIPE-06 ✓, T-CHK-36 ✓, T-OUT-13 ✓
 - **W27** — T-TRK-03, T-RUN-09, T-CHK-16, T-OUT-15
 - **W28** — T-TRK-19, T-CHK-14, T-OUT-16
 - **W29** — T-PIPE-07, T-CLAIM-09, T-CHK-15, T-OUT-17
@@ -541,7 +542,7 @@ T-OUT-15 → T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T
 | [T-PIPE-03](epics/PIPE/tasks/T-PIPE-03-lean-scenarios.md) | Recorded Lean scenarios behind the port, re-checked against the real toolchain by a gate | `done` | claude-impl-pipe03 | M |  | W2 | T-PIPE-02 | D-07, D-10, D-12 | C07.2 | — |
 | [T-PIPE-04](epics/PIPE/tasks/T-PIPE-04-verify-pipeline.md) | One verify pipeline: type-valid extraction is the only extraction, and the corpus and project targets share every step | `done` | impl-T-PIPE-04 | L | soundness | W9 | T-PIPE-03, T-OUT-02, T-VAL-04, T-P2-55 | D-07, D-10, D-12 | C07.1, C07.5, C07.6, C07.8 | T-P2-58 |
 | [T-PIPE-05](epics/PIPE/tasks/T-PIPE-05-drt-through-pipeline.md) | DRT through the pipeline: corpusFunctions and buildOracle move to pipeline/drt-corpus.ts, and drt tests stop importing cli | `done` | impl-T-PIPE-05 | S |  | W10 | T-PIPE-04, T-RUN-01 | D-07, D-10, D-12 | C07.7 | — |
-| [T-PIPE-06](epics/PIPE/tasks/T-PIPE-06-converge-lean-consumers.md) | Every Lean consumer goes through the `cli/src/lean` leaf module; check step 82 enforces L1–L5 | `claimed` | impl-PIPE-06 | S |  | W26 | T-CLAIM-05, T-OUT-03, T-CHK-07, T-FLOW-07, T-RUN-04, T-P4-07, T-RUN-05, T-PIPE-09, T-CHK-13, T-VAL-06 | D-07, D-10, D-12 | C07.2 | — |
+| [T-PIPE-06](epics/PIPE/tasks/T-PIPE-06-converge-lean-consumers.md) | Every Lean consumer goes through the `cli/src/lean` leaf module; check step 82 enforces L1–L5 | `done` | impl-PIPE-06 | S |  | W26 | T-CLAIM-05, T-OUT-03, T-CHK-07, T-FLOW-07, T-RUN-04, T-P4-07, T-RUN-05, T-PIPE-09, T-CHK-13, T-VAL-06 | D-07, D-10, D-12 | C07.2 | — |
 | [T-PIPE-07](epics/PIPE/tasks/T-PIPE-07-untyped-extraction-callers.md) | Type-valid extraction is the only extraction outside the front: scripts and package tests leave the untyped extractProgram, and a gate fails on a new caller | `todo` | — | L |  | W29 | T-OUT-11, T-OUT-13, T-CHK-12, T-CHK-27, T-PIPE-04, T-PIPE-06, T-TRK-03, T-TRK-06, T-OUT-05, T-FLOW-19, T-RUN-06, T-RUN-11, T-CHK-22, T-CHK-32, T-CHK-33, T-FLOW-18, T-OUT-15, T-CHK-14 | D-07, D-10, D-12 | C07.11 | — |
 | [T-PIPE-08](epics/PIPE/tasks/T-PIPE-08-pin-verify-pipeline-mutation-survivors.md) | Pin the two verify-pipeline mutation survivors: absolute paths are made relative, and a failing second corpus build fails the step | `done` | impl-T-PIPE-08 | S |  | W10 | T-PIPE-04 | D-07 | C07.12 | — |
 | [T-PIPE-09](epics/PIPE/tasks/T-PIPE-09-harden-drt-command-and-seam-tests.md) | Harden the tests T-PIPE-05 left with surviving mutations: the drt command's oracle-build exit code, the profile arithmetic, and seam rule (c); refresh two stale comments | `done` | impl-T-PIPE-09 | S |  | W11 | T-PIPE-05 | D-07, D-12 | C07.13 | — |
