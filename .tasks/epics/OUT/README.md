@@ -32,6 +32,8 @@ Consumers read outcomes instead of re-parsing Lean or deep-importing translator 
 | C10.16 | A callee using a pure library call makes the constant TSL-E502 | T-OUT-19 |
 | C10.17 | A constant that reads a later `const` function is emitted though Node throws at load | T-OUT-20 |
 | C10.18 | A function with about a hundred sequential statements fails to elaborate in Lean | T-OUT-21 |
+| C10.19 | `translate()` is quadratic in the locals of a function (`bind` copies the environment) and the declarations of a module (`declarationNames`) | T-OUT-22 |
+| C10.20 | An `else if` ladder of 68+ branches or a `\|\|` chain of 250+ operands is a Lean recursion-depth error | T-OUT-23 |
 | C02.5 | Each declaration is emitted up to three times | T-REF-01 + T-OUT-01 |
 | C05.3 | Hand re-spellings (scripts, census, verify half) | T-NAME-01 + T-OUT-02 |
 | C05.6 | Dormant `backward.ts` with a third naming scheme | T-OUT-03 |
@@ -60,6 +62,8 @@ Consumers read outcomes instead of re-parsing Lean or deep-importing translator 
 | [T-OUT-19](tasks/T-OUT-19-constant-calls-library-using-function.md) | S | | A constant that calls a function using a pure library call (`Math.floor`, `reduce`, ...) is evaluated, not refused as a library effect (found by the T-OUT-15 review) |
 | [T-OUT-20](tasks/T-OUT-20-constant-reads-later-const-function.md) | S | critical-path | A constant that reads an arrow `const` function declared after it (`H = laterArrow`) is refused: Node throws a ReferenceError at load, Lean accepts it (found by T-OUT-18) |
 | [T-OUT-21](tasks/T-OUT-21-long-function-body-recursion-depth.md) | M | normal | A function with about a hundred sequential statements is a Lean elaboration error at the function (maximum recursion depth), not a located refusal (found by T-OUT-17) |
+| [T-OUT-22](tasks/T-OUT-22-translate-linear-in-locals-and-declarations.md) | M | normal | `translate()` is linear in the locals of a function and the declarations of a module: name binding and reserved-name sets stop copying (found by the T-CHK-16 review) |
+| [T-OUT-23](tasks/T-OUT-23-deep-expression-chain-recursion-depth.md) | M | normal | A long `else if` ladder or `\|\|` chain is restructured or refused located, not a Lean recursion-depth error (found by the T-CHK-16 review) |
 
 ```mermaid
 flowchart LR
