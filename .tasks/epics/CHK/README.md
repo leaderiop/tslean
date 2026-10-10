@@ -57,6 +57,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | C09.42 | **Wording.** A dependent `TSL-E218` names no literal; spec 008 cites the wrong test file for its negative test | T-CHK-39 |
 | C09.43 | **Test evidence.** The call-flow relation's `certain` wraps survive the all-reads panic sweep; only the source scan pins them | T-CHK-40 |
 | C09.44 | **Hygiene.** The trust scan catches every error from its type query, not only the contained panic | T-CHK-41 |
+| C09.46 | **Coverage / fidelity.** The planner's inference differs from TypeScript's in three places (union argument, `T \| undefined`, inferred literal) | T-CHK-43 |
 | C09.18 | `declIdFor` falls back to an absolute path outside the repository root (reachable for `files`-gathered declarations); found by the T-CHK-18 implementer | T-CHK-11 |
 
 ## Tasks
@@ -102,6 +103,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | [T-CHK-40](tasks/T-CHK-40-relation-reads-pinned-by-the-sweep.md) | The relation walk's contained reads (`call-flows.ts`) get a fixture or a proof against the all-reads panic sweep (found by the T-CHK-13 census; filed under PROTOCOL §6.5) | S |
 | [T-CHK-41](tasks/T-CHK-41-trust-scan-catches-the-panic-not-everything.md) | `scanAnyTypedValues` catches the contained checker panic, not every error (found by the T-CHK-13 implementation; filed under PROTOCOL §6.5) | S |
 | [T-CHK-42](tasks/T-CHK-42-field-callee-call.md) | A call whose callee reads a function-typed record field (`h.run(n)`) is lowered, or refused with an accurate code instead of `TSL-E213` (found by T-OUT-13) | S |
+| [T-CHK-43](tasks/T-CHK-43-mono-inference-agrees-with-typescript.md) | The planner's inference agrees with TypeScript's: a union argument, `T \| undefined`, an inferred literal (found by T-CHK-14) | M |
 | [T-CHK-EXIT](tasks/T-CHK-EXIT-chk-exit.md) | Exit gate, deletion check, test replacement, glossary | S |
 
 ★ `priority: critical-path` (soundness-bearing).

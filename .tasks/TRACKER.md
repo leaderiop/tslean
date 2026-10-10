@@ -10,18 +10,18 @@
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 9 | 1 | 0 | 0 | 0 | 0 | 19 | 0 | 29 | 73 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 24 | 0 | 35 | 82 % |
+| [BLT](epics/BLT/README.md) | 12 | 0 | 0 | 0 | 0 | 0 | 24 | 0 | 36 | 81 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 8 | 93 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 13 | 88 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 12 | 67 % |
 | [CLAIM](epics/CLAIM/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 70 % |
-| [CHK](epics/CHK/README.md) | 15 | 1 | 0 | 0 | 0 | 0 | 27 | 0 | 43 | 64 % |
+| [CHK](epics/CHK/README.md) | 16 | 1 | 0 | 0 | 0 | 0 | 27 | 0 | 44 | 62 % |
 | [OUT](epics/OUT/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 12 | 0 | 16 | 88 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 62 | 5 | 0 | 0 | 0 | 0 | 153 | 0 | 220 | 77 % |
+| **all** | 64 | 5 | 0 | 0 | 0 | 0 | 153 | 0 | 222 | 76 % |
 
-Sizes: S = 131, M = 67, L = 22 · remaining effort ≈ 58.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 132, M = 68, L = 22 · remaining effort ≈ 60.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -171,6 +171,7 @@ _None._
 | C03.41 | Loud Lean elaboration gaps (pre-existing, reproduced on `main`; T-BLT-15 reviewer's Open … | T-BLT-34 (`todo`) | open |
 | C03.42 | Test gap (T-BLT-15 reviewer's Open 3, mutant M13). No test fails if a future pure (non-mo… | T-BLT-34 (`todo`) | open |
 | C03.43 | Loud Lean elaboration gap (pre-existing, reproduced on `main` @ fcd33bfd; found by the T-… | T-BLT-34 (`todo`) | open |
+| C03.44 | Loud Lean elaboration gap (pre-existing, found by the T-CHK-14 implementer): `const xs: n… | T-BLT-35 (`todo`) | open |
 | C04.1 | Because of B3, three consumers each patch around the codec: DRT's `unambiguousJson`, `ana… | T-BUG-03 (`done`), T-VAL-01 (`done`) | closed |
 | C04.2 | "Is type T encodable, and how?" has three owners that disagree: the oracle's `codec()`; `… | T-VAL-03 (`done`), T-VAL-04 (`done`), T-VAL-05 (`done`), T-VAL-06 (`done`) | closed |
 | C04.3 | Alias resolution is implemented five times (`compare.resolveType`, `reify.recordOf`, `enc… | T-VAL-04 (`done`), T-SRC-01 (`done`) | closed |
@@ -271,6 +272,7 @@ _None._
 | C09.43 | **Test evidence (latent).** The `certain` wraps of the call-flow relation (`call-flows.ts… | T-CHK-40 (`todo`) | open |
 | C09.44 | **Hygiene (verdict unchanged).** `scanAnyTypedValues` catches every error from its type q… | T-CHK-41 (`todo`) | open |
 | C09.45 | **Coverage (located refusal, misleading code).** A call whose callee reads a function-typ… | T-CHK-42 (`todo`) | open |
+| C09.46 | Planner inference differs from TypeScript's (found by the T-CHK-14 implementer; pre-exist… | T-CHK-43 (`todo`) | open |
 | C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`done`), T-OUT-02 (`done`), T-OUT-06 (`done`), T-OUT-07 (`done`) | closed |
 | C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`done`) | closed |
 | C10.3 | `oracle.ts#translatorRefusals` re-runs the whole emission with a copied context to learn … | T-REF-01 (`done`), T-OUT-01 (`done`), T-OUT-04 (`done`) | closed |
@@ -325,28 +327,29 @@ _None._
 - **W27** — T-TRK-03, T-RUN-09, T-CHK-15, T-CHK-16, T-OUT-15
 - **W28** — T-TRK-19, T-FLOW-22, T-PIPE-07
 - **W29** — T-TRK-14, T-TRK-26, T-VAL-07, T-CLAIM-09, T-CHK-23, T-CHK-25, T-CHK-40
-- **W30** — T-TRK-16, T-BLT-24, T-VAL-EXIT, T-RUN-10, T-CLAIM-10, T-CHK-26, T-OUT-09
+- **W30** — T-TRK-16, T-BLT-24, T-VAL-EXIT, T-RUN-10, T-CLAIM-10, T-CHK-26, T-CHK-43, T-OUT-09
 - **W31** — T-TRK-35, T-BLT-21, T-BLT-25, T-BLT-26, T-CLAIM-EXIT, T-CHK-29, T-CHK-37
 - **W32** — T-TRK-29, T-BLT-31, T-BLT-33, T-CHK-30, T-CHK-41
 - **W33** — T-FLOW-23, T-BLT-32, T-CHK-38
 - **W34** — T-FLOW-24, T-BLT-34, T-CHK-39, T-CHK-42
-- **W35** — T-FLOW-25, T-BLT-EXIT, T-CHK-EXIT
+- **W35** — T-FLOW-25, T-CHK-EXIT
 - **W36** — T-FLOW-26
 - **W37** — T-FLOW-27, T-FLOW-28
 - **W38** — T-FLOW-EXIT, T-OUT-14
-- **W39** — T-OUT-EXIT
-- **W40** — T-RUN-07
-- **W41** — T-TRK-09, T-RUN-EXIT, T-PIPE-11
-- **W42** — T-TRK-15, T-PIPE-EXIT
-- **W43** — T-TRK-10
-- **W44** — T-TRK-20, T-TRK-21
-- **W45** — T-TRK-EXIT
+- **W39** — T-BLT-35, T-OUT-EXIT
+- **W40** — T-BLT-EXIT
+- **W41** — T-RUN-07
+- **W42** — T-TRK-09, T-RUN-EXIT, T-PIPE-11
+- **W43** — T-TRK-15, T-PIPE-EXIT
+- **W44** — T-TRK-10
+- **W45** — T-TRK-20, T-TRK-21
+- **W46** — T-TRK-EXIT
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **21.5 agent-days** (★ in the tables).
+> Longest open chain by size weight: **22 agent-days** (★ in the tables).
 
-T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 → T-OUT-14 → T-OUT-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
+T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 → T-OUT-14 → T-BLT-35 → T-BLT-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -362,19 +365,19 @@ T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T
 | [T-TRK-06](epics/TRK/tasks/T-TRK-06-gherkin-project-timeouts.md) | The gherkin vitest project times out at its 5 s default under load: characterize the slow steps, then bound or remove the slowness, and pin the project timeouts | `done` | impl-T-TRK-06 | S |  | W1 | T-TRK-05 | D-01 | T7 | — |
 | [T-TRK-07](epics/TRK/tasks/T-TRK-07-steps-mutate-copies.md) | BDD steps mutate a COPY of a repo fixture under a temp dir, never the fixture in place; extend the test-tree purity pin to features/** and fixtures/ | `done` | claude-impl7 | S |  | W0 | — | D-01 | T8 | — |
 | [T-TRK-08](epics/TRK/tasks/T-TRK-08-scripts-mutate-copies.md) | scripts/mutation-demo.mjs mutates a temp copy, not fixtures/apps/permission-key.ts; the purity pin covers scripts/** mutation demos; el-check scratch dir investigated; static-tripwire survivors hardened | `done` | impl-T-TRK-08 | S |  | W1 | T-TRK-07 | D-01 | T9 | — |
-| [T-TRK-09](epics/TRK/tasks/T-TRK-09-wire-mutation-demo-poller.md) | Wire the whole-demo poller (scripts/check-mutation-demo-copy.mjs) into pnpm check as check-step 87 with a DoD row, and refresh the stale .reports/pilot/mutation-demo.json | `todo` | — | S |  | W41 | T-TRK-08, T-PIPE-07, T-RUN-07 | D-01 | T10 | — |
-| [T-TRK-10](epics/TRK/tasks/T-TRK-10-delete-tracker-shim.md) ★ | Delete the .tasks/tracker.mjs shim and its tests, rewrite live citations, and make 'no live citation of tracker.mjs' a gate | `todo` | — | M |  | W43 | T-TRK-17, T-TRK-11, T-TRK-12, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-27, T-TRK-28, T-TRK-30, T-TRK-32 | D-01 | T11 | — |
+| [T-TRK-09](epics/TRK/tasks/T-TRK-09-wire-mutation-demo-poller.md) | Wire the whole-demo poller (scripts/check-mutation-demo-copy.mjs) into pnpm check as check-step 87 with a DoD row, and refresh the stale .reports/pilot/mutation-demo.json | `todo` | — | S |  | W42 | T-TRK-08, T-PIPE-07, T-RUN-07 | D-01 | T10 | — |
+| [T-TRK-10](epics/TRK/tasks/T-TRK-10-delete-tracker-shim.md) ★ | Delete the .tasks/tracker.mjs shim and its tests, rewrite live citations, and make 'no live citation of tracker.mjs' a gate | `todo` | — | M |  | W44 | T-TRK-17, T-TRK-11, T-TRK-12, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-27, T-TRK-28, T-TRK-30, T-TRK-32 | D-01 | T11 | — |
 | [T-TRK-11](epics/TRK/tasks/T-TRK-11-step10-checks-trackers-on-main.md) | Check-step 10 passes --check-trackers on main, so PROTOCOL's 'gate: check-step 10' for stale trackers is true | `done` | claude-impl-TRK11 | S |  | W0 | — | D-01 | T12 | — |
 | [T-TRK-12](epics/TRK/tasks/T-TRK-12-federated-tracker-snippets.md) | Update claim/merge snippets for federated trackers (PROTOCOL §5/§9 and .tasks/README.md) | `done` | claude-impl-TRK12 | S |  | W19 | T-TRK-17, T-BLT-09, T-TRK-11 | D-01 | T13 | — |
 | [T-TRK-13](epics/TRK/tasks/T-TRK-13-step10-spawn-adapter.md) | Move the child-process import out of check-step 10 behind a thin spawn adapter, so a behavioural test drives run() with injected git and runNode (kills the P1/P2 survivors of the source-text pin) | `done` | claude-impl-TRK13 | S |  | W1 | T-TRK-11 | D-01 | T14 | — |
 | [T-TRK-14](epics/TRK/tasks/T-TRK-14-step10-spawn-adapter-test.md) | Test the real check-step 10 spawn adapter and step wrapper in a SPAWNING_TESTS test (exit-status propagation, cwd, stderr, root) | `todo` | — | S |  | W29 | T-TRK-13, T-FLOW-05, T-PIPE-07, T-FLOW-19 | D-01 | T15 | — |
-| [T-TRK-15](epics/TRK/tasks/T-TRK-15-spec-scratch-under-tmpdir.md) | The spec-bench scratch directories live under os.tmpdir(), not the project root; the purity guard stays strict | `todo` | — | S |  | W42 | T-TRK-08, T-TRK-09, T-RUN-05, T-P3-13, T-BLT-23 | D-01 | T16 | — |
+| [T-TRK-15](epics/TRK/tasks/T-TRK-15-spec-scratch-under-tmpdir.md) | The spec-bench scratch directories live under os.tmpdir(), not the project root; the purity guard stays strict | `todo` | — | S |  | W43 | T-TRK-08, T-TRK-09, T-RUN-05, T-P3-13, T-BLT-23 | D-01 | T16 | — |
 | [T-TRK-16](epics/TRK/tasks/T-TRK-16-census-read-only-qadi.md) | The qadi census builds its Lean cache outside ../qadi, so ../qadi is read-only for every census run | `todo` | — | S |  | W30 | T-PIPE-07, T-P0-64, T-P6-02, T-TRK-14, T-FLOW-19 | D-01 | T17 | — |
 | [T-TRK-17](epics/TRK/tasks/T-TRK-17-ccr-reservation-order-free.md) | CCR reservations are unique but order-free: check-plan no longer forces independent tasks to merge in CCR order | `done` | impl-T-TRK-17 | S | soundness | W0 | — | D-01 | T18 | — |
 | [T-TRK-18](epics/TRK/tasks/T-TRK-18-ccr-check-survivor-tests.md) | Pin checkCcr: a 4-digit CCR is rejected and a duplicate register row is rejected | `done` | impl-T-TRK-18 | S |  | W1 | T-TRK-17 | D-01 | T18 | — |
 | [T-TRK-19](epics/TRK/tasks/T-TRK-19-report-cites-deviation-row-by-id.md) | The corpus report cites a fixture-deviation row by its module id, not by its line in fixtures/README.md | `todo` | — | S |  | W28 | T-BLT-19, T-TRK-03, T-CLAIM-02, T-CLAIM-05, T-CLAIM-07 | D-01, D-11 | T19 | — |
-| [T-TRK-20](epics/TRK/tasks/T-TRK-20-protocol-cheap-gate-lists-all-generators.md) ★ | PROTOCOL §7 cheap gate names every generator --check a translator or tsir change can move | `todo` | — | S |  | W44 | T-TRK-10, T-TRK-12, T-BLT-09 | D-01 | T20, T22 | — |
-| [T-TRK-21](epics/TRK/tasks/T-TRK-21-ccr-shape-boundary-rows.md) | Pin the checkCcr shape boundaries: a two-digit and a five-digit CCR are rejected as malformed | `todo` | — | S |  | W44 | T-TRK-18, T-TRK-10 | D-01 | T18 | — |
+| [T-TRK-20](epics/TRK/tasks/T-TRK-20-protocol-cheap-gate-lists-all-generators.md) ★ | PROTOCOL §7 cheap gate names every generator --check a translator or tsir change can move | `todo` | — | S |  | W45 | T-TRK-10, T-TRK-12, T-BLT-09 | D-01 | T20, T22 | — |
+| [T-TRK-21](epics/TRK/tasks/T-TRK-21-ccr-shape-boundary-rows.md) | Pin the checkCcr shape boundaries: a two-digit and a five-digit CCR are rejected as malformed | `todo` | — | S |  | W45 | T-TRK-18, T-TRK-10 | D-01 | T18 | — |
 | [T-TRK-22](epics/TRK/tasks/T-TRK-22-smt-replay-solver-timeout-under-load.md) | The smt replay-inputs NaN-counterexample test bounds its solver per test, so Z3 `unknown` at high load cannot flake it and a real `unknown` is still a failure | `done` | T-TRK-22-impl | S |  | W19 | T-TRK-06, T-RUN-05 | D-01 | T21 | — |
 | [T-TRK-23](epics/TRK/tasks/T-TRK-23-probe-unsolicited-line-assertion-deterministic.md) | The probe test for an unsolicited oracle line awaits an explicit event instead of a time window, and a real regression still fails it | `done` | impl-T-TRK-23 | S |  | W13 | T-RUN-03 | D-01 | T23 | — |
 | [T-TRK-24](epics/TRK/tasks/T-TRK-24-tsrunner-settle-tests-load-tolerant.md) | The drt tsrunner settle and timer-chain tests have load-tolerant bounds that still fail on a real regression | `done` | impl-T-TRK-24 | S |  | W2 | T-TRK-06 | D-01 | T24 | — |
@@ -389,7 +392,7 @@ T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T
 | [T-TRK-33](epics/TRK/tasks/T-TRK-33-tsrunner-fixtures-scaled-and-negative-proofs-event-driven.md) | The tsrunner test fixtures take a scale factor or wait for events, and the negative-proof sleeps become event-based or ratio proofs that cannot pass vacuously under load | `done` | impl-T-TRK-33 | S |  | W3 | T-TRK-24 | D-01 | T33 | — |
 | [T-TRK-34](epics/TRK/tasks/T-TRK-34-report-default-stack-children-load-tolerant.md) | The report F6 default-stack child cases carry a hang detector (spawn timeout, no assertion carries time) instead of 120 s per-test timeouts, and still fail on a naive recursive implementation | `done` | impl-T-TRK-34 | S |  | W20 | T-TRK-25 | D-01 | T34 | — |
 | [T-TRK-35](epics/TRK/tasks/T-TRK-35-report-default-stack-children-fail-on-internal-error.md) | The report F6 default-stack child programs fail on a CLAIMS_INTERNAL violation (a swallowed RangeError), pin their expected violations, and the spawn hang detector gets killSignal in the node typings and more headroom | `todo` | — | S |  | W31 | T-TRK-34, T-CLAIM-09, T-CLAIM-10 | D-01 | T35 | — |
-| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W45 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35 | D-01, D-10, D-11, D-12 | — | — |
+| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W46 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35 | D-01, D-10, D-11, D-12 | — | — |
 
 ### [BUG — Confirmed bugs](epics/BUG/README.md)
 
@@ -482,7 +485,8 @@ T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T
 | [T-BLT-32](epics/BLT/tasks/T-BLT-32-boolean-operator-with-an-option-boolean-operand.md) ★ | `c \|\| p` with `c: boolean` and `p: boolean \| undefined` emits `if or_l_N` over an `Option Bool` that Lean rejects, and `c && p` is refused: lower both with the JavaScript value semantics | `todo` | — | S |  | W33 | T-BLT-12, T-FLOW-16, T-FLOW-17, T-BLT-25, T-BLT-29, T-BLT-31, T-OUT-08, T-CHK-25, T-PIPE-07 | D-03 | C03.39 | — |
 | [T-BLT-33](epics/BLT/tasks/T-BLT-33-spec-notes-for-the-optional-chain-lowering.md) | Spec notes for the optional-chain lowering: the in-chain `!` is a recorded assumption that does not fail the model, and the TSL-E500 refusals of T-BLT-12 (two, for a chain call) and T-BLT-15 (two, for a nested option and an array of `T \| null`) are in the spec 008 trigger list | `todo` | — | S |  | W32 | T-BLT-12, T-BLT-15, T-BLT-25 | D-03 | C03.40 | — |
 | [T-BLT-34](epics/BLT/tasks/T-BLT-34-option-shapes-lean-rejects.md) ★ | Valid TypeScript that translates but Lean rejects: `xs[i] ?? d` with `d: number \| undefined`, `reduce<number \| undefined>((a, x) => x ?? a, undefined)` (TSL-E512) and `xs.filter(x => x !== undefined)` (inferred type predicate) lower with the JavaScript semantics, with Node-vs-Lean rows; an optional chain over a literal `undefined`/`null` receiver (`(undefined as {n: number} \| undefined)?.n`) gets a typed `none`; and a new element-reading FACADE row cannot forget `elementResult` | `todo` | — | M |  | W34 | T-BLT-15, T-BLT-31, T-BLT-32 | D-03 | C03.41, C03.42, C03.43 | — |
-| [T-BLT-EXIT](epics/BLT/tasks/T-BLT-EXIT-blt-exit.md) | Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W35 | T-BLT-01, T-BLT-02, T-BLT-03, T-BLT-04, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-BLT-09, T-BLT-10, T-BLT-11, T-BLT-12, T-BLT-13, T-BLT-14, T-BLT-15, T-BLT-16, T-BLT-17, T-BLT-18, T-BLT-19, T-BLT-20, T-BLT-21, T-BLT-22, T-BLT-23, T-BLT-24, T-BLT-25, T-BLT-26, T-BLT-27, T-BLT-28, T-BLT-29, T-BLT-30, T-BLT-31, T-BLT-32, T-BLT-33, T-BLT-34 | D-03, D-09, D-10 | — | — |
+| [T-BLT-35](epics/BLT/tasks/T-BLT-35-typed-empty-array-local.md) ★ | An empty array literal bound to a typed local is emitted as an untyped `[]`: Lean cannot elaborate `xs.length` on it | `todo` | — | S |  | W39 | T-BLT-34, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-OUT-14 | D-03 | C03.44 | — |
+| [T-BLT-EXIT](epics/BLT/tasks/T-BLT-EXIT-blt-exit.md) ★ | Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W40 | T-BLT-01, T-BLT-02, T-BLT-03, T-BLT-04, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-BLT-09, T-BLT-10, T-BLT-11, T-BLT-12, T-BLT-13, T-BLT-14, T-BLT-15, T-BLT-16, T-BLT-17, T-BLT-18, T-BLT-19, T-BLT-20, T-BLT-21, T-BLT-22, T-BLT-23, T-BLT-24, T-BLT-25, T-BLT-26, T-BLT-27, T-BLT-28, T-BLT-29, T-BLT-30, T-BLT-31, T-BLT-32, T-BLT-33, T-BLT-34, T-BLT-35 | D-03, D-09, D-10 | — | — |
 
 ### [VAL — Round-trip-safe tsl-value/0 codec](epics/VAL/README.md)
 
@@ -514,13 +518,13 @@ T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T
 | [T-RUN-04](epics/RUN/tasks/T-RUN-04-replay-project-and-bench.md) | Lean replay for --project and --bench through the pipeline's oracle build | `done` | impl-T-RUN-04 | M | soundness | W13 | T-RUN-03, T-PIPE-05 | D-06, D-07, D-10 | C06.3 | — |
 | [T-RUN-05](epics/RUN/tasks/T-RUN-05-encoder-replay-contract.md) | One owner of the encoder–replay wire contract: __result and parameters are bound by id only | `done` | impl-T-RUN-05 | M |  | W18 | T-CLAIM-03, T-BLT-07, T-NAME-01, T-FLOW-01, T-PS-17, T-PS-18, T-PS-22, T-BLT-08 | D-06, D-10, D-03 | C06.6, C03.6 | — |
 | [T-RUN-06](epics/RUN/tasks/T-RUN-06-drt-post-state-channel.md) | The DRT oracle protocol carries post-state: backward functions are run and compared on result and on every mutated argument, on both the return and the throw path | `done` | claude-impl-T-RUN-06 | L | soundness | W19 | T-OUT-03, T-CLAIM-04, T-RUN-04, T-VAL-06, T-P4-07, T-P2-55, T-CLAIM-05 | D-05, D-06, D-10 | C06.7 | — |
-| [T-RUN-07](epics/RUN/tasks/T-RUN-07-regenerate-drt-mutation-report.md) ★ | Regenerate the committed DRT mutation report once the corpus text is final (stale since T-OUT-01), and gate its staleness | `todo` | — | S |  | W40 | T-RUN-01, T-RUN-11, T-RUN-12, T-BLT-EXIT, T-FLOW-EXIT, T-OUT-EXIT, T-CHK-EXIT, T-VAL-EXIT, T-CLAIM-EXIT, T-NAME-EXIT, T-SRC-EXIT, T-REF-EXIT, T-BUG-EXIT | D-06 | C06.1 | — |
+| [T-RUN-07](epics/RUN/tasks/T-RUN-07-regenerate-drt-mutation-report.md) ★ | Regenerate the committed DRT mutation report once the corpus text is final (stale since T-OUT-01), and gate its staleness | `todo` | — | S |  | W41 | T-RUN-01, T-RUN-11, T-RUN-12, T-BLT-EXIT, T-FLOW-EXIT, T-OUT-EXIT, T-CHK-EXIT, T-VAL-EXIT, T-CLAIM-EXIT, T-NAME-EXIT, T-SRC-EXIT, T-REF-EXIT, T-BUG-EXIT | D-06 | C06.1 | — |
 | [T-RUN-08](epics/RUN/tasks/T-RUN-08-no-owner-runner-fault.md) | Decide and implement what a runner fault with no owning call becomes (an unhandled rejection after a call returned must not turn the next call into `runner: died`) | `done` | impl-RUN08 | M |  | W9 | T-RUN-01 | D-06 | C06.8 | — |
 | [T-RUN-09](epics/RUN/tasks/T-RUN-09-oracle-build-robustness.md) | The analyze oracle build is bounded, cleans its workspace on SIGINT/SIGTERM, and its argument-versus-refusal order and --root default are specified | `todo` | — | S |  | W27 | T-RUN-04, T-RUN-05, T-CLAIM-03, T-P3-13, T-PIPE-06, T-RUN-06, T-CLAIM-07 | D-06, D-07 | C06.9 | — |
 | [T-RUN-10](epics/RUN/tasks/T-RUN-10-string-inputs-bounded-by-literals-not-depth.md) | A string parameter's length bound covers the literals the function compares it with, so a buggy function is never reported BOUNDED because its string literal is longer than --depth | `todo` | — | M | soundness | W30 | T-CHK-25, T-CLAIM-09, T-RUN-09 | D-06, D-08 | C06.10 | — |
 | [T-RUN-11](epics/RUN/tasks/T-RUN-11-post-state-mutant-class.md) | The DRT harness mutation check seeds post-state bugs: a mutant class for a dropped write-back, a stale throw-path post-state, swapped post-states and a short post list, over the backward functions of the corpus or, until it has any, a synthetic backward program | `done` | claude-impl-T-RUN-11 | M |  | W22 | T-RUN-06, T-BLT-15 | D-06 | C06.11 | — |
 | [T-RUN-12](epics/RUN/tasks/T-RUN-12-post-state-mutant-class-gaps.md) | Close the T-RUN-11 gaps in the post-state mutant class: a `post-long` mutant, a spawn test for `main()`'s `0 targets` exit (also under `--list`) and the `error` status of a non-compiling post mutant, the corpus path run for real, and the per-class synthetic fallback decided | `done` | claude-run12-implementer | M |  | W23 | T-RUN-11 | D-06 | C06.12 | — |
-| [T-RUN-EXIT](epics/RUN/tasks/T-RUN-EXIT-run-exit.md) | Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W41 | T-RUN-01, T-RUN-02, T-RUN-03, T-RUN-04, T-RUN-05, T-RUN-06, T-RUN-07, T-RUN-08, T-RUN-09, T-RUN-10, T-RUN-11, T-RUN-12, T-P4-07 | D-06, D-07, D-08, D-10 | — | — |
+| [T-RUN-EXIT](epics/RUN/tasks/T-RUN-EXIT-run-exit.md) | Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W42 | T-RUN-01, T-RUN-02, T-RUN-03, T-RUN-04, T-RUN-05, T-RUN-06, T-RUN-07, T-RUN-08, T-RUN-09, T-RUN-10, T-RUN-11, T-RUN-12, T-P4-07 | D-06, D-07, D-08, D-10 | — | — |
 
 ### [PIPE — CLI pipeline and Lean toolchain seam](epics/PIPE/README.md)
 
@@ -536,8 +540,8 @@ T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T
 | [T-PIPE-08](epics/PIPE/tasks/T-PIPE-08-pin-verify-pipeline-mutation-survivors.md) | Pin the two verify-pipeline mutation survivors: absolute paths are made relative, and a failing second corpus build fails the step | `done` | impl-T-PIPE-08 | S |  | W10 | T-PIPE-04 | D-07 | C07.12 | — |
 | [T-PIPE-09](epics/PIPE/tasks/T-PIPE-09-harden-drt-command-and-seam-tests.md) | Harden the tests T-PIPE-05 left with surviving mutations: the drt command's oracle-build exit code, the profile arithmetic, and seam rule (c); refresh two stale comments | `done` | impl-T-PIPE-09 | S |  | W11 | T-PIPE-05 | D-07, D-12 | C07.13 | — |
 | [T-PIPE-10](epics/PIPE/tasks/T-PIPE-10-fs-free-golden-reader-in-tsir.md) | One golden reader: an fs-free TSIR golden decoder in @ts-lean/tsir replaces the translate tests' private copy and the duplicated goldenFileName | `done` | impl-T-PIPE-10 | S |  | W11 | T-PIPE-05 | D-07, D-12 | C07.14 | — |
-| [T-PIPE-11](epics/PIPE/tasks/T-PIPE-11-scripts-through-the-lean-port.md) ★ | Scripts and check steps that still spawn the resolved lake binary go through the LeanToolchain port; seam rule L1 covers scripts | `todo` | — | M |  | W41 | T-PIPE-06, T-RUN-07 | D-07, D-12 | C07.15 | — |
-| [T-PIPE-EXIT](epics/PIPE/tasks/T-PIPE-EXIT-pipe-exit.md) ★ | Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W42 | T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06, T-PIPE-07, T-PIPE-08, T-PIPE-09, T-PIPE-10, T-PIPE-11 | D-07, D-10, D-12 | — | — |
+| [T-PIPE-11](epics/PIPE/tasks/T-PIPE-11-scripts-through-the-lean-port.md) ★ | Scripts and check steps that still spawn the resolved lake binary go through the LeanToolchain port; seam rule L1 covers scripts | `todo` | — | M |  | W42 | T-PIPE-06, T-RUN-07 | D-07, D-12 | C07.15 | — |
+| [T-PIPE-EXIT](epics/PIPE/tasks/T-PIPE-EXIT-pipe-exit.md) ★ | Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W43 | T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06, T-PIPE-07, T-PIPE-08, T-PIPE-09, T-PIPE-10, T-PIPE-11 | D-07, D-10, D-12 | — | — |
 
 ### [CLAIM — One claim-level judgement](epics/CLAIM/README.md)
 
@@ -601,7 +605,8 @@ T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T
 | [T-CHK-40](epics/CHK/tasks/T-CHK-40-relation-reads-pinned-by-the-sweep.md) | The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each | `todo` | — | S |  | W29 | T-CHK-13, T-CHK-14, T-FLOW-22 | D-09 | C09.43 | — |
 | [T-CHK-41](epics/CHK/tasks/T-CHK-41-trust-scan-catches-the-panic-not-everything.md) | scanAnyTypedValues contains a contained checker panic, not every error: a defect of the scan is thrown | `todo` | — | S |  | W32 | T-CHK-13, T-CHK-23, T-CHK-37 | D-09 | C09.44 | — |
 | [T-CHK-42](epics/CHK/tasks/T-CHK-42-field-callee-call.md) | Calling a function-typed record field directly (`h.run(n)`, `BOX.run(n)`) is refused TSL-E213 (callee does not resolve) although `const run = h.run; run(n)` extracts | `todo` | — | S |  | W34 | T-CHK-41, T-FLOW-23, T-BLT-24, T-BLT-31 | D-09 | C09.45 | — |
-| [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W35 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-31, T-CHK-32, T-CHK-33, T-CHK-34, T-CHK-35, T-CHK-36, T-CHK-37, T-CHK-38, T-CHK-39, T-CHK-40, T-CHK-41, T-CHK-42 | D-09, D-10 | — | — |
+| [T-CHK-43](epics/CHK/tasks/T-CHK-43-mono-inference-agrees-with-typescript.md) | Monomorphization inference differs from TypeScript's in three places (a union argument binds nothing, `T \| undefined` binds the whole union, an inferred literal stays a literal) | `todo` | — | M |  | W30 | T-CHK-14, T-CHK-25 | D-09 | C09.46 | — |
+| [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W35 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-31, T-CHK-32, T-CHK-33, T-CHK-34, T-CHK-35, T-CHK-36, T-CHK-37, T-CHK-38, T-CHK-39, T-CHK-40, T-CHK-41, T-CHK-42, T-CHK-43 | D-09, D-10 | — | — |
 
 ### [OUT — Per-declaration translator outcomes](epics/OUT/README.md)
 
@@ -622,7 +627,7 @@ T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T
 | [T-OUT-13](epics/OUT/tasks/T-OUT-13-constant-before-function-value.md) | A module constant that names a module function as a value (`const HANDLER = ENABLED ? dbl : undefined`) is emitted before the function: Lean `Unknown identifier`, translation reports 0 refused | `done` | impl-out13 | S |  | W26 | T-FLOW-17, T-OUT-11, T-OUT-12 | D-05 | C10.10 | — |
 | [T-OUT-14](epics/OUT/tasks/T-OUT-14-constant-record-lambda-field.md) ★ | A record literal whose block-bodied lambda field is followed by another field does not parse in Lean when it is a module constant, a call or method-call argument, an array element, a nested field, a conditional arm or an assigned value (`unexpected identifier; expected '}'`): translation reports 0 refused | `todo` | — | S |  | W38 | T-OUT-11, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-CHK-25, T-FLOW-25, T-FLOW-26, T-FLOW-27 | D-05 | C10.11 | — |
 | [T-OUT-15](epics/OUT/tasks/T-OUT-15-constant-calls-function.md) | A module constant whose initialiser calls a module function (`export const CALLED: number = dbl(21)`) is refused TSL-E502 as "fallible" although the call is total and pure | `claimed` | impl-out15 | S |  | W27 | T-OUT-13, T-FLOW-18 | D-05 | C10.12 | — |
-| [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) ★ | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W39 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06, T-OUT-07, T-OUT-08, T-OUT-09, T-OUT-10, T-OUT-11, T-OUT-12, T-OUT-13, T-OUT-14, T-OUT-15 | D-05, D-10 | — | — |
+| [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W39 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06, T-OUT-07, T-OUT-08, T-OUT-09, T-OUT-10, T-OUT-11, T-OUT-12, T-OUT-13, T-OUT-14, T-OUT-15 | D-05, D-10 | — | — |
 
 ### [SRC — Value sources](epics/SRC/README.md)
 

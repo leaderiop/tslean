@@ -57,6 +57,7 @@ When BLT is done, adding a built-in means one catalogue row, one `FACADE` entry,
 | C03.41 | Valid TypeScript that translates but Lean rejects: `xs[i] ?? d` with `d: number \| undefined`, `reduce<number \| undefined>` with `??` (TSL-E512), `xs.filter(x => x !== undefined)` (inferred type predicate) | T-BLT-34 |
 | C03.42 | No test fails when a pure element-reading `FACADE` row forgets `elementResult` (T-BLT-15 mutant M13) | T-BLT-34 |
 | C03.43 | An optional chain over a literal `undefined`/`null` receiver emits an untyped `none` that Lean cannot elaborate (`(undefined as {n: number} \| undefined)?.n`); T-FLOW-16 interaction noted | T-BLT-34 |
+| C03.44 | Loud Lean elaboration gap: an empty array literal bound to a typed local is emitted untyped (`xs.length` does not elaborate) | T-BLT-35 |
 
 ## Decisions
 - **D-03, the catalogue design (Option A′).**
