@@ -44,10 +44,8 @@ export const viaFind = (gs: ReadonlyArray<Fn>, t: number, n: number): number => 
 export const findPresent = (n: number): number => viaFind([inc, dbl], 1, n)
 export const findAbsent = (n: number): number => viaFind([inc, dbl], 5, n)
 // (4) a local from a property. A function-typed record field has the error type `TslValue` in Lean (a shape cannot be
-// generic in `ε`), so the reader throws: its own error type is then `TslValue` too (the generic reader is the gap of
-// `recordFieldValue` in refused.ts, option or not).
+// generic in `ε`), so the reader's own error type is `TslValue` too (T-OUT-11), without any `throw`.
 export const viaProperty = (o: { readonly g?: Fn }, n: number): number => {
-  if (n > 1000) throw 7
   const g = o.g
   return g === undefined ? -1 : g(n)
 }

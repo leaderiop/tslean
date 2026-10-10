@@ -87,6 +87,10 @@ export interface ProgramIndex {
   emitOrder(module: string): readonly EmitGroup[]
   /** Declared throws, closed over call and value edges across modules. */
   throws(fn: string): boolean
+  /** The function's `JsResult` error type is fixed to `TsLean.TslValue` (it is not generic in `ε`): it throws (`throws`),
+   * or it reads a function value out of a record field, or writes one typed under its own `ε` into it (a plain
+   * `structure` cannot be generic in `ε`, so the field is `_ → JsResult TslValue _`), closed over call and value edges across modules (T-OUT-11). A superset of `throws`. */
+  fixedError(fn: string): boolean
   /** An `extCall` reachable over call and value edges, across modules. */
   reachesExternal(fn: string): boolean
   /** Every `extCall` of the module's functions and constants. */
@@ -277,6 +281,74 @@ const emittedParts = (decl: Declaration): unknown => ("body" in decl ? [decl.par
 /** What a type declaration names of the program. */
 const typeParts = (decl: TsirTypeDecl): unknown => (decl.k === "record" ? decl.fields : decl.k === "alias" ? decl.target : decl.k === "union" ? decl.variants : [])
 
+/** Does `type` mention a function type, through the containers a value keeps its elements in and through aliases? A
+ * reference to a record, a union or an enum does not: such a value is a plain `structure` whose own fields are the
+ * function-typed places. */
+function mentionsFunction(type: TsirType, types: TypeDecls, seen: Set<string> = new Set()): boolean {
+  switch (type.k) {
+    case "fn":
+      return true
+    case "array":
+      return mentionsFunction(type.elem, types, seen)
+    case "tuple":
+      return type.elems.some((e) => mentionsFunction(e, types, seen))
+    case "option":
+      return mentionsFunction(type.some, types, seen)
+    case "map":
+      return mentionsFunction(type.value, types, seen)
+    case "ref": {
+      const id = String(type.decl)
+      const decl = types.get(id)
+      if (decl === undefined || decl.k !== "alias" || seen.has(id)) return false
+      seen.add(id)
+      return mentionsFunction(decl.target, types, seen)
+    }
+    default:
+      return false
+  }
+}
+
+/** Does `value` (an expression) carry a function that is typed under the declaration's own error type: a local or a
+ * parameter of a function type, or a call of one? Such a function is `_ → JsResult ε _` when the declaration is generic. */
+function carriesLocalFunction(value: unknown, types: TypeDecls): boolean {
+  let found = false
+  JSON.stringify(value, (_key, v: unknown) => {
+    if (!found && v !== null && typeof v === "object" && !Array.isArray(v)) {
+      const node = v as Readonly<Record<string, unknown>>
+      if (node.k === "var" && String(node.ref).startsWith("l:") && node.type !== undefined && mentionsFunction(node.type as TsirType, types)) found = true
+      if (node.k === "call" && String(node.callee).startsWith("l:")) found = true
+    }
+    return v
+  })
+  return found
+}
+
+/** Does the declaration meet the `TsLean.TslValue` error type of a record shape's function-typed field (T-OUT-11)? A
+ * record shape is a plain `structure` with no `ε`, so such a field is `_ → JsResult TslValue _`, and a function whose own
+ * error type is the generic `ε` meets it in two ways:
+ *  - it READS a value that mentions a function type out of a record field (`o.g`, `o.h.g`, `o.gs`), then applies it,
+ *    passes it on or returns it;
+ *  - it WRITES one: a record literal (`{ g: f }`, `{ ...o, g: f }`) whose function-typed field is given a function typed
+ *    under `ε` (a parameter or local of a function type, or a lambda that calls one).
+ * A module function or a lambda that closes over no such function instantiates `ε` at the field and stays generic. */
+function meetsFunctionField(decl: Declaration, types: TypeDecls): boolean {
+  let found = false
+  JSON.stringify(emittedParts(decl), (_key, v: unknown) => {
+    if (!found && v !== null && typeof v === "object" && !Array.isArray(v)) {
+      const node = v as Readonly<Record<string, unknown>>
+      if (node.k === "field" && typeof node.name === "string" && "obj" in node && node.type !== undefined && mentionsFunction(node.type as TsirType, types)) found = true
+      if (Array.isArray(node.fields)) {
+        for (const field of node.fields as readonly unknown[]) {
+          const value = (field as { readonly value?: { readonly type?: TsirType } } | null)?.value
+          if (value?.type !== undefined && mentionsFunction(value.type, types) && carriesLocalFunction(value, types)) found = true
+        }
+      }
+    }
+    return v
+  })
+  return found
+}
+
 /** Index `modules` as ONE program. */
 export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
   const sorted = [...modules].sort((a, b) => byId(a.path, b.path))
@@ -331,6 +403,10 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
   close(reach)
 
   const types: TypeDecls = new Map(sorted.flatMap((m) => m.types.map((d) => [d.id as string, d] as const)))
+  // Fixed error type: a thrower, or a function that meets a function-typed record field, closed over calls and reads (T-OUT-11).
+  const fixed = new Set(throwers)
+  for (const m of sorted) for (const f of m.functions) if (meetsFunctionField(f, types)) fixed.add(f.id as string)
+  close(fixed)
   const facts: ProgramFacts = {
     types,
     constants: new Map(sorted.flatMap((m) => m.constants.map((c) => [c.id as string, c.type] as const))),
@@ -382,6 +458,7 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
     references,
     emitOrder,
     throws: (fn) => throwers.has(fn),
+    fixedError: (fn) => fixed.has(fn),
     reachesExternal: (fn) => reach.has(fn),
     externalUses,
     facts,

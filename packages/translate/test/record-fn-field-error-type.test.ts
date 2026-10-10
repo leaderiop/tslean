@@ -1,0 +1,178 @@
+import { pathToFileURL } from "node:url"
+import { join } from "node:path"
+import { describe, expect, it } from "vitest"
+import type { TsirModule } from "@ts-lean/tsir"
+import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
+import { extractProgram } from "../../front/src/extract.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
+import { indexProgram } from "../src/program.ts"
+import { translate } from "../src/translation.ts"
+import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+
+const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
+const codec = valueCodec(typeTable([]))
+
+/** T-OUT-11 (C10.8, D-05): a record shape is a plain `structure`, so a function-typed field is `_ → JsResult TslValue _`.
+ * A function that reads such a field (and applies it, passes it on or returns it) therefore has the error type
+ * `TslValue`, as does every caller of it; a function that reads no function-typed field stays generic in `ε`. Every
+ * probe is extracted by the front end, translated, and run in the real Lean compiler against a fresh Node run. */
+
+const DIR = "packages/translate/test/fixtures/record-fn-field-error-type"
+const REL = `${DIR}/input.ts`
+
+type Fn = (...args: unknown[]) => unknown
+
+const num = (v: number): string => (Number.isNaN(v) ? "TsLean.JsNum.nan" : Number.isInteger(v) ? `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})` : "TsLean.JsNum.frac")
+function term(v: unknown): string {
+  if (v === undefined || v === null) return "none"
+  if (typeof v === "number") return num(v)
+  if (Array.isArray(v)) return `[${v.map(term).join(", ")}]`
+  throw new Error(`no Lean term for ${String(v)}`)
+}
+
+interface Row {
+  readonly fn: string
+  readonly args: readonly unknown[]
+}
+
+const ROWS: readonly Row[] = [
+  // applied through a local, directly typed, nested, in a closure, in a loop
+  ...[3, 0, -4].map((n) => ({ fn: "localDbl", args: [n] })),
+  ...[3, 0].map((n) => ({ fn: "typedLocalInc", args: [n] })),
+  ...[3, 0].map((n) => ({ fn: "nestedDbl", args: [n] })),
+  ...[3, -2].map((n) => ({ fn: "closureDbl", args: [n] })),
+  ...[0, 4].map((n) => ({ fn: "loopInc", args: [n] })),
+  // narrowed from an optional field, present and absent
+  ...[3, 0].flatMap((n) => [{ fn: "optionalPresent", args: [n] }, { fn: "optionalAbsent", args: [n] }, { fn: "earlyPresent", args: [n] }, { fn: "earlyAbsent", args: [n] }]),
+  // passed to a library callback
+  ...[3, 0].map((n) => ({ fn: "mapDbl", args: [n] })),
+  ...[3, 0].map((n) => ({ fn: "lambdaMapDbl", args: [n] })),
+  // returned, then applied
+  ...[3, 0].map((n) => ({ fn: "returnedApplied", args: [n] })),
+  ...[3, 0].map((n) => ({ fn: "returnedLocalApplied", args: [n] })),
+  // a reader that throws itself, and a field value that throws (Node's thrown value is compared)
+  ...[3, 0].map((n) => ({ fn: "throwingOk", args: [n] })),
+  { fn: "throwingThrows", args: [3] },
+  { fn: "fieldThrows", args: [5] },
+  { fn: "fieldThrows", args: [-5] },
+  // an array and a tuple of functions held by a record
+  ...[3, 0].flatMap((n) => [{ fn: "manyFirstApplied", args: [n] }, { fn: "manyEmpty", args: [n] }, { fn: "manyLoopApplied", args: [n] }, { fn: "pairFirstApplied", args: [n] }]),
+  // the other direction: a function typed under the function's own error type is written into a field, then read back
+  ...[3, 0, -1].flatMap((n) => [{ fn: "storedParam", args: [n] }, { fn: "storedParamLambda", args: [n] }, { fn: "storedTypedLocal", args: [n] }, { fn: "storedInferredLocal", args: [n] }, { fn: "storedUpdate", args: [n] }, { fn: "storedViaCaller", args: [n] }, { fn: "storedLambda", args: [n] }, { fn: "storedModuleFn", args: [n] }, { fn: "storedIntoArray", args: [n] }]),
+  ...[3, -3].map((n) => ({ fn: "storedTernary", args: [n] })),
+  // the closure of the program: a caller of a caller of a reader
+  ...[3, 0].map((n) => ({ fn: "callerOfReader", args: [n] })),
+  // the controls: generic functions, with and without a record in sight
+  { fn: "otherRead", args: [3] },
+  { fn: "plain", args: [3] },
+  { fn: "builtApplied", args: [3] },
+]
+
+const GENERIC = ["dbl", "inc", "noRecord", "readsOther", "buildsOnly", "builtApplied", "plain", "otherRead", "storeLambda", "storeModuleFn", "storeIntoArray", "storedIntoArray"]
+const FIXED = ["viaLocal", "viaTypedLocal", "viaOptional", "viaOptionalEarly", "viaMap", "viaLambdaMap", "returned", "returnedLocal", "viaNested", "viaClosure", "viaLoop", "viaThrowing", "viaThrowingField", "callsReader", "callsReaderTwice", "callerOfReader", "localDbl", "typedLocalInc", "optionalPresent", "optionalAbsent", "earlyPresent", "earlyAbsent", "mapDbl", "lambdaMapDbl", "returnedApplied", "returnedLocalApplied", "nestedDbl", "closureDbl", "loopInc", "throwingOk", "throwingThrows", "fieldThrows", "manyFirst", "manyLoop", "pairFirst", "manyFirstApplied", "manyEmpty", "manyLoopApplied", "pairFirstApplied", "storeParam", "storeParamLambda", "storeTypedLocal", "storeInferredLocal", "storeTernary", "storeUpdate", "callsStore", "storedParam", "storedParamLambda", "storedTypedLocal", "storedInferredLocal", "storedTernary", "storedUpdate", "storedViaCaller", "storedLambda", "storedModuleFn"]
+
+function run(f: Fn, args: readonly unknown[]): { readonly threw: true; readonly value: unknown } | { readonly value: unknown } {
+  try {
+    return { value: f(...args) }
+  } catch (error) {
+    return { threw: true, value: error }
+  }
+}
+
+function guardFor(row: Row, f: Fn, generic: ReadonlySet<string>): string {
+  const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a) => `(${term(a)})`).join(" ")})`
+  const outcome = run(f, row.args)
+  const shown = JSON.stringify(row.args)
+  if ("threw" in outcome) {
+    const json = JSON.stringify(toJson(codec.encodeUntyped(outcome.value)))
+    return `-- ${row.fn}(${shown}) — Node throws ${json}\n#guard (match ${call}.run with | some (.error (.thrown v)) => (TsLean.TslValue.toJson v).compress == ${JSON.stringify(json)} | _ => false)`
+  }
+  return `-- ${row.fn}(${shown}) — Node: ${JSON.stringify(outcome.value)}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${term(outcome.value)}) | _ => false)`
+}
+
+async function extracted(): Promise<{ readonly mod: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string }[] }> {
+  const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  return { mod: program.modules.find((m) => m.path === REL) as TsirModule, outcomes }
+}
+
+function program(mod: TsirModule, guards: readonly string[]): string {
+  const header = HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")
+  return [header, moduleText(mod).join("\n"), `open ${namespacePrefix(REL)}`, ...guards].join("\n")
+}
+
+const id = (name: string): string => `v:${REL}#${name}`
+const errorTypeOf = (translation: ReturnType<typeof translate>, name: string): string | undefined => (translation.declarations.get(id(name)) as { errorType?: string } | undefined)?.errorType
+
+/** The signature line of `def <name> ` in the emitted module. */
+function signatureOf(emitted: string, name: string): string {
+  const start = emitted.indexOf(`def ${name} `)
+  expect(start, `def ${name}`).toBeGreaterThanOrEqual(0)
+  return emitted.slice(start, emitted.indexOf(" :=\n", start))
+}
+
+describe("a function that reads a function value out of a record field has the error type TslValue (T-OUT-11)", () => {
+  it("every function of the fixture is extracted and emitted; the readers and their callers are TslValue, the rest stay generic", async () => {
+    const { mod, outcomes } = await extracted()
+    const translation = translate([mod])
+    for (const o of outcomes.filter((x) => x.decl.startsWith("v:") && x.decl.startsWith(`v:${REL}#`))) {
+      expect({ decl: o.decl, extraction: o.status }).toEqual({ decl: o.decl, extraction: "extracted" })
+      expect({ decl: o.decl, translation: translation.declarations.get(o.decl)?.status }).toEqual({ decl: o.decl, translation: "emitted" })
+    }
+    for (const name of FIXED) expect({ name, errorType: errorTypeOf(translation, name) }).toEqual({ name, errorType: "opaque" })
+    for (const name of GENERIC) expect({ name, errorType: errorTypeOf(translation, name) }).toEqual({ name, errorType: name === "thrower" ? "opaque" : "generic" })
+    // The index says the same, and `throws` stays the thrown-value closure (a reader that never throws is not a thrower).
+    const index = indexProgram([mod])
+    for (const name of FIXED) expect({ name, fixed: index.fixedError(id(name)) }).toEqual({ name, fixed: true })
+    for (const name of GENERIC) expect({ name, fixed: index.fixedError(id(name)) }).toEqual({ name, fixed: false })
+    expect(index.throws(id("viaLocal"))).toBe(false)
+    expect(index.throws(id("viaThrowing"))).toBe(true)
+  })
+
+  it("the control rows keep their text: a function that reads no function-typed field is still `{ε : Type}`, a reader is not", async () => {
+    const { mod } = await extracted()
+    const emitted = moduleText(mod).join("\n")
+    for (const name of ["noRecord", "readsOther", "buildsOnly", "builtApplied", "dbl", "inc"]) expect(signatureOf(emitted, name), name).toMatch(/^def \w+ \{ε : Type\} /)
+    for (const name of ["viaLocal", "viaMap", "returned", "callsReader"]) {
+      const signature = signatureOf(emitted, name)
+      expect(signature, name).not.toContain("{ε : Type}")
+      expect(signature, name).toMatch(/TsLean\.JsResult TsLean\.TslValue /)
+    }
+    // The shape keeps its function-typed field at `TslValue`: it cannot carry `ε`.
+    const shapes = HEADER([mod])
+    expect(shapes).toContain("g : (TsLean.JsNum → TsLean.JsResult TsLean.TslValue TsLean.JsNum)")
+  })
+
+  it("every form elaborates in the real Lean compiler and agrees with Node", { timeout: 900000 }, async () => {
+    const { mod } = await extracted()
+    const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
+    const translation = translate([mod])
+    const generic = new Set(mod.functions.filter((f) => errorTypeOf(translation, f.name) === "generic").map((f) => f.name))
+    const guards = ROWS.map((row) => guardFor(row, exports[row.fn] as Fn, generic))
+    // The rows cover every entry point of the fixture (each function that takes numbers only).
+    const covered = new Set(ROWS.map((r) => r.fn))
+    for (const f of mod.functions) if (f.params.every((p) => p.type.k === "number") && f.result.k === "number") expect(covered.has(f.name) || ["thrower", "dbl", "inc", "noRecord", "viaThrowingField"].includes(f.name) || !f.name.match(/^(local|typed|nested|closure|loop|optional|early|map|lambda|returned|throwing|field|caller|other|plain|built)/), f.name).toBe(true)
+    const result = await lean(program(mod, guards))
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("control: a guard that asserts a wrong value is rejected by the same probe", { timeout: 900000 }, async () => {
+    const { mod } = await extracted()
+    const wrong = "#guard (match (localDbl (TsLean.JsNum.int 3)).run with | some (.ok v) => decide (v = TsLean.JsNum.int 7) | _ => false)"
+    const result = await lean(program(mod, [wrong]))
+    expect(result.status).not.toBe(0)
+  })
+
+  it.each(["viaLocal", "storeParam"])("control: without the change `%s` would be generic in ε, and Lean rejects the module (Type mismatch)", { timeout: 900000 }, async (name) => {
+    const { mod } = await extracted()
+    const text = program(mod, [])
+    // The pre-change emission of the one definition: generic in `ε` (its signature only; the body is untouched).
+    const start = text.indexOf(`def ${name} `)
+    const end = text.indexOf(" :=\n", start)
+    const generic = `${text.slice(0, start)}def ${name} {ε : Type} ${text.slice(start + `def ${name} `.length, end).replaceAll("TsLean.TslValue", "ε")}${text.slice(end)}`
+    expect(generic).not.toBe(text)
+    const result = await lean(generic)
+    expect(result.status).not.toBe(0)
+    expect(result.output).toContain("Type mismatch")
+  })
+})
