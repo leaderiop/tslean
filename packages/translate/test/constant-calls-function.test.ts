@@ -1,0 +1,304 @@
+import { pathToFileURL } from "node:url"
+import { join } from "node:path"
+import { describe, expect, it } from "vitest"
+import type { TsirModule } from "@ts-lean/tsir"
+import { extractProgram } from "../../front/src/extract.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
+import { translate } from "../src/translation.ts"
+import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+
+const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
+
+/** T-OUT-15 (C10.12, D-05, CCR-EL-228): a module constant whose initialiser needs bindings (a call of a module function,
+ * an operation that is a `JsResult`) is a VALUE when everything the initialiser reaches is total and pure: the `def`
+ * runs the `JsResult _root_.Empty` computation and extracts its value, and Lean's kernel checks the computation completes
+ * (`rfl`). Every other binding initialiser is refused (`TSL-E502`) with a detail that names the call. The
+ * shapes below are extracted by the front end, translated, and run in the real Lean compiler against a fresh Node run;
+ * the refused ones are the programs whose JavaScript fails to load or computes what Lean cannot hold. */
+
+const DIR = "packages/translate/test/fixtures/constant-calls-function"
+const REL = `${DIR}/input.ts`
+
+type Fn = (...args: unknown[]) => unknown
+
+async function extracted(dir = DIR): Promise<TsirModule> {
+  const { program } = await extractProgram(`${dir}/tsconfig.json`, { repoRoot: REPO })
+  return program.modules.find((m) => m.path === `${dir}/input.ts`) as TsirModule
+}
+
+const id = (name: string, dir = DIR): string => `v:${dir}/input.ts#${name}`
+
+interface Outcome {
+  readonly status: string
+  readonly code?: string
+  readonly detail?: string
+  readonly because?: string
+}
+const outcomeOf = (mod: TsirModule, name: string, dir = DIR): Outcome => translate([mod]).declarations.get(id(name, dir)) as unknown as Outcome
+
+const num = (v: number): string => (Number.isNaN(v) ? "TsLean.JsNum.nan" : Number.isInteger(v) ? `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})` : "TsLean.JsNum.frac")
+
+function program(mod: TsirModule, guards: readonly string[], rewrite: (text: string) => string = (t) => t): string {
+  const header = HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")
+  return [header, rewrite(moduleText(mod).join("\n")), `open ${namespacePrefix(mod.path)}`, ...guards].join("\n")
+}
+
+/** The 1-based line of `def <name>` (at any indent), by name. */
+function defLines(text: string): ReadonlyMap<string, number> {
+  const found = new Map<string, number>()
+  text.split("\n").forEach((line, i) => {
+    const m = /^\s*def (\w+)(?![\w'])/.exec(line)
+    if (m !== null && !found.has(m[1]!)) found.set(m[1]!, i + 1)
+  })
+  return found
+}
+
+/** The defs below the one that names them (no forward reference, which Lean rejects as `Unknown identifier`). */
+function forwardReferences(text: string, prefix: string): string[] {
+  const at = defLines(text)
+  const bad: string[] = []
+  let current: string | undefined
+  text.split("\n").forEach((line, i) => {
+    const m = /^\s*def (\w+)(?![\w'])/.exec(line)
+    if (m !== null) current = m[1]
+    if (current === undefined) return
+    for (const [name, line0] of at) {
+      if (name === current) continue
+      if (new RegExp(`${prefix.replace(/\./g, "\\.")}\\.${name}(?![\\w'])`).test(line) && line0 > i + 1) bad.push(`${current} (line ${i + 1}) names ${name} (defined at line ${line0})`)
+    }
+  })
+  return bad
+}
+
+/** What JavaScript does when the fixture is loaded: a fresh Node, so a load that throws is observed as the process does. */
+async function nodeLoad(dir: string): Promise<{ readonly status: number | null; readonly stderr: string }> {
+  const cp = (await import("node:child_process")) as unknown as {
+    spawnSync: (cmd: string, args: readonly string[], opts: { readonly encoding: "utf8"; readonly cwd: string }) => { readonly status: number | null; readonly stderr: string }
+  }
+  const proc = process as unknown as { readonly execPath: string }
+  const run = cp.spawnSync(proc.execPath, ["--experimental-strip-types", "--no-warnings", "-e", `import(${JSON.stringify(pathToFileURL(join(REPO, dir, "input.ts")).href)}).then(() => process.exit(0), (e) => { console.error(String(e)); process.exit(3) })`], { encoding: "utf8", cwd: REPO })
+  return { status: run.status, stderr: run.stderr }
+}
+
+/** Constant → Node's value and the Lean term of it. */
+type Row = { readonly name: string; readonly guard: (value: unknown) => string }
+const numberIs = (name: string): Row => ({ name, guard: (v) => `#guard decide (${name} = ${num(v as number)})` })
+const ROWS: readonly Row[] = [
+  ...["CALLED", "APPLIED", "APPLIED_LAMBDA", "CHAINED", "VIA_CHAIN", "HALVED", "TOTAL", "CLAMPED", "TWICE", "SUM", "PLAIN", "FACTOR", "SUM_LIST", "SUM_SET", "NESTED", "FIRST_ABOVE"].map(numberIs),
+  { name: "LABEL", guard: (v) => `#guard decide (LABEL = TsLean.JsString.ofUtf16 ${JSON.stringify(v)})` },
+  { name: "ORDER", guard: (v) => `#guard (ORDER == ${String(v)})` },
+  { name: "RANGE", guard: (v) => `#guard decide (RANGE = [${(v as number[]).map(num).join(", ")}])` },
+  { name: "SOME", guard: (v) => `#guard decide (SOME = ${v === undefined ? "none" : `some ${num(v as number)}`})` },
+  { name: "NONE", guard: (v) => `#guard decide (NONE = ${v === undefined ? "none" : `some ${num(v as number)}`})` },
+  { name: "ORIGIN", guard: (v) => `#guard decide (ORIGIN.x = ${num((v as { x: number }).x)}) && decide (ORIGIN.y = ${num((v as { y: number }).y)})` },
+  // Functions that read a constant that was a call (values at a few arguments)
+  ...[0, 5, -3].flatMap((n) => [
+    { name: "useCalled", guard: (v: unknown) => `#guard (match (useCalled (ε := Empty) ${num(n)}).run with | some (.ok r) => decide (r = ${num(v as number)}) | _ => false)` },
+    { name: "useChain", guard: (v: unknown) => `#guard (match (useChain (ε := Empty) ${num(n)}).run with | some (.ok r) => decide (r = ${num(v as number)}) | _ => false)` },
+  ].map((r) => ({ ...r, arg: n }))),
+]
+
+describe("a constant whose initialiser calls a total, pure module function is a value (T-OUT-15)", () => {
+  it("every declaration is extracted and emitted; the constants that call, or compute, are evaluated in the def", async () => {
+    const mod = await extracted()
+    const translation = translate([mod])
+    expect([...translation.declarations.values()].filter((d) => d.status !== "emitted").map((d) => d.id)).toEqual([])
+    const text = translation.files[translation.modules.get(REL)!.file]!
+    for (const name of ["CALLED", "APPLIED", "APPLIED_LAMBDA", "CHAINED", "VIA_CHAIN", "HALVED", "LABEL", "ORIGIN", "RANGE", "SOME", "NONE", "ORDER", "TOTAL", "CLAMPED", "TWICE", "SUM", "SUM_LIST", "SUM_SET", "NESTED", "FIRST_ABOVE"]) {
+      const lines = text.split("\n")
+      const at = lines.findIndex((l) => new RegExp(`^def ${name}(?![\\w'])`).test(l))
+      expect(at, name).toBeGreaterThanOrEqual(0)
+      const end = lines.findIndex((l, i) => i > at && /^(def|-- TSL|end|namespace)/.test(l))
+      const block = lines.slice(at, end).join("\n")
+      expect(block, name).toContain("_root_.rfl)")
+      expect(block, name).toContain("TsLean.JsResult _root_.Empty")
+    }
+    // Control: a constant with a pure initialiser is the one-line `def` it always was.
+    expect(text).toMatch(/^def FACTOR : TsLean\.JsNum := \(TsLean\.JsNum\.int 3\)$/m)
+    expect(text).toMatch(/^def PLAIN : TsLean\.JsNum := \(TsLean\.JsNum\.int 5\)$/m)
+  })
+
+  it("each constant follows the functions and constants its initialiser names; no forward reference", async () => {
+    const mod = await extracted()
+    const translation = translate([mod])
+    const text = translation.files[translation.modules.get(REL)!.file]!
+    expect(forwardReferences(text, namespacePrefix(REL))).toEqual([])
+    const at = defLines(text)
+    const after = (later: string, earlier: string): void => expect(at.get(later), `${later} after ${earlier}`).toBeGreaterThan(at.get(earlier)!)
+    after("CALLED", "dbl")
+    after("APPLIED", "apply")
+    after("APPLIED", "inc")
+    after("CHAINED", "CALLED")
+    after("VIA_CHAIN", "CHAINED")
+    after("useCalled", "CALLED")
+    after("useChain", "VIA_CHAIN")
+    // Every outcome's `leanLine` is still the line of its own def (T-OUT-12), though a constant now spans lines.
+    const lines = text.split("\n")
+    for (const o of translation.declarations.values()) {
+      if (o.kind === "type" || o.status === "refused") continue
+      const name = o.id.slice(o.id.indexOf("#") + 1)
+      expect(lines[o.leanLine - 1], `${name} at ${o.leanLine}`).toMatch(new RegExp(`^\\s*def ${name}(?![\\w'])`))
+    }
+  })
+
+  it("elaborates in the real Lean compiler and every constant has Node's value", { timeout: 900000 }, async () => {
+    const mod = await extracted()
+    const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, unknown>
+    const guards = ROWS.map((row) => {
+      const arg = (row as { arg?: number }).arg
+      const value = arg === undefined ? exports[row.name] : (exports[row.name] as Fn)(arg)
+      return `-- ${row.name}${arg === undefined ? "" : `(${arg})`} — Node: ${JSON.stringify(value)}\n${row.guard(value)}`
+    })
+    // The rows cover every constant of the fixture.
+    const covered = new Set(ROWS.map((r) => r.name))
+    for (const c of mod.constants) expect(covered.has(c.name), c.name).toBe(true)
+    const result = await lean(program(mod, guards))
+    expect(result.output.split("\n").filter((l) => l.includes("error")).join("\n")).toBe("")
+    expect(result.status).toBe(0)
+  })
+
+  it("control: a wrong value is rejected by the same probe", { timeout: 900000 }, async () => {
+    const mod = await extracted()
+    const result = await lean(program(mod, [`#guard decide (CALLED = ${num(43)})`]))
+    expect(result.status).not.toBe(0)
+  })
+
+  it("control: the proof rejects a computation that does not complete normally (a model failure, divergence), so no value is invented", { timeout: 900000 }, async () => {
+    const mod = await extracted()
+    const text = moduleText(mod).join("\n")
+    const at = text.split("\n").findIndex((l) => l.startsWith("def CALLED "))
+    const block = text.split("\n").slice(at, at + 7)
+    const callLine = block.findIndex((l) => l.includes("let dbl_"))
+    expect(callLine).toBeGreaterThan(0)
+    for (const [label, replacement, message] of [
+      ["a model failure", "let x ← (TsLean.failModel .unsupported : TsLean.JsResult _root_.Empty TsLean.JsNum)", /Application type mismatch/],
+      ["divergence", "let x ← (ExceptT.mk none : TsLean.JsResult _root_.Empty TsLean.JsNum)", /Application type mismatch/],
+    ] as const) {
+      const bad = [...block]
+      bad[callLine] = `      ${replacement}`
+      bad[callLine + 1] = "      pure x"
+      bad[0] = "def BAD : TsLean.JsNum :="
+      const result = await lean(program(mod, []).replace(`\nopen ${namespacePrefix(REL)}`, `\n${bad.join("\n")}\nopen ${namespacePrefix(REL)}`))
+      expect({ label, status: result.status }).not.toEqual({ label, status: 0 })
+      expect(result.output, label).toMatch(message)
+    }
+  })
+})
+
+describe("a binding initialiser that is not a total, pure value is refused TSL-E502, naming why (T-OUT-15)", () => {
+  const dir = `${DIR}/refused`
+
+  it("recursion, a loop, a library effect, a throw, a later declaration and a function-valued result are refused; their readers TSL-E507; the pure constants and the functions are emitted", async () => {
+    const mod = await extracted(dir)
+    const of = (name: string) => outcomeOf(mod, name, dir)
+    const expectRefused = (name: string, detail: RegExp): void => {
+      expect({ name, status: of(name).status, code: of(name).code }).toEqual({ name, status: "refused", code: "TSL-E502" })
+      expect(of(name).detail, name).toMatch(detail)
+    }
+    expectRefused("FACT", /calls `fact`, which is recursive/)
+    expectRefused("SUMMED", /calls `sumTo`, which contains a while loop/)
+    expectRefused("FLOORED", /calls `floorHalf`, which uses the library effect `lib:es\/Math#floor`/)
+    expectRefused("ADDER", /holds a function/)
+    expectRefused("SAFE", /calls `mayThrow`, which may throw/)
+    expectRefused("SAFE_VIA", /calls `viaMayThrow`, which may throw/)
+    expectRefused("LOOP_LAMBDA", /its initialiser contains a while loop/)
+    expectRefused("VIA_FIELD", /meets a function-typed record field/)
+    expectRefused("VIA_CALLEE", /calls `callField`, whose error type is fixed to TslValue/)
+    expectRefused("HOISTED", /reaches `later`, declared after it in the module/)
+    for (const [name, because] of [["useFact", "FACT"], ["useLater", "HOISTED"]] as const) {
+      expect({ name, status: of(name).status, code: of(name).code, because: of(name).because }).toEqual({ name, status: "refused", code: "TSL-E507", because: id(because, dir) })
+    }
+    for (const name of ["PURE", "LIST", "HOLDER", "callField", "apply", "fact", "sumTo", "floorHalf", "adder", "mayThrow", "viaMayThrow", "later"]) expect({ name, status: of(name).status }).toEqual({ name, status: "emitted" })
+    const text = translate([mod]).files[translate([mod]).modules.get(`${dir}/input.ts`)!.file]!
+    expect(text).toMatch(/^-- TSL-E502: constant FACT: has a fallible initialiser \(not a pure term\): it calls `fact`/m)
+  })
+
+  it("Node agrees that these are programs (they load and compute): the refusal is coverage, not a defect of the source", async () => {
+    const e = (await import(pathToFileURL(join(REPO, dir, "input.ts")).href)) as Record<string, unknown>
+    expect([e.FACT, e.SUMMED, e.FLOORED, e.SAFE, e.SAFE_VIA, e.HOISTED, e.LOOP_LAMBDA, e.VIA_FIELD, e.VIA_CALLEE]).toEqual([120, 10, 3, 0, 1, 2, 3, 4, 4])
+    expect((e.ADDER as Fn)(1)).toBe(3)
+  })
+
+  it("the emitted rest of the module elaborates in the real Lean compiler", { timeout: 900000 }, async () => {
+    const mod = await extracted(dir)
+    const result = await lean(program(mod, ["#guard decide (PURE = (TsLean.JsNum.int 3))"]))
+    expect(result.output.split("\n").filter((l) => l.includes("error")).join("\n")).toBe("")
+    expect(result.status).toBe(0)
+  })
+})
+
+describe("a call that reaches an unmodelled library operation is refused (T-OUT-15)", () => {
+  it("`s.indexOf(...)` is an opaque external: the constant that calls the function holding it is TSL-E502", async () => {
+    const dir = `${DIR}/external`
+    const mod = await extracted(dir)
+    const o = outcomeOf(mod, "IDX", dir)
+    expect({ status: o.status, code: o.code }).toEqual({ status: "refused", code: "TSL-E502" })
+    expect(o.detail).toMatch(/calls `idx`, which (reaches an external library operation|may throw)/)
+    const direct = outcomeOf(mod, "DIRECT_EXT", dir)
+    expect({ status: direct.status, code: direct.code }).toEqual({ status: "refused", code: "TSL-E502" })
+    expect(direct.detail).toMatch(/its initialiser calls an external library operation/)
+    const e = (await import(pathToFileURL(join(REPO, dir, "input.ts")).href)) as Record<string, unknown>
+    expect([e.IDX, e.DIRECT_EXT]).toEqual([1, 1])
+  })
+})
+
+describe("a callee in another module is not 'declared after' the constant (T-OUT-15)", () => {
+  it("a module's constants are initialised before the importing module runs: the order rule is the same module's only", async () => {
+    const dir = `${DIR}/cross`
+    const { program } = await extractProgram(`${dir}/tsconfig.json`, { repoRoot: REPO })
+    const translation = translate(program.modules)
+    const b = program.modules.find((m) => m.path === `${dir}/b.ts`)!
+    const a = program.modules.find((m) => m.path === `${dir}/a.ts`)!
+    // The precondition that makes the test mean something: the callee's offset in its file is past the constant's.
+    expect(a.functions.find((f) => f.name === "dbl")!.span.start).toBeGreaterThan(b.constants.find((c) => c.name === "X")!.span.start)
+    expect((translation.declarations.get(`v:${dir}/b.ts#X`) as unknown as Outcome).status).toBe("emitted")
+  })
+})
+
+describe("an effect the TSIR records on a callee blocks the constant (T-OUT-15)", () => {
+  // The front end refuses a function that writes into its parameter, or that is asynchronous, before the translator sees it,
+  // so the facts are set on the extracted TSIR of `dbl` here: the translator's own rule, at its interface.
+  const withEffects = (mod: TsirModule, effects: Record<string, unknown>): TsirModule => ({
+    ...mod,
+    functions: mod.functions.map((f) => (f.name === "dbl" ? ({ ...f, effects: { ...f.effects, ...effects } } as typeof f) : f)),
+  })
+  it("a callee that writes into a parameter, or is asynchronous, makes the call of it in a constant TSL-E502", async () => {
+    const mod = await extracted()
+    const param = mod.functions.find((f) => f.name === "dbl")!.params[0]!.id
+    const mutating = outcomeOf(withEffects(mod, { mutatesParams: [param] }), "CALLED")
+    expect({ status: mutating.status, code: mutating.code }).toEqual({ status: "refused", code: "TSL-E502" })
+    expect(mutating.detail).toMatch(/calls `dbl`, which writes into its parameters/)
+    const asynchronous = outcomeOf(withEffects(mod, { async: true }), "CALLED")
+    expect({ status: asynchronous.status, code: asynchronous.code }).toEqual({ status: "refused", code: "TSL-E502" })
+    expect(asynchronous.detail).toMatch(/calls `dbl`, which is asynchronous/)
+  })
+  it("control: the same module without the facts is emitted", async () => {
+    expect(outcomeOf(await extracted(), "CALLED").status).toBe("emitted")
+  })
+})
+
+describe("a constant whose JavaScript fails to load is never a Lean value (T-OUT-15)", () => {
+  const hazards: ReadonlyArray<readonly [dir: string, name: string, code: string, detail: RegExp, node: RegExp]> = [
+    ["thrower", "BOOM", "TSL-E502", /calls `boom`, which may throw/, /^7$/m],
+    ["late-constant", "EARLY", "TSL-E502", /reaches `LATE`, declared after it/, /ReferenceError.*LATE/],
+    ["late-function", "EARLY", "TSL-E502", /reaches `viaLater`, declared after it/, /ReferenceError.*later/],
+    ["cycle", "A", "TSL-E500", /reference cycle with `f`/, /ReferenceError.*A/],
+  ]
+  for (const [name, constant, code, detail, node] of hazards) {
+    it(`${name}: Node fails to load the module; the constant ${constant} is refused ${code}`, async () => {
+      const dir = `${DIR}/${name}`
+      const loaded = await nodeLoad(dir)
+      expect({ dir, status: loaded.status }).toEqual({ dir, status: 3 })
+      expect(loaded.stderr).toMatch(node)
+      const mod = await extracted(dir)
+      const o = outcomeOf(mod, constant, dir)
+      expect({ status: o.status, code: o.code }).toEqual({ status: "refused", code })
+      expect(o.detail).toMatch(detail)
+      // The text of the module has the refusal line, not a def.
+      const translation = translate([mod])
+      const text = translation.files[translation.modules.get(`${dir}/input.ts`)!.file]!
+      expect(text).toContain(`-- ${code}: constant ${constant}:`)
+      expect(defLines(text).has(constant)).toBe(false)
+    })
+  }
+})

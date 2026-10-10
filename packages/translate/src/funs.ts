@@ -171,8 +171,78 @@ export function isPureBody(fn: TsirFunction): boolean {
   return fn.throws === null && fn.effects.throws === false && fn.effects.libEffects.length === 0
 }
 
-/** A module constant: `def NAME : T := <pure term>`; a fallible initialiser
- * (one that needs bindings) is refused. */
+/** Does the TSIR value contain a node of one of these kinds (`k`)? */
+function containsKind(value: unknown, kinds: ReadonlySet<string>): boolean {
+  if (value === null || typeof value !== "object") return false
+  if (Array.isArray(value)) return value.some((v) => containsKind(v, kinds))
+  const node = value as Readonly<Record<string, unknown>>
+  if (typeof node.k === "string" && kinds.has(node.k)) return true
+  return Object.values(node).some((v) => containsKind(v, kinds))
+}
+
+/** `while`, `for (;;)` and `do … while` are `TsLean.Loop.run`, which Lean does not reduce; a `for…of` is a fold over the
+ * collection, which it does (T-OUT-15 measured both with `rfl`). */
+const LOOP_KINDS: ReadonlySet<string> = new Set(["loop"])
+
+/** T-OUT-15 (C10.12): why the initialiser of constant `constant` cannot be evaluated to a value in its `def` (`null`: it
+ * can). JavaScript evaluates the initialiser once, at module load, in source order. So the initialiser is a value only
+ * when everything it reaches over call and value edges is
+ *
+ *  - a function that cannot fail or hang the load: no `throws` (a throw fails the load of the module), no effect or
+ *    opaque external (no value Lean can hold), no write into a parameter, not recursive and loop-free (a
+ *    `partial_fixpoint` and a `Loop.run` are not reduced by Lean, which checks that the computation
+ *    completes: the `rfl` proof in the `def`);
+ *  - declared BEFORE the constant, when it is a declaration of the same module: the callee is evaluated at the
+ *    constant's place in the load, and a `const` function, or a constant, declared later is still in its temporal dead
+ *    zone (a `ReferenceError`), while the translator orders callee-first and would give a value. (A hoisted
+ *    `function` declaration is not told from an arrow `const` by the TSIR, so it is refused too.)
+ *
+ * Constants it reads are not followed: each is placed, and checked, on its own. The first blocker found, in reference
+ * order, is named. */
+function evaluationBlocker(constant: TsirConst, program: ProgramIndex): string | null {
+  const id = constant.id as string
+  if (containsKind(constant.value, LOOP_KINDS)) return "its initialiser contains a while loop (Lean cannot compute it)"
+  const local = (target: string): string => `\`${target.slice(target.indexOf("#") + 1)}\``
+  const home = program.declaration(id)?.module
+  const scanned = new Set<string>()
+  const recursive = new Set<string>()
+  const seen = new Set<string>([id])
+  const queue = [id]
+  while (queue.length > 0) {
+    const current = queue.shift()!
+    for (const ref of program.references(current)) {
+      if (ref.edge === "external") return `${current === id ? "its initialiser" : local(current)} calls an external library operation that has no model (it has no value Lean can compute)`
+      if (ref.edge !== "call" && ref.edge !== "value") continue
+      const decl = program.declaration(ref.target)
+      if (decl === undefined || decl.kind === "type") continue // a missing declaration is TSL-E507's
+      const name = local(ref.target)
+      if (decl.module === home && decl.node.span.start > constant.span.start) return `it reaches ${name}, declared after it in the module (JavaScript evaluates the initialiser at its place in the load, when ${name} is not yet initialised: a ReferenceError)`
+      if (decl.kind === "constant" || seen.has(ref.target)) continue
+      seen.add(ref.target)
+      const fn = decl.node
+      if (program.throws(ref.target) || fn.throws !== null || fn.effects.throws) return `it calls ${name}, which may throw (JavaScript fails to load the module when an initialiser throws)`
+      if (fn.effects.libEffects.length > 0) return `it calls ${name}, which uses the library effect ${fn.effects.libEffects.map((e) => `\`${String(e)}\``).join(", ")}`
+      if (fn.effects.async) return `it calls ${name}, which is asynchronous`
+      if (program.reachesExternal(ref.target)) return `it calls ${name}, which reaches an external library operation that has no model`
+      if (program.fixedError(ref.target)) return `it calls ${name}, whose error type is fixed to TslValue`
+      if (fn.effects.mutatesParams.length > 0) return `it calls ${name}, which writes into its parameters`
+      if (containsKind(fn.body, LOOP_KINDS)) return `it calls ${name}, which contains a while loop (Lean cannot compute it)`
+      if (!scanned.has(decl.module)) {
+        scanned.add(decl.module)
+        for (const group of program.emitOrder(decl.module)) if (group.recursive) for (const m of group.members) recursive.add(m)
+      }
+      if (recursive.has(ref.target)) return `it calls ${name}, which is recursive (a \`partial_fixpoint\`, not reduced by Lean)`
+      queue.push(ref.target)
+    }
+  }
+  return null
+}
+
+/** A module constant: `def NAME : T := <pure term>`. An initialiser that needs bindings (a call of a module function,
+ * an operation that is a `JsResult`) is a value only when it is total and pure (T-OUT-15, {@link evaluationBlocker}):
+ * the `def` then evaluates the `JsResult Empty` computation and extracts its value (`Option.get` of the run), and
+ * Lean checks, by evaluation (`rfl` proves the run is `some`), that the computation completes normally; every other binding initialiser is refused
+ * (`TSL-E502`), naming why. */
 export function emitConstant(constant: TsirModule["constants"][number], program: ProgramIndex, lean: LeanNames, flowContext: ProgramFlowContext): ConstantEmission {
   const names = lean.forDeclaration(constant.id as string)
   const source = names.source as TsirConst
@@ -180,9 +250,30 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   // A constant has no enclosing function to `return` from: its scope's result is `void` (what a lambda inheriting it
   // coerces to is nothing), exactly the "no result type" an unset field used to mean.
   // A constant that meets a function-typed record field is typed under `TslValue`, not an auto-bound `ε` (T-OUT-11).
-  const errName = program.fixedError(constant.id as string) ? "TsLean.TslValue" : "ε"
+  const fixed = program.fixedError(constant.id as string)
+  const errName = fixed ? "TsLean.TslValue" : "ε"
   const scope: DeclarationScope = { program, lean, names, errName, backward: null, writtenBack: new Set(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(source, flowContext, BUILTIN_FLOW_FACTS) }
   const emitted = emitExpr(value, scope)
-  if (emitted.bindings.length > 0) refuse("TSL-E502", "has a fallible initialiser (not a pure term)")
-  return { lines: [`def ${lean.site(constant.id as string)} : ${tyOf(constant.type, scope)} := ${print(emitted.doc)}`], invented: [...names.invented] }
+  const name = lean.site(constant.id as string)
+  if (emitted.bindings.length === 0) return { lines: [`def ${name} : ${tyOf(constant.type, scope)} := ${print(emitted.doc)}`], invented: [...names.invented] }
+  const refusal = (why: string): never => refuse("TSL-E502", `has a fallible initialiser (not a pure term): ${why}`)
+  const blocker = evaluationBlocker(source, program)
+  if (blocker !== null) refusal(blocker)
+  if (fixed) refusal("its error type is fixed to TslValue (it meets a function-typed record field)")
+  const type = tyOf(constant.type, scope)
+  // The computation runs in `JsResult Empty`: a function that never throws is generic in `ε`, so the calls unify with it.
+  // A name of `ε` in the type or the emission (a function-typed value) would be unbound there.
+  if ([type, ...emitted.bindings, print(emitted.doc)].some((t) => t.includes("ε"))) refusal("its type or emission holds a function (a value of it is not a closed computation)")
+  const inner = [...emitted.bindings, `pure ${print(emitted.doc)}`].flatMap((b) => b.split("\n")).map((l) => `      ${l}`)
+  return {
+    lines: [[
+      `def ${name} : ${type} :=`,
+      "  (_root_.Option.get",
+      "    (((do",
+      ...inner,
+      `    ) : TsLean.JsResult _root_.Empty (${type})).run.bind _root_.Except.toOption)`,
+      "    _root_.rfl)",
+    ].join("\n")],
+    invented: [...names.invented],
+  }
 }

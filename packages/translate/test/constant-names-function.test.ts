@@ -98,14 +98,15 @@ function forwardReferences(text: string, prefix: string): string[] {
 }
 
 describe("a constant that names a function is emitted after it (T-OUT-13)", () => {
-  it("every declaration of the fixture is extracted; all are emitted but the one constant that CALLS a function (TSL-E502, unchanged)", async () => {
+  it("every declaration of the fixture is extracted; all are emitted, the constant that CALLS a function included (a value since T-OUT-15)", async () => {
     const { mod, outcomes } = await extracted()
     const translation = translate([mod])
     for (const o of outcomes.filter((x) => x.decl.startsWith(`v:${REL}#`))) expect({ decl: o.decl, extraction: o.status }).toEqual({ decl: o.decl, extraction: "extracted" })
     const refused = [...translation.declarations.values()].filter((d) => d.status === "refused").map((d) => `${d.id.slice(d.id.indexOf("#") + 1)} ${(d as { code?: string }).code}`)
-    expect(refused).toEqual(["CALLED TSL-E502"])
-    // The refusal line of a constant says so, wherever the constant is placed.
-    expect(translation.files[translation.modules.get(REL)!.file]).toMatch(/^-- TSL-E502: constant CALLED: /m)
+    expect(refused).toEqual([])
+    // T-OUT-15: the constant that calls a total, pure function is a def (evaluated), not a refusal line.
+    expect(translation.files[translation.modules.get(REL)!.file]).not.toMatch(/^-- TSL-E502: constant CALLED: /m)
+    expect(translation.files[translation.modules.get(REL)!.file]).toMatch(/^def CALLED /m)
     for (const name of ["DIRECT", "HANDLER", "OFF", "LAMBDA_ARRAY", "FUNCTIONS", "PICK", "BOX", "BOX2", "PARITY", "CHAIN", "CHAIN2"]) {
       expect({ name, kind: translation.declarations.get(id(name))?.kind, status: translation.declarations.get(id(name))?.status }).toEqual({ name, kind: "constant", status: "emitted" })
     }
@@ -168,6 +169,7 @@ describe("a constant that names a function is emitted after it (T-OUT-13)", () =
       const defined = exports[name] !== undefined
       guards.push(`-- ${name} is ${defined ? "defined" : "undefined"} in Node\n#guard (match (${name} (ε := Empty)) with | some _ => true | none => false) == ${defined}`)
     }
+    guards.push("-- CALLED is dbl(21) = 42 in Node (T-OUT-15)\n#guard decide (CALLED = TsLean.JsNum.int 42)")
     // The rows cover every entry point that takes numbers only.
     const covered = new Set(ROWS.map((r) => r.fn))
     const helpers = new Set(["dbl", "inc", "TWICE", "IN_LAMBDA", "isEven", "isOdd"])

@@ -18,7 +18,7 @@ export const LAMBDA_ARRAY: ReadonlyArray<Fn> = [(n) => inc(n), (n) => dbl(inc(n)
 export const FUNCTIONS: ReadonlyArray<Fn> = [dbl, inc]
 export const PICK: Fn = FUNCTIONS[1] ?? dbl
 export const BOX: Holder = { k: 7, run: dbl }
-// A constant that CALLS a function is not a pure term (TSL-E502, unchanged): the refusal line takes its place after the function.
+// A constant that CALLS a total, pure function is a value, defined after the function (T-OUT-15).
 export const CALLED: number = dbl(21)
 
 // ---- chains ---------------------------------------------------------------------------------------------------------
