@@ -39,9 +39,20 @@ import { probeNativeReads } from "../src/tsapi.ts"
  * `certain`, to `contain` in `tsapi.ts`, to a fixture of this sweep or to the lines the sweep keys must be reviewed with the
  * exhaustive run, which faults EVERY read of the two panic fixture families (one-shot and recurring):
  *
- *   PANIC_SAMPLES=100000 PANIC_FIXTURES=panic,panic-packages pnpm vitest run packages/front/test/lower-panic.test.ts
+ *   PANIC_STATIC=0 PANIC_SAMPLES=100000 PANIC_FIXTURES=panic,panic-packages pnpm vitest run packages/front/test/lower-panic.test.ts
  *
- * Expected cost: over an hour of wall time at load 8-12 (about 11000 extractions); record the wall time and the load average in the handoff of the change under review. A wrap census (`certain(() => X)` -> `(X)`, one at a time) is
+ * (`PANIC_STATIC=0` is required: with a restricted `PANIC_FIXTURES` the "every contained read ... is reached" scan cannot hold, and the
+ * normal suite runs both scans.) One process for all of it is slow and long-lived: sharded by query it is the same work in pieces that
+ * can be re-run, one `PANIC_QUERIES="<query>"` run per adapter query of the sweep (`aliasSymbol`, `symbolAt`, `typeAt`, ..., `?`, the
+ * three `get ... [as ...]` getters), each with the three variables above.
+ *
+ * Measured by the T-CHK-13 reviewer (2026-10-10, branch HEAD `55ad65db`, 36 query shards run one after the other, every sweep test
+ * passed): 2067 s (34.5 min) wall, load average 3.5 to 12.6 over the run (other agents' suites running); the slowest shards `typeAt`
+ * 437 s, `symbolAt` 202 s, `?` 120 s. The unsharded single process was killed twice from outside (after about 23 and 65 minutes, no
+ * failure in its log), so it is not the recommended form. Record the wall time and the load average in the handoff of the change under
+ * review.
+ *
+ * A wrap census (`certain(() => X)` -> `(X)`, one at a time) is
  * run with `PANIC_SITE=src/<file>:<line> PANIC_STATIC=0` (the shipped picks restricted to the wrap), `PANIC_BY_CALLER=1` (first,
  * last and evenly spaced reads of every asking line and its caller; minutes per wrap) and, for a wrap that survives both,
  * `PANIC_SITE_ALL=1 PANIC_SAMPLES=100000` (every read of the line; up to an hour for a hot line).
