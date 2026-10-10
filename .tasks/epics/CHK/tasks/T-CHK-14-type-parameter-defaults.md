@@ -3,9 +3,9 @@ id: T-CHK-14
 title: "Read a type parameter's default through the checker adapter (TS7 names it defaultType): a defaulted generic is monomorphized with its default instead of always refusing TSL-E122"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-chk14
+claimed_at: 2026-10-10T18:39Z
 size: M
 priority: critical-path
 depends_on: [T-CHK-05, T-CHK-07, T-CHK-13, T-SRC-04]
