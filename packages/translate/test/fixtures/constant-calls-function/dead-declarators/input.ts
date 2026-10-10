@@ -1,0 +1,2 @@
+// One statement declares both: they share a span, and JavaScript initialises them left to right, so C reads LATER too early.
+export const C: number = LATER, LATER: number = 5

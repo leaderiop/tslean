@@ -10,3 +10,4 @@ export const C: number = LATER
 export const D: number = C + 1
 export const USE: number = F(2)
 export const FROM_FN: number = readLater()
+export const E1: number = 1, E2: number = E1 + 1

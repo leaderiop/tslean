@@ -189,7 +189,7 @@ const LOOP_KINDS: ReadonlySet<string> = new Set(["loop"])
  * module loads (`null`: none). JavaScript initialises a `const` at its place in the module, so a read of one that starts
  * later is a `ReferenceError` (the temporal dead zone) that fails the load, though Lean, which orders its `def`s
  * callee-first ({@link ProgramIndex.emitOrder}), would define both and give a value. The judgement is therefore by
- * SOURCE position (`span.start`), never by emit order, and it applies to every constant: a pure term (`C = LATER`) as well as
+ * SOURCE position (`span.start`, then the place in the module's list for constants of one statement), never by emit order, and it applies to every constant: a pure term (`C = LATER`) as well as
  * one that needs bindings.
  *
  * What runs at load, and so counts, is decided by position:
@@ -212,12 +212,16 @@ function deadZoneBlocker(constant: TsirConst, program: ProgramIndex): string | n
   const home = program.declaration(id)?.module
   const local = (target: string): string => `\`${target.slice(target.indexOf("#") + 1)}\``
   const walked = new Set<string>([id])
+  // One statement may declare several constants (`export const C = LATER, LATER = 5`): they share a span, so the order
+  // within the module's list (source order) breaks the tie.
+  const declared = new Map<string, number>((program.modules.find((m) => m.path === home)?.constants ?? []).map((c, i) => [c.id as string, i]))
+  const later = (node: TsirConst): boolean => node.span.start > constant.span.start || (node.span.start === constant.span.start && (declared.get(node.id as string) ?? 0) > (declared.get(id) ?? 0))
   let hit: string | null = null
   const reach = (target: string, deep: boolean, via: string | null): void => {
     if (hit !== null || !target.startsWith("v:")) return
     const decl = program.declaration(target)
     if (decl === undefined || decl.kind === "type" || decl.module !== home || target === id) return
-    if (decl.kind === "constant" && decl.node.span.start > constant.span.start) {
+    if (decl.kind === "constant" && later(decl.node)) {
       hit = `it reaches ${local(target)}, declared after it in the module (JavaScript evaluates the initialiser at its place in the load, when ${local(target)} is not yet initialised: a ReferenceError${via === null ? "" : `; reached through ${via}`})`
       return
     }

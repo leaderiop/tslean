@@ -324,6 +324,9 @@ describe("a constant that reaches a constant declared after it is refused TSL-E5
     ["dead-lambda-passed", ["C"], [], /ReferenceError.*LATER/],
     ["dead-lambda-stored", ["C"], [], /ReferenceError.*LATER/],
     ["dead-function-argument", ["C"], [], /ReferenceError.*LATER/],
+    // Constants of one statement share a span: the order within the statement decides.
+    ["dead-declarators", ["C"], [], /ReferenceError.*LATER/],
+    ["dead-declarators-function", ["C"], [], /ReferenceError.*LATER/],
   ]
   for (const [name, refused, readers, node] of hazards) {
     it(`${name}: Node fails to load the module; ${refused.join(", ")} is refused TSL-E502, located at the reading constant`, async () => {
@@ -398,7 +401,7 @@ describe("a constant that reaches a constant declared after it is refused TSL-E5
     const translation = translate([mod])
     expect([...translation.declarations.values()].filter((d) => d.status !== "emitted").map((d) => d.id)).toEqual([])
     const exports = (await import(pathToFileURL(join(REPO, dir, "input.ts")).href)) as Record<string, unknown>
-    const guards = ["LATER", "PICK", "C", "D", "USE", "FROM_FN"].map((name) => `-- ${name} — Node: ${JSON.stringify(exports[name])}\n#guard decide (${name} = ${num(exports[name] as number)})`)
+    const guards = ["LATER", "PICK", "C", "D", "USE", "FROM_FN", "E1", "E2"].map((name) => `-- ${name} — Node: ${JSON.stringify(exports[name])}\n#guard decide (${name} = ${num(exports[name] as number)})`)
     const result = await lean(program(mod, guards))
     expect(result.output.split("\n").filter((l) => l.includes("error")).join("\n")).toBe("")
     expect(result.status).toBe(0)
