@@ -126,7 +126,7 @@ describe("statement emission", () => {
     const tryOf = (body: readonly TsirStmt[], finalizer: readonly TsirStmt[] | null = null) =>
       stmt({ k: "try", body, catchBinding: null, handler: [call], finalizer })
     const returned = lines([tryOf([stmt({ k: "return", value: lit(1) })])], RETURNS_NUM)
-    expect(returned[0]).toMatch(/^let try_\d+ ← TsLean\.tryCatch$/)
+    expect(returned[0]).toMatch(/^let try_\d+ : TsLean\.Loop\.Ctl TsLean\.JsNum ← TsLean\.tryCatch$/)
     expect(returned).toContain("        return (TsLean.Loop.Ctl.ret (TsLean.JsNum.int 1))")
     expect(returned.join("\n")).toMatch(/\n\| \.ret (ret_\d+) =>\n {4}return \1\n\| _ => pure \(\)\nTsLean\.failModel TsLean\.ModelError\.unsupported$/)
     const finalized = lines([tryOf([call], [call])])

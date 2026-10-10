@@ -15,6 +15,7 @@ touches:
   - "packages/translate/test/switch-default-only.test.ts"
   - "packages/front/test/fixtures/switch-clause-exits/sweep-generator.ts"
   - "lean/TsLean/Examples/EmittedLoops.lean"
+  - "packages/translate/test/stmt.test.ts"
 kpis: []
 adrs: []
 evidence: []
