@@ -212,15 +212,6 @@ const BOUNDED: ReadonlyArray<{ readonly file: string; readonly call: string; rea
   { file: "packages/cli/src/lean/discovery.ts", call: 'join(home, ...ELAN_REL.split("/"))', why: "the segments of a constant relative path" },
   { file: "packages/cli/src/lean/source-scan.ts", call: 'join(dir, ...module.split("."))', why: "the dotted components of one Lean module name, which is a file path" },
   { file: "packages/tsir/src/bulk.ts", call: "String.fromCharCode(...units.slice(i, i + CHUNK))", why: "at most CHUNK (4096) arguments by construction" },
-  // `packages/front/src/lower/module.ts` is T-CHK-14's file while it is in flight (PROTOCOL §3.4): its nine spreads of the
-  // per-function diagnostics and externals are converted by T-CHK-44 (C09.47), which depends on T-CHK-14.
-  ...[
-    "moduleDiagnostics.push(...lowered.diagnostics)",
-    "programDiagnostics.push(...moduleDiagnostics)",
-    "diagnostics.push(...ctx.diagnostics.slice(before))",
-    "externals.push(...lowered.externals)",
-    "externals.push(...constExternals)",
-  ].map((call) => ({ file: "packages/front/src/lower/module.ts", call, why: "pending T-CHK-44 (C09.47): per-function lists, converted when T-CHK-14 (the file's other open task) has merged" })),
   ...[
     "fc.constantFrom(...SPECIAL_NUMBERS)",
     "fc.constantFrom(...ASTRAL_CHARS)",
@@ -268,6 +259,37 @@ describe("the bounded-stack helpers (T-CHK-16)", () => {
     expect(minOf(new Set([3, 9, 2]))).toBe(Math.min(3, 9, 2))
     expect(fromCharCodes([72, 105, 0xd83d, 0xde00])).toBe(String.fromCharCode(72, 105, 0xd83d, 0xde00))
     expect(fromCharCodes([])).toBe("")
+  })
+
+  it("keep the engine's edge semantics: NaN poisons, -0 under +0, units past 0xFFFF wrap, a surrogate pair split by a chunk boundary joins (reviewer)", () => {
+    expect(maxOf([1, Number.NaN, 3])).toBeNaN()
+    expect(minOf([1, Number.NaN, 3])).toBeNaN()
+    expect(Object.is(maxOf([-0, 0]), Math.max(-0, 0))).toBe(true)
+    expect(Object.is(maxOf([0, -0]), Math.max(0, -0))).toBe(true)
+    expect(Object.is(minOf([0, -0]), Math.min(0, -0))).toBe(true)
+    expect(Object.is(minOf([-0, 0]), Math.min(-0, 0))).toBe(true)
+    expect(maxOf([Infinity, 1])).toBe(Infinity)
+    expect(minOf([-Infinity, 1])).toBe(-Infinity)
+    const odd = [0x1f600, 0x10000, -1, 65536 + 97, 1.5, Number.NaN, 2 ** 40, -(2 ** 33) + 66]
+    expect(fromCharCodes(odd)).toBe(String.fromCharCode(...odd))
+    // a surrogate pair straddling every chunk boundary (4095|4096, 8191|8192) is the same string as the spread form
+    const pair = (at: number): number[] => {
+      const units = Array.from({ length: 9000 }, () => 97)
+      units[at] = 0xd83d
+      units[at + 1] = 0xde00
+      return units
+    }
+    for (const at of [4095, 8191, 0, 8998]) expect(fromCharCodes(pair(at))).toBe(String.fromCharCode(...pair(at)))
+    expect(Array.from(fromCharCodes(pair(4095)))).toHaveLength(8999)
+    // a deterministic pseudo-random sweep against the spread forms
+    let seed = 12345
+    const next = (): number => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff), seed)
+    for (let round = 0; round < 200; round++) {
+      const xs = Array.from({ length: next() % 40 }, () => [next() % 7 === 0 ? Number.NaN : (next() % 2001) - 1000, -0, 0][next() % 3 === 0 ? 1 + (next() % 2) : 0]!)
+      expect(Object.is(maxOf(xs), Math.max(...xs))).toBe(true)
+      expect(Object.is(minOf(xs), Math.min(...xs))).toBe(true)
+      expect(fromCharCodes(xs)).toBe(String.fromCharCode(...xs))
+    }
   })
 })
 

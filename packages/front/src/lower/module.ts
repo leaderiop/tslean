@@ -17,7 +17,7 @@ import type {
   TsirType,
   TsirTypeDecl,
 } from "@ts-lean/tsir"
-import { walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
+import { pushAll, walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
 import { certain, InfiniteLiteralTypeError, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { TupleElementKind, TypeRef } from "../tsapi.ts"
 import type { Node, SignatureRef, SourceFile, VariableStatement } from "../tsapi.ts"
@@ -294,7 +294,7 @@ export function buildProgram(
     // (`ref`) and never re-expanded until the depth bound.
     collectTypeDecls(context.types, [file])
     const lowered = lowerModuleDeclarations(context, file, rel)
-    moduleDiagnostics.push(...lowered.diagnostics)
+    pushAll(moduleDiagnostics, lowered.diagnostics)
     const types = typeDeclarations(context)
     // T-P0-28: type-collection refusals (unmappable field, refused
     // dependency, index signature, class, enum, alias) are diagnostics of
@@ -310,7 +310,7 @@ export function buildProgram(
       externals: lowered.externals,
       assumptions: moduleAssumptions,
     })
-    programDiagnostics.push(...moduleDiagnostics)
+    pushAll(programDiagnostics, moduleDiagnostics)
   }
 
   const closed = closeOverRefusedDependencies(modules, outcomes, programDiagnostics, repoRoot)
@@ -592,7 +592,7 @@ function lowerModuleDeclarations(ctx: LowerContext, file: Node, rel: string): Lo
     const outcome = containFailure(ctx, statement, rel, functions, constants, externals, () => lowerTopLevel(ctx, statement, rel, functions, constants, externals))
     // No binding outlives the declaration that made it (T-P0-54).
     if (ctx.locals.size !== 0) bug(`${ctx.locals.size} local binding(s) outlived the top-level declaration ${name} of ${rel}`)
-    diagnostics.push(...ctx.diagnostics.slice(before))
+    pushAll(diagnostics, ctx.diagnostics.slice(before))
     for (const entry of outcome) outcomes.push({ ...entry, span: span(ctx, statement) })
     void name
   }
@@ -856,7 +856,7 @@ function lowerFunctionDeclaration(
     return [{ decl: `v:${rel}#${name}`, status: "refused", codes: [lowered.code as DiagnosticCode] }]
   }
   functions.push(lowered.function)
-  externals.push(...lowered.externals)
+  pushAll(externals, lowered.externals)
   const codes = uniqueCodes(lowered.diagnostics)
   return [{ decl: `v:${rel}#${name}`, status: "extracted", codes }]
 }
@@ -937,7 +937,7 @@ function lowerGenericInstances(
       continue
     }
     functions.push(lowered.function)
-    externals.push(...lowered.externals)
+    pushAll(externals, lowered.externals)
     outcomes.push({ decl: instance.id, status: "extracted", codes: uniqueCodes(lowered.diagnostics) })
   }
   return outcomes
@@ -1199,7 +1199,7 @@ function lowerModuleConst(
         continue
       }
       functions.push(lowered.function)
-      externals.push(...lowered.externals)
+      pushAll(externals, lowered.externals)
       outcomes.push({ decl: id, status: "extracted", codes: uniqueCodes(lowered.diagnostics) })
       continue
     }
@@ -1252,7 +1252,7 @@ function lowerModuleConst(
       value: lowered,
       span: span(ctx, statement),
     })
-    externals.push(...constExternals)
+    pushAll(externals, constExternals)
     outcomes.push({ decl: id, status: "extracted", codes: [] })
   }
   return outcomes
@@ -1344,7 +1344,7 @@ function lowerClass(
       return [{ decl: `v:${rel}#${name}.${method.name}`, status: "refused", codes: [lowered.code as DiagnosticCode] }]
     }
     functions.push(lowered.function)
-    externals.push(...lowered.externals)
+    pushAll(externals, lowered.externals)
     methodOutcomes.push({ decl: `v:${rel}#${name}.${method.name}`, status: "extracted", codes: uniqueCodes(lowered.diagnostics) })
   }
   return [{ decl: typeId, status: "extracted", codes: [] }, ...methodOutcomes]
@@ -1385,7 +1385,7 @@ function lowerServiceClass(
       continue
     }
     functions.push(lowered.function)
-    externals.push(...lowered.externals)
+    pushAll(externals, lowered.externals)
     outcomes.push({ decl, status: "extracted", codes: uniqueCodes(lowered.diagnostics) })
   }
   return outcomes

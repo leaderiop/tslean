@@ -22,6 +22,7 @@ touches:
   - "packages/front/src/registry/index.ts"
   - "packages/front/src/lower/stmt.ts"
   - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/module.ts"
   - "packages/front/src/ownership/params.ts"
   - "packages/tsir/src/flows.ts"
   - "packages/tsir/src/bulk.ts"

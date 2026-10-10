@@ -14,17 +14,18 @@ export function pushAll<T>(target: T[], items: Iterable<T>): void {
   for (const item of items) target.push(item)
 }
 
-/** The greatest of `items`; `-Infinity` when empty, like `Math.max()`. The bounded-stack `Math.max(...items)`. */
+/** The greatest of `items`; `-Infinity` when empty, `NaN` when any item is `NaN`, `+0` over `-0`: exactly `Math.max()` /
+ *  `Math.max(...items)` (each step is `Math.max`, so the semantics are the engine's, not a reimplementation). */
 export function maxOf(items: Iterable<number>): number {
   let best = -Infinity
-  for (const item of items) if (item > best) best = item
+  for (const item of items) best = Math.max(best, item)
   return best
 }
 
-/** The least of `items`; `Infinity` when empty, like `Math.min()`. The bounded-stack `Math.min(...items)`. */
+/** The least of `items`; `Infinity` when empty, `NaN` when any item is `NaN`, `-0` under `+0`: exactly `Math.min(...items)`. */
 export function minOf(items: Iterable<number>): number {
   let best = Infinity
-  for (const item of items) if (item < best) best = item
+  for (const item of items) best = Math.min(best, item)
   return best
 }
 
