@@ -59,3 +59,9 @@ export function callWithAny(): void {
 export function callWithAnyOk(): void {
   s.withAny((x: number) => ({ length: x }))
 }
+
+// An ambient constant with an initializer used as a computed key and as a value: refused as a host constant, never lowered with its value.
+export const hostKey = (v: number): { readonly n: number } => ({ [s.KEYLIT]: v })
+export const hostNum = (v: number): number => v + s.NUMLIT
+export const hostKey2 = (v: number): { readonly n: number } => ({ [s.KEYLIT2]: v })
+export const hostNum2 = (v: number): number => v + s.NUMLIT2

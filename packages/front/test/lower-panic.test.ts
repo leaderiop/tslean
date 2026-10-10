@@ -585,9 +585,10 @@ const SURVIVORS: readonly Survivor[] = [
     text: "all four callers (the conditional, the spread merge, the array literal, `contextualRecordFor` of an object literal) ask for the contextual type only after `typeAt(node)` was unmappable, and every one of them refuses (the embedded diagnostic, or TSL-E214 \"object literal without a mapped record type\") when it answers undefined: a miss can only refuse. Attempts (`panic-survivors`: `mkOpt`, `mkOpt2`, `arrOpt`, `callOpt`, `spreadOpt`, `holdOpt`; `partialLit` of `panic`): no violation",
   },
   {
-    key: "expr.ts:1431", how: "proof",
+    key: "expr.ts:1431", how: "fixture",
     sites: ["src/lower/expr.ts|if (declaration === undefined || certain(() => ctx.adapter.sourceFileOf(declaration))?.fileName.endsWith(\".d.ts\") === true) return undefined"],
-    text: "a miss reads a declaration of a `.d.ts` as in-program; a host constant has no initializer in a declaration file, so `constInitializerOf` finds none and the key refuses (TSL-E214), the answer the `.d.ts` branch gives; an in-program declaration is never a `.d.ts`, so a miss on it changes nothing. Attempts: `panic`, `expr`, `literal-node-text`, `module-statements`, every read: no violation",
+    check: { target: "panic-packages/rest", decl: "input.ts#hostKey2", outcome: "refused:TSL-E214" },
+    text: "`panic-packages/rest` `hostKey2` (reviewer counter-fixture to the T-CHK-13 proof \"a host constant has no initializer\"): a declaration file may hold `export const KEYLIT2 = \"n\"` with a literal initializer and no `declare` keyword (the file is ambient as a whole). With the source-file read lost the `.d.ts` test is skipped, the declaration is read as in-program and the key lowers with the host's value (`{ [s.KEYLIT2]: v }` is extracted instead of refused TSL-E214). The `declare const` form (`hostKey`) is caught by the `declare` modifier test that follows, so it does not discriminate",
   },
   {
     key: "types.ts:744", how: "fixture", sites: ["src/types.ts|const flat = members.flatMap((member) => certain(() => ctx.adapter.unionParts(member)))"],
@@ -659,6 +660,8 @@ const NAMED_KILLS: readonly NamedKill[] = [
   // The parameter symbols and the return type of a signature (`String#replace`'s callback parameter, `replaceCallback`).
   { site: "src/types.ts|const type = certain(() => ctx.adapter.typeOfSymbol(parameter))", target: "panic", read: 24, sticky: false },
   { site: "src/types.ts|const returnType = certain(() => shape.returnType)", target: "panic", read: 20, sticky: false },
+  // The source file of a constant's declaration (a package declaration file holds `export const K = "n"` with an initializer): a lost read makes a host constant in-program (`hostKey2`).
+  { site: "src/lower/expr.ts|if (declaration === undefined || certain(() => ctx.adapter.sourceFileOf(declaration))?.fileName.endsWith(\".d.ts\") === true) return undefined", target: "panic-packages/rest", read: 0, sticky: true },
 ]
 
 describe("named kills: the wraps the sampled sweep does not pick (T-CHK-13)", () => {

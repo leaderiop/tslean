@@ -18,3 +18,9 @@ export declare function withCallablePass(cb: { (n: { readonly length: number }):
 export declare function withOverloads(cb: { (): { readonly length: number }; (n: number): { readonly length: number } }): void
 // A callback with an `any` parameter: the mapper has no type for it, so the relation walks its signature (the `String#replace` shape) and the callback's declared result.
 export declare function withAny(cb: (x: any) => { readonly length: number }): void
+// An ambient constant WITH a literal initializer (valid in a declaration file): a host constant, not the program's.
+export declare const KEYLIT = "n"
+export declare const NUMLIT = 5
+// The same without `declare` (a declaration file is ambient as a whole, so `export const` needs no modifier): no `declare` keyword to fall back on.
+export const KEYLIT2 = "n"
+export const NUMLIT2 = 6
