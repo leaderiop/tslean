@@ -209,6 +209,18 @@ describe("a program with no constant that names a function is unchanged (T-OUT-1
   })
 })
 
+describe("a dependent constant that precedes its dependency in the source (T-OUT-13)", () => {
+  it("a constant that reaches a function only through a LATER constant is still placed after the function, and the independent constants keep their place first", async () => {
+    const dir = `${DIR}/reverse`
+    const { mod } = await extracted(dir)
+    const order = indexProgram([mod]).emitOrder(`${dir}/input.ts`).map((g) => g.members.map((m) => m.slice(m.indexOf("#") + 1)))
+    expect(order).toEqual([["ON"], ["Z"], ["Y"], ["f"], ["h"], ["C1"], ["C2"], ["useC2"]])
+    const translation = translate([mod])
+    const text = translation.files[translation.modules.get(`${dir}/input.ts`)!.file]!
+    expect(forwardReferences(text, namespacePrefix(`${dir}/input.ts`))).toEqual([])
+  })
+})
+
 describe("a constant on a reference cycle with a function is refused, located (T-OUT-13)", () => {
   const cycle = `${DIR}/cycle`
   it("Lean has no mutual definition of a value with a function: the constants are TSL-E500, their readers TSL-E507, the rest is emitted", async () => {
