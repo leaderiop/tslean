@@ -17,17 +17,19 @@
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 70 % |
 | [CHK](epics/CHK/README.md) | 15 | 2 | 0 | 0 | 0 | 0 | 25 | 0 | 42 | 60 % |
-| [OUT](epics/OUT/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 10 | 0 | 15 | 85 % |
+| [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 15 | 88 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 64 | 4 | 0 | 0 | 0 | 0 | 149 | 0 | 217 | 77 % |
+| **all** | 64 | 3 | 0 | 0 | 0 | 0 | 150 | 0 | 217 | 77 % |
 
-Sizes: S = 129, M = 66, L = 22 · remaining effort ≈ 59 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 129, M = 66, L = 22 · remaining effort ≈ 58.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-OUT-13](epics/OUT/tasks/T-OUT-13-constant-before-function-value.md) | A module constant that names a module function as a value (`const HANDLER = ENABLED ? dbl : undefined`) is emitted before the function: Lean `Unknown identifier`, translation reports 0 refused |  | S | translate | — |
 
 ## 3. External waits
 
@@ -276,7 +278,7 @@ _None._
 | C10.5 | Translator unit tests pass `{fresh}` only and assert substrings; about 20 test files spaw… | T-OUT-01 (`done`) | closed |
 | C10.6 | Packages and scripts deep-import `packages/translate/src/*`: `cli/corpus.ts`, `cli/comman… | T-OUT-02 (`done`) | closed |
 | C10.7 | **Crash (emitter throw on valid TypeScript).** `emitSpreadMerge` folds the sources left t… | T-OUT-08 (`done`) | closed |
-| C10.8 | **Ill-typed Lean, no refusal (loud).** A function that applies a function value read from… | T-OUT-11 (`claimed`) | open |
+| C10.8 | **Ill-typed Lean, no refusal (loud).** A function that applies a function value read from… | T-OUT-11 (`done`) | closed |
 | C10.9 | **Wrong source-map line (no wrong value).** `assembleFunctions#place` records `sites.set(… | T-OUT-12 (`done`) | closed |
 | C10.10 | **Ill-typed Lean, no refusal (loud).** A module constant whose initialiser names a module… | T-OUT-13 (`todo`) | open |
 | C10.11 | **Ill-typed Lean, no refusal (loud).** A module constant whose initialiser is a record li… | T-OUT-14 (`todo`) | open |
@@ -317,7 +319,7 @@ _None._
 - **W22** — T-TRK-30 ✓, T-RUN-11 ✓, T-CHK-22 ✓, T-OUT-08 ✓
 - **W23** — T-TRK-32 ✓, T-FLOW-16 ✓, T-RUN-12 ✓, T-CHK-31 ✓, T-CHK-32 ✓
 - **W24** — T-FLOW-17 ✓, T-FLOW-20 ✓, T-CHK-33 ✓
-- **W25** — T-CHK-13, T-CHK-34 ✓, T-OUT-11, T-OUT-12 ✓
+- **W25** — T-CHK-13, T-CHK-34 ✓, T-OUT-11 ✓, T-OUT-12 ✓
 - **W26** — T-FLOW-18, T-PIPE-06, T-CHK-14, T-CHK-36, T-OUT-13
 - **W27** — T-TRK-03, T-RUN-09, T-CHK-15, T-CHK-16
 - **W28** — T-TRK-19, T-FLOW-22, T-PIPE-07
@@ -611,7 +613,7 @@ T-CHK-13 → T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T
 | [T-OUT-08](epics/OUT/tasks/T-OUT-08-emission-never-throws.md) | translate() never throws an emitExpr invariant on valid TypeScript: a spread merge with an optional source lowers correctly, and the emission-throw sweep pins the class | `done` | impl-T-OUT-08 | M | soundness | W22 | T-FLOW-05, T-FLOW-06, T-VAL-05, T-OUT-03, T-BLT-15 | D-05 | C10.7 | — |
 | [T-OUT-09](epics/OUT/tasks/T-OUT-09-receiver-mutation-reads-idname.md) | receiver-mutation.ts names a local through idName (the numbered-local message defect), and the T-OUT exit greps cover .indexOf(":") parses | `todo` | — | S |  | W30 | T-OUT-05, T-BLT-08, T-BLT-11, T-BLT-29, T-SRC-04, T-PIPE-07, T-CHK-23 | D-05, D-10 | C05.3 | — |
 | [T-OUT-10](epics/OUT/tasks/T-OUT-10-smt-symbol-vs-tsir-id-review.md) | Verify that smt/names.ts decodeSymbol can never confuse a TSIR id with an SMT symbol (round-trip property test, fix if not) | `done` | impl-T-OUT-10 | S | soundness | W19 | T-OUT-05, T-RUN-05 | D-05, D-10 | C05.3 | — |
-| [T-OUT-11](epics/OUT/tasks/T-OUT-11-record-fn-field-error-type.md) | A function that calls a record field of function type is emitted generic in `ε` while the field's Lean type is `JsResult TslValue _`: Lean rejects it (`Type mismatch`), translation reports 0 refused | `claimed` | impl-T-OUT-11 | S |  | W25 | T-FLOW-17 | D-05 | C10.8 | — |
+| [T-OUT-11](epics/OUT/tasks/T-OUT-11-record-fn-field-error-type.md) | A function that calls a record field of function type is emitted generic in `ε` while the field's Lean type is `JsResult TslValue _`: Lean rejects it (`Type mismatch`), translation reports 0 refused | `done` | impl-T-OUT-11 | S |  | W25 | T-FLOW-17 | D-05 | C10.8 | — |
 | [T-OUT-12](epics/OUT/tasks/T-OUT-12-multi-line-constant-line-sites.md) | A module constant whose initialiser needs a `do` block shifts the `leanLine` of every later declaration: the outcomes and the source map point into the constant's body | `done` | claude-out12-implementer | S |  | W25 | T-FLOW-17 | D-05 | C10.9 | — |
 | [T-OUT-13](epics/OUT/tasks/T-OUT-13-constant-before-function-value.md) | A module constant that names a module function as a value (`const HANDLER = ENABLED ? dbl : undefined`) is emitted before the function: Lean `Unknown identifier`, translation reports 0 refused | `todo` | — | S |  | W26 | T-FLOW-17, T-OUT-11, T-OUT-12 | D-05 | C10.10 | — |
 | [T-OUT-14](epics/OUT/tasks/T-OUT-14-constant-record-lambda-field.md) ★ | A module constant record literal whose block-bodied lambda field is followed by another field does not parse in Lean (`unexpected identifier; expected '}'`): translation reports 0 refused | `todo` | — | S |  | W38 | T-OUT-11, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-CHK-25, T-FLOW-25, T-FLOW-26, T-FLOW-27 | D-05 | C10.11 | — |
