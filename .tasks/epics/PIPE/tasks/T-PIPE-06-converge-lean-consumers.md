@@ -3,7 +3,7 @@ id: T-PIPE-06
 title: "Every Lean consumer goes through the `cli/src/lean` leaf module; check step 82 enforces L1–L5"
 phase: PIPE
 lane: evidence
-status: claimed
+status: in-progress
 owner: impl-PIPE-06
 claimed_at: 2026-10-10T18:39Z
 size: S
@@ -20,6 +20,10 @@ touches:
   - "packages/translate/test/spread-merge.test.ts"
   - "packages/front/test/adapter-effect.test.ts"
   - "scripts/check-lean-seam.mjs"
+  - "packages/translate/test/oracle-post-state.test.ts"
+  - "packages/cli/test/cross-module-ref.test.ts"
+  - "packages/cli/test/axiom-audit.test.ts"
+  - "packages/cli/test/lean-toolchain.test.ts"
   - ".plan/ARCHITECTURE.md"
 kpis: []
 adrs: [ADR-EL-002, ADR-EL-003]

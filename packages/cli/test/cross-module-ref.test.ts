@@ -1,9 +1,9 @@
-import { execFileSync, spawnSync } from "node:child_process"
+import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
-import { resolveLake } from "../src/lean/index.ts"
+import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { afterAll, describe, expect, it } from "vitest"
 import type { TsirModule, TsirTypeDecl } from "@ts-lean/tsir"
 import { ProjectRefused, leanCorpusFiles } from "../src/corpus.ts"
@@ -21,7 +21,6 @@ import { ProjectRefused, leanCorpusFiles } from "../src/corpus.ts"
 const REPO = resolve(import.meta.dirname, "../../..")
 const CLI = join(REPO, "packages/cli/src/main.ts")
 const ENV = (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>> } }).process.env
-const LAKE = resolveLake().path
 
 function runCli(args: readonly string[]): { code: number; stdout: string; stderr: string } {
   try {
@@ -69,9 +68,10 @@ function verify(project: string): { readonly r: ReturnType<typeof runCli>; reado
 
 /** `lake env lean` on `text` in the generated workspace: exit status and output. */
 function leanIn(ws: string, text: string): { readonly status: number | null; readonly output: string } {
-  writeFileSync(join(ws, "Probe.lean"), text)
-  const run = spawnSync(LAKE, ["env", "lean", "Probe.lean"], { cwd: ws, encoding: "utf8", timeout: 300000 })
-  return { status: run.status, output: `${run.stdout}${run.stderr}` }
+  const run = processToolchain(resolveLake(), { timeoutMs: 300000 }).elaborate(ws, { name: "Probe", file: "Probe.lean", text })
+  const rows = [...run.diagnostics.map((d) => `${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`), ...run.lines]
+  const output = rows.length === 0 ? "" : `${rows.join("\n")}\n`
+  return { status: run.exit, output }
 }
 
 /** One value to compare: a constant, or a function applied to numbers. */

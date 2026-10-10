@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from "node:child_process"
+import { spawn } from "node:child_process"
 import type { OracleChild } from "node:child_process"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -7,7 +7,6 @@ import { createInterface } from "node:readline"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { fromJson, programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
 import type { TsirExpr, ValueCodec } from "@ts-lean/tsir"
-import { resolveLake } from "../../cli/src/lean/index.ts"
 import { openTsRunner } from "../../drt/src/tsrunner.ts"
 import type { TsOutcome } from "../../drt/src/tsrunner.ts"
 import { moduleNamespace } from "../src/lean-names.ts"
@@ -15,7 +14,7 @@ import { translate } from "../src/translation.ts"
 import type { OracleEntry } from "../src/oracle.ts"
 import { C, COUNTER, MODULE, REL, TYPES, bumpCounter, call, cn, e, fn, lit, local, ret } from "./support/backward-module.ts"
 import { moduleOf } from "./support/translate-one.ts"
-import { REPO, moduleText } from "./support/lean-probe.ts"
+import { REPO, leanBuild, moduleText } from "./support/lean-probe.ts"
 
 /* T-RUN-06 (ADR-EL-012, ADR-EL-014, EL-COMP-009 §7.2): the generated oracle of a backward-mode declaration answers
  * `{"okPost": [v, [p…]]}` / `{"throwPost": [e, [p…]]}`: the result AND the post-state of each mutated parameter, in
@@ -28,7 +27,6 @@ import { REPO, moduleText } from "./support/lean-probe.ts"
  * the real TypeScript gives, with the result, the thrown value and the post-state each encoded at their declared types
  * by `codec.encode`. The runner is the one DRT uses (`tsrunner.ts`): `argsAfter` is the post-state. */
 
-const LAKE = resolveLake().path
 const key = (name: string): string => `v:${REL}#${name}`
 
 /** A long-lived oracle process: one request line in, one answer line out. */
@@ -92,8 +90,8 @@ describe("the generated oracle of a backward-mode declaration answers the post-s
       "import TsLean", "import TsLean.Value", "import TsLean.Oracle", "open TsLean",
       noImports(file("Shapes.lean")), ...moduleText(MODULE), noImports(file(`${moduleNamespace(MODULE.path).split(".").join("/")}/Oracle.lean`)), noImports(file("Oracle.lean")), "",
     ].join("\n"))
-    const build = spawnSync(LAKE, ["build", "probe"], { cwd: dir, encoding: "utf8", timeout: 900000 })
-    expect(build.status, `${build.stdout}${build.stderr}`).toBe(0)
+    const build = leanBuild(dir, ["probe"], 900000)
+    expect(build.status, build.output).toBe(0)
     oracle = new Oracle(join(dir, ".lake/build/bin/probe"), dir)
   }, 900000)
   afterAll(() => {
@@ -279,8 +277,8 @@ describe("a backward-mode entry whose call closure reaches an external answers o
       "import TsLean", "import TsLean.Value", "import TsLean.Oracle", "open TsLean",
       noImports(file("Shapes.lean")), noImports(file("External.lean")), ...moduleText(EXT_MODULE), noImports(file(`${moduleNamespace(EXT_MODULE.path).split(".").join("/")}/Oracle.lean`)), noImports(file("Oracle.lean")), "",
     ].join("\n"))
-    const build = spawnSync(LAKE, ["build", "probe"], { cwd: dir, encoding: "utf8", timeout: 900000 })
-    expect(build.status, `${build.stdout}${build.stderr}`).toBe(0)
+    const build = leanBuild(dir, ["probe"], 900000)
+    expect(build.status, build.output).toBe(0)
     oracle = new Oracle(join(dir, ".lake/build/bin/probe"), dir)
   }, 900000)
   afterAll(() => {

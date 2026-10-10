@@ -336,6 +336,31 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
     expect(gate(tree({ "scripts/s.mjs": `import { spawnSync } from "node:child_process"\nspawnSync("lake", ["build"])\n` })).code).toBe(1)
     expect(gate(tree({ "packages/front/test/s.test.ts": `execFileSync('lean', [f])\n` })).code).toBe(1)
   })
+  it("L1: a package file spawning the resolved lake binary by variable fails (T-PIPE-06)", () => {
+    for (const text of [
+      `import { spawnSync } from "node:child_process"\nconst LAKE = "x"\nspawnSync(LAKE, ["build"])\n`,
+      `import { spawn } from "node:child_process"\nspawn(lake.path, ["env"])\n`,
+      `import { execFileSync } from "node:child_process"\nexecFileSync(resolveLake().path, ["build"])\n`,
+    ]) {
+      const r = gate(tree({ "packages/translate/test/tmp.test.ts": text }))
+      expect(r.code, text).toBe(1)
+      expect(r.stderr).toMatch(/packages\/translate\/test\/tmp\.test\.ts:[23]: L1 /)
+      expect(r.stderr).toContain("L1")
+    }
+    // spawning node, or a built oracle binary, is not a Lean spawn; neither is a regex `.exec`
+    expect(gate(tree({ "packages/translate/test/ok.test.ts": `spawnSync(process.execPath, ["x"])\nspawn(oraclePath, [])\nclean.exec(x)\n` })).code).toBe(0)
+  })
+  it("L1: the frozen exemption list holds the legacy src/ alone (T-PIPE-06)", async () => {
+    const { EXEMPT_UNTIL } = (await import(pathToFileURL(SEAM).href)) as { EXEMPT_UNTIL: ReadonlyMap<string, string> }
+    expect([...EXEMPT_UNTIL.keys()]).toEqual(["src/"])
+  })
+  it("every rule names itself in its message: L1 to L5 (T-PIPE-06)", () => {
+    expect(gate(tree({ "scripts/m.mjs": `const l = "${[".elan", "bin", "lake"].join("/")}"\n` })).stderr).toMatch(/scripts\/m\.mjs:1: L1 /)
+    expect(gate(tree({ [`${MOD}/b.ts`]: `import x from "effect"\n` })).stderr).toMatch(/b\.ts:1: L2 /)
+    expect(gate(tree({ "scripts/m.mjs": `import "../${MOD}/discovery.ts"\n` })).stderr).toMatch(/scripts\/m\.mjs:1: L3 imports .*discovery\.ts" directly.*use index\.ts/)
+    expect(gate(tree({ "packages/translate/src/m.ts": `import "../../cli/src/lean/index.ts"\n` })).stderr).toMatch(/m\.ts:1: L4 /)
+    expect(gate(tree({ "packages/drt/test/m.test.ts": `import "../../cli/src/corpus.ts"\n` })).stderr).toMatch(/m\.test\.ts:1: L5 .*rule \(c\)/)
+  })
   it("L2: the module importing outside itself fails", () => {
     const root = tree({ [`${MOD}/version.ts`]: `import "../../../tsir/src/index.ts"\n` })
     const r = gate(root)

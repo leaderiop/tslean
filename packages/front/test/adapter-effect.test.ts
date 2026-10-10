@@ -13,6 +13,8 @@ import { collectTypeDecls, createTypeMapContext, registerDeclaration, type TypeM
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
 import { NEVER, embedsError, embedsRequirements, mapEffectType, serviceTable } from "../src/adapters/effect.ts"
+import { processToolchain, resolveLake } from "../../cli/src/lean/index.ts"
+import type { LeanRun } from "../../cli/src/lean/index.ts"
 import { extractCached } from "./support/extract-cache.ts"
 
 /** T-P5-02 — the Effect adapter, front-end half (EL-COMP-011, ADR-EL-016).
@@ -624,21 +626,13 @@ describe("T-P5-02 tagged data classes: Node against the emitted Lean", () => {
 })
 
 async function leanProbe(text: string, target: string): Promise<{ readonly status: number | null; readonly output: string }> {
-  const fs = (await import("node:fs")) as unknown as { mkdtempSync: (p: string) => string; writeFileSync: (p: string, t: string) => void; rmSync: (p: string, o: { recursive: boolean; force: boolean }) => void }
-  const os = (await import("node:os")) as unknown as { tmpdir: () => string }
-  const cp = (await import("node:child_process")) as unknown as {
-    spawnSync: (cmd: string, args: readonly string[], opts: { readonly encoding: "utf8"; readonly cwd: string; readonly timeout: number }) => { readonly status: number | null; readonly stdout: string; readonly stderr: string }
+  const root = repositoryRoot()
+  const render = (run: LeanRun): string => {
+    const rows = [...run.diagnostics.map((d) => `${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`), ...run.lines]
+    return rows.length === 0 ? "" : `${rows.join("\n")}\n`
   }
-  const dir = fs.mkdtempSync(join(os.tmpdir(), "effect-adapter-"))
-  const file = join(dir, "Probe.lean")
-  fs.writeFileSync(file, text)
-  try {
-    const lake = join(((process as unknown as { env?: { HOME?: string } }).env?.HOME) ?? "", ".elan/bin/lake")
-    const build = cp.spawnSync(lake, ["build", target], { encoding: "utf8", cwd: repositoryRoot(), timeout: 400000 })
-    expect(build.status, `${build.stdout}${build.stderr}`).toBe(0)
-    const run = cp.spawnSync(lake, ["env", "lean", file], { encoding: "utf8", cwd: repositoryRoot(), timeout: 200000 })
-    return { status: run.status, output: `${run.stdout}${run.stderr}` }
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true })
-  }
+  const build = processToolchain(resolveLake(), { timeoutMs: 400000 }).build(root, [target])
+  expect(build.exit, render(build)).toBe(0)
+  const run = processToolchain(resolveLake(), { timeoutMs: 200000 }).elaborate(root, { name: "Probe", file: "Probe.lean", text })
+  return { status: run.exit, output: render(run) }
 }

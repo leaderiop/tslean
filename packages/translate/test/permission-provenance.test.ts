@@ -1,10 +1,7 @@
-import { spawnSync } from "node:child_process"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
-import { REPO } from "./support/lean-probe.ts"
+import { REPO, lean } from "./support/lean-probe.ts"
 
 /** T-P0-32 (gate H-11, option A): `apps/permission-provenance.ts#visit` keys
  * its `seen` guard on the primitive `name` (`r.name === role.name`) instead of
@@ -73,19 +70,8 @@ def okOf {α : Type} (r : Option (Except (JsFault Empty) α)) : Option α :=
   | _ => none
 `
 
-function leanRun(text: string): { readonly status: number | null; readonly output: string } {
-  const lake = join(((process as unknown as { env?: { HOME?: string } }).env?.HOME) ?? "", ".elan/bin/lake")
-  const build = spawnSync(lake, ["build", "TsLeanCorpus.Apps.PermissionProvenance"], { cwd: REPO, encoding: "utf8", timeout: 600000 })
-  expect(build.status, `${build.stdout}${build.stderr}`).toBe(0)
-  const dir = mkdtempSync(join(tmpdir(), "perm-prov-"))
-  const file = join(dir, "Probe.lean")
-  writeFileSync(file, text)
-  try {
-    const run = spawnSync(lake, ["env", "lean", file], { cwd: REPO, encoding: "utf8", timeout: 300000 })
-    return { status: run.status, output: `${run.stdout}${run.stderr}` }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+function leanRun(text: string): Promise<{ readonly status: number | null; readonly output: string }> {
+  return lean(text, { buildTargets: ["TsLeanCorpus.Apps.PermissionProvenance"], buildTimeoutMs: 600000, runTimeoutMs: 300000 })
 }
 
 const loadFixture = async (): Promise<Fixture> =>
@@ -122,14 +108,14 @@ describe("permission-provenance: the name-keyed visit (T-P0-32, H-11 option A)",
     // visit itself: the returned `seen` holds each visited name once, in visit order.
     guards.push(`#guard (okOf (visit (ε := Empty) ${roleLit(diamond)} [] []).run).map (·.seen.map (·.name)) == some [s "child", s "pa", s "grand", s "pb"]`)
     guards.push(`#guard (okOf (visit (ε := Empty) ${roleLit(grand)} [mk "grand" [] []] [s "x"]).run).map (·.grants.length) == some 0`)
-    const result = leanRun(`${PRELUDE}\n${guards.join("\n")}\n`)
+    const result = await leanRun(`${PRELUDE}\n${guards.join("\n")}\n`)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
   })
 
-  it("control: a guard holding the reference-comparison answer for the twins fails in Lean", { timeout: 900000 }, () => {
+  it("control: a guard holding the reference-comparison answer for the twins fails in Lean", { timeout: 900000 }, async () => {
     const wrong = list(provenanceByReference(twins).map(grantLit))
-    const result = leanRun(`${PRELUDE}\n#guard okOf (permissionProvenance (ε := Empty) ${roleLit(twins)}).run == some ${wrong}\n`)
+    const result = await leanRun(`${PRELUDE}\n#guard okOf (permissionProvenance (ε := Empty) ${roleLit(twins)}).run == some ${wrong}\n`)
     expect(result.status).not.toBe(0)
   })
 })

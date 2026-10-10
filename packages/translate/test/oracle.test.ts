@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from "node:child_process"
+import { spawn } from "node:child_process"
 import type { OracleChild } from "node:child_process"
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -13,7 +13,7 @@ import { extractProgram } from "../../front/src/extract.ts"
 import { argumentDecoder } from "../src/oracle.ts"
 import { translate } from "../src/translation.ts"
 import type { OracleEntry } from "../src/oracle.ts"
-import { lean, moduleText } from "./support/lean-probe.ts"
+import { lean, leanBuild, moduleText } from "./support/lean-probe.ts"
 import { arbitraryFor } from "../../drt/src/arbitrary.ts"
 import { openTsRunner } from "../../drt/src/tsrunner.ts"
 import type { TsOutcome } from "../../drt/src/tsrunner.ts"
@@ -34,7 +34,6 @@ import { indexProgram } from "../src/program.ts"
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const ENV = (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>> } }).process.env
-const LAKE = join(ENV.HOME ?? "", ".elan/bin/lake")
 const HASH = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 /** The differential run's seed (CONVENTIONS §2: fixed and logged). */
 const SEED = 0x5eed4020
@@ -314,8 +313,8 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
   let oracle: Oracle
 
   beforeAll(() => {
-    const build = spawnSync(LAKE, ["build", "tsl-oracle"], { cwd: REPO, encoding: "utf8", timeout: 900000 })
-    expect(build.status, `${build.stdout}${build.stderr}`).toBe(0)
+    const build = leanBuild(REPO, ["tsl-oracle"], 900000)
+    expect(build.status, build.output).toBe(0)
     oracle = new Oracle(join(REPO, ".lake/build/bin/tsl-oracle"), [], REPO)
   }, 900000)
   afterAll(() => oracle?.close())
@@ -440,8 +439,8 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
       "import TsLean", "import TsLean.Value", "import TsLean.Oracle", "open TsLean",
       noImports(file("Shapes.lean")), ...moduleText(mod), noImports(file(`${moduleNamespace(mod.path).split(".").join("/")}/Oracle.lean`)), noImports(file("Oracle.lean")), "",
     ].join("\n"))
-    const build = spawnSync(LAKE, ["build", "probe"], { cwd: dir, encoding: "utf8", timeout: 900000 })
-    expect(build.status, `${build.stdout}${build.stderr}`).toBe(0)
+    const build = leanBuild(dir, ["probe"], 900000)
+    expect(build.status, build.output).toBe(0)
     oracle = new Oracle(join(dir, ".lake/build/bin/probe"), [], dir)
     exports = (await import(pathToFileURL(join(REPO, FIXTURE)).href)) as Record<string, unknown>
   }, 900000)
@@ -746,8 +745,8 @@ describe("generated Lean decoders agree with ValueCodec.inhabits (T-P4-11, T-VAL
     // Every declaration owner's module is imported: the decoders name `<Module>.Codec.dec_<decl>`.
     const names = leanNames(indexProgram(modules), DEFAULT_LEAN_ROOT)
     const owners = modules.filter((m) => m.types.some((d) => d.k === "record" || d.k === "union")).map((m) => names.module(m.path).lean)
-    const built = spawnSync(LAKE, ["build", ...owners], { encoding: "utf8", cwd: REPO, timeout: 540000 })
-    expect(built.status, `${built.stdout}${built.stderr}`).toBe(0)
+    const built = leanBuild(REPO, owners, 540000)
+    expect(built.status, built.output).toBe(0)
     const program = ["import TsLean.Oracle", ...owners.map((o) => `import ${o}`), "open TsLean", ""]
     all.forEach(([t, v], k) => {
       program.push(`#eval IO.println s!"KEYCASE ${k} {match TslValue.fromJsonString ${JSON.stringify(JSON.stringify(toJson(v)))} with | none => "noparse" | some v => match ${argumentDecoder(t, modules[0]!, modules, DEFAULT_LEAN_ROOT)} v with | .ok _ => "ok" | .error (.malformed _) => "malformed" | .error (.outside _) => "outside"}"`)

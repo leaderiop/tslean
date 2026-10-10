@@ -1,4 +1,4 @@
-import { execFile, execFileSync } from "node:child_process"
+import { execFile } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -20,8 +20,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 const REPO = resolve(import.meta.dirname, "../../..")
 const SCRIPT = join(REPO, "scripts/check-lean-axioms.mjs")
 const ENV = (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>>; readonly execPath: string } }).process
-const LAKE = resolveLake().path
 const TOOLCHAIN = processToolchain(resolveLake())
+
+/** `lake build <targets>` in `dir` through the port; a failing build fails the test with lake's output. */
+function build(dir: string, targets: readonly string[]): void {
+  const run = TOOLCHAIN.build(dir, targets)
+  expect(run.exit, [...run.diagnostics.map((d) => `${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`), ...run.lines].join("\n")).toBe(0)
+}
 
 const LIBS: Readonly<Record<string, string>> = {
   Clean: [
@@ -187,7 +192,7 @@ function lakePackage(prefix: string, libs: Readonly<Record<string, string>>, ext
   const stanzas = Object.keys(libs).map((name) => `[[lean_lib]]\nname = "${name}"\n${extraLibConfig}`).join("\n")
   writeFileSync(join(dir, "lakefile.toml"), `name = "tslaudit"\n\n${stanzas}`)
   for (const [name, source] of Object.entries(libs)) writeFileSync(join(dir, `${name}.lean`), `${source}\n`)
-  execFileSync(LAKE, ["build", ...Object.keys(libs)], { cwd: dir, stdio: ["pipe", "pipe", "pipe"] })
+  build(dir, Object.keys(libs))
   return dir
 }
 
@@ -369,7 +374,7 @@ describe("check-lean-axioms: build configuration and repository libraries (T-P2-
     mkdirSync(join(dir, "Lake", "Util"), { recursive: true })
     writeFileSync(join(dir, "Lake", "Util", "Casing.lean"), "theorem ShadowFake.t : True := trivial\n")
     writeFileSync(join(dir, "ShadowUser.lean"), "import Lake.Util.Casing\ntheorem ShadowUser.u : True := ShadowFake.t\n")
-    execFileSync(LAKE, ["build", "Lake.Util.Casing", "ShadowUser"], { cwd: dir, stdio: ["pipe", "pipe", "pipe"] })
+    build(dir, ["Lake.Util.Casing", "ShadowUser"])
     const r = audit("ShadowUser", dir)
     expect(r.clean, r.stderr).toBe(false)
     expect(r.stderr).toMatch(/module Lake\.Util\.Casing: a module outside the toolchain carries a toolchain module's name/)

@@ -1,10 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { ObjectSource, TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { translate } from "../src/translation.ts"
-import { moduleText } from "./support/lean-probe.ts"
+import { lean, moduleText } from "./support/lean-probe.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 
 /** `spreadMerge` (CCR-EL-142): several sources, later wins per key, an optional
@@ -119,29 +116,9 @@ describe("spreadMerge emission (T-P0-25, CCR-EL-142)", () => {
     const guards = CASES.map(([name, , expected], i) => `#guard case${i} == ${expected} -- ${name}`)
     // Every record is an abbrev of a canonical shape (T-P2-09-F4): declare them inline.
     const shapes = translate([m]).files["TsLeanCorpus/Shapes.lean"]!.split("\n").filter((l) => !l.startsWith("import ")).join("\n")
-    const lean = `import TsLean\nimport TsLean.Value\nopen TsLean\n${shapes}\n${namespaces.join("\n")}\n\n${defs.join("\n")}\n\n${guards.join("\n")}\n`
-    const dir = mkdtempSync(join(tmpdir(), "spread-merge-"))
-    const file = join(dir, "SpreadMergeProbe.lean")
-    writeFileSync(file, lean)
-    try {
-      const cp = (await import("node:child_process")) as unknown as {
-        spawnSync: (
-          cmd: string,
-          args: readonly string[],
-          opts: { readonly encoding: "utf8"; readonly cwd: string; readonly timeout: number },
-        ) => { readonly status: number | null; readonly stdout: string; readonly stderr: string }
-      }
-      const home = ((process as unknown as { env?: { HOME?: string } }).env?.HOME) ?? ""
-      const lake = join(home, ".elan/bin/lake")
-      const repo = join(import.meta.dirname, "../../..")
-      const build = cp.spawnSync(lake, ["build", "TsLean"], { encoding: "utf8", cwd: repo, timeout: 240000 })
-      expect(build.status).toBe(0)
-      const run = cp.spawnSync(lake, ["env", "lean", file], { encoding: "utf8", cwd: repo, timeout: 100000 })
-      const output = `${run.stdout ?? ""}${run.stderr ?? ""}`
-      expect(output).not.toContain("error")
-      expect(run.status).toBe(0)
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
+    const text = `import TsLean\nimport TsLean.Value\nopen TsLean\n${shapes}\n${namespaces.join("\n")}\n\n${defs.join("\n")}\n\n${guards.join("\n")}\n`
+    const result = await lean(text, { name: "SpreadMergeProbe", runTimeoutMs: 100000 })
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
   })
 })

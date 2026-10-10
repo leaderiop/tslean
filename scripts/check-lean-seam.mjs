@@ -37,17 +37,9 @@ const MODULE_DOOR = `${MODULE_DIR}/index.ts`
 const SOURCE = /\.(?:ts|mts|mjs|js|cjs)$/
 
 /** Files that still spell a lake path or spawn lake themselves. Each entry
- * names the task that removes it; the list only shrinks and is empty after
- * T-PIPE-06. A `/`-terminated entry is a directory prefix. */
+ * names the task that removes it; the list only shrinks; after T-PIPE-06 it holds the legacy `src/` alone (P7). A `/`-terminated entry is a directory prefix. */
 export const EXEMPT_UNTIL = new Map([
   ["src/", "P7 (the legacy src/ is deleted at P7)"],
-  ["packages/translate/test/oracle.test.ts", "T-PIPE-06"],
-  ["packages/translate/test/permission-provenance.test.ts", "T-PIPE-06"],
-  ["packages/translate/test/recursive.test.ts", "T-PIPE-06"],
-  ["packages/translate/test/shapes.test.ts", "T-PIPE-06"],
-  ["packages/translate/test/spread-merge.test.ts", "T-PIPE-06"],
-  ["packages/translate/test/support/lean-probe.ts", "T-PIPE-06"],
-  ["packages/front/test/adapter-effect.test.ts", "T-PIPE-06"],
 ])
 
 const isExempt = (file) => [...EXEMPT_UNTIL.keys()].some((e) => (e.endsWith("/") ? file.startsWith(e) : file === e))
@@ -63,6 +55,12 @@ const CLI_SOURCE = /packages\/cli\/src|cli\/src\//
 
 const ELAN_PATH = /\.elan["'`,\s/\\]{1,8}bin/
 const SPAWN_LAKE = /\b(?:spawn|spawnSync|exec|execSync|execFile|execFileSync|fork)\s*\(\s*["'`](?:lake|lean)(?=[\s"'`])/g
+
+/** A spawn whose command is a variable or call named for lake/lean (`spawnSync(LAKE, …)`, `spawn(lake.path, …)`,
+ * `spawnSync(resolveLake().path, …)`): the same private adapter spelled without the literal name. Scanned under
+ * `packages/` only; the scripts that still spawn the resolved path are filed as T-PIPE-10. */
+const SPAWN_LAKE_VAR = /\b(?:spawn|spawnSync|execSync|execFile|execFileSync|fork)\s*\(\s*([A-Za-z_$][\w$.]*(?:\(\s*\))?[\w$.]*)\s*[,)]/g
+const LAKE_NAME = /\blake|lake\b|\blean\b/i
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length
 
@@ -90,10 +88,15 @@ export function findViolations(root, files) {
     if (!inside && !isExempt(file)) {
       const lines = text.split("\n")
       lines.forEach((l, i) => {
-        if (ELAN_PATH.test(l)) violations.push(`${file}:${i + 1}: spells an elan installation path; use resolveLake() from ${MODULE_DOOR} (L1)`)
+        if (ELAN_PATH.test(l)) violations.push(`${file}:${i + 1}: L1 spells an elan installation path; use resolveLake() from ${MODULE_DOOR}`)
       })
       for (const m of text.matchAll(SPAWN_LAKE)) {
-        violations.push(`${file}:${lineOf(text, m.index)}: spawns \`${m[0].split("(")[1].trim().slice(1)}\` by name; go through the LeanToolchain port in ${MODULE_DOOR} (L1)`)
+        violations.push(`${file}:${lineOf(text, m.index)}: L1 spawns \`${m[0].split("(")[1].trim().slice(1)}\` by name; go through the LeanToolchain port in ${MODULE_DOOR}`)
+      }
+    }
+    if (!inside && !isExempt(file) && file.startsWith("packages/")) {
+      for (const m of text.matchAll(SPAWN_LAKE_VAR)) {
+        if (LAKE_NAME.test(m[1])) violations.push(`${file}:${lineOf(text, m.index)}: L1 spawns \`${m[1]}\` (the lake/lean binary); go through the LeanToolchain port in ${MODULE_DOOR}`)
       }
     }
     for (const { spec, line } of specifiers(text)) {
@@ -102,21 +105,21 @@ export function findViolations(root, files) {
       const hitsModule = target !== null && (target === leanDir || target.startsWith(`${leanDir}${path.sep}`))
       if (file.startsWith(`${MODULE_DIR}/`)) {
         if (spec.startsWith("node:")) continue
-        if (!relative) violations.push(`${file}:${line}: imports "${spec}"; the Lean module imports node: built-ins and its own files only (L2)`)
-        else if (!hitsModule) violations.push(`${file}:${line}: imports "${spec}", outside ${MODULE_DIR}/; the Lean module is a leaf (L2)`)
+        if (!relative) violations.push(`${file}:${line}: L2 imports "${spec}"; the Lean module imports node: built-ins and its own files only`)
+        else if (!hitsModule) violations.push(`${file}:${line}: L2 imports "${spec}", outside ${MODULE_DIR}/; the Lean module is a leaf`)
         continue
       }
       if (!hitsModule) {
         // Rule (c): the module's own door is the one allowed way in (L5); a path into any other cli source is not.
         const resolved = target === null ? null : path.relative(root, target).split(path.sep).join("/")
         if (isForeignTest(file) && (CLI_SOURCE.test(spec) || (resolved !== null && resolved.startsWith("packages/cli/src/")))) {
-          violations.push(`${file}:${line}: imports "${spec}"; a test outside packages/cli must not import packages/cli/src, except ${MODULE_DOOR} (rule (c), L5)`)
+          violations.push(`${file}:${line}: L5 imports "${spec}"; a test outside packages/cli must not import packages/cli/src, except ${MODULE_DOOR} (rule (c))`)
         }
         continue
       }
-      if (!inside && !mayImport(file)) violations.push(`${file}:${line}: imports the Lean module; only packages/cli/src, packages/*/test, scripts, spec/scripts and tests may (L4)`)
+      if (!inside && !mayImport(file)) violations.push(`${file}:${line}: L4 imports the Lean module; only packages/cli/src, packages/*/test, scripts, spec/scripts and tests may`)
       if (!inside && path.relative(root, target).split(path.sep).join("/").replace(/\.ts$/, "") !== MODULE_DOOR.replace(/\.ts$/, "")) {
-        violations.push(`${file}:${line}: imports "${spec}", behind the door; import ${MODULE_DOOR} (L3)`)
+        violations.push(`${file}:${line}: L3 imports "${spec}" directly (behind the door); use index.ts: import ${MODULE_DOOR}`)
       }
     }
   }
