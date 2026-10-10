@@ -3,7 +3,7 @@ id: T-CHK-36
 title: "A `try` that leaves only by `break`/`continue` of a loop is emitted as Lean that does not elaborate (`Loop.Ctl` metavariable)"
 phase: CHK
 lane: translate
-status: in-progress
+status: review
 owner: impl-chk36
 claimed_at: 2026-10-10T10:46Z
 size: S
@@ -61,13 +61,24 @@ A `try` that can also complete normally or `return` (`tryInLoop` of `packages/tr
 - Four hand rows above as Node-vs-Lean rows in `switch-default-only.test.ts`.
 
 ## Acceptance criteria
-- [ ] The four rows elaborate and agree with Node in the real Lean compiler (or are refused by name, if step 1 decides so).
-- [ ] The sweep's Lean probe covers every translated clause with no exclusion; the "gap is real" test is gone.
-- [ ] Mutation: drop the type ascription, ascribe a wrong return type: each fails a named test; report killed/survivors.
-- [ ] Corpus, goldens and census unchanged, or each change justified (R3); generators `--check` exit 0; `node scripts/check-plan.mjs` exits 0.
+- [x] The four rows elaborate and agree with Node in the real Lean compiler (or are refused by name, if step 1 decides so).
+- [x] The sweep's Lean probe covers every translated clause with no exclusion; the "gap is real" test is gone.
+- [x] Mutation: drop the type ascription, ascribe a wrong return type: each fails a named test; report killed/survivors.
+- [x] Corpus, goldens and census unchanged, or each change justified (R3); generators `--check` exit 0; `node scripts/check-plan.mjs` exits 0.
 
 ## Out of scope
 - `TSL-E504`/`TSL-E505`/`TSL-E506` (a jump out of a `finally`, an assignment inside a `try`, a `break` out of a `try` in a switch case): honest refusals, not part of this finding.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-10T13:50Z · impl-chk36 · in-progress -> review
+- Decision (step 1): ascribe, do not refuse. `emitTry` writes `let try_N : TsLean.Loop.Ctl <retType> <- ...` whenever the frame has escapes; the closing `pure (Ctl.normal : ...)` stays. Every shape the finding lists is representable, so D-05 asks for emission that elaborates.
+- Did: `packages/translate/src/stmt.ts` (the ascription); `switch-default-only.test.ts` (sweep Lean probe has no exclusion: all translated clauses, >= 300; the "gap is real" test deleted; new test of 13 hand shapes x 16 inputs: while/for/do-while/for-of, finally that calls or throws, catch break/continue, labelled break/continue outer, nested try, try in a switch inside a loop, all Node-vs-real-Lean `#guard`s, none refused); `sweep-generator.ts` (`hasTryLeavingOnlyByLoopJump` deleted); `stmt.test.ts` (pinned binding text); `lean/TsLean/Examples/EmittedLoops.lean` regenerated (3 `let try_N` lines gain the ascription; added to touches per 6.3; `lake build TsLean.Examples.EmittedLoopProofs` ok).
+- Control: with the ascription dropped (M1) the sweep test and the hand-shape test fail with `This pattern contains metavariables`.
+- Acceptance:
+  - `pnpm vitest run packages/translate/test/switch-default-only.test.ts` -> 17 passed (sweep covers every translated clause, new test passes)
+  - mutations on stmt.ts (13, run against switch-default-only + stmt + loops tests): M1 drop ascription, M2 ascribe Unit, M3 ascribe JsNum-wrong type, M4 ascribe only without finalizer, M5 withCtl needs >1 escape, M6 closing term always `pure ()`, M7 close blocks that cannot complete, M8 never close, M9 closing term typed Unit, M10 handler closed by body's completion, M11 drop the term tail, M12 ascribe `Loop.Step`, M13 finalizer frame = try frame: 13 killed, 0 survivors (M1 killed by the sweep and hand-shape tests; M3, M7, M10 also by unit tests)
+  - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs` -> ok; five `scripts/gen-*.mjs --check` -> exit 0 after regenerating gen-loop-examples (EmittedLoops.lean); corpus, TSIR goldens, digest unchanged (no D-11 regeneration needed)
+  - `pnpm check` on the branch -> exit 0, ratchet 9113 tests, 0 unexpected, exactly 3 KNOWN-FAILURE evaluate-decision lines. A first full run failed on stmt.test.ts pinning the old `let try_N <-` text; fixed in this branch and the full gate re-run clean.
+- Open: none new. baseline-only: yes.
