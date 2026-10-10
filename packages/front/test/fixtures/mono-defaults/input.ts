@@ -79,3 +79,27 @@ export function bare<T>(): T[] {
   return []
 }
 export const useBare = (): number[] => bare()
+
+// inference through a structure beats the default (the panic sweep: a faulted structural read must not leave the parameter to its default)
+export function el<T = string>(xs: T[]): T[] {
+  return xs
+}
+export const useEl = (xs: number[]): number[] => el(xs)
+export function un<T = string>(x: T | undefined): T[] {
+  return []
+}
+export const useUn = (x: number | undefined): number[] => un(x)
+export function pr<T = string>(r: { readonly v: T }): T[] {
+  return []
+}
+export const usePr = (r: { readonly v: number }): number[] => pr(r)
+export function au<T = string>(r: { readonly v: T }): T[] {
+  return []
+}
+export const useAu = (r: { readonly v: number } | { readonly v: number; readonly w: string }): number[] => au(r)
+
+// TypeScript infers the parameter from the CONTEXT of the call (`(): string[] => cr()` makes T string): the default (number) is not the instance
+export function cr<T = number>(): T[] {
+  return []
+}
+export const useCr = (): string[] => cr()

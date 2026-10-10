@@ -11,12 +11,11 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
 /** T-CHK-14: a type parameter's default binds a parameter nothing else binds. Each accepted row of the front fixture is run in Node
  * (this process imports the fixture) and becomes a `#guard` on the emitted Lean, through the real compiler. A wrong binding (the
  * default read as another type, a dependent default left unsubstituted) is a Lean type mismatch at the wrapper that fixes the
- * call's type, so the rows prove the instance, not just its name. The control swaps each default for another type and must be
- * rejected by the same probe. */
+ * call's type, so the rows prove the instance, not just its name. The control calls another instance in place of the default's and
+ * must be rejected by the same probe (the front end itself refuses a default that disagrees with the call's own type). */
 
 const DIR = "packages/translate/test/fixtures/mono-defaults"
 const REL = `${DIR}/input.ts`
-const CONTROL = `${DIR}/control/input.ts`
 
 /** How a Node result is read back in Lean (the shape of the wrapper's declared result). */
 type Shape = "num" | "str" | "list" | { readonly opt: Shape } | { readonly pair: readonly [Shape, Shape] }
@@ -37,7 +36,10 @@ const ROWS: readonly Row[] = [
   { fn: "useM", args: [5], shape: { pair: ["num", "list"] } },
   { fn: "useMArr", args: [5], shape: { pair: ["num", "list"] } },
   { fn: "usePre", shape: { pair: ["num", "list"] } },
+  { fn: "useMStr", args: [5], shape: { pair: ["num", "list"] } },
   { fn: "useDInferred", shape: "str" },
+  { fn: "useEl", args: [[1, 2, 3]], shape: "list" },
+  { fn: "usePr", args: [{ v: 1 }], shape: "list" },
   { fn: "useP", shape: "list" },
   { fn: "useQ", shape: "list" },
 ]
@@ -57,8 +59,15 @@ function holds(lean: string, node: unknown, shape: Shape): string {
   return `(${holds(`(${lean}).1`, a, shape.pair[0])} && ${holds(`(${lean}).2`, b, shape.pair[1])})`
 }
 
+function argTerm(value: unknown): string {
+  if (typeof value === "number") return num(value)
+  if (Array.isArray(value)) return `[${value.map(argTerm).join(", ")}]`
+  if (typeof value === "object" && value !== null) return `{ ${Object.entries(value).map(([k, v]) => `${k} := ${argTerm(v)}`).join(", ")} }`
+  throw new Error(`no Lean term for ${String(value)}`)
+}
+
 function guardFor(row: Row, node: unknown): string {
-  const call = `(${row.fn} (ε := Empty)${(row.args ?? []).map((a) => ` ${num(a as number)}`).join("")})`
+  const call = `(${row.fn} (ε := Empty)${(row.args ?? []).map((a) => ` ${argTerm(a)}`).join("")})`
   const head = `-- ${row.fn}(${(row.args ?? []).join(", ")}) — Node: ${JSON.stringify(node) ?? "undefined"}`
   return `${head}\n#guard (match ${call}.run with | some (.ok v) => ${holds("v", node, row.shape)} | _ => false)`
 }
@@ -79,19 +88,22 @@ describe("type parameter defaults, in the real Lean compiler against fresh Node 
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
     // the defaulted instances exist as their own declarations (the dependent one keyed by T's binding)
-    for (const name of ["f__str", "g__num", "m__num_num", "mArr__num_arr(num)", "pre__num_str", "q__num"]) expect(emitted).toContain(name)
+    for (const name of ["f__str", "g__num", "m__num_num", "m__num_str", "mArr__num_arr(num)", "pre__num_str", "q__num", "el__num", "pr__num"]) expect(emitted).toContain(name)
   })
 
-  it("control: each default swapped for another type is a Lean type error at the wrapper, so the probe sees a wrong binding", { timeout: 600000 }, async () => {
-    const mod = await fixture(`${DIR}/control/tsconfig.json`, CONTROL)
-    const rows: readonly Row[] = [
-      { fn: "useF", shape: "list" },
-      { fn: "useM", args: [5], shape: { pair: ["num", "list"] } },
-    ]
+  it("control: a call bound to another instance than the default's (the default read as another type) is a Lean type error at the wrapper, so the probe sees a wrong binding", { timeout: 600000 }, async () => {
+    const mod = await fixture(`${DIR}/tsconfig.json`, REL)
     const emitted = moduleText(mod).join("\n")
-    for (const row of rows) {
-      const guard = guardFor(row, row.fn === "useF" ? [] : [5, []])
-      const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(CONTROL)}\n${guard}\n`)
+    const swaps: readonly { readonly row: Row; readonly from: string; readonly to: string; readonly node: unknown }[] = [
+      // `f()` bound to T = number instead of the default string
+      { row: { fn: "useF", shape: "list" }, from: "Input.f__str", to: "Input.f__num", node: [] },
+      // `m(n)` with U bound to string instead of T's binding
+      { row: { fn: "useM", args: [5], shape: { pair: ["num", "list"] } }, from: "Input.m__num_num", to: "Input.m__num_str", node: [5, []] },
+    ]
+    for (const { row, from, to, node } of swaps) {
+      const wrong = emitted.replaceAll(from, to)
+      expect(wrong, `${from} is called in the emitted module`).not.toBe(emitted)
+      const result = await lean(`${HEADER([mod])}\n${wrong}\nopen ${namespacePrefix(REL)}\n${guardFor(row, node)}\n`)
       expect(result.status, `${row.fn}: Lean must reject the wrong binding`).not.toBe(0)
       expect(result.output, `${row.fn}: rejected as a type mismatch at the wrapper, not for another reason`).toMatch(/mismatch/i)
     }

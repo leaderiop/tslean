@@ -43,6 +43,9 @@ export function mArr<T, U = T[]>(x: T): [T, U[]] {
 }
 export const useMArr = (n: number): [number, number[][]] => mArr(n)
 
+// a second dependent-default instance (U explicit), for the control swap in the test
+export const useMStr = (n: number): [number, string[]] => m<number, string>(n)
+
 // explicit argument, the default unused
 export const useFNumber = (): number[] => f<number>()
 
@@ -67,3 +70,13 @@ export const useP = (): "a"[] => p()
 // arrow generic
 export const q = <T = number>(): T[] => []
 export const useQ = (): number[] => q()
+
+// inference through a structure beats the default (the panic sweep: a faulted structural read must not leave the parameter to its default)
+export function el<T = string>(xs: T[]): T[] {
+  return xs
+}
+export const useEl = (xs: number[]): number[] => el(xs)
+export function pr<T = string>(r: { readonly v: T }): T[] {
+  return []
+}
+export const usePr = (r: { readonly v: number }): number[] => pr(r)

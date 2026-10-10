@@ -529,6 +529,7 @@ function resolveTuple(
   const merged = mergeCandidates(candidates)
   if (merged === null) return NO_TUPLE
   const bindings = new Map(merged)
+  const inferred = explicit === undefined || explicit.length === 0
   // A default fills only a parameter no explicit argument and no call argument bound (a candidate always wins), in declaration
   // order, against the bindings already made: `U = T` is `T`'s binding, never the unsubstituted `T`.
   const declared = typeParametersOf(generic.node)
@@ -539,8 +540,16 @@ function resolveTuple(
     const name = identifierText(nameNode)
     if (symbol !== undefined && name !== undefined) symbolIds.set(name, adapter.symbolId(symbol))
   }
+  // On the inference path only: which parameters have an inference site at this call (TypeScript infers from every argument), so
+  // that a default is never used where TypeScript would have inferred something and the unifier merely found nothing to bind.
+  const defaulted = new Set<string>()
+  for (const name of generic.typeParamNames) if (!bindings.has(name)) defaulted.add(name)
+  const inferredFrom = inferred && defaulted.size > 0 ? suppliedMentions(call, generic.node, defaulted, symbolIds, adapter) : new Set<string>()
   for (const [index, name] of generic.typeParamNames.entries()) {
     if (bindings.has(name)) continue
+    if (inferredFrom.has(name)) {
+      return { unresolved: `type parameter ${name} occurs in the type of a parameter that receives an argument here, but no candidate was bound from it, so its default is not used (TypeScript would infer it from that argument)` }
+    }
     // Only the parameters declared BEFORE this one are in force (TypeScript rejects a default naming a later one).
     const earlier = new Map([...bindings].filter(([other]) => generic.typeParamNames.indexOf(other) < index))
     const outcome = defaultOfType(declared, name, earlier, symbolIds, adapter, mapArg, file, call)
@@ -552,7 +561,75 @@ function resolveTuple(
     return bound === undefined ? "?" : encodeTypeInstance(bound.encoded)
   })
   if (key.some((part) => part === "?")) return NO_TUPLE
+  // TypeScript also infers a parameter from the CONTEXTUAL type of the call (`const xs: string[] = f()` binds `f<T = number>(): T[]`
+  // to string): when a default was used, the return type the instance would have must be the one the checker gave this call.
+  if (inferred && [...defaulted].some((name) => !merged.has(name)) && !returnTypeAgrees(call, generic.node, bindings, symbolIds, adapter, mapArg, file)) {
+    return { unresolved: `the type of this call under the defaults of ${[...defaulted].join(", ")} is not the type TypeScript gave it (TypeScript inferred the parameter from the call's context)` }
+  }
   return { key: key.join("_"), bindings }
+}
+
+/** The defaulted parameters that occur in the type of a parameter that receives an argument at this call: TypeScript infers those from
+ * the argument, so the unifier finding no candidate there is an inference gap, never a licence to use the default. A type query
+ * (`typeof x`) may reach any parameter through another one, so it counts for all of them; a spread argument reaches every parameter. */
+function suppliedMentions(call: Node, declaration: Node, defaulted: ReadonlySet<string>, symbolIds: ReadonlyMap<string, number>, adapter: CheckerAdapter): Set<string> {
+  const parameters = (declaration as unknown as { parameters: readonly Node[] }).parameters
+  const args = (call as unknown as { arguments: readonly Node[] }).arguments
+  const spread = args.some((argument) => argument.kind === SyntaxKind.SpreadElement)
+  const supplied = spread ? parameters : parameters.slice(0, args.length)
+  const found = new Set<string>()
+  let opaque = false
+  const visit = (node: Node): void => {
+    if (node.kind === SyntaxKind.TypeQuery) opaque = true
+    if (node.kind === SyntaxKind.Identifier) {
+      const text = identifierText(node)
+      if (text !== undefined && defaulted.has(text) && !found.has(text)) {
+        const symbol = certain(() => adapter.symbolAt(node))
+        if (symbol !== undefined && adapter.symbolId(symbol) === symbolIds.get(text)) found.add(text)
+      }
+    }
+    node.forEachChild(visit)
+  }
+  for (const parameter of supplied) visit((parameter as unknown as { type?: Node }).type ?? parameter)
+  return opaque ? new Set(defaulted) : found
+}
+
+/** Literal types widened (`1` is a number): the checker widens an inferred literal where the unifier keeps it. */
+function widened(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(widened)
+  if (value !== null && typeof value === "object") {
+    const record = value as Record<string, unknown>
+    if (record.k === "lit") return { k: typeof record.value === "string" ? "str" : typeof record.value === "number" ? "num" : "bool" }
+    return Object.fromEntries(Object.entries(record).map(([key, field]) => [key, widened(field)]))
+  }
+  return value
+}
+
+/** Whether the declared return type under the bindings is the type the checker gave the call (literals widened). */
+function returnTypeAgrees(
+  call: Node,
+  declaration: Node,
+  bindings: ReadonlyMap<string, MonoBinding>,
+  symbolIds: ReadonlyMap<string, number>,
+  adapter: CheckerAdapter,
+  mapArg: PlanMonomorphizationInputs["mapArg"],
+  file: SourceFile,
+): boolean {
+  const callType = certain(() => adapter.typeAt(call))
+  const functionType = certain(() => adapter.typeAt(declaration))
+  if (callType === undefined || functionType === undefined) return false
+  const signatures = certain(() => adapter.callSignatures(functionType))
+  const signature = signatures.length === 1 ? signatures[0] : undefined
+  const declared = signature === undefined ? undefined : certain(() => adapter.signatureShape(signature).returnType)
+  if (declared === undefined) return false
+  const under = new Map<number, TsirType>()
+  for (const [name, binding] of bindings) {
+    const id = symbolIds.get(name)
+    if (id !== undefined) under.set(id, binding.encoded)
+  }
+  const theirs = mapArg(file, callType, call)
+  const ours = mapArg(file, declared, call, under)
+  return theirs !== null && ours !== null && JSON.stringify(widened(theirs)) === JSON.stringify(widened(ours))
 }
 
 function typeParametersOf(declaration: Node): readonly Node[] {

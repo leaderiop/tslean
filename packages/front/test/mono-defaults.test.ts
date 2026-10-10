@@ -56,9 +56,10 @@ describe("type parameter defaults (T-CHK-14)", () => {
   it("every default row is extracted, and no refusal is left for a defaulted generic", async () => {
     const { program, outcomes } = await extract("tsconfig.json")
     const refused = outcomes.filter((o) => o.decl.startsWith(`v:${INPUT}#`) && o.status === "refused").map((o) => o.decl.split("#")[1])
-    // w (inference failure) and bare (nothing to bind) are the two refusals the fixture holds, and useW / useBare follow them.
-    expect(refused.sort()).toEqual(["bare", "useBare", "useW", "w"])
-    expect(e122(program).filter((m) => m.includes("Generic declaration") && !/ (w|bare|class Box|Pair) is generic/.test(m))).toEqual([])
+    // w (inference failure), bare (nothing to bind), au (an inference gap) and cr (the call's context decides T) are the refusals the
+    // fixture holds, and the wrappers follow them.
+    expect(refused.sort()).toEqual(["au", "bare", "cr", "useAu", "useBare", "useCr", "useW", "w"])
+    expect(e122(program).filter((m) => m.includes("Generic declaration") && !/ (w|bare|au|cr|class Box|Pair) is generic/.test(m))).toEqual([])
   })
 
   it("string default: `f()` is the instance T = string, the empty list typed List String", async () => {
@@ -125,6 +126,30 @@ describe("type parameter defaults (T-CHK-14)", () => {
     expect(JSON.stringify(inferred?.body)).toContain('d__lit(\\"x\\")')
   })
 
+  it("inference through a structure beats the default: an array element and a record field bind T to number, a union member to its argument type, never to the string default", async () => {
+    const { program } = await extract("tsconfig.json")
+    expect(instancesOf(program, "el")).toEqual(["el__num"])
+    // The union member binds T to the WHOLE argument type (`number | undefined`), not to number as TypeScript infers: existing inference (no default involved), filed as a gap.
+    expect(instancesOf(program, "un")).toEqual(["un__opt(num,undef)"])
+    expect(instancesOf(program, "pr")).toEqual(["pr__num"])
+  })
+
+  it("an inference the unifier cannot make is not rescued by the default: T occurs in the type of a parameter that receives an argument (a union of records)", async () => {
+    const { program } = await extract("tsconfig.json")
+    // The unifier binds nothing from an argument that is a union (`unifyAgainst` revisits the formal it marked seen), so without the
+    // occurrence rule `au(r)` would be the instance au__str: T = the default, where TypeScript infers number. Wrong binding, never accepted.
+    expect(instancesOf(program, "au")).toEqual([])
+    expect(refusalOf(program, "au")).toEqual([expect.stringContaining("type parameter T occurs in the type of a parameter that receives an argument")])
+  })
+
+  it("TypeScript's own answer for the call decides when a default is used: the context `(): string[] => cr()` infers T = string, so the default (number) is not the instance", async () => {
+    const { program } = await extract("tsconfig.json")
+    expect(instancesOf(program, "cr")).toEqual([])
+    expect(refusalOf(program, "cr")).toEqual([expect.stringContaining("is not the type TypeScript gave it")])
+    // the same declarations with the context agreeing with the default are instances (f, g, q)
+    expect(instancesOf(program, "f")).toContain("f__str")
+  })
+
   it("inference failure is not rescued by the default: an argument that cannot be mapped refuses the call, naming no instance", async () => {
     const { program } = await extract("tsconfig.json")
     expect(instancesOf(program, "w")).toEqual([])
@@ -162,7 +187,8 @@ describe("type parameter defaults (T-CHK-14)", () => {
     // a default naming a LATER parameter is never mapped (the parameter is named)
     expect(instancesOf(program, "later")).toEqual([])
     expect(refusalOf(program, "later")).toEqual([expect.stringContaining("the default of type parameter T")])
-    // a default that violates the constraint: the planner does not check constraints (TypeScript does, TS2344); recorded, out of scope
-    expect(instancesOf(program, "violating")).toEqual(['violating__lit(5)'])
+    // a default that violates the constraint: the planner does not check constraints (TypeScript does, TS2344), but the call's own type
+    // (number[] here, from the wrapper's context) is not the type under the default, so no instance either
+    expect(instancesOf(program, "violating")).toEqual([])
   })
 })
