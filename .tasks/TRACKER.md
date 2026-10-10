@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 13 | 0 | 0 | 0 | 0 | 0 | 23 | 0 | 36 | 60 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 8 | 2 | 0 | 0 | 0 | 0 | 17 | 0 | 27 | 69 % |
+| [FLOW](epics/FLOW/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 18 | 0 | 27 | 71 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 24 | 0 | 35 | 82 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 8 | 93 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 13 | 1 | 0 | 0 | 0 | 0 | 24 | 0 | 38 | 63 % |
 | [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 14 | 84 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 61 | 4 | 0 | 0 | 0 | 0 | 145 | 0 | 210 | 77 % |
+| **all** | 61 | 3 | 0 | 0 | 0 | 0 | 146 | 0 | 210 | 77 % |
 
-Sizes: S = 123, M = 65, L = 22 · remaining effort ≈ 57.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 123, M = 65, L = 22 · remaining effort ≈ 57 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -105,7 +105,7 @@ _None._
 | C01.2 | `wideningFlows` and `lambdaResults` copy by hand the translator's `resultType`/`thrownTyp… | T-FLOW-03 (`done`), T-FLOW-04 (`done`) | closed |
 | C01.3 | `tsir-walk.ts` makes traversal total, but classifies fields only as `child` or `data`. No… | T-FLOW-01 (`done`), T-FLOW-02 (`done`) | closed |
 | C01.4 | Argument-to-parameter flows are checked in two places depending on the callee: same-progr… | T-FLOW-04 (`done`), T-FLOW-06 (`done`) | closed |
-| C01.5 | The lists are tied together only by `translate/test/widening-flows.test.ts`. It is a cros… | T-FLOW-07 (`done`), T-FLOW-19 (`done`), T-FLOW-20 (`claimed`) | open |
+| C01.5 | The lists are tied together only by `translate/test/widening-flows.test.ts`. It is a cros… | T-FLOW-07 (`done`), T-FLOW-19 (`done`), T-FLOW-20 (`done`) | closed |
 | C01.6 | Record flows the translator neither converts nor refuses emit ill-typed Lean: callback ty… | T-FLOW-05 (`done`), T-FLOW-06 (`done`) | closed |
 | C01.7 | `call-flows.ts` rebuilds TS assignability one type constructor at a time (`flowInto`, `si… | T-FLOW-11 (`done`) | closed |
 | C01.8 | `libraryCallFlowRefusal` is wired into `lowerCall` by hand at two sites, so a new library… | T-FLOW-08 (`done`) | closed |
@@ -307,7 +307,7 @@ _None._
 - **W21** — T-TRK-28 ✓, T-BLT-15 ✓, T-BLT-29 ✓, T-BLT-30 ✓
 - **W22** — T-TRK-30 ✓, T-RUN-11 ✓, T-CHK-22 ✓, T-OUT-08 ✓
 - **W23** — T-TRK-32 ✓, T-FLOW-16 ✓, T-RUN-12 ✓, T-CHK-31 ✓, T-CHK-32 ✓
-- **W24** — T-FLOW-17, T-FLOW-20, T-CHK-33 ✓
+- **W24** — T-FLOW-17, T-FLOW-20 ✓, T-CHK-33 ✓
 - **W25** — T-CHK-13, T-CHK-34, T-OUT-11, T-OUT-12
 - **W26** — T-FLOW-18, T-PIPE-06, T-CHK-14, T-CHK-36, T-OUT-13
 - **W27** — T-TRK-03, T-RUN-09, T-CHK-15, T-CHK-16
@@ -411,7 +411,7 @@ T-FLOW-17 → T-CHK-13 → T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → 
 | [T-FLOW-17](epics/FLOW/tasks/T-FLOW-17-option-callee-unwrap.md) ★ | A call whose callee has an Option type unwraps it with the narrowing unwrap (`getDM NARROW_FAIL`), `g?.(x)` short-circuits, a detached library method is refused, and the translator can never emit a call on an Option-typed callee | `claimed` | claude-flow17-implementer | M | soundness | W24 | T-FLOW-16, T-OUT-08, T-FLOW-07, T-BLT-14, T-BLT-15, T-CHK-21, T-SRC-05 | D-02 | C01.13 | — |
 | [T-FLOW-18](epics/FLOW/tasks/T-FLOW-18-gen-explicit-type-arguments-are-flow-sites.md) | Explicit type arguments and declared return types of Effect.gen blocks are flow sites: `Effect.gen<never, Len>(function* () { return xs })` is related, converted, or refused with a located code | `todo` | — | M | soundness | W26 | T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-CHK-13, T-BLT-06 | D-02, D-10 | C01.14 | — |
 | [T-FLOW-19](epics/FLOW/tasks/T-FLOW-19-conversion-rule-probes.md) | Fix the stale timing comment in vitest.config.ts and add end-to-end probes for the result, thrown, slot and element conversion rules | `done` | impl-T-FLOW-19 | S |  | W12 | T-FLOW-07 | D-02 | C01.5 | — |
-| [T-FLOW-20](epics/FLOW/tasks/T-FLOW-20-convert-rule-probes-spread-castto.md) | End-to-end probes that kill a castTo rule-skip and a spreadReadAt identity-skip, and a tripwire for the thrown conversion rule | `claimed` | impl-flow20 | S |  | W24 | T-FLOW-16, T-FLOW-19, T-OUT-08 | D-02, D-10 | C01.5 | — |
+| [T-FLOW-20](epics/FLOW/tasks/T-FLOW-20-convert-rule-probes-spread-castto.md) | End-to-end probes that kill a castTo rule-skip and a spreadReadAt identity-skip, and a tripwire for the thrown conversion rule | `done` | impl-flow20 | S |  | W24 | T-FLOW-16, T-FLOW-19, T-OUT-08 | D-02, D-10 | C01.5 | — |
 | [T-FLOW-21](epics/FLOW/tasks/T-FLOW-21-flatmap-callback-result-is-related-to-result-element.md) | Exactness relates a flatMap callback result (T \| readonly T[]) to the result element | `todo` | — | M | soundness | W19 | T-FLOW-06, T-P2-57, T-BLT-07, T-BLT-08, T-OUT-05, T-SRC-04, T-P3-13 | D-02, D-03 | C01.15 | — |
 | [T-FLOW-22](epics/FLOW/tasks/T-FLOW-22-relation-through-generic-constraints.md) ★ | The opaque-site relation relates a generic parameter through its constraint, not through the instantiated type | `todo` | — | M | soundness | W28 | T-FLOW-11, T-FLOW-18, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-24 | D-02, D-09 | C01.16 | — |
 | [T-FLOW-23](epics/FLOW/tasks/T-FLOW-23-type-assertion-expression.md) | Lower the angle-bracket type assertion `<T>x` through the same `assumeCast` as `x as T` (spec 016 lists `TypeAssertionExpression` as modelled; `lowerExpr` refuses it TSL-E214) | `todo` | — | S |  | W33 | T-FLOW-16, T-FLOW-17, T-BLT-24, T-BLT-31, T-CHK-13, T-CHK-25 | D-02 | C01.17 | — |
