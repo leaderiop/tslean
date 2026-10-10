@@ -13,6 +13,9 @@ human_gate: null
 touches:
   - "packages/translate/src/funs.ts"
   - "packages/translate/src/program.ts"
+  - "packages/translate/src/oracle.ts"
+  - "vitest.config.ts"
+  - "packages/translate/test/fixtures/callee-option-unwrap/input.ts"
   - "packages/translate/test/record-fn-field-error-type.test.ts"
   - "packages/translate/test/fixtures/record-fn-field-error-type/**"
 kpis: []
