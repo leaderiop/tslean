@@ -8,5 +8,3 @@ export { lowerFunctionBody, lowerStmtList } from "./lower/stmt.ts"
 export { lowerExpr, desugarCompoundAssignment } from "./lower/expr.ts"
 export { makeLowerContext, bindLocal, localOf, withLocalScope, type LowerContext } from "./lower/context.ts"
 export { assertWellScoped, scopeViolations, type ScopeViolation } from "./tsir-scope.ts"
-/** The deepest syntactic nesting the loader reads (T-CHK-16, `TSL-E006`). */
-export { MAX_SYNTAX_DEPTH } from "./nesting.ts"

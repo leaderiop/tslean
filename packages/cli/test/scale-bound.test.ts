@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { extractProgram, MAX_SYNTAX_DEPTH } from "@ts-lean/front"
+import { extractProgram } from "@ts-lean/front"
 import { translate } from "@ts-lean/translate"
 import { runExtract } from "../src/commands/extract.ts"
 import { extractTypeValid } from "../src/pipeline/extract.ts"
@@ -12,6 +12,9 @@ import { extractTypeValid } from "../src/pipeline/extract.ts"
  * reads is the project-refused exit (2) with one located `TSL-E006`, never `RangeError` and a stack trace; an ill-typed
  * library argument is refused by the type-valid pipeline (T-PIPE-04) before any pass runs; and the deepest source below
  * the bound goes through the translator as well as the front. */
+
+/** The bound spec 008 states for `TSL-E006` (the front test pins `MAX_SYNTAX_DEPTH` to it). */
+const MAX_SYNTAX_DEPTH = 128
 
 const dirs: string[] = []
 afterEach(() => {
