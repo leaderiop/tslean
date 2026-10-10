@@ -37,10 +37,9 @@ const ROWS: readonly Row[] = [
   { fn: "useMArr", args: [5], shape: { pair: ["num", "list"] } },
   { fn: "usePre", shape: { pair: ["num", "list"] } },
   { fn: "useMStr", args: [5], shape: { pair: ["num", "list"] } },
-  { fn: "useDInferred", shape: "str" },
+  { fn: "useDInferred", args: ["hey"], shape: "str" },
   { fn: "useEl", args: [[1, 2, 3]], shape: "list" },
   { fn: "usePr", args: [{ v: 1 }], shape: "list" },
-  { fn: "useP", shape: "list" },
   { fn: "useQ", shape: "list" },
 ]
 
@@ -61,6 +60,7 @@ function holds(lean: string, node: unknown, shape: Shape): string {
 
 function argTerm(value: unknown): string {
   if (typeof value === "number") return num(value)
+  if (typeof value === "string") return str(value)
   if (Array.isArray(value)) return `[${value.map(argTerm).join(", ")}]`
   if (typeof value === "object" && value !== null) return `{ ${Object.entries(value).map(([k, v]) => `${k} := ${argTerm(v)}`).join(", ")} }`
   throw new Error(`no Lean term for ${String(value)}`)

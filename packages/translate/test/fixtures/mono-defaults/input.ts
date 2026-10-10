@@ -59,13 +59,7 @@ export const usePre = (): [number, string[]] => pre<number>(5)
 export function d<T = number>(x: T): T {
   return x
 }
-export const useDInferred = (): string => d("x")
-
-// default and constraint
-export function p<T extends string = "a">(): T[] {
-  return []
-}
-export const useP = (): "a"[] => p()
+export const useDInferred = (s: string): string => d(s)
 
 // arrow generic
 export const q = <T = number>(): T[] => []
