@@ -394,6 +394,10 @@ function typeKey(type: unknown, ignoreReadonly: boolean): string {
   return JSON.stringify(strip(type))
 }
 
+/** The library model of `Effect<A, E, R>` (`pkg:effect/Effect#Effect`, the Effect adapter's `EFFECT_TYPE`, which this package
+ *  cannot import): the type of an `Effect.gen` block's lambda result. */
+const EFFECT_TYPE_MODEL = "pkg:effect/Effect#Effect"
+
 type Entry = Readonly<Record<string, unknown>>
 
 interface Context {
@@ -478,6 +482,7 @@ class Enumeration {
       ctx = { result: type.k === "fn" ? type.result : parent.result, thrown: parent.thrown }
       for (const param of entry.params as readonly { readonly id: string; readonly type: TsirType }[]) this.locals.set(param.id, param.type)
     }
+    if (table === "stmt" && kind === "genBlock") ctx = this.genBlockContext(parent)
     if (table === "stmt") this.declareLocals(entry, kind, parent)
     // Called once per call node: `undefined` is an opaque callee.
     const facts = this.emitting && table === "expr" && (kind === "libCall" || kind === "extCall") ? this.library.parameterTypes(entry as unknown as Extract<TsirExpr, { k: "libCall" | "extCall" }>) : undefined
@@ -521,6 +526,21 @@ class Enumeration {
           break
       }
     }
+  }
+
+  /** The context of a generator block's statements (T-FLOW-18, C01.14). The block is the body of the zero-parameter lambda
+   *  the front end builds for `Effect.gen`, whose calling type is `() => Effect<A, E, R>`: that is the result of the LAMBDA,
+   *  and a `return` inside the block hands a value of the success channel `A` to the author-declared type (an explicit
+   *  type argument `Effect.gen<never, Len>`, a declared generator return type or an inferred one), so `A` is the result
+   *  position of the block's returns. The error and requirement channels are not data positions: a yielded effect's
+   *  channels must embed into the block's (front `lowerYieldStar`, TSL-E405), and a `throw` in a block is refused
+   *  (TSL-E404), so the thrown type stays the enclosing function's, as everywhere. A block that is not the body of an Effect-typed result (a synthetic
+   *  program) keeps the surrounding context. */
+  private genBlockContext(parent: Context): Context {
+    if (parent.result === undefined) return parent
+    const shape = this.shape(parent.result)
+    if (shape.k !== "lib" || shape.model !== EFFECT_TYPE_MODEL || shape.args.length !== 3) return parent
+    return { result: shape.args[0], thrown: parent.thrown }
   }
 
   private declareLocals(entry: Entry, kind: string | undefined, ctx: Context): void {
