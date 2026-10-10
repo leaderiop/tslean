@@ -3,9 +3,9 @@ id: T-TRK-03
 title: "Remove the test-side waste of `pnpm check`: duplicate corpus gate, fixed oracle waits, sequential kill-timeout children"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-trk03
+claimed_at: 2026-10-10T20:21Z
 size: M
 priority: normal
 depends_on: [T-PIPE-06, T-TRK-02, T-OUT-07]
