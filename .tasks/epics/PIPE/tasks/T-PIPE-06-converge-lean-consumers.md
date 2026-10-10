@@ -3,7 +3,7 @@ id: T-PIPE-06
 title: "Every Lean consumer goes through the `cli/src/lean` leaf module; check step 82 enforces L1–L5"
 phase: PIPE
 lane: evidence
-status: review
+status: done
 owner: impl-PIPE-06
 claimed_at: 2026-10-10T18:39Z
 size: S
@@ -25,6 +25,7 @@ touches:
   - "packages/cli/test/axiom-audit.test.ts"
   - "packages/cli/test/lean-toolchain.test.ts"
   - ".plan/ARCHITECTURE.md"
+  - "packages/translate/test/lean-probe.test.ts"
 kpis: []
 adrs: [ADR-EL-002, ADR-EL-003]
 evidence: []
@@ -175,3 +176,10 @@ export async function lean(text: string): Promise<{ readonly status: number | nu
   - control: with the output rendering broken (M1/M3) the existing `toMatch` and KEYCASE assertions fail, so the `not.toContain("error")` checks are not vacuous.
 - Gap filed: **T-PIPE-11 / C07.15** (plan commit on `main`): nine scripts and check steps (`gen-lean-tokens`, `drt-mutation`, `extraction-dashboard`, check steps 50, 51, 52, 75, 76, 80) still spawn the resolved lake themselves; they stream output, so conversion needs care. The L1 variable scan covers `packages/` only until then.
 - Open: none for this task. D-11: no regenerated artifact moved (generators `--check` clean), so no regeneration order applied.
+
+### 2026-10-10 · rev-PIPE-06 · review → done
+- Reviewed independently. Behavior preservation: diffed each converted consumer against its pre-change spawn; same cwd, targets, timeouts (ms), inherited env (the port's `spawnSync` sets no `env`), exit-code interpretation (a signal or timeout now throws `LeanToolchainError` where it used to return `status: null`; both fail the test). The one change in input: `cross-module-ref` elaborates a temp copy of `Probe.lean` instead of one written in the workspace; `lake env lean` resolves imports through `LEAN_PATH`, so no difference. `renderRun` drops blank lines only. The converted seven files ran twice alone: 117 passed each time.
+- Defects fixed in-task: (1) the gate missed aliased spawn imports (`import { spawnSync as run }`), `execa`, `Bun.spawn`, a literal `"lake"`/`"lean"` first argument in a file that reaches `child_process`, and `resolveLake().path` leaving the module; added to L1 (packages/ only until T-PIPE-11) and pinned in `lean-toolchain.test.ts` (all six spawn names with a `lakeBin` command, aliases, execa, Bun, the path leak, plus a no-false-positive case). A comment named the wrong follow-up (T-PIPE-10); it is T-PIPE-11. (2) `renderRun` had no direct test, so dropping the severity left every caller green; `translate/test/lean-probe.test.ts` pins it. (3) `adapter-effect` had no control (a lying probe passed); added one wrong-guard test that must fail in Lean.
+- Gate residual (a grep gate cannot see data flow; recorded, not filed): the command in a variable that is not named for lake/lean (`const cmd = "lake"; spawnSync(cmd)`), a wrapper with the command as a parameter in a file without a literal, `sh -c "lake …"`, `process.env.LAKE ?? x` re-bound to another name.
+- Filed/amended: T-PIPE-11 amended (plan commit) with three more scripts the nine-file list missed: `tsl-census-e2e.mjs` (`run(lakeBin, …)`), `run-check.mjs:539` (`run(resolveLake().path, …)`), `dpg1-pack.mjs:77` (a command string).
+- Mutations: implementer's 17 plus 20 of the reviewer's; survivors: `processToolchain(..., {timeoutMs})` options dropped (timeouts are unobservable without a slow lake), `adapter-effect` target swap (cold-tree only; the target was `TsLeanCorpus.Apps.TaggedDataUnion` and stays), `axiom-audit` dropping an already-imported target (equivalent), `lean()` dropping its own build expectation (equivalent unless the build fails; the next elaboration then fails).

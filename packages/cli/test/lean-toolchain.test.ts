@@ -350,6 +350,26 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
     // spawning node, or a built oracle binary, is not a Lean spawn; neither is a regex `.exec`
     expect(gate(tree({ "packages/translate/test/ok.test.ts": `spawnSync(process.execPath, ["x"])\nspawn(oraclePath, [])\nclean.exec(x)\n` })).code).toBe(0)
   })
+  it("L1: aliased, execa, Bun and resolved-path spellings fail in packages (T-PIPE-06 review)", () => {
+    const cp = `import { spawnSync as run } from "node:child_process"\n`
+    for (const text of [
+      `${cp}run(LAKE, ["build"])\n`,
+      `${cp}run("lake", ["build"])\n`,
+      `import { execa } from "execa"\nawait execa("lake", ["build"])\n`,
+      `await execa(lakePath, ["build"])\n`,
+      `Bun.spawn(["lake", "build"])\n`,
+      `Bun.spawnSync([lakeBin, "build"])\n`,
+      `import { spawnSync } from "node:child_process"\nconst sh = (c, a) => spawnSync(c, a)\nsh("lake", ["build"])\n`,
+      `const tc = resolveLake().path\n`,
+      ...["spawn", "spawnSync", "execSync", "execFile", "execFileSync", "fork"].map((fn) => `${fn}(lakeBin, ["build"])\n`),
+    ]) {
+      const r = gate(tree({ "packages/translate/test/tmp.test.ts": text }))
+      expect(r.code, text).toBe(1)
+      expect(r.stderr, text).toMatch(/tmp\.test\.ts:\d+: L1 /)
+    }
+    // property names and error command arrays that merely spell "lean"/"lake" are not spawns
+    expect(gate(tree({ "packages/translate/test/ok.test.ts": `import { spawnSync } from "node:child_process"\nexpect(r).not.toHaveProperty("lean")\nnew E("m", ["lake", "build"])\nspawnSync(cleanup, [])\n` })).code).toBe(0)
+  })
   it("L1: the frozen exemption list holds the legacy src/ alone (T-PIPE-06)", async () => {
     const { EXEMPT_UNTIL } = (await import(pathToFileURL(SEAM).href)) as { EXEMPT_UNTIL: ReadonlyMap<string, string> }
     expect([...EXEMPT_UNTIL.keys()]).toEqual(["src/"])

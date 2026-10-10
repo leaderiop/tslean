@@ -58,9 +58,19 @@ const SPAWN_LAKE = /\b(?:spawn|spawnSync|exec|execSync|execFile|execFileSync|for
 
 /** A spawn whose command is a variable or call named for lake/lean (`spawnSync(LAKE, …)`, `spawn(lake.path, …)`,
  * `spawnSync(resolveLake().path, …)`): the same private adapter spelled without the literal name. Scanned under
- * `packages/` only; the scripts that still spawn the resolved path are filed as T-PIPE-10. */
+ * `packages/` only; the scripts that still spawn the resolved path are filed as T-PIPE-11. */
 const SPAWN_LAKE_VAR = /\b(?:spawn|spawnSync|execSync|execFile|execFileSync|fork)\s*\(\s*([A-Za-z_$][\w$.]*(?:\(\s*\))?[\w$.]*)\s*[,)]/g
 const LAKE_NAME = /\blake|lake\b|\blean\b/i
+
+/** Spellings the two scans above cannot see by name (reviewer hardening, packages/ only): an aliased import of a
+ * spawn function (`import { spawnSync as run }`), `execa`/`Bun.spawn`, a literal `"lake"`/`"lean"` as the first
+ * argument of a call in a file that reaches `child_process`, and the resolved binary's `.path`
+ * leaving the module (`resolveLake().path`, which is the only other way to hold the binary). */
+const SPAWN_IMPORT_ALIAS = /\b(?:spawn|spawnSync|exec|execSync|execFile|execFileSync|fork)\s+as\s+([A-Za-z_$][\w$]*)/g
+const OTHER_SPAWNERS = /\b(?:execa|execaSync|execaCommand|Bun\.spawn|Bun\.spawnSync)\s*\(\s*\[?\s*([^,)\]]*)/g
+const LITERAL_FIRST = /[\w$]\s*\(\s*["'`](?:lake|lean)["'`]\s*,/g
+const LAKE_PATH_LEAK = /\bresolveLake\s*\([^)]*\)\s*\.\s*path\b/g
+const REACHES_SPAWN = /child_process|\bexeca\b|\bBun\.spawn/
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length
 
@@ -98,6 +108,14 @@ export function findViolations(root, files) {
       for (const m of text.matchAll(SPAWN_LAKE_VAR)) {
         if (LAKE_NAME.test(m[1])) violations.push(`${file}:${lineOf(text, m.index)}: L1 spawns \`${m[1]}\` (the lake/lean binary); go through the LeanToolchain port in ${MODULE_DOOR}`)
       }
+      const L1 = (index, what) => violations.push(`${file}:${lineOf(text, index)}: L1 ${what}; go through the LeanToolchain port in ${MODULE_DOOR}`)
+      for (const alias of text.matchAll(SPAWN_IMPORT_ALIAS)) {
+        const re = new RegExp(`\\b${alias[1].replace(/\$/g, "\\$")}\\s*\\(\\s*\\[?\\s*([^,)\\]]*)`, "g")
+        for (const m of text.matchAll(re)) if (LAKE_NAME.test(m[1]) || /^["'`](?:lake|lean)\b/.test(m[1].trim())) L1(m.index, `spawns \`${m[1].trim()}\` through the alias \`${alias[1]}\``)
+      }
+      for (const m of text.matchAll(OTHER_SPAWNERS)) if (LAKE_NAME.test(m[1])) L1(m.index, `spawns \`${m[1].trim()}\` (the lake/lean binary)`)
+      if (REACHES_SPAWN.test(text)) for (const m of text.matchAll(LITERAL_FIRST)) L1(m.index, "passes the literal lake/lean as a command")
+      for (const m of text.matchAll(LAKE_PATH_LEAK)) L1(m.index, "takes the resolved lake binary's `.path` out of the module")
     }
     for (const { spec, line } of specifiers(text)) {
       const relative = spec.startsWith(".")

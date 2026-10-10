@@ -623,6 +623,21 @@ describe("T-P5-02 tagged data classes: Node against the emitted Lean", () => {
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
   })
+
+  it("control: a guard holding the wrong answer fails in Lean, through the same probe", { timeout: 600000 }, async () => {
+    const text = [
+      "import TsLean",
+      "import TsLeanCorpus.External",
+      "import TsLeanCorpus.Apps.TaggedDataUnion",
+      "open TsLean TsLeanCorpus.Apps.TaggedDataUnion",
+      "def s (x : String) : JsString := JsString.ofUtf16 x",
+      `#guard (isAllow (ε := Empty) (.Deny ⟨s "no", s "s"⟩)).run = some (.ok true)`,
+      "",
+    ].join("\n")
+    const result = await leanProbe(text, "TsLeanCorpus.Apps.TaggedDataUnion")
+    expect(result.status).not.toBe(0)
+    expect(result.output).toContain("error")
+  })
 })
 
 async function leanProbe(text: string, target: string): Promise<{ readonly status: number | null; readonly output: string }> {
