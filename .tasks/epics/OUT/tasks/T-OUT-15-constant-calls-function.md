@@ -8,12 +8,18 @@ owner: impl-out15
 claimed_at: 2026-10-10T18:39Z
 size: S
 priority: normal
-depends_on: [T-OUT-13]
+depends_on: [T-OUT-13, T-FLOW-18]
 human_gate: null
 touches:
   - "packages/translate/src/funs.ts"
   - "packages/translate/test/constant-calls-function.test.ts"
   - "packages/translate/test/fixtures/constant-calls-function/**"
+  - "packages/translate/test/constant-names-function.test.ts"
+  - "packages/translate/test/fixtures/constant-names-function/input.ts"
+  - "vitest.config.ts"
+  - "packages/translate/test/fixtures/cross-module-ref/a.ts"
+  - "spec/README.md"
+  - "spec/components/008-tsl-diagnostics.md"
 kpis: []
 adrs: []
 evidence: []
