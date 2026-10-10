@@ -12,10 +12,10 @@ import type { Node, SourceFile } from "./tsapi.ts"
  * checker's request channel half read, so the NEXT call fails with a decoding error), and the native checker itself
  * takes cubic time on such a source (a 200-deep nested array literal takes seconds, a 400-deep one minutes). A crash is
  * not a refusal, so the loader measures the nesting of every project source BEFORE the checker or any pass runs and
- * refuses the project at the first node past the bound. Real code nests under thirty levels; a generated ladder of 128
- * levels is still read.
+ * refuses the project at the first node past the bound. The deepest file of the qadi core nests 44 levels and the
+ * deepest of this repository's packages 36; a generated ladder of 80 `else if` branches (about 250 levels) is still read.
  */
-export const MAX_SYNTAX_DEPTH = 128
+export const MAX_SYNTAX_DEPTH = 256
 
 export interface TooDeep {
   readonly span: SourceSpan

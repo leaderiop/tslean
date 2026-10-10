@@ -175,8 +175,8 @@ describe(`shape: nesting ${DEEP} deep is a located loader refusal, never a stack
 })
 
 describe("the bound: the deepest source below it is read, the first one past it is refused (T-CHK-16)", () => {
-  it("is the 128 levels spec 008 states for TSL-E006", () => {
-    expect(MAX_SYNTAX_DEPTH).toBe(128)
+  it("is the 256 levels spec 008 states for TSL-E006", () => {
+    expect(MAX_SYNTAX_DEPTH).toBe(256)
   })
 
   // A parenthesised body is `ParenthesizedExpression` x n below arrow (depth 4) and ends in the identifier at depth 5 + n.

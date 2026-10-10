@@ -14,7 +14,7 @@ import { extractTypeValid } from "../src/pipeline/extract.ts"
  * the bound goes through the translator as well as the front. */
 
 /** The bound spec 008 states for `TSL-E006` (the front test pins `MAX_SYNTAX_DEPTH` to it). */
-const MAX_SYNTAX_DEPTH = 128
+const MAX_SYNTAX_DEPTH = 256
 
 const dirs: string[] = []
 afterEach(() => {

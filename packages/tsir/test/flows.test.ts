@@ -556,8 +556,11 @@ describe("array and tuple elements", () => {
     expect(only(flows, second).to).toEqual(BOOL)
   })
 
-  it("an array literal of a non-array type is an internal error", () => {
-    expect(() => flowsOf(fn({ body: [exprStmt(array(NUM, [{ k: "item", value: leaf() }]))] }))).toThrow(/internal error: array literal of non-array type/)
+  it("an array literal of a non-array type has no element site: no type-valid program holds one, an ill-typed argument does (T-CHK-16)", () => {
+    const item = leaf()
+    const flows = flowsOf(fn({ body: [exprStmt(array(NUM, [{ k: "item", value: item }]))] }))
+    expect(flows.sites.filter((s) => s.rule === "element")).toEqual([])
+    expect(flows.targetOf(item)).toBeUndefined()
   })
 })
 
