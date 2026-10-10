@@ -821,7 +821,7 @@ function typeParameterDefaultsNote(ctx: LowerContext, statement: Node): string {
   const defaulted: string[] = []
   for (const parameter of (statement as unknown as { typeParameters?: readonly { name: Node }[] }).typeParameters ?? []) {
     const defaultNode = certain(() => ctx.adapter.typeParameterDefault(parameter as unknown as Node))
-    if (defaultNode !== undefined) defaulted.push(`${identifierText(parameter.name) ?? "?"} = ${certain(() => ctx.adapter.nodeText(defaultNode))}`)
+    if (defaultNode !== undefined) defaulted.push(`${identifierText(parameter.name) ?? "?"} = ${certain(() => ctx.adapter.nodeText(defaultNode)).replace(/\s+/g, " ")}`)
   }
   return defaulted.length === 0 ? "" : ` (its type parameter default${defaulted.length === 1 ? "" : "s"} ${defaulted.join(", ")} ${defaulted.length === 1 ? "does" : "do"} not make it instantiable)`
 }

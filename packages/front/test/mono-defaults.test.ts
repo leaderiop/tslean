@@ -58,8 +58,8 @@ describe("type parameter defaults (T-CHK-14)", () => {
     const refused = outcomes.filter((o) => o.decl.startsWith(`v:${INPUT}#`) && o.status === "refused").map((o) => o.decl.split("#")[1])
     // w (inference failure), bare (nothing to bind), au (an inference gap) and cr (the call's context decides T) are the refusals the
     // fixture holds, and the wrappers follow them.
-    expect(refused.sort()).toEqual(["au", "au2", "bare", "cr", "sp", "useAu", "useAu2", "useBare", "useCr", "useSp", "useW", "w"])
-    expect(e122(program).filter((m) => m.includes("Generic declaration") && !/ (w|bare|au|au2|cr|sp|class Box|Pair) is generic/.test(m))).toEqual([])
+    expect(refused.sort()).toEqual(["au", "au2", "bare", "cr", "crU", "leak", "sp", "tq", "useAu", "useAu2", "useBare", "useCr", "useCrU", "useLeak", "useSp", "useTq", "useW", "w"])
+    expect(e122(program).filter((m) => m.includes("Generic declaration") && !/ (w|bare|au|au2|cr|crU|tq|leak|sp|class Box|Pair) is generic/.test(m))).toEqual([])
   })
 
   it("string default: `f()` is the instance T = string, the empty list typed List String", async () => {
@@ -99,7 +99,7 @@ describe("type parameter defaults (T-CHK-14)", () => {
 
   it("dependent default: `U = T` is T's binding (number), not the unsubstituted T", async () => {
     const { program } = await extract("tsconfig.json")
-    expect(instancesOf(program, "m")).toEqual(["m__lit(1)_lit(1)", "m__num_num"])
+    expect(instancesOf(program, "m")).toEqual(["m__lit(1)_lit(1)", "m__lit(true)_lit(true)", "m__num_num"])
     const instance = named(program, "m__num_num")
     expect(instance?.params.map((p) => p.type)).toEqual([NUM])
     expect(instance?.result).toEqual({ k: "tuple", elems: [NUM, { k: "array", elem: NUM, readonly: false }], readonly: false })
@@ -156,6 +156,27 @@ describe("type parameter defaults (T-CHK-14)", () => {
   it("a literal argument is widened by the checker: `m(1)` is the instance of the literal, accepted because the call-type check compares modulo literals", async () => {
     const { program } = await extract("tsconfig.json")
     expect(instancesOf(program, "m")).toContain("m__lit(1)_lit(1)")
+  })
+
+  it("a boolean literal is widened like a number or string literal (the call-type check compares modulo every literal kind); a default chain binds each default under the ones before it", async () => {
+    const { program } = await extract("tsconfig.json")
+    expect(instancesOf(program, "m")).toContain("m__lit(true)_lit(true)")
+    expect(instancesOf(program, "chain")).toEqual(["chain__num_arr(num)_arr(num)"])
+    expect(named(program, "chain__num_arr(num)_arr(num)")?.result).toEqual({ k: "array", elem: { k: "array", elem: NUM, readonly: false }, readonly: false })
+  })
+
+  it("a context the call's type cannot be mapped under (unknown[]) is never agreed with: no instance; a type query reaching the parameter counts as an occurrence", async () => {
+    const { program } = await extract("tsconfig.json")
+    expect(instancesOf(program, "crU")).toEqual([])
+    expect(refusalOf(program, "crU")).toEqual([expect.stringContaining("is not the type TypeScript gave it")])
+    expect(instancesOf(program, "tq")).toEqual([])
+    expect(refusalOf(program, "tq")).toEqual([expect.stringContaining("type parameter T occurs in the type of a parameter that receives an argument")])
+  })
+
+  it("the bindings a default was mapped under do not outlive the mapping: a self-call in a generic whose call came first is still polymorphic recursion", async () => {
+    const { program } = await extract("tsconfig.json")
+    expect(instancesOf(program, "leak")).toEqual([])
+    expect(refusalOf(program, "leak")).toEqual([expect.stringContaining("polymorphic recursion")])
   })
 
   it("a property named like the type parameter is not an occurrence of it (the default is used); a spread argument may supply any parameter (no default)", async () => {

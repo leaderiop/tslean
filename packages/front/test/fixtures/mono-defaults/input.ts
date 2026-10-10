@@ -124,3 +124,32 @@ export function sp<T = string>(x: number, y?: T): number {
   return x
 }
 export const useSp = (p: [number, number]): number => sp(...p)
+
+// a boolean literal argument: the checker widens it to boolean (T = boolean); the call-type check compares modulo the literals of every kind
+export const useMBool = (): [boolean, boolean[]] => m(true)
+
+// a default chain: each default is the binding of the one before it (V = U = T[] = number[])
+export function chain<T = number, U = T[], V = U>(): V[] {
+  return []
+}
+export const useChain = (): number[][] => chain()
+
+// a context under which the call's type cannot be mapped (unknown[]): TypeScript's T there is unknown, never the default, so no instance
+export function crU<T = number>(): T[] {
+  return []
+}
+export const useCrU = (): unknown[] => crU()
+
+// T reaches the supplied parameter only through a type query (`typeof b` is `{ v: T } | undefined`): TypeScript infers it from the argument
+// (a union of records, which the unifier binds nothing from), so the default is not used even though T is not spelled in that parameter's type
+export function tq<T = string>(a: typeof b, b?: { readonly v: T }): number {
+  return a === undefined ? 0 : a.v
+}
+export const useTq = (r: { readonly v: number } | { readonly v: number; readonly w: string }): number => tq(r)
+
+// a call BEFORE the declaration whose default names an earlier parameter, and a self-call inside it: the bindings the call's default was
+// mapped under must not stay in force for the self-call (T there is still a type parameter, so the recursion is polymorphic and refused)
+export const useLeak = (): number => leak(1, 2)
+export function leak<T, U = T>(x: T, n: number): number {
+  return n > 0 ? leak(x, n - 1) : 0
+}

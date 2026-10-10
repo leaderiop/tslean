@@ -89,6 +89,8 @@ const FIXTURES: readonly Target[] = [
   { fixture: "mono" },
   // T-CHK-14: type parameter defaults (a default used, a dependent default, inference beating a default), so a faulted mono read that leaves a parameter unconstrained is never filled by a default.
   { fixture: "mono-defaults" },
+  // T-CHK-14: counter-fixtures for the mono wraps a lost read could turn into an accepted instance (conflicting candidates, a generic that mentions its parameter nowhere).
+  { fixture: "mono-faults" },
   { fixture: "effect-adapter", keepEffects: true },
 ]
 const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
@@ -674,6 +676,18 @@ const NAMED_KILLS: readonly NamedKill[] = [
   { site: "src/types.ts|const returnType = certain(() => shape.returnType)", target: "panic", read: 20, sticky: false },
   // The source file of a constant's declaration (a package declaration file holds `export const K = "n"` with an initializer): a lost read makes a host constant in-program (`hostKey2`).
   { site: "src/lower/expr.ts|if (declaration === undefined || certain(() => ctx.adapter.sourceFileOf(declaration))?.fileName.endsWith(\".d.ts\") === true) return undefined", target: "panic-packages/rest", read: 0, sticky: true },
+  // T-CHK-14, the monomorphization planner (`src/mono.ts`). The census over every `certain` of the file (each removed in turn, every read of the line faulted one-shot and recurring, over `mono`, `mono-defaults` and `mono-faults`) found these six killed; the other fourteen are argued in `MONO_EQUIVALENT`.
+  // The parameter name of a type parameter (`typeSymbol`): a lost read of the formal makes `pickFallback` bind from the wrong place (read 7 of the 10 of `mono`).
+  { site: "src/mono.ts|const symbol = certain(() => adapter.typeSymbol(type))", target: "mono", read: 7, sticky: false },
+  // The type arguments of the first argument of `twoArr(x, y)` (`T[]` against `{ a; b }[]`): without them the argument binds nothing, the conflict with the second argument's candidate disappears, and the call is accepted with the subtype's record.
+  { site: "src/mono.ts|return certain(() => adapter.typeArguments(type)) ?? []", target: "mono-faults", read: 0, sticky: false },
+  // The property table and the property types of `twoRec(x, y)`: the same masking through a record field.
+  { site: "src/mono.ts|const symbols = certain(() => adapter.properties(type))", target: "mono-faults", read: 0, sticky: false },
+  { site: "src/mono.ts|return symbols.map((symbol, i) => ({ name: names[i]!, type: certain(() => adapter.typeOfSymbol(symbol)) })).filter((p) => p.name !== \"\")", target: "mono-faults", read: 0, sticky: false },
+  // The symbol of a type parameter's name (the declared parameters of the generic whose call is `au2(r)`): without it the occurrence rule does not know which identifier is the parameter, and the default fills a parameter TypeScript infers.
+  { site: "src/mono.ts|const symbol = certain(() => adapter.symbolAt(nameNode))#2", target: "mono-defaults", read: 21, sticky: false },
+  // The symbol of an identifier inside a supplied parameter's type (the same rule, walking the type).
+  { site: "src/mono.ts|const symbol = certain(() => adapter.symbolAt(node))", target: "mono-defaults", read: 1, sticky: false },
 ]
 
 describe("named kills: the wraps the sampled sweep does not pick (T-CHK-13)", () => {
@@ -732,6 +746,112 @@ describe("the 17 reached survivors of the bounded sweep each have a fixture or a
         expect(item, `${check.target} has no item ${check.item.id}`).toBeDefined()
         expect(item![1]).toContain(check.item.contains)
       }
+    })
+  }
+})
+
+/** T-CHK-14: the `certain` wraps of the monomorphization planner (`src/mono.ts`). Once a default is read, a lost read can change which
+ * instance a call gets, so every wrap is either killed by name (`NAMED_KILLS` above: the six a fixture of the sweep exposes) or argued here.
+ * The census behind both is the T-CHK-05 mutation census: each `certain` of the file removed in turn, every read of its line faulted
+ * one-shot and recurring (`PANIC_SITE=src/mono.ts:<line> PANIC_SITE_ALL=1 PANIC_SAMPLES=100000 PANIC_STATIC=0`), over `mono`,
+ * `mono-defaults` and `mono-faults`. An argued wrap also names a declaration of a fixture that reaches it, so the argument is tied to an input. */
+interface MonoEquivalent {
+  /** The `sites()` id of the wrap. */
+  readonly site: string
+  /** A declaration of a fixture that reaches the wrap, with the outcome it has when every read succeeds. */
+  readonly reached: { readonly target: string; readonly decl: string; readonly outcome: string }
+  readonly text: string
+}
+const MISS_REFUSES_CALL = "a miss makes the call site unplanned: it has no entry in `instanceByCall` and its callee, a collected generic, is in `genericDeclIds`, so lowering refuses the call TSL-E122 (`lower/expr.ts`, \"has no resolvable type-argument tuple\"); an instance another call resolved is unchanged"
+const MONO_EQUIVALENT: readonly MonoEquivalent[] = [
+  {
+    site: "src/mono.ts|return adapter.typeFacts(type).has(\"union\") ? certain(() => adapter.unionParts(type)) : undefined",
+    reached: { target: "mono-defaults", decl: "input.ts#un__opt(num,undef)", outcome: "extracted:" },
+    text: "a miss answers the part list `[type]`, the union itself. For an ACTUAL union the recursion meets `seen.has(formalId)` at once and answers true, binding nothing, which is what each real member does too (the actual-union branch binds nothing: the formal is already seen, T-CHK-43 (1)). For a FORMAL union a one-shot miss recurses on the union itself with a fresh `seen`, the second read answers, and the attempt binds what the unfaulted loop binds; a recurring miss recurses until the stack overflows, which the call site's `catch` turns into a skipped call (refused as above). Every read, one-shot and recurring: no violation",
+  },
+  {
+    site: "src/mono.ts|const symbol = certain(() => adapter.symbolAt(nameNode))",
+    reached: { target: "mono-faults", decl: "input.ts#lone__str", outcome: "extracted:" },
+    text: "`collectGenerics`: a generic whose name symbol is lost is not collected, but lowering decides that a function is generic from its own type parameters (`lowerGenericInstances` runs for every declaration with type parameters), finds no instance for it and refuses it TSL-E122; a caller then names a refused declaration (TSL-E217). `lone<T = string>(n)` mentions its parameter nowhere, so it is exactly the generic that would otherwise lower as an ordinary function: the fault run refuses it. Every read: no violation",
+  },
+  {
+    site: "src/mono.ts|walk(initializer, { name, symbol: certain(() => adapter.symbolAt(view.name)) })",
+    reached: { target: "mono-faults", decl: "input.ts#lone2__str", outcome: "extracted:" },
+    text: "the arrow-generic twin of the line above: the owner's symbol is lost, the arrow is not collected, and `lowerGenericInstances` (taken for an initializer with type parameters) refuses it for lack of an instance. `lone2` is the arrow that mentions its parameter nowhere. Every read: no violation",
+  },
+  {
+    site: "src/mono.ts|let calleeSymbol = certain(() => adapter.symbolAt(callee))",
+    reached: { target: "mono-defaults", decl: "input.ts#useF", outcome: "extracted:" },
+    text: `${MISS_REFUSES_CALL}. Every read: no violation`,
+  },
+  {
+    site: "src/mono.ts|calleeSymbol = certain(() => adapter.canonicalSymbol(calleeSymbol!))",
+    reached: { target: "mono", decl: "input.ts#crossFile", outcome: "extracted:" },
+    text: `an imported generic: a miss leaves the alias symbol, which is not a key of the collected generics, so ${MISS_REFUSES_CALL.replace(/^a miss makes the call site unplanned: /, "the call site is unplanned: ")}. Every read: no violation`,
+  },
+  {
+    site: "src/mono.ts|const argType = certain(() => adapter.typeAt(argNode))",
+    reached: { target: "mono-defaults", decl: "input.ts#useFNumber", outcome: "extracted:" },
+    text: "an explicit type argument whose type is lost: the next line returns the unresolved-tuple result (`argType === undefined`), never a tuple built from the arguments that remain. Every read: no violation",
+  },
+  {
+    site: "src/mono.ts|const formal = certain(() => adapter.typeAt(formalNode))",
+    reached: { target: "mono-defaults", decl: "input.ts#useDInferred", outcome: "extracted:" },
+    text: "a lost parameter type: the next line returns the unresolved-tuple result whichever candidates the other arguments gave (so a lost read cannot hide a conflict between candidates: unlike the structure reads of `unifyAgainst`, it ends the whole call). Every read: no violation",
+  },
+  {
+    site: "src/mono.ts|const actual = certain(() => adapter.typeAt(actualNode))",
+    reached: { target: "mono-defaults", decl: "input.ts#useDInferred", outcome: "extracted:" },
+    text: "a lost argument type: the same early return as the parameter type above. Every read: no violation",
+  },
+  {
+    site: "src/mono.ts|const callType = certain(() => adapter.typeAt(call))",
+    reached: { target: "mono-defaults", decl: "input.ts#useF", outcome: "extracted:" },
+    text: "`returnTypeAgrees` (a default was used): a lost call type answers false, so the default is not used and the call is unresolved. The check can only grow the refusals. `cr` is the row that shows it deciding (refused when the call's type disagrees). Every read: no violation",
+  },
+  {
+    site: "src/mono.ts|const functionType = certain(() => adapter.typeAt(declaration))",
+    reached: { target: "mono-defaults", decl: "input.ts#useF", outcome: "extracted:" },
+    text: "`returnTypeAgrees`: a lost type of the declaration answers false (the next line), the call is unresolved. Every read: no violation",
+  },
+  {
+    site: "src/mono.ts|const signatures = certain(() => adapter.callSignatures(functionType))",
+    reached: { target: "mono-defaults", decl: "input.ts#useF", outcome: "extracted:" },
+    text: "`returnTypeAgrees`: a lost signature list reads as `[]` (not exactly one signature), so there is no declared return and the check answers false: the call is unresolved. Every read: no violation",
+  },
+  {
+    site: "src/mono.ts|const declared = signature === undefined ? undefined : certain(() => adapter.signatureShape(signature).returnType)",
+    reached: { target: "mono-defaults", decl: "input.ts#useF", outcome: "extracted:" },
+    text: "`returnTypeAgrees`: a lost return type answers false (`declared === undefined`): the call is unresolved. Every read: no violation",
+  },
+  {
+    site: "src/mono.ts|const defaultNode = typeParameter === undefined ? undefined : certain(() => adapter.typeParameterDefault(typeParameter))",
+    reached: { target: "mono-defaults", decl: "input.ts#useF", outcome: "extracted:" },
+    text: "a lost default reads as \"no default\": the parameter is unresolved (`type parameter T has no inference candidate and no default`), the same refusal a parameter without a default gets (`bare`). A lost read removes a binding; it never supplies one. Every read: no violation",
+  },
+  {
+    site: "src/mono.ts|const defaultType = certain(() => adapter.typeAt(defaultNode))",
+    reached: { target: "mono-defaults", decl: "input.ts#useF", outcome: "extracted:" },
+    text: "a default whose checker type is lost: unresolved (`the default of type parameter T has no checker type`). Every read: no violation",
+  },
+]
+
+describe("every certain wrap of src/mono.ts is killed by name or argued (T-CHK-14)", () => {
+  const monoSites = (): string[] => sites().filter((site) => site.wrapped && site.id.startsWith("src/mono.ts|")).map((site) => site.id)
+  const killed = (): string[] => NAMED_KILLS.filter((kill) => kill.site.startsWith("src/mono.ts|")).map((kill) => kill.site)
+
+  it.skipIf(!STATIC)("each wrap is in exactly one of NAMED_KILLS and MONO_EQUIVALENT, and each entry names a wrap that exists", () => {
+    const argued = MONO_EQUIVALENT.map((entry) => entry.site)
+    expect([...killed(), ...argued].sort()).toEqual(monoSites().sort())
+    expect(new Set(argued).size).toBe(argued.length)
+  })
+
+  for (const entry of MONO_EQUIVALENT) {
+    it.skipIf(ONLY_FIXTURES !== undefined && !ONLY_FIXTURES.includes(entry.reached.target.split("/")[0]!))(`${entry.site.slice(12, 70)}: the fixture declaration that reaches it still lowers as argued`, () => {
+      const base = bases.get(entry.reached.target)!
+      const found = Object.entries(base.outcomes).find(([decl]) => decl.endsWith(entry.reached.decl))
+      expect(found, `${entry.reached.target} has no declaration ${entry.reached.decl}`).toBeDefined()
+      expect(found![1]).toBe(entry.reached.outcome)
     })
   }
 })
