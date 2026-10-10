@@ -195,6 +195,16 @@ describe("the bound: the deepest source below it is read, the first one past it 
     expect(loaderRefusal(r)?.code).toBe("TSL-E006")
   })
 
+  it("two branches past the bound: the refusal is located in the FIRST one in source order (reviewer)", async () => {
+    const branch = (leaf: string): string => `${"(".repeat(MAX_SYNTAX_DEPTH + 4)}${leaf}${")".repeat(MAX_SYNTAX_DEPTH + 4)}`
+    const source = `export const f = (): number[] => [${branch("1")}, ${branch("2")}]`
+    const firstBranchEnd = source.indexOf("), (") + 1
+    const refusal = loaderRefusal(await run(source))
+    expect(refusal?.code).toBe("TSL-E006")
+    expect(refusal?.span.line).toBe(1)
+    expect(refusal?.span.column).toBeLessThanOrEqual(firstBranchEnd)
+  })
+
   it("the refusal names the first file and counts the others", async () => {
     const dir = mkdtempSync(join(tmpdir(), "tslean-scale-"))
     dirs.push(dir)
@@ -204,6 +214,8 @@ describe("the bound: the deepest source below it is read, the first one past it 
     expect(program.diagnostics).toHaveLength(1)
     expect(program.diagnostics[0]!.code).toBe("TSL-E006")
     expect(program.diagnostics[0]!.message).toContain("2 more source files nest past it too")
+    expect(program.diagnostics[0]!.span.file).toBe("a.ts")
+    expect(program.diagnostics[0]!.message).toContain("at a.ts:")
   })
 })
 
