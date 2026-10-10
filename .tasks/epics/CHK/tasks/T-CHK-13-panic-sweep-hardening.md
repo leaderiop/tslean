@@ -23,6 +23,7 @@ touches:
   - "packages/front/test/fixtures/effect-alias/**"
   - "packages/front/test/fixtures/mono/**"
   - "packages/front/src/adapters/effect.ts"
+  - "packages/front/src/tsapi.ts"
 kpis: []
 adrs: []
 evidence: []
