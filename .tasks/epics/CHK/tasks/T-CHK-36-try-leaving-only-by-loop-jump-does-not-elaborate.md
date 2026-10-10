@@ -3,7 +3,7 @@ id: T-CHK-36
 title: "A `try` that leaves only by `break`/`continue` of a loop is emitted as Lean that does not elaborate (`Loop.Ctl` metavariable)"
 phase: CHK
 lane: translate
-status: review
+status: done
 owner: impl-chk36
 claimed_at: 2026-10-10T10:46Z
 size: S
@@ -81,4 +81,12 @@ A `try` that can also complete normally or `return` (`tryInLoop` of `packages/tr
   - mutations on stmt.ts (13, run against switch-default-only + stmt + loops tests): M1 drop ascription, M2 ascribe Unit, M3 ascribe JsNum-wrong type, M4 ascribe only without finalizer, M5 withCtl needs >1 escape, M6 closing term always `pure ()`, M7 close blocks that cannot complete, M8 never close, M9 closing term typed Unit, M10 handler closed by body's completion, M11 drop the term tail, M12 ascribe `Loop.Step`, M13 finalizer frame = try frame: 13 killed, 0 survivors (M1 killed by the sweep and hand-shape tests; M3, M7, M10 also by unit tests)
   - `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs` -> ok; five `scripts/gen-*.mjs --check` -> exit 0 after regenerating gen-loop-examples (EmittedLoops.lean); corpus, TSIR goldens, digest unchanged (no D-11 regeneration needed)
   - `pnpm check` on the branch -> exit 0, ratchet 9113 tests, 0 unexpected, exactly 3 KNOWN-FAILURE evaluate-decision lines. A first full run failed on stmt.test.ts pinning the old `let try_N <-` text; fixed in this branch and the full gate re-run clean.
+- Open: none new. baseline-only: yes.
+
+### 2026-10-10T17:00Z · reviewer-chk36 · review → done
+- Did: independent review. Diff read against Deliverables; no tracker edit on the branch. Added one test to `switch-default-only.test.ts` (commit "review: the ascription is pinned ...") after a survivor: ascribing `Loop.Ctl JsNum` always survived the implementer's tests (every probe function returned a number); the new test runs 8 functions with option, tuple, record, void, string-union results and two closures whose result differs from the enclosing function's, Node vs real Lean (x16 inputs), and asserts six distinct ascribed spellings.
+- Probes: own Node-vs-real-Lean probes of 20+ shapes (while/for/do-while/for-of; try/catch/finally leaving by break/continue/labelled break/continue/return/throw; nested tries; try in a switch in a loop; closures and nested closures with other result types; inferred result type; try without escapes keeps its text): all agree. Refused loudly and unchanged: generic function (front end), `throw e` of the catch binding, `for-in`, an assignment inside a try (TSL-E505), `break` out of a try in a switch case (TSL-E506). The backward-mode case (ascription is the `(result x post)` pair) is covered by the existing backward-mode Lean rows.
+- Mutations (17 on `emitTry`'s `let` line; against switch-default-only, stmt, loops, backward-mode tests): drop ascription, Unit, Nat, bare retType, Loop.Step, Option wrap, no Ctl arg, only-if-no-finalizer, only-if-finalizer, only-if-handler, only-if-body-completes, only->1 escape, resultType not backward-aware, closing term Unit, always Option, always pair: killed; `Ctl JsNum` always survived the first suite and is killed by the new test (and by backward-mode rows); 0 survivors after the fix.
+- Regenerated artifacts: unchanged except `EmittedLoops.lean` (three `let try_N` lines, `gen-loop-examples --check` exit 0, `lake build TsLean.Examples.EmittedLoopProofs` ok); corpus, TSIR goldens, digest unchanged (five `gen-*.mjs --check` exit 0).
+- Acceptance: `pnpm check` on the tree before the rebase -> exit 0, 9114 tests, 0 unexpected, exactly 3 KNOWN-FAILURE evaluate-decision lines, no load timeouts.
 - Open: none new. baseline-only: yes.
