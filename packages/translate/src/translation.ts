@@ -165,7 +165,10 @@ function assembleFunctions(emission: ModuleEmission, linked: Linked): { readonly
   const sites = new Map<string, number>()
   const place = (id: string, text: readonly string[], indent = ""): void => {
     sites.set(id, lines.length)
-    for (const line of text) lines.push(`${indent}${line}`)
+    // An element may hold a multi-line term (a constant whose initialiser needs a `do` block): every physical line is
+    // one line of the file, so `lines.length` stays the 0-based line of the next declaration. The indent keeps going
+    // to the first line of an element only (the bytes of the file do not change).
+    for (const line of text) lines.push(...`${indent}${line}`.split("\n"))
   }
   for (const constant of module.constants) {
     const id = constant.id as string

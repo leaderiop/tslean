@@ -3,7 +3,7 @@ id: T-OUT-12
 title: "A module constant whose initialiser needs a `do` block shifts the `leanLine` of every later declaration: the outcomes and the source map point into the constant's body"
 phase: OUT
 lane: translate
-status: claimed
+status: in-progress
 owner: claude-out12-implementer
 claimed_at: 2026-10-10T10:46Z
 size: S
