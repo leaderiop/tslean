@@ -16,12 +16,12 @@
 | [RUN](epics/RUN/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 13 | 88 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 70 % |
-| [CHK](epics/CHK/README.md) | 13 | 2 | 0 | 0 | 0 | 0 | 23 | 0 | 38 | 62 % |
+| [CHK](epics/CHK/README.md) | 13 | 1 | 0 | 0 | 0 | 0 | 24 | 0 | 38 | 63 % |
 | [OUT](epics/OUT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 14 | 84 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 61 | 5 | 0 | 0 | 0 | 0 | 144 | 0 | 210 | 77 % |
+| **all** | 61 | 4 | 0 | 0 | 0 | 0 | 145 | 0 | 210 | 77 % |
 
-Sizes: S = 123, M = 65, L = 22 · remaining effort ≈ 58 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 123, M = 65, L = 22 · remaining effort ≈ 57.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -257,7 +257,7 @@ _None._
 | C09.32 | **Silent wrong value.** `lowerSwitchCases` checks `completesNormally` for every case but … | T-CHK-32 (`done`) | closed |
 | C09.33 | **Completeness (sound refusal, misleading message).** `lowerSwitchCases` takes a case lab… | T-CHK-33 (`done`) | closed |
 | C09.34 | **Completeness (sound refusal, wrong message).** `completesNormally` (`lowerSwitchCases`'… | T-CHK-34 (`claimed`) | open |
-| C09.35 | **Completeness (sound refusal, wrong cause).** A numeric literal past the double range (`… | T-CHK-35 (`claimed`) | open |
+| C09.35 | **Completeness (sound refusal, wrong cause).** A numeric literal past the double range (`… | T-CHK-35 (`done`) | closed |
 | C09.36 | **Completeness (translation that does not compile).** `emitTry` writes the result type of… | T-CHK-36 (`todo`) | open |
 | C09.37 | **Crash (whole project, latent).** `collectTypeDecls` contains only the native infinite-l… | T-CHK-13 (`todo`) | open |
 | C09.38 | **Completeness (sound refusal, wrong declaration, silent omission).** A multi-declarator … | T-CHK-37 (`todo`) | open |
@@ -283,7 +283,7 @@ _None._
 
 > wave(t) = 0 without `.tasks` dependencies, else 1 + the highest wave among them. `.plan` dependencies appear under External waits.
 
-- **W0** — T-TRK-01 ✓, T-TRK-02 ✓, T-TRK-04 ✓, T-TRK-05 ✓, T-TRK-07 ✓, T-TRK-11 ✓, T-TRK-17 ✓, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-FLOW-15 ✓, T-PIPE-01 ✓, T-CHK-35, T-SRC-01 ✓
+- **W0** — T-TRK-01 ✓, T-TRK-02 ✓, T-TRK-04 ✓, T-TRK-05 ✓, T-TRK-07 ✓, T-TRK-11 ✓, T-TRK-17 ✓, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-FLOW-15 ✓, T-PIPE-01 ✓, T-CHK-35 ✓, T-SRC-01 ✓
 - **W1** — T-TRK-06 ✓, T-TRK-08 ✓, T-TRK-13 ✓, T-TRK-18 ✓, T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01 ✓, T-BLT-01 ✓, T-PIPE-02 ✓
 - **W2** — T-TRK-24 ✓, T-BUG-EXIT ✓, T-FLOW-01 ✓, T-REF-EXIT ✓, T-VAL-01 ✓, T-PIPE-03 ✓, T-CLAIM-01 ✓
 - **W3** — T-TRK-33 ✓, T-FLOW-02 ✓, T-BLT-04 ✓, T-VAL-02 ✓, T-CHK-01 ✓, T-SRC-02 ✓
@@ -575,7 +575,7 @@ T-FLOW-17 → T-CHK-13 → T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → 
 | [T-CHK-32](epics/CHK/tasks/T-CHK-32-default-in-the-middle-falls-through.md) | A `default` that is not the last clause and can fall through into the next case is refused (TSL-E235), never silently cut off | `done` | claude-chk32-implementer | S | soundness | W23 | T-CHK-22 | D-05 | C09.32 | — |
 | [T-CHK-33](epics/CHK/tasks/T-CHK-33-negative-integer-case-label.md) | A negative integer `case` label (`case -1:`) is accepted as the label -1, not refused as a non-literal | `done` | claude-chk33-implementer | S |  | W24 | T-CHK-32 | D-05 | C09.33 | — |
 | [T-CHK-34](epics/CHK/tasks/T-CHK-34-clause-that-cannot-complete-is-not-a-fallthrough.md) | A switch clause whose every path leaves (a `try` that returns in both arms, a nested `switch` whose clauses all jump) is not refused as a fall-through | `claimed` | claude-chk34-implementer | S |  | W25 | T-CHK-33 | D-05 | C09.34 | — |
-| [T-CHK-35](epics/CHK/tasks/T-CHK-35-numeric-literal-past-double-range.md) | A numeric literal past the double range (`1e999`) is lowered or refused by name, not a checker panic (TSL-E241) | `claimed` | claude-chk35-implementer | S |  | W0 | — | D-09 | C09.35 | — |
+| [T-CHK-35](epics/CHK/tasks/T-CHK-35-numeric-literal-past-double-range.md) | A numeric literal past the double range (`1e999`) is lowered or refused by name, not a checker panic (TSL-E241) | `done` | claude-chk35-implementer | S |  | W0 | — | D-09 | C09.35 | — |
 | [T-CHK-36](epics/CHK/tasks/T-CHK-36-try-leaving-only-by-loop-jump-does-not-elaborate.md) | A `try` that leaves only by `break`/`continue` of a loop is emitted as Lean that does not elaborate (`Loop.Ctl` metavariable) | `todo` | — | S |  | W26 | T-CHK-34 | D-05 | C09.36 | — |
 | [T-CHK-37](epics/CHK/tasks/T-CHK-37-sibling-declarator-is-not-collateral.md) | A refused or panicked declarator never takes its sibling declarators of the same statement with it (lowering and trust scan) | `todo` | — | S |  | W31 | T-CHK-35, T-CHK-25, T-CHK-23, T-OUT-09 | D-09 | C09.38 | — |
 | [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W33 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-31, T-CHK-32, T-CHK-33, T-CHK-34, T-CHK-35, T-CHK-36, T-CHK-37 | D-09, D-10 | — | — |
