@@ -136,28 +136,36 @@ interface ModuleEmission {
   readonly functions: ReadonlyMap<string, Attempt<FunctionEmission>>
 }
 
-/** Attempt every declaration of `module` once: its constants in source order, then its functions in emit order
- * (callees first). The order is observable: the module's fresh counter hands out `add_3`, `loop_12`, … in it, and
- * `LeanNames.forDeclaration` refuses any other. */
+/** Attempt every declaration of `module` once, in emit order: callees first over functions AND constants, the constants
+ * that name no function of the module first in source order (T-OUT-13). The order is observable: the module's fresh
+ * counter hands out `add_3`, `loop_12`, … in it, and `LeanNames.forDeclaration` refuses any other. */
 function emitModule(module: TsirModule, program: ProgramIndex, lean: LeanNames, flowContext: ProgramFlowContext): ModuleEmission {
   const constants = new Map<string, Attempt<ConstantEmission>>()
-  for (const constant of module.constants) {
-    emissionLog.push(constant.id as string)
-    constants.set(constant.id as string, attempt(() => emitConstant(constant, program, lean, flowContext)))
-  }
   const functions = new Map<string, Attempt<FunctionEmission>>()
-  const byId = new Map(module.functions.map((f) => [f.id as string, f]))
+  const constantById = new Map(module.constants.map((c) => [c.id as string, c]))
+  const functionById = new Map(module.functions.map((f) => [f.id as string, f]))
   const order = program.emitOrder(module.path)
   for (const group of order) {
     for (const id of group.members) {
       emissionLog.push(id)
-      functions.set(id, attempt(() => emitFunction(byId.get(id)!, group.recursive, program, lean, flowContext)))
+      const constant = constantById.get(id)
+      if (constant !== undefined) {
+        constants.set(id, group.recursive
+          ? attempt(() => {
+            // Hand out the names first (the emission order is checked), then refuse: Lean cannot define a constant on a cycle.
+            lean.forDeclaration(id)
+            const others = group.members.filter((m) => m !== id).map((m) => `\`${m.slice(m.indexOf("#") + 1)}\``)
+            throw new TranslatorRefusal("TSL-E500", `is on a reference cycle${others.length === 0 ? " with itself" : ` with ${others.join(", ")}`}: Lean cannot define a constant mutually with other definitions (a value has no \`partial_fixpoint\`)`)
+          })
+          : attempt(() => emitConstant(constant, program, lean, flowContext)))
+      }
+      else functions.set(id, attempt(() => emitFunction(functionById.get(id)!, group.recursive, program, lean, flowContext)))
     }
   }
   return { module, order, constants, functions }
 }
 
-/** A module's function block: constants, then defs callee-first (mutual blocks grouped and ordered by id), a refused
+/** A module's declaration block: defs callee-first over constants and functions (mutual blocks grouped and ordered by id), a refused
  * declaration being its refusal line. `sites` holds the 0-based line of each declaration within `lines`. */
 function assembleFunctions(emission: ModuleEmission, linked: Linked): { readonly lines: readonly string[]; readonly sites: ReadonlyMap<string, number> } {
   const { module } = emission
@@ -170,19 +178,17 @@ function assembleFunctions(emission: ModuleEmission, linked: Linked): { readonly
     // to the first line of an element only (the bytes of the file do not change).
     for (const line of text) lines.push(...`${indent}${line}`.split("\n"))
   }
-  for (const constant of module.constants) {
-    const id = constant.id as string
-    const refusal = linked.refusal(id)
-    if (refusal !== undefined) place(id, [refusalLine(refusal.code, "constant", constant.name, refusal.detail)])
-    else place(id, (emission.constants.get(id) as { readonly emitted: ConstantEmission }).emitted.lines)
-  }
-  const names = new Map(module.functions.map((f) => [f.id as string, f.name]))
+  const names = new Map([...module.functions.map((f) => [f.id as string, f.name] as const), ...module.constants.map((c) => [c.id as string, c.name] as const)])
+  const kinds = new Map([...module.functions.map((f) => [f.id as string, "function"] as const), ...module.constants.map((c) => [c.id as string, "constant"] as const)])
   for (const group of emission.order) {
     const kept: { readonly id: string; readonly lines: readonly string[] }[] = []
     for (const id of group.members) {
       const refusal = linked.refusal(id)
-      if (refusal !== undefined) place(id, [refusalLine(refusal.code, "function", names.get(id)!, refusal.detail)])
-      else kept.push({ id, lines: (emission.functions.get(id) as { readonly emitted: FunctionEmission }).emitted.lines })
+      if (refusal !== undefined) place(id, [refusalLine(refusal.code, kinds.get(id)!, names.get(id)!, refusal.detail)])
+      else {
+        const emitted = kinds.get(id) === "constant" ? emission.constants.get(id) : emission.functions.get(id)
+        kept.push({ id, lines: (emitted as { readonly emitted: { readonly lines: readonly string[] } }).emitted.lines })
+      }
     }
     if (group.members.length > 1 && kept.length > 0) {
       lines.push("mutual")

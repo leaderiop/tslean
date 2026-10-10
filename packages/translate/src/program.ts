@@ -438,7 +438,24 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
     const cached = orderMemo.get(path)
     if (cached !== undefined) return cached
     const m = moduleOf.get(path)
-    const ids = m === undefined ? [] : m.functions.map((f) => f.id as string)
+    const constantIds = m === undefined ? [] : m.constants.map((c) => c.id as string)
+    const functionIds = m === undefined ? [] : m.functions.map((f) => f.id as string)
+    // A constant that reaches one of the module's functions over call and value edges (through constants too) can only
+    // be defined after it (T-OUT-13): it is visited after the functions. A constant that reaches none keeps its
+    // place first, in source order, so a module without such a constant is emitted exactly as before.
+    const own = new Set([...constantIds, ...functionIds])
+    const functionSet = new Set(functionIds)
+    const dependent = new Set<string>()
+    for (let changed = true; changed; ) {
+      changed = false
+      for (const id of constantIds) {
+        if (!dependent.has(id) && callsAndReads(id).some((c) => own.has(c) && (functionSet.has(c) || dependent.has(c)))) {
+          dependent.add(id)
+          changed = true
+        }
+      }
+    }
+    const ids = [...constantIds.filter((id) => !dependent.has(id)), ...functionIds, ...constantIds.filter((id) => dependent.has(id))]
     // Tarjan emits components callee-first already.
     const groups = components(ids, (id) => callsAndReads(id)).map((group): EmitGroup => {
       const members = group.length > 1 ? [...group].sort() : [group[0]!]

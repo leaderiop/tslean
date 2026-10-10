@@ -410,15 +410,15 @@ export function leanNames(index: ProgramIndex, root: string): LeanNames {
     return problems
   }
 
-  // The emission order of each module (constants in source order, then
-  // functions callee-first), the cursor into it, and what was handed out.
+  // The emission order of each module (callee-first over constants and
+  // functions, T-OUT-13), the cursor into it, and what was handed out.
   const orders = new Map<string, { readonly expected: readonly string[]; next: number }>()
   const handed = new Set<string>()
   const orderOf = (path: string): { readonly expected: readonly string[]; next: number } => {
     let order = orders.get(path)
     if (order === undefined) {
       const module = modules.get(path)!
-      order = { expected: [...module.constants.map((c) => c.id as string), ...index.emitOrder(path).flatMap((group) => group.members)], next: 0 }
+      order = { expected: index.emitOrder(path).flatMap((group) => group.members), next: 0 }
       orders.set(path, order)
     }
     return order
@@ -430,7 +430,7 @@ export function leanNames(index: ProgramIndex, root: string): LeanNames {
     if (handed.has(id)) bug(`forDeclaration(${id}) called twice`)
     const order = orderOf(declared.module)
     const expected = order.expected[order.next]
-    if (expected !== id) bug(`forDeclaration(${id}) out of emission order (constants in source order, then functions callee-first): ${expected ?? "nothing"} is next in ${declared.module}`)
+    if (expected !== id) bug(`forDeclaration(${id}) out of emission order (callee-first over constants and functions): ${expected ?? "nothing"} is next in ${declared.module}`)
     order.next += 1
     handed.add(id)
     const module = modules.get(declared.module)
