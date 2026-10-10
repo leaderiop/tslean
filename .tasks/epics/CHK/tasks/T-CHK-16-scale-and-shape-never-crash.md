@@ -19,7 +19,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-231
 decision: [D-09]
 findings: [C09.22, C09.14]
 fulfils: []
