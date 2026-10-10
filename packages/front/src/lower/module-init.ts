@@ -1,6 +1,6 @@
 import { idName } from "@ts-lean/tsir"
 import type { DeclId, SourceSpan, TsirProgram } from "@ts-lean/tsir"
-import { certain, SyntaxKind, bindingKind } from "../tsapi.ts"
+import { CheckerPanicError, certain, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeFact, TypeRef, VariableStatement } from "../tsapi.ts"
 import { isEsDeclaration, resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
@@ -341,7 +341,16 @@ class ModuleInitAnalysis {
     if (known !== undefined) return known
     const summary: Summary = { writes: false, universal: false, refs: new Set(), modules: new Set() }
     this.summaries.set(unit.key, summary)
-    this.scan(unit.node, summary, false)
+    try {
+      this.scan(unit.node, summary, false)
+    } catch (error) {
+      // A contained checker panic while reading the unit's code (a symbol it names, a type it uses): what the code reaches and
+      // writes is unknown, so the sound reading is the widest one, `writes` and `universal` (the rule above for `eval`), never
+      // "nothing there". The analysis goes on: before, the throw ended the extraction of every module (T-CHK-13, C09.37).
+      if (!(error instanceof CheckerPanicError)) throw error
+      summary.writes = true
+      summary.universal = true
+    }
     summary.refs.delete(unit.key)
     return summary
   }
@@ -892,7 +901,15 @@ class ModuleInitAnalysis {
       writes ||= summary.writes
       universal ||= summary.universal
       const next = new Set(summary.refs)
-      for (const rel of summary.modules) this.moduleUnits(rel, seenModules, next)
+      for (const rel of summary.modules) {
+        try {
+          this.moduleUnits(rel, seenModules, next)
+        } catch (error) {
+          // The re-export chain of a namespace the code uses as a value could not be read: it can reach anything (T-CHK-13).
+          if (!(error instanceof CheckerPanicError)) throw error
+          universal = true
+        }
+      }
       for (const ref of next) {
         if (units.has(ref)) continue
         units.add(ref)
@@ -904,6 +921,16 @@ class ModuleInitAnalysis {
 
   /** Whether a unit holds state an unmodelled write can change. */
   private holdsState(unit: Unit): boolean {
+    try {
+      return this.readsState(unit)
+    } catch (error) {
+      // The type of the binding could not be read, so it may hold an object: the sound answer is "holds state" (T-CHK-13).
+      if (!(error instanceof CheckerPanicError)) throw error
+      return true
+    }
+  }
+
+  private readsState(unit: Unit): boolean {
     const statement = unit.statement
     if (isAmbientStatement(statement)) return false
     switch (statement.kind) {
@@ -946,7 +973,14 @@ class ModuleInitAnalysis {
         if (statement.kind === SyntaxKind.ImportDeclaration || statement.kind === SyntaxKind.ExportDeclaration) specifier = (statement as unknown as { readonly moduleSpecifier?: Node }).moduleSpecifier
         else if (statement.kind === SyntaxKind.ImportEqualsDeclaration) specifier = (statement as unknown as { readonly moduleReference?: { readonly expression?: Node } }).moduleReference?.expression
         if (specifier === undefined) continue
-        const symbolAt = certain(() => this.adapter.symbolAt(specifier))
+        let symbolAt: SymbolRef | undefined
+        try {
+          symbolAt = certain(() => this.adapter.symbolAt(specifier))
+        } catch (error) {
+          // An import edge that could not be read: this module may lead to a lowered one, so it is relevant (T-CHK-13).
+          if (!(error instanceof CheckerPanicError)) throw error
+          open.add(rel)
+        }
         const target = symbolAt === undefined ? undefined : this.adapter.declarationPaths(symbolAt)[0]
         const file = target === undefined ? undefined : this.files.get(target.toLowerCase())
         if (file !== undefined) targets.push(relPath(this.repoRoot, file.fileName))

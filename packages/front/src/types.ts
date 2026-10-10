@@ -22,7 +22,7 @@ import type {
   VariableStatement,
 } from "./tsapi.ts"
 import type { TupleElementKind, TypeNode } from "./tsapi.ts"
-import { InfiniteLiteralTypeError, SyntaxKind, certain } from "./tsapi.ts"
+import { CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, certain } from "./tsapi.ts"
 import { findEmbeddedDiagnostic } from "./lower/context.ts"
 import { firstNonFiniteLiteral } from "./literal-range.ts"
 import { cookQuotedLiteral, exactLiteralText } from "./lower/literal-text.ts"
@@ -57,7 +57,7 @@ export interface TypeMapContext {
   readonly maxDepth?: number
 }
 
-/** The mapper's seven caches. One class owns them so that a checkpoint and a
+/** The mapper's eight caches. One class owns them so that a checkpoint and a
  * rollback cover ALL of them, and a new cache is added in one place. */
 class TypeMapCaches {
   /** Declaration cache: decl id → decl. */
@@ -78,6 +78,10 @@ class TypeMapCaches {
   /** Enum names refused at collection (non-string members): mapping a
    * value of the enum type re-refuses with TSL-E114 at the field site. */
   readonly refusedEnums = new Set<string>()
+  /** Names of the declarations the collection set aside after a contained checker panic (T-CHK-13): every reference to one,
+   * whichever way its type is reached (an alias to a union, an intersection, an object), resolves to the refusal in `aliases`
+   * and is never mapped around the hole. Empty unless a panic was contained, so the hot path reads nothing extra. */
+  readonly unreadable = new Set<string>()
   /** Checker type ids of the object types being expanded in place right now
    * (recursion guard of `mapObject`). */
   readonly expanding = new Set<number>()
@@ -91,8 +95,9 @@ class TypeMapCaches {
     const aliases = new Map(this.aliases)
     const namedAliases = new Set(this.namedAliases)
     const refusedEnums = new Set(this.refusedEnums)
+    const unreadable = new Set(this.unreadable)
     const expanding = new Set(this.expanding)
-    const snapshot: CheckpointData = { owner: this, atDecls: decls, atIds: ids, atAliases: aliases, atNamedAliases: namedAliases, atRefusedEnums: refusedEnums, atExpanding: expanding, atDiagnostics: this.diagnostics.length }
+    const snapshot: CheckpointData = { owner: this, atDecls: decls, atIds: ids, atAliases: aliases, atNamedAliases: namedAliases, atRefusedEnums: refusedEnums, atUnreadable: unreadable, atExpanding: expanding, atDiagnostics: this.diagnostics.length }
     return snapshot as unknown as TypeMapCheckpoint
   }
 
@@ -114,6 +119,7 @@ class TypeMapCaches {
     restoreMap(this.aliases, cp.atAliases)
     restoreSet(this.namedAliases, cp.atNamedAliases)
     restoreSet(this.refusedEnums, cp.atRefusedEnums)
+    restoreSet(this.unreadable, cp.atUnreadable)
     restoreSet(this.expanding, cp.atExpanding)
     this.diagnostics.length = cp.atDiagnostics
   }
@@ -126,6 +132,7 @@ interface CheckpointData {
   readonly atAliases: ReadonlyMap<string, TsirType | Diagnostic>
   readonly atNamedAliases: ReadonlySet<string>
   readonly atRefusedEnums: ReadonlySet<string>
+  readonly atUnreadable: ReadonlySet<string>
   readonly atExpanding: ReadonlySet<number>
   readonly atDiagnostics: number
 }
@@ -1007,6 +1014,15 @@ export function mapType(
     }
   }
 
+  // A type that names a declaration the collection set aside (a contained panic) is refused with it, whichever way the type is
+  // reached: its alias symbol is asked only when a declaration was set aside.
+  if (caches(ctx).unreadable.size > 0) {
+    const setAsideAlias = certain(() => adapter.aliasSymbol(type))
+    const aliasName = setAsideAlias === undefined ? undefined : adapter.symbolName(setAsideAlias)
+    const refusal = aliasName === undefined || !caches(ctx).unreadable.has(aliasName) ? undefined : caches(ctx).aliases.get(aliasName)
+    if (refusal !== undefined && isDiagnostic(refusal)) return refusal
+  }
+
   // Alias references resolve through the reference site: the name node of
   // the alias declaration carries the alias name as plain text, keying the
   // expansion map collectTypeDecls filled in (the branded type handle hides
@@ -1853,28 +1869,30 @@ export function collectTypeDecls(
   ctx: TypeMapContext,
   files?: readonly SourceFile[],
 ): ReadonlyMap<string, TsirTypeDecl> {
-  // A declaration whose type is out of the checker's reach (it spells a numeric literal past the double range, or names
-  // something that does: `type U = T | string` with `type T = 1e999`) must not end the extraction of the project in an
-  // uncaught panic (T-CHK-35, C09.35). The pass that hit it is rolled back, the declaration is set aside, and the
-  // collection runs again without it; the set-aside declarations are refused `TSL-E218` once the pass succeeds. Each
-  // retry sets one more declaration aside, so the loop ends.
+  // A declaration whose type is out of the checker's reach must not end the extraction of the project in an uncaught panic.
+  // Two causes are known: it spells a numeric literal past the double range, or names something that does (`type U = T |
+  // string` with `type T = 1e999`: T-CHK-35, C09.35), and any other contained checker panic that reaches one of the
+  // `certain` reads of this collection (T-CHK-13, C09.37). The pass that hit it is rolled back, the declaration is set aside,
+  // and the collection runs again without it; the set-aside declarations are refused once the pass succeeds, `TSL-E218`
+  // for the infinite literal (decided by class) and `TSL-E241` naming the query for any other panic. Each retry sets one more
+  // declaration aside, so the loop ends. Only a `CheckerPanicError` is caught here: any other error is a defect and is thrown.
   const asideKeys = new Set<string>()
-  const aside: { readonly statement: Node; readonly file: SourceFile }[] = []
+  const aside: { readonly statement: Node; readonly file: SourceFile; readonly panic: CheckerPanicError }[] = []
   const checkpoint = checkpointTypeMap(ctx)
   for (;;) {
     const progress: CollectProgress = { current: undefined }
     try {
       const collected = collectTypeDeclsOnce(ctx, files, asideKeys, progress)
-      for (const { statement, file } of aside) refuseUnreadableDeclaration(ctx, statement, file)
+      for (const { statement, file, panic } of aside) refuseUnreadableDeclaration(ctx, statement, file, panic)
       return collected
     } catch (error) {
       const culprit = progress.current
-      if (!(error instanceof InfiniteLiteralTypeError) || culprit === undefined) throw error
+      if (!(error instanceof CheckerPanicError) || culprit === undefined) throw error
       const key = declarationKey(culprit.statement, culprit.file)
       if (asideKeys.has(key)) throw error
       rollbackTypeMap(ctx, checkpoint)
       asideKeys.add(key)
-      aside.push(culprit)
+      aside.push({ ...culprit, panic: error })
     }
   }
 }
@@ -1887,14 +1905,21 @@ interface CollectProgress {
 const declarationKey = (statement: Node, file: SourceFile): string => `${file.fileName}:${statement.getStart(file)}:${statement.getEnd()}`
 
 /** The refusal of a declaration the collection set aside: located at the statement, so the lowering's outcome for it is refused
- * with it (`surfaceTypeRefusals`). Its name needs no entry of its own: every reference to it asks the checker for the same
- * unreadable type, and that query is the named refusal (`containFailure`). */
-function refuseUnreadableDeclaration(ctx: TypeMapContext, statement: Node, file: SourceFile): void {
+ * with it (`surfaceTypeRefusals`). The infinite literal is `TSL-E218`; any other contained panic is `TSL-E241` naming the query.
+ * A later reference to the name resolves to the refusal (the `aliases` entry every published refusal leaves), so a type that
+ * only names the set-aside declaration is refused with it and never maps around it. */
+function refuseUnreadableDeclaration(ctx: TypeMapContext, statement: Node, file: SourceFile, panic: CheckerPanicError): void {
   const name = (statement as unknown as { readonly name?: { readonly text?: unknown } }).name?.text
   const label = typeof name === "string" ? name : "this declaration"
-  caches(ctx).diagnostics.push(
-    refuse("TSL-E218", statement, file, `${label}: ${new InfiniteLiteralTypeError().message}; write \`Infinity\` or \`-Infinity\``, ctx.repoRoot),
-  )
+  const diagnostic =
+    panic instanceof InfiniteLiteralTypeError
+      ? refuse("TSL-E218", statement, file, `${label}: ${panic.message}; write \`Infinity\` or \`-Infinity\``, ctx.repoRoot)
+      : refuse("TSL-E241", statement, file, `the collection of the type declaration ${label} failed: ${panic.message}`, ctx.repoRoot)
+  caches(ctx).diagnostics.push(diagnostic)
+  if (typeof name === "string" && !(panic instanceof InfiniteLiteralTypeError)) {
+    caches(ctx).aliases.set(name, diagnostic)
+    caches(ctx).unreadable.add(name)
+  }
 }
 
 function collectTypeDeclsOnce(
@@ -2051,6 +2076,9 @@ function collectTypeDeclsOnce(
   // Pass 4 — classes are refused outright (v0 subset), except the Effect
   // adapter's: tagged data classes (records, pass 5) and service classes
   // (ports, not value types; EL-COMP-011 §5/§6, T-P5-02).
+  // The table is the whole project's (not one declaration's), so no declaration is "current" while it is built: a panic reading
+  // a port is kept against that port (`byDeclaration` throws for it), and the class asking about it below is the one set aside.
+  progress.current = undefined
   const services = serviceTable(ctx.adapter, ctx.sourceFiles)
   for (const entry of gathered) {
     progress.current = { statement: entry.declaration, file: entry.file }

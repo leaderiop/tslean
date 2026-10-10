@@ -16,6 +16,8 @@
     "rows.ts",
     "services.ts",
     "data.ts",
-    "refusals.ts"
+    "refusals.ts",
+    "named.ts",
+    "ports2.ts"
   ]
 }

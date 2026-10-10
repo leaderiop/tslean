@@ -1,0 +1,61 @@
+// T-CHK-13 (T-CHK-18 amendment): an empty tuple rest (`...a: []`) and a union-of-tuples rest on an external, with siblings of every other rest shape.
+// One function per call, so a refused call refuses only its own function.
+import * as s from "tsl-shapes"
+
+export function callEmptyRest(): void {
+  s.emptyRest()
+}
+export function callUnionRest(): void {
+  s.unionRest(1)
+}
+export function callTupleRest(): void {
+  s.tupleRest(1, "x")
+}
+export function callLeadingTupleRest(): void {
+  s.leadingThenTupleRest(true, 1, "x")
+}
+export function callArrayRest(): void {
+  s.arrayRest(true, 1, 2)
+}
+export function callEmptyBrandedRest(): void {
+  s.emptyBrandedRest()
+}
+export const restSibling = (n: number): number => n + 1
+
+// call-flows: a function argument whose result is an array where the callback declares a record; a record parameter given an array.
+export function callWithLength(): void {
+  s.withLength(() => [1, 2])
+}
+export function callWithPair(): void {
+  s.withPair((x) => void x.n)
+}
+export function callTakesLength(): void {
+  s.takesLength([1, 2])
+}
+export function callOverloaded(): void {
+  s.overloaded([1, 2])
+}
+export function callOverloaded2(): void {
+  s.overloaded("x", 1)
+}
+export function callWithCallable(): void {
+  s.withCallable(() => [1, 2])
+}
+export function callWithCallableOk(): void {
+  s.withCallable(() => ({ length: 1 }))
+}
+export function callWithCallablePass(): void {
+  s.withCallablePass((n) => void n.length)
+}
+export function callWithOverloads(): void {
+  s.withOverloads(() => [1, 2])
+}
+export function callWithOverloadsOk(): void {
+  s.withOverloads(() => ({ length: 1 }))
+}
+export function callWithAny(): void {
+  s.withAny((x: number) => [x, 2])
+}
+export function callWithAnyOk(): void {
+  s.withAny((x: number) => ({ length: x }))
+}

@@ -219,6 +219,49 @@ describe("T-P5-02 service ports (EL-COMP-011 §5)", () => {
   })
 })
 
+describe("T-CHK-13 adapter inputs the sweep and the fixtures never reached (T-CHK-05 reviewer gaps)", () => {
+  it("a NAMED import of an Effect function lowers as the same libCall of its origin as the namespace call (`import { succeed } from \"effect/Effect\"`)", async () => {
+    const x = await keptFixture()
+    expect(outcomeOf(x, "named.ts", "namedSucceed")).toMatchObject({ status: "extracted", codes: [] })
+    const fn = functionOf(x, "named.ts", "namedSucceed")!
+    const calls = libCalls(fn.body, "pkg:effect/Effect#succeed")
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.args).toMatchObject([{ k: "lit", value: 1 }])
+    // The same row as `Effect.succeed(1)` of `rows.ts`: identical model, form and argument shape.
+    const namespaced = libCalls(functionOf(x, "rows.ts", "succeedRow")!.body, "pkg:effect/Effect#succeed")[0]!
+    expect({ ...calls[0], args: calls[0]!.args.map((a) => ({ k: a.k })) }).toMatchObject({ model: namespaced.model, form: namespaced.form, receiver: namespaced.receiver })
+    // Nothing of it is an opaque external call.
+    expect(nodes(fn.body).filter((node) => node["k"] === "extCall")).toEqual([])
+    expect(x.program.modules.find((m) => m.path === `${DIR}/named.ts`)?.externals ?? []).toEqual([])
+  })
+
+  it("a two-type-argument const-form port is identified by its FIRST type argument, not its shape: two ports with one shape stay two ports", async () => {
+    const x = await keptFixture()
+    for (const name of ["readA", "readB", "readBoth"]) expect(outcomeOf(x, "ports2.ts", name), name).toMatchObject({ status: "extracted", codes: [] })
+    const idOf = (base: string): TypeId => {
+      const found = typesOf(x, "ports2.ts").filter((d) => new RegExp(`#${base}-[0-9a-f]{12}$`).test(d.id))
+      expect(found.map((d) => d.id), base).toHaveLength(1)
+      return found[0]!.id
+    }
+    const a = idOf("ServicesApp_PortA")
+    const b = idOf("ServicesApp_PortB")
+    const both = idOf("ServicesApp_PortAApp_PortB")
+    expect(new Set([a, b, both]).size).toBe(3)
+    // Each reader's requirement is the services record of ITS port; the two-port reader's is the union of both.
+    expect(functionOf(x, "ports2.ts", "readA")?.result).toEqual(effectType({ k: "num" }, NEVER, { k: "ref", decl: a }))
+    expect(functionOf(x, "ports2.ts", "readB")?.result).toEqual(effectType({ k: "num" }, NEVER, { k: "ref", decl: b }))
+    expect(functionOf(x, "ports2.ts", "readBoth")?.result).toEqual(effectType({ k: "num" }, NEVER, { k: "ref", decl: both }))
+    const record = (id: TypeId) => { const d = typesOf(x, "ports2.ts").find((t) => t.id === id); return d?.k === "record" ? d.fields.map((f) => f.name) : undefined }
+    expect(record(a)).toEqual(["app/PortA"])
+    expect(record(b)).toEqual(["app/PortB"])
+    expect(record(both)).toEqual(["app/PortA", "app/PortB"])
+    // The shape (both ports share it) types the value read from the port.
+    const [read] = libCalls(functionOf(x, "ports2.ts", "readA")?.body, "pkg:effect/Context#Service")
+    expect(read?.args).toMatchObject([{ k: "lit", value: "app/PortA" }])
+    expect(read?.type).toEqual(effectType({ k: "ref", decl: `t:${DIR}/ports2.ts#PortShape` }, NEVER, { k: "ref", decl: a }))
+  })
+})
+
 describe("T-P5-02 tagged data classes (EL-COMP-011 §6)", () => {
   it("maps each data class as the record of its declared fields plus _tag", async () => {
     const x = await keptFixture()

@@ -1,0 +1,20 @@
+// The package declaration of the rest-shape fixture (T-CHK-13): the shapes `externalParameters` reads a rest parameter by.
+export declare function emptyRest(...a: []): void
+export declare function unionRest(...a: [number] | [string, boolean]): void
+export declare function tupleRest(...args: [number, string]): void
+export declare function leadingThenTupleRest(first: boolean, ...args: [number, string?]): void
+export declare function arrayRest(first: boolean, ...rest: number[]): void
+export declare function emptyBrandedRest(...a: [] & { readonly brand: 1 }): void
+// Callback shapes for the call-flow relation (the result of a function argument related to the callback's declared result).
+export declare function withLength(cb: () => { readonly length: number }): void
+export declare function withPair(cb: (x: { readonly n: number }) => void): void
+export declare function takesLength(x: { readonly length: number }): void
+export declare function overloaded(x: { readonly length: number }): void
+export declare function overloaded(x: string, y: number): void
+// A callable parameter the mapper rejects whole (an `any` member), whose call signature declares a record result: the relation walks the signature.
+export declare function withCallable(cb: { (): { readonly length: number }; readonly tag?: any }): void
+export declare function withCallablePass(cb: { (n: { readonly length: number }): void; readonly tag?: any }): void
+// An overloaded callable parameter (two call signatures): the mapper has no form for it, so the relation walks each signature and its result.
+export declare function withOverloads(cb: { (): { readonly length: number }; (n: number): { readonly length: number } }): void
+// A callback with an `any` parameter: the mapper has no type for it, so the relation walks its signature (the `String#replace` shape) and the callback's declared result.
+export declare function withAny(cb: (x: any) => { readonly length: number }): void

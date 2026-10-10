@@ -264,12 +264,21 @@ function contain<A>(read: () => A, fallback: A): A {
     return read()
   } catch (error) {
     panics++
+    lastPanicQuery = queryOfPanic()
     if (isInfiniteValuePanic(error)) infinitePanics++
     return fallback
   }
 }
 
 let panics = 0
+/** The adapter query that made the latest contained panic, so the refusal names it (`CheckerPanicError`). */
+let lastPanicQuery = "a checker query"
+
+/** The adapter method that called `contain` (`typeAt`, `properties`, …), read off the stack of the panic path only. */
+function queryOfPanic(): string {
+  const frame = (new Error().stack ?? "").split("\n").slice(3, 4)[0] ?? ""
+  return /^\s*at (?:\w+\.)?([A-Za-z_$][\w$]*)/.exec(frame)?.[1] ?? "a checker query"
+}
 /** How many of `panics` were the native checker failing to write a type whose literal value is infinite. */
 let infinitePanics = 0
 
@@ -281,11 +290,26 @@ function isInfiniteValuePanic(error: unknown): boolean {
   return /unsupported value: [+-]?Inf\b/.test(error instanceof Error ? error.message : String(error))
 }
 
-/** What `certain` throws when a query it ran was the panic above: the answer exists (the program spells an infinite
- * literal type) but cannot be read. A catcher that owns a declaration refuses it `TSL-E218` instead of `TSL-E241`. */
-export class InfiniteLiteralTypeError extends Error {
+/** What `certain` throws when a query it ran was a contained checker panic: the answer exists but cannot be read, and a caller
+ * that read the miss as "nothing there" would accept something else. A catcher that owns a declaration (the type collection,
+ * the lowering's per-declaration containment) refuses that declaration `TSL-E241` and keeps the rest of the project; it
+ * catches THIS class, never a bare `Error`, so a defect in the lowering is not swallowed with it (T-CHK-13, C09.37). */
+export class CheckerPanicError extends Error {
+  readonly query: string
+  constructor(query: string = "a checker query") {
+    super(`the checker panicked on \`${query}\`, a query whose answer the lowering needs (a contained panic would read as 'nothing there')`)
+    this.query = query
+    this.name = "CheckerPanicError"
+  }
+}
+
+/** The panic above when it was the native checker failing to write an infinite literal type: the answer exists (the program
+ * spells an infinite literal type) but cannot be read. A catcher that owns a declaration refuses it `TSL-E218` instead of
+ * `TSL-E241` (decided by this class, not by the message). */
+export class InfiniteLiteralTypeError extends CheckerPanicError {
   constructor() {
-    super("it involves a numeric literal type that is not a finite double (a constant, type alias, parameter, member or call result typed by `1e999`), and the checker cannot answer a query about it")
+    super("a checker query")
+    this.message = "it involves a numeric literal type that is not a finite double (a constant, type alias, parameter, member or call result typed by `1e999`), and the checker cannot answer a query about it"
     this.name = "InfiniteLiteralTypeError"
   }
 }
@@ -302,7 +326,7 @@ export function certain<A>(query: () => A): A {
   const beforeInfinite = infinitePanics
   const answer = query()
   if (panics !== before && infinitePanics !== beforeInfinite) throw new InfiniteLiteralTypeError()
-  if (panics !== before) throw new Error("the checker panicked on a query whose answer the lowering needs (a contained panic would read as 'nothing there')")
+  if (panics !== before) throw new CheckerPanicError(lastPanicQuery)
   return answer
 }
 

@@ -1,0 +1,198 @@
+import { describe, expect, it } from "vitest"
+import { extractProgram } from "../src/extract.ts"
+import { probeNativeReads } from "../src/tsapi.ts"
+import { collectTypeDecls, createTypeMapContext } from "../src/types.ts"
+import { withProject } from "../src/project.ts"
+
+/** T-CHK-13. A contained checker panic in the type-declaration collection refuses ONE declaration (`TSL-E241`, or `TSL-E218`
+ * for the infinite literal) and keeps every other declaration of every module (C09.37); a service port the checker cannot
+ * read is refused alone (the T-CHK-35 reviewer's `serviceTable` instance). The survivor attempts of the sweep live in
+ * `lower-panic.test.ts` next to each site's pin. */
+const root = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+const FIXTURE = "packages/front/test/fixtures/panic-collect/tsconfig.json"
+
+interface Outcome {
+  readonly outcomes: Readonly<Record<string, string>>
+  readonly items: ReadonlyMap<string, string>
+  readonly diagnostics: readonly { readonly code: string; readonly message: string; readonly file: string; readonly line: number }[]
+  /** Where the probe threw. */
+  readonly faults: readonly string[]
+}
+
+/** Extract the fixture; `fault` is asked before every contained read with the stack of the asker and returns whether to make that read panic. */
+async function extract(fault?: (stack: string, index: number) => boolean): Promise<Outcome> {
+  const faults: string[] = []
+  let index = 0
+  probeNativeReads(
+    fault === undefined
+      ? undefined
+      : () => {
+          const stack = new Error().stack ?? ""
+          if (fault(stack, index++)) {
+            faults.push((stack.split("\n").find((l) => /\/src\/(?!tsapi)/.test(l)) ?? "?").trim())
+            throw new Error("injected checker panic")
+          }
+        },
+  )
+  try {
+    const result = await extractProgram(FIXTURE, { repoRoot: root })
+    const items = new Map<string, string>()
+    for (const m of result.program.modules) for (const item of [...m.functions, ...m.constants, ...m.types]) items.set(item.id, JSON.stringify(item))
+    return {
+      outcomes: Object.fromEntries(result.outcomes.map((o) => [o.decl.split("fixtures/panic-collect/")[1]!, `${o.status}:${o.codes.join("+")}`])),
+      items,
+      diagnostics: result.program.diagnostics.map((d) => ({ code: d.code, message: d.message, file: d.span.file.split("/").pop()!, line: d.span.line })),
+      faults,
+    }
+  } finally {
+    probeNativeReads(undefined)
+  }
+}
+
+const inTypes = (stack: string): boolean => /\/src\/types\.ts:\d+/.test(stack.split("\n").slice(1).filter((l) => !l.includes("/src/tsapi.ts") && !l.includes("panic-survivors")).slice(0, 1).join(""))
+
+/** A declaration named in `names` (by `file#name` ids) whose outcome and lowered items equal the unfaulted run's. */
+function untouched(base: Outcome, faulty: Outcome, except: readonly string[]): string[] {
+  const out: string[] = []
+  for (const [decl, outcome] of Object.entries(base.outcomes)) {
+    if (except.includes(decl)) continue
+    if (faulty.outcomes[decl] !== outcome) out.push(`${decl}: ${outcome} -> ${faulty.outcomes[decl]}`)
+  }
+  for (const [id, text] of base.items) if (!except.some((e) => id.endsWith(`/${e}`)) && faulty.items.get(id) !== text) out.push(`${id}: lowered item differs`)
+  return out
+}
+
+describe("a panic in the type collection refuses one declaration, not the project (T-CHK-13, C09.37)", async () => {
+  const base = await extract()
+
+  it("the unfaulted fixture is what the cases below assume (control)", () => {
+    expect(base.outcomes["a.ts#f"]).toBe("extracted:")
+    expect(base.outcomes["b.ts#g"]).toBe("extracted:")
+    expect(base.outcomes["a.ts#P"]).toBe("typeOnly:")
+    expect(base.outcomes["ports.ts#GoodPort"]).toBe("typeOnly:")
+    expect(base.outcomes["ports.ts#GoodClass"]).toBe("typeOnly:")
+  })
+
+  it("the reproduction: a panic at the first contained read the type collection makes ends no module (before: the extraction threw)", async () => {
+    let seen = false
+    const faulty = await extract((stack) => {
+      if (seen || !inTypes(stack)) return false
+      seen = true
+      return true
+    })
+    expect(faulty.faults).toHaveLength(1)
+    // `g` of the other module, `f` of the same module, and the unrelated declarations are extracted as before.
+    expect(faulty.outcomes["b.ts#g"]).toBe("extracted:")
+    expect(faulty.outcomes["a.ts#f"]).toBe("extracted:")
+    // The declaration the read belongs to (the first one collected, `P`) is the one refused, TSL-E241, located at it, naming the query.
+    expect(faulty.outcomes["a.ts#P"]).toBe("refused:TSL-E241")
+    const e241 = faulty.diagnostics.filter((d) => d.code === "TSL-E241")
+    expect(e241.map((d) => `${d.file}:${d.line}`)).toEqual(["a.ts:2"])
+    expect(e241[0]!.message).toContain("the checker panicked on `symbolAt`")
+    expect(e241[0]!.message).toContain("P")
+    // The one function that names `P` is refused with it (a reference to a set-aside declaration resolves to its refusal), not lowered around the hole.
+    expect(faulty.outcomes["a.ts#useP"]).toBe("refused:TSL-E241")
+    // Nothing else is lost: every other declaration keeps its outcome and its lowered item.
+    const lost = untouched(base, faulty, ["a.ts#P", "a.ts#U", "a.ts#useP"])
+    expect(lost).toEqual([])
+  })
+
+  /** The n-th (1-based) declaration the collection reads the name symbol of: P, U, Q, Shape of `a.ts`, then `b.ts` and `ports.ts`. */
+  const nthCollected = (n: number) => {
+    let seen = 0
+    return (stack: string): boolean => stack.includes("collectTypeDeclsOnce") && /at (?:Object\.)?symbolAt /.test(stack) && ++seen === n
+  }
+
+  it("the retry sets aside the declaration being collected, not an innocent neighbour: a panic at the third refuses `Q` alone", async () => {
+    const faulty = await extract(nthCollected(3))
+    expect(faulty.faults).toHaveLength(1)
+    expect(faulty.outcomes["a.ts#Q"]).toBe("refused:TSL-E241")
+    expect(faulty.diagnostics.filter((d) => d.code === "TSL-E241").map((d) => `${d.file}:${d.line}`)).toEqual(["a.ts:8"])
+    // P and U (collected before it) and everything after are as before; nothing names Q.
+    expect(untouched(base, faulty, ["a.ts#Q"])).toEqual([])
+  })
+
+  it("a type alias that is set aside takes its readers with it: `area(s: Shape)` is refused, not lowered around an inline union", async () => {
+    const faulty = await extract(nthCollected(4))
+    expect(faulty.outcomes["a.ts#Shape"]).toBe("refused:TSL-E241")
+    expect(faulty.outcomes["a.ts#area"]).toBe("refused:TSL-E241")
+    expect(base.outcomes["a.ts#area"]).toBe("extracted:")
+    expect(untouched(base, faulty, ["a.ts#Shape", "a.ts#area", "a.ts#ShapeSq", "a.ts#ShapeCi", "a.ts#EnumCiSq"])).toEqual([])
+    // No accepted function names a type the refused alias would have been inlined as.
+    expect([...faulty.items.keys()].filter((id) => /Union(Sq|Ci)/.test(id) && !base.items.has(id))).toEqual([])
+  })
+
+  it("a recurring panic at one read site refuses the declarations that ask there and still ends no module", async () => {
+    const faulty = await extract((stack) => inTypes(stack) && /symbolAt/.test(stack))
+    expect(faulty.outcomes["b.ts#g"]).toBe("extracted:")
+    expect(faulty.outcomes["a.ts#f"]).toBe("extracted:")
+    expect(faulty.diagnostics.some((d) => d.code === "TSL-E241")).toBe(true)
+  })
+})
+
+describe("a service port the checker cannot read is refused alone (T-CHK-35 reviewer, serviceTable)", async () => {
+  const base = await extract()
+
+  it("`Context.Service<1e999>`, `Context.Service<typeof K>` (K = 1e999) and the class form with a 1e999 shape are refused TSL-E218 and nothing else is", () => {
+    expect(base.outcomes["ports.ts#InfiniteConst"]).toBe("refused:TSL-E218")
+    expect(base.outcomes["ports.ts#InfiniteTypeof"]).toBe("refused:TSL-E218")
+    expect(base.outcomes["ports.ts#InfiniteClass"]).toBe("refused:TSL-E218")
+    // Before: the table threw out of `collectTypeDecls` with the collection's last declaration current, so an innocent declaration was set aside and every const that asked the table was refused.
+    for (const innocent of ["ports.ts#Innocent", "ports.ts#GoodClass", "ports.ts#GoodPort", "ports.ts#Clock"]) expect(base.outcomes[innocent], innocent).toBe("typeOnly:")
+    expect(base.outcomes["ports.ts#innocent"]).toBe("extracted:")
+    expect(base.outcomes["a.ts#f"]).toBe("extracted:")
+    expect(base.diagnostics.filter((d) => d.code === "TSL-E218" && d.file === "ports.ts").map((d) => d.line)).toEqual([11, 13, 14, 16])
+    expect(base.diagnostics.filter((d) => d.code === "TSL-E241")).toEqual([])
+  })
+
+  it("a generic panic reading one port refuses that port TSL-E241 and no other declaration", async () => {
+    // The first read the port table makes (the callee of `GoodPort`'s initializer, the first declaration whose initializer is a call).
+    let seen = false
+    const faulty = await extract((stack) => {
+      if (seen || !stack.includes("constFormPort")) return false
+      seen = true
+      return true
+    })
+    expect(faulty.faults).toHaveLength(1)
+    const refused = Object.entries(faulty.outcomes).filter(([decl, outcome]) => outcome.startsWith("refused:") && base.outcomes[decl] === "typeOnly:")
+    expect(faulty.outcomes["ports.ts#GoodPort"]).toBe("refused:TSL-E241")
+    expect(refused.map(([decl]) => decl)).toEqual(["ports.ts#GoodPort"])
+    expect(untouched(base, faulty, ["ports.ts#GoodPort"])).toEqual([])
+  })
+})
+
+describe("only a contained checker panic is set aside; a defect of the lowering is thrown (T-CHK-13)", () => {
+  it("a TypeError out of the type collection is not swallowed into a refusal", async () => {
+    await withProject({ repoRoot: root, tsconfig: FIXTURE }, ({ adapter, sourceFiles }) => {
+      const file = sourceFiles.find((candidate) => candidate.fileName.endsWith("/panic-collect/a.ts"))!
+      // A defect: an adapter method throws a TypeError (not a contained native panic, which `certain` turns into a CheckerPanicError).
+      // Once, at the first declaration collected: a catcher that swallowed it would set the declaration aside and go on (and the later
+      // declarations, which collect normally, would hide the swallow behind an ordinary result).
+      let thrown = false
+      const broken = new Proxy(adapter, {
+        get(target, property, receiver) {
+          if (property === "symbolName") {
+            return (...args: Parameters<typeof adapter.symbolName>) => {
+              if (!thrown) {
+                thrown = true
+                throw new TypeError("a defect of the collection")
+              }
+              return adapter.symbolName(...args)
+            }
+          }
+          return Reflect.get(target, property, receiver)
+        },
+      })
+      const ctx = createTypeMapContext({ adapter: broken, sourceFile: file, sourceFiles, repoRoot: root })
+      expect(() => collectTypeDecls(ctx, [file])).toThrow(TypeError)
+    })
+  })
+
+  it("control: the same collection over the unbroken adapter collects the declarations", async () => {
+    await withProject({ repoRoot: root, tsconfig: FIXTURE }, ({ adapter, sourceFiles }) => {
+      const file = sourceFiles.find((candidate) => candidate.fileName.endsWith("/panic-collect/a.ts"))!
+      const ctx = createTypeMapContext({ adapter, sourceFile: file, sourceFiles, repoRoot: root })
+      expect([...collectTypeDecls(ctx, [file]).keys()].some((id) => id.endsWith("#P"))).toBe(true)
+    })
+  })
+})

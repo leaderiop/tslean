@@ -27,7 +27,7 @@
  * extraction option (`lower/module.ts`) keeps them so the encoding stays
  * tested. */
 import type { Diagnostic, LibModelId, SourceSpan, TsirExpr, TsirField, TsirType, TypeId } from "@ts-lean/tsir"
-import { certain, SyntaxKind } from "../tsapi.ts"
+import { CheckerPanicError, certain, SyntaxKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { refuse, type DiagnosticCode } from "../diagnostics.ts"
 import { spanOf } from "../span.ts"
@@ -180,7 +180,26 @@ export interface ServiceTable {
   readonly byIdentity: ReadonlyMap<string, readonly ServicePort[]>
   readonly byTagSymbol: ReadonlyMap<number, ServicePort>
   readonly byShapeIdentity: ReadonlyMap<string, readonly ServicePort[]>
+  /** The port a declaration is. For a declaration whose port could not be read (a contained checker panic while reading its
+   * type arguments or tag: `Context.Service<1e999>("k")`, `Context.Service<typeof K>` with `K = 1e999`), `get` and `has` throw
+   * the `CheckerPanicError`, so the one that asks about THAT declaration refuses it (`TSL-E218` / `TSL-E241`) and no other
+   * declaration of the project is touched (T-CHK-13). */
   readonly byDeclaration: ReadonlyMap<Node, ServicePort>
+}
+
+/** The ports by declaration, throwing for a declaration whose port the checker could not answer for. */
+class PortsByDeclaration extends Map<Node, ServicePort> {
+  readonly unreadable = new Map<Node, CheckerPanicError>()
+  override get(declaration: Node): ServicePort | undefined {
+    const panic = this.unreadable.get(declaration)
+    if (panic !== undefined) throw panic
+    return super.get(declaration)
+  }
+  override has(declaration: Node): boolean {
+    const panic = this.unreadable.get(declaration)
+    if (panic !== undefined) throw panic
+    return super.has(declaration)
+  }
 }
 
 const tables = new WeakMap<CheckerAdapter, ServiceTable>()
@@ -196,25 +215,33 @@ export function serviceTable(adapter: CheckerAdapter, sourceFiles: readonly Sour
   const cached = tables.get(adapter)
   if (cached !== undefined) return cached
   const ports: ServicePort[] = []
+  const byDeclaration = new PortsByDeclaration()
+  // One declaration the checker cannot answer for must not end the project: its panic is kept against that declaration
+  // (`PortsByDeclaration`) and the scan goes on (T-CHK-13, C09.37; before, the throw left every declaration that asked the
+  // table, and the collection's set-aside of an unrelated one, lost).
+  const collect = (declaration: Node, read: () => ServicePort | undefined): void => {
+    try {
+      const port = read()
+      if (port !== undefined) ports.push(port)
+    } catch (error) {
+      if (!(error instanceof CheckerPanicError)) throw error
+      byDeclaration.unreadable.set(declaration, error)
+    }
+  }
   for (const file of sourceFiles) {
     if (file.isDeclarationFile) continue
     for (const statement of file.statements ?? []) {
       if (statement.kind === SyntaxKind.VariableStatement) {
         const list = n(statement)["declarationList"] as { declarations?: readonly Node[] } | undefined
-        for (const declaration of list?.declarations ?? []) {
-          const port = constFormPort(adapter, file, declaration)
-          if (port !== undefined) ports.push(port)
-        }
+        for (const declaration of list?.declarations ?? []) collect(declaration, () => constFormPort(adapter, file, declaration))
       } else if (statement.kind === SyntaxKind.ClassDeclaration) {
-        const port = classFormPort(adapter, file, statement)
-        if (port !== undefined) ports.push(port)
+        collect(statement, () => classFormPort(adapter, file, statement))
       }
     }
   }
   const byIdentity = new Map<string, ServicePort[]>()
   const byShapeIdentity = new Map<string, ServicePort[]>()
   const byTagSymbol = new Map<number, ServicePort>()
-  const byDeclaration = new Map<Node, ServicePort>()
   for (const port of ports) {
     push(byIdentity, port.identity, port)
     if (port.shapeIdentity !== undefined) push(byShapeIdentity, port.shapeIdentity, port)
