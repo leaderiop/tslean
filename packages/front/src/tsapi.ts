@@ -49,6 +49,7 @@
  *   resolvedSignature             lower/module.ts external declarations, lower/call-flows.ts
  *   signatureShape / parameterType  lower/module.ts external declarations, mono.ts, types.ts
  *   nodeText / parentOf / sourceFileOf  lower/context.ts, lower/module-init.ts
+ *   typeParameterDefault          mono.ts (T-CHK-14): a type parameter's declared default (the AST names it `defaultType`)
  *   bindingKind                   lower/stmt.ts (`let`/`const`), lower/module.ts and lower/module-init.ts (module bindings)
  */
 import {
@@ -66,7 +67,7 @@ import type {
   Type,
 } from "typescript/unstable/sync"
 import { NodeFlags } from "typescript/unstable/ast"
-import type { Expression, Node, SourceFile, VariableDeclarationList } from "typescript/unstable/ast"
+import type { Expression, Node, SourceFile, TypeParameterDeclaration, VariableDeclarationList } from "typescript/unstable/ast"
 
 export { API, DiagnosticCategory } from "typescript/unstable/sync"
 export type {
@@ -214,6 +215,8 @@ export interface CheckerAdapter {
   nodeText(node: Node): string
   parentOf(node: Node): Node | undefined
   sourceFileOf(node: Node): SourceFile | undefined
+  /** The default type node of a type parameter declaration (`T = string` gives `string`), `undefined` when it declares none. The TypeScript 7 AST names the property `defaultType`. */
+  typeParameterDefault(typeParameter: Node): Node | undefined
 }
 
 /** Private view of the lazy-relation surface of a TS 7 type handle: relations
@@ -628,6 +631,7 @@ export function checkerAdapter(checker: TsChecker): CheckerAdapter {
     nodeText: (node) => contain(() => node.getText(), ""),
     parentOf: (node) => contain(() => node.parent, undefined),
     sourceFileOf: (node) => contain(() => node.getSourceFile(), undefined),
+    typeParameterDefault: (typeParameter) => contain(() => (typeParameter as TypeParameterDeclaration).defaultType, undefined),
   }
   adapters.set(checker, adapter)
   return adapter

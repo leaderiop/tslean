@@ -39,6 +39,10 @@ export interface MonoBinding {
   readonly checkerType: CheckerType
   /** The call-site node the binding came from (diagnostic anchor). */
   readonly at: Node
+  /** A default that names earlier type parameters (`U = T[]`) is the default with those parameters' bindings substituted (T-CHK-14):
+   * the bindings it was mapped under, keyed by the id of the type parameter's checker symbol. `checkerType` alone is the
+   * unsubstituted type (it still names `T`), so a re-mapping must run under these. */
+  readonly under?: ReadonlyMap<number, MonoBinding>
 }
 
 export interface MonoInstance {
@@ -66,6 +70,9 @@ export interface MonoPlan {
    * recursion). Such declarations refuse with TSL-E122 and emit no
    * instances. */
   readonly refusalsByDecl: ReadonlyMap<Node, string>
+  /** Declaration node → why the first call site that could not resolve a type-argument tuple did not (a type parameter with no
+   * inference candidate and no usable default is named). Read only for a declaration that ends with no instance. */
+  readonly unresolvedByDecl: ReadonlyMap<Node, string>
 }
 
 export interface PlanMonomorphizationInputs {
@@ -73,8 +80,9 @@ export interface PlanMonomorphizationInputs {
   readonly sourceFiles: readonly SourceFile[]
   readonly cap: number
   /** Map a checker type to its TsirType (returns null when unresolvable —
-   * type parameters at the call site, `any`/`unknown`, refused forms). */
-  readonly mapArg: (file: SourceFile, type: CheckerType, at: Node) => TsirType | null
+   * type parameters at the call site, `any`/`unknown`, refused forms). `bindings` (type-parameter symbol id → type) resolves the
+   * type parameters the type names, for the duration of the mapping only (a default that names an earlier parameter). */
+  readonly mapArg: (file: SourceFile, type: CheckerType, at: Node, bindings?: ReadonlyMap<number, TsirType>) => TsirType | null
   /** Deterministic module-relative path of a source file. */
   readonly relOf: (file: SourceFile) => string
 }
@@ -383,6 +391,7 @@ export function planMonomorphizationSafe(inputs: PlanMonomorphizationInputs): Mo
       instanceByCall: new Map(),
       genericDeclIds: new Set(),
       refusalsByDecl: new Map(),
+      unresolvedByDecl: new Map(),
     }
   }
 }
@@ -396,6 +405,7 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
   const tupleKeys = new Map<Node, { generic: CollectedGeneric; tuples: Map<string, ReadonlyMap<string, MonoBinding>> }>()
   const instanceByCall = new Map<Node, MonoInstance>()
   const refusalsByDecl = new Map<Node, string>()
+  const unresolvedByDecl = new Map<Node, string>()
 
   for (const file of sourceFiles) {
     const walkCalls = (node: Node, enclosing: CollectedGeneric | undefined): void => {
@@ -411,11 +421,12 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
         const generic = calleeSymbol === undefined ? undefined : generics.get(adapter.symbolId(calleeSymbol))
         if (generic !== undefined) {
           const tuple = resolveTuple(node, generic, adapter, mapArg, file)
-          if (tuple === null) {
+          if ("unresolved" in tuple) {
+            if (unresolvedByDecl.has(generic.node) === false) unresolvedByDecl.set(generic.node, tuple.unresolved)
             if (enclosing !== undefined && enclosing.node === generic.node && refusalsByDecl.has(generic.node) === false) {
               refusalsByDecl.set(generic.node, "polymorphic recursion: the self-call still contains type parameters, so the instance chain is unbounded")
             }
-          } else if (tuple !== null) {
+          } else {
             let perDecl = tupleKeys.get(generic.node)
             if (perDecl === undefined) {
               perDecl = { generic, tuples: new Map<string, ReadonlyMap<string, MonoBinding>>() }
@@ -463,7 +474,7 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
     genericDeclIds.add(`v:${generic.rel}#${generic.name}` as DeclId)
   }
 
-  return { instancesByDecl, instanceByCall, genericDeclIds, refusalsByDecl }
+  return { instancesByDecl, instanceByCall, genericDeclIds, refusalsByDecl, unresolvedByDecl }
 }
 
 interface ResolvedTuple {
@@ -471,25 +482,33 @@ interface ResolvedTuple {
   readonly bindings: ReadonlyMap<string, MonoBinding>
 }
 
+/** A call site that resolves no tuple, and why when the reason is worth naming. */
+interface UnresolvedTuple {
+  readonly unresolved: string
+}
+const NO_TUPLE: UnresolvedTuple = { unresolved: "a type argument is not inferable or does not map to a verified type" }
+
 function resolveTuple(
   call: Node,
   generic: CollectedGeneric,
   adapter: CheckerAdapter,
   mapArg: PlanMonomorphizationInputs["mapArg"],
   file: SourceFile,
-): ResolvedTuple | null {
+): ResolvedTuple | UnresolvedTuple {
   const candidates: Candidates = new Map()
   const explicit = (call as unknown as { typeArguments?: readonly Node[] }).typeArguments
   if (explicit !== undefined && explicit.length > 0) {
-    if (explicit.length !== generic.typeParamNames.length) return null
+    // TypeScript accepts a prefix of the type arguments when every parameter after it has a default (`f<number>()` for
+    // `<T, U = string>`) and then infers nothing: the rest take their defaults. More arguments than parameters is never valid.
+    if (explicit.length > generic.typeParamNames.length) return NO_TUPLE
     for (let i = 0; i < explicit.length; i += 1) {
       const argNode = explicit[i]
-      if (argNode === undefined) return null
+      if (argNode === undefined) return NO_TUPLE
       const argType = certain(() => adapter.typeAt(argNode))
-      if (argType === undefined) return null
+      if (argType === undefined) return NO_TUPLE
       const mapped = mapArg(file, argType, argNode)
       const paramName = generic.typeParamNames[i]
-      if (mapped === null || paramName === undefined) return null
+      if (mapped === null || paramName === undefined) return NO_TUPLE
       candidates.set(paramName, [{ encoded: mapped, checkerType: argType, at: argNode }])
     }
   } else {
@@ -499,49 +518,76 @@ function resolveTuple(
     for (let i = 0; i < pairCount; i += 1) {
       const formalNode = view.parameters[i]
       const actualNode = argumentsView.arguments[i]
-      if (formalNode === undefined || actualNode === undefined) return null
+      if (formalNode === undefined || actualNode === undefined) return NO_TUPLE
       const formal = certain(() => adapter.typeAt(formalNode))
       const actual = certain(() => adapter.typeAt(actualNode))
-      if (formal === undefined || actual === undefined) return null
-      if (!unifyAgainst(adapter, formal, actual, candidates, mapArg, file, actualNode)) return null
+      if (formal === undefined || actual === undefined) return NO_TUPLE
+      // A call whose argument cannot be matched is not rescued by a default: the inference failed, and the call is refused.
+      if (!unifyAgainst(adapter, formal, actual, candidates, mapArg, file, actualNode)) return NO_TUPLE
     }
   }
-  // Defaults fill parameters the call arguments never constrained.
-  for (const name of generic.typeParamNames) {
-    if (candidates.has(name)) continue
-    const mapped = defaultOfType(generic.node, name, adapter, mapArg, file, call)
-    if (mapped === null) return null
-    candidates.set(name, [mapped])
+  const merged = mergeCandidates(candidates)
+  if (merged === null) return NO_TUPLE
+  const bindings = new Map(merged)
+  // A default fills only a parameter no explicit argument and no call argument bound (a candidate always wins), in declaration
+  // order, against the bindings already made: `U = T` is `T`'s binding, never the unsubstituted `T`.
+  const declared = typeParametersOf(generic.node)
+  const symbolIds = new Map<string, number>()
+  for (const typeParameter of declared) {
+    const nameNode = (typeParameter as unknown as { name: Node }).name
+    const symbol = certain(() => adapter.symbolAt(nameNode))
+    const name = identifierText(nameNode)
+    if (symbol !== undefined && name !== undefined) symbolIds.set(name, adapter.symbolId(symbol))
   }
-  const bindings = mergeCandidates(candidates)
-  if (bindings === null) return null
+  for (const [index, name] of generic.typeParamNames.entries()) {
+    if (bindings.has(name)) continue
+    // Only the parameters declared BEFORE this one are in force (TypeScript rejects a default naming a later one).
+    const earlier = new Map([...bindings].filter(([other]) => generic.typeParamNames.indexOf(other) < index))
+    const outcome = defaultOfType(declared, name, earlier, symbolIds, adapter, mapArg, file, call)
+    if ("unresolved" in outcome) return outcome
+    bindings.set(name, outcome)
+  }
   const key = generic.typeParamNames.map((name) => {
     const bound = bindings.get(name)
     return bound === undefined ? "?" : encodeTypeInstance(bound.encoded)
   })
-  if (key.some((part) => part === "?")) return null
+  if (key.some((part) => part === "?")) return NO_TUPLE
   return { key: key.join("_"), bindings }
 }
 
+function typeParametersOf(declaration: Node): readonly Node[] {
+  return (declaration as unknown as { typeParameters?: readonly Node[] }).typeParameters ?? []
+}
+
+/** The binding a type parameter's default gives it, or the reason it has none. The default is mapped with the bindings made so far
+ * in force, so a default that names an earlier parameter is that parameter's binding substituted; one that names a later
+ * parameter, or a type that does not map, has no binding (the parameter is named in the refusal). */
 function defaultOfType(
-  declaration: Node,
+  declared: readonly Node[],
   paramName: string,
+  made: ReadonlyMap<string, MonoBinding>,
+  symbolIds: ReadonlyMap<string, number>,
   adapter: CheckerAdapter,
   mapArg: PlanMonomorphizationInputs["mapArg"],
   file: SourceFile,
   at: Node,
-): MonoBinding | null {
-  const view = declaration as unknown as { typeParameters?: readonly { name: { text?: string }; default?: Node }[] }
-  for (const typeParameter of view.typeParameters ?? []) {
-    if (typeParameter.name.text !== paramName) continue
-    if (typeParameter.default === undefined) return null
-    const defaultType = certain(() => adapter.typeAt(typeParameter.default!))
-    if (defaultType === undefined) return null
-    const mapped = mapArg(file, defaultType, at)
-    if (mapped === null) return null
-    return { encoded: mapped, checkerType: defaultType, at }
+): MonoBinding | UnresolvedTuple {
+  const typeParameter = declared.find((candidate) => identifierText((candidate as unknown as { name: Node }).name) === paramName)
+  const defaultNode = typeParameter === undefined ? undefined : certain(() => adapter.typeParameterDefault(typeParameter))
+  if (defaultNode === undefined) return { unresolved: `type parameter ${paramName} has no inference candidate and no default` }
+  const defaultType = certain(() => adapter.typeAt(defaultNode))
+  if (defaultType === undefined) return { unresolved: `the default of type parameter ${paramName} has no checker type` }
+  const under = new Map<number, MonoBinding>()
+  const underTypes = new Map<number, TsirType>()
+  for (const [name, binding] of made) {
+    const id = symbolIds.get(name)
+    if (id === undefined) continue
+    under.set(id, binding)
+    underTypes.set(id, binding.encoded)
   }
-  return null
+  const mapped = mapArg(file, defaultType, at, underTypes)
+  if (mapped === null) return { unresolved: `the default of type parameter ${paramName} does not map to a verified type (or names a type parameter declared after it)` }
+  return { encoded: mapped, checkerType: defaultType, at, ...(under.size === 0 ? {} : { under }) }
 }
 
 /** Diagnostic code used for monomorphization refusals (registered). */

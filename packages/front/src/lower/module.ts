@@ -27,7 +27,7 @@ import { spanOf } from "../span.ts"
 import { libraryRegistry, type LibraryRegistry } from "../registry/index.ts"
 import { ProjectRefusal, withProject, type LoadedProject, type ProjectError } from "../project.ts"
 import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarations, mapType, rollbackTypeMap, type CheckerType, type TypeMapContext } from "../types.ts"
-import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe } from "../mono.ts"
+import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding } from "../mono.ts"
 import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseArrayRestParameter, refuseDefaultParameter, refuseExpr, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
 import { assertWellScoped } from "../tsir-scope.ts"
 import { lowerExpr } from "./expr.ts"
@@ -233,7 +233,7 @@ export function buildProgram(
     adapter: project.adapter,
     sourceFiles: planSourceFiles,
     cap: DEFAULT_INSTANCE_CAP,
-    mapArg: (file, type, at) => {
+    mapArg: (file, type, at, bindings) => {
       const fileKey = file as unknown as Node
       let types = monoTypeContexts.get(fileKey)
       if (types === undefined) {
@@ -243,6 +243,8 @@ export function buildProgram(
         collectTypeDecls(types, [file])
         monoTypeContexts.set(fileKey, types)
       }
+      const outer = types.typeBindings
+      if (bindings !== undefined) types.typeBindings = bindings
       try {
         const mapped = mapType(types, type, at, 0)
         return "code" in mapped ? null : mapped
@@ -250,6 +252,8 @@ export function buildProgram(
         // Exotic actual types can panic the native checker: the candidate
         // is simply not inferable, so the tuple stays unresolvable.
         return null
+      } finally {
+        types.typeBindings = outer
       }
     },
     relOf: (file) => relPath(repoRoot, file),
@@ -801,7 +805,7 @@ function lowerAmbient(ctx: LowerContext, statement: Node, rel: string): Declarat
 function lowerTypeOnly(ctx: LowerContext, statement: Node, rel: string): DeclarationOutcome[] {
   const name = declarationName(statement) ?? "<anonymous>"
   if (hasTypeParameters(statement)) {
-    const diagnostic = refuseStmt(ctx, "TSL-E122", statement, `${name} is generic — monomorphization lands in T-P0-19`)
+    const diagnostic = refuseStmt(ctx, "TSL-E122", statement, `${name} is generic — monomorphization lands in T-P0-19${typeParameterDefaultsNote(ctx, statement)}`)
     return [{ decl: `t:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
   }
   return [{ decl: `t:${rel}#${name}`, status: "typeOnly", codes: [] }]
@@ -810,6 +814,16 @@ function lowerTypeOnly(ctx: LowerContext, statement: Node, rel: string): Declara
 function declarationName(statement: Node): string | undefined {
   const view = statement as unknown as { name?: Node }
   return view.name === undefined ? undefined : identifierText(view.name)
+}
+
+/** A generic type declaration is refused whole, defaults or not (v0 scope); the refusal names the defaults it does not read (T-CHK-14). */
+function typeParameterDefaultsNote(ctx: LowerContext, statement: Node): string {
+  const defaulted: string[] = []
+  for (const parameter of (statement as unknown as { typeParameters?: readonly { name: Node }[] }).typeParameters ?? []) {
+    const defaultNode = certain(() => ctx.adapter.typeParameterDefault(parameter as unknown as Node))
+    if (defaultNode !== undefined) defaulted.push(`${identifierText(parameter.name) ?? "?"} = ${certain(() => ctx.adapter.nodeText(defaultNode))}`)
+  }
+  return defaulted.length === 0 ? "" : ` (its type parameter default${defaulted.length === 1 ? "" : "s"} ${defaulted.join(", ")} ${defaulted.length === 1 ? "does" : "do"} not make it instantiable)`
 }
 
 function hasTypeParameters(statement: Node): boolean {
@@ -860,12 +874,26 @@ function lowerGenericInstances(
   externals: TsirExternal[],
   lower: (node: Node, instanceName: string, bindings: ReadonlyMap<string, TsirType>) => ReturnType<typeof lowerFunctionLike>,
 ): DeclarationOutcome[] {
-  const mapBinding = (binding: { encoded: TsirType; checkerType: CheckerType; at: Node }): TsirType | null => {
+  const mapBinding = (binding: MonoBinding): TsirType | null => {
+    // A default that names earlier parameters (T-CHK-14) is mapped with those parameters' own bindings (re-mapped here first) in force.
+    let under: Map<number, TsirType> | undefined
+    if (binding.under !== undefined) {
+      under = new Map()
+      for (const [symbolId, earlier] of binding.under) {
+        const mapped = mapBinding(earlier)
+        if (mapped === null) return null
+        under.set(symbolId, mapped)
+      }
+    }
+    const outer = ctx.types.typeBindings
+    if (under !== undefined) ctx.types.typeBindings = under
     try {
       const mapped = mapType(ctx.types, binding.checkerType, binding.at, 0)
       return "code" in mapped ? null : mapped
     } catch {
       return null
+    } finally {
+      ctx.types.typeBindings = outer
     }
   }
   const mono = ctx.mono
@@ -877,7 +905,8 @@ function lowerGenericInstances(
   }
   const instances = mono?.instancesByDecl.get(node)
   if (instances === undefined || instances.length === 0) {
-    const diagnostic = refuseStmt(ctx, "TSL-E122", node, `${name} is generic — no monomorphic call site resolved a type-argument tuple`)
+    const why = mono?.unresolvedByDecl.get(node)
+    const diagnostic = refuseStmt(ctx, "TSL-E122", node, `${name} is generic — no monomorphic call site resolved a type-argument tuple${why === undefined ? "" : ` (${why})`}`)
     ctx.diagnostics.push(diagnostic)
     return [{ decl: `v:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
   }
@@ -1272,7 +1301,7 @@ function lowerClass(
     return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
   }
   if (hasTypeParameters(statement)) {
-    const diagnostic = refuseStmt(ctx, "TSL-E122", statement, `class ${name} is generic — monomorphization lands in T-P0-19`)
+    const diagnostic = refuseStmt(ctx, "TSL-E122", statement, `class ${name} is generic — monomorphization lands in T-P0-19${typeParameterDefaultsNote(ctx, statement)}`)
     return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
   }
   const selfId: LocalId = "l:self"

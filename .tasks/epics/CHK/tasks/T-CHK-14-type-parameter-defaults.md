@@ -3,7 +3,7 @@ id: T-CHK-14
 title: "Read a type parameter's default through the checker adapter (TS7 names it defaultType): a defaulted generic is monomorphized with its default instead of always refusing TSL-E122"
 phase: CHK
 lane: front
-status: claimed
+status: in-progress
 owner: impl-chk14
 claimed_at: 2026-10-10T18:39Z
 size: M
