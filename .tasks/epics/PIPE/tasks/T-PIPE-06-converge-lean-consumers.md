@@ -3,9 +3,9 @@ id: T-PIPE-06
 title: "Every Lean consumer goes through the `cli/src/lean` leaf module; check step 82 enforces L1–L5"
 phase: PIPE
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-PIPE-06
+claimed_at: 2026-10-10T18:39Z
 size: S
 priority: normal
 depends_on: [T-CLAIM-05, T-OUT-03, T-CHK-07, T-FLOW-07, T-RUN-04, T-P4-07, T-RUN-05, T-PIPE-09, T-CHK-13, T-VAL-06]
