@@ -30,9 +30,10 @@ The toolchain module lives at `packages/cli/src/lean/` for good. Human gate **H-
 | C07.12 | `relativeTo` and the second corpus build's failures are unpinned by any test (T-PIPE-04 mutation survivors) | T-PIPE-08 |
 | C07.13 | T-PIPE-05's drt command exit code, profile arithmetic and seam rule (c) have surviving mutations; two stale comments | T-PIPE-09 |
 | C07.14 | The TSIR golden layout (`goldenFileName`) and reader are duplicated between `cli/src/corpus.ts` and the translate tests | T-PIPE-10 |
+| C07.15 | Nine scripts and check steps still spawn the resolved `lake` binary themselves; seam rule L1 cannot see them | T-PIPE-11 |
 | C08.2 | `ALLOWED_AXIOMS` is re-declared in `verify.ts` | T-PIPE-02 moves the one list into the toolchain module; T-CLAIM-02 deletes `verify.ts`'s use |
 
-C07.13 and C07.14 were filed on 2026-10-05 (PROTOCOL §6.5) from the T-PIPE-05 reviewer's gaps (merged b8f19e7f). C07.9 (the tsconfig-root regex) is closed by T-BUG-02. C07.11 and C07.12 were filed on 2026-10-04 (PROTOCOL §6.5) from the T-PIPE-04 reviewer's residuals R1 and R2.
+C07.15 was filed on 2026-10-10 (PROTOCOL §6.5) from the T-PIPE-06 implementer. C07.13 and C07.14 were filed on 2026-10-05 (PROTOCOL §6.5) from the T-PIPE-05 reviewer's gaps (merged b8f19e7f). C07.9 (the tsconfig-root regex) is closed by T-BUG-02. C07.11 and C07.12 were filed on 2026-10-04 (PROTOCOL §6.5) from the T-PIPE-04 reviewer's residuals R1 and R2.
 
 ## Task graph
 
