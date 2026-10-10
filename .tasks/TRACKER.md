@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 13 | 0 | 0 | 0 | 0 | 0 | 23 | 0 | 36 | 60 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 9 | 1 | 0 | 0 | 0 | 0 | 19 | 0 | 29 | 73 % |
+| [FLOW](epics/FLOW/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 20 | 0 | 29 | 78 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 12 | 0 | 0 | 0 | 0 | 0 | 24 | 0 | 36 | 81 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 8 | 93 % |
@@ -19,15 +19,17 @@
 | [CHK](epics/CHK/README.md) | 16 | 1 | 0 | 0 | 0 | 0 | 27 | 0 | 44 | 62 % |
 | [OUT](epics/OUT/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 12 | 0 | 16 | 88 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 64 | 5 | 0 | 0 | 0 | 0 | 153 | 0 | 222 | 76 % |
+| **all** | 64 | 4 | 0 | 0 | 0 | 0 | 154 | 0 | 222 | 77 % |
 
-Sizes: S = 132, M = 68, L = 22 · remaining effort ≈ 60.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 132, M = 68, L = 22 · remaining effort ≈ 59 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-CHK-16](epics/CHK/tasks/T-CHK-16-scale-and-shape-never-crash.md) | The front and the flow walk never crash on a large or deeply shaped module: a size and shape sweep must give a result or a located refusal, never a stack overflow or an internal error | soundness | M | front | — |
 
 ## 3. External waits
 
@@ -114,7 +116,7 @@ _None._
 | C01.11 | **Crash (internal error on valid TypeScript).** `ProgramFlowWalk#parameter` reads a local… | T-FLOW-15 (`done`) | closed |
 | C01.12 | The `as` assertion from an option to its payload (`xs[i] as number`, `m.get(k) as V`) is … | T-FLOW-16 (`done`) | closed |
 | C01.13 | **Ill-typed Lean, no refusal.** The translator's call emission applies `ctx.lean.ref(call… | T-FLOW-17 (`done`) | closed |
-| C01.14 | **Unchecked flow; silent wrong or ill-typed translation.** Explicit type arguments and de… | T-FLOW-18 (`claimed`) | open |
+| C01.14 | **Unchecked flow; silent wrong or ill-typed translation.** Explicit type arguments and de… | T-FLOW-18 (`done`) | closed |
 | C01.15 | **Widening-check hole; loud failure (ill-typed Lean), not a wrong value.** `rs.flatMap<No… | T-FLOW-21 (`todo`) | open |
 | C01.16 | **Relation gap (soundness, package callees only).** A parameter `<T extends Iterable<Len>… | T-FLOW-22 (`todo`) | open |
 | C01.17 | **Spec/code disagreement (refusal, sound).** `TypeAssertionExpression` (`<number>x`) is `… | T-FLOW-23 (`todo`) | open |
@@ -323,7 +325,7 @@ _None._
 - **W23** — T-TRK-32 ✓, T-FLOW-16 ✓, T-RUN-12 ✓, T-CHK-31 ✓, T-CHK-32 ✓
 - **W24** — T-FLOW-17 ✓, T-FLOW-20 ✓, T-CHK-33 ✓
 - **W25** — T-CHK-13 ✓, T-CHK-34 ✓, T-OUT-11 ✓, T-OUT-12 ✓
-- **W26** — T-FLOW-18, T-PIPE-06, T-CHK-14, T-CHK-36 ✓, T-OUT-13 ✓
+- **W26** — T-FLOW-18 ✓, T-PIPE-06, T-CHK-14, T-CHK-36 ✓, T-OUT-13 ✓
 - **W27** — T-TRK-03, T-RUN-09, T-CHK-15, T-CHK-16, T-OUT-15
 - **W28** — T-TRK-19, T-FLOW-22, T-PIPE-07
 - **W29** — T-TRK-14, T-TRK-26, T-VAL-07, T-CLAIM-09, T-CHK-23, T-CHK-25, T-CHK-40
@@ -427,7 +429,7 @@ T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T
 | [T-FLOW-15](epics/FLOW/tasks/T-FLOW-15-flow-walk-never-throws.md) | The flow enumeration never throws an internal error on valid TypeScript: a call of a narrowed optional function local lowers, and the internal-error sweep pins the class | `done` | claude-impl-flow15 | M | soundness | W0 | — | D-02 | C01.11 | — |
 | [T-FLOW-16](epics/FLOW/tasks/T-FLOW-16-as-option-unwrap.md) | Lower `x as T` from an option to its payload with the same total semantics as `x!` (model failure on none), instead of refusing it | `done` | impl-FLOW-16 | M |  | W23 | T-FLOW-05, T-FLOW-06, T-OUT-08, T-FLOW-19 | D-02 | C01.12 | — |
 | [T-FLOW-17](epics/FLOW/tasks/T-FLOW-17-option-callee-unwrap.md) | A call whose callee has an Option type unwraps it with the narrowing unwrap (`getDM NARROW_FAIL`), `g?.(x)` short-circuits, a detached library method is refused, and the translator can never emit a call on an Option-typed callee | `done` | claude-flow17-implementer | M | soundness | W24 | T-FLOW-16, T-OUT-08, T-FLOW-07, T-BLT-14, T-BLT-15, T-CHK-21, T-SRC-05 | D-02 | C01.13 | — |
-| [T-FLOW-18](epics/FLOW/tasks/T-FLOW-18-gen-explicit-type-arguments-are-flow-sites.md) | Explicit type arguments and declared return types of Effect.gen blocks are flow sites: `Effect.gen<never, Len>(function* () { return xs })` is related, converted, or refused with a located code | `claimed` | impl-flow18 | M | soundness | W26 | T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-CHK-13, T-BLT-06 | D-02, D-10 | C01.14 | — |
+| [T-FLOW-18](epics/FLOW/tasks/T-FLOW-18-gen-explicit-type-arguments-are-flow-sites.md) | Explicit type arguments and declared return types of Effect.gen blocks are flow sites: `Effect.gen<never, Len>(function* () { return xs })` is related, converted, or refused with a located code | `done` | impl-flow18 | M | soundness | W26 | T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-CHK-13, T-BLT-06 | D-02, D-10 | C01.14 | — |
 | [T-FLOW-19](epics/FLOW/tasks/T-FLOW-19-conversion-rule-probes.md) | Fix the stale timing comment in vitest.config.ts and add end-to-end probes for the result, thrown, slot and element conversion rules | `done` | impl-T-FLOW-19 | S |  | W12 | T-FLOW-07 | D-02 | C01.5 | — |
 | [T-FLOW-20](epics/FLOW/tasks/T-FLOW-20-convert-rule-probes-spread-castto.md) | End-to-end probes that kill a castTo rule-skip and a spreadReadAt identity-skip, and a tripwire for the thrown conversion rule | `done` | impl-flow20 | S |  | W24 | T-FLOW-16, T-FLOW-19, T-OUT-08 | D-02, D-10 | C01.5 | — |
 | [T-FLOW-21](epics/FLOW/tasks/T-FLOW-21-flatmap-callback-result-is-related-to-result-element.md) | Exactness relates a flatMap callback result (T \| readonly T[]) to the result element | `todo` | — | M | soundness | W19 | T-FLOW-06, T-P2-57, T-BLT-07, T-BLT-08, T-OUT-05, T-SRC-04, T-P3-13 | D-02, D-03 | C01.15 | — |
@@ -642,7 +644,7 @@ T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T
 
 ## 9. Warnings
 
-- active overlap: T-FLOW-18 and T-OUT-15: vitest.config.ts
+_None._
 
 ## 10. Regenerated artifacts
 
