@@ -364,7 +364,7 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   // that does not makes the whole module fail to elaborate, where every other uncoverable constant is a located refusal.
   const verdict = checkConstant(source, program)
   if (verdict.k === "fails") refuse("TSL-E502", `has an initialiser that leaves the verified model when the module loads: ${verdict.why}`)
-  if (verdict.k === "undecided") refuse("TSL-E502", `has an initialiser the translator cannot check against the verified model, so it does not emit a value Lean would have to evaluate: ${verdict.why}`)
+  if (verdict.k === "undecided") refuse("TSL-E502", `has an initialiser the translator cannot check against the verified model, so it does not emit a value Lean would have to compute: ${verdict.why}`)
   const inner = [...emitted.bindings, `pure ${print(emitted.doc)}`].flatMap((b) => b.split("\n")).map((l) => `      ${l}`)
   return {
     lines: [[

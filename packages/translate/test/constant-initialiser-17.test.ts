@@ -5,11 +5,12 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractProgram } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
-import { evaluate, reference, show } from "../src/model-run.ts"
+import { runConstant, reference, show } from "../src/model-run.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome, Translation } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
+import { functionOf, moduleOf } from "./support/translate-one.ts"
 
 /** T-OUT-17 (C10.14, D-05, CCR-EL-233): a module constant whose initialiser needs bindings is `Option.get (run) rfl` (T-OUT-15),
  * and a computation outside the verified model (`0.1 + 0.2`, `Math.floor(1.5)`, `Number.MAX_SAFE_INTEGER + 1`, a product past
@@ -429,7 +430,7 @@ describe("library forms, statements, optionals and collections, against real Lea
     const program = indexProgram([mod])
     let compared = 0
     for (const c of mod.constants) {
-      const { verdict, value } = evaluate(c, program)
+      const { verdict, value } = runConstant(c, program)
       if (verdict.k !== "completes" || value === undefined && exports[c.name] !== undefined) continue
       const want = nodeShow(exports[c.name])
       if (want === undefined) continue
@@ -452,5 +453,20 @@ describe("the depth of the evaluation", () => {
     expect(rejected.size).toBeGreaterThanOrEqual(8)
     for (const n of rejected) expect(status(n), `${n} is rejected by Lean and must be refused`).toBe("refused")
     expect(run.output).toMatch(/maximum recursion depth has been reached/)
+  })
+})
+
+describe("a form the reference run has no row for is refused, never emitted unchecked", () => {
+  it("a constant that calls a function holding a generator block is TSL-E502 'cannot check'", () => {
+    const span = { file: "input.ts", start: 0, end: 0, line: 4, column: 2 }
+    const num = { k: "num" } as const
+    const gen = functionOf("input.ts", "gen", { result: num, body: [{ k: "genBlock", lib: "pkg:test/gen", body: [] } as never, { k: "return", value: { k: "lit", value: 1, type: num, span } } as never] })
+    const constant = { id: "v:input.ts#C", name: "C", exported: true, type: num, value: { k: "call", callee: "v:input.ts#gen", args: [], type: num, span }, span }
+    const translation = translate([moduleOf("input.ts", { functions: [gen], constants: [constant as never] })])
+    const outcome = translation.declarations.get("v:input.ts#C")!
+    expect(outcome).toMatchObject({ status: "refused", code: "TSL-E502" })
+    expect(outcome.status === "refused" && outcome.detail).toMatch(/cannot check it against the verified model|cannot check/)
+    // without the run the constant is only a reader of the callee the translator cannot emit (TSL-E507)
+    expect(translated(moduleOf("input.ts", { functions: [gen], constants: [constant as never] }), false).declarations.get("v:input.ts#C")).toMatchObject({ status: "refused", code: "TSL-E507" })
   })
 })

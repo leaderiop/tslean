@@ -1212,14 +1212,14 @@ function keyEq(a: Value, b: Value): boolean {
 const RUNS = new WeakMap<ProgramIndex, Constants>()
 
 
-/** What {@link evaluate} answers: the verdict and, when the run completed, the value of the initialiser. */
+/** What {@link runConstant} answers: the verdict and, when the run completed, the value of the initialiser. */
 export interface Evaluation {
   readonly verdict: Verdict
   readonly value?: Value
 }
 
 /** The reference evaluation of the initialiser of `constant` (see the header). */
-export function evaluate(constant: TsirConst, program: ProgramIndex): Evaluation {
+export function runConstant(constant: TsirConst, program: ProgramIndex): Evaluation {
   if (!reference.enabled) return { verdict: { k: "completes", depth: 0 } }
   let constants = RUNS.get(program)
   if (constants === undefined) {
@@ -1245,7 +1245,7 @@ export function evaluate(constant: TsirConst, program: ProgramIndex): Evaluation
 }
 
 export function checkConstant(constant: TsirConst, program: ProgramIndex): Verdict {
-  return evaluate(constant, program).verdict
+  return runConstant(constant, program).verdict
 }
 
 /** A value as the tests write it: numbers as digits (`frac` for a non-integral one), strings quoted, arrays and sets in

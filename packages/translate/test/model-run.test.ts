@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirConst, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { BIND_COST, DEPTH_BUDGET, ELEMENT_COST, FRAME_COST, evaluate, numberOf, reference, show } from "../src/model-run.ts"
+import { BIND_COST, DEPTH_BUDGET, ELEMENT_COST, FRAME_COST, runConstant, numberOf, reference, show } from "../src/model-run.ts"
 import type { Evaluation } from "../src/model-run.ts"
 import { leanNumLiteral } from "../src/print.ts"
 import { indexProgram } from "../src/program.ts"
@@ -38,7 +38,7 @@ const constOf = (name: string, value: TsirExpr, type: TsirType = value.type): Ts
 function run(value: TsirExpr, parts: { readonly functions?: ReturnType<typeof functionOf>[]; readonly constants?: TsirConst[] } = {}): Evaluation {
   const target = constOf("C", value)
   const mod = moduleOf(PATH, { functions: parts.functions ?? [], constants: [...(parts.constants ?? []), target] })
-  return evaluate(target, indexProgram([mod]))
+  return runConstant(target, indexProgram([mod]))
 }
 const shown = (value: TsirExpr, parts: Parameters<typeof run>[1] = {}): string => {
   const result = run(value, parts)
