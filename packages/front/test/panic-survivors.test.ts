@@ -208,64 +208,73 @@ describe("the trust analysis reads a contained panic as the widest answer and th
   const lowered = new Set(extracted.program.modules.map((m) => m.path))
   const present = new Set([...presentDeclarations(extracted.program), ...outcomes.filter((o) => o.status === "extracted").map((o) => o.decl)])
 
-  /** Run the analysis with the `n`-th (0-based) call of `method` throwing `error`; `n` -1 = no fault. Returns the refusals and whether it faulted. */
-  function analyse(method: string | undefined, n: number, error: () => Error): { readonly refusals: readonly string[]; readonly faulted: boolean } {
-    return withProject({ repoRoot: root, tsconfig: MODULE_STATEMENTS }, ({ adapter, program, sourceFiles }) => {
-      let calls = 0
-      let faulted = false
-      const proxy = new Proxy(adapter, {
-        get(target, property, receiver) {
-          const value = Reflect.get(target, property, receiver)
-          if (property !== method || typeof value !== "function") return value
-          return (...args: unknown[]) => {
-            if (calls++ === n) {
-              faulted = true
-              throw error()
-            }
-            return (value as (...a: unknown[]) => unknown).apply(target, args)
-          }
-        },
-      }) as CheckerAdapter
-      const refusals = moduleInitRefusals({ adapter: proxy, program, sourceFiles, repoRoot: root, lowered, outcomes }, present)
-      return { refusals: refusals.map((r) => `${r.decl}:${r.code}`).sort(), faulted }
-    })
-  }
-  const base = analyse(undefined, -1, () => new Error("never")).refusals
+  type Loaded = Parameters<Parameters<typeof withProject<void>>[1]>[0]
+  /** One loaded project for a whole loop of faults (loading it is the cost). */
+  const inProject = (use: (loaded: Loaded) => void): void => withProject({ repoRoot: root, tsconfig: MODULE_STATEMENTS }, use)
+  /** The lowered modules of the case: all of them, or two (`relevantModules` then follows the import edges). */
+  const SUBSET = new Set([...lowered].filter((rel) => /\/(clean|victim)\.ts$/.test(rel)))
 
-  it("control: the unfaulted analysis refuses something (the cases below compare against it)", () => {
-    expect(base.length).toBeGreaterThan(0)
+  /** Run the analysis with the `n`-th (0-based) call of `method` throwing `error`; `n` -1 = no fault. Returns the refusals and whether it faulted. */
+  function analyse({ adapter, program, sourceFiles }: Loaded, which: ReadonlySet<string>, method: string | undefined, n: number, error: () => Error): { readonly refusals: readonly string[]; readonly faulted: boolean } {
+    let calls = 0
+    let faulted = false
+    const proxy = new Proxy(adapter, {
+      get(target, property, receiver) {
+        const value = Reflect.get(target, property, receiver)
+        if (property !== method || typeof value !== "function") return value
+        return (...args: unknown[]) => {
+          if (calls++ === n) {
+            faulted = true
+            throw error()
+          }
+          return (value as (...a: unknown[]) => unknown).apply(target, args)
+        }
+      },
+    }) as CheckerAdapter
+    const refusals = moduleInitRefusals({ adapter: proxy, program, sourceFiles, repoRoot: root, lowered: which, outcomes }, present)
+    return { refusals: refusals.map((r) => `${r.decl}:${r.code}`).sort(), faulted }
+  }
+  const bases = new Map<ReadonlySet<string>, readonly string[]>()
+  inProject((loaded) => {
+    for (const which of [lowered, SUBSET]) bases.set(which, analyse(loaded, which, undefined, -1, () => new Error("never")).refusals)
   })
 
-  const METHODS = ["symbolAt", "canonicalSymbol", "typesAt", "typeAt", "typeFacts", "symbolFacts", "declarationsOf", "sourceFileOf", "declarationPaths", "typeOfSymbol", "properties"]
-  for (const method of METHODS) {
-    it(`a checker panic at any ${method} read never narrows the refusals and ends no analysis`, () => {
-      let reads = 0
-      for (let n = 0; n < 120; n++) {
-        const { refusals, faulted } = analyse(method, n, () => new CheckerPanicError(method))
-        if (!faulted) break
-        reads++
-        // Every declaration the unfaulted analysis refuses is still refused (the code may name another root: a reader of an unreadable
-        // unit names the first tainted unit). A refusal of a unit that is no declaration of the program (an enum) is a diagnostic only.
-        for (const refusal of base) {
-          const decl = refusal.slice(0, refusal.lastIndexOf(":"))
-          if (!present.has(decl)) continue
-          expect(refusals.some((candidate) => candidate.startsWith(`${decl}:`)), `${method} #${n}: ${refusal} is no longer refused`).toBe(true)
-        }
-      }
-      if (reads === 0) return // the analysis does not ask the checker this query on this fixture
-    }, 240_000)
+  it("control: the unfaulted analysis refuses something, over all modules and over two (the cases below compare against it)", () => {
+    expect(bases.get(lowered)!.length).toBeGreaterThan(0)
+    expect(SUBSET.size).toBe(2)
+    expect(bases.get(SUBSET)!.length).toBeGreaterThan(0)
+  })
 
-    it(`a defect (TypeError) at a ${method} read is thrown, not read as a panic`, () => {
-      let threw = 0
-      for (let n = 0; n < 120; n++) {
-        try {
-          if (!analyse(method, n, () => new TypeError("a defect of the analysis")).faulted) break
-        } catch (error) {
-          expect(error).toBeInstanceOf(TypeError)
-          threw++
-        }
-      }
-      void threw
-    }, 240_000)
+  // Every adapter query the analysis wraps in `certain` (the only reads that can raise a contained panic; the others are bare).
+  const METHODS = ["symbolAt", "canonicalSymbol", "typesAt", "declarationsOf", "sourceFileOf", "primaryDeclaration", "shorthandValueSymbol", "literalValue", "callSignatures", "constructSignatures", "unionParts"]
+  for (const [label, which] of [["all modules", lowered], ["two modules", SUBSET]] as const) {
+    for (const method of METHODS) {
+      it(`${label}: a checker panic at any ${method} read never narrows the refusals and ends no analysis; a defect there is thrown`, () => {
+        const base = bases.get(which)!
+        inProject((loaded) => {
+          for (let n = 0; n < 400; n++) {
+            const { refusals, faulted } = analyse(loaded, which, method, n, () => new CheckerPanicError(method))
+            if (!faulted) break
+            // Every declaration the unfaulted analysis refuses is still refused (the code may name another root: a reader of an unreadable
+            // unit names the first tainted unit). A refusal of a unit that is no declaration of the program (an enum) is a diagnostic only.
+            for (const refusal of base) {
+              const decl = refusal.slice(0, refusal.lastIndexOf(":"))
+              if (!present.has(decl)) continue
+              expect(refusals.some((candidate) => candidate.startsWith(`${decl}:`)), `${method} #${n}: ${refusal} is no longer refused`).toBe(true)
+            }
+          }
+          for (let n = 0; n < 400; n++) {
+            let faulted = false
+            try {
+              faulted = analyse(loaded, which, method, n, () => new TypeError("a defect of the analysis")).faulted
+            } catch (error) {
+              expect(error).toBeInstanceOf(TypeError)
+              faulted = true
+            }
+            if (!faulted) break
+          }
+        })
+      }, 240_000)
+    }
   }
 })
