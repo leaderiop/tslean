@@ -28,6 +28,8 @@ Consumers read outcomes instead of re-parsing Lean or deep-importing translator 
 | C10.5 | Unit tests pass `{fresh}` only and assert substrings | T-OUT-01 |
 | C10.6 | Other packages and scripts deep-import `translate/src/*` | T-OUT-02 |
 | C10.7 | `translate()` throws an `emitExpr` invariant on valid TS (`{...optional, ...required}` spread merge); other emitter throws are not pinned | T-OUT-08 |
+| C10.15 | A constant that reads a later-declared constant is emitted though Node throws at load | T-OUT-18 |
+| C10.16 | A callee using a pure library call makes the constant TSL-E502 | T-OUT-19 |
 | C02.5 | Each declaration is emitted up to three times | T-REF-01 + T-OUT-01 |
 | C05.3 | Hand re-spellings (scripts, census, verify half) | T-NAME-01 + T-OUT-02 |
 | C05.6 | Dormant `backward.ts` with a third naming scheme | T-OUT-03 |
@@ -52,6 +54,8 @@ Consumers read outcomes instead of re-parsing Lean or deep-importing translator 
 | [T-OUT-EXIT](tasks/T-OUT-EXIT-out-exit.md) | S | | Exit gate over REF+NAME+OUT, residuals gone, DRT post-state gap owned (T-RUN-06), glossary |
 | [T-OUT-16](tasks/T-OUT-16-hoisted-function-below-constant.md) | S | | A constant that calls a hoisted `function` declared below it (valid JavaScript) is evaluated, not refused (found by T-OUT-15) |
 | [T-OUT-17](tasks/T-OUT-17-constant-model-failure-located.md) | S | | A constant that reaches a model failure is a located refusal, not a module elaboration error (found by T-OUT-15) |
+| [T-OUT-18](tasks/T-OUT-18-constant-reads-later-constant.md) | S | critical-path | A constant that reads a constant declared after it (`C = LATER; LATER = 5`) is refused: Node throws a ReferenceError at load, Lean accepts it (found by the T-OUT-15 review) |
+| [T-OUT-19](tasks/T-OUT-19-constant-calls-library-using-function.md) | S | | A constant that calls a function using a pure library call (`Math.floor`, `reduce`, ...) is evaluated, not refused as a library effect (found by the T-OUT-15 review) |
 
 ```mermaid
 flowchart LR
