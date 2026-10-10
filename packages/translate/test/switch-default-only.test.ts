@@ -9,7 +9,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
-import { generateSweep, hasTryLeavingOnlyByLoopJump } from "../../front/test/fixtures/switch-clause-exits/sweep-generator.ts"
+import { generateSweep } from "../../front/test/fixtures/switch-clause-exits/sweep-generator.ts"
 
 /** T-CHK-22: a `switch` with only a `default` arm emits well-formed Lean. The arm loop used to write `else` for the default
  * unconditionally, so a default-only switch began with an `else` and no `if`: a Lean parse error, or, worse, an `else`
@@ -457,9 +457,9 @@ describe("a switch clause whose every path leaves, against fresh Node runs in th
     expect(refusedCodes).toEqual(new Set(["TSL-E504", "TSL-E505", "TSL-E506"]))
     const translated = accepted.filter((f) => emitted.has(f.name))
     expect(translated.length).toBeGreaterThanOrEqual(300)
-    // A `try` that leaves only by `break`/`continue` of a loop emits Lean that does not elaborate (the translator gap, T-CHK-36); the probe leaves those out.
-    const probed = translated.filter((f) => !hasTryLeavingOnlyByLoopJump(f.clause))
-    expect(probed.length).toBeGreaterThanOrEqual(250)
+    // no exclusion: a `try` that leaves only by `break`/`continue` of a loop is probed like every other translated clause (T-CHK-36)
+    const probed = translated
+    expect(probed.length).toBeGreaterThanOrEqual(300)
     const flags = [false, true]
     const rowsOf = (f: (typeof functions)[number]): (number | boolean)[][] => [
       ...flags.flatMap((p) => flags.flatMap((q) => flags.map((s) => [f.entry, p, q, s]))),
@@ -486,13 +486,235 @@ describe("a switch clause whose every path leaves, against fresh Node runs in th
     expect(nodes).toEqual(new Set(["value", "thrown", "marker"]))
   })
 
-  it("the translator gap the probe leaves out is real: a `try` that leaves only by `break`/`continue` does not elaborate in Lean (T-CHK-36)", { timeout: 600000 }, async () => {
-    const { functions, mod, outcomes, emitted } = await sweepFixture()
-    const hostile = functions.filter((f) => f.template === "case" && emitted.has(f.name) && outcomes.find((o) => o.decl === `v:sweep.ts#${f.name}`)?.status === "extracted" && hasTryLeavingOnlyByLoopJump(f.clause))
-    expect(hostile.length).toBeGreaterThan(20)
-    const sub = slice(mod, new Set([hostile[0]!.name]))
-    const result = await lean(`${HEADER([sub])}\n${moduleText(sub).join("\n")}\n`)
-    expect(result.status).not.toBe(0)
-    expect(result.output).toContain("This pattern contains metavariables")
+  // --- T-CHK-36: the hand-written shapes of the finding, a `try` whose every path leaves only by a loop jump -------------------
+
+  const LOOP_JUMP_SOURCE = `export interface Zero {
+  readonly _tag: "Zero"
+}
+export const guard = (i: number): number => {
+  if (i === 0) {
+    throw { _tag: "Zero" } as Zero
+  }
+  return i
+}
+export const whileBreakFinally = (x: number, y: number): number => {
+  while (true) {
+    try {
+      guard(y)
+      break
+    } finally {
+      guard(x)
+    }
+  }
+  return 5
+}
+export const whileBreakFinallyThrows = (x: number, y: number): number => {
+  while (true) {
+    try {
+      guard(y)
+      break
+    } finally {
+      throw { _tag: "Zero" } as Zero
+    }
+  }
+  return x + 5
+}
+export const forBreakFinally = (x: number, y: number): number => {
+  let s = 0
+  for (let i = 0; i < 3; i += 1) {
+    s += 1
+    try {
+      guard(y)
+      break
+    } finally {
+      guard(x)
+    }
+  }
+  return s * 10 + x
+}
+export const forContinueCatchBreak = (x: number, y: number): number => {
+  let s = 0
+  for (let i = 0; i < 4; i += 1) {
+    s += i + 1
+    try {
+      guard(y - i)
+      continue
+    } catch {
+      break
+    }
+  }
+  return s * 10 + x
+}
+export const continueBothArms = (x: number, y: number): number => {
+  let s = 0
+  for (let i = 0; i < 3; i += 1) {
+    s += 1
+    try {
+      guard(y)
+      continue
+    } catch {
+      continue
+    }
+  }
+  return s * 10 + x
+}
+export const labelledJumps = (x: number, y: number): number => {
+  let s = 0
+  outer: for (let i = 0; i < 3; i += 1) {
+    for (let j = 0; j < 3; j += 1) {
+      s += 1
+      try {
+        guard(y - j)
+        continue outer
+      } catch {
+        break outer
+      }
+    }
+  }
+  return s * 10 + x
+}
+export const labelledContinueCatch = (x: number, y: number): number => {
+  let s = 0
+  outer: for (let i = 0; i < 3; i += 1) {
+    for (let j = 0; j < 3; j += 1) {
+      s += 1
+      try {
+        guard(y - j)
+        break
+      } catch {
+        continue outer
+      }
+    }
+  }
+  return s * 10 + x
+}
+export const nestedTries = (x: number, y: number): number => {
+  while (true) {
+    try {
+      try {
+        guard(y)
+        break
+      } finally {
+        guard(x)
+      }
+    } catch {
+      break
+    }
+  }
+  return 3 + x
+}
+export const nestedInnerCatchOuterFinally = (x: number, y: number): number => {
+  let s = 0
+  for (let i = 0; i < 3; i += 1) {
+    s += 1
+    try {
+      try {
+        guard(y - i)
+        continue
+      } catch {
+        break
+      }
+    } finally {
+      guard(x)
+    }
+  }
+  return s * 10 + x
+}
+export const switchInLoop = (x: number, y: number): number => {
+  let s = 0
+  for (let i = 0; i < 3; i += 1) {
+    s += 1
+    switch (x) {
+      case 1:
+        try {
+          guard(y - i)
+          continue
+        } catch {
+          continue
+        }
+      default:
+        s += 100
+    }
+    s += 1000
+  }
+  return s
+}
+export const switchInLoopLabelled = (x: number, y: number): number => {
+  let s = 0
+  outer: for (let i = 0; i < 3; i += 1) {
+    s += 1
+    switch (x) {
+      case 1:
+        try {
+          guard(y - i)
+          continue outer
+        } catch {
+          break outer
+        }
+      default:
+        s += 100
+    }
+    s += 1000
+  }
+  return s
+}
+export const tryInDoWhile = (x: number, y: number): number => {
+  let s = 0
+  do {
+    s += 1
+    try {
+      guard(y)
+      break
+    } catch {
+      guard(x)
+      continue
+    }
+  } while (s < 3)
+  return s * 10 + x
+}
+export const tryInForOf = (x: number, y: number): number => {
+  let s = 0
+  for (const k of [1, 2, 3]) {
+    s += k
+    try {
+      guard(y - k + 1)
+      continue
+    } catch {
+      break
+    }
+  }
+  return s * 10 + x
+}
+`
+
+  it("a `try` that leaves only by `break`/`continue` of a loop elaborates and agrees with Node: finally, catch, labelled, nested, in a switch inside a loop", { timeout: 900000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tslean-try-loop-jump-"))
+    sweepDirs.push(dir)
+    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({
+      compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [], allowImportingTsExtensions: true },
+      files: ["jump.ts"],
+    }))
+    writeFileSync(join(dir, "jump.ts"), LOOP_JUMP_SOURCE)
+    const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+    const mod = program.modules.find((m) => m.path === "jump.ts") as TsirModule
+    const names = mod.functions.map((f) => f.name).filter((n) => n !== "guard")
+    expect(names.length).toBe(13)
+    const text = moduleText(mod).join("\n")
+    expect(text).not.toMatch(/^-- TSL-E\d+: function/m) // none refused: every shape reaches Lean
+    // the `try` term states its result type (the finding): nothing leaves `Loop.Ctl ?ρ` to inference
+    expect(text).toMatch(/let try_\d+ : TsLean\.Loop\.Ctl /)
+    const exports = (await import(pathToFileURL(join(dir, "jump.ts")).href)) as Record<string, unknown>
+    const generic = genericOf(mod)
+    const kinds = new Set<string>()
+    const guards = names.flatMap((fn) => [0, 1, 2, 3].flatMap((x) => [0, 1, 2, 3].map((y) => {
+      const row: ClauseRow = { fn, args: [x, y] }
+      const node = clauseNode(exports, row)
+      kinds.add("value" in node ? "value" : "thrown")
+      return clauseGuard(row, node, generic)
+    })))
+    expect(kinds).toEqual(new Set(["value", "thrown"]))
+    const result = await lean(`${HEADER([mod])}\n${text}\nopen ${namespacePrefix("jump.ts")}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
   })
 })

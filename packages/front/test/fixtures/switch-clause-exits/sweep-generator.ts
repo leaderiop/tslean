@@ -151,32 +151,6 @@ function stmtOutcomes(stmt: Stmt): Set<string> {
 /** Can control reach the end of the clause? */
 export const canFallOut = (clause: readonly Stmt[]): boolean => outcomes(clause).has("n")
 
-/** Does the clause hold a `try` whose block and handler leave ONLY by `break`/`continue` of a loop (no normal completion,
- * no `return`; a `finally` that throws does not change it)? The translator emits Lean for such a `try` that does not
- * elaborate (`Invalid match expression: This pattern contains metavariables: Loop.Ctl.brk 1`: nothing fixes the type of the
- * control signal), a translator gap independent of the switch (T-CHK-36). The Lean probe of the sweep leaves them out. */
-export function hasTryLeavingOnlyByLoopJump(clause: readonly Stmt[]): boolean {
-  const visit = (list: readonly Stmt[]): boolean =>
-    list.some((stmt) => {
-      switch (stmt.t) {
-        case "if":
-          return visit(stmt.a) || (stmt.b !== null && visit(stmt.b))
-        case "try": {
-          const tokens = outcomes([{ ...stmt, fin: null }])
-          if (!tokens.has("n") && !tokens.has("r") && [...tokens].some((t) => t.startsWith("b:") || t.startsWith("c:"))) return true
-          return visit(stmt.body) || (stmt.handler !== null && visit(stmt.handler)) || (stmt.fin !== null && visit(stmt.fin))
-        }
-        case "switch":
-          return stmt.cases.some((c) => visit(c.body)) || (stmt.def !== null && visit(stmt.def.body))
-        case "loop":
-          return visit(stmt.body)
-        default:
-          return false
-      }
-    })
-  return visit(clause)
-}
-
 // --- rendering -------------------------------------------------------------------------------------------------------------
 
 const pad = (depth: number): string => "  ".repeat(depth)

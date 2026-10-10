@@ -3,7 +3,7 @@ id: T-CHK-36
 title: "A `try` that leaves only by `break`/`continue` of a loop is emitted as Lean that does not elaborate (`Loop.Ctl` metavariable)"
 phase: CHK
 lane: translate
-status: claimed
+status: in-progress
 owner: impl-chk36
 claimed_at: 2026-10-10T10:46Z
 size: S
@@ -14,6 +14,7 @@ touches:
   - "packages/translate/src/stmt.ts"
   - "packages/translate/test/switch-default-only.test.ts"
   - "packages/front/test/fixtures/switch-clause-exits/sweep-generator.ts"
+  - "lean/TsLean/Examples/EmittedLoops.lean"
 kpis: []
 adrs: []
 evidence: []

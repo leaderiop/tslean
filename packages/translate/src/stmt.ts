@@ -735,7 +735,10 @@ function emitTry(stmt: Extract<TsirStmt, { readonly k: "try" }>, ctx: Declaratio
   }
   if (!withCtl) return term
   const ctl = ctx.names.fresh("try")
-  return [`let ${ctl} ← ${term[0]}`, ...indentBlock(term.slice(1), 2), ...dispatch(ctl, frame.escapes, flow, targetMap(flow), ctx)]
+  // The result type is written at the `let`: a `try` whose block and handler
+  // all leave (only by a loop jump) has no closing term to fix it, and the
+  // dispatch `match` would otherwise pattern-match on `Loop.Ctl ?ρ` (T-CHK-36).
+  return [`let ${ctl} : TsLean.Loop.Ctl ${flow.retType} ← ${term[0]}`, ...indentBlock(term.slice(1), 2), ...dispatch(ctl, frame.escapes, flow, targetMap(flow), ctx)]
 }
 
 /** Emit a statement list as a complete LeanDoc `do` block. */
