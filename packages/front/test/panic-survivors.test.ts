@@ -263,15 +263,18 @@ describe("the trust analysis reads a contained panic as the widest answer and th
               expect(refusals.some((candidate) => candidate.startsWith(`${decl}:`)), `${method} #${n}: ${refusal} is no longer refused`).toBe(true)
             }
           }
+          // A defect at ANY read is thrown: a fault that was injected and did not come out as a TypeError was swallowed.
           for (let n = 0; n < 400; n++) {
             let faulted = false
+            let thrown: unknown
             try {
               faulted = analyse(loaded, which, method, n, () => new TypeError("a defect of the analysis")).faulted
             } catch (error) {
-              expect(error).toBeInstanceOf(TypeError)
+              thrown = error
               faulted = true
             }
             if (!faulted) break
+            expect(thrown, `${method} #${n}: a defect was swallowed`).toBeInstanceOf(TypeError)
           }
         })
       }, 240_000)
