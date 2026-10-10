@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import { extractProgram } from "../../front/src/extract.ts"
 import { buildSourceMap, translate, verifySourceMap } from "../src/index.ts"
-import { REPO } from "./support/lean-probe.ts"
+const REPO = resolve(import.meta.dirname, "../../..")
 
 /** T-OUT-12: `DeclarationOutcome.leanLine` is the line of the declaration's `def` whatever precedes it. A module
  * constant whose initialiser needs a `do` block is ONE element of the emission holding several physical lines; the
