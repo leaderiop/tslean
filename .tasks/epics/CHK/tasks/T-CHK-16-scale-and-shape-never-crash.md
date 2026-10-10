@@ -44,6 +44,7 @@ touches:
   - "packages/cli/src/lean/source-scan.ts"
   - "packages/cli/src/pipeline/verify.ts"
   - "packages/tsir/test/flows-call-sites.test.ts"
+  - "packages/tsir/test/flows.test.ts"
   - "packages/tsir/test/spread-calls.test.ts"
   - "packages/front/test/scale-sweep.test.ts"
   - "packages/front/test/scope.test.ts"
