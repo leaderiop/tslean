@@ -3,7 +3,7 @@ id: T-CHK-13
 title: "Panic-sweep hardening: name the 7 survivors of the bounded sweep, disprove or fix the 17 argued survivors, gate the exhaustive run"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: claude-impl-chk13
 claimed_at: 2026-10-10T10:46Z
 size: M
@@ -139,3 +139,13 @@ Filed under PROTOCOL §6.5 from the T-CHK-35 implementer's handoff, "Open" (a). 
 - Deviations: (1) a set-aside declaration's anonymous records can remain as orphan types in the module (not named by any accepted item; the sweep ignores them); (2) trust.ts catch-all not touched (filed T-CHK-41).
 - Open: filed T-CHK-40 (call-flows relation wraps survive the all-reads sweep: census found lines 101, 143, 146, 147, 148 at de712c1f), T-CHK-41 (a59228c8). The census covered the 28 named wraps, not all 180.
 - Next: reviewer rebases on main, re-runs the exhaustive gate once.
+
+### 2026-10-10T18:15Z · reviewer-chk13 · review → done
+- Verdict: approved after fixes. Diff read against Deliverables, Out of scope and Pitfalls; no tracker edit on the branch; touches amended by plan commits 45b1a2f3 and d7457bad (V8), `check-plan` clean.
+- Narrowness of the catch (probe): `collectTypeDecls`, `serviceTable` and the trust analysis catch `CheckerPanicError` only. A `TypeError` thrown by an adapter query at the first declaration collected, and at EVERY read of the trust analysis (11 `certain`-wrapped queries, over all modules and over two, up to 400 reads each), comes out as thrown (`panic-survivors.test.ts`); widening the catch at any of the four sites fails a named test.
+- **Defect found and fixed in-task (trust-analysis fallback was not the widest reading).** A unit whose scan met a contained panic got `writes` and `universal`, which only matter for UNMODELLED code. For the readers step (`refusals`, step 2) the unit's `refs` stayed partial, so a modelled reader of a tainted unit lost its `TSL-E217` and was ACCEPTED (`module-statements`: `readDV`, panic at the scan's `symbolAt` of `DV`). Fixed: `Summary.unreadable`; an unreadable unit is a reader of the first tainted unit. Test: for every read of each wrapped query a panic never removes a refusal of a declaration of the program; mutations (fix reverted, fallback narrowed, any-error swallowed at four sites, import edge not opened) each fail a named test; one survivor, the `universal = true` of the re-export chain read (`moduleUnits`), is not reached by this fixture.
+- **A written proof was wrong.** `expr.ts:1431` ("a host constant has no initializer in a declaration file") falls to `export const KEYLIT2 = "n"` in a package `.d.ts` (valid without `declare`): with the source-file read lost the key lowered with the host's value (`hostKey2` extracted instead of `TSL-E214`). Now a fixture (`panic-packages/rest`), a `SURVIVORS` fixture entry and a `NAMED_KILLS` entry (dies by name). Of four proofs challenged with counter-fixtures (`call-flows.ts:185` generic and overloaded callees; `types.ts:998` enum, literal union, optional, branded; `types.ts:1004` nested/optional intersections; `expr.ts:1431`) one fell; the six unchallenged proofs are added to T-CHK-40 (plan commit 242c7066), which also owns the census over the other wraps (28 of about 180 were run here).
+- Named kills: all 12 re-verified by a one-line `certain(() => X)` -> `(X)` mutation each (fails by site name), plus the new 13th. Adapter: `effect.ts` canonicalSymbol uncontained (libCall -> extCall) fails `namedSucceed`; M4b fails the `ports2` case. Control: on main's `src` the new `panic-survivors.test.ts` and the sweep fail wholesale (the extraction throws).
+- T-CHK-38: the port guard is delivered here; amended to test-only (plan commit 242c7066). T-CHK-40/41 filed by the implementer are sound. Not filed: orphan anonymous types left by a set-aside declaration (not reproduced: no new item in 3 set-aside cases of `panic-collect`); the mono handle-keying pin has no cheap discriminating test (needs a handle-aliasing seam in `project.ts`).
+- Gates on the rebased tree (main `dcc130d5` + plan commit 242c7066): five `gen-*.mjs --check` exit 0; `typecheck:packages`, `check-front-hygiene`, `check-plan` exit 0; census `qadi.json` byte-identical to the same run on a clean main worktree (cmp); full `pnpm check` exit 0 with exactly 3 KNOWN-FAILURE evaluate-decision lines, no timeout (18 min, load 7 to 23, the exhaustive run alongside).
+- Exhaustive gate: EXHAUSTIVE_RESULT
