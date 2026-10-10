@@ -196,6 +196,7 @@ describe("a binding initialiser that is not a total, pure value is refused TSL-E
       expect(of(name).detail, name).toMatch(detail)
     }
     expectRefused("FACT", /calls `fact`, which is recursive/)
+    expectRefused("MUTUAL", /calls `isEven`, which is recursive/)
     expectRefused("SUMMED", /calls `sumTo`, which contains a while loop/)
     expectRefused("FLOORED", /calls `floorHalf`, which uses the library effect `lib:es\/Math#floor`/)
     expectRefused("ADDER", /holds a function/)
@@ -208,13 +209,14 @@ describe("a binding initialiser that is not a total, pure value is refused TSL-E
     for (const [name, because] of [["useFact", "FACT"], ["useLater", "HOISTED"]] as const) {
       expect({ name, status: of(name).status, code: of(name).code, because: of(name).because }).toEqual({ name, status: "refused", code: "TSL-E507", because: id(because, dir) })
     }
-    for (const name of ["PURE", "LIST", "HOLDER", "callField", "apply", "fact", "sumTo", "floorHalf", "adder", "mayThrow", "viaMayThrow", "later"]) expect({ name, status: of(name).status }).toEqual({ name, status: "emitted" })
+    for (const name of ["PURE", "LIST", "HOLDER", "callField", "apply", "fact", "sumTo", "floorHalf", "adder", "mayThrow", "viaMayThrow", "later", "isEven", "isOdd"]) expect({ name, status: of(name).status }).toEqual({ name, status: "emitted" })
     const text = translate([mod]).files[translate([mod]).modules.get(`${dir}/input.ts`)!.file]!
     expect(text).toMatch(/^-- TSL-E502: constant FACT: has a fallible initialiser \(not a pure term\): it calls `fact`/m)
   })
 
   it("Node agrees that these are programs (they load and compute): the refusal is coverage, not a defect of the source", async () => {
     const e = (await import(pathToFileURL(join(REPO, dir, "input.ts")).href)) as Record<string, unknown>
+    expect(e.MUTUAL).toBe(true)
     expect([e.FACT, e.SUMMED, e.FLOORED, e.SAFE, e.SAFE_VIA, e.HOISTED, e.LOOP_LAMBDA, e.VIA_FIELD, e.VIA_CALLEE]).toEqual([120, 10, 3, 0, 1, 2, 3, 4, 4])
     expect((e.ADDER as Fn)(1)).toBe(3)
   })
