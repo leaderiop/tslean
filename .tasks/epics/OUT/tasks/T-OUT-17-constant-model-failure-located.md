@@ -3,9 +3,9 @@ id: T-OUT-17
 title: "A total-looking callee that fails in the model (unsafe integer, non-integral) is a Lean elaboration error at the constant, not a located refusal"
 phase: OUT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-out17
+claimed_at: 2026-10-10T22:00Z
 size: S
 priority: normal
 depends_on: [T-OUT-15, T-OUT-18]
@@ -17,7 +17,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-233
 decision: [D-05]
 findings: [C10.14]
 fulfils: []
