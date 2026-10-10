@@ -16,10 +16,10 @@
 | [RUN](epics/RUN/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 13 | 88 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 12 | 69 % |
 | [CLAIM](epics/CLAIM/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 70 % |
-| [CHK](epics/CHK/README.md) | 16 | 1 | 0 | 0 | 0 | 0 | 27 | 0 | 44 | 62 % |
+| [CHK](epics/CHK/README.md) | 15 | 2 | 0 | 0 | 0 | 0 | 27 | 0 | 44 | 62 % |
 | [OUT](epics/OUT/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 12 | 0 | 18 | 83 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 65 | 4 | 0 | 0 | 0 | 0 | 155 | 0 | 224 | 77 % |
+| **all** | 64 | 5 | 0 | 0 | 0 | 0 | 155 | 0 | 224 | 77 % |
 
 Sizes: S = 134, M = 68, L = 22 · remaining effort ≈ 59.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -27,9 +27,7 @@ Sizes: S = 134, M = 68, L = 22 · remaining effort ≈ 59.5 agent-days (S = ½, 
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-CHK-16](epics/CHK/tasks/T-CHK-16-scale-and-shape-never-crash.md) | The front and the flow walk never crash on a large or deeply shaped module: a size and shape sweep must give a result or a located refusal, never a stack overflow or an internal error | soundness | M | front | — |
+_None._
 
 ## 3. External waits
 
@@ -242,7 +240,7 @@ Sizes: S = 134, M = 68, L = 22 · remaining effort ≈ 59.5 agent-days (S = ½, 
 | C09.11 | **Test evidence.** The bounded panic sweep does not kill 7 of the 54 round-4 `certain` wr… | T-CHK-13 (`done`) | closed |
 | C09.12 | **Over-refusal; fix changes acceptance.** `mono.ts#defaultOfType` reads `typeParameter.de… | T-CHK-14 (`claimed`) | open |
 | C09.13 | **Gate weaker than its header.** Three mutations of the hygiene gate survive (test-seam r… | T-CHK-15 (`todo`) | open |
-| C09.14 | **Crash (stack overflow / internal error on valid or ill-typed input).** `lower/extract.t… | T-CHK-16 (`todo`) | open |
+| C09.14 | **Crash (stack overflow / internal error on valid or ill-typed input).** `lower/extract.t… | T-CHK-16 (`claimed`) | open |
 | C09.15 | **Test evidence.** The recorded external parameters (T-CHK-08) are pinned only on the sha… | T-CHK-17 (`done`), T-CHK-18 (`done`) | closed |
 | C09.16 | **Soundness (recorded external narrower than the call).** An external rest typed as a tup… | T-CHK-19 (`done`) | closed |
 | C09.17 | **Test evidence.** The union-of-tuples rest branch of `externalParameters` has no discrim… | T-CHK-19 (`done`) | closed |
@@ -250,7 +248,7 @@ Sizes: S = 134, M = 68, L = 22 · remaining effort ≈ 59.5 agent-days (S = ½, 
 | C09.19 | **Crash (whole program lost).** `export function emptyLit(): [] { return [] }` (and `cons… | T-CHK-20 (`done`) | closed |
 | C09.20 | **Silent disagreement risk.** A source function with an array-typed rest parameter (`...x… | T-CHK-21 (`done`) | closed |
 | C09.21 | **Invalid Lean on synthetic TSIR.** A `switch` with no cases and only a default emits a d… | T-CHK-22 (`done`) | closed |
-| C09.22 | **Crash (synthetic TSIR).** An index place into a heterogeneous tuple with a non-literal … | T-CHK-16 (`todo`) | open |
+| C09.22 | **Crash (synthetic TSIR).** An index place into a heterogeneous tuple with a non-literal … | T-CHK-16 (`claimed`) | open |
 | C09.23 | Two T-CHK-20 mutation survivors: not walking the children of an unknown node in `scanAnyT… | T-CHK-23 (`todo`) | open |
 | C09.24 | **Capability gap (rest parameters).** TSIR has no rest flag, so after T-CHK-21 every rest… | T-CHK-25 (`todo`) | open |
 | C09.25 | **Soundness (type-level mismatch).** A function TYPE with a rest parameter used only as a… | T-CHK-24 (`done`) | closed |
@@ -584,7 +582,7 @@ T-OUT-15 → T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T
 | [T-CHK-13](epics/CHK/tasks/T-CHK-13-panic-sweep-hardening.md) | Panic-sweep hardening: name the 7 survivors of the bounded sweep, disprove or fix the 17 argued survivors, gate the exhaustive run | `done` | claude-impl-chk13 | M |  | W25 | T-CHK-20, T-CHK-04, T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-BLT-03, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-CHK-06, T-CHK-11, T-CHK-17, T-CHK-21, T-CHK-24, T-CHK-35 | D-09 | C09.11, C09.37 | — |
 | [T-CHK-14](epics/CHK/tasks/T-CHK-14-type-parameter-defaults.md) ★ | Read a type parameter's default through the checker adapter (TS7 names it defaultType): a defaulted generic is monomorphized with its default instead of always refusing TSL-E122 | `claimed` | impl-chk14 | M | soundness | W28 | T-CHK-05, T-CHK-07, T-CHK-13, T-SRC-04, T-OUT-15 | D-09, D-11 | C09.12 | — |
 | [T-CHK-15](epics/CHK/tasks/T-CHK-15-hygiene-seam-hardening.md) ★ | Harden the hygiene seam: close the planted-case gaps (non-src test seam, look-alike adapter file, optional brand) and the pre-existing evasions (dynamic imports, any-views, withApi raw checker, computed seam access, module augmentation); the self-test reads the script's real rule list | `todo` | — | M |  | W29 | T-CHK-07, T-CHK-12, T-CHK-13, T-CHK-14, T-FLOW-08 | D-09 | C09.13 | — |
-| [T-CHK-16](epics/CHK/tasks/T-CHK-16-scale-and-shape-never-crash.md) | The front and the flow walk never crash on a large or deeply shaped module: a size and shape sweep must give a result or a located refusal, never a stack overflow or an internal error | `todo` | — | M | soundness | W27 | T-FLOW-05, T-FLOW-17, T-FLOW-18, T-PIPE-04 | D-09 | C09.22, C09.14 | — |
+| [T-CHK-16](epics/CHK/tasks/T-CHK-16-scale-and-shape-never-crash.md) | The front and the flow walk never crash on a large or deeply shaped module: a size and shape sweep must give a result or a located refusal, never a stack overflow or an internal error | `claimed` | impl-chk16 | M | soundness | W27 | T-FLOW-05, T-FLOW-17, T-FLOW-18, T-PIPE-04 | D-09 | C09.22, C09.14 | — |
 | [T-CHK-17](epics/CHK/tasks/T-CHK-17-externals-params-fixtures.md) | Pin the recorded external parameters on the shapes the source fixture cannot reach: fixed-then-rest, tuple rest, `this`, destructured and default parameters | `done` | implementer-T-CHK-17 | S |  | W11 | T-CHK-08 | D-09 | C09.15 | — |
 | [T-CHK-18](epics/CHK/tasks/T-CHK-18-external-rest-shapes.md) | Record external rest parameters exactly: empty tuple rest, union-of-tuples rest, variadic-generic rest, and a path-independent destructured-parameter id | `done` | impl-T-CHK-18 | S |  | W12 | T-CHK-17 | D-09 | C09.15 | — |
 | [T-CHK-19](epics/CHK/tasks/T-CHK-19-external-rest-exactness.md) | Record external rest parameters exactly or refuse by kind: tuple-intersection, readonly and branded rests; a discriminating union-of-tuples case; one answer for an id listed with different params | `done` | impl-T-CHK-19 | M | soundness | W14 | T-CHK-18, T-P0-67, T-CHK-06 | D-09 | C09.16, C09.17 | — |

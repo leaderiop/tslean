@@ -3,9 +3,9 @@ id: T-CHK-16
 title: "The front and the flow walk never crash on a large or deeply shaped module: a size and shape sweep must give a result or a located refusal, never a stack overflow or an internal error"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-chk16
+claimed_at: 2026-10-10T20:21Z
 size: M
 priority: critical-path
 depends_on: [T-FLOW-05, T-FLOW-17, T-FLOW-18, T-PIPE-04]
