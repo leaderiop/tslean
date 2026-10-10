@@ -3,9 +3,9 @@ id: T-FLOW-18
 title: "Explicit type arguments and declared return types of Effect.gen blocks are flow sites: `Effect.gen<never, Len>(function* () { return xs })` is related, converted, or refused with a located code"
 phase: FLOW
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-flow18
+claimed_at: 2026-10-10T18:39Z
 size: M
 priority: critical-path
 depends_on: [T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-CHK-13, T-BLT-06]

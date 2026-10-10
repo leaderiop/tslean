@@ -359,4 +359,5 @@ Sizes: S = 107, M = 135, L = 38 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
+| [T-FLOW-18](../.tasks/epics/FLOW/tasks/T-FLOW-18-gen-explicit-type-arguments-are-flow-sites.md) | Explicit type arguments and declared return types of Effect.gen blocks are flow sites: `Effect.gen<never, Len>(function* () { return xs })` is related, converted, or refused with a located code | `claimed` | impl-flow18 | `packages/front/src/lower/gen.ts`, `packages/front/src/lower/call-flows.ts`, `packages/tsir/src/flows.ts`, `packages/front/test/gen-type-arguments.test.ts`, `packages/front/test/fixtures/gen-type-arguments/**`, `packages/translate/test/gen-type-arguments.test.ts`, `packages/translate/test/fixtures/gen-type-arguments/**` |
 | [T-CLAIM-EXIT](../.tasks/epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | impl-T-CLAIM-EXIT | `.tasks/reports/CLAIM-exit.md`, `.plan/GLOSSARY.md` |
