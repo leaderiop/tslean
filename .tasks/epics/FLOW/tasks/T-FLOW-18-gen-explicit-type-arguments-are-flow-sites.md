@@ -20,6 +20,7 @@ touches:
   - "packages/translate/test/fixtures/gen-type-arguments/**"
   - "spec/components/005-tsir-v0.md"
   - "spec/README.md"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
