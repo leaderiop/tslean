@@ -24,6 +24,7 @@ touches:
   - "packages/front/test/fixtures/mono/**"
   - "packages/front/src/adapters/effect.ts"
   - "packages/front/src/tsapi.ts"
+  - "packages/front/src/lower/module-init.ts"
 kpis: []
 adrs: []
 evidence: []

@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P2-56]
+depends_on: [T-P2-56, T-CHK-13]
 human_gate: null
 touches:
   - "packages/front/src/lower/module-init.ts"
