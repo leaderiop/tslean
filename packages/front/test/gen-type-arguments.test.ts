@@ -181,6 +181,12 @@ describe("the success type an author declares on an Effect.gen block is a flow p
     expect(r.fn("errorShape")).toBeUndefined()
   })
 
+  it("the requirement channel: a yielded port that is not one of the declared `R` is refused TSL-E405 (TypeScript accepts it as a structural subtype)", async () => {
+    const result = await extractKeeping(`${DIR}/tsconfig.json`, { repoRoot: REPO, keepEffectComputations: true })
+    expect(result.outcomes.find((o) => o.decl === id("requirementMismatch"))).toMatchObject({ status: "refused", codes: ["TSL-E405"] })
+    expect(result.program.diagnostics.some((d) => d.code === "TSL-E405" && d.message.includes("the yielded effect's requirements are not a subset of the Effect.gen block's"))).toBe(true)
+  })
+
   it("the requirement channel: yields that are a subset of (or equal to) the declared `R` embed and are accepted", async () => {
     const r = await rows()
     for (const name of ["requirementSubset", "requirementSame"]) expect({ name, status: r.status(name), found: r.exactness(name) }).toEqual({ name, status: "extracted", found: [] })

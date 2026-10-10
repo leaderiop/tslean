@@ -129,12 +129,15 @@ describe("a block's declared success type is decided by the relation of an ordin
     expect(b.findings("declaredReturn")).toEqual(t.findings("hole"))
   })
 
-  it("the translator refuses every accepted gen block TSL-E500 (no emission yet) and never emits it as something else", async () => {
+  it("the translator refuses every accepted gen block TSL-E500, located (the block owner has no facade row, no emission yet) and never emits it as something else", async () => {
     const b = await blocks()
     const translation = translate([b.mod])
     for (const name of ACCEPTED) {
       const declaration = translation.declarations.get(`v:${BLOCKS}#${name}`)
       expect({ name, status: declaration?.status, code: (declaration as { code?: string } | undefined)?.code }).toEqual({ name, status: "refused", code: "TSL-E500" })
+      // located at the declaration, naming the call that has no emission (the block's owner)
+      expect((declaration as { detail?: string }).detail, name).toContain("`pkg:effect/Effect#gen`")
+      expect((declaration as { span?: { line: number } }).span?.line, name).toBeGreaterThan(0)
     }
     const emitted = moduleText(b.mod).join("\n")
     for (const name of ACCEPTED) expect(emitted, name).not.toMatch(new RegExp(`def ${name} `))

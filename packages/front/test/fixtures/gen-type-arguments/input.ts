@@ -169,3 +169,17 @@ export function requirementSame() {
     return yield* clock.now()
   })
 }
+
+export interface ClockPlus extends Clock {
+  readonly zone: string
+}
+
+export const ClockPlusTag = Context.Service<ClockPlus>("app/ClockPlus")
+
+// the requirement channel: the declared Eff names the Clock port, the body yields a port TypeScript accepts (a structural subtype) that is not one of the declared ones
+export function requirementMismatch() {
+  return Effect.gen<Effect.Effect<ClockPlus, never, Clock>, number>(function* () {
+    yield* ClockPlusTag
+    return 1
+  })
+}
