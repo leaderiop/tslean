@@ -3,9 +3,9 @@ id: T-OUT-18
 title: "A module constant that reads a constant declared after it (`export const C = LATER; export const LATER = 5`) is emitted although Node throws a ReferenceError at module load"
 phase: OUT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-out18
+claimed_at: 2026-10-10T20:41Z
 size: S
 priority: critical-path
 depends_on: [T-OUT-15, T-OUT-17]
