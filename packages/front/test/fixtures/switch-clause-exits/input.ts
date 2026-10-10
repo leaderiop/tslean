@@ -989,6 +989,48 @@ export const refusedLabelledBreakOwn = (x: number, y: number): number => {
   return r
 }
 
+/** A `break` of the loop's own label from inside a `for…of` that is inside the loop: it ends the labelled loop, so the clause falls out. */
+export const refusedBreakOwnLabelInForOf = (x: number, y: number): number => {
+  let r = 0
+  switch (x) {
+    case 1:
+      own: while (true) {
+        for (const v of items(1)) {
+          break own
+        }
+      }
+    case 2:
+      r = 777
+      break
+    default:
+      r = 5
+  }
+  return r
+}
+
+/** A `finally` that can complete holds a `break` of the loop: the `try` completes, and the `break` ends the loop. */
+export const refusedWhileTrueBreakInFinallyIf = (x: number, y: number): number => {
+  let r = 0
+  switch (x) {
+    case 1:
+      while (true) {
+        try {
+          r += 1
+        } finally {
+          if (y < 5) {
+            break
+          }
+        }
+      }
+    case 2:
+      r = 777
+      break
+    default:
+      r = 5
+  }
+  return r
+}
+
 /** `for…of` over an array that can be empty (y = 0 gives an empty array). */
 export const refusedForOf = (x: number, y: number): number => {
   let r = 0

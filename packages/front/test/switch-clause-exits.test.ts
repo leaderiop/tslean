@@ -42,7 +42,7 @@ describe("T-CHK-34 a switch clause whose every path leaves is not a fall-through
     expect(REFUSED).toEqual([
       "refusedTryCatchFalls", "refusedTryBodyFalls", "refusedTryFinallyFalls", "refusedTryInIfNoElse",
       "refusedNestedNoDefault", "refusedNestedBreakClause", "refusedNestedBreakInIf", "refusedNestedLastFalls", "refusedNestedEmptyDefault", "refusedNestedBreakInTry",
-      "refusedWhileCond", "refusedWhileTrueBreak", "refusedWhileTrueBreakInTry", "refusedWhileTrueBreakInCatch", "refusedNestedBreakInElse", "refusedLabelledBreakOwn", "refusedForOf", "refusedDoWhileFalse", "refusedMiddleDefaultTry",
+      "refusedWhileCond", "refusedWhileTrueBreak", "refusedWhileTrueBreakInTry", "refusedWhileTrueBreakInCatch", "refusedNestedBreakInElse", "refusedLabelledBreakOwn", "refusedBreakOwnLabelInForOf", "refusedWhileTrueBreakInFinallyIf", "refusedForOf", "refusedDoWhileFalse", "refusedMiddleDefaultTry",
     ])
     expect(EXTRACTED).toEqual([
       "tryBothReturn", "tryBothReturnMiddleDefault", "tryReturnThrow", "tryBreakBoth", "tryFinallyReturns", "tryNoCatchReturns", "tryCatchFinallyReturns", "tryInTry", "tryHandlerIfElse",
