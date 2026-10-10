@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
-import { NO_LIBRARY_FACTS, functionFlows, programFlowContext, programFlows } from "@ts-lean/tsir"
+import { NO_LIBRARY_FACTS, constantFlows, functionFlows, programFlowContext, programFlows } from "@ts-lean/tsir"
 import type { DeclFlows, FlowSite, TsirExpr, TsirFunction, TsirModule, TsirProgram, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import { extractProgram as extractKeeping, refuseAfterLowering, type DeclarationOutcome } from "../src/lower/module.ts"
@@ -71,7 +71,7 @@ const REFUSED: readonly (readonly [string, number])[] = [
 ]
 
 /** The rows whose declared type is the value's own, a widening of it, or the checker's inference: no finding. */
-const ACCEPTED = ["matching", "widening", "narrowing", "control", "inferred", "sameRecord", "recordIntoLen", "excessField", "requirementSubset", "requirementSame"]
+const ACCEPTED = ["matching", "widening", "narrowing", "control", "inferred", "sameRecord", "recordIntoLen", "excessField", "requirementSubset", "requirementSame", "errorWiden"]
 
 describe("the success type an author declares on an Effect.gen block is a flow position (T-FLOW-18)", () => {
   it("the hole: `Effect.gen<never, Len>(function* () { return xs })` is refused TSL-E305 naming the value and the declared type", async () => {
@@ -184,6 +184,8 @@ describe("the success type an author declares on an Effect.gen block is a flow p
   it("the requirement channel: a yielded port that is not one of the declared `R` is refused TSL-E405 (TypeScript accepts it as a structural subtype)", async () => {
     const result = await extractKeeping(`${DIR}/tsconfig.json`, { repoRoot: REPO, keepEffectComputations: true })
     expect(result.outcomes.find((o) => o.decl === id("requirementMismatch"))).toMatchObject({ status: "refused", codes: ["TSL-E405"] })
+    // a yielded block that needs two ports where the declared one names one: the requirement record is no projection of it (every service must be there)
+    expect(result.outcomes.find((o) => o.decl === id("requirementTooMany"))).toMatchObject({ status: "refused", codes: ["TSL-E405"] })
     expect(result.program.diagnostics.some((d) => d.code === "TSL-E405" && d.message.includes("the yielded effect's requirements are not a subset of the Effect.gen block's"))).toBe(true)
   })
 
@@ -251,12 +253,30 @@ describe("the block context of the enumeration", () => {
 
   it("only the Effect type (model `pkg:effect/Effect#Effect`, three arguments) names a success channel: any other result keeps the surrounding one", () => {
     const other = { k: "lib", model: "pkg:effect/Layer#Layer", args: [STR, STR, STR] } as unknown as TsirType
+    const sibling = { k: "lib", model: "pkg:effect/Effect#Exit", args: [STR, STR, STR] } as unknown as TsirType
     const short = { k: "lib", model: "pkg:effect/Effect#Effect", args: [STR] } as unknown as TsirType
-    for (const result of [other, short]) {
+    for (const result of [other, sibling, short]) {
       const value = lit(1)
       const flows = flowsOf(fnOf(result, [{ k: "genBlock", lib: "pkg:effect/Effect#gen" as never, body: [{ k: "return", value }] } as TsirStmt]))
       expect(flows.sites.filter((s) => s.value === value).map((s) => s.to)).toEqual([result])
     }
+  })
+
+  it("an Effect type behind an alias names the success channel as well (the result is resolved before it is read)", () => {
+    const alias = { k: "alias", id: "t:input.ts#Eff", name: "Eff", target: EFFECT(STR) }
+    const mod = { path: "input.ts", functions: [], constants: [], types: [alias] } as unknown as TsirModule
+    const ref = { k: "ref", decl: "t:input.ts#Eff" } as unknown as TsirType
+    const value = lit("x")
+    const f = fnOf(ref, [{ k: "genBlock", lib: "pkg:effect/Effect#gen" as never, body: [{ k: "return", value }] } as TsirStmt])
+    const flows = functionFlows(f, programFlowContext([mod]), NO_LIBRARY_FACTS)
+    expect(flows.sites.filter((s) => s.value === value).map((s) => s.to)).toEqual([STR])
+  })
+
+  it("a genBlock with no enclosing result (a module constant) keeps the empty context and enumerates no result site", () => {
+    const value = lit(1)
+    const constant = { id: "v:input.ts#k", name: "k", exported: true, type: NUM, value: { k: "lambda", params: [], body: [{ k: "genBlock", lib: "pkg:effect/Effect#gen", body: [{ k: "return", value }] }], captures: [], type: { k: "var" }, span }, span } as unknown as Parameters<typeof constantFlows>[0]
+    const flows = constantFlows(constant, programFlowContext([]), NO_LIBRARY_FACTS)
+    expect(flows.sites.filter((s) => s.rule === "result")).toEqual([])
   })
 
   it("a lambda inside a block sets its own result again; the block's channel does not leak into it", () => {

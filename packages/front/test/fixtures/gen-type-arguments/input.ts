@@ -183,3 +183,23 @@ export function requirementMismatch() {
     return 1
   })
 }
+
+// the error channel: the declared Eff names an error type, the body yields an effect that cannot fail (`never` embeds into any error type)
+export function errorWiden() {
+  return Effect.gen<Effect.Effect<never, string>, number>(function* () {
+    yield* Effect.succeed(1)
+    return 1
+  })
+}
+
+// the requirement channel: a yielded block that needs two ports where the declared one names one (TypeScript accepts it: ClockPlus is a structural Clock)
+export function requirementTooMany() {
+  return Effect.gen<Effect.Effect<never, never, Clock>, number>(function* () {
+    yield* Effect.gen<Effect.Effect<never, never, Clock | ClockPlus>, number>(function* () {
+      yield* ClockTag
+      yield* ClockPlusTag
+      return 1
+    })
+    return 1
+  })
+}
