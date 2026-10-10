@@ -34,7 +34,7 @@ relates: [T-CHK-14, T-CHK-05, T-P0-19]
 ## Why
 - **(1) The actual-union branch binds nothing.** It recurses with the `seen` set that already holds the formal's type id, so each member returns `true` at the top (`if (seen.has(formalId)) return true`) without binding. `function au<T>(r: { readonly v: T }): T[]` called with `{v: number} | {v: number; w: string}` resolves no tuple (over-refusal). T-CHK-14 fixtures `au`/`au2` pin that a default does not fill it.
 - **(2)** `un(x: T | undefined)` with `number | undefined` gives the instance `un__opt(num,undef)` (T bound to the whole union), TypeScript gives `T = number`.
-- **(3)** `d("x")` is the instance `d__lit("x")`, `m(1)` is `m__lit(1)_lit(1)`; TypeScript infers `string` and `number`. Distinct literals multiply instances toward the cap (16).
+- **(3)** `d("x")` is the instance `d__lit("x")`, `m(1)` is `m__lit(1)_lit(1)`; TypeScript infers `string` and `number`. Distinct literals multiply instances toward the cap (16). A string-literal key is also an instance name with quotes (`d__lit("x")`), which the translator's name-capture validator (`name-capture.test.ts`, "over every translator fixture") reports as `free identifier ... is not source, invented, closed or vocabulary`: the T-CHK-14 translator fixtures therefore avoid string-literal arguments. Widening (3) removes the case; if it stays, the validator must accept the instance spelling.
 
 ## Findings addressed
 - C09.46: closed.
