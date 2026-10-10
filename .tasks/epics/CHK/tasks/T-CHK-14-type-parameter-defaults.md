@@ -8,11 +8,13 @@ owner: impl-chk14
 claimed_at: 2026-10-10T18:39Z
 size: M
 priority: critical-path
-depends_on: [T-CHK-05, T-CHK-07, T-CHK-13, T-SRC-04]
+depends_on: [T-CHK-05, T-CHK-07, T-CHK-13, T-SRC-04, T-OUT-15]
 human_gate: null
 touches:
   - "packages/front/src/mono.ts"
   - "packages/front/src/tsapi.ts"
+  - "packages/front/src/lower/module.ts"
+  - "vitest.config.ts"
   - "packages/front/test/mono.test.ts"
   - "packages/front/test/mono-defaults.test.ts"
   - "packages/front/test/fixtures/mono-defaults/**"
@@ -134,3 +136,6 @@ A generic function or arrow whose type parameters have defaults (`function f<T =
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-10 · impl-chk14 · claimed (plan amendment, PROTOCOL §6.3)
+- touches += packages/front/src/lower/module.ts (the planner's mapper port and the instance re-map live there), vitest.config.ts (one SPAWNING_TESTS line for the new Node-vs-Lean test, as the lean-probe import requires); depends_on += T-OUT-15 (the other claimed editor of vitest.config.ts, V8). T-PIPE-07 (and through it T-TRK-14, T-TRK-16, T-BLT-21) now depends on T-CHK-14 for the same file.
