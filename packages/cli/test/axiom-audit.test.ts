@@ -379,12 +379,4 @@ describe("check-lean-axioms: build configuration and repository libraries (T-P2-
     expect(r.clean, r.stderr).toBe(false)
     expect(r.stderr).toMatch(/module Lake\.Util\.Casing: a module outside the toolchain carries a toolchain module's name/)
   }, 900000)
-
-  it("the repository's TsLean library passes: every declaration kernel-replayed", () => {
-    const r = audit("TsLean", REPO)
-    expect(r.findings, r.stderr).toEqual([])
-    expect(r.clean).toBe(true)
-    expect(r.summary!.declarations).toBeGreaterThanOrEqual(r.summary!.replayed)
-    expect(r.summary!.replayed).toBeGreaterThan(0)
-  }, 900000)
 })

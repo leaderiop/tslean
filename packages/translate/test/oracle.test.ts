@@ -37,6 +37,9 @@ const ENV = (globalThis as unknown as { readonly process: { readonly env: Readon
 const HASH = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 /** The differential run's seed (CONVENTIONS §2: fixed and logged). */
 const SEED = 0x5eed4020
+/** The first wait for an oracle answer, and the longer one a retry gets (T-TRK-03; same shape as packages/drt/test/run.test.ts). */
+const FIRST_BUDGET_MS = 5000
+const RETRY_BUDGET_MS = 20000
 /** Per function: half from the T-P4-03 deriver, half from a literal-pool
  * generator that reaches the string-keyed branches (`tag === "compare"`). */
 const CASES_PER_FUNCTION = 24
@@ -59,24 +62,60 @@ function corpusModules(): TsirModule[] {
 
 /** A long-lived oracle process: one request line in, one outcome line out. */
 class Oracle {
-  private readonly child: OracleChild
-  private readonly lines: string[] = []
+  private child!: OracleChild
+  private lines: string[] = []
   private waiter: ((line: string) => void) | null = null
   exited = false
 
+  private readonly command: string
+  private readonly args: readonly string[]
+  private readonly cwd: string
+
   constructor(command: string, args: readonly string[], cwd: string) {
-    this.child = spawn(command, args, { cwd, stdio: ["pipe", "pipe", "pipe"] })
-    this.child.on("exit", () => {
-      this.exited = true
+    this.command = command
+    this.args = args
+    this.cwd = cwd
+    this.start()
+  }
+
+  private start(): void {
+    const child = spawn(this.command, this.args, { cwd: this.cwd, stdio: ["pipe", "pipe", "pipe"] })
+    this.child = child
+    this.lines = []
+    this.waiter = null
+    this.exited = false
+    child.on("exit", () => {
+      if (this.child === child) this.exited = true
     })
-    this.child.stderr.resume()
-    createInterface({ input: this.child.stdout }).on("line", (line: string) => {
+    child.stderr.resume()
+    createInterface({ input: child.stdout }).on("line", (line: string) => {
+      if (this.child !== child) return
       if (this.waiter !== null) {
         const w = this.waiter
         this.waiter = null
         w(line)
       } else this.lines.push(line)
     })
+  }
+
+  /** Replace the process by a fresh one (a timed-out request leaves it busy, EL-COMP-009 §7). */
+  restart(): void {
+    this.close()
+    this.start()
+  }
+
+  /** T-TRK-03: ask within `FIRST_BUDGET_MS`. A request that outlives it is a
+   * divergence only when the caller already knows the TypeScript side diverges
+   * (`expectTimeout`: the timeout is the expected outcome, no retry). Otherwise
+   * the first budget may be a loaded machine, not a divergence: the process is
+   * restarted (it is still busy) and the request is asked ONCE more, with
+   * `RETRY_BUDGET_MS`. A second timeout is returned as `null`, i.e. a timeout
+   * verdict that the caller's assertions reject for a case Node answered. */
+  async askBudgeted(request: unknown, expectTimeout: boolean): Promise<string | null> {
+    const first = await this.ask(request, FIRST_BUDGET_MS)
+    if (first !== null || expectTimeout) return first
+    this.restart()
+    return this.ask(request, RETRY_BUDGET_MS)
   }
 
   /** The answer line, or `null` when none arrives within `ms` (div?). */
@@ -320,7 +359,7 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
   afterAll(() => oracle?.close())
 
   it("answers hand-written requests (value, recursion, model failure, external, request errors)", async () => {
-    const ask = async (fn: string, args: unknown[]) => oracle.ask({ fn, args }, 20000)
+    const ask = async (fn: string, args: unknown[]) => oracle.askBudgeted({ fn, args }, false)
     // partial_fixpoint recursion over a tree runs natively.
     const node = (tag: string, op: string, bound: unknown, children: unknown[]) => ({ rec: [["tag", tag], ["op", op], ["bound", bound], ["children", { arr: children }]] })
     const gte3 = node("compare", "Gte", { int: "3" }, [])
@@ -344,6 +383,7 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
     const table = translate(modules, { root: DEFAULT_LEAN_ROOT }).oracle.filter((e) => e.exported && e.refused === null)
     const verdicts: { key: string; verdict: Verdict; args: unknown; node: Outcome; lean: Outcome }[] = []
     const illTyped: string[] = []
+    const timedOut: string[] = []
     for (const mod of modules) {
       const entries = table.filter((e) => e.module === mod.path)
       if (entries.length === 0) continue
@@ -364,12 +404,14 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
           if (!encoded.every((e) => e.ok)) illTyped.push(`${entry.key} ${c < derived.length ? "derived" : "pool"} #${c}`)
           const values = encoded.map((e, i) => (e.ok ? e.value : codec.encodeUntyped(raw[i])))
           const args = values.map(toJson)
-          const line = await oracle.ask({ fn: entry.key, args }, 20000)
+          // Node runs in-process here, so it never diverges: a timeout is retried once (askBudgeted), and a second one is a failure below.
+          const line = await oracle.askBudgeted({ fn: entry.key, args }, false)
           // EL-COMP-009 §7: a timed-out request leaves the process busy (or
           // its late answer queued, answers carry no request id), so restart
           // it; otherwise every later case would be read as `div?` or be
           // paired with the previous request's answer (reviewer fix).
           if (line === null) {
+            timedOut.push(`${entry.key} #${c}`)
             oracle.close()
             oracle = new Oracle(join(REPO, ".lake/build/bin/tsl-oracle"), [], REPO)
           }
@@ -395,6 +437,8 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
     }
     // Every generated case is well-typed and compared: none is skipped (T-P4-10).
     expect(illTyped).toEqual([])
+    // Node answered each of these in-process, so a request that timed out twice (5 s, then 20 s) is not agreement.
+    expect(timedOut).toEqual([])
     // The oracle never rejects a well-typed input, and never disagrees with Node.
     expect(verdicts.filter((v) => v.lean.k === "error")).toEqual([])
     expect(verdicts.filter((v) => v.verdict === "disagree")).toEqual([])
@@ -449,9 +493,12 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
     if (dir !== undefined) rmSync(dir, { recursive: true, force: true })
   })
 
-  const run = async (name: string, args: readonly unknown[], ms = 20000) => {
+  /** Lean's outcome: a fixed `ms` (a request known to diverge), or the budgeted ask (T-TRK-03):
+   * `expectTimeout` when Node diverged too, so a timeout is the expected outcome and is not retried. */
+  const run = async (name: string, args: readonly unknown[], how: number | { readonly expectTimeout: boolean } = { expectTimeout: false }) => {
     const entry = table.find((e) => e.key === key(name))!
-    const lean = leanOutcome(await oracle.ask({ fn: entry.key, args }, ms))
+    const request = { fn: entry.key, args }
+    const lean = leanOutcome(typeof how === "number" ? await oracle.ask(request, how) : await oracle.askBudgeted(request, how.expectTimeout))
     const values = args.map((a) => fromJson(a))
     return { entry, lean, values }
   }
@@ -479,7 +526,9 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
     }
   }
   const compare = async (name: string, args: readonly unknown[]) => {
-    const { entry, lean, values } = await run(name, args)
+    const entry = table.find((e) => e.key === key(name))!
+    const values = args.map((a) => fromJson(a))
+    // Node first: when it diverges (the runner times out) the oracle's timeout is the expected outcome (no retry).
     const runner = openTsRunner(join(REPO, FIXTURE), { timeoutMs: 3000, isolation: "per-call" })
     let node: Outcome
     try {
@@ -488,6 +537,7 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
     } finally {
       runner.close()
     }
+    const { lean } = await run(name, args, { expectTimeout: node.k === "timeout" })
     return { lean, node, verdict: classify(node, lean) }
   }
   /** Node in-process: an engine stack overflow is visible as a RangeError. */

@@ -23,7 +23,7 @@
 //
 // Run: node --experimental-strip-types scripts/gen-loop-examples.mjs [--check]
 
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -169,19 +169,35 @@ const DIVERGENCE_CHECKS = [
   { theorem: "forever_frac (model boundary: the model fails nonIntegral, JavaScript diverges)", call: "forever(0.5)" },
 ]
 
-function runNode(body, timeout) {
+function nodeArgs(body) {
   const url = pathToFileURL(resolve(REL)).href
   // "started" is printed once the fixture is loaded, so a divergence check
   // only passes when the CALL (not a slow start on a loaded machine) runs
   // into the timeout.
   const source = `const { sumBelow, breakContinue, firstAbove, forever } = await import(${JSON.stringify(url)});\nconsole.log("started");\n${body}\nconsole.log("ok")`
-  return spawnSync(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", source], {
-    encoding: "utf8",
-    timeout,
+  return ["--experimental-strip-types", "--input-type=module", "-e", source]
+}
+
+function runNode(body, timeout) {
+  return spawnSync(process.execPath, nodeArgs(body), { encoding: "utf8", timeout })
+}
+
+/** The same child, asynchronously (T-TRK-03): the divergence children each
+ * wait out their kill timeout, so they run concurrently. Resolves like
+ * spawnSync's result (`status` null when the timeout killed the child). */
+function runNodeAsync(body, timeout) {
+  return new Promise((done) => {
+    const child = spawn(process.execPath, nodeArgs(body), { stdio: ["ignore", "pipe", "pipe"], timeout })
+    let stdout = ""
+    let stderr = ""
+    child.stdout.setEncoding("utf8").on("data", (d) => (stdout += d))
+    child.stderr.setEncoding("utf8").on("data", (d) => (stderr += d))
+    child.on("error", (error) => done({ status: null, stdout, stderr, error }))
+    child.on("close", (status) => done({ status, stdout, stderr }))
   })
 }
 
-function nodeChecks() {
+async function nodeChecks() {
   const problems = []
   for (const check of NODE_CHECKS) {
     const result = runNode(check.script, 120000)
@@ -189,11 +205,14 @@ function nodeChecks() {
       problems.push(`Node disagrees with ${check.theorem}: ${result.stderr.trim() || result.stdout.trim() || String(result.error)}`)
     } else console.log(`gen-loop-examples: Node agrees: ${check.theorem}`)
   }
-  for (const check of DIVERGENCE_CHECKS) {
+  // The four children start together (each waits out its own 5 s kill
+  // timeout); the verdicts are reported in DIVERGENCE_CHECKS order.
+  const diverged = await Promise.all(DIVERGENCE_CHECKS.map((check) => runNodeAsync(`${check.call}`, 5000)))
+  for (const [i, check] of DIVERGENCE_CHECKS.entries()) {
     // A loop that never leaves is killed by the timeout (SIGTERM): no status,
     // no `ok`, but `started` (the fixture loaded and the call began). A
     // returning call prints `ok` at once.
-    const result = runNode(`${check.call}`, 5000)
+    const result = diverged[i]
     if (result.status !== null || !result.stdout.includes("started") || result.stdout.includes("ok")) {
       problems.push(`Node did not diverge in ${check.call} (${check.theorem}): status ${result.status}, stdout ${JSON.stringify(result.stdout)}`)
     } else console.log(`gen-loop-examples: Node diverges (killed at 5 s): ${check.call} — ${check.theorem}`)
@@ -219,7 +238,7 @@ async function main() {
   if (committed !== "" && committed !== text) {
     problems.push(`${OUT} differs from the emission of ${REL}; run: node --experimental-strip-types scripts/gen-loop-examples.mjs, then re-check the proofs in lean/TsLean/Examples/EmittedLoopProofs.lean`)
   }
-  problems.push(...nodeChecks())
+  problems.push(...(await nodeChecks()))
   for (const p of problems) console.error(`gen-loop-examples: ${p}`)
   return problems.length === 0 ? 0 : 1
 }

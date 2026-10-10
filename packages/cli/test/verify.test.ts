@@ -2,12 +2,14 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it, vi } from "vitest"
 import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { moduleHash } from "@ts-lean/tsir"
 import { CLAIM_LEVEL_DEFINITIONS } from "../src/claims.ts"
-import { assembleReport, reportDigest, validateReport } from "../src/commands/verify.ts"
+import { assembleReport, reportDigest, runVerify, validateReport } from "../src/commands/verify.ts"
 import type { ReportStep } from "../src/commands/verify.ts"
+import { checkToolchainVersion, processToolchain, resolveLake } from "../src/lean/index.ts"
+import type { LeanProgram, LeanRun, LeanToolchain } from "../src/lean/index.ts"
 
 /* T-P2-10: `ts-lean translate` / `ts-lean verify` and tsl-report/1.
  *
@@ -47,6 +49,50 @@ function runCli(args: readonly string[], cwd = REPO): { code: number; stdout: st
   }
 }
 
+/** `ts-lean verify` in this process (T-TRK-03), with the given Lean toolchain; the console lines it printed are returned. */
+async function verifyInProcess(argv: readonly string[], toolchain: LeanToolchain): Promise<{ code: number; stdout: string }> {
+  const lines: string[] = []
+  const keep = (...parts: unknown[]): void => {
+    lines.push(parts.map(String).join(" "))
+  }
+  const spies = [vi.spyOn(console, "log").mockImplementation(keep), vi.spyOn(console, "error").mockImplementation(keep)]
+  try {
+    const code = await runVerify(argv, { toolchain: () => toolchain })
+    return { code, stdout: lines.join("\n") }
+  } finally {
+    for (const spy of spies) spy.mockRestore()
+  }
+}
+
+/** The real toolchain, wrapped so its `elaborate` answers (the kernel audit and the theorem introspection: the
+ * ~18 s of a corpus gate that check-steps 49/72/74-78 pay again) are kept; `replay` is the same toolchain whose
+ * `elaborate` answers from what was kept, in order per program, and fails when a program was never elaborated or
+ * a kept answer is left over. `build` and `version` stay real in both. */
+function keptElaborations(real: LeanToolchain): { readonly recording: LeanToolchain; readonly replay: LeanToolchain; readonly unreplayed: () => string[] } {
+  const kept = new Map<string, LeanRun[]>()
+  const keyOf = (workspace: string, p: LeanProgram): string => JSON.stringify([workspace, p.name, p.file, p.text])
+  return {
+    recording: {
+      ...real,
+      elaborate(workspace, program) {
+        const run = real.elaborate(workspace, program)
+        const key = keyOf(workspace, program)
+        kept.set(key, [...(kept.get(key) ?? []), run])
+        return run
+      },
+    },
+    replay: {
+      ...real,
+      elaborate(workspace, program) {
+        const run = kept.get(keyOf(workspace, program))?.shift()
+        if (run === undefined) throw new Error(`replay: ${program.name} (${program.file}) was not elaborated by the first run`)
+        return run
+      },
+    },
+    unreplayed: () => [...kept].filter(([, runs]) => runs.length > 0).map(([key]) => (JSON.parse(key) as string[])[1]!),
+  }
+}
+
 const scratch: string[] = []
 function tempDir(prefix: string): string {
   const dir = mkdtempSync(join(tmpdir(), prefix))
@@ -67,17 +113,24 @@ type Report = {
 }
 
 describe("ts-lean verify on the corpus (T-P2-10)", () => {
-  it("exits 0, writes a schema-valid report whose digest is the golden, and is byte-deterministic", () => {
+  it("exits 0, writes a schema-valid report whose digest is the golden, and is byte-deterministic", async () => {
     const dir = tempDir("tsl-verify-")
-    const a = runCli(["verify", "--gate", "--report", join(dir, "a.json"), "--digest", join(dir, "a.digest.json")])
-    expect(a.code, `${a.stdout}${a.stderr}`).toBe(0)
+    // T-TRK-03: both runs in this process. The second reruns everything but the kernel audit and the theorem
+    // introspection (their Lean answers are replayed from the first), so it costs seconds, not a second gate.
+    // The Lean answers' own stability is the golden digest below (byte-identical to a report written at another time).
+    const real = processToolchain(resolveLake())
+    checkToolchainVersion(real, REPO)
+    const lean = keptElaborations(real)
+    const a = await verifyInProcess(["--gate", "--root", REPO, "--report", join(dir, "a.json"), "--digest", join(dir, "a.digest.json")], lean.recording)
+    expect(a.code, a.stdout).toBe(0)
     expect(a.stdout).toContain("verify: verdict pass")
     const text = readFileSync(join(dir, "a.json"), "utf8")
     const report = JSON.parse(text) as Report
     expect(validateReport(report)).toEqual([])
     // Two runs, byte-identical (no timestamp, no absolute path, sorted).
-    const b = runCli(["verify", "--gate", "--report", join(dir, "b.json")])
-    expect(b.code).toBe(0)
+    const b = await verifyInProcess(["--gate", "--root", REPO, "--report", join(dir, "b.json")], lean.replay)
+    expect(b.code, b.stdout).toBe(0)
+    expect(lean.unreplayed(), "the second run elaborated everything the first did").toEqual([])
     expect(readFileSync(join(dir, "b.json"), "utf8")).toBe(text)
     expect(text).not.toContain(REPO)
     // The digest is the report's (sha256 over the written bytes), and it is
