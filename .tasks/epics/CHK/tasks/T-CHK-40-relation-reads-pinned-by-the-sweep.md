@@ -48,6 +48,8 @@ T-CHK-13 re-ran the mutation census over the wraps of `packages/front/src/lower/
 - For each wrap above: a fixture declaration (`panic-packages/rest/index.d.ts` is the place for a package callee whose parameter the mapper has no type for) whose faulted lowering differs once the wrap is removed, or a proof in `SURVIVORS`; `NAMED_KILLS` entries for those whose killing read the sampled picks miss.
 - The census over the remaining wraps of `call-flows.ts`, `expr.ts`, `module.ts` and `types.ts` that T-CHK-13 did not run (it ran the 28 named in the T-CHK-04 handoff, not all 180), recorded with the kill counts.
 
+- **Challenge the remaining `SURVIVORS` proofs (added by the T-CHK-13 reviewer).** T-CHK-13's reviewer challenged four of the ten written proofs with a counter-fixture and one was WRONG: `expr.ts:1431` ("a host constant has no initializer in a declaration file") fell to `export const KEYLIT2 = "n"` in a package `.d.ts` (valid without `declare`; with the source-file read lost the key lowered with the host's value). It is now a fixture (`hostKey2`) and a named kill. The proofs challenged and held: `call-flows.ts:185` (generic and overloaded package callees), `types.ts:998` and `types.ts:1004` (enum, literal union, optional, branded and nested intersection shapes), all faulted at every read. Not challenged: `expr.ts:282/:280`, `expr.ts:849`, `expr.ts:1262`, `types.ts:1288`, `:1291`, `:1319`. Try at least two inputs each (an ambient namespace member or class qualifier for 849; a conditional, spread and nested array literal for 1262; an intersection with an index signature for 1319) and turn any that falls into a fixture and a named kill.
+
 ## Instructions
 1. Re-run the census for the wraps above; record which still survive.
 2. For each, try inputs (a callable parameter with an `any` member, a union-typed callee parameter the mapper refuses, an intersection parameter, a record argument nested in a map) and fault every read.
@@ -59,6 +61,7 @@ T-CHK-13 re-ran the mutation census over the wraps of `packages/front/src/lower/
 
 ## Acceptance criteria
 - [ ] Each wrap listed in Why is killed by name in the default sweep, or has a proof entry; the census table is in the handoff.
+- [ ] Each of the six unchallenged proofs above has a recorded counter-fixture attempt (fixture and named kill, or the attempt stays next to the proof).
 - [ ] `pnpm vitest run packages/front/test/lower-panic.test.ts` exits 0; added default-suite time under 10 s.
 - [ ] `node scripts/check-plan.mjs` exits 0
 
