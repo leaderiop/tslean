@@ -16,10 +16,10 @@
 | [RUN](epics/RUN/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 13 | 88 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 70 % |
-| [CHK](epics/CHK/README.md) | 12 | 1 | 0 | 0 | 0 | 0 | 25 | 0 | 38 | 65 % |
+| [CHK](epics/CHK/README.md) | 11 | 2 | 0 | 0 | 0 | 0 | 25 | 0 | 38 | 65 % |
 | [OUT](epics/OUT/README.md) | 3 | 2 | 0 | 0 | 0 | 0 | 9 | 0 | 14 | 84 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 58 | 4 | 0 | 0 | 0 | 0 | 148 | 0 | 210 | 78 % |
+| **all** | 57 | 5 | 0 | 0 | 0 | 0 | 148 | 0 | 210 | 78 % |
 
 Sizes: S = 123, M = 65, L = 22 · remaining effort ≈ 55 agent-days (S = ½, M = 1½, L = 4).
 
@@ -27,9 +27,7 @@ Sizes: S = 123, M = 65, L = 22 · remaining effort ≈ 55 agent-days (S = ½, M 
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-CHK-13](epics/CHK/tasks/T-CHK-13-panic-sweep-hardening.md) | Panic-sweep hardening: name the 7 survivors of the bounded sweep, disprove or fix the 17 argued survivors, gate the exhaustive run |  | M | front | — |
+_None._
 
 ## 3. External waits
 
@@ -235,7 +233,7 @@ Sizes: S = 123, M = 65, L = 22 · remaining effort ≈ 55 agent-days (S = ½, M 
 | C09.8 | `lower/stmt.ts#lowerForOf` reads the `for…of` head's declaration list without decoding it… | T-CHK-10 (`done`) | closed |
 | C09.9 | **Soundness (record identity).** Anonymous object types are named and keyed by their sort… | T-CHK-11 (`done`) | closed |
 | C09.10 | **Crash (internal error on valid input).** A tsconfig that includes (or whose files impor… | T-CHK-12 (`done`) | closed |
-| C09.11 | **Test evidence.** The bounded panic sweep does not kill 7 of the 54 round-4 `certain` wr… | T-CHK-13 (`todo`) | open |
+| C09.11 | **Test evidence.** The bounded panic sweep does not kill 7 of the 54 round-4 `certain` wr… | T-CHK-13 (`claimed`) | open |
 | C09.12 | **Over-refusal; fix changes acceptance.** `mono.ts#defaultOfType` reads `typeParameter.de… | T-CHK-14 (`todo`) | open |
 | C09.13 | **Gate weaker than its header.** Three mutations of the hygiene gate survive (test-seam r… | T-CHK-15 (`todo`) | open |
 | C09.14 | **Crash (stack overflow / internal error on valid or ill-typed input).** `lower/extract.t… | T-CHK-16 (`todo`) | open |
@@ -261,7 +259,7 @@ Sizes: S = 123, M = 65, L = 22 · remaining effort ≈ 55 agent-days (S = ½, M 
 | C09.34 | **Completeness (sound refusal, wrong message).** `completesNormally` (`lowerSwitchCases`'… | T-CHK-34 (`done`) | closed |
 | C09.35 | **Completeness (sound refusal, wrong cause).** A numeric literal past the double range (`… | T-CHK-35 (`done`) | closed |
 | C09.36 | **Completeness (translation that does not compile).** `emitTry` writes the result type of… | T-CHK-36 (`claimed`) | open |
-| C09.37 | **Crash (whole project, latent).** `collectTypeDecls` contains only the native infinite-l… | T-CHK-13 (`todo`) | open |
+| C09.37 | **Crash (whole project, latent).** `collectTypeDecls` contains only the native infinite-l… | T-CHK-13 (`claimed`) | open |
 | C09.38 | **Completeness (sound refusal, wrong declaration, silent omission).** A multi-declarator … | T-CHK-37 (`todo`) | open |
 | C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`done`), T-OUT-02 (`done`), T-OUT-06 (`done`), T-OUT-07 (`done`) | closed |
 | C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`done`) | closed |
@@ -555,7 +553,7 @@ T-CHK-13 → T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T
 | [T-CHK-10](epics/CHK/tasks/T-CHK-10-for-of-head-binding-kinds.md) | Decode the binding kind of a `for…of` head: `var` is TSL-E231, a mutable `let` head is modelled or refused | `done` | claude-impl-chk10 | S | soundness | W5 | T-CHK-09 | D-09 | C09.8 | — |
 | [T-CHK-11](epics/CHK/tasks/T-CHK-11-record-identity-by-structure.md) | Key anonymous record identity by the full structural type, so same-named fields with different types are never merged | `done` | impl-T-CHK-11 | M | soundness | W16 | T-CHK-06, T-CHK-19, T-FLOW-11 | D-09 | C09.9, C09.18 | — |
 | [T-CHK-12](epics/CHK/tasks/T-CHK-12-project-outside-repo-root.md) | A project that includes or imports a file outside the repository root is refused with a located loader code instead of throwing an internal error; sweep the project and span loading throws | `done` | impl-T-CHK-12 | S |  | W19 | T-CHK-07, T-FLOW-05, T-OUT-03, T-VAL-05, T-BLT-08, T-CHK-06 | D-09 | C09.10 | — |
-| [T-CHK-13](epics/CHK/tasks/T-CHK-13-panic-sweep-hardening.md) ★ | Panic-sweep hardening: name the 7 survivors of the bounded sweep, disprove or fix the 17 argued survivors, gate the exhaustive run | `todo` | — | M |  | W25 | T-CHK-20, T-CHK-04, T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-BLT-03, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-CHK-06, T-CHK-11, T-CHK-17, T-CHK-21, T-CHK-24, T-CHK-35 | D-09 | C09.11, C09.37 | — |
+| [T-CHK-13](epics/CHK/tasks/T-CHK-13-panic-sweep-hardening.md) ★ | Panic-sweep hardening: name the 7 survivors of the bounded sweep, disprove or fix the 17 argued survivors, gate the exhaustive run | `claimed` | claude-impl-chk13 | M |  | W25 | T-CHK-20, T-CHK-04, T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-BLT-03, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-CHK-06, T-CHK-11, T-CHK-17, T-CHK-21, T-CHK-24, T-CHK-35 | D-09 | C09.11, C09.37 | — |
 | [T-CHK-14](epics/CHK/tasks/T-CHK-14-type-parameter-defaults.md) ★ | Read a type parameter's default through the checker adapter (TS7 names it defaultType): a defaulted generic is monomorphized with its default instead of always refusing TSL-E122 | `todo` | — | M | soundness | W26 | T-CHK-05, T-CHK-07, T-CHK-13, T-SRC-04 | D-09, D-11 | C09.12 | — |
 | [T-CHK-15](epics/CHK/tasks/T-CHK-15-hygiene-seam-hardening.md) ★ | Harden the hygiene seam: close the planted-case gaps (non-src test seam, look-alike adapter file, optional brand) and the pre-existing evasions (dynamic imports, any-views, withApi raw checker, computed seam access, module augmentation); the self-test reads the script's real rule list | `todo` | — | M |  | W27 | T-CHK-07, T-CHK-12, T-CHK-13, T-CHK-14, T-FLOW-08 | D-09 | C09.13 | — |
 | [T-CHK-16](epics/CHK/tasks/T-CHK-16-scale-and-shape-never-crash.md) | The front and the flow walk never crash on a large or deeply shaped module: a size and shape sweep must give a result or a located refusal, never a stack overflow or an internal error | `todo` | — | M | soundness | W27 | T-FLOW-05, T-FLOW-17, T-FLOW-18, T-PIPE-04 | D-09 | C09.22, C09.14 | — |
