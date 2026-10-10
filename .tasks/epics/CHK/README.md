@@ -55,6 +55,8 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | C09.40 | **Completeness.** The `TSL-E218` guard is wider than the failure: `Omit<I, 1e999>` and a mapped type over a literal key, extracted before, are refused | T-CHK-39 |
 | C09.41 | **Diagnostic.** `TSL-E218` is reported before older refusal causes (`TSL-E121`, `E238`, `E241`, `E401`, `E100`, `E101`) | T-CHK-39 |
 | C09.42 | **Wording.** A dependent `TSL-E218` names no literal; spec 008 cites the wrong test file for its negative test | T-CHK-39 |
+| C09.43 | **Test evidence.** The call-flow relation's `certain` wraps survive the all-reads panic sweep; only the source scan pins them | T-CHK-40 |
+| C09.44 | **Hygiene.** The trust scan catches every error from its type query, not only the contained panic | T-CHK-41 |
 | C09.18 | `declIdFor` falls back to an absolute path outside the repository root (reachable for `files`-gathered declarations); found by the T-CHK-18 implementer | T-CHK-11 |
 
 ## Tasks
@@ -97,6 +99,8 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | [T-CHK-37](tasks/T-CHK-37-sibling-declarator-is-not-collateral.md) | A refused or panicked declarator never takes its sibling declarators of the same statement with it, in the lowering and in the trust scan (found by the T-CHK-35 implementer; filed under PROTOCOL §6.5) | S |
 | [T-CHK-38](tasks/T-CHK-38-service-port-infinite-literal-is-refused-by-name.md) | A service port typed by an infinite literal is refused `TSL-E218` by name and does not end the extraction of the project (found by the T-CHK-35 reviewer; filed under PROTOCOL §6.5) | S |
 | [T-CHK-39](tasks/T-CHK-39-e218-guard-is-exact-ordered-and-worded.md) | The `TSL-E218` guard refuses only what the checker cannot answer, keeps the older refusal cause, and is worded right; spec 008 sentence fixed (found by the T-CHK-35 reviewer; filed under PROTOCOL §6.5) | M |
+| [T-CHK-40](tasks/T-CHK-40-relation-reads-pinned-by-the-sweep.md) | The relation walk's contained reads (`call-flows.ts`) get a fixture or a proof against the all-reads panic sweep (found by the T-CHK-13 census; filed under PROTOCOL §6.5) | S |
+| [T-CHK-41](tasks/T-CHK-41-trust-scan-catches-the-panic-not-everything.md) | `scanAnyTypedValues` catches the contained checker panic, not every error (found by the T-CHK-13 implementation; filed under PROTOCOL §6.5) | S |
 | [T-CHK-EXIT](tasks/T-CHK-EXIT-chk-exit.md) | Exit gate, deletion check, test replacement, glossary | S |
 
 ★ `priority: critical-path` (soundness-bearing).

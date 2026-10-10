@@ -16,12 +16,12 @@
 | [RUN](epics/RUN/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 13 | 88 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 70 % |
-| [CHK](epics/CHK/README.md) | 13 | 2 | 0 | 0 | 0 | 0 | 25 | 0 | 40 | 61 % |
+| [CHK](epics/CHK/README.md) | 15 | 2 | 0 | 0 | 0 | 0 | 25 | 0 | 42 | 60 % |
 | [OUT](epics/OUT/README.md) | 4 | 2 | 0 | 0 | 0 | 0 | 9 | 0 | 15 | 82 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 62 | 5 | 0 | 0 | 0 | 0 | 148 | 0 | 215 | 77 % |
+| **all** | 64 | 5 | 0 | 0 | 0 | 0 | 148 | 0 | 217 | 76 % |
 
-Sizes: S = 127, M = 66, L = 22 · remaining effort ≈ 58.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 129, M = 66, L = 22 · remaining effort ≈ 59.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -267,6 +267,8 @@ _None._
 | C09.40 | **Completeness (spurious refusal).** T-CHK-35's `TSL-E218` guard (`firstNonFiniteLiteral`… | T-CHK-39 (`todo`) | open |
 | C09.41 | **Diagnostic masking (verdict unchanged).** Declarations refused by an older syntactic ca… | T-CHK-39 (`todo`) | open |
 | C09.42 | **Wording.** (a) A dependent `TSL-E218` (`export const o = { 1e999: 1 }; export type K = … | T-CHK-39 (`todo`) | open |
+| C09.43 | **Test evidence (latent).** The `certain` wraps of the call-flow relation (`call-flows.ts… | T-CHK-40 (`todo`) | open |
+| C09.44 | **Hygiene (verdict unchanged).** `scanAnyTypedValues` catches every error from its type q… | T-CHK-41 (`todo`) | open |
 | C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`done`), T-OUT-02 (`done`), T-OUT-06 (`done`), T-OUT-07 (`done`) | closed |
 | C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`done`) | closed |
 | C10.3 | `oracle.ts#translatorRefusals` re-runs the whole emission with a copied context to learn … | T-REF-01 (`done`), T-OUT-01 (`done`), T-OUT-04 (`done`) | closed |
@@ -319,10 +321,10 @@ _None._
 - **W26** — T-FLOW-18, T-PIPE-06, T-CHK-14, T-CHK-36, T-OUT-13
 - **W27** — T-TRK-03, T-RUN-09, T-CHK-15, T-CHK-16
 - **W28** — T-TRK-19, T-FLOW-22, T-PIPE-07
-- **W29** — T-TRK-14, T-TRK-26, T-VAL-07, T-PIPE-EXIT, T-CLAIM-09, T-CHK-23, T-CHK-25
+- **W29** — T-TRK-14, T-TRK-26, T-VAL-07, T-PIPE-EXIT, T-CLAIM-09, T-CHK-23, T-CHK-25, T-CHK-40
 - **W30** — T-TRK-16, T-BLT-24, T-VAL-EXIT, T-RUN-10, T-CLAIM-10, T-CHK-26, T-OUT-09
 - **W31** — T-TRK-35, T-BLT-21, T-BLT-25, T-BLT-26, T-CLAIM-EXIT, T-CHK-29, T-CHK-37
-- **W32** — T-TRK-29, T-BLT-31, T-BLT-33, T-CHK-30
+- **W32** — T-TRK-29, T-BLT-31, T-BLT-33, T-CHK-30, T-CHK-41
 - **W33** — T-FLOW-23, T-BLT-32, T-CHK-38
 - **W34** — T-FLOW-24, T-BLT-34, T-CHK-39
 - **W35** — T-FLOW-25, T-BLT-EXIT, T-CHK-EXIT
@@ -591,7 +593,9 @@ T-CHK-13 → T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T
 | [T-CHK-37](epics/CHK/tasks/T-CHK-37-sibling-declarator-is-not-collateral.md) | A refused or panicked declarator never takes its sibling declarators of the same statement with it (lowering and trust scan) | `todo` | — | S |  | W31 | T-CHK-35, T-CHK-25, T-CHK-23, T-OUT-09 | D-09 | C09.38 | — |
 | [T-CHK-38](epics/CHK/tasks/T-CHK-38-service-port-infinite-literal-is-refused-by-name.md) | A service port typed by an infinite literal is refused TSL-E218 by name; it does not end the extraction of the project | `todo` | — | S |  | W33 | T-CHK-13, T-CHK-25, T-CHK-26, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-35 | D-09 | C09.39 | — |
 | [T-CHK-39](epics/CHK/tasks/T-CHK-39-e218-guard-is-exact-ordered-and-worded.md) | TSL-E218 refuses only a declaration the checker cannot answer for: not a literal key type it can read, and not in front of an older refusal cause | `todo` | — | M |  | W34 | T-CHK-35, T-CHK-38, T-CHK-37, T-CHK-13, T-CHK-26, T-CHK-29, T-CHK-30 | D-09 | C09.40, C09.41, C09.42 | — |
-| [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W35 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-31, T-CHK-32, T-CHK-33, T-CHK-34, T-CHK-35, T-CHK-36, T-CHK-37, T-CHK-38, T-CHK-39 | D-09, D-10 | — | — |
+| [T-CHK-40](epics/CHK/tasks/T-CHK-40-relation-reads-pinned-by-the-sweep.md) | The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each | `todo` | — | S |  | W29 | T-CHK-13, T-CHK-14, T-FLOW-22 | D-09 | C09.43 | — |
+| [T-CHK-41](epics/CHK/tasks/T-CHK-41-trust-scan-catches-the-panic-not-everything.md) | scanAnyTypedValues contains a contained checker panic, not every error: a defect of the scan is thrown | `todo` | — | S |  | W32 | T-CHK-13, T-CHK-23, T-CHK-37 | D-09 | C09.44 | — |
+| [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W35 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-31, T-CHK-32, T-CHK-33, T-CHK-34, T-CHK-35, T-CHK-36, T-CHK-37, T-CHK-38, T-CHK-39, T-CHK-40, T-CHK-41 | D-09, D-10 | — | — |
 
 ### [OUT — Per-declaration translator outcomes](epics/OUT/README.md)
 

@@ -1,0 +1,69 @@
+---
+id: T-CHK-40
+title: "The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each"
+phase: CHK
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-CHK-13, T-CHK-14, T-FLOW-22]
+human_gate: null
+touches:
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/panic-survivors.test.ts"
+  - "packages/front/test/fixtures/panic-survivors/**"
+  - "packages/front/test/fixtures/panic-packages/**"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+decision: [D-09]
+findings: [C09.43]
+fulfils: []
+relates: [T-CHK-13, T-CHK-04]
+---
+
+# T-CHK-40 — The relation walk's contained reads are pinned by the sweep, not only by the source scan
+
+> **Filed 2026-10-10 under PROTOCOL §6.5** (`[claude-impl-chk13]`) from the T-CHK-13 census.
+
+## Goal
+Every `certain` wrap of the call-flow relation that the all-reads panic sweep does not kill gets a fixture that makes its faulted lowering differ, or a written proof of equivalence next to its pin, as T-CHK-13 did for the 17 survivors of T-CHK-04.
+
+## Why
+T-CHK-13 re-ran the mutation census over the wraps of `packages/front/src/lower/call-flows.ts` on main after T-FLOW-17. Removing `certain` at each of these survives `PANIC_SITE=<line> PANIC_SITE_ALL=1 PANIC_SAMPLES=100000 PANIC_STATIC=0 PANIC_FIXTURES=panic` (every read of the line, one-shot and recurring, over the one fixture family that reaches them); the lines are those of `call-flows.ts` at the commit the census ran on (T-CHK-13's branch, `de712c1f`): 101 (`certain(() => [...walk.adapter.typeFacts(type)])`), 143 (`unionParts`), 146 (`properties` and `typeOfSymbol`, two wraps), 147 (`indexInfos`) and 148 (`callSignatures` and `signatureShape(...).returnType`, two wraps), all in the walk that decides whether a type holds a declared record. The intersection wrap at 144 is already listed unreached. They are new since T-CHK-04's 54 round-4 wraps (the T-FLOW tasks added the relation), so they were never in a census. Today only the source scan pins them: a regression that removes one is caught, but not by behavioural evidence.
+
+## Findings addressed
+- C09.43: closed.
+
+## Decision
+- D-09 enforcement (ii) and T-CHK-04's `certain` rule.
+
+## Read first
+- T-CHK-13 handoff (the census tools: `PANIC_SITE`, `PANIC_BY_CALLER`, `PANIC_SITE_ALL`; how `panic-packages/rest` reaches `signatureRule` with an `any` parameter), `packages/front/test/lower-panic.test.ts` (`SURVIVORS`, `NAMED_KILLS`).
+
+## Deliverables
+- For each wrap above: a fixture declaration (`panic-packages/rest/index.d.ts` is the place for a package callee whose parameter the mapper has no type for) whose faulted lowering differs once the wrap is removed, or a proof in `SURVIVORS`; `NAMED_KILLS` entries for those whose killing read the sampled picks miss.
+- The census over the remaining wraps of `call-flows.ts`, `expr.ts`, `module.ts` and `types.ts` that T-CHK-13 did not run (it ran the 28 named in the T-CHK-04 handoff, not all 180), recorded with the kill counts.
+
+## Instructions
+1. Re-run the census for the wraps above; record which still survive.
+2. For each, try inputs (a callable parameter with an `any` member, a union-typed callee parameter the mapper refuses, an intersection parameter, a record argument nested in a map) and fault every read.
+3. Fixture or proof; mutation proof for every fixture.
+
+## Tests replaced (deleted / moved)
+- **New at the interface:** entries in `SURVIVORS` / `NAMED_KILLS`, fixture declarations.
+- **Deleted (waste):** none.
+
+## Acceptance criteria
+- [ ] Each wrap listed in Why is killed by name in the default sweep, or has a proof entry; the census table is in the handoff.
+- [ ] `pnpm vitest run packages/front/test/lower-panic.test.ts` exits 0; added default-suite time under 10 s.
+- [ ] `node scripts/check-plan.mjs` exits 0
+
+## Out of scope
+- Any change to `call-flows.ts` beyond what a found violation needs (then the fix is this task's).
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
