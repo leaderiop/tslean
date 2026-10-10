@@ -347,12 +347,24 @@ describe("the raw checker types are not exported by tsapi.ts", () => {
     })
   }
 
-  for (const name of ["TypeFlags", "SymbolFlags", "ObjectFlags", "ElementFlags", "SignatureKind", "NodeFlags", BRIDGE]) {
+  for (const name of ["API", "TypeFlags", "SymbolFlags", "ObjectFlags", "ElementFlags", "SignatureKind", "NodeFlags", BRIDGE]) {
     it(`a planted \`import { ${name} }\` does not compile`, () => {
       const errors = compileErrors(`import { ${name} } from "<tsapi>"\nexport const planted = ${name}\n`)
       expect(errors.some((message) => message.includes(name) && /TS2305|TS2459|TS2724/.test(message)), errors.join("\n")).toBe(true)
     })
   }
+
+  it("withApi hands out a session that only opens a project: no raw API, snapshot, project or checker is reachable from it", () => {
+    const errors = compileErrors(
+      'import { withApi } from "<tsapi>"\nexport const a = withApi("/", (session) => session.updateSnapshot({ openProjects: [] }))\nexport const b = withApi("/", (session) => session.openProject("t")?.checker)\nexport const c = withApi("/", (session) => session.getProject)\n',
+    )
+    expect(errors.length, errors.join("\n")).toBe(3)
+    expect(errors.every((message) => /does not exist on type/.test(message))).toBe(true)
+  })
+
+  it("the opened project is a program, an adapter and root file names", () => {
+    expect(compileErrors('import { withApi } from "<tsapi>"\nexport const ok = withApi("/", (session) => { const opened = session.openProject("t"); return opened === undefined ? [] : [opened.program, opened.adapter, opened.rootFiles] })\n')).toEqual([])
+  })
 
   it("a handle member of a ref cannot be read", () => {
     const errors = compileErrors(
