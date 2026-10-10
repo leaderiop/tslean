@@ -1,0 +1,84 @@
+---
+id: T-CHK-38
+title: "A service port typed by an infinite literal is refused TSL-E218 by name; it does not end the extraction of the project"
+phase: CHK
+lane: adapters
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-CHK-13, T-CHK-25, T-CHK-26, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-35]
+human_gate: null
+touches:
+  - "packages/front/src/adapters/effect.ts"
+  - "packages/front/src/types.ts"
+  - "packages/front/test/service-port-infinite-literal.test.ts"
+  - "packages/front/test/fixtures/service-port-infinite-literal/**"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+decision: [D-09]
+findings: [C09.39]
+fulfils: []
+relates: [T-CHK-13, T-CHK-35, T-CHK-37]
+---
+
+# T-CHK-38 — A service port typed by an infinite literal
+
+> **Filed 2026-10-10 under PROTOCOL §6.5** ([claude-filer-flow17-chk35-gaps]) from the T-CHK-35 reviewer's report (a gap reviewers found and did not file). **Checked first:** `rg "Context.Service<1e999>|serviceTable" .tasks .plan` finds only T-CHK-13 (C09.37, "any other contained checker panic in `collectTypeDecls`"), whose acceptance is the generic `certain` panic and the sweep; it was amended with C09.37 for the generic case and is being implemented by another agent. This task is the NATURAL trigger for that crash and has its own fix (a per-declaration guard in the adapter's service table and a correct `progress.current`); it `depends_on` T-CHK-13 so that it builds on the T-CHK-13 result (V8 on `types.ts`, `adapters/effect.ts`) and can be closed by it if T-CHK-13 already covers the three inputs (then this task is a test-only task: say so in the handoff).
+
+## Goal
+A project that spells a service port type with an infinite literal (`Context.Service<1e999>("k")`, `Context.Service<typeof K>("k")` with `const K = 1e999`, the class form `class T extends Context.Service<T, 1e999>()("t") {}`) extracts every declaration the checker can answer for, and refuses the port declaration `TSL-E218` located at it and naming it. `extractProgram` never throws `InfiniteLiteralTypeError` and never ends in a whole-project throw.
+
+## Why
+**Crash (whole project).** Reproduced 2026-10-10 on main at 54e86f71 with `extractProgram` (throwaway scripts in the scratchpad, nothing committed), a module holding `import { Context } from "effect"` + `export const K = Context.Service<1e999>("k")` + `export const ok = 1`:
+
+| source | today | wanted |
+|---|---|---|
+| `export const K = Context.Service<1e999>("k")` | `extractProgram` THROWS `InfiniteLiteralTypeError`: no outcome for `ok` or any declaration of any module | `K` refused `TSL-E218`, `ok` extracted |
+| `const V = 1e999; export const K = Context.Service<typeof V>("k")` | same throw | same |
+| `export class Tag extends Context.Service<Tag, 1e999>()("t") {}` | same throw | `Tag` refused `TSL-E218` |
+| `export const K = Context.Service<{ n: number }>("k")` (control) | `K` refused `TSL-E403`, `ok` extracted | unchanged |
+
+Cause. The adapter's `serviceTable` (`packages/front/src/adapters/effect.ts`, the const form at about lines 243-244: `adapter.typeAt(typeArgs[0])` / `typeArgs[1] ?? typeArgs[0]`; the class form at about 277-279: `typeAt(typeArgs[1])`) reads the TYPE of the port's type arguments through the checker. T-CHK-35's per-declaration syntactic guard (`firstNonFiniteLiteral`) is applied by `collectTypeDeclsOnce` to interfaces, enums, classes and aliases, and by the lowering to value declarations, but the service table runs OUTSIDE both: it throws `InfiniteLiteralTypeError` out of `collectTypeDecls`. The retry loop in `collectTypeDecls` (`types.ts` about 1860-1880) then sets a declaration aside on the strength of `progress.current`, which is STALE here (it still names the last declaration the loop reached before the service table was read, an innocent one), so each retry sets another innocent declaration aside (and refuses it `TSL-E218`) until `asideKeys.has(key)` is true and the loop rethrows: a whole-project throw. The panic sweep (`lower-panic.test.ts`) accepts the throw as "loud" (`threw`).
+
+## Findings addressed
+- C09.39: closed in full. C09.37 (T-CHK-13) is the generic twin; if T-CHK-13 lands first and makes these three inputs refuse, this task keeps only the test and the stale-`progress.current` fix.
+
+## Decision
+- D-09 (a contained checker failure refuses the one declaration, never anything else and never silently). T-CHK-35 gave the literal a name (`TSL-E218`); this task makes the one route that bypassed its guard use it.
+
+## Read first
+- T-CHK-35 handoff (the guard, `firstNonFiniteLiteral`, `refuseUnreadableDeclaration`), T-CHK-13 (C09.37, the amendment and its handoff when it exists).
+- `packages/front/src/adapters/effect.ts` `serviceTable` and the two port readers; `packages/front/src/types.ts` `collectTypeDecls` / `collectTypeDeclsOnce` / `CollectProgress`.
+
+## Deliverables
+- A guard in the service table: before it asks the checker about a port's type arguments, the declaration that spells an infinite literal there, or names a constant/alias typed by one, is refused `TSL-E218` (located at the declaration, naming it), reusing T-CHK-35's mechanism; no other declaration is affected.
+- `progress.current` is set (or cleared) at every read that can throw `InfiniteLiteralTypeError`, so a panic out of any pass names the declaration that caused it, or the loop rethrows at once: an innocent declaration is never set aside.
+- `packages/front/test/service-port-infinite-literal.test.ts` + fixture: the three rows and the control, with innocent declarations before and after each, asserting the exact outcome rows (`TSL-E218` for the port, `extracted` for the others, no throw) and that no innocent declaration carries `TSL-E218`.
+
+## Instructions
+1. Re-run the table above; record the outcomes (and what T-CHK-13 changed, if it merged).
+2. Red first on row 1; fix the guard; then rows 2 and 3.
+3. Mutation: guard removed, `progress.current` left stale, port guard only on the const form, guard only on a literal spelled in place (not through `typeof V`): each fails a named test; report killed/survivors.
+4. Front suite, five generators `--check`, census `cmp`.
+
+## Tests replaced (deleted / moved)
+- **New at the interface:** `service-port-infinite-literal.test.ts`.
+- **Deleted (waste):** none expected.
+- **Kept unchanged (regression guards):** `numeric-literal-range.test.ts`, `adapter-effect.test.ts`, the panic sweep.
+
+## Acceptance criteria
+- [ ] The three rows produce the wanted outcomes and the control is unchanged; `extractProgram` does not throw.
+- [ ] No innocent declaration is refused `TSL-E218` (fixture with declarations before and after each row).
+- [ ] Mutations as in step 3 each fail a named test.
+- [ ] Goldens, corpus and census unchanged or justified; generators `--check` exit 0; `node scripts/check-plan.mjs` exits 0.
+
+## Out of scope
+- The generic contained-panic path of `collectTypeDecls` (T-CHK-13, C09.37).
+- Making `Context.Service<1e999>` extractable (an infinite literal as a port type has no model).
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

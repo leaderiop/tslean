@@ -51,6 +51,10 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | C09.36 | **Completeness.** A `try` that leaves only by `break`/`continue` of a loop is emitted as Lean that does not elaborate (an unresolved `Loop.Ctl` type) | T-CHK-36 |
 | C09.37 | **Crash (latent).** A contained checker panic other than the infinite literal, in `collectTypeDecls`, loses every module instead of refusing one declaration | T-CHK-13 |
 | C09.38 | **Completeness.** A refused or panicked declarator takes its siblings of the same statement with it (wrong declaration named, siblings given no outcome or refused by the shared span) | T-CHK-37 |
+| C09.39 | **Crash.** A service port typed by an infinite literal (`Context.Service<1e999>`, `typeof K`, the class form) ends the extraction of the whole project (stale `progress.current` in the retry loop) | T-CHK-38 |
+| C09.40 | **Completeness.** The `TSL-E218` guard is wider than the failure: `Omit<I, 1e999>` and a mapped type over a literal key, extracted before, are refused | T-CHK-39 |
+| C09.41 | **Diagnostic.** `TSL-E218` is reported before older refusal causes (`TSL-E121`, `E238`, `E241`, `E401`, `E100`, `E101`) | T-CHK-39 |
+| C09.42 | **Wording.** A dependent `TSL-E218` names no literal; spec 008 cites the wrong test file for its negative test | T-CHK-39 |
 | C09.18 | `declIdFor` falls back to an absolute path outside the repository root (reachable for `files`-gathered declarations); found by the T-CHK-18 implementer | T-CHK-11 |
 
 ## Tasks
@@ -91,6 +95,8 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | [T-CHK-35](tasks/T-CHK-35-numeric-literal-past-double-range.md) | A numeric literal past the double range (`1e999`) is lowered or refused by name, not a checker panic (found by the T-CHK-33 implementer; filed under PROTOCOL §6.5) | S |
 | [T-CHK-36](tasks/T-CHK-36-try-leaving-only-by-loop-jump-does-not-elaborate.md) | A `try` that leaves only by a loop jump is emitted so that the Lean elaborates (found by the T-CHK-34 implementer; filed under PROTOCOL §6.5) | S |
 | [T-CHK-37](tasks/T-CHK-37-sibling-declarator-is-not-collateral.md) | A refused or panicked declarator never takes its sibling declarators of the same statement with it, in the lowering and in the trust scan (found by the T-CHK-35 implementer; filed under PROTOCOL §6.5) | S |
+| [T-CHK-38](tasks/T-CHK-38-service-port-infinite-literal-is-refused-by-name.md) | A service port typed by an infinite literal is refused `TSL-E218` by name and does not end the extraction of the project (found by the T-CHK-35 reviewer; filed under PROTOCOL §6.5) | S |
+| [T-CHK-39](tasks/T-CHK-39-e218-guard-is-exact-ordered-and-worded.md) | The `TSL-E218` guard refuses only what the checker cannot answer, keeps the older refusal cause, and is worded right; spec 008 sentence fixed (found by the T-CHK-35 reviewer; filed under PROTOCOL §6.5) | M |
 | [T-CHK-EXIT](tasks/T-CHK-EXIT-chk-exit.md) | Exit gate, deletion check, test replacement, glossary | S |
 
 ★ `priority: critical-path` (soundness-bearing).

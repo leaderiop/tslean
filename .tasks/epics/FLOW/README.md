@@ -45,6 +45,8 @@ D-02 **reopens a task-level choice, not an ADR**: T-P3-14 picked a black-box gua
 | C01.18 | The union-arm projection `u as Circle` is extracted and then refused at the translator (TSL-E512, `Shape → ShapeCircle has no conversion`); convert it with the total unwrap of `x!`; found by the T-FLOW-16 implementer | T-FLOW-24 |
 | C01.19 | `n ?? xs[i]!` with a non-option left operand and a fallible right operand emits `match n with \| some v` on a non-option (ill-typed Lean, 0 refused); found by the T-FLOW-16 reviewer | T-FLOW-25 |
 | C01.20 | An optional spread source's field is used raw at the merged slot in `emitSpreadMerge` (`match s.read with \| some v => v`), not converted: `{ ...a, ...o }` with `o.rule?: NotedRule` into `rule?: Rule` emits ill-typed Lean, 0 refused; found by the T-FLOW-20 implementer | T-FLOW-26 |
+| C01.21 | A call that omits a trailing optional parameter (`optParam(n)`) is emitted without the `none` padding (ill-typed Lean, 0 refused); found by the T-FLOW-17 reviewer | T-FLOW-27 |
+| C01.22 | `(cb?: () => void): void => cb?.()` is refused `TSL-E512` (`void \| undefined → void` has no conversion) though a `void` target cannot observe the value; found by the T-FLOW-17 reviewer | T-FLOW-28 |
 | C03.1 (part) | `ELEMENT_CONTAINERS` is one of the built-in fact tables | T-FLOW-11 |
 | C11.1 (part) | `flowExact` keeps its own pass-through list | T-FLOW-10 |
 
@@ -117,6 +119,8 @@ Later tasks that depend on FLOW:
 **T-FLOW-23, T-FLOW-24, T-FLOW-25** (findings C01.17, C01.18, C01.19; filed 2026-10-08, `[claude-reviewer-T-FLOW-16]`, from the T-FLOW-16 implementation and review). None of the three blocks T-FLOW-17 (a call on an `Option`-typed callee involves neither a type assertion, a union-arm projection nor a `??` over a non-option); each is ordered after it because each shares a file with it (V8: `packages/front/src/lower/expr.ts` for T-FLOW-23, `packages/translate/src/expr.ts` and `convert.ts` for T-FLOW-24 and T-FLOW-25). **T-FLOW-23** lowers the angle-bracket assertion `<T>x` through `lowerAsCast` (spec 016 lists it modelled; the front refuses it TSL-E214). **T-FLOW-24** converts `u as Circle` (a union-arm projection, `tsAs_Circle` through `getDM`, ASSUMED; a CCR is reserved at claim). **T-FLOW-25** fixes the loud ill-typed `match` of `n ?? e` for a non-option `n` with a fallible `e`.
 
 **T-FLOW-26** (finding C01.20; filed 2026-10-10, `[claude-reviewer-T-FLOW-20]`, from the T-FLOW-20 implementation and review): converts the value an OPTIONAL spread-source key contributes to a merged slot through the catalogue (as `spreadReadAt` already does for a required key), so `{ ...a, ...o }` with `o.rule?: NotedRule` into `rule?: Rule` elaborates or is refused TSL-E512 instead of emitting ill-typed Lean. Ordered after T-FLOW-20 (probe files, V8), T-FLOW-24 (`convert.ts`, `convert.test.ts`) and T-FLOW-25 (`packages/translate/src/expr.ts`, which already follows T-FLOW-17, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34 and T-CHK-25).
+
+**T-FLOW-27, T-FLOW-28** (findings C01.21, C01.22; filed 2026-10-10, `[claude-filer-flow17-chk35-gaps]`, from the T-FLOW-17 review handoff, "Gaps found"). T-FLOW-27 pads an omitted trailing optional argument with `none`; T-FLOW-28 adds the `void | undefined -> void` catalogue rule. Both are ordered after T-FLOW-26 (`packages/translate/src/expr.ts`, `convert.ts`, which already follows T-FLOW-24, T-FLOW-25, T-FLOW-17).
 
 ## Known limits
 
