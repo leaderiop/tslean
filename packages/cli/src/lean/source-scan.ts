@@ -1,4 +1,3 @@
-import { pushAll } from "@ts-lean/tsir"
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { exists, readLakefile } from "./lakefile.ts"
@@ -459,7 +458,7 @@ export function moduleSources(moduleNames: readonly string[], packages: readonly
         detail: `module ${module}: no source file under the audited packages' source directories (${dirs.join(", ")}); the scan cannot read it`,
       })
     }
-    pushAll(files, found)
+    for (const item of found) files.push(item)
   }
   return { files, findings }
 }
