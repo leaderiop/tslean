@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { partitionDiagnostics, withProject } from "../src/project.ts"
+import { API } from "typescript/unstable/sync"
 import {
-  API,
   DiagnosticCategory,
   SyntaxKind,
   type Node,

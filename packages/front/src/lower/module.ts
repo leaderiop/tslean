@@ -172,7 +172,7 @@ function refusedExtraction(
     schemaVersion: SCHEMA_VERSION,
     project: {
       tsconfig: tsconfigPath,
-      compilerOptions: serializableOptions(compilerOptions as Record<string, unknown>),
+      compilerOptions: serializableOptions(compilerOptions),
       typescriptVersion: TYPESCRIPT_VERSION,
     },
     dependencies: {},
@@ -328,7 +328,7 @@ export function buildProgram(
     schemaVersion: SCHEMA_VERSION,
     project: {
       tsconfig: tsconfigPath,
-      compilerOptions: serializableOptions(project.options as unknown as Record<string, unknown>),
+      compilerOptions: serializableOptions(project.options),
       typescriptVersion: TYPESCRIPT_VERSION,
     },
     dependencies: {},
@@ -1698,7 +1698,7 @@ function relPath(repoRoot: string, file: { fileName: string }): string {
   return file.fileName.startsWith(root) ? file.fileName.slice(root.length) : file.fileName
 }
 
-function serializableOptions(options: Readonly<Record<string, unknown>>): Record<string, string | number | boolean | null> {
+function serializableOptions(options: object): Record<string, string | number | boolean | null> {
   const out: Record<string, string | number | boolean | null> = {}
   for (const [key, value] of Object.entries(options)) {
     if (value === undefined) continue

@@ -19,15 +19,25 @@
  *    exported, so a direct checker call outside this file does not compile.
  *
  * Final rule list (enforced by `scripts/check-front-hygiene.mjs`, no exemption
- * left; this file and `tsapi/` are the one place the first five may appear):
- *   ts-import   a `typescript/*` import
- *   checker     a `.checker` member or a `checker.<member>` call
- *   api-view    an `as unknown as { <native member> }` view of a handle
- *   flag-enum   a `TypeFlags.` / `SymbolFlags.` / ... enum read
- *   flag-mask   a numeric flag mask or shift
- *   bridge      a call of a raw-checker bridge (the bridge is deleted; it cannot return)
- *   test-seam   `probeNativeReads` anywhere in a non-test source of `packages/**`
- *               except this file (the T-CHK-04 injection seam is for tests only)
+ * left; this file and `tsapi/` (exactly these, not `tsapi2.ts` or `tsapi-extra.ts`)
+ * are the one place the first nine may appear; the script's rule tables are
+ * exported and the self-test requires a planted case for every one):
+ *   ts-import     the `typescript` package named in ANY syntax: `from`, `import(`, `typeof import(`, `require(`, `import x = require(`, bare `import`, `export … from`, `/// <reference>`
+ *   dynamic-import a dynamic `import(`/`require(` whose specifier is assembled from a literal
+ *   checker       a `.checker` member, `checker.<member>`, `["checker"]`, or a destructure of `checker`
+ *   api-view      `as any`, `(<any>x)`, `as unknown as { <native member> }`, `as unknown as Record<…>` / `{ [k: string]: … }`
+ *   flag-enum     a `TypeFlags.` / `SymbolFlags.` / ... enum read
+ *   flag-mask     a numeric flag mask or shift
+ *   bridge        a call of a raw-checker bridge (the bridge is deleted; it cannot return)
+ *   augmentation  `declare module "…tsapi…|…typescript…"`, `declare global {`, `declare namespace ts`
+ *   brand-closed  (this file only) `TypeRef`/`SymbolRef`/`SignatureRef` stay the closed brand `{ readonly [<own unique symbol>]: "<Name>" }`
+ *   test-seam     `probeNativeReads` anywhere in a non-test source of `packages/**`
+ *                 except this file (the T-CHK-04 injection seam is for tests only)
+ *   computed-seam a computed key built by `+`, a template or `join`, `Reflect.get` and the descriptor readers (`packages/front/**`)
+ *   tsapi-namespace a `* as` import, `export *`, `import x = require` or `import()` of this module: only named imports exist, so every use of the seam is visible by name
+ *
+ * The raw `API` (and so its snapshot, project and checker) is not exported: `withApi`
+ * hands out an `ApiSession` whose one method opens a project as `{ program, adapter, rootFiles }`.
  *
  * Query inventory (query: the call sites it serves, T-CHK-01 Instruction 1):
  *   symbolAt / symbolsAt          origin.ts symbolFor/esOrigin/isEsGlobalAt, lower/context.ts localOf/bindLocal/moduleDeclId,
@@ -62,6 +72,7 @@ import {
 } from "typescript/unstable/sync"
 import type {
   Checker as TsChecker,
+  Program,
   Signature,
   Symbol as TsSymbol,
   Type,
@@ -69,7 +80,7 @@ import type {
 import { NodeFlags } from "typescript/unstable/ast"
 import type { Expression, Node, SourceFile, TypeParameterDeclaration, VariableDeclarationList } from "typescript/unstable/ast"
 
-export { API, DiagnosticCategory } from "typescript/unstable/sync"
+export { DiagnosticCategory } from "typescript/unstable/sync"
 export type {
   CompilerOptions,
   Diagnostic as TypeScriptDiagnostic,
@@ -462,9 +473,8 @@ function tupleKind(flag: number): TupleElementKind {
 const adapters = new WeakMap<TsChecker, CheckerAdapter>()
 
 /** The adapter over one checker (memoised: one adapter per checker). `project.ts`
- * passes the snapshot's checker without naming its type; no other module can
- * obtain a raw checker, so none can call this. */
-export function checkerAdapter(checker: TsChecker): CheckerAdapter {
+ * is private to this module: `withApi` hands out the adapter, never the checker. */
+function checkerAdapter(checker: TsChecker): CheckerAdapter {
   const known = adapters.get(checker)
   if (known !== undefined) return known
 
@@ -648,11 +658,31 @@ export function bindingKind(declarationList: Node): BindingKind {
   return "var"
 }
 
-/** Run one synchronous unit of checker work and release tsgo on every exit path. */
-export function withApi<A>(cwd: string, use: (api: API) => A): A {
+/** A project the TypeScript API opened: its program, the checker adapter over its checker, and its root file names. The raw project, snapshot and checker never leave this module. */
+export interface OpenedProject {
+  readonly program: Program
+  readonly adapter: CheckerAdapter
+  readonly rootFiles: ReadonlyArray<string>
+}
+
+/** One live API session (valid inside `withApi`): the only thing it offers is opening a project, as an `OpenedProject`. */
+export interface ApiSession {
+  /** `undefined` when TypeScript opened no project for `tsconfig`. */
+  openProject(tsconfig: string): OpenedProject | undefined
+}
+
+/** Run one synchronous unit of checker work and release tsgo on every exit path. The callback receives an `ApiSession`, never the raw `API`, so no raw checker is reachable outside this module. */
+export function withApi<A>(cwd: string, use: (session: ApiSession) => A): A {
   const api = new API({ cwd })
   try {
-    return use(api)
+    return use({
+      openProject(tsconfig) {
+        const snapshot = api.updateSnapshot({ openProjects: [tsconfig] })
+        const project = snapshot.getProject(tsconfig) ?? snapshot.getProjects()[0]
+        if (project === undefined) return undefined
+        return { program: project.program, adapter: checkerAdapter(project.checker), rootFiles: project.rootFiles }
+      },
+    })
   } finally {
     api.close()
   }

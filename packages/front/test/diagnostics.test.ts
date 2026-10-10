@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from "vitest"
 
 import { format, refuse } from "../src/diagnostics.ts"
 import { spanOf } from "../src/span.ts"
-import { API, skipTrivia, SyntaxKind } from "../src/tsapi.ts"
+import { API } from "typescript/unstable/sync"
+import { skipTrivia, SyntaxKind } from "../src/tsapi.ts"
 import type { Node, SourceFile } from "../src/tsapi.ts"
 
 const tempDirectories: Array<string> = []

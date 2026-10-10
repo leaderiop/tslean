@@ -7,7 +7,6 @@ import { MAX_SYNTAX_DEPTH, firstTooDeep } from "./nesting.ts"
 import { relativeToRoot } from "./span.ts"
 import {
   DiagnosticCategory,
-  checkerAdapter,
   withApi,
   type CheckerAdapter,
   type CompilerOptions,
@@ -297,11 +296,10 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     })
   }
 
-  return withApi(repoRoot, (api) => {
+  return withApi(repoRoot, (session) => {
     const openStarted = performance.now()
-    const snapshot = api.updateSnapshot({ openProjects: [tsconfig] })
-    const project = snapshot.getProject(tsconfig) ?? snapshot.getProjects()[0]
-    if (project === undefined) {
+    const opened = session.openProject(tsconfig)
+    if (opened === undefined) {
       throw new ProjectRefusal({
         code: "TSL-E003",
         category: "error",
@@ -311,7 +309,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
       })
     }
     const programOpenMs = performance.now() - openStarted
-    const { program, checker } = project
+    const { program, adapter } = opened
     const options = program.getCompilerOptions()
     const sourceFiles = program.getSourceFileNames()
       .map((fileName) => program.getSourceFile(fileName))
@@ -333,12 +331,12 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     const diagnosticsStarted = performance.now()
     const partitioned = partitionDiagnostics(collectProjectDiagnostics(program, sourceFiles))
     const diagnosticsMs = performance.now() - diagnosticsStarted
-    const outside = outsideRootFiles(sourceFiles, project.rootFiles, repoRoot)
+    const outside = outsideRootFiles(sourceFiles, opened.rootFiles, repoRoot)
     const outsideError = outside.length === 0 ? [] : [outsideRootError(outside, tsconfig, repoRoot)]
     const strictError = strictOptionError(options, tsconfig, repoRoot)
     const loaded: LoadedProject = {
       program,
-      adapter: checkerAdapter(checker),
+      adapter,
       sourceFiles,
       errors: [
         ...outsideError,

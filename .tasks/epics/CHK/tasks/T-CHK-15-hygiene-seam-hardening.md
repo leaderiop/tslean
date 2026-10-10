@@ -3,7 +3,7 @@ id: T-CHK-15
 title: "Harden the hygiene seam: close the planted-case gaps (non-src test seam, look-alike adapter file, optional brand) and the pre-existing evasions (dynamic imports, any-views, withApi raw checker, computed seam access, module augmentation); the self-test reads the script's real rule list"
 phase: CHK
 lane: front
-status: claimed
+status: in-progress
 owner: impl-chk15
 claimed_at: 2026-10-10T23:21:33Z
 size: M
@@ -16,6 +16,9 @@ touches:
   - "packages/front/src/tsapi.ts"
   - "packages/front/src/project.ts"
   - "packages/front/test/tsapi.test.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/test/diagnostics.test.ts"
+  - "packages/front/test/project.test.ts"
 kpis: []
 adrs: []
 evidence: []

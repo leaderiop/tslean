@@ -2,7 +2,7 @@ import { Checker } from "typescript/unstable/sync"
 import { describe, expect, it } from "vitest"
 
 import { SyntaxKind, bindingKind, certain } from "../src/tsapi.ts"
-import type { CheckerAdapter, Node, SourceFile, TypeRef } from "../src/tsapi.ts"
+import type { CheckerAdapter, Node, SignatureRef, SourceFile, SymbolRef, TypeRef } from "../src/tsapi.ts"
 import { withProject } from "../src/project.ts"
 
 /** The checker adapter's behaviour (ADR-EL-003, D-09), on a small real project. */
@@ -326,5 +326,32 @@ describe("checker adapter", () => {
         checker.getSymbolAtLocation = original
       }
     })
+  })
+})
+
+/** The brands are closed (D-09 enforcement i, T-CHK-15): each ref carries a REQUIRED, unique brand key, so nothing weak (`{}`, a Symbol-shaped object, another kind of ref) is assignable. Asserted by `pnpm typecheck:packages`: an optional brand makes an `@ts-expect-error` below unused or a conditional type below wrong. */
+describe("the ref brands are closed (type level)", () => {
+  it("each brand is a required property, and the three are distinct", () => {
+    // `{} extends T` holds exactly when every property of T is optional
+    type EmptyIsRef<T> = {} extends T ? "optional" : "required"
+    const asserted: [EmptyIsRef<TypeRef>, EmptyIsRef<SymbolRef>, EmptyIsRef<SignatureRef>] = ["required", "required", "required"]
+    // @ts-expect-error `{}` is not a TypeRef
+    const emptyType: TypeRef = {}
+    // @ts-expect-error `{}` is not a SymbolRef
+    const emptySymbol: SymbolRef = {}
+    // @ts-expect-error `{}` is not a SignatureRef
+    const emptySignature: SignatureRef = {}
+    // @ts-expect-error a Symbol-shaped object is not a SymbolRef
+    const symbolShape: SymbolRef = { name: "x", flags: 0, declarations: [] }
+    const crossKinds = (type: TypeRef, symbol: SymbolRef, signature: SignatureRef): unknown[] => {
+      // @ts-expect-error a TypeRef is not a SymbolRef
+      const typeAsSymbol: SymbolRef = type
+      // @ts-expect-error a SymbolRef is not a SignatureRef
+      const symbolAsSignature: SignatureRef = symbol
+      // @ts-expect-error a SignatureRef is not a TypeRef
+      const signatureAsType: TypeRef = signature
+      return [typeAsSymbol, symbolAsSignature, signatureAsType]
+    }
+    expect([asserted, emptyType, emptySymbol, emptySignature, symbolShape, crossKinds].length).toBe(6)
   })
 })
