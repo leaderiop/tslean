@@ -49,6 +49,8 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | C09.34 | **Completeness.** `completesNormally` is too coarse: a clause that returns on every path through a `try` or a nested `switch` is refused `TSL-E235` as a fall-through | T-CHK-34 |
 | C09.35 | **Completeness.** A numeric literal past the double range (`1e999`) fails its declaration with a checker panic (`TSL-E241`) instead of being lowered or refused by name | T-CHK-35 |
 | C09.36 | **Completeness.** A `try` that leaves only by `break`/`continue` of a loop is emitted as Lean that does not elaborate (an unresolved `Loop.Ctl` type) | T-CHK-36 |
+| C09.37 | **Crash (latent).** A contained checker panic other than the infinite literal, in `collectTypeDecls`, loses every module instead of refusing one declaration | T-CHK-13 |
+| C09.38 | **Completeness.** A refused or panicked declarator takes its siblings of the same statement with it (wrong declaration named, siblings given no outcome or refused by the shared span) | T-CHK-37 |
 | C09.18 | `declIdFor` falls back to an absolute path outside the repository root (reachable for `files`-gathered declarations); found by the T-CHK-18 implementer | T-CHK-11 |
 
 ## Tasks
@@ -67,7 +69,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | [T-CHK-10](tasks/T-CHK-10-for-of-head-binding-kinds.md) | `for…of` heads decode their binding kind: `var` is TSL-E231, a mutable `let` head is proved or refused (found by T-CHK-09) | S |
 | [T-CHK-11](tasks/T-CHK-11-record-identity-by-structure.md) ★ | Record identity keyed by the full structural type (field names, types, `readonly`, optionality): distinct declarations with deterministic names, or a refusal; Node-vs-Lean regression tests (found by T-BLT-10; filed under PROTOCOL §6.5) | M |
 | [T-CHK-12](tasks/T-CHK-12-project-outside-repo-root.md) | A project outside the repository root is refused `TSL-E005` (located, CCR-EL-199) instead of throwing; sweep of project and span loading throws; ordered after T-CHK-07 and the open editors of spec 008 (V8) | S |
-| [T-CHK-13](tasks/T-CHK-13-panic-sweep-hardening.md) | Panic-sweep hardening: name the 7 sites the bounded sweep misses, disprove or fix the 17 argued survivors, gate the exhaustive run (low priority; filed under PROTOCOL §6.5) | M |
+| [T-CHK-13](tasks/T-CHK-13-panic-sweep-hardening.md) | Panic-sweep hardening: name the 7 sites the bounded sweep misses, disprove or fix the 17 argued survivors, gate the exhaustive run; also (C09.37) a panic in `collectTypeDecls` refuses one declaration, not the project (low priority; filed under PROTOCOL §6.5) | M |
 | [T-CHK-14](tasks/T-CHK-14-type-parameter-defaults.md) ★ | Type-parameter defaults are read through the adapter (`defaultType`), dependent defaults substituted; Node-vs-Lean rows; regenerated artifacts explained; fixes an over-refusal that changes acceptance (found by T-CHK-05; filed under PROTOCOL §6.5) | M |
 | [T-CHK-15](tasks/T-CHK-15-hygiene-seam-hardening.md) | Harden the hygiene seam: close the three surviving gate mutations and the pre-existing evasions; the self-test reads the script\'s real rule list (found by T-CHK-07; filed under PROTOCOL §6.5) | M |
 | [T-CHK-17](tasks/T-CHK-17-externals-params-fixtures.md) | Pin recorded external parameters on fixed-then-rest, tuple rest, `this`, destructured and default shapes (found by the T-CHK-08 reviewer; filed under PROTOCOL §6.5) | S |
@@ -88,6 +90,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | [T-CHK-34](tasks/T-CHK-34-clause-that-cannot-complete-is-not-a-fallthrough.md) | A switch clause that cannot reach its end through a `try` or a nested `switch` is not refused as a fall-through (found by the T-CHK-32 implementer; filed under PROTOCOL §6.5) | S |
 | [T-CHK-35](tasks/T-CHK-35-numeric-literal-past-double-range.md) | A numeric literal past the double range (`1e999`) is lowered or refused by name, not a checker panic (found by the T-CHK-33 implementer; filed under PROTOCOL §6.5) | S |
 | [T-CHK-36](tasks/T-CHK-36-try-leaving-only-by-loop-jump-does-not-elaborate.md) | A `try` that leaves only by a loop jump is emitted so that the Lean elaborates (found by the T-CHK-34 implementer; filed under PROTOCOL §6.5) | S |
+| [T-CHK-37](tasks/T-CHK-37-sibling-declarator-is-not-collateral.md) | A refused or panicked declarator never takes its sibling declarators of the same statement with it, in the lowering and in the trust scan (found by the T-CHK-35 implementer; filed under PROTOCOL §6.5) | S |
 | [T-CHK-EXIT](tasks/T-CHK-EXIT-chk-exit.md) | Exit gate, deletion check, test replacement, glossary | S |
 
 ★ `priority: critical-path` (soundness-bearing).

@@ -28,7 +28,7 @@ adrs: []
 evidence: []
 ccr: null
 decision: [D-09]
-findings: [C09.11]
+findings: [C09.11, C09.37]
 fulfils: []
 relates: [T-CHK-04, T-CHK-07, T-CHK-05, T-CHK-14]
 ---
@@ -50,6 +50,7 @@ relates: [T-CHK-04, T-CHK-07, T-CHK-05, T-CHK-14]
 
 ## Findings addressed
 - C09.11: closed.
+- C09.37: closed (amendment below).
 
 ## Decision
 - D-09 enforcement (ii) and T-CHK-04's `certain` rule: a contained native read that panics is refused or leaves the lowered fragment byte-identical; never "nothing there".
@@ -90,6 +91,7 @@ relates: [T-CHK-04, T-CHK-07, T-CHK-05, T-CHK-14]
 - [ ] Adapter fixtures: the named-import `succeed` case and the two-type-argument const-form port case exist in the sweep and in `adapter-effect.test.ts`; the `effect.ts` injection mutant (libCall -> extCall) and M4b each fail them by name (recorded), mutated lines restored.
 - [ ] Added default-suite wall time is recorded and stays under 10 s over today's sweep.
 - [ ] Byte-identical: goldens `--check`, corpus `--check`, census `cmp`.
+- [ ] (C09.37, amendment below) A contained panic of any other `certain` read in `collectTypeDecls` refuses the one declaration `TSL-E241` and every other declaration and module of the project is still extracted; the sweep no longer accepts a throw out of `extractProgram` as an outcome.
 - [ ] `pnpm check` exits 0
 - [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`)
 
@@ -104,6 +106,15 @@ relates: [T-CHK-04, T-CHK-07, T-CHK-05, T-CHK-14]
 
 ## Amendment (2026-10-05, `[claude-filer21]`): empty-tuple fixtures in the sweep
 - T-CHK-20 fixes the trust scan's panic on the `[]` expression node (`emptyLit(): [] { return [] }`, `const e: [] = []`) and pins it in its own test. This task adds both inputs to the `panic` fixture family (with a sibling declaration that must still be extracted) so the sweep faults every read on that path, and extends `BARE`/`UNREACHED` only with a stated reason. Mutation: removing the containment T-CHK-20 adds fails the sweep by name; a skipped node treated as clean also fails.
+
+## Amendment (2026-10-10, `[claude-filer-chk35-gaps]`): a panic in `collectTypeDecls` refuses one declaration, not the project
+Filed under PROTOCOL §6.5 from the T-CHK-35 implementer's handoff, "Open" (a). T-CHK-35 (now merged before this task: it is in `depends_on`) makes `collectTypeDecls` (`packages/front/src/types.ts`) contain ONE panic, the native `+Inf`/`-Inf` marshalling panic (`InfiniteLiteralTypeError`): it rolls the pass back, sets the offending declaration aside, re-runs, and refuses that declaration `TSL-E218`. Any OTHER contained panic that reaches one of the `certain` reads of the type-declaration collection and mapping (the generic `the checker panicked on a query whose answer the lowering needs` error of `tsapi.ts#certain`) still throws out of `extractProgram`, and every declaration of every module is lost.
+- **Reproduced 2026-10-10 on main at 73cad51f** with `probeNativeReads` (the sweep's seam; no natural input is known, the infinite literal was the only one): two modules, `export interface P { readonly a: number | null }; export type U = P | string; export const f = (x: number): number => x + 1` and `export const g = (x: number): number => x * 2`. A panic thrown at the first contained read made from `types.ts` (the `symbolAt(nameNode)` of `collectTypeDecls`, `types.ts:1878`) ends `extractProgram` with a thrown error and no outcome for `f` or `g`. The same panic at the first contained read made from `lower/expr.ts` (`lowerIdentifier`) gives exactly one `TSL-E241` (`f` refused) with `g`, `P` and `U` untouched. So a panic in the lowering is contained per declaration and one in the type collection is not.
+- **Why it matters to this task.** `lower-panic.test.ts` records `threw` ("the extraction itself threw (collecting the type declarations): loud, as the raw checker was") and accepts it as a refusal. That was the T-CHK-04 contract; it holds a hole: every `types.ts` read the sweep faults and finds "loud" would, in production, lose the whole project. The survivor and named-kill work above must not rely on it.
+- **Goal 5.** The T-CHK-35 set-aside-and-retry generalises: any panic from a `certain` read inside `collectTypeDecls` (and its callees reached from the collection pass) sets the declaration being collected aside, re-runs the pass, and refuses that declaration `TSL-E241` located at it with the query named, once the pass succeeds; the declarations that name it are refused the same way as the T-CHK-35 dependents (a type that only names the set-aside one). The project survives. `InfiniteLiteralTypeError` keeps its `TSL-E218`, decided by class, not by message.
+- **Deliverables.** (a) The generalisation in `types.ts` (reuse T-CHK-35's `CollectProgress`; decide in the handoff whether the classification is by a typed error thrown by `certain`, as `InfiniteLiteralTypeError`, or by catching the generic one at the declaration boundary; a catch-all that also swallows a lowering bug is not acceptable). (b) The `threw` outcome of `lower-panic.test.ts` becomes a violation for the `types.ts` sites (an extraction that throws is a failed sweep entry, named by site), with a check that the refused declaration is the one the read belongs to and that an unrelated declaration of the same module and another module are extracted byte-identical. (c) The reproduction above as a unit case in `panic-survivors.test.ts` (inject at the first `types.ts` contained read; assert one `TSL-E241` and `g` extracted).
+- **Mutation.** Remove the retry for the generic panic (project lost again), widen it to also swallow a non-panic error, set aside the wrong declaration: each fails a named test; report killed/survivors. The 7 named `types.ts` sites above (614, 1001, 1018, 1465, 1662, 1670 by line text) are exactly the reads this makes refuse instead of throw: their named-kill entries assert the new behaviour.
+- **touches** needs no new path (`types.ts`, `lower-panic.test.ts`, `panic-survivors.test.ts` are listed); if the typed error needs a new class in `tsapi.ts`, add that path as a PROTOCOL §6.3 amendment and order it by a plan commit (V8) before editing.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
