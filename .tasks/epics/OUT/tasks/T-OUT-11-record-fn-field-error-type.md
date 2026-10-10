@@ -3,9 +3,9 @@ id: T-OUT-11
 title: "A function that calls a record field of function type is emitted generic in `ε` while the field's Lean type is `JsResult TslValue _`: Lean rejects it (`Type mismatch`), translation reports 0 refused"
 phase: OUT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-OUT-11
+claimed_at: 2026-10-10T10:46Z
 size: S
 priority: normal
 depends_on: [T-FLOW-17]
