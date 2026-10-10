@@ -14,6 +14,16 @@ export interface MaybeHolder {
   readonly k: number
 }
 
+export type Fns = ReadonlyArray<Fn>
+
+export interface Aliased {
+  readonly fs: Fns
+}
+
+export interface Named {
+  readonly m: ReadonlyMap<string, Fn>
+}
+
 export interface Last {
   readonly a: number
   readonly z: Fn
@@ -115,6 +125,14 @@ export const pairFirst = (o: Pair, n: number): number => {
   return f(n)
 }
 
+// A field whose type reaches a function through an alias, and through a map: the read alone meets the `TslValue` field.
+export const viaAliased = (o: Aliased, n: number): number => {
+  const fs = o.fs
+  const f = fs[0]
+  return f === undefined ? -1 : f(n)
+}
+export const viaMapField = (o: Named): ReadonlyMap<string, Fn> => o.m
+
 // ---- the other direction: a function typed under the function's own error type is written into a field ---------------------------
 export const storeParam = (f: Fn, n: number): Holder => ({ g: f, k: n })
 export const storeParamLambda = (f: Fn, n: number): Holder => ({ g: (x) => f(x) + n, k: 1 })
@@ -132,6 +150,8 @@ export const storeInferredLocal = (n: number): Holder => {
 export const storeTernary = (f: Fn, n: number): Holder => ({ g: n > 0 ? f : dbl, k: 1 })
 export const storeUpdate = (o: Holder, f: Fn): Holder => ({ ...o, g: f })
 export const callsStore = (f: Fn, n: number): number => storeParam(f, n).k + 1
+// A local function CALLED to give a number written into a field is not a function written into it.
+export const buildsFromCall = (f: Fn, n: number): Holder => ({ g: dbl, k: f(n) })
 // Not a function typed under the function's own error type: a lambda that closes over numbers only, a module function.
 export const storeLambda = (n: number): Holder => ({ g: (x) => x + n, k: 1 })
 export const storeModuleFn = (n: number): Holder => ({ g: inc, k: n })
@@ -160,6 +180,9 @@ export const viaMake = (n: number): number => {
   return g(n)
 }
 export const viaPlain = (n: number): number => PLAIN(n)
+
+// A caller of a thrower is a TslValue function with no record in sight (the thrown-value closure, unchanged).
+export const callsThrower = (n: number): number => thrower(n) + 1
 
 // ---- the controls: no function-typed field is read -------------------------------------------------------------------------------
 export const readsOther = (o: Holder, n: number): number => o.k + n
@@ -241,3 +264,9 @@ export const storedIntoArray = (n: number): number => {
   const g = fs[0]
   return g === undefined ? -1 : g(n)
 }
+export const aliasedApplied = (n: number): number => viaAliased({ fs: [inc] }, n)
+export const buildsFromCallApplied = (n: number): number => {
+  const h = buildsFromCall(inc, n)
+  return h.k
+}
+export const callsThrowerApplied = (n: number): number => callsThrower(n)
