@@ -3,7 +3,7 @@ id: T-OUT-13
 title: "A module constant that names a module function as a value (`const HANDLER = ENABLED ? dbl : undefined`) is emitted before the function: Lean `Unknown identifier`, translation reports 0 refused"
 phase: OUT
 lane: translate
-status: claimed
+status: in-progress
 owner: impl-out13
 claimed_at: 2026-10-10T15:44Z
 size: S
@@ -16,6 +16,7 @@ touches:
   - "packages/translate/src/lean-names.ts"
   - "packages/translate/test/constant-names-function.test.ts"
   - "packages/translate/test/fixtures/constant-names-function/**"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []

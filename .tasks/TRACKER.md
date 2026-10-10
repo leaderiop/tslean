@@ -17,9 +17,9 @@
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 72 % |
 | [CLAIM](epics/CLAIM/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 70 % |
 | [CHK](epics/CHK/README.md) | 15 | 2 | 0 | 0 | 0 | 0 | 25 | 0 | 42 | 60 % |
-| [OUT](epics/OUT/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 11 | 0 | 15 | 88 % |
+| [OUT](epics/OUT/README.md) | 3 | 0 | 1 | 0 | 0 | 0 | 11 | 0 | 15 | 88 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 63 | 4 | 0 | 0 | 0 | 0 | 150 | 0 | 217 | 77 % |
+| **all** | 63 | 3 | 1 | 0 | 0 | 0 | 150 | 0 | 217 | 77 % |
 
 Sizes: S = 129, M = 66, L = 22 · remaining effort ≈ 58.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -278,7 +278,7 @@ _None._
 | C10.7 | **Crash (emitter throw on valid TypeScript).** `emitSpreadMerge` folds the sources left t… | T-OUT-08 (`done`) | closed |
 | C10.8 | **Ill-typed Lean, no refusal (loud).** A function that applies a function value read from… | T-OUT-11 (`done`) | closed |
 | C10.9 | **Wrong source-map line (no wrong value).** `assembleFunctions#place` records `sites.set(… | T-OUT-12 (`done`) | closed |
-| C10.10 | **Ill-typed Lean, no refusal (loud).** A module constant whose initialiser names a module… | T-OUT-13 (`claimed`) | open |
+| C10.10 | **Ill-typed Lean, no refusal (loud).** A module constant whose initialiser names a module… | T-OUT-13 (`in-progress`) | open |
 | C10.11 | **Ill-typed Lean, no refusal (loud).** A record literal with a block-bodied lambda field … | T-OUT-14 (`todo`) | open |
 | C11.1 | Four ownership helpers decide differently which subexpressions pass a value through: `isA… | T-FLOW-10 (`done`), T-SRC-03 (`done`), T-SRC-04 (`done`) | closed |
 | C11.2 | The set of primitive type kinds is declared four times. | T-SRC-02 (`done`) | closed |
@@ -528,7 +528,7 @@ T-CHK-13 → T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T
 | [T-PIPE-04](epics/PIPE/tasks/T-PIPE-04-verify-pipeline.md) | One verify pipeline: type-valid extraction is the only extraction, and the corpus and project targets share every step | `done` | impl-T-PIPE-04 | L | soundness | W9 | T-PIPE-03, T-OUT-02, T-VAL-04, T-P2-55 | D-07, D-10, D-12 | C07.1, C07.5, C07.6, C07.8 | T-P2-58 |
 | [T-PIPE-05](epics/PIPE/tasks/T-PIPE-05-drt-through-pipeline.md) | DRT through the pipeline: corpusFunctions and buildOracle move to pipeline/drt-corpus.ts, and drt tests stop importing cli | `done` | impl-T-PIPE-05 | S |  | W10 | T-PIPE-04, T-RUN-01 | D-07, D-10, D-12 | C07.7 | — |
 | [T-PIPE-06](epics/PIPE/tasks/T-PIPE-06-converge-lean-consumers.md) | Every Lean consumer goes through the `cli/src/lean` leaf module; check step 82 enforces L1–L5 | `todo` | — | S |  | W26 | T-CLAIM-05, T-OUT-03, T-CHK-07, T-FLOW-07, T-RUN-04, T-P4-07, T-RUN-05, T-PIPE-09, T-CHK-13, T-VAL-06 | D-07, D-10, D-12 | C07.2 | — |
-| [T-PIPE-07](epics/PIPE/tasks/T-PIPE-07-untyped-extraction-callers.md) | Type-valid extraction is the only extraction outside the front: scripts and package tests leave the untyped extractProgram, and a gate fails on a new caller | `todo` | — | L |  | W28 | T-OUT-11, T-CHK-12, T-CHK-27, T-PIPE-04, T-PIPE-06, T-TRK-03, T-TRK-06, T-OUT-05, T-FLOW-19, T-RUN-06, T-RUN-11, T-CHK-22, T-CHK-32, T-CHK-33 | D-07, D-10, D-12 | C07.11 | — |
+| [T-PIPE-07](epics/PIPE/tasks/T-PIPE-07-untyped-extraction-callers.md) | Type-valid extraction is the only extraction outside the front: scripts and package tests leave the untyped extractProgram, and a gate fails on a new caller | `todo` | — | L |  | W28 | T-OUT-11, T-OUT-13, T-CHK-12, T-CHK-27, T-PIPE-04, T-PIPE-06, T-TRK-03, T-TRK-06, T-OUT-05, T-FLOW-19, T-RUN-06, T-RUN-11, T-CHK-22, T-CHK-32, T-CHK-33 | D-07, D-10, D-12 | C07.11 | — |
 | [T-PIPE-08](epics/PIPE/tasks/T-PIPE-08-pin-verify-pipeline-mutation-survivors.md) | Pin the two verify-pipeline mutation survivors: absolute paths are made relative, and a failing second corpus build fails the step | `done` | impl-T-PIPE-08 | S |  | W10 | T-PIPE-04 | D-07 | C07.12 | — |
 | [T-PIPE-09](epics/PIPE/tasks/T-PIPE-09-harden-drt-command-and-seam-tests.md) | Harden the tests T-PIPE-05 left with surviving mutations: the drt command's oracle-build exit code, the profile arithmetic, and seam rule (c); refresh two stale comments | `done` | impl-T-PIPE-09 | S |  | W11 | T-PIPE-05 | D-07, D-12 | C07.13 | — |
 | [T-PIPE-10](epics/PIPE/tasks/T-PIPE-10-fs-free-golden-reader-in-tsir.md) | One golden reader: an fs-free TSIR golden decoder in @ts-lean/tsir replaces the translate tests' private copy and the duplicated goldenFileName | `done` | impl-T-PIPE-10 | S |  | W11 | T-PIPE-05 | D-07, D-12 | C07.14 | — |
@@ -613,7 +613,7 @@ T-CHK-13 → T-CHK-14 → T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T
 | [T-OUT-10](epics/OUT/tasks/T-OUT-10-smt-symbol-vs-tsir-id-review.md) | Verify that smt/names.ts decodeSymbol can never confuse a TSIR id with an SMT symbol (round-trip property test, fix if not) | `done` | impl-T-OUT-10 | S | soundness | W19 | T-OUT-05, T-RUN-05 | D-05, D-10 | C05.3 | — |
 | [T-OUT-11](epics/OUT/tasks/T-OUT-11-record-fn-field-error-type.md) | A function that calls a record field of function type is emitted generic in `ε` while the field's Lean type is `JsResult TslValue _`: Lean rejects it (`Type mismatch`), translation reports 0 refused | `done` | impl-T-OUT-11 | S |  | W25 | T-FLOW-17 | D-05 | C10.8 | — |
 | [T-OUT-12](epics/OUT/tasks/T-OUT-12-multi-line-constant-line-sites.md) | A module constant whose initialiser needs a `do` block shifts the `leanLine` of every later declaration: the outcomes and the source map point into the constant's body | `done` | claude-out12-implementer | S |  | W25 | T-FLOW-17 | D-05 | C10.9 | — |
-| [T-OUT-13](epics/OUT/tasks/T-OUT-13-constant-before-function-value.md) | A module constant that names a module function as a value (`const HANDLER = ENABLED ? dbl : undefined`) is emitted before the function: Lean `Unknown identifier`, translation reports 0 refused | `claimed` | impl-out13 | S |  | W26 | T-FLOW-17, T-OUT-11, T-OUT-12 | D-05 | C10.10 | — |
+| [T-OUT-13](epics/OUT/tasks/T-OUT-13-constant-before-function-value.md) | A module constant that names a module function as a value (`const HANDLER = ENABLED ? dbl : undefined`) is emitted before the function: Lean `Unknown identifier`, translation reports 0 refused | `in-progress` | impl-out13 | S |  | W26 | T-FLOW-17, T-OUT-11, T-OUT-12 | D-05 | C10.10 | — |
 | [T-OUT-14](epics/OUT/tasks/T-OUT-14-constant-record-lambda-field.md) ★ | A record literal whose block-bodied lambda field is followed by another field does not parse in Lean when it is a module constant, a call or method-call argument, an array element, a nested field, a conditional arm or an assigned value (`unexpected identifier; expected '}'`): translation reports 0 refused | `todo` | — | S |  | W38 | T-OUT-11, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-CHK-25, T-FLOW-25, T-FLOW-26, T-FLOW-27 | D-05 | C10.11 | — |
 | [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) ★ | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W39 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06, T-OUT-07, T-OUT-08, T-OUT-09, T-OUT-10, T-OUT-11, T-OUT-12, T-OUT-13, T-OUT-14 | D-05, D-10 | — | — |
 
