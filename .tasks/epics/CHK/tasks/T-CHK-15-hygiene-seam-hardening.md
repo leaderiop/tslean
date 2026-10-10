@@ -3,9 +3,9 @@ id: T-CHK-15
 title: "Harden the hygiene seam: close the planted-case gaps (non-src test seam, look-alike adapter file, optional brand) and the pre-existing evasions (dynamic imports, any-views, withApi raw checker, computed seam access, module augmentation); the self-test reads the script's real rule list"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-chk15
+claimed_at: 2026-10-10T23:21:33Z
 size: M
 priority: normal
 depends_on: [T-CHK-07, T-CHK-12, T-CHK-13, T-CHK-14, T-FLOW-08, T-CHK-16]
