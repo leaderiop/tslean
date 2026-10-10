@@ -270,3 +270,32 @@ export const buildsFromCallApplied = (n: number): number => {
   return h.k
 }
 export const callsThrowerApplied = (n: number): number => callsThrower(n)
+
+// ---- a DECLARED thrown type does not escape it: the field is `_ -> JsResult TslValue _` whatever the function throws -----------------
+export interface Err {
+  readonly _tag: "Err"
+  readonly code: number
+}
+export const typedRead = (o: Holder, n: number): number => {
+  const g = o.g
+  if (n < 0) throw { _tag: "Err", code: n } as Err
+  return g(n)
+}
+export const typedStore = (f: Fn, n: number): number => {
+  if (n < 0) throw { _tag: "Err", code: n } as Err
+  const o: Holder = { g: f, k: 0 }
+  return n + o.k
+}
+export const typedPlain = (n: number): number => {
+  if (n < 0) throw { _tag: "Err", code: n } as Err
+  return n
+}
+export const typedReadApplied = (n: number): number => typedRead({ g: dbl, k: 0 }, n)
+export const typedStoreApplied = (n: number): number => typedStore(dbl, n)
+export const typedCaught = (n: number): number => {
+  try {
+    return typedReadApplied(n)
+  } catch (e) {
+    return -1
+  }
+}

@@ -66,6 +66,8 @@ const ROWS: readonly Row[] = [
   ...[3, 0].flatMap((n) => [{ fn: "aliasedApplied", args: [n] }, { fn: "buildsFromCallApplied", args: [n] }]),
   { fn: "callsThrowerApplied", args: [2] },
   { fn: "callsThrowerApplied", args: [-2] },
+  // a DECLARED thrown type: the reader and the writer are TslValue too, and Node's thrown record is compared
+  ...[3, -2].flatMap((n) => [{ fn: "typedReadApplied", args: [n] }, { fn: "typedStoreApplied", args: [n] }, { fn: "typedCaught", args: [n] }]),
   // the closure of the program: a caller of a caller of a reader
   ...[3, 0].map((n) => ({ fn: "callerOfReader", args: [n] })),
   // the controls: generic functions, with and without a record in sight
@@ -75,7 +77,7 @@ const ROWS: readonly Row[] = [
 ]
 
 const GENERIC = ["dbl", "inc", "noRecord", "readsOther", "buildsOnly", "builtApplied", "plain", "otherRead", "storeLambda", "storeModuleFn", "storeIntoArray", "storedIntoArray", "viaPlain", "PLAIN", "HOLDER", "buildsFromCall", "buildsFromCallApplied"]
-const FIXED = ["viaLocal", "viaTypedLocal", "viaOptional", "viaOptionalEarly", "viaMap", "viaLambdaMap", "returned", "returnedLocal", "viaNested", "viaClosure", "viaLoop", "viaThrowing", "viaThrowingField", "callsReader", "callsReaderTwice", "callerOfReader", "localDbl", "typedLocalInc", "optionalPresent", "optionalAbsent", "earlyPresent", "earlyAbsent", "mapDbl", "lambdaMapDbl", "returnedApplied", "returnedLocalApplied", "nestedDbl", "closureDbl", "loopInc", "throwingOk", "throwingThrows", "fieldThrows", "manyFirst", "manyLoop", "pairFirst", "manyFirstApplied", "manyEmpty", "manyLoopApplied", "pairFirstApplied", "storeParam", "storeParamLambda", "storeTypedLocal", "storeInferredLocal", "storeTernary", "storeUpdate", "callsStore", "storedParam", "storedParamLambda", "storedTypedLocal", "storedInferredLocal", "storedTernary", "storedUpdate", "storedViaCaller", "storedLambda", "storedModuleFn", "viaFromField", "viaChained", "viaFields", "viaMake", "viaAliased", "viaMapField", "aliasedApplied", "callsThrower", "callsThrowerApplied", "FROM_FIELD", "CHAINED", "FIELDS", "MAKE"]
+const FIXED = ["viaLocal", "viaTypedLocal", "viaOptional", "viaOptionalEarly", "viaMap", "viaLambdaMap", "returned", "returnedLocal", "viaNested", "viaClosure", "viaLoop", "viaThrowing", "viaThrowingField", "callsReader", "callsReaderTwice", "callerOfReader", "localDbl", "typedLocalInc", "optionalPresent", "optionalAbsent", "earlyPresent", "earlyAbsent", "mapDbl", "lambdaMapDbl", "returnedApplied", "returnedLocalApplied", "nestedDbl", "closureDbl", "loopInc", "throwingOk", "throwingThrows", "fieldThrows", "manyFirst", "manyLoop", "pairFirst", "manyFirstApplied", "manyEmpty", "manyLoopApplied", "pairFirstApplied", "storeParam", "storeParamLambda", "storeTypedLocal", "storeInferredLocal", "storeTernary", "storeUpdate", "callsStore", "storedParam", "storedParamLambda", "storedTypedLocal", "storedInferredLocal", "storedTernary", "storedUpdate", "storedViaCaller", "storedLambda", "storedModuleFn", "viaFromField", "viaChained", "viaFields", "viaMake", "viaAliased", "viaMapField", "aliasedApplied", "callsThrower", "callsThrowerApplied", "typedRead", "typedStore", "typedReadApplied", "typedStoreApplied", "typedCaught", "FROM_FIELD", "CHAINED", "FIELDS", "MAKE"]
 
 function run(f: Fn, args: readonly unknown[]): { readonly threw: true; readonly value: unknown } | { readonly value: unknown } {
   try {
@@ -136,6 +138,14 @@ describe("a function that reads a function value out of a record field has the e
     const oracle = new Map(translation.oracle.map((e) => [e.key, e]))
     for (const name of FIXED.filter((n) => !isConstant(n))) expect({ name, throws: oracle.get(id(name))?.throws }).toEqual({ name, throws: "opaque" })
     for (const name of GENERIC.filter((n) => !isConstant(n))) expect({ name, throws: oracle.get(id(name))?.throws }).toEqual({ name, throws: null })
+    // A function that throws a DECLARED record and meets no function field keeps that type; one that meets a field does not.
+    expect(errorTypeOf(translation, "typedPlain")).toBeTypeOf("object")
+    expect(index.fixedError(id("typedPlain"))).toBe(true)
+    expect(index.meetsFunctionField(id("typedPlain"))).toBe(false)
+    expect(index.meetsFunctionField(id("typedRead"))).toBe(true)
+    expect(index.meetsFunctionField(id("typedReadApplied"))).toBe(true)
+    expect(index.meetsFunctionField(id("viaThrowing"))).toBe(true)
+    expect(index.meetsFunctionField(id("callsThrower"))).toBe(false)
     expect(index.throws(id("viaLocal"))).toBe(false)
     expect(index.throws(id("viaThrowing"))).toBe(true)
   })
@@ -166,7 +176,7 @@ describe("a function that reads a function value out of a record field has the e
     const guards = ROWS.map((row) => guardFor(row, exports[row.fn] as Fn, generic))
     // The rows cover every entry point of the fixture (each function that takes numbers only).
     const covered = new Set(ROWS.map((r) => r.fn))
-    const helpers = new Set(["thrower", "dbl", "inc", "noRecord", "buildsOnly", "storeLambda", "storeModuleFn", "storeTypedLocal", "storeInferredLocal", "PLAIN", "buildsFromCall", "callsThrower"])
+    const helpers = new Set(["thrower", "dbl", "inc", "noRecord", "buildsOnly", "storeLambda", "storeModuleFn", "storeTypedLocal", "storeInferredLocal", "PLAIN", "buildsFromCall", "callsThrower", "typedPlain"])
     for (const f of mod.functions) if (f.params.every((p) => p.type.k === "num")) expect(covered.has(f.name) || helpers.has(f.name), f.name).toBe(true)
     const result = await lean(program(mod, guards))
     expect(result.output).not.toContain("error")

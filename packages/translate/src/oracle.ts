@@ -102,7 +102,7 @@ function codecOf(type: TsirType, ctx: OracleCtx): { readonly enc: string; readon
 
 /** The thrown type an oracle reports, from the emitter's error type. */
 function thrownOf(fn: TsirFunction, view: OracleView): TsirType | "opaque" | null {
-  const kind = errorTypeOf(fn, view.index.fixedError(fn.id as string))
+  const kind = errorTypeOf(fn, view.index.fixedError(fn.id as string), view.index.meetsFunctionField(fn.id as string))
   if (kind === "generic") return null
   if (kind === "opaque") return "opaque"
   return fn.throws

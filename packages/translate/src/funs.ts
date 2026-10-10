@@ -62,7 +62,8 @@ export interface ConstantEmission {
  * function that reads a function value out of a record field, or writes one into it: a record shape is a plain
  * `structure` with no `ε`, so the field is `_ → JsResult TslValue _` and only a `TslValue`-typed function meets it
  * (T-OUT-11). */
-export function errorTypeOf(fn: TsirFunction, fixed: boolean): ErrorType {
+export function errorTypeOf(fn: TsirFunction, fixed: boolean, meetsField = false): ErrorType {
+  if (meetsField) return "opaque"
   if (fn.throws === null) return fixed ? "opaque" : "generic"
   if (fn.throws.k === "ref") return { declared: fn.throws }
   return "opaque"
@@ -111,7 +112,7 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
   const reassigned = assignedOuterLocals(fn.body, names.local, (call) => writeBacksOf(call, program)).filter((name) => paramNames.has(name))
   const mutatedNames = mutated.map((id) => names.local(id) || fn.params.find((p) => String(p.id) === id)!.name)
   const locals = new Map<string, TsirType>()
-  const kind = errorTypeOf(fn, program.fixedError(fn.id as string))
+  const kind = errorTypeOf(fn, program.fixedError(fn.id as string), program.meetsFunctionField(fn.id as string))
   const errorType = errorTypeText(kind, program, lean)
   // Backward mode: the throw channel carries the parameters' post-state, `E × P`, and the result is `R × P`.
   const postType = mutated

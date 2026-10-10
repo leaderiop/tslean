@@ -91,6 +91,9 @@ export interface ProgramIndex {
    * or it reads a function value out of a record field, or writes one typed under its own `ε` into it (a plain
    * `structure` cannot be generic in `ε`, so the field is `_ → JsResult TslValue _`), closed over call and value edges across modules (T-OUT-11). A superset of `throws`. */
   fixedError(fn: string): boolean
+  /** The declaration meets a function-typed record field itself or through a callee that does (the part of `fixedError` that
+   * overrides a DECLARED thrown type too: a record shape's field is `_ → JsResult TslValue _`, whatever the function throws). */
+  meetsFunctionField(fn: string): boolean
   /** An `extCall` reachable over call and value edges, across modules. */
   reachesExternal(fn: string): boolean
   /** Every `extCall` of the module's functions and constants. */
@@ -406,19 +409,22 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
   // Fixed error type: a thrower, or a declaration (function or constant) that meets a function-typed record field,
   // closed over calls and reads of functions AND constants: a constant of a function type is `_ → JsResult ε _` with an
   // auto-bound `ε`, so a function that reads a fixed constant, and a constant that reads one, are fixed too (T-OUT-11).
-  const fixed = new Set(throwers)
   const everyDeclaration = sorted.flatMap((m): readonly Declaration[] => [...m.functions, ...m.constants])
-  for (const decl of everyDeclaration) if (meetsFunctionField(decl, types)) fixed.add(decl.id as string)
-  for (let changed = true; changed; ) {
-    changed = false
-    for (const decl of everyDeclaration) {
-      const id = decl.id as string
-      if (!fixed.has(id) && callsAndReads(id).some((c) => fixed.has(c))) {
-        fixed.add(id)
-        changed = true
+  const closeOver = (seed: Set<string>): Set<string> => {
+    for (let changed = true; changed; ) {
+      changed = false
+      for (const decl of everyDeclaration) {
+        const id = decl.id as string
+        if (!seed.has(id) && callsAndReads(id).some((c) => seed.has(c))) {
+          seed.add(id)
+          changed = true
+        }
       }
     }
+    return seed
   }
+  const fieldFixed = closeOver(new Set(everyDeclaration.filter((decl) => meetsFunctionField(decl, types)).map((decl) => decl.id as string)))
+  const fixed = closeOver(new Set([...throwers, ...fieldFixed]))
   const facts: ProgramFacts = {
     types,
     constants: new Map(sorted.flatMap((m) => m.constants.map((c) => [c.id as string, c.type] as const))),
@@ -471,6 +477,7 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
     emitOrder,
     throws: (fn) => throwers.has(fn),
     fixedError: (fn) => fixed.has(fn),
+    meetsFunctionField: (fn) => fieldFixed.has(fn),
     reachesExternal: (fn) => reach.has(fn),
     externalUses,
     facts,
