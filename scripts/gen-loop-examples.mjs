@@ -27,7 +27,8 @@ import { spawn, spawnSync } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
-import { extractProgram } from "../packages/front/src/extract.ts"
+import { ProjectRefused, formatDiagnostic } from "../packages/cli/src/corpus.ts"
+import { extractTypeValid } from "../packages/cli/src/pipeline/extract.ts"
 import { translate } from "../packages/translate/src/index.ts"
 
 const REL = "packages/translate/test/fixtures/loops/input.ts"
@@ -53,7 +54,7 @@ const afterHeader = (text) => {
 }
 
 export async function buildEmittedLoops() {
-  const { program, outcomes } = await extractProgram(TSCONFIG, { repoRoot: resolve(".") })
+  const { program, outcomes } = await extractTypeValid(TSCONFIG, resolve("."))
   const refused = outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")
   if (refused.length > 0) throw new Error(`gen-loop-examples: refused declarations: ${refused.map((o) => o.decl).join(", ")}`)
   const mod = program.modules.find((m) => m.path === REL)
@@ -222,7 +223,16 @@ async function nodeChecks() {
 
 async function main() {
   const check = process.argv.includes("--check")
-  const text = await buildEmittedLoops()
+  let text
+  try {
+    text = await buildEmittedLoops()
+  } catch (error) {
+    // The loop examples are extracted type-valid (T-PIPE-07): an ill-typed example has no emission.
+    if (!(error instanceof ProjectRefused)) throw error
+    console.error(`gen-loop-examples: ${error.what}: ${error.diagnostics.length} error diagnostic(s)`)
+    for (const d of error.diagnostics) console.error(`  ${formatDiagnostic(d)}`)
+    return 1
+  }
   if (!check) {
     writeFileSync(OUT, text, "utf8")
     console.log(`gen-loop-examples: wrote ${OUT}`)

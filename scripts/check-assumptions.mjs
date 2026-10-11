@@ -14,7 +14,8 @@ import { API } from "typescript/unstable/sync"
 import { SyntaxKind } from "typescript/unstable/ast"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { extractProgram } from "../packages/front/src/index.ts"
+import { ProjectRefused, formatDiagnostic } from "../packages/cli/src/corpus.ts"
+import { extractTypeValid } from "../packages/cli/src/pipeline/extract.ts"
 
 // Parser-only detection of external trust points: `JSON.parse` is the one
 // external call the syntactic scan can identify without import resolution
@@ -130,7 +131,16 @@ export function lintProgram(program, scan) {
  * every syntactic trust point is declared. Exit 0 clean, 1 on violations. */
 export async function main() {
   const repoRoot = resolve("fixtures")
-  const { program } = await extractProgram("tsconfig.json", { repoRoot })
+  let program
+  try {
+    ;({ program } = await extractTypeValid("tsconfig.json", repoRoot))
+  } catch (error) {
+    // The corpus is extracted type-valid (T-PIPE-07): an ill-typed corpus has no assumptions to compare.
+    if (!(error instanceof ProjectRefused)) throw error
+    console.error(`check-assumptions: ${error.what}: ${error.diagnostics.length} error diagnostic(s)`)
+    for (const d of error.diagnostics) console.error(`  ${formatDiagnostic(d, "fixtures")}`)
+    return 1
+  }
 
   const api = new API({ cwd: repoRoot })
   try {
