@@ -60,6 +60,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | C09.46 | **Coverage / fidelity.** The planner's inference differs from TypeScript's in three places (union argument, `T \| undefined`, inferred literal) | T-CHK-43 |
 | C09.47 | **Crash (latent).** Nine call spreads in `lower/module.ts` (found by T-CHK-16; closed by T-CHK-16 itself, the reviewer converted them) | T-CHK-16 |
 | C09.48 | **Performance.** `containFailure`'s whole-mapper checkpoint is quadratic in the declarations of a module (found by T-CHK-16) | T-CHK-45 |
+| C09.49 | **Crash (whole project, verify).** An overloaded function declaration yields one declaration row per signature under one id, and `verify` dies with a duplicate-declaration-id internal error; the current qadi cannot be censused | T-CHK-46 |
 | C09.18 | `declIdFor` falls back to an absolute path outside the repository root (reachable for `files`-gathered declarations); found by the T-CHK-18 implementer | T-CHK-11 |
 
 ## Tasks
@@ -107,6 +108,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | [T-CHK-42](tasks/T-CHK-42-field-callee-call.md) | A call whose callee reads a function-typed record field (`h.run(n)`) is lowered, or refused with an accurate code instead of `TSL-E213` (found by T-OUT-13) | S |
 | [T-CHK-43](tasks/T-CHK-43-mono-inference-agrees-with-typescript.md) | The planner's inference agrees with TypeScript's: a union argument, `T \| undefined`, an inferred literal (found by T-CHK-14) | M |
 | [T-CHK-45](tasks/T-CHK-45-lowering-linear-in-declarations.md) | Lowering is linear in the declarations of a module: `containFailure`'s whole-mapper checkpoint becomes a journal | M |
+| [T-CHK-46](tasks/T-CHK-46-overloaded-function-declaration-one-row.md) | An overloaded function declaration yields one declaration row, not one per signature: verify no longer dies with a duplicate declaration id | M |
 | [T-CHK-EXIT](tasks/T-CHK-EXIT-chk-exit.md) | Exit gate, deletion check, test replacement, glossary | S |
 
 ★ `priority: critical-path` (soundness-bearing).

@@ -27,6 +27,8 @@ Every consumer deletes its private copy: the three sentinel workarounds, four en
 | C04.6 | TS codec and Lean decoders agree only as far as real-Lean tests check | **T-VAL-02** (shared reject cases, golden mirror), **T-VAL-05** (forms rendered to Lean, conformance test) |
 | C04.7 | Latent defects: Map/Set encode as `{rec:[]}`, option-of-union decodes wrongly, alias records lose field order | **T-VAL-03** |
 | C04.8 | The T-VAL-05 throw-values fixture and test still say tuples are refused until T-CHK-06; tuple throws are uncompared with Node after it merges | T-VAL-07 |
+| C04.9 | The translator keeps six alias-chain walks outside the lens (`oracle.ts`, `expr.ts`, `shapes.ts`, `convert.ts`, `program.ts`, `type-decls.ts`) | T-VAL-08 |
+| C04.10 | D-04's deletion grep has two hits that are not workarounds (`SENTINEL_SPELLINGS` in `tsir/src/value.ts`; the front's D-09 property `retyped`) | T-VAL-09 |
 
 ## Task graph
 

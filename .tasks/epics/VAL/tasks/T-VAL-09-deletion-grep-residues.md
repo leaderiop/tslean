@@ -1,0 +1,72 @@
+---
+id: T-VAL-09
+title: "The D-04 deletion grep returns nothing: SENTINEL_SPELLINGS is renamed in tsir/value.ts and the 'retype' pattern no longer collides with the front's retyped"
+phase: VAL
+lane: process
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-VAL-05, T-VAL-07]
+human_gate: null
+touches:
+  - "packages/tsir/src/value.ts"
+  - "packages/tsir/test/value.test.ts"
+  - ".tasks/epics/VAL/README.md"
+kpis: []
+adrs: [ADR-EL-014]
+evidence: []
+ccr: null
+decision: [D-04, D-09]
+findings: [C04.10]
+fulfils: []
+relates: [T-BUG-03, T-VAL-01, T-SRC-03, T-VAL-EXIT]
+---
+
+# T-VAL-09 — The D-04 deletion grep returns nothing
+
+> **Filed under PROTOCOL §6.5** by the T-VAL-EXIT implementer (`[impl-val-exit]`), from the exit measurement of 2026-10-11 on `main` `f83f54bd`.
+
+## Goal
+`rg -n 'SENTINEL_SPELLINGS|unambiguous|retype|encodingInhabits|tslValueEncoder|ValueTypeContext|stringTyped|sentinelText|UNITS_CACHE|encodeValue|decodeValue' packages/*/src` (T-VAL-EXIT criterion 3, D-04 Verification) returns no line.
+
+## Why
+On `main` it returns two kinds of hit, neither a surviving workaround:
+- `packages/tsir/src/value.ts:269,288`: `SENTINEL_SPELLINGS`, the set `toJson` uses to write a sentinel-spelled string as `{utf16}` (T-BUG-03). T-VAL-01 deleted DRT's namesake; this is the one canonical rule (spec 009 section 1) and stays, but it carries a name the gate forbids. T-VAL-04 renamed three such innocent names for the same reason (`decodeValue` in reify, `encodeKeyAt`, `resolveType` in `decls.ts`); this is the fourth.
+- `packages/front/src/value-sources.ts` (9 hits), `packages/front/src/ownership/exact.ts` (2): the `retyped` property of an `is` value source (`acrossRetyping`, `retyped: true` for `assumeCast`), D-09's own vocabulary (Glossary "Value source"). D-04's pattern `retype` was written for DRT's `retype` function (deleted by T-VAL-01); as a substring it matches this unrelated property.
+
+## Findings addressed
+- C04.10: closed (gate wording and one name).
+
+## Decision
+- D-04 Verification (the grep) and D-09 (`retyped` is a named property of a value source). D-09 is binding for the front, so the front keeps `retyped`; the D-04 pattern is narrowed, not the front renamed.
+
+## Deliverables
+- `packages/tsir/src/value.ts`: `SENTINEL_SPELLINGS` renamed (suggested `NUMBER_SENTINEL_TEXTS`); no behaviour change. `packages/tsir/test/value.test.ts`: any mention follows.
+- `.tasks/epics/VAL/README.md` Exit gate: the `retype` alternative becomes `\bretype\b` (word boundary), with a sentence saying why (the front's `retyped`/`acrossRetyping` are D-09 vocabulary). The same one-token change is recorded in the T-VAL-EXIT handoff when it re-measures; the decision text D-04 is not edited (PROTOCOL §10: a decision a task cannot satisfy literally is recorded, not rewritten): the handoff cites this task as the reconciliation.
+
+## Instructions
+1. Rename the constant (two lines), run `pnpm vitest run packages/tsir`.
+2. Re-run the exact gate with `\bretype\b`; it must print nothing.
+3. Confirm `rg -n 'retype' packages/drt packages/smt packages/cli packages/translate packages/tsir` prints nothing (the substring form is clean everywhere except the front's D-09 property).
+
+## Tests replaced (deleted / moved)
+- **New at the interface:** none (a rename).
+- **Deleted as waste:** none.
+- **Kept unchanged (regression guards):** every `value.*` test; the golden corpus (the wire is unchanged).
+
+## Acceptance criteria
+- [ ] `rg -n 'SENTINEL_SPELLINGS|unambiguous|\bretype\b|encodingInhabits|tslValueEncoder|ValueTypeContext|stringTyped|sentinelText|UNITS_CACHE|encodeValue|decodeValue' packages/*/src` → no match.
+- [ ] `rg -n 'retype' packages/drt packages/smt packages/cli packages/translate packages/tsir` → no match.
+- [ ] `pnpm vitest run packages/tsir/test` passes; the golden corpus is unchanged (`git diff --stat` shows no `value.golden.json` change).
+- [ ] `node scripts/check-plan.mjs` exits 0; `pnpm check` exits 0.
+
+## Pitfalls
+- Do not rename `retyped` in the front: D-09 names it, and `ownership-exact`, `value-sources`, `flows` and `nested-option` tests pin it.
+
+## Out of scope
+- Editing D-04.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
