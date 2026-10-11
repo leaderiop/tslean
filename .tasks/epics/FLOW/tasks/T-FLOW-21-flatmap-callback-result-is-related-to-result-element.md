@@ -3,7 +3,7 @@ id: T-FLOW-21
 title: "Exactness relates a flatMap callback result (T | readonly T[]) to the result element"
 phase: FLOW
 lane: front
-status: in-progress
+status: review
 owner: impl-flow21
 claimed_at: 2026-10-11T03:12:44Z
 size: M
@@ -70,10 +70,10 @@ No new exports. Exactness refuses (or converts) a call it accepted before; golde
 - **Deleted:** none. **Kept unchanged:** the T-BLT-02 `library-callback-facts.test.ts` flatMap case (calling type result is the callback's `Rec[]`).
 
 ## Acceptance criteria
-- [ ] The three shapes are refused (or convert and elaborate) — `pnpm vitest run packages/front/test/ownership-exact.test.ts` passes, the cases named in the handoff.
-- [ ] Controls unchanged — same command.
-- [ ] Mutations, killed/survivors reported: (a) drop the new relation for the spread arm; (b) relate only the array arm; (c) relate only the element arm; (d) relate the union's first arm only; (e) re-add `flow.spread !== undefined ||` to the `map` result-element rule (T-BLT-02 M13).
-- [ ] Cheap gate: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, both generators `--check` exit 0.
+- [x] The three shapes are refused (or convert and elaborate) — `pnpm vitest run packages/front/test/ownership-exact.test.ts` passes, the cases named in the handoff.
+- [x] Controls unchanged — same command.
+- [x] Mutations, killed/survivors reported: (a) drop the new relation for the spread arm; (b) relate only the array arm; (c) relate only the element arm; (d) relate the union's first arm only; (e) re-add `flow.spread !== undefined ||` to the `map` result-element rule (T-BLT-02 M13).
+- [x] Cheap gate: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, both generators `--check` exit 0.
 
 ## Pitfalls
 - A `flatMap` callback may return a non-array value (`T`): flattening is one level and treats it as one element. Do not assume an array.
@@ -86,3 +86,20 @@ No new exports. Exactness refuses (or converts) a call it accepted before; golde
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-11T06:00Z · impl-flow21 · in-progress → review
+- Did: the `flatMap` calling type's result is no longer the callback's own declared result: `flattenedResult` (flow-facts.ts) keeps the callback's SHAPE with the call's result element `U` in the landing slot (array → `U[]` with the callback's readonly-ness, tuple → tuple of `U`, any other arm → `U`, an option arm by arm, an alias looked through via the new optional `types` argument of `LibraryFlowFacts.parameterTypes`, which `flows.ts` passes from its context). Exactness then sees the arm as an ordinary function-type result (`missingOnWidening`, the `map` path), so `rs.flatMap<NotedRule>((r) => [r])`, `(r) => others`, `(r) => r` are refused TSL-E305 ("widening of a lambda expression to (Rule, number, Rule[]) => NotedRule[] reads `(result).[].note` ..."). Inferred calls and `U`-equal arms are unchanged (same calling type as before). No `T | T[]` is needed in TSIR.
+- Also (scope, needed by the tuple arm, in `exact.ts`): `missingOnWidening` now relates a tuple member by member (tuple to tuple of the same arity, tuple to array). Before, `const u: readonly [NotedRule, NotedRule] = t` with `t: readonly [Rule, Rule]` was accepted by exactness although the translator has no tuple conversion (a loud Lean mismatch, not a wrong value). It is refused now; no golden or census moves.
+- Files outside the original `touches` (amended per §6.3): `packages/tsir/src/flows.ts` (passes `this.context.types`; V8 order added on main by plan commit 55c0fb9c: T-CHK-25 now waits on T-FLOW-21), `packages/tsir/test/builtins-flow-facts.test.ts`, `packages/translate/test/flatmap-result.test.ts`, `packages/translate/test/fixtures/flatmap-result/**`. `packages/translate/src/**` untouched.
+- Reproduced on main first (probe `extractProgram` over the fixture): all of `fmArray`, `fmOthers`, `fmElement`, `fmReadonly`, `fmTuple`, `fmBlock`, `fmAlias` were `extracted`; refused now. `fmUnion` (`c ? r : [r]`) is TSL-E103 and an empty array literal TSL-E116 at the lowering, both before and after (TSIR has no `U | U[]`).
+- Conversion path (option element): `flatMap<number | undefined>((x) => [x])` / `(x) => x` / `(x) => c ? [x] : undefined` and `flatMap<Rule | undefined>((r) => [r])` are accepted by exactness (no field is filled) and the translator now CONVERTS the callback result (`List.map some`, `some`, `Option.map (List.map some)`; before, the callback kept `List Num` and the external was declared at a different type). Node-vs-real-Lean: `packages/translate/test/flatmap-result.test.ts` runs 100+ rows (numbers, strings, records, record fields, nested flatMap, readonly, tuple arm, empty arrays, option arms; every row `#guard`ed against a fresh Node run of the fixture function). `flatMap` is still an opaque external for these callbacks (BLT README "Known limits"), so the rows run the emitted callback through a stand-in external per signature (`flatMapM`/`mapM` + flatten): what is verified is the emitted callback and its conversions, not a Lean `flatMap` model. A control run with a non-flattening stand-in is rejected by the same probe.
+- Acceptance:
+  - `pnpm vitest run packages/front/test/ownership-exact.test.ts` -> exit 0, 546 passed (new: 16 refused-shape rows, 8 controls, tuple widening rows, union/empty pins, exact message pin, `missingOnWidening` tuple unit).
+  - `pnpm vitest run packages/tsir/test/builtins-flow-facts.test.ts packages/translate/test/flatmap-result.test.ts` -> exit 0.
+  - Control (tests fail without the change): with `flows.ts`, `flow-facts.ts`, `exact.ts` restored from main, 23 of the new/updated tests fail (the 6 calling-type rows, the 16 shape/tuple rows, the Lean row), the controls pass either way.
+  - Mutations (19 run, 18 killed, 1 equivalent): M1 array arm relates the element only; M2 array arm drops readonly; M3 tuple arm becomes an array; M4 non-array arm keeps the callback result; M5 option arm always the element; M6 option arm drops the option; M7 alias never resolved; M8 relation dropped (spread keeps callback result, = brief (a)); M9 non-array call result relates the call; M10 declarations not passed (`flows.ts`); M12 tuple widening checks the first member only; M13 tuple-into-array not related; M14 tuple-into-tuple not related; M15 tuple arity not checked; M16 stand-in drops the absent option arm; M17 stand-in drops a pair's second member; M18 option arm keeps the callback result; M19 flatMap treated as map (callback result related to the element whole, brief (b)/(c) family). Survivor: M11 (re-add `flow.spread !== undefined ||` to the `map` result-element rule, brief (e)) is EQUIVALENT in this implementation: the spread branch is tested first, so the `map` branch never sees a spread; its observable inverse is M19. Brief (d) "first union arm only" has no TSIR union; the option analogues are M5/M6/M18.
+  - `pnpm typecheck:packages` -> exit 0; `node scripts/check-front-hygiene.mjs` -> ok; `node scripts/check-plan.mjs` -> exit 0 (trackers stale on the branch by design); all five `node --experimental-strip-types scripts/gen-*.mjs --check` -> exit 0 (goldens, corpus, grids, tokens, loop examples: no regeneration, so no D-11 order to run and the digest is untouched).
+  - Census: `node scripts/tsl-census.mjs` on this branch and on a fresh clean main worktree (same base 55c0fb9c) -> `cmp` of the two `qadi.json` identical; the committed `.reports/tsl/census/qadi.json` was not regenerated (restored with `git checkout` in both worktrees; stale committed file is T-TRK-29).
+- Full `pnpm check`: see the entry below.
+- Evidence: none. CCR: none (no normative text changed; the refusal is the existing TSL-E305 R-Exact widening verdict).
+- Open: (1) `flatMap` Lean evaluation stays an opaque external (out of scope). (2) A lambda is never an "exact" value, so a callback returning a fresh exact literal (`flatMap<NotedRule>((r) => [{ condition, effect }])`) is refused, exactly as the existing `map<NotedRule>((r) => ({ ... }))`; accepting those is a separate lambda-result exactness gap, filed below if it is.
