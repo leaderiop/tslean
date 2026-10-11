@@ -266,7 +266,7 @@ describe("the oracle build is bounded: a hung lake is `oracle build timed out af
     const built = await withLake(lake, () => processProgramOracleAsync({ modules, repository: fakeRepository() }, temp(), { timeoutSeconds: 1 }))
     expect(built).toEqual({ unavailable: TIMED_OUT })
     // 1 s bound + 2 s grace before SIGKILL: far from the 1000 s the fake would run if nothing killed it.
-    expect(Date.now() - started).toBeLessThan(30000)
+    expect(Date.now() - started).toBeLessThan(15000)
     for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
   })
 
