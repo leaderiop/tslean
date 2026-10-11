@@ -303,9 +303,9 @@ function picks(keys: readonly string[]): Map<string, string[]> {
 }
 
 /** Every line of the three swept files that asks the adapter for a contained read or wraps one in `certain`. */
-const QUERIES = "symbolAt|symbolsAt|shorthandValueSymbol|canonicalSymbol|primaryDeclaration|declarationsOf|parentSymbol|typeAt|typesAt|typeOfSymbol|contextualType|nonNullable|typeText|literalValue|unionParts|intersectionParts|properties|typeArguments|tupleElements|indexInfos|referenceName|aliasDeclaration|typeSymbol|aliasSymbol|stringLiteralText|literalTypeIds|isAssignable|callSignatures|constructSignatures|resolvedSignature|parameterType|nodeText|parentOf|sourceFileOf"
+const QUERIES = "symbolAt|symbolsAt|shorthandValueSymbol|canonicalSymbol|primaryDeclaration|declarationsOf|parentSymbol|typeAt|typesAt|typeOfSymbol|contextualType|nonNullable|typeText|literalValue|unionParts|intersectionParts|properties|typeArguments|tupleElements|indexInfos|referenceName|aliasDeclaration|typeSymbol|aliasSymbol|stringLiteralText|literalTypeIds|isAssignable|callSignatures|constructSignatures|resolvedSignature|parameterType|nodeText|parentOf|sourceFileOf|declaredSignature|baseConstraint|declaresConstraint"
 /** Lazy reads too: a signature shape's fields and the `tuple`/`array` facts cost a native round trip when first asked for. */
-const LAZY = String.raw`\bshape\.(?:parameters|rest|returnType)\b|\bsignatureShape\([^)]*\)\.(?:parameters|rest|returnType)\b|\.has\("(?:tuple|array)"\)`
+const LAZY = String.raw`\bshape\.(?:parameters|typeParameters|rest|returnType)\b|\bsignatureShape\([^)]*\)\.(?:parameters|typeParameters|rest|returnType)\b|\.has\("(?:tuple|array)"\)`
 const READ = new RegExp(`\\badapter\\.(?:${QUERIES})\\(|${LAZY}`)
 /** Enumerating a fact set settles every lazy fact (a native round trip that can panic), so the spread belongs INSIDE
  * `certain` (`certain(() => [...adapter.typeFacts(t)])`); a spread OF a `certain` result is outside it. */

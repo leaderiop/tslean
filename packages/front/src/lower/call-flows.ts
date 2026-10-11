@@ -602,7 +602,7 @@ type Through =
 function parameterThrough(adapter: CheckerAdapter, signature: SignatureRef, index: number, instantiated: CheckerType): Through {
   const declared = certain(() => adapter.declaredSignature(signature))
   const declaredParam = declared === undefined ? undefined : certain(() => adapter.parameterType(declared, index))
-  if (declared === undefined || declaredParam === undefined || !adapter.typeFacts(declaredParam).has("typeParameter")) return { k: "instantiated", param: instantiated }
+  if (declared === undefined || declaredParam === undefined) return { k: "instantiated", param: instantiated }
   const id = adapter.typeId(declaredParam)
   if (!certain(() => adapter.signatureShape(declared).typeParameters).some((own) => adapter.typeId(own) === id)) return { k: "instantiated", param: instantiated }
   const constraint = certain(() => adapter.baseConstraint(declaredParam))

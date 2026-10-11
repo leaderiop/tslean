@@ -398,6 +398,11 @@ describe("declaredSignature and baseConstraint (T-FLOW-22)", () => {
 
   it("a signature that was never instantiated is its own declared signature; a type that is no type parameter has no constraint", () => {
     withConstraints(({ adapter, callOf }) => {
+      // The base constraint of a type parameter is itself no type parameter: asking again answers nothing (and does not panic).
+      const param = adapter.parameterType(adapter.declaredSignature(adapter.resolvedSignature(callOf("viaConstrained"))!)!, 0)!
+      const constraint = adapter.baseConstraint(param)!
+      expect(certain(() => adapter.baseConstraint(constraint))).toBeUndefined()
+      expect(certain(() => adapter.declaresConstraint(constraint))).toBeUndefined()
       const plain = adapter.resolvedSignature(callOf("viaPlain"))!
       expect(adapter.declaredSignature(plain)).toBe(plain)
       expect(declared(adapter, callOf("viaPlain"))).toMatchObject({ param: "number", own: false, constraint: undefined, declares: undefined })
