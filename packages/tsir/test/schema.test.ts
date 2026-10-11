@@ -110,7 +110,7 @@ describe("TSIR v0 schema", () => {
     it("refuses a missing form, a null form on an ES model, a foreign FormId and a form of another row", () => {
       const missing = doc03()
       delete libCallOf(missing)["form"]
-      expect(() => decodeTsirProgram(missing)).toThrow(/libCall lib:es\/Math#floor at src\/sample\.ts:1: tsir\/0\.5 requires `form`/)
+      expect(() => decodeTsirProgram(missing)).toThrow(/libCall lib:es\/Math#floor at src\/sample\.ts:1: tsir\/0\.6 requires `form`/)
       const nulled = doc03()
       libCallOf(nulled)["form"] = null
       expect(() => decodeTsirProgram(nulled)).toThrow(/libCall lib:es\/Math#floor .*needs a call form of its catalogue row/)

@@ -7,11 +7,19 @@
  * producer fails loudly in an older consumer instead of being read with the
  * new parts dropped. */
 
-/** The spelling every producer writes. `tsir/0.5` = `tsir/0.4` with `TsirFunction.hoisted`: `true` on a function the
+/** The spelling every producer writes. `tsir/0.6` = `tsir/0.5` with the rest flag: `rest: true` on the last parameter of a
+ * function or lambda and on a `fn` type whose last parameter is the rest list; a call of a rest signature carries ONE list
+ * argument in the rest position (EL-COMP-005 §3, §8.1, T-CHK-25, CCR-EL-239). A consumer of `tsir/0.5` refuses the new key
+ * (strict decode), so it never reads a rest function as one taking a single list argument at every call. */
+export const SCHEMA_VERSION = "tsir/0.6" as const
+
+/** `tsir/0.5` = `tsir/0.4` with `TsirFunction.hoisted`: `true` on a function the
  * source declares with a `function` declaration (hoisted: usable before its place in the module), absent on an arrow
  * or function-expression `const` (EL-COMP-005 §3, §8.1, T-OUT-16, CCR-EL-230). A consumer of `tsir/0.4` refuses the
- * new key (strict decode), so it never reads a function as not hoisted. */
-export const SCHEMA_VERSION = "tsir/0.5" as const
+ * new key (strict decode), so it never reads a function as not hoisted. Still accepted: a 0.5 document reads losslessly
+ * under `tsir/0.6` (no parameter is rest in it: the key is refused there, and the front refused every rest signature
+ * until 0.6). No producer writes it any more. */
+export const TSIR_0_5 = "tsir/0.5" as const
 
 /** `tsir/0.4` = `tsir/0.3` with the assumption kind `exact`: a declared `//@ exact <param>` boundary (EL-COMP-007
  * §6), which `tsir/0.3` recorded as a `cast` (EL-COMP-005 §7, §8.1, T-P3-13, CCR-EL-235). A consumer of `tsir/0.3`
@@ -49,7 +57,7 @@ export const TSIR_0_1 = "tsir/0.1" as const
 export const TSIR_0 = "tsir/0" as const
 
 /** Every version the decoders of this package understand, newest first. */
-export const ACCEPTED_SCHEMA_VERSIONS = [SCHEMA_VERSION, TSIR_0_4, TSIR_0_3, TSIR_0_2, TSIR_0_1, TSIR_0] as const
+export const ACCEPTED_SCHEMA_VERSIONS = [SCHEMA_VERSION, TSIR_0_5, TSIR_0_4, TSIR_0_3, TSIR_0_2, TSIR_0_1, TSIR_0] as const
 export type AcceptedSchemaVersion = (typeof ACCEPTED_SCHEMA_VERSIONS)[number]
 
 export function isAcceptedSchemaVersion(value: unknown): value is AcceptedSchemaVersion {

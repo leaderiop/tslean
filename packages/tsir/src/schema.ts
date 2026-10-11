@@ -2,7 +2,7 @@ import { Schema } from "effect"
 
 import { ACCEPTED_SCHEMA_VERSIONS, STRICT_PARSE_OPTIONS, assertAcceptedSchemaVersion, isAcceptedSchemaVersion, unsupportedVersionMessage } from "./version.ts"
 import type { AcceptedSchemaVersion } from "./version.ts"
-import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4 } from "./version.ts"
+import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5 } from "./version.ts"
 import { builtinRef, builtinRow } from "./builtins/index.ts"
 import { FORM_IDS, declResolver, deriveLibCallForm, formById } from "./builtins/forms.ts"
 import type { FormId } from "./builtins/forms.ts"
@@ -81,7 +81,7 @@ export type TsirType =
   | { readonly k: "option"; readonly some: TsirType; readonly none: "undef" | "null" | "both" }
   | { readonly k: "map"; readonly key: TsirType; readonly value: TsirType }
   | { readonly k: "set"; readonly elem: TsirType }
-  | { readonly k: "fn"; readonly params: ReadonlyArray<TsirType>; readonly result: TsirType; readonly throws: TsirType | null }
+  | { readonly k: "fn"; readonly params: ReadonlyArray<TsirType>; readonly result: TsirType; readonly throws: TsirType | null; readonly rest?: true }
   | { readonly k: "lib"; readonly model: LibModelId; readonly args: ReadonlyArray<TsirType> }
   | { readonly k: "opaque"; readonly origin: Origin }
 export const TsirType: Schema.Codec<TsirType> = Schema.suspend((): Schema.Codec<TsirType> => TsirTypeUnion)
@@ -94,7 +94,7 @@ const TsirTypeUnion: Schema.Codec<TsirType> = Schema.Union([
   Schema.Struct({ k: Schema.Literal("option"), some: TsirType, none: Schema.Literals(["undef", "null", "both"]) }),
   Schema.Struct({ k: Schema.Literal("map"), key: TsirType, value: TsirType }),
   Schema.Struct({ k: Schema.Literal("set"), elem: TsirType }),
-  Schema.Struct({ k: Schema.Literal("fn"), params: Schema.Array(TsirType), result: TsirType, throws: Nullable(TsirType) }),
+  Schema.Struct({ k: Schema.Literal("fn"), params: Schema.Array(TsirType), result: TsirType, throws: Nullable(TsirType), rest: Schema.optionalKey(Schema.Literal(true)) }),
   Schema.Struct({ k: Schema.Literal("lib"), model: LibModelId, args: Schema.Array(TsirType) }),
   Schema.Struct({ k: Schema.Literal("opaque"), origin: Origin }),
 ])
@@ -108,8 +108,8 @@ const DiagnosticCode = declaredString<`TSL-E${string}`>((value) => /^TSL-E\d{3}$
 export const Diagnostic: Schema.Codec<Diagnostic> = Schema.Struct({ code: DiagnosticCode, category: Schema.Literals(["error", "advisory"]), message: Schema.String, span: SourceSpan, hint: Schema.optionalKey(Schema.String) })
 export interface OwnershipFacts { readonly ownedLocals: ReadonlyArray<LocalId>; readonly borrowedLocals: ReadonlyArray<LocalId>; readonly escapingLocals: ReadonlyArray<LocalId> }
 export const OwnershipFacts: Schema.Codec<OwnershipFacts> = Schema.Struct({ ownedLocals: Schema.Array(LocalId), borrowedLocals: Schema.Array(LocalId), escapingLocals: Schema.Array(LocalId) })
-export interface TsirParam { readonly id: LocalId; readonly name: string; readonly type: TsirType }
-export const TsirParam: Schema.Codec<TsirParam> = Schema.Struct({ id: LocalId, name: Schema.String, type: TsirType })
+export interface TsirParam { readonly id: LocalId; readonly name: string; readonly type: TsirType; readonly rest?: true }
+export const TsirParam: Schema.Codec<TsirParam> = Schema.Struct({ id: LocalId, name: Schema.String, type: TsirType, rest: Schema.optionalKey(Schema.Literal(true)) })
 
 export type Place =
   | { readonly k: "local"; readonly local: LocalId }
@@ -272,7 +272,7 @@ const libCallError = (call: LibCallNode, why: string): Error =>
 function validateLibCall(call: LibCallNode, version: AcceptedSchemaVersion, types: () => ReturnType<typeof declResolver>): void {
   const ref = builtinRef(call.model)
   const mutable = call as { form?: FormId | null }
-  if (version === SCHEMA_VERSION || version === TSIR_0_4 || version === TSIR_0_3) {
+  if (version === SCHEMA_VERSION || version === TSIR_0_5 || version === TSIR_0_4 || version === TSIR_0_3) {
     if (call.form === undefined) throw libCallError(call, `${version} requires \`form\` on every libCall (a FormId for an ES model, null otherwise)`)
     if (ref === undefined) {
       if (call.form !== null) throw libCallError(call, `a non-ES model has no call form, got ${JSON.stringify(call.form)}`)
@@ -313,7 +313,7 @@ function forEachLibCall(module: TsirModule, visit: (call: LibCallNode) => void):
  * recorded a declared exact boundary as a `cast`), so a document declaring `tsir/0.3` or older that has one is
  * refused rather than read with a kind its spelling does not have. */
 function validateAssumptions(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
-  if (version === SCHEMA_VERSION || version === TSIR_0_4) return
+  if (version === SCHEMA_VERSION || version === TSIR_0_5 || version === TSIR_0_4) return
   for (const module of modules) {
     const bad = module.assumptions.find((a) => a.k === "exact")
     if (bad !== undefined) {
@@ -327,12 +327,57 @@ function validateAssumptions(modules: ReadonlyArray<TsirModule>, version: Accept
  * rather than read with a fact its spelling does not have. The schema admits only `true` (absent = not hoisted), so
  * `hoisted: false` fails the decode in every version. */
 function validateHoisted(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
-  if (version === SCHEMA_VERSION) return
+  if (version === SCHEMA_VERSION || version === TSIR_0_5) return
   for (const module of modules) {
     const bad = module.functions.find((fn) => fn.hoisted !== undefined)
     if (bad !== undefined) {
       throw new Error(`ts-lean/tsir: function ${bad.id} in ${module.path}: a ${version} document does not carry \`hoisted\` (tsir/0.5)`)
     }
+  }
+}
+
+/** Every object of a decoded tree that can carry a rest flag: a `fn` type, and a function's or lambda's parameter list
+ * (the nodes with `params`). It is a generic JSON scan of the decoded value, not a structural TSIR walk: it visits every value,
+ * and types sit in declarations, signatures, expression types, lambda parameters and statement types alike. No other TSIR
+ * node has a `rest` key. */
+function forEachRestSite(json: unknown, visit: (site: { readonly kind: "fn" | "params"; readonly node: Record<string, unknown> }) => void): void {
+  if (Array.isArray(json)) {
+    for (const item of json) forEachRestSite(item, visit)
+    return
+  }
+  if (json === null || typeof json !== "object") return
+  const record = json as Record<string, unknown>
+  if (record["k"] === "fn") visit({ kind: "fn", node: record })
+  else if (Array.isArray(record["params"]) && typeof record["id"] === "string" && record["id"].startsWith("v:")) visit({ kind: "params", node: record })
+  else if (record["k"] === "lambda") visit({ kind: "params", node: record })
+  for (const child of Object.values(json)) forEachRestSite(child, visit)
+}
+
+/** `tsir/0.6` adds the rest flag (T-CHK-25, CCR-EL-239): `rest: true` on the LAST parameter of a function or lambda, and on a
+ * `fn` type whose last parameter type is the rest list. The list is one `array` (a rest parameter is an ordinary list
+ * parameter; a call packs its trailing arguments into one list), the flag on any other parameter or on a type with no
+ * parameter is a malformed document in every version, and a `tsir/0.5` or older document that carries the key at all is
+ * refused rather than read with a fact its spelling does not have (an absent key means `false`). */
+function validateRest(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
+  const current = version === SCHEMA_VERSION
+  for (const module of modules) {
+    const fail = (why: string): never => { throw new Error(`ts-lean/tsir: ${module.path}: ${why}`) }
+    forEachRestSite(module, ({ kind, node }) => {
+      if (kind === "fn") {
+        if (node["rest"] === undefined) return
+        if (!current) fail(`a ${version} document does not carry the rest flag on a function type (tsir/0.6)`)
+        const params = node["params"] as ReadonlyArray<{ readonly k?: unknown }>
+        if (params.length === 0 || params[params.length - 1]!.k !== "array") fail("a function type with the rest flag must end in an array parameter (the rest list)")
+        return
+      }
+      const params = node["params"] as ReadonlyArray<Record<string, unknown>>
+      params.forEach((param, index) => {
+        if (param["rest"] === undefined) return
+        if (!current) fail(`a ${version} document does not carry the rest flag on parameter ${String(param["id"])} (tsir/0.6)`)
+        if (index !== params.length - 1) fail(`parameter ${String(param["id"])} carries the rest flag but is not the last parameter`)
+        if ((param["type"] as { readonly k?: unknown }).k !== "array") fail(`rest parameter ${String(param["id"])} must be array-typed (the rest list)`)
+      })
+    })
   }
 }
 
@@ -353,6 +398,7 @@ export function decodeTsirProgram(data: unknown): TsirProgram {
   validateForms(program.modules, program.schemaVersion)
   validateAssumptions(program.modules, program.schemaVersion)
   validateHoisted(program.modules, program.schemaVersion)
+  validateRest(program.modules, program.schemaVersion)
   return program
 }
 
@@ -368,6 +414,7 @@ export function decodeTsirModule(schemaVersion: unknown, data: unknown, context?
   validateForms([module], schemaVersion, context?.types)
   validateAssumptions([module], schemaVersion)
   validateHoisted([module], schemaVersion)
+  validateRest([module], schemaVersion)
   return module
 }
 
