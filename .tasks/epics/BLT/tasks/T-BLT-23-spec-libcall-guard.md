@@ -3,9 +3,9 @@ id: T-BLT-23
 title: "Guard libCall nodes in spec expressions: findCallRefusal refuses them by kind (or accepts them deliberately), with a test"
 phase: BLT
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-blt-23
+claimed_at: 2026-10-11T03:13:03Z
 size: S
 priority: critical-path
 depends_on: [T-BLT-18, T-RUN-05, T-P3-13, T-SRC-05, T-CHK-16]
