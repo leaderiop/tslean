@@ -3,7 +3,7 @@ id: T-RUN-09
 title: "The analyze oracle build is bounded, cleans its workspace on SIGINT/SIGTERM, and its argument-versus-refusal order and --root default are specified"
 phase: RUN
 lane: smt
-status: in-progress
+status: review
 owner: impl-run09
 claimed_at: 2026-10-11T03:15Z
 size: S
@@ -79,12 +79,12 @@ New CLI flag `--oracle-build-timeout <seconds>`; a new `unavailable` reason stri
 - **New:** as in Deliverables. **Deleted:** none. **Kept:** every existing `analyze` and `oracle-build` test passes untouched.
 
 ## Acceptance criteria
-- [ ] `pnpm vitest run packages/cli/test/oracle-build.test.ts packages/cli/test/analyze-lean-replay.test.ts` exit 0
-- [ ] each listed mutation fails at least one new test (cite them)
-- [ ] `rg -n "oracle build timed out" docs/cli.md spec/components/010-smt-analyzer.md packages/cli/src` shows all three
-- [ ] the spec CCR gates (`node spec/scripts/check-ccr.mjs`, `check-registries.mjs`, `check-links.mjs`) exit 0
-- [ ] every `scripts/gen-*.mjs --check` exit 0 if the diff touches the translator (it should not)
-- [ ] `node scripts/check-plan.mjs` exit 0
+- [x] `pnpm vitest run packages/cli/test/oracle-build.test.ts packages/cli/test/analyze-lean-replay.test.ts` exit 0
+- [x] each listed mutation fails at least one new test (cite them)
+- [x] `rg -n "oracle build timed out" docs/cli.md spec/components/010-smt-analyzer.md packages/cli/src` shows all three
+- [x] the spec CCR gates (`node spec/scripts/check-ccr.mjs`, `check-registries.mjs`, `check-links.mjs`) exit 0
+- [x] every `scripts/gen-*.mjs --check` exit 0 if the diff touches the translator (it should not)
+- [x] `node scripts/check-plan.mjs` exit 0
 
 ## Pitfalls
 - Never `pkill`: the timeout kills the toolchain's own child pid only. A fake `lake` that ignores SIGTERM needs SIGKILL escalation inside the adapter; test it.
@@ -96,3 +96,16 @@ New CLI flag `--oracle-build-timeout <seconds>`; a new `unavailable` reason stri
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-11T08:00Z · impl-run09 · in-progress → review
+- Did: (a) every `lake` call of an oracle build has a bound: `ORACLE_BUILD_TIMEOUT_SECONDS = 1800` (about 25x the loaded cold build: PROTOCOL §14 puts a cold build at about 69 s wall idle; the default names the bound, it fires on a hung lake and never on a slow one), `--oracle-build-timeout <seconds>` (fractions allowed), env `TSL_ORACLE_BUILD_TIMEOUT`; the expiry is `oracle unavailable: oracle build timed out after <N>s` (data, never a throw) on `processProgramOracle`, `corpusOracle` and their async twins; the lake the adapter started is killed with its own process group (SIGKILL in the sync adapter, SIGTERM then SIGKILL after 2 s in the async one, never a pattern kill). (b) Interrupt cleanup, implemented (not the documented-leak alternative): SIGINT/SIGTERM during `analyze` abort the build in flight (lake group SIGKILL), close the replay target, remove every `tslean-analyze-*`/`tslean-bench-*` directory (kept ones stay with `--keep-workspace`; the bench scratch dir is always removed), remove the handlers and re-raise the signal (the process ends with it; no report is written); SIGKILL cannot be handled and leaks (documented). (c) Spec 010 §7 (rev 1.9, CCR-EL-234; README rev 1.235): the order of skip reasons (argument before refusal in `analyze`, per-argument report; DRT 009 refusal first, per-declaration), the bound, the interrupt behaviour, the root. The two orders are kept (no alignment). (d) `--root` default chosen: the nearest ancestor of the working directory with a `lakefile.toml`/`lakefile.lean`, else the working directory; a root without `lakefile.toml` is `oracle unavailable: --root <dir> has no lakefile.toml (it must be this repository, which provides TsLean)` on the corpus oracle too (it was an ENOENT text); the corpus itself is still read relative to the cwd (`fixtures/`), documented.
+- Why the build became asynchronous (scope amendment, §6.3, task `touches` extended in this commit): a probe showed a JS signal handler never runs while `spawnSync` blocks the event loop (`node` with a SIGINT handler and `spawnSync("sleep 4")` exits 0 after 4 s and swallows the signal), so (b) is impossible with the synchronous port. `LeanToolchain` gains optional `buildAsync`/`versionAsync` (the process adapter implements them; recorded adapters fall back to the sync call); `drt` probe's `OracleSource` thunk and `ReplayTargetOptions.oracle` may return a promise (cached once; a probe closed while the build is pending starts no oracle process); `analyze`'s oracle seam is therefore a promise. Sync `processProgramOracle`/`corpusOracle`/`buildOracle` remain (drt/verify/tests). Extra files: `lean/toolchain.ts`, `lean/version.ts` (`checkToolchainVersionAsync`), `lean/index.ts`, `lean/node-lean.d.ts`, `node-cli.d.ts` (typings for the hand-written Node stubs), `replay-target.ts`, `packages/drt/src/probe.ts`, `packages/drt/test/probe.test.ts`. One existing test changed: the T-RUN-04 `--root` corpus test now awaits the oracle seam (`built = await built`), because the seam is a promise; no assertion changed. A real-lake run caught a bug of mine on the way (the async adapter interleaved stderr before the `Lean (version ...)` line: output is now stdout then stderr, as the sync adapter returns it).
+- Acceptance:
+  - `pnpm vitest run packages/cli/test/oracle-build.test.ts packages/cli/test/analyze-lean-replay.test.ts packages/drt/test/probe.test.ts` -> exit 0 (73 tests, incl. the real-lake builds), and again inside the full `pnpm check`
+  - mutations (19, all killed; harness frees a fake lake that a mutant lets hang after 40 s so the timing assertions fail): M1 drop `timeoutMs` in `processProgramOracle` -> `processProgramOracle (synchronous...)`; M2 drop it in `corpusOracle` -> `corpusOracle and corpusOracleAsync...`, `the bound is the option...`; M3/M4 the async twins -> `processProgramOracleAsync...`, `corpusOracle and corpusOracleAsync...`; M5 remove the signal handlers -> `SIGINT while lake hangs`, `SIGTERM while lake hangs`; M6 change the message text -> `processProgramOracle (synchronous...)` and 4 more; M7 drop `killSignal: SIGKILL` in the sync adapter -> `processProgramOracle (synchronous...)` (the elapsed-time assertion); M8 drop the async SIGKILL escalation -> `processProgramOracleAsync (SIGTERM ignored...)`; M9 kill the pid, not its group -> `processProgramOracle (synchronous...)` (the child survives); M10 do not track workspaces -> SIGINT/SIGTERM tests; M11 handler does not re-raise -> SIGINT/SIGTERM tests (signal status); M12 interrupt does not abort the build -> SIGINT/SIGTERM tests; M13 probe thunk not cached -> `an asynchronous oracle thunk...`; M14 default root ignores ancestors -> `--root defaults...` test; M15 env var ignored -> `TSL_ORACLE_BUILD_TIMEOUT is the same bound`; M16 kept workspace tracked -> `--keep-workspace still keeps...`; M17 corpus oracle without the root reason -> `a root that holds no lakefile...`; M18 analyze default root `"."` -> `run from a subdirectory...`; M19 flag ignored -> `--oracle-build-timeout: every Lean side...`. Survivors: none.
+  - `rg -n "oracle build timed out" docs/cli.md spec/components/010-smt-analyzer.md packages/cli/src` -> all three
+  - `node spec/scripts/check-ccr.mjs`, `check-registries.mjs`, `check-links.mjs` -> exit 0
+  - `scripts/gen-*.mjs --check` (corpus-lean, lean-grids, lean-tokens, loop-examples, tsir-goldens) -> exit 0; the translator is untouched, no regenerated artifact moves (D-11 order not needed)
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0 (tracker warnings only, branch)
+  - full `pnpm check` on the branch -> exit 0 ("run-check: all steps passed"), exactly the 3 KNOWN-FAILURE evaluate-decision lines, no load-only timeout; 33 min wall, load 33-47 at the end (started at load 47).
+- Open / next: filed T-RUN-13 (C06.13: `drt` and `verify` still run `lake` synchronously, unbounded, with no interrupt cleanup; depends on T-RUN-09 and T-CLAIM-09 for `docs/cli.md`). `spec/README.md` Change History will conflict with any CCR merged before this branch: keep both entries, re-bump the revision (this branch is 1.235 on 1.234). T-CLAIM-09/10 read `analyze.ts`: `runAnalyze` is now a wrapper (`analyzeRun` holds the old body) and the oracle seam is a promise. baseline-only: yes.
