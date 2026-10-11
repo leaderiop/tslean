@@ -16,3 +16,6 @@ export declare function manyArrays<T extends Iterable<{ readonly length: number 
 export declare function manyLens<T extends Iterable<{ readonly length: number }>>(...xs: T[]): void
 // A declared constraint the checker cannot answer.
 export declare function circularArray<T extends U, U extends T>(x: T): void
+// An explicit type argument makes the instantiated parameter differ from the argument; a constraint that finds nothing (`{}`, `unknown`) must not lift the refusal the instantiated reading gives (reviewer probe).
+export declare function explicitEmpty<T extends {}>(x: T): T
+export declare function explicitUnknown<T extends unknown>(x: T): T

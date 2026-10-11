@@ -591,7 +591,8 @@ export function relateArgument(adapter: CheckerAdapter, types: TypeMapContext, s
  *  - `instantiated`: the checker's instantiated parameter type (every parameter that is no type parameter of the callee's own, an
  *    unconstrained one, a class's or an enclosing function's: T-FLOW-11 unchanged);
  *  - `constraint`: the base constraint of the callee's type parameter;
- *    A constraint the relation cannot take apart (a residual) falls back to the instantiated type: it adds flows, never refusals;
+ *    The constraint only ADDS flows: unless it finds a flow, the instantiated reading decides (so a constraint the relation cannot take
+ *    apart, or one that is looser than an explicit type argument, never lifts a refusal T-FLOW-11 gave);
  *  - `unanswered`: the type parameter declares a constraint the checker cannot answer (a circular `T extends U, U extends T`): the
  *    declared type parameter is related instead, which is a residual (R9b) unless the argument holds no non-record value (R9a),
  *    never the instantiated type. */
@@ -629,10 +630,11 @@ function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string): 
       const through: Through = signature === undefined ? { k: "instantiated", param: paramType } : parameterThrough(ctx.adapter, signature, i, paramType)
       let relation = relateArgument(ctx.adapter, ctx.types, scratch, argType, argMapped, through.param, at)
       let via = through.k === "constraint" ? ` (the constraint of its type parameter \`${through.typeParameter}\`)` : ""
-      if (through.k === "constraint" && relation.k === "residual") {
-        // The constraint is answered but the relation cannot take it apart (`Effect<any, any, any>`, `object`, a second type parameter of the
-        // callee: `Object.freeze`'s `{ [idx: string]: U | null | undefined | object }`). That is no finding about the argument: the
-        // constraint adds FLOWS to what T-FLOW-11 related (the instantiated reading), never refusals of a call it accepted.
+      if (through.k !== "instantiated" && relation.k !== "flow" && !(through.k === "unanswered" && relation.k === "residual")) {
+        // The constraint finds nothing (it relates the argument, or it is a residual the relation cannot take apart: `Effect<any, any, any>`,
+        // `object`, a second type parameter of the callee as in `Object.freeze`'s `{ [idx: string]: U | null | undefined | object }`), so the
+        // reading T-FLOW-11 gave decides: the constraint adds FLOWS and never lifts a refusal. It is not the argument's own type when the
+        // call instantiates the type parameter explicitly (`idE<Len>(xs)` with `T extends {}`: the value is typed `Len` by the caller).
         relation = relateArgument(ctx.adapter, ctx.types, scratch, argType, argMapped, paramType, at)
         via = ""
       }

@@ -19,3 +19,5 @@ export const secondFree = (xss: Xss, ls: ReadonlyArray<Len>): void => s.secondFr
 export const manyArrays = (xss: Xss): void => s.manyArrays(xss, xss)
 export const manyLens = (ls: ReadonlyArray<Len>): void => s.manyLens(ls, ls)
 export const circularArray = (xss: Xss): void => s.circularArray(xss)
+export const explicitEmpty = (xs: ReadonlyArray<number>): number => s.explicitEmpty<Len>(xs).length
+export const explicitUnknown = (xs: ReadonlyArray<number>): number => s.explicitUnknown<Len>(xs).length
