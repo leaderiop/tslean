@@ -29,7 +29,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import type { TsirExpr, TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
 import { RESULT_LOCAL } from "@ts-lean/tsir"
-import { extractProgram } from "@ts-lean/front"
+import { extractTypeValid } from "@ts-lean/front"
 import { replayCounterexample, solveQueries } from "@ts-lean/smt"
 import { openReplayTarget } from "../src/replay-target.ts"
 
@@ -882,7 +882,7 @@ beforeAll(async () => {
     }),
   )
   writeFileSync(join(dir, "index.ts"), SOURCE)
-  const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+  const { program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
   mod = program.modules.find((m) => m.path === "index.ts")!
   diagnostics = program.diagnostics.map((d) => d.code)
   exportsOf = (await import(pathToFileURL(join(dir, "index.ts")).href)) as typeof exportsOf

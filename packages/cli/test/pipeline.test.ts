@@ -923,8 +923,13 @@ describe("structure: type-valid extraction is the only extraction, and the corpu
     return [...code.matchAll(/import\s+(?:type\s+)?([\s\S]*?)\s+from\s+["']([^"']+)["']/g)].map((m) => ({ names: m[1]!, from: m[2]! }))
   }
 
-  it("only pipeline/extract.ts imports extractProgram, in packages/cli/src", () => {
-    const importers = walk(SRC).filter((f) => imports(readFileSync(f, "utf8")).some((i) => /\bextractProgram\b/.test(i.names))).map(rel)
+  it("only pipeline/extract.ts imports the front's extraction, and it is the type-valid door, in packages/cli/src", () => {
+    // T-PIPE-07: the check moved into the front (`extractTypeValid`); the CLI door wraps it and maps its error. No file of
+    // packages/cli/src imports the untyped `extractProgram` (scripts/check-extract-callers.mjs pins the rest of the repo).
+    expect(walk(SRC).filter((f) => imports(readFileSync(f, "utf8")).some((i) => /\bextractProgram\b/.test(i.names))).map(rel)).toEqual([])
+    const importers = walk(SRC)
+      .filter((f) => imports(readFileSync(f, "utf8")).some((i) => i.from === "@ts-lean/front" && /\bextractTypeValid\b/.test(i.names)))
+      .map(rel)
     expect(importers).toEqual(["pipeline/extract.ts"])
   })
 

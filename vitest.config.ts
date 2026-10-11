@@ -113,6 +113,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/tuples.test.ts",
   "packages/translate/test/truthiness.test.ts",
   "packages/translate/test/zero-arg-call.test.ts",
+  "tests/check-extract-callers.test.ts",
   "tests/check-fixture-types.test.ts",
   "tests/check-slots.test.ts",
   "tests/check-translate-imports.test.ts",

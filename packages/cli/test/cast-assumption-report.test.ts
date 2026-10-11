@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { extractProgram } from "@ts-lean/front"
+import { extractTypeValid } from "@ts-lean/front"
 import type { ModuleSourceMap } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import { leanCorpusTranslation } from "../src/corpus.ts"
@@ -46,7 +46,7 @@ beforeAll(async () => {
     include: ["src/**/*.ts"],
   }))
   writeFileSync(join(dir, "src/probe.ts"), SOURCE)
-  const { program } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+  const { program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
   mod = program.modules.find((m) => m.path === "src/probe.ts") as TsirModule
   const { files, translation } = leanCorpusTranslation({ refused: [], typeSpans: [] }, [mod], { root: "TsLeanCorpus", prefix: "" })
   const maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)

@@ -3,7 +3,7 @@ id: T-PIPE-07
 title: "Type-valid extraction is the only extraction outside the front: scripts and package tests leave the untyped extractProgram, and a gate fails on a new caller"
 phase: PIPE
 lane: evidence
-status: claimed
+status: in-progress
 owner: impl-PIPE-07
 claimed_at: 2026-10-11T02:23Z
 size: L
@@ -49,6 +49,40 @@ touches:
   - "packages/translate/test/throw-values.test.ts"
   - "packages/translate/test/truthiness.test.ts"
   - "packages/translate/test/zero-arg-call.test.ts"
+  - "packages/translate/test/fixtures/record-fn-field-error-type/tsconfig.json"
+  - "packages/translate/test/fixtures/library-callback-flows/input.ts"
+  - "packages/translate/test/fixtures/collection-constructors/tsconfig.refusals.json"
+  - "packages/translate/test/fixtures/collection-constructors/tsconfig.json"
+  - "packages/front/test/collection-constructors.test.ts"
+  - "packages/cli/test/cast-assumption-report.test.ts"
+  - "packages/cli/test/pipeline.test.ts"
+  - "packages/cli/test/scale-bound.test.ts"
+  - "packages/translate/test/at-call.test.ts"
+  - "packages/translate/test/call-callee-guard.test.ts"
+  - "packages/translate/test/callee-option-unwrap.test.ts"
+  - "packages/translate/test/cast-option-unwrap.test.ts"
+  - "packages/translate/test/collection-constructors.test.ts"
+  - "packages/translate/test/constant-calls-function.test.ts"
+  - "packages/translate/test/constant-initialiser-17.test.ts"
+  - "packages/translate/test/constant-line-sites.test.ts"
+  - "packages/translate/test/constant-names-function.test.ts"
+  - "packages/translate/test/facade.test.ts"
+  - "packages/translate/test/flow-conversions.test.ts"
+  - "packages/translate/test/fresh-shapes.test.ts"
+  - "packages/translate/test/gen-type-arguments.test.ts"
+  - "packages/translate/test/index-eval-order.test.ts"
+  - "packages/translate/test/index-semantics.test.ts"
+  - "packages/translate/test/library-callback-flows.test.ts"
+  - "packages/translate/test/mono-defaults.test.ts"
+  - "packages/translate/test/nested-option.test.ts"
+  - "packages/translate/test/optional-chain-calls.test.ts"
+  - "packages/translate/test/optional-length.test.ts"
+  - "packages/translate/test/record-fn-field-error-type.test.ts"
+  - "packages/translate/test/record-identity.test.ts"
+  - "packages/translate/test/spread-merge-optional.test.ts"
+  - "packages/translate/test/switch-default-only.test.ts"
+  - "packages/translate/test/switch-scrutinee-once.test.ts"
+  - "packages/translate/test/tuples.test.ts"
 kpis: []
 adrs: [ADR-EL-002, ADR-EL-006]
 evidence: []

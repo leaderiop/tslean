@@ -2,7 +2,7 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractProgram } from "../../packages/front/src/extract.ts"
+import { extractTypeValid } from "../../packages/front/src/extract.ts"
 import { translate } from "../../packages/translate/src/index.ts"
 import { HEADER, REPO, lean, moduleText } from "../../packages/translate/test/support/lean-probe.ts"
 
@@ -45,7 +45,7 @@ function term(v: unknown): string {
 }
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string>; readonly namespace: string }> {
-  const { program, outcomes } = await extractProgram("packages/front/test/fixtures/for-of-head/differential/tsconfig.json", { repoRoot: REPO })
+  const { program, outcomes } = await extractTypeValid("packages/front/test/fixtures/for-of-head/differential/tsconfig.json", { repoRoot: REPO })
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
   const translation = translate([mod])

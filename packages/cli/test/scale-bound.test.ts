@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { extractProgram } from "@ts-lean/front"
+import { extractTypeValid as extractFront, ProjectErrors } from "@ts-lean/front"
 import { translate } from "@ts-lean/translate"
 import { runExtract } from "../src/commands/extract.ts"
 import { extractTypeValid } from "../src/pipeline/extract.ts"
@@ -95,14 +95,24 @@ describe("the deepest source below the bound goes through the translator (T-CHK-
   const chain = (n: number): string => `export const f = (n: number): number => n${".valueOf()".repeat(n)}`
   const conditional = (n: number): string => `export const f = (n: number): number => ${Array.from({ length: n }, (_, i) => `n === ${i} ? ${i} : `).join("")}0`
 
+  /** The codes the type-valid front refuses the project with (none when it extracts): the bound's `TSL-E006` is a loader refusal. */
+  async function boundCodes(dir: string): Promise<readonly string[]> {
+    try {
+      await extractFront(join(dir, "tsconfig.json"), { repoRoot: dir })
+      return []
+    } catch (error) {
+      if (error instanceof ProjectErrors) return error.errors.map((e) => e.code)
+      throw error
+    }
+  }
+
   /** The deepest `n` the loader accepts for a generator, found by search (the depth per level differs per shape). */
   async function deepest(source: (n: number) => string): Promise<number> {
     let low = 1
     let high = MAX_SYNTAX_DEPTH
     while (low < high) {
       const mid = Math.ceil((low + high) / 2)
-      const { program } = await extractProgram(join(project(source(mid)), "tsconfig.json"), { repoRoot: join(dirs[dirs.length - 1]!) })
-      if (program.diagnostics.some((d) => d.code === "TSL-E006")) high = mid - 1
+      if ((await boundCodes(project(source(mid)))).includes("TSL-E006")) high = mid - 1
       else low = mid
     }
     return low
@@ -113,14 +123,13 @@ describe("the deepest source below the bound goes through the translator (T-CHK-
       const n = await deepest(source)
       expect(n).toBeGreaterThan(30)
       const dir = project(source(n))
-      const { program, outcomes } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+      const { program, outcomes } = await extractFront(join(dir, "tsconfig.json"), { repoRoot: dir })
       expect(outcomes.map((o) => o.status)).toEqual(["extracted"])
       const translation = translate(program.modules)
       expect(translation.projectRefusals).toEqual([])
       expect([...translation.declarations.values()].map((d) => d.status)).toEqual(["emitted"])
       const past = project(source(n + 1))
-      const refused = await extractProgram(join(past, "tsconfig.json"), { repoRoot: past })
-      expect(refused.program.diagnostics.map((d) => d.code)).toEqual(["TSL-E006"])
+      expect(await boundCodes(past)).toEqual(["TSL-E006"])
     }, 120_000)
   }
 })

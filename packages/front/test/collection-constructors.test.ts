@@ -5,7 +5,7 @@ import { extractCached } from "./support/extract-cache.ts"
  * constructor row with the form that names the argument (`Map.new:copy`, `Map.new:entries`, `Set.new:copy`); every other
  * argument is refused TSL-E205 with a detail that names the argument's kind (D-03 §4): a string, an iterator, a non-array
  * iterable, a mismatched element type. The fixtures are shared with the translator's Node-vs-Lean test. */
-const TSCONFIG = "packages/translate/test/fixtures/collection-constructors/tsconfig.json"
+const TSCONFIG = "packages/translate/test/fixtures/collection-constructors/tsconfig.refusals.json"
 const OK = "packages/translate/test/fixtures/collection-constructors/input.ts"
 const BAD = "packages/translate/test/fixtures/collection-constructors/refusals.ts"
 
