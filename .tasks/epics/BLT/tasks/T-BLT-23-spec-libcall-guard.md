@@ -3,7 +3,7 @@ id: T-BLT-23
 title: "Guard libCall nodes in spec expressions: findCallRefusal refuses them by kind (or accepts them deliberately), with a test"
 phase: BLT
 lane: front
-status: in-progress
+status: review
 owner: impl-blt-23
 claimed_at: 2026-10-11T03:13:03Z
 size: S
@@ -55,3 +55,14 @@ A spec expression (`//@ requires`, `//@ ensures`) that lowers to a `libCall` of 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-11T06:45Z · impl-blt-23 · in-progress → review
+- Did: `findCallRefusal` (now exported) walks with the total `walkExpr` and decides per node by an exhaustive `never`-checked switch over all `TsirExpr` kinds; `call`, `extCall` and `libCall` of any model give TSL-E214. Decision: NO class of libCall is accepted (a library call is a call). The old guard was not merely shielded: probes showed `//@ requires Math.abs(n) > 0` and `[n].map(...)` lowered to accepted specs holding `lib:es` libCalls, and calls under spreadUpdate/spreadMerge/lambda/typeTest/assumeCast/yieldStar escaped. Pure ES calls in specs (Math.abs) are now refused; none of the repo's spec annotations use calls. Scope amendment (§6.3): `packages/front/test/support/specs-fixture.ts` gained an optional `sourceOverride` (no V8 overlap; shared fixture input.ts untouched because specs-wiring asserts its exact diagnostics).
+- Acceptance:
+  - `pnpm vitest run packages/front/test/spec-libcall-guard.test.ts packages/front/test/specs.test.ts packages/front/test/specs-wiring.test.ts` -> exit 0, 75 passed
+  - `pnpm typecheck:packages` -> exit 0; `node scripts/check-front-hygiene.mjs` -> exit 0; `node scripts/check-plan.mjs` -> exit 0 (only branch-stale tracker warnings)
+  - control: with the old guard (export only) the new file fails 40 of 46 tests
+  - mutations: 18 run, 16 killed, 2 equivalent survivors (default->undefined, since walkExpr throws on an unknown kind first; a no-op walkExpr rewrite)
+  - full `pnpm check` on the tree rebased onto ebbfdf49 -> exit 0, exactly 3 KNOWN-FAILURE evaluate-decision lines (baseline-only: yes); 294 files passed, 3 failed (the known ones). Two earlier full runs aborted on ENOSPC/disk guard (machine disk full), not on a test.
+  - No D-11 artifacts change; census not run (qadi has no //@ annotations; specs lower only for annotated functions).
+- Open: none. No new gaps.
