@@ -26,7 +26,7 @@ const expressionSamples = [
   expr("field", { obj: variable("l:obj", { k: "ref", decl: "t:src/sample.ts#Rec" }), name: "value", optionalChain: false }),
   expr("index", { arr: expr("array", { items: [{ k: "item", value: lit(1) }, { k: "spread", value: expr("array", { items: [] }, { k: "array", elem: num, readonly: true }) }] }, { k: "array", elem: num, readonly: true }), index: lit(0) }),
   expr("call", { callee: "v:src/sample.ts#sample", args: [lit(1)] }),
-  expr("libCall", { model: "lib:es/Math#floor", receiver: null, args: [lit(1)] }),
+  expr("libCall", { model: "lib:es/Math#floor", receiver: null, args: [lit(1)], form: "Math.floor" }),
   expr("extCall", { ext: "x:external", args: [] }),
   expr("extCall", { ext: "x:es/ReadonlyArray#prototype.find", receiver: variable(), args: [variable("l:f")] }),
   expr("num", { op: "add", args: [lit(1), lit(2)] }), expr("strConcat", { parts: [lit("a"), lit("b")] }, str),
@@ -69,7 +69,7 @@ const body = [
   { k: "return", value: lit(1) },
 ]
 
-const assumptions = ["cast", "nonNull", "any", "tsIgnore", "external", "numberInput", "realm", "compilerOption"].map((k) => ({ id: `a:${k}`, k, span, note: `${k} sample` }))
+const assumptions = ["cast", "nonNull", "any", "tsIgnore", "external", "numberInput", "realm", "compilerOption", "exact"].map((k) => ({ id: `a:${k}`, k, span, note: `${k} sample` }))
 const aliases = typeSamples.map((target, index) => ({ k: "alias", id: `t:src/sample.ts#T${index}`, name: `T${index}`, target }))
 const unhashed = {
   schemaVersion: SCHEMA_VERSION,

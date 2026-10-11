@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.19 |
+> | Revision | 1.20 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.20 (2026-10-11): CCR-EL-235 — T-P3-13 gives a declared exact boundary (`//@ exact <param>`, EL-COMP-007 §6) its own assumption kind, `exact`, and moves the spelling to `tsir/0.4` (§7, §8.1, §8.2). Until now the boundary `a:exact.<fn>.<param>` was recorded with the kind `cast` (CCR-EL-162, which left a dedicated kind as a version step): a consumer that groups assumptions by kind listed it among the `as` casts, though it is a caller obligation about an argument and not a cast in the source. The kind is a node that never occurs in an older document, so it is an additive minor step: a `tsir/0.3` (or older) document reads losslessly under `tsir/0.4` (its boundaries are `cast` assumptions and stay so; no `tsir/0.3` producer wrote `exact`), and the decoder refuses `exact` in a document that declares an older spelling. No other key, node or kind changes; the corpus goldens differ only by the manifest `schemaVersion` (no corpus module carries `//@ exact`). `exact` here is unrelated to the solver-exactness flag `QueryEvidence.exact` that T-CLAIM-07 deleted (EL-COMP-013 §7). |
 > | Change History | 1.19 (2026-10-10): CCR-EL-231 — T-CHK-16 (C09.14, C09.22) completes the `place` and `element` rows of §6.1 for the positions a type-valid program never reaches. An index place into a heterogeneous tuple whose index is not a literal inside the tuple (hand-built TSIR; the front refuses a non-literal tuple index, T-CHK-06) lands at the opaque type, like every other position of no known type, instead of `ts-lean internal error`; an item of an array literal whose type is no array (an ill-typed library argument such as `Number.parseFloat([["a", 1]])`, which the loader reports as `TSL-E001` and the type-valid pipeline refuses before any pass) or past the end of its tuple type has no element site. No key, node or kind changes. |
 > | Change History | 1.18 (2026-10-10): CCR-EL-229 — T-FLOW-18 (C01.14; D-02) states in §6.1 where the value an `Effect.gen` block returns lands: the **Context** paragraph gives a `genBlock` whose enclosing result is the Effect type `Effect<A, E, R>` the result `A`, so `return xs` inside `Effect.gen<never, Len>(function* () { return xs })` (or a generator with a declared return type) is a `result` site at the declared `Len` and R-Exact refuses the array landing at the record (TSL-E305) instead of passing it unseen. Before, a `return` in a block was enumerated against the lambda's result, the `Effect` type, which no relation can take apart, so the author-declared success type was checked by neither the library relation nor exactness. No key, node or kind changes, so the spelling is unchanged (§8). |
 > | Change History | 1.17 (2026-10-06): CCR-EL-204 — T-BLT-19 (C03.6; D-03) removes the text that the `tsir/0.3` step (CCR-EL-203) and the deletion of the translator's `loadProgram` and generated-file header guard (CCR-EL-210) left stale, and states what `contentHash` means on a document of an older spelling. §1 and §8.2: a decoded document of an older version keeps the producer's `contentHash`; it is the hash of the older-spelling content the producer wrote, not a function of the decoded tree (the decoder adds `libCall.form`), so a verifier hashes the source document before decoding and compares only there; the stored hash is never recomputed at decode time, so one produced artifact has one hash. §8.2 names `readTsirGoldens` (the golden reader of the translator tests) instead of the deleted `loadProgram`, drops the generated-file-header bullet (the translator writes no versioned header and no regeneration guard reads one; the guard is the corpus byte-compare), and replaces the closing sentence that promised a `tsir/0.3` that has since been taken with the rule that a further schema change is a new superseding decision (as §8.1 says). No key, node, kind or decoder behaviour changes. |
@@ -41,7 +42,7 @@ A `TsirProgram` has these required fields:
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `schemaVersion` | `"tsir/0.3"` | Producers write `tsir/0.3`. Consumers accept exactly the range of §8 (`tsir/0.3`, `tsir/0.2`, `tsir/0.1`, `tsir/0`) and refuse every other version. |
+| `schemaVersion` | `"tsir/0.4"` | Producers write `tsir/0.4`. Consumers accept exactly the range of §8 (`tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1`, `tsir/0`) and refuse every other version. |
 | `project` | `ProjectInfo` | Repository-relative tsconfig, required compiler-option snapshot, and TypeScript version. |
 | `dependencies` | string-to-string map | Package versions occur once here; origins never carry versions. |
 | `modules` | `TsirModule[]` | Sorted by `path` by the producer. |
@@ -469,7 +470,7 @@ row and the lowered types (`selectForm`). The choice is recorded on the node:
 | `lib:es/…` (an ES built-in) | a `FormId` that belongs to the model's catalogue row, and `args.length` within the form's argument bounds |
 | `pkg:…` (an adapter model) | `null` |
 
-A `tsir/0.3` document states `form` on every `libCall`; the decoder refuses an ES
+A `tsir/0.3` (or later) document states `form` on every `libCall`; the decoder refuses an ES
 `libCall` without one, with a form of another row (or no `FormId` at all), with an
 argument count outside the form's bounds, and a non-ES `libCall` whose `form` is not
 `null`, with `ts-lean/tsir: libCall <model> at <file>:<line>: …`. The form names a call
@@ -487,9 +488,11 @@ through a local alias or through a callee; assigning the parameter itself rebind
 name only and does not count. `ownership` is `null` only where the producer ran no ownership
 analysis; the front-end fills it for every function it emits (EL-COMP-007 §2, §13). An assumption has an id, span,
 note, and one of the following kinds: `cast`, `nonNull`, `any`, `tsIgnore`,
-`external`, `numberInput`, `realm`, or `compilerOption`.
+`external`, `numberInput`, `realm`, `compilerOption`, or `exact` (`tsir/0.4`: a declared
+`//@ exact <param>` boundary, `a:exact.<fn>.<param>`, EL-COMP-007 §6; an unchecked assertion
+about an argument's runtime own-key set, a caller obligation, not a cast in the source).
 <!-- k:cast --> <!-- k:nonNull --> <!-- k:any --> <!-- k:tsIgnore -->
-<!-- k:external --> <!-- k:numberInput --> <!-- k:realm --> <!-- k:compilerOption -->
+<!-- k:external --> <!-- k:numberInput --> <!-- k:realm --> <!-- k:compilerOption --> <!-- k:exact -->
 
 A diagnostic is `{ code, category, message, span, hint? }`. Codes match
 `TSL-E###`; category is `error` or `advisory`. Unsupported constructs MUST
@@ -528,6 +531,7 @@ drifting fails the merge gate.
 | | The `spreadMerge` expression and its source list (`props`, `spread`, `when`), where the front-end used to refuse (`TSL-E214`). | CCR-EL-142 |
 | | `TsirFunction.ownership` filled (EL-COMP-007 §2) where it was always `null`, the five `realm` assumptions on every module, and `mutatesParams` narrowed to a write below the parameter. | CCR-EL-152 |
 | `tsir/0.2` | One `LocalId` per binding (§5.1): the first binding of a name in a declaration is `l:<name>`, a later one `l:<name>#<k>` (`k ≥ 2`); a declaration binds no id twice. No key, node or kind is new; the spelling of the ids of later bindings is, and a `tsir/0.1` consumer that parsed the text after the last `#` of an id would misread it, so the spelling changes. The ownership facts and `mutatesParams` of a function name bindings, so a parameter and a block-level binding of its name are no longer one entry. | CCR-EL-163 |
+| `tsir/0.4` | The assumption kind `exact` (§7): a declared `//@ exact <param>` boundary `a:exact.<fn>.<param>` (EL-COMP-007 §6), recorded as a `cast` until then. A `tsir/0.3` (or older) document that carries the kind is refused. The goldens differ from their `tsir/0.3` form only by the manifest's `schemaVersion`. | CCR-EL-235 |
 | `tsir/0.3` | The `libCall.form` key (§6.2): the call form the front-end selected for an ES built-in (a `FormId` of the model's catalogue row), `null` for a `pkg:` model. Required on every `tsir/0.3` `libCall`, refused on an older document. The goldens differ from their `tsir/0.2` form only by this key and the manifest's `schemaVersion`. | CCR-EL-203 |
 
 The rules stated since `tsir/0` without a new key, node or kind (the front-end never
@@ -543,21 +547,22 @@ the extraction report and EL-COMP-008, not to the TSIR shape. CCR-EL-162 (EL-COM
 adds facts in the existing `assumptions` field with existing kinds and is format-neutral in the same
 way: `a:realm.6` is a sixth `realm` assumption on every module (the CCR-EL-152 row's five are now
 six), a declaration that relies on it carries a located `realm` assumption
-`a:realm.6.<name>.<n>`, and a declared exact boundary is a `cast` assumption
-`a:exact.<fn>.<param>` (an unchecked assertion about an argument's runtime type, as for an `as`
-cast; a dedicated kind would be a version step, T-P3-13).
+`a:realm.6.<name>.<n>`, and a declared exact boundary is an assumption
+`a:exact.<fn>.<param>` (an unchecked assertion about an argument's runtime type). CCR-EL-162
+recorded it with the existing kind `cast`; CCR-EL-235 gives it the kind `exact`, a version step
+(`tsir/0.4`, below).
 
 ### 8.2 Accepted range
 
-Producers write `tsir/0.3`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
+Producers write `tsir/0.4`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
 `decodeTsirModule`), and through them the translator (its tests read the corpus goldens with `readTsirGoldens`), the corpus
 generator (which also writes the corpus source maps and DRT oracles) and the source-map
-gate, accepts exactly `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
+gate, accepts exactly `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
 `packages/tsir/src/version.ts` (`SCHEMA_VERSION`, `ACCEPTED_SCHEMA_VERSIONS`), and every
 other producer or consumer names them through it.
 
 - **Unknown versions are refused.** A document whose `schemaVersion` is outside the range
-  (including a later minor such as `tsir/0.4`, and a missing one) is refused before its
+  (including a later minor such as `tsir/0.5`, and a missing one) is refused before its
   shape is decoded, with a message naming the accepted range.
 - **Unknown keys are refused.** A key the schema does not declare, at any depth, is a
   decode error, never dropped (the codec runs with `onExcessProperty: "error"`; the open
@@ -586,6 +591,12 @@ other producer or consumer names them through it.
   A `tsir/0.1` document the front-end wrote for a bare block that shadows an outer local
   states the spliced scope (the block's binding visible to the rest of the list): that
   loss happened in its producer, and the reading keeps what the document states.
+- **Reading `tsir/0.3` as `tsir/0.4` is lossless.** The schema differs by one member of the assumption kinds (§7). A
+  `tsir/0.3` document never carries `exact` (its producer recorded a declared exact boundary as a `cast`), so it decodes
+  to the same value, keeps its `schemaVersion` and re-encodes to the same bytes; its `cast` boundary stays a `cast`
+  (the id `a:exact.<fn>.<param>` is what identifies a boundary in a report, EL-COMP-013 §4). The decoder refuses the
+  kind `exact` in a document that declares `tsir/0.3` or older, so a boundary is never read with a kind its spelling
+  does not have.
 - **Reading `tsir/0.2` (and older) as `tsir/0.3` is lossless.** A document of version 0.2
   or older never carries `libCall.form` (the decoder refuses the key there, as any key
   its version does not declare), and states every call by model and operand types. The
@@ -610,7 +621,7 @@ other producer or consumer names them through it.
   older-spelling content, not a function of the decoded tree. The decoder does not recompute it (a
   recomputed value would give one produced artifact two hashes and leave a `tsir/0.2` report's recorded
   hash unverifiable against its own bytes). A verifier that wants to check it hashes the source document
-  before decoding, or compares `contentHash` only on `tsir/0.3` documents; nothing in `src/` checks it today.
+  before decoding, or compares `contentHash` only on `tsir/0.3` and later documents; nothing in `src/` checks it today.
 
 A further change to the schema is a new superseding decision (§8.1): its version is appended to the range
 only if every earlier document reads losslessly under it, otherwise it is a `tsir/1` change.

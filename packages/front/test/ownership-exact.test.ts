@@ -488,7 +488,7 @@ describe("`//@ exact` annotations (T-P3-11)", () => {
     expect(found?.status).toBe("extracted")
     const module = result.program.modules.find((m) => m.path.endsWith("ownership-exact/input.ts"))
     const boundary = module?.assumptions.find((a) => a.id === "a:exact.keysOfExactParam.p")
-    expect(boundary).toMatchObject({ k: "cast", span: { line: 60, column: 11 } })
+    expect(boundary).toMatchObject({ k: "exact", span: { line: 60, column: 11 } })
     expect(boundary?.note).toContain("ASSUMED")
     // Without the annotation the same read is refused (keysOfParam).
     expect(result.outcomes.find((o) => o.decl.endsWith("#keysOfParam"))?.codes.map(String)).toEqual(["TSL-E305"])

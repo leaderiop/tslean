@@ -3,7 +3,7 @@ id: T-P3-13
 title: "A dedicated TSIR assumption kind for declared exact boundaries (`//@ exact <param>`), recorded today as `cast`"
 phase: P3
 lane: front
-status: claimed
+status: in-progress
 owner: impl-p3-13
 claimed_at: 2026-10-11T01:31Z
 size: S
@@ -25,6 +25,8 @@ touches:
   - "packages/cli/src/commands/analyze.ts"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/007-ownership-tier1.md"
+  - "spec/components/013-tsl-report.md"
+  - "packages/cli/test/verify.test.ts"
   - "spec/README.md"
 kpis: [TSL-S4]
 adrs: [ADR-EL-012]

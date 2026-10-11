@@ -67,8 +67,8 @@ const program = (version: string, modules: readonly unknown[]): unknown => ({
   contentHash: "0".repeat(64),
 })
 
-describe("every golden libCall records its form (tsir/0.3)", () => {
-  it("the golden manifest is tsir/0.3", () => {
+describe("every golden libCall records its form (tsir/0.3 and later)", () => {
+  it("the golden manifest states the current version (SCHEMA_VERSION)", () => {
     expect((readJson(new URL("manifest.json", GOLDEN_DIR)) as Json)["schemaVersion"]).toBe(SCHEMA_VERSION)
   })
 
@@ -100,7 +100,7 @@ describe("every golden libCall records its form (tsir/0.3)", () => {
       expect("form" in call, String(call["model"])).toBe(true)
       expect(call["form"], String(call["model"])).toBeNull()
     }
-    // Every adapter golden decodes as tsir/0.3 (the decoder enforces the same rule: see (e)).
+    // Every adapter golden decodes as the current version (the decoder enforces the same rule: see (e)).
     for (const [name, module] of adapters) expect(() => decodeTsirModule(SCHEMA_VERSION, module), name).not.toThrow()
   })
 })
@@ -170,7 +170,7 @@ describe("(c) a tsir/0.3 libCall that breaks the form contract fails to decode, 
   it("a missing form", () => {
     const { doc, call } = withSetHas()
     delete call["form"]
-    expect(() => decodeTsirModule(SCHEMA_VERSION, doc)).toThrow(/ts-lean\/tsir: libCall lib:es\/Set#prototype\.has at apps\/security-label\.ts:\d+: tsir\/0\.3 requires `form`/)
+    expect(() => decodeTsirModule(SCHEMA_VERSION, doc)).toThrow(/ts-lean\/tsir: libCall lib:es\/Set#prototype\.has at apps\/security-label\.ts:\d+: tsir\/0\.4 requires `form`/)
   })
 
   it("a foreign FormId", () => {

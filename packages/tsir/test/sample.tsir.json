@@ -1,5 +1,5 @@
 {
-  "contentHash": "52f395d364ba757a83b710487388f93a1cd1cfd2015992040c31b748e5225b85",
+  "contentHash": "32f2e2d12e82fa12c015809f15fcb8a35c545022ee4968ebb6369d4d8d6bac4a",
   "dependencies": {
     "effect": "4.0.0-rc.117"
   },
@@ -109,6 +109,18 @@
           "id": "a:compilerOption",
           "k": "compilerOption",
           "note": "compilerOption sample",
+          "span": {
+            "column": 1,
+            "end": 1,
+            "file": "src/sample.ts",
+            "line": 1,
+            "start": 0
+          }
+        },
+        {
+          "id": "a:exact",
+          "k": "exact",
+          "note": "exact sample",
           "span": {
             "column": 1,
             "end": 1,
@@ -522,6 +534,7 @@
                     "value": 1
                   }
                 ],
+                "form": "Math.floor",
                 "k": "libCall",
                 "model": "lib:es/Math#floor",
                 "receiver": null,
@@ -1865,5 +1878,5 @@
     "tsconfig": "tsconfig.json",
     "typescriptVersion": "7.0.2"
   },
-  "schemaVersion": "tsir/0.2"
+  "schemaVersion": "tsir/0.4"
 }

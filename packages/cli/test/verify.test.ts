@@ -493,7 +493,7 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
     functions: [fn(path, "f", span(path, 0, 50)), fn(path, "g", span(path, 60, 120))],
     assumptions: [
       { id: "a:realm.1", k: "realm", span: span(path, 0, 0), note: "builtins unmodified" },
-      { id: "a:exact.f.x", k: "cast", span: span(path, 5, 6), note: "//@ exact x" },
+      { id: "a:exact.f.x", k: "exact", span: span(path, 5, 6), note: "//@ exact x" },
       { id: "a:realm.6.g.1", k: "realm", span: span(path, 70, 75), note: "spread reads own enumerable data properties" },
       { id: "a:trust-1", k: "any", span: span(path, 80, 85), note: "value is typed any" },
     ],

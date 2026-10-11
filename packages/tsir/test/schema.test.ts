@@ -11,7 +11,6 @@ import {
   encodeTsirProgram,
   toCanonicalJson,
   withContentHash,
-  SCHEMA_VERSION,
 } from "../src/index.ts"
 
 const sampleText = readFileSync(new URL("sample.tsir.json", import.meta.url), "utf8")
@@ -73,12 +72,9 @@ const invalidEmbeddedPaths = [
   "c:/src/x.ts",
 ] as const
 
-// The committed sample is a tsir/0.2 document (a migration input, T-BLT-06): decoding derives its libCall forms,
-// so its tsir/0.3 form is the decoded tree re-versioned and re-hashed.
-const sample03 = (): TsirProgram => {
-  const { contentHash: _stale, ...rest } = decodeTsirProgram(sampleUnknown)
-  return withContentHash({ ...rest, schemaVersion: SCHEMA_VERSION })
-}
+// The committed sample is a current-version document (`SCHEMA_VERSION`, with `libCall.form` and one assumption of
+// every kind, `exact` included): the older spellings are derived from it in version.test.ts.
+const sample03 = (): TsirProgram => decodeTsirProgram(sampleUnknown)
 const doc03 = (): Record<string, unknown> => JSON.parse(toCanonicalJson(encodeTsirProgram(sample03()))) as Record<string, unknown>
 const libCallOf = (doc: unknown): Record<string, unknown> => {
   const stack: unknown[] = [doc]
@@ -94,14 +90,14 @@ const libCallOf = (doc: unknown): Record<string, unknown> => {
 
 
 describe("TSIR v0 schema", () => {
-  it("round-trips an exhaustive tsir/0.3 sample (the committed 0.2 sample after migration) through decode and encode", () => {
+  it("round-trips the exhaustive committed sample (current version) through decode and encode", () => {
     const doc = doc03()
     expect(libCallOf(doc)["form"]).toBe("Math.floor")
     expect(toCanonicalJson(encodeTsirProgram(decodeTsirProgram(doc)))).toBe(toCanonicalJson(doc))
     expect(contentHash(decodeTsirProgram(doc))).toBe(doc["contentHash"])
   })
 
-  describe("libCall.form (tsir/0.3)", () => {
+  describe("libCall.form (tsir/0.3 and later)", () => {
     it("accepts a pkg: model with form null, and refuses a pkg: model with a form", () => {
       const ok = doc03()
       Object.assign(libCallOf(ok), { model: "pkg:effect/Effect#succeed", form: null })
@@ -114,7 +110,7 @@ describe("TSIR v0 schema", () => {
     it("refuses a missing form, a null form on an ES model, a foreign FormId and a form of another row", () => {
       const missing = doc03()
       delete libCallOf(missing)["form"]
-      expect(() => decodeTsirProgram(missing)).toThrow(/libCall lib:es\/Math#floor at src\/sample\.ts:1: tsir\/0\.3 requires `form`/)
+      expect(() => decodeTsirProgram(missing)).toThrow(/libCall lib:es\/Math#floor at src\/sample\.ts:1: tsir\/0\.4 requires `form`/)
       const nulled = doc03()
       libCallOf(nulled)["form"] = null
       expect(() => decodeTsirProgram(nulled)).toThrow(/libCall lib:es\/Math#floor .*needs a call form of its catalogue row/)

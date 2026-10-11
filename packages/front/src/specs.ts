@@ -390,10 +390,9 @@ export function collectExactBoundaries(program: TsirProgram, repoRoot: string): 
         paramNames.set(fn.id, names)
         assumptions.set(fn.id, [...(assumptions.get(fn.id) ?? []), {
           id: `a:exact.${fn.name}.${line.param}`,
-          // The TSIR kinds (spec 005 §7) have no `exact`: the boundary is an
-          // unchecked assertion about the argument's runtime type, which is
-          // what a `cast` records (follow-up T-P3-13 gives it its own kind).
-          k: "cast",
+          // Its own kind since `tsir/0.4` (spec 005 §7, T-P3-13): a `tsir/0.3`
+          // producer recorded it as a `cast`.
+          k: "exact",
           span: line.span,
           note: `\`//@ exact ${line.param}\` on \`${fn.name}\`: the argument's runtime own-key set is ASSUMED to be exactly its declared type's (a caller obligation the verifier does not check; spec 007 §6)`,
         }])

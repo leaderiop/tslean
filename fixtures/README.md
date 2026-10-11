@@ -47,7 +47,7 @@ A fixture is born only two ways: **planned** (written with its scenario, registe
 | `apps/authorization-service.ts` | app | BDD-S10, BDD-S11, BDD-S12, BDD-S13 (REQ-EL-003) | pure transitions; E channel exercised via `Effect.fail` — typed, never thrown | planned |
 | `golden/authorization-service.elir.json` | golden | BDD-S10..S13-class (REQ-EL-003) | ELIR elir/0; byte-identical re-extraction verified | planned |
 | `golden/authorization-service.lean` | golden | REQ-EL-003 | emitted Lean; input to `effect-lean check` (DoD 8) | planned |
-| `golden/tsir/**` (+ `manifest.json`) | golden | REQ-EL-011-adjacent (T-P0-14, TSL-C1/TSL-S6) | canonical TSIR module (`tsir/0.3`, the version `manifest.json` states in `schemaVersion`) per `fixtures/apps` module; regeneration is byte-identical (merge-gate 27); advisory diagnostics excluded (review I4) | planned |
+| `golden/tsir/**` (+ `manifest.json`) | golden | REQ-EL-011-adjacent (T-P0-14, TSL-C1/TSL-S6) | canonical TSIR module (`tsir/0.4`, the version `manifest.json` states in `schemaVersion`) per `fixtures/apps` module; regeneration is byte-identical (merge-gate 27); advisory diagnostics excluded (review I4) | planned |
 | `corpus/positive/` (15 files) | corpus | MOD-EL-002 R-1 rules; KPI-res-01 | one minimal program per accepted rule; must extract 100% | planned |
 | `corpus/negative/` (36 files) | corpus | MOD-EL-002 R-2 rules; §92 negative suite | one violation per file with `// expect-reject: E0xx`; exact-code match enforced | planned |
 | `assumptions/*.json` (3 files) | assumptions | §17 P4 verification reports (DP-M08) | per-corpus declared assumptions (assumptions/0); embedded in el-report/0 | planned |

@@ -2,7 +2,7 @@ import { Schema } from "effect"
 
 import { ACCEPTED_SCHEMA_VERSIONS, STRICT_PARSE_OPTIONS, assertAcceptedSchemaVersion, isAcceptedSchemaVersion, unsupportedVersionMessage } from "./version.ts"
 import type { AcceptedSchemaVersion } from "./version.ts"
-import { SCHEMA_VERSION } from "./version.ts"
+import { SCHEMA_VERSION, TSIR_0_3 } from "./version.ts"
 import { builtinRef, builtinRow } from "./builtins/index.ts"
 import { FORM_IDS, declResolver, deriveLibCallForm, formById } from "./builtins/forms.ts"
 import type { FormId } from "./builtins/forms.ts"
@@ -101,8 +101,8 @@ const TsirTypeUnion: Schema.Codec<TsirType> = Schema.Union([
 
 export interface EffectSummary { readonly throws: boolean; readonly mutatesParams: ReadonlyArray<LocalId>; readonly mutatesCaptures: boolean; readonly async: boolean; readonly libEffects: ReadonlyArray<LibModelId> }
 export const EffectSummary: Schema.Codec<EffectSummary> = Schema.Struct({ throws: Schema.Boolean, mutatesParams: Schema.Array(LocalId), mutatesCaptures: Schema.Boolean, async: Schema.Boolean, libEffects: Schema.Array(LibModelId) })
-export interface Assumption { readonly id: AssumptionId; readonly k: "cast" | "nonNull" | "any" | "tsIgnore" | "external" | "numberInput" | "realm" | "compilerOption"; readonly span: SourceSpan; readonly note: string }
-export const Assumption: Schema.Codec<Assumption> = Schema.Struct({ id: AssumptionId, k: Schema.Literals(["cast", "nonNull", "any", "tsIgnore", "external", "numberInput", "realm", "compilerOption"]), span: SourceSpan, note: Schema.String })
+export interface Assumption { readonly id: AssumptionId; readonly k: "cast" | "nonNull" | "any" | "tsIgnore" | "external" | "numberInput" | "realm" | "compilerOption" | "exact"; readonly span: SourceSpan; readonly note: string }
+export const Assumption: Schema.Codec<Assumption> = Schema.Struct({ id: AssumptionId, k: Schema.Literals(["cast", "nonNull", "any", "tsIgnore", "external", "numberInput", "realm", "compilerOption", "exact"]), span: SourceSpan, note: Schema.String })
 export interface Diagnostic { readonly code: `TSL-E${string}`; readonly category: "error" | "advisory"; readonly message: string; readonly span: SourceSpan; readonly hint?: string }
 const DiagnosticCode = declaredString<`TSL-E${string}`>((value) => /^TSL-E\d{3}$/.test(value), "TSIR diagnostic code")
 export const Diagnostic: Schema.Codec<Diagnostic> = Schema.Struct({ code: DiagnosticCode, category: Schema.Literals(["error", "advisory"]), message: Schema.String, span: SourceSpan, hint: Schema.optionalKey(Schema.String) })
@@ -272,8 +272,8 @@ const libCallError = (call: LibCallNode, why: string): Error =>
 function validateLibCall(call: LibCallNode, version: AcceptedSchemaVersion, types: () => ReturnType<typeof declResolver>): void {
   const ref = builtinRef(call.model)
   const mutable = call as { form?: FormId | null }
-  if (version === SCHEMA_VERSION) {
-    if (call.form === undefined) throw libCallError(call, "tsir/0.3 requires `form` on every libCall (a FormId for an ES model, null otherwise)")
+  if (version === SCHEMA_VERSION || version === TSIR_0_3) {
+    if (call.form === undefined) throw libCallError(call, `${version} requires \`form\` on every libCall (a FormId for an ES model, null otherwise)`)
     if (ref === undefined) {
       if (call.form !== null) throw libCallError(call, `a non-ES model has no call form, got ${JSON.stringify(call.form)}`)
       return
@@ -309,6 +309,19 @@ function forEachLibCall(module: TsirModule, visit: (call: LibCallNode) => void):
   for (const constant of module.constants) expr(constant.value)
 }
 
+/** `tsir/0.4` adds the assumption kind `exact` (T-P3-13): an older document never carries it (its producer
+ * recorded a declared exact boundary as a `cast`), so a document declaring `tsir/0.3` or older that has one is
+ * refused rather than read with a kind its spelling does not have. */
+function validateAssumptions(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
+  if (version === SCHEMA_VERSION) return
+  for (const module of modules) {
+    const bad = module.assumptions.find((a) => a.k === "exact")
+    if (bad !== undefined) {
+      throw new Error(`ts-lean/tsir: assumption ${bad.id} in ${module.path}: a ${version} document does not carry the assumption kind \`exact\` (tsir/0.4)`)
+    }
+  }
+}
+
 /** `validateForms(document, version)`: runs after the strict decode, over the decoded (fresh) tree. */
 function validateForms(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion, extraTypes: Iterable<TsirTypeDecl> = []): void {
   let resolver: ReturnType<typeof declResolver> | undefined
@@ -324,6 +337,7 @@ export function decodeTsirProgram(data: unknown): TsirProgram {
   assertAcceptedSchemaVersion("ts-lean/tsir", data)
   const program = decodeProgramStrict(data)
   validateForms(program.modules, program.schemaVersion)
+  validateAssumptions(program.modules, program.schemaVersion)
   return program
 }
 
@@ -337,6 +351,7 @@ export function decodeTsirModule(schemaVersion: unknown, data: unknown, context?
   if (!isAcceptedSchemaVersion(schemaVersion)) throw new Error(unsupportedVersionMessage("ts-lean/tsir", schemaVersion))
   const module = decodeModuleStrict(data)
   validateForms([module], schemaVersion, context?.types)
+  validateAssumptions([module], schemaVersion)
   return module
 }
 

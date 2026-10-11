@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.10 |
+> | Revision | 1.11 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.11 (2026-10-11): CCR-EL-235 — T-P3-13: §4 says the `exact-boundary` register entry comes from a TSIR assumption of kind `exact` (EL-COMP-005 revision 1.20, `tsir/0.4`; it was a `cast`), and the §1.3 report example shows `tsir/0.4`. The entry, its id and its scope do not change. |
 > | Change History | 1.10 (2026-10-11): CCR-EL-205 — T-TRK-19 (T19; D-01, D-11): §4 states how the `fixture-deviation` register entry cites its provenance row. The row is identified by the module in the entry's id (`d:fixture.<module>`); the entry's `source` is file-level, `{ file: "fixtures/README.md", line: 1, column: 1 }` (a `source` is a `{ file, line, column }` location with numeric `line` and `column`, so `1, 1` stands for "the file"), and never a line of the README. The README is hand-edited and append-only, so a line number made `report.sha256` (and the committed corpus digest) move whenever a row was added above the deviation row. A report is now byte-identical under any README edit that leaves the deviation row's text unchanged. No other field, level or verdict changes; the one changed value in the committed digest is `report.sha256` (and `bytes` where the line number's digit count differs). |
 > | Change History | 1.9 (2026-10-06): CCR-EL-204 — T-BLT-19 (C03.6): the §1.3 report example shows `tsir/0.3` in `tsirSchemaVersion` and `tsirProducedVersion`, the version a current producer writes (`SCHEMA_VERSION`); no other change. |
 > | Change History | 1.8 (2026-10-06): CCR-EL-215 — T-CLAIM-05 (C08.4, C08.5, C08.6, C08.7, C08.8, C08.9; D-08 Decisions 3, 6, 7, 8, 9; fulfils T-PS-07): §7 is the combined claims report `tsl-claims/0` (`ts-lean report`, `combineClaims`): per declaration the spec (BOUNDED(N) / REFUTED), the fidelity (TESTED(K, seed) / REFUTED, defined by EL-COMP-009 §8.6), the theorems (PROVEN) and the trust points (ASSUMED), the combination rules (weakest by parts, strongest headline, contradiction), the `fidelity-refuted` boundary, per-module freshness (the DRT `modules` scope is every `apps/` module even under `--only`), `modules` bound to the declarations and to a fresh extraction, every row's statuses bound to verify's steps, the verdict, the exit codes, a `tsl-drt-report/0` (or any other DRT format) refused with the command that regenerates it, and the gate `scripts/check-report-claims.mjs` (check step 90). |
@@ -200,7 +201,7 @@ serialized):
   "format": "tsl-report/1",
   "verdict": "pass",
   "project": { "tsconfig": "fixtures/tsconfig.json", "sourceRoot": "fixtures", "scope": "fixtures/apps",
-               "tsirSchemaVersion": "tsir/0.3", "tsirProducedVersion": "tsir/0.3",
+               "tsirSchemaVersion": "tsir/0.4", "tsirProducedVersion": "tsir/0.4",
                "leanToolchain": "leanprover/lean4:4.34.0", "proofLibrary": "TsLeanProofs",
                "modules": [ { "path": "apps/simplify-policy.ts", "tsirHash": "<64 hex digits>" } ],
                "claimLevels": { "PROVEN": "…", "UNPROVEN": "…", "BOUNDED": "…", "TESTED": "…", "REFUTED": "…", "ASSUMED": "…",
@@ -349,7 +350,7 @@ such inputs only as far as its statement says.
 | --- | --- | --- | --- |
 | `realm` | `a:realm.1` … `a:realm.6` | every module | TSIR module `assumptions` (EL-COMP-007 §10) |
 | `realm-reliance` | `a:realm.6.<name>.<n>` | the relying declaration | manifest `realmReliances` (T-P3-11) |
-| `exact-boundary` | `a:exact.<fn>.<param>` | `<fn>` | a `//@ exact` boundary, a `cast` assumption |
+| `exact-boundary` | `a:exact.<fn>.<param>` | `<fn>` | a `//@ exact` boundary, an assumption of kind `exact` (a `cast` in a `tsir/0.3` document) |
 | `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration whose span contains the assumption or whose TSIR names it; the module otherwise | TSIR module `assumptions` |
 | `fixture-deviation` | `d:fixture.<module>` | the module | a `fixtures/README.md` provenance row saying the fixture **Deviates from** its origin, with its human gate (e.g. H-11); the row is cited by the module in the id, and `source` is the file (`line: 1, column: 1`), never a line of the README (T-TRK-19) |
 | `external-hypothesis` | `h:<constant>` | the theorems using it | §3 |
