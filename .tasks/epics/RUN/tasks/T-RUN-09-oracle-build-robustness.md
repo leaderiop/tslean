@@ -3,9 +3,9 @@ id: T-RUN-09
 title: "The analyze oracle build is bounded, cleans its workspace on SIGINT/SIGTERM, and its argument-versus-refusal order and --root default are specified"
 phase: RUN
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-run09
+claimed_at: 2026-10-11T03:15Z
 size: S
 priority: normal
 depends_on: [T-RUN-04, T-RUN-05, T-CLAIM-03, T-P3-13, T-PIPE-06, T-RUN-06, T-CLAIM-07, T-CHK-16]
@@ -22,7 +22,7 @@ touches:
 kpis: [TSL-S8]
 adrs: [ADR-EL-015]
 evidence: []
-ccr: null                     # reserve in the claim commit: the spec 010 section 7 text changes
+ccr: CCR-EL-234
 decision: [D-06, D-07]
 findings: [C06.9]
 fulfils: []
