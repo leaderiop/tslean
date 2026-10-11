@@ -3,9 +3,9 @@ id: T-RUN-13
 title: "The drt and verify commands bound their lake builds and clean up on SIGINT/SIGTERM like analyze does"
 phase: RUN
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-run13
+claimed_at: 2026-10-11T08:16:23Z
 size: S
 priority: normal
 depends_on: [T-RUN-09, T-CLAIM-09]
