@@ -3,9 +3,9 @@ id: T-CLAIM-09
 title: "Name every analyze bench entry (module and function) so the combined report and claimInvariants can address it, or record that bench stays outside the report"
 phase: CLAIM
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-claim09
+claimed_at: 2026-10-11T06:04Z
 size: M
 priority: normal
 depends_on: [T-CLAIM-07, T-CLAIM-08, T-RUN-05, T-RUN-09, T-TRK-19, T-TRK-25, T-TRK-34, T-CHK-16, T-P3-13]
@@ -22,7 +22,7 @@ touches:
 kpis: [TSL-S8]
 adrs: [ADR-EL-015]
 evidence: []
-ccr: null                     # reserve the next free CCR-EL-NNN in the claim commit (specs 010 and 013 change)
+ccr: CCR-EL-238
 decision: [D-08, D-11]
 findings: [C08.11, C08.14]
 fulfils: []
