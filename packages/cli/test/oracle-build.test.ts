@@ -319,6 +319,54 @@ describe("the oracle build is bounded: a hung lake is `oracle build timed out af
   })
 })
 
+describe("the asynchronous adapter agrees with the synchronous one where the review probed it (T-RUN-09, reviewer)", { timeout: 60000 }, () => {
+  /** A `lake` that runs `body` for every call. */
+  const scripted = (body: string): string => {
+    const lake = join(temp(), "lake")
+    writeFileSync(lake, `#!/bin/sh\n${body}\n`)
+    execFileSync("chmod", ["755", lake])
+    return lake
+  }
+
+  it("the output is stdout then stderr, as the synchronous adapter returns it, whatever order lake wrote them in", async () => {
+    const lake = scripted('echo "noise before the version" >&2\nsleep 0.3\necho "Lean (version 4.34.0, aarch64-apple-darwin, commit 0, Release)"')
+    const tc = processToolchain({ path: lake, source: "TSL_LAKE" }, { timeoutMs: 20000 })
+    const workspace = temp()
+    const sync = tc.version(workspace)
+    expect(sync).toBe("Lean (version 4.34.0, aarch64-apple-darwin, commit 0, Release)\nnoise before the version")
+    expect(await tc.versionAsync!(workspace)).toBe(sync)
+  })
+
+  it("an output past maxBuffer kills lake and its child and rejects (the group is killed)", async () => {
+    const pids = join(temp(), "pids")
+    const lake = scripted(`echo $$ >> ${pids}\nsleep 1000 &\necho $! >> ${pids}\nhead -c 5000 /dev/zero | tr '\\0' y\nwait`)
+    const tc = processToolchain({ path: lake, source: "TSL_LAKE" }, { timeoutMs: 20000, maxBuffer: 100 })
+    const workspace = temp()
+    await expect(tc.buildAsync!(workspace, ["x"])).rejects.toThrow(/more than 100 bytes/)
+    for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+  })
+
+  it("an abort signal that is already aborted starts no lake", async () => {
+    const pids = join(temp(), "pids")
+    const lake = scripted(`echo $$ >> ${pids}`)
+    const tc = processToolchain({ path: lake, source: "TSL_LAKE" }, { timeoutMs: 20000 })
+    const controller = new AbortController()
+    controller.abort()
+    await expect(tc.buildAsync!(temp(), ["x"], { signal: controller.signal })).rejects.toThrow(/interrupted before it started/)
+    expect(existsSync(pids)).toBe(false)
+  })
+
+  it("a lake that exits on SIGTERM leaves no child behind that ignores it (the group is killed after the lake is gone)", async () => {
+    const pids = join(temp(), "pids")
+    const lake = scripted(`trap 'exit 0' TERM\nsh -c 'trap "" TERM; echo $$ >> ${pids}; sleep 1000' &\nwhile :; do sleep 0.1; done`)
+    const tc = processToolchain({ path: lake, source: "TSL_LAKE" }, { timeoutMs: 1000 })
+    await expect(tc.buildAsync!(temp(), ["x"])).rejects.toBeInstanceOf(LeanToolchainTimeout)
+    const child = pidsOf(pids)
+    expect(child.length).toBeGreaterThan(0)
+    for (const pid of child) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+  })
+})
+
 describe("`--root` defaults to the repository that holds the lakefile (T-RUN-09)", () => {
   it("the nearest ancestor of the working directory with a lakefile.toml or lakefile.lean, else the working directory", () => {
     const repo = temp("tsl-oracle-build-root-")

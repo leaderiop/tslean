@@ -678,6 +678,63 @@ describe("analyze: SIGINT and SIGTERM remove the run's workspaces and end the pr
   })
 })
 
+describe("analyze: an interrupt after the program oracle is settled still cleans up (T-RUN-09, reviewer)", { timeout: 240000 }, () => {
+  const project = ["--project", join(LEAN_REPLAY, "tsconfig.json")]
+  const leftBehind = (dir: string): string[] => readdirSync(dir).filter((n) => n.startsWith("tslean-analyze-") || n.startsWith("tslean-bench-"))
+  const start = (args: string[], env: Record<string, string>): { readonly child: { kill(signal: string): boolean }; readonly ended: Promise<{ code: number | null; signal: string | null }> } => {
+    interface Child {
+      kill(signal: string): boolean
+      on(event: "exit", listener: (code: number | null, signal: string | null) => void): void
+    }
+    const spawn = nodeSpawn as unknown as (command: string, args: readonly string[], options: { readonly env: Record<string, string | undefined>; readonly stdio: "ignore" }) => Child
+    const child = spawn(NODE, ["--experimental-strip-types", CLI, "analyze", ...args], { env: { ...ENV, ...env }, stdio: "ignore" })
+    return { child, ended: new Promise((resolveEnd) => child.on("exit", (code, signal) => resolveEnd({ code, signal }))) }
+  }
+
+  it("SIGINT while the BENCH oracle build hangs (the program oracle already failed): the bench scratch directory and workspace are gone, lake is killed", async () => {
+    const dir = tmp()
+    const pids = join(dir, "pids")
+    const count = join(dir, "count")
+    // The first `lake build` (the program's) fails at once; the second (the bench's) hangs.
+    const lake = fakeLake(dir, `n=$(cat ${count} 2>/dev/null || echo 0)\necho $((n + 1)) > ${count}\nif [ "$n" = "0" ]; then echo "error: first build fails"; exit 1; fi\n${hangBody(pids, true)}`)
+    const home = tmp()
+    const { child, ended } = start([...project, "--bench", "--out", join(tmp(), "a.json")], { TSL_LAKE: lake, TMPDIR: home })
+    await waitFor("the bench build to hang", () => existsSync(pids) && pidsOf(pids).length >= 2 && leftBehind(home).filter((n) => n.startsWith("tslean-bench-")).length >= 2)
+    child.kill("SIGINT")
+    const end = await Promise.race([ended, sleep(60000).then(() => "hung" as const)])
+    if (end === "hung") {
+      child.kill("SIGKILL")
+      throw new Error("analyze did not end within 60 s of SIGINT")
+    }
+    expect(end.signal).toBe("SIGINT")
+    expect(leftBehind(home)).toEqual([])
+    for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+  })
+
+  it("SIGINT while an --oracle process is answering: the replay target is closed first, the oracle process is gone, the process ends by the signal", async () => {
+    const dir = tmp()
+    const pid = join(dir, "oracle.pid")
+    const oracle = join(dir, "hanging-oracle.sh")
+    writeFileSync(oracle, `#!/bin/sh\necho $$ > ${pid}\nexec sleep 1000\n`)
+    execFileSync("chmod", ["755", oracle])
+    const { child, ended } = start([...project, "--oracle", oracle, "--out", join(tmp(), "a.json")], { TMPDIR: tmp() })
+    await waitFor("the oracle process to start", () => existsSync(pid) && readFileSync(pid, "utf8").trim() !== "")
+    const oraclePid = Number(readFileSync(pid, "utf8").trim())
+    await sleep(500)
+    child.kill("SIGINT")
+    const end = await Promise.race([ended, sleep(60000).then(() => "hung" as const)])
+    if (end === "hung") {
+      child.kill("SIGKILL")
+      process.kill(oraclePid, "SIGKILL")
+      throw new Error("analyze did not end within 60 s of SIGINT")
+    }
+    expect(end.signal).toBe("SIGINT")
+    const oracleGone = await gone(oraclePid)
+    if (!oracleGone) process.kill(oraclePid, "SIGKILL")
+    expect(oracleGone, "the oracle process outlived the interrupted run").toBe(true)
+  })
+})
+
 describe("analyze: `--root` defaults to the repository holding the lakefile above the working directory (T-RUN-09)", { timeout: 120000 }, () => {
   const project = ["--project", join(LEAN_REPLAY, "tsconfig.json")]
   it("run from a subdirectory of the repository, the generated workspace requires the repository; `--root` still wins", () => {
