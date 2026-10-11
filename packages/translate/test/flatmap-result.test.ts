@@ -2,7 +2,7 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { collectExternalSignatures, type ExternalSignature } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
@@ -122,7 +122,7 @@ function guardFor(row: Row, node: unknown, mod: TsirModule): string {
 }
 
 async function fixture(): Promise<TsirModule> {
-  const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted" && !REFUSED.has(o.decl.split("#")[1]!))).toEqual([])
   return program.modules.find((m) => m.path === REL) as TsirModule
 }
@@ -182,7 +182,7 @@ describe("a flatMap callback result lands in the call's result element (T-FLOW-2
   })
 
   it("the refused shapes: an unmappable `never` and a tuple receiver stay refused, with the codes they had", async () => {
-    const { outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
     const byName = new Map(outcomes.map((o) => [o.decl.split("#")[1], o] as const))
     expect(byName.get("primChoice")?.codes.map(String)).toEqual(["TSL-E116"])
     expect(translate([(await fixture())]).declarations.get(`v:${REL}#tupleReceiver`)?.status).toBe("refused")
