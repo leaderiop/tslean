@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 25 | 0 | 36 | 68 % |
+| [TRK](epics/TRK/README.md) | 10 | 1 | 0 | 0 | 0 | 0 | 25 | 0 | 36 | 68 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 9 | 1 | 0 | 0 | 0 | 0 | 21 | 0 | 31 | 75 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 15 | 0 | 0 | 0 | 0 | 0 | 30 | 0 | 45 | 70 % |
 | [OUT](epics/OUT/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 15 | 0 | 24 | 66 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 64 | 5 | 0 | 0 | 0 | 0 | 165 | 0 | 234 | 78 % |
+| **all** | 63 | 6 | 0 | 0 | 0 | 0 | 165 | 0 | 234 | 78 % |
 
 Sizes: S = 137, M = 75, L = 22 · remaining effort ≈ 58 agent-days (S = ½, M = 1½, L = 4).
 
@@ -29,7 +29,6 @@ Sizes: S = 137, M = 75, L = 22 · remaining effort ≈ 58 agent-days (S = ½, M 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-TRK-26](epics/TRK/tasks/T-TRK-26-smt-tests-bound-solver-per-call.md) | The remaining smt and cli tests that run a real Z3 solve or re-solve pass an explicit solver bound from one shared test constant, so Z3 `unknown` at high load cannot flake them and a real `unknown` is still a failure |  | S | smt | — |
 | [T-VAL-07](epics/VAL/tasks/T-VAL-07-throw-values-admit-tuples.md) | throw-values: tuple throws are encoded and compared with Node, not refused (update the T-VAL-05 fixture and test after T-CHK-06) |  | S | translate | — |
 | [T-CHK-23](epics/CHK/tasks/T-CHK-23-trust-scan-survivor-tests.md) | Pin the trust scan's unknown-node behaviour: an any below a panicked node is recorded; the outcome-holder refusal is reached or removed |  | S | front | — |
 | [T-CHK-40](epics/CHK/tasks/T-CHK-40-relation-reads-pinned-by-the-sweep.md) | The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each |  | S | front | — |
@@ -91,7 +90,7 @@ Sizes: S = 137, M = 75, L = 22 · remaining effort ≈ 58 agent-days (S = ½, M 
 | T23 | Test stability. `packages/drt/test/probe.test.ts` "an oracle line with no request pending… | T-TRK-23 (`done`) | closed |
 | T24 | Test stability. `packages/drt/test/tsrunner.test.ts` settle and timer-chain tests (the "a… | T-TRK-24 (`done`) | closed |
 | T25 | Test stability. `packages/cli/test/report.test.ts` F6 asserts absolute wall-clock bounds:… | T-TRK-25 (`done`) | closed |
-| T26 | Test stability. The smt and cli tests that run a real Z3 solve or re-solve and were not c… | T-TRK-26 (`todo`) | open |
+| T26 | Test stability. The smt and cli tests that run a real Z3 solve or re-solve and were not c… | T-TRK-26 (`claimed`) | open |
 | T27 | Three PROTOCOL text gaps found by the T-TRK-12 review: (a) §11 rule 9 ('Never edit a file… | T-TRK-27 (`done`) | closed |
 | T28 | Four snippet gaps found by the T-TRK-27 review (G1 to G3) and its filer (G4): (G1) `git s… | T-TRK-28 (`done`) | closed |
 | T29 | The census and check-step 14-determinism read the live `../qadi` working tree, which anot… | T-TRK-29 (`todo`) | open |
@@ -402,7 +401,7 @@ T-FLOW-21 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T
 | [T-TRK-23](epics/TRK/tasks/T-TRK-23-probe-unsolicited-line-assertion-deterministic.md) | The probe test for an unsolicited oracle line awaits an explicit event instead of a time window, and a real regression still fails it | `done` | impl-T-TRK-23 | S |  | W13 | T-RUN-03 | D-01 | T23 | — |
 | [T-TRK-24](epics/TRK/tasks/T-TRK-24-tsrunner-settle-tests-load-tolerant.md) | The drt tsrunner settle and timer-chain tests have load-tolerant bounds that still fail on a real regression | `done` | impl-T-TRK-24 | S |  | W2 | T-TRK-06 | D-01 | T24 | — |
 | [T-TRK-25](epics/TRK/tasks/T-TRK-25-report-wide-input-bounds-not-wall-clock.md) | The report wide-input tests (F6 seeded sweep and recorded()) prove boundedness by operation count or a same-process ratio, not by absolute wall-clock bounds, and still fail on a quadratic or unbounded walk | `done` | impl-T-TRK-25 | S |  | W19 | T-TRK-06, T-RUN-05 | D-01 | T25 | — |
-| [T-TRK-26](epics/TRK/tasks/T-TRK-26-smt-tests-bound-solver-per-call.md) | The remaining smt and cli tests that run a real Z3 solve or re-solve pass an explicit solver bound from one shared test constant, so Z3 `unknown` at high load cannot flake them and a real `unknown` is still a failure | `todo` | — | S |  | W31 | T-TRK-22, T-PIPE-07 | D-01 | T26 | — |
+| [T-TRK-26](epics/TRK/tasks/T-TRK-26-smt-tests-bound-solver-per-call.md) | The remaining smt and cli tests that run a real Z3 solve or re-solve pass an explicit solver bound from one shared test constant, so Z3 `unknown` at high load cannot flake them and a real `unknown` is still a failure | `claimed` | impl-trk26 | S |  | W31 | T-TRK-22, T-PIPE-07 | D-01 | T26 | — |
 | [T-TRK-27](epics/TRK/tasks/T-TRK-27-protocol-primary-checkout-rule-merge-guard-branch-trackers.md) | PROTOCOL §11 rule 9 allows the §5 plan commits, the §9 merge snippet guards a failed ff-only merge, and a branch-side tracker edit is a reviewer bounce | `done` | impl-T-TRK-27 | S |  | W20 | T-TRK-12 | D-01 | T27 | — |
 | [T-TRK-28](epics/TRK/tasks/T-TRK-28-protocol-snippets-guard-switch-main-run-as-script.md) | The PROTOCOL and .tasks/README claim, filing and merge snippets guard `git switch main`, carry no executable or unparseable comments, and are stated to be run as a script, never pasted | `done` | impl-T-TRK-28 | S |  | W21 | T-TRK-12, T-TRK-27 | D-01 | T28 | — |
 | [T-TRK-29](epics/TRK/tasks/T-TRK-29-census-reads-pinned-qadi-commit.md) | Every census run reads a pinned qadi commit exported from git into a scratch directory, so step 14-determinism and every `census cmp` acceptance line are deterministic and ../qadi drift stops being a failure | `todo` | — | M |  | W34 | T-TRK-16, T-PIPE-07, T-TRK-14, T-BLT-21, T-CLAIM-10, T-CHK-14 | D-01 | T29 | — |
