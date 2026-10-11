@@ -29,8 +29,8 @@ export const optElement = (xs: number[]): (number | undefined)[] => xs.flatMap<n
 export const optArray = (xs: number[]): (number | undefined)[] => xs.flatMap<number | undefined>((x) => (x > 1 ? [x] : undefined))
 export const recOptionWiden = (rs: Rule[]): (Rule | undefined)[] => rs.flatMap<Rule | undefined>((r) => [r])
 export const emptyLocal = (xs: number[]): number[] => {
-  const none: number[] = []
-  return xs.flatMap((x) => none)
+  const empty: number[] = []
+  return xs.flatMap((x) => empty)
 }
 export const tupleReceiver = (t: readonly [number, number]): number[] => t.flatMap((x) => [x, x])
 export const sumFlat = (xs: number[]): number => xs.flatMap((x) => [x, x]).length
