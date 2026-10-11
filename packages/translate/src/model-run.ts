@@ -893,8 +893,9 @@ class Run {
         for (const item of e.items) {
           const v = this.ev(item.value, scope, fr)
           if (item.k === "item") items.push(v)
-          else if (isArr(v) || isSet(v)) items.push(...v.a)
-          else throw new Undecided("a spread of a value that is neither an array nor a set")
+          else if (isArr(v) || isSet(v)) {
+            for (const member of v.a) items.push(member)
+          } else throw new Undecided("a spread of a value that is neither an array nor a set")
         }
         return arr(items)
       }
@@ -1057,7 +1058,7 @@ class Run {
       case "Array.flat": {
         const out: Value[] = []
         for (const x of list()) {
-          if (isArr(x)) out.push(...x.a)
+          if (isArr(x)) for (const member of x.a) out.push(member)
           else out.push(x)
         }
         return arr(out)
@@ -1065,7 +1066,7 @@ class Run {
       case "Array.concat": {
         const out = [...list()]
         for (const x of args) {
-          if (isArr(x)) out.push(...x.a)
+          if (isArr(x)) for (const member of x.a) out.push(member)
           else out.push(x)
         }
         return arr(out)
