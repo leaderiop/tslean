@@ -3,9 +3,9 @@ id: T-FLOW-30
 title: "Exactness judges a lambda's returned values at a widening function site (a fresh exact literal returned by a map/flatMap callback is accepted)"
 phase: FLOW
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-flow30
+claimed_at: 2026-10-11T08:14Z
 size: M
 priority: normal
 depends_on: [T-FLOW-21]
