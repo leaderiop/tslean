@@ -68,7 +68,7 @@ export interface Wrap {
   readonly tags: readonly string[]
 }
 
-/** T-VAL-05: records and unions (a tuple is refused by the front end until T-CHK-06) thrown under the opaque error carrier (the thrown type is not itself one
+/** T-VAL-05: records and unions thrown under the opaque error carrier (the thrown type is not itself one
  * declared record or union, so the function's error type is `TslValue`) are encoded by the module's `Codec`. */
 export function optionalListThrower(i: number): number {
   if (i > 50) throw [{ x: i } as Point]
@@ -157,4 +157,53 @@ export function frontUnionThrower(i: number): number {
 export function undefFieldThrower(i: number): number {
   if (i > 0) throw [{ x: i, z: undefined } as Point]
   return i
+}
+
+/** T-VAL-07: a thrown tuple (the front end admits fixed tuples with T-CHK-06) is encoded by its form, like a record
+ * or a union: a 2-tuple, a tuple of a tuple, a union in a tuple, a record holding a tuple. */
+export function pairThrower(i: number): number {
+  if (i > 0) throw [i, "a"] as [number, string]
+  return i
+}
+
+export function nestedPairThrower(i: number): number {
+  if (i > 0) throw [true, [i, "b"] as [number, string], i + 1] as [boolean, [number, string], number]
+  return i
+}
+
+export function unionTupleThrower(i: number): number {
+  if (i > 0) throw [i, { _tag: "A", n: i } as AB] as [number, AB]
+  if (i < 0) throw [-i, { _tag: "B", s: "s" } as AB] as [number, AB]
+  return i
+}
+
+export interface Holder {
+  readonly pair: readonly [number, string]
+  readonly label: string
+}
+
+/** A tuple inside a record (itself inside a list, so the carrier stays opaque). */
+export function recordTupleThrower(i: number): number {
+  if (i > 0) throw [{ pair: [i, "p"], label: "l" } as Holder]
+  return i
+}
+
+/** A list of tuples (an array of fixed tuples). */
+export function listOfTuplesThrower(i: number): number {
+  if (i > 0) throw [[i, "x"], [i + 1, "y"]] as [number, string][]
+  return i
+}
+
+export function singleThrower(i: number): number {
+  if (i > 0) throw [i] as [number]
+  return i
+}
+
+/** A caller that catches the thrown tuple (the handler inspects nothing). */
+export function catchPair(n: number): number {
+  try {
+    return pairThrower(n)
+  } catch {
+    return -1
+  }
 }

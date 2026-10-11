@@ -42,7 +42,7 @@ const ROWS: readonly Row[] = [
   { fn: "undefThrower", args: [3] },
   { fn: "catchNum", args: [0] },
   { fn: "catchNum", args: [4] },
-  // T-VAL-05: records, unions, tuples and lists of records, thrown under the opaque carrier
+  // T-VAL-05: records, unions and lists of records, thrown under the opaque carrier
   { fn: "optionalListThrower", args: [60] },
   { fn: "optionalListThrower", args: [7] },
   { fn: "optionalListThrower", args: [0] },
@@ -55,6 +55,22 @@ const ROWS: readonly Row[] = [
   // F4 (M17): the tag field of a thrown union is the declared one (`kind`), not `_tag`
   { fn: "kindListThrower", args: [3] },
   { fn: "kindListThrower", args: [0] },
+  // T-VAL-07: tuples thrown under the opaque carrier, each encoded by its form and compared with Node's capture
+  { fn: "pairThrower", args: [5] },
+  { fn: "pairThrower", args: [0] },
+  { fn: "nestedPairThrower", args: [3] },
+  { fn: "nestedPairThrower", args: [0] },
+  { fn: "unionTupleThrower", args: [4] },
+  { fn: "unionTupleThrower", args: [-4] },
+  { fn: "unionTupleThrower", args: [0] },
+  { fn: "recordTupleThrower", args: [2] },
+  { fn: "recordTupleThrower", args: [0] },
+  { fn: "listOfTuplesThrower", args: [6] },
+  { fn: "listOfTuplesThrower", args: [0] },
+  { fn: "singleThrower", args: [8] },
+  { fn: "singleThrower", args: [0] },
+  { fn: "catchPair", args: [3] },
+  { fn: "catchPair", args: [0] },
 ]
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
@@ -88,7 +104,7 @@ describe("thrown values under the opaque error carrier (T-P2-39)", () => {
         guards.push(`-- ${row.fn}(${row.args.join(", ")}) — Node throws ${json}\n#guard (match ${call}.run with | some (.error (.thrown v)) => (TsLean.TslValue.toJson v).compress == ${JSON.stringify(json)} | _ => false)`)
       }
     }
-    expect(thrown).toBe(11)
+    expect(thrown).toBe(18)
     // `variantThrower` throws the union's constructor: its declared carrier.
     const variant = `-- variantThrower(3) — Node throws { _tag: "A", n: 3 }\n#guard (match (variantThrower (TsLean.JsNum.int 3)).run with | some (.error (.thrown (.A r))) => decide (r.n = TsLean.JsNum.int 3) | _ => false)\n#guard (match (variantThrower (TsLean.JsNum.int 0)).run with | some (.ok v) => decide (v = TsLean.JsNum.int 0) | _ => false)`
     expect(() => exports.variantThrower!(3)).toThrow()
@@ -132,7 +148,7 @@ describe("thrown values under the opaque error carrier (T-P2-39)", () => {
     expect(result.status).toBe(0)
   })
 
-  it("a union under a map value, an option or a tuple is thrown structurally too: the tag field in front, never {variant} (F4: hand-built TSIR, the front end refuses a non-empty Map and tuples)", { timeout: 600000 }, async () => {
+  it("a union under a map value, an option or a tuple is thrown structurally too: the tag field in front, never {variant} (F4: hand-built TSIR, the front end refuses a non-empty Map)", { timeout: 600000 }, async () => {
     const NUM = { k: "num" } as const
     const STR = { k: "str" } as const
     const span = { file: "t.ts", start: 0, end: 0, line: 1, column: 1 }
@@ -184,35 +200,23 @@ describe("thrown values under the opaque error carrier (T-P2-39)", () => {
     expect(emitted).toMatch(/def recordListThrower/)
   })
 
-  it("a tuple thrown under the opaque carrier is its array encoding (hand-built TSIR: the front end admits tuples with T-CHK-06)", { timeout: 600000 }, async () => {
-    const NUM = { k: "num" } as const
-    const STR = { k: "str" } as const
-    const BOOL = { k: "bool" } as const
-    const span = { file: "t.ts", start: 0, end: 0, line: 1, column: 1 }
-    const tuple = (elems: readonly unknown[]) => ({ k: "tuple", elems, readonly: false }) as never
-    const shapes = [
-      { name: "pair", type: tuple([NUM, STR]), args: "(TsLean.JsNum.int 3, TsLean.JsString.ofString \"x\")", node: [3, "x"] },
-      { name: "triple", type: tuple([BOOL, NUM, tuple([STR, BOOL])]), args: "(true, TsLean.JsNum.int 1, (TsLean.JsString.ofString \"y\", false))", node: [true, 1, ["y", false]] },
-      { name: "single", type: tuple([NUM]), args: "(TsLean.JsNum.int 2)", node: [2] },
-      { name: "empty", type: tuple([]), args: "()", node: [] },
-    ] as const
-    const mod = moduleOf("t.ts", {
-      functions: shapes.map((sh) => functionOf("t.ts", sh.name, {
-        params: { t: sh.type },
-        result: NUM,
-        body: [{ k: "throw", value: { k: "var", ref: "l:t", type: sh.type, span } }, { k: "return", value: { k: "lit", value: 0, type: NUM, span } }] as never,
-        throws: sh.type,
-      })),
-    })
-    const translation = translate([mod])
-    const emitted = moduleText(mod).join("\n")
-    expect(emitted).not.toContain("TSL-E509")
-    const guards = shapes.map((sh) => {
-      const json = JSON.stringify(toJson(codec.encodeUntyped(sh.node)))
-      return `#guard (match (${sh.name} ${sh.args}).run with | some (.error (.thrown v)) => (TsLean.TslValue.toJson v).compress == ${JSON.stringify(json)} | _ => false)`
-    })
-    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${translation.modules.get(mod.path)!.lean}\n${guards.join("\n")}\n`)
-    expect(result.output).not.toContain("error")
-    expect(result.status).toBe(0)
+  it("a tuple with an optional member (TSL-E115) or no member (TSL-E241, C09.19) is refused by the front end and never reaches the throw encoding (T-VAL-07)", { timeout: 600000 }, async () => {
+    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const refused = outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/refused.ts#`))
+    expect(refused.length).toBeGreaterThan(0)
+    // [declaration, the refusal code]: the optional member by kind; `[]` is a checker panic contained as TSL-E241 (C09.19)
+    const expected: Record<string, string> = { optionalPairThrower: "TSL-E115", emptyThrower: "TSL-E241" }
+    expect(refused.map((o) => o.decl.split("#")[1]).sort()).toEqual(Object.keys(expected).sort())
+    for (const o of refused) {
+      expect(o.status, o.decl).toBe("refused")
+      expect(o.codes, o.decl).toEqual([expected[o.decl.split("#")[1]!]])
+    }
+    expect(program.modules.find((m) => m.path === `${DIR}/refused.ts`)?.functions ?? []).toEqual([])
+    // every fixed tuple of input.ts is extracted and emitted, none refused
+    const emitted = moduleText((await fixture()).mod).join("\n")
+    for (const fn of ["pairThrower", "nestedPairThrower", "unionTupleThrower", "recordTupleThrower", "listOfTuplesThrower", "singleThrower", "catchPair"]) {
+      expect(emitted, fn).toMatch(new RegExp(`def ${fn}\\b`))
+      expect(emitted, fn).not.toContain(`TSL-E509: function ${fn}`)
+    }
   })
 })
