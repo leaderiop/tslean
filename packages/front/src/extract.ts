@@ -204,6 +204,48 @@ export function loaderRefusals(result: ExtractResult): readonly Diagnostic[] {
   return result.program.diagnostics.filter((d) => (CODES as Record<string, { readonly block: string }>)[d.code]?.block === "loader")
 }
 
+/** The project is not type-valid (ADR-EL-006, INV-EL-010): every error-category TypeScript diagnostic is `TSL-E001`, a
+ * project without `strict` is `TSL-E002`, and a project the loader could not open for extraction is `TSL-E003` or
+ * `TSL-E005`. Thrown by {@link extractTypeValid} before any declaration is lowered (the CLI maps it to its
+ * `ProjectRefused`, T-PIPE-07). */
+export class ProjectErrors extends Error {
+  readonly errors: readonly { readonly code: string; readonly message: string; readonly span: SourceSpan }[]
+
+  constructor(errors: readonly { readonly code: string; readonly message: string; readonly span: SourceSpan }[]) {
+    super(`project refused: ${errors.map((e) => `${e.span.file}:${e.span.line}:${e.span.column}: ${e.code} ${e.message}`).join("; ")}`)
+    this.name = "ProjectErrors"
+    this.errors = errors
+  }
+}
+
+/** The type-validity check of {@link extractTypeValid}, as an `onLoaded` observer: throws {@link ProjectErrors} when the
+ * loaded project carries a project error. For the one caller that needs the lowering's internal door (the TEST-ONLY
+ * `keepEffectComputations`, which the public door deliberately does not expose) and must still refuse an ill-typed
+ * project before lowering. */
+export function assertTypeValid(project: LoadedProject): void {
+  if (project.errors.length > 0) throw new ProjectErrors(project.errors.map((e) => ({ code: e.code, message: e.message, span: e.span })))
+}
+
+/** {@link extractProgram} that refuses an ill-typed project before lowering anything: the type-valid door
+ * (T-PIPE-07, C07.11). Type validity is the caller's job on `extractProgram`; every caller outside this package
+ * extracts through here (the CLI wraps it in `pipeline/extract.ts#extractTypeValid`, and `check-extract-callers`
+ * fails a new caller of the untyped door). Throws {@link ProjectErrors}; `options.onLoaded` still runs, after the
+ * check. */
+export async function extractTypeValid(tsconfigPath: string, options: FrontExtractOptions): Promise<ExtractResult> {
+  const result = await extractProgram(tsconfigPath, {
+    ...options,
+    onLoaded: (project) => {
+      assertTypeValid(project)
+      options.onLoaded?.(project)
+    },
+  })
+  // A project the loader could not open (a source file or the tsconfig outside the root, TSL-E005; an unopened
+  // project, TSL-E003) comes back as a program with no modules and the located refusal.
+  const refusals = loaderRefusals(result)
+  if (refusals.length > 0) throw new ProjectErrors(refusals.map((d) => ({ code: d.code, message: d.message, span: d.span })))
+  return result
+}
+
 /** The `any` walk of every module of the program (by module path). */
 function scanModules(program: TsirProgram, project: LoadedProject, repoRoot: string): Map<string, AnyScan> {
   const filesByPath = new Map(project.sourceFiles.map((file) => [relPathOf(repoRoot, file.fileName), file]))
