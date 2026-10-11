@@ -250,7 +250,10 @@ describe("the oracle build is bounded: a hung lake is `oracle build timed out af
   it("processProgramOracle (synchronous, a lake that ignores SIGTERM): the reason, not a throw; lake and its child are gone; the same twice", async () => {
     const { lake, pids } = hangingLake(temp(), true)
     const run = (): unknown => processProgramOracle({ modules, repository: fakeRepository() }, temp(), { timeoutSeconds: 1 })
+    // Bounded in time too: a lake that ignores SIGTERM must not keep the synchronous call waiting (SIGKILL, not SIGTERM).
+    const started = Date.now()
     expect(await withLake(lake, run)).toEqual({ unavailable: TIMED_OUT })
+    expect(Date.now() - started).toBeLessThan(20000)
     const [lakePid, childPid] = pidsOf(pids)
     expect(await gone(lakePid!)).toBe(true)
     expect(await gone(childPid!)).toBe(true)
@@ -259,8 +262,11 @@ describe("the oracle build is bounded: a hung lake is `oracle build timed out af
 
   it("processProgramOracleAsync (SIGTERM ignored: the adapter escalates to SIGKILL): the same reason, nothing left running", async () => {
     const { lake, pids } = hangingLake(temp(), true)
+    const started = Date.now()
     const built = await withLake(lake, () => processProgramOracleAsync({ modules, repository: fakeRepository() }, temp(), { timeoutSeconds: 1 }))
     expect(built).toEqual({ unavailable: TIMED_OUT })
+    // 1 s bound + 2 s grace before SIGKILL: far from the 1000 s the fake would run if nothing killed it.
+    expect(Date.now() - started).toBeLessThan(30000)
     for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
   })
 
