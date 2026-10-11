@@ -250,6 +250,17 @@ describe("the assumption kind exact belongs to tsir/0.4 (T-P3-13)", () => {
     expect(() => decodeTsirModule(version, module, { types: allGoldenTypes })).toThrow(/does not carry the assumption kind `exact`/)
   })
 
+  it("a boundary in a later module of the program is refused too", () => {
+    const doc = withExact(TSIR_0_3)
+    const modules = doc["modules"] as Array<Record<string, unknown>>
+    const clean = sampleAs(TSIR_0_3)["modules"] as Array<Record<string, unknown>>
+    doc["modules"] = [clean[0]!, modules[0]!]
+    // The first module carries no `exact`; only the second does. The program is read as the sample's single
+    // module twice, so give the copy its own path.
+    ;(doc["modules"] as Array<Record<string, unknown>>)[1] = { ...modules[0]!, path: "src/other.ts" }
+    expect(() => decodeTsirProgram(doc)).toThrow(/assumption a:exact\.f\.x in src\/other\.ts: a tsir\/0\.3 document does not carry/)
+  })
+
   it("a kind outside the list is still refused", () => {
     const doc = withExact(SCHEMA_VERSION)
     const m = (doc["modules"] as Array<{ assumptions: Array<Record<string, unknown>> }>)[0]!
