@@ -84,7 +84,7 @@ None.
   - `rg -nU 'as unknown as \{[^}]*\b(getTarget|getSymbol|getAliasSymbol|elementFlags|objectFlags|hasRestParameter|flags|valueDeclaration|declarations|intrinsicName)\b' packages/front/src | rg -v '^packages/front/src/tsapi'` → no match;
   - `rg -nE '1 << [0-9]|flags[^&;]*& *(0[bx])?[0-9]' packages/front/src | rg -v '^packages/front/src/tsapi'` → no match;
   - `rg -nE '\b(TypeFlags|SymbolFlags|ObjectFlags|ElementFlags|SignatureFlags|SignatureKind|NodeFlags)\.' packages/front/src | rg -v '^packages/front/src/tsapi'` → no match.
-- [ ] Only the adapter imports TypeScript: `rg -ln 'from "typescript' packages/front/src` → `packages/front/src/tsapi.ts` only.
+- [ ] Only the adapter names TypeScript: `node scripts/check-front-hygiene.mjs` → `front hygiene: ok` (its `ts-import` rule covers every syntax and every non-test source under `packages/**`; the bare `from "typescript` grep is blind to `import(`, `require(`, `typeof import(` and a quoted package name, T-CHK-15), and `rg -ln '["'"'"'`]@?typescript["'"'"'/`]' packages/*/src` → `packages/front/src/tsapi.ts` only.
 - [ ] T-P0-67 behaviour:
   - `(p: readonly [number, string]) => p[0]` extracts to TSIR `tuple`, and its Lean agrees with Node;
   - `[number, ...string[]]` is refused, naming `rest`;
