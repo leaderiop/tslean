@@ -55,6 +55,11 @@ export const ALLOWLIST = Object.freeze([
       "owner decision (2): the string-literal-receiver fixture holds `literalNoSep`, `s.split()` with no separator (TS2554 at input.ts:10:55): valid JavaScript the TypeScript declaration rejects, and the form the test judges against Node and Lean; only that fixture uses the untyped door and the test pins that TS2554 is its only refusal",
   },
   {
+    file: "packages/translate/test/name-capture.test.ts",
+    reason:
+      "owner decision (2): the validator runs over every fixture project of the translator, and `string-literal-receiver` is rejected by TypeScript (`s.split()` with no separator, TS2554 at input.ts:10:55; the form facade.test.ts judges); only that project uses the untyped door and the test pins the list against the type-valid door's refusal",
+  },
+  {
     file: "packages/translate/test/literal-node-text.test.ts",
     reason:
       "owner decision (2): needs the lowering's internal door for its TEST-ONLY effect-computation option (which `extractTypeValid` deliberately does not expose, pinned by adapter-effect.test.ts); the call passes `assertTypeValid` as `onLoaded`, so the project is still refused before lowering",

@@ -186,7 +186,7 @@ describe("library callbacks are converted and checked on both sides (T-FLOW-06)"
     expect((sort as { detail: string }).detail).toBe("parameter at body[0].value.args[0]: (num, num, num | undefined) => num → (num, num) => num has no conversion")
     const some = translation.declarations.get(`v:${REL}#arityMoreSome`)
     expect(some).toMatchObject({ status: "refused", code: "TSL-E512" })
-    expect((some as { detail: string }).detail).toBe("parameter at body[0].value.args[0]: (num, num | undefined, num | undefined, num | undefined) => bool → (num, num, num[]) => bool has no conversion")
+    expect((some as { detail: string }).detail).toBe("parameter at body[0].value.args[0]: (num, num | undefined, num[] | undefined, num | undefined) => bool → (num, num, num[]) => bool has no conversion")
     const emitted = moduleText(mod).join("\n")
     expect(emitted).toContain("-- TSL-E512: function arityMoreSort: parameter at body[0].value.args[0]")
     expect(emitted).toContain("-- TSL-E512: function arityMoreSome: parameter at body[0].value.args[0]")

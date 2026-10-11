@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirFunction, TsirModule, TsirProgram } from "@ts-lean/tsir"
 import { decodeTsirProgram } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
+import { extractProgram, extractTypeValid, ProjectErrors } from "../../front/src/extract.ts"
 import { translate } from "../src/index.ts"
 import type { Translation } from "../src/index.ts"
 import { DEFAULT_LEAN_ROOT, EMITTER_VOCABULARY, declLeanName, declarationNames, isEmitterVocabulary, namespacePrefix as prefixOf, reservingFresh, sourceLeanNames } from "../src/lean-names.ts"
@@ -343,6 +343,20 @@ const FIXTURE_DIRS = readdirSync(join(REPO, "packages/translate/test/fixtures"))
   })
   .sort()
 
+/** The fixture projects TypeScript itself rejects, extracted by the untyped door (T-PIPE-07, owner decision (2) of
+ * `scripts/check-extract-callers.mjs`): `string-literal-receiver` holds `s.split()` with no separator (TS2554), valid
+ * JavaScript the declaration refuses, and the form `facade.test.ts` judges against Node and Lean. Every other fixture
+ * project is extracted type-valid; the test below pins this list against the type-valid door. */
+const TS_REJECTED = ["string-literal-receiver"]
+
+describe("the fixture projects extracted by the untyped door are exactly the ones TypeScript rejects (T-PIPE-07)", () => {
+  for (const dir of TS_REJECTED) {
+    it(`${dir}: the type-valid door refuses it`, async () => {
+      await expect(extractTypeValid(`packages/translate/test/fixtures/${dir}/tsconfig.json`, { repoRoot: REPO })).rejects.toBeInstanceOf(ProjectErrors)
+    })
+  }
+})
+
 describe("validator: invented names never meet source names (T-P2-40)", () => {
   it("the supply skips a name of the declaration, every name a declaration name extends, and the vocabulary", () => {
     const supply = (reserved: readonly string[]): ((b: string) => string) => {
@@ -393,7 +407,8 @@ describe("validator: invented names never meet source names (T-P2-40)", () => {
   it("over every translator fixture", { timeout: 600000 }, async () => {
     const problems: string[] = []
     for (const dir of FIXTURE_DIRS) {
-      const { program } = await extractTypeValid(`packages/translate/test/fixtures/${dir}/tsconfig.json`, { repoRoot: REPO })
+      const tsconfig = `packages/translate/test/fixtures/${dir}/tsconfig.json`
+      const { program } = TS_REJECTED.includes(dir) ? await extractProgram(tsconfig, { repoRoot: REPO }) : await extractTypeValid(tsconfig, { repoRoot: REPO })
       const translation = translateWith(program.modules)
       for (const mod of program.modules) checkModule(mod, translation, problems, mod.path)
     }

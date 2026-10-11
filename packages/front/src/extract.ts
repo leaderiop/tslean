@@ -219,8 +219,8 @@ export class ProjectErrors extends Error {
 }
 
 /** The type-validity check of {@link extractTypeValid}, as an `onLoaded` observer: throws {@link ProjectErrors} when the
- * loaded project carries a project error. For the one caller that needs the lowering's internal door (the TEST-ONLY
- * `keepEffectComputations`, which the public door deliberately does not expose) and must still refuse an ill-typed
+ * loaded project carries a project error. For the callers that need the lowering's internal door (its TEST-ONLY
+ * effect-computation option, which the public door deliberately does not expose) and must still refuse an ill-typed
  * project before lowering. */
 export function assertTypeValid(project: LoadedProject): void {
   if (project.errors.length > 0) throw new ProjectErrors(project.errors.map((e) => ({ code: e.code, message: e.message, span: e.span })))
