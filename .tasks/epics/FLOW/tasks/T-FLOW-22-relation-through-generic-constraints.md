@@ -3,7 +3,7 @@ id: T-FLOW-22
 title: "The opaque-site relation relates a generic parameter through its constraint, not through the instantiated type"
 phase: FLOW
 lane: front
-status: claimed
+status: in-progress
 owner: impl-flow22
 claimed_at: 2026-10-11T02:23:25Z
 size: M
