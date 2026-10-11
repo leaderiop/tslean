@@ -3,7 +3,7 @@ id: T-FLOW-22
 title: "The opaque-site relation relates a generic parameter through its constraint, not through the instantiated type"
 phase: FLOW
 lane: front
-status: review
+status: done
 owner: impl-flow22
 claimed_at: 2026-10-11T02:23:25Z
 size: M
@@ -111,3 +111,11 @@ baseConstraint(type: TypeRef): TypeRef | undefined
 - Also observed, not filed (known, C09.17b): an external's recorded `params` are those of ONE call, so two calls of one generic package export with different instantiations make the recorded params depend on which call is refused; the panic sweep exposed it, so the package fixture has one export per call.
 - Evidence: none outside the repo (`../qadi` read by the census only).
 - Open: none. / Next: the reviewer merges per §9; T-CHK-25 can use `declaredSignature`.
+
+### 2026-10-11T07:25Z · rev-flow22 · review → done
+- Verdict: approved after one in-task fix. Rebased onto `ebbfdf49`: `spec/README.md` conflicted with CCR-EL-236 (T-PIPE-07 took revision 1.235); the T-FLOW-22 entry is now revision 1.236 (CCR-EL-237 unique on main; `check-registries`, `check-links`, `check-ccr` exit 0).
+- DEFECT found and fixed (commit `c03e9e05`): soundness regression against T-FLOW-11. A constraint that finds nothing REPLACED the instantiated reading, so with an explicit type argument and a looser constraint (`declare function idE<T extends {}>(x: T): T`, called `idE<Len>(xs)` with `xs: ReadonlyArray<number>`; also `T extends unknown`) the call became accepted while T-FLOW-11 refused it (an array typed `Len`; the result is `Len`). The task's own Pitfall forbids widening what T-FLOW-11 refuses. Fix: the constraint only ADDS flows; unless it finds a flow (or, for the unanswered chain, a residual), the instantiated relation decides. Pinned by the fixture rows `explicitEmpty`, `explicitUnknown` (refused TSL-E305). Spec 007 §6 states the rule.
+- Probes (24 package callees, branch vs T-FLOW-11 baseline by forcing the instantiated reading): the branch's refusals are a superset of the baseline's in every row after the fix (arrC, dflt, inter, lenOptStr, mapC, objC, ovl, second, staticMake, unionC, idE, idK newly refused; none newly accepted). `object` constraint refuses an array exactly as a plain `x: object` parameter does on main. Overloads, defaults, chains, static methods, intersection, union-with-undefined, Map constraint behave as the constraint demands.
+- Not fixed, covered by a filed gap: an optional parameter `x?: T` / `T | undefined` is nested, hence still related as instantiated (accepted, as under T-FLOW-11): T-FLOW-29 lists `T | undefined`; no new filing.
+- Mutations beyond the implementer's 22 (14, all KILLED on a clean tree): R0 control (parameterThrough always instantiated, 15 fail); R1 fallback only on residual (1); R2 fallback also for the unanswered residual (2); R3 fallback never (3); R4 no-op fallback (3); R5 own-ness `some`->`every` (5); R6 parameter index fixed 0 (2); R7 unanswered gate inverted (9); R8 `declaresConstraint` inverted (20); R9 `declaredSignature` = resolved (28); R10 constraint instead of base constraint (4); R11 unanswered kind text (1); R12 `via` text (13); R13 flow ignored (14); R14 empty `typeParameters` (25). Survivors: none.
+- Re-run after the fix: call-flows, tsapi, lower-panic vitest files → 418 passed; gates and full run recorded below.
