@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: critical-path
-depends_on: [T-FLOW-22]
+depends_on: [T-FLOW-22, T-CHK-25, T-CHK-39, T-CHK-40]
 human_gate: null
 touches:
   - "packages/front/src/tsapi.ts"
