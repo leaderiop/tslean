@@ -860,6 +860,7 @@ describe("a parameter that is a type parameter is related through its constraint
     ["assignArray", "Object.assign"],
     ["freezeRecord", "Object.freeze"],
     ["freezeArray", "Object.freeze"],
+    ["freezeFields", "Object.freeze"],
     ["allArray", "Promise.all"],
     ["allTuple", "Promise.all"],
     ["raceArray", "Promise.race"],

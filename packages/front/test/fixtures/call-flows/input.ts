@@ -553,6 +553,7 @@ export const tupleOfArraysAtArray = (pair: readonly [Xss, Xss]): void => takesLe
 export const assignParam = (a: Len, b: Len): Len => Object.assign(a, b)
 export const assignArray = (xs: number[]): number[] => Object.assign(xs, { a: 1 })
 export const freezeRecord = (a: Len): Readonly<Len> => Object.freeze(a)
+export const freezeFields = (t: { x: number }): Readonly<{ x: number }> => Object.freeze(t)
 export const freezeArray = (xs: number[]): readonly number[] => Object.freeze(xs)
 export const allArray = (xs: Promise<ReadonlyArray<number>>[]): Promise<ReadonlyArray<number>[]> => Promise.all(xs)
 export const allTuple = (a: Promise<Len>, b: Promise<string>): Promise<[Len, string]> => Promise.all([a, b])
