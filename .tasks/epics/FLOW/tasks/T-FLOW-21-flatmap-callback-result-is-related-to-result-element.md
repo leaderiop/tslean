@@ -3,9 +3,9 @@ id: T-FLOW-21
 title: "Exactness relates a flatMap callback result (T | readonly T[]) to the result element"
 phase: FLOW
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-flow21
+claimed_at: 2026-10-11T03:12:44Z
 size: M
 priority: critical-path
 depends_on: [T-FLOW-06, T-P2-57, T-BLT-07, T-BLT-08, T-OUT-05, T-SRC-04, T-P3-13]
