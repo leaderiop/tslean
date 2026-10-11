@@ -103,3 +103,8 @@ No new exports. Exactness refuses (or converts) a call it accepted before; golde
 - Full `pnpm check`: see the entry below.
 - Evidence: none. CCR: none (no normative text changed; the refusal is the existing TSL-E305 R-Exact widening verdict).
 - Open: (1) `flatMap` Lean evaluation stays an opaque external (out of scope). (2) A lambda is never an "exact" value, so a callback returning a fresh exact literal (`flatMap<NotedRule>((r) => [{ condition, effect }])`) is refused, exactly as the existing `map<NotedRule>((r) => ({ ... }))`; accepting those is a separate lambda-result exactness gap, filed below if it is.
+
+### 2026-10-11T07:55Z · impl-flow21 · review (full check result)
+- Did: rebased on main ebbfdf49; ran the one full `pnpm check`. First run FAILED on two of this task's own files (not environmental): `85-extract-callers` (flatmap-result.test.ts imported the untyped `extractProgram`; now `extractTypeValid`), then the vitest ratchet's 2 unexpected failures (`flatmap-result.test.ts` was not in `SPAWNING_TESTS` in vitest.config.ts, added; the fixture local `none` in `emptyLocal` is emitter vocabulary per name-capture T-P2-40, renamed `empty`). Fixed in two commits, re-ran the full check.
+- Full `pnpm check` (final run): `run-check: all steps passed`; vitest ratchet `10090 tests, 0 unexpected failure(s), 3 known failure(s) still failing, 0 listed test(s) now passing, 0 listed test(s) missing: OK`. The 3 known failures are the `tests/differential/evaluate-decision.differential.test.ts` rows (`fiber.succeedWith is not a function`, effect version mismatch in ../qadi), listed in the ratchet, unrelated to this task.
+- Open: none new; earlier Open items stand.
