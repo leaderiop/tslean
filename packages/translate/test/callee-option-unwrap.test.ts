@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { translate } from "../src/translation.ts"
@@ -164,7 +164,7 @@ function guardFor(row: Row, f: Fn, generic: ReadonlySet<string>): string {
 }
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly refused: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string; readonly codes?: readonly string[] }[] }> {
-  const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, refused: program.modules.find((m) => m.path === REFUSED) as TsirModule, outcomes }
 }
 

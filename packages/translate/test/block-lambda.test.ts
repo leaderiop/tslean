@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
@@ -81,7 +81,7 @@ const GUARDS = `
 
 describe("block-bodied lambdas and the Array rows, in the real compiler (T-P0-30)", () => {
   it("extract, translate, type-check and evaluate to the ECMAScript results", { timeout: 400000 }, async () => {
-    const { program, outcomes } = await extractProgram("packages/translate/test/fixtures/lambda/tsconfig.json", { repoRoot: REPO })
+    const { program, outcomes } = await extractTypeValid("packages/translate/test/fixtures/lambda/tsconfig.json", { repoRoot: REPO })
     const mod = program.modules.find((m) => m.path === REL) as TsirModule
     expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
     expect(mod.externals).toEqual([])
@@ -94,7 +94,7 @@ describe("block-bodied lambdas and the Array rows, in the real compiler (T-P0-30
   })
 
   it("control: a guard that contradicts ECMAScript fails (the probe checks values, not just types)", { timeout: 400000 }, async () => {
-    const { program } = await extractProgram("packages/translate/test/fixtures/lambda/tsconfig.json", { repoRoot: REPO })
+    const { program } = await extractTypeValid("packages/translate/test/fixtures/lambda/tsconfig.json", { repoRoot: REPO })
     const mod = program.modules.find((m) => m.path === REL) as TsirModule
     const wrong = `#guard (digits (ε := Empty) [n 1, n 2, n 3]).run = some (.ok (n 321))\n`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${S}\n${wrong}`)

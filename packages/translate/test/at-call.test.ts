@@ -2,7 +2,7 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { encodeFunction } from "../../smt/src/encode.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
@@ -117,7 +117,7 @@ function genericFunctions(mod: TsirModule): ReadonlySet<string> {
 
 async function fixture(rel: string): Promise<TsirModule> {
   const dir = rel.replace(/\/input\.ts$/, "")
-  const { program, outcomes } = await extractProgram(`${dir}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO })
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`) && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === rel) as TsirModule
 }

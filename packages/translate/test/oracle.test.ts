@@ -9,7 +9,7 @@ import * as fc from "fast-check"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl, TslValue, ValueCodec } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, decodeTsirProgram, fromJson, programTypeTable, toJson, valueCodec } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { argumentDecoder } from "../src/oracle.ts"
 import { translate } from "../src/translation.ts"
 import type { OracleEntry } from "../src/oracle.ts"
@@ -499,7 +499,7 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
   let codec: ValueCodec
 
   beforeAll(async () => {
-    const { program } = await extractProgram("packages/translate/test/fixtures/oracle/tsconfig.json", { repoRoot: REPO })
+    const { program } = await extractTypeValid("packages/translate/test/fixtures/oracle/tsconfig.json", { repoRoot: REPO })
     const mod = program.modules.find((m) => m.path === FIXTURE)!
     const translation = translate([mod], { root: DEFAULT_LEAN_ROOT })
     table = translation.oracle

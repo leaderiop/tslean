@@ -57,7 +57,7 @@ export const arityMoreSort = (xs: readonly number[]): readonly number[] => xs.sl
 
 /** The same for the 3-parameter calling type of `some` (a callback of four, three of them optional): refused TSL-E512. */
 export const arityMoreSome = (xs: readonly number[]): boolean =>
-  xs.some((n: number, k?: number, extra?: number, more?: number) => n > 0)
+  xs.some((n: number, k?: number, extra?: readonly number[], more?: number) => n > 0)
 
 // --- index callbacks whose parameter types differ by declaration -----------------------------------------------
 

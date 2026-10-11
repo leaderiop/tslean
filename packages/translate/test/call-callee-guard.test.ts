@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { readTsirGoldens } from "./support/golden-source.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
@@ -112,7 +112,7 @@ describe("no program the repository holds applies an Option-typed head (T-FLOW-1
 
   it("the T-FLOW-15 sweep fixture (seven forms of an optional callee) translates, every function emitted, each form unwrapped", async () => {
     const dir = "packages/front/test/fixtures/internal-error-sweep"
-    const { program } = await extractProgram(`${dir}/tsconfig.json`, { repoRoot: REPO })
+    const { program } = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO })
     const modules = program.modules.filter((m) => m.path.startsWith(dir))
     const translation = translate(modules)
     expect(translation.projectRefusals).toEqual([])
@@ -125,7 +125,7 @@ describe("no program the repository holds applies an Option-typed head (T-FLOW-1
 
   it("this task's fixture (the forms, the optional calls, the closures, the loops, the try) translates with every callee unwrapped", async () => {
     const dir = "packages/translate/test/fixtures/callee-option-unwrap"
-    const { program } = await extractProgram(`${dir}/tsconfig.json`, { repoRoot: REPO })
+    const { program } = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO })
     const modules = program.modules.filter((m) => m.path.startsWith(dir))
     const translation = translate(modules)
     expect(translation.projectRefusals).toEqual([])

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { buildSourceMap, translate, verifySourceMap } from "../src/index.ts"
 const REPO = resolve(import.meta.dirname, "../../..")
 
@@ -13,7 +13,7 @@ const REPO = resolve(import.meta.dirname, "../../..")
 const DIR = "packages/translate/test/fixtures/constant-line-sites"
 
 async function run() {
-  const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   expect(outcomes.filter((o) => o.decl.startsWith("v:") && o.status !== "extracted")).toEqual([])
   const translation = translate(program.modules)
   const mod = program.modules[0]!

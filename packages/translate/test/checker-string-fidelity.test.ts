@@ -2,7 +2,7 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
@@ -89,7 +89,7 @@ async function fixture(): Promise<{
   readonly refused: ReadonlyMap<string, readonly string[]>
   readonly diagnostics: readonly { readonly code: string; readonly span: { readonly file: string; readonly line: number } }[]
 }> {
-  const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   const modules = [INPUT, SCHEMA, ESCAPES].map((path) => program.modules.find((m) => m.path === path) as TsirModule)
   const generic = new Set<string>()
   for (const mod of modules) {

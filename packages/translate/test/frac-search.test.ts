@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
@@ -66,7 +66,7 @@ const GUARDS = `
 
 describe("number search and Set keys over erased fractional values (T-P1-21)", () => {
   it("extracts to the fallible facade rows and matches ECMAScript in the real compiler", { timeout: 400000 }, async () => {
-    const { program, outcomes } = await extractProgram("packages/translate/test/fixtures/frac-search/tsconfig.json", { repoRoot: REPO })
+    const { program, outcomes } = await extractTypeValid("packages/translate/test/fixtures/frac-search/tsconfig.json", { repoRoot: REPO })
     const mod = program.modules.find((m) => m.path === REL) as TsirModule
     expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
     expect(mod.externals).toEqual([])
@@ -83,7 +83,7 @@ describe("number search and Set keys over erased fractional values (T-P1-21)", (
   })
 
   it("control: the pre-fix answer ([0.5].includes(0.7) = true) is rejected by the same probe", { timeout: 400000 }, async () => {
-    const { program } = await extractProgram("packages/translate/test/fixtures/frac-search/tsconfig.json", { repoRoot: REPO })
+    const { program } = await extractTypeValid("packages/translate/test/fixtures/frac-search/tsconfig.json", { repoRoot: REPO })
     const mod = program.modules.find((m) => m.path === REL) as TsirModule
     const wrong = `#guard (incFrac (ε := Empty)).run = some (.ok true)\n`
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${wrong}`)

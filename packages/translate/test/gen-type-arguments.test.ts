@@ -2,7 +2,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { assertTypeValid, extractTypeValid } from "../../front/src/extract.ts"
 import { extractProgram as extractKeeping } from "../../front/src/lower/module.ts"
 import { ownershipFindings } from "../../front/src/ownership/integrate.ts"
 import { libraryRegistry } from "../../front/src/registry/index.ts"
@@ -31,7 +31,7 @@ const nums = (xs: readonly number[]): string => `([${xs.map(num).join(", ")}] : 
 const optStr = (s: string | undefined): string => (s === undefined ? "none" : `(some ${str(s)})`)
 
 async function twins(): Promise<{ readonly mod: TsirModule; readonly status: (name: string) => string | undefined; readonly findings: (name: string) => readonly string[] }> {
-  const { program, outcomes, exactnessFindings } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes, exactnessFindings } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   return {
     mod: program.modules.find((m) => m.path === INPUT) as TsirModule,
     status: (name) => outcomes.find((o) => o.decl === `v:${INPUT}#${name}`)?.status,
@@ -40,7 +40,7 @@ async function twins(): Promise<{ readonly mod: TsirModule; readonly status: (na
 }
 
 async function blocks(): Promise<{ readonly mod: TsirModule; readonly status: (name: string) => string | undefined; readonly findings: (name: string) => readonly string[] }> {
-  const { program, outcomes } = await extractKeeping(`${DIR}/tsconfig.json`, { repoRoot: REPO, keepEffectComputations: true })
+  const { program, outcomes } = await extractKeeping(`${DIR}/tsconfig.json`, { repoRoot: REPO, keepEffectComputations: true, onLoaded: assertTypeValid })
   const found = ownershipFindings(program, { registry: await libraryRegistry })
   return {
     mod: program.modules.find((m) => m.path === BLOCKS) as TsirModule,

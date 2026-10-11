@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import * as js from "./fixtures/array-sort/input.ts"
@@ -153,7 +153,7 @@ function guards(): string[] {
 
 describe("Array#sort through the facade (T-P2-29)", () => {
   it("lowers every modelled shape to a facade row and matches Node in the real compiler", { timeout: 400000 }, async () => {
-    const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
     const mod = program.modules.find((m) => m.path === INPUT) as TsirModule
     expect(outcomes.filter((o) => o.decl.startsWith(`v:${INPUT}#`) && o.status !== "extracted")).toEqual([])
     const emitted = moduleText(mod).join("\n")
@@ -171,7 +171,7 @@ describe("Array#sort through the facade (T-P2-29)", () => {
   })
 
   it("control: the code-POINT order (the pre-EV-11 answer) is rejected by the same probe", { timeout: 400000 }, async () => {
-    const { program } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
     const mod = program.modules.find((m) => m.path === INPUT) as TsirModule
     const wrong = ok(`sortStrs (ε := Empty) ${strs(["～", "😀"])}`, strs(["～", "😀"]))
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(INPUT)}\n${wrong}\n`)
@@ -179,7 +179,7 @@ describe("Array#sort through the facade (T-P2-29)", () => {
   })
 
   it("keeps every shape the facade does not model the opaque external, and refuses a non-fresh receiver", async () => {
-    const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
     const mod = program.modules.find((m) => m.path === SHAPES) as TsirModule
     const sortCalls = (name: string): string[] => {
       const fn = mod.functions.find((f) => f.name === name)!

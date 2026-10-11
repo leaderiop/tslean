@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirFunction, TsirModule, TsirProgram } from "@ts-lean/tsir"
 import { decodeTsirProgram } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/index.ts"
 import type { Translation } from "../src/index.ts"
 import { DEFAULT_LEAN_ROOT, EMITTER_VOCABULARY, declLeanName, declarationNames, isEmitterVocabulary, namespacePrefix as prefixOf, reservingFresh, sourceLeanNames } from "../src/lean-names.ts"
@@ -128,7 +128,7 @@ const ROWS: readonly Row[] = [
 ]
 
 async function fixture(): Promise<{ readonly program: TsirProgram; readonly generic: ReadonlySet<string> }> {
-  const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   expect(outcomes.filter((o) => o.decl.startsWith("v:") && o.status !== "extracted")).toEqual([])
   const generic = new Set<string>()
   for (const d of translate(program.modules).declarations.values()) {
@@ -393,7 +393,7 @@ describe("validator: invented names never meet source names (T-P2-40)", () => {
   it("over every translator fixture", { timeout: 600000 }, async () => {
     const problems: string[] = []
     for (const dir of FIXTURE_DIRS) {
-      const { program } = await extractProgram(`packages/translate/test/fixtures/${dir}/tsconfig.json`, { repoRoot: REPO })
+      const { program } = await extractTypeValid(`packages/translate/test/fixtures/${dir}/tsconfig.json`, { repoRoot: REPO })
       const translation = translateWith(program.modules)
       for (const mod of program.modules) checkModule(mod, translation, problems, mod.path)
     }

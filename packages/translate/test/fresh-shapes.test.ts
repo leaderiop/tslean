@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
@@ -100,7 +100,7 @@ function guards(): string[] {
 }
 
 async function extract(): Promise<{ readonly input: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string; readonly codes: readonly string[] }[] }> {
-  const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   return { input: program.modules.find((m) => m.path === INPUT) as TsirModule, outcomes }
 }
 
@@ -155,7 +155,7 @@ describe("T-SRC-04 admitted shapes agree with Node", () => {
   })
 
   it("every local and parameter admission is still refused at lowering in production: no Lean is emitted for it", async () => {
-    const { outcomes } = await extractProgram(`${FRONT_DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { outcomes } = await extractTypeValid(`${FRONT_DIR}/tsconfig.json`, { repoRoot: REPO })
     const outcome = (name: string) => outcomes.find((o) => o.decl === `v:${FRONT_DIR}/input.ts#${name}`)
     const refusedBy = new Map<string, readonly string[]>([
       ...["condFresh", "sliceFresh", "castFresh", "logicFresh", "concatFresh", "mapFresh", "sortFresh", "reassignFresh", "literalFresh"].map((n) => [n, ["TSL-E313"]] as const),

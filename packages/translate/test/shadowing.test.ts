@@ -2,7 +2,7 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirFunction, TsirModule, TsirStmt } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { errorTypeOf } from "../src/funs.ts"
 import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, isEmitterVocabulary, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
@@ -101,7 +101,7 @@ function guardFor(row: Row, node: unknown, generic: ReadonlySet<string>): string
 }
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
-  const { program, outcomes } = await extractProgram("packages/translate/test/fixtures/shadowing/tsconfig.json", { repoRoot: REPO })
+  const { program, outcomes } = await extractTypeValid("packages/translate/test/fixtures/shadowing/tsconfig.json", { repoRoot: REPO })
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   const mod = program.modules.find((m) => m.path === REL) as TsirModule
   const index = indexProgram([mod])

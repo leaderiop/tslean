@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { NO_LIBRARY_FACTS, programFlows } from "@ts-lean/tsir"
 import type { TsirModule, TsirProgram, TsirType } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { siteOf } from "../src/convert.ts"
 import { translate } from "../src/translation.ts"
@@ -167,7 +167,7 @@ function guardFor(row: Row, f: Fn): string {
 
 async function extracted(dir = DIR): Promise<{ readonly program: TsirProgram; readonly mod: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string; readonly codes?: readonly string[] }[] }> {
   const rel = `${dir}/input.ts`
-  const { program, outcomes } = await extractProgram(`${dir}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO })
   return { program, mod: program.modules.find((m) => m.path === rel) as TsirModule, outcomes: outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`)) }
 }
 

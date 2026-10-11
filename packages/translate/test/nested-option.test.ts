@@ -2,7 +2,7 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
@@ -171,7 +171,7 @@ function genericFunctions(mod: TsirModule): ReadonlySet<string> {
 
 async function fixture(dir: string): Promise<TsirModule> {
   const rel = `${dir}/input.ts`
-  const { program, outcomes } = await extractProgram(`${dir}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO })
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`) && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === rel) as TsirModule
 }
@@ -331,7 +331,7 @@ describe("the element readers that stay opaque externals are typed by the TSIR r
 
   it("`pop` and `shift` mutate the receiver: the front refuses them (TSL-E313), so no nested option can come from them", async () => {
     const dir = `${DIR}/refused`
-    const { outcomes } = await extractProgram(`${dir}/tsconfig.json`, { repoRoot: REPO })
+    const { outcomes } = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO })
     const mine = outcomes.filter((o) => o.decl.startsWith(`v:${dir}/input.ts#`))
     expect(mine.map((o) => [o.decl.split("#")[1], o.status, o.codes])).toEqual([
       ["popped", "refused", ["TSL-E313"]],

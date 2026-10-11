@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import * as js from "./fixtures/array-index-callbacks/input.ts"
@@ -135,7 +135,7 @@ function guards(): string[] {
 }
 
 async function extract(): Promise<{ readonly input: TsirModule; readonly shapes: TsirModule; readonly outcomes: readonly { readonly decl: string; readonly status: string }[] }> {
-  const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   return {
     input: program.modules.find((m) => m.path === INPUT) as TsirModule,
     shapes: program.modules.find((m) => m.path === SHAPES) as TsirModule,

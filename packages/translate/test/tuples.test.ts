@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { isMonadic } from "../src/expr.ts"
 import { declaredIndexKeepsOption } from "../src/convert.ts"
@@ -233,7 +233,7 @@ async function extract(): Promise<{
   readonly outcomes: readonly { readonly decl: string; readonly status: string; readonly codes: readonly string[] }[]
   readonly diagnostics: readonly { readonly code: string; readonly message: string; readonly span: { readonly file: string; readonly line: number } }[]
 }> {
-  const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   return {
     input: program.modules.find((m) => m.path === INPUT) as TsirModule,
     refused: program.modules.find((m) => m.path === REFUSED) as TsirModule,

@@ -2,7 +2,7 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
@@ -73,7 +73,7 @@ function guardFor(row: Row, node: unknown): string {
 }
 
 async function fixture(tsconfig: string, rel: string): Promise<TsirModule> {
-  const { program, outcomes } = await extractProgram(tsconfig, { repoRoot: REPO })
+  const { program, outcomes } = await extractTypeValid(tsconfig, { repoRoot: REPO })
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`) && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === rel) as TsirModule
 }

@@ -2,7 +2,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
@@ -16,7 +16,7 @@ const REL = "packages/translate/test/fixtures/collection-constructors/input.ts"
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 async function fixture(): Promise<{ mod: TsirModule; outcomes: readonly { decl: string; status: string }[] }> {
-  const { program, outcomes } = await extractProgram("packages/translate/test/fixtures/collection-constructors/tsconfig.json", { repoRoot: REPO })
+  const { program, outcomes } = await extractTypeValid("packages/translate/test/fixtures/collection-constructors/tsconfig.json", { repoRoot: REPO })
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, outcomes }
 }
 

@@ -9,7 +9,7 @@ import { TranslatorRefusal } from "../src/refusal.ts"
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractProgram, extractTypeValid, ProjectErrors } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { translateOne } from "./support/translate-one.ts"
@@ -340,6 +340,10 @@ describe("split on a string-literal receiver agrees with Node (real Lean)", () =
   const list = (xs: readonly string[]): string => `[${xs.map(lit).join(", ")}]`
 
   it("emits the String.split row and type-checks and evaluates to the Node results", { timeout: 400000 }, async () => {
+    // The fixture holds `literalNoSep`, `s.split()` with no separator: valid JavaScript (the whole string, in a one-element
+    // array) that the TypeScript declaration rejects (TS2554 "Expected 1-2 arguments"), so no type-valid project holds it
+    // and this is the one fixture extracted by the untyped door (T-PIPE-07, owner decision (2) of
+    // `scripts/check-extract-callers.mjs`). The next test pins that the type-valid door refuses exactly that.
     const { program } = await extractProgram("packages/translate/test/fixtures/string-literal-receiver/tsconfig.json", { repoRoot: REPO })
     const mod = program.modules.find((m) => m.path === REL) as TsirModule
     const body = moduleText(mod).join("\n")
@@ -359,5 +363,16 @@ describe("split on a string-literal receiver agrees with Node (real Lean)", () =
     const result = await lean(text)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
+  })
+
+  it("the fixture is extracted by the untyped door because TypeScript rejects `s.split()` (TS2554), and for no other reason", async () => {
+    const error = await extractTypeValid("packages/translate/test/fixtures/string-literal-receiver/tsconfig.json", { repoRoot: REPO }).then(
+      () => undefined,
+      (e: unknown) => e,
+    )
+    expect(error).toBeInstanceOf(ProjectErrors)
+    expect((error as ProjectErrors).errors.map((e) => [e.code, e.span.file, e.span.line, e.message.match(/TS\d+/)?.[0]])).toEqual([
+      ["TSL-E001", "packages/translate/test/fixtures/string-literal-receiver/input.ts", 10, "TS2554"],
+    ])
   })
 })

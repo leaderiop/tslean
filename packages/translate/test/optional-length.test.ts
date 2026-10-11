@@ -2,7 +2,7 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, declName, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { translate } from "../src/translation.ts"
@@ -137,7 +137,7 @@ function guardFor(row: Row, node: unknown, aliases: Aliases): string {
 }
 
 async function fixture(): Promise<TsirModule> {
-  const { program, outcomes } = await extractProgram("packages/translate/test/fixtures/optional-length/tsconfig.json", { repoRoot: REPO })
+  const { program, outcomes } = await extractTypeValid("packages/translate/test/fixtures/optional-length/tsconfig.json", { repoRoot: REPO })
   expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
   return program.modules.find((m) => m.path === REL) as TsirModule
 }
@@ -167,7 +167,7 @@ describe("`.length` under an optional chain, in the real Lean compiler against f
 
   it("a method call on a chain receiver (`o?.a.map(f)`) is emitted, no longer refused TSL-E500 (T-BLT-12; the Node-vs-Lean differential is optional-chain-calls.test.ts)", async () => {
     const calls = "packages/translate/test/fixtures/optional-length/calls/input.ts"
-    const { program, outcomes } = await extractProgram("packages/translate/test/fixtures/optional-length/calls/tsconfig.json", { repoRoot: REPO })
+    const { program, outcomes } = await extractTypeValid("packages/translate/test/fixtures/optional-length/calls/tsconfig.json", { repoRoot: REPO })
     expect(outcomes.filter((o) => o.status !== "extracted")).toEqual([])
     const mod = program.modules.find((m) => m.path === calls) as TsirModule
     const declarations = translate([mod]).declarations

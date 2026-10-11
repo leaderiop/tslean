@@ -2,7 +2,7 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { lineCommentText } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
@@ -33,7 +33,7 @@ const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
 type Located = readonly [file: string, code: string, line: number, column: number]
 
 async function fixture(dir: string, onlyModule?: string) {
-  const { program, outcomes } = await extractProgram(`${dir}/tsconfig.json`, { repoRoot: REPO, ...(onlyModule === undefined ? {} : { onlyModule: `${dir}/${onlyModule}` }) })
+  const { program, outcomes } = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO, ...(onlyModule === undefined ? {} : { onlyModule: `${dir}/${onlyModule}` }) })
   const moduleOf = (file: string): TsirModule => program.modules.find((m) => m.path === `${dir}/${file}`) as TsirModule
   const status = new Map(
     outcomes.filter((o) => o.decl.includes(`${dir}/`)).map((o) => [o.decl.slice(o.decl.indexOf(`${dir}/`) + dir.length + 1), { status: o.status, codes: o.codes }]),

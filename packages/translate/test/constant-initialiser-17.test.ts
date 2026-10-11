@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractProgram, extractTypeValid, ProjectErrors } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { runConstant, reference, show } from "../src/model-run.ts"
 import { indexProgram } from "../src/program.ts"
@@ -32,9 +32,16 @@ const FIXTURES = "packages/translate/test/fixtures/constant-initialiser-17"
 
 const namespaceOf = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
+/** The fixtures that are the subject because TypeScript rejects them: `grid` is every numeric operation over literal
+ * operands (`0 === 1`, `0 !== 1`: TS2367 "no overlap", TS2845), `forms` holds an always-truthy operand (TS2872). Their
+ * constants are the folding the model-run judges, so a type-valid spelling would not be the same program. They are the
+ * only fixtures of this directory extracted by the untyped door (T-PIPE-07, owner decision (2) of
+ * `scripts/check-extract-callers.mjs`); the test below pins that the type-valid door refuses exactly these. */
+const TS_REJECTED = { grid: /TS2367|TS2845/, forms: /TS2872/ } as const
+
 async function extracted(name: string): Promise<TsirModule> {
   const dir = `${FIXTURES}/${name}`
-  const { program } = await extractProgram(`${dir}/tsconfig.json`, { repoRoot: REPO })
+  const { program } = name in TS_REJECTED ? await extractProgram(`${dir}/tsconfig.json`, { repoRoot: REPO }) : await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO })
   return program.modules.find((m) => m.path === `${dir}/input.ts`) as TsirModule
 }
 
@@ -314,6 +321,21 @@ function depthSource(): string {
   for (const n of [10, 20, 27, 40, 60, 90]) lines.push(`export const OR${n}: boolean = ${Array.from({ length: n }, (_, i) => `SEVEN === ${i === 0 ? 7 : i + 100}`).join(" || ")}`)
   return `${lines.join("\n")}\n`
 }
+
+describe("the fixtures extracted by the untyped door are exactly the ones TypeScript rejects (T-PIPE-07)", () => {
+  for (const [name, code] of Object.entries(TS_REJECTED)) {
+    it(`${name}: the type-valid door refuses it (${code.source}), the untyped door extracts it`, async () => {
+      const dir = `${FIXTURES}/${name}`
+      const error = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: REPO }).then(
+        () => undefined,
+        (e: unknown) => e,
+      )
+      expect(error).toBeInstanceOf(ProjectErrors)
+      expect((error as ProjectErrors).errors.every((e) => code.test(e.message))).toBe(true)
+      expect((await extracted(name)).path).toBe(`${dir}/input.ts`)
+    })
+  }
+})
 
 describe("the fixtures that are generated are the committed ones", () => {
   it("grid", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
@@ -43,7 +43,7 @@ const GUARDS = `
 `
 
 async function fixture(): Promise<{ mod: TsirModule; outcomes: readonly { decl: string; status: string }[] }> {
-  const { program, outcomes } = await extractProgram("packages/translate/test/fixtures/set-has/tsconfig.json", { repoRoot: REPO })
+  const { program, outcomes } = await extractTypeValid("packages/translate/test/fixtures/set-has/tsconfig.json", { repoRoot: REPO })
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, outcomes }
 }
 

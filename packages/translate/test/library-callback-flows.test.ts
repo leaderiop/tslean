@@ -2,7 +2,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
 import { translate } from "../src/translation.ts"
@@ -35,7 +35,7 @@ const record = (r: { condition: string; effect: string; note?: string }): string
 const records = (rs: readonly { condition: string; effect: string; note?: string }[]): string => `([${rs.map(record).join(", ")}] : List _)`
 
 async function extracted(): Promise<{ readonly mod: TsirModule; readonly status: (name: string) => string | undefined; readonly findings: readonly { readonly decl: string; readonly code: string; readonly message: string }[] }> {
-  const { program, outcomes, exactnessFindings } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  const { program, outcomes, exactnessFindings } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   return {
     mod: program.modules.find((m) => m.path === REL) as TsirModule,
     status: (name) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)?.status,
@@ -200,7 +200,7 @@ describe("library callbacks are converted and checked on both sides (T-FLOW-06)"
 
   it("a value argument through the opaque external: the array argument is converted to the result's element, and a widening is refused", async () => {
     const CONCAT = `${DIR}/concat.ts`
-    const { program, outcomes, exactnessFindings } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const { program, outcomes, exactnessFindings } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
     const mod = program.modules.find((m) => m.path === CONCAT) as TsirModule
     const status = (name: string): string | undefined => outcomes.find((o) => o.decl === `v:${CONCAT}#${name}`)?.status
     // `Rule[]` into the `NotedRule[]` result widens a non-exact value: refused by exactness, through the value-argument fact.

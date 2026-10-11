@@ -2,7 +2,7 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { assertTypeValid, extractTypeValid } from "../../front/src/extract.ts"
 import { extractProgram as extractKeeping } from "../../front/src/lower/module.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { docCommentText, isWellFormedUtf16, jsStringTerm, lineCommentText } from "../src/print.ts"
@@ -39,8 +39,8 @@ const NUMERIC = [
 
 async function fixture(keepEffectComputations = false) {
   const { program, outcomes } = keepEffectComputations
-    ? await extractKeeping(`${DIR}/tsconfig.json`, { repoRoot: REPO, keepEffectComputations })
-    : await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    ? await extractKeeping(`${DIR}/tsconfig.json`, { repoRoot: REPO, keepEffectComputations, onLoaded: assertTypeValid })
+    : await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   const moduleOf = (path: string): TsirModule => program.modules.find((m) => m.path === path) as TsirModule
   const status = new Map(outcomes.filter((o) => o.decl.includes(DIR)).map((o) => [o.decl.split(":").slice(1).join(":"), { status: o.status, codes: o.codes }]))
   const located = (program.diagnostics as readonly { readonly code: string; readonly span: { readonly file: string; readonly line: number; readonly column: number } }[])
