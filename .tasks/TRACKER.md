@@ -36,7 +36,7 @@ _None._
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
 | T-P0-64 | `todo` | — | T-TRK-16 |
-| T-P3-13 | `todo` | — | T-TRK-15, T-FLOW-21, T-BLT-22, T-BLT-23, T-BLT-26, T-RUN-09, T-CLAIM-09, T-CHK-25, T-OUT-16 |
+| T-P3-13 | `claimed` | impl-p3-13 | T-TRK-15, T-FLOW-21, T-BLT-22, T-BLT-23, T-BLT-26, T-RUN-09, T-CLAIM-09, T-CHK-25, T-OUT-16 |
 | T-P5-03b | `todo` | — | T-BLT-22 |
 | T-P5-05 | `todo` | — | T-CHK-28 |
 | T-P6-02 | `todo` | — | T-TRK-16 |

@@ -3,9 +3,9 @@ id: T-P3-13
 title: "A dedicated TSIR assumption kind for declared exact boundaries (`//@ exact <param>`), recorded today as `cast`"
 phase: P3
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-p3-13
+claimed_at: 2026-10-11T01:31Z
 size: S
 priority: normal
 depends_on: [T-P3-11, T-P0-59, T-CLAIM-07]
@@ -29,7 +29,7 @@ touches:
 kpis: [TSL-S4]
 adrs: [ADR-EL-012]
 evidence: []
-ccr: null
+ccr: CCR-EL-235
 ---
 
 # T-P3-13 — A dedicated assumption kind for declared exact boundaries
