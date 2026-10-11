@@ -27,7 +27,12 @@ Sizes: S = 136, M = 73, L = 22 · remaining effort ≈ 60 agent-days (S = ½, M 
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-FLOW-21](epics/FLOW/tasks/T-FLOW-21-flatmap-callback-result-is-related-to-result-element.md) | Exactness relates a flatMap callback result (T \| readonly T[]) to the result element | soundness | M | front | — |
+| [T-BLT-23](epics/BLT/tasks/T-BLT-23-spec-libcall-guard.md) | Guard libCall nodes in spec expressions: findCallRefusal refuses them by kind (or accepts them deliberately), with a test | soundness | S | front | — |
+| [T-RUN-09](epics/RUN/tasks/T-RUN-09-oracle-build-robustness.md) | The analyze oracle build is bounded, cleans its workspace on SIGINT/SIGTERM, and its argument-versus-refusal order and --root default are specified |  | S | smt | — |
+| [T-OUT-16](epics/OUT/tasks/T-OUT-16-hoisted-function-below-constant.md) | A constant that calls a hoisted `function` declared below it is refused although JavaScript runs it |  | M | translate | — |
 
 ## 3. External waits
 
@@ -36,7 +41,6 @@ _None._
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
 | T-P0-64 | `todo` | — | T-TRK-16 |
-| T-P3-13 | `claimed` | impl-p3-13 | T-TRK-15, T-FLOW-21, T-BLT-22, T-BLT-23, T-BLT-26, T-RUN-09, T-CLAIM-09, T-CHK-25, T-OUT-16 |
 | T-P5-03b | `todo` | — | T-BLT-22 |
 | T-P5-05 | `todo` | — | T-CHK-28 |
 | T-P6-02 | `todo` | — | T-TRK-16 |
