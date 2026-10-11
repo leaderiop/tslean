@@ -3,9 +3,9 @@ id: T-VAL-07
 title: "throw-values: tuple throws are encoded and compared with Node, not refused (update the T-VAL-05 fixture and test after T-CHK-06)"
 phase: VAL
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-VAL-07
+claimed_at: 2026-10-11T05:48:14Z
 size: S
 priority: normal
 depends_on: [T-VAL-05, T-CHK-06, T-PIPE-07]
