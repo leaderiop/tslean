@@ -49,6 +49,7 @@ D-02 **reopens a task-level choice, not an ADR**: T-P3-14 picked a black-box gua
 | C01.22 | `(cb?: () => void): void => cb?.()` is refused `TSL-E512` (`void \| undefined → void` has no conversion) though a `void` target cannot observe the value; found by the T-FLOW-17 reviewer | T-FLOW-28 |
 | C01.23 | A constrained type parameter NESTED in a parameter type (`xs: ReadonlyArray<T>`, `T extends Len`) is related as the instantiated type (R1), not through the constraint; T-FLOW-22 covers the bare parameter; found by the T-FLOW-22 implementer | T-FLOW-29 |
 | C01.24 | A callback that returns an exact fresh value and lands in a wider function result (`rs.map<NotedRule>((r) => ({ ... }))`) is refused TSL-E305 because the lambda expression is never exact; found by the T-FLOW-21 implementer | T-FLOW-30 |
+| C01.25 | `libraryArgTypes` reads a library callback's calling type without the declaration table: a `flatMap` callback returning a declared reference is declared at its own result while the emitted callback is converted to the element (ill-typed Lean, 0 refused); found by the T-FLOW-30 implementer | T-FLOW-31 |
 | C03.1 (part) | `ELEMENT_CONTAINERS` is one of the built-in fact tables | T-FLOW-11 |
 | C11.1 (part) | `flowExact` keeps its own pass-through list | T-FLOW-10 |
 
@@ -127,6 +128,8 @@ Later tasks that depend on FLOW:
 **T-FLOW-29** (finding C01.23; filed 2026-10-11, `[impl-flow22]`, from the T-FLOW-22 implementation): relates a constrained type parameter nested in a parameter type (`ReadonlyArray<T>`, `Box<T>`, `[T, T]`) through its constraint; needs the instantiation of the callee's own type parameters so an unconstrained one is not read as `unknown`. Ordered after T-FLOW-22 (same files, V8).
 
 **T-FLOW-30** (finding C01.24; filed 2026-10-11, `[impl-flow21]`, from the T-FLOW-21 implementation): judges a lambda by the values it returns, so an exact fresh literal returned by a `map`/`flatMap` callback into a wider element is accepted (sound refusal today). Ordered after T-FLOW-21 (same files, V8).
+
+**T-FLOW-31** (finding C01.25; filed 2026-10-11, `[impl-flow30]`, from the T-FLOW-30 implementation): the translator reads a library callback's calling type with the declaration table, so a `flatMap` callback returning a declared reference is declared at the element; then T-FLOW-30's front-end guard is dropped. Ordered after T-FLOW-30 (same files, V8).
 
 ## Known limits
 
