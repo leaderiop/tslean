@@ -3,9 +3,9 @@ id: T-FLOW-22
 title: "The opaque-site relation relates a generic parameter through its constraint, not through the instantiated type"
 phase: FLOW
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-flow22
+claimed_at: 2026-10-11T02:23:25Z
 size: M
 priority: critical-path
 depends_on: [T-FLOW-11, T-FLOW-18, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-24]

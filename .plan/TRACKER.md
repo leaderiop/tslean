@@ -359,4 +359,5 @@ Sizes: S = 107, M = 134, L = 39 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
+| [T-FLOW-22](../.tasks/epics/FLOW/tasks/T-FLOW-22-relation-through-generic-constraints.md) | The opaque-site relation relates a generic parameter through its constraint, not through the instantiated type | `claimed` | impl-flow22 | `packages/front/src/tsapi.ts`, `packages/front/src/lower/call-flows.ts`, `packages/front/test/tsapi.test.ts`, `packages/front/test/call-flows.test.ts`, `packages/front/test/lower-panic.test.ts`, `packages/front/test/fixtures/call-flows/**`, `packages/front/test/fixtures/generic-constraint/**` |
 | [T-CLAIM-EXIT](../.tasks/epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | impl-T-CLAIM-EXIT | `.tasks/reports/CLAIM-exit.md`, `.plan/GLOSSARY.md` |
