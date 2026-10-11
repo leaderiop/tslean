@@ -3,7 +3,7 @@ id: T-TRK-19
 title: "The corpus report cites a fixture-deviation row by its module id, not by its line in fixtures/README.md"
 phase: TRK
 lane: evidence
-status: review
+status: done
 owner: impl-T-TRK-19
 claimed_at: 2026-10-10T23:27Z
 size: S
@@ -92,3 +92,9 @@ Inserting or deleting any line of `fixtures/README.md` above a fixture-deviation
   - five `scripts/gen-*.mjs --check` -> exit 0; `pnpm typecheck:packages` ok; `check-front-hygiene` ok; `node scripts/check-plan.mjs` exit 0 (tracker-stale warning only, by design on a branch)
   - `pnpm check` on the branch at load 100-180 (other agents' checks): every step ok (incl. 72/74/77, 80-drt-pr, 90-report-claims, 49+ steps) EXCEPT the vitest step: the 3 KNOWN-FAILURE evaluate-decision lines plus 8 load-only timeouts in files this task does not touch (record-field-accounting x2 at 30 s, scale-bound x1 at 120 s, panic-survivors x3 at 240 s, scale-sweep x2): all re-run alone and pass (record-field-accounting + scale-bound + verify 3 files/38 tests; panic-survivors 32 + scale-sweep 20000-function test 1 passed in 29 s). baseline-only: no (load timeouts, PROTOCOL 11.10). DRT nightly is not a check step; 80-drt-pr passed.
 - Open: none new. Reviewer: after rebase re-run goldens -> corpus -> digest; the digest must equal this branch's unless main's corpus moved.
+
+### 2026-10-11T03:25Z · reviewer-T-TRK-19 · review → done
+- Approved. Rebased onto main 4e27ae9e (only plan commits moved; no spec conflict). Re-ran D-11 order on the rebased tree: gen-tsir-goldens, gen-corpus-lean (no change), `ts-lean verify --gate` (pass, 586/586 PROVEN) regenerated the digest byte-identical to the branch's: only `report.bytes` 1101691 -> 1101690 and `report.sha256`; claims part unchanged.
+- `source: {file, line: 1, column: 1}` is file-level; `validateReport.loc` checks numbers only, and no consumer reads `source.line` of this kind (rg over packages/cli/src, scripts). DRT digest covers the generated Lean corpus only, not the verify report, so DRT cannot move (not re-run). CCR-EL-205 appears only in this task, 013 rev 1.10 and spec/README 1.232; spec gates pass.
+- Mutations: 17 own (line, column, file, gate, id, kind, filter, regex, catch, statement, source null, old row number, module case, first-rows-only) all killed except equivalent mutants and two unpinned pre-existing facts (entry `scope` and the module rows' `assumptions` link are not asserted by the new tests).
+- `pnpm check` on the rebased tree: five gen --check exit 0; only the 3 KNOWN-FAILURE evaluate-decision lines plus one load-only timeout (scale-sweep 20000 functions, 200 s, untouched file) which passes alone together with verify.test.ts (51 tests, load ~45).
