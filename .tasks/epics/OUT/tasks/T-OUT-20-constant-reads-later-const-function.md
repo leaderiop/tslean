@@ -3,7 +3,7 @@ id: T-OUT-20
 title: "A constant that reads a function declared with `const` after it (`export const H = laterArrow; export const laterArrow = (x) => x + 1`) is emitted although Node throws a ReferenceError at module load"
 phase: OUT
 lane: translate
-status: in-progress
+status: review
 owner: impl-T-OUT-20
 claimed_at: 2026-10-11T06:31:57Z
 size: S
@@ -55,14 +55,32 @@ A module constant whose initialiser READS (no call) an arrow `const` function de
 - **New at the interface:** the rows above. **Kept:** the T-OUT-18 rows.
 
 ## Acceptance criteria
-- [ ] The refused shapes fail to load in Node and are `TSL-E502`; the hoisted control agrees with Node — `pnpm exec vitest run packages/translate/test/constant-calls-function.test.ts`.
-- [ ] Mutation proof, KILLED/SURVIVED, at least 10.
-- [ ] Corpus and TSIR goldens byte-identical or each change justified.
-- [ ] `pnpm check` exits 0
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] The refused shapes fail to load in Node and are `TSL-E502`; the hoisted control agrees with Node — `pnpm exec vitest run packages/translate/test/constant-calls-function.test.ts`.
+- [x] Mutation proof, KILLED/SURVIVED, at least 10.
+- [x] Corpus and TSIR goldens byte-identical or each change justified.
+- [x] `pnpm check` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Out of scope
 - The `hoisted` field itself (T-OUT-16); model failures (T-OUT-17).
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-11T09:20Z · impl-T-OUT-20 · in-progress → review
+- Did: **No `funs.ts` change was needed.** T-OUT-16 (commit fc964318, CCR-EL-230) already extended `deadZoneBlocker`'s `reach` with `decl.kind === "function" && decl.node.hoisted !== true && decl.node.span.start > constant.span.start`, and `evaluationBlocker`'s `declared after` rule already exempts only `hoisted === true` functions. This task therefore delivers Deliverable 2 (the tests that were missing: T-OUT-16 pinned only the call-through-function shape and the hoisted `dead-deferred` read) and verifies Deliverable 1 by mutation. New fixtures under `packages/translate/test/fixtures/constant-calls-function/`: `dead-arrow-read` (the pure read `H = laterArrow`, the repro), `dead-arrow-argument` (`[1,2].map(laterArrow)`), `dead-arrow-expression` (function expression bound to a `const`), `dead-arrow-record`, `dead-arrow-declarators` (one statement, left to right), `dead-arrow-through-function` (a function returns the later arrow, named in the detail `reached through \`pick\``), `dead-arrow-stored` (coverage-limit pin), `dead-function-ok` (controls). New describe block in `constant-calls-function.test.ts`: Node fails to load each refused fixture (status 3, ReferenceError naming the arrow); the constant is `TSL-E502` with the dead-zone detail, located at the reading constant, no `def`, the rest emitted; the hoisted control (hoisted `function` read and returned above its place, arrow declared before, stored lambda reading a later arrow) loads in Node, is fully emitted, and **real Lean** computes Node's values (`FROM_HOISTED`, `VIA_HOISTED_RETURN`, `FROM_EARLY`, `AFTER`); a wrong-value control is rejected by the same probe; the declaration-order control (same arrow before: emitted, after: refused). `TS_REJECTED` gained the five direct-read fixtures (the type-valid door pin test passes: TS2448 rejects exactly those; `dead-arrow-through-function` and `dead-function-ok` are type-valid).
+- D-05 "where else": `evaluationBlocker`'s `declared after` rule (already hoisted-aware via T-OUT-16) is the only other site and is also covered; it is reached only for constants with bindings. Its non-hoisted rule reads by reference, not position, so a constant WITH bindings that merely stores a lambda naming a later arrow (`C = { n: total(1), f: (x) => laterArrow(x) }`, Node loads) is refused `TSL-E502` (over-cautious, sound); pinned by the `dead-arrow-stored` test as a coverage limit, not a defect claim. Not filed as a gap (it is conservative; no unsound case found).
+- Acceptance:
+  - `pnpm exec vitest run packages/translate/test/constant-calls-function.test.ts` -> exit 0, 60 passed (the 57 existing plus 3 new loop rows: 6 hazard rows, hoisted, Lean control, wrong-value control, order control, coverage pin)
+  - `pnpm typecheck:packages` -> exit 0; `node scripts/check-front-hygiene.mjs` -> ok; `node scripts/check-extract-callers.mjs` -> ok; `node scripts/check-plan.mjs` -> exit 0 (514 tasks)
+  - five `scripts/gen-*.mjs --check` (corpus-lean, lean-grids, lean-tokens, loop-examples, tsir-goldens) -> exit 0 each; no source changed, so goldens, corpus and digest are byte-identical (D-11 regeneration not needed)
+  - `pnpm check` (worktree, one run, TMPDIR in worktree) -> exit 0, "run-check: all steps passed", exactly 3 KNOWN-FAILURE evaluate-decision lines. Load average at start 11.7, disk 55 GiB free.
+- Tree: see `git rev-parse HEAD^{tree}` of the branch tip; base 6a085dc1 (main after T-OUT-16)
+- Baseline-only: yes (only the 3 known evaluate-decision failures)
+- Probes: 15 mutations of `packages/translate/src/funs.ts`, 14 KILLED, 1 SURVIVED as equivalent. M1 function kind never a hit (the T-OUT-18 state): killed by late-function and dead-arrow-read. M2 hoisted ignored, M3 hoisted inverted, M4 `=== false`, M6 earlier-is-a-hit, M7 function hit needs `deep`, M8 constant half dropped, M9 cross-module exemption off, M10 call args not walked, M11 pure-term path skipped, M13 var read always shallow, M14 code E500, M15 function bodies not followed: all KILLED. M12 (`evaluationBlocker` exempts every function): first SURVIVED, killed after adding the `dead-arrow-stored` pin. M5 (`>=` on the function's start) SURVIVED, equivalent: a function's span cannot start where the constant's does (a declarator has its own span; `dead-arrow-declarators` shows `laterArrow` starts at 170, `C` at 106). Script: scratchpad/mut20.py.
+- Regenerated artifacts: unchanged (no `src` change)
+- Flakes: none
+- Evidence: branch tsl/T-OUT-20-constant-reads-later-const-function
+- Deviations: (1) Deliverable 1 had already landed under T-OUT-16; this task is test-only, `touches` unchanged (`funs.ts` listed, not modified). (2) Fixture provenance rows: these fixtures live under `packages/translate/test/fixtures`, which `fixtures/README.md` does not index (existing `dead-*` have none); none added.
+- Open: none
+- Next: reviewer re-runs the vitest file, the mutations, and one full check on the rebased tree.
