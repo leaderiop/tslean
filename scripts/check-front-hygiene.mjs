@@ -57,7 +57,7 @@ export const CHECKER_RULES = [
   // dynamic-import (variable): `import(<anything but a literal>)` and `require(<anything but a literal>)`:
   // a specifier computed by a variable, `+`, `join`, `fromCharCode` is unreadable textually, so only the
   // registry loader's form `import(pathToFileURL(file).href)` is allowed.
-  ["dynamic-import", /\bimport\s*\(\s*(?![)"'`]|pathToFileURL\s*\()/g],
+  ["dynamic-import", /\bimport\s*\(\s*(?![)"'`])(?!pathToFileURL\s*\(\s*[\w$.]+\s*\)\s*\.href\s*\))/g],
   ["dynamic-import", /\brequire\s*\(\s*(?![)"'`])/g],
   // dynamic-code: the ways to get a module loader or run code by string without writing `import`/`require`
   ["dynamic-code", /\bcreateRequire\b|\bnew\s+Function\b|(?<![\w$])Function\s*\(|\bprocess\s*\.\s*(?:binding|mainModule|dlopen)\b|\bimport\s*\.\s*meta\s*\.\s*resolve\b|\brequire\s*\.\s*(?:resolve|main|cache)\b|\.constructor\s*\.\s*constructor\b/g],

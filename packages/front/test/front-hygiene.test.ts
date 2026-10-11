@@ -57,6 +57,8 @@ const VIOLATIONS: ReadonlyArray<Violation> = [
   planted("dynamic-import", "export const load = (url: string) => import(url)\n"),
   planted("dynamic-import", 'export const load = () => import(["type", "script"].join(""))\n'),
   planted("dynamic-import", "export const load = (name: string) => require(name)\n"),
+  planted("dynamic-import", "export const load = (name: string) => import(buildSpecifier(name))\n"),
+  planted("dynamic-import", "export const load = (file: string) => import(pathToFileURL(file).href + suffix)\n"),
   planted("dynamic-code", 'import { createRequire } from "node:module"\nexport const r = createRequire(import.meta.url)\n'),
   planted("dynamic-code", 'export const r = new Function("return process.mainModule")()\n'),
   planted("dynamic-code", 'export const r = Function("return require")()\n'),
