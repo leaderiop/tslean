@@ -3,7 +3,7 @@ id: T-P3-13
 title: "A dedicated TSIR assumption kind for declared exact boundaries (`//@ exact <param>`), recorded today as `cast`"
 phase: P3
 lane: front
-status: review
+status: done
 owner: impl-p3-13
 claimed_at: 2026-10-11T01:31Z
 size: S
