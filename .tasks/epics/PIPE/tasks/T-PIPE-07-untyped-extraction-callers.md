@@ -3,9 +3,9 @@ id: T-PIPE-07
 title: "Type-valid extraction is the only extraction outside the front: scripts and package tests leave the untyped extractProgram, and a gate fails on a new caller"
 phase: PIPE
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-PIPE-07
+claimed_at: 2026-10-11T02:23Z
 size: L
 priority: normal
 depends_on: [T-OUT-11, T-OUT-13, T-CHK-12, T-CHK-27, T-PIPE-04, T-PIPE-06, T-TRK-03, T-TRK-06, T-OUT-05, T-FLOW-19, T-RUN-06, T-RUN-11, T-CHK-22, T-CHK-32, T-CHK-33, T-FLOW-18, T-OUT-15, T-CHK-14, T-CHK-16, T-OUT-17]
@@ -52,7 +52,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-002, ADR-EL-006]
 evidence: []
-ccr: null
+ccr: CCR-EL-236
 decision: [D-07, D-10, D-12]
 findings: [C07.11]
 fulfils: []

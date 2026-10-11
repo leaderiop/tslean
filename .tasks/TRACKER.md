@@ -14,12 +14,12 @@
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 8 | 93 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 13 | 88 % |
-| [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 12 | 69 % |
+| [PIPE](epics/PIPE/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 9 | 0 | 12 | 69 % |
 | [CLAIM](epics/CLAIM/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 70 % |
 | [CHK](epics/CHK/README.md) | 15 | 0 | 0 | 0 | 0 | 0 | 30 | 0 | 45 | 70 % |
 | [OUT](epics/OUT/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 15 | 0 | 24 | 66 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 66 | 2 | 0 | 0 | 0 | 0 | 163 | 0 | 231 | 77 % |
+| **all** | 65 | 3 | 0 | 0 | 0 | 0 | 163 | 0 | 231 | 77 % |
 
 Sizes: S = 136, M = 73, L = 22 · remaining effort ≈ 60 agent-days (S = ½, M = 1½, L = 4).
 
@@ -27,9 +27,7 @@ Sizes: S = 136, M = 73, L = 22 · remaining effort ≈ 60 agent-days (S = ½, M 
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-PIPE-07](epics/PIPE/tasks/T-PIPE-07-untyped-extraction-callers.md) | Type-valid extraction is the only extraction outside the front: scripts and package tests leave the untyped extractProgram, and a gate fails on a new caller |  | L | evidence | — |
+_None._
 
 ## 3. External waits
 
@@ -210,7 +208,7 @@ Sizes: S = 136, M = 73, L = 22 · remaining effort ≈ 60 agent-days (S = ½, M 
 | C07.8 | `verify --project` reuses a workspace whose `lake-manifest.json` pins another checkout, s… | T-PIPE-04 (`done`) | closed |
 | C07.9 | `analyze` derives the project root from the tsconfig path with a regex, so a tsconfig not… | T-BUG-02 (`done`) | closed |
 | C07.10 | **Soundness (PROVEN evidence).** The kernel audit trusts "the running `lean`'s `lib/lean`… | T-PIPE-01 (`done`) | closed |
-| C07.11 | Type-valid extraction is not the only extraction. Outside `packages/cli/src` (which T-PIP… | T-PIPE-07 (`todo`) | open |
+| C07.11 | Type-valid extraction is not the only extraction. Outside `packages/cli/src` (which T-PIP… | T-PIPE-07 (`claimed`) | open |
 | C07.12 | Two behaviours of `runVerifyPipeline` have no test: `relativeTo` (dropping it leaves abso… | T-PIPE-08 (`done`) | closed |
 | C07.13 | Mutations of T-PIPE-05's code survive every test: `runDrtCommand` returns 0 instead of 2 … | T-PIPE-09 (`done`) | closed |
 | C07.14 | The TSIR golden layout has two owners: `goldenFileName` is defined in `cli/src/corpus.ts`… | T-PIPE-10 (`done`) | closed |
@@ -551,7 +549,7 @@ T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T
 | [T-PIPE-04](epics/PIPE/tasks/T-PIPE-04-verify-pipeline.md) | One verify pipeline: type-valid extraction is the only extraction, and the corpus and project targets share every step | `done` | impl-T-PIPE-04 | L | soundness | W9 | T-PIPE-03, T-OUT-02, T-VAL-04, T-P2-55 | D-07, D-10, D-12 | C07.1, C07.5, C07.6, C07.8 | T-P2-58 |
 | [T-PIPE-05](epics/PIPE/tasks/T-PIPE-05-drt-through-pipeline.md) | DRT through the pipeline: corpusFunctions and buildOracle move to pipeline/drt-corpus.ts, and drt tests stop importing cli | `done` | impl-T-PIPE-05 | S |  | W10 | T-PIPE-04, T-RUN-01 | D-07, D-10, D-12 | C07.7 | — |
 | [T-PIPE-06](epics/PIPE/tasks/T-PIPE-06-converge-lean-consumers.md) | Every Lean consumer goes through the `cli/src/lean` leaf module; check step 82 enforces L1–L5 | `done` | impl-PIPE-06 | S |  | W26 | T-CLAIM-05, T-OUT-03, T-CHK-07, T-FLOW-07, T-RUN-04, T-P4-07, T-RUN-05, T-PIPE-09, T-CHK-13, T-VAL-06 | D-07, D-10, D-12 | C07.2 | — |
-| [T-PIPE-07](epics/PIPE/tasks/T-PIPE-07-untyped-extraction-callers.md) | Type-valid extraction is the only extraction outside the front: scripts and package tests leave the untyped extractProgram, and a gate fails on a new caller | `todo` | — | L |  | W30 | T-OUT-11, T-OUT-13, T-CHK-12, T-CHK-27, T-PIPE-04, T-PIPE-06, T-TRK-03, T-TRK-06, T-OUT-05, T-FLOW-19, T-RUN-06, T-RUN-11, T-CHK-22, T-CHK-32, T-CHK-33, T-FLOW-18, T-OUT-15, T-CHK-14, T-CHK-16, T-OUT-17 | D-07, D-10, D-12 | C07.11 | — |
+| [T-PIPE-07](epics/PIPE/tasks/T-PIPE-07-untyped-extraction-callers.md) | Type-valid extraction is the only extraction outside the front: scripts and package tests leave the untyped extractProgram, and a gate fails on a new caller | `claimed` | impl-PIPE-07 | L |  | W30 | T-OUT-11, T-OUT-13, T-CHK-12, T-CHK-27, T-PIPE-04, T-PIPE-06, T-TRK-03, T-TRK-06, T-OUT-05, T-FLOW-19, T-RUN-06, T-RUN-11, T-CHK-22, T-CHK-32, T-CHK-33, T-FLOW-18, T-OUT-15, T-CHK-14, T-CHK-16, T-OUT-17 | D-07, D-10, D-12 | C07.11 | — |
 | [T-PIPE-08](epics/PIPE/tasks/T-PIPE-08-pin-verify-pipeline-mutation-survivors.md) | Pin the two verify-pipeline mutation survivors: absolute paths are made relative, and a failing second corpus build fails the step | `done` | impl-T-PIPE-08 | S |  | W10 | T-PIPE-04 | D-07 | C07.12 | — |
 | [T-PIPE-09](epics/PIPE/tasks/T-PIPE-09-harden-drt-command-and-seam-tests.md) | Harden the tests T-PIPE-05 left with surviving mutations: the drt command's oracle-build exit code, the profile arithmetic, and seam rule (c); refresh two stale comments | `done` | impl-T-PIPE-09 | S |  | W11 | T-PIPE-05 | D-07, D-12 | C07.13 | — |
 | [T-PIPE-10](epics/PIPE/tasks/T-PIPE-10-fs-free-golden-reader-in-tsir.md) | One golden reader: an fs-free TSIR golden decoder in @ts-lean/tsir replaces the translate tests' private copy and the duplicated goldenFileName | `done` | impl-T-PIPE-10 | S |  | W11 | T-PIPE-05 | D-07, D-12 | C07.14 | — |
