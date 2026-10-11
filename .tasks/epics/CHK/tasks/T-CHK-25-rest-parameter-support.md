@@ -3,9 +3,9 @@ id: T-CHK-25
 title: "Real rest-parameter support: a TSIR rest flag, packing at call sites, spreading in the DRT call, Lean emission, and the TSL-E230 refusals lifted"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-chk25
+claimed_at: 2026-10-11T08:14:31Z
 size: L
 priority: normal
 depends_on: [T-FLOW-21, T-CHK-24, T-CHK-21, T-FLOW-22, T-BLT-06, T-BLT-07, T-FLOW-17, T-CHK-13, T-OUT-05, T-FLOW-18, T-BLT-19, T-VAL-06, T-RUN-03, T-RUN-05, T-RUN-06, T-CLAIM-04, T-CHK-14, T-CHK-16, T-OUT-16, T-P3-13]
@@ -51,7 +51,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null                     # reserve the next free CCR-EL-NNN (206+ above used/reserved) at claim: spec 005 changes
+ccr: CCR-EL-239
 decision: [D-09]
 findings: [C09.24]
 fulfils: []
