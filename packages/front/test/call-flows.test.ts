@@ -817,6 +817,8 @@ describe("a parameter that is a type parameter is related through its constraint
     ["classConstrained", "add", "xss", 1, undefined, []],
     // A parameter that merely mentions the type parameter is not one (`ReadonlyArray<T>`): the instantiated reading stays (a gap, T-FLOW-23).
     ["nestedBound", "takesNestedBound", "xss", 1, undefined, []],
+    // A constraint the relation cannot take apart is a residual, not a finding: related as instantiated (T-FLOW-11), never newly refused.
+    ["undecomposableBound", "takesObjectBound", "w", 1, undefined, []],
     // A recursive constraint answers (its base constraint mentions the parameter): the argument holds only records.
     ["linkedRecord", "takesLinked", "l", 1, undefined, []],
     ["boxedRecord", "takesBox", "b", 1, undefined, []],

@@ -499,6 +499,10 @@ export const weakIntersected = (ls: ReadonlyArray<Len>): void => takesWeak(ls)
 declare function takesChained<T extends U, U extends V, V extends Iterable<Len>>(x: T): void
 export const chainedParam = (xss: Xss): void => takesChained(xss)
 export const chainedLens = (ls: ReadonlyArray<Len>): void => takesChained(ls)
+// A constraint the relation cannot take apart (an object type the mapper refuses: an `any` property beside a record) adds no finding: the call is related as instantiated, as T-FLOW-11 did.
+declare function takesObjectBound<T extends { readonly inner: Len; readonly meta?: any }>(x: T): void
+export interface Wrapped { readonly inner: Len }
+export const undecomposableBound = (w: Wrapped): void => takesObjectBound(w)
 // A circular constraint: declared, and the checker answers none. Related by the type parameter itself (a residual, R9b), never by the instantiated type.
 // @ts-expect-error `T` and `U` constrain each other
 declare function takesCircular<T extends U, U extends T>(x: T): void

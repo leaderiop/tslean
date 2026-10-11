@@ -591,6 +591,7 @@ export function relateArgument(adapter: CheckerAdapter, types: TypeMapContext, s
  *  - `instantiated`: the checker's instantiated parameter type (every parameter that is no type parameter of the callee's own, an
  *    unconstrained one, a class's or an enclosing function's: T-FLOW-11 unchanged);
  *  - `constraint`: the base constraint of the callee's type parameter;
+ *    A constraint the relation cannot take apart (a residual) falls back to the instantiated type: it adds flows, never refusals;
  *  - `unanswered`: the type parameter declares a constraint the checker cannot answer (a circular `T extends U, U extends T`): the
  *    declared type parameter is related instead, which is a residual (R9b) unless the argument holds no non-record value (R9a),
  *    never the instantiated type. */
@@ -626,8 +627,15 @@ function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string): 
       const argMapped = scratch.map(argType, at)
       if (argMapped === undefined) continue
       const through: Through = signature === undefined ? { k: "instantiated", param: paramType } : parameterThrough(ctx.adapter, signature, i, paramType)
-      const relation = relateArgument(ctx.adapter, ctx.types, scratch, argType, argMapped, through.param, at)
-      const via = through.k === "constraint" ? ` (the constraint of its type parameter \`${through.typeParameter}\`)` : ""
+      let relation = relateArgument(ctx.adapter, ctx.types, scratch, argType, argMapped, through.param, at)
+      let via = through.k === "constraint" ? ` (the constraint of its type parameter \`${through.typeParameter}\`)` : ""
+      if (through.k === "constraint" && relation.k === "residual") {
+        // The constraint is answered but the relation cannot take it apart (`Effect<any, any, any>`, `object`, a second type parameter of the
+        // callee: `Object.freeze`'s `{ [idx: string]: U | null | undefined | object }`). That is no finding about the argument: the
+        // constraint adds FLOWS to what T-FLOW-11 related (the instantiated reading), never refusals of a call it accepted.
+        relation = relateArgument(ctx.adapter, ctx.types, scratch, argType, argMapped, paramType, at)
+        via = ""
+      }
       if (relation.k === "flow") {
         const where = relation.path === "" ? "" : ` at \`${relation.path}\``
         return { at, message: `structural flow of argument ${i + 1} of ${callee} (${describeType(argMapped, declarations(ctx.types))}) into its parameter type ${describeType(relation.to, declarations(ctx.types))}${via}${where}: the value there is ${relation.kind}, not an object record, so the record's declared fields are not its own enumerable data properties (a spread copies none of them) (spec 007 R-Exact, T-P3-15)` }
