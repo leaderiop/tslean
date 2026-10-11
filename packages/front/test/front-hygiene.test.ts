@@ -51,6 +51,17 @@ const VIOLATIONS: ReadonlyArray<Violation> = [
   planted("dynamic-import", 'export const load = () => import("type" + "script")\n'),
   planted("dynamic-import", "export const load = (name: string) => import(`${name}`)\n"),
   planted("dynamic-import", 'export const load = () => require("type" + "script")\n'),
+  planted("ts-import", 'import { createRequire } from "node:module"\nexport const load = () => createRequire(import.meta.url).resolve("typescript")\n'),
+  planted("ts-import", 'export const name = "typescript/unstable/sync"\n'),
+  planted("ts-import", 'export const name = "@typescript/native-preview"\n'),
+  planted("dynamic-import", "export const load = (url: string) => import(url)\n"),
+  planted("dynamic-import", 'export const load = () => import(["type", "script"].join(""))\n'),
+  planted("dynamic-import", "export const load = (name: string) => require(name)\n"),
+  planted("dynamic-code", 'import { createRequire } from "node:module"\nexport const r = createRequire(import.meta.url)\n'),
+  planted("dynamic-code", 'export const r = new Function("return process.mainModule")()\n'),
+  planted("dynamic-code", 'export const r = Function("return require")()\n'),
+  planted("dynamic-code", "export const r = process.binding(\"natives\")\n"),
+  planted("dynamic-code", "export const r = import.meta.resolve\n"),
   // checker: a member, a call, a bracket, a destructure
   planted("checker", "export const read = (ctx: { checker: unknown }) => ctx.checker\n"),
   planted("checker", "export const read = (checker: { getTypeAtLocation(n: number): number }) => checker.getTypeAtLocation(1)\n"),
@@ -155,8 +166,8 @@ describe("front hygiene: the rule tables and the self-test", () => {
   })
 
   it("the script exports the tables the gate runs, with the rules this suite plants", () => {
-    expect(Object.keys(loadedGate.RULE_TABLES).sort()).toEqual(["ADAPTER_RULES", "CHECKER_RULES", "CORPUS_RULES", "FRONT_RULES", "TEST_SEAM_RULES"])
-    expect(loadedGate.ruleNames()).toEqual(expect.arrayContaining(["ts-import", "dynamic-import", "checker", "api-view", "flag-enum", "flag-mask", "bridge", "augmentation", "brand-closed", "test-seam", "computed-seam", "tsapi-namespace"]))
+    expect(Object.keys(loadedGate.RULE_TABLES).sort()).toEqual(["ADAPTER_RULES", "CHECKER_RULES", "CORPUS_RULES", "FRONT_RULES", "PACKAGE_RULES", "TEST_SEAM_RULES"])
+    expect(loadedGate.ruleNames()).toEqual(expect.arrayContaining(["ts-import", "dynamic-import", "checker", "api-view", "flag-enum", "flag-mask", "bridge", "augmentation", "brand-closed", "test-seam", "computed-seam", "tsapi-namespace", "dynamic-code"]))
   })
 
   it("a rule added to the script with no planted case fails the coverage check by name (scratch copy, nothing committed)", async () => {
@@ -174,7 +185,7 @@ describe("front hygiene: the rule tables and the self-test", () => {
 
   const adapterRules = new Set(loadedGate.RULE_TABLES.ADAPTER_RULES!.map(([rule]) => rule))
   const seamRules = new Set(loadedGate.RULE_TABLES.TEST_SEAM_RULES!.map(([rule]) => rule))
-  const frontRules = new Set([...loadedGate.RULE_TABLES.FRONT_RULES!, ...loadedGate.RULE_TABLES.CHECKER_RULES!].map(([rule]) => rule))
+  const frontRules = new Set([...loadedGate.RULE_TABLES.FRONT_RULES!, ...loadedGate.RULE_TABLES.PACKAGE_RULES!, ...loadedGate.RULE_TABLES.CHECKER_RULES!].map(([rule]) => rule))
 
   for (const { rule, source, file } of VIOLATIONS) {
     const where = file ?? PLANTED
@@ -218,6 +229,16 @@ describe("front hygiene: the rule tables and the self-test", () => {
     }
   }
 
+  it("ts-import covers every non-test source under packages/**: a barrel or helper in another package cannot re-export the compiler API", () => {
+    const source = 'export { API } from "typescript/unstable/sync"\n'
+    for (const file of ["packages/util/src/barrel.ts", "packages/cli/src/x.mjs", "packages/front/lib/x.ts", "packages/front/scripts/x.mts", "packages/front/bin/x.js", "packages/front/src/tsapi2.ts"]) {
+      expect(hygiene(rootWith({ [file]: source })).some((failure) => failure.startsWith(`${file}:`) && failure.includes(": ts-import: "))).toBe(true)
+    }
+    for (const file of ["packages/front/src/tsapi.ts", "packages/front/src/tsapi/inner.ts", "packages/front/test/x.test.ts", "packages/util/test/x.ts"]) {
+      expect(hygiene(rootWith({ [file]: source }))).toEqual([])
+    }
+  })
+
   it("the adapter file and the tsapi/ directory are the only files the adapter rules skip", () => {
     const root = rootWith({
       "packages/front/src/tsapi.ts": 'import { API } from "typescript/unstable/sync"\nexport const read = () => SymbolFlags.Alias | (1 << 5)\nexport const c = (ctx: { checker: unknown }) => ctx.checker\nexport const v = (x: unknown) => (x as any).flags\ndeclare module "typescript" {}\n',
@@ -238,7 +259,7 @@ describe("front hygiene: the rule tables and the self-test", () => {
         "export const other = (v: string) => v as string",
         "// a comment may say \"as any other operand\" and mention declare module \"node:fs\"",
         'declare module "node:fs" { export function readdirSync(path: string): string[] }',
-        "export const lazy = async (url: string) => (await import(url)) as { areaEntries?: unknown }",
+        "export const lazy = async (file: string) => (await import(pathToFileURL(file).href)) as { areaEntries?: unknown }",
         "export const idx = (table: Record<string, number>, key: string) => [table[key], table[`${key}`], table[key + 'x']]",
         "export const array = (a: string) => [`${a}`]",
         "export { certain }",

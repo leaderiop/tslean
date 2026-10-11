@@ -22,8 +22,10 @@
  * left; this file and `tsapi/` (exactly these, not `tsapi2.ts` or `tsapi-extra.ts`)
  * are the one place the first nine may appear; the script's rule tables are
  * exported and the self-test requires a planted case for every one):
- *   ts-import     the `typescript` package named in ANY syntax: `from`, `import(`, `typeof import(`, `require(`, `import x = require(`, bare `import`, `export … from`, `/// <reference>`
+ *   ts-import     (every non-test source under packages/**, not only front/src) the `typescript` package named in ANY syntax: `from`, `import(`, `typeof import(`, `require(`, `import x = require(`, bare `import`, `export … from`, `/// <reference>`
  *   dynamic-import a dynamic `import(`/`require(` whose specifier is assembled from a literal
+ *   dynamic-code  `createRequire`, `new Function`, `Function(`, `process.binding`, `import.meta.resolve`, `require.resolve`: a loader or code-by-string without the word `import`; `import(<non-literal>)` is `dynamic-import` too
+ *   ts-import also matches the quoted package name anywhere (`"typescript"`, `"@typescript/…"`)
  *   checker       a `.checker` member, `checker.<member>`, `["checker"]`, or a destructure of `checker`
  *   api-view      `as any`, `(<any>x)`, `as unknown as { <native member> }`, `as unknown as Record<…>` / `{ [k: string]: … }`
  *   flag-enum     a `TypeFlags.` / `SymbolFlags.` / ... enum read

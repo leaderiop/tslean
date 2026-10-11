@@ -31,18 +31,36 @@ const TS_SPECIFIER = "[\"'`]typescript(?:\\/[^\"'`]*)?[\"'`]"
 // A member a handle exposes natively; reading one through a view is a native read.
 const NATIVE_MEMBER = "(?:parent|getText|getSourceFile|declarations|valueDeclaration|getTarget|getSymbol|getAliasSymbol|elementFlags|objectFlags|value|hasRestParameter|flags|resolve|intrinsicName|getSignaturesOfType|getTypeArguments|getIndexInfosOfType)"
 
-export const CHECKER_RULES = [
+// PACKAGE_RULES. The `typescript` package may be named only by the adapter, in a test, or nowhere: this table is
+// applied to every non-test source under `packages/**` (not only `packages/front/src/`), so a
+// barrel or helper in another package cannot re-export the API into the front end. A package that
+// genuinely needs the compiler API adds a task that amends this table with its reason.
+export const PACKAGE_RULES = [
   // ts-import: ANY way of naming the `typescript` package or a subpath of it:
   // `from`, a dynamic `import("typescript")`, `typeof import("typescript")`,
   // `require("typescript")`, `import x = require("typescript")`, a bare
   // `import "typescript"`, `export … from` and a triple-slash reference.
   ["ts-import", new RegExp(`(?:\\bfrom\\s*|\\bimport\\s*\\(\\s*|\\brequire\\s*\\(\\s*|\\bimport\\s+)${TS_SPECIFIER}`, "g")],
   ["ts-import", /\/\/\/\s*<reference\s+(?:path|types|lib)\s*=\s*["'][^"']*typescript[^"']*["']/g],
+  // ts-import (literal): the package name as a quoted string ANYWHERE (`createRequire(..)("typescript")`,
+  // `require.resolve("typescript")`, `import.meta.resolve(..)`, `const n = "typescript"; import(n)`,
+  // `new Function("return import('typescript')")`, `"@typescript/native-preview"`). No file outside the adapter has a reason to hold one.
+  ["ts-import", /["'`]@?typescript(?:\/[^"'`\n]*)?["'`]/g],
+]
+
+export const CHECKER_RULES = [
   // dynamic-import: a specifier assembled from a literal (`import("type" + "script")`,
   // a template with `${}`) is the same door as the literal one. (A specifier that is
   // a bare variable cannot be read textually; the registry loader's own `import(url)` is one.)
   ["dynamic-import", /\b(?:import|require)\s*\(\s*(?:"[^"\n]*"|'[^'\n]*')\s*\+/g],
   ["dynamic-import", /\b(?:import|require)\s*\(\s*`[^`\n]*\$\{/g],
+  // dynamic-import (variable): `import(<anything but a literal>)` and `require(<anything but a literal>)`:
+  // a specifier computed by a variable, `+`, `join`, `fromCharCode` is unreadable textually, so only the
+  // registry loader's form `import(pathToFileURL(file).href)` is allowed.
+  ["dynamic-import", /\bimport\s*\(\s*(?![)"'`]|pathToFileURL\s*\()/g],
+  ["dynamic-import", /\brequire\s*\(\s*(?![)"'`])/g],
+  // dynamic-code: the ways to get a module loader or run code by string without writing `import`/`require`
+  ["dynamic-code", /\bcreateRequire\b|\bnew\s+Function\b|(?<![\w$])Function\s*\(|\bprocess\s*\.\s*(?:binding|mainModule|dlopen)\b|\bimport\s*\.\s*meta\s*\.\s*resolve\b|\brequire\s*\.\s*(?:resolve|main|cache)\b|\.constructor\s*\.\s*constructor\b/g],
   // checker: a `.checker` member, `checker.<member>`, `["checker"]`, and a
   // destructure of the name (`const { checker } = p`, `{ checker: c } = p`, a destructured parameter).
   ["checker", /\.checker\b|\bchecker\s*\.\s*[A-Za-z_]/g],
@@ -144,7 +162,7 @@ export const CORPUS_RULES = [
 ]
 
 /** Every rule table, by name: the self-test iterates this, so no rule can exist without a planted case. */
-export const RULE_TABLES = { FRONT_RULES, CHECKER_RULES, ADAPTER_RULES, TEST_SEAM_RULES, CORPUS_RULES }
+export const RULE_TABLES = { FRONT_RULES, PACKAGE_RULES, CHECKER_RULES, ADAPTER_RULES, TEST_SEAM_RULES, CORPUS_RULES }
 
 /** The distinct rule names of every table, in table order. */
 export function ruleNames() {
@@ -181,6 +199,11 @@ export function checkFrontHygiene(root = process.cwd()) {
   for (const file of filesBelow(packages)) {
     const relativeFile = path.relative(root, file).replaceAll("\\", "/")
     const source = readFileSync(file, "utf8")
+    if (!TEST_DIRECTORY.test(relativeFile) && !isAdapter(relativeFile)) {
+      for (const [rule, expression] of PACKAGE_RULES) {
+        failures.push(...matches(relativeFile, source, rule, expression))
+      }
+    }
     if (relativeFile.startsWith("packages/front/src/")) {
       for (const [rule, expression] of FRONT_RULES) {
         failures.push(...matches(relativeFile, source, rule, expression))
