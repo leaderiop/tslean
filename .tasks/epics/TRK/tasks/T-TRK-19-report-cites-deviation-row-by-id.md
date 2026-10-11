@@ -3,7 +3,7 @@ id: T-TRK-19
 title: "The corpus report cites a fixture-deviation row by its module id, not by its line in fixtures/README.md"
 phase: TRK
 lane: evidence
-status: in-progress
+status: review
 owner: impl-T-TRK-19
 claimed_at: 2026-10-10T23:27Z
 size: S
@@ -79,3 +79,16 @@ Inserting or deleting any line of `fixtures/README.md` above a fixture-deviation
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-11T02:50Z · impl-T-TRK-19 · in-progress → review
+- Did: `fixtureDeviations(root, file)` (now exported) returns `{ module, gate }` only; the `fixture-deviation` register entry's `source` is `{ file: <provenance>, line: 1, column: 1 }` (file-level: a `source` is a `{file,line,column}` location with numeric line/column, validator `loc` only checks numbers). 013 §4 row states the citation (rev 1.10); CCR-EL-205 (the number reserved at filing; spec/README rev 1.232, cited in 013). Consumers: `rg "fixture-deviation|fixtureDeviations"` over packages/scripts/spec/.harness finds only verify.ts, 013 §4 and the digest (register ids by kind); nothing reads `source.line` of that kind (no DRT/claims comparer).
+- Tests (`packages/cli/test/verify.test.ts`, no old `source.line` assertion existed): (1) builds the report with `assembleReport` from a README copy in a `tmpdir()` scratch root with 0/2/17/300 rows above the deviation row and asserts byte-identical report sha256; entry pinned `{kind, level ASSUMED, modules, source {fixtures/README.md,1,1}}`; control: changing the row's gate changes the sha and the statement, and a row that no longer says Deviates-from drops the entry. (2) `fixtureDeviations` unit (module, gate, missing file -> []). Control: with the old verify.ts both tests fail.
+- Mutations (14, all killed by the 2 new tests): line 1->2; column 1->2; file literal; source null; row number reintroduced (old behaviour); id prefix; gate dropped; kind changed; Deviates-from filter dropped; returns []; module not recorded; missing-file throws; module regex narrowed; statement loses gate.
+- D-11 order: `gen-tsir-goldens` -> `gen-corpus-lean` (both byte-identical, no change) -> digest regenerated with `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` (exit 0, verdict pass, 586 PROVEN). Digest diff: ONLY `report.bytes` 1101691 -> 1101690 and `report.sha256` 52f6e669... -> 703d45a7...; the claims part (verdict, steps, summary, register, theorems) is unchanged. Cause: the deviation entry's `source.line` 72 -> 1 (one digit fewer = one byte).
+- Acceptance:
+  - `pnpm vitest run packages/cli/test/verify.test.ts` -> exit 0 (also in the full check)
+  - `pnpm ts-lean verify --gate ... --digest ...` -> exit 0; digest changes only as stated
+  - `node spec/scripts/check-registries.mjs && check-links.mjs && check-ccr.mjs` -> exit 0 (228 registered, 228 cited)
+  - five `scripts/gen-*.mjs --check` -> exit 0; `pnpm typecheck:packages` ok; `check-front-hygiene` ok; `node scripts/check-plan.mjs` exit 0 (tracker-stale warning only, by design on a branch)
+  - `pnpm check` on the branch at load 100-180 (other agents' checks): every step ok (incl. 72/74/77, 80-drt-pr, 90-report-claims, 49+ steps) EXCEPT the vitest step: the 3 KNOWN-FAILURE evaluate-decision lines plus 8 load-only timeouts in files this task does not touch (record-field-accounting x2 at 30 s, scale-bound x1 at 120 s, panic-survivors x3 at 240 s, scale-sweep x2): all re-run alone and pass (record-field-accounting + scale-bound + verify 3 files/38 tests; panic-survivors 32 + scale-sweep 20000-function test 1 passed in 29 s). baseline-only: no (load timeouts, PROTOCOL 11.10). DRT nightly is not a check step; 80-drt-pr passed.
+- Open: none new. Reviewer: after rebase re-run goldens -> corpus -> digest; the digest must equal this branch's unless main's corpus moved.
