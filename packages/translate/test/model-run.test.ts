@@ -461,6 +461,27 @@ describe("the depth Lean's evaluator reliably handles", () => {
     expect(both.verdict.k === "completes" && once.verdict.k === "completes" && both.verdict.depth - once.verdict.depth).toBeLessThanOrEqual(2 * BIND_COST)
   })
 
+  it("a short-circuit form binds its result wherever the run goes: a chain the first operand decides still costs a bind per operand", () => {
+    const logic = (op: string, l: TsirExpr, r: TsirExpr): TsirExpr => at({ k: "logic", op, l, r }, BOOL)
+    const compare = (i: number): TsirExpr => num("eq", lit(1), lit(i + 2))
+    // `true || (1 === 2) || (1 === 3) || …`: the first operand decides, the others are never evaluated
+    const orChain = (operands: number): TsirExpr => Array.from({ length: operands - 1 }, (_, i) => compare(i)).reduce((acc, x) => logic("or", acc, x), lit(true))
+    const andChain = (operands: number): TsirExpr => Array.from({ length: operands - 1 }, (_, i) => compare(i)).reduce((acc, x) => logic("and", acc, x), lit(false))
+    const fits = Math.floor(DEPTH_BUDGET / BIND_COST)
+    expect(run(orChain(fits + 1)).verdict).toEqual({ k: "completes", depth: fits * BIND_COST })
+    expect(run(orChain(fits + 2)).verdict.k).toBe("fails")
+    expect(run(andChain(fits + 1)).verdict).toEqual({ k: "completes", depth: fits * BIND_COST })
+    expect(run(andChain(fits + 2)).verdict.k).toBe("fails")
+    // an operand that cannot bind (a literal, a read) is not a bind
+    const pure = Array.from({ length: 80 }, () => lit(true)).reduce((acc, x) => logic("or", acc, x), lit(true))
+    expect(run(pure).verdict).toEqual({ k: "completes", depth: 0 })
+    // the same for the branch a conditional does not take: `true ? 1 : 2 + 3` binds its result in the emission, `true ? 1 : 2` does not
+    const cond = (taken: TsirExpr, other: TsirExpr): TsirExpr => at({ k: "cond", test: lit(true), then: taken, else: other })
+    const sum = (n: number, other: TsirExpr): TsirExpr => Array.from({ length: n }, () => cond(lit(1), other)).reduce((acc, x) => num("add", acc, x), lit(0))
+    expect(run(sum(10, num("add", lit(2), lit(3)))).verdict).toEqual({ k: "completes", depth: 10 * 2 * BIND_COST })
+    expect(run(sum(10, lit(2))).verdict).toEqual({ k: "completes", depth: 10 * BIND_COST })
+  })
+
   it("nested calls add a frame each", () => {
     const frames = 12
     const fns = Array.from({ length: frames }, (_, i) =>

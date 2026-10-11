@@ -309,6 +309,9 @@ function depthSource(): string {
   for (const n of [10, 20, 26, 40, 100]) lines.push(`export const EXPR${n}: number = ${Array.from({ length: n }, (_, i) => i).join(" + ")}`)
   for (const n of [5, 10, 15, 25, 35]) lines.push(`export const TWICE${n}: number = twice(${list(n)})`)
   for (const n of [10, 30, 60]) lines.push(`export const SEQ${n}: number = seq(${list(n)})`)
+  // a chain of `||` that the first operand decides: the emission is a chain of binds however far the run goes (review of T-OUT-17)
+  lines.push("export const SEVEN: number = 7")
+  for (const n of [10, 20, 27, 40, 60, 90]) lines.push(`export const OR${n}: boolean = ${Array.from({ length: n }, (_, i) => `SEVEN === ${i === 0 ? 7 : i + 100}`).join(" || ")}`)
   return `${lines.join("\n")}\n`
 }
 
@@ -445,9 +448,11 @@ describe("the depth of the evaluation", () => {
   it("what Lean's evaluator rejects is refused; what it accepts is emitted up to the margin of the budget", { timeout: 900000 }, async () => {
     const j = await judge("depthfam", { strict: false })
     const status = (n: string): string => j.checked.declarations.get(`v:${j.mod.path}#${n}`)!.status
-    for (const n of ["SUM8", "SUM16", "SUM24", "RED10", "RED20", "MAP8", "CHAIN5", "CHAIN20", "EXPR20", "EXPR26", "TWICE5", "TWICE10", "SEQ10"]) expect(status(n), n).toBe("emitted")
+    for (const n of ["SUM8", "SUM16", "SUM24", "RED10", "RED20", "MAP8", "CHAIN5", "CHAIN20", "EXPR20", "EXPR26", "TWICE5", "TWICE10", "SEQ10", "OR10", "OR20"]) expect(status(n), n).toBe("emitted")
     // Lean fails each of these (the control of the strict run below); the run refused them all
-    for (const n of ["SUM80", "SUM100", "SUM300", "RED80", "MAP40", "CHAIN60", "EXPR100", "TWICE35"]) expect(status(n), n).toBe("refused")
+    for (const n of ["SUM80", "SUM100", "SUM300", "RED80", "MAP40", "CHAIN60", "EXPR100", "TWICE35", "OR90"]) expect(status(n), n).toBe("refused")
+    // inside Lean's limit (60 operands elaborate) but past the budget: the estimate counts the binds a chain holds even when the first operand decides it
+    for (const n of ["OR40", "OR60"]) expect(status(n), n).toBe("refused")
     const run = await leanRun(headerOf(j.mod), moduleLines(j.mod, j.control).lines, namespaceOf(j.mod.path), [])
     const rejected = new Set([...run.failing].filter((n) => j.mod.constants.some((c) => c.name === n)))
     expect(rejected.size).toBeGreaterThanOrEqual(8)

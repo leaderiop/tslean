@@ -471,6 +471,23 @@ function labelledJumpFromNestedLoop(body: readonly TsirStmt[], label: string, ne
   })
 }
 
+/** Whether the emission of `e` holds a monadic bind: anything but a literal, a read, a negation or a field of those (an upper bound,
+ * as the depth estimate is: `expr.ts` binds exactly the operations of the model, calls and library forms). */
+function bindsStatically(e: TsirExpr): boolean {
+  switch (e.k) {
+    case "lit":
+    case "var":
+    case "libConst":
+      return false
+    case "not":
+      return bindsStatically(e.arg)
+    case "field":
+      return bindsStatically(e.obj)
+    default:
+      return true
+  }
+}
+
 type Constants = Map<string, { readonly state: "running" } | { readonly state: "done"; readonly value: Value } | { readonly state: "blocked" }>
 
 class Run {
@@ -809,12 +826,20 @@ class Run {
         return !truthy(this.ev(e.arg, scope, fr))
       case "logic": {
         const l = this.ev(e.l, scope, fr)
-        if (e.op === "and") return truthy(l) ? this.branch(e.r, scope, fr) : l
-        if (e.op === "or") return truthy(l) ? l : this.branch(e.r, scope, fr)
-        return isNil(l) ? this.branch(e.r, scope, fr) : l
+        const evaluateRight = e.op === "and" ? truthy(l) : e.op === "or" ? !truthy(l) : isNil(l)
+        if (evaluateRight) return this.branch(e.r, scope, fr)
+        // The emission binds the result of the form whenever its right operand binds, whether or not this run reaches it (T-OUT-17
+        // review: a 90-operand `||` chain that the first operands decide is a chain of 90 binds in Lean).
+        this.skipped(e.r, fr)
+        return l
       }
-      case "cond":
-        return truthy(this.ev(e.test, scope, fr)) ? this.branch(e.then, scope, fr) : this.branch(e.else, scope, fr)
+      case "cond": {
+        const test = truthy(this.ev(e.test, scope, fr))
+        const before = fr.depth
+        const v = this.branch(test ? e.then : e.else, scope, fr)
+        if (fr.depth === before) this.skipped(test ? e.else : e.then, fr)
+        return v
+      }
       case "field": {
         const obj = this.ev(e.obj, scope, fr)
         if (isNil(obj)) {
@@ -929,6 +954,12 @@ class Run {
       return fail("unsupported", `the index read at ${at(e)} is out of range, where its type has no \`undefined\``)
     }
     return v
+  }
+
+  /** A branch this run does not take: the emission still binds the form's result when the branch binds (a `let r ← if c then … else …`),
+   * so the persistent chain of the block grows by that bind in Lean wherever the run goes. */
+  skipped(e: TsirExpr, fr: Frame): void {
+    if (bindsStatically(e)) this.bind(fr)
   }
 
   /** The branch of a short-circuit form, evaluated in a frame of its own when it binds. */
