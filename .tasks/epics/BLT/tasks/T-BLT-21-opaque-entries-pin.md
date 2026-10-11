@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-BLT-07, T-BLT-09, T-TRK-14, T-TRK-16, T-PIPE-07]
+depends_on: [T-BLT-07, T-BLT-09, T-TRK-14, T-TRK-16, T-PIPE-07, T-OUT-16]
 human_gate: null
 touches:
   - "packages/translate/test/opaque-entries.test.ts"
