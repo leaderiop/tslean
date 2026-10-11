@@ -3,7 +3,7 @@ id: T-FLOW-22
 title: "The opaque-site relation relates a generic parameter through its constraint, not through the instantiated type"
 phase: FLOW
 lane: front
-status: in-progress
+status: review
 owner: impl-flow22
 claimed_at: 2026-10-11T02:23:25Z
 size: M
@@ -75,10 +75,10 @@ baseConstraint(type: TypeRef): TypeRef | undefined
 - **Kept unchanged (regression guards):** every T-FLOW-11 row.
 
 ## Acceptance criteria
-- [ ] `f(xs)` for `<T extends Iterable<Len>>(x: T)` with `xs: ReadonlyArray<number>` is judged against `Iterable<Len>` — `pnpm vitest run packages/front/test/call-flows.test.ts` → pass, with the Node witness
-- [ ] Mutations: relating the instantiated type again, dropping the constraint-chain miss refusal, returning the constraint for an unconstrained `T`: each killed by a named test (report survivors)
-- [ ] `node scripts/check-plan.mjs` exits 0
-- [ ] The full `pnpm check` exits 0 with the 3 known evaluate-decision failures (touches `tsapi.ts`)
+- [x] `f(xs)` for `<T extends Iterable<Len>>(x: T)` with `xs: ReadonlyArray<number>` is judged against `Iterable<Len>` — `pnpm vitest run packages/front/test/call-flows.test.ts` → pass, with the Node witness
+- [x] Mutations: relating the instantiated type again, dropping the constraint-chain miss refusal, returning the constraint for an unconstrained `T`: each killed by a named test (report survivors)
+- [x] `node scripts/check-plan.mjs` exits 0
+- [x] The full `pnpm check` exits 0 with the 3 known evaluate-decision failures (touches `tsapi.ts`)
 
 ## Pitfalls
 - Brands are closed: add the queries in `tsapi.ts` only; do not reach for the native checker in `call-flows.ts`.
@@ -91,3 +91,23 @@ baseConstraint(type: TypeRef): TypeRef | undefined
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-11T06:50Z · impl-flow22 · in-progress → review
+- Did: `tsapi.ts` gains `declaredSignature(signature)` (the target of an instantiated signature, else itself), `baseConstraint(type)` (the base constraint of a type parameter; `undefined` for an unconstrained one, a non-type-parameter and a panic), `declaresConstraint(type)` (a third query, not in the task: a circular `T extends U, U extends T` has NO base constraint exactly like an unconstrained `T`, and only the declaration tells them apart) and `signatureShape(...).typeParameters` (the signature's OWN type parameters, so a class's `T` of `ReadonlyArray<Len>#includes` is not one). `call-flows.ts` `parameterThrough`: a declared parameter that is an own type parameter is related to its base constraint (`Through.constraint`); a declared-but-unanswered constraint relates the type parameter itself (residual R9b, refusal); everything else is the instantiated type, so every T-FLOW-11 row is unchanged. The message names the constraint ("... into its parameter type Len (the constraint of its type parameter `T`) at `[]`").
+- Premise corrected (the task and spec 007 §6 said "no catalogue callee has a constrained parameter"): `rg "<[A-Z]\w* extends"` over the ES lib shows catalogue callees with constrained parameters (`Object.assign<T extends {}, U>`, `Object.freeze` (`T extends { [idx: string]: U | null | undefined | object }, U extends string | ...`), `Promise.all<T extends readonly unknown[] | []>`, Effect's `Effect.all`/`Effect.gen` with `Effect<any, any, any>` bounds). The FIRST full check failed 6 tests because of it (`Effect.all` and `Object.freeze` refused TSL-E305 through a constraint the relation answers but cannot take apart: `Effect<any, any, any>`, a nested second type parameter `U`, `object`). Fix, and its rule: a constraint verdict that is a RESIDUAL falls back to the instantiated type, so the constraint adds FLOWS and never refuses a call T-FLOW-11 accepted; only the unanswered chain refuses. Pinned by `undecomposableBound`, `freezeFields` and the 8 `a library callee with a constrained type parameter` rows, and by the existing adapter/receiver-mutation tests that failed (mutation M21 kills them again).
+- Acceptance:
+  - `pnpm vitest run packages/front/test/call-flows.test.ts` → exit 0, 236 passed (includes the Node witness of every row: `({ ...[1, 2] }).length` / `({ ..."ab" }).length` are `undefined`, a `{ length }` record keeps it; 27 constraint rows, 8 library rows, 1 circular row, 1 package end-to-end row)
+  - `pnpm vitest run packages/front/test/tsapi.test.ts` → exit 0, 34 passed (constrained, unconstrained, `A & B`, `T extends U, U extends V`, recursive `T extends Box<T>`, circular, second parameter, rest, class `T`, nested `readonly T[]`, non-type-parameter, panic through `certain` for `getBaseConstraintOfType` and `getTarget`)
+  - `pnpm vitest run packages/front/test/lower-panic.test.ts` → exit 0 (148 tests; new target `generic-constraint/package` swept; the scan's `QUERIES`/`LAZY` know the new reads; 3 `UNREACHED` entries removed because the new fixtures reach them)
+  - Control (the new tests fail without the change): mutation M1 (relate the instantiated type again) fails 15 tests; M6 (`declaredSignature` = the resolved signature) fails 27
+  - Mutations (24 run; killed 22, 2 equivalent): M1 instantiated again; M2 unanswered-chain refusal dropped; M3 an unconstrained T answered as unanswered (12 fail); M4 own-ness check dropped (`classConstrained`); M6; M7 constraint instead of base constraint (5 fail); M8 parameter index always 0; M9 shape `typeParameters` empty (25 fail); M10/M11 `declaresConstraint` always false/true (10/16 fail); M12 constraint message dropped; M13 unanswered kind text dropped; M16 to M20 the `certain` wrap removed from `declaredSignature`, `baseConstraint`, `declaresConstraint`, `typeParameters`, the declared `parameterType` (lower-panic source scan fails each); M21 the residual fallback removed (4 fail, incl. `adapter-effect`); M22 fallback also for the unanswered chain (2 fail). SURVIVORS (equivalent): M14 (`baseConstraint` without the type-parameter flag gate: the native `getConstraintOfTypeParameter` of a non-type-parameter is `undefined`) and M15 (without the `getConstraintOfTypeParameter === undefined` pre-test: `getBaseConstraintOfType` of an unconstrained `T` is `undefined` too). M5 (a redundant `typeParameter` fact test) survived, so it was removed.
+  - `node scripts/check-plan.mjs` → exit 0 (512 tasks valid; on the branch trackers are advisory); `node scripts/check-front-hygiene.mjs` → ok; `pnpm typecheck:packages` → exit 0
+  - `node spec/scripts/check-registries.mjs`, `check-links.mjs`, `check-ccr.mjs` → exit 0 (CCR-EL-237)
+  - five generators `--check` (gen-tsir-goldens 48, gen-corpus-lean 129, gen-lean-grids, gen-lean-tokens, gen-loop-examples) → exit 0, byte-identical; no regenerated artifact moved (D-11 order not needed; digest unchanged)
+  - Census: `node scripts/tsl-census.mjs` on this tree and on a clean worktree of the base `087abf17`; `cmp` of the two `.reports/tsl/census/qadi.json` → exit 0 (identical); the committed `qadi.json` was restored with `git checkout` (stale, T-TRK-29, not regenerated)
+  - Full `pnpm check` on the final tree (HEAD `7efa6b92`) → exit 0, exactly the 3 KNOWN-FAILURE `evaluate-decision.differential` lines, no load-only timeouts. (The first full run failed 6 tests, the regression above; a second aborted at the disk guard, 0.8 GiB free on the volume because of other agents; the third passed. Load average 24 to 100 over the runs.)
+- Scope amendment (§6.3): `touches` gained `spec/components/007-ownership-tier1.md` and `spec/README.md` (plan commit `a48b0bfb`, CCR-EL-237 reserved there); new fixtures `generic-constraint/**` (the package project lives in `generic-constraint/package/`).
+- Gaps filed (plan commits on main): T-FLOW-29 / C01.23 (a constrained type parameter NESTED in a parameter type, `xs: ReadonlyArray<T>` with `T extends Len`, is still related as instantiated: pinned by the `nestedBound` row; needs the instantiation of the callee's own type parameters so an unconstrained one is not read as `unknown`), ordered after T-CHK-25, T-CHK-39 and T-CHK-40 (V8).
+- Also observed, not filed (known, C09.17b): an external's recorded `params` are those of ONE call, so two calls of one generic package export with different instantiations make the recorded params depend on which call is refused; the panic sweep exposed it, so the package fixture has one export per call.
+- Evidence: none outside the repo (`../qadi` read by the census only).
+- Open: none. / Next: the reviewer merges per §9; T-CHK-25 can use `declaredSignature`.
