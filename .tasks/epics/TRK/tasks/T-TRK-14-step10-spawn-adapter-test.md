@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-TRK-13, T-FLOW-05, T-PIPE-07, T-FLOW-19]
+depends_on: [T-TRK-13, T-FLOW-05, T-PIPE-07, T-FLOW-19, T-OUT-16]
 human_gate: null
 touches:
   - "tests/check-step-10-spawn.test.ts"
