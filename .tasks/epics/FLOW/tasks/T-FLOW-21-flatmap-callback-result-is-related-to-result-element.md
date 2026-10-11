@@ -3,7 +3,7 @@ id: T-FLOW-21
 title: "Exactness relates a flatMap callback result (T | readonly T[]) to the result element"
 phase: FLOW
 lane: front
-status: review
+status: done
 owner: impl-flow21
 claimed_at: 2026-10-11T03:12:44Z
 size: M
@@ -108,3 +108,10 @@ No new exports. Exactness refuses (or converts) a call it accepted before; golde
 - Did: rebased on main ebbfdf49; ran the one full `pnpm check`. First run FAILED on two of this task's own files (not environmental): `85-extract-callers` (flatmap-result.test.ts imported the untyped `extractProgram`; now `extractTypeValid`), then the vitest ratchet's 2 unexpected failures (`flatmap-result.test.ts` was not in `SPAWNING_TESTS` in vitest.config.ts, added; the fixture local `none` in `emptyLocal` is emitter vocabulary per name-capture T-P2-40, renamed `empty`). Fixed in two commits, re-ran the full check.
 - Full `pnpm check` (final run): `run-check: all steps passed`; vitest ratchet `10090 tests, 0 unexpected failure(s), 3 known failure(s) still failing, 0 listed test(s) now passing, 0 listed test(s) missing: OK`. The 3 known failures are the `tests/differential/evaluate-decision.differential.test.ts` rows (`fiber.succeedWith is not a function`, effect version mismatch in ../qadi), listed in the ratchet, unrelated to this task.
 - Open: none new; earlier Open items stand.
+
+### 2026-10-11T08:00Z · reviewer-flow21 · review → done
+- Verdict: approved. Reviewed the diff against Deliverables/Out of scope/Pitfalls; no tracker edit on the branch; `packages/translate/src/**` untouched.
+- Own probes (23 shapes through `extractProgram`, branch vs main source files): tuple, tuple-typed alias, `as [Rule, Rule]`, property-access array (`b.items`), callback passed as a variable, nested `flatMap`, `function` expression body, option-element arm `[r, undefined]`, tuple-to-tuple/array widening in either member, arity mismatch, narrowing (`NotedRule` into `Rule`), same-type tuple, `Rule[][]` inferred: widening shapes flipped extracted -> refused TSL-E305 (p1 p2 p4 p6 p7 p10 p14 p15 p16 p18 p19 p20); everything else byte-identical between main and branch (narrowings, same-type tuples and arrays stay extracted; the shapes already refused on main by other codes keep their codes, e.g. union arm TSL-E103, empty literal TSL-E116, `Rule[][]` inferred TSL-E305 from an unrelated check, same on main). No call previously accepted that should stay accepted is refused.
+- Mutations (16 own, beyond the implementer's 19): N1 array arm readonly forced; N2 tuple arm drops a member; N3 changed option arm returns the callback result; N4 unresolved alias lands as the element; N5 tuple-into-tuple uses the first dst member; N6 tuple arity `>=`; N7 tuple loop skips the last member; N8 tuple path label; N9 tuple direction swapped; N11 default arm keeps the callback result; N12 tuple readonly dropped; N13 option wrapper dropped; N14 types passed only for libCall; N15 alias resolution ignored; N16 option equal-arm check inverted: all killed by `builtins-flow-facts.test.ts` + `ownership-exact.test.ts`. N10 (null-result test ordered after the spread test) survives and is equivalent: the only spread row (`flatMap`) has `result: "resultElement"`, never null.
+- Control: `exact.ts`, `flow-facts.ts`, `flows.ts` restored from main -> 22 of 578 tests in the two files fail; with the change all pass.
+- Checks (on the tree rebased onto main): `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs`, all five `scripts/gen-*.mjs --check` exit 0; `flatmap-result.test.ts` 3 passed (real Lean). Full `pnpm check`: exit 0, `ratchet: 10154 tests, 0 unexpected failure(s), 3 known failure(s) still failing`, exactly 3 KNOWN-FAILURE evaluate-decision lines; `baseline-only: yes`. (A first reviewer run failed check-step 85 on the reviewer's own scratch probe files, removed, not the branch.)
