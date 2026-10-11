@@ -3,7 +3,7 @@ id: T-OUT-20
 title: "A constant that reads a function declared with `const` after it (`export const H = laterArrow; export const laterArrow = (x) => x + 1`) is emitted although Node throws a ReferenceError at module load"
 phase: OUT
 lane: translate
-status: review
+status: done
 owner: impl-T-OUT-20
 claimed_at: 2026-10-11T06:31:57Z
 size: S
@@ -84,3 +84,10 @@ A module constant whose initialiser READS (no call) an arrow `const` function de
 - Deviations: (1) Deliverable 1 had already landed under T-OUT-16; this task is test-only, `touches` unchanged (`funs.ts` listed, not modified). (2) Fixture provenance rows: these fixtures live under `packages/translate/test/fixtures`, which `fixtures/README.md` does not index (existing `dead-*` have none); none added.
 - Open: none
 - Next: reviewer re-runs the vitest file, the mutations, and one full check on the rebased tree.
+
+### 2026-10-11T10:00Z · reviewer-T-OUT-20 · review → done
+- Verdict: approved. Test-only outcome satisfies every deliverable: Deliverable 1 (the rule) is on main since T-OUT-16 (deadZoneBlocker `reach` function half + hoisted-aware `declared after` rule in evaluationBlocker), verified by mutation; Deliverable 2 rows (pure read, `map` argument, hoisted control with real Lean, declaration-order control) all present.
+- Own Node-vs-translator probes (about 50 shapes, each module loaded in a fresh Node): the reported unsound case `export const H = laterArrow` is `TSL-E502` and Node throws a ReferenceError. Also refused `TSL-E502` with Node throwing: nested object, nested array, deep object-in-array, conditional (taken and untaken branch, conservative), spread, non-null, `?.` member, function expression (anonymous and named), non-exported arrow, `export default laterArrow` order, two-hop (`other = laterArrow`, both refused), `.map(laterArrow)`, `.map(y => laterArrow(y))`, a hoisted function that calls or returns the later arrow. Refused by other codes before reaching the dead-zone rule, never emitted: tagged template (E104/E206), template literal (E500), `typeof` (E500), `??` (E512), comma, `as unknown`, destructuring, `&&`, empty-array conditional (E116), generic arrow (E122), async arrow (E123), `let` (E231), class and `new` of a later class (E213/E121), cross-module cycle (E511). Accepted and Node loads: hoisted function read above its place, `export default function` read above, arrow declared before, literal `true ? f : laterArrow`, lambda stored (not called) naming a later arrow, a function body naming a later arrow that no constant calls, cross-module import. No unsound acceptance found.
+- Mutations (own, beyond the implementer's 15): 17 of `funs.ts` (R1 to R17), 16 KILLED, R7 (type declarations not skipped in `reach`) SURVIVED as equivalent (a type id does not start with `v:`, and `reach` returns first on that test). Control: with the function half removed (R2, equal to the T-OUT-18 state) 7 tests fail; the unmutated tree passes 60 of 60.
+- Checks: rebased on main 29319c9d; five `scripts/gen-*.mjs --check` exit 0; no tracker edit on the branch; one full `pnpm check` on the rebased tree under load 20 to 36: exactly the 3 KNOWN-FAILURE evaluate-decision lines, plus one load-only unexpected failure in an untouched file, `packages/cli/test/analyze-lean-replay.test.ts` (`--root` lake test, `unavailable`), which passes alone (33 of 33) at load 8 (PROTOCOL 11.10). Not a clean exit 0 of the full gate; stated plainly.
+- Gaps filed: none (the `dead-arrow-stored` over-caution is sound and pinned).
