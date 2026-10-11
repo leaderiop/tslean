@@ -3,9 +3,9 @@ id: T-OUT-19
 title: "A constant that calls a module function using a library call (`Math.floor`, `reduce`, `filter`, `some`, `sort`) is refused as a \"library effect\" although the call is total and pure"
 phase: OUT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-OUT-19
+claimed_at: 2026-10-11T07:54:54Z
 size: S
 priority: normal
 depends_on: [T-OUT-15, T-OUT-16, T-OUT-17, T-OUT-18, T-OUT-20]
