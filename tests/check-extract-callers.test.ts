@@ -35,6 +35,7 @@ describe("type-valid extraction gate (scripts/check-extract-callers.mjs, check s
       ["scripts/x.mjs", `const front = await import("../packages/front/src/extract.ts")\nfront.${NAME}("t", {})\n`, "a dynamic import used through the module object"],
       ["packages/cli/test/x.ts", `import * as front from "@ts-lean/front"\nfront.${NAME}("t", {})\n`, "a namespace import used through the namespace"],
       // reviewer probes (T-PIPE-07 review): laundering and evasion forms
+      ["packages/cli/test/a.test.ts", imp("@ts-lean/front", `type ${NAME}`), "an inline type modifier (flagged: the name is the untyped door either way)"],
       ["packages/translate/test/support.ts", `export * from "@ts-lean/front"\n`, "a star re-export of the front"],
       ["packages/translate/test/support.ts", `export * as front from "../../front/src/extract.ts"\n`, "a namespace re-export of the front"],
       ["scripts/x.cjs", `const { ${NAME} } = require("../packages/front/src/extract.ts")\n`, "require, destructured"],
