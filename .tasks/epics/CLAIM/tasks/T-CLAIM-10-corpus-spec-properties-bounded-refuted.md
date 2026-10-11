@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: critical-path
-depends_on: [T-CLAIM-07, T-CLAIM-08, T-CLAIM-09, T-RUN-05, T-RUN-06, T-RUN-09, T-SRC-04, T-BLT-22, T-CHK-14, T-TRK-34]
+depends_on: [T-CLAIM-07, T-CLAIM-08, T-CLAIM-09, T-RUN-05, T-RUN-06, T-RUN-09, T-SRC-04, T-CHK-14, T-TRK-34]
 human_gate: null
 touches:
   - "fixtures/apps/spec-claims.ts"
@@ -28,7 +28,7 @@ ccr: null
 decision: [D-08, D-11]
 findings: [C08.13]
 fulfils: []
-relates: [T-CLAIM-EXIT, T-CLAIM-03, T-CLAIM-05]
+relates: [T-CLAIM-EXIT, T-CLAIM-03, T-CLAIM-05, T-BLT-22]
 ---
 
 # T-CLAIM-10 — Add a corpus module with real //@ requires/ensures (one BOUNDED, one REFUTED by a real counterexample) so the combined report, analyze, DRT and gate 90 exercise both end to end
