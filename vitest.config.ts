@@ -69,6 +69,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/checker-string-fidelity.test.ts",
   "packages/translate/test/collection-constructors.test.ts",
   "packages/translate/test/constant-calls-function.test.ts",
+  "packages/translate/test/constant-initialiser-16.test.ts",
   "packages/translate/test/constant-initialiser-17.test.ts",
   "packages/translate/test/constant-names-function.test.ts",
   "packages/translate/test/cross-module-ref.test.ts",

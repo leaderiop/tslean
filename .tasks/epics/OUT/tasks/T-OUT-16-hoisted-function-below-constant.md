@@ -27,6 +27,7 @@ touches:
   - "packages/cli/test/golden/corpus.report.digest.json"
   # amended at implementation under PROTOCOL §6.3 (see the handoff, Deviations 1-2): files the version step and the rule change reach
   - "spec/components/008-tsl-diagnostics.md"
+  - "vitest.config.ts"
   - "fixtures/README.md"
   - "packages/tsir/test/form-migration.test.ts"
   - "packages/tsir/test/generate-sample.mjs"
