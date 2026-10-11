@@ -67,6 +67,9 @@ const ROWS: readonly Row[] = [
   { fn: "recordTupleThrower", args: [0] },
   { fn: "listOfTuplesThrower", args: [6] },
   { fn: "listOfTuplesThrower", args: [0] },
+  { fn: "optionTupleThrower", args: [2] },
+  { fn: "optionTupleThrower", args: [7] },
+  { fn: "optionTupleThrower", args: [0] },
   { fn: "singleThrower", args: [8] },
   { fn: "singleThrower", args: [0] },
   { fn: "catchPair", args: [3] },
@@ -104,7 +107,7 @@ describe("thrown values under the opaque error carrier (T-P2-39)", () => {
         guards.push(`-- ${row.fn}(${row.args.join(", ")}) — Node throws ${json}\n#guard (match ${call}.run with | some (.error (.thrown v)) => (TsLean.TslValue.toJson v).compress == ${JSON.stringify(json)} | _ => false)`)
       }
     }
-    expect(thrown).toBe(18)
+    expect(thrown).toBe(20)
     // `variantThrower` throws the union's constructor: its declared carrier.
     const variant = `-- variantThrower(3) — Node throws { _tag: "A", n: 3 }\n#guard (match (variantThrower (TsLean.JsNum.int 3)).run with | some (.error (.thrown (.A r))) => decide (r.n = TsLean.JsNum.int 3) | _ => false)\n#guard (match (variantThrower (TsLean.JsNum.int 0)).run with | some (.ok v) => decide (v = TsLean.JsNum.int 0) | _ => false)`
     expect(() => exports.variantThrower!(3)).toThrow()
@@ -214,7 +217,7 @@ describe("thrown values under the opaque error carrier (T-P2-39)", () => {
     expect(program.modules.find((m) => m.path === `${DIR}/refused.ts`)?.functions ?? []).toEqual([])
     // every fixed tuple of input.ts is extracted and emitted, none refused
     const emitted = moduleText((await fixture()).mod).join("\n")
-    for (const fn of ["pairThrower", "nestedPairThrower", "unionTupleThrower", "recordTupleThrower", "listOfTuplesThrower", "singleThrower", "catchPair"]) {
+    for (const fn of ["pairThrower", "nestedPairThrower", "unionTupleThrower", "recordTupleThrower", "optionTupleThrower", "listOfTuplesThrower", "singleThrower", "catchPair"]) {
       expect(emitted, fn).toMatch(new RegExp(`def ${fn}\\b`))
       expect(emitted, fn).not.toContain(`TSL-E509: function ${fn}`)
     }

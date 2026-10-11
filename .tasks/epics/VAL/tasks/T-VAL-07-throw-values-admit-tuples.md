@@ -3,7 +3,7 @@ id: T-VAL-07
 title: "throw-values: tuple throws are encoded and compared with Node, not refused (update the T-VAL-05 fixture and test after T-CHK-06)"
 phase: VAL
 lane: translate
-status: review
+status: done
 owner: impl-T-VAL-07
 claimed_at: 2026-10-11T05:48:14Z
 size: S
@@ -66,3 +66,10 @@ After T-CHK-06 tuples are admitted types, so the refusal expectation is either a
   - one full `pnpm check` on the branch → exit 0, "all steps passed"; exactly 3 KNOWN-FAILURE evaluate-decision lines, ratchet `10118 tests, 0 unexpected failure(s), 3 known failure(s)`; no load-only timeout occurred. It ran with load average about 12 to 20 while other agents' checks were also running (a wait for an empty `run-check` list did not clear in 50 minutes).
 - Evidence: no `.reports/` file; the mutation log is in the implementer's worktree `.tmp/mut.log`.
 - Open: none. Gaps: none new. The empty tuple `[]` stays refused with `TSL-E241` (C09.19, T-CHK-20); a row admitting it needs that checker defect fixed first.
+
+### 2026-10-11T09:30Z · rev-T-VAL-07 · review → done
+- Verdict: approved, with one in-task addition. The task allows the refusal rows ("If T-CHK-06 left some tuple shape refused for throws, the row asserts the refusal code instead and the handoff says why"): `[number, string?]` is TSL-E115 (T-CHK-06 admits fixed tuples only) and `[]` is TSL-E241 (checker panic C09.19, contained by T-CHK-20); the handoff says why. No new gap.
+- Defect fixed in-task: no committed row had an option member inside a thrown tuple (mutation `encOption none -> ""` survived the implementer's rows). Added `optionTupleThrower` (`[number, string | undefined]`, absent and present) to the fixture, three rows, thrown count 18 -> 20, and it joins the front-end admission list.
+- Own Node-vs-real-Lean probes (scratch, not committed; all agree, `#guard` on the thrown `TslValue` JSON against the DRT's `encodeUntyped`): readonly tuple and alias `Pair` in a tuple, tuple of option-union, tuple of record holding a tuple, tuple of lists, 4-tuple with negative number / escaped string / bool, tuple built from locals and a nested tuple, a tuple caught by a typed catch, and two modules (a tuple type, constructor and thrower in `a.ts`; `b.ts` imports them, throws `[Pair, Wrap]`, catches the other module's tuple throw). Observed and out of scope: `null` as a tuple member is refused cleanly (TSL-E509, "`null` is not a tsl-value/0 value"); a rethrown catch binding is TSL-E101 and `[number,string] | string` is TSL-E117 (front refusals); a fractional literal (`1.5`) compares unequal everywhere (`JsNum.frac` is abstract by design, the same in a non-tuple list), not a tuple matter.
+- Mutations (15, beyond the implementer's 12, each applied alone, `throw-values.test.ts` run): Oracle `encTupCons` rotated, `encTupLast` empty, `encTupCons` drops the rest, `encList` reversed, `encTuple` takes 1, `encBool` negated, `encTagged` drops the tag, `encOption none` as a string (survived until the new row, then killed); `codec.ts` tuple chain skips the first element, record encoder fields reversed, structural mode off for unions; `stmt.ts` tuple thrown unencoded, thrown in typed mode; front `mapTuple` unshift order, front refusing 1-tuples (also the control: the rows fail without the T-CHK-06 admission). Survivors: none after the added row.
+- Rebased on `29319c9d`; no regenerated artifact touched (five `gen-*.mjs --check` below).

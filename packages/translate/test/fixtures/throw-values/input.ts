@@ -199,6 +199,12 @@ export function singleThrower(i: number): number {
   return i
 }
 
+/** An option member (`string | undefined`, `Option` in Lean) of a thrown tuple: absent and present. */
+export function optionTupleThrower(i: number): number {
+  if (i > 0) throw [i, i > 5 ? "big" : undefined] as [number, string | undefined]
+  return i
+}
+
 /** A caller that catches the thrown tuple (the handler inspects nothing). */
 export function catchPair(n: number): number {
   try {
