@@ -3,7 +3,7 @@ id: T-OUT-20
 title: "A constant that reads a function declared with `const` after it (`export const H = laterArrow; export const laterArrow = (x) => x + 1`) is emitted although Node throws a ReferenceError at module load"
 phase: OUT
 lane: translate
-status: claimed
+status: in-progress
 owner: impl-T-OUT-20
 claimed_at: 2026-10-11T06:31:57Z
 size: S

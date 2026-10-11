@@ -28,7 +28,7 @@ type Fn = (...args: unknown[]) => unknown
  * directory extracted by the untyped door (T-PIPE-07, owner decision (2) of `scripts/check-extract-callers.mjs`). The
  * dead zones TypeScript cannot see (through a function, a lambda, another module) are type-valid and go through
  * `extractTypeValid`. The test below pins that this list is exactly what the type-valid door refuses. */
-const TS_REJECTED = ["dead-array", "dead-chain", "dead-declarators", "dead-direct", "dead-ok", "dead-operand", "dead-record", "dead-self"] as const
+const TS_REJECTED = ["dead-array", "dead-arrow-argument", "dead-arrow-declarators", "dead-arrow-expression", "dead-arrow-read", "dead-arrow-record", "dead-chain", "dead-declarators", "dead-direct", "dead-ok", "dead-operand", "dead-record", "dead-self"] as const
 
 async function extracted(dir = DIR): Promise<TsirModule> {
   const rejected = (TS_REJECTED as readonly string[]).includes(dir.slice(dir.lastIndexOf("/") + 1))
@@ -430,5 +430,81 @@ describe("a constant that reaches a constant declared after it is refused TSL-E5
     const result = await lean(program(mod, guards))
     expect(result.output.split("\n").filter((l) => l.includes("error")).join("\n")).toBe("")
     expect(result.status).toBe(0)
+  })
+})
+
+describe("a constant that reads a `const` function declared after it is refused TSL-E502 (T-OUT-20, C10.17)", () => {
+  // The TSIR gives an arrow or expression `const` the kind `function`, as it does a `function` declaration (C10.13); only
+  // `TsirFunction.hoisted` (T-OUT-16) tells them apart. A `function` declaration exists from the start of the module; a `const`
+  // function is as uninitialised as a constant until its own place, and READING it (no call) is a ReferenceError at load.
+  const deadZone = (name: string): RegExp => new RegExp(`^reads a constant declared after it \\(temporal dead zone\\): it reaches \`${name}\`, declared after it in the module`)
+  const hazards: ReadonlyArray<readonly [dir: string, refused: string, later: string, node: RegExp, via?: string]> = [
+    ["dead-arrow-read", "H", "laterArrow", /ReferenceError.*laterArrow/],
+    ["dead-arrow-argument", "C", "laterArrow", /ReferenceError.*laterArrow/],
+    ["dead-arrow-expression", "C", "laterFn", /ReferenceError.*laterFn/],
+    ["dead-arrow-record", "R", "laterArrow", /ReferenceError.*laterArrow/],
+    // One statement declares both, left to right (the arrow's own span starts after the constant's).
+    ["dead-arrow-declarators", "C", "laterArrow", /ReferenceError.*laterArrow/],
+    ["dead-arrow-through-function", "C", "laterArrow", /ReferenceError.*laterArrow/, "pick"],
+  ]
+  for (const [name, refused, later, node, via] of hazards) {
+    it(`${name}: Node fails to load the module; ${refused} is refused TSL-E502 and names \`${later}\``, async () => {
+      const dir = `${DIR}/${name}`
+      const loaded = await nodeLoad(dir)
+      expect({ dir, status: loaded.status }).toEqual({ dir, status: 3 })
+      expect(loaded.stderr).toMatch(node)
+      const mod = await extracted(dir)
+      const o = outcomeOf(mod, refused, dir)
+      expect({ status: o.status, code: o.code }).toEqual({ status: "refused", code: "TSL-E502" })
+      expect(o.detail).toMatch(deadZone(later))
+      if (via !== undefined) expect(o.detail).toContain(`reached through \`${via}\``)
+      const translation = translate([mod])
+      const text = translation.files[translation.modules.get(`${dir}/input.ts`)!.file]!
+      expect(text).toContain(`-- TSL-E502: constant ${refused}:`)
+      expect(defLines(text).has(refused)).toBe(false)
+      // The later function itself, and the rest of the module, stay emitted.
+      expect([...translation.declarations.values()].filter((d) => d.kind !== "type" && !d.id.endsWith(`#${refused}`)).filter((d) => d.status !== "emitted").map((d) => d.id)).toEqual([])
+    })
+  }
+
+  it("the same shapes with a `function` declaration instead of the `const` are hoisted: Node loads them, and they are not a dead-zone hit", async () => {
+    const dir = `${DIR}/dead-function-ok`
+    expect((await nodeLoad(dir)).status).toBe(0)
+    const translation = translate([await extracted(dir)])
+    expect([...translation.declarations.values()].filter((d) => d.kind !== "type").map((d) => `${d.id.slice(d.id.indexOf("#") + 1)}:${d.status}`).sort()).toEqual(
+      ["AFTER:emitted", "FROM_EARLY:emitted", "FROM_HOISTED:emitted", "STORED:emitted", "VIA_HOISTED_RETURN:emitted", "earlyArrow:emitted", "hoisted:emitted", "laterArrow:emitted", "pickHoisted:emitted"],
+    )
+  })
+
+  it("control: what Node loads (a hoisted function read above its place, an arrow declared first, a stored lambda) is emitted, and real Lean computes Node's values", { timeout: 900000 }, async () => {
+    const dir = `${DIR}/dead-function-ok`
+    const mod = await extracted(dir)
+    const exports = (await import(pathToFileURL(join(REPO, dir, "input.ts")).href)) as Record<string, unknown>
+    const list = (name: string): string => `-- ${name} — Node: ${JSON.stringify(exports[name])}\n#guard decide (${name} = [${(exports[name] as number[]).map(num).join(", ")}])`
+    const guards = [list("FROM_HOISTED"), list("VIA_HOISTED_RETURN"), list("FROM_EARLY"), `-- AFTER — Node: ${JSON.stringify(exports["AFTER"])}\n#guard decide (AFTER = ${num(exports["AFTER"] as number)})`]
+    const result = await lean(program(mod, guards))
+    expect(result.output.split("\n").filter((l) => l.includes("error")).join("\n")).toBe("")
+    expect(result.status).toBe(0)
+  })
+
+  it("control: a wrong value is rejected by the same probe", { timeout: 900000 }, async () => {
+    const mod = await extracted(`${DIR}/dead-function-ok`)
+    const result = await lean(program(mod, ["#guard decide (FROM_HOISTED = [TsLean.JsNum.int 9])"]))
+    expect(result.status).not.toBe(0)
+  })
+
+  it("coverage limit, pinned: a constant with bindings whose stored lambda names a later arrow is refused by the transitive evaluation rule, though Node loads it (sound, over-cautious: the walk of evaluationBlocker is by reference, not by position)", async () => {
+    const dir = `${DIR}/dead-arrow-stored`
+    expect((await nodeLoad(dir)).status).toBe(0)
+    const o = outcomeOf(await extracted(dir), "C", dir)
+    expect({ status: o.status, code: o.code }).toEqual({ status: "refused", code: "TSL-E502" })
+    expect(o.detail).toMatch(/it reaches `laterArrow`, declared after it in the module/)
+  })
+
+  it("the declaration-order control: the arrow declared BEFORE the constant is read without refusal, and the same arrow declared after is refused (one program, two positions)", async () => {
+    const before = outcomeOf(await extracted(`${DIR}/dead-function-ok`), "FROM_EARLY", `${DIR}/dead-function-ok`)
+    expect(before.status).toBe("emitted")
+    const after = outcomeOf(await extracted(`${DIR}/dead-arrow-argument`), "C", `${DIR}/dead-arrow-argument`)
+    expect(after.status).toBe("refused")
   })
 })
