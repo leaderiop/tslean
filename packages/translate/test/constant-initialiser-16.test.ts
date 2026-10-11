@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { decodeTsirModule, decodeTsirProgram, encodeTsirProgram, withContentHash } from "@ts-lean/tsir"
-import { extractProgram } from "../../front/src/extract.ts"
+import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
@@ -26,7 +26,7 @@ const DIR = "packages/translate/test/fixtures/constant-initialiser-16"
 const REL = (dir: string): string => `${DIR}/${dir}/input.ts`
 
 async function extracted(dir: string, file = "input.ts"): Promise<TsirModule> {
-  const { program } = await extractProgram(`${DIR}/${dir}/tsconfig.json`, { repoRoot: REPO })
+  const { program } = await extractTypeValid(`${DIR}/${dir}/tsconfig.json`, { repoRoot: REPO })
   return program.modules.find((m) => m.path === `${DIR}/${dir}/${file}`) as TsirModule
 }
 
@@ -90,7 +90,7 @@ describe("the front end writes `hoisted` for a function declaration, and only fo
 
   it("a function declared inside a block, a `var` and a class are not lowered as hoisted declarations at all: the front end refuses them (none is a module-level function declaration)", async () => {
     for (const [dir, code] of [["block-function", "TSL-E232"], ["var-declaration", "TSL-E231"], ["class-declaration", "TSL-E121"]] as const) {
-      const { program: p, outcomes } = await extractProgram(`${DIR}/${dir}/tsconfig.json`, { repoRoot: REPO })
+      const { program: p, outcomes } = await extractTypeValid(`${DIR}/${dir}/tsconfig.json`, { repoRoot: REPO })
       expect(outcomes.flatMap((o) => o.codes.map(String)), dir).toContain(code)
       // the nested `g` of block-function is never a module function; nothing it holds is marked hoisted
       expect(p.modules.flatMap((m) => m.functions).filter((f) => f.name !== "later").map((f) => f.hoisted), dir).toEqual([])
@@ -183,7 +183,7 @@ describe("a constant that calls a hoisted function declared below it is a value 
 
   it("a hoisted function in another module is no dead zone either (it never was: imports are initialised first)", async () => {
     expect((await nodeLoad("cross", "a.ts")).status).toBe(0)
-    const { program: p } = await extractProgram(`${DIR}/cross/tsconfig.json`, { repoRoot: REPO })
+    const { program: p } = await extractTypeValid(`${DIR}/cross/tsconfig.json`, { repoRoot: REPO })
     const translation = translate(p.modules)
     expect((translation.declarations.get(idOf("cross", "C", "a.ts")) as unknown as Outcome).status).toBe("emitted")
   })
