@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: critical-path
-depends_on: [T-OUT-16, T-OUT-18]
+depends_on: [T-OUT-16, T-OUT-18, T-PIPE-07]
 human_gate: null
 touches:
   - "packages/translate/src/funs.ts"
