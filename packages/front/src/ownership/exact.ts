@@ -527,7 +527,7 @@ const typeKey = (t: TsirType): string => JSON.stringify(t, (key, value) => (key 
  * records of different declarations; a record into a union whose variant
  * record (matched by the discriminant, as the variant injection does) is a
  * different declaration, every absent optional field of that variant being a
- * path; arrays element-wise; options (wrapped, or looked through where a
+ * path; arrays and tuples element-wise (a tuple has no translator conversion: T-FLOW-21); options (wrapped, or looked through where a
  * narrowed option lands in its payload); functions with variance (a parameter
  * is converted from the target's parameter type to the value's: contravariant;
  * the result from the value's to the target's: covariant). Aliases are
@@ -544,6 +544,16 @@ export function missingOnWidening(from: TsirType, to: TsirType, decls: ReadonlyM
   }
   if (src.k === "ref" && dst.k === "ref") return widenDeclaration(src, dst, decls, depth)
   if (src.k === "array" && dst.k === "array") return below(src.elem, dst.elem, "[]")
+  // A tuple lands in a tuple of the same arity member by member, or in an array in each member (T-FLOW-21: a `flatMap`
+  // callback returning a tuple). The translator has no tuple conversion, so a member that needs one is refused here
+  // rather than emitted as Lean that does not elaborate.
+  if (src.k === "tuple" && (dst.k === "array" || (dst.k === "tuple" && dst.elems.length === src.elems.length))) {
+    for (let i = 0; i < src.elems.length; i++) {
+      const found = below(src.elems[i] as TsirType, dst.k === "array" ? dst.elem : (dst.elems[i] as TsirType), "[]")
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
   if (src.k === "fn" && dst.k === "fn") {
     for (let i = 0; i < Math.min(src.params.length, dst.params.length); i++) {
       const found = below(dst.params[i] as TsirType, src.params[i] as TsirType, `(param ${i + 1})`)

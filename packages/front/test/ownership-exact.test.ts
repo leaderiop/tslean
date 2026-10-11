@@ -1226,6 +1226,18 @@ describe("missingOnWidening: every conversion that fills a field with `none` (T-
     expect(miss({ k: "undef" }, option(DST))).toBeUndefined()
   })
 
+  it("tuples member by member, and into an array; a different arity relates nothing (T-FLOW-21)", () => {
+    const tuple = (...elems: TsirType[]): TsirType => ({ k: "tuple", elems, readonly: true })
+    expect(miss(tuple(SRC, SRC), tuple(DST, DST))).toEqual({ path: "[].note", nested: true })
+    expect(miss(tuple(NUMBER, SRC), tuple(NUMBER, DST))).toEqual({ path: "[].note", nested: true })
+    expect(miss(tuple(DST, SRC), tuple(DST, DST))).toEqual({ path: "[].note", nested: true })
+    expect(miss(tuple(SRC, SRC), array(DST))).toEqual({ path: "[].note", nested: true })
+    expect(miss(tuple(DST, DST), tuple(SRC, SRC))).toBeUndefined()
+    expect(miss(tuple(DST, DST), array(SRC))).toBeUndefined()
+    expect(miss(tuple(SRC), tuple(DST, DST))).toBeUndefined()
+    expect(miss(tuple(SRC, SRC), tuple(SRC, SRC))).toBeUndefined()
+  })
+
   it("aliases are resolved on both sides, to any depth", () => {
     expect(miss(SRC, refTo("AliasDst"))).toEqual({ path: "note", nested: false })
     expect(miss(SRC, refTo("AliasOfAlias"))).toEqual({ path: "note", nested: false })
@@ -1358,5 +1370,80 @@ describe("BUILTIN_FLOW_FACTS: the catalogue rows as the parameter types library 
     expect(typesOf(call("map", v("l:s", STR), [callback], array(Len)))).toEqual([undefined])
     // A dotted id and an `x:` id give the same member.
     expect(typesOf(call("map", v("l:xs", self), [callback], array(Len), "extCall"))?.[0]).toEqual(fn([Len, NUMBER, self], Len))
+  })
+})
+
+/** T-FLOW-21: a `flatMap` callback's result is `U | readonly U[]`, flattened one level; each arm is related to the call's
+ * result element `U` (`BUILTIN_FLOW_FACTS`), so exactness sees a widening of an arm (`Rule` into `NotedRule`). */
+describe("a flatMap callback result lands in the result element (T-FLOW-21)", () => {
+  const REL = "packages/front/test/fixtures/ownership-exact/input.ts"
+  const outcomeOf = (result: ExtractResult, name: string) => {
+    const found = result.outcomes.find((o) => o.decl === `v:${REL}#${name}`)
+    return { status: found?.status, codes: found?.codes.map(String) }
+  }
+  const WIDENS_ELEMENT = "reads `(result).note`, which the value's declared type does not have"
+  const WIDENS_ARRAY = "reads `(result).[].note`, which the value's declared type does not have"
+
+  it.each([
+    // The three shapes of the finding.
+    ["fmArray", "an array literal", WIDENS_ARRAY],
+    ["fmOthers", "an array parameter", WIDENS_ARRAY],
+    ["fmElement", "a non-array arm", WIDENS_ELEMENT],
+    // The other shapes the arm can take.
+    ["fmReadonly", "a readonly array", WIDENS_ARRAY],
+    ["fmTuple", "a tuple", WIDENS_ARRAY],
+    ["fmBlock", "a block body", WIDENS_ARRAY],
+    ["fmAlias", "an alias of an array", WIDENS_ARRAY],
+    ["fmNested", "a nested flatMap", WIDENS_ARRAY],
+    ["fmOptionElement", "an option element", WIDENS_ELEMENT],
+    ["fmOptionArray", "an option arm holding an array", WIDENS_ARRAY],
+    ["fmTupleReceiver", "a tuple receiver", WIDENS_ARRAY],
+    // A fresh exact literal is refused too: a lambda is no allocation, exactly as for `map<NotedRule>((r) => ({ ... }))`.
+    ["fmExactNoted", "a fresh literal", WIDENS_ARRAY],
+    ["fmMapExact", "map: the same refusal for a fresh literal", WIDENS_ELEMENT],
+    ["fmMapWiden", "map: the existing refusal", WIDENS_ELEMENT],
+  ])("%s (%s) is refused with TSL-E305 at the flatMap callback", async (name, _shape, why) => {
+    const result = await enforcedResult()
+    expect(outcomeOf(result, name)).toEqual({ status: "refused", codes: ["TSL-E305"] })
+    const found = result.exactnessFindings.filter((f) => f.decl === `v:${REL}#${name}`).map((f) => f.message).join("\n")
+    expect(found).toContain("widening of a lambda expression to")
+    expect(found).toContain(why)
+  })
+
+  it.each([
+    ["fmTupleWiden", "a tuple into a tuple"],
+    ["fmTupleToArray", "a tuple into an array"],
+  ])("%s (%s): tuples are related member by member wherever they flow, a tuple having no translator conversion (TSL-E305)", async (name) => {
+    const result = await enforcedResult()
+    expect(outcomeOf(result, name)).toEqual({ status: "refused", codes: ["TSL-E305"] })
+    expect(result.exactnessFindings.filter((f) => f.decl === `v:${REL}#${name}`).map((f) => f.message).join("\n")).toContain("widening of l:t to")
+  })
+
+  it.each([
+    ["fmInferred", "an inferred call: the result element is the callback's own"],
+    ["fmSame", "an explicit element equal to the arm's"],
+    ["fmSameElement", "a non-array arm of the explicit element's type"],
+    ["fmNumbers", "primitives"],
+    ["fmNumberElement", "a primitive arm"],
+    ["fmReadonlyControl", "a readonly array arm"],
+    ["fmOptionControl", "an option element"],
+    ["fmNestedControl", "a nested flatMap"],
+  ])("%s (%s) is extracted and unchanged", async (name) => {
+    const result = await enforcedResult()
+    expect(outcomeOf(result, name)).toEqual({ status: "extracted", codes: [] })
+    expect(result.exactnessFindings.filter((f) => f.decl === `v:${REL}#${name}`)).toEqual([])
+  })
+
+  it("a union result (`c ? r : [r]`) and an empty literal are refused at the lowering, as before (TSL-E103, TSL-E116): TSIR has no `U | U[]`", async () => {
+    const result = await enforcedResult()
+    expect(outcomeOf(result, "fmUnion")).toEqual({ status: "refused", codes: ["TSL-E103"] })
+    expect(outcomeOf(result, "fmEmpty")).toEqual({ status: "refused", codes: ["TSL-E116"] })
+    expect(outcomeOf(result, "fmEmptyControl")).toEqual({ status: "refused", codes: ["TSL-E116"] })
+  })
+
+  it("the refusal names the widened call's field and the calling type, not a second code", async () => {
+    const result = await enforcedResult()
+    const message = result.exactnessFindings.find((f) => f.decl === `v:${REL}#fmArray`)?.message ?? ""
+    expect(message).toBe("widening of a lambda expression to (Rule, number, Rule[]) => NotedRule[] reads `(result).[].note`, which the value's declared type does not have: an excess own key of the value would supply it (spec 007 R-Exact)")
   })
 })

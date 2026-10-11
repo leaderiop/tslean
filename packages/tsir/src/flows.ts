@@ -327,8 +327,9 @@ export interface DeclFlows {
 export interface LibraryFlowFacts {
   /** Per argument: the type the model calls it at (a callback: its `fn` calling type), `undefined` for an argument
    *  the model does not type; `undefined` overall for an opaque callee. Instantiated with this call's receiver,
-   *  argument and result types. */
-  parameterTypes(call: Extract<TsirExpr, { k: "libCall" | "extCall" }>): readonly (TsirType | undefined)[] | undefined
+   *  argument and result types. `types` resolves the aliases of a type a fact reads (`flatMap`'s callback result, T-FLOW-21);
+   *  a caller without a declaration table leaves it out and an alias there stays unresolved. */
+  parameterTypes(call: Extract<TsirExpr, { k: "libCall" | "extCall" }>, types?: TypeTable): readonly (TsirType | undefined)[] | undefined
 }
 
 /** Every library call opaque (the translator's behaviour today). */
@@ -485,7 +486,7 @@ class Enumeration {
     if (table === "stmt" && kind === "genBlock") ctx = this.genBlockContext(parent)
     if (table === "stmt") this.declareLocals(entry, kind, parent)
     // Called once per call node: `undefined` is an opaque callee.
-    const facts = this.emitting && table === "expr" && (kind === "libCall" || kind === "extCall") ? this.library.parameterTypes(entry as unknown as Extract<TsirExpr, { k: "libCall" | "extCall" }>) : undefined
+    const facts = this.emitting && table === "expr" && (kind === "libCall" || kind === "extCall") ? this.library.parameterTypes(entry as unknown as Extract<TsirExpr, { k: "libCall" | "extCall" }>, this.context.types) : undefined
     // `exprField` and `item` records ARE the value's position: their path is the value's path.
     const leaf = table === "exprField" || table === "item"
     for (const [field, role] of childFields(table, kind)) {

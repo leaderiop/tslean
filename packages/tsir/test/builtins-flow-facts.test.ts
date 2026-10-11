@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
-import type { TsirExpr, TsirType } from "../src/index.ts"
+import type { TsirExpr, TsirType, TsirTypeDecl } from "../src/index.ts"
 import { BUILTIN_FLOW_FACTS, builtinCallOf, catalogueRows } from "../src/builtins/index.ts"
+import { typeTable, type TypeTable } from "../src/decls.ts"
 
 /** T-FLOW-06 (D-02 Decision 4, D-10 §2): `BUILTIN_FLOW_FACTS.parameterTypes` maps a built-in call's catalogue row
  * (`callbacks`, `valueArgs`) to the types its arguments are called at. Rows per `FlowSource`, per value-argument
@@ -71,9 +72,51 @@ describe("callback calling types, one row per FlowSource", () => {
     expect(typesOf(libCall("Array", "sort", v("xs", arr(REC)), [v("cmp", fnT([REC, REC], NUM))], arr(REC)))?.[0]).toEqual(fnT([REC, REC], NUM))
   })
 
-  it("spread: flatMap's callback result is flattened into the result, so it keeps its own declared result", () => {
-    const callback = v("cb", fnT([REC], arr(REC)))
-    expect(typesOf(libCall("Array", "flatMap", v("xs", SELF), [callback], arr(REC)))?.[0]).toEqual(fnT([REC, NUM, SELF], arr(REC)))
+  describe("spread: flatMap's callback result is `U | readonly U[]`, each arm landing in the result element (T-FLOW-21)", () => {
+    const flat = (cbResult: TsirType, result: TsirType, types: TypeTable | undefined = DECLS): TsirType | undefined =>
+      (BUILTIN_FLOW_FACTS.parameterTypes(libCall("Array", "flatMap", v("xs", SELF), [v("cb", fnT([REC], cbResult))], result), types)?.[0] as { readonly result: TsirType } | undefined)?.result
+    const record = (id: string): TsirTypeDecl => ({ k: "record", id: id as never, name: id, fields: [], exact: false })
+    const DECLS: TypeTable = typeTable([record("t:rec"), record("t:other")])
+    const ALIAS: TypeTable = typeTable([record("t:rec"), record("t:other"), { k: "alias", id: "t:list" as never, name: "List", target: arr(REC, true) }, { k: "alias", id: "t:one" as never, name: "One", target: REC }, { k: "alias", id: "t:loop" as never, name: "Loop", target: { k: "ref", decl: "t:loop" as never } }])
+
+    it("an array arm lands its elements in the result element, with the callback's own readonly-ness", () => {
+      expect(flat(arr(REC), arr(OTHER))).toEqual(arr(OTHER))
+      expect(flat(arr(REC, true), arr(OTHER))).toEqual(arr(OTHER, true))
+      expect(flat(arr(REC), arr(REC))).toEqual(arr(REC))
+    })
+
+    it("a tuple arm lands each member in the result element", () => {
+      expect(flat(tuple(REC, REC), arr(OTHER))).toEqual(tuple(OTHER, OTHER))
+    })
+
+    it("any other arm is one element of the result", () => {
+      expect(flat(REC, arr(OTHER))).toEqual(OTHER)
+      expect(flat(NUM, arr(NUM))).toEqual(NUM)
+      expect(flat(STR, arr(STR))).toEqual(STR)
+    })
+
+    it("an option result is related arm by arm: an array in an option stays an option of the element array, a non-array is the element", () => {
+      const some = (t: TsirType): TsirType => ({ k: "option", some: t, none: "undef" })
+      expect(flat(some(arr(REC)), arr(some(OTHER)))).toEqual(some(arr(some(OTHER))))
+      expect(flat(some(REC), arr(some(OTHER)))).toEqual(some(OTHER))
+    })
+
+    it("an alias is looked through when the program's declarations are given, and left alone when they are not", () => {
+      expect(flat({ k: "ref", decl: "t:list" as never }, arr(OTHER), ALIAS)).toEqual(arr(OTHER, true))
+      expect(flat({ k: "ref", decl: "t:one" as never }, arr(OTHER), ALIAS)).toEqual(OTHER)
+      expect(flat({ k: "ref", decl: "t:list" as never }, arr(OTHER), undefined)).toEqual({ k: "ref", decl: "t:list" })
+      expect(flat({ k: "ref", decl: "t:loop" as never }, arr(OTHER), ALIAS)).toEqual({ k: "ref", decl: "t:loop" })
+      expect(flat(REC, arr(OTHER), ALIAS)).toEqual(OTHER)
+    })
+
+    it("a call that is no array keeps the callback's own declared result (no element to relate)", () => {
+      expect(flat(arr(REC), OTHER)).toEqual(arr(REC))
+    })
+
+    it("the parameters are unchanged: (element, index, array)", () => {
+      const calling = BUILTIN_FLOW_FACTS.parameterTypes(libCall("Array", "flatMap", v("xs", SELF), [v("cb", fnT([REC], arr(REC)))], arr(OTHER)))?.[0]
+      expect(calling).toEqual(fnT([REC, NUM, SELF], arr(OTHER)))
+    })
   })
 
   it("the calling type keeps the callback's thrown type", () => {

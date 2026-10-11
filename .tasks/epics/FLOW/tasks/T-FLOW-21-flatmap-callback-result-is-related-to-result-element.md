@@ -3,7 +3,7 @@ id: T-FLOW-21
 title: "Exactness relates a flatMap callback result (T | readonly T[]) to the result element"
 phase: FLOW
 lane: front
-status: claimed
+status: in-progress
 owner: impl-flow21
 claimed_at: 2026-10-11T03:12:44Z
 size: M
@@ -15,6 +15,10 @@ touches:
   - "packages/tsir/src/builtins/flow-facts.ts"
   - "packages/front/test/ownership-exact.test.ts"
   - "packages/front/test/fixtures/ownership-exact/**"
+  - "packages/tsir/src/flows.ts"
+  - "packages/tsir/test/builtins-flow-facts.test.ts"
+  - "packages/translate/test/flatmap-result.test.ts"
+  - "packages/translate/test/fixtures/flatmap-result/**"
 kpis: []
 adrs: []
 evidence: []

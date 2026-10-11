@@ -1,3 +1,4 @@
+import type { TypeTable } from "../decls.ts"
 import type { LibraryFlowFacts } from "../flows.ts"
 import type { TsirExpr, TsirType } from "../schema.ts"
 import { builtinCallOf } from "./catalogue.ts"
@@ -30,7 +31,36 @@ function receiverParts(owner: string, self: TsirType): { readonly element: TsirT
   return undefined
 }
 
-function parameterTypes(call: CallExpr): readonly (TsirType | undefined)[] | undefined {
+/** The calling type of a `spread: "arrayOrElement"` callback's result (`flatMap`, T-FLOW-21). Its result is `U |
+ * readonly U[]`, flattened one level: an array (or tuple) arm contributes its elements, any other arm is one element,
+ * and each lands in the call's result element `U` (`resultElement`, the explicit `flatMap<U>` or the inferred one).
+ * TSIR has no `U | U[]`, so the calling type keeps the callback's SHAPE with `U` in the landing slot: an array of `U`
+ * for an array result, a tuple of `U` for a tuple (same length), `U` itself for a non-array, and an option arm by arm
+ * (`T[] | undefined` becomes `U[] | undefined`; `T | undefined` is one element of an option `U`). The widening and
+ * non-record verdicts of the ordinary function-type relation then see the arms (the same rules as a `map` result).
+ * A result it cannot classify (an alias without a declaration table, an unresolved reference) stays the callback's own. */
+function flattenedResult(result: TsirType, element: TsirType, types: TypeTable | undefined): TsirType {
+  let shape = result
+  if (result.k === "ref") {
+    const resolved = types?.resolve(result)
+    if (resolved === undefined || resolved.k === "unresolved") return result
+    shape = resolved.ty
+  }
+  switch (shape.k) {
+    case "array":
+      return { k: "array", elem: element, readonly: shape.readonly }
+    case "tuple":
+      return { k: "tuple", elems: shape.elems.map(() => element), readonly: shape.readonly }
+    case "option": {
+      const some = flattenedResult(shape.some, element, types)
+      return some === shape.some ? result : some === element ? element : { k: "option", some, none: shape.none }
+    }
+    default:
+      return element
+  }
+}
+
+function parameterTypes(call: CallExpr, types?: TypeTable): readonly (TsirType | undefined)[] | undefined {
   const builtin = builtinCallOf(call)
   if (builtin === undefined) return undefined
   const receiver = (call as { readonly receiver?: TsirExpr | null }).receiver ?? null
@@ -63,9 +93,13 @@ function parameterTypes(call: CallExpr): readonly (TsirType | undefined)[] | und
     const calling: FnType = {
       k: "fn",
       params,
-      // `flatMap` flattens the callback's result into the result, and a `null` result relates to nothing: the
-      // callback's own declared result stays. `resultElement` is an element of the result.
-      result: flow.spread !== undefined || flow.result === null ? callback.result : flow.result === "resultElement" ? (resultElement ?? callback.result) : result,
+      // A `null` result relates to nothing: the callback's own declared result stays. `resultElement` is an element
+      // of the result; a `spread` callback (`flatMap`) lands each ARM of its result in it (`flattenedResult`).
+      result:
+        flow.result === null ? callback.result
+        : flow.spread !== undefined ? (resultElement === undefined ? callback.result : flattenedResult(callback.result, resultElement, types))
+        : flow.result === "resultElement" ? (resultElement ?? callback.result)
+        : result,
       throws: callback.throws,
     }
     out[flow.arg] = calling

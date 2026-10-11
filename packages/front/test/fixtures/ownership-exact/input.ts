@@ -659,3 +659,39 @@ export const fpOptionPlaceControl = (o: OptPlaceHolder): number => {
   if (o.opt !== undefined) o.opt.n = { length: 1 }
   return 0
 }
+
+// --- T-FLOW-21: a flatMap callback result is `U | readonly U[]`, flattened one level: each arm lands in the call's
+// result element `U`, here the explicit `NotedRule` (a `Rule` carries no `note`) -------------------------------------
+
+export const fmArray = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> => rs.flatMap<NotedRule>((r) => [r])
+export const fmOthers = (rs: ReadonlyArray<Rule>, others: Rule[]): ReadonlyArray<NotedRule> => rs.flatMap<NotedRule>((r) => others)
+export const fmElement = (rs: Rule[]): ReadonlyArray<NotedRule> => rs.flatMap<NotedRule>((r) => r)
+export const fmReadonly = (rs: ReadonlyArray<Rule>, others: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> => rs.flatMap<NotedRule>((r) => others)
+export const fmTuple = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> => rs.flatMap<NotedRule>((r) => [r, r] as const)
+export const fmUnion = (rs: ReadonlyArray<Rule>, c: boolean): ReadonlyArray<NotedRule> => rs.flatMap<NotedRule>((r) => (c ? r : [r]))
+export const fmBlock = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> =>
+  rs.flatMap<NotedRule>((r) => {
+    return [r]
+  })
+export type RuleList = ReadonlyArray<Rule>
+export const fmAlias = (rs: ReadonlyArray<Rule>, others: RuleList): ReadonlyArray<NotedRule> => rs.flatMap<NotedRule>((r) => others)
+// Controls: accepted and unchanged.
+export const fmInferred = (rs: ReadonlyArray<Rule>): ReadonlyArray<Rule> => rs.flatMap((r) => [r])
+export const fmSame = (rs: ReadonlyArray<Rule>): ReadonlyArray<Rule> => rs.flatMap<Rule>((r) => [r, r])
+export const fmSameElement = (rs: ReadonlyArray<Rule>): ReadonlyArray<Rule> => rs.flatMap<Rule>((r) => r)
+export const fmNumbers = (xs: ReadonlyArray<number>): ReadonlyArray<number> => xs.flatMap((x) => [x, x + 1])
+export const fmNumberElement = (xs: ReadonlyArray<number>): ReadonlyArray<number> => xs.flatMap((x) => x)
+export const fmReadonlyControl = (rs: ReadonlyArray<Rule>, others: ReadonlyArray<Rule>): ReadonlyArray<Rule> => rs.flatMap((r) => others)
+export const fmExactNoted = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> => rs.flatMap<NotedRule>((r) => [{ condition: r.condition, effect: r.effect }])
+export const fmTupleWiden = (t: readonly [Rule, Rule]): readonly [NotedRule, NotedRule] => t
+export const fmTupleToArray = (t: readonly [Rule, Rule]): ReadonlyArray<NotedRule> => t
+export const fmMapExact = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> => rs.map<NotedRule>((r) => ({ condition: r.condition, effect: r.effect }))
+export const fmMapWiden = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> => rs.map<NotedRule>((r) => r)
+export const fmOptionElement = (rs: ReadonlyArray<Rule>, c: boolean): ReadonlyArray<NotedRule | undefined> => rs.flatMap<NotedRule | undefined>((r) => (c ? r : undefined))
+export const fmOptionArray = (rs: ReadonlyArray<Rule>, c: boolean): ReadonlyArray<NotedRule | undefined> => rs.flatMap<NotedRule | undefined>((r) => (c ? [r] : undefined))
+export const fmNested = (rs: ReadonlyArray<Rule>, others: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> => rs.flatMap<NotedRule>((r) => others.flatMap<NotedRule>((o) => [o]))
+export const fmEmpty = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> => rs.flatMap<NotedRule>((r) => [])
+export const fmTupleReceiver = (t: readonly [Rule, Rule]): ReadonlyArray<NotedRule> => t.flatMap<NotedRule>((r) => [r])
+export const fmEmptyControl = (rs: ReadonlyArray<Rule>): ReadonlyArray<Rule> => rs.flatMap((r) => [])
+export const fmOptionControl = (rs: ReadonlyArray<Rule>, c: boolean): ReadonlyArray<Rule | undefined> => rs.flatMap((r) => (c ? r : undefined))
+export const fmNestedControl = (rs: ReadonlyArray<Rule>, others: ReadonlyArray<Rule>): ReadonlyArray<Rule> => rs.flatMap((r) => others.flatMap((o) => [o]))
