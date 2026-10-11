@@ -3,7 +3,7 @@ id: T-PIPE-07
 title: "Type-valid extraction is the only extraction outside the front: scripts and package tests leave the untyped extractProgram, and a gate fails on a new caller"
 phase: PIPE
 lane: evidence
-status: review
+status: done
 owner: impl-PIPE-07
 claimed_at: 2026-10-11T02:23Z
 size: L
