@@ -47,6 +47,7 @@ D-02 **reopens a task-level choice, not an ADR**: T-P3-14 picked a black-box gua
 | C01.20 | An optional spread source's field is used raw at the merged slot in `emitSpreadMerge` (`match s.read with \| some v => v`), not converted: `{ ...a, ...o }` with `o.rule?: NotedRule` into `rule?: Rule` emits ill-typed Lean, 0 refused; found by the T-FLOW-20 implementer | T-FLOW-26 |
 | C01.21 | A call that omits a trailing optional parameter (`optParam(n)`) is emitted without the `none` padding (ill-typed Lean, 0 refused); found by the T-FLOW-17 reviewer | T-FLOW-27 |
 | C01.22 | `(cb?: () => void): void => cb?.()` is refused `TSL-E512` (`void \| undefined → void` has no conversion) though a `void` target cannot observe the value; found by the T-FLOW-17 reviewer | T-FLOW-28 |
+| C01.23 | A constrained type parameter NESTED in a parameter type (`xs: ReadonlyArray<T>`, `T extends Len`) is related as the instantiated type (R1), not through the constraint; T-FLOW-22 covers the bare parameter; found by the T-FLOW-22 implementer | T-FLOW-29 |
 | C03.1 (part) | `ELEMENT_CONTAINERS` is one of the built-in fact tables | T-FLOW-11 |
 | C11.1 (part) | `flowExact` keeps its own pass-through list | T-FLOW-10 |
 
@@ -121,6 +122,8 @@ Later tasks that depend on FLOW:
 **T-FLOW-26** (finding C01.20; filed 2026-10-10, `[claude-reviewer-T-FLOW-20]`, from the T-FLOW-20 implementation and review): converts the value an OPTIONAL spread-source key contributes to a merged slot through the catalogue (as `spreadReadAt` already does for a required key), so `{ ...a, ...o }` with `o.rule?: NotedRule` into `rule?: Rule` elaborates or is refused TSL-E512 instead of emitting ill-typed Lean. Ordered after T-FLOW-20 (probe files, V8), T-FLOW-24 (`convert.ts`, `convert.test.ts`) and T-FLOW-25 (`packages/translate/src/expr.ts`, which already follows T-FLOW-17, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34 and T-CHK-25).
 
 **T-FLOW-27, T-FLOW-28** (findings C01.21, C01.22; filed 2026-10-10, `[claude-filer-flow17-chk35-gaps]`, from the T-FLOW-17 review handoff, "Gaps found"). T-FLOW-27 pads an omitted trailing optional argument with `none`; T-FLOW-28 adds the `void | undefined -> void` catalogue rule. Both are ordered after T-FLOW-26 (`packages/translate/src/expr.ts`, `convert.ts`, which already follows T-FLOW-24, T-FLOW-25, T-FLOW-17).
+
+**T-FLOW-29** (finding C01.23; filed 2026-10-11, `[impl-flow22]`, from the T-FLOW-22 implementation): relates a constrained type parameter nested in a parameter type (`ReadonlyArray<T>`, `Box<T>`, `[T, T]`) through its constraint; needs the instantiation of the callee's own type parameters so an unconstrained one is not read as `unknown`. Ordered after T-FLOW-22 (same files, V8).
 
 ## Known limits
 
