@@ -18,10 +18,12 @@ touches:
   - "packages/front/test/lower-panic.test.ts"
   - "packages/front/test/fixtures/call-flows/**"
   - "packages/front/test/fixtures/generic-constraint/**"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/README.md"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-237
 decision: [D-02, D-09]
 findings: [C01.16]
 fulfils: []
