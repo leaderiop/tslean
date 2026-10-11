@@ -566,6 +566,12 @@ describe("claimInvariants: smt-analyze/4", () => {
       expect(problems).toContain(`bench.entries[1] ("v:${BENCH_MODULE}#${BUG.fn}"): repeats bench.entries[0]`)
       expect(problems).toContain(`bench.entries: no entry for ${BENCH_MODULE}#${BENCH_CATALOGUE[1]!.fn} (the bench runs every seeded function)`)
     })
+    it("an entry repeated three times names the FIRST occurrence each time (not the previous one)", () => {
+      const triple = withBench([entry({}), entry({}), entry({}), ...BENCH_CATALOGUE.slice(3).map((c) => entry({ bug: c.bug, fn: c.fn }))], 4)
+      const problems = claimInvariants(triple)
+      expect(problems).toContain(`bench.entries[1] ("v:${BENCH_MODULE}#${BUG.fn}"): repeats bench.entries[0]`)
+      expect(problems).toContain(`bench.entries[2] ("v:${BENCH_MODULE}#${BUG.fn}"): repeats bench.entries[0]`)
+    })
     it("a bench that dropped an entry is a violation naming the missing function", () => {
       expect(claimInvariants(withBench([entry({}), ...rest.slice(0, 1)], 2))).toEqual(
         BENCH_CATALOGUE.slice(2).map((c) => `bench.entries: no entry for ${BENCH_MODULE}#${c.fn} (the bench runs every seeded function)`),
