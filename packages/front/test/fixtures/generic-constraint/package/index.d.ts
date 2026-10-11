@@ -1,0 +1,18 @@
+// The package declaration of the constrained-callee fixture (T-FLOW-22): each export takes a parameter whose declared type is a type parameter of its own.
+// One export per call: an external's parameters are those of ONE call (C09.17b), so two calls of one export with different type arguments would make the recorded parameters depend on which call is refused.
+export declare function iterArrays<T extends Iterable<{ readonly length: number }>>(x: T): void
+export declare function iterLens<T extends Iterable<{ readonly length: number }>>(x: T): void
+export declare function iterTupleArray<T extends Iterable<{ readonly length: number }>>(x: T): void
+export declare function iterTupleLens<T extends Iterable<{ readonly length: number }>>(x: T): void
+export declare function boundArray<T extends { readonly length: number }>(x: T): void
+export declare function boundString<T extends { readonly length: number }>(x: T): void
+export declare function boundLen<T extends { readonly length: number }>(x: T): void
+export declare function chainedArrays<T extends U, U extends V, V extends Iterable<{ readonly length: number }>>(x: T): void
+export declare function chainedLens<T extends U, U extends V, V extends Iterable<{ readonly length: number }>>(x: T): void
+export declare function freeArrays<T>(x: T): void
+export declare function secondArrays<A, B extends Iterable<{ readonly length: number }>>(a: A, b: B): void
+export declare function secondFree<A, B extends Iterable<{ readonly length: number }>>(a: A, b: B): void
+export declare function manyArrays<T extends Iterable<{ readonly length: number }>>(...xs: T[]): void
+export declare function manyLens<T extends Iterable<{ readonly length: number }>>(...xs: T[]): void
+// A declared constraint the checker cannot answer.
+export declare function circularArray<T extends U, U extends T>(x: T): void

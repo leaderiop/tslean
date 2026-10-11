@@ -472,9 +472,65 @@ export const restFunctionType = (s: string): string => {
   const h: (m: string, ...rest: ReadonlyArray<Len>) => string = (m) => m
   return s.replace("a", h)
 }
-// A generic constraint (`T extends Iterable<Len>`): the relation sees the instantiated parameter (`T` is the argument's own type).
+// T-FLOW-22: a parameter whose declared type is a type parameter of the callee is related through its base constraint, not through
+// the instantiated type (which is the argument's own). One declaration per shape.
 declare function takesConstrained<T extends Iterable<Len>>(x: T): void
 export const constrainedParam = (xss: Xss): void => takesConstrained(xss)
+export const constrainedLens = (ls: ReadonlyArray<Len>): void => takesConstrained(ls)
+export const constrainedMutableLens = (ls: Len[]): void => takesConstrained(ls)
+export const constrainedSetLens = (s: ReadonlySet<Len>): void => takesConstrained(s)
+export const constrainedSetArrays = (s: ReadonlySet<ReadonlyArray<number>>): void => takesConstrained(s)
+export const constrainedTupleLens = (t: readonly [Len, Len]): void => takesConstrained(t)
+export const constrainedTupleArray = (t: readonly [Len, ReadonlyArray<number>]): void => takesConstrained(t)
+export const constrainedExplicit = (xss: Xss): void => takesConstrained<Xss>(xss)
+export const constrainedString = (s: string): void => takesConstrained<ReadonlyArray<string>>([s])
+declare function takesUnconstrained<T>(x: T): void
+export const unconstrainedParam = (xss: Xss): void => takesUnconstrained(xss)
+declare function takesBounded<T extends Len>(x: T): void
+export const boundedArray = (xs: ReadonlyArray<number>): void => takesBounded(xs)
+export const boundedString = (s: string): void => takesBounded(s)
+export const boundedLen = (l: Len): void => takesBounded(l)
+declare function takesIntersected<T extends Iterable<Len> & Iterable<Len | string>>(x: T): void
+export const intersectedParam = (xss: Xss): void => takesIntersected(xss)
+export const intersectedLens = (ls: ReadonlyArray<Len>): void => takesIntersected(ls)
+// R3 flows the array into the weak record `{ extra?: number }` (as it does for `takesIntersectionOk`), here through the constraint.
+declare function takesWeak<T extends Iterable<Len> & { readonly extra?: number }>(x: T): void
+export const weakIntersected = (ls: ReadonlyArray<Len>): void => takesWeak(ls)
+declare function takesChained<T extends U, U extends V, V extends Iterable<Len>>(x: T): void
+export const chainedParam = (xss: Xss): void => takesChained(xss)
+export const chainedLens = (ls: ReadonlyArray<Len>): void => takesChained(ls)
+// A circular constraint: declared, and the checker answers none. Related by the type parameter itself (a residual, R9b), never by the instantiated type.
+// @ts-expect-error `T` and `U` constrain each other
+declare function takesCircular<T extends U, U extends T>(x: T): void
+export const circularArray = (xss: Xss): void => takesCircular(xss)
+export const circularLink = (l: Link): void => takesCircular(l)
+export const circularScalar = (n: number): void => takesCircular(n)
+// A recursive constraint: the base constraint mentions the parameter itself.
+export interface Link { readonly next?: Link }
+declare function takesLinked<T extends { readonly next?: T }>(x: T): void
+export const linkedRecord = (l: Link): void => takesLinked(l)
+declare function takesBox<T extends Box<T>>(x: T): void
+export interface Box<T> { readonly value: T }
+export const boxedRecord = (b: Box<Box<never>>): void => takesBox(b)
+// Only the signature's own type parameters count: a class's is instantiated (`ReadonlyArray<Len>#includes` takes the `Len` itself), and a
+// parameter that merely mentions the type parameter (`ReadonlyArray<T>`) is not one.
+declare function takesNestedBound<T extends Len>(xs: ReadonlyArray<T>): void
+export const nestedBound = (xss: Xss): void => takesNestedBound(xss)
+export const classParam = (ls: ReadonlyArray<Len>, l: Len): boolean => ls.includes(l)
+declare class Pile<T extends Iterable<Len>> { add(x: T): void }
+export const classConstrained = (pile: Pile<Xss>, xss: Xss): void => pile.add(xss)
+// The second of two parameters, and a rest parameter of the type parameter.
+declare function takesSecond<A, B extends Iterable<Len>>(a: A, b: B): void
+export const secondConstrained = (xss: Xss): void => takesSecond(1, xss)
+export const firstFree = (xss: Xss, ls: ReadonlyArray<Len>): void => takesSecond(xss, ls)
+declare function takesMany<T extends Iterable<Len>>(...xs: T[]): void
+export const manyConstrained = (xss: Xss): void => takesMany(xss, xss)
+export const manyLens = (ls: ReadonlyArray<Len>): void => takesMany(ls, ls)
+// A constrained construct signature: `new C(x)` relates its argument through the constructor's constraint too.
+declare class Holder { constructor(items: Iterable<Len>) }
+declare class GenericHolder<T extends Iterable<Len>> { constructor(items: T) }
+export const holderOfArrays = (xss: Xss): void => { void new GenericHolder(xss) }
+export const holderOfLens = (ls: ReadonlyArray<Len>): void => { void new GenericHolder(ls) }
 // F7: an array at a `Record<number, Len>` is related by the index rule (R7), not refused as another kind of container.
 declare function takesNumberRecord(x: Record<number, Len>): void
 export const okArrayAtNumberRecord = (ls: ReadonlyArray<Len>): void => takesNumberRecord(ls)
@@ -487,3 +543,14 @@ export const okOptionalSetAsSet = (s: ReadonlySet<Len> | undefined): void => tak
 declare function takesLens(x: ReadonlyArray<Len>): void
 export const tupleAtArray = (pair: readonly [Len, Len]): void => takesLens(pair)
 export const tupleOfArraysAtArray = (pair: readonly [Xss, Xss]): void => takesLens(pair)
+// Library callees whose parameter IS a constrained type parameter (`Object.assign<T extends {}, U>`, `Object.freeze<T extends ...>`,
+// `Promise.all<T extends readonly unknown[] | []>`): the catalogue has them, and a constraint no declared record is reachable in
+// relates vacuously (R8), so none is newly refused.
+export const assignParam = (a: Len, b: Len): Len => Object.assign(a, b)
+export const assignArray = (xs: number[]): number[] => Object.assign(xs, { a: 1 })
+export const freezeRecord = (a: Len): Readonly<Len> => Object.freeze(a)
+export const freezeArray = (xs: number[]): readonly number[] => Object.freeze(xs)
+export const allArray = (xs: Promise<ReadonlyArray<number>>[]): Promise<ReadonlyArray<number>[]> => Promise.all(xs)
+export const allTuple = (a: Promise<Len>, b: Promise<string>): Promise<[Len, string]> => Promise.all([a, b])
+export const raceArray = (xs: Promise<ReadonlyArray<number>>[]): Promise<ReadonlyArray<number>> => Promise.race(xs)
+export const createParam = (l: Len): unknown => Object.create(l)

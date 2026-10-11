@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { Checker } from "typescript/unstable/sync"
 import { afterEach, describe, expect, it } from "vitest"
 import { SyntaxKind } from "../src/tsapi.ts"
@@ -8,6 +11,7 @@ import type { Diagnostic, TsirType } from "@ts-lean/tsir"
 import { lowerOpaqueCall, relateArgument, type Relation } from "../src/lower/call-flows.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
+import { extractProgram } from "../src/extract.ts"
 
 /** The relation, through its one entry point (T-FLOW-08): the refusal of an opaque call over `node`, or undefined. */
 function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string): Diagnostic | undefined {
@@ -753,15 +757,150 @@ describe("review round 2 of T-FLOW-11", () => {
     })
   })
 
-  describe("a generic constraint (reviewer gap 3)", () => {
-    it("is related through the instantiated parameter, which is the argument's own type: a KNOWN limit (a package callee only; no catalogue callee has one)", async () => {
-      await callFlowsFixture(({ ctx, callOf, relationOf }) => {
-        // `T extends Iterable<Len>` is instantiated at `Xss`, so the relation sees `Xss` against `Xss`. Relating through the constraint
-        // needs the uninstantiated signature and the base constraint of its type parameter, which the closed adapter does not offer.
-        // Flip this expectation when it does: arrays then land at `Len`.
+  describe("a generic constraint (reviewer gap 3, closed by T-FLOW-22)", () => {
+    it("`relateArgument` relates what it is given: the instantiated parameter is the argument's own type (the limit the opaque call no longer has)", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        // `T extends Iterable<Len>` instantiated at `Xss` is `Xss`: against itself there is nothing to find. The opaque call
+        // reads the DECLARED parameter instead (the rows below); `relateArgument` itself is unchanged.
         expect(relationOf("constrainedParam")).toEqual({ k: "related", rule: "R1" })
-        expect(libraryCallFlowRefusal(ctx, callOf("constrainedParam"), "takesConstrained")).toBeUndefined()
       })
     })
+  })
+})
+
+/** T-FLOW-22 (C01.16): the opaque-site relation reads a parameter whose declared type is a type parameter of the callee's own through
+ * the base constraint of that type parameter, not through the instantiated type (which is the argument's own type).
+ *
+ * Every row has a Node witness: the callee's view of the argument is what its constraint says (`Iterable<Len>`: each element is read
+ * as a `Len`), and a callee that spreads an element (`{ ...l }`, the translation of an object record's copy) loses `length` when the
+ * element is an array or a string and keeps it when it is a record. A refused row is the row where Node loses it. */
+describe("a parameter that is a type parameter is related through its constraint (T-FLOW-22, C01.16)", () => {
+  /** What `(l: Len) => ({ ...l }).length` returns for each element the callee reads out of `value`. */
+  const spreadLengths = (value: Iterable<unknown>): unknown[] => [...value].map((element) => ({ ...(element as object) } as { length?: number }).length)
+  const lens = [{ length: 1 }, { length: 2 }]
+  const xss = [[1, 2], [3]]
+  const lost = (value: Iterable<unknown>): boolean => spreadLengths(value).some((length) => length === undefined)
+
+  // [declaration, callee, argument text, argument number, flow fragment (undefined: accepted), the value Node hands the callee]
+  const rows: ReadonlyArray<readonly [string, string, string, number, string | undefined, Iterable<unknown>]> = [
+    // The instantiated reading related these to themselves (R1): all of them were accepted on main.
+    ["constrainedParam", "takesConstrained", "xss", 1, "(number[][]) into its parameter type Len (the constraint of its type parameter `T`) at `[]`: the value there is an array", xss],
+    ["constrainedExplicit", "takesConstrained", "xss", 1, "(number[][]) into its parameter type Len (the constraint of its type parameter `T`) at `[]`: the value there is an array", xss],
+    ["constrainedSetArrays", "takesConstrained", "s", 1, "(Set<number[]>) into its parameter type Len (the constraint of its type parameter `T`) at `[]`: the value there is an array", new Set(xss)],
+    ["constrainedTupleArray", "takesConstrained", "t", 1, "([Len, number[]]) into its parameter type Len (the constraint of its type parameter `T`) at `[]`: the value there is an array", [lens[0], [1]]],
+    ["constrainedString", "takesConstrained", "[s]", 1, "(string[]) into its parameter type Len (the constraint of its type parameter `T`) at `[]`: the value there is a string", ["ab"]],
+    ["boundedArray", "takesBounded", "xs", 1, "(number[]) into its parameter type Len (the constraint of its type parameter `T`): the value there is an array", [[1, 2]]],
+    ["boundedString", "takesBounded", "s", 1, "(string) into its parameter type Len (the constraint of its type parameter `T`): the value there is a string", ["ab"]],
+    ["chainedParam", "takesChained", "xss", 1, "(number[][]) into its parameter type Len (the constraint of its type parameter `T`) at `[]`: the value there is an array", xss],
+    ["intersectedParam", "takesIntersected", "xss", 1, "(number[][]) into its parameter type Len (the constraint of its type parameter `T`) at `[]`: the value there is an array", xss],
+    ["weakIntersected", "takesWeak", "ls", 1, "(Len[]) into its parameter type RecordExtra-<digest> (the constraint of its type parameter `T`): the value there is an array", [[1]]],
+    ["secondConstrained", "takesSecond", "xss", 2, "(number[][]) into its parameter type Len (the constraint of its type parameter `B`) at `[]`: the value there is an array", xss],
+    ["manyConstrained", "takesMany", "xss", 1, "(number[][]) into its parameter type Len (the constraint of its type parameter `T`) at `[]`: the value there is an array", xss],
+    ["holderOfArrays", "GenericHolder", "xss", 1, "(number[][]) into its parameter type Len (the constraint of its type parameter `T`) at `[]`: the value there is an array", xss],
+    // The same callees with arguments the constraint already holds: accepted, and Node keeps `length`.
+    ["constrainedLens", "takesConstrained", "ls", 1, undefined, lens],
+    ["constrainedMutableLens", "takesConstrained", "ls", 1, undefined, lens],
+    ["constrainedSetLens", "takesConstrained", "s", 1, undefined, new Set(lens)],
+    ["constrainedTupleLens", "takesConstrained", "t", 1, undefined, lens],
+    ["boundedLen", "takesBounded", "l", 1, undefined, [lens[0]]],
+    ["intersectedLens", "takesIntersected", "ls", 1, undefined, lens],
+    ["chainedLens", "takesChained", "ls", 1, undefined, lens],
+    ["manyLens", "takesMany", "ls", 1, undefined, lens],
+    ["holderOfLens", "GenericHolder", "ls", 1, undefined, lens],
+    // An unconstrained parameter has no constraint to relate through, and the callee cannot read anything from it: unchanged (R1).
+    ["unconstrainedParam", "takesUnconstrained", "xss", 1, undefined, []],
+    // Only the signature's own type parameters count: the first argument of `takesSecond<A, B>` is an unconstrained `A`, and a
+    // class's type parameter (`ReadonlyArray<Len>#includes`) is the instantiated `Len`.
+    ["firstFree", "takesSecond", "xss", 1, undefined, lens],
+    ["classParam", "includes", "l", 1, undefined, lens],
+    // A class's constrained type parameter is fixed by the receiver's type (`Pile<Xss>`), not a parameter of the method's own signature.
+    ["classConstrained", "add", "xss", 1, undefined, []],
+    // A parameter that merely mentions the type parameter is not one (`ReadonlyArray<T>`): the instantiated reading stays (a gap, T-FLOW-23).
+    ["nestedBound", "takesNestedBound", "xss", 1, undefined, []],
+    // A recursive constraint answers (its base constraint mentions the parameter): the argument holds only records.
+    ["linkedRecord", "takesLinked", "l", 1, undefined, []],
+    ["boxedRecord", "takesBox", "b", 1, undefined, []],
+  ]
+
+  it.each(rows)("%s: Node and the relation agree", async (name, callee, argument, number, flow, value) => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      const found = libraryCallFlowRefusal(ctx, callOf(name), callee)
+      if (flow === undefined) {
+        expect(found, name).toBeUndefined()
+        expect(ctx.diagnostics).toEqual([])
+        expect(lost(value), `Node: ${name} keeps length`).toBe(false)
+        return
+      }
+      expect(found?.code, name).toBe("TSL-E305")
+      const expected = `structural flow of argument ${number} of ${callee} ${flow}`.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("<digest>", "[0-9a-f]{12}")
+      expect(found?.message).toMatch(new RegExp(expected))
+      // Located at the argument, not at the call.
+      expect(found === undefined ? undefined : ctx.sf.text.slice(found.span.start, found.span.end)).toBe(argument)
+      expect(ctx.diagnostics.filter((d) => d.code === "TSL-E305")).toHaveLength(1)
+      expect(lost(value), `Node: ${name} loses length`).toBe(true)
+    })
+  })
+
+  it("a circular constraint (declared, and the checker answers none) is related by the type parameter itself: a residual, never the instantiated type", async () => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      for (const name of ["circularArray", "circularScalar"]) {
+        const found = libraryCallFlowRefusal(ctx, callOf(name), "takesCircular")
+        expect(found?.code, name).toBe("TSL-E305")
+        expect(found?.message, name).toContain("the parameter type `T` of takesCircular (a type parameter whose constraint the checker cannot answer) cannot be related to argument 1")
+      }
+      // Records alone (R9a) hold no non-record value at any depth: nothing can land at a declared record.
+      expect(libraryCallFlowRefusal(ctx, callOf("circularLink"), "takesCircular")).toBeUndefined()
+    })
+  })
+
+  it.each([
+    ["assignParam", "Object.assign"],
+    ["assignArray", "Object.assign"],
+    ["freezeRecord", "Object.freeze"],
+    ["freezeArray", "Object.freeze"],
+    ["allArray", "Promise.all"],
+    ["allTuple", "Promise.all"],
+    ["raceArray", "Promise.race"],
+    ["createParam", "Object.create"],
+  ])("%s: a library callee with a constrained type parameter (`%s`) is not newly refused (its constraint holds no declared record)", async (name, callee) => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      expect(libraryCallFlowRefusal(ctx, callOf(name), callee), name).toBeUndefined()
+      expect(ctx.diagnostics).toEqual([])
+    })
+  })
+
+  it("the refusal of an unconstrained or non-own parameter is exactly what T-FLOW-11 gave (no constraint message)", async () => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      const found = libraryCallFlowRefusal(ctx, callOf("mapSet"), "set")
+      expect(found?.message).not.toContain("the constraint of its type parameter")
+    })
+  })
+})
+
+describe("a package callee whose parameter is a constrained type parameter, end to end (T-FLOW-22)", () => {
+  const source = `${repositoryRoot()}/packages/front/test/fixtures/generic-constraint/package`
+
+  /** The outcome of every declaration of the fixture's `input.ts`, with the package installed as `node_modules/tsl-shapes`. */
+  async function outcomes(): Promise<Readonly<Record<string, string>>> {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-constraint-"))
+    try {
+      mkdirSync(join(dir, "node_modules/tsl-shapes"), { recursive: true })
+      writeFileSync(join(dir, "node_modules/tsl-shapes/package.json"), JSON.stringify({ name: "tsl-shapes", version: "1.0.0", types: "index.d.ts", main: "index.js" }))
+      writeFileSync(join(dir, "node_modules/tsl-shapes/index.d.ts"), readFileSync(`${source}/index.d.ts`, "utf8"))
+      for (const file of ["input.ts", "tsconfig.json"]) writeFileSync(join(dir, file), readFileSync(`${source}/${file}`, "utf8"))
+      const { outcomes: found } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+      return Object.fromEntries(found.map((o) => [o.decl.split("#")[1], `${o.status}:${o.codes.join("+")}`]))
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  it("is refused TSL-E305 where the constraint would hand the callee a non-record value as a record, and extracted where it holds records", async () => {
+    const found = await outcomes()
+    const refused = ["iterArrays", "iterTupleArray", "boundArray", "boundString", "chainedArrays", "secondArrays", "manyArrays", "circularArray"]
+    const accepted = ["iterLens", "iterTupleLens", "boundLen", "chainedLens", "freeArrays", "secondFree", "manyLens"]
+    expect(Object.fromEntries(refused.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(refused.map((name) => [name, "refused:TSL-E305"])))
+    expect(Object.fromEntries(accepted.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(accepted.map((name) => [name, "extracted:"])))
+    expect(Object.keys(found).filter((name) => name !== "Len" && name !== "Xss").sort()).toEqual([...refused, ...accepted].sort())
   })
 })

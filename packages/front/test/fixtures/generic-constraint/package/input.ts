@@ -1,0 +1,21 @@
+// One function per call, so a refused call refuses only its own function (T-FLOW-22): a package callee whose parameter is a constrained type parameter.
+import * as s from "tsl-shapes"
+
+type Len = { readonly length: number }
+type Xss = ReadonlyArray<ReadonlyArray<number>>
+
+export const iterArrays = (xss: Xss): void => s.iterArrays(xss)
+export const iterLens = (ls: ReadonlyArray<Len>): void => s.iterLens(ls)
+export const iterTupleArray = (t: readonly [Len, ReadonlyArray<number>]): void => s.iterTupleArray(t)
+export const iterTupleLens = (t: readonly [Len, Len]): void => s.iterTupleLens(t)
+export const boundArray = (xs: ReadonlyArray<number>): void => s.boundArray(xs)
+export const boundString = (str: string): void => s.boundString(str)
+export const boundLen = (l: Len): void => s.boundLen(l)
+export const chainedArrays = (xss: Xss): void => s.chainedArrays(xss)
+export const chainedLens = (ls: ReadonlyArray<Len>): void => s.chainedLens(ls)
+export const freeArrays = (xss: Xss): void => s.freeArrays(xss)
+export const secondArrays = (xss: Xss): void => s.secondArrays(1, xss)
+export const secondFree = (xss: Xss, ls: ReadonlyArray<Len>): void => s.secondFree(xss, ls)
+export const manyArrays = (xss: Xss): void => s.manyArrays(xss, xss)
+export const manyLens = (ls: ReadonlyArray<Len>): void => s.manyLens(ls, ls)
+export const circularArray = (xss: Xss): void => s.circularArray(xss)

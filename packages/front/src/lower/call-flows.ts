@@ -1,6 +1,6 @@
 import { fieldValueType, recordsOf, unaliased, type Diagnostic, type TsirExpr, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { libTypeFacts } from "@ts-lean/tsir/builtins"
-import { certain, type CheckerAdapter, type Node, type TypeFact } from "../tsapi.ts"
+import { certain, type CheckerAdapter, type Node, type SignatureRef, type TypeFact } from "../tsapi.ts"
 import { declarations, withDetachedMapper, type CheckerType, type DetachedMapper, type TypeMapContext } from "../types.ts"
 import { describeType, nonRecordFlow } from "../ownership/exact.ts"
 import { spanOf } from "../span.ts"
@@ -31,6 +31,8 @@ import type { Lowered } from "./expr.ts"
  * apart by the rule table of `relateArgument` (R1 to R9, spec 007 §6): the
  * relation is TOTAL, so every parameter type is related by a named rule,
  * refused (R9b) or vacuous (R9a): none is silently "unrelated" (T-FLOW-11, C01.7).
+ * A parameter whose DECLARED type is a type parameter of the callee's own signature is related through its base constraint, not
+ * through the instantiated type (the argument's own: `parameterThrough`, T-FLOW-22, C01.16).
  * A finding refuses the call with a located `TSL-E305` at the argument. */
 
 // ---------------------------------------------------------------------------
@@ -582,6 +584,32 @@ export function relateArgument(adapter: CheckerAdapter, types: TypeMapContext, s
   return nonRecordWithin(argMapped, table, probeTable) === null ? related("R9a") : settled
 }
 
+/** What a callee parameter is related through (T-FLOW-22, C01.16). A parameter whose DECLARED type is a type parameter of the callee's
+ * own signature (`<T extends Iterable<Len>>(x: T)`) is instantiated at the argument's own type, so the instantiated parameter type
+ * would relate the argument to itself (R1) and say nothing about what the callee can do with it: the callee only knows the value as
+ * its constraint, so the argument is related to the base constraint as declared.
+ *  - `instantiated`: the checker's instantiated parameter type (every parameter that is no type parameter of the callee's own, an
+ *    unconstrained one, a class's or an enclosing function's: T-FLOW-11 unchanged);
+ *  - `constraint`: the base constraint of the callee's type parameter;
+ *  - `unanswered`: the type parameter declares a constraint the checker cannot answer (a circular `T extends U, U extends T`): the
+ *    declared type parameter is related instead, which is a residual (R9b) unless the argument holds no non-record value (R9a),
+ *    never the instantiated type. */
+type Through =
+  | { readonly k: "instantiated"; readonly param: CheckerType }
+  | { readonly k: "constraint"; readonly param: CheckerType; readonly typeParameter: string }
+  | { readonly k: "unanswered"; readonly param: CheckerType }
+
+function parameterThrough(adapter: CheckerAdapter, signature: SignatureRef, index: number, instantiated: CheckerType): Through {
+  const declared = certain(() => adapter.declaredSignature(signature))
+  const declaredParam = declared === undefined ? undefined : certain(() => adapter.parameterType(declared, index))
+  if (declared === undefined || declaredParam === undefined || !adapter.typeFacts(declaredParam).has("typeParameter")) return { k: "instantiated", param: instantiated }
+  const id = adapter.typeId(declaredParam)
+  if (!certain(() => adapter.signatureShape(declared).typeParameters).some((own) => adapter.typeId(own) === id)) return { k: "instantiated", param: instantiated }
+  const constraint = certain(() => adapter.baseConstraint(declaredParam))
+  if (constraint !== undefined) return { k: "constraint", param: constraint, typeParameter: certain(() => adapter.typeText(declaredParam)) }
+  return certain(() => adapter.declaresConstraint(declaredParam)) === true ? { k: "unanswered", param: declaredParam } : { k: "instantiated", param: instantiated }
+}
+
 /** A located `TSL-E305` when a library, external or adapter call (or a `new`
  * on a library constructor) hands a non-record value to a parameter whose
  * resolved type is a declared record (at any depth), or undefined. */
@@ -597,13 +625,16 @@ function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string): 
       if (argType === undefined || paramType === undefined) continue
       const argMapped = scratch.map(argType, at)
       if (argMapped === undefined) continue
-      const relation = relateArgument(ctx.adapter, ctx.types, scratch, argType, argMapped, paramType, at)
+      const through: Through = signature === undefined ? { k: "instantiated", param: paramType } : parameterThrough(ctx.adapter, signature, i, paramType)
+      const relation = relateArgument(ctx.adapter, ctx.types, scratch, argType, argMapped, through.param, at)
+      const via = through.k === "constraint" ? ` (the constraint of its type parameter \`${through.typeParameter}\`)` : ""
       if (relation.k === "flow") {
         const where = relation.path === "" ? "" : ` at \`${relation.path}\``
-        return { at, message: `structural flow of argument ${i + 1} of ${callee} (${describeType(argMapped, declarations(ctx.types))}) into its parameter type ${describeType(relation.to, declarations(ctx.types))}${where}: the value there is ${relation.kind}, not an object record, so the record's declared fields are not its own enumerable data properties (a spread copies none of them) (spec 007 R-Exact, T-P3-15)` }
+        return { at, message: `structural flow of argument ${i + 1} of ${callee} (${describeType(argMapped, declarations(ctx.types))}) into its parameter type ${describeType(relation.to, declarations(ctx.types))}${via}${where}: the value there is ${relation.kind}, not an object record, so the record's declared fields are not its own enumerable data properties (a spread copies none of them) (spec 007 R-Exact, T-P3-15)` }
       }
       if (relation.k === "residual") {
-        return { at, message: `the parameter type \`${relation.typeText}\` of ${callee} (a ${relation.kind}) cannot be related to argument ${i + 1}: a non-record value could land at a declared record there (spec 007 §6)` }
+        const kind = through.k === "unanswered" ? "type parameter whose constraint the checker cannot answer" : relation.kind
+        return { at, message: `the parameter type \`${relation.typeText}\` of ${callee} (a ${kind}) cannot be related to argument ${i + 1}: a non-record value could land at a declared record there (spec 007 §6)` }
       }
     }
     return undefined

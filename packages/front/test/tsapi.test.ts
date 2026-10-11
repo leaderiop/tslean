@@ -1,4 +1,4 @@
-import { Checker } from "typescript/unstable/sync"
+import { Checker, Signature } from "typescript/unstable/sync"
 import { describe, expect, it } from "vitest"
 
 import { SyntaxKind, bindingKind, certain } from "../src/tsapi.ts"
@@ -324,6 +324,116 @@ describe("checker adapter", () => {
         expect(() => certain(() => adapter.symbolAt(node))).toThrow(/checker panicked/)
       } finally {
         checker.getSymbolAtLocation = original
+      }
+    })
+  })
+})
+
+/** T-FLOW-22 (C01.16): the declared signature of a resolved call and the base constraint of a type parameter, on a real project. */
+describe("declaredSignature and baseConstraint (T-FLOW-22)", () => {
+  function withConstraints<A>(use: (fixture: { readonly adapter: CheckerAdapter; readonly callOf: (name: string) => Node }) => A): A {
+    return withProject({ repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/generic-constraint/tsconfig.json" }, ({ adapter, sourceFiles, errors }) => {
+      expect(errors).toEqual([])
+      const input = sourceFiles.find(({ fileName }) => fileName.endsWith("/generic-constraint/input.ts"))!
+      const callOf = (name: string): Node => {
+        let call: Node | undefined
+        input.forEachChild(function visit(node) {
+          if (call !== undefined) return
+          if (node.kind === SyntaxKind.VariableDeclaration && node.getText(input).startsWith(`${name} =`)) {
+            node.forEachChild(function find(inner) {
+              if (call !== undefined) return
+              if (inner.kind === SyntaxKind.CallExpression) call = inner
+              else inner.forEachChild(find)
+            })
+          } else node.forEachChild(visit)
+        })
+        if (call === undefined) throw new Error(`no call in ${name}`)
+        return call
+      }
+      return use({ adapter, callOf })
+    })
+  }
+
+  /** The declared parameter `index` of the call in `name`, its text, its base constraint's text and whether it is the signature's own type parameter. */
+  function declared(adapter: CheckerAdapter, call: Node, index = 0) {
+    const resolved = adapter.resolvedSignature(call)!
+    const signature = adapter.declaredSignature(resolved)!
+    const param = adapter.parameterType(signature, index)!
+    const constraint = adapter.baseConstraint(param)
+    return {
+      param: adapter.typeText(param),
+      own: adapter.signatureShape(signature).typeParameters.some((own) => adapter.typeId(own) === adapter.typeId(param)),
+      constraint: constraint === undefined ? undefined : adapter.typeText(constraint),
+      declares: adapter.declaresConstraint(param),
+      instantiated: adapter.typeText(adapter.parameterType(resolved, index)!),
+    }
+  }
+
+  it.each([
+    // [declaration, parameter index, declared parameter text, base constraint text, declares a constraint]
+    ["viaConstrained", 0, "T", "Iterable<Len>", true],
+    ["viaConstrainedExplicit", 0, "T", "Iterable<Len>", true],
+    ["viaUnconstrained", 0, "T", undefined, false],
+    ["viaIntersected", 0, "T", "Iterable<Len> & { readonly extra?: number; }", true],
+    ["viaChained", 0, "T", "Iterable<Len>", true],
+    ["viaRecursive", 0, "T", "Box<T>", true],
+    ["viaSecond", 0, "A", undefined, false],
+    ["viaSecond", 1, "B", "Iterable<Len>", true],
+    ["viaRest", 1, "T", "Iterable<Len>", true],
+  ] as const)("%s (parameter %#): the declared parameter %s has the base constraint %s", async (name, index, param, constraint, declares) => {
+    withConstraints(({ adapter, callOf }) => {
+      const found = declared(adapter, callOf(name), index)
+      expect(found).toMatchObject({ param, own: true, constraint, declares })
+      // The instantiated parameter is the argument's own type, which is what the old reading related.
+      expect(found.instantiated).not.toBe(param)
+    })
+  })
+
+  it("a circular constraint is declared and unanswered: no base constraint, but `declaresConstraint` is true (an unconstrained `T` says false)", () => {
+    withConstraints(({ adapter, callOf }) => {
+      expect(declared(adapter, callOf("viaCircular"))).toMatchObject({ param: "T", own: true, constraint: undefined, declares: true })
+      expect(declared(adapter, callOf("viaUnconstrained"))).toMatchObject({ constraint: undefined, declares: false })
+    })
+  })
+
+  it("a signature that was never instantiated is its own declared signature; a type that is no type parameter has no constraint", () => {
+    withConstraints(({ adapter, callOf }) => {
+      const plain = adapter.resolvedSignature(callOf("viaPlain"))!
+      expect(adapter.declaredSignature(plain)).toBe(plain)
+      expect(declared(adapter, callOf("viaPlain"))).toMatchObject({ param: "number", own: false, constraint: undefined, declares: undefined })
+    })
+  })
+
+  it("only the signature's own type parameters are its own: a class's is not, a parameter that mentions one is not", () => {
+    withConstraints(({ adapter, callOf }) => {
+      // `[l].fill(l)`: the declared parameter is `Array<T>`'s `T`, instantiated at `Len` by the receiver.
+      expect(declared(adapter, callOf("viaFill"))).toMatchObject({ param: "T", own: false, constraint: undefined, declares: false, instantiated: "Len" })
+      expect(declared(adapter, callOf("viaNested"))).toMatchObject({ param: "readonly T[]", own: false, constraint: undefined, declares: undefined })
+    })
+  })
+
+  it("a contained panic is a typed miss for the adapter and a throw through `certain`", () => {
+    withConstraints(({ adapter, callOf }) => {
+      const resolved = adapter.resolvedSignature(callOf("viaConstrained"))!
+      const param = adapter.parameterType(adapter.declaredSignature(resolved)!, 0)!
+      const checker = Checker.prototype as unknown as Record<string, (...args: unknown[]) => unknown>
+      const signature = Signature.prototype as unknown as Record<string, (...args: unknown[]) => unknown>
+      const originalConstraint = checker.getBaseConstraintOfType!
+      const originalTarget = signature.getTarget!
+      checker.getBaseConstraintOfType = () => {
+        throw new Error("injected checker panic")
+      }
+      signature.getTarget = () => {
+        throw new Error("injected checker panic")
+      }
+      try {
+        expect(adapter.baseConstraint(param)).toBeUndefined()
+        expect(() => certain(() => adapter.baseConstraint(param))).toThrow(/checker panicked/)
+        expect(adapter.declaredSignature(resolved)).toBeUndefined()
+        expect(() => certain(() => adapter.declaredSignature(resolved))).toThrow(/checker panicked/)
+      } finally {
+        checker.getBaseConstraintOfType = originalConstraint
+        signature.getTarget = originalTarget
       }
     })
   })

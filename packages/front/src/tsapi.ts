@@ -60,6 +60,7 @@
  *   callSignatures / constructSignatures  lower/module.ts returnTypeAt, lower/module-init.ts (computed keys), types.ts function types
  *   resolvedSignature             lower/module.ts external declarations, lower/call-flows.ts
  *   signatureShape / parameterType  lower/module.ts external declarations, mono.ts, types.ts
+ *   declaredSignature / baseConstraint / declaresConstraint  lower/call-flows.ts (T-FLOW-22): the opaque-site relation reads a type-parameter parameter through its constraint
  *   nodeText / parentOf / sourceFileOf  lower/context.ts, lower/module-init.ts
  *   typeParameterDefault          mono.ts (T-CHK-14): a type parameter's declared default (the AST names it `defaultType`)
  *   bindingKind                   lower/stmt.ts (`let`/`const`), lower/module.ts and lower/module-init.ts (module bindings)
@@ -78,6 +79,7 @@ import type {
   Signature,
   Symbol as TsSymbol,
   Type,
+  TypeParameter,
 } from "typescript/unstable/sync"
 import { NodeFlags } from "typescript/unstable/ast"
 import type { Expression, Node, SourceFile, TypeParameterDeclaration, VariableDeclarationList } from "typescript/unstable/ast"
@@ -131,6 +133,9 @@ function wrapSymbol(symbol: TsSymbol | undefined): SymbolRef | undefined
 function wrapSymbol(symbol: TsSymbol | undefined): SymbolRef | undefined {
   return symbol as unknown as SymbolRef | undefined
 }
+function wrapSignature(signature: Signature | undefined): SignatureRef | undefined {
+  return signature as unknown as SignatureRef | undefined
+}
 const wrapTypes = (types: readonly Type[]): readonly TypeRef[] => types as unknown as readonly TypeRef[]
 const wrapSymbols = (symbols: readonly TsSymbol[]): readonly SymbolRef[] => symbols as unknown as readonly SymbolRef[]
 const wrapSignatures = (signatures: readonly Signature[]): readonly SignatureRef[] => signatures as unknown as readonly SignatureRef[]
@@ -139,6 +144,8 @@ const wrapSignatures = (signatures: readonly Signature[]): readonly SignatureRef
 export type TupleElementKind = "required" | "optional" | "rest" | "variadic"
 export interface SignatureShape {
   readonly parameters: readonly SymbolRef[]
+  /** The signature's own type parameters (`<T>` of `f<T>(x: T)`), not those of an enclosing class or interface. */
+  readonly typeParameters: readonly TypeRef[]
   readonly rest: boolean
   readonly returnType: TypeRef | undefined
 }
@@ -221,9 +228,19 @@ export interface CheckerAdapter {
   /** `SignatureKind.Construct` signatures. */
   constructSignatures(type: TypeRef): readonly SignatureRef[]
   resolvedSignature(call: Node): SignatureRef | undefined
+  /** The signature a resolved (instantiated) one was made from: the declaration's own parameter types, its type parameters left as
+   * parameters. A signature that was not instantiated is its own declared signature. `undefined` = the checker panicked. */
+  declaredSignature(signature: SignatureRef): SignatureRef | undefined
   /** Lazy: `parameters` and `returnType` are fetched when first read. */
   signatureShape(signature: SignatureRef): SignatureShape
   parameterType(signature: SignatureRef, index: number): TypeRef | undefined
+  /** The base constraint of a type parameter (`T extends U`, `U extends V` gives `V`; `T extends A & B` gives the intersection), or
+   * `undefined` for a type that is no type parameter, for an unconstrained one, and for a panic. */
+  baseConstraint(type: TypeRef): TypeRef | undefined
+  /** True when the type is a type parameter whose declaration writes a constraint (`T extends C`), whether or not the checker can
+   * answer it (`T extends U, U extends T` is declared and circular: `baseConstraint` is `undefined` for it, as for an unconstrained
+   * `T`). `undefined` = the checker panicked or the declaration is not readable. */
+  declaresConstraint(type: TypeRef): boolean | undefined
   // node escapes the typed AST does not cover
   nodeText(node: Node): string
   parentOf(node: Node): Node | undefined
@@ -625,10 +642,14 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       const signature = unwrapSignature(ref)
       // Lazy: callers that want only the return type do not pay for the parameter symbols.
       let parameters: readonly SymbolRef[] | undefined
+      let typeParameters: readonly TypeRef[] | undefined
       let returned: { readonly type: TypeRef | undefined } | undefined
       return {
         get parameters() {
           return (parameters ??= wrapSymbols(contain(() => signature.getParameters(), [])))
+        },
+        get typeParameters() {
+          return (typeParameters ??= wrapTypes(contain(() => signature.getTypeParameters(), [])))
         },
         get rest() {
           return contain(() => signature.hasRestParameter, false)
@@ -639,10 +660,28 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       }
     },
     parameterType: (signature, index) => wrapType(contain(() => checker.getParameterType(unwrapSignature(signature), index), undefined)),
+    declaredSignature: (signature) => {
+      const resolved = unwrapSignature(signature)
+      return wrapSignature(contain(() => resolved.getTarget() ?? resolved, undefined))
+    },
+    baseConstraint: (type) => {
+      const parameter = unwrapType(type)
+      if (!has(view(parameter).flags, TypeFlags.TypeParameter)) return undefined
+      return wrapType(contain(() => (checker.getConstraintOfTypeParameter(parameter as TypeParameter) === undefined ? undefined : checker.getBaseConstraintOfType(parameter)), undefined))
+    },
 
     nodeText: (node) => contain(() => node.getText(), ""),
     parentOf: (node) => contain(() => node.parent, undefined),
     sourceFileOf: (node) => contain(() => node.getSourceFile(), undefined),
+    declaresConstraint: (type) => {
+      const parameter = unwrapType(type)
+      if (!has(view(parameter).flags, TypeFlags.TypeParameter)) return undefined
+      return contain<boolean | undefined>(() => {
+        const symbol = view(parameter).getSymbol()
+        const declaration = symbol === undefined ? undefined : (symView(symbol).declarations[0]?.resolve() as TypeParameterDeclaration | undefined)
+        return declaration === undefined ? undefined : declaration.constraint !== undefined
+      }, undefined)
+    },
     typeParameterDefault: (typeParameter) => contain(() => (typeParameter as TypeParameterDeclaration).defaultType, undefined),
   }
   adapters.set(checker, adapter)
