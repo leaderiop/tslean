@@ -3,9 +3,9 @@ id: T-VAL-EXIT
 title: "Close VAL: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: VAL
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-val-exit
+claimed_at: 2026-10-11T07:26Z
 size: S
 priority: normal
 depends_on: [T-VAL-01, T-VAL-02, T-VAL-03, T-VAL-04, T-VAL-05, T-VAL-06, T-VAL-07]

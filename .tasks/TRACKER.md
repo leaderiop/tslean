@@ -11,7 +11,7 @@
 | [FLOW](epics/FLOW/README.md) | 9 | 1 | 0 | 0 | 0 | 0 | 21 | 0 | 31 | 75 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 25 | 0 | 36 | 82 % |
-| [VAL](epics/VAL/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 8 | 96 % |
+| [VAL](epics/VAL/README.md) | 0 | 1 | 0 | 0 | 0 | 0 | 7 | 0 | 8 | 96 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 14 | 88 % |
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 13 | 2 | 0 | 0 | 0 | 0 | 30 | 0 | 45 | 70 % |
 | [OUT](epics/OUT/README.md) | 7 | 1 | 0 | 0 | 0 | 0 | 16 | 0 | 24 | 72 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 57 | 8 | 0 | 0 | 0 | 0 | 169 | 0 | 234 | 80 % |
+| **all** | 56 | 9 | 0 | 0 | 0 | 0 | 169 | 0 | 234 | 80 % |
 
 Sizes: S = 137, M = 75, L = 22 · remaining effort ≈ 55 agent-days (S = ½, M = 1½, L = 4).
 
@@ -27,9 +27,7 @@ Sizes: S = 137, M = 75, L = 22 · remaining effort ≈ 55 agent-days (S = ½, M 
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-VAL-EXIT](epics/VAL/tasks/T-VAL-EXIT-val-exit.md) | Close VAL: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms |  | S | process | — |
+_None._
 
 ## 3. External waits
 
@@ -518,7 +516,7 @@ T-FLOW-21 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T
 | [T-VAL-05](epics/VAL/tasks/T-VAL-05-lean-codecs-from-forms.md) | Lean codecs rendered from value forms; thrown values of every encodable type go through them | `done` | impl-VAL-05 | L |  | W11 | T-VAL-04, T-FLOW-05, T-RUN-01, T-P2-55 | D-04, D-10, D-11 | C04.2, C04.5, C04.6 | — |
 | [T-VAL-06](epics/VAL/tasks/T-VAL-06-drt-generator-through-forms.md) | The DRT generator derives inputs through value forms; a declaration without a form is not run, with its oracle refusal text | `done` | impl-T-VAL-06 | M |  | W14 | T-VAL-05, T-CLAIM-04, T-P4-07 | D-04, D-10 | C04.2 | — |
 | [T-VAL-07](epics/VAL/tasks/T-VAL-07-throw-values-admit-tuples.md) | throw-values: tuple throws are encoded and compared with Node, not refused (update the T-VAL-05 fixture and test after T-CHK-06) | `done` | impl-T-VAL-07 | S |  | W31 | T-VAL-05, T-CHK-06, T-PIPE-07 | D-04 | C04.8 | — |
-| [T-VAL-EXIT](epics/VAL/tasks/T-VAL-EXIT-val-exit.md) | Close VAL: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W32 | T-VAL-01, T-VAL-02, T-VAL-03, T-VAL-04, T-VAL-05, T-VAL-06, T-VAL-07 | D-04, D-09, D-10 | — | — |
+| [T-VAL-EXIT](epics/VAL/tasks/T-VAL-EXIT-val-exit.md) | Close VAL: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | impl-val-exit | S |  | W32 | T-VAL-01, T-VAL-02, T-VAL-03, T-VAL-04, T-VAL-05, T-VAL-06, T-VAL-07 | D-04, D-09, D-10 | — | — |
 
 ### [NAME — Lean spelling of a reference](epics/NAME/README.md)
 
