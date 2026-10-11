@@ -25,6 +25,15 @@ touches:
   - "lean/TsLeanCorpus/**"
   - "lean/TsLeanCorpus.lean"
   - "packages/cli/test/golden/corpus.report.digest.json"
+  # amended at implementation under PROTOCOL §6.3 (see the handoff, Deviations 1-2): files the version step and the rule change reach
+  - "spec/components/008-tsl-diagnostics.md"
+  - "fixtures/README.md"
+  - "packages/tsir/test/form-migration.test.ts"
+  - "packages/tsir/test/generate-sample.mjs"
+  - "packages/tsir/test/sample.tsir.json"
+  - "packages/translate/test/constant-calls-function.test.ts"
+  - "packages/translate/test/fixtures/constant-calls-function/refused/input.ts"
+  - "packages/translate/test/fixtures/constant-calls-function/dead-deferred/input.ts"
 kpis: []
 adrs: []
 evidence: []
