@@ -61,4 +61,67 @@ describe("empty tuple never loses the program (T-CHK-20)", () => {
       probeNativeReads(undefined)
     }
   })
+
+  /** Runs one extraction with the scan's first native read panicking (the first node walked is the first
+   * top-level statement), or with no fault when `fault` is false. */
+  async function extractFaulted(dir: string, fault: boolean) {
+    let faulted = 0
+    probeNativeReads(() => {
+      if (!fault || faulted > 0) return
+      const frames = (new Error().stack ?? "").split("\n").slice(1)
+      if (frames.some((frame) => frame.includes("/src/trust.ts"))) {
+        faulted++
+        throw new Error("injected checker panic")
+      }
+    })
+    try {
+      const result = await extractProgram(`${dir}/tsconfig.json`, { repoRoot: repositoryRoot() })
+      return { ...result, faulted }
+    } finally {
+      probeNativeReads(undefined)
+    }
+  }
+
+  /** An unknown node is not a dead end for the walk (T-CHK-23, C09.23 (a)): an `any` value below a node whose
+   * type query panicked is still recorded as an `any` assumption, with the same ids-free spans as when no query
+   * panics, next to the unknown's refusal of the declaration (`TSL-E241`). */
+  it("scan-any: an any below an unanswered node is still recorded, and the declaration is refused", async () => {
+    const dir = `${DIR}/scan-any`
+    const anySpans = (program: Awaited<ReturnType<typeof extractProgram>>["program"]) =>
+      program.modules
+        .flatMap((m) => m.assumptions)
+        .filter((a) => a.k === "any")
+        .map((a) => `${a.span.file}:${a.span.start}-${a.span.end}`)
+        .sort()
+    const clean = await extractFaulted(dir, false)
+    expect(clean.faulted).toBe(0)
+    const expected = anySpans(clean.program)
+    expect(expected.length).toBeGreaterThan(0)
+    const faulted = await extractFaulted(dir, true)
+    expect(faulted.faulted).toBe(1)
+    expect(anySpans(faulted.program)).toEqual(expected)
+    const held = faulted.outcomes.find((o) => o.decl === `v:${dir}/input.ts#held`)
+    expect(held?.status).toBe("refused")
+    expect(held?.codes).toContain("TSL-E241")
+    expect(faulted.program.diagnostics.filter((d) => d.code === "TSL-E241")).toHaveLength(1)
+    expect(faulted.outcomes.find((o) => o.decl === `v:${dir}/input.ts#ok`)?.status).toBe("extracted")
+  })
+
+  /** The extracted-outcome holders of `refuseUnanswered` (T-CHK-23, C09.23 (b)). Every outcome of a statement carries
+   * the whole statement's span, so a class's extracted outcomes (its type, and its method `Held.get`, whose function
+   * has the narrower span of the method) are held by an unknown that is the class statement itself, which no function
+   * or constant span contains: only the outcome loop refuses the class. Without it the class and its method would be
+   * reported extracted though the checker could not answer a node in them. */
+  it("scan-class: an unknown that no function or constant holds still refuses the class that holds it", async () => {
+    const dir = `${DIR}/scan-class`
+    const clean = await extractFaulted(dir, false)
+    expect(clean.outcomes.find((o) => o.decl === `t:${dir}/input.ts#Held`)?.status).toBe("extracted")
+    const faulted = await extractFaulted(dir, true)
+    expect(faulted.faulted).toBe(1)
+    const cls = faulted.outcomes.find((o) => o.decl === `t:${dir}/input.ts#Held`)
+    expect(cls?.status).toBe("refused")
+    expect(cls?.codes).toEqual(["TSL-E241"])
+    expect(faulted.program.diagnostics.find((d) => d.code === "TSL-E241")?.message).toMatch(/so Held(\.get)? is not trusted as free of/)
+    expect(faulted.outcomes.find((o) => o.decl === `v:${dir}/input.ts#ok`)?.status).toBe("extracted")
+  })
 })
