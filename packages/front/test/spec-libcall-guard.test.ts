@@ -78,6 +78,11 @@ describe("findCallRefusal: libCall nodes in spec expressions (T-BLT-23)", () => 
   it("still refuses call and extCall", () => {
     expect(findCallRefusal({ k: "call", callee: tsirId("f"), args: [], ...meta })).toBe("TSL-E214")
     expect(findCallRefusal({ k: "extCall", ext: tsirId("e"), args: [], ...meta })).toBe("TSL-E214")
+    // With call-free arguments the node itself must still refuse (a guard that only looked at empty-argument
+    // calls would pass the tests above).
+    expect(findCallRefusal({ k: "call", callee: tsirId("f"), args: [lit(1)], ...meta })).toBe("TSL-E214")
+    expect(findCallRefusal({ k: "extCall", ext: tsirId("e"), args: [lit(1)], ...meta })).toBe("TSL-E214")
+    expect(findCallRefusal({ k: "libCall", model: "lib:es", form: null as never, receiver: lit(1), args: [lit(2)], ...meta })).toBe("TSL-E214")
   })
 
   it.each(POSITIONS.map(([name, wrap]) => [name, wrap] as const))(
