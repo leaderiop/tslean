@@ -14,7 +14,11 @@
  * so `import("file://${root}/packages/front/src/extract.ts")` and `import(`file://${join(root, "packages/front/src/extract.ts")}`)` resolve) or the package name `@ts-lean/front`. A namespace
  * import or an `import()` that is not destructured counts when the file also spells `extractProgram` in code. The
  * scan sees specifiers inside template literals, because `scripts/check-determinism.mjs` writes its child script as
- * one. Comments are blanked first, so a comment that mentions the name or a path is not an import.
+ * one. Comments are blanked first by a scanner that skips strings, templates and regular-expression literals, so a comment
+ * that mentions the name or a path is not an import and a `"/*"` string hides nothing. Also counted: `export * from` the
+ * front (it re-exports the name unspelled), `require("…")`, a directory import of `packages/front/src`, and an `import(expr)`
+ * with a computed argument in a file that spells both the name and a front extraction path. Not seen: a `createRequire`
+ * handle called as a bare function, and a path built from pieces (no literal to match).
  *
  * A stale allowlist entry (a file that no longer imports the untyped door, or no longer exists) is itself a violation.
  * Exit 1 lists each violation as `file:line: reason`.
@@ -29,7 +33,7 @@ import { pathToFileURL } from "node:url"
 const SOURCE = /\.(?:ts|mts|tsx|mjs|js|cjs)$/
 const NAME = "extractProgram"
 /** The front's untyped extraction entries (without extension), repository-relative. */
-const ENTRIES = ["packages/front/src/extract", "packages/front/src/index", "packages/front/src/lower/module"]
+const ENTRIES = ["packages/front/src/extract", "packages/front/src/index", "packages/front/src/lower/module", "packages/front/src"]
 
 /** The files that may import the untyped door, each with the owner decision (D-07 Decision, T-PIPE-07). The front's
  * own source and tests (`packages/front/**`) are out of scope by path, not listed. */
@@ -84,9 +88,55 @@ const inFront = (file) => file.startsWith("packages/front/")
 const lineOf = (text, index) => text.slice(0, index).split("\n").length
 const blank = (m) => m.replace(/[^\n]/g, " ")
 
-/** `text` with comments blanked (same length, so lines hold). */
+/** `text` with comments blanked (same length, so lines hold). A scanner, not a regex: a `/*` or `//` inside a string, a
+ * template or a regular-expression literal opens no comment (a string `"/*"` before an import must not hide it). */
 export function withoutComments(text) {
-  return text.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/(^|[^:"'`\\])\/\/[^\n]*/g, (m, p) => p + blank(m.slice(p.length)))
+  const out = text.split("")
+  const braces = [] // for each open template: the `{` depth of its current `${…}` hole
+  const blankRange = (from, to) => { for (let k = from; k < to; k++) if (text[k] !== "\n") out[k] = " " }
+  let i = 0
+  let inTemplate = false
+  let prev = "" // the last significant character of code, to tell a regex literal from a division
+  while (i < text.length) {
+    const c = text[i]
+    const next = text[i + 1]
+    if (inTemplate) {
+      if (c === "\\") i += 2
+      else if (c === "`") { inTemplate = false; prev = "`"; i++ }
+      else if (c === "$" && next === "{") { braces.push(0); inTemplate = false; prev = "{"; i += 2 }
+      else i++
+      continue
+    }
+    if (c === "/" && next === "/") { const end = text.indexOf("\n", i); const to = end < 0 ? text.length : end; blankRange(i, to); i = to; continue }
+    if (c === "/" && next === "*") { const end = text.indexOf("*/", i + 2); const to = end < 0 ? text.length : end + 2; blankRange(i, to); i = to; continue }
+    if (c === '"' || c === "'") {
+      i++
+      while (i < text.length && text[i] !== c && text[i] !== "\n") i += text[i] === "\\" ? 2 : 1
+      i++; prev = c
+      continue
+    }
+    if (c === "`") { inTemplate = true; i++; continue }
+    if (c === "/" && (prev === "" || /[(,=:\[!&|?{};+\-*%<>~^]/.test(prev) || /(?:^|[^\w$])(?:return|typeof|case|in|of)$/.test(text.slice(Math.max(0, i - 8), i).trimEnd()))) {
+      // a regular-expression literal: to the unescaped `/` outside a class, on the same line
+      i++
+      let cls = false
+      while (i < text.length && text[i] !== "\n" && (cls || text[i] !== "/")) {
+        if (text[i] === "\\") i++
+        else if (text[i] === "[") cls = true
+        else if (text[i] === "]") cls = false
+        i++
+      }
+      i++; prev = "/"
+      continue
+    }
+    if (braces.length > 0) {
+      if (c === "{") braces[braces.length - 1]++
+      else if (c === "}") { if (braces[braces.length - 1] === 0) { braces.pop(); inTemplate = true; i++; continue } braces[braces.length - 1]-- }
+    }
+    if (!/\s/.test(c)) prev = c
+    i++
+  }
+  return out.join("")
 }
 
 /** Does `spec`, written in `file`, reach one of the front's extraction entries? */
@@ -122,13 +172,30 @@ export function violationsIn(file, text) {
   for (const m of code.matchAll(/\b(?:import|export)\s+(?:type\s+)?([^;"'`()]*?)\s*from\s*(["'`])((?:(?!\2)[^\n])*)\2/g)) {
     if (!reachesFrontExtraction(m[3], file)) continue
     const names = boundNames(m[1])
-    if (names.includes(NAME) || (names.includes("*") && spellsName)) found.push({ line: lineOf(code, m.index), spec: m[3] })
+    // `export * from` re-exports the name without spelling it: it launders the untyped door for every importer
+    const reexportsAll = /^export\b/.test(m[0]) && /^\*(?:\s*as\s+\w+)?$/.test(m[1].trim())
+    if (names.includes(NAME) || (names.includes("*") && spellsName) || reexportsAll) found.push({ line: lineOf(code, m.index), spec: m[3] })
   }
   // [const { a } =] [await] import("x")
   for (const m of code.matchAll(/(?:\{([^{}=]*)\}\s*=\s*)?(?:await\s+)?\bimport\s*\(\s*(["'`])((?:(?!\2)[^\n])*)\2\s*\)/g)) {
     if (!reachesFrontExtraction(m[3], file)) continue
     const names = m[1] === undefined ? [] : boundNames(`{${m[1].replace(/:/g, " as ")}}`)
     if (names.includes(NAME) || (m[1] === undefined && spellsName)) found.push({ line: lineOf(code, m.index), spec: m[3] })
+  }
+  // require("x") and createRequire(…)("x"): CommonJS spelling of the same imports
+  for (const m of code.matchAll(/(?:\{([^{}=]*)\}\s*=\s*)?\brequire\s*\(\s*(["'`])((?:(?!\2)[^\n])*)\2\s*\)/g)) {
+    if (!reachesFrontExtraction(m[3], file)) continue
+    const names = m[1] === undefined ? [] : boundNames(`{${m[1].replace(/:/g, " as ")}}`)
+    if (names.includes(NAME) || (m[1] === undefined && spellsName)) found.push({ line: lineOf(code, m.index), spec: m[3] })
+  }
+  // import(expr) / require(expr) whose argument is not one literal, in a file that spells both the name and a path of
+  // the front's extraction (`import(pathToFileURL(join(root, "packages/front/src/extract.ts")).href)`)
+  const frontPath = /["'`][^"'`\n]*packages\/front\/src\/(?:extract|index|lower\/module)(?:\.[mc]?[jt]s)?["'`]/
+  if (spellsName && frontPath.test(code)) {
+    for (const m of code.matchAll(/\b(?:import|require)\s*\(\s*(?!["'`][^"'`\n]*["'`]\s*\))/g)) {
+      const line = lineOf(code, m.index)
+      if (!found.some((f) => f.line === line)) found.push({ line, spec: "a computed path next to a front extraction path" })
+    }
   }
   return found.sort((a, b) => a.line - b.line).map(({ line, spec }) => `${file}:${line}: ${reason(spec)}`)
 }

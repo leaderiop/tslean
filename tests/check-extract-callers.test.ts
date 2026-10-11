@@ -34,6 +34,15 @@ describe("type-valid extraction gate (scripts/check-extract-callers.mjs, check s
       ["scripts/x.mjs", `const script = \`\n  import { ${NAME} } from "\${repoUrl}/packages/front/src/lower/module.ts"\n\`\n`, "an import written into a generated child script"],
       ["scripts/x.mjs", `const front = await import("../packages/front/src/extract.ts")\nfront.${NAME}("t", {})\n`, "a dynamic import used through the module object"],
       ["packages/cli/test/x.ts", `import * as front from "@ts-lean/front"\nfront.${NAME}("t", {})\n`, "a namespace import used through the namespace"],
+      // reviewer probes (T-PIPE-07 review): laundering and evasion forms
+      ["packages/translate/test/support.ts", `export * from "@ts-lean/front"\n`, "a star re-export of the front"],
+      ["packages/translate/test/support.ts", `export * as front from "../../front/src/extract.ts"\n`, "a namespace re-export of the front"],
+      ["scripts/x.cjs", `const { ${NAME} } = require("../packages/front/src/extract.ts")\n`, "require, destructured"],
+      ["scripts/x.cjs", `const front = require("@ts-lean/front")\nfront.${NAME}("t", {})\n`, "require, used through the module object"],
+      ["packages/translate/test/a.test.ts", imp("../../front/src"), "the front's src directory"],
+      ["scripts/x.mjs", `const p = join(root, "packages/front/src/extract.ts")\nconst { ${NAME} } = await import(pathToFileURL(p).href)\n`, "a computed import next to a front path"],
+      ["packages/translate/test/a.test.ts", `const a = "/*"\n${imp("../../front/src/extract.ts")}const b = "*/"\n`, "an import between two strings holding comment delimiters"],
+      ["packages/translate/test/a.test.ts", `const t = \`x \${"//"}\`\n${imp("@ts-lean/front")}`, "an import after a template with // in a hole"],
     ]
     for (const [file, text, what] of forms) {
       const found = violationsIn(file, text)
@@ -59,6 +68,9 @@ describe("type-valid extraction gate (scripts/check-extract-callers.mjs, check s
       ["packages/smt/src/x.ts", imp("./other.ts")],
       ["packages/smt/src/x.ts", imp("@ts-lean/tsir")],
       ["scripts/x.mjs", `const { ${NAME} } = await import("../vendor/other.ts")\n`],
+      ["scripts/x.cjs", `const { ${NAME} } = require("../vendor/other.ts")\n`],
+      ["scripts/x.mjs", `export * from "./other.ts"\n`],
+      ["scripts/x.mjs", `const m = await import(pathToFileURL(p).href) // no front path, no name\n`],
     ]
     for (const [file, text] of allowed) expect(violationsIn(file, text), `${file}: ${text}`).toEqual([])
   })
@@ -72,6 +84,10 @@ describe("type-valid extraction gate (scripts/check-extract-callers.mjs, check s
       `expect(text).toMatch(/\\b${NAME}\\b/)\n`,
     ]
     for (const text of texts) expect(violationsIn("packages/cli/test/a.test.ts", text), text).toEqual([])
+    // comment delimiters inside strings, templates and regular expressions open no comment
+    expect(withoutComments(`const a = "/*"; b(); const c = "*/"`)).toBe(`const a = "/*"; b(); const c = "*/"`)
+    expect(withoutComments("const r = /\"/g // c\nconst d = a / b // e")).toBe("const r = /\"/g     \nconst d = a / b     ")
+    expect(withoutComments("const t = `a ${ \"//\" + `b ${1} //c` } // d` // real")).toBe("const t = `a ${ \"//\" + `b ${1} //c` } // d`        ")
     expect(withoutComments(`a // x\nb /* y\nz */ c`)).toBe(`a     \nb     \n     c`)
   })
 
