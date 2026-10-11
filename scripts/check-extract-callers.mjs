@@ -40,6 +40,11 @@ export const ALLOWLIST = Object.freeze([
       "owner decision (2): the census measures how much of a foreign corpus extracts, per module, under its own generated tsconfig (`types: []`); that corpus is intentionally not type-valid. Probe at T-PIPE-07 over the 70 qadi core modules with the type-valid door: 8 of 70 are refused TSL-E001 (TS2304 `Cannot find name 'crypto'` at packages/core/src/EvaluationId.ts:27, reached through the import closure), so a refusal would turn those module rows into project refusals and change `.reports/tsl/census/qadi.json`",
   },
   {
+    file: "scripts/check-determinism.mjs",
+    reason:
+      "owner decision (2): the TSIR determinism child extracts the front's `types` fixture (packages/front/test/fixtures/types), which holds an unresolved import on purpose (TS2307 `Cannot find module './gone-module.ts'` at input.ts:2:27, the front's unresolved-module case): the type-valid door refuses the project, and the gate compares the serializer's bytes over exactly that lowering, through the lowering's own door as before",
+  },
+  {
     file: "packages/translate/test/constant-calls-function.test.ts",
     reason:
       "owner decision (2): eight fixtures (dead-array, dead-chain, dead-declarators, dead-direct, dead-ok, dead-operand, dead-record, dead-self) read a constant before its declaration in the same scope, which TypeScript rejects (TS2448 at input.ts:2, TS2454) and JavaScript fails to load: the subject of the test; they alone use the untyped door, the rest of the file extracts type-valid, and the test pins the list against the type-valid door's refusal",

@@ -15,10 +15,13 @@ function runTsirDeterminism() {
   const dirs = [path.join(root, "first"), path.join(root, "second")]
   const repoUrl = `file://${process.cwd()}`
   const runnerScript = `
-    import { extractTypeValid } from "${repoUrl}/packages/cli/src/pipeline/extract.ts"
+    import { extractProgram } from "${repoUrl}/packages/front/src/lower/module.ts"
     import { writeProgram } from "${repoUrl}/packages/front/src/write.ts"
     const [outDir, repoRoot] = process.argv.slice(2)
-    const { program } = await extractTypeValid("packages/front/test/fixtures/types/tsconfig.json", repoRoot)
+    const { program } = await extractProgram(
+      "packages/front/test/fixtures/types/tsconfig.json",
+      { repoRoot },
+    )
     writeProgram(program, outDir)
   `
   const runnerPath = path.join(root, "runner.mjs")
