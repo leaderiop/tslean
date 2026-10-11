@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 25 | 0 | 36 | 68 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 8 | 2 | 0 | 0 | 0 | 0 | 20 | 0 | 30 | 74 % |
+| [FLOW](epics/FLOW/README.md) | 9 | 2 | 0 | 0 | 0 | 0 | 20 | 0 | 31 | 71 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 24 | 0 | 36 | 81 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 8 | 93 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 15 | 0 | 0 | 0 | 0 | 0 | 30 | 0 | 45 | 70 % |
 | [OUT](epics/OUT/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 15 | 0 | 24 | 66 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 62 | 7 | 0 | 0 | 0 | 0 | 163 | 0 | 232 | 77 % |
+| **all** | 63 | 7 | 0 | 0 | 0 | 0 | 163 | 0 | 233 | 77 % |
 
-Sizes: S = 136, M = 74, L = 22 · remaining effort ≈ 61.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 136, M = 75, L = 22 · remaining effort ≈ 63 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -123,6 +123,7 @@ _None._
 | C01.21 | **Ill-typed Lean, no refusal (loud).** A call that omits a trailing optional parameter (`… | T-FLOW-27 (`todo`) | open |
 | C01.22 | **Completeness (sound refusal at translate).** A function declared `void` whose body retu… | T-FLOW-28 (`todo`) | open |
 | C01.23 | **Relation gap (soundness, package callees; also the catalogue's constrained callees).** … | T-FLOW-29 (`todo`) | open |
+| C01.24 | **Completeness (sound refusal).** A callback that returns an exact fresh value and lands … | T-FLOW-30 (`todo`) | open |
 | C02.1 | "Who references which declaration" is recomputed by six untyped JSON walkers, each with i… | T-REF-01 (`done`) | closed |
 | C02.2 | `moduleDependencies` counts only `call` nodes, so a module read only through a `var` refe… | T-REF-01 (`done`) | closed |
 | C02.3 | Throwers and TSL-E507 refusal reach are closed per module, so a call to another module's … | T-REF-01 (`done`) | closed |
@@ -327,7 +328,7 @@ _None._
 - **W17** — T-BLT-08 ✓, T-CLAIM-07 ✓, T-CHK-24 ✓, T-CHK-28, T-OUT-06 ✓
 - **W18** — T-BLT-09 ✓, T-RUN-05 ✓, T-OUT-03 ✓, T-SRC-04 ✓
 - **W19** — T-TRK-12 ✓, T-TRK-22 ✓, T-TRK-25 ✓, T-FLOW-21, T-BLT-11 ✓, T-BLT-12 ✓, T-BLT-22, T-BLT-27 ✓, T-RUN-06 ✓, T-CHK-12 ✓, T-OUT-10 ✓, T-SRC-05 ✓
-- **W20** — T-TRK-27 ✓, T-TRK-31 ✓, T-TRK-34 ✓, T-BLT-14 ✓, T-BLT-28 ✓, T-OUT-07 ✓, T-SRC-EXIT ✓
+- **W20** — T-TRK-27 ✓, T-TRK-31 ✓, T-TRK-34 ✓, T-FLOW-30, T-BLT-14 ✓, T-BLT-28 ✓, T-OUT-07 ✓, T-SRC-EXIT ✓
 - **W21** — T-TRK-28 ✓, T-BLT-15 ✓, T-BLT-29 ✓, T-BLT-30 ✓
 - **W22** — T-TRK-30 ✓, T-RUN-11 ✓, T-CHK-22 ✓, T-OUT-08 ✓
 - **W23** — T-TRK-32 ✓, T-FLOW-16 ✓, T-RUN-12 ✓, T-CHK-31 ✓, T-CHK-32 ✓
@@ -452,7 +453,8 @@ T-FLOW-21 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T
 | [T-FLOW-27](epics/FLOW/tasks/T-FLOW-27-omitted-trailing-optional-argument.md) ★ | A call that omits a trailing optional parameter passes `none` for it (ill-typed Lean, 0 refused) | `todo` | — | S |  | W39 | T-FLOW-26, T-FLOW-17 | D-02 | C01.21 | — |
 | [T-FLOW-28](epics/FLOW/tasks/T-FLOW-28-void-function-discards-optional-void-call.md) | A function declared `void` may discard the value of an optional void call (`(cb?: () => void): void => cb?.()` is refused TSL-E512) | `todo` | — | S |  | W39 | T-FLOW-26, T-FLOW-17 | D-02 | C01.22 | — |
 | [T-FLOW-29](epics/FLOW/tasks/T-FLOW-29-nested-type-parameter-through-constraint.md) | The opaque-site relation relates a type parameter NESTED in a parameter type through its constraint (`xs: ReadonlyArray<T>` with `T extends Len`) | `todo` | — | M | soundness | W37 | T-FLOW-22, T-CHK-25, T-CHK-39, T-CHK-40 | D-02, D-09 | C01.23 | — |
-| [T-FLOW-EXIT](epics/FLOW/tasks/T-FLOW-EXIT-flow-exit.md) | Close FLOW: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W40 | T-FLOW-01, T-FLOW-02, T-FLOW-03, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-07, T-FLOW-08, T-FLOW-09, T-FLOW-10, T-FLOW-11, T-FLOW-12, T-FLOW-13, T-FLOW-14, T-FLOW-15, T-FLOW-16, T-FLOW-17, T-FLOW-18, T-FLOW-19, T-FLOW-20, T-FLOW-21, T-FLOW-22, T-FLOW-23, T-FLOW-24, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-28, T-FLOW-29 | D-02, D-03, D-09, D-10 | — | — |
+| [T-FLOW-30](epics/FLOW/tasks/T-FLOW-30-lambda-result-exactness.md) | Exactness judges a lambda's returned values at a widening function site (a fresh exact literal returned by a map/flatMap callback is accepted) | `todo` | — | M |  | W20 | T-FLOW-21 | D-02 | C01.24 | — |
+| [T-FLOW-EXIT](epics/FLOW/tasks/T-FLOW-EXIT-flow-exit.md) | Close FLOW: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W40 | T-FLOW-01, T-FLOW-02, T-FLOW-03, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-07, T-FLOW-08, T-FLOW-09, T-FLOW-10, T-FLOW-11, T-FLOW-12, T-FLOW-13, T-FLOW-14, T-FLOW-15, T-FLOW-16, T-FLOW-17, T-FLOW-18, T-FLOW-19, T-FLOW-20, T-FLOW-21, T-FLOW-22, T-FLOW-23, T-FLOW-24, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-28, T-FLOW-29, T-FLOW-30 | D-02, D-03, D-09, D-10 | — | — |
 
 ### [REF — Declaration reference graph](epics/REF/README.md)
 
