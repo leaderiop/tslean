@@ -49,7 +49,7 @@ On `main` it returns two kinds of hit, neither a surviving workaround:
 ## Instructions
 1. Rename the constant (two lines), run `pnpm vitest run packages/tsir`.
 2. Re-run the exact gate with `\bretype\b`; it must print nothing.
-3. Confirm `rg -n 'retype' packages/drt packages/smt packages/cli packages/translate packages/tsir` prints nothing (the substring form is clean everywhere except the front's D-09 property).
+3. Confirm `rg -n 'retype' packages/drt/src packages/smt/src packages/cli/src packages/translate/src packages/tsir/src` prints nothing (the substring form is clean in every source tree except the front's D-09 property; `packages/tsir/test/flows.test.ts` has an unrelated test helper named `retype`, and the gate covers `packages/*/src` only).
 
 ## Tests replaced (deleted / moved)
 - **New at the interface:** none (a rename).
@@ -58,7 +58,7 @@ On `main` it returns two kinds of hit, neither a surviving workaround:
 
 ## Acceptance criteria
 - [ ] `rg -n 'SENTINEL_SPELLINGS|unambiguous|\bretype\b|encodingInhabits|tslValueEncoder|ValueTypeContext|stringTyped|sentinelText|UNITS_CACHE|encodeValue|decodeValue' packages/*/src` → no match.
-- [ ] `rg -n 'retype' packages/drt packages/smt packages/cli packages/translate packages/tsir` → no match.
+- [ ] `rg -n 'retype' packages/drt/src packages/smt/src packages/cli/src packages/translate/src packages/tsir/src` → no match.
 - [ ] `pnpm vitest run packages/tsir/test` passes; the golden corpus is unchanged (`git diff --stat` shows no `value.golden.json` change).
 - [ ] `node scripts/check-plan.mjs` exits 0; `pnpm check` exits 0.
 
