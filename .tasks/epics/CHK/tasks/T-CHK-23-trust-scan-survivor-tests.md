@@ -3,9 +3,9 @@ id: T-CHK-23
 title: "Pin the trust scan's unknown-node behaviour: an any below a panicked node is recorded; the outcome-holder refusal is reached or removed"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: impl-T-CHK-23
+claimed_at: 2026-10-11T05:48:12Z
 size: S
 priority: normal
 depends_on: [T-CHK-20, T-CHK-12, T-PIPE-07, T-OUT-05, T-FLOW-11, T-CHK-16]
