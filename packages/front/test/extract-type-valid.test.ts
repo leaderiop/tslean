@@ -81,6 +81,20 @@ describe("extractTypeValid refuses an ill-typed project before lowering anything
     expect((error as ProjectErrors).errors.map((e) => e.code)).toEqual(["TSL-E005"])
   })
 
+  it("TSL-E003: a project the loader could not open is a ProjectErrors, not a program with no modules", async () => {
+    const dir = project(WELL_TYPED)
+    // control: the untyped door resolves with an empty program and the located refusal
+    const untyped = await extractProgram("missing/tsconfig.json", { repoRoot: dir })
+    expect(untyped.program.modules).toEqual([])
+    expect(untyped.program.diagnostics.map((d) => d.code)).toEqual(["TSL-E003"])
+    const error = await extractTypeValid("missing/tsconfig.json", { repoRoot: dir }).then(
+      () => undefined,
+      (e: unknown) => e,
+    )
+    expect(error).toBeInstanceOf(ProjectErrors)
+    expect((error as ProjectErrors).errors.map((e) => e.code)).toEqual(["TSL-E003"])
+  })
+
   it("assertTypeValid is the same check as an onLoaded observer of the internal door", async () => {
     await expect(extractProgram("tsconfig.json", { repoRoot: project(ILL_TYPED), onLoaded: assertTypeValid })).rejects.toBeInstanceOf(ProjectErrors)
     await expect(extractProgram("tsconfig.json", { repoRoot: project(WELL_TYPED), onLoaded: assertTypeValid })).resolves.toBeDefined()
