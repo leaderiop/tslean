@@ -6,13 +6,28 @@ lane: adapters
 status: todo
 owner: null
 claimed_at: null
-size: M
+size: L
 priority: normal
-depends_on: [T-P5-02, T-P5-03a, T-P5-01b, T-P2-09, T-P3-08]
+depends_on: [T-P5-02, T-P5-03a, T-P5-01b, T-P2-09, T-P3-08, T-CHK-25, T-CHK-37, T-CHK-39, T-CHK-45, T-OUT-16, T-OUT-17, T-TRK-14, T-TRK-16, T-TRK-29, T-FLOW-24, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-28, T-BLT-21, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-BLT-35, T-PIPE-07, T-CHK-28, T-CHK-38, T-OUT-14, T-OUT-19, T-OUT-20, T-OUT-21, T-OUT-23]
 human_gate: null
 touches:
-  - "packages/translate/src/adapters/effect.ts"
-  - "packages/translate/src/emit.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/stmt.ts"
+  - "packages/translate/src/funs.ts"
+  - "packages/translate/src/types.ts"
+  - "packages/translate/src/convert.ts"
+  - "packages/translate/src/program.ts"
+  - "packages/translate/src/translation.ts"
+  - "packages/front/src/adapters/effect.ts"
+  - "packages/translate/test/gen-type-arguments.test.ts"
+  - "packages/translate/test/fixtures/gen-type-arguments/**"
+  - "packages/translate/test/effect-gen-emission.test.ts"
+  - "packages/translate/test/fixtures/effect-gen-emission/**"
+  - "vitest.config.ts"
+  - "spec/components/011-effect-adapter.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
+  - "packages/cli/test/golden/corpus.report.digest.json"
   - "lean/TsLeanCorpus/**"
   - "fixtures/golden/tsir/**"
   - "packages/front/src/lower/module.ts"
@@ -24,13 +39,20 @@ evidence: []
 
 # T-P5-03b — Translator Effect adapter and corpus regeneration
 
-> **Status:** `todo` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `todo` · **Size:** L · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-02](T-P5-02-effect-adapter-front.md), [T-P5-03a](T-P5-03a-effect-lean-model.md), [T-P5-01b](T-P5-01b-effect-spec-clarifications.md), [T-P2-09](../../P2-translator/tasks/T-P2-09-corpus-lean.md), [T-P3-08](../../P3-ownership/tasks/T-P3-08-ownership-integration.md)
 > **Unblocks:** [T-P5-04a](T-P5-04a-effect-proof-port-a.md), [T-P5-04b](T-P5-04b-effect-proof-port-b.md), [T-P5-04c](T-P5-04c-effect-proof-port-c.md), [T-P5-04d](T-P5-04d-effect-proof-port-d.md), [T-P5-04e](T-P5-04e-effect-proof-port-e.md)
 
 ## Goal
 
 The translator emits Effect TSIR (`genBlock`, `lib` Effect types, ports) into `EffM`, replacing the P2 opaque placeholders. The corpus is regenerated and builds.
+
+## Plan note (2026-10-11, PROTOCOL §6.3)
+
+- Size is closer to **L**. `packages/translate/src/emit.ts` and `packages/translate/src/adapters/` do not exist: the emission files are `packages/translate/src/{expr,stmt,funs,types,convert,program,translation}.ts`, with `packages/front/src/lower/module.ts` and `packages/front/src/adapters/effect.ts` on the front side. Also touched: the translate tests and fixtures, deliberately named (no `packages/translate/test/**` glob, which would serialize every translate test task behind this one; new test files beyond these are amended under §6.3) (the `gen-type-arguments/blocks.ts` rows must move into the Node-vs-Lean `#guard` list), `vitest.config.ts` (`SPAWNING_TESTS`), spec 011 §10 emission rows and 008 E400 (`spec/components/011-effect-adapter.md`; a CCR is needed), the TSIR goldens, the Lean corpus and the report digest.
+- The 10 withheld declarations come back: `authorize`, `resolveAttribute`, `transfer`, `processPayment`, `lookupName`, `checkout`, `activate`, `signatureCount`, `Directory.findUser`, `SignatureHistory.signaturesFor`. List each status change.
+- A call of a fallible plain function inside a `gen` body must lift to `EffFault.die` or be refused, never to `fail`.
+- Ordered LAST among the tasks that touch `lower/module.ts` (T-CHK-25, T-CHK-37, T-CHK-39, T-CHK-45, T-OUT-16) and `translate/src/funs.ts` (T-OUT-17), by this task's `depends_on`, so those small tasks are not delayed behind it. `ccr` is left to the claim (CCR-EL-235; T-P3-13's claim takes CCR-EL-234).
 
 ## Why
 

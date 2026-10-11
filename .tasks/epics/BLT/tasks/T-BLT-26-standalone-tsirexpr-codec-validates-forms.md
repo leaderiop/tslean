@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-BLT-08, T-BLT-24, T-CHK-25]
+depends_on: [T-BLT-08, T-BLT-24, T-CHK-25, T-P3-13]
 human_gate: null
 touches:
   - "packages/tsir/src/schema.ts"
