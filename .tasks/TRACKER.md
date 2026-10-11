@@ -10,7 +10,7 @@
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 9 | 1 | 0 | 0 | 0 | 0 | 21 | 0 | 31 | 75 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 24 | 0 | 36 | 81 % |
+| [BLT](epics/BLT/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 25 | 0 | 36 | 82 % |
 | [VAL](epics/VAL/README.md) | 1 | 1 | 0 | 0 | 0 | 0 | 6 | 0 | 8 | 93 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 14 | 88 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 13 | 2 | 0 | 0 | 0 | 0 | 30 | 0 | 45 | 70 % |
 | [OUT](epics/OUT/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 15 | 0 | 24 | 66 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 59 | 9 | 0 | 0 | 0 | 0 | 166 | 0 | 234 | 79 % |
+| **all** | 59 | 8 | 0 | 0 | 0 | 0 | 167 | 0 | 234 | 79 % |
 
-Sizes: S = 137, M = 75, L = 22 · remaining effort ≈ 57.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 137, M = 75, L = 22 · remaining effort ≈ 57 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -149,7 +149,7 @@ _None._
 | C03.18 | Stale names after T-BLT-05: the `reflective-reads` fixture comment says "The `REFLECTIVE_… | T-BLT-20 (`done`) | closed |
 | C03.19 | Test gap. T-BLT-07 deleted `libcall-rows.test.ts` and with it the pins that specific regi… | T-BLT-21 (`todo`) | open |
 | C03.20 | Evidence gap. The `pkg:` libCall `form: null` goldens (T-BLT-18) live in `packages/tsir/t… | T-BLT-22 (`todo`) | open |
-| C03.21 | Soundness-adjacent latent fragility. `findCallRefusal` does not reject `libCall` nodes in… | T-BLT-23 (`claimed`) | open |
+| C03.21 | Soundness-adjacent latent fragility. `findCallRefusal` does not reject `libCall` nodes in… | T-BLT-23 (`done`) | closed |
 | C03.22 | Latent type confusion. `lower/expr.ts#typeAt` casts a lowering `Diagnostic` to `TsirType`… | T-BLT-24 (`todo`) | open |
 | C03.23 | Ill-typed Lean (loud, not silent). The `Set.new:array` accepts rule does not compare the … | T-BLT-24 (`todo`) | open |
 | C03.24 | Coverage gap. The Map entries form refuses enum and literal-union keys (`new Map<Color, V… | T-BLT-25 (`todo`) | open |
@@ -337,7 +337,7 @@ _None._
 - **W25** — T-CHK-13 ✓, T-CHK-34 ✓, T-OUT-11 ✓, T-OUT-12 ✓
 - **W26** — T-FLOW-18 ✓, T-PIPE-06 ✓, T-CHK-36 ✓, T-OUT-13 ✓
 - **W27** — T-TRK-03 ✓, T-CHK-16 ✓, T-OUT-15 ✓
-- **W28** — T-TRK-19 ✓, T-BLT-23, T-RUN-09 ✓, T-CHK-14 ✓, T-OUT-18 ✓
+- **W28** — T-TRK-19 ✓, T-BLT-23 ✓, T-RUN-09 ✓, T-CHK-14 ✓, T-OUT-18 ✓
 - **W29** — T-CLAIM-09, T-CHK-15 ✓, T-OUT-17 ✓
 - **W30** — T-FLOW-22 ✓, T-RUN-13, T-PIPE-07 ✓, T-CLAIM-10, T-OUT-16
 - **W31** — T-TRK-14, T-TRK-26, T-TRK-35, T-VAL-07, T-CLAIM-EXIT, T-CHK-23, T-CHK-25, T-CHK-40, T-OUT-20
@@ -490,7 +490,7 @@ T-FLOW-21 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T
 | [T-BLT-20](epics/BLT/tasks/T-BLT-20-stale-realm-and-reflective-names.md) | Reword the stale REFLECTIVE_READERS comment in the reflective-reads fixture and the local REALM_REFUSED_IDS name in builtins-lib.test.ts | `done` | impl-T-BLT-20 | S |  | W13 | T-BLT-17, T-P0-67 | D-03 | C03.18 | — |
 | [T-BLT-21](epics/BLT/tasks/T-BLT-21-opaque-entries-pin.md) | A catalogue-level pin that the formerly pinned opaque built-ins stay opaque: no form, an opaque external from the facade/translator, one real-Lean elaboration | `todo` | — | S |  | W33 | T-BLT-07, T-BLT-09, T-TRK-14, T-TRK-16, T-PIPE-07, T-OUT-16 | D-03 | C03.19 | — |
 | [T-BLT-22](epics/BLT/tasks/T-BLT-22-pkg-goldens-follow-the-e400-gate.md) | When T-P5-03b lifts the TSL-E400 gate, move or supersede the pkg: libCall adapter goldens into the corpus and re-point their tests | `todo` | — | S |  | W19 | T-BLT-08, T-BLT-18, T-CHK-11, T-P5-03b, T-RUN-05, T-P3-13 | D-03 | C03.20 | — |
-| [T-BLT-23](epics/BLT/tasks/T-BLT-23-spec-libcall-guard.md) | Guard libCall nodes in spec expressions: findCallRefusal refuses them by kind (or accepts them deliberately), with a test | `claimed` | impl-blt-23 | S | soundness | W28 | T-BLT-18, T-RUN-05, T-P3-13, T-SRC-05, T-CHK-16 | D-03 | C03.21 | — |
+| [T-BLT-23](epics/BLT/tasks/T-BLT-23-spec-libcall-guard.md) | Guard libCall nodes in spec expressions: findCallRefusal refuses them by kind (or accepts them deliberately), with a test | `done` | impl-blt-23 | S | soundness | W28 | T-BLT-18, T-RUN-05, T-P3-13, T-SRC-05, T-CHK-16 | D-03 | C03.21 | — |
 | [T-BLT-24](epics/BLT/tasks/T-BLT-24-constructor-forms-refusals-by-kind.md) ★ | Constructor forms refuse by kind: typeAt returns an explicit refusal, Set.new:array compares element types, and TSL-E205 names the argument kind | `todo` | — | S | soundness | W32 | T-BLT-08, T-FLOW-17, T-CHK-13, T-CHK-25, T-RUN-05 | D-03 | C03.22, C03.23, C03.26 | — |
 | [T-BLT-25](epics/BLT/tasks/T-BLT-25-map-empty-annotation-and-enum-keys.md) ★ | Constructor forms in Lean: annotate the empty Map/Set so Lean synthesizes the key type, and decide enum and literal-union keys of the entries form | `todo` | — | S |  | W33 | T-BLT-08, T-BLT-24, T-FLOW-16, T-FLOW-17, T-BLT-12, T-BLT-14, T-BLT-15, T-CHK-25, T-OUT-03, T-OUT-08, T-RUN-05 | D-03 | C03.24, C03.25 | — |
 | [T-BLT-26](epics/BLT/tasks/T-BLT-26-standalone-tsirexpr-codec-validates-forms.md) | The exported standalone TsirExpr codec runs validateForms (or is not exported), with a test | `todo` | — | S |  | W33 | T-BLT-08, T-BLT-24, T-CHK-25, T-P3-13 | D-03 | C03.27 | — |
