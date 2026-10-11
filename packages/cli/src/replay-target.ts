@@ -130,10 +130,11 @@ export interface ReplayTargetOptions {
    * for a declaration the table does not know (then `drtFunctionOf(request)`); `skipLean` runs the TypeScript side
    * and skips the Lean side with that reason, verbatim. Default: every function is derived. */
   readonly functions?: (fnId: string, request: ReplayRequest) => DrtFunction | { readonly refused: string } | { readonly skipLean: string } | undefined
-  /** Lazy: called at most once, at the first attempt that can reach the Lean side. `{ unavailable }` is the reason
+  /** Lazy: called at most once, at the first attempt that can reach the Lean side (it may be asynchronous: `analyze`'s
+   * build does not block the event loop, T-RUN-09). `{ unavailable }` is the reason
    * every Lean side is then `skipped` (the oracle did not build, the toolchain is missing, a project has no oracle).
    * Default: no oracle (every Lean side is skipped). */
-  readonly oracle?: (scope: string) => OracleCommand | { readonly unavailable: string }
+  readonly oracle?: (scope: string) => OracleCommand | { readonly unavailable: string } | Promise<OracleCommand | { readonly unavailable: string }>
   /** Which oracle a request asks: requests of the same scope share one probe and one oracle process, and
    * `oracle` is called once per scope. Default: one scope, `""`. `analyze` has two: the analyzed program, and the
    * bench's scratch modules, which have an oracle of their own. */

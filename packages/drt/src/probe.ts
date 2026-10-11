@@ -21,8 +21,10 @@ import type { DrtCase, DrtFunction, OracleCommand } from "./run.ts"
 /** Where the oracle comes from: a built executable, a reason there is none (every Lean side is then
  * `skipped` with that reason), or either of those on demand. The thunk is called at most once, and
  * only when some call reaches the Lean side (no refusal, every argument encodable), so a corpus
- * run builds `tsl-oracle` only when a replay can use it. */
-export type OracleSource = OracleCommand | { readonly unavailable: string } | (() => OracleCommand | { readonly unavailable: string })
+ * run builds `tsl-oracle` only when a replay can use it. A thunk may be asynchronous (T-RUN-09: `analyze` builds the oracle
+ * without blocking the event loop, so a signal is handled while `lake` runs); every call that reaches the Lean side
+ * while it is pending waits for the same build. */
+export type OracleSource = OracleCommand | { readonly unavailable: string } | (() => OracleCommand | { readonly unavailable: string } | Promise<OracleCommand | { readonly unavailable: string }>)
 
 export interface ProbeEnv {
   readonly codec: ValueCodec
@@ -88,18 +90,24 @@ export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "pe
     return runner
   }
 
+  let sourcing: Promise<OracleCommand | { readonly unavailable: string }> | undefined
+
   /** The oracle process, or why there is none. */
-  const oracleOf = (): OracleProcess | { readonly unavailable: string } => {
+  const oracleOf = async (): Promise<OracleProcess | { readonly unavailable: string }> => {
     if (oracle !== null) return oracle
     if (source === undefined) {
-      try {
-        source = typeof env.oracle === "function" ? env.oracle() : env.oracle
-      } catch (failure) {
-        source = { unavailable: messageOf(failure) }
-      }
+      sourcing ??= (async () => {
+        try {
+          return typeof env.oracle === "function" ? await env.oracle() : env.oracle
+        } catch (failure) {
+          return { unavailable: messageOf(failure) }
+        }
+      })()
+      source = await sourcing
     }
     if ("unavailable" in source) return source
-    oracle = new OracleProcess(source, env.timeoutMs)
+    if (closed) return { unavailable: "the probe was closed" }
+    oracle ??= new OracleProcess(source, env.timeoutMs)
     return oracle
   }
 
@@ -110,10 +118,9 @@ export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "pe
     const skipped = fn.refused === null ? skip : `no oracle entry: ${fn.refused}`
     if (skipped !== null) lean = Promise.resolve({ k: "skipped", reason: skipped })
     else {
-      const o = oracleOf()
-      lean = "unavailable" in o
-        ? Promise.resolve({ k: "skipped", reason: o.unavailable })
-        : o.ask([c.request]).then((answers): LeanSide => ({ k: "answered", answer: answers[0]! }))
+      lean = oracleOf().then((o): Promise<LeanSide> | LeanSide =>
+        "unavailable" in o ? { k: "skipped", reason: o.unavailable } : o.ask([c.request]).then((answers): LeanSide => ({ k: "answered", answer: answers[0]! })),
+      )
     }
     const call = { ...nodeCall(fn, c, env.codec), args: [...tsArgs] }
     const [leanSide, outcomes] = await Promise.all([lean, runner.run([call])])

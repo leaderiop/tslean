@@ -27,3 +27,19 @@ declare module "node:fs" {
   export function mkdirSync(path: string, options?: { readonly recursive?: boolean }): unknown
   export function realpathSync(path: string): string
 }
+
+// T-RUN-09: the bounded and interruptible oracle build.
+declare module "node:fs" {
+  export function rmSync(path: string, options: { readonly recursive?: boolean; readonly force?: boolean; readonly maxRetries?: number; readonly retryDelay?: number }): void
+}
+
+declare module "node:child_process" {
+  export interface CliSpawnResult {
+    readonly pid?: number
+  }
+  export function spawnSync(
+    command: string,
+    args: readonly string[],
+    options: { readonly cwd?: string; readonly encoding: "utf8"; readonly maxBuffer?: number; readonly timeout?: number; readonly killSignal?: string; readonly detached?: boolean },
+  ): CliSpawnResult
+}

@@ -77,6 +77,10 @@ declare const process: {
   readonly env: Readonly<Record<string, string | undefined>>
   cwd(): string
   hrtime: { readonly bigint: () => bigint }
+  readonly pid: number
+  kill(pid: number, signal?: string | number): true
+  on(signal: string, listener: () => void): unknown
+  removeListener(signal: string, listener: () => void): unknown
   exit(code: number): never
   readonly stdout: { write(chunk: string, callback: () => void): boolean }
   readonly stderr: { write(chunk: string, callback: () => void): boolean }

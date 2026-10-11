@@ -1,10 +1,13 @@
+import { rmSync, statSync } from "node:fs"
+import { dirname, join } from "node:path"
 import type { OracleCommand } from "@ts-lean/drt"
 import { translate } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import { writeLeanTree } from "../corpus.ts"
-import { prepareWorkspace, processToolchain, readLakefile, resolveLake } from "../lean/index.ts"
+import { prepareWorkspace, readLakefile } from "../lean/index.ts"
 import type { LeanToolchain } from "../lean/index.ts"
-import { buildOracle, isOracleCommand, toolchainProblem } from "./drt-corpus.ts"
+import { boundedToolchain, buildOracle, buildOracleAsync, isOracleCommand, noRepositoryReason, toolchainProblem } from "./drt-corpus.ts"
+import type { OracleBuildOptions } from "./drt-corpus.ts"
 import { PROJECT_LEAN_ROOT } from "./layout.ts"
 
 /** The oracle of an analyzed program (D-06 Decision 6, D-07 Decision 2): the program's own translation, the
@@ -28,12 +31,8 @@ export const unavailableBecause = (lines: readonly string[]): { readonly unavail
 })
 
 /** Translates `program` (as ONE program, under {@link PROJECT_LEAN_ROOT}), writes the module and oracle files into
- * `dir`, prepares `dir` as a generated workspace with a `tsl-oracle` executable stanza and builds it through `tc`.
- * Returns the executable, or why there is none (`oracle unavailable: ...`: a repository that is not one, a program the
- * translator refuses, a workspace that is not a generated one, a toolchain that is missing or the wrong version, a Lean
- * build that fails, with its first error). A failing build is data, never a throw; only an error that is none of
- * these (a bug in the adapter) propagates. `dir` is the caller's: it is not removed here. */
-export function buildProgramOracle(tc: LeanToolchain, program: OracleProgram, dir: string): OracleCommand | { readonly unavailable: string } {
+ * `dir` and prepares `dir` as a generated workspace with a `tsl-oracle` executable stanza: why there is no oracle yet, or `null`. */
+function prepareProgramOracle(program: OracleProgram, dir: string): { readonly unavailable: string } | null {
   let packageName: string | null
   let hasTsLean: boolean
   try {
@@ -41,7 +40,7 @@ export function buildProgramOracle(tc: LeanToolchain, program: OracleProgram, di
     packageName = lakefile.name
     hasTsLean = lakefile.libraries.some((l) => l.name === "TsLean")
   } catch {
-    return unavailableBecause([`--root ${program.repository} has no lakefile.toml (it must be this repository, which provides TsLean)`])
+    return unavailableBecause([noRepositoryReason(program.repository)])
   }
   if (packageName === null || !hasTsLean) return unavailableBecause([`--root ${program.repository}: its lakefile.toml does not declare the TsLean library`])
   const root = PROJECT_LEAN_ROOT
@@ -61,17 +60,121 @@ export function buildProgramOracle(tc: LeanToolchain, program: OracleProgram, di
   } catch (error) {
     return unavailableBecause([error instanceof Error ? error.message : String(error)])
   }
+  return null
+}
+
+/** Translates `program` (as ONE program, under {@link PROJECT_LEAN_ROOT}), writes the module and oracle files into
+ * `dir`, prepares `dir` as a generated workspace with a `tsl-oracle` executable stanza and builds it through `tc`.
+ * Returns the executable, or why there is none (`oracle unavailable: ...`: a repository that is not one, a program the
+ * translator refuses, a workspace that is not a generated one, a toolchain that is missing or the wrong version, a Lean
+ * build that fails, with its first error). A failing build is data, never a throw; only an error that is none of
+ * these (a bug in the adapter) propagates. `dir` is the caller's: it is not removed here. */
+export function buildProgramOracle(tc: LeanToolchain, program: OracleProgram, dir: string): OracleCommand | { readonly unavailable: string } {
+  const unavailable = prepareProgramOracle(program, dir)
+  if (unavailable !== null) return unavailable
   const built = buildOracle(tc, dir)
   if (isOracleCommand(built)) return built
   return unavailableBecause(built.detail.split("\n"))
 }
 
-/** {@link buildProgramOracle} through the real toolchain (`lake`, found as everywhere else): a missing or mismatched
- * toolchain, or any error the build raises, is the reason there is no oracle, never a throw (the analyze run goes on). */
-export function processProgramOracle(program: OracleProgram, dir: string): OracleCommand | { readonly unavailable: string } {
+/** {@link buildProgramOracle} that does not block the event loop (`analyze`'s way: a signal interrupts it, and
+ * `signal` stops the build). An interrupted build rejects. */
+export async function buildProgramOracleAsync(tc: LeanToolchain, program: OracleProgram, dir: string, options: { readonly signal?: AbortSignal } = {}): Promise<OracleCommand | { readonly unavailable: string }> {
+  const unavailable = prepareProgramOracle(program, dir)
+  if (unavailable !== null) return unavailable
+  const built = await buildOracleAsync(tc, dir, options)
+  if (isOracleCommand(built)) return built
+  return unavailableBecause(built.detail.split("\n"))
+}
+
+/** {@link buildProgramOracle} through the real toolchain (`lake`, found as everywhere else), bounded
+ * (`options.timeoutSeconds`, else `--oracle-build-timeout` / the environment / the default of `drt-corpus.ts`): a missing
+ * or mismatched toolchain, a build that outlived the bound (`oracle build timed out after <N>s`, the lake it started
+ * killed), or any error the build raises, is the reason there is no oracle, never a throw (the analyze run goes on). */
+export function processProgramOracle(program: OracleProgram, dir: string, options: OracleBuildOptions = {}): OracleCommand | { readonly unavailable: string } {
   try {
-    return buildProgramOracle(processToolchain(resolveLake()), program, dir)
+    return buildProgramOracle(boundedToolchain(options.timeoutSeconds), program, dir)
   } catch (error) {
     return unavailableBecause([toolchainProblem(error) ?? (error instanceof Error ? error.message : String(error))])
+  }
+}
+
+/** {@link processProgramOracle} that does not block the event loop: what `analyze` runs, so SIGINT and SIGTERM are
+ * handled while `lake` runs. Rejects only when `options.signal` aborted the build. */
+export async function processProgramOracleAsync(program: OracleProgram, dir: string, options: OracleBuildOptions = {}): Promise<OracleCommand | { readonly unavailable: string }> {
+  try {
+    return await buildProgramOracleAsync(boundedToolchain(options.timeoutSeconds), program, dir, options.signal === undefined ? {} : { signal: options.signal })
+  } catch (error) {
+    if (options.signal?.aborted === true) throw error
+    return unavailableBecause([toolchainProblem(error) ?? (error instanceof Error ? error.message : String(error))])
+  }
+}
+
+const isFile = (path: string): boolean => statSync(path, { throwIfNoEntry: false })?.isFile() === true
+
+/** The repository `analyze` builds oracles in when `--root` is not given: the nearest ancestor of `cwd` (itself
+ * included) holding a `lakefile.toml` or `lakefile.lean`, else `cwd` (the build then reports `--root <cwd> has no
+ * lakefile.toml`, naming the flag). */
+export function defaultRepositoryRoot(cwd: string): string {
+  for (let dir = cwd; ; dir = dirname(dir)) {
+    if (isFile(join(dir, "lakefile.toml")) || isFile(join(dir, "lakefile.lean"))) return dir
+    if (dirname(dir) === dir) return cwd
+  }
+}
+
+/** Removes a directory tree, retrying while a killed process is still releasing files in it; absent is fine. */
+export const removeTree = (dir: string): void => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
+
+/** What {@link installInterruptCleanup} hands the run. */
+export interface InterruptGuard {
+  /** Aborted on SIGINT/SIGTERM: pass it to the oracle builds, which kill the `lake` they started. */
+  readonly signal: AbortSignal
+  /** A directory to remove if the run is interrupted (removing it again is harmless). */
+  track(dir: string): void
+  /** Something to close first if the run is interrupted (the replay target's runners and oracle process). */
+  onInterrupt(close: () => void): void
+  /** Removes the handlers (the run ended normally or with an error). */
+  dispose(): void
+}
+
+/** SIGINT and SIGTERM for the duration of a run (T-RUN-09): the signal aborts the builds in flight (their `lake` is
+ * killed), closes what {@link InterruptGuard.onInterrupt} registered, removes every tracked directory, removes the
+ * handlers and re-raises the signal, so the process ends with the signal's own status. A handler runs only while the
+ * event loop does: the oracle build is asynchronous for exactly that reason. SIGKILL cannot be handled and leaks the
+ * workspace (documented in `docs/cli.md`). */
+export function installInterruptCleanup(): InterruptGuard {
+  const abort = new AbortController()
+  const dirs = new Set<string>()
+  const closers: Array<() => void> = []
+  const signals = ["SIGINT", "SIGTERM"] as const
+  const dispose = (): void => {
+    for (const s of signals) process.removeListener(s, handlers[s])
+  }
+  const handler = (signal: string): void => {
+    abort.abort()
+    for (const close of closers.splice(0)) {
+      try {
+        close()
+      } catch {
+        // closing is best effort: the process is ending
+      }
+    }
+    for (const dir of dirs) {
+      try {
+        removeTree(dir)
+      } catch {
+        // a directory that cannot be removed is reported by the leak, not by a second failure
+      }
+    }
+    dispose()
+    process.kill(process.pid, signal)
+  }
+  const handlers = { SIGINT: () => handler("SIGINT"), SIGTERM: () => handler("SIGTERM") }
+  for (const s of signals) process.on(s, handlers[s])
+  return {
+    signal: abort.signal,
+    track: (dir) => void dirs.add(dir),
+    onInterrupt: (close) => void closers.push(close),
+    dispose,
   }
 }

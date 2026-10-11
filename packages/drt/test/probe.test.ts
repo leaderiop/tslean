@@ -227,6 +227,42 @@ describe("the differential probe (T-RUN-03, D-06 Decision 6)", () => {
     }
   }, 60000)
 
+  it("an asynchronous oracle thunk is awaited and called at most once, however many calls wait for it; one that rejects is an unavailable oracle (T-RUN-09)", async () => {
+    let calls = 0
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolveGate) => (release = resolveGate))
+    const slow = openDifferentialProbe(env({ oracle: async () => { calls += 1; await gate; return oracle } }), "per-call")
+    try {
+      const pending = [slow.run(fn("inc"), [1]), slow.run(fn("inc"), [2])]
+      // Both calls reached the Lean side while the build is still pending: nothing answered, one build asked for.
+      await new Promise((r) => setTimeout(r, 200))
+      expect(calls).toBe(1)
+      release()
+      const [a, b] = await Promise.all(pending)
+      for (const run of [a!, b!]) {
+        expect(run.lean.k).toBe("answered")
+        expect(run.verdict).toMatchObject({ bucket: "agree" })
+      }
+      expect(calls).toBe(1)
+    } finally {
+      slow.close()
+    }
+    const rejecting = openDifferentialProbe(env({ oracle: async () => { throw new Error("build interrupted") } }), "per-call")
+    try {
+      expect((await rejecting.run(fn("inc"), [1])).lean).toEqual({ k: "skipped", reason: "build interrupted" })
+    } finally {
+      rejecting.close()
+    }
+    // A probe closed while the build is pending starts no oracle process.
+    let started = false
+    const lateGate = new Promise<void>((resolveGate) => setTimeout(resolveGate, 300))
+    const closing = openDifferentialProbe(env({ oracle: async () => { await lateGate; started = true; return oracle } }), "per-call")
+    const run = closing.run(fn("inc"), [1])
+    closing.close()
+    expect((await run).lean.k).toBe("skipped")
+    expect(started).toBe(true)
+  }, 60000)
+
   it("never rejects: an oracle that cannot start is a crash (outside), a thunk that throws is an unavailable oracle, a closed probe answers data", async () => {
     const dead = openDifferentialProbe(env({ oracle: { command: join(dir, "does-not-exist"), args: [], cwd: dir } }), "per-call")
     try {

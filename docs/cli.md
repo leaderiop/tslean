@@ -37,7 +37,7 @@ the two versions), and writes no report. Install elan or set `TSL_LAKE`.
 
 `ts-lean analyze [--bench] [--project <tsconfig>] [--out <file>] [--depth n]
 [--timeout ms] [--oracle <exe>] [--lean-replay auto|off] [--root <dir>]
-[--keep-workspace]` solves each
+[--oracle-build-timeout <seconds>] [--keep-workspace]` solves each
 function's queries and replays every counterexample before it is reported
 (a replay is the only way to REFUTED). Every replay attempt asks **both
 sides**, the real TypeScript and the Lean oracle; the Lean side adds
@@ -55,7 +55,7 @@ information and never changes a verdict.
   the first replay that can reach it (so nothing is built when no
   counterexample reaches replay, and `--lean-replay off` builds nothing):
   - corpus mode (no `--project`): the repository's own `tsl-oracle`
-    (`lake build tsl-oracle` in `--root`, default `.`);
+    (`lake build tsl-oracle` in `--root`);
   - `--project <tsconfig>`: the translation of the analyzed program (every
     module, as one program), written with its generated oracle into a
     temporary Lake workspace (the generated workspace of `verify --project`,
@@ -71,6 +71,25 @@ information and never changes a verdict.
   error>"` and the run goes on (exit 0, verdicts unchanged). A scratch
   directory never appears in the report (it reads `<workspace>` or
   `<bench>`).
+- **The build is bounded.** Each `lake` call of an oracle build (the version
+  check and `lake build tsl-oracle`) has a bound: 1800 seconds by default
+  (about thirty times a cold build on a loaded machine), set by
+  `--oracle-build-timeout <seconds>` (a positive number, fractions allowed) or,
+  when the flag is absent, by the environment variable
+  `TSL_ORACLE_BUILD_TIMEOUT` (seconds; an invalid value is a usage error, exit
+  2, as is an invalid flag). A build that outlives it is killed (the `lake` the
+  run started and its process group, SIGTERM and then SIGKILL after two
+  seconds; never a pattern kill) and every Lean side that needed it is
+  `skipped: "oracle unavailable: oracle build timed out after <N>s"`, with the
+  exit status, verdicts and report of any other unavailable oracle (the
+  report is deterministic: `<N>` is the bound as given).
+- **Interrupts.** The build runs without blocking the process, so SIGINT and
+  SIGTERM are handled while it runs: the run kills the `lake` it started,
+  removes every `tslean-*` workspace and scratch directory it created
+  (`--keep-workspace` keeps the generated oracle workspaces, as at a normal
+  end), writes no report and ends with the signal's own status (130 for
+  SIGINT, 143 for SIGTERM in a shell). SIGKILL cannot be handled and leaves its
+  `tslean-*` directories in the temporary directory, which are safe to delete.
 - `oracleBuildMs`: the one-time build is timed apart in
   `<out>.timings.json`, as `oracleBuildMs` (corpus and `--project`) and
   `bench.oracleBuildMs` (`--bench`). It is never in the report and never
@@ -84,8 +103,23 @@ information and never changes a verdict.
   their `.lake` are kept and stdout names each (`analyze: oracle workspace
   kept: <dir>`). A later run never reuses a kept workspace: it always
   generates a new one.
-- `--root <dir>` (default `.`): the repository providing `TsLean` and
-  `tsl-oracle`, as for `verify` and `drt`.
+- `--root <dir>`: the repository providing `TsLean` and `tsl-oracle`. Default:
+  the nearest ancestor of the working directory (itself included) holding a
+  `lakefile.toml` or `lakefile.lean`, else the working directory, so `analyze`
+  finds the repository from any subdirectory of it (`verify` and `drt` take
+  `.`). A directory without a `lakefile.toml` (from outside the repository
+  without `--root`, or a wrong `--root`) is not fatal: every Lean side is
+  `skipped: "oracle unavailable: --root <dir> has no lakefile.toml (it must be
+  this repository, which provides TsLean)"`. The corpus itself is read
+  relative to the working directory (`fixtures/`), so a corpus run starts at the
+  repository root; `--project <tsconfig>` runs from anywhere with `--root`
+  naming the repository.
+- When a Lean side is skipped for more than one reason, `analyze` names the
+  argument with no `tsl-value/0` form (`argument <name> (<path>): <why>`) before
+  the translator's refusal (`no oracle entry: <refusal>`): its report is per
+  argument and the argument is the more specific reason for the attempt.
+  `ts-lean drt` reports the refusal first (its report is per declaration; spec
+  010 section 7).
 - `--lean-replay auto|off` (default `auto`): `off` skips the Lean side of
   every row with the reason `disabled`; the TypeScript replay still runs. Any
   other value is a usage error (exit 2).

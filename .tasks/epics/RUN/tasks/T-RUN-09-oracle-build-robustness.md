@@ -3,7 +3,7 @@ id: T-RUN-09
 title: "The analyze oracle build is bounded, cleans its workspace on SIGINT/SIGTERM, and its argument-versus-refusal order and --root default are specified"
 phase: RUN
 lane: smt
-status: claimed
+status: in-progress
 owner: impl-run09
 claimed_at: 2026-10-11T03:15Z
 size: S
@@ -19,6 +19,17 @@ touches:
   - "docs/cli.md"
   - "spec/components/010-smt-analyzer.md"
   - "spec/README.md"
+  # §6.3 amendment (impl-run09): the signal handler only runs if the build does not block the event loop (a probe showed a JS
+  # handler never runs during spawnSync), so the build goes asynchronous: the toolchain adapter (async build, SIGKILL
+  # escalation, process group), its typings, the probe's oracle thunk (may be a promise) and the replay target's type.
+  - "packages/cli/src/lean/toolchain.ts"
+  - "packages/cli/src/lean/version.ts"
+  - "packages/cli/src/lean/index.ts"
+  - "packages/cli/src/lean/node-lean.d.ts"
+  - "packages/cli/src/node-cli.d.ts"
+  - "packages/cli/src/replay-target.ts"
+  - "packages/drt/src/probe.ts"
+  - "packages/drt/test/probe.test.ts"
 kpis: [TSL-S8]
 adrs: [ADR-EL-015]
 evidence: []

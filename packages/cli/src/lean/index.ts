@@ -2,10 +2,10 @@
  * leaf (L2): it imports `node:` built-ins and its own files only. */
 export { resolveLake, toolchainHint, LeanToolchainMissing } from "./discovery.ts"
 export type { LakeBinary } from "./discovery.ts"
-export { processToolchain, LeanToolchainError } from "./toolchain.ts"
+export { processToolchain, LeanToolchainError, LeanToolchainTimeout } from "./toolchain.ts"
 export type { LeanToolchain, LeanProgram, LeanRun, LeanDiagnostic } from "./toolchain.ts"
 export { parseLeanDiagnostics } from "./diagnostics.ts"
-export { toolchainVersion, checkToolchainVersion, LeanToolchainMismatch } from "./version.ts"
+export { toolchainVersion, checkToolchainVersion, checkToolchainVersionAsync, LeanToolchainMismatch } from "./version.ts"
 export { auditLibrary, formatAuditFinding } from "./audit.ts"
 export type { LeanAudit, LeanAuditFinding } from "./audit.ts"
 export { readLakefile, auditPackages } from "./lakefile.ts"

@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process"
+import { spawn as nodeSpawn, spawnSync } from "node:child_process"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -44,6 +44,13 @@ export interface LeanToolchain {
   elaborate(workspace: string, program: LeanProgram): LeanRun
   /** `lake env lean --version` in `workspace` (so under its `lean-toolchain`), trimmed. */
   version(workspace: string): string
+  /** {@link build} without blocking the event loop, so the caller can react to a signal while `lake` runs. Optional:
+   * an adapter without it (the recorded ones, which never wait) is called through `build`. `signal` aborts the run:
+   * the lake process this call started (and its process group) is killed, and the call rejects with a
+   * {@link LeanToolchainError} saying it was interrupted. */
+  buildAsync?(workspace: string, targets: readonly string[], options?: { readonly signal?: AbortSignal }): Promise<LeanRun>
+  /** {@link version} without blocking the event loop (same contract as {@link buildAsync}). */
+  versionAsync?(workspace: string, options?: { readonly signal?: AbortSignal }): Promise<string>
 }
 
 /** Thrown only when the tool could not run: a spawn error, a signal, or
@@ -59,6 +66,44 @@ export class LeanToolchainError extends Error {
   }
 }
 
+/** Thrown when a `lake` call outlived the adapter's `timeoutMs` and was killed (the process this adapter started, and
+ * the process group it leads: never a pattern kill). */
+export class LeanToolchainTimeout extends LeanToolchainError {
+  readonly timeoutMs: number
+  constructor(timeoutMs: number, command: readonly string[]) {
+    super(`lake did not finish within ${timeoutMs} ms and was killed`, command)
+    this.name = "LeanToolchainTimeout"
+    this.timeoutMs = timeoutMs
+  }
+}
+
+/** The part of a child process the async adapter uses (the workspace types `node:child_process` with small stubs). */
+interface LakeChild {
+  readonly pid?: number
+  readonly stdout: { setEncoding(encoding: "utf8"): void; on(event: "data", listener: (chunk: string) => void): void; destroy(): void }
+  readonly stderr: { setEncoding(encoding: "utf8"): void; on(event: "data", listener: (chunk: string) => void): void; destroy(): void }
+  on(event: "error", listener: (error: Error) => void): void
+  on(event: "exit", listener: (code: number | null, signal: string | null) => void): void
+}
+const spawn = nodeSpawn as unknown as (command: string, args: readonly string[], options: { readonly cwd: string; readonly detached: true; readonly stdio: readonly ["ignore", "pipe", "pipe"] }) => LakeChild
+
+/** The grace a timed-out `lake` gets to exit on SIGTERM before it is killed with SIGKILL (async adapter). */
+const KILL_GRACE_MS = 2000
+
+/** Signals the process group `pid` leads (the group {@link processToolchain} created with `detached`), or the pid
+ * alone when there is no such group. Only ever the pid this adapter started. */
+const killGroup = (pid: number, signal: string): void => {
+  try {
+    process.kill(-pid, signal)
+  } catch {
+    try {
+      process.kill(pid, signal)
+    } catch {
+      // already gone
+    }
+  }
+}
+
 const DEFAULT_MAX_BUFFER = 256 * 1024 * 1024
 
 export function processToolchain(lake: LakeBinary, options: { readonly timeoutMs?: number; readonly maxBuffer?: number } = {}): LeanToolchain {
@@ -66,17 +111,93 @@ export function processToolchain(lake: LakeBinary, options: { readonly timeoutMs
   /** Runs lake; the combined stdout + stderr, and the exit code. */
   const run = (args: readonly string[], cwd: string): { readonly exit: number; readonly output: string } => {
     const command = [lake.path, ...args]
-    const r = spawnSync(lake.path, args, { cwd, encoding: "utf8", maxBuffer, ...(options.timeoutMs === undefined ? {} : { timeout: options.timeoutMs }) })
+    // A bound makes `lake` the leader of its own process group and kills it with SIGKILL (a lake that ignores SIGTERM
+    // would otherwise never let `spawnSync` return); the group is then killed too, so no `lean` child outlives it.
+    const bounded = options.timeoutMs === undefined ? {} : { timeout: options.timeoutMs, killSignal: "SIGKILL" as const, detached: true }
+    const r = spawnSync(lake.path, args, { cwd, encoding: "utf8", maxBuffer, ...bounded })
+    if (options.timeoutMs !== undefined && r.pid !== undefined && (r.error as { readonly code?: string } | undefined)?.code === "ETIMEDOUT") {
+      killGroup(r.pid, "SIGKILL")
+      throw new LeanToolchainTimeout(options.timeoutMs, command)
+    }
     if (r.error !== undefined) throw new LeanToolchainError(`could not run lake: ${r.error.message}`, command, r.error)
     if (r.status === null) throw new LeanToolchainError(`lake was terminated by ${r.signal ?? "a signal"}`, command)
     return { exit: r.status, output: `${r.stdout ?? ""}${r.stderr ?? ""}` }
   }
+  /** {@link run} without blocking: `lake` leads its own process group; on `timeoutMs` it gets SIGTERM and, after
+   * {@link KILL_GRACE_MS}, SIGKILL; on `signal` it is killed with SIGKILL at once (the caller is exiting). */
+  const runAsync = (args: readonly string[], cwd: string, signal: AbortSignal | undefined): Promise<{ readonly exit: number; readonly output: string }> =>
+    new Promise((resolvePromise, reject) => {
+      const command = [lake.path, ...args]
+      if (signal?.aborted === true) {
+        reject(new LeanToolchainError("lake was interrupted before it started", command))
+        return
+      }
+      const child = spawn(lake.path, args, { cwd, detached: true, stdio: ["ignore", "pipe", "pipe"] })
+      // stdout then stderr, as the synchronous adapter returns them (a version line comes first, whatever lake printed to stderr)
+      const out: string[] = []
+      const err: string[] = []
+      let size = 0
+      let failure: Error | null = null
+      let settled = false
+      let grace: ReturnType<typeof setTimeout> | undefined
+      const timer = options.timeoutMs === undefined ? undefined : setTimeout(() => {
+        failure ??= new LeanToolchainTimeout(options.timeoutMs!, command)
+        if (child.pid !== undefined) killGroup(child.pid, "SIGTERM")
+        grace = setTimeout(() => {
+          if (child.pid !== undefined) killGroup(child.pid, "SIGKILL")
+        }, KILL_GRACE_MS)
+      }, options.timeoutMs)
+      const onAbort = (): void => {
+        failure ??= new LeanToolchainError("lake was interrupted", command)
+        if (child.pid !== undefined) killGroup(child.pid, "SIGKILL")
+      }
+      signal?.addEventListener("abort", onAbort, { once: true })
+      child.stdout.setEncoding("utf8")
+      child.stderr.setEncoding("utf8")
+      const take = (into: string[]) => (chunk: string): void => {
+        size += chunk.length
+        if (size > maxBuffer) {
+          failure ??= new LeanToolchainError(`lake wrote more than ${maxBuffer} bytes`, command)
+          if (child.pid !== undefined) killGroup(child.pid, "SIGKILL")
+          return
+        }
+        into.push(chunk)
+      }
+      child.stdout.on("data", take(out))
+      child.stderr.on("data", take(err))
+      const finish = (code: number | null, exitSignal: string | null, error: Error | null): void => {
+        if (settled) return
+        settled = true
+        if (timer !== undefined) clearTimeout(timer)
+        if (grace !== undefined) clearTimeout(grace)
+        signal?.removeEventListener("abort", onAbort)
+        // Whatever the run left in its group (a `lean` the lake spawned) dies with it when it was killed.
+        if (failure !== null && child.pid !== undefined) killGroup(child.pid, "SIGKILL")
+        child.stdout.destroy()
+        child.stderr.destroy()
+        if (failure !== null) reject(failure)
+        else if (error !== null) reject(new LeanToolchainError(`could not run lake: ${error.message}`, command, error))
+        else if (code === null) reject(new LeanToolchainError(`lake was terminated by ${exitSignal ?? "a signal"}`, command))
+        else resolvePromise({ exit: code, output: [...out, ...err].join("") })
+      }
+      child.on("error", (error) => finish(null, null, error))
+      child.on("exit", (code, exitSignal) => finish(code, exitSignal, null))
+    })
   const toRun = (exit: number, output: string, workspace: string): LeanRun => ({ exit, ...parseLeanDiagnostics(output, workspace) })
   return {
     id: `process:${lake.path}`,
     build(workspace, targets) {
       const r = run(["build", ...targets], workspace)
       return toRun(r.exit, r.output, workspace)
+    },
+    async buildAsync(workspace, targets, callOptions = {}) {
+      const r = await runAsync(["build", ...targets], workspace, callOptions.signal)
+      return toRun(r.exit, r.output, workspace)
+    },
+    async versionAsync(workspace, callOptions = {}) {
+      const r = await runAsync(["env", "lean", "--version"], workspace, callOptions.signal)
+      if (r.exit !== 0) throw new LeanToolchainError(`lake env lean --version exited ${r.exit}: ${r.output.trim()}`, [lake.path, "env", "lean", "--version"])
+      return r.output.trim()
     },
     elaborate(workspace, program) {
       const dir = mkdtempSync(join(tmpdir(), "tsl-lean-"))

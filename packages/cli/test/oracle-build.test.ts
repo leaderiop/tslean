@@ -5,8 +5,9 @@ import { join, resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/pipeline/extract.ts"
-import { buildProgramOracle, processProgramOracle, unavailableBecause } from "../src/pipeline/oracle-build.ts"
-import { SCENARIO_FORMAT, processToolchain, recordedToolchain, resolveLake } from "../src/lean/index.ts"
+import { corpusOracle, corpusOracleAsync, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, ORACLE_BUILD_TIMEOUT_SECONDS } from "../src/pipeline/drt-corpus.ts"
+import { buildProgramOracle, defaultRepositoryRoot, processProgramOracle, processProgramOracleAsync, unavailableBecause } from "../src/pipeline/oracle-build.ts"
+import { LeanToolchainError, LeanToolchainTimeout, SCENARIO_FORMAT, processToolchain, recordedToolchain, resolveLake } from "../src/lean/index.ts"
 import type { LeanRun, LeanScenario, LeanToolchain, RecordedCall } from "../src/lean/index.ts"
 
 /* T-RUN-04 (D-06 Decision 6, D-07): `buildProgramOracle` translates a program, writes it with its oracle files into a
@@ -197,5 +198,138 @@ describe("the real toolchain: the built oracle answers `{fn, args}` lines", { ti
     if ("unavailable" in built) throw new Error(built.unavailable)
     expect(built.command).toBe(join(dir, ".lake/build/bin/tsl-oracle"))
     expect(ask(built, '{"fn":"v:src/b.ts#twice","args":[{"int":"3"}]}', '{"fn":"v:src/a.ts#inc","args":[{"int":"41"}]}')).toEqual(['{"ok":{"int":"5"}}', '{"ok":{"int":"42"}}'])
+  })
+})
+
+/* T-RUN-09 (C06.9): the oracle build is bounded. A `lake` that hangs (here a shell script that ignores SIGTERM and has a
+ * child of its own) is killed, with its process group, when the bound expires, and the build is the reason there is no
+ * oracle: `oracle build timed out after <N>s`, data and never a throw, on the synchronous and the asynchronous path
+ * and for the program oracle and the corpus oracle alike. */
+
+/** A `lake` on `TSL_LAKE`: `lake env lean --version` reports `4.34.0` (the fake repositories' pin); `lake build` writes its pid
+ * and its child's to `pids` (one per line) and then hangs, ignoring SIGTERM when `ignoreTerm`. */
+function hangingLake(dir: string, ignoreTerm: boolean): { readonly lake: string; readonly pids: string } {
+  const pids = join(dir, "pids")
+  const lake = join(dir, "lake")
+  writeFileSync(
+    lake,
+    `#!/bin/sh\nif [ "$1" = "env" ]; then echo "Lean (version 4.34.0, aarch64-apple-darwin, commit 0, Release)"; exit 0; fi\n${ignoreTerm ? "trap '' TERM\n" : ""}echo $$ >> ${pids}\nsleep 1000 &\necho $! >> ${pids}\nwait\n`,
+  )
+  execFileSync("chmod", ["755", lake])
+  return { lake, pids }
+}
+const pidsOf = (path: string): number[] => readFileSync(path, "utf8").split("\n").filter((l) => l !== "").map(Number)
+/** Waits (up to 10 s) for the process to be gone: a killed process stays visible to `kill(pid, 0)` until its parent reaps it. */
+const gone = async (pid: number): Promise<boolean> => {
+  for (let i = 0; i < 100 && alive(pid); i += 1) await new Promise((r) => setTimeout(r, 100))
+  return !alive(pid)
+}
+const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+/** Runs `body` with `TSL_LAKE` set. */
+async function withLake<T>(lake: string, body: () => Promise<T> | T): Promise<T> {
+  const saved = ENV["TSL_LAKE"]
+  ENV["TSL_LAKE"] = lake
+  try {
+    return await body()
+  } finally {
+    if (saved === undefined) delete ENV["TSL_LAKE"]
+    else ENV["TSL_LAKE"] = saved
+  }
+}
+
+describe("the oracle build is bounded: a hung lake is `oracle build timed out after <N>s`, killed with its children (T-RUN-09)", { timeout: 60000 }, () => {
+  const TIMED_OUT = "oracle unavailable: oracle build timed out after 1s"
+
+  it("processProgramOracle (synchronous, a lake that ignores SIGTERM): the reason, not a throw; lake and its child are gone; the same twice", async () => {
+    const { lake, pids } = hangingLake(temp(), true)
+    const run = (): unknown => processProgramOracle({ modules, repository: fakeRepository() }, temp(), { timeoutSeconds: 1 })
+    expect(await withLake(lake, run)).toEqual({ unavailable: TIMED_OUT })
+    const [lakePid, childPid] = pidsOf(pids)
+    expect(await gone(lakePid!)).toBe(true)
+    expect(await gone(childPid!)).toBe(true)
+    expect(await withLake(lake, run)).toEqual({ unavailable: TIMED_OUT })
+  })
+
+  it("processProgramOracleAsync (SIGTERM ignored: the adapter escalates to SIGKILL): the same reason, nothing left running", async () => {
+    const { lake, pids } = hangingLake(temp(), true)
+    const built = await withLake(lake, () => processProgramOracleAsync({ modules, repository: fakeRepository() }, temp(), { timeoutSeconds: 1 }))
+    expect(built).toEqual({ unavailable: TIMED_OUT })
+    for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+  })
+
+  it("corpusOracle and corpusOracleAsync: the same reason for the repository's own oracle", async () => {
+    const { lake, pids } = hangingLake(temp(), true)
+    const repository = fakeRepository()
+    expect(await withLake(lake, () => corpusOracle(repository, { timeoutSeconds: 1 }))).toEqual({ unavailable: TIMED_OUT })
+    expect(await withLake(lake, () => corpusOracleAsync(repository, { timeoutSeconds: 1 }))).toEqual({ unavailable: TIMED_OUT })
+    const all = pidsOf(pids)
+    expect(all).toHaveLength(4)
+    for (const pid of all) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+  })
+
+  it("the bound is the option, else TSL_ORACLE_BUILD_TIMEOUT, else the default; a fraction is spelled as given", async () => {
+    expect(oracleBuildTimeoutSeconds(undefined, {})).toBe(ORACLE_BUILD_TIMEOUT_SECONDS)
+    expect(oracleBuildTimeoutSeconds(undefined, { TSL_ORACLE_BUILD_TIMEOUT: "7" })).toBe(7)
+    expect(oracleBuildTimeoutSeconds(3, { TSL_ORACLE_BUILD_TIMEOUT: "7" })).toBe(3)
+    expect(() => oracleBuildTimeoutSeconds(undefined, { TSL_ORACLE_BUILD_TIMEOUT: "soon" })).toThrow(/TSL_ORACLE_BUILD_TIMEOUT must be a positive number of seconds/)
+    for (const bad of ["0", "-1", "", "1e3", "NaN", "Infinity", "2 s"]) expect(parseOracleBuildTimeout(bad), bad).toBeNull()
+    for (const [text, n] of [["1", 1], ["0.5", 0.5], [".25", 0.25], [" 30 ", 30]] as const) expect(parseOracleBuildTimeout(text), text).toBe(n)
+    const { lake } = hangingLake(temp(), false)
+    expect(await withLake(lake, () => corpusOracle(fakeRepository(), { timeoutSeconds: 0.5 }))).toEqual({ unavailable: "oracle unavailable: oracle build timed out after 0.5s" })
+  })
+
+  it("an abort signal stops an asynchronous build: the lake it started is killed at once and the call rejects", async () => {
+    const { lake, pids } = hangingLake(temp(), true)
+    const controller = new AbortController()
+    const pending = withLake(lake, () => corpusOracleAsync(fakeRepository(), { timeoutSeconds: 600, signal: controller.signal }))
+    const outcome = pending.then(() => "resolved", (e: Error) => e.message)
+    for (let i = 0; i < 600 && !existsSync(pids); i += 1) await new Promise((r) => setTimeout(r, 100))
+    controller.abort()
+    expect(await outcome).toMatch(/lake was interrupted/)
+    for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+  })
+
+  it("processToolchain: the synchronous adapter throws LeanToolchainTimeout (a LeanToolchainError) naming the bound", async () => {
+    const { lake } = hangingLake(temp(), true)
+    const workspace = temp()
+    const tc = processToolchain({ path: lake, source: "TSL_LAKE" }, { timeoutMs: 500 })
+    let thrown: unknown
+    try {
+      tc.build(workspace, ["x"])
+    } catch (e) {
+      thrown = e
+    }
+    expect(thrown).toBeInstanceOf(LeanToolchainTimeout)
+    expect(thrown).toBeInstanceOf(LeanToolchainError)
+    expect((thrown as LeanToolchainTimeout).timeoutMs).toBe(500)
+    await expect(tc.buildAsync!(workspace, ["x"])).rejects.toBeInstanceOf(LeanToolchainTimeout)
+  })
+})
+
+describe("`--root` defaults to the repository that holds the lakefile (T-RUN-09)", () => {
+  it("the nearest ancestor of the working directory with a lakefile.toml or lakefile.lean, else the working directory", () => {
+    const repo = temp("tsl-oracle-build-root-")
+    mkdirSync(join(repo, "a/b"), { recursive: true })
+    writeFileSync(join(repo, "a/lakefile.lean"), "")
+    expect(defaultRepositoryRoot(join(repo, "a/b"))).toBe(join(repo, "a"))
+    writeFileSync(join(repo, "a/b/lakefile.toml"), "")
+    expect(defaultRepositoryRoot(join(repo, "a/b"))).toBe(join(repo, "a/b"))
+    // No lakefile anywhere above: the working directory itself (the build then names `--root <it>`).
+    expect(defaultRepositoryRoot("/")).toBe("/")
+  })
+
+  it("a root that holds no lakefile is named, flag first, as the reason of the corpus oracle and of a program oracle (the exact failure text)", async () => {
+    const elsewhere = temp("tsl-oracle-build-nowhere-")
+    const reason = `oracle unavailable: --root ${elsewhere} has no lakefile.toml (it must be this repository, which provides TsLean)`
+    expect(corpusOracle(elsewhere)).toEqual({ unavailable: reason })
+    expect(await corpusOracleAsync(elsewhere)).toEqual({ unavailable: reason })
+    expect(processProgramOracle({ modules, repository: elsewhere }, temp())).toEqual({ unavailable: reason })
   })
 })

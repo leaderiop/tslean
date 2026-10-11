@@ -29,8 +29,19 @@ export class LeanToolchainMismatch extends Error {
  * throws `LeanToolchainMismatch` unless the reported version equals the
  * pinned one (`Lean (version 4.34.0, …)` → `4.34.0`). */
 export function checkToolchainVersion(tc: LeanToolchain, workspace: string): void {
-  const expected = toolchainVersion(readFileSync(join(workspace, "lean-toolchain"), "utf8"))
-  const reported = tc.version(workspace)
+  const expected = pinnedVersion(workspace)
+  compareVersion(expected, tc.version(workspace))
+}
+
+/** {@link checkToolchainVersion} through the adapter's non-blocking `versionAsync` when it has one (else `version`). */
+export async function checkToolchainVersionAsync(tc: LeanToolchain, workspace: string, options: { readonly signal?: AbortSignal } = {}): Promise<void> {
+  const expected = pinnedVersion(workspace)
+  compareVersion(expected, tc.versionAsync === undefined ? tc.version(workspace) : await tc.versionAsync(workspace, options))
+}
+
+const pinnedVersion = (workspace: string): string => toolchainVersion(readFileSync(join(workspace, "lean-toolchain"), "utf8"))
+
+function compareVersion(expected: string, reported: string): void {
   const actual = /^Lean \(version (\S+?),/.exec(reported)?.[1]
   if (actual !== expected) throw new LeanToolchainMismatch(expected, actual ?? JSON.stringify(reported))
 }

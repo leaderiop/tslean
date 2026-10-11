@@ -7,14 +7,15 @@ import type { LeanReplay, ReplayFault, ReplayFinding, ReplayTarget } from "@ts-l
 import { ORACLE_START_FAILURE } from "@ts-lean/drt"
 import type { DrtFunction, OracleCommand } from "@ts-lean/drt"
 import { openReplayTarget, type ReplayTargetOptions } from "../replay-target.ts"
-import { mkdtempSync, realpathSync, rmSync, statSync } from "node:fs"
+import { mkdtempSync, realpathSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { formatDiagnostic, ProjectRefused } from "../corpus.ts"
 import { claimInvariants, judgeSpec, type Judgement, type QueryEvidence, type ReplayOutcome } from "../claims.ts"
-import { corpusOracle, corpusFunctions } from "../pipeline/drt-corpus.ts"
+import { corpusOracleAsync, corpusFunctions, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS } from "../pipeline/drt-corpus.ts"
 import { extractTypeValid } from "../pipeline/extract.ts"
-import { processProgramOracle } from "../pipeline/oracle-build.ts"
+import { defaultRepositoryRoot, installInterruptCleanup, processProgramOracleAsync, removeTree } from "../pipeline/oracle-build.ts"
+import type { InterruptGuard } from "../pipeline/oracle-build.ts"
 import { CORPUS, projectLayout } from "../pipeline/layout.ts"
 
 /** Exit codes: 0 report written; 2 usage/project problems. */
@@ -32,8 +33,12 @@ export interface AnalyzeArgs {
   oracle?: string
   /** `--lean-replay auto|off` (default `auto`). */
   leanReplay: "auto" | "off"
-  /** `--root <dir>`: the repository providing `TsLean` and `tsl-oracle` (default `.`, as `verify` and `drt`). */
+  /** `--root <dir>`: the repository providing `TsLean` and `tsl-oracle` (default: the nearest ancestor of the working
+   * directory holding a `lakefile.toml` or `lakefile.lean`, else the working directory). */
   root?: string
+  /** `--oracle-build-timeout <seconds>`: the bound on each `lake` call of an oracle build (default: the environment
+   * variable `TSL_ORACLE_BUILD_TIMEOUT`, else `ORACLE_BUILD_TIMEOUT_SECONDS`). */
+  oracleBuildTimeout?: number
   /** `--keep-workspace`: keep the generated oracle workspaces of the run (and print where) instead of removing them. */
   keepWorkspace?: boolean
   /** A usage error found while parsing (exit 2). */
@@ -71,6 +76,11 @@ export function parseAnalyzeArgs(argv: readonly string[]): AnalyzeArgs {
       const v = argv[++i]
       if (v === undefined || v === "") args.usageError = "--root needs a directory"
       else args.root = v
+    } else if (a === "--oracle-build-timeout") {
+      const v = argv[++i]
+      const seconds = v === undefined ? null : parseOracleBuildTimeout(v)
+      if (seconds === null) args.usageError = "--oracle-build-timeout needs a positive number of seconds"
+      else args.oracleBuildTimeout = seconds
     } else if (a === "--keep-workspace") args.keepWorkspace = true
     else if (a === "--help" || a === "-h") args.help = true
     i++
@@ -83,7 +93,8 @@ export const ANALYZE_HELP = `ts-lean analyze — bounded SMT analysis over a cor
 Usage: ts-lean analyze [--bench] [--project <tsconfig>] [--out file]
                       [--depth n] [--timeout ms]
                       [--oracle <exe>] [--lean-replay auto|off]
-                      [--root <dir>] [--keep-workspace]
+                      [--root <dir>] [--oracle-build-timeout <seconds>]
+                      [--keep-workspace]
 
 Options:
   --bench                Also run the TSL-E5 seeded-bug bench (T-P4-07's
@@ -109,12 +120,27 @@ Options:
                          ("disabled"); the TypeScript replay still runs
                          and no oracle is built.
   --root <dir>           The repository providing TsLean and tsl-oracle
-                         (default .): the corpus oracle is built there, and
-                         the generated workspaces of --project and --bench
-                         require it.
+                         (default: the nearest ancestor of the working
+                         directory holding a lakefile.toml or lakefile.lean,
+                         else the working directory): the corpus oracle is
+                         built there, and the generated workspaces of
+                         --project and --bench require it. A directory that
+                         is not this repository gives the reason "--root <dir>
+                         has no lakefile.toml (it must be this repository,
+                         which provides TsLean)" on every Lean side.
+  --oracle-build-timeout <seconds>
+                         The bound on each lake call of an oracle build
+                         (default ${ORACLE_BUILD_TIMEOUT_SECONDS}, or the environment variable
+                         ${ORACLE_BUILD_TIMEOUT_ENV} when set). A build that outlives it is killed and
+                         every Lean side is skipped with "oracle unavailable:
+                         oracle build timed out after <N>s"; the report is
+                         otherwise unchanged.
   --keep-workspace       Keep the generated oracle workspaces (and their
                          .lake) instead of removing them when the run ends;
                          stdout names each one. Never reused implicitly.
+                         Without it, SIGINT and SIGTERM remove them too (the
+                         run then ends with the signal's own status); SIGKILL
+                         cannot be handled and leaves them behind.
 
 Exit codes:
   0  report written
@@ -755,11 +781,35 @@ export async function runAnalyze(
   /** The replay target of the run (default: the production one over the given environment, opened once and closed in
    * `finally`). A test seam: it receives the environment (the program's codec, the oracle table, the lazy oracle). */
   openTarget: (env: ReplayTargetOptions) => ReplayTarget & { close(): void } = (env) => openReplayTarget(env),
-): Promise<{
+): Promise<AnalyzeRun> {
+  // The bound on the oracle build is refused up front when the environment spells it wrongly (a usage error, exit 2).
+  let timeoutSeconds: number
+  try {
+    timeoutSeconds = oracleBuildTimeoutSeconds(args.oracleBuildTimeout)
+  } catch (error) {
+    throw new Error(`analyze: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  // SIGINT and SIGTERM remove the run's temporary directories (T-RUN-09); installed for the run, removed after it.
+  const guard = installInterruptCleanup()
+  try {
+    return await analyzeRun(args, openTarget, guard, timeoutSeconds)
+  } finally {
+    guard.dispose()
+  }
+}
+
+interface AnalyzeRun {
   readonly report: Record<string, unknown>
   readonly timings: Record<string, unknown>
   readonly stdout: string
-}> {
+}
+
+async function analyzeRun(
+  args: AnalyzeArgs,
+  openTarget: (env: ReplayTargetOptions) => ReplayTarget & { close(): void },
+  guard: InterruptGuard,
+  timeoutSeconds: number,
+): Promise<AnalyzeRun> {
   const project = args.project
   const explicit = project !== undefined
   // The root is the tsconfig's own directory (`projectLayout`, the one
@@ -800,7 +850,7 @@ export async function runAnalyze(
   //   - the bench: the oracle of the seeded functions, in a temporary workspace of its own.
   // `--oracle` replaces the oracle in every mode; `--lean-replay off` builds nothing.
   const corpusMode = !explicit
-  const repository = resolve(args.root ?? ".")
+  const repository = resolve(args.root ?? defaultRepositoryRoot(process.cwd()))
   const keepWorkspace = args.keepWorkspace === true
   const inProgram = new Set<TsirModule>(program.modules)
   const benchEntries = args.bench ? benchSet() : []
@@ -820,10 +870,10 @@ export async function runAnalyze(
   // The one-time builds, timed apart from the replay (TSL-E5's median is replay time) and kept out of every function's and entry's time.
   const buildMs: { program: number | null; bench: number | null } = { program: null, bench: null }
   let spentBuilding = 0
-  const timedBuild = <T>(which: "program" | "bench", build: () => T): T => {
+  const timedBuild = async <T>(which: "program" | "bench", build: () => Promise<T>): Promise<T> => {
     const started = process.hrtime.bigint()
     try {
-      return build()
+      return await build()
     } finally {
       const ms = Number(process.hrtime.bigint() - started) / 1e6
       buildMs[which] = (buildMs[which] ?? 0) + ms
@@ -835,6 +885,8 @@ export async function runAnalyze(
   const workspace = (prefix: string): string => {
     const dir = mkdtempSync(join(tmpdir(), prefix))
     workspaces.push(dir)
+    // Kept workspaces survive an interrupt as they survive the run (`--keep-workspace`).
+    if (!keepWorkspace) guard.track(dir)
     return dir
   }
   // A reason names no random temp directory: the report is a pure function of the corpus and the flags.
@@ -847,9 +899,10 @@ export async function runAnalyze(
     }
     return [...new Set([real, dir])].sort((a, b) => b.length - a.length).reduce((text, d) => text.split(d).join("<workspace>"), reason)
   }
-  const programOracle = (modules: readonly TsirModule[], prefix: string): OracleCommand | { readonly unavailable: string } => {
+  const buildOptions = { timeoutSeconds, signal: guard.signal }
+  const programOracle = async (modules: readonly TsirModule[], prefix: string): Promise<OracleCommand | { readonly unavailable: string }> => {
     const dir = workspace(prefix)
-    const built = processProgramOracle({ modules, repository }, dir)
+    const built = await processProgramOracleAsync({ modules, repository }, dir, buildOptions)
     return "unavailable" in built ? { unavailable: redactWorkspace(built.unavailable, dir) } : built
   }
   const env: ReplayTargetOptions = {
@@ -865,12 +918,13 @@ export async function runAnalyze(
         return oracleCommandOf(args.oracle, repoRoot)
       }
       if (scope === "bench") return timedBuild("bench", () => programOracle(benchModule === undefined ? [] : [benchModule], "tslean-bench-"))
-      return timedBuild("program", () => (corpusMode ? corpusOracle(repository) : programOracle(program.modules, "tslean-analyze-")))
+      return timedBuild("program", () => (corpusMode ? corpusOracleAsync(repository, buildOptions) : programOracle(program.modules, "tslean-analyze-")))
     },
   }
   // One replay target for the whole run (the module loop and the bench): its
   // runners and its oracle process start on first use and are closed in `finally` (D-06 Decision 5).
   const target = openTarget(env)
+  guard.onInterrupt(() => target.close())
   const analyzedModules: TsirModule[] = []
   try {
     for (const mod of program.modules) {
@@ -888,9 +942,10 @@ export async function runAnalyze(
       // Replay needs the real TypeScript: each seeded function is written to a
       // scratch module (a missing module once "confirmed" every bench entry:
       // the runner reported the import failure as a throw — T-PS-11).
-      const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs")
+      const { mkdtempSync, writeFileSync } = await import("node:fs")
       const { tmpdir } = await import("node:os")
       const benchDir = mkdtempSync(resolve(tmpdir(), "tslean-bench-"))
+      guard.track(benchDir)
       try {
         for (const { bug, tsir, source } of benchEntries) {
           const started = process.hrtime.bigint()
@@ -919,7 +974,7 @@ export async function runAnalyze(
           entries.push({ bug, label: redactBenchLabel(label), ms: Math.max(0, Number(process.hrtime.bigint() - started) / 1e6 - (spentBuilding - buildingBefore)) })
         }
       } finally {
-        rmSync(benchDir, { recursive: true, force: true })
+        removeTree(benchDir)
       }
       const confirmed = benchConfirmedMs(entries)
       const median = confirmed.length === 0 ? null : confirmed[Math.floor(confirmed.length / 2)]!
@@ -947,7 +1002,7 @@ export async function runAnalyze(
     }
   } finally {
     target.close()
-    if (!keepWorkspace) for (const dir of workspaces) rmSync(dir, { recursive: true, force: true })
+    if (!keepWorkspace) for (const dir of workspaces) removeTree(dir)
   }
 
   // Per function, not per row (T-PS-21): a function is BOUNDED only when all

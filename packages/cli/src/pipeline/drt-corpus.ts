@@ -9,8 +9,8 @@ import type { TsirModule, ValueCodec } from "@ts-lean/tsir"
 import { literalPools } from "@ts-lean/drt"
 import type { DrtFunction, LiteralPools, OracleCommand } from "@ts-lean/drt"
 import { DEFAULT_LEAN_ROOT, translate } from "@ts-lean/translate"
-import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersion, processToolchain, resolveLake, toolchainHint } from "../lean/index.ts"
-import type { LeanToolchain } from "../lean/index.ts"
+import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, LeanToolchainTimeout, checkToolchainVersion, checkToolchainVersionAsync, processToolchain, readLakefile, resolveLake, toolchainHint } from "../lean/index.ts"
+import type { LeanRun, LeanToolchain } from "../lean/index.ts"
 import { step } from "./steps.ts"
 import type { StepOutcome } from "./steps.ts"
 
@@ -65,10 +65,67 @@ export function profileCases(profile: "pr" | "nightly", cases: number | null, co
 /** The message for a toolchain error that is data to a command (the tool is
  * missing, has the wrong version, or could not run); `null` for any other error. */
 export function toolchainProblem(error: unknown): string | null {
+  if (error instanceof LeanToolchainTimeout) return `oracle build timed out after ${seconds(error.timeoutMs / 1000)}s`
   if (error instanceof LeanToolchainMissing || error instanceof LeanToolchainMismatch) return toolchainHint(error)
   if (error instanceof LeanToolchainError) return error.message
   return null
 }
+
+/** The bound on the oracle build of `analyze`, in seconds, when neither `--oracle-build-timeout` nor
+ * {@link ORACLE_BUILD_TIMEOUT_ENV} says otherwise. A cold `lake build tsl-oracle` takes about a minute on an idle machine
+ * (PROTOCOL section 14: about 69 s wall, 300 CPU-seconds) and several on a loaded one; the bound is thirty minutes, an
+ * order of magnitude above the loaded cold build, so it fires on a hung `lake`, never on a slow one. */
+export const ORACLE_BUILD_TIMEOUT_SECONDS = 1800
+/** The environment variable that sets the bound (seconds) when the flag is absent. */
+export const ORACLE_BUILD_TIMEOUT_ENV = "TSL_ORACLE_BUILD_TIMEOUT"
+
+/** A bound as the flag and the variable spell it: a positive finite number of seconds (fractions allowed); `null` for
+ * any other text. */
+export function parseOracleBuildTimeout(text: string): number | null {
+  if (!/^\s*(?:\d+(?:\.\d*)?|\.\d+)\s*$/.test(text)) return null
+  const n = Number(text)
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+/** The bound in force: the explicit one (`--oracle-build-timeout`), else {@link ORACLE_BUILD_TIMEOUT_ENV} (an invalid
+ * value throws, so `analyze` can refuse it as a usage error), else {@link ORACLE_BUILD_TIMEOUT_SECONDS}. */
+export function oracleBuildTimeoutSeconds(explicit?: number, env: Readonly<Record<string, string | undefined>> = process.env): number {
+  if (explicit !== undefined) return explicit
+  const fromEnv = env[ORACLE_BUILD_TIMEOUT_ENV]
+  if (fromEnv === undefined || fromEnv === "") return ORACLE_BUILD_TIMEOUT_SECONDS
+  const parsed = parseOracleBuildTimeout(fromEnv)
+  if (parsed === null) throw new Error(`${ORACLE_BUILD_TIMEOUT_ENV} must be a positive number of seconds, got ${JSON.stringify(fromEnv)}`)
+  return parsed
+}
+
+/** `3` for 3, `0.5` for 0.5: a bound as the reason spells it. */
+const seconds = (n: number): string => String(Number(n.toFixed(3)))
+
+/** What bounds and interrupts an oracle build. */
+export interface OracleBuildOptions {
+  /** The bound on each `lake` call of the build, in seconds. Default: {@link oracleBuildTimeoutSeconds}. */
+  readonly timeoutSeconds?: number
+  /** Aborts an asynchronous build (the lake it started is killed). */
+  readonly signal?: AbortSignal
+}
+
+/** Why `root` cannot provide `TsLean` and `tsl-oracle` (it has no readable `lakefile.toml`), as the reason every Lean side
+ * carries. The one text for the corpus oracle and the generated workspaces of `--project` and `--bench`. */
+export function noRepositoryReason(root: string): string {
+  return `--root ${root} has no lakefile.toml (it must be this repository, which provides TsLean)`
+}
+const hasLakefile = (root: string): boolean => {
+  try {
+    readLakefile(root)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** The production toolchain with the oracle build's bound. */
+export const boundedToolchain = (timeoutSeconds: number | undefined): LeanToolchain =>
+  processToolchain(resolveLake(), { timeoutMs: Math.max(1, Math.round(oracleBuildTimeoutSeconds(timeoutSeconds) * 1000)) })
 
 /** `lake build tsl-oracle` in `root` through the port (after
  * `checkToolchainVersion`): the executable's `OracleCommand`, or a failed
@@ -85,11 +142,32 @@ export function buildOracle(tc: LeanToolchain, root: string): OracleCommand | St
     if (problem === null) throw error
     return step("build", "fail", problem)
   }
+  return oracleOrFailure(build, root)
+}
+
+function oracleOrFailure(build: LeanRun, root: string): OracleCommand | StepOutcome<never> {
   if (build.exit !== 0) {
     const shown = [...build.diagnostics.map((d) => `${d.severity}: ${d.file}:${d.line}:${d.column}: ${d.message}`), ...build.lines]
     return step("build", "fail", `lake build tsl-oracle failed (exit ${build.exit}):\n${shown.join("\n")}`)
   }
   return { command: resolve(root, ".lake/build/bin/tsl-oracle"), args: [], cwd: root }
+}
+
+/** {@link buildOracle} that does not block the event loop (through the adapter's `buildAsync` and `versionAsync` when it
+ * has them), so a signal reaches the caller while `lake` runs and `options.signal` can stop the build. An interrupted
+ * build rejects (it is not data: the run is ending). */
+export async function buildOracleAsync(tc: LeanToolchain, root: string, options: { readonly signal?: AbortSignal } = {}): Promise<OracleCommand | StepOutcome<never>> {
+  let build
+  try {
+    await checkToolchainVersionAsync(tc, root, options)
+    build = tc.buildAsync === undefined ? tc.build(root, ["tsl-oracle"]) : await tc.buildAsync(root, ["tsl-oracle"], options)
+  } catch (error) {
+    if (options.signal?.aborted === true) throw error
+    const problem = toolchainProblem(error)
+    if (problem === null) throw error
+    return step("build", "fail", problem)
+  }
+  return oracleOrFailure(build, root)
 }
 
 /** Narrows `buildOracle`'s result. */
@@ -98,13 +176,32 @@ export const isOracleCommand = (r: OracleCommand | StepOutcome<never>): r is Ora
 /** The corpus oracle for a run that may not have one (T-RUN-03, D-06 Decision 6): the built executable, or why there
  * is none, as the reason every Lean side then carries (`oracle unavailable: <the toolchain problem, or the build's
  * first error>`). Never throws a toolchain problem; the build time is the caller's to record. */
-export function corpusOracle(root: string): OracleCommand | { readonly unavailable: string } {
+export function corpusOracle(root: string, options: OracleBuildOptions = {}): OracleCommand | { readonly unavailable: string } {
+  if (!hasLakefile(root)) return { unavailable: `oracle unavailable: ${noRepositoryReason(root)}` }
   let built: OracleCommand | StepOutcome<never>
   try {
-    built = buildOracle(processToolchain(resolveLake()), root)
+    built = buildOracle(boundedToolchain(options.timeoutSeconds), root)
   } catch (error) {
     return { unavailable: `oracle unavailable: ${toolchainProblem(error) ?? (error instanceof Error ? error.message : String(error))}` }
   }
+  return corpusOracleOf(built)
+}
+
+/** {@link corpusOracle} that does not block the event loop (`analyze`'s way: a signal interrupts it). An interrupted
+ * build rejects. */
+export async function corpusOracleAsync(root: string, options: OracleBuildOptions = {}): Promise<OracleCommand | { readonly unavailable: string }> {
+  if (!hasLakefile(root)) return { unavailable: `oracle unavailable: ${noRepositoryReason(root)}` }
+  let built: OracleCommand | StepOutcome<never>
+  try {
+    built = await buildOracleAsync(boundedToolchain(options.timeoutSeconds), root, options.signal === undefined ? {} : { signal: options.signal })
+  } catch (error) {
+    if (options.signal?.aborted === true) throw error
+    return { unavailable: `oracle unavailable: ${toolchainProblem(error) ?? (error instanceof Error ? error.message : String(error))}` }
+  }
+  return corpusOracleOf(built)
+}
+
+function corpusOracleOf(built: OracleCommand | StepOutcome<never>): OracleCommand | { readonly unavailable: string } {
   if (isOracleCommand(built)) return built
   const lines = built.detail.split("\n").filter((l) => l.trim() !== "")
   return { unavailable: `oracle unavailable: ${lines.slice(0, 2).join(" - ")}` }

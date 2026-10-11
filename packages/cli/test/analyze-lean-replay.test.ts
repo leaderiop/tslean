@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawn as nodeSpawn } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -429,6 +429,8 @@ describe("the corpus oracle is built in the repository, not in the project direc
         built = env.oracle!("program")
         return openReplayTarget(env)
       })
+      // The build does not block the event loop (T-RUN-09): the oracle seam is a promise.
+      built = await built
       expect(built).toMatchObject({ unavailable: expect.stringMatching(/^oracle unavailable: lake build tsl-oracle failed/) })
       // The one build ran in the repository, and so did nothing else of the oracle's.
       expect(readFileSync(log, "utf8").trim().split("\n")).toEqual([REPO])
@@ -544,5 +546,158 @@ describe("flags", () => {
     expect(skipClass("argument u ($): bigint")).toBe("argument has no tsl-value form")
     expect(skipClass("the replay did not run")).toBe("replay did not run")
     expect(skipClass("something else")).toBe("other")
+  })
+})
+
+/* T-RUN-09 (C06.9): the oracle build of `analyze` is bounded and interruptible. */
+
+/** A hanging `lake build` for `fakeLake`: records its pid and its child's in `pids`, then waits (ignoring SIGTERM when asked). */
+const hangBody = (pids: string, ignoreTerm = false): string => `${ignoreTerm ? "trap '' TERM\n" : ""}echo $$ >> ${pids}\nsleep 1000 &\necho $! >> ${pids}\nwait`
+const pidsOf = (path: string): number[] => readFileSync(path, "utf8").split("\n").filter((l) => l !== "").map(Number)
+const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+/** Waits (up to 10 s) for the process to be gone: a killed process stays visible to `kill(pid, 0)` until its parent reaps it. */
+const gone = async (pid: number): Promise<boolean> => {
+  for (let i = 0; i < 100 && alive(pid); i += 1) await new Promise((r) => setTimeout(r, 100))
+  return !alive(pid)
+}
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
+const waitFor = async (what: string, ready: () => boolean, ms = 120000): Promise<void> => {
+  for (let waited = 0; !ready(); waited += 100) {
+    if (waited > ms) throw new Error(`timed out waiting for ${what}`)
+    await sleep(100)
+  }
+}
+
+describe("analyze: a hung oracle build is `oracle build timed out after <N>s`, exit as for any unavailable oracle (T-RUN-09)", { timeout: 180000 }, () => {
+  const project = ["--project", join(LEAN_REPLAY, "tsconfig.json")]
+  const leftBehind = (dir: string): string[] => readdirSync(dir).filter((n) => n.startsWith("tslean-analyze-") || n.startsWith("tslean-bench-"))
+  const TIMED_OUT = "oracle unavailable: oracle build timed out after 1s"
+
+  it("--oracle-build-timeout: every Lean side of the project and of the bench is skipped with the reason; lake is killed; the verdicts, workspace cleanup and report bytes are those of any other unavailable oracle", async () => {
+    const dir = tmp()
+    const pids = join(dir, "pids")
+    const lake = fakeLake(dir, hangBody(pids, true))
+    const home = tmp()
+    const r = analyze([...project, "--bench", "--oracle-build-timeout", "1"], { TSL_LAKE: lake, TMPDIR: home })
+    const off = analyze([...project, "--bench", "--lean-replay", "off"])
+    expect(r.code).toBe(0)
+    const rows = r.report.functions.filter((x) => x.verdict === "REFUTED")
+    expect(rows).toHaveLength(2)
+    for (const row of rows) expect(row.lean).toEqual({ k: "skipped", reason: TIMED_OUT })
+    const bench = (r.report as unknown as { bench: { entries: Array<{ verdict: string; lean: { k: string; reason?: string } }> } }).bench
+    expect(bench.entries).toHaveLength(4)
+    for (const entry of bench.entries) expect(entry.lean).toEqual({ k: "skipped", reason: TIMED_OUT })
+    expect(r.report.summary).toMatchObject({ leanSkipped: { "oracle unavailable": rows.length } })
+    // Two builds ran (the project's and the bench's), each with its own lake and child; none survives; no workspace is left.
+    const all = pidsOf(pids)
+    expect(all).toHaveLength(4)
+    for (const pid of all) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+    expect(leftBehind(home)).toEqual([])
+    // The verdicts are those of a run with the Lean side off, and a second run writes the same bytes.
+    const strip = (rep: Report) => JSON.stringify(rep, (k, v: unknown) => (k === "lean" || k === "findings" || k === "leanSkipped" || k === "leanOutcomes" ? undefined : v))
+    expect(strip(r.report)).toBe(strip(off.report))
+    const again = analyze([...project, "--bench", "--oracle-build-timeout", "1"], { TSL_LAKE: lake, TMPDIR: tmp() })
+    expect(JSON.stringify(again.report)).toBe(JSON.stringify(r.report))
+  })
+
+  it("TSL_ORACLE_BUILD_TIMEOUT is the same bound; the flag wins over it; a bad value of either is a usage error (exit 2, nothing written)", () => {
+    const lake = fakeLake(tmp(), hangBody(join(tmp(), "pids")))
+    const viaEnv = analyze(project, { TSL_LAKE: lake, TSL_ORACLE_BUILD_TIMEOUT: "1", TMPDIR: tmp() })
+    expect(viaEnv.code).toBe(0)
+    for (const row of viaEnv.report.functions.filter((x) => x.verdict === "REFUTED")) expect(row.lean).toEqual({ k: "skipped", reason: TIMED_OUT })
+    const flagWins = analyze([...project, "--oracle-build-timeout", "1"], { TSL_LAKE: lake, TSL_ORACLE_BUILD_TIMEOUT: "nonsense", TMPDIR: tmp() })
+    expect(flagWins.code).toBe(0)
+    const badEnv = runCli(["analyze", ...project, "--out", join(tmp(), "a.json")], { TSL_ORACLE_BUILD_TIMEOUT: "soon" })
+    expect(badEnv.code).toBe(2)
+    expect(badEnv.stderr).toContain("TSL_ORACLE_BUILD_TIMEOUT must be a positive number of seconds")
+    for (const bad of ["0", "abc", "-3"]) {
+      const out = join(tmp(), "a.json")
+      const r = runCli(["analyze", ...project, "--oracle-build-timeout", bad, "--out", out])
+      expect(r.code, bad).toBe(2)
+      expect(r.stderr, bad).toContain("--oracle-build-timeout needs a positive number of seconds")
+      expect(existsSync(out)).toBe(false)
+    }
+  })
+})
+
+describe("analyze: SIGINT and SIGTERM remove the run's workspaces and end the process with the signal (T-RUN-09)", { timeout: 240000 }, () => {
+  const project = ["--project", join(LEAN_REPLAY, "tsconfig.json")]
+  const leftBehind = (dir: string): string[] => readdirSync(dir).filter((n) => n.startsWith("tslean-analyze-") || n.startsWith("tslean-bench-"))
+  interface Child {
+    readonly pid?: number
+    kill(signal: string): boolean
+    on(event: "exit", listener: (code: number | null, signal: string | null) => void): void
+  }
+  const spawn = nodeSpawn as unknown as (command: string, args: readonly string[], options: { readonly env: Record<string, string | undefined>; readonly stdio: "ignore" }) => Child
+
+  /** Starts `analyze` with a hanging fake lake, waits until the lake is building, sends `signal`, and returns how it ended. */
+  async function interrupted(signal: "SIGINT" | "SIGTERM", extra: string[] = []): Promise<{ code: number | null; signal: string | null; home: string; pids: number[]; out: string }> {
+    const dir = tmp()
+    const pids = join(dir, "pids")
+    const lake = fakeLake(dir, hangBody(pids, true))
+    const home = tmp()
+    const out = join(tmp(), "a.json")
+    const child = spawn(NODE, ["--experimental-strip-types", CLI, "analyze", ...project, "--bench", ...extra, "--out", out], { env: { ...ENV, TSL_LAKE: lake, TMPDIR: home }, stdio: "ignore" })
+    const ended = new Promise<{ code: number | null; signal: string | null }>((resolveEnd) => child.on("exit", (code, sig) => resolveEnd({ code, signal: sig })))
+    // The build has started when the fake lake recorded its child: a workspace exists and lake is hanging in it.
+    await waitFor("the hanging lake to start", () => existsSync(pids) && pidsOf(pids).length >= 2 && leftBehind(home).length > 0)
+    child.kill(signal)
+    const end = await Promise.race([ended, sleep(60000).then(() => "hung" as const)])
+    if (end === "hung") {
+      child.kill("SIGKILL")
+      throw new Error(`analyze did not end within 60 s of ${signal}`)
+    }
+    return { ...end, home, pids: pidsOf(pids), out }
+  }
+
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    it(`${signal} while lake hangs: the tslean-* directory is gone, lake and its child are killed, the process ends by ${signal}, no report is written`, async () => {
+      const r = await interrupted(signal)
+      expect(r.signal).toBe(signal)
+      expect(r.code).toBeNull()
+      expect(leftBehind(r.home)).toEqual([])
+      for (const pid of r.pids) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+      expect(existsSync(r.out)).toBe(false)
+    })
+  }
+
+  it("--keep-workspace still keeps the generated workspace on SIGINT (the scratch dir of the bench is removed); the signal is still the exit status", async () => {
+    const r = await interrupted("SIGINT", ["--keep-workspace"])
+    expect(r.signal).toBe("SIGINT")
+    const left = leftBehind(r.home)
+    expect(left.filter((n) => n.startsWith("tslean-analyze-"))).toHaveLength(1)
+    expect(left.filter((n) => n.startsWith("tslean-bench-"))).toHaveLength(0)
+    for (const pid of r.pids) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+  })
+})
+
+describe("analyze: `--root` defaults to the repository holding the lakefile above the working directory (T-RUN-09)", { timeout: 120000 }, () => {
+  const project = ["--project", join(LEAN_REPLAY, "tsconfig.json")]
+  it("run from a subdirectory of the repository, the generated workspace requires the repository; `--root` still wins", () => {
+    const dir = tmp()
+    const lake = fakeLake(dir, "exit 1")
+    const out = join(tmp(), "a.json")
+    const sub = join(REPO, "packages/cli")
+    const home = tmp()
+    const run = (args: string[]): void => void execFileSync(NODE, ["--experimental-strip-types", CLI, "analyze", ...project, "--out", out, "--keep-workspace", ...args], { cwd: sub, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], env: { ...ENV, TSL_LAKE: lake, TMPDIR: home } })
+    run([])
+    const workspace = readdirSync(home).filter((n) => n.startsWith("tslean-analyze-"))
+    expect(workspace).toHaveLength(1)
+    // The default root is the repository (the nearest ancestor of packages/cli with a lakefile), not the working directory.
+    expect(readFileSync(join(home, workspace[0]!, "lakefile.toml"), "utf8")).toContain(REPO)
+    const report = JSON.parse(readFileSync(out, "utf8")) as Report
+    expect(JSON.stringify(report)).not.toContain("has no lakefile.toml")
+    // A root that is not the repository is named, with the flag, as the reason on every Lean side.
+    const elsewhere = tmp()
+    run(["--root", elsewhere])
+    const refused = JSON.parse(readFileSync(out, "utf8")) as Report
+    for (const row of refused.functions.filter((x) => x.verdict === "REFUTED")) expect(row.lean).toEqual({ k: "skipped", reason: `oracle unavailable: --root ${elsewhere} has no lakefile.toml (it must be this repository, which provides TsLean)` })
   })
 })
