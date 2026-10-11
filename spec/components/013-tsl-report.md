@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.11 |
+> | Revision | 1.12 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.12 (2026-10-11): CCR-EL-238 — T-CLAIM-09 (C08.11; D-08 Decision 1, D-10 §8): §7 reads `smt-analyze/4` (the bench entries of `ts-lean analyze --bench` carry `module` and `fn`; EL-COMP-010 revision 1.10) and an `smt-analyze/3` document is refused like an `smt-analyze/2` one. §7 records the decision on the bench: it stays OUTSIDE `tsl-claims/0`, on purpose. The seeded functions (`bench.ts#wrongOp`, …) are not declarations of the verified program (no verify row, no TSIR hash), and an entry REFUTED by its seeded bug is the bench working, which the verdict would read as a refuted spec; a combined report that carried it would need a format change of its own, which D-08 does not allow after the one `smt-analyze/4` bump. What the report does with the bench is check it: `claimInvariants` runs on the smt input, so a bench entry that names a ghost function, a module other than `bench.ts`, a repeated or a missing function fails the verdict (`smt input: bench.entries[i] ("v:bench.ts#<fn>"): …`) and the gate exits 1. |
 > | Change History | 1.11 (2026-10-11): CCR-EL-235 — T-P3-13: §4 says the `exact-boundary` register entry comes from a TSIR assumption of kind `exact` (EL-COMP-005 revision 1.20, `tsir/0.4`; it was a `cast`), and the §1.3 report example shows `tsir/0.4`. The entry, its id and its scope do not change. |
 > | Change History | 1.10 (2026-10-11): CCR-EL-205 — T-TRK-19 (T19; D-01, D-11): §4 states how the `fixture-deviation` register entry cites its provenance row. The row is identified by the module in the entry's id (`d:fixture.<module>`); the entry's `source` is file-level, `{ file: "fixtures/README.md", line: 1, column: 1 }` (a `source` is a `{ file, line, column }` location with numeric `line` and `column`, so `1, 1` stands for "the file"), and never a line of the README. The README is hand-edited and append-only, so a line number made `report.sha256` (and the committed corpus digest) move whenever a row was added above the deviation row. A report is now byte-identical under any README edit that leaves the deviation row's text unchanged. No other field, level or verdict changes; the one changed value in the committed digest is `report.sha256` (and `bytes` where the line number's digit count differs). |
 > | Change History | 1.9 (2026-10-06): CCR-EL-204 — T-BLT-19 (C03.6): the §1.3 report example shows `tsir/0.3` in `tsirSchemaVersion` and `tsirProducedVersion`, the version a current producer writes (`SCHEMA_VERSION`); no other change. |
@@ -418,7 +419,7 @@ generate; and that modules the layout cannot hold are refused (`TSL-E510`).
 
 ## 7. The combined claims report (`tsl-claims/0`)
 
-`ts-lean report --verify <tsl-report/1> --smt <smt-analyze/3> --drt <tsl-drt-report/1> [--divergences <file>] --out <file>`
+`ts-lean report --verify <tsl-report/1> --smt <smt-analyze/4> --drt <tsl-drt-report/1> [--divergences <file>] --out <file>`
 (`packages/cli/src/commands/report.ts`; the pure combination is `combineClaims`,
 `packages/cli/src/claims.ts`) is the one place where the levels of one property
 meet (ADR-EL-015, D-08 Decisions 3, 6, 7, 8 and 9). It reads the three evidence
@@ -427,7 +428,7 @@ writes the canonical `tsl-claims/0` (sorted keys, no timestamp: identical
 inputs give identical bytes).
 
 **Inputs and freshness.** Each input is refused unless its format is the
-expected one: a `tsl-report/0`, an `smt-analyze/2` or a `tsl-drt-report/0`
+expected one: a `tsl-report/0`, an `smt-analyze/2`, an `smt-analyze/3` or a `tsl-drt-report/0`
 document is answered with `unsupported document: <format> (regenerate the
 report: <command>)`, and a DRT report of any format other than
 `tsl-drt-report/1` is answered with `unsupported document: tsl-drt-report/0
@@ -442,6 +443,25 @@ claim, and the verdict fails). The DRT report records every `apps/` module
 even when the run used `--only` (EL-COMP-009 §8.6: `--only` narrows the
 declarations run, never the scope), so freshness is judged against all of
 them.
+
+**The analyze bench stays outside the report.** `ts-lean analyze --bench` adds
+`bench.entries[]` to the smt document (EL-COMP-010 section 7): one entry per
+seeded bug, each naming its `module` (`bench.ts`), its `fn` and its `bug`.
+The combined report does not list them, and that is decided here (CCR-EL-238),
+not an omission: a seeded function is not a declaration of the verified
+program (it has no verify row and no TSIR hash in `modules`), and an entry
+that is REFUTED by `spec` is the seeded bug being found, which a verdict that
+fails on any REFUTED spec could not carry. `declarations[]`, `summary` and the
+verdict are therefore the same with or without a bench in the smt input. The
+report does check it: `claimInvariants` re-judges the smt input (above), whose
+bench entries must be exactly the functions of the bench catalogue
+(`BENCH_CATALOGUE`, `packages/cli/src/claims.ts`), each once, in the module
+`bench.ts`, with the replay record and `replayStatus` rules of a function row
+and a `confirmedCount` equal to the entries REFUTED by `spec`. An entry that
+names a ghost function, a swapped module, a swapped bug or a repeated or
+missing function is a located violation (`bench.entries[i]
+("v:bench.ts#<fn>"): ...`), the verdict is `fail` with the reason `smt input:
+...`, and the gate exits 1.
 
 **The modules are bound to the declarations.** `modules` must name exactly
 the module paths the document's declarations, smt rows and DRT functions

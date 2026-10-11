@@ -98,7 +98,7 @@ export function world(): World {
     ],
     summary: {},
   }
-  const smt = { reportVersion: "smt-analyze/3", modules, summary: {}, functions: smtRows }
+  const smt = { reportVersion: "smt-analyze/4", modules, summary: {}, functions: smtRows }
   const drt = {
     format: "tsl-drt-report/1",
     modules,
@@ -120,7 +120,7 @@ export function world(): World {
     divergences: { format: "tsl-drt-divergences/0", profile: "pr", seed: 7, divergences: [], harness: [] },
     inputs: {
       verify: { format: "tsl-report/1", sha256: H("1"), verdict: "pass" },
-      smt: { format: "smt-analyze/3", sha256: H("2"), modules },
+      smt: { format: "smt-analyze/4", sha256: H("2"), modules },
       drt: { format: "tsl-drt-report/1", sha256: H("3"), profile: "pr", seed: 7, verdict: "pass", modules },
       divergences: { sha256: H("4") },
     },

@@ -47,7 +47,7 @@ export function parseReportArgs(argv: readonly string[]): ReportArgs | string {
 
 export const REPORT_HELP = `ts-lean report — the combined per-property claims report (tsl-claims/0)
 
-Usage: ts-lean report --verify <tsl-report/1> --smt <smt-analyze/3> --drt <tsl-drt-report/1> [--divergences <file>] --out <file>
+Usage: ts-lean report --verify <tsl-report/1> --smt <smt-analyze/4> --drt <tsl-drt-report/1> [--divergences <file>] --out <file>
 
 Judges, per declaration, the spec (BOUNDED(N) / REFUTED), the fidelity (TESTED(K, seed) / REFUTED), the theorems
 (PROVEN) and the trust points (ASSUMED) from the three evidence documents, refuses evidence about another TSIR
@@ -56,7 +56,7 @@ tsl-claims/0 (no timestamps: identical inputs give identical bytes).
 
 Options:
   --verify <file>       tsl-report/1 (ts-lean verify --gate --report <file>)
-  --smt <file>          smt-analyze/3 (ts-lean analyze --out <file>)
+  --smt <file>          smt-analyze/4 (ts-lean analyze --out <file>)
   --drt <file>          tsl-drt-report/1 (ts-lean drt --profile pr --out <dir>; the file is <dir>/pr.json)
   --divergences <file>  the DRT run's divergences.json (must be the one of the DRT report)
   --out <file>          where the combined report is written (required)
@@ -136,7 +136,7 @@ export async function runReport(argv: readonly string[], combine: typeof combine
     const drt = readJson("--drt", args.drt)
     const div = args.divergences === null ? null : readJson("--divergences", args.divergences)
     expectFormat("--verify", args.verify, verify.doc, "tsl-report/1")
-    expectFormat("--smt", args.smt, smt.doc, "smt-analyze/3")
+    expectFormat("--smt", args.smt, smt.doc, "smt-analyze/4")
     expectFormat("--drt", args.drt, drt.doc, "tsl-drt-report/1")
     const v = verify.doc as VerifyReportView
     const s = smt.doc as AnalyzeReportView

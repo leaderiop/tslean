@@ -48,6 +48,13 @@ const cases: Record<string, () => number> = {
     w.smt.functions = bounded()
     return combineClaims(w.verify, w.smt, w.drt, w.divergences, w.inputs).verdictReasons.length
   },
+  // T-CLAIM-09: 300,000 shaped bench entries (module and function named, none a bench function): one violation each
+  "smt.bench.entries": () => {
+    const w = world()
+    w.smt.bench = { set: "wide", entries: Array.from({ length: N }, (_, i) => ({ module: "bench.ts", fn: `x${i}`, bug: "emod-vs-tmod", verdict: "BOUNDED" })), confirmedCount: 0 }
+    const direct = claimInvariants(w.smt).length
+    return direct + combineClaims(w.verify, w.smt, w.drt, w.divergences, w.inputs).verdictReasons.length
+  },
   "judgeSpec.bounded": () => {
     const j = judgeSpec(Array.from({ length: N }, (_, i) => ({ query: `q${i}`, tier: "bounded", depth: 2 + (i % 7) }) as never)) as { level: string; depth: number }
     if (j.level !== "BOUNDED" || j.depth !== 2) throw new Error(`wrong judgement ${JSON.stringify(j)}`)

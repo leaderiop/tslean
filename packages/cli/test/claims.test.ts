@@ -6,6 +6,8 @@ import { HASH_A, build, combine, plain, resum, world } from "./support/claims-wo
 import type { World } from "./support/claims-world.ts"
 
 import {
+  BENCH_CATALOGUE,
+  BENCH_MODULE,
   CLAIM_LEVEL_DEFINITIONS,
   CLAIMS_INTERNAL,
   FIDELITY_REFUTED_BOUNDARY,
@@ -436,13 +438,13 @@ describe("claimInvariants: tsl-report/1 per-declaration statuses and summary (T-
 
 const row = (over: Record<string, unknown>) => ({ module: "a.ts", fn: "f", verdict: "BOUNDED", query: "spec", depth: 3, ...over })
 const analyzeDoc = (functions: unknown[], summary: Record<string, number>, modules: unknown = [{ path: "a.ts", tsirHash: H("a") }]) => ({
-  reportVersion: "smt-analyze/3",
+  reportVersion: "smt-analyze/4",
   modules,
   summary: { functions: 0, refuted: 0, unconfirmed: 0, bounded: 0, unknown: 0, ...summary },
   functions,
 })
 
-describe("claimInvariants: smt-analyze/3", () => {
+describe("claimInvariants: smt-analyze/4", () => {
   const refutedRow = row({ verdict: "REFUTED", depth: undefined, input: { x: { int: "1" } }, result: { actual: 0 } })
   it("accepts a consistent document", () => {
     const rows = [row({}), row({ query: "no-fail", depth: 2 }), { ...refutedRow, fn: "g" }, row({ fn: "h", verdict: "unconfirmed", reason: "havoc" }), row({ fn: "k", verdict: "unknown", query: undefined, reason: "timeout" })]
@@ -505,26 +507,81 @@ describe("claimInvariants: smt-analyze/3", () => {
   })
 
   // T-CLAIM-03: the seeded-bug bench is judged like the rows: a REFUTED entry has its replay record.
+  // T-CLAIM-09 (C08.11): each entry names its seeded bug, its module and its function, and the entries are exactly the
+  // bench catalogue's functions, each once: a violation is located by index and by the declaration id the entry names.
   describe("bench", () => {
-    const entry = (over: Record<string, unknown>) => ({ bug: "b", verdict: "REFUTED", query: "spec", input: { x: 1 }, result: { actual: 0 }, replayStatus: "ok", ...over })
+    const BUG = BENCH_CATALOGUE[0]!
+    const entry = (over: Record<string, unknown>) => ({ bug: BUG.bug, module: BENCH_MODULE, fn: BUG.fn, verdict: "REFUTED", query: "spec", input: { x: 1 }, result: { actual: 0 }, replayStatus: "ok", ...over })
+    /** The other three catalogue functions, REFUTED by spec, so a document under test has a complete bench. */
+    const rest = BENCH_CATALOGUE.slice(1).map((c) => entry({ bug: c.bug, fn: c.fn }))
     const withBench = (entries: unknown[], confirmedCount: number) => ({ ...analyzeDoc([], {}), bench: { entries, confirmedCount } })
-    it("accepts consistent entries", () => {
-      expect(claimInvariants(withBench([entry({}), entry({ verdict: "BOUNDED", query: undefined, input: undefined, result: undefined, replayStatus: undefined }), entry({ verdict: "unconfirmed", reason: "r", input: undefined, result: undefined, replayStatus: "outside" })], 1))).toEqual([])
+    /** A complete bench whose first entry is `first` (the entry under test). */
+    const full = (first: unknown, confirmedCount = 4) => withBench([first, ...rest], confirmedCount)
+    const WHERE = `bench.entries[0] ("v:${BENCH_MODULE}#${BUG.fn}")`
+    it("accepts the four catalogue functions, each once", () => {
+      expect(claimInvariants(full(entry({})))).toEqual([])
+      expect(claimInvariants(full(entry({ verdict: "BOUNDED", query: undefined, input: undefined, result: undefined, replayStatus: undefined }), 3))).toEqual([])
+      expect(claimInvariants(full(entry({ verdict: "unconfirmed", reason: "r", input: undefined, result: undefined, replayStatus: "outside" }), 3))).toEqual([])
     })
     it("rejects a REFUTED entry without its replay record, and a count that disagrees with the entries", () => {
-      expect(claimInvariants(withBench([entry({ input: undefined })], 1))).toEqual(["bench.entries[0]: REFUTED without the replay record (input and result)"])
-      expect(claimInvariants(withBench([entry({})], 0))).toEqual(["bench.confirmedCount: recorded 0, re-judged 1"])
-      expect(claimInvariants(withBench([entry({ query: "no-fail" })], 1))).toEqual(["bench.confirmedCount: recorded 1, re-judged 0"])
+      expect(claimInvariants(full(entry({ input: undefined })))).toEqual([`${WHERE}: REFUTED without the replay record (input and result)`])
+      expect(claimInvariants(full(entry({}), 3))).toEqual(["bench.confirmedCount: recorded 3, re-judged 4"])
+      expect(claimInvariants(full(entry({ query: "no-fail" }), 4))).toEqual(["bench.confirmedCount: recorded 4, re-judged 3"])
     })
-    it("applies the replayStatus rules, an unconfirmed reason and the level words to entries", () => {
-      expect(claimInvariants(withBench([entry({ replayStatus: "timeout" })], 1))).toEqual(["bench.entries[0]: REFUTED but its replayStatus is timeout (only ok or thrown confirm)"])
-      expect(claimInvariants(withBench([entry({ verdict: "unconfirmed", reason: undefined, input: undefined, result: undefined })], 0))).toEqual(["bench.entries[0]: unconfirmed without a reason"])
-      expect(claimInvariants(withBench([entry({ verdict: "PROVEN" })], 0))[0]).toContain("is not REFUTED")
-      expect(claimInvariants(withBench([entry({ verdict: "BOUNDED" })], 0))).toEqual(["bench.entries[0]: BOUNDED carries a replay record"])
+    it("applies the replayStatus rules, an unconfirmed reason and the level words to entries, located by module and function", () => {
+      expect(claimInvariants(full(entry({ replayStatus: "timeout" })))).toEqual([`${WHERE}: REFUTED but its replayStatus is timeout (only ok or thrown confirm)`])
+      expect(claimInvariants(full(entry({ verdict: "unconfirmed", reason: undefined, input: undefined, result: undefined }), 3))).toEqual([`${WHERE}: unconfirmed without a reason`])
+      expect(claimInvariants(full(entry({ verdict: "PROVEN" }), 3))[0]).toContain(`${WHERE}: verdict "PROVEN" is not REFUTED`)
+      expect(claimInvariants(full(entry({ verdict: "BOUNDED" }), 3))).toEqual([`${WHERE}: BOUNDED carries a replay record`])
     })
     it("a bench that is not an entry list is a violation", () => {
       expect(claimInvariants({ ...analyzeDoc([], {}), bench: {} })).toEqual(["bench.entries: missing or not an array"])
-      expect(claimInvariants(withBench([null], 0))).toEqual(["bench.entries[0]: not a {bug, verdict} entry"])
+      expect(claimInvariants(withBench([null], 0))[0]).toBe("bench.entries[0]: not a {bug, module, fn, verdict} entry")
+    })
+    it("an entry without a module or a function is not an entry (the old {bug, verdict} entry of smt-analyze/3)", () => {
+      for (const missing of ["module", "fn", "bug", "verdict"]) {
+        expect(claimInvariants(full(entry({ [missing]: undefined }))), missing).toContain("bench.entries[0]: not a {bug, module, fn, verdict} entry")
+      }
+      expect(claimInvariants(full(entry({ fn: 7 })))).toContain("bench.entries[0]: not a {bug, module, fn, verdict} entry")
+    })
+    it("a ghost function (not a function of the bench) is a violation naming it", () => {
+      const problems = claimInvariants(full(entry({ fn: "ghost" })))
+      expect(problems).toContain(`bench.entries[0] ("v:${BENCH_MODULE}#ghost"): "ghost" is not a bench function`)
+      // and the function it replaced has no entry
+      expect(problems).toContain(`bench.entries: no entry for ${BENCH_MODULE}#${BUG.fn} (the bench runs every seeded function)`)
+    })
+    it("a swapped module is a violation naming it, and so does the function missing from the bench module", () => {
+      const problems = claimInvariants(full(entry({ module: "apps/other.ts" })))
+      expect(problems).toContain(`bench.entries[0] ("v:apps/other.ts#${BUG.fn}"): module "apps/other.ts" is not the bench module ${BENCH_MODULE}`)
+      expect(problems).toContain(`bench.entries: no entry for ${BENCH_MODULE}#${BUG.fn} (the bench runs every seeded function)`)
+    })
+    it("a bug swapped onto another function, or an unknown bug, is a violation", () => {
+      const other = BENCH_CATALOGUE[1]!
+      expect(claimInvariants(full(entry({ bug: other.bug })))).toContain(`${WHERE}: the seeded bug "${other.bug}" is carried by "${other.fn}", not "${BUG.fn}"`)
+      expect(claimInvariants(full(entry({ bug: "made-up" })))).toContain(`${WHERE}: "made-up" is not a seeded bug of the bench`)
+    })
+    it("a duplicated entry is a violation naming the first one, and the function it displaced has none", () => {
+      const dup = withBench([entry({}), entry({}), ...BENCH_CATALOGUE.slice(2).map((c) => entry({ bug: c.bug, fn: c.fn }))], 4)
+      const problems = claimInvariants(dup)
+      expect(problems).toContain(`bench.entries[1] ("v:${BENCH_MODULE}#${BUG.fn}"): repeats bench.entries[0]`)
+      expect(problems).toContain(`bench.entries: no entry for ${BENCH_MODULE}#${BENCH_CATALOGUE[1]!.fn} (the bench runs every seeded function)`)
+    })
+    it("a bench that dropped an entry is a violation naming the missing function", () => {
+      expect(claimInvariants(withBench([entry({}), ...rest.slice(0, 1)], 2))).toEqual(
+        BENCH_CATALOGUE.slice(2).map((c) => `bench.entries: no entry for ${BENCH_MODULE}#${c.fn} (the bench runs every seeded function)`),
+      )
+      expect(claimInvariants(withBench([], 0))).toHaveLength(4)
+    })
+    it("a name a forged document chose is printed bounded", () => {
+      const long = "g".repeat(5000)
+      const problems = claimInvariants(full(entry({ fn: long })))
+      expect(problems.every((p) => p.length < 800), problems.map((p) => p.length).join(",")).toBe(true)
+      expect(problems.join("\n")).toContain("...[truncated]")
+    })
+    it("the catalogue is the four seeded bugs, one function each, in the bench module", () => {
+      expect(BENCH_MODULE).toBe("bench.ts")
+      expect(BENCH_CATALOGUE.map((c) => c.bug)).toEqual(["wrong-arithmetic-op", "emod-vs-tmod", "off-by-one-bound", "dropped-negation"])
+      expect(new Set(BENCH_CATALOGUE.map((c) => c.fn)).size).toBe(4)
     })
   })
 })
@@ -555,6 +612,8 @@ describe("claimInvariants: unsupported documents", () => {
   it("names the unsupported format", () => {
     expect(claimInvariants({ format: "tsl-report/0" })).toEqual(["unsupported document: tsl-report/0"])
     expect(claimInvariants({ reportVersion: "smt-analyze/2" })).toEqual(["unsupported document: smt-analyze/2"])
+    // T-CLAIM-09: the bench entries gained their names (smt-analyze/4); the anonymous-entry format is no longer read
+    expect(claimInvariants({ reportVersion: "smt-analyze/3" })).toEqual(["unsupported document: smt-analyze/3"])
     expect(claimInvariants(null)).toEqual(["unsupported document: no format or reportVersion"])
     expect(claimInvariants([])).toEqual(["unsupported document: no format or reportVersion"])
   })

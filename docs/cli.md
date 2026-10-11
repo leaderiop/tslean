@@ -124,7 +124,7 @@ information and never changes a verdict.
   every row with the reason `disabled`; the TypeScript replay still runs. Any
   other value is a usage error (exit 2).
 
-The report is `smt-analyze/3` (no timestamps; byte-identical across runs):
+The report is `smt-analyze/4` (no timestamps; byte-identical across runs):
 
 - `modules`: `[{path, tsirHash}]`, one per analyzed module, sorted by path.
 - On every REFUTED or unconfirmed row, after the existing `result`:
@@ -162,6 +162,12 @@ The report is `smt-analyze/3` (no timestamps; byte-identical across runs):
   attempt shows), `replayOutside`, `replayFailed`, `replayTimeout` and
   `replayFaults`. They count the function rows only: the `--bench` entries'
   Lean skips are not in `leanSkipped`.
+- On `--bench`, every `bench.entries[i]` names the seeded function it judges:
+  `module` (`bench.ts`) and `fn` (the declaration id is `v:bench.ts#<fn>`),
+  beside `bug`. A report with an entry that names a function the bench does
+  not have, another module, a repeated or a missing function is refused by
+  `ts-lean analyze` itself and by `ts-lean report` (a located violation).
+  An `smt-analyze/3` report is not read: regenerate it with `ts-lean analyze`.
 
 stdout prints one line per finding under its row: `  translation
 divergence [kind]: TS ..., Lean ...  input {...}  request ...  replay: ...`,
@@ -181,7 +187,7 @@ the gate failed through fault records.
 ## `ts-lean report`: the combined per-property claims report
 
 ```
-ts-lean report --verify <tsl-report/1> --smt <smt-analyze/3> --drt <tsl-drt-report/1> [--divergences <file>] --out <file>
+ts-lean report --verify <tsl-report/1> --smt <smt-analyze/4> --drt <tsl-drt-report/1> [--divergences <file>] --out <file>
 ```
 
 Reads the three evidence documents (`ts-lean verify --gate --report <file>`,
@@ -193,7 +199,10 @@ declaration it prints the spec (BOUNDED(N) or REFUTED), the fidelity
 (ASSUMED), each with the evidence it was judged from. It refuses evidence
 produced for another TSIR (stale, per module), lists contradictions and the
 `fidelity-refuted` boundary, and fails its verdict on any of them. Two runs on
-the same inputs write identical bytes.
+the same inputs write identical bytes. The `bench.entries` of an smt report made
+with `--bench` are checked (a forged entry fails the verdict) but not listed: the
+seeded functions are not declarations of the verified program (EL-COMP-013
+section 7).
 
 | Exit | Meaning |
 | --- | --- |

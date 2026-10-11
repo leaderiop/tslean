@@ -276,7 +276,7 @@ export interface VerifyReportView {
   readonly assumptions: readonly { readonly id: string; readonly kind: string; readonly level: string }[]
 }
 
-/** One smt-analyze/3 row (T-RUN-03 produces the format; T-CLAIM-03 the judgement). */
+/** One smt-analyze/4 row (T-RUN-03 produces the format; T-CLAIM-03 the judgement). */
 export interface AnalyzeRowView {
   readonly module: string
   readonly fn: string
@@ -291,10 +291,34 @@ export interface AnalyzeRowView {
   readonly replayStatus?: string
 }
 
+/**
+ * The seeded-bug bench of `ts-lean analyze --bench` (T-CLAIM-09, C08.11): the one place that names its functions.
+ * Every bench function lives in the synthetic module `BENCH_MODULE`, so its declaration id is `v:bench.ts#<fn>`,
+ * and each seeded bug is the one function that carries it. `benchSet` (analyze.ts) builds the TSIR of exactly these
+ * functions and `claimInvariants` checks a report's bench entries against them, so a report cannot name a function
+ * the bench does not have, repeat one, or put one in another module. The bench is not a part of the verified program
+ * (it has no verify row and no TSIR hash), which is why the combined report does not carry it (013 section 7).
+ */
+export const BENCH_MODULE = "bench.ts"
+export const BENCH_CATALOGUE: readonly { readonly bug: string; readonly fn: string }[] = [
+  { bug: "wrong-arithmetic-op", fn: "wrongOp" },
+  { bug: "emod-vs-tmod", fn: "emodBug" },
+  { bug: "off-by-one-bound", fn: "offByOne" },
+  { bug: "dropped-negation", fn: "droppedNeg" },
+]
+
+/** One `bench.entries[i]` of an smt-analyze/4 report: the seeded bug, the function that carries it, and the judgement
+ * of that function's queries (the same fields as a function row, plus `bug`). */
+export interface BenchEntryView extends AnalyzeRowView {
+  readonly bug: string
+}
+
 export interface AnalyzeReportView extends ModuleHashes {
-  readonly reportVersion: "smt-analyze/3"
+  readonly reportVersion: "smt-analyze/4"
   readonly summary: { readonly functions: number; readonly refuted: number; readonly unconfirmed: number; readonly bounded: number; readonly unknown: number }
   readonly functions: readonly AnalyzeRowView[]
+  /** Present when the run had `--bench`. */
+  readonly bench?: { readonly set: string; readonly entries: readonly BenchEntryView[]; readonly confirmedCount: number }
 }
 
 /** tsl-drt-report/1 (T-CLAIM-04 produces it): raw evidence, no level words. */
@@ -635,26 +659,46 @@ function replayStatusViolations(at: string, row: Readonly<Record<string, unknown
   return []
 }
 
-/** The seeded-bug bench of an `--bench` report: each entry is one query's judgement (no module, function or depth),
- * and a REFUTED one carries its replay record like a function row. `confirmedCount` is the entries REFUTED by `spec`. */
+/** The seeded-bug bench of an `--bench` report (T-CLAIM-09): each entry names its seeded `bug`, its `module` and its
+ * `fn`, and is one function's judgement (a REFUTED one carries its replay record like a function row). The entries
+ * are exactly the functions of BENCH_CATALOGUE, each once, in its module: a violation is located by index and by
+ * the declaration id the entry names. `confirmedCount` is the entries REFUTED by `spec`. */
 function benchViolations(bench: unknown): string[] {
   if (bench === undefined) return []
   if (!obj(bench) || !Array.isArray(bench.entries)) return ["bench.entries: missing or not an array"]
   const out: string[] = []
   let confirmed = 0
+  const fnOfBug = new Map(BENCH_CATALOGUE.map((c) => [c.bug, c.fn]))
+  const bugOfFn = new Map(BENCH_CATALOGUE.map((c) => [c.fn, c.bug]))
+  const firstAt = new Map<string, number>()
   bench.entries.forEach((e, i) => {
     const at = `bench.entries[${i}]`
-    if (!obj(e) || typeof e.verdict !== "string") return void out.push(`${at}: not a {bug, verdict} entry`)
-    if (!["REFUTED", "unconfirmed", "BOUNDED", "unknown"].includes(e.verdict)) return void out.push(`${at}: verdict ${JSON.stringify(e.verdict)} is not REFUTED, unconfirmed, BOUNDED or unknown`)
-    const hasReplay = e.input !== undefined && e.result !== undefined
-    if (e.verdict === "REFUTED") {
-      if (!hasReplay) out.push(`${at}: REFUTED without the replay record (input and result)`)
-      if (e.query === "spec") confirmed++
+    if (!obj(e)) return void out.push(`${at}: not a {bug, module, fn, verdict} entry`)
+    // each field is read once (a bounded pass over a wide entry list)
+    const { bug, module, fn, verdict } = e
+    if (typeof bug !== "string" || typeof module !== "string" || typeof fn !== "string" || typeof verdict !== "string") return void out.push(`${at}: not a {bug, module, fn, verdict} entry`)
+    // the entry is located by the declaration it names (a name a forged document chose is printed bounded)
+    const where = `${at} (${recorded(`v:${module}#${fn}`)})`
+    if (module !== BENCH_MODULE) out.push(`${where}: module ${recorded(module)} is not the bench module ${BENCH_MODULE}`)
+    if (!bugOfFn.has(fn)) out.push(`${where}: ${recorded(fn)} is not a bench function`)
+    else if (!fnOfBug.has(bug)) out.push(`${where}: ${recorded(bug)} is not a seeded bug of the bench`)
+    else if (fnOfBug.get(bug) !== fn) out.push(`${where}: the seeded bug ${recorded(bug)} is carried by ${recorded(fnOfBug.get(bug))}, not ${recorded(fn)}`)
+    const key = `${module}\u0000${fn}`
+    const seen = firstAt.get(key)
+    if (seen !== undefined) out.push(`${where}: repeats bench.entries[${seen}]`)
+    else firstAt.set(key, i)
+    if (!["REFUTED", "unconfirmed", "BOUNDED", "unknown"].includes(verdict)) return void out.push(`${where}: verdict ${JSON.stringify(verdict)} is not REFUTED, unconfirmed, BOUNDED or unknown`)
+    const { input, result, query, reason } = e
+    const hasReplay = input !== undefined && result !== undefined
+    if (verdict === "REFUTED") {
+      if (!hasReplay) out.push(`${where}: REFUTED without the replay record (input and result)`)
+      if (query === "spec") confirmed++
     }
-    if (e.verdict === "unconfirmed" && typeof e.reason !== "string") out.push(`${at}: unconfirmed without a reason`)
-    if (e.verdict === "BOUNDED" && (e.input !== undefined || e.result !== undefined)) out.push(`${at}: BOUNDED carries a replay record`)
-    pushAll(out, replayStatusViolations(at, e))
+    if (verdict === "unconfirmed" && typeof reason !== "string") out.push(`${where}: unconfirmed without a reason`)
+    if (verdict === "BOUNDED" && (input !== undefined || result !== undefined)) out.push(`${where}: BOUNDED carries a replay record`)
+    pushAll(out, replayStatusViolations(where, e))
   })
+  for (const c of BENCH_CATALOGUE) if (!firstAt.has(`${BENCH_MODULE}\u0000${c.fn}`)) out.push(`bench.entries: no entry for ${BENCH_MODULE}#${c.fn} (the bench runs every seeded function)`)
   if (bench.confirmedCount !== confirmed) out.push(`bench.confirmedCount: recorded ${recorded(bench.confirmedCount)}, re-judged ${confirmed}`)
   return out
 }
@@ -1589,7 +1633,7 @@ export const CLAIMS_INTERNAL = "claims: internal error while re-judging the docu
 /**
  * Re-judge every level the document records from the evidence it records;
  * each string is a located violation ("theorems[3]: ..."). Recognizes
- * tsl-report/1, smt-analyze/3 and tsl-drt-report/1 by `format` /
+ * tsl-report/1, smt-analyze/4 and tsl-drt-report/1 by `format` /
  * `reportVersion`, and tsl-claims/0 (the combined report); any other document
  * is one "unsupported document" violation (a DRT report of another format
  * names the command that regenerates it, C08.9).
@@ -1599,7 +1643,7 @@ export function claimInvariants(doc: unknown): readonly string[] {
   if (deep !== undefined) return [`${deep.path === "" ? "document" : deep.path}: nested deeper than ${MAX_DOCUMENT_DEPTH} levels (no evidence document nests that deep; it is not walked or printed)`]
   if (obj(doc)) {
     if (doc.format === "tsl-report/1") return verifyViolations(doc)
-    if (doc.reportVersion === "smt-analyze/3") return analyzeViolations(doc)
+    if (doc.reportVersion === "smt-analyze/4") return analyzeViolations(doc)
     if (doc.format === "tsl-drt-report/1") return drtViolations(doc)
     if (doc.format === "tsl-claims/0") {
       try {

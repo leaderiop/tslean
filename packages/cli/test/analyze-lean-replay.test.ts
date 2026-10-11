@@ -90,7 +90,7 @@ describe("analyze --oracle <fake>: a translation divergence is a finding, never 
   it("the scripted wrong answer for `wrong` is a translation-divergence finding; the verdict is the TS side's", () => {
     const r = analyze(["--project", join(LEAN_REPLAY, "tsconfig.json"), "--oracle", FAKE])
     expect(r.code).toBe(0)
-    expect(r.report.reportVersion).toBe("smt-analyze/3")
+    expect(r.report.reportVersion).toBe("smt-analyze/4")
     const spec = rowOf(r.report, "wrong")
     expect(spec).toMatchObject({ verdict: "REFUTED", input: { x: { int: "3" } }, replayStatus: "ok" })
     // The real TypeScript returned 0 at x = 3; the fake Lean model said 5.
@@ -275,7 +275,7 @@ describe("--lean-replay off, an unavailable toolchain, and a project: every skip
     // The corpus has no REFUTED row: no replay, so nothing is built.
     expect(oracleCalls).toBe(0)
     expect(run.timings).not.toHaveProperty("oracleBuildMs")
-    expect(run.report["reportVersion"]).toBe("smt-analyze/3")
+    expect(run.report["reportVersion"]).toBe("smt-analyze/4")
     expect((run.report["functions"] as Row[]).filter((r) => r.verdict === "REFUTED" || r.verdict === "unconfirmed")).toEqual([])
     // `modules`: every analyzed corpus module, with the hash of the committed golden TSIR it was analyzed from.
     const goldens = readTsirGoldens(join(REPO, CORPUS.goldens)).modules.filter((m) => m.path.startsWith(CORPUS.scopePrefix))
@@ -537,7 +537,7 @@ describe("flags", () => {
     const r = runCli(["analyze", "--help"])
     expect(r.stdout).toContain("--oracle <exe>")
     expect(r.stdout).toContain("--lean-replay <m>")
-    expect(r.stdout).toContain("smt-analyze/3")
+    expect(r.stdout).toContain("smt-analyze/4")
   })
   it("skip reasons fall into named classes", () => {
     expect(skipClass("disabled")).toBe("disabled")

@@ -11,7 +11,7 @@ import { mkdtempSync, realpathSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { formatDiagnostic, ProjectRefused } from "../corpus.ts"
-import { claimInvariants, judgeSpec, type Judgement, type QueryEvidence, type ReplayOutcome } from "../claims.ts"
+import { BENCH_CATALOGUE, BENCH_MODULE, claimInvariants, judgeSpec, type Judgement, type QueryEvidence, type ReplayOutcome } from "../claims.ts"
 import { corpusOracleAsync, corpusFunctions, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS } from "../pipeline/drt-corpus.ts"
 import { extractTypeValid } from "../pipeline/extract.ts"
 import { defaultRepositoryRoot, installInterruptCleanup, processProgramOracleAsync, removeTree } from "../pipeline/oracle-build.ts"
@@ -195,23 +195,24 @@ by a timer or I/O request the module still holds then that completes within
 100 ms; a later timer, an unref()ed timer and anything raised after the
 replay ends are not observable.
 
-smt-analyze/3: no timestamps and no times — the report content is a pure
+smt-analyze/4: no timestamps and no times — the report content is a pure
 function of the corpus and the flags, byte-identical across runs. \`modules\`
-lists each analyzed module with its TSIR hash. Times go to the timings file
+lists each analyzed module with its TSIR hash; each \`bench.entries[i]\`
+names its seeded \`bug\`, its \`module\` (\`bench.ts\`) and its \`fn\`. Times go to the timings file
 beside it (\`<out>.timings.json\`: per function, total, the one-time oracle
 build \`oracleBuildMs\`, and the TSL-E5 bench times, its own \`oracleBuildMs\`
 and median; no per-function or per-entry time includes an oracle build).`
 
 const NUM: TsirType = { k: "num" }
-const SPAN = { file: "bench.ts", start: 0, end: 0, line: 1, column: 1 }
+const SPAN = { file: BENCH_MODULE, start: 0, end: 0, line: 1, column: 1 }
 
 function benchFn(name: string, paramId: string, body: readonly unknown[], ensures: readonly unknown[]): TsirModule {
   return {
-    path: "bench.ts",
+    path: BENCH_MODULE,
     types: [],
     functions: [
       {
-        id: `v:bench.ts#${name}`,
+        id: `v:${BENCH_MODULE}#${name}`,
         name,
         exported: true,
         typeParams: [],
@@ -232,7 +233,7 @@ function benchFn(name: string, paramId: string, body: readonly unknown[], ensure
 }
 
 // Bench expression variables must reference the encoder's declared symbols:
-// the param id `l:bench.ts_<fn>_x` and the reserved `RESULT_LOCAL`.
+// the param id `l:bench.ts_<fn>_x` (`l:${BENCH_MODULE}_<fn>_x`) and the reserved `RESULT_LOCAL`.
 const benchVar = (id: string) => ({ k: "var", ref: id, type: NUM, span: SPAN }) as unknown as TsirExpr
 const RESULT = { k: "var", ref: RESULT_LOCAL, type: NUM, span: SPAN } as unknown as TsirExpr
 const lit = (n: number) => ({ k: "lit", value: n, type: NUM, span: SPAN }) as unknown as TsirExpr
@@ -244,8 +245,10 @@ const numOp = (op: string, ...args: readonly TsirExpr[]) =>
  * off-by-one on arrays, `??` short-circuit, evaluation order — need the
  * DRT lane's value coverage and are reported as skipped). */
 export function benchSet(): readonly { readonly bug: string; readonly tsir: TsirModule; readonly source: string }[] {
-  const mk = (name: string, body: (x: TsirExpr) => TsirExpr, ensures: (x: TsirExpr) => TsirExpr) => {
-    const paramId = `l:bench.ts_${name}_x`
+  // The function of each seeded bug is the catalogue's (claims.BENCH_CATALOGUE): the report names the entry by it.
+  const mk = (bug: string, body: (x: TsirExpr) => TsirExpr, ensures: (x: TsirExpr) => TsirExpr) => {
+    const name = BENCH_CATALOGUE.find((c) => c.bug === bug)!.fn
+    const paramId = `l:${BENCH_MODULE}_${name}_x`
     const x = benchVar(paramId)
     return benchFn(name, paramId, [{ k: "return", value: body(x) }], [ensures(x)])
   }
@@ -253,27 +256,27 @@ export function benchSet(): readonly { readonly bug: string; readonly tsir: Tsir
     {
       // wrong arithmetic op: the body multiplies, the ensures claims add.
       bug: "wrong-arithmetic-op",
-      tsir: mk("wrongOp", (x) => numOp("mul", x, x), (x) => numOp("eq", RESULT, numOp("add", x, x))),
+      tsir: mk("wrong-arithmetic-op", (x) => numOp("mul", x, x), (x) => numOp("eq", RESULT, numOp("add", x, x))),
       source: "export function wrongOp(x: number): number {\n  return x * x\n}\n",
     },
     {
       // Int.emod instead of Int.tmod: the body uses remainder, the ensures
       // claims the floored-division relation.
       bug: "emod-vs-tmod",
-      tsir: mk("emodBug", (x) => numOp("mod", x, lit(3)), (x) => numOp("eq", RESULT, numOp("floorDiv", x, lit(3)))),
+      tsir: mk("emod-vs-tmod", (x) => numOp("mod", x, lit(3)), (x) => numOp("eq", RESULT, numOp("floorDiv", x, lit(3)))),
       source: "export function emodBug(x: number): number {\n  return x % 3\n}\n",
     },
     {
       // off-by-one bound: the body decrements, the ensures claims the
       // result never drops below the input.
       bug: "off-by-one-bound",
-      tsir: mk("offByOne", (x) => numOp("sub", x, lit(1)), (x) => numOp("ge", RESULT, x)),
+      tsir: mk("off-by-one-bound", (x) => numOp("sub", x, lit(1)), (x) => numOp("ge", RESULT, x)),
       source: "export function offByOne(x: number): number {\n  return x - 1\n}\n",
     },
     {
       // dropped negation: the body returns x, the ensures claims -x.
       bug: "dropped-negation",
-      tsir: mk("droppedNeg", (x) => x, (x) => numOp("eq", RESULT, numOp("neg", x))),
+      tsir: mk("dropped-negation", (x) => x, (x) => numOp("eq", RESULT, numOp("neg", x))),
       source: "export function droppedNeg(x: number): number {\n  return x\n}\n",
     },
   ]
@@ -327,7 +330,7 @@ export interface ReplayView {
   readonly faults: readonly ReplayFault[]
 }
 
-/** One report row (per query), in the smt-analyze/3 key order. */
+/** One report row (per query), in the smt-analyze/4 key order. */
 interface FunctionRow {
   readonly module: string
   readonly fn: string
@@ -623,7 +626,7 @@ export function summarizeQueries(rows: readonly Pick<AnsweredQuery, "judgement" 
 /** One query row before serialization: the function it belongs to and its verdict. */
 type QueryRow = { readonly module: string; readonly fn: string } & AnsweredQuery
 
-/** The report form of one row, in the smt-analyze/3 key order: module, fn,
+/** The report form of one row, in the smt-analyze/4 key order: module, fn,
  * verdict, depth, query, reason, input, defaulted, result, then (replayed rows) lean, findings, replayStatus, faults. No time: timings
  * live in the timings file, so the report is byte-identical across runs. */
 export function rowJson(row: QueryRow): FunctionRow {
@@ -938,7 +941,7 @@ async function analyzeRun(
     }
 
     if (args.bench) {
-      const entries: Array<{ bug: string; label: AnsweredQuery; ms: number }> = []
+      const entries: Array<{ bug: string; fn: string; label: AnsweredQuery; ms: number }> = []
       // Replay needs the real TypeScript: each seeded function is written to a
       // scratch module (a missing module once "confirmed" every bench entry:
       // the runner reported the import failure as a throw — T-PS-11).
@@ -971,7 +974,7 @@ async function analyzeRun(
             label = unanswered(unknown)
           }
           // The entry's time is its replay: the one-time oracle build (lazy, so inside the first entry that reached Lean) is not part of it.
-          entries.push({ bug, label: redactBenchLabel(label), ms: Math.max(0, Number(process.hrtime.bigint() - started) / 1e6 - (spentBuilding - buildingBefore)) })
+          entries.push({ bug, fn: tsir.functions[0]!.name, label: redactBenchLabel(label), ms: Math.max(0, Number(process.hrtime.bigint() - started) / 1e6 - (spentBuilding - buildingBefore)) })
         }
       } finally {
         removeTree(benchDir)
@@ -980,7 +983,10 @@ async function analyzeRun(
       const median = confirmed.length === 0 ? null : confirmed[Math.floor(confirmed.length / 2)]!
       bench = {
         set: "T-P4-07 scalar-representable classes (4 of 7; string/array/evaluation-order classes need the DRT lane)",
-        entries: entries.map(({ bug, label }) => ({
+        // Each entry names its function (T-CLAIM-09): `module` and `fn` are the declaration id `v:<module>#<fn>`.
+        entries: entries.map(({ bug, fn, label }) => ({
+          module: BENCH_MODULE,
+          fn,
           bug,
           verdict: label.judgement.level,
           ...(label.query === undefined ? {} : { query: label.query }),
@@ -1040,7 +1046,7 @@ async function analyzeRun(
     replayFaults: replayed.filter((r) => r.replay!.faults.length > 0).length,
   }
   const report = {
-    reportVersion: "smt-analyze/3",
+    reportVersion: "smt-analyze/4",
     source: tsconfig,
     depth: args.depth,
     solverTimeoutMs: args.timeoutMs,
@@ -1105,7 +1111,7 @@ export async function run(argv: readonly string[], analyze: typeof runAnalyze = 
   // from the evidence it records, and a document that fails is an internal error, never a silent report.
   const problems = claimInvariants(result.report)
   if (problems.length > 0) {
-    console.error(`ts-lean internal error: invalid smt-analyze/3: ${problems.join("; ")}`)
+    console.error(`ts-lean internal error: invalid smt-analyze/4: ${problems.join("; ")}`)
     return 1
   }
   const { writeFileSync, mkdirSync } = await import("node:fs")

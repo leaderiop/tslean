@@ -28,7 +28,7 @@ import { decodeNumber, fromJson, typeTable, valueCodec, type TsirFunction, type 
 import type { ReplayEvidence, ReplayStatus } from "@ts-lean/smt/reify.ts"
 import type { ReplayRequest, ReplayRun, TsReplay } from "@ts-lean/smt"
 import { openReplayTarget } from "../src/replay-target.ts"
-import { claimInvariants, judgeSpec, NO_QUERY_REASON } from "../src/claims.ts"
+import { BENCH_CATALOGUE, BENCH_MODULE, claimInvariants, judgeSpec, NO_QUERY_REASON } from "../src/claims.ts"
 import type { AnalyzeReportView, QueryEvidence, ReplayOutcome } from "../src/claims.ts"
 
 const codec = valueCodec(typeTable([]))
@@ -130,7 +130,7 @@ describe("ts-lean analyze CLI", () => {
     const r = runCli(["analyze", "--project", join(dir, "tsconfig.json"), "--out", out])
     expect(r.code).toBe(0)
     const report = JSON.parse(readFileSync(out, "utf8")) as Record<string, unknown>
-    expect(report["reportVersion"]).toBe("smt-analyze/3")
+    expect(report["reportVersion"]).toBe("smt-analyze/4")
     expect(report["depth"]).toBe(3)
     // T-PS-20: no time in the report; the timings file beside it has them.
     expect(report["summary"]).not.toHaveProperty("totalMs")
@@ -213,7 +213,7 @@ describe("ts-lean analyze CLI", () => {
     const out = join(dir, "nested", "smt", "analyze.json")
     const r = runCli(["analyze", "--project", join(dir, "tsconfig.json"), "--out", out])
     expect(r.code).toBe(0)
-    expect(readFileSync(out, "utf8")).toContain('"reportVersion": "smt-analyze/3"')
+    expect(readFileSync(out, "utf8")).toContain('"reportVersion": "smt-analyze/4"')
     expect(readFileSync(timingsPath(out), "utf8")).toContain('"reportVersion": "smt-analyze-timings/1"')
   })
 
@@ -231,8 +231,9 @@ describe("ts-lean analyze CLI", () => {
     const r = runCli(["analyze", "--project", join(dir, "tsconfig.json"), "--out", out, "--bench"])
     expect(r.code).toBe(0)
     const report = JSON.parse(readFileSync(out, "utf8")) as { bench: Record<string, unknown> }
+    expect(report).toHaveProperty("reportVersion", "smt-analyze/4")
     const bench = report["bench"] as {
-      entries: ReadonlyArray<{ bug: string; verdict: string; input?: Record<string, unknown>; result?: Record<string, unknown> }>
+      entries: ReadonlyArray<{ bug: string; module: string; fn: string; verdict: string; input?: Record<string, unknown>; result?: Record<string, unknown> }>
       confirmedCount: number
     }
     // T-PS-20: the bench times (and the TSL-E5 median) are in the timings file.
@@ -250,6 +251,16 @@ describe("ts-lean analyze CLI", () => {
     for (const entry of bench["entries"]) {
       expect(["REFUTED", "unconfirmed", "BOUNDED", "unknown"]).toContain(entry.verdict)
     }
+    // T-CLAIM-09 (C08.11): every entry names its module and function (the declaration id `v:bench.ts#<fn>`), first in the
+    // entry's key order, and the names are the bench catalogue's, in its order.
+    expect(bench["entries"].map((e) => [e.module, e.fn])).toEqual([
+      ["bench.ts", "wrongOp"],
+      ["bench.ts", "emodBug"],
+      ["bench.ts", "offByOne"],
+      ["bench.ts", "droppedNeg"],
+    ])
+    for (const entry of bench["entries"]) expect(Object.keys(entry).slice(0, 4), entry.bug).toEqual(["module", "fn", "bug", "verdict"])
+    expect(claimInvariants(report), "the written report passes its own invariants").toEqual([])
     expect(timings.bench.entries.map((e) => e.bug)).toEqual(bugs)
     for (const entry of timings.bench.entries) expect(entry.ms).toBeGreaterThanOrEqual(0)
     expect(timings.bench.confirmedCount).toBe(bench.confirmedCount)
@@ -374,6 +385,19 @@ describe("ts-lean analyze CLI", () => {
 })
 
 describe("analyze bench modules", () => {
+  // T-CLAIM-09 (C08.11): the report names each bench function by claims.BENCH_CATALOGUE, and `benchSet` builds exactly those.
+  it("builds exactly the functions of claims.BENCH_CATALOGUE, in its module, in its order", () => {
+    const set = benchSet()
+    expect(set.map((b) => b.bug)).toEqual(BENCH_CATALOGUE.map((c) => c.bug))
+    set.forEach(({ bug, tsir, source }, i) => {
+      const { fn } = BENCH_CATALOGUE[i]!
+      expect(tsir.path, bug).toBe(BENCH_MODULE)
+      expect(tsir.functions.map((f) => f.id), bug).toEqual([`v:${BENCH_MODULE}#${fn}`])
+      expect(tsir.functions[0]!.name, bug).toBe(fn)
+      expect(source, bug).toContain(`export function ${fn}(`)
+    })
+    expect(new Set(BENCH_CATALOGUE.map((c) => c.fn)).size, "a function carries one bug").toBe(BENCH_CATALOGUE.length)
+  })
   // T-P0-59: a bench module is a TsirModule and carries only its keys (it
   // used to carry the program envelope, `schemaVersion` included, which the
   // strict TSIR decoders refuse as unknown keys).
@@ -750,7 +774,7 @@ describe("counterexample inputs in the report (T-PS-20)", () => {
 })
 
 
-/* ---------------- T-RUN-03: the smt-analyze/3 report ---------------- */
+/* ---------------- T-RUN-03: the smt-analyze/4 report ---------------- */
 
 const LEAN_FIXTURE = join(import.meta.dirname, "fixtures/analyze-lean-replay")
 const BASE_ARGS = { bench: false, depth: 3, timeoutMs: 2000, leanReplay: "auto", help: false } as const
@@ -826,7 +850,7 @@ describe("the report parses as T-CLAIM-01's AnalyzeReportView (T-RUN-03)", () =>
     }
   }
   const check = (view: AnalyzeReportView): number => {
-    expect(view.reportVersion).toBe("smt-analyze/3")
+    expect(view.reportVersion).toBe("smt-analyze/4")
     expect(claimInvariants(view)).toEqual([])
     const replayed = view.functions.filter((r) => r.verdict === "REFUTED" || r.verdict === "unconfirmed") as Array<{ lean?: unknown; findings?: unknown; replayStatus?: unknown }>
     for (const row of replayed) {
@@ -851,7 +875,7 @@ describe("the report parses as T-CLAIM-01's AnalyzeReportView (T-RUN-03)", () =>
     // each entry's Lean side is the oracle's own refusal, a harness finding (never the retired placeholder skip).
     expect(report.bench.entries).toHaveLength(4)
     for (const entry of report.bench.entries) {
-      expect(entry["lean"], JSON.stringify(entry)).toMatchObject({ k: "harness", detail: expect.stringContaining("fake oracle: unknown function v:bench.ts#") })
+      expect(entry["lean"], JSON.stringify(entry)).toMatchObject({ k: "harness", detail: expect.stringContaining(`fake oracle: unknown function v:${String(entry["module"])}#${String(entry["fn"])}`) })
       expect(entry["replayStatus"]).toBe("ok")
       expect(entry["findings"]).toEqual([expect.objectContaining({ k: "harness" })])
     }
@@ -936,7 +960,7 @@ describe("analyze checks its report with claims.claimInvariants before writing i
     expect(claimInvariants(bad.report)).toEqual([expect.stringMatching(/^functions\[\d+\]: REFUTED without the replay record/)])
     const r = await runWith(bad)
     expect(r.code).toBe(1)
-    expect(r.stderr).toMatch(/^ts-lean internal error: invalid smt-analyze\/3: functions\[\d+\]: REFUTED without the replay record/)
+    expect(r.stderr).toMatch(/^ts-lean internal error: invalid smt-analyze\/4: functions\[\d+\]: REFUTED without the replay record/)
     expect(existsSync(r.out)).toBe(false)
     expect(existsSync(timingsPath(r.out))).toBe(false)
     expect(r.stdout).not.toContain("report written")

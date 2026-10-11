@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { MAX_DOCUMENT_ARRAY, MAX_RECORDED_CHARS, claimInvariants, combineClaims, recorded } from "../src/claims.ts"
+import { BENCH_CATALOGUE, BENCH_MODULE, MAX_DOCUMENT_ARRAY, MAX_RECORDED_CHARS, claimInvariants, combineClaims, recorded } from "../src/claims.ts"
 import { runReport } from "../src/commands/report.ts"
 import { combine, plain, resum, world } from "./support/claims-world.ts"
 import type { World } from "./support/claims-world.ts"
@@ -140,6 +140,11 @@ describe("ts-lean report", () => {
     err.length = 0
     expect(await report(w, { smt: { ...w.smt, reportVersion: "smt-analyze/2" } })).toBe(2)
     expect(err.join("\n")).toContain("unsupported document: smt-analyze/2 (regenerate the report: ts-lean analyze --out <file>)")
+    // T-CLAIM-09: the one further bump: an smt-analyze/3 report (anonymous bench entries) is refused, not read
+    err.length = 0
+    expect(await report(w, { smt: { ...w.smt, reportVersion: "smt-analyze/3" } })).toBe(2)
+    expect(err.join("\n")).toContain("unsupported document: smt-analyze/3 (regenerate the report: ts-lean analyze --out <file>)")
+    expect(err.join("\n")).toContain("(expected smt-analyze/4)")
   })
   it("usage errors, unreadable and non-JSON inputs exit 2; --help exits 0", async () => {
     const w = world()
@@ -477,6 +482,69 @@ function sortKeys(v: unknown): unknown {
   return v
 }
 
+/** T-CLAIM-09 (C08.11): the seeded-bug bench of an analyze report names its entries (`module`, `fn`), `claimInvariants`
+ * locates a violation by that name, and the combined report leaves the bench out on purpose (EL-COMP-013 section 7). */
+describe("T-CLAIM-09: the analyze bench in the combined report", () => {
+  const benchEntry = (c: { bug: string; fn: string }, over: Record<string, unknown> = {}) => ({
+    module: BENCH_MODULE,
+    fn: c.fn,
+    bug: c.bug,
+    verdict: "REFUTED",
+    query: "spec",
+    input: { x: { int: "2" } },
+    result: { actual: { int: "4" } },
+    replayStatus: "ok",
+    ...over,
+  })
+  const withBench = (w: World, entries = BENCH_CATALOGUE.map((c) => benchEntry(c))): World => {
+    w.smt.bench = { set: "T-P4-07 scalar-representable classes", entries, confirmedCount: entries.filter((e) => e.verdict === "REFUTED" && e.query === "spec").length }
+    return w
+  }
+
+  it("a complete bench is valid evidence that changes nothing in the combined report: the seeded functions are no declarations, and a REFUTED seeded bug is no REFUTED spec", () => {
+    const base = plain(combine(world()))
+    const benched = withBench(world())
+    expect(claimInvariants(benched.smt)).toEqual([])
+    const doc = plain(combine(benched))
+    expect(doc).toEqual(base)
+    expect(doc.verdict).toBe("pass")
+    expect(doc.declarations.map((d: any) => d.id).filter((id: string) => id.startsWith(`v:${BENCH_MODULE}#`))).toEqual([])
+    expect(doc.summary).toEqual(base.summary)
+    expect(JSON.stringify(doc)).not.toContain(BENCH_CATALOGUE[0]!.fn)
+  })
+
+  it("a forged bench entry (a ghost function) fails the verdict, is located by the declaration it names, and the gate exits 1", async () => {
+    for (const [what, forge, expected] of [
+      ["ghost function", (e: any[]) => (e[0] = benchEntry({ bug: BENCH_CATALOGUE[0]!.bug, fn: "ghost" })), `bench.entries[0] ("v:${BENCH_MODULE}#ghost"): "ghost" is not a bench function`],
+      ["swapped module", (e: any[]) => (e[1] = benchEntry(BENCH_CATALOGUE[1]!, { module: "a.ts" })), `bench.entries[1] ("v:a.ts#${BENCH_CATALOGUE[1]!.fn}"): module "a.ts" is not the bench module ${BENCH_MODULE}`],
+      ["duplicate entry", (e: any[]) => (e[3] = benchEntry(BENCH_CATALOGUE[2]!)), `bench.entries[3] ("v:${BENCH_MODULE}#${BENCH_CATALOGUE[2]!.fn}"): repeats bench.entries[2]`],
+      ["dropped entry", (e: any[]) => e.pop(), `bench.entries: no entry for ${BENCH_MODULE}#${BENCH_CATALOGUE[3]!.fn} (the bench runs every seeded function)`],
+    ] as const) {
+      const entries: any[] = BENCH_CATALOGUE.map((c) => benchEntry(c))
+      forge(entries)
+      const w = withBench(world(), entries)
+      w.smt.bench.confirmedCount = entries.filter((e) => e.verdict === "REFUTED" && e.query === "spec").length
+      const doc = plain(combine(w))
+      expect(doc.verdict, what).toBe("fail")
+      expect(doc.verdictReasons, what).toContain(`smt input: ${expected}`)
+      expect(await report(w), `${what}: ts-lean report`).toBe(1)
+      expect(checkFile(written()), `${what}: the gate on the written claims`).toBe(1)
+      expect(err.join("\n"), what).toContain(`because: smt input: ${expected}`)
+    }
+    // the clean bench: report and gate pass
+    expect(await report(withBench(world()))).toBe(0)
+    expect(checkFile(written())).toBe(0)
+  })
+
+  it("a bench entry cannot hide behind a function row: a ghost bench function is not made valid by a project function of that name", () => {
+    const w = withBench(world())
+    w.smt.functions = [...w.smt.functions, { module: BENCH_MODULE, fn: "ghost", verdict: "BOUNDED", query: "spec", depth: 3 }]
+    resum(w)
+    ;(w.smt.bench.entries as any[])[0] = benchEntry({ bug: BENCH_CATALOGUE[0]!.bug, fn: "ghost" })
+    expect(claimInvariants(w.smt).some((v: string) => v.includes('"ghost" is not a bench function'))).toBe(true)
+  })
+})
+
 describe("F6: a wide input (300,000 array elements) is a located violation or a refusal, never a RangeError", () => {
   const WIDE = 300_000
   const kinds = (n: number): unknown[][] => [
@@ -606,7 +674,7 @@ describe("F6: a wide input (300,000 array elements) is a located violation or a 
       expect(r.status, field).toBe(1)
     }, HANG_MS)
   }
-  for (const name of ["claims.theorems", "claims.declarations.theorems.strings", "verify.theorems", "verify.theorems.about", "verify.modules.valid", "smt.functions.bounded", "judgeSpec.bounded", "drt.functions.strings", "verify.declarations.deps", "claims.declarations.deps"]) {
+  for (const name of ["claims.theorems", "claims.declarations.theorems.strings", "verify.theorems", "verify.theorems.about", "verify.modules.valid", "smt.functions.bounded", "smt.bench.entries", "judgeSpec.bounded", "drt.functions.strings", "verify.declarations.deps", "claims.declarations.deps"]) {
     it(`default-stack child (${name}): 300,000 elements at the position are judged without a RangeError`, () => {
       const r = spawnSync(process.execPath, ["--experimental-strip-types", join(process.cwd(), "packages/cli/test/support/wide-child.ts"), name], { encoding: "utf8", maxBuffer: 1 << 28, timeout: SPAWN_HANG_MS, ...KILL_ON_HANG })
       expect(r.error, `${name} child timed out`).toBeUndefined()
@@ -689,6 +757,64 @@ describe("F6: a wide input (300,000 array elements) is a located violation or a 
     // the counting is live: the code does walk the wide arrays (a count that never moves proves nothing)
     expect(walked, `${n} wide mutations, ${walked} walked`).toBeGreaterThan(n / 2)
     expect(mostPasses).toBeGreaterThan(1)
+  }, HANG_MS)
+
+  /* T-CLAIM-09 (C08.14): the cases above widen an array with elements the first shape check refuses (strings, numbers,
+   * nulls, `{id}`), so the walk stops before any per-row loop. This case widens `smt.functions` and `smt.bench.entries`
+   * with rows that PASS the shape check (each is a copy of a real row of `world()`, with its own function name), so
+   * every per-row loop of `claimInvariants` and `combineClaims` runs over the full width. `sentinels` puts counting
+   * getters on the identity and verdict fields of the first, the middle and the last row: a walk that finds or compares
+   * rows by property per row (`copy.indexOf`, `find`, `includes`, a re-scan per row) reads one row's property about
+   * width times and trips PASS_BUDGET; a linear extra pass reads each property once more and stays inside it. */
+  const sentinels = <T extends Record<string, unknown>>(wide: T[], props: readonly string[], label: string): { readonly reads: Record<string, number[]> } => {
+    const reads: Record<string, number[]> = Object.fromEntries(props.map((p) => [p, [0, 0, 0]]))
+    ;[0, wide.length >> 1, wide.length - 1].forEach((at, s) => {
+      const row = wide[at]!
+      for (const prop of props) {
+        const value = row[prop]
+        Object.defineProperty(row, prop, {
+          enumerable: true,
+          configurable: true,
+          get() {
+            if (++reads[prop]![s]! > PASS_BUDGET) throw new RangeError(`${label}: ${prop} of row ${at} of ${wide.length} read more than ${PASS_BUDGET} times (a bounded walk makes a few passes; this one is not linear)`)
+            return value
+          },
+        })
+      }
+    })
+    return { reads }
+  }
+  it("T-CLAIM-09 (C08.14): 150,000 VALID smt rows and 150,000 shaped bench entries are walked in bounded passes by claimInvariants and combineClaims (sentinel property reads, never a clock)", () => {
+    const WIDE_ROWS = 150_000
+    const w = world()
+    const rows = Array.from({ length: WIDE_ROWS }, (_, i) => ({ module: "a.ts", fn: `w${i}`, verdict: "BOUNDED", query: "spec", depth: 3 }))
+    const entries = Array.from({ length: WIDE_ROWS }, (_, i) => ({ module: BENCH_MODULE, fn: `x${i}`, bug: BENCH_CATALOGUE[i % BENCH_CATALOGUE.length]!.bug, verdict: "BOUNDED" }))
+    const rowProps = ["module", "fn", "verdict", "query", "depth"] as const
+    const entryProps = ["module", "fn", "bug", "verdict"] as const
+    const smtReads = sentinels(rows, rowProps, "smt.functions").reads
+    const benchReads = sentinels(entries, entryProps, "smt.bench.entries").reads
+    w.smt.functions = rows
+    w.smt.bench = { set: "wide", entries, confirmedCount: 0 }
+    let violations: readonly string[] = []
+    let doc: any
+    // (a) no throw and no RangeError (a sentinel over its budget throws one)
+    expect(() => (violations = claimInvariants(w.smt))).not.toThrow()
+    expect(() => (doc = plain(combine(w)))).not.toThrow()
+    // the input really was walked to its end: the combined report holds one reason per unlisted function, and the bench
+    // entries are located one by one (a refused or short-circuited input would pass the budget vacuously)
+    expect(doc.verdictReasons.filter((r: string) => r.endsWith("evidence about a declaration the verify report does not list")).length, "one reason per row").toBe(WIDE_ROWS)
+    expect(violations.filter((v) => v.includes("is not a bench function")).length, "one violation per bench entry").toBe(WIDE_ROWS)
+    expect(violations.length, "summary and missing-entry violations come on top").toBeGreaterThanOrEqual(WIDE_ROWS)
+    expect(doc.declarations.length).toBe(5)
+    // (b) each sentinel property of each position was read at most PASS_BUDGET times, (c) and was read at all
+    for (const [label, reads] of [["smt.functions", smtReads], ["smt.bench.entries", benchReads]] as const) {
+      for (const [prop, counts] of Object.entries(reads)) {
+        for (const [s, n] of counts.entries()) {
+          expect(n, `${label}[${["first", "middle", "last"][s]}].${prop} reads`).toBeLessThanOrEqual(PASS_BUDGET)
+          expect(n, `${label}[${["first", "middle", "last"][s]}].${prop} is read at all (liveness)`).toBeGreaterThan(0)
+        }
+      }
+    }
   }, HANG_MS)
 
   it("recorded() is bounded: a 1,000,000-key object is named in a short text, by reading a bounded number of its values, and short values print unchanged", () => {
