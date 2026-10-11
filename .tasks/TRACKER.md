@@ -16,18 +16,20 @@
 | [RUN](epics/RUN/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 13 | 88 % |
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 12 | 69 % |
 | [CLAIM](epics/CLAIM/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 70 % |
-| [CHK](epics/CHK/README.md) | 15 | 1 | 0 | 0 | 0 | 0 | 29 | 0 | 45 | 66 % |
+| [CHK](epics/CHK/README.md) | 15 | 0 | 0 | 0 | 0 | 0 | 30 | 0 | 45 | 70 % |
 | [OUT](epics/OUT/README.md) | 9 | 1 | 0 | 0 | 0 | 0 | 14 | 0 | 24 | 64 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 67 | 3 | 0 | 0 | 0 | 0 | 161 | 0 | 231 | 77 % |
+| **all** | 67 | 2 | 0 | 0 | 0 | 0 | 162 | 0 | 231 | 77 % |
 
-Sizes: S = 136, M = 73, L = 22 · remaining effort ≈ 62 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 136, M = 73, L = 22 · remaining effort ≈ 60.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-FLOW-22](epics/FLOW/tasks/T-FLOW-22-relation-through-generic-constraints.md) | The opaque-site relation relates a generic parameter through its constraint, not through the instantiated type | soundness | M | front | — |
 
 ## 3. External waits
 
@@ -239,7 +241,7 @@ _None._
 | C09.10 | **Crash (internal error on valid input).** A tsconfig that includes (or whose files impor… | T-CHK-12 (`done`) | closed |
 | C09.11 | **Test evidence.** The bounded panic sweep does not kill 7 of the 54 round-4 `certain` wr… | T-CHK-13 (`done`) | closed |
 | C09.12 | **Over-refusal; fix changes acceptance.** `mono.ts#defaultOfType` reads `typeParameter.de… | T-CHK-14 (`done`) | closed |
-| C09.13 | **Gate weaker than its header.** Three mutations of the hygiene gate survive (test-seam r… | T-CHK-15 (`claimed`) | open |
+| C09.13 | **Gate weaker than its header.** Three mutations of the hygiene gate survive (test-seam r… | T-CHK-15 (`done`) | closed |
 | C09.14 | **Crash (stack overflow / internal error on valid or ill-typed input).** `lower/extract.t… | T-CHK-16 (`done`) | closed |
 | C09.15 | **Test evidence.** The recorded external parameters (T-CHK-08) are pinned only on the sha… | T-CHK-17 (`done`), T-CHK-18 (`done`) | closed |
 | C09.16 | **Soundness (recorded external narrower than the call).** An external rest typed as a tup… | T-CHK-19 (`done`) | closed |
@@ -336,7 +338,7 @@ _None._
 - **W26** — T-FLOW-18 ✓, T-PIPE-06 ✓, T-CHK-36 ✓, T-OUT-13 ✓
 - **W27** — T-TRK-03 ✓, T-CHK-16 ✓, T-OUT-15 ✓
 - **W28** — T-TRK-19 ✓, T-BLT-23, T-RUN-09, T-CHK-14 ✓, T-OUT-18 ✓
-- **W29** — T-CLAIM-09, T-CHK-15, T-OUT-17
+- **W29** — T-CLAIM-09, T-CHK-15 ✓, T-OUT-17
 - **W30** — T-FLOW-22, T-PIPE-07, T-CLAIM-10, T-OUT-16
 - **W31** — T-TRK-14, T-TRK-26, T-TRK-35, T-VAL-07, T-CLAIM-EXIT, T-CHK-23, T-CHK-25, T-CHK-40, T-OUT-20
 - **W32** — T-TRK-16, T-BLT-24, T-VAL-EXIT, T-RUN-10, T-CHK-26, T-CHK-43, T-OUT-09, T-OUT-19
@@ -360,9 +362,9 @@ _None._
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **22 agent-days** (★ in the tables).
+> Longest open chain by size weight: **21 agent-days** (★ in the tables).
 
-T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 → T-OUT-14 → T-BLT-35 → T-OUT-23 → T-OUT-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
+T-OUT-17 → T-OUT-16 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 → T-OUT-14 → T-BLT-35 → T-OUT-23 → T-OUT-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -444,7 +446,7 @@ T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T
 | [T-FLOW-19](epics/FLOW/tasks/T-FLOW-19-conversion-rule-probes.md) | Fix the stale timing comment in vitest.config.ts and add end-to-end probes for the result, thrown, slot and element conversion rules | `done` | impl-T-FLOW-19 | S |  | W12 | T-FLOW-07 | D-02 | C01.5 | — |
 | [T-FLOW-20](epics/FLOW/tasks/T-FLOW-20-convert-rule-probes-spread-castto.md) | End-to-end probes that kill a castTo rule-skip and a spreadReadAt identity-skip, and a tripwire for the thrown conversion rule | `done` | impl-flow20 | S |  | W24 | T-FLOW-16, T-FLOW-19, T-OUT-08 | D-02, D-10 | C01.5 | — |
 | [T-FLOW-21](epics/FLOW/tasks/T-FLOW-21-flatmap-callback-result-is-related-to-result-element.md) | Exactness relates a flatMap callback result (T \| readonly T[]) to the result element | `todo` | — | M | soundness | W19 | T-FLOW-06, T-P2-57, T-BLT-07, T-BLT-08, T-OUT-05, T-SRC-04, T-P3-13 | D-02, D-03 | C01.15 | — |
-| [T-FLOW-22](epics/FLOW/tasks/T-FLOW-22-relation-through-generic-constraints.md) ★ | The opaque-site relation relates a generic parameter through its constraint, not through the instantiated type | `todo` | — | M | soundness | W30 | T-FLOW-11, T-FLOW-18, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-24 | D-02, D-09 | C01.16 | — |
+| [T-FLOW-22](epics/FLOW/tasks/T-FLOW-22-relation-through-generic-constraints.md) | The opaque-site relation relates a generic parameter through its constraint, not through the instantiated type | `todo` | — | M | soundness | W30 | T-FLOW-11, T-FLOW-18, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-24 | D-02, D-09 | C01.16 | — |
 | [T-FLOW-23](epics/FLOW/tasks/T-FLOW-23-type-assertion-expression.md) | Lower the angle-bracket type assertion `<T>x` through the same `assumeCast` as `x as T` (spec 016 lists `TypeAssertionExpression` as modelled; `lowerExpr` refuses it TSL-E214) | `todo` | — | S |  | W35 | T-FLOW-16, T-FLOW-17, T-BLT-24, T-BLT-31, T-CHK-13, T-CHK-25 | D-02 | C01.17 | — |
 | [T-FLOW-24](epics/FLOW/tasks/T-FLOW-24-variant-narrowing-cast.md) | Convert a union-arm projection `u as Circle` (variant narrowing by assertion) with the total unwrap of `x!` instead of refusing it TSL-E512 | `todo` | — | M |  | W36 | T-FLOW-16, T-FLOW-17, T-FLOW-23, T-FLOW-20, T-BLT-25, T-BLT-33 | D-02 | C01.18 | — |
 | [T-FLOW-25](epics/FLOW/tasks/T-FLOW-25-nullish-non-option-left.md) ★ | `n ?? e` with a non-option left operand and a fallible right operand emits `match n with \| some v` on a non-option (ill-typed Lean, 0 refused) | `todo` | — | S |  | W37 | T-FLOW-16, T-FLOW-17, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-CHK-25 | D-02 | C01.19 | — |
@@ -590,7 +592,7 @@ T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T
 | [T-CHK-12](epics/CHK/tasks/T-CHK-12-project-outside-repo-root.md) | A project that includes or imports a file outside the repository root is refused with a located loader code instead of throwing an internal error; sweep the project and span loading throws | `done` | impl-T-CHK-12 | S |  | W19 | T-CHK-07, T-FLOW-05, T-OUT-03, T-VAL-05, T-BLT-08, T-CHK-06 | D-09 | C09.10 | — |
 | [T-CHK-13](epics/CHK/tasks/T-CHK-13-panic-sweep-hardening.md) | Panic-sweep hardening: name the 7 survivors of the bounded sweep, disprove or fix the 17 argued survivors, gate the exhaustive run | `done` | claude-impl-chk13 | M |  | W25 | T-CHK-20, T-CHK-04, T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-BLT-03, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-CHK-06, T-CHK-11, T-CHK-17, T-CHK-21, T-CHK-24, T-CHK-35 | D-09 | C09.11, C09.37 | — |
 | [T-CHK-14](epics/CHK/tasks/T-CHK-14-type-parameter-defaults.md) | Read a type parameter's default through the checker adapter (TS7 names it defaultType): a defaulted generic is monomorphized with its default instead of always refusing TSL-E122 | `done` | impl-chk14 | M | soundness | W28 | T-CHK-05, T-CHK-07, T-CHK-13, T-SRC-04, T-OUT-15 | D-09, D-11 | C09.12 | — |
-| [T-CHK-15](epics/CHK/tasks/T-CHK-15-hygiene-seam-hardening.md) ★ | Harden the hygiene seam: close the planted-case gaps (non-src test seam, look-alike adapter file, optional brand) and the pre-existing evasions (dynamic imports, any-views, withApi raw checker, computed seam access, module augmentation); the self-test reads the script's real rule list | `claimed` | impl-chk15 | M |  | W29 | T-CHK-07, T-CHK-12, T-CHK-13, T-CHK-14, T-FLOW-08, T-CHK-16 | D-09 | C09.13 | — |
+| [T-CHK-15](epics/CHK/tasks/T-CHK-15-hygiene-seam-hardening.md) | Harden the hygiene seam: close the planted-case gaps (non-src test seam, look-alike adapter file, optional brand) and the pre-existing evasions (dynamic imports, any-views, withApi raw checker, computed seam access, module augmentation); the self-test reads the script's real rule list | `done` | impl-chk15 | M |  | W29 | T-CHK-07, T-CHK-12, T-CHK-13, T-CHK-14, T-FLOW-08, T-CHK-16 | D-09 | C09.13 | — |
 | [T-CHK-16](epics/CHK/tasks/T-CHK-16-scale-and-shape-never-crash.md) | The front and the flow walk never crash on a large or deeply shaped module: a size and shape sweep must give a result or a located refusal, never a stack overflow or an internal error | `done` | impl-chk16 | M | soundness | W27 | T-FLOW-05, T-FLOW-17, T-FLOW-18, T-PIPE-04 | D-09 | C09.22, C09.14, C09.47 | — |
 | [T-CHK-17](epics/CHK/tasks/T-CHK-17-externals-params-fixtures.md) | Pin the recorded external parameters on the shapes the source fixture cannot reach: fixed-then-rest, tuple rest, `this`, destructured and default parameters | `done` | implementer-T-CHK-17 | S |  | W11 | T-CHK-08 | D-09 | C09.15 | — |
 | [T-CHK-18](epics/CHK/tasks/T-CHK-18-external-rest-shapes.md) | Record external rest parameters exactly: empty tuple rest, union-of-tuples rest, variadic-generic rest, and a path-independent destructured-parameter id | `done` | impl-T-CHK-18 | S |  | W12 | T-CHK-17 | D-09 | C09.15 | — |
@@ -641,8 +643,8 @@ T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T
 | [T-OUT-13](epics/OUT/tasks/T-OUT-13-constant-before-function-value.md) | A module constant that names a module function as a value (`const HANDLER = ENABLED ? dbl : undefined`) is emitted before the function: Lean `Unknown identifier`, translation reports 0 refused | `done` | impl-out13 | S |  | W26 | T-FLOW-17, T-OUT-11, T-OUT-12 | D-05 | C10.10 | — |
 | [T-OUT-14](epics/OUT/tasks/T-OUT-14-constant-record-lambda-field.md) ★ | A record literal whose block-bodied lambda field is followed by another field does not parse in Lean when it is a module constant, a call or method-call argument, an array element, a nested field, a conditional arm or an assigned value (`unexpected identifier; expected '}'`): translation reports 0 refused | `todo` | — | S |  | W40 | T-OUT-11, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-CHK-25, T-FLOW-25, T-FLOW-26, T-FLOW-27 | D-05 | C10.11 | — |
 | [T-OUT-15](epics/OUT/tasks/T-OUT-15-constant-calls-function.md) | A module constant whose initialiser calls a module function (`export const CALLED: number = dbl(21)`) is refused TSL-E502 as "fallible" although the call is total and pure | `done` | impl-out15 | S |  | W27 | T-OUT-13, T-FLOW-18 | D-05 | C10.12 | — |
-| [T-OUT-16](epics/OUT/tasks/T-OUT-16-hoisted-function-below-constant.md) | A constant that calls a hoisted `function` declared below it is refused although JavaScript runs it | `todo` | — | M |  | W30 | T-OUT-15, T-OUT-17, T-OUT-18, T-CHK-14, T-CHK-16, T-CHK-15, T-P3-13 | D-05, D-11 | C10.13 | — |
-| [T-OUT-17](epics/OUT/tasks/T-OUT-17-constant-model-failure-located.md) | A total-looking callee that fails in the model (unsafe integer, non-integral) is a Lean elaboration error at the constant, not a located refusal | `claimed` | impl-out17 | S |  | W29 | T-OUT-15, T-OUT-18 | D-05 | C10.14 | — |
+| [T-OUT-16](epics/OUT/tasks/T-OUT-16-hoisted-function-below-constant.md) ★ | A constant that calls a hoisted `function` declared below it is refused although JavaScript runs it | `todo` | — | M |  | W30 | T-OUT-15, T-OUT-17, T-OUT-18, T-CHK-14, T-CHK-16, T-CHK-15, T-P3-13 | D-05, D-11 | C10.13 | — |
+| [T-OUT-17](epics/OUT/tasks/T-OUT-17-constant-model-failure-located.md) ★ | A total-looking callee that fails in the model (unsafe integer, non-integral) is a Lean elaboration error at the constant, not a located refusal | `claimed` | impl-out17 | S |  | W29 | T-OUT-15, T-OUT-18 | D-05 | C10.14 | — |
 | [T-OUT-18](epics/OUT/tasks/T-OUT-18-constant-reads-later-constant.md) | A module constant that reads a constant declared after it (`export const C = LATER; export const LATER = 5`) is emitted although Node throws a ReferenceError at module load | `done` | impl-out18 | S | soundness | W28 | T-OUT-15 | D-05 | C10.15 | — |
 | [T-OUT-19](epics/OUT/tasks/T-OUT-19-constant-calls-library-using-function.md) | A constant that calls a module function using a library call (`Math.floor`, `reduce`, `filter`, `some`, `sort`) is refused as a "library effect" although the call is total and pure | `todo` | — | S |  | W32 | T-OUT-15, T-OUT-16, T-OUT-17, T-OUT-18, T-OUT-20 | D-05 | C10.16 | — |
 | [T-OUT-20](epics/OUT/tasks/T-OUT-20-constant-reads-later-const-function.md) | A constant that reads a function declared with `const` after it (`export const H = laterArrow; export const laterArrow = (x) => x + 1`) is emitted although Node throws a ReferenceError at module load | `todo` | — | S | soundness | W31 | T-OUT-16, T-OUT-18 | D-05 | C10.17 | — |
