@@ -27,9 +27,11 @@ export function renderType(type: TsirType): string {
 export async function specsFixture<A>(
   fnName: string,
   use: (fixture: { lowerSynthetic: (kind: "requires" | "ensures") => LoweredSynthetic }) => A,
+  /** Replace the committed fixture's `input.ts` text (T-BLT-23: a spec the shared fixture must not carry). */
+  sourceOverride?: string,
 ): Promise<A> {
   const registry = await libraryRegistry
-  const sourceText = readFileSync(join(FIXTURE_DIR, "input.ts"), "utf8")
+  const sourceText = sourceOverride ?? readFileSync(join(FIXTURE_DIR, "input.ts"), "utf8")
   const annotations = collectSpecAnnotations(sourceText, fnName)
   const parameterTypes = [{ name: "n", type: { k: "num" } as TsirType }]
   const synthetic = materializeSpecFile(fnName, parameterTypes, annotations, renderType)

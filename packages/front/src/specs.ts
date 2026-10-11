@@ -1,4 +1,4 @@
-import { pushAll } from "@ts-lean/tsir"
+import { pushAll, walkExpr } from "@ts-lean/tsir"
 import * as fs from "node:fs"
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import * as crypto from "node:crypto"
@@ -114,35 +114,55 @@ export function lowerSpecExpression(
   return { expr: lowered }
 }
 
-function findCallRefusal(expr: TsirExpr): string | undefined {
+/** The spec side-effect-free rule (TSL-E214): a `call`, an `extCall` or a `libCall` of ANY model anywhere in
+ * a spec expression refuses, whatever the spec wrapper file can import today (T-BLT-23, C03.21). The
+ * traversal is the total `walkExpr` (lambda bodies, spreads, type tests, casts and every other position
+ * included, derived from the flow role table), and the per-node decision is an exhaustive switch over the
+ * kinds, so a new `TsirExpr` kind is a compile error here until it is classified. No class of `libCall`
+ * is accepted: a library call is a call (the same rule as a same-program call). */
+export function findCallRefusal(expr: TsirExpr): string | undefined {
+  let code: string | undefined
+  walkExpr(expr, {
+    expr: (node) => {
+      code ??= nodeCallRefusal(node)
+    },
+  })
+  return code
+}
+
+function nodeCallRefusal(expr: TsirExpr): string | undefined {
   switch (expr.k) {
     case "call":
     case "extCall":
+    case "libCall":
       return "TSL-E214"
-    case "num":
-      return expr.args.map(findCallRefusal).find((code) => code !== undefined)
-    case "strConcat":
-      return expr.parts.map(findCallRefusal).find((code) => code !== undefined)
-    case "logic":
-    case "eq":
-      return [expr.l, expr.r].map(findCallRefusal).find((code) => code !== undefined)
-    case "not":
-      return findCallRefusal(expr.arg)
-    case "cond":
-      return [expr.test, expr.then, expr.else]
-        .map(findCallRefusal)
-        .find((code) => code !== undefined)
+    case "lit":
+    case "libConst":
+    case "var":
     case "field":
-      return findCallRefusal(expr.obj)
     case "index":
-      return findCallRefusal(expr.arr) ?? findCallRefusal(expr.index)
-    case "array":
-      return expr.items.map((item) => findCallRefusal(item.value)).find((code) => code !== undefined)
+    case "num":
+    case "strConcat":
+    case "eq":
+    case "logic":
+    case "not":
+    case "cond":
     case "object":
-      return expr.fields.map((field) => findCallRefusal(field.value)).find((code) => code !== undefined)
-    default:
+    case "spreadUpdate":
+    case "spreadMerge":
+    case "array":
+    case "lambda":
+    case "typeTest":
+    case "assumeCast":
+    case "yieldStar":
       return undefined
+    default:
+      return assertNeverKind(expr)
   }
+}
+
+function assertNeverKind(value: never): never {
+  throw new Error(`ts-lean internal error: spec call guard reached an unclassified TSIR node ${JSON.stringify(value)}`)
 }
 
 /** The TsirType of the annotated function's parameters and result, gathered

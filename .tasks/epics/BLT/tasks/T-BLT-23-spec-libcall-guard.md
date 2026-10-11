@@ -3,7 +3,7 @@ id: T-BLT-23
 title: "Guard libCall nodes in spec expressions: findCallRefusal refuses them by kind (or accepts them deliberately), with a test"
 phase: BLT
 lane: front
-status: claimed
+status: in-progress
 owner: impl-blt-23
 claimed_at: 2026-10-11T03:13:03Z
 size: S
@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/specs.ts"
   - "packages/front/test/spec-libcall-guard.test.ts"
+  - "packages/front/test/support/specs-fixture.ts"
 kpis: []
 adrs: []
 evidence: []
