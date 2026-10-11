@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 9 | 2 | 0 | 0 | 0 | 0 | 25 | 0 | 36 | 68 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 9 | 1 | 0 | 0 | 0 | 0 | 21 | 0 | 31 | 75 % |
+| [FLOW](epics/FLOW/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 22 | 0 | 31 | 79 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 25 | 0 | 36 | 82 % |
 | [VAL](epics/VAL/README.md) | 1 | 2 | 0 | 0 | 0 | 0 | 7 | 0 | 10 | 84 % |
@@ -19,15 +19,18 @@
 | [CHK](epics/CHK/README.md) | 14 | 2 | 0 | 0 | 0 | 0 | 30 | 0 | 46 | 67 % |
 | [OUT](epics/OUT/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 17 | 0 | 24 | 74 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 57 | 10 | 0 | 0 | 0 | 0 | 170 | 0 | 237 | 79 % |
+| **all** | 57 | 9 | 0 | 0 | 0 | 0 | 171 | 0 | 237 | 79 % |
 
-Sizes: S = 138, M = 77, L = 22 · remaining effort ≈ 58 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 138, M = 77, L = 22 · remaining effort ≈ 56.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-FLOW-30](epics/FLOW/tasks/T-FLOW-30-lambda-result-exactness.md) | Exactness judges a lambda's returned values at a widening function site (a fresh exact literal returned by a map/flatMap callback is accepted) |  | M | front | — |
+| [T-CHK-25](epics/CHK/tasks/T-CHK-25-rest-parameter-support.md) | Real rest-parameter support: a TSIR rest flag, packing at call sites, spreading in the DRT call, Lean emission, and the TSL-E230 refusals lifted |  | L | front | — |
 
 ## 3. External waits
 
@@ -114,7 +117,7 @@ _None._
 | C01.12 | The `as` assertion from an option to its payload (`xs[i] as number`, `m.get(k) as V`) is … | T-FLOW-16 (`done`) | closed |
 | C01.13 | **Ill-typed Lean, no refusal.** The translator's call emission applies `ctx.lean.ref(call… | T-FLOW-17 (`done`) | closed |
 | C01.14 | **Unchecked flow; silent wrong or ill-typed translation.** Explicit type arguments and de… | T-FLOW-18 (`done`) | closed |
-| C01.15 | **Widening-check hole; loud failure (ill-typed Lean), not a wrong value.** `rs.flatMap<No… | T-FLOW-21 (`claimed`) | open |
+| C01.15 | **Widening-check hole; loud failure (ill-typed Lean), not a wrong value.** `rs.flatMap<No… | T-FLOW-21 (`done`) | closed |
 | C01.16 | **Relation gap (soundness, package callees only).** A parameter `<T extends Iterable<Len>… | T-FLOW-22 (`done`) | closed |
 | C01.17 | **Spec/code disagreement (refusal, sound).** `TypeAssertionExpression` (`<number>x`) is `… | T-FLOW-23 (`todo`) | open |
 | C01.18 | **Common idiom refused (sound).** The union-arm projection `u as Circle` (variant narrowi… | T-FLOW-24 (`todo`) | open |
@@ -331,7 +334,7 @@ _None._
 - **W16** — T-FLOW-13 ✓, T-BLT-18 ✓, T-BLT-19 ✓, T-CHK-11 ✓, T-OUT-05 ✓
 - **W17** — T-BLT-08 ✓, T-CLAIM-07 ✓, T-CHK-24 ✓, T-CHK-28, T-OUT-06 ✓
 - **W18** — T-BLT-09 ✓, T-RUN-05 ✓, T-OUT-03 ✓, T-SRC-04 ✓
-- **W19** — T-TRK-12 ✓, T-TRK-22 ✓, T-TRK-25 ✓, T-FLOW-21, T-BLT-11 ✓, T-BLT-12 ✓, T-BLT-22, T-BLT-27 ✓, T-RUN-06 ✓, T-CHK-12 ✓, T-OUT-10 ✓, T-SRC-05 ✓
+- **W19** — T-TRK-12 ✓, T-TRK-22 ✓, T-TRK-25 ✓, T-FLOW-21 ✓, T-BLT-11 ✓, T-BLT-12 ✓, T-BLT-22, T-BLT-27 ✓, T-RUN-06 ✓, T-CHK-12 ✓, T-OUT-10 ✓, T-SRC-05 ✓
 - **W20** — T-TRK-27 ✓, T-TRK-31 ✓, T-TRK-34 ✓, T-FLOW-30, T-BLT-14 ✓, T-BLT-28 ✓, T-OUT-07 ✓, T-SRC-EXIT ✓
 - **W21** — T-TRK-28 ✓, T-BLT-15 ✓, T-BLT-29 ✓, T-BLT-30 ✓
 - **W22** — T-TRK-30 ✓, T-RUN-11 ✓, T-CHK-22 ✓, T-OUT-08 ✓
@@ -366,9 +369,9 @@ _None._
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **22 agent-days** (★ in the tables).
+> Longest open chain by size weight: **20.5 agent-days** (★ in the tables).
 
-T-FLOW-21 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 → T-OUT-14 → T-BLT-35 → T-OUT-23 → T-VAL-08 → T-VAL-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
+T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 → T-OUT-14 → T-BLT-35 → T-OUT-23 → T-VAL-08 → T-VAL-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -449,7 +452,7 @@ T-FLOW-21 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T
 | [T-FLOW-18](epics/FLOW/tasks/T-FLOW-18-gen-explicit-type-arguments-are-flow-sites.md) | Explicit type arguments and declared return types of Effect.gen blocks are flow sites: `Effect.gen<never, Len>(function* () { return xs })` is related, converted, or refused with a located code | `done` | impl-flow18 | M | soundness | W26 | T-FLOW-08, T-FLOW-11, T-FLOW-13, T-FLOW-17, T-CHK-13, T-BLT-06 | D-02, D-10 | C01.14 | — |
 | [T-FLOW-19](epics/FLOW/tasks/T-FLOW-19-conversion-rule-probes.md) | Fix the stale timing comment in vitest.config.ts and add end-to-end probes for the result, thrown, slot and element conversion rules | `done` | impl-T-FLOW-19 | S |  | W12 | T-FLOW-07 | D-02 | C01.5 | — |
 | [T-FLOW-20](epics/FLOW/tasks/T-FLOW-20-convert-rule-probes-spread-castto.md) | End-to-end probes that kill a castTo rule-skip and a spreadReadAt identity-skip, and a tripwire for the thrown conversion rule | `done` | impl-flow20 | S |  | W24 | T-FLOW-16, T-FLOW-19, T-OUT-08 | D-02, D-10 | C01.5 | — |
-| [T-FLOW-21](epics/FLOW/tasks/T-FLOW-21-flatmap-callback-result-is-related-to-result-element.md) ★ | Exactness relates a flatMap callback result (T \| readonly T[]) to the result element | `claimed` | impl-flow21 | M | soundness | W19 | T-FLOW-06, T-P2-57, T-BLT-07, T-BLT-08, T-OUT-05, T-SRC-04, T-P3-13 | D-02, D-03 | C01.15 | — |
+| [T-FLOW-21](epics/FLOW/tasks/T-FLOW-21-flatmap-callback-result-is-related-to-result-element.md) | Exactness relates a flatMap callback result (T \| readonly T[]) to the result element | `done` | impl-flow21 | M | soundness | W19 | T-FLOW-06, T-P2-57, T-BLT-07, T-BLT-08, T-OUT-05, T-SRC-04, T-P3-13 | D-02, D-03 | C01.15 | — |
 | [T-FLOW-22](epics/FLOW/tasks/T-FLOW-22-relation-through-generic-constraints.md) | The opaque-site relation relates a generic parameter through its constraint, not through the instantiated type | `done` | impl-flow22 | M | soundness | W30 | T-FLOW-11, T-FLOW-18, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-24 | D-02, D-09 | C01.16 | — |
 | [T-FLOW-23](epics/FLOW/tasks/T-FLOW-23-type-assertion-expression.md) | Lower the angle-bracket type assertion `<T>x` through the same `assumeCast` as `x as T` (spec 016 lists `TypeAssertionExpression` as modelled; `lowerExpr` refuses it TSL-E214) | `todo` | — | S |  | W35 | T-FLOW-16, T-FLOW-17, T-BLT-24, T-BLT-31, T-CHK-13, T-CHK-25, T-PIPE-07 | D-02 | C01.17 | — |
 | [T-FLOW-24](epics/FLOW/tasks/T-FLOW-24-variant-narrowing-cast.md) | Convert a union-arm projection `u as Circle` (variant narrowing by assertion) with the total unwrap of `x!` instead of refusing it TSL-E512 | `todo` | — | M |  | W36 | T-FLOW-16, T-FLOW-17, T-FLOW-23, T-FLOW-20, T-BLT-25, T-BLT-33 | D-02 | C01.18 | — |
