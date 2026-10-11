@@ -17,11 +17,11 @@
 | [PIPE](epics/PIPE/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 12 | 69 % |
 | [CLAIM](epics/CLAIM/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 11 | 70 % |
 | [CHK](epics/CHK/README.md) | 15 | 0 | 0 | 0 | 0 | 0 | 30 | 0 | 45 | 70 % |
-| [OUT](epics/OUT/README.md) | 9 | 1 | 0 | 0 | 0 | 0 | 14 | 0 | 24 | 64 % |
+| [OUT](epics/OUT/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 15 | 0 | 24 | 66 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 67 | 2 | 0 | 0 | 0 | 0 | 162 | 0 | 231 | 77 % |
+| **all** | 67 | 1 | 0 | 0 | 0 | 0 | 163 | 0 | 231 | 77 % |
 
-Sizes: S = 136, M = 73, L = 22 · remaining effort ≈ 60.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 136, M = 73, L = 22 · remaining effort ≈ 60 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -30,6 +30,7 @@ Sizes: S = 136, M = 73, L = 22 · remaining effort ≈ 60.5 agent-days (S = ½, 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-FLOW-22](epics/FLOW/tasks/T-FLOW-22-relation-through-generic-constraints.md) | The opaque-site relation relates a generic parameter through its constraint, not through the instantiated type | soundness | M | front | — |
+| [T-PIPE-07](epics/PIPE/tasks/T-PIPE-07-untyped-extraction-callers.md) | Type-valid extraction is the only extraction outside the front: scripts and package tests leave the untyped extractProgram, and a gate fails on a new caller |  | L | evidence | — |
 
 ## 3. External waits
 
@@ -290,7 +291,7 @@ Sizes: S = 136, M = 73, L = 22 · remaining effort ≈ 60.5 agent-days (S = ½, 
 | C10.11 | **Ill-typed Lean, no refusal (loud).** A record literal with a block-bodied lambda field … | T-OUT-14 (`todo`) | open |
 | C10.12 | **Coverage (located refusal).** A module constant whose initialiser calls a module functi… | T-OUT-15 (`done`) | closed |
 | C10.13 | **Coverage (located refusal).** A module constant whose initialiser calls a hoisted `func… | T-OUT-16 (`todo`) | open |
-| C10.14 | **Loud failure (elaboration error, no value invented).** A constant that calls a callee w… | T-OUT-17 (`claimed`) | open |
+| C10.14 | **Loud failure (elaboration error, no value invented).** A constant that calls a callee w… | T-OUT-17 (`done`) | closed |
 | C10.15 | **Soundness (silent).** A module constant that reads a constant declared after it (`expor… | T-OUT-18 (`done`) | closed |
 | C10.16 | **Coverage (located refusal).** A module constant that calls a module function containing… | T-OUT-19 (`todo`) | open |
 | C10.17 | **Soundness (silent).** A module constant that READS an arrow `const` function declared a… | T-OUT-20 (`todo`) | open |
@@ -338,7 +339,7 @@ Sizes: S = 136, M = 73, L = 22 · remaining effort ≈ 60.5 agent-days (S = ½, 
 - **W26** — T-FLOW-18 ✓, T-PIPE-06 ✓, T-CHK-36 ✓, T-OUT-13 ✓
 - **W27** — T-TRK-03 ✓, T-CHK-16 ✓, T-OUT-15 ✓
 - **W28** — T-TRK-19 ✓, T-BLT-23, T-RUN-09, T-CHK-14 ✓, T-OUT-18 ✓
-- **W29** — T-CLAIM-09, T-CHK-15 ✓, T-OUT-17
+- **W29** — T-CLAIM-09, T-CHK-15 ✓, T-OUT-17 ✓
 - **W30** — T-FLOW-22, T-PIPE-07, T-CLAIM-10, T-OUT-16
 - **W31** — T-TRK-14, T-TRK-26, T-TRK-35, T-VAL-07, T-CLAIM-EXIT, T-CHK-23, T-CHK-25, T-CHK-40, T-OUT-20
 - **W32** — T-TRK-16, T-BLT-24, T-VAL-EXIT, T-RUN-10, T-CHK-26, T-CHK-43, T-OUT-09, T-OUT-19
@@ -362,9 +363,9 @@ Sizes: S = 136, M = 73, L = 22 · remaining effort ≈ 60.5 agent-days (S = ½, 
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **21 agent-days** (★ in the tables).
+> Longest open chain by size weight: **20.5 agent-days** (★ in the tables).
 
-T-OUT-17 → T-OUT-16 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 → T-OUT-14 → T-BLT-35 → T-OUT-23 → T-OUT-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
+T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 → T-OUT-14 → T-BLT-35 → T-OUT-23 → T-OUT-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -446,7 +447,7 @@ T-OUT-17 → T-OUT-16 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-
 | [T-FLOW-19](epics/FLOW/tasks/T-FLOW-19-conversion-rule-probes.md) | Fix the stale timing comment in vitest.config.ts and add end-to-end probes for the result, thrown, slot and element conversion rules | `done` | impl-T-FLOW-19 | S |  | W12 | T-FLOW-07 | D-02 | C01.5 | — |
 | [T-FLOW-20](epics/FLOW/tasks/T-FLOW-20-convert-rule-probes-spread-castto.md) | End-to-end probes that kill a castTo rule-skip and a spreadReadAt identity-skip, and a tripwire for the thrown conversion rule | `done` | impl-flow20 | S |  | W24 | T-FLOW-16, T-FLOW-19, T-OUT-08 | D-02, D-10 | C01.5 | — |
 | [T-FLOW-21](epics/FLOW/tasks/T-FLOW-21-flatmap-callback-result-is-related-to-result-element.md) | Exactness relates a flatMap callback result (T \| readonly T[]) to the result element | `todo` | — | M | soundness | W19 | T-FLOW-06, T-P2-57, T-BLT-07, T-BLT-08, T-OUT-05, T-SRC-04, T-P3-13 | D-02, D-03 | C01.15 | — |
-| [T-FLOW-22](epics/FLOW/tasks/T-FLOW-22-relation-through-generic-constraints.md) | The opaque-site relation relates a generic parameter through its constraint, not through the instantiated type | `todo` | — | M | soundness | W30 | T-FLOW-11, T-FLOW-18, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-24 | D-02, D-09 | C01.16 | — |
+| [T-FLOW-22](epics/FLOW/tasks/T-FLOW-22-relation-through-generic-constraints.md) ★ | The opaque-site relation relates a generic parameter through its constraint, not through the instantiated type | `todo` | — | M | soundness | W30 | T-FLOW-11, T-FLOW-18, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-24 | D-02, D-09 | C01.16 | — |
 | [T-FLOW-23](epics/FLOW/tasks/T-FLOW-23-type-assertion-expression.md) | Lower the angle-bracket type assertion `<T>x` through the same `assumeCast` as `x as T` (spec 016 lists `TypeAssertionExpression` as modelled; `lowerExpr` refuses it TSL-E214) | `todo` | — | S |  | W35 | T-FLOW-16, T-FLOW-17, T-BLT-24, T-BLT-31, T-CHK-13, T-CHK-25 | D-02 | C01.17 | — |
 | [T-FLOW-24](epics/FLOW/tasks/T-FLOW-24-variant-narrowing-cast.md) | Convert a union-arm projection `u as Circle` (variant narrowing by assertion) with the total unwrap of `x!` instead of refusing it TSL-E512 | `todo` | — | M |  | W36 | T-FLOW-16, T-FLOW-17, T-FLOW-23, T-FLOW-20, T-BLT-25, T-BLT-33 | D-02 | C01.18 | — |
 | [T-FLOW-25](epics/FLOW/tasks/T-FLOW-25-nullish-non-option-left.md) ★ | `n ?? e` with a non-option left operand and a fallible right operand emits `match n with \| some v` on a non-option (ill-typed Lean, 0 refused) | `todo` | — | S |  | W37 | T-FLOW-16, T-FLOW-17, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-CHK-25 | D-02 | C01.19 | — |
@@ -643,8 +644,8 @@ T-OUT-17 → T-OUT-16 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-
 | [T-OUT-13](epics/OUT/tasks/T-OUT-13-constant-before-function-value.md) | A module constant that names a module function as a value (`const HANDLER = ENABLED ? dbl : undefined`) is emitted before the function: Lean `Unknown identifier`, translation reports 0 refused | `done` | impl-out13 | S |  | W26 | T-FLOW-17, T-OUT-11, T-OUT-12 | D-05 | C10.10 | — |
 | [T-OUT-14](epics/OUT/tasks/T-OUT-14-constant-record-lambda-field.md) ★ | A record literal whose block-bodied lambda field is followed by another field does not parse in Lean when it is a module constant, a call or method-call argument, an array element, a nested field, a conditional arm or an assigned value (`unexpected identifier; expected '}'`): translation reports 0 refused | `todo` | — | S |  | W40 | T-OUT-11, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-CHK-25, T-FLOW-25, T-FLOW-26, T-FLOW-27 | D-05 | C10.11 | — |
 | [T-OUT-15](epics/OUT/tasks/T-OUT-15-constant-calls-function.md) | A module constant whose initialiser calls a module function (`export const CALLED: number = dbl(21)`) is refused TSL-E502 as "fallible" although the call is total and pure | `done` | impl-out15 | S |  | W27 | T-OUT-13, T-FLOW-18 | D-05 | C10.12 | — |
-| [T-OUT-16](epics/OUT/tasks/T-OUT-16-hoisted-function-below-constant.md) ★ | A constant that calls a hoisted `function` declared below it is refused although JavaScript runs it | `todo` | — | M |  | W30 | T-OUT-15, T-OUT-17, T-OUT-18, T-CHK-14, T-CHK-16, T-CHK-15, T-P3-13 | D-05, D-11 | C10.13 | — |
-| [T-OUT-17](epics/OUT/tasks/T-OUT-17-constant-model-failure-located.md) ★ | A total-looking callee that fails in the model (unsafe integer, non-integral) is a Lean elaboration error at the constant, not a located refusal | `claimed` | impl-out17 | S |  | W29 | T-OUT-15, T-OUT-18 | D-05 | C10.14 | — |
+| [T-OUT-16](epics/OUT/tasks/T-OUT-16-hoisted-function-below-constant.md) | A constant that calls a hoisted `function` declared below it is refused although JavaScript runs it | `todo` | — | M |  | W30 | T-OUT-15, T-OUT-17, T-OUT-18, T-CHK-14, T-CHK-16, T-CHK-15, T-P3-13 | D-05, D-11 | C10.13 | — |
+| [T-OUT-17](epics/OUT/tasks/T-OUT-17-constant-model-failure-located.md) | A total-looking callee that fails in the model (unsafe integer, non-integral) is a Lean elaboration error at the constant, not a located refusal | `done` | impl-out17 | S |  | W29 | T-OUT-15, T-OUT-18 | D-05 | C10.14 | — |
 | [T-OUT-18](epics/OUT/tasks/T-OUT-18-constant-reads-later-constant.md) | A module constant that reads a constant declared after it (`export const C = LATER; export const LATER = 5`) is emitted although Node throws a ReferenceError at module load | `done` | impl-out18 | S | soundness | W28 | T-OUT-15 | D-05 | C10.15 | — |
 | [T-OUT-19](epics/OUT/tasks/T-OUT-19-constant-calls-library-using-function.md) | A constant that calls a module function using a library call (`Math.floor`, `reduce`, `filter`, `some`, `sort`) is refused as a "library effect" although the call is total and pure | `todo` | — | S |  | W32 | T-OUT-15, T-OUT-16, T-OUT-17, T-OUT-18, T-OUT-20 | D-05 | C10.16 | — |
 | [T-OUT-20](epics/OUT/tasks/T-OUT-20-constant-reads-later-const-function.md) | A constant that reads a function declared with `const` after it (`export const H = laterArrow; export const laterArrow = (x) => x + 1`) is emitted although Node throws a ReferenceError at module load | `todo` | — | S | soundness | W31 | T-OUT-16, T-OUT-18 | D-05 | C10.17 | — |
