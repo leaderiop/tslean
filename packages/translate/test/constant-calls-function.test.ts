@@ -215,8 +215,9 @@ describe("a binding initialiser that is not a total, pure value is refused TSL-E
     expectRefused("LOOP_LAMBDA", /its initialiser contains a while loop/)
     expectRefused("VIA_FIELD", /meets a function-typed record field/)
     expectRefused("VIA_CALLEE", /calls `callField`, whose error type is fixed to TslValue/)
-    expectRefused("HOISTED", /reaches `later`, declared after it in the module/)
-    for (const [name, because] of [["useFact", "FACT"], ["useLater", "HOISTED"]] as const) {
+    // A hoisted `function` declared below the constant is no dead zone (T-OUT-16): HOISTED is a value, and so is its reader.
+    for (const name of ["HOISTED", "useLater"]) expect({ name, status: of(name).status }).toEqual({ name, status: "emitted" })
+    for (const [name, because] of [["useFact", "FACT"]] as const) {
       expect({ name, status: of(name).status, code: of(name).code, because: of(name).because }).toEqual({ name, status: "refused", code: "TSL-E507", because: id(because, dir) })
     }
     for (const name of ["PURE", "LIST", "HOLDER", "callField", "apply", "fact", "sumTo", "floorHalf", "adder", "mayThrow", "viaMayThrow", "later", "isEven", "isOdd"]) expect({ name, status: of(name).status }).toEqual({ name, status: "emitted" })
@@ -308,7 +309,7 @@ describe("a constant whose JavaScript fails to load is never a Lean value (T-OUT
   const hazards: ReadonlyArray<readonly [dir: string, name: string, code: string, detail: RegExp, node: RegExp]> = [
     ["thrower", "BOOM", "TSL-E502", /calls `boom`, which may throw/, /^7$/m],
     ["late-constant", "EARLY", "TSL-E502", /reaches `LATE`, declared after it/, /ReferenceError.*LATE/],
-    ["late-function", "EARLY", "TSL-E502", /reaches `viaLater`, declared after it/, /ReferenceError.*later/],
+    ["late-function", "EARLY", "TSL-E502", /reaches `later`, declared after it.*reached through `viaLater`/, /ReferenceError.*later/],
     ["cycle", "A", "TSL-E500", /reference cycle with `f`/, /ReferenceError.*A/],
   ]
   for (const [name, constant, code, detail, node] of hazards) {

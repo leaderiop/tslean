@@ -1,5 +1,5 @@
 {
-  "contentHash": "32f2e2d12e82fa12c015809f15fcb8a35c545022ee4968ebb6369d4d8d6bac4a",
+  "contentHash": "190c06a0643d1e0506b22820ff5fde7741bc1ed4a9f442e3edf163ffeee7ab28",
   "dependencies": {
     "effect": "4.0.0-rc.117"
   },
@@ -1556,6 +1556,7 @@
             "throws": true
           },
           "exported": true,
+          "hoisted": true,
           "id": "v:src/sample.ts#sample",
           "name": "sample",
           "ownership": {
@@ -1878,5 +1879,5 @@
     "tsconfig": "tsconfig.json",
     "typescriptVersion": "7.0.2"
   },
-  "schemaVersion": "tsir/0.4"
+  "schemaVersion": "tsir/0.5"
 }

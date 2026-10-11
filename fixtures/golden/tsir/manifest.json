@@ -1,6 +1,6 @@
 {
   "goldenVersion": "tsir-goldens/1",
-  "schemaVersion": "tsir/0.4",
+  "schemaVersion": "tsir/0.5",
   "source": "fixtures/tsconfig.json",
   "scope": "fixtures/apps",
   "modules": [

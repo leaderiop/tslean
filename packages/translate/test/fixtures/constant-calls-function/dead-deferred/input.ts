@@ -8,7 +8,7 @@ export function addLater(x: number): number {
 }
 export const H = addLater
 export const LATER: number = 5
-// A function declaration is hoisted: reading it above its declaration is no dead zone (T-OUT-16 owns the arrow-const case).
+// A function declaration is hoisted: reading it above its declaration is no dead zone (the arrow-const case is T-OUT-16's: it stays refused).
 export const HOISTED_VALUE = hoisted
 export function hoisted(x: number): number {
   return x + 1

@@ -3,7 +3,7 @@ id: T-OUT-16
 title: "A constant that calls a hoisted `function` declared below it is refused although JavaScript runs it"
 phase: OUT
 lane: translate
-status: claimed
+status: in-progress
 owner: impl-out16
 claimed_at: 2026-10-11T03:12Z
 size: M

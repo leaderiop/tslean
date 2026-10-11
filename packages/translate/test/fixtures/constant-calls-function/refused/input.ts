@@ -43,7 +43,7 @@ export const ADDER: Fn = adder(2)
 export const MUTUAL: boolean = isEven(4)
 export const SAFE: number = mayThrow(0)
 export const SAFE_VIA: number = viaMayThrow(0)
-// A hoisted function declared AFTER the constant is fine in JavaScript and refused here (the TSIR does not tell it from a `const`)
+// A hoisted function declared AFTER the constant is fine in JavaScript and a value here (`TsirFunction.hoisted`, T-OUT-16)
 export const HOISTED: number = later(1)
 export function later(n: number): number {
   return n + 1

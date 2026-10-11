@@ -89,7 +89,7 @@ const unhashed = {
       params: [{ id: "l:input", name: "input", type: num }], result: num, throws: str,
       effects: { throws: true, mutatesParams: ["l:input"], mutatesCaptures: false, async: false, libEffects: ["pkg:effect/Effect#gen"] },
       ownership: { ownedLocals: ["l:x"], borrowedLocals: ["l:input"], escapingLocals: [] }, body, span,
-      specs: { requires: [lit(true)], ensures: [lit(true)] },
+      specs: { requires: [lit(true)], ensures: [lit(true)] }, hoisted: true,
     }],
     constants: [{ id: "v:src/sample.ts#answer", name: "answer", exported: true, type: num, value: lit(42), span }],
     externals: [

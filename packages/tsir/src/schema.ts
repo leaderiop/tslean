@@ -2,7 +2,7 @@ import { Schema } from "effect"
 
 import { ACCEPTED_SCHEMA_VERSIONS, STRICT_PARSE_OPTIONS, assertAcceptedSchemaVersion, isAcceptedSchemaVersion, unsupportedVersionMessage } from "./version.ts"
 import type { AcceptedSchemaVersion } from "./version.ts"
-import { SCHEMA_VERSION, TSIR_0_3 } from "./version.ts"
+import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4 } from "./version.ts"
 import { builtinRef, builtinRow } from "./builtins/index.ts"
 import { FORM_IDS, declResolver, deriveLibCallForm, formById } from "./builtins/forms.ts"
 import type { FormId } from "./builtins/forms.ts"
@@ -241,8 +241,8 @@ export const TsirTypeDecl: Schema.Codec<TsirTypeDecl> = Schema.Union([
 ])
 export interface TsirSpecs { readonly requires: ReadonlyArray<TsirExpr>; readonly ensures: ReadonlyArray<TsirExpr> }
 const TsirSpecs: Schema.Codec<TsirSpecs> = Schema.Struct({ requires: Schema.Array(TsirExpr), ensures: Schema.Array(TsirExpr) })
-export interface TsirFunction { readonly id: DeclId; readonly name: string; readonly exported: boolean; readonly typeParams: readonly []; readonly params: ReadonlyArray<TsirParam>; readonly result: TsirType; readonly throws: TsirType | null; readonly effects: EffectSummary; readonly ownership: OwnershipFacts | null; readonly body: ReadonlyArray<TsirStmt>; readonly span: SourceSpan; readonly specs: TsirSpecs | null }
-export const TsirFunction: Schema.Codec<TsirFunction> = Schema.Struct({ id: DeclId, name: Schema.String, exported: Schema.Boolean, typeParams: Schema.Tuple([]), params: Schema.Array(TsirParam), result: TsirType, throws: Nullable(TsirType), effects: EffectSummary, ownership: Nullable(OwnershipFacts), body: Schema.Array(TsirStmt), span: SourceSpan, specs: Nullable(TsirSpecs) })
+export interface TsirFunction { readonly id: DeclId; readonly name: string; readonly exported: boolean; readonly typeParams: readonly []; readonly params: ReadonlyArray<TsirParam>; readonly result: TsirType; readonly throws: TsirType | null; readonly effects: EffectSummary; readonly ownership: OwnershipFacts | null; readonly body: ReadonlyArray<TsirStmt>; readonly span: SourceSpan; readonly specs: TsirSpecs | null; readonly hoisted?: true }
+export const TsirFunction: Schema.Codec<TsirFunction> = Schema.Struct({ id: DeclId, name: Schema.String, exported: Schema.Boolean, typeParams: Schema.Tuple([]), params: Schema.Array(TsirParam), result: TsirType, throws: Nullable(TsirType), effects: EffectSummary, ownership: Nullable(OwnershipFacts), body: Schema.Array(TsirStmt), span: SourceSpan, specs: Nullable(TsirSpecs), hoisted: Schema.optionalKey(Schema.Literal(true)) })
 export interface TsirConst { readonly id: DeclId; readonly name: string; readonly exported: boolean; readonly type: TsirType; readonly value: TsirExpr; readonly span: SourceSpan }
 export const TsirConst: Schema.Codec<TsirConst> = Schema.Struct({ id: DeclId, name: Schema.String, exported: Schema.Boolean, type: TsirType, value: TsirExpr, span: SourceSpan })
 export interface TsirExternal { readonly id: ExternalId; readonly origin: Origin; readonly params: ReadonlyArray<TsirType>; readonly result: TsirType; readonly throws: TsirType | null }
@@ -272,7 +272,7 @@ const libCallError = (call: LibCallNode, why: string): Error =>
 function validateLibCall(call: LibCallNode, version: AcceptedSchemaVersion, types: () => ReturnType<typeof declResolver>): void {
   const ref = builtinRef(call.model)
   const mutable = call as { form?: FormId | null }
-  if (version === SCHEMA_VERSION || version === TSIR_0_3) {
+  if (version === SCHEMA_VERSION || version === TSIR_0_4 || version === TSIR_0_3) {
     if (call.form === undefined) throw libCallError(call, `${version} requires \`form\` on every libCall (a FormId for an ES model, null otherwise)`)
     if (ref === undefined) {
       if (call.form !== null) throw libCallError(call, `a non-ES model has no call form, got ${JSON.stringify(call.form)}`)
@@ -313,11 +313,25 @@ function forEachLibCall(module: TsirModule, visit: (call: LibCallNode) => void):
  * recorded a declared exact boundary as a `cast`), so a document declaring `tsir/0.3` or older that has one is
  * refused rather than read with a kind its spelling does not have. */
 function validateAssumptions(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
-  if (version === SCHEMA_VERSION) return
+  if (version === SCHEMA_VERSION || version === TSIR_0_4) return
   for (const module of modules) {
     const bad = module.assumptions.find((a) => a.k === "exact")
     if (bad !== undefined) {
       throw new Error(`ts-lean/tsir: assumption ${bad.id} in ${module.path}: a ${version} document does not carry the assumption kind \`exact\` (tsir/0.4)`)
+    }
+  }
+}
+
+/** `tsir/0.5` adds `TsirFunction.hoisted` (T-OUT-16): an older document never carries it (its producer did not tell a
+ * `function` declaration from an arrow `const`), so a document declaring `tsir/0.4` or older that has one is refused
+ * rather than read with a fact its spelling does not have. The schema admits only `true` (absent = not hoisted), so
+ * `hoisted: false` fails the decode in every version. */
+function validateHoisted(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
+  if (version === SCHEMA_VERSION) return
+  for (const module of modules) {
+    const bad = module.functions.find((fn) => fn.hoisted !== undefined)
+    if (bad !== undefined) {
+      throw new Error(`ts-lean/tsir: function ${bad.id} in ${module.path}: a ${version} document does not carry \`hoisted\` (tsir/0.5)`)
     }
   }
 }
@@ -338,6 +352,7 @@ export function decodeTsirProgram(data: unknown): TsirProgram {
   const program = decodeProgramStrict(data)
   validateForms(program.modules, program.schemaVersion)
   validateAssumptions(program.modules, program.schemaVersion)
+  validateHoisted(program.modules, program.schemaVersion)
   return program
 }
 
@@ -352,6 +367,7 @@ export function decodeTsirModule(schemaVersion: unknown, data: unknown, context?
   const module = decodeModuleStrict(data)
   validateForms([module], schemaVersion, context?.types)
   validateAssumptions([module], schemaVersion)
+  validateHoisted([module], schemaVersion)
   return module
 }
 

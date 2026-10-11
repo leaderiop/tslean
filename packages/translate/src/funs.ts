@@ -222,7 +222,9 @@ function deadZoneBlocker(constant: TsirConst, program: ProgramIndex): string | n
     if (hit !== null || !target.startsWith("v:")) return
     const decl = program.declaration(target)
     if (decl === undefined || decl.kind === "type" || decl.module !== home || target === id) return
-    if (decl.kind === "constant" && later(decl.node)) {
+    // An arrow or expression `const` is as uninitialised as a constant until its own place (a function DECLARATION is
+    // hoisted, T-OUT-16): reading it as a value (`R = later`) is a ReferenceError too, whether or not anything calls it.
+    if ((decl.kind === "constant" && later(decl.node)) || (decl.kind === "function" && decl.node.hoisted !== true && decl.node.span.start > constant.span.start)) {
       hit = `it reaches ${local(target)}, declared after it in the module (JavaScript evaluates the initialiser at its place in the load, when ${local(target)} is not yet initialised: a ReferenceError${via === null ? "" : `; reached through ${via}`})`
       return
     }
@@ -284,8 +286,11 @@ function deadZoneBlocker(constant: TsirConst, program: ProgramIndex): string | n
  *    completes: the `rfl` proof in the `def`);
  *  - declared BEFORE the constant, when it is a declaration of the same module: the callee is evaluated at the
  *    constant's place in the load, and a `const` function, or a constant, declared later is still in its temporal dead
- *    zone (a `ReferenceError`), while the translator orders callee-first and would give a value. (A hoisted
- *    `function` declaration is not told from an arrow `const` by the TSIR, so it is refused too.)
+ *    zone (a `ReferenceError`), while the translator orders callee-first and would give a value. A hoisted `function`
+ *    declaration (`TsirFunction.hoisted`, `tsir/0.5`, T-OUT-16) is exempt: it exists from the start of the module.
+ *    The exemption is the callee's alone: what a hoisted callee reaches is checked against the same place, so one that
+ *    reaches a constant or an arrow `const` declared after the constant still refuses (that binding is uninitialised
+ *    when the call runs at load). A document of `tsir/0.4` or older states no `hoisted`: such a callee stays refused.)
  *
  * Constants it reads are not followed: each is placed, and checked, on its own. The first blocker found, in reference
  * order, is named. */
@@ -306,7 +311,12 @@ function evaluationBlocker(constant: TsirConst, program: ProgramIndex): string |
       const decl = program.declaration(ref.target)
       if (decl === undefined || decl.kind === "type") continue // a missing declaration is TSL-E507's
       const name = local(ref.target)
-      if (decl.module === home && decl.node.span.start > constant.span.start) return `it reaches ${name}, declared after it in the module (JavaScript evaluates the initialiser at its place in the load, when ${name} is not yet initialised: a ReferenceError)`
+      // A `function` declaration is hoisted (T-OUT-16, TsirFunction.hoisted): it exists before its place in the module, so
+      // being declared below the constant is no dead zone. An arrow or expression `const`, and a constant, declared
+      // below still are (a ReferenceError), whoever of the hoisted functions reaches them: the rule is applied to every
+      // reference of the transitive walk, against the constant's own place.
+      const hoistedFunction = decl.kind === "function" && decl.node.hoisted === true
+      if (decl.module === home && !hoistedFunction && decl.node.span.start > constant.span.start) return `it reaches ${name}, declared after it in the module (JavaScript evaluates the initialiser at its place in the load, when ${name} is not yet initialised: a ReferenceError)`
       if (decl.kind === "constant" || seen.has(ref.target)) continue
       seen.add(ref.target)
       const fn = decl.node

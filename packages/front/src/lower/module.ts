@@ -833,6 +833,13 @@ function hasTypeParameters(statement: Node): boolean {
 
 // --- functions --------------------------------------------------------------
 
+/** A `function` declaration is hoisted (T-OUT-16, CCR-EL-230): the whole function exists from the start of the module,
+ * so a constant above it may call it. The fact is written ONLY here (every instance of a generic declaration too), never
+ * for an arrow or function-expression `const`, which is in its temporal dead zone until its place in the module. */
+function hoisted(lowered: ReturnType<typeof lowerFunctionLike>): ReturnType<typeof lowerFunctionLike> {
+  return "code" in lowered ? lowered : { ...lowered, function: { ...lowered.function, hoisted: true } }
+}
+
 function lowerFunctionDeclaration(
   ctx: LowerContext,
   statement: Node,
@@ -843,11 +850,11 @@ function lowerFunctionDeclaration(
   const name = declarationName(statement) ?? "<anonymous>"
   if (hasTypeParameters(statement)) {
     return lowerGenericInstances(ctx, statement, name, rel, functions, externals, (node, instanceName, bindings) =>
-      lowerFunctionLike(ctx, node, instanceName, rel, undefined, isExported(statement), bindings),
+      hoisted(lowerFunctionLike(ctx, node, instanceName, rel, undefined, isExported(statement), bindings)),
     )
   }
   const exported = isExported(statement)
-  const lowered = lowerFunctionLike(ctx, statement, name, rel, undefined, exported)
+  const lowered = hoisted(lowerFunctionLike(ctx, statement, name, rel, undefined, exported))
   if ("code" in lowered) {
     // The refusal diagnostic surfaces in program.diagnostics: outcome codes
     // alone lose the attribution detail (T-P1-17's classification relies on
