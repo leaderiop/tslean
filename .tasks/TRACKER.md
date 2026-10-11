@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 24 | 0 | 36 | 66 % |
+| [TRK](epics/TRK/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 25 | 0 | 36 | 68 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 20 | 0 | 29 | 78 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 15 | 1 | 0 | 0 | 0 | 0 | 29 | 0 | 45 | 66 % |
 | [OUT](epics/OUT/README.md) | 9 | 1 | 0 | 0 | 0 | 0 | 14 | 0 | 24 | 64 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 67 | 4 | 0 | 0 | 0 | 0 | 160 | 0 | 231 | 76 % |
+| **all** | 67 | 3 | 0 | 0 | 0 | 0 | 161 | 0 | 231 | 77 % |
 
-Sizes: S = 136, M = 73, L = 22 · remaining effort ≈ 62.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 136, M = 73, L = 22 · remaining effort ≈ 62 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -80,7 +80,7 @@ _None._
 | T16 | The accepted exception of T-TRK-08 (`.ts-lean-specs-*` created in the project ROOT by `pa… | T-TRK-15 (`todo`) | open |
 | T17 | `scripts/tsl-census.mjs` writes `../qadi/node_modules/.cache/tsl-census` (the per-file ts… | T-TRK-16 (`todo`) | open |
 | T18 | check-plan rejects a CCR reservation at or below the register high-water mark (`CCR-EL-19… | T-TRK-17 (`done`), T-TRK-18 (`done`), T-TRK-21 (`todo`) | open |
-| T19 | The corpus report cites the `fixtures/README.md` fixture-deviation row by line number (`s… | T-TRK-19 (`claimed`) | open |
+| T19 | The corpus report cites the `fixtures/README.md` fixture-deviation row by line number (`s… | T-TRK-19 (`done`) | closed |
 | T20 | PROTOCOL §7 says the cheap gate runs "the `--check` form of every generator whose output … | T-TRK-20 (`todo`) | open |
 | T21 | `packages/smt/test/replay-inputs.test.ts` ("a * a + b * b + 1 ... the NaN counterexample … | T-TRK-22 (`done`) | closed |
 | T22 | PROTOCOL §7/§9 leave three process gaps: (a) nothing says an acceptance box may be ticked… | T-TRK-20 (`todo`) | open |
@@ -335,7 +335,7 @@ _None._
 - **W25** — T-CHK-13 ✓, T-CHK-34 ✓, T-OUT-11 ✓, T-OUT-12 ✓
 - **W26** — T-FLOW-18 ✓, T-PIPE-06 ✓, T-CHK-36 ✓, T-OUT-13 ✓
 - **W27** — T-TRK-03 ✓, T-CHK-16 ✓, T-OUT-15 ✓
-- **W28** — T-TRK-19, T-BLT-23, T-RUN-09, T-CHK-14 ✓, T-OUT-18 ✓
+- **W28** — T-TRK-19 ✓, T-BLT-23, T-RUN-09, T-CHK-14 ✓, T-OUT-18 ✓
 - **W29** — T-CLAIM-09, T-CHK-15, T-OUT-17
 - **W30** — T-FLOW-22, T-PIPE-07, T-CLAIM-10, T-OUT-16
 - **W31** — T-TRK-14, T-TRK-26, T-TRK-35, T-VAL-07, T-CLAIM-EXIT, T-CHK-23, T-CHK-25, T-CHK-40, T-OUT-20
@@ -388,7 +388,7 @@ T-CHK-15 → T-FLOW-22 → T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T
 | [T-TRK-16](epics/TRK/tasks/T-TRK-16-census-read-only-qadi.md) | The qadi census builds its Lean cache outside ../qadi, so ../qadi is read-only for every census run | `todo` | — | S |  | W32 | T-PIPE-07, T-P0-64, T-P6-02, T-TRK-14, T-FLOW-19 | D-01 | T17 | — |
 | [T-TRK-17](epics/TRK/tasks/T-TRK-17-ccr-reservation-order-free.md) | CCR reservations are unique but order-free: check-plan no longer forces independent tasks to merge in CCR order | `done` | impl-T-TRK-17 | S | soundness | W0 | — | D-01 | T18 | — |
 | [T-TRK-18](epics/TRK/tasks/T-TRK-18-ccr-check-survivor-tests.md) | Pin checkCcr: a 4-digit CCR is rejected and a duplicate register row is rejected | `done` | impl-T-TRK-18 | S |  | W1 | T-TRK-17 | D-01 | T18 | — |
-| [T-TRK-19](epics/TRK/tasks/T-TRK-19-report-cites-deviation-row-by-id.md) | The corpus report cites a fixture-deviation row by its module id, not by its line in fixtures/README.md | `claimed` | impl-T-TRK-19 | S |  | W28 | T-BLT-19, T-TRK-03, T-CLAIM-02, T-CLAIM-05, T-CLAIM-07, T-CHK-16 | D-01, D-11 | T19 | — |
+| [T-TRK-19](epics/TRK/tasks/T-TRK-19-report-cites-deviation-row-by-id.md) | The corpus report cites a fixture-deviation row by its module id, not by its line in fixtures/README.md | `done` | impl-T-TRK-19 | S |  | W28 | T-BLT-19, T-TRK-03, T-CLAIM-02, T-CLAIM-05, T-CLAIM-07, T-CHK-16 | D-01, D-11 | T19 | — |
 | [T-TRK-20](epics/TRK/tasks/T-TRK-20-protocol-cheap-gate-lists-all-generators.md) ★ | PROTOCOL §7 cheap gate names every generator --check a translator or tsir change can move | `todo` | — | S |  | W48 | T-TRK-10, T-TRK-12, T-BLT-09 | D-01 | T20, T22 | — |
 | [T-TRK-21](epics/TRK/tasks/T-TRK-21-ccr-shape-boundary-rows.md) | Pin the checkCcr shape boundaries: a two-digit and a five-digit CCR are rejected as malformed | `todo` | — | S |  | W48 | T-TRK-18, T-TRK-10 | D-01 | T18 | — |
 | [T-TRK-22](epics/TRK/tasks/T-TRK-22-smt-replay-solver-timeout-under-load.md) | The smt replay-inputs NaN-counterexample test bounds its solver per test, so Z3 `unknown` at high load cannot flake it and a real `unknown` is still a failure | `done` | T-TRK-22-impl | S |  | W19 | T-TRK-06, T-RUN-05 | D-01 | T21 | — |
@@ -675,6 +675,6 @@ _None._
 | `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 | T-CLAIM-10, T-CHK-25, T-OUT-16 |
 | `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-CLAIM-10, T-CHK-25, T-OUT-16 |
 | `lean/TsLeanCorpus.lean` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-steps 74, 77 | T-CLAIM-10, T-OUT-16 |
-| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-TRK-19, T-CLAIM-10, T-CHK-25, T-OUT-16 |
+| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | packages/cli/test/verify.test.ts | T-CLAIM-10, T-CHK-25, T-OUT-16 |
 | `.plan/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`) | — |
 | `.tasks/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`) | — |
