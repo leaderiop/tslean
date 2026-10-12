@@ -19,12 +19,11 @@ function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string): 
   return "code" in built ? built : undefined
 }
 
-/** The function type the mapper gave an argument with a rest parameter BEFORE T-CHK-24 (`(a: string, ...rest: E[]) => R`, one
- * list parameter). The mapper now refuses such a type (TSL-E230), so these relation pins hand it in: they pin the relation's own
- * reading of a rest argument for a mapper that admits one again (T-CHK-25); the program-level refusal is pinned in
- * `rest-function-types.test.ts`. */
+/** The function type the mapper gives an argument with a rest parameter (`(a: string, ...rest: E[]) => R`): the list as its last parameter and
+ * the rest flag (`tsir/0.6`, T-CHK-25; T-CHK-24 refused the type while TSIR had no flag). These relation pins hand it in by hand to pin the
+ * relation's own reading of a rest argument; the program-level outcomes are pinned in `rest-function-types.test.ts`. */
 const restArgument = (elem: TsirType, result: TsirType = { k: "str" }): TsirType =>
-  ({ k: "fn", params: [{ k: "str" }, { k: "array", elem, readonly: true }], result, throws: null }) as unknown as TsirType
+  ({ k: "fn", params: [{ k: "str" }, { k: "array", elem, readonly: true }], result, throws: null, rest: true }) as unknown as TsirType
 const LEN = { k: "ref", decl: "t:packages/front/test/fixtures/call-flows/input.ts#Len" } as unknown as TsirType
 
 function repositoryRoot(): string {
@@ -452,15 +451,14 @@ describe("review round 1 of T-FLOW-11", () => {
       await callFlowsFixture(({ ctx, callOf, relationOf }) => {
         // `String#replace`'s callback passes `...args: any[]`: a rest parameter of records is reached.
         expect(relationOf("replaceRest", 1, restArgument(LEN))).toEqual({ k: "residual", kind: callback, typeText: "any" })
-        // The mapper refuses the rest argument (T-CHK-24), so the opaque-call relation has no mapped argument to relate and
-        // adds nothing: the program is refused TSL-E230 where the rest type is mapped (`rest-function-types.test.ts`).
-        expect(libraryCallFlowRefusal(ctx, callOf("replaceRest"), "replace")).toBeUndefined()
+        // The mapper takes the flagged rest argument (T-CHK-25), so the opaque-call relation reads its rest element `Len` against the `any`
+        // the callback is called with: the call is refused TSL-E305 (`rest-function-types.test.ts` pins the program outcome).
+        expect(libraryCallFlowRefusal(ctx, callOf("replaceRest"), "replace")?.code).toBe("TSL-E305")
         ctx.diagnostics.length = 0
-        // A callee that passes strings through a rest parameter: a string lands at the rest list (`(param 2)`: the callee's own
-        // parameter type is a rest function type, which the mapper refuses since T-CHK-24, so the flow is reported at the rest
-        // parameter and no longer one level deeper at its element `.[]`, and the clean control is related by R6, no longer R1).
+        // A callee that passes strings through a rest parameter: a string lands at the rest list (`(param 2)`), and the clean control is
+        // related by R1 (the function types agree, flag included).
         expect(relationOf("restOfStrings", 0, restArgument(LEN, { k: "prim", name: "void" } as unknown as TsirType))).toMatchObject({ k: "flow", path: "(param 2)", kind: "a string" })
-        expect(relationOf("okRestOfStrings", 0, restArgument({ k: "str" }, { k: "prim", name: "void" } as unknown as TsirType))).toEqual({ k: "related", rule: "R6" })
+        expect(relationOf("okRestOfStrings", 0, restArgument({ k: "str" }, { k: "prim", name: "void" } as unknown as TsirType))).toEqual({ k: "related", rule: "R1" })
       })
     })
   })
@@ -750,9 +748,9 @@ describe("review round 2 of T-FLOW-11", () => {
     it("`s.replace(\"a\", h)` with `h: (m: string, ...rest: ReadonlyArray<Len>) => string` is refused TSL-E305 at the function", async () => {
       await callFlowsFixture(({ ctx, callOf, relationOf }) => {
         expect(relationOf("restFunctionType", 1, restArgument(LEN))).toEqual({ k: "residual", kind: "callback argument type the mapper refuses", typeText: "any" })
-        // T-CHK-24: the mapper refuses the rest function type itself, so `h` never maps and the opaque-call relation has nothing to
-        // relate; the program is refused TSL-E230 at `h`'s declaration instead (`rest-function-types.test.ts`).
-        expect(libraryCallFlowRefusal(ctx, callOf("restFunctionType"), "replace")).toBeUndefined()
+        // T-CHK-25: the mapper takes the rest function type (flagged), so the opaque-call relation reads its rest element `Len` against the
+        // `any` the callback is called with, and refuses the call TSL-E305 (`rest-function-types.test.ts` pins the program outcome).
+        expect(libraryCallFlowRefusal(ctx, callOf("restFunctionType"), "replace")?.code).toBe("TSL-E305")
       })
     })
   })

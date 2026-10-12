@@ -341,9 +341,13 @@ describe("lowerExpr collections, fields, lambdas, casts", () => {
     })
   })
 
-  it("a rest-parameter callback lambda is refused: the lowered closure would take ONE list (TSL-E230, T-CHK-21; was an opaque external, T-CHK-04)", async () => {
+  it("a rest-parameter callback lambda lowers as a closure of one flagged list parameter (T-CHK-25; T-CHK-21 refused it TSL-E230); the translator refuses its flow into `every`'s three-argument slot by TSL-E512", async () => {
     await exprFixture(({ lowerByName }) => {
-      expect(lowerByName("everyWithRest")).toMatchObject({ code: "TSL-E230" })
+      const lowered = lowerByName("everyWithRest")
+      expect(lowered).toMatchObject({ k: "extCall" })
+      const lambda = (lowered as unknown as { args: ReadonlyArray<{ k: string; params: ReadonlyArray<{ rest?: boolean }> }> }).args[0]
+      expect(lambda?.k).toBe("lambda")
+      expect(lambda?.params).toMatchObject([{ rest: true }])
     })
   })
 

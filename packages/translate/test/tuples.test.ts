@@ -379,7 +379,7 @@ const REFUSALS: Readonly<Record<string, Refusal & { readonly row: string }>> = {
     row: "a call of a rest-tuple function (a rest signature)",
     where: "front",
     code: "TSL-E230",
-    message: "call of `restTuple`, whose signature has a rest parameter",
+    message: "call of `restTuple`, whose signature has a tuple-typed rest parameter",
   },
   flatPairs: { row: "array of tuples .flat() (flattens the tuples)", where: "translator", code: "TSL-E500", message: "over tuple elements" },
   chainHead: { row: "a recursive tuple type", where: "front", code: "TSL-E118" },
