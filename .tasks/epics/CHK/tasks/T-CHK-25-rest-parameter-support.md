@@ -3,7 +3,7 @@ id: T-CHK-25
 title: "Real rest-parameter support: a TSIR rest flag, packing at call sites, spreading in the DRT call, Lean emission, and the TSL-E230 refusals lifted"
 phase: CHK
 lane: front
-status: claimed
+status: review
 owner: impl-chk25
 claimed_at: 2026-10-11T08:14:31Z
 size: L
@@ -42,12 +42,27 @@ touches:
   - "packages/drt/test/rest-params.test.ts"
   - "packages/smt/src/encode.ts"
   - "spec/components/005-tsir-v0.md"
-  - "spec/components/008-diagnostics.md"
   - "spec/README.md"
   - "fixtures/README.md"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
   - "packages/cli/test/golden/corpus.report.digest.json"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
+  - "packages/cli/src/replay-target.ts"
+  - "packages/front/src/ownership/exact.ts"
+  - "packages/front/test/call-flows.test.ts"
+  - "packages/front/test/receiver-mutation.test.ts"
+  - "packages/front/test/tuple-types.test.ts"
+  - "packages/translate/src/convert.ts"
+  - "packages/translate/src/library-args.ts"
+  - "packages/translate/test/array-index-callbacks.test.ts"
+  - "packages/translate/test/fixtures/rest-params-library/**"
+  - "packages/translate/test/tuples.test.ts"
+  - "packages/tsir/test/fixtures/tsir-0.5/**"
+  - "packages/tsir/test/form-migration.test.ts"
+  - "packages/tsir/test/sample.tsir.json"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
