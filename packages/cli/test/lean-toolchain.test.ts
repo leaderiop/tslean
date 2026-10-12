@@ -203,14 +203,26 @@ describe("processToolchain against a fake lake", () => {
   it("elaborate replaces the private temp directory by <name>, removes it, and runs under the workspace", () => {
     const lake = exe(join(temp(), "lake"), `echo "pwd $(pwd)"; head -1 "$3"; echo "$3:3:1: error: bad"; exit 1`)
     const tc = processToolchain({ path: lake, source: "TSL_LAKE" })
-    const before = readdirSync(tmpdir()).filter((n) => n.startsWith("tsl-lean-") && !n.startsWith("tsl-lean-test-"))
-    const dir = ws()
-    const run = tc.elaborate(dir, { name: "audit", file: "KernelAudit.lean", text: "-- program text\n" })
-    expect(run.exit).toBe(1)
-    expect(run.diagnostics).toEqual([{ file: "<audit>/KernelAudit.lean", line: 3, column: 1, severity: "error", message: "bad" }])
-    expect(run.lines.some((l) => l.startsWith("pwd "))).toBe(true)
-    expect(run.lines).toContain("-- program text")
-    expect(readdirSync(tmpdir()).filter((n) => n.startsWith("tsl-lean-") && !n.startsWith("tsl-lean-test-"))).toEqual(before)
+    // The private directory is created under `tmpdir()`, which every spawning test process shares: counting `tsl-lean-*` there races
+    // with any other test that elaborates (a concurrent Lean probe creates its own). The call runs under a TMPDIR of its own, so the
+    // only `tsl-lean-*` that can appear in it is this call's.
+    const own = temp()
+    const previous = process.env.TMPDIR
+    process.env.TMPDIR = own
+    try {
+      const before = readdirSync(tmpdir()).filter((n) => n.startsWith("tsl-lean-") && !n.startsWith("tsl-lean-test-"))
+      expect(before).toEqual([])
+      const dir = ws()
+      const run = tc.elaborate(dir, { name: "audit", file: "KernelAudit.lean", text: "-- program text\n" })
+      expect(run.exit).toBe(1)
+      expect(run.diagnostics).toEqual([{ file: "<audit>/KernelAudit.lean", line: 3, column: 1, severity: "error", message: "bad" }])
+      expect(run.lines.some((l) => l.startsWith("pwd "))).toBe(true)
+      expect(run.lines).toContain("-- program text")
+      expect(readdirSync(tmpdir()).filter((n) => n.startsWith("tsl-lean-") && !n.startsWith("tsl-lean-test-"))).toEqual(before)
+    } finally {
+      if (previous === undefined) delete process.env.TMPDIR
+      else process.env.TMPDIR = previous
+    }
   })
   it("version is lake env lean --version, trimmed", () => {
     const lake = exe(join(temp(), "lake"), `[ "$*" = "env lean --version" ] && echo "Lean (version 4.34.0, x86_64, commit abc, Release)  " || exit 3`)

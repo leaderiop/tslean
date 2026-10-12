@@ -3,7 +3,7 @@ id: T-CHK-23
 title: "Pin the trust scan's unknown-node behaviour: an any below a panicked node is recorded; the outcome-holder refusal is reached or removed"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: impl-T-CHK-23
 claimed_at: 2026-10-11T05:48:12Z
 size: S
@@ -14,6 +14,7 @@ touches:
   - "packages/front/test/empty-tuple.test.ts"
   - "packages/front/test/fixtures/empty-tuple/**"
   - "packages/front/src/extract.ts"
+  - "packages/cli/test/lean-toolchain.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -81,3 +82,11 @@ Tests and fixtures; `extract.ts` changes only if (b) removes the dead branch.
 - **Probes (2 mutants, both killed):** M4 (`return` after recording an unknown, so its children are not walked) fails `scan-any`; M6 (drop the extracted-outcome holders loop) fails `scan-class`. Survivors: none.
 - **Regenerated artifacts:** unchanged (tests and fixtures only). Baseline-only: no.
 - **Deviations:** none. **Open:** none. **Next:** reviewer.
+
+### 2026-10-12T04:10Z · rev-T-CHK-23 (same session as the implementer, at the owner's instruction to run the whole pipeline) · review → done
+- **Verdict: approved, with one reviewer fix.** No tracker edit on the branch (`git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing). Rebased onto `main` `e27727a6` (0 behind).
+- **Diff read against Deliverables / Out of scope:** tests and fixtures only; `extract.ts` and `trust.ts` untouched. The `scan-any` fixture's `any` is `catch (e: any)` inside the first top-level statement, which is exactly the node the injected panic hits, so "the walk goes below an unknown" is what the test measures; `scan-class` shows the holder loop is reachable (a class statement's span is held by no function or constant).
+- **Re-ran every acceptance command:** `empty-tuple` + `effects-trust` 102 tests exit 0; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan` (518 tasks valid) exit 0.
+- **Probes:** M4 and M6 re-run by the reviewer, both killed (the implementer's table is above).
+- **Reviewer fix (outside the filed scope, §6.3, `touches` amended):** the first full `pnpm check` on this tree failed one test unrelated to the diff: `packages/cli/test/lean-toolchain.test.ts` "elaborate replaces the private temp directory…" counted `tsl-lean-*` directories in the `tmpdir()` that every spawning test process shares, so any concurrently elaborating Lean test made the count differ (the same failure hit T-CHK-25's two full runs; it passes alone). The test now runs the call under a `TMPDIR` of its own (restored in `finally`), so the only `tsl-lean-*` that can appear is this call's; it still fails when the toolchain stops removing its private directory (mutation: the `rmSync` of `toolchain.ts` removed, killed by name).
+- **Regenerated artifacts:** unchanged (no generator input moved). **Open:** none. **Next:** merged.
