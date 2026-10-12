@@ -1,4 +1,4 @@
-import { fieldValueType, isPrimitiveType, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { alignFunctionParams, fieldValueType, isPrimitiveType, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
@@ -555,8 +555,8 @@ export function missingOnWidening(from: TsirType, to: TsirType, decls: ReadonlyM
     return undefined
   }
   if (src.k === "fn" && dst.k === "fn") {
-    for (let i = 0; i < Math.min(src.params.length, dst.params.length); i++) {
-      const found = below(dst.params[i] as TsirType, src.params[i] as TsirType, `(param ${i + 1})`)
+    for (const pair of alignFunctionParams(src, dst)) {
+      const found = below(pair.dst, pair.src, pair.label)
       if (found !== undefined) return found
     }
     return below(src.result, dst.result, "(result)")
@@ -732,9 +732,9 @@ export function nonRecordFlow(from: TsirType, to: TsirType, decls: ReadonlyMap<s
   if (src.k === "map" && dst.k === "map") return inner(src.key, dst.key, "(key)") ?? inner(src.value, dst.value, "(value)")
   if (src.k === "set" && dst.k === "set") return inner(src.elem, dst.elem, "(element)")
   if (src.k === "fn" && dst.k === "fn") {
-    // The place's caller passes its arguments to the value's parameters.
-    for (let i = 0; i < Math.min(src.params.length, dst.params.length); i++) {
-      const found = inner(dst.params[i] as TsirType, src.params[i] as TsirType, `(param ${i + 1})`)
+    // The place's caller passes its arguments to the value's parameters (a rest parameter aligned by element, T-CHK-25).
+    for (const pair of alignFunctionParams(src, dst)) {
+      const found = inner(pair.dst, pair.src, pair.label)
       if (found !== undefined) return found
     }
     return inner(src.result, dst.result, "(result)")

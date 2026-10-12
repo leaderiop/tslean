@@ -110,6 +110,7 @@ export function drtFunctionOf(request: Pick<ReplayRequest, "module" | "fn" | "mo
     exported: fn.exported,
     params: fn.params.map((p) => p.type),
     paramNames: fn.params.map((p) => p.name),
+    ...(fn.params.at(-1)?.rest === true ? { rest: true } : {}),
     result: fn.result,
     throws: fn.throws ?? (fn.effects.throws ? "opaque" : null),
     refused: null,

@@ -6,12 +6,10 @@ import { afterAll, describe, expect, it } from "vitest"
 import { openTsRunner } from "../src/tsrunner.ts"
 import type { TsCall } from "../src/tsrunner.ts"
 
-/* T-CHK-21 (C09.20): the DRT call convention. The runner calls the real export as `target(...args)`: ONE argument per
- * declared parameter, a sampled list is ONE argument. A source function `sum(...xs: number[])` would therefore receive
- * `xs = [[1, 2, 3]]` for a sampled list `[1, 2, 3]` (not `[1, 2, 3]`), while the same-program call `sum(1, 2, 3)` spreads
- * its arguments and TSIR records no rest flag (packages/front/test/rest-params.test.ts). The front end refuses every
- * array-rest declaration, so none reaches the oracle; this pins the convention that makes that refusal necessary, and that
- * a non-rest function over the same list agrees with the spread call on the same sample. */
+/* T-CHK-21 (C09.20), T-CHK-25: the DRT call convention. Without a rest flag the runner calls the real export as `target(...args)`: ONE
+ * argument per declared parameter, a sampled list is ONE argument, so a source function `sum(...xs: number[])` would receive `xs = [[1, 2, 3]]`
+ * for a sampled list `[1, 2, 3]` while the same-program call `sum(1, 2, 3)` spreads. T-CHK-25 adds the `rest` flag to the call (`TsCall.rest`,
+ * set from the last parameter of a `tsir/0.6` function): the runner then calls `target(...fixed, ...list)`, the way the source's own callers do. */
 
 const dir = mkdtempSync(path.join(tmpdir(), "tsl-rest-params-"))
 const source = path.join(dir, "rest.ts")
@@ -33,11 +31,12 @@ export function viaSpread(xs: number[]): number { return sum(...xs) }
 )
 
 const call = (exportName: string, ...args: unknown[]): TsCall => ({ exportName, kind: "function", async: false, args })
+const restCall = (exportName: string, ...args: unknown[]): TsCall => ({ exportName, kind: "function", async: false, args, rest: true })
 const runner = openTsRunner(source, { timeoutMs: 5000, isolation: "per-module" })
 afterAll(() => runner.close())
 
-describe("the DRT runner passes one argument per parameter (T-CHK-21)", () => {
-  it("a sampled list reaches a rest parameter as ONE element, so a rest function cannot agree with its Lean list parameter", async () => {
+describe("the DRT runner passes one argument per parameter, and spreads a rest list (T-CHK-21, T-CHK-25)", () => {
+  it("without the rest flag a sampled list reaches a rest parameter as ONE element (the convention the flag replaces)", async () => {
     const [length, rest] = await runner.run([call("restLength", [1, 2, 3]), call("sum", [1, 2, 3])])
     expect(length).toMatchObject({ k: "returned", value: 1 })
     // `0 + [1, 2, 3]` is the string "01,2,3": the spread-call result 6 is not what the runner observes.
@@ -49,5 +48,27 @@ describe("the DRT runner passes one argument per parameter (T-CHK-21)", () => {
     expect(list).toMatchObject({ k: "returned", value: 6 })
     expect(spread).toMatchObject({ k: "returned", value: 6 })
     expect(viaSpread).toMatchObject({ k: "returned", value: 6 })
+  })
+
+  it("with the rest flag the list is SPREAD, so the rest function sees the elements and agrees with its Lean list parameter", async () => {
+    const [sum, length, empty, viaSpread] = await runner.run([restCall("sum", [1, 2, 3]), restCall("restLength", [1, 2, 3]), restCall("restLength", []), restCall("viaSpread", [[1, 2, 3]])])
+    expect(sum).toMatchObject({ k: "returned", value: 6 })
+    expect(length).toMatchObject({ k: "returned", value: 3 })
+    expect(empty).toMatchObject({ k: "returned", value: 0 })
+    // `viaSpread(xs)` takes ONE list parameter (not a rest): its list is the single trailing argument; the rest flag is per call, from the callee's last parameter.
+    expect(viaSpread).toMatchObject({ k: "returned", value: 6 })
+  })
+
+  it("fixed parameters before the rest list stay one argument each", async () => {
+    const lead = path.join(dir, "lead.ts")
+    writeFileSync(lead, "export function lead(a: number, ...xs: number[]): number { return a * 100 + xs.length }\n")
+    const r = openTsRunner(lead, { timeoutMs: 5000, isolation: "per-module" })
+    try {
+      const [spread, plain] = await r.run([restCall("lead", 7, [1, 2, 3]), call("lead", 7, [1, 2, 3])])
+      expect(spread).toMatchObject({ k: "returned", value: 703 })
+      expect(plain).toMatchObject({ k: "returned", value: 701 })
+    } finally {
+      await r.close()
+    }
   })
 })

@@ -52,6 +52,9 @@ export interface DrtFunction {
   /** The parameter names, in order, when the declaration is known by name (the differential probe names the
    * argument that has no tsl-value/0 form; absent: `#<index>`). Never part of a DRT report. */
   readonly paramNames?: readonly string[]
+  /** The last parameter is a REST parameter (`tsir/0.6`, T-CHK-25): its sampled list is the call's trailing arguments, so
+   * Node calls the export with the list SPREAD (`TsCall.rest`). Absent: no rest parameter. */
+  readonly rest?: boolean
   readonly result: TsirType
   readonly throws: TsirType | "opaque" | null
   /** Why the oracle has no entry for it (it is not run; the report says why). */
@@ -459,6 +462,7 @@ export function nodeCall(fn: DrtFunction, c: DrtCase, codec: ValueCodec): TsCall
     exportName: fn.name,
     kind: fn.kind,
     async: fn.async,
+    ...(fn.rest === true ? { rest: true } : {}),
     // An ill-typed case is a harness verdict whatever Node does; its placeholder arguments are not decoded.
     args: c.illTyped ? c.args.map(() => undefined) : c.args.map((a, i) => codec.decode(a, fn.params[i]!)),
   }

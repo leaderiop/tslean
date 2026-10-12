@@ -348,6 +348,53 @@ const internal = (message: string): never => {
   throw new Error(`ts-lean internal error: ${message}`)
 }
 
+export type FunctionType = Extract<TsirType, { readonly k: "fn" }>
+
+/** A function type split at its rest parameter (`tsir/0.6`, T-CHK-25): the parameters before it, and the element type of the
+ * rest list (`undefined` when the type has no rest parameter). The schema guarantees the last parameter of a rest type is an array. */
+export function restSplit(fn: FunctionType): { readonly fixed: readonly TsirType[]; readonly elem: TsirType | undefined } {
+  if (fn.rest !== true) return { fixed: fn.params, elem: undefined }
+  const last = fn.params[fn.params.length - 1]
+  return { fixed: fn.params.slice(0, -1), elem: last?.k === "array" ? last.elem : undefined }
+}
+
+/** One argument position of a function value against the type of the place it lands in: the type the place's caller passes
+ * (`dst`) and the type the value's parameter has there (`src`), with the path the flow reports it at. */
+export interface AlignedParam {
+  readonly dst: TsirType
+  readonly src: TsirType
+  readonly label: string
+}
+
+/** The positions where a caller of the type `dst` hands an argument to a value of the type `src`, in order. Without rest on
+ * either side they are the parameters one for one up to the shorter list. A REST parameter makes the pairing structural,
+ * never positional over the packed list: the arguments a rest value takes past its fixed parameters each have the rest
+ * ELEMENT type, and the arguments a rest slot's caller passes in its list reach the value's remaining parameters one by
+ * one, then its rest element. A fixed-arity value in a rest slot is paired as far as it goes (the translator refuses it:
+ * a call with fewer arguments reads `undefined`, one with more drops them). */
+export function alignFunctionParams(src: FunctionType, dst: FunctionType): readonly AlignedParam[] {
+  const s = restSplit(src)
+  const d = restSplit(dst)
+  const out: AlignedParam[] = []
+  const at = (i: number): string => `(param ${i + 1})`
+  if (s.elem === undefined && d.elem === undefined) {
+    for (let i = 0; i < Math.min(src.params.length, dst.params.length); i++) out.push({ dst: dst.params[i] as TsirType, src: src.params[i] as TsirType, label: at(i) })
+    return out
+  }
+  if (s.elem === undefined) {
+    for (let i = 0; i < src.params.length; i++) out.push({ dst: (i < d.fixed.length ? d.fixed[i] : d.elem) as TsirType, src: src.params[i] as TsirType, label: at(i) })
+    return out
+  }
+  if (d.elem === undefined) {
+    for (let i = 0; i < dst.params.length; i++) out.push({ dst: dst.params[i] as TsirType, src: (i < s.fixed.length ? s.fixed[i] : s.elem) as TsirType, label: at(i) })
+    return out
+  }
+  for (let i = 0; i < d.fixed.length; i++) out.push({ dst: d.fixed[i] as TsirType, src: (i < s.fixed.length ? s.fixed[i] : s.elem) as TsirType, label: at(i) })
+  for (let j = d.fixed.length; j < s.fixed.length; j++) out.push({ dst: d.elem, src: s.fixed[j] as TsirType, label: at(j) })
+  out.push({ dst: d.elem, src: s.elem, label: at(dst.params.length - 1) })
+  return out
+}
+
 /** What a call of a value of DECLARED type `type` calls (T-FLOW-15). TSIR records the declared type of a local or a
  *  constant, and TypeScript only lets an optional function be called once it is narrowed (`g === undefined ? -1 : g(n, 1)`),
  *  so the options (any alias depth: `| undefined`, `| null`, both) are looked through to the `fn` they wrap: the `none` arm

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { refuse } from "./diagnostics.ts"
 import type { Diagnostic } from "@ts-lean/tsir"
-import { declEdges, declarationGroups } from "@ts-lean/tsir"
+import { declEdges, declarationGroups, unaliased } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type {
   CheckerAdapter,
@@ -1825,6 +1825,7 @@ function mapSignature(
   const shape = ctx.adapter.signatureShape(signature)
   const parameterTypes: TsirType[] = []
   const rest = certain(() => shape.rest) ?? false
+  let isRest = false
   const parameters = certain(() => shape.parameters) ?? []
   for (const [index, parameter] of parameters.entries()) {
     const type = certain(() => ctx.adapter.typeOfSymbol(parameter))
@@ -1833,20 +1834,25 @@ function mapSignature(
     }
     const mapped = mapType(ctx, type, at, depth + 1)
     if (isDiagnostic(mapped)) return mapped
-    // A REST parameter takes its arguments as separate values (`f(1, 2)` for `(...xs: number[]) => …`, its members for a
-    // tuple): mapped as ONE list or tuple parameter it would be a different function type than the fixed-arity function a
-    // caller supplies. TSIR carries no rest flag, so every function type with a rest parameter is refused by kind, whatever
-    // its type (T-P0-67 tuple, T-CHK-24 array, readonly array, `Array<T>`, `T[]`); the declaration, lambda and call cases are
-    // refused in the lowering (T-CHK-21, `refuseTupleRestParameter`, `refuseArrayRestParameter`).
+    // A REST parameter takes its arguments as separate values (`f(1, 2)` for `(...xs: number[]) => …`): the function type
+    // carries the list as its last parameter and the rest flag (`tsir/0.6`, T-CHK-25), and a call packs the trailing
+    // arguments into one list. A TUPLE rest takes its members as separate arguments of different types, which no list
+    // models (T-P0-67, T-CHK-06): refused by kind.
     if (rest && index === parameters.length - 1) {
+      const list = restListOf(ctx, mapped)
+      if (list.k === "list") {
+        parameterTypes.push(list.type)
+        isRest = true
+        continue
+      }
       const name = ctx.adapter.symbolName(parameter)
       return typeDiagnostic(
         ctx,
         "TSL-E230",
         at,
-        mapped.k === "tuple"
+        list.k === "tuple"
           ? `a function type with a tuple-typed rest parameter \`...${name}\`: a call passes its members as separate arguments`
-          : `a function type with a rest parameter \`...${name}\`: a call passes its arguments separately, but TSIR has no rest flag to type them as one list`,
+          : `a function type with a rest parameter \`...${name}\` that is neither an array nor a tuple`,
       )
     }
     parameterTypes.push(mapped)
@@ -1857,7 +1863,16 @@ function mapSignature(
   }
   const mapped = mapType(ctx, returnType, at, depth + 1)
   if (isDiagnostic(mapped)) return mapped
-  return { k: "fn", params: parameterTypes, result: mapped, throws: null }
+  return isRest ? { k: "fn", params: parameterTypes, result: mapped, throws: null, rest: true } : { k: "fn", params: parameterTypes, result: mapped, throws: null }
+}
+
+/** What a REST parameter's mapped type is (T-CHK-25): a list (the array, alias-resolved: a rest parameter is an ordinary list
+ * parameter and a call packs its trailing arguments into it), a tuple (refused: its members are separate arguments of
+ * their own types), or neither. */
+export function restListOf(ctx: TypeMapContext, mapped: TsirType): { readonly k: "list"; readonly type: Extract<TsirType, { readonly k: "array" }> } | { readonly k: "tuple" } | { readonly k: "other" } {
+  const resolved = unaliased(mapped, declarations(ctx))
+  if (resolved.k === "array") return { k: "list", type: resolved }
+  return resolved.k === "tuple" ? { k: "tuple" } : { k: "other" }
 }
 
 /** Pre-pass: collect the named top-level declarations (interfaces, enums,

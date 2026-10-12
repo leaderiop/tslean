@@ -283,18 +283,18 @@ export function refuseTupleRestParameter(ctx: LowerContext, parameter: Node, nam
   return refuseExpr(ctx, "TSL-E230", parameter, `tuple-typed rest parameter \`...${name}\`: the call passes its members as separate arguments`)
 }
 
-/** A REST parameter typed by an array (`...xs: number[]`) is refused (T-CHK-21, C09.20): the lowered function would take
- * ONE list parameter, while the source takes its arguments spread. A same-program call `f(1, 2, 3)` lowered to three
- * arguments against that one list parameter, and the DRT call of `f` passes one sampled list to a source function that
- * would receive `[list]`: the extracted function, its call sites and the DRT call disagreed. TSIR records no rest flag, so
- * nothing downstream can pack or spread; the declaration is refused instead (a call to it is refused with it). */
-export function refuseArrayRestParameter(ctx: LowerContext, parameter: Node, name: string): Diagnostic {
-  return refuseExpr(ctx, "TSL-E230", parameter, `array-typed rest parameter \`...${name}\`: a call passes its elements as separate arguments, and the lowered function would take one list`)
+/** A REST parameter whose type is neither an array nor a tuple (T-CHK-25; a type the checker admits as a rest type but the
+ * mapper does not reduce to a list, e.g. a union of arrays). An ARRAY rest is modelled (the `rest` flag of `tsir/0.6`:
+ * the function takes ONE list, a call packs its trailing arguments into it); a tuple rest is refused by
+ * `refuseTupleRestParameter`. */
+export function refuseOtherRestParameter(ctx: LowerContext, parameter: Node, name: string): Diagnostic {
+  return refuseExpr(ctx, "TSL-E230", parameter, `rest parameter \`...${name}\` is neither an array nor a tuple: it has no list to pack the trailing arguments into`)
 }
 
-/** A call of a function whose signature has a rest parameter (T-CHK-21): see `refuseArrayRestParameter`. */
-export function refuseArrayRestCall(ctx: LowerContext, callee: Node, name: string): Diagnostic {
-  return refuseExpr(ctx, "TSL-E230", callee, `call of \`${name}\`, whose signature has a rest parameter: the call passes its arguments spread, and the lowered call is positional over one list`)
+/** A call of a function whose signature has a TUPLE-typed rest parameter (T-P0-67, T-CHK-25): the members are separate
+ * arguments of their own types, which the one list the call would pack cannot carry. */
+export function refuseTupleRestCall(ctx: LowerContext, callee: Node, name: string): Diagnostic {
+  return refuseExpr(ctx, "TSL-E230", callee, `call of \`${name}\`, whose signature has a tuple-typed rest parameter: the call passes the members as separate arguments`)
 }
 
 /** A parameter with a default value (`(a: T = d)`) is refused, never lowered

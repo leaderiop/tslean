@@ -19,7 +19,7 @@ import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
 import { modelIdForOrigin } from "../registry/index.ts"
-import { declarations, exactStringLiteralOf, mapType, type CheckerType } from "../types.ts"
+import { declarations, exactStringLiteralOf, mapType, restListOf, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { assignedIdentifiers, lateCapturedWrite, type BindingRef } from "../ownership/captures.ts"
 import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/identity.ts"
@@ -29,7 +29,7 @@ import { lowerOpaqueCall } from "./call-flows.ts"
 import { exactLiteralText, staticPropertyKey } from "./literal-text.ts"
 import { lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
 import { realmOperationRefusal } from "../ownership/realm.ts"
-import { bindLocal, findEmbeddedDiagnostic, freshAssumption, localOf, localSourceName, moduleDeclId, refuseArrayRestCall, refuseArrayRestParameter, refuseDefaultParameter, refuseExpr, refuseTupleRestParameter, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
+import { bindLocal, findEmbeddedDiagnostic, freshAssumption, localOf, localSourceName, moduleDeclId, refuseDefaultParameter, refuseExpr, refuseOtherRestParameter, refuseTupleRestCall, refuseTupleRestParameter, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
 
 /** The result of lowering one expression: a typed TSIR expression, or the
  * recorded refusal diagnostic (also pushed into the context's sink). */
@@ -484,11 +484,20 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     return refuseExpr(ctx, "TSL-E214", node, "Array.isArray without an argument")
   }
 
+  // A call of a user function whose signature has a REST parameter packs its trailing arguments into the one list the
+  // function takes (`tsir/0.6`, T-CHK-25): here and nowhere else. Every other call lowers its arguments one for one.
+  const restCall = isNew || (origin !== undefined && origin.k !== "local") || callee.kind !== SyntaxKind.Identifier ? undefined : restCallOf(ctx, node)
   const args: TsirExpr[] = []
-  for (const arg of view.arguments) {
-    const lowered = lowerExpr(ctx, arg)
-    if (isDiagnostic(lowered)) return lowered
-    args.push(lowered)
+  if (restCall !== undefined) {
+    const packed = lowerRestArguments(ctx, node, view.arguments, restCall, calleeText)
+    if ("code" in packed) return packed
+    args.push(...packed)
+  } else {
+    for (const arg of view.arguments) {
+      const lowered = lowerExpr(ctx, arg)
+      if (isDiagnostic(lowered)) return lowered
+      args.push(lowered)
+    }
   }
 
   // The callee's name for a relation refusal (T-P3-15): every opaque node is
@@ -571,13 +580,6 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   // User functions: the callee names a collected declaration or a local.
   if (callee.kind === SyntaxKind.Identifier) {
     const text = calleeText
-    // A callee whose signature has a REST parameter (a function-typed value `f: (...xs: number[]) => number`; a
-    // declaration with one is refused where it is lowered) takes its arguments spread, while the lowered `call` is
-    // positional over a type whose rest parameter is ONE list: refused, never lowered as a different call (T-CHK-21).
-    const calleeSignature = certain(() => ctx.adapter.resolvedSignature(node))
-    if (calleeSignature !== undefined && certain(() => ctx.adapter.signatureShape(calleeSignature).rest) === true) {
-      return refuseArrayRestCall(ctx, callee, text)
-    }
     // Monomorphized instance call (T-P0-19): the plan pre-resolved this
     // call site's type-argument tuple; the callee is the instance id.
     const instance = ctx.mono?.instanceByCall.get(node)
@@ -602,6 +604,64 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     return refuseExpr(ctx, "TSL-E213", callee, unresolvedDetail(ctx, callee, undefined, `callee ${text}`))
   }
   return refuseExpr(ctx, "TSL-E213", callee, "callee does not resolve to a local or a collected declaration")
+}
+
+/** The REST parameter of the signature a call resolves to: how many parameters come before it, and its symbol. `undefined`
+ * for a call whose signature has none (or none the checker resolved). */
+interface RestCall {
+  readonly fixed: number
+  readonly symbol: SymbolRef
+}
+
+function restCallOf(ctx: LowerContext, node: Node): RestCall | undefined {
+  const signature = certain(() => ctx.adapter.resolvedSignature(node))
+  if (signature === undefined) return undefined
+  const shape = ctx.adapter.signatureShape(signature)
+  if (certain(() => shape.rest) !== true) return undefined
+  const parameters = certain(() => shape.parameters)
+  const symbol = parameters[parameters.length - 1]
+  return symbol === undefined ? undefined : { fixed: parameters.length - 1, symbol }
+}
+
+/** The arguments of a call of a rest signature, packed (`tsir/0.6`, T-CHK-25): the arguments at the fixed parameters one
+ * for one (an omitted OPTIONAL one is the `undefined` constant, so the list keeps its position), then ONE `array` for the rest
+ * parameter whose items are the trailing arguments in order and whose spread items are the `...ys` arguments (`sum(1, 2, 3)`
+ * is `[1, 2, 3]`, `sum()` is `[]`, `sum(...ys)` is `[...ys]`, `sum(1, ...ys)` is `[1, ...ys]`). The list type is the rest
+ * parameter's own (the instantiated one for a generic callee). A spread at a fixed parameter, and a spread of a value that is
+ * not a list (a tuple, a Set, a string), are refused, as is a tuple rest (its members are separate arguments). */
+function lowerRestArguments(ctx: LowerContext, node: Node, argumentNodes: readonly Node[], rest: RestCall, calleeText: string): TsirExpr[] | Diagnostic {
+  const declared = certain(() => ctx.adapter.typeOfSymbol(rest.symbol))
+  if (declared === undefined) return refuseExpr(ctx, "TSL-E214", node, `call of ${calleeText}: the rest parameter has no checker type`)
+  const mapped = mapType(ctx.types, declared, node, 0)
+  if ("code" in mapped) return mapped
+  const list = restListOf(ctx.types, mapped as TsirType)
+  if (list.k === "tuple") return refuseTupleRestCall(ctx, (node as unknown as { expression: Node }).expression, calleeText)
+  if (list.k === "other") return refuseExpr(ctx, "TSL-E230", node, `call of ${calleeText}, whose rest parameter is neither an array nor a tuple`)
+  const out: TsirExpr[] = []
+  for (const [index, arg] of argumentNodes.slice(0, rest.fixed).entries()) {
+    if (arg.kind === SyntaxKind.SpreadElement) return refuseExpr(ctx, "TSL-E214", arg, `a spread argument at parameter ${index + 1} of ${calleeText}: only the rest parameter takes a spread`)
+    const lowered = lowerExpr(ctx, arg)
+    if (isDiagnostic(lowered)) return lowered
+    out.push(lowered)
+  }
+  // An omitted optional parameter before the rest list: the list must keep its own position.
+  for (let index = argumentNodes.length; index < rest.fixed; index++) out.push(libConstUndefined(ctxSpan(ctx, node)))
+  const items: ArrayItem[] = []
+  const decls = declarations(ctx.types)
+  for (const arg of argumentNodes.slice(rest.fixed)) {
+    if (arg.kind === SyntaxKind.SpreadElement) {
+      const lowered = lowerExpr(ctx, (arg as unknown as { expression: Node }).expression)
+      if (isDiagnostic(lowered)) return lowered
+      if (unaliased(lowered.type, decls).k !== "array") return refuseExpr(ctx, "TSL-E214", arg, `a spread argument of ${calleeText} that is not an array (a tuple, a Set or a string): only a list can be packed into the rest parameter`)
+      items.push({ k: "spread", value: lowered })
+      continue
+    }
+    const lowered = lowerExpr(ctx, arg)
+    if (isDiagnostic(lowered)) return lowered
+    items.push({ k: "item", value: lowered })
+  }
+  out.push({ k: "array", items, type: list.type, span: ctxSpan(ctx, node) })
+  return out
 }
 
 /** `g?.(x)` (ECMA-262 §13.3.9 OptionalExpression): when `g` is `null` or `undefined` the whole call, the evaluation of
@@ -1559,7 +1619,7 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   const defaulted = view.parameters.find((parameter) => parameter.initializer !== undefined)
   if (defaulted !== undefined) return refuseDefaultParameter(ctx, defaulted.name, (defaulted.name as unknown as { readonly text: string }).text)
   const blockBody = view.body.kind === SyntaxKind.Block
-  const params: { id: LocalId; name: string; type: TsirType }[] = []
+  const params: { id: LocalId; name: string; type: TsirType; rest?: true }[] = []
   // The lambda's own scope: its parameters and locals end with it.
   const body = withLocalScope(ctx, (): TsirExpr | readonly TsirStmt[] | Diagnostic => {
     for (const parameter of view.parameters) {
@@ -1569,10 +1629,15 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
       const paramType = (declared === undefined
         ? refuseExpr(ctx, "TSL-E214", parameter.name, "parameter has no checker type")
         : mapType(ctx.types, declared, parameter.name, 0)) as TsirType
-      // A rest lambda is a ONE-list-parameter closure while a caller of its fixed-arity type passes the arguments
-      // spread: refused as the declaration is (T-CHK-21, mirrors module.ts).
+      // A rest lambda is a closure of ONE list parameter flagged `rest`, as a declaration is (`tsir/0.6`, T-CHK-25, mirrors
+      // module.ts); a tuple rest is refused by kind.
       if (parameter.dotDotDotToken !== undefined) {
-        return !("code" in paramType) && paramType.k === "tuple" ? refuseTupleRestParameter(ctx, parameter.name, name) : refuseArrayRestParameter(ctx, parameter.name, name)
+        if ("code" in paramType) return paramType as unknown as Diagnostic
+        const list = restListOf(ctx.types, paramType)
+        if (list.k === "tuple") return refuseTupleRestParameter(ctx, parameter.name, name)
+        if (list.k === "other") return refuseOtherRestParameter(ctx, parameter.name, name)
+        params.push({ id, name, type: list.type, rest: true })
+        continue
       }
       params.push({ id, name, type: paramType })
     }

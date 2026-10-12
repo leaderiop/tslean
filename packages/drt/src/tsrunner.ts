@@ -35,6 +35,10 @@ export interface TsCall {
   readonly kind: "function" | "constant"
   readonly async: boolean
   readonly args: readonly unknown[]
+  /** The LAST argument is the list of a REST parameter (`tsir/0.6`, T-CHK-25): the runner calls the export with the list SPREAD
+   * (`target(...fixed, ...list)`), as the source's own callers do, not with the list as one value. The reply keeps `args`
+   * as given (the list), so the post-state of the arguments is read from the same shape the oracle answers in. */
+  readonly rest?: boolean
   /** This call's budget in place of `TsRunnerOptions.timeoutMs` (measured the same way, from the moment it is the head). */
   readonly timeoutMs?: number
 }
@@ -230,7 +234,9 @@ async function drain() {
           if (call.kind === "constant") outcome = { ok: true, value: target }
           else if (typeof target !== "function") outcome = { runner: "not-callable", message: "export " + JSON.stringify(call.exportName) + " is not a function" }
           else {
-            const r = target(...call.args)
+            const last = call.args[call.args.length - 1]
+            // A rest call spreads its list (T-CHK-25); an ill-typed case's placeholder (not a list) is passed as it is.
+            const r = call.rest === true && Array.isArray(last) ? target(...call.args.slice(0, -1), ...last) : target(...call.args)
             outcome = { ok: true, value: call.async ? await r : r }
           }
         } catch (thrown) {

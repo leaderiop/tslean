@@ -26,9 +26,9 @@ import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { libraryRegistry, type LibraryRegistry } from "../registry/index.ts"
 import { ProjectRefusal, withProject, type LoadedProject, type ProjectError } from "../project.ts"
-import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarations, mapType, rollbackTypeMap, type CheckerType, type TypeMapContext } from "../types.ts"
+import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarations, mapType, rollbackTypeMap, type CheckerType, type TypeMapContext, restListOf } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding } from "../mono.ts"
-import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseArrayRestParameter, refuseDefaultParameter, refuseExpr, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
+import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseDefaultParameter, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
 import { assertWellScoped } from "../tsir-scope.ts"
 import { lowerExpr } from "./expr.ts"
 import { staticPropertyKey } from "./literal-text.ts"
@@ -1000,7 +1000,7 @@ function lowerFunctionLikeBound(
     body?: Node
     type?: Node
   }
-  const params: { id: LocalId; name: string; type: TsirType }[] = []
+  const params: { id: LocalId; name: string; type: TsirType; rest?: true }[] = []
   const paramIds: LocalId[] = []
   if (self !== undefined) {
     reserveLocalId(ctx, self.selfId)
@@ -1017,7 +1017,14 @@ function lowerFunctionLikeBound(
     const mapped = typeAt(ctx, parameter.name)
     if ("code" in mapped) return mapped
     if (parameter.dotDotDotToken !== undefined) {
-      return mapped.k === "tuple" ? refuseTupleRestParameter(ctx, parameter.name, parameterName) : refuseArrayRestParameter(ctx, parameter.name, parameterName)
+      // A rest parameter is an ordinary LIST parameter flagged `rest` (`tsir/0.6`, T-CHK-25): a call packs its trailing
+      // arguments into one list (`lowerCall`), and the DRT call spreads the sampled list. A tuple rest is refused by kind.
+      const list = restListOf(ctx.types, mapped)
+      if (list.k === "tuple") return refuseTupleRestParameter(ctx, parameter.name, parameterName)
+      if (list.k === "other") return refuseOtherRestParameter(ctx, parameter.name, parameterName)
+      params.push({ id, name: parameterName, type: list.type, rest: true })
+      paramIds.push(id)
+      continue
     }
     params.push({ id, name: parameterName, type: mapped })
     paramIds.push(id)

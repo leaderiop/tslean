@@ -36,6 +36,7 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
       exported: e.exported,
       params: e.params,
       paramNames: (fn?.params ?? []).map((p) => p.name),
+      ...(fn?.params.at(-1)?.rest === true ? { rest: true } : {}),
       result: e.result,
       throws: e.throws,
       refused: e.refused,

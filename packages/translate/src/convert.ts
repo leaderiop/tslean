@@ -1,6 +1,6 @@
 import { pushAll } from "@ts-lean/tsir"
-import { fieldValueType, unaliased } from "@ts-lean/tsir"
-import type { DeclFlows, FlowRule, FlowSite, TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { fieldValueType, restSplit, unaliased } from "@ts-lean/tsir"
+import type { DeclFlows, FlowRule, FlowSite, FunctionType, TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { ident, paren, raw } from "./leandoc.ts"
 import { mangleIdent } from "./names.ts"
 import { jsStringTerm, print } from "./print.ts"
@@ -194,7 +194,10 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
   const dst = unaliased(to, decls)
   if (typeKey(src) === typeKey(dst)) return "identity"
   const sameLean = leanKey(src, scope)
-  if (sameLean !== undefined && sameLean === leanKey(dst, scope)) return "identity"
+  // Two types with one Lean type are one value, unless a function inside them differs in being a REST function: it is called
+  // with a packed list at each call site, while the other takes its arguments one for one (`tsir/0.6`, T-CHK-25). A
+  // rest function and a one-list-parameter function have the same Lean type and are different calling conventions.
+  if (sameLean !== undefined && sameLean === leanKey(dst, scope) && restMarks(src, scope) === restMarks(dst, scope)) return "identity"
 
   if (dst.k === "option") {
     if (isNilType(src)) return { apply: () => "none", absent: [] }
@@ -258,6 +261,7 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
  * the value's own being passed and dropped (JavaScript ignores the extra arguments of a call). Without it the arity
  * is the value's (a library row picks the callback shape by the callback's own arity, T-FLOW-06). */
 function etaFunction(src: Extract<TsirType, { readonly k: "fn" }>, dst: Extract<TsirType, { readonly k: "fn" }>, scope: DeclarationScope, depth: number, calling: boolean): Planned {
+  if (src.rest === true || dst.rest === true) return etaRestFunction(src, dst, scope, depth, calling)
   const n = src.params.length
   if (n > dst.params.length) return undefined
   const arity = calling ? dst.params.length : n
@@ -288,6 +292,129 @@ function etaFunction(src: Extract<TsirType, { readonly k: "fn" }>, dst: Extract<
       return `(fun ${binder} => ${call} >>= fun ${r} => pure ${result.apply(r)})`
     },
     absent,
+  }
+}
+
+type FnType = FunctionType
+
+/** `fn` → `fn` where one side has a REST parameter (T-CHK-25): a rest function takes ONE list, a caller of the other type
+ * passes its arguments separately (or packs its own list), so the value is adapted at the site, in both directions that
+ * are sound.
+ *   - a rest value into a fixed-arity slot of `m` parameters (`apply2(sum)`): `fun d₁ … dₘ => f (conv d₁) … [conv dₖ₊₁, …, conv dₘ]`, the
+ *     arguments past the value's own fixed parameters packed into the list. A slot with fewer parameters than the value's
+ *     fixed ones would leave a parameter unsupplied (`undefined` in JavaScript): no conversion.
+ *   - a rest value into a rest slot: the fixed parameters one for one, the slot's fixed parameters past the value's own
+ *     joined to the front of the list (`[d₍ₖ₊₁₎, …] ++ rest`), the list converted element by element. A value with MORE fixed
+ *     parameters than the slot has none to feed them from the list: no conversion.
+ *   - a fixed-arity value into a rest slot: the slot's callers pass any number of arguments, and the value reads exactly
+ *     its own parameters (a call with fewer reads `undefined`, a call with more drops them): no conversion, refused with the
+ *     site's rule rather than guessed. */
+function etaRestFunction(src: FnType, dst: FnType, scope: DeclarationScope, depth: number, calling: boolean): Planned {
+  void calling
+  const s = restSplit(src)
+  const d = restSplit(dst)
+  if (s.elem === undefined) return undefined
+  const absent: string[] = []
+  const result = plan(src.result, dst.result, scope, depth + 1, true)
+  if (result === undefined) return undefined
+  if (result !== "identity") pushAll(absent, result.absent.map((path) => `(result).${path}`))
+  const convert = (from: TsirType, to: TsirType, index: number): Planned => {
+    const planned = plan(from, to, scope, depth + 1, true)
+    if (planned !== undefined && planned !== "identity") pushAll(absent, planned.absent.map((path) => `(param ${index + 1}).${path}`))
+    return planned
+  }
+  const wrap = (binder: string, call: string): string => {
+    if (result === "identity") return `(fun ${binder} => ${call})`
+    const r = scope.names.fresh("r")
+    return `(fun ${binder} => ${call} >>= fun ${r} => pure ${result.apply(r)})`
+  }
+  const termOf = (planned: Planned, name: string): string => (planned === "identity" ? name : (planned as Rebuild).apply(name))
+  if (d.elem === undefined) {
+    const k = s.fixed.length
+    const m = dst.params.length
+    if (m < k) return undefined
+    const fixed: Planned[] = []
+    for (let i = 0; i < k; i++) {
+      const p = convert(dst.params[i] as TsirType, s.fixed[i] as TsirType, i)
+      if (p === undefined) return undefined
+      fixed.push(p)
+    }
+    const extras: Planned[] = []
+    for (let i = k; i < m; i++) {
+      const p = convert(dst.params[i] as TsirType, s.elem, i)
+      if (p === undefined) return undefined
+      extras.push(p)
+    }
+    return {
+      apply: (term) => {
+        const names = Array.from({ length: m }, () => scope.names.fresh("p"))
+        const args = names.slice(0, k).map((name, i) => termOf(fixed[i] as Planned, name))
+        args.push(`[${names.slice(k).map((name, i) => termOf(extras[i] as Planned, name)).join(", ")}]`)
+        return wrap(m === 0 ? "()" : names.join(" "), `${term} ${args.join(" ")}`)
+      },
+      absent,
+    }
+  }
+  const ks = s.fixed.length
+  const kd = d.fixed.length
+  if (ks > kd) return undefined
+  const fixed: Planned[] = []
+  for (let i = 0; i < ks; i++) {
+    const p = convert(d.fixed[i] as TsirType, s.fixed[i] as TsirType, i)
+    if (p === undefined) return undefined
+    fixed.push(p)
+  }
+  const joined: Planned[] = []
+  for (let i = ks; i < kd; i++) {
+    const p = convert(d.fixed[i] as TsirType, s.elem, i)
+    if (p === undefined) return undefined
+    joined.push(p)
+  }
+  const list = convert(dst.params[dst.params.length - 1] as TsirType, src.params[src.params.length - 1] as TsirType, kd)
+  if (list === undefined) return undefined
+  if (result === "identity" && ks === kd && list === "identity" && fixed.every((p) => p === "identity")) return "identity"
+  return {
+    apply: (term) => {
+      const names = Array.from({ length: kd + 1 }, () => scope.names.fresh("p"))
+      const args = names.slice(0, ks).map((name, i) => termOf(fixed[i] as Planned, name))
+      const tail = termOf(list, names[kd] as string)
+      const front = names.slice(ks, kd).map((name, i) => termOf(joined[i] as Planned, name))
+      args.push(front.length === 0 ? tail : `(_root_.List.append [${front.join(", ")}] ${tail})`)
+      return wrap(names.join(" "), `${term} ${args.join(" ")}`)
+    },
+    absent,
+  }
+}
+
+/** The rest flags of the function types a type holds, in order (through aliases and the fields of records and variants): two types
+ * of one Lean type are one value only when these agree (`plan`). */
+function restMarks(type: TsirType, scope: DeclarationScope, seen: ReadonlySet<string> = new Set()): string {
+  const decls = scope.program.facts.types
+  switch (type.k) {
+    case "fn":
+      return `(${type.rest === true ? "r" : "f"}${type.params.map((p) => restMarks(p, scope, seen)).join("")}${restMarks(type.result, scope, seen)})`
+    case "array":
+      return restMarks(type.elem, scope, seen)
+    case "set":
+      return restMarks(type.elem, scope, seen)
+    case "option":
+      return restMarks(type.some, scope, seen)
+    case "map":
+      return restMarks(type.key, scope, seen) + restMarks(type.value, scope, seen)
+    case "tuple":
+      return type.elems.map((e) => restMarks(e, scope, seen)).join("")
+    case "ref": {
+      if (seen.has(type.decl)) return ""
+      const decl = decls.get(type.decl)
+      const next = new Set(seen).add(type.decl)
+      if (decl === undefined) return ""
+      if (decl.k === "alias") return restMarks(decl.target, scope, next)
+      if (decl.k === "record") return decl.fields.map((f) => `${f.name}:${restMarks(f.type, scope, next)}`).sort().join(",")
+      if (decl.k === "union") return decl.variants.map((v) => restMarks({ k: "ref", decl: v.record }, scope, next)).join("|")
+      return ""
+    }
+    default:
+      return ""
   }
 }
 

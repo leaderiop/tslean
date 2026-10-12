@@ -18,7 +18,9 @@ export function libraryArgTypes(call: Extract<TsirExpr, { readonly k: "extCall" 
   return call.args.map((arg, i) => {
     const target = targets?.[i]
     if (target === undefined) return arg.type
-    if (target.k === "fn" && arg.type.k === "fn") return { ...target, params: target.params.slice(0, arg.type.params.length) }
+    // A REST callback is adapted to the calling type's full arity (`etaRestFunction`: it takes one list, the library's
+    // arguments are packed into it), not to the value's own parameter count (one: the list).
+    if (target.k === "fn" && arg.type.k === "fn") return arg.type.rest === true ? target : { ...target, params: target.params.slice(0, arg.type.params.length) }
     return target
   })
 }

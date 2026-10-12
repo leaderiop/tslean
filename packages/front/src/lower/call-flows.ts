@@ -414,8 +414,8 @@ function tupleParts(walk: Walk, site: Site, arg: TsirType): readonly (CheckerTyp
  * passed type the mapper does not take (`any`, `unknown`, a value in a container) could be anything:
  * it is related when it is inert or the function's own parameter reaches no declared record
  * at any depth (`reachesRecord`: an array, a Map, a tuple or an option of one counts), and residual otherwise.
- * A last parameter of array type may be a rest parameter, which receives every remaining argument,
- * each of the element type: the arguments beyond it are related at that element. */
+ * The last parameter of a function type that carries the rest flag is a rest parameter, which receives every remaining
+ * argument, each of the element type: the arguments from it on are related at that element (T-CHK-25). */
 function signatureRule(walk: Walk, site: Site, param: CheckerType, depth: number): Verdict {
   const arg = unaliased(site.mapped, decls(walk))
   if (arg.k !== "fn") return NOT_APPLICABLE
@@ -423,18 +423,20 @@ function signatureRule(walk: Walk, site: Site, param: CheckerType, depth: number
   if (signatures.length === 0) return NOT_APPLICABLE
   const own = arg.params
   const last = own.length - 1
-  const rest = last >= 0 ? unaliased(own[last] as TsirType, decls(walk)) : undefined
+  // Only a function type that carries the rest flag (`tsir/0.6`, T-CHK-25) has a rest parameter: its last parameter is the list
+  // of every remaining argument; for any other function a last array parameter is an ordinary parameter.
+  const rest = last >= 0 && arg.rest === true ? unaliased(own[last] as TsirType, decls(walk)) : undefined
   const resultSource = returnTypeOf(walk, site.source)
   let residual: Settled | undefined
   for (const signature of signatures) {
     // The callee passes up to its own parameter count (a rest parameter counts once: every further argument has its type).
     const passedCount = certain(() => walk.adapter.signatureShape(signature).parameters.length)
     for (let i = 0; i < Math.max(own.length, passedCount); i++) {
-      // A function's last parameter may be a REST parameter (`...rest: ReadonlyArray<Len>`): it receives every
-      // remaining argument, each of the ELEMENT type. Not knowing which parameter is rest, a last array parameter
-      // is related at the element type for the arguments beyond it too.
-      const targets: TsirType[] = i < own.length ? [own[i] as TsirType] : []
-      if (i >= last && rest?.k === "array") targets.push(rest.elem)
+      // A REST parameter (`...rest: ReadonlyArray<Len>`, the flag of the function type) receives every remaining argument, each of
+      // the ELEMENT type, in place of the list itself; any other parameter receives the argument at its own position.
+      const targets: TsirType[] = []
+      if (rest?.k === "array" && i >= last) targets.push(rest.elem)
+      else if (i < own.length) targets.push(own[i] as TsirType)
       if (targets.length === 0) continue
       const passed = i < passedCount ? certain(() => walk.adapter.parameterType(signature, i)) : undefined
       if (passed === undefined) continue
