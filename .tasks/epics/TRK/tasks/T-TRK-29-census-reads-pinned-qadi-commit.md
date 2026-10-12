@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-TRK-16, T-PIPE-07, T-TRK-14, T-BLT-21, T-CLAIM-10, T-CHK-14]
+depends_on: [T-TRK-16, T-PIPE-07, T-TRK-14, T-BLT-21, T-CLAIM-10, T-CHK-14, T-CHK-25]
 human_gate: null
 touches:
   - "scripts/lib/qadi-snapshot.mjs"

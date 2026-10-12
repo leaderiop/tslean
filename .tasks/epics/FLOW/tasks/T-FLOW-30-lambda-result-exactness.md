@@ -8,7 +8,7 @@ owner: impl-flow30
 claimed_at: 2026-10-11T08:14Z
 size: M
 priority: normal
-depends_on: [T-FLOW-21]
+depends_on: [T-FLOW-21, T-CHK-25]
 human_gate: null
 touches:
   - "packages/front/src/ownership/exact.ts"
