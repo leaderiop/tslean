@@ -3,7 +3,7 @@ id: T-CHK-25
 title: "Real rest-parameter support: a TSIR rest flag, packing at call sites, spreading in the DRT call, Lean emission, and the TSL-E230 refusals lifted"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: impl-chk25
 claimed_at: 2026-10-11T08:14:31Z
 size: L
@@ -155,3 +155,10 @@ T-CHK-21 chose refusal because TSIR has no rest flag (C09.20). Rest parameters a
 - **Deviations:** (1) `.bind/.call/.apply` of a rest function are not modelled: refused `TSL-E313` (pinned, front fixture). (2) `xs.map(restFn)` / `xs.every((...seen) => …)` cannot be written type-validly with a homogeneous rest (the callback's array argument is not an element), and a rest with a union element is `TSL-E103`; the untyped-door lowering extracts them and the translator refuses their flow by `TSL-E512` (pinned in lower-expr and block-lambda), so nothing is guessed. The library rest case is covered with `sort`'s comparator (adapted in the emitted text; `sort` is an opaque external, so no Lean value). (3) Touches grew (§6.3: `vitest.config.ts`, `exact.ts`, six test files, spec file is `008-tsl-diagnostics.md`); the six open tasks that share a file now wait for this one (plan commit `e27727a6`). (4) The generic `...xs: T[]` stays refused `TSL-E122` (no monomorphic call site); pinned.
 - **Open:** none filed. The reviewer should rebase if `main` moves and run the generators.
 - **Next:** reviewer.
+
+### 2026-10-12T07:10Z · rev-T-CHK-25 (same session as the implementer, at the owner's instruction to run the whole pipeline) · review → done
+- **Verdict: approved.** Rebased onto `main` (`53d7fe11`, which carries T-CHK-23's `lean-toolchain` fix, so the tmpdir flake of my earlier runs is gone). No tracker edit on the branch.
+- **Re-ran every acceptance command on the rebased tree:** the four rest test files (front, translate, drt, tsir) exit 0; `rg 'refuseArrayRestParameter|refuseArrayRestCall' packages/` no match; spec gates exit 0 (236 CCRs registered and cited); `gen-tsir-goldens` 48, `gen-corpus-lean` 129 byte-identical, grids, tokens exit 0; `pnpm typecheck:packages`, `check-front-hygiene`, `check-plan` (518 tasks valid) exit 0.
+- **Reviewer probe (new):** a rest function reached through a non-identifier callee (`r.f(1,2,3)`, `fs[0]!(1,2)`, `(c ? sum : g)(1,2)`, `(sum)(4,5)`, an IIFE) is refused `TSL-E213` before packing matters, so an unpacked call of a flagged function cannot be produced; a rest-typed parameter called as `f(1,2)` packs (one `array` argument). The implementer's five mutations stand (all killed).
+- **Full `pnpm check` on the final tree:** 10343 tests; failures: the 3 KNOWN-FAILURE evaluate-decision lines and 2 tests of `packages/cli/test/oracle-build.test.ts` (T-RUN-09's hung-lake probes: `processProgramOracleAsync (SIGTERM ignored …)` and `corpusOracle and corpusOracleAsync …`). **Flake record:** timing of a fake `lake` writing its `pids` file under load (load average 70-110 from another project's `rustc` builds, vitest took 1638 s instead of ~6 min); the file passes alone on this tree (see the run recorded with this entry). Nothing of this task is involved.
+- **Regenerated artifacts:** goldens and corpus unchanged; digest: only `report.sha256` moved (schema spelling), claims part unchanged. **Open:** none filed. **Next:** merged.
