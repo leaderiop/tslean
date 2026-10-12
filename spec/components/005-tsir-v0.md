@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.21 |
+> | Revision | 1.22 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.22 (2026-10-12): CCR-EL-239 — T-CHK-25 (C09.24; D-09) models a rest parameter and moves the spelling to `tsir/0.6` (§2, §3, §8.1, §8.2). A parameter of a function or lambda, and the parameter list of a `fn` type, may carry `rest: true` on the LAST entry only (never `false`: absent means not rest). A rest parameter is an ordinary LIST parameter (`array` typed): a call of a rest signature carries ONE `array` argument in the rest position, packed by the front end (`sum(1, 2, 3)` is `[1, 2, 3]`, `sum()` is `[]`, `sum(...ys)` is `[...ys]`, `sum(1, ...ys)` is `[1, ...ys]`; an omitted optional parameter before the list is the `undefined` constant). A consumer of `tsir/0.5` refuses the new key (strict decode), so it never reads a rest function as taking a single list at every call (C09.20). A `tsir/0.5` (or older) document reads losslessly (no parameter is rest in it: the front refused every rest signature `TSL-E230` until 0.6). The flow rules of §6.1 compare function types positionally up to the rest list and structurally past it: a rest value landing in a fixed-arity slot (or the reverse) is adapted by the translator at the site (EL-COMP-008), never passed as it is. The goldens differ from their `tsir/0.5` form only by the manifest's `schemaVersion`. |
 > | Change History | 1.21 (2026-10-11): CCR-EL-230 — T-OUT-16 (C10.13; D-05, D-11) adds `TsirFunction.hoisted` and moves the spelling to `tsir/0.5` (§2, §8.1, §8.2). A `function` declaration is hoisted in JavaScript (it exists from the start of the module, so a module constant above it may call it), while an arrow or function-expression `const` is in its temporal dead zone until its own place; both are `functions` with a span, and the translator sees only the TSIR, so it could not tell them apart and refused a constant that reaches ANY function declared below it (`refused/HOISTED`, T-OUT-15). The front-end now writes `hoisted: true` on a function it lowers from a `function` declaration (every monomorphic instance of a generic one included) and never on an arrow or function-expression `const`. The key is `true` or absent (`hoisted: false` is refused by the schema in every version), and a document of `tsir/0.4` or older that carries it is refused; a `tsir/0.4` (or older) document reads losslessly under `tsir/0.5` and decodes with no `hoisted`, that is, with no function hoisted, which keeps the conservative refusal of a constant that reaches a function declared below it. The goldens differ from their `tsir/0.4` form only by the manifest's `schemaVersion` (the corpus declares no `function` declaration); EL-COMP-008 revision 1.45 states the translator's rule. |
 > | Change History | 1.20 (2026-10-11): CCR-EL-235 — T-P3-13 gives a declared exact boundary (`//@ exact <param>`, EL-COMP-007 §6) its own assumption kind, `exact`, and moves the spelling to `tsir/0.4` (§7, §8.1, §8.2). Until now the boundary `a:exact.<fn>.<param>` was recorded with the kind `cast` (CCR-EL-162, which left a dedicated kind as a version step): a consumer that groups assumptions by kind listed it among the `as` casts, though it is a caller obligation about an argument and not a cast in the source. The kind is a node that never occurs in an older document, so it is an additive minor step: a `tsir/0.3` (or older) document reads losslessly under `tsir/0.4` (its boundaries are `cast` assumptions and stay so; no `tsir/0.3` producer wrote `exact`), and the decoder refuses `exact` in a document that declares an older spelling. No other key, node or kind changes; the corpus goldens differ only by the manifest `schemaVersion` (no corpus module carries `//@ exact`). `exact` here is unrelated to the solver-exactness flag `QueryEvidence.exact` that T-CLAIM-07 deleted (EL-COMP-013 §7). |
 > | Change History | 1.19 (2026-10-10): CCR-EL-231 — T-CHK-16 (C09.14, C09.22) completes the `place` and `element` rows of §6.1 for the positions a type-valid program never reaches. An index place into a heterogeneous tuple whose index is not a literal inside the tuple (hand-built TSIR; the front refuses a non-literal tuple index, T-CHK-06) lands at the opaque type, like every other position of no known type, instead of `ts-lean internal error`; an item of an array literal whose type is no array (an ill-typed library argument such as `Number.parseFloat([["a", 1]])`, which the loader reports as `TSL-E001` and the type-valid pipeline refuses before any pass) or past the end of its tuple type has no element site. No key, node or kind changes. |
@@ -43,7 +44,7 @@ A `TsirProgram` has these required fields:
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `schemaVersion` | `"tsir/0.5"` | Producers write `tsir/0.5`. Consumers accept exactly the range of §8 (`tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1`, `tsir/0`) and refuse every other version. |
+| `schemaVersion` | `"tsir/0.6"` | Producers write `tsir/0.6`. Consumers accept exactly the range of §8 (`tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1`, `tsir/0`) and refuse every other version. |
 | `project` | `ProjectInfo` | Repository-relative tsconfig, required compiler-option snapshot, and TypeScript version. |
 | `dependencies` | string-to-string map | Package versions occur once here; origins never carry versions. |
 | `modules` | `TsirModule[]` | Sorted by `path` by the producer. |
@@ -91,7 +92,8 @@ checker-resolved parameters and result/throw types, an effect summary,
 ownership facts or `null`, structured statements, a span, and optional
 requires/ensures expressions, and, from `tsir/0.5`, `hoisted: true` when the source declares it with a `function`
 declaration (hoisted: it exists from the start of the module; the key is absent for an arrow or function-expression
-`const`, which is not initialised before its own place). A constant has a value expression. An external
+`const`, which is not initialised before its own place). From `tsir/0.6`, the last parameter of a function or lambda carries `rest: true` when the source
+declares it `...xs: T[]`: it is typed by the list, and every call of the function carries ONE `array` argument in that position. A constant has a value expression. An external
 has a stable origin and signature. `externals` lists exactly the external ids
 the module's kept declarations call (`extCall`), each with its origin and
 checker-resolved signature. Every data field and collection is readonly.
@@ -205,7 +207,7 @@ fields (it is the source object literal); a consumer builds the union value from
 | `option` | `some`, `none` | `T` plus undefined or null (`none` says which). `both` is schema-valid but never produced by the front-end (TSL-E123) and refused by the translator. <!-- k:option --> |
 | `map` | `key`, `value` | Map whose key is primitive under ADR-EL-012. <!-- k:map --> |
 | `set` | `elem` | Set. <!-- k:set --> |
-| `fn` | `params`, `result`, `throws` | Callable type with explicit thrown type. <!-- k:fn --> |
+| `fn` | `params`, `result`, `throws`, `rest?` | Callable type with explicit thrown type. From `tsir/0.6`, `rest: true` when the LAST parameter is a rest list (an `array` type): a caller passes its trailing arguments packed into that one list. Absent otherwise (never `false`). <!-- k:fn --> |
 | `lib` | `model`, `args` | Registered library/adaptor type. |
 | `opaque` | `origin` | External shape that downstream code MUST NOT inspect. <!-- k:opaque --> |
 
@@ -534,6 +536,7 @@ drifting fails the merge gate.
 | | The `spreadMerge` expression and its source list (`props`, `spread`, `when`), where the front-end used to refuse (`TSL-E214`). | CCR-EL-142 |
 | | `TsirFunction.ownership` filled (EL-COMP-007 §2) where it was always `null`, the five `realm` assumptions on every module, and `mutatesParams` narrowed to a write below the parameter. | CCR-EL-152 |
 | `tsir/0.2` | One `LocalId` per binding (§5.1): the first binding of a name in a declaration is `l:<name>`, a later one `l:<name>#<k>` (`k ≥ 2`); a declaration binds no id twice. No key, node or kind is new; the spelling of the ids of later bindings is, and a `tsir/0.1` consumer that parsed the text after the last `#` of an id would misread it, so the spelling changes. The ownership facts and `mutatesParams` of a function name bindings, so a parameter and a block-level binding of its name are no longer one entry. | CCR-EL-163 |
+| `tsir/0.6` | The rest flag (§2, §3): `rest: true` on the last parameter of a function or lambda and on a `fn` type whose last parameter is the rest list, absent otherwise (never `false`). A call of a rest signature carries one `array` argument in the rest position. Optional, and refused on a `tsir/0.5` (or older) document. The goldens differ from their `tsir/0.5` form only by the manifest's `schemaVersion`. | CCR-EL-239 |
 | `tsir/0.5` | The `TsirFunction.hoisted` key (§2): `true` on a function the source declares with a `function` declaration, absent otherwise (never `false`). Optional, and refused on a `tsir/0.4` (or older) document. The translator's declared-after rule for a constant skips a function with `hoisted` and nothing else (EL-COMP-008, `TSL-E502`). The goldens differ from their `tsir/0.4` form only by the manifest's `schemaVersion` (the corpus has no `function` declaration). | CCR-EL-230 |
 | `tsir/0.4` | The assumption kind `exact` (§7): a declared `//@ exact <param>` boundary `a:exact.<fn>.<param>` (EL-COMP-007 §6), recorded as a `cast` until then. A `tsir/0.3` (or older) document that carries the kind is refused. The goldens differ from their `tsir/0.3` form only by the manifest's `schemaVersion`. | CCR-EL-235 |
 | `tsir/0.3` | The `libCall.form` key (§6.2): the call form the front-end selected for an ES built-in (a `FormId` of the model's catalogue row), `null` for a `pkg:` model. Required on every `tsir/0.3` `libCall`, refused on an older document. The goldens differ from their `tsir/0.2` form only by this key and the manifest's `schemaVersion`. | CCR-EL-203 |
@@ -558,15 +561,15 @@ recorded it with the existing kind `cast`; CCR-EL-235 gives it the kind `exact`,
 
 ### 8.2 Accepted range
 
-Producers write `tsir/0.5`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
+Producers write `tsir/0.6`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
 `decodeTsirModule`), and through them the translator (its tests read the corpus goldens with `readTsirGoldens`), the corpus
 generator (which also writes the corpus source maps and DRT oracles) and the source-map
-gate, accepts exactly `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
+gate, accepts exactly `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
 `packages/tsir/src/version.ts` (`SCHEMA_VERSION`, `ACCEPTED_SCHEMA_VERSIONS`), and every
 other producer or consumer names them through it.
 
 - **Unknown versions are refused.** A document whose `schemaVersion` is outside the range
-  (including a later minor such as `tsir/0.6`, and a missing one) is refused before its
+  (including a later minor such as `tsir/0.7`, and a missing one) is refused before its
   shape is decoded, with a message naming the accepted range.
 - **Unknown keys are refused.** A key the schema does not declare, at any depth, is a
   decode error, never dropped (the codec runs with `onExcessProperty: "error"`; the open

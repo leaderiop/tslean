@@ -491,7 +491,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   if (restCall !== undefined) {
     const packed = lowerRestArguments(ctx, node, view.arguments, restCall, calleeText)
     if ("code" in packed) return packed
-    args.push(...packed)
+    for (const arg of packed) args.push(arg)
   } else {
     for (const arg of view.arguments) {
       const lowered = lowerExpr(ctx, arg)
