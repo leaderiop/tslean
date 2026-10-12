@@ -104,3 +104,17 @@ describe("rest parameters: packed at the call, adapted at the flow site, and Lea
     expect(result.status).not.toBe(0)
   })
 })
+
+describe("a rest callback handed to a library call is adapted to the calling type's arity (T-CHK-25)", () => {
+  const LIB = "packages/translate/test/fixtures/rest-params-library"
+  it("sort's two-argument comparator packs its two arguments into the rest list, for a lambda and for a named function", async () => {
+    const { program } = await extractTypeValid(`${LIB}/tsconfig.json`, { repoRoot: REPO })
+    const mod = program.modules.find((m) => m.path === `${LIB}/input.ts`) as TsirModule
+    const translation = translate([mod])
+    expect([...translation.declarations.values()].filter((d) => d.status !== "emitted").map((d) => d.id)).toEqual([])
+    const text = translation.files[translation.modules.get(`${LIB}/input.ts`)!.file]!
+    // A lambda is wrapped, never handed over as a function of ONE list where the form calls with TWO arguments.
+    expect(text).toMatch(/_sort_\w+ slice_\d+ \(fun p_\d+ p_\d+ => \(fun \(p : \(List TsLean\.JsNum\)\) => do[\s\S]*?pure sub_\d+\) \[p_\d+, p_\d+\]\)/)
+    expect(text).toMatch(/_sort_\w+ slice_\d+ \(fun p_\d+ p_\d+ => [\w.]*\.descending \[p_\d+, p_\d+\]\)/)
+  })
+})

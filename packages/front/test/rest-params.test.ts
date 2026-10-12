@@ -107,4 +107,13 @@ describe("array rest parameters are one flagged list parameter and calls pack th
     expect(outcome("apply2")?.status).toBe("extracted")
     expect(outcome("ok")?.status).toBe("extracted")
   })
+
+  it("bind, call and apply of a rest function are refused by kind (TSL-E313: the IR carries no function value to invoke), never lowered as a different call", () => {
+    for (const name of ["bindRest", "callRest", "applyRestMethod"]) {
+      expect(outcome(name)?.status, name).toBe("refused")
+      expect(outcome(name)?.codes, name).toEqual(["TSL-E313"])
+      expect(names).not.toContain(name)
+    }
+    expect(outcome("sum2")?.status).toBe("extracted")
+  })
 })

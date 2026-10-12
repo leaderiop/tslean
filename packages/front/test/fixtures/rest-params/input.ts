@@ -112,3 +112,21 @@ export function recordRest(): number {
 export function defaultRest(f: (a: number, b: number) => number = (...xs: number[]) => xs.length): number {
   return f(1, 2)
 }
+
+// bind/call/apply of a rest function: refused by kind (TSL-E313: the IR carries no function value to invoke), never lowered as a different call.
+export function sum2(...xs: number[]): number {
+  return xs.length
+}
+
+export function bindRest(a: number): number {
+  const g = sum2.bind(null, a)
+  return g(1, 2)
+}
+
+export function callRest(a: number): number {
+  return sum2.call(null, a, 2)
+}
+
+export function applyRestMethod(a: number): number {
+  return sum2.apply(null, [a, 2])
+}
