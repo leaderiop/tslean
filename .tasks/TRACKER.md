@@ -16,12 +16,12 @@
 | [RUN](epics/RUN/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 10 | 0 | 14 | 88 % |
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
 | [CLAIM](epics/CLAIM/README.md) | 0 | 2 | 0 | 0 | 0 | 0 | 9 | 0 | 11 | 83 % |
-| [CHK](epics/CHK/README.md) | 13 | 3 | 0 | 0 | 0 | 0 | 30 | 0 | 46 | 67 % |
+| [CHK](epics/CHK/README.md) | 13 | 2 | 0 | 0 | 0 | 0 | 31 | 0 | 46 | 68 % |
 | [OUT](epics/OUT/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 17 | 0 | 24 | 74 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 54 | 12 | 0 | 0 | 0 | 0 | 172 | 0 | 238 | 80 % |
+| **all** | 54 | 11 | 0 | 0 | 0 | 0 | 173 | 0 | 238 | 80 % |
 
-Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 55.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 55 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -254,7 +254,7 @@ _None._
 | C09.20 | **Silent disagreement risk.** A source function with an array-typed rest parameter (`...x… | T-CHK-21 (`done`) | closed |
 | C09.21 | **Invalid Lean on synthetic TSIR.** A `switch` with no cases and only a default emits a d… | T-CHK-22 (`done`) | closed |
 | C09.22 | **Crash (synthetic TSIR).** An index place into a heterogeneous tuple with a non-literal … | T-CHK-16 (`done`) | closed |
-| C09.23 | Two T-CHK-20 mutation survivors: not walking the children of an unknown node in `scanAnyT… | T-CHK-23 (`claimed`) | open |
+| C09.23 | Two T-CHK-20 mutation survivors: not walking the children of an unknown node in `scanAnyT… | T-CHK-23 (`done`) | closed |
 | C09.24 | **Capability gap (rest parameters).** TSIR has no rest flag, so after T-CHK-21 every rest… | T-CHK-25 (`claimed`) | open |
 | C09.25 | **Soundness (type-level mismatch).** A function TYPE with a rest parameter used only as a… | T-CHK-24 (`done`) | closed |
 | C09.26 | **Invariant (no unsound effect found).** `types.ts` consults `ids` before `refusedEnums`:… | T-CHK-26 (`todo`) | open |
@@ -344,7 +344,7 @@ _None._
 - **W28** — T-TRK-19 ✓, T-BLT-23 ✓, T-RUN-09 ✓, T-CHK-14 ✓, T-OUT-18 ✓
 - **W29** — T-CLAIM-09 ✓, T-CHK-15 ✓, T-OUT-17 ✓
 - **W30** — T-FLOW-22 ✓, T-RUN-13, T-PIPE-07 ✓, T-CLAIM-10, T-OUT-16 ✓
-- **W31** — T-TRK-26, T-TRK-35, T-VAL-07 ✓, T-CLAIM-EXIT, T-CHK-23, T-CHK-25, T-CHK-40, T-OUT-20 ✓
+- **W31** — T-TRK-26, T-TRK-35, T-VAL-07 ✓, T-CLAIM-EXIT, T-CHK-23 ✓, T-CHK-25, T-CHK-40, T-OUT-20 ✓
 - **W32** — T-TRK-14, T-FLOW-30, T-BLT-24, T-VAL-09, T-RUN-10, T-CHK-26, T-CHK-43, T-OUT-09, T-OUT-19
 - **W33** — T-TRK-16, T-BLT-25, T-BLT-26, T-CHK-29, T-CHK-37, T-OUT-21
 - **W34** — T-BLT-21, T-BLT-31, T-BLT-33, T-CHK-30, T-CHK-41, T-OUT-22
@@ -612,7 +612,7 @@ T-CHK-25 → T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-
 | [T-CHK-20](epics/CHK/tasks/T-CHK-20-empty-tuple-literal-never-loses-the-program.md) | An empty tuple type `[]` or literal never loses the program: contain the trust scan's type query and refuse the one declaration by kind | `done` | impl-T-CHK-20 | S | soundness | W14 | T-CHK-06 | D-09 | C09.19 | — |
 | [T-CHK-21](epics/CHK/tasks/T-CHK-21-array-rest-parameters-consistent-with-call-sites.md) | Array-typed rest parameters (`...xs: number[]`): the extracted function, its call sites and the DRT call agree, or the declaration is refused | `done` | impl-T-CHK-21 | S | soundness | W14 | T-CHK-06 | D-09 | C09.20 | — |
 | [T-CHK-22](epics/CHK/tasks/T-CHK-22-default-only-switch-never-dangles.md) | A `switch` with only a default arm emits well-formed Lean (no dangling `else`), whether or not the TSIR is synthetic | `done` | impl-T-CHK-22 | S |  | W22 | T-CHK-06, T-BLT-08, T-BLT-15, T-OUT-03 | D-05 | C09.21 | — |
-| [T-CHK-23](epics/CHK/tasks/T-CHK-23-trust-scan-survivor-tests.md) | Pin the trust scan's unknown-node behaviour: an any below a panicked node is recorded; the outcome-holder refusal is reached or removed | `claimed` | impl-T-CHK-23 | S |  | W31 | T-CHK-20, T-CHK-12, T-PIPE-07, T-OUT-05, T-FLOW-11, T-CHK-16 | D-09 | C09.23 | — |
+| [T-CHK-23](epics/CHK/tasks/T-CHK-23-trust-scan-survivor-tests.md) | Pin the trust scan's unknown-node behaviour: an any below a panicked node is recorded; the outcome-holder refusal is reached or removed | `done` | impl-T-CHK-23 | S |  | W31 | T-CHK-20, T-CHK-12, T-PIPE-07, T-OUT-05, T-FLOW-11, T-CHK-16 | D-09 | C09.23 | — |
 | [T-CHK-24](epics/CHK/tasks/T-CHK-24-refuse-rest-function-types.md) | A function type with a rest parameter is refused by kind in the type mapper, not mapped to a one-list function type | `done` | impl-T-CHK-24 | S | soundness | W17 | T-CHK-21, T-CHK-06, T-CHK-11 | D-09 | C09.25 | — |
 | [T-CHK-25](epics/CHK/tasks/T-CHK-25-rest-parameter-support.md) ★ | Real rest-parameter support: a TSIR rest flag, packing at call sites, spreading in the DRT call, Lean emission, and the TSL-E230 refusals lifted | `claimed` | impl-chk25 | L |  | W31 | T-FLOW-21, T-CHK-24, T-CHK-21, T-FLOW-22, T-BLT-06, T-BLT-07, T-FLOW-17, T-CHK-13, T-OUT-05, T-FLOW-18, T-BLT-19, T-VAL-06, T-RUN-03, T-RUN-05, T-RUN-06, T-CLAIM-04, T-CHK-14, T-CHK-16, T-OUT-16, T-P3-13 | D-09 | C09.24 | — |
 | [T-CHK-26](epics/CHK/tasks/T-CHK-26-refused-enum-refuses-by-kind.md) | A refused non-string enum refuses by kind in the type mapper, even when the enum is declared in the project | `todo` | — | S |  | W32 | T-CHK-11, T-CHK-13, T-CHK-24, T-CHK-25 | D-09 | C09.26 | — |
