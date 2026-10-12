@@ -207,8 +207,9 @@ describe("processToolchain against a fake lake", () => {
     // with any other test that elaborates (a concurrent Lean probe creates its own). The call runs under a TMPDIR of its own, so the
     // only `tsl-lean-*` that can appear in it is this call's.
     const own = temp()
-    const previous = process.env.TMPDIR
-    process.env.TMPDIR = own
+    const env = process.env as unknown as Record<string, string | undefined>
+    const previous = env.TMPDIR
+    env.TMPDIR = own
     try {
       const before = readdirSync(tmpdir()).filter((n) => n.startsWith("tsl-lean-") && !n.startsWith("tsl-lean-test-"))
       expect(before).toEqual([])
@@ -220,8 +221,8 @@ describe("processToolchain against a fake lake", () => {
       expect(run.lines).toContain("-- program text")
       expect(readdirSync(tmpdir()).filter((n) => n.startsWith("tsl-lean-") && !n.startsWith("tsl-lean-test-"))).toEqual(before)
     } finally {
-      if (previous === undefined) delete process.env.TMPDIR
-      else process.env.TMPDIR = previous
+      if (previous === undefined) delete env.TMPDIR
+      else env.TMPDIR = previous
     }
   })
   it("version is lake env lean --version, trimmed", () => {
