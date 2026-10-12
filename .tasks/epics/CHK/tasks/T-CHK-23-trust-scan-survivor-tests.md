@@ -3,7 +3,7 @@ id: T-CHK-23
 title: "Pin the trust scan's unknown-node behaviour: an any below a panicked node is recorded; the outcome-holder refusal is reached or removed"
 phase: CHK
 lane: front
-status: in-progress
+status: review
 owner: impl-T-CHK-23
 claimed_at: 2026-10-11T05:48:12Z
 size: S
@@ -60,9 +60,9 @@ Tests and fixtures; `extract.ts` changes only if (b) removes the dead branch.
 - **New at the interface:** the (a) test and fixture; the (b) test if reachable. **Deleted:** none. **Kept unchanged:** the T-CHK-20 tests.
 
 ## Acceptance criteria
-- [ ] (a) mutation killed by a named test — `pnpm vitest run packages/front/test/empty-tuple.test.ts` passes; handoff table.
-- [ ] (b) killed, or the branch deleted with the unreachability argument — same command plus `pnpm vitest run packages/front/test/effects-trust.test.ts`.
-- [ ] Cheap gate: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs` exit 0.
+- [x] (a) mutation killed by a named test — `pnpm vitest run packages/front/test/empty-tuple.test.ts` passes; handoff table.
+- [x] (b) killed, or the branch deleted with the unreachability argument — same command plus `pnpm vitest run packages/front/test/effects-trust.test.ts`.
+- [x] Cheap gate: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs` exit 0.
 
 ## Pitfalls
 - The lower-panic scan lists (BARE/UNREACHED) must stay consistent if a read moves.
@@ -73,3 +73,11 @@ Tests and fixtures; `extract.ts` changes only if (b) removes the dead branch.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-10-12T03:20Z · impl-T-CHK-23 · in-progress → review
+- **Branch** `tsl/T-CHK-23-trust-scan-survivor-tests`, rebased onto `main`; worktree `../tsl-T-CHK-23`. The first session committed the tests (`785bf180`) and left the handoff unwritten; this one re-ran the mutants and logged them.
+- **Did:** `empty-tuple.test.ts` gains `extractFaulted` (a checker panic injected at the trust scan's first native read) and two tests with fixtures `empty-tuple/scan-any` and `scan-class`. (a) `scan-any`: the `any` spans recorded with no panic are exactly the ones recorded when a node's type query panics (the walk goes below the unknown), and the declaration is refused `TSL-E241`; the sibling `ok` stays extracted. (b) Reached, not deleted: every outcome of a statement carries the statement's span, so a class's extracted type outcome (`Held`) is held by an unknown that is the class statement itself, which no function or constant span contains; only the outcome-holders loop of `refuseUnanswered` refuses it. `extract.ts` is unchanged.
+- **Acceptance:** `pnpm vitest run packages/front/test/empty-tuple.test.ts packages/front/test/effects-trust.test.ts` exit 0 (102 tests); cheap gate below.
+- **Probes (2 mutants, both killed):** M4 (`return` after recording an unknown, so its children are not walked) fails `scan-any`; M6 (drop the extracted-outcome holders loop) fails `scan-class`. Survivors: none.
+- **Regenerated artifacts:** unchanged (tests and fixtures only). Baseline-only: no.
+- **Deviations:** none. **Open:** none. **Next:** reviewer.
