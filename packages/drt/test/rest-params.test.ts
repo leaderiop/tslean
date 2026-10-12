@@ -3,6 +3,8 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 
+import { nodeCall } from "../src/run.ts"
+import type { DrtCase, DrtFunction } from "../src/run.ts"
 import { openTsRunner } from "../src/tsrunner.ts"
 import type { TsCall } from "../src/tsrunner.ts"
 
@@ -70,5 +72,20 @@ describe("the DRT runner passes one argument per parameter, and spreads a rest l
     } finally {
       await r.close()
     }
+  })
+})
+
+describe("the Node call of a case carries the rest flag of its function (T-CHK-25)", () => {
+  const codec = { decode: (a: unknown) => a } as unknown as Parameters<typeof nodeCall>[2]
+  const numList = { k: "array", elem: { k: "num" }, readonly: false } as const
+  const fn = (rest: boolean): DrtFunction => ({ key: "k", name: "sum", kind: "function", async: false, exported: true, params: [numList], result: { k: "num" }, throws: null, refused: null, ...(rest ? { rest: true } : {}) }) as unknown as DrtFunction
+  const c = { index: 0, args: [[1, 2, 3]], request: "", illTyped: false, illTypedReason: null, outside: null } as unknown as DrtCase
+
+  it("a function whose last parameter is a rest list is called with the list spread", () => {
+    expect(nodeCall(fn(true), c, codec)).toMatchObject({ exportName: "sum", rest: true, args: [[1, 2, 3]] })
+  })
+
+  it("any other function is called with one argument per parameter, no flag", () => {
+    expect(nodeCall(fn(false), c, codec)).not.toHaveProperty("rest")
   })
 })
