@@ -33,6 +33,37 @@ would audit against another toolchain.
 A missing or wrong-version toolchain exits **2**, names every place tried (or
 the two versions), and writes no report. Install elan or set `TSL_LAKE`.
 
+**Bounds and interrupts (`verify`, `drt`).** Every `lake` call has a bound,
+1800 seconds by default (the same as `analyze`'s oracle build, below), so a
+hung `lake` fails the run instead of hanging a CI gate. A call that outlives
+it is killed: the `lake` the run started and its process group get SIGTERM,
+then SIGKILL after two seconds. It is never a pattern kill.
+
+- `ts-lean drt`: `--oracle-build-timeout <seconds>` or, when the flag is
+  absent, `TSL_ORACLE_BUILD_TIMEOUT` (the names `analyze` uses) bounds the
+  version check and `lake build tsl-oracle`. An expired bound exits **2** with
+  `drt: oracle build timed out after <N>s` and writes no report.
+- `ts-lean verify`: `--lake-timeout <seconds>` or, when the flag is absent,
+  `TSL_LAKE_TIMEOUT` bounds every `lake` call: the version check, each
+  `lake build`, the kernel audit and the theorem introspection. A version
+  check that outlives it exits **2** (`verify: lake env lean --version timed
+  out after <N>s ...`) and writes no report. A `lake build` that outlives it
+  fails the build step (`lake build <targets> timed out after <N>s (the lake
+  it started was killed)`); the report is written and the exit is **1**.
+- An invalid value of either flag or variable (not a positive number of
+  seconds; fractions are allowed) is a usage error, exit **2**.
+- SIGINT and SIGTERM are handled while `lake` builds, because the version
+  check and the builds wait on it without blocking the process. The run kills
+  the `lake` it started and the `drt --jobs` shard processes, and removes the
+  directories it created: `drt`'s `tsl-drt-shards-*` in the temporary
+  directory, and the generated `verify --project` workspace when this run
+  created it (a reused `--workspace` is kept). It writes no report and ends
+  with the signal's own status (130 for SIGINT, 143 for SIGTERM in a shell).
+  `verify`'s kernel audit and theorem introspection (`lake env lean`) still
+  block: a signal that arrives during one is handled when it returns, at the
+  latest at the bound. SIGKILL cannot be handled and leaves those directories
+  behind; they are safe to delete.
+
 ## `ts-lean analyze`: replay on the real TypeScript and the Lean oracle
 
 `ts-lean analyze [--bench] [--project <tsconfig>] [--out <file>] [--depth n]
