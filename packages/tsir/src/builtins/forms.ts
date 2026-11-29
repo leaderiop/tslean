@@ -70,6 +70,9 @@ export interface TypeResolver {
   /** Whether a `ref` names a record, union or enum declaration (never `undefined`), as opposed to an alias or
    * an unknown id. Absent: every unresolved ref is taken to be unknown, conservatively. */
   readonly declares?: (type: TsirType) => boolean
+  /** Whether a type names an enum declaration (aliases followed): a string-literal union or a string `enum`, both
+   * emitted `abbrev … := TsLean.JsString` (T-BLT-36). Absent: no ref is taken to be one, conservatively. */
+  readonly enumerates?: (type: TsirType) => boolean
 }
 export interface CallShapeFacts {
   readonly callbacks: ReadonlyMap<number, { readonly params: number; readonly rest: boolean } | "no-single-signature">
@@ -177,6 +180,23 @@ const reduceForm = (id: FormId, idx: boolean): CallForm => ({
 /** Two types are the same constructed type (aliases followed one level at each position the forms compare). */
 function sameType(a: TsirType, b: TsirType, types: TypeResolver): boolean {
   return JSON.stringify(types.resolve(a)) === JSON.stringify(types.resolve(b))
+}
+
+/** Whether a type's Lean carrier is `TsLean.JsString` with nothing around it: `string`, a string literal, or an enum
+ * declaration (a string-literal union or a string `enum`, `abbrev … := TsLean.JsString`), aliases followed (C03.45). A
+ * number literal is `JsNum`, an option is `Option`, a record or union declaration its own structure: none is. */
+function stringCarried(type: TsirType, types: TypeResolver): boolean {
+  const resolved = types.resolve(type)
+  if (resolved.k === "str") return true
+  if (resolved.k === "lit") return typeof resolved.value === "string"
+  return resolved.k === "ref" && types.enumerates?.(resolved) === true
+}
+
+/** The element compare of the Set constructor forms: the same constructed type, or two string-carried types (C03.45:
+ * `new Set<string>(lits)` is the same Lean list and the same `JsKey.str` elements, the values unchanged). The criterion
+ * is the Lean carrier, never TypeScript assignability (a record assignable to another is carried differently). */
+function sameSetElement(source: TsirType, result: TsirType, types: TypeResolver): boolean {
+  return sameType(source, result, types) || (stringCarried(source, types) && stringCarried(result, types))
 }
 
 const NOT_A_MAP = "a mismatched element type: the constructed Map's key or value type is not one the model represents (a Map key or value that maps to no TSIR type)"
@@ -435,7 +455,8 @@ const FORMS: Record<FormId, CallForm> = {
     },
   },
   "Set.new": { id: "Set.new", args: { min: 0, max: 0 }, accepts: () => undefined },
-  // C03.23: the array's element type is the constructed Set's own (`sameType`, as the copy forms compare).
+  // C03.23: the array's element type is the constructed Set's own (`sameType`, as the copy forms compare), or, C03.45,
+  // both are carried by `JsString` (`sameSetElement`).
   "Set.new:array": {
     id: "Set.new:array",
     args: { min: 1, max: 1 },
@@ -444,7 +465,7 @@ const FORMS: Record<FormId, CallForm> = {
       const result = types.resolve(call.result)
       if (result.k !== "set") return constructorRefusalReason("Set", call.args, types) ?? NOT_A_SET
       const source = isTypeShaped(arg) ? types.resolve(arg) : arg
-      return isTypeShaped(source) && source.k === "array" && sameType(source.elem, result.elem, types) ? undefined : setConstructorRejection(arg, result, types)
+      return isTypeShaped(source) && source.k === "array" && sameSetElement(source.elem, result.elem, types) ? undefined : setConstructorRejection(arg, result, types)
     },
   },
   "Set.new:copy": {
@@ -455,7 +476,8 @@ const FORMS: Record<FormId, CallForm> = {
       const result = types.resolve(call.result)
       if (arg === undefined || result.k !== "set") return constructorRefusalReason("Set", call.args, types) ?? NOT_A_SET
       const source = types.resolve(arg)
-      return source.k === "set" && sameType(source.elem, result.elem, types) ? undefined : setConstructorRejection(arg, result, types)
+      // C03.45: the same carrier argument as `Set.new:array`; a `JsSet` holds `JsKey`s, so the copy is the same value.
+      return source.k === "set" && sameSetElement(source.elem, result.elem, types) ? undefined : setConstructorRejection(arg, result, types)
     },
   },
 }
@@ -507,8 +529,8 @@ export function selectForm(row: { readonly forms: readonly { readonly id: string
 }
 
 /** The type resolver over a document's declarations (the front's `typeResolverOf` / `programTypeResolver`,
- * for a consumer that has only the TSIR): alias refs followed, and a ref that names a record, union or enum
- * declaration told apart from an unknown id. */
+ * for a consumer that has only the TSIR): alias refs followed, a ref that names a record, union or enum
+ * declaration told apart from an unknown id, and an enum declaration told apart from the others (T-BLT-36). */
 export function declResolver(decls: DeclTable): TypeResolver {
   const declOf = (id: string) => ("resolve" in decls ? decls.resolve(id) : decls.get(id))
   return {
@@ -516,6 +538,10 @@ export function declResolver(decls: DeclTable): TypeResolver {
     declares: (type) => {
       const resolved = unaliased(type, decls)
       return resolved.k === "ref" && (declOf(resolved.decl) ?? { k: "alias" }).k !== "alias"
+    },
+    enumerates: (type) => {
+      const resolved = unaliased(type, decls)
+      return resolved.k === "ref" && declOf(resolved.decl)?.k === "enum"
     },
   }
 }

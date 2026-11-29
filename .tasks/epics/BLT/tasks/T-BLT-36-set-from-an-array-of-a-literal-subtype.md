@@ -3,7 +3,7 @@ id: T-BLT-36
 title: "Set.new:array accepts an array whose element type is a literal subtype with the same Lean carrier (new Set<string>(Lit[]), new Set<Lit>(readonly 'a'[]), new Set<Lit3>(Lit[]))"
 phase: BLT
 lane: front
-status: claimed
+status: in-progress
 owner: wf5-impl-T-BLT-36
 claimed_at: "2026-11-29T19:59:56Z"
 size: S
