@@ -3,7 +3,7 @@ id: T-OUT-22
 title: "translate() is linear in the locals of a function and in the declarations of a module (name binding and reserved-name sets stop copying)"
 phase: OUT
 lane: translate
-status: in-progress
+status: review
 owner: wf4-impl-T-OUT-22
 claimed_at: 2026-11-29T17:47:50Z
 size: M
@@ -54,12 +54,12 @@ Real programs are far below the cost (qadi, read-only census of `packages/`: 395
 4. Only if a persistent environment cannot reach linear (record the measurement in the handoff): a locals-per-function bound in the style of `packages/front/src/nesting.ts` (`MAX_SYNTAX_DEPTH`, TSL-E006), refusing the function with a located TSL-E code. Pick the bound from a census of `../qadi` (read-only; today 28 locals per function at most) with at least 100x headroom. Not the default.
 
 ## Acceptance criteria
-- [ ] 20,000 locals in one function translate in under 10 s on a loaded machine, and the 10,000 to 20,000 ratio is under 3 (`scale-translate.test.ts`); the mutation "copy the environment per binding" fails it.
-- [ ] 5,000 methods of one class translate in under 10 s, ratio under 3; the mutation "recompute the module's names per declaration" fails it.
-- [ ] Goldens, corpus and digest regenerate byte-identical (no output changes), D-11 order (TSIR goldens, Lean corpus, digest).
-- [ ] Mutation proof, KILLED/SURVIVED, at least 10.
-- [ ] `pnpm check` exits 0
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] 20,000 locals in one function translate in under 10 s on a loaded machine, and the 10,000 to 20,000 ratio is under 3 (`scale-translate.test.ts`); the mutation "copy the environment per binding" fails it.
+- [x] 5,000 methods of one class translate in under 10 s, ratio under 3; the mutation "recompute the module's names per declaration" fails it.
+- [x] Goldens, corpus and digest regenerate byte-identical (no output changes), D-11 order (TSIR goldens, Lean corpus, digest).
+- [x] Mutation proof, KILLED/SURVIVED, at least 10.
+- [x] `pnpm check` exits 0 (baseline-only: the 3 KNOWN-FAILURE tests)
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - The renamed ids must stay identical: a scope that forgets a hidden outer binding re-uses a name Lean still holds (`let mut` shadowing error, T-P0-58).
@@ -71,3 +71,47 @@ Real programs are far below the cost (qadi, read-only census of `packages/`: 395
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T19:10Z · wf4-impl-T-OUT-22 · in-progress → review
+- Did:
+  - `packages/translate/src/scoped-names.ts`: `bind` no longer copies the environment. One walk owns one mutable binding table (`bound`, a multiset `taken` of emitted names, an undo log); an `Env` is a `Scope` handle (depth on the walk's path, undo-log mark), and every read or bind through a handle first rolls the table back to it. Each binding is undone at most once: linear in the bindings. A handle read after the walk left it (not on the current path) throws an internal error instead of misreading. The renaming rule is the old one line for line (source name if free, else the id, `${base}#0`, trailing `0`s, the `\u0000` hidden-outer entry).
+  - `packages/translate/src/lean-names.ts`: `moduleDeclarationNames` (the module's function, constant and type names) and `reservedLayer` (a reserved set with its `_` prefixes, over an optional parent layer). `forDeclaration` builds the module's layer once per module (`moduleReserved`, cached by path) and layers the declaration's own `sourceLeanNames` on it, so neither `declLeanName` over the module nor the module's prefix set is recomputed per declaration. `declarationNames` and `reservingFresh(…, ReadonlySet, …)` keep their signatures and meaning (name-capture.test.ts calls them); `reservingFresh` also takes a `Reserved`.
+  - `packages/translate/test/scale-translate.test.ts` (new): generated TSIR through `support/translate-one.ts` (`moduleOf`/`functionOf`), nothing committed in bulk. 20,000 locals in one function, a class of 5,000 methods (the record type and one `C.mI` function with `self` per method, the shape `lowerClass` emits) and 5,000 top-level functions, each timed at N/2 and N alternately, fastest of 5, asserted < 10 s and ratio < 3. Plus two tests that the per-module layer reaches every declaration (a namesake spelled like a candidate, `lt_2`, and one extending a candidate, `loop_1_st`, in a second module after a first one).
+- Measurements (`translate()` only; machine load 10 to 90):
+  - main: locals 2,500 216 ms, 5,000 782, 10,000 3,104, 20,000 13,895 (ratio 4.5); top-level functions 1,250 476 ms, 2,500 1,806, 5,000 7,626 (4.2); class 2,500 3,219 ms, 5,000 14,080 (4.37).
+  - branch: locals 10,000 137 to 214 ms, 20,000 287 to 517 (ratio 2.09 to 2.41); class 2,500 to 5,000 ratio 1.50 to 1.95; top-level 2,500 to 5,000 ratio 2.00 to 2.48; top-level 40,000 2.3 s.
+- Acceptance:
+  - test first: `scale-translate.test.ts` against main's `scoped-names.ts`/`lean-names.ts` → 3 failed (locals: 16,113 ms, ratio 4.18; class: 14,080 ms, ratio 4.37; top-level: ratio 4.12)
+  - `pnpm vitest run packages/translate/test/scale-translate.test.ts` → exit 0, 5 passed
+  - mutation "copy the environment per binding" (M1) → scale 20,000-locals test fails; "recompute the module's names per declaration" (M2) → both 5,000 tests fail
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 49 goldens byte-identical
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 132 corpus files byte-identical
+  - `pnpm vitest run packages/cli/test/verify.test.ts` (the digest gate) → exit 0, 33 passed (digest unchanged; no claims-part change)
+  - `pnpm vitest run` scale-translate, shadowing, name-capture, name-collision, lean-names, lean-reserved-names, translation, program, long-function-body → exit 0, 124 passed
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (front hygiene: ok); `node scripts/check-plan.mjs` → exit 0 (524 tasks valid; the stale-tracker warning a branch has by design)
+  - `pnpm check` (full, detached, on tree 9ce3fd47 before this entry) → exit 0, "run-check: all steps passed"; vitest 3 failed | 10582 passed (310 files): only the 3 KNOWN-FAILURE `evaluate-decision.differential` tests; scale-translate.test.ts passed inside the loaded gate (7.0 s); loadavg after 23.71 25.88 31.43
+- Tree: 9ce3fd47477f83a4189807a424fbf4b5c4b5fefa (before this entry); base baee33f1
+- Baseline-only: yes
+- Probes (mutations, vitest over scale-translate, shadowing, name-capture, name-collision, lean-names; script in the implementer's scratch dir): 13 run, 12 KILLED, 1 SURVIVED.
+  - M1 copy the environment per binding: KILLED (scale locals)
+  - M2 recompute the module's names per declaration: KILLED (scale class, top-level)
+  - M3 rebuild the module's prefix set per declaration: KILLED (scale class, top-level)
+  - M4 drop the hidden-outer-binding entry: KILLED (shadowing "a third binding of a repeated id")
+  - M5 no rollback on scope exit: KILLED (shadowing sibling scope, repeated id)
+  - M6 no decrement of `taken` on overwrite/undo: KILLED (shadowing sibling scope)
+  - M7 no path check of a handle: SURVIVED, equivalent for a correct walk (a defensive check; no walk reads a handle off its path)
+  - M8 layer ignores the module's prefixes: KILLED (new per-module layer test; survived before that test was added)
+  - M9 layer ignores the module's names: KILLED (same; survived before)
+  - M10 `taken` tested on keys, not emitted names: KILLED (shadowing)
+  - M11 handle not pushed on the path: KILLED (26 failures)
+  - M12 module layer shared across modules (first module's for all): KILLED (new per-module layer test; survived before)
+  - M13 trailing-`0` loop dropped: KILLED (shadowing)
+- Regenerated artifacts: unchanged (goldens, corpus, digest byte-identical; none listed in touches).
+- Flakes: during development, `scale-translate.test.ts` "5,000 top-level functions" failed once when run alongside 7 other files at loadavg ~90 (the two sizes were then timed back to back). Fixed by timing the sizes alternately, fastest of 5; afterwards 4 runs at loadavg 89 to 91 green (ratios ≤ 2.48) and green inside the full gate. `lean-reserved-names.test.ts` "the committed token table equals the pinned toolchain's" failed once in the same loaded run while the worktree's `.lake` was a broken copy (nested `.lake/.lake`, fixed by copying `.lake/build`); green on every later run, including the full gate.
+- Evidence: commits 682457a1, 97de42d9, 165ebdb4, 972941a6
+- Deviations:
+  1. The class case is synthetic TSIR in the shape `lowerClass` emits (record `C`, functions `C.mI` with `self : C`), not TS run through the front: the test times `translate()` only and D-05 Decision 6 makes `support/translate-one.ts` the way a translator test builds input. The reviewer may reject it in favour of an `extractTypeValid` run.
+  2. `scale-translate.test.ts` also holds two non-timing tests (the per-module reserved layer at `translate()`), added because M8, M9 and M12 survived the existing tests: `name-capture.test.ts` calls `declarationNames` directly and never through `forDeclaration`. Inside touches.
+  3. Deliverable 4 (a locals-per-function bound) not taken: the persistent environment is linear (measured above).
+- Open: none.
+- Next: the reviewer re-runs the scale test and the M1/M2 mutations; the 20,000-locals function is refused TSL-E500 after renaming (T-OUT-21), which the test asserts so a reorder that skips the renaming is seen.
