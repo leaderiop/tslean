@@ -3,7 +3,7 @@ id: T-CHK-37
 title: "A refused or panicked declarator never takes its sibling declarators of the same statement with it (lowering and trust scan)"
 phase: CHK
 lane: front
-status: in-progress
+status: review
 owner: wf4-impl-T-CHK-37
 claimed_at: 2026-11-29T17:47:54Z
 size: S
@@ -76,10 +76,10 @@ In `export const a = 1, b = <refused or panicking>, c = 3` the declarators the l
 - **Kept unchanged (regression guards):** the T-CHK-20 `empty-tuple` tests, the T-CHK-35 `numeric-literal-range` tests, goldens and corpus.
 
 ## Acceptance criteria
-- [ ] The three rows of the table produce the wanted outcomes; every declarator of a multi-declarator statement has an outcome row.
-- [ ] A fault on one declarator's node in the trust scan refuses that declarator only (every `trust.ts` read index of the `ok1`/`ok2` fixture).
-- [ ] Mutation: containment back to per statement, name the first declarator, hold by statement span, drop the declarator name from the unknown: each fails a named test; report killed/survivors.
-- [ ] Goldens, corpus and census unchanged, or each change justified (R3); generators `--check` exit 0; `node scripts/check-plan.mjs` exits 0.
+- [x] The three rows of the table produce the wanted outcomes; every declarator of a multi-declarator statement has an outcome row.
+- [x] A fault on one declarator's node in the trust scan refuses that declarator only (every `trust.ts` read index of the `ok1`/`ok2` fixture).
+- [x] Mutation: containment back to per statement, name the first declarator, hold by statement span, drop the declarator name from the unknown: each fails a named test; report killed/survivors.
+- [x] Goldens, corpus and census unchanged, or each change justified (R3); generators `--check` exit 0; `node scripts/check-plan.mjs` exits 0.
 
 ## Out of scope
 - The `TSL-E241` wording for a refused `any` scan in general (the message still names `any` values when the node is a real unknown).
@@ -87,3 +87,22 @@ In `export const a = 1, b = <refused or panicking>, c = 3` the declarators the l
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T19:40Z · wf4-impl-T-CHK-37 · in-progress → review
+- Did: **Decision (step 1): (a)**, no span change, so goldens and corpus are untouched (byte-identical, below). (b) was not needed: the per-declarator identity is only needed by the scan's holder test, and the declarator's name is enough there.
+  - Lowering (`lower/module.ts`): `containFailure`'s rollback-and-refuse body is now `contained(ctx, at, declaredName, kind, …)`; `containFailure` (per statement) calls it unchanged. `lowerModuleConst` loops over the declarators and runs each through `contained` with the declarator as `at` and its own name, the body moved to `lowerModuleDeclarator` (one declarator, `return [row]` per branch). A throw while lowering `e` rolls back `e` only and refuses it `TSL-E241` (or `TSL-E218` for an infinite-literal panic) located at the declarator and named by it; the declarators before and after keep their rows and what they lowered. Also fixed: the `"code" in constType` branch `return`ed its own row only, dropping the rows of every earlier declarator (`export const a = 1, sym: unknown = 2, c = 3` listed only `sym`); now one row per declarator.
+  - Trust scan (`trust.ts`): an unknown is an `UnknownNode` (a `SourceSpan` plus `declarator?: { name }`), set when the node sits inside a declarator of a top-level variable statement (the walk carries an `Owner`: statement → declaration list → declarator). `extract.ts` `refuseUnanswered`: an unknown with a `declarator` holds only the declarations of that declarator (`ownsDeclaration`: the name, or a monomorphic instance `name__<key>` of a generic arrow); a binding pattern (name undefined) holds none (it is refused `TSL-E230` anyway). A node of the statement outside every declarator (the statement, `export`, the declaration list) has no `declarator` and still holds every declaration of the statement (conservative: it is not one declarator's node). Function and outcome-holder logic otherwise unchanged.
+  - Reproduced on the branch base 413e729d before the change: `export const m = 1, e: [] = [], n = 3` → only `m refused TSL-E241` (statement span, message "the lowering of m failed"), no row for `e`/`n`; `export const e: [] = [], k = 2` → only `e`, no `k`; control → `t1`/`t2` extracted, `bad` refused; the scan case refused both `ok1` and `ok2` for reads 3-8.
+  - Tests: `packages/front/test/sibling-declarators.test.ts` (24 tests) + fixtures `sibling-declarators/{panic-middle,panic-first,control,pattern,unmapped,scan,generic}`: the two panic rows (exact rows, constants, one `TSL-E241` at the declarator span `[20,30]`/`[13,23]`, message names `e`, not `m`), the control, a destructuring declarator between two clean ones, the unmapped-type row, the read count (16) of the scan fixture, every one of the 16 `trust.ts` read indices (exact rows, constants and the declarator each message names), a generic declarator's instances (`g__lit(1)`) held by a fault on its declarator while `h` is not, and the natural `[]` case reaching the scan after the lowering fix. Every fixture has an innocent declaration AFTER the statement. Red first: 10 failed on the pre-change `src/` (commit 04c34023), then 9 after the lowering fix (the scan side), then 0.
+- Acceptance:
+  - [x] three rows + every declarator has a row: `pnpm exec vitest run packages/front/test/sibling-declarators.test.ts` → exit 0, 24 passed (panic-middle `m extracted, e refused TSL-E241 at e, n extracted`; panic-first `e refused, k extracted`; control `t1 extracted, bad refused, t2 extracted`).
+  - [x] scan fault per declarator: the same file, `trust scan, fault at read 0..15` (16 tests) → passed: reads 3-5 refuse `ok1` only, 6-8 `ok2` only, 9-14 `z` only, 15 nothing; 0-2 (statement, `export`, list: no declarator's node) refuse both declarators.
+  - [x] mutations (scratchpad `mutate.py`, each run against the new test file, source restored after): M1 containment back to per statement KILLED; M2 name the first declarator KILLED; M3 refusal located at the statement KILLED; M4 hold by statement span KILLED; M5 drop the declarator from the unknown KILLED; M6 instances not owned by their declarator KILLED; M7 statement-level unknowns held by none KILLED. **7 killed, 0 survivors.**
+  - [x] goldens/corpus/census unchanged: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` exit 0 (49 byte-identical); `gen-corpus-lean.mjs --check` exit 0 (132); `gen-lean-grids.mjs --check` exit 0; `gen-lean-tokens.mjs --check` exit 0; `gen-loop-examples.mjs --check` exit 0. Census: `node scripts/tsl-census.mjs` on the branch and on a clean detached worktree of the base 413e729d, then `cmp .reports/tsl/census/qadi.json`: **identical** (on the second base run; the first base run, at load 86, degraded `Authorized.ts` to `extraction-failed`, a one-declaration generic type alias this change cannot reach; the re-run alone at load 41 matched the branch byte for byte, §11.10). The committed `qadi.json` was restored in both trees (it is stale against the current qadi sha on main too, not this task's). Under `../qadi` the runs wrote only `node_modules/.cache/tsl-census` (73 files, T-TRK-16); `git status` of qadi identical before and after (its pre-existing `.planning/` changes are not ours). `node scripts/check-plan.mjs` exit 0 (only the two branch-stale tracker warnings, §5).
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 ("front hygiene: ok"); `pnpm exec vitest run packages/front` exit 0 (85 files, 5757 tests; includes `empty-tuple`, `numeric-literal-range`, `lower-panic` unchanged) at load 9; the new test file re-run after the generic test was added, 24/24.
+- Full `pnpm check`: not run (§7: the diff touches no `scripts/**`, config, lockfile or `schema.ts`). Baseline-only: n/a (reviewer's run).
+- Scope: `git diff --stat main...HEAD` lists only `touches` paths and this task file; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing.
+- Deviations: (1) The control row's refusal code is `TSL-E214` on main today (`.concat` read as a value), not the `TSL-E116` the "Why" table recorded on 73cad51f; the test pins today's code, the row is otherwise as specified. (2) `trust.ts` exports a new type `UnknownNode`; `AnyScan.unknowns` is `UnknownNode[]` (a `SourceSpan` subtype, so existing readers are unchanged). (3) The `module.ts` diff is large because the declarator body moved one indentation level into `lowerModuleDeclarator` and its `push; continue` pairs became `return [row]`; no branch logic changed except the `constType` row fix above.
+- Open: none filed. Note for the reviewer: the scan still names "`any` values" in a TSL-E241 caused by an unknown (out of scope, per the task).
+- Tree: branch tsl/T-CHK-37-sibling-declarators, code commits e3a0d864 (lowering), the scan commit after it, 5b3bb9f4 (generic test); base 413e729d.
+
