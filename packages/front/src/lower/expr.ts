@@ -693,7 +693,8 @@ function functionFieldCallee(ctx: LowerContext, callee: Node): string | undefine
   const symbol = certain(() => ctx.adapter.symbolAt(callee)) ?? (callee.kind === SyntaxKind.ElementAccessExpression ? certain(() => ctx.adapter.symbolAt((callee as unknown as { argumentExpression: Node }).argumentExpression)) : undefined)
   if (symbol === undefined) return undefined
   const facts = ctx.adapter.symbolFacts(symbol)
-  if (!facts.has("property") || facts.has("method") || facts.has("getAccessor")) return undefined
+  // `property` is exclusive of `method`, the accessors, functions, variables and namespace members (one flag per kind).
+  if (!facts.has("property")) return undefined
   const type = certain(() => ctx.adapter.typeAt(callee))
   const callable = type === undefined ? undefined : certain(() => ctx.adapter.nonNullable(type))
   if (callable === undefined || certain(() => ctx.adapter.callSignatures(callable)).length === 0) return undefined

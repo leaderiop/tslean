@@ -1,9 +1,12 @@
 // T-CHK-42 (C09.45; D-09): a call whose callee reads a function-typed record field.
+import * as Lib from "./lib.ts"
 
 export type Holder = { readonly k: number; readonly run: (n: number) => number }
 export type Outer = { readonly a: Holder }
 export type MaybeRun = { readonly k: number; readonly run?: (n: number) => number }
 export type Methods = { run(n: number): number }
+export interface Getter { get run(): (n: number) => number }
+export type Untyped = { readonly run: Function }
 
 export const dbl = (n: number): number => n * 2
 export const inc = (n: number): number => n + 1
@@ -51,3 +54,8 @@ export const useOfEmpty = (n: number): number | undefined => localOfElement([], 
 
 // A method member (not a field) keeps its own refusal.
 export const methodCall = (m: Methods, n: number): number => m.run(n)
+export const getterCall = (g: Getter, n: number): number => g.run(n)
+// A namespace member is not a field: TSL-E213 (`callee-identity.test.ts` pins the unresolved namespace member call).
+export const namespaceCall = (n: number): number => Lib.twice(n)
+// A field typed `Function` is not a field the type mapper maps: the declaration is refused for the parameter's type.
+export const untypedCall = (h: Untyped, n: number): number => h.run(n) as number

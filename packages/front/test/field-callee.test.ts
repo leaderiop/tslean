@@ -61,6 +61,7 @@ describe("T-CHK-42 a function-typed record field as a callee", async () => {
       const text = callee[name]!
       // located at the callee: the span starts where the callee's text starts on that line
       expect(source[line - 1]!.slice(d.span.column - 1).startsWith(text), `${name} at column ${d.span.column}`).toBe(true)
+      expect(d.span.end - d.span.start, `${name}: the span is the callee, not the call`).toBe(text.length)
       expect(d.message, name).toContain(`callee ${text} reads a function-typed record field`)
       expect(d.message, name).toContain(`const f = ${text}`)
       expect(d.message, name).not.toContain("does not resolve")
@@ -97,7 +98,16 @@ describe("T-CHK-42 a function-typed record field as a callee", async () => {
     }
   })
 
-  it("a method member and a non-field callee keep TSL-E213", () => {
+  it("a callee that is not a field keeps its own refusal: a method and a namespace member TSL-E213, a getter TSL-E310", () => {
     expect(outcomeOf("methodCall")).toMatchObject({ status: "refused", codes: ["TSL-E213"] })
+    expect(outcomeOf("namespaceCall")).toMatchObject({ status: "refused", codes: ["TSL-E213"] })
+    expect(outcomeOf("getterCall")).toMatchObject({ status: "refused", codes: ["TSL-E310"] })
+    for (const line of [source.findIndex((l) => l.startsWith("export const methodCall =")) + 1, source.findIndex((l) => l.startsWith("export const namespaceCall =")) + 1]) {
+      expect(program.diagnostics.filter((d) => d.span.file === REL && d.span.line === line).map((d) => d.message)).toEqual(["Identifier does not resolve to a local or a collected declaration: callee does not resolve to a local or a collected declaration"])
+    }
+  })
+
+  it("a `Function`-typed field never reaches the classification: the declaration is refused for the `any` it yields (TSL-E100)", () => {
+    expect(outcomeOf("untypedCall")).toMatchObject({ status: "refused", codes: ["TSL-E100"] })
   })
 })
