@@ -27,6 +27,7 @@ import TsLeanCorpus.Apps.RulePolicyMutual.Oracle
 import TsLeanCorpus.Apps.SecurityLabel.Oracle
 import TsLeanCorpus.Apps.ServicePort.Oracle
 import TsLeanCorpus.Apps.SimplifyPolicy.Oracle
+import TsLeanCorpus.Apps.SpecClaims.Oracle
 import TsLeanCorpus.Apps.TaggedDataUnion.Oracle
 import TsLeanCorpus.Apps.VisibleFields.Oracle
 import TsLeanCorpus.Apps.VoidAndReturnRecord.Oracle
@@ -67,6 +68,7 @@ def table : List (String × TsLean.Oracle.Entry) :=
   ++ TsLeanCorpus.Oracle.Apps.SecurityLabel.table
   ++ TsLeanCorpus.Oracle.Apps.ServicePort.table
   ++ TsLeanCorpus.Oracle.Apps.SimplifyPolicy.table
+  ++ TsLeanCorpus.Oracle.Apps.SpecClaims.table
   ++ TsLeanCorpus.Oracle.Apps.TaggedDataUnion.table
   ++ TsLeanCorpus.Oracle.Apps.VisibleFields.table
   ++ TsLeanCorpus.Oracle.Apps.VoidAndReturnRecord.table

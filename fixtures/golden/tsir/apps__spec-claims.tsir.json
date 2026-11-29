@@ -1,0 +1,452 @@
+{
+  "assumptions": [
+    {
+      "id": "a:realm.1",
+      "k": "realm",
+      "note": "builtins unmodified",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/spec-claims.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.2",
+      "k": "realm",
+      "note": "no Proxies",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/spec-claims.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.3",
+      "k": "realm",
+      "note": "no accessors/`valueOf` on data types",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/spec-claims.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.4",
+      "k": "realm",
+      "note": "no cross-`await` shared mutable state",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/spec-claims.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.5",
+      "k": "realm",
+      "note": "bounded recursion depth (no `RangeError` stack overflow)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/spec-claims.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.6",
+      "k": "realm",
+      "note": "declared properties are own, enumerable data properties",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/spec-claims.ts",
+        "line": 1,
+        "start": 0
+      }
+    }
+  ],
+  "constants": [],
+  "externals": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "logic",
+            "l": {
+              "k": "var",
+              "ref": "l:allowed",
+              "span": {
+                "column": 10,
+                "end": 1245,
+                "file": "apps/spec-claims.ts",
+                "line": 25,
+                "start": 1238
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "arg": {
+                "k": "var",
+                "ref": "l:revoked",
+                "span": {
+                  "column": 22,
+                  "end": 1257,
+                  "file": "apps/spec-claims.ts",
+                  "line": 25,
+                  "start": 1250
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "k": "not",
+              "span": {
+                "column": 21,
+                "end": 1257,
+                "file": "apps/spec-claims.ts",
+                "line": 25,
+                "start": 1249
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 10,
+              "end": 1257,
+              "file": "apps/spec-claims.ts",
+              "line": 25,
+              "start": 1238
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:apps/spec-claims.ts#grantIgnoringRevocation",
+      "name": "grantIgnoringRevocation",
+      "ownership": {
+        "borrowedLocals": [
+          "l:allowed",
+          "l:revoked"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:allowed",
+          "name": "allowed",
+          "type": {
+            "k": "bool"
+          }
+        },
+        {
+          "id": "l:revoked",
+          "name": "revoked",
+          "type": {
+            "k": "bool"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 1,
+        "end": 1259,
+        "file": "apps/spec-claims.ts",
+        "line": 24,
+        "start": 1142
+      },
+      "specs": {
+        "ensures": [
+          {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:__result",
+              "span": {
+                "column": 13,
+                "end": 1129,
+                "file": "apps/spec-claims.ts",
+                "line": 23,
+                "start": 1121
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "var",
+              "ref": "l:allowed",
+              "span": {
+                "column": 26,
+                "end": 1141,
+                "file": "apps/spec-claims.ts",
+                "line": 23,
+                "start": 1134
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 13,
+              "end": 1141,
+              "file": "apps/spec-claims.ts",
+              "line": 23,
+              "start": 1121
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          }
+        ],
+        "requires": []
+      },
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "else": {
+              "k": "lit",
+              "span": {
+                "column": 31,
+                "end": 1105,
+                "file": "apps/spec-claims.ts",
+                "line": 20,
+                "start": 1100
+              },
+              "type": {
+                "k": "lit",
+                "value": false
+              },
+              "value": false
+            },
+            "k": "cond",
+            "span": {
+              "column": 10,
+              "end": 1105,
+              "file": "apps/spec-claims.ts",
+              "line": 20,
+              "start": 1079
+            },
+            "test": {
+              "k": "var",
+              "ref": "l:allowed",
+              "span": {
+                "column": 10,
+                "end": 1086,
+                "file": "apps/spec-claims.ts",
+                "line": 20,
+                "start": 1079
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "then": {
+              "arg": {
+                "k": "var",
+                "ref": "l:revoked",
+                "span": {
+                  "column": 21,
+                  "end": 1097,
+                  "file": "apps/spec-claims.ts",
+                  "line": 20,
+                  "start": 1090
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "k": "not",
+              "span": {
+                "column": 20,
+                "end": 1097,
+                "file": "apps/spec-claims.ts",
+                "line": 20,
+                "start": 1089
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:apps/spec-claims.ts#grantWhenAllowed",
+      "name": "grantWhenAllowed",
+      "ownership": {
+        "borrowedLocals": [
+          "l:allowed",
+          "l:revoked"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:allowed",
+          "name": "allowed",
+          "type": {
+            "k": "bool"
+          }
+        },
+        {
+          "id": "l:revoked",
+          "name": "revoked",
+          "type": {
+            "k": "bool"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 1,
+        "end": 1107,
+        "file": "apps/spec-claims.ts",
+        "line": 19,
+        "start": 990
+      },
+      "specs": {
+        "ensures": [
+          {
+            "k": "eq",
+            "l": {
+              "k": "var",
+              "ref": "l:__result",
+              "span": {
+                "column": 13,
+                "end": 963,
+                "file": "apps/spec-claims.ts",
+                "line": 18,
+                "start": 955
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "negate": false,
+            "r": {
+              "k": "logic",
+              "l": {
+                "k": "var",
+                "ref": "l:allowed",
+                "span": {
+                  "column": 27,
+                  "end": 976,
+                  "file": "apps/spec-claims.ts",
+                  "line": 18,
+                  "start": 969
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "op": "and",
+              "r": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:revoked",
+                  "span": {
+                    "column": 39,
+                    "end": 988,
+                    "file": "apps/spec-claims.ts",
+                    "line": 18,
+                    "start": 981
+                  },
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "k": "not",
+                "span": {
+                  "column": 38,
+                  "end": 988,
+                  "file": "apps/spec-claims.ts",
+                  "line": 18,
+                  "start": 980
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "span": {
+                "column": 27,
+                "end": 988,
+                "file": "apps/spec-claims.ts",
+                "line": 18,
+                "start": 969
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 13,
+              "end": 989,
+              "file": "apps/spec-claims.ts",
+              "line": 18,
+              "start": 955
+            },
+            "strict": true,
+            "type": {
+              "k": "bool"
+            }
+          }
+        ],
+        "requires": []
+      },
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "apps/spec-claims.ts",
+  "types": []
+}
+

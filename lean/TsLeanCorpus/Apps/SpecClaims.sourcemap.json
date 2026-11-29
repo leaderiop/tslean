@@ -1,0 +1,35 @@
+{
+  "entries": [
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.SpecClaims.grantIgnoringRevocation",
+      "leanLine": 14,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1259,
+        "file": "apps/spec-claims.ts",
+        "line": 24,
+        "start": 1142
+      },
+      "tsirId": "v:apps/spec-claims.ts#grantIgnoringRevocation"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.SpecClaims.grantWhenAllowed",
+      "leanLine": 17,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1107,
+        "file": "apps/spec-claims.ts",
+        "line": 19,
+        "start": 990
+      },
+      "tsirId": "v:apps/spec-claims.ts#grantWhenAllowed"
+    }
+  ],
+  "module": "apps/spec-claims.ts",
+  "refused": [],
+  "version": "tsl-map/1"
+}

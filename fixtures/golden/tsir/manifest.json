@@ -48,6 +48,7 @@
     "apps/service-port.ts",
     "apps/signature-history.ts",
     "apps/simplify-policy.ts",
+    "apps/spec-claims.ts",
     "apps/tagged-data-union.ts",
     "apps/visible-fields.ts",
     "apps/void-and-return-record.ts"
