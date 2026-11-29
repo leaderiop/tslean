@@ -131,10 +131,27 @@ describe("a sibling declarator is not collateral (T-CHK-37)", () => {
       const want = Object.fromEntries(["ok1", "ok2", "z"].map((name) => [name, refused.includes(name) ? "refused:TSL-E241" : "extracted:"]))
       expect(rows(result, dir)).toEqual(want)
       expect(constants(result)).toEqual(["ok1", "ok2", "z"].filter((name) => !refused.includes(name)))
-      const messages = result.program.diagnostics.filter((d) => d.code === "TSL-E241").map((d) => /so (\w+) is not trusted/.exec(d.message)?.[1])
+      const messages = result.program.diagnostics.filter((d) => d.code === "TSL-E241").map((d) => /so (\S+) is not trusted/.exec(d.message)?.[1])
       expect(messages.sort()).toEqual([...refused].sort())
     })
   }
+
+  /** A generic arrow declarator yields instances named `g__<key>`, not `g`: an unknown on g's declarator node (read 3:
+   * statement, `export`, list, then the declarator) holds every instance of g, and not the sibling h. */
+  it("trust scan, fault on a generic declarator: its instances are refused, the sibling is not", async () => {
+    const dir = `${DIR}/generic`
+    const clean = rows(await extract(dir), dir)
+    const instances = Object.keys(clean).filter((name) => name.startsWith("g__"))
+    expect(instances.length).toBeGreaterThan(0)
+    expect(instances.every((name) => clean[name] === "extracted:")).toBe(true)
+    expect(clean.h).toBe("extracted:")
+    const result = await extract(dir, 3)
+    const faulted = rows(result, dir)
+    for (const name of instances) expect(faulted[name]).toBe("refused:TSL-E241")
+    expect(faulted.h).toBe("extracted:")
+    const messages = result.program.diagnostics.filter((d) => d.code === "TSL-E241").map((d) => /so (\S+) is not trusted/.exec(d.message)?.[1])
+    expect(messages.sort()).toEqual([...instances].sort())
+  })
 
   /** After the lowering fix, the `[]` of `e` reaches the scan as an unknown inside the statement that also holds `m` and
    * `n`: the scan must not refuse them (it compares by declarator, not by the shared statement span). */
