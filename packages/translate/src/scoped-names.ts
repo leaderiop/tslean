@@ -66,13 +66,17 @@ interface Table {
 }
 
 class Scope implements Env {
-  constructor(
-    readonly table: Table,
-    /** The index of this handle in `table.path`. */
-    readonly depth: number,
-    /** The length of the undo log at this point. */
-    readonly mark: number,
-  ) {}
+  readonly table: Table
+  /** The index of this handle in `table.path`. */
+  readonly depth: number
+  /** The length of the undo log at this point. */
+  readonly mark: number
+
+  constructor(table: Table, depth: number, mark: number) {
+    this.table = table
+    this.depth = depth
+    this.mark = mark
+  }
 
   /** The empty environment of a new walk. */
   static root(): Scope {
