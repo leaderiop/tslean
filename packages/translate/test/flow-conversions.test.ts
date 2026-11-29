@@ -645,7 +645,7 @@ describe("castTo, spreadReadAt and the thrown equivalence (T-FLOW-20)", () => {
     for (const o of OPT_NOTED) {
       const v = (exports.spreadOptRebuild as Fn)({ rule: BASE, k: 1 }, holder(o, 2)) as { rule?: N; k: number }
       expect(v.rule, "Node keeps the optional source's own object when present (its note included)").toBe(o ?? BASE)
-      guards.push(`-- spreadOptRebuild(${JSON.stringify({ rule: BASE, k: 1 })}, ${JSON.stringify(holder(o, 2))}) — Node: ${JSON.stringify(v)}; Lean: the rule without its note\n${OK(`(spreadOptRebuild (ε := Empty) { rule := ${ruleTerm(BASE)}, k := ${num(1)} } { rule := ${optNoted(o)}, k := ${num(2)} })`, isHolder({ rule: strip(v.rule), k: v.k }))}`)
+      guards.push(`-- spreadOptRebuild(${JSON.stringify({ rule: BASE, k: 1 })}, ${JSON.stringify(holder(o, 2))}) — Node: ${JSON.stringify(v)}; Lean: the rule without its note\n${OK(`(spreadOptRebuild (ε := Empty) { rule := ${ruleTerm(BASE)}, k := ${num(1)} } { rule := ${optNoted(o)}, k := ${num(2)} })`, isHolder(holder(strip(v.rule), v.k)))}`)
     }
     await compile(guards)
   })
@@ -672,7 +672,7 @@ describe("castTo, spreadReadAt and the thrown equivalence (T-FLOW-20)", () => {
     for (const o of OPT_NOTED) {
       for (const r of OPT_RULE) {
         const v = (exports.spreadOptRebuildOpt as Fn)(holder(r, 1), holder(o, 2)) as { rule?: N; k: number }
-        guards.push(`-- spreadOptRebuildOpt(${JSON.stringify(holder(r, 1))}, ${JSON.stringify(holder(o, 2))}) — Node: ${JSON.stringify(v)}\n${OK(`(spreadOptRebuildOpt (ε := Empty) { rule := ${optRule(r)}, k := ${num(1)} } { rule := ${optNoted(o)}, k := ${num(2)} })`, isHolder({ rule: strip(v.rule), k: v.k }))}`)
+        guards.push(`-- spreadOptRebuildOpt(${JSON.stringify(holder(r, 1))}, ${JSON.stringify(holder(o, 2))}) — Node: ${JSON.stringify(v)}\n${OK(`(spreadOptRebuildOpt (ε := Empty) { rule := ${optRule(r)}, k := ${num(1)} } { rule := ${optNoted(o)}, k := ${num(2)} })`, isHolder(holder(strip(v.rule), v.k)))}`)
       }
     }
     await compile(guards)
@@ -687,7 +687,7 @@ describe("castTo, spreadReadAt and the thrown equivalence (T-FLOW-20)", () => {
     for (const a of OPT_NOTED) {
       for (const r of OPT_RULE) {
         const v = (exports.spreadOptFirst as Fn)(holder(a, 1), holder(r, 2)) as { rule?: N; k: number }
-        guards.push(`-- spreadOptFirst(${JSON.stringify(holder(a, 1))}, ${JSON.stringify(holder(r, 2))}) — Node: ${JSON.stringify(v)}\n${OK(`(spreadOptFirst (ε := Empty) { rule := ${optNoted(a)}, k := ${num(1)} } { rule := ${optRule(r)}, k := ${num(2)} })`, isHolder({ rule: strip(v.rule), k: v.k }))}`)
+        guards.push(`-- spreadOptFirst(${JSON.stringify(holder(a, 1))}, ${JSON.stringify(holder(r, 2))}) — Node: ${JSON.stringify(v)}\n${OK(`(spreadOptFirst (ε := Empty) { rule := ${optNoted(a)}, k := ${num(1)} } { rule := ${optRule(r)}, k := ${num(2)} })`, isHolder(holder(strip(v.rule), v.k)))}`)
       }
     }
     await compile(guards)
@@ -702,7 +702,7 @@ describe("castTo, spreadReadAt and the thrown equivalence (T-FLOW-20)", () => {
     for (const c of [true, false]) {
       for (const o of OPT_NOTED) {
         const v = (exports.spreadOptWhen as Fn)(c, holder(BASE, 1), holder(o, 2)) as { rule?: N; k: number }
-        guards.push(`-- spreadOptWhen(${c}, ${JSON.stringify(holder(BASE, 1))}, ${JSON.stringify(holder(o, 2))}) — Node: ${JSON.stringify(v)}\n${OK(`(spreadOptWhen (ε := Empty) ${c} { rule := ${optRule(BASE)}, k := ${num(1)} } { rule := ${optNoted(o)}, k := ${num(2)} })`, isHolder({ rule: strip(v.rule), k: v.k }))}`)
+        guards.push(`-- spreadOptWhen(${c}, ${JSON.stringify(holder(BASE, 1))}, ${JSON.stringify(holder(o, 2))}) — Node: ${JSON.stringify(v)}\n${OK(`(spreadOptWhen (ε := Empty) ${c} { rule := ${optRule(BASE)}, k := ${num(1)} } { rule := ${optNoted(o)}, k := ${num(2)} })`, isHolder(holder(strip(v.rule), v.k)))}`)
       }
     }
     await compile(guards)
