@@ -3,9 +3,9 @@ id: T-TRK-35
 title: "The report F6 default-stack child programs fail on a CLAIMS_INTERNAL violation (a swallowed RangeError), pin their expected violations, and the spawn hang detector gets killSignal in the node typings and more headroom"
 phase: TRK
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf4-impl-T-TRK-35
+claimed_at: 2026-11-29T17:47:57Z
 size: S
 priority: normal
 depends_on: [T-TRK-34, T-CLAIM-09, T-CLAIM-10]
