@@ -7,10 +7,6 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { collectExternalSignatures } from "../src/externals.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
-import { leanCorpusTranslation } from "../../cli/src/corpus.ts"
-import { assembleReport, validateReport } from "../../cli/src/commands/verify.ts"
-import type { ReportStep } from "../../cli/src/commands/verify.ts"
-import type { ModuleSourceMap } from "../src/index.ts"
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
@@ -286,45 +282,6 @@ describe("`x as T` from an option to its payload is the total unwrap of `x!` (T-
     expect(body("angle")).toContain("getDM")
     expect(body("angle")).toMatch(/-- assumeCast a:cast\.N/)
     expect(body("angle")).toBe(body("okAt"))
-  })
-
-  it("the report lists the cast of `<number>xs[i]` ASSUMED, at the assertion's span, and a theorem about it rests on it (T-FLOW-23)", async () => {
-    // The register block of `cast-assumption-report.test.ts`, over the fixture's `angle` alone (the real `assembleReport`).
-    const { mod: whole } = await extracted()
-    const angle = whole.functions.find((f) => f.name === "angle")!
-    const castIds = new Set(JSON.stringify(angle.body).match(/a:cast\.\d+/g) ?? [])
-    const mod = { ...whole, types: [], constants: [], externals: [], functions: [angle], assumptions: whole.assumptions.filter((a) => castIds.has(a.id)) } as TsirModule
-    const { files, translation } = leanCorpusTranslation({ refused: [], typeSpans: [] }, [mod], { root: "TsLeanCorpus", prefix: "" })
-    const maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
-    const leanName = maps[0]!.entries.find((e) => e.tsirId === id("angle"))!.lean
-    const steps: ReportStep[] = (["extract", "translate", "build", "audit", "theorems"] as const).map((step) => ({ step, status: "pass", detail: "", failures: [] }))
-    const ctx = {
-      root: REPO, lakeRoot: REPO, proofs: "TsLeanProofs",
-      manifest: { goldenVersion: "tsir-goldens/1", schemaVersion: "tsir/0.1", source: "", scope: "", modules: [REL], refused: [], typeSpans: [], errorDiagnostics: [], realmReliances: [] },
-      modules: [mod],
-      leanModules: new Map([...translation.modules].map(([path, m]) => [path, m.lean])),
-      maps,
-      intro: {
-        kernel: { ok: true, checked: 1, error: null },
-        decls: [{ lean: leanName, present: true, deps: [], fault: false, opaques: [] }],
-        hypotheses: [],
-        theorems: [{ name: "TsLeanProofs.Probe.angle_total", module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [leanName], statement: "angle = angle", hypotheses: [] }],
-      },
-    } as unknown as Parameters<typeof assembleReport>[0]
-    const report = assembleReport(ctx, steps) as {
-      declarations: { id: string; assumptions: string[]; translation: { status: string } }[]
-      assumptions: { id: string; kind: string; level: string; decls: string[]; source: { line: number } | null; statement: string }[]
-      theorems: { name: string; assumptions: string[] }[]
-    }
-    expect(validateReport(report)).toEqual([])
-    const decl = report.declarations.find((d) => d.id === id("angle"))!
-    expect(decl.translation.status).toBe("translated")
-    const listed = decl.assumptions.filter((a) => a.startsWith("a:cast."))
-    expect(listed).toHaveLength(1)
-    const entry = report.assumptions.find((a) => a.id === listed[0])!
-    expect(entry).toMatchObject({ kind: "cast", level: "ASSUMED", decls: [id("angle")] })
-    expect(entry.source).toMatchObject({ line: angle.span.line })
-    expect(report.theorems.find((t) => t.name === "TsLeanProofs.Probe.angle_total")!.assumptions).toContain(listed[0])
   })
 
   it("`x as T` and `x!` emit the same unwrap: the two bodies differ only in the assumption id (one conversion point)", async () => {

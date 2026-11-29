@@ -16,6 +16,7 @@ touches:
   - "packages/front/test/fixtures/type-assertion/**"
   - "packages/translate/test/cast-option-unwrap.test.ts"
   - "packages/translate/test/fixtures/cast-option-unwrap/input.ts"
+  - "packages/cli/test/cast-assumption-report.test.ts"
 kpis: []
 adrs: []
 evidence: []

@@ -22,6 +22,10 @@ const SOURCE = [
   "export function plain(n: number): number {",
   "  return n + 1",
   "}",
+  // T-FLOW-23: the angle spelling of `okAt`'s cast is the same `cast` assumption.
+  "export function angle(xs: number[], i: number): number {",
+  "  return <number>xs[i]",
+  "}",
   "",
 ].join("\n")
 
@@ -59,11 +63,12 @@ beforeAll(async () => {
     maps,
     intro: {
       kernel: { ok: true, checked: 2, error: null },
-      decls: ["okAt", "plain"].map((n) => ({ lean: lean(n), present: true, deps: [], fault: false, opaques: [] })),
+      decls: ["okAt", "plain", "angle"].map((n) => ({ lean: lean(n), present: true, deps: [], fault: false, opaques: [] })),
       hypotheses: [],
       theorems: [
         { name: "TsLeanProofs.Probe.okAt_total", module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean("okAt")], statement: "okAt = okAt", hypotheses: [] },
         { name: "TsLeanProofs.Probe.plain_total", module: "TsLeanProofs.Probe", line: 5, axioms: ["propext"], about: [lean("plain")], statement: "plain = plain", hypotheses: [] },
+        { name: "TsLeanProofs.Probe.angle_total", module: "TsLeanProofs.Probe", line: 9, axioms: ["propext"], about: [lean("angle")], statement: "angle = angle", hypotheses: [] },
       ],
     },
   } as unknown as Parameters<typeof assembleReport>[0]
@@ -97,6 +102,20 @@ describe("the cast over an option is an ASSUMED register entry, never a proven o
     const castId = report.declarations.find((d) => d.id === "v:src/probe.ts#okAt")!.assumptions.find((a) => a.startsWith("a:cast."))!
     expect(report.theorems.find((t) => t.name === "TsLeanProofs.Probe.okAt_total")!.assumptions).toContain(castId)
     expect(report.theorems.find((t) => t.name === "TsLeanProofs.Probe.plain_total")!.assumptions.some((a) => a.startsWith("a:cast."))).toBe(false)
+  })
+
+  it("`<number>xs[i]` is translated and lists its own cast ASSUMED, at the assertion's span, and its theorem rests on it (T-FLOW-23)", () => {
+    const angle = report.declarations.find((d) => d.id === "v:src/probe.ts#angle")!
+    expect(angle.translation.status).toBe("translated")
+    const castIds = angle.assumptions.filter((a) => a.startsWith("a:cast."))
+    expect(castIds).toHaveLength(1)
+    const entry = report.assumptions.find((a) => a.id === castIds[0])!
+    expect(entry).toMatchObject({ kind: "cast", level: "ASSUMED", decls: ["v:src/probe.ts#angle"] })
+    // The span is the `<number>xs[i]` expression on line 8; the entry is not `okAt`'s.
+    expect(entry.source).toMatchObject({ line: 8 })
+    expect(entry.statement).toMatch(/`as` cast/)
+    expect(report.declarations.find((d) => d.id === "v:src/probe.ts#okAt")!.assumptions).not.toContain(castIds[0])
+    expect(report.theorems.find((t) => t.name === "TsLeanProofs.Probe.angle_total")!.assumptions).toContain(castIds[0])
   })
 
   it("the validator rejects the cast's entry at any level above ASSUMED, and a theorem naming a cast that is not in the register", () => {
