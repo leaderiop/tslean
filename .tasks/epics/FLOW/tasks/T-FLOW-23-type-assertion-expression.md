@@ -3,7 +3,7 @@ id: T-FLOW-23
 title: "Lower the angle-bracket type assertion `<T>x` through the same `assumeCast` as `x as T` (spec 016 lists `TypeAssertionExpression` as modelled; `lowerExpr` refuses it TSL-E214)"
 phase: FLOW
 lane: front
-status: review
+status: done
 owner: wf5-impl-T-FLOW-23
 claimed_at: "2026-11-29T19:59:54Z"
 size: S
@@ -116,3 +116,22 @@ relates: [T-FLOW-16, T-FLOW-05]
   3. No `spec/` change: spec 016's `TypeAssertionExpression` row already says `modelled`, `assumeCast` (cast assumption recorded), which is now true; no CCR.
 - Open: none.
 - Next: T-FLOW-24 (depends on this task) edits the same `cast-option-unwrap` test/fixture; `angle` is now a `CONVERTING` row.
+
+### 2026-11-29T21:55Z · wf5-rev-T-FLOW-23 · review → done
+- Reviewed (PROTOCOL §9, independent re-run, implementer log not trusted). Diff vs Deliverables: one `case SyntaxKind.TypeAssertionExpression` label beside `AsExpression` into the same `lowerAsCast` (no copy, no third wrapper list; `stripValueWrappers` and `module-init.ts` untouched); the interface test + fixture with the four pairs; `angle` moved from `SWEEP` to `CONVERTING` with a Node-vs-Lean pair. No translator change (Out of scope respected). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` -> empty. `git diff --stat main...HEAD` -> 8 files, all in `touches` (incl. the amended `packages/cli/test/cast-assumption-report.test.ts`).
+- Deviations judged: (1) the `touches` amendment is justified: a translate test importing `packages/cli/src` violates check-lean-seam rule (c) (step 82 passes on the final tree), and no active task lists the path. (2) Reproduced: `as const` does lower through `lowerAsCast` with a `cast` assumption, so the Pitfall's premise is wrong on this tree; `<const>x` records the same (pinned by structural equality with `asConst`), the M3 mutant as worded is equivalent, and non-equivalent `<const>` mutants are killed (implementer M3b/M3c; my R1 erases every `<T>x` incl. `<const>`, killed). Accepted. (3) No spec change needed: spec 016 row now true. Nit: the implementer's "7 passed" for cast-option-unwrap is 6 (6 `it`s); no effect.
+- Acceptance re-run (worktree, branch before rebase, base 13fe2076):
+  - `pnpm exec vitest run packages/front/test/type-assertion-lowering.test.ts packages/translate/test/cast-option-unwrap.test.ts packages/cli/test/cast-assumption-report.test.ts` -> exit 0, 3 files, 16 passed (real Lean rows ran: `every converting probe agrees with Node in the real Lean compiler` 1483 ms).
+  - Census: `node --experimental-strip-types scripts/tsl-census.mjs` on the branch and on a clean detached worktree of main `0ef2456f` (removed after) -> `cmp qadi.json` IDENTICAL; the branch's rewritten tracked file restored.
+  - `gen-tsir-goldens.mjs --check` -> 49 byte-identical; `gen-corpus-lean.mjs --check` -> 132 byte-identical.
+- Mutations (reviewer's own; source restored after each, `git status` clean):
+  - R1 `<T>x` erased to its operand (no `assumeCast`) -> KILLED (8 failed across all 3 files).
+  - R2 `<T>x` cast to the operand's own type instead of the `type` child -> KILLED (8 failed).
+  - R3 `<T>x` refused with another code -> KILLED (8 failed).
+  - Test mutations: front fixture `<number>xs[i]` -> `xs[i]!` -> KILLED (`a:nonNull.1` not `a:cast`); translate row `angle(...,3)` without `lean: "error"` -> KILLED (Lean error); cli probe `<number>xs[i]` -> `xs[i]!` -> KILLED (no `a:cast` entry). Survivors: none.
+- Interface probes (throwaway fixture, removed): `<any>x` refused TSL-E100 like `x as any`; `<number><unknown>x` refused TSL-E101 like `as unknown as`; module-level `const top = <readonly number[]>[1,2,3]` extracted with a cast assumption like its `as` twin; nested `<number>(<number|undefined>xs[0])` extracted with two cast assumptions like its `as` twin.
+- Cheap gates (branch): `pnpm typecheck:packages` -> exit 0; `node scripts/check-front-hygiene.mjs` -> `front hygiene: ok`; `node scripts/check-plan.mjs` -> exit 0, 525 tasks valid (2 warnings: trackers stale on the branch, by design); `node scripts/check-lean-seam.mjs` -> ok; `pnpm exec vitest run packages/front <the 2 other files>` -> exit 0, 90 files, 5912 passed.
+- Rebased onto main `0ef2456f` (clean, 5 commits). R4: the task lists no regenerated artifact; goldens/corpus byte-identical (step 72/74/77 pass in the full run); digest inputs unchanged.
+- Full `pnpm check` once on the rebased tree `901d2840` (detached, worktree) -> exit 1, only the vitest step failed: ratchet `10785 tests, 1 unexpected failure(s), 3 known failure(s)`; the 3 known are the `evaluate-decision.differential` KNOWN-FAILURE lines; the unexpected one is `packages/cli/test/oracle-build.test.ts` "processProgramOracleAsync (SIGTERM ignored ...)" with the fake lake reporting `""` for `lean --version` (the known load flake). Re-run alone (§11.10): `pnpm exec vitest run packages/cli/test/oracle-build.test.ts` -> 22 passed; loadavg 7.74 8.99 10.65. All other 89 steps passed (incl. 80 DRT pr, 82 lean-seam, 90 report-claims).
+- Baseline-only: yes (the 3 known failures plus the oracle-build fake-lake load flake that passes alone).
+- Verdict: approved.
