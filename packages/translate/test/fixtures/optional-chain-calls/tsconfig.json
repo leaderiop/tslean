@@ -12,5 +12,5 @@
     "types": [],
     "erasableSyntaxOnly": false
   },
-  "files": ["input.ts", "broad.ts"]
+  "files": ["input.ts", "broad.ts", "forms.ts"]
 }
