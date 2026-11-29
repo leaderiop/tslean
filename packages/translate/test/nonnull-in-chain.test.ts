@@ -1,10 +1,9 @@
 import { pathToFileURL } from "node:url"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
-import { REPO } from "./support/lean-probe.ts"
 import { declarationLines, translateOne } from "./support/translate-one.ts"
 
 /** T-BLT-33 (C03.40): pins what spec 016 (`NonNullExpression`) and spec 008 (`TSL-E500`) say, so the sentences cannot
@@ -21,6 +20,8 @@ import { declarationLines, translateOne } from "./support/translate-one.ts"
  *
  * Non-spawning: the emitted text is read, and the fixture runs in this Node process for the value rows. */
 
+/** The repository root (not `lean-probe.ts`'s `REPO`: importing that module would make this file a spawning one). */
+const REPO = resolve(import.meta.dirname, "../../..")
 const DIR = "packages/translate/test/fixtures/nonnull-in-chain"
 const REL = `${DIR}/input.ts`
 
