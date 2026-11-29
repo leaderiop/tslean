@@ -20,6 +20,7 @@ touches:
   - "spec/README.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/016-construct-coverage.md"
+  - "vitest.config.ts"          # §6.3 scope amendment: variant-cast.test.ts reaches the Lean toolchain, so it is listed in SPAWNING_TESTS (tests/vitest-projects.test.ts rule (d))
 kpis: []
 adrs: []
 evidence: []
